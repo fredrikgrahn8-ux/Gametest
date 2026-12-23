@@ -260,7 +260,7 @@ public partial class GuiView : Control
                     if (key.Tone != GuiTone.Now)
                     {
                         // As much smaller as the shadow makes it larger.
-                        GuiStyle.DrawKeyShape(marksLayer, key.Box.Grow(-GuiStyle.Shadow.X * sizes.Scale), GuiStyle.ShadowOf(Eased(it.Alpha)));
+                        GuiStyle.DrawKeyShape(marksLayer, key.Box.Grow(-sizes.Shadow.X), GuiStyle.ShadowOf(Eased(it.Alpha)));
                     }
 
                     break;
@@ -269,6 +269,9 @@ public partial class GuiView : Control
                     break;
                 case LineMark line:
                     marksLayer.DrawRect(line.Box, colour);
+                    break;
+                case ArrowMark arrow:
+                    marksLayer.DrawColoredPolygon([arrow.From, arrow.Tip, arrow.To], colour);
                     break;
                 case CornerMark corner:
                     marksLayer.DrawPolyline([corner.From, corner.Corner, corner.To], colour, sizes.Line, true);
@@ -305,8 +308,8 @@ public partial class GuiView : Control
                 case CornerMark corner:
                     ink.DrawPolyline([corner.From, corner.Corner, corner.To], colour, sizes.Line, true);
                     break;
-                case WedgeMark wedge:
-                    ink.DrawColoredPolygon([wedge.From, wedge.Tip, wedge.To], colour);
+                case ArrowMark arrow:
+                    ink.DrawColoredPolygon([arrow.From, arrow.Tip, arrow.To], colour);
                     break;
             }
         }

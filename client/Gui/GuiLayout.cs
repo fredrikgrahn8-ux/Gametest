@@ -159,9 +159,10 @@ internal sealed partial class GuiLayout
     }
 
     private float Height(GuiItem notice) => sizes.LineOf(GuiText.Title)
+        + (notice.Facts.Count == 0 ? 0 : sizes.LineOf(GuiText.Name))
         + (notice.Why is { } words ? sizes.LineOf(GuiText.Small) * Wrapped(words, sizes.NarrowWidth).Count : 0);
 
-    // The wedge stands on the window's own edge, and the words inside it.
+    // Who, then from where with the arrow at its outer end, then what helps; all of it inside the margin.
     private void NoticeAtSide(GuiItem item, bool alt)
     {
         const GuiPart Part = GuiPart.Notice;
@@ -174,14 +175,11 @@ internal sealed partial class GuiLayout
         var y = others.Count == 0 ? sizes.NoticeTop : Math.Min(sizes.NoticeTop, others.Min() - sizes.ThingGap - height);
         y = right ? y : marks.Where(m => m.Part is GuiPart.Bag).Select(m => m.Box.End.Y + sizes.ThingGap).Append(y).Max();
 
-        var tip = new Vector2(right ? sizes.Window.X : 0, MathF.Round(y + (height / 2)));
-        var inwards = new Vector2(right ? -sizes.Wedge.X : sizes.Wedge.X, 0);
-        Wedge(Part, tip + inwards - new Vector2(0, sizes.Wedge.Y), tip, tip + inwards + new Vector2(0, sizes.Wedge.Y));
-
         var edge = right ? sizes.Window.X - sizes.EdgeX : sizes.EdgeX;
         float At(float wide) => right ? edge - wide : edge;
         Words(Part, "title", item.Title, At(Width(item.Title, GuiText.Title)), y + (title / 2), GuiText.Title);
         y += title;
+        y += From(item, At(FromWidth(item)), y);
         foreach (var (line, i) in Lines(item.Why))
         {
             Sentence(Part, Why(i), line, At(LineWidth(line)), y + (sizes.LineOf(GuiText.Small) * (i + 0.5f)));
@@ -193,7 +191,35 @@ internal sealed partial class GuiLayout
         }
     }
 
-    // From ahead at the top, from behind at the bottom, and about the player at the top without a wedge.
+    // From where, in words and with an arrow: after the words when it is to the right, else before them. Gives its height.
+    private float From(GuiItem item, float x, float y)
+    {
+        if (item.Facts.Count == 0)
+        {
+            return 0;
+        }
+
+        const GuiPart Part = GuiPart.Notice;
+        var (height, words) = (sizes.LineOf(GuiText.Name), Width(item.Facts[0], GuiText.Name));
+        var right = item.Place == GuiPlace.RightEdge;
+        var middle = new Vector2(x + (right ? words + sizes.PartGap : 0) + (sizes.Arrow.X / 2), MathF.Round(y + (height / 2)));
+        var ahead = item.Place switch
+        {
+            GuiPlace.RightEdge => Vector2.Right,
+            GuiPlace.LeftEdge => Vector2.Left,
+            GuiPlace.TopEdge => Vector2.Up,
+            _ => Vector2.Down,
+        };
+        var (tip, foot) = (ahead * sizes.Arrow.X / 2, new Vector2(ahead.Y, ahead.X) * sizes.Arrow.Y / 2);
+        Arrow(Part, middle - tip - foot, middle + tip, middle - tip + foot);
+        Words(Part, "from", item.Facts[0], right ? x : x + sizes.Arrow.X + sizes.PartGap, y + (height / 2), GuiText.Name);
+        return height;
+    }
+
+    private float FromWidth(GuiItem item) =>
+        item.Facts.Count == 0 ? 0 : Width(item.Facts[0], GuiText.Name) + sizes.PartGap + sizes.Arrow.X;
+
+    // From ahead at the top, from behind at the bottom, and about the player at the top without an arrow.
     private void NoticeInMiddle(GuiItem item, float free, bool alt)
     {
         const GuiPart Part = GuiPart.Notice;
@@ -202,25 +228,19 @@ internal sealed partial class GuiLayout
         var y = behind ? sizes.Window.Y - (sizes.EdgeY / 2) - height : sizes.EdgeY;
         var titleWidth = Width(item.Title, GuiText.Title);
         var lines = Lines(item.Why).ToList();
-        var width = lines.Select(l => LineWidth(l.Line)).Append(titleWidth).Max();
+        var width = lines.Select(l => LineWidth(l.Line)).Append(titleWidth).Append(FromWidth(item)).Max();
         var centre = MathF.Round(Math.Min(sizes.Window.X / 2, behind ? free - sizes.ThingGap - (width / 2) : sizes.Window.X));
         if (behind)
         {
             Lift(GuiPart.Doing, y - sizes.PartGap);
         }
 
-        if (item.Place is GuiPlace.TopEdge or GuiPlace.BottomEdge)
-        {
-            var tip = new Vector2(centre, behind ? sizes.Window.Y : 0);
-            var inwards = new Vector2(0, behind ? -sizes.Wedge.X : sizes.Wedge.X);
-            Wedge(Part, tip + inwards - new Vector2(sizes.Wedge.Y, 0), tip, tip + inwards + new Vector2(sizes.Wedge.Y, 0));
-        }
-
         var title = sizes.LineOf(GuiText.Title);
         Words(Part, "title", item.Title, centre - MathF.Round(titleWidth / 2), y + (title / 2), GuiText.Title);
+        var from = title + From(item, centre - MathF.Round(FromWidth(item) / 2), y + title);
         foreach (var (line, i) in lines)
         {
-            Sentence(Part, Why(i), line, centre - MathF.Round(LineWidth(line) / 2), y + title + (sizes.LineOf(GuiText.Small) * (i + 0.5f)));
+            Sentence(Part, Why(i), line, centre - MathF.Round(LineWidth(line) / 2), y + from + (sizes.LineOf(GuiText.Small) * (i + 0.5f)));
         }
 
         if (alt)
@@ -277,7 +297,8 @@ internal sealed partial class GuiLayout
     // The middle of the lowest line at the bottom right: the dots, the row and the Alt mark all stand on it.
     private float AbilitiesMiddle => sizes.Window.Y - sizes.EdgeY - (sizes.KeyHeight(GuiText.Key) / 2);
 
-    // The words for one who is new stand over the dots, which do not move when they go.
+    // The words for one who is new stand over the dots, which do not move when they go. They end with the key that Alt is
+    // shown by here, so that it is drawn once: the line stops before it, right over it.
     private void Dots(GuiItem item)
     {
         const GuiPart Part = GuiPart.Abilities;
@@ -295,7 +316,8 @@ internal sealed partial class GuiLayout
         if (item.Why is { } why)
         {
             var line = middle - (sizes.KeyHeight(GuiText.RestingKey) / 2) - sizes.PartGap - (sizes.LineOf(GuiText.Small) / 2);
-            Sentence(Part, Why(0), why, sizes.Window.X - sizes.EdgeX - LineWidth(why), line);
+            var words = why.EndsWith($"[{Alt}]", StringComparison.Ordinal) ? why[..^(Alt.Length + 2)].TrimEnd() : why;
+            Sentence(Part, Why(0), words, sizes.Window.X - sizes.EdgeX - LineWidth(words), line);
         }
     }
 
@@ -572,8 +594,8 @@ internal sealed partial class GuiLayout
         marks.Add(new WordsMark(part, name, box, tone ?? (text == GuiText.Small ? GuiTone.Dimmed : GuiTone.White), words, text, pixels) { Shadow = shadow });
     }
 
-    private void Wedge(GuiPart part, Vector2 from, Vector2 tip, Vector2 to) =>
-        marks.Add(new WedgeMark(part, "wedge", Around(from, tip, to), GuiTone.White, from, tip, to) { Shadow = GuiStyle.ShadowOfMarks });
+    private void Arrow(GuiPart part, Vector2 from, Vector2 tip, Vector2 to) =>
+        marks.Add(new ArrowMark(part, "arrow", Around(from, tip, to), GuiTone.White, from, tip, to) { Shadow = GuiStyle.ShadowOfMarks });
 
     private static Rect2 Around(Vector2 a, Vector2 b, Vector2 c) => new Rect2(a, Vector2.Zero).Expand(b).Expand(c);
 

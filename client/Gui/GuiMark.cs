@@ -68,15 +68,15 @@ internal sealed record LineMark(GuiPart Part, string Name, Rect2 Box, GuiTone To
 /// <param name="Filled">Whether it is filled.</param>
 internal sealed record DotMark(GuiPart Part, string Name, Rect2 Box, GuiTone Tone, bool Filled) : GuiMark(Part, Name, Box, Tone);
 
-/// <summary>A wedge on the window's edge that points out of it: the side something comes from.</summary>
+/// <summary>An arrow beside a word: the side something comes from.</summary>
 /// <param name="Part">Its part of the screen.</param>
 /// <param name="Name">Its name within the part.</param>
 /// <param name="Box">Where it is.</param>
 /// <param name="Tone">Its tone.</param>
 /// <param name="From">One end of its base.</param>
-/// <param name="Tip">Its tip, on the edge.</param>
+/// <param name="Tip">Its tip.</param>
 /// <param name="To">The other end.</param>
-internal sealed record WedgeMark(GuiPart Part, string Name, Rect2 Box, GuiTone Tone, Vector2 From, Vector2 Tip, Vector2 To)
+internal sealed record ArrowMark(GuiPart Part, string Name, Rect2 Box, GuiTone Tone, Vector2 From, Vector2 Tip, Vector2 To)
     : GuiMark(Part, Name, Box, Tone);
 
 /// <summary>Two lines that meet: a corner round the target.</summary>

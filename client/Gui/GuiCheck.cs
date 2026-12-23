@@ -31,8 +31,8 @@ public partial class GuiCheck : Node
     private const string OutPrefix = "--gui-out=";
     private const string TheBag = "the open bag";
 
-    // How far from a letter its ground is asked for, at the design's height: less than the thickness of a stroke.
-    private const float CloseToLetters = 2;
+    // How far from a letter its ground is asked for, in the picture's own pixels, in every window.
+    private const int CloseToLetters = 2;
 
     // The grounds as the numbers' file names them.
     private static readonly Dictionary<string, GuiBehind> Grounds = new(StringComparer.Ordinal)
@@ -279,7 +279,6 @@ public partial class GuiCheck : Node
     // Their ground is the pixels under the letters and close to them.
     private static double Contrast(byte[] whole, byte[] without, Vector2I size, Rect2 box)
     {
-        var near = Math.Max(1, (int)MathF.Round(CloseToLetters * size.Y / GuiStyle.DesignHeight));
         var from = new Vector2I(Math.Max(0, (int)box.Position.X), Math.Max(0, (int)box.Position.Y));
         var to = new Vector2I(Math.Min(size.X, (int)MathF.Ceiling(box.End.X)), Math.Min(size.Y, (int)MathF.Ceiling(box.End.Y)));
         var (wide, high) = (to.X - from.X, to.Y - from.Y);
@@ -302,9 +301,9 @@ public partial class GuiCheck : Node
         var least = double.PositiveInfinity;
         foreach (var letter in letters)
         {
-            for (var y = Math.Max(0, (letter / wide) - near); y <= Math.Min(high - 1, (letter / wide) + near); y++)
+            for (var y = Math.Max(0, (letter / wide) - CloseToLetters); y <= Math.Min(high - 1, (letter / wide) + CloseToLetters); y++)
             {
-                for (var x = Math.Max(0, (letter % wide) - near); x <= Math.Min(wide - 1, (letter % wide) + near); x++)
+                for (var x = Math.Max(0, (letter % wide) - CloseToLetters); x <= Math.Min(wide - 1, (letter % wide) + CloseToLetters); x++)
                 {
                     least = Math.Min(least, Ratio(words, behind[(y * wide) + x]));
                 }

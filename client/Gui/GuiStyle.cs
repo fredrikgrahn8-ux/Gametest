@@ -100,13 +100,14 @@ internal static class GuiStyle
     /// The lightest the world is left close to words, in relative luminance: blurred, so that it keeps its pattern, and in
     /// any one pixel. Dimmed white is 4.5 to 1 against 0.139.
     /// </summary>
-    public static readonly Vector2 LightestBehindWords = new(0.108f, 0.112f);
+    public static readonly Vector2 LightestBehindWords = new(0.104f, 0.106f);
 
     /// <summary>
     /// The shadow of the letters: whole this far from a letter, and then fading softly, in pixels at the design's height.
-    /// It follows the letters and not the lines, so that it is no cloud behind them.
+    /// It follows the letters and not the lines, so that it is no cloud behind them, and it has no edge of its own: whole
+    /// for six pixels and gone six later it looked like dirt on light sand.
     /// </summary>
-    public static readonly Vector2 Shadow = new(5.8f, 6);
+    public static readonly Vector2 Shadow = new(4.4f, 12);
 
     /// <summary>
     /// The shape of the shadow, from a picture of the marks alone: for each pixel the strongest mark near it, less the
@@ -236,7 +237,7 @@ internal static class GuiStyle
         shapeMaterial ??= new ShaderMaterial { Shader = new Shader { Code = ShadowShapeShader } };
         shapeMaterial.SetShaderParameter("marks", marks);
         shapeMaterial.SetShaderParameter("pixel", Vector2.One / sizes.Window);
-        shapeMaterial.SetShaderParameter("shadow", Shadow * sizes.Scale);
+        shapeMaterial.SetShaderParameter("shadow", sizes.Shadow);
         return shapeMaterial;
     }
 
@@ -288,7 +289,7 @@ internal readonly record struct GuiSizes(Vector2 Window)
     public float AbilitiesWidth => Px(504);
 
     /// <summary>The widest the reasons on a card are, when nothing stands in their way.</summary>
-    public float WhyWidth => Px(610);
+    public float WhyWidth => MathF.Round(Of(GuiText.Small) * 25f);
 
     /// <summary>The widest the words of a notice or of a target are.</summary>
     public float NarrowWidth => Math.Max(Px(430), MathF.Round(Of(GuiText.Small) * 16.5f));
@@ -309,7 +310,7 @@ internal readonly record struct GuiSizes(Vector2 Window)
     public float FactGap => Px(34);
 
     /// <summary>The air between a key in a sentence and a sign that follows it.</summary>
-    public float KeyAir => Px(5);
+    public float KeyAir => Px(1);
 
     /// <summary>The dot between two facts.</summary>
     public float FactDot => Math.Max(3, Px(5));
@@ -317,8 +318,8 @@ internal readonly record struct GuiSizes(Vector2 Window)
     /// <summary>Between an ability's name and whether it is ready.</summary>
     public float WordGap => Px(20);
 
-    /// <summary>How far a mark at the window's edge reaches in, and half its length along the edge.</summary>
-    public Vector2 Wedge => new(Px(20), Px(44));
+    /// <summary>An arrow's length, and its width at the foot; it is as high as the words beside it.</summary>
+    public Vector2 Arrow => new(Px(18), Px(24));
 
     /// <summary>The thickness of a countdown's line.</summary>
     public float UrgentLine => Math.Max(3, Px(9));
@@ -348,7 +349,13 @@ internal readonly record struct GuiSizes(Vector2 Window)
     public float ShadowLooksRound => 30 * Scale;
 
     /// <summary>How far outside a mark its shadow reaches.</summary>
-    public float ShadowReach => (GuiStyle.Shadow.X + (2 * GuiStyle.Shadow.Y)) * Scale;
+    public float ShadowReach => Shadow.X + (2 * Shadow.Y);
+
+    /// <summary>
+    /// The shadow in this window. It is never whole for less than it is at the design's height, since a letter's edge is
+    /// as many pixels wide in a small window as in a large one.
+    /// </summary>
+    public Vector2 Shadow => new(GuiStyle.Shadow.X * Math.Max(1, Scale), GuiStyle.Shadow.Y * Scale);
 
     /// <summary>How much larger than at the design's height everything is.</summary>
     public float Scale => Window.Y / GuiStyle.DesignHeight;
