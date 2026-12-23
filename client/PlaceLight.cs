@@ -12,7 +12,7 @@ internal sealed record PlaceAir(string Word)
     public bool Contacts { get; init; }
 
     /// <summary>How smooth the shadows' edges are.</summary>
-    public RenderingServer.ShadowQuality Shadows { get; init; } = RenderingServer.ShadowQuality.SoftMedium;
+    public RenderingServer.ShadowQuality Shadows { get; init; } = RenderingServer.ShadowQuality.SoftLow;
 
     /// <summary>How many points along each side the sun's shadow map has.</summary>
     public int ShadowPoints { get; init; } = 4096;
@@ -27,7 +27,7 @@ internal sealed record PlaceAir(string Word)
     public static IReadOnlyList<PlaceAir> All { get; } =
     [
         new("cheap") { Scale = 0.75f, ShadowPoints = 2048 },
-        new("middle") { Scale = 0.82f, ShadowPoints = 3072, Shadows = RenderingServer.ShadowQuality.SoftLow },
+        new("middle") { Scale = 0.82f, ShadowPoints = 3072 },
         new("rich") { Contacts = true, Shadows = RenderingServer.ShadowQuality.SoftHigh, ShadowPoints = 6144, Edges = Viewport.Msaa.Msaa4X },
     ];
 }

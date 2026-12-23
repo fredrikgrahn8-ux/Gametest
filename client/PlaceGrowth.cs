@@ -43,8 +43,8 @@ internal sealed class PlaceGrowth : IDisposable
         debrisForm = MeshAdapter.ToArrayMesh(left.Mesh, left.Colours);
         debris = new MeshInstance3D { Name = "Debris", Mesh = debrisForm, MaterialOverride = metal, VisibilityRangeEnd = DebrisMetres };
         parent.AddChild(debris);
-        shortGrass = NewGrass(ShortGoneMetres, (float)HighlandGrass.ShortHalfBlade, maps);
-        tallGrass = NewGrass(TallGoneMetres, (float)HighlandGrass.TallHalfBlade, maps);
+        shortGrass = NewGrass(ShortGoneMetres, maps);
+        tallGrass = NewGrass(TallGoneMetres, maps);
         var (low, high) = (ToArrayMesh(HighlandGrass.ShortTuft()), ToArrayMesh(HighlandGrass.TallTuft()));
         near = ToArrayMesh(HighlandGrass.NearTuft());
         meshes.AddRange([low, high, near]);
@@ -108,17 +108,16 @@ internal sealed class PlaceGrowth : IDisposable
         tallGrass.Dispose();
     }
 
-    private static ShaderMaterial NewGrass(float gone, float halfBlade, PlaceMaps maps)
+    private static ShaderMaterial NewGrass(float gone, PlaceMaps maps)
     {
         var material = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(GrassShader) };
         maps.GiveTo(material);
         material.SetShaderParameter("near_metres", NearMetres);
         material.SetShaderParameter("gone_metres", gone);
-        material.SetShaderParameter("half_blade", halfBlade);
         return material;
     }
 
-    /// <summary>A tuft: as UV the way across a blade, as UV2 how high up it the point is, and as normal the way that the blade goes on there.</summary>
+    /// <summary>A tuft: as UV the way across a blade, as UV2 how high up it the point is and half of how broad it is at its root, and as normal the way that the blade goes on there.</summary>
     private static ArrayMesh ToArrayMesh(HighlandTuft tuft)
     {
         var (positions, tells) = (tuft.Mesh.Positions, tuft.Mesh.Normals);
@@ -129,7 +128,7 @@ internal sealed class PlaceGrowth : IDisposable
             points[i] = new Vector3(positions[3 * i], positions[(3 * i) + 1], positions[(3 * i) + 2]);
             ways[i] = new Vector3(tuft.Ways[3 * i], tuft.Ways[(3 * i) + 1], tuft.Ways[(3 * i) + 2]);
             across[i] = new Vector2(tells[3 * i], tells[(3 * i) + 2]);
-            up[i] = new Vector2(tells[(3 * i) + 1], 0);
+            up[i] = new Vector2(tells[(3 * i) + 1], (float)tuft.HalfBlade);
         }
 
         var arrays = new Godot.Collections.Array();

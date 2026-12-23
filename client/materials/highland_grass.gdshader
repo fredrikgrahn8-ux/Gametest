@@ -10,8 +10,6 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, specular_disabled, skip
 uniform float near_metres = 6.0;
 uniform float gone_metres = 40.0;
 uniform float pixel = 0.0014;
-// Half of how broad a blade is at its root, before the tuft's own size.
-uniform float half_blade = 0.04;
 
 varying float up_blade;
 varying float sun_seen;
@@ -29,6 +27,7 @@ void vertex() {
 	vec3 along = vec3(UV.x, 0.0, UV.y);
 	float wide = length(MODEL_MATRIX[0].xyz);
 	vec3 place = VERTEX;
+	float half_blade = UV2.y;
 	// What has sunk is drawn together to a point, or it would lie on the ground and be seen in rows of dots.
 	place *= vec3(step(0.03, stands), stands, step(0.03, stands));
 	vec3 world = (MODEL_MATRIX * vec4(place, 1.0)).xyz;

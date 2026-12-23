@@ -20,7 +20,8 @@ public sealed record HighlandTufts(double X, double Y, double Z, bool IsTall, fl
 /// <summary>The form of one tuft.</summary>
 /// <param name="Mesh">Its blades. Its normals tell something else: x and z the way across a blade, which it is made broader along, and y how high up the blade the point is.</param>
 /// <param name="Ways">Three numbers a point: the way that the blade goes on there, of length one. Seen from the edge it is made broader across that instead.</param>
-public sealed record HighlandTuft(Mesh Mesh, float[] Ways);
+/// <param name="HalfBlade">Half of how broad a blade is at its root, before the tuft's own size: what a blade lacks of a pixel is reckoned from that.</param>
+public sealed record HighlandTuft(Mesh Mesh, float[] Ways, double HalfBlade);
 
 /// <summary>
 /// The grass of the highland place that stands up: short on the open steppe, higher in the lee, in hollows and where nobody treads, and here and there a tall dry
@@ -35,10 +36,10 @@ public static class HighlandGrass
     public static readonly (double X, double Z, double Reach) Grown = (4, -16, 56);
 
     /// <summary>Half of how broad a blade of the short sort is at its root, before the tuft's own size.</summary>
-    public const double ShortHalfBlade = 0.025;
+    private const double ShortHalfBlade = 0.025;
 
     /// <summary>The same of the tall sort.</summary>
-    public const double TallHalfBlade = 0.0105;
+    private const double TallHalfBlade = 0.0105;
 
     private static readonly bool[] Sorts = [false, true];
 
@@ -184,6 +185,6 @@ public static class HighlandGrass
             }
         }
 
-        return new HighlandTuft(builder.Build(), [.. ways]);
+        return new HighlandTuft(builder.Build(), [.. ways], halfWide);
     }
 }
