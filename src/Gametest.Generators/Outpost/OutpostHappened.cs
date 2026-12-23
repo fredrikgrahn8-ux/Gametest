@@ -40,6 +40,13 @@ public sealed class OutpostHappened(HighlandField chance) : IHighlandHappened
         return new HighlandMark(Math.Min(bare * (1 - (0.7 * lush)), 1), 0, Math.Min(lush, 1), 0.75 * (1 - HighlandGround.Smooth(-0.1, 1.1, near)));
     }
 
+    /// <summary>
+    /// The same with what has happened on the rest of a ground where the outpost is one place among others: for whoever sows grass and lays stones in the match.
+    /// </summary>
+    /// <param name="rest">What has happened elsewhere.</param>
+    /// <param name="middle">The town's middle on that ground, as it is drawn.</param>
+    public IHighlandHappened Among(IHighlandHappened rest, (double X, double Z) middle) => new Both(this, rest, middle);
+
     /// <summary>How deep a crawler's tracks are at a point, 0 to 1.</summary>
     public static double Ruts(double x, double z)
     {
@@ -90,4 +97,21 @@ public sealed class OutpostHappened(HighlandField chance) : IHighlandHappened
     }
 
     private static byte Byte(double share) => (byte)Math.Round(Math.Clamp(share, 0, 1) * 255);
+
+    private sealed class Both(OutpostHappened outpost, IHighlandHappened rest, (double X, double Z) middle) : IHighlandHappened
+    {
+        public HighlandMark At(double x, double z)
+        {
+            var there = rest.At(x, z);
+            var (dx, dz) = (x - middle.X, z - middle.Z);
+            // Out there nothing of the outpost's is left.
+            if (Math.Max(Math.Abs(dx), Math.Abs(dz)) > HighlandMarks.HalfMetres)
+            {
+                return there;
+            }
+
+            var here = outpost.At(dx, dz);
+            return new HighlandMark(Math.Max(there.Bare, here.Bare), Math.Max(there.Burnt, here.Burnt), Math.Max(there.Lush, here.Lush), Math.Max(there.Dark, here.Dark));
+        }
+    }
 }
