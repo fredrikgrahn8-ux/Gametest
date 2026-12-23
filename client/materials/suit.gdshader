@@ -120,8 +120,8 @@ void fragment() {
 	rough = mix(rough, 0.16, pane);
 	// Where an edge of the coat or the cape is turned out one sees the mirror cloth.
 	float mirror = k == 0 || k == 13 ? form.a : 0.0;
-	rough = mix(rough, 0.34 + 0.2 * worn, mirror);
-	metal = max(metal, 0.55 * mirror);
+	rough = mix(rough, 0.50 + 0.2 * worn, mirror);
+	metal = max(metal, 0.35 * mirror);
 
 	// The weave is laid on the folds. It has no more form than one can see from there: the smaller pictures of it are flat.
 	vec2 slope = (form.rg - 0.5) * 2.0;

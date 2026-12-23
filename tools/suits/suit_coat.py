@@ -1,5 +1,5 @@
 """
-The waxed coat: every part of it on one person, and what is painted on each. What hangs loose comes from hang_coat.py; the rest is laid here on what is under it.
+The coat: every part of it on one person, and what is painted on each. What hangs loose comes from hang_coat.py; the rest is laid here on what is under it.
 """
 from parts import *  # noqa: F401,F403
 from hang_coat import Cut, HOLD, OVERLAP, POSES, SKIRT, CAPE
@@ -844,7 +844,7 @@ class Suit:
                 break
             rows.append((t, m))
         crown = []
-        for z, m in ((0.0, 1.0), (0.12, 1.006), (0.30, 1.002), (0.50, 0.988), (0.70, 0.965), (0.84, 0.930), (0.93, 0.865), (0.98, 0.74), (0.995, 0.55), (1.00, 0.30), (1.00, 0.04)):
+        for z, m in ((0.0, 1.0), (0.12, 1.006), (0.30, 1.002), (0.50, 0.978), (0.70, 0.935), (0.84, 0.880), (0.93, 0.800), (0.98, 0.68), (0.995, 0.50), (1.00, 0.30), (1.00, 0.04)):
             dent = soft(1.0, z * 1.3) * 0.003 * ease(np.array([z]), 0.15, 0.7)[0]
             pinch = 0.0015 * np.exp(-((np.abs((A + np.pi / 2 + np.pi) % (2 * np.pi) - np.pi) - 0.55) / 0.30) ** 2) * ease(np.array([z]), 0.45, 0.8)[0]
             # A trough from front to back, where one takes hold of it.

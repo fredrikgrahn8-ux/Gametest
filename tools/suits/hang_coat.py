@@ -1,5 +1,5 @@
 """
-Hangs the waxed coat's loose cloth on a person, in the poses that matter, and keeps where it came to rest.
+Hangs the coat's loose cloth on a person, in the poses that matter, and keeps where it came to rest.
 
   blender -b --offline-mode --factory-startup --python-exit-code 7 -P hang_coat.py -- <who.blend> <poses> <body.import> <out> <piece>[,<piece>] [<pose>]
 

@@ -1,4 +1,4 @@
-"""What is painted on each part of the waxed coat. Every function has the coat, the canvas (see surface.py) and the part; a part's own measures are in part.told."""
+"""What is painted on each part of the coat. Every function has the coat, the canvas (see surface.py) and the part; a part's own measures are in part.told."""
 import numpy as np
 from kit import ease, unit
 from surface import many, noise, creased
