@@ -21,6 +21,10 @@ public sealed class OutpostHappened(HighlandField chance) : IHighlandHappened
         [(20.6, 5), (28.5, 6)], [(4, 18), (7, 27), (-4, 30), (-16, 27), (-17, 14)],
     ];
 
+    // Where crawlers swung in to the counter's scale and out again, before the pad had grown so far; and a short cut to the bunk's back.
+    private static readonly (double X, double Z)[] OldWay = [(19.5, -11.5), (15.2, -6.4), (12.2, -0.4), (8.2, 4.4), (3.6, 7.6)];
+    private static readonly (double X, double Z)[] BackWay = [(20.6, -6), (23.4, 1.5), (22.6, 12), (19.4, 22)];
+
     // Where engines have burned against the ground, how far round, and how much: under the lander's four corners, and where others have come down since.
     private static readonly (double X, double Z, double Far, double Much)[] Blasts =
     [
@@ -33,14 +37,17 @@ public sealed class OutpostHappened(HighlandField chance) : IHighlandHappened
     {
         var small = chance.At(x / 5.7, z / 5.7);
         var uneven = (1.4 * (small.X - 0.5)) + (0.5 * (chance.At(z / 1.9, x / 1.9).Y - 0.5));
-        var bare = 1.1 * (1 - HighlandGround.Smooth(0.1, 1.9, Yard(x, z) + uneven));
+        var bare = 1.1 * (1 - HighlandGround.Smooth(0.1, 1.2, Yard(x, z) + (1.5 * uneven)));
         // Beside the pad it is trodden, but not everywhere: gravel shows, and between the ways something grows.
-        bare = Math.Max(bare, (0.36 + (0.34 * chance.At(x / 13, z / 13).Z)) * (1 - HighlandGround.Smooth(0.2, 2.4, (OutpostPlan.Yard.From(100 * x, 100 * z) / 100) + uneven)));
+        var often = chance.At(x / 13, z / 13).Z + (0.7 * (small.Z - 0.5));
+        bare = Math.Max(bare, (0.31 + (0.42 * HighlandGround.Smooth(0.35, 0.75, often))) * (1 - HighlandGround.Smooth(0.2, 2.4, (OutpostPlan.Yard.From(100 * x, 100 * z) / 100) + uneven)));
         bare = Math.Max(bare, 0.75 * (1 - HighlandGround.Smooth(1.2, 3.2, Math.Min(From(Way, x, z), From(PlateWay, x, z)) + uneven)));
         // Nothing grows through what was poured.
         bare = OutpostForm.WithinPad((float)x, (float)z) > -0.1f ? 1 : bare;
         bare = Math.Max(bare, Ruts(x, z));
-        bare = Math.Max(bare, 1.05 * (1 - HighlandGround.Smooth(0.35, 1.35, Trodden.Min(t => From(t, x, z)) + (0.35 * uneven))));
+        // What was driven before is pressed down still, and grows over from its middle.
+        bare = Math.Max(bare, (0.62 + (0.45 * small.Y)) * Math.Max(Track(OldWay, x, z), Track(BackWay, x, z)));
+        bare = Math.Max(bare, 1.05 * (1 - HighlandGround.Smooth(0.25, 1.05, Trodden.Min(t => From(t, x, z)) + (0.35 * uneven))));
         // Where people stand and read, or wait, and before each door.
         foreach (var (standX, standZ) in Stood)
         {
@@ -87,10 +94,11 @@ public sealed class OutpostHappened(HighlandField chance) : IHighlandHappened
         var way = Track(Way, x, z);
         var plate = Track(PlateWay, x, z);
         return Math.Max(way, plate);
-
-        static double Track((double X, double Z)[] line, double x, double z) =>
-            1 - HighlandGround.Smooth(TrackHalf - 0.1, TrackHalf + 0.18, Math.Abs(From(line, x, z) - Gauge));
     }
+
+    /// <summary>The same for one line that crawlers have taken.</summary>
+    private static double Track((double X, double Z)[] line, double x, double z) =>
+        1 - HighlandGround.Smooth(TrackHalf - 0.1, TrackHalf + 0.18, Math.Abs(From(line, x, z) - Gauge));
 
     /// <summary>How far a point is from the yard's slabs, in metres; 0 on them.</summary>
     public static double Yard(double x, double z) => Math.Min(OutpostPlan.Laid.Min(a => a.From(100 * x, 100 * z)), Plate.From(100 * x, 100 * z)) / 100;

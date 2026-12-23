@@ -27,7 +27,7 @@ public sealed partial class OutpostForm
 
     /// <summary>
     /// The yard: what was poured under the first ship that came down here, and has been poured on to since, as far as anybody had use for it; it goes in under the walls, and at its edge down into the soil. Beside it there are only ways that have
-    /// been trodden, with plates laid down where they are soft; and over it all goes what the houses feed each other with.
+    /// been trodden, with a covered duct across, and on the way out plates where it is soft; and over it all goes what the houses feed each other with.
     /// </summary>
     private void Yard() => Piece("yard", s =>
     {
@@ -111,39 +111,59 @@ public sealed partial class OutpostForm
                 var middle = from + (along * at);
                 var (left, right) = (middle - (aside * 1.8f), middle + (aside * 1.75f));
                 s.Worn = 1;
-                s.Beam(V(left.X, s.GroundAt(left.X, left.Y) - 0.035f, left.Y), V(right.X, s.GroundAt(right.X, right.Y) - 0.035f, right.Y), k % 3 == 1 ? 0.62f : 0.34f, 0.12f, k % 3 == 1 ? OutpostStuff.Hull : OutpostStuff.Steel, 0.02f, chance: (float)HighlandStone.Chance((4 * i) + k, 781));
+                s.Beam(V(left.X, s.GroundAt(left.X, left.Y) - 0.035f, left.Y), V(right.X, s.GroundAt(right.X, right.Y) - 0.035f, right.Y), k % 3 == 1 ? 0.62f : 0.34f, 0.12f, k % 3 == 1 ? OutpostStuff.Hull : OutpostStuff.Composite, 0.02f, chance: (float)HighlandStone.Chance((4 * i) + k, 781));
                 s.Worn = 0;
             }
         }
 
-        // From the pad's edge to the board, to the hut and between the houses in the south: so far apart as one steps.
-        foreach (var (from, to, seed) in new (Vector2, Vector2, int)[] { (new(9.4f, -9f), new(13.2f, 6.6f), 10), (new(15.4f, -17.6f), new(20.3f, -25.6f), 40), (new(20.3f, 0.6f), new(16.6f, 6.6f), 60) })
+        DuctOver(s, new(9.2f, -9.4f), new(13.6f, 7.2f));
+    }
+
+    /// <summary>
+    /// A duct that was dug across the soft yard, for what bunk-north is fed with: lid against lid from the one pad to the other, so that one walks on it dry; every third is a grating that water goes down by. It lies in the soil, with its two rims
+    /// hardly over that.
+    /// </summary>
+    private static void DuctOver(OutpostShell s, Vector2 from, Vector2 to)
+    {
+        const float half = 0.42f;
+        var length = Vector2.Distance(from, to);
+        var along = (to - from) / length;
+        var count = (int)(length / 1.18f);
+        for (var i = 0; i < count; i++)
         {
-            var length = Vector2.Distance(from, to);
-            var along = (to - from) / length;
-            for (var (at, k) = (0.6f, seed); at < length - 0.5f; at += 1.35f + (0.5f * (float)HighlandStone.Chance(k, 783)), k++)
-            {
-                var middle = from + (along * at) + (0.4f * new Vector2(-along.Y, along.X) * ((float)HighlandStone.Chance(k, 784) - 0.5f));
-                Sheet(s, middle, MathF.Atan2(along.X, along.Y) + (0.5f * ((float)HighlandStone.Chance(k, 785) - 0.5f)), new Vector2(0.75f + (0.35f * (float)HighlandStone.Chance(k, 786)), 1.0f + (0.5f * (float)HighlandStone.Chance(k, 787))), (float)HighlandStone.Chance(k, 788));
-            }
+            var at = from + (along * length * ((i + 0.5f) / count));
+            var deep = (length / count / 2) - 0.008f;
+            var number = i;
+            OutpostKit.In(s, Matrix4x4.CreateRotationX(-MathF.PI / 2) * Matrix4x4.CreateRotationY(MathF.Atan2(along.X, along.Y)) * Leaning(s, at, 0), () => DuctLid(s, half, deep, number));
         }
     }
 
-    /// <summary>A plate on the ground, leaning as that does, turned so much, so wide and so long.</summary>
-    private static void Sheet(OutpostShell s, Vector2 at, float turns, Vector2 size, float chance)
+    /// <summary>One length of the duct: its two rims, and between them a lid with two holes to lift it by, or a grating over the dark.</summary>
+    private static void DuctLid(OutpostShell s, float half, float deep, int number)
     {
-        var (halfX, halfZ) = (size.X / 2, size.Y / 2);
-        OutpostKit.In(s, Matrix4x4.CreateRotationX(-MathF.PI / 2) * Matrix4x4.CreateRotationY(turns) * Leaning(s, at, 0), () =>
+        foreach (var side in new[] { -1, 1 })
+        {
+            s.Box(V((side * (half + 0.035f)) - 0.035f, -deep - 0.008f, -0.12f), V((side * (half + 0.035f)) + 0.035f, deep + 0.008f, 0.03f), OutpostStuff.Zinc, 0.006f, 1);
+        }
+
+        if (number % 3 != 1)
         {
             s.Worn = 1;
-            s.Rounded(V(-halfX, -halfZ, -0.05f), V(halfX, halfZ, 0.022f), 0.08f, OutpostStuff.Hull, 0.008f, chance);
-            foreach (var y in s.IsFine ? new[] { -halfZ + 0.08f, 0, halfZ - 0.08f } : [])
+            s.Box(V(-half, -deep, -0.1f), V(half, deep, 0.022f), OutpostStuff.Hull, 0.006f, 1, (float)HighlandStone.Chance(number, 788));
+            s.Worn = 0;
+            foreach (var y in s.IsFine ? new[] { -deep + 0.14f, deep - 0.14f } : [])
             {
-                OutpostKit.Bolts(s, V(-halfX + 0.08f, y, 0.022f), V(halfX - 0.08f, y, 0.022f), 4, 0.018f);
+                s.Box(V(-0.075f, y - 0.018f, 0f), V(0.075f, y + 0.018f, 0.0235f), OutpostStuff.Black, 0.004f);
             }
 
-            s.Worn = 0;
-        });
+            return;
+        }
+
+        s.Box(V(-half, -deep, -0.12f), V(half, deep, 0.008f), OutpostStuff.Black, 0);
+        for (var y = -deep + 0.02f; y < deep - 0.02f && s.Level < 2; y += s.IsFine ? 0.05f : 0.1f)
+        {
+            s.Box(V(-half, y, 0f), V(half, y + 0.012f, 0.026f), OutpostStuff.Zinc, 0);
+        }
     }
 
     /// <summary>The frame of what lies on the ground and leans as that does, so far over it.</summary>
