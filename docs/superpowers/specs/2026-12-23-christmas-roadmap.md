@@ -36,7 +36,7 @@ Beside it, small: the play guide's lock (approved), the small faults from the re
 
 - Everything is drafts. Nothing is merged that the owner has not played. No locked path; what belongs there is written as text for the owner's hand.
 - The rules decide, the picture follows: no look promises a rule that does not exist, and nothing in the match's rules is changed by a look. New figures (price, treasury, distances) are the AI's first ones and are named as such.
-- 30 frames a second on the owner's machine is the aim and is not known: it has not been tried there with all in one picture and two windows. Three settings, with *cheap* as the way out, and the measuring on the bench tells which. On the development machine: at most 33 ms at one window.
+- **The owner's machine is about eleven times faster than was reckoned.** The highland with everything on in *rich* takes 7 ms there (read by the owner on 23 December 2026, #140) and 78 ms on the development machine. So *rich* is what the evening is made for, and there is room for more: denser and longer grass, longer sight, finer shadows, thicker air. **The new measure on the development machine: *rich* at most 150 ms, *middle* at most 40.** Two windows at once are still not tried. *Cheap* stays as the way out.
 - Each part has its builder, its reviewer, and somebody who has seen nothing. The whole is rehearsed with two real clients, keys let go as quickly as a person does, before the owner is told that it is ready.
 - Taken ready-made: only what is free for all use (CC0), with source and licence written down.
 
