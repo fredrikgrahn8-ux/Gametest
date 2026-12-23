@@ -6,8 +6,9 @@ namespace Gametest.Client;
 /// <summary>
 /// Pictures and times of the highland place without anybody at the bench: <c>--bench=place --place-album=&lt;folder&gt;</c>. A line makes a picture:
 /// <c>name air time layers place</c>, where the layers are the numbers of those that are on, or 0, and the place is <c>rise</c>, <c>silo</c>, <c>hatch</c> or
-/// <c>path:&lt;0 to 1&gt;</c>. After that can come, in any order: <c>look=x,height,z,round,up,metres</c>, from where the camera looks, as <see cref="PlaceCamera.Look"/>
-/// takes it, the height over the ground; <c>size=1920x1080</c>; <c>measure</c>, which prints what a frame takes and the memory; and
+/// <c>path:&lt;0 to 1&gt;</c>, or <c>at:x,z,degrees,pose,speed</c>, anywhere, walking or running where it stands. After that can come, in any order: <c>look=x,height,z,round,up,metres</c>, from where the camera looks, as <see cref="PlaceCamera.Look"/>
+/// takes it, the height over the ground; or <c>face=round,up,metres,height</c>, at the figure from so many degrees to its left, at its face or, where there is a height, so high over
+/// its feet; <c>who=woman</c> and <c>weapon=standard</c>, who stands there with what, until another line says else; <c>size=1920x1080</c>; <c>measure</c>, which prints what a frame takes and the memory; and
 /// <c>shadows=2,4096</c>, how smooth their edges are and how many points the map has; and <c>air.name=value</c>, <c>sun.</c>, <c>view.</c> or the beginning of
 /// a node's name, such as <c>Ground.</c>, which try one of the engine's own settings until the next line. <c>--place-list=&lt;file&gt;</c> gives other lines.
 /// </summary>
@@ -62,6 +63,17 @@ internal static class PlaceAlbum
 
         view.ShowAir(PlaceAir.All.First(a => a.Word == words[1]));
         view.ShowTime(words[2]);
+        string? Said(string option) => words.LastOrDefault(w => w.StartsWith(option, StringComparison.Ordinal))?[option.Length..];
+        if (Said("who=") is { } who)
+        {
+            await view.Figure.Become(Figure.Of(who));
+        }
+
+        if (Said("weapon=") is { } weapon)
+        {
+            await view.Figure.Carry(weapon);
+        }
+
         switch (words[4].Split(':'))
         {
             case ["rise"]:
@@ -76,6 +88,10 @@ internal static class PlaceAlbum
             case ["path", var share]:
                 view.Visit.OnPath(Number(share));
                 break;
+            case ["at", var numbers]:
+                var at = numbers.Split(',');
+                view.Visit.Put(Number(at[0]), Number(at[1]), Number(at[2]), Enum.Parse<HoldPose>(at[3], ignoreCase: true), at.Length > 4 ? Number(at[4]) : 0);
+                break;
             default:
                 throw new FormatException($"'{words[4]}' is no place in the highlands");
         }
@@ -88,6 +104,21 @@ internal static class PlaceAlbum
             {
                 var n = value.Split(',').Select(Number).ToArray();
                 view.Visit.Look(view.Ground.OnGround(new Vector3(n[0], 0, n[2])) + new Vector3(0, n[1], 0), n[3], n[4], n[5]);
+            }
+            else if (name == "face")
+            {
+                // The head has come where the pose has it only when that has been drawn.
+                for (var i = 0; i < FramesToSettle; i++)
+                {
+                    await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+                }
+
+                var n = value.Split(',').Select(Number).ToArray();
+                view.Visit.LookAtFigure(n[0], n[1], n[2], n.Length > 3 ? n[3] : 0);
+            }
+            else if (name is "who" or "weapon")
+            {
+                continue;
             }
             else if (name == "size")
             {

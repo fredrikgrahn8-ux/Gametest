@@ -15,6 +15,9 @@ internal static class WorkSuit
     private const string ShaderPath = "res://materials/work_suit.gdshader";
     private const string BodyMesh = "SuperHero_Male";
 
+    /// <summary>How thick the gloves are; the hold reckons with it, from today's figure's file.</summary>
+    private const float GloveMetres = 0.0025f;
+
     // The places on the body at rest: it stands with its arms straight out, its feet at 0, in metres. The arms run along x.
     private const float GloveFrom = 0.69f;
     // Where the arm begins; the sleeve's seam is drawn a little nearer the neck, at the shader's SLEEVE_FROM.
@@ -48,13 +51,21 @@ internal static class WorkSuit
     private static ShaderMaterial? suit;
     private static StandardMaterial3D? eyes;
 
-    /// <summary>Puts the suit on the body, in place of its skin. The suit is made once and shared by all who have the same body.</summary>
+    /// <summary>
+    /// Puts the suit on the body, in place of its skin. The suit is made once and shared by all who have the same body. It is cut for today's figure; the two people have
+    /// an undersuit of their own, and are left in it.
+    /// </summary>
     /// <exception cref="InvalidOperationException">
     /// The body is not in the tree yet, or is not the one that the suit is cut for; it is then left as it was.
     /// </exception>
     public static void Dress(PlaceholderBody body)
     {
         ArgumentNullException.ThrowIfNull(body);
+        if (body.Who.IsPerson)
+        {
+            return;
+        }
+
         var parts = body.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>().ToList();
         if (parts.FirstOrDefault(part => part.Name == BodyMesh) is not { Mesh: { } skin } whole)
         {
@@ -97,7 +108,7 @@ internal static class WorkSuit
             // Over the shoulder's ball, which is broad enough and stands in a corner when the arm hangs, it is drawn so tight that it comes in under it.
             var ball = Mathf.SmoothStep(0.36f, 0.3f, aside) * Mathf.SmoothStep(0.215f, 0.25f, aside) * Mathf.SmoothStep(1.43f, 1.49f, p.Y);
             var sleeve = Mathf.Lerp(0.018, -0.004, ball);
-            return aside > GloveFrom ? (HandShape.GloveMetres, 0, 0)
+            return aside > GloveFrom ? (GloveMetres, 0, 0)
                 : ((float)Mathf.Lerp(0.006, sleeve, cuff) + Ridge(p), 1, (float)Mathf.Lerp(0.004, Mathf.Lerp(0.011, -0.03, ball), cuff) + Ridge(p));
         }
 

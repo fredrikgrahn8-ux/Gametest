@@ -1,0 +1,48 @@
+shader_type spatial;
+
+// Skin. Its picture has all of its colour, and its form how it stands (red and green), how dry it is (blue) and how much of the sky a hollow
+// sees (alpha); tools/person/skin.py paints both. Blood just under it carries the light a little way: where the light grazes, the red is the last to go.
+
+uniform sampler2D colour_map : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D form_map : hint_default_white, filter_linear_mipmap_anisotropic;
+// How far the red, the green and the blue reach over the edge of the shade.
+uniform vec3 reach = vec3(0.72, 0.94, 1.0);
+uniform float oil : hint_range(0.0, 1.0) = 0.22;
+
+varying float shade;
+
+void fragment() {
+	vec4 form = texture(form_map, UV);
+	ALBEDO = texture(colour_map, UV).rgb;
+	NORMAL_MAP = vec3(form.rg, 1.0);
+	ROUGHNESS = form.b;
+	SPECULAR = 0.35;
+	shade = form.a;
+	AO = form.a;
+	AO_LIGHT_AFFECT = 0.0;
+}
+
+float spread(float nh, float rough) {
+	float a = rough * rough;
+	float d = nh * nh * (a * a - 1.0) + 1.0;
+	return a * a / (PI * d * d);
+}
+
+void light() {
+	float nl = dot(NORMAL, LIGHT);
+	float nv = max(dot(NORMAL, VIEW), 0.05);
+	vec3 h = normalize(LIGHT + VIEW);
+	float nh = max(dot(NORMAL, h), 0.0);
+	float lh = max(dot(LIGHT, h), 0.0);
+	float lit = max(nl, 0.0);
+	vec3 soft = pow(vec3(lit), reach);
+	// The down that all skin has catches a light from beside.
+	float down = 0.10 * pow(1.0 - nv, 4.0) * smoothstep(0.0, 0.5, nl);
+	DIFFUSE_LIGHT += (soft + down) * mix(0.55, 1.0, shade) * ATTENUATION * LIGHT_COLOR / PI;
+	// Dry skin, and a thin film of oil on it.
+	float k = (ROUGHNESS + 1.0) * (ROUGHNESS + 1.0) / 8.0;
+	float seen = 0.25 / ((nv * (1.0 - k) + k) * (max(nl, 0.02) * (1.0 - k) + k));
+	float shine = mix(spread(nh, ROUGHNESS), spread(nh, ROUGHNESS * 0.62), oil);
+	float fresnel = 0.028 + 0.972 * pow(1.0 - lh, 5.0);
+	SPECULAR_LIGHT += shine * seen * fresnel * lit * mix(0.3, 1.0, shade) * ATTENUATION * LIGHT_COLOR * SPECULAR_AMOUNT;
+}

@@ -56,6 +56,12 @@ public partial class PlaceholderBody : Node3D
     private Skeleton3D? skeleton;
     private double speed;
 
+    /// <summary>Who it is; said before the body is in the tree.</summary>
+    internal Figure Who { get; init; } = Figure.Today;
+
+    /// <summary>The eyes and the lids of one who has them; null for today's figure.</summary>
+    internal PersonFace? Face { get; private set; }
+
     /// <summary>The speed shown, in metres per second; the movement and its pace follow it from the next frame.</summary>
     public double ShownSpeed
     {
@@ -83,6 +89,9 @@ public partial class PlaceholderBody : Node3D
     /// <summary>How much longer this body's legs are than the placeholder's; the clips' natural speeds scale with it.</summary>
     public double LegLengthRatio { get; set; } = 1.0;
 
+    /// <summary>How much longer this body's stride is in the sprint, beside what its legs say.</summary>
+    internal double SprintStride { get; set; } = 1.0;
+
     /// <summary>The pick the body plays now.</summary>
     public GaitPick Playing { get; private set; } = Gait.Pick(0);
 
@@ -91,15 +100,23 @@ public partial class PlaceholderBody : Node3D
 
     public override void _Ready()
     {
-        var body = GD.Load<PackedScene>(BodyPath).Instantiate<Node3D>();
+        var body = GD.Load<PackedScene>(Who.Body).Instantiate<Node3D>();
         // The model faces +z; the player's forward (and its nose) is -z.
         body.Rotation = new Vector3(0, Mathf.Pi, 0);
         AddChild(body);
 
-        flatMaterial ??= new StandardMaterial3D { AlbedoColor = Flat };
-        foreach (var mesh in body.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>())
+        if (Who.IsPerson)
         {
-            mesh.MaterialOverride = flatMaterial;
+            PersonLook.Dress(body, Who);
+            (LegLengthRatio, SprintStride) = (Who.Measures.LegRatio, Who.Measures.SprintStride);
+        }
+        else
+        {
+            flatMaterial ??= new StandardMaterial3D { AlbedoColor = Flat };
+            foreach (var mesh in body.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>())
+            {
+                mesh.MaterialOverride = flatMaterial;
+            }
         }
 
         // Each clip through its own time scale into one input of the transition.
@@ -128,6 +145,10 @@ public partial class PlaceholderBody : Node3D
 
         skeleton = body.GetNode<Skeleton3D>("%GeneralSkeleton");
         AddFeet(skeleton);
+        if (Who.IsPerson)
+        {
+            Face = PersonFace.AddTo(skeleton, Who.Measures);
+        }
     }
 
     /// <summary>
@@ -211,7 +232,7 @@ public partial class PlaceholderBody : Node3D
             return;
         }
 
-        var pick = hold.Pick(speed, LegLengthRatio);
+        var pick = hold.Pick(speed, LegLengthRatio, SprintStride);
         if (pick == Playing)
         {
             return;

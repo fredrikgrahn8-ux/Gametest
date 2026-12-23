@@ -111,8 +111,8 @@ public partial class WeaponHands : SkeletonModifier3D
         var skeleton = body.Skeleton ?? throw new InvalidOperationException("the body is not ready");
         // The bones first: where one is not there, no node has been made.
         int Bone(string name) => HandShape.Bone(skeleton, name);
-        var (right, left) = (new HandShape(skeleton, "Right"), new HandShape(skeleton, "Left"));
-        var (rest, neck, head) = (BodyAtRest.Of(skeleton), Bone("Neck"), Bone("Head"));
+        var (right, left) = (new HandShape(skeleton, "Right", body.Who.Measures), new HandShape(skeleton, "Left", body.Who.Measures));
+        var (rest, neck, head) = (BodyAtRest.Of(skeleton, body.Who.Measures), Bone("Neck"), Bone("Head"));
         int[] spine = [.. SpineNames.Select(Bone)];
         (int, int, float)[] rodBones = [.. Rods.Select(rod => (Bone(rod.From), Bone(rod.To), rod.Metres))];
         var hands = new WeaponHands
@@ -140,6 +140,8 @@ public partial class WeaponHands : SkeletonModifier3D
             hands.arms.SetPoleDirection(i, SecondaryDirection.MinusZ);
         }
 
+        // The eyes look from where the head then is.
+        body.Face?.GoLast();
         return hands;
     }
 
@@ -228,6 +230,11 @@ public partial class WeaponHands : SkeletonModifier3D
     {
         changed = Math.Min(changed + (delta / ChangeSeconds), 1);
         now = WeaponStance.Between(from, hold![pose], (float)Mathf.SmoothStep(0, 1, changed));
+        if (body.Face is { } face)
+        {
+            face.Aims = now.Sighted > 0.5f;
+        }
+
         // When the feet stand to the right of the aim, the whole body does; the carbine still points where the figure faces.
         body.Rotation = new Vector3(0, -FeetTurnNow, 0);
     }
@@ -283,7 +290,7 @@ public partial class WeaponHands : SkeletonModifier3D
         var chest = skeleton.GetBoneGlobalPose(spine[^1]).Basis.GetRotationQuaternion();
         var bent = chest.Slerp(looks, 0.5f);
         var at = root + (bent * upright);
-        var eye = looks * CarbineHold.RightEye;
+        var eye = looks * hold!.RightEye;
         if (now.Sighted > 0)
         {
             var line = weaponNow * hold!.EyeAt;

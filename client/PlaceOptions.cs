@@ -6,7 +6,7 @@ namespace Gametest.Client;
 
 /// <summary>
 /// What the command line asks of the highland place: <c>--place-air=&lt;cheap, middle or rich&gt;</c>, <c>--place-time=&lt;HH:MM&gt;</c>,
-/// <c>--place-state=&lt;a silo state&gt;</c>, <c>--place-seed=&lt;a whole number&gt;</c>, and <c>--place-album=&lt;folder&gt;</c>. What cannot be read is told in
+/// <c>--place-state=&lt;a silo state&gt;</c>, <c>--place-seed=&lt;a whole number&gt;</c>, <c>--place-figure=&lt;today, woman or man&gt;</c>, and <c>--place-album=&lt;folder&gt;</c>. What cannot be read is told in
 /// the log, and all is then the usual.
 /// </summary>
 internal sealed record PlaceOptions
@@ -19,6 +19,9 @@ internal sealed record PlaceOptions
 
     /// <summary>How far the job on the silo has come.</summary>
     public SiloState State { get; init; } = SiloState.Named.First(n => n.Name == "lock-broken").State;
+
+    /// <summary>Who stands there.</summary>
+    public Figure Who { get; init; } = Figure.Today;
 
     /// <summary>The ground's seed.</summary>
     public int Seed { get; init; } = HighlandGround.TrialSeed;
@@ -37,6 +40,7 @@ internal sealed record PlaceOptions
                 Air = Given("--place-air=") is { } air ? PlaceAir.All.FirstOrDefault(a => a.Word == air) ?? throw new FormatException($"there is no light '{air}'") : usual.Air,
                 Time = Given("--place-time=") is { } time ? TimeOnly.ParseExact(time, "HH:mm", CultureInfo.InvariantCulture).ToString("HH:mm", CultureInfo.InvariantCulture) : usual.Time,
                 State = Given("--place-state=") is { } state ? ThingsView.StateOf(state) : usual.State,
+                Who = Given("--place-figure=") is { } who ? Figure.Of(who) : usual.Who,
                 Seed = Given("--place-seed=") is { } seed ? int.Parse(seed, CultureInfo.InvariantCulture) : usual.Seed,
             };
         }
