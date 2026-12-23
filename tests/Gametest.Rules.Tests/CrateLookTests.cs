@@ -23,5 +23,51 @@ public class CrateLookTests
 
     [Fact]
     public void ANullMeasuresIsRefused() =>
-        Assert.Throws<ArgumentNullException>(() => CrateLook.Label(null!));
+        Assert.Throws<ArgumentNullException>(() => CrateLook.Label((CrateMeasures)null!));
+
+    [Fact]
+    public void ACassetteIsLabelledByItsName() =>
+        Assert.Equal("cassette, 11.3 kg", CrateLook.Label(CellThings.Cassette));
+
+    [Fact]
+    public void ACellPackIsLabelledByItsName() =>
+        Assert.Equal("cell pack, 3.8 kg", CrateLook.Label(CellThings.Pack));
+
+    [Fact]
+    public void TheFirstCrateRecipeIsLabelledAsACrate() =>
+        Assert.Equal("crate, 5.8 kg", CrateLook.Label(CrateRecipe.First));
+
+    [Fact]
+    public void ANullRecipeIsRefused() =>
+        Assert.Throws<ArgumentNullException>(() => CrateLook.Label((CrateRecipe)null!));
+
+    [Theory]
+    [InlineData(ThingKind.Crate, "crate")]
+    [InlineData(ThingKind.Pack, "cell pack")]
+    [InlineData(ThingKind.Cassette, "cassette")]
+    [InlineData(ThingKind.Tool, "breaching tool")]
+    [InlineData(ThingKind.Torch, "cutting torch")]
+    [InlineData(ThingKind.Suit, "test suit")]
+    public void EachKindHasItsName(ThingKind kind, string expected) =>
+        Assert.Equal(expected, CrateLook.Name(kind));
+
+    [Fact]
+    public void AnUndefinedKindHasNoName() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => CrateLook.Name((ThingKind)6));
+
+    [Fact]
+    public void ATestToolAndATestSuitAreLabelledByTheirNamesAndWeights()
+    {
+        Assert.Equal("breaching tool, 2.5 kg", CrateLook.Label(GearThings.TestTool));
+        Assert.Equal("test suit, 8.3 kg", CrateLook.Label(GearThings.TestSuit));
+    }
+
+    [Fact]
+    public void TheToolsAreNamed()
+    {
+        Assert.Equal("breaching tool", CrateLook.Name(ThingKind.Tool));
+        Assert.Equal("cutting torch", CrateLook.Name(ThingKind.Torch));
+        Assert.Equal("breaching tool, 2.5 kg", CrateLook.Label(GearThings.TestTool));
+        Assert.Equal("cutting torch, 3.4 kg", CrateLook.Label(GearThings.CuttingTorch));
+    }
 }

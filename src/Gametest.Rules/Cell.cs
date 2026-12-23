@@ -2,6 +2,7 @@ using System.Globalization;
 using Gametest.Logic;
 using Gametest.Logic.Ledger;
 using Gametest.Logic.Things;
+using Gametest.Logic.Work;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Sending;
@@ -134,6 +135,908 @@ public sealed class Cell
     /// </summary>
     public bool WorkSites { get; init; }
 
+    /// <summary>
+    /// Whether the world has the silo (<see cref="Gametest.Logic.Work.Silo"/>); every <see cref="Welcome"/> says so,
+    /// and <see cref="Work"/> counts work only then.
+    /// </summary>
+    public bool Silo { get; init; }
+
+    /// <summary>
+    /// Whether <see cref="Work"/> watches each member's step for its disturbance (<see cref="Disturbances"/>), answers
+    /// it (<see cref="TryUseAbility"/>) and sets off the alarm; false by default, so a cell that is not told works as
+    /// before (Ruling 10). The cell server sets it with <see cref="Silo"/>.
+    /// </summary>
+    public bool Disturbs { get; init; }
+
+    /// <summary>
+    /// Whether the silo's steps are worked side by side (<see cref="Gametest.Logic.Work.Silo.Before"/>): after the
+    /// casing one member may work the lock while another releases the vessel, and every <see cref="JobNow"/> tells the
+    /// member's step, the steps done, the steps others keep and whether the disturbance shown is another step's; false
+    /// by default, so a cell that is not told works each step after the one before, as before. The cell server sets it
+    /// with <see cref="Silo"/>.
+    /// </summary>
+    public bool SideBySide { get; init; }
+
+    /// <summary>
+    /// Whether a step of the silo needs the hands it names (<see cref="JobStep.Hands"/>: the lift aboard two), so that
+    /// it counts only in a turn when two keepers both could work and a lone keeper waits for a second hand
+    /// (<see cref="JobPause.SecondHand"/>); false by default, so a cell that is not told works every step with one hand,
+    /// as before. The cell server sets it with <see cref="Silo"/>.
+    /// </summary>
+    public bool TwoHands { get; init; }
+
+    /// <summary>
+    /// Whether the hands that lift the vessel aboard take the ore left in the silo at the lift's finish
+    /// (<see cref="Gametest.Logic.Work.Silo.Split"/>, in ascending id; <see cref="Taken"/>), each kept for its player
+    /// (<see cref="OreCarried"/>) and told in <see cref="JobNow.Carried"/>; false by default, so a cell that is not
+    /// told leaves the ore in the silo, as before. The cell server sets it with <see cref="Silo"/>.
+    /// </summary>
+    public bool TakesOre { get; init; }
+
+    /// <summary>
+    /// Whether the fast lock step breaks the silo's lock (<see cref="JobStep.Breaks"/>) and, once the silo is done, the
+    /// lock is repaired in steps (<see cref="LockRepair"/>) as a second job; false by default, so a cell that is not
+    /// told never breaks the lock and works as before. The cell server sets it from the preset's <c>"repair"</c>.
+    /// </summary>
+    public bool Repairs { get; init; }
+
+    /// <summary>The silo's figures the disturbances follow from: the silo's own (<see cref="Gametest.Logic.Work.Silo.Numbers"/>) unless set.</summary>
+    public SiloNumbers SiloNumbers { get; init; } = Gametest.Logic.Work.Silo.Numbers;
+
+    /// <summary>
+    /// A held wish to work counts only for a member whose last state was taken within this many turns of the turn, as
+    /// the lamp (<see cref="LampHeardTurns"/>): a frozen or lost client does not keep working. The AI's first figure of
+    /// 20 December 2026.
+    /// </summary>
+    public const uint WorkHeardTurns = 10;
+
+    // The last turn the work was counted in, so a turn that comes twice counts once.
+    private uint? workedAt;
+
+    /// <summary>
+    /// The steps the last <see cref="Work"/> call finished, for the log: each player, its step, counted from 1, the
+    /// way the step was finished in, and the ore that cost the silo; empty after a call that did not count.
+    /// </summary>
+    public IReadOnlyList<(int PlayerId, int Step, WorkWay Way, int OreLost)> Finished { get; private set; } = [];
+
+    /// <summary>
+    /// The disturbance changes of the last <see cref="Work"/> call, for the log: the player whose change it is (the
+    /// step's worker, else the step's hand), the step, counted from 1, the way worked, the kind and what changed (never <see cref="DisturbanceChange.None"/>); empty
+    /// after a call that did not count, as <see cref="Finished"/>.
+    /// </summary>
+    public IReadOnlyList<(int PlayerId, int Step, WorkWay Way, DisturbanceKind Kind, DisturbanceChange Change)> Disturbed { get; private set; } = [];
+
+    // The silo's job, step by step: each step's progress, way, watch, hands and keepers; side by side in the silo's order
+    // (SideBySide), else each step after the one before; the lift with two hands (TwoHands), else one. Made on first
+    // use, after the init properties are set.
+    private SiloJob? siloJob;
+
+    private SiloJob silo => siloJob ??= new SiloJob(Gametest.Logic.Work.Silo.Steps, SideBySide ? Gametest.Logic.Work.Silo.Before : null, TwoHands);
+
+    // The lock's repair, a second job of three steps in order with one hand; made on first use. It opens once the lock
+    // has broken (lockBroke, also once mended) and the silo is done; the lock's state is SiloLock.
+    private SiloJob? repairJob;
+
+    private SiloJob repair => repairJob ??= new SiloJob(LockRepair.Steps);
+
+    private bool lockBroke;
+
+    // The job the safe run in force started on; it stops when that job is done.
+    private SiloJob? safelyOn;
+
+    // The job the cell works now: the repair once the lock has broken and the silo is done, else the silo's.
+    private SiloJob CurrentJob => Repairs && lockBroke && silo.Done ? repair : silo;
+
+    private JobKind JobKindOf(SiloJob job) => repairJob is not null && ReferenceEquals(job, repairJob) ? JobKind.Repair : JobKind.Breaching;
+
+    /// <summary>The silo's lock: worn at the start, broken by the fast lock step, then mended by the repair (<see cref="Repairs"/>). Without <see cref="Repairs"/> it still reads (70, 100), and <see cref="JobNow"/> carries no lock. It starts from the fixed <c>Silo.Numbers</c>, while the countdown reads the cell's own <see cref="SiloNumbers"/>.</summary>
+    public Durability SiloLock { get; private set; } = LockRepair.Whole;
+
+    /// <summary>What the repair's fast steps have lowered the lock's maximum by so far (<see cref="JobStep.MaxLost"/>).</summary>
+    public int SiloLockLowered { get; private set; }
+
+    /// <summary>The job the last counting <see cref="Work"/> call worked; every list of that call is of it.</summary>
+    public JobKind WorkedJob { get; private set; }
+
+    /// <summary>The player id of the keeper whose fast lock step broke the lock in the last <see cref="Work"/> call; 0 for none, cleared as <see cref="Finished"/>.</summary>
+    public int LockBrokenBy { get; private set; }
+
+    /// <summary>The lock as the repair's last step mended it in the last <see cref="Work"/> call; null for none, cleared as <see cref="Finished"/>.</summary>
+    public Durability? LockMended { get; private set; }
+
+    /// <summary>The player id of the silo's hand: the one last given a step of the silo; 0 until the first.</summary>
+    public int SiloHand => silo.Hand;
+
+    /// <summary>
+    /// The changes of a step's hand in the last <see cref="Work"/> call, for the log, each from an earlier hand (the
+    /// step's own, else the hand of the step before it; the first hand the silo ever has is not listed); empty after a call that did not count, as <see cref="Finished"/>.
+    /// </summary>
+    public IReadOnlyList<HandChange> HandsChanged { get; private set; } = [];
+
+    // The member that does the silo all safely, 0 for no run; and each member's last ask since the last counting Work.
+    private int safelyHand;
+    private readonly SortedDictionary<int, bool> safelyAsks = [];
+
+    /// <summary>The player id of the member that does the silo all safely; 0 when no run goes.</summary>
+    public int SafelyHand => safelyHand;
+
+    /// <summary>
+    /// The changes of a safe run in the last <see cref="Work"/> call, for the log: the stop of a run first, then each
+    /// ask in ascending player id; empty after a call that did not count, as <see cref="HandsChanged"/>.
+    /// </summary>
+    public IReadOnlyList<SafelyChange> SafelyChanged { get; private set; } = [];
+
+    /// <summary>
+    /// Notes a member's ask to do the silo all safely (<paramref name="on"/>) or to stop. Only the member's last ask
+    /// before the next counting <see cref="Work"/> counts; that call decides it.
+    /// </summary>
+    /// <param name="playerId">The player.</param>
+    /// <param name="on">Whether it asks to start a run (true) or to stop one (false).</param>
+    /// <returns>False for a player that is not a member; else true.</returns>
+    public bool AskSafely(int playerId, bool on)
+    {
+        if (!members.ContainsKey(playerId))
+        {
+            return false;
+        }
+
+        safelyAsks[playerId] = on;
+        return true;
+    }
+
+    /// <summary>
+    /// The ore the silo holds in this cell's count: <see cref="Gametest.Logic.Work.Silo.Ore"/> at the start, less the
+    /// price of every step finished fast here (<see cref="JobStep.OreLost"/>), never below 0. A refused booking does not
+    /// give it back (Ruling 8).
+    /// </summary>
+    public int SiloOre { get; private set; } = Gametest.Logic.Work.Silo.Ore;
+
+    /// <summary>Losses of ore settled as booked (a resent Duplicate counts as booked), in ore.</summary>
+    public int OreLostBooked { get; private set; }
+
+    /// <summary>Losses of ore settled with a refusal.</summary>
+    public int OreLossesRefused { get; private set; }
+
+    // The losses of the last counting Work call and its turn, until OreLosses takes them; then the losses on their way.
+    private (uint Turn, List<(int PlayerId, int Step, int Ore)> Losses)? unbookedLosses;
+    private readonly Dictionary<string, int> oreLosses = [];
+
+    /// <summary>
+    /// The ore taken from the silo in the last <see cref="Work"/> call, for the log: each lifting hand, in ascending
+    /// id, its share (1 or more) and whether it lies on one anchor point; empty after a call that did not count, as
+    /// <see cref="Finished"/>.
+    /// </summary>
+    public IReadOnlyList<(int PlayerId, int Ore, bool OneAnchor)> Taken { get; private set; } = [];
+
+    /// <summary>Takes of ore settled as booked (a resent Duplicate counts as booked), in ore.</summary>
+    public int OreTakenBooked { get; private set; }
+
+    /// <summary>Takes of ore settled with a refusal.</summary>
+    public int OreTakesRefused { get; private set; }
+
+    // What each player took from the silo here, and whether it lies on one anchor point.
+    private readonly Dictionary<int, (int Ore, bool OneAnchor)> carried = [];
+
+    // The takes of the last counting Work call and its turn, until OreTakes takes them; then the takes on their way.
+    private (uint Turn, List<(int PlayerId, int Ore, bool OneAnchor)> Takes)? unbookedTakes;
+    private readonly Dictionary<string, int> oreTakes = [];
+
+    /// <summary>Whether the last <see cref="TryTakeSiloSave"/> that took a silo did a half step here over.</summary>
+    public bool SiloTakeDidOver { get; private set; }
+
+    // True once a saved silo was taken up here (TryTakeSiloSave), so that what it held is saved on from here.
+    private bool siloTaken;
+
+    /// <summary>
+    /// Whether the silo holds anything a save must keep: a step of the silo or of the repair finished, the lock or the ore changed, a hand holding ore, or a saved silo taken up. A pristine silo carries nothing, so
+    /// sending it could only overwrite a better row.
+    /// </summary>
+    public bool SiloWorthSaving => Silo
+        && (siloTaken
+            || siloJob?.StepsDone > 0 || repairJob?.StepsDone > 0
+            || SiloLock != LockRepair.Whole || SiloLockLowered > 0 || lockBroke || SiloOre != Gametest.Logic.Work.Silo.Ore
+            || carried.Values.Any(c => c.Ore >= 1));
+
+    /// <summary>
+    /// The silo as it stands at a checkpoint, for the saving service: the steps finished (by index), the ore left, the
+    /// lock (now, at most, lowered, broken), how many of the repair's steps are finished and each hand's ore taken
+    /// with its anchor, in ascending player id. A half-done step, the hands, the watches, the ways and the safe run are
+    /// not in it (a step left half done is done over). Changes nothing: a job not yet made is not made by asking.
+    /// </summary>
+    /// <returns>The silo, always one that <see cref="SavedSilo.IsValid"/> accepts; null without <see cref="Silo"/>.</returns>
+    public SavedSilo? SiloSave()
+    {
+        if (!Silo)
+        {
+            return null;
+        }
+
+        var holders = carried.Where(c => c.Value.Ore >= 1).OrderBy(c => c.Key).ToArray();
+        return new SavedSilo(
+            [.. (siloJob?.DoneIndexes ?? []).Select(i => (byte)i)],
+            SiloOre,
+            SiloLock.Now,
+            SiloLock.Max,
+            SiloLockLowered,
+            lockBroke,
+            (byte)(repairJob?.StepsDone ?? 0),
+            [.. holders.Select(c => c.Key)],
+            [.. holders.Select(c => c.Value.Ore)],
+            [.. holders.Select(c => c.Value.OneAnchor)]);
+    }
+
+    /// <summary>
+    /// Takes a saved silo up on a fresh one: marks its steps finished and the repair's first steps finished (no hand
+    /// and no keeper), and sets the ore left, the lock, what the repair lowered it by, whether it broke and each hand's
+    /// ore. Nothing else changes: not the members, the watches, the alarms or the safe run.
+    /// </summary>
+    /// <param name="saved">The saved silo.</param>
+    /// <returns>False, with nothing changed (<see cref="TryTakeSiloSave"/> tells why), without <see cref="Silo"/>, for a silo that does not fit (<see cref="SavedSilo.IsValid"/>, or a lock with no maximum) and when a step of the silo or of the repair is already finished here; else true.</returns>
+    public bool TakeSiloSave(SavedSilo saved) => TryTakeSiloSave(saved) == SiloTake.Taken;
+
+    /// <summary>
+    /// <see cref="TakeSiloSave"/> with its reason: <see cref="SiloTake.DoesNotFit"/> for no <see cref="Silo"/>, a silo
+    /// that is not valid or whose step order does not fit this cell, and <see cref="SiloTake.WorkedHere"/> when a step
+    /// of the silo or of the repair is finished here. A half step here does not refuse it: the save is taken and the
+    /// half step is done over (<see cref="SiloTakeDidOver"/>).
+    /// </summary>
+    /// <param name="saved">The saved silo.</param>
+    /// <returns>What came of it; nothing changes unless <see cref="SiloTake.Taken"/>.</returns>
+    public SiloTake TryTakeSiloSave(SavedSilo saved)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        if (!Silo || !saved.IsValid() || saved.LockMax < 1)
+        {
+            return SiloTake.DoesNotFit;
+        }
+
+        List<int> done = [.. saved.Done.Select(d => (int)d)];
+        List<int> mended = [.. Enumerable.Range(0, saved.RepairDone)];
+        if (siloJob?.StepsDone > 0 || repairJob?.StepsDone > 0)
+        {
+            return SiloTake.WorkedHere;
+        }
+
+        if (!silo.CanRestore(done) || !repair.CanRestore(mended))
+        {
+            return SiloTake.DoesNotFit;
+        }
+
+        var didOver = silo.Steps.Concat(repair.Steps).Any(s => s.Progress.TurnsIntoStep > 0);
+        silo.Restore(done);
+        SiloOre = saved.Ore;
+        if (Repairs)
+        {
+            repair.Restore(mended);
+            SiloLock = new Durability(saved.LockNow, saved.LockMax);
+            SiloLockLowered = saved.LockLowered;
+            lockBroke = saved.LockBroke;
+        }
+
+        carried.Clear();
+        for (var i = 0; i < saved.Holders.Length; i++)
+        {
+            carried[saved.Holders[i]] = (saved.HeldOre[i], saved.OneAnchor[i]);
+        }
+
+        siloTaken = true;
+        SiloTakeDidOver = didOver;
+        return SiloTake.Taken;
+    }
+
+    /// <summary>
+    /// The turns a cell server waits, after it gains the silo's place in a live move, before it asks for the silo's row,
+    /// so that the loser's last send has landed first. The AI's first figure of 21 December 2026.
+    /// </summary>
+    public const uint SiloMoveWaitTurns = 5;
+
+    /// <summary>
+    /// Forgets the silo and the lock's repair: every piece of their state goes back to a new cell's (the jobs, the ore,
+    /// the lock, the ore the hands hold, a saved silo taken, the safe run, the watches and the alarms). The members
+    /// stay, but those working the silo lose their hands. The booked ore ledgers are not touched. What each member was
+    /// last sent is kept, so the next counting <see cref="Work"/> tells a member still here the fresh silo. The lists of
+    /// the last <see cref="Work"/> (<see cref="Finished"/>, <see cref="Disturbed"/>, <see cref="Taken"/> and the rest)
+    /// are left as they are on purpose: the host has logged and booked them before it forgets.
+    /// </summary>
+    public void ForgetSilo()
+    {
+        siloJob = null;
+        repairJob = null;
+        safelyOn = null;
+        safelyHand = 0;
+        safelyAsks.Clear();
+        lockBroke = false;
+        SiloLock = LockRepair.Whole;
+        SiloLockLowered = 0;
+        SiloOre = Gametest.Logic.Work.Silo.Ore;
+        carried.Clear();
+        siloTaken = false;
+        SiloTakeDidOver = false;
+        foreach (var member in members.Values)
+        {
+            member.AlarmUntil = 0;
+            member.SafelyWhy = default;
+            member.WorkingStep = null;
+            member.JobState = default;
+        }
+    }
+
+    /// <summary>The ore the player took from the silo in this cell (<see cref="TakesOre"/>); 0 for none.</summary>
+    /// <param name="playerId">The player.</param>
+    /// <returns>The ore, 0 or more.</returns>
+    public int OreCarried(int playerId) => carried.TryGetValue(playerId, out var hold) ? hold.Ore : 0;
+
+    /// <summary>
+    /// The work of <paramref name="turn"/>, counted once however often the turn comes; without <see cref="Silo"/>
+    /// nothing. The cell holds the silo's job step by step (<see cref="SiloJob"/>), with <see cref="SideBySide"/> in the
+    /// silo's order (<see cref="Gametest.Logic.Work.Silo.Before"/>: the lock and the vessel side by side after the casing,
+    /// the lift after both), else each step after the one before; each step worked by one hand at a time, but with
+    /// <see cref="TwoHands"/> a step that needs two (<see cref="SiloStep.Needs"/>: the lift) by two together.
+    /// First each member is looked at: it is heard when its last state was taken within <see cref="WorkHeardTurns"/> of
+    /// <see cref="Turn"/>; it wishes to work when it is heard and its last taken state wanted to work; it holds the silo
+    /// when it wishes, stands within the silo's reach (<see cref="Gametest.Logic.Work.Silo.InReach"/>) and is not
+    /// downed; and it could work when it holds, its pace is still, it is not swapping tools (a swap under way before the
+    /// turn it ends; a single move into or out of a hand does not stop the work) and the job is not done.
+    /// Then the safe run is decided (<see cref="Safely"/>), each member seen with its step, the one the silo would give
+    /// it (<see cref="SiloJob.StepFor"/>, the members that hold deciding the others' keeps): at the silo when heard,
+    /// within reach and not downed; holding F when it wishes; another hand keeps the silo when another member runs it,
+    /// or no step has room for it; a clock runs when any step's disturbance is counting or any member's alarm sounds;
+    /// someone hears when another member stands within the hearing of its step (<see cref="Safely.Hears"/>; with no
+    /// step of its own, the lowest available; no one once the job is done); the job done, the whole silo; and a second
+    /// hand is needed when that step needs two and no other member that could work would keep it beside the member,
+    /// were the member holding too (<see cref="SafelyReason.NeedsTwo"/>). A run
+    /// goes on unless <see cref="Safely.Stop"/> gives a reason, pressed when the hand's last ask was to stop; a hand
+    /// that is no longer a member stops it as not at the silo. A stop ends the run, the reason becomes the hand's
+    /// <see cref="JobNow.SafelyWhy"/>, and it is listed in <see cref="SafelyChanged"/>, with the run's step (the one the
+    /// silo would give the hand, else the lowest it waits for; each step after the one before, the steps done + 1).
+    /// Then each ask to start, in ascending player id, from any member but the one running: with no
+    /// <see cref="Safely.Refusal"/> the run is that member's and its reason is cleared, else the reason becomes its own;
+    /// either is listed, with the asker's step as for a stop. An ask to stop from anyone
+    /// but the running hand does nothing; the asks are then cleared. Nothing restarts a run but an ask.
+    /// Then the steps are given out (<see cref="SiloJob.Assign"/>): the member that runs it all safely first, then each
+    /// member that holds keeps the lowest available step it is hand of that has room (a step with no hand yet is its
+    /// before-step's hand's, so the hand that finished a step goes on with the next), and then each that could work and
+    /// has no step takes the lowest available step with room, in ascending id.
+    /// Each kept step, in ascending order, whose keeper could work (the member that runs it all safely always could) is
+    /// worked by its keeper: the keeper takes the step's hand (<see cref="SiloJob.TakeHand"/>: another hand's half step
+    /// is done over); a change from an earlier hand goes in <see cref="HandsChanged"/>. A step that needs two is worked
+    /// only when two of its keepers could work: the pair takes its hands (<see cref="SiloJob.TakeHands"/>: done over only
+    /// when neither was one of them), every change from an earlier hand listed, and both work it, the first (the lower
+    /// id) as its keeper below; a lone keeper that could work takes the step's hand only when it has none
+    /// (<see cref="SiloJob.TakeHands"/>), and the step counts nothing. The step takes the keeper's
+    /// wanted way, the safe way for the member that runs it all safely, when that is a way and differs
+    /// (<see cref="JobProgress.ChooseWay"/>, the share of the step kept; a byte that is not a way is ignored), and one
+    /// turn of it is counted, which is what the keeper gives off until the next call. A keeper that does not run it all
+    /// safely has its reason cleared. A step finished takes its price in the way it was finished in from
+    /// <see cref="SiloOre"/>, at most what is left, once, under the keeper's id, is listed in <see cref="Finished"/>, and
+    /// its watch starts fresh. With <see cref="TakesOre"/>, a step whose finish leaves the silo done hands the ore left
+    /// in it to the keepers that worked it, in ascending id, split by <see cref="Gametest.Logic.Work.Silo.Split"/> and
+    /// on one anchor point when the step says so in its way (<see cref="JobStep.OneAnchor"/>); <see cref="SiloOre"/>
+    /// becomes 0, and each share of 1 or more is kept for its player and listed in <see cref="Taken"/>. Each available
+    /// step not worked this turn takes the way its hand wants, when the hand is a
+    /// member.
+    /// With <see cref="Disturbs"/>, each available step's watch then looks once at the step's disturbance in the step's
+    /// way (<see cref="DisturbanceWatch.See"/>, in the step's own turns, so whatever pauses the step pauses the
+    /// countdown). A change is the step's worker's, else its hand's when that is a member; else it is listed under the
+    /// hand and no alarm sounds. The lock's countdown going off sounds that member's alarm for
+    /// <see cref="Disturbances.AlarmSeconds"/> from this turn, and the casing binding unanswered starts the step over
+    /// (<see cref="JobProgress.StartStepOver"/>), with no alarm, no ore and no booking. Every change goes in
+    /// <see cref="Disturbed"/>.
+    /// With <see cref="Repairs"/>, a breaching step finished in a way that breaks (<see cref="JobStep.Breaks"/>, judged at
+    /// the finish) breaks the lock once (<see cref="SiloLock"/>, <see cref="LockBrokenBy"/>), and once the silo is done
+    /// the call works the lock's repair instead (<see cref="LockRepair"/>: three steps in order, one hand, each a
+    /// checkpoint; the job is taken once at the call's start and every list of the call is of it, <see cref="WorkedJob"/>):
+    /// its disturbance is <see cref="Disturbances.InLockRepair"/>, a fast step adds <see cref="JobStep.MaxLost"/> to
+    /// <see cref="SiloLockLowered"/>, no ore is lost or taken, and its last step mends the lock (<see cref="LockMended"/>).
+    /// A safe run carries the job it started on and stops as <see cref="SafelyReason.Done"/> when that job is done.
+    /// Each member is told why held work pauses: out of reach before not still before hands busy before another hand
+    /// (<see cref="JobPause.OtherHand"/>, one that could work but keeps no step) before a second hand
+    /// (<see cref="JobPause.SecondHand"/>, the lone keeper of a step that needs two, able to work). A <see cref="JobNow"/>
+    /// (<see cref="JobOf(int)"/>) goes to each member whose message differs from the one last sent it in anything but the
+    /// turns (none sent counts as nothing done, not working, no pause, safe, the full silo), which a step's end always
+    /// does. The working it is told is whether it worked a step, and false once the last step is done.
+    /// </summary>
+    /// <param name="turn">The server turn.</param>
+    /// <returns>Each member's message; empty on a second call in the same turn.</returns>
+    public IReadOnlyList<(int PlayerId, JobNow Message)> Work(uint turn)
+    {
+        if (!Silo || workedAt == turn)
+        {
+            Finished = [];
+            Disturbed = [];
+            HandsChanged = [];
+            SafelyChanged = [];
+            Taken = [];
+            LockBrokenBy = 0;
+            LockMended = null;
+            return [];
+        }
+
+        workedAt = turn;
+        var current = CurrentJob;
+        var breaching = ReferenceEquals(current, silo);
+        WorkedJob = JobKindOf(current);
+        var brokenBy = 0;
+        Durability? mended = null;
+        List<(int PlayerId, JobNow Message)> sent = [];
+        List<(int PlayerId, int Step, WorkWay Way, int OreLost)> finished = [];
+        List<(int PlayerId, int Step, WorkWay Way, DisturbanceKind Kind, DisturbanceChange Change)> disturbed = [];
+        List<HandChange> hands = [];
+        List<(int PlayerId, int Ore, bool OneAnchor)> taken = [];
+
+        // Who is heard, wishes, holds and could work this turn.
+        Dictionary<int, WorkLook> looks = [];
+        foreach (var (playerId, member) in members)
+        {
+            var heard = !(Turn > member.HeardAt && Turn - member.HeardAt > WorkHeardTurns);
+            var wishes = member.Working && heard;
+            var inReach = Gametest.Logic.Work.Silo.InReach(member.State.XCm, member.State.ZCm);
+            var still = PaceOf(member) == Pace.Still;
+            // A swap ends in its own turn's FinishMoves, after this call: from that turn on the hands are free, so a swap
+            // pauses exactly its own turns.
+            var swapping = member.Gear.Moving is { IsSwap: true } swap && swap.DoneAt > turn;
+            var downed = member.Condition.Body == BodyState.Downed;
+            var holds = wishes && inReach && !downed;
+            var could = holds && still && !swapping && !current.Done;
+            looks[playerId] = new(wishes, heard && inReach && !downed, inReach, still, swapping, holds, could);
+        }
+
+        var safely = DecideSafely(turn, looks, current);
+
+        // Each member keeps or takes at most one step: the run's hand first, then by step and player id, whatever the
+        // order of the looks.
+        List<int> holding = [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)];
+        List<int> couldWork = [.. looks.Where(l => l.Value.Could).Select(l => l.Key)];
+        var kept = current.Assign(holding, couldWork, safelyHand);
+        foreach (var member in members.Values)
+        {
+            member.WorkingStep = null;
+        }
+
+        // Each step worked this turn and its worker (a step of two hands, its first); the members that worked a step;
+        // and the lone keepers of a step that needs two, which wait for a second hand.
+        Dictionary<int, int> workers = [];
+        HashSet<int> working = [];
+        HashSet<int> waitingForTwo = [];
+        foreach (var step in current.Steps)
+        {
+            var index = step.Index;
+            List<int> able = [.. step.Keepers.Where(id => id == safelyHand || looks[id].Could)];
+            if (able.Count == 0)
+            {
+                continue;
+            }
+
+            if (step.Needs == 2)
+            {
+                if (able.Count == 1)
+                {
+                    // A lone keeper takes the step's hand only when it has none, and counts nothing.
+                    hands.AddRange(current.TakeHands(index, able[0]).Where(c => c.From >= 1));
+                    waitingForTwo.Add(able[0]);
+                    continue;
+                }
+
+                hands.AddRange(current.TakeHands(index, able[0], able[1]).Where(c => c.From >= 1));
+            }
+            else if (current.TakeHand(index, able[0]) is { From: >= 1 } change)
+            {
+                hands.Add(change);
+            }
+
+            var keeperId = able[0];
+            var member = members[keeperId];
+            var job = step.Progress;
+            if (keeperId == safelyHand)
+            {
+                if (job.Way != WorkWay.Safe)
+                {
+                    job.ChooseWay(WorkWay.Safe, ServerTurnsPerSecond);
+                }
+            }
+            else if (WorkWays.IsWay(member.WantedWay) && (WorkWay)member.WantedWay != job.Way)
+            {
+                job.ChooseWay((WorkWay)member.WantedWay, ServerTurnsPerSecond);
+            }
+
+            foreach (var workerId in able)
+            {
+                // A turn worked by hand clears the reason of a refused or stopped run.
+                if (workerId != safelyHand)
+                {
+                    members[workerId].SafelyWhy = SafelyReason.None;
+                }
+
+                members[workerId].WorkingStep = job.Current;
+                working.Add(workerId);
+            }
+
+            workers[index] = keeperId;
+            if (job.WorkOneTurn(ServerTurnsPerSecond) is not null)
+            {
+                var lost = 0;
+                if (breaching)
+                {
+                    var price = step.Step.OreLost(job.Way);
+                    lost = Math.Min(price, SiloOre);
+                    SiloOre -= lost;
+                    if (Repairs && !lockBroke && step.Step.Breaks(job.Way))
+                    {
+                        SiloLock = SiloLock.Break();
+                        lockBroke = true;
+                        brokenBy = keeperId;
+                    }
+                }
+                else
+                {
+                    SiloLockLowered += step.Step.MaxLost(job.Way);
+                    if (current.Done)
+                    {
+                        SiloLock = LockRepair.Mended(SiloLockLowered);
+                        mended = SiloLock;
+                    }
+                }
+
+                finished.Add((keeperId, index + 1, job.Way, lost));
+                step.Watch.NextStep();
+                if (TakesOre && breaching && current.Done)
+                {
+                    // The hands that worked the last step take what the silo holds, the lower id first.
+                    List<int> lifters = [.. able.Take(step.Needs).Order()];
+                    var shares = Gametest.Logic.Work.Silo.Split(SiloOre, lifters.Count);
+                    var oneAnchor = step.Step.OneAnchor(job.Way);
+                    SiloOre = 0;
+                    for (var i = 0; i < lifters.Count; i++)
+                    {
+                        if (shares[i] >= 1)
+                        {
+                            carried[lifters[i]] = (OreCarried(lifters[i]) + shares[i], oneAnchor);
+                            taken.Add((lifters[i], shares[i], oneAnchor));
+                        }
+                    }
+                }
+            }
+        }
+
+        // A step not worked this turn takes the way its hand wants, when the hand is a member.
+        foreach (var step in current.Steps)
+        {
+            if (current.Available(step.Index)
+                && !workers.ContainsKey(step.Index)
+                && members.TryGetValue(step.Hand, out var handMember)
+                && WorkWays.IsWay(handMember.WantedWay)
+                && (WorkWay)handMember.WantedWay != step.Progress.Way)
+            {
+                step.Progress.ChooseWay((WorkWay)handMember.WantedWay, ServerTurnsPerSecond);
+            }
+        }
+
+        if (Disturbs)
+        {
+            foreach (var step in current.Steps)
+            {
+                if (!current.Available(step.Index))
+                {
+                    continue;
+                }
+
+                var job = step.Progress;
+                var watch = step.Watch;
+                var seen = watch.Kind;
+                var change = watch.See(
+                    breaching ? Disturbances.In(step.Index, job.Way, SiloNumbers) : Disturbances.InLockRepair(step.Index, job.Way, SiloNumbers),
+                    job.TurnsIntoStep,
+                    step.Step.In(job.Way).Seconds,
+                    ServerTurnsPerSecond);
+                // The change is the step's worker's, else its hand's; a hand that is not a member hears no alarm.
+                var whose = workers.TryGetValue(step.Index, out var stepWorker) ? stepWorker : step.Hand;
+                if (change == DisturbanceChange.WentOff && watch.Kind == DisturbanceKind.LockCountdown)
+                {
+                    if (members.TryGetValue(whose, out var alarmed))
+                    {
+                        alarmed.AlarmUntil = turn + (uint)(Disturbances.AlarmSeconds * ServerTurnsPerSecond);
+                    }
+                }
+                else if (change == DisturbanceChange.WentOff && watch.Kind == DisturbanceKind.CasingBinds)
+                {
+                    job.StartStepOver();
+                }
+
+                if (change != DisturbanceChange.None)
+                {
+                    // A countdown that is gone has left the watch; the log names the one it was.
+                    disturbed.Add((whose, step.Index + 1, job.Way, change == DisturbanceChange.Gone ? seen : watch.Kind, change));
+                }
+            }
+        }
+
+        var keepers = kept.Select(k => k.PlayerId).ToHashSet();
+        foreach (var (playerId, member) in members)
+        {
+            var look = looks[playerId];
+            var pause = !look.Wishes ? JobPause.None
+                : !look.InReach ? JobPause.OutOfReach
+                : !look.Still ? JobPause.NotStill
+                : look.Swapping ? JobPause.HandsBusy
+                : look.Could && !keepers.Contains(playerId) ? JobPause.OtherHand
+                : look.Could && waitingForTwo.Contains(playerId) ? JobPause.SecondHand
+                : JobPause.None;
+            member.JobState = (working.Contains(playerId) && !current.Done, pause);
+            var now = JobOf(playerId, member);
+            if (now with { TurnsIntoStep = 0 } != member.JobSent with { TurnsIntoStep = 0 })
+            {
+                member.JobSent = now;
+                sent.Add((playerId, now));
+            }
+        }
+
+        LockBrokenBy = brokenBy;
+        LockMended = mended;
+        Finished = finished;
+        Disturbed = disturbed;
+        HandsChanged = hands;
+        SafelyChanged = safely;
+        unbookedLosses = (turn, [.. finished.Where(f => f.OreLost >= 1).Select(f => (f.PlayerId, f.Step, f.OreLost))]);
+        Taken = taken;
+        unbookedTakes = (turn, taken);
+        return sent;
+    }
+
+    // The safe run of a counting turn: a run that goes is checked for a stop, then the asks to start are taken in
+    // ascending player id, and the asks are cleared. Returns the changes, in that order.
+    private List<SafelyChange> DecideSafely(uint turn, Dictionary<int, WorkLook> looks, SiloJob job)
+    {
+        List<SafelyChange> changes = [];
+        if (safelyHand != 0)
+        {
+            var running = members.GetValueOrDefault(safelyHand);
+            // A run carries the job it started on.
+            var runJob = safelyOn ?? job;
+            var step = RunStepOf(safelyHand, looks, runJob) + 1;
+            var reason = running is null
+                ? SafelyReason.NotAtSilo
+                : Safely.Stop(SafelyLookOf(safelyHand, turn, looks, runJob), safelyAsks.TryGetValue(safelyHand, out var on) && !on);
+            if (reason != SafelyReason.None)
+            {
+                if (running is not null)
+                {
+                    running.SafelyWhy = reason;
+                }
+
+                changes.Add(new(safelyHand, SafelyChangeKind.Stopped, step, reason));
+                safelyHand = 0;
+            }
+        }
+
+        foreach (var (playerId, on) in safelyAsks)
+        {
+            if (!on || playerId == safelyHand || !members.TryGetValue(playerId, out var asker))
+            {
+                continue;
+            }
+
+            var reason = Safely.Refusal(SafelyLookOf(playerId, turn, looks, job));
+            var step = RunStepOf(playerId, looks, job) + 1;
+            asker.SafelyWhy = reason;
+            if (reason == SafelyReason.None)
+            {
+                safelyHand = playerId;
+                safelyOn = job;
+                changes.Add(new(playerId, SafelyChangeKind.Started, step, reason));
+            }
+            else
+            {
+                changes.Add(new(playerId, SafelyChangeKind.Refused, step, reason));
+            }
+        }
+
+        safelyAsks.Clear();
+        return changes;
+    }
+
+    // What a member sees of the silo and the others for a safe run, this turn: its step is the one the silo would give
+    // it (SiloJob.StepFor), and another hand keeps the silo when another member runs it or no step has room.
+    private SafelyLook SafelyLookOf(int playerId, uint turn, Dictionary<int, WorkLook> looks, SiloJob job)
+    {
+        var look = looks[playerId];
+        var step = job.StepFor(playerId, [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)]);
+        var otherHandKeeps = step < 0 || members.Keys.Any(id => id != playerId && id == safelyHand);
+        var clock = job.Steps.Any(s => s.Watch.Phase == DisturbancePhase.Counting) || members.Values.Any(m => turn < m.AlarmUntil);
+        var heard = RunStepAt(step, job);
+        var someoneHears = !job.Done && members.Any(m => m.Key != playerId
+            && Safely.Hears(job.Steps[heard].Step, m.Value.State.XCm, m.Value.State.ZCm));
+        var needsTwo = !job.Done && job.Steps[heard].Needs == 2 && !SecondKeeper(playerId, heard, looks, job);
+        return new(look.AtSilo, look.Wishes, otherHandKeeps, clock, someoneHears, job.Done, needsTwo);
+    }
+
+    // Whether another member that could work would keep the step beside the player, were the player holding too.
+    private static bool SecondKeeper(int playerId, int step, Dictionary<int, WorkLook> looks, SiloJob job)
+    {
+        List<int> holding = [.. looks.Where(l => l.Value.Holds).Select(l => l.Key).Append(playerId).Distinct()];
+        return looks.Any(l => l.Key != playerId && l.Value.Could && job.StepFor(l.Key, holding) == step);
+    }
+
+    // The step a safe run of the player is on, as an index: the one the silo would give it (SiloJob.StepFor, the members
+    // that hold deciding the others' keeps); with no step of its own, the lowest step it waits for; the steps' count once
+    // the silo is done. Each step after the one before, this is always the steps done.
+    private static int RunStepOf(int playerId, Dictionary<int, WorkLook> looks, SiloJob job)
+    {
+        return RunStepAt(job.StepFor(playerId, [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)]), job);
+    }
+
+    // The run's step when the silo would give the player this step (-1 for none): that step, else the lowest step waited for.
+    private static int RunStepAt(int step, SiloJob job) =>
+        step >= 0 ? step : job.Steps.First(s => job.Available(s.Index)).Index;
+
+    // What Work sees of a member: heard and wishing to work, at the silo for a safe run (heard, within reach, not downed),
+    // within reach, still, swapping tools, holding the silo, and able to work.
+    private readonly record struct WorkLook(bool Wishes, bool AtSilo, bool InReach, bool Still, bool Swapping, bool Holds, bool Could);
+
+    /// <summary>
+    /// The ore bookings of <paramref name="turn"/>: when the last counting <see cref="Work"/> call was of that turn, one
+    /// <see cref="ThingBookings.LoseOre"/> for each step it finished that cost ore, in order. Each is on its way until
+    /// <see cref="SettleOre"/>. None for another turn, nor twice for one.
+    /// </summary>
+    public IReadOnlyList<BookRequest> OreLosses(uint turn, int server, long fence)
+    {
+        if (unbookedLosses is not { } unbooked || unbooked.Turn != turn)
+        {
+            return [];
+        }
+
+        unbookedLosses = null;
+        List<BookRequest> booked = [];
+        foreach (var (playerId, step, ore) in unbooked.Losses)
+        {
+            var booking = ThingBookings.LoseOre(playerId, step, ore, server, fence, turn);
+            oreLosses[booking.Key] = ore;
+            booked.Add(booking);
+        }
+
+        return booked;
+    }
+
+    /// <summary>
+    /// The ledger's answer to a loss of ore: the ore when <paramref name="key"/> is a loss on its way, which then leaves
+    /// flight; null otherwise, also for a loss already settled. A Booked answer, or a Duplicate of a
+    /// <paramref name="resent"/> key, adds the ore to <see cref="OreLostBooked"/>; any other adds one to
+    /// <see cref="OreLossesRefused"/>. The silo's ore is not given back either way (Ruling 8).
+    /// </summary>
+    public int? SettleOre(string key, BookOutcome outcome, bool resent = false)
+    {
+        if (key is null || !oreLosses.Remove(key, out var ore))
+        {
+            return null;
+        }
+
+        if (outcome == BookOutcome.Booked || (outcome == BookOutcome.Duplicate && resent))
+        {
+            OreLostBooked += ore;
+        }
+        else
+        {
+            OreLossesRefused++;
+        }
+
+        return ore;
+    }
+
+    /// <summary>
+    /// The bookings of the ore taken in <paramref name="turn"/>: when the last counting <see cref="Work"/> call was of
+    /// that turn, one <see cref="ThingBookings.TakeOre"/> for each of its <see cref="Taken"/>, in order. Each is on its
+    /// way until <see cref="SettleTake"/>. None for another turn, nor twice for one.
+    /// </summary>
+    public IReadOnlyList<BookRequest> OreTakes(uint turn, int server, long fence)
+    {
+        if (unbookedTakes is not { } unbooked || unbooked.Turn != turn)
+        {
+            return [];
+        }
+
+        unbookedTakes = null;
+        List<BookRequest> booked = [];
+        foreach (var (playerId, ore, _) in unbooked.Takes)
+        {
+            var booking = ThingBookings.TakeOre(playerId, ore, server, fence, turn);
+            oreTakes[booking.Key] = ore;
+            booked.Add(booking);
+        }
+
+        return booked;
+    }
+
+    /// <summary>
+    /// The ledger's answer to a take of ore: the ore when <paramref name="key"/> is a take on its way, which then
+    /// leaves flight; null otherwise, also for a take already settled. A Booked answer, or a Duplicate of a
+    /// <paramref name="resent"/> key, adds the ore to <see cref="OreTakenBooked"/>; any other adds one to
+    /// <see cref="OreTakesRefused"/>. What the hands hold is not taken back either way (Ruling 4).
+    /// </summary>
+    public int? SettleTake(string key, BookOutcome outcome, bool resent = false)
+    {
+        if (key is null || !oreTakes.Remove(key, out var ore))
+        {
+            return null;
+        }
+
+        if (outcome == BookOutcome.Booked || (outcome == BookOutcome.Duplicate && resent))
+        {
+            OreTakenBooked += ore;
+        }
+        else
+        {
+            OreTakesRefused++;
+        }
+
+        return ore;
+    }
+
+    /// <summary>
+    /// A member's job as of the last <see cref="Work"/> call; null for a player that is not a member. The steps done and
+    /// the ore are the silo's; the turns and the disturbance are of the member's step (<see cref="SiloJob.ShownStep"/>,
+    /// the last once the silo is done); the way is the step's for its hand, and for anyone else the way it wants, when
+    /// that is a way. <see cref="JobNow.OtherHand"/> says when the member's step has another hand's turns.
+    /// With <see cref="SideBySide"/>, <see cref="JobNow.Step"/> is the member's step (4 once the silo is done),
+    /// <see cref="JobNow.DoneSteps"/> the steps done, <see cref="JobNow.OthersOn"/> the steps another member keeps, and a
+    /// member whose own step's disturbance is ahead is shown the lowest other step's that is not, with
+    /// <see cref="JobNow.DisturbanceElsewhere"/>; without it the four keep their defaults.
+    /// <see cref="JobNow.Safely"/> says when the member runs it all safely, and <see cref="JobNow.SafelyWhy"/> why its
+    /// last ask was refused or its run stopped, until its next accepted ask or turn worked by hand.
+    /// With <see cref="TakesOre"/>, <see cref="JobNow.Carried"/> is the ore the member took (<see cref="OreCarried"/>)
+    /// and <see cref="JobNow.OneAnchor"/> whether it lies on one anchor point; without it the two keep their defaults.
+    /// With <see cref="Repairs"/>, <see cref="JobNow.Job"/> is the job now (the repair once it has opened), whose steps,
+    /// turns, way, disturbance and steps done are the ones told, and <see cref="JobNow.LockNow"/>,
+    /// <see cref="JobNow.LockMax"/> and <see cref="JobNow.LockLowered"/> are the lock's; without it the four keep their defaults.
+    /// </summary>
+    public JobNow? JobOf(int playerId) => members.TryGetValue(playerId, out var member) ? JobOf(playerId, member) : null;
+
+    // The alarm is read against the last work turn here and against Turn in Decide; under the host's Work-then-Tick
+    // order the two are the same turn, so both agree.
+    private JobNow JobOf(int playerId, Member member)
+    {
+        // The job now: the repair once it has opened. The member's step; once the job is done, its last.
+        var cur = CurrentJob;
+        var on = cur.ShownStep(playerId);
+        var shown = Math.Min(on, cur.Steps.Count - 1);
+        var step = cur.Steps[shown];
+        var job = step.Progress;
+        // A cell without the silo has no job to want a way for; a lift's second hand is shown the lift's way.
+        var way = Silo && playerId != step.Hand && !(step.SecondHand != 0 && playerId == step.SecondHand) && WorkWays.IsWay(member.WantedWay) ? (WorkWay)member.WantedWay : job.Way;
+        // Side by side, a member whose own step shows no disturbance is shown the lowest other step's that is not ahead.
+        var watch = step.Watch;
+        var elsewhere = false;
+        if (SideBySide && watch.Phase == DisturbancePhase.Ahead
+            && cur.Steps.FirstOrDefault(s => s.Index != shown && s.Watch.Phase != DisturbancePhase.Ahead) is { } other)
+        {
+            watch = other.Watch;
+            elsewhere = true;
+        }
+
+        var othersOn = cur.Steps.Where(s => !s.Done && s.Keepers.Any(k => k != playerId)).Sum(s => 1 << s.Index);
+        return new(
+            (byte)cur.StepsDone,
+            job.TurnsIntoStep,
+            member.JobState.Working,
+            (byte)member.JobState.Pause,
+            (byte)way,
+            SiloOre,
+            (byte)watch.Kind,
+            (byte)watch.Phase,
+            (workedAt ?? 0) < member.AlarmUntil,
+            cur.InOtherHands(shown, playerId),
+            playerId == safelyHand,
+            (byte)member.SafelyWhy,
+            SideBySide ? (byte)on : null,
+            SideBySide ? cur.DoneSteps : null,
+            SideBySide ? (byte)othersOn : (byte)0,
+            elsewhere,
+            TakesOre ? OreCarried(playerId) : null,
+            TakesOre && carried.TryGetValue(playerId, out var hold) && hold.OneAnchor,
+            (byte)JobKindOf(cur),
+            Repairs ? SiloLock.Now : null,
+            Repairs ? SiloLock.Max : 0,
+            Repairs ? SiloLockLowered : 0);
+    }
+
     /// <summary>Every <see cref="ThingsEveryTurns"/>th turn each member is sent the crates near it.</summary>
     public const uint ThingsEveryTurns = 10;
 
@@ -206,16 +1109,32 @@ public sealed class Cell
     /// <summary>The ids of the crates a member carries, in the order it took them; none for a player that is not a member.</summary>
     public IReadOnlyList<int> CarriedBy(int playerId) => members.TryGetValue(playerId, out var member) ? [.. member.Carried] : [];
 
-    /// <summary>Whether the player acts in, or receives by, a booking on its way to the ledger.</summary>
-    public bool HasPendingThings(int playerId) => pending.Values.Any(p => p.Actor == playerId || p.Receiver == playerId);
+    /// <summary>The weight, in grams, of the crates a member carries whose recipe is known; 0 for a player that is not a member.</summary>
+    public int CarriedG(int playerId) =>
+        Backpack.WeightG([.. CarriedBy(playerId).Where(recipes.ContainsKey).Select(id => CrateMeasures.Of(recipes[id]))]);
+
+    /// <summary>
+    /// Whether the player acts in, or receives by, a booking on its way to the ledger, or carries a cell with a lump on
+    /// its way (<see cref="Lumps"/>).
+    /// </summary>
+    public bool HasPendingThings(int playerId) =>
+        pending.Values.Any(p => p.Actor == playerId || p.Receiver == playerId)
+        || (members.TryGetValue(playerId, out var member) && member.Carried.Any(id => id >= 1 && cellCharges.InFlightOf(id) > 0));
 
     /// <summary>
     /// Whether a member that is to leave at <paramref name="turn"/> waits instead, because a booking of its things is on
     /// its way (<see cref="HasPendingThings"/>): so the hand-over carries what the ledger booked. It waits at most
     /// <see cref="ThingsWaitTurns"/> turns from the first turn it was kept; then, or once nothing is pending, it leaves.
+    /// A member taken up from a save carrying something also waits until it has been told its backpack with a things
+    /// answer (Ruling 11), for at most <see cref="TellWaitTurns"/> turns from its take-up.
     /// </summary>
     public bool WaitsForThings(int playerId, uint turn)
     {
+        if (WaitsToBeTold(playerId, turn))
+        {
+            return true;
+        }
+
         if (!HasPendingThings(playerId))
         {
             waitingForThings.Remove(playerId);
@@ -231,6 +1150,14 @@ public sealed class Cell
         return turn - since < ThingsWaitTurns;
     }
 
+    // Whether a member taken up carrying something, which only a save gives (from it, or added to a bridge), has not
+    // yet been told its backpack, and was taken up less than TellWaitTurns turns before the turn.
+    private bool WaitsToBeTold(int playerId, uint turn) =>
+        toldWithNextAnswer.TryGetValue(playerId, out var takenUpAt)
+        && members.TryGetValue(playerId, out var member)
+        && member.Carried.Count > 0
+        && (turn <= takenUpAt || turn - takenUpAt < TellWaitTurns);
+
     /// <summary>Whether the booking with this key is one of this cell's things on its way.</summary>
     public bool IsPendingKey(string key) => pending.Values.Any(p => p.Key == key);
 
@@ -238,19 +1165,515 @@ public sealed class Cell
     public bool IsPending(int thingId) => pending.ContainsKey(thingId);
 
     /// <summary>
+    /// The charge in Wh of each cell thing, by id, as the preset lists it; the cell server sets the preset's, and every
+    /// cell server has the same. Setting it seeds this cell's own copy of each charge (<see cref="ChargeOf"/>).
+    /// </summary>
+    public IReadOnlyList<(int Id, int ChargeWh)> Charges
+    {
+        get => charges;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            charges = value;
+            foreach (var (id, chargeWh) in value)
+            {
+                cellCharges.Set(id, chargeWh);
+            }
+        }
+    }
+
+    private readonly IReadOnlyList<(int Id, int ChargeWh)> charges = [];
+
+    // This cell's own copy of each cell's charge: booked, less drawn, less in flight to the ledger.
+    private readonly CellCharges cellCharges = new();
+
+    // The lumps on their way to the ledger, by key: the cell and its watt-hours.
+    private readonly Dictionary<string, (int Thing, int Wh)> lumps = [];
+
+    // The last turn the lamps drew in, and the last turn lumps were taken in, so a turn that comes twice does neither twice.
+    private uint? drewAt;
+    private uint? lumpedAt;
+
+    /// <summary>The charge of a thing in Wh as this cell sees it now (booked, less drawn, less in flight); 0 for a crate or an unknown id.</summary>
+    public int ChargeOf(int thingId) => thingId >= 1 ? cellCharges.ChargeOf(thingId) : 0;
+
+    /// <summary>
+    /// A lit lamp draws <see cref="Lamp.WhPerSecond"/> on every turn divisible by this: once a second. The AI's first
+    /// figure of 20 December 2026; the owner changes it by playing.
+    /// </summary>
+    public const uint LampDrawEveryTurns = 10;
+
+    /// <summary>
+    /// What the lamps drew is booked as burned on every turn divisible by this, one lump per cell: every five seconds.
+    /// The AI's first figure of 20 December 2026; the owner changes it by playing.
+    /// </summary>
+    public const uint LumpEveryTurns = 50;
+
+    /// <summary>
+    /// The members are saved every this many turns: every five seconds. The AI's first figure of 20 December 2026; the
+    /// owner changes it by playing.
+    /// </summary>
+    public const uint SaveEveryTurns = 50;
+
+    /// <summary>
+    /// The turn within <see cref="SaveEveryTurns"/> on which the members are saved: half way between the lumps of
+    /// <see cref="LumpEveryTurns"/>. The AI's first figure of 20 December 2026.
+    /// </summary>
+    public const uint SaveAtTurn = 25;
+
+    /// <summary>Whether the members are saved in <paramref name="turn"/>.</summary>
+    public static bool SavesAt(uint turn) => turn % SaveEveryTurns == SaveAtTurn;
+
+    /// <summary>
+    /// A cell given a fallen server's cells holds the take-up of its expected players for at most this many turns, a
+    /// second, for the load answer (<see cref="AwaitSave"/>). The AI's first figure of 20 December 2026.
+    /// </summary>
+    public const uint SaveWaitTurns = 10;
+
+    /// <summary>
+    /// A loaded save lasts this many turns, ten seconds, after it was taken (<see cref="TakeSave"/>); a player not taken
+    /// up by then is taken up as if there were none. The AI's first figure of 20 December 2026.
+    /// </summary>
+    public const uint SavedLifetimeTurns = 100;
+
+    // The saves taken for players that are not members, by id, each with the turn it was taken in.
+    private readonly Dictionary<int, (SavedPlayer Saved, uint TakenAt)> savedPlayers = [];
+
+    // The members taken up from a save, by id, with the server turns from the save to the take-up.
+    private readonly Dictionary<int, uint> savedAges = [];
+
+    // The take-up of expected players waits for a save until the tick passes this turn; null when it does not wait.
+    private uint? awaitSaveUntil;
+
+    /// <summary>
+    /// A member taken up from a save that carries something and has not yet been told its backpack with a things answer
+    /// is not handed on for at most this many turns, three seconds, from its take-up (<see cref="WaitsForThings"/>);
+    /// then it is handed on all the same, and the telling is dropped. The AI's first figure of 20 December 2026.
+    /// </summary>
+    public const uint TellWaitTurns = 30;
+
+    // The members taken up that are told their backpack with the next things answer (Ruling 11), each with the turn it
+    // was taken up in.
+    private readonly Dictionary<int, uint> toldWithNextAnswer = [];
+
+    // The backpacks of members taken up in a cell that knows no thing, told at once (TakeUpBackpacks).
+    private readonly List<(int PlayerId, BackpackNow Message)> takeUpBackpacks = [];
+
+    /// <summary>
+    /// Holds the take-up of expected players until the tick passes <paramref name="untilTurn"/>, or until
+    /// <see cref="TakeSave"/>: meanwhile an expected player's state is <see cref="UpdateResult.Ignored"/>, unless a save
+    /// is kept for it.
+    /// </summary>
+    public void AwaitSave(uint untilTurn) => awaitSaveUntil = untilTurn;
+
+    /// <summary>
+    /// Takes the saves a load answered, and ends the wait of <see cref="AwaitSave"/>. Each saved player that is not a
+    /// member here is kept, with the turn it was taken in, for <see cref="SavedLifetimeTurns"/> turns or until it
+    /// becomes a member; a later save of the same player replaces an earlier one only when its turn is at least the
+    /// earlier's. Returns how many were kept.
+    /// </summary>
+    public int TakeSave(IReadOnlyList<SavedPlayer> saved)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        awaitSaveUntil = null;
+        var kept = 0;
+        foreach (var player in saved)
+        {
+            var id = player.Player.PlayerId;
+            if (members.ContainsKey(id)
+                || (savedPlayers.TryGetValue(id, out var earlier) && earlier.Saved.Turn > player.Turn))
+            {
+                continue;
+            }
+
+            savedPlayers[id] = (player, Turn);
+            kept++;
+        }
+
+        return kept;
+    }
+
+    /// <summary>
+    /// For a member taken up from its save, the server turns from the save to the take-up; null for any other player.
+    /// </summary>
+    public uint? SavedAgeOf(int playerId) => savedAges.TryGetValue(playerId, out var age) ? age : null;
+
+    /// <summary>
+    /// The backpacks of the members taken up in a cell that knows no thing, which has no things answer to tell them
+    /// with; each is returned once.
+    /// </summary>
+    public IReadOnlyList<(int PlayerId, BackpackNow Message)> TakeUpBackpacks()
+    {
+        List<(int PlayerId, BackpackNow Message)> told = [.. takeUpBackpacks];
+        takeUpBackpacks.Clear();
+        return told;
+    }
+
+    // Forgets a member's take-up: its save's age and its telling.
+    private void Forget(int playerId)
+    {
+        savedAges.Remove(playerId);
+        toldWithNextAnswer.Remove(playerId);
+        takeUpBackpacks.RemoveAll(t => t.PlayerId == playerId);
+    }
+
+    // The save kept for a player, while it lasts.
+    private SavedPlayer? KeptSaveOf(int playerId) =>
+        savedPlayers.TryGetValue(playerId, out var kept) && (Turn <= kept.TakenAt || Turn - kept.TakenAt <= SavedLifetimeTurns)
+            ? kept.Saved
+            : null;
+
+    /// <summary>
+    /// A lamp draws only for a member whose last state was taken within this many turns of the turn: a server woken
+    /// after a freeze does not draw for the players it has lost. The AI's first figure of 20 December 2026.
+    /// </summary>
+    public const uint LampHeardTurns = 10;
+
+    /// <summary>Lumps settled as booked (a resent Duplicate counts as booked).</summary>
+    public int LumpsBooked { get; private set; }
+
+    /// <summary>The watt-hours of the lumps settled as booked.</summary>
+    public long BurnedWh { get; private set; }
+
+    /// <summary>Lumps settled with a refusal.</summary>
+    public int LumpsRefused { get; private set; }
+
+    /// <summary>
+    /// The carried cell a member's lamp draws from now (<see cref="Lamp.DrawFrom"/>): when its last taken state wanted
+    /// the lamp, it was heard within <see cref="LampHeardTurns"/> of <see cref="Turn"/>, and it is not downed. 0 when
+    /// the lamp is off or out, and for a player that is not a member.
+    /// </summary>
+    public int LampOf(int playerId) => members.TryGetValue(playerId, out var member) ? LampOf(member) : 0;
+
+    private int LampOf(Member member)
+    {
+        if (!member.Lamp
+            || member.Condition.Body == BodyState.Downed
+            || (Turn > member.HeardAt && Turn - member.HeardAt > LampHeardTurns))
+        {
+            return 0;
+        }
+
+        return Lamp.DrawFrom([.. member.Carried.Select(id => (id, KindOf(id), ChargeOf(id)))]);
+    }
+
+    // A thing's kind by its recipe; a crate when the recipe is not known.
+    private ThingKind KindOf(int thingId) =>
+        recipes.TryGetValue(thingId, out var recipe) ? CellThings.KindOf(recipe) : ThingKind.Crate;
+
+    /// <summary>
+    /// The lamps of <paramref name="turn"/>: on a turn divisible by <see cref="LampDrawEveryTurns"/>, each member whose
+    /// lamp draws (<see cref="LampOf(int)"/>) takes <see cref="Lamp.WhPerSecond"/> from that cell, once however often the
+    /// turn comes. On every turn, a <see cref="BackpackNow"/> goes to each member whose lamp or carried charges differ
+    /// from what this method last sent it; a member's first call differs only when its lamp draws.
+    /// </summary>
+    public IReadOnlyList<(int PlayerId, BackpackNow Message)> DrawLamps(uint turn)
+    {
+        if (turn % LampDrawEveryTurns == 0 && drewAt != turn)
+        {
+            drewAt = turn;
+            foreach (var member in members.Values)
+            {
+                if (LampOf(member) is var from and not 0)
+                {
+                    cellCharges.Draw(from, Lamp.WhPerSecond);
+                }
+            }
+        }
+
+        List<(int PlayerId, BackpackNow Message)> sent = [];
+        foreach (var (playerId, member) in members)
+        {
+            var now = BackpackOf(playerId)!;
+            var differs = member.LampSent is { } last
+                ? last.Lamp != now.LampThingId || !last.ChargesWh.SequenceEqual(now.ChargesWh!)
+                : now.LampThingId != 0;
+            if (differs)
+            {
+                member.LampSent = (now.LampThingId, now.ChargesWh!);
+                sent.Add((playerId, now));
+            }
+        }
+
+        return sent;
+    }
+
+    /// <summary>
+    /// The burn bookings of <paramref name="turn"/>: on a turn divisible by <see cref="LumpEveryTurns"/>, one
+    /// <see cref="ThingBookings.Burn"/> for each cell that drew 1 Wh or more, lowest id first, at most
+    /// <paramref name="room"/>; the rest stay drawn for the next lump turn. Each is on its way until
+    /// <see cref="SettleLump"/>. None on other turns, nor twice in one turn.
+    /// </summary>
+    public IReadOnlyList<BookRequest> Lumps(uint turn, int server, long fence, int room)
+    {
+        if (turn % LumpEveryTurns != 0 || lumpedAt == turn)
+        {
+            return [];
+        }
+
+        lumpedAt = turn;
+        List<BookRequest> booked = [];
+        foreach (var (thing, wh) in cellCharges.TakeLumps(Math.Max(room, 0)))
+        {
+            var booking = ThingBookings.Burn(thing, wh, server, fence, turn);
+            lumps[booking.Key] = (thing, wh);
+            booked.Add(booking);
+        }
+
+        return booked;
+    }
+
+    /// <summary>
+    /// The ledger's answer to a lump: true when <paramref name="key"/> is a lump on its way, which then leaves flight
+    /// (the charge shown does not move, whatever the answer); false otherwise, also for a lump already settled. A
+    /// Booked answer, or a Duplicate of a <paramref name="resent"/> key, counts as booked; any other as refused.
+    /// </summary>
+    public bool SettleLump(string key, BookOutcome outcome, bool resent = false)
+    {
+        if (key is null || !lumps.Remove(key, out var lump))
+        {
+            return false;
+        }
+
+        cellCharges.Settle(lump.Thing, lump.Wh);
+        changedAt[lump.Thing] = Turn;
+        if (outcome == BookOutcome.Booked || (outcome == BookOutcome.Duplicate && resent))
+        {
+            LumpsBooked++;
+            BurnedWh += lump.Wh;
+        }
+        else
+        {
+            LumpsRefused++;
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// What a member carries, each crate with its recipe (an id without a known recipe is left out), and a refusal;
     /// null for a player that is not a member.
     /// </summary>
     public BackpackNow? BackpackOf(int playerId, ThingRefusal refusal = ThingRefusal.None) =>
-        members.TryGetValue(playerId, out var member) ? BackpackWith(member.Carried, refusal) : null;
+        members.TryGetValue(playerId, out var member) ? BackpackWith(member.Carried, refusal, LampOf(member), member.Gear) : null;
 
-    /// <summary>A <see cref="BackpackNow"/> of these crate ids, such as a held hand-over's; an id without a known recipe is left out.</summary>
-    public BackpackNow BackpackWith(IEnumerable<int> carried, ThingRefusal refusal)
+    /// <summary>
+    /// A <see cref="BackpackNow"/> of these crate ids, such as a held hand-over's, with no lamp; an id without a known
+    /// recipe is left out.
+    /// </summary>
+    public BackpackNow BackpackWith(IEnumerable<int> carried, ThingRefusal refusal) => BackpackWith(carried, refusal, 0, null);
+
+    // With a member's gear, each known id's place and the move under way, its turns left counted from Turn.
+    private BackpackNow BackpackWith(IEnumerable<int> carried, ThingRefusal refusal, int lampThingId, Gear? gear)
     {
         ArgumentNullException.ThrowIfNull(carried);
+        var known = carried.Where(recipes.ContainsKey).ToList();
+        var moving = gear?.Moving;
         return new BackpackNow(
-            [.. carried.Where(recipes.ContainsKey).Select(id => new ThingSeen(id, 0, 0, CrateRecipeWire.Of(recipes[id])))],
-            (byte)refusal);
+            [.. known.Select(id => new ThingSeen(id, 0, 0, CrateRecipeWire.Of(recipes[id])))],
+            (byte)refusal,
+            [.. known.Select(ChargeOf)],
+            lampThingId,
+            gear is null ? null : [.. known.Select(id => (byte)PlaceIn(gear, id))],
+            moving?.Thing ?? 0,
+            (byte)(moving?.To ?? GearPlace.None),
+            moving is { } move ? TurnsLeft(move) : 0);
+    }
+
+    // A move's turns left counted from Turn, never more than the whole move (a swap's own seconds for a swap): on the
+    // live server a request is handled before its turn's tick, so Turn is still one behind the turn the move started in.
+    private int TurnsLeft(GearMove move) =>
+        move.DoneAt > Turn
+            ? (int)Math.Min(move.DoneAt - Turn, (uint)(GearPlaces.SecondsOf(move) * ServerTurnsPerSecond))
+            : 0;
+
+    // A carried thing's place in a gear; none for an id below 1.
+    private static GearPlace PlaceIn(Gear gear, int thingId) => thingId >= 1 ? gear.PlaceOf(thingId) : GearPlace.None;
+
+    /// <summary>
+    /// Where a member's tool of a kind is (<see cref="ToolPacking.Where"/>): its carried things with their kinds and
+    /// places, and the kind of the thing a swap or a move is bringing into the tool hand. A thing swapped out is still in
+    /// the hand until the swap ends. <see cref="ToolWhere.NotPacked"/> for a player that is not a member.
+    /// </summary>
+    public ToolWhere ToolWhereOf(int playerId, ThingKind tool)
+    {
+        if (!members.TryGetValue(playerId, out var member))
+        {
+            return ToolWhere.NotPacked;
+        }
+
+        var coming = member.Gear.Moving is { To: GearPlace.Tool } move ? KindOf(move.Thing) : (ThingKind?)null;
+        return ToolPacking.Where(tool, [.. member.Carried.Select(id => (KindOf(id), PlaceIn(member.Gear, id)))], coming);
+    }
+
+    /// <summary>The place a member has a thing in; none for a thing in no place, and for a player that is not a member.</summary>
+    public GearPlace PlaceOf(int playerId, int thingId) =>
+        members.TryGetValue(playerId, out var member) ? PlaceIn(member.Gear, thingId) : GearPlace.None;
+
+    /// <summary>
+    /// A member asks to put the thing <paramref name="thingId"/> it carries in <paramref name="place"/> (0: back into
+    /// the backpack); with thing 0, the first carried thing in no place, not pending and not moving, whose kind goes
+    /// there. Returns <see cref="ThingRefusal.None"/> when the move started, or the thing is already there; else the
+    /// refusal, in this order: a place above 17 does not go there; thing 0 while a move is under way is busy; thing 0
+    /// with place 0, or with nothing that goes there, is nothing goes there; a thing not carried is not yours; a pending one is not free; into a backpack it does not
+    /// fit is too heavy or too big; then the move's own refusals (<see cref="Gear.Start"/>). A thing in the backpack
+    /// asked into a hand place another thing holds swaps with it in one move (<see cref="Gear.StartSwap"/>), so thing 0
+    /// into a held tool hand swaps in the first tool in the backpack: the outgoing thing must fit the backpack with the
+    /// incoming one gone (too heavy or too big) and must not be pending (not free). Null for a player that is not a
+    /// member (ignored). Never throws on a client's values.
+    /// </summary>
+    public ThingRefusal? TryPlace(int playerId, int thingId, byte place, uint turn)
+    {
+        if (!members.TryGetValue(playerId, out var member))
+        {
+            return null;
+        }
+
+        if (place > GearPlaces.Count)
+        {
+            return ThingRefusal.DoesNotGoThere;
+        }
+
+        var to = (GearPlace)place;
+        if (thingId == 0)
+        {
+            if (member.Gear.Moving is not null)
+            {
+                return ThingRefusal.Busy;
+            }
+
+            var first = to == GearPlace.None
+                ? 0
+                : member.Carried.FirstOrDefault(id => id >= 1
+                    && member.Gear.PlaceOf(id) == GearPlace.None
+                    && !pending.ContainsKey(id)
+                    && member.Gear.Moving?.Thing != id
+                    && GearPlaces.Goes(KindOf(id), to));
+            if (first == 0)
+            {
+                return ThingRefusal.NothingGoesThere;
+            }
+
+            thingId = first;
+        }
+
+        if (thingId < 1 || !member.Carried.Contains(thingId))
+        {
+            return ThingRefusal.NotYours;
+        }
+
+        if (pending.ContainsKey(thingId))
+        {
+            return ThingRefusal.NotFree;
+        }
+
+        if (to == GearPlace.None
+            && member.Gear.PlaceOf(thingId) != GearPlace.None
+            && recipes.TryGetValue(thingId, out var recipe)
+            && FitFor(playerId, recipe, thingId) is { } full)
+        {
+            return full;
+        }
+
+        var started = member.Gear.Start(thingId, KindOf(thingId), to, turn, ServerTurnsPerSecond);
+        if (started == GearRefusal.PlaceTaken
+            && GearPlaces.GroupOf(to) == GearGroup.Hands
+            && member.Gear.PlaceOf(thingId) == GearPlace.None)
+        {
+            var outgoing = member.Gear.In(to);
+            if (recipes.TryGetValue(outgoing, out var outRecipe) && FitFor(playerId, outRecipe, thingId) is { } swapFull)
+            {
+                return swapFull;
+            }
+
+            if (pending.ContainsKey(outgoing))
+            {
+                return ThingRefusal.NotFree;
+            }
+
+            started = member.Gear.StartSwap(thingId, KindOf(thingId), to, turn, ServerTurnsPerSecond);
+        }
+
+        return started switch
+        {
+            GearRefusal.DoesNotGoThere => ThingRefusal.DoesNotGoThere,
+            GearRefusal.PlaceTaken => ThingRefusal.PlaceTaken,
+            GearRefusal.Busy => ThingRefusal.Busy,
+            _ => ThingRefusal.None,
+        };
+    }
+
+    /// <summary>
+    /// A member presses the ability in <paramref name="slot"/> of the thing <paramref name="thingId"/>, which must be in
+    /// its tool hand. Returns the tool's kind and the ability (<see cref="ToolAbilities.InSlot"/>) with
+    /// <see cref="ThingRefusal.None"/>; else the refusal, in this order: a slot not 1 or 2 is no such ability; a thing
+    /// not carried is not yours; a pending one is not free; one not in the tool hand (as <see cref="PlaceOf"/>: a thing
+    /// moving out of the hand is still in it, one moving in is not yet) is not in hand. Null for a player that is not a
+    /// member. A heard press while a step's disturbance is counting answers, when the member, whoever works the step,
+    /// stands within the silo's reach, the lowest counting step that the ability answers
+    /// (<see cref="DisturbanceWatch.Answer"/>, which then ends it), and names that kind in
+    /// <see cref="AbilityPress.Counting"/>; else it names the lowest counting step's kind. A refused press never answers. Never throws on a client's values.
+    /// </summary>
+    public AbilityPress? TryUseAbility(int playerId, int thingId, byte slot)
+    {
+        if (!members.TryGetValue(playerId, out var member))
+        {
+            return null;
+        }
+
+        var refusal = slot is < 1 or > ToolAbilities.PerTool ? ThingRefusal.NoSuchAbility
+            : thingId < 1 || !member.Carried.Contains(thingId) ? ThingRefusal.NotYours
+            : pending.ContainsKey(thingId) ? ThingRefusal.NotFree
+            : PlaceIn(member.Gear, thingId) != GearPlace.Tool ? ThingRefusal.NotInHand
+            : ThingRefusal.None;
+        if (refusal != ThingRefusal.None)
+        {
+            return new AbilityPress(refusal, ThingKind.Crate, ToolAbility.None);
+        }
+
+        var kind = KindOf(thingId);
+        var ability = ToolAbilities.InSlot(kind, slot);
+        if (ability == ToolAbility.None)
+        {
+            return new AbilityPress(ThingRefusal.NoSuchAbility, ThingKind.Crate, ToolAbility.None);
+        }
+
+        List<SiloStep> counting = [.. CurrentJob.Steps.Where(s => s.Watch.Phase == DisturbancePhase.Counting)];
+        if (counting.Count == 0)
+        {
+            return new AbilityPress(ThingRefusal.None, kind, ability);
+        }
+
+        // The lowest counting step the ability answers is answered; the press names that kind, else the lowest's.
+        var answered = Gametest.Logic.Work.Silo.InReach(member.State.XCm, member.State.ZCm)
+            ? counting.FirstOrDefault(s => s.Watch.Answer(ability))
+            : null;
+        var named = (answered ?? counting[0]).Watch.Kind;
+        return new AbilityPress(ThingRefusal.None, kind, ability, named, answered is not null);
+    }
+
+    /// <summary>The moves that end in <paramref name="turn"/>, as <see cref="FinishMoves(uint, out IReadOnlyList{ValueTuple{int, GearMove}})"/>.</summary>
+    public IReadOnlyList<(int PlayerId, BackpackNow Message)> FinishMoves(uint turn) => FinishMoves(turn, out _);
+
+    /// <summary>
+    /// Ends each member's move whose turn has come (<see cref="Gear.Finish"/>): the thing is in its new place. Returns
+    /// each such member's <see cref="BackpackNow"/>, and in <paramref name="ended"/> each ended move.
+    /// </summary>
+    public IReadOnlyList<(int PlayerId, BackpackNow Message)> FinishMoves(uint turn, out IReadOnlyList<(int PlayerId, GearMove Move)> ended)
+    {
+        List<(int PlayerId, BackpackNow Message)> sent = [];
+        List<(int PlayerId, GearMove Move)> moves = [];
+        foreach (var (playerId, member) in members)
+        {
+            if (member.Gear.Finish(turn) is { } move)
+            {
+                moves.Add((playerId, move));
+                sent.Add((playerId, BackpackOf(playerId)!));
+            }
+        }
+
+        ended = moves;
+        return sent;
     }
 
     /// <summary>
@@ -406,6 +1829,10 @@ public sealed class Cell
         if (move.Move != ThingMove.PickUp && members.TryGetValue(move.Actor, out var giver))
         {
             giver.Carried.Remove(thing);
+            if (thing >= 1)
+            {
+                giver.Gear.Forget(thing);
+            }
         }
 
         if (move.Move != ThingMove.PutDown && members.TryGetValue(move.Receiver, out var taker) && !taker.Carried.Contains(thing))
@@ -438,7 +1865,7 @@ public sealed class Cell
     /// a player who is not a member here holds is neither on this ground nor carried here. A thing this cell changed in
     /// or after that turn, or has pending, keeps this cell's state, as does a thing the ledger does not list (not yet
     /// placed); one without a known recipe is skipped. Returns a <see cref="BackpackNow"/> for each member whose
-    /// carried crates changed.
+    /// carried crates or charges changed, and for each member taken up since the last answer, changed or not (Ruling 11).
     /// </summary>
     public IReadOnlyList<(int PlayerId, BackpackNow Message)> TakeThings(ThingsReply reply, uint askedTurn)
     {
@@ -451,6 +1878,18 @@ public sealed class Cell
             if (owner is not null && CrateIdOf(owner.Asset) is { } id && recipes.ContainsKey(id) && !Kept(id))
             {
                 ledger[id] = owner;
+            }
+        }
+
+        // The charges as each member was last shown them, so a member whose charges change is told.
+        var chargesBefore = members.ToDictionary(m => m.Key, m => BackpackOf(m.Key)!.ChargesWh!);
+
+        // A cell's charge is the ledger's only while this cell has nothing drawn and nothing in flight (Ruling 6).
+        foreach (var (id, owner) in ledger)
+        {
+            if (owner.ChargeWh is { } chargeWh && CellThings.IsCell(KindOf(id)) && !cellCharges.IsBusy(id))
+            {
+                cellCharges.Set(id, (int)Math.Clamp(chargeWh, 0, int.MaxValue));
             }
         }
 
@@ -467,11 +1906,23 @@ public sealed class Cell
             var account = LedgerAccount.Player(playerId);
             List<int> now = [.. member.Carried.Where(id => !ledger.TryGetValue(id, out var owner) || owner.Owner == account)];
             now.AddRange(ledger.Where(l => l.Value.Owner == account && !now.Contains(l.Key)).Select(l => l.Key));
-            if (!now.SequenceEqual(member.Carried))
+            var carriedChanged = !now.SequenceEqual(member.Carried);
+            if (carriedChanged)
             {
+                foreach (var gone in member.Carried.Where(id => id >= 1 && !now.Contains(id)))
+                {
+                    member.Gear.Forget(gone);
+                }
+
                 member.Carried.Clear();
                 member.Carried.AddRange(now);
-                sent.Add((playerId, BackpackOf(playerId)!));
+            }
+
+            var backpack = BackpackOf(playerId)!;
+            var toldNow = toldWithNextAnswer.Remove(playerId);
+            if (toldNow || carriedChanged || !backpack.ChargesWh!.SequenceEqual(chargesBefore[playerId]))
+            {
+                sent.Add((playerId, backpack));
             }
         }
 
@@ -494,11 +1945,17 @@ public sealed class Cell
             : null;
     }
 
-    // Too heavy or too big when the crate is added to what the player carries and has on its way to it; null when it fits.
-    private ThingRefusal? FitFor(int playerId, CrateRecipe recipe)
+    // Too heavy or too big when the crate is added to what the player's backpack holds and has on its way to it; null
+    // when it fits. The backpack holds the carried things in no place, the one moving into it (Ruling 6) and the one a
+    // swap takes out of a hand (with the incoming one, still in no place), but not the thing that is to go in (except).
+    private ThingRefusal? FitFor(int playerId, CrateRecipe recipe, int except = 0)
     {
         var incoming = pending.Where(p => p.Value.Move != ThingMove.PutDown && p.Value.Receiver == playerId).Select(p => p.Key);
-        CrateMeasures[] carried = [.. CarriedBy(playerId).Concat(incoming).Distinct().Where(recipes.ContainsKey).Select(id => CrateMeasures.Of(recipes[id]))];
+        var inBackpack = members.TryGetValue(playerId, out var member)
+            ? member.Carried.Where(id => PlaceIn(member.Gear, id) == GearPlace.None || member.Gear.Moving is { To: GearPlace.None } m && m.Thing == id
+                || member.Gear.Moving is { IsSwap: true } swap && swap.Out == id)
+            : [];
+        CrateMeasures[] carried = [.. inBackpack.Concat(incoming).Distinct().Where(id => id != except && recipes.ContainsKey(id)).Select(id => CrateMeasures.Of(recipes[id]))];
         return Backpack.Fits(carried, CrateMeasures.Of(recipe)) switch
         {
             BackpackFit.TooHeavy => ThingRefusal.TooHeavy,
@@ -662,7 +2119,7 @@ public sealed class Cell
     public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple)
     {
         Add(playerId, new Member(place, null, placeNumber, helmet, Condition.Fresh, 0, new TurnCredit(Turn)));
-        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather, WorkSites);
+        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather, WorkSites, Silo);
     }
 
     /// <summary>
@@ -680,7 +2137,9 @@ public sealed class Cell
     /// <summary>
     /// Takes a player's state; older turns are ignored. An unknown player that is expected is taken up: it becomes
     /// a member with this state and turn, and no one is welcomed; it keeps the place number, the helmet, the condition
-    /// and the last shot its bridge had, if any (else 0, simple, fresh and none).
+    /// and the last shot its bridge had, if any, else its save's (<see cref="TakeSave"/>), and else 0, simple, fresh
+    /// and none. While the cell waits for a save (<see cref="AwaitSave"/>) and none is kept for it, its states are
+    /// ignored.
     /// Other unknown players, and a downed member's states, are ignored: a downed player stays where it fell.
     /// </summary>
     public UpdateResult Update(int playerId, PlayerState message) => Update(playerId, message, out _);
@@ -703,35 +2162,7 @@ public sealed class Cell
         refusal = null;
         if (!members.TryGetValue(playerId, out var member))
         {
-            if (!expected.Contains(playerId))
-            {
-                return UpdateResult.Ignored;
-            }
-
-            // A bridge here is the only state the saving gave: the first state is a step from it. Without one there is
-            // nothing to judge it against, and it is taken as it is, if it stands on ground a body can stand on; else
-            // it is refused, with no state to put the player back to, and the next one is waited for.
-            var hasBridge = bridges.TryGetValue(playerId, out var bridge);
-            if (hasBridge && bridge.LastTurn is { } bridgeTurn && message.Turn < bridgeTurn)
-            {
-                return UpdateResult.Ignored;
-            }
-
-            var verdict = hasBridge ? Judge(bridge.State, bridge.LastTurn, message, bridge.Credit) : Stands(message.State);
-            if (verdict is { } refused)
-            {
-                refusal = hasBridge
-                    ? Refusals(playerId).Refuse(refused, Turn, playerId, new PutBack(bridge.LastTurn ?? 0, bridge.State))
-                    : Refusals(playerId).Refuse(refused, Turn, playerId, null);
-                return UpdateResult.Refused;
-            }
-
-            expected.Remove(playerId);
-            var takenUp = hasBridge
-                ? new Member(message.State, message.Turn, bridge.Place, bridge.Helmet, bridge.Condition, bridge.ShotTurn, bridge.Credit)
-                : new Member(message.State, message.Turn, 0, HelmetKind.Simple, Condition.Fresh, 0, new TurnCredit(Turn));
-            Add(playerId, takenUp);
-            return UpdateResult.TakenUp;
+            return expected.Contains(playerId) ? TakeUp(playerId, message, out refusal) : UpdateResult.Ignored;
         }
 
         if ((member.LastTurn is { } last && message.Turn < last) || member.Condition.Body == BodyState.Downed)
@@ -739,21 +2170,149 @@ public sealed class Cell
             return UpdateResult.Ignored;
         }
 
-        if (Judge(member.State, member.LastTurn, message, member.Credit) is { } refusedStep)
+        if (Judge(member.State, member.LastTurn, message, member.Credit, CarriedG(playerId)) is { } refusedStep)
         {
             refusal = member.Refusals.Refuse(refusedStep, Turn, playerId, new PutBack(member.LastTurn ?? 0, member.State));
             return UpdateResult.Refused;
         }
 
         member.Take(message.State, message.Turn);
+        member.Hear(message.Lamp, message.Working, message.Way, Turn);
         return UpdateResult.Updated;
+    }
+
+    // The take-up of an expected player from its first state. While the cell waits for a save and none is kept for the
+    // player, the state is ignored. A bridge from the fallen server's shadows is newer than any save, so the state is a
+    // step from it, and a save kept for the player adds what it carries (Ruling 10). Else a save kept for it is judged
+    // from (TakeUpFromSave). Else there is nothing to judge it against, and it is taken as it is, if it stands on ground
+    // a body can stand on; else it is refused, with no state to put the player back to, and the next one is waited for.
+    private UpdateResult TakeUp(int playerId, PlayerState message, out StepRefusal? refusal)
+    {
+        refusal = null;
+        var save = KeptSaveOf(playerId);
+        if (save is null && awaitSaveUntil is { } until && Turn <= until)
+        {
+            return UpdateResult.Ignored;
+        }
+
+        var hasBridge = bridges.TryGetValue(playerId, out var bridge);
+        if (!hasBridge && save is not null)
+        {
+            return TakeUpFromSave(playerId, message, save, out refusal);
+        }
+
+        if (hasBridge && bridge.LastTurn is { } bridgeTurn && message.Turn < bridgeTurn)
+        {
+            return UpdateResult.Ignored;
+        }
+
+        var verdict = hasBridge ? Judge(bridge.State, bridge.LastTurn, message, bridge.Credit, 0) : Stands(message.State);
+        if (verdict is { } refused)
+        {
+            refusal = hasBridge
+                ? Refusals(playerId).Refuse(refused, Turn, playerId, new PutBack(bridge.LastTurn ?? 0, bridge.State))
+                : Refusals(playerId).Refuse(refused, Turn, playerId, null);
+            return UpdateResult.Refused;
+        }
+
+        var takenUp = hasBridge
+            ? new Member(message.State, message.Turn, bridge.Place, bridge.Helmet, bridge.Condition, bridge.ShotTurn, bridge.Credit)
+            : new Member(message.State, message.Turn, 0, HelmetKind.Simple, Condition.Fresh, 0, new TurnCredit(Turn));
+        takenUp.Hear(message.Lamp, message.Working, message.Way, Turn);
+        AddTakenUp(playerId, takenUp, save?.Player);
+        return UpdateResult.TakenUp;
+    }
+
+    // The take-up from a save. A state no newer than the saved last turn is ignored. A downed player is taken up where
+    // it fell, at the saved state and last turn. Else the state is a step from the saved state, with the load of the
+    // saved carried things, credited with the client turns since the saved last turn, no more than the server's clock
+    // gave since the save (with the slack of ClockSlackClientTurns), and at most StepCheck.LongestTakeUpClientTurns
+    // (Ruling 8). A refused one puts the player back to the saved state.
+    private UpdateResult TakeUpFromSave(int playerId, PlayerState message, SavedPlayer save, out StepRefusal? refusal)
+    {
+        refusal = null;
+        var saved = save.Player;
+        if (saved.LastTurn is { } savedTurn && message.Turn <= savedTurn)
+        {
+            return UpdateResult.Ignored;
+        }
+
+        var downed = (BodyState)saved.Body == BodyState.Downed;
+        var carried = Known(saved.Carried);
+        if (!downed && ground is not null)
+        {
+            var elapsed = saved.LastTurn is { } t ? message.Turn - t : StepCheck.MaxStepClientTurns;
+            var sinceSave = Turn > save.Turn ? (ulong)(Turn - save.Turn) : 0;
+            var byClock = (sinceSave * Protocol.Protocol.ClientTurnsPerSecond / ServerTurnsPerSecond) + ClockSlackClientTurns;
+            var credited = (uint)Math.Min(Math.Min(elapsed, byClock), StepCheck.LongestTakeUpClientTurns);
+            var carriedG = Backpack.WeightG([.. carried.Select(id => CrateMeasures.Of(recipes[id]))]);
+            var verdict = StepCheck.Check(
+                ground,
+                saved.State.XCm,
+                saved.State.ZCm,
+                message.State.XCm,
+                message.State.ZCm,
+                credited,
+                Protocol.Protocol.ClientTurnsPerSecond,
+                CarriedLoad.SpeedCmPerSecond(FootSpeeds.RunCmPerSecond, carriedG),
+                [],
+                StepCheck.LongestTakeUpClientTurns);
+            if (verdict != StepVerdict.Taken)
+            {
+                refusal = Refusals(playerId).Refuse(verdict, Turn, playerId, new PutBack(saved.LastTurn ?? 0, saved.State));
+                return UpdateResult.Refused;
+            }
+        }
+
+        var takenUp = new Member(
+            downed ? saved.State : message.State,
+            downed ? saved.LastTurn : message.Turn,
+            saved.Place,
+            (HelmetKind)saved.Helmet,
+            new Condition(saved.Suit, (BodyState)saved.Body),
+            saved.ShotTurn,
+            new TurnCredit(Turn));
+        takenUp.Hear(!downed && message.Lamp, !downed && message.Working, message.Way, Turn);
+        var age = Turn > save.Turn ? Turn - save.Turn : 0;
+        AddTakenUp(playerId, takenUp, saved);
+        savedAges[playerId] = age;
+        return UpdateResult.TakenUp;
+    }
+
+    // The distinct ids among these whose recipe this cell knows.
+    private List<int> Known(IEnumerable<int> ids) => [.. ids.Distinct().Where(recipes.ContainsKey)];
+
+    // Makes a taken-up player a member carrying the saved copy of its things, in their saved places with no move under
+    // way (Ruling 8), taken off this ground but not marked as changed here, so the ledger's next things answer corrects them; it is told its backpack with that answer, or at
+    // once in a cell that knows no thing (Ruling 11).
+    private void AddTakenUp(int playerId, Member member, HandOver? saved)
+    {
+        if (saved is not null)
+        {
+            member.Carried.AddRange(Known(saved.Carried));
+            SetPlaces(member, saved);
+        }
+
+        Add(playerId, member);
+        var before = groundThings.Count;
+        groundThings = [.. groundThings.Where(t => !member.Carried.Contains(t.Id))];
+        groundChanged |= groundThings.Count != before;
+        if (recipes.Count == 0)
+        {
+            takeUpBackpacks.Add((playerId, BackpackOf(playerId)!));
+        }
+        else
+        {
+            toldWithNextAnswer[playerId] = Turn;
+        }
     }
 
     // The verdict on a state as a step from the last good one, or null when it is taken. A state at the last turn and the
     // last place is a duplicate, or a turn of heading only, and is taken. Without a ground every state is taken. A step
     // from a last good state with a turn is credited with no more client turns than the credit holds, and a taken one
-    // spends them; the first step from a place, with no turn, is credited the most a step may take and spends none.
-    private StepVerdict? Judge(State from, uint? fromTurn, PlayerState message, TurnCredit credit)
+    // spends them; the first step from a place, with no turn, is credited the most a step may take and spends none. The
+    // top speed is the run, slowed by what the mover carries (a released bridge carries nothing).
+    private StepVerdict? Judge(State from, uint? fromTurn, PlayerState message, TurnCredit credit, int carriedG)
     {
         if (ground is null)
         {
@@ -770,6 +2329,7 @@ public sealed class Cell
             message.State.ZCm,
             credited,
             Protocol.Protocol.ClientTurnsPerSecond,
+            CarriedLoad.SpeedCmPerSecond(FootSpeeds.RunCmPerSecond, carriedG),
             []);
         if (verdict == StepVerdict.Stale && message.State.XCm == from.XCm && message.State.ZCm == from.ZCm)
         {
@@ -815,6 +2375,7 @@ public sealed class Cell
         expected.Remove(playerId);
         locks.Remove(playerId);
         waitingForThings.Remove(playerId);
+        Forget(playerId);
         if (!members.Remove(playerId))
         {
             return [];
@@ -881,9 +2442,13 @@ public sealed class Cell
 
         locks.Remove(playerId);
         waitingForThings.Remove(playerId);
+        Forget(playerId);
         bridgeRefusals[playerId] = member.Refusals;
 
         bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place, HowMoves(member), member.Helmet, member.Condition, member.ShotTurn, member.Credit);
+
+        // Each carried cell's charge and its unsent draw go with it; its lumps already sent stay here until answered.
+        var released = member.Carried.Select(id => CellThings.IsCell(KindOf(id)) ? cellCharges.Release(id) : (ChargeWh: 0, DrawnWh: 0)).ToList();
         return new HandOver(
             playerId,
             member.State,
@@ -893,8 +2458,58 @@ public sealed class Cell
             Suit: (byte)member.Condition.Suit,
             Body: (byte)member.Condition.Body,
             ShotTurn: member.ShotTurn,
-            Carried: [.. member.Carried]);
+            Carried: [.. member.Carried],
+            ChargesWh: [.. released.Select(r => r.ChargeWh)],
+            DrawnWh: [.. released.Select(r => r.DrawnWh)],
+            Places: PlacesOf(member));
     }
+
+    // Each carried thing's place, in carried order; a move under way is not carried, so the thing is where it was (Ruling 8).
+    private static byte[] PlacesOf(Member member) => [.. member.Carried.Select(id => (byte)PlaceIn(member.Gear, id))];
+
+    // Puts each carried thing of a hand-over or a save in its place, the kind told from the recipe (Ruling 13); a thing
+    // whose place does not fit, or is taken, stays in no place. A place list of another length than the carried is none.
+    private void SetPlaces(Member member, HandOver from)
+    {
+        member.Gear.Cancel();
+        if (from.Places.Length != from.Carried.Length)
+        {
+            return;
+        }
+
+        for (var i = 0; i < from.Carried.Length; i++)
+        {
+            var id = from.Carried[i];
+            var place = from.Places[i];
+            if (id >= 1 && GearPlaces.IsPlace(place) && member.Carried.Contains(id))
+            {
+                member.Gear.Set(id, KindOf(id), (GearPlace)place);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Every member, in id order, as <see cref="Release"/> would hand it over, but changing nothing: no charge is released
+    /// and no bridge is made. The carried ids are a copy; <see cref="HandOver.ChargesWh"/> and
+    /// <see cref="HandOver.DrawnWh"/> are empty, for the charge is the ledger's.
+    /// </summary>
+    public IReadOnlyList<HandOver> Saves() => [.. members.Select(m => SaveOf(m.Key, m.Value))];
+
+    /// <summary>One member as <see cref="Saves"/> has it; null for a player that is not a member.</summary>
+    public HandOver? SaveOf(int playerId) => members.TryGetValue(playerId, out var member) ? SaveOf(playerId, member) : null;
+
+    private static HandOver SaveOf(int playerId, Member member) =>
+        new(
+            playerId,
+            member.State,
+            member.LastTurn,
+            Place: member.Place,
+            Helmet: (byte)member.Helmet,
+            Suit: (byte)member.Condition.Suit,
+            Body: (byte)member.Condition.Body,
+            ShotTurn: member.ShotTurn,
+            Carried: [.. member.Carried],
+            Places: PlacesOf(member));
 
     /// <summary>
     /// Moves a released player's bridge to a state its client sent after the release, which the cell server also
@@ -922,7 +2537,7 @@ public sealed class Cell
             return UpdateResult.Ignored;
         }
 
-        if (Judge(bridge.State, bridge.LastTurn, message, bridge.Credit) is { } verdict)
+        if (Judge(bridge.State, bridge.LastTurn, message, bridge.Credit, 0) is { } verdict)
         {
             refusal = Refusals(playerId).Refuse(verdict, Turn, playerId, new PutBack(bridge.LastTurn ?? 0, bridge.State));
             return UpdateResult.Refused;
@@ -979,6 +2594,22 @@ public sealed class Cell
 
         // The crates it carries are its own here at once, and off this ground: an older things answer does not undo it.
         member.Carried.AddRange(handOver.Carried.Distinct());
+        SetPlaces(member, handOver);
+
+        // Each carried cell's charge, and its draw not yet booked, which this server books (none from an older sender).
+        if (handOver.ChargesWh.Length == handOver.Carried.Length && handOver.DrawnWh.Length == handOver.Carried.Length)
+        {
+            HashSet<int> adopted = [];
+            for (var i = 0; i < handOver.Carried.Length; i++)
+            {
+                var id = handOver.Carried[i];
+                if (id >= 1 && CellThings.IsCell(KindOf(id)) && adopted.Add(id))
+                {
+                    cellCharges.Adopt(id, handOver.ChargesWh[i], handOver.DrawnWh[i]);
+                }
+            }
+        }
+
         var before = groundThings.Count;
         groundThings = [.. groundThings.Where(t => !member.Carried.Contains(t.Id))];
         groundChanged |= groundThings.Count != before;
@@ -986,6 +2617,9 @@ public sealed class Cell
         {
             changedAt[id] = Turn;
         }
+
+        // Its signature now has the load it arrived with.
+        Decide(handOver.PlayerId, member);
     }
 
     /// <summary>
@@ -1091,6 +2725,11 @@ public sealed class Cell
             shadows.Remove(server);
         }
 
+        foreach (var id in savedPlayers.Where(s => turn > s.Value.TakenAt && turn - s.Value.TakenAt > SavedLifetimeTurns).Select(s => s.Key).ToList())
+        {
+            savedPlayers.Remove(id);
+        }
+
         foreach (var id in bridges.Where(b => turn > b.Value.Turn && turn - b.Value.Turn > BridgeLifetimeTurns).Select(b => b.Key).ToList())
         {
             bridges.Remove(id);
@@ -1107,9 +2746,9 @@ public sealed class Cell
 
         if (turn % Buoy.DecideEveryTurns == 0)
         {
-            foreach (var member in members.Values)
+            foreach (var (playerId, member) in members)
             {
-                Decide(member);
+                Decide(playerId, member);
             }
 
             DecidePerceiving();
@@ -1239,14 +2878,17 @@ public sealed class Cell
     }
 
     // What each sensor of the world notices of a member, as it stands now: the pace from the measured speed, the ground
-    // under the member (firm when the cell has no ground), no load until batch 20, and the distance on the ground
+    // under the member (firm when the cell has no ground), the load it carries, and the distance on the ground
     // plane. Every sensor is listed, noticed or not, so the client can tell "not noticed" from "no news".
     // The pace, ground and strengths behind them are kept as the member's own signature, which it is told.
-    private void Decide(Member member)
+    private void Decide(int playerId, Member member)
     {
         var pace = PaceOf(member);
         var kind = ground?.KindAt(member.State.XCm, member.State.ZCm) ?? GroundKind.Firm;
-        var strengths = FootSignature.Of(pace, kind, 0);
+        var strengths = WorkSignature.With(
+            FootSignature.Of(pace, kind, CarriedLoad.Kilograms(CarriedG(playerId))),
+            member.WorkingStep,
+            Turn < member.AlarmUntil ? Disturbances.AlarmSound : 0); // agrees with JobOf under Work-then-Tick
         member.Signature = new OwnSignature((byte)pace, (byte)kind, strengths.Heat, strengths.Sound, strengths.Vibration, strengths.Light);
         member.Sensors = [.. Buoy.InWorld.Select(s => new SensorNotice(s.Id, (byte)member.MemoryOf(s.Id).Decide(Turn, Notices(s, strengths, member))))];
     }
@@ -1379,6 +3021,7 @@ public sealed class Cell
                 ShotDamage = 0,
                 Pace = 0,
                 Ground = 0,
+                LoadKg = 0,
             };
             if (shown.Marked || shown.WarnPercent > 0 || distanceCm <= Perceiving.NearCm || receiver.Perceives(o.PlayerId))
             {
@@ -1434,8 +3077,8 @@ public sealed class Cell
         return Perceiving.Perceives(strengths, distanceCm, clear, CurrentConditions());
     }
 
-    // An other's strengths, with no load: an own member and a shadow by the pace and ground they carry (an own member's
-    // from its signature, see Copy); a bridge, a player on its way between two cells, still on the ground at its place
+    // An other's strengths, with the load it carries (other.LoadKg): an own member and a shadow by the pace and ground
+    // they carry (an own member's from its signature, see Copy); a bridge, a player on its way between two cells, still on the ground at its place
     // (firm outside the small world). Within AimedShot.ShowsForTurns turns of its last shot any of them runs, so a
     // shooter is never hidden by its pace.
     private ChannelStrengths StrengthsOf(Other other)
@@ -1447,7 +3090,7 @@ public sealed class Cell
         var pace = TurnsSince(other.ShotTurn, Turn) < AimedShot.ShowsForTurns ? Pace.Run
             : bridge ? Pace.Still
             : (Pace)other.Pace;
-        return FootSignature.Of(pace, kind, 0);
+        return FootSignature.Of(pace, kind, other.LoadKg);
     }
 
     // Whether a place lies within the small world, where the ground can be asked about it.
@@ -1470,7 +3113,8 @@ public sealed class Cell
             ShotTarget: member.Outgoing?.Target ?? 0,
             ShotDamage: member.Outgoing?.Damage ?? 0,
             Pace: member.Signature?.Pace ?? 0,
-            Ground: member.Signature?.Ground ?? 0);
+            Ground: member.Signature?.Ground ?? 0,
+            LoadKg: (byte)Math.Clamp(CarriedLoad.Kilograms(CarriedG(playerId)), 0, byte.MaxValue));
     }
 
     // The other own players, the bridges and the shadows, each id once: an own player before a bridge, a bridge
@@ -1537,10 +3181,11 @@ public sealed class Cell
             throw new InvalidOperationException($"Player {playerId} is already in the cell.");
         }
 
-        Decide(member);
+        Decide(playerId, member);
         bridges.Remove(playerId);
         bridgeRefusals.Remove(playerId);
         expected.Remove(playerId);
+        savedPlayers.Remove(playerId);
         DecidePerceiving();
     }
 
@@ -1732,6 +3377,50 @@ public sealed class Cell
         /// <summary>The ids of the crates it carries, in the order it took them.</summary>
         public List<int> Carried { get; } = [];
 
+        /// <summary>What it has in the seventeen places, and its one move under way.</summary>
+        public Gear Gear { get; } = new();
+
+        /// <summary>Whether its last taken state wanted the lamp on.</summary>
+        public bool Lamp { get; private set; }
+
+        /// <summary>The server turn its last state was taken in.</summary>
+        public uint HeardAt { get; private set; }
+
+        /// <summary>The lamp and the charges <see cref="DrawLamps"/> last sent it; null before the first.</summary>
+        public (int Lamp, int[] ChargesWh)? LampSent { get; set; }
+
+        /// <summary>Whether its last taken state wanted to work.</summary>
+        public bool Working { get; private set; }
+
+        /// <summary>The way its last taken state wanted, as a byte, which may not be a way; safe (0) before the first.</summary>
+        public byte WantedWay { get; private set; }
+
+        /// <summary>The step it worked in the last counted turn; null when it did not work.</summary>
+        public WorkStep? WorkingStep { get; set; }
+
+        /// <summary>Whether it worked, and why held work paused, at the last counted turn.</summary>
+        public (bool Working, JobPause Pause) JobState { get; set; }
+
+        /// <summary>
+        /// The job <see cref="Cell.Work"/> last sent it; nothing done, not working, no pause, safe, the full silo before the first.
+        /// </summary>
+        public JobNow JobSent { get; set; } = new(0, 0, false, (byte)JobPause.None, (byte)WorkWay.Safe, Gametest.Logic.Work.Silo.Ore);
+
+        /// <summary>The turn its alarm falls silent; it sounds while the turn is before this; 0, none, when it joins (Ruling 8).</summary>
+        public uint AlarmUntil { get; set; }
+
+        /// <summary>Why its last ask to do it all safely was refused or its run stopped; none after an accepted ask or a turn worked by hand.</summary>
+        public SafelyReason SafelyWhy { get; set; }
+
+        /// <summary>Takes the lamp, the wish to work and the wanted way of a state taken in a server turn.</summary>
+        public void Hear(bool lamp, bool working, byte way, uint turn)
+        {
+            Lamp = lamp;
+            Working = working;
+            WantedWay = way;
+            HeardAt = turn;
+        }
+
         /// <summary>The refusals of this member's steps.</summary>
         public RefusalLog Refusals { get; } = new();
 
@@ -1761,6 +3450,19 @@ public sealed class Cell
 /// null when the target is on another cell, which applies it.
 /// </summary>
 public sealed record Shot(int Shooter, int Target, int Damage, Condition? Condition);
+
+/// <summary>
+/// What <see cref="Cell.TryUseAbility"/> made of a press: the refusal, or <see cref="ThingRefusal.None"/> with the
+/// kind of the tool in hand and the ability pressed (a refusal names a crate and no ability). A heard press names the
+/// silo's disturbance that was counting as it came (<paramref name="Counting"/>, none when none was) and whether the
+/// press answered it (<paramref name="Answered"/>).
+/// </summary>
+public readonly record struct AbilityPress(
+    ThingRefusal Refusal,
+    ThingKind Tool,
+    ToolAbility Ability,
+    DisturbanceKind Counting = DisturbanceKind.None,
+    bool Answered = false);
 
 /// <summary>What <see cref="Cell.Update"/> made of a player's state.</summary>
 public enum UpdateResult

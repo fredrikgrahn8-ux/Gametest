@@ -1,0 +1,15 @@
+{
+  "name": "silo-pack",
+  "seed": 1,
+  "clock": { "startAt": "10:00", "fixed": true },
+  "weather": { "is": "clear", "turns": false },
+  "silo": true,
+  "places": [ { "xCm": -104000, "zCm": 0, "headingCentiDegrees": -9000 }, { "xCm": -104000, "zCm": 500, "headingCentiDegrees": -9000 } ],
+  "crates": [
+    { "xCm": -104000, "zCm": 100, "recipe": "tool" },
+    { "xCm": -104000, "zCm": -150, "recipe": "torch" }
+  ],
+  "checkpoints": [
+    { "frame": 120, "name": "silo-pack" }
+  ]
+}

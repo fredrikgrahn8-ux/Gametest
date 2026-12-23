@@ -15,7 +15,7 @@ public static class StepGuard
     {
         ArgumentNullException.ThrowIfNull(ground);
         var verdict = StepCheck.Check(
-            ground, fromXCm, fromZCm, toXCm, toZCm, StepCheck.MaxStepClientTurns, Protocol.Protocol.ClientTurnsPerSecond, []);
+            ground, fromXCm, fromZCm, toXCm, toZCm, StepCheck.MaxStepClientTurns, Protocol.Protocol.ClientTurnsPerSecond, StepCheck.TopSpeedCmPerSecond, []);
         return verdict is not (StepVerdict.Impassable or StepVerdict.Blocked);
     }
 }

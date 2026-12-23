@@ -1,9 +1,11 @@
 using System.Reflection;
 using System.Xml.Linq;
 using Gametest.Rules.Ledger;
+using Gametest.Rules.Saving;
 using Gametest.Rules.Services;
 using Gametest.ServiceHost;
 using Gametest.Services.Economy;
+using Gametest.Services.Saving;
 
 namespace Gametest.Rules.Tests.Services;
 
@@ -30,7 +32,7 @@ public class StrangersTests
             var references = xml.Descendants("ProjectReference").Select(r => (string?)r.Attribute("Include") ?? "").ToList();
             var reference = Assert.Single(references);
             Assert.EndsWith("Gametest.Rules.csproj", reference.Replace('\\', '/'), StringComparison.Ordinal);
-            // The economy keeps its ledger in PostgreSQL, so it alone has Npgsql; no module has any other package.
+            // The economy keeps its ledger and the saving its saved players in PostgreSQL, so those two alone have Npgsql; no module has any other package.
             Assert.All(
                 xml.Descendants("PackageReference").Select(r => (string?)r.Attribute("Include")),
                 package => Assert.True(PackageIsAllowed(project, package), $"{Path.GetFileName(project)} may not reference {package}."));
@@ -38,9 +40,10 @@ public class StrangersTests
     }
 
     [Fact]
-    public void OnlyTheEconomyMayReferenceNpgsql()
+    public void OnlyTheEconomyAndTheSavingMayReferenceNpgsql()
     {
         Assert.True(PackageIsAllowed("src/Gametest.Services.Economy/Gametest.Services.Economy.csproj", "Npgsql"));
+        Assert.True(PackageIsAllowed("src/Gametest.Services.Saving/Gametest.Services.Saving.csproj", "Npgsql"));
         Assert.False(PackageIsAllowed("src/Gametest.Services.Economy/Gametest.Services.Economy.csproj", "Newtonsoft.Json"));
         Assert.False(PackageIsAllowed("src/Gametest.Services.Social/Gametest.Services.Social.csproj", "Npgsql"));
         Assert.False(PackageIsAllowed("src/Gametest.Services.Social/Gametest.Services.Social.csproj", null));
@@ -48,8 +51,8 @@ public class StrangersTests
 
     private static bool PackageIsAllowed(string projectPath, string? package) =>
         package == "Npgsql"
-        && Path.GetFileName(projectPath) == "Gametest.Services.Economy.csproj"
-        && Path.GetFileName(Path.GetDirectoryName(projectPath)) == "Gametest.Services.Economy";
+        && (Path.GetFileName(projectPath), Path.GetFileName(Path.GetDirectoryName(projectPath)))
+            is ("Gametest.Services.Economy.csproj", "Gametest.Services.Economy") or ("Gametest.Services.Saving.csproj", "Gametest.Services.Saving");
 
     [Fact]
     public void OnlyTheServiceHostAndTheTestsReferenceAModule()
@@ -98,9 +101,13 @@ public class StrangersTests
         Assert.Equal(9, ServiceModules.All.Count);
         foreach (var type in ServiceModules.All.Select(m => m.GetType()))
         {
-            // The economy's handle to the ledger's store is not state of the module: the ledger is kept in the store.
-            // No other module is excused.
-            Assert.All(AllInstanceFields(type).Where(f => !(type == typeof(EconomyModule) && f.FieldType == typeof(ILedgerStore))), f => Assert.Equal(typeof(ServiceModule), f.DeclaringType));
+            // The economy's handle to the ledger's store and the saving's handle to the save store are not state of the
+            // module: the ledger and the saved players are kept in the store. Their fence guards are what they know of the
+            // cell servers' fencing numbers (concept 16.10), fed from the partition map. No other module is excused.
+            var keeper = type == typeof(EconomyModule) || type == typeof(SavingModule);
+            Assert.All(AllInstanceFields(type).Where(f => !(type == typeof(EconomyModule) && f.FieldType == typeof(ILedgerStore))
+                && !(type == typeof(SavingModule) && f.FieldType == typeof(ISaveStore))
+                && !(keeper && f.FieldType == typeof(FenceGuard))), f => Assert.Equal(typeof(ServiceModule), f.DeclaringType));
             Assert.Empty(type.GetFields(BindingFlags.Static | all));
         }
     }

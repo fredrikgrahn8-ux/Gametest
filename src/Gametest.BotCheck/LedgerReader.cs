@@ -64,4 +64,37 @@ internal static class LedgerReader
         await transaction.CommitAsync(cancellationToken);
         return LedgerCounts.Count(entries, transfers, balances, duplicates, refused);
     }
+
+    /// <summary>
+    /// The bookings and refusals a cell server sent with its fencing number (<c>server</c> above 0): from
+    /// <c>ledger_transfers</c> (<c>booked_at</c>) and <c>ledger_rejected</c> (<c>at</c>), in one <c>REPEATABLE READ</c>
+    /// transaction.
+    /// </summary>
+    public static async Task<(IReadOnlyList<FencedRow> Booked, IReadOnlyList<FencedRow> Refused)> FencedAsync(
+        string connectionString, CancellationToken cancellationToken)
+    {
+        await using var dataSource = new NpgsqlDataSourceBuilder(connectionString).Build();
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        var booked = await FencedRowsAsync(
+            "SELECT server, fence, booked_at FROM ledger_transfers WHERE server > 0", connection, transaction, cancellationToken);
+        var refused = await FencedRowsAsync(
+            "SELECT server, fence, at FROM ledger_rejected WHERE server > 0", connection, transaction, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return (booked, refused);
+    }
+
+    private static async Task<List<FencedRow>> FencedRowsAsync(
+        string sql, NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken cancellationToken)
+    {
+        var rows = new List<FencedRow>();
+        await using var command = new NpgsqlCommand(sql, connection, transaction);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            rows.Add(new FencedRow(reader.GetInt32(0), reader.GetInt64(1), reader.GetFieldValue<DateTimeOffset>(2)));
+        }
+
+        return rows;
+    }
 }

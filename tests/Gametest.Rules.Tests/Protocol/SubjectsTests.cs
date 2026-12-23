@@ -14,6 +14,9 @@ public class SubjectsTests
         Assert.Equal(expected, Subjects.Cell(server, kind));
 
     [Fact]
+    public void TheWorldMapSubjectIsNamed() => Assert.Equal("world.map", Subjects.WorldMap);
+
+    [Fact]
     public void TheThingsAnswersListenOutsideTheInboxPrefix()
     {
         var wildcard = Subjects.ThingsAnswers("abc123");
@@ -22,6 +25,19 @@ public class SubjectsTests
         Assert.EndsWith(".>", wildcard);
         Assert.Contains("abc123", wildcard);
         Assert.NotEqual(wildcard, Subjects.ThingsAnswers("def456"));
+    }
+
+    [Fact]
+    public void TheSiloAnswersListenOutsideTheInboxPrefixAndApartFromTheThings()
+    {
+        var wildcard = Subjects.SiloAnswers("abc123");
+
+        Assert.False(wildcard.StartsWith("_INBOX", StringComparison.Ordinal));
+        Assert.EndsWith(".>", wildcard);
+        Assert.Contains("abc123", wildcard);
+        Assert.NotEqual(wildcard, Subjects.SiloAnswers("def456"));
+        Assert.NotEqual(wildcard, Subjects.ThingsAnswers("abc123"));
+        Assert.Throws<ArgumentException>(() => Subjects.SiloAnswers(""));
     }
 
     [Fact]

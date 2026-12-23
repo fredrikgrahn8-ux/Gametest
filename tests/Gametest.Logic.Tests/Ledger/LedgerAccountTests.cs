@@ -87,4 +87,48 @@ public class LedgerAccountTests
         Assert.True(LedgerNames.IsNamed(new LedgerAccount(AccountKind.Source, "world-placed")));
         Assert.False(LedgerNames.IsNamed(new LedgerAccount(AccountKind.Sink, "world-placed")));
     }
+
+    [Fact]
+    public void TheWorldsOreAndTheLostSinkAreNamed()
+    {
+        Assert.True(LedgerNames.IsNamed(new LedgerAccount(AccountKind.Source, "world-ore")));
+        Assert.True(LedgerNames.IsNamed(new LedgerAccount(AccountKind.Sink, "lost")));
+        Assert.False(LedgerNames.IsNamed(new LedgerAccount(AccountKind.Sink, "world-ore")));
+        Assert.False(LedgerNames.IsNamed(new LedgerAccount(AccountKind.Source, "lost")));
+    }
+
+    [Fact]
+    public void AThingAccountIsThingColonItsId() => Assert.Equal("thing:7", LedgerAccount.Thing(7));
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void AThingAccountNeedsAPositiveId(int id) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => LedgerAccount.Thing(id));
+
+    [Fact]
+    public void AThingAccountParsesAndPrintsBack()
+    {
+        Assert.True(LedgerAccount.TryParse("thing:7", out var account));
+        Assert.Equal(AccountKind.Thing, account.Kind);
+        Assert.Equal("7", account.Name);
+        Assert.Equal("thing:7", account.ToString());
+    }
+
+    [Theory]
+    [InlineData("thing:0")]
+    [InlineData("thing:07")]
+    [InlineData("thing:")]
+    [InlineData("thing:-1")]
+    [InlineData("thing:x")]
+    [InlineData("thing:2147483648")]
+    public void AMalformedThingAccountDoesNotParse(string text) =>
+        Assert.False(LedgerAccount.TryParse(text, out _));
+
+    [Fact]
+    public void AThingAccountIsAHolder()
+    {
+        Assert.True(LedgerAccount.TryParse("thing:7", out var account));
+        Assert.True(account.IsHolder);
+    }
 }

@@ -373,6 +373,8 @@ public class CellThingsTests
 
         var handOver = from.Release(1)!;
         Assert.Equal([1], handOver.Carried);
+        Assert.Equal([0], handOver.ChargesWh);
+        Assert.Equal([0], handOver.DrawnWh);
         to.Adopt(handOver);
 
         Assert.Equal([1], to.CarriedBy(1));
@@ -418,6 +420,18 @@ public class CellThingsTests
 
         Assert.Equal([1], cell.GroundThings.Select(t => t.Id));
         Assert.Empty(cell.CarriedBy(1));
+    }
+
+    [Fact]
+    public void AChargeInTheAnswerForACrateSetsNothing()
+    {
+        var cell = Near((1, 100, 0));
+
+        var sent = cell.TakeThings(new ThingsReply([new ThingOwner(LedgerAssets.Crate(1), "player:1", 0, 0, 40)]), 20);
+
+        Assert.Equal([1], cell.CarriedBy(1));
+        Assert.Equal(0, cell.ChargeOf(1));
+        Assert.Equal([0], sent.Single(s => s.PlayerId == 1).Message.ChargesWh!);
     }
 
     [Fact]
@@ -726,5 +740,73 @@ public class CellThingsTests
         cell.KeepWaitsOf([1]);
 
         Assert.False(cell.WaitsForThings(1, 140));
+    }
+
+    // A player taken up after a server fell: the save's carried copy is the ledger's to correct, and the member is told.
+    private static Cell TakenUpCarrying(params int[] carried)
+    {
+        var cell = new Cell { GroundThings = [(3, 100, 0, CrateRecipe.First)] };
+        cell.TakeThings(new ThingsReply([]), 0);
+        cell.Tick(1030);
+        cell.Expect(7);
+        var saved = new HandOver(7, new State(0, 0, 0), 100, Carried: carried);
+        Assert.Equal(1, cell.TakeSave([new SavedPlayer(saved, 0, 0, 0, 1000)]));
+        Assert.Equal(UpdateResult.TakenUp, cell.Update(7, new PlayerState(145, new State(300, 0, 0))));
+        return cell;
+    }
+
+    [Fact]
+    public void TheLedgerWinsOverTheSavedCopy()
+    {
+        var cell = TakenUpCarrying(3);
+        Assert.Equal([3], cell.CarriedBy(7));
+
+        var sent = cell.TakeThings(Ledger((3, "ground", 500, 0)), 1031);
+
+        Assert.Empty(cell.CarriedBy(7));
+        Assert.Empty(sent.Single(s => s.PlayerId == 7).Message.Carried);
+        Assert.Contains(cell.GroundThings, t => t.Id == 3 && t.XCm == 500);
+    }
+
+    [Fact]
+    public void ATakenUpMemberIsToldWithTheNextAnswer()
+    {
+        var cell = TakenUpCarrying(3);
+
+        var first = cell.TakeThings(Ledger((3, "player:7", 0, 0)), 1031);
+        var second = cell.TakeThings(Ledger((3, "player:7", 0, 0)), 1051);
+
+        Assert.Equal([Carried(3)], first.Single(s => s.PlayerId == 7).Message.Carried);
+        Assert.DoesNotContain(second, s => s.PlayerId == 7);
+    }
+
+    [Fact]
+    public void APlayerTakenUpWithNothingIsToldItCarriesNothing()
+    {
+        var cell = new Cell { GroundThings = [(3, 100, 0, CrateRecipe.First)] };
+        cell.TakeThings(new ThingsReply([]), 0);
+        cell.Tick(40);
+        cell.Expect(7);
+        Assert.Equal(UpdateResult.TakenUp, cell.Update(7, new PlayerState(41, new State(300, 0, 0))));
+
+        Assert.Empty(cell.TakeUpBackpacks());
+        var sent = cell.TakeThings(Ledger((3, "ground", 100, 0)), 41);
+
+        Assert.Empty(sent.Single(s => s.PlayerId == 7).Message.Carried);
+    }
+
+    [Fact]
+    public void ACellThatKnowsNoThingTellsAtTheTakeUp()
+    {
+        var cell = new Cell();
+        cell.Tick(40);
+        cell.Expect(7);
+        Assert.Equal(UpdateResult.TakenUp, cell.Update(7, new PlayerState(41, new State(300, 0, 0))));
+
+        var told = Assert.Single(cell.TakeUpBackpacks());
+
+        Assert.Equal(7, told.PlayerId);
+        Assert.Empty(told.Message.Carried);
+        Assert.Empty(cell.TakeUpBackpacks());
     }
 }
