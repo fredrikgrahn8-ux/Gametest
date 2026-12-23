@@ -94,8 +94,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
         var clock = file.Clock is { } k ? k.ToClock() : PresetClock.Default;
         if (file.Weather is { } w)
         {
-            var (start, turns) = w.Read();
-            clock = clock with { StartWeather = start, WeatherTurns = turns };
+            clock = w.On(clock);
         }
 
         return new Preset(
@@ -197,15 +196,31 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
         public PresetClock ToClock() => new(StartAt is null ? DayClock.DefaultStartAtMs : DayClock.Parse(StartAt), Fixed);
     }
 
-    private sealed record WeatherFile(string? Is, bool Turns)
+    private sealed record WeatherFile(string? Is, bool Turns, string? Until, string? Then)
     {
-        public (Weather Weather, bool Turns) Read() => (Is switch
+        public PresetClock On(PresetClock clock)
+        {
+            var start = Read(Is);
+            if (Until is null && Then is null)
+            {
+                return clock with { StartWeather = start, WeatherTurns = Turns };
+            }
+
+            if (Until is null || Then is null || Turns || clock.Fixed)
+            {
+                throw new InvalidDataException("The preset's weather changes once with both \"until\" and \"then\", without \"turns\", and under a clock that is not fixed.");
+            }
+
+            return clock with { StartWeather = start, ThenWeather = Read(Then), ThenAtMs = DayClock.Parse(Until) };
+        }
+
+        private static Weather Read(string? name) => name switch
         {
             "clear" => Weather.Clear,
             "fog" => Weather.Fog,
             "rain" => Weather.Rain,
-            _ => throw new InvalidDataException($"The preset's weather is \"{Is}\"; it can be clear, fog or rain."),
-        }, Turns);
+            _ => throw new InvalidDataException($"The preset's weather is \"{name}\"; it can be clear, fog or rain."),
+        };
     }
 
     private sealed record CellManagerFile(int? SplitAbove, int? MergeAtMost, int? ServerCeiling, int? ServerFloor, double? PaceSeconds)
@@ -235,9 +250,10 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
 
 /// <summary>
 /// A preset's "clock" and "weather": the time of day the world starts at, whether it stays there, the weather it
-/// starts with, and whether the weather turns about once an hour.
+/// starts with, and whether the weather turns about once an hour; or the one time of day it changes ("until") and what it
+/// changes to ("then").
 /// </summary>
-public sealed record PresetClock(uint StartAtMs, bool Fixed, Weather StartWeather = Weather.Clear, bool WeatherTurns = false)
+public sealed record PresetClock(uint StartAtMs, bool Fixed, Weather StartWeather = Weather.Clear, bool WeatherTurns = false, Weather ThenWeather = Weather.Clear, uint? ThenAtMs = null)
 {
     /// <summary>A preset with no "clock": the day starts at 10:00 and runs, clear and not turning.</summary>
     public static PresetClock Default { get; } = new(DayClock.DefaultStartAtMs, false);

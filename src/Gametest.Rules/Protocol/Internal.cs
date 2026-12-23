@@ -63,7 +63,7 @@ public sealed record AssignmentReply(
     [property: Key(3)] WorldClock Clock = default) : IInternalMessage
 {
     public bool IsValid() => PresetJson is not null && Map is not null && Map.IsValid() && Clock.StartAtMs < DayClock.DayLengthMs
-        && Enum.IsDefined(Clock.StartWeather);
+        && Enum.IsDefined(Clock.StartWeather) && Enum.IsDefined(Clock.ThenWeather) && (Clock.ThenAtMs ?? 0) < DayClock.DayLengthMs;
 }
 
 /// <summary>

@@ -9,7 +9,8 @@ namespace Gametest.Rules;
 /// cell server that registers again, or one that replaces another, gets the same clock, so the day goes on. The
 /// weather is kept the same way: the preset's start weather, and whether it turns, once an hour; every cell server
 /// works the same weather out from the origin, with no message between servers. A clock from before the weather is
-/// clear and does not turn.
+/// clear and does not turn. A preset may instead say one change: at <paramref name="ThenAtMs"/>, a time of day, the start
+/// weather gives way to <paramref name="ThenWeather"/>, once and for good; null for none.
 /// </summary>
 [MessagePackObject]
 public readonly record struct WorldClock(
@@ -17,7 +18,9 @@ public readonly record struct WorldClock(
     [property: Key(1)] uint StartAtMs,
     [property: Key(2)] bool Fixed,
     [property: Key(3)] Weather StartWeather = Weather.Clear,
-    [property: Key(4)] bool WeatherTurns = false)
+    [property: Key(4)] bool WeatherTurns = false,
+    [property: Key(5)] Weather ThenWeather = Weather.Clear,
+    [property: Key(6)] uint? ThenAtMs = null)
 {
     /// <summary>The length of a weather turn, in milliseconds: an hour. The AI's first figure.</summary>
     public const long WeatherTurnMs = 3_600_000;
@@ -27,7 +30,7 @@ public readonly record struct WorldClock(
     public static WorldClock Start(PresetClock clock, long nowUnixMs)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        return new WorldClock(nowUnixMs - clock.StartAtMs, clock.StartAtMs, clock.Fixed, clock.StartWeather, clock.WeatherTurns);
+        return new WorldClock(nowUnixMs - clock.StartAtMs, clock.StartAtMs, clock.Fixed, clock.StartWeather, clock.WeatherTurns, clock.ThenWeather, clock.ThenAtMs);
     }
 
     /// <summary>The time of day at <paramref name="nowUnixMs"/>: always the start time when pinned.</summary>
@@ -35,11 +38,19 @@ public readonly record struct WorldClock(
 
     /// <summary>
     /// The weather at <paramref name="nowUnixMs"/>: the start weather when it does not turn, and before the world
-    /// started. Otherwise turn n, the whole hours since the world started, is the start weather moved on by a fixed
+    /// started. With one change (<see cref="ThenAtMs"/>) it is the other weather from the first time the day comes to that
+    /// time after the start. Otherwise turn n, the whole hours since the world started, is the start weather moved on by a fixed
     /// mix of the origin and n.
     /// </summary>
     public Weather WeatherAt(long nowUnixMs)
     {
+        if (ThenAtMs is { } then)
+        {
+            // From the start's time of day to the change's, forward round the day.
+            var wait = (then + (long)DayClock.DayLengthMs - StartAtMs) % DayClock.DayLengthMs;
+            return nowUnixMs - (OriginUnixMs + StartAtMs) >= wait ? ThenWeather : StartWeather;
+        }
+
         if (!WeatherTurns)
         {
             return StartWeather;

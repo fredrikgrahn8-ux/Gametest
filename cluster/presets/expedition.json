@@ -1,0 +1,13 @@
+{
+  "name": "expedition",
+  "seed": 1,
+  "clock": { "startAt": "16:40", "fixed": false },
+  "weather": { "is": "rain", "until": "17:10", "then": "clear" },
+  "border": { "xCm": -150000, "west": 1, "east": 2 },
+  "silo": true,
+  "outpost": true,
+  "places": [ { "xCm": -182700, "zCm": 31500, "headingCentiDegrees": 9000 }, { "xCm": -182700, "zCm": 31800, "headingCentiDegrees": 9000 } ],
+  "checkpoints": [
+    { "frame": 120, "name": "expedition" }
+  ]
+}

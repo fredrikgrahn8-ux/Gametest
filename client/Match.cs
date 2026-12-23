@@ -441,7 +441,7 @@ public partial class Match : Node3D
             AnchorRight = 0.5f,
             OffsetLeft = -300,
             OffsetRight = 300,
-            OffsetTop = 120,
+            OffsetTop = 300,
             HorizontalAlignment = HorizontalAlignment.Center,
             Modulate = Colors.Orange,
         };

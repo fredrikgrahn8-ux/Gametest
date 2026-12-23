@@ -7,7 +7,7 @@ namespace Gametest.Rules.Tests.Outposts;
 // The presets of the outpost, one for each step.
 public class OutpostPresetTests
 {
-    private static Preset Load(string name)
+    internal static Preset Load(string name)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gametest.slnx")))
@@ -24,6 +24,7 @@ public class OutpostPresetTests
     [InlineData("outpost-sell")]
     [InlineData("outpost-order")]
     [InlineData("outpost-locker")]
+    [InlineData("expedition")]
     public void EachHasTheOutpostOnServerOneAndTheSiloOnServerTwo(string name)
     {
         var preset = Load(name);
@@ -57,6 +58,17 @@ public class OutpostPresetTests
         Assert.Equal(450, preset.StartOre);
         Assert.All(preset.Places, p => Assert.Equal(OutpostPlace.None, Outpost.Nearest(p.XCm, p.ZCm)));
         Assert.All(preset.Places, p => Assert.InRange(Outpost.Of(OutpostPlace.Counter).ZCm - p.ZCm, 500, 1_000));
+    }
+
+    [Fact]
+    public void TheExpeditionStartsAtTheBoardInTheRainAndTheNightComesUnderAClearSky()
+    {
+        var preset = Load("expedition");
+
+        Assert.Equal(0, preset.StartOre);
+        Assert.Empty(preset.Crates);
+        Assert.Equal(new PresetClock(DayClock.Parse("16:40"), false, Weather.Rain, false, Weather.Clear, DayClock.Parse("17:10")), preset.Clock);
+        Assert.All(preset.Places, p => Assert.InRange(Outpost.Of(OutpostPlace.Board).XCm - p.XCm, 300, 1_000));
     }
 
     [Theory]
