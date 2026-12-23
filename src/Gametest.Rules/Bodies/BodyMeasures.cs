@@ -1,0 +1,132 @@
+using System.Numerics;
+using System.Text.Json;
+
+namespace Gametest.Rules.Bodies;
+
+/// <summary>
+/// What a hold needs to know of one body beside its skeleton: where its skin is. Every body has a file of its own, which
+/// <c>tools/person/fit.py</c> measures on its form, and today's figure has the numbers that its holds were first made with. In metres, and in the directions of the bone
+/// that each is told from: a hand's x is toward the thumb, y toward the fingers and z out of the palm; the head's and the chest's y is up and z ahead.
+/// </summary>
+public sealed record BodyMeasures
+{
+    private const int PalmPoints = 6;
+    private const int FingerCount = 5;
+    private const int Joints = 3;
+
+    private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
+
+    /// <summary>The palm's skin from the wrist; the third is under the middle of the hand.</summary>
+    public required IReadOnlyList<Vector3> Palm { get; init; }
+
+    /// <summary>From the bone to the skin of each finger's inside, the thumb's first.</summary>
+    public required IReadOnlyList<float> Fingers { get; init; }
+
+    /// <summary>How thick the gloves are.</summary>
+    public required float Glove { get; init; }
+
+    /// <summary>The right eye from the head's joint.</summary>
+    public required Vector3 RightEye { get; init; }
+
+    /// <summary>Which way the chest faces where a butt lies; not of any certain length.</summary>
+    public required Vector3 ShoulderSlope { get; init; }
+
+    /// <summary>The right cheek and jaw as balls just under the skin, from the head's joint.</summary>
+    public required IReadOnlyList<(Vector3 Middle, float Radius)> Cheek { get; init; }
+
+    /// <summary>How far the forefinger's joints are bent on the trigger, at the least and at the most.</summary>
+    public required IReadOnlyList<float> TriggerFrom { get; init; }
+
+    public required IReadOnlyList<float> TriggerTo { get; init; }
+
+    /// <summary>How far the outer joints of a thumb that is laid on something may be bent.</summary>
+    public required IReadOnlyList<float> ThumbBends { get; init; }
+
+    /// <summary>Where the places on the front of today's figure are on this one; null for that figure itself.</summary>
+    public ChestPlace? Chest { get; init; }
+
+    /// <summary>The upper arm and the forearm together.</summary>
+    public double ArmMetres { get; init; }
+
+    /// <summary>How long the legs are, in today's figure's legs.</summary>
+    public double LegRatio { get; init; } = 1;
+
+    /// <summary>How long this body's stride is in the sprint, beside what its legs' length says.</summary>
+    public double SprintStride { get; init; } = 1;
+
+    /// <summary>How far the upper lid turns to shut the eye, in radians; 0 where there is no lid.</summary>
+    public float LidTurn { get; init; }
+
+    /// <summary>A place on the front of today's figure, on this body.</summary>
+    public Vector3 OnChest(Vector3 place) => Chest is { } chest ? chest.Of(place) : place;
+
+    /// <summary>Reads a body's file.</summary>
+    /// <exception cref="InvalidDataException">It does not say all that a hold needs.</exception>
+    public static BodyMeasures Read(string json)
+    {
+        Said said;
+        try
+        {
+            said = JsonSerializer.Deserialize<Said>(json, Options) ?? throw new InvalidDataException("a body's file is empty");
+        }
+        catch (JsonException e)
+        {
+            throw new InvalidDataException($"a body's file could not be read: {e.Message}", e);
+        }
+
+        return new BodyMeasures
+        {
+            Palm = [.. Rows(said.Palm, PalmPoints, "palm").Select(p => At(p, "palm"))],
+            Fingers = Row(said.Fingers, FingerCount, "fingers"),
+            Glove = said.Glove ?? throw Missing("glove"),
+            RightEye = At(said.RightEye, "rightEye"),
+            ShoulderSlope = At(said.ShoulderSlope, "shoulderSlope"),
+            Cheek = [.. Rows(said.Cheek, 1, "cheek").Select(c => c.Length == 4 ? (new Vector3(c[0], c[1], c[2]), c[3]) : throw Missing("cheek"))],
+            TriggerFrom = Row(said.TriggerFrom, Joints, "triggerFrom"),
+            TriggerTo = Row(said.TriggerTo, Joints, "triggerTo"),
+            ThumbBends = Row(said.ThumbBends, 1, "thumbBends"),
+            Chest = said.Chest is { } chest
+                ? new ChestPlace(chest.Aside, chest.Up, [.. Rows(chest.Forward, 2, "chest").Select(f => f.Length == 2 ? new Vector2(f[0], f[1]) : throw Missing("chest"))])
+                : null,
+            ArmMetres = said.ArmMetres,
+            LegRatio = said.LegRatio,
+            SprintStride = said.SprintStride,
+            LidTurn = said.LidTurn,
+        };
+    }
+
+    private static float[] Row(float[]? given, int least, string name) => given is not null && given.Length >= least ? given : throw Missing(name);
+
+    private static float[][] Rows(float[][]? given, int least, string name) => given is not null && given.Length >= least ? given : throw Missing(name);
+
+    private static Vector3 At(float[]? given, string name) => given is { Length: 3 } ? new Vector3(given[0], given[1], given[2]) : throw Missing(name);
+
+    private static InvalidDataException Missing(string name) => new($"a body's file does not say its {name}");
+
+    private sealed record Said(
+        float[][]? Palm, float[]? Fingers, float? Glove, float[]? RightEye, float[]? ShoulderSlope, float[][]? Cheek, float[]? TriggerFrom, float[]? TriggerTo, float[]? ThumbBends,
+        SaidChest? Chest, double ArmMetres = 0.495, double LegRatio = 1, double SprintStride = 1, float LidTurn = 0);
+
+    private sealed record SaidChest(float Aside, float Up, float[][]? Forward);
+}
+
+/// <summary>Where the front of today's figure is on another body.</summary>
+/// <param name="Aside">How much nearer the middle.</param>
+/// <param name="Up">How much higher up.</param>
+/// <param name="Forward">At heights on today's figure, in order, how much farther ahead.</param>
+public sealed record ChestPlace(float Aside, float Up, IReadOnlyList<Vector2> Forward)
+{
+    /// <summary>A place on today's figure, on the other body.</summary>
+    public Vector3 Of(Vector3 place)
+    {
+        var i = 0;
+        while (i < Forward.Count - 2 && Forward[i + 1].X <= place.Y)
+        {
+            i++;
+        }
+
+        var (one, two) = (Forward[i], Forward[i + 1]);
+        var part = Math.Clamp((place.Y - one.X) / (two.X - one.X), 0, 1);
+        return new Vector3(place.X * Aside, place.Y + Up, place.Z + one.Y + ((two.Y - one.Y) * part));
+    }
+}

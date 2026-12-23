@@ -63,8 +63,9 @@ public static class Gait
     /// <summary>
     /// The clip and play rate for a body moving at <paramref name="shownSpeedMetresPerSecond"/>. A longer leg
     /// (<paramref name="legLengthRatio"/> above 1) makes a longer stride, so the clips' natural speeds scale with it.
+    /// <paramref name="sprintStride"/> is how much longer still a body's stride is in the sprint, where it lands on its toes.
     /// </summary>
-    public static GaitPick Pick(double shownSpeedMetresPerSecond, double legLengthRatio = 1.0)
+    public static GaitPick Pick(double shownSpeedMetresPerSecond, double legLengthRatio = 1.0, double sprintStride = 1.0)
     {
         if (!double.IsFinite(legLengthRatio) || legLengthRatio <= 0)
         {
@@ -87,21 +88,21 @@ public static class Gait
             clip = Jog;
         }
 
-        return Play(clip, shownSpeedMetresPerSecond, legLengthRatio);
+        return Play(clip, shownSpeedMetresPerSecond, legLengthRatio, sprintStride);
     }
 
     /// <summary>
     /// <paramref name="clip"/> played so that it covers <paramref name="shownSpeedMetresPerSecond"/>: at the shown speed
     /// over its natural speed for the leg-length ratio, the sprint at most <see cref="MaxSprintRate"/>; idle at rate 1.
     /// </summary>
-    public static GaitPick Play(string clip, double shownSpeedMetresPerSecond, double legLengthRatio = 1.0)
+    public static GaitPick Play(string clip, double shownSpeedMetresPerSecond, double legLengthRatio = 1.0, double sprintStride = 1.0)
     {
         if (clip == Idle)
         {
             return new GaitPick(Idle, 1);
         }
 
-        var rate = shownSpeedMetresPerSecond / (legLengthRatio * ClipSpeed(clip));
+        var rate = shownSpeedMetresPerSecond / (legLengthRatio * ClipSpeed(clip) * (clip == Sprint ? sprintStride : 1));
         return new GaitPick(clip, clip == Sprint ? Math.Min(rate, MaxSprintRate) : rate);
     }
 
