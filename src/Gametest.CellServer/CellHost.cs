@@ -1064,6 +1064,11 @@ public sealed class CellHost
         var states = cell.Members.ToDictionary(m => m.PlayerId, m => m.State);
         cell.SetDay(Clock, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         var ticks = cell.Tick(turn);
+        foreach (var (playerId, call) in cell.CallsToTell())
+        {
+            toPlayers.Add((playerId, true, call));
+        }
+
         if (grid is null || turn % Outbox.RecomputeEveryTurns == 0)
         {
             grid = new Neighbourhood(

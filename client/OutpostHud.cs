@@ -229,6 +229,12 @@ public partial class OutpostHud : Node
             return true;
         }
 
+        if (message is BuoyCalls call)
+        {
+            Tell(OutpostText.Line(call));
+            return true;
+        }
+
         if (message is not Told told)
         {
             return false;

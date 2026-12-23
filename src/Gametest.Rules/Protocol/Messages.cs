@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 31;
+    public const int Version = 32;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -59,6 +59,7 @@ public readonly record struct State(
 [UnionTag(typeof(MoveLocker), 31)]
 [UnionTag(typeof(LockerNow), 32)]
 [UnionTag(typeof(AtBank), 33)]
+[UnionTag(typeof(BuoyCalls), 34)]
 public interface IMessage
 {
 }
@@ -95,7 +96,7 @@ public sealed record PlayerState(
 /// <c>Gametest.Logic.HelmetKind</c> as a byte: 0 simple, 1 sensor. <paramref name="DayMs"/> is the time of day, in
 /// milliseconds into the four-hour day (<c>Gametest.Rules.DayClock</c>), and <paramref name="DayFixed"/> whether the
 /// preset pins it, so the client does not run it on. <paramref name="Outpost"/> is whether the world has the outpost and
-/// its zones.
+/// its zones, and <paramref name="BuoyLine"/> whether the line of buoys stands across the valley.
 /// </summary>
 [MessagePackObject]
 public sealed record Welcome(
@@ -109,7 +110,8 @@ public sealed record Welcome(
     [property: Key(7)] byte Weather = 0,
     [property: Key(8)] bool WorkSites = false,
     [property: Key(9)] bool Silo = false,
-    [property: Key(10)] bool Outpost = false) : IMessage;
+    [property: Key(10)] bool Outpost = false,
+    [property: Key(11)] bool BuoyLine = false) : IMessage;
 
 /// <summary>
 /// One other player's state in a <see cref="WorldState"/>: <paramref name="NoticesYou"/> is how this other takes in
@@ -139,6 +141,8 @@ public sealed record Welcome(
 /// last verdict, so the receiving cell can work out its signature and whether its own players perceive it.
 /// <paramref name="LoadKg"/> (Key 17, for the servers only, 0 to a client and from a server from before the load) is the
 /// whole kilograms this other carries, 0 to 255, so the receiving cell works out its sound and vibration with the load.
+/// <paramref name="HeardBy"/> (Key 18, likewise for the servers only) is the first buoy that notices this other now, 0 for
+/// none, so the receiving cell can tell its own players near that buoy that it calls (<see cref="BuoyCalls"/>).
 /// </para>
 /// </summary>
 [MessagePackObject]
@@ -160,7 +164,8 @@ public sealed record Other(
     [property: Key(14)] int ShotDamage = 0,
     [property: Key(15)] byte Pace = 0,
     [property: Key(16)] byte Ground = 0,
-    [property: Key(17)] byte LoadKg = 0);
+    [property: Key(17)] byte LoadKg = 0,
+    [property: Key(18)] byte HeardBy = 0);
 
 /// <summary>
 /// Server to client, unreliable: where the other players are, and <paramref name="You"/>, the receiver's own

@@ -145,3 +145,13 @@ public enum ToldWhat : byte
     /// <summary>The ore was delivered on the order and paid.</summary>
     Delivered = 12,
 }
+
+/// <summary>
+/// Server to client, reliable: the buoy <paramref name="SensorId"/> has begun to notice another player,
+/// <paramref name="PlayerId"/>, and calls so that everyone near it hears. The noticed player itself is told by its own
+/// notices (<see cref="You.Sensors"/>).
+/// </summary>
+[MessagePackObject]
+public sealed record BuoyCalls(
+    [property: Key(0)] byte SensorId,
+    [property: Key(1)] int PlayerId) : IMessage;

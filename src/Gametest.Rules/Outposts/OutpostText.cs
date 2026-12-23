@@ -67,6 +67,15 @@ public static class OutpostText
         };
     }
 
+    /// <summary>What a buoy's call says to those near it: "line buoy 7 calls: it notices player 2".</summary>
+    /// <param name="call">The call.</param>
+    /// <returns>The line.</returns>
+    public static string Line(BuoyCalls call)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        return Said($"{SensorText.Name(call.SensorId)} calls: it notices player {call.PlayerId}");
+    }
+
     /// <summary>
     /// Some cells in words: "6.0 cells", "5.5 cells", "3.47 cells". One cell is 1000 Wh; two decimals, rounded half up, and
     /// the second left out when it is 0.

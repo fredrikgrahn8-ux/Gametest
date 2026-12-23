@@ -1650,8 +1650,13 @@ public partial class Match : Node3D
             case AbilityUsed used when welcome is not null:
                 ShowAbilityUsed(used);
                 break;
-            case Told or OutpostNow or LockerNow when welcome is not null:
+            case Told or OutpostNow or LockerNow or BuoyCalls when welcome is not null:
                 outpost.Take(message);
+                if (message is BuoyCalls call)
+                {
+                    buoys.Call(call.SensorId);
+                }
+
                 break;
             case ServerFigures:
                 // The cell server's load figures are for the bots' measurement 1; the game has no use for them.
@@ -1787,8 +1792,8 @@ public partial class Match : Node3D
     private void ShowSensorLine(You you)
     {
         var own = OwnState();
-        var text = SensorText.Line(you.Sensors, own.XCm, own.ZCm);
-        var notices = SensorText.Notices(you.Sensors, own.XCm, own.ZCm);
+        var text = SensorText.Line(you.Sensors, own.XCm, own.ZCm, buoys.Sensors);
+        var notices = SensorText.Notices(you.Sensors, own.XCm, own.ZCm, buoys.Sensors);
         var visible = text.Length > 0;
         if (text == sensorLine.Text && sensorLine.Visible == visible && sensorNotices == notices)
         {
@@ -2372,6 +2377,7 @@ public partial class Match : Node3D
         workSites.Visible = w.WorkSites;
         silo.Visible = w.Silo;
         outpost.OnWelcome(w);
+        buoys.Raise(w.BuoyLine);
         dayClock.Sample(w.DayMs, w.DayFixed, (long)Time.GetTicksMsec());
         weather = w.Weather;
         roster = new Roster(w.PlayerId);

@@ -12,25 +12,29 @@ namespace Gametest.Rules;
 /// </summary>
 public sealed class EveningLog
 {
-    /// <summary>A buoy that notices again within this long is still the same noticing. The AI's first figure of 23 December 2026.</summary>
+    /// <summary>A noticing within this long of the last, by the same buoy or its neighbour, is still the same one. The AI's first figure of 23 December 2026.</summary>
     public const long SameWithinMs = 20_000;
 
     /// <summary>The most noticings shown, the latest. The AI's first figure of 23 December 2026.</summary>
     public const int MostShown = 3;
 
     private readonly List<string> noticed = [];
-    private readonly Dictionary<byte, long> lastAtMs = [];
+    private long? lastAtMs;
     private int soldOre;
     private int soldWh;
     private int deliveredOre;
     private int deliveredWh;
+
+    /// <summary>How many times a buoy began to notice the player.</summary>
+    public int Noticed => noticed.Count;
 
     /// <summary>Whether anything was sold or delivered: from then on there is an evening to look back on.</summary>
     public bool HasTraded => soldOre + deliveredOre > 0;
 
     /// <summary>
     /// Takes the own state of a turn. When a buoy begins to notice the player, the line of it is kept and returned, such as
-    /// "18:04: the valley buoy heard you, 38 m to the west of it, with 500 ore"; null when nothing began.
+    /// "18:04: the valley buoy heard you, 38 m to the west of it, with 500 ore"; null when nothing began. Two buoys that
+    /// notice at once, on either side of a gap in their line, are one noticing.
     /// </summary>
     /// <param name="you">The own state.</param>
     /// <param name="at">Where the player is.</param>
@@ -41,18 +45,20 @@ public sealed class EveningLog
     public string? Take(You you, State at, int ore, uint dayMs, long nowMs)
     {
         ArgumentNullException.ThrowIfNull(you);
-        string? began = null;
-        foreach (var notice in (you.Sensors ?? []).Where(n => n.Channels != 0))
+        if (Cell.NearestThatNotices(you.Sensors ?? [], at) is not { } by || BuoyLine.WithWorld.FirstOrDefault(b => b.Id == by.SensorId) is not { } buoy)
         {
-            var goesOn = lastAtMs.TryGetValue(notice.SensorId, out var last) && nowMs - last <= SameWithinMs;
-            lastAtMs[notice.SensorId] = nowMs;
-            if (!goesOn && Buoy.InWorld.FirstOrDefault(b => b.Id == notice.SensorId) is { } buoy)
-            {
-                began = Noticing(buoy, (Channels)notice.Channels, at, ore, dayMs);
-                noticed.Add(began);
-            }
+            return null;
         }
 
+        var goesOn = lastAtMs is { } last && nowMs - last <= SameWithinMs;
+        lastAtMs = nowMs;
+        if (goesOn)
+        {
+            return null;
+        }
+
+        var began = Noticing(buoy, (Channels)by.Channels, at, ore, dayMs);
+        noticed.Add(began);
         return began;
     }
 
@@ -98,9 +104,17 @@ public sealed class EveningLog
 
         lines.Add(Said($"on your account: {OutpostText.Cells(cellsWh)}"));
         lines.Add(ore > 0 ? Said($"still with you: {ore} ore") : "no ore left");
-        lines.AddRange(noticed.Count == 0 ? ["no buoy noticed you"] : noticed.TakeLast(MostShown));
+        lines.Add(noticed.Count == 0 ? "no buoy noticed you" : Said($"the buoys noticed you {Times(noticed.Count)}:"));
+        lines.AddRange(noticed.TakeLast(MostShown));
         return lines;
     }
+
+    private static string Times(int count) => count switch
+    {
+        1 => "once",
+        2 => "twice",
+        _ => Said($"{count} times"),
+    };
 
     private static string Noticing(Sensor buoy, Channels channels, State at, int ore, uint dayMs)
     {

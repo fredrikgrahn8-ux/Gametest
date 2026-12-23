@@ -2149,7 +2149,7 @@ public sealed partial class Cell
     public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple)
     {
         Add(playerId, new Member(place, null, placeNumber, helmet, Condition.Fresh, 0, new TurnCredit(Turn)));
-        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather, WorkSites, Silo, Outpost);
+        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather, WorkSites, Silo, Outpost, BuoyLine);
     }
 
     /// <summary>
@@ -2944,7 +2944,7 @@ public sealed partial class Cell
             member.WorkingStep,
             Turn < member.AlarmUntil ? Disturbances.AlarmSound : 0); // agrees with JobOf under Work-then-Tick
         member.Signature = new OwnSignature((byte)pace, (byte)kind, strengths.Heat, strengths.Sound, strengths.Vibration, strengths.Light);
-        member.Sensors = [.. Buoy.InWorld.Select(s => new SensorNotice(s.Id, (byte)member.MemoryOf(s.Id).Decide(Turn, Notices(s, strengths, member))))];
+        member.Sensors = [.. (BuoyLine ? Gametest.Logic.Outposts.BuoyLine.WithWorld : Buoy.InWorld).Select(s => new SensorNotice(s.Id, (byte)member.MemoryOf(s.Id).Decide(Turn, Notices(s, strengths, member))))];
     }
 
     // How far each channel carries now: the night and the weather, through the one table.
@@ -3076,6 +3076,7 @@ public sealed partial class Cell
                 Pace = 0,
                 Ground = 0,
                 LoadKg = 0,
+                HeardBy = 0,
             };
             if (shown.Marked || shown.WarnPercent > 0 || distanceCm <= Perceiving.NearCm || receiver.Perceives(o.PlayerId))
             {
@@ -3168,7 +3169,8 @@ public sealed partial class Cell
             ShotDamage: member.Outgoing?.Damage ?? 0,
             Pace: member.Signature?.Pace ?? 0,
             Ground: member.Signature?.Ground ?? 0,
-            LoadKg: (byte)Math.Clamp(CarriedLoad.Kilograms(CarriedG(playerId)), 0, byte.MaxValue));
+            LoadKg: (byte)Math.Clamp(CarriedLoad.Kilograms(CarriedG(playerId)), 0, byte.MaxValue),
+            HeardBy: HeardBy(member));
     }
 
     // The other own players, the bridges and the shadows, each id once: an own player before a bridge, a bridge

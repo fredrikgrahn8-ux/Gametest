@@ -40,6 +40,9 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
     /// <summary>Whether the world has the outpost (<see cref="Gametest.Logic.Outposts.Outpost"/>), and with it its zones; the preset's "outpost".</summary>
     public bool Outpost { get; init; }
 
+    /// <summary>Whether the line of buoys stands across the valley (<see cref="Gametest.Logic.Outposts.BuoyLine"/>) beside the world's own; the preset's "buoyLine". Needs the outpost.</summary>
+    public bool BuoyLine { get; init; }
+
     /// <summary>The ore each player who joins is handed out of the silo, for a trial of one step; the preset's "startOre", 0 without. Needs the silo.</summary>
     public int StartOre { get; init; }
 
@@ -89,6 +92,11 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             throw new InvalidDataException($"The preset hands out {file.StartOre} ore at the start; it can be 0 to {Gametest.Logic.Work.Silo.Ore}, and needs the silo it comes from.");
         }
 
+        if (file.BuoyLine && !file.Outpost)
+        {
+            throw new InvalidDataException("The preset has the line of buoys but no outpost; the line stands on the way to it.");
+        }
+
         var cellManager = file.CellManager is { } c ? c.ToSettings() : new CellManagerSettings();
         cellManager.Check();
         var clock = file.Clock is { } k ? k.ToClock() : PresetClock.Default;
@@ -113,6 +121,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             Repair = file.Repair,
             Outpost = file.Outpost,
             StartOre = file.StartOre,
+            BuoyLine = file.BuoyLine,
             Crates = [.. (file.Crates ?? []).Select((c, i) => (i + 1, c.XCm, c.ZCm, ParseRecipe(c.Recipe, i + 1)))],
             Charges = [.. (file.Crates ?? []).Select((c, i) => (Id: i + 1, ChargeWh: ParseCharge(c, i + 1))).Where(c => c.ChargeWh >= 0)],
         };
@@ -157,7 +166,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
         _ => throw new InvalidDataException($"Place {placeNumber} of the preset has the helmet \"{helmet}\"; it can be simple or sensor."),
     };
 
-    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather, bool WorkSites, bool Silo, List<CrateFile>? Crates, bool Repair, bool Outpost, int StartOre);
+    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather, bool WorkSites, bool Silo, List<CrateFile>? Crates, bool Repair, bool Outpost, int StartOre, bool BuoyLine);
 
     // A crate's "recipe": "first" or "heavy", in lower case; a missing one is first, any other value is refused.
     private static CrateRecipe ParseRecipe(string? recipe, int crateNumber) => recipe switch

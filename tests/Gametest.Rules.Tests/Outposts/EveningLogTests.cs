@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Outposts;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Tests.Outposts;
@@ -20,7 +21,7 @@ public class EveningLogTests
 
         Assert.Null(log.Take(Unnoticed, FromBuoy(0, 9_000), 500, AtSix, 0));
         Assert.Equal("18:04: the valley buoy heard you, 40 m to the south of it, with 500 ore", log.Take(Noticed(1, Channels.Sound | Channels.Vibration), FromBuoy(0, 4_000), 500, AtSix, 100));
-        Assert.Equal("18:04: the ridge buoy saw you, 100 m to the west of it, with no ore", log.Take(Noticed(2, Channels.Heat), new State(Buoy.Ridge.XCm - 10_000, Buoy.Ridge.ZCm, 0), 0, AtSix, 100));
+        Assert.Equal("18:04: the ridge buoy saw you, 100 m to the west of it, with no ore", new EveningLog().Take(Noticed(2, Channels.Heat), new State(Buoy.Ridge.XCm - 10_000, Buoy.Ridge.ZCm, 0), 0, AtSix, 100));
         Assert.Equal("18:04: the valley buoy felt you, 1 m to the east of it, with 1 ore", new EveningLog().Take(Noticed(1, Channels.Vibration), FromBuoy(100, 0), 1, AtSix, 0));
     }
 
@@ -72,9 +73,25 @@ public class EveningLogTests
         }
 
         var lines = log.Lines(0, 60);
-        Assert.Equal(7, lines.Count);
-        Assert.Contains("20 m to the south", lines[4], StringComparison.Ordinal);
-        Assert.Contains("40 m to the south", lines[6], StringComparison.Ordinal);
+        Assert.Equal(8, lines.Count);
+        Assert.Equal("the buoys noticed you 4 times:", lines[4]);
+        Assert.Contains("20 m to the south", lines[5], StringComparison.Ordinal);
+        Assert.Contains("40 m to the south", lines[7], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AGapInTheLineIsOneNoticingAndTheNextPlaceAnother()
+    {
+        var log = new EveningLog();
+        log.Take(new Told((byte)ToldWhat.Sold, 1, 60));
+        log.Take(Noticed(1, Channels.Sound), FromBuoy(0, 3_800), 500, AtSix, 0);
+        Assert.Equal("the buoys noticed you once:", log.Lines(0, 60)[4]);
+
+        var at = new State(BuoyLine.Buoys[7].XCm, BuoyLine.Buoys[7].ZCm + 4_400, 0);
+        Assert.StartsWith("18:04: line buoy 8 heard you", log.Take(new You(100, 0, 0, [new SensorNotice(17, 2), new SensorNotice(18, 2)]), at, 500, AtSix, 60_000), StringComparison.Ordinal);
+        Assert.Null(log.Take(new You(100, 0, 0, [new SensorNotice(18, 2)]), at, 500, AtSix, 61_000));
+        Assert.Equal(2, log.Noticed);
+        Assert.Equal("the buoys noticed you twice:", log.Lines(0, 60)[4]);
     }
 
     [Theory]

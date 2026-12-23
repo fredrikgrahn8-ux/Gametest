@@ -52,6 +52,8 @@ public class ExpeditionTests
         var loaded = CarriedLoad.SpeedCmPerSecond(FootSpeeds.WalkCmPerSecond, Math.Max(evening.Cell(1).CarriedG(1), evening.Cell(2).CarriedG(2)));
         evening.WalkBoth(OutpostWorld.At(OutpostPlace.Board), loaded);
         Assert.Equal([1, 2], evening.Heard.Order());
+        Assert.Contains(Buoy.Test.Id, evening.By);
+        Assert.Equal(2, evening.By.Count(id => id >= BuoyLine.FirstId));
         Assert.InRange(evening.Minutes - home0, 2.8, 3.6);
         Assert.Equal((1, 1), (evening.ServerOf(1), evening.ServerOf(2)));
 
@@ -81,18 +83,55 @@ public class ExpeditionTests
     }
 
     [Fact]
-    public void GoingRoundTheBuoyAtDuskIsNotHeard()
+    public void CreepingThroughTheLineAfterSunsetIsNotHeardAndCostsAMinuteInAll()
+    {
+        var evening = Loaded(out var walk);
+        var creep = CarriedLoad.SpeedCmPerSecond(FootSpeeds.CreepCmPerSecond, 20_000);
+
+        // Round the valley buoy, to forty metres short of the line, through its gap at a creep, and on.
+        evening.WalkBoth(new State(Buoy.Test.XCm, Buoy.Test.ZCm + 6_200, 0), walk);
+        evening.WalkBoth(OnTheWay(0.44), walk);
+        var before = evening.Minutes;
+        evening.WalkBoth(OnTheWay(0.56), creep);
+        Assert.InRange(evening.Minutes - before, 0.9, 1.4);
+        evening.WalkBoth(OutpostWorld.At(OutpostPlace.Board), walk);
+
+        Assert.Empty(evening.Heard);
+    }
+
+    [Fact]
+    public void GoingRoundTheWholeLineAfterSunsetIsNotHeardAndCostsOverTwoMinutes()
+    {
+        var straight = Loaded(out var walk);
+        var before = straight.Minutes;
+        straight.WalkBoth(OutpostWorld.At(OutpostPlace.Board), walk);
+        var straightTook = straight.Minutes - before;
+        Assert.NotEmpty(straight.Heard);
+
+        var round = Loaded(out _);
+        before = round.Minutes;
+        round.WalkBoth(new State(-117_000, 77_600, 0), walk);
+        round.WalkBoth(OutpostWorld.At(OutpostPlace.Board), walk);
+
+        Assert.Empty(round.Heard);
+        Assert.InRange(round.Minutes - before - straightTook, 2.5, 3.5);
+    }
+
+    // A point on the straight way from the silo to the gate, by its share of the way.
+    private static State OnTheWay(double share)
+    {
+        var gate = Outpost.Of(OutpostPlace.Gate);
+        return new(Silo.XCm + (int)((gate.XCm - Silo.XCm) * share), Silo.ZCm + (int)((gate.ZCm - Silo.ZCm) * share), 0);
+    }
+
+    // Two at the silo after sunset with half of it each, and their walk with it.
+    private static Evening Loaded(out int walk)
     {
         var evening = new Evening(at: Silo1);
         evening.WaitUntil(DayClock.SunsetMs);
         evening.GiveOre(500);
-
-        // Seventy metres to the north of it, at the same walk.
-        var loaded = CarriedLoad.SpeedCmPerSecond(FootSpeeds.WalkCmPerSecond, 20_000);
-        evening.WalkBoth(new State(Buoy.Test.XCm, Buoy.Test.ZCm + 7_000, 0), loaded);
-        evening.WalkBoth(OutpostWorld.At(OutpostPlace.Board), loaded);
-
-        Assert.Empty(evening.Heard);
+        walk = CarriedLoad.SpeedCmPerSecond(FootSpeeds.WalkCmPerSecond, 20_000);
+        return evening;
     }
 
     // The two cell servers' cells, the ledger and the world's clock, turned one after another as the cell server does it.
@@ -114,7 +153,7 @@ public class ExpeditionTests
             clock = WorldClock.Start(preset.Clock, Start);
             foreach (var server in new[] { 1, 2 })
             {
-                cells[server] = new Cell(Ground.SmallWorld) { Outpost = preset.Outpost, Silo = preset.Silo, TakesOre = preset.Silo, SideBySide = preset.Silo, TwoHands = preset.Silo };
+                cells[server] = new Cell(Ground.SmallWorld) { Outpost = preset.Outpost, Silo = preset.Silo, TakesOre = preset.Silo, SideBySide = preset.Silo, TwoHands = preset.Silo, BuoyLine = preset.BuoyLine };
                 cells[server].Tick(turn);
             }
 
@@ -138,6 +177,8 @@ public class ExpeditionTests
         public OutpostWorld World { get; } = new();
 
         public HashSet<int> Heard { get; } = [];
+
+        public HashSet<int> By { get; } = [];
 
         public double Minutes => (turn - 100) / 600.0;
 
@@ -262,9 +303,10 @@ public class ExpeditionTests
                 cell.SetDay(clock, now);
                 foreach (var (player, message) in cell.Tick(turn))
                 {
-                    if (message.You!.Sensors!.Any(s => s.SensorId == Buoy.Test.Id && s.Channels != 0))
+                    foreach (var notice in message.You!.Sensors!.Where(s => s.Channels != 0))
                     {
                         Heard.Add(player);
+                        By.Add(notice.SensorId);
                     }
                 }
 
