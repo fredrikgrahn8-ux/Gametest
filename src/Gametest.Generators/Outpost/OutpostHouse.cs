@@ -26,6 +26,9 @@ internal sealed class OutpostHouse
 {
     private const float CornerEdge = 0.03f;
 
+    // A board's breadth in the picture of the planks.
+    private const float BoardWide = 0.3f;
+
     private readonly OutpostShell shell;
     private readonly float high;
     private readonly float thick;
@@ -102,81 +105,37 @@ internal sealed class OutpostHouse
     public void Gable(OutpostSide side, float ridge, OutpostStuff stuff, float? ridgeAt = null, (float Middle, float Up, float Wide, float High)? hole = null, (float First, float Last) ends = default)
     {
         var (foot, way, length) = At(side);
-        var peak = side is OutpostSide.South or OutpostSide.East ? length - (ridgeAt ?? (length / 2)) : ridgeAt ?? (length / 2);
-        var @out = Vector3.Cross(way, Vector3.UnitY);
-        var (start, end) = side is OutpostSide.South or OutpostSide.East ? (high + ends.Last, high + ends.First) : (high + ends.First, high + ends.Last);
-        float Top(float along) => along < peak ? start + ((ridge - start) * along / peak) : peak >= length ? ridge : end + ((ridge - end) * (length - along) / (length - peak));
-        Vector3 On(float along, float up) => foot + (way * along) + (Vector3.UnitY * up);
-        var isBoards = stuff == OutpostStuff.Timber;
-        List<float> cuts = [0, peak, length];
-        var (left, right) = (0f, 0f);
-        if (hole is { } h)
-        {
-            var middle = side is OutpostSide.South or OutpostSide.East ? length - h.Middle : h.Middle;
-            (left, right) = (middle - (h.Wide / 2), middle + (h.Wide / 2));
-            cuts.AddRange([left, right]);
-        }
-
-        cuts = [.. cuts.Distinct().Order()];
+        // As one sees it from outside two of the sides run the other way.
+        var isBackward = side is OutpostSide.South or OutpostSide.East;
+        var peak = ridgeAt ?? (length / 2);
+        var line = isBackward
+            ? new Rake(foot, way, length, high + ends.Last, ridge, high + ends.First, length - peak)
+            : new Rake(foot, way, length, high + ends.First, ridge, high + ends.Last, peak);
+        OutpostHole? open = hole is { } h ? new OutpostHole((isBackward ? length - h.Middle : h.Middle) - (h.Wide / 2), h.Up, h.Wide, h.High) : null;
+        float[] cuts = [.. new[] { 0, line.Peak, length }.Concat(open is { } o ? [o.Along, o.Along + o.Wide] : []).Distinct().Order()];
         var own = shell.Chance(4);
-        for (var i = 0; i + 1 < cuts.Count; i++)
+        for (var i = 0; i + 1 < cuts.Length; i++)
         {
-            var (a, b) = (cuts[i], cuts[i + 1]);
-            if (hole is { } hollow && a > left - 1e-4f && b < right + 1e-4f)
+            var (from, to) = (cuts[i], cuts[i + 1]);
+            if (open is { } hollow && from > hollow.Along - 1e-4f && to < hollow.Along + hollow.Wide + 1e-4f)
             {
-                Boards(a, b, _ => high, _ => hollow.Up);
-                Boards(a, b, _ => hollow.Up + hollow.High, Top);
+                Boards(line, (from, to), high, _ => hollow.Up, stuff, own);
+                Boards(line, (from, to), hollow.Up + hollow.High, line.Top, stuff, own);
             }
             else
             {
-                Boards(a, b, _ => high, Top);
+                Boards(line, (from, to), high, line.Top, stuff, own);
             }
         }
 
-        if (hole is { } open)
+        if (open is { } reveal)
         {
-            Reveal(foot, way, new OutpostHole(left, open.Up, open.Wide, open.High), stuff);
+            Reveal(foot, way, reveal, stuff);
         }
 
-        // A board over each joint: so the wall has a depth of its own.
-        for (var at = 0.18f; isBoards && shell.IsFine && at < length - 0.1f; at += 0.36f)
+        if (stuff == OutpostStuff.Timber && shell.IsFine)
         {
-            var low = high;
-            if (hole is { } gap && at > left - 0.05f && at < right + 0.05f)
-            {
-                Batten(at, high, gap.Up - 0.08f);
-                low = gap.Up + gap.High + 0.08f;
-            }
-
-            Batten(at, low, Top(at) - 0.05f);
-        }
-
-        void Batten(float at, float from, float to)
-        {
-            if (to - from > 0.05f)
-            {
-                var foot_ = On(at, from) + (0.011f * @out);
-                shell.Beam(foot_, foot_ + (Vector3.UnitY * (to - from)), 0.055f, 0.022f, OutpostStuff.Beam, 0.004f, @out);
-            }
-        }
-
-        void Boards(float a, float b, Func<float, float> low, Func<float, float> top)
-        {
-            var corners = new List<Vector3> { On(a, low(a)), On(b, low(b)) };
-            if (top(b) - low(b) > 1e-3f)
-            {
-                corners.Add(On(b, top(b)));
-            }
-
-            if (top(a) - low(a) > 1e-3f)
-            {
-                corners.Add(On(a, top(a)));
-            }
-
-            if (corners.Count > 2)
-            {
-                shell.Flat([.. corners], stuff, new Vector2(a, low(a)), 0, own, isBoards ? Vector3.UnitY : way);
-            }
+            Battens(line, open ?? new OutpostHole(-9, 0, 0, 0));
         }
     }
 
@@ -198,6 +157,45 @@ internal sealed class OutpostHouse
         var at = foot + (way * (side is OutpostSide.South or OutpostSide.East ? length - middle : middle));
         var @out = Vector3.Cross(way, Vector3.UnitY);
         return new Matrix4x4(way.X, way.Y, way.Z, 0, 0, 1, 0, 0, @out.X, @out.Y, @out.Z, 0, at.X, at.Y, at.Z, 1) * Matrix4x4.CreateTranslation(Corner);
+    }
+
+    /// <summary>One upright piece of a gable, from a level line up to what is over it.</summary>
+    private void Boards(Rake line, (float From, float To) part, float low, Func<float, float> top, OutpostStuff stuff, float own)
+    {
+        var (from, to) = part;
+        List<Vector3> corners = [line.On(from, low), line.On(to, low)];
+        corners.AddRange(new[] { to, from }.Where(at => top(at) - low > 1e-3f).Select(at => line.On(at, top(at))));
+        if (corners.Count > 2)
+        {
+            // Boards stand, and the joints of all pieces are where those of the first are.
+            var isBoards = stuff == OutpostStuff.Timber;
+            shell.Flat([.. corners], stuff, isBoards ? new Vector2(low, -from) : new Vector2(from, low), 0, own, isBoards ? Vector3.UnitY : line.Way);
+        }
+    }
+
+    /// <summary>A narrow board over each joint, but not over a window: so the wall has a depth of its own.</summary>
+    private void Battens(Rake line, OutpostHole hole)
+    {
+        for (var at = BoardWide; at < line.Length - 0.1f; at += BoardWide)
+        {
+            var isAtHole = at > hole.Along - 0.05f && at < hole.Along + hole.Wide + 0.05f;
+            if (isAtHole)
+            {
+                Batten(line, at, high, hole.Up - 0.08f);
+            }
+
+            Batten(line, at, isAtHole ? hole.Up + hole.High + 0.08f : high, line.Top(at) - 0.05f);
+        }
+    }
+
+    private void Batten(Rake line, float at, float from, float to)
+    {
+        if (to - from > 0.05f)
+        {
+            var @out = Vector3.Cross(line.Way, Vector3.UnitY);
+            var foot = line.On(at, from) + (0.011f * @out);
+            shell.Beam(foot, foot + (Vector3.UnitY * (to - from)), 0.055f, 0.022f, OutpostStuff.Beam, 0.004f, @out);
+        }
     }
 
     private List<OutpostHole> Of(OutpostSide side) => holes.TryGetValue(side, out var all) ? all : [];
@@ -258,5 +256,23 @@ internal sealed class OutpostHouse
             var most = Vector3.Max(Vector3.Max(start, end), Vector3.Max(start + off, end + off));
             shell.Box(least with { Y = low }, most with { Y = top }, OutpostStuff.Cast, 0.02f);
         }
+    }
+
+    /// <summary>A gable's upper line, from its left end over the ridge to its right.</summary>
+    private sealed record Rake(Vector3 Foot, Vector3 Way, float Length, float Start, float Ridge, float End, float Peak)
+    {
+        /// <summary>How high it is, so far along.</summary>
+        public float Top(float along)
+        {
+            if (along < Peak)
+            {
+                return Start + ((Ridge - Start) * along / Peak);
+            }
+
+            return Peak >= Length ? Ridge : End + ((Ridge - End) * (Length - along) / (Length - Peak));
+        }
+
+        /// <summary>A point of the wall.</summary>
+        public Vector3 On(float along, float up) => Foot + (Way * along) + (Vector3.UnitY * up);
     }
 }

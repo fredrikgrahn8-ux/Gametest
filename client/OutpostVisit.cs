@@ -146,7 +146,7 @@ internal sealed class OutpostVisit(PlaceFigure figure, PlaceCamera camera, Place
     {
         const float step = 0.1f;
         const float inside = 0.25f;
-        if (OutpostPlan.HasRoom(100 * looksAt.X, 100 * looksAt.Z, 20) is false)
+        if (!OutpostPlan.HasRoom(100 * looksAt.X, 100 * looksAt.Z, 20))
         {
             return distance;
         }

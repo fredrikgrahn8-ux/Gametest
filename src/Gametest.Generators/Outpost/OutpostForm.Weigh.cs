@@ -121,39 +121,13 @@ public sealed partial class OutpostForm
         s.Box(V(5.4f, 0, t), V(5.52f, 3.2f, d - t), OutpostStuff.Indoors, 0, 1);
         var lamp = V(9.6f, 2.35f, 3.2f);
         s.Rod(lamp + V(0, 0.85f, 0), lamp, 0.008f, OutpostStuff.Black, 5, true);
-        Light(3, OutpostLampSort.Room, OutpostKit.Dish(s, lamp, 3), -Vector3.UnitY, 10, 1.15f);
+        Light(3, OutpostLampSort.Room, OutpostKit.Globe(s, lamp, 3), -Vector3.UnitY, 10, 1.15f);
         if (s.Level > 1)
         {
             return;
         }
 
-        // Shelves along the back wall, and what stands on them.
-        for (var y = 0.45f; y < 2.6f; y += 0.62f)
-        {
-            s.Box(V(5.9f, y, d - t - 0.5f), V(13.6f, y + 0.035f, d - t - 0.02f), OutpostStuff.Beam, 0.004f, 0);
-            for (var x = 6.0f; x < 13.2f;)
-            {
-                var wide = 0.22f + (0.45f * s.Chance(6));
-                var high = 0.16f + (0.32f * s.Chance(7));
-                if (s.Chance(8) > 0.24f)
-                {
-                    var stuff = s.Chance(9) switch { < 0.3f => OutpostStuff.Cloth, < 0.55f => OutpostStuff.Beam, < 0.8f => OutpostStuff.Painted, _ => OutpostStuff.Zinc };
-                    s.Box(V(x, y + 0.035f, d - t - 0.42f), V(x + wide, y + 0.035f + high, d - t - 0.08f), stuff, stuff == OutpostStuff.Cloth ? 0.07f : 0.012f);
-                }
-                else
-                {
-                    s.Box(V(x, y + 0.035f, d - t - 0.3f), V(x + 0.05f, y + 0.09f, d - t - 0.2f), OutpostStuff.Black, 0.01f);
-                }
-
-                x += wide + 0.07f;
-            }
-        }
-
-        foreach (var x in new[] { 5.9f, 8.45f, 11.0f, 13.55f })
-        {
-            s.Box(V(x, 0, d - t - 0.5f), V(x + 0.05f, 2.7f, d - t - 0.45f), OutpostStuff.Beam, 0.006f, 1);
-        }
-
+        Shelves(s, d - t);
         // The buyer's desk behind the counter, with the book, a cell charging, and the weights.
         s.Box(V(7.1f, 0.72f, 2.0f), V(9.3f, 0.77f, 2.75f), OutpostStuff.Beam, 0.012f, 0);
         foreach (var (x, z) in new[] { (7.15f, 2.05f), (9.2f, 2.05f), (7.15f, 2.68f), (9.2f, 2.68f) })
@@ -174,6 +148,40 @@ public sealed partial class OutpostForm
         Stand(s, "radio", V(7.45f, 0.77f, 2.42f), 150);
         Stand(s, "toolbox", V(9.8f, 1.05f, -0.2f), 24);
         Stand(s, "crate", V(11.0f, 0.02f, 6.2f), 80);
+    }
+
+    /// <summary>Shelves along the back wall, and what stands on them.</summary>
+    private static void Shelves(OutpostShell s, float back)
+    {
+        for (var y = 0.45f; y < 2.6f; y += 0.62f)
+        {
+            s.Box(V(5.9f, y, back - 0.5f), V(13.6f, y + 0.035f, back - 0.02f), OutpostStuff.Beam, 0.004f, 0);
+            for (var x = 6.0f; x < 13.2f;)
+            {
+                x += OnShelf(s, V(x, y + 0.035f, back)) + 0.07f;
+            }
+        }
+
+        foreach (var x in new[] { 5.9f, 8.45f, 11.0f, 13.55f })
+        {
+            s.Box(V(x, 0, back - 0.5f), V(x + 0.05f, 2.7f, back - 0.45f), OutpostStuff.Beam, 0.006f, 1);
+        }
+    }
+
+    /// <summary>One thing on a shelf, or next to nothing.</summary>
+    /// <returns>How wide its place is.</returns>
+    private static float OnShelf(OutpostShell s, Vector3 at)
+    {
+        var (wide, high) = (0.22f + (0.45f * s.Chance(6)), 0.16f + (0.32f * s.Chance(7)));
+        if (s.Chance(8) <= 0.24f)
+        {
+            s.Box(at + V(0, 0, -0.3f), at + V(0.05f, 0.055f, -0.2f), OutpostStuff.Black, 0.01f);
+            return wide;
+        }
+
+        var stuff = s.Chance(9) switch { < 0.3f => OutpostStuff.Cloth, < 0.55f => OutpostStuff.Beam, < 0.8f => OutpostStuff.Painted, _ => OutpostStuff.Zinc };
+        s.Box(at + V(0, 0, -0.42f), at + V(wide, high, -0.08f), stuff, stuff == OutpostStuff.Cloth ? 0.07f : 0.012f);
+        return wide;
     }
 
     /// <summary>The counter that people lean on, worn bright where sacks are drawn over it; and beside it the scale with its plate.</summary>

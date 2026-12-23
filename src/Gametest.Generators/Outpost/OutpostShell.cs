@@ -60,11 +60,7 @@ internal sealed class OutpostShell(int level, Func<double, double, double> groun
     public void Box(Vector3 from, Vector3 to, OutpostStuff stuff, float edge = Edge, int grain = -1, float chance = -1)
     {
         var size = to - from;
-        if (grain < 0)
-        {
-            grain = size.X >= size.Y && size.X >= size.Z ? 0 : size.Y >= size.Z ? 1 : 2;
-        }
-
+        grain = grain < 0 ? Longest(size) : grain;
         var own = chance >= 0 ? chance : Chance();
         edge = level == 0 ? Math.Min(edge, 0.3f * Math.Min(size.X, Math.Min(size.Y, size.Z))) : 0;
         // A slab's own metres go from its corner: the shader draws its rim and its cracks by them.
@@ -75,27 +71,21 @@ internal sealed class OutpostShell(int level, Func<double, double, double> groun
         for (var i = 0; i < 24; i++)
         {
             var (corner, axis) = (i / 3, i % 3);
-            var at = Vector3.Zero;
-            for (var a = 0; a < 3; a++)
-            {
-                var isFar = (corner >> a & 1) == 1;
-                at[a] = isFar ? to[a] - (a == axis ? 0 : edge) : from[a] + (a == axis ? 0 : edge);
-            }
-
-            var normal = Axes[axis] * ((corner >> axis & 1) == 1 ? 1 : -1);
+            // On its own side it is all the way out, and drawn in along the two others.
+            var share = new Vector3(corner & 1, corner >> 1 & 1, corner >> 2 & 1);
+            var drawnIn = edge * (Vector3.One - Axes[axis]) * (Vector3.One - (2 * share));
+            var at = from + (share * size) + drawnIn;
+            var normal = Axes[axis] * ((2 * share[axis]) - 1);
             var u = axis == grain ? (axis + 1) % 3 : grain;
             var v = 3 - axis - u;
             points[i] = Point(at, normal, Axes[u], start + new Vector2(at[u] - from[u], at[v] - from[v]), stuff, own, to.Y - at.Y);
         }
 
-        for (var axis = 0; axis < 3; axis++)
+        for (var side = 0; side < 6; side++)
         {
-            var (a, b) = ((axis + 1) % 3, (axis + 2) % 3);
-            for (var side = 0; side < 2; side++)
-            {
-                var first = side << axis;
-                Four(points[(3 * first) + axis], points[(3 * (first | (1 << a))) + axis], points[(3 * (first | (1 << a) | (1 << b))) + axis], points[(3 * (first | (1 << b))) + axis], side == 0);
-            }
+            var axis = side / 2;
+            var (first, a, b) = (side % 2 << axis, 1 << ((axis + 1) % 3), 1 << ((axis + 2) % 3));
+            Four(points[(3 * first) + axis], points[(3 * (first | a)) + axis], points[(3 * (first | a | b)) + axis], points[(3 * (first | b)) + axis], side % 2 == 0);
         }
 
         if (edge > 0)
@@ -128,7 +118,7 @@ internal sealed class OutpostShell(int level, Func<double, double, double> groun
     /// <summary>The same, of its own thickness at each point. It can be seen from its inside instead, as a dish or a bowl is.</summary>
     public void Lathed(IReadOnlyList<Vector3> line, IReadOnlyList<float> radii, OutpostStuff stuff, int sides = 8, bool isOpen = false, bool isInside = false)
     {
-        sides = level == 0 ? sides : Math.Max(3, sides / (level == 1 ? 2 : 3));
+        sides = level == 0 ? sides : Math.Max(3, sides / (level + 1));
         var own = Chance();
         bodies++;
         var way = Vector3.Normalize(line[1] - line[0]);
@@ -356,6 +346,16 @@ internal sealed class OutpostShell(int level, Func<double, double, double> groun
         }
     }
 
+    private static int Longest(Vector3 size)
+    {
+        if (size.X >= size.Y && size.X >= size.Z)
+        {
+            return 0;
+        }
+
+        return size.Y >= size.Z ? 1 : 2;
+    }
+
     private static byte Byte(float share) => (byte)MathF.Round(Math.Clamp(share, 0, 1) * 255);
 
     /// <summary>The strips along a box's twelve edges, and the small triangles at its eight corners.</summary>
@@ -368,7 +368,7 @@ internal sealed class OutpostShell(int level, Func<double, double, double> groun
             {
                 var near = ((i & 1) << a) | ((i >> 1) << b);
                 var far = near | (1 << axis);
-                Four(points[(3 * near) + a], points[(3 * far) + a], points[(3 * far) + b], points[(3 * near) + b], (i is 1 or 2) == false);
+                Four(points[(3 * near) + a], points[(3 * far) + a], points[(3 * far) + b], points[(3 * near) + b], i is 0 or 3);
             }
         }
 

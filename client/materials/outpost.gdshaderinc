@@ -110,6 +110,10 @@ float ink(vec2 where, float number) {
 	float reach = 0.3 + 0.6 * cell_chance(vec2(line, number * 91.0));
 	float words = step(0.22, fract(where.x * (9.0 + 5.0 * cell_chance(vec2(line, number)))+ 0.7 * line));
 	float row = step(0.45, fract(where.y * 17.0)) * step(0.1, where.x) * step(where.x, 0.1 + 0.8 * reach) * step(where.y, 0.76) * step(0.12, where.y) * step(0.12, cell_chance(vec2(number, line)));
+	// Each word is of letters, some higher than others.
+	float letter = floor(where.x * 95.0);
+	float tall = 0.55 + 0.3 * cell_chance(vec2(letter, line + number));
+	row *= step(0.2, fract(where.x * 95.0)) * step(fract(where.y * 17.0), 0.45 + 0.55 * tall) * (0.55 + 0.45 * cell_chance(vec2(line, letter)));
 	float head = step(0.82, where.y) * step(where.y, 0.9) * step(0.1, where.x) * step(where.x, 0.62);
 	float stamp = number > 0.97 ? smoothstep(0.02, 0.0, abs(length((where - vec2(0.76, 0.2)) * vec2(1.0, 1.35)) - 0.1)) * 0.6 : 0.0;
 	return max(max(row * words * 0.75, head * 0.9), stamp);
@@ -158,6 +162,7 @@ void fragment() {
 
 	if (stuff == CAST) {
 		look = measured(BOARDED, on / 2.0, on_right / 2.0, on_down / 2.0, 1.9);
+		look.tone *= 0.86;
 		// What was cast one day and what was cast the next do not have quite the same grey; and here is where the forms were held together.
 		float lift = floor(on.y / 1.2);
 		look.tone *= 0.95 + 0.1 * cell_chance(vec2(lift, own.y * 40.0)) + 0.35 * broad.x + 0.15 * lump.x;
@@ -288,7 +293,7 @@ void fragment() {
 	} else if (stuff == BLACK) {
 		look = plain(vec3(0.018, 0.018, 0.019) * (1.0 + 0.8 * lump.x), 0.0, 0.62);
 	} else if (stuff == PAPER) {
-		vec3 sheet = mix(vec3(0.5, 0.46, 0.37), vec3(0.66, 0.65, 0.61), own.y);
+		vec3 sheet = mix(vec3(0.33, 0.3, 0.235), vec3(0.44, 0.43, 0.395), own.y);
 		look = plain(sheet * (1.0 + 0.2 * lump.x) * (1.0 - 0.25 * ramp(0.3, 0.0, on.y + 0.4 * lump.y)), 0.0, 0.9);
 		look.tone = mix(look.tone, vec3(0.05, 0.055, 0.075), ink(on, own.y) * (1.0 - ramp(0.002, 0.012, pixel)));
 	} else if (stuff == GRIP) {

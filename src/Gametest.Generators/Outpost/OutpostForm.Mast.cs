@@ -5,6 +5,7 @@ namespace Gametest.Generators;
 public sealed partial class OutpostForm
 {
     private const float MastHigh = 19f;
+    private static readonly int[] StreamerSteps = [18, 8, 3];
 
     /// <summary>The generator's shed: moulded walls, a roof that falls toward the weather, slats for the air, a flue, and the cables that all the rest lives on.</summary>
     private void Shed() => Piece("shed", s =>
@@ -69,46 +70,19 @@ public sealed partial class OutpostForm
         var (x, z) = ((plot.On.WestCm + plot.On.EastCm) / 200f, (plot.On.SouthCm + plot.On.NorthCm) / 200f);
         var foot = s.GroundAt(x, z);
         s.Frame = Matrix4x4.CreateTranslation(x, foot, z);
-        const float broad = 1.0f;
-        const float narrow = 0.24f;
-        static float Half(float y) => broad + ((narrow - broad) * y / MastHigh);
-        static Vector3 Leg(int i, float y) => V((i is 0 or 3 ? -1 : 1) * Half(y), y, (i < 2 ? -1 : 1) * Half(y));
-        for (var i = 0; i < 4; i++)
-        {
-            var at = Leg(i, 0);
-            s.Box(at - V(0.26f, 0.9f, 0.26f), at + V(0.26f, 0.22f, 0.26f), OutpostStuff.Cast, 0.03f);
-            s.Box(at + V(-0.16f, 0.22f, -0.16f), at + V(0.16f, 0.25f, 0.16f), OutpostStuff.Zinc, 0.006f);
-            s.Beam(Leg(i, 0.22f), Leg(i, MastHigh), 0.095f, 0.095f, OutpostStuff.Zinc, 0.008f, Vector3.UnitZ);
-        }
-
-        // Each bay is about as high as it is wide.
-        var y = 0.5f;
-        for (var bay = 0; y < MastHigh - 0.5f; bay++)
-        {
-            var next = Math.Min(y + Math.Max(1.7f * Half(y), 0.75f), MastHigh - 0.1f);
-            for (var i = 0; i < 4 && s.Level < 2; i++)
-            {
-                var k = (i + 1) % 4;
-                s.Beam(Leg(i, y), Leg(k, next), 0.045f, 0.012f, OutpostStuff.Zinc, 0.002f);
-                s.Beam(Leg(k, y), Leg(i, next), 0.045f, 0.012f, OutpostStuff.Zinc, 0.002f);
-                s.Beam(Leg(i, next), Leg(k, next), 0.05f, 0.05f, OutpostStuff.Zinc, 0.004f);
-            }
-
-            y = next;
-        }
-
+        Legs(s);
         // A ladder on the side to the yard, with rungs where feet have been.
         foreach (var side in new[] { -0.2f, 0.2f })
         {
-            s.Beam(V(Half(0.3f) + 0.12f, 0.3f, side), V(Half(13.6f) + 0.12f, 13.6f, side), 0.05f, 0.02f, OutpostStuff.Zinc, 0.004f);
+            s.Beam(V(MastHalf(0.3f) + 0.12f, 0.3f, side), V(MastHalf(13.6f) + 0.12f, 13.6f, side), 0.05f, 0.02f, OutpostStuff.Zinc, 0.004f);
         }
 
         for (var up = 0.55f; up < 13.5f && s.IsFine; up += 0.3f)
         {
-            s.Rod(V(Half(up) + 0.12f, up, -0.2f), V(Half(up) + 0.12f, up, 0.2f), 0.012f, OutpostStuff.Bright, 6, true);
+            s.Rod(V(MastHalf(up) + 0.12f, up, -0.2f), V(MastHalf(up) + 0.12f, up, 0.2f), 0.012f, OutpostStuff.Bright, 6, true);
         }
 
-        Crow(s, Half(13.6f));
+        Crow(s, MastHalf(13.6f));
         // What listens: two long whips, a dish toward the valley, and a comb.
         s.Rod(V(0, MastHigh - 0.6f, 0), V(0, MastHigh + 1.5f, 0), 0.045f, OutpostStuff.Zinc, 8);
         s.Lathed([V(-0.24f, MastHigh - 0.2f, 0.24f), V(-0.26f, MastHigh + 1.4f, 0.26f), V(-0.31f, MastHigh + 3.2f, 0.29f)], [0.018f, 0.012f, 0.004f], OutpostStuff.Black, 6);
@@ -130,6 +104,39 @@ public sealed partial class OutpostForm
         Light(8, OutpostLampSort.Beacon, Vector3.Transform(top + V(0, 0.08f, 0), s.Frame), Vector3.UnitX, 0, 1);
         Streamer(s, V(0, MastHigh + 1.1f, 0), 2.6f, 0.34f);
     });
+
+    /// <summary>Half of how broad the mast is, so high up.</summary>
+    private static float MastHalf(float y) => 1.0f - (0.76f * y / MastHigh);
+
+    /// <summary>One of its four legs, so high up.</summary>
+    private static Vector3 MastLeg(int i, float y) => V((i is 0 or 3 ? -1 : 1) * MastHalf(y), y, (i < 2 ? -1 : 1) * MastHalf(y));
+
+    /// <summary>The four legs on their feet, and what braces them: each bay is about as high as it is wide.</summary>
+    private static void Legs(OutpostShell s)
+    {
+        for (var i = 0; i < 4; i++)
+        {
+            var at = MastLeg(i, 0);
+            s.Box(at - V(0.26f, 0.9f, 0.26f), at + V(0.26f, 0.22f, 0.26f), OutpostStuff.Cast, 0.03f);
+            s.Box(at + V(-0.16f, 0.22f, -0.16f), at + V(0.16f, 0.25f, 0.16f), OutpostStuff.Zinc, 0.006f);
+            s.Beam(MastLeg(i, 0.22f), MastLeg(i, MastHigh), 0.095f, 0.095f, OutpostStuff.Zinc, 0.008f, Vector3.UnitZ);
+        }
+
+        var y = 0.5f;
+        while (y < MastHigh - 0.5f && s.Level < 2)
+        {
+            var next = Math.Min(y + Math.Max(1.7f * MastHalf(y), 0.75f), MastHigh - 0.1f);
+            for (var i = 0; i < 4; i++)
+            {
+                var k = (i + 1) % 4;
+                s.Beam(MastLeg(i, y), MastLeg(k, next), 0.045f, 0.012f, OutpostStuff.Zinc, 0.002f);
+                s.Beam(MastLeg(k, y), MastLeg(i, next), 0.045f, 0.012f, OutpostStuff.Zinc, 0.002f);
+                s.Beam(MastLeg(i, next), MastLeg(k, next), 0.05f, 0.05f, OutpostStuff.Zinc, 0.004f);
+            }
+
+            y = next;
+        }
+    }
 
     /// <summary>A grating to stand on high up in the mast, with a rail, and the two lamps that light the yard and the way to the gate.</summary>
     private void Crow(OutpostShell s, float half)
@@ -164,7 +171,7 @@ public sealed partial class OutpostForm
     /// <summary>A long flag of thin cloth, tied at one end: V is how far out it is, and the shader lets the wind carry it.</summary>
     private static void Streamer(OutpostShell s, Vector3 at, float length, float high)
     {
-        var steps = s.Level == 0 ? 18 : s.Level == 1 ? 8 : 3;
+        var steps = StreamerSteps[s.Level];
         for (var side = 0; side < 2; side++)
         {
             var normal = V(0, 0, side == 0 ? 1 : -1);

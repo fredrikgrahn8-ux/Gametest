@@ -56,25 +56,22 @@ public sealed partial class OutpostForm
     private static void Leaning(OutpostShell s, Vector3 from, Vector3 to, float less, OutpostStuff stuff)
     {
         const float edge = 0.04f;
-        Vector3 At(int corner, bool isUp, float along, float across)
-        {
-            var (east, north) = (corner is 1 or 2, corner is 2 or 3);
-            var off = isUp ? less : 0;
-            return V((east ? to.X - off : from.X + off) + (along * (east ? -1 : 1)), isUp ? to.Y : from.Y, (north ? to.Z - off : from.Z + off) + (across * (north ? -1 : 1)));
-        }
-
         var own = s.Chance(3);
+        var (foot, top) = (Corners(from, to, from.Y, 0), Corners(from, to, to.Y, less));
         // South, east, north and west; each side ends a little before the corner, and a strip goes over to the next.
         for (var i = 0; i < 4; i++)
         {
-            var k = (i + 1) % 4;
-            var isAlong = i % 2 == 0;
-            Vector3 Of(int corner, bool isUp, bool isAlongX) => At(corner, isUp, isAlongX ? edge : 0, isAlongX ? 0 : edge);
-            s.Flat([Of(k, false, isAlong), Of(i, false, isAlong), Of(i, true, isAlong), Of(k, true, isAlong)], stuff, new Vector2(3 * i, 0), 0, own);
-            s.Flat([Of(k, false, !isAlong), Of(k, false, isAlong), Of(k, true, isAlong), Of(k, true, !isAlong)], stuff, new Vector2((3 * i) + 1, 0), 0, own);
+            var (k, after) = ((i + 1) % 4, (i + 2) % 4);
+            var (low, high) = (edge * Vector3.Normalize(foot[k] - foot[i]), edge * Vector3.Normalize(top[k] - top[i]));
+            var (nextLow, nextHigh) = (edge * Vector3.Normalize(foot[after] - foot[k]), edge * Vector3.Normalize(top[after] - top[k]));
+            s.Flat([foot[k] - low, foot[i] + low, top[i] + high, top[k] - high], stuff, new Vector2(3 * i, 0), 0, own);
+            s.Flat([foot[k] + nextLow, foot[k] - low, top[k] - high, top[k] + nextHigh], stuff, new Vector2((3 * i) + 1, 0), 0, own);
         }
 
-        s.Flat([At(3, true, 0, 0), At(2, true, 0, 0), At(1, true, 0, 0), At(0, true, 0, 0)], stuff);
+        s.Flat([top[3], top[2], top[1], top[0]], stuff);
+
+        static Vector3[] Corners(Vector3 from, Vector3 to, float y, float less) =>
+            [V(from.X + less, y, from.Z + less), V(to.X - less, y, from.Z + less), V(to.X - less, y, to.Z - less), V(from.X + less, y, to.Z - less)];
     }
 
     /// <summary>The low walls against the wind: moulded pieces two metres long, set down one after the other along the ground. A few have been hit, and mended with planks.</summary>

@@ -28,10 +28,10 @@ public partial class OutpostPage : VBoxContainer
     private readonly bool scripted;
     private readonly ImageTexture3D chance = WornSurfaces.NewChance();
     private readonly PlaceCamera camera = new();
-    private readonly CancellationTokenSource closed = new();
     private readonly Dictionary<string, Button> choices = [];
     private readonly OutpostWeather weather = new();
     private OutpostOptions options = new();
+    private CancellationTokenSource? closed = new();
     private bool rains;
     private Button rainShown = null!;
     private PlaceMaps maps = null!;
@@ -95,13 +95,15 @@ public partial class OutpostPage : VBoxContainer
         rains = options.Rains;
         rainShown.SetPressedNoSignal(rains);
         ShowTime(options.Time);
-        _ = Begin(field);
+        _ = Begin(field, closed!.Token);
     }
 
     /// <summary>Everything made for the page goes with it, also what is on its way.</summary>
     public override void _ExitTree()
     {
-        closed.Cancel();
+        closed?.Cancel();
+        closed?.Dispose();
+        closed = null;
         figure?.Dispose();
         town?.Dispose();
         growth?.Dispose();
@@ -110,7 +112,6 @@ public partial class OutpostPage : VBoxContainer
         weather.Dispose();
         maps.Dispose();
         chance.Dispose();
-        closed.Dispose();
     }
 
     public override void _Process(double delta)
@@ -162,10 +163,9 @@ public partial class OutpostPage : VBoxContainer
     }
 
     /// <summary>Works it all out and shows it.</summary>
-    private async Task Begin(HighlandField field)
+    private async Task Begin(HighlandField field, CancellationToken unwanted)
     {
         var tree = GetTree();
-        var unwanted = closed.Token;
         try
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -227,7 +227,7 @@ public partial class OutpostPage : VBoxContainer
     private void Fail(Exception e)
     {
         GD.PrintErr($"bench: the outpost could not be shown: {e.GetType().Name}: {e.Message}\n{e.StackTrace}");
-        if (IsInstanceValid(this) && !closed.IsCancellationRequested)
+        if (IsInstanceValid(this) && closed is not null)
         {
             waiting.Text = $"It could not be shown: {e.Message}";
             waiting.Visible = true;

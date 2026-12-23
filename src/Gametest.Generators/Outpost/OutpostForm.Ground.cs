@@ -21,15 +21,10 @@ public sealed partial class OutpostForm
             {
                 double Chance(int row) => HighlandStone.Chance((number * 8) + row, 5_501);
                 var (middleX, middleZ) = (x + (SlabSide / 2), z + (SlabSide / 2));
-                // Out at the yard's edge more of them are gone.
-                var away = OutpostHappened.Yard(middleX, middleZ);
-                var within = Enumerable.Range(0, 4).Count(i => OutpostHappened.Yard(middleX + (i < 2 ? -SlabSide : SlabSide), middleZ + (i % 2 == 0 ? -SlabSide : SlabSide)) < 0.01);
-                if (away > 0.01 || Chance(0) < (within < 4 ? 0.13 : 0.03) || OutpostHappened.Buildings(middleX, middleZ) < 0.1)
+                if (IsLaid(middleX, middleZ, Chance(0)))
                 {
-                    continue;
+                    Slab(s, middleX, middleZ, Chance);
                 }
-
-                Slab(s, middleX, middleZ, Chance);
             }
         }
 
@@ -37,12 +32,24 @@ public sealed partial class OutpostForm
         Terraces(s);
     });
 
+    /// <summary>Whether a slab lies there still. Out at the edge more of them are gone.</summary>
+    private static bool IsLaid(float x, float z, double chance)
+    {
+        if (OutpostHappened.Yard(x, z) > 0.01 || OutpostHappened.Buildings(x, z) < 0.1)
+        {
+            return false;
+        }
+
+        var isWithin = new[] { (-1, -1), (-1, 1), (1, -1), (1, 1) }.All(o => OutpostHappened.Yard(x + (o.Item1 * SlabSide), z + (o.Item2 * SlabSide)) < 0.01);
+        return chance >= (isWithin ? 0.03 : 0.13);
+    }
+
     private static void Slab(OutpostShell s, float x, float z, Func<int, double> chance)
     {
         const float half = (SlabSide - SlabGap) / 2;
         var (east, north) = ((s.GroundAt(x + half, z) - s.GroundAt(x - half, z)) / (2 * half), (s.GroundAt(x, z + half) - s.GroundAt(x, z - half)) / (2 * half));
         var (leanX, leanZ) = ((SlabLeans * east) + (0.012f * (float)(chance(1) - 0.5)), (SlabLeans * north) + (0.012f * (float)(chance(2) - 0.5)));
-        // It lies on the ground's highest point under it, and no part of the ground comes through.
+        // It lies a finger's breadth over the ground's highest point under it: the ground is drawn in triangles, and none of them is to come through.
         var top = float.NegativeInfinity;
         for (var i = 0; i < 25; i++)
         {
@@ -50,7 +57,7 @@ public sealed partial class OutpostForm
             top = Math.Max(top, s.GroundAt(x + dx, z + dz) - (leanX * dx) - (leanZ * dz));
         }
 
-        top += 0.002f + (0.009f * (float)chance(3));
+        top += 0.022f + (0.009f * (float)chance(3));
         var before = s.Frame;
         var right = Vector3.Normalize(V(1, leanX, 0));
         var up = Vector3.Normalize(Vector3.Cross(V(0, leanZ, 1), right));

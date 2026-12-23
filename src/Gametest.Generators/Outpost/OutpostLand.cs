@@ -109,7 +109,7 @@ public sealed class OutpostLand : IHighlandLie
         var share = Math.Clamp(((x * SiloEast) + (z * SiloNorth)) / ((SiloEast * SiloEast) + (SiloNorth * SiloNorth)), 0, 1);
         var (dx, dz) = (x - (share * SiloEast), z - (share * SiloNorth));
         var away = Math.Max(Math.Sqrt((dx * dx) + (dz * dz)) - (1.42 * half), 0);
-        return away < 90 ? 1 : away < 260 ? 2 : away < 700 ? 4 : 8;
+        return away switch { < 90 => 1, < 260 => 2, < 700 => 4, _ => 8 };
     }
 
     private HighlandPatch Piece((int Column, int Row, int Size, int Step) of)

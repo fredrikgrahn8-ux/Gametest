@@ -96,6 +96,18 @@ internal static class OutpostKit
         return Vector3.Transform(at - new Vector3(0, 0.12f, 0), shell.Frame);
     }
 
+    /// <summary>A bare globe that hangs in a room and lights its ceiling too.</summary>
+    /// <returns>Where its light comes from.</returns>
+    public static Vector3 Globe(OutpostShell shell, Vector3 at, byte number)
+    {
+        var before = shell.Lamp;
+        shell.Rod(at + new Vector3(0, 0.02f, 0), at - new Vector3(0, 0.04f, 0), 0.035f, OutpostStuff.Zinc, 10);
+        shell.Lamp = number;
+        shell.Lathed([at - new Vector3(0, 0.035f, 0), at - new Vector3(0, 0.055f, 0), at - new Vector3(0, 0.1f, 0), at - new Vector3(0, 0.145f, 0), at - new Vector3(0, 0.165f, 0)], [0.03f, 0.055f, 0.072f, 0.05f, 0.012f], OutpostStuff.Lamp, 12);
+        shell.Lamp = before;
+        return Vector3.Transform(at - new Vector3(0, 0.1f, 0), shell.Frame);
+    }
+
     /// <summary>A flue of steel with a cowl.</summary>
     /// <returns>Where the smoke comes out.</returns>
     public static Vector3 Flue(OutpostShell shell, Vector3 foot, float high, float radius)
@@ -121,7 +133,7 @@ internal static class OutpostKit
     public static void Cable(OutpostShell shell, Vector3 from, Vector3 to, float sags, float radius = 0.012f)
     {
         const int pieces = 14;
-        var steps = shell.Level == 0 ? pieces : shell.Level == 1 ? 7 : 4;
+        var steps = Math.Max(4, pieces >> shell.Level);
         shell.Tube([.. Enumerable.Range(0, steps + 1).Select(i => Hanging(from, to, sags, i / (float)steps))], radius, OutpostStuff.Black, 5, true);
     }
 

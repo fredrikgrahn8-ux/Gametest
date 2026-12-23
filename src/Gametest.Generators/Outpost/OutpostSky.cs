@@ -100,22 +100,26 @@ public sealed class OutpostSky
         {
             var (a, b, c) = (Point(mesh.Indices[i]), Point(mesh.Indices[i + 1]), Point(mesh.Indices[i + 2]));
             // Nothing that is thinner than a hand keeps the sky away.
-            if (Vector3.Cross(b - a, c - a).Length() < 0.6f)
+            if (Vector3.Cross(b - a, c - a).Length() >= 0.6f)
             {
-                continue;
+                Fill(a, b - a, c - a);
             }
+        }
+    }
 
-            var (alongB, alongC) = ((int)Math.Ceiling(Vector3.Distance(a, b) * 2), (int)Math.Ceiling(Vector3.Distance(a, c) * 2));
-            for (var u = 0; u <= alongB; u++)
+    /// <summary>The cells that a triangle goes through: from one corner along two of its sides.</summary>
+    private void Fill(Vector3 corner, Vector3 one, Vector3 other)
+    {
+        var (alongOne, alongOther) = ((int)Math.Ceiling(one.Length() * 2), (int)Math.Ceiling(other.Length() * 2));
+        for (var u = 0; u <= alongOne; u++)
+        {
+            for (var v = 0; v <= alongOther * (1 - (u / (float)alongOne)); v++)
             {
-                for (var v = 0; v <= alongC * (1 - (u / (float)alongB)); v++)
+                var at = corner + (one * u / alongOne) + (other * v / alongOther);
+                var (x, y, z) = ((int)MathF.Floor(at.X), (int)MathF.Floor(at.Y), (int)MathF.Floor(at.Z));
+                if (x is >= 0 and < Wide && y is >= 0 and < High && z is >= 0 and < Deep)
                 {
-                    var at = a + ((b - a) * u / alongB) + ((c - a) * v / alongC);
-                    var (x, y, z) = ((int)MathF.Floor(at.X), (int)MathF.Floor(at.Y), (int)MathF.Floor(at.Z));
-                    if (x is >= 0 and < Wide && y is >= 0 and < High && z is >= 0 and < Deep)
-                    {
-                        full[At(x, y, z)] = true;
-                    }
+                    full[At(x, y, z)] = true;
                 }
             }
         }
@@ -140,31 +144,32 @@ public sealed class OutpostSky
         var (sin, cos) = MathF.SinCos(turn);
         var (dx, dz) = (cos / rises, sin / rises);
         var steps = Math.Max(1, (int)MathF.Ceiling(1 / rises));
-        for (var y = High - 1; y >= 0; y--)
+        const int layer = Wide * Deep;
+        for (var i = (High * layer) - 1; i >= 0; i--)
         {
-            for (var z = 0; z < Deep; z++)
-            {
-                for (var x = 0; x < Wide; x++)
-                {
-                    open[At(x, y, z)] = full[At(x, y, z)] ? 0 : Beyond(x, y, z);
-                }
-            }
+            var (x, y, z) = (i % Wide, i / layer, i % layer / Wide);
+            open[At(x, y, z)] = full[At(x, y, z)] || IsShut(x, y, z) ? 0 : Beyond(x, y, z);
         }
 
         return open;
 
-        float Beyond(int x, int y, int z)
+        // On the way to the next layer nothing may be passed through, however low the way is.
+        bool IsShut(int x, int y, int z)
         {
-            // On the way to the next layer nothing may be passed through, however low the way is.
             for (var i = 1; i < steps; i++)
             {
                 var (px, pz) = ((int)MathF.Round(x + (dx * i / steps)), (int)MathF.Round(z + (dz * i / steps)));
                 if (px is >= 0 and < Wide && pz is >= 0 and < Deep && full[At(px, y, pz)])
                 {
-                    return 0;
+                    return true;
                 }
             }
 
+            return false;
+        }
+
+        float Beyond(int x, int y, int z)
+        {
             var (atX, atZ) = (x + dx, z + dz);
             if (y + 1 >= High || atX < 0 || atZ < 0 || atX >= Wide - 1 || atZ >= Deep - 1)
             {
@@ -221,34 +226,33 @@ public sealed class OutpostSky
     {
         var lit = new float[full.Length];
         var near = lamps.Where(l => l.Sort is OutpostLampSort.Hanging or OutpostLampSort.Room).ToArray();
+        const int row = Wide * High;
         Parallel.For(0, Deep, new ParallelOptions { CancellationToken = given }, z =>
         {
-            for (var y = 0; y < High; y++)
+            for (var i = z * row; i < (z + 1) * row; i++)
             {
-                for (var x = 0; x < Wide; x++)
+                if (!full[i])
                 {
-                    if (full[At(x, y, z)])
-                    {
-                        continue;
-                    }
-
-                    var at = new Vector3(x + 0.5f, y + 0.5f, z + 0.5f);
-                    foreach (var lamp in near)
-                    {
-                        var from = ((lamp.At - From) / Cell) - at;
-                        var away = from.Length() * Cell;
-                        if (away < lamp.Reach && Sees(at, from))
-                        {
-                            var left = 1 - (away / lamp.Reach);
-                            // Most of it falls downward, and what is over the dish has none.
-                            var falls = Math.Clamp(0.35f + (from.Y * Cell / Math.Max(away, 0.1f)), 0, 1);
-                            lit[At(x, y, z)] += lamp.Power * falls * left * left / (1 + (away * away * 0.5f));
-                        }
-                    }
+                    var at = new Vector3((i % Wide) + 0.5f, (i % row / Wide) + 0.5f, z + 0.5f);
+                    lit[i] = near.Sum(lamp => From(lamp, at));
                 }
             }
         });
         return lit;
+
+        float From(OutpostLamp lamp, Vector3 at)
+        {
+            var way = ((lamp.At - OutpostSky.From) / Cell) - at;
+            var away = way.Length() * Cell;
+            if (away >= lamp.Reach || !Sees(at, way))
+            {
+                return 0;
+            }
+
+            // Most of it falls downward, and what is over the dish has none.
+            var (left, falls) = (1 - (away / lamp.Reach), Math.Clamp(0.35f + (way.Y * Cell / Math.Max(away, 0.1f)), 0, 1));
+            return lamp.Power * falls * left * left / (1 + (away * away * 0.5f));
+        }
     }
 
     private bool Sees(Vector3 at, Vector3 way)

@@ -19,6 +19,8 @@ internal sealed class OutpostLights : IDisposable
     private const float DishDegrees = 74;
     private const float FloodDegrees = 34;
 
+    private static readonly Vector2[] Corners = [new(-1, -1), new(1, -1), new(1, 1), new(-1, 1)];
+
     private readonly List<(Light3D Light, OutpostLamp Lamp)> lights = [];
     private readonly ArrayMesh glowForm;
     private readonly MeshInstance3D glow;
@@ -86,20 +88,19 @@ internal sealed class OutpostLights : IDisposable
 
     private static Light3D NewLight(OutpostLamp lamp)
     {
-        var colour = lamp.Sort == OutpostLampSort.Flood ? new Color(1, 0.84f, 0.64f) : new Color(1, 0.77f, 0.51f);
+        var isFlood = lamp.Sort == OutpostLampSort.Flood;
+        var colour = isFlood ? new Color(1, 0.84f, 0.64f) : new Color(1, 0.77f, 0.51f);
+        var (degrees, softens) = isFlood ? (FloodDegrees, 1.1f) : (DishDegrees, 0.7f);
         Light3D light = lamp.Sort == OutpostLampSort.Room
             ? new OmniLight3D { OmniRange = lamp.Reach, OmniAttenuation = 1.1f }
-            : new SpotLight3D
-            {
-                SpotRange = lamp.Reach, SpotAngle = lamp.Sort == OutpostLampSort.Flood ? FloodDegrees : DishDegrees, SpotAttenuation = 1.05f, SpotAngleAttenuation = lamp.Sort == OutpostLampSort.Flood ? 1.1f : 0.7f,
-            };
+            : new SpotLight3D { SpotRange = lamp.Reach, SpotAngle = degrees, SpotAttenuation = 1.05f, SpotAngleAttenuation = softens };
         light.Name = $"Lamp{lamp.Number}";
         light.LightColor = colour;
         light.LightSpecular = 0.8f;
         (light.ShadowBias, light.ShadowNormalBias, light.ShadowBlur) = (0.05f, 1.2f, 1.4f);
         (light.DistanceFadeEnabled, light.DistanceFadeBegin, light.DistanceFadeLength, light.DistanceFadeShadow) = (true, FadesFrom, FadesOver, 45);
-        // In a room it hangs a little under its own dish, or that would keep all of the ceiling dark.
-        light.Position = new Vector3(lamp.At.X, lamp.At.Y - (lamp.Sort == OutpostLampSort.Room ? 0.3f : 0), lamp.At.Z);
+        // In a room it is a little under its own globe, whose shadow would else lie over all of the ceiling.
+        light.Position = new Vector3(lamp.At.X, lamp.At.Y - (lamp.Sort == OutpostLampSort.Room ? 0.5f : 0), lamp.At.Z);
         var way = new Vector3(lamp.Way.X, lamp.Way.Y, lamp.Way.Z);
         light.Basis = Basis.LookingAt(way, Math.Abs(way.Y) > 0.95f ? Vector3.Right : Vector3.Up);
         return light;
@@ -115,19 +116,26 @@ internal sealed class OutpostLights : IDisposable
             {
                 OutpostLampSort.Beacon => new Vector2(1.5f, 17), OutpostLampSort.Flood => new Vector2(1.7f, 11), OutpostLampSort.Room => new Vector2(0.6f, 1), _ => new Vector2(0.9f, 4),
             };
+            Square(new Vector3(lamp.At.X, lamp.At.Y, lamp.At.Z), size, Color.Color8(lamp.Number, (byte)lamp.Sort, 0, 255), new Vector3(lamp.Way.X, lamp.Way.Y, lamp.Way.Z));
+        }
+
+        // And one more, large and faint, for the light that lies in the air over the yard.
+        Square(new Vector3(-2, 4, -3), new Vector2(34, 0), Color.Color8(0, 4, 0, 255));
+        return OutpostTown.FormOf(points, ways, corners, sizes, colours, indices);
+
+        void Square(Vector3 at, Vector2 size, Color told, Vector3? way = null)
+        {
             var first = points.Count;
-            foreach (var corner in new Vector2[] { new(-1, -1), new(1, -1), new(1, 1), new(-1, 1) })
+            foreach (var corner in Corners)
             {
-                points.Add(new Vector3(lamp.At.X, lamp.At.Y, lamp.At.Z));
-                ways.Add(new Vector3(lamp.Way.X, lamp.Way.Y, lamp.Way.Z));
+                points.Add(at);
+                ways.Add(way ?? Vector3.Up);
                 corners.Add(corner);
                 sizes.Add(size);
-                colours.Add(Color.Color8(lamp.Number, (byte)lamp.Sort, 0, 255));
+                colours.Add(told);
             }
 
             indices.AddRange([first, first + 1, first + 2, first, first + 2, first + 3]);
         }
-
-        return OutpostTown.FormOf(points, ways, corners, sizes, colours, indices);
     }
 }
