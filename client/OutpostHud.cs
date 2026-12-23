@@ -31,6 +31,7 @@ public partial class OutpostHud : Node
     private string cardShown = "";
     private ulong toldAtMs;
     private bool there;
+    private byte? zone;
 
     /// <summary>Whether the player has its locker or the bank's desk open: then the number keys are theirs and nothing else's.</summary>
     public bool RowsOpen { get; private set; }
@@ -108,6 +109,7 @@ public partial class OutpostHud : Node
         cardShown = "";
         purseLine.Visible = false;
         now = null;
+        zone = null;
         ore = 0;
         locker = null;
         carried = [];
@@ -199,6 +201,7 @@ public partial class OutpostHud : Node
             Tell(began);
         }
 
+        zone = you.Zone;
         var text = OutpostText.ZoneLine(you.Zone);
         if (text == zoneLine.Text)
         {
@@ -209,6 +212,20 @@ public partial class OutpostHud : Node
         zoneLine.Visible = text.Length > 0;
         zoneLine.Modulate = you.Zone == (byte)Zone.Town ? Colors.LightGreen : Colors.White;
         GD.Print($"match: zone {OutpostText.ZoneName(you.Zone)}");
+    }
+
+    /// <summary>Whether town keeps the player from shooting, which is then told here and not asked of the server.</summary>
+    /// <param name="marked">Where the marked player stands, or null for none.</param>
+    /// <returns>True when nothing is to be sent.</returns>
+    public bool RefusesShot(State? marked)
+    {
+        if (!there || !TownShots.Barred(zone, marked))
+        {
+            return false;
+        }
+
+        Tell(OutpostText.Line(new Told((byte)ToldWhat.NoShotsInTown)));
+        return true;
     }
 
     /// <summary>Takes a message that is the outpost's.</summary>

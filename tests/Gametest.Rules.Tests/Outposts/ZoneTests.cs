@@ -130,4 +130,47 @@ public class ZoneTests
         Assert.Equal("no shots in town", OutpostText.Line(new Told(1)));
         Assert.Equal("", OutpostText.Line(new Told(200)));
     }
+
+    [Fact]
+    public void OneWhoAsksAgainAndAgainInTownIsToldOnceASecond()
+    {
+        var cell = Marked(InTown, Outside);
+
+        Assert.True(cell.TellsBarred(1));
+        Assert.False(cell.TellsBarred(1));
+        cell.Tick(69);
+        Assert.False(cell.TellsBarred(1));
+        cell.Tick(70);
+        Assert.True(cell.TellsBarred(1));
+        Assert.True(cell.TellsBarred(2));
+        Assert.False(cell.TellsBarred(9));
+    }
+
+    [Theory]
+    [InlineData(-1, true, false)]
+    [InlineData(0, false, false)]
+    [InlineData(0, true, true)]
+    [InlineData(1, false, true)]
+    public void TheWindowKnowsItselfWhenNoShotIsFired(int zone, bool markedInTown, bool barred)
+    {
+        byte? own = zone < 0 ? null : (byte)zone;
+
+        Assert.Equal(barred, TownShots.Barred(own, markedInTown ? InTown : Outside));
+        Assert.Equal(own == (byte)Zone.Town, TownShots.Barred(own, null));
+    }
+
+    [Fact]
+    public void ACellKnowsWhetherSomeoneIsOutOfTown()
+    {
+        var cell = new Cell { Outpost = true };
+        cell.Join(1, InTown, "abc");
+        Assert.False(cell.SomeoneIsOut);
+
+        cell.Join(2, Outside, "abc");
+        Assert.True(cell.SomeoneIsOut);
+
+        var without = new Cell();
+        without.Join(1, Outside, "abc");
+        Assert.False(without.SomeoneIsOut);
+    }
 }

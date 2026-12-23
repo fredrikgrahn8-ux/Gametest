@@ -1495,8 +1495,12 @@ public sealed class CellHost
                     {
                         if (cell.BarredFromShooting(envelope.PlayerId))
                         {
-                            log.WriteLine($"{envelope.PlayerId} did not shoot: town");
-                            toPlayers.Add((envelope.PlayerId, true, new Told((byte)ToldWhat.NoShotsInTown)));
+                            // Its own window says so before it asks; one that asks anyway is told once a second.
+                            if (cell.TellsBarred(envelope.PlayerId))
+                            {
+                                log.WriteLine($"{envelope.PlayerId} did not shoot: town");
+                                toPlayers.Add((envelope.PlayerId, true, new Told((byte)ToldWhat.NoShotsInTown)));
+                            }
                         }
                         else if (cell.Fire(envelope.PlayerId) is { } shot)
                         {

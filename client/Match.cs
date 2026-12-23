@@ -829,7 +829,7 @@ public partial class Match : Node3D
                 connection?.SendReliable(moved);
             }
 
-            if (fireDown && !fireWasDown && !outpost.RowsOpen)
+            if (fireDown && !fireWasDown && !outpost.RowsOpen && !outpost.RefusesShot(markHeld.Target?.State))
             {
                 connection?.SendReliable(new Fire());
                 GD.Print("match: fire");
