@@ -71,6 +71,10 @@ public partial class Match : Node3D
     private ControlHandoff? handoff;
     private bool hasControls;
 
+    // Until when the other window is asked to take the controls, and when it is asked next.
+    private ulong askingUntilMs;
+    private ulong askNextAtMs;
+
     /// <summary>
     /// Whether the gamepad plays this window: set by a gamepad button or a stick beyond the dead zone, as a click
     /// captures the mouse; cleared by <c>release_mouse</c>, a hand-over or the controls leaving the window.
@@ -644,6 +648,12 @@ public partial class Match : Node3D
         {
             SetControls(true);
         }
+        else if (what == NotificationApplicationFocusOut)
+        {
+            // On Windows this comes with every key let go, a frame before the window says that it lost the focus: a click
+            // in the other window is a hand-over as F1 is.
+            workHold.HandOver((long)Time.GetTicksMsec());
+        }
         else if (what == NotificationWMWindowFocusOut)
         {
             SetControls(false);
@@ -653,9 +663,26 @@ public partial class Match : Node3D
     private void SetControls(bool value)
     {
         hasControls = value;
+        askingUntilMs = 0;
         gamepadPlays = false;
         controlsLine.Visible = !value;
         Input.MouseMode = value ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
+    }
+
+    /// <summary>
+    /// Asks the other window to take the controls, until it has. Once is not always enough: Windows takes back the leave to
+    /// come to the front at the next key, and that may be F1 itself going up.
+    /// </summary>
+    private void AskOtherToTake(ulong now)
+    {
+        if (handoff is null || now >= askingUntilMs || now < askNextAtMs)
+        {
+            return;
+        }
+
+        TestMatch.AllowOtherToTakeFront();
+        handoff.SendTake();
+        askNextAtMs = now + 100;
     }
 
     public override void _Process(double delta)
@@ -666,6 +693,7 @@ public partial class Match : Node3D
             DisplayServer.WindowMoveToForeground();
         }
 
+        AskOtherToTake(Time.GetTicksMsec());
         WatchChild();
         if (finished)
         {
@@ -1220,8 +1248,14 @@ public partial class Match : Node3D
             case not null when handoff is not null && @event.IsActionPressed("hand_over"):
                 Input.MouseMode = Input.MouseModeEnum.Visible;
                 gamepadPlays = false;
-                TestMatch.AllowOtherToTakeFront();
-                handoff.SendTake();
+                var pressedAt = Time.GetTicksMsec();
+                if (Input.IsActionPressed("work"))
+                {
+                    workHold.HandOver((long)pressedAt);
+                }
+
+                (askingUntilMs, askNextAtMs) = (pressedAt + 1_000, pressedAt);
+                AskOtherToTake(pressedAt);
                 break;
             case InputEventMouseMotion motion when Input.MouseMode == Input.MouseModeEnum.Captured:
                 Look(motion.Relative.X * CameraSettings.MouseDegreesPerPixel, motion.Relative.Y * CameraSettings.MouseDegreesPerPixel);

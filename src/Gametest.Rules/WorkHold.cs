@@ -26,9 +26,11 @@ public readonly record struct WorkSeen(
 /// takes keys, so one person could not play them.
 /// </para>
 /// <para>
-/// The engine lets go of every key when a window loses the focus: on Windows just before it says so, on X11 a while
-/// after, and in neither with a frame between in which the key is up and the controls still here. So what the frame
-/// before held is what was held, and without the controls the key is not read at all. Not thread-safe.
+/// The engine lets go of every key when a window loses the focus, but not at the moment it says so: on X11 a while
+/// after, and on Windows a frame before, when the application is told that it is no longer the active one. There is then
+/// a frame in which the key is up and the controls are still here. A person may let go of the key early too. So what is
+/// left behind is settled when the controls are handed over (<see cref="HandOver"/>), and not when they have left; and
+/// without the controls the key is not read at all. Not thread-safe.
 /// </para>
 /// </summary>
 public sealed class WorkHold
@@ -40,11 +42,20 @@ public sealed class WorkHold
     /// </summary>
     public const long BackForMs = 250;
 
+    /// <summary>
+    /// After a hand-over the controls leave within this many milliseconds, or the key decides again: the other window did
+    /// not take them.
+    /// </summary>
+    public const long LeavesWithinMs = 2_000;
+
     /// <summary>What the window says while it holds on.</summary>
     public const string Words = "holding F for you: come back to this window to let go";
 
     // When the controls came back to a window that held on; null once the key has decided.
     private long? backAtMs;
+
+    // When the controls were handed over with work held; null once they have left, or did not.
+    private long? handedAtMs;
 
     // The job that was worked when work was last held by the key.
     private byte heldJob;
@@ -55,6 +66,19 @@ public sealed class WorkHold
     /// <summary>Whether the window holds on for the player who left it.</summary>
     public bool HoldsOn { get; private set; }
 
+    /// <summary>
+    /// The player hands the controls to the other window, or the application stops being the active one. What was held at
+    /// the last look is what is left behind: the controls leave some frames later, and the key may be up before that.
+    /// </summary>
+    /// <param name="nowMs">The time, as for <see cref="Look"/>.</param>
+    public void HandOver(long nowMs)
+    {
+        if (Held)
+        {
+            handedAtMs = nowMs;
+        }
+    }
+
     /// <summary>Takes what the window sees in a frame, and decides.</summary>
     /// <param name="seen">What it sees.</param>
     /// <param name="nowMs">The time, in milliseconds; never less than at the look before.</param>
@@ -64,8 +88,19 @@ public sealed class WorkHold
         {
             Held = Held && CanGoOn(seen);
             HoldsOn = Held;
-            backAtMs = null;
+            (backAtMs, handedAtMs) = (null, null);
             return;
+        }
+
+        if (handedAtMs is { } handed)
+        {
+            HoldsOn = nowMs - handed < LeavesWithinMs && CanGoOn(seen);
+            if (HoldsOn)
+            {
+                return;
+            }
+
+            handedAtMs = null;
         }
 
         if (HoldsOn)
