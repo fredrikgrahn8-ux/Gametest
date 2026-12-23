@@ -1,0 +1,65 @@
+using Gametest.Logic;
+
+namespace Gametest.Rules.Sounds;
+
+/// <summary>
+/// A shot, put together from what the weapon is (concept 17.7): the bang, by barrel and muzzle; the mechanics, close by; and the
+/// tail, by the land. The rules hear one who has fired as one who runs, and it is heard exactly that far.
+/// </summary>
+public static class ShotSounds
+{
+    /// <summary>A shot is over before the ear has measured it, so it is played this much over what its reach says.</summary>
+    public const double BlowDb = 7;
+
+    /// <summary>From here on only the far recording is heard.</summary>
+    public const double FarFromMetres = 60;
+
+    private const double MechanicsHeardMetres = 15;
+    private const int CarbineBarrelMm = 400;
+    private const int RifleBarrelMm = 600;
+
+    /// <summary>The layers of one shot.</summary>
+    /// <param name="shot">The shot.</param>
+    /// <param name="seen">What the client knows.</param>
+    /// <returns>The layers; none beyond where the rules let a person hear it.</returns>
+    public static IEnumerable<SoundLayer> Of(ShotSeen shot, SoundSeen seen)
+    {
+        ArgumentNullException.ThrowIfNull(seen);
+        var metres = shot.Place?.Metres ?? 0;
+        var reach = Loudness.ReachMetres(FootSignature.Of(Pace.Run, GroundKind.Firm, 0).Sound, seen.Conditions);
+        if (Loudness.At(reach, metres) is not { } edge)
+        {
+            yield break;
+        }
+
+        var rifle = shot.Weapon == ShotWeapon.Rifle;
+        var middle = rifle ? RifleBarrelMm : CarbineBarrelMm;
+        var shorter = Math.Clamp((middle - shot.BarrelMm) / (double)middle, -0.4, 0.4);
+        var pitch = 1 + (0.2 * shorter);
+        var heard = edge + BlowDb + (4 * shorter) + (rifle ? 1.5 : 0) + (shot.Muzzle == ShotMuzzle.Brake ? 1.5 : shot.Muzzle == ShotMuzzle.Slim ? -4 : 0);
+        var cutoff = Math.Min(Air.CutoffHz(metres, seen.Weather), shot.Muzzle == ShotMuzzle.Slim ? 6500 : Air.OpenHz);
+        var late = Air.DelayMs(metres);
+        if (metres < FarFromMetres)
+        {
+            yield return new SoundLayer(rifle ? Sound.RifleNear : Sound.CarbineNear, heard, shot.Place, pitch, cutoff, late);
+        }
+
+        // The far recording is the shot from a way off, and close by what the ground around gives back.
+        yield return new SoundLayer(rifle ? Sound.RifleFar : Sound.CarbineFar, metres < FarFromMetres ? heard - 9 : heard, shot.Place, pitch, cutoff, late + (metres < FarFromMetres ? 15 : 0));
+
+        var valley = seen.Terrain == Terrain.Valley;
+        yield return new SoundLayer(valley ? Sound.TailValley : Sound.TailOpen, heard - (valley ? 7 : 11), null, 1, Math.Min(cutoff, 5000), late + 90);
+        if (metres > MechanicsHeardMetres)
+        {
+            yield break;
+        }
+
+        yield return new SoundLayer(Sound.Action, heard - 13, shot.Place, 1, cutoff, late + 45);
+        if (rifle)
+        {
+            yield return new SoundLayer(Sound.ActionBolt, heard - 11, shot.Place, 1, cutoff, late + 620);
+        }
+
+        yield return new SoundLayer(Sound.Casing, heard - 21, shot.Place, 1, cutoff, late + (rifle ? 1250 : 430));
+    }
+}
