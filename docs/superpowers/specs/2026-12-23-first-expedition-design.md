@@ -11,14 +11,14 @@ On the rules' own ground, unchanged, in the silo's valley.
 |---|---|---|
 | The outpost, a circle of 60 m | −1850, 330 | on the western rise, 65 m up, firm ground |
 | The border between the cell servers | −1500 | on the slope, 350 m from the outpost |
-| The buoy | −1200, 0 | the valley's bottom; it exists |
+| The buoy | −1200, 0 | the valley's bottom |
 | The silo | −1100, −3 | it exists |
 
 It is 820 m from the board to the silo: 2 min 45 s at a walk, 3 min 10 s with a full share of ore. The straight way
 passes the buoy at 38 m. An empty walker is heard at 24 m and a loaded one at 36 m, so by day both get past. After
-sunset sound carries half as far again (B-stage's own table): the loaded walker is heard at 54 m. **The same path
+sunset sound carries half as far again: the loaded walker is heard at 54 m. **The same path
 that was free on the way out is not on the way home.** One goes round, creeps, or is noticed. The window tells when and
-where; what being noticed costs is not decided, and is the first question after the play.
+where; what it costs is not decided: the first question after the play.
 
 `expedition` starts at 16:40, so the sun sets 13 minutes in; it rains until 17:10. Each step has a small preset of its
 own.
@@ -94,7 +94,7 @@ cells in `BackpackNow`; `OutpostNow` (price, treasury, order) and `LockerNow` to
 | Start; the rain ends | 16:40; 17:10 |
 
 Two who open the silo without haste carry home 1000 ore: 400 to the order, 377 to the buyer, and 223 that no one can
-pay for today. That is meant to be seen.
+pay for today. That is meant.
 
 ## Left out
 
