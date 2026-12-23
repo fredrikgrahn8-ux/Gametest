@@ -27,9 +27,9 @@ public readonly record struct LandWeather(float FogDensity, float Sun, float Ove
 
     // What people and things get of light from the open land, as a light's energy: with the sun low, high, in fog and in rain; and between which heights of the sun it comes.
     private const float LowFill = 0.24f;
-    private const float NoonFill = 0.62f;
+    private const float NoonFill = 0.76f;
     private const float FogFill = 0.1f;
-    private const float RainFill = 0.4f;
+    private const float RainFill = 0.65f;
     private const float NoFillDegrees = -8;
     private const float AllFillDegrees = 4;
     private const float NoonDegrees = 60;
