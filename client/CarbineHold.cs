@@ -135,6 +135,9 @@ internal sealed class CarbineHold
     /// <summary>The frozen points that the palms hold.</summary>
     public (Num.Vector3 Right, Num.Vector3 Left) Points => (carbine.Grip, carbine.Support);
 
+    /// <summary>Where the library has the forearms in this hold, pose by pose.</summary>
+    public IReadOnlyList<Gametest.Generators.ForearmPose> Forearms => carbine.Handling.Forearms;
+
     public WeaponStance this[HoldPose pose] => stances[(int)pose];
 
     /// <summary>Bends the skeleton's fingers, the right forefinger so much on the trigger, from 0 to 1.</summary>
@@ -179,7 +182,7 @@ internal sealed class CarbineHold
     /// </summary>
     private RightHand LayRight()
     {
-        const float turned = 0.1f;
+        var turned = -carbine.Handling.WristOut;
         var raised = carbine.Handling.FingersUp;
         var down = carbine.GripDown;
         var forward = Num.Vector3.Normalize(Num.Vector3.Cross(Num.Vector3.UnitZ, down));

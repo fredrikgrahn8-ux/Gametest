@@ -9,7 +9,8 @@ namespace Gametest.Client;
 /// A round through the view of the carbine in hands that nobody has to sit at. <see cref="Draw"/> saves a picture of each
 /// pose, by day and at dusk, from the player's place, over the shoulder, from in front and beside, and close on both hands, and of each of the
 /// library's examples. <see cref="Check"/> prints how well the carbine is held, also with the recipes at the ends of the
-/// sliders, one line for each pose and one for each hand's fingers: <c>hands: &lt;what&gt; &lt;pose&gt;: right &lt;n&gt; mm from its point, ...</c>.
+/// sliders, one line for each pose and one for each hand's fingers: <c>hands: &lt;what&gt; &lt;pose&gt;: right &lt;n&gt; mm from its point, ...</c>; and for each pose where the elbows are,
+/// and how far that is from where the library has them (<see cref="WeaponHandling.Forearms"/>), which is what a feed and a grip are kept clear of.
 /// <see cref="Measure"/> prints how long a frame takes.
 /// </summary>
 internal static class HandsAlbum
@@ -105,6 +106,7 @@ internal static class HandsAlbum
                 view.Hold(pose, atOnce: true);
                 await Wait(view, FramesToStand);
                 Print(what, pose, view.Hands.Held);
+                PrintElbows(what, pose, view.Hands.Held, view.Hands.Hold!.Forearms[(int)pose]);
             }
         }
 
@@ -174,6 +176,13 @@ internal static class HandsAlbum
                 $"; eye {held.EyeMm:F0} mm from the sight's line, the carbine moved {held.SettledMm:F0} mm for it, head {held.HeadDegrees:F0} degrees over; the eye {held.BehindSightMm:F0} mm behind the sight")
             : "";
         GD.Print($"hands: {what} {pose}: right {Hand(held.Right)}; left {Hand(held.Left)}{sight}");
+    }
+
+    private static void PrintElbows(string what, HoldPose pose, WeaponHeld held, ForearmPose known)
+    {
+        static string One(System.Numerics.Vector3 elbow, System.Numerics.Vector3 known) => string.Create(
+            CultureInfo.InvariantCulture, $"({elbow.X:F0}, {elbow.Y:F0}, {elbow.Z:F0}), {System.Numerics.Vector3.Distance(elbow, known):F0} mm from the library's");
+        GD.Print($"hands: {what} {pose}: elbows from the points: left {One(held.Left.ElbowMm, known.LeftElbow)}; right {One(held.Right.ElbowMm, known.RightElbow)}");
     }
 
     private static void PrintFingers(string what, CarbineHold hold)

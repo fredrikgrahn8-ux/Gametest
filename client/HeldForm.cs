@@ -22,7 +22,7 @@ internal sealed class HeldForm
         var size = mix.Frame.Range.As(recipe);
         var frozen = mix.Frame.Layout(size).Measures;
         EyeRelief = (float)mix.Parts[CarbineSlot.Sight].EyeRelief / 1000;
-        Handling = mix.Frame.Handling;
+        Handling = mix.Parts.TurnsHand ? mix.Frame.Handling.Turned() : mix.Frame.Handling;
         static Num.Vector3 At(Point2 p) => new(p.X / 1000f, p.Y / 1000f, 0);
         (Grip, Support) = (At(frozen.GripHand), At(frozen.SupportHand));
         (Butt, SightLine) = (At(frozen.Butt), At(frozen.SightLine));
@@ -44,7 +44,7 @@ internal sealed class HeldForm
     /// <summary>How near that the eye comes at the nearest.</summary>
     public float EyeRelief { get; }
 
-    /// <summary>How a body takes hold of a weapon of this frame.</summary>
+    /// <summary>How a body takes hold of a weapon of this frame with these parts.</summary>
     public WeaponHandling Handling { get; }
 
     /// <summary>The frozen point that the shooting hand holds: in the middle of the grip.</summary>
