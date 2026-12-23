@@ -202,6 +202,7 @@ public partial class OutpostPage : VBoxContainer
             viewport.Disable3D = false;
             waiting.Visible = false;
             figures.Text = string.Create(CultureInfo.InvariantCulture, $"{work.Town.Levels[0].Pieces.Sum(p => p.Mesh.Triangles) / 1000} 000 triangles of outpost, ready in {clock.Elapsed.TotalSeconds:F1} s");
+            GD.Print($"bench: the outpost: {figures.Text}");
             if (options.Album is { } folder)
             {
                 await OutpostAlbum.Draw(this, folder, options.List, tree);
