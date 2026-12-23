@@ -13,6 +13,19 @@ public sealed class OutpostHappened(HighlandField chance) : IHighlandHappened
     private static readonly (double X, double Z)[] Way = [.. OutpostPlan.Way.Select(p => (p.XCm / 100.0, p.ZCm / 100.0))];
     private static readonly (double X, double Z)[] PlateWay = [.. OutpostPlan.PlateWay.Select(p => (p.XCm / 100.0, p.ZCm / 100.0))];
     private static readonly (double X, double Z)[] Stood = [.. OutpostPlan.Stands.Select(p => (p.XCm / 100.0, p.ZCm / 100.0)), .. OutpostPlan.Doors.Select(d => ((d.XCm - (80 * d.InX)) / 100.0, (d.ZCm - (80 * d.InZ)) / 100.0)), (33.8, -14.6)];
+
+    // Where people go from door to door, and nobody has laid anything.
+    private static readonly (double X, double Z)[][] Trodden =
+    [
+        [(9.4, -9), (11.2, -1.5), (13.4, 6.8)], [(15.4, -17.6), (17.6, -21.4), (20.5, -26)], [(20.6, 0.4), (18.4, 3.6), (16.4, 7)], [(-9, -9), (-11.5, -2), (-13.6, 7)], [(-17, -9), (-17.6, -1), (-19.6, 4)], [(26, 2), (30, -4), (30.4, -12.6)],
+        [(20.6, 5), (28.5, 6)], [(4, 18), (7, 27), (-4, 30), (-16, 27), (-17, 14)],
+    ];
+
+    // Where engines have burned against the ground, how far round, and how much: under the lander's four corners, and where others have come down since.
+    private static readonly (double X, double Z, double Far, double Much)[] Blasts =
+    [
+        (-15.2, 17.4, 4.4, 0.8), (4.2, 17.4, 4.2, 0.8), (-15.2, 24.4, 4.8, 0.9), (4.2, 24.4, 4.8, 0.9), (36, 7.2, 8.5, 0.95),
+    ];
     private static readonly OutpostArea Plate = OutpostPlan.Plot("plate").On;
 
     /// <inheritdoc/>
@@ -21,10 +34,13 @@ public sealed class OutpostHappened(HighlandField chance) : IHighlandHappened
         var small = chance.At(x / 5.7, z / 5.7);
         var uneven = (1.4 * (small.X - 0.5)) + (0.5 * (chance.At(z / 1.9, x / 1.9).Y - 0.5));
         var bare = 1.1 * (1 - HighlandGround.Smooth(0.1, 1.9, Yard(x, z) + uneven));
-        // Between the slabs it is trodden, but gravel shows and here and there something grows.
-        bare = Math.Max(bare, 0.66 * (1 - HighlandGround.Smooth(0.2, 2.4, (OutpostPlan.Yard.From(100 * x, 100 * z) / 100) + uneven)));
+        // Beside the pad it is trodden, but not everywhere: gravel shows, and between the ways something grows.
+        bare = Math.Max(bare, (0.36 + (0.34 * chance.At(x / 13, z / 13).Z)) * (1 - HighlandGround.Smooth(0.2, 2.4, (OutpostPlan.Yard.From(100 * x, 100 * z) / 100) + uneven)));
         bare = Math.Max(bare, 0.75 * (1 - HighlandGround.Smooth(1.2, 3.2, Math.Min(From(Way, x, z), From(PlateWay, x, z)) + uneven)));
+        // Nothing grows through what was poured.
+        bare = OutpostForm.WithinPad((float)x, (float)z) > -0.1f ? 1 : bare;
         bare = Math.Max(bare, Ruts(x, z));
+        bare = Math.Max(bare, 1.05 * (1 - HighlandGround.Smooth(0.35, 1.35, Trodden.Min(t => From(t, x, z)) + (0.35 * uneven))));
         // Where people stand and read, or wait, and before each door.
         foreach (var (standX, standZ) in Stood)
         {
@@ -37,7 +53,7 @@ public sealed class OutpostHappened(HighlandField chance) : IHighlandHappened
         var near = Buildings(x, z);
         // A narrow strip along each house is trodden by nobody; there it grows tall.
         var lush = (1 - HighlandGround.Smooth(0.5, 1.6, near)) * HighlandGround.Smooth(0.15, 0.6, Yard(x, z)) * (0.4 + small.Z);
-        return new HighlandMark(Math.Min(bare * (1 - (0.7 * lush)), 1), 0, Math.Min(lush, 1), 0.75 * (1 - HighlandGround.Smooth(-0.1, 1.1, near)));
+        return new HighlandMark(Math.Min(bare * (1 - (0.7 * lush)), 1), Burnt(x, z), Math.Min(lush, 1), 0.75 * (1 - HighlandGround.Smooth(-0.1, 1.1, near)));
     }
 
     /// <summary>
@@ -46,6 +62,24 @@ public sealed class OutpostHappened(HighlandField chance) : IHighlandHappened
     /// <param name="rest">What has happened elsewhere.</param>
     /// <param name="middle">The town's middle on that ground, as it is drawn.</param>
     public IHighlandHappened Among(IHighlandHappened rest, (double X, double Z) middle) => new Both(this, rest, middle);
+
+    /// <summary>How burnt it is there: most in the middle, and out from that in streaks, the way the gas went.</summary>
+    private double Burnt(double x, double z)
+    {
+        var most = 0.0;
+        foreach (var (middleX, middleZ, far, much) in Blasts)
+        {
+            var (dx, dz) = (x - middleX, z - middleZ);
+            var away = Math.Sqrt((dx * dx) + (dz * dz)) / far;
+            if (away < 1.6)
+            {
+                var streaks = chance.At((Math.Atan2(dz, dx) * 0.8) + far, away * 0.12).X - 0.5;
+                most = Math.Max(most, much * (1 - HighlandGround.Smooth(0.25, 1.05, away - (0.9 * streaks))));
+            }
+        }
+
+        return most;
+    }
 
     /// <summary>How deep a crawler's tracks are at a point, 0 to 1.</summary>
     public static double Ruts(double x, double z)

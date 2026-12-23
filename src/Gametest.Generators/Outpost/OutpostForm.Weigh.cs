@@ -34,7 +34,7 @@ public sealed partial class OutpostForm
 
     /// <summary>
     /// The weigh house: a lander that came down here with the first cargo and never left. Its bay stands open behind the counter, walled up since with layers of concrete; its bay door, swung up, is the deep roof; its two long
-    /// legs stand out before it, and its engines sit high on its shoulders so that they should not dig a pit under it.
+    /// legs stand out before it, and its engines hang out at its corners so that they should not dig a pit under it.
     /// </summary>
     private void WeighHouse() => Piece("weigh", s =>
     {
@@ -42,8 +42,10 @@ public sealed partial class OutpostForm
         var house = new OutpostHouse(s, plot, BayHigh, InfillThick);
         Hull(s);
         HullEnds(s, house);
+        EndParts(s, house);
         HullBack(s);
         Shoulders(s);
+        Engines(s);
         Marks(s);
         BayWall(s, plot);
         BayDoor(s, house);
@@ -195,7 +197,7 @@ public sealed partial class OutpostForm
         }
     }
 
-    /// <summary>The four pods with the lander's engines, high on its shoulders. In the south-west there is only the pod: the engines were sold.</summary>
+    /// <summary>The four pods with what the lander's engines burned, high on its shoulders. The one in the south-west has been repaired with a plate of another coat.</summary>
     private static void Shoulders(OutpostShell s)
     {
         foreach (var isNorth in new[] { false, true })
@@ -207,39 +209,24 @@ public sealed partial class OutpostForm
         }
     }
 
-    /// <summary>One pod: its round housing between two end plates, and the two engines under it.</summary>
+    /// <summary>One pod: its round housing between two end plates.</summary>
     private static void Pod(OutpostShell s, float x, bool isNorth)
     {
-        var isEmpty = !isNorth && x < 8;
+        var isMended = !isNorth && x < 8;
         Vector2 Z(float z, float y) => new(isNorth ? 8.4f - z : z, y);
-        s.Prism([Z(1.35f, 6.95f), Z(0.35f, 6.95f), Z(-0.35f, 6.5f), Z(-0.62f, 5.9f), Z(-0.62f, 5.2f), Z(-0.2f, 4.95f), Z(0.55f, 4.95f)], x - 1.3f, x + 1.3f, OutpostStuff.Hull, isEmpty ? 0.62f : LanderPaint);
+        s.Prism([Z(1.35f, 6.95f), Z(0.35f, 6.95f), Z(-0.35f, 6.5f), Z(-0.62f, 5.9f), Z(-0.62f, 5.2f), Z(-0.2f, 4.95f), Z(0.55f, 4.95f)], x - 1.3f, x + 1.3f, OutpostStuff.Hull, isMended ? 0.62f : LanderPaint);
         foreach (var side in new[] { -1.32f, 1.24f })
         {
             s.Prism([Z(1.35f, 7.02f), Z(0.33f, 7.02f), Z(-0.41f, 6.54f), Z(-0.69f, 5.92f), Z(-0.69f, 5.15f), Z(-0.22f, 4.88f), Z(0.5f, 4.88f)], x + side, x + side + 0.08f, OutpostStuff.Hull, 0.62f);
         }
 
-        foreach (var off in new[] { -0.62f, 0.62f })
+        if (s.IsFine)
         {
-            var from = V(x + off, 5.0f, Z(0.05f, 0).X);
-            var way = Vector3.Normalize(V(0, -1, isNorth ? 0.3f : -0.3f));
-            Engine(s, from, way, isEmpty);
-        }
-    }
-
-    /// <summary>One engine's nozzle, or what is left where one sat.</summary>
-    private static void Engine(OutpostShell s, Vector3 from, Vector3 way, bool isEmpty)
-    {
-        if (isEmpty)
-        {
-            // Where they sat: a ring with its bolts, and pipes that end in a plug.
-            s.Rod(from, from + (way * 0.1f), 0.34f, OutpostStuff.Steel, 20);
-            s.Tube([from + V(0.12f, 0, 0), from + V(0.12f, -0.24f, -0.02f), from + V(0.2f, -0.34f, -0.02f)], 0.035f, OutpostStuff.Zinc, 7);
-            s.Tube([from + V(-0.14f, 0, 0), from + V(-0.14f, -0.3f, 0.03f)], 0.05f, OutpostStuff.Zinc, 7);
-        }
-        else
-        {
-            s.Lathed([from, from + (way * 0.1f), from + (way * 0.3f), from + (way * 0.52f), from + (way * 0.74f)], [0.2f, 0.17f, 0.3f, 0.4f, 0.46f], OutpostStuff.Steel, 24, true);
-            s.Lathed([from + (way * 0.74f), from + (way * 0.5f), from + (way * 0.12f)], [0.445f, 0.38f, 0.12f], OutpostStuff.Black, 24, false, true);
+            // Its lids, that one fills and mends it by.
+            foreach (var off in new[] { -0.55f, 0.55f })
+            {
+                s.Rounded(V(x + off - 0.3f, 5.3f, -0.02f), V(x + off + 0.3f, 5.8f, 0.012f), 0.07f, OutpostStuff.Hull, 0.005f, off < 0 ? 0.5f : 0.3f, false, isNorth ? Matrix4x4.CreateTranslation(0, 0, 9.02f) : new Matrix4x4(-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 2 * x, 0, -0.62f, 1));
+            }
         }
     }
 
@@ -259,6 +246,7 @@ public sealed partial class OutpostForm
             }
         }
 
+        ShoulderParts(s);
         foreach (var x in new[] { -1.0f, 6.6f })
         {
             // A lug that a crane took it by, and a ring of paint round it.
@@ -303,6 +291,7 @@ public sealed partial class OutpostForm
         s.Box(V(BayWest + 0.13f, BayHigh - 0.28f, -0.02f), V(BayEast - 0.13f, BayHigh - 0.2f, 0.06f), OutpostStuff.Black, 0.02f, 0);
         OutpostKit.In(s, Seat(3.1f), () => OutpostKit.Pane(s, 1.45f, 0.8f, 0.6f, -0.34f, 0));
         OutpostKit.In(s, Seat(doorAt), () => OutpostKit.Hatch(s, doorWide, doorHigh, InfillThick, 100));
+        BayParts(s, Seat);
 
         OutpostHole Seen(float at, float up, float wide, float high) => new(BayEast - at - (wide / 2), up, wide, high);
 
@@ -394,8 +383,8 @@ public sealed partial class OutpostForm
         }
 
         // What feeds the lamps goes along the ribs.
-        OutpostKit.Feed(s, [V(CounterAt - 0.4f, Under(-1.9f) - 0.14f, -1.95f), V(CounterAt + 1.6f, Under(-1.9f) - 0.15f, -1.95f), V(13.0f, Under(-1.9f) - 0.14f, -1.95f)], 0.016f);
-        OutpostKit.Feed(s, [V(CounterAt + 1.6f, Under(-1.9f) - 0.15f, -1.95f), V(CounterAt + 1.6f, Under(-0.4f) - 0.15f, -0.4f), V(CounterAt + 1.6f, 3.3f, 0.05f), V(CounterAt + 1.6f, 3.2f, 0.2f)], 0.016f);
+        OutpostKit.Feed(s, [V(CounterAt - 0.4f, Under(-1.9f) - 0.14f, -1.95f), V(CounterAt + 2.3f, Under(-1.9f) - 0.15f, -1.95f), V(13.0f, Under(-1.9f) - 0.14f, -1.95f)], 0.016f);
+        OutpostKit.Feed(s, [V(CounterAt + 2.3f, Under(-1.9f) - 0.15f, -1.95f), V(CounterAt + 2.3f, Under(-0.4f) - 0.15f, -0.4f), V(CounterAt + 2.3f, 3.68f, 0.05f), V(CounterAt + 2.3f, 3.5f, InfillAt - 0.07f)], 0.016f);
     }
 
     // How far before the wall the posts of the plan stand.
