@@ -156,6 +156,10 @@ public sealed partial class OutpostForm
     // How the great tank's ends bulge: how far out, and how much of its section is left there.
     private static readonly (float Out, float Left)[] Bulge = [(0, 1), (0.55f, 0.97f), (1.1f, 0.86f), (1.5f, 0.68f), (1.75f, 0.42f), (1.85f, 0.12f)];
 
+    // The coat of each ring between two of its sections, and the hoops round it: how far from its first weld, how broad, and their coat.
+    private static readonly float[] TankCoats = [0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.72f, 0.8f, 0.76f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f];
+    private static readonly (float At, float Half, float Coat)[] TankHoops = [(0, 0.12f, 0.62f), (1.97f, 0.05f, 0.78f), (3.93f, 0.05f, 0.78f), (5.9f, 0.12f, 0.62f)];
+
     /// <summary>Half of a great tank, laid down as a roof: bare metal in broad rings that were welded to each other, with the marks of the heat along each seam; the thick pipe that emptied it still goes along its side.</summary>
     private void GreatTank(OutpostShell s)
     {
@@ -174,13 +178,13 @@ public sealed partial class OutpostForm
             for (var i = 0; i + 1 < sections.Count; i++)
             {
                 s.Worn = 1;
-                s.Skin([sections[i], sections[i + 1]], V((from + to) / 2, 1, 0), (_, k) => i == 6 && k is 2 or 3 ? OutpostStuff.Tile : OutpostStuff.Hull, i switch { 5 => 0.72f, 6 => 0.8f, 7 => 0.76f, < 5 => 0.7f, _ => 0.2f });
+                s.Skin([sections[i], sections[i + 1]], V((from + to) / 2, 1, 0), (_, k) => TankStuff(i, k), TankCoats[i]);
                 s.Worn = 0;
             }
 
-            foreach (var x in new[] { from, from + 1.97f, from + 3.93f, to })
+            foreach (var (at, half, coat) in TankHoops)
             {
-                Arch(s, x, radius + 0.02f, x is from or to ? 0.12f : 0.05f, 0.07f, x is from or to ? 0.62f : 0.78f);
+                Arch(s, from + at, radius + 0.02f, half, 0.07f, coat);
             }
 
             OnTank(s, radius, from, to);
@@ -188,6 +192,9 @@ public sealed partial class OutpostForm
 
         static Vector3[] At(float x, float left) => [.. Enumerable.Range(0, parts + 1).Select(i => MathF.PI * i / parts).Select(a => V(x, radius * left * MathF.Sin(a), -radius * left * MathF.Cos(a)))];
     }
+
+    // Two strips of one ring have tiles on them still.
+    private static OutpostStuff TankStuff(int ring, int strip) => ring == 6 && strip is 2 or 3 ? OutpostStuff.Tile : OutpostStuff.Hull;
 
     /// <summary>What is on the tank: the pipes on the side toward the yard, on their saddles, a lid, what warms the store, and a rail for whoever goes up there.</summary>
     private void OnTank(OutpostShell s, float radius, float from, float to)
