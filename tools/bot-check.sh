@@ -113,8 +113,10 @@ kill_for=8
 restart_economy_after=12
 
 cd "$dir"
-# One compose file for every docker compose call below; the service that logs the world module's lines is named here.
+# One compose file and one project of its own (so two bot checks never take each other down) for every docker compose
+# call below; the service that logs the world module's lines is named here.
 export COMPOSE_FILE="$compose_file"
+export COMPOSE_PROJECT_NAME="gametest-botcheck-$$"
 world_service=servicehost
 servers=(1 2)
 services=()

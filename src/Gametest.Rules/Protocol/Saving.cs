@@ -1,3 +1,4 @@
+using Gametest.Logic.Work;
 using MessagePack;
 
 namespace Gametest.Rules.Protocol;
@@ -17,14 +18,59 @@ public sealed record SavedPlayer(
     public bool IsValid() => Player is not null && Player.IsValid() && CellLevel is >= -1 and <= CellKey.DeepestLevel;
 }
 
+/// <summary>
+/// The silo as a cell server saves it, so that a server that takes over its cells loads it as it was at the last
+/// checkpoint. These are the AI's first figures of 21 December 2026, not the owner's:
+/// <list type="table">
+/// <listheader><term>Figure</term><description>value; where</description></listheader>
+/// <item><term>What is saved</term><description>the silo's steps done (by index), the ore left, the lock now / at most / lowered / broken, the repair's steps done, each hand's ore taken and its anchor; <c>SavedSilo</c></description></item>
+/// <item><term>What is not saved</term><description>the hands and keepers, a half step's turns, each step's way, the disturbance watches and alarms, the safe run, the members' wanted ways; Ruling 1</description></item>
+/// <item><term>When it is sent</term><description>on every save turn (every 5 s) and at once on a turn whose work finished a step or took ore; <c>CellHost.SaveAsync</c></description></item>
+/// <item><term>Who sends it</term><description>only the cell server that owns the silo's place (<c>Silo.XCm</c>, <c>Silo.ZCm</c>) in its partition; <c>Saves.OwnsSilo</c></description></item>
+/// <item><term>When a save is taken</term><description>the cell's silo has no step and no repair step done; otherwise it is refused and logged; <c>Cell.TakeSiloSave</c></description></item>
+/// <item><term>Which row wins</term><description>as a player's: the same turn or a newer one; an old fencing number is refused before; <c>SaveBook.SaveThing</c>, <c>saved_things</c></description></item>
+/// <item><term>The preset</term><description><c>silo-kill</c>: <c>silo-repair</c> with the border of <c>kill-carry</c> (x 0, west 1, east 2); <c>cluster/presets/silo-kill.json</c></description></item>
+/// </list>
+/// <c>Done</c> holds the indexes of the silo's finished steps; <c>RepairDone</c> is how many of the repair's steps are
+/// finished; <c>Holders</c>, <c>HeldOre</c> and <c>OneAnchor</c> are, side by side, each hand's id, the ore it took and
+/// whether the lift it took it from was on one anchor point.
+/// </summary>
+[MessagePackObject]
+public sealed record SavedSilo(
+    [property: Key(0)] byte[] Done,
+    [property: Key(1)] int Ore,
+    [property: Key(2)] int LockNow,
+    [property: Key(3)] int LockMax,
+    [property: Key(4)] int LockLowered,
+    [property: Key(5)] bool LockBroke,
+    [property: Key(6)] byte RepairDone,
+    [property: Key(7)] int[] Holders,
+    [property: Key(8)] int[] HeldOre,
+    [property: Key(9)] bool[] OneAnchor) : IInternalMessage
+{
+    public bool IsValid() =>
+        Done is not null && Holders is not null && HeldOre is not null && OneAnchor is not null
+        && new SiloJob(Silo.Steps, Silo.Before, twoHands: false).CanRestore([.. Done.Select(d => (int)d)])
+        && Ore is >= 0 and <= Silo.Ore
+        && LockNow >= 0 && LockMax >= 1 && LockNow <= LockMax && LockMax <= 100
+        && LockLowered >= 0
+        && RepairDone <= LockRepair.Steps.Count
+        && (RepairDone == 0 || (LockBroke && Done.Length == Silo.Steps.Count))
+        && HeldOre.Length == Holders.Length && OneAnchor.Length == Holders.Length
+        && Holders.All(h => h >= 1) && Holders.Distinct().Count() == Holders.Length
+        && HeldOre.All(o => o >= 1);
+}
+
 /// <summary>A cell server to the saving service, request: keep these players as of this turn.</summary>
 [MessagePackObject]
 public sealed record SaveRequest(
     [property: Key(0)] int Server,
     [property: Key(1)] long Fence,
     [property: Key(2)] uint Turn,
-    [property: Key(3)] SavedPlayer[] Players) : IInternalMessage
+    [property: Key(3)] SavedPlayer[] Players,
+    [property: Key(4)] SavedSilo? Silo = null) : IInternalMessage
 {
+    /// <summary>Valid when its players are; a silo that does not fit is the saving service's to leave out, not a reason to drop the players.</summary>
     public bool IsValid() =>
         Server >= 1 && Fence >= 0 && Players is not null && Players.All(p => p is not null && p.IsValid())
         && Players.Select(p => p.Player.PlayerId).Distinct().Count() == Players.Length;
@@ -53,7 +99,34 @@ public sealed record LoadRequest(
 [MessagePackObject]
 public sealed record LoadReply(
     [property: Key(0)] int Server,
-    [property: Key(1)] SavedPlayer[] Players) : IInternalMessage
+    [property: Key(1)] SavedPlayer[] Players,
+    [property: Key(2)] SavedSilo? Silo = null) : IInternalMessage
 {
+    // The silo is not judged here: a bad silo does not fit (Cell.TryTakeSiloSave), and its players are kept.
     public bool IsValid() => Players is not null && Players.All(p => p is not null && p.IsValid());
+}
+
+/// <summary>
+/// A cell server to the saving service, request: the saved row of this thing, whichever server wrote it. The silo is the
+/// only saved thing so far.
+/// </summary>
+[MessagePackObject]
+public sealed record LoadThingRequest(
+    [property: Key(0)] int ThingId) : IInternalMessage
+{
+    public bool IsValid() => ThingId >= 1;
+}
+
+/// <summary>
+/// The saving service's answer to a thing load: the server that wrote the row (0 when there is none) and the silo it holds.
+/// The silo is the only saved thing so far, so a reply's row is read as a <see cref="SavedSilo"/>.
+/// </summary>
+[MessagePackObject]
+public sealed record LoadThingReply(
+    [property: Key(0)] int ThingId,
+    [property: Key(1)] int Server,
+    [property: Key(2)] SavedSilo? Silo = null) : IInternalMessage
+{
+    // The silo is not judged here: a bad silo does not fit (Cell.TryTakeSiloSave).
+    public bool IsValid() => ThingId >= 1 && Server >= 0;
 }

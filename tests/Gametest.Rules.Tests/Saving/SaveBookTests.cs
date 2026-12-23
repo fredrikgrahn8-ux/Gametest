@@ -75,4 +75,58 @@ public class SaveBookTests
     {
         Assert.Throws<ArgumentNullException>(() => new SaveBook().Save(null!));
     }
+
+    private static SavedThing Thing(int id, int server, uint turn, byte mark = 1) => new(id, server, 1, turn, [mark]);
+
+    [Fact]
+    public void AThingRowFollowsThePlayersRule()
+    {
+        var book = new SaveBook();
+
+        Assert.True(book.SaveThing(Thing(1_000_000, 1, 100)));
+        Assert.True(book.SaveThing(Thing(1_000_000, 1, 100, 2)));
+        Assert.Equal(new byte[] { 2 }, Assert.Single(book.LoadThings(1)).State);
+        Assert.False(book.SaveThing(Thing(1_000_000, 1, 99, 3)));
+        Assert.Equal(new byte[] { 2 }, Assert.Single(book.LoadThings(1)).State);
+        Assert.True(book.SaveThing(Thing(1_000_000, 2, 101, 4)));
+        Assert.Empty(book.LoadThings(1));
+        Assert.Equal(new byte[] { 4 }, Assert.Single(book.LoadThings(2)).State);
+    }
+
+    [Fact]
+    public void LoadThingsListsOnlyTheServersRowsByThingId()
+    {
+        var book = new SaveBook();
+        book.SaveThing(Thing(9, 2, 1));
+        book.SaveThing(Thing(3, 2, 1));
+        book.SaveThing(Thing(5, 1, 1));
+
+        Assert.Equal([3, 9], book.LoadThings(2).Select(t => t.ThingId));
+        Assert.Equal([5], book.LoadThings(1).Select(t => t.ThingId));
+        Assert.Empty(book.LoadThings(3));
+        Assert.Throws<ArgumentNullException>(() => book.SaveThing(null!));
+    }
+
+    [Fact]
+    public void AThingIsLoadedByItsIdWhoeverWroteIt()
+    {
+        var book = new SaveBook();
+        book.SaveThing(Thing(1_000_000, 2, 100));
+        book.SaveThing(Thing(1_000_000, 1, 200));
+
+        var row = book.LoadThing(1_000_000);
+
+        Assert.NotNull(row);
+        Assert.Equal(1, row.Server);
+        Assert.Equal(200u, row.Turn);
+    }
+
+    [Fact]
+    public void ALoadThingWithoutARowIsNull()
+    {
+        var book = new SaveBook();
+        book.SaveThing(Thing(5, 1, 100));
+
+        Assert.Null(book.LoadThing(6));
+    }
 }

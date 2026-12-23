@@ -98,6 +98,51 @@ public class FallLogTests
         Assert.False(fall.Told);
     }
 
+    // States to 2 s, a gap, a backpack at the given time inside it, then states from 5.1 s.
+    private static Fall FallWithBackpackInTheGap(int backpackMs)
+    {
+        var log = new FallLog();
+        log.Server(2);
+        States(log, 0, 1000);
+        log.Backpack([3], At(1000));
+        States(log, 1100, 2000);
+        log.Backpack([3], At(backpackMs));
+        States(log, 5100, 10000);
+        return Assert.Single(log.Falls(At(10000)));
+    }
+
+    [Fact]
+    public void ABackpackJustBeforeTheFirstStateAfterAGapIsTold()
+    {
+        var fall = FallWithBackpackInTheGap(5050);
+
+        Assert.True(fall.Told);
+        Assert.Equal([3], fall.After);
+    }
+
+    [Fact]
+    public void ABackpackExactlyTheSlackBeforeTheGapEndsIsTold() =>
+        Assert.True(FallWithBackpackInTheGap(5100 - (int)FallLog.TellSlack.TotalMilliseconds).Told);
+
+    [Fact]
+    public void ABackpackLongerThanTheSlackBeforeTheGapEndsIsNotTold() =>
+        Assert.False(FallWithBackpackInTheGap(5100 - (int)FallLog.TellSlack.TotalMilliseconds - 1).Told);
+
+    [Fact]
+    public void ABackpackInTheGapDoesNotTellALaterFall()
+    {
+        var log = new FallLog();
+        log.Server(2);
+        States(log, 0, 2000);
+        log.Backpack([3], At(5050));
+        States(log, 5100, 6000);
+        States(log, 9000, 10000);
+
+        var falls = log.Falls(At(10000));
+        Assert.True(falls[0].Told);
+        Assert.False(falls[1].Told);
+    }
+
     [Fact]
     public void ABackpackLaterThanThreeSecondsDoesNotCount()
     {

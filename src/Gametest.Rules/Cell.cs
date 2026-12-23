@@ -321,6 +321,146 @@ public sealed class Cell
     private (uint Turn, List<(int PlayerId, int Ore, bool OneAnchor)> Takes)? unbookedTakes;
     private readonly Dictionary<string, int> oreTakes = [];
 
+    /// <summary>Whether the last <see cref="TryTakeSiloSave"/> that took a silo did a half step here over.</summary>
+    public bool SiloTakeDidOver { get; private set; }
+
+    // True once a saved silo was taken up here (TryTakeSiloSave), so that what it held is saved on from here.
+    private bool siloTaken;
+
+    /// <summary>
+    /// Whether the silo holds anything a save must keep: a step of the silo or of the repair finished, the lock or the ore changed, a hand holding ore, or a saved silo taken up. A pristine silo carries nothing, so
+    /// sending it could only overwrite a better row.
+    /// </summary>
+    public bool SiloWorthSaving => Silo
+        && (siloTaken
+            || siloJob?.StepsDone > 0 || repairJob?.StepsDone > 0
+            || SiloLock != LockRepair.Whole || SiloLockLowered > 0 || lockBroke || SiloOre != Gametest.Logic.Work.Silo.Ore
+            || carried.Values.Any(c => c.Ore >= 1));
+
+    /// <summary>
+    /// The silo as it stands at a checkpoint, for the saving service: the steps finished (by index), the ore left, the
+    /// lock (now, at most, lowered, broken), how many of the repair's steps are finished and each hand's ore taken
+    /// with its anchor, in ascending player id. A half-done step, the hands, the watches, the ways and the safe run are
+    /// not in it (a step left half done is done over). Changes nothing: a job not yet made is not made by asking.
+    /// </summary>
+    /// <returns>The silo, always one that <see cref="SavedSilo.IsValid"/> accepts; null without <see cref="Silo"/>.</returns>
+    public SavedSilo? SiloSave()
+    {
+        if (!Silo)
+        {
+            return null;
+        }
+
+        var holders = carried.Where(c => c.Value.Ore >= 1).OrderBy(c => c.Key).ToArray();
+        return new SavedSilo(
+            [.. (siloJob?.DoneIndexes ?? []).Select(i => (byte)i)],
+            SiloOre,
+            SiloLock.Now,
+            SiloLock.Max,
+            SiloLockLowered,
+            lockBroke,
+            (byte)(repairJob?.StepsDone ?? 0),
+            [.. holders.Select(c => c.Key)],
+            [.. holders.Select(c => c.Value.Ore)],
+            [.. holders.Select(c => c.Value.OneAnchor)]);
+    }
+
+    /// <summary>
+    /// Takes a saved silo up on a fresh one: marks its steps finished and the repair's first steps finished (no hand
+    /// and no keeper), and sets the ore left, the lock, what the repair lowered it by, whether it broke and each hand's
+    /// ore. Nothing else changes: not the members, the watches, the alarms or the safe run.
+    /// </summary>
+    /// <param name="saved">The saved silo.</param>
+    /// <returns>False, with nothing changed (<see cref="TryTakeSiloSave"/> tells why), without <see cref="Silo"/>, for a silo that does not fit (<see cref="SavedSilo.IsValid"/>, or a lock with no maximum) and when a step of the silo or of the repair is already finished here; else true.</returns>
+    public bool TakeSiloSave(SavedSilo saved) => TryTakeSiloSave(saved) == SiloTake.Taken;
+
+    /// <summary>
+    /// <see cref="TakeSiloSave"/> with its reason: <see cref="SiloTake.DoesNotFit"/> for no <see cref="Silo"/>, a silo
+    /// that is not valid or whose step order does not fit this cell, and <see cref="SiloTake.WorkedHere"/> when a step
+    /// of the silo or of the repair is finished here. A half step here does not refuse it: the save is taken and the
+    /// half step is done over (<see cref="SiloTakeDidOver"/>).
+    /// </summary>
+    /// <param name="saved">The saved silo.</param>
+    /// <returns>What came of it; nothing changes unless <see cref="SiloTake.Taken"/>.</returns>
+    public SiloTake TryTakeSiloSave(SavedSilo saved)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        if (!Silo || !saved.IsValid() || saved.LockMax < 1)
+        {
+            return SiloTake.DoesNotFit;
+        }
+
+        List<int> done = [.. saved.Done.Select(d => (int)d)];
+        List<int> mended = [.. Enumerable.Range(0, saved.RepairDone)];
+        if (siloJob?.StepsDone > 0 || repairJob?.StepsDone > 0)
+        {
+            return SiloTake.WorkedHere;
+        }
+
+        if (!silo.CanRestore(done) || !repair.CanRestore(mended))
+        {
+            return SiloTake.DoesNotFit;
+        }
+
+        var didOver = silo.Steps.Concat(repair.Steps).Any(s => s.Progress.TurnsIntoStep > 0);
+        silo.Restore(done);
+        SiloOre = saved.Ore;
+        if (Repairs)
+        {
+            repair.Restore(mended);
+            SiloLock = new Durability(saved.LockNow, saved.LockMax);
+            SiloLockLowered = saved.LockLowered;
+            lockBroke = saved.LockBroke;
+        }
+
+        carried.Clear();
+        for (var i = 0; i < saved.Holders.Length; i++)
+        {
+            carried[saved.Holders[i]] = (saved.HeldOre[i], saved.OneAnchor[i]);
+        }
+
+        siloTaken = true;
+        SiloTakeDidOver = didOver;
+        return SiloTake.Taken;
+    }
+
+    /// <summary>
+    /// The turns a cell server waits, after it gains the silo's place in a live move, before it asks for the silo's row,
+    /// so that the loser's last send has landed first. The AI's first figure of 21 December 2026.
+    /// </summary>
+    public const uint SiloMoveWaitTurns = 5;
+
+    /// <summary>
+    /// Forgets the silo and the lock's repair: every piece of their state goes back to a new cell's (the jobs, the ore,
+    /// the lock, the ore the hands hold, a saved silo taken, the safe run, the watches and the alarms). The members
+    /// stay, but those working the silo lose their hands. The booked ore ledgers are not touched. What each member was
+    /// last sent is kept, so the next counting <see cref="Work"/> tells a member still here the fresh silo. The lists of
+    /// the last <see cref="Work"/> (<see cref="Finished"/>, <see cref="Disturbed"/>, <see cref="Taken"/> and the rest)
+    /// are left as they are on purpose: the host has logged and booked them before it forgets.
+    /// </summary>
+    public void ForgetSilo()
+    {
+        siloJob = null;
+        repairJob = null;
+        safelyOn = null;
+        safelyHand = 0;
+        safelyAsks.Clear();
+        lockBroke = false;
+        SiloLock = LockRepair.Whole;
+        SiloLockLowered = 0;
+        SiloOre = Gametest.Logic.Work.Silo.Ore;
+        carried.Clear();
+        siloTaken = false;
+        SiloTakeDidOver = false;
+        foreach (var member in members.Values)
+        {
+            member.AlarmUntil = 0;
+            member.SafelyWhy = default;
+            member.WorkingStep = null;
+            member.JobState = default;
+        }
+    }
+
     /// <summary>The ore the player took from the silo in this cell (<see cref="TakesOre"/>); 0 for none.</summary>
     /// <param name="playerId">The player.</param>
     /// <returns>The ore, 0 or more.</returns>
