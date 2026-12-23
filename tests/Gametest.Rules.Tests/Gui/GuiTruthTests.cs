@@ -1,3 +1,4 @@
+using System.Globalization;
 using Gametest.Logic;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
@@ -77,7 +78,7 @@ public class GuiTruthTests
         var countdown = Shown(new() { Countdown = LockCounts, Carried = full })[0];
         Assert.Equal((string.Empty, "Take out the breaching tool"), (countdown.Key, countdown.Title));
         Assert.Equal(["8 s", "cannot swap tools"], countdown.Facts);
-        Assert.EndsWith("Roll the wheel to quiet, and it stops.", countdown.Why, StringComparison.Ordinal);
+        Assert.Contains("Mouse wheel to quiet, and it stops.", countdown.Why, StringComparison.Ordinal);
     }
 
     // The way belongs to the one who works the step.
@@ -86,19 +87,29 @@ public class GuiTruthTests
     {
         var state = new GuiState { Countdown = LockCounts, Silo = Lock with { Pause = JobPause.OtherHand } };
         Assert.Equal("The lock counts down to an alarm. Warn the one who works.", Shown(state)[0].Why);
-        Assert.EndsWith("Roll the wheel to quiet, and it stops.", Shown(state with { Silo = Lock with { Working = true } })[0].Why, StringComparison.Ordinal);
+        Assert.Equal(
+            "The lock counts down to an alarm. Mouse wheel to quiet, and it stops. Let go of [E], and it waits.",
+            Shown(state with { Silo = Lock with { Working = true } })[0].Why);
     }
 
-    // I3: only a swap pauses the work and its countdown.
+    // Only a swap pauses the work and its countdown, and so does letting go of E: a countdown runs in the step's own time.
     [Fact]
-    public void OnlyASwapMakesTheCountdownAndTheWorkWait()
+    public void ASwapAndLettingGoMakeTheCountdownWait()
     {
+        var works = new GuiState { Countdown = LockCounts, Carried = [ToolInHand], Silo = Lock with { Working = true, SecondsDone = 17 } };
+        Assert.EndsWith("Let go of [E], and it waits.", Shown(works)[0].Why, StringComparison.Ordinal);
+        var rests = Shown(works with { Silo = Lock with { SecondsDone = 17 } })[0];
+        Assert.EndsWith("It waits until you work again.", rests.Why, StringComparison.Ordinal);
+        Assert.Equal("Freeze the Counter", rests.Title);
+        var packed = Shown(works with { Carried = [Tool] })[0];
+        Assert.StartsWith("Let go of [E], and it waits. Press [E], then [1].", packed.Why, StringComparison.Ordinal);
+
         var swap = new GuiState { Countdown = LockCounts, Carried = [TorchInHand, Tool], Coming = new(ThingKind.Tool, 3) { Swaps = true } };
-        Assert.Equal("The lock counts down to an alarm, but waits while you swap. Then press 1.", Shown(swap)[0].Why);
+        Assert.Equal("The lock counts down to an alarm. It waits while you swap. Then press [1].", Shown(swap)[0].Why);
         Assert.Equal(["8 s", "done in 3 s"], Shown(swap)[0].Facts);
         var single = new GuiState { Countdown = LockCounts, Carried = [Tool], Coming = new(ThingKind.Tool, 3) };
-        Assert.Equal("The lock counts down to an alarm, and does not wait. Then press 1.", Shown(single)[0].Why);
-        Assert.Equal("Work waits until then.", Shown(swap with { Countdown = null })[0].Why);
+        Assert.Equal("The lock counts down to an alarm. Let go of [E], and it waits. Then press [1].", Shown(single)[0].Why);
+        Assert.Equal("Work waits meanwhile.", Shown(swap with { Countdown = null })[0].Why);
         Assert.Equal("You can go on meanwhile.", Shown(single with { Countdown = null })[0].Why);
         Assert.Equal("Bypass the lock", Shown(single with { Countdown = null, Silo = Lock with { Working = true } })[0].Title);
         Assert.Equal("Taking out the breaching tool", Shown(swap with { Countdown = null, Silo = Lock })[0].Title);
@@ -122,7 +133,7 @@ public class GuiTruthTests
     public void WhatHasBeenAnsweredOrHasGoneOffIsNotThreatenedAgain(DisturbancePhase phase)
     {
         var ahead = Shown(new() { Silo = Lock })[0];
-        Assert.Contains("An alarm can start.", ahead.Why, StringComparison.Ordinal);
+        Assert.Contains("It has an alarm.", ahead.Why, StringComparison.Ordinal);
         Assert.Contains("no breaching tool", ahead.Facts);
         var settled = Shown(new() { Silo = Lock with { Phase = phase } })[0];
         Assert.DoesNotContain("alarm", settled.Why, StringComparison.Ordinal);
@@ -137,26 +148,83 @@ public class GuiTruthTests
     {
         var card = Shown(new() { Silo = Lock with { BegunByOther = true, SecondsDone = 9 } })[0];
         Assert.StartsWith("Someone else has begun it. If you take over, it restarts.", card.Why, StringComparison.Ordinal);
-        Assert.Equal("restarts", card.Facts[0]);
+        Assert.Equal(["restarts", "30 s"], card.Facts.Take(2));
     }
 
-    // I6: a player notices by distance and pace alone; hills count for buoys.
+    // One is perceived by people as by buoys, and what the other player gets to see is decided by that (Cell.cs), not by
+    // the line "sees you": one who stands still in the open is perceived far beyond 10 m, and behind a hill is not.
     [Fact]
-    public void TheAdviceAgainstAPlayerIsWhatWorksAgainstAPlayer()
+    public void AHillIsWhatHelpsAgainstAPlayer()
     {
         Assert.Equal(
-            "Move away. Beyond 10 m you go unnoticed if you stand still.",
+            "Get away, and put a hill between you.",
             Shown(new() { Notice = new(NoticedBy.Player, 2, Channels.Light, GuiSide.Left) })[0].Why);
         Assert.Equal(
-            "Stand still. They notice walking 25 m away and running 80 m away.",
+            "Creep with [Ctrl], and put a hill between you.",
             Shown(new() { Notice = new(NoticedBy.Player, 2, Channels.Sound, GuiSide.Left), Silo = Lock with { Working = true } })[1].Why);
-        Assert.Equal(Perception.NotNoticed, Signature.Perceive(Movement.Still, Signature.CloseRangeCm + 1));
+        var still = FootSignature.Of(Pace.Still, GroundKind.Firm, 0);
+        const int FiftyMetres = 5000;
+        Assert.NotEqual(Channels.None, Perceiving.Perceives(still, FiftyMetres, clearLine: true));
+        Assert.Equal(Channels.None, Perceiving.Perceives(still, FiftyMetres, clearLine: false));
+        Assert.True(FootSignature.Of(Pace.Creep, GroundKind.Firm, 0).Sound < FootSignature.Of(Pace.Walk, GroundKind.Firm, 0).Sound);
+    }
+
+    [Fact]
+    public void WhatHelpsAgainstABuoyIsPaceAndAHill()
+    {
         Assert.Equal(
-            "Put a hill between you and the buoy.",
+            "A buoy is a guard post. Put a hill between you.",
             Shown(new() { Notice = new(NoticedBy.Buoy, 2, Channels.Heat, GuiSide.Left) })[0].Why);
         Assert.Equal(
-            "Slow down, or put a hill between you and the buoy.",
+            "A buoy is a listening post. Creep with [Ctrl], or get behind a hill.",
             Shown(new() { Notice = new(NoticedBy.Buoy, 2, Channels.Sound, GuiSide.Left) })[0].Why);
+    }
+
+    // How far a step is heard is told as people hear it, which is farther than any buoy, and by the rules' own answer.
+    [Fact]
+    public void TheReachToldIsWherePeopleStopNoticing()
+    {
+        foreach (var conditions in new[] { ChannelPercents.Neutral, Conditions.Of(true, Weather.Clear), Conditions.Of(false, Weather.Rain), Conditions.Of(true, Weather.Fog) })
+        {
+            foreach (var (step, i) in Silo.Steps.Select((s, i) => (s, i)))
+            {
+                foreach (var way in WorkWays.Shown)
+                {
+                    var facts = Shown(new() { Silo = new(i, way, 900), Conditions = conditions })[0].Facts;
+                    var told = int.Parse(facts.Single(f => f.EndsWith("m away", StringComparison.Ordinal)).Split(' ')[1], CultureInfo.InvariantCulture) * 100;
+                    var work = new ChannelStrengths(0, step.In(way).Sound, step.In(way).Vibration, 0);
+                    Assert.NotEqual(Channels.None, Perceiving.Perceives(work, told, true, conditions));
+                    Assert.Equal(Channels.None, Perceiving.Perceives(work, told + 101, true, conditions));
+                }
+            }
+        }
+
+        var lockFast = Shown(new() { Silo = Lock })[0].Facts;
+        Assert.Contains("heard 60 m away", lockFast);
+        Assert.Contains("heard 90 m away", Shown(new() { Silo = Lock, Conditions = Conditions.Of(true, Weather.Clear) })[0].Facts);
+    }
+
+    // Nothing the player does is louder than the alarm, so no other advice is given while it sounds.
+    [Fact]
+    public void WhileTheAlarmSoundsItIsTheAlarmThatGivesOneAway()
+    {
+        const string Why = "It gives you away, for up to 60 s. Get far away, or behind a hill.";
+        var alone = Assert.Single(Shown(new() { AlarmSounds = true }));
+        Assert.Equal((GuiKind.Notice, GuiPlace.Top, "The alarm sounds", Why), (alone.Kind, alone.Place, alone.Title, alone.Why));
+        var buoy = new GuiState { AlarmSounds = true, Notice = new(NoticedBy.Buoy, 1, Channels.Sound, GuiSide.Right) };
+        Assert.Equal("It is the alarm. " + Why, Assert.Single(Shown(buoy)).Why);
+        Assert.Equal("It is the alarm. " + Why, Shown(buoy with { Silo = Lock with { Working = true } })[1].Why);
+        Assert.Equal("Put a hill between you.", Shown(buoy with { Notice = buoy.Notice! with { By = Channels.Light } })[0].Why![24..]);
+    }
+
+    [Fact]
+    public void WorkIsHeldAndTheRestIsTapped()
+    {
+        Assert.True(Shown(new() { Silo = Lock })[0].Hold);
+        Assert.True(Shown(new() { Silo = Lock with { Working = true } })[0].Hold);
+        Assert.All(
+            new GuiState[] { new() { Silo = Lock, Carried = [Tool] }, new() { Thing = CellThings.Pack }, new() { Countdown = LockCounts, Carried = [ToolInHand] }, new() { Silo = Lock with { Pause = JobPause.OtherHand } } },
+            s => Assert.False(Shown(s)[0].Hold));
     }
 
     // I7: the four cases of the review, each after three times of something else about the same thing.
@@ -242,5 +310,5 @@ public class GuiTruthTests
 
     private static Learned Known(GuiState state) => Enumerable.Range(0, Learned.FirstTimes).Aggregate(
         Learned.Nothing,
-        (learned, _) => GuiNow.Of(state, learned, true).Where(i => i.Learns.Length > 0).Aggregate(learned, (l, i) => l.With(i.Learns)));
+        (learned, _) => GuiNow.Of(state, learned, true).Concat(GuiNow.Of(state, learned, false)).DistinctBy(i => i.Learns).Where(i => i.Learns.Length > 0).Aggregate(learned, (l, i) => l.With(i.Learns)));
 }

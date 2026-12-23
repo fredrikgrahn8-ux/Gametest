@@ -46,6 +46,9 @@ public enum GuiPlace
     /// <summary>Danger from behind.</summary>
     BottomEdge,
 
+    /// <summary>About the player and from no side: the top, in the middle.</summary>
+    Top,
+
     /// <summary>Beside the target.</summary>
     AtTarget,
 
@@ -59,12 +62,17 @@ public enum GuiPlace
 /// <param name="Key">The key that acts, or empty when no key does. A key is a mark and not a word.</param>
 /// <param name="Title">What it is, or empty.</param>
 /// <param name="Facts">Short facts in the order they are read. For <see cref="GuiKind.Dots"/> the keys of the filled places.</param>
-/// <param name="Why">The words for one who is new, or null.</param>
-/// <param name="Progress">How far it has come, 0 to 1, or null for no line.</param>
+/// <param name="Why">The words for one who is new, or null. A key in them stands in brackets: "Press [E]."</param>
+/// <param name="Progress">
+/// The line, 0 to 1, or null for none: how far the work has come, the time that is left of a countdown, or the lock.
+/// </param>
 public sealed record GuiItem(
     GuiKind Kind, GuiPlace Place, string Key, string Title, IReadOnlyList<string> Facts, string? Why, float? Progress)
 {
     private static readonly char[] Spaces = [' ', '\n'];
+
+    /// <summary>Whether the key is held and not tapped; it is said beside the key, and counts as a word.</summary>
+    public bool Hold { get; init; }
 
     /// <summary>
     /// What is learned by being shown this, as <see cref="Learned"/> counts it: the sentence that explains, with "#" for
@@ -81,10 +89,9 @@ public sealed record GuiItem(
     /// <summary>Whether it is an ability that can be used at once.</summary>
     public bool Ready { get; init; }
 
-    /// <summary>How many words are read, a number and its unit as two. The dots have none.</summary>
-    public int Words => Kind == GuiKind.Dots
-        ? 0
-        : Count(Title) + Facts.Sum(Count) + Count(Why ?? string.Empty);
+    /// <summary>How many words are read, a number and its unit as two. A key is a mark and not a word, and so is a dot.</summary>
+    public int Words => (Hold ? 1 : 0) + Count(Title) + (Kind == GuiKind.Dots ? 0 : Facts.Sum(Count)) + Count(Why ?? string.Empty);
 
-    private static int Count(string text) => text.Split(Spaces, StringSplitOptions.RemoveEmptyEntries).Length;
+    private static int Count(string text) =>
+        text.Split(Spaces, StringSplitOptions.RemoveEmptyEntries).Count(w => !w.StartsWith('['));
 }

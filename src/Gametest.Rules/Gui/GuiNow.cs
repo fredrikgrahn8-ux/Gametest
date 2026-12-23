@@ -53,6 +53,10 @@ public static partial class GuiNow
         {
             drafts.Add(OfNotice(state, notice));
         }
+        else if (state.AlarmSounds)
+        {
+            drafts.Add(new(new(GuiKind.Notice, GuiPlace.Top, string.Empty, GuiWords.AlarmSounds, [], GuiWords.AlarmWhy, null)));
+        }
 
         if (state.Target is { } target && !state.BagOpen)
         {
@@ -63,7 +67,7 @@ public static partial class GuiNow
         if (state.InHand.Count > 0 && (more || !state.BagOpen))
         {
             var wanted = countdown is null && (state.InHandChanged || state.Target is not null);
-            shown.AddRange(more || (wanted && Things(shown) < ThingsAtMost) ? OfRow(state.InHand, learned, more) : [OfDots(state.InHand)]);
+            shown.AddRange(more || (wanted && Things(shown) < ThingsAtMost) ? OfRow(state.InHand, learned, more) : [Told(new(OfDots(state.InHand)), learned, more, waits: countdown is not null)]);
         }
 
         // Orange is for one key: what is done here comes first, and an ability only against a target.
@@ -112,34 +116,38 @@ public static partial class GuiNow
         var tool = ToolAbilities.ToolOf(answer);
         var key = (ToolAbilities.Of(tool).ToList().IndexOf(answer) + 1).ToString(CultureInfo.InvariantCulture);
         var left = GuiWords.Seconds(countdown.SecondsLeft);
+        var whole = Disturbances.Of(Silo.Numbers).First(d => d.Kind == kind).CountdownSeconds;
+        var share = Math.Clamp((float)countdown.SecondsLeft / whole, 0f, 1f);
+        var run = state.Silo is { Pause: JobPause.OtherHand } ? CountdownRun.OtherWorks
+            : state.Silo is { Working: false } ? CountdownRun.Waits
+            : CountdownRun.YouWork;
         Draft Say(string press, string title, string why, params string[] facts) => new(new(
-            GuiKind.Countdown, GuiPlace.BottomMiddle, press, title, [left, .. facts], why, ProgressOf(state.Silo)));
+            GuiKind.Countdown, GuiPlace.BottomMiddle, press, title, [left, .. facts], why, share));
 
         var where = WhereIs(state, tool);
 
         // A tool on its way out of the hand can still be used; any other move keeps the hands from taking one out.
         if (where == ToolWhere.InHand)
         {
-            return Say(key, AbilityText.Name(answer), GuiWords.CountdownWhy(kind, key));
+            return Say(key, AbilityText.Name(answer), GuiWords.CountdownWhy(kind, key, run));
         }
 
         if (state.Coming is { } coming)
         {
             var then = where == ToolWhere.ComingToHand ? key : null;
             return Say(
-                string.Empty, GuiWords.Moving(coming), GuiWords.CountdownMovingWhy(kind, coming.Swaps, then), GuiWords.DoneIn(coming.SecondsLeft));
+                string.Empty, GuiWords.Moving(coming), GuiWords.CountdownMovingWhy(kind, coming.Swaps, then, run), GuiWords.DoneIn(coming.SecondsLeft));
         }
 
         if (where == ToolWhere.Packed && CanTakeOut(state, tool))
         {
-            return Say(DoKey, GuiWords.TakeOut(tool), GuiWords.CountdownPackedWhy(kind, DoKey, key), GuiWords.Takes(SecondsTo(state, GearPlace.Tool)));
+            return Say(DoKey, GuiWords.TakeOut(tool), GuiWords.CountdownPackedWhy(kind, DoKey, key, run), GuiWords.Takes(SecondsTo(state, GearPlace.Tool)));
         }
 
         // Without the answer only the quiet way ends it, and only the one who works the step can choose the way.
-        var others = state.Silo is { Pause: JobPause.OtherHand } or { BegunByOther: true };
-        var why = GuiWords.CountdownNoAnswerWhy(kind, others);
+        var why = GuiWords.CountdownNoAnswerWhy(kind, run);
         return where == ToolWhere.Packed
-            ? Say(string.Empty, GuiWords.TakeOut(tool), why, GuiWords.CannotSwap)
+            ? Say(string.Empty, GuiWords.TakeOut(tool), why, GuiWords.CannotSwapFull)
             : Say(string.Empty, GuiWords.NotPacked(tool), why);
     }
 
@@ -187,7 +195,7 @@ public static partial class GuiNow
         // A disturbance comes once in a step: settled, it is neither told of nor needs its tool.
         var settled = silo.Phase is DisturbancePhase.Answered or DisturbancePhase.WentOff;
         var happens = settled ? DisturbanceKind.None : Disturbances.ForSilo(silo.StepsDone, silo.Way)?.Kind ?? DisturbanceKind.None;
-        string? lacks = null;
+        (string Known, string Full)? lacks = null;
         if (happens != DisturbanceKind.None)
         {
             var tool = ToolAbilities.ToolOf(DisturbanceText.Answer(happens, Silo.Numbers));
@@ -198,7 +206,9 @@ public static partial class GuiNow
                 return Card(DoKey, GuiWords.TakeOut(tool), [GuiWords.Takes(SecondsTo(state, GearPlace.Tool))], GuiWords.TakeOutWhy(happens));
             }
 
-            lacks = takesOut ? GuiWords.CannotSwap : where == ToolWhere.NotPacked ? GuiWords.No(tool) : null;
+            lacks = takesOut ? (GuiWords.CannotSwap, GuiWords.CannotSwapFull)
+                : where == ToolWhere.NotPacked ? (GuiWords.Without(tool), GuiWords.No(tool))
+                : null;
         }
 
         if (GuiWords.Hindrance(silo.Pause) is { } hindrance)
@@ -206,32 +216,35 @@ public static partial class GuiNow
             return Card(string.Empty, title, [hindrance.Fact], hindrance.Why);
         }
 
-        // The known card has room for twelve words, so three facts give place to others: the way to "restarts", how far
-        // the step is felt to "needs two people", and the missing tool to a price. The last two are among the words of Alt.
+        // The facts in the order they matter: how long, who notices, what it costs or lacks, and the way last. The known
+        // card has room for twelve words, so it has them short, and a price takes the place of a missing tool, which then
+        // stands among the words of Alt.
         var work = step.In(silo.Way);
+        var ore = step.OreLost(silo.Way);
+        (string Known, string Full)? price = ore > 0 ? (GuiWords.LosesOre(ore), GuiWords.LosesOreFull(ore))
+            : silo.BreaksLock ? (GuiWords.BreaksLock, GuiWords.BreaksLockFull)
+            : null;
         var waitsForTwo = silo is { NeedsTwo: true, Working: false };
-        var price = step.OreLost(silo.Way) is > 0 and var ore ? GuiWords.LosesOre(ore) : silo.BreaksLock ? GuiWords.BreaksLock : null;
-        var lacksFact = price is null ? lacks : null;
-        var lacksWhy = price is null ? null : lacks;
-        var first = silo.BegunByOther ? GuiWords.Restarts : WorkWays.Name(silo.Way);
+        var costs = price ?? lacks;
+        var lacksWhy = price is null ? null : lacks?.Full;
         var seconds = GuiWords.Seconds(silo.BegunByOther ? work.Seconds : work.Seconds - silo.SecondsDone);
-        var felt = GuiWords.Felt(work);
         var two = waitsForTwo ? GuiWords.NeedsTwo : null;
-
-        // The whole sentence about being heard, unless the card has more than one thing more to say.
-        var heard = lacks is null && felt is null ? GuiWords.HeardInWords(work) : GuiWords.HeardAway(work);
+        var restarts = silo.BegunByOther ? GuiWords.Restarts : null;
         var why = silo.Working ? GuiWords.WorkingWhy(lacksWhy)
             : waitsForTwo ? GuiWords.NeedsTwoWhy(silo.Way)
             : silo.BegunByOther ? GuiWords.RestartsWhy(lacksWhy)
-            : GuiWords.StepWhy(silo.StepsDone, silo.Way, happens, lacksWhy);
-        return Card(
+            : GuiWords.StepWhy(silo.StepsDone, silo.Way, happens, silo.BreaksLock, lacksWhy);
+        var card = Card(
             DoKey,
             title,
-            Said(first, seconds, GuiWords.Heard(work), two ?? felt, price, lacksFact),
+            Said(restarts, seconds, GuiWords.Noticed(work, state.Conditions), costs?.Known, two, restarts is null ? WorkWays.Name(silo.Way) : null),
             why,
-            ProgressOf(silo)) with
+            ProgressOf(silo));
+        return card with
         {
-            LongFacts = Said(first, seconds, heard, GuiWords.FeltInWords(work), two, price, lacksFact),
+            Item = card.Item with { Hold = true },
+            LongFacts = Said(
+                restarts, seconds, GuiWords.NoticedFull(work, state.Conditions), costs?.Full, two, restarts is null ? GuiWords.WayFull(silo.Way) : null),
         };
     }
 
@@ -247,7 +260,7 @@ public static partial class GuiNow
         string.Empty,
         GuiWords.Notices(notice),
         [],
-        GuiWords.NoticesWhy(notice, state.Silo is { Working: true } silo ? silo.Way : null),
+        GuiWords.NoticesWhy(notice, state.Silo is { Working: true } silo ? silo.Way : null, state.AlarmSounds),
         null));
 
     private static Draft OfTarget(Target target)
@@ -291,7 +304,7 @@ public static partial class GuiNow
         "Alt",
         string.Empty,
         [.. Enumerable.Range(1, abilities.Count).Select(n => n.ToString(CultureInfo.InvariantCulture))],
-        null,
+        GuiWords.DotsWhy,
         null)
     {
         HasMore = true,
@@ -330,7 +343,7 @@ public static partial class GuiNow
         var hand = GearPlaces.GroupOf(place) == GearGroup.Hands;
         return state.Coming is not null ? (string.Empty, GuiWords.HandsBusy)
             : !hand && state.Carried.Any(c => c.Place == place) ? (string.Empty, GuiWords.WornAlready)
-            : hand && !CanTakeOut(state, kind) ? (string.Empty, GuiWords.CannotSwap)
+            : hand && !CanTakeOut(state, kind) ? (string.Empty, GuiWords.CannotSwapFull)
             : (DoKey, hand ? GuiWords.TakeInHand(SecondsTo(state, place)) : GuiWords.PutOn(SecondsTo(state, place)));
     }
 

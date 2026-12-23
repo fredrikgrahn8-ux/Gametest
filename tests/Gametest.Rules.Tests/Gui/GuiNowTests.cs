@@ -48,7 +48,10 @@ public class GuiNowTests
         var dots = Assert.Single(Shown(ToolInHand));
         Assert.Equal((GuiKind.Dots, GuiPlace.BottomRight, "Alt"), (dots.Kind, dots.Place, dots.Key));
         Assert.Equal(["1", "2"], dots.Facts);
-        Assert.Equal(0, dots.Words);
+        Assert.Equal("Hold [Alt] to see what you can do.", dots.Why);
+        Assert.Equal(7, dots.Words);
+        var known = Assert.Single(OnceKnown(ToolInHand));
+        Assert.Equal((null, true, 0), (known.Why, known.HasMore, known.Words));
         Assert.Equal(0, GuiNow.Things([dots]));
         Assert.Equal(8, GuiNow.AbilityPlaces);
     }
@@ -58,8 +61,8 @@ public class GuiNowTests
     {
         var card = Assert.Single(Shown(ToolInHand with { InHand = [], Silo = AtTheLock }));
         Assert.Equal((GuiKind.Card, GuiPlace.BottomMiddle, "E", "Bypass the lock"), (card.Kind, card.Place, card.Key, card.Title));
-        Assert.Equal(["fast", "30 s", "others can hear you 20 m away"], card.Facts);
-        Assert.Equal(["fast", "30 s", "heard 20 m"], OnceKnown(ToolInHand with { InHand = [], Silo = AtTheLock })[0].Facts);
+        Assert.Equal(["30 s", "heard 60 m away", "fast way"], card.Facts);
+        Assert.Equal(["30 s", "heard 60 m", "fast"], OnceKnown(ToolInHand with { InHand = [], Silo = AtTheLock })[0].Facts);
         Assert.NotNull(card.Why);
         Assert.Null(card.Progress);
     }
@@ -75,10 +78,9 @@ public class GuiNowTests
             Assert.Equal(work.Name, card.Title, ignoreCase: true);
             Assert.Contains(WorkWays.Name(way), card.Facts);
             Assert.Contains($"{work.Seconds} s", card.Facts);
-            Assert.Contains($"heard {Sensing.ReachCm(work.Sound, 100) / 100} m", card.Facts);
-            Assert.Equal(work.Vibration > work.Sound, card.Facts.Contains($"felt {Sensing.ReachCm(work.Vibration, 100) / 100} m"));
+            Assert.Contains($"heard {Sensing.ReachCm(work.Sound, 300) / 100} m", card.Facts);
             var ore = Silo.Steps[step].OreLost(way);
-            Assert.Equal(ore > 0, card.Facts.Contains($"loses {ore} ore"));
+            Assert.Equal(ore > 0, card.Facts.Contains($"−{ore} ore"));
         }
     }
 
@@ -95,7 +97,7 @@ public class GuiNowTests
     public void AStepBegunBySomeoneElseSaysThatItStartsAgain()
     {
         var card = OnceKnown(new GuiState { Silo = new SiloHere(0, WorkWay.Fast, Silo.Ore) { SecondsDone = 10, BegunByOther = true } })[0];
-        Assert.Equal(["restarts", "40 s", "heard 150 m", "no cutting torch"], card.Facts);
+        Assert.Equal(["restarts", "40 s", "heard 450 m", "no torch"], card.Facts);
         Assert.Null(card.Progress);
     }
 
@@ -124,11 +126,11 @@ public class GuiNowTests
         var lift = new SiloHere(3, WorkWay.Fast, Silo.Ore) { NeedsTwo = true };
         var card = Shown(new GuiState { Silo = lift })[0];
         Assert.Equal(("E", "Lift aboard"), (card.Key, card.Title));
-        Assert.Equal(["fast", "20 s", "heard 60 m away", "shakes the ground 120 m", "needs two people"], card.Facts);
-        Assert.Equal(["fast", "20 s", "heard 60 m", "needs two people"], OnceKnown(new GuiState { Silo = lift })[0].Facts);
+        Assert.Equal(["20 s", "heard 180 m away", "needs two people", "fast way"], card.Facts);
+        Assert.Equal(["20 s", "heard 180 m", "needs two people", "fast"], OnceKnown(new GuiState { Silo = lift })[0].Facts);
         Assert.Contains("comrade", card.Why, StringComparison.Ordinal);
         Assert.Equal(
-            ["fast", "20 s", "heard 60 m", "felt 120 m"],
+            ["20 s", "heard 180 m", "fast"],
             OnceKnown(new GuiState { Silo = lift with { Working = true } })[0].Facts);
     }
 
@@ -137,13 +139,13 @@ public class GuiNowTests
     {
         var breaks = AtTheLock with { BreaksLock = true };
         var card = OnceKnown(ToolInHand with { Silo = breaks })[0];
-        Assert.Equal(["fast", "30 s", "heard 20 m", "breaks the lock"], card.Facts);
+        Assert.Equal(["30 s", "heard 60 m", "breaks it", "fast"], card.Facts);
 
         // The price and the missing tool have no room together on the known card: the tool is among the words of Alt.
         var state = new GuiState { Silo = breaks };
         var noTool = Shown(state)[0];
         Assert.Equal(card.Facts, OnceKnown(state)[0].Facts);
-        Assert.StartsWith("No breaching tool.", noTool.Why, StringComparison.Ordinal);
+        Assert.StartsWith("No breaching tool for its alarm.", noTool.Why, StringComparison.Ordinal);
         Assert.True(GuiNow.Of(state, Known(state), false)[0].HasMore);
         Assert.StartsWith("No breaching tool.", Shown(new GuiState { Silo = breaks with { Working = true } })[0].Why, StringComparison.Ordinal);
         Assert.StartsWith("No breaching tool.", Shown(new GuiState { Silo = breaks with { BegunByOther = true } })[0].Why, StringComparison.Ordinal);
@@ -191,10 +193,14 @@ public class GuiNowTests
             Carried = [new(RecipeOf(tool), GearPlace.Tool)],
         };
         var item = Assert.Single(Shown(state));
-        Assert.StartsWith("Press 1 now to", item.Why, StringComparison.Ordinal);
+        Assert.StartsWith("Press [1] to", item.Why, StringComparison.Ordinal);
         Assert.Equal((GuiKind.Countdown, GuiPlace.BottomMiddle, "1", answer), (item.Kind, item.Place, item.Key, item.Title));
         Assert.Equal(["8 s"], item.Facts);
+
+        // The line is the time that is left, and so it empties.
         Assert.NotNull(item.Progress);
+        Assert.Equal(0.8, item.Progress.Value, 3);
+        Assert.Equal(0.2, Shown(state with { Countdown = new(kind, 2) })[0].Progress!.Value, 3);
     }
 
     [Fact]
@@ -368,8 +374,8 @@ public class GuiNowTests
         var walking = Shown(new GuiState { Notice = BuoyHears })[0].Why;
         var fast = Shown(new GuiState { Notice = BuoyHears, Silo = AtTheLock with { Working = true } })[1].Why;
         var quiet = Shown(new GuiState { Notice = BuoyHears, Silo = AtTheLock with { Working = true, Way = WorkWay.Quiet } })[1].Why;
-        Assert.Contains("Slow down", walking, StringComparison.Ordinal);
-        Assert.Contains("slower is quieter", fast, StringComparison.Ordinal);
+        Assert.Contains("Creep", walking, StringComparison.Ordinal);
+        Assert.Contains("slower and quieter", fast, StringComparison.Ordinal);
         Assert.Contains("Let go", quiet, StringComparison.Ordinal);
     }
 
@@ -609,7 +615,7 @@ public class GuiNowTests
         var learned = Learned.Nothing;
         for (var time = 0; time < Limits.FirstTimes; time++)
         {
-            learned = GuiNow.Of(state, learned, true).Select(i => i.Learns).Where(k => k.Length > 0).Aggregate(learned, (l, k) => l.With(k));
+            learned = GuiNow.Of(state, learned, true).Concat(GuiNow.Of(state, learned, false)).DistinctBy(i => i.Learns).Select(i => i.Learns).Where(k => k.Length > 0).Aggregate(learned, (l, k) => l.With(k));
         }
 
         return learned;

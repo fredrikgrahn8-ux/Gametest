@@ -130,6 +130,14 @@ public class GuiTableTests
         yield return ("a player sees you", new() { Notice = new(NoticedBy.Player, 2, Channels.Light, GuiSide.Ahead) });
         yield return ("a player hears you", new() { Notice = new(NoticedBy.Player, 2, Channels.Sound, GuiSide.Right) });
 
+        yield return ("the alarm sounds", new() { AlarmSounds = true });
+        yield return ("the alarm sounds, and a buoy hears you", new() { AlarmSounds = true, Notice = new(NoticedBy.Buoy, 1, Channels.Sound, GuiSide.Right) });
+        yield return ("the alarm sounds, and a player hears you at work", new() { AlarmSounds = true, Notice = new(NoticedBy.Player, 2, Channels.Sound, GuiSide.Right), Silo = At(2, WorkWay.Fast) with { Working = true } });
+        yield return ("the casing at night", new() { Silo = At(0, WorkWay.Fast), Carried = [TorchInHand], Conditions = Conditions.Of(true, Weather.Clear) });
+        yield return ("the lift in rain", new() { Silo = At(3, WorkWay.Fast), Conditions = Conditions.Of(false, Weather.Rain) });
+        yield return ("the lock counts, with E let go", new() { Countdown = new(DisturbanceKind.LockCountdown, 8), Silo = At(1, WorkWay.Fast) with { SecondsDone = 17 }, Carried = [ToolInHand] });
+        yield return ("the lock counts, with E let go and the tool in the bag", new() { Countdown = new(DisturbanceKind.LockCountdown, 8), Silo = At(1, WorkWay.Fast) with { SecondsDone = 17 }, Carried = [Tool] });
+
         yield return ("the breaching tool at rest", new() { InHand = GuiWords.AbilitiesOf(ThingKind.Tool) });
         yield return ("the breaching tool just taken out", new() { InHand = GuiWords.AbilitiesOf(ThingKind.Tool), InHandChanged = true });
         yield return ("the cutting torch at rest", new() { InHand = GuiWords.AbilitiesOf(ThingKind.Torch) });
@@ -172,7 +180,7 @@ public class GuiTableTests
 
     private static string Line(GuiItem item)
     {
-        var key = item.Key.Length > 0 ? $"[{item.Key}] " : string.Empty;
+        var key = item.Key.Length > 0 ? $"{(item.Hold ? "hold " : string.Empty)}[{item.Key}] " : string.Empty;
         var says = string.Join(", ", ((string[])[item.Title, .. item.Facts]).Where(s => s.Length > 0));
         var line = item.Progress is { } p ? string.Create(CultureInfo.InvariantCulture, $" (line {Math.Round(p * 100)})") : string.Empty;
         return $"{item.Kind} {item.Place} {{{item.Words}}} {key}{says}{line}{(item.Why is null ? string.Empty : " // " + item.Why)}{(item.HasMore ? " (more)" : string.Empty)}";
@@ -180,5 +188,5 @@ public class GuiTableTests
 
     private static Learned Known(GuiState state) => Enumerable.Range(0, Learned.FirstTimes).Aggregate(
         Learned.Nothing,
-        (learned, _) => GuiNow.Of(state, learned, true).Where(i => i.Learns.Length > 0).Aggregate(learned, (l, i) => l.With(i.Learns)));
+        (learned, _) => GuiNow.Of(state, learned, true).Concat(GuiNow.Of(state, learned, false)).DistinctBy(i => i.Learns).Where(i => i.Learns.Length > 0).Aggregate(learned, (l, i) => l.With(i.Learns)));
 }

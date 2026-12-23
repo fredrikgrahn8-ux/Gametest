@@ -1,5 +1,6 @@
 using Gametest.Logic;
 using Gametest.Logic.Things;
+using Gametest.Logic.Work;
 using Gametest.Rules.Gui;
 
 namespace Gametest.Rules.Tests.Gui;
@@ -70,9 +71,15 @@ public class ShowingsTests
     }
 
     [Fact]
-    public void RestingMarksTeachNothing()
+    public void RestingMarksTeachWhatAltDoesAndNothingWhenTheyDoNotSayIt()
     {
-        var (showings, learned) = Showings.None.Next(Of(new() { InHand = GuiWords.Carbine(0, 0) }), Start, Learned.Nothing);
+        var rests = new GuiState { InHand = GuiWords.Carbine(0, 0) };
+        var (showings, learned) = Showings.None.Next(Of(rests), Start, Learned.Nothing);
+        (_, learned) = showings.Next([], Start + 5000, learned);
+        Assert.Equal("1 Hold [Alt] to see what you can do.\n", learned.ToText());
+
+        var counts = rests with { Countdown = new(DisturbanceKind.LockCountdown, 8) };
+        (showings, learned) = Showings.None.Next(Of(counts).Where(i => i.Kind == GuiKind.Dots).ToList(), Start, Learned.Nothing);
         (_, learned) = showings.Next([], Start + 5000, learned);
         Assert.Equal(string.Empty, learned.ToText());
     }

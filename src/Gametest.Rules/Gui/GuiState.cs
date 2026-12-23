@@ -35,6 +35,12 @@ public sealed record GuiState
     /// <summary>The countdown, or null.</summary>
     public Countdown? Countdown { get; init; }
 
+    /// <summary>Whether the player's own alarm sounds, set off at the lock.</summary>
+    public bool AlarmSounds { get; init; }
+
+    /// <summary>How the night and the weather change how far one is heard and felt.</summary>
+    public ChannelPercents Conditions { get; init; } = ChannelPercents.Neutral;
+
     /// <summary>Who notices the player, or null.</summary>
     public Notice? Notice { get; init; }
 
