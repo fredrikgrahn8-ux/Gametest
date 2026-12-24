@@ -109,7 +109,14 @@ void fragment() {
 	if (own.w > 0.1) {
 		// Pale lichen in rings where the weather comes from; dark moss low down in the lee.
 		float lichen = ramp(0.05, 0.14, 0.35 * fine.x + 0.3 * lump.y + 0.3 * weather - 0.13) * ramp(0.05, 0.3, over) * (1.0 - 0.75 * red);
+#ifdef LAND
+		// More of it than on the bench's own place, and in this world's colours.
+		vec4 spots = texture(chance, (flat_ + vec2(own.x * 11.0)) * 3.1) - 0.5;
+		lichen = ramp(0.02, 0.09, 0.5 * fine.x + 0.25 * lump.y + 0.5 * spots.z + 0.18 * weather - 0.08) * ramp(0.02, 0.16, over) * (1.0 - 0.4 * red);
+		tone = mix(tone, lichen_here(at.xz, own.x) * (1.0 + 0.9 * fine.y + 0.8 * spots.x), 0.74 * lichen);
+#else
 		tone = mix(tone, vec3(0.25, 0.26, 0.2) * (1.0 + 0.8 * fine.y), 0.5 * lichen);
+#endif
 		float moss = ramp(0.0, 0.2, 0.5 * lump.z + 0.4 * fine.w - 0.22 * weather + 0.16 * n.y - 0.5 * over) * (1.0 - 0.7 * red);
 		tone = mix(tone, vec3(0.115, 0.11, 0.05) * (1.0 + 0.9 * fine.x), 0.55 * moss);
 	}

@@ -12,7 +12,7 @@ namespace Gametest.Client;
 /// <summary>
 /// Pictures and times of the match's highland without a match: <c>--land-album=&lt;folder&gt; --land-list=&lt;file&gt;</c>. A line makes a picture: <c>name look time weather x,z heading</c>, the place in metres as the
 /// rules have it, and the heading in degrees from north towards east, as a compass has it. After that can come <c>pitch=</c>, <c>distance=</c> and <c>aside=</c> for the match's own camera behind the player, and <c>shoulder=right</c> or <c>left</c> for the one over it;
-/// <c>person=metres,metres</c> for another so far ahead and to the right; <c>silo=closed</c> or another state; <c>size=1920x1080</c>; <c>nobody</c>; <c>unnamed</c>, without the names over people; and <c>measure</c>, which prints what a frame takes.
+/// <c>person=metres,metres</c> for another so far ahead and to the right; <c>silo=closed</c> or another state; <c>size=1920x1080</c>; <c>nobody</c>; <c>unnamed</c>, without the names over people; <c>lit</c>, when the buoys have noticed someone; and <c>measure</c>, which prints what a frame takes.
 /// What the people do is said with <c>does=Cuts,0.4,1</c> (what, how much of it is done, and whether it goes on), <c>other=</c> the same for the other, <c>act=Stoop</c>, <c>speed=</c> and <c>then=</c> for the speed when the picture is taken, <c>turn=</c> in degrees a second, <c>load=</c>, <c>tool=Torch</c>, <c>creeps</c>, <c>ready</c>
 /// and <c>aims</c>; <c>crowd=12</c> stands so many round the place; <c>view=round,metres,height,at</c> looks at the own player from so many degrees round its front, so far off and so high up, at a point so high, with so wide a lens if a fifth number says it, and at the other with <c>other</c>; and <c>strip=seconds</c> makes eight
 /// pictures of so long a time, after <c>wait=</c> seconds.
@@ -152,6 +152,7 @@ internal sealed partial class LandAlbum : Node3D
         traces.ShowMarks(new TracesNear(turn, words.Contains("prints") ? Prints(words) : []), OnGround);
         border.Replace(words.Contains("border") ? [Line(words)] : [], 1990, (x, z) => ground.Drawn(x, ground.DrawnHeight((int)(x * 100), (int)(z * 100)) + 0.04f, z));
         crates.ShowThings(new ThingsNear(++turn, Given(words, "things") == "none" ? [] : Things(words)), OnGround);
+        buoys.Show(new You(100, 0, 0, words.Contains("lit") ? [.. Enumerable.Range(0, byte.MaxValue).Select(id => new SensorNotice((byte)id, 1))] : null));
         land.Hurry(now.Day, now.Weather);
         Do(words);
         for (var frame = 0; frame < FramesToSettle || !land.IsReady; frame++)

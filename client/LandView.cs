@@ -48,6 +48,7 @@ internal sealed partial class LandView : Node3D
     private LandPlants? plants;
     private LandAir? air;
     private LandThings? things;
+    private LandWreckage? wreckage;
     private (OutpostView? Outpost, bool IsKnown) told;
     private LandOutpost? outpost;
     private LandPeople? crowd;
@@ -154,11 +155,12 @@ internal sealed partial class LandView : Node3D
         crowd?.Dispose();
         things?.Dispose();
         air?.Dispose();
+        wreckage?.Dispose();
         plants?.Dispose();
         surface?.Dispose();
         light?.Dispose();
         maps?.Dispose();
-        (crowd, outpost, things, air, plants, surface, light, maps) = (null, null, null, null, null, null, null, null);
+        (crowd, outpost, things, air, wreckage, plants, surface, light, maps) = (null, null, null, null, null, null, null, null, null);
         read = [];
         prints?.Dispose();
         dress?.Dispose();
@@ -245,6 +247,7 @@ internal sealed partial class LandView : Node3D
         if (light is { IsOn: true })
         {
             light.Light(day, rulesWeather, delta);
+            surface!.LitFrom(light.ShinesFrom);
             plants!.ShowLow(light.Low);
             things?.ShowHour(light.Weather.Wet, light.Night);
             air!.Show(light.Weather, light.Haze, light.Misty);
@@ -411,6 +414,7 @@ internal sealed partial class LandView : Node3D
             maps.TellAll("land", new Vector3((float)land.Middle, (float)land.Middle, (float)land.Half));
             maps.TellAll("stead", new Vector2((float)LandWay.Silo.X, (float)LandWay.Silo.Z));
             maps.Take(work.Marks, work.Traces, work.Hills, land.Heights);
+            maps.TakeScars(work.Scars);
             if (work.Place is { } place)
             {
                 maps.TakePlace(new Vector2((float)place.Middle.X, (float)place.Middle.Z), place.Marks);
@@ -418,6 +422,8 @@ internal sealed partial class LandView : Node3D
 
             light = new LandLight(this, world, sun, camera, maps);
             surface = new LandSurface(this, ground, work, maps, Dress);
+            wreckage = new LandWreckage(this, work.Wrecks);
+            wreckage.Show(false);
             outpost = told.Outpost is null ? null : new LandOutpost(this, work, chance, told.Outpost);
             GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: the highland was worked out in {clock.Elapsed.TotalSeconds:0.0} s"));
             Renew();
@@ -477,6 +483,7 @@ internal sealed partial class LandView : Node3D
         IsShown = Look != LandLook.Old;
         plants?.Show(IsShown);
         surface.Show(IsShown);
+        wreckage!.Show(IsShown);
         light.Show(IsShown ? LandQuality.Of(Look) : null);
         outpost?.Show(IsShown ? LandQuality.Of(Look) : null);
         if (lying.Traces is not null)

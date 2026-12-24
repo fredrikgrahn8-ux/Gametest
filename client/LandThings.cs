@@ -38,7 +38,10 @@ internal sealed class LandThings : IDisposable
     private readonly float sunk;
     private readonly Dictionary<CrateRecipe, ThingSurfaces?> forms = [];
     private readonly Dictionary<MeshInstance3D, (CrateRecipe Recipe, int Id, Node3D Node)> dressed = [];
-    private readonly Dictionary<MeshInstance3D, OmniLight3D> lamps = [];
+    private readonly Dictionary<MeshInstance3D, (SpotLight3D Light, MeshInstance3D Glass)> lamps = [];
+    private readonly ArrayMesh glassForm = MeshAdapter.ToArrayMesh(BuoyForm.Glass());
+    private readonly ShaderMaterial litGlass = NewGlass(true);
+    private readonly ShaderMaterial darkGlass = NewGlass(false);
     private ThingSurfaces? buoy;
     private (SiloState State, Node3D Node, ThingSurfaces Surfaces, OutpostSight Sight)? shown;
     private SiloState? asked;
@@ -150,16 +153,18 @@ internal sealed class LandThings : IDisposable
             one.Node.Free();
         }
 
-        foreach (var (_, post, _) in buoys.Posts)
+        foreach (var (root, post, _) in buoys.Posts)
         {
             post.Layers = Seen;
+            root.GetNode<MeshInstance3D>("Top").Layers = Seen;
             post.GetNodeOrNull("Form")?.Free();
         }
 
         // A post that is gone took its lamp with it.
-        foreach (var lamp in lamps.Values.Where(l => GodotObject.IsInstanceValid(l)))
+        foreach (var (light, glass) in lamps.Values.Where(l => GodotObject.IsInstanceValid(l.Light)))
         {
-            lamp.Free();
+            light.Free();
+            glass.Free();
         }
 
         node.Free();
@@ -169,7 +174,7 @@ internal sealed class LandThings : IDisposable
             made?.Dispose();
         }
 
-        foreach (var made in new IDisposable[] { bankForm, debrisForm, metal, soot, chance })
+        foreach (var made in new IDisposable[] { bankForm, debrisForm, metal, soot, chance, glassForm, litGlass, darkGlass })
         {
             made.Dispose();
         }
@@ -214,6 +219,13 @@ internal sealed class LandThings : IDisposable
         dressed[box] = (recipe, id, one);
     }
 
+    private static ShaderMaterial NewGlass(bool isLit)
+    {
+        var glass = new ShaderMaterial { Shader = WornSurfaces.ShaderAt("res://materials/land_lamp.gdshader") };
+        glass.SetShaderParameter("lit", isLit);
+        return glass;
+    }
+
     private static float Turn(int id) => TurnsMost * (float)(((id * 0.6180339887) % 1 * 2) - 1);
 
     private void DressBuoy(Node3D root, MeshInstance3D post, bool isLit)
@@ -229,12 +241,21 @@ internal sealed class LandThings : IDisposable
             var form = new Node3D { Name = "Form", Position = -post.Position };
             buoy.AddTo(form, new Wear(Condition, 5), surface.Gathered);
             post.AddChild(form);
-            var lamp = new OmniLight3D { Name = "Glow", LightColor = Color.FromHtml("#ff8a00"), LightEnergy = 1.4f, OmniRange = 7, Position = new Vector3(0, (BuoyForm.PostMm + 260) / 1000f, 0), Visible = false };
-            root.AddChild(lamp);
-            lamps[post] = lamp;
+            // The match's ball of colour is a lamp here: glass under a hood, whose light falls round the foot of the mast and nowhere else.
+            root.GetNode<MeshInstance3D>("Top").Layers = Hidden;
+            var glass = new MeshInstance3D { Name = "Glass", Mesh = glassForm, MaterialOverride = darkGlass, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            root.AddChild(glass);
+            var light = new SpotLight3D
+            {
+                Name = "Light", LightColor = Color.FromHtml("#ff8a00"), LightEnergy = 2.4f, SpotRange = 5.5f, SpotAngle = 66, SpotAngleAttenuation = 0.8f, SpotAttenuation = 1.1f,
+                Position = new Vector3(0, BuoyForm.PostMm / 1000f, 0), RotationDegrees = new Vector3(-90, 0, 0), Visible = false,
+            };
+            root.AddChild(light);
+            lamps[post] = (light, glass);
         }
 
-        lamps[post].Visible = isLit;
+        lamps[post].Light.Visible = isLit;
+        lamps[post].Glass.MaterialOverride = isLit ? litGlass : darkGlass;
     }
 
     /// <summary>The form of a crate or a tool, or null while it is worked out.</summary>

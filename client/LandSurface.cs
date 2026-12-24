@@ -84,6 +84,7 @@ internal sealed class LandSurface : IDisposable
         var tells = ground.Dress(on ? dress : null);
         if (!on || tells is null)
         {
+            ground.Cast(true);
             return;
         }
 
@@ -96,6 +97,10 @@ internal sealed class LandSurface : IDisposable
         Tell("standing", shades);
         silo = null;
     }
+
+    /// <summary>The ground is drawn into the shadow map only when the light stands lower than its slopes are steep: else no part of it can shade another.</summary>
+    /// <param name="degrees">How high the light stands.</param>
+    public void LitFrom(float degrees) => ground.Cast(told is null || degrees < LandGround.SteepDegrees);
 
     /// <summary>What stands on the ground now and keeps the sky's light from it, besides the silo.</summary>
     /// <param name="others">Those who stand there; when they are more than the shader has room for it is told of the nearest.</param>

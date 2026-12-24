@@ -132,13 +132,17 @@ void fragment() {
 	// What has happened here. The wheels have pressed the ground down: its border leans, by how fast that changes over a pixel.
 	// All that is asked of the neighbouring pixels is asked before any branch: within one a graphics card may answer with anything.
 	vec2 by = at.xz - stead;
-	vec4 mark = textureLod(marks, by / (2.0 * MARKS_METRES) + 0.5, 0.0) * marked * stead_there;
-	mark.g *= burnt_here;
+	vec4 mark = vec4(0.0);
 	// Beyond the map nothing has happened: else its outermost points would be drawn out to the horizon.
-	mark *= step(max(abs(by.x), abs(by.y)), MARKS_METRES - 0.2);
+	if (max(abs(by.x), abs(by.y)) < MARKS_METRES - 0.2) {
+		mark = textureLod(marks, by / (2.0 * MARKS_METRES) + 0.5, 0.0) * marked * stead_there;
+		mark.g *= burnt_here;
+	}
 #ifdef LAND
 	vec2 from_place = at.xz - place_at.xy;
-	mark = max(mark, textureLod(place_marks, from_place / (2.0 * MARKS_METRES) + 0.5, 0.0) * marked * place_at.z * step(max(abs(from_place.x), abs(from_place.y)), MARKS_METRES - 0.2));
+	if (max(abs(from_place.x), abs(from_place.y)) < MARKS_METRES - 0.2) {
+		mark = max(mark, textureLod(place_marks, from_place / (2.0 * MARKS_METRES) + 0.5, 0.0) * marked * place_at.z);
+	}
 #endif
 	vec3 right = dFdx(at);
 	vec3 down = dFdy(at);
@@ -149,11 +153,20 @@ void fragment() {
 	float beyond = step(MARKS_METRES - 0.2, max(abs(by.x), abs(by.y))) * marked * (1.0 - only_earth);
 #endif
 	mark.r += beyond * way_worn(at.xz, min(length(right) + length(down), 3.0)) * (0.3 + 0.8 * broad.y);
+#ifdef LAND
+	vec4 scar = texture(scars, land_at(at.xz)) * (1.0 - only_earth);
+#endif
 	vec3 pressed = vec3(0.0);
 	if (mark.r > 0.01 && only_earth < 0.5) {
 		float area = right.x * down.z - right.z * down.x;
 		pressed = 0.075 * clamp(vec3(slopes.x * down.z - slopes.y * right.z, 0.0, slopes.y * right.x - slopes.x * down.x) / (abs(area) + 1e-6) * sign(area), vec3(-5.0), vec3(5.0));
 	}
+#ifdef LAND
+	// LandHappened has the same: grass has not come back there.
+	mark.r = max(mark.r, max(0.95 * scar.r, 0.7 * scar.g));
+	vec2 combs = combs_here(at.xz) * (1.0 - only_earth) * (1.0 - ramp(0.1, 0.5, mark.r));
+	mark.r = max(mark.r, max(0.8 * combs.y, 0.3 * combs.x));
+#endif
 	float worn = mark.r + 0.35 * lump.z * step(0.02, mark.r);
 	float trodden = 0.0;
 	if (max(abs(by.x), abs(by.y)) < TRACES_METRES && only_earth < 0.5) {
@@ -200,7 +213,10 @@ void fragment() {
 		vec4 other = textureGrad(colours, there.where, there.right, there.down);
 		// Where they weigh the same both are seen, each as high as it is; so that nothing jumps where they change places.
 		share = ramp(-goes_over, goes_over, (other.a - colour.a) * 0.5 - ahead);
-		form = mix(form, textureGrad(forms, there.where, there.right, there.down), share);
+		// Farther off than this its bumps are smaller than a pixel.
+		if (share > 0.0 && from_here < 60.0) {
+			form = mix(form, textureGrad(forms, there.where, there.right, there.down), share * (1.0 - ramp(40.0, 60.0, from_here)));
+		}
 		colour = mix(colour, other, share);
 		bumps = mix(bumps, second.w, share);
 	}
@@ -212,6 +228,17 @@ void fragment() {
 		// So far away a stone is less than a pixel. The mountains get their crags from the granite's bumps instead, as large as crags are.
 		float far_ = ramp(350.0, 900.0, from_here);
 		vec4 crags = textureGrad(forms, vec3(at.xz / 410.0, GRANITE), right.xz / 410.0, down.xz / 410.0) * 0.5 + textureGrad(forms, vec3(at.zx / 1130.0, GRANITE), right.zx / 1130.0, down.zx / 1130.0) * 0.5;
+#ifdef LAND
+		// On a steep side that would be drawn out into upright streaks: there they are laid against the side itself.
+		float upright_ = ramp(0.1, 0.26, 1.0 - facing.y);
+		if (upright_ > 0.0) {
+			bool east = abs(facing.x) > abs(facing.z);
+			vec2 on = east ? at.zy : at.xy;
+			vec2 on_right = east ? right.zy : right.xy;
+			vec2 on_down = east ? down.zy : down.xy;
+			crags = mix(crags, textureGrad(forms, vec3(on / 370.0, GRANITE), on_right / 370.0, on_down / 370.0) * 0.55 + textureGrad(forms, vec3(on.yx / 940.0, GRANITE), on_right.yx / 940.0, on_down.yx / 940.0) * 0.45, upright_);
+		}
+#endif
 		form = mix(form, vec4(crags.rg, 0.95, crags.a), far_);
 		bumps = mix(bumps, 3.2 * ramp(0.02, 0.2, steep) + 0.6, far_);
 	}
@@ -219,7 +246,8 @@ void fragment() {
 	// Dust and lichen of the steppe's own colour lie on all of it, and from afar it is one land and not patches.
 	float stony = 1.0 - ramp(0.4, 0.6, abs(mix(first.y, max(second.y, 0.0), share) - 3.0));
 	colour.rgb = mix(colour.rgb, dot(colour.rgb, vec3(0.4, 0.45, 0.15)) * vec3(1.13, 0.98, 0.76), 0.55 * stony) * (1.0 - 0.1 * stony);
-	colour.rgb = mix(colour.rgb, vec3(0.165, 0.138, 0.083), 0.42 * ramp(25.0, 160.0, from_here));
+	colour.rgb = mix(colour.rgb, vec3(0.165, 0.138, 0.083), 0.3 * ramp(25.0, 160.0, from_here));
+	colour.rgb = mix(colour.rgb, grown_here(colour.rgb), mix(step(first.y, 1.5), step(second.y, 1.5), share) * (1.0 - only_earth));
 	ALBEDO = colour.rgb * (0.7 + 0.6 * broad.z) * (1.0 + 0.45 * lump.w);
 	// The red rock is dusty, and what has come down from it is dust and gravel of its own colour among the grey.
 	float reddish = max(mix(step(4.5, first.y), step(4.5, second.y), share), 0.8 * scree * mix(step(1.5, first.y), step(1.5, second.y), share));
@@ -232,9 +260,56 @@ void fragment() {
 		vec2 laid_by = vec2(dot(at.xz, WIND) / 83.0, dot(at.xz, vec2(-WIND.y, WIND.x)) / 9.0) / mix(1.0, 13.0, large);
 		float seen = mix(1.0 - ramp(120.0, 280.0, from_here), ramp(280.0, 600.0, from_here) * (1.0 - ramp(1100.0, 2600.0, from_here)) * 0.7, large);
 		float streak = textureLod(chance, laid_by, mix(clamp(log2(from_here * 0.012), 0.0, 5.0), clamp(log2(from_here * 0.004) + 1.0, 1.0, 5.0), large)).y - 0.5;
-		ALBEDO *= 1.0 + grassy * (0.75 * seen * streak + 0.5 * (1.0 - ramp(150.0, 450.0, from_here)) * (gust_over(at.xz) - 0.6));
+		float gusty = from_here < 450.0 ? 0.5 * (1.0 - ramp(150.0, 450.0, from_here)) * (gust_over(at.xz) - 0.6) : 0.0;
+		ALBEDO *= 1.0 + grassy * (0.45 * seen * streak + gusty);
 	}
+#ifdef LAND
+	float glassy = 0.0;
+	{
+		float by_eye = 1.0 - ramp(20.0, 70.0, from_here);
+		// The rim: rock that the blow has broken and bleached, the paler the more of it there is.
+		float pale = ramp(0.2, 0.5, scar.r + 0.6 * fine.x + 0.35 * lump.y);
+		ALBEDO = mix(ALBEDO, dot(colour.rgb, vec3(0.35, 0.45, 0.2)) * vec3(1.62, 1.52, 1.42) + vec3(0.045, 0.04, 0.037), 0.82 * pale);
+		// The glass: black, with a green edge, in splashes and beads. From afar it is a dark dust among the pale.
+		if (scar.g > 0.02) {
+			vec4 beads = textureLod(chance, mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * at.xz * 0.27, clamp(log2(from_here * 0.024), 0.0, 5.0)) - 0.5;
+			glassy = ramp(0.0, 0.1, 0.55 * scar.g + 0.4 * fine.z + 0.9 * beads.y + 0.4 * lump.z + 0.5 * (colour.a - 0.5) - 0.6) * ramp(0.02, 0.2, scar.g);
+			ALBEDO = mix(ALBEDO, mix(vec3(0.011, 0.012, 0.012), vec3(0.028, 0.035, 0.031), ramp(0.1, 0.5, colour.a + beads.x)), glassy * mix(0.55, 0.94, by_eye));
+		}
+		// Rows of wind combs: dark with what falls from them, and behind each the dust that they let go, pale and level.
+		float rocky = mix(step(3.5, first.y), step(3.5, second.y), share);
+		// Far off a row is narrower than a pixel is long, and is only a darker land.
+		combs *= mix(0.3, 1.0, 1.0 - ramp(150.0, 420.0, from_here));
+		float strewn = 0.5 + 0.9 * (colour.a - 0.5) + 0.8 * fine.z;
+		ALBEDO = mix(ALBEDO, vec3(0.05, 0.03, 0.037) * (0.6 + 0.9 * colour.a), 0.85 * (1.0 - rocky) * mix(combs.x, ramp(0.25, 0.75, combs.x * (0.65 + strewn)), 1.0 - ramp(100.0, 300.0, from_here)));
+		ALBEDO = mix(ALBEDO, dot(colour.rgb, vec3(0.4, 0.45, 0.15)) * vec3(1.3, 1.12, 0.88) + vec3(0.05, 0.042, 0.03), 0.75 * (1.0 - rocky) * mix(combs.y, ramp(0.2, 0.8, combs.y * (0.6 + strewn)), 1.0 - ramp(100.0, 300.0, from_here)));
+		// Beds in the wet: the moss is wine-dark there, and pale threads run through it.
+		float bed = scar.b * ramp(-0.25, 0.2, lump.w + 0.6 * fine.y + 0.7 * (scar.b - 0.5));
+		ALBEDO = mix(ALBEDO, dot(ALBEDO, vec3(0.4, 0.45, 0.15)) * vec3(1.16, 0.84, 0.8), 0.6 * bed);
+		if (bed > 0.02 && from_here < 18.0) {
+			float thread = abs(textureLod(chance, at.xz * 0.83 + 0.05 * fine.xy, 0.0).z - 0.5);
+			ALBEDO = mix(ALBEDO, vec3(0.2, 0.17, 0.15), 0.62 * bed * (1.0 - ramp(0.006, 0.02, thread)) * (1.0 - ramp(9.0, 18.0, from_here)));
+		}
+		// Veins: a dark core with a crust that has bloomed out of it, lilac and dull green.
+		float vein = scar.a + 0.55 * fine.w + 0.4 * fine.x;
+		vec3 bloom = mix(vec3(0.215, 0.165, 0.21), vec3(0.14, 0.19, 0.15), smoothstep(-0.06, 0.1, lump.x + 0.3 * fine.y));
+		ALBEDO = mix(ALBEDO, bloom * (0.75 + 0.6 * colour.a), 0.8 * ramp(0.3, 0.55, vein) * step(0.02, scar.a));
+		ALBEDO = mix(ALBEDO, vec3(0.05, 0.036, 0.042), 0.85 * ramp(0.72, 0.9, vein) * step(0.02, scar.a));
+		// Lichen on all that is stone: in round patches that have grown into each other, paler where they are growing.
+		float stone_ = ramp(2.5, 3.0, mix(first.y, max(second.y, 0.0), share));
+		if (stone_ > 0.0) {
+			vec4 spots = textureLod(chance, at.xz / 2.3 + 0.4, clamp(log2(from_here * 0.05), 0.0, 5.0)) - 0.5;
+			float grows = spots.x + 0.45 * fine.y + 0.35 * lump.w;
+			vec3 lichen = lichen_here(at.xz, 0.5 + spots.w) * (1.0 + 0.9 * fine.z);
+			ALBEDO = mix(ALBEDO, lichen * (1.0 + 0.45 * (1.0 - ramp(0.0, 0.05, abs(grows - 0.15)))), 0.78 * mix(1.0, 0.2, ramp(150.0, 800.0, from_here)) * stone_ * ramp(0.1, 0.17, grows) * (1.0 - glassy) * (1.0 - 0.6 * pale));
+		}
+	}
+#endif
 	// Trodden earth is packed: darker, and its lumps are pressed flat. Where a torch has been it is black, with grains of slag that shine a little.
+#ifdef LAND
+	// Nobody has trodden the craters, nor behind the combs.
+	worn *= 1.0 - max(max(scar.r, scar.g), max(combs.x, combs.y));
+#endif
 	ALBEDO *= 1.0 - 0.3 * clamp(max(worn, 1.3 * trodden), 0.0, 1.0);
 	bumps *= 1.0 - 0.45 * clamp(worn + trodden, 0.0, 1.0);
 	if (mark.g > 0.01) {
@@ -244,11 +319,24 @@ void fragment() {
 		float slag = ramp(0.62, 0.74, textureGrad(colours, vec3(at.zx * 1.55, 3.0), right.zx * 1.55, down.zx * 1.55).a + 0.25 * mark.g - 0.12) * ramp(0.1, 0.3, mark.g);
 		ALBEDO = mix(ALBEDO, mix(vec3(0.014, 0.0125, 0.011), vec3(0.05, 0.047, 0.046), slag), max(0.92 * black, slag));
 	}
+#ifdef LAND
+	// Crawlers have gone here for years: across each track lie the bars of their belts, pressed in, and half washed away again.
+	if (from_here < 26.0 && beyond > 0.0) {
+		float belt = way_worn(at.xz, 0.02) * ramp(0.02, 0.35, mark.r) * ramp(-0.2, 0.12, lump.y + 0.6 * fine.x) * (1.0 - ramp(10.0, 26.0, from_here));
+		float turns = at.x * 19.6 + 0.8 * fine.y;
+		ALBEDO *= 1.0 - 0.3 * belt * smoothstep(-0.2, 0.5, sin(turns));
+		pressed.x += 0.42 * belt * cos(turns);
+	}
+#endif
 	vec2 turned = (form.rg * 2.0 - 1.0) * bumps;
 	vec3 leans = facing + vec3(turned.x, 0.0, -turned.y) + pressed;
 	NORMAL = normalize((VIEW_MATRIX * vec4(leans, 0.0)).xyz);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.15;
+#ifdef LAND
+	ROUGHNESS = mix(1.0, 0.38, glassy);
+	SPECULAR = mix(0.15, 0.55, glassy);
+#endif
 	sun_seen = sun_over(at.xz);
 	float shade = form.a * mix(0.55, 1.0, traits.g) * (1.0 - clamp(mark.a, 0.0, 1.0));
 	// Where the turf ends at bare rock or gravel its edge is a little step, with shade in it.
@@ -274,4 +362,16 @@ void fragment() {
 #endif
 	AO = shade;
 	AO_LIGHT_AFFECT = 0.15;
+#ifdef LAND
+#ifdef TERRAIN
+#else
+	// Out here nobody is, and the haze need not hide anyone: it lies low, as haze does, thick in the valleys and at the mountains' feet, and what rises over it is seen for the rock that it is.
+	// Under a closed sky it is the match's own, or a mountain would stand out of the grey.
+	float far = length(VERTEX);
+	float over_it = clamp((at.y - 60.0) / 230.0, 0.0, 5.0);
+	float through = haze.a * far * mix((1.0 - exp(-over_it)) / max(over_it, 0.02) * 0.95 + 0.13, 1.0, closed_sky);
+	vec3 gone_ = normalize(at - CAMERA_POSITION_WORLD);
+	FOG = vec4(haze.rgb + haze_glows * pow(max(dot(gone_, to_sun), 0.0), 8.0), 1.0 - exp(-through));
+#endif
+#endif
 }

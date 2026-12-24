@@ -4,7 +4,7 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// The highland's sky and air, for the bench's place and for the match: high and cold, with thin cloud and the gas giant's ring; the light that the ground throws back; and haze that lies between one
+/// The highland's sky and air, for the bench's place and for the match: high and cold, with thin cloud and the ringed gas giant; the light that the ground throws back; and haze that lies between one
 /// ridge and the next. What hour it is comes from the rules (<see cref="DayLight"/>).
 /// </summary>
 internal sealed class HighlandSky : IDisposable
@@ -21,6 +21,9 @@ internal sealed class HighlandSky : IDisposable
 
     // The sky gives so much more into the shade when the sun is low: else a person there is hardly seen beside rock that is lit.
     private const float DuskFills = 0.35f;
+
+    // The haze by day: straw and a little green, for the air is thicker than Earth's and full of what the forests let go into it.
+    private static readonly Color DayHaze = new(0.68f, 0.745f, 0.7f);
 
     // And so far under the horizon it is night.
     private const float NightAt = -9;
@@ -39,8 +42,11 @@ internal sealed class HighlandSky : IDisposable
     {
         sky = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(SkyShader) };
         sky.SetShaderParameter("chance", maps.Chance);
-        sky.SetShaderParameter("giant", new Vector3(-0.5f, 0.27f, 0.82f).Normalized());
-        sky.SetShaderParameter("axis", new Vector3(0.45f, 0.8f, 0.36f).Normalized());
+        sky.SetShaderParameter("giant", Giant);
+        sky.SetShaderParameter("giant_size", RingedGiant.Size);
+        sky.SetShaderParameter("axis", new Vector3(RingedGiant.Axis.X, RingedGiant.Axis.Y, RingedGiant.Axis.Z));
+        sky.SetShaderParameter("sister", new Vector3(RingedGiant.SisterWay.X, RingedGiant.SisterWay.Y, RingedGiant.SisterWay.Z));
+        sky.SetShaderParameter("sister_size", RingedGiant.SisterSize);
         dome = new Sky { SkyMaterial = sky, RadianceSize = Sky.RadianceSizeEnum.Size128 };
         cloud = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(CloudShader) };
         cloud.SetShaderParameter("chance", maps.Chance);
@@ -57,6 +63,12 @@ internal sealed class HighlandSky : IDisposable
             SsaoRadius = 0.9f, SsaoIntensity = 1.7f, SsaoPower = 1.4f, SsaoDetail = 0.4f, SsaoLightAffect = 0.1f,
         };
     }
+
+    /// <summary>What the star's light is against the Sun's: it is a smaller and redder one, and Fjord World goes nearer to it. As a light's colour, for whoever lights the land under this sky.</summary>
+    public static Color Star { get; } = new(1f, 0.93f, 0.81f);
+
+    /// <summary>The way to the ringed giant.</summary>
+    public static Vector3 Giant { get; } = new(RingedGiant.Way.X, RingedGiant.Way.Y, RingedGiant.Way.Z);
 
     /// <summary>The sky, the haze and the light that they give; it is this one's.</summary>
     public Godot.Environment Air { get; }
@@ -91,7 +103,7 @@ internal sealed class HighlandSky : IDisposable
         Tell("low", low);
         Tell("night", night);
         Tell("bright", hour.BackgroundEnergy);
-        var shines = hour.SunEnergy * new Vector3(hour.Sun.Red, hour.Sun.Green, hour.Sun.Blue);
+        var shines = hour.SunEnergy * new Vector3(hour.Sun.Red * Star.R, hour.Sun.Green * Star.G, hour.Sun.Blue * Star.B);
         sky.SetShaderParameter("to_the_sun", toSun);
         cloud.SetShaderParameter("to_sun", toSun);
         Tell("sun_light", shines);
@@ -99,7 +111,7 @@ internal sealed class HighlandSky : IDisposable
         Air.TonemapExposure = Mathf.Lerp(Mathf.Lerp(DayExposure, DuskExposure, low), NightExposure, night);
         (Air.AmbientLightEnergy, Air.AmbientLightSkyContribution, Air.AmbientLightColor) = (hour.AmbientEnergy * (1 + (DuskFills * low * (1 - night))), hour.SkyShare, ambient);
         Air.FogLightEnergy = hour.FogEnergy * (1 - (0.24f * low));
-        Air.FogLightColor = new Color(0.6f, 0.69f, 0.8f).Lerp(new Color(0.78f, 0.66f, 0.58f), low * 0.7f).Lerp(new Color(0.3f, 0.38f, 0.55f), Math.Min(2.5f * night, 1));
+        Air.FogLightColor = DayHaze.Lerp(new Color(0.78f, 0.66f, 0.58f), low * 0.7f).Lerp(new Color(0.3f, 0.38f, 0.55f), Math.Min(2.5f * night, 1));
     }
 
     public void Dispose()

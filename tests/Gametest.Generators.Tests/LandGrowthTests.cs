@@ -27,7 +27,7 @@ public class LandGrowthTests
     public void NoGrassStandsHigherThanTheKnee()
     {
         var tufts = 0;
-        foreach (var (east, north) in Cells(HighlandGrass.CellMetres, 250))
+        foreach (var (east, north) in Cells(HighlandGrass.CellMetres, 280))
         {
             foreach (var isTall in new[] { false, true })
             {
@@ -149,15 +149,91 @@ public class LandGrowthTests
     public void WhatHasHappenedRoundAPlaceIsSeenThereAndNowhereElse()
     {
         var place = new LandPlace((-1850, 330), 10, (_, _) => 1, new Trodden());
-        var all = place.Among(new LandHappened(new HighlandMarks(Chance, HighlandYard.Match), Chance));
+        var land = new LandHappened(new HighlandMarks(Chance, HighlandYard.Match), Chance);
+        var all = place.Among(land);
         Assert.Equal(1, all.At(-1845, 330).Bare, 0.001);
-        Assert.Equal(0, all.At(-1855, 330).Bare, 0.001);
-        Assert.Equal(0, all.At(-1835, 330).Bare, 0.001);
+        Assert.Equal(land.At(-1855, 330), all.At(-1855, 330));
+        Assert.Equal(land.At(-1835, 330), all.At(-1835, 330));
         var bytes = place.Bytes()!;
         byte Shown(double x, double z) => bytes[4 * (((int)((z + 64) * 8) * HighlandMarks.Size) + (int)((x + 64) * 8))];
         Assert.Equal((255, 0, 0), (Shown(5, 0), Shown(-5, 0), Shown(15, 0)));
         Assert.Null((place with { Happened = null }).Bytes());
         Assert.Equal(all.At(LandWay.Silo.X + 3, LandWay.Silo.Z), new LandHappened(new HighlandMarks(Chance, HighlandYard.Match), Chance).At(LandWay.Silo.X + 3, LandWay.Silo.Z));
+    }
+
+    /// <summary>The rules know no cover but the ground, so what grows is lower than one who creeps; and it stands on the ground.</summary>
+    [Fact]
+    public void WhatGrowsWithoutLeavesIsLowAndStandsOnTheGround()
+    {
+        var growth = new LandGrowth(World, Cover, Chance, HighlandGround.TrialSeed, null, LandScarsTests.Scars);
+        var forms = Enumerable.Range(0, LandFungus.Sorts * LandFungus.FormsEach).Select(i => LandFungus.Build(i / LandFungus.FormsEach, i % LandFungus.FormsEach)).ToArray();
+        var (all, sorts) = (0, new HashSet<int>());
+        foreach (var (east, north) in Cells(LandGrowth.StoneCellMetres, 200))
+        {
+            foreach (var (sort, form, numbers) in growth.Fungi(east, north))
+            {
+                sorts.Add(sort);
+                for (var at = 0; at < numbers.Length; at += HighlandRockGroup.NumbersEach)
+                {
+                    all++;
+                    Assert.InRange(numbers[at + 15] * forms[(sort * LandFungus.FormsEach) + form].High, 0.005, LandGrowth.HighestMetres);
+                    Assert.Equal(World.Drawn(numbers[at + 3], numbers[at + 11]).Height, numbers[at + 7], 0.02);
+                    Assert.True(LandWay.Worn(numbers[at + 3], numbers[at + 11]) < 0.01);
+                }
+            }
+        }
+
+        Assert.Equal(LandFungus.Sorts, sorts.Count);
+        Assert.InRange(all, 2_000, 40_000);
+        Assert.Empty(Growth.Fungi(-10, 10));
+    }
+
+    /// <summary>They comb the wind, so they stand in rows across it, all turned the same way, and no higher than the knee.</summary>
+    [Fact]
+    public void WindCombsStandInRowsAcrossTheWind()
+    {
+        var growth = new LandGrowth(World, Cover, Chance, HighlandGround.TrialSeed);
+        var high = Enumerable.Range(0, LandFungus.FormsEach).Select(f => LandFungus.Comb(f).High).ToArray();
+        var all = 0;
+        foreach (var (east, north) in Cells(LandGrowth.StoneCellMetres, 700))
+        {
+            foreach (var (form, numbers) in growth.Combs(east, north))
+            {
+                for (var at = 0; at < numbers.Length; at += HighlandRockGroup.NumbersEach, all++)
+                {
+                    var size = numbers[at + 15];
+                    Assert.InRange(size * high[form], 0.1, LandGrowth.HighestMetres);
+                    Assert.InRange(((numbers[at + 2] * LandCombs.Wind.X) + (numbers[at + 10] * LandCombs.Wind.Z)) / size, 0.98, 1.001);
+                    Assert.True(LandCombs.At(Chance, numbers[at + 3], numbers[at + 11]).Row > 0.35);
+                    Assert.Equal(World.Drawn(numbers[at + 3], numbers[at + 11]).Height, numbers[at + 7], 0.02);
+                }
+            }
+        }
+
+        Assert.InRange(all, 1_000, 60_000);
+    }
+
+    /// <summary>From some way off they are leaves of a few triangles and not ribs.</summary>
+    [Fact]
+    public void AWindCombIsSimplerFromAfar() => Assert.True(LandFungus.Comb(0, true).Mesh.Indices.Length * 8 < LandFungus.Comb(0).Mesh.Indices.Length);
+
+    [Fact]
+    public void StiffStemsStandInPatchesAndNoHigherThanTheKnee()
+    {
+        var (cells, all) = (0, 0);
+        foreach (var (east, north) in Cells(HighlandGrass.CellMetres, 1500))
+        {
+            var cell = Growth.Wires(east, north, 0.5);
+            cells += cell is null ? 0 : 1;
+            for (var i = 0; i < (cell?.Count ?? 0); i++, all++)
+            {
+                Assert.InRange(cell!.Numbers[(i * HighlandTufts.NumbersEach) + 5], 0.1, LandGrowth.HighestMetres);
+            }
+        }
+
+        Assert.InRange(cells, 100, 700);
+        Assert.True(all > 1_500, $"{all}");
+        Assert.InRange(HighlandGrass.WireTuft().Mesh.Positions.Where((_, i) => i % 3 == 1).Max(), 0.6f, 1f);
     }
 
     [Fact]

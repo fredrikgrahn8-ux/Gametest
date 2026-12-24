@@ -43,8 +43,8 @@ Weathered weather_on(Weathered dry, vec3 at_, float from_here, vec3 facing, vec3
 	float wetness = max(wet, shore);
 	if (wetness > 0.01) {
 		now.tone *= mix(1.0, 0.52, wetness);
-		now.rough = mix(1.0, 0.5 + 0.25 * fine.y, wetness);
-		now.shine = mix(now.shine, 0.45, wetness);
+		now.rough = min(now.rough, mix(1.0, 0.5 + 0.25 * fine.y, wetness));
+		now.shine = max(now.shine, mix(now.shine, 0.45, wetness));
 		// It gathers where it is level and low, first of all in the wheel tracks, and stones stand up out of it.
 		float level = wet * (0.3 * of.x + 0.55 * lump.y + 0.3 * smoothstep(0.55, 0.95, of.z) - 0.02 - 14.0 * (1.0 - facing.y));
 		float water = ramp(0.0, 0.07, level - 0.34 * of.y) * (1.0 - ramp(90.0, 260.0, from_here));

@@ -16,6 +16,7 @@ internal sealed class PlaceMaps : IDisposable
     private ImageTexture? marks;
     private ImageTexture? traces;
     private ImageTexture? placeMarks;
+    private ImageTexture? scars;
     private ImageTexture? high;
     private (Vector2 Gone, float Take, float Here) clouds = (Vector2.Zero, 0, 1);
     private HighlandShade? hills;
@@ -72,6 +73,16 @@ internal sealed class PlaceMaps : IDisposable
 
         hills = ground;
         _ = Follow();
+    }
+
+    /// <summary>The craters of the match's ground and what else is of its own past.</summary>
+    /// <param name="all">As <see cref="LandScars"/>' bytes.</param>
+    public void TakeScars(byte[] all)
+    {
+        using var image = Image.CreateFromData(LandScars.Size, LandScars.Size, false, Image.Format.Rgba8, all);
+        image.GenerateMipmaps();
+        scars = ImageTexture.CreateFromImage(image);
+        TellAll("scars", scars);
     }
 
     /// <summary>What has happened round something that is built on the match's ground besides the silo.</summary>
@@ -157,6 +168,7 @@ internal sealed class PlaceMaps : IDisposable
         marks?.Dispose();
         traces?.Dispose();
         placeMarks?.Dispose();
+        scars?.Dispose();
         high?.Dispose();
     }
 

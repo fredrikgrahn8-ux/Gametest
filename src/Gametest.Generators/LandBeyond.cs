@@ -123,6 +123,9 @@ public sealed class LandBeyond
         var valley = z > 0 ? HighlandGround.Smooth(280, 1500, Math.Abs(x - ValleyX - (0.12 * beyond))) : 1;
         var massif = HighlandGround.Smooth(-0.75, 0.45, massifs.GetNoise((float)x, (float)z));
         var ridge = 0.5 + (0.5 * ridges.GetNoise((float)x, (float)z));
+        // Not one row of peaks like another: in places the ridge has been worn down to a table with steep sides, at a height of its own.
+        var table = 0.47 + (0.6 * HighlandGround.Smooth(-0.35, 0.45, massifs.GetNoise((float)(1.9 * x) + 7_771, (float)(1.9 * z) - 3_313)));
+        ridge = ridge > table ? table + (0.14 * (ridge - table)) : ridge;
         return (1 - low) * valley * ((HighlandGround.Smooth(120, 1500, beyond) * 150 * ridge) + (HighlandGround.Smooth(350, 3600, beyond) * (0.25 + (0.75 * massif)) * 1250 * Math.Pow(ridge, 1.25)))
             + (low * HighlandGround.Smooth(500, 4000, beyond) * 130 * ridge);
     }

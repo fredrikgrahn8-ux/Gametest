@@ -37,9 +37,14 @@ internal static class LightSettings
     }
 
     /// <summary>Shares a sun's shadow map out: so far it goes, and so far each of its parts but the first.</summary>
-    public static void Reach(DirectionalLight3D sun, float metres, float nextPart, float thirdPart)
+    /// <param name="sun">The sun.</param>
+    /// <param name="metres">How far.</param>
+    /// <param name="nextPart">Where the third part begins.</param>
+    /// <param name="thirdPart">Where the fourth begins.</param>
+    /// <param name="inFour">Whether it is in four parts; or in two, the first and all the rest, for which everything is drawn half as many times.</param>
+    public static void Reach(DirectionalLight3D sun, float metres, float nextPart, float thirdPart, bool inFour = true)
     {
-        sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits;
+        sun.DirectionalShadowMode = inFour ? DirectionalLight3D.ShadowMode.Parallel4Splits : DirectionalLight3D.ShadowMode.Parallel2Splits;
         sun.DirectionalShadowMaxDistance = metres;
         sun.DirectionalShadowSplit2 = nextPart / metres;
         sun.DirectionalShadowSplit3 = thirdPart / metres;

@@ -38,6 +38,9 @@ public readonly record struct LandWeather(float FogDensity, float Sun, float Ove
     private const float TurnsIn = 9;
     private const float DriesIn = 90;
 
+    /// <summary>How dark the sun's shadows are, 0 to 1. Under a closed sky the light comes from all of it and nothing casts one: they pale away as the clouds come, and are not drawn when none is left.</summary>
+    public float Shade => 1 - Overcast;
+
     /// <summary>The look of a weather sent as a byte (0 clear, 1 fog, 2 rain); any other value is drawn as clear.</summary>
     public static LandWeather Of(byte weather)
     {

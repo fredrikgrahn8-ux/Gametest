@@ -1,0 +1,47 @@
+shader_type spatial;
+// What grows on the match's ground without leaves (client/LandPlants.cs gives the values; the forms are LandFungus'): its colour is in its points. It is wet flesh and not wood: light goes some way into it, and
+// its skin shines a little of the sky. Lengths are in metres.
+render_mode blend_mix, depth_draw_opaque, cull_back;
+
+#define LAND
+#include "highland.gdshaderinc"
+
+// Where the last of them is gone.
+uniform float gone_metres = 40.0;
+
+varying float sun_seen;
+varying vec3 at;
+varying flat vec4 own; // its number of chance, its place in the order, how wet its bed is, its size
+
+void vertex() {
+	own = INSTANCE_CUSTOM;
+	vec3 root = MODEL_MATRIX[3].xyz;
+	float left = 1.0 - ramp(0.35 * gone_metres, gone_metres, distance(root, CAMERA_POSITION_WORLD));
+	// One after the other they sink down, the small ones first, and none is seen to vanish.
+	VERTEX *= clamp((left * 1.3 - own.y * (1.0 - 0.8 * own.w)) * 5.0, 0.0, 1.0);
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	sun_seen = sun_over(root.xz);
+}
+
+void light() {
+	float falls = dot(NORMAL, LIGHT);
+	// Round the edge of the shade it is red with what comes through.
+	vec3 wraps = vec3(clamp((falls + 0.42) / 1.42, 0.0, 1.0), clamp((falls + 0.16) / 1.16, 0.0, 1.0), clamp((falls + 0.13) / 1.13, 0.0, 1.0));
+	float sun = LIGHT_IS_DIRECTIONAL ? max(sun_seen, 0.0) : 1.0;
+	DIFFUSE_LIGHT += wraps * ATTENUATION * LIGHT_COLOR / PI * sun;
+	float shine = pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), 38.0);
+	SPECULAR_LIGHT += shine * (0.22 + 0.5 * wet) * SPECULAR_AMOUNT * max(falls, 0.0) * ATTENUATION * LIGHT_COLOR * sun;
+}
+
+void fragment() {
+	vec3 tone = COLOR.rgb * COLOR.rgb;
+	vec4 fine = texture(chance, at.xz * 1.7 + own.x) - 0.5;
+	// No two bunches are quite alike, and old ones are browner.
+	tone *= (0.8 + 0.45 * own.x) * (1.0 + 0.7 * fine.x);
+	tone = mix(tone, dot(tone, vec3(0.4, 0.4, 0.2)) * vec3(1.3, 0.92, 0.66), 0.5 * fract(own.x * 7.3));
+	ALBEDO = tone * mix(1.0, 0.72, wet);
+	ROUGHNESS = 0.55 - 0.25 * wet;
+	SPECULAR = 0.35;
+	AO = COLOR.a * COLOR.a;
+	AO_LIGHT_AFFECT = 0.4;
+}

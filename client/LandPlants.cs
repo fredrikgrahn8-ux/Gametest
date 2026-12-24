@@ -37,6 +37,13 @@ internal sealed class LandPlants : IDisposable
     private readonly ShaderMaterial tallGrass;
     private readonly ShaderMaterial stones;
     private readonly ShaderMaterial pebbles;
+    private readonly ShaderMaterial fungus = new() { Shader = WornSurfaces.ShaderAt("res://materials/land_fungus.gdshader") };
+    // The combs' forms are kept after the fungus' own.
+    private const int CombSort = LandFungus.Sorts;
+
+    private readonly ShaderMaterial combs = new() { Shader = WornSurfaces.ShaderAt("res://materials/land_fungus.gdshader") };
+    private readonly ArrayMesh wireForm = PlaceGrowth.ToArrayMesh(HighlandGrass.WireTuft());
+    private readonly Dictionary<(string Form, bool IsFar), ArrayMesh> fungi = [];
     private Vector3? lookedFrom;
     private int working;
 
@@ -61,7 +68,26 @@ internal sealed class LandPlants : IDisposable
             [Kind.Short] = new(HighlandGrass.CellMetres, quality.Blades.Short + 3),
             [Kind.Tall] = new(HighlandGrass.CellMetres, quality.Blades.Tall + 3),
             [Kind.Stones] = new(LandGrowth.StoneCellMetres, quality.Stones),
+            [Kind.Wires] = new(HighlandGrass.CellMetres, quality.Blades.Tall + 3),
+            [Kind.Fungi] = new(LandGrowth.StoneCellMetres, quality.Fungi),
+            [Kind.Combs] = new(LandGrowth.StoneCellMetres, quality.Combs),
         };
+        maps.GiveTo(fungus);
+        maps.GiveTo(combs);
+        combs.SetShaderParameter("gone_metres", quality.Combs);
+        fungus.SetShaderParameter("gone_metres", quality.Fungi);
+        foreach (var (sort, form, isFar) in from s in Enumerable.Range(0, LandFungus.Sorts) from f in Enumerable.Range(0, LandFungus.FormsEach) from far in Enumerable.Range(0, 2) select (s, f, far == 1))
+        {
+            var built = LandFungus.Build(sort, form, isFar);
+            fungi[(FungusName(sort, form), isFar)] = MeshAdapter.ToArrayMesh(built.Mesh, built.Colours);
+        }
+
+        foreach (var (form, isFar) in from f in Enumerable.Range(0, LandFungus.FormsEach) from far in Enumerable.Range(0, 2) select (f, far == 1))
+        {
+            var built = LandFungus.Comb(form, isFar);
+            fungi[(FungusName(CombSort, form), isFar)] = MeshAdapter.ToArrayMesh(built.Mesh, built.Colours);
+        }
+
         parent.AddChild(node);
     }
 
@@ -71,6 +97,9 @@ internal sealed class LandPlants : IDisposable
         Short,
         Tall,
         Stones,
+        Wires,
+        Fungi,
+        Combs,
     }
 
     /// <summary>Whether all that is wanted from here is in its place.</summary>
@@ -120,7 +149,7 @@ internal sealed class LandPlants : IDisposable
     public void Dispose()
     {
         closed.Cancel();
-        foreach (var material in new[] { shortGrass, tallGrass, stones, pebbles })
+        foreach (var material in new[] { shortGrass, tallGrass, stones, pebbles, fungus, combs })
         {
             maps.Forget(material);
         }
@@ -132,7 +161,7 @@ internal sealed class LandPlants : IDisposable
         }
 
         there.Clear();
-        foreach (var made in new IDisposable[] { shortForm, nearForm, tallForm, shortGrass, tallGrass, stones, pebbles, closed })
+        foreach (var made in new IDisposable[] { shortForm, nearForm, tallForm, wireForm, shortGrass, tallGrass, stones, pebbles, fungus, combs, closed }.Concat(fungi.Values))
         {
             made.Dispose();
         }
@@ -209,14 +238,23 @@ internal sealed class LandPlants : IDisposable
         switch (kind)
         {
             case Kind.Stones:
-                return growth.Stones(cell.East, cell.North).Groups.Select(g => new Sown(g.Numbers, $"{(char)('a' + g.Shape)}{g.Level}", g.Class == HighlandRockClass.Big));
+                return growth.Stones(cell.East, cell.North).Groups.Select(g => new Sown(g.Numbers, $"{(char)('a' + g.Shape)}{g.Level}", g.Class == HighlandRockClass.Big) { At = Middle(cell, g.Numbers[7]) });
             case Kind.Pebbles:
                 return growth.Gravel(cell.East, cell.North).Select(g => new Sown(g.Numbers, $"{(char)('a' + g.Shape)}", false) { At = new((float)g.X, (float)g.Y, (float)g.Z) });
+            case Kind.Fungi:
+                return growth.Fungi(cell.East, cell.North).Select(g => new Sown(g.Numbers, FungusName(g.Sort, g.Form), false) { At = Middle(cell, g.Numbers[7]) });
+            case Kind.Combs:
+                return growth.Combs(cell.East, cell.North).Select(g => new Sown(g.Numbers, FungusName(CombSort, g.Form), false) { At = Middle(cell, g.Numbers[7]) });
             default:
-                var tufts = growth.Grass(cell.East, cell.North, kind == Kind.Tall, quality.Grass);
+                var tufts = kind == Kind.Wires ? growth.Wires(cell.East, cell.North, quality.WireStep) : growth.Grass(cell.East, cell.North, kind == Kind.Tall, quality.Grass);
                 return tufts is null ? [] : [new Sown(tufts.Numbers, "", false) { At = new((float)tufts.X, (float)tufts.Y, (float)tufts.Z) }];
         }
     }
+
+    private static string FungusName(int sort, int form) => $"{sort}{form}";
+
+    private static Vector3 Middle((int East, int North) cell, float high) =>
+        new((float)((cell.East + 0.5) * LandGrowth.StoneCellMetres), high, (float)((cell.North + 0.5) * LandGrowth.StoneCellMetres));
 
     private void Drop((Kind Kind, int East, int North) key)
     {
@@ -245,11 +283,13 @@ internal sealed class LandPlants : IDisposable
 
     private Bulk Put(Kind kind, Sown sown)
     {
-        var isGrass = kind is Kind.Short or Kind.Tall;
+        var isGrass = kind is Kind.Short or Kind.Tall or Kind.Wires;
         var (near, far) = kind switch
         {
             Kind.Short => (nearForm, shortForm),
             Kind.Tall => (tallForm, tallForm),
+            Kind.Wires => (wireForm, wireForm),
+            Kind.Fungi or Kind.Combs => (fungi[(sown.Form, false)], fungi[(sown.Form, true)]),
             Kind.Pebbles => (forms[sown.Form + HighlandStone.Coarse], forms[sown.Form + HighlandStone.Coarsest]),
             _ => (forms[sown.Form], forms[sown.Form]),
         };
@@ -258,7 +298,7 @@ internal sealed class LandPlants : IDisposable
         mesh.Buffer = sown.Numbers;
         var instance = new MultiMeshInstance3D
         {
-            Multimesh = mesh, Layers = LandLight.LandLayer, MaterialOverride = kind switch { Kind.Short => shortGrass, Kind.Tall => tallGrass, Kind.Pebbles => pebbles, _ => stones },
+            Multimesh = mesh, Layers = LandLight.LandLayer, MaterialOverride = kind switch { Kind.Short => shortGrass, Kind.Tall or Kind.Wires => tallGrass, Kind.Fungi => fungus, Kind.Combs => combs, Kind.Pebbles => pebbles, _ => stones },
             CastShadow = sown.IsBig ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
         };
         if (kind == Kind.Stones)
@@ -267,7 +307,7 @@ internal sealed class LandPlants : IDisposable
             instance.LodBias = PlaceRocks.Detail;
             instance.VisibilityRangeEnd = sown.IsBig ? 0 : quality.Stones * 0.6f;
         }
-        else
+        else if (kind is not (Kind.Fungi or Kind.Combs))
         {
             const float side = (float)HighlandGrass.CellMetres;
             instance.CustomAabb = new Aabb(sown.At - new Vector3((side / 2) + 0.4f, 2.5f, (side / 2) + 0.4f), new Vector3(side + 0.8f, 5, side + 0.8f));
@@ -277,11 +317,11 @@ internal sealed class LandPlants : IDisposable
         var (thins, from, gone) = kind switch
         {
             Kind.Short => (TuftsThin, quality.Blades.Near, quality.Blades.Short),
-            Kind.Tall => (TuftsThin, quality.Blades.Near, quality.Blades.Tall),
+            Kind.Tall or Kind.Wires => (TuftsThin, quality.Blades.Near, quality.Blades.Tall),
             Kind.Pebbles => (PebblesThin, quality.Pebbles.Near, quality.Pebbles.Gone),
             _ => (0f, 0f, float.PositiveInfinity),
         };
-        return new Bulk(instance, mesh, sown.At, count, near, far) { Thins = thins, From = from, Gone = gone };
+        return new Bulk(instance, mesh, sown.At, count, near, far) { Thins = thins, From = from, Gone = gone, Half = (float)(kind is Kind.Fungi or Kind.Combs or Kind.Stones ? LandGrowth.StoneCellMetres : HighlandGrass.CellMetres) / 2, HasTwoForms = kind is Kind.Fungi or Kind.Combs, Shades = sown.IsBig ? quality.StonesShade : 0 };
     }
 
     /// <summary>What has been worked out for a cell: the numbers of all of one form.</summary>
@@ -295,6 +335,7 @@ internal sealed class LandPlants : IDisposable
     {
         private int drawn = -1;
         private bool isNear;
+        private bool casts = Node.CastShadow == GeometryInstance3D.ShadowCastingSetting.On;
 
         /// <summary>By what power they grow fewer with the distance, from where, and where all are gone; 0 where they do not.</summary>
         public float Thins { get; init; }
@@ -303,24 +344,38 @@ internal sealed class LandPlants : IDisposable
 
         public float Gone { get; init; }
 
+        /// <summary>Half the side of its cell.</summary>
+        public float Half { get; init; }
+
+        /// <summary>Whether it has a form for near by even though it does not grow fewer.</summary>
+        public bool HasTwoForms { get; init; }
+
+        /// <summary>How far off it still casts a shadow, in metres.</summary>
+        public float Shades { get; init; }
+
         public void LookFrom(Vector3 camera)
         {
-            if (Thins <= 0)
+            if (Thins <= 0 && !HasTwoForms && Shades <= 0)
             {
                 return;
             }
 
-            const float half = (float)HighlandGrass.CellMetres / 2;
-            var off = (camera - At).Abs() - new Vector3(half, 1, half);
+            var off = (camera - At).Abs() - new Vector3(Half, 1, Half);
             var away = new Vector3(Math.Max(off.X, 0), Math.Max(off.Y, 0), Math.Max(off.Z, 0)).Length();
             // As in the shader, for the nearest of them: one more is there, too low to be seen, when it is about to come up.
-            var left = 1.25f * MathF.Pow(From / Math.Max(away, From), Thins);
+            var left = Thins <= 0 ? 1 : 1.25f * MathF.Pow(From / Math.Max(away, From), Thins);
             var now = away > Gone ? 0 : Math.Min(Count, (int)(Count * left) + 1);
             if (now != drawn)
             {
                 drawn = now;
                 Node.Visible = now > 0;
                 Mesh.VisibleInstanceCount = now;
+            }
+
+            if (casts != away < Shades)
+            {
+                casts = !casts;
+                Node.CastShadow = casts ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
             }
 
             var comesNear = away < NearFormMetres;
