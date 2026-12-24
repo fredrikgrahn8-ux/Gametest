@@ -201,6 +201,9 @@ void fragment() {
 	float stone = 0.0;
 	float steel = 0.0;
 	float specular = 0.5;
+#ifdef CRUMBLES
+	bool is_gone = false;
+#endif
 
 	if (stuff == CAST) {
 		look.tone = mix(vec3(dot(look.tone, vec3(0.4, 0.45, 0.15))), look.tone, 0.5) * vec3(0.86, 0.755, 0.64);
@@ -223,9 +226,7 @@ void fragment() {
 #ifdef CRUMBLES
 		// Where it ends it is thin, and has broken away in bits: the soil comes up through it before it is over.
 		float holds = 0.55 + 0.9 * (texture(chance, on / 0.9).x - 0.5) + 0.9 * (texture(chance, on.yx / 0.23).z - 0.5);
-		if (rim > 0.72 && ramp(0.72, 1.0, rim) > holds) {
-			discard;
-		}
+		is_gone = rim > 0.72 && ramp(0.72, 1.0, rim) > holds;
 #endif
 		// Between two lanes there is a joint with a seal in it, squeezed up here and gone there; and where four meet, a cup to tie a ship down by.
 		vec2 to_joint = (0.5 - abs(fract(lane) - 0.5)) * LANE;
@@ -246,7 +247,8 @@ void fragment() {
 			vec2 off = at.xz - BLASTS[i].xy;
 			float away = length(off) / BLASTS[i].z;
 			if (away < 1.5) {
-				float streaks = textureLod(chance, vec2(atan(off.y, off.x) * 0.9, away * 0.07 + BLASTS[i].z), 0.0).x - 0.5;
+				// Six times round and it is where it began: so there is no seam.
+				float streaks = textureLod(chance, vec2(atan(off.y, off.x) * 6.0 / TAU, away * 0.07 + BLASTS[i].z), 0.0).x - 0.5;
 				burnt = max(burnt, BLASTS[i].w * (1.0 - smoothstep(0.15, 1.1, away - 1.1 * streaks + 0.25 * lump.x)));
 			}
 		}
@@ -539,7 +541,8 @@ void fragment() {
 	if (stuff == SLAB) {
 		float low_ = broad.y * 1.7 + 0.75 * lump.x + 0.07 * fine.x - 0.12 * (look.height - 0.5);
 		// First it is only dark, then it is full, and last it stands over all but the highest.
-		float stands = low_ - 0.74 + 0.68 * damp;
+		// Out at the rim it has run off into the soil.
+		float stands = low_ - 0.74 + 0.68 * damp - 0.8 * ramp(0.55, 0.82, under_edge);
 		look.tone *= 1.0 - 0.12 * ramp(-0.2, 0.05, stands) * ramp(0.05, 0.3, damp);
 		look.rough = mix(look.rough, 0.42, ramp(-0.12, 0.05, stands) * ramp(0.05, 0.3, damp));
 		pool = ramp(0.0, 0.16, stands) * ramp(0.05, 0.3, damp) * ramp(0.9, 0.99, n.y);
@@ -560,6 +563,13 @@ void fragment() {
 			look.bump += raining * 0.3 * pool * (1.0 - ramp(9.0, 20.0, from_here)) * off / max(away, 0.02) * sin(46.0 * (away - 0.4 * age)) * (1.0 - smoothstep(0.0, 0.09, abs(away - 0.4 * age))) * (1.0 - age);
 		}
 	}
+
+#ifdef CRUMBLES
+	// Not before all has been read: a pixel that is gone tells its neighbours no slopes.
+	if (is_gone) {
+		discard;
+	}
+#endif
 
 	float bumps = 1.0 - ramp(18.0, 70.0, from_here);
 	vec3 leans = normalize(n + (u * look.bump.x + v * look.bump.y) * bumps);
