@@ -116,7 +116,7 @@ public sealed record BodyMeasures
                 ? new OtherHold(At(turned.RightHolds, "turned.rightHolds"), Row(turned.TriggerFrom, Joints, "turned.triggerFrom"), Row(turned.TriggerTo, Joints, "turned.triggerTo"))
                 : null,
             Chest = said.Chest is { } chest
-                ? new ChestPlace(chest.Aside, chest.Up, [.. Rows(chest.Forward, 2, "chest").Select(f => f.Length == 2 ? new Vector2(f[0], f[1]) : throw Missing("chest"))])
+                ? new ChestPlace(One(chest.Aside, "chest.aside"), One(chest.Up, "chest.up"), [.. Rows(chest.Forward, 2, "chest").Select(f => f.Length == 2 ? new Vector2(f[0], f[1]) : throw Missing("chest"))])
                 : null,
             Aims = said.Aims is { } aims
                 ? new AimStance(
@@ -151,7 +151,7 @@ public sealed record BodyMeasures
 
     private sealed record SaidAims(float[]? Butt, float? Cant, float? Lean, float[]? Turn, float? Arm, float? Hand, float[]? Head, float? Neck, float[]? Forward, float[]? Up);
 
-    private sealed record SaidChest(float Aside, float Up, float[][]? Forward);
+    private sealed record SaidChest(float? Aside, float? Up, float[][]? Forward);
 }
 
 /// <summary>What of a body's hold is otherwise with the wrist further out; see <see cref="BodyMeasures"/> for each.</summary>

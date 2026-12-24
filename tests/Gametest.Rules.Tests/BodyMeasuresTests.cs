@@ -101,6 +101,18 @@ public class BodyMeasuresTests
         Assert.Contains($"aims.{left}", Assert.Throws<InvalidDataException>(() => BodyMeasures.Read(body.ToJsonString())).Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("aside")]
+    [InlineData("up")]
+    [InlineData("forward")]
+    public void AChestThatSaysTooLittleIsRefused(string left)
+    {
+        var body = System.Text.Json.Nodes.JsonNode.Parse(ClientProject.RepoFile("client", "people", "man.json"))!.AsObject();
+
+        Assert.True(body["chest"]!.AsObject().Remove(left));
+        Assert.Contains("chest", Assert.Throws<InvalidDataException>(() => BodyMeasures.Read(body.ToJsonString())).Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void BetweenTwoHeightsTheChestIsBetweenThem()
     {

@@ -45,6 +45,7 @@ internal sealed partial class LandView : Node3D
     private LandThings? things;
     private LandPeople? crowd;
     private Shader? dress;
+    private bool isBeingMade;
     private bool hasNoPeople;
     private bool mayGoOn;
     private SiloState silo = SiloState.Closed;
@@ -300,10 +301,13 @@ internal sealed partial class LandView : Node3D
 
     private async Task Prepare()
     {
-        if (heights is null || work is not null)
+        // Another look may be asked for meanwhile: that is no reason to work all of it out twice.
+        if (heights is null || work is not null || isBeingMade)
         {
             return;
         }
+
+        isBeingMade = true;
 
         var given = closed.Token;
         try
@@ -344,6 +348,10 @@ internal sealed partial class LandView : Node3D
             // The old look stays, and the game with it.
             GD.PrintErr($"match: the highland could not be made: {e.GetType().Name}: {e.Message}");
             Look = LandLook.Old;
+        }
+        finally
+        {
+            isBeingMade = false;
         }
     }
 

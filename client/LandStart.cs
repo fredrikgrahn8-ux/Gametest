@@ -134,7 +134,7 @@ internal sealed partial class LandStart : Node
             return;
         }
 
-        if (all.Length == 0)
+        if (all.Length == 0 && !isStruck)
         {
             Read();
         }
