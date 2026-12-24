@@ -27,6 +27,8 @@ internal sealed class TwoAtACell
     private readonly bool[] holds = new bool[3];
     private readonly EKey?[] keys = new EKey?[3];
     private readonly bool[] keyIsDown = new bool[3];
+    private readonly bool[] fingerWasDown = new bool[3];
+    private readonly int[] presses = new int[3];
     private readonly NumberKeys numbers = new();
     private uint turn;
 
@@ -80,7 +82,7 @@ internal sealed class TwoAtACell
             turn++;
             foreach (var player in (int[])[1, 2])
             {
-                cell.Update(player, PlayerState.Of(turn, new State(At(player), Silo.ZCm, 0), false, holds[player], (byte)WorkWay.Fast));
+                cell.Update(player, PlayerState.Of(turn, new State(At(player), Silo.ZCm, 0), false, holds[player], (byte)WorkWay.Fast, PressOf(player)));
             }
 
             foreach (var (player, message) in cell.Work(turn))
@@ -158,6 +160,15 @@ internal sealed class TwoAtACell
                 Swap(player);
             }
         }
+    }
+
+    // The number of the press, as a client counts it (WorkHold.Presses): the finger, and not the work that it holds.
+    private int PressOf(int player)
+    {
+        var fingerIsDown = keys[player] is null ? holds[player] : keyIsDown[player];
+        presses[player] += fingerIsDown && !fingerWasDown[player] ? 1 : 0;
+        fingerWasDown[player] = fingerIsDown;
+        return presses[player];
     }
 
     private static int At(int player) => Silo.XCm + (player == 1 ? -200 : 200);

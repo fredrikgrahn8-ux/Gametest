@@ -44,6 +44,9 @@ public class CellNewPressTests
 
         public bool[] Key { get; } = new bool[2];
 
+        // Whether the finger is on the key while the client holds no work, as the quiet screen's E does while a comrade works (EKey).
+        public bool[] Waits { get; } = new bool[2];
+
         // The window with the controls when one plays both; 0 when each has its own.
         public int Controls { get; set; }
 
@@ -104,7 +107,7 @@ public class CellNewPressTests
             toClient.RemoveAll(m => m.PlayerId == id && m.AtMs <= nowMs);
             var controls = Controls == 0 || Controls == id;
             var beside = Places[id - 1] != Away;
-            Windows[id - 1].Look(new WorkSeen(true, controls, controls && Key[id - 1], beside, false, true, told[id - 1]), nowMs);
+            Windows[id - 1].Look(new WorkSeen(true, controls, controls && Key[id - 1] && !Waits[id - 1], beside, false, true, told[id - 1]) { FingerDown = Key[id - 1] }, nowMs);
             var clientTurn = nowMs * Gametest.Rules.Protocol.Protocol.ClientTurnsPerSecond / 1000;
             if (clientTurn == sent[id - 1])
             {
@@ -267,6 +270,63 @@ public class CellNewPressTests
         two.LetGo(2, 200);
         two.Hold(2, 1_000);
         Assert.Single(two.Hands, h => h is { From: 1, To: 2, TurnsDoneOver: > 0 });
+    }
+
+    // The same with E, which holds no work while the comrade works (review 4 of the quiet match, I2). The comrade ends the step,
+    // begins the next and lets go at once; the client still has the card of a free step, and works. It passes the begun one by.
+    [Fact]
+    public void OneWhoWaitsWithoutHoldingWorkDoesNotTakeTheNextStepEither()
+    {
+        var two = new Two(delayMs: 100);
+        two.Hold(1, 35_000);
+        two.Waits[1] = true;
+        two.Hold(2, 1_000);
+        while (two.Job(1).DoneSteps == 0)
+        {
+            two.Run(FrameMs);
+        }
+
+        two.LetGo(1, 300);
+        var begun = two.Job(1).TurnsIntoStep;
+        Assert.Equal((byte)Lock, two.Job(1).Step);
+        Assert.InRange(begun, 1, 5);
+        two.Waits[1] = false;
+        two.Run(1_000);
+
+        Assert.True(two.Job(2).Working);
+        Assert.Equal((byte)Vessel, two.Job(2).Step);
+        Assert.Equal(((byte)Lock, begun), (two.Job(1).Step!.Value, two.Job(1).TurnsIntoStep));
+        Assert.DoesNotContain(two.Hands, h => h.TurnsDoneOver > 0);
+    }
+
+    // A press on a step that lies half done is fair, also when the client holds no work before some turns later.
+    [Fact]
+    public void ANewPressThatWorksSomeTurnsLaterTakesTheStepOver()
+    {
+        var two = new Two(delayMs: 100);
+        two.Hold(1, 10_000);
+        two.Waits[1] = true;
+        two.Hold(2, 1_000);
+        two.LetGo(1);
+        two.LetGo(2, 200);
+        two.Hold(2, 1_000);
+        Assert.Empty(two.Hands);
+        two.Waits[1] = false;
+        two.Run(1_000);
+
+        Assert.Single(two.Hands, h => h is { From: 1, To: 2, TurnsDoneOver: > 0 });
+    }
+
+    // A press on the way is new still when another cell server takes the player over: the one left knows of no half step.
+    [Fact]
+    public void APressOnTheWayIsNotSpentByTheServerThatIsLeft()
+    {
+        var two = new Two();
+        two.Places[0] = Away;
+        two.Hold(1, 1_000);
+
+        var handOver = two.Cell.Release(1)!;
+        Assert.Equal((1, false), (handOver.Press, handOver.PressSpent));
     }
 
     // What nobody has begun is still taken by the key that waited: the casing done, the one beside goes on to the tank.
