@@ -9,12 +9,15 @@ public class LandViewTests
 
     private static string Folder([CallerFilePath] string here = "") => Path.GetDirectoryName(here)!;
 
-    /// <summary>Under a closed sky those who stand and walk darken the ground at their feet: as much as the sun's own shadow has gone.</summary>
+    /// <summary>Those who stand and walk darken the ground at their feet, and the wet ground there is as wet as beside them: a lamp is mirrored in it as sharply.</summary>
     [Fact]
     public void ThoseWhoAreDrawnHaveTheShadeAtTheirFeet()
     {
-        Assert.Matches(@"\bfeet[!?]?\.Follow\(people, 1 - light[!?]?\.Weather\.Shade\);", View);
+        Assert.Matches(@"\bfeet[!?]?\.Follow\(people, .*, light[!?]?\.Weather\.Underfoot\(light[!?]?\.Night\), light[!?]?\.Weather\.FogDensity\);", View);
         Assert.Matches(@"\bfeet[!?]?\.Hide\(\);", View);
         Assert.Matches(@"\bfeet \?\?= new LandFeet\(this\);", View);
+        var shader = File.ReadAllText(Path.Combine(Folder(), "..", "..", "client", "materials", "land_feet.gdshader"));
+        Assert.Contains("blend_mul", shader, StringComparison.Ordinal);
+        Assert.DoesNotContain("ROUGHNESS", shader, StringComparison.Ordinal);
     }
 }

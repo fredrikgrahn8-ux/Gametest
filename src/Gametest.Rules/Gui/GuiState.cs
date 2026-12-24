@@ -101,6 +101,12 @@ public sealed record GuiState
     /// <summary>The lamp when it is wanted on, or null.</summary>
     public LampNow? Lamp { get; init; }
 
+    /// <summary>Whether the calm walk is chosen, and not the jog; null when it is not known.</summary>
+    public bool? Walks { get; init; }
+
+    /// <summary>Whether it was chosen in the last two seconds.</summary>
+    public bool PaceChanged { get; init; }
+
     /// <summary>The keys that no card names, for Alt.</summary>
     public IReadOnlyList<(string Key, string Does)> OtherKeys { get; init; } = [];
 }
