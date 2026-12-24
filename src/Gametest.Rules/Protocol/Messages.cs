@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 33;
+    public const int Version = 34;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -144,6 +144,15 @@ public sealed record Welcome(
 /// <paramref name="HeardBy"/> (Key 18, likewise for the servers only) is the first buoy that notices this other now, 0 for
 /// none, so the receiving cell can tell its own players near that buoy that it calls (<see cref="BuoyCalls"/>).
 /// </para>
+/// <para>
+/// Keys 19 to 22 are what eyes at the receiver's place see this other do, and 0 to a client that does not see it, as when
+/// it is only heard: <paramref name="WorkStep"/> is the step of the silo it is at, 1 to 4, and 0 for none, also for one who
+/// stands by; <paramref name="WorkGoes"/> whether that step's work goes on now (a lone hand at the lift is at the step, and
+/// it does not); <paramref name="WorkJob"/> the job the step is of (a <c>Gametest.Logic.Work.JobKind</c> as a byte: 0 the
+/// breaching, 1 the lock's repair); and <paramref name="Hands"/> what it has in the hands (a
+/// <c>Gametest.Logic.Things.HandsHold</c> as a byte: 0 not told, 1 nothing, 2 the carbine, 3 the cutting torch, 4 the
+/// breaching tool, 5 a load). Between the servers all four are always told.
+/// </para>
 /// </summary>
 [MessagePackObject]
 public sealed record Other(
@@ -165,7 +174,11 @@ public sealed record Other(
     [property: Key(15)] byte Pace = 0,
     [property: Key(16)] byte Ground = 0,
     [property: Key(17)] byte LoadKg = 0,
-    [property: Key(18)] byte HeardBy = 0);
+    [property: Key(18)] byte HeardBy = 0,
+    [property: Key(19)] byte WorkStep = 0,
+    [property: Key(20)] bool WorkGoes = false,
+    [property: Key(21)] byte WorkJob = 0,
+    [property: Key(22)] byte Hands = 0);
 
 /// <summary>
 /// Server to client, unreliable: where the other players are, and <paramref name="You"/>, the receiver's own
@@ -243,7 +256,7 @@ public sealed record Positions(
 
 /// <summary>
 /// Server to client, reliable, when one of them changes: the parts of an <see cref="Other"/> that change rarely, with
-/// the same meaning as there.
+/// the same meaning as there; what the other does and holds is 0 from a server from before it.
 /// </summary>
 [MessagePackObject]
 public sealed record Rarely(
@@ -251,7 +264,11 @@ public sealed record Rarely(
     [property: Key(1)] byte Place,
     [property: Key(2)] byte NoticesYou,
     [property: Key(3)] byte Suit,
-    [property: Key(4)] byte Body) : IMessage;
+    [property: Key(4)] byte Body,
+    [property: Key(5)] byte WorkStep = 0,
+    [property: Key(6)] bool WorkGoes = false,
+    [property: Key(7)] byte WorkJob = 0,
+    [property: Key(8)] byte Hands = 0) : IMessage;
 
 /// <summary>
 /// Server to client, reliable, when one of them changes: the receiver's lock and mark on an other, and that other's

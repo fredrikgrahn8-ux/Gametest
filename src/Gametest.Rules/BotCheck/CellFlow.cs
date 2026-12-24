@@ -11,7 +11,7 @@ namespace Gametest.Rules.BotCheck;
 /// <param name="PutInWh">Put in from every other source: a treasury, an order's pay, a trial's grant.</param>
 /// <param name="BurnedWh">Burned out of things to <c>sink:burned</c>.</param>
 /// <param name="TakenOutWh">Gone to every other sink.</param>
-/// <param name="HandedInWh">Moved from things to accounts, less what was moved back.</param>
+/// <param name="HandedInWh">Handed in at the bank, from a thing to a player by <c>deposit-&lt;thing&gt;-</c>, less what was taken out by <c>withdraw-&lt;thing&gt;-</c>.</param>
 /// <param name="InThingsWh">The balances of the things.</param>
 /// <param name="InAccountsWh">The balances of every other holder: players, actors and orders.</param>
 public readonly record struct CellFlow(long ChargedWh, long PutInWh, long BurnedWh, long TakenOutWh, long HandedInWh, long InThingsWh, long InAccountsWh)
@@ -20,11 +20,14 @@ public readonly record struct CellFlow(long ChargedWh, long PutInWh, long Burned
     internal static readonly string[] Charged = ["source:world-charged", "source:starting-kit"];
     private const string Burned = "sink:burned";
 
+    /// <summary>Moved out of or into a thing by any other booking than the bank's, both ways counted: nothing does that, so a check with any is red.</summary>
+    public long AstrayWh { get; init; }
+
     /// <summary>Whether what came in less what went out is what the things and the accounts hold together.</summary>
     public bool Holds => ChargedWh + PutInWh - BurnedWh - TakenOutWh == InThingsWh + InAccountsWh;
 
-    /// <summary>Whether the things hold what was charged, less what was burned and handed in: a Wh that changed sides by no booking shows.</summary>
-    public bool ThingsHold => ChargedWh - BurnedWh - HandedInWh == InThingsWh;
+    /// <summary>Whether the things hold what was charged, less what was burned and handed in, and none went by another booking: a Wh that changed sides by no booking, or by one that moves no charge, shows.</summary>
+    public bool ThingsHold => AstrayWh == 0 && ChargedWh - BurnedWh - HandedInWh == InThingsWh;
 
     /// <summary>Counts the rows of cells; those of any other asset, and accounts that do not parse, are left out.</summary>
     /// <param name="transfers">Every booked leg.</param>
@@ -75,7 +78,19 @@ public readonly record struct CellFlow(long ChargedWh, long PutInWh, long Burned
             return flow with { TakenOutWh = flow.TakenOutWh + leg.Amount };
         }
 
-        var handedIn = (from.Kind == AccountKind.Thing ? leg.Amount : 0) - (to.Kind == AccountKind.Thing ? leg.Amount : 0);
-        return flow with { HandedInWh = flow.HandedInWh + handedIn };
+        if (from.Kind == AccountKind.Thing && to.Kind == AccountKind.Holder && AtTheBank(leg, "deposit", from))
+        {
+            return flow with { HandedInWh = flow.HandedInWh + leg.Amount };
+        }
+
+        if (from.Kind == AccountKind.Holder && to.Kind == AccountKind.Thing && AtTheBank(leg, "withdraw", to))
+        {
+            return flow with { HandedInWh = flow.HandedInWh - leg.Amount };
+        }
+
+        return from.Kind == AccountKind.Thing || to.Kind == AccountKind.Thing ? flow with { AstrayWh = flow.AstrayWh + leg.Amount } : flow;
     }
+
+    private static bool AtTheBank(LedgerTransferRow leg, string deal, LedgerAccount thing) =>
+        leg.Key.StartsWith($"{deal}-{thing.Name}-", StringComparison.Ordinal);
 }

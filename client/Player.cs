@@ -34,6 +34,9 @@ public partial class Player : Node3D
         GetNode<Label3D>("Id").Text = $"player {playerId}";
     }
 
+    /// <summary>Shows what the player is seen to do under its id; an empty text shows the id alone.</summary>
+    public void ShowDoing(string doing) => GetNode<Label3D>("Id").Text = doing.Length == 0 ? $"player {Number}" : $"player {Number}\n{doing}";
+
     /// <summary>The player's number.</summary>
     internal int Number { get; private set; }
 

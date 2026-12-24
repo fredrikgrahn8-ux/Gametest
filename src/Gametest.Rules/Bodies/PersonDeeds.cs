@@ -49,14 +49,43 @@ public readonly record struct OwnKnown
     public bool Locks { get; init; }
 }
 
-/// <summary>What a window knows of another player.</summary>
-/// <param name="Id">The player's number.</param>
-/// <param name="XCm">East position in centimetres.</param>
-/// <param name="ZCm">North position in centimetres.</param>
-/// <param name="Speed">The speed as shown, in metres a second.</param>
-/// <param name="IsDowned">Whether the server says that the player is downed.</param>
-/// <param name="LocksOnYou">Whether the server warns that the player locks on this one.</param>
-public readonly record struct OtherKnown(int Id, int XCm, int ZCm, double Speed, bool IsDowned, bool LocksOnYou);
+/// <summary>What a window knows of another player: how fast it is shown to go, and what the server says of it (<see cref="Of"/>).</summary>
+public readonly record struct OtherKnown
+{
+    /// <summary>The speed as shown, in metres a second.</summary>
+    public double Speed { get; init; }
+
+    /// <summary>Whether the server says that the player is downed.</summary>
+    public bool IsDowned { get; init; }
+
+    /// <summary>Whether the server warns that the player locks on this one.</summary>
+    public bool LocksOnYou { get; init; }
+
+    /// <summary>The step that the player is at, counted from 0; null for one who is at none, and for one who is not seen.</summary>
+    public int? Step { get; init; }
+
+    /// <summary>Whether the work of that step goes on, and whether it is of the lock's repair.</summary>
+    public bool StepGoes { get; init; }
+
+    public bool IsRepair { get; init; }
+
+    /// <summary>What the player has in the hands.</summary>
+    public InHand Hand { get; init; }
+
+    /// <summary>What the server's newest word on another comes to.</summary>
+    /// <param name="told">It, or null before the first.</param>
+    /// <param name="speed">The speed as shown, in metres a second.</param>
+    public static OtherKnown Of(Other? told, double speed) => told is null ? new() { Speed = speed } : new()
+    {
+        Speed = speed,
+        IsDowned = told.Body == (byte)Gametest.Logic.BodyState.Downed,
+        LocksOnYou = told.WarnPercent > 0,
+        Step = told.WorkStep > 0 && told.WorkStep <= PersonDeeds.StepsOf(told.WorkJob).Count ? told.WorkStep - 1 : null,
+        StepGoes = told.WorkGoes,
+        IsRepair = told.WorkJob == (byte)JobKind.Repair,
+        Hand = (HandsHold)told.Hands switch { HandsHold.Torch => InHand.Torch, HandsHold.Tool => InHand.Tool, _ => InHand.Weapon },
+    };
+}
 
 /// <summary>
 /// What each player is drawn doing, by what the server has told and by nothing else. In a game where one judges what others are about, a person drawn at work who only stands there is a false statement; so where the server has
@@ -91,37 +120,25 @@ public static class PersonDeeds
     public static IReadOnlyList<PersonSeen> OfOthers(in OwnKnown own, IReadOnlyList<OtherKnown> others)
     {
         ArgumentNullException.ThrowIfNull(others);
-        var works = WhoWorks(own, others);
         var known = own;
-        return [.. others.Select(o => OfOther(known, o, works is { } one && one.Id == o.Id ? one.Step : null))];
+        return [.. others.Select(o => OfOther(known, o))];
     }
 
-    private static PersonSeen OfOther(in OwnKnown own, in OtherKnown other, int? step) => new()
+    // Without the connection nothing that was told goes on: whoever lay down lies there, and nobody works.
+    private static PersonSeen OfOther(in OwnKnown own, in OtherKnown other)
     {
-        Speed = other.Speed,
-        Deed = other.IsDowned ? Deed.Lies : step is { } at ? PersonBearing.OfStep(IsRepair(own), at) : Deed.None,
-        GoesOn = step is { } on && GoesOn(own, on),
-        Share = step is not { } part ? 0 : JobText.StepOf(own.Job!) == part ? ShareDone(own, part) : SomewhereInIt,
-        Creeps = PersonBearing.SeemsToCreep(other.Speed),
-        Ready = other.LocksOnYou,
-        Aims = other.LocksOnYou && other.Speed < PersonBearing.CreepsBelow,
-    };
-
-    /// <summary>
-    /// Who of the others works, and on which step. This is the one place where that is guessed: the server says which steps another hand keeps (<see cref="JobNow.OthersOn"/>) and not whose hand it is. Only when one step is kept and
-    /// one alone stands still within reach is that one drawn at work; else nobody is. It can still be wrong, when the one who works is not perceived and another stands there. When the server says who is on which step, and what a
-    /// seen player has in the hands, that answer goes in here and <see cref="OtherKnown"/>, and the guess goes out.
-    /// </summary>
-    private static (int Id, int Step)? WhoWorks(in OwnKnown own, IReadOnlyList<OtherKnown> others)
-    {
-        if (own is not { IsConnected: true, HasSilo: true, Job: { } job })
+        var step = own.IsConnected ? other.Step : null;
+        return new()
         {
-            return null;
-        }
-
-        var kept = Enumerable.Range(0, StepsOf(job).Count).Where(i => (job.OthersOn >> i & 1) == 1).ToList();
-        var could = others.Where(o => !o.IsDowned && o.Speed < Gait.IdleBelow && Silo.InReach(o.XCm, o.ZCm)).ToList();
-        return kept.Count == 1 && could.Count == 1 ? (could[0].Id, kept[0]) : null;
+            Speed = other.Speed,
+            Deed = other.IsDowned ? Deed.Lies : step is { } at ? PersonBearing.OfStep(other.IsRepair, at) : Deed.None,
+            GoesOn = !other.IsDowned && step is not null && other.StepGoes,
+            Share = step is not { } part ? 0 : own.Job is { } job && IsRepair(own) == other.IsRepair && JobText.StepOf(job) == part ? ShareDone(own, part) : SomewhereInIt,
+            Creeps = PersonBearing.SeemsToCreep(other.Speed),
+            Ready = other.LocksOnYou,
+            Aims = other.LocksOnYou && other.Speed < PersonBearing.CreepsBelow,
+            Hand = other.Hand,
+        };
     }
 
     /// <summary>The step that the own player is at work on; null when at none. A safe run goes on by itself, without work held.</summary>
@@ -133,24 +150,21 @@ public static class PersonDeeds
         }
 
         var step = JobText.StepOf(job);
-        return step < StepsOf(job).Count ? step : null;
+        return step < StepsOf(job.Job).Count ? step : null;
     }
-
-    // One alone at what needs two holds it, and nothing moves: the server then says that the work stands still.
-    private static bool GoesOn(in OwnKnown own, int step) =>
-        StepsOf(own.Job!)[step].Hands < 2 || (own.Job!.Working && JobText.StepOf(own.Job) == step);
 
     private static double ShareDone(in OwnKnown own, int step)
     {
         var job = own.Job!;
         var way = WorkWays.IsWay(job.Way) ? (WorkWay)job.Way : own.Way;
         var ms = ((double)job.TurnsIntoStep * TurnClock.TurnMilliseconds) + (job.Working ? Math.Max(own.SinceToldMs, 0) : 0);
-        return Math.Clamp(ms / 1000 / Math.Max(StepsOf(job)[step].In(way).Seconds, 1), 0, 1);
+        return Math.Clamp(ms / 1000 / Math.Max(StepsOf(job.Job)[step].In(way).Seconds, 1), 0, 1);
     }
 
     private static bool IsRepair(in OwnKnown own) => own.Job is { Job: 1 };
 
-    private static IReadOnlyList<JobStep> StepsOf(JobNow job) => job.Job == 1 ? LockRepair.Steps : Silo.Steps;
+    /// <summary>The steps of a job, by its byte on the wire.</summary>
+    internal static IReadOnlyList<JobStep> StepsOf(byte job) => job == (byte)JobKind.Repair ? LockRepair.Steps : Silo.Steps;
 }
 
 /// <summary>

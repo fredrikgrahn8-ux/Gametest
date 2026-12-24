@@ -394,7 +394,8 @@ public static class Verdict
 
     // What the accounts hold, and what was put into them, once there is any.
     private static string Accounts(CellFlow flow) =>
-        flow.InAccountsWh == 0 && flow.HandedInWh == 0 && flow.PutInWh == 0
+        flow is { InAccountsWh: 0, HandedInWh: 0, PutInWh: 0, AstrayWh: 0 }
             ? string.Empty
-            : Invariant($"; put in {flow.PutInWh}, taken out {flow.TakenOutWh}, handed in {flow.HandedInWh}, on accounts {flow.InAccountsWh}");
+            : Invariant($"; put in {flow.PutInWh}, taken out {flow.TakenOutWh}, handed in {flow.HandedInWh}, on accounts {flow.InAccountsWh}")
+            + (flow.AstrayWh == 0 ? string.Empty : Invariant($", gone astray {flow.AstrayWh}"));
 }

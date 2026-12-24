@@ -6,8 +6,9 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// The outpost drawn as plainly as can be: one box for each of its places and a thin white line on the
-/// ground round the town. Place-holders until the outpost is built; the rules know nothing of them.
+/// The outpost drawn as plainly as can be: one box for each of its places, one grey box for each thing that is
+/// solid there (<see cref="OutpostSolids"/>), and a thin white line on the ground round the town. Place-holders until the
+/// outpost is built.
 /// </summary>
 public partial class OutpostView : Node3D
 {
@@ -25,6 +26,8 @@ public partial class OutpostView : Node3D
     };
 
     private readonly Dictionary<OutpostPlace, MeshInstance3D> boxes = [];
+    private readonly List<MeshInstance3D> walls = [];
+    private uint layers = 1;
     private BorderView line = null!;
     private bool lineLaid;
     private float seenOver;
@@ -56,9 +59,10 @@ public partial class OutpostView : Node3D
     /// </summary>
     internal void ShowForms(bool have, float grassMetres, float lit)
     {
-        foreach (var box in boxes.Values)
+        layers = have ? 0u : 1u;
+        foreach (var box in boxes.Values.Concat(walls))
         {
-            box.Layers = have ? 0u : 1u;
+            box.Layers = layers;
         }
 
         if (!grassMetres.Equals(seenOver))
@@ -89,6 +93,7 @@ public partial class OutpostView : Node3D
         if (groundReady && !lineLaid)
         {
             lineLaid = true;
+            Wall(onGround);
             line.Replace(
                 [.. Enumerable.Range(0, RingPieces).Select(Piece)],
                 WorldHalfMetres,
@@ -107,5 +112,25 @@ public partial class OutpostView : Node3D
     {
         var angle = 2 * Math.PI * i / RingPieces;
         return (Outpost.XCm + (int)Math.Round(Outpost.RadiusCm * Math.Cos(angle)), Outpost.ZCm + (int)Math.Round(Outpost.RadiusCm * Math.Sin(angle)));
+    }
+
+    // A box for each solid, sunk half a metre so that none stands in the air where the ground slopes.
+    private void Wall(Func<int, int, Vector3> onGround)
+    {
+        const float sunk = 0.5f;
+        var grey = new StandardMaterial3D { AlbedoColor = new Color(0.42f, 0.42f, 0.41f) };
+        foreach (var solid in OutpostSolids.All)
+        {
+            var (on, high) = (solid.On, solid.HeightCm / 100f);
+            var wall = new MeshInstance3D
+            {
+                Layers = layers,
+                Mesh = new BoxMesh { Size = new Vector3((on.MaxXCm - on.MinXCm) / 100f, high + sunk, (on.MaxZCm - on.MinZCm) / 100f) },
+                MaterialOverride = grey,
+                Position = onGround((on.MinXCm + on.MaxXCm) / 2, (on.MinZCm + on.MaxZCm) / 2) + (Vector3.Up * ((high - sunk) / 2)),
+            };
+            AddChild(wall);
+            walls.Add(wall);
+        }
     }
 }

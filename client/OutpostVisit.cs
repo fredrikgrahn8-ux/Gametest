@@ -1,4 +1,5 @@
 using Gametest.Generators;
+using Gametest.Logic.Outposts;
 using Godot;
 
 namespace Gametest.Client;

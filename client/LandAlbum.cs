@@ -42,6 +42,8 @@ internal sealed partial class LandAlbum : Node3D
     private OwnKnown known;
     private bool othersLie;
     private bool othersLock;
+    private int? othersStep;
+    private bool othersStepGoes;
     private WorldEnvironment world = null!;
     private DirectionalLight3D sun = null!;
     private MatchLight light = null!;
@@ -205,12 +207,13 @@ internal sealed partial class LandAlbum : Node3D
         var isUp = words.Contains("ready") || words.Contains("aims");
         known = new OwnKnown
         {
-            Job = step is not { } on ? null : new JobNow((byte)on, (int)(told.Share * Silo.Steps[on].In(WorkWay.Safe).Seconds * 1000 / TurnClock.TurnMilliseconds), told.GoesOn, 0, Step: (byte)on, OthersOn: (byte)(Step(other.Deed) is { } kept ? 1 << kept : 0)),
+            Job = step is not { } on ? null : new JobNow((byte)on, (int)(told.Share * Silo.Steps[on].In(WorkWay.Safe).Seconds * 1000 / TurnClock.TurnMilliseconds), told.GoesOn, 0, Step: (byte)on),
             IsConnected = true, HasSilo = true, HoldsWork = Step(own.Deed) is not null, IsDowned = own.Deed == Deed.Lies, Creeps = words.Contains("creeps"),
             CarriedG = (int)(Number(Given(words, "load") ?? "0") * PersonBearing.MostKilograms * 1000), Hand = Given(words, "tool") is { } tool ? Enum.Parse<InHand>(tool) : InHand.Weapon,
             Marks = isUp, Locks = words.Contains("aims"),
         };
         (othersLie, othersLock) = (other.Deed == Deed.Lies, isUp);
+        (othersStep, othersStepGoes) = (Step(other.Deed), other.GoesOn);
         Go(Number(Given(words, "speed") ?? "0"));
         TellDeeds();
         if (people[0].Seen.Deed != own.Deed || (people.Count > 1 && people[1].Visible && people[1].Seen.Deed != other.Deed))
@@ -230,7 +233,10 @@ internal sealed partial class LandAlbum : Node3D
         known = known with { XCm = ground.WorldCm(own.Position.X), ZCm = ground.WorldCm(own.Position.Z), Speed = own.ShownSpeed };
         own.Seen = PersonDeeds.OfOwn(known);
         var others = people.Skip(1).Where(p => p.Visible).ToArray();
-        var seen = PersonDeeds.OfOthers(known, [.. others.Select(p => new OtherKnown(p.Number, ground.WorldCm(p.Position.X), ground.WorldCm(p.Position.Z), p.ShownSpeed, othersLie && p == people[1], othersLock))]);
+        var seen = PersonDeeds.OfOthers(known, [.. others.Select(p => new OtherKnown
+        {
+            Speed = p.ShownSpeed, IsDowned = othersLie && p == people[1], LocksOnYou = othersLock, Step = p == people[1] ? othersStep : null, StepGoes = othersStepGoes,
+        })]);
         for (var i = 0; i < others.Length; i++)
         {
             others[i].Seen = seen[i];

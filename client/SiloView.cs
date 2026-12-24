@@ -4,7 +4,7 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// The silo as a plain grey box standing on the drawn ground at its place, labelled "silo". It has no collision yet.
+/// The silo as a plain grey box standing on the drawn ground at its place, labelled "silo". What stops a body is <see cref="Silo.Solid"/>, the same box.
 /// The ground and the ridge hide it as they hide anything.
 /// </summary>
 public partial class SiloView : Node3D

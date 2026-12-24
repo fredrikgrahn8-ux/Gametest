@@ -1,4 +1,4 @@
-namespace Gametest.Generators;
+namespace Gametest.Logic.Outposts;
 
 /// <summary>What a plot at the outpost holds.</summary>
 public enum OutpostSort
