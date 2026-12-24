@@ -32,6 +32,7 @@ internal sealed partial class OutpostSeller : Node3D
     ];
 
     private static readonly List<Resource> read = [];
+    private static bool hasAsked;
 
     private readonly PlaceholderBody body;
     private readonly WeaponHands empty;
@@ -71,6 +72,13 @@ internal sealed partial class OutpostSeller : Node3D
             return true;
         }
 
+        // Her trousers and boots are the players', and she may be the first who puts them on.
+        if (!hasAsked)
+        {
+            hasAsked = true;
+            PersonDress.Ask();
+        }
+
         var all = files.Select(f => (File: f, How: ResourceLoader.LoadThreadedGetStatus(f))).ToArray();
         foreach (var (file, _) in all.Where(a => a.How == ResourceLoader.ThreadLoadStatus.InvalidResource))
         {
@@ -80,7 +88,7 @@ internal sealed partial class OutpostSeller : Node3D
             }
         }
 
-        if (all.Any(a => a.How is ResourceLoader.ThreadLoadStatus.InProgress or ResourceLoader.ThreadLoadStatus.InvalidResource))
+        if (!PersonDress.HasCome || all.Any(a => a.How is ResourceLoader.ThreadLoadStatus.InProgress or ResourceLoader.ThreadLoadStatus.InvalidResource))
         {
             return false;
         }
