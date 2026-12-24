@@ -143,7 +143,7 @@ void fragment() {
 	vec3 faces = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float falls = dFdx(here.y) * dFdx(UV2.y) + dFdy(here.y) * dFdy(UV2.y) > 0.0 ? -1.0 : 1.0;
-	colour *= mix(1.0, mix(0.72, 0.58, drinks), soaked);
+	colour *= mix(1.0, mix(0.74, 0.66, drinks), soaked);
 	rough = mix(rough, mix(0.40, 0.80, drinks), soaked);
 	fine *= 1.0 - 0.75 * soaked * (1.0 - drinks);
 	float full = drinks * soaked * smoothstep(0.80, 0.92, wet * (0.55 + 0.75 * texture(weaves, vec3(UV2 / 0.31, EARTHY)).b)) * smoothstep(0.3, 0.8, faces.y);
