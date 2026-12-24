@@ -58,9 +58,7 @@ internal sealed partial class GuiLayout
         var top = sizes.EdgeY;
         foreach (var item in Of(GuiKind.Notice).Concat(Of(GuiKind.Word)))
         {
-            // The keys' line has its own names, since it can stand under what the game says.
-            var name = item.Title == GuiWords.KeysElsewhere ? "keys " : string.Empty;
-            top = Says(item.Kind == GuiKind.Notice ? GuiPart.Notice : GuiPart.Word, item, top, item == alone, name);
+            top = Says(item.Kind == GuiKind.Notice ? GuiPart.Notice : GuiPart.Word, item, top, item == alone, NamesOf(item.Title));
         }
 
         if (items.FirstOrDefault(i => i.Kind is GuiKind.Card or GuiKind.Countdown) is { } doing)
@@ -82,6 +80,17 @@ internal sealed partial class GuiLayout
 
         Self(Of(GuiKind.Self));
         Steps(Of(GuiKind.Steps));
+    }
+
+    // The keys' line and the pace have their own names, since they can stand under what the game says.
+    private static string NamesOf(string title)
+    {
+        if (title == GuiWords.KeysElsewhere)
+        {
+            return "keys ";
+        }
+
+        return title == GuiWords.Pace(true) || title == GuiWords.Pace(false) ? "pace " : string.Empty;
     }
 
     private void Abilities(GuiItem? dots, List<GuiItem> row)

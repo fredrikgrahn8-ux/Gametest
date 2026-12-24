@@ -187,6 +187,9 @@ public sealed record ClientSees
     /// <summary>The cell the lamp draws from, 0 for none.</summary>
     public int LampThingId { get; init; }
 
+    /// <summary>Whether the walk or the jog is chosen and since when, or null when it is not known.</summary>
+    public PaceShown? Pace { get; init; }
+
     /// <summary>What the game says for a moment, or null.</summary>
     public Word? Word { get; init; }
 }

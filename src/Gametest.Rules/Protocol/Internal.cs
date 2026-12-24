@@ -92,8 +92,8 @@ public sealed record AssignmentReply(
 /// Old owner to new owner: a player's whole state, including the last turn taken from its client, its preset
 /// place number (0 when it is not known), its helmet (a <see cref="HelmetKind"/> as a byte), its suit and body
 /// (a <see cref="BodyState"/> as a byte), fresh from before the suit, and the server turn of its last aimed shot,
-/// 0 for none, the ids of the crates it carries, its last press of the work key and whether it has worked under it, and for one
-/// who is down the turns it fell and called for help in.
+/// 0 for none, the ids of the crates it carries, its last press of the work key and whether it has worked under it, for one
+/// who is down the turns it fell and called for help in, and whether it strolls.
 /// </summary>
 [MessagePackObject]
 public sealed record HandOver(
@@ -115,7 +115,8 @@ public sealed record HandOver(
     byte Press = 0,
     bool PressSpent = false,
     uint DownedAt = 0,
-    uint CalledAt = 0) : IInternalMessage
+    uint CalledAt = 0,
+    bool Strolls = false) : IInternalMessage
 {
     /// <summary>The ids of the crates the player carries; none from a server from before the things.</summary>
     [Key(9)]
@@ -157,6 +158,10 @@ public sealed record HandOver(
     [Key(18)]
     public uint CalledAt { get; init; } = CalledAt;
 
+    /// <summary>Whether the player strolls (<see cref="PlayerState.Strolls"/>), so that nobody seems to creep for a moment at a border; false from an older server.</summary>
+    [Key(19)]
+    public bool Strolls { get; init; } = Strolls;
+
     public bool IsValid() =>
         PlayerId > 0 && HelmetByte.IsValid(Helmet) && ConditionBytes.IsValid(Suit, Body) && Carried is not null
         && ChargesWh is not null && DrawnWh is not null
@@ -188,9 +193,10 @@ public sealed record HandOver(
         && Press == other.Press
         && PressSpent == other.PressSpent
         && DownedAt == other.DownedAt
-        && CalledAt == other.CalledAt;
+        && CalledAt == other.CalledAt
+        && Strolls == other.Strolls;
 
-    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length, Ore, CellsWh, (Press, PressSpent, DownedAt, CalledAt)));
+    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length, Ore, CellsWh, (Press, PressSpent, DownedAt, CalledAt, Strolls)));
 }
 
 /// <summary>A <see cref="Condition"/> as it travels: the suit and the body as bytes.</summary>
@@ -225,7 +231,7 @@ public sealed record ShadowCopies(
         FromServer > 0 && Players is not null
         && (Loud is null || Loud.All(l => l is { Kind: (byte)LoudKind.Alarm or (byte)LoudKind.Shot, PlayerId: >= 0 }))
         && Players.All(p =>
-            p is { PlayerId: > 0, LockTarget: >= 0, LockQuality: >= 0 and <= SensorLock.Full, ShotTarget: >= 0, ShotDamage: >= 0 and <= AimedShot.MaxDamage, Pace: <= (byte)Logic.Pace.Run, Ground: <= (byte)GroundKind.Water }
+            p is { PlayerId: > 0, LockTarget: >= 0, LockQuality: >= 0 and <= SensorLock.Full, ShotTarget: >= 0, ShotDamage: >= 0 and <= AimedShot.MaxDamage, Pace: <= (byte)Logic.Pace.Stroll, Ground: <= (byte)GroundKind.Water }
             && HelmetByte.IsValid(p.Helmet)
             && ConditionBytes.IsValid(p.Suit, p.Body));
 }

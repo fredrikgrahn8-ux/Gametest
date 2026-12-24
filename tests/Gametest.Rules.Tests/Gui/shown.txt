@@ -1430,11 +1430,22 @@ Alt: Self BottomLeft {9} 29.0 cells on your account, 100 ore, 4.0 kg
 Alt: Self BottomLeft {1} [B] Backpack
 Alt: Self BottomLeft {4} [L] Lamp on or off
 Alt: Self BottomLeft {4} [Tab] Aim at the nearest
+Alt: Self BottomLeft {5} [X] Jog or walk, you walk
 Alt: Self BottomLeft {4} [R] Give the next thing
 Alt: Self BottomLeft {5} [H] Take out the next tool
 Alt: Self BottomLeft {9} [T] Ask your comrade to come along, or to stay
 Alt: Self BottomLeft {8} [V] Look over the shoulder; hold for the other
 Alt: Self BottomLeft {3} [F3] The old screen
+== outpost: X goes over to the walk, and a buoy calls
+new: Word Top {14} Line buoy 14 calls, it notices another // All who are near it hear that.
+new: Word Top {1} Walk
+new: Steps Left {11} Fetch the ore at the silo, ahead of you, 700 m
+known: Word Top {7} Line buoy 14 calls, it notices another (more)
+known: Word Top {1} Walk
+known: Steps Left {11} Fetch the ore at the silo, ahead of you, 700 m
+Alt: Word Top {14} Line buoy 14 calls, it notices another // All who are near it hear that.
+Alt: Word Top {1} Walk
+Alt: Steps Left {11} Fetch the ore at the silo, ahead of you, 700 m
 == outpost: the board, the silo emptied
 new: Card BottomMiddle {24} [E] Take the order, 250 ore wanted, for 20.0 cells // The foundry's store is empty. The silo 790 m to the north-east has been emptied.
 known: Card BottomMiddle {10} [E] Take the order, 250 ore wanted, the silo is emptied (more)
@@ -1603,6 +1614,26 @@ Alt: Self BottomLeft {6} Your comrade cannot get to you
 new: nothing
 known: nothing
 Alt: Self BottomLeft {7} Your comrade comes along, 4 m behind
+== X: the walk is chosen
+new: Word Top {1} Walk
+known: Word Top {1} Walk
+Alt: Word Top {1} Walk
+== X: the jog is chosen
+new: Word Top {1} Jog
+known: Word Top {1} Jog
+Alt: Word Top {1} Jog
+== the walk is chosen, and Alt
+new: nothing
+known: nothing
+Alt: Self BottomLeft {1} [B] Backpack
+Alt: Self BottomLeft {4} [L] Lamp on or off
+Alt: Self BottomLeft {4} [Tab] Aim at the nearest
+Alt: Self BottomLeft {5} [X] Jog or walk, you walk
+Alt: Self BottomLeft {4} [R] Give the next thing
+Alt: Self BottomLeft {5} [H] Take out the next tool
+Alt: Self BottomLeft {9} [T] Ask your comrade to come along, or to stay
+Alt: Self BottomLeft {8} [V] Look over the shoulder; hold for the other
+Alt: Self BottomLeft {3} [F3] The old screen
 == the breaching tool at rest
 new: Dots BottomRight {8} [Alt] 1 // The dots are what you can do: hold [Alt] (more)
 known: Dots BottomRight {0} [Alt] 1 (more)

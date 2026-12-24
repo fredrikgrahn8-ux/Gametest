@@ -28,7 +28,7 @@ namespace Gametest.Client;
 /// no ground, never moves, and quits. With a timeline, the player of timelines presses the input actions from the
 /// moment the own player first stands, in place of the keys. Shift (the
 /// action <c>run</c>) runs; left Ctrl, or the pad's B button (the action <c>creep</c>), creeps at 1.5 m/s and wins
-/// over run; the line at the top tells how another player takes in this one. Tab (the action
+/// over run; X (the action <c>stroll</c>) goes over between the jog and the calm walk (<see cref="PaceChoice"/>); the line at the top tells how another player takes in this one. Tab (the action
 /// <c>mark</c>) marks the nearest other, or lets go of the mark; the line under it shows the lock and the marked
 /// player's suit, and an orange ring lies at the marked player's feet. 1 (the action <c>fire</c>) fires an aimed shot
 /// at the marked player. The own suit is at the bottom left, a hit on the own player flashes in red for a second, and
@@ -162,8 +162,11 @@ public partial class Match : Node3D
     private static readonly string[] TapActions =
     [
         "way", "safely", "mark", "channels", "pick_up", "put_down", "give", "lamp", "hand", "wear", "old_screen", "bag", "fire", "ability_1", "ability_2",
-        "come_along",
+        "come_along", "stroll",
     ];
+
+    // Jog or walk, by the key that goes over between them.
+    private readonly PaceChoice pace = new();
 
     private readonly KeyTaps taps = new();
     private string workKey = "";
@@ -833,6 +836,12 @@ public partial class Match : Node3D
             ShowAbilities();
         }
 
+        if (pace.Look(new(Plays, Tapped("stroll"), keys.IsDown("creep"), keys.IsDown("run"), downed), (long)now))
+        {
+            screenAtMs = 0;
+            GD.Print(pace.Shown.Walks ? "match: walks" : "match: jogs");
+        }
+
         // A downed player reads no movement: the server holds its place, and no stale input is left to send.
         wish = Plays && !downed && standing && !workHeld ? Wish() : Vector2.Zero;
         wish += ComeAlong(delta);
@@ -965,7 +974,7 @@ public partial class Match : Node3D
         {
             Job = job, IsConnected = connection?.IsUp ?? false, HasSilo = welcome!.Silo, HoldsWork = workHeld, IsDowned = downed,
             XCm = (int)Math.Round(x * 100f), ZCm = (int)Math.Round(z * 100f), Way = wayWanted, SinceToldMs = (long)Time.GetTicksMsec() - (long)jobAtMs,
-            Speed = ownShownSpeed, Creeps = Plays && keys.IsDown("creep"), CarriedG = carriedG,
+            Speed = ownShownSpeed, Creeps = Plays && keys.IsDown("creep"), Strolls = pace.Strolls, CarriedG = carriedG,
             Hand = toolKind switch { ThingKind.Torch => InHand.Torch, ThingKind.Tool => InHand.Tool, _ => InHand.Weapon },
             Marks = marked is not null, Locks = target?.YourLock > 0,
             IsLampLit = lampWanted && lampThingId != 0 && lampCarried.Any(c => c.Id == lampThingId), Charge = PersonDeeds.ChargeLeft([.. lampCarried.Select(c => c.Recipe)], lampCharges),
@@ -1040,7 +1049,7 @@ public partial class Match : Node3D
         if (clientTurns.Tick(heldNow) is { } at)
         {
             lastSent = OwnState();
-            connection?.Send(PlayerState.Of(at, lastSent, lampWanted, workHeld, (byte)wayWanted, workHold.Presses));
+            connection?.Send(pace.Tell(at, lastSent, lampWanted, workHeld, (byte)wayWanted, workHold.Presses));
         }
     }
 
@@ -1603,8 +1612,7 @@ public partial class Match : Node3D
             return Vector2.Zero;
         }
 
-        var emptyCmPerSecond = keys.IsDown("creep") ? FootSpeeds.CreepCmPerSecond : keys.IsDown("run") ? FootSpeeds.RunCmPerSecond : FootSpeeds.WalkCmPerSecond;
-        var speed = CarriedLoad.SpeedCmPerSecond(emptyCmPerSecond, carriedG) / 100f;
+        var speed = CarriedLoad.SpeedCmPerSecond(FootSpeeds.Of(pace.Now), carriedG) / 100f;
         input = input.Normalized() * speed * (cheatSpeed ? CheatSpeedFactor : 1f);
         // Heading h faces (sin h, -cos h) on the ground; its right is (cos h, sin h).
         var h = Mathf.DegToRad(headingDegrees);

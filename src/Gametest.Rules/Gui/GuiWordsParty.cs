@@ -170,6 +170,12 @@ public static partial class GuiWords
         _ => "It takes the hits. When it is spent, two more take you down.",
     };
 
+    /// <summary>What a touch of X chose.</summary>
+    public static string Pace(bool walks) => walks ? "Walk" : "Jog";
+
+    /// <summary>What is chosen, beside the key.</summary>
+    public static string PaceNow(bool walks) => walks ? "you walk" : "you jog";
+
     /// <summary>The lamp, by whether it shines.</summary>
     public static string Lamp(LampNow lamp) => lamp.Is is LampIs.On or LampIs.Lighting ? "Lamp on" : "Lamp out";
 

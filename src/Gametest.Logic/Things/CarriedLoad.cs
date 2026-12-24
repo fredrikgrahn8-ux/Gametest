@@ -6,7 +6,7 @@ namespace Gametest.Logic.Things;
 /// <list type="table">
 /// <listheader><term>Figure</term><description>Value, and where it acts</description></listheader>
 /// <item><term>Sound and vibration per kilogram carried</term><description>+2 % (batch 12's figure, moved here unchanged); <c>FootSignature</c>.</description></item>
-/// <item><term>Top speed per kilogram carried</term><description>-0.5 % (5 per mille); every pace (creep, walk, run), on the server and on the client.</description></item>
+/// <item><term>Top speed per kilogram carried</term><description>-0.5 % (5 per mille); every pace (creep, stroll, walk, run), on the server and on the client.</description></item>
 /// <item><term>Top speed never below</term><description>85 % (850 per mille); the floor of the line above.</description></item>
 /// </list>
 /// </summary>

@@ -2,12 +2,13 @@ namespace Gametest.Logic.Tests;
 
 public class FootSignatureTests
 {
-    private static readonly Pace[] Paces = [Pace.Still, Pace.Creep, Pace.Walk, Pace.Run];
+    private static readonly Pace[] Paces = [Pace.Still, Pace.Creep, Pace.Stroll, Pace.Walk, Pace.Run];
     private static readonly GroundKind[] Grounds = [GroundKind.Firm, GroundKind.Soft, GroundKind.Rock, GroundKind.Water];
 
     [Theory]
     [InlineData(Pace.Still, 20, 0, 0, 0)]
     [InlineData(Pace.Creep, 22, 8, 3, 0)]
+    [InlineData(Pace.Stroll, 24, 25, 10, 0)]
     [InlineData(Pace.Walk, 25, 30, 12, 0)]
     [InlineData(Pace.Run, 35, 90, 40, 0)]
     public void TheBaseValuesSitOnFirmGroundWithoutALoad(Pace pace, int heat, int sound, int vibration, int light) =>
@@ -82,18 +83,23 @@ public class FootSignatureTests
         Assert.Throws<ArgumentOutOfRangeException>(() => FootSignature.Of(Pace.Walk, (GroundKind)99, 0));
     }
 
+    // The owner's rule of 24 December 2026: slower is quieter, without exception. Where whole numbers cannot tell two paces apart
+    // they are equal; the vibration of a stroll and a jog is so on some grounds and loads, and their sound never.
     [Fact]
-    public void SoundAndVibrationGrowWithThePaceOnEveryGround()
+    public void SoundAndVibrationGrowWithThePaceOnEveryGroundUnderEveryLoad()
     {
         foreach (var ground in Grounds)
         {
-            var strengths = Paces.Select(pace => FootSignature.Of(pace, ground, 0)).ToArray();
-            Assert.True(strengths[0].Sound <= strengths[1].Sound);
-            Assert.True(strengths[1].Sound < strengths[2].Sound);
-            Assert.True(strengths[2].Sound < strengths[3].Sound);
-            Assert.True(strengths[0].Vibration <= strengths[1].Vibration);
-            Assert.True(strengths[1].Vibration < strengths[2].Vibration);
-            Assert.True(strengths[2].Vibration < strengths[3].Vibration);
+            foreach (var loadKg in Enumerable.Range(0, 101))
+            {
+                foreach (var (slower, faster) in Paces.Zip(Paces.Skip(1)))
+                {
+                    var (less, more) = (FootSignature.Of(slower, ground, loadKg), FootSignature.Of(faster, ground, loadKg));
+                    Assert.True(less.Sound < more.Sound, $"{slower} and {faster}, {ground}, {loadKg} kg");
+                    Assert.True(less.Vibration < more.Vibration || (slower == Pace.Stroll && less.Vibration == more.Vibration), $"{slower} and {faster}, {ground}, {loadKg} kg");
+                    Assert.True(less.Heat < more.Heat);
+                }
+            }
         }
     }
 
