@@ -15,6 +15,7 @@ public class CellDistressTests
 
     private static readonly State AtSilo = DistressWorld.AtSilo;
     private static readonly State BesideIt = AtSilo with { ZCm = AtSilo.ZCm + 500 };
+    private static readonly State WithinReach = AtSilo with { ZCm = AtSilo.ZCm + 150 };
     private static readonly int First = Backpacks.IdOf(1, 1);
     private static readonly string Inside = LedgerAccount.Thing(First);
 
@@ -176,6 +177,63 @@ public class CellDistressTests
         Assert.Contains(world.Asked, a => a.Outcome != BookOutcome.Booked && a.Request.Key.StartsWith("fall-", StringComparison.Ordinal));
     }
 
+    // Refused, it waits for the ledger to say what the player has, and does not ask the same thing every turn meanwhile.
+    [Fact]
+    public void ARefusedFallIsNotAskedAgainBeforeTheLedgerHasSpoken()
+    {
+        var world = OneDown();
+        world.RunUntil(() => world.Turn % Cell.ThingsAskEveryTurns == 10);
+        world.Cell(1).CallForHelp(1);
+        world.Run(HelpTurns - 5);
+        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(Gametest.Rules.Ledger.ThingBookings.TakeOre(1, 100))));
+
+        world.Run(60);
+
+        Assert.Single(world.Asked, a => a.Outcome != BookOutcome.Booked && a.Request.Key.StartsWith("fall-", StringComparison.Ordinal));
+    }
+
+    // The ledger says that something booked before made that backpack: this fall, sent once, was not booked.
+    [Fact]
+    public void ADuplicateOfWhatWasSentOnceWakesNobody()
+    {
+        var ledger = new OutpostWorld();
+        Assert.Equal(BookOutcome.Booked, ledger.Book.Book(OutpostWorld.ToTransfer(Gametest.Rules.Ledger.OutpostBookings.StartOre(1, 500))));
+        var cell = new Cell(Ground.SmallWorld) { Outpost = true, Silo = true, TakesOre = true, Distress = true };
+        cell.Tick(1_000);
+        cell.Join(1, AtSilo, "abc", condition: new Condition(0, BodyState.Downed), calledAt: 700);
+        cell.Tick(1_001);
+        cell.TakeThings(ledger.Answer(), 1_001);
+        var fall = Assert.Single(cell.Falls(OutpostWorld.By(2), 1_002));
+
+        Assert.True(cell.SettleDistress(fall.Key, BookOutcome.Duplicate, 1_003));
+
+        Assert.Equal((AtSilo, (byte)BodyState.Downed), (cell.LastSeenOf(1)!.Place, cell.LastSeenOf(1)!.Body));
+    }
+
+    // The border between two cell servers may be moved while one lies there: the clock goes on.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AHandOverOfOneWhoIsDownKeepsItsClockAndItsCall(bool called)
+    {
+        var world = OneDown();
+        if (called)
+        {
+            world.Cell(1).CallForHelp(1);
+        }
+
+        world.Run(100);
+        var over = world.CellOf(2).Release(1)!;
+        Assert.Equal(over, Codec.TryDecodeInternal<HandOver>(Codec.EncodeInternal(over)));
+        world.CellOf(1).Adopt(over);
+
+        world.Run((called ? HelpTurns : AloneTurns) - 100 - 30);
+        Assert.False(world.IsAwake(1));
+        world.Run(60);
+
+        AssertWokeWithNothing(world);
+    }
+
     // The call went to a server that fell before it saved it: the next one takes a new call, and counts from that.
     [Fact]
     public void ACallLostWithItsServerCountsWhenItIsMadeAgain()
@@ -193,6 +251,23 @@ public class CellDistressTests
         world.Run(10);
 
         AssertWokeWithNothing(world);
+    }
+
+    // It has not run to the outpost, though it lay so near that the way there could have been a run: nobody hears one.
+    [Fact]
+    public void OneWhoWakesStandsStill()
+    {
+        var world = new DistressWorld();
+        var at = DistressSignal.WakesAt(1);
+        world.Join(1, new State(at.XCm + 60, at.ZCm, 0), body: BodyState.Downed);
+        world.Cell(1).CallForHelp(1);
+        world.RunUntil(() => world.IsAwake(1));
+        var woke = world.Turn;
+        world.Run(40);
+
+        var paces = world.Told.Where(t => t.Player == 1 && t.Turn >= woke).Select(t => t.Message).OfType<WorldState>().Select(s => s.You!.Signature?.Pace ?? 0).ToList();
+        Assert.NotEmpty(paces);
+        Assert.All(paces, pace => Assert.Equal((byte)Pace.Still, pace));
     }
 
     // One in the outpost is never told that it lies there, or that help is on its way: the word comes with the waking, before
@@ -377,6 +452,39 @@ public class CellDistressTests
         world.Holds();
     }
 
+    // An emptied backpack is used again: the one left last then has a lower number than another that lies there.
+    [Fact]
+    public void TheWayGoesToTheLastLeftAndNotToTheHighestNumber()
+    {
+        var world = OneDown([2], 100);
+        var two = Backpacks.IdOf(1, 2);
+        State[] places = [AtSilo, AtSilo with { ZCm = AtSilo.ZCm - 3_000 }, AtSilo with { ZCm = AtSilo.ZCm - 6_000 }];
+        for (var fall = 0; fall < places.Length; fall++)
+        {
+            if (fall > 0)
+            {
+                Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(Gametest.Rules.Ledger.OutpostBookings.TakeFromLocker(Locker.StockOf(1)[fall + 1].Id, 1, (uint)fall + 1))));
+                var last = world.Close(1);
+                world.Open(1, last with { Place = places[fall], Body = (byte)BodyState.Downed, Suit = 0 });
+                world.Run(25);
+            }
+
+            world.Cell(1).CallForHelp(1);
+            world.Run(HelpTurns + 40);
+            if (fall == 1)
+            {
+                world.Join(2, places[0]);
+                Assert.Null(world.Empty(2, First));
+                world.Run(40);
+                Assert.Equal(LedgerAccount.Player(1), world.Holder(First));
+            }
+        }
+
+        Assert.Equal((LedgerAccount.Ground, LedgerAccount.Ground), (world.Holder(First), world.Holder(two)));
+        Assert.Equal(new DistressNow((byte)DistressState.Up, 0, 0, First, places[2].XCm, places[2].ZCm), world.ToldTo<DistressNow>(1).Last());
+        world.Holds();
+    }
+
     // Closing the window counts as the call.
     [Theory]
     [InlineData(false, HelpTurns - 10, false)]
@@ -429,7 +537,8 @@ public class CellDistressTests
     public void OneWhoIsDownDoesNothingButWait()
     {
         var world = OneDown();
-        world.Join(2, BesideIt, rows: [2]);
+        world.Join(2, WithinReach, rows: [2]);
+        world.Join(3, WithinReach);
         var cell = world.Cell(1);
         var mine = Locker.StockOf(1)[1].Id;
         var others = Locker.StockOf(2)[1].Id;
@@ -437,6 +546,7 @@ public class CellDistressTests
         Assert.Equal(ThingAction.Ignored, cell.TryPutDown(1, mine, world.Turn));
         Assert.Equal(ThingAction.Ignored, cell.TryGive(1, mine, 2, world.Turn));
         Assert.Equal(ThingAction.Refused(ThingRefusal.NoOneToGive), cell.TryGive(2, others, 1, world.Turn));
+        Assert.NotNull(cell.TryGive(2, others, 3, world.Turn).Booking);
         Assert.Null(cell.TryPlace(1, mine, (byte)Gametest.Logic.Things.GearPlace.Tool, world.Turn));
         Assert.Equal(default, cell.TryEmpty(1, First, OutpostWorld.By(2), world.Turn));
         world.Run(20);

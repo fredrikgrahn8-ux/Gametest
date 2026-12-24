@@ -295,6 +295,38 @@ public class CellEmptyingTests
         world.Holds();
     }
 
+    // What one is picking up off the ground may be the last there is room for.
+    [Fact]
+    public void WhilePickingSomethingUpOneWaits()
+    {
+        var world = OneLies();
+        world.Join(2, Beside, rows: [2]);
+        var torch = Locker.StockOf(2)[1].Id;
+        world.PutDown(2, torch);
+        world.Run(25);
+        Assert.NotNull(world.Cell(2).TryPickUp(2, torch, world.Turn).Booking);
+
+        Assert.Equal(new Emptied((byte)EmptiedWhat.OneAtATime), world.Empty(2, First));
+    }
+
+    // The ledger's word of what lies where may overtake its word that the emptying is booked: it is not reckoned twice.
+    [Fact]
+    public void AnAnswerThatComesBeforeTheBookingsOwnIsNotReckonedTwice()
+    {
+        var world = OneLies(rows: []);
+        world.Join(2, Beside, 500);
+        var cell = world.Cell(2);
+        var (booking, _) = cell.TryEmpty(2, First, OutpostWorld.By(2), world.Turn);
+        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(booking!)));
+
+        cell.TakeThings(world.Answer(), world.Turn + 1);
+        Assert.Equal(500, cell.OreOf(2));
+        Assert.True(cell.SettleDistress(booking!.Key, BookOutcome.Booked, world.Turn));
+
+        Assert.Equal(750, cell.OreOf(2));
+        Assert.Equal((250, 250), cell.EmptiedToTell().Select(e => (e.Message.Ore, e.Message.OreLeft)).Single());
+    }
+
     // The next cell server has not told one of any backpack, and says so: the line of the one it stood at goes away.
     [Fact]
     public void WhoHasWalkedAwayWhileItsServerFellIsToldThatNoneIsThere()

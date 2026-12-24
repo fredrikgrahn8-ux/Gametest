@@ -21,6 +21,7 @@ internal sealed class DistressWorld
     private readonly OutpostWorld world = new();
     private readonly SortedDictionary<int, Server> servers = [];
     private readonly SortedDictionary<int, Client> clients = [];
+    private readonly List<(uint At, Action Do)> onTheWay = [];
 
     public DistressWorld(bool distress = true)
     {
@@ -48,9 +49,14 @@ internal sealed class DistressWorld
     // How many turns longer than its other answers it takes to say where the things are.
     public uint ThingsLate { get; set; }
 
+    // Everything to and from the ledger takes so many turns each way: none, or as the test says, in any order.
+    public Func<int>? Way { get; set; }
+
     public IEnumerable<BookRequest> Falls => Booked("fall-");
 
     public IEnumerable<BookRequest> Booked(string prefix) => Asked.Where(a => a.Outcome == BookOutcome.Booked && a.Request.Key.StartsWith(prefix, StringComparison.Ordinal)).Select(a => a.Request);
+
+    public bool Has(int player) => servers.Values.Any(s => s.Cell.Members.Any(m => m.PlayerId == player));
 
     public int ServerOf(int player) => servers.Single(s => s.Value.Cell.Members.Any(m => m.PlayerId == player)).Key;
 
@@ -70,6 +76,8 @@ internal sealed class DistressWorld
     public string[] Owned(string account) => [.. Book.Things().Where(t => t.Owner == account && LedgerAssets.BackpackOwner(t.Asset) == 0).Select(t => t.Asset)];
 
     public string Holder(int thing) => Book.Things().Single(t => t.Asset == LedgerAssets.Crate(thing)).Owner;
+
+    public ThingsReply Answer() => world.Answer();
 
     public long Ore(string account) => Book.BalanceOf(account, LedgerAssets.Ore);
 
@@ -184,6 +192,8 @@ internal sealed class DistressWorld
         world.Holds();
         Assert.All(Book.Things(), t => Assert.False(Backpacks.Is(int.Parse(t.Asset["crate-".Length..], System.Globalization.CultureInfo.InvariantCulture)) && t.Owner == LedgerAccount.Ground
             && Ore("thing:" + t.Asset["crate-".Length..]) == 0 && Owned("thing:" + t.Asset["crate-".Length..]).Length == 0, $"{t.Asset} lies there empty"));
+        var home = Book.Things().Where(t => LedgerAssets.BackpackOwner(t.Asset) != 0 && t.Owner != LedgerAccount.Ground).Select(t => "thing:" + t.Asset["crate-".Length..]).ToList();
+        Assert.All(home, account => Assert.True(Ore(account) == 0 && Owned(account).Length == 0, $"goods are left in {account}, which is its owner's again"));
     }
 
     private long NowMs => Turn * 100L;
@@ -226,6 +236,12 @@ internal sealed class DistressWorld
     private void RunTurn()
     {
         Turn++;
+        foreach (var due in onTheWay.Where(n => n.At <= Turn).ToList())
+        {
+            onTheWay.Remove(due);
+            due.Do();
+        }
+
         foreach (var server in servers.Values)
         {
             TakeAnswers(server);
@@ -314,23 +330,44 @@ internal sealed class DistressWorld
 
         foreach (var booking in server.Outbox.Due(NowMs).Where(_ => !Silent))
         {
-            var outcome = Book.Book(OutpostWorld.ToTransfer(booking), booking.XCm, booking.ZCm);
-            Asked.Add((booking, outcome));
-            if (!Unanswered)
-            {
-                server.Answers.Enqueue((booking.Key, outcome));
-            }
+            After(() => Ask(server, booking));
         }
 
         if (cell.AsksThings(Turn) && !Silent && !Unanswered)
         {
-            server.Things.Enqueue((Turn, world.Answer()));
+            var asked = Turn;
+            After(() =>
+            {
+                var answer = world.Answer();
+                After(() => server.Things.Enqueue((asked, answer)));
+            });
         }
 
         if (Gametest.Rules.Cell.SavesAt(Turn))
         {
             server.Saved = [.. cell.Saves().Select(s => new SavedPlayer(s, 0, 0, 0, Turn, server.Fence))];
         }
+    }
+
+    private void Ask(Server server, BookRequest booking)
+    {
+        var outcome = Book.Book(OutpostWorld.ToTransfer(booking), booking.XCm, booking.ZCm);
+        Asked.Add((booking, outcome));
+        if (!Unanswered)
+        {
+            After(() => server.Answers.Enqueue((booking.Key, outcome)));
+        }
+    }
+
+    private void After(Action what)
+    {
+        if (Way is null)
+        {
+            what();
+            return;
+        }
+
+        onTheWay.Add((Turn + (uint)Way(), what));
     }
 
     private sealed class Client
