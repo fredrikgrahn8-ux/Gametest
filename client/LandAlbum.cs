@@ -315,7 +315,7 @@ internal sealed partial class LandAlbum : Node3D
         if (Given(words, "shoulder") is { } side)
         {
             pose = Gametest.Rules.Camera.Shoulder.Pose(
-                feet.X, feet.Y, feet.Z, 180 - heading, Number(Given(words, "aside") ?? "0"), Given(words, "pitch") is { } up ? Number(up) : Gametest.Rules.Camera.CameraRig.DefaultPitchDegrees, side == "left" ? -1 : 1, CameraSettings.OverShoulder,
+                feet.X, feet.Y, feet.Z, 180 - heading, Number(Given(words, "aside") ?? "0"), Given(words, "pitch") is { } up ? Number(up) : Gametest.Rules.Camera.CameraRig.DefaultPitchDegrees, Gametest.Rules.Camera.CameraRig.DefaultDistanceMetres, side == "left" ? -1 : 1, Gametest.Rules.Camera.Shoulder.AtFirst,
                 (x, z) => ground.DrawnSurface((float)x, (float)z).Height, CameraSettings.GroundClearanceMetres);
         }
 

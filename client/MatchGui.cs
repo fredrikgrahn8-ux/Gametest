@@ -54,7 +54,7 @@ public partial class Match
     private int OwnId => welcome?.PlayerId ?? 0;
 
     // Whether the work key is down: F, or E on the card of the work.
-    private bool WorkKeyDown => Input.IsActionPressed("work") || eKey.Works;
+    private bool WorkKeyDown => keys.IsDown("work") || eKey.Works;
 
     // The old lines have a parent of their own, so that they come and go together, and each is as it was.
     private Control MakeScreen(Node hud)
@@ -97,7 +97,7 @@ public partial class Match
             LookAhead(now);
             sees = SeesNow(now);
             screenState = GuiMatch.StateOf(sees);
-            var more = hasControls && Input.IsActionPressed("words");
+            var more = hasControls && keys.IsDown("words");
             screen.Show(oldScreen ? GuiMatch.WithoutOldLines(screenState) : screenState, more, TargetAt(), shoulder.HasFigureAtTheRight, (long)now);
             ShowNames();
         }
@@ -134,7 +134,7 @@ public partial class Match
     private void KeyE(ulong now)
     {
         // The old screen has the key for itself; it is followed all the same, so that a hold of it is no press here later.
-        var does = eKey.Look(hasControls && welcome is not null && taps.IsDown("pick_up", Input.IsActionPressed("pick_up")), Items, screenState, (long)now);
+        var does = eKey.Look(hasControls && welcome is not null && taps.IsDown("pick_up", keys.IsDown("pick_up")), Items, screenState, (long)now);
         if (does != GuiDo.None)
         {
             Do(does);
@@ -277,7 +277,7 @@ public partial class Match
     private void NumberKeys(ulong now)
     {
         var (one, two, three) = (Tapped("fire"), Tapped("ability_1"), Tapped("ability_2"));
-        if (!smoke && hasControls && !outpost.RowsOpen)
+        if (Plays && !outpost.RowsOpen)
         {
             var pressed = numberKeys.Look(one, two, three, toolInHand != 0, Items, (long)now);
             var slotPressed = pressed.Slot != 0 || toolInHand == 0 ? pressed.Slot : PadSlot;

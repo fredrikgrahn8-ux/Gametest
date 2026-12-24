@@ -5,11 +5,11 @@ namespace Gametest.Rules.Tests;
 public class ShoulderTests
 {
     private const double Tolerance = 1e-9;
-    private static readonly ShoulderPlace Place = new(1.5, 0.5, 1.9);
+    private static readonly ShoulderPlace Place = Shoulder.AtFirst;
     private static readonly Func<double, double, double> Deep = (_, _) => -100;
 
-    private static CameraPose At(double side, double heading = 0, double yaw = 0, double pitch = 20, Func<double, double, double>? ground = null) =>
-        Shoulder.Pose(0, 0, 0, heading, yaw, pitch, side, Place, ground ?? Deep, 0.3);
+    private static CameraPose At(double side, double heading = 0, double yaw = 0, double pitch = 20, Func<double, double, double>? ground = null, double? usual = null, double? metres = null) =>
+        Shoulder.Pose(0, 0, 0, heading, yaw, pitch, usual ?? CameraRig.DefaultDistanceMetres, side, Place with { DistanceMetres = metres ?? Place.DistanceMetres }, ground ?? Deep, 0.3);
 
     // How far to the side of the body's own line of sight the camera is, for a body that faces along -z.
     private static double Aside(CameraPose p) => Math.Abs(p.X);
@@ -30,14 +30,18 @@ public class ShoulderTests
         Assert.True(At(1).Z > 0, "it is behind");
     }
 
+    // The usual camera is zoomed from 2 m to 12.
     [Theory]
-    [InlineData(-5)]
-    [InlineData(20)]
-    [InlineData(60)]
-    public void ItLooksTheSameWayAsTheUsualCamera(double pitch)
+    [InlineData(-5, null)]
+    [InlineData(20, null)]
+    [InlineData(60, null)]
+    [InlineData(20, 2.0)]
+    [InlineData(20, 12.0)]
+    [InlineData(60, 12.0)]
+    public void ItLooksTheSameWayAsTheUsualCamera(double pitch, double? metres)
     {
-        var usual = Way(CameraRig.Pose(0, 0, 0, 40, 10, pitch, CameraRig.DefaultDistanceMetres, Deep, 0));
-        var own = Way(At(1, 40, 10, pitch));
+        var usual = Way(CameraRig.Pose(0, 0, 0, 40, 10, pitch, metres ?? CameraRig.DefaultDistanceMetres, Deep, 0));
+        var own = Way(At(1, 40, 10, pitch, usual: metres));
         Assert.Equal(usual.X, own.X, Tolerance);
         Assert.Equal(usual.Y, own.Y, Tolerance);
         Assert.Equal(usual.Z, own.Z, Tolerance);
@@ -54,18 +58,21 @@ public class ShoulderTests
     public void ItIsLiftedOverTheGroundUnderIt() => Assert.Equal(5.3, At(1, ground: (_, _) => 5).Y, Tolerance);
 
     // The usual camera can be turned round the body with the mouse, and is then farther aside than this one ever is.
-    [Fact]
-    public void ItNeverSeesFartherRoundACornerThanTheUsualOneCanBeTurnedTo()
+    [Theory]
+    [InlineData(Shoulder.NearestMetres, 0.4)]
+    [InlineData(1.9, 0.5)]
+    [InlineData(Shoulder.FarthestMetres, 0.8)]
+    public void ItNeverSeesFartherRoundACornerThanTheUsualOneCanBeTurnedTo(double metres, double share)
     {
         var usual = 0.0;
         var own = 0.0;
         for (var yaw = -180; yaw <= 180; yaw += 5)
         {
             usual = Math.Max(usual, Aside(CameraRig.Pose(0, 0, 0, 0, yaw, 20, CameraRig.DefaultDistanceMetres, Deep, 0)));
-            own = Math.Max(own, Math.Max(Aside(At(1, 0, yaw)), Aside(At(-1, 0, yaw))));
+            own = Math.Max(own, Math.Max(Aside(At(1, 0, yaw, metres: metres)), Aside(At(-1, 0, yaw, metres: metres))));
         }
 
-        Assert.True(own < usual / 2, $"{own} against {usual} metres");
+        Assert.True(own < usual * share, $"{own} against {usual} metres");
     }
 
     [Fact]

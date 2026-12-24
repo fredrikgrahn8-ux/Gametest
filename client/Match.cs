@@ -84,6 +84,9 @@ public partial class Match : Node3D
     private ComradeHud comrade = null!;
     private bool hasControls;
 
+    // What was held already when the screen that the match begins with went away.
+    private readonly KeysFromBefore keys = new([.. InputMap.GetActions().Select(a => a.ToString())], a => Input.IsActionPressed(a));
+
     // Until when the other window is asked to take the controls, and when it is asked next.
     private ulong askingUntilMs;
     private ulong askNextAtMs;
@@ -738,6 +741,7 @@ public partial class Match : Node3D
 
         AskOtherToTake(Time.GetTicksMsec());
         WatchChild();
+        keys.Look(land?.IsCovered == true);
         if (finished)
         {
             return;
@@ -766,6 +770,12 @@ public partial class Match : Node3D
         }
 
         ShowMoving(now);
+        if (start is { IsSeen: false })
+        {
+            // Its time begins when it can be read.
+            hitLineAtMs = now;
+        }
+
         if (hitLine.Visible && now - hitLineAtMs >= HitShownMs)
         {
             hitLine.Visible = false;
@@ -782,7 +792,7 @@ public partial class Match : Node3D
 
         // Q, or on the pad the run stick pressed while work is held, changes the way of the next step (Ruling 6).
         var wayPressed = Tapped("way");
-        if (!smoke && hasControls
+        if (Plays
             && !(job?.Safely ?? false)
             && JobText.ChangesWay(wayPressed, workHeld, padRunPressed)
             && JobText.Shows(welcome.Silo, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f)))
@@ -795,7 +805,7 @@ public partial class Match : Node3D
 
         // K asks to do it all safely, or to stop. Doing it all safely is always the safe way, so the way wanted follows it.
         var safelyPressed = Tapped("safely");
-        if (!smoke && hasControls
+        if (Plays
             && JobText.AsksSafely(safelyPressed, workHeld)
             && JobText.Shows(welcome.Silo, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f)))
         {
@@ -818,7 +828,7 @@ public partial class Match : Node3D
         }
 
         // A downed player reads no movement: the server holds its place, and no stale input is left to send.
-        wish = !smoke && hasControls && !downed && standing && !workHeld ? Wish() : Vector2.Zero;
+        wish = Plays && !downed && standing && !workHeld ? Wish() : Vector2.Zero;
         wish += ComeAlong(delta);
         if (!BodyInPlay && glide.At((long)now) is { } back)
         {
@@ -826,7 +836,7 @@ public partial class Match : Node3D
             z = (float)(back.ZCm / 100.0);
         }
 
-        if (!smoke && hasControls)
+        if (Plays)
         {
             if (Tapped("mark"))
             {
@@ -854,7 +864,7 @@ public partial class Match : Node3D
         ShowLock((long)now);
         ShowJob(now);
 
-        var stickLooks = !smoke && hasControls && Playing && StickLooks;
+        var stickLooks = Plays && Playing && StickLooks;
         if (stickLooks != stickLooked)
         {
             // A line where the stick starts and stops looking, so a run's log shows what it turned.
@@ -869,21 +879,22 @@ public partial class Match : Node3D
             // The right stick, read each frame with the actions' dead zone. A stick resting inside it is not pressed,
             // and leaves the heading and the camera exactly as they were.
             Look(
-                Gamepad.StickDegrees(Input.GetAxis("look_left", "look_right"), CameraSettings.StickDegreesPerSecond, delta),
-                Gamepad.StickDegrees(Input.GetAxis("look_up", "look_down"), CameraSettings.StickDegreesPerSecond, delta));
+                Gamepad.StickDegrees(Axis("look_left", "look_right"), CameraSettings.StickDegreesPerSecond, delta),
+                Gamepad.StickDegrees(Axis("look_up", "look_down"), CameraSettings.StickDegreesPerSecond, delta));
         }
 
         own.Place(OwnFeet(), headingDegrees);
         ownShownSpeed = Gait.OwnShownSpeed(ownShownSpeed, OwnSpeed(), glide.Target is not null);
         own.ShownSpeed = ownShownSpeed;
-        if (!Input.IsActionPressed("free_look"))
+        if (!keys.IsDown("free_look"))
         {
             cameraYawOffset = CameraRig.ReturnTowardZero(cameraYawOffset, CameraSettings.FreeLookReturnDegreesPerSecond, delta);
         }
 
-        padShoulder &= Input.IsActionPressed("wear");
         // A tap can be shorter than a frame: then it was pressed in this one and is up already.
-        shoulder.Look(!smoke && hasControls ? Input.IsActionPressed("shoulder") || Input.IsActionJustPressed("shoulder") || padShoulder : null, delta);
+        var shoulderDown = keys.IsDown("shoulder") || Input.IsActionJustPressed("shoulder") || padShoulder;
+        padShoulder &= Input.IsActionPressed("wear");
+        shoulder.Look(Plays ? shoulderDown : null, delta);
         PlaceCamera();
         buoys.Refresh(camera.GlobalPosition, OnGround);
         coarse.Refresh(OwnFeet());
@@ -946,7 +957,7 @@ public partial class Match : Node3D
         {
             Job = job, IsConnected = connection?.IsUp ?? false, HasSilo = welcome!.Silo, HoldsWork = workHeld, IsDowned = downed,
             XCm = (int)Math.Round(x * 100f), ZCm = (int)Math.Round(z * 100f), Way = wayWanted, SinceToldMs = (long)Time.GetTicksMsec() - (long)jobAtMs,
-            Speed = ownShownSpeed, Creeps = !smoke && hasControls && Input.IsActionPressed("creep"), CarriedG = carriedG,
+            Speed = ownShownSpeed, Creeps = Plays && keys.IsDown("creep"), CarriedG = carriedG,
             Hand = toolKind switch { ThingKind.Torch => InHand.Torch, ThingKind.Tool => InHand.Tool, _ => InHand.Weapon },
             Marks = marked is not null, Locks = target?.YourLock > 0,
             IsLampLit = lampWanted && lampThingId != 0 && lampCarried.Any(c => c.Id == lampThingId), Charge = PersonDeeds.ChargeLeft([.. lampCarried.Select(c => c.Recipe)], lampCharges),
@@ -972,14 +983,14 @@ public partial class Match : Node3D
         workHold.Look(
             new WorkSeen(
                 Partner: slot is not null,
-                Controls: !smoke && hasControls,
+                Controls: Plays,
                 KeyDown: WorkKeyDown,
                 Beside: JobText.Shows(welcome!.Silo, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f)),
                 Downed: downed,
                 Connected: connection?.IsUp ?? false,
                 Job: job)
             {
-                FingerDown = Input.IsActionPressed("work") || (Items is not null && taps.IsDown("pick_up", Input.IsActionPressed("pick_up"))),
+                FingerDown = keys.IsDown("work") || (Items is not null && taps.IsDown("pick_up", keys.IsDown("pick_up"))),
             },
             (long)now);
         if (workHold.Held != workHeld)
@@ -1163,7 +1174,7 @@ public partial class Match : Node3D
             }
 
             var importClock = Stopwatch.StartNew();
-            ground.Import(bytes, GroundView.MatchSpacingCm, body, vertexGrid: false, start is null ? null : land?.Dress);
+            ground.Import(bytes, GroundView.MatchSpacingCm, body, vertexGrid: false, land is { IsCovered: true } ? land.Dress : null);
             GD.Print($"match: the ground at {GroundView.MatchSpacingCm} cm, baked in {bakedMs} ms, imported by Terrain3D in {importClock.ElapsedMilliseconds} ms");
             if (ground.CompareDrawn() is { } compared)
             {
@@ -1336,7 +1347,11 @@ public partial class Match : Node3D
         // A gamepad button, or a stick beyond the dead zone, takes the controls as a click does. Only the focused
         // window hears the gamepad (project.godot), and only the window holding the controls gets this far.
         var fromGamepad = GamepadTakes(@event);
-        TakeTaps(@event);
+        if (land?.IsCovered != true)
+        {
+            TakeTaps(@event);
+        }
+
         switch (@event)
         {
             case not null when handoff is not null && @event.IsActionPressed("hand_over"):
@@ -1351,14 +1366,17 @@ public partial class Match : Node3D
                 (askingUntilMs, askNextAtMs) = (pressedAt + 1_000, pressedAt);
                 AskOtherToTake(pressedAt);
                 break;
-            case InputEventMouseMotion motion when Input.MouseMode == Input.MouseModeEnum.Captured:
-                Look(motion.Relative.X * CameraSettings.MouseDegreesPerPixel, motion.Relative.Y * CameraSettings.MouseDegreesPerPixel);
-                break;
             case not null when @event.IsActionPressed("release_mouse"):
                 // Escape or Start: the mouse and the gamepad both let go.
                 Input.MouseMode = Input.MouseModeEnum.Visible;
                 gamepadPlays = false;
                 stickGuard.Release();
+                break;
+            case not null when !Plays:
+                // Nobody sees yet what it would do.
+                break;
+            case InputEventMouseMotion motion when Input.MouseMode == Input.MouseModeEnum.Captured:
+                Look(motion.Relative.X * CameraSettings.MouseDegreesPerPixel, motion.Relative.Y * CameraSettings.MouseDegreesPerPixel);
                 break;
             case InputEventMouseButton when @event.IsActionPressed("zoom_in") || @event.IsActionPressed("zoom_out"):
                 // The wheel zooms only while the mouse is captured, and never captures it: a scroll is not a click.
@@ -1378,7 +1396,7 @@ public partial class Match : Node3D
                 gamepadPlays = true;
                 padRunPressed = true;
                 break;
-            case InputEventJoypadButton when fromGamepad && @event.IsActionPressed("wear") && Input.IsActionPressed("free_look"):
+            case InputEventJoypadButton when fromGamepad && @event.IsActionPressed("wear") && keys.IsDown("free_look"):
                 // The look stick pressed while one looks round is the key of the other camera, and puts nothing on.
                 gamepadPlays = true;
                 padShoulder = true;
@@ -1423,18 +1441,24 @@ public partial class Match : Node3D
 
     // Whether an action's key was pressed since the last frame. A timeline's press comes from a child, processed after this
     // node, so the engine's own just-pressed would already be over when this node next looks.
-    private bool Tapped(string action) => taps.Pressed(action, Input.IsActionPressed(action));
+    private bool Tapped(string action) => taps.Pressed(action, keys.IsDown(action));
+
+    /// <summary>Whether what is pressed in this window does anything: not without the controls, and not before anything of the match is seen. Escape and F1 are read all the same.</summary>
+    private bool Plays => !smoke && hasControls && land?.IsCovered != true;
 
     /// <summary>Whether this window is being played: by a timeline, a captured mouse or the gamepad.</summary>
     private bool Playing => timeline is not null || Input.MouseMode == Input.MouseModeEnum.Captured || gamepadPlays;
+
+    /// <summary>How far one goes from the first action toward the second, from -1 to 1.</summary>
+    private float Axis(string less, string more) => (keys.IsDown(more) ? Input.GetActionStrength(more) : 0) - (keys.IsDown(less) ? Input.GetActionStrength(less) : 0);
 
     /// <summary>
     /// Whether the right stick is pushed beyond the dead zone (or a timeline presses a <c>look_*</c> action); never while the
     /// work key is held.
     /// </summary>
     private bool StickLooks =>
-        !workHeld && (Input.IsActionPressed("look_left") || Input.IsActionPressed("look_right")
-        || Input.IsActionPressed("look_up") || Input.IsActionPressed("look_down"));
+        !workHeld && (keys.IsDown("look_left") || keys.IsDown("look_right")
+        || keys.IsDown("look_up") || keys.IsDown("look_down"));
 
     /// <summary>Whether a gamepad event takes the controls: a pressed button, or an axis beyond the dead zone.</summary>
     private bool GamepadTakes(InputEvent? @event) => @event switch
@@ -1470,7 +1494,7 @@ public partial class Match : Node3D
             return;
         }
 
-        if (Input.IsActionPressed("free_look"))
+        if (keys.IsDown("free_look"))
         {
             cameraYawOffset = Wrap(cameraYawOffset + turn);
         }
@@ -1561,13 +1585,13 @@ public partial class Match : Node3D
             return Vector2.Zero;
         }
 
-        var input = new Vector2(Input.GetAxis("move_left", "move_right"), Input.GetAxis("move_back", "move_forward"));
+        var input = new Vector2(Axis("move_left", "move_right"), Axis("move_back", "move_forward"));
         if (input == Vector2.Zero)
         {
             return Vector2.Zero;
         }
 
-        var emptyCmPerSecond = Input.IsActionPressed("creep") ? FootSpeeds.CreepCmPerSecond : Input.IsActionPressed("run") ? FootSpeeds.RunCmPerSecond : FootSpeeds.WalkCmPerSecond;
+        var emptyCmPerSecond = keys.IsDown("creep") ? FootSpeeds.CreepCmPerSecond : keys.IsDown("run") ? FootSpeeds.RunCmPerSecond : FootSpeeds.WalkCmPerSecond;
         var speed = CarriedLoad.SpeedCmPerSecond(emptyCmPerSecond, carriedG) / 100f;
         input = input.Normalized() * speed * (cheatSpeed ? CheatSpeedFactor : 1f);
         // Heading h faces (sin h, -cos h) on the ground; its right is (cos h, sin h).
@@ -1587,7 +1611,7 @@ public partial class Match : Node3D
             at.X, at.Y, at.Z, headingDegrees, cameraYawOffset, cameraPitch, cameraDistance,
             CameraGroundAt, CameraSettings.GroundClearanceMetres);
         pose = shoulder.Pose(pose, (side, place) => Shoulder.Pose(
-            at.X, at.Y, at.Z, headingDegrees, cameraYawOffset, cameraPitch, side, place, CameraGroundAt, CameraSettings.GroundClearanceMetres));
+            at.X, at.Y, at.Z, headingDegrees, cameraYawOffset, cameraPitch, cameraDistance, side, place, CameraGroundAt, CameraSettings.GroundClearanceMetres));
         // The one place for walls and roofs, whichever camera it is and over whichever shoulder.
         camera.Position = BeforeWalls(at + (Vector3.Up * CameraSettings.HeadMetres), new Vector3((float)pose.X, (float)pose.Y, (float)pose.Z));
         camera.LookAt(new Vector3((float)pose.LookX, (float)pose.LookY, (float)pose.LookZ), Vector3.Up);
@@ -1996,6 +2020,11 @@ public partial class Match : Node3D
             own?.Does(PersonAct.Flinch);
             says.Say(new Word(WordKind.Hit, you.HitDamage), (long)hitLineAtMs);
             GD.Print($"match: {hit}");
+        }
+
+        if (downed || you.HitDamage > 0)
+        {
+            start?.Strike();
         }
     }
 
