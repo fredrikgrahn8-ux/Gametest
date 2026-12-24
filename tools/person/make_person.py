@@ -438,10 +438,18 @@ def dress(o):
     p[:, 2] = np.where(p[:, 2] < floor + 0.012, floor + 0.30 * (p[:, 2] - floor).clip(0), p[:, 2])
     p[:, 2] = np.maximum(p[:, 2], floor)
     put(o, p)
+    rims = [(neck.lerp(skull, 0.42), (skull - neck).normalized())] + [(head_of(f"hand_{s}") - 0.012 * (head_of(f"hand_{s}") - head_of(f"lowerarm_{s}")).normalized(), (head_of(f"hand_{s}") - head_of(f"lowerarm_{s}")).normalized()) for s in "lr"]
+    # Who wants one has a band of the cloth laid double round the neck, with an edge below it.
+    if SPEC.get("collar"):
+        place, up_ = (np.array(q[:]) for q in rims[0])
+        below = (place - p) @ up_
+        out_ = (p - place) + below[:, None] * up_
+        out_ /= np.linalg.norm(out_, axis=1)[:, None].clip(1e-6)
+        band = np.clip((SPEC["collar"]["high"] - below) / 0.006, 0, 1) * (below > -0.02) * (np.linalg.norm(p - place, axis=1) < 0.13)
+        put(o, p + out_ * (SPEC["collar"]["thick"] * band)[:, None])
     # Open again, a little inside where the skin begins.
     bm = bmesh.new()
     bm.from_mesh(o.data)
-    rims = [(neck.lerp(skull, 0.42), (skull - neck).normalized())] + [(head_of(f"hand_{s}") - 0.012 * (head_of(f"hand_{s}") - head_of(f"lowerarm_{s}")).normalized(), (head_of(f"hand_{s}") - head_of(f"lowerarm_{s}")).normalized()) for s in "lr"]
     for place, up_ in rims:
         near = [f for f in bm.faces if (f.calc_center_median() - place).length < 0.10]
         geom = list({e for f in near for e in f.edges} | {v for f in near for v in f.verts}) + near
@@ -452,7 +460,8 @@ def dress(o):
     for v in [g for g in made if isinstance(g, bmesh.types.BMVert)]:
         place, up_ = min(rims, key=lambda q: (q[0] - v.co).length)
         flat = (place - v.co) - (place - v.co).dot(up_) * up_
-        v.co += flat.normalized() * 0.006 - up_ * 0.006
+        deep = SPEC["collar"]["deep"] if SPEC.get("collar") and place is rims[0][0] else 0.006
+        v.co += flat.normalized() * deep - up_ * 0.006
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(o.data)
     bm.free()

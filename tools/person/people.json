@@ -55,6 +55,7 @@
  "seller": {
   "budget": {"Undersuit": [2600, 800, 300]},
   "hold": {"triggerFrom": [0.05, 0.35, 0.7], "triggerTo": [0.3, 0.9, 1.5], "rightHolds": [0.01, -0.018, 0], "leftAcross": 1.2, "leftTipped": 0.25, "thumbBends": [-0.4, -0.25, -0.1, 0.05, 0.2, 0.35]},
+  "collar": { "high": 0.036, "thick": 0.007, "deep": 0.02 },
   "height": 1.75, "skin": "middleage_caucasian_female/middleage_lightskinned_female_diffuse.png", "eyes": "brownlight_eye", "brows": "eyebrow001",
   "macro": {"gender":0.06,"age":0.82,"muscle":0.48,"weight":0.60,"proportions":0.48,"cupsize":0.42,"firmness":0.2,"race":{"asian":0.30,"caucasian":0.50,"african":0.20}},
   "ball": 0.95, "lids": 0.16, "lash": 0.0050,
