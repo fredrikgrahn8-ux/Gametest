@@ -16,8 +16,9 @@ namespace Gametest.Client;
 /// <param name="Debris">What fell when it was cut open, and its colours.</param>
 /// <param name="Soot">The soot over its holes, as the bytes of a texture.</param>
 /// <param name="Place">What has happened round what else is built on the ground, and its middle: of the first such place, for the shader has room for one.</param>
+/// <param name="Scars">Craters, glass, beds and veins, as the bytes of a texture.</param>
 internal sealed record LandWork(
-    LandGround Ground, byte[] Slopes, HighlandShade Hills, LandBeyond Beyond, LandStead Stead, byte[] Marks, byte[] Traces, LandGrowth Growth, Mesh Banks, (Mesh Mesh, byte[] Colours) Debris, byte[] Soot, ((double X, double Z) Middle, byte[] Marks)? Place)
+    LandGround Ground, byte[] Slopes, HighlandShade Hills, LandBeyond Beyond, LandStead Stead, byte[] Marks, byte[] Traces, LandGrowth Growth, Mesh Banks, (Mesh Mesh, byte[] Colours) Debris, byte[] Soot, ((double X, double Z) Middle, byte[] Marks)? Place, byte[] Scars)
 {
     /// <summary>The seed of all that is ours; the ground itself has the rules' own.</summary>
     public const int Seed = HighlandGround.TrialSeed;
@@ -39,10 +40,12 @@ internal sealed record LandWork(
         var ground = new LandGround(MemoryMarshal.Cast<byte, float>(heights).ToArray(), step, west, chance, given);
         var beyond = new LandBeyond(ground, Seed, given);
         var stead = new LandStead(ground, LandWay.Silo);
-        var happened = places.Aggregate((IHighlandHappened)new LandHappened(marks.Result, chance), (rest, place) => place.Among(rest));
+        var scars = new LandScars(ground, chance, places);
+        var scarred = Task.Run(() => scars.Bytes(given), given);
+        var happened = places.Aggregate((IHighlandHappened)new LandHappened(marks.Result, chance, scars), (rest, place) => place.Among(rest));
         var cover = new HighlandCover(ground, chance, happened, knollsRise: true);
         return new LandWork(
-            ground, ground.Slopes(), ground.Hills(), beyond, stead, marks.Result.Bytes(), traces.Result, new LandGrowth(ground, cover, chance, Seed, places),
-            HighlandBanks.Build(stead, chance, HighlandYard.Match), HighlandDebris.Build(stead, Seed, HighlandYard.Match), soot.Result, placeMarks.Result is { } bytes ? (placed!.Middle, bytes) : null);
+            ground, ground.Slopes(), ground.Hills(), beyond, stead, marks.Result.Bytes(), traces.Result, new LandGrowth(ground, cover, chance, Seed, places, scars),
+            HighlandBanks.Build(stead, chance, HighlandYard.Match), HighlandDebris.Build(stead, Seed, HighlandYard.Match), soot.Result, placeMarks.Result is { } bytes ? (placed!.Middle, bytes) : null, scarred.Result);
     }
 }

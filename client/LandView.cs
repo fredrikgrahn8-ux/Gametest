@@ -243,6 +243,7 @@ internal sealed partial class LandView : Node3D
             maps.TellAll("land", new Vector3((float)land.Middle, (float)land.Middle, (float)land.Half));
             maps.TellAll("stead", new Vector2((float)LandWay.Silo.X, (float)LandWay.Silo.Z));
             maps.Take(work.Marks, work.Traces, work.Hills, land.Heights);
+            maps.TakeScars(work.Scars);
             if (work.Place is { } place)
             {
                 maps.TakePlace(new Vector2((float)place.Middle.X, (float)place.Middle.Z), place.Marks);

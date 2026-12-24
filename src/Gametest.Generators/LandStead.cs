@@ -35,14 +35,21 @@ public sealed class LandStead(IHighlandLie land, (double X, double Z) middle) : 
 /// <summary>What has happened on the rules' ground: what is left round the silo (<see cref="HighlandMarks"/>), and the old way across all of it (<see cref="LandWay"/>).</summary>
 /// <param name="stead">The marks round the silo, from its middle.</param>
 /// <param name="chance">The fields of chance.</param>
-public sealed class LandHappened(HighlandMarks stead, HighlandField chance) : IHighlandHappened
+/// <param name="scars">What came down there once: grass has not come back on the rims.</param>
+public sealed class LandHappened(HighlandMarks stead, HighlandField chance, LandScars? scars = null) : IHighlandHappened
 {
+    // How bare the ground is where a crater's rim is all there, and where its glass lies: as the ground's shader has it.
+    private const double RimBares = 0.95;
+    private const double GlassBares = 0.7;
+
     /// <inheritdoc/>
     public HighlandMark At(double x, double z)
     {
         var there = stead.At(x - LandWay.Silo.X, z - LandWay.Silo.Z);
         // Whole stretches of it are half grown over: as the ground's shader has it.
         var worn = LandWay.Worn(x, z);
-        return worn > 0 ? there with { Bare = Math.Min(there.Bare + (worn * (0.3 + (0.8 * chance.At(x / 211, z / 211, 3).Y))), 1) } : there;
+        var bare = there.Bare + (worn > 0 ? worn * (0.3 + (0.8 * chance.At(x / 211, z / 211, 3).Y)) : 0);
+        var scar = scars?.At(x, z) ?? default;
+        return there with { Bare = Math.Min(Math.Max(bare, Math.Max(RimBares * scar.Rim, GlassBares * scar.Glass)), 1) };
     }
 }

@@ -37,6 +37,7 @@ public sealed class LandGrowth
     private readonly HighlandField chance;
     private readonly int seed;
     private readonly IReadOnlyList<LandPlace> places;
+    private readonly LandScars? scars;
 
     /// <summary>What grows on this ground.</summary>
     /// <param name="ground">The ground.</param>
@@ -44,12 +45,61 @@ public sealed class LandGrowth
     /// <param name="chance">The fields of chance.</param>
     /// <param name="seed">The seed.</param>
     /// <param name="places">What is built on it besides the silo; nothing grows or lies in that.</param>
-    public LandGrowth(IHighlandLie ground, HighlandCover cover, HighlandField chance, int seed, IReadOnlyList<LandPlace>? places = null) =>
-        (this.ground, this.cover, this.chance, this.seed, this.places) = (ground, cover, chance, seed, places ?? []);
+    /// <param name="scars">Its craters and beds, for what grows there and nowhere on Earth; without them there is none of that.</param>
+    public LandGrowth(IHighlandLie ground, HighlandCover cover, HighlandField chance, int seed, IReadOnlyList<LandPlace>? places = null, LandScars? scars = null) =>
+        (this.ground, this.cover, this.chance, this.seed, this.places, this.scars) = (ground, cover, chance, seed, places ?? [], scars);
 
     /// <summary>The grass of a cell, whose number is how many cells it is east and north of the middle; null where none grows.</summary>
     public HighlandTufts? Grass(int east, int north, bool isTall, LandRichness how) =>
         HighlandGrass.SowCell(ground, cover, chance, east * HighlandGrass.CellMetres, north * HighlandGrass.CellMetres, new HighlandSward(isTall, isTall ? how.TallStep : how.ShortStep, HighestMetres), Number(east, north, isTall ? 1 : 0), Room(east, north));
+
+    /// <summary>Stiff stems with pods in place of the grass, in patches here and there on the open land; null where none grows. The cells are the grass's own.</summary>
+    public HighlandTufts? Wires(int east, int north, double step)
+    {
+        const double cell = HighlandGrass.CellMetres;
+        var (number, room, side) = (Number(east, north, 4), Room(east, north), (int)(cell / step));
+        var tufts = new List<(double Order, float[] Numbers)>();
+        for (var n = 0; n < side * side; n++)
+        {
+            double Chance(int row) => HighlandStone.Chance((n * 8) + row, number);
+            var (x, z) = ((east * cell) + (((n % side) + Chance(0)) * cell / side), (north * cell) + (((n / side) + Chance(1)) * cell / side));
+            var often = WiresAt(x, z);
+            if (Chance(2) > often || room?.Invoke(x, z) == false || Chance(2) > often * cover.At(x, z).Grown)
+            {
+                continue;
+            }
+
+            var (sin, cos) = Math.SinCos(2 * Math.PI * Chance(3));
+            var (wide, high) = (0.24 + (0.14 * Chance(4)), Math.Min((0.2 + (0.17 * Chance(5))) * (0.75 + (0.25 * often)), HighestMetres));
+            // Slate-blue, and wine-red where it is ripe.
+            var (ripe, bright) = (HighlandGround.Smooth(0.3, 0.7, chance.At(x / 13, z / 13).W), 0.85 + (0.3 * Chance(6)));
+            // The stems stand well apart, and so each on the ground's own slope.
+            var (order, stands) = (Chance(7), ground.Drawn(x, z));
+            tufts.Add((order,
+            [
+                (float)(wide * cos), 0, (float)(wide * sin), (float)x,
+                (float)(wide * ((stands.RiseX * cos) - (stands.RiseZ * sin))), (float)high, (float)(wide * ((stands.RiseX * sin) + (stands.RiseZ * cos))), stands.Height - 0.01f,
+                (float)(-wide * sin), 0, (float)(wide * cos), (float)z,
+                (float)((0.098 + (0.014 * ripe)) * bright), (float)((0.108 - (0.036 * ripe)) * bright), (float)((0.094 - (0.042 * ripe)) * bright), 1,
+                (float)order, 0.35f, 0.8f, 0,
+            ]));
+        }
+
+        return tufts.Count == 0
+            ? null
+            : new HighlandTufts((east + 0.5) * cell, ground.Drawn((east + 0.5) * cell, (north + 0.5) * cell).Height, (north + 0.5) * cell, true, [.. tufts.OrderBy(t => t.Order).SelectMany(t => t.Numbers)]);
+    }
+
+    /// <summary>What grows without leaves in a cell of <see cref="StoneCellMetres"/>: in the wet beds, in the craters, and in the lee of stones.</summary>
+    /// <returns>Of each form those that are there, with sixteen numbers each as in <see cref="HighlandRockGroup"/>: the last four its number of chance, its order in which it is taken away with the distance, how wet its bed is, and its size.</returns>
+    public IReadOnlyList<(int Sort, int Form, float[] Numbers)> Fungi(int east, int north) => scars is null ? [] : new FungusCell(this, scars, east, north).Grown();
+
+    /// <summary>How surely the stiff stems grow at a place.</summary>
+    private double WiresAt(double x, double z)
+    {
+        var (large, small) = (chance.At(x / 330, z / 330, 1), chance.At(x / 27, z / 27));
+        return HighlandGround.Smooth(0.53, 0.66, large.X + (0.35 * (small.Y - 0.5)));
+    }
 
     /// <summary>The gravel of a cell at one's feet.</summary>
     public IEnumerable<HighlandPebbles> Gravel(int east, int north)
@@ -86,6 +136,85 @@ public sealed class LandGrowth
     {
         var (dx, dz) = (x - LandWay.Silo.X, z - LandWay.Silo.Z);
         return (dx * dx) + (dz * dz) > (SiloMetres + reach) * (SiloMetres + reach) && Math.Abs(LandWay.From(x, z) - HighlandTracks.HalfGauge) > reach + 0.35 && places.All(p => p.HasRoom(x, z, reach));
+    }
+
+    /// <summary>One cell of fungus while it is sown.</summary>
+    private sealed class FungusCell(LandGrowth land, LandScars scars, int east, int north)
+    {
+        // From one place where a bunch may stand to the next; and stones smaller than this give no lee.
+        private const double BunchStep = 2.2;
+        private const double LeeReach = 0.3;
+
+        private readonly int number = land.Number(east, north, 5);
+        private readonly SortedDictionary<(int Sort, int Form), List<float>> groups = [];
+
+        public IReadOnlyList<(int Sort, int Form, float[] Numbers)> Grown()
+        {
+            var side = (int)(StoneCellMetres / BunchStep);
+            for (var i = 0; i < side * side; i++)
+            {
+                var (x, z) = ((east * StoneCellMetres) + (((i % side) + Chance(i, 0)) * BunchStep), (north * StoneCellMetres) + (((i / side) + Chance(i, 1)) * BunchStep));
+                var bed = scars.At(x, z).Bed;
+                if (Chance(i, 2) < 0.5 * bed)
+                {
+                    Bunch(x, z, i, bed);
+                }
+            }
+
+            foreach (var (stone, i) in land.Stones(east, north).All.Where(r => r.Reach > LeeReach).Select((r, i) => (r, 1000 + i)))
+            {
+                // The wind comes from the west-south-west: on the other side it is still and damp.
+                var damp = 0.4 + (0.9 * Math.Max(land.ground.Lie(stone.X, stone.Z).Hollow, 0));
+                if (Chance(i, 2) < damp)
+                {
+                    var turn = 0.4 + (1.6 * (Chance(i, 3) - 0.5));
+                    Bunch(stone.X + (0.95 * stone.Reach * Math.Cos(turn)), stone.Z + (0.95 * stone.Reach * Math.Sin(turn)), i, 0.5 * damp);
+                }
+            }
+
+            return [.. groups.Select(g => (g.Key.Sort, g.Key.Form, g.Value.ToArray()))];
+        }
+
+        private double Chance(int n, int row) => HighlandStone.Chance((n * 48) + row, number);
+
+        /// <summary>A few of one sort close together, the largest in the middle.</summary>
+        private void Bunch(double x, double z, int n, double bed)
+        {
+            var sort = (int)(LandFungus.Sorts * (0.999 * land.chance.At(x / 37, z / 37).Y) * 0.6) + (Chance(n, 4) > 0.6 ? 1 : 0);
+            var count = 1 + (int)(4 * Chance(n, 5) * (0.4 + bed));
+            for (var i = 0; i < count; i++)
+            {
+                var turn = (2.4 * i) + (6.28 * Chance(n, 6));
+                var size = (0.2 + (0.42 * Chance(n, 8 + i) * (0.6 + (0.4 * bed)))) / (1 + (0.35 * i));
+                var away = i == 0 ? 0 : (0.22 * Math.Sqrt(i)) + (0.5 * size);
+                Put(x + (away * Math.Cos(turn)), z + (away * Math.Sin(turn)), Math.Min(sort, LandFungus.Sorts - 1), size, Chance(n, 16 + i), Chance(n, 24 + i), bed);
+            }
+        }
+
+        private void Put(double x, double z, int sort, double size, double own, double order, double bed)
+        {
+            if (!land.IsFree(x, z, size / 2))
+            {
+                return;
+            }
+
+            var (height, riseX, riseZ) = land.ground.Drawn(x, z);
+            var (sin, cos) = Math.SinCos(6.28 * own);
+            var form = (int)(own * 7) % LandFungus.FormsEach;
+            if (!groups.TryGetValue((sort, form), out var others))
+            {
+                groups[(sort, form)] = others = [];
+            }
+
+            // Upright, but along the ground's slope at its foot.
+            others.AddRange(
+            [
+                (float)(size * cos), 0, (float)(size * sin), (float)x,
+                (float)(size * ((riseX * cos) - (riseZ * sin))), (float)size, (float)(size * ((riseX * sin) + (riseZ * cos))), height,
+                (float)(-size * sin), 0, (float)(size * cos), (float)z,
+                (float)own, (float)order, (float)bed, (float)size,
+            ]);
+        }
     }
 
     /// <summary>One cell of stones while it is laid.</summary>

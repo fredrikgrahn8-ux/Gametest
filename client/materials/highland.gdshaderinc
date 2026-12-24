@@ -30,6 +30,8 @@ uniform sampler2D marks : filter_linear, repeat_disable;
 uniform float marked = 0.0;
 const float MARKS_METRES = 64.0;
 #ifdef LAND
+// LandScars' map over all of it: rims of old craters, the black glass that was thrown out, beds of fungus, and veins of ore.
+uniform sampler2D scars : filter_linear_mipmap, repeat_disable, hint_default_transparent;
 // The same round what is built on the ground besides the silo (LandPlace): its middle, and 1 when there is such a place.
 uniform sampler2D place_marks : filter_linear, repeat_disable, hint_default_black;
 uniform vec3 place_at = vec3(0.0);
@@ -43,6 +45,15 @@ vec2 land_at(vec2 place) {
 	return place / (2.0 * SUNLIT_METRES) + 0.5;
 #endif
 }
+
+#ifdef LAND
+// What the lichen is like in this part of the land: wine-red, pale blue-green, or the grey of slate with some violet in it. Dull as stone, all three, and of no moor on Earth.
+vec3 lichen_here(vec2 place, float own) {
+	float part = textureLod(chance, place / 420.0 + 0.23, 1.0).w + 0.22 * (own - 0.5);
+	vec3 one = mix(vec3(0.112, 0.06, 0.053), vec3(0.145, 0.163, 0.148), smoothstep(0.43, 0.49, part));
+	return mix(one, vec3(0.118, 0.103, 0.122), smoothstep(0.58, 0.63, part));
+}
+#endif
 
 // The way that the wind goes, over the land.
 const vec2 WIND = vec2(0.92, 0.39);

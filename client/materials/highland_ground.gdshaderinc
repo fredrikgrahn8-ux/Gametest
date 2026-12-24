@@ -149,11 +149,18 @@ void fragment() {
 	float beyond = step(MARKS_METRES - 0.2, max(abs(by.x), abs(by.y))) * marked * (1.0 - only_earth);
 #endif
 	mark.r += beyond * way_worn(at.xz, min(length(right) + length(down), 3.0)) * (0.3 + 0.8 * broad.y);
+#ifdef LAND
+	vec4 scar = texture(scars, land_at(at.xz)) * (1.0 - only_earth);
+#endif
 	vec3 pressed = vec3(0.0);
 	if (mark.r > 0.01 && only_earth < 0.5) {
 		float area = right.x * down.z - right.z * down.x;
 		pressed = 0.075 * clamp(vec3(slopes.x * down.z - slopes.y * right.z, 0.0, slopes.y * right.x - slopes.x * down.x) / (abs(area) + 1e-6) * sign(area), vec3(-5.0), vec3(5.0));
 	}
+#ifdef LAND
+	// LandHappened has the same: grass has not come back there.
+	mark.r = max(mark.r, max(0.95 * scar.r, 0.7 * scar.g));
+#endif
 	float worn = mark.r + 0.35 * lump.z * step(0.02, mark.r);
 	float trodden = 0.0;
 	if (max(abs(by.x), abs(by.y)) < TRACES_METRES && only_earth < 0.5) {
@@ -245,7 +252,44 @@ void fragment() {
 		float streak = textureLod(chance, laid_by, mix(clamp(log2(from_here * 0.012), 0.0, 5.0), clamp(log2(from_here * 0.004) + 1.0, 1.0, 5.0), large)).y - 0.5;
 		ALBEDO *= 1.0 + grassy * (0.75 * seen * streak + 0.5 * (1.0 - ramp(150.0, 450.0, from_here)) * (gust_over(at.xz) - 0.6));
 	}
+#ifdef LAND
+	float glassy = 0.0;
+	{
+		float by_eye = 1.0 - ramp(20.0, 70.0, from_here);
+		// The rim: rock that the blow has broken and bleached, the paler the more of it there is.
+		float pale = ramp(0.2, 0.5, scar.r + 0.6 * fine.x + 0.35 * lump.y);
+		ALBEDO = mix(ALBEDO, dot(colour.rgb, vec3(0.35, 0.45, 0.2)) * vec3(1.62, 1.52, 1.42) + vec3(0.045, 0.04, 0.037), 0.82 * pale);
+		// The glass: black, with a green edge, in splashes and beads. From afar it is a dark dust among the pale.
+		vec4 beads = textureLod(chance, mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * at.xz * 0.27, clamp(log2(from_here * 0.024), 0.0, 5.0)) - 0.5;
+		glassy = ramp(0.0, 0.1, 0.55 * scar.g + 0.4 * fine.z + 0.9 * beads.y + 0.4 * lump.z + 0.5 * (colour.a - 0.5) - 0.6) * ramp(0.02, 0.2, scar.g);
+		ALBEDO = mix(ALBEDO, mix(vec3(0.011, 0.012, 0.012), vec3(0.028, 0.035, 0.031), ramp(0.1, 0.5, colour.a + beads.x)), glassy * mix(0.55, 0.94, by_eye));
+		// Beds in the wet: the moss is wine-dark there, and pale threads run through it.
+		float bed = scar.b * ramp(-0.25, 0.2, lump.w + 0.6 * fine.y + 0.7 * (scar.b - 0.5));
+		ALBEDO = mix(ALBEDO, dot(ALBEDO, vec3(0.4, 0.45, 0.15)) * vec3(1.16, 0.84, 0.8), 0.6 * bed);
+		if (bed > 0.02 && from_here < 18.0) {
+			float thread = abs(textureLod(chance, at.xz * 0.83 + 0.05 * fine.xy, 0.0).z - 0.5);
+			ALBEDO = mix(ALBEDO, vec3(0.2, 0.17, 0.15), 0.62 * bed * (1.0 - ramp(0.006, 0.02, thread)) * (1.0 - ramp(9.0, 18.0, from_here)));
+		}
+		// Veins: a dark core with a crust that has bloomed out of it, lilac and dull green.
+		float vein = scar.a + 0.55 * fine.w + 0.4 * fine.x;
+		vec3 bloom = mix(vec3(0.215, 0.165, 0.21), vec3(0.14, 0.19, 0.15), smoothstep(-0.06, 0.1, lump.x + 0.3 * fine.y));
+		ALBEDO = mix(ALBEDO, bloom * (0.75 + 0.6 * colour.a), 0.8 * ramp(0.3, 0.55, vein) * step(0.02, scar.a));
+		ALBEDO = mix(ALBEDO, vec3(0.05, 0.036, 0.042), 0.85 * ramp(0.72, 0.9, vein) * step(0.02, scar.a));
+		// Lichen on all that is stone: in round patches that have grown into each other, paler where they are growing.
+		float stone_ = ramp(2.5, 3.0, mix(first.y, max(second.y, 0.0), share));
+		if (stone_ > 0.0) {
+			vec4 spots = textureLod(chance, at.xz / 2.3 + 0.4, clamp(log2(from_here * 0.05), 0.0, 5.0)) - 0.5;
+			float grows = spots.x + 0.45 * fine.y + 0.35 * lump.w;
+			vec3 lichen = lichen_here(at.xz, 0.5 + spots.w) * (1.0 + 0.9 * fine.z);
+			ALBEDO = mix(ALBEDO, lichen * (1.0 + 0.45 * (1.0 - ramp(0.0, 0.05, abs(grows - 0.15)))), 0.78 * mix(1.0, 0.2, ramp(150.0, 800.0, from_here)) * stone_ * ramp(0.1, 0.17, grows) * (1.0 - glassy) * (1.0 - 0.6 * pale));
+		}
+	}
+#endif
 	// Trodden earth is packed: darker, and its lumps are pressed flat. Where a torch has been it is black, with grains of slag that shine a little.
+#ifdef LAND
+	// Nobody has trodden the craters.
+	worn *= 1.0 - max(scar.r, scar.g);
+#endif
 	ALBEDO *= 1.0 - 0.3 * clamp(max(worn, 1.3 * trodden), 0.0, 1.0);
 	bumps *= 1.0 - 0.45 * clamp(worn + trodden, 0.0, 1.0);
 	if (mark.g > 0.01) {
@@ -260,6 +304,10 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(leans, 0.0)).xyz);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.15;
+#ifdef LAND
+	ROUGHNESS = mix(1.0, 0.38, glassy);
+	SPECULAR = mix(0.15, 0.55, glassy);
+#endif
 	sun_seen = sun_over(at.xz);
 	float shade = form.a * mix(0.55, 1.0, traits.g) * (1.0 - clamp(mark.a, 0.0, 1.0));
 	// Where the turf ends at bare rock or gravel its edge is a little step, with shade in it.

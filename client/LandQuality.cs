@@ -20,6 +20,12 @@ internal sealed record LandQuality(PlaceAir Air)
     /// <summary>How far off stones are laid, in metres.</summary>
     public float Stones { get; init; } = 96;
 
+    /// <summary>How far off what grows without leaves is seen, in metres.</summary>
+    public float Fungi { get; init; } = 34;
+
+    /// <summary>From one to the next of the stiff stems that stand in the place of grass here and there, in metres.</summary>
+    public double WireStep { get; init; } = 0.6;
+
     /// <summary>How far the sun's shadows reach.</summary>
     public float Shadows { get; init; } = 130;
 
@@ -32,11 +38,11 @@ internal sealed record LandQuality(PlaceAir Air)
     /// <summary>What a look is drawn with; the old look is not drawn by this at all.</summary>
     public static LandQuality Of(LandLook look) => look switch
     {
-        LandLook.Cheap => new(PlaceAir.All[0]) { Blades = (4.5f, 18, 30), Stones = 72, Drops = 3_000, Shadows = 110 },
+        LandLook.Cheap => new(PlaceAir.All[0]) { Blades = (4.5f, 18, 30), Stones = 72, Fungi = 26, WireStep = 0.7, Drops = 3_000, Shadows = 110 },
         LandLook.Middle => new(PlaceAir.All[1]) { Blades = (5, 21, 40), Stones = 84, Drops = 4_500, Shadows = 110 },
         _ => new(new PlaceAir("rich") { Contacts = true, Shadows = RenderingServer.ShadowQuality.SoftHigh, ShadowPoints = 6144, Edges = Viewport.Msaa.Msaa4X })
         {
-            Grass = new(0.145, 0.5), Blades = (8, 44, 92), Pebbles = (4.5f, 22), Stones = 170, Drops = 14_000, Shadows = 190, Glows = true,
+            Grass = new(0.145, 0.5), Blades = (8, 44, 92), Pebbles = (4.5f, 22), Stones = 170, Fungi = 58, WireStep = 0.42, Drops = 14_000, Shadows = 190, Glows = true,
         },
     };
 }

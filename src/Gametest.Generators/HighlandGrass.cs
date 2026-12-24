@@ -45,7 +45,10 @@ public static class HighlandGrass
     private const double ShortHalfBlade = 0.025;
 
     /// <summary>The same of the tall sort.</summary>
-    private const double TallHalfBlade = 0.0105;
+    private const double TallHalfBlade = 0.0072;
+
+    // Half of how broad a pod is, before the tuft's own size.
+    private const double PodHalf = 0.017;
 
     private static readonly HighlandSward[] Sorts = [new(false, 0.2), new(true, 0.62)];
 
@@ -56,6 +59,48 @@ public static class HighlandGrass
 
     /// <summary>One tuft of the short sort: blades of one triangle each, a metre high and a metre out, to be drawn smaller. The place along a blade is its height.</summary>
     public static HighlandTuft ShortTuft() => Tuft(8, 1, ShortHalfBlade * 1.15, 0.45, 3);
+
+    /// <summary>
+    /// Another growth than any grass: stiff bare stems from one root, each with a flat pod at its end that hangs over when it is ripe. It stands in patches of its own on the match's ground.
+    /// </summary>
+    public static HighlandTuft WireTuft()
+    {
+        // How broad a stem is on its way up, against the pod's own half; and where those places are.
+        (double Up, double Wide)[] along = [(0, 0.24), (0.35, 0.17), (0.7, 0.14), (0.84, 0.16), (0.9, 1), (0.95, 0.8), (1, 0.1)];
+        var (builder, ways) = (new MeshBuilder(), new List<float>());
+        for (var i = 0; i < 9; i++)
+        {
+            double Chance(int row) => HighlandStone.Chance((i * 8) + row, 61);
+            var (sin, cos) = Math.SinCos((2.4 * i) + Chance(0));
+            var (stands, out_, tall) = (0.95 * Math.Sqrt(Chance(3)), 0.05 + (0.3 * Chance(1)), 0.45 + (0.55 * Chance(2)));
+            var (acrossSin, acrossCos) = Math.SinCos(2 * Math.PI * Chance(4));
+            var before = (-1, -1);
+            foreach (var (up, wide) in along)
+            {
+                // Straight up, and over at the very end.
+                var hangs = Math.Max(up - 0.75, 0) / 0.25;
+                var away = stands + (out_ * up * up) + (0.12 * hangs * hangs);
+                var y = tall * (up - (0.16 * hangs * hangs));
+                var goes = new Vec(((2 * out_ * up) + (0.9 * hangs)) * cos, tall * (1.05 - (1.2 * hangs)), ((2 * out_ * up) + (0.9 * hangs)) * sin).Unit();
+                int Point(double side)
+                {
+                    ways.AddRange([(float)goes.X, (float)goes.Y, (float)goes.Z]);
+                    return builder.Vertex((float)((away * cos) + (side * wide * PodHalf * acrossCos)), (float)y, (float)((away * sin) + (side * wide * PodHalf * acrossSin)), (float)(side * acrossCos), (float)up, (float)(side * acrossSin));
+                }
+
+                var now = (Point(-1), Point(1));
+                if (before.Item1 >= 0)
+                {
+                    builder.Triangle(before.Item1, before.Item2, now.Item2);
+                    builder.Triangle(before.Item1, now.Item2, now.Item1);
+                }
+
+                before = now;
+            }
+        }
+
+        return new HighlandTuft(builder.Build(), [.. ways], 0.2 * PodHalf);
+    }
 
     /// <summary>The same for those at one's feet: more blades, and each bent.</summary>
     public static HighlandTuft NearTuft() => Tuft(15, 3, ShortHalfBlade * 0.55, 0.5, 3);

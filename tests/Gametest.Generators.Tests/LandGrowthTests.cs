@@ -160,6 +160,52 @@ public class LandGrowthTests
         Assert.Equal(all.At(LandWay.Silo.X + 3, LandWay.Silo.Z), new LandHappened(new HighlandMarks(Chance, HighlandYard.Match), Chance).At(LandWay.Silo.X + 3, LandWay.Silo.Z));
     }
 
+    /// <summary>The rules know no cover but the ground, so what grows is lower than one who creeps; and it stands on the ground.</summary>
+    [Fact]
+    public void WhatGrowsWithoutLeavesIsLowAndStandsOnTheGround()
+    {
+        var growth = new LandGrowth(World, Cover, Chance, HighlandGround.TrialSeed, null, LandScarsTests.Scars);
+        var forms = Enumerable.Range(0, LandFungus.Sorts * LandFungus.FormsEach).Select(i => LandFungus.Build(i / LandFungus.FormsEach, i % LandFungus.FormsEach)).ToArray();
+        var (all, sorts) = (0, new HashSet<int>());
+        foreach (var (east, north) in Cells(LandGrowth.StoneCellMetres, 200))
+        {
+            foreach (var (sort, form, numbers) in growth.Fungi(east, north))
+            {
+                sorts.Add(sort);
+                for (var at = 0; at < numbers.Length; at += HighlandRockGroup.NumbersEach)
+                {
+                    all++;
+                    Assert.InRange(numbers[at + 15] * forms[(sort * LandFungus.FormsEach) + form].High, 0.005, LandGrowth.HighestMetres);
+                    Assert.Equal(World.Drawn(numbers[at + 3], numbers[at + 11]).Height, numbers[at + 7], 0.02);
+                    Assert.True(LandWay.Worn(numbers[at + 3], numbers[at + 11]) < 0.01);
+                }
+            }
+        }
+
+        Assert.Equal(LandFungus.Sorts, sorts.Count);
+        Assert.InRange(all, 2_000, 40_000);
+        Assert.Empty(Growth.Fungi(-10, 10));
+    }
+
+    [Fact]
+    public void StiffStemsStandInPatchesAndNoHigherThanTheKnee()
+    {
+        var (cells, all) = (0, 0);
+        foreach (var (east, north) in Cells(HighlandGrass.CellMetres, 1500))
+        {
+            var cell = Growth.Wires(east, north, 0.5);
+            cells += cell is null ? 0 : 1;
+            for (var i = 0; i < (cell?.Count ?? 0); i++, all++)
+            {
+                Assert.InRange(cell!.Numbers[(i * HighlandTufts.NumbersEach) + 5], 0.1, LandGrowth.HighestMetres);
+            }
+        }
+
+        Assert.InRange(cells, 100, 700);
+        Assert.True(all > 1_500, $"{all}");
+        Assert.InRange(HighlandGrass.WireTuft().Mesh.Positions.Where((_, i) => i % 3 == 1).Max(), 0.6f, 1f);
+    }
+
     [Fact]
     public void ACellIsTheSameEachTimeAndNotAsTheNext()
     {
