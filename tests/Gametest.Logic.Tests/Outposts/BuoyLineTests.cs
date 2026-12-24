@@ -45,10 +45,28 @@ public class BuoyLineTests
     [InlineData(Pace.Run, TwoToolsKg, false, Weather.Rain, true)]
     [InlineData(Pace.Walk, TwoToolsKg, true, Weather.Clear, true)]
     [InlineData(Pace.Walk, WithHalfTheSiloKg, true, Weather.Clear, false)]
+    [InlineData(Pace.Stroll, WithHalfTheSiloKg, true, Weather.Clear, false)]
+    [InlineData(Pace.Stroll, TwoToolsKg, true, Weather.Clear, true)]
     [InlineData(Pace.Creep, WithHalfTheSiloKg, true, Weather.Clear, true)]
     [InlineData(Pace.Walk, WithHalfTheSiloKg, true, Weather.Rain, true)]
     public void WhoSlipsThroughTheMiddleOfAGap(Pace pace, int loadKg, bool night, Weather weather, bool slips) =>
         Assert.Equal(slips, HeardCm(pace, loadKg, night, weather) < (BuoyLine.GapCm / 2) - 100);
+
+    // The owner's decision of 24 December 2026: the stroll is a little quieter than the jog, and the line still hears it home with
+    // half a silo after sunset. 25 is the lowest sound of which that is so.
+    [Fact]
+    public void AStrollHomeWithHalfASiloIsHeardInTheMiddleOfAGapAndNoLowerSoundWouldBe()
+    {
+        Assert.Equal(4_500, HeardCm(Pace.Stroll, WithHalfTheSiloKg, night: true));
+        Assert.Equal(5_400, HeardCm(Pace.Walk, WithHalfTheSiloKg, night: true));
+        Assert.Equal(1_500, HeardCm(Pace.Creep, WithHalfTheSiloKg, night: true));
+
+        // One less on firm ground is one less here, and that is not heard at 44 m.
+        var here = FootSignature.Of(Pace.Stroll, GroundKind.Soft, WithHalfTheSiloKg).Sound;
+        Assert.True(Sensing.ReachCm(here, 100, Conditions.Of(true, Weather.Clear).Sound) >= BuoyLine.GapCm / 2);
+        Assert.True(Sensing.ReachCm(here - 1, 100, Conditions.Of(true, Weather.Clear).Sound) < BuoyLine.GapCm / 2);
+        Assert.Equal(here - 1, ((FootSignature.Of(Pace.Stroll, GroundKind.Firm, 0).Sound - 1) * 80 * 152 + 5_000) / 10_000);
+    }
 
     [Fact]
     public void TheStraightWayGoesThroughTheMiddleOfAGap()

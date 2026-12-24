@@ -109,6 +109,12 @@ waking; emptying; the screen; a bot that falls. The risk is in waking: the silo 
   sent twice it is taken for the former. If it was the latter, one wakes in the outpost with its goods still on it: nothing is made
   or lost. It needs an answer slower than a second and a first fall before the ledger has booked the player's first backpack.
 
+- Between the press at a backpack and the ledger's answer nothing is said, and a silent ledger is not named: the answer comes when
+  the ledger does. What is on its way counts as in one's own backpack meanwhile.
+- "My 500 ore" in the second and the third scenario is as much of it as there is room for. With an unworn suit along beside a
+  breaching tool it is 400, beside a cutting torch 250; the rest lies there, and one reads why.
+- One shot down less than 5 s before its cell server falls may have no save of it, and is up again on the next, as before the signal.
+
 **By the evening of 26 December 2026?** Not into the build that works. A line in the world's file (`"distress": true`) turns it on,
 and without it all is as today. If it is not reviewed and played through with two clients by noon on the 26th*, the evening runs
 without it.

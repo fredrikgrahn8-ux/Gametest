@@ -5,7 +5,7 @@ namespace Gametest.Rules.Tests;
 public partial class InputMapTests
 {
     private static readonly string[] LookActions = ["look_left", "look_right", "look_up", "look_down"];
-    private static readonly string[] ComboActions = ["way", "ability_1", "ability_2", "safely", "come_along", "shoulder"];
+    private static readonly string[] ComboActions = ["way", "ability_1", "ability_2", "safely", "come_along", "shoulder", "stroll"];
 
     // The quiet screen's own keys: the pad gets them with its whole layout (the quiet screen's design, "Not decided here").
     private static readonly string[] QuietScreenActions = ["bag", "words", "old_screen"];
@@ -53,6 +53,16 @@ public partial class InputMapTests
 
         Assert.Equal(["look_down", "look_left", "look_right", "look_up"], actions.Keys.Where(a => a.StartsWith("look_", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
         Assert.All(LookActions, look => Assert.Empty(Regex.Matches(actions[look], "InputEvent(Key|MouseButton)")));
+    }
+
+    // X goes over between the jog and the walk. The pad has no button left for it.
+    [Fact]
+    public void TheStrollIsOnXAloneAndNothingElseIs()
+    {
+        var actions = ClientProject.InputActions();
+
+        Assert.Equal(["stroll"], actions.Where(a => a.Value.Contains("\"physical_keycode\":88,", StringComparison.Ordinal)).Select(a => a.Key));
+        Assert.Empty(GamepadControls(actions["stroll"]));
     }
 
     [Theory]

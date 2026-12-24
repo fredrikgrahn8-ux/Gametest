@@ -21,12 +21,16 @@ internal sealed class Stance
     private readonly StandingFeet feet = new();
     private float standing;
     private float down;
+    private float leans;
 
     /// <summary>Whether one stands and does not walk.</summary>
     public bool Stands { get; set; } = true;
 
     /// <summary>How far the hips are to be let down, in metres; it is gone to over a moment.</summary>
     public float HipsDown { get; set; }
+
+    /// <summary>Which foot one stands on, from -1 on the left to 1 on the right, while neither steps.</summary>
+    public float Leans { get; set; }
 
     /// <summary>How far to the side the weight has moved the hips, in the world.</summary>
     public Vector3 Aside { get; private set; }
@@ -40,6 +44,7 @@ internal sealed class Stance
         var world = skeleton.GlobalTransform;
         var over = world * skeleton.GetBoneGlobalPose(hips).Origin;
         standing = Mathf.MoveToward(standing, Stands ? 1 : 0, (float)delta / 0.2f);
+        leans = Mathf.Lerp(leans, Leans, 1 - Mathf.Exp(-5 * (float)delta));
         down = Mathf.Lerp(down, HipsDown, 1 - Mathf.Exp(-7 * (float)delta));
         var ahead = world.Basis.Z;
         var heading = Mathf.Atan2(ahead.X, ahead.Z);
@@ -65,7 +70,7 @@ internal sealed class Stance
             most = Math.Min(most, Mathf.Sqrt(Math.Max(tall[i] - (dx * dx) - (dz * dz), 0)) - high);
         }
 
-        Aside = world.Basis.X.Normalized() * (-Over * (float)feet.Weight);
+        Aside = world.Basis.X.Normalized() * (-Over * (float)(feet.Weight + (leans * standing * (1 - Math.Abs(feet.Weight)))));
         return (Math.Clamp(most, -MostRaised, MostRaised) * standing) - down;
     }
 }

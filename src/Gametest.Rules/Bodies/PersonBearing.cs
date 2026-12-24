@@ -48,6 +48,12 @@ public readonly record struct PersonSeen
     /// <summary>Whether one creeps, or stands ready to.</summary>
     public bool Creeps { get; init; }
 
+    /// <summary>Whether one goes at the calm walk when one goes slowly; said also of one who stands.</summary>
+    public bool Strolls { get; init; }
+
+    /// <summary>What the legs are to do. Who holds a weapon at the eye takes the calm walk's steps, whichever way he goes otherwise: nobody lets it swing. That is in the picture alone; he does not stroll by it.</summary>
+    public Going Goes => new(Speed, Strolls || Aims);
+
     /// <summary>What one does.</summary>
     public Deed Deed { get; init; }
 
@@ -96,6 +102,9 @@ public static class PersonBearing
     private const double LowMetres = 0.14;
     private const double LoadedMetres = 0.045;
 
+    // A jog's is 0.4.
+    private const double StrollStrain = 0.3;
+
     /// <summary>What the four steps of the silo are for a body; and the lock's repair is work on the lock all through.</summary>
     /// <param name="isRepair">Whether it is the lock's repair.</param>
     /// <param name="step">The step, 0 to 3.</param>
@@ -125,8 +134,18 @@ public static class PersonBearing
     /// </summary>
     public static double LiftDown(double share) => 0.36 * (1 - Smooth(Math.Clamp(share * 1.15, 0, 1)));
 
-    /// <summary>Whether another seems to creep: he moves, and no faster than a creep is.</summary>
-    public static bool SeemsToCreep(double speed) => speed is > Gait.IdleBelow and <= CreepsBelow;
+    /// <summary>Whether another seems to creep: he moves, no faster than a creep is, and has not said that he strolls.</summary>
+    public static bool SeemsToCreep(double speed, bool strolls = false) => !strolls && GoesSlowly(speed);
+
+    /// <summary>
+    /// Whether one is drawn aiming who has the weapon up and a lock: standing or creeping. A stroll is no better for it than a jog.
+    /// </summary>
+    public static bool CanAim(double speed, bool strolls) => speed < CreepsBelow && !(strolls && GoesSlowly(speed));
+
+    /// <summary>
+    /// What the speed asks of the breath, from 0 to 1: nothing of a creep, and all at a run. A stroll is upright and asks a little less than a jog.
+    /// </summary>
+    public static double Strain(double speed, bool strolls) => strolls && GoesSlowly(speed) ? StrollStrain : Math.Clamp((speed - 3) / 5, 0, 1);
 
     /// <summary>How long one breath takes, in seconds: faster after a run and under a load.</summary>
     /// <param name="effort">From 0 at rest to 1.</param>
@@ -144,6 +163,32 @@ public static class PersonBearing
     /// <param name="low">How low the sun stands, 0 to 1.</param>
     /// <param name="wet">Whether there is fog or rain.</param>
     public static double Cold(double night, double low, bool wet) => Math.Clamp((0.9 * night) + (0.5 * low) + (wet ? 0.45 : 0) - 0.1, 0, 1);
+
+    /// <summary>
+    /// Which way of letting the weapon down the player with this number has, out of three: never the same as the next one's, so that two who stand side by side are not twins, and not always the same with the same weapon.
+    /// </summary>
+    public static int RestsAs(int number) => (number + (number / 3)) % 3;
+
+    /// <summary>
+    /// Which foot carries one who has stood for a while, from -1 for the left to 1 for the right: some seconds on the one, then slowly over to the other, and each at a time of his own.
+    /// </summary>
+    /// <param name="seconds">How long one has stood.</param>
+    /// <param name="chance">What tells one from another, 0 to 1.</param>
+    public static double Weight(double seconds, double chance)
+    {
+        const double over = 1.8;
+        var each = 7 + (4 * chance);
+        var t = seconds - 1.5 - (each * chance / 2);
+        if (t <= 0)
+        {
+            return 0;
+        }
+
+        var turn = (int)(t / each);
+        double Side(int which) => which < 0 ? 0 : (which + (chance < 0.5 ? 0 : 1)) % 2 == 0 ? 1 : -1;
+        var part = Smooth(Math.Min((t - (turn * each)) / over, 1));
+        return Side(turn - 1) + ((Side(turn) - Side(turn - 1)) * part);
+    }
 
     /// <summary>
     /// Where the head turns when one has stood for long, to the left and up in degrees: from one side to the other, with a rest at each, and not at all in the first seconds.
@@ -165,6 +210,8 @@ public static class PersonBearing
         var (from, to) = (Place(which, chance), Place(which + 1, chance));
         return (from.Left + ((to.Left - from.Left) * part), from.Up + ((to.Up - from.Up) * part));
     }
+
+    private static bool GoesSlowly(double speed) => speed is > Gait.IdleBelow and <= CreepsBelow;
 
     private static (double Left, double Up) Place(double which, double chance)
     {

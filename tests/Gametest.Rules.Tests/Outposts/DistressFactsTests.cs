@@ -162,6 +162,7 @@ public class DistressFactsTests
         Assert.Equal("Only two things go with you: 2 things stay here", Line(After(new Emptied((byte)EmptiedWhat.EnoughAlong, 0, 0, 0, 2, along))));
         Assert.Equal("You have no room, and only two things go with you: 250 ore and 2 things left", Line(After(new Emptied((byte)EmptiedWhat.NoRoom, 0, 0, 250, 2, both))));
         Assert.Equal("You took 100 ore; 2 things left: only two things go with you", Line(After(new Emptied((byte)EmptiedWhat.Took, 100, 0, 0, 2, along))));
+        Assert.Equal("You took 250 ore; 250 ore and 1 thing left: you have no room, and only two things go with you", Line(After(new Emptied((byte)EmptiedWhat.Took, 250, 0, 250, 1, both))));
         Assert.Equal("You took 100 ore; 250 ore left", Line(After(new Emptied((byte)EmptiedWhat.Took, 100, 0, 250, 0, (byte)EmptiedStays.Room))));
     }
 

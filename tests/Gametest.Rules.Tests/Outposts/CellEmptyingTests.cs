@@ -295,6 +295,60 @@ public class CellEmptyingTests
         world.Holds();
     }
 
+    // The other order: what is on its way out of the backpack that lies there has its room in the one's own already. So with a
+    // tool out of the hand, and with a thing off the ground.
+    [Fact]
+    public void WhatIsOnItsWayOutOfABackpackCountsAsInOnesOwn()
+    {
+        var world = OneLies(rows: []);
+        world.Join(2, Beside, 250, [1, 2]);
+        var (tool, torch) = (Locker.StockOf(2)[0].Id, Locker.StockOf(2)[1].Id);
+        Assert.Equal(ThingRefusal.None, world.Cell(2).TryPlace(2, torch, (byte)GearPlace.Tool, world.Turn));
+        world.PutDown(2, tool);
+        world.Run(40);
+        Assert.Equal(GearPlace.Tool, world.Cell(2).PlaceOf(2, torch));
+        Assert.Equal((1, LedgerAccount.Ground), (world.Cell(2).BackpackOf(2)!.Carried.Length, world.Holder(tool)));
+
+        world.Way = () => 5;
+        Assert.Null(world.Empty(2, First));
+        world.Run(1);
+        Assert.Equal(ThingRefusal.TooHeavy, world.Cell(2).TryPlace(2, torch, 0, world.Turn));
+        Assert.Equal(ThingRefusal.TooHeavy, world.Cell(2).TryPickUp(2, tool, world.Turn).Refusal);
+
+        world.Run(60);
+        Assert.Equal(new Emptied((byte)EmptiedWhat.Took, 500, 0), Answer(world, 2));
+        Assert.Equal((GearPlace.Tool, LedgerAccount.Ground), (world.Cell(2).PlaceOf(2, torch), world.Holder(tool)));
+        world.Holds();
+    }
+
+    // The same with the limit of two: the second is on its way out of the backpack, and the third is not picked up meanwhile.
+    [Fact]
+    public void WhatIsOnItsWayOutOfABackpackCountsAmongTheTwo()
+    {
+        var world = OneLies(rows: [2], ore: 0);
+        foreach (var row in new[] { 1, 3 })
+        {
+            Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(Gametest.Rules.Ledger.OutpostBookings.TakeFromLocker(Locker.StockOf(1)[row - 1].Id, 1, 2))));
+        }
+
+        var last = world.Close(1);
+        world.Open(1, last with { Place = Beside });
+        world.Run(25);
+        var third = Locker.StockOf(1)[2].Id;
+        world.PutDown(1, third);
+        world.Run(25);
+
+        world.Way = () => 5;
+        Assert.Null(world.Empty(1, First));
+        world.Run(1);
+        Assert.Equal(ThingRefusal.EnoughAlong, world.Cell(1).TryPickUp(1, third, world.Turn).Refusal);
+
+        world.Run(60);
+        Assert.Equal(new Emptied((byte)EmptiedWhat.Took, 0, 1), Answer(world, 1));
+        Assert.Equal(LedgerAccount.Ground, world.Holder(third));
+        world.Holds();
+    }
+
     // What one is picking up off the ground may be the last there is room for.
     [Fact]
     public void WhilePickingSomethingUpOneWaits()

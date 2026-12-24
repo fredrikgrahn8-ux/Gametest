@@ -15,6 +15,11 @@ public static partial class GuiNow
         ? [new(new(GuiKind.Word, GuiPlace.Top, string.Empty, GuiWords.KeysElsewhere, [], GuiWords.KeysElsewhereWhy(state.CanHandOver), null), Always: true)]
         : [];
 
+    // A touch of X is answered where the game speaks, under what it says; it is over in two seconds, and Alt says it any time.
+    private static Draft[] OfPace(GuiState state) => state is { PaceChanged: true, Walks: { } walks }
+        ? [new(new(GuiKind.Word, GuiPlace.Top, string.Empty, GuiWords.Pace(walks), [], null, null))]
+        : [];
+
     // A whole suit is worth a word only while someone is marked, and with Alt.
     private static IEnumerable<Draft> OfSuit(GuiState state, bool more)
     {
@@ -36,7 +41,7 @@ public static partial class GuiNow
 
         foreach (var (key, does) in more ? state.OtherKeys : [])
         {
-            yield return OfSelf(key, does, [], null, null);
+            yield return OfSelf(key, does, key == PaceKey && state.Walks is { } walks ? [GuiWords.PaceNow(walks)] : [], null, null);
         }
     }
 

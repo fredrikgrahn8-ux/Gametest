@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using NATS.Client.Core;
@@ -19,7 +20,8 @@ internal sealed class FakeNats : INatsClient
     /// <summary>Gets or sets who answers a request: the subject and the bytes.</summary>
     public Func<string, byte[], Task<byte[]>> Answer { get; set; } = (_, _) => throw new NatsNoRespondersException();
 
-    public INatsConnection Connection => throw new NotSupportedException();
+    /// <summary>Gets a connection that a cell server can open its inbox on: nothing ever comes there.</summary>
+    public INatsConnection Connection { get; } = DispatchProxy.Create<INatsConnection, SilentConnection>();
 
     public ValueTask PublishAsync<T>(
         string subject, T data, NatsHeaders? headers = null, string? replyTo = null, INatsSerialize<T>? serializer = null, NatsPubOpts? opts = null, CancellationToken cancellationToken = default)

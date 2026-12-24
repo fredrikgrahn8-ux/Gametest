@@ -48,6 +48,45 @@ public class GaitTests
         Near(8.69, Gait.SprintSpeed);
     }
 
+    // The calm walk has a clip of its own, with a longer step, so that it is no hurried patter at 1.7 m/s: some two steps a second.
+    [Theory]
+    [InlineData(1.7, 1.0)]
+    [InlineData(1.44, 1.0)]
+    [InlineData(1.7, 1.1)]
+    public void WhoStrollsHasItsOwnClipAndItsFeetKeepUp(double speed, double legs)
+    {
+        var pick = Gait.AsSaid(Gait.Pick(speed, legs), true, speed, legs);
+
+        Assert.Equal(Gait.Stroll, pick.Clip);
+        Near(speed, pick.PlayRate * Gait.NaturalSpeed(pick, legs));
+        Assert.True(pick.PlayRate < Gait.Pick(speed, legs).PlayRate);
+        Assert.Equal(Gait.Pick(speed, legs), Gait.AsSaid(Gait.Pick(speed, legs), false, speed, legs));
+    }
+
+    // It is asked for by speed and bearing, whoever asks: at every speed that is no jog, also where the body still holds the jog's clip.
+    [Theory]
+    [InlineData(0.8)]
+    [InlineData(1.5)]
+    [InlineData(2.4)]
+    [InlineData(PersonBearing.CreepsBelow)]
+    public void TheCalmStepIsThereAtEverySpeedBelowTheJog(double speed)
+    {
+        foreach (var clip in new[] { Gait.Walk, Gait.Jog })
+        {
+            var pick = Gait.AsSaid(Gait.Play(clip, speed), true, speed);
+
+            Assert.Equal(Gait.Stroll, pick.Clip);
+            Near(speed, pick.PlayRate * Gait.NaturalSpeed(pick));
+        }
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(5)]
+    [InlineData(8)]
+    public void WhoStandsJogsOrRunsDoesItAsBeforeWhateverIsSaid(double speed) =>
+        Assert.Equal(Gait.Pick(speed), Gait.AsSaid(Gait.Pick(speed), true, speed));
+
     [Fact]
     public void TheSwitchesAreAtTheGeometricMeansOfNeighbouringSpeeds()
     {

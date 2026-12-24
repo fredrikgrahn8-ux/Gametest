@@ -294,6 +294,7 @@ public partial class GuiCheck : Node
         var things = GuiNow.Things(items);
         var most = items.Select(i => i.Words).DefaultIfEmpty(0).Max();
         var collides = Collides(size) ?? CollidesAtTheLeft(size);
+        var unsaid = Unsaid(items);
         var coveredAtMost = alt ? limits.CoveredWithAltAtMostPercent
             : told == Told.Known ? limits.CoveredKnownAtMostPercent : limits.CoveredFirstTimesAtMostPercent;
         var line = Text(
@@ -307,10 +308,21 @@ public partial class GuiCheck : Node
                 (resting is null || resting <= limits.RestingMarksAtMostPercent, Text($"at most {limits.RestingMarksAtMostPercent} % at rest")),
                 (words.Count == 0 || smallest >= textAtLeast, $"text at least {textAtLeast} px"),
                 (collides is null, $"words on words, or outside the window: {collides}"),
+                (unsaid is null, $"every word is drawn: \"{unsaid}\" is not"),
                 (over.Percent <= OverTheFigureAtMostPercent, Text($"the card over the player: {over.Percent:0.0} % of the figure, {over.Camera}")),
                 (least.Contrast >= limits.ContrastAtLeast, Text($"contrast at least {limits.ContrastAtLeast}")),
             ],
             line);
+    }
+
+    // The first title or fact, of what is said at the top and at the left, that is not on the screen; null when all are. Two things
+    // whose marks have the same names lose the first of them.
+    private string? Unsaid(IReadOnlyList<GuiItem> items)
+    {
+        var drawn = view.Marks.OfType<WordsMark>().Select(w => w.Words).ToList();
+        return items.Where(i => i.Kind is GuiKind.Notice or GuiKind.Word or GuiKind.Self)
+            .SelectMany(i => i.Facts.Prepend(i.Title))
+            .FirstOrDefault(said => !drawn.Exists(w => w.Contains(said, StringComparison.Ordinal)));
     }
 
     // The same with the camera over the left shoulder, where the card stands on the figure's other side.

@@ -100,6 +100,7 @@ public class PeopleFilesTests
         var file = File.ReadAllBytes(Path.Combine(Folder(), "moves.res"));
 
         Assert.Equal(2, asked.Count);
+        asked.Add(Gametest.Rules.Bodies.Gait.Stroll);
         // The names are written out in it, each with its length before it and a zero after it.
         Assert.All(asked, name => Assert.True(file.AsSpan().IndexOf(Written(name)) > 0, $"there is no movement {name}"));
         Assert.InRange(file.Length, 10_000, 400_000);

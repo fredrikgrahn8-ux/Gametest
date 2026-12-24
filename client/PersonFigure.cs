@@ -59,6 +59,8 @@ internal sealed partial class PersonFigure : Node3D
     private float works;
     private float palms;
     private float fell;
+    private Vector3 stood;
+    private float sinceLeap = 1;
     private float stoop = 1;
     private float press = 1;
     private float flinch;
@@ -94,6 +96,7 @@ internal sealed partial class PersonFigure : Node3D
         AddChild(body);
         dress = PersonDress.PutOn(body, number);
         weapon = WeaponHands.AddTo(body, weaponNode);
+        weapon.Way = PersonBearing.RestsAs(number);
         weapon.BackMetres = dress?.BackMetres ?? weapon.BackMetres;
         reach = PersonReach.AddTo(body, weapon);
         air = new PersonAir(this, chance);
@@ -184,9 +187,9 @@ internal sealed partial class PersonFigure : Node3D
         FramesShown++;
         var (step, before) = ((float)delta, now);
         (now, around) = (does, surroundings);
-        body.ShownSpeed = now.Speed;
+        body.Go(now.Goes);
         stoodFor = now.Speed < Gait.IdleBelow && now.Deed == Deed.None && !now.Ready && !now.Aims ? stoodFor + step : 0;
-        var strains = Math.Max(Math.Clamp(((float)now.Speed - 3) / 5, 0, 1), now.Deed == Deed.Lifts && now.GoesOn ? 1 : 0.35f * (float)now.Load);
+        var strains = Math.Max((float)PersonBearing.Strain(now.Speed, now.Strolls), now.Deed == Deed.Lifts && now.GoesOn ? 1 : 0.35f * (float)now.Load);
         effort = Mathf.Lerp(effort, strains, 1 - Mathf.Exp(-step / (strains > effort ? 4f : 9f)));
         flinch = Mathf.MoveToward(flinch, 0, step / 0.5f);
         stoop = Mathf.MoveToward(stoop, 1, step / StoopSeconds);
@@ -229,6 +232,20 @@ internal sealed partial class PersonFigure : Node3D
         }
     }
 
+    /// <summary>Who has been carried home has slept there and stands: he does not get up from where he fell.</summary>
+    private void Wake(float step, bool lies)
+    {
+        // The word that he is awake and his new place need not come in the same frame.
+        var here = GlobalPosition;
+        sinceLeap = FramesShown > 1 && LooseCloth.IsLeap(here.DistanceTo(stood)) ? 0 : sinceLeap + step;
+        stood = here;
+        if (!lies && fell > 0 && sinceLeap < 1)
+        {
+            fell = 0;
+            body.PosedLongSince();
+        }
+    }
+
     /// <summary>Who is downed falls, lies on the slope as it is, and what he had lies beside.</summary>
     private void Lie(float step, in PersonSeen before)
     {
@@ -240,6 +257,7 @@ internal sealed partial class PersonFigure : Node3D
 
         // Who lay there already when this one came to be seen has not just fallen.
         fell = lies && FramesShown == 1 ? 1 : Mathf.MoveToward(fell, lies ? 1 : 0, step / (lies ? 0.75f : 0.4f));
+        Wake(step, lies);
         dropFrom = !lies ? null : dropFrom ?? (weapon.Taken is null ? null : fell < 1 ? weapon.At : OnGround());
         weapon.Dropped = dropFrom is { } from && lies ? (from, OnGround(), fell * fell) : null;
         if (!lies && now.Deed == Deed.Kneels != (body.Posed == PlaceholderBody.Kneel))
@@ -371,6 +389,7 @@ internal sealed partial class PersonFigure : Node3D
         down += 0.36 * stooped;
         lean = Mathf.Lerp(lean, wanted, 1 - Mathf.Exp(-6 * step));
         body.Stance!.HipsDown = (float)down;
+        body.Stance.Leans = (float)PersonBearing.Weight(stoodFor, chance);
 
         // Who stands for long looks about; who sees somebody near looks there for a while; and who works looks at the work.
         var (left, up) = PersonBearing.LooksAbout(stoodFor, chance);

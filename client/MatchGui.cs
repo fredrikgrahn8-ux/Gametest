@@ -388,6 +388,7 @@ public partial class Match
         Suit = lastYou is { } you ? new SuitNow(you.Suit, (BodyState)you.Body) : null,
         LampWanted = lampWanted,
         LampThingId = lampThingId,
+        Pace = pace.Shown,
         Word = says.Now((long)now),
     };
 

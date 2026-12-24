@@ -74,7 +74,8 @@ public readonly record struct ShotSeen(int Id, ShotWeapon Weapon, int BarrelMm, 
 /// <param name="Ground">The rules' ground under it.</param>
 /// <param name="Surface">What is under its feet.</param>
 /// <param name="ClearLine">Whether the line to it is clear.</param>
-public readonly record struct WalkerSeen(int Id, SoundPlace Place, double SpeedMetresPerSecond, GroundKind Ground, Underfoot Surface, bool ClearLine = true);
+/// <param name="Strolls">Whether it strolls when it goes slowly.</param>
+public readonly record struct WalkerSeen(int Id, SoundPlace Place, double SpeedMetresPerSecond, GroundKind Ground, Underfoot Surface, bool ClearLine = true, bool Strolls = false);
 
 /// <summary>A buoy as this player is told of it.</summary>
 /// <param name="Id">The buoy's id.</param>
@@ -159,6 +160,9 @@ public sealed record SoundSeen
 
     /// <summary>The own speed.</summary>
     public double SpeedMetresPerSecond { get; init; }
+
+    /// <summary>Whether the player strolls when it goes slowly.</summary>
+    public bool Strolls { get; init; }
 
     /// <summary>What the player carries, in whole kilograms as the rules count them.</summary>
     public int LoadKg { get; init; }
