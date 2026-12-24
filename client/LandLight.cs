@@ -87,7 +87,10 @@ internal sealed class LandLight : IDisposable
     /// <summary>How far into the night it is.</summary>
     public float Night => sky.Night;
 
-    /// <summary>How high the light stands that casts the shadows now, the sun or the giant, in degrees.</summary>
+    /// <summary>
+    /// How high the light stands that the ground casts shadows from, in degrees. By night it is straight up, for then the ground casts none: the giant's light is weak, its hills are shaded by a map of their own, and to draw
+    /// all the ground once more took a tenth of a frame. People, stones and what is built cast theirs.
+    /// </summary>
     public float ShinesFrom { get; private set; } = 90;
 
     /// <summary>The weather as it is just now, on its way from one to another.</summary>
@@ -180,7 +183,7 @@ internal sealed class LandLight : IDisposable
         sun.ShadowEnabled = (hour.SunShines || giant > 0) && now.Shade > NoShade;
         // Under a closed sky the light comes from all of it: nothing casts an outline on the ground, and what is wet shines of the sky and not of a sun.
         (sun.ShadowOpacity, sun.ShadowBlur) = (now.Shade, 1 + (4 * now.Overcast));
-        ShinesFrom = giant > 0 ? RingedGiant.HeightDegrees : hour.ElevationDegrees;
+        ShinesFrom = giant > 0 ? 90 : hour.ElevationDegrees;
         sun.LightSpecular = before.Shine * (1 - now.Overcast);
     }
 

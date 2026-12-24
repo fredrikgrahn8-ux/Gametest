@@ -36,7 +36,7 @@ void vertex() {
 	place = middle + (fract((place - middle) / BOX) - 0.5) * BOX;
 	float away = distance(place, CAMERA_POSITION_WORLD);
 	vec3 way = normalize(falls);
-	vec3 side = normalize(cross(way, normalize(CAMERA_POSITION_WORLD - place)));
+	vec3 side = normalize(cross(way, normalize(CAMERA_POSITION_WORLD - place)) + vec3(1e-5, 0.0, 0.0));
 	float broad = max(0.0014, 0.6 * pixel * away);
 	float thread = mix(0.07, 0.24, UV2.y * UV2.y);
 	place += side * (UV.x - 0.5) * 2.0 * broad + way * (UV.y - 0.5) * thread;

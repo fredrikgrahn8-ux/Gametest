@@ -19,7 +19,9 @@ void fragment() {
 	float faces = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float ribs = 0.5 + 0.5 * cos(up * 37.7);
 	if (lit) {
-		float core = exp(-pow((up - 0.45) * 3.4, 2.0)) * faces * faces;
+		// Multiplied by itself and not by pow, which says nothing of what is less than nothing.
+		float off = (up - 0.45) * 3.4;
+		float core = exp(-off * off) * faces * faces;
 		vec3 glass = mix(vec3(0.5, 0.1, 0.0), vec3(1.0, 0.254, 0.0), 0.3 + 0.7 * ribs);
 		ALBEDO = vec3(0.02);
 		EMISSION = (glass * (0.55 + 0.45 * faces) + vec3(0.25, 0.16, 0.05) * core) * mix(0.55, 1.0, 1.0 - smoothstep(0.1, 0.75, looks_from.y));
