@@ -47,6 +47,18 @@ def creased(p, size, seed=0):
     return np.clip(1 - np.abs(n - 0.5) * 16, 0, 1)
 
 
+def drops(p, size, share, seed):
+    """Round spots of chance, no two alike: one in each cube of so large a side, where its chance is under the share that has one there; 1 within."""
+    q = np.asarray(p, np.float32) / size
+    i, out = np.floor(q - 0.5).astype(np.int64), np.zeros(len(q), np.float32)
+    for c in range(8):
+        cell = i + np.array([(c >> b) & 1 for b in range(3)])
+        middle = cell + 0.5 + 0.6 * (np.stack([chance(cell, seed + 10 * k) for k in (1, 2, 3)], 1) - 0.5)
+        far = 0.12 + 0.36 * chance(cell, seed + 40) ** 2
+        out = np.maximum(out, ease(np.linalg.norm(q - middle, axis=1), far, far * 0.55) * (chance(cell, seed + 50) < share))
+    return out
+
+
 class Canvas:
     def __init__(self, p, n, uv, bend, v=None):
         self.p, self.n, self.uv = p, n, uv
@@ -232,9 +244,14 @@ class Canvas:
         up = self.n[:, 2]
         z = (self.p[:, 2] - floor) / tall
         self.rain += np.clip(0.50 + 0.42 * up + 0.10 * z + 0.22 * (many(self.p, 0.09, 31, 3) - 0.5), 0, 1)
-        # Mud is thrown up in spots: thick at the ground, fewer and fewer to the knee and over it.
-        low = self.p[:, 2] - floor
-        near = np.exp(-np.maximum(low, 0) / 0.17)
-        splash = many(self.p * np.array([1, 1, 0.55], np.float32), 0.050, 41, 4)
-        spots = noise(self.p, 0.0075, 43) * noise(self.p, 0.013, 45)
-        self.mud += np.clip(0.42 * near + 1.35 * (splash - 0.45) * (0.25 + near) + 0.95 * np.clip(spots - 0.42, 0, 1) * (0.3 + near), 0, 1)
+        # The heels throw it up from below and behind: a film at the ground, and over it fine drops, close at first and then fewer and fewer.
+        low = np.maximum(self.p[:, 2] - floor, 0)
+        k = np.nonzero(low < 0.95)[0]
+        p, l = self.p[k], low[k]
+        behind = 0.30 + 0.70 * ease(self.n[k, 1], -0.35, 0.55)
+        inside = 1 + 0.5 * ease(-self.n[k, 0] * np.sign(p[:, 0]), 0.2, 0.8) * (l < 0.5)
+        thick = behind * inside * (0.45 + 1.1 * ease(many(p, 0.075, 41, 3), 0.35, 0.68))
+        got = 0.95 * np.exp(-l / 0.080) * (0.45 + 0.9 * many(p, 0.016, 47, 4))
+        for size, reach, much, seed in ((0.0120, 0.32, 0.62, 43), (0.0068, 0.27, 0.70, 44), (0.0230, 0.19, 0.42, 45)):
+            got = np.maximum(got, drops(p, size, much * thick * np.exp(-l / reach), seed))
+        self.mud[k] += np.clip(got, 0, 1)

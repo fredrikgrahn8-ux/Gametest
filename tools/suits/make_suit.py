@@ -13,10 +13,15 @@ from kit import *  # noqa: E402,F403
 import paint  # noqa: E402
 from surface import Canvas, many, noise  # noqa: E402
 import json  # noqa: E402
+import dyes  # noqa: E402
+import finish  # noqa: E402
 
-LEVELS = (1.0, 0.33, 0.09)
+LEVELS = (1.0, 0.40, 0.13)
+# How far out what is sewn on lies on each, in metres.
+LIFTS = (0, 0.005, 0.010)
 CHAINS = 8
 STUFFS = 16
+STUFF_PATCH = 15          # in the order that the surface has them
 
 
 class Form:
@@ -343,7 +348,8 @@ def dressed(P, slot, forms, bones):
     v = np.ones((len(p), 4), np.float32)
     v[:, 0] = np.concatenate([np.full(len(m.p), (m.piece.stuff + 0.5) / STUFFS) for m in forms])
     v[:, 1] = np.concatenate([m.flap for m in forms])
-    v[:, 2] = np.concatenate([np.full(len(m.p), 1.0 if m.piece.two_sided else 0.0) for m in forms])
+    # Of a cell it says how far up along it a point is, for the marks in its window.
+    v[:, 2] = np.concatenate([0.05 + 0.40 * np.clip(m.v["along"], 0, 1) if "along" in m.v else np.full(len(m.p), 1.0 if m.piece.two_sided else 0.0) for m in forms])
     v[:, 3] = np.concatenate([np.full(len(m.p), m.piece.tint) for m in forms])
     c.data.foreach_set("color", v.ravel())
     o.data.color_attributes.active_color = c
@@ -365,7 +371,7 @@ def dressed(P, slot, forms, bones):
     return o
 
 
-def level(o, ratio, name):
+def level(o, ratio, name, lift):
     """The same with fewer triangles."""
     n = o.copy()
     n.data = o.data.copy()
@@ -379,7 +385,19 @@ def level(o, ratio, name):
     bpy.ops.object.modifier_move_to_index(modifier="d", index=0)
     bpy.ops.object.modifier_apply(modifier="d")
     n.data.color_attributes.active_color_index = 0
+    lifted(n.data, lift)
     return n
+
+
+def lifted(me, by):
+    """What is sewn on lies farther out on a coarse form, or the cloth under it comes through."""
+    c = np.empty(len(me.vertices) * 4, np.float32)
+    me.color_attributes[0].data.foreach_get("color", c)
+    sewn = np.floor(c.reshape(-1, 4)[:, 0] * STUFFS + 0.01).astype(int) == STUFF_PATCH
+    p, out = np.empty(len(me.vertices) * 3, np.float32), np.empty(len(me.vertices) * 3, np.float32)
+    me.vertices.foreach_get("co", p)
+    me.vertices.foreach_get("normal", out)
+    me.vertices.foreach_set("co", (p.reshape(-1, 3) + by * sewn[:, None] * out.reshape(-1, 3)).ravel())
 
 
 STUFF_COLOURS = np.array([(.10, .13, .15), (.32, .33, .32), (.05, .05, .05), (.09, .085, .075), (.1, .1, .1), (.055, .05, .048), (.12, .12, .10), (.10, .10, .09), (.13, .14, .14), (.2, .2, .18), (.03, .03, .03), (.09, .06, .04), (.16, .07, .05),
@@ -484,7 +502,7 @@ if __name__ == "__main__":
     paint.write(form, name + "_form.webp", light=False, quality=92)
     paint.write(made, name + "_made.webp", light=False, quality=88)
     del form, made, bakes
-    json.dump(suit.measures(forms), open(name + ".json", "w"), indent=1)
+    json.dump({**suit.measures(forms), "dyes": dyes.of(A[5], P.who)}, open(name + ".json", "w"), indent=1)
     bones_added(P, bones)
     names = P.names + [b[0] for b in bones]
     slots = {}
@@ -497,9 +515,10 @@ if __name__ == "__main__":
     out = []
     for slot, parts_ in slots.items():
         o = dressed(P, slot, parts_, names)
-        out += [o] + [level(o, r, f"{slot}{i}") for i, r in enumerate(LEVELS) if i]
+        out += [o] + [level(o, r, f"{slot}{i}", LIFTS[i]) for i, r in enumerate(LEVELS) if i]
     only(P.arm, *out)
     print("SUIT levels", {i: sum(len(o.data.polygons) for o in out if (o.name[-1] == str(i)) or (i == 0 and not o.name[-1].isdigit())) for i in range(3)}, flush=True)
     bpy.ops.export_scene.gltf(filepath=name + ".glb", use_selection=True, export_rest_position_armature=False, export_animations=False, export_def_bones=False, export_skins=True, export_influence_nb=4, export_morph=True, export_morph_normal=True, export_morph_tangent=False,
                               export_normals=True, export_tangents=False, export_materials="NONE", export_image_format="NONE", export_vertex_color="ACTIVE", export_yup=True)
+    finish.finish(name + ".glb", os.path.join(os.path.dirname(A[2]), P.who + ".glb"), name + ".json")
     print("SUIT done", name, flush=True)

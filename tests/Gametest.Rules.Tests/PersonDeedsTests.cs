@@ -1,3 +1,4 @@
+using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Bodies;
 using Gametest.Rules.Protocol;
@@ -48,6 +49,31 @@ public class PersonDeedsTests
     private static OtherKnown Still(int id) => new(id, Places[id - 1].X, Places[id - 1].Z, 0, false, false);
 
     private static Deed[] DeedsOfTheOthers(in OwnKnown own) => [.. PersonDeeds.OfOthers(own, [Still(2), Still(3)]).Select(s => s.Deed)];
+
+    [Fact]
+    public void LampAndCellsSayWhatIsToldOfOneselfAndNothingOfTheOthers()
+    {
+        var known = First(AtTheSilo()) with { IsLampLit = true, Charge = 0.4 };
+
+        var own = PersonDeeds.OfOwn(known);
+
+        Assert.True(own.IsLampLit);
+        Assert.Equal(0.4, own.Charge, 9);
+        Assert.All(PersonDeeds.OfOthers(known, [Still(2), Still(3)]), other => Assert.True(!other.IsLampLit && other.Charge <= 0));
+    }
+
+    [Fact]
+    public void WhatIsLeftIsOfAllCellsTogether()
+    {
+        var full = CellThings.CapacityWh(ThingKind.Pack);
+        var crate = new CrateRecipe(600, 400, 300, 30, 900, 1);
+
+        Assert.Equal(0.25, PersonDeeds.ChargeLeft([crate, CellThings.Pack, CellThings.Pack], [0, full / 2, 0]), 2);
+        Assert.Equal(1, PersonDeeds.ChargeLeft([CellThings.Pack], [full * 2]), 9);
+        Assert.Equal(0, PersonDeeds.ChargeLeft([CellThings.Pack], null), 9);
+        Assert.Equal(0, PersonDeeds.ChargeLeft([crate], [5]), 9);
+        Assert.Equal(0, PersonDeeds.ChargeLeft([], []), 9);
+    }
 
     // Proof A of the review.
     [Fact]

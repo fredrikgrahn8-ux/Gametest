@@ -41,6 +41,24 @@ public class SuitMeasuresTests
         Assert.Equal(1, bend.At(20), 6);
     }
 
+    [Fact]
+    public void ItSaysItsColoursAndWhetherItIsClosed()
+    {
+        var all = Colours(SuitDyes.Stuffs, "#4a302e");
+        var read = SuitMeasures.Read(Dyed(all, all));
+
+        Assert.True(read.Sealed);
+        Assert.Equal(SuitDyes.Stuffs, read.Dyes.Bared.Count);
+        Assert.Equal("#4a302e", read.Dyes.Whole[0]);
+        Assert.Throws<FormatException>(() => SuitMeasures.Read(Dyed(all, Colours(3, "#4a302e"))));
+        Assert.Throws<FormatException>(() => SuitMeasures.Read(Dyed(all, Colours(SuitDyes.Stuffs, "brown--"))));
+    }
+
+    private static string Colours(int count, string one) => "[" + string.Join(", ", Enumerable.Repeat("\"" + one + "\"", count)) + "]";
+
+    private static string Dyed(string some, string sewn) =>
+        """{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17], "sealed": true, "dyes": {"whole": """ + some + ", \"bared\": " + some + ", \"sewn\": " + sewn + "}}";
+
     [Theory]
     [InlineData("not a file")]
     [InlineData("{}")]

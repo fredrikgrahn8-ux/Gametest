@@ -16,7 +16,7 @@ public partial class SuitCloth : SkeletonModifier3D
     private const float LongestStep = 1f / 30;
 
     // How far a metre a second of air lifts it, in radians, and how far at the most.
-    private const float AirLifts = 0.040f;
+    private const float AirLifts = 0.026f;
     private const float AirMost = 0.45f;
 
     // How much of the hips' lean it does not follow.
@@ -34,7 +34,7 @@ public partial class SuitCloth : SkeletonModifier3D
 
     // Along a leg from the hip to the knee and on to the ankle: where it is felt, and how thick it is there with what is worn on it.
     private static readonly (bool Shin, float At, float Radius)[] Leg =
-        [(false, 0.15f, 0.118f), (false, 0.4f, 0.116f), (false, 0.7f, 0.108f), (false, 0.97f, 0.102f), (true, 0.3f, 0.096f), (true, 0.6f, 0.084f), (true, 0.85f, 0.074f)];
+        [(false, 0.15f, 0.094f), (false, 0.4f, 0.092f), (false, 0.7f, 0.086f), (false, 0.97f, 0.082f), (true, 0.3f, 0.080f), (true, 0.6f, 0.074f), (true, 0.85f, 0.066f)];
 
     private readonly List<Strip> strips = [];
     private readonly List<Joint> joints = [];
@@ -50,22 +50,26 @@ public partial class SuitCloth : SkeletonModifier3D
     /// <summary>The wind in the world, in metres a second.</summary>
     public Vector3 Wind { get; set; }
 
-    /// <summary>Whether there is anything for it to move.</summary>
-    public bool HasStrips => strips.Count > 0;
+    /// <summary>Whether a bone is of what hangs loose, as the tools name it; a suit has no other bones of its own.</summary>
+    internal static bool IsLoose(string bone) => bone.StartsWith("skirt_", StringComparison.Ordinal) || bone == "bag";
 
-    /// <summary>Takes up the strips of the skeleton whose names begin so; to be called again when a suit is changed.</summary>
-    internal void TakeUp(Skeleton3D skeleton, string prefix)
+    /// <summary>
+    /// Takes up what hangs loose of the suit whose coat it is, and of the one whose bag it is, by their words, which their bones' names begin with; null where there is none. To be called when a suit has been changed, and it forgets the
+    /// shapes of parts that are no more.
+    /// </summary>
+    internal void TakeUp(Skeleton3D skeleton, string? coat, string? pack)
     {
+        joints.RemoveAll(j => !j.IsThere);
         strips.Clear();
         hips = skeleton.FindBone("Hips");
         var root = skeleton.GetBoneGlobalRest(hips);
         hipsRest = root.Basis;
-        for (var i = 0; skeleton.FindBone($"{prefix}skirt_{i}_0") is var first and >= 0; i++)
+        for (var i = 0; skeleton.FindBone($"{coat}_skirt_{i}_0") is var first and >= 0; i++)
         {
-            strips.Add(new Strip(skeleton, first, skeleton.FindBone($"{prefix}skirt_{i}_1"), root, 0.135f, 0));
+            strips.Add(new Strip(skeleton, first, skeleton.FindBone($"{coat}_skirt_{i}_1"), root, 0.085f, 0));
         }
 
-        if (skeleton.FindBone($"{prefix}bag") is var bag and >= 0)
+        if (skeleton.FindBone($"{pack}_bag") is var bag and >= 0)
         {
             strips.Add(new Strip(skeleton, bag, -1, root, 0.12f, 0.062f));
         }
@@ -80,32 +84,32 @@ public partial class SuitCloth : SkeletonModifier3D
         begun = false;
     }
 
-    /// <summary>Takes up the shapes that the cloth has at bent joints; to be called again when a suit is changed.</summary>
-    internal void Shape(Skeleton3D skeleton, IEnumerable<(MeshInstance3D Part, IReadOnlyList<SuitBend> Bends)> parts)
+    /// <summary>Takes up the shapes that a part has at bent joints.</summary>
+    internal void Shape(Skeleton3D skeleton, MeshInstance3D part, IReadOnlyList<SuitBend> bends)
     {
-        joints.Clear();
-        foreach (var (part, bends) in parts)
+        foreach (var bend in bends)
         {
-            foreach (var bend in bends)
+            if (part.FindBlendShapeByName(bend.Shape) is var shape and >= 0)
             {
-                if (part.FindBlendShapeByName(bend.Shape) is var shape and >= 0)
-                {
-                    joints.Add(new Joint(skeleton, part, shape, bend));
-                }
+                joints.Add(new Joint(skeleton, part, shape, bend));
             }
         }
     }
 
+    public override void _EnterTree() => GetParent<Skeleton3D>().SkeletonUpdated += Follow;
+
+    public override void _ExitTree() => GetParent<Skeleton3D>().SkeletonUpdated -= Follow;
+
     public override void _ProcessModificationWithDelta(double delta)
     {
-        if (GetSkeleton() is not { } skeleton)
+        if (strips.Count == 0 || GetSkeleton() is not { } skeleton)
         {
             return;
         }
 
-        joints.ForEach(j => j.Follow(skeleton));
-        if (strips.Count == 0)
+        if (Away(skeleton) > PersonLevels.ClothMetres)
         {
+            begun = false;
             return;
         }
 
@@ -126,6 +130,19 @@ public partial class SuitCloth : SkeletonModifier3D
 
         begun = true;
     }
+
+    /// <summary>The shapes at the joints, when all that moves the bones has done so: the hands are laid on a weapon after the cloth has been moved, and an arm is then bent in another way than the clip has it.</summary>
+    private void Follow()
+    {
+        var skeleton = GetParent<Skeleton3D>();
+        // Only the nearest form has them.
+        if (joints.Count > 0 && Away(skeleton) < PersonLevels.NearMetres + 1)
+        {
+            joints.ForEach(j => j.Follow(skeleton));
+        }
+    }
+
+    private float Away(Skeleton3D skeleton) => GetViewport().GetCamera3D() is { } camera ? camera.GlobalPosition.DistanceTo(skeleton.GlobalPosition) : 0;
 
     /// <summary>The hips' turn without most of their lean.</summary>
     private static Basis Righted(Basis lean)
@@ -228,9 +245,11 @@ public partial class SuitCloth : SkeletonModifier3D
             hang = limb.Item1 == "Hips" ? skeleton.GetBoneGlobalRest(above).Basis.Inverse() * Vector3.Down : Vector3.Zero;
         }
 
+        public bool IsThere => GodotObject.IsInstanceValid(part);
+
         public void Follow(Skeleton3D skeleton)
         {
-            if (!part.IsVisibleInTree())
+            if (!IsThere || !part.IsVisibleInTree())
             {
                 return;
             }

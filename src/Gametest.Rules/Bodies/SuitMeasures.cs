@@ -19,6 +19,12 @@ public sealed record SuitMeasures(double Sole, double Back, double HatHeight, do
     /// <summary>Where the lamp's pane is and which way it shines, on the body as its form is bound: x, up and ahead of each. Empty where there is no lamp.</summary>
     public IReadOnlyList<double> Lamp { get; init; } = [];
 
+    /// <summary>The colours of its stuffs.</summary>
+    public SuitDyes Dyes { get; init; } = SuitDyes.Plain;
+
+    /// <summary>Whether what is on the head is closed all round: then neither face nor hair is there to be seen.</summary>
+    public bool Sealed { get; init; }
+
     /// <summary>Reads the file.</summary>
     /// <exception cref="FormatException">It is not such a file, or says something that no suit has.</exception>
     public static SuitMeasures Read(string json)
@@ -28,7 +34,11 @@ public sealed record SuitMeasures(double Sole, double Back, double HatHeight, do
             using var read = JsonDocument.Parse(json);
             var root = read.RootElement;
             var hat = root.GetProperty("hat").EnumerateArray().Select(e => e.GetDouble()).ToArray();
-            var found = new SuitMeasures(root.GetProperty("sole").GetDouble(), root.GetProperty("back").GetDouble(), hat[0], hat[1], hat[2]) { Bends = BendsIn(root), Lamp = LampIn(root) };
+            var found = new SuitMeasures(root.GetProperty("sole").GetDouble(), root.GetProperty("back").GetDouble(), hat[0], hat[1], hat[2]) 
+            {
+                Bends = BendsIn(root), Lamp = LampIn(root), Dyes = root.TryGetProperty("dyes", out var dyes) ? SuitDyes.In(dyes) : SuitDyes.Plain,
+                Sealed = root.TryGetProperty("sealed", out var closed) && closed.GetBoolean(),
+            };
             return found.Sole is >= 0 and < 0.06 && found.Back is > 0.05 and < 0.6 && hat.Length == 3
                 ? found
                 : throw new FormatException($"no suit has soles of {found.Sole} m and a back of {found.Back} m");

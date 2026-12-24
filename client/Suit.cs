@@ -17,9 +17,9 @@ internal sealed record Suit(string Word, string Shown)
     /// <summary>All of them.</summary>
     public static IReadOnlyList<Suit> All { get; } = [Coat];
 
-    /// <summary>The slots that a suit has a part in, in the order that they are put on.</summary>
+    /// <summary>The slots that a suit can have a part in, in the order that they are put on: all but what is under it and what is in the hands or carried for itself.</summary>
     public static IReadOnlyList<GearSlot> Slots { get; } =
-        [GearSlot.LegGuards, GearSlot.Boots, GearSlot.ChestPlate, GearSlot.ArmGuards, GearSlot.Gloves, GearSlot.Belt, GearSlot.Harness, GearSlot.Backpack, GearSlot.Cloak, GearSlot.Helmet];
+        [GearSlot.LegGuards, GearSlot.Boots, GearSlot.ChestPlate, GearSlot.ArmGuards, GearSlot.ShoulderGuards, GearSlot.Gloves, GearSlot.Belt, GearSlot.Harness, GearSlot.Backpack, GearSlot.Cloak, GearSlot.Helmet];
 
     /// <summary>The one with this name.</summary>
     /// <exception cref="FormatException">There is none.</exception>

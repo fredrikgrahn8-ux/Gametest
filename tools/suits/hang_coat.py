@@ -79,32 +79,39 @@ def coat(P, cut, pose):
     body = cut.body()
     keep = P.under["p"]
     P.under["p"] = body
-    got = P.hang("coat", p, g["f"], g["w"], pins, pose, more=0.015, bending=1.6, mass=0.45)
+    got = P.hang("coat", p, g["f"], g["w"], pins, pose, more=0.028, bending=0.9, mass=0.45)
     P.under["p"] = keep
     return g, p, got
 
 
 SKIRT = (232, 58)
 OVERLAP = 0.17          # how far the left front goes over the right, in radians, on each side of the middle
+OPEN = 0.24             # and how far from the middle each of them is at the hem: under the last latch the fronts go apart
 
 
 def skirt(P, cut, pose):
-    """From the belt down: one cloth that begins under the left front and ends over the right, slit behind so that one can stride."""
+    """From the belt down: one cloth that begins under the left front and ends over the right, slit behind so that one can stride, and open in front from the thighs down."""
     nu, nv = SKIRT
     front = -np.pi / 2
     a = np.linspace(front - OVERLAP, front + 2 * np.pi + OVERLAP, nu)
     t = np.linspace(0, 1, nv)
     A, T = np.meshgrid(a, t)
-    z = cut.belt - (cut.belt - cut.hem) * T
+    apart = OVERLAP - (OVERLAP + OPEN) * np.clip((T - 0.40) / 0.60, 0, 1) ** 1.4
+    A = front + np.pi + (A - front - np.pi) * (np.pi + apart) / (np.pi + OVERLAP)
+    # The hem is no circle: longer behind, and each front's corner has been cut away round.
+    behind = 0.5 - 0.5 * np.cos(A - front)
+    corner = np.minimum(A - A[:, :1], A[:, -1:] - A)
+    long = 0.97 + 0.11 * behind ** 1.5 - 0.13 * ease(corner, 0.42, 0.0) ** 2 + 0.012 * np.sin(3 * A + 1)
+    z = cut.belt - (cut.belt - cut.hem) * T * long
     top = cut.trunk.radius(A, np.full_like(A, cut.belt)) + PADDING + 0.004
-    hips = cut.trunk.radius(A, np.maximum(z, cut.trunk.low)) + 0.026
-    # It is cut wide, and the width falls in folds: from the hips down, deeper toward the hem, none where the fronts lie flat.
+    hips = cut.trunk.radius(A, np.maximum(z, cut.trunk.low)) + 0.014
+    # There is more cloth in it than its width: it is gathered under the belt, and falls in folds from there all the way down.
     B = A - np.pi / 2
-    width = 0.55 * np.sin(9 * B + 0.7) + 0.30 * np.sin(14 * B + 2.1) + 0.25 * np.sin(5 * B + 4.0)
-    calm = ease(np.abs(((A - front + np.pi) % (2 * np.pi)) - np.pi), OVERLAP + 0.05, OVERLAP + 0.45)
-    r = np.maximum(top + (0.058 + 0.026 * width * calm) * T, hips * ease(T, 0, 0.2) + top * (1 - ease(T, 0, 0.2)))
+    folds = 0.50 * np.sin(11 * B + 0.7) + 0.32 * np.sin(17 * B + 2.1) + 0.26 * np.sin(6 * B + 4.0)
+    calm = ease(corner, 0.06, 0.34)
+    r = np.maximum(top + 0.018 * T, hips * ease(T, 0, 0.2) + top * (1 - ease(T, 0, 0.2))) + calm * (1 + folds) * (0.004 * ease(T, 0.0, 0.06) + 0.012 * T)
     # What lies over is a little farther out.
-    r += 0.012 * ease(A, front + 2 * np.pi - OVERLAP - 0.12, front + 2 * np.pi - OVERLAP + 0.05)
+    r += 0.010 * ease(A, front + 2 * np.pi - OVERLAP - 0.12, front + 2 * np.pi - OVERLAP + 0.05)
     p = np.stack([np.cos(A) * r, cut.trunk.middle(np.full_like(A, cut.belt)) + np.sin(A) * r, z], -1).reshape(-1, 3)
     f = grid(nu, nv, False)
     mid = ((A.reshape(-1)[f].mean(1) - np.pi / 2 + np.pi) % (2 * np.pi)) - np.pi
@@ -113,7 +120,7 @@ def skirt(P, cut, pose):
     w[:, P.at["pelvis"]] = 1
     pins = np.where(T.reshape(-1) < 0.04, 1.0, 0.0)
     g = dict(p=p, f=f, n=normals_of(p, f), w=w)
-    return g, p, P.hang("skirt", p, f, w, pins, pose, ease_out=0.020, more=0.0, bending=1.8, mass=0.7, frames=90)
+    return g, p, P.hang("skirt", p, f, w, pins, pose, ease_out=0.014, more=0.0, bending=0.9, mass=0.7, frames=100)
 
 
 CAPE = (200, 50)
@@ -132,7 +139,9 @@ def cape(P, cut, pose):
     inner, wide, slope = 0.094, 0.290, np.tan(np.radians(53))
     far = inner + (wide - inner) * T
     c = J["neck_01"]
-    p = np.stack([np.sin(A) * far * 1.02, c[1] + 0.012 - np.cos(A) * far * 1.05, c[2] + 0.030 + LET_DOWN - slope * (far - inner)], -1).reshape(-1, 3)
+    # Cut fuller than it lies, so that it falls in folds from the shoulder.
+    full = 0.012 * T * np.sin(8 * A + 0.6) + 0.007 * T * np.sin(5 * A + 2.0)
+    p = np.stack([np.sin(A) * far * 1.02, c[1] + 0.012 - np.cos(A) * far * 1.05, c[2] + 0.030 + LET_DOWN - slope * (far - inner) + full], -1).reshape(-1, 3)
     f = grid(nu, nv, True)[:, ::-1]
     deg, tm = np.degrees(A.reshape(-1)), T.reshape(-1)
     md = deg[f]
@@ -151,7 +160,7 @@ def cape(P, cut, pose):
     arm = P.share(P.under["w"], *ARMS)
     keep = P.under["p"]
     P.under["p"] = cut.body() + P.under["n"] * (0.016 + 0.004 * arm)[:, None]
-    got = P.hang("cape", g["p"], g["f"], g["w"], pins, pose, ease_out=0.006, more=0.0, bending=5.0, mass=0.7, frames=85, still=True, lower=LET_DOWN, self_meet=True)
+    got = P.hang("cape", g["p"], g["f"], g["w"], pins, pose, ease_out=0.006, more=0.02, bending=1.6, mass=0.8, frames=90, still=True, lower=LET_DOWN, self_meet=True)
     P.under["p"] = keep
     return g, g["p"], got
 

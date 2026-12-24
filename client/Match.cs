@@ -926,6 +926,7 @@ public partial class Match : Node3D
             Speed = ownShownSpeed, Creeps = !smoke && hasControls && Input.IsActionPressed("creep"), CarriedG = carriedG,
             Hand = toolKind switch { ThingKind.Torch => InHand.Torch, ThingKind.Tool => InHand.Tool, _ => InHand.Weapon },
             Marks = marked is not null, Locks = target?.YourLock > 0,
+            IsLampLit = lampWanted && lampThingId != 0 && lampCarried.Any(c => c.Id == lampThingId), Charge = PersonDeeds.ChargeLeft([.. lampCarried.Select(c => c.Recipe)], lampCharges),
         };
         own!.Marks = marked;
         own.Seen = PersonDeeds.OfOwn(known);

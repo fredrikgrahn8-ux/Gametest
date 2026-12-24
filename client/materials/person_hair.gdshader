@@ -10,9 +10,12 @@ uniform sampler2D form_map : filter_linear_mipmap_anisotropic;
 // How hard a hat or a hood presses it down, from 0 to 1.
 uniform float pressed : hint_range(0.0, 1.0) = 0.0;
 uniform float wind : hint_range(0.0, 1.0) = 0.25;
+// How wet it is of rain: darker, and it shines in narrower streaks.
+instance uniform float wet : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 along;
 varying float high;
+varying float soaked;
 
 void vertex() {
 	float out_there = COLOR.r * 0.03;
@@ -22,7 +25,9 @@ void vertex() {
 }
 
 void fragment() {
+	soaked = wet;
 	vec4 colour = texture(colour_map, UV);
+	colour.rgb *= 1.0 - 0.45 * wet;
 	vec3 form = texture(form_map, UV).rgb;
 	vec2 way = form.rg * 2.0 - 1.0;
 	high = form.b;
@@ -51,5 +56,5 @@ void light() {
 	float th = dot(along, h);
 	float one = pow(max(1.0 - (th + 0.06) * (th + 0.06), 0.0), 60.0);
 	float two = pow(max(1.0 - (th - 0.12) * (th - 0.12), 0.0), 22.0);
-	SPECULAR_LIGHT += (vec3(0.045) * one + ALBEDO * 0.30 * two) * lit * high * ATTENUATION * LIGHT_COLOR;
+	SPECULAR_LIGHT += (vec3(0.045) * one * (1.0 + 2.0 * soaked) + ALBEDO * 0.30 * two) * lit * high * ATTENUATION * LIGHT_COLOR;
 }

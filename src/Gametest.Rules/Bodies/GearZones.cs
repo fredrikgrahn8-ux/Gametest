@@ -114,6 +114,9 @@ public static class GearZones
     public static BodyZone HiddenUnder(IReadOnlySet<GearSlot> worn) =>
         All.Where(layer => Hides(layer, worn)).Aggregate(BodyZone.None, (hidden, layer) => hidden | layer.Zones);
 
+    /// <summary>Whether nothing is seen of the undersuit, so that it need not be drawn.</summary>
+    public static bool HidesUndersuit(IReadOnlySet<GearSlot> worn) => (Clothed & ~HiddenUnder(worn)) == BodyZone.None;
+
     /// <summary>The innermost part that hides a zone, or null when it is seen.</summary>
     public static GearSlot? HiddenBy(BodyZone zone, IReadOnlySet<GearSlot> worn) =>
         On(zone, GearSide.Both).Where(layer => Hides(layer, worn)).Select(layer => (GearSlot?)layer.Slot).FirstOrDefault();

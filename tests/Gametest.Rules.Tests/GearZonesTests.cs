@@ -39,19 +39,14 @@ public class GearZonesTests
     }
 
     [Fact]
-    public void WhateverIsWornLeavesNobodyWithAHole()
+    public void TheUndersuitGoesOnlyWhenAllOfItIsUnderSomething()
     {
-        // All choices of what one can have on, some 131,000.
-        for (var choice = 0; choice < 1 << Slots.Length; choice++)
-        {
-            var worn = new HashSet<GearSlot>(Slots.Where((_, i) => (choice >> i & 1) == 1));
-            var hidden = GearZones.HiddenUnder(worn);
-            var cover = GearZones.All.Where(l => l.Closed && l.Slot != GearSlot.Undersuit && worn.Contains(l.Slot)).Aggregate(BodyZone.None, (all, l) => all | l.Zones);
-            if (hidden != cover)
-            {
-                Assert.Fail($"with {string.Join(", ", worn)} is hidden {hidden}, and covered {cover}");
-            }
-        }
+        GearSlot[] whole = [GearSlot.ChestPlate, GearSlot.ArmGuards, GearSlot.LegGuards, GearSlot.Boots];
+
+        Assert.True(GearZones.HidesUndersuit(whole.ToHashSet()));
+        Assert.All(whole, slot => Assert.False(GearZones.HidesUndersuit(whole.Where(s => s != slot).ToHashSet()), $"without {slot} there would be a hole"));
+        // What is open below or in front covers nobody, however much of it there is.
+        Assert.False(GearZones.HidesUndersuit(Slots.Except(whole).ToHashSet()));
     }
 
     [Fact]

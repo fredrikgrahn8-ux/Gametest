@@ -8,22 +8,18 @@ namespace Gametest.Client;
 /// covered is not drawn, and the body stands as much higher as the boots have soles.
 /// </summary>
 /// <remarks>
-/// To dress somebody of the match, in <c>PersonDress.PutOn</c>: <c>return WornSuit.PutOn(body, Suit.Coat);</c>. Elsewhere: <c>var worn = WornSuit.PutOn(body, Suit.Coat)</c>, once the body is in the tree, and then <c>worn.State = ...</c> as the weather goes.
+/// Somebody of the match is dressed in <c>PersonDress.PutOn</c>. Elsewhere: <c>var worn = WornSuit.PutOn(body, Suit.Coat)</c>, once the body is in the tree, and then <c>worn.State = ...</c> as the weather goes.
 /// </remarks>
 internal sealed class WornSuit : IPersonDress
 {
     private const float BareBack = 0.105f;
-    private const string WeavesPath = "res://suits/weaves.webp";
-    private static readonly Dictionary<(Suit, Figure), PackedScene> forms = [];
-
-    // With something in all of these, nothing is seen of the undersuit.
-    private static readonly GearSlot[] Covers = [GearSlot.ChestPlate, GearSlot.ArmGuards, GearSlot.LegGuards, GearSlot.Boots];
+    private const string Far = "Far";
 
     private readonly PlaceholderBody body;
     private readonly Skeleton3D skeleton;
-    private readonly Dictionary<GearSlot, List<MeshInstance3D>> parts = [];
+    private readonly List<MeshInstance3D> parts = [];
     private readonly Dictionary<Suit, ShaderMaterial> materials = [];
-    private readonly List<(MeshInstance3D Mesh, string Kind, Mesh Whole)> own;
+    private readonly List<(MeshInstance3D Part, Mesh Mesh, Skin Skin)> own;
     private readonly Node3D root;
     private BoneAttachment3D? lamp;
     private SuitState state = SuitState.Usual;
@@ -38,8 +34,8 @@ internal sealed class WornSuit : IPersonDress
             root = root.GetParent<Node3D>();
         }
 
-        own = [.. skeleton.GetChildren().OfType<MeshInstance3D>().Select(m => (m, m.Name.ToString().TrimEnd('1'), m.Mesh))];
-        skeleton.AddChild(new SuitCloth { Name = nameof(SuitCloth) });
+        own = [.. skeleton.GetChildren().OfType<MeshInstance3D>().Select(m => (m, m.Mesh, m.Skin))];
+        skeleton.AddChild(new SuitCloth { Name = nameof(SuitCloth), Wind = state.Wind });
     }
 
     /// <summary>What is worn in each slot.</summary>
@@ -63,6 +59,15 @@ internal sealed class WornSuit : IPersonDress
             {
                 Show(material);
             }
+
+            // The face and the hair are the person's own surfaces, which others share: how wet they are is told for each form.
+            foreach (var (part, _, _) in own)
+            {
+                if (Kind(part) is "Head" or "Hands" or "Hair")
+                {
+                    part.SetInstanceShaderParameter("wet", value.Wet);
+                }
+            }
         }
     }
 
@@ -83,100 +88,107 @@ internal sealed class WornSuit : IPersonDress
     /// <summary>A whole suit on somebody; see <see cref="On"/>.</summary>
     public static WornSuit PutOn(PlaceholderBody body, Suit suit)
     {
+        ArgumentNullException.ThrowIfNull(body);
+        ArgumentNullException.ThrowIfNull(suit);
+        // What cannot be read says so before the body is touched.
+        var files = SuitFiles.Of(suit, body.Who);
         var worn = On(body);
-        worn.Wear(Suit.Slots.ToDictionary(slot => slot, _ => suit));
+        try
+        {
+            worn.Wear(files.Slots.ToDictionary(slot => slot, _ => suit));
+        }
+        catch
+        {
+            worn.TakeOff();
+            throw;
+        }
+
         return worn;
     }
 
-    /// <summary>Changes what is worn: a suit for each slot that has something in it.</summary>
+    /// <summary>Changes what is worn: a suit for each slot that has something in it. A slot that the suit has no part in stays empty.</summary>
+    /// <exception cref="FileNotFoundException">A suit cannot be read; what was worn is worn still.</exception>
     public void Wear(IReadOnlyDictionary<GearSlot, Suit> asked)
     {
         ArgumentNullException.ThrowIfNull(asked);
-        foreach (var (slot, meshes) in parts.ToList())
+        var files = asked.Values.Distinct().ToDictionary(suit => suit, suit => SuitFiles.Of(suit, body.Who));
+        var wanted = asked.Where(a => files[a.Value].Slots.Contains(a.Key)).ToDictionary();
+        if (wanted.Count == Slots.Count && wanted.All(w => Slots.GetValueOrDefault(w.Key) == w.Value))
         {
-            if (!asked.TryGetValue(slot, out var same) || same != Slots[slot])
+            return;
+        }
+
+        var forms = files.Values.Select(f => (File: f, Forms: f.For(wanted.Where(w => w.Value == f.Suit).Select(w => w.Key).ToHashSet()))).ToList();
+        parts.ForEach(part => part.Free());
+        parts.Clear();
+        Slots.Clear();
+        foreach (var (slot, suit) in wanted)
+        {
+            Slots[slot] = suit;
+        }
+
+        foreach (var (file, some) in forms)
+        {
+            file.AddBones(skeleton);
+            var material = Of(file);
+            foreach (var form in some)
             {
-                meshes.ForEach(m => m.Free());
-                parts.Remove(slot);
-                Slots.Remove(slot);
+                Hang(form, material, file.Measures);
             }
         }
 
-        foreach (var suit in asked.Where(a => !Slots.ContainsKey(a.Key)).Select(a => a.Value).Distinct().ToList())
-        {
-            Add(suit, [.. asked.Where(a => a.Value == suit && !Slots.ContainsKey(a.Key)).Select(a => a.Key)]);
-        }
-
-        Cloth.Shape(skeleton, parts.SelectMany(p => p.Value.Select(mesh => (mesh, Slots[p.Key].MeasuresFor(body.Who).Bends))));
+        Cloth.TakeUp(skeleton, Slots.GetValueOrDefault(GearSlot.ChestPlate)?.Word, Slots.GetValueOrDefault(GearSlot.Backpack)?.Word);
         lamp?.Free();
         lamp = Slots.TryGetValue(GearSlot.Harness, out var harness) ? Lamp(harness.MeasuresFor(body.Who).Lamp) : null;
         Light();
         Cover();
     }
 
+    /// <summary>Everything off, as if there had been nothing.</summary>
+    public void TakeOff()
+    {
+        parts.ForEach(part => part.Free());
+        parts.Clear();
+        Slots.Clear();
+        lamp?.Free();
+        lamp = null;
+        Cover();
+        Cloth.Free();
+    }
+
+    private static string Kind(MeshInstance3D part) => part.Name.ToString().TrimEnd('1');
+
     private SuitCloth Cloth => skeleton.GetNode<SuitCloth>(nameof(SuitCloth));
 
-    private void Add(Suit suit, List<GearSlot> slots)
+    private void Hang(SuitForm form, ShaderMaterial material, SuitMeasures measures)
     {
-        if (!forms.TryGetValue((suit, body.Who), out var scene))
-        {
-            forms[(suit, body.Who)] = scene = GD.Load<PackedScene>(suit.File(body.Who, ".glb"));
-        }
-
-        var made = scene.Instantiate();
-        var from = made.FindChildren("*", nameof(Skeleton3D), true, false).OfType<Skeleton3D>().First();
-        for (var i = 0; i < from.GetBoneCount(); i++)
-        {
-            // The suit's own bones; the person's are here already.
-            var name = from.GetBoneName(i);
-            if (skeleton.FindBone(name) < 0)
-            {
-                var bone = skeleton.AddBone(name);
-                skeleton.SetBoneParent(bone, skeleton.FindBone(from.GetBoneName(from.GetBoneParent(i))));
-                skeleton.SetBoneRest(bone, from.GetBoneRest(i));
-                skeleton.ResetBonePose(bone);
-            }
-        }
-
-        var material = Of(suit);
-        foreach (var part in from.GetChildren().OfType<MeshInstance3D>().ToList())
-        {
-            var name = part.Name.ToString();
-            var level = name[^1] is '1' or '2' ? name[^1] - '0' : 0;
-            if (!Enum.TryParse<GearSlot>(level > 0 ? name[..^1] : name, out var slot) || !slots.Contains(slot))
-            {
-                continue;
-            }
-
-            from.RemoveChild(part);
-            part.Owner = null;
-            skeleton.AddChild(part);
-            part.Skeleton = part.GetPathTo(skeleton);
-            part.MaterialOverride = material;
-            (part.VisibilityRangeBegin, part.VisibilityRangeEnd) = level switch { 0 => (0, PersonLook.NearMetres), 1 => (PersonLook.NearMetres, PersonLook.MiddleMetres), _ => (PersonLook.MiddleMetres, 0) };
-            (parts.TryGetValue(slot, out var list) ? list : parts[slot] = []).Add(part);
-            Slots[slot] = suit;
-        }
-
-        made.Free();
-        Cloth.TakeUp(skeleton, "");
+        var part = new MeshInstance3D { Mesh = form.Mesh, Skin = form.Skin, MaterialOverride = material };
+        PersonLook.ShowAt(part, form.Level);
+        skeleton.AddChild(part);
+        part.Skeleton = part.GetPathTo(skeleton);
+        parts.Add(part);
+        Cloth.Shape(skeleton, part, measures.Bends);
     }
 
     /// <summary>The weather it is in; its wear and its mud stay as they are.</summary>
     public void Feel(float wet, Vector3 wind) => State = state with { Wet = wet, Wind = wind };
 
+    /// <summary>What the rules have said of its wearer's lamp and cells.</summary>
+    public void Tell(bool isLampLit, double charge) => State = state with { IsLampLit = isLampLit, Charge = (float)charge };
+
     /// <summary>What lies wholly under something else is not drawn, the hair is cut away inside a hat, and the boots' soles lift the body.</summary>
     private void Cover()
     {
         var hands = Slots.ContainsKey(GearSlot.Gloves);
-        var suit = Covers.All(Slots.ContainsKey);
-        foreach (var (mesh, kind, whole) in own)
+        var suit = GearZones.HidesUndersuit(Slots.Keys.ToHashSet());
+        var hat = Slots.TryGetValue(GearSlot.Helmet, out var worn) ? SuitFiles.Of(worn, body.Who) : null;
+        var head = hat is not { Measures.Sealed: true };
+        foreach (var (part, mesh, skin) in own)
         {
-            mesh.Visible = kind switch { "Hands" => !hands, "Undersuit" => !suit, _ => true };
-            if (kind == "Hair")
-            {
-                mesh.Mesh = Slots.TryGetValue(GearSlot.Helmet, out var hat) ? HairUnderHat.Of(whole, hat.MeasuresFor(body.Who)) : whole;
-            }
+            var kind = Kind(part);
+            part.Visible = kind switch { "Hands" => !hands, "Undersuit" => !suit, Far => head || !suit || !hands, _ => head };
+            var left = hat is not null && (kind == "Hair" || (kind == Far && suit && hands)) ? hat.Body.GetValueOrDefault(part.Name.ToString()) : null;
+            (part.Mesh, part.Skin) = left is null ? (mesh, skin) : (left.Mesh, left.Skin);
         }
 
         root.Position = new Vector3(0, Slots.TryGetValue(GearSlot.Boots, out var boots) ? (float)boots.MeasuresFor(body.Who).Sole : 0, 0);
@@ -205,20 +217,20 @@ internal sealed class WornSuit : IPersonDress
 
     private void Light() => lamp?.Visible = state.IsLampLit;
 
-    private ShaderMaterial Of(Suit suit)
+    private ShaderMaterial Of(SuitFiles files)
     {
-        if (materials.TryGetValue(suit, out var known))
+        if (materials.TryGetValue(files.Suit, out var known))
         {
             return known;
         }
 
         var material = new ShaderMaterial { Shader = WornSurfaces.ShaderAt("res://materials/suit.gdshader") };
-        material.SetShaderParameter("form_map", GD.Load<Texture2D>(suit.File(body.Who, "_form.webp")));
-        material.SetShaderParameter("made_map", GD.Load<Texture2D>(suit.File(body.Who, "_made.webp")));
-        material.SetShaderParameter("weaves", GD.Load<TextureLayered>(WeavesPath));
-        SuitColours.Of(suit, body.Who).PutOn(material);
+        material.SetShaderParameter("form_map", files.Form);
+        material.SetShaderParameter("made_map", files.Made);
+        material.SetShaderParameter("weaves", files.Weaves);
+        SuitColours.PutOn(material, files.Measures.Dyes);
         Show(material);
-        return materials[suit] = material;
+        return materials[files.Suit] = material;
     }
 
     private void Show(ShaderMaterial material)
@@ -228,5 +240,6 @@ internal sealed class WornSuit : IPersonDress
         material.SetShaderParameter("mud", state.Mud);
         material.SetShaderParameter("wind", state.Wind);
         material.SetShaderParameter("lamp", state.IsLampLit ? 1f : 0f);
+        material.SetShaderParameter("charge", state.Charge);
     }
 }

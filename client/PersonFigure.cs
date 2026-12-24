@@ -474,6 +474,7 @@ internal sealed partial class PersonFigure : Node3D
     private void Breathe(double delta)
     {
         dress?.Feel(around.Wet, around.Wind);
+        dress?.Tell(now.IsLampLit, now.Charge);
         if (body.Face is { } looks)
         {
             looks.Near = works > 0.5f || palms > 0.5f ? reach.Sees.At : sees > 0.5f ? seen : null;
