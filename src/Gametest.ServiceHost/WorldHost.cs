@@ -111,6 +111,7 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
                 Subjects.WorldJoin => Kind.Join,
                 Subjects.WorldAssignment => Kind.Assignment,
                 Subjects.WorldLeft => Kind.Left,
+                Subjects.WorldNeverIn => Kind.NeverIn,
                 Subjects.WorldOwned => Kind.Owned,
                 Subjects.WorldMap => Kind.Map,
                 _ => null,
@@ -156,7 +157,8 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
                     await ManageAsync(cancellation).ConfigureAwait(false);
                     break;
                 case Kind.Left:
-                    if (Left(item.Data) is { } said)
+                case Kind.NeverIn:
+                    if ((item.Kind == Kind.Left ? Left(item.Data) : NeverIn(item.Data)) is { } said)
                     {
                         await log.WriteLineAsync(said).ConfigureAwait(false);
                     }
@@ -317,6 +319,20 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         return $"player {envelope.PlayerId} was last on cell server {envelope.Server}";
     }
 
+    /// <summary>A player's window was gone before it came in, says the gateway: its place is free, and what is known of it stands.</summary>
+    /// <param name="data">The envelope.</param>
+    /// <returns>What to log; null for nothing.</returns>
+    public string? NeverIn(byte[] data)
+    {
+        if (TryDecodeLeft(data) is not { } envelope)
+        {
+            return null;
+        }
+
+        world.LeaveUnseen(envelope.PlayerId);
+        return $"player {envelope.PlayerId} left before it came in";
+    }
+
     // The gateway announces a departure like it does to a cell server: an envelope naming the player.
     private static Envelope? TryDecodeLeft(byte[] data)
     {
@@ -336,6 +352,7 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         Join,
         Assignment,
         Left,
+        NeverIn,
         Owned,
         Map,
         Check,

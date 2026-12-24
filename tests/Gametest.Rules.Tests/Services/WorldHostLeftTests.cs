@@ -41,6 +41,22 @@ public class WorldHostLeftTests
         Assert.Equal((90_000, (byte)35, (byte)BodyState.Downed), (again.Place.XCm, again.Suit, again.Body));
     }
 
+    // The gateway tells of a window that was gone before its player came in: what the cell server said last still holds.
+    [Fact]
+    public async Task OneThatNeverCameInIsStillWhereItWas()
+    {
+        await using var nats = new NatsClient();
+        var (host, world) = Started(nats);
+        host.Left(FromGateway);
+        host.Left(FromServer(1, Last));
+        world.Join(7);
+
+        Assert.Equal("player 7 left before it came in", host.NeverIn(FromGateway));
+        Assert.Null(host.NeverIn([1, 2, 3]));
+
+        Assert.Equal((90_000, (byte)BodyState.Downed), (world.Join(7).Place.XCm, world.Join(7).Body));
+    }
+
     // A server that has been replaced, or that started before the one that runs now, does not say where anyone is.
     [Fact]
     public async Task AServerThatIsNotTheRunningOneIsNotBelieved()

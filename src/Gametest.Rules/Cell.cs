@@ -601,7 +601,7 @@ public sealed partial class Cell
         List<int> holding = [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)];
         List<int> couldWork = [.. looks.Where(l => l.Value.Could).Select(l => l.Key)];
         var kept = current.Assign(holding, couldWork, safelyHand, OldPresses(looks));
-        SpendPresses(current, couldWork);
+        SpendPresses(current, couldWork.Concat(PressedTooSoon(looks, current)));
         foreach (var member in members.Values)
         {
             member.WorkingStep = null;
