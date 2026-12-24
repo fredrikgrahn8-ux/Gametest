@@ -42,8 +42,15 @@ internal sealed partial class StartScreen : CanvasLayer
     /// <summary>So much of it is done, 0 to 1; it never goes back.</summary>
     public void Tell(double share) => reached = Math.Max(reached, Math.Min(share, 1));
 
-    /// <summary>All is there: it fades, and is no more.</summary>
-    public void Go() => IsGoing = true;
+    /// <summary>It is no more: it fades when all is there, and is gone at once when something is to be read that it covers.</summary>
+    public void Go(bool fades)
+    {
+        IsGoing = true;
+        if (!fades)
+        {
+            (Visible, left) = (false, 0);
+        }
+    }
 
     public override void _Process(double delta)
     {

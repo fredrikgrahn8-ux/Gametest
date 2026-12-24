@@ -1169,7 +1169,7 @@ public partial class Match : Node3D
             }
 
             var importClock = Stopwatch.StartNew();
-            ground.Import(bytes, GroundView.MatchSpacingCm, body, vertexGrid: false, land is { IsCovered: true } ? land.Dress : null);
+            ground.Import(bytes, GroundView.MatchSpacingCm, body, vertexGrid: false, start is { IsDressed: true } ? land!.Dress : null);
             GD.Print($"match: the ground at {GroundView.MatchSpacingCm} cm, baked in {bakedMs} ms, imported by Terrain3D in {importClock.ElapsedMilliseconds} ms");
             if (ground.CompareDrawn() is { } compared)
             {
@@ -1680,6 +1680,7 @@ public partial class Match : Node3D
         }
 
         start?.GiveUp();
+        mouseIsToComeBack = false;
         status.Text = $"Connection lost: {reason}";
         status.Modulate = Colors.Red;
         Input.MouseMode = Input.MouseModeEnum.Visible;

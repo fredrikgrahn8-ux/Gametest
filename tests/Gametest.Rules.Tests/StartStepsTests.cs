@@ -169,11 +169,92 @@ public class StartStepsTests
     public void WhoeverIsStruckInAnyStepSeesItInTheSameFrame(StartStep step)
     {
         var (all, run) = (Play(new Machine()), Play(new Machine { StruckIn = step }));
-        Assert.Equal(StartTurn.GivesUp, run.Last.Turn);
+        Assert.Equal([StartTurn.ShowsHit, StartTurn.GivesUp], run.Turns.TakeLast(2).Select(t => t.Turn));
         // As many turns before as there are steps before, but for the parts, which come without one.
-        Assert.Equal(all.Turns.Take(run.Turns.Count - 1), run.Turns.SkipLast(1));
-        var began = step == StartStep.Reads ? 0 : step == StartStep.Works ? run.At(StartTurn.Makes) : step == StartStep.Compiles ? 0.3 : run.Turns[^2].At;
-        Assert.InRange(run.Last.At - began, 0, step == StartStep.Compiles ? 5 : Quick + 0.001);
+        Assert.Equal(all.Turns.Take(run.Turns.Count - 2), run.Turns.SkipLast(2));
+        var began = step == StartStep.Reads ? 0 : step == StartStep.Works ? run.At(StartTurn.Makes) : step == StartStep.Compiles ? 0.3 : run.Turns[^3].At;
+        Assert.InRange(run.At(StartTurn.ShowsHit) - began, 0, step == StartStep.Compiles ? 5 : Quick + 0.001);
+        // Two frames have been drawn with what is written before the picture is asked for.
+        Assert.InRange(run.Last.At - run.At(StartTurn.ShowsHit), (2 * Quick) - 0.001, (2 * Quick) + 0.001);
+    }
+
+    [Fact]
+    public void TheHitIsReadBeforeThePictureThatMayStandStillForSeconds()
+    {
+        var steps = new StartSteps();
+        var seen = new StartSeen(5, Quick, true, 1, false, true, 0, false, IsStruck: true);
+        Assert.Equal(StartTurn.ShowsHit, steps.Look(seen));
+        // Frames that are not drawn show nobody anything. A blow that is over is still one.
+        Assert.Equal(StartTurn.None, steps.Look(seen with { Seconds = 5.1, IsDrawn = false }));
+        Assert.Equal(StartTurn.None, steps.Look(seen with { Seconds = 5.2, IsStruck = false }));
+        Assert.Equal(StartTurn.GivesUp, steps.Look(seen with { Seconds = 5.3, IsStruck = false }));
+        Assert.Equal(StartStep.Over, steps.Step);
+    }
+
+    [Fact]
+    public void AndAWindowThatIsNotDrawnIsNotWaitedFor()
+    {
+        var steps = new StartSteps();
+        var seen = new StartSeen(5, Quick, false, 1, false, true, 0, false, IsStruck: true);
+        Assert.Equal(StartTurn.ShowsHit, steps.Look(seen));
+        Assert.Equal(StartTurn.None, steps.Look(seen with { Seconds = 5.4 }));
+        Assert.Equal(StartTurn.GivesUp, steps.Look(seen with { Seconds = 5.6 }));
+    }
+
+    [Fact]
+    public void TheGroundHasTheHighlandsSurfacesOnlyWhenTheyHaveBeenReadAndTheScreenIsThere()
+    {
+        // One of them is missing: the screen goes in the first step, and the ground that is then made is the plain one.
+        var missing = new StartSteps();
+        missing.Look(new StartSeen(0.2, Quick, true, 0, false, true, 0, false, false));
+        Assert.False(missing.IsDressed);
+        missing.Leave(0.3);
+        Assert.False(missing.IsDressed);
+
+        var steps = new StartSteps();
+        steps.Remember(new StartNote("made", true, []), "made");
+        Assert.Equal(StartTurn.Makes, steps.Look(new StartSeen(0.4, Quick, true, 0, true, true, 0, false, false)));
+        Assert.True(steps.IsDressed);
+        steps.Look(new StartSeen(0.5, Quick, true, 0, true, true, 0, false, IsStruck: true));
+        Assert.False(steps.IsDressed);
+        Assert.False(Play(new Machine()).Steps.IsDressed);
+    }
+
+    [Fact]
+    public void AStartThatWasBrokenOffIsNotNotedAsReady()
+    {
+        // Three cores for ever: the third part is never put there.
+        var broken = Play(new Machine { RestsFrom = double.PositiveInfinity }).Steps.Note("made");
+        Assert.False(broken.IsAll);
+        Assert.Equal([StartStep.Reads, StartStep.Works], broken.Without);
+        Assert.True(Play(new Machine()).Steps.Note("made").IsAll);
+
+        // The next start waits between the parts again; and one that came to its end puts all of them there at once.
+        Assert.False(After(broken).IsAllReady);
+        Assert.True(After(Play(new Machine()).Steps.Note("made")).IsAllReady);
+        Assert.False(After(Play(new Machine()).Steps.Note("something else")).IsAllReady);
+        Assert.False(After(null).IsAllReady);
+
+        static StartSteps After(StartNote? note)
+        {
+            var next = new StartSteps();
+            next.Remember(note is null ? null : StartNote.Read(note.Text), "made");
+            return next;
+        }
+    }
+
+    [Fact]
+    public void ANoteIsReadAsItWasWritten()
+    {
+        var note = new StartNote("A1B2", false, [StartStep.Works, StartStep.Settles]);
+        var read = StartNote.Read(note.Text);
+
+        Assert.NotNull(read);
+        Assert.Equal((note.Made, note.IsAll), (read.Made, read.IsAll));
+        Assert.Equal(note.Without, read.Without);
+        Assert.Null(StartNote.Read(""));
+        Assert.Null(StartNote.Read("A1B2"));
+        Assert.Null(StartNote.Read("A1B2 perhaps"));
     }
 
     [Fact]
@@ -181,7 +262,9 @@ public class StartStepsTests
     {
         var steps = new StartSteps();
         var seen = new StartSeen(5, Quick, true, 1, false, true, 0, false, IsStruck: true);
-        Assert.Equal(StartTurn.GivesUp, steps.Look(seen));
+        Assert.Equal(StartTurn.ShowsHit, steps.Look(seen));
+        steps.Look(seen with { Seconds = 5.02 });
+        Assert.Equal(StartTurn.GivesUp, steps.Look(seen with { Seconds = 5.04 }));
         Assert.False(steps.IsSeen);
         // The highland that was not ready is drawn for the first time, and the picture stands still for four seconds.
         steps.Look(seen with { Seconds = 9, FrameSeconds = 4 });
