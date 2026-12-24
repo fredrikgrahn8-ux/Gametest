@@ -93,6 +93,9 @@ internal sealed partial class OutpostSeller : Node3D
     /// <summary>Something has been weighed: she looks down at it for a moment.</summary>
     public void Weigh() => weighs = 2.6f;
 
+    /// <summary>She is not seen, whoever looks, and stands still.</summary>
+    public void Leave() => (Visible, body.ProcessMode) = (false, ProcessModeEnum.Disabled);
+
     /// <summary>One frame more.</summary>
     /// <param name="customer">The eyes of whoever stands at the counter, in the world, or null.</param>
     /// <param name="delta">The time since the last frame.</param>
