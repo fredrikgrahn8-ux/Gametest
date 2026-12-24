@@ -252,6 +252,7 @@ public partial class Match : Node3D
     /// <summary>The camera's distance from the feet, in metres; today's distance by default.</summary>
     private double cameraDistance = CameraRig.DefaultDistanceMetres;
     private readonly CameraAtWalls cameraAtWalls = new();
+    private readonly CameraOverFallen cameraOverFallen = new();
 
     // The other camera, over the shoulder, when the player has chosen it.
     private ShoulderCamera shoulder = null!;
@@ -1612,8 +1613,11 @@ public partial class Match : Node3D
             CameraGroundAt, CameraSettings.GroundClearanceMetres);
         pose = shoulder.Pose(pose, (side, place) => Shoulder.Pose(
             at.X, at.Y, at.Z, headingDegrees, cameraYawOffset, cameraPitch, cameraDistance, side, place, CameraGroundAt, CameraSettings.GroundClearanceMetres));
+        var (sight, delta) = (CameraPlace.Sight(land), GetProcessDeltaTime());
+        // In the old look nobody lies.
+        (pose, var head) = cameraOverFallen.Of(pose, CameraPlace.Head(at), headingDegrees, downed && land?.IsShown == true, sight, delta);
         // The one place for walls and roofs, whichever camera it is and over whichever shoulder.
-        camera.StandAt(cameraAtWalls.Of(pose, CameraPlace.Head(at), CameraPlace.Sight(land), own!.Seen.Works, GetProcessDeltaTime()));
+        camera.StandAt(cameraAtWalls.Of(pose, head, sight, own!.Seen.Works, delta));
     }
 
     /// <summary>

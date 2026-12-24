@@ -40,6 +40,7 @@ internal sealed partial class LandAlbum : Node3D
     private float[]? view;
     private CameraPose? wanted;
     private CameraAtWalls atWalls = new();
+    private CameraOverFallen overFallen = new();
     private int sees;
     private float turns;
     private OwnKnown known;
@@ -327,6 +328,7 @@ internal sealed partial class LandAlbum : Node3D
         camera.StandAt(pose);
         wanted = words.Contains("walls") ? pose : null;
         atWalls = new CameraAtWalls();
+        overFallen = new CameraOverFallen();
     }
 
     /// <summary>The camera as the match has it beside what is solid, where <c>walls</c> asks for it; what is solid may come later than the player.</summary>
@@ -334,7 +336,9 @@ internal sealed partial class LandAlbum : Node3D
     {
         if (wanted is { } pose)
         {
-            camera.StandAt(atWalls.Of(pose, CameraPlace.Head(people[0].Position), CameraPlace.Sight(land), people[0].Seen.Works, delta));
+            var (sight, own) = (CameraPlace.Sight(land), people[0]);
+            (pose, var head) = overFallen.Of(pose, CameraPlace.Head(own.Position), -own.RotationDegrees.Y, own.Seen.Deed == Deed.Lies, sight, delta);
+            camera.StandAt(atWalls.Of(pose, head, sight, own.Seen.Works, delta));
         }
     }
 
