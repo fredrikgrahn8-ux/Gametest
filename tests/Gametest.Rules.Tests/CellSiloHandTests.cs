@@ -182,7 +182,7 @@ public class CellSiloHandTests
         Steps(cell, 1, 50, One(), Two(false));
 
         // Member 1 still holds F and is heard, but stands 10 m from the silo: the silo passes to member 2 at once.
-        var log = Step(cell, 51, One(x: AtX + 1000), Two());
+        var log = Step(cell, 51, One(x: AtX + 1000), Two(press: 1));
 
         Assert.Equal([(51u, new HandChange(1, 2, 1, 50))], log.Hands);
         Assert.Equal(2, cell.SiloHand);
@@ -218,7 +218,7 @@ public class CellSiloHandTests
 
         Assert.Empty(log.Hands);
         var done = cell.JobOf(1)!.TurnsIntoStep;
-        Step(cell, turn, One(), Two(), log);
+        Step(cell, turn, One(), Two(press: 1), log);
 
         Assert.Equal([(turn, new HandChange(1, 2, 1, done))], log.Hands);
         Assert.Equal(2, cell.SiloHand);
@@ -256,8 +256,8 @@ public class CellSiloHandTests
         Steps(cell, 1, 50, One(), Two(false));
 
         // Members 2 and 3 both hold F when member 1 lets go: the lowest id, 2, takes the hand.
-        cell.Update(3, PlayerState.Of(51, new State(AtX, 500, 0), false, true, (byte)WorkWay.Fast));
-        var log = Step(cell, 51, One(false), Two());
+        cell.Update(3, PlayerState.Of(51, new State(AtX, 500, 0), false, true, (byte)WorkWay.Fast, 1));
+        var log = Step(cell, 51, One(false), Two(press: 1));
 
         Assert.Equal([(51u, new HandChange(1, 2, 1, 50))], log.Hands);
         Assert.Equal(2, cell.SiloHand);
@@ -311,11 +311,11 @@ public class CellSiloHandTests
         Assert.Equal(1, cell.JobOf(1)!.StepsDone);
         Assert.Equal(100, cell.JobOf(1)!.TurnsIntoStep);
 
-        Step(cell, 501, One(false), Two(), log);
+        Step(cell, 501, One(false), Two(press: 1), log);
         Assert.Equal([(501u, new HandChange(1, 2, 2, 100))], log.Hands);
         Assert.Equal(1, cell.JobOf(2)!.TurnsIntoStep);
 
-        Steps(cell, 502, 1300, One(false), Two(), log);
+        Steps(cell, 502, 1300, One(false), Two(press: 1), log);
 
         Assert.Equal(
             [(400u, (1, 1, WorkWay.Fast, 0)), (800u, (2, 2, WorkWay.Fast, 0)), (1100u, (2, 3, WorkWay.Fast, 100)), (1300u, (2, 4, WorkWay.Fast, 0))],
@@ -459,7 +459,7 @@ public class CellSiloHandTests
         Steps(cell, 1, 100, One(), Two(false));
 
         cell.Leave(1);
-        var log = Step(cell, 101, null, Two());
+        var log = Step(cell, 101, null, Two(press: 1));
 
         Assert.Equal([(101u, new HandChange(1, 2, 1, 100))], log.Hands);
         Assert.Equal(2, cell.SiloHand);
@@ -595,7 +595,7 @@ public class CellSiloHandTests
         var log = Steps(cell, 1, 120, One(), Two(false));
         Assert.Equal([(100u, (1, 1, WorkWay.Fast, DisturbanceKind.CasingBinds, DisturbanceChange.Came))], log.Disturbed);
 
-        Steps(cell, 121, 220, One(false), Two(), log);
+        Steps(cell, 121, 220, One(false), Two(press: 1), log);
 
         Assert.Equal([(121u, new HandChange(1, 2, 1, 120))], log.Hands);
         Assert.Equal(

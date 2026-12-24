@@ -31,11 +31,13 @@ public sealed partial class Cell
 
     // After the steps are given out: a press that is held, or the ask for the run, keeps only what lies free and half done still, and nothing
     // once its player has a step. One who alone keeps a step that needs two has none: it waits for the second hand.
-    private void SpendPresses(SiloJob job)
+    // So is it for everyone within reach of the silo, whether the client holds work or only waits: E holds none beside a comrade who
+    // works. A press out of reach is left alone: the cell server that is left on the way there may know nothing of a half step.
+    private void SpendPresses(SiloJob job, Dictionary<int, WorkLook> looks)
     {
         var free = job.LeftHalfDone;
         var worked = job.Steps.Where(s => s.Keepers.Count >= s.Needs).SelectMany(s => s.Keepers).ToHashSet();
-        foreach (var (playerId, member) in members.Where(m => m.Value.Working))
+        foreach (var (playerId, member) in members.Where(m => m.Value.Working || looks[m.Key].InReach))
         {
             member.PressTakes &= worked.Contains(playerId) ? 0 : free;
         }
