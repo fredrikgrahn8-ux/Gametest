@@ -121,4 +121,38 @@ public partial class HighlandShaderTests
         Assert.Equal([0.56, 0.74, 540, 1], Numbers(shader));
         Assert.Equal([0.56, 0.74, 540, 540, 1], Numbers(here));
     }
+
+    /// <summary>What a graphics card may answer with anything: a power of what is less than nothing, and the way of what has no length. One maker's cards draw it as it was meant, and another's draw black blocks.</summary>
+    [Fact]
+    public void NothingIsAskedOfAGraphicsCardThatItNeedNotAnswer()
+    {
+        // These are never less than nothing by what they are.
+        string[] known = ["facing", "of.z", "to_sun", "colour.rgb / vec3(0.25, 0.132, 0.085)", "near_metres / max(away, near_metres)"];
+        foreach (var path in Directory.EnumerateFiles(Path.Combine(Root(), "client", "materials"), "*land*.gdshader*").Where(p => !p.EndsWith(".uid", StringComparison.Ordinal)))
+        {
+            var lines = File.ReadAllLines(path).Select(l => l.Split("//")[0]).ToArray();
+            Assert.All(lines.SelectMany(l => Powers.Matches(l).Select(m => First(l, m.Index + m.Length))), b => Assert.True(b.StartsWith("max(", StringComparison.Ordinal) || known.Contains(b), $"{Path.GetFileName(path)}: pow of '{b}'"));
+            Assert.All(lines.SelectMany(l => Crossed.Matches(l).Select(m => First(l, m.Index + "normalize(".Length))), b => Assert.True(b.Contains("1e-5", StringComparison.Ordinal) || b == "cross(axis, giant)", $"{Path.GetFileName(path)}: the way of '{b}'"));
+        }
+
+        // All up to the comma or bracket that ends it.
+        static string First(string line, int from)
+        {
+            var (at, open) = (from, 0);
+            for (; at < line.Length && (open > 0 || line[at] is not (',' or ')')); at++)
+            {
+                open += line[at] switch { '(' => 1, ')' => -1, _ => 0 };
+            }
+
+            return line[from..at];
+        }
+    }
+
+    private static string Root([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "..", "..");
+
+    [GeneratedRegex(@"\bpow\(")]
+    private static partial Regex Powers { get; }
+
+    [GeneratedRegex(@"\bnormalize\(cross\(")]
+    private static partial Regex Crossed { get; }
 }
