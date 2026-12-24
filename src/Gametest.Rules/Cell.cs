@@ -591,7 +591,7 @@ public sealed partial class Cell
             var downed = member.Condition.Body == BodyState.Downed;
             var holds = wishes && inReach && !downed;
             var could = holds && still && !swapping && !current.Done;
-            looks[playerId] = new(wishes, heard && inReach && !downed, inReach, still, swapping, holds, could, !member.PressSpent);
+            looks[playerId] = new(wishes, heard && inReach && !downed, inReach, still, swapping, holds, could, member.PressTakes);
         }
 
         var safely = DecideSafely(turn, looks, current);
@@ -600,8 +600,8 @@ public sealed partial class Cell
         // order of the looks.
         List<int> holding = [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)];
         List<int> couldWork = [.. looks.Where(l => l.Value.Could).Select(l => l.Key)];
-        var kept = current.Assign(holding, couldWork, safelyHand, OldPresses(looks));
-        SpendPresses(current, couldWork.Concat(PressedTooSoon(looks, current)));
+        var kept = current.Assign(holding, couldWork, safelyHand, id => TakesOver(id, looks));
+        SpendPresses(current);
         foreach (var member in members.Values)
         {
             member.WorkingStep = null;
@@ -840,7 +840,7 @@ public sealed partial class Cell
             if (reason == SafelyReason.None)
             {
                 safelyHand = playerId;
-                safelySpent = false;
+                safelyTakes = SiloJob.EveryStep;
                 safelyOn = job;
                 changes.Add(new(playerId, SafelyChangeKind.Started, step, reason));
             }
@@ -859,14 +859,14 @@ public sealed partial class Cell
     private SafelyLook SafelyLookOf(int playerId, uint turn, Dictionary<int, WorkLook> looks, SiloJob job)
     {
         var look = looks[playerId];
-        var step = job.StepFor(playerId, [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)], RunMayTakeOver(playerId));
+        var step = job.StepFor(playerId, [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)], RunTakesOver(playerId));
         var otherHandKeeps = step < 0 || members.Keys.Any(id => id != playerId && id == safelyHand);
         var clock = job.Steps.Any(s => s.Watch.Phase == DisturbancePhase.Counting) || members.Values.Any(m => turn < m.AlarmUntil);
         var heard = RunStepAt(step, job);
         var someoneHears = !job.Done && members.Any(m => m.Key != playerId
             && Safely.Hears(job.Steps[heard].Step, m.Value.State.XCm, m.Value.State.ZCm));
         var needsTwo = !job.Done && job.Steps[heard].Needs == 2 && !SecondKeeper(playerId, heard, looks, job);
-        var pressAgain = step < 0 && !RunMayTakeOver(playerId) && job.LeftHalfDone;
+        var pressAgain = step < 0 && (job.LeftHalfDone & ~RunTakesOver(playerId)) != 0;
         return new(look.AtSilo, look.Wishes, otherHandKeeps, clock, someoneHears, job.Done, needsTwo, pressAgain);
     }
 
@@ -874,7 +874,7 @@ public sealed partial class Cell
     private static bool SecondKeeper(int playerId, int step, Dictionary<int, WorkLook> looks, SiloJob job)
     {
         List<int> holding = [.. looks.Where(l => l.Value.Holds).Select(l => l.Key).Append(playerId).Distinct()];
-        return looks.Any(l => l.Key != playerId && l.Value.Could && job.StepFor(l.Key, holding, l.Value.New) == step);
+        return looks.Any(l => l.Key != playerId && l.Value.Could && job.StepFor(l.Key, holding, l.Value.Takes) == step);
     }
 
     // The step a safe run of the player is on, as an index: the one the silo would give it (SiloJob.StepFor, the members
@@ -882,7 +882,7 @@ public sealed partial class Cell
     // the silo is done. Each step after the one before, this is always the steps done.
     private int RunStepOf(int playerId, Dictionary<int, WorkLook> looks, SiloJob job)
     {
-        return RunStepAt(job.StepFor(playerId, [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)], RunMayTakeOver(playerId)), job);
+        return RunStepAt(job.StepFor(playerId, [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)], RunTakesOver(playerId)), job);
     }
 
     // The run's step when the silo would give the player this step (-1 for none): that step, else the lowest step waited for.
@@ -890,8 +890,8 @@ public sealed partial class Cell
         step >= 0 ? step : job.Steps.First(s => job.Available(s.Index)).Index;
 
     // What Work sees of a member: heard and wishing to work, at the silo for a safe run (heard, within reach, not downed),
-    // within reach, still, swapping tools, holding the silo, able to work, and whether its press is new (Cell.NewPress.cs).
-    private readonly record struct WorkLook(bool Wishes, bool AtSilo, bool InReach, bool Still, bool Swapping, bool Holds, bool Could, bool New);
+    // within reach, still, swapping tools, holding the silo, able to work, and the steps its press may take over (Cell.NewPress.cs).
+    private readonly record struct WorkLook(bool Wishes, bool AtSilo, bool InReach, bool Still, bool Swapping, bool Holds, bool Could, int Takes);
 
     /// <summary>
     /// The ore bookings of <paramref name="turn"/>: when the last counting <see cref="Work"/> call was of that turn, one

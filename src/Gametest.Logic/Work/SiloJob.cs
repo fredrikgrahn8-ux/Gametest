@@ -295,15 +295,15 @@ public sealed class SiloJob
     /// has room (a step with no hand yet counts as its highest-numbered before-step's hand's, as in
     /// <see cref="TakeHand"/>, so the hand that finished a step goes on with the next); then
     /// <paramref name="first"/> and each of <paramref name="could"/> in ascending id without a step takes the lowest
-    /// available step with room. A step has room while it has fewer keepers than it <see cref="SiloStep.Needs"/>. One of
-    /// <paramref name="old"/> takes no step that another has begun (<see cref="NeedsNewPress"/>).
+    /// available step with room. A step has room while it has fewer keepers than it <see cref="SiloStep.Needs"/>. A step
+    /// that another has begun (<see cref="NeedsNewPress"/>) is taken only by one who <paramref name="takesOver"/> it.
     /// </summary>
     /// <param name="holding">The members that hold F on the silo.</param>
     /// <param name="could">The members that could work.</param>
     /// <param name="first">The hand of a safe run, 0 for none; it always comes first.</param>
-    /// <param name="old">The members whose press is an old one: held since their own last step, or since they waited beside another's; null for none.</param>
+    /// <param name="takesOver">The steps a member's press may take over, bit <c>i</c> for the step of index <c>i</c>; null for all, to everyone.</param>
     /// <returns>Each keeper and its step, by ascending step, then ascending id.</returns>
-    public IReadOnlyList<(int PlayerId, int Step)> Assign(IReadOnlyCollection<int> holding, IReadOnlyCollection<int> could, int first = 0, IReadOnlyCollection<int>? old = null)
+    public IReadOnlyList<(int PlayerId, int Step)> Assign(IReadOnlyCollection<int> holding, IReadOnlyCollection<int> could, int first = 0, Func<int, int>? takesOver = null)
     {
         ArgumentNullException.ThrowIfNull(holding);
         ArgumentNullException.ThrowIfNull(could);
@@ -319,7 +319,7 @@ public sealed class SiloJob
 
         foreach (var id in Order(could, first))
         {
-            if (!placed.Contains(id) && TakeFree(id, keepers, old?.Contains(id) != true) >= 0)
+            if (!placed.Contains(id) && TakeFree(id, keepers, takesOver?.Invoke(id) ?? EveryStep) >= 0)
             {
                 placed.Add(id);
             }
@@ -339,9 +339,9 @@ public sealed class SiloJob
     /// </summary>
     /// <param name="playerId">The player.</param>
     /// <param name="holding">The members that hold F on the silo.</param>
-    /// <param name="newPress">Whether the player may take a step that another has begun (<see cref="NeedsNewPress"/>).</param>
+    /// <param name="takesOver">The steps that another has begun which the player may take over, as in <see cref="Assign"/>.</param>
     /// <returns>The step's index; −1 when none has room; <see cref="Steps"/>' count when the job is done.</returns>
-    public int StepFor(int playerId, IReadOnlyCollection<int> holding, bool newPress = true)
+    public int StepFor(int playerId, IReadOnlyCollection<int> holding, int takesOver = EveryStep)
     {
         ArgumentNullException.ThrowIfNull(holding);
         if (Done)
@@ -359,7 +359,7 @@ public sealed class SiloJob
             }
         }
 
-        return TakeFree(playerId, keepers, newPress);
+        return TakeFree(playerId, keepers, takesOver);
     }
 
     /// <summary>
@@ -371,8 +371,11 @@ public sealed class SiloJob
     /// <returns>True when a press held since before it lay free does not take it.</returns>
     public bool NeedsNewPress(int step, int playerId) => Steps[step].Step.Hands == 1 && InOtherHands(step, playerId);
 
-    /// <summary>Whether, after <see cref="Assign"/>, a step that a new press would take over lies half done with nobody on it.</summary>
-    public bool LeftHalfDone => Steps.Any(s => s.Keepers.Count == 0 && Available(s.Index) && s.Step.Hands == 1 && s.Progress.TurnsIntoStep > 0);
+    /// <summary>Every step, as the steps a press may take over.</summary>
+    public const int EveryStep = -1;
+
+    /// <summary>After <see cref="Assign"/>, the steps that a new press would take over: half done, with nobody on them; bit <c>i</c> for the step of index <c>i</c>.</summary>
+    public int LeftHalfDone => Steps.Where(s => s.Keepers.Count == 0 && Available(s.Index) && s.Step.Hands == 1 && s.Progress.TurnsIntoStep > 0).Sum(s => 1 << s.Index);
 
     /// <summary>
     /// The step a player is shown: after <see cref="Assign"/>, the step it keeps; else the step with room it would take
@@ -394,7 +397,7 @@ public sealed class SiloJob
 
         var keepers = Steps.Select(s => s.Keepers.ToList()).ToArray();
         var free = KeepOwn(playerId, keepers);
-        free = free >= 0 ? free : TakeFree(playerId, keepers, true);
+        free = free >= 0 ? free : TakeFree(playerId, keepers, EveryStep);
         return free >= 0 ? free : Steps.First(s => Available(s.Index)).Index;
     }
 
@@ -414,8 +417,8 @@ public sealed class SiloJob
     private int KeepOwn(int playerId, List<int>[] keepers) =>
         Place(playerId, keepers, s => HandOf(s.Index) == playerId || (s.SecondHand != 0 && s.SecondHand == playerId));
 
-    // The lowest available step with room, taken by the player; one that another has begun only with a new press; −1 for none.
-    private int TakeFree(int playerId, List<int>[] keepers, bool newPress) => Place(playerId, keepers, s => newPress || !NeedsNewPress(s.Index, playerId));
+    // The lowest available step with room, taken by the player; one that another has begun only when it takes that over; −1 for none.
+    private int TakeFree(int playerId, List<int>[] keepers, int takesOver) => Place(playerId, keepers, s => (takesOver & (1 << s.Index)) != 0 || !NeedsNewPress(s.Index, playerId));
 
     private int Place(int playerId, List<int>[] keepers, Func<SiloStep, bool> fits)
     {

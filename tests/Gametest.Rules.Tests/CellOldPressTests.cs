@@ -79,6 +79,79 @@ public class CellOldPressTests
         Assert.Equal((1, 2), (Assert.Single(hands).From, hands[0].To));
     }
 
+    // Two half steps at once: the lock lies free when the third presses, walking, and the tank is worked. What it pressed for is
+    // the lock alone, also when the one who began the lock is back at it and the tank lies free instead.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void APressForAFreeStepDoesNotTakeOneThatWasWorkedThen(bool lockStaysFree)
+    {
+        var cell = AtTheSilo();
+        cell.Join(3, Waits with { XCm = Waits.XCm + 500 }, "abc");
+        List<HandChange> hands = [];
+        void Turns(uint from, uint to, bool first, bool second, int third, bool thirdStands)
+        {
+            for (var turn = from; turn <= to; turn++)
+            {
+                var client = (turn * 3 / 2) + 1;
+                cell.Update(1, PlayerState.Of(client, Works, false, first, (byte)WorkWay.Fast, (int)from));
+                cell.Update(2, PlayerState.Of(client, Waits, false, second, (byte)WorkWay.Fast, (int)from));
+                cell.Update(3, PlayerState.Of(client, Waits with { XCm = Waits.XCm + (thirdStands ? 200 : 500) }, false, third > 0, (byte)WorkWay.Fast, third));
+                cell.Work(turn);
+                hands.AddRange(cell.HandsChanged);
+                cell.Tick(turn);
+            }
+        }
+
+        // The casing off by the first, which goes on with the lock; the second at the tank.
+        Turns(1, 420, true, false, 0, false);
+        Turns(421, 500, true, true, 0, false);
+        Turns(501, 520, false, true, 0, false);
+        hands.Clear();
+        Turns(521, 540, false, true, 1, false);
+        Assert.Equal((byte)1, cell.JobOf(1)!.DoneSteps);
+
+        // The tank free too, and the lock as it was or its own hand's again; and the third comes to rest with the key down.
+        Turns(541, 560, !lockStaysFree, false, 1, true);
+
+        Assert.Equal(lockStaysFree ? [(1, 3, 2)] : [], hands.Select(h => (h.From, h.To, h.Step)));
+        Assert.Equal(lockStaysFree ? JobPause.None : JobPause.PressAgain, (JobPause)cell.JobOf(3)!.Pause);
+        if (!lockStaysFree)
+        {
+            Turns(561, 562, true, false, 2, true);
+            Assert.Equal((2, 3, 3), hands.Select(h => (h.From, h.To, h.Step)).Single());
+        }
+    }
+
+    // The key E acts when it goes down and at nothing after that; and no press of it touches a comrade's step.
+    [Fact]
+    public void TheKeyThatPicksUpDoesNothingAtAComradesStep()
+    {
+        var cell = AtTheSilo();
+        var key = new KeyPress();
+        List<uint> acts = [];
+        List<HandChange> hands = [];
+        for (var turn = 1u; turn <= 450; turn++)
+        {
+            var client = (turn * 3 / 2) + 1;
+            cell.Update(1, PlayerState.Of(client, Works, false, turn <= LetsGoAt, (byte)WorkWay.Fast, 1));
+            cell.Update(2, PlayerState.Of(client, turn < 340 ? Waits with { XCm = Waits.XCm + 500 } : Waits, false, false, (byte)WorkWay.Fast));
+            if (key.Pressed(turn is >= 50 and < 400 or >= 410))
+            {
+                acts.Add(turn);
+                Assert.Null(cell.TryPickUp(2, 0, turn).Booking);
+            }
+
+            cell.Work(turn);
+            hands.AddRange(cell.HandsChanged);
+            cell.Tick(turn);
+        }
+
+        Assert.Equal([50u, 410u], acts);
+        Assert.Empty(hands);
+        Assert.Equal((int)LetsGoAt, cell.JobOf(1)!.TurnsIntoStep);
+    }
+
     private static Cell AtTheSilo()
     {
         var cell = new Cell

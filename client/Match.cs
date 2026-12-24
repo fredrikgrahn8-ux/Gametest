@@ -132,7 +132,7 @@ public partial class Match : Node3D
     private Label workLine = null!;
     private Label holdsOnLine = null!;
     private ulong refusalAtMs;
-    private bool pickUpWasDown;
+    private readonly KeyPress pickUpKey = new();
     private bool putDownWasDown;
     private bool giveWasDown;
     private bool lampWasDown;
@@ -1890,8 +1890,7 @@ public partial class Match : Node3D
     /// </summary>
     private void BackpackKeys()
     {
-        var pickUpDown = Input.IsActionPressed("pick_up");
-        if (pickUpDown && !pickUpWasDown)
+        if (pickUpKey.Pressed(Input.IsActionPressed("pick_up")))
         {
             var (ownX, ownZ) = ((int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
             if (outpost.Press(ownX, ownZ, out var asked))
@@ -1909,7 +1908,6 @@ public partial class Match : Node3D
             }
         }
 
-        pickUpWasDown = pickUpDown;
         var putDownDown = Input.IsActionPressed("put_down");
         // While work is held the D-pad left and right are the abilities, and put down and give do nothing (Ruling 7);
         // the edges are still kept, so letting go of work does not fire a press made while working.
