@@ -71,6 +71,8 @@ public partial class HandsView : VBoxContainer
     private FrameTime frameTime = null!;
 
     private Figure who = Figure.Today;
+    private Outfit outfit = Outfit.Undersuit;
+    private WornSuit? worn;
     private bool stands;
     private bool walks;
     private float speed;
@@ -151,7 +153,7 @@ public partial class HandsView : VBoxContainer
         AddChild(line);
         BuildView();
         who = options.Who;
-        FigureChoice.Write(view, who, Show);
+        FigureChoice.Write(view, who, outfit, Show, Dress);
         try
         {
             BuildFigure();
@@ -690,7 +692,14 @@ public partial class HandsView : VBoxContainer
         body = new PlaceholderBody { Who = who };
         figure.AddChild(body);
         WorkSuit.Dress(body);
+        worn = outfit.PutOn(body, null);
         hands = WeaponHands.AddTo(body, weapon);
+    }
+
+    private void Dress(Outfit asked)
+    {
+        outfit = asked;
+        worn = body is null ? null : asked.PutOn(body, worn);
     }
 
     private void ShowHour(double minutes)

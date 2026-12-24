@@ -10,6 +10,9 @@ internal interface IPersonDress
 
     /// <summary>The weather it is in now: how wet it is, from 0 to 1, and the wind in metres a second. It is told when it has changed.</summary>
     void Feel(float wet, Vector3 wind);
+
+    /// <summary>What the rules have said of this person and nothing else: whether the lamp is lit, and how much is left in the cells, from 0 to 1. What is not told is dark.</summary>
+    void Tell(bool isLampLit, double charge);
 }
 
 /// <summary>
@@ -26,13 +29,43 @@ internal interface IPersonDress
 /// </summary>
 internal static class PersonDress
 {
+    // What has been said once in the log of a suit that could not be put on.
+    private static readonly HashSet<string> told = [];
+
+    /// <summary>Begins to read what people of the match will have on; it takes some tenths of a second, and nothing stands still meanwhile.</summary>
+    public static void Ask() => SuitFiles.Ask(Suit.Coat);
+
+    /// <summary>Whether that has come, or will not. Whoever is dressed before it waits for the files.</summary>
+    public static bool HasCome => SuitFiles.HasCome(Suit.Coat);
+
     /// <summary>Dresses a person; null for one who has the undersuit alone.</summary>
     /// <param name="body">The body, in the tree.</param>
     /// <param name="number">The player's number, which is all that tells what he has on: 1 is the man and 2 the woman.</param>
     public static IPersonDress? PutOn(PlaceholderBody body, int number)
     {
         ArgumentNullException.ThrowIfNull(body);
+        // Both have the long coat, each a cut, colours and marks of their own.
         _ = number;
-        return null;
+        if (!body.Who.IsPerson)
+        {
+            return null;
+        }
+
+        try
+        {
+            var worn = WornSuit.PutOn(body, Suit.Coat);
+            worn.State = SuitState.Untold;
+            return worn;
+        }
+        catch (Exception e)
+        {
+            // Whoever has no suit has the undersuit, and is as good a person for the rest.
+            if (told.Add($"{body.Who.Word}: {e.Message}"))
+            {
+                GD.PrintErr($"match: the {body.Who.Word}'s suit could not be put on: {e.GetType().Name}: {e.Message}");
+            }
+
+            return null;
+        }
     }
 }

@@ -73,6 +73,11 @@ public readonly record struct PersonSeen
 
     /// <summary>How cold the air is, from 0, where no breath is seen, to 1.</summary>
     public double Cold { get; init; }
+
+    /// <summary>Whether one's lamp is lit, and how much is left in one's cells, from 0 to 1. Not told, there is no light in either.</summary>
+    public bool IsLampLit { get; init; }
+
+    public double Charge { get; init; }
 }
 
 /// <summary>How a body bears itself: how far it leans, how low it goes and how it breathes, all from what the rules say and from nothing else.</summary>

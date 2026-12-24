@@ -85,7 +85,7 @@ internal sealed partial class LandView : Node3D
     public bool IsShown { get; private set; }
 
     /// <summary>Whether all that was asked for is there and seen.</summary>
-    public bool IsReady => Look == LandLook.Old ? !IsShown : IsShown && plants!.IsReady && things!.IsReady && outpost?.IsReady != false && crowd?.IsReady != false;
+    public bool IsReady => Look == LandLook.Old ? !IsShown : IsShown && plants!.IsReady && things!.IsReady && outpost?.IsReady != false && (crowd?.IsReady ?? hasNoPeople);
 
     /// <summary>The light, for trials.</summary>
     internal LandLight? Light => light;
@@ -295,7 +295,8 @@ internal sealed partial class LandView : Node3D
     /// <summary>The people. If they cannot be drawn the plain bodies are what is left, and the game with them.</summary>
     private void ShowPeople(IReadOnlyList<Player> people, Material ground, Vector3 stead, LandLight light, double delta)
     {
-        if (hasNoPeople)
+        // What they have on is read beside the frames, and nobody is dressed before it has come.
+        if (hasNoPeople || (crowd is null && !PersonDress.HasCome))
         {
             return;
         }
@@ -325,6 +326,7 @@ internal sealed partial class LandView : Node3D
         var given = closed.Token;
         try
         {
+            PersonDress.Ask();
             var clock = Stopwatch.StartNew();
             var (step, west) = (GroundView.MatchSpacingCm / 100.0, ground.Drawn(-HalfWorldMetres, 0, 0).X);
             var bytes = heights;
