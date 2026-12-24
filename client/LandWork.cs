@@ -8,6 +8,7 @@ namespace Gametest.Client;
 /// <param name="Slopes">How much it rises, as the bytes of a texture.</param>
 /// <param name="Hills">Its own hills, for the shadows of a low sun.</param>
 /// <param name="Beyond">What is seen where it ends.</param>
+/// <param name="Rocks">The walls of rock that stand there.</param>
 /// <param name="Stead">The same ground from the silo's middle.</param>
 /// <param name="Marks">What has happened round the silo, as the bytes of a texture.</param>
 /// <param name="Traces">What those have left who have opened it, as the bytes of a texture.</param>
@@ -19,7 +20,7 @@ namespace Gametest.Client;
 /// <param name="Scars">Craters, glass, beds and veins, as the bytes of a texture.</param>
 /// <param name="Wrecks">What people have left on it.</param>
 internal sealed record LandWork(
-    LandGround Ground, byte[] Slopes, HighlandShade Hills, LandBeyond Beyond, LandStead Stead, byte[] Marks, byte[] Traces, LandGrowth Growth, Mesh Banks, (Mesh Mesh, byte[] Colours) Debris, byte[] Soot, ((double X, double Z) Middle, byte[] Marks)? Place, byte[] Scars, IReadOnlyList<LandWreck> Wrecks)
+    LandGround Ground, byte[] Slopes, HighlandShade Hills, LandBeyond Beyond, IReadOnlyList<HighlandPatch> Rocks, LandStead Stead, byte[] Marks, byte[] Traces, LandGrowth Growth, Mesh Banks, (Mesh Mesh, byte[] Colours) Debris, byte[] Soot, ((double X, double Z) Middle, byte[] Marks)? Place, byte[] Scars, IReadOnlyList<LandWreck> Wrecks)
 {
     /// <summary>The seed of all that is ours; the ground itself has the rules' own.</summary>
     public const int Seed = HighlandGround.TrialSeed;
@@ -40,6 +41,13 @@ internal sealed record LandWork(
         var placeMarks = Task.Run(() => placed?.Bytes(), given);
         var ground = new LandGround(MemoryMarshal.Cast<byte, float>(heights).ToArray(), step, west, chance, given);
         var beyond = new LandBeyond(ground, Seed, given);
+        var rocks = Task.Run<IReadOnlyList<HighlandPatch>>(
+            () =>
+            {
+                var dykes = new LandDykes(beyond, ground.Half, Seed);
+                return [.. dykes.Patches, dykes.Blocks];
+            },
+            given);
         var stead = new LandStead(ground, LandWay.Silo);
         var scars = new LandScars(ground, chance, places);
         var scarred = Task.Run(() => scars.Bytes(given), given);
@@ -47,7 +55,7 @@ internal sealed record LandWork(
         var cover = new HighlandCover(ground, chance, happened, knollsRise: true);
         var (line, strands) = LandTether.Build(beyond.Height);
         return new LandWork(
-            ground, ground.Slopes(), ground.Hills(), beyond, stead, marks.Result.Bytes(), traces.Result, new LandGrowth(ground, cover, chance, Seed, places, scars),
+            ground, ground.Slopes(), ground.Hills(), beyond, rocks.Result, stead, marks.Result.Bytes(), traces.Result, new LandGrowth(ground, cover, chance, Seed, places, scars),
             HighlandBanks.Build(stead, chance, HighlandYard.Match), HighlandDebris.Build(stead, Seed, HighlandYard.Match), soot.Result, placeMarks.Result is { } bytes ? (placed!.Middle, bytes) : null, scarred.Result, [.. LandWrecks.Far(beyond.Height), line, strands, .. LandWrecks.Near(ground, scars, places)]);
     }
 }

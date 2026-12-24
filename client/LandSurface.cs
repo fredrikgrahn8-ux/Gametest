@@ -53,7 +53,7 @@ internal sealed class LandSurface : IDisposable
         Gathered = new ShaderMaterial { Shader = beyond.Shader };
         maps.GiveTo(water);
         maps.GiveTo(this, Tell);
-        foreach (var patch in work.Beyond.Patches)
+        foreach (var patch in work.Beyond.Patches.Concat(work.Rocks))
         {
             var mesh = MeshAdapter.ToArrayMesh(patch.Mesh, patch.Traits);
             meshes.Add(mesh);
