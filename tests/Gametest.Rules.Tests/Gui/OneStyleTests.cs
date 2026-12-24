@@ -33,6 +33,8 @@ public partial class OneStyleTests
 
     // The rest of the client, with the most places each may have; a file that is not here has none. Match.cs has room for
     // four more than on main at 23 December 2026, for the line of the silo's hold (#119), which was on its way in then.
+    // StartScreen.cs draws the plain screen that stands before the match while it is made ready, when there is nothing of
+    // GuiNow yet; it asks GuiStyle for every tone, typeface and size.
     private static readonly Dictionary<string, int> AtMost = new(StringComparer.Ordinal)
     {
         ["Match.cs"] = 72,
@@ -43,6 +45,7 @@ public partial class OneStyleTests
         ["CoarseView.cs"] = 1,
         ["CrateView.cs"] = 1,
         ["SiloView.cs"] = 1,
+        ["StartScreen.cs"] = 6,
     };
 
     // The ways that got through the two locks before this one, and some more; each in a file of its own.

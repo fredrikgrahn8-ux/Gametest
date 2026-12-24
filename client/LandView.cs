@@ -17,8 +17,8 @@ internal sealed partial class LandView : Node3D
     // Nothing of the game is waited for longer than this: then what grows comes in while one looks.
     private const double WaitsForPlantsSeconds = 6;
 
-    // For so long from when it begins to come it is looked at how long the picture stands still.
-    private const double WatchedSeconds = 12;
+    // For so long in a frame what grows is put in while something stands before it: the picture there is to go on moving.
+    private const double CoveredMs = 60;
 
     // So high over a player's feet the camera looks.
     private const float LooksAtMetres = 1.2f;
@@ -44,15 +44,15 @@ internal sealed partial class LandView : Node3D
     private LandAir? air;
     private LandThings? things;
     private LandPeople? crowd;
+    private Shader? dress;
     private bool hasNoPeople;
+    private bool mayGoOn;
     private SiloState silo = SiloState.Closed;
     private IReadOnlyList<Resource> read = [];
     private byte[]? heights;
     private uint dayMs;
     private byte weather;
     private double waited;
-    private double watched;
-    private double longest;
 
     /// <summary>For Godot, which wants every node to have a constructor without parameters.</summary>
     public LandView()
@@ -70,7 +70,32 @@ internal sealed partial class LandView : Node3D
     public bool IsShown { get; private set; }
 
     /// <summary>Whether all that was asked for is there and seen.</summary>
-    public bool IsReady => Look == LandLook.Old ? !IsShown : IsShown && plants!.IsReady && things!.IsReady && crowd?.IsReady != false;
+    public bool IsReady => Look == LandLook.Old ? !IsShown : IsShown && plants!.IsReady && things is { IsReady: true } && crowd?.IsReady != false;
+
+    /// <summary>Whether something stands before all of it (<see cref="LandStart"/>): then it is put there at once, for nobody sees what is not done.</summary>
+    public bool IsCovered { get; set; }
+
+    /// <summary>What is put there while something stands before it comes in parts: the next of them may come now.</summary>
+    public void GoOn() => mayGoOn = true;
+
+    /// <summary>Whether the match has told of an hour, which it knows when the cluster has answered.</summary>
+    public bool IsMet { get; private set; }
+
+    /// <summary>Whether those who are there have been given their persons.</summary>
+    public bool IsPeopled => hasNoPeople || crowd is { IsSeen: true };
+
+    /// <summary>What the ground is to be drawn with. Given to it from the first, it need not be made ready to be drawn otherwise before.</summary>
+    public Shader Dress => dress ??= LandSurface.NewDress();
+
+    /// <summary>Nothing stands before it any more. If the highland has not come by then the ground is seen as it always was.</summary>
+    public void Uncover()
+    {
+        IsCovered = false;
+        if (!IsShown && IsInstanceValid(ground) && ground.IsInsideTree())
+        {
+            ground.Dress(null);
+        }
+    }
 
     /// <summary>The light, for trials.</summary>
     internal LandLight? Light => light;
@@ -102,6 +127,8 @@ internal sealed partial class LandView : Node3D
         (crowd, things, air, plants, surface, light, maps) = (null, null, null, null, null, null, null);
         read = [];
         prints?.Dispose();
+        dress?.Dispose();
+        dress = null;
         closed.Dispose();
     }
 
@@ -147,12 +174,12 @@ internal sealed partial class LandView : Node3D
     /// <summary>The hour and the weather of the rules; the match has set its own light for them just before.</summary>
     public void Tell(uint day, byte rulesWeather, double delta)
     {
-        (dayMs, weather) = (day, rulesWeather);
+        (dayMs, weather, IsMet) = (day, rulesWeather, true);
         if (light is { IsOn: true })
         {
             light.Light(day, rulesWeather, delta);
             plants!.ShowLow(light.Low);
-            things!.ShowHour(light.Weather.Wet, light.Night);
+            things?.ShowHour(light.Weather.Wet, light.Night);
             air!.Show(light.Weather, light.Haze, light.Misty);
         }
     }
@@ -191,21 +218,10 @@ internal sealed partial class LandView : Node3D
 
         var view = GetViewport();
         var pixel = 2 * Mathf.Tan(Mathf.DegToRad(camera.Fov) / 2) / (view.GetVisibleRect().Size.Y * view.Scaling3DScale);
-        TellOfStops(delta);
-        plants.LookFrom(camera.GlobalPosition, pixel, hurries: !IsShown);
-        if (!IsShown)
+        plants.LookFrom(camera.GlobalPosition, pixel, IsCovered ? CoveredMs : IsShown ? LandPlants.PutsInMs : double.PositiveInfinity);
+        if (!IsPutOn(delta))
         {
-            waited += delta;
-            if (!plants.IsReady && waited < WaitsForPlantsSeconds)
-            {
-                return;
-            }
-
-            PutOn();
-            if (!IsShown)
-            {
-                return;
-            }
+            return;
         }
 
         // The camera goes round the own player.
@@ -213,7 +229,34 @@ internal sealed partial class LandView : Node3D
         plants.Part(surface!.Shade(people.Where(p => p.Visible).Select(p => new StandsOn(p.Position, 0.42f, 0.55f))));
         things!.Follow();
         air!.Follow(camera.GlobalPosition, pixel);
-        ShowPeople(people, surface.Gathered, things.Stead, light, delta);
+        if (crowd is not null || IsTurn())
+        {
+            ShowPeople(people, surface.Gathered, things.Stead, light, delta);
+        }
+    }
+
+    /// <summary>Puts the highland there when it is time, and says whether it is: in one piece, or its ground first and then its things while something stands before it.</summary>
+    private bool IsPutOn(double delta)
+    {
+        if (!IsShown)
+        {
+            waited += delta;
+            if (!IsCovered && !plants!.IsReady && waited < WaitsForPlantsSeconds)
+            {
+                return false;
+            }
+
+            if (IsTurn())
+            {
+                PutOn();
+            }
+        }
+        else if (things is null && IsTurn())
+        {
+            PutOn(MakeThings);
+        }
+
+        return IsShown && things is not null;
     }
 
     /// <summary>The people. If they cannot be drawn the plain bodies are what is left, and the game with them.</summary>
@@ -226,7 +269,7 @@ internal sealed partial class LandView : Node3D
 
         try
         {
-            crowd ??= new LandPeople(ground);
+            crowd ??= new LandPeople(this, ground);
             crowd.Follow(people, stead, light.Weather, PersonBearing.Cold(light.Night, light.Low, weather != 0), delta);
         }
         catch (Exception e)
@@ -235,6 +278,23 @@ internal sealed partial class LandView : Node3D
             hasNoPeople = true;
             crowd?.Dispose();
             crowd = null;
+        }
+    }
+
+    /// <summary>Whether another part may come: always, when nothing stands before it.</summary>
+    private bool IsTurn()
+    {
+        var may = !IsCovered || mayGoOn;
+        mayGoOn = false;
+        return may;
+    }
+
+    private void MakeThings()
+    {
+        if (things is null && surface is not null)
+        {
+            things = new LandThings(this, work!, surface, ground, plain.Silo, plain.Crates, plain.Buoys);
+            things.ShowSilo(silo);
         }
     }
 
@@ -271,7 +331,7 @@ internal sealed partial class LandView : Node3D
             maps.TellAll("stead", new Vector2((float)LandWay.Silo.X, (float)LandWay.Silo.Z));
             maps.Take(work.Marks, work.Traces, work.Hills, land.Heights);
             light = new LandLight(this, world, sun, camera, maps);
-            surface = new LandSurface(this, ground, work, maps);
+            surface = new LandSurface(this, ground, work, maps, Dress);
             GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: the highland was worked out in {clock.Elapsed.TotalSeconds:0.0} s"));
             Renew();
         }
@@ -284,22 +344,6 @@ internal sealed partial class LandView : Node3D
             // The old look stays, and the game with it.
             GD.PrintErr($"match: the highland could not be made: {e.GetType().Name}: {e.Message}");
             Look = LandLook.Old;
-        }
-    }
-
-    /// <summary>Says once in the log how long the picture stood still at the most when the highland came.</summary>
-    private void TellOfStops(double delta)
-    {
-        if (watched >= WatchedSeconds)
-        {
-            return;
-        }
-
-        watched += delta;
-        longest = Math.Max(longest, delta);
-        if (watched >= WatchedSeconds)
-        {
-            GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: the highland has been there for some seconds; the longest frame was {longest * 1000:0} ms"));
         }
     }
 
@@ -316,21 +360,24 @@ internal sealed partial class LandView : Node3D
     /// <summary>What is wanted is what is seen, from the next frame on. If it cannot be drawn the old look is what is left, and the game with it.</summary>
     private void PutOn()
     {
-        if (light is null || surface is null)
+        if (light is not null && surface is not null)
         {
-            return;
+            PutOn(() => PutOn(light, surface));
         }
+    }
 
+    private void PutOn(Action part)
+    {
         try
         {
-            PutOn(light, surface);
+            part();
         }
         catch (InvalidOperationException e) when (Look != LandLook.Old)
         {
             GD.PrintErr($"match: the highland could not be drawn: {e.Message}");
             Look = LandLook.Old;
             Renew();
-            PutOn(light, surface);
+            PutOn(light!, surface!);
         }
     }
 
@@ -356,10 +403,9 @@ internal sealed partial class LandView : Node3D
         }
         else
         {
-            if (things is null)
+            if (!IsCovered)
             {
-                things = new LandThings(this, work!, surface, ground, plain.Silo, plain.Crates, plain.Buoys);
-                things.ShowSilo(silo);
+                MakeThings();
             }
 
             light.Light(dayMs, weather, 0);

@@ -66,6 +66,9 @@ public partial class Match : Node3D
     private TraceView traces = null!;
     private CrateView crates = null!;
     private LandView? land;
+
+    // What covers it until it can be seen without a stop.
+    private LandStart? start;
     private Label controlsLine = null!;
     private Connection? connection;
     private IPAddress address = IPAddress.Loopback;
@@ -317,6 +320,12 @@ public partial class Match : Node3D
             AddChild(land);
             land.Meet(ground, camera, GetNode<WorldEnvironment>("Environment"), sun, silo, crates, buoys);
             land.Meet(traces, border);
+            AddChild(new StopWatcher { Name = "Stops" });
+            if (land.Look != LandLook.Old && timeline is null)
+            {
+                start = new LandStart(land, camera, sun);
+                AddChild(start);
+            }
         }
 
         controlsLine = new Label
@@ -624,6 +633,7 @@ public partial class Match : Node3D
         else
         {
             GD.PrintErr("match: the Terrain3D class is not registered, the extension did not load");
+            start?.GiveUp();
             status.Text = "Terrain3D did not load: the ground cannot be drawn.";
             status.Modulate = Colors.Red;
             QuitTimeline("Terrain3D did not load");
@@ -1132,13 +1142,18 @@ public partial class Match : Node3D
             var clock = Stopwatch.StartNew();
             var bytes = await Task.Run(() => GroundView.HeightBytes(GroundView.MatchSpacingCm)).ConfigureAwait(true);
             var bakedMs = clock.ElapsedMilliseconds;
+            if (start is not null)
+            {
+                await start.IsRead;
+            }
+
             if (!IsInstanceValid(this) || !IsInsideTree())
             {
                 return;
             }
 
             var importClock = Stopwatch.StartNew();
-            ground.Import(bytes, GroundView.MatchSpacingCm, body, vertexGrid: false);
+            ground.Import(bytes, GroundView.MatchSpacingCm, body, vertexGrid: false, start is null ? null : land?.Dress);
             GD.Print($"match: the ground at {GroundView.MatchSpacingCm} cm, baked in {bakedMs} ms, imported by Terrain3D in {importClock.ElapsedMilliseconds} ms");
             if (ground.CompareDrawn() is { } compared)
             {
@@ -1159,6 +1174,7 @@ public partial class Match : Node3D
             GD.PrintErr($"match: the ground could not be made: {e}");
             if (IsInstanceValid(this))
             {
+                start?.GiveUp();
                 status.Text = $"The ground could not be made: {e.Message}";
                 status.Modulate = Colors.Red;
                 QuitTimeline("the ground could not be made");
@@ -1637,6 +1653,7 @@ public partial class Match : Node3D
             return;
         }
 
+        start?.GiveUp();
         status.Text = $"Connection lost: {reason}";
         status.Modulate = Colors.Red;
         Input.MouseMode = Input.MouseModeEnum.Visible;
