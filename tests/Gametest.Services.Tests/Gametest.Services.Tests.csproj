@@ -19,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Gametest.CellServer\Gametest.CellServer.csproj" />
     <ProjectReference Include="..\..\src\Gametest.Gateway\Gametest.Gateway.csproj" />
     <ProjectReference Include="..\..\src\Gametest.ServiceHost\Gametest.ServiceHost.csproj" />
     <ProjectReference Include="..\..\src\Gametest.Services.Economy\Gametest.Services.Economy.csproj" />

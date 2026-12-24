@@ -232,7 +232,7 @@ public class StartStepsTests
         // The next start waits between the parts again; and one that came to its end puts all of them there at once.
         Assert.False(After(broken).IsAllReady);
         Assert.True(After(Play(new Machine()).Steps.Note("made")).IsAllReady);
-        Assert.False(After(Play(new Machine()).Steps.Note("something else")).IsAllReady);
+        Assert.False(After(Play(new Machine()).Steps.Note("other")).IsAllReady);
         Assert.False(After(null).IsAllReady);
 
         static StartSteps After(StartNote? note)
