@@ -45,15 +45,15 @@ public static class BuoyForm
             new("battery's lid", Plate(Side.Facing(ways[0] * 126, ways[0]), 0, 7, 2, CutRectangle(-52, 52, 372, 612, 8)), ThingTreatment.Galvanised),
             // What it hears through: rings with gaps between them, round a dark inside.
             new("ear's inside", Round(Up * 1330, Up, 12, (0, 74), (330, 74)), ThingTreatment.Shade),
-            new("ear", CarbineShapes.Join(Enumerable.Range(0, 9).Select(i => Round(Up * (1312 + (40 * i)), Up, 16, (0, 104), (5, 112), (21, 112), (26, 104)))), ThingTreatment.Galvanised),
+            new("ear", CarbineShapes.Join(Enumerable.Range(0, 9).Select(i => Round(Up * (1312 + (40 * i)), Up, 14, (0, 104), (5, 112), (21, 112), (26, 104)))), ThingTreatment.Galvanised),
             new("ear's ribs", CarbineShapes.Join(ways.Select(w => Bar((w * 108) + (Up * 1306), (w * 108) + (Up * 1666), w, 24, 16, 3))), ThingTreatment.PaintedFrame),
             new("cable", CarbineShapes.Join(
                 [
                     Bar((ways[1] * 52) + (Up * 300), (ways[1] * 52) + (Up * 1310), ways[1], 12, 12, 3), Bar((ways[1] * 44) + (Up * 1660), (ways[1] * 44) + (Up * 1960), ways[1], 12, 12, 3),
                 ]), ThingTreatment.Rubber),
             new("collars", CarbineShapes.Join(Collars.Select(y => Round(Up * y, Up, 12, (0, y > 1300 ? 48 : 58), (22, y > 1300 ? 48 : 58)))), ThingTreatment.CastMetal),
-            // The lamp shines out under it and down, and not up at the sky.
-            new("lamp's hood", Round(Up * (PostMm + GlassToMm - 6), Up, 16, (0, 124), (4, 138), (20, 138), (62, 62), (74, 40)), ThingTreatment.PaintedCasing),
+            // The lamp shines out under it and down, and not up at the sky. The cage goes through its brim and holds it.
+            new("lamp's hood", Round(Up * (PostMm + GlassToMm - 6), Up, 16, (0, 128), (4, 146), (20, 146), (72, 46)), ThingTreatment.PaintedCasing),
             new("lamp's seat", Round(Up * (PostMm - 40), Up, 16, (0, 60), (30, 128), (46, 128)), ThingTreatment.CastMetal),
             new("lamp's cage", CarbineShapes.Join(Enumerable.Range(0, 4).Select(i => Math.SinCos((Math.PI * i / 2) + 0.4)).Select(a => new Vec(a.Cos, 0, a.Sin)).SelectMany(w => new[]
             {
