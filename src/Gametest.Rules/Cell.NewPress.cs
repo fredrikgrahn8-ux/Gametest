@@ -4,10 +4,12 @@ using Gametest.Rules.Protocol;
 namespace Gametest.Rules;
 
 // The owner's rule of 24 December 2026: a step that a comrade has begun is taken over only by a new press. A key that is
-// still held from one's own step, which ended, was broken off or was stopped, never takes it over and starts it over.
+// still held from before never takes it over and starts it over: not from one's own step, which ended, was broken off or was
+// stopped, and not from waiting beside the comrade who worked.
 //
 // The server judges it. A state says which press of the key it is (PlayerState.Press), and the server remembers, for the last
-// press it has heard, whether the player has had a step under it: that press is then spent, for good. So:
+// press it has heard, whether the player has had a step under it, or could have worked and got none: that press is then spent,
+// for good. So:
 // - a let-go and a press between two states, or with all the states between them lost, is still a new press;
 // - silence, a late state or walking out of reach and back with the key down make none up: the number is the same;
 // - a state that comes late is older than the last one taken, and is not read at all (Update).
@@ -25,16 +27,16 @@ public sealed partial class Cell
     private List<int> OldPresses(Dictionary<int, WorkLook> looks) =>
         [.. looks.Where(l => l.Key == safelyHand ? safelySpent : !l.Value.New).Select(l => l.Key)];
 
-    // Whoever keeps a step now has had one. One who alone keeps a step that needs two has not worked: it only waits.
-    private void SpendPresses(SiloJob job)
+    // Whoever keeps a step now has had one, and whoever could work and got none has waited beside a comrade's: what it holds
+    // is from before that lies free. One who alone keeps a step that needs two has neither: it waits for the second hand.
+    private void SpendPresses(SiloJob job, IEnumerable<int> couldWork)
     {
-        foreach (var keepers in job.Steps.Select(s => s.Keepers.Count < s.Needs ? [] : s.Keepers))
+        var keep = job.Steps.SelectMany(s => s.Keepers).ToHashSet();
+        var worked = job.Steps.Where(s => s.Keepers.Count >= s.Needs).SelectMany(s => s.Keepers);
+        foreach (var playerId in worked.Concat(couldWork.Where(id => !keep.Contains(id))))
         {
-            foreach (var playerId in keepers)
-            {
-                members[playerId].PressSpent = true;
-                safelySpent |= playerId == safelyHand;
-            }
+            members[playerId].PressSpent = true;
+            safelySpent |= playerId == safelyHand;
         }
     }
 
@@ -56,7 +58,7 @@ public sealed partial class Cell
         /// <summary>The last press of the work key heard of (<see cref="PlayerState.Press"/>).</summary>
         public byte Press { get; private set; }
 
-        /// <summary>Whether the player has had a step under that press.</summary>
+        /// <summary>Whether the player has had a step under that press, or has waited with it beside a comrade's.</summary>
         public bool PressSpent { get; set; }
 
         /// <summary>Takes the press of a state: another number than the last is a new press.</summary>

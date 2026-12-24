@@ -242,6 +242,46 @@ public class CellNewPressTests
         Assert.DoesNotContain(two.Hands, h => h.TurnsDoneOver > 0);
     }
 
+    // One waits with the key down beside the comrade who works, who lets go for a moment to look round: the work stands, and
+    // the comrade goes on where it was. The same when both pressed at once, and the one who waits has never had a step.
+    [Theory]
+    [InlineData(30_000)]
+    [InlineData(0)]
+    public void OneWhoWaitsBesideWithTheKeyDownDoesNotTakeTheStep(int waitsFromMs)
+    {
+        var two = new Two();
+        two.Hold(1, waitsFromMs);
+        two.Hold(2, 35_000 - waitsFromMs);
+        Assert.Equal(JobPause.OtherHand, two.Pause(2));
+        var worked = two.Job(1).TurnsIntoStep;
+        two.LetGo(1, 300);
+
+        Assert.Equal(JobPause.PressAgain, two.Pause(2));
+        Assert.False(two.Job(2).Working);
+        two.Hold(1, 1_000);
+        Assert.InRange(two.Job(1).TurnsIntoStep, worked + 5, worked + 12);
+        Assert.Empty(two.Hands);
+
+        // Let go and pressed again, while the comrade's hand is off it, it is a new press.
+        two.LetGo(1);
+        two.LetGo(2, 200);
+        two.Hold(2, 1_000);
+        Assert.Single(two.Hands, h => h is { From: 1, To: 2, TurnsDoneOver: > 0 });
+    }
+
+    // What nobody has begun is still taken by the key that waited: the casing done, the one beside goes on to the tank.
+    [Fact]
+    public void OneWhoWaitedTakesAFreeStep()
+    {
+        var two = new Two();
+        two.Hold(1, 20_000);
+        two.Hold(2, 25_000);
+
+        Assert.Equal((byte)Vessel, two.Job(2).Step);
+        Assert.True(two.Job(2).Working);
+        Assert.Equal(1, two.Windows[1].Presses);
+    }
+
     [Fact]
     public void LetGoAndPressedAgainItTakesTheStepOverAsToday()
     {
@@ -324,6 +364,27 @@ public class CellNewPressTests
         two.LetGo(2);
         two.Hold(2, 3_000);
         Assert.Equal((byte)Lock, two.Job(2).Step);
+        two.LetGo(2);
+        two.Places[0] = At(1);
+        two.Run(2_000);
+
+        Assert.Equal(JobPause.PressAgain, two.Pause(1));
+        Assert.Single(two.Hands, h => h.TurnsDoneOver > 0);
+    }
+
+    // The same when the key went down again before the comrade took the step, but out of reach: that hold never had it.
+    [Fact]
+    public void AHoldFromBeforeTheTakeOverDoesNotTakeItBack()
+    {
+        var two = SideBySide();
+        two.LetGo(1);
+        two.Places[0] = new State(Silo.XCm + 600, 0, 0);
+        two.Hold(1, 1_000);
+        Assert.Equal(JobPause.OutOfReach, two.Pause(1));
+        two.Run(30_000);
+        two.LetGo(2);
+        two.Hold(2, 3_000);
+        Assert.Single(two.Hands, h => h.TurnsDoneOver > 0);
         two.LetGo(2);
         two.Places[0] = At(1);
         two.Run(2_000);
