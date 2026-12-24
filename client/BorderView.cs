@@ -47,9 +47,13 @@ public partial class BorderView : MeshInstance3D
         """;
 
     // The same line where it is a mark on wild ground: strong underfoot and gone some way off, so that it never lies as a white thread round the horizon.
+    // It is paint there and has no light of its own: under a lamp it is as bright as what it is painted on, and in the dusk it is as dim.
     private const string NearCode = """
-            ALBEDO = colour * light;
-            ALPHA = 0.4 * (1.0 - smoothstep(6.0, 22.0, length(VERTEX)));
+            ALBEDO = 0.5 * colour;
+            ROUGHNESS = 0.95;
+            SPECULAR = 0.1;
+            NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+            ALPHA = 0.55 * (1.0 - smoothstep(6.0, 22.0, length(VERTEX)));
         """;
 
     private float over;
@@ -66,7 +70,7 @@ public partial class BorderView : MeshInstance3D
         Tell("over", over);
     }
 
-    /// <summary>The line is lit by so much, 0 to 1: a painted line in the dusk is no lamp.</summary>
+    /// <summary>The line is lit by so much, 0 to 1: a painted line in the dusk is no lamp. A mark on wild ground has the light that falls on it instead.</summary>
     internal void Light(float share)
     {
         light = share;
@@ -140,7 +144,9 @@ public partial class BorderView : MeshInstance3D
         Mesh = mesh;
     }
 
-    private Shader Form() => new() { Code = isNear ? ShaderCode.Replace("    ALBEDO = colour * light;", NearCode, StringComparison.Ordinal) : ShaderCode };
+    private Shader Form() => new() { Code = isNear
+        ? ShaderCode.Replace("    ALBEDO = colour * light;", NearCode, StringComparison.Ordinal).Replace("render_mode unshaded, ", "render_mode ", StringComparison.Ordinal)
+        : ShaderCode };
 
     private void Tell(string what, float value)
     {
