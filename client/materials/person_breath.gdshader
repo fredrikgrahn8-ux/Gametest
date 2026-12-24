@@ -36,7 +36,7 @@ void fragment() {
 	ALBEDO = colour;
 	ALPHA = clamp(thick * round_ * smoothstep(0.1, 0.8, torn + 0.35 * round_), 0.0, 1.0);
 	// So thin a cloud lets most of the sky's light through and gives back little of it: without a sun or a lamp on it, it is hardly there.
-	AO = 0.3;
+	AO = 0.5;
 	AO_LIGHT_AFFECT = 0.0;
 	NORMAL = normalize(mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0));
 }
