@@ -63,6 +63,19 @@ public class OutpostSolidsTests
         }
     }
 
+    // One who was fetched by the distress signal stands free, and can walk from there to everything.
+    [Fact]
+    public void WhoWakesInTheOutpostStandsInNoWall()
+    {
+        var reached = Reached(6_600, -2_500);
+        for (var player = 1; player <= 5; player++)
+        {
+            var (x, z) = DistressSignal.WakesAt(player);
+            Assert.False(InWay(Town, x, z, SolidGuard.BodyRadiusCm), $"player {player} at {(x, z)}");
+            Assert.True(reached.Contains(Grid(x - Outpost.XCm, z - Outpost.ZCm)), $"player {player} at {(x, z)}");
+        }
+    }
+
     [Fact]
     public void NobodyStartsInAWall()
     {
