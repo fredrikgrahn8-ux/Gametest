@@ -165,6 +165,32 @@ public class OutpostSolidsTests
         Assert.Empty(through);
     }
 
+    // The line where two solids only touch is inside neither of them: wherever two meet, no step goes through between them, whichever way
+    // it is taken. (The own client stops a body's breadth before; this is for whoever cheats.)
+    [Fact]
+    public void NoStepGoesThroughWhereTwoSolidsMeet()
+    {
+        List<string> through = [];
+        var (solids, meetings) = (Town.Obstacles, 0);
+        for (var i = 0; i < solids.Count; i++)
+        {
+            for (var j = i + 1; j < solids.Count; j++)
+            {
+                var (one, other) = (solids[i], solids[j]);
+                var (west, east) = (Math.Max(one.MinXCm, other.MinXCm), Math.Min(one.MaxXCm, other.MaxXCm));
+                var (south, north) = (Math.Max(one.MinZCm, other.MinZCm), Math.Min(one.MaxZCm, other.MaxZCm));
+                if (west <= east && south <= north)
+                {
+                    meetings++;
+                    through.AddRange(WaysThrough((west + east) / 2, (south + north) / 2).Select(w => $"{i} and {j}: {w}"));
+                }
+            }
+        }
+
+        Assert.True(meetings > 60, $"{meetings} meetings");
+        Assert.Empty(through);
+    }
+
     // The bots in town know one way out: straight along their own line to the border beside it.
     [Fact]
     public void TheBotsWayOutOfTownIsClear()
@@ -173,6 +199,23 @@ public class OutpostSolidsTests
         foreach (var start in Enumerable.Range(0, bots.Places.Count).Select(bots.PlaceFor))
         {
             Assert.True(FootWay.IsClear(start, new State(-178_000, start.ZCm, 0)), $"{start}");
+        }
+    }
+
+    // The steps through a point that the server lets pass, every fifteen degrees, each from just outside what stands there to just outside.
+    private static IEnumerable<string> WaysThrough(int xCm, int zCm)
+    {
+        for (var degrees = 0; degrees < 180; degrees += 15)
+        {
+            var (sin, cos) = Math.SinCos(degrees * Math.PI / 180);
+            if (Outside(1) is { } from && Outside(-1) is { } to && StepGuard.Allows(Ground.SmallWorld, from.XCm, from.ZCm, to.XCm, to.ZCm, Town.Obstacles))
+            {
+                yield return $"{from} to {to}";
+            }
+
+            State? Outside(int way) => Enumerable.Range(1, 60)
+                .Select(d => new State(xCm + (int)Math.Round(way * d * 10 * cos), zCm + (int)Math.Round(way * d * 10 * sin), 0))
+                .Cast<State?>().FirstOrDefault(s => !Town.Obstacles.Any(o => o.Contains(s!.Value.XCm, s.Value.ZCm)));
         }
     }
 
