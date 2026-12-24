@@ -10,7 +10,7 @@ namespace Gametest.Client;
 /// <summary>
 /// Pictures and times of the match's highland without a match: <c>--land-album=&lt;folder&gt; --land-list=&lt;file&gt;</c>. A line makes a picture: <c>name look time weather x,z heading</c>, the place in metres as the
 /// rules have it, and the heading in degrees from north towards east, as a compass has it. After that can come <c>pitch=</c>, <c>distance=</c> and <c>aside=</c> for the match's own camera behind the player;
-/// <c>person=metres,metres</c> for another so far ahead and to the right; <c>silo=closed</c> or another state; <c>size=1920x1080</c>; <c>nobody</c>; <c>unnamed</c>, without the names over people; <c>lit</c>, when the buoys have noticed someone; <c>since=0,4.5</c>, where the weather was another so many seconds ago, as the rules number it; and <c>measure</c>, which prints what a frame takes.
+/// <c>person=metres,metres</c> for another so far ahead and to the right, and <c>low</c>, when no more than a metre of that one is over the ground; <c>silo=closed</c> or another state; <c>size=1920x1080</c>; <c>nobody</c>; <c>unnamed</c>, without the names over people; <c>lit</c>, when the buoys have noticed someone; <c>since=0,4.5</c>, where the weather was another so many seconds ago, as the rules number it; and <c>measure</c>, which prints what a frame takes.
 /// </summary>
 internal sealed partial class LandAlbum : Node3D
 {
@@ -19,6 +19,9 @@ internal sealed partial class LandAlbum : Node3D
     private const string MatchScene = "res://Match.tscn";
     private const int FramesToSettle = 24;
     private const int AveragesHeld = 4;
+
+    // No figure crouches yet: one that stands so deep in the ground is as low as one who does.
+    private const float LowMetres = 0.78f;
 
     private readonly GroundView ground = new() { Name = "Ground" };
     private readonly Camera3D camera = new() { Name = "Camera", Current = true, Fov = 75 };
@@ -180,7 +183,7 @@ internal sealed partial class LandAlbum : Node3D
         if (other is not null)
         {
             var (ahead, aside) = (Number(other[0]), Number(other[1]));
-            Put(1, Number(at[0]) + (ahead * sin) + (aside * cos), Number(at[1]) + (ahead * cos) - (aside * sin), heading + 180 + (other.Length > 2 ? Number(other[2]) : 0), true);
+            Put(1, Number(at[0]) + (ahead * sin) + (aside * cos), Number(at[1]) + (ahead * cos) - (aside * sin), heading + 180 + (other.Length > 2 ? Number(other[2]) : 0), true, words.Contains("low") ? LowMetres : 0);
         }
         else if (people.Count > 1)
         {
@@ -232,7 +235,7 @@ internal sealed partial class LandAlbum : Node3D
         });
     }
 
-    private Vector3 Put(int which, double x, double z, double heading, bool isSeen)
+    private Vector3 Put(int which, double x, double z, double heading, bool isSeen, float sunk = 0)
     {
         while (people.Count <= which)
         {
@@ -245,7 +248,7 @@ internal sealed partial class LandAlbum : Node3D
 
         var (xCm, zCm) = ((int)Math.Round(x * 100), (int)Math.Round(z * 100));
         var feet = ground.Drawn((float)x, ground.DrawnHeight(xCm, zCm), (float)z);
-        people[which].Place(feet, 180 - heading);
+        people[which].Place(feet with { Y = feet.Y - sunk }, 180 - heading);
         people[which].Visible = isSeen;
         return feet;
     }

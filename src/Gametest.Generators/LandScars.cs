@@ -86,7 +86,9 @@ public sealed class LandScars
         var (hollow, steep, red, _) = ground.Lie(x, z);
         var patches = chance.At(x / 57, z / 57);
         var wet = HighlandGround.Smooth(0.1, 0.42, hollow + (0.5 * (patches.W - 0.5))) * HighlandGround.Smooth(0.44, 0.6, patches.X);
-        var bed = Math.Max(wet, pit * HighlandGround.Smooth(0.3, 0.55, patches.Y)) * (1 - HighlandGround.Smooth(0.12, 0.3, steep)) * (1 - Math.Min(2 * rim, 1));
+        // Under the lift's line it is always wet.
+        var belt = LandTether.Belt(chance, x, z) * HighlandGround.Smooth(0.25, 0.5, patches.Y);
+        var bed = Math.Max(Math.Max(wet, belt), pit * HighlandGround.Smooth(0.3, 0.55, patches.Y)) * (1 - HighlandGround.Smooth(0.12, 0.3, steep)) * (1 - Math.Min(2 * rim, 1));
         return new LandScar(rim, glass, bed, Vein(x, z, steep, red));
     }
 

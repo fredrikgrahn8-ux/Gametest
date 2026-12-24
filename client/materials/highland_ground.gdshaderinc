@@ -164,7 +164,8 @@ void fragment() {
 #ifdef LAND
 	// LandHappened has the same: grass has not come back there.
 	mark.r = max(mark.r, max(0.95 * scar.r, 0.7 * scar.g));
-	vec2 combs = combs_here(at.xz) * (1.0 - only_earth) * (1.0 - ramp(0.1, 0.5, mark.r));
+	float left_alone = (1.0 - only_earth) * (1.0 - ramp(0.1, 0.5, mark.r));
+	vec2 combs = combs_here(at.xz) * left_alone;
 	mark.r = max(mark.r, max(0.8 * combs.y, 0.3 * combs.x));
 #endif
 	float worn = mark.r + 0.35 * lump.z * step(0.02, mark.r);
@@ -297,14 +298,20 @@ void fragment() {
 		}
 		// Rows of wind combs: dark with what falls from them, and behind each the dust that they let go, pale and level.
 		float rocky = mix(step(3.5, first.y), step(3.5, second.y), share);
+		// What falls from them and what they let go ends in tongues and grains, and not in a line.
+		vec4 tufts = textureLod(chance, at.xz / 6.7 + 0.21, clamp(log2(from_here * 0.02), 0.0, 5.0)) - 0.5;
+		combs = combs_here(at.xz + 5.0 * tufts.xz + 4.0 * fine.xz) * left_alone;
 		// Far off a row is narrower than a pixel is long, and is only a darker land.
 		combs *= mix(0.3, 1.0, 1.0 - ramp(150.0, 420.0, from_here));
 		float strewn = 0.5 + 0.9 * (colour.a - 0.5) + 0.8 * fine.z;
-		ALBEDO = mix(ALBEDO, vec3(0.05, 0.03, 0.037) * (0.6 + 0.9 * colour.a), 0.85 * (1.0 - rocky) * mix(combs.x, ramp(0.44, 0.58, combs.x * (0.6 + strewn) + 0.3 * fine.w), 1.0 - ramp(100.0, 300.0, from_here)));
+		ALBEDO = mix(ALBEDO, vec3(0.05, 0.03, 0.037) * (0.6 + 0.9 * colour.a), 0.85 * (1.0 - rocky) * mix(combs.x, ramp(0.3, 0.8, combs.x * (0.6 + strewn) + 0.7 * fine.w - 0.1), 1.0 - ramp(100.0, 300.0, from_here)));
 		ALBEDO = mix(ALBEDO, dot(colour.rgb, vec3(0.4, 0.45, 0.15)) * vec3(1.3, 1.12, 0.88) + vec3(0.05, 0.042, 0.03), 0.75 * (1.0 - rocky) * mix(combs.y, ramp(0.2, 0.8, combs.y * (0.6 + strewn)), 1.0 - ramp(100.0, 300.0, from_here)));
 		// Beds in the wet: the moss is wine-dark there, and pale threads run through it.
-		float bed = scar.b * ramp(-0.25, 0.2, lump.w + 0.6 * fine.y + 0.7 * (scar.b - 0.5));
-		ALBEDO = mix(ALBEDO, dot(ALBEDO, vec3(0.4, 0.45, 0.15)) * vec3(1.16, 0.84, 0.8), 0.6 * bed);
+		// Where it gets drier they end in tufts, and at last in single plants.
+		float bed = ramp(-0.1, 0.3, scar.b - 0.42 + 0.9 * tufts.y + 0.9 * fine.y + 0.3 * lump.w) * ramp(0.02, 0.12, scar.b);
+		ALBEDO = mix(ALBEDO, dot(ALBEDO, vec3(0.4, 0.45, 0.15)) * vec3(1.16, 0.84, 0.8) * (1.0 + 0.8 * fine.x + 0.7 * tufts.w), 0.6 * bed);
+		// In the rain what lives there opens: a rust-red film over the moss, which is seen as far as the rain lets one see.
+		ALBEDO = mix(ALBEDO, vec3(0.27, 0.085, 0.034) * (0.35 + 1.3 * colour.a) * (1.0 + fine.x), 0.62 * wet * bed);
 		if (bed > 0.02 && from_here < 18.0) {
 			float thread = abs(textureLod(chance, at.xz * 0.83 + 0.05 * fine.xy, 0.0).z - 0.5);
 			ALBEDO = mix(ALBEDO, vec3(0.2, 0.17, 0.15), 0.62 * bed * (1.0 - ramp(0.006, 0.02, thread)) * (1.0 - ramp(9.0, 18.0, from_here)));

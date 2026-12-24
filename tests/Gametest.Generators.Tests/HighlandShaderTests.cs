@@ -147,7 +147,7 @@ public partial class HighlandShaderTests
         Assert.Equal([Here("RimBares"), Here("GlassBares")], Numbers(From(shader, "mark.r = max(mark.r, max(")).Where(n => n > 0));
         Assert.Equal([Here("LeeBares"), Here("RowBares")], Numbers(From(shader[shader.IndexOf("vec2 combs = ", StringComparison.Ordinal)..], "mark.r = max(mark.r, max(")));
         // Neither where something else has happened: from so bare on they are fewer, and so much barer there are none.
-        Assert.Equal([1, 0.1, 0.5], Numbers(From(shader, "vec2 combs = combs_here(at.xz) * (1.0 - only_earth) * (")));
+        Assert.Equal([1, 0.1, 0.5], Numbers(From(shader, "float left_alone = (1.0 - only_earth) * (")));
         Assert.Equal([0.1, 0.4, 0, 1], Numbers(From(here, "var left = 1 - Math.Clamp(")));
     }
 
