@@ -120,7 +120,12 @@ public sealed partial class OutpostForm
         }
 
         DuctOver(s, new(9.2f, -9.4f), new(13.6f, 7.2f));
-        // The bank's own line goes straight to it: one that follows that stands before the mouth.
+        DuctToBank(s);
+    }
+
+    /// <summary>The bank's own line goes straight to it: one that follows that stands before the mouth.</summary>
+    private static void DuctToBank(OutpostShell s)
+    {
         for (var i = 0; i + 1 < BankWay.Length; i++)
         {
             var (from, to) = (BankWay[i], BankWay[i + 1]);
