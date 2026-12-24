@@ -17,6 +17,7 @@ const float BEACON = 3.0, DOME = 4.0, CONE = 5.0;
 varying float seen;
 varying float far_; // how nearly it is no more than a point
 varying flat float sort;
+varying vec2 spread; // how far aside of the cone's middle, and how wide it is there: a share of the two would bend where its two halves meet
 varying flat vec2 strip; // half of its strip, in the square's own measure
 varying flat vec2 onward; // which way it shines there
 
@@ -30,6 +31,9 @@ void vertex() {
 	// The engine turns the picture over in this matrix, so its sign says nothing.
 	float pixel = away * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	float mist = smoothstep(0.05, 0.6, misty);
+	// It is what hangs in the air between that shows a lamp's light: close to it there is next to nothing of that.
+	mist *= smoothstep(5.0, 28.0, away);
+	spread = vec2(0.0, 1.0);
 	strip = vec2(0.0);
 	onward = vec2(0.0);
 	far_ = 0.0;
@@ -37,7 +41,8 @@ void vertex() {
 		// It stands along the way of the light, and turns round that to the camera; in clear air it is nothing at all.
 		vec3 aside = normalize(cross(way, here) + vec3(1e-5, 0.0, 0.0));
 		float on = UV.y * 0.5 + 0.5;
-		at += way * on * UV2.x + aside * UV.x * mix(0.08, UV2.y, on);
+		spread = vec2(UV.x, 1.0) * mix(0.08, UV2.y, on);
+		at += way * on * UV2.x + aside * spread.x;
 		seen = mist * (1.0 - 0.75 * abs(before)) * (1.0 - smoothstep(40.0, 90.0, away)) * step(0.001, lit);
 		VERTEX = seen > 0.001 ? at : vec3(0.0);
 	} else {
@@ -75,7 +80,7 @@ void fragment() {
 	float core = 0.0;
 	if (sort > CONE - 0.5) {
 		float on = UV.y * 0.5 + 0.5;
-		shine = 0.16 * (1.0 - smoothstep(0.0, 1.0, abs(UV.x))) * (1.0 - on) * (1.0 - on) * smoothstep(0.0, 0.04, on);
+		shine = 0.16 * (1.0 - smoothstep(0.0, 1.0, abs(spread.x) / spread.y)) * (1.0 - on) * (1.0 - on) * smoothstep(0.0, 0.04, on);
 	} else if (sort > DOME - 0.5) {
 		float r = length(UV);
 		shine = 0.13 * exp(-r * r * 5.0) * (1.0 - smoothstep(0.6, 1.0, r));

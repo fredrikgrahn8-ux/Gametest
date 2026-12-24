@@ -376,10 +376,10 @@ public sealed partial class OutpostForm
             var hook = V(x, Under(-1.9f) - 0.1f, -1.9f);
             foreach (var side in new[] { -0.4f, 0.4f })
             {
-                s.Rod(hook + V(side, 0.05f, 0), hook + V(side, -0.68f, 0), 0.012f, OutpostStuff.Steel, 6, true);
+                s.Rod(hook + V(side, 0.05f, 0), hook + V(side, -0.4f, 0), 0.012f, OutpostStuff.Steel, 6, true);
             }
 
-            var at = OutpostKit.Bar(s, hook - V(0, 0.7f, 0), number, 1.3f);
+            var at = OutpostKit.Bar(s, hook - V(0, 0.42f, 0), number, 1.3f);
             Light(number, OutpostLampSort.Hanging, at, -Vector3.UnitY, number == 1 ? 11 : 9, number == 1 ? 1.25f : 0.8f, number == 1);
         }
 

@@ -476,8 +476,11 @@ public sealed partial class OutpostForm
         foreach (var (number, share) in new (byte, float)[] { (16, 0.36f), (17, 0.66f) })
         {
             var at = OutpostKit.Hanging(from, to, sag, share);
-            s.Rod(at, at - V(0, 0.3f, 0), 0.01f, OutpostStuff.Black, 5, true);
-            Light(number, OutpostLampSort.Hanging, OutpostKit.Bar(s, at - V(0, 0.32f, 0), number, 1.1f), -Vector3.UnitY, 15, 1.5f, true);
+            // A yoke that is clamped round both lines, close under them: one sees from the board what carries it.
+            s.Box(at - V(0.05f, 0.03f, 0.16f), at + V(0.05f, 0.17f, 0.16f), OutpostStuff.Composite, 0.015f, 2);
+            s.Box(at - V(0.06f, 0.12f, 0.07f), at + V(0.06f, 0, 0.07f), OutpostStuff.Composite, 0.01f, 1);
+            s.Box(at - V(0.42f, 0.13f, 0.045f), at + V(0.42f, -0.09f, 0.045f), OutpostStuff.Composite, 0.01f, 0);
+            Light(number, OutpostLampSort.Hanging, OutpostKit.Bar(s, at - V(0, 0.15f, 0), number, 1.1f), -Vector3.UnitY, 15, 1.5f, true);
         }
 
         // The power goes in a tray on two brackets, from the power house past the mast and in at the lander's end: thick, and in the open where one sees what it is that all here hangs on.
