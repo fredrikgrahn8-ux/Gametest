@@ -59,6 +59,9 @@ public partial class GuiCheck : Node
     // How far from a letter its ground is asked for, in the picture's own pixels, in every window.
     private const int CloseToLetters = 2;
 
+    // From where a name over a head is asked for, in metres: from arm's length to as far as a mark reaches.
+    private static readonly int[] NamesFromMetres = [4, 8, 13, 25, 50, 100];
+
     // The grounds as the numbers' file names them.
     private static readonly Dictionary<string, GuiBehind> Grounds = new(StringComparer.Ordinal)
     {
@@ -154,6 +157,7 @@ public partial class GuiCheck : Node
             [(GuiStyle.ComeAndGoSeconds <= limits.ComeAndGoAtMostSeconds, Text($"at most {limits.ComeAndGoAtMostSeconds} s"))],
             Text($"gui: comes and goes in {GuiStyle.ComeAndGoSeconds} s: "));
         await NoGhosts();
+        await NamesAreClearOfTheFrame();
         IReadOnlyList<string> windows = asked is null ? [.. limits.Windows, SideBySide] : [asked];
         foreach (var size in windows.Select(ReadSize))
         {
@@ -182,6 +186,38 @@ public partial class GuiCheck : Node
 
     private static string? Argument(string prefix) =>
         OS.GetCmdlineUserArgs().LastOrDefault(a => a.StartsWith(prefix, StringComparison.Ordinal))?[prefix.Length..];
+
+    // What stands over one who lies there against the frame of one who aims at them.
+    private async Task NamesAreClearOfTheFrame()
+    {
+        const int DarkerIsNoLetter = 40;
+        string[] names = [GuiWords.NameOf(1) + "\n" + GuiWords.LiesThere(false), GuiWords.NameOf(1) + "\n" + GuiWords.LiesThere(true)];
+        var camera = new Camera3D { Fov = 75, Current = true };
+        var player = GD.Load<PackedScene>("res://Player.tscn").Instantiate<Player>();
+        var world = new SubViewport { OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled, Size = ReadSize(SideBySide) };
+        AddChild(world);
+        world.AddChild(camera);
+        world.AddChild(player);
+        player.IsPlain = false;
+        foreach (var metres in NamesFromMetres)
+        {
+            camera.LookAtFromPosition(new Vector3(0, 3.2f, metres), new Vector3(0, 1.4f, 0));
+            foreach (var name in names)
+            {
+                player.ShowName(name, true, camera);
+                var with = await Picture(world);
+                player.ShowName(name, false, camera);
+                var (whole, bare, size) = (with.GetData(), (await Picture(world)).GetData(), world.Size);
+                var rows = Enumerable.Range(0, size.Y).Where(y => Enumerable.Range(0, size.X).Any(x => Sum(whole, ((y * size.X) + x) * 3) - Sum(bare, ((y * size.X) + x) * 3) > DarkerIsNoLetter)).ToList();
+                var (ends, frame) = (rows.Count == 0 ? -1 : rows[^1] + 1, AimFrame.Round(camera, player.GlobalPosition).Position.Y);
+                Ask(
+                    [(rows.Count > 0, "words that are drawn"), (ends <= frame - 1 && frame - ends <= 30, "over the frame of the aim, and close")],
+                    Text($"gui: {name.Replace("\n", " ", StringComparison.Ordinal)}, from {metres} m: ends at {ends}, the frame begins at {frame:0}: "));
+            }
+        }
+
+        world.QueueFree();
+    }
 
     // From one moment straight to the next, as the match does it: what is gone may fade, but not through what has come.
     private async Task NoGhosts()
@@ -405,7 +441,9 @@ public partial class GuiCheck : Node
 
     private static int Sum(byte[] picture, int at) => picture[at] + picture[at + 1] + picture[at + 2];
 
-    private async Task<Image> Picture()
+    private Task<Image> Picture() => Picture(viewport);
+
+    private async Task<Image> Picture(SubViewport viewport)
     {
         viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);

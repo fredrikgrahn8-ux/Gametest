@@ -337,6 +337,15 @@ internal sealed class NameLook(Label3D label)
         (label.OutlineSize, label.OutlineModulate) = quiet ? (Outline, GuiStyle.Dark(GuiStyle.BagVeil)) : (made.OutlineSize, made.OutlineColour);
         label.PixelSize = quiet ? label.PixelSize : made.PixelSize;
     }
+
+    /// <summary>How the name is moved for its last line to end so far above its place; for the quiet look, whose size on the screen is the same from everywhere.</summary>
+    /// <param name="pixels">How far above, in the window's pixels.</param>
+    /// <param name="lines">How many lines it has.</param>
+    public Vector2 Above(float pixels, int lines)
+    {
+        var sizes = new GuiSizes(label.GetViewport().GetVisibleRect().Size);
+        return new(0, (((label.Font.GetHeight(DrawnAt) * lines) + (label.LineSpacing * (lines - 1))) / 2) + (pixels * DrawnAt / sizes.Of(GuiText.KeyInWords)));
+    }
 }
 
 /// <summary>The style's sizes and distances in a window, in its pixels. All follow the window's height.</summary>

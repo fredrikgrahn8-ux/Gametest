@@ -21,10 +21,6 @@ namespace Gametest.Client;
 public partial class Match
 {
     private const ulong ScreenEveryMs = 50;
-    private const float TargetHeightMetres = 1.9f;
-    private const float TargetAir = 0.12f;
-    private const float TargetWidth = 0.75f;
-    private const float LeastTargetPixels = 24f;
     private const float ChestMetres = 1.2f;
 
     private readonly EKey eKey = new();
@@ -452,10 +448,7 @@ public partial class Match
             return default;
         }
 
-        var feet = others[target.PlayerId].Node.GlobalPosition;
-        var (foot, head) = (camera.UnprojectPosition(feet), camera.UnprojectPosition(feet + new Vector3(0, TargetHeightMetres, 0)));
-        var height = Math.Max(LeastTargetPixels, foot.Y - head.Y);
-        var box = new Rect2(foot - new Vector2(height * TargetWidth / 2, height), new Vector2(height * TargetWidth, height)).Grow(height * TargetAir);
+        var box = AimFrame.Round(camera, others[target.PlayerId].Node.GlobalPosition);
         var window = GetViewport().GetVisibleRect().Size;
         return box with { Position = box.Position.Clamp(Vector2.Zero, (window - box.Size).Max(Vector2.Zero)) };
     }

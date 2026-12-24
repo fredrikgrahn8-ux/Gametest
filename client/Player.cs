@@ -54,8 +54,8 @@ public partial class Player : Node3D
         var label = GetNode<Label3D>("Id");
         (look ??= new NameLook(label)).Be(name is not null, seenBy);
         label.Visible = shows;
-        // What stands under a name pushes the name up and does not reach down to the player: the frame of one who aims begins there.
-        label.Offset = name is not null && name.Contains('\n') ? new Vector2(0, (label.Font.GetHeight(label.FontSize) + label.LineSpacing) / 2) : Vector2.Zero;
+        // A name with words under it stands wholly over the frame of one who aims, and not half in it.
+        label.Offset = name is not null && name.Contains('\n') ? look.Above(AimFrame.Lift(seenBy, GlobalPosition, label.GlobalPosition), 2) : Vector2.Zero;
         named = name;
         SayName();
     }
