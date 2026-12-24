@@ -14,12 +14,20 @@ public static partial class GuiWords
     /// <summary>No one works, and it stands still.</summary>
     public const string Paused = "paused";
 
+    /// <summary>Whoever began the step does not work it now.</summary>
+    public const string NobodyIsAtIt = "nobody is at it";
+
+    /// <summary>The bag is open, and the wheel chooses in it: B comes first, once it is known.</summary>
+    public const string CloseBag = "Close the backpack";
+
     /// <summary>The tool cannot be out before 0, once it is known.</summary>
     public const string TooLate = "too late";
 
-    /// <summary>"Alarm in 8 s", or "Alarm soon" for a comrade's, whose time no one is told.</summary>
-    public static string Danger(Countdown countdown) => (countdown.Kind, countdown.SecondsLeft) switch
+    /// <summary>"Alarm in 8 s", "Alarm soon" for a comrade's, whose time no one is told, or "Alarm paused" when they have left it.</summary>
+    public static string Danger(Countdown countdown, CountdownRun run) => (countdown.Kind, countdown.SecondsLeft) switch
     {
+        (DisturbanceKind.CasingBinds, _) when run == CountdownRun.Left => "Cut jammed",
+        _ when run == CountdownRun.Left => "Alarm paused",
         (DisturbanceKind.CasingBinds, { } left) => "Cut lost in " + Seconds(left),
         (DisturbanceKind.CasingBinds, null) => "Cut lost soon",
         (_, { } left) => "Alarm in " + Seconds(left),
@@ -60,6 +68,19 @@ public static partial class GuiWords
     /// <summary>The same with how it is done.</summary>
     public static string QuietEndsFull(DisturbanceKind kind) => kind == DisturbanceKind.CasingBinds ? "Roll down to quiet: it comes free" : "Roll down to quiet: it stops";
 
+    /// <summary>The same with the bag open: "Close the backpack: the wheel stops it".</summary>
+    public static string CloseBagFull(DisturbanceKind kind) => CloseBag + (kind == DisturbanceKind.CasingBinds ? ": the wheel frees it" : ": the wheel stops it");
+
+    /// <summary>What is so of a step that nobody works.</summary>
+    /// <param name="mine">Whether the player can take it over.</param>
+    /// <param name="kept">Whether the player's tool answers it, which loses nothing.</param>
+    public static string CountdownLeftWhy(bool mine, bool kept) => (mine, kept) switch
+    {
+        (true, true) => "With [1] nothing is lost.",
+        (true, false) => "If you take over, the step starts from its beginning.",
+        _ => "It waits until someone works there again.",
+    };
+
     /// <summary>What there is to know with the answer in hand.</summary>
     /// <param name="kind">The kind.</param>
     /// <param name="run">Whether it runs now, and who works.</param>
@@ -98,19 +119,23 @@ public static partial class GuiWords
     /// <param name="kind">The kind.</param>
     /// <param name="run">Whether it runs now, and who works; only the one who works chooses the way.</param>
     /// <param name="near">Whether a comrade is at the silo, who can answer if they have the tool.</param>
-    public static string CountdownNoAnswerWhy(DisturbanceKind kind, CountdownRun run, bool near) => run == CountdownRun.OtherWorks
+    /// <param name="late">Whether the tool is there but not the time for it. One who is alone can let go, and has it.</param>
+    public static string CountdownNoAnswerWhy(DisturbanceKind kind, CountdownRun run, bool near, bool late) => run == CountdownRun.OtherWorks
         ? "You cannot stop it. Warn your comrade."
         : Join(
             Jammed(kind, run),
-            near ? "A comrade with the tool can stop it." : kind == DisturbanceKind.CasingBinds ? "Quiet work never jams." : "Quiet work sets off no alarm.");
+            near ? "A comrade with the tool can stop it."
+            : late && run == CountdownRun.YouWork ? "Let go of [E] first: then there is time."
+            : kind == DisturbanceKind.CasingBinds ? "Quiet work never jams." : "Quiet work sets off no alarm.");
 
     private static string Jammed(DisturbanceKind kind, CountdownRun run) =>
-        kind == DisturbanceKind.CasingBinds && run != CountdownRun.OtherWorks ? "It is jammed." : string.Empty;
+        kind == DisturbanceKind.CasingBinds && run != CountdownRun.OtherWorks ? "It jammed." : string.Empty;
 
     // What the hold on E means for the step.
     private static string Holds(CountdownRun run, bool near) => (run, near) switch
     {
         (CountdownRun.OtherWorks, _) => "You can do it from here.",
+        (CountdownRun.WindowWorks, _) => "It runs: this window works on for you.",
         (CountdownRun.YouWork, true) => "Keep holding [E], or you can lose the step.",
         (CountdownRun.YouWork, false) => "Keep holding [E].",
         (_, true) => "It waits, unless your comrade takes your step.",

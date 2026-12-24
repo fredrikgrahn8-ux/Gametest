@@ -20,15 +20,6 @@ public partial class MatchScreen : Control
     /// <summary>What is on the screen now.</summary>
     public IReadOnlyList<GuiItem> Items { get; private set; } = [];
 
-    /// <summary>What E does with it.</summary>
-    public GuiDo EDoes => GuiNow.EDoes(Items);
-
-    /// <summary>What 1 does instead of using an ability.</summary>
-    public GuiDo OneDoes => GuiNow.OneDoes(Items);
-
-    /// <summary>Whether the wheel chooses the way now.</summary>
-    public bool HasWays => Items.Any(i => i.HasWays);
-
     /// <summary>The screen of the player in a window of a test match, or in the only window.</summary>
     /// <param name="slot">The window, or null.</param>
     public static MatchScreen For(int? slot) => new() { Name = "Screen", file = slot is { } s and > 1 ? $"user://shown-{s}.txt" : "user://shown.txt" };
@@ -73,9 +64,10 @@ public partial class MatchScreen : Control
     private static string Told(GuiItem item)
     {
         var key = item.Key.Length > 0 ? $"[{item.Key}] " : "";
+        var says = item.KeySays.Length > 0 ? item.KeySays + " " : "";
         IEnumerable<string> words = item.Action.Length > 0
-            ? [item.Title, item.Reach, .. item.Facts, (item.Hold ? "hold " : "") + key + item.Action]
-            : [(item.Hold ? "hold " : "") + key + item.Title, .. item.Facts];
+            ? [item.Title, item.Reach, .. item.Facts, says + key + item.Action]
+            : [says + key + item.Title, .. item.Facts];
         var aside = item.AsideKey.Length > 0 ? $"[{item.AsideKey}] {item.Aside}" : item.Aside;
         return Seconds().Replace(string.Join(", ", words.Append(aside).Where(w => w.Length > 0)), "# s");
     }

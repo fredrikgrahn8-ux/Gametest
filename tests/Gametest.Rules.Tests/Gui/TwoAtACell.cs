@@ -27,6 +27,7 @@ internal sealed class TwoAtACell
     private readonly bool[] holds = new bool[3];
     private readonly EKey?[] keys = new EKey?[3];
     private readonly bool[] keyIsDown = new bool[3];
+    private readonly NumberKeys numbers = new();
     private uint turn;
 
     public TwoAtACell(SiloNumbers numbers)
@@ -117,9 +118,7 @@ internal sealed class TwoAtACell
     /// <summary>The key 1 of a player, as a client reads it: it answers, or it takes the tool out first.</summary>
     public void One(int player)
     {
-        var state = StateOf(player);
-        var takesOut = GuiNow.OneDoes(Screen(player)) == GuiDo.TakeOut;
-        var pressed = NumbersPressed.Of(true, false, false, false, state.Carried.Any(c => c.Place == GearPlace.Tool), state, takesOut);
+        var pressed = numbers.Look(true, false, false, StateOf(player).Carried.Any(c => c.Place == GearPlace.Tool), Screen(player), turn * TurnMs);
         if (pressed.TakesOut)
         {
             Swap(player);
@@ -131,6 +130,8 @@ internal sealed class TwoAtACell
             Run(1);
         }
     }
+
+    public EHeld HeldBy(int player) => keys[player]!.Held;
 
     public SiloHere SiloOf(int player) => StateOf(player).Silo!;
 
@@ -150,7 +151,7 @@ internal sealed class TwoAtACell
                 continue;
             }
 
-            var does = key.Look(keyIsDown[player], GuiNow.EDoes(Screen(player)), StateOf(player).Countdown is not null);
+            var does = key.Look(keyIsDown[player], Screen(player), StateOf(player), turn * TurnMs);
             holds[player] = key.Works;
             if (does == GuiDo.TakeOut)
             {
@@ -171,6 +172,8 @@ internal sealed class TwoAtACell
         return new ClientSees
         {
             NowMs = turn * TurnMs,
+            WorldAtMs = turn * TurnMs,
+            E = keys[player]?.Held ?? EHeld.No,
             XCm = At(player),
             ZCm = Silo.ZCm,
             HasSilo = true,

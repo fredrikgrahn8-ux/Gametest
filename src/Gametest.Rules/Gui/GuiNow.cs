@@ -19,6 +19,9 @@ public static partial class GuiNow
     /// <summary>The most words on a card that is known; the owner's <see cref="GuiLimits.CardWordsKnownAtMost"/>.</summary>
     public const int CardWordsKnownAtMost = 12;
 
+    /// <summary>The most words on one that explains itself; the owner's <see cref="GuiLimits.CardWordsFirstTimesAtMost"/>.</summary>
+    public const int CardWordsNewAtMost = 30;
+
     /// <summary>Under this the suit is told before what is only useful.</summary>
     public const int LowSuit = 50;
 
@@ -27,10 +30,11 @@ public static partial class GuiNow
 
     /// <summary>
     /// The items, the most important first. When more is true than there is room for, the last wait: a countdown, the
-    /// card, what the game says for a moment, a suit that is nearly spent, a notice, the target, the job's steps, the row
-    /// of abilities, the suit, and that another window has the keys. The row rests as dots, which are not counted. An open
-    /// bag takes the place of all but a countdown, a word and a notice. While a countdown is shown only
-    /// it says why, the row rests, and who does which step waits.
+    /// card, what the game says for a moment and that another window has the keys, the target, a suit that is nearly spent,
+    /// a notice, the job's steps, the row of abilities and the suit. The target always has room, since 1 fires at whoever
+    /// is marked. The row rests as dots, which are not counted. An open bag takes the place of all but a countdown, a word
+    /// and a notice. While a countdown is shown, only it and the line that says where the keys are give a reason, the row
+    /// rests, and who does which step waits.
     /// Alt unfolds the row beside all of this, with every reason: it has its own limit, in how much it covers.
     /// </summary>
     /// <param name="state">What the client knows.</param>
@@ -47,13 +51,14 @@ public static partial class GuiNow
         var suitIsUrgent = state.Suit is { } worn && (worn.Suit < LowSuit || worn.Body != BodyState.Healthy);
         screen.Tell(OfDoing(state, countdown));
         screen.Tell(OfWord(state));
+        screen.Tell(OfKeysElsewhere(state));
+        screen.Tell(OfTarget(state));
         screen.Tell(suit, suitIsUrgent);
         screen.Tell(OfDanger(state));
-        screen.Tell(OfTarget(state));
         screen.Add(OfSteps(state, screen));
         screen.AddAbilities(state);
         screen.Tell(suit, !suitIsUrgent);
-        screen.Tell(OfKeysElsewhere(state));
+        LetGoFirst(screen.Shown, state.E);
         PressNow(screen.Shown, state);
         return screen.Shown;
     }
@@ -100,6 +105,19 @@ public static partial class GuiNow
         { AlarmSounds: true } => [new(new(GuiKind.Notice, GuiPlace.Danger, string.Empty, GuiWords.AlarmSounds, [], GuiWords.AlarmWhy(state.Conditions), null))],
         _ => [],
     };
+
+    // A key that is down and does nothing looks as if it does what the card says: the card asks for a new press. It does not
+    // where the hold begins by itself.
+    private static void LetGoFirst(List<GuiItem> shown, EHeld held)
+    {
+        var at = shown.FindIndex(i => i is { Kind: GuiKind.Card or GuiKind.Countdown, Key: DoKey });
+        if (at >= 0 && MustLetGo(held, shown[at].Does))
+        {
+            shown[at] = InFewWords(shown[at] with { LetGo = true }, shown[at].Why is null ? CardWordsKnownAtMost : CardWordsNewAtMost);
+        }
+    }
+
+    private static bool MustLetGo(EHeld held, GuiDo does) => held == EHeld.Over || (held == EHeld.Waits && does != GuiDo.Work);
 
     // Orange is for one key: what is done here comes first, and an ability only against a target. A window without the
     // keys has nothing to press, and neither has one whom no server hears or who is down.
@@ -164,12 +182,14 @@ public static partial class GuiNow
     private static Draft? OfCard(GuiState state)
     {
         var inBag = Loose(state);
+        var workFirst = IsUnderWay(state.Silo) && !IsTheToolItLacks(state);
         var tooMuch = state.Thing is null ? null : GuiWords.TooMuch(inBag, CrateMeasures.Of(state.Thing));
         return state switch
         {
             { Coming: { Swaps: true } swap } => OfMove(swap),
             { Silo: { Working: true } silo } => OfSilo(state, silo),
             { Coming: { } move } => OfMove(move),
+            { Silo: { } silo } when workFirst => OfSilo(state, silo),
             { Thing: { } thing } when tooMuch is null => OfThing(thing),
             { Silo: { Finished: false } silo } => OfSilo(state, silo),
             { Comrade: { } comrade } => Card(DoKey, GuiWords.Give(comrade.Gives, comrade.Place), [], GuiWords.GiveWhy, GuiDo.Give),
@@ -178,6 +198,14 @@ public static partial class GuiNow
             _ => null,
         };
     }
+
+    // Whether there is work in the job, and some here for this player.
+    private static bool IsUnderWay(SiloHere? silo) =>
+        DoesHeld(silo) is GuiDo.Work or GuiDo.TakeOver
+        && silo is { StepsDone: > 0 } or { SecondsDone: > 0 } or { BegunByOther: true } or { Party.DoneSteps: > 0 } or { Party.ComradesSteps: > 0 };
+
+    private static bool IsTheToolItLacks(GuiState state) =>
+        state.Thing is { } thing && state.Silo is { } silo && ToolFor(silo) is { } wanted && CellThings.KindOf(thing) == wanted && WhereIs(state, wanted) == ToolWhere.NotPacked;
 
     private static Draft OfMove(Coming coming) => Card(
         string.Empty, GuiWords.Moving(coming), [GuiWords.Seconds(coming.SecondsLeft)], coming.Swaps ? GuiWords.SwapWhy : GuiWords.MoveWhy);
@@ -194,7 +222,7 @@ public static partial class GuiNow
         string.Empty,
         GuiWords.Notices(notice),
         [GuiWords.Where(notice.Side)],
-        GuiWords.NoticesWhy(notice, state.Silo is { Working: true } silo ? silo.Way : null, state.AlarmSounds, state.Conditions),
+        GuiWords.NoticesWhy(notice, state.Silo is { Working: true } silo ? silo.Way : null, state.Silo?.Party?.Near ?? false, state.AlarmSounds, state.Conditions),
         null)
     {
         Side = notice.Side,
@@ -252,7 +280,7 @@ public static partial class GuiNow
         HasMore = true,
     };
 
-    // A countdown never names E, so the chosen thing has it.
+    // A countdown names B and never E while the bag is open, so the chosen thing has it.
     private static IEnumerable<Draft> OfBag(GuiState state)
     {
         yield return new(new(GuiKind.Bag, GuiPlace.Bag, "B", GuiWords.Bag, [GuiWords.Load(Loose(state))], GuiWords.BagWhy, null));
@@ -338,7 +366,7 @@ public static partial class GuiNow
         public bool Waits => waits;
 
         public void Tell(IEnumerable<Draft> drafts, bool when = true) =>
-            Add(when ? drafts.Select(d => Told(d, learned, more, waits && d.Item.Kind != GuiKind.Countdown)) : []);
+            Add(when ? drafts.Select(d => Told(d, learned, more, waits && !d.AtOnce && d.Item.Kind != GuiKind.Countdown)) : []);
 
         public void Add(IEnumerable<GuiItem> items)
         {
@@ -366,6 +394,7 @@ public static partial class GuiNow
         private bool HasRoom(GuiItem item) => more || Shown.Any(s => s.Kind == item.Kind) || Things(Shown) < ThingsAtMost;
     }
 
-    // An item before it is known whether its reader is new. The whole one, in more words, is for one who is.
-    private sealed record Draft(GuiItem Item, GuiItem? Whole = null);
+    // An item before it is known whether its reader is new. The whole one, in more words, is for one who is. What is said at
+    // once does not wait for a countdown to be over.
+    private sealed record Draft(GuiItem Item, GuiItem? Whole = null, bool AtOnce = false);
 }

@@ -12,11 +12,13 @@ namespace Gametest.Client.Gui;
 internal sealed partial class GuiLayout
 {
     private const string Alt = "Alt";
-    private const string Hold = "hold";
 
     private readonly List<GuiMark> marks = [];
     private readonly GuiSizes sizes;
     private readonly Rect2 target;
+
+    // What stands before the key of the card.
+    private string keySays = string.Empty;
 
     private GuiLayout(Vector2 window, Rect2 target)
     {
@@ -51,12 +53,15 @@ internal sealed partial class GuiLayout
         var top = sizes.EdgeY;
         foreach (var item in Of(GuiKind.Notice).Concat(Of(GuiKind.Word)))
         {
-            top = Says(item.Kind == GuiKind.Notice ? GuiPart.Notice : GuiPart.Word, item, top, item == alone);
+            // The keys' line has its own names, since it can stand under what the game says.
+            var name = item.Title == GuiWords.KeysElsewhere ? "keys " : string.Empty;
+            top = Says(item.Kind == GuiKind.Notice ? GuiPart.Notice : GuiPart.Word, item, top, item == alone, name);
         }
 
         if (items.FirstOrDefault(i => i.Kind is GuiKind.Card or GuiKind.Countdown) is { } doing)
         {
             // The abilities in one line stand lower than most of the card, and do not keep it to their left.
+            keySays = doing.KeySays;
             var inOneLine = row.Count > 0 && row.All(i => i.Why is null);
             Doing(doing, inOneLine ? sizes.Window.X : LeftOf(GuiPart.Abilities), doing == alone);
             KeepOff(GuiPart.Doing, GuiPart.Abilities);

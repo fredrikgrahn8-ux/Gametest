@@ -12,17 +12,17 @@ internal sealed partial class GuiLayout
 {
     // Whether the left has room beside the card, with the word before its key.
     private bool HasRoomBesideCard =>
-        sizes.EdgeX + sizes.NarrowWidth + sizes.PartGap <= ((sizes.Window.X - sizes.CardWidth) / 2) - sizes.PartGap - Width(Hold, GuiText.Name);
+        sizes.EdgeX + sizes.NarrowWidth + sizes.PartGap <= ((sizes.Window.X - sizes.CardWidth) / 2) - sizes.PartGap - Width(keySays, GuiText.Name);
 
     // Where the left ends: at the bottom, or over the card.
     private float LeftEnds => HasRoomBesideCard ? sizes.Window.Y - sizes.EdgeY : TopOf(GuiPart.Doing, sizes.CardTop) - sizes.ThingGap;
 
     // What it is, its facts with an arrow when it comes from a side, and what to do; gives where the next can begin.
-    private float Says(GuiPart part, GuiItem item, float y, bool alt)
+    private float Says(GuiPart part, GuiItem item, float y, bool alt, string name)
     {
         var (title, titleWidth) = (sizes.LineOf(GuiText.Title), Width(item.Title, GuiText.Title));
         float CentreOf(float wide) => MathF.Round((sizes.Window.X - wide) / 2);
-        Words(part, "title", item.Title, CentreOf(titleWidth), y + (title / 2), GuiText.Title);
+        Words(part, name + "title", item.Title, CentreOf(titleWidth), y + (title / 2), GuiText.Title);
         if (alt)
         {
             RestingAlt(part, CentreOf(titleWidth) + titleWidth + sizes.ThingGap, y + (title / 2));
@@ -45,7 +45,7 @@ internal sealed partial class GuiLayout
 
         foreach (var (line, i) in Lines(item.Why))
         {
-            Sentence(part, Why(i), line, CentreOf(LineWidth(line)), y + (sizes.LineOf(GuiText.Small) / 2));
+            Sentence(part, name + Why(i), line, CentreOf(LineWidth(line)), y + (sizes.LineOf(GuiText.Small) / 2));
             y += sizes.LineOf(GuiText.Small);
         }
 

@@ -44,10 +44,7 @@ internal sealed partial class GuiLayout
             RestingAlt(Part, after + sizes.ThingGap, sizes.CardTop + (line / 2));
         }
 
-        if (!urgent)
-        {
-            y = Costs(item, new Vector2(x, y), width, end, indent);
-        }
+        y = urgent ? Aside(item, x + indent, y) : Costs(item, new Vector2(x, y), width, end, indent);
 
         if (item.Why is { } why)
         {
@@ -83,11 +80,8 @@ internal sealed partial class GuiLayout
             Key(Part, "key", item.Key, at, GuiText.Key, item.Now ? GuiTone.Now : GuiTone.White);
         }
 
-        if (item.Hold)
-        {
-            // Before the key, as it is read; the key itself does not move.
-            Words(Part, "hold", Hold, at.X - sizes.PartGap - Width(Hold, GuiText.Name), middle, GuiText.Name);
-        }
+        // Before the key, as it is read; the key itself does not move.
+        Words(Part, "hold", keySays, at.X - sizes.PartGap - Width(keySays, GuiText.Name), middle, GuiText.Name);
 
         Words(Part, "title", act, at.X + indent, middle, item.Kind == GuiKind.Countdown ? GuiText.WayOut : GuiText.Title);
     }
@@ -97,13 +91,7 @@ internal sealed partial class GuiLayout
     {
         const GuiPart Part = GuiPart.Doing;
         var y = FactRows(item, at.X + indent, at.Y, end);
-        if (item.Aside.Length > 0)
-        {
-            var line = sizes.LineOf(GuiText.Small);
-            Sentence(Part, "aside", item.AsideKey.Length > 0 ? $"[{item.AsideKey}] {item.Aside}" : item.Aside, at.X + indent, y + (line / 2));
-            y += line;
-        }
-
+        y = Aside(item, at.X + indent, y);
         if (item.Progress is { } progress)
         {
             y += sizes.PartGap;
@@ -112,6 +100,18 @@ internal sealed partial class GuiLayout
         }
 
         return y;
+    }
+
+    private float Aside(GuiItem item, float x, float y)
+    {
+        if (item.Aside.Length == 0)
+        {
+            return y;
+        }
+
+        var line = sizes.LineOf(GuiText.Small);
+        Sentence(GuiPart.Doing, "aside", item.AsideKey.Length > 0 ? $"[{item.AsideKey}] {item.Aside}" : item.Aside, x, y + (line / 2));
+        return y + line;
     }
 
     private float FactRows(GuiItem item, float x, float y, float end)

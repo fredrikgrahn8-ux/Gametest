@@ -32,9 +32,9 @@ public sealed record ClientSees
 
     /// <summary>
     /// When the server last told of the world, or null when that is not known. Nothing is counted further than that: how
-    /// work and countdowns go on in a server that is silent, no one knows.
+    /// work and countdowns go on in a server that is silent, no one knows. It must be told, and the client knows it.
     /// </summary>
-    public long? WorldAtMs { get; init; }
+    public required long? WorldAtMs { get; init; }
 
     /// <summary>The time to count the server's own things to.</summary>
     public long KnownToMs => Math.Min(NowMs, WorldAtMs ?? NowMs);
@@ -56,6 +56,9 @@ public sealed record ClientSees
 
     /// <summary>When it came.</summary>
     public long JobAtMs { get; init; }
+
+    /// <summary>How the key E is held. It must be told: without it a hold that is over looks as if it goes on.</summary>
+    public required EHeld E { get; init; }
 
     /// <summary>The way the player wants.</summary>
     public WorkWay WayWanted { get; init; }

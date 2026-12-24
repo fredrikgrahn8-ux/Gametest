@@ -1,46 +1,96 @@
 namespace Gametest.Rules.Gui;
 
+/// <summary>How the key E is held, as far as the screen has to say something about it.</summary>
+public enum EHeld
+{
+    /// <summary>It is up, or was pressed just now: a tap says nothing.</summary>
+    No,
+
+    /// <summary>It is down, and works.</summary>
+    Works,
+
+    /// <summary>It is down for work and does nothing now. It begins by itself where the card offers the player's own work.</summary>
+    Waits,
+
+    /// <summary>It is down for something else, which is done: it does nothing more until it is let go.</summary>
+    Over,
+}
+
 /// <summary>
 /// The key E in the match: a tap does what the card says, once, and it is held to work. A press on the card of the work,
 /// or on the tool that it needs, works as soon as there is work to do and until the key is let go; a press on anything
 /// else never does, so that a thing picked up beside the silo does not begin a step. A hold ends at a step that a comrade
-/// has or has begun: the server starts such a step over for a new hand, so it takes a press of its own. Not thread-safe.
+/// has or has begun: such a step starts over for a new hand, and only a new press takes it.
+/// <para>
+/// A hold that has ended begins again by itself where the card offers the player's own work: at the lift, whose half step
+/// stays when a second hand joins, and at a step in which no one else has work, which is either new or half done by the
+/// player. Nothing of anybody's is lost by that. It does not while the player's own step counts down, since the countdown
+/// would run again, nor during a safe run, which it would end; and never at a step to take over.
+/// </para>
+/// Not thread-safe.
 /// </summary>
 public sealed class EKey
 {
+    /// <summary>From how long the key is no tap, in milliseconds.</summary>
+    public const long TapMs = 400;
+
     private bool wasDown;
-    private bool mayWork;
+    private long downAtMs;
+
+    // Whether the press was made for work: on its card, on the tool that it needs, or while a comrade is at the step.
+    private bool forWork;
     private bool takesOver;
 
     /// <summary>Whether the key works now.</summary>
     public bool Works { get; private set; }
 
-    /// <summary>Whether the key went down in the last look.</summary>
-    public bool Pressed { get; private set; }
+    /// <summary>How it is held, for the screen.</summary>
+    public EHeld Held { get; private set; }
 
-    /// <summary>Takes the key and what E does now, once a frame.</summary>
+    /// <summary>Takes the key and what the screen shows, once a frame.</summary>
     /// <param name="down">Whether the key is down; false in a window without the keys.</param>
-    /// <param name="does">What the screen says that E does.</param>
-    /// <param name="counts">
-    /// Whether something counts down. A press that takes the tool out then never works: the countdown would run again,
-    /// and out, before the tool is there.
-    /// </param>
-    /// <returns>What a press that came with this frame does; none for no press, and for work, which is held.</returns>
-    public GuiDo Look(bool down, GuiDo does, bool counts = false)
+    /// <param name="items">What the quiet screen shows, or null when it is not up: the key is then another's, and a hold of it ends.</param>
+    /// <param name="state">What the screen is made of.</param>
+    /// <param name="nowMs">The time.</param>
+    /// <returns>
+    /// What a press that came with this frame does; none for no press, and for work, which is held. A press where nothing
+    /// is for E asks for the nearest thing, so that the server says why not.
+    /// </returns>
+    public GuiDo Look(bool down, IReadOnlyList<GuiItem>? items, GuiState state, long nowMs)
     {
-        Pressed = down && !wasDown;
+        ArgumentNullException.ThrowIfNull(state);
+        var pressed = down && !wasDown;
         wasDown = down;
-        if (Pressed)
+        downAtMs = pressed ? nowMs : downAtMs;
+        var does = items is null ? GuiDo.Wait : GuiNow.EDoes(items);
+        if (pressed)
         {
-            mayWork = does is GuiDo.Work or GuiDo.TakeOver || (does == GuiDo.TakeOut && !counts);
+            forWork = does is GuiDo.Work or GuiDo.TakeOver or GuiDo.TakeOut or GuiDo.Wait;
             takesOver = does == GuiDo.TakeOver;
         }
 
+        forWork &= down && items is not null;
+        Works = forWork && WorksAt(does, pressed, state);
+        Held = Works ? EHeld.Works
+            : !down || nowMs - downAtMs < TapMs ? EHeld.No
+            : forWork ? EHeld.Waits
+            : EHeld.Over;
+        return !pressed || does is GuiDo.Work or GuiDo.TakeOver or GuiDo.Wait ? GuiDo.None
+            : does == GuiDo.None && !state.BagOpen ? GuiDo.PickUp
+            : does;
+    }
+
+    private bool WorksAt(GuiDo does, bool pressed, GuiState state)
+    {
         // Taken over, the step is the player's own as soon as the server has said so; until then it is still the comrade's.
-        takesOver &= does != GuiDo.Work;
-        mayWork &= down && does != GuiDo.Wait && (does != GuiDo.TakeOver || takesOver);
-        Works = mayWork && (Works || does is GuiDo.Work or GuiDo.TakeOver);
-        return Pressed && does is not (GuiDo.Work or GuiDo.TakeOver or GuiDo.Wait) ? does : GuiDo.None;
+        takesOver &= does is not (GuiDo.Work or GuiDo.Wait);
+        return does switch
+        {
+            GuiDo.Wait => false,
+            GuiDo.TakeOver => takesOver,
+            GuiDo.Work => pressed || Works || state is { Countdown: null or { Comrades: true }, Silo: null or { ByItself: false } },
+            _ => Works,
+        };
     }
 }
 
@@ -48,40 +98,77 @@ public sealed class EKey
 /// <param name="Slot">The ability of the tool in hand that is pressed, 1 or 2; 0 for none.</param>
 /// <param name="Fires">Whether a shot is fired at the marked player.</param>
 /// <param name="TakesOut">Whether the tool that answers what counts is taken out.</param>
-public readonly record struct NumbersPressed(int Slot, bool Fires, bool TakesOut = false)
+public readonly record struct NumbersPressed(int Slot, bool Fires, bool TakesOut = false);
+
+/// <summary>The keys 1, 2 and 3 in the match. Not thread-safe.</summary>
+public sealed class NumberKeys
 {
+    private long countedAtMs = long.MinValue / 2;
+
+    /// <summary>How long after a countdown no shot is fired, in milliseconds: 1 was the key that stopped it.</summary>
+    public const long AfterCountdownMs = 1_000;
+
     /// <summary>
     /// With the old screen, as before: 2 and 3 are the tool's two abilities and 1 fires. With the quiet one 1 and 2 are
     /// the two abilities, as it shows them, and 3 is the second always. 1 fires instead while the screen shows someone
-    /// marked and nothing counts; with a tool in hand it never fires otherwise. While something counts, 1 takes the tool
-    /// out when the screen says so, and 2 is as 1, since it was the key for it.
+    /// marked and nothing counts, and never otherwise: nor just after a countdown, when it is a second press on the key
+    /// that stopped it. While something counts, 1 takes the tool out when the screen says so, and 2 is as 1, since it was the key for it.
     /// </summary>
     /// <param name="one">Whether 1 was pressed.</param>
     /// <param name="two">Whether 2 was pressed.</param>
     /// <param name="three">Whether 3 was pressed.</param>
-    /// <param name="oldScreen">Whether the old screen is up.</param>
     /// <param name="tool">Whether a tool is in hand.</param>
-    /// <param name="shown">What the quiet screen is made of: only one who is marked on it is shot at.</param>
-    /// <param name="takesOut">Whether the quiet screen says that 1 takes a tool out.</param>
-    public static NumbersPressed Of(bool one, bool two, bool three, bool oldScreen, bool tool, GuiState shown, bool takesOut)
+    /// <param name="items">What the quiet screen shows, or null when the old one is up.</param>
+    /// <param name="nowMs">The time.</param>
+    public NumbersPressed Look(bool one, bool two, bool three, bool tool, IReadOnlyList<GuiItem>? items, long nowMs)
     {
-        ArgumentNullException.ThrowIfNull(shown);
-        if (oldScreen)
+        if (items is null)
         {
             return new(tool ? Slots(two, three) : 0, one);
         }
 
-        var counts = shown.Countdown is not null;
-        if (takesOut && (one || two))
+        var counts = items.Any(i => i.Kind == GuiKind.Countdown);
+        countedAtMs = counts ? nowMs : countedAtMs;
+        if (GuiNow.OneDoes(items) == GuiDo.TakeOut && (one || two))
         {
             return new(0, false, true);
         }
 
-        var uses = tool && (counts || shown.Target is null);
-        return new(tool ? Slots((one && uses) || (two && counts), two || three) : 0, one && !uses && !counts);
+        var marked = items.Any(i => i.Kind == GuiKind.Target);
+        return new(tool ? Slots((one && (counts || !marked)) || (two && counts), two || three) : 0, one && marked && nowMs - countedAtMs >= AfterCountdownMs);
     }
 
     private static int Slots(bool first, bool second) => first ? 1 : second ? 2 : 0;
+}
+
+/// <summary>What the wheel does.</summary>
+public enum WheelDo
+{
+    /// <summary>Moves the camera, as it always has.</summary>
+    Zoom,
+
+    /// <summary>Chooses in the open bag.</summary>
+    Choose,
+
+    /// <summary>Chooses the way of the work.</summary>
+    Way,
+}
+
+/// <summary>The keys that remember nothing.</summary>
+public static class GuiKeys
+{
+    /// <summary>What the wheel does with what the quiet screen shows.</summary>
+    /// <param name="items">The items.</param>
+    public static WheelDo Wheel(IReadOnlyList<GuiItem> items) =>
+        items.Any(i => i.Kind == GuiKind.Bag) ? WheelDo.Choose : items.Any(i => i.HasWays) ? WheelDo.Way : WheelDo.Zoom;
+
+    /// <summary>The key B: it opens the bag and closes it, but not while the hands work.</summary>
+    /// <param name="pressed">Whether it was pressed.</param>
+    /// <param name="open">Whether the bag is open.</param>
+    /// <param name="works">Whether work is held.</param>
+    /// <returns>Whether the bag is open now, and what is said about a press that did nothing.</returns>
+    public static (bool Open, WordKind? Says) Bag(bool pressed, bool open, bool works) =>
+        works ? (false, pressed ? WordKind.BagAtWork : null) : (open != pressed, null);
 }
 
 /// <summary>
@@ -98,7 +185,7 @@ public sealed class WordNow
     public static long StandsForMs(WordKind kind) => kind switch
     {
         WordKind.Hit => 2_000,
-        WordKind.Refused => 3_000,
+        WordKind.Refused or WordKind.BagAtWork => 3_000,
         WordKind.NotByItself => 6_000,
         WordKind.OreTaken => 8_000,
         WordKind.Trouble => 10_000,

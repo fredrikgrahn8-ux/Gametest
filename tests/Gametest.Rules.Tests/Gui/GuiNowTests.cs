@@ -262,11 +262,11 @@ public class GuiNowTests
         Assert.Equal(("1", "Stop the countdown"), (leaving.Key, leaving.Action));
 
         // No key is named that would come too late: an empty hand takes the tool in the work's own time, but a swap stops it.
-        var late = Counts([Tool], left: GearPlaces.HandSeconds);
+        var late = Counts([Tool], left: GearPlaces.HandSeconds + 1);
         Assert.Equal(("Wheel", "no time for the breaching tool"), (late.Key, late.Facts[0]));
         Assert.Equal("Wheel", Counts([Tool], new(ThingKind.Tool, 2), left: 2).Key);
-        Assert.Equal("1", Counts([Torch with { Place = GearPlace.Tool }, Tool], left: 1).Key);
-        Assert.All([packed, missing, coming, another, leaving, late], i => Assert.Equal((GuiKind.Countdown, i == late ? "Alarm in 3 s" : "Alarm in 8 s"), (i.Kind, i.Title)));
+        Assert.Equal("1", Counts([Torch with { Place = GearPlace.Tool }, Tool], left: 2).Key);
+        Assert.All([packed, missing, coming, another, leaving, late], i => Assert.Equal((GuiKind.Countdown, i == late ? "Alarm in 4 s" : "Alarm in 8 s"), (i.Kind, i.Title)));
     }
 
     // Two facts under a title, and no more: four were too many to read.
@@ -286,9 +286,9 @@ public class GuiNowTests
     public void NeverMoreThanThreeThingsAndTheLeastImportantWaits()
     {
         var all = Shown(Everything);
-        Assert.Equal([GuiKind.Countdown, GuiKind.Notice, GuiKind.Target, GuiKind.Dots], all.Select(i => i.Kind));
+        Assert.Equal([GuiKind.Countdown, GuiKind.Target, GuiKind.Notice, GuiKind.Dots], all.Select(i => i.Kind));
         Assert.Equal(
-            [GuiKind.Card, GuiKind.Notice, GuiKind.Target, GuiKind.Dots],
+            [GuiKind.Card, GuiKind.Target, GuiKind.Notice, GuiKind.Dots],
             Shown(Everything with { Countdown = null }).Select(i => i.Kind));
         Assert.Equal(
             [GuiKind.Card, GuiKind.Target, GuiKind.Ability, GuiKind.Ability],
@@ -300,7 +300,7 @@ public class GuiNowTests
     public void AltUnfoldsTheRowWhateverElseIsShown()
     {
         Assert.Equal(
-            [GuiKind.Countdown, GuiKind.Notice, GuiKind.Target, GuiKind.Ability],
+            [GuiKind.Countdown, GuiKind.Target, GuiKind.Notice, GuiKind.Ability],
             Shown(Everything, more: true).Select(i => i.Kind).Distinct());
         Assert.Equal(
             [GuiKind.Countdown, GuiKind.Bag, GuiKind.Notice, GuiKind.Ability],

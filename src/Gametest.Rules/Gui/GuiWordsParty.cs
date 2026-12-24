@@ -195,6 +195,7 @@ public static partial class GuiWords
     public static (string Title, IReadOnlyList<string> Facts, string? Why)? Said(Word word) => word.Kind switch
     {
         WordKind.Refused => Refusal((ThingRefusal)word.Number) is { } no ? (no, [], null) : null,
+        WordKind.BagAtWork => ("The backpack stays closed while you work", [], null),
         WordKind.NotByItself => WhyNotByItself(word) is { } reason ? ("It does not go by itself", [reason], "Press [K] to try again later.") : null,
         WordKind.OreTaken => (Capital(YouHold(word.Number)), [word.OneAnchor ? "on one anchor point" : "on two anchor points"], "Those who lift share the ore."),
         WordKind.Hit => ("You are hit", [Text($"suit −{word.Number} %")], Text($"No shot reaches farther than {Gametest.Logic.AimedShot.RangeCm / CentimetresPerMetre} m: get away.")),
