@@ -29,6 +29,19 @@ public static partial class GuiWords
     /// <summary>The step starts from its beginning, since someone else has work in it.</summary>
     public const string StartsOver = "starts over";
 
+    /// <summary>What E does with a step that the comrade has left.</summary>
+    public const string TakeOver = "Take over";
+
+    /// <summary>The same beside another key: "or hold [E]: starts over".</summary>
+    /// <param name="letGo">Whether E is down, and must be let go first.</param>
+    public static string OrTakeOver(bool letGo) => (letGo ? "or let go, hold [E]: " : "or hold [E]: ") + StartsOver;
+
+    /// <summary>The player is too far away to do it.</summary>
+    public const string StepCloser = "step closer";
+
+    /// <summary>Why that is asked.</summary>
+    public const string StepCloserWhy = "You cannot reach it from here.";
+
     /// <summary>The tool in hand has no room in the bag.</summary>
     public const string CannotSwap = "cannot swap";
 
@@ -177,7 +190,7 @@ public static partial class GuiWords
     public static (string Fact, string Why)? Hindrance(JobPause pause) => pause switch
     {
         JobPause.NotStill => ("stand still", "Work waits while you move."),
-        JobPause.OutOfReach => ("step closer", "You cannot reach it from here."),
+        JobPause.OutOfReach => (StepCloser, StepCloserWhy),
         JobPause.HandsBusy => (HandsBusy, "Work waits while you move your things."),
         _ => null,
     };
@@ -318,9 +331,10 @@ public static partial class GuiWords
     /// </summary>
     /// <param name="notice">Who notices, and by what.</param>
     /// <param name="working">The way one works in, or null when one does not.</param>
+    /// <param name="near">Whether a comrade is at the silo, who can start the step over if the player lets go.</param>
     /// <param name="alarm">Whether the player's alarm sounds.</param>
     /// <param name="conditions">The night and the weather.</param>
-    public static string NoticesWhy(Notice notice, WorkWay? working, bool alarm, ChannelPercents conditions)
+    public static string NoticesWhy(Notice notice, WorkWay? working, bool near, bool alarm, ChannelPercents conditions)
     {
         var sees = (notice.By & (Channels.Heat | Channels.Light)) != 0;
         if (alarm && !sees)
@@ -331,7 +345,12 @@ public static partial class GuiWords
         // One who works stands still, and is heard by the work.
         if (working is { } way && !sees)
         {
-            return "Your work gives you away. " + (way == WorkWay.Quiet ? "Let go, and it goes silent." : Wheel(way));
+            return (way, near) switch
+            {
+                (WorkWay.Quiet, true) => "Your work gives you away, and quiet is the least it can be.",
+                (WorkWay.Quiet, false) => "Your work gives you away. Let go, and it goes silent.",
+                _ => "Your work gives you away. " + Wheel(way),
+            };
         }
 
         if (notice.Who == NoticedBy.Player)
@@ -413,8 +432,14 @@ public enum CountdownRun
     /// <summary>The player works, and it runs.</summary>
     YouWork,
 
+    /// <summary>The window works on for the player who has gone to the other one, and it runs.</summary>
+    WindowWorks,
+
     /// <summary>Someone else works, and it runs.</summary>
     OtherWorks,
+
+    /// <summary>It is in a step that someone else has begun and left, and it waits.</summary>
+    Left,
 
     /// <summary>No one works, and it waits.</summary>
     Waits,

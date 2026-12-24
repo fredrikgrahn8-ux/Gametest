@@ -49,10 +49,7 @@ public static partial class GuiNow
             return Card(string.Empty, title, [GuiWords.ComradeIsAtIt], GuiWords.ComradeIsAtItWhy(silo), DoesHeld(silo));
         }
 
-        // A disturbance comes once in a step: settled, it is neither told of nor needs its tool.
-        var settled = silo.Phase is DisturbancePhase.Answered or DisturbancePhase.WentOff;
-        var happens = settled ? DisturbanceKind.None : silo.CanHappen?.Kind ?? DisturbanceKind.None;
-        ThingKind? tool = happens == DisturbanceKind.None ? null : ToolAbilities.ToolOf(DisturbanceText.Answer(happens, Silo.Numbers));
+        var (happens, tool) = (Happens(silo), ToolFor(silo));
         if (tool is { } takesOut && !silo.Working && WhereIs(state, takesOut) == ToolWhere.Packed && CanTakeOut(state, takesOut))
         {
             return OfTakingOut(state, silo, takesOut, happens);
@@ -70,6 +67,13 @@ public static partial class GuiNow
 
         return OfWork(state, silo, step, happens, tool is { } lacking ? LacksOf(state, silo, lacking) : null);
     }
+
+    // A disturbance comes once in a step: settled, it is neither told of nor needs its tool.
+    private static DisturbanceKind Happens(SiloHere silo) =>
+        silo.Phase is DisturbancePhase.Answered or DisturbancePhase.WentOff ? DisturbanceKind.None : silo.CanHappen?.Kind ?? DisturbanceKind.None;
+
+    private static ThingKind? ToolFor(SiloHere silo) =>
+        Happens(silo) is var happens && happens == DisturbanceKind.None ? null : ToolAbilities.ToolOf(DisturbanceText.Answer(happens, Silo.Numbers));
 
     // A step that takes one, and a comrade has it.
     private static bool IsComrades(SiloHere silo) =>

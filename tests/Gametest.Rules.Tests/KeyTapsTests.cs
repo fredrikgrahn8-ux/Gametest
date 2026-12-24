@@ -77,13 +77,13 @@ public class KeyTapsTests
     }
 
     [Fact]
-    public void TheKeyEDoesWhatTheScreenSaysForATapOfNoLength()
+    public void TheKeyEAnswersATapOfNoLengthOnce()
     {
         var key = new Rules.Gui.EKey();
         taps.WentDown(E);
         taps.NextFrame();
-        Assert.Equal(Rules.Gui.GuiDo.PickUp, key.Look(taps.IsDown(E, false), Rules.Gui.GuiDo.PickUp));
+        Assert.Equal(Rules.Gui.GuiDo.PickUp, key.Look(taps.IsDown(E, false), [], new(), 0));
         taps.NextFrame();
-        Assert.Equal(Rules.Gui.GuiDo.None, key.Look(taps.IsDown(E, false), Rules.Gui.GuiDo.PickUp));
+        Assert.Equal(Rules.Gui.GuiDo.None, key.Look(taps.IsDown(E, false), [], new(), 16));
     }
 }

@@ -10,7 +10,8 @@ namespace Gametest.Rules.Tests.Gui;
 public class GuiMatchTests
 {
     private const int TurnMs = 100;
-    private static readonly ClientSees AtTheSilo = new() { HasSilo = true, XCm = Silo.XCm - 200, ZCm = Silo.ZCm };
+    private static readonly ClientSees Sees = new() { WorldAtMs = null, E = EHeld.No };
+    private static readonly ClientSees AtTheSilo = Sees with { HasSilo = true, XCm = Silo.XCm - 200, ZCm = Silo.ZCm };
     private static readonly ThingCarried Tool = new(7, GearThings.TestTool, GearPlace.None);
     private static readonly ThingCarried Torch = new(8, GearThings.CuttingTorch, GearPlace.None);
 
@@ -24,27 +25,28 @@ public class GuiMatchTests
         Assert.Equal((0, WorkWay.Safe, JobPause.None), (here.StepsDone, here.Way, here.Pause));
     }
 
-    // Two at a real cell from first to last: what each of the two screens says at each stage.
+    // Two at a real cell from first to last, with the key E of each as a client reads it: what the two screens say at each
+    // stage. The second holds on from the casing to the lift, as a person does who waits for their turn.
     [Fact]
     public void TwoPlayTheSiloAndEachIsToldWhatTheOtherDoes()
     {
         var two = new TwoAtACell(Silo.Numbers);
-        two.Hold(1, true);
+        two.Key(1, true);
         two.Run(5);
         Assert.Equal((true, 0), (two.SiloOf(1).Working, two.SiloOf(1).StepsDone));
         Assert.Equal(["your comrade is at it"], two.Card(2).Facts);
-        two.Hold(2, true);
+        two.Key(2, true);
         two.Run(5);
         Assert.Equal(["your comrade is at it"], two.Card(2).Facts);
 
-        // The second holds on all through the countdown, as a person does who waits for their turn.
+        Assert.Equal((false, EHeld.Waits), (two.SiloOf(2).Working, two.HeldBy(2)));
         two.UntilCounts(1);
         Assert.Equal(("1", "Free the cut", "Cut lost in 10 s"), (two.Doing(1).Key, two.Doing(1).Action, two.Doing(1).Title));
         Assert.Equal(("Cut lost soon", "your comrade's cut is jammed"), (two.Doing(2).Title, two.Doing(2).Facts[0]));
         two.Answer(1);
         two.UntilStep(1, 1);
 
-        // The casing done, both hold, and each has a step of their own.
+        // The casing done, both still hold, and each has a step of their own: the second's begins by itself.
         two.Run(3);
         Assert.Equal(("Bypass the lock", "Free the ore tank"), (two.Card(1).Title, two.Card(2).Title));
         Assert.Equal(["The casing: done", "The lock: you", "The ore tank: your comrade", "The lift: needs you both"], two.Steps(1));
@@ -61,15 +63,61 @@ public class GuiMatchTests
 
         // Alone at the lift the first waits, and the second is told so.
         two.UntilStep(1, 3);
-        two.Hold(2, false);
+        two.Key(2, false);
         two.Run(3);
         Assert.Equal("waits for your comrade", two.Card(1).Facts[0]);
         Assert.Contains("your comrade waits", two.Card(2).Facts);
-        two.Hold(2, true);
+        two.Key(2, true);
         two.Run(3);
         Assert.All([1, 2], p => Assert.Equal(("Lift aboard together", true), (two.Card(p).Title, two.SiloOf(p).Working)));
         two.UntilStep(1, 4);
         Assert.All([1, 2], p => Assert.Equal(("The silo is open", "you hold 450 ore"), (two.Card(p).Title, two.Card(p).Facts[0])));
+    }
+
+    // N1: the one who is done first holds on, and the lift begins when the other is done, with no key let go.
+    [Fact]
+    public void TheOneWhoIsDoneFirstHoldsOnAndTheLiftBeginsByItself()
+    {
+        var two = new TwoAtACell(Silo.Numbers);
+        two.Key(1, true);
+        two.UntilCounts(1);
+        two.One(1);
+        two.UntilStep(1, 1);
+        two.Run(100);
+        two.Key(2, true);
+        two.UntilCounts(1);
+        two.One(2);
+        two.UntilStep(1, 2);
+        two.Run(5);
+        Assert.Equal((false, EHeld.Waits, "your comrade is at it"), (two.SiloOf(1).Working, two.HeldBy(1), two.Card(1).Facts[0]));
+        two.UntilStep(2, 3);
+        two.Run(5);
+        Assert.All([1, 2], p => Assert.Equal(("Lift aboard together", true), (two.Card(p).Title, two.SiloOf(p).Working)));
+    }
+
+    // N2: the comrade jams the casing and leaves it. Nothing runs, and the screen says what E does and what that costs.
+    [Fact]
+    public void AStepLeftWhileItCountsIsTakenOverWithANewPress()
+    {
+        var two = new TwoAtACell(Silo.Numbers);
+        two.Key(1, true);
+        two.Run(5);
+        two.Key(2, true);
+        two.UntilCounts(1);
+        Assert.Equal(("Cut lost soon", GuiDo.Wait), (two.Doing(2).Title, two.Doing(2).Does));
+        two.Key(1, false);
+        two.Run(30);
+        var left = two.Doing(2);
+        Assert.Equal(("Cut jammed", "E", "Take over", GuiDo.TakeOver), (left.Title, left.Key, left.Action, left.Does));
+        Assert.Equal(["starts over", "nobody is at it"], left.Facts);
+        Assert.Equal((false, "let go, then hold"), (two.SiloOf(2).Working, left.KeySays));
+        two.Key(2, false);
+        two.Run(5);
+        Assert.Equal("hold", two.Doing(2).KeySays);
+        two.Key(2, true);
+        two.Run(5);
+        Assert.Equal((GuiKind.Card, true, 0), (two.Doing(2).Kind, two.SiloOf(2).Working, two.SiloOf(2).SecondsDone));
+        Assert.True(two.SiloOf(1).BegunByOther);
     }
 
     // C1 of the review: a hold of E is for the player's own step. Held on, it never takes what the comrade has begun, and
@@ -100,10 +148,11 @@ public class GuiMatchTests
         Assert.True(two.SiloOf(1).BegunByOther);
     }
 
-    // The course of the review: the second finishes the ore tank with E still down while the first has let go to take out the
-    // tool. Whoever the server has given the lock to in the turn between, the hold is over as soon as the screen knows.
+    // The first lets go in the countdown to take the tool out, goes on, and has answered when the second is done with the ore
+    // tank and holds on. What the server makes of a step whose hand has let go in the very turn when the tank is done is its
+    // own rule, and is not asked here.
     [Fact]
-    public void TheToolComesOutWithTheKeyHeldAndTheComradeWhoIsDoneTakesNothing()
+    public void OneLetsGoForTheToolAndTheComradeWhoIsDoneTakesNothing()
     {
         var two = new TwoAtACell(Silo.Numbers);
         two.Key(1, true);
@@ -112,12 +161,16 @@ public class GuiMatchTests
         two.UntilStep(1, 1);
         two.Key(2, true);
         two.UntilCounts(1);
-
-        // The first keeps holding and presses 1: the torch goes, the tool comes, and the lock is theirs all the way.
+        two.Key(1, false);
+        two.Run(5);
+        Assert.Equal((false, "paused"), (two.SiloOf(1).Working, two.Doing(1).Facts[0]));
+        Assert.Equal(("Alarm paused", "1"), (two.Doing(2).Title, two.Doing(2).Key));
         Assert.Equal($"Take out the breaching tool, takes {GearPlaces.SwapSeconds} s", two.Doing(1).Action);
         two.One(1);
         two.Run((GearPlaces.SwapSeconds * 10) + 1);
-        Assert.Equal(("1", "Stop the countdown"), (two.Doing(1).Key, two.Doing(1).Action));
+        Assert.Equal((false, "1", "Stop the countdown"), (two.SiloOf(1).BegunByOther, two.Doing(1).Key, two.Doing(1).Action));
+        two.Key(1, true);
+        two.Run(2);
         two.One(1);
         Assert.Equal((GuiKind.Card, 1, true), (two.Doing(1).Kind, two.SiloOf(1).StepsDone, two.SiloOf(1).Working));
 
@@ -129,9 +182,26 @@ public class GuiMatchTests
         two.Run(20);
         Assert.False(two.SiloOf(2).Working);
         Assert.False(two.SiloOf(1).BegunByOther);
+        Assert.Equal(("E", "let go, then hold", "starts over"), (two.Card(2).Key, two.Card(2).KeySays, two.Card(2).Aside));
         two.Key(1, true);
         two.Run(5);
         Assert.True(two.SiloOf(1).Working);
+    }
+
+    // The same with the key held all through: 1 takes the tool out, and the step is the player's all the way.
+    [Fact]
+    public void TheToolComesOutWithTheKeyHeld()
+    {
+        var one = new TwoAtACell(Silo.Numbers);
+        one.Key(1, true);
+        one.UntilCounts(1);
+        one.One(1);
+        one.UntilStep(1, 1);
+        one.UntilCounts(1);
+        one.One(1);
+        one.Run((GearPlaces.SwapSeconds * 10) + 1);
+        one.One(1);
+        Assert.Equal((GuiKind.Card, 1, true), (one.Doing(1).Kind, one.SiloOf(1).StepsDone, one.SiloOf(1).Working));
     }
 
     // I1: the work let go with little time left, E held over the tool: the countdown stands still all the way.
@@ -151,8 +221,11 @@ public class GuiMatchTests
         one.Key(1, true);
         one.Run(100);
         Assert.Equal((left, "Stop the countdown"), (one.Doing(1).Title, one.Doing(1).Action));
+
+        // N1: the countdown stopped, the same hold goes on with the player's own step.
         one.One(1);
-        Assert.Equal(GuiKind.Card, one.Doing(1).Kind);
+        one.Run(2);
+        Assert.Equal((GuiKind.Card, true, "hold"), (one.Doing(1).Kind, one.SiloOf(1).Working, one.Doing(1).KeySays));
     }
 
     // The pause of the countdown, asked of the cell: let go, it stands still however long; held again, it goes on; and a
@@ -255,13 +328,13 @@ public class GuiMatchTests
     [InlineData(-90, 0, 100, GuiSide.Left)]
     [InlineData(180, 100, 0, GuiSide.Left)]
     public void TheSideIsAsThePlayerLooks(double looks, int xCm, int zCm, GuiSide side) =>
-        Assert.Equal(side, GuiMatch.SideOf(new() { LooksDegrees = looks }, xCm, zCm));
+        Assert.Equal(side, GuiMatch.SideOf(Sees with { LooksDegrees = looks }, xCm, zCm));
 
     [Fact]
     public void APlayerBesideYouIsNoNewsAndABuoyIs()
     {
         var other = new OtherSeen(2, 2, 0, -GuiMatch.BesideCm, Perception.Seen);
-        var sees = new ClientSees { Others = [other] };
+        var sees = Sees with { Others = [other] };
         Assert.Null(GuiMatch.StateOf(sees).Notice);
         Assert.Equal(
             new Notice(NoticedBy.Player, 2, Channels.Light, GuiSide.Ahead),
@@ -275,16 +348,16 @@ public class GuiMatchTests
     [Fact]
     public void WhoAimsIsSaidAsTheHelmetTells()
     {
-        var sees = new ClientSees { Others = [new(3, 3, -3000, 4000, AimPercent: 40), new(2, 2, 0, 100, AimPercent: 30)] };
+        var sees = Sees with { Others = [new(3, 3, -3000, 4000, AimPercent: 40), new(2, 2, 0, 100, AimPercent: 30)] };
         Assert.Equal(new AimedAt(40, null), GuiMatch.StateOf(sees).AimedAt);
         Assert.Equal(new AimedAt(40, (GuiSide.Behind, 50)), GuiMatch.StateOf(sees with { Helmet = HelmetKind.Sensor }).AimedAt);
-        Assert.Null(GuiMatch.StateOf(new() { Others = [new(3, 3, 0, 0)] }).AimedAt);
+        Assert.Null(GuiMatch.StateOf(Sees with { Others = [new(3, 3, 0, 0)] }).AimedAt);
     }
 
     [Fact]
     public void WhatIsMarkedIsShotWithOne()
     {
-        var sees = new ClientSees { Others = [new(2, 2, 0, -5000)], TargetId = 2, AimPercent = 40, NowMs = 10_000, Carried = [Tool with { Place = GearPlace.Tool }] };
+        var sees = Sees with { Others = [new(2, 2, 0, -5000)], TargetId = 2, AimPercent = 40, NowMs = 10_000, Carried = [Tool with { Place = GearPlace.Tool }] };
         var state = GuiMatch.StateOf(sees);
         Assert.Equal((new Target(2, 40), "Aimed shot", 0), (state.Target, Assert.Single(state.InHand).Name, state.InHand[0].ReadyInSeconds));
         Assert.Equal(AimedShot.CooldownTurns / 10, GuiMatch.StateOf(sees with { ShotAtMs = 10_000 }).InHand[0].ReadyInSeconds);
@@ -305,7 +378,7 @@ public class GuiMatchTests
     public void ThingsAndComradesAreThoseWithinReach()
     {
         var pack = CrateRecipeWire.Of(CellThings.Pack);
-        var sees = new ClientSees { Things = [new(4, 150, 0, pack), new(5, Cell.PickUpReachCm + 1, 0, pack)], Others = [new(2, 2, Cell.GiveReachCm, 0)], Carried = [Tool, Torch] };
+        var sees = Sees with { Things = [new(4, 150, 0, pack), new(5, Cell.PickUpReachCm + 1, 0, pack)], Others = [new(2, 2, Cell.GiveReachCm, 0)], Carried = [Tool, Torch] };
         Assert.Equal(4, GuiMatch.ThingNear(sees)!.Value.Id);
         Assert.Null(GuiMatch.ThingNear(sees with { Carried = [Tool with { Id = 4 }] }));
         Assert.Null(GuiMatch.ThingNear(sees with { Things = [new(4, 0, 0, default)] }));
@@ -318,19 +391,19 @@ public class GuiMatchTests
     [Fact]
     public void TheWheelGoesThroughTheBagAndStopsAtItsEnds()
     {
-        var sees = new ClientSees { BagOpen = true, Carried = [Tool, Torch, new(9, CellThings.Pack, GearPlace.Tool)] };
+        var sees = Sees with { BagOpen = true, Carried = [Tool, Torch, new(9, CellThings.Pack, GearPlace.Tool)] };
         Assert.Equal(7, GuiMatch.ChosenIn(sees)!.Id);
         Assert.Equal([true, false, false], GuiMatch.StateOf(sees).Carried.Select(c => c.Chosen));
         Assert.Equal((8, 7), (GuiMatch.ChooseNext(sees, up: false), GuiMatch.ChooseNext(sees, up: true)));
         Assert.Equal(8, GuiMatch.ChooseNext(sees with { ChosenId = 8 }, up: false));
-        Assert.Equal(0, GuiMatch.ChooseNext(new(), up: false));
+        Assert.Equal(0, GuiMatch.ChooseNext(Sees, up: false));
         Assert.DoesNotContain(GuiMatch.StateOf(sees with { BagOpen = false }).Carried, c => c.Chosen);
     }
 
     [Fact]
     public void AMoveIsASwapWhenTheHandIsFull()
     {
-        var sees = new ClientSees { Carried = [Tool, Torch with { Place = GearPlace.Tool }], MovingId = 7, MovingTo = GearPlace.Tool, MovingTurnsLeft = 25, NowMs = 600 };
+        var sees = Sees with { Carried = [Tool, Torch with { Place = GearPlace.Tool }], MovingId = 7, MovingTo = GearPlace.Tool, MovingTurnsLeft = 25, NowMs = 600 };
         Assert.Equal(new Coming(ThingKind.Tool, 2) { Swaps = true }, GuiMatch.StateOf(sees).Coming);
         Assert.Equal(1, GuiMatch.StateOf(sees with { NowMs = 9000 }).Coming!.SecondsLeft);
         Assert.False(GuiMatch.StateOf(sees with { Carried = [Tool] }).Coming!.Swaps);
@@ -342,8 +415,8 @@ public class GuiMatchTests
     public void TheLampIsAsTheOldLineHasIt()
     {
         ThingCarried cell = new(3, CellThings.Pack, GearPlace.None, 28);
-        LampNow? Lamp(int id, params ThingCarried[] carried) => GuiMatch.StateOf(new() { LampWanted = true, LampThingId = id, Carried = carried }).Lamp;
-        Assert.Null(GuiMatch.StateOf(new() { Carried = [cell] }).Lamp);
+        LampNow? Lamp(int id, params ThingCarried[] carried) => GuiMatch.StateOf(Sees with { LampWanted = true, LampThingId = id, Carried = carried }).Lamp;
+        Assert.Null(GuiMatch.StateOf(Sees with { Carried = [cell] }).Lamp);
         Assert.Equal(new LampNow(LampIs.On, 28), Lamp(3, cell));
         Assert.Equal(new LampNow(LampIs.Lighting), Lamp(0, cell));
         Assert.Equal(new LampNow(LampIs.Empty), Lamp(0, cell with { ChargeWh = 0 }));
@@ -353,9 +426,9 @@ public class GuiMatchTests
     [Fact]
     public void OneWhoIsDownIsToldSo()
     {
-        Assert.Equal(WordKind.Down, GuiMatch.StateOf(new() { Suit = new(0, BodyState.Downed) }).Word!.Kind);
-        Assert.Null(GuiMatch.StateOf(new() { Suit = new(0, BodyState.Damaged) }).Word);
-        Assert.Equal(WordKind.Lost, GuiMatch.StateOf(new() { Suit = new(0, BodyState.Downed), Word = new(WordKind.Lost) }).Word!.Kind);
+        Assert.Equal(WordKind.Down, GuiMatch.StateOf(Sees with { Suit = new(0, BodyState.Downed) }).Word!.Kind);
+        Assert.Null(GuiMatch.StateOf(Sees with { Suit = new(0, BodyState.Damaged) }).Word);
+        Assert.Equal(WordKind.Lost, GuiMatch.StateOf(Sees with { Suit = new(0, BodyState.Downed), Word = new(WordKind.Lost) }).Word!.Kind);
     }
 
     // I6: the server does not count the work of one who is down, nor give or take their things.
@@ -421,7 +494,7 @@ public class GuiMatchTests
         Assert.Equal(ThingKind.Tool, GuiMatch.ToolWanted(new() { Silo = new(0, WorkWay.Safe, 1000), Countdown = new(DisturbanceKind.LockCountdown, null) }));
         Assert.Null(GuiMatch.ToolWanted(new() { Silo = new(3, WorkWay.Safe, 1000) }));
         Assert.Null(GuiMatch.ToolWanted(new() { Silo = new(4, WorkWay.Safe, 1000) }));
-        Assert.Equal(7, GuiMatch.InBagOf(new() { Carried = [Torch, Tool] }, ThingKind.Tool)!.Id);
+        Assert.Equal(7, GuiMatch.InBagOf(Sees with { Carried = [Torch, Tool] }, ThingKind.Tool)!.Id);
     }
 
     [Fact]

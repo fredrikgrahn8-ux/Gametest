@@ -59,6 +59,9 @@ public sealed record GuiState
     /// <summary>What is said of the comrade who is asked to come along, or null.</summary>
     public ComradeSays? ComradeSays { get; init; }
 
+    /// <summary>How the key E is held.</summary>
+    public EHeld E { get; init; }
+
     /// <summary>The countdown, or null.</summary>
     public Countdown? Countdown { get; init; }
 
@@ -287,6 +290,9 @@ public enum WordKind
 
     /// <summary>Something beside the game went wrong, such as the second window closing; the old screen says what.</summary>
     Trouble,
+
+    /// <summary>The bag was asked for while the hands work.</summary>
+    BagAtWork,
 
     /// <summary>An action was refused; the number is the <see cref="ThingRefusal"/>.</summary>
     Refused,

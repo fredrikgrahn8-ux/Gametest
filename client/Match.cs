@@ -966,7 +966,10 @@ public partial class Match : Node3D
                 Beside: JobText.Shows(welcome!.Silo, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f)),
                 Downed: downed,
                 Connected: connection?.IsUp ?? false,
-                Job: job),
+                Job: job)
+            {
+                FingerDown = Input.IsActionPressed("work") || (Items is not null && taps.IsDown("pick_up", Input.IsActionPressed("pick_up"))),
+            },
             (long)now);
         if (workHold.Held != workHeld)
         {

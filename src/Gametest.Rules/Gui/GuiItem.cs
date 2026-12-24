@@ -132,6 +132,18 @@ public sealed record GuiItem(
     /// <summary>Whether the key is held and not tapped; it is said beside the key, and counts as a word.</summary>
     public bool Hold { get; init; }
 
+    /// <summary>Whether the key is down and must be let go before it does anything.</summary>
+    public bool LetGo { get; init; }
+
+    /// <summary>What is said before the key: "hold", and first to let go of it where it is down for nothing.</summary>
+    public string KeySays => (LetGo, Hold) switch
+    {
+        (true, true) => "let go, then hold",
+        (true, false) => "let go, then",
+        (false, true) => "hold",
+        _ => string.Empty,
+    };
+
     /// <summary>
     /// What is learned by being shown this, as <see cref="Learned"/> counts it: the sentence that explains, with "#" for
     /// its numbers, or the name of an ability; empty for nothing.
@@ -154,7 +166,7 @@ public sealed record GuiItem(
     public bool Ready { get; init; }
 
     /// <summary>How many words are read, a number and its unit as two. A key is a mark and not a word, and so is a dot.</summary>
-    public int Words => (Hold ? 1 : 0) + Count(Title) + (Kind == GuiKind.Dots ? 0 : Facts.Sum(Count)) + Count(Why ?? string.Empty)
+    public int Words => Count(KeySays) + Count(Title) + (Kind == GuiKind.Dots ? 0 : Facts.Sum(Count)) + Count(Why ?? string.Empty)
         + Count(Reach) + Count(Action) + Count(Aside);
 
     private static int Count(string text) =>

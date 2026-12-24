@@ -257,6 +257,7 @@ public partial class GuiCheck : Node
         var smallest = words.Select(w => w.Pixels).DefaultIfEmpty(0).Min();
         var things = GuiNow.Things(items);
         var most = items.Select(i => i.Words).DefaultIfEmpty(0).Max();
+        var collides = Collides([.. view.Marks.Where(m => m is WordsMark or KeyMark)], size);
         var coveredAtMost = alt ? limits.CoveredWithAltAtMostPercent
             : told == Told.Known ? limits.CoveredKnownAtMostPercent : limits.CoveredFirstTimesAtMostPercent;
         var line = Text(
@@ -269,16 +270,33 @@ public partial class GuiCheck : Node
                 (covered <= coveredAtMost, Text($"at most {coveredAtMost} % covered")),
                 (resting is null || resting <= limits.RestingMarksAtMostPercent, Text($"at most {limits.RestingMarksAtMostPercent} % at rest")),
                 (words.Count == 0 || smallest >= textAtLeast, $"text at least {textAtLeast} px"),
-                (!Collides([.. view.Marks.Where(m => m is WordsMark or KeyMark)], size), "words on words, or outside the window"),
+                (collides is null, $"words on words, or outside the window: {collides}"),
                 (least.Contrast >= limits.ContrastAtLeast, Text($"contrast at least {limits.ContrastAtLeast}")),
             ],
             line);
     }
 
-    // Words on words, or on a key other than their own.
-    private static bool Collides(List<GuiMark> marks, Vector2 size) => marks.Any(m =>
-        !new Rect2(Vector2.Zero, size).Encloses(m.Box)
-        || marks.Any(o => o != m && o.Box.Intersects(m.Box) && !(o.Part == m.Part && (o.Name == m.Name + " letter" || m.Name == o.Name + " letter"))));
+    // The first words that are outside the window, or on others or on a key other than their own; null when none are.
+    private static string? Collides(List<GuiMark> marks, Vector2 size)
+    {
+        static string Of(GuiMark mark) => mark is WordsMark words ? words.Words : mark.Name;
+        foreach (var mark in marks)
+        {
+            if (!new Rect2(Vector2.Zero, size).Encloses(mark.Box))
+            {
+                return $"\"{Of(mark)}\" at {mark.Box}";
+            }
+
+            if (marks.Find(o => o != mark && o.Box.Intersects(mark.Box) && !IsOnItsKey(mark, o) && !IsOnItsKey(o, mark)) is { } other)
+            {
+                return $"\"{Of(mark)}\" on \"{Of(other)}\"";
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsOnItsKey(GuiMark letter, GuiMark key) => letter.Part == key.Part && letter.Name == key.Name + " letter";
 
     private static GuiBehind GroundOf(string name) =>
         Grounds.TryGetValue(name, out var ground) ? ground : throw new InvalidDataException($"no ground is called \"{name}\"");

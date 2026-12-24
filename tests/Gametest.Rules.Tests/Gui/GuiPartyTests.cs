@@ -253,7 +253,8 @@ public class GuiPartyTests
         Assert.Equal(["80 s", "goes on for you"], card.Facts);
         Assert.Equal("You go on working here while you play in the other window. Click here to stop.", card.Why);
         Assert.NotNull(card.Progress);
-        Assert.DoesNotContain(Shown(new() { Silo = silo, KeysElsewhere = true }), i => i.Kind == GuiKind.Word);
+        var keys = Shown(new() { Silo = silo, KeysElsewhere = true }).Single(i => i.Kind == GuiKind.Word);
+        Assert.Equal((GuiWords.KeysElsewhere, null), (keys.Title, keys.Why));
         Assert.Equal(["waits for your comrade", "goes on for you"], Card(silo with { StepsDone = 3, Working = false, Pause = JobPause.SecondHand }).Facts);
     }
 
@@ -276,9 +277,9 @@ public class GuiPartyTests
             Assert.Equal(kind is not (WordKind.Silent or WordKind.Down or WordKind.Fault), orange);
         }
 
-        // It waits for everything else, and the lesson of the steps is for the window with the keys.
+        // It is always there, and the lesson of the steps is for the window with the keys.
         var full = state with { Target = new(2, 50), Silo = new(0, WorkWay.Fast, Silo.Ore) { Party = new(0, 0, true) }, Notice = new(NoticedBy.Buoy, 1, Channels.Sound, GuiSide.Left), Thing = null };
-        Assert.DoesNotContain(Shown(full), i => i.Kind is GuiKind.Word or GuiKind.Steps);
+        Assert.Equal([GuiKind.Card, GuiKind.Word, GuiKind.Target], Shown(full).Select(i => i.Kind));
     }
 
     [Fact]
@@ -411,7 +412,8 @@ public class GuiPartyTests
     }
 
     [Fact]
-    public void TheKnownCardsRoomIsTheOwnersNumber() => Assert.Equal(GuiNow.CardWordsKnownAtMost, Limits.CardWordsKnownAtMost);
+    public void TheCardsRoomIsTheOwnersNumbers() =>
+        Assert.Equal((GuiNow.CardWordsKnownAtMost, GuiNow.CardWordsNewAtMost), (Limits.CardWordsKnownAtMost, Limits.CardWordsFirstTimesAtMost));
 
     private static void Keeps(string name, GuiState state)
     {

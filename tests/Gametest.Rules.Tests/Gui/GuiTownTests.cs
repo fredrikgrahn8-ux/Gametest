@@ -98,7 +98,7 @@ public class GuiTownTests
     [Fact]
     public void TheEveningIsLedFromTheBoardToTheSiloAndBack()
     {
-        var town = new ClientSees { PlayerId = Me, HasOutpost = true, HasSilo = true, XCm = Outpost.XCm, ZCm = Outpost.ZCm, Outpost = Told };
+        var town = new ClientSees { WorldAtMs = null, E = EHeld.No, PlayerId = Me, HasOutpost = true, HasSilo = true, XCm = Outpost.XCm, ZCm = Outpost.ZCm, Outpost = Told };
         Assert.Equal("An order waits at the board", Goal(town));
         var mine = town with { Outpost = Told with { Order = new(Me, 0, 0) }, LockerRows = Packed };
         Assert.Equal("Pack at your locker", Goal(mine));
@@ -121,7 +121,7 @@ public class GuiTownTests
     [Fact]
     public void TheWayIsSaidUntilItIsKnownAndThenWithAlt()
     {
-        var state = GuiMatch.StateOf(new ClientSees { PlayerId = Me, HasOutpost = true, XCm = Outpost.XCm, ZCm = Outpost.ZCm, Outpost = Told });
+        var state = GuiMatch.StateOf(new ClientSees { WorldAtMs = null, E = EHeld.No, PlayerId = Me, HasOutpost = true, XCm = Outpost.XCm, ZCm = Outpost.ZCm, Outpost = Told });
         var known = GuiNow.LearnedOf(state);
         Assert.DoesNotContain(GuiNow.Of(state, known, false), i => i.Kind == GuiKind.Steps);
         Assert.Contains(GuiNow.Of(state, known, true), i => i.Kind == GuiKind.Steps);
@@ -131,7 +131,7 @@ public class GuiTownTests
     public void ABuoyOfTheLineIsNoticedAsTheTwoOfTheWorldAre()
     {
         var buoy = BuoyLine.WithWorld[^1];
-        var sees = new ClientSees { XCm = buoy.XCm - 2_000, ZCm = buoy.ZCm, LooksDegrees = 0, Buoys = [new SensorNotice(buoy.Id, (byte)Channels.Sound)] };
+        var sees = new ClientSees { WorldAtMs = null, E = EHeld.No, XCm = buoy.XCm - 2_000, ZCm = buoy.ZCm, LooksDegrees = 0, Buoys = [new SensorNotice(buoy.Id, (byte)Channels.Sound)] };
         var notice = Assert.Single(Shown(sees), i => i.Kind == GuiKind.Notice);
         Assert.Equal(GuiSide.Right, notice.Side);
     }
@@ -139,16 +139,16 @@ public class GuiTownTests
     [Fact]
     public void LooseOreWeighsInTheBagAndTakesItsRoom()
     {
-        var bag = Shown(new() { BagOpen = true, Ore = 450, Carried = [Tool] });
+        var bag = Shown(new() { WorldAtMs = null, E = EHeld.No, BagOpen = true, Ore = 450, Carried = [Tool] });
         Assert.Equal(["450 ore"], bag.Where(i => i.Facts.Contains(GuiWords.OreWeight(450))).Select(i => i.Title));
-        var light = Shown(new() { BagOpen = true, Carried = [Tool] });
+        var light = Shown(new() { WorldAtMs = null, E = EHeld.No, BagOpen = true, Carried = [Tool] });
         Assert.NotEqual(light[0].Facts[0], bag[0].Facts[0]);
     }
 
     [Fact]
     public void OnceAllIsSoldTheEveningIsSummedUpBetweenThePlaces()
     {
-        var after = new ClientSees { HasOutpost = true, XCm = Outpost.XCm, ZCm = Outpost.ZCm + 1_500, Zone = (byte)Zone.Town, Evening = new(450, 35_000, 2, "18:04: a buoy heard you.") };
+        var after = new ClientSees { WorldAtMs = null, E = EHeld.No, HasOutpost = true, XCm = Outpost.XCm, ZCm = Outpost.ZCm + 1_500, Zone = (byte)Zone.Town, Evening = new(450, 35_000, 2, "18:04: a buoy heard you.") };
         Assert.Equal(OutpostPlace.None, Outpost.Nearest(after.XCm, after.ZCm));
         var card = Card(after);
         Assert.Equal((string.Empty, "The evening so far"), (card.Key, card.Title));
@@ -224,7 +224,7 @@ public class GuiTownTests
     private static ClientSees At(OutpostPlace place)
     {
         var spot = Outpost.Of(place);
-        return new() { PlayerId = Me, HasOutpost = true, XCm = spot.XCm, ZCm = spot.ZCm, Outpost = Told, Zone = (byte)Zone.Town };
+        return new() { WorldAtMs = null, E = EHeld.No, PlayerId = Me, HasOutpost = true, XCm = spot.XCm, ZCm = spot.ZCm, Outpost = Told, Zone = (byte)Zone.Town };
     }
 
     private static IReadOnlyList<GuiItem> Shown(ClientSees sees) => GuiNow.Of(GuiMatch.StateOf(sees), Learned.Nothing, false);

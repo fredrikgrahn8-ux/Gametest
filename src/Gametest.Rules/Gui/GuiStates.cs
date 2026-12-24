@@ -63,6 +63,11 @@ public static partial class GuiStates
         new("a step is free for your comrade", AtTheLock with { Silo = Two(1, 0b001, 0) }) { Still = 5 },
         new("your comrade's lock counts", AtTheLock with { Silo = Two(2, 0b001, 0b010) with { Working = true, SecondsDone = 9 }, Countdown = TheirLock }) { Still = 7 },
         new("your comrade's lock counts, tool in the bag", new GuiState { Carried = [ToolInBag], Silo = Two(2, 0b001, 0b010) with { Working = true, SecondsDone = 9 }, Countdown = TheirLock }) { Still = 7 },
+        new("your comrade has left the casing jammed", new GuiState { Silo = Two(0, 0, 0) with { BegunByOther = true, SecondsDone = 15 }, Countdown = TheirCut, E = EHeld.Waits }) { Still = 7 },
+        new("your comrade has left the lock counting, tool in hand", AtTheLock with { Silo = Two(1, 0b001, 0) with { BegunByOther = true, SecondsDone = 17 }, Countdown = TheirLock, E = EHeld.Waits }) { Still = 7 },
+        new("the lock counts, and you are too far away", AtTheLock with { Silo = Two(1, 0b001, 0b010) with { Pause = JobPause.OutOfReach }, Countdown = TheirLock }) { Still = 7 },
+        new("the lock counts in the window that is left", AtTheLock with { Silo = Two(1, 0b001, 0b100) with { Working = true, SecondsDone = 17, HeldForYou = true }, Countdown = new(DisturbanceKind.LockCountdown, 8), KeysElsewhere = true }) { Still = 7 },
+        new("your comrade has begun it, and E is still down", AtTheLock with { Silo = Two(1, 0b001, 0) with { BegunByOther = true, SecondsDone = 9 }, E = EHeld.Waits }) { Still = 5 },
         new("the lift, you wait", new GuiState { Silo = Lift(0) with { Pause = JobPause.SecondHand } }) { Still = 8 },
         new("the lift, your comrade waits", new GuiState { Silo = Lift(0b1000) }) { Still = 8 },
         new("the lift, together", new GuiState { Silo = Lift(0b1000) with { NeedsTwo = false, Working = true, SecondsDone = 5 } }) { Still = 8 },
@@ -82,6 +87,8 @@ public static partial class GuiStates
         new("the server is silent for long", new GuiState { Word = new(WordKind.Silent, 95) }) { Still = 0 },
         .. InTown,
     ];
+
+    private static Countdown TheirCut => new(DisturbanceKind.CasingBinds, null) { Comrades = true };
 
     private static Countdown TheirLock => new(DisturbanceKind.LockCountdown, null) { Comrades = true };
 

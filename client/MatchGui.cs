@@ -15,7 +15,7 @@ namespace Gametest.Client;
 /// words. The keys from before go on working beside them. F3 takes back the old screen whole, with its keys alone,
 /// and beside it only what it never had lines for, the outpost and the comrade; a drawn timeline has it from the start
 /// and nothing beside it, since the approved frames do. What the client knows is gathered here and
-/// given to <see cref="GuiMatch"/>; nothing is decided here.
+/// given to <see cref="GuiMatch"/>, and what the keys do is asked of <see cref="GuiKeys"/>; nothing is decided here.
 /// </summary>
 public partial class Match
 {
@@ -26,6 +26,7 @@ public partial class Match
     private const float LeastTargetPixels = 24f;
 
     private readonly EKey eKey = new();
+    private readonly NumberKeys numberKeys = new();
     private readonly GameSays says = new();
     private Control oldLines = null!;
     private MatchScreen? screen;
@@ -42,8 +43,11 @@ public partial class Match
     private int shotsAsked;
     private int oreCarried;
     private long cellsOwnedWh;
-    private ClientSees sees = new();
+    private ClientSees sees = new() { WorldAtMs = null, E = EHeld.No };
     private GuiState screenState = new();
+
+    // What the quiet screen shows, or null while the old one is up and the keys are its own.
+    private IReadOnlyList<GuiItem>? Items => oldScreen || screen is null ? null : screen.Items;
 
     private int OwnId => welcome?.PlayerId ?? 0;
 
@@ -77,7 +81,7 @@ public partial class Match
             return;
         }
 
-        ScreenKeys();
+        ScreenKeys(now);
         says.Look(new Link(connection?.IsUp ?? false, welcome is not null, groundReady, standing, faulty, (long)(now - Math.Min(now, lastWorldAtMs))), (long)now);
         if (own is not null)
         {
@@ -98,27 +102,21 @@ public partial class Match
             screen.Follow(TargetAt());
         }
 
-        KeyE();
+        KeyE(now);
     }
 
-    private void KeyE()
+    private void KeyE(ulong now)
     {
         // The old screen has the key for itself; it is followed all the same, so that a hold of it is no press here later.
-        var offered = oldScreen ? GuiDo.Wait : screen!.EDoes;
-        var does = eKey.Look(hasControls && welcome is not null && taps.IsDown("pick_up", Input.IsActionPressed("pick_up")), offered, screenState.Countdown is not null);
+        var does = eKey.Look(hasControls && welcome is not null && taps.IsDown("pick_up", Input.IsActionPressed("pick_up")), Items, screenState, (long)now);
         if (does != GuiDo.None)
         {
             Do(does);
             screenAtMs = 0;
         }
-        else if (eKey.Pressed && !eKey.Works && !bagOpen && offered != GuiDo.Wait)
-        {
-            // Nothing on the screen is for E: the outpost or the server says why, as it always has.
-            PickUpNearest();
-        }
     }
 
-    private void ScreenKeys()
+    private void ScreenKeys(ulong now)
     {
         if (Tapped("old_screen") && hasControls)
         {
@@ -129,15 +127,26 @@ public partial class Match
             GD.Print(oldScreen ? "match: the old screen" : "match: the quiet screen");
         }
 
-        if (Tapped("bag") && hasControls && !oldScreen && !workHeld)
+        var pressed = Tapped("bag") && hasControls && !oldScreen;
+        if (pressed && !workHeld && outpost.CloseRows())
         {
             // An open locker or bank stands in the bag's place, and the bag's key closes it.
-            bagOpen = !outpost.CloseRows() && !bagOpen;
+            screenAtMs = 0;
+            return;
+        }
+
+        var (open, word) = GuiKeys.Bag(pressed, bagOpen, workHeld);
+        if (word is { } kind)
+        {
+            says.Say(new Word(kind), (long)now);
+        }
+
+        if (open != bagOpen)
+        {
+            bagOpen = open;
             screenAtMs = 0;
             GD.Print(bagOpen ? "match: the bag is open" : "match: the bag is closed");
         }
-
-        bagOpen &= !workHeld;
     }
 
     private void Do(GuiDo does)
@@ -147,10 +156,14 @@ public partial class Match
             case GuiDo.Town:
                 PressTown();
                 break;
-            case GuiDo.PickUp when GuiMatch.ThingNear(sees) is { } thing:
+            case GuiDo.PickUp when Items is { } items && GuiNow.EDoes(items) == GuiDo.PickUp && GuiMatch.ThingNear(sees) is { } thing:
                 connection?.SendReliable(new PickUp(thing.Id));
                 stoops.Asked((long)Time.GetTicksMsec());
                 GD.Print("match: pick up");
+                break;
+            case GuiDo.PickUp:
+                // Nothing on the screen is for E: the outpost or the server says why, as it always has.
+                PickUpNearest();
                 break;
             case GuiDo.TakeOut when GuiMatch.ToolWanted(screenState) is { } wanted && GuiMatch.InBagOf(sees, wanted) is { } tool:
                 Place(tool.Id, GearPlace.Tool);
@@ -208,12 +221,8 @@ public partial class Match
     // The wheel, when it has something to choose: the thing in the bag, or the way. Else it zooms, as it did.
     private bool WheelChooses(bool up)
     {
-        if (oldScreen || screen is null)
-        {
-            return false;
-        }
-
-        if (bagOpen)
+        var does = Items is { } items ? GuiKeys.Wheel(items) : WheelDo.Zoom;
+        if (does == WheelDo.Choose)
         {
             chosenId = GuiMatch.ChooseNext(sees, up);
             sees = sees with { ChosenId = chosenId };
@@ -221,7 +230,7 @@ public partial class Match
             return true;
         }
 
-        if (!screen.HasWays || (job?.Safely ?? false))
+        if (does == WheelDo.Zoom)
         {
             return false;
         }
@@ -244,8 +253,7 @@ public partial class Match
         var (one, two, three) = (Tapped("fire"), Tapped("ability_1"), Tapped("ability_2"));
         if (!smoke && hasControls && !outpost.RowsOpen)
         {
-            var pressed = NumbersPressed.Of(
-                one, two, three, oldScreen, toolInHand != 0, screenState, screen?.OneDoes == GuiDo.TakeOut);
+            var pressed = numberKeys.Look(one, two, three, toolInHand != 0, Items, (long)now);
             var slotPressed = pressed.Slot != 0 || toolInHand == 0 ? pressed.Slot : PadSlot;
             if (slotPressed != 0)
             {
@@ -307,6 +315,7 @@ public partial class Match
         HasSilo = welcome?.Silo ?? false,
         Job = job,
         JobAtMs = (long)jobAtMs,
+        E = eKey.Held,
         WayWanted = wayWanted,
         HoldsOn = workHold.HoldsOn,
         CanHandOver = handoff is not null,

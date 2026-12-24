@@ -205,6 +205,21 @@ public class GuiTableTests
         yield return ("two, your comrade's lock counts: tool in the bag", new() { Silo = tank with { Working = true, SecondsDone = 9 }, Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true }, Carried = [Tool] });
         yield return ("two, your comrade's lock counts: tool not packed", new() { Silo = tank with { Working = true, SecondsDone = 9 }, Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true } });
         yield return ("two, your comrade's cut is jammed: tool in hand", new() { Silo = casing with { Party = new(0, 1, true) }, Countdown = new(DisturbanceKind.CasingBinds, null) { Comrades = true }, Carried = [TorchInHand] });
+        var left = casing with { BegunByOther = true, SecondsDone = 15 };
+        var cut = new Countdown(DisturbanceKind.CasingBinds, null) { Comrades = true };
+        yield return ("two, your comrade has left the casing jammed: tool not packed", new() { Silo = left, Countdown = cut });
+        yield return ("two, the same with E still down", new() { Silo = left, Countdown = cut, E = EHeld.Waits });
+        yield return ("two, your comrade has left the casing jammed: tool in hand", new() { Silo = left, Countdown = cut, Carried = [TorchInHand] });
+        yield return ("two, the same with E still down, tool in the bag", new() { Silo = left, Countdown = cut, Carried = [Torch], E = EHeld.Waits });
+        yield return ("two, your comrade has left the lock counting, and you are at the ore tank", new() { Silo = tank with { Working = true, SecondsDone = 9, Party = new(0b001, 0, true) }, Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true }, Carried = [ToolInHand] });
+        yield return ("two, your comrade has begun it, and E is still down", new() { Silo = tank with { BegunByOther = true, SecondsDone = 9, Party = new(0b001, 0, true) }, E = EHeld.Waits });
+        yield return ("two, something else done with E, still down", new() { Silo = casing, Carried = [TorchInHand], E = EHeld.Over });
+        yield return ("two, your comrade's lock counts, and you are too far away", new() { Silo = At(1, WorkWay.Safe) with { Party = new(0b001, 0b010, true), Pause = JobPause.OutOfReach }, Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true }, Carried = [ToolInHand] });
+        yield return ("your own lock counts, and you are too far away", new() { Silo = At(1, WorkWay.Fast) with { SecondsDone = 17, Pause = JobPause.OutOfReach }, Countdown = new(DisturbanceKind.LockCountdown, 8), Carried = [Tool] });
+        yield return ("the lock counts in the window that holds for you", new() { Silo = At(1, WorkWay.Fast) with { Working = true, SecondsDone = 17, HeldForYou = true, Party = new(0b001, 0, true) }, Countdown = new(DisturbanceKind.LockCountdown, 8), Carried = [ToolInHand], KeysElsewhere = true });
+        yield return ("the same without its tool", new() { Silo = At(1, WorkWay.Fast) with { Working = true, SecondsDone = 17, HeldForYou = true, Party = new(0b001, 0, true) }, Countdown = new(DisturbanceKind.LockCountdown, 8), KeysElsewhere = true });
+        yield return ("the lock counts with E let go, the bag open", new() { Silo = At(1, WorkWay.Fast) with { SecondsDone = 17 }, Countdown = new(DisturbanceKind.LockCountdown, 8), Carried = [Pack with { Chosen = true }], BagOpen = true });
+        yield return ("a thing beside the work under way", new() { Silo = tank, Thing = CellThings.Pack });
         yield return ("the lift, nobody at it", new() { Silo = lift });
         yield return ("the lift, you hold and wait", new() { Silo = lift with { Pause = JobPause.SecondHand } });
         yield return ("the lift, your comrade holds and waits", new() { Silo = lift with { Party = new(0b111, 0b1000, true) } });
@@ -238,6 +253,7 @@ public class GuiTableTests
 
     private static IEnumerable<(string Name, GuiState State)> OfTheMoment()
     {
+        yield return ("B while you work", new() { Word = new(WordKind.BagAtWork) });
         foreach (var refusal in Enum.GetValues<ThingRefusal>().Where(r => r != ThingRefusal.None))
         {
             yield return ($"refused: {refusal}", new() { Word = new(WordKind.Refused, (int)refusal) });
@@ -319,7 +335,7 @@ public class GuiTableTests
 
     private static string Line(GuiItem item)
     {
-        var key = item.Key.Length > 0 ? $"{(item.Hold ? "hold " : string.Empty)}[{item.Key}] " : string.Empty;
+        var key = item.Key.Length > 0 ? $"{item.KeySays} [{item.Key}] ".TrimStart() : string.Empty;
         var says = item.Action.Length > 0 || item.Kind == GuiKind.Countdown ? Said() + (item.Action.Length > 0 ? $" -> {key}{item.Action}" : string.Empty) : key + Said();
         says += item.Aside.Length > 0 ? $" / {(item.AsideKey.Length > 0 ? $"[{item.AsideKey}] " : string.Empty)}{item.Aside}" : string.Empty;
         var line = item.Progress is { } p ? string.Create(CultureInfo.InvariantCulture, $" (line {Math.Round(p * 100)})") : string.Empty;
