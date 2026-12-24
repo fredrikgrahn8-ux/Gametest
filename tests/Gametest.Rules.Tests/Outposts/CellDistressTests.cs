@@ -364,6 +364,24 @@ public class CellDistressTests
         Assert.Single(world.Falls);
     }
 
+    // The closing was the call, so the one who comes back is told what is left of its twenty seconds, not of the three minutes.
+    [Theory]
+    [InlineData(HelpTurns - 60, 60)]
+    [InlineData(HelpTurns + 5, 0)]
+    public void OneWhoComesBackIsToldWhatIsLeft(int turnsAway, int turnsLeft)
+    {
+        var world = OneDown();
+        var last = world.Close(1);
+        world.Run(turnsAway);
+        var before = world.ToldTo<DistressNow>(1).Count();
+        world.Open(1, last);
+        world.Run(1);
+
+        var told = world.ToldTo<DistressNow>(1).Skip(before).First();
+        Assert.Equal(((byte)DistressState.Called, HelpTurns), (told.State, told.TurnsWhole));
+        Assert.InRange(told.TurnsLeft, Math.Max(0, turnsLeft - 2), turnsLeft);
+    }
+
     [Fact]
     public void OneWhoIsDownDoesNothingButWait()
     {

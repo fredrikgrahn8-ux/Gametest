@@ -183,9 +183,10 @@ public sealed partial class Cell
         Decide(playerId, member);
     }
 
-    // The turn a member that is down wakes in: some time after its call, and after its fall when it does not call.
-    private static uint WakesAt(Member member) =>
-        Math.Min((member.DownedAt ?? 0) + AloneTurns, member.CalledAt is { } called ? called + HelpTurns : uint.MaxValue);
+    // The turn a member that is down wakes in: some time after its call, and after its fall when it does not call. One who has
+    // just come here down is not in a turn of falls yet.
+    private uint WakesAt(Member member) =>
+        Math.Min((member.DownedAt ?? Turn) + AloneTurns, member.CalledAt is { } called ? called + HelpTurns : uint.MaxValue);
 
     // Whether a player is a member that is down, in a world with the signal: it does nothing but wait.
     private bool LiesDown(int playerId, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Member? member)

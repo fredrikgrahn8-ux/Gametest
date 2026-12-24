@@ -68,7 +68,7 @@ public sealed partial class Cell
             return now;
         }
 
-        var due = member.DownedAt is null ? Turn + AloneTurns : WakesAt(member);
+        var due = WakesAt(member);
         return now with
         {
             State = (byte)(member.CalledAt is null ? DistressState.Down : DistressState.Called),
