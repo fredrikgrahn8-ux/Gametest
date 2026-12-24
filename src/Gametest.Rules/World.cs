@@ -13,6 +13,9 @@ public sealed class World(Preset preset, Registry registry)
     private readonly Dictionary<int, int> placeIndex = [];
     private readonly Dictionary<int, LastSeen> lastSeen = [];
 
+    // What was last seen of each player here when it came: an old word once it leaves again.
+    private readonly Dictionary<int, LastSeen?> cameFrom = [];
+
     /// <summary>The preset the world runs.</summary>
     public Preset Preset => preset;
 
@@ -37,11 +40,21 @@ public sealed class World(Preset preset, Registry registry)
         }
 
         placeIndex[playerId] = index;
+        cameFrom[playerId] = lastSeen.GetValueOrDefault(playerId);
         return Reply(playerId, index);
     }
 
-    /// <summary>Frees the player's place; an unknown player is ignored.</summary>
-    public void Leave(int playerId) => placeIndex.Remove(playerId);
+    /// <summary>
+    /// Frees the player's place; an unknown player is ignored. What was seen of it before it came is forgotten: where it is
+    /// now, its cell server says (<see cref="Saw"/>), before this or after.
+    /// </summary>
+    public void Leave(int playerId)
+    {
+        if (placeIndex.Remove(playerId) && cameFrom.Remove(playerId, out var old) && old is not null && ReferenceEquals(old, lastSeen.GetValueOrDefault(playerId)))
+        {
+            lastSeen.Remove(playerId);
+        }
+    }
 
     /// <summary>Where a player that has left was last judged to be, and what it was then, from the cell server that had it.</summary>
     public void Saw(int playerId, LastSeen last) => lastSeen[playerId] = last;
