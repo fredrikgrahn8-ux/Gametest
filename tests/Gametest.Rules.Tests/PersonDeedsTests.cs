@@ -56,7 +56,9 @@ public class PersonDeedsTests
     [Fact]
     public void LampAndCellsSayWhatIsToldOfOneselfAndNothingOfTheOthers()
     {
-        var known = First(AtTheSilo()) with { IsLampLit = true, Charge = 0.4 };
+        var cell = AtTheSilo();
+        _ = Turns(cell, 1, 1, WorkWay.Safe);
+        var known = First(cell) with { IsLampLit = true, Charge = 0.4 };
 
         var own = PersonDeeds.OfOwn(known);
 

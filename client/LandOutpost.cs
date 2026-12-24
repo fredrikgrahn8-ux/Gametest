@@ -18,6 +18,9 @@ internal sealed class LandOutpost : IDisposable
     // So much of a frame is given to the pieces while they come.
     private const int FrameMs = 3;
 
+    // And so much while something stands before it: the picture there is to go on moving.
+    private const int CoveredFrameMs = 40;
+
     // How bright a lamp's middle is from far off, where the picture lets what is bright spread, and where it does not.
     private const float BrightWithGlow = 1.05f;
     private const float AmongOthersWithGlow = 0.3f;
@@ -34,6 +37,7 @@ internal sealed class LandOutpost : IDisposable
     private LandQuality? quality;
     private float lit = 1;
     private bool isGone;
+    private int frameMs = FrameMs;
     private OutpostSight? sight;
 
     /// <summary>The outpost of a match; the plain boxes are what is seen until its form is done.</summary>
@@ -54,6 +58,9 @@ internal sealed class LandOutpost : IDisposable
 
     /// <summary>Whether it is there, or never comes.</summary>
     public bool IsReady { get; private set; }
+
+    /// <summary>Whether more of it may come in each frame, since nobody sees how long they take.</summary>
+    public void Hurry(bool hurries) => frameMs = hurries ? CoveredFrameMs : FrameMs;
 
     /// <summary>Whether one who looks from there sees it come.</summary>
     public bool IsNear(Vector3 from) => new Vector2(from.X - middle.X, from.Z - middle.Z).Length() < NearMetres;
@@ -148,7 +155,7 @@ internal sealed class LandOutpost : IDisposable
             for (var from = clock.ElapsedMilliseconds; whole.AddNext();)
             {
                 // One frame has room for some of them.
-                if (clock.ElapsedMilliseconds - from < FrameMs)
+                if (clock.ElapsedMilliseconds - from < frameMs)
                 {
                     continue;
                 }
