@@ -23,7 +23,8 @@ public class OutpostShellTests
             var normals = Enumerable.Range(i, 3).Select(k => At(mesh.Normals, mesh.Indices[k])).ToArray();
             // A corner has five steps, so half of one is nine degrees.
             Assert.All(normals, n => Assert.InRange(Vector3.Dot(n, faces), MathF.Cos(9.1f * MathF.PI / 180), 1.0001f));
-            rounded += normals.Distinct().Count() > 1 ? 1 : 0;
+            // Between two corners it is straight, and faces one way but for the last bits of a number: a step's two ways are eighteen degrees apart.
+            rounded += normals.Any(n => Vector3.Dot(n, normals[0]) < 0.99f) ? 1 : 0;
         }
 
         // Four corners of five steps, two triangles for each, on its outer side and on its inner.
