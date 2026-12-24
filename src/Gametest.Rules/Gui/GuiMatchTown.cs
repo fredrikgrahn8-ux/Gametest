@@ -8,7 +8,7 @@ namespace Gametest.Rules.Gui;
 /// <summary>What the client knows of the outpost, made into what the screen needs: the place in reach, and what there is to do next.</summary>
 public static partial class GuiMatch
 {
-    /// <summary>What the old screen has no lines for, to be shown beside it: the outpost, and the comrade who comes along.</summary>
+    /// <summary>What the old screen has no lines for, to be shown beside it: the outpost, the comrade who comes along, and the call for help with the backpacks.</summary>
     /// <param name="state">The whole state.</param>
     /// <returns>That part of it.</returns>
     public static GuiState WithoutOldLines(GuiState state)
@@ -28,7 +28,10 @@ public static partial class GuiMatch
             Evening = state.Evening,
             ComradeSays = state.ComradeSays,
             KeysElsewhere = state.KeysElsewhere,
-            Word = state.Word is { Kind: WordKind.Deal or WordKind.BuoyCalls or WordKind.BuoysAhead } word ? word : null,
+            Distress = state.Distress,
+            Backpack = state.Backpack,
+            OwnBackpack = state.OwnBackpack,
+            Word = state.Word is { Kind: WordKind.Deal or WordKind.BuoyCalls or WordKind.BuoysAhead or WordKind.Emptied or WordKind.Woke } || state is { Word.Kind: WordKind.Down, Distress: not null } ? state.Word : null,
         };
     }
 
@@ -50,7 +53,7 @@ public static partial class GuiMatch
         };
     }
 
-    private static byte PlaceOf(ClientSees sees, int playerId) => sees.Others.FirstOrDefault(o => o.Id == playerId)?.Place ?? 0;
+    private static byte PlaceOf(ClientSees sees, int playerId) => sees.Others.FirstOrDefault(o => o.Id == playerId)?.Place ?? sees.Places?.Of(playerId) ?? 0;
 
     private static OrderIs OrderOf(ClientSees sees) => sees.OrderTold?.Taker switch
     {
@@ -106,6 +109,7 @@ public static partial class GuiMatch
 
     private static bool IsLifted(JobNow? job) => job is not null && (job.Job == (byte)JobKind.Repair || JobText.StepOf(job) >= Silo.Steps.Count);
 
-    private static bool NeedsPacking(ClientSees sees) =>
+    // Two tools out of the locker would keep those in the player's own backpack from going along.
+    private static bool NeedsPacking(ClientSees sees) => sees.Distress?.Own is null &&
         Outpost.ZoneAt(sees.XCm, sees.ZCm) == Zone.Town && sees.Carried.Count == 0 && sees.LockerRows.Any(r => r.InLocker);
 }

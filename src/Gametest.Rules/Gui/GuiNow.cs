@@ -61,7 +61,7 @@ public static partial class GuiNow
         screen.Tell(suit, suitIsUrgent);
         screen.Tell(OfDanger(state), state.AimedAt is null);
         screen.Add(OfSteps(state, screen));
-        screen.Add(OfGoal(state, screen));
+        screen.Add([.. OfGoal(state, screen)]);
         screen.AddAbilities(state);
         screen.Tell(suit, !suitIsUrgent);
         LetGoFirst(screen.Shown, state);
@@ -137,13 +137,14 @@ public static partial class GuiNow
 
     // The server says it too, whichever key it is that is held (JobPause.PressAgain).
     private static bool MustLetGo(GuiState state, GuiDo does) =>
-        state.E == EHeld.Over || (state.E == EHeld.Waits && does != GuiDo.Work) || (state.Silo?.Pause == JobPause.PressAgain && does == GuiDo.TakeOver);
+        does == GuiDo.Call ? state is { E: EHeld.Over or EHeld.Waits, Distress: not { HoldShare: > 0 } }
+        : state.E == EHeld.Over || (state.E == EHeld.Waits && does != GuiDo.Work) || (state.Silo?.Pause == JobPause.PressAgain && does == GuiDo.TakeOver);
 
     // Orange is for one key: what is done here comes first, and an ability only against a target. A window without the
-    // keys has nothing to press, and neither has one whom no server hears or who is down.
+    // keys has nothing to press, and neither has one whom no server hears, or who is down where nobody can be called.
     private static void PressNow(List<GuiItem> shown, GuiState state)
     {
-        if (state.KeysElsewhere || state.Word is { Kind: WordKind.Silent or WordKind.Down or WordKind.Fault })
+        if (state.KeysElsewhere || state.Word is { Kind: WordKind.Silent or WordKind.Fault } || state is { Word.Kind: WordKind.Down, Distress: null })
         {
             return;
         }
@@ -230,17 +231,24 @@ public static partial class GuiNow
         var tooMuch = state.Thing is null ? null : GuiWords.TooMuch(inBag, CrateMeasures.Of(state.Thing), state.Ore);
         return state switch
         {
+            // A server that is silent hears no call.
+            { Distress: { } lies } => state.Word?.Kind == WordKind.Down ? OfCall(lies) : null,
+
             // The place in reach has the key before all else, as it always had.
             { Town: { } town } when OfTown(state, town) is { } card => card,
             { Coming: { Swaps: true } swap } => OfMove(swap),
             // Not told apart from a press of one's own: a hold that the server carries on from the lift into the repair. No world has both an outpost and a lock that breaks today.
             { Silo: { Working: true } silo } => OfSilo(state, silo),
             { Coming: { } move } => OfMove(move),
+
+            // The tools that the work wants may lie in it.
+            { Backpack: { Fits: true } lies } => OfBackpack(lies),
             { Comrade: { } wants, Silo: { Finished: false } silo } when IsComrades(silo) => OfGiving(wants),
             { Silo: { } silo } when workFirst => OfSilo(state, silo),
             { Thing: { } thing } when tooMuch is null => OfThing(thing),
             { Silo: { } silo, Goal: { } goal } when IsLifted(silo) => OfWayHome(state, silo, goal),
             { Silo: { Finished: false } silo } => OfSilo(state, silo),
+            { Backpack: { } lies } => OfBackpack(lies),
             { Comrade: { } comrade } => OfGiving(comrade),
             { Silo: { } silo } => OfSiloDone(silo),
             { Thing: { } thing } => Card(string.Empty, GuiWords.DoesNotFit(CellThings.KindOf(thing)), [tooMuch!], GuiWords.DoesNotFitWhy(inBag.Length == 0)),

@@ -10,7 +10,8 @@ namespace Gametest.Rules.Gui;
 /// <param name="Standing">Whether the player stands in the world.</param>
 /// <param name="Faulty">Whether the game cannot go on.</param>
 /// <param name="SilentMs">How long ago the world was last heard of, in milliseconds.</param>
-public readonly record struct Link(bool Up, bool Welcomed, bool GroundReady, bool Standing, bool Faulty, long SilentMs);
+/// <param name="Covered">Whether nothing on the screen can be read: the screen that a match begins with covers it, or the picture stands still behind it.</param>
+public readonly record struct Link(bool Up, bool Welcomed, bool GroundReady, bool Standing, bool Faulty, long SilentMs, bool Covered = false);
 
 /// <summary>Which moments of the match are words on the quiet screen, and when. Not thread-safe.</summary>
 public sealed class GameSays
@@ -26,6 +27,9 @@ public sealed class GameSays
 
     private readonly WordNow words = new();
     private bool troubled;
+
+    // One wakes far from where one lay, and the ground there may have to be made first: that word would hide this one.
+    private Word? woke;
     private long? askedAtMs;
     private JobNow? job;
 
@@ -56,6 +60,25 @@ public sealed class GameSays
         }
     }
 
+    /// <summary>What is told of the call for help and of the backpacks: that the player woke, and what came of a press.</summary>
+    /// <param name="message">The message.</param>
+    /// <param name="facts">What was known; it takes the message.</param>
+    /// <param name="nowMs">The time.</param>
+    public void Take(IMessage message, DistressFacts facts, long nowMs)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        var lay = facts.IsDown;
+        facts.Take(message, nowMs);
+        if (message is Emptied emptied)
+        {
+            Say(new Word(WordKind.Emptied) { Emptied = emptied }, nowMs);
+        }
+        else if (lay && !facts.IsDown)
+        {
+            woke = new Word(WordKind.Woke, facts.Own is null ? 0 : 1);
+        }
+    }
+
     /// <summary>Something beside the game went wrong. It is said once the ground is there, since that word would hide it.</summary>
     public void Trouble() => troubled = true;
 
@@ -64,6 +87,11 @@ public sealed class GameSays
     /// <param name="nowMs">The time.</param>
     public void Look(in Link link, long nowMs)
     {
+        if (link.Covered)
+        {
+            words.Wait(nowMs);
+        }
+
         // Nothing connects again by itself, so without a connection the game does not look for a server.
         var silent = link is { Up: true, Welcomed: true, Standing: true } && link.SilentMs >= SilentFromMs;
         Lasts(WordKind.Lost, link is { Up: false, Faulty: false }, link.Welcomed ? 0 : GuiWords.NeverAnswered);
@@ -75,6 +103,12 @@ public sealed class GameSays
         {
             troubled = false;
             Say(new Word(WordKind.Trouble), nowMs);
+        }
+
+        if (woke is { } wakes && link is { GroundReady: true, Standing: true })
+        {
+            woke = null;
+            Say(wakes, nowMs);
         }
 
         if (askedAtMs is { } asked && nowMs - asked >= AnswersWithinMs)

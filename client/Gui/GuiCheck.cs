@@ -53,6 +53,9 @@ public partial class GuiCheck : Node
         (Close + "left shoulder", true, new(-0.01f, 0.23f, 0.58f, 0.77f)),
     ];
 
+    // The same of one who lies on the ground, whichever way: measured with the legs up the picture, and as long to the sides.
+    private static readonly (string Name, bool IsRight, Rect2 At)[] Lying = [("lying", false, new(-0.25f, 0.755f, 0.5f, 0.245f))];
+
     // How far from a letter its ground is asked for, in the picture's own pixels, in every window.
     private const int CloseToLetters = 2;
 
@@ -224,7 +227,7 @@ public partial class GuiCheck : Node
         double? resting = told == Told.Known && items.Any(i => i.Kind == GuiKind.Dots) ? await Covered(moment) : null;
         view.LeaveOut();
 
-        var over = OverTheFigure(size);
+        var over = OverTheFigure(size, items.Any(i => i.OverOneWhoLies) ? Lying : Figures);
 
         // A lone stop or comma is no word: it is too small to be drawn in its full colour.
         var words = view.Marks.OfType<WordsMark>().Where(w => w.Words.Any(char.IsLetterOrDigit)).ToList();
@@ -233,10 +236,10 @@ public partial class GuiCheck : Node
     }
 
     // How much of the figure the card stands over, in the camera where it is most.
-    private (double Percent, string Camera) OverTheFigure(Vector2I size)
+    private (double Percent, string Camera) OverTheFigure(Vector2I size, (string Name, bool IsRight, Rect2 At)[] figures)
     {
         var most = (Percent: 0.0, Camera: "none");
-        foreach (var (name, isRight, at) in Figures.Where(f => size.X > size.Y || !f.Name.StartsWith(Close, StringComparison.Ordinal)))
+        foreach (var (name, isRight, at) in figures.Where(f => size.X > size.Y || !f.Name.StartsWith(Close, StringComparison.Ordinal)))
         {
             view.FigureIsRight = isRight;
             var figure = new Rect2((size.X / 2f) + (at.Position.X * size.Y), at.Position.Y * size.Y, at.Size * size.Y);

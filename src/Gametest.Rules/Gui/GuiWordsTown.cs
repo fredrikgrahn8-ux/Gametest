@@ -62,6 +62,9 @@ public static partial class GuiWords
     /// <summary>"400 ore wanted".</summary>
     public static string Wanted(int ore) => Text($"{ore} ore wanted");
 
+    /// <summary>The same with its price, in fewer words.</summary>
+    public static string WantedFor(int ore, long wh) => LooseOre(ore) + " " + For(wh);
+
     /// <summary>"for 32.0 cells".</summary>
     public static string For(long wh) => "for " + OutpostText.Cells(wh);
 

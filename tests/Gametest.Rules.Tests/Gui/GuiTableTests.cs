@@ -300,6 +300,11 @@ public class GuiTableTests
             yield return ($"outpost: {scene.Name}", scene.State);
         }
 
+        foreach (var scene in GuiStates.WhereOneFell)
+        {
+            yield return ($"fallen: {scene.Name}", scene.State);
+        }
+
         OutpostNow told = new(Buyer.LowestPriceWh, 200_000, 9_000, new(OrderNow.NoOne, 350, 350), 0);
         GuiState At(OutpostPlace place, OrderIs order, OutpostNow? now = null) => new() { Town = new(place) { Now = now ?? told, Order = order } };
         yield return ("outpost: the board, the silo emptied", At(OutpostPlace.Board, OrderIs.Free));

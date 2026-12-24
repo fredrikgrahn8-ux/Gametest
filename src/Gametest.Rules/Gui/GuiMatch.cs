@@ -39,7 +39,8 @@ public static partial class GuiMatch
 
         // A server that is silent tells of no one: who saw or aimed a while ago may not any longer. One who is down can do
         // nothing here.
-        var state = sees.Suit?.Body == BodyState.Downed ? Own(sees) with { Word = sees.Word ?? new Word(WordKind.Down) } : WithWhatToDo(sees, Own(sees));
+        var lies = LiesDown(sees) ?? sees.Suit?.Body == BodyState.Downed;
+        var state = lies ? Lying(sees, Own(sees)) : sees.Suit?.Body == BodyState.Downed ? Own(sees) : WithWhatToDo(sees, Own(sees));
         state = sees.Word?.Kind == WordKind.Silent ? state : state with { Notice = NoticeOf(sees), Heard = HeardOf(sees), Unnoticed = UnnoticedOf(sees), AimedAt = AimedAtOf(sees), Target = TargetOf(sees) };
         return state with { InHand = InHandOf(sees, GuiNow.OneAnswers(state) ? null : state.Target) };
     }
@@ -51,6 +52,8 @@ public static partial class GuiMatch
         Goal = GoalOf(sees),
         NobodyBuys = NobodyBuys(sees),
         Thing = ThingNear(sees)?.Recipe,
+        Backpack = BackpackOf(sees),
+        OwnBackpack = OwnBackpackOf(sees),
         Silo = SiloOf(sees),
         Comrade = ToGive(sees) is { } gives ? new(gives.To.Place, CellThings.KindOf(gives.Thing.Recipe)) : null,
         Countdown = CountdownOf(sees),
@@ -84,14 +87,16 @@ public static partial class GuiMatch
         };
     }
 
-    /// <summary>The nearest thing within reach of a hand, or null.</summary>
+    /// <summary>The nearest thing within reach of a hand, or null; a backpack that somebody left is no thing to pick up (<see cref="BackpackOf"/>).</summary>
     /// <param name="sees">What the client knows.</param>
     public static (int Id, CrateRecipe Recipe)? ThingNear(ClientSees sees)
     {
         ArgumentNullException.ThrowIfNull(sees);
-        var id = ThingPick.NearestCrate(sees.Things, sees.XCm, sees.ZCm, Cell.PickUpReachCm, [.. sees.Carried.Select(c => c.Id)]);
-        return id == 0 ? null : RecipeOf(sees.Things.First(t => t.Id == id).Recipe) is { } recipe ? (id, recipe) : null;
+        var id = NearestThing(sees);
+        return id == 0 || Backpacks.Is(id) ? null : RecipeOf(sees.Things.First(t => t.Id == id).Recipe) is { } recipe ? (id, recipe) : null;
     }
+
+    private static int NearestThing(ClientSees sees) => ThingPick.NearestCrate(sees.Things, sees.XCm, sees.ZCm, Cell.PickUpReachCm, [.. sees.Carried.Select(c => c.Id)]);
 
     /// <summary>
     /// The player within reach whose step at the silo can need a tool that lies in the bag, and the tool; null when nobody would
@@ -337,9 +342,16 @@ public static partial class GuiMatch
                 : null;
     }
 
+    // Nothing more can happen to one who lies there and will wake, and nobody aims farther than a mark reaches: what is still
+    // told of somebody left behind far away is old.
     private static AimedAt? AimedAtOf(ClientSees sees)
     {
-        var strongest = sees.Others.Where(o => o.AimPercent > 0).OrderByDescending(o => o.AimPercent).ThenBy(o => o.Place).FirstOrDefault();
+        if (LiesDown(sees) is true)
+        {
+            return null;
+        }
+
+        var strongest = sees.Others.Where(o => o.AimPercent > 0 && Within(sees, o.XCm, o.ZCm, SensorLock.MarkRangeCm)).OrderByDescending(o => o.AimPercent).ThenBy(o => o.Place).FirstOrDefault();
         return strongest is null ? null
             : sees.Helmet != HelmetKind.Sensor ? new(strongest.AimPercent, null)
             : new(strongest.AimPercent, (SideOf(sees, strongest.XCm, strongest.ZCm), (int)Math.Round(Math.Sqrt(Squared(sees, strongest.XCm, strongest.ZCm)) / 100.0)));

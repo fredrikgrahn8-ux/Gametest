@@ -195,6 +195,7 @@ public sealed class WordNow
         WordKind.BuoyCalls => 5_000,
         WordKind.BuoysAhead => 12_000,
         WordKind.Trouble or WordKind.Plainer => 10_000,
+        WordKind.Emptied or WordKind.Woke => DistressFacts.NewsMs,
         _ => 0,
     };
 
@@ -213,6 +214,10 @@ public sealed class WordNow
             lasting[word.Kind] = word;
         }
     }
+
+    /// <summary>Nobody can read a word now: the time of the one that passes begins anew.</summary>
+    /// <param name="nowMs">The time.</param>
+    public void Wait(long nowMs) => passing = passing is { } p ? (p.Word, nowMs + StandsForMs(p.Word.Kind)) : null;
 
     /// <summary>Takes back a word that lasts.</summary>
     /// <param name="kind">Its kind.</param>

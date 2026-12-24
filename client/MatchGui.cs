@@ -30,6 +30,7 @@ public partial class Match
     private readonly EKey eKey = new();
     private readonly NumberKeys numberKeys = new();
     private readonly FigureSide figureSide = new();
+    private readonly PlacesTold placesTold = new();
     private readonly GameSays says = new();
     private readonly LineAhead lineAhead = new();
     private Control oldLines = null!;
@@ -86,7 +87,10 @@ public partial class Match
         }
 
         ScreenKeys(now);
-        says.Look(new Link(connection?.IsUp ?? false, welcome is not null, groundReady, standing, faulty, (long)(now - Math.Min(now, lastWorldAtMs))), (long)now);
+        says.Look(new Link(connection?.IsUp ?? false, welcome is not null, groundReady, standing, faulty, (long)(now - Math.Min(now, lastWorldAtMs)), Covered: start?.IsSeen == false), (long)now);
+
+        // Struck behind the start screen: it goes in that frame, and what is written is there in the next, for the picture can stand still after it.
+        screen.ShowAtOnce(start?.IsSeen == false);
         if (own is not null)
         {
             // So near as the camera over the shoulder is, the own name stands before what one looks at.
@@ -131,7 +135,7 @@ public partial class Match
         }
     }
 
-    private byte PlaceOf(int playerId) => othersTold.TryGetValue(playerId, out var other) ? other.Place : (byte)0;
+    private byte PlaceOf(int playerId) => placesTold.Of(playerId);
 
     private void KeyE(ulong now)
     {
@@ -188,6 +192,11 @@ public partial class Match
                 connection?.SendReliable(new PickUp(thing.Id));
                 stoops.Asked((long)Time.GetTicksMsec());
                 GD.Print("match: pick up");
+                break;
+            case GuiDo.Empty when GuiMatch.BackpackOf(sees) is { } backpack:
+                connection?.SendReliable(ThingPick.Take(backpack.Id));
+                stoops.Asked((long)Time.GetTicksMsec());
+                GD.Print("match: empty the backpack");
                 break;
             case GuiDo.PickUp:
                 // Nothing on the screen is for E: the outpost or the server says why, as it always has.
@@ -375,6 +384,7 @@ public partial class Match
             AtStep = o.WorkStep > 0 ? o.WorkStep - 1 : null,
             Hands = (HandsHold)o.Hands,
         })],
+        Places = placesTold,
         Buoys = lastYou?.Sensors,
         OneSpentAtMs = numberKeys.SpentAtMs,
         AlarmHeard = heardSounds.AlarmNow((long)now),
@@ -388,6 +398,7 @@ public partial class Match
         Suit = lastYou is { } you ? new SuitNow(you.Suit, (BodyState)you.Body) : null,
         LampWanted = lampWanted,
         LampThingId = lampThingId,
+        Distress = distress,
         Word = says.Now((long)now),
     };
 
@@ -413,9 +424,9 @@ public partial class Match
 
     private bool OnScreen(int playerId) => others.TryGetValue(playerId, out var other) && !camera.IsPositionBehind(other.Node.GlobalPosition);
 
-    // Where the player's own figure is in the picture, in shares of the window's height to the right of its middle; null where
+    // Where the player's own figure is in the picture, counted from its left, with the picture's width and height; null where
     // the camera does not see that far. It is asked of the picture, whatever moved the camera: the shoulder, or a wall.
-    private double? FigureAt()
+    private (double X, double Width, double Height)? FigureAt()
     {
         if (own is null)
         {
@@ -429,7 +440,7 @@ public partial class Match
         }
 
         var window = GetViewport().GetVisibleRect().Size;
-        return (camera.UnprojectPosition(chest).X - (window.X / 2)) / window.Y;
+        return (camera.UnprojectPosition(chest).X, window.X, window.Y);
     }
 
     // The box round the marked player as the camera sees them, kept inside the window.

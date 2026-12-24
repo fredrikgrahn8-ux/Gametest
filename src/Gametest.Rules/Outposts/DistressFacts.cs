@@ -21,9 +21,13 @@ public sealed class DistressFacts
     private long? heldSinceMs;
     private bool wasDown;
     private long? sentAtMs;
+    private long? lostFromMs;
 
     /// <summary>How it is with the player.</summary>
     public DistressState State => (DistressState)(now?.State ?? 0);
+
+    /// <summary>Whether the server has told of it at all: only a world with the signal does.</summary>
+    public bool IsTold => now is not null;
 
     /// <summary>Whether the player lies there, in a world with the signal: then E is the signal's and nothing else's.</summary>
     public bool IsDown => State != DistressState.Up;
@@ -97,7 +101,7 @@ public sealed class DistressFacts
             return null;
         }
 
-        (heldSinceMs, sentAtMs) = (null, nowMs);
+        (heldSinceMs, sentAtMs, lostFromMs) = (null, nowMs, nowMs + AnswerMs);
         return new CallForHelp();
     }
 
@@ -105,6 +109,15 @@ public sealed class DistressFacts
     /// <param name="nowMs">The time, in milliseconds.</param>
     /// <returns>True until the server speaks, and for <see cref="AnswerMs"/> at most.</returns>
     public bool IsCalling(long nowMs) => State == DistressState.Down && sentAtMs is { } sent && nowMs - sent < AnswerMs;
+
+    /// <summary>
+    /// Whether the last call was lost with the cell server it was sent to, so that it takes a new hold: nobody has answered it, and
+    /// that another server says since that the player is down is no answer; or it was answered, and that server fell before it
+    /// had saved it, so that the next one says that the player is just down again.
+    /// </summary>
+    /// <param name="nowMs">The time, in milliseconds.</param>
+    /// <returns>True from <see cref="AnswerMs"/> after the call, or at once when it was answered, until the next is sent or the player is no longer just down.</returns>
+    public bool WasLost(long nowMs) => State == DistressState.Down && nowMs >= lostFromMs;
 
     /// <summary>How far the hold has come, 0 to 1.</summary>
     /// <param name="nowMs">The time, in milliseconds.</param>
@@ -122,7 +135,7 @@ public sealed class DistressFacts
 
         if (told.State != (byte)State)
         {
-            heldSinceMs = null;
+            (heldSinceMs, lostFromMs) = (null, State == DistressState.Called && told.State == (byte)DistressState.Down ? nowMs : null);
         }
 
         (now, nowAtMs, sentAtMs) = (told, nowMs, null);

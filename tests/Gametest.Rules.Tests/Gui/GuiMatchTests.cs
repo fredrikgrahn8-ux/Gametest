@@ -456,7 +456,7 @@ public class GuiMatchTests
         var sees = AtTheSilo with
         {
             WorldAtMs = 2_000, NowMs = 2_000, Carried = [Tool], MovingId = Tool.Id, MovingTo = GearPlace.Tool, MovingTurnsLeft = 40,
-            Others = [new(2, 2, 0, -5000, Perception.Seen, 40)], TargetId = 2, Buoys = [new(1, (byte)Channels.Sound)],
+            Others = [new(2, 2, AtTheSilo.XCm, AtTheSilo.ZCm - 5000, Perception.Seen, 40)], TargetId = 2, Buoys = [new(1, (byte)Channels.Sound)],
             Job = new JobNow(1, 150, true, 0, (byte)WorkWay.Fast, Disturbance: (byte)DisturbanceKind.LockCountdown, DisturbancePhase: (byte)DisturbancePhase.Counting, Step: 1, DoneSteps: 1),
         };
         var last = GuiMatch.StateOf(sees);

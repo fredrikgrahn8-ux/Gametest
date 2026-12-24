@@ -1793,7 +1793,7 @@ public partial class Match : Node3D
                 ShowBackpack(now);
                 break;
             case DistressNow or BackpackNear or Emptied when welcome is not null:
-                distress.Take(message, (long)Time.GetTicksMsec());
+                says.Take(message, distress, (long)Time.GetTicksMsec());
                 break;
             case Heard heard when welcome is not null:
                 OnHeard(heard);
@@ -1868,6 +1868,7 @@ public partial class Match : Node3D
         foreach (var other in change.Show)
         {
             othersTold[other.PlayerId] = other;
+            placesTold.Take(other.PlayerId, other.Place);
             var shownNow = false;
             if (!others.TryGetValue(other.PlayerId, out var entry))
             {
@@ -2041,6 +2042,7 @@ public partial class Match : Node3D
         if (hitShown.Strikes(you.HitDamage, downed, (long)Time.GetTicksMsec()))
         {
             start?.Strike();
+            screenAtMs = 0;
         }
     }
 

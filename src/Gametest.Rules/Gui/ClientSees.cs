@@ -148,6 +148,9 @@ public sealed record ClientSees
     /// <summary>The other players seen.</summary>
     public IReadOnlyList<OtherSeen> Others { get; init; } = [];
 
+    /// <summary>The places of the players told of so far, seen now or not; null when nothing is kept of them.</summary>
+    public PlacesTold? Places { get; init; }
+
     /// <summary>What the buoys notice of the own player.</summary>
     public IReadOnlyList<SensorNotice>? Buoys { get; init; }
 
@@ -186,6 +189,9 @@ public sealed record ClientSees
 
     /// <summary>The cell the lamp draws from, 0 for none.</summary>
     public int LampThingId { get; init; }
+
+    /// <summary>What is known of the call for help and of the backpacks, or null.</summary>
+    public DistressFacts? Distress { get; init; }
 
     /// <summary>What the game says for a moment, or null.</summary>
     public Word? Word { get; init; }

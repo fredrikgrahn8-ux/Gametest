@@ -355,6 +355,9 @@ internal readonly record struct GuiSizes(Vector2 Window)
     /// </summary>
     public float CardTop => MathF.Max(Window.Y - EdgeY - KeyHeight(GuiText.Key) - PartGap - Px(250), CardLeft < (Window.X / 2) + (Window.Y * 0.1f) ? Window.Y * 0.772f : 0);
 
+    /// <summary>Where it begins while the figure lies on the ground: over the body, which lies near the lower edge, whichever way it fell.</summary>
+    public float CardTopOverOneWhoLies => Math.Min(CardTop, Window.Y * 0.6f);
+
     /// <summary>
     /// The card's left edge: beside the player's own figure and not over it. It is as far to the right as the window lets it
     /// be, but in a very wide one no farther from the figure than in the usual shape.
