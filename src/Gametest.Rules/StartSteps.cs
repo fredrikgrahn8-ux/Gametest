@@ -123,6 +123,9 @@ public sealed class StartSteps
     /// <summary>The steps that went on without what they waited for, so far.</summary>
     public IReadOnlyCollection<StartStep> GaveUp => gaveUp;
 
+    /// <summary>Whether all of the highland has been put there and drawn, now or at a start before: only then may the next one put all of it there at once. When the screen was taken away on the way there is no telling what was not made ready.</summary>
+    public bool IsAllReady { get; private set; }
+
     /// <summary>How long the step that is under way has taken, at the last frame.</summary>
     public double StepSeconds { get; private set; }
 
@@ -139,7 +142,7 @@ public sealed class StartSteps
     /// <summary>What was noted at the last start, which is known when the shaders have been read; without it this is the first.</summary>
     /// <param name="known">Whether all of it was made ready on this machine before: then nothing is waited for between the parts.</param>
     /// <param name="gaveUpThen">The steps that went on without at the last start.</param>
-    public void Remember(bool known, IReadOnlyCollection<StartStep> gaveUpThen) => (isKnown, gaveUpBefore) = (known, gaveUpThen);
+    public void Remember(bool known, IReadOnlyCollection<StartStep> gaveUpThen) => (isKnown, IsAllReady, gaveUpBefore) = (known, known, gaveUpThen);
 
     /// <summary>One frame more.</summary>
     /// <returns>What is to be done now.</returns>
@@ -244,6 +247,7 @@ public sealed class StartSteps
     private StartTurn Next(in StartSeen seen, StartTurn turn)
     {
         Step++;
+        IsAllReady |= turn == StartTurn.Ends;
         (began, since, drawnFor, inARow) = (seen.Seconds, seen.Seconds, 0, -1);
         return turn;
     }

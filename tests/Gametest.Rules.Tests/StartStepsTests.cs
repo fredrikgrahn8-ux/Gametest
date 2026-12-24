@@ -128,6 +128,28 @@ public class StartStepsTests
         Assert.InRange(run.Last.At, StartSteps.MostSeconds, StartSteps.MostSeconds + 0.1);
     }
 
+    // Three cores for ever and nothing known: parts at 80 and 120 seconds, and the third is never put there.
+    [Fact]
+    public void WhatWasNeverPutThereIsNotReadyAtTheNextStart()
+    {
+        var run = Play(new Machine { RestsFrom = double.PositiveInfinity });
+        Assert.Equal(StartTurn.GivesUp, run.Last.Turn);
+        Assert.Equal([StartStep.Reads, StartStep.Works], run.Steps.GaveUp.Order());
+        Assert.False(run.Steps.IsAllReady);
+        var next = Play(new Machine { RestsFrom = double.PositiveInfinity }, run.Steps.IsAllReady, [.. run.Steps.GaveUp]);
+        Assert.Equal(StartTurn.Ends, next.Last.Turn);
+        Assert.True(next.Steps.IsAllReady);
+        Assert.InRange(next.Last.At, 4 * StartSteps.WorkAgainSeconds, 7 * StartSteps.WorkAgainSeconds);
+    }
+
+    [Fact]
+    public void WhatWasReadyBeforeIsSoAlsoWhenTheScreenIsTakenAway()
+    {
+        Assert.True(Play(new Machine { StruckIn = StartStep.Compiles }, isKnown: true).Steps.IsAllReady);
+        Assert.False(Play(new Machine { StruckIn = StartStep.Settles }).Steps.IsAllReady);
+        Assert.True(Play(new Machine()).Steps.IsAllReady);
+    }
+
     [Fact]
     public void AServerThatDoesNotAnswerIsGivenUp()
     {

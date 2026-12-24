@@ -12,6 +12,9 @@ namespace Gametest.Client;
 /// ones and minutes for all of them one after another; the picture stands still if it is not done when the thing is to be drawn. The engine does it beside the frames for what is in the scene and is not drawn yet. So all of the
 /// highland is put there with a camera that sees nothing of it; when the processor has come to rest it is drawn, a part at a time; and when the frames go as they should the screen is taken away.
 /// <para>
+/// A window that is minimised is drawn no frames, and none are counted: the screen then goes after <see cref="StartSteps.MostSeconds"/>, and the picture can stand still for some seconds when the window is taken up again.
+/// </para>
+/// <para>
 /// The shaders' own text comes before that, all that there is of it: who asks for a thing whose shader is not read through must wait for it, and behind everything else that is under way.
 /// </para>
 /// </summary>
@@ -24,10 +27,11 @@ internal sealed partial class LandStart : Node
     private const string Materials = "res://materials/";
     private static readonly string[] OfTheBenches = ["bench_ground", "surface", "worn_wood", "highland_cliff", "highland_grass", "highland_gravel", "highland_ground", "highland_rock", "highland_water"];
 
-    // What the last start on this machine had made ready when it was over, and what it had gone on without.
+    // What the last start on this machine was to make ready, whether it came to the end of it, and what it had gone on without.
     private const string Kept = "user://start.cfg";
     private const string Section = "ready";
     private const string Key = "all";
+    private const string IsAll = "is_all";
     private const string Without = "without";
 
     private readonly LandView land = null!;
@@ -101,7 +105,6 @@ internal sealed partial class LandStart : Node
 
         isOver = true;
         steps.Leave(clock.Elapsed.TotalSeconds);
-        read.TrySetResult();
         land.Uncover();
         GetViewport().Disable3D = false;
         camera.CullMask = seenBefore;
@@ -117,6 +120,8 @@ internal sealed partial class LandStart : Node
         materials.Clear();
         shaders.Clear();
         screen.Go();
+        // Last, for whoever waits goes on at once, and is to find that nothing is covered any more.
+        read.TrySetResult();
     }
 
     public override void _Process(double delta)
@@ -223,9 +228,9 @@ internal sealed partial class LandStart : Node
                 _ = land.Dress.GetRid();
                 all = All();
                 using var file = new ConfigFile();
-                var isKnown = file.Load(Kept) == Error.Ok && file.GetValue(Section, Key, "").AsString() == all;
-                var without = isKnown ? file.GetValue(Section, Without, "").AsString() : "";
-                steps.Remember(isKnown, [.. Enum.GetValues<StartStep>().Where(s => without.Split(' ').Contains($"{s}"))]);
+                var isTheSame = file.Load(Kept) == Error.Ok && file.GetValue(Section, Key, "").AsString() == all;
+                var without = isTheSame ? file.GetValue(Section, Without, "").AsString() : "";
+                steps.Remember(isTheSame && file.GetValue(Section, IsAll, false).AsBool(), [.. Enum.GetValues<StartStep>().Where(s => without.Split(' ').Contains($"{s}"))]);
             }
         }
         catch (Exception e)
@@ -247,6 +252,7 @@ internal sealed partial class LandStart : Node
     {
         using var file = new ConfigFile();
         file.SetValue(Section, Key, all);
+        file.SetValue(Section, IsAll, steps.IsAllReady);
         file.SetValue(Section, Without, string.Join(' ', steps.GaveUp));
         if (file.Save(Kept) != Error.Ok)
         {

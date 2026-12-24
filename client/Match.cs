@@ -45,7 +45,7 @@ public partial class Match : Node3D
     private const int HitchMs = 300;
     private const int FallsBeforeWarning = 3;
     private const ulong SmokeWelcomeLimitMs = 15_000;
-    private const ulong HitShownMs = 1_000;
+    private const long HitShownMs = 1_000;
     private const ulong RefusalShownMs = 3_000;
     private const int PickUpReachCm = 200;
 
@@ -80,7 +80,7 @@ public partial class Match : Node3D
     private bool hasControls;
 
     // What was held already when the screen that the match begins with went away.
-    private readonly KeysFromBefore keys = new([.. InputMap.GetActions().Select(a => a.ToString())], a => Input.IsActionPressed(a));
+    private readonly KeysFromBefore keys = new([.. InputMap.GetActions().Select(a => a.ToString())], a => Input.IsActionPressed(a), a => Input.GetActionStrength(a));
 
     // Until when the other window is asked to take the controls, and when it is asked next.
     private ulong askingUntilMs;
@@ -174,7 +174,8 @@ public partial class Match : Node3D
     private string lampKey = "";
     private ThingSeen[] carried = [];
     private int carriedG;
-    private ulong hitLineAtMs;
+    private readonly HitShown hitShown = new(HitShownMs);
+    private bool mouseIsToComeBack;
     private bool downed;
     private int? childPid;
     private string childLog = "";
@@ -733,6 +734,16 @@ public partial class Match : Node3D
             return;
         }
 
+        if (mouseIsToComeBack && land?.IsCovered != true)
+        {
+            // Unless one has gone to another window meanwhile.
+            mouseIsToComeBack = false;
+            if (hasControls && !gamepadPlays && GetWindow().HasFocus())
+            {
+                Input.MouseMode = Input.MouseModeEnum.Captured;
+            }
+        }
+
         ShowDayLight();
         if (dayClock.HasTime)
         {
@@ -756,13 +767,7 @@ public partial class Match : Node3D
         }
 
         ShowMoving(now);
-        if (start is { IsSeen: false })
-        {
-            // Its time begins when it can be read.
-            hitLineAtMs = now;
-        }
-
-        if (hitLine.Visible && now - hitLineAtMs >= HitShownMs)
+        if (hitShown.Goes((long)now, isSeen: start?.IsSeen != false))
         {
             hitLine.Visible = false;
             GD.Print("match: no hit line");
@@ -1350,7 +1355,8 @@ public partial class Match : Node3D
                 AskOtherToTake(pressedAt);
                 break;
             case not null when @event.IsActionPressed("release_mouse"):
-                // Escape or Start: the mouse and the gamepad both let go.
+                // Escape or Start: the mouse and the gamepad both let go. Behind the screen a click does not take the mouse again, so it comes back by itself.
+                mouseIsToComeBack |= land?.IsCovered == true && Input.MouseMode == Input.MouseModeEnum.Captured;
                 Input.MouseMode = Input.MouseModeEnum.Visible;
                 gamepadPlays = false;
                 stickGuard.Release();
@@ -1935,12 +1941,11 @@ public partial class Match : Node3D
         {
             hitLine.Text = hit;
             hitLine.Visible = true;
-            hitLineAtMs = Time.GetTicksMsec();
             own?.Does(PersonAct.Flinch);
             GD.Print($"match: {hit}");
         }
 
-        if (downed || you.HitDamage > 0)
+        if (hitShown.Strikes(you.HitDamage, downed, (long)Time.GetTicksMsec()))
         {
             start?.Strike();
         }
