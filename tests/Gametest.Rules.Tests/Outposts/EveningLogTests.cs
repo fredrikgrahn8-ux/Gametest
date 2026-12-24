@@ -57,7 +57,7 @@ public class EveningLogTests
         log.Take(new Told((byte)ToldWhat.Sold, 100, 6_000));
 
         Assert.Equal(
-            ["THE EVENING SO FAR", "the order: 200 of 400 ore for 16.0 cells", "the buyer: 100 ore for 6.0 cells", "on your account: 22.0 cells", "still with you: 200 ore", "no buoy noticed you"],
+            ["THE EVENING SO FAR", "the order: 200 of 600 ore for 16.0 cells", "the buyer: 100 ore for 6.0 cells", "on your account: 22.0 cells", "still with you: 200 ore", "no buoy noticed you"],
             log.Lines(200, 22_000));
         Assert.Equal("no ore left", log.Lines(0, 22_000)[4]);
     }

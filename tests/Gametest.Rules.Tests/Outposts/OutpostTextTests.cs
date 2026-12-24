@@ -79,8 +79,8 @@ public class OutpostTextTests
     public void TheBoardTellsWhatIsWantedWhyAndWhere() =>
         Assert.Equal(
             [
-                "ORDER: the foundry wants 400 ore, 80 Wh for each, 32.0 cells in all",
-                "because its furnace takes 400 to be lit, and its store holds 0:",
+                "ORDER: the foundry wants 600 ore, 80 Wh for each, 48.0 cells in all",
+                "because its furnace takes 600 to be lit, and its store holds 0:",
                 "the harvester in the valley fell silent with its silo full, 790 m to the north-east, past the buoy",
                 "no one has taken it",
                 "E: take the order",
@@ -88,12 +88,12 @@ public class OutpostTextTests
             Board(new OrderNow(OrderNow.NoOne, 0, 0), 0));
 
     [Theory]
-    [InlineData(1, 0, 450, "it is yours: 0 delivered, 400 short", "E: deliver 100 ore for 8.0 cells")]
-    [InlineData(1, 350, 450, "it is yours: 350 delivered, 50 short", "E: deliver 50 ore for 4.0 cells")]
-    [InlineData(1, 100, 0, "it is yours: 100 delivered, 300 short", "you carry no ore")]
-    [InlineData(2, 100, 450, "player 2 has taken it: 100 delivered, 300 short", "")]
-    [InlineData(-1, 400, 50, "the order is filled", "")]
-    [InlineData(0, 100, 50, "no one has it: 100 delivered, 300 short", "E: take the order")]
+    [InlineData(1, 0, 450, "it is yours: 0 delivered, 600 short", "E: deliver 100 ore for 8.0 cells")]
+    [InlineData(1, 550, 450, "it is yours: 550 delivered, 50 short", "E: deliver 50 ore for 4.0 cells")]
+    [InlineData(1, 100, 0, "it is yours: 100 delivered, 500 short", "you carry no ore")]
+    [InlineData(2, 100, 450, "player 2 has taken it: 100 delivered, 500 short", "")]
+    [InlineData(-1, 600, 50, "the order is filled", "")]
+    [InlineData(0, 100, 50, "no one has it: 100 delivered, 500 short", "E: take the order")]
     public void TheBoardTellsHowTheOrderStandsAndWhatEDoes(int taker, int delivered, int ore, string stands, string press)
     {
         var card = Board(new OrderNow(taker, delivered, delivered), ore);
@@ -104,8 +104,8 @@ public class OutpostTextTests
     [Fact]
     public void TheBecauseIsTrueOfTheStoreAsItFills()
     {
-        Assert.Equal("because its furnace takes 400 to be lit, and its store holds 100:", Board(new OrderNow(1, 100, 100), 1)[1]);
-        Assert.Equal("because its furnace takes 400 to be lit: it has them now, and burns", Board(new OrderNow(-1, 400, 400), 1)[1]);
+        Assert.Equal("because its furnace takes 600 to be lit, and its store holds 100:", Board(new OrderNow(1, 100, 100), 1)[1]);
+        Assert.Equal("because its furnace takes 600 to be lit: it has them now, and burns", Board(new OrderNow(-1, 600, 600), 1)[1]);
     }
 
     [Fact]
