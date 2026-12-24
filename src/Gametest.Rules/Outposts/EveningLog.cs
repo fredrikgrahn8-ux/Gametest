@@ -32,7 +32,7 @@ public sealed class EveningLog
     public int Noticed => noticed.Count;
 
     /// <summary>What it came to in few numbers, for the quiet screen; null before anything was sold or delivered.</summary>
-    public Gui.EveningSum? Sum => HasTraded ? new(soldOre + deliveredOre, soldWh + deliveredWh, noticed.Count, noticed.Count > 0 ? noticed[^1] + "." : null) : null;
+    public Gui.EveningSum? Sum => HasTraded ? new(soldOre + deliveredOre, soldWh + deliveredWh, noticed.Count, noticed.Count > 0 ? noticed[^1] + "." : null) { GivenOre = givenTo.Values.Sum(g => g.Ore) } : null;
 
     /// <summary>Whether anything was sold or delivered: from then on there is an evening to look back on.</summary>
     public bool HasTraded => soldOre + deliveredOre > 0 || givenTo.Count > 0;

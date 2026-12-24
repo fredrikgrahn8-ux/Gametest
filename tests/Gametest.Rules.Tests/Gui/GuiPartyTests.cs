@@ -85,7 +85,7 @@ public class GuiPartyTests
     {
         var lift = new SiloHere(3, WorkWay.Fast, 900) { NeedsTwo = true, Party = new(0b111, 0, true) };
         Assert.Equal(["20 s", "heard 180 m"], Known(lift).Facts);
-        Assert.Equal(("Lift aboard together", "fast, one anchor"), (Known(lift).Title, Known(lift).Aside));
+        Assert.Equal(("Lift aboard together", "fast"), (Known(lift).Title, Known(lift).Aside));
         Assert.Equal("Lifts the ore tank. You both hold [E]. Mouse wheel: slower and quieter.", Card(lift).Why);
 
         var alone = Card(lift with { Pause = JobPause.SecondHand });
@@ -113,8 +113,9 @@ public class GuiPartyTests
         Assert.Equal(("The silo is open", "you hold 450 ore"), (Card(done with { Holds = 450 }).Title, Card(done with { Holds = 450 }).Facts[0]));
         Assert.Equal(["your comrade holds the ore"], Card(done with { Holds = 0 }).Facts);
         Assert.Empty(Steps(done));
-        var taken = Word(new(WordKind.OreTaken, 450) { OneAnchor = true });
-        Assert.Equal(("You hold 450 ore", "on one anchor point"), (taken.Title, taken.Facts[0]));
+        var taken = Word(new(WordKind.OreTaken, 450));
+        Assert.Equal("You hold 450 ore", taken.Title);
+        Assert.Empty(taken.Facts);
     }
 
     [Fact]
@@ -254,7 +255,7 @@ public class GuiPartyTests
         Assert.Equal("You go on working here while you play in the other window. Click here to stop.", card.Why);
         Assert.NotNull(card.Progress);
         var keys = Shown(new() { Silo = silo, KeysElsewhere = true }).Single(i => i.Kind == GuiKind.Word);
-        Assert.Equal((GuiWords.KeysElsewhere, null), (keys.Title, keys.Why));
+        Assert.Equal((GuiWords.KeysElsewhere, "Press [F1] in the other window, or click."), (keys.Title, keys.Why));
         Assert.Equal(["waits for your comrade", "goes on for you"], Card(silo with { StepsDone = 3, Working = false, Pause = JobPause.SecondHand }).Facts);
     }
 
@@ -266,7 +267,7 @@ public class GuiPartyTests
         Assert.Equal([GuiKind.Card, GuiKind.Word], items.Select(i => i.Kind));
 
         // Neither window has them while the player reads a page beside the game, so the other is not said to.
-        Assert.Equal(("This window does not have the keys", "Click here, or press [F1] in the other window."), (items[1].Title, items[1].Why));
+        Assert.Equal(("This window has no keys", "Press [F1] in the other window, or click."), (items[1].Title, items[1].Why));
         Assert.Equal("Click here.", Shown(state with { CanHandOver = false })[1].Why);
         Assert.DoesNotContain(items, i => i.Now);
 

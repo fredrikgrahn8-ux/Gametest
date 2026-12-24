@@ -40,7 +40,7 @@ public static partial class GuiMatch
         // A server that is silent tells of no one: who saw or aimed a while ago may not any longer. One who is down can do
         // nothing here.
         var state = sees.Suit?.Body == BodyState.Downed ? Own(sees) with { Word = sees.Word ?? new Word(WordKind.Down) } : WithWhatToDo(sees, Own(sees));
-        state = sees.Word?.Kind == WordKind.Silent ? state : state with { Notice = NoticeOf(sees), AimedAt = AimedAtOf(sees), Target = TargetOf(sees) };
+        state = sees.Word?.Kind == WordKind.Silent ? state : state with { Notice = NoticeOf(sees), Heard = HeardOf(sees), Unnoticed = UnnoticedOf(sees), AimedAt = AimedAtOf(sees), Target = TargetOf(sees) };
         return state with { InHand = InHandOf(sees, state.Countdown is null ? state.Target : null) };
     }
 
@@ -93,14 +93,31 @@ public static partial class GuiMatch
         return id == 0 ? null : RecipeOf(sees.Things.First(t => t.Id == id).Recipe) is { } recipe ? (id, recipe) : null;
     }
 
-    /// <summary>The nearest player within reach and the first thing in the bag, or null when either is missing.</summary>
+    /// <summary>
+    /// The player within reach whose step at the silo can need a tool that lies in the bag, and the tool; null when nobody would
+    /// want one. A tool that they are seen to have in the hands they need not. What lies in their bag no one tells: the tool is offered then too.
+    /// </summary>
     /// <param name="sees">What the client knows.</param>
     public static (OtherSeen To, ThingCarried Thing)? ToGive(ClientSees sees)
     {
         ArgumentNullException.ThrowIfNull(sees);
         var id = ThingPick.NearestPlayer(sees.Others.Where(o => o.Place != 0).Select(o => (o.Id, o.XCm, o.ZCm)), sees.XCm, sees.ZCm);
         return sees.Others.FirstOrDefault(o => o.Id == id) is { } to && Within(sees, to.XCm, to.ZCm, Cell.GiveReachCm)
-            && InBag(sees).FirstOrDefault() is { } thing ? (to, thing) : null;
+            && WantedBy(to, sees.Job) is { } wanted && InBagOf(sees, wanted) is { } thing ? (to, thing) : null;
+    }
+
+    // The tool that answers what can happen in the step that a player is at, unless it is in their hands. In which way they
+    // work is not told: it can happen in the fast way, if in any.
+    private static ThingKind? WantedBy(OtherSeen other, JobNow? job)
+    {
+        if (other.AtStep is not { } step)
+        {
+            return null;
+        }
+
+        var comes = job?.Job == (byte)JobKind.Repair ? Disturbances.ForLockRepair(step, WorkWay.Fast) : Disturbances.ForSilo(step, WorkWay.Fast);
+        var tool = comes is null ? (ThingKind?)null : ToolAbilities.ToolOf(DisturbanceText.Answer(comes.Kind, Silo.Numbers));
+        return (tool, other.Hands) is (ThingKind.Tool, HandsHold.Tool) or (ThingKind.Torch, HandsHold.Torch) ? null : tool;
     }
 
     /// <summary>The thing chosen in the bag: the one asked for, or the first when that one is not there.</summary>
@@ -292,6 +309,29 @@ public static partial class GuiMatch
         return SensorText.Nearest([.. sees.Buoys ?? []], sees.XCm, sees.ZCm, BuoyLine.WithWorld) is ({ } buoy, not Channels.None and var by)
             ? new(NoticedBy.Buoy, buoy.Id, by, SideOf(sees, buoy.XCm, buoy.ZCm))
             : null;
+    }
+
+    // The shot first, which is over in a moment.
+    private static HeardHere? HeardOf(ClientSees sees)
+    {
+        if ((sees.ShotHeard ?? sees.AlarmHeard) is not { } heard)
+        {
+            return null;
+        }
+
+        const int Away = 100_000;
+        var (east, north) = Math.SinCos(heard.BearingCentiDegrees * Math.PI / 18_000);
+        return new(sees.ShotHeard is not null, SideOf(sees, sees.XCm + (int)(Away * east), sees.ZCm - (int)(Away * north)), heard.DistanceMetres);
+    }
+
+    // The nearest buoy of the line, as one passes it, when the server watches with it and it notices nothing.
+    private static Unnoticed? UnnoticedOf(ClientSees sees)
+    {
+        var (buoy, _) = LineAhead.Nearest(sees.XCm, sees.ZCm);
+        return sees.HasOutpost && Within(sees, buoy.XCm, buoy.ZCm, LineAhead.PassesWithinCm)
+            && sees.Buoys is { } told && told.Any(b => b.SensorId == buoy.Id) && told.All(b => b.Channels == (byte)Channels.None)
+                ? new(buoy.Id, SideOf(sees, buoy.XCm, buoy.ZCm), (int)Math.Round(Math.Sqrt(Squared(sees, buoy.XCm, buoy.ZCm)) / 100.0))
+                : null;
     }
 
     private static AimedAt? AimedAtOf(ClientSees sees)

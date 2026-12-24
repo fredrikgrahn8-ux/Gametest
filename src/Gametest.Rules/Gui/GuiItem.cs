@@ -49,13 +49,13 @@ public enum GuiDo
     /// <summary>Works, for as long as it is held.</summary>
     Work,
 
-    /// <summary>Works on a step that someone else has begun, from its start: only a press made for it does.</summary>
+    /// <summary>Works on what only a press made for it begins: a step that someone else has begun, from its start, or a lock to mend with the ore on the back.</summary>
     TakeOver,
 
     /// <summary>Nothing, while a comrade is at the step: a hold ends here, so that it never takes their step.</summary>
     Wait,
 
-    /// <summary>Gives the comrade the first thing in the bag.</summary>
+    /// <summary>Gives the comrade the tool that their step can need.</summary>
     Give,
 
     /// <summary>Puts the chosen thing in its place: the tool in hand, the suit on.</summary>
@@ -71,7 +71,7 @@ public enum GuiDo
 /// <summary>Where on the screen an item stands.</summary>
 public enum GuiPlace
 {
-    /// <summary>Doing: the bottom, in the middle.</summary>
+    /// <summary>Doing: beside the player's own figure, over the abilities at the bottom right. The name is older than the place.</summary>
     BottomMiddle,
 
     /// <summary>Abilities: the bottom right.</summary>

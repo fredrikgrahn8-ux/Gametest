@@ -18,6 +18,9 @@ public sealed class HeardSounds
     /// <summary>How long the words about a shot stay.</summary>
     public const long ShotShowsMs = 4_000;
 
+    /// <summary>The distance that the server tells for all from beside one to 375 m.</summary>
+    public const int NearestMetres = 250;
+
     private (HeardSound Sound, long AtMs)? alarm;
 
     /// <summary>The last shot heard; null before the first. A new one has a new <see cref="HeardShot.Id"/>.</summary>
@@ -46,6 +49,10 @@ public sealed class HeardSounds
     /// <param name="nowMs">The window's clock.</param>
     public HeardSound? AlarmNow(long nowMs) => alarm is { } a && nowMs - a.AtMs < AlarmHoldsMs ? a.Sound : null;
 
+    /// <summary>The last shot, for as long as it is told of; null for none.</summary>
+    /// <param name="nowMs">The window's clock.</param>
+    public HeardSound? ShotNow(long nowMs) => LastShot is { } shot && nowMs - shot.AtMs < ShotShowsMs ? shot.Sound : null;
+
     /// <summary>The words for it, a line each: "You hear an alarm to the north-east, about 500 m away." Empty for nothing.</summary>
     /// <param name="nowMs">The window's clock.</param>
     public string Text(long nowMs)
@@ -56,9 +63,9 @@ public sealed class HeardSounds
             lines.Add($"You hear an alarm {Where(sounding)}");
         }
 
-        if (LastShot is { } shot && nowMs - shot.AtMs < ShotShowsMs)
+        if (ShotNow(nowMs) is { } shot)
         {
-            lines.Add($"You hear a shot {Where(shot.Sound)}");
+            lines.Add($"You hear a shot {Where(shot)}");
         }
 
         return string.Join('\n', lines);
@@ -69,6 +76,6 @@ public sealed class HeardSounds
     {
         var radians = sound.BearingCentiDegrees * Math.PI / 18_000;
         var compass = Helmet.Compass((int)Math.Round(10_000 * Math.Sin(radians)), (int)Math.Round(-10_000 * Math.Cos(radians)));
-        return $"to the {compass}, {(sound.DistanceMetres <= 250 ? "less than 400 m away." : $"about {sound.DistanceMetres} m away.")}";
+        return $"to the {compass}, {(sound.DistanceMetres <= NearestMetres ? "less than 400 m away." : $"about {sound.DistanceMetres} m away.")}";
     }
 }

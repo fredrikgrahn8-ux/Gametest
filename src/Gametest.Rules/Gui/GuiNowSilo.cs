@@ -33,6 +33,19 @@ public static partial class GuiNow
         return Card(string.Empty, GuiWords.SiloOpen, facts, null);
     }
 
+    // Whether the ore is out of the silo: what is left there is to mend its lock, which nobody waits for.
+    private static bool IsLifted(SiloHere silo) => silo.Finished || silo.Job == JobKind.Repair;
+
+    // With the ore on the back it is the way home that comes first, also where a broken lock can be mended. That is said
+    // under it, and it wants a press of its own: who still holds the key after the lift has not asked for it.
+    private static Draft OfWayHome(GuiState state, SiloHere silo, Goal goal)
+    {
+        var card = Card(string.Empty, GuiWords.GoalTitle(goal.What), [GuiWords.WhereAndHowFar(goal.Side, goal.Metres)], GuiWords.WayHomeWhy(goal.What));
+        return silo.Finished || !MayWork(silo) || IsComrades(silo)
+            ? card
+            : card with { Item = card.Item with { Does = GuiDo.TakeOver, Aside = GuiWords.OrMend(MustLetGo(state, GuiDo.TakeOver), silo.BegunByOther) } };
+    }
+
     // First whose the step is, then what stands in the way of it, then the work itself.
     private static Draft OfSilo(GuiState state, SiloHere silo)
     {
@@ -82,7 +95,7 @@ public static partial class GuiNow
     // The lift is for both, and its name says so.
     private static string TitleOf(SiloHere silo, JobStep step)
     {
-        var name = GuiWords.Step(silo.Job, silo.StepsDone, step.Name);
+        var name = GuiWords.Step(step.Name);
         return step.Hands > 1 && (silo.NeedsTwo || silo.Pause == JobPause.SecondHand || silo.Party is not null) ? GuiWords.StepTogether(name) : name;
     }
 
@@ -125,7 +138,6 @@ public static partial class GuiNow
         return ore > 0 ? (GuiWords.LosesOre(ore), GuiWords.LosesOreFull(ore))
             : silo.BreaksLock ? (GuiWords.BreaksLock, GuiWords.BreaksLockFull)
             : step.MaxLost(silo.Way) > 0 ? (GuiWords.WeakensLock, GuiWords.WeakensLockFull(step.MaxLost(silo.Way)))
-            : step.OneAnchor(silo.Way) ? (GuiWords.OneAnchor, GuiWords.OneAnchorFull)
             : null;
     }
 

@@ -362,7 +362,7 @@ public class GuiMatchTests
         Assert.Equal((new Target(2, 40), "Aimed shot", 0), (state.Target, Assert.Single(state.InHand).Name, state.InHand[0].ReadyInSeconds));
         Assert.Equal(AimedShot.CooldownTurns / 10, GuiMatch.StateOf(sees with { ShotAtMs = 10_000 }).InHand[0].ReadyInSeconds);
         Assert.Equal(1, GuiMatch.StateOf(sees with { ShotAtMs = 10_000 - ((AimedShot.CooldownTurns - 1) * TurnMs) }).InHand[0].ReadyInSeconds);
-        Assert.Equal(["Stop the countdown", "Read the lock"], GuiMatch.StateOf(sees with { TargetId = 0 }).InHand.Select(a => a.Name));
+        Assert.Equal(["Stop the countdown"], GuiMatch.StateOf(sees with { TargetId = 0 }).InHand.Select(a => a.Name));
         Assert.Null(GuiMatch.StateOf(sees with { TargetId = 9 }).Target);
 
         // While something counts 1 answers it, and Alt does not name it a second time for the shot.
@@ -371,19 +371,19 @@ public class GuiMatchTests
             Others = [new(2, 2, 0, -5000)], TargetId = 2, Carried = sees.Carried,
             Job = new JobNow(1, 170, true, 0, (byte)WorkWay.Fast, Disturbance: (byte)DisturbanceKind.LockCountdown, DisturbancePhase: (byte)DisturbancePhase.Counting, Step: 1, DoneSteps: 1),
         };
-        Assert.Equal(["Stop the countdown", "Read the lock"], GuiMatch.StateOf(counts).InHand.Select(a => a.Name));
+        Assert.Equal(["Stop the countdown"], GuiMatch.StateOf(counts).InHand.Select(a => a.Name));
     }
 
     [Fact]
     public void ThingsAndComradesAreThoseWithinReach()
     {
         var pack = CrateRecipeWire.Of(CellThings.Pack);
-        var sees = Sees with { Things = [new(4, 150, 0, pack), new(5, Cell.PickUpReachCm + 1, 0, pack)], Others = [new(2, 2, Cell.GiveReachCm, 0)], Carried = [Tool, Torch] };
+        var sees = Sees with { Things = [new(4, 150, 0, pack), new(5, Cell.PickUpReachCm + 1, 0, pack)], Others = [new(2, 2, Cell.GiveReachCm, 0) { AtStep = 1 }], Carried = [Tool, Torch] };
         Assert.Equal(4, GuiMatch.ThingNear(sees)!.Value.Id);
         Assert.Null(GuiMatch.ThingNear(sees with { Carried = [Tool with { Id = 4 }] }));
         Assert.Null(GuiMatch.ThingNear(sees with { Things = [new(4, 0, 0, default)] }));
         Assert.Equal((2, 7), (GuiMatch.ToGive(sees)!.Value.To.Id, GuiMatch.ToGive(sees)!.Value.Thing.Id));
-        Assert.Null(GuiMatch.ToGive(sees with { Others = [new(2, 2, Cell.GiveReachCm + 1, 0)] }));
+        Assert.Null(GuiMatch.ToGive(sees with { Others = [new(2, 2, Cell.GiveReachCm + 1, 0) { AtStep = 1 }] }));
         Assert.Null(GuiMatch.ToGive(sees with { Carried = [Tool with { Place = GearPlace.Tool }] }));
         Assert.Equal(new ComradeHere(2, ThingKind.Tool), GuiMatch.StateOf(sees).Comrade);
     }
@@ -437,7 +437,7 @@ public class GuiMatchTests
     {
         var sees = AtTheSilo with
         {
-            Suit = new(0, BodyState.Downed), Carried = [Tool, Torch], Others = [new(2, 2, AtTheSilo.XCm, AtTheSilo.ZCm)], Things = [new(4, AtTheSilo.XCm, AtTheSilo.ZCm, CrateRecipeWire.Of(CellThings.Pack))],
+            Suit = new(0, BodyState.Downed), Carried = [Tool, Torch], Others = [new(2, 2, AtTheSilo.XCm, AtTheSilo.ZCm) { AtStep = 1 }], Things = [new(4, AtTheSilo.XCm, AtTheSilo.ZCm, CrateRecipeWire.Of(CellThings.Pack))],
             Job = new JobNow(1, 170, true, 0, (byte)WorkWay.Fast, Disturbance: (byte)DisturbanceKind.LockCountdown, DisturbancePhase: (byte)DisturbancePhase.Counting, Step: 1, DoneSteps: 1),
         };
         var state = GuiMatch.StateOf(sees);

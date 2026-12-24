@@ -9,15 +9,11 @@ public static partial class GuiNow
         ? [new(new(GuiKind.Word, GuiPlace.Top, string.Empty, said.Title, said.Facts, said.Why, null))]
         : [];
 
-    // Always, under what the game says for a moment. How they come back is said once: a card that is held for the player
-    // says it itself.
-    private static Draft[] OfKeysElsewhere(GuiState state)
-    {
-        var said = state is { Countdown: null, BagOpen: false, Silo.HeldForYou: true };
-        return state.KeysElsewhere
-            ? [new(new(GuiKind.Word, GuiPlace.Top, string.Empty, GuiWords.KeysElsewhere, [], said ? null : GuiWords.KeysElsewhereWhy(state.CanHandOver), null), AtOnce: true)]
-            : [];
-    }
+    // Always, under what the game says for a moment, and always with how they come back: whoever does not have the keys has
+    // no other key to try, and Alt is not theirs either.
+    private static Draft[] OfKeysElsewhere(GuiState state) => state.KeysElsewhere
+        ? [new(new(GuiKind.Word, GuiPlace.Top, string.Empty, GuiWords.KeysElsewhere, [], GuiWords.KeysElsewhereWhy(state.CanHandOver), null), Always: true)]
+        : [];
 
     // A whole suit is worth a word only while someone is marked, and with Alt.
     private static IEnumerable<Draft> OfSuit(GuiState state, bool more)

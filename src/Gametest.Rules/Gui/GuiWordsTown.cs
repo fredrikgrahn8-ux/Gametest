@@ -85,10 +85,55 @@ public static partial class GuiWords
     public static string DeliverWhy { get; } = Text($"At most {Ore.MostPerWeighing} at a time. The cells go to your account at the bank.");
 
     /// <summary>"Player 2 has the order".</summary>
-    public static string AnotherHasOrder(byte place) => place == 0 ? "Another has the order" : Text($"Player {place} has the order");
+    public static string AnotherHasOrder(byte place) => Who(place) + " has the order";
 
-    /// <summary>What is left for one who has not the order, or when it is filled.</summary>
+    /// <summary>What a delivery to it is, which anybody may make.</summary>
+    public const string AnyoneDelivers = "Anyone can deliver ore to it here.";
+
+    /// <summary>"to Player 2's order".</summary>
+    public static string ToTheOrderOf(byte place) => place == 0 ? "to another's order" : Text($"to Player {place}'s order");
+
+    /// <summary>"8.0 cells to them".</summary>
+    public static string CellsToThem(long wh) => OutpostText.Cells(wh) + " to them";
+
+    /// <summary>Who is paid for it.</summary>
+    public static string DeliverForWhy(byte place) => (place == 0 ? "They took the order, so they are" : Text($"Player {place} took the order, and is")) + " paid. The counter pays you.";
+
+    /// <summary>What is left when the order is filled.</summary>
     public const string SellInstead = "Your ore can be sold at the counter.";
+
+    /// <summary>What to do with the ore that she cannot pay for.</summary>
+    public const string BoardTakesIt = "the board takes your ore";
+
+    /// <summary>Why it does.</summary>
+    public static string OrderStillWants(int ore) => Text($"The order there still wants {ore} ore, from anyone.");
+
+    /// <summary>"you keep your 23 ore".</summary>
+    public static string YouKeep(int ore) => Text($"you keep your {ore} ore");
+
+    /// <summary>Why, once the order is filled.</summary>
+    public const string NobodyTakesMore = "The order is filled too: nobody here takes more ore.";
+
+    /// <summary>"400 ore for another's order".</summary>
+    public static string ForAnother(int ore) => Text($"{ore} ore for another's order");
+
+    /// <summary>Under the way home at a silo whose lock is broken: what E, held, does there.</summary>
+    /// <param name="letGo">Whether the key is down and must be let go first.</param>
+    /// <param name="anew">Whether someone else has begun, so that it starts over.</param>
+    public static string OrMend(bool letGo, bool anew) => (letGo ? "or let go, hold [E]: mend the lock" : "or hold [E]: mend the lock") + (anew ? ", starts over" : string.Empty);
+
+    /// <summary>What the ore is worth where one takes it.</summary>
+    public static string WayHomeWhy(GoalIs goal) => goal == GoalIs.Deliver ? "The foundry's order pays for it." : "She pays in cells.";
+
+    /// <summary>The line of listening buoys, and what to do.</summary>
+    private static (string Title, IReadOnlyList<string> Facts, string? Why) BuoysAhead { get; } =
+        ("A line of listening buoys ahead", ["creep between two of them"], "Hold [Ctrl] to creep. Heavy steps are heard farther.");
+
+    /// <summary>No buoy that watches the player notices them.</summary>
+    public const string NoBuoyNotices = "No buoy notices you";
+
+    /// <summary>"line buoy 7".</summary>
+    public static string BuoyAt(byte id) => SensorText.Name(id);
 
     /// <summary>"Sell 100 ore".</summary>
     public static string Sell(int ore) => Text($"Sell {ore} ore");
@@ -165,7 +210,7 @@ public static partial class GuiWords
     };
 
     /// <summary>What came of a press at the outpost, or null when it has no words.</summary>
-    private static (string Title, IReadOnlyList<string> Facts, string? Why)? Deal(Told? told) => (ToldWhat?)told?.What switch
+    private static (string Title, IReadOnlyList<string> Facts, string? Why)? Deal(Told? told, byte place) => (ToldWhat?)told?.What switch
     {
         ToldWhat.NoShotsInTown => ("No shots in town", [], null),
         ToldWhat.OutOfReach => ("Too far away", ["step closer"], null),
@@ -174,14 +219,27 @@ public static partial class GuiWords
         ToldWhat.BuyerIsOut => (BuyerIsOut, [], null),
         ToldWhat.Sold => (Text($"Sold {told!.Ore} ore"), [For(told.Wh)], null),
         ToldWhat.OrderIsYours => ("The order is yours", [], $"Pack at your locker. The silo is {ToTheSilo}."),
-        ToldWhat.OrderIsTaken => ("Another has taken the order", [], SellInstead),
+        ToldWhat.OrderIsTaken => ("Another has taken the order", [], AnyoneDelivers),
         ToldWhat.OrderIsFilled => (OrderFilled, [], SellInstead),
         ToldWhat.TakeItFirst => ("Take the order first", [], null),
-        ToldWhat.Delivered => (Text($"Delivered {told!.Ore} ore"), [For(told.Wh), told.StillShort > 0 ? Text($"{told.StillShort} still wanted") : "the order is filled"], null),
+        ToldWhat.Delivered => (Text($"Delivered {told!.Ore} ore"), [For(told.Wh), Short(told)], null),
+        ToldWhat.DeliveredFor when told!.StillShort > 0 => (Text($"Delivered {told.Ore} ore for {(place == 0 ? "another" : NameOf(place))}"), [CellsToThem(told.Wh)], null),
+        ToldWhat.DeliveredFor => (place == 0 ? "You filled another's order" : $"You filled {NameOf(place)}'s order", [CellsToThem(told.Wh), OreDelivered(told)], null),
+        ToldWhat.DeliveredForYou when told!.StillShort > 0 => (Text($"{Who(place)} delivered {told.Ore} ore for you"), [CellsToYou(told)], null),
+        ToldWhat.DeliveredForYou => (Who(place) + " filled your order", [CellsToYou(told), OreDelivered(told)], null),
+        ToldWhat.OrderIsNow => (Text($"{Who(place)} has the order now"), ["nothing was delivered"], "Press [E] again to deliver to it."),
         ToldWhat.OrderIsBack => ("The order is on the board again", ["you were away too long"], null),
         ToldWhat.LedgerSaidNo => ("Nothing changed hands", ["try again"], null),
         _ => null,
     };
+
+    private static string CellsToYou(Told told) => OutpostText.Cells(told.Wh) + " to you";
+
+    private static string OreDelivered(Told told) => Text($"{told.Ore} ore delivered");
+
+    private static string Short(Told told) => told.StillShort > 0 ? Text($"{told.StillShort} still wanted") : "the order is filled";
+
+    private static string Who(byte place) => place == 0 ? "Another" : Text($"Player {place}");
 
     /// <summary>A buoy's call to all who are near it.</summary>
     private static (string Title, IReadOnlyList<string> Facts, string? Why)? Calls(BuoyCalls? call) => call is null ? null

@@ -72,23 +72,30 @@ public static partial class GuiWords
     /// <summary>An ability that can be used now.</summary>
     public const string Ready = "ready";
 
-    /// <summary>What giving means.</summary>
-    public const string GiveWhy = "Then they carry it, not you.";
+    /// <summary>Why it is given, and what giving means.</summary>
+    /// <param name="kind">What is given.</param>
+    public static string GiveWhy(ThingKind kind) => Join(
+        kind switch
+        {
+            ThingKind.Tool => "It stops the countdown in their lock.",
+            ThingKind.Torch => "It frees their cut if the shell jams it.",
+            _ => string.Empty,
+        },
+        "Then they carry it, not you.");
 
     private const int CentimetresPerMetre = 100;
     private const int GramsPerKilogram = 1000;
     private const int GramsPerTenthKilogram = 100;
     private const int MillilitresPerLitre = 1000;
 
-    /// <summary>The places nothing fills yet: the first one's key, and what would fill them.</summary>
-    public static IReadOnlyList<(string Key, string Title)> EmptyPlaces { get; } =
-        [("3", "3 and 4: suit modules, none yet"), ("5", "5 to 8: skill chips, none yet")];
-
-    /// <summary>The abilities of a tool in hand, always ready.</summary>
+    /// <summary>
+    /// The abilities of a tool in hand that do something today, always ready. The rules name a second for each tool that has
+    /// no use yet; it comes here on the day that it has one.
+    /// </summary>
     /// <param name="tool">The kind.</param>
     /// <returns>Its abilities in key order; none for a kind without.</returns>
     public static IReadOnlyList<AbilityNow> AbilitiesOf(ThingKind tool) =>
-        [.. ToolAbilities.Of(tool).Select(a => new AbilityNow(AbilityName(a), Does(a)))];
+        [.. ToolAbilities.Of(tool).Select(a => (Ability: a, Does: Does(a))).TakeWhile(a => a.Does is not null).Select(a => new AbilityNow(AbilityName(a.Ability), a.Does!))];
 
     /// <summary>The carbine's two abilities, named in the concept (7.3) and not yet in the game.</summary>
     /// <param name="burstReadyIn">The seconds until the first is ready.</param>
@@ -165,11 +172,8 @@ public static partial class GuiWords
     /// <summary>"no cutting torch".</summary>
     public static string No(ThingKind tool) => "no " + CrateLook.Name(tool);
 
-    /// <summary>
-    /// A step's name with a capital: "Bypass the lock". What the rules call the vessel is the ore tank in every place on
-    /// this screen, since two names were taken for two things.
-    /// </summary>
-    public static string Step(JobKind job, int step, string name) => (job, step) == (JobKind.Breaching, 2) ? "Free the ore tank" : Capital(name);
+    /// <summary>A step's name with a capital: "Bypass the lock".</summary>
+    public static string Step(string name) => Capital(name);
 
     /// <summary>"Lift aboard together".</summary>
     public static string StepTogether(string title) => title + " together";
@@ -291,6 +295,9 @@ public static partial class GuiWords
         };
     }
 
+    /// <summary>"Player 2", or "another player" where the place is not known.</summary>
+    public static string NameOf(byte place) => place == 0 ? "another player" : Text($"Player {place}");
+
     /// <summary>"Give the cassette to Player 2".</summary>
     public static string Give(ThingKind kind, byte place) => Text($"Give the {CrateLook.Name(kind)} to Player {place}");
 
@@ -399,11 +406,11 @@ public static partial class GuiWords
         };
 
     // Read the Lock and Brace change nothing in the rules yet, and the screen does not promise what they do not do.
-    private static string Does(ToolAbility ability) => ability switch
+    private static string? Does(ToolAbility ability) => ability switch
     {
         ToolAbility.FreezeTheCounter => "Stops the lock's countdown to its alarm.",
         ToolAbility.CoolTheCut => "Frees your cut when the shell jams it.",
-        _ => "Has no use yet.",
+        _ => null,
     };
 
     private static long AlarmMetres(ChannelPercents conditions) => Metres(Disturbances.AlarmSound, Channels.Sound, conditions);
