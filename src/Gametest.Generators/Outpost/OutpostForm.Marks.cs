@@ -111,6 +111,38 @@ public sealed partial class OutpostForm
         CompanyWord(s, V(0.12f, 2.4f, 0.0095f), high, Left.Under, grey);
     }
 
+    /// <summary>Whose the bank is now: Meridian's own mark, a ring with one line from pole to pole, on a plate no larger than a hand. It is the only thing here that is new, and somebody comes to change it before it is not.</summary>
+    /// <param name="s">The bank's shell, in the frame of the plate's middle.</param>
+    private static void MeridianPlate(OutpostShell s)
+    {
+        s.Rounded(V(-0.095f, -0.095f, 0), V(0.095f, 0.095f, 0.008f), 0.018f, OutpostStuff.Steel, 0.002f);
+        if (!s.IsFine)
+        {
+            return;
+        }
+
+        const int steps = 32;
+        for (var i = 0; i < steps; i++)
+        {
+            var (a, b) = (MathF.Tau * i / steps, MathF.Tau * (i + 1) / steps);
+            s.Flat([Round(a, 0.069f, 0.069f), Round(b, 0.069f, 0.069f), Round(b, 0.056f, 0.056f), Round(a, 0.056f, 0.056f)], OutpostStuff.Black, chance: 0.5f);
+            // The line bends out to the right, as it does on a globe that has turned a little.
+            if (a >= MathF.PI)
+            {
+                continue;
+            }
+
+            s.Flat([Round(a - (MathF.PI / 2), 0.036f, 0.0575f), Round(b - (MathF.PI / 2), 0.036f, 0.0575f), Round(b - (MathF.PI / 2), 0.023f, 0.0575f), Round(a - (MathF.PI / 2), 0.023f, 0.0575f)], OutpostStuff.Black, chance: 0.5f);
+        }
+
+        foreach (var (x, y) in new[] { (-0.082f, -0.082f), (0.082f, -0.082f), (0.082f, 0.082f), (-0.082f, 0.082f) })
+        {
+            s.Rod(V(x, y, 0.007f), V(x, y, 0.0105f), 0.0055f, OutpostStuff.Zinc, 6);
+        }
+
+        static Vector3 Round(float turn, float wide, float high) => V(wide * MathF.Cos(turn), high * MathF.Sin(turn), 0.0092f);
+    }
+
     /// <summary>A plate that was cast with the part it sits on, along a leg and so read from the side. No paint ever held on it, and nobody grinds steel for the sake of a name.</summary>
     /// <param name="s">The leg's shell: z out from the hull, y up, from its foot.</param>
     private static void CastPlate(OutpostShell s)
