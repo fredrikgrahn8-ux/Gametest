@@ -134,7 +134,7 @@ vec3 window_light(vec2 where, float number, float own_chance) {
 
 // Which of its colours a piece of hull has: most were pale once, some grey, some never painted and blue and brown from the heat, some dark.
 vec3 hull_coat(float number) {
-	vec3 coat = mix(vec3(0.36, 0.35, 0.32), vec3(0.2, 0.215, 0.215), step(0.46, number));
+	vec3 coat = mix(vec3(0.24, 0.232, 0.21), vec3(0.2, 0.215, 0.215), step(0.46, number));
 	coat = mix(coat, vec3(0.2, 0.2, 0.2), step(0.69, number));
 	return mix(coat, vec3(0.075, 0.08, 0.085), step(0.84, number));
 }
@@ -201,6 +201,9 @@ void fragment() {
 	float stone = 0.0;
 	float steel = 0.0;
 	float specular = 0.5;
+#ifdef CRUMBLES
+	bool is_gone = false;
+#endif
 
 	if (stuff == CAST) {
 		look.tone = mix(vec3(dot(look.tone, vec3(0.4, 0.45, 0.15))), look.tone, 0.5) * vec3(0.86, 0.755, 0.64);
@@ -220,6 +223,11 @@ void fragment() {
 		look.tone *= 0.5 + 0.13 * cell_chance(field) + 0.32 * broad.x + 0.22 * lump.y;
 		float clean = dot(look.tone, vec3(0.4, 0.45, 0.15));
 		float rim = under_edge;
+#ifdef CRUMBLES
+		// Where it ends it is thin, and has broken away in bits: the soil comes up through it before it is over.
+		float holds = 0.55 + 0.9 * (texture(chance, on / 0.9).x - 0.5) + 0.9 * (texture(chance, on.yx / 0.23).z - 0.5);
+		is_gone = rim > 0.72 && ramp(0.72, 1.0, rim) > holds;
+#endif
 		// Between two lanes there is a joint with a seal in it, squeezed up here and gone there; and where four meet, a cup to tie a ship down by.
 		vec2 to_joint = (0.5 - abs(fract(lane) - 0.5)) * LANE;
 		float joint = min(to_joint.x, to_joint.y);
@@ -239,7 +247,8 @@ void fragment() {
 			vec2 off = at.xz - BLASTS[i].xy;
 			float away = length(off) / BLASTS[i].z;
 			if (away < 1.5) {
-				float streaks = textureLod(chance, vec2(atan(off.y, off.x) * 0.9, away * 0.07 + BLASTS[i].z), 0.0).x - 0.5;
+				// Six times round and it is where it began: so there is no seam.
+				float streaks = textureLod(chance, vec2(atan(off.y, off.x) * 6.0 / TAU, away * 0.07 + BLASTS[i].z), 0.0).x - 0.5;
 				burnt = max(burnt, BLASTS[i].w * (1.0 - smoothstep(0.15, 1.1, away - 1.1 * streaks + 0.25 * lump.x)));
 			}
 		}
@@ -252,7 +261,7 @@ void fragment() {
 			Look crumbs = measured(MOSS, on.yx / 1.3, on_right.yx / 1.3, on_down.yx / 1.3, 2.2);
 			float height = crumbs.height + 0.5 * lump.y;
 			dirt *= ramp(-0.1, 0.25, height - 0.75 + dirt);
-			look.tone = mix(look.tone, vec3(0.115, 0.08, 0.051) * (0.55 + 0.9 * height), 0.96 * dirt);
+			look.tone = mix(look.tone, vec3(0.075, 0.051, 0.033) * (0.55 + 0.9 * height), 0.96 * dirt);
 			look.bump = mix(look.bump, crumbs.bump, dirt);
 			look.shade *= mix(1.0, crumbs.shade, dirt);
 		}
@@ -344,8 +353,10 @@ void fragment() {
 	} else if (stuff == BLACK) {
 		look = plain(vec3(0.018, 0.018, 0.019) * (1.0 + 0.8 * lump.x), 0.0, 0.62);
 	} else if (stuff == GRIP) {
-		float touched = ramp(0.0, 0.3, lump.x + 0.4 * fine.y);
-		look = plain(mix(vec3(0.6, 0.16, 0.018), vec3(0.33, 0.3, 0.27), touched * 0.7), 0.6 * touched, 0.46);
+		// Its colour is worn through to the metal where gloves take it, and what is left of it is grimy and chipped.
+		float touched = ramp(0.15, 0.3, lump.x + 0.5 * fine.y + 0.5 * (texture(chance, on / 0.11).x - 0.5));
+		vec3 paint = vec3(0.52, 0.14, 0.018) * (0.62 + 0.9 * ramp(-0.3, 0.3, fine.z + 0.5 * lump.y));
+		look = plain(mix(paint, vec3(0.17, 0.16, 0.15), touched * 0.85), 0.6 * touched, 0.5);
 	} else if (stuff == FLAG) {
 		look = plain(mix(vec3(0.09, 0.105, 0.12), vec3(0.42, 0.39, 0.33), step(0.5, fract(floor(at.x * 0.8) * 0.37 + own.y))) * (1.0 + 0.3 * lump.x), 0.0, 0.85);
 	} else if (stuff == PRINTED) {
@@ -358,7 +369,10 @@ void fragment() {
 		// Some were laid wider than others: the eye finds those, and not each of them.
 		float wide = ramp(0.3, 0.7, textureLod(chance, vec2(on.x * 0.03, floor(layer) * 0.137 + own.y), 3.0).z);
 		// It was laid of what was dug out here, and has the land's own brown in it: what came down from orbit is white and grey, what was made here is not.
-		look.tone = vec3(0.98, 0.84, 0.69) * grey * (0.95 + 0.12 * wide + 0.26 * (cell_chance(vec2(day, own.y * 17.0)) - 0.5) + 0.4 * broad.x + 0.25 * lump.y);
+		look.tone = vec3(0.98, 0.84, 0.69) * grey * (0.95 + 0.12 * wide + 0.26 * (cell_chance(vec2(day, own.y * 17.0)) - 0.5) + 0.4 * broad.x + 0.4 * lump.y);
+		// Shoulders and loads have gone along it for years: it is dark and greasy in patches there, and paler where something struck it.
+		look.tone *= 1.0 - 0.27 * ramp(-0.08, 0.24, lump.x + 0.5 * fine.y + 0.5 * broad.y - 0.35 * abs(over - 1.2) + 0.12);
+		look.tone *= 1.0 + 0.4 * ramp(0.3, 0.38, 0.5 * lump.w + 0.8 * fine.x - 0.05 * over);
 		if (abs(n.y) < 0.5) {
 			look.bump.y += (0.2 + 0.4 * wide) * in_ * seen;
 			float joint = smoothstep(0.22, 0.5, abs(in_)) * seen * (0.45 + 0.55 * wide);
@@ -393,15 +407,21 @@ void fragment() {
 		coat = mix(coat, coat * 0.5, 0.7 * hot);
 		coat = mix(coat, coat * 0.4, 0.85 * sooty);
 		look.metal = is_bare ? 0.85 : 0.1;
-		look.rough = is_bare ? 0.4 + 0.12 * lump.y : 0.6;
+		look.rough = is_bare ? 0.4 + 0.12 * lump.y : 0.74;
+		// Paint that has lain in the sun for ninety years is chalk: it has no gloss left to give the noon back with.
+		specular = is_bare ? 0.5 : 0.3;
 		if (is_bare) {
 			// Never painted: the heat has left its own colours.
 			coat *= mix(vec3(0.88, 0.94, 1.03), vec3(1.12, 0.98, 0.84), ramp(-0.25, 0.25, broad.y + 0.6 * lump.x));
 			coat *= 1.35;
 		}
 		if (stuff == MARK) {
-			float stays = ramp(-0.22, 0.02, 0.3 + 0.75 * lump.z + 0.6 * fine.y - 0.25 * hot);
-			coat = mix(coat, vec3(0.028, 0.03, 0.034), 0.9 * stays);
+			// Black is what is used now. Blue was the founders': weather has taken at it, or somebody has rolled grey over it, and it comes back where that has let go.
+			float whose = own.z > 0.9 ? 0.0 : own.z;
+			float stays = whose < 0.2 ? 0.9 * ramp(-0.22, 0.02, 0.3 + 0.75 * lump.z + 0.6 * fine.y - 0.25 * hot)
+					: whose < 0.45 ? 0.8 * ramp(-0.14, 0.12, 0.1 + 0.75 * lump.z + 0.7 * fine.y - 0.2 * hot)
+					: mix(0.6, 0.26, (whose - 0.5) / 0.35) + mix(0.32, 0.6, (whose - 0.5) / 0.35) * ramp(0.05, 0.1, 0.7 * lump.z + 0.6 * fine.y + 0.3 * broad.x);
+			coat = mix(coat, whose < 0.2 ? vec3(0.028, 0.03, 0.034) : vec3(0.026, 0.05, 0.095), stays);
 		}
 		// Where the paint has let go there is primer, and in that bare metal.
 		float flakes = ramp(0.36, 0.44, 0.45 * lump.w + 0.8 * fine.x + 0.6 * broad.z + 0.1 * edge + 0.08 * head + 0.12 * (1.0 - smoothstep(0.0, 0.06, seam)) * near) * (is_bare ? 0.0 : 1.0);
@@ -521,7 +541,8 @@ void fragment() {
 	if (stuff == SLAB) {
 		float low_ = broad.y * 1.7 + 0.75 * lump.x + 0.07 * fine.x - 0.12 * (look.height - 0.5);
 		// First it is only dark, then it is full, and last it stands over all but the highest.
-		float stands = low_ - 0.74 + 0.68 * damp;
+		// Out at the rim it has run off into the soil.
+		float stands = low_ - 0.74 + 0.68 * damp - 0.8 * ramp(0.55, 0.82, under_edge);
 		look.tone *= 1.0 - 0.12 * ramp(-0.2, 0.05, stands) * ramp(0.05, 0.3, damp);
 		look.rough = mix(look.rough, 0.42, ramp(-0.12, 0.05, stands) * ramp(0.05, 0.3, damp));
 		pool = ramp(0.0, 0.16, stands) * ramp(0.05, 0.3, damp) * ramp(0.9, 0.99, n.y);
@@ -542,6 +563,13 @@ void fragment() {
 			look.bump += raining * 0.3 * pool * (1.0 - ramp(9.0, 20.0, from_here)) * off / max(away, 0.02) * sin(46.0 * (away - 0.4 * age)) * (1.0 - smoothstep(0.0, 0.09, abs(away - 0.4 * age))) * (1.0 - age);
 		}
 	}
+
+#ifdef CRUMBLES
+	// Not before all has been read: a pixel that is gone tells its neighbours no slopes.
+	if (is_gone) {
+		discard;
+	}
+#endif
 
 	float bumps = 1.0 - ramp(18.0, 70.0, from_here);
 	vec3 leans = normalize(n + (u * look.bump.x + v * look.bump.y) * bumps);

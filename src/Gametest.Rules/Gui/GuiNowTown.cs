@@ -26,14 +26,25 @@ public static partial class GuiNow
         var (takes, wh) = FoundryOrder.Takes(ore, order.Delivered);
         return town.Order switch
         {
-            OrderIs.Free => InTown(GuiWords.TakeOrder, [GuiWords.Wanted(missing), GuiWords.For((long)missing * FoundryOrder.PriceWh)], GuiWords.OrderWhy(town.Now!.SiloOre)),
+            OrderIs.Free => OfFreeOrder(missing, town.Now!.SiloOre),
             OrderIs.Yours when takes > 0 => InTown(GuiWords.Deliver(takes), [GuiWords.For(wh), GuiWords.Wanted(missing)], GuiWords.DeliverWhy),
             OrderIs.Anothers when takes > 0 => InTown(GuiWords.Deliver(takes), [GuiWords.ToTheOrderOf(town.TakerPlace), GuiWords.CellsToThem(wh)], GuiWords.DeliverForWhy(town.TakerPlace)),
-            OrderIs.Yours => Card(string.Empty, GuiWords.YourOrder, [GuiWords.Wanted(missing)], GuiWords.YourOrderWhy(town.Now!.SiloOre)),
-            OrderIs.Filled => Card(string.Empty, GuiWords.OrderFilled, [], GuiWords.SellInstead),
-            _ => Card(string.Empty, GuiWords.AnotherHasOrder(town.TakerPlace), [GuiWords.Wanted(missing)], GuiWords.AnyoneDelivers),
+            OrderIs.Yours => StillSays(
+                Card(string.Empty, GuiWords.YourOrder, [GuiWords.Wanted(missing)], GuiWords.YourOrderWhy(town.Now!.SiloOre)), GuiWords.Wanted(missing), GuiWords.SiloIs(town.Now.SiloOre)),
+            OrderIs.Filled => StillSays(Card(string.Empty, GuiWords.OrderFilled, [], GuiWords.SellInstead), GuiWords.SellThere),
+            _ => StillSays(
+                Card(string.Empty, GuiWords.AnotherHasOrder(town.TakerPlace), [GuiWords.Wanted(missing)], GuiWords.AnyoneDelivers), GuiWords.Wanted(missing), GuiWords.FromAnyone),
         };
     }
+
+    private static Draft OfFreeOrder(int missing, long siloOre)
+    {
+        var card = InTown(GuiWords.TakeOrder, [GuiWords.Wanted(missing), GuiWords.For((long)missing * FoundryOrder.PriceWh)], GuiWords.OrderWhy(siloOre));
+        return siloOre > 0 ? card : StillSays(card, GuiWords.Wanted(missing), GuiWords.SiloIs(siloOre));
+    }
+
+    // What one who has read the words is still told: the state and the way are never learned, only how things work.
+    private static Draft StillSays(Draft card, params string[] facts) => new(card.Item with { Facts = facts }, card.Item);
 
     private static Draft OfCounter(TownHere town, OutpostNow now, int ore)
     {
@@ -86,7 +97,7 @@ public static partial class GuiNow
             sum.LastNoticed)
         : null;
 
-    // The first times there is each thing to do, and with Alt: whoever has found the way there three times knows it.
+    // For as long as it is the goal, however often it has been shown: a way is nothing that one learns.
     private static List<GuiItem> OfGoal(GuiState state, Screen screen)
     {
         if (state is not { BagOpen: false, KeysElsewhere: false, Goal: { } goal } || screen.Shown.Any(i => i.Kind is GuiKind.Card or GuiKind.Countdown))
@@ -95,9 +106,7 @@ public static partial class GuiNow
         }
 
         var title = GuiWords.GoalTitle(goal.What);
-        return screen.More || IsNew(title, screen.Learned)
-            ? [new GuiItem(GuiKind.Steps, GuiPlace.Left, string.Empty, title, [GuiWords.WhereAndHowFar(goal.Side, goal.Metres)], null, null) { Learns = title }]
-            : [];
+        return [new GuiItem(GuiKind.Steps, GuiPlace.Left, string.Empty, title, [GuiWords.WhereAndHowFar(goal.Side, goal.Metres)], null, null)];
     }
 
     // The hour, the zone, and what is owned: with Alt.

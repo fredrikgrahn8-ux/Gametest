@@ -98,6 +98,10 @@ class Canvas:
         """Raises it, as much as says how, 0 to 1."""
         self.h += np.asarray(how, np.float32) * height
 
+    def lift_at(self, k, how, height):
+        """The same for some of the points."""
+        self.h[k] += np.asarray(how, np.float32) * height
+
     def thread(self, d, s, pitch=0.0034, wide=0.00085, pale=0.30):
         """A row of stitches, or a pressed weld: d is how far beside the row, s how far along it."""
         if self.welded:

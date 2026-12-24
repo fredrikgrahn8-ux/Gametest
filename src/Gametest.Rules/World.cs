@@ -74,6 +74,6 @@ public sealed class World(Preset preset, Registry registry)
         var last = lastSeen.GetValueOrDefault(playerId) ?? new LastSeen(preset.PlaceFor(index));
         var place = last.Place;
         var number = index < byte.MaxValue ? (byte)(index + 1) : (byte)0;
-        return new JoinReply(registry.Partition.OwnerOf(place.XCm, place.ZCm), place, number, (byte)preset.HelmetFor(index), last.Suit, last.Body);
+        return new JoinReply(registry.Partition.OwnerOf(place.XCm, place.ZCm), place, number, (byte)preset.HelmetFor(index), last.Suit, last.Body, last.CalledAt);
     }
 }

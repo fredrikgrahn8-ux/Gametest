@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Tests.Comrades;
 
@@ -19,6 +20,8 @@ public class ComradeTests
     private bool otherWorks;
     private bool otherDowned;
     private bool otherAnswers = true;
+    private DistressState mine;
+    private DistressState others;
     private Func<double, double, bool> solid = (_, _) => false;
 
     // Sixty turns a second: the played one walks at a speed in a direction, the other as its window is told.
@@ -29,8 +32,8 @@ public class ComradeTests
         {
             nowMs = 1_000 + (long)Math.Round((((nowMs - 1_000) * 60 / 1_000.0) + 1) * 1_000 / 60.0);
             me = (me.X + (vx * Turn), me.Z + (vz * Turn));
-            asker.Look(new(me.X, me.Z, pace, 0, played, true, false, false), nowMs);
-            var seen = new ComradeSeen(other.X, other.Z, Pace.Still, carriedG, otherHasControls, true, otherWorks, otherDowned);
+            asker.Look(new(me.X, me.Z, pace, 0, played, true, false, mine != DistressState.Up, mine), nowMs);
+            var seen = new ComradeSeen(other.X, other.Z, Pace.Still, carriedG, otherHasControls, true, otherWorks, otherDowned, others);
             while (asker.TryNext(out var line))
             {
                 if (otherAnswers)
@@ -44,7 +47,7 @@ public class ComradeTests
             Move(step);
             while (comrade.TryNext(out var line))
             {
-                asker.Hear(line, new(me.X, me.Z, pace, 0, played, true, false, false), nowMs);
+                asker.Hear(line, new(me.X, me.Z, pace, 0, played, true, false, mine != DistressState.Up, mine), nowMs);
             }
 
             gaps.Add(Apart());
@@ -218,6 +221,61 @@ public class ComradeTests
         Walk(0, 0, 1);
         Assert.False(comrade.Comes);
         Assert.Equal("your comrade is down", asker.Words);
+    }
+
+    // The one who walks with another reads that it is down, that it has called and that it has woken, whichever of them falls;
+    // and does not walk after one who has woken far away.
+    [Fact]
+    public void WhoWalksWithOneWhoFallsReadsHowItIs()
+    {
+        other = (0, 5);
+        asker.Press(nowMs);
+        Walk(0, -5, 2);
+        (otherDowned, others) = (true, DistressState.Down);
+        Walk(0, 0, 1);
+        Assert.Equal("your comrade is down", asker.Words);
+        Walk(0, 0, 10);
+        others = DistressState.Called;
+        Walk(0, 0, 1);
+        Assert.Equal("your comrade is down, and has called for help", asker.Words);
+        Walk(0, 0, 20);
+        (otherDowned, others) = (false, DistressState.Up);
+        Walk(0, 0, 1);
+        Assert.Equal("your comrade has woken", asker.Words);
+        Assert.False(comrade.Comes);
+    }
+
+    [Fact]
+    public void WhoFollowsOneWhoFallsReadsItAndStaysWhenItWakesFarAway()
+    {
+        other = (0, 5);
+        asker.Press(nowMs);
+        Walk(0, -5, 2);
+        mine = DistressState.Down;
+        Walk(0, 0, 1);
+        Assert.Equal((true, "your comrade is down"), (comrade.Comes, comrade.Words));
+        mine = DistressState.Called;
+        Walk(0, 0, 20);
+        Assert.Equal("your comrade is down, and has called for help", comrade.Words);
+        var stood = other;
+        (me, mine) = ((-800, 800), DistressState.Up);
+        Walk(0, 0, 1);
+
+        Assert.False(comrade.Comes);
+        Assert.Equal("your comrade has woken", comrade.Words);
+        Walk(5, 0, 5);
+        Assert.InRange(Math.Abs(other.X - stood.X) + Math.Abs(other.Z - stood.Z), 0, 0.5);
+    }
+
+    [Fact]
+    public void WhoWalksAloneIsToldNothing()
+    {
+        other = (0, 5);
+        others = DistressState.Called;
+        Walk(0, -5, 1);
+        others = DistressState.Up;
+        Walk(0, -5, 1);
+        Assert.Equal(("", ""), (asker.Words, comrade.Words));
     }
 
     [Fact]

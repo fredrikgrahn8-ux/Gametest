@@ -22,7 +22,7 @@ public readonly record struct ExpectedBalance(string Account, string Asset, long
 /// <param name="To">A holder, a thing's account or a sink.</param>
 /// <param name="Amount">1 to 1 000 000 whole cells, each of a thing's cells one Wh; exactly 1 of a thing.</param>
 /// <param name="Reason">Up to 64 characters.</param>
-/// <param name="Asset">What moves: <see cref="LedgerAssets.Cells"/>, <see cref="LedgerAssets.Ore"/> or a thing; the ground takes and gives only things, and a thing's account only cells or ore.</param>
+/// <param name="Asset">What moves: <see cref="LedgerAssets.Cells"/>, <see cref="LedgerAssets.Ore"/> or a thing; the ground takes and gives only things, and a thing's account only cells or ore, but a backpack's things too.</param>
 public sealed record Transfer(string Key, string From, string To, long Amount, string Reason, string Asset = LedgerAssets.Cells)
 {
     /// <summary>The longest key.</summary>
@@ -36,6 +36,12 @@ public sealed record Transfer(string Key, string From, string To, long Amount, s
 
     /// <summary>The most legs one key may move, the first included.</summary>
     public const int MaxLegs = 4;
+
+    /// <summary>
+    /// The most legs, the first included, when every one moves a backpack or what goes in or out of one: more things than a
+    /// backpack holds of the smallest there is, so that a fall is one booking whatever was carried.
+    /// </summary>
+    public const int MaxBackpackLegs = 64;
 
     /// <summary>What else moves under the key, after the first; none for a plain transfer. None of it comes from a source.</summary>
     public IReadOnlyList<TransferLeg> And { get; init; } = [];
@@ -99,7 +105,7 @@ public sealed record Transfer(string Key, string From, string To, long Amount, s
     public static BookOutcome Check(Transfer t)
     {
         ArgumentNullException.ThrowIfNull(t);
-        if (!ValidKey(t.Key) || t.Reason is null || t.Reason.Length > MaxReasonLength || t.And is null || t.And.Count >= MaxLegs)
+        if (!ValidKey(t.Key) || t.Reason is null || t.Reason.Length > MaxReasonLength || t.And is null || t.And.Count >= MostLegs(t))
         {
             return BookOutcome.Invalid;
         }
@@ -115,6 +121,13 @@ public sealed record Transfer(string Key, string From, string To, long Amount, s
 
         return t.Expects is not null && t.Expects.All(CanHold) ? BookOutcome.Booked : BookOutcome.Invalid;
     }
+
+    private static int MostLegs(Transfer t) => t.Legs.All(IsOfABackpack) ? MaxBackpackLegs : MaxLegs;
+
+    private static bool IsOfABackpack(TransferLeg leg) =>
+        LedgerAssets.BackpackOwner(leg.Asset) != 0
+        || (LedgerAccount.TryParse(leg.From, out var from) && from.IsBackpack)
+        || (LedgerAccount.TryParse(leg.To, out var to) && to.IsBackpack);
 
     private static bool CanHold(ExpectedBalance e) =>
         LedgerAssets.IsValid(e.Asset) && LedgerAccount.TryParse(e.Account, out var account) && LedgerNames.IsNamed(account) && account.Takes(e.Asset);
@@ -133,8 +146,18 @@ public sealed record Transfer(string Key, string From, string To, long Amount, s
         }
 
         var oneWay = from != to && from.Kind != AccountKind.Sink && to.Kind != AccountKind.Source && (first || from.Kind != AccountKind.Source);
-        return oneWay && from.Takes(leg.Asset) && to.Takes(leg.Asset) ? BookOutcome.Booked : BookOutcome.Invalid;
+        return oneWay && from.Takes(leg.Asset) && to.Takes(leg.Asset) && GoesHome(leg.Asset, from, to) ? BookOutcome.Booked : BookOutcome.Invalid;
     }
+
+    // A backpack goes from the starting kit to its owner or to the ground, and between those two: never to another, nor sold.
+    private static bool GoesHome(string asset, LedgerAccount from, LedgerAccount to)
+    {
+        var owner = LedgerAssets.BackpackOwner(asset);
+        return owner == 0 || (IsHome(from, owner) || from.Kind == AccountKind.Source) && IsHome(to, owner);
+    }
+
+    private static bool IsHome(LedgerAccount account, int owner) =>
+        account.Kind == AccountKind.Ground || account.ToString() == LedgerAccount.Player(owner);
 
     private static bool ValidKey(string? key) =>
         key is { Length: >= 1 and <= MaxKeyLength }

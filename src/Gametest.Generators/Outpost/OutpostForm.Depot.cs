@@ -16,6 +16,9 @@ public sealed partial class OutpostForm
     /// <summary>The one that stands open, for whoever is about to go.</summary>
     private const int OpenLocker = 5;
 
+    // The one whose door still has the founders' sign, under a coat that somebody gave it.
+    private const int MarkedLocker = 3;
+
     // The wing over the lockers: from how high at the front to how high at its eaves, how far out that is, and how deep it is folded.
     private const float WingFrom = 5.6f;
     private const float WingTo = 3.34f;
@@ -493,6 +496,12 @@ public sealed partial class OutpostForm
             s.Frames(V(0.12f, 1.24f, 0.008f), V(wide - 0.12f, high - 0.16f, 0.026f), 0.08f, 0.03f, OutpostStuff.Hull, coat);
         }
 
+        if (number == MarkedLocker)
+        {
+            const float unit = 0.052f;
+            Strokes(s, CompanySign, V((wide - (CompanySignWide * unit)) / 2, 1.36f, 0.0135f), unit, Left.Under, coat);
+        }
+
         // Its number as strokes: a long one is five.
         var count = (number % 20) + 1;
         var plate = isTall ? high - 0.32f : high - 0.2f;
@@ -506,8 +515,8 @@ public sealed partial class OutpostForm
         s.Tube([V(0.22f, grip, 0.01f), V(0.22f, grip, 0.07f), V(wide - 0.18f, grip, 0.07f), V(wide - 0.18f, grip, 0.01f)], 0.014f, OutpostStuff.Grip, 8);
         foreach (var y in isTall ? new[] { 0.3f, 1.01f, high - 0.3f } : [high / 2])
         {
-            s.Box(V(wide - 0.07f, y - 0.04f, 0.0f), V(wide + 0.02f, y + 0.04f, 0.035f), OutpostStuff.Steel, 0.01f, 0);
-            s.Rod(V(0.0f, y - 0.07f, 0.01f), V(0.0f, y + 0.07f, 0.01f), 0.017f, OutpostStuff.Steel, 8);
+            s.Box(V(wide - 0.07f, y - 0.04f, 0.0f), V(wide + 0.02f, y + 0.04f, 0.035f), OutpostStuff.Hull, 0.01f, 0, 0.9f);
+            s.Rod(V(0.0f, y - 0.07f, 0.01f), V(0.0f, y + 0.07f, 0.01f), 0.017f, OutpostStuff.Zinc, 8);
         }
     }
 

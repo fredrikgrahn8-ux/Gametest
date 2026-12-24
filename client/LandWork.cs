@@ -20,7 +20,7 @@ namespace Gametest.Client;
 /// <param name="Scars">Craters, glass, beds and veins, as the bytes of a texture.</param>
 /// <param name="Wrecks">What people have left on it.</param>
 internal sealed record LandWork(
-    LandGround Ground, byte[] Slopes, HighlandShade Hills, LandBeyond Beyond, LandStead Stead, byte[] Marks, byte[] Traces, LandGrowth Growth, Mesh Banks, (Mesh Mesh, byte[] Colours) Debris, byte[] Soot, LandFeet Feet, ((double X, double Z) Middle, byte[] Marks)? Place, byte[] Scars, IReadOnlyList<LandWreck> Wrecks)
+    LandGround Ground, byte[] Slopes, HighlandShade Hills, LandBeyond Beyond, LandStead Stead, byte[] Marks, byte[] Traces, LandGrowth Growth, Mesh Banks, (Mesh Mesh, byte[] Colours) Debris, byte[] Soot, Gametest.Generators.LandFeet Feet, ((double X, double Z) Middle, byte[] Marks)? Place, byte[] Scars, IReadOnlyList<LandWreck> Wrecks)
 {
     /// <summary>The outpost's form on this ground, on its way: the land does not wait for it. Null where there is no outpost.</summary>
     public Task<OutpostWork>? Outpost { get; init; }
@@ -53,7 +53,7 @@ internal sealed record LandWork(
         var cover = new HighlandCover(ground, chance, happened, knollsRise: true);
         return new LandWork(
             ground, ground.Slopes(), ground.Hills(), beyond, stead, marks.Result.Bytes(), traces.Result, new LandGrowth(ground, cover, chance, Seed, places, scars),
-            HighlandBanks.Build(stead, chance, HighlandYard.Match), HighlandDebris.Build(stead, Seed, HighlandYard.Match), soot.Result, new LandFeet(ground, cover, chance, places), placeMarks.Result is { } bytes ? (placed!.Middle, bytes) : null, scarred.Result, [.. LandWrecks.Far(beyond.Height), .. LandWrecks.Near(ground, scars, places)])
+            HighlandBanks.Build(stead, chance, HighlandYard.Match), HighlandDebris.Build(stead, Seed, HighlandYard.Match), soot.Result, new Gametest.Generators.LandFeet(ground, cover, chance, places), placeMarks.Result is { } bytes ? (placed!.Middle, bytes) : null, scarred.Result, [.. LandWrecks.Far(beyond.Height), .. LandWrecks.Near(ground, scars, places)])
         {
             Outpost = town,
         };

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Gametest.Logic.Outposts;
 
 namespace Gametest.Logic.Ledger;
 
@@ -54,6 +55,12 @@ public static class LedgerAssets
     /// <param name="asset">The asset text.</param>
     /// <returns>True for a thing.</returns>
     public static bool IsThing(string? asset) => HasId(asset, CratePrefix);
+
+    /// <summary>The player whose backpack an asset is (<see cref="Backpacks"/>); 0 for any other asset.</summary>
+    /// <param name="asset">The asset text.</param>
+    /// <returns>The player, or 0.</returns>
+    public static int BackpackOwner(string? asset) =>
+        IsThing(asset) ? Backpacks.OwnerOf(int.Parse(asset!.AsSpan(CratePrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture)) : 0;
 
     private static bool HasId(string? asset, string prefix)
     {

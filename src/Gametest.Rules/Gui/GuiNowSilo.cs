@@ -194,6 +194,12 @@ public static partial class GuiNow
             return [];
         }
 
+        // Beside the way home the lock's steps would say something else than the card, unless a comrade is at them.
+        if (!screen.More && !silo.Working && state.Goal is not null && IsLifted(silo) && !IsComrades(silo))
+        {
+            return [];
+        }
+
         // One lesson at a time, and in the window with the keys. At the lift there is no longer anything to do at once,
         // and the card says that it takes both.
         var why = GuiWords.StepsWhy(silo.Job);
@@ -205,13 +211,14 @@ public static partial class GuiNow
 
         var lines = silo.Steps.Select((_, i) => Line(GuiWords.StepShort(silo.Job, i), MarkOf(silo, party, i)) with { Progress = Has(party.DoneSteps, i) ? 1 : null }).ToList();
         lines[0] = atOnce ? lines[0] with { Why = why, Learns = why } : lines[0];
-        if (screen.More && KDoes(state, silo))
-        {
-            string[] price = silo is { ByItself: false, BegunByOther: true } ? [GuiWords.StartsOver] : [];
-            lines.Add(Line(silo.ByItself ? GuiWords.StopByItself : GuiWords.AllByItself, price) with { Key = "K" });
-        }
+        return screen.More && KDoes(state, silo) ? [.. lines, OfK(silo)] : lines;
+    }
 
-        return lines;
+    // It begins a step that somebody else has begun from its beginning, as E does.
+    private static GuiItem OfK(SiloHere silo)
+    {
+        string[] price = silo is { ByItself: false, BegunByOther: true } ? [GuiWords.StartsOver] : [];
+        return Line(silo.ByItself ? GuiWords.StopByItself : GuiWords.AllByItself, price) with { Key = "K" };
     }
 
     // It always stops a run. It begins none at the lift, at a comrade's step, from too far away or while the player works

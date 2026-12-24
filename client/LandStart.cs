@@ -13,6 +13,9 @@ namespace Gametest.Client;
 /// ones and minutes for all of them one after another; the picture stands still if it is not done when the thing is to be drawn. The engine does it beside the frames for what is in the scene and is not drawn yet. So all of the
 /// highland is put there with a camera that sees nothing of it; when the processor has come to rest it is drawn, a part at a time; and when the frames go as they should the screen is taken away.
 /// <para>
+/// A window that is minimised is drawn no frames, and none are counted: the screen then goes after <see cref="StartSteps.MostSeconds"/>, and the picture can stand still for some seconds when the window is taken up again.
+/// </para>
+/// <para>
 /// The shaders' own text comes before that, all that there is of it: who asks for a thing whose shader is not read through must wait for it, and behind everything else that is under way.
 /// </para>
 /// </summary>
@@ -25,11 +28,10 @@ internal sealed partial class LandStart : Node
     private const string Materials = "res://materials/";
     private static readonly string[] OfTheBenches = ["bench_ground", "surface", "worn_wood", "highland_cliff", "highland_grass", "highland_gravel", "highland_ground", "highland_rock", "highland_water"];
 
-    // What the last start on this machine had made ready when it was over, and what it had gone on without.
+    // What the last start on this machine noted (StartNote).
     private const string Kept = "user://start.cfg";
-    private const string Section = "ready";
-    private const string Key = "all";
-    private const string Without = "without";
+    private const string Section = "start";
+    private const string Key = "note";
 
     private readonly LandView land = null!;
     private readonly Camera3D camera = null!;
@@ -46,6 +48,7 @@ internal sealed partial class LandStart : Node
     private readonly StartSteps steps = new();
     private int drawn;
     private string all = "";
+    private LandLook madeFor;
     private bool isOver;
     private bool isStruck;
 
@@ -68,6 +71,9 @@ internal sealed partial class LandStart : Node
     /// <summary>Done when what is to be drawn can be made: before that it would only be waited for.</summary>
     public Task IsRead => read.Task;
 
+    /// <summary>Whether the ground is to have the highland's surfaces from the first, when it is made now.</summary>
+    public bool IsDressed => steps.IsDressed;
+
     public override void _Ready()
     {
         // Not even the look before: that would be so much more to make ready, for nobody.
@@ -89,7 +95,7 @@ internal sealed partial class LandStart : Node
     /// <summary>Whether the screen is gone and the picture moves: what is written on it can be read from now on.</summary>
     public bool IsSeen => steps.IsSeen;
 
-    /// <summary>Somebody has struck the player, or the player is down: the screen goes in this frame, and what there is of the highland is what is seen. The rest comes while one looks.</summary>
+    /// <summary>Somebody has struck the player, or the player is down: the screen goes in this frame, and what is written of the hit is seen. Then what there is of the highland, and the rest comes while one looks.</summary>
     public void Strike() => isStruck = true;
 
     /// <summary>The screen goes now, whatever there is behind it: something else is to be read.</summary>
@@ -102,7 +108,6 @@ internal sealed partial class LandStart : Node
 
         isOver = true;
         steps.Leave(clock.Elapsed.TotalSeconds);
-        read.TrySetResult();
         land.Uncover();
         GetViewport().Disable3D = false;
         camera.CullMask = seenBefore;
@@ -117,7 +122,9 @@ internal sealed partial class LandStart : Node
 
         materials.Clear();
         shaders.Clear();
-        screen.Go();
+        screen.Go(fades: true);
+        // Last, for whoever waits goes on at once, and is to find that nothing is covered any more.
+        read.TrySetResult();
     }
 
     public override void _Process(double delta)
@@ -133,14 +140,14 @@ internal sealed partial class LandStart : Node
             Read();
         }
 
-        if (land.Look == LandLook.Old)
+        if (land.Look == LandLook.Old && !isStruck)
         {
             GD.Print("match: the highland is not waited for any longer");
             GiveUp();
             return;
         }
 
-        if (land.IsShown)
+        if (land.IsShown && !isStruck)
         {
             GetViewport().Disable3D = false;
         }
@@ -194,13 +201,19 @@ internal sealed partial class LandStart : Node
                 GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: the highland is seen after {now:0.0} s"));
                 GiveUp();
                 break;
+            case StartTurn.ShowsHit:
+                // The first time that the picture is drawn may take seconds, and until then the screen would be what is seen.
+                GD.Print("match: the screen goes, for the player is struck");
+                GetViewport().Disable3D = true;
+                screen.Go(fades: false);
+                break;
             case StartTurn.GivesUp:
                 if (steps.GaveUp.Count > 0 && !isStruck)
                 {
                     Keep();
                 }
 
-                GD.Print(isStruck ? "match: the screen goes, for the player is struck" : "match: the highland is not waited for any longer");
+                GD.Print(isStruck ? "match: the hit is seen, and now the picture" : "match: the highland is not waited for any longer");
                 GiveUp();
                 break;
         }
@@ -222,11 +235,9 @@ internal sealed partial class LandStart : Node
             {
                 // The ground's own text is put together of several.
                 _ = land.Dress.GetRid();
-                all = All();
+                (all, madeFor) = (All(), land.Look);
                 using var file = new ConfigFile();
-                var isKnown = file.Load(Kept) == Error.Ok && file.GetValue(Section, Key, "").AsString() == all;
-                var without = isKnown ? file.GetValue(Section, Without, "").AsString() : "";
-                steps.Remember(isKnown, [.. Enum.GetValues<StartStep>().Where(s => without.Split(' ').Contains($"{s}"))]);
+                steps.Remember(file.Load(Kept) == Error.Ok ? StartNote.Read(file.GetValue(Section, Key, "").AsString()) : null, all);
             }
         }
         catch (Exception e)
@@ -239,16 +250,21 @@ internal sealed partial class LandStart : Node
     /// <summary>All that the shaders say and who draws with them, as one short word: when it is the same as the last time, what the driver made of them then is still what it needs.</summary>
     private string All()
     {
-        var parts = ResourceLoader.ListDirectory(Materials).Where(f => f.EndsWith(".gdshaderinc", StringComparison.Ordinal)).Order(StringComparer.Ordinal).Select(f => GD.Load<ShaderInclude>(Materials + f).Code);
+        var parts = ResourceLoader.ListDirectory(Materials).Where(f => f.EndsWith(".gdshaderinc", StringComparison.Ordinal)).Order(StringComparer.Ordinal).Select(f => LandSurface.TextOf(Materials + f));
         var text = string.Join('\n', shaders.Append(land.Dress).Select(s => s.Code).Concat(parts).Append(Maker()).Append($"{land.Look}"));
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
     }
 
     private void Keep()
     {
+        if (land.Look != madeFor)
+        {
+            // Somebody chose another look behind the screen: what was read is not what was drawn.
+            return;
+        }
+
         using var file = new ConfigFile();
-        file.SetValue(Section, Key, all);
-        file.SetValue(Section, Without, string.Join(' ', steps.GaveUp));
+        file.SetValue(Section, Key, steps.Note(all).Text);
         if (file.Save(Kept) != Error.Ok)
         {
             GD.Print($"match: what was made ready could not be noted in {Kept}");

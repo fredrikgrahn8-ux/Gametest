@@ -31,7 +31,7 @@ void vertex() {
 	own = UV2.x;
 	float size = mix(0.016, 0.042, own * own) * (0.45 + 0.75 * age);
 	float drawn = max(size, 1.2 * pixel * away);
-	vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), CAMERA_POSITION_WORLD - foot));
+	vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), CAMERA_POSITION_WORLD - foot) + vec3(1e-5, 0.0, 0.0));
 	on = vec2(UV.x * 2.0 - 1.0, UV.y);
 	seen = step(fract(VERTEX.x * 37.0 + VERTEX.z * 91.0), raining) * (1.0 - age) * size / drawn * (1.0 - smoothstep(3.5, 6.0, away));
 	VERTEX = (VIEW_MATRIX * vec4(foot + side * on.x * drawn + vec3(0.0, on.y * drawn, 0.0), 1.0)).xyz;
@@ -41,6 +41,6 @@ void fragment() {
 	// A crown seen from the side: a thin bowl that is thrown up and out, in drops at its brim.
 	float out_there = length(on);
 	float bowl = (1.0 - smoothstep(0.0, 0.2, abs(out_there - 0.72))) * smoothstep(0.0, 0.25, abs(on.x));
-	float drops = 0.45 + 0.55 * sin(atan(on.y, on.x) * 15.0 + own * 40.0);
+	float drops = 0.45 + 0.55 * sin(atan(on.y + 1e-5, on.x) * 15.0 + own * 40.0);
 	ALBEDO = light_in * seen * 1.2 * max(bowl * drops, 0.6 * (1.0 - smoothstep(0.0, 0.22, length(on * vec2(1.0, 2.2)))) * (1.0 - age));
 }

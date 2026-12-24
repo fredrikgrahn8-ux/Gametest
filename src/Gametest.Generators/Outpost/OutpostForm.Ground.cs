@@ -9,6 +9,10 @@ public sealed partial class OutpostForm
     private const float PadSunk = 0.16f;
     private const float PadRounds = 0.5f;
 
+    // Half-way out from its middle a heap on the rim is still so much of its height.
+    private const float LumpHalf = 0.55f;
+    private const float LumpSide = 0.72f;
+
     // How far apart the pad's points are, on each level.
     private static readonly float[] PadCells = [0.4f, 0.8f, 1.6f];
 
@@ -35,6 +39,7 @@ public sealed partial class OutpostForm
     private void Yard() => Piece("yard", s =>
     {
         Pad(s);
+        Rims(s);
         SoftPlaces(s);
         Hoses(s);
         Terraces(s);
@@ -93,11 +98,82 @@ public sealed partial class OutpostForm
                 var within = WithinPad(x, z);
                 const float near = 0.3f;
                 var normal = Vector3.Normalize(V(s.GroundAt(x - near, z) - s.GroundAt(x + near, z), 2 * near, s.GroundAt(x, z - near) - s.GroundAt(x, z + near)));
-                var share = Math.Clamp(within / PadRounds, -1, 1);
-                known = 1 + s.Point(V(x, s.GroundAt(x, z) + (share > 0 ? float.Lerp(-0.02f, PadOver, MathF.Sqrt(share)) : (share * PadSunk) - 0.02f), z), normal, Vector3.UnitX, new Vector2(x, z), OutpostStuff.Slab, 0.5f, 1 - Math.Clamp(within / 1.6f, 0, 1));
+                known = 1 + s.Point(V(x, s.GroundAt(x, z) + PadTop(within), z), normal, Vector3.UnitX, new Vector2(x, z), OutpostStuff.Slab, 0.5f, 1 - Math.Clamp(within / 1.6f, 0, 1));
             }
 
             return known - 1;
+        }
+    }
+
+    /// <summary>How far over the ground the pad's top is, so far within its edge.</summary>
+    private static float PadTop(float within)
+    {
+        var share = Math.Clamp(within / PadRounds, -1, 1);
+        return share > 0 ? float.Lerp(-0.02f, PadOver, MathF.Sqrt(share)) : (share * PadSunk) - 0.02f;
+    }
+
+    /// <summary>What has come in over the pad's rim since it was poured, where no feet go: low heaps of soil, and stones and broken bits of its own edge in them. Without that it ends like something cut out and laid down.</summary>
+    private static void Rims(OutpostShell s)
+    {
+        const float cell = 0.55f;
+        for (var i = 0; i < 119 * 91 && s.Level < 2; i++)
+        {
+            var on = new Vector2(-20.8f + (cell * ((i % 119) + By(0))), -31.2f + (cell * ((i / 119) + By(1))));
+            var within = WithinPad(on.X, on.Y);
+            if (Math.Abs(within) > 0.3f)
+            {
+                continue;
+            }
+
+            // What has come in lies on what was poured, just within its rim.
+            var inward = Vector2.Normalize(new(WithinPad(on.X + 0.1f, on.Y) - WithinPad(on.X - 0.1f, on.Y), WithinPad(on.X, on.Y + 0.1f) - WithinPad(on.X, on.Y - 0.1f)));
+            on += inward * (0.12f + (0.25f * By(2)) - within);
+            if (OutpostHappened.Feet(on.X, on.Y) < 0.65 || !OutpostPlan.HasRoom(100 * on.X, 100 * on.Y, 50))
+            {
+                continue;
+            }
+
+            // One that lies all under what was poured is seen by nobody.
+            var (wide, high) = (0.12f + (0.24f * By(3)), 0.015f + (0.02f * By(4)));
+            within = WithinPad(on.X, on.Y);
+            if (high > PadTop(within) || LumpSide * high > PadTop(within - (LumpHalf * wide)))
+            {
+                Lump(s, on, wide, high, true, i);
+            }
+
+            for (var k = 0; k < (int)(3.2f * By(4)) && s.IsFine; k++)
+            {
+                var beside = on + (0.5f * new Vector2(By(5 + k) - 0.5f, By(8 + k) - 0.5f));
+                var size = 0.018f + (0.08f * MathF.Pow(By(11 + k), 4));
+                Lump(s, beside, size, 0.015f + (0.5f * size), false, i + (7 * k));
+            }
+
+            float By(int row) => (float)HighlandStone.Chance((i * 16) + row, 7_901);
+        }
+    }
+
+    /// <summary>One of them, soil or a bit of what was poured: low, out of true, and with its foot in the ground.</summary>
+    private static void Lump(OutpostShell s, Vector2 at, float wide, float high, bool isSoil, int number)
+    {
+        var (sides, rim) = isSoil ? (9, 0.84f) : (5, 0f);
+        var turn = (float)HighlandStone.Chance(number, 7_903);
+        var top = s.Point(V(at.X, s.GroundAt(at.X, at.Y) + high, at.Y), Vector3.UnitY, Vector3.UnitX, at, OutpostStuff.Slab, 0.5f, rim);
+        foreach (var (share, up) in new[] { (LumpHalf, LumpSide), (1f, -0.5f) })
+        {
+            for (var k = 0; k < sides; k++)
+            {
+                var (sin, cos) = MathF.SinCos(MathF.Tau * (k + turn) / sides);
+                var far = wide * share * (0.7f + (0.5f * (float)HighlandStone.Chance((number * 16) + k, 7_907)));
+                var on = at + (far * new Vector2(cos, sin));
+                s.Point(V(on.X, s.GroundAt(on.X, on.Y) + (up * high), on.Y), Vector3.Normalize(V(cos * high, 1.6f * wide, sin * high)), Vector3.UnitX, on, OutpostStuff.Slab, 0.5f, rim);
+            }
+        }
+
+        for (var k = 0; k < sides; k++)
+        {
+            var (a, b) = (top + 1 + k, top + 1 + ((k + 1) % sides));
+            s.Three(top, b, a);
+            s.Four(a, b, b + sides, a + sides, false);
         }
     }
 

@@ -133,7 +133,11 @@ public sealed partial class OutpostForm
     private static void GateSign(OutpostShell s)
     {
         var toYard = new Matrix4x4(0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1) * s.Frame;
-        OutpostKit.In(s, Matrix4x4.CreateTranslation(-23.95f, 6.75f, 0.4f) * toYard, () => Sign(s, Says.Out, new(2.9f, 2.4f)));
+        OutpostKit.In(s, Matrix4x4.CreateTranslation(-23.95f, 6.75f, 0.4f) * toYard, () =>
+        {
+            Sign(s, Says.Out, new(2.9f, 2.4f));
+            OutpostKit.In(s, Matrix4x4.CreateRotationY(MathF.PI) * s.Frame, () => GateSignBack(s));
+        });
         foreach (var z in new[] { -24.8f, -23.1f })
         {
             s.Rod(V(-0.33f, 5.2f, z), V(-0.33f, 7.6f, z), 0.045f, OutpostStuff.Steel, 10);
@@ -153,6 +157,49 @@ public sealed partial class OutpostForm
         }
 
         static Vector3 On(Vector2 p) => V(p.X, p.Y, 0.449f);
+    }
+
+    /// <summary>
+    /// The back of the gate's sign, which one sees when one comes home: the plate was a lid on a ship of the company's, and has its name still, thinly rolled over. What holds it is bolted through. It was warmed once against ice; what that costs is counted in cells now, and somebody has taken the rest of the cable.
+    /// </summary>
+    /// <param name="s">The gate's shell, in the frame of the sign's back: its middle, seen from +z.</param>
+    private static void GateSignBack(OutpostShell s)
+    {
+        if (s.Level > 1)
+        {
+            return;
+        }
+
+        const float grey = 0.5f;
+        const float high = 0.28f;
+        const float post = 0.85f;
+        s.Rounded(V(-1.38f, 0.12f, 0.03f), V(1.36f, 0.62f, 0.034f), 0.02f, OutpostStuff.Hull, 0, grey);
+        CompanyWord(s, V(-CompanyWordLong(high) / 2, 0.24f, 0.0365f), high, Left.Under, grey);
+        // A lip all round, as every lid has, and an upright at each end.
+        s.Frames(V(-1.45f, -1.2f, 0.03f), V(1.45f, 1.2f, 0.075f), 0.09f, 0.05f, OutpostStuff.Hull, 0.3f);
+        foreach (var x in new[] { -1.2f, 0f, 1.2f })
+        {
+            s.Box(V(x - 0.025f, -1.14f, 0.028f), V(x + 0.025f, x == 0 ? 0.06f : 1.14f, 0.07f), OutpostStuff.Hull, 0.005f, 1, 0.3f);
+        }
+
+        foreach (var x in new[] { -post, post })
+        {
+            foreach (var y in new[] { -0.72f, 0.72f })
+            {
+                s.Box(V(x - 0.13f, y - 0.07f, 0.078f), V(x + 0.13f, y + 0.07f, 0.128f), OutpostStuff.Zinc, 0.012f, 0);
+                foreach (var side in s.IsFine ? new[] { -0.095f, 0.095f } : [])
+                {
+                    s.Rod(V(x + side, y, 0.12f), V(x + side, y, 0.15f), 0.018f, OutpostStuff.Steel, 6);
+                }
+            }
+        }
+
+        // What warmed it: a flat loop glued on, a case, and a cable that ends where it was cut.
+        s.Tube([V(-0.2f, -0.5f, 0.036f), V(-0.62f, -0.5f, 0.036f), V(-0.62f, -0.3f, 0.036f), V(0.66f, -0.3f, 0.036f), V(0.66f, -0.1f, 0.036f), V(-0.62f, -0.1f, 0.036f)], 0.012f, OutpostStuff.Black, 5, true);
+        OutpostKit.Case(s, V(-0.24f, -0.62f, 0.03f), V(0.14f, -0.36f, 0.14f), 0.62f);
+        s.Tube([V(0.06f, -0.6f, 0.09f), V(0.07f, -0.95f, 0.12f), V(0.12f, -1.42f, 0.14f), V(0.21f, -1.74f, 0.17f)], 0.017f, OutpostStuff.Black, 7, true);
+        s.Rod(V(0.21f, -1.74f, 0.17f), V(0.226f, -1.79f, 0.176f), 0.008f, OutpostStuff.Bright, 5);
+        OutpostKit.Patch(s, V(-1.1f, -1.05f, 0.03f), V(-0.55f, -0.8f, 0.03f), 0.62f, 0.02f);
     }
 
     /// <summary>The bank's: the cell on the pipe, over the roofs; and over the mouth one such itself, out of the first string, that gave all it had and was set up here.</summary>

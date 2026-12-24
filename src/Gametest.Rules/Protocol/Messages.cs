@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 39;
+    public const int Version = 40;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -63,6 +63,11 @@ public readonly record struct State(
 [UnionTag(typeof(LetInSoon), 35)]
 [UnionTag(typeof(Heard), 36)]
 [UnionTag(typeof(OrderNow), 37)]
+[UnionTag(typeof(CallForHelp), 38)]
+[UnionTag(typeof(EmptyBackpack), 39)]
+[UnionTag(typeof(DistressNow), 40)]
+[UnionTag(typeof(BackpackNear), 41)]
+[UnionTag(typeof(Emptied), 42)]
 public interface IMessage
 {
 }
@@ -173,7 +178,7 @@ public sealed record Welcome(
 /// it does not); <paramref name="WorkJob"/> the job the step is of (a <c>Gametest.Logic.Work.JobKind</c> as a byte: 0 the
 /// breaching, 1 the lock's repair); and <paramref name="Hands"/> what it has in the hands (a
 /// <c>Gametest.Logic.Things.HandsHold</c> as a byte: 0 not told, 1 nothing, 2 the carbine, 3 the cutting torch, 4 the
-/// breaching tool, 5 a load). Between the servers all four are always told.
+/// breaching tool, 5 a load, 6 the distress signal, of one who lies there and has called for help). Between the servers all four are always told.
 /// </para>
 /// <para>
 /// <paramref name="Strolls"/> (Key 23) is whether this other goes at the calm, upright walk when it goes as slowly as a creep:

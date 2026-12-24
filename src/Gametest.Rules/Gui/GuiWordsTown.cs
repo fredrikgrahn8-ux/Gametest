@@ -78,6 +78,9 @@ public static partial class GuiWords
         ? $"Open the silo {ToTheSilo}, and carry the ore here."
         : $"The silo {ToTheSilo} has been emptied.";
 
+    /// <summary>The same for one who has read it: where the silo is, or that nothing is left there.</summary>
+    public static string SiloIs(long siloOre) => siloOre > 0 ? "silo " + ToTheSilo : "the silo is emptied";
+
     /// <summary>"Deliver 100 ore".</summary>
     public static string Deliver(int ore) => Text($"Deliver {ore} ore");
 
@@ -90,6 +93,9 @@ public static partial class GuiWords
     /// <summary>What a delivery to it is, which anybody may make.</summary>
     public const string AnyoneDelivers = "Anyone can deliver ore to it here.";
 
+    /// <summary>The same for one who has read it.</summary>
+    public const string FromAnyone = "from anyone";
+
     /// <summary>"to Player 2's order".</summary>
     public static string ToTheOrderOf(byte place) => place == 0 ? "to another's order" : Text($"to Player {place}'s order");
 
@@ -101,6 +107,9 @@ public static partial class GuiWords
 
     /// <summary>What is left when the order is filled.</summary>
     public const string SellInstead = "Your ore can be sold at the counter.";
+
+    /// <summary>The same for one who has read it.</summary>
+    public const string SellThere = "sell ore at the counter";
 
     /// <summary>What to do with the ore that she cannot pay for.</summary>
     public const string BoardTakesIt = "the board takes your ore";

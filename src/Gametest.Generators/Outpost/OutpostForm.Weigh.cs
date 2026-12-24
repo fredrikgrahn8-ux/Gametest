@@ -94,7 +94,7 @@ public sealed partial class OutpostForm
             {
                 var (a, b) = (Section[k], Section[k + 1]);
                 var middle = (a + b) / 2;
-                s.Beam(V(x, a.Y, a.X), V(x, b.Y, b.X), 0.2f, 0.07f, OutpostStuff.Hull, 0.012f, Vector3.Normalize(V(0, middle.Y - 3, middle.X - 4.2f)));
+                s.Beam(V(x, a.Y, a.X), V(x, b.Y, b.X), 0.2f, 0.07f, OutpostStuff.Hull, 0.012f, Vector3.Normalize(V(0, middle.Y - 3, middle.X - 4.2f)), LanderPaint);
             }
         }
     }
@@ -248,6 +248,7 @@ public sealed partial class OutpostForm
             }
         }
 
+        LanderName(s);
         ShoulderParts(s);
         foreach (var x in new[] { -1.0f, 6.6f })
         {
@@ -432,6 +433,10 @@ public sealed partial class OutpostForm
         s.Lathed([V(x, foot - 0.5f, PostsAt), V(x, foot + 0.07f, PostsAt), V(x, foot + 0.12f, PostsAt)], [0.64f, 0.64f, 0.5f], OutpostStuff.Printed, 24);
         OutpostKit.Feed(s, [root + V(side * 0.1f, -0.2f, 0), Vector3.Lerp(root, knee, 0.5f) - V(0, 0.36f, 0), knee + V(0, -0.35f, 0.2f), V(x, foot + 1.75f, PostsAt + 0.19f)], 0.022f);
         OutpostKit.In(s, OutpostShell.Standing(V(x, foot, PostsAt), 180 - (side * 50)) * s.Frame, () => OnLeg(s, knee.Y - foot));
+        if (isEast && s.Level < 2)
+        {
+            OutpostKit.In(s, OutpostShell.Standing(V(x, foot, PostsAt), 180 + 25) * s.Frame, () => CastPlate(s));
+        }
     }
 
     /// <summary>What is on a leg, from its foot and with z out from the hull: the clamps that its lines are held by, the block that it is filled and let down at.</summary>
@@ -466,7 +471,7 @@ public sealed partial class OutpostForm
     {
         const float t = InfillAt + InfillThick;
         var (west, east, back, high) = (5.6f, 14.9f, 8.1f, 3.35f);
-        s.Flat([V(east, 0.01f, t), V(west, 0.01f, t), V(west, 0.01f, back), V(east, 0.01f, back)], OutpostStuff.Steel);
+        s.Flat([V(east, 0.01f, t), V(west, 0.01f, t), V(west, 0.01f, back), V(east, 0.01f, back)], OutpostStuff.Hull, chance: 0.9f);
         s.Flat([V(west, high, t), V(east, high, t), V(east, high, back), V(west, high, back)], OutpostStuff.Lining);
         s.Flat([V(east, 0, back), V(west, 0, back), V(west, high, back), V(east, high, back)], OutpostStuff.Lining);
         s.Flat([V(west, 0, back), V(west, 0, t), V(west, high, t), V(west, high, back)], OutpostStuff.Lining);

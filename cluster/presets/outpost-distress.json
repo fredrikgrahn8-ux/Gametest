@@ -1,0 +1,15 @@
+{
+  "name": "outpost-distress",
+  "seed": 1,
+  "clock": { "startAt": "10:00", "fixed": true },
+  "weather": { "is": "clear", "turns": false },
+  "border": { "xCm": -150000, "west": 1, "east": 2 },
+  "silo": true,
+  "outpost": true,
+  "distress": true,
+  "startOre": 500,
+  "places": [ { "xCm": -111400, "zCm": 0, "headingCentiDegrees": 18000 }, { "xCm": -111400, "zCm": 400, "headingCentiDegrees": 0 } ],
+  "checkpoints": [
+    { "frame": 120, "name": "outpost-distress" }
+  ]
+}

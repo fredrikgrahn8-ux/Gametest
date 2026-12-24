@@ -1560,7 +1560,7 @@ public sealed partial class Cell
     /// </summary>
     public ThingRefusal? TryPlace(int playerId, int thingId, byte place, uint turn)
     {
-        if (!members.TryGetValue(playerId, out var member))
+        if (!members.TryGetValue(playerId, out var member) || LiesDown(playerId, out _))
         {
             return null;
         }
@@ -1721,7 +1721,7 @@ public sealed partial class Cell
     /// </summary>
     public ThingAction TryPickUp(int playerId, int thingId, uint turn)
     {
-        if (!members.TryGetValue(playerId, out var member))
+        if (!members.TryGetValue(playerId, out var member) || LiesDown(playerId, out _))
         {
             return ThingAction.Ignored;
         }
@@ -1778,7 +1778,7 @@ public sealed partial class Cell
     /// </summary>
     public ThingAction TryPutDown(int playerId, int thingId, uint turn)
     {
-        if (!members.TryGetValue(playerId, out var member))
+        if (!members.TryGetValue(playerId, out var member) || LiesDown(playerId, out _))
         {
             return ThingAction.Ignored;
         }
@@ -1802,7 +1802,7 @@ public sealed partial class Cell
     /// </summary>
     public ThingAction TryGive(int playerId, int thingId, int toPlayer, uint turn)
     {
-        if (!members.TryGetValue(playerId, out var member))
+        if (!members.TryGetValue(playerId, out var member) || LiesDown(playerId, out _))
         {
             return ThingAction.Ignored;
         }
@@ -1812,7 +1812,7 @@ public sealed partial class Cell
             return ThingAction.Refused(refusal);
         }
 
-        if (toPlayer == playerId || !members.TryGetValue(toPlayer, out var receiver) || DistanceCm(member.State, receiver.State) > GiveReachCm)
+        if (toPlayer == playerId || !members.TryGetValue(toPlayer, out var receiver) || LiesDown(toPlayer, out _) || DistanceCm(member.State, receiver.State) > GiveReachCm)
         {
             return ThingAction.Refused(ThingRefusal.NoOneToGive);
         }
@@ -1910,6 +1910,7 @@ public sealed partial class Cell
     {
         ArgumentNullException.ThrowIfNull(reply);
         TakeHoldings(reply.Holdings, askedTurn);
+        TakeBackpacks(reply, askedTurn);
         bool Kept(int id) => pending.ContainsKey(id) || (changedAt.TryGetValue(id, out var at) && at >= askedTurn);
 
         var ledger = new SortedDictionary<int, ThingOwner>();
@@ -1948,7 +1949,12 @@ public sealed partial class Cell
         {
             var account = LedgerAccount.Player(playerId);
             List<int> now = [.. member.Carried.Where(id => !ledger.TryGetValue(id, out var owner) || owner.Owner == account)];
-            now.AddRange(ledger.Where(l => l.Value.Owner == account && !now.Contains(l.Key)).Select(l => l.Key));
+            if (!(Distress && askedTurn < member.LedgerFrom))
+            {
+                // One that fell and was handed over here has nothing of what an older answer says.
+                now.AddRange(ledger.Where(l => l.Value.Owner == account && !now.Contains(l.Key)).Select(l => l.Key));
+            }
+
             var carriedChanged = !now.SequenceEqual(member.Carried);
             if (carriedChanged)
             {
@@ -1988,16 +1994,19 @@ public sealed partial class Cell
             : null;
     }
 
-    // Too heavy or too big when the crate is added to what the player's backpack holds and has on its way to it; null
-    // when it fits. The backpack holds the carried things in no place, the one moving into it (Ruling 6) and the one a
-    // swap takes out of a hand (with the incoming one, still in no place), but not the thing that is to go in (except).
+    // What a backpack holds: the carried things in no place, the one moving into it (Ruling 6) and the one a swap takes out
+    // of a hand (with the incoming one, still in no place).
+    private static IEnumerable<int> InBackpack(Member member) => member.Carried.Where(id =>
+        PlaceIn(member.Gear, id) == GearPlace.None
+        || (member.Gear.Moving is { To: GearPlace.None } into && into.Thing == id)
+        || (member.Gear.Moving is { IsSwap: true } swap && swap.Out == id));
+
+    // Too heavy or too big when the crate is added to what the player's backpack holds (InBackpack) and has on its way to
+    // it, but not the thing that is to go in (except); null when it fits.
     private ThingRefusal? FitFor(int playerId, CrateRecipe recipe, int except = 0)
     {
         var incoming = pending.Where(p => p.Value.Gains && p.Value.Receiver == playerId).Select(p => p.Key);
-        var inBackpack = members.TryGetValue(playerId, out var member)
-            ? member.Carried.Where(id => PlaceIn(member.Gear, id) == GearPlace.None || member.Gear.Moving is { To: GearPlace.None } m && m.Thing == id
-                || member.Gear.Moving is { IsSwap: true } swap && swap.Out == id)
-            : [];
+        var inBackpack = members.TryGetValue(playerId, out var member) ? InBackpack(member) : [];
         CrateMeasures[] carried = [.. inBackpack.Concat(incoming).Distinct().Where(id => id != except && recipes.ContainsKey(id)).Select(id => CrateMeasures.Of(recipes[id]))];
         return Backpack.Fits(carried, CrateMeasures.Of(recipe), OreOf(playerId)) switch
         {
@@ -2031,7 +2040,7 @@ public sealed partial class Cell
         groundChanged = false;
         return [.. members.Select(m => (m.Key, new ThingsNear(
                 turn,
-                [.. GroundThings
+                [.. LyingAbout
                     .Select(t => (Thing: t, Distance: DistanceCm(m.Value.State, t.XCm, t.ZCm)))
                     .Where(t => t.Distance <= Sending.Outbox.RangeCm)
                     .OrderBy(t => t.Distance).ThenBy(t => t.Thing.Id)
@@ -2158,11 +2167,12 @@ public sealed partial class Cell
     /// <summary>
     /// Adds a new player at the place the world module gave it, with the place's number in the preset, counted from 1
     /// (0 when it is not known), and its helmet, which the welcome tells it. One who has been here before comes back with the
-    /// <paramref name="condition"/> it left in; without one it is fresh.
+    /// <paramref name="condition"/> it left in, and when it left lying down, with the turn it called for help in
+    /// (<paramref name="calledAt"/>, 0 for none); without a condition it is fresh.
     /// </summary>
-    public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple, Condition? condition = null)
+    public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple, Condition? condition = null, uint calledAt = 0)
     {
-        Add(playerId, new Member(place, null, placeNumber, helmet, condition ?? Condition.Fresh, 0, new TurnCredit(Turn)) { OrderToTell = Outpost });
+        Add(playerId, new Member(place, null, placeNumber, helmet, condition ?? Condition.Fresh, 0, new TurnCredit(Turn)) { OrderToTell = Outpost, CalledAt = calledAt == 0 ? null : calledAt });
         return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather, WorkSites, Silo, Outpost, BuoyLine);
     }
 
@@ -2341,6 +2351,7 @@ public sealed partial class Cell
             SetPlaces(member, saved);
             member.Ore = saved.Ore;
             member.CellsWh = saved.CellsWh;
+            member.SetFall(saved);
         }
 
         TakeUpLiftedOre(playerId, member);
@@ -2520,6 +2531,8 @@ public sealed partial class Cell
             CellsWh: member.CellsWh,
             Press: member.Press,
             PressSpent: member.PressSpent,
+            DownedAt: member.DownedAt ?? 0,
+            CalledAt: member.CalledAt ?? 0,
             Strolls: member.Strolls);
     }
 
@@ -2573,6 +2586,8 @@ public sealed partial class Cell
             CellsWh: member.CellsWh,
             Press: member.Press,
             PressSpent: member.PressSpent,
+            DownedAt: member.DownedAt ?? 0,
+            CalledAt: member.CalledAt ?? 0,
             Strolls: member.Strolls);
 
     /// <summary>
@@ -2661,6 +2676,7 @@ public sealed partial class Cell
             Strolls = handOver.Strolls,
         };
         member.SetPress(handOver.Press, handOver.PressSpent);
+        member.SetFall(handOver);
         Add(handOver.PlayerId, member);
 
         // The crates it carries are its own here at once, and off this ground: an older things answer does not undo it.
@@ -3281,6 +3297,8 @@ public sealed partial class Cell
             throw new InvalidOperationException($"Player {playerId} is already in the cell.");
         }
 
+        // What was asked in the turn before it came may be from before its fall was booked, by the server it came from.
+        member.LedgerFrom = Turn + 1;
         Decide(playerId, member);
         bridges.Remove(playerId);
         bridgeRefusals.Remove(playerId);
