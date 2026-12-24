@@ -154,7 +154,7 @@ internal static partial class OutpostKit
         {
             var half = wide / 2;
             shell.Rounded(new(-half - 0.04f, -0.04f, -0.07f), new(half + 0.04f, high + 0.04f, 0.012f), 0.035f, OutpostStuff.Composite, 0.01f, hasBack: true);
-            shell.Flat([new(-half, 0, 0.014f), new(half, 0, 0.014f), new(half, high, 0.014f), new(-half, high, 0.014f)], chance < 0 ? OutpostStuff.Glass : OutpostStuff.Display, default, 0, Math.Abs(chance));
+            shell.Flat([new(-half, 0, 0.014f), new(half, 0, 0.014f), new(half, high, 0.014f), new(-half, high, 0.014f)], chance < 0 ? OutpostStuff.Glass : OutpostStuff.Display, default, 0, chance < 0 ? 0.5f : chance);
             if (shell.IsFine)
             {
                 // A bar over it that takes the knocks.

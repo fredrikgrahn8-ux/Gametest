@@ -22,6 +22,7 @@ internal sealed class OutpostLights : IDisposable
     private const float Lesser = 0.45f;
     private const float Little = 0.35f;
     private const float ShadowsUntil = 26;
+    private const float Indoors = 0.55f;
 
     // The light of all of them: the same as lamp_light in the shaders, as the engine has its colours.
     private static readonly Color LampLight = new(1, 0.85f, 0.66f);
@@ -64,7 +65,7 @@ internal sealed class OutpostLights : IDisposable
     /// <summary>How many of them light something.</summary>
     public int Count => lights.Count;
 
-    /// <summary>Only the most important are lit where little is drawn; and those throw shadows where there is room for it.</summary>
+    /// <summary>Only the most important are lit where little is drawn; and those throw shadows where there is room for it. The floods light so much ground at once that they do so only where much is drawn: else one sees them, and no more.</summary>
     public void Set(PlaceAir air)
     {
         var isLittle = air.Scale < 0.8f;
@@ -72,10 +73,16 @@ internal sealed class OutpostLights : IDisposable
         RenderingServer.PositionalSoftShadowFilterSetQuality((RenderingServer.ShadowQuality)Math.Min((int)air.Shadows, (int)RenderingServer.ShadowQuality.SoftLow));
         foreach (var (light, lamp) in lights)
         {
-            light.SetMeta("wanted", lamp.IsFirst || (!isLittle && (air.Contacts || lamp.Sort != OutpostLampSort.Flood)));
+            light.SetMeta("wanted", lamp.Sort == OutpostLampSort.Flood ? air.Contacts : lamp.IsFirst || !isLittle);
             // Where little is drawn their light ends sooner: from the gate one sees the lamps in the yard, and not what each of them lights.
             var share = (air.Contacts ? 1 : Little) * (lamp.IsFirst ? 1 : Lesser);
             (light.DistanceFadeBegin, light.DistanceFadeLength) = (share * FadesFrom, Math.Max(share, Little) * FadesOver);
+            if (light is OmniLight3D room)
+            {
+                // Without shadows it would light the roof outside its own walls too: there it reaches only to them.
+                room.OmniRange = (air.Contacts ? 1 : Indoors) * lamp.Reach;
+            }
+
             light.ShadowEnabled = air.Contacts && (lamp.IsFirst || lamp.Sort == OutpostLampSort.Room);
         }
     }

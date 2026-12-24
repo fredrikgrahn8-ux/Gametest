@@ -50,7 +50,7 @@ public sealed partial class OutpostForm
         Engines(s);
         Marks(s);
         BayWall(s, plot);
-        BayDoor(s, house);
+        BayDoor(s);
         foreach (var isEast in BothSides)
         {
             Leg(s, house, isEast);
@@ -274,7 +274,7 @@ public sealed partial class OutpostForm
         const float low = -1f;
         OutpostHole[] holes = [Seen(doorAt, 0, doorWide, doorHigh), Seen(CounterAt, CounterUp, CounterWide, CounterHigh), Seen(3.1f, 1.45f, 0.8f, 0.6f)];
         var foot = V(BayEast, 0, InfillAt);
-        s.Wall(foot + V(0, low, 0), -Vector3.UnitX, BayEast - BayWest, BayHigh - low, InfillThick, OutpostStuff.Printed, OutpostStuff.Lining, [.. holes.Select(h => h with { Up = h.Up - low })]);
+        s.Wall(foot + V(0, low, 0), -Vector3.UnitX, (BayEast - BayWest, BayHigh - low, InfillThick), (OutpostStuff.Printed, OutpostStuff.Lining), [.. holes.Select(h => h with { Up = h.Up - low })]);
         foreach (var hole in holes)
         {
             s.Hollow(foot + V(-hole.Along, hole.Up, 0), -Vector3.UnitX, -Vector3.UnitZ, new Vector2(hole.Wide, hole.High), hole.Wide > 2 ? 0.3f : 0.22f, InfillThick, OutpostStuff.Printed);
@@ -300,20 +300,19 @@ public sealed partial class OutpostForm
         Matrix4x4 Seat(float at) => new Matrix4x4(-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, at, 0, InfillAt, 1) * s.Frame;
     }
 
-    // The door's line from its hinges to its front edge, as one sees it from the side: how far out, and how high.
-    private static readonly Vector2[] DoorLine = [new(0.02f, BayHigh + 0.42f), new(-3.9f, 3.72f), new(-4.75f, 3.42f), new(-5.3f, 3.04f)];
+    // The door's line from its hinges to its front edge, as one sees it from the side: how far out, and how high. It stands so high and ends so near that whoever trades is seen past it from behind, with the counter and its lamp.
+    private static readonly Vector2[] DoorLine = [new(0.02f, BayHigh + 0.42f), new(-2.6f, 4.28f), new(-3.7f, 4.14f), new(DoorEdge, 3.92f)];
+    private const float DoorEdge = -4.3f;
     private const float DoorThick = 0.17f;
 
     /// <summary>The bay door, swung up on its hinges: tiles on what was its outer side, and under it the ribs that it was milled with. Two rams of its own hold it, and lamps have been hung in it.</summary>
-    private void BayDoor(OutpostShell s, OutpostHouse house)
+    private void BayDoor(OutpostShell s)
     {
         s.Bent(DoorLine, BayWest + 0.05f, BayEast - 0.05f, DoorThick, OutpostStuff.Tile, OutpostStuff.Hull, 0.2f);
         DoorRibs(s);
         DoorHinges(s);
-        foreach (var at in OutpostPlan.WeighPosts[1..^1])
-        {
-            Ram(s, house, (at / 100f) - house.Corner.X, Under(PostsAt) - 0.1f);
-        }
+        Ram(s, BayWest + 0.4f);
+        Ram(s, BayEast - 0.4f);
 
         DoorLamps(s);
     }
@@ -348,13 +347,13 @@ public sealed partial class OutpostForm
 
     private static void DoorRibsAcross(OutpostShell s)
     {
-        foreach (var z in new[] { -0.2f, -1.0f, -1.8f, -2.6f, -3.4f, -4.2f, -5.2f })
+        foreach (var z in new[] { -0.2f, -1.0f, -1.8f, -2.6f, -3.4f, DoorEdge + 0.1f })
         {
-            var isEdge = z is > -0.3f or < -5f;
+            var isEdge = z is > -0.3f or < -4f;
             s.Box(V(BayWest + 0.1f, Under(z) - (isEdge ? 0.14f : 0.12f), z - (isEdge ? 0.09f : 0.022f)), V(BayEast - 0.1f, Under(z) + 0.05f, z + (isEdge ? 0.09f : 0.022f)), OutpostStuff.Hull, 0.008f, 0, 0.2f);
         }
 
-        s.Beam(V(BayWest + 0.2f, Under(-5.2f) - 0.15f, -5.2f), V(BayEast - 0.2f, Under(-5.2f) - 0.15f, -5.2f), 0.09f, 0.04f, OutpostStuff.Black, 0.01f);
+        s.Beam(V(BayWest + 0.2f, Under(DoorEdge + 0.1f) - 0.15f, DoorEdge + 0.1f), V(BayEast - 0.2f, Under(DoorEdge + 0.1f) - 0.15f, DoorEdge + 0.1f), 0.09f, 0.04f, OutpostStuff.Black, 0.01f);
     }
 
     /// <summary>Hinges as thick as a thigh, and out at the edge what the door was locked by.</summary>
@@ -365,7 +364,7 @@ public sealed partial class OutpostForm
             s.Rod(V(x - 0.3f, BayHigh + 0.36f, -0.02f), V(x + 0.3f, BayHigh + 0.36f, -0.02f), 0.15f, OutpostStuff.Steel, 16);
             s.Box(V(x - 0.4f, BayHigh + 0.1f, -0.1f), V(x - 0.3f, BayHigh + 0.62f, 0.3f), OutpostStuff.Hull, 0.02f, 1, 0.62f);
             s.Box(V(x + 0.3f, BayHigh + 0.1f, -0.1f), V(x + 0.4f, BayHigh + 0.62f, 0.3f), OutpostStuff.Hull, 0.02f, 1, 0.62f);
-            s.Rod(V(x - 0.09f, Under(-5.1f) - 0.2f, -5.02f), V(x + 0.09f, Under(-5.1f) - 0.2f, -5.02f), 0.05f, OutpostStuff.Steel, 10);
+            s.Rod(V(x - 0.09f, Under(DoorEdge + 0.2f) - 0.2f, DoorEdge + 0.28f), V(x + 0.09f, Under(DoorEdge + 0.2f) - 0.2f, DoorEdge + 0.28f), 0.05f, OutpostStuff.Steel, 10);
         }
     }
 
@@ -377,10 +376,10 @@ public sealed partial class OutpostForm
             var hook = V(x, Under(-1.9f) - 0.1f, -1.9f);
             foreach (var side in new[] { -0.4f, 0.4f })
             {
-                s.Rod(hook + V(side, 0.05f, 0), hook + V(side, -0.24f, 0), 0.012f, OutpostStuff.Steel, 6, true);
+                s.Rod(hook + V(side, 0.05f, 0), hook + V(side, -0.68f, 0), 0.012f, OutpostStuff.Steel, 6, true);
             }
 
-            var at = OutpostKit.Bar(s, hook - V(0, 0.26f, 0), number, 1.3f);
+            var at = OutpostKit.Bar(s, hook - V(0, 0.7f, 0), number, 1.3f);
             Light(number, OutpostLampSort.Hanging, at, -Vector3.UnitY, number == 1 ? 11 : 9, number == 1 ? 1.25f : 0.8f, number == 1);
         }
 
@@ -389,20 +388,20 @@ public sealed partial class OutpostForm
         OutpostKit.Feed(s, [V(CounterAt + 2.3f, Under(-1.9f) - 0.15f, -1.95f), V(CounterAt + 2.3f, Under(-0.4f) - 0.15f, -0.4f), V(CounterAt + 2.3f, 3.68f, 0.05f), V(CounterAt + 2.3f, 3.5f, InfillAt - 0.07f)], 0.016f);
     }
 
-    // How far before the wall the posts of the plan stand.
+    // How far before the wall the legs of the plan stand.
     private const float PostsAt = -4.7f;
 
-    /// <summary>One of the door's own two rams, that hold it as they always did: a cylinder, and the rod that comes out of it.</summary>
-    private static void Ram(OutpostShell s, OutpostHouse house, float x, float top)
+    /// <summary>One of the door's own two rams, that hold it as they always did: from the bay's rim up to its ribs, at its end, so that nothing stands on the ground before the counter.</summary>
+    private static void Ram(OutpostShell s, float x)
     {
-        var foot = s.GroundAt(house.Corner.X + x, house.Corner.Z + PostsAt) - house.Floor;
-        s.Lathed([V(x, foot - 0.5f, PostsAt), V(x, foot + 0.1f, PostsAt), V(x, foot + 0.17f, PostsAt)], [0.4f, 0.4f, 0.33f], OutpostStuff.Printed, 20);
-        s.Rod(V(x, foot + 0.15f, PostsAt), V(x, foot + 0.24f, PostsAt), 0.21f, OutpostStuff.Steel, 18);
-        s.Rod(V(x, foot + 0.2f, PostsAt), V(x, foot + 1.75f, PostsAt), 0.125f, OutpostStuff.Composite, 20);
-        s.Rod(V(x, foot + 1.68f, PostsAt), V(x, foot + 1.84f, PostsAt), 0.15f, OutpostStuff.Steel, 20);
-        s.Rod(V(x, foot + 1.8f, PostsAt), V(x, top - 0.1f, PostsAt), 0.075f, OutpostStuff.Bright, 18);
-        s.Box(V(x - 0.13f, top - 0.18f, PostsAt - 0.11f), V(x + 0.13f, top + 0.1f, PostsAt + 0.11f), OutpostStuff.Steel, 0.03f);
-        s.Tube([V(x + 0.13f, foot + 0.35f, PostsAt), V(x + 0.17f, foot + 0.6f, PostsAt), V(x + 0.17f, foot + 1.5f, PostsAt), V(x + 0.13f, foot + 1.62f, PostsAt)], 0.018f, OutpostStuff.Black, 7, true);
+        var (foot, head) = (V(x, 2.75f, -0.14f), V(x, Under(-2.9f) - 0.16f, -2.9f));
+        var middle = Vector3.Lerp(foot, head, 0.55f);
+        s.Box(V(x - 0.16f, 2.5f, -0.16f), V(x + 0.16f, 3.0f, -0.02f), OutpostStuff.Steel, 0.03f);
+        s.Rod(V(x - 0.12f, foot.Y, foot.Z), V(x + 0.12f, foot.Y, foot.Z), 0.09f, OutpostStuff.Steel, 14);
+        s.Rod(foot, middle, 0.1f, OutpostStuff.Composite, 18);
+        s.Rod(Vector3.Lerp(foot, head, 0.52f), Vector3.Lerp(foot, head, 0.57f), 0.125f, OutpostStuff.Steel, 18);
+        s.Rod(middle, head, 0.06f, OutpostStuff.Bright, 16);
+        s.Box(head + V(-0.12f, -0.06f, -0.12f), head + V(0.12f, 0.14f, 0.12f), OutpostStuff.Steel, 0.03f);
     }
 
     /// <summary>One of the lander's long legs: out from the shoulder on an arm, down from the arm's knee, and on a foot that was cast into the first concrete they laid.</summary>

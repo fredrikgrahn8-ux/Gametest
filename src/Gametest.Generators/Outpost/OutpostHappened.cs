@@ -30,10 +30,10 @@ public sealed class OutpostHappened(HighlandField chance) : IHighlandHappened
     private static readonly (double X, double Z)[] OldWay = [(19.5, -11.5), (15.2, -6.4), (12.2, -0.4), (8.2, 4.4), (3.6, 7.6)];
     private static readonly (double X, double Z)[] BackWay = [(20.6, -6), (23.4, 1.5), (22.6, 12), (19.4, 22)];
 
-    // Where engines have burned against the ground, how far round, and how much: under the lander's four corners, and where others have come down since.
+    // Where engines have burned against the ground, how far round, and how much: under the lander's four corners, where years of rain have washed it, and where others have come down since.
     internal static readonly (double X, double Z, double Far, double Much)[] Blasts =
     [
-        (-15.2, 17.4, 4.4, 0.8), (4.2, 17.4, 4.2, 0.8), (-15.2, 24.4, 4.8, 0.9), (4.2, 24.4, 4.8, 0.9), (36, 7.2, 6.5, 0.95),
+        (-15.2, 17.4, 4.4, 0.2), (4.2, 17.4, 4.2, 0.2), (-15.2, 24.4, 4.8, 0.2), (4.2, 24.4, 4.8, 0.2), (36, 7.2, 6.5, 0.7),
     ];
     private static readonly OutpostArea Plate = OutpostPlan.Plot("plate").On;
 

@@ -88,16 +88,14 @@ internal static partial class OutpostKit
     /// down along x.
     /// </summary>
     /// <param name="shell">Where it is built.</param>
-    /// <param name="from">Where it begins along x.</param>
-    /// <param name="plates">How many plates.</param>
-    /// <param name="wide">How far each reaches along x.</param>
-    /// <param name="high">How high it begins.</param>
-    /// <param name="low">How high it ends.</param>
-    /// <param name="far">How far out that is.</param>
+    /// <param name="along">Where it begins along x, how many plates it has, and how far each reaches.</param>
+    /// <param name="falls">How high it begins, how high it ends, and how far out that is.</param>
     /// <param name="deep">How deep the folds are.</param>
     /// <param name="coat">Which coat a plate has.</param>
-    public static void Wing(OutpostShell shell, float from, int plates, float wide, float high, float low, float far, float deep, Func<int, float> coat)
+    public static void Wing(OutpostShell shell, (float From, int Plates, float Wide) along, (float High, float Low, float Far) falls, float deep, Func<int, float> coat)
     {
+        var (from, plates, wide) = along;
+        var (high, low, far) = falls;
         var worn = shell.Worn;
         for (var i = 0; i < plates; i++)
         {
@@ -440,7 +438,7 @@ internal static partial class OutpostKit
         shell.Rod(at + new Vector3(0.22f, -0.14f, off), at + new Vector3(0.22f, -0.14f, -0.05f), 0.04f, OutpostStuff.Steel, 10);
     }
 
-    /// <summary>What somebody took off when they came in: the liner of a suit, hung up by its neck to dry, and its boots and a cup on the bench below.</summary>
+    /// <summary>What somebody took off when they came in: the jacket that is worn under a suit, hung up by its neck to dry, and boots and a cup on the bench below.</summary>
     /// <param name="shell">Where it is built, in a wall's frame.</param>
     /// <param name="peg">The peg.</param>
     /// <param name="bench">Where the boots stand.</param>
@@ -459,14 +457,13 @@ internal static partial class OutpostKit
         foreach (var side in new[] { -1, 1 })
         {
             shell.Lathed([top + new Vector3(0.17f * side, -0.05f, 0), top + new Vector3(0.235f * side, -0.3f, 0.01f), top + new Vector3(0.225f * side, -0.58f, 0.03f)], [0.05f, 0.043f, 0.036f], OutpostStuff.Cloth, 9);
-            shell.Lathed([top + new Vector3(0.1f * side, -0.55f, 0), top + new Vector3(0.105f * side, -0.85f, 0.015f), top + new Vector3(0.095f * side, -1.16f, 0)], [0.085f, 0.06f, 0.047f], OutpostStuff.Cloth, 9);
             var boot = bench + new Vector3(0.09f * side, 0, 0);
             shell.Box(boot + new Vector3(-0.05f, 0, -0.14f), boot + new Vector3(0.05f, 0.03f, 0.15f), OutpostStuff.Black, 0.01f, 0);
             shell.Box(boot + new Vector3(-0.046f, 0.03f, -0.13f), boot + new Vector3(0.046f, 0.11f, 0.14f), OutpostStuff.Leather, 0.03f, 0, 0.7f);
             shell.Lathed([boot + new Vector3(0, 0.06f, -0.07f), boot + new Vector3(0, 0.27f, -0.08f)], [0.055f, 0.062f], OutpostStuff.Leather, 12);
         }
 
-        var cup = bench + new Vector3(-0.62f, 0, -0.02f);
+        var cup = bench + new Vector3(-0.85f, 0, -0.02f);
         shell.Lathed([cup, cup + new Vector3(0, 0.1f, 0)], [0.034f, 0.042f], OutpostStuff.Bright, 14);
     }
 }

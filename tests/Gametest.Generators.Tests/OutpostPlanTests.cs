@@ -66,14 +66,49 @@ public class OutpostPlanTests
         Assert.Contains((stand.XCm / Cell, stand.ZCm / Cell), Reached((6_200 / Cell, -2_500 / Cell), bodyCm));
     }
 
-    /// <summary>The way that every evening begins with goes straight on, and so what one goes to is seen from where one is.</summary>
-    [Theory]
-    [InlineData("board", "locker")]
-    [InlineData("locker", "gate")]
-    public void OneGoesStraightFromTheBoardToTheLockersAndFromThereToTheGate(string from, string to)
+    /// <summary>The evening's ways, each a row of points: straight where that is said, and else with the one bend that a house in between asks for.</summary>
+    public static TheoryData<string, int[]> Ways => new()
     {
-        var (a, b) = (OutpostPlan.Stands.First(s => s.Name == from), OutpostPlan.Stands.First(s => s.Name == to));
-        Assert.All(Enumerable.Range(0, 401), i => Assert.True(OutpostPlan.HasRoom(a.XCm + ((b.XCm - a.XCm) * i / 400.0), a.ZCm + ((b.ZCm - a.ZCm) * i / 400.0))));
+        { "the arrival to the board", [2_300, -1_500, 3_000, -1_500] },
+        { "the board to the lockers", [3_000, -1_500, -1_500, -2_000] },
+        { "the arrival to the lockers", [2_300, -1_500, -1_500, -2_000] },
+        { "the lockers to the gate", [-1_500, -2_000, 5_400, -2_400] },
+        { "the gate to the counter", [5_400, -2_400, -500, 1_500] },
+        { "the board to the counter", [3_000, -1_500, -500, 1_500] },
+        { "the pad to the counter, through the gap", [3_600, -100, 2_110, 100, -500, 1_500] },
+        { "the counter to the bank, past the lander's nose", [-500, 1_500, 600, 900, 1_000, 2_800] },
+    };
+
+    /// <summary>One walks from each of the evening's places to the next as the crow flies, a metre wide with a crate in one's arms: no pile may ever stand there again.</summary>
+    [Theory]
+    [MemberData(nameof(Ways))]
+    public void TheEveningsWaysAreFree(string way, int[] points)
+    {
+        const int WideCm = 100;
+        for (var leg = 0; leg + 3 < points.Length; leg += 2)
+        {
+            var (x, z, dx, dz) = (points[leg], points[leg + 1], points[leg + 2] - points[leg], points[leg + 3] - points[leg + 1]);
+            foreach (var i in Enumerable.Range(0, 401))
+            {
+                var (atX, atZ) = (x + (dx * i / 400.0), z + (dz * i / 400.0));
+                Assert.True(OutpostPlan.HasRoom(atX, atZ, WideCm), string.Create(CultureInfo.InvariantCulture, $"{way}: something stands at {atX:0}, {atZ:0}"));
+            }
+        }
+    }
+
+    /// <summary>The ways end where the places are, so that a place that is moved takes its way with it.</summary>
+    [Fact]
+    public void TheWaysGoBetweenThePlaces()
+    {
+        var ends = Ways.Select(w => (int[])w[1]).SelectMany(p => new[] { (p[0], p[1]), (p[^2], p[^1]) }).ToHashSet();
+        Assert.All(OutpostPlan.Stands.Where(s => s.Name is "board" or "locker" or "gate" or "counter" or "bank" or "plate"), s => Assert.Contains((s.XCm, s.ZCm), ends));
+    }
+
+    /// <summary>Nobody walks along a line: whoever leaves the board anywhere within its reach still gets to the lockers without going round a pile.</summary>
+    [Fact]
+    public void NothingLiesBetweenTheBoardAndTheLockers()
+    {
+        Assert.DoesNotContain(OutpostPlan.Solids, s => s.On.EastCm > -1_200 && s.On.WestCm < 2_900 && s.On.NorthCm > -2_000 && s.On.SouthCm < -1_300);
     }
 
     /// <summary>The board is read from the yard, where the evening begins, and from the gate, where one comes home: nothing stands before it as high as a chest.</summary>

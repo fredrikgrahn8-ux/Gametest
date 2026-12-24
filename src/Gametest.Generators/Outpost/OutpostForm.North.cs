@@ -174,7 +174,7 @@ public sealed partial class OutpostForm
         {
             OutpostKit.In(s, Matrix4x4.CreateTranslation(0, 0, -2.3f) * s.Frame, () =>
             {
-                OutpostKit.Wing(s, -2.6f, 6, 0.87f, 6.75f, NorthTop + 0.12f, 2.85f, 0.3f, i => i switch { 1 => 0.3f, 4 => 0.62f, _ => 0.85f + (0.02f * i) });
+                OutpostKit.Wing(s, (-2.6f, 6, 0.87f), (6.75f, NorthTop + 0.12f, 2.85f), 0.3f, i => i switch { 1 => 0.3f, 4 => 0.62f, _ => 0.85f + (0.02f * i) });
                 // The spar it was drawn out along, and the struts that keep it out.
                 s.Rod(V(-2.5f, 4.52f, 1.75f), V(2.55f, 4.52f, 1.75f), 0.07f, OutpostStuff.Steel, 12);
                 foreach (var x in new[] { -2.4f, 2.45f })
@@ -260,9 +260,6 @@ public sealed partial class OutpostForm
         OutpostKit.Pipe(s, [V(1.9f, NorthTop - 0.3f, 0.09f), V(1.9f, 0.1f, 0.09f)], 0.055f);
         OutpostKit.Patch(s, V(0.4f, 1.2f, 0), V(1.3f, 1.9f, 0), 0.75f, 0.03f);
     }
-
-    /// <summary>What a piece from the fallout is of: most of it is hull, some of it tile, and some is sheet that was beaten out later.</summary>
-    private static OutpostStuff Found(int number, int seed) => HighlandStone.Chance(number, seed) switch { < 0.2 => OutpostStuff.Tile, _ => OutpostStuff.Hull };
 
     /// <summary>The roof over the hatch, with its lamp.</summary>
     private void Lid(OutpostShell s)
