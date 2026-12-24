@@ -51,7 +51,10 @@ public static partial class GuiWords
     private const string OnlyTwo = "only two things go with you";
 
     /// <summary>When and where one who is down wakes.</summary>
-    public static string WakesIn(int seconds) => seconds > 0 ? "you wake in the outpost in " + Seconds(seconds) : "you wake soon";
+    public static string WakesIn(int seconds) => seconds > 0 ? "you wake in the outpost in " + Seconds(seconds) : WakesSoon(seconds);
+
+    /// <summary>The same for one who knows where that is.</summary>
+    public static string WakesSoon(int seconds) => seconds > 0 ? "you wake in " + Seconds(seconds) : "you wake soon";
 
     /// <summary>How long the key is still to be held.</summary>
     public static string KeepHolding(int seconds) => "keep holding, " + Seconds(seconds);

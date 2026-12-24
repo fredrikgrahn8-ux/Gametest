@@ -5,12 +5,13 @@ namespace Gametest.Rules.Gui;
 /// <summary>What is on the screen of one who is down and can call for help, and of the backpacks that lie where somebody fell.</summary>
 public static partial class GuiNow
 {
-    // That one is down or that help comes, and when one wakes. What one loses is the state, and is still said to one who knows.
+    // That one is down or that help comes, and when one wakes. What one loses is the state, and is still said to one who knows;
+    // where one wakes is not, once it has been read.
     private static Draft OfLying(DistressHere lies)
     {
-        var (title, wakes) = (lies.Called ? GuiWords.HelpComes : GuiWords.YouAreDown, GuiWords.WakesIn(lies.SecondsLeft));
-        var says = new Draft(new(GuiKind.Word, GuiPlace.Top, string.Empty, title, [wakes], lies.LeavesBackpack && !lies.Called ? GuiWords.BackpackStaysWhy : null, null));
-        return says.Item.Why is null ? says : StillSays(says, wakes, GuiWords.BackpackStays);
+        var (title, why) = lies.Called ? (GuiWords.HelpComes, GuiWords.CallWhy) : (GuiWords.YouAreDown, lies.LeavesBackpack ? GuiWords.BackpackStaysWhy : null);
+        var says = new Draft(new(GuiKind.Word, GuiPlace.Top, string.Empty, title, [GuiWords.WakesIn(lies.SecondsLeft)], why, null));
+        return why is null ? says : StillSays(says, [GuiWords.WakesSoon(lies.SecondsLeft), .. Said(lies.Called ? null : GuiWords.BackpackStays)]);
     }
 
     // Nothing to press once it is called, nor while the call is on its way, nor when one wakes sooner without it.

@@ -73,7 +73,7 @@ public class GuiDistressTests
         Assert.All(items, i => Assert.DoesNotContain("again", Said(i) + i.Why, StringComparison.Ordinal));
 
         // Once known it still says what one loses, and one with nothing to lose is not told of a backpack.
-        Assert.Equal("You are down / you wake in the outpost in 170 s / your backpack stays here", Said(Word(Shown(sees, true))));
+        Assert.Equal("You are down / you wake in 170 s / your backpack stays here", Said(Word(Shown(sees, true))));
         Assert.DoesNotContain("backpack", Said(Word(Shown(sees with { Ore = 0 }, true))), StringComparison.Ordinal);
         Assert.Null(Word(Shown(sees with { Ore = 0 })).Why);
 
@@ -289,7 +289,7 @@ public class GuiDistressTests
         var card = Card(Shown(AtTheBackpack(MyPack, Me, 0, Mine[2]) with { Carried = two, HasSilo = false }));
         Assert.Equal(("", "Your backpack / 1 thing / only two things go with you", GuiDo.None), (card.Key, Said(card), card.Does));
         Assert.Equal("What you leave lies here until someone takes it.", card.Why);
-        card = Card(Shown(AtTheBackpack(TheirPack, 2, 450) with { Ore = Backpack.RoomForOre([], 0) }));
+        card = Card(Shown(AtTheBackpack(TheirPack, 2, 450) with { Ore = Backpack.RoomForOre([], 0), HasSilo = false }));
         Assert.Equal("Player 2's backpack / 450 ore / you have no room", Said(card));
 
         // Of another's locker things more than two can go along: only one's own are counted.
