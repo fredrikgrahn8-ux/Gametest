@@ -13,15 +13,15 @@ how | Both hold [E] to the end. If one lets go, it waits.
 how | Choose what to bring. What you leave stays yours.
 how | Creep with [Ctrl], and put a hill between you.
 how | Get away, and put a hill between you.
-how | Halfway, its alarm countdown starts. Mouse wheel: faster or quieter.
-how | Halfway, its alarm countdown starts. Mouse wheel: slower and quieter.
-gone "the price comes first where there is no room for both: breaks it, weaker" | Halfway, its alarm countdown starts. No breaching tool packed. Mouse wheel: slower and quieter.
-how | Halfway, the lock's alarm countdown starts. This tool stops it. Quiet work needs no tool: mouse wheel.
-how | Halfway, you start its alarm countdown. Broken locks need repair. Mouse wheel: slower and quieter.
-how | Halfway, you start its alarm countdown. Mouse wheel: faster or quieter.
-how | Halfway, you start its alarm countdown. Mouse wheel: slower and quieter.
-gone "the price comes first where there is no room for both: breaks it, weaker" | Halfway, you start its alarm countdown. No breaching tool packed. Mouse wheel: slower and quieter.
-how | Halfway, you start the lock's alarm countdown. This tool stops it. Quiet work needs no tool: mouse wheel.
+still "alarm" | Halfway, its alarm countdown starts. Mouse wheel: faster or quieter.
+still "alarm" | Halfway, its alarm countdown starts. Mouse wheel: slower and quieter.
+still "alarm" | Halfway, its alarm countdown starts. No breaching tool packed. Mouse wheel: slower and quieter.
+still "alarm" | Halfway, the lock's alarm countdown starts. This tool stops it. Quiet work needs no tool: mouse wheel.
+still "alarm" | Halfway, you start its alarm countdown. Broken locks need repair. Mouse wheel: slower and quieter.
+still "alarm" | Halfway, you start its alarm countdown. Mouse wheel: faster or quieter.
+still "alarm" | Halfway, you start its alarm countdown. Mouse wheel: slower and quieter.
+still "alarm" | Halfway, you start its alarm countdown. No breaching tool packed. Mouse wheel: slower and quieter.
+still "alarm" | Halfway, you start the lock's alarm countdown. This tool stops it. Quiet work needs no tool: mouse wheel.
 how | Hand in a full cell: its charge is on your account, and weighs nothing.
 how | Hold [Ctrl] to creep. Heavy steps are heard farther.
 how | If you let go, your comrade can start it over.
@@ -39,6 +39,7 @@ still "Cut lost" | It is jammed: at # the step starts over. It waits until you w
 still "Cut lost" | It is jammed: at # the step starts over. It waits, unless your comrade takes your step.
 still "Cut lost" | It is jammed: at # the step starts over. Keep holding [E], or you can lose the step.
 how | It is more than your backpack can hold.
+still "two more hits" | It is spent. Two more hits take you down.
 how | It is the tank with the ore. Mouse wheel: faster and louder.
 how | It is the tank with the ore. Mouse wheel: faster or quieter.
 how | It is the tank with the ore. Mouse wheel: slower and quieter.
@@ -123,13 +124,13 @@ still "you keep your" | The order is filled too: nobody here takes more ore.
 still "the board takes your ore" | The order there still wants # ore, from anyone.
 how | The ore tank can be freed while the lock is opened: one person each.
 how | The picture was slow. Press [F#] to have it as it was.
-how | The shell can jam your cut, and this tool frees it. Quiet work needs no tool: mouse wheel.
+still " jam" | The shell can jam your cut, and this tool frees it. Quiet work needs no tool: mouse wheel.
 still "the silo is emptied" | The silo # m to the north-east has been emptied.
 how | Then press [#] again.
 still "to them" | They took the order, so they are paid. The counter pays you.
 still "or start again" | This is long. It can take ten minutes: wait, or start again.
-how | This shell hides the ore. It can jam your cut. Mouse wheel: faster or quieter.
-how | This shell hides the ore. It can jam your cut. Mouse wheel: slower and quieter.
+still " jam" | This shell hides the ore. It can jam your cut. Mouse wheel: faster or quieter.
+still " jam" | This shell hides the ore. It can jam your cut. Mouse wheel: slower and quieter.
 how | This shell hides the ore. Mouse wheel: faster and louder.
 how | This shell hides the ore. Mouse wheel: slower and quieter.
 how | Those who lift share the ore.

@@ -73,7 +73,8 @@ public partial class CountedTests
 
     private static IEnumerable<(string Name, GuiState State)> States() => GuiTableTests.Cases()
         .Concat(GuiHoldTests.States().Select(s => ("a step", s)))
-        .Concat(Enum.GetValues<BodyState>().Select(b => ("the suit", new GuiState { Suit = new(b == BodyState.Healthy ? 74 : 0, b) })));
+        .Concat(Enum.GetValues<BodyState>().Select(b => ("the suit", new GuiState { Suit = new(b == BodyState.Healthy ? 74 : 0, b) })))
+        .Append(("a spent suit", new GuiState { Suit = new(0, BodyState.Healthy) }));
 
     private static IReadOnlyList<GuiItem> New(GuiState state) => GuiNow.Of(state, Learned.Nothing, false);
 

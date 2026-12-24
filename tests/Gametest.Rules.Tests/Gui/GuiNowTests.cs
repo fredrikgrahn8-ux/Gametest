@@ -85,7 +85,7 @@ public class GuiNowTests
         Assert.Equal(("Wheel", "fast way"), (card.AsideKey, card.Aside));
         var known = OnceKnown(ToolInHand with { InHand = [], Silo = AtTheLock })[0];
         Assert.Equal(["30 s", "heard 60 m"], known.Facts);
-        Assert.Equal("fast", known.Aside);
+        Assert.Equal("fast, alarm halfway", known.Aside);
         Assert.NotNull(card.Why);
         Assert.Null(card.Progress);
     }
@@ -108,8 +108,9 @@ public class GuiNowTests
             // The anchor points have no use yet, so nothing is said of them.
             Assert.DoesNotContain("anchor", card.Aside, StringComparison.Ordinal);
 
-            // The longest title leaves no room for the way beside its price.
-            Assert.True(ore > 0 || card.Aside.StartsWith(WorkWays.Name(way), StringComparison.Ordinal));
+            // The longest title leaves no room for the way beside its price, and none does beside what can happen and the tool that is not there.
+            var danger = Disturbances.ForSilo(step, way)?.Kind;
+            Assert.Equal(danger switch { DisturbanceKind.CasingBinds => "jam, no torch", DisturbanceKind.LockCountdown => "alarm, no tool", _ => ore > 0 ? card.Aside : WorkWays.Name(way) }, card.Aside);
         }
     }
 
@@ -169,7 +170,7 @@ public class GuiNowTests
     {
         var breaks = AtTheLock with { BreaksLock = true };
         var card = OnceKnown(ToolInHand with { Silo = breaks })[0];
-        Assert.Equal("fast, breaks it", card.Aside);
+        Assert.Equal("alarm, breaks it", card.Aside);
 
         // The price and the missing tool have no room together on the known card: the tool is among the words of Alt.
         var state = new GuiState { Silo = breaks };
@@ -179,6 +180,44 @@ public class GuiNowTests
         Assert.True(GuiNow.Of(state, Known(state), false)[0].HasMore);
         Assert.StartsWith("No breaching tool.", Shown(new GuiState { Silo = breaks with { Working = true } })[0].Why, StringComparison.Ordinal);
         Assert.EndsWith("No breaching tool.", Shown(new GuiState { Silo = breaks with { BegunByOther = true } })[0].Why, StringComparison.Ordinal);
+    }
+
+    // One who has read that the alarm or the jam comes is still told that it does, wherever there is work to choose the way for.
+    [Fact]
+    public void WhatCanHappenIsStillSaidToOneWhoKnows()
+    {
+        static string Aside(int step, WorkWay way, params Carried[] carried) => OnceKnown(new GuiState { Silo = new SiloHere(step, way, Silo.Ore), Carried = carried })[0].Aside;
+        foreach (var way in new[] { WorkWay.Safe, WorkWay.Fast })
+        {
+            Assert.Equal(WorkWays.Name(way) + ", can jam", Aside(0, way, Torch with { Place = GearPlace.Tool }));
+            Assert.Equal(WorkWays.Name(way) + ", can jam", Aside(0, way, Torch));
+            Assert.Equal(WorkWays.Name(way) + ", alarm halfway", Aside(1, way, Tool with { Place = GearPlace.Tool }));
+            Assert.Equal(WorkWays.Name(way) + ", alarm halfway", Aside(1, way, Tool));
+            Assert.Equal("alarm, no tool", Aside(1, way));
+        }
+
+        Assert.Equal("quiet", Aside(1, WorkWay.Quiet));
+
+        // Settled, it is not told of.
+        foreach (var phase in new[] { DisturbancePhase.Answered, DisturbancePhase.WentOff })
+        {
+            Assert.Equal("fast", OnceKnown(ToolInHand with { Silo = AtTheLock with { Phase = phase } })[0].Aside);
+        }
+    }
+
+    [Fact]
+    public void ASpentSuitSaysHowManyHitsAreLeft()
+    {
+        static GuiItem Suit(GuiState state, Learned learned) => GuiNow.Of(state, learned, false).Single(i => i.Kind == GuiKind.Self);
+        var spent = new GuiState { Suit = new(0, BodyState.Healthy) };
+        Assert.Equal("It is spent. Two more hits take you down.", Suit(spent, Learned.Nothing).Why);
+        Assert.Equal(["two more hits down you"], Suit(spent, Known(spent)).Facts);
+        var last = new GuiState { Suit = new(1, BodyState.Healthy) };
+        Assert.Empty(Suit(last, Known(last)).Facts);
+
+        // Asked of the rule itself.
+        var hit = new Condition(0, BodyState.Healthy).Hit(20);
+        Assert.Equal((BodyState.Damaged, BodyState.Downed), (hit.Body, hit.Hit(20).Body));
     }
 
     [Fact]

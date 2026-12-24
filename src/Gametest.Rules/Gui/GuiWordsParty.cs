@@ -165,11 +165,15 @@ public static partial class GuiWords
     /// <summary>The danger that one who is hurt is still told of.</summary>
     public const string OneMoreHit = "one more hit downs you";
 
+    /// <summary>The same once the suit is spent and the body is whole.</summary>
+    public const string TwoMoreHits = "two more hits down you";
+
     /// <summary>What the suit does. A hit that finds it spent takes the body one step down.</summary>
     public static string SuitWhy(SuitNow suit) => suit switch
     {
         { Body: BodyState.Downed } => "You cannot move or work.",
         { Body: BodyState.Damaged } => "One more hit and you are down.",
+        { Suit: <= 0 } => "It is spent. Two more hits take you down.",
         _ => "It takes the hits. When it is spent, two more take you down.",
     };
 
@@ -210,6 +214,7 @@ public static partial class GuiWords
         WordKind.Hit => ("You are hit", [Text($"suit −{word.Number} %")], Text($"No shot reaches farther than {Gametest.Logic.AimedShot.RangeCm / CentimetresPerMetre} m: get away.")),
         WordKind.Emptied => Came(word.Emptied),
         WordKind.Woke => Woke(word.Number),
+        WordKind.BackpackGone => ("Somebody has emptied your backpack", [], null),
         WordKind.Down => (YouAreDown, [], "You cannot move or work. Start the game again."),
         WordKind.Plainer => ("The land is drawn plainer now", [], "The picture was slow. Press [F4] to have it as it was."),
         WordKind.Trouble => ("Something went wrong", [], "Press [F3] to read what."),

@@ -343,6 +343,9 @@ public enum WordKind
     /// <summary>The line of listening buoys is near (<see cref="LineAhead"/>).</summary>
     BuoysAhead,
 
+    /// <summary>The player's own backpack no longer lies where it lay, and it was somebody else who emptied it.</summary>
+    BackpackGone,
+
     /// <summary>What came of a press at a backpack, in <see cref="Word.Emptied"/>.</summary>
     Emptied,
 

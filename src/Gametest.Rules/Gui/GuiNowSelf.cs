@@ -24,7 +24,12 @@ public static partial class GuiNow
         {
             var line = OfSelf(
                 string.Empty, GuiWords.Suit(suit.Suit), GuiWords.Body(suit.Body) is { } body ? [body] : [], GuiWords.SuitWhy(suit), Math.Clamp(suit.Suit / (float)Condition.Fresh.Suit, 0f, 1f));
-            yield return suit.Body == BodyState.Damaged ? StillSays(line, [.. line.Item.Facts, GuiWords.OneMoreHit]) : line;
+            yield return suit switch
+            {
+                { Body: BodyState.Damaged } => StillSays(line, [.. line.Item.Facts, GuiWords.OneMoreHit]),
+                { Body: BodyState.Healthy, Suit: <= 0 } => StillSays(line, [GuiWords.TwoMoreHits]),
+                _ => line,
+            };
         }
 
         if (state.Lamp is { } lamp)
