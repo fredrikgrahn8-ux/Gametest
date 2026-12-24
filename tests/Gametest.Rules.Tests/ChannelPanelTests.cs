@@ -82,6 +82,7 @@ public class ChannelPanelTests
     [Theory]
     [InlineData(Pace.Still, "Standing still")]
     [InlineData(Pace.Creep, "Creeping")]
+    [InlineData(Pace.Stroll, "Walking calmly")]
     [InlineData(Pace.Walk, "Walking")]
     [InlineData(Pace.Run, "Running")]
     public void EachPaceHasAWord(Pace pace, string expected) =>

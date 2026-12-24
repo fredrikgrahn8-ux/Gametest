@@ -221,6 +221,7 @@ public class CellDoingTests
         Assert.Equal(1, Rares(new WorldState(3, works)));
         Assert.Equal(0, Rares(new WorldState(4, works)));
         Assert.Equal(1, Rares(new WorldState(5, stands)));
+        Assert.Equal(1, Rares(new WorldState(6, [stands[0] with { Strolls = true }])));
 
         int Rares(WorldState full)
         {

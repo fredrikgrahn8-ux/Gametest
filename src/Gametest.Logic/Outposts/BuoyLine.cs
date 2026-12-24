@@ -10,6 +10,7 @@ namespace Gametest.Logic.Outposts;
 /// <item><term>Buoys, and metres between them</term><description>14, 88 m: the middle of a gap is 44 m from two of them</description></item>
 /// <item><term>Heard at a walk by day</term><description>27 m with two tools, 36 m with half a silo too: both slip through</description></item>
 /// <item><term>Heard at a walk after sunset</term><description>40 m with two tools: slips through; 54 m with half a silo too: heard in every gap</description></item>
+/// <item><term>Heard at a stroll after sunset</term><description>45 m with half a silo: heard in every gap, and at no lower sound would it be; 33 m with two tools</description></item>
 /// <item><term>Heard at a creep after sunset</term><description>15 m with all of it: slips through, for some 62 m at 1.3 m/s in place of 4.35, half a minute more</description></item>
 /// <item><term>The way round either end</term><description>720 m more close round its hearing and 800 m by one corner: some three minutes with half a silo at a walk</description></item>
 /// </list>

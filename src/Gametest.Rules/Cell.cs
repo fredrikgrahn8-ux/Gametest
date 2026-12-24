@@ -99,8 +99,8 @@ public sealed partial class Cell
     // Helmet is its helmet, which a lock on it climbs by; Condition its suit and body; ShotTurn the server turn of its
     // last shot, 0 for none, which a lock on it counts as running for a while.
     // Credit is the client turns its steps may still be credited with (see ClockSlackClientTurns). Hands is what it had in
-    // them; what it worked at ends with the cell that counted it.
-    private readonly SortedDictionary<int, (State State, uint Turn, uint? LastTurn, State HandedOver, byte Place, Movement Movement, HelmetKind Helmet, Condition Condition, uint ShotTurn, TurnCredit Credit, byte Hands)> bridges = [];
+    // them; what it worked at ends with the cell that counted it. Strolls is whether it said that it strolls.
+    private readonly SortedDictionary<int, (State State, uint Turn, uint? LastTurn, State HandedOver, byte Place, Movement Movement, HelmetKind Helmet, Condition Condition, uint ShotTurn, TurnCredit Credit, byte Hands, bool Strolls)> bridges = [];
 
     /// <summary>
     /// Makes a cell. With a <paramref name="ground"/> every member's state is checked as a step from its last good
@@ -2221,7 +2221,7 @@ public sealed partial class Cell
         }
 
         member.Take(message.State, message.Turn);
-        member.Hear(message.Lamp, message.Working, message.Way, Turn);
+        member.Hear(message.Lamp, message.Working, message.Way, message.Strolls, Turn);
         member.HearPress(message.Press);
         return UpdateResult.Updated;
     }
@@ -2263,7 +2263,7 @@ public sealed partial class Cell
         var takenUp = hasBridge
             ? new Member(message.State, message.Turn, bridge.Place, bridge.Helmet, bridge.Condition, bridge.ShotTurn, bridge.Credit)
             : new Member(message.State, message.Turn, 0, HelmetKind.Simple, Condition.Fresh, 0, new TurnCredit(Turn));
-        takenUp.Hear(message.Lamp, message.Working, message.Way, Turn);
+        takenUp.Hear(message.Lamp, message.Working, message.Way, message.Strolls, Turn);
         takenUp.SetPress(message.Press, spent: true);
         AddTakenUp(playerId, takenUp, save?.Player);
         return UpdateResult.TakenUp;
@@ -2319,7 +2319,7 @@ public sealed partial class Cell
             new Condition(saved.Suit, (BodyState)saved.Body),
             saved.ShotTurn,
             new TurnCredit(Turn));
-        takenUp.Hear(!downed && message.Lamp, !downed && message.Working, message.Way, Turn);
+        takenUp.Hear(!downed && message.Lamp, !downed && message.Working, message.Way, message.Strolls, Turn);
         takenUp.SetPress(message.Press, spent: true);
         var age = Turn > save.Turn ? Turn - save.Turn : 0;
         AddTakenUp(playerId, takenUp, saved);
@@ -2499,7 +2499,7 @@ public sealed partial class Cell
         bridgeRefusals[playerId] = member.Refusals;
 
         var hands = Copy(playerId, member).Hands;
-        bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place, HowMoves(member), member.Helmet, member.Condition, member.ShotTurn, member.Credit, hands);
+        bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place, HowMoves(member), member.Helmet, member.Condition, member.ShotTurn, member.Credit, hands, member.Strolls);
 
         // Each carried cell's charge and its unsent draw go with it; its lumps already sent stay here until answered.
         var released = member.Carried.Select(id => CellThings.IsCell(KindOf(id)) ? cellCharges.Release(id) : (ChargeWh: 0, DrawnWh: 0)).ToList();
@@ -2519,7 +2519,8 @@ public sealed partial class Cell
             Ore: member.Ore,
             CellsWh: member.CellsWh,
             Press: member.Press,
-            PressSpent: member.PressSpent);
+            PressSpent: member.PressSpent,
+            Strolls: member.Strolls);
     }
 
     // Each carried thing's place, in carried order; a move under way is not carried, so the thing is where it was (Ruling 8).
@@ -2571,7 +2572,8 @@ public sealed partial class Cell
             Ore: member.Ore,
             CellsWh: member.CellsWh,
             Press: member.Press,
-            PressSpent: member.PressSpent);
+            PressSpent: member.PressSpent,
+            Strolls: member.Strolls);
 
     /// <summary>
     /// Moves a released player's bridge to a state its client sent after the release, which the cell server also
@@ -2656,6 +2658,7 @@ public sealed partial class Cell
             Ore = handOver.Ore,
             CellsWh = handOver.CellsWh,
             HoldingsAt = Turn,
+            Strolls = handOver.Strolls,
         };
         member.SetPress(handOver.Press, handOver.PressSpent);
         Add(handOver.PlayerId, member);
@@ -2770,7 +2773,8 @@ public sealed partial class Cell
                 new Condition(player.Suit, (BodyState)player.Body),
                 player.ShotTurn,
                 new TurnCredit(Turn),
-                player.Hands);
+                player.Hands,
+                player.Strolls);
         }
     }
 
@@ -3076,10 +3080,11 @@ public sealed partial class Cell
             ? Signature.MovementFromSpeed(SpeedCmPerSecond(previous.State, member.State, last - previous.Turn))
             : Movement.Still;
 
-    // The pace from the same measured speed as HowMoves, and the same rule for a downed member: still.
+    // The pace from the same measured speed as HowMoves, and the same rule for a downed member: still. Whoever says that it
+    // strolls is a stroller where the speed alone would say a creep, which gives off more; nothing said makes anyone quieter.
     private static Pace PaceOf(Member member) =>
         member.Condition.Body != BodyState.Downed && member.Previous is { } previous && member.LastTurn is { } last
-            ? Paces.FromSpeed(SpeedCmPerSecond(previous.State, member.State, last - previous.Turn))
+            ? Paces.Of(SpeedCmPerSecond(previous.State, member.State, last - previous.Turn), member.Strolls)
             : Pace.Still;
 
     // The others the receiver perceives, as it is to be told of them: by the last verdict, or within
@@ -3205,7 +3210,8 @@ public sealed partial class Cell
             Pace: member.Signature?.Pace ?? 0,
             Ground: member.Signature?.Ground ?? 0,
             LoadKg: (byte)Math.Clamp(CarriedLoad.Kilograms(CarriedG(playerId)), 0, byte.MaxValue),
-            HeardBy: HeardBy(member));
+            HeardBy: HeardBy(member),
+            Strolls: member.Strolls);
         return WithDoing(copy, member);
     }
 
@@ -3224,7 +3230,8 @@ public sealed partial class Cell
                 Suit: (byte)b.Value.Condition.Suit,
                 Body: (byte)b.Value.Condition.Body,
                 ShotTurn: b.Value.ShotTurn,
-                Hands: b.Value.Hands)),
+                Hands: b.Value.Hands,
+                Strolls: b.Value.Strolls)),
             .. shadows.Values.SelectMany(s => s.Players),
         ];
         return [.. seen.DistinctBy(o => o.PlayerId)];
@@ -3529,9 +3536,13 @@ public sealed partial class Cell
         /// <summary>Why its last ask to do it all safely was refused or its run stopped; none after an accepted ask or a turn worked by hand.</summary>
         public SafelyReason SafelyWhy { get; set; }
 
-        /// <summary>Takes the lamp, the wish to work and the wanted way of a state taken in a server turn.</summary>
-        public void Hear(bool lamp, bool working, byte way, uint turn)
+        /// <summary>Whether its last taken state said that it strolls when it walks (<see cref="PlayerState.Strolls"/>).</summary>
+        public bool Strolls { get; set; }
+
+        /// <summary>Takes the lamp, the wish to work, the wanted way and the word of the stroll of a state taken in a server turn.</summary>
+        public void Hear(bool lamp, bool working, byte way, bool strolls, uint turn)
         {
+            Strolls = strolls;
             Lamp = lamp;
             Working = working;
             WantedWay = way;
