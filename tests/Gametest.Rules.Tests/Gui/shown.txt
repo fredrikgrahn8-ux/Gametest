@@ -1434,6 +1434,7 @@ Alt: Self BottomLeft {9} 29.0 cells on your account, 100 ore, 4.0 kg
 Alt: Self BottomLeft {1} [B] Backpack
 Alt: Self BottomLeft {4} [L] Lamp on or off
 Alt: Self BottomLeft {4} [Tab] Aim at the nearest
+Alt: Self BottomLeft {3} [X] Jog or walk
 Alt: Self BottomLeft {4} [R] Give the next thing
 Alt: Self BottomLeft {5} [H] Take out the next tool
 Alt: Self BottomLeft {9} [T] Ask your comrade to come along, or to stay

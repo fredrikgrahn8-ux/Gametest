@@ -283,6 +283,17 @@ public class GuiPartyTests
         Assert.Equal([GuiKind.Card, GuiKind.Word, GuiKind.Target], Shown(full).Select(i => i.Kind));
     }
 
+    // The key that no card names is said with the others, while Alt is held, and nothing stays on the screen of it.
+    [Fact]
+    public void TheKeyOfTheWalkIsSaidOnlyWhileAltIsHeld()
+    {
+        var state = GuiMatch.StateOf(new ClientSees { WorldAtMs = null, E = EHeld.No });
+
+        var said = Assert.Single(GuiNow.Of(state, Learned.Nothing, true), i => i.Key == "X");
+        Assert.Equal((GuiKind.Self, "Jog or walk"), (said.Kind, said.Title));
+        Assert.DoesNotContain(Shown(state), i => i.Title == "Jog or walk");
+    }
+
     [Fact]
     public void TheSuitIsTheTraceOfAHitAndAltShowsItWhole()
     {

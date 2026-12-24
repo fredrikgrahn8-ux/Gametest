@@ -23,7 +23,7 @@ public static partial class GuiMatch
     public const int BesideCm = 2 * Perceiving.NearCm;
 
     /// <summary>The keys that no card names.</summary>
-    public static IReadOnlyList<(string Key, string Does)> OtherKeys { get; } = [("B", "Backpack"), ("L", "Lamp on or off"), ("Tab", "Aim at the nearest"), ("R", "Give the next thing"), ("H", "Take out the next tool"), ("T", "Ask your comrade to come along, or to stay"), ("V", "Look over the shoulder; hold for the other"), ("F3", "The old screen")];
+    public static IReadOnlyList<(string Key, string Does)> OtherKeys { get; } = [("B", "Backpack"), ("L", "Lamp on or off"), ("Tab", "Aim at the nearest"), ("X", "Jog or walk"), ("R", "Give the next thing"), ("H", "Take out the next tool"), ("T", "Ask your comrade to come along, or to stay"), ("V", "Look over the shoulder; hold for the other"), ("F3", "The old screen")];
 
     /// <summary>What the screen needs, from what the client knows.</summary>
     /// <param name="sees">What the client knows.</param>
