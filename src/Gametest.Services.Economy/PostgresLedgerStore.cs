@@ -29,6 +29,7 @@ public sealed class PostgresLedgerStore : ILedgerStore
         CREATE TABLE IF NOT EXISTS ledger_legs (transfer_key text NOT NULL REFERENCES ledger_transfers (key), leg int NOT NULL, from_account text NOT NULL, to_account text NOT NULL, amount bigint NOT NULL CHECK (amount > 0), asset text NOT NULL, PRIMARY KEY (transfer_key, leg));
         CREATE UNIQUE INDEX IF NOT EXISTS ledger_things_minted_once ON ledger_transfers (asset) WHERE asset <> 'cells' AND from_account LIKE 'source:%';
         ALTER TABLE ledger_transfers ADD COLUMN IF NOT EXISTS server int NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS fence bigint NOT NULL DEFAULT 0;
+        ALTER TABLE ledger_places ADD COLUMN IF NOT EXISTS placed bigserial;
         ALTER TABLE ledger_rejected ADD COLUMN IF NOT EXISTS server int NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS fence bigint NOT NULL DEFAULT 0;
         """;
 
@@ -53,7 +54,7 @@ public sealed class PostgresLedgerStore : ILedgerStore
     private const string InsertRejected = "INSERT INTO ledger_rejected (key, outcome, at, asset, server, fence) VALUES ($1, $2, now(), $3, $4, $5)";
 
     private const string PutPlace =
-        "INSERT INTO ledger_places (asset, x_cm, z_cm) VALUES ($1, $2, $3) ON CONFLICT (asset) DO UPDATE SET x_cm = EXCLUDED.x_cm, z_cm = EXCLUDED.z_cm";
+        "INSERT INTO ledger_places (asset, x_cm, z_cm) VALUES ($1, $2, $3) ON CONFLICT (asset) DO UPDATE SET x_cm = EXCLUDED.x_cm, z_cm = EXCLUDED.z_cm, placed = EXCLUDED.placed";
 
     private const string DeletePlace = "DELETE FROM ledger_places WHERE asset = $1";
 
@@ -77,10 +78,10 @@ public sealed class PostgresLedgerStore : ILedgerStore
 
     // The things are the crates; COLLATE "C" orders as ordinal does.
     private const string ThingsQuery = """
-        SELECT b.asset, b.account, COALESCE(p.x_cm, 0), COALESCE(p.z_cm, 0), COALESCE(c.balance, 0)
+        SELECT b.asset, b.account, COALESCE(p.x_cm, 0), COALESCE(p.z_cm, 0), COALESCE(c.balance, 0), COALESCE(p.placed, 0)
         FROM ledger_balances b LEFT JOIN ledger_places p ON p.asset = b.asset AND b.account = 'ground'
         LEFT JOIN ledger_balances c ON c.asset = 'cells' AND c.account = 'thing:' || substring(b.asset from 7)
-        WHERE b.balance = 1 AND b.asset LIKE 'crate-%' AND (b.account LIKE 'player:%' OR b.account LIKE 'locker:%' OR b.account IN ('ground', 'vault'))
+        WHERE b.balance = 1 AND b.asset LIKE 'crate-%' AND (b.account LIKE 'player:%' OR b.account LIKE 'locker:%' OR b.account LIKE 'thing:%' OR b.account IN ('ground', 'vault'))
         ORDER BY b.asset COLLATE "C"
         """;
 
@@ -204,7 +205,9 @@ public sealed class PostgresLedgerStore : ILedgerStore
                 var things = new List<ThingHolding>();
                 while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                 {
-                    things.Add(new ThingHolding(reader.GetString(0), reader.GetString(1), reader.GetInt32(2), reader.GetInt32(3), reader.GetInt64(4)));
+                    var asset = reader.GetString(0);
+                    var placed = LedgerAssets.BackpackOwner(asset) == 0 ? 0 : reader.GetInt64(5);
+                    things.Add(new ThingHolding(asset, reader.GetString(1), reader.GetInt32(2), reader.GetInt32(3), reader.GetInt64(4), placed));
                 }
 
                 return things;

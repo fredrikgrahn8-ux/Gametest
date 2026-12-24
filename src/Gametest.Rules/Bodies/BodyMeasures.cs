@@ -28,6 +28,11 @@ public sealed record BodyMeasures
     /// <summary>From the bone to the skin of each finger's inside, the thumb's first.</summary>
     public required IReadOnlyList<float> Fingers { get; init; }
 
+    /// <summary>
+    /// How far each finger is spread at its root, in degrees and toward the thumb, the thumb's own first: closed on a grip they would else lie so close together that they look like one. Empty for not at all.
+    /// </summary>
+    public IReadOnlyList<float> Spread { get; init; } = [];
+
     /// <summary>How thick the gloves are.</summary>
     public required float Glove { get; init; }
 
@@ -61,6 +66,9 @@ public sealed record BodyMeasures
     public float LeftAcross { get; init; } = 0.95f;
 
     public float LeftTipped { get; init; } = 0.3f;
+
+    /// <summary>How this body stands with a butt in its shoulder, where that is not as today's figure does; null for that figure itself.</summary>
+    public AimStance? Aims { get; init; }
 
     /// <summary>The upper arm and the forearm together.</summary>
     public double ArmMetres { get; init; }
@@ -96,6 +104,7 @@ public sealed record BodyMeasures
             Palm = [.. Rows(said.Palm, PalmPoints, "palm").Select(p => At(p, "palm"))],
             RightHolds = At(said.RightHolds, "rightHolds"),
             Fingers = Row(said.Fingers, FingerCount, "fingers"),
+            Spread = said.Spread is { } spread ? Row(spread, FingerCount, "spread") : [],
             Glove = said.Glove ?? throw Missing("glove"),
             RightEye = At(said.RightEye, "rightEye"),
             ShoulderSlope = At(said.ShoulderSlope, "shoulderSlope"),
@@ -108,6 +117,10 @@ public sealed record BodyMeasures
                 : null,
             Chest = said.Chest is { } chest
                 ? new ChestPlace(chest.Aside, chest.Up, [.. Rows(chest.Forward, 2, "chest").Select(f => f.Length == 2 ? new Vector2(f[0], f[1]) : throw Missing("chest"))])
+                : null,
+            Aims = said.Aims is { } aims
+                ? new AimStance(
+                    At(aims.Butt, "aims.butt"), One(aims.Cant, "aims.cant"), One(aims.Lean, "aims.lean"), Pair(aims.Turn, "aims.turn"), One(aims.Arm, "aims.arm"), One(aims.Hand, "aims.hand"), At(aims.Head, "aims.head"), One(aims.Neck, "aims.neck"), Pair(aims.Forward, "aims.forward"), Pair(aims.Up, "aims.up"))
                 : null,
             LeftAcross = said.LeftAcross,
             LeftTipped = said.LeftTipped,
@@ -124,13 +137,19 @@ public sealed record BodyMeasures
 
     private static Vector3 At(float[]? given, string name) => given is { Length: 3 } ? new Vector3(given[0], given[1], given[2]) : throw Missing(name);
 
+    private static (float, float) Pair(float[]? given, string name) => given is { Length: 2 } ? (given[0], given[1]) : throw Missing(name);
+
+    private static float One(float? given, string name) => given ?? throw Missing(name);
+
     private static InvalidDataException Missing(string name) => new($"a body's file does not say its {name}");
 
     private sealed record Said(
         float[][]? Palm, float[]? RightHolds, float[]? Fingers, float? Glove, float[]? RightEye, float[]? ShoulderSlope, float[][]? Cheek, float[]? TriggerFrom, float[]? TriggerTo, float[]? ThumbBends,
-        SaidTurned? Turned, SaidChest? Chest, double ArmMetres = 0.495, double LegRatio = 1, double SprintStride = 1, float LidTurn = 0, float LeftAcross = 0.95f, float LeftTipped = 0.3f);
+        SaidTurned? Turned, SaidChest? Chest, SaidAims? Aims, float[]? Spread, double ArmMetres = 0.495, double LegRatio = 1, double SprintStride = 1, float LidTurn = 0, float LeftAcross = 0.95f, float LeftTipped = 0.3f);
 
     private sealed record SaidTurned(float[]? RightHolds, float[]? TriggerFrom, float[]? TriggerTo);
+
+    private sealed record SaidAims(float[]? Butt, float? Cant, float? Lean, float[]? Turn, float? Arm, float? Hand, float[]? Head, float? Neck, float[]? Forward, float[]? Up);
 
     private sealed record SaidChest(float Aside, float Up, float[][]? Forward);
 }
@@ -140,6 +159,22 @@ public sealed record BodyMeasures
 /// <param name="TriggerFrom">How far the forefinger is bent on the trigger, at the least.</param>
 /// <param name="TriggerTo">And at the most.</param>
 public sealed record OtherHold(Vector3 RightHolds, IReadOnlyList<float> TriggerFrom, IReadOnlyList<float> TriggerTo);
+
+/// <summary>
+/// How a body stands with a butt in its shoulder and the eye behind the sight. Angles are in degrees. A weapon that is long, or whose hand is laid further out, is held as it asks beside this.
+/// </summary>
+/// <param name="Butt">Where the butt's middle is on the body at rest, in metres: in the hollow between the collarbone and the arm, and not on the collarbone by the neck.</param>
+/// <param name="Cant">How far the weapon's top is rolled in toward the face. It turns about the bore, which points where it did.</param>
+/// <param name="Lean">How far the upper body leans forward.</param>
+/// <param name="Turn">The least and the most that the chest turns to the right.</param>
+/// <param name="Arm">How much of the left arm's length is used at the most: a straight arm holds nothing.</param>
+/// <param name="Hand">How far ahead of the butt the left hand is at the most, in metres: on a long handguard it is laid nearer than at its middle.</param>
+/// <param name="Head">The head's turn to the left, up, and over toward the stock.</param>
+/// <param name="Neck">How much longer than it is the neck may be drawn.</param>
+/// <param name="Forward">How far the left and the right shoulder are drawn forward.</param>
+/// <param name="Up">And up.</param>
+public sealed record AimStance(
+    Vector3 Butt, float Cant, float Lean, (float Least, float Most) Turn, float Arm, float Hand, Vector3 Head, float Neck, (float Left, float Right) Forward, (float Left, float Right) Up);
 
 /// <summary>Where the front of today's figure is on another body.</summary>
 /// <param name="Aside">How much nearer the middle.</param>

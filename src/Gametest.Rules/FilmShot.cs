@@ -18,7 +18,7 @@ public readonly record struct FilmGlide(double From, double To)
 /// <summary>
 /// One shot of a film of the evening, as a line of its script has it: <c>name seconds time weather x,z heading</c>, the place in metres and the heading in degrees as the rules have them, and then words, of which each may be
 /// left out: <c>speed=</c> in metres a second; <c>mate=ahead,aside</c> in metres, one more who walks alike, and a third number for how much more he is turned; <c>pitch=</c>, <c>distance=</c>, <c>aside=</c> and <c>lens=</c>
-/// for the camera behind the player, each a number or <c>from:to</c>; <c>then=weather@second</c>; <c>silo=</c> its state; <c>work=</c> the step that goes on, and after a comma the one that the other is at; <c>load=</c> how many kilograms each has on the back; <c>shot=</c> and <c>heard=</c>, the second when a shot falls and
+/// for the camera behind the player, each a number or <c>from:to</c>; <c>stands=</c> and <c>gaze=</c>, each a part of the shot from 0 to 1: the camera stands where it would be then, and looks at where the player is then; <c>then=weather@second</c>; <c>silo=</c> its state; <c>work=</c> the step that goes on, and after a comma the one that the other is at; <c>load=</c> how many kilograms each has on the back; <c>shot=</c> and <c>heard=</c>, the second when a shot falls and
 /// when the buoys begin to hear; <c>nobody</c>; <c>fade=in</c>, <c>out</c> or <c>both</c>.
 /// </summary>
 public sealed record FilmShot
@@ -62,6 +62,12 @@ public sealed record FilmShot
     /// <summary>How wide the camera sees, in degrees from top to bottom.</summary>
     public FilmGlide Lens { get; init; } = Still(75);
 
+    /// <summary>The part of the shot, 0 to 1, whose camera is where the camera stands all through; null when it goes along with the player.</summary>
+    public double? Stands { get; init; }
+
+    /// <summary>The part of the shot, 0 to 1, when the player is where the camera looks all through; null when it follows him.</summary>
+    public double? Gaze { get; init; }
+
     /// <summary>The weather that comes, and in which second; null when it stays.</summary>
     public (byte Weather, double At)? Then { get; init; }
 
@@ -91,6 +97,12 @@ public sealed record FilmShot
 
     /// <summary>Whether it goes into the dark.</summary>
     public bool FadesOut { get; init; }
+
+    /// <summary>The part of the shot whose camera's place it is when <paramref name="share"/> of it has gone.</summary>
+    public double StandsAt(double share) => Stands ?? share;
+
+    /// <summary>The part of the shot whose player the camera looks at when <paramref name="share"/> of it has gone.</summary>
+    public double GazesAt(double share) => Gaze ?? share;
 
     /// <summary>The shots of a script: a line each, and those that begin with # are for people.</summary>
     /// <exception cref="FormatException">Something in a line cannot be understood; the message has the line.</exception>
@@ -134,6 +146,8 @@ public sealed record FilmShot
             "distance" => shot with { Distance = Glide(value) },
             "aside" => shot with { Aside = Glide(value) },
             "lens" => shot with { Lens = Glide(value) },
+            "stands" => shot with { Stands = Part(value) },
+            "gaze" => shot with { Gaze = Part(value) },
             "then" when value.Split('@') is [var weather, var at] => shot with { Then = (WeatherOf(weather), Number(at)) },
             "silo" => shot with { Silo = value },
             "work" => Numbers(value, 1, 2) is var steps ? shot with { Work = (int)steps[0], MateWork = steps.Length > 1 ? (int)steps[1] : null } : shot,
@@ -151,6 +165,8 @@ public sealed record FilmShot
     private static FilmGlide Glide(string text) => text.Split(':') is [var from, var to] ? new(Number(from), Number(to)) : Still(Number(text));
 
     private static double Number(string text) => double.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture);
+
+    private static double Part(string text) => Number(text) is >= 0 and <= 1 and var part ? part : throw new FormatException($"'{text}' is no part of a shot, 0 to 1");
 
     private static double[] Numbers(string text, int least, int most)
     {

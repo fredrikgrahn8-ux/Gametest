@@ -11,7 +11,8 @@ public sealed class LedgerBook
     private readonly Dictionary<(string Account, string Asset), long> _balances = [];
     private readonly List<(string Key, string Account, long Amount)> _entries = [];
     private readonly Dictionary<string, (long Sourced, long Sunk, long Transfers)> _totals = [];
-    private readonly Dictionary<string, (int XCm, int ZCm)> _places = [];
+    private readonly Dictionary<string, (int XCm, int ZCm, long Placed)> _places = [];
+    private long _placed;
 
     /// <summary>Every entry, in booking order.</summary>
     public IReadOnlyList<(string Key, string Account, long Amount)> Entries => _entries;
@@ -84,7 +85,7 @@ public sealed class LedgerBook
 
         if (to.Kind == AccountKind.Ground)
         {
-            _places[leg.Asset] = (xCm, zCm);
+            _places[leg.Asset] = (xCm, zCm, ++_placed);
         }
     }
 
@@ -121,7 +122,7 @@ public sealed class LedgerBook
         return new LedgerSum(exists, sourced, sunk, transfers);
     }
 
-    /// <summary>Every thing a player, a locker or the ground holds now, in asset order, with its place when it lies on the ground.</summary>
+    /// <summary>Every thing a player, a locker, a backpack or the ground holds now, in asset order, with its place when it lies on the ground.</summary>
     /// <returns>The holdings.</returns>
     public IReadOnlyList<ThingHolding> Things()
     {
@@ -130,8 +131,8 @@ public sealed class LedgerBook
         {
             if (balance == 1 && LedgerAssets.IsThing(asset) && LedgerAccount.TryParse(account, out var parsed) && parsed.IsHolder)
             {
-                var (x, z) = parsed.Kind == AccountKind.Ground ? _places.GetValueOrDefault(asset) : default;
-                things.Add(new ThingHolding(asset, account, x, z, BalanceOf($"thing:{asset["crate-".Length..]}")));
+                var (x, z, placed) = parsed.Kind == AccountKind.Ground ? _places.GetValueOrDefault(asset) : default;
+                things.Add(new ThingHolding(asset, account, x, z, BalanceOf($"thing:{asset["crate-".Length..]}"), LedgerAssets.BackpackOwner(asset) == 0 ? 0 : placed));
             }
         }
 

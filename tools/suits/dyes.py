@@ -9,22 +9,24 @@ import os
 SHELL = 14
 MIRROR, GLASS, WIRE, THREAD = "#7d8482", "#0d1211", "#7b7d78", "#8f897b"
 COAT = {
-    "woman": (["#643c34", "#6d706b", "#2b2b29", "#3b3e3d", "#464138", "#303335", "#545c56", "#383a37", "#3a4041", "#6b6c66", "#272828", "#32363a", "#4f5f68", "#403a39", "#4b514e", "#6b7776"],
-              ["#80584c", "#83867f", "#474641", "#535755", "#5c564a", "#4c5051", "#7a8278", "#5f615b", "#73756f", "#9c9c94", "#4a4a47", "#3f454a", "#6a7a83", "#635d5a", "#737973", "#848e8b"],
+    "woman": (["#643c34", "#6d706b", "#2b2b29", "#3b3e3d", "#464138", "#303335", "#545c56", "#444640", "#3a4041", "#6b6c66", "#272828", "#32363a", "#45484a", "#403a39", "#4b514e", "#4c5655"],
+              ["#80584c", "#83867f", "#474641", "#535755", "#5c564a", "#4c5051", "#7a8278", "#5f615b", "#73756f", "#9c9c94", "#4a4a47", "#3f454a", "#5f6365", "#635d5a", "#737973", "#66716f"],
               "#3a6673", "#37424a"),
-    "man": (["#6b7776", "#666c6d", "#292a2a", "#34393b", "#4c524a", "#2b2a29", "#45484a", "#2f3231", "#383d3e", "#66665f", "#252525", "#2e3033", "#4a5050", "#5e665c", "#3d4344", "#643c34"],
-            ["#848e8b", "#7d8283", "#474641", "#4a5154", "#5e645a", "#484645", "#6c7172", "#4d5150", "#73756f", "#9c9c94", "#484846", "#3c3e42", "#5e6464", "#7e867a", "#6c7477", "#80584c"],
+    "man": (["#6b7776", "#666c6d", "#292a2a", "#383733", "#4c524a", "#2b2a29", "#45484a", "#3d403d", "#383d3e", "#66665f", "#252525", "#2e3033", "#4a5050", "#5e665c", "#474a45", "#643c34"],
+            ["#848e8b", "#7d8283", "#474641", "#52514c", "#5e645a", "#484645", "#6c7172", "#4d5150", "#73756f", "#9c9c94", "#484846", "#3c3e42", "#5e6464", "#7e867a", "#70746c", "#80584c"],
             "#843640", "#2f3532"),
 }
-# What the shield has in front is meant to be seen, and is painted paler than anything that one moves in.
-SHIELD_FRONT = {"woman": ("#5f6d73", "#34383a"), "man": ("#626862", "#383a37")}
+# The shield's plates, and under their polymer the bare fibre; and its apron of hide, which is dark: pale and warm over the thighs would be skin in a low sun.
+WOOL, HIDE = 3, 5
+SHIELD = {"woman": {SHELL: ("#4d585e", "#7d7a6d"), HIDE: ("#2f2926", "#6a5d52"), WOOL: ("#4a4e51", "#63676a")}, "man": {SHELL: ("#4f554f", "#7d7a6d"), HIDE: ("#33291f", "#6e6050"), WOOL: ("#4b4a45", "#65645e")}}
 
 
 def of(suit, who):
     whole, bared, signal, stripe = COAT[who]
     whole, bared = list(whole), list(bared)
     if suit == "shield":
-        whole[SHELL], bared[SHELL] = SHIELD_FRONT[who]
+        for stuff, (new, worn) in SHIELD[who].items():
+            whole[stuff], bared[stuff] = new, worn
     # The mirror cloth where an edge is turned out, wire on the boots, glass in sheet, the signal colour on shells, a dark stripe in what is knitted, thread on what is mended.
     sewn = [MIRROR, stripe, stripe, stripe, stripe, WIRE, WIRE, stripe, GLASS, WIRE, WIRE, stripe, stripe, MIRROR, signal, THREAD]
     return {"whole": whole, "bared": bared, "sewn": sewn}

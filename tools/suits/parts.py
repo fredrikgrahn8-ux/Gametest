@@ -18,6 +18,7 @@ class Piece:
         self.tint = 1.0                 # how light it is, beside others of the same stuff
         self.without = ()               # slots whose parts do not darken it
         self.matters = 1.0              # how large it lies in the picture, to its size
+        self.coarse = None              # its own coarse form, when it is not to be thinned: points, triangles, and where each corner lies in the picture and on the cloth
         self.reach = 0.012              # how far the coarse form may be from the fine one
         self.uncut = None               # where two panels meet and are not cut apart
 
@@ -55,6 +56,24 @@ def sheet(rings, closed, name, slot, stuff, w, paint=None, count=None, v0=0.0, t
     uv = np.stack([girth[0][j], down[f // n]], -1)
     weights = w(p) if callable(w) else np.repeat(np.asarray(w, float)[None], len(p), 0)
     return Piece(name, slot, stuff, p, f, weights, uv, paint=paint, count=count, atlas=uv, two_sided=two_sided, flap=None if flap is None else np.asarray(flap).reshape(-1))
+
+
+def coarser(q, across, rows, columns):
+    """Of a sheet with so many points across, closed all round, the form that only some of its rows and columns make: its edges stay where they are, which they do not when it is thinned."""
+    col, row = q.f % across, q.f // across
+    u, v = np.zeros(across + 1), np.zeros(len(q.p) // across)
+    wrapped = (col == 0) & (q.uv[..., 0] > 1e-9)
+    u[col[~wrapped]], u[across], v[row] = q.uv[~wrapped][:, 0], q.uv[..., 0].max(), q.uv[..., 1]
+    n = len(columns)
+    p = q.p.reshape(-1, across, 3)[rows][:, columns].reshape(-1, 3)
+    f = grid(n, len(rows), True)
+    j = f % n
+    j = np.where((j.max(1) - j.min(1) > n // 2)[:, None] & (j == 0), n, j)
+    uv = np.stack([u[np.r_[columns, across]][j], v[rows][f // n]], -1)
+    # The same side out as it has.
+    if np.sign((normals_of(p, f) * (p - p.mean(0))).sum()) != np.sign((normals_of(q.p, q.f) * (q.p - q.p.mean(0))).sum()):
+        f, uv = f[:, ::-1], uv[:, ::-1]
+    return p, f, uv, uv.copy()
 
 
 def joined(name, pieces):

@@ -40,5 +40,21 @@ public class ShaderTextTests
         Assert.Equal(1, text.Split("void fragment()").Length - 1);
     }
 
+    /// <summary>
+    /// Godot 4.7.1 stops the whole game ("!rc_owner") when the collector lets go of a shader at the moment when something that it includes is given to C# for the first time. What is never given to C# cannot be hit: the client reads
+    /// such texts from their files (<c>LandSurface.TextOf</c>).
+    /// </summary>
+    [Fact]
+    public void WhatShadersIncludeIsNeverGivenToCSharp()
+    {
+        var client = Path.GetFullPath(Path.Combine(Folder(), ".."));
+        var apart = Path.DirectorySeparatorChar;
+        var files = Directory.EnumerateFiles(client, "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{apart}.godot{apart}", StringComparison.Ordinal) && !f.Contains($"{apart}obj{apart}", StringComparison.Ordinal) && !f.Contains($"{apart}bin{apart}", StringComparison.Ordinal)).ToArray();
+        Assert.NotEmpty(files);
+        var named = files.SelectMany(f => File.ReadLines(f).Where(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal) && l.Contains("ShaderInclude", StringComparison.Ordinal)).Select(l => $"{Path.GetFileName(f)}: {l.Trim()}"));
+        Assert.Empty(named);
+    }
+
     private static string Folder([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "client", "materials");
 }

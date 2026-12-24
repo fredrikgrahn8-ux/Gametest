@@ -38,6 +38,18 @@ public class FilmShotTests
     }
 
     [Fact]
+    public void TheCameraGoesAlongUnlessItIsToldToStand()
+    {
+        var along = FilmShot.Read("a 5 17:20 clear 0,0 90 speed=2");
+        var stands = FilmShot.Read("a 5 17:20 clear 0,0 90 speed=2 stands=0.4");
+        var still = FilmShot.Read("a 5 17:20 clear 0,0 90 speed=2 stands=0.4 gaze=0.5");
+
+        Assert.Equal([0.1, 0.1], new[] { along.StandsAt(0.1), along.GazesAt(0.1) });
+        Assert.Equal([0.4, 0.1, 0.4, 0.9], new[] { stands.StandsAt(0.1), stands.GazesAt(0.1), stands.StandsAt(0.9), stands.GazesAt(0.9) });
+        Assert.Equal([0.4, 0.5, 0.4, 0.5], new[] { still.StandsAt(0.1), still.GazesAt(0.1), still.StandsAt(0.9), still.GazesAt(0.9) });
+    }
+
+    [Fact]
     public void AGlideIsSlowAtBothEndsAndStaysThere()
     {
         var glide = new FilmGlide(10, 20);
@@ -55,6 +67,8 @@ public class FilmShotTests
     [InlineData("a 1 12:00 clear 0,0 0 sings")]
     [InlineData("a 1 12:00 clear 0,0,0 0")]
     [InlineData("a 1 12:00 clear 0,0 0 then=rain")]
+    [InlineData("a 1 12:00 clear 0,0 0 stands=1.2")]
+    [InlineData("a 1 12:00 clear 0,0 0 gaze=-0.1")]
     [InlineData("a one 12:00 clear 0,0 0")]
     public void ALineThatCannotBeUnderstoodIsRefusedWithItsWords(string line) =>
         Assert.Contains(line, Assert.Throws<FormatException>(() => FilmShot.Read(line)).Message, StringComparison.Ordinal);

@@ -47,6 +47,7 @@ internal sealed partial class LandView : Node3D
     private LandSurface? surface;
     private LandPlants? plants;
     private LandAir? air;
+    private LandFeet? feet;
     private LandThings? things;
     private LandWreckage? wreckage;
     private (OutpostView? Outpost, bool IsKnown) told;
@@ -161,6 +162,7 @@ internal sealed partial class LandView : Node3D
     public override void _ExitTree()
     {
         closed.Cancel();
+        feet?.Dispose();
         outpost?.Dispose();
         crowd?.Dispose();
         things?.Dispose();
@@ -170,7 +172,7 @@ internal sealed partial class LandView : Node3D
         surface?.Dispose();
         light?.Dispose();
         maps?.Dispose();
-        (crowd, outpost, things, air, wreckage, plants, surface, light, maps) = (null, null, null, null, null, null, null, null, null);
+        (feet, crowd, outpost, things, air, wreckage, plants, surface, light, maps) = (null, null, null, null, null, null, null, null, null, null);
         read = [];
         prints?.Dispose();
         dress?.Dispose();
@@ -324,6 +326,8 @@ internal sealed partial class LandView : Node3D
         {
             ShowPeople(people, surface.Gathered, things.Stead, light, delta);
         }
+
+        feet!.Follow(people, 1 - light.Weather.Shade);
     }
 
     /// <summary>Puts the highland there when it is time, and says whether it is: in one piece, or its ground first and then its things while something stands before it.</summary>
@@ -512,6 +516,7 @@ internal sealed partial class LandView : Node3D
 
         if (!IsShown)
         {
+            feet?.Hide();
             crowd?.Dispose();
             crowd = null;
             things?.Dispose();
@@ -524,6 +529,7 @@ internal sealed partial class LandView : Node3D
                 MakeThings();
             }
 
+            feet ??= new LandFeet(this);
             light.Light(dayMs, weather, 0);
         }
     }

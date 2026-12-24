@@ -396,7 +396,7 @@ public partial class WeaponHands : SkeletonModifier3D
             var line = weaponNow * hold!.EyeAt;
             var ahead = weaponNow.Basis.X;
             var sighted = HandShape.ToGodot(WeaponHold.HeadBehindSight(
-                HandShape.ToNum(root), upright.Length(), upright.Length() * CarbineHold.NeckStretch, HandShape.ToNum(line), HandShape.ToNum(ahead), HandShape.ToNum(eye)));
+                HandShape.ToNum(root), upright.Length(), upright.Length() * hold.NeckStretch, HandShape.ToNum(line), HandShape.ToNum(ahead), HandShape.ToNum(eye)));
             at = at.Lerp(sighted, now.Sighted);
             var off = at + eye - line;
             var beside = off - (off.Dot(ahead) * ahead);

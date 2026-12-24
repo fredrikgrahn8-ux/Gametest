@@ -19,6 +19,9 @@
 # FORM=town runs the small cluster with the preset bots-town instead: 12 bots in the outpost, most at the counter or the
 # bank, which sell ore, hand cells in and take them out before they walk over the border beside it. It is red with
 # fewer than 6 deals booked, and has none of the floors in thresholds/.
+# FORM=distress is FORM=town with the preset bots-distress and four bots more, out in the free land: two shoot the other two
+# down, which call for help and wake in the outpost while their cell server is killed, and empty the backpacks they left. It is
+# also red with fewer than 2 backpacks left, or emptied.
 # The gateway's address and the registry's connection string are the published cluster's, unless
 # BOT_CHECK_GATEWAY and BOT_CHECK_REGISTRY say otherwise. The floors are read from thresholds/bot-check.json, if there.
 # When a check of this script is red but the bot check program's own verdict is green, the last verdict line is still
@@ -78,8 +81,8 @@ fi
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 dir="$(cd "$1" && pwd)"
 form="${FORM:-small}"
-if [[ "$form" != "small" ]] && [[ "$form" != "full" ]] && [[ "$form" != "town" ]]; then
-    echo "FORM must be small, full or town, but it is '$form'" >&2
+if [[ "$form" != "small" ]] && [[ "$form" != "full" ]] && [[ "$form" != "town" ]] && [[ "$form" != "distress" ]]; then
+    echo "FORM must be small, full, town or distress, but it is '$form'" >&2
     exit 1
 fi
 restart_economy="${RESTART_ECONOMY:-0}"
@@ -142,6 +145,13 @@ if [[ "$form" = "town" ]]; then
     # The floors are of 30 bots at the border; here it is the deals that must be there, of each kind the bots do.
     floors=(--deals-of-each-at-least 3)
     echo "bot check: in the outpost"
+fi
+if [[ "$form" = "distress" ]]; then
+    export PRESET=bots-distress
+    bots=16
+    walk=(--walk town)
+    floors=(--deals-of-each-at-least 3 --backpacks-at-least 2)
+    echo "bot check: in the outpost, with two that fall"
 fi
 began=$SECONDS
 records="$(mktemp)"

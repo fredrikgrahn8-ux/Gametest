@@ -1,4 +1,6 @@
+using System.Globalization;
 using Gametest.Logic.Ledger;
+using Gametest.Logic.Outposts;
 
 namespace Gametest.Rules.BotCheck;
 
@@ -41,8 +43,9 @@ public static class ThingCounts
 
         foreach (var (asset, holders) in owners)
         {
-            // A crate the ledger gives to a bot that recorded what it carried and did not list it.
-            if (holders.Any(holder => listed.TryGetValue(holder, out var carried) && !carried.Contains(asset)))
+            // A crate the ledger gives to a bot that recorded what it carried and did not list it. The backpack it would leave if
+            // it fell is on its own account all the while, and in no list.
+            if (!IsBackpack(asset) && holders.Any(holder => listed.TryGetValue(holder, out var carried) && !carried.Contains(asset)))
             {
                 astray.Add(asset);
             }
@@ -50,4 +53,7 @@ public static class ThingCounts
 
         return astray.Count;
     }
+
+    private static bool IsBackpack(string asset) =>
+        asset.StartsWith("crate-", StringComparison.Ordinal) && int.TryParse(asset.AsSpan("crate-".Length), NumberStyles.None, CultureInfo.InvariantCulture, out var id) && Backpacks.Is(id);
 }

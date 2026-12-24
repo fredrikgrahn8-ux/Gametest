@@ -12,6 +12,9 @@ internal sealed class PersonArmoury : IDisposable
     // Those of steel and polymer that this world made; a wooden stock and a telescope could be of our own time.
     private static readonly string[] Examples = ["standard", "cell", "heavy", "smooth"];
 
+    /// <summary>What all of them carry instead, for pictures; null in a match.</summary>
+    public static string? All { get; set; }
+
     private readonly ImageTexture3D chance = WornSurfaces.NewChance();
     private readonly IReadOnlyList<Shader> shaders = WornSurfaces.Shaders();
     private readonly Dictionary<string, Task<(WornForm Form, HeldForm Held)>> made = [];
@@ -20,7 +23,7 @@ internal sealed class PersonArmoury : IDisposable
     private bool isGone;
 
     /// <summary>The weapon of the player with this number.</summary>
-    public static string Of(int number) => Examples[Math.Max(number - 1, 0) % Examples.Length];
+    public static string Of(int number) => All ?? Examples[Math.Max(number - 1, 0) % Examples.Length];
 
     /// <summary>Puts it under a node, when it is done; what hands need to know of it, or null when nobody asks any more.</summary>
     public async Task<HeldForm?> Put(string example, Node3D parent, int number)

@@ -82,7 +82,7 @@ public partial class CrateView : Node3D
             var size = new Vector3(measures.WidthMm / MmPerMetre, measures.HeightMm / MmPerMetre, measures.DepthMm / MmPerMetre);
             mesh.Size = size;
             box.Position = at + (Vector3.Up * (size.Y / 2));
-            label.Text = CrateLook.Label(recipe);
+            label.Text = CrateLook.Label(seen[i].Id, recipe);
             label.Position = new Vector3(0, (size.Y / 2) + LabelLiftMetres, 0);
             box.Visible = true;
             shown.Add((box, recipe, seen[i].Id));

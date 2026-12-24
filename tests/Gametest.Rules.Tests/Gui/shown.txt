@@ -837,9 +837,6 @@ Alt: Card BottomMiddle {14} Sell your ore at the counter, behind you, 1480 m // 
 Alt: Self BottomLeft {9} 0.0 cells on your account, 450 ore, 18.0 kg
 == the way home, the lock broken
 new: Card BottomMiddle {21} Deliver your ore at the board, behind you, 1480 m / or hold [E]: mend the lock // The foundry's order pays for it.
-new: Steps Left {16} The cover, you // One person mends it, a step at a time. The other keeps watch.
-new: Steps Left {3} The springs, later
-new: Steps Left {3} The test, later
 known: Card BottomMiddle {11} Ore to the board, behind you, 1480 m / or hold [E]: mend (more)
 Alt: Card BottomMiddle {21} Deliver your ore at the board, behind you, 1480 m / or hold [E]: mend the lock // The foundry's order pays for it.
 Alt: Steps Left {16} The cover, you // One person mends it, a step at a time. The other keeps watch.
@@ -849,9 +846,6 @@ Alt: Steps Left {6} [K] Do it all safely, by itself
 Alt: Self BottomLeft {9} 0.0 cells on your account, 450 ore, 18.0 kg
 == the way home, the lock broken, E still down
 new: Card BottomMiddle {21} Deliver your ore at the board, behind you, 1480 m / or hold [E]: mend the lock // The foundry's order pays for it.
-new: Steps Left {16} The cover, you // One person mends it, a step at a time. The other keeps watch.
-new: Steps Left {3} The springs, later
-new: Steps Left {3} The test, later
 known: Card BottomMiddle {11} Ore to the board, behind you, 1480 m / or hold [E]: mend (more)
 Alt: Card BottomMiddle {21} Deliver your ore at the board, behind you, 1480 m / or hold [E]: mend the lock // The foundry's order pays for it.
 Alt: Steps Left {16} The cover, you // One person mends it, a step at a time. The other keeps watch.
@@ -1191,7 +1185,7 @@ Alt: Self BottomLeft {13} Suit 0 %, you are hurt (line 0) // One more hit and yo
 == down
 new: Word Top {12} You are down // You cannot move or work. Start the game again.
 new: Self BottomLeft {11} Suit 0 %, you are down (line 0) // You cannot move or work.
-known: Word Top {3} You are down (more)
+known: Word Top {7} You are down, start the game again (more)
 known: Self BottomLeft {6} Suit 0 %, you are down (line 0) (more)
 Alt: Word Top {12} You are down // You cannot move or work. Start the game again.
 Alt: Self BottomLeft {11} Suit 0 %, you are down (line 0) // You cannot move or work.
@@ -1243,23 +1237,23 @@ known: Word Top {5} The game cannot go on (more)
 Alt: Word Top {9} The game cannot go on // Press [F3] to read why.
 == Lost
 new: Word Top {18} The connection is lost // The game does not try again. Press [F3] to read why, then start it again.
-known: Word Top {4} The connection is lost (more)
+known: Word Top {8} The connection is lost, start the game again (more)
 Alt: Word Top {18} The connection is lost // The game does not try again. Press [F3] to read why, then start it again.
 == no server ever answered
 new: Word Top {19} No server answers // The game has stopped trying. See that the server is on, then start the game again.
-known: Word Top {3} No server answers (more)
+known: Word Top {7} No server answers, start the game again (more)
 Alt: Word Top {19} No server answers // The game has stopped trying. See that the server is on, then start the game again.
 == the server is silent
 new: Word Top {20} The server is silent, 12 s // Stay: another takes over, most often within 30 s. You keep what you carry.
-known: Word Top {6} The server is silent, 12 s (more)
+known: Word Top {10} The server is silent, 12 s, stay: another takes over (more)
 Alt: Word Top {20} The server is silent, 12 s // Stay: another takes over, most often within 30 s. You keep what you carry.
 == the server is silent for long
 new: Word Top {18} The server is silent, 95 s // This is long. It can take ten minutes: wait, or start again.
-known: Word Top {6} The server is silent, 95 s (more)
+known: Word Top {10} The server is silent, 95 s, wait, or start again (more)
 Alt: Word Top {18} The server is silent, 95 s // This is long. It can take ten minutes: wait, or start again.
 == outpost: the way to the board
 new: Steps Left {11} An order waits at the board, on your left, 34 m
-known: nothing
+known: Steps Left {11} An order waits at the board, on your left, 34 m
 Alt: Steps Left {11} An order waits at the board, on your left, 34 m
 Alt: Self BottomLeft {6} 18:20, In town, no shots here
 == outpost: the board, the order free
@@ -1271,15 +1265,15 @@ Alt: Self BottomLeft {5} 6.0 cells on your account
 == outpost: the order is yours
 new: Card BottomMiddle {18} Your order, 600 ore wanted // Open the silo 790 m to the north-east, and carry the ore here.
 new: Word Top {16} The order is yours // Pack at your locker. The silo is 790 m to the north-east.
-known: Card BottomMiddle {5} Your order, 600 ore wanted (more)
-known: Word Top {4} The order is yours (more)
+known: Card BottomMiddle {11} Your order, 600 ore wanted, silo 790 m to the north-east (more)
+known: Word Top {10} The order is yours, silo 790 m to the north-east (more)
 Alt: Card BottomMiddle {18} Your order, 600 ore wanted // Open the silo 790 m to the north-east, and carry the ore here.
 Alt: Word Top {16} The order is yours // Pack at your locker. The silo is 790 m to the north-east.
 Alt: Self BottomLeft {6} 18:20, In town, no shots here
 Alt: Self BottomLeft {5} 6.0 cells on your account
 == outpost: the board, the order another's
 new: Card BottomMiddle {15} Player 2 has the order, 600 ore wanted // Anyone can deliver ore to it here.
-known: Card BottomMiddle {8} Player 2 has the order, 600 ore wanted (more)
+known: Card BottomMiddle {10} Player 2 has the order, 600 ore wanted, from anyone (more)
 Alt: Card BottomMiddle {15} Player 2 has the order, 600 ore wanted // Anyone can deliver ore to it here.
 Alt: Self BottomLeft {6} 18:20, In town, no shots here
 Alt: Self BottomLeft {5} 6.0 cells on your account
@@ -1326,7 +1320,7 @@ Alt: Ability BottomRight {12} [1] Controlled Burst, ready // Hits hardest when y
 Alt: Ability BottomRight {13} [2] Covering Fire, ready in 6 s // Keeps them down and spoils their aim.
 == outpost: on the way to the silo
 new: Steps Left {11} Fetch the ore at the silo, ahead of you, 1450 m
-known: nothing
+known: Steps Left {11} Fetch the ore at the silo, ahead of you, 1450 m
 Alt: Steps Left {11} Fetch the ore at the silo, ahead of you, 1450 m
 Alt: Self BottomLeft {7} Your comrade comes along, 4 m behind
 Alt: Self BottomLeft {8} 17:12, Free land, no one comes to help
@@ -1343,12 +1337,14 @@ Alt: Self BottomLeft {9} 0.0 cells on your account, 450 ore, 18.0 kg
 new: Word Top {19} A line of listening buoys ahead, creep between two of them // Hold [Ctrl] to creep. Heavy steps are heard farther.
 new: Steps Left {11} Fetch the ore at the silo, ahead of you, 700 m
 known: Word Top {11} A line of listening buoys ahead, creep between two of them (more)
+known: Steps Left {11} Fetch the ore at the silo, ahead of you, 700 m
 Alt: Word Top {19} A line of listening buoys ahead, creep between two of them // Hold [Ctrl] to creep. Heavy steps are heard farther.
 Alt: Steps Left {11} Fetch the ore at the silo, ahead of you, 700 m
 == outpost: no buoy notices you
 new: Notice Danger {12} No buoy notices you, line buoy 14, on your right, 44 m <Right>
 new: Steps Left {11} Deliver your ore at the board, ahead of you, 620 m
 known: Notice Danger {12} No buoy notices you, line buoy 14, on your right, 44 m <Right>
+known: Steps Left {11} Deliver your ore at the board, ahead of you, 620 m
 Alt: Notice Danger {12} No buoy notices you, line buoy 14, on your right, 44 m <Right>
 Alt: Steps Left {11} Deliver your ore at the board, ahead of you, 620 m
 Alt: Self BottomLeft {9} 0.0 cells on your account, 450 ore, 18.0 kg
@@ -1441,11 +1437,11 @@ Alt: Self BottomLeft {8} [V] Look over the shoulder; hold for the other
 Alt: Self BottomLeft {3} [F3] The old screen
 == outpost: the board, the silo emptied
 new: Card BottomMiddle {24} [E] Take the order, 250 ore wanted, for 20.0 cells // The foundry's store is empty. The silo 790 m to the north-east has been emptied.
-known: Card BottomMiddle {9} [E] Take the order, 250 ore wanted, for 20.0 cells (more)
+known: Card BottomMiddle {10} [E] Take the order, 250 ore wanted, the silo is emptied (more)
 Alt: Card BottomMiddle {24} [E] Take the order, 250 ore wanted, for 20.0 cells // The foundry's store is empty. The silo 790 m to the north-east has been emptied.
 == outpost: the board, the order yours and no ore
 new: Card BottomMiddle {15} Your order, 250 ore wanted // The silo 790 m to the north-east has been emptied.
-known: Card BottomMiddle {5} Your order, 250 ore wanted (more)
+known: Card BottomMiddle {9} Your order, 250 ore wanted, the silo is emptied (more)
 Alt: Card BottomMiddle {15} Your order, 250 ore wanted // The silo 790 m to the north-east has been emptied.
 == outpost: the board, the order yours and more ore than is wanted
 new: Card BottomMiddle {24} [E] Deliver 100 ore, for 8.0 cells, 250 ore wanted // At most 100 at a time. The cells go to your account at the bank.
@@ -1454,7 +1450,7 @@ Alt: Card BottomMiddle {24} [E] Deliver 100 ore, for 8.0 cells, 250 ore wanted /
 Alt: Self BottomLeft {9} 0.0 cells on your account, 100 ore, 4.0 kg
 == outpost: the board, the order another's who is not seen
 new: Card BottomMiddle {14} Another has the order, 250 ore wanted // Anyone can deliver ore to it here.
-known: Card BottomMiddle {7} Another has the order, 250 ore wanted (more)
+known: Card BottomMiddle {9} Another has the order, 250 ore wanted, from anyone (more)
 Alt: Card BottomMiddle {14} Another has the order, 250 ore wanted // Anyone can deliver ore to it here.
 == outpost: the board, the order another's, and ore for it
 new: Card BottomMiddle {22} [E] Deliver 100 ore, to another's order, 8.0 cells to them // They took the order, so they are paid. The counter pays you.
@@ -1463,7 +1459,7 @@ Alt: Card BottomMiddle {22} [E] Deliver 100 ore, to another's order, 8.0 cells t
 Alt: Self BottomLeft {9} 0.0 cells on your account, 100 ore, 4.0 kg
 == outpost: the board, the order filled
 new: Card BottomMiddle {12} The order is filled // Your ore can be sold at the counter.
-known: Card BottomMiddle {4} The order is filled (more)
+known: Card BottomMiddle {9} The order is filled, sell ore at the counter (more)
 Alt: Card BottomMiddle {12} The order is filled // Your ore can be sold at the counter.
 == outpost: the counter without ore
 new: Card BottomMiddle {18} The buyer, 30 Wh for one ore // She buys ore for cells. Come back when you carry some.
@@ -1489,23 +1485,23 @@ known: nothing
 Alt: nothing
 == next: TakeOrder
 new: Steps Left {11} An order waits at the board, on your right, 120 m
-known: nothing
+known: Steps Left {11} An order waits at the board, on your right, 120 m
 Alt: Steps Left {11} An order waits at the board, on your right, 120 m
 == next: Pack
 new: Steps Left {9} Pack at your locker, on your right, 120 m
-known: nothing
+known: Steps Left {9} Pack at your locker, on your right, 120 m
 Alt: Steps Left {9} Pack at your locker, on your right, 120 m
 == next: Fetch
 new: Steps Left {11} Fetch the ore at the silo, on your right, 120 m
-known: nothing
+known: Steps Left {11} Fetch the ore at the silo, on your right, 120 m
 Alt: Steps Left {11} Fetch the ore at the silo, on your right, 120 m
 == next: Deliver
 new: Steps Left {11} Deliver your ore at the board, on your right, 120 m
-known: nothing
+known: Steps Left {11} Deliver your ore at the board, on your right, 120 m
 Alt: Steps Left {11} Deliver your ore at the board, on your right, 120 m
 == next: Sell
 new: Steps Left {11} Sell your ore at the counter, on your right, 120 m
-known: nothing
+known: Steps Left {11} Sell your ore at the counter, on your right, 120 m
 Alt: Steps Left {11} Sell your ore at the counter, on your right, 120 m
 == outpost tells: NoShotsInTown
 new: Word Top {4} No shots in town
@@ -1537,15 +1533,15 @@ known: Word Top {5} Nothing changed hands, try again
 Alt: Word Top {5} Nothing changed hands, try again
 == outpost tells: OrderIsYours
 new: Word Top {16} The order is yours // Pack at your locker. The silo is 790 m to the north-east.
-known: Word Top {4} The order is yours (more)
+known: Word Top {10} The order is yours, silo 790 m to the north-east (more)
 Alt: Word Top {16} The order is yours // Pack at your locker. The silo is 790 m to the north-east.
 == outpost tells: OrderIsTaken
 new: Word Top {12} Another has taken the order // Anyone can deliver ore to it here.
-known: Word Top {5} Another has taken the order (more)
+known: Word Top {8} Another has taken the order, anyone can deliver (more)
 Alt: Word Top {12} Another has taken the order // Anyone can deliver ore to it here.
 == outpost tells: OrderIsFilled
 new: Word Top {12} The order is filled // Your ore can be sold at the counter.
-known: Word Top {4} The order is filled (more)
+known: Word Top {9} The order is filled, sell ore at the counter (more)
 Alt: Word Top {12} The order is filled // Your ore can be sold at the counter.
 == outpost tells: TakeItFirst
 new: Word Top {4} Take the order first

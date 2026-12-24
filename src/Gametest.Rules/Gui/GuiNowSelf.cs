@@ -6,7 +6,7 @@ namespace Gametest.Rules.Gui;
 public static partial class GuiNow
 {
     private static Draft[] OfWord(GuiState state) => state.Word is { } word && GuiWords.Said(word) is { } said
-        ? [new(new(GuiKind.Word, GuiPlace.Top, string.Empty, said.Title, said.Facts, said.Why, null))]
+        ? [StillSays(new(new(GuiKind.Word, GuiPlace.Top, string.Empty, said.Title, said.Facts, said.Why, null)), [.. said.Facts, .. Said(GuiWords.StillSaid(word))])]
         : [];
 
     // Always, under what the game says for a moment, and always with how they come back: whoever does not have the keys has

@@ -52,6 +52,9 @@ public class GuiEveningTests
         Assert.Equal(("Deliver your ore at the board", "or hold [E]: mend the lock", GuiDo.TakeOver), (card.Title, card.Aside, card.Does));
         Assert.Equal("or let go, hold [E]: mend the lock", Card(sees with { E = EHeld.Over }).Aside);
 
+        // And nothing beside it lists the lock's steps as if they were next.
+        Assert.DoesNotContain(Shown(sees), i => i.Kind == GuiKind.Steps);
+
         // In few words for one who has read it, however it stands.
         foreach (var goal in new[] { GoalIs.Deliver, GoalIs.Sell, GoalIs.TakeOrder })
         {
@@ -243,6 +246,10 @@ public class GuiEveningTests
         Assert.False(At(100));
         Assert.False(At(0));
         Assert.False(At(-100));
+
+        // One who turns back a stretch and comes again has heard it.
+        Assert.False(At(200));
+        Assert.False(At(100));
         Assert.False(At((LineAhead.ForgetsBeyondCm / 100) - 1));
         Assert.False(At(100));
         Assert.False(At((LineAhead.ForgetsBeyondCm / 100) + 1));

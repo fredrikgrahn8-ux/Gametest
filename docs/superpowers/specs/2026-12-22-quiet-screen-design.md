@@ -96,12 +96,18 @@ After two whole evenings played by script, 24 December 2026:
 - **That a comrade hears or sees one is not said.** The words are a warning, for buoys and for opponents. Where there is an outpost or a silo
   the others are there to work together; in a test with neither, such as two-apart, the other player is told of as
   before, as the sentence about it says. That somebody aims is always told.
+- **What the dots mean is said until Alt has been held**, for a third of a second. If it is not, the words go by themselves after 12 seconds and
+  come back once, where the dots come again.
+- **A goal is never learned.** What comes next, with its way, is said for as long as it is the goal, until a card or the open bag takes its
+  place. Only what a key does and how something works is counted as learned; where such words also tell the state, the way or
+  the way out, that stays as a short fact. `counted.txt` beside the tests has every sentence that is counted.
 - **What has no use yet is not shown in the match**: the second ability of each tool, the anchor points, the dots for modules
   and chips. This changes point 5 above, which had eight dots: there is now one for each thing that can be done.
 - **One name, "ore tank"**, in the rules and on the old screen too.
 - **The names over heads and things** are small, in the screen's own letters, behind what stands before them, and gone at arm's length.
-- **The card stands beside the player's own figure and not over it**, at the right, over the abilities; in a narrow window with the
-  camera over the left shoulder, at the left. `gui-check` measures how much of the figure it covers. This changes rule 6 below.
+- **The card stands beside the player's own figure and not over it**, at the right, over the abilities; with the camera over the
+  left shoulder, where the figure is at the right, at the left. The side is asked of where
+  the figure is seen. `gui-check` measures how much of the figure it covers. This changes rule 6 below.
 
 ## The eight rules (to be the owner's own words in `look/gui.md`)
 

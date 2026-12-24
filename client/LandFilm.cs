@@ -179,8 +179,8 @@ internal sealed partial class LandFilm : Node3D
     private void Stand(FilmShot of, double at)
     {
         var (sin, cos) = Math.SinCos(of.Heading * Math.PI / 180);
-        var (x, z) = (of.X + (of.Speed * at * sin), of.Z - (of.Speed * at * cos));
-        var feet = Put(0, x, z, of.Heading, of.IsSeen, isOn ? of.Speed : 0);
+        var (x, z) = PlaceOf(of, at);
+        Put(0, x, z, of.Heading, of.IsSeen, isOn ? of.Speed : 0);
         if (of.Mate is { } mate)
         {
             var strays = of.Speed > 0 ? StraysMetres : 0;
@@ -194,10 +194,18 @@ internal sealed partial class LandFilm : Node3D
         }
 
         var share = at / of.Seconds;
-        var pose = CameraRig.Pose(
-            feet.X, feet.Y, feet.Z, of.Heading, of.Aside.At(share), of.Pitch.At(share), of.Distance.At(share), (px, pz) => ground.DrawnSurface((float)px, (float)pz).Height, CameraSettings.GroundClearanceMetres);
+        var (stands, gazes) = (Pose(of, of.StandsAt(share)), Pose(of, of.GazesAt(share)));
         camera.Fov = (float)of.Lens.At(share);
-        camera.LookAtFromPosition(new Vector3((float)pose.X, (float)pose.Y, (float)pose.Z), new Vector3((float)pose.LookX, (float)pose.LookY, (float)pose.LookZ), Vector3.Up);
+        camera.LookAtFromPosition(new Vector3((float)stands.X, (float)stands.Y, (float)stands.Z), new Vector3((float)gazes.LookX, (float)gazes.LookY, (float)gazes.LookZ), Vector3.Up);
+    }
+
+    /// <summary>The camera behind the player as it is when so much of the shot has gone, 0 to 1.</summary>
+    private CameraPose Pose(FilmShot of, double share)
+    {
+        var (x, z) = PlaceOf(of, share * of.Seconds);
+        var feet = OnDrawnGround(x, z);
+        return CameraRig.Pose(
+            feet.X, feet.Y, feet.Z, of.Heading, of.Aside.At(share), of.Pitch.At(share), of.Distance.At(share), (px, pz) => ground.DrawnSurface((float)px, (float)pz).Height, CameraSettings.GroundClearanceMetres);
     }
 
     /// <summary>What the people are drawn doing, as the match would have it who had been told what the script says.</summary>
@@ -220,7 +228,20 @@ internal sealed partial class LandFilm : Node3D
         }
     }
 
-    private Vector3 Put(int which, double x, double z, double heading, bool isSeen, double speed)
+    /// <summary>Where the player is, in metres, so many seconds into a shot.</summary>
+    private static (double X, double Z) PlaceOf(FilmShot of, double at)
+    {
+        var (sin, cos) = Math.SinCos(of.Heading * Math.PI / 180);
+        return (of.X + (of.Speed * at * sin), of.Z - (of.Speed * at * cos));
+    }
+
+    private Vector3 OnDrawnGround(double x, double z)
+    {
+        var drawn = ground.Drawn((float)x, 0, (float)z);
+        return drawn with { Y = ground.DrawnSurface(drawn.X, drawn.Z).Height };
+    }
+
+    private void Put(int which, double x, double z, double heading, bool isSeen, double speed)
     {
         while (people.Count <= which)
         {
@@ -232,12 +253,9 @@ internal sealed partial class LandFilm : Node3D
             people.Add(one);
         }
 
-        var drawn = ground.Drawn((float)x, 0, (float)z);
-        var feet = drawn with { Y = ground.DrawnSurface(drawn.X, drawn.Z).Height };
-        people[which].Place(feet, heading);
+        people[which].Place(OnDrawnGround(x, z), heading);
         people[which].Visible = isSeen;
         people[which].ShownSpeed = speed;
-        return feet;
     }
 
     private Vector3 OnGround(int xCm, int zCm) => ground.Drawn(xCm / 100f, ground.DrawnHeight(xCm, zCm), zCm / 100f);

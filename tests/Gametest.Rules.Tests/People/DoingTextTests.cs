@@ -14,6 +14,7 @@ public class DoingTextTests
     [InlineData(4, true, 0, HandsHold.Load, "works: lift aboard")]
     [InlineData(0, false, 0, HandsHold.Tool, "breaching tool in hand")]
     [InlineData(9, true, 0, HandsHold.Nothing, "")]
+    [InlineData(0, false, 0, HandsHold.Signal, "is down, and has called for help")]
     public void TheWordsSayTheStepAndTheTool(byte step, bool goes, byte job, HandsHold hands, string expected) =>
         Assert.Equal(expected, DoingText.Of(new Other(2, default, WorkStep: step, WorkGoes: goes, WorkJob: job, Hands: (byte)hands)));
 
