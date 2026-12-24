@@ -63,6 +63,20 @@ public partial class GuiView : Control
         set => shadow.Visible = world.Visible = !value;
     }
 
+    /// <summary>Whether the player's own figure stands in the right half: a card that would stand over it goes to its other side.</summary>
+    internal bool FigureIsRight
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                Place();
+            }
+        }
+    }
+
     /// <summary>The marks that are on the screen or on their way there.</summary>
     internal IEnumerable<GuiMark> Marks => shown.Values.Where(s => s.Wanted && !hidden.Contains(s.Mark.Part)).Select(s => s.Mark);
 
@@ -159,7 +173,7 @@ public partial class GuiView : Control
             return;
         }
 
-        var marks = GuiLayout.Of(items, Size, target);
+        var marks = GuiLayout.Of(items, Size, target, FigureIsRight);
         Leave(marks);
         foreach (var mark in marks)
         {

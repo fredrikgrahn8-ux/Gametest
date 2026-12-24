@@ -72,4 +72,8 @@ public sealed record Goal(GoalIs What, GuiSide Side, int Metres);
 /// <param name="Wh">The cells that came for it, in watt-hours.</param>
 /// <param name="Noticed">How many times a buoy began to notice the player.</param>
 /// <param name="LastNoticed">The line of the latest, or null.</param>
-public sealed record EveningSum(int Ore, int Wh, int Noticed, string? LastNoticed);
+public sealed record EveningSum(int Ore, int Wh, int Noticed, string? LastNoticed)
+{
+    /// <summary>The ore delivered to an order that another has, who was paid for it.</summary>
+    public int GivenOre { get; init; }
+}

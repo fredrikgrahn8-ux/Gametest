@@ -13,9 +13,6 @@ public static partial class GuiNow
     /// <summary>The most things at once; the owner's <see cref="GuiLimits.ThingsAtMost"/>.</summary>
     public const int ThingsAtMost = 3;
 
-    /// <summary>The places for abilities, and so the number of dots.</summary>
-    public const int AbilityPlaces = 8;
-
     /// <summary>The most words on a card that is known; the owner's <see cref="GuiLimits.CardWordsKnownAtMost"/>.</summary>
     public const int CardWordsKnownAtMost = 12;
 
@@ -59,7 +56,7 @@ public static partial class GuiNow
         screen.Add(OfGoal(state, screen));
         screen.AddAbilities(state);
         screen.Tell(suit, !suitIsUrgent);
-        LetGoFirst(screen.Shown, state.E);
+        LetGoFirst(screen.Shown, state);
         PressNow(screen.Shown, state);
         return screen.Shown;
     }
@@ -103,22 +100,36 @@ public static partial class GuiNow
     {
         { AimedAt: { } aimed } => [OfAimedAt(aimed)],
         { Notice: { By: not Channels.None } notice } => [OfNotice(state, notice)],
+        { Heard: { } heard } when heard.IsShot || !state.AlarmSounds => [OfHeard(heard)],
+        { AlarmSounds: false, Unnoticed: { } passes } => [new(new(
+            GuiKind.Notice, GuiPlace.Danger, string.Empty, GuiWords.NoBuoyNotices, [GuiWords.BuoyAt(passes.Id), GuiWords.WhereAndHowFar(passes.Side, passes.Metres)], null, null)
+        {
+            Side = passes.Side,
+        })],
         { AlarmSounds: true } => [new(new(GuiKind.Notice, GuiPlace.Danger, string.Empty, GuiWords.AlarmSounds, [], GuiWords.AlarmWhy(state.Conditions), null))],
         _ => [],
     };
 
+    private static Draft OfHeard(HeardHere heard) => new(new(
+        GuiKind.Notice, GuiPlace.Danger, string.Empty, heard.IsShot ? GuiWords.HearsShot : GuiWords.HearsAlarm, [GuiWords.Where(heard.Side), GuiWords.About(heard.Metres)], null, null)
+    {
+        Side = heard.Side,
+    });
+
     // A key that is down and does nothing looks as if it does what the card says: the card asks for a new press. It does not
     // where the hold begins by itself.
-    private static void LetGoFirst(List<GuiItem> shown, EHeld held)
+    private static void LetGoFirst(List<GuiItem> shown, GuiState state)
     {
         var at = shown.FindIndex(i => i is { Kind: GuiKind.Card or GuiKind.Countdown, Key: DoKey });
-        if (at >= 0 && MustLetGo(held, shown[at].Does))
+        if (at >= 0 && MustLetGo(state, shown[at].Does))
         {
             shown[at] = InFewWords(shown[at] with { LetGo = true }, shown[at].Why is null ? CardWordsKnownAtMost : CardWordsNewAtMost);
         }
     }
 
-    private static bool MustLetGo(EHeld held, GuiDo does) => held == EHeld.Over || (held == EHeld.Waits && does != GuiDo.Work);
+    // The server says it too, whichever key it is that is held (JobPause.PressAgain).
+    private static bool MustLetGo(GuiState state, GuiDo does) =>
+        state.E == EHeld.Over || (state.E == EHeld.Waits && does != GuiDo.Work) || (state.Silo?.Pause == JobPause.PressAgain && does == GuiDo.TakeOver);
 
     // Orange is for one key: what is done here comes first, and an ability only against a target. A window without the
     // keys has nothing to press, and neither has one whom no server hears or who is down.
@@ -161,7 +172,7 @@ public static partial class GuiNow
     // sentence itself, whatever its numbers, so that words never read are always shown; what waits is not learned.
     private static GuiItem Told(Draft draft, Learned learned, bool more, bool waits)
     {
-        if (draft.Item.Why is not { } why)
+        if (draft.Item.Why is not { } why || draft.Always)
         {
             return draft.Item;
         }
@@ -192,10 +203,12 @@ public static partial class GuiNow
             { Coming: { Swaps: true } swap } => OfMove(swap),
             { Silo: { Working: true } silo } => OfSilo(state, silo),
             { Coming: { } move } => OfMove(move),
+            { Comrade: { } wants, Silo: { Finished: false } silo } when IsComrades(silo) => OfGiving(wants),
             { Silo: { } silo } when workFirst => OfSilo(state, silo),
             { Thing: { } thing } when tooMuch is null => OfThing(thing),
+            { Silo: { } silo, Goal: { } goal } when IsLifted(silo) => OfWayHome(state, silo, goal),
             { Silo: { Finished: false } silo } => OfSilo(state, silo),
-            { Comrade: { } comrade } => Card(DoKey, GuiWords.Give(comrade.Gives, comrade.Place), [], GuiWords.GiveWhy, GuiDo.Give),
+            { Comrade: { } comrade } => OfGiving(comrade),
             { Silo: { } silo } => OfSiloDone(silo),
             { Thing: { } thing } => Card(string.Empty, GuiWords.DoesNotFit(CellThings.KindOf(thing)), [tooMuch!], GuiWords.DoesNotFitWhy(inBag.Length == 0)),
             _ => OfEvening(state),
@@ -212,6 +225,8 @@ public static partial class GuiNow
 
     private static Draft OfMove(Coming coming) => Card(
         string.Empty, GuiWords.Moving(coming), [GuiWords.Seconds(coming.SecondsLeft)], coming.Swaps ? GuiWords.SwapWhy : GuiWords.MoveWhy);
+
+    private static Draft OfGiving(ComradeHere comrade) => Card(DoKey, GuiWords.Give(comrade.Gives, comrade.Place), [], GuiWords.GiveWhy(comrade.Gives), GuiDo.Give);
 
     private static Draft OfThing(CrateRecipe thing)
     {
@@ -260,14 +275,6 @@ public static partial class GuiNow
                 HasMore = !more,
                 Ready = ability.ReadyInSeconds <= 0,
             };
-        }
-
-        if (more)
-        {
-            foreach (var (key, title) in GuiWords.EmptyPlaces)
-            {
-                yield return Ability(key, title, [], null);
-            }
         }
     }
 
@@ -374,7 +381,7 @@ public static partial class GuiNow
         public bool Waits => waits;
 
         public void Tell(IEnumerable<Draft> drafts, bool when = true) =>
-            Add(when ? drafts.Select(d => Told(d, learned, more, waits && !d.AtOnce && d.Item.Kind != GuiKind.Countdown)) : []);
+            Add(when ? drafts.Select(d => Told(d, learned, more, waits && d.Item.Kind != GuiKind.Countdown)) : []);
 
         public void Add(IEnumerable<GuiItem> items)
         {
@@ -402,7 +409,7 @@ public static partial class GuiNow
         private bool HasRoom(GuiItem item) => more || Shown.Any(s => s.Kind == item.Kind) || Things(Shown) < ThingsAtMost;
     }
 
-    // An item before it is known whether its reader is new. The whole one, in more words, is for one who is. What is said at
-    // once does not wait for a countdown to be over.
-    private sealed record Draft(GuiItem Item, GuiItem? Whole = null, bool AtOnce = false);
+    // An item before it is known whether its reader is new. The whole one, in more words, is for one who is. What is said
+    // always is never learned, and does not wait for a countdown to be over.
+    private sealed record Draft(GuiItem Item, GuiItem? Whole = null, bool Always = false);
 }

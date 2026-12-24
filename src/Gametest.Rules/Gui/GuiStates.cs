@@ -71,7 +71,10 @@ public static partial class GuiStates
         new("the lift, you wait", new GuiState { Silo = Lift(0) with { Pause = JobPause.SecondHand } }) { Still = 8 },
         new("the lift, your comrade waits", new GuiState { Silo = Lift(0b1000) }) { Still = 8 },
         new("the lift, together", new GuiState { Silo = Lift(0b1000) with { NeedsTwo = false, Working = true, SecondsDone = 5 } }) { Still = 8 },
-        new("the ore is yours", new GuiState { Silo = Two(4, 0b1111, 0) with { Holds = 450 }, Word = new(WordKind.OreTaken, 450) { OneAnchor = true } }) { Still = 8 },
+        new("your comrade is at the lock without its tool", new GuiState { Carried = [ToolInBag], Silo = Two(1, 0b001, 0b010) with { Pause = JobPause.OtherHand }, Comrade = new(2, ThingKind.Tool) }) { Still = 5 },
+        new("the server asks for a new press", new GuiState { Silo = Two(2, 0b001, 0) with { BegunByOther = true, SecondsDone = 9, Pause = JobPause.PressAgain } }) { Still = 4 },
+        new("the ore is yours", new GuiState { Silo = Two(4, 0b1111, 0) with { Holds = 450 }, Ore = 450, Word = new(WordKind.OreTaken, 450), Goal = Home }) { Still = 8 },
+        new("the ore is yours, and the lock is broken", new GuiState { Silo = Mend(0, WorkWay.Fast), Ore = 450, Carried = [ToolInHand], Goal = Home }) { Still = 8 },
         new("held for you", new GuiState { Silo = Two(1, 0b001, 0) with { Working = true, SecondsDone = 9, HeldForYou = true }, KeysElsewhere = true }) { Still = 6 },
         new("the other window has the keys", new GuiState { Silo = Two(0, 0, 0), KeysElsewhere = true, Carried = [TorchInHand] }) { Still = 5 },
         new("the lock is broken", new GuiState { Silo = Mend(0, WorkWay.Fast), Carried = [ToolInHand] }) { Still = 5 },
@@ -87,6 +90,8 @@ public static partial class GuiStates
         new("the server is silent for long", new GuiState { Word = new(WordKind.Silent, 95) }) { Still = 0 },
         .. InTown,
     ];
+
+    private static Goal Home => new(GoalIs.Deliver, GuiSide.Behind, 1_480);
 
     private static Countdown TheirCut => new(DisturbanceKind.CasingBinds, null) { Comrades = true };
 

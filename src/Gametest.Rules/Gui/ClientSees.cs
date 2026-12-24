@@ -19,7 +19,14 @@ public sealed record ThingCarried(int Id, CrateRecipe Recipe, GearPlace Place, i
 /// <param name="ZCm">South position in centimetres.</param>
 /// <param name="Notices">How the player is shown to take in the own player, or null.</param>
 /// <param name="AimPercent">The player's aim at the own player as the helmet warns of it, 0 for no warning.</param>
-public sealed record OtherSeen(int Id, byte Place, int XCm, int ZCm, Perception? Notices = null, int AimPercent = 0);
+public sealed record OtherSeen(int Id, byte Place, int XCm, int ZCm, Perception? Notices = null, int AimPercent = 0)
+{
+    /// <summary>The silo's step that the player is seen at, counted from 0, or null.</summary>
+    public int? AtStep { get; init; }
+
+    /// <summary>What the player is seen to have in the hands.</summary>
+    public HandsHold Hands { get; init; }
+}
 
 /// <summary>
 /// Everything the client knows that bears on the quiet screen, as the server's messages and the keys have left it:
@@ -99,6 +106,12 @@ public sealed record ClientSees
     /// <summary>The newest of the outpost, or null: it is told in town.</summary>
     public OutpostNow? Outpost { get; init; }
 
+    /// <summary>The order as it was last told, also outside town, or null.</summary>
+    public OrderNow? Order { get; init; }
+
+    /// <summary>The newest of the order that there is.</summary>
+    public OrderNow? OrderTold => Order ?? Outpost?.Order;
+
     /// <summary>What lies in the player's locker and what goes along (<see cref="OutpostText.LockerRows"/>).</summary>
     public IReadOnlyList<LockerRow> LockerRows { get; init; } = [];
 
@@ -137,6 +150,12 @@ public sealed record ClientSees
 
     /// <summary>What the buoys notice of the own player.</summary>
     public IReadOnlyList<SensorNotice>? Buoys { get; init; }
+
+    /// <summary>The alarm of others that is heard now, or null.</summary>
+    public HeardSound? AlarmHeard { get; init; }
+
+    /// <summary>The shot that was heard a moment ago, or null.</summary>
+    public HeardSound? ShotHeard { get; init; }
 
     /// <summary>The marked player's id, 0 for none.</summary>
     public int TargetId { get; init; }

@@ -41,12 +41,14 @@ public sealed class GameSays
     /// <summary>What the outpost tells: what came of a press, and a buoy's call. The player's own noticing stands in its own place.</summary>
     /// <param name="message">The message.</param>
     /// <param name="playerId">The player.</param>
+    /// <param name="placeOf">The place of another player by the id, 0 when it is not known.</param>
     /// <param name="nowMs">The time.</param>
-    public void Take(IMessage message, int playerId, long nowMs)
+    public void Take(IMessage message, int playerId, Func<int, byte> placeOf, long nowMs)
     {
+        ArgumentNullException.ThrowIfNull(placeOf);
         if (message is Protocol.Told told)
         {
-            Say(new Word(WordKind.Deal) { Told = told }, nowMs);
+            Say(new Word(WordKind.Deal) { Told = told, Place = told.Player == 0 ? (byte)0 : placeOf(told.Player) }, nowMs);
         }
         else if (message is BuoyCalls call && call.PlayerId != playerId)
         {
@@ -114,7 +116,7 @@ public sealed class GameSays
 
         if (told.Carried is > 0 && told.Carried != before?.Carried)
         {
-            Say(new Word(WordKind.OreTaken, told.Carried.Value) { OneAnchor = told.OneAnchor }, nowMs);
+            Say(new Word(WordKind.OreTaken, told.Carried.Value), nowMs);
         }
     }
 

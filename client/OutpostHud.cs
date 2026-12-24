@@ -39,6 +39,9 @@ public partial class OutpostHud : Node
     /// <summary>The newest that was told of the buyer and the order, or null.</summary>
     internal OutpostNow? Newest => now;
 
+    /// <summary>The order as it was last told, in town or outside it, or null.</summary>
+    internal OrderNow? Order => order;
+
     /// <summary>What lies in the player's locker, and what goes with the player.</summary>
     internal IReadOnlyList<LockerRow> Rows => OutpostText.LockerRows(locker, carried);
 

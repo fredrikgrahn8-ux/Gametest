@@ -51,7 +51,7 @@ After the first review and a third reader, 23 December 2026:
 - **One lesson at a time.** The line over the dots waits while a card or a danger explains itself, and the list of steps
   waits during a countdown and at the lift, where only the card counts. Alt has all of it.
 - **1 takes the tool out during a countdown**, with E held, since letting go of E is what can lose the step.
-- **One noun, "the ore tank"**, on the card and in the list. The rules and the old screen keep "vessel".
+- **One noun, "the ore tank"**, on the card and in the list.
 - **At most two facts under a title.** The way, with what it costs, has a line of its own beside the wheel's key.
 - **Who notices the player is always at the top in the middle**, with the arrow beside the words, and what the game says
   for a moment is under it. This changes rule 6 below, which had the danger at the edge that it comes from.
@@ -77,6 +77,26 @@ After the second review, 24 December 2026:
   nearest thing comes first.
 - **B says why it does nothing** while the hands work, and is the way out when a countdown needs the wheel or E and the bag is open.
 
+After two whole evenings played by script, 24 December 2026:
+
+- **What the evening needs next goes first.** As soon as the ore is on the back the card is the way home, with where and how
+  far. That a broken lock can be mended stands under it, on a new press of [E].
+- **Giving is offered only when somebody can want it**: the tool that the comrade's step can need, when they are not seen to
+  have it in their hands.
+- **An order that is taken is the same goal for whoever comes along**, since anybody may deliver to it. At the board the card says
+  whose order it is and who is paid. Not told to the client, and so not said: who belongs together, what the silo still
+  holds once one is outside town, and what lies in a comrade's bag.
+- **A buyer without cells** says what to do with the ore that is left: the board takes it as long as the order is open, and after that
+  one keeps it.
+- **The line of buoys is said once, 140 m before it**, with what to do: creep, on [Ctrl]. While one passes it, "No buoy notices you" stands where
+  a danger would, and only when the server's own buoys say so.
+- **What has no use yet is not shown in the match**: the second ability of each tool, the anchor points, the dots for modules
+  and chips. This changes point 5 above, which had eight dots: there is now one for each thing that can be done.
+- **One name, "ore tank"**, in the rules and on the old screen too.
+- **The names over heads and things** are small, in the screen's own letters, behind what stands before them, and gone at arm's length.
+- **The card stands beside the player's own figure and not over it**, at the right, over the abilities; in a narrow window with the
+  camera over the left shoulder, at the left. `gui-check` measures how much of the figure it covers. This changes rule 6 below.
+
 ## The eight rules (to be the owner's own words in `look/gui.md`)
 
 1. The thing first, the screen last. What can be seen on the thing is not written on the screen.
@@ -84,7 +104,7 @@ After the second review, 24 December 2026:
 3. Nothing is hidden without a trace. What rests leaves a small mark where it lives, and one key shows more about all that is shown.
 4. One thing at a time: at most one card, and at most three things in all.
 5. Orange means "do this now", on things and on the screen. Never as an ornament.
-6. Fixed places. Doing: bottom middle. Abilities: bottom right. Danger: top middle, with an arrow to where it comes from.
+6. Fixed places. Doing: beside the player's own figure, bottom right. Abilities: under it, in the corner. Danger: top middle, with an arrow to where it comes from.
 7. Text and a line. No boxes, frames, glow or patterns. A soft darkening behind the text is all there is behind it.
 8. Colour is never alone. What colour says is also said by a word, a form or a place.
 

@@ -23,10 +23,12 @@ public static partial class GuiMatch
             Zone = state.Zone,
             Goal = state.Goal,
             NobodyBuys = state.NobodyBuys,
+            Unnoticed = state.Unnoticed,
+            Heard = state.Heard,
             Evening = state.Evening,
             ComradeSays = state.ComradeSays,
             KeysElsewhere = state.KeysElsewhere,
-            Word = state.Word is { Kind: WordKind.Deal or WordKind.BuoyCalls } word ? word : null,
+            Word = state.Word is { Kind: WordKind.Deal or WordKind.BuoyCalls or WordKind.BuoysAhead } word ? word : null,
         };
     }
 
@@ -42,13 +44,15 @@ public static partial class GuiMatch
         {
             Now = sees.Outpost,
             Order = order,
-            TakerPlace = order == OrderIs.Anothers ? sees.Others.FirstOrDefault(o => o.Id == sees.Outpost!.Order!.Taker)?.Place ?? 0 : (byte)0,
+            TakerPlace = order == OrderIs.Anothers ? PlaceOf(sees, sees.OrderTold!.Taker) : (byte)0,
             Rows = place == OutpostPlace.Locker ? sees.LockerRows : [],
             Open = sees.RowsOpen && place is OutpostPlace.Locker or OutpostPlace.Bank,
         };
     }
 
-    private static OrderIs OrderOf(ClientSees sees) => sees.Outpost?.Order?.Taker switch
+    private static byte PlaceOf(ClientSees sees, int playerId) => sees.Others.FirstOrDefault(o => o.Id == playerId)?.Place ?? 0;
+
+    private static OrderIs OrderOf(ClientSees sees) => sees.OrderTold?.Taker switch
     {
         null => OrderIs.Unknown,
         OrderNow.NoOne => OrderIs.Free,
@@ -56,26 +60,36 @@ public static partial class GuiMatch
         var taker => taker == sees.PlayerId ? OrderIs.Yours : OrderIs.Anothers,
     };
 
-    private static bool NobodyBuys(ClientSees sees) => sees.Outpost is { } now && now.TreasuryWh < now.PriceWh && OrderOf(sees) != OrderIs.Yours;
+    private static bool NobodyBuys(ClientSees sees) => sees.Outpost is { } now && now.TreasuryWh < now.PriceWh && OrderOf(sees) == OrderIs.Filled;
 
-    // Only what follows from what was told: nobody is sent to a silo that the ledger last said was empty, and no one is told to pack
-    // what lies in no locker of theirs, or to sell to one who has no cells left. At the silo its own card says what to do.
+    // Only what follows from what was told: nobody is sent to a silo that was last said to be empty, and no one is told to pack
+    // what lies in no locker of theirs, or to sell to one who has no cells left. An order that is taken is the same thing to do
+    // for whoever took it and for whoever comes along, since anybody may deliver to it. At the silo its own card says what to
+    // do, until the ore is out of it.
     private static Goal? GoalOf(ClientSees sees)
     {
-        if (!sees.HasOutpost || sees.Outpost is not { } now || JobText.Shows(sees.HasSilo, sees.XCm, sees.ZCm))
+        if (!sees.HasOutpost || (JobText.Shows(sees.HasSilo, sees.XCm, sees.ZCm) && !(sees.Ore > 0 && IsLifted(sees.Job))))
         {
             return null;
         }
 
-        var (order, inTown) = (OrderOf(sees), Outpost.ZoneAt(sees.XCm, sees.ZCm) == Zone.Town);
-        return (order, sees.Ore) switch
+        return OrderOf(sees) switch
         {
-            (OrderIs.Yours, > 0) => At(GoalIs.Deliver, OutpostPlace.Board),
-            (_, > 0) when !NobodyBuys(sees) => At(GoalIs.Sell, OutpostPlace.Counter),
-            (OrderIs.Free, _) when now.SiloOre > 0 => At(GoalIs.TakeOrder, OutpostPlace.Board),
-            (OrderIs.Yours, _) when inTown && sees.Carried.Count == 0 && sees.LockerRows.Any(r => r.InLocker) => At(GoalIs.Pack, OutpostPlace.Locker),
-            (OrderIs.Yours, _) when sees.HasSilo && now.SiloOre > 0 => To(GoalIs.Fetch, Silo.XCm, Silo.ZCm),
-            _ => null,
+            OrderIs.Unknown => null,
+            var order when sees.Ore > 0 => WithOre(order),
+            OrderIs.Filled => null,
+            _ when IsEmptied(sees) => null,
+            OrderIs.Free => At(GoalIs.TakeOrder, OutpostPlace.Board),
+            _ when NeedsPacking(sees) => At(GoalIs.Pack, OutpostPlace.Locker),
+            _ => sees.HasSilo ? To(GoalIs.Fetch, Silo.XCm, Silo.ZCm) : null,
+        };
+
+        // The order pays more than the buyer does, and takes the ore from anybody.
+        Goal? WithOre(OrderIs order) => order switch
+        {
+            OrderIs.Free => At(GoalIs.TakeOrder, OutpostPlace.Board),
+            OrderIs.Filled => NobodyBuys(sees) ? null : At(GoalIs.Sell, OutpostPlace.Counter),
+            _ => At(GoalIs.Deliver, OutpostPlace.Board),
         };
 
         Goal At(GoalIs what, OutpostPlace place)
@@ -86,4 +100,12 @@ public static partial class GuiMatch
 
         Goal To(GoalIs what, int xCm, int zCm) => new(what, SideOf(sees, xCm, zCm), (int)Math.Round(Math.Sqrt(Squared(sees, xCm, zCm)) / 100));
     }
+
+    // The ledger's word where it is told, in town, and else the silo's own.
+    private static bool IsEmptied(ClientSees sees) => sees.Outpost is { } now ? now.SiloOre <= 0 : IsLifted(sees.Job);
+
+    private static bool IsLifted(JobNow? job) => job is not null && (job.Job == (byte)JobKind.Repair || JobText.StepOf(job) >= Silo.Steps.Count);
+
+    private static bool NeedsPacking(ClientSees sees) =>
+        Outpost.ZoneAt(sees.XCm, sees.ZCm) == Zone.Town && sees.Carried.Count == 0 && sees.LockerRows.Any(r => r.InLocker);
 }

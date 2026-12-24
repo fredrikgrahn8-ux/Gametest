@@ -29,7 +29,7 @@ public sealed record GuiState
     /// <summary>The silo, when it is within reach, or null.</summary>
     public SiloHere? Silo { get; init; }
 
-    /// <summary>The comrade within reach and what E gives them, or null.</summary>
+    /// <summary>The comrade within reach who can need what E gives them, or null.</summary>
     public ComradeHere? Comrade { get; init; }
 
     /// <summary>The place at the outpost within reach, or null.</summary>
@@ -47,7 +47,7 @@ public sealed record GuiState
     /// <summary>What there is to do next, or null.</summary>
     public Goal? Goal { get; init; }
 
-    /// <summary>Whether the outpost has said that nobody there takes ore any more: the buyer has no cells, and the order is not the player's.</summary>
+    /// <summary>Whether the outpost has said that nobody there takes ore any more: the buyer has no cells, and the order is filled.</summary>
     public bool NobodyBuys { get; init; }
 
     /// <summary>What the evening has given, or null before anything was sold.</summary>
@@ -73,6 +73,12 @@ public sealed record GuiState
 
     /// <summary>Who notices the player, or null.</summary>
     public Notice? Notice { get; init; }
+
+    /// <summary>A shot or an alarm of others that the player hears, or null.</summary>
+    public HeardHere? Heard { get; init; }
+
+    /// <summary>The buoy of the line that the player passes and that does not notice them, as the server tells, or null.</summary>
+    public Unnoticed? Unnoticed { get; init; }
 
     /// <summary>Who aims at the player, as the helmet warns, or null.</summary>
     public AimedAt? AimedAt { get; init; }
@@ -199,7 +205,7 @@ public sealed record SiloHere(int StepsDone, WorkWay Way, int Ore)
 /// <param name="Near">Whether a comrade stands at the silo, busy or not.</param>
 public sealed record Party(int DoneSteps, int ComradesSteps, bool Near);
 
-/// <summary>A comrade to give to.</summary>
+/// <summary>A comrade within reach whose step can need what the player has packed.</summary>
 /// <param name="Place">The comrade's place, as in "Player 2".</param>
 /// <param name="Gives">What is given.</param>
 public sealed record ComradeHere(byte Place, ThingKind Gives);
@@ -245,6 +251,18 @@ public enum GuiSide
 /// <param name="By">By what; none is no notice.</param>
 /// <param name="Side">From which side.</param>
 public sealed record Notice(NoticedBy Who, byte Id, Channels By, GuiSide Side);
+
+/// <summary>What the player hears of others, as ears would tell.</summary>
+/// <param name="IsShot">Whether it is a shot; else it is an alarm.</param>
+/// <param name="Side">From which side it comes.</param>
+/// <param name="Metres">About how far off, as the server rounds it.</param>
+public sealed record HeardHere(bool IsShot, GuiSide Side, int Metres);
+
+/// <summary>A buoy that the server watches the player with, and that does not notice them.</summary>
+/// <param name="Id">The buoy's id.</param>
+/// <param name="Side">From which side it is.</param>
+/// <param name="Metres">How far off.</param>
+public sealed record Unnoticed(byte Id, GuiSide Side, int Metres);
 
 /// <summary>The marked target.</summary>
 /// <param name="Place">The target's place, as in "Player 2".</param>
@@ -309,6 +327,9 @@ public enum WordKind
     /// <summary>A buoy calls that it notices another, in <see cref="Word.Calls"/>.</summary>
     BuoyCalls,
 
+    /// <summary>The line of listening buoys is near (<see cref="LineAhead"/>).</summary>
+    BuoysAhead,
+
     /// <summary>A hit; the number is what it took of the suit.</summary>
     Hit,
 
@@ -337,11 +358,11 @@ public enum WordKind
 /// <param name="Step">The step it is about, for a safe run.</param>
 public sealed record Word(WordKind Kind, int Number = 0, JobStep? Step = null)
 {
-    /// <summary>Whether taken ore lies on one anchor point.</summary>
-    public bool OneAnchor { get; init; }
-
     /// <summary>What came of a press at the outpost.</summary>
     public Told? Told { get; init; }
+
+    /// <summary>The place of the player it is about, as in "Player 2"; 0 when it is about none, or not known.</summary>
+    public byte Place { get; init; }
 
     /// <summary>The buoy's call.</summary>
     public BuoyCalls? Calls { get; init; }

@@ -15,6 +15,7 @@ public class GuiTownTests
 
     private static readonly GuiLimits Limits = GuiLimitsFile.Read();
     private static readonly OutpostNow Told = new(Buyer.HighestPriceWh, 200_000, 0, new(OrderNow.NoOne, 0, 0), Silo.Ore);
+    private static readonly OrderNow Filled = new(OrderNow.Filled, FoundryOrder.WantsOre, FoundryOrder.WantsOre);
     private static readonly ThingCarried Tool = new(1, GearThings.TestTool, GearPlace.None);
     private static readonly LockerRow[] Packed = [new(1, ThingKind.Tool, true), new(2, ThingKind.Torch, true)];
 
@@ -23,19 +24,27 @@ public class GuiTownTests
     {
         var card = Card(At(OutpostPlace.Board));
         Assert.Equal(("E", "Take the order", GuiDo.Town), (card.Key, card.Title, card.Does));
-        Assert.Equal(["400 ore wanted", "for 32.0 cells"], card.Facts);
+        Assert.Equal([$"{FoundryOrder.WantsOre} ore wanted", "for " + OutpostText.Cells((long)FoundryOrder.WantsOre * FoundryOrder.PriceWh)], card.Facts);
         Assert.True(card.Now);
         Assert.Contains("m to the", card.Why, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void AnOrderThatIsAnothersHasNoKeyAndSaysWhose()
+    public void AnOrderThatIsAnothersSaysWhoseAndTakesOreFromAnyone()
     {
         var sees = At(OutpostPlace.Board) with { Outpost = Told with { Order = new(Another, 100, 100) }, Others = [new(Another, 2, 0, 0)] };
         var card = Card(sees);
         Assert.Equal((string.Empty, "Player 2 has the order"), (card.Key, card.Title));
-        Assert.Equal(["300 ore wanted"], card.Facts);
+        Assert.Equal([$"{FoundryOrder.WantsOre - 100} ore wanted"], card.Facts);
+        Assert.Equal("Anyone can deliver ore to it here.", card.Why);
         Assert.Equal("Another has the order", Card(sees with { Others = [] }).Title);
+
+        // With ore on the back E delivers it, and it is said to whom and who is paid.
+        var gives = Card(sees with { Ore = 250 });
+        Assert.Equal(("E", "Deliver 100 ore", GuiDo.Town), (gives.Key, gives.Title, gives.Does));
+        Assert.Equal(["to Player 2's order", "8.0 cells to them"], gives.Facts);
+        Assert.Equal("Player 2 took the order, and is paid. The counter pays you.", gives.Why);
+        Assert.Equal("to another's order", Card(sees with { Ore = 250, Others = [] }).Facts[0]);
     }
 
     [Fact]
@@ -45,7 +54,7 @@ public class GuiTownTests
         Assert.Equal((string.Empty, "Your order"), (Card(mine).Key, Card(mine).Title));
         var card = Card(mine with { Ore = 450 });
         Assert.Equal(("E", "Deliver 100 ore"), (card.Key, card.Title));
-        Assert.Equal(["for 8.0 cells", "400 ore wanted"], card.Facts);
+        Assert.Equal(["for 8.0 cells", $"{FoundryOrder.WantsOre} ore wanted"], card.Facts);
     }
 
     [Fact]
@@ -56,7 +65,24 @@ public class GuiTownTests
         var (_, wh) = Buyer.Buys(250, Told.TreasuryWh, Told.StoreOre);
         Assert.Equal(["for " + OutpostText.Cells(wh), "60 Wh each"], card.Facts);
         Assert.Equal((string.Empty, "The buyer"), (Card(At(OutpostPlace.Counter)).Key, Card(At(OutpostPlace.Counter)).Title));
-        Assert.Equal("The buyer has no cells left", Card(At(OutpostPlace.Counter) with { Ore = 250, Outpost = Told with { TreasuryWh = 0 } }).Title);
+    }
+
+    // She buys nothing with nothing. The order takes the ore from anybody until it is filled; after that it is kept, and that
+    // is said, so that nobody goes from place to place with it.
+    [Fact]
+    public void ABuyerWithoutCellsSaysWhatToDoWithTheOreThatIsLeft()
+    {
+        var dry = At(OutpostPlace.Counter) with { Ore = 250, Outpost = Told with { TreasuryWh = 0, Order = new(Another, 100, 100) } };
+        var open = Card(dry);
+        Assert.Equal((string.Empty, "The buyer has no cells left"), (open.Key, open.Title));
+        Assert.Equal(["the board takes your ore"], open.Facts);
+        Assert.Equal($"The order there still wants {FoundryOrder.WantsOre - 100} ore, from anyone.", open.Why);
+        var filled = Card(dry with { Outpost = dry.Outpost! with { Order = Filled } });
+        Assert.Equal(["you keep your 250 ore"], filled.Facts);
+        Assert.Equal("The order is filled too: nobody here takes more ore.", filled.Why);
+        Assert.Empty(Card(dry with { Ore = 0 }).Facts);
+        Assert.Equal("Deliver your ore at the board", GuiWords.GoalTitle(GuiMatch.StateOf(dry).Goal!.What));
+        Assert.Null(GuiMatch.StateOf(dry with { Outpost = dry.Outpost! with { Order = Filled } }).Goal);
     }
 
     // The place has the key before a thing on the ground beside it, as the server's own order of things is.
@@ -108,8 +134,8 @@ public class GuiTownTests
         // At the silo its own steps are there instead.
         Assert.Null(GuiMatch.StateOf(packed with { XCm = Silo.XCm, ZCm = Silo.ZCm }).Goal);
         Assert.Equal("Deliver your ore at the board", Goal(packed with { Ore = 450, XCm = 0 }));
-        Assert.Equal("Sell your ore at the counter", Goal(packed with { Ore = 50, Outpost = Told with { Order = new(OrderNow.Filled, 400, 400) } }));
-        Assert.Null(Goal(packed with { Ore = 50, Outpost = Told with { Order = new(OrderNow.Filled, 400, 400), TreasuryWh = Told.PriceWh - 1 } }));
+        Assert.Equal("Sell your ore at the counter", Goal(packed with { Ore = 50, Outpost = Told with { Order = Filled } }));
+        Assert.Null(Goal(packed with { Ore = 50, Outpost = Told with { Order = Filled, TreasuryWh = Told.PriceWh - 1 } }));
 
         // Nobody is sent to a silo that the ledger last said was empty, nor anywhere before the server has told.
         Assert.Null(Goal(packed with { Outpost = mine.Outpost! with { SiloOre = 0 } }));
@@ -155,7 +181,7 @@ public class GuiTownTests
         Assert.Equal(["450 ore for 35.0 cells", "noticed twice"], card.Facts);
         Assert.DoesNotContain(Shown(after with { Ore = 50 }), i => i.Title == "The evening so far");
         // Who has ore that nobody has cells for has done what there was to do.
-        Assert.Contains(Shown(after with { Ore = 50, Outpost = Told with { TreasuryWh = 0 } }), i => i.Title == "The evening so far");
+        Assert.Contains(Shown(after with { Ore = 50, Outpost = Told with { TreasuryWh = 0, Order = Filled } }), i => i.Title == "The evening so far");
         Assert.DoesNotContain(Shown(after with { Zone = (byte)Zone.FreeLand }), i => i.Title == "The evening so far");
     }
 
@@ -163,12 +189,12 @@ public class GuiTownTests
     public void WhatTheOutpostTellsIsSaidForFiveSecondsAndABuoysCallOnlyOfAnother()
     {
         var says = new GameSays();
-        says.Take(new Told((byte)ToldWhat.Sold, 100, 6_000), Me, 0);
+        says.Take(new Told((byte)ToldWhat.Sold, 100, 6_000), Me, Places, 0);
         Assert.Equal("Sold 100 ore", Said(says.Now(4_999)));
         Assert.Null(says.Now(5_000));
-        says.Take(new BuoyCalls(1, Me), Me, 6_000);
+        says.Take(new BuoyCalls(1, Me), Me, Places, 6_000);
         Assert.Null(says.Now(6_000));
-        says.Take(new BuoyCalls(1, Another), Me, 6_000);
+        says.Take(new BuoyCalls(1, Another), Me, Places, 6_000);
         Assert.Equal("The valley buoy calls", Said(says.Now(6_000)));
     }
 
@@ -220,6 +246,8 @@ public class GuiTownTests
             }
         }
     }
+
+    private static byte Places(int playerId) => playerId == Another ? (byte)2 : (byte)0;
 
     private static ClientSees At(OutpostPlace place)
     {

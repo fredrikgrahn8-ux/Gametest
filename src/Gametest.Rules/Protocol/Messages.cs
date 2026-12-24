@@ -544,7 +544,7 @@ public sealed record PlaceThing(
 /// from an older sender: the first <paramref name="StepsDone"/> steps); <paramref name="OthersOn"/> the steps another
 /// hand keeps, a bit per step, 0 from an older sender; <paramref name="DisturbanceElsewhere"/> whether a disturbance
 /// counts on a step other than the player's, false from an older sender.
-/// <paramref name="Carried"/> the ore the player holds: 0 until the vessel is aboard (or when the hands took nothing),
+/// <paramref name="Carried"/> the ore the player holds: 0 until the ore tank is aboard (or when the hands took nothing),
 /// the player's share once taken, null from an older sender or a cell that does not take ore;
 /// <paramref name="OneAnchor"/> whether the lift lies on one anchor point, false from an older sender.
 /// <paramref name="Job"/> a <c>Gametest.Logic.Work.JobKind</c> as a byte, 0 (breaching) from an older sender; with 1

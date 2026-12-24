@@ -137,7 +137,8 @@ public class GuiTableTests
         yield return ("a thing too big for the bag", new() { Thing = LargeCrate, Carried = [Suit, Torch] });
         yield return ("a thing too heavy for the bag", new() { Thing = CrateRecipe.Heavy, Carried = [Torch] });
         yield return ("a thing too big for an empty bag", new() { Thing = new CrateRecipe(1000, 1000, 1000, 6, 300, 1) });
-        yield return ("a comrade", new() { Comrade = new(2, ThingKind.Cassette) });
+        yield return ("a comrade at the lock without its tool", new() { Comrade = new(2, ThingKind.Tool) });
+        yield return ("a comrade at the casing without the torch", new() { Comrade = new(2, ThingKind.Torch), Silo = At(1, WorkWay.Safe) with { Pause = JobPause.OtherHand } });
 
         foreach (var (by, how) in new[] { (Channels.Heat, "sees"), (Channels.Sound, "hears"), (Channels.Vibration, "feels") })
         {
@@ -213,6 +214,7 @@ public class GuiTableTests
         yield return ("two, the same with E still down, tool in the bag", new() { Silo = left, Countdown = cut, Carried = [Torch], E = EHeld.Waits });
         yield return ("two, your comrade has left the lock counting, and you are at the ore tank", new() { Silo = tank with { Working = true, SecondsDone = 9, Party = new(0b001, 0, true) }, Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true }, Carried = [ToolInHand] });
         yield return ("two, your comrade has begun it, and E is still down", new() { Silo = tank with { BegunByOther = true, SecondsDone = 9, Party = new(0b001, 0, true) }, E = EHeld.Waits });
+        yield return ("two, the server asks for a new press", new() { Silo = tank with { BegunByOther = true, SecondsDone = 9, Party = new(0b001, 0, true), Pause = JobPause.PressAgain } });
         yield return ("two, something else done with E, still down", new() { Silo = casing, Carried = [TorchInHand], E = EHeld.Over });
         yield return ("two, your comrade's lock counts, and you are too far away", new() { Silo = At(1, WorkWay.Safe) with { Party = new(0b001, 0b010, true), Pause = JobPause.OutOfReach }, Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true }, Carried = [ToolInHand] });
         yield return ("your own lock counts, and you are too far away", new() { Silo = At(1, WorkWay.Fast) with { SecondsDone = 17, Pause = JobPause.OutOfReach }, Countdown = new(DisturbanceKind.LockCountdown, 8), Carried = [Tool] });
@@ -224,7 +226,15 @@ public class GuiTableTests
         yield return ("the lift, you hold and wait", new() { Silo = lift with { Pause = JobPause.SecondHand } });
         yield return ("the lift, your comrade holds and waits", new() { Silo = lift with { Party = new(0b111, 0b1000, true) } });
         yield return ("the lift, both of you", new() { Silo = lift with { Working = true, NeedsTwo = false, SecondsDone = 5, Party = new(0b111, 0b1000, true) } });
-        yield return ("the lift is done, half the ore each", new() { Silo = At(4, WorkWay.Fast) with { Holds = 450 }, Word = new(WordKind.OreTaken, 450) { OneAnchor = true } });
+        yield return ("the lift is done, half the ore each", new() { Silo = At(4, WorkWay.Fast) with { Holds = 450 }, Word = new(WordKind.OreTaken, 450) });
+        foreach (var goal in new[] { GoalIs.Deliver, GoalIs.TakeOrder, GoalIs.Sell })
+        {
+            yield return ($"the lift is done, the way home: {goal}", new() { Silo = At(4, WorkWay.Fast) with { Holds = 450 }, Ore = 450, Goal = new(goal, GuiSide.Behind, 1_480) });
+        }
+
+        yield return ("the way home, the lock broken", new() { Silo = Mend(0, WorkWay.Safe), Ore = 450, Carried = [Tool], Goal = new(GoalIs.Deliver, GuiSide.Behind, 1_480) });
+        yield return ("the way home, the lock broken, E still down", new() { Silo = Mend(0, WorkWay.Safe), Ore = 450, Goal = new(GoalIs.Deliver, GuiSide.Behind, 1_480), E = EHeld.Works });
+        yield return ("the way home, your comrade mends the lock", new() { Silo = Mend(0, WorkWay.Safe) with { Party = new(0, 1, true) }, Ore = 450, Goal = new(GoalIs.Deliver, GuiSide.Behind, 1_480) });
         yield return ("the lift is done, by others", new() { Silo = At(4, WorkWay.Fast) with { Holds = 0 } });
         yield return ("this window holds for you", new() { Silo = At(1, WorkWay.Safe) with { Working = true, SecondsDone = 20, HeldForYou = true, Party = new(0b001, 0, true) }, KeysElsewhere = true });
         yield return ("this window holds the lift for you", new() { Silo = lift with { Pause = JobPause.SecondHand, HeldForYou = true }, KeysElsewhere = true });
@@ -259,7 +269,7 @@ public class GuiTableTests
             yield return ($"refused: {refusal}", new() { Word = new(WordKind.Refused, (int)refusal) });
         }
 
-        foreach (var reason in new[] { SafelyReason.NotAtSilo, SafelyReason.OtherHand, SafelyReason.Clock, SafelyReason.Heard, SafelyReason.Disturbance, SafelyReason.NeedsTwo })
+        foreach (var reason in new[] { SafelyReason.NotAtSilo, SafelyReason.OtherHand, SafelyReason.Clock, SafelyReason.Heard, SafelyReason.Disturbance, SafelyReason.NeedsTwo, SafelyReason.PressAgain })
         {
             yield return ($"not by itself: {reason}", new() { Word = new(WordKind.NotByItself, (int)reason, Silo.Steps[0]) });
         }
@@ -296,9 +306,12 @@ public class GuiTableTests
         yield return ("outpost: the board, the order yours and no ore", At(OutpostPlace.Board, OrderIs.Yours));
         yield return ("outpost: the board, the order yours and more ore than is wanted", At(OutpostPlace.Board, OrderIs.Yours) with { Ore = 100 });
         yield return ("outpost: the board, the order another's who is not seen", At(OutpostPlace.Board, OrderIs.Anothers));
+        yield return ("outpost: the board, the order another's, and ore for it", At(OutpostPlace.Board, OrderIs.Anothers) with { Ore = 100 });
         yield return ("outpost: the board, the order filled", At(OutpostPlace.Board, OrderIs.Filled));
         yield return ("outpost: the counter without ore", At(OutpostPlace.Counter, OrderIs.Free));
         yield return ("outpost: the counter, the buyer has no cells", At(OutpostPlace.Counter, OrderIs.Free, told with { TreasuryWh = 0 }) with { Ore = 100 });
+        yield return ("outpost: the counter, the buyer has no cells and you no ore", At(OutpostPlace.Counter, OrderIs.Free, told with { TreasuryWh = 0 }));
+        yield return ("outpost: the counter, the buyer has no cells and the order is filled", At(OutpostPlace.Counter, OrderIs.Filled, told with { TreasuryWh = 0 }) with { Ore = 100 });
         yield return ("outpost: nothing told yet", new() { Town = new(OutpostPlace.Counter) });
         foreach (var goal in Enum.GetValues<GoalIs>())
         {
@@ -307,10 +320,15 @@ public class GuiTableTests
 
         foreach (var what in Enum.GetValues<ToldWhat>().Where(w => w != ToldWhat.None))
         {
-            yield return ($"outpost tells: {what}", new() { Word = new(WordKind.Deal) { Told = new((byte)what, 100, 6_000, what == ToldWhat.Delivered ? 250 : 0) } });
+            yield return ($"outpost tells: {what}", new() { Word = new(WordKind.Deal) { Told = new((byte)what, 100, 6_000, what is ToldWhat.Delivered or ToldWhat.DeliveredFor or ToldWhat.DeliveredForYou ? 250 : 0), Place = 2 } });
         }
 
         yield return ("outpost tells: the last of the order", new() { Word = new(WordKind.Deal) { Told = new((byte)ToldWhat.Delivered, 50, 4_000) } });
+        yield return ("outpost tells: the last of another's order, whose place is not known", new() { Word = new(WordKind.Deal) { Told = new((byte)ToldWhat.DeliveredFor, 50, 4_000) } });
+        yield return ("the line of buoys ahead", new() { Word = new(WordKind.BuoysAhead) });
+        yield return ("no buoy notices you", new() { Unnoticed = new(BuoyLine.WithWorld[^1].Id, GuiSide.Right, 44) });
+        yield return ("another's shot is heard", new() { Heard = new(true, GuiSide.Left, 250) });
+        yield return ("an alarm far off is heard", new() { Heard = new(false, GuiSide.Behind, 500) });
         yield return ("a comrade to ask along", new() { ComradeSays = GuiWords.AskAlong });
         yield return ("your comrade does not come", new() { ComradeSays = new("Your comrade cannot get to you", "", true) });
         yield return ("your comrade is near, and Alt", new() { ComradeSays = new("Your comrade comes along", "4 m behind", false) });

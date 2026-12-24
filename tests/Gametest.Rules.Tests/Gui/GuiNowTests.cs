@@ -47,13 +47,12 @@ public class GuiNowTests
     {
         var dots = Assert.Single(Shown(ToolInHand));
         Assert.Equal((GuiKind.Dots, GuiPlace.BottomRight, "Alt"), (dots.Kind, dots.Place, dots.Key));
-        Assert.Equal(["1", "2"], dots.Facts);
+        Assert.Equal(["1"], dots.Facts);
         Assert.Equal("The dots are what you can do: hold [Alt]", dots.Why);
         Assert.Equal(8, dots.Words);
         var known = Assert.Single(OnceKnown(ToolInHand));
         Assert.Equal((null, true, 0), (known.Why, known.HasMore, known.Words));
         Assert.Equal(0, GuiNow.Things([dots]));
-        Assert.Equal(8, GuiNow.AbilityPlaces);
 
         // One lesson at a time: beside a card that explains itself they rest without a word.
         var beside = Shown(ToolInHand with { Silo = AtTheLock });
@@ -100,13 +99,14 @@ public class GuiNowTests
             var card = OnceKnown(new GuiState { Silo = new SiloHere(step, way, Silo.Ore) })[0];
             var work = Silo.Steps[step].In(way);
 
-            // The rules' vessel is the ore tank in every place on this screen.
-            Assert.Equal(step == 2 ? "Free the ore tank" : work.Name, card.Title, ignoreCase: true);
+            Assert.Equal(work.Name, card.Title, ignoreCase: true);
             Assert.Contains($"{work.Seconds} s", card.Facts);
             Assert.Contains($"heard {Sensing.ReachCm(work.Sound, 300) / 100} m", card.Facts);
             var ore = Silo.Steps[step].OreLost(way);
             Assert.Equal(ore > 0, card.Aside.EndsWith($"−{ore} ore", StringComparison.Ordinal));
-            Assert.Equal(Silo.Steps[step].OneAnchor(way), card.Aside.EndsWith("one anchor", StringComparison.Ordinal));
+
+            // The anchor points have no use yet, so nothing is said of them.
+            Assert.DoesNotContain("anchor", card.Aside, StringComparison.Ordinal);
 
             // The longest title leaves no room for the way beside its price.
             Assert.True(ore > 0 || card.Aside.StartsWith(WorkWays.Name(way), StringComparison.Ordinal));
@@ -155,9 +155,9 @@ public class GuiNowTests
     {
         var lift = new SiloHere(3, WorkWay.Fast, Silo.Ore) { NeedsTwo = true };
         var card = Shown(new GuiState { Silo = lift })[0];
-        Assert.Equal(("E", "Lift aboard together", "fast way, ore on one anchor point"), (card.Key, card.Title, card.Aside));
+        Assert.Equal(("E", "Lift aboard together", "fast way"), (card.Key, card.Title, card.Aside));
         Assert.Equal(["20 s", "heard 180 m away"], card.Facts);
-        Assert.Equal("fast, one anchor", OnceKnown(new GuiState { Silo = lift })[0].Aside);
+        Assert.Equal("fast", OnceKnown(new GuiState { Silo = lift })[0].Aside);
         Assert.Contains("You both hold [E].", card.Why, StringComparison.Ordinal);
         Assert.Equal(
             ["20 s", "heard 180 m"],
@@ -291,7 +291,7 @@ public class GuiNowTests
             [GuiKind.Card, GuiKind.Target, GuiKind.Notice, GuiKind.Dots],
             Shown(Everything with { Countdown = null }).Select(i => i.Kind));
         Assert.Equal(
-            [GuiKind.Card, GuiKind.Target, GuiKind.Ability, GuiKind.Ability],
+            [GuiKind.Card, GuiKind.Target, GuiKind.Ability],
             Shown(Everything with { Countdown = null, Notice = null }).Select(i => i.Kind));
     }
 
@@ -491,12 +491,8 @@ public class GuiNowTests
     }
 
     [Fact]
-    public void AnEmptyPlaceIsOneShortLine()
-    {
-        var empty = Shown(ToolInHand, more: true).Where(i => i.Key is "3" or "5").ToList();
-        Assert.Equal(["3 and 4: suit modules, none yet", "5 to 8: skill chips, none yet"], empty.Select(i => i.Title));
-        Assert.All(empty, i => Assert.True(i is { Why: null, Facts.Count: 0, HasMore: false, Ready: false }));
-    }
+    public void APlaceThatNothingFillsIsNotShown() =>
+        Assert.Equal(["1"], Shown(ToolInHand, more: true).Where(i => i.Kind == GuiKind.Ability).Select(i => i.Key));
 
     [Fact]
     public void OneKeyAtMostIsToBePressedNow()
@@ -522,7 +518,7 @@ public class GuiNowTests
     {
         var state = new GuiState { InHand = GuiWords.Carbine(0, 6), Target = new(2, 72) };
         Assert.Equal([true, false], Shown(state).Where(i => i.Kind == GuiKind.Ability).Select(i => i.Ready));
-        Assert.Equal([true, false, false, false], Shown(state, more: true).Where(i => i.Kind == GuiKind.Ability).Select(i => i.Ready));
+        Assert.Equal([true, false], Shown(state, more: true).Where(i => i.Kind == GuiKind.Ability).Select(i => i.Ready));
     }
 
     [Fact]
@@ -541,9 +537,9 @@ public class GuiNowTests
         Assert.Equal(["ready in 6 s"], known[1].Facts);
 
         var open = GuiNow.Of(state, Known(state), true).Where(i => i.Kind == GuiKind.Ability).ToList();
-        Assert.Equal(["1", "2", "3", "5"], open.Select(i => i.Key));
+        Assert.Equal(["1", "2"], open.Select(i => i.Key));
         Assert.Equal(["ready"], open[0].Facts);
-        Assert.All(open.Take(2), i => Assert.False(string.IsNullOrEmpty(i.Why)));
+        Assert.All(open, i => Assert.False(string.IsNullOrEmpty(i.Why)));
     }
 
     [Fact]

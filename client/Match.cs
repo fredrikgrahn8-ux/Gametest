@@ -887,7 +887,6 @@ public partial class Match : Node3D
         PlaceCamera();
         buoys.Refresh(camera.GlobalPosition, OnGround);
         coarse.Refresh(OwnFeet());
-        ShowHeard();
         workSites.Place(OnGround);
         silo.Place(OnGround);
         outpost.Refresh(OnGround, groundReady, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
@@ -1800,7 +1799,7 @@ public partial class Match : Node3D
                 break;
             case Told or OutpostNow or OrderNow or LockerNow or BuoyCalls when welcome is not null:
                 outpost.Take(message);
-                says.Take(message, OwnId, (long)Time.GetTicksMsec());
+                says.Take(message, OwnId, PlaceOf, (long)Time.GetTicksMsec());
                 if (message is BuoyCalls call)
                 {
                     buoys.Call(call.SensorId);

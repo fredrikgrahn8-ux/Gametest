@@ -14,7 +14,7 @@ public static partial class GuiNow
     private static Draft? OfTown(GuiState state, TownHere town) => town switch
     {
         { At: OutpostPlace.Board, Now.Order: { } order } => OfBoard(town, order, state.Ore),
-        { At: OutpostPlace.Counter, Now: { } now } => OfCounter(now, state.Ore),
+        { At: OutpostPlace.Counter, Now: { } now } => OfCounter(town, now, state.Ore),
         { At: OutpostPlace.Locker, Rows.Count: > 0 } => InTown(GuiWords.OpenLocker, [Along(town)], GuiWords.LockerWhy),
         { At: OutpostPlace.Bank } => InTown(GuiWords.OpenBank, [GuiWords.OnAccount(state.CellsWh)], GuiWords.BankWhy),
         _ => null,
@@ -28,19 +28,29 @@ public static partial class GuiNow
         {
             OrderIs.Free => InTown(GuiWords.TakeOrder, [GuiWords.Wanted(missing), GuiWords.For((long)missing * FoundryOrder.PriceWh)], GuiWords.OrderWhy(town.Now!.SiloOre)),
             OrderIs.Yours when takes > 0 => InTown(GuiWords.Deliver(takes), [GuiWords.For(wh), GuiWords.Wanted(missing)], GuiWords.DeliverWhy),
+            OrderIs.Anothers when takes > 0 => InTown(GuiWords.Deliver(takes), [GuiWords.ToTheOrderOf(town.TakerPlace), GuiWords.CellsToThem(wh)], GuiWords.DeliverForWhy(town.TakerPlace)),
             OrderIs.Yours => Card(string.Empty, GuiWords.YourOrder, [GuiWords.Wanted(missing)], GuiWords.YourOrderWhy(town.Now!.SiloOre)),
             OrderIs.Filled => Card(string.Empty, GuiWords.OrderFilled, [], GuiWords.SellInstead),
-            _ => Card(string.Empty, GuiWords.AnotherHasOrder(town.TakerPlace), [GuiWords.Wanted(missing)], GuiWords.SellInstead),
+            _ => Card(string.Empty, GuiWords.AnotherHasOrder(town.TakerPlace), [GuiWords.Wanted(missing)], GuiWords.AnyoneDelivers),
         };
     }
 
-    private static Draft OfCounter(OutpostNow now, int ore)
+    private static Draft OfCounter(TownHere town, OutpostNow now, int ore)
     {
         var (buys, wh) = Buyer.Buys(ore, now.TreasuryWh, now.StoreOre);
-        return now.TreasuryWh < now.PriceWh ? Card(string.Empty, GuiWords.BuyerIsOut, [], null)
+        return now.TreasuryWh < now.PriceWh ? OfDryBuyer(town.Order, now.Order, ore)
             : buys < 1 ? Card(string.Empty, GuiWords.TheBuyer, [GuiWords.PriceForOne(now.PriceWh)], GuiWords.BuyerWhy)
             : InTown(GuiWords.Sell(buys), [GuiWords.For(wh), GuiWords.PriceEach(now.PriceWh)], GuiWords.SellWhy);
     }
+
+    // She has nothing to pay with. The order takes the ore from anybody until it is filled, and after that no one does.
+    private static Draft OfDryBuyer(OrderIs order, OrderNow? told, int ore) => (order, told) switch
+    {
+        _ when ore < 1 => Card(string.Empty, GuiWords.BuyerIsOut, [], null),
+        (OrderIs.Filled, _) => Card(string.Empty, GuiWords.BuyerIsOut, [GuiWords.YouKeep(ore)], GuiWords.NobodyTakesMore),
+        (_, { } open) => Card(string.Empty, GuiWords.BuyerIsOut, [GuiWords.BoardTakesIt], GuiWords.OrderStillWants(FoundryOrder.WantsOre - open.Delivered)),
+        _ => Card(string.Empty, GuiWords.BuyerIsOut, [], null),
+    };
 
     private static Draft InTown(string title, IReadOnlyList<string> facts, string why) => Card(DoKey, title, facts, why, GuiDo.Town);
 
@@ -65,8 +75,15 @@ public static partial class GuiNow
     private static string Along(TownHere town) => GuiWords.GoAlong(town.Rows.Count(r => !r.InLocker));
 
     // Between the places in town, once all the ore is gone, or nobody is left who takes it: what it came to.
-    private static Draft? OfEvening(GuiState state) => state is { Evening: { Ore: > 0 } sum, Zone: (byte)Zone.Town } and ({ Ore: 0 } or { NobodyBuys: true })
-        ? Card(string.Empty, GuiWords.EveningSoFar, [$"{GuiWords.LooseOre(sum.Ore)} {GuiWords.For(sum.Wh)}", GuiWords.NoticedTimes(sum.Noticed)], sum.LastNoticed)
+    private static Draft? OfEvening(GuiState state) => state is { Evening: { } sum, Zone: (byte)Zone.Town } and ({ Ore: 0 } or { NobodyBuys: true })
+        ? Card(
+            string.Empty,
+            GuiWords.EveningSoFar,
+            AtMost(
+                sum.Ore > 0 ? $"{GuiWords.LooseOre(sum.Ore)} {GuiWords.For(sum.Wh)}" : null,
+                sum.GivenOre > 0 ? GuiWords.ForAnother(sum.GivenOre) : null,
+                GuiWords.NoticedTimes(sum.Noticed)),
+            sum.LastNoticed)
         : null;
 
     // The first times there is each thing to do, and with Alt: whoever has found the way there three times knows it.

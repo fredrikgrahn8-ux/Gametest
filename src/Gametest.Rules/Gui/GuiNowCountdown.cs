@@ -25,46 +25,50 @@ public static partial class GuiNow
     private static Draft OfCountdown(GuiState state, Countdown countdown)
     {
         var answer = DisturbanceText.Answer(countdown.Kind, Silo.Numbers);
-        var tool = ToolAbilities.ToolOf(answer);
+        var (tool, run) = (ToolAbilities.ToolOf(answer), RunOf(state, countdown));
         var key = (ToolAbilities.Of(tool).ToList().IndexOf(answer) + 1).ToString(CultureInfo.InvariantCulture);
-        var (run, near, where) = (RunOf(state, countdown), state.Silo?.Party?.Near ?? false, WhereIs(state, tool));
-        var takes = SecondsTo(state, GearPlace.Tool);
-        var swaps = state.Carried.Any(c => c.Place == GearPlace.Tool);
-        if (state.Silo is { Pause: JobPause.OutOfReach })
-        {
-            return OfTooFar(state, countdown, run, where);
-        }
+        var where = WhereIs(state, tool);
 
         // A tool on its way out of the hand can still be used; any other move keeps the hands from taking one out.
-        if (where == ToolWhere.InHand)
+        return state switch
         {
-            return Counts(state, countdown, new(key, GuiWords.AbilityName(answer)), null, WhyIn(run, state, true, GuiWords.CountdownWhy(countdown.Kind, run, near)));
-        }
-
-        if (state.Coming is { } coming && InTime(countdown, run, coming.Swaps ? 0 : coming.SecondsLeft))
-        {
-            var isIt = where == ToolWhere.ComingToHand;
-            return Counts(
-                state,
-                countdown,
-                null,
-                (isIt ? GuiWords.ToolIn(tool, coming.SecondsLeft) : GuiWords.HandsBusyFor(coming.SecondsLeft), GuiWords.MovingFor(coming)),
-                WhyIn(run, state, isIt, GuiWords.CountdownMovingWhy(countdown.Kind, run, near, coming.Swaps, isIt ? key : null)));
-        }
-
-        // A swap holds the work and its countdown, and an empty hand takes the tool while both go on.
-        if (state.Coming is null && where == ToolWhere.Packed && CanTakeOut(state, tool) && InTime(countdown, run, (swaps ? 0 : takes) + SecondsToPress))
-        {
-            return Counts(
-                state,
-                countdown,
-                new(key, GuiWords.TakeOutIn(tool, Runs(run) ? takes : null), $"{GuiWords.TakeOut(tool)}, {GuiWords.Takes(takes)}", GuiDo.TakeOut),
-                null,
-                WhyIn(run, state, true, GuiWords.CountdownPackedWhy(countdown.Kind, run, near, swaps, key)));
-        }
-
-        return run == CountdownRun.Left ? OfLeft(state, countdown) : OfNoAnswer(state, countdown, tool, where);
+            { Silo.Pause: JobPause.OutOfReach } => OfTooFar(state, countdown, run, where),
+            _ when where == ToolWhere.InHand => Counts(state, countdown, new(key, GuiWords.AbilityName(answer)), null, WhyIn(run, state, true, GuiWords.CountdownWhy(countdown.Kind, run, IsNear(state)))),
+            { Coming: { } coming } when InTime(countdown, run, coming.Swaps ? 0 : coming.SecondsLeft) => OfHandsMoving(state, countdown, tool, key, coming),
+            { Coming: null } when where == ToolWhere.Packed && HasTimeToTakeOut(state, countdown, tool) => OfPacked(state, countdown, tool, key),
+            _ => run == CountdownRun.Left ? OfLeft(state, countdown) : OfNoAnswer(state, countdown, tool, where),
+        };
     }
+
+    private static Draft OfHandsMoving(GuiState state, Countdown countdown, ThingKind tool, string key, Coming coming)
+    {
+        var (run, isIt) = (RunOf(state, countdown), WhereIs(state, tool) == ToolWhere.ComingToHand);
+        return Counts(
+            state,
+            countdown,
+            null,
+            (isIt ? GuiWords.ToolIn(tool, coming.SecondsLeft) : GuiWords.HandsBusyFor(coming.SecondsLeft), GuiWords.MovingFor(coming)),
+            WhyIn(run, state, isIt, GuiWords.CountdownMovingWhy(countdown.Kind, run, IsNear(state), coming.Swaps, isIt ? key : null)));
+    }
+
+    private static Draft OfPacked(GuiState state, Countdown countdown, ThingKind tool, string key)
+    {
+        var (run, takes) = (RunOf(state, countdown), SecondsTo(state, GearPlace.Tool));
+        return Counts(
+            state,
+            countdown,
+            new(key, GuiWords.TakeOutIn(tool, Runs(run) ? takes : null), $"{GuiWords.TakeOut(tool)}, {GuiWords.Takes(takes)}", GuiDo.TakeOut),
+            null,
+            WhyIn(run, state, true, GuiWords.CountdownPackedWhy(countdown.Kind, run, IsNear(state), Swaps(state), key)));
+    }
+
+    // A swap holds the work and its countdown, and an empty hand takes the tool while both go on.
+    private static bool HasTimeToTakeOut(GuiState state, Countdown countdown, ThingKind tool) =>
+        CanTakeOut(state, tool) && InTime(countdown, RunOf(state, countdown), (Swaps(state) ? 0 : SecondsTo(state, GearPlace.Tool)) + SecondsToPress);
+
+    private static bool Swaps(GuiState state) => state.Carried.Any(c => c.Place == GearPlace.Tool);
+
+    private static bool IsNear(GuiState state) => state.Silo?.Party?.Near ?? false;
 
     // A step that is left has words of its own, whether the player has what answers it or not.
     private static string WhyIn(CountdownRun run, GuiState state, bool answered, string why) =>
@@ -96,36 +100,37 @@ public static partial class GuiNow
 
     private static Draft Counts(GuiState state, Countdown countdown, WayOut? wayOut, (string Known, string Full)? cause, string why)
     {
-        // In the open bag the wheel and E are the bag's.
         var run = RunOf(state, countdown);
-        wayOut = state.BagOpen && wayOut is { Key: WheelKey or DoKey } ? new("B", GuiWords.CloseBag, run == CountdownRun.Left ? null : GuiWords.CloseBagFull(countdown.Kind)) : wayOut;
-        var takesOver = wayOut?.Key == DoKey;
+        var way = state.BagOpen && wayOut is { Key: WheelKey or DoKey } ? new("B", GuiWords.CloseBag, run == CountdownRun.Left ? null : GuiWords.CloseBagFull(countdown.Kind)) : wayOut ?? new(string.Empty, string.Empty);
+        return new(
+            InFewWords(Counting(state, countdown, way, cause?.Known, full: false) with { Why = null }, CardWordsKnownAtMost) with { Why = why },
+            InFewWords(Counting(state, countdown, way, cause?.Full, full: true) with { Why = why }, CardWordsNewAtMost));
+    }
+
+    // The countdown in few words or in whole ones. In the open bag the wheel and E are the bag's.
+    private static GuiItem Counting(GuiState state, Countdown countdown, WayOut wayOut, string? cause, bool full)
+    {
+        var (run, takesOver) = (RunOf(state, countdown), wayOut.Key == DoKey);
         var way = IsOwn(run) && MayWork(state.Silo) ? state.Silo!.Way : (WorkWay?)null;
-        var item = new GuiItem(
-            GuiKind.Countdown,
-            GuiPlace.BottomMiddle,
-            wayOut?.Key ?? string.Empty,
-            GuiWords.Danger(countdown, run),
-            FactsOf(state, countdown, takesOver, cause?.Known, way is { } w ? WorkWays.Name(w) : null),
-            why,
-            ShareOf(countdown))
+        var chosen = way is { } w ? full ? GuiWords.WayFull(w) : WorkWays.Name(w) : null;
+        return new GuiItem(
+            GuiKind.Countdown, GuiPlace.BottomMiddle, wayOut.Key, GuiWords.Danger(countdown, run), FactsOf(state, countdown, takesOver, cause, chosen), null, ShareOf(countdown))
         {
-            Reach = run == CountdownRun.Left ? string.Empty : GuiWords.DangerReach(countdown.Kind, state.Conditions),
-            Action = wayOut?.Known ?? string.Empty,
-            Hold = wayOut?.Hold ?? false,
-            KeyDoes = wayOut?.Does ?? GuiDo.None,
+            Reach = run == CountdownRun.Left ? string.Empty
+                : full ? GuiWords.DangerReachFull(countdown.Kind, state.Conditions)
+                : GuiWords.DangerReach(countdown.Kind, state.Conditions),
+            Action = (full ? wayOut.Full : null) ?? wayOut.Known,
+            Hold = wayOut.Hold,
+            KeyDoes = wayOut.Does,
             Does = DoesWhileCounting(state, countdown),
-            Aside = run == CountdownRun.Left && !takesOver && !state.BagOpen && CanTakeOver(state.Silo) ? GuiWords.OrTakeOver(MustLetGo(state.E, GuiDo.TakeOver)) : string.Empty,
+            Aside = OrTakeOver(state, run, takesOver),
             HasWays = way is not null && !state.BagOpen,
         };
-        var whole = item with
-        {
-            Facts = FactsOf(state, countdown, takesOver, cause?.Full, way is { } full ? GuiWords.WayFull(full) : null),
-            Reach = run == CountdownRun.Left ? string.Empty : GuiWords.DangerReachFull(countdown.Kind, state.Conditions),
-            Action = wayOut?.Full ?? item.Action,
-        };
-        return new(InFewWords(item with { Why = null }, CardWordsKnownAtMost) with { Why = why }, InFewWords(whole, CardWordsNewAtMost));
     }
+
+    // Under a key that loses nothing: that E takes the step over.
+    private static string OrTakeOver(GuiState state, CountdownRun run, bool isTheKey) =>
+        run == CountdownRun.Left && !isTheKey && !state.BagOpen && CanTakeOver(state.Silo) ? GuiWords.OrTakeOver(MustLetGo(state, GuiDo.TakeOver)) : string.Empty;
 
     // Whose it is, that it waits, what stands in the way of ending it, and the way chosen: the first of them.
     private static IReadOnlyList<string> FactsOf(GuiState state, Countdown countdown, bool takesOver, string? cause, string? way) => RunOf(state, countdown) switch

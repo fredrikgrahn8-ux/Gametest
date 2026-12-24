@@ -126,9 +126,9 @@ public class GuiHoldTests
         var state = new GuiState { KeysElsewhere = true, Silo = Lock with { Working = true, SecondsDone = 17, HeldForYou = true, Party = new(1, 0, true) }, Countdown = Counts, Carried = [ToolInHand] };
         var items = Shown(state);
         Assert.Equal(("Alarm in 8 s", "1", false, "It runs: this window works on for you."), (items[0].Title, items[0].Key, items[0].Now, items[0].Why));
-        Assert.Equal("This window does not have the keys", items[1].Title);
+        Assert.Equal("This window has no keys", items[1].Title);
 
-        // Beside what the game says it stands too, and explains itself once.
+        // Beside what the game says it stands too.
         var said = Shown(state with { Countdown = null, Word = new(WordKind.Refused, (int)ThingRefusal.Busy) });
         Assert.Equal([GuiKind.Card, GuiKind.Word, GuiKind.Word], said.Take(3).Select(i => i.Kind));
     }

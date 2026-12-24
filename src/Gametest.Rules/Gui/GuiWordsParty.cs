@@ -71,12 +71,6 @@ public static partial class GuiWords
     /// <summary>What the lock's repair costs it in the fast way, once it is known.</summary>
     public const string WeakensLock = "weaker";
 
-    /// <summary>The ore lies on one anchor point after the lift's fast way, once it is known.</summary>
-    public const string OneAnchor = "one anchor";
-
-    /// <summary>The same in whole words.</summary>
-    public const string OneAnchorFull = "ore on one anchor point";
-
     /// <summary>The lock is mended.</summary>
     public const string LockMended = "The lock is mended";
 
@@ -94,11 +88,11 @@ public static partial class GuiWords
         Text($"The better their aim, the more a hit hurts. Get more than {Gametest.Logic.AimedShot.RangeCm / CentimetresPerMetre} m away.");
 
     /// <summary>The keys go elsewhere: to the other window, or to another program.</summary>
-    public const string KeysElsewhere = "This window does not have the keys";
+    public const string KeysElsewhere = "This window has no keys";
 
     /// <summary>How they come here.</summary>
     /// <param name="handsOver">Whether the windows can hand them over with a key.</param>
-    public static string KeysElsewhereWhy(bool handsOver) => handsOver ? "Click here, or press [F1] in the other window." : "Click here.";
+    public static string KeysElsewhereWhy(bool handsOver) => handsOver ? "Press [F1] in the other window, or click." : "Click here.";
 
     /// <summary>The number of a <see cref="WordKind.Lost"/> when there never was a connection.</summary>
     public const int NeverAnswered = 1;
@@ -191,15 +185,25 @@ public static partial class GuiWords
     /// <summary>"on your left, 60 m".</summary>
     public static string WhereAndHowFar(GuiSide side, int metres) => Text($"{Where(side)}, {metres} m");
 
+    /// <summary>A shot of another's, far off.</summary>
+    public const string HearsShot = "You hear a shot";
+
+    /// <summary>An alarm that is not of the silo where the player stands.</summary>
+    public const string HearsAlarm = "You hear an alarm";
+
+    /// <summary>"about 500 m away", or "less than 400 m away" for the nearest that the server tells apart (<see cref="Hearing.HeardSounds"/>).</summary>
+    public static string About(int metres) => metres <= Hearing.HeardSounds.NearestMetres ? "less than 400 m away" : Text($"about {metres} m away");
+
     /// <summary>What the game says for a moment, or null when it has no words for it.</summary>
     public static (string Title, IReadOnlyList<string> Facts, string? Why)? Said(Word word) => word.Kind switch
     {
         WordKind.Refused => Refusal((ThingRefusal)word.Number) is { } no ? (no, [], null) : null,
         WordKind.BagAtWork => ("The backpack stays closed while you work", [], null),
-        WordKind.NotByItself => WhyNotByItself(word) is { } reason ? ("It does not go by itself", [reason], "Press [K] to try again later.") : null,
-        WordKind.OreTaken => (Capital(YouHold(word.Number)), [word.OneAnchor ? "on one anchor point" : "on two anchor points"], "Those who lift share the ore."),
-        WordKind.Deal => Deal(word.Told),
+        WordKind.NotByItself => WhyNotByItself(word) is { } reason ? ("It does not go by itself", [reason], word.Number == (int)SafelyReason.PressAgain ? "Press [K] again to take it over: it starts over." : "Press [K] to try again later.") : null,
+        WordKind.OreTaken => (Capital(YouHold(word.Number)), [], "Those who lift share the ore."),
+        WordKind.Deal => Deal(word.Told, word.Place),
         WordKind.BuoyCalls => Calls(word.Calls),
+        WordKind.BuoysAhead => BuoysAhead,
         WordKind.Hit => ("You are hit", [Text($"suit −{word.Number} %")], Text($"No shot reaches farther than {Gametest.Logic.AimedShot.RangeCm / CentimetresPerMetre} m: get away.")),
         WordKind.Down => ("You are down", [], "You cannot move or work. Start the game again."),
         WordKind.Plainer => ("The land is drawn plainer now", [], "The picture was slow. Press [F4] to have it as it was."),
@@ -244,6 +248,7 @@ public static partial class GuiWords
         SafelyReason.Heard => word.Step is { } step ? Text($"someone can hear, within {Safely.HearingCm(step) / CentimetresPerMetre} m") : "someone can hear",
         SafelyReason.Disturbance => "a countdown began",
         SafelyReason.NeedsTwo => "the lift takes two",
+        SafelyReason.PressAgain => "your comrade has begun this step",
         _ => null,
     };
 

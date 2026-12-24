@@ -97,9 +97,9 @@ public class GameSaysTests
     public void TheOreIsSaidWhenItIsTaken()
     {
         var game = new GameSays();
-        var done = new JobNow(4, 0, false, 0, Step: 4, DoneSteps: 15) { Carried = 450, OneAnchor = true };
+        var done = new JobNow(4, 0, false, 0, Step: 4, DoneSteps: 15) { Carried = 450 };
         game.Told(done, 0);
-        Assert.Equal(new Word(WordKind.OreTaken, 450) { OneAnchor = true }, game.Now(0));
+        Assert.Equal(new Word(WordKind.OreTaken, 450), game.Now(0));
         game.Told(done with { OthersOn = 1 }, 20_000);
         Assert.Null(game.Now(20_000));
         game.ForgetJob();

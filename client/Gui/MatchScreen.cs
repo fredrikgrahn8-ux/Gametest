@@ -36,9 +36,11 @@ public partial class MatchScreen : Control
     /// <param name="state">The state.</param>
     /// <param name="more">Whether Alt is held.</param>
     /// <param name="targetAt">Where the target is seen.</param>
+    /// <param name="figureIsRight">Whether the player's own figure stands in the right half.</param>
     /// <param name="nowMs">The time in milliseconds.</param>
-    public void Show(GuiState state, bool more, Rect2 targetAt, long nowMs)
+    public void Show(GuiState state, bool more, Rect2 targetAt, bool figureIsRight, long nowMs)
     {
+        view.FigureIsRight = figureIsRight;
         Items = GuiNow.Of(state, learned, more);
         view.Show(Items, targetAt);
         var before = learned;

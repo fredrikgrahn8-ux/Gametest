@@ -1,3 +1,4 @@
+using Gametest.Client.Gui;
 using Gametest.Rules.Bodies;
 using Gametest.Rules.Protocol;
 using Godot;
@@ -27,15 +28,37 @@ public partial class Player : Node3D
 
     private PersonAct acts;
     private Action? undress;
+    private NameLook? look;
+    private string doing = "";
+    private string? named;
 
     public void ShowId(int playerId)
     {
         Number = playerId;
-        GetNode<Label3D>("Id").Text = $"player {playerId}";
+        SayName();
     }
 
     /// <summary>Shows what the player is seen to do under its id; an empty text shows the id alone.</summary>
-    public void ShowDoing(string doing) => GetNode<Label3D>("Id").Text = doing.Length == 0 ? $"player {Number}" : $"player {Number}\n{doing}";
+    public void ShowDoing(string doing)
+    {
+        this.doing = doing;
+        SayName();
+    }
+
+    /// <summary>The name as the quiet screen has it, or as it was made.</summary>
+    /// <param name="name">What the quiet screen calls the player, alone over the head; null while the old screen is up.</param>
+    /// <param name="shows">Whether the player is worth a name from there.</param>
+    /// <param name="seenBy">The camera.</param>
+    internal void ShowName(string? name, bool shows, Camera3D seenBy)
+    {
+        var label = GetNode<Label3D>("Id");
+        (look ??= new NameLook(label)).Be(name is not null, seenBy);
+        label.Visible = shows;
+        named = name;
+        SayName();
+    }
+
+    private void SayName() => GetNode<Label3D>("Id").Text = named ?? (doing.Length == 0 ? $"player {Number}" : $"player {Number}\n{doing}");
 
     /// <summary>The player's number.</summary>
     internal int Number { get; private set; }
