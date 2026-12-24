@@ -41,6 +41,13 @@ public static partial class GuiMatch
         // nothing here.
         var lies = LiesDown(sees) ?? sees.Suit?.Body == BodyState.Downed;
         var state = lies ? Lying(sees, Own(sees)) : sees.Suit?.Body == BodyState.Downed ? Own(sees) : WithWhatToDo(sees, Own(sees));
+        if (state.Distress is not null)
+        {
+            // Nobody who lies there can follow an advice, and nothing more can happen to them: what notices or aims at them, and
+            // what they have in the hands, is not told. What they hear is.
+            return sees.Word?.Kind == WordKind.Silent ? state : state with { Heard = HeardOf(sees) };
+        }
+
         state = sees.Word?.Kind == WordKind.Silent ? state : state with { Notice = NoticeOf(sees), Heard = HeardOf(sees), Unnoticed = UnnoticedOf(sees), AimedAt = AimedAtOf(sees), Target = TargetOf(sees) };
         return state with { InHand = InHandOf(sees, GuiNow.OneAnswers(state) ? null : state.Target) };
     }
@@ -342,15 +349,9 @@ public static partial class GuiMatch
                 : null;
     }
 
-    // Nothing more can happen to one who lies there and will wake, and nobody aims farther than a mark reaches: what is still
-    // told of somebody left behind far away is old.
+    // Nobody aims farther than a mark reaches: what is still told of somebody left behind far away is old.
     private static AimedAt? AimedAtOf(ClientSees sees)
     {
-        if (LiesDown(sees) is true)
-        {
-            return null;
-        }
-
         var strongest = sees.Others.Where(o => o.AimPercent > 0 && Within(sees, o.XCm, o.ZCm, SensorLock.MarkRangeCm)).OrderByDescending(o => o.AimPercent).ThenBy(o => o.Place).FirstOrDefault();
         return strongest is null ? null
             : sees.Helmet != HelmetKind.Sensor ? new(strongest.AimPercent, null)

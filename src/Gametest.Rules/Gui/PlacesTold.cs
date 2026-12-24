@@ -13,10 +13,18 @@ public sealed class PlacesTold
     /// <param name="place">Its place, 0 when none was told.</param>
     public void Take(int playerId, byte place)
     {
-        if (place != 0)
+        if (place == 0)
         {
-            players[place] = playerId;
+            return;
         }
+
+        // Whoever comes back to another place has left the one before.
+        if (Of(playerId) is var before and not 0)
+        {
+            players.Remove(before);
+        }
+
+        players[place] = playerId;
     }
 
     /// <summary>The place of a player, 0 when it was never told or is another's now.</summary>

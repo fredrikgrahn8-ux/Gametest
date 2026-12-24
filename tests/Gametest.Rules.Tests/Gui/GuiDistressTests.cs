@@ -183,7 +183,7 @@ public class GuiDistressTests
     public void WakingIsSaidOnceTheGroundIsThere()
     {
         var (game, facts) = (new GameSays(), After(Down));
-        var plays = new Link(true, true, true, true, false, 0);
+        var plays = InTown;
         game.Take(new DistressNow((byte)DistressState.Up, 0, 0, MyPack, 0, 0), facts, 1_000);
         game.Look(plays with { GroundReady = false }, 1_000);
         Assert.Equal(WordKind.MakingGround, game.Now(1_000)?.Kind);
@@ -198,6 +198,187 @@ public class GuiDistressTests
         game.Take(Up, new DistressFacts(), 1_000);
         game.Look(plays, 1_000);
         Assert.Null(game.Now(1_000));
+    }
+
+    // The place comes a moment after the word that one is up: the body glides there, and then the ground is made.
+    [Fact]
+    public void ItIsAWakingOnlyInTheOutpost()
+    {
+        foreach (var (late, says) in new[] { (Waking.PlaceWithinMs - 1, (WordKind?)WordKind.Woke), (Waking.PlaceWithinMs, null) })
+        {
+            var (game, facts) = (new GameSays(), After(Down));
+            game.Take(Up, facts, 1_000);
+            game.Look(InTown with { XCm = Silo.XCm, ZCm = Silo.ZCm }, 1_000);
+            game.Look(InTown with { XCm = Silo.XCm, ZCm = Silo.ZCm }, 1_000 + late);
+            Assert.Null(game.Now(1_000 + late));
+            game.Look(InTown, 1_010 + late);
+            Assert.Equal(says, game.Now(1_010 + late)?.Kind);
+        }
+
+        // Down again before the place was known: nothing of it is said afterwards.
+        var (falls, told) = (new GameSays(), After(Down));
+        falls.Take(Up, told, 0);
+        falls.Take(Down, told, 100);
+        falls.Look(InTown, 200);
+        Assert.Null(falls.Now(200));
+    }
+
+    // The next server loads a save from before the fall: the player stands up where it was, with all it had.
+    [Fact]
+    public void WhoIsUpAgainWhereItFellIsNotToldThatItWoke()
+    {
+        var world = new DistressWorld();
+        world.Join(1, DistressWorld.AtSilo, 500, [1, 2]);
+        world.Join(2, DistressWorld.AtSilo with { XCm = DistressWorld.AtSilo.XCm - 600 });
+        world.ShootDown(1, 2);
+        var client = new Follows(world, 1);
+        client.Run(1);
+        Assert.True(client.Facts.IsDown);
+        world.Fall(world.ServerOf(1));
+        client.Run(60);
+        Assert.Equal((false, DistressWorld.AtSilo.XCm), (client.Facts.IsDown, world.ClientPlace(1).XCm));
+        Assert.DoesNotContain(WordKind.Woke, client.Said);
+
+        // And the next fall is one like any other.
+        world.ShootDown(1, 2);
+        world.RunUntil(() => world.IsAwake(1) || client.Runs());
+        client.Run(3);
+        Assert.Contains(WordKind.Woke, client.Said);
+        Assert.Equal(1, client.Game.Now(world.Turn * 100L)?.Number);
+    }
+
+    [Fact]
+    public void OnlyWhatWasLeftNowLiesWhereOneFell()
+    {
+        static DistressNow With(DistressState state, int pack) => new((byte)state, 0, 0, pack, 100, 100);
+        foreach (var (before, after, says) in new[] { (0, 0, 0), (0, MyPack, 1), (MyPack, MyPack, 0), (MyPack, Backpacks.IdOf(Me, 2), 1) })
+        {
+            var (game, facts) = (new GameSays(), After(With(DistressState.Down, before)));
+            game.Take(With(DistressState.Up, after), facts, 0);
+            game.Look(InTown, 0);
+            Assert.Equal(new Word(WordKind.Woke, says), game.Now(0));
+        }
+    }
+
+    [Fact]
+    public void WhoseBackpackIsEmptiedByAnotherReadsIt()
+    {
+        static DistressNow With(int pack) => new((byte)DistressState.Up, 0, 0, pack, 100, 100);
+        var second = Backpacks.IdOf(Me, 2);
+        Word? Now(params IMessage[] messages)
+        {
+            var (game, facts) = (new GameSays(), new DistressFacts());
+            foreach (var message in messages)
+            {
+                game.Take(message, facts, 0);
+            }
+
+            game.Look(InTown, 0);
+            return game.Now(0);
+        }
+
+        Assert.Equal("Somebody has emptied your backpack", Said(Word(GuiNow.Of(new() { Word = Now(With(MyPack), Up) }, Learned.Nothing, false))));
+        Assert.Equal(WordKind.BackpackGone, Now(With(second), With(MyPack))?.Kind);
+        Assert.Null(Now(With(MyPack), With(MyPack) with { XCm = 200 }));
+        Assert.Null(Now(Up, With(MyPack)));
+
+        // One's own hands did it, also when the answer never came: it lay in reach.
+        var mine = new BackpackNear(MyPack, Me, 450, []);
+        Assert.Null(Now(With(MyPack), mine, Up));
+        Assert.Equal(WordKind.Emptied, Now(With(MyPack), mine, new BackpackNear(0, 0, 0, []), Up, new Emptied((byte)EmptiedWhat.Took, 450, 0))?.Kind);
+
+        // Nor does one who falls lose the old one by falling.
+        Assert.Null(Now(With(MyPack), With(second) with { State = (byte)DistressState.Down }));
+    }
+
+    // What is news for eight seconds does not swallow the answer to a key that is pressed meanwhile.
+    [Fact]
+    public void AKeyIsAnsweredWhileTheWakingIsNews()
+    {
+        static Word Deal(ToldWhat what) => new(WordKind.Deal) { Told = new((byte)what) };
+        foreach (var news in new[] { WordKind.Woke, WordKind.Emptied, WordKind.BackpackGone })
+        {
+            foreach (var (word, heard) in new[]
+            {
+                (new Word(WordKind.Refused, 1), true), (new(WordKind.BagAtWork), true), (new(WordKind.NotByItself, 1), true), (Deal(ToldWhat.NoOre), true),
+                (Deal(ToldWhat.DeliveredForYou), false), (Deal(ToldWhat.OrderIsBack), false), (new(WordKind.OreTaken, 5), false), (new(WordKind.Hit, 5), true),
+            })
+            {
+                var game = new GameSays();
+                game.Say(new(news), 0);
+                game.Say(word, 100);
+                Assert.Equal(heard ? word.Kind : news, game.Now(200)?.Kind);
+            }
+        }
+
+        var hit = new GameSays();
+        hit.Say(new(WordKind.Hit, 5), 0);
+        hit.Say(new(WordKind.Refused, 1), 100);
+        Assert.Equal(WordKind.Hit, hit.Now(200)?.Kind);
+    }
+
+    // It cannot put a hill between, let go or stop a countdown.
+    [Fact]
+    public void WhoLiesThereIsAdvisedOfNothing()
+    {
+        var sees = Sees(After(Up), Stands) with
+        {
+            Buoys = [new(BuoyLine.WithWorld[0].Id, (byte)Channels.Sound)],
+            XCm = BuoyLine.WithWorld[0].XCm + 1_000,
+            ZCm = BuoyLine.WithWorld[0].ZCm,
+            Job = new(1, 0, false, 0, Step: 1, DoneSteps: 1) { Alarm = true },
+            Carried = [new(Mine[0].Id, GearThings.TestTool, GearPlace.Tool)],
+            Others = [new(2, 2, BuoyLine.WithWorld[0].XCm, BuoyLine.WithWorld[0].ZCm)],
+            TargetId = 2,
+            ShotHeard = new((byte)LoudKind.Shot, 0, 500),
+        };
+        Assert.Contains(Shown(sees), i => i.Kind == GuiKind.Notice && i.Why is not null);
+        Assert.Contains(Shown(sees), i => i.Kind is GuiKind.Dots or GuiKind.Ability);
+        var lies = Shown(sees with { Distress = After(Down), Suit = Lies });
+        Assert.DoesNotContain(lies, i => i.Kind is GuiKind.Dots or GuiKind.Ability or GuiKind.Target || (i.Kind == GuiKind.Notice && i.Why is not null));
+        Assert.Contains(lies, i => i.Title == "You hear a shot");
+
+        // Without the signal it stands as it did.
+        Assert.Contains(Shown(sees with { Distress = null, Suit = Lies }), i => i.Kind is GuiKind.Dots or GuiKind.Ability);
+    }
+
+    [Fact]
+    public void WhoFallsHasTheBagClosedAndCannotOpenItUnseen()
+    {
+        Assert.Equal((false, null), GuiKeys.Bag(pressed: false, open: true, works: false, lies: true));
+        Assert.Equal((false, null), GuiKeys.Bag(pressed: true, open: false, works: false, lies: true));
+    }
+
+    // At arm's length too, and never farther off than the name.
+    [Fact]
+    public void OverOneWhoLiesThereStandsHowItIs()
+    {
+        var sees = Sees(After(Up), Stands);
+        OtherSeen At(int cm, HandsHold hands) => new(2, 2, sees.XCm + cm, sees.ZCm) { LiesDown = true, Hands = hands };
+        foreach (var cm in new[] { 100, NamesOver.PlayerFromCm, 5_000 })
+        {
+            foreach (var (hands, says) in new[] { (HandsHold.Nothing, "Player 2\nis down"), (HandsHold.Signal, "Player 2\nis down, and has called for help") })
+            {
+                var seen = sees with { Others = [At(cm, hands)] };
+                Assert.Equal((true, says), (NamesOver.Player(seen, 2), NamesOver.Of(seen, 2, 2)));
+            }
+        }
+
+        Assert.Equal("another player\nis down", NamesOver.Of(sees with { Others = [At(100, HandsHold.Nothing)] }, 2, 0));
+
+        // Not of one who stands or is only heard, and nothing new in a world without the signal.
+        foreach (var seen in new[]
+        {
+            sees with { Others = [At(100, HandsHold.Nothing) with { LiesDown = false }] },
+            sees with { Others = [At(100, HandsHold.NotTold)] },
+            sees with { Others = [At(100, HandsHold.Nothing)], Distress = new() },
+            sees with { Others = [At(100, HandsHold.Nothing)], Distress = null },
+        })
+        {
+            Assert.Equal((false, "Player 2"), (NamesOver.Player(seen, 2), NamesOver.Of(seen, 2, 2)));
+        }
+
+        Assert.Equal("Player 3", NamesOver.Of(sees, 3, 3));
     }
 
     [Theory]
@@ -255,6 +436,12 @@ public class GuiDistressTests
         places.Take(4, 2);
         Assert.Equal("Take what you can carry / 450 ore / another's backpack", Said(Card(Shown(gone))));
 
+        // Whoever comes back to another place goes by that one.
+        places.Take(2, 5);
+        places.Take(2, 1);
+        places.Take(2, 1);
+        Assert.Equal((1, 3, 2), (places.Of(2), places.Of(3), places.Of(4)));
+
         // Told of, and not yet seen on the ground, or the other way round: the server says what is in reach.
         Assert.Equal(GuiDo.Empty, Card(Shown(AtTheBackpack(MyPack, Me, 450) with { Things = [] })).Does);
         Assert.DoesNotContain(Shown(AtTheBackpack(MyPack, Me, 450) with { Distress = After(Up) }), i => i.Key == "E" && i.Does != GuiDo.None);
@@ -266,6 +453,13 @@ public class GuiDistressTests
         var sees = AtTheBackpack(MyPack, Me, 450);
         sees = sees with { XCm = sees.XCm + 100, Things = [.. sees.Things, new(4, sees.XCm + 100, sees.ZCm, CrateRecipeWire.Of(GearThings.TestTool))] };
         Assert.Equal(GuiDo.PickUp, Card(Shown(sees)).Does);
+
+        // One that does not fit is not: then the key is the backpack's, as far as that can be carried.
+        var full = Backpack.RoomForOre([], 0);
+        Assert.Equal((GuiDo.Empty, MyPack), (Card(Shown(sees with { Ore = full - 1 })).Does, GuiMatch.BackpackOf(sees with { Ore = full - 1 })?.Id));
+
+        // Where neither goes along the nearer is named, as before.
+        Assert.Equal("The breaching tool does not fit", Card(Shown(sees with { Ore = full, HasSilo = false })).Title);
     }
 
     // The tools that the step wants lie in it: it comes before the step, but not into work that is going on.
@@ -408,6 +602,48 @@ public class GuiDistressTests
         else
         {
             Assert.Equal((0, 0), (took.OreLeft, took.ThingsLeft));
+        }
+    }
+
+    private static Link InTown => new(true, true, true, true, false, 0, XCm: DistressSignal.WakesAt(Me).XCm, ZCm: DistressSignal.WakesAt(Me).ZCm);
+
+    // A client that follows that world turn by turn, and all the words it has had.
+    private sealed class Follows(DistressWorld world, int player)
+    {
+        private int taken;
+
+        public DistressFacts Facts { get; } = new();
+
+        public GameSays Game { get; } = new();
+
+        public HashSet<WordKind> Said { get; } = [];
+
+        // Takes what was told since last, and says that nothing is waited for.
+        public bool Runs()
+        {
+            foreach (var (turn, to, message) in world.Told.Skip(taken).Where(t => t.Player == player))
+            {
+                Game.Take(message, Facts, turn * 100L);
+            }
+
+            taken = world.Told.Count;
+            var (at, now) = (world.ClientPlace(player), world.Turn * 100L);
+            Game.Look(new Link(true, true, true, true, false, 0) { XCm = at.XCm, ZCm = at.ZCm }, now);
+            if (Game.Now(now) is { } word)
+            {
+                Said.Add(word.Kind);
+            }
+
+            return false;
+        }
+
+        public void Run(int turns)
+        {
+            for (var i = 0; i < turns; i++)
+            {
+                world.Run(1);
+                Runs();
+            }
         }
     }
 

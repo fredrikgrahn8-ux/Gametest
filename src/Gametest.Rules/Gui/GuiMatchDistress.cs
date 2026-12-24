@@ -12,19 +12,25 @@ public static partial class GuiMatch
     private const int BackpackIsSeenCm = DistressText.ThereMetres * 100;
 
     /// <summary>
-    /// The backpack that a press of E empties: the one that the server says is within reach, unless a thing lies nearer; null
-    /// for none. Whether any of it can be carried is asked of the same rules as the server asks.
+    /// The backpack that a press of E empties: the one that the server says is within reach, unless a thing that can be picked
+    /// up lies nearer, or neither can be taken; null for none. Whether any of it can be carried is asked of the same rules as
+    /// the server asks.
     /// </summary>
     /// <param name="sees">What the client knows.</param>
     public static BackpackHere? BackpackOf(ClientSees sees)
     {
         ArgumentNullException.ThrowIfNull(sees);
-        if (sees.Distress?.Near is not { } near || (NearestThing(sees) is var id and not 0 && !Backpacks.Is(id)))
+        if (sees.Distress?.Near is not { } near)
         {
             return null;
         }
 
         var (fits, stays) = WhatFits(sees, near);
+        if (ThingNear(sees) is { } nearer && (!fits || GuiWords.TooMuch([.. InBag(sees).Select(c => CrateMeasures.Of(c.Recipe))], CrateMeasures.Of(nearer.Recipe), sees.Ore) is null))
+        {
+            return null;
+        }
+
         return new(near.Backpack, near.Ore, near.Things.Length)
         {
             IsYours = near.Owner == sees.PlayerId,
@@ -44,6 +50,7 @@ public static partial class GuiMatch
         : own with
         {
             BagOpen = false,
+            AlarmSounds = false,
             Word = sees.Word is { Kind: > WordKind.Down } ? sees.Word : new Word(WordKind.Down),
             Distress = DistressOf(sees, sees.Distress!),
         };

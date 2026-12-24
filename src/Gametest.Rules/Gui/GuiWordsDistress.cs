@@ -50,6 +50,10 @@ public static partial class GuiWords
 
     private const string OnlyTwo = "only two things go with you";
 
+    /// <summary>What stands over another who lies there.</summary>
+    /// <param name="hasCalled">Whether they are seen to have called for help.</param>
+    public static string LiesThere(bool hasCalled) => hasCalled ? People.DoingText.HasCalled : "is down";
+
     /// <summary>When and where one who is down wakes.</summary>
     public static string WakesIn(int seconds) => seconds > 0 ? "you wake in the outpost in " + Seconds(seconds) : WakesSoon(seconds);
 

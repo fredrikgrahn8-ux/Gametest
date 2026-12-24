@@ -26,6 +26,9 @@ public sealed record OtherSeen(int Id, byte Place, int XCm, int ZCm, Perception?
 
     /// <summary>What the player is seen to have in the hands.</summary>
     public HandsHold Hands { get; init; }
+
+    /// <summary>Whether the player lies there.</summary>
+    public bool LiesDown { get; init; }
 }
 
 /// <summary>
