@@ -57,6 +57,12 @@ internal sealed record PoseWish
     /// <summary>Whether the butt is where one brings it to aim, and not let down there for want of another place.</summary>
     public bool IsUsual { get; init; }
 
+    /// <summary>Whether the weapon is let down from there: the middle of the butt is then against the body, whatever the eye would need, and it goes with the chest.</summary>
+    public bool IsLetDown { get; init; }
+
+    /// <summary>How much of the left arm's length is used at the most, where the pose itself says.</summary>
+    public float? MostArm { get; init; }
+
     /// <summary>How far to the side of the elbows, down and back they point: right and left.</summary>
     public (Vector3 Left, Vector3 Right) Elbows { get; init; }
 
@@ -121,6 +127,13 @@ internal sealed record PoseWish
             Head = Sighted > 0 ? (own.Head.X, own.Head.Y - (LessForWeight * handling.HeadFurther.Down), own.Head.Z + (LessForWeight * handling.HeadFurther.Over)) : Head,
         };
     }
+
+    /// <summary>The weapon let down as a body has it that has ways of its own.</summary>
+    public static PoseWish Of(RestStance own, WeaponHandling handling) => new()
+    {
+        ChestTurn = own.Turn, Lean = own.Lean, FeetTurn = 0.5f, Lively = 0.45f, ShouldersForward = own.Forward, ShouldersUp = own.Up, Shouldered = true, IsLetDown = true, MostArm = own.Arm,
+        Weapon = (own.Weapon.X, own.Weapon.Y, own.Weapon.Z), Place = HandShape.ToGodot(own.Butt) + (handling.ButtIn * Vector3.Right), Elbows = (HandShape.ToGodot(own.Left), HandShape.ToGodot(own.Right)), Head = (0, -2, 0),
+    };
 
     private PoseWish Leaning(WeaponHandling handling) => this with
     {

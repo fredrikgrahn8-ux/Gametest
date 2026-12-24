@@ -67,8 +67,16 @@ public sealed record BodyMeasures
 
     public float LeftTipped { get; init; } = 0.3f;
 
+    /// <summary>
+    /// How much of the left thumb's direction is toward the muzzle at the least, from 0 to 1, for a hand whose thumb would else stand off from the palm in a sharp fold; 0 lets it lie where it bends least, as today's figure's does.
+    /// </summary>
+    public float LeftThumbAhead { get; init; }
+
     /// <summary>How this body stands with a butt in its shoulder, where that is not as today's figure does; null for that figure itself.</summary>
     public AimStance? Aims { get; init; }
+
+    /// <summary>How this body stands with the weapon let down, one way for each kind of person; empty for today's figure, which has the one way that all weapons say.</summary>
+    public IReadOnlyList<RestStance> Rests { get; init; } = [];
 
     /// <summary>The upper arm and the forearm together.</summary>
     public double ArmMetres { get; init; }
@@ -122,8 +130,11 @@ public sealed record BodyMeasures
                 ? new AimStance(
                     At(aims.Butt, "aims.butt"), One(aims.Cant, "aims.cant"), One(aims.Lean, "aims.lean"), Pair(aims.Turn, "aims.turn"), One(aims.Arm, "aims.arm"), One(aims.Hand, "aims.hand"), At(aims.Head, "aims.head"), One(aims.Neck, "aims.neck"), Pair(aims.Forward, "aims.forward"), Pair(aims.Up, "aims.up"))
                 : null,
+            Rests = [.. (said.Rests ?? []).Select(r => new RestStance(
+                At(r.Butt, "rests.butt"), At(r.Weapon, "rests.weapon"), One(r.Lean, "rests.lean"), Pair(r.Turn, "rests.turn"), One(r.Arm, "rests.arm"), Pair(r.Forward, "rests.forward"), Pair(r.Up, "rests.up"), At(r.Left, "rests.left"), At(r.Right, "rests.right")))],
             LeftAcross = said.LeftAcross,
             LeftTipped = said.LeftTipped,
+            LeftThumbAhead = said.LeftThumbAhead,
             ArmMetres = said.ArmMetres,
             LegRatio = said.LegRatio,
             SprintStride = said.SprintStride,
@@ -145,11 +156,13 @@ public sealed record BodyMeasures
 
     private sealed record Said(
         float[][]? Palm, float[]? RightHolds, float[]? Fingers, float? Glove, float[]? RightEye, float[]? ShoulderSlope, float[][]? Cheek, float[]? TriggerFrom, float[]? TriggerTo, float[]? ThumbBends,
-        SaidTurned? Turned, SaidChest? Chest, SaidAims? Aims, float[]? Spread, double ArmMetres = 0.495, double LegRatio = 1, double SprintStride = 1, float LidTurn = 0, float LeftAcross = 0.95f, float LeftTipped = 0.3f);
+        SaidTurned? Turned, SaidChest? Chest, SaidAims? Aims, SaidRest[]? Rests, float[]? Spread, double ArmMetres = 0.495, double LegRatio = 1, double SprintStride = 1, float LidTurn = 0, float LeftAcross = 0.95f, float LeftTipped = 0.3f, float LeftThumbAhead = 0);
 
     private sealed record SaidTurned(float[]? RightHolds, float[]? TriggerFrom, float[]? TriggerTo);
 
     private sealed record SaidAims(float[]? Butt, float? Cant, float? Lean, float[]? Turn, float? Arm, float? Hand, float[]? Head, float? Neck, float[]? Forward, float[]? Up);
+
+    private sealed record SaidRest(float[]? Butt, float[]? Weapon, float? Lean, float[]? Turn, float? Arm, float[]? Forward, float[]? Up, float[]? Left, float[]? Right);
 
     private sealed record SaidChest(float? Aside, float? Up, float[][]? Forward);
 }
@@ -175,6 +188,20 @@ public sealed record OtherHold(Vector3 RightHolds, IReadOnlyList<float> TriggerF
 /// <param name="Up">And up.</param>
 public sealed record AimStance(
     Vector3 Butt, float Cant, float Lean, (float Least, float Most) Turn, float Arm, float Hand, Vector3 Head, float Neck, (float Left, float Right) Forward, (float Left, float Right) Up);
+
+/// <summary>
+/// How a body stands with the weapon let down and the butt still against it: what carries a weapon is the shoulder, and the hands hold it there. Angles are in degrees.
+/// </summary>
+/// <param name="Butt">Where the butt's middle is on the body at rest, in metres.</param>
+/// <param name="Weapon">The weapon's direction to the left and up, and its roll, the top to the right.</param>
+/// <param name="Lean">How far the upper body leans forward.</param>
+/// <param name="Turn">The least and the most that the chest turns to the right.</param>
+/// <param name="Arm">How much of the left arm's length is used at the most.</param>
+/// <param name="Forward">How far the left and the right shoulder are drawn forward.</param>
+/// <param name="Up">And up.</param>
+/// <param name="Left">Where the left elbow points: to the left, up and ahead.</param>
+/// <param name="Right">And the right one.</param>
+public sealed record RestStance(Vector3 Butt, Vector3 Weapon, float Lean, (float Least, float Most) Turn, float Arm, (float Left, float Right) Forward, (float Left, float Right) Up, Vector3 Left, Vector3 Right);
 
 /// <summary>Where the front of today's figure is on another body.</summary>
 /// <param name="Aside">How much nearer the middle.</param>

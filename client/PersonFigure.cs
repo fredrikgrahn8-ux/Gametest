@@ -93,6 +93,7 @@ internal sealed partial class PersonFigure : Node3D
         AddChild(body);
         dress = PersonDress.PutOn(body, number);
         weapon = WeaponHands.AddTo(body, weaponNode);
+        weapon.Way = PersonBearing.RestsAs(number);
         weapon.BackMetres = dress?.BackMetres ?? weapon.BackMetres;
         reach = PersonReach.AddTo(body, weapon);
         air = new PersonAir(this, chance);
@@ -325,6 +326,7 @@ internal sealed partial class PersonFigure : Node3D
         down += 0.36 * stooped;
         lean = Mathf.Lerp(lean, wanted, 1 - Mathf.Exp(-6 * step));
         body.Stance!.HipsDown = (float)down;
+        body.Stance.Leans = (float)PersonBearing.Weight(stoodFor, chance);
 
         // Who stands for long looks about; who sees somebody near looks there for a while; and who works looks at the work.
         var (left, up) = PersonBearing.LooksAbout(stoodFor, chance);
