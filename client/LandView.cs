@@ -364,6 +364,7 @@ internal sealed partial class LandView : Node3D
         {
             crowd ??= new LandPeople(this, ground);
             crowd.Follow(people, stead, light.Weather, PersonBearing.Cold(light.Night, light.Low, weather != 0), delta);
+            crowd.LeaveRoom(camera.GlobalPosition);
         }
         catch (Exception e)
         {
