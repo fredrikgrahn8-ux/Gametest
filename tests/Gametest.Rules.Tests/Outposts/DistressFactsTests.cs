@@ -24,7 +24,7 @@ public class DistressFactsTests
     private static string Line(DistressFacts facts, long nowMs = 0, int x = 0, int z = 0) => DistressText.Line(facts, x, z, nowMs);
 
     [Fact]
-    public void AHoldOfTwoSecondsIsTheCallAndOnce()
+    public void AHoldOfTwoSecondsIsTheCall()
     {
         var facts = After(Down);
         Assert.Null(facts.Key(false, 0));
@@ -34,9 +34,37 @@ public class DistressFactsTests
         Assert.Null(facts.Key(true, 2_099));
         Assert.NotNull(facts.Key(true, 2_100));
         Assert.Null(facts.Key(true, 4_200));
-        facts.Key(false, 4_300);
-        facts.Key(true, 4_400);
         Assert.Null(facts.Key(true, 9_000));
+        facts.Take(Called, 9_100);
+        facts.Key(false, 9_200);
+        facts.Key(true, 9_300);
+        Assert.Null(facts.Key(true, 19_000));
+    }
+
+    // The cell server it was sent to is gone, and the next one says anew that one is down, or nothing at all.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ACallThatIsLostIsMadeAgainByANewHold(bool nextServerSpeaks)
+    {
+        var facts = After(Down);
+        facts.Key(true, 0);
+        Assert.NotNull(facts.Key(true, 2_000));
+        Assert.True(facts.IsCalling(2_000));
+        Assert.Equal("Calling for help", Line(facts, 2_100));
+        if (nextServerSpeaks)
+        {
+            facts.Take(Down, 3_000);
+            Assert.False(facts.IsCalling(3_000));
+        }
+
+        Assert.False(facts.IsCalling(4_000));
+        Assert.StartsWith("You are down. Hold E: call for help", Line(facts, 4_000), StringComparison.Ordinal);
+        facts.Key(false, 4_100);
+        facts.Key(true, 4_200);
+        Assert.NotNull(facts.Key(true, 6_200));
+        facts.Take(Called, 6_300);
+        Assert.False(facts.IsCalling(6_300));
     }
 
     [Fact]
@@ -99,7 +127,9 @@ public class DistressFactsTests
     {
         Assert.Equal("", Line(new DistressFacts()));
         Assert.Equal("", Line(After(Up)));
-        Assert.Equal("You are down. Hold E: call for help", Line(After(Down)));
+        Assert.Equal("You are down. Hold E: call for help. Awake in 180 s", Line(After(Down)));
+        Assert.Equal("You are down. Hold E: call for help. Awake in 171 s", Line(After(Down), 9_100));
+        Assert.Equal("You are down. You wake soon", Line(After(Down), 180_000));
         Assert.Equal("Help is on its way: 20 s", Line(After(Called)));
         Assert.Equal("Help is on its way: 14 s", Line(After(Called), 6_100));
         Assert.Equal("Help is on its way", Line(After(Called), 30_000));
@@ -109,6 +139,18 @@ public class DistressFactsTests
         Assert.Equal("Your backpack: 810 m to the south", Line(After(Lies)));
         Assert.Equal("Your backpack: 60 m to the west", Line(After(Lies), 0, 5_000, 81_000));
         Assert.Equal("", Line(After(Lies), 0, -900, 81_000));
+    }
+
+    // That the hold counts is seen while it does, as at the silo.
+    [Fact]
+    public void WhileItIsHeldTheLineCounts()
+    {
+        var facts = After(Down);
+        facts.Key(true, 0);
+        Assert.Equal("Keep holding E: calling for help, 2 s", Line(facts, 100));
+        Assert.Equal("Keep holding E: calling for help, 1 s", Line(facts, 1_000));
+        facts.Key(false, 1_100);
+        Assert.Equal("You are down. Hold E: call for help. Awake in 179 s", Line(facts, 1_100));
     }
 
     // Two of one's own things and not room: one who looks for weight to put down looks in vain.

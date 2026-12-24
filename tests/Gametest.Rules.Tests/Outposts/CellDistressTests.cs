@@ -176,6 +176,25 @@ public class CellDistressTests
         Assert.Contains(world.Asked, a => a.Outcome != BookOutcome.Booked && a.Request.Key.StartsWith("fall-", StringComparison.Ordinal));
     }
 
+    // The call went to a server that fell before it saved it: the next one takes a new call, and counts from that.
+    [Fact]
+    public void ACallLostWithItsServerCountsWhenItIsMadeAgain()
+    {
+        var world = OneDown();
+        world.RunUntil(() => Cell.SavesAt(world.Turn));
+        world.Cell(1).CallForHelp(1);
+        world.Fall(2);
+        world.Run(100);
+        Assert.Equal((byte)DistressState.Down, world.ToldTo<DistressNow>(1).Last().State);
+
+        Assert.True(world.Cell(1).CallForHelp(1));
+        world.Run(HelpTurns - 5);
+        Assert.False(world.IsAwake(1));
+        world.Run(10);
+
+        AssertWokeWithNothing(world);
+    }
+
     [Theory]
     [InlineData(-60)]
     [InlineData(-3)]

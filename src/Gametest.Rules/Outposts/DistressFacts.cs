@@ -13,11 +13,14 @@ public sealed class DistressFacts
     /// <summary>How long the waking, and what came of an emptying, is news, in milliseconds.</summary>
     public const long NewsMs = 8_000;
 
+    /// <summary>How long a call that was sent is waited for before it is taken for lost, in milliseconds.</summary>
+    public const long AnswerMs = 2_000;
+
     private DistressNow? now;
     private long nowAtMs;
     private long? heldSinceMs;
     private bool wasDown;
-    private bool hasCalled;
+    private long? sentAtMs;
 
     /// <summary>How it is with the player.</summary>
     public DistressState State => (DistressState)(now?.State ?? 0);
@@ -66,17 +69,19 @@ public sealed class DistressFacts
         now is null ? 0 : (int)Math.Max(0, now.TurnsLeft - ((nowMs - nowAtMs) / TurnClock.TurnMilliseconds));
 
     /// <summary>
-    /// Looks at E, every frame: held for <see cref="DistressSignal.HoldSeconds"/> while the player lies there and has not called, it
-    /// is the call. A key that was down already when the player fell counts from when it is let go and pressed again.
+    /// Looks at E, every frame: held for <see cref="DistressSignal.HoldSeconds"/> while the player lies there and the server has
+    /// not said that it has called, it is the call. A key that was down already when the player fell counts from when it is let
+    /// go and pressed again, and so does one that has just called: a call may be lost with the cell server it was sent to, and
+    /// a new hold sends it again. The server counts the first that it gets.
     /// </summary>
     /// <param name="down">Whether the key is down, and this window's.</param>
     /// <param name="nowMs">The time, in milliseconds.</param>
-    /// <returns>The call to send, once; else null.</returns>
+    /// <returns>The call to send, once a hold; else null.</returns>
     public CallForHelp? Key(bool down, long nowMs)
     {
         var pressed = down && !wasDown;
         wasDown = down;
-        if (!down || State != DistressState.Down || hasCalled)
+        if (!down || State != DistressState.Down)
         {
             heldSinceMs = null;
             return null;
@@ -92,9 +97,14 @@ public sealed class DistressFacts
             return null;
         }
 
-        (heldSinceMs, hasCalled) = (null, true);
+        (heldSinceMs, sentAtMs) = (null, nowMs);
         return new CallForHelp();
     }
+
+    /// <summary>Whether a call has just been sent and nobody has said yet that it is down, or has called, since.</summary>
+    /// <param name="nowMs">The time, in milliseconds.</param>
+    /// <returns>True until the server speaks, and for <see cref="AnswerMs"/> at most.</returns>
+    public bool IsCalling(long nowMs) => State == DistressState.Down && sentAtMs is { } sent && nowMs - sent < AnswerMs;
 
     /// <summary>How far the hold has come, 0 to 1.</summary>
     /// <param name="nowMs">The time, in milliseconds.</param>
@@ -112,9 +122,9 @@ public sealed class DistressFacts
 
         if (told.State != (byte)State)
         {
-            (heldSinceMs, hasCalled) = (null, false);
+            heldSinceMs = null;
         }
 
-        (now, nowAtMs) = (told, nowMs);
+        (now, nowAtMs, sentAtMs) = (told, nowMs, null);
     }
 }

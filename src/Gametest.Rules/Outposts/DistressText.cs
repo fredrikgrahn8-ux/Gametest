@@ -1,5 +1,6 @@
 using System.Globalization;
 using Gametest.Logic;
+using Gametest.Logic.Outposts;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules;
@@ -23,14 +24,25 @@ public static class DistressText
         ArgumentNullException.ThrowIfNull(facts);
         return facts.State switch
         {
-            DistressState.Down => "You are down. Hold E: call for help",
-            DistressState.Called => Called((int)Math.Ceiling(facts.TurnsLeft(nowMs) * TurnClock.TurnMilliseconds / 1_000.0)),
+            DistressState.Down => Down(facts, nowMs),
+            DistressState.Called => Called(SecondsLeft(facts, nowMs)),
             _ when facts.Taken is { } taken && nowMs - taken.AtMs < DistressFacts.NewsMs => What(taken.What),
             _ when facts.Near is { } near => Near(near),
             _ when facts.WokeAtMs is { } woke && nowMs - woke < DistressFacts.NewsMs => facts.Own is null ? "You woke in the outpost" : "You woke in the outpost. Your backpack lies where you fell",
             _ => facts.Own is { } own ? Way(own.XCm - xCm, own.ZCm - zCm) : "",
         };
     }
+
+    private static int SecondsLeft(DistressFacts facts, long nowMs) => (int)Math.Ceiling(facts.TurnsLeft(nowMs) * TurnClock.TurnMilliseconds / 1_000.0);
+
+    // That the hold counts, and that one wakes without a call too.
+    private static string Down(DistressFacts facts, long nowMs) => facts.HoldShare(nowMs) switch
+    {
+        > 0 and var share => Said($"Keep holding E: calling for help, {(int)Math.Ceiling((1 - share) * DistressSignal.HoldSeconds)} s"),
+        _ when facts.IsCalling(nowMs) => "Calling for help",
+        _ when SecondsLeft(facts, nowMs) is > 0 and var seconds => Said($"You are down. Hold E: call for help. Awake in {seconds} s"),
+        _ => "You are down. You wake soon",
+    };
 
     private static string Called(int seconds) => seconds > 0 ? Said($"Help is on its way: {seconds} s") : "Help is on its way";
 
