@@ -55,7 +55,7 @@ public partial class OutpostView : Node3D
     }
 
     /// <summary>
-    /// The places have their forms and the boxes are not seen; and the line round the town is seen past grass that is so high and lit by so much.
+    /// The places have their forms and the boxes are not seen; and the line round the town is seen past grass that is so high, only near by where any grows, and lit by so much.
     /// </summary>
     internal void ShowForms(bool have, float grassMetres, float lit)
     {
@@ -73,6 +73,7 @@ public partial class OutpostView : Node3D
         {
             seenOver = grassMetres;
             line.SeeOver(grassMetres);
+            line.OnlyNear(grassMetres > 0);
         }
 
         if (!lit.Equals(lineLit))
