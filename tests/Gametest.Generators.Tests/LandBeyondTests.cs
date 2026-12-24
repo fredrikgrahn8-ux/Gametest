@@ -74,6 +74,23 @@ public class LandBeyondTests
         }
     }
 
+    /// <summary>The mountains are slabs of the crust that have tipped, all to the same side: each is steep where it broke and goes down slowly on the giant's side.</summary>
+    [Fact]
+    public void TheMountainsAreSlabsThatAllLeanTheSameWay()
+    {
+        var (steep, slow) = (0, 0);
+        foreach (var slab in LandBeyond.Slabs)
+        {
+            var wide = slab.High / 0.6;
+            var way = Enumerable.Range(-30, 90).Select(i => 0.02 * i * wide).Select(on => Beyond.Height(slab.X + (on * LandBeyond.ToGiant.X), slab.Z + (on * LandBeyond.ToGiant.Z))).ToArray();
+            var steps = way.Zip(way.Skip(1), (a, b) => (b - a) / (0.02 * wide)).ToArray();
+            steep += steps.Max() > 1 ? 1 : 0;
+            slow += steps.Max() > 1.6 * -steps.Min() ? 1 : 0;
+        }
+
+        Assert.True(steep >= 7 && slow >= 7, $"{steep} steep and {slow} lean, of {LandBeyond.Slabs.Length}");
+    }
+
     [Fact]
     public void TheFjordGoesOnOutToTheSea()
     {

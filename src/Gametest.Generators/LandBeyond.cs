@@ -30,6 +30,17 @@ public sealed class LandBeyond
     private const double LowHalf = 17;
     private const double LowEnds = 46;
 
+    // Slabs of the crust. The giant pulls the ground open the same way each time the world has gone round it, and what lay between two cracks has tipped, all of it to the same side: a cliff where it broke, and behind it a
+    // long back that goes down as evenly as it was laid. Few, and no two of a size: where the middle of its edge is, half as long as it is, and how high.
+    internal static readonly (double X, double Z, double Half, double High)[] Slabs =
+    [
+        (-2250, 4350, 1750, 960), (-4700, 2900, 1300, 300), (-2050, 2950, 520, 230), (520, 4700, 1500, 760), (3300, 3300, 1900, 930), (1900, 2450, 640, 250), (3700, -2300, 1250, 520), (900, -4300, 2000, 1010), (-900, -3300, 760, 330),
+    ];
+
+    // The way to the giant, and the way that the cracks run; and how much a slab's back falls for each metre.
+    internal static readonly (double X, double Z) ToGiant = Unit(Math.Sin(321 * Math.PI / 180), Math.Cos(321 * Math.PI / 180));
+    private const double Falls = 0.6;
+
     private readonly LandGround land;
     private readonly FastNoiseLite steppe;
     private readonly FastNoiseLite ridges;
@@ -99,7 +110,8 @@ public sealed class LandBeyond
     private static IEnumerable<double> Rings()
     {
         yield return 0;
-        for (var (at, step) = (4.6, 4.6); at < Reach; at += step, step *= 1.095)
+        // Never larger steps than this: a cliff is not to be a slope.
+        for (var (at, step) = (4.6, 4.6); at < Reach; at += step, step = Math.Min(step * 1.095, 62))
         {
             yield return at;
         }
@@ -126,8 +138,45 @@ public sealed class LandBeyond
         // Not one row of peaks like another: in places the ridge has been worn down to a table with steep sides, at a height of its own.
         var table = 0.47 + (0.6 * HighlandGround.Smooth(-0.35, 0.45, massifs.GetNoise((float)(1.9 * x) + 7_771, (float)(1.9 * z) - 3_313)));
         ridge = ridge > table ? table + (0.14 * (ridge - table)) : ridge;
-        return (1 - low) * valley * ((HighlandGround.Smooth(120, 1500, beyond) * 150 * ridge) + (HighlandGround.Smooth(350, 3600, beyond) * (0.25 + (0.75 * massif)) * 1250 * Math.Pow(ridge, 1.25)))
+        return (1 - low) * valley * ((HighlandGround.Smooth(120, 1500, beyond) * 150 * ridge) + (HighlandGround.Smooth(350, 3600, beyond) * (0.25 + (0.75 * massif)) * 330 * Math.Pow(ridge, 1.25)) + (HighlandGround.Smooth(300, 1500, beyond) * Slab(x, z)))
             + (low * HighlandGround.Smooth(500, 4000, beyond) * 130 * ridge);
+    }
+
+    /// <summary>How high the highest slab is at a point over what it stands on.</summary>
+    private double Slab(double x, double z)
+    {
+        var highest = 0.0;
+        // The edges are broken in three sizes: whole pieces have gone out of them, and notches, and stones.
+        var along = (x * -ToGiant.Z) + (z * ToGiant.X);
+        foreach (var slab in Slabs)
+        {
+            var (dx, dz) = (x - slab.X, z - slab.Z);
+            var on = ((dx * -ToGiant.Z) + (dz * ToGiant.X)) / slab.Half;
+            var wide = slab.High / Falls;
+            var behind = (dx * ToGiant.X) + (dz * ToGiant.Z);
+            if (Math.Abs(on) > 1.2 || behind < -0.6 * wide || behind > 1.3 * wide)
+            {
+                continue;
+            }
+
+            var own = (float)(slab.X + (3 * slab.Z));
+            var large = steppe.GetNoise((float)(along * 0.24), own);
+            var small = steppe.GetNoise((float)(along * 1.9), own + 900);
+            var back = steppe.GetNoise((float)(x * 1.3), (float)(z * 1.3));
+            behind += wide * ((0.2 * large) + (0.025 * small));
+            // Pieces of it have sunk by themselves: it is as high for a stretch, and then there is a step.
+            var pieces = 0.5 + (0.9 * steppe.GetNoise((float)(along * 0.26), own - 700));
+            var step = Math.Floor(3 * pieces);
+            var stands = 0.66 + (0.34 * Math.Clamp((step + HighlandGround.Smooth(0.86, 1, (3 * pieces) - step)) / 3, 0, 1)) + (0.05 * small);
+            var ends = 1 - HighlandGround.Smooth(0.62, 1.02, Math.Abs(on) + (0.2 * large));
+            // What has fallen lies against its foot; then the cliff; then the back, where water has cut into it.
+            var foot = 0.3 * HighlandGround.Smooth(-0.34, 0, behind / wide);
+            var cliff = 0.7 * HighlandGround.Smooth(-0.015, 0.075, behind / wide);
+            var fall = Math.Max(1 - Math.Max(behind / wide, 0), 0);
+            highest = Math.Max(highest, slab.High * stands * ends * (foot + cliff) * fall * (1 + (0.16 * back * HighlandGround.Smooth(0.05, 0.4, behind / wide))));
+        }
+
+        return highest;
     }
 
     /// <summary>The points of its outermost ring, one after the other.</summary>

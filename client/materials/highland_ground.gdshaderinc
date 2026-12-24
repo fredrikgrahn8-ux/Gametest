@@ -258,6 +258,19 @@ void fragment() {
 	// The red rock is dusty, and what has come down from it is dust and gravel of its own colour among the grey.
 	float reddish = max(mix(step(4.5, first.y), step(4.5, second.y), share), 0.8 * scree * mix(step(1.5, first.y), step(1.5, second.y), share));
 	ALBEDO = mix(ALBEDO, dot(ALBEDO, vec3(0.4, 0.4, 0.2)) * vec3(1.36, 0.86, 0.58), 0.62 * reddish);
+#ifdef LAND
+#ifdef TERRAIN
+#else
+	if (at.y > 90.0 && from_here > 350.0) {
+		// The mountains are slabs of the crust, tipped to one side (LandBeyond has the way and how much): in their cliffs the layers are seen, and all of them lean alike.
+		const vec2 TO_GIANT = vec2(-0.62932, 0.777146);
+		float layer = at.y + 0.6 * dot(at.xz, TO_GIANT);
+		float on = dot(at.xz, vec2(-TO_GIANT.y, TO_GIANT.x)) / 6100.0;
+		float laid_down = textureLod(chance, vec2(layer / 730.0, on), clamp(log2(from_here * 0.00035), 0.0, 4.0)).x + 0.6 * textureLod(chance, vec2(layer / 190.0, on * 2.3), clamp(log2(from_here * 0.0013), 0.0, 4.0)).y - 0.8;
+		ALBEDO *= 1.0 + 1.7 * laid_down * ramp(90.0, 260.0, at.y) * ramp(0.1, 0.4, steep);
+	}
+#endif
+#endif
 	// From afar grass is seen as the wind has laid it: in streaks, and lighter where a gust is just now.
 	float grassy = (1.0 - ramp(1.0, 1.5, mix(first.y, max(second.y, 0.0), share))) * ramp(5.0, 26.0, from_here);
 	if (grassy > 0.0) {
@@ -377,6 +390,10 @@ void fragment() {
 	float over_it = clamp((at.y - 60.0) / 230.0, 0.0, 5.0);
 	float through = haze.a * far * mix((1.0 - exp(-over_it)) / max(over_it, 0.02) * 0.95 + 0.13, 1.0, closed_sky);
 	vec3 gone_ = normalize(at - CAMERA_POSITION_WORLD);
+	// What the haze has taken wholly is not drawn before the sky, whose grey differs a little from the haze's: it goes grain by grain, and nobody sees that.
+	if (at.y > 150.0 && through * closed_sky > 2.8 + 1.6 * fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))))) {
+		discard;
+	}
 	FOG = vec4(haze.rgb + haze_glows * pow(max(dot(gone_, to_sun), 0.0), 8.0), 1.0 - exp(-through));
 #endif
 #endif
