@@ -8,7 +8,7 @@ namespace Gametest.Client;
 /// <param name="Slopes">How much it rises, as the bytes of a texture.</param>
 /// <param name="Hills">Its own hills, for the shadows of a low sun.</param>
 /// <param name="Beyond">What is seen where it ends.</param>
-/// <param name="Rocks">The walls of rock that stand there.</param>
+/// <param name="Rocks">The walls of rock that stand there, and the earth round the great ring.</param>
 /// <param name="Stead">The same ground from the silo's middle.</param>
 /// <param name="Marks">What has happened round the silo, as the bytes of a texture.</param>
 /// <param name="Traces">What those have left who have opened it, as the bytes of a texture.</param>
@@ -45,7 +45,7 @@ internal sealed record LandWork(
             () =>
             {
                 var dykes = new LandDykes(beyond, ground.Half, Seed);
-                return [.. dykes.Patches, dykes.Blocks];
+                return [.. dykes.Patches, dykes.Blocks, .. LandMound.Build(beyond, Seed)];
             },
             given);
         var stead = new LandStead(ground, LandWay.Silo);

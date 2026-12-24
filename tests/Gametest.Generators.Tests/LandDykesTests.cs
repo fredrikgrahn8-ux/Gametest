@@ -9,13 +9,14 @@ public class LandDykesTests
     private static readonly LandGround World = LandGroundTests.World;
     private static readonly LandBeyond Beyond = new(World, HighlandGround.TrialSeed);
     private static readonly LandDykes Dykes = new(Beyond, World.Half, HighlandGround.TrialSeed);
+    private static readonly IReadOnlyList<HighlandPatch> Mound = LandMound.Build(Beyond, HighlandGround.TrialSeed);
 
     /// <summary>The rules know nothing of them, so nobody may come to one.</summary>
     [Fact]
     public void TheyStandOutsideTheRulesGround()
     {
         Assert.InRange(Dykes.Patches.Count, 15, 90);
-        Assert.All(Dykes.Patches.Append(Dykes.Blocks), p =>
+        Assert.All(Dykes.Patches.Append(Dykes.Blocks).Concat(Mound), p =>
         {
             for (var i = 0; i < p.Mesh.Positions.Length; i += 3)
             {
@@ -42,10 +43,26 @@ public class LandDykesTests
         Assert.InRange(Dykes.Blocks.Mesh.Positions.Length / 3 / 24, 150, 2_500);
     }
 
+    /// <summary>What the ring threw up is steeper on the side where it was torn off.</summary>
+    [Fact]
+    public void TheMoundIsSteepestTowardsTheRing()
+    {
+        double Over(double x) => Enumerable.Range(-6, 13).Average(i =>
+        {
+            var p = Mound[0].Mesh.Positions;
+            var (at, z) = (x - (0.18 * i * 12), 390.0 + (i * 12));
+            var k = Enumerable.Range(0, p.Length / 3).MinBy(n => Math.Pow(p[3 * n] - at, 2) + Math.Pow(p[(3 * n) + 2] - z, 2));
+            return p[(3 * k) + 1] - Beyond.Height(p[3 * k], p[(3 * k) + 2]);
+        });
+        var (within, crest, outside) = (Over(-2590 + 12), Over(-2590 + 28), Over(-2590 + 44));
+        Assert.InRange(crest, 9, 30);
+        Assert.True(crest - within > 1.8 * (crest - outside), $"{within} {crest} {outside}");
+    }
+
     [Fact]
     public void AllLookUpAndGoDownIntoTheGroundAtTheirBorders()
     {
-        foreach (var p in Dykes.Patches.Select(d => d.Mesh))
+        foreach (var p in Dykes.Patches.Append(Mound[0]).Select(d => d.Mesh))
         {
             for (var t = 0; t < p.Indices.Length; t += 3)
             {
