@@ -227,10 +227,10 @@ public static class OutpostPlan
             yield return solid;
         }
 
-        // The board stands across the way in, between two posts: one reads it from the yard as from the gate.
+        // The board stands across the way in, from one post to the other: one reads it from the yard as from the gate.
         yield return new("board", new(3_168, -1_732, 3_192, -1_708), 565);
         yield return new("board", new(3_168, -1_292, 3_192, -1_268), 565);
-        yield return new("board", new(3_165, -1_708, 3_195, -1_292), 226);
+        yield return new("board", new(3_165, -1_732, 3_195, -1_268), 226);
         yield return new("gate", new(5_320, -2_100, 5_480, -2_020), 340);
         yield return new("gate", new(5_320, -2_780, 5_480, -2_640), 340);
         // The bank: its mouth between two cheeks, the bell behind that, and the low ring with fins that it stands in.
@@ -255,11 +255,12 @@ public static class OutpostPlan
     {
         foreach (var (fromX, fromZ, toX, toZ, high) in WindWalls)
         {
-            // Straight on, a piece is a metre long; aslant they are squares, less broad, and so close that no one gets through between two.
+            // Straight on, a piece is a metre long and lies a centimetre over the next, for the line where two only touch is inside neither; aslant they
+            // are squares, less broad, and so close that no one gets through between two.
             var isStraight = fromX == toX;
             var length = Math.Sqrt(Math.Pow(toX - fromX, 2) + Math.Pow(toZ - fromZ, 2));
             var pieces = (int)Math.Ceiling(length / (isStraight ? 100 : 25));
-            var (wide, deep) = isStraight ? (WallHalfCm, (int)Math.Ceiling(length / pieces / 2)) : (WallHalfCm - 5, WallHalfCm - 5);
+            var (wide, deep) = isStraight ? (WallHalfCm, (int)Math.Ceiling(length / pieces / 2) + 1) : (WallHalfCm - 5, WallHalfCm - 5);
             for (var i = 0; i < pieces; i++)
             {
                 var (x, z) = ((int)Math.Round(fromX + ((toX - fromX) * (i + 0.5) / pieces)), (int)Math.Round(fromZ + ((toZ - fromZ) * (i + 0.5) / pieces)));
@@ -268,7 +269,10 @@ public static class OutpostPlan
         }
     }
 
-    /// <summary>What has been put down and stays: benches, stacks, tanks. Crates that belong to somebody are the rules' own and not here.</summary>
+    /// <summary>
+    /// What has been put down and stays: benches, stacks, tanks. Crates that belong to somebody are the rules' own and not here. What hangs on a short wall goes
+    /// 25 cm into it: a step may cut a corner (<see cref="StepCheck.CornerCm"/>), and where two only touch it would cut one of each and go through between them.
+    /// </summary>
     private static IEnumerable<OutpostSolid> Things() =>
     [
         // One goes under the stair where it is high, between the two posts of its landing.
@@ -290,7 +294,7 @@ public static class OutpostPlan
         new("stored", new(-1_760, -1_140, -1_700, -1_045), 70),
         new("stored", new(-1_760, -2_685, -1_685, -2_535), 90),
         new("stored", new(-1_760, -2_590, -1_733, -2_510), 195),
-        new("flue", new(-2_522, 850, -2_458, 882), 285),
+        new("flue", new(-2_522, 825, -2_458, 882), 285),
         new("locker-door", new(-1_760, -1_995, -1_680, -1_965), 215),
         new("block", new(1_150, 2_348, 1_182, 2_380), 55),
         new("bin", new(-1_740, -1_020, -1_600, -920), 120),
@@ -299,7 +303,7 @@ public static class OutpostPlan
         // On the walls: bottles against fire, and the bench with what hangs over it.
         new("bottles", new(525, -2_350, 622, -2_312), 165),
         new("bottles", new(-1_760, -2_788, -1_728, -2_753), 160),
-        new("bottles", new(1_950, 1_867, 1_985, 1_998), 170),
+        new("bottles", new(1_925, 1_867, 1_985, 1_998), 170),
         new("bench-south", new(1_185, -2_350, 1_312, -2_306), 115),
     ];
 

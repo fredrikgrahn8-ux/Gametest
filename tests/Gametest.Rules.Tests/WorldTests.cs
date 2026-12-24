@@ -163,6 +163,37 @@ public class WorldTests
         Assert.Equal((-500, (byte)BodyState.Healthy), (third.Place.XCm, third.Body));
     }
 
+    // The window closed, opened, closed while it waits to be let in, and opened: whether the world has been asked meanwhile or
+    // not, where the player was still holds, downed or on its feet. And so it does the time after that.
+    [Theory]
+    [InlineData((byte)BodyState.Downed, true)]
+    [InlineData((byte)BodyState.Downed, false)]
+    [InlineData((byte)BodyState.Healthy, true)]
+    public void OneWhoLeavesBeforeItCameInIsStillWhereItWas(byte body, bool asked)
+    {
+        var world = Across();
+        world.Join(7);
+        world.Leave(7);
+        world.Saw(7, new LastSeen(new State(90_000, 4_000, 0), 35, body));
+        for (var again = 0; again < 2; again++)
+        {
+            if (asked)
+            {
+                world.Join(7);
+            }
+
+            world.LeaveUnseen(7);
+        }
+
+        Assert.Equal(new JoinReply(2, new State(90_000, 4_000, 0), 1, 0, 35, body), world.Join(7));
+
+        // The place it held is free for others, and a new player that never came in is new when it comes.
+        world.LeaveUnseen(7);
+        Assert.Equal((-500, (byte)1), (world.Join(8).Place.XCm, world.Join(8).PlaceNumber));
+        world.LeaveUnseen(8);
+        Assert.Equal((-500, (byte)BodyState.Healthy), (world.Join(8).Place.XCm, world.Join(8).Body));
+    }
+
     [Fact]
     public void AJoinAfterAReplacementGoesToTheSurvivor()
     {

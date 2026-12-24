@@ -56,6 +56,16 @@ public sealed class World(Preset preset, Registry registry)
         }
     }
 
+    /// <summary>
+    /// Frees the place of a player whose window was gone before it came in: no cell server ever had it, so where it was last
+    /// judged to be still holds, and closing the window while it waits to be let in is no way home. An unknown player is ignored.
+    /// </summary>
+    public void LeaveUnseen(int playerId)
+    {
+        placeIndex.Remove(playerId);
+        cameFrom.Remove(playerId);
+    }
+
     /// <summary>Where a player that has left was last judged to be, and what it was then, from the cell server that had it.</summary>
     public void Saw(int playerId, LastSeen last) => lastSeen[playerId] = last;
 

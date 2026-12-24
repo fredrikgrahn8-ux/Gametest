@@ -23,13 +23,13 @@ public sealed class SolidWorld
 
     private static readonly SolidWorld WithBoth = new([new Solid(Silo.Solid, Silo.HeightCm)], [.. OutpostSolids.All]);
 
-    // What hides, by where it stands: a line that misses the box round them all misses each of them.
-    private readonly (Obstacle Round, Solid[] Hiding)[] stands;
+    // What hides, by where it stands.
+    private readonly SolidGrid[] stands;
 
     private SolidWorld(params Solid[][] places)
     {
         Obstacles = [.. places.SelectMany(p => p).Select(s => s.On)];
-        stands = [.. places.Select(p => p.Where(s => Hides(s, p)).ToArray()).Where(p => p.Length > 0).Select(p => (Round(p), p))];
+        stands = [.. places.Select(p => p.Where(s => Hides(s, p)).ToArray()).Where(p => p.Length > 0).Select(p => new SolidGrid(p))];
     }
 
     /// <summary>The ground each of them takes.</summary>
@@ -54,10 +54,9 @@ public sealed class SolidWorld
     /// <param name="toZCm">The other's z, in centimetres.</param>
     public bool Between(Ground? ground, int fromXCm, int fromZCm, int toXCm, int toZCm)
     {
-        foreach (var (round, hiding) in stands)
+        foreach (var stand in stands)
         {
-            if (round.Crossed(fromXCm, fromZCm, toXCm, toZCm) is not null
-                && hiding.Any(s => !Sightline.Passes(ground, fromXCm, fromZCm, toXCm, toZCm, s.On, s.HeightCm)))
+            if (stand.Between(ground, fromXCm, fromZCm, toXCm, toZCm))
             {
                 return true;
             }
@@ -74,7 +73,4 @@ public sealed class SolidWorld
 
     private static bool Meet(Obstacle one, Obstacle other) =>
         one.MinXCm <= other.MaxXCm && other.MinXCm <= one.MaxXCm && one.MinZCm <= other.MaxZCm && other.MinZCm <= one.MaxZCm;
-
-    private static Obstacle Round(Solid[] solids) =>
-        new(solids.Min(s => s.On.MinXCm), solids.Min(s => s.On.MinZCm), solids.Max(s => s.On.MaxXCm), solids.Max(s => s.On.MaxZCm));
 }

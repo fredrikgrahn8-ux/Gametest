@@ -70,6 +70,24 @@ public class CellOrderTests
         world.Holds();
     }
 
+    // A comrade's delivery is on its way when the last second but one is counted: the wait does not begin again.
+    [Fact]
+    public void AComradeWhoDeliversDoesNotKeepTheOrderFromTheBoard()
+    {
+        var cell = world.Cell();
+        world.Join(cell, 1, 450, AtBoard);
+        world.Join(cell, 2, 450, AtBoard);
+        Take(cell, 1, 101);
+        cell.Leave(1);
+        Assert.Null(cell.OrderToHangUpAgain([2], OutpostWorld.By(), 200));
+
+        var delivery = cell.TryDeliver(2, OutpostWorld.By(), 200 + Cell.OrderKeptTurns - 10, 1).Booking!;
+        Assert.Null(cell.OrderToHangUpAgain([2], OutpostWorld.By(), 200 + Cell.OrderKeptTurns - 10));
+        cell.SettleDeal(delivery.Key, world.Book.Book(OutpostWorld.ToTransfer(delivery)), 200 + Cell.OrderKeptTurns - 9);
+
+        Assert.NotNull(cell.OrderToHangUpAgain([2], OutpostWorld.By(), 200 + Cell.OrderKeptTurns));
+    }
+
     [Fact]
     public void ALedgerThatHasSeenTheOrderFilledSaysSoToAFreshCell()
     {
