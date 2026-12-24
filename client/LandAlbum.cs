@@ -10,17 +10,18 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// Pictures and times of the match's highland without a match: <c>--land-album=&lt;folder&gt; --land-list=&lt;file&gt;</c>. A line makes a picture: <c>name look time weather x,z heading</c>, the place in metres as the
+/// Pictures and times of the match's highland without a match: <c>--land-album=&lt;folder&gt; --land-list=&lt;file&gt;</c>, and <c>--land-weapon=precise</c> for another weapon in all hands. A line makes a picture: <c>name look time weather x,z heading</c>, the place in metres as the
 /// rules have it, and the heading in degrees from north towards east, as a compass has it. After that can come <c>pitch=</c>, <c>distance=</c> and <c>aside=</c> for the match's own camera behind the player, and <c>shoulder=right</c> or <c>left</c> for the one over it;
 /// <c>person=metres,metres</c> for another so far ahead and to the right; <c>silo=closed</c> or another state; <c>size=1920x1080</c>; <c>nobody</c>; and <c>measure</c>, which prints what a frame takes.
 /// What the people do is said with <c>does=Cuts,0.4,1</c> (what, how much of it is done, and whether it goes on), <c>other=</c> the same for the other, <c>act=Stoop</c>, <c>speed=</c> and <c>then=</c> for the speed when the picture is taken, <c>turn=</c> in degrees a second, <c>load=</c>, <c>tool=Torch</c>, <c>creeps</c>, <c>ready</c>
-/// and <c>aims</c>; <c>crowd=12</c> stands so many round the place; <c>view=round,metres,height,at</c> looks at the own player from so many degrees round its front, so far off and so high up, at a point so high, with so wide a lens if a fifth number says it, and at the other with <c>other</c>; and <c>strip=seconds</c> makes eight
+/// and <c>aims</c>; <c>crowd=12</c> stands so many round the place; <c>view=round,metres,height,at</c> looks at the own player from so many degrees round its front, so far off and so high up, at a point so high, with so wide a lens if a fifth number says it, at what is so far before the player if there is a sixth, and at the other with <c>other</c>; and <c>strip=seconds</c> makes eight
 /// pictures of so long a time, after <c>wait=</c> seconds.
 /// </summary>
 internal sealed partial class LandAlbum : Node3D
 {
     private const string FolderOption = "--land-album=";
     private const string ListOption = "--land-list=";
+    private const string WeaponOption = "--land-weapon=";
     private const string MatchScene = "res://Match.tscn";
     private const int FramesToSettle = 24;
     private const int AveragesHeld = 4;
@@ -111,6 +112,7 @@ internal sealed partial class LandAlbum : Node3D
             var folder = args.Last(a => a.StartsWith(FolderOption, StringComparison.Ordinal))[FolderOption.Length..];
             var list = args.Last(a => a.StartsWith(ListOption, StringComparison.Ordinal))[ListOption.Length..];
             Directory.CreateDirectory(folder);
+            PersonArmoury.All = args.LastOrDefault(a => a.StartsWith(WeaponOption, StringComparison.Ordinal))?[WeaponOption.Length..];
             var heights = await Task.Run(() => GroundView.HeightBytes(GroundView.MatchSpacingCm));
             ground.Import(heights, GroundView.MatchSpacingCm, camera, vertexGrid: false);
             await land.GroundIsThere(heights);
@@ -258,6 +260,11 @@ internal sealed partial class LandAlbum : Node3D
         var (sin, cos) = MathF.SinCos(Mathf.DegToRad(view[0]));
         var at = one.GlobalPosition;
         var round = one.GlobalBasis * new Vector3(-sin, 0, -cos);
+        if (view.Length > 5)
+        {
+            at -= view[5] * one.GlobalBasis.Z;
+        }
+
         camera.LookAtFromPosition(at + (view[1] * round) + (view[2] * Vector3.Up), at + (view[3] * Vector3.Up), Vector3.Up);
     }
 

@@ -51,6 +51,14 @@ internal sealed class HandShape
             fingers[i] = [.. joints.Select(joint => Bone(skeleton, $"{side}{Names[i]}{joint}"))];
             rests[i] = [.. fingers[i].Select(bone => skeleton.GetBoneRest(bone).Basis.GetRotationQuaternion())];
             knuckles[i] = skeleton.GetBoneRest(fingers[i][0]);
+            if (i < measures.Spread.Count)
+            {
+                // About the way to the fingers: bent round something they then lie side by side with a little room.
+                var spread = Mirrored(new Quaternion(Vector3.Up, Mathf.DegToRad(measures.Spread[i])));
+                rests[i][0] = spread * rests[i][0];
+                knuckles[i].Basis = new Basis(spread) * knuckles[i].Basis;
+            }
+
             // The last bone ends at the leaf, which the profile has no name for.
             int[] ends = [fingers[i][1], fingers[i][2], skeleton.GetBoneChildren(fingers[i][2])[0]];
             lengths[i] = [.. ends.Select(end => skeleton.GetBoneRest(end).Origin.Length())];

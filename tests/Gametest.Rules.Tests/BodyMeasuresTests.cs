@@ -31,6 +31,8 @@ public class BodyMeasuresTests
         Assert.Equal([0.05f, 0.3f, 0.6f], today.ThumbBends);
         Assert.Null(today.Chest);
         Assert.Null(today.Turned);
+        Assert.Null(today.Aims);
+        Assert.Empty(today.Spread);
     }
 
     [Fact]
@@ -60,6 +62,35 @@ public class BodyMeasuresTests
     [InlineData("woman")]
     [InlineData("man")]
     public void APersonsArmsAreLongEnoughForEveryWeapon(string who) => Assert.InRange(Of(who).ArmMetres, 0.495, 0.56);
+
+    [Theory]
+    [InlineData("woman")]
+    [InlineData("man")]
+    public void APersonAimsWithTheButtInTheHollowOfTheShoulderAndABentArm(string who)
+    {
+        var measures = Of(who);
+        var aims = measures.Aims;
+
+        Assert.NotNull(aims);
+        // Beside the neck's own breadth, and under the collarbone.
+        Assert.InRange(aims.Butt.X, -0.16f, -0.1f);
+        Assert.InRange(aims.Butt.Y, 1.38f, 1.48f);
+        Assert.InRange(aims.Arm, 0.8f, 0.93f);
+        // Nobody's neck is half as long again.
+        Assert.InRange(aims.Neck, 1, 1.25f);
+        Assert.InRange(aims.Turn.Most, aims.Turn.Least, 50);
+        Assert.Equal(measures.Fingers.Count, measures.Spread.Count);
+    }
+
+    [Fact]
+    public void AWayToAimThatSaysTooLittleIsNone()
+    {
+        var text = ClientProject.RepoFile("client", "people", "man.json");
+        var without = System.Text.RegularExpressions.Regex.Replace(text, "\"butt\": \\[[^\\]]*\\], ", "");
+
+        Assert.NotEqual(text, without);
+        Assert.Throws<InvalidDataException>(() => BodyMeasures.Read(without));
+    }
 
     [Fact]
     public void BetweenTwoHeightsTheChestIsBetweenThem()
