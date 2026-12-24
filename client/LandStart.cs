@@ -239,7 +239,7 @@ internal sealed partial class LandStart : Node
     /// <summary>All that the shaders say and who draws with them, as one short word: when it is the same as the last time, what the driver made of them then is still what it needs.</summary>
     private string All()
     {
-        var parts = ResourceLoader.ListDirectory(Materials).Where(f => f.EndsWith(".gdshaderinc", StringComparison.Ordinal)).Order(StringComparer.Ordinal).Select(f => GD.Load<ShaderInclude>(Materials + f).Code);
+        var parts = ResourceLoader.ListDirectory(Materials).Where(f => f.EndsWith(".gdshaderinc", StringComparison.Ordinal)).Order(StringComparer.Ordinal).Select(f => LandSurface.TextOf(Materials + f));
         var text = string.Join('\n', shaders.Append(land.Dress).Select(s => s.Code).Concat(parts).Append(Maker()).Append($"{land.Look}"));
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
     }
