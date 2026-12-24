@@ -10,6 +10,7 @@ using Gametest.Logic.Work;
 using Gametest.Rules;
 using Gametest.Rules.Bodies;
 using Gametest.Rules.Camera;
+using Gametest.Rules.People;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Sending;
 using Godot;
@@ -966,10 +967,8 @@ public partial class Match : Node3D
         own!.Marks = marked;
         own.Seen = PersonDeeds.OfOwn(known);
 
-        var nodes = others.Select(o => (Id: o.Key, o.Value.Node, Told: othersTold.GetValueOrDefault(o.Key))).ToArray();
-        var seen = PersonDeeds.OfOthers(known, [.. nodes.Select(o => new OtherKnown(
-            o.Id, ground.WorldCm(o.Node.Position.X), ground.WorldCm(o.Node.Position.Z), o.Node.ShownSpeed,
-            IsDowned: o.Told?.Body == (byte)Gametest.Logic.BodyState.Downed, LocksOnYou: o.Told?.WarnPercent > 0))]);
+        var nodes = others.Select(o => (o.Value.Node, Told: othersTold.GetValueOrDefault(o.Key))).ToArray();
+        var seen = PersonDeeds.OfOthers(known, [.. nodes.Select(o => OtherKnown.Of(o.Told, o.Node.ShownSpeed))]);
         for (var i = 0; i < nodes.Length; i++)
         {
             (nodes[i].Node.Seen, nodes[i].Node.Marks) = (seen[i], seen[i].Ready ? own : null);
@@ -1074,7 +1073,7 @@ public partial class Match : Node3D
 
     /// <summary>
     /// The client's prediction of the server's step check: a step whose line from the last state sent crosses or ends on
-    /// ground the server would refuse (water, a slope over 45°) is undone, and the body only falls where it stood. An
+    /// ground the server would refuse (water, a slope over 45°, a solid thing) is undone, and the body only falls where it stood. An
     /// honest player so stops at the water's edge and at a cliff instead of being put back.
     /// </summary>
     private void KeepOnAllowedGround(Vector3 before, float fall)
@@ -1084,12 +1083,13 @@ public partial class Match : Node3D
             return;
         }
 
+        KeepBesideSolids(before);
         var toXCm = ground.WorldCm(body.GlobalPosition.X);
         var toZCm = ground.WorldCm(body.GlobalPosition.Z);
         // WorldCm keeps a place inside the world, so a body past its end is looked for here: nothing carries it there.
         var pastTheEnd = Math.Abs(body.GlobalPosition.X + ground.DrawShift) > GroundView.InsideCm / 100f
             || Math.Abs(body.GlobalPosition.Z + ground.DrawShift) > GroundView.InsideCm / 100f;
-        if (!pastTheEnd && StepGuard.Allows(Ground.SmallWorld, lastSent.XCm, lastSent.ZCm, toXCm, toZCm))
+        if (!pastTheEnd && StepGuard.Allows(Ground.SmallWorld, lastSent.XCm, lastSent.ZCm, toXCm, toZCm, Solids))
         {
             stoppedAtEdge = false;
             return;
@@ -1776,6 +1776,7 @@ public partial class Match : Node3D
                 shownNow = true;
             }
 
+            entry.Node.ShowDoing(DoingText.Of(other));
             if (shownNow || moved.Contains(other.PlayerId))
             {
                 entry.Interpolator.Add(now, other.State);

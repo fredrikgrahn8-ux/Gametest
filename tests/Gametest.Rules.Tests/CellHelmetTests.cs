@@ -188,8 +188,8 @@ public class CellHelmetTests
 
         var copies = cell.Copies;
 
-        Assert.Equal(new Other(1, Origin, Helmet: 0, LockTarget: 2, LockQuality: 111), copies.Single(c => c.PlayerId == 1));
-        Assert.Equal(new Other(2, new State(6080, 0, 0), Place: 2, Helmet: 1), copies.Single(c => c.PlayerId == 2));
+        Assert.Equal(new Other(1, Origin, Helmet: 0, LockTarget: 2, LockQuality: 111, Hands: 2), copies.Single(c => c.PlayerId == 1));
+        Assert.Equal(new Other(2, new State(6080, 0, 0), Place: 2, Helmet: 1, Hands: 2), copies.Single(c => c.PlayerId == 2));
     }
 
     [Fact]

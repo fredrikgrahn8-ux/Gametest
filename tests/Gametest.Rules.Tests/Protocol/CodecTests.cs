@@ -125,7 +125,7 @@ public class CodecTests
 
         Assert.Equal(other, decoded.Others.Single());
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
-        Assert.Equal(19, fields.Length);
+        Assert.Equal(23, fields.Length);
         Assert.Equal(2, Convert.ToInt32(fields[2], CultureInfo.InvariantCulture));
         Assert.Equal(4, Convert.ToInt32(fields[3], CultureInfo.InvariantCulture));
         Assert.Equal(0, Convert.ToInt32(fields[4], CultureInfo.InvariantCulture));
@@ -824,7 +824,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsThirtyThree() => Assert.Equal(33, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsThirtyFour() => Assert.Equal(34, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()

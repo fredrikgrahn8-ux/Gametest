@@ -49,6 +49,12 @@ public static class Silo
     /// <summary>The height in centimetres.</summary>
     public const int HeightCm = 600;
 
+    /// <summary>
+    /// The silo's solid: the ground plan of the form that is drawn, side for side. Nobody walks through it, and it stops
+    /// sight and shots (<see cref="HeightCm"/> high).
+    /// </summary>
+    public static Obstacle Solid { get; } = new(XCm - (WidthCm / 2), ZCm - (DepthCm / 2), XCm + (WidthCm / 2), ZCm + (DepthCm / 2));
+
     /// <summary>How far from the centre a hand reaches the silo, in centimetres.</summary>
     public const int ReachCm = 350;
 

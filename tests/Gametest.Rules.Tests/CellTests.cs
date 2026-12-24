@@ -15,8 +15,8 @@ public class CellTests
         return cell;
     }
 
-    // The others as the tests before the signature saw them: how each notices the receiver is tested on its own.
-    private static Other[] WithoutNotice(Other[] others) => [.. others.Select(o => o with { NoticesYou = 0 })];
+    // The others as the tests before the signature saw them: how each notices the receiver, and what it has in its hands, are tested on their own.
+    private static Other[] WithoutNotice(Other[] others) => [.. others.Select(o => o with { NoticesYou = 0, Hands = 0 })];
 
     [Fact]
     public void AJoinerIsWelcomedAtTheGivenPlace()

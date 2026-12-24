@@ -39,6 +39,9 @@ public static class StepCheck
     /// <summary>The distance between two samples along the line, in centimetres.</summary>
     public const int SampleEveryCm = 100;
 
+    /// <summary>How deep into an obstacle's side the straight line of a step may go and still be a step round its corner, in centimetres; less for a thin one.</summary>
+    public const int CornerCm = 15;
+
     /// <summary>The most client turns one step may be credited with, a little over 3 seconds at the 15 client turns a second of <c>Protocol.ClientTurnsPerSecond</c>.</summary>
     public const uint MaxStepClientTurns = 50;
 
@@ -54,7 +57,7 @@ public static class StepCheck
     /// <param name="elapsedClientTurns">The client turns the step took.</param>
     /// <param name="clientTurnsPerSecond">How many client turns make a second.</param>
     /// <param name="topSpeedCmPerSecond">The mover's top speed, from 1 to <see cref="TopSpeedCmPerSecond"/>; a load lowers it.</param>
-    /// <param name="obstacles">The volumes in the way.</param>
+    /// <param name="obstacles">The volumes in the way; one the step starts inside is not.</param>
     /// <returns>The verdict, from the first check that fails.</returns>
     public static StepVerdict Check(
         Ground ground,
@@ -77,7 +80,7 @@ public static class StepCheck
     /// <param name="elapsedClientTurns">The client turns the step took.</param>
     /// <param name="clientTurnsPerSecond">How many client turns make a second.</param>
     /// <param name="topSpeedCmPerSecond">The mover's top speed, from 1 to <see cref="TopSpeedCmPerSecond"/>.</param>
-    /// <param name="obstacles">The volumes in the way.</param>
+    /// <param name="obstacles">The volumes in the way; one the step starts inside is not.</param>
     /// <param name="maxClientTurns">The most client turns credited, from 1 to <see cref="LongestTakeUpClientTurns"/>.</param>
     /// <returns>The verdict, from the first check that fails.</returns>
     public static StepVerdict Check(
@@ -129,13 +132,11 @@ public static class StepCheck
         // A step of no length still samples its end point, so standing on bad ground is refused.
         var samples = Math.Max(1, SampleCount(distanceSquared));
         var passable = true;
-        var blocked = false;
         for (var i = 1L; i <= samples && passable; i++)
         {
             var x = SampleAt(fromXCm, dx, i, samples);
             var z = SampleAt(fromZCm, dz, i, samples);
             passable = ground.Passable(x, z);
-            blocked |= passable && Inside(obstacles, x, z);
         }
 
         if (!passable)
@@ -143,14 +144,24 @@ public static class StepCheck
             return StepVerdict.Impassable;
         }
 
-        return blocked ? StepVerdict.Blocked : StepVerdict.Taken;
+        return InTheWay(obstacles, fromXCm, fromZCm, toXCm, toZCm) ? StepVerdict.Blocked : StepVerdict.Taken;
     }
 
-    private static bool Inside(IReadOnlyList<Obstacle> obstacles, int xCm, int zCm)
+    // Whether the step ends in an obstacle or goes through one. One it starts inside is not in its way, so nobody is stuck
+    // there. The line may cut a corner by CornerCm: it is drawn between two places sent, and the way walked went round.
+    private static bool InTheWay(IReadOnlyList<Obstacle> obstacles, int fromXCm, int fromZCm, int toXCm, int toZCm)
     {
         for (var i = 0; i < obstacles.Count; i++)
         {
-            if (obstacles[i].Contains(xCm, zCm))
+            var obstacle = obstacles[i];
+            if (obstacle.Contains(fromXCm, fromZCm))
+            {
+                continue;
+            }
+
+            var thinnest = Math.Min((long)obstacle.MaxXCm - obstacle.MinXCm, (long)obstacle.MaxZCm - obstacle.MinZCm);
+            if (obstacle.Contains(toXCm, toZCm)
+                || obstacle.Crossed(fromXCm, fromZCm, toXCm, toZCm, -Math.Min(CornerCm, thinnest / 4.0)) is not null)
             {
                 return true;
             }
