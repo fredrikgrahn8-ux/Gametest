@@ -1,3 +1,5 @@
+using Gametest.Rules.Protocol;
+
 namespace Gametest.Rules.Tests;
 
 public class PersonsTests
@@ -33,6 +35,26 @@ public class PersonsTests
         persons.Leave(1, 50_000);
         Assert.Equal((1, true, Persons.QuietMs, false), persons.Come(One, 50_000));
         Assert.Equal((2, false, 0L, false), persons.Come(Two, 50_000));
+    }
+
+    // A gateway that starts again knows no key; the numbers the ledger has goods, money or a locker for are taken.
+    [Fact]
+    public void NewPlayersAreNumberedAboveAllTheLedgerKnows()
+    {
+        persons.StartAbove(new ThingsReply(
+            [new ThingOwner("crate-1", "player:3", 0, 0, 0), new ThingOwner("crate-2", "ground", 0, 0, 0), new ThingOwner("crate-100071", "locker:7", 0, 0, 0)],
+            [new HoldingNow("player:12", "ore", 0), new HoldingNow("actor:buyer", "ore", 90), new HoldingNow("thing:1000", "cells", 90), new HoldingNow("order:99", "cells", 5)]));
+
+        Assert.Equal(13, persons.Come(One, 0).PlayerId);
+        Assert.Equal(14, persons.Come([], 0).PlayerId);
+    }
+
+    [Fact]
+    public void WithAnEmptyLedgerTheFirstIsNumberOne()
+    {
+        persons.StartAbove(new ThingsReply([], null));
+
+        Assert.Equal(1, persons.Come(One, 0).PlayerId);
     }
 
     [Theory]

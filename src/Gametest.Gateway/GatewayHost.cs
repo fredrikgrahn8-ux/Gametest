@@ -47,9 +47,53 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
     private readonly Dictionary<NetPeer, byte[]> keys = [];
     private CancellationToken stopping;
 
+    /// <summary>
+    /// The players' numbers begin above the ledger's highest, asked before anyone is let in: a gateway that starts again knows
+    /// no key, and would else give the first who comes another's goods. Asked once a second until it is answered.
+    /// </summary>
+    private async Task NumberPlayersAsync(CancellationToken cancellation)
+    {
+        var request = Codec.EncodeInternal(new ThingsRequest(true));
+        var said = false;
+        while (true)
+        {
+            try
+            {
+                var answer = await nats.RequestAsync<byte[], byte[]>(
+                    Subjects.EconomyThings, request, replyOpts: new NatsSubOpts { Timeout = JoinTimeout }, cancellationToken: cancellation).ConfigureAwait(false);
+                if (answer.Data is { } data && Codec.TryDecodeInternal<ThingsReply>(data) is { } ledger)
+                {
+                    persons.StartAbove(ledger);
+                    return;
+                }
+            }
+            catch (Exception e) when (e is NatsNoReplyException or NatsNoRespondersException)
+            {
+                // Asked again below.
+            }
+
+            if (!said)
+            {
+                said = true;
+                await log.WriteLineAsync("waiting for the ledger to say which players' numbers are taken").ConfigureAwait(false);
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(1), cancellation).ConfigureAwait(false);
+        }
+    }
+
     /// <summary>Runs until cancelled or until the loop or the NATS listener fails. Returns false on failure.</summary>
     public async Task<bool> RunAsync(CancellationToken cancellation)
     {
+        try
+        {
+            await NumberPlayersAsync(cancellation).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            return true;
+        }
+
         var listener = new EventBasedNetListener();
         var manager = new NetManager(listener)
         {

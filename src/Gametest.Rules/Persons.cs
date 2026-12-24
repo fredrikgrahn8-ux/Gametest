@@ -1,4 +1,7 @@
+using System.Globalization;
 using System.Security.Cryptography;
+using Gametest.Logic.Ledger;
+using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules;
 
@@ -19,6 +22,23 @@ public sealed class Persons
     private readonly HashSet<int> here = [];
     private readonly Dictionary<int, long> leftAtMs = [];
     private int lastId;
+
+    /// <summary>Begins above every number the ledger knows, so that a gateway that starts again gives no one another's goods.</summary>
+    /// <param name="ledger">The ledger's answer to who holds what (<see cref="Protocol.Subjects.EconomyThings"/>).</param>
+    public void StartAbove(ThingsReply ledger)
+    {
+        ArgumentNullException.ThrowIfNull(ledger);
+        var accounts = ledger.Things.Select(t => t.Owner).Concat((ledger.Holdings ?? []).Select(h => h.Account));
+        foreach (var account in accounts)
+        {
+            if (LedgerAccount.TryParse(account, out var holder)
+                && holder.Kind is AccountKind.Holder or AccountKind.Locker
+                && int.TryParse(holder.Name, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+            {
+                lastId = Math.Max(lastId, id);
+            }
+        }
+    }
 
     /// <summary>
     /// Someone connects: the player its key is known for; else a new player, for whom an unknown key is remembered from now
