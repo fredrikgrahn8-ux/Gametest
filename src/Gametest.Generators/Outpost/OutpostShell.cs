@@ -144,7 +144,7 @@ internal sealed partial class OutpostShell(int level, Func<double, double, doubl
             var next = Vector3.Normalize(line[Math.Min(i + 1, line.Count - 1)] - line[Math.Max(i - 1, 0)]);
             right = Vector3.Normalize(right - (Vector3.Dot(right, next) * next));
             var over = Vector3.Cross(next, right);
-            gone += i > 0 ? Vector3.Distance(line[i], line[i - 1]) : 0;
+            gone += i > 0 ? MathF.Sqrt(Vector3.DistanceSquared(line[i], line[i - 1]) + ((radii[i] - radii[i - 1]) * (radii[i] - radii[i - 1]))) : 0;
             // Where it grows wider its side faces back, and where it narrows, ahead.
             var (last, ahead) = (Math.Max(i - 1, 0), Math.Min(i + 1, line.Count - 1));
             var (goes, grows) = (Vector3.Distance(line[last], line[ahead]), radii[ahead] - radii[last]);
@@ -171,7 +171,7 @@ internal sealed partial class OutpostShell(int level, Func<double, double, doubl
             var (sin, cos) = MathF.SinCos(MathF.Tau * k / sides);
             var outward = (cos * at.Right) + (sin * at.Over);
             var round = MathF.Tau * is_.Radius * k / sides;
-            Point(at.Middle + (is_.Radius * outward), facing * Vector3.Normalize((is_.Goes * outward) - (is_.Grows * at.Next)), isLaid ? Vector3.Cross(at.Next, outward) : at.Next, isLaid ? new Vector2(round, is_.Gone) : new Vector2(is_.Gone, round), of.Stuff, of.Chance, 0.2f);
+            Point(at.Middle + (is_.Radius * outward), facing * Vector3.Normalize((is_.Goes * outward) - (is_.Grows * at.Next)), isLaid ? Vector3.Cross(at.Next, outward) : Vector3.Normalize((is_.Goes * at.Next) + (is_.Grows * outward)), isLaid ? new Vector2(round, is_.Gone) : new Vector2(is_.Gone, round), of.Stuff, of.Chance, 0.2f);
         }
 
         return first;
@@ -285,37 +285,6 @@ internal sealed partial class OutpostShell(int level, Func<double, double, doubl
             {
                 Flat([b - (thick * @out), a - (thick * @out), a - (thick * @out) + up, b - (thick * @out) + up], inner, new Vector2(start + left, low), high - top, own);
             }
-        }
-    }
-
-    /// <summary>
-    /// A sheet of roof, from its eaves to its ridge: its corners as one sees it from above, the eaves' left end first. The seams run from the eaves up.
-    /// </summary>
-    public void Roof(Vector3 left, Vector3 right, Vector3 rightUp, Vector3 leftUp, float thick, OutpostStuff under)
-    {
-        var way = Vector3.Normalize(right - left);
-        var normal = Vector3.Normalize(Vector3.Cross(right - left, leftUp - left));
-        var down = -thick * normal;
-        var own = Chance(3);
-        // V is how far it is from the ridge.
-        var high = Vector3.Distance(left, leftUp);
-        var length = Vector3.Distance(left, right);
-        Flat([left, right, rightUp, leftUp], OutpostStuff.Sheet, default, 0, own);
-        Flat([right + down, left + down, leftUp + down, rightUp + down], under, way: Vector3.Normalize(leftUp - left));
-        Flat([left + down, right + down, right, left], OutpostStuff.Sheet, new Vector2(0, -1), 0, own);
-        Flat([right + down, rightUp + down, rightUp, right], OutpostStuff.Sheet, new Vector2(0.1f, 0.1f), 0, own);
-        Flat([leftUp + down, left + down, left, leftUp], OutpostStuff.Sheet, new Vector2(0.1f, 0.1f), 0, own);
-        if (level > 1)
-        {
-            return;
-        }
-
-        const float seam = 0.45f;
-        var up = Vector3.Normalize(leftUp - left);
-        for (var at = seam; at < length - 0.1f; at += seam)
-        {
-            var from = left + (way * at) + (0.012f * normal);
-            Beam(from + (0.02f * up), from + (up * (high - 0.02f)), 0.016f, 0.036f, OutpostStuff.Sheet, 0.004f, normal);
         }
     }
 

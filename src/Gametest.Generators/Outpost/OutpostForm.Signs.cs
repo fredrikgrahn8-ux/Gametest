@@ -91,37 +91,38 @@ public sealed partial class OutpostForm
         }
     }
 
+    // Where the board's posts are from its middle, and how high they go.
+    private static readonly float[] BoardPosts = [-2.2f, 2.2f];
+    private const float BoardHigh = 5.62f;
+
     /// <summary>
-    /// The board's sign, that the evening begins under: a tag like those that hang there, but as high as a man and more. It hangs from an arm on the board's own post, on two hooks, and has the same on its back for whoever comes in by the gate.
+    /// The board's sign, that the evening begins under: a tag like those that hang there, but as high as a man and more. It hangs on two hooks from a beam between the board's own posts, and has the same on its back for whoever comes home.
     /// </summary>
-    /// <param name="s">The board's shell, in the frame of its plot.</param>
+    /// <param name="s">The board's shell, in the frame of the one who reads it.</param>
     private static void BoardTag(OutpostShell s)
     {
-        const float top = 6.15f;
-        var post = V(0.11f, 0, 0.5f);
-        s.Rod(post + V(0, 2.7f, 0), post + V(0, top, 0), 0.075f, OutpostStuff.Composite, 18);
-        s.Rod(post + V(0, 2.66f, 0), post + V(0, 2.86f, 0), 0.12f, OutpostStuff.Steel, 18);
-        // It looks to where most stand: the pad, and a little toward the lander.
-        OutpostKit.In(s, Matrix4x4.CreateRotationY(0.2f) * new Matrix4x4(0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, post.X, 0, post.Z, 1) * s.Frame, () =>
+        s.Beam(V(BoardPosts[0] - 0.12f, BoardHigh - 0.06f, 0), V(BoardPosts[1] + 0.12f, BoardHigh - 0.06f, 0), 0.1f, 0.12f, OutpostStuff.Hull, 0.012f, chance: 0.62f);
+        foreach (var x in BoardPosts)
         {
-            s.Beam(V(0, top - 0.06f, -0.1f), V(0, top - 0.06f, 0.42f), 0.08f, 0.1f, OutpostStuff.Hull, 0.01f, chance: 0.62f);
-            s.Beam(V(-0.75f, top - 0.06f, 0.36f), V(0.75f, top - 0.06f, 0.36f), 0.08f, 0.1f, OutpostStuff.Hull, 0.01f, chance: 0.62f);
-            foreach (var x in new[] { -0.55f, 0.55f })
-            {
-                s.Rod(V(x, top - 0.36f, 0.36f), V(x, top - 0.1f, 0.36f), 0.02f, OutpostStuff.Bright, 8);
-            }
+            s.Rod(V(x, BoardHigh - 0.62f, 0), V(x - (0.5f * MathF.Sign(x)), BoardHigh - 0.1f, 0), 0.03f, OutpostStuff.Steel, 8);
+        }
 
-            const float half = 1.05f;
-            const float low = -2.7f;
-            OutpostKit.In(s, Matrix4x4.CreateTranslation(0, top - 0.34f, 0.36f) * s.Frame, () =>
-            {
-                s.Worn = 1;
-                s.Plate([V(-half, low, 0.02f), V(half, low, 0.02f), V(half, -0.34f, 0.02f), V(half - 0.44f, 0, 0.02f), V(-half + 0.44f, 0, 0.02f), V(-half, -0.34f, 0.02f)], 0.04f, OutpostStuff.Hull, OutpostStuff.Hull, 0.3f);
-                s.Worn = 0;
-                Vector2 middle = new(0, low / 2);
-                Painted(s, WorkMarks, WorkNet, middle, 0.192f, 0.3f);
-                OutpostKit.In(s, Matrix4x4.CreateRotationY(MathF.PI) * s.Frame, () => Painted(s, WorkMarks, WorkNet, middle, 0.192f, 0.3f));
-            });
+        foreach (var x in new[] { -0.44f, 0.44f })
+        {
+            s.Rod(V(x, BoardHigh - 0.36f, 0), V(x, BoardHigh - 0.1f, 0), 0.02f, OutpostStuff.Bright, 8);
+        }
+
+        const float half = 0.86f;
+        const float low = -2.2f;
+        OutpostKit.In(s, Matrix4x4.CreateTranslation(0, BoardHigh - 0.34f, 0) * s.Frame, () =>
+        {
+            s.Worn = 1;
+            s.Plate([V(-half, low, 0.02f), V(half, low, 0.02f), V(half, -0.28f, 0.02f), V(half - 0.36f, 0, 0.02f), V(-half + 0.36f, 0, 0.02f), V(-half, -0.28f, 0.02f)], 0.04f, OutpostStuff.Hull, OutpostStuff.Hull, 0.3f);
+            s.Worn = 0;
+            Vector2 middle = new(0, low / 2);
+            const float unit = 0.157f;
+            Painted(s, WorkMarks, WorkNet, middle, unit, 0.3f);
+            OutpostKit.In(s, Matrix4x4.CreateRotationY(MathF.PI) * s.Frame, () => Painted(s, WorkMarks, WorkNet, middle, unit, 0.3f));
         });
     }
 
@@ -133,8 +134,6 @@ public sealed partial class OutpostForm
     {
         var toYard = new Matrix4x4(0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1) * s.Frame;
         OutpostKit.In(s, Matrix4x4.CreateTranslation(-23.95f, 6.75f, 0.4f) * toYard, () => Sign(s, Says.Out, new(2.9f, 2.4f)));
-        // On its back it says to whoever comes home which of the places this is.
-        OutpostKit.In(s, Matrix4x4.CreateRotationY(MathF.PI) * Matrix4x4.CreateTranslation(-23.95f, 6.75f, 0.4f) * toYard, () => s.Stencil("17", -0.72f, -0.42f, 1.25f, 0.3f, 0.032f));
         foreach (var z in new[] { -24.8f, -23.1f })
         {
             s.Rod(V(-0.33f, 5.2f, z), V(-0.33f, 7.6f, z), 0.045f, OutpostStuff.Steel, 10);

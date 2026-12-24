@@ -252,7 +252,7 @@ public sealed partial class OutpostForm
         s.Tube([.. Enumerable.Range(0, 7).Select(i => 0.7f * i).Select(a => at + V(0.055f * MathF.Sin(a), -0.515f + (0.055f * MathF.Cos(a)), 0))], 0.014f, OutpostStuff.Steel, 6);
     }
 
-    /// <summary>The cart that cells are drawn here on, set down where it is in nobody's way: two cassettes on it, that somebody waits to have fetched.</summary>
+    /// <summary>The cart that cells are drawn here on, set down where it is in nobody's way: empty, with its straps hanging.</summary>
     private static void BankCart(OutpostShell s)
     {
         var at = V(-3.3f, 0, 2.15f);
@@ -269,8 +269,6 @@ public sealed partial class OutpostForm
 
             s.Tube([V(-0.24f, 0.3f, -0.55f), V(-0.24f, 0.92f, -0.66f), V(0.24f, 0.92f, -0.66f), V(0.24f, 0.3f, -0.55f)], 0.02f, OutpostStuff.Steel, 9);
             s.Rod(V(-0.17f, 0.92f, -0.66f), V(0.17f, 0.92f, -0.66f), 0.027f, OutpostStuff.Grip, 10);
-            OutpostKit.Cassette(s, V(-0.15f, 0.352f, 0.22f), 0.95f);
-            OutpostKit.Cassette(s, V(0.15f, 0.352f, 0.2f), 0.9f);
         });
     }
 

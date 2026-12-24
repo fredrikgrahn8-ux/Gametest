@@ -32,7 +32,7 @@ public sealed partial class OutpostForm
         OutpostKit.In(s, house.On(OutpostSide.East, doorAt), () => OutpostKit.Hatch(s, door.WideCm / 100f, door.HighCm / 100f, 0.4f, 0));
         foreach (var at in RackBays)
         {
-            OutpostKit.In(s, house.On(OutpostSide.East, at), () => PowerBay(s, at < doorAt));
+            OutpostKit.In(s, house.On(OutpostSide.East, at), () => PowerBay(s));
         }
 
         // How much there is in all of it, for who comes by.
@@ -60,10 +60,6 @@ public sealed partial class OutpostForm
         ShedParts(s, house, high);
         // Where the plan has its flue: the riser that takes the warmth up from the charger.
         s.Rounded(V(-0.3f + 1.6f, 0, -0.02f), V(0.3f + 1.6f, high + 0.2f, 0.3f), 0.08f, OutpostStuff.Composite, 0.02f, chance: 0.4f, false, Matrix4x4.CreateTranslation(0, 0, d));
-        foreach (var (x, charge) in new[] { (2.3f, 0.12f), (2.62f, 0.05f) })
-        {
-            OutpostKit.In(s, house.On(OutpostSide.East, x), () => OutpostKit.Cassette(s, V(0, s.GroundAt((plot.On.EastCm / 100f) + 0.2f, (plot.On.SouthCm / 100f) + x) + SlabOver - house.Floor, 0.26f), charge, true));
-        }
     });
 
     private static readonly float[] RackBays = [1.6f, 5.4f];
@@ -146,11 +142,11 @@ public sealed partial class OutpostForm
             OutpostKit.In(s, Matrix4x4.CreateTranslation(1.7f, 0, 0.0f) * s.Frame, () => OutpostKit.Ladder(s, 0.2f, high + 1.0f, 2.4f));
             foreach (var (x, radius) in new[] { (-2.28f, 0.07f), (-1.95f, 0.07f) })
             {
-                OutpostKit.Pipe(s, [V(x, -0.5f, 0.12f), V(x, 1.2f, 0.12f), V(x, high + 0.05f, 0.12f)], radius);
-                OutpostKit.Valve(s, V(x, 1.25f, 0.12f), radius * 0.8f, true);
+                OutpostKit.Pipe(s, [V(x, -0.5f, 0.09f), V(x, 1.2f, 0.09f), V(x, high + 0.05f, 0.09f)], radius);
+                OutpostKit.Valve(s, V(x, 1.25f, 0.09f), radius * 0.8f, true);
             }
 
-            OutpostKit.Case(s, V(-0.55f, 1.0f, 0), V(0.1f, 1.75f, 0.2f), 0.3f, true);
+            OutpostKit.Case(s, V(-0.55f, 1.0f, 0), V(0.1f, 1.75f, 0.17f), 0.3f, true);
             OutpostKit.Patch(s, V(0.35f, 0.35f, 0), V(1.2f, 0.9f, 0), 0.5f);
             // What it is, and that one keeps off it.
             s.Rounded(V(0.45f, 1.45f, -0.01f), V(1.1f, 2.05f, 0.02f), 0.05f, OutpostStuff.Hull, 0.005f, 0.1f);
@@ -177,12 +173,12 @@ public sealed partial class OutpostForm
     /// <summary>The frame of what lies flat at a height: its x is x, its y goes south, and its front is up.</summary>
     private static Matrix4x4 Lying(float high) => new(1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, high, 0, 1);
 
-    /// <summary>One of the two racks, deep in the wall and behind three bars.</summary>
-    private static void PowerBay(OutpostShell s, bool isFull)
+    /// <summary>One of the two stores of power, deep in the wall and behind three bars: each place in it is shut.</summary>
+    private static void PowerBay(OutpostShell s)
     {
         const float half = 0.875f;
         s.Flat([V(-half, 0.3f, -0.54f), V(half, 0.3f, -0.54f), V(half, 2.3f, -0.54f), V(-half, 2.3f, -0.54f)], OutpostStuff.Black);
-        OutpostKit.In(s, Matrix4x4.CreateTranslation(-0.83f, 0.33f, -0.25f) * s.Frame, () => OutpostKit.Rack(s, 5, 4, isFull ? 0.05f : 0.45f, isFull ? 0.75f : 0.3f));
+        OutpostKit.In(s, Matrix4x4.CreateTranslation(-0.83f, 0.33f, -0.25f) * s.Frame, () => OutpostKit.ShutPlaces(s, 5, 4));
         for (var y = 0.7f; y < 2.2f; y += 0.45f)
         {
             s.Rod(V(-half - 0.06f, y, 0.05f), V(half + 0.06f, y, 0.05f), 0.02f, OutpostStuff.Steel, 8);

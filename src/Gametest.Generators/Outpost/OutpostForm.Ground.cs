@@ -213,14 +213,14 @@ public sealed partial class OutpostForm
     private static void Hoses(OutpostShell s)
     {
         Vector2[] main = [new(-20.2f, 3.3f), new(-16.8f, 1.2f), new(-10.6f, -0.6f), new(-3.4f, -2.2f), new(3.6f, -4.4f), new(8.2f, -10.4f), new(9.9f, -17.2f), new(8.7f, -23.2f)];
-        Vector2[] east = [new(3.6f, -4.4f), new(10.6f, -1.2f), new(18.4f, 1.9f), new(21.2f, 2.2f), new(22.55f, 2.9f)];
+        Vector2[] east = [new(3.6f, -4.4f), new(10.6f, -1.2f), new(18.4f, 1.9f), new(21.2f, 2.2f), new(22.55f, 3.02f)];
         foreach (var (line, off, radius) in new (Vector2[], float, float)[] { (main, 0, 0.034f), (main, 0.11f, 0.034f), (main, -0.13f, 0.022f), (east, 0.05f, 0.03f), (east, -0.07f, 0.02f) })
         {
             Lying(s, line, off, radius);
         }
 
         // Each ends in a box at the wall of what it feeds; out of the wall one sees it no more.
-        foreach (var (at, turns) in new[] { (new Vector2(-20.32f, 3.3f), 90f), (new Vector2(8.7f, -23.3f), 0f), (new Vector2(22.55f, 3.08f), 180f) })
+        foreach (var (at, turns) in new[] { (new Vector2(-20.41f, 3.3f), 90f), (new Vector2(8.7f, -23.41f), 0f), (new Vector2(22.55f, 3.21f), 180f) })
         {
             OutpostKit.In(s, OutpostShell.Standing(V(at.X, s.GroundAt(at.X, at.Y), at.Y), turns) * s.Frame, () => LineBox(s));
         }

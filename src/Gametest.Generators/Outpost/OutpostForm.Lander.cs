@@ -191,7 +191,7 @@ public sealed partial class OutpostForm
         OutpostKit.In(s, house.On(OutpostSide.West, 4.2f), () =>
         {
             // What comes from the power house goes in here: the case, and under it what shuts off the water and the warmth.
-            OutpostKit.Case(s, V(-0.55f, 1.35f, 0), V(0.35f, 2.35f, 0.24f), 0.3f, true);
+            OutpostKit.Case(s, V(-0.55f, 1.35f, 0), V(0.35f, 2.35f, 0.17f), 0.3f, true);
             foreach (var x in new[] { -0.35f, 0f })
             {
                 OutpostKit.Pipe(s, [V(x, 2.35f, 0.1f), V(x, 3.62f, 0.1f)], 0.04f, OutpostStuff.Black);
@@ -199,8 +199,8 @@ public sealed partial class OutpostForm
 
             foreach (var (x, radius) in new[] { (1.05f, 0.055f), (1.42f, 0.055f) })
             {
-                OutpostKit.Pipe(s, [V(x, -0.4f, 0.12f), V(x, 1.1f, 0.12f), V(x, 3.6f, 0.12f)], radius);
-                OutpostKit.Valve(s, V(x, 1.35f, 0.12f), radius, true);
+                OutpostKit.Pipe(s, [V(x, -0.4f, 0.09f), V(x, 1.1f, 0.09f), V(x, 3.6f, 0.09f)], radius);
+                OutpostKit.Valve(s, V(x, 1.35f, 0.09f), radius, true);
             }
 
             OutpostKit.Breather(s, V(2.35f, 1.5f, 0), 0.8f, 0.7f);

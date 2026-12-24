@@ -58,11 +58,11 @@ public sealed partial class OutpostForm
         OutpostKit.In(s, house.On(OutpostSide.South, 0), () => DepotSouth(s));
         OutpostKit.In(s, house.On(OutpostSide.North, house.Wide / 2), () => DepotNorth(s));
         // What waits to be taken in, or out.
-        StandOut(s, "crate", V(10.72f, 0f, 14.6f), 92);
-        StandOut(s, "crate", V(10.7f, 0.3f, 14.62f), 84);
-        StandOut(s, "heavy", V(10.68f, 0f, 18.62f), 90);
-        StandOut(s, "heavy", V(10.66f, 0.18f, 18.6f), 93);
-        StandOut(s, "crate", V(10.68f, 0.36f, 18.5f), 101);
+        StandOut(s, false, V(10.72f, 0f, 14.6f), 92);
+        StandOut(s, false, V(10.7f, 0.3f, 14.62f), 84);
+        StandOut(s, true, V(10.68f, 0f, 18.62f), 90);
+        StandOut(s, true, V(10.66f, 0.18f, 18.6f), 93);
+        StandOut(s, false, V(10.68f, 0.36f, 18.5f), 101);
         foreach (var z in CasksAt)
         {
             Cask(s, V(10.78f, s.GroundAt(house.Corner.X + 10.78f, house.Corner.Z + z) + SlabOver - house.Floor, z));
@@ -382,7 +382,7 @@ public sealed partial class OutpostForm
             OutpostKit.Coupling(s, V(x, 0.95f, 0), 0.055f);
         }
 
-        OutpostKit.Case(s, V(-6.4f, 1.1f, -0.02f), V(-5.8f, 1.9f, 0.2f), 0.9f, true);
+        OutpostKit.Case(s, V(-6.4f, 1.1f, -0.02f), V(-5.8f, 1.9f, 0.17f), 0.9f, true);
         OutpostKit.Stripes(s, -8.3f, -6.6f, 0.62f, 0.72f, 0.005f);
         OutpostKit.In(s, Matrix4x4.CreateTranslation(-1.3f, 0, 0) * s.Frame, () => OutpostKit.Ladder(s, 0.35f, DepotTop + 1.0f, 2.7f));
         OutpostKit.Patch(s, V(-3.4f, 1.5f, 0), V(-2.5f, 2.2f, 0), 0.62f, 0.02f);
@@ -511,7 +511,7 @@ public sealed partial class OutpostForm
         }
     }
 
-    /// <summary>What hangs and lies in the open one: a shelf with a case and a flask, a lining that one wears under a suit, a coil of line, and two cassettes that are to come along.</summary>
+    /// <summary>What hangs and lies in the open one: a shelf with a case and a flask, a lining that one wears under a suit and a coil of line; its floor is for what one takes along.</summary>
     private static void InLocker(OutpostShell s, float x, float wide)
     {
         s.Box(V(x, LockerFoot + 1.72f, -0.36f), V(x + wide, LockerFoot + 1.75f, -0.02f), OutpostStuff.Composite, 0.004f);
@@ -521,8 +521,6 @@ public sealed partial class OutpostForm
         // The lining, hung by its neck.
         s.Lathed([V(x + 0.3f, LockerFoot + 1.6f, -0.2f), V(x + 0.3f, LockerFoot + 1.5f, -0.2f), V(x + 0.3f, LockerFoot + 1.38f, -0.2f), V(x + 0.3f, LockerFoot + 0.95f, -0.2f), V(x + 0.3f, LockerFoot + 0.55f, -0.2f)], [0.04f, 0.09f, 0.155f, 0.14f, 0.16f], OutpostStuff.Leather, 12);
         s.Tube([V(x + 0.17f, LockerFoot + 1.42f, -0.18f), V(x + 0.13f, LockerFoot + 1.15f, -0.15f), V(x + 0.15f, LockerFoot + 0.85f, -0.12f)], 0.05f, OutpostStuff.Leather, 8);
-        OutpostKit.Cassette(s, V(x + 0.22f, LockerFoot + 0.05f, -0.22f), 0.9f, true);
-        OutpostKit.Cassette(s, V(x + 0.54f, LockerFoot + 0.05f, -0.22f), 0.7f, true);
         for (var i = 0; i < 4; i++)
         {
             Coil(s, V(x + 0.66f, LockerFoot + 1.3f - (0.02f * i), -0.3f + (0.022f * i)), 0.15f);

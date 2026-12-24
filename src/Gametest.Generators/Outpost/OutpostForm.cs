@@ -9,7 +9,7 @@ public sealed record OutpostPiece(string Key, OutpostMesh Mesh);
 
 /// <summary>
 /// The outpost's houses and things as they are seen, built on its plan (<see cref="OutpostPlan"/>) and on whatever ground it is put on: each house has its floor at its own door, and its ground wall goes down to where the ground is.
-/// Built of the Landing's moulded modules and of concrete cast on the spot, and added to since in timber and sheet.
+/// Built of what came down from orbit and of what a machine laid of the land's own ground, and mended since with both.
 /// </summary>
 public sealed partial class OutpostForm
 {
@@ -19,7 +19,6 @@ public sealed partial class OutpostForm
     private readonly List<OutpostPiece> pieces = [];
     private readonly List<OutpostLamp> lamps = [];
     private readonly List<OutpostSmoke> smokes = [];
-    private readonly List<OutpostThing> put = [];
 
     private OutpostForm(Func<double, double, double> ground, int level) => (this.ground, this.level) = (ground, level);
 
@@ -37,12 +36,6 @@ public sealed partial class OutpostForm
 
     /// <summary>Where smoke comes up.</summary>
     public IReadOnlyList<OutpostSmoke> Smokes => smokes;
-
-    /// <summary>The small things that stand about; the same in each level.</summary>
-    public IReadOnlyList<OutpostThing> Put => put;
-
-    /// <summary>The names that a small thing's form may have: a crate, a heavy crate, and those of <c>client/outpost/things.glb</c>.</summary>
-    public static IReadOnlyList<string> ThingForms { get; } = ["crate", "heavy"];
 
     /// <summary>Builds all of it.</summary>
     /// <param name="ground">The ground's height at a point, in metres from the outpost's middle.</param>
@@ -79,15 +72,18 @@ public sealed partial class OutpostForm
         pieces.Add(new OutpostPiece(key, own.Build()));
     }
 
-    /// <summary>Puts a small thing down in the frame that is set, turned so many degrees, and leaning so many toward its own front.</summary>
-    private void Stand(OutpostShell s, string form, Vector3 at, float turnDegrees = 0, float leansDegrees = 0) =>
-        put.Add(new OutpostThing(form, Matrix4x4.CreateRotationX(leansDegrees * MathF.PI / 180) * Matrix4x4.CreateRotationY(turnDegrees * MathF.PI / 180) * Matrix4x4.CreateTranslation(at) * s.Frame));
+    // How high a pallet is.
+    private const float PalletHigh = 0.1f;
 
-    /// <summary>The same on the ground, or on a slab: only how high it is over that is said.</summary>
-    private void StandOut(OutpostShell s, string form, Vector3 at, float turnDegrees = 0, float leansDegrees = 0)
+    /// <summary>Puts a piece of somebody's cargo down in the frame that is set, turned so many degrees: a bale, or a flat case.</summary>
+    private static void Stand(OutpostShell s, bool isFlat, Vector3 at, float turnDegrees, bool hasPallet = false) =>
+        OutpostKit.In(s, Matrix4x4.CreateRotationY(turnDegrees * MathF.PI / 180) * Matrix4x4.CreateTranslation(at) * s.Frame, () => OutpostKit.Cargo(s, isFlat, hasPallet));
+
+    /// <summary>The same on the ground, or on a slab: only how high it is over its pallet is said, and what is lowest has one.</summary>
+    private static void StandOut(OutpostShell s, bool isFlat, Vector3 at, float turnDegrees)
     {
         var there = Vector3.Transform(at with { Y = 0 }, s.Frame);
-        Stand(s, form, at with { Y = at.Y + s.GroundAt(there.X, there.Z) + SlabOver - there.Y }, turnDegrees, leansDegrees);
+        Stand(s, isFlat, at with { Y = at.Y + PalletHigh + s.GroundAt(there.X, there.Z) + SlabOver - there.Y }, turnDegrees, at.Y < 0.05f);
     }
 
     private void Light(byte number, OutpostLampSort sort, OutpostFace face, Vector3 way, float reach, float power, bool isFirst = false, float spread = 0) =>

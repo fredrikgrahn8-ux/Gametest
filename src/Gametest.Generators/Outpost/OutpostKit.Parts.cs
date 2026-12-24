@@ -99,13 +99,13 @@ internal static partial class OutpostKit
     {
         var way = isUpright ? Vector3.UnitY : Vector3.UnitX;
         shell.Lathed([at - (2.4f * radius * way), at - (1.9f * radius * way), at, at + (1.9f * radius * way), at + (2.4f * radius * way)], [1.1f * radius, 1.7f * radius, 1.9f * radius, 1.7f * radius, 1.1f * radius], OutpostStuff.Painted, 12);
-        shell.Rod(at, at + new Vector3(0, 0, 4.4f * radius), 0.45f * radius, OutpostStuff.Steel, 8);
+        shell.Rod(at, at + new Vector3(0, 0, 2.8f * radius), 0.45f * radius, OutpostStuff.Steel, 8);
         if (shell.Level > 1)
         {
             return;
         }
 
-        var wheel = at + new Vector3(0, 0, 4.2f * radius);
+        var wheel = at + new Vector3(0, 0, 2.6f * radius);
         const int parts = 14;
         shell.Tube([.. Enumerable.Range(0, parts + 1).Select(i => wheel + (2.4f * radius * new Vector3(MathF.Cos(MathF.Tau * i / parts), MathF.Sin(MathF.Tau * i / parts), 0)))], 0.24f * radius, OutpostStuff.Grip, 6, true);
         shell.Rod(wheel - new Vector3(2.4f * radius, 0, 0), wheel + new Vector3(2.4f * radius, 0, 0), 0.2f * radius, OutpostStuff.Grip, 5, true);

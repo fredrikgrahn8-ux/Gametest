@@ -38,7 +38,7 @@ void vertex() {
 		vec3 aside = normalize(cross(way, here) + vec3(1e-5, 0.0, 0.0));
 		float on = UV.y * 0.5 + 0.5;
 		at += way * on * UV2.x + aside * UV.x * mix(0.08, UV2.y, on);
-		seen = mist * (1.0 - 0.75 * abs(before)) * smoothstep(90.0, 40.0, away) * step(0.001, lit);
+		seen = mist * (1.0 - 0.75 * abs(before)) * (1.0 - smoothstep(40.0, 90.0, away)) * step(0.001, lit);
 		VERTEX = seen > 0.001 ? at : vec3(0.0);
 	} else {
 		float least = UV2.y * pixel;
@@ -75,17 +75,17 @@ void fragment() {
 	float core = 0.0;
 	if (sort > CONE - 0.5) {
 		float on = UV.y * 0.5 + 0.5;
-		shine = 0.16 * smoothstep(1.0, 0.0, abs(UV.x)) * (1.0 - on) * (1.0 - on) * smoothstep(0.0, 0.04, on);
+		shine = 0.16 * (1.0 - smoothstep(0.0, 1.0, abs(UV.x))) * (1.0 - on) * (1.0 - on) * smoothstep(0.0, 0.04, on);
 	} else if (sort > DOME - 0.5) {
 		float r = length(UV);
-		shine = 0.13 * exp(-r * r * 5.0) * smoothstep(1.0, 0.6, r);
+		shine = 0.13 * exp(-r * r * 5.0) * (1.0 - smoothstep(0.6, 1.0, r));
 	} else {
 		// How far it is from the strip, and most of it on the side that is lit.
 		vec2 off = UV - strip * clamp(dot(UV, strip) / max(dot(strip, strip), 1e-5), -1.0, 1.0);
 		float r = length(off);
 		float side = mix(0.5 + 0.5 * smoothstep(-0.3, 0.3, dot(UV, onward)), 1.0, far_);
 		core = exp(-r * r * 16.0) * bright * far_ * (sort > BEACON - 0.5 ? 0.8 : 1.0);
-		shine = pow(max(1.0 - r, 0.0), 2.6) * 0.17 * side * smoothstep(1.0, 0.7, length(UV));
+		shine = pow(max(1.0 - r, 0.0), 2.6) * 0.17 * side * (1.0 - smoothstep(0.7, 1.0, length(UV)));
 	}
 	ALBEDO = mix(lamp_light, vec3(1.0, 0.78, 0.52), clamp(core, 0.0, 1.0)) * (core + shine) * seen * lit;
 }

@@ -12,7 +12,7 @@ public sealed class OutpostHappened(HighlandField chance) : IHighlandHappened
 
     private static readonly (double X, double Z)[] Way = [.. OutpostPlan.Way.Select(p => (p.XCm / 100.0, p.ZCm / 100.0))];
     private static readonly (double X, double Z)[] PlateWay = [.. OutpostPlan.PlateWay.Select(p => (p.XCm / 100.0, p.ZCm / 100.0))];
-    private static readonly (double X, double Z)[] Stood = [.. OutpostPlan.Stands.Select(p => (p.XCm / 100.0, p.ZCm / 100.0)), .. OutpostPlan.Doors.Select(d => ((d.XCm - (80 * d.InX)) / 100.0, (d.ZCm - (80 * d.InZ)) / 100.0)), (33.8, -14.6)];
+    private static readonly (double X, double Z)[] Stood = [.. OutpostPlan.Stands.Select(p => (p.XCm / 100.0, p.ZCm / 100.0)), .. OutpostPlan.Doors.Select(d => ((d.XCm - (80 * d.InX)) / 100.0, (d.ZCm - (80 * d.InZ)) / 100.0)), (29.4, -12.5)];
 
     // Where people go from door to door, and nobody has laid anything.
     private static readonly (double X, double Z)[][] Trodden =
@@ -31,9 +31,9 @@ public sealed class OutpostHappened(HighlandField chance) : IHighlandHappened
     private static readonly (double X, double Z)[] BackWay = [(20.6, -6), (23.4, 1.5), (22.6, 12), (19.4, 22)];
 
     // Where engines have burned against the ground, how far round, and how much: under the lander's four corners, and where others have come down since.
-    private static readonly (double X, double Z, double Far, double Much)[] Blasts =
+    internal static readonly (double X, double Z, double Far, double Much)[] Blasts =
     [
-        (-15.2, 17.4, 4.4, 0.8), (4.2, 17.4, 4.2, 0.8), (-15.2, 24.4, 4.8, 0.9), (4.2, 24.4, 4.8, 0.9), (36, 7.2, 8.5, 0.95),
+        (-15.2, 17.4, 4.4, 0.8), (4.2, 17.4, 4.2, 0.8), (-15.2, 24.4, 4.8, 0.9), (4.2, 24.4, 4.8, 0.9), (36, 7.2, 6.5, 0.95),
     ];
     private static readonly OutpostArea Plate = OutpostPlan.Plot("plate").On;
 
@@ -114,7 +114,7 @@ public sealed class OutpostHappened(HighlandField chance) : IHighlandHappened
     public static double Yard(double x, double z) => Math.Min(OutpostPlan.Laid.Min(a => a.From(100 * x, 100 * z)), Plate.From(100 * x, 100 * z)) / 100;
 
     /// <summary>How far a point is from the nearest house, in metres; 0 within it.</summary>
-    public static double Buildings(double x, double z) => OutpostPlan.Solids.Where(s => s.HighCm > 200 && s.On.WideCm > 60).Min(s => s.On.From(100 * x, 100 * z)) / 100;
+    public static double Buildings(double x, double z) => OutpostPlan.Solids.Where(s => s.HighCm > 200 && (s.Of == "wall" || Math.Max(s.On.WideCm, s.On.DeepCm) > 60)).Min(s => s.On.From(100 * x, 100 * z)) / 100;
 
     /// <summary>The marks as the bytes of a texture, for the ground's shader: see <see cref="HighlandMarks"/>, whose sides and channels these have.</summary>
     public byte[] Bytes()

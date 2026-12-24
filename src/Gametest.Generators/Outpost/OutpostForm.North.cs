@@ -210,10 +210,6 @@ public sealed partial class OutpostForm
         }
 
         OutpostKit.Eye(s, V(0.95f, 2.28f, 0), 25, 22);
-        var at = Vector3.Transform(V(-1.12f, 0, 0.26f), s.Frame);
-        var ground = s.GroundAt(at.X, at.Z) + SlabOver - house.Floor;
-        OutpostKit.Cassette(s, V(-1.16f, ground, 0.26f), 0.08f, true);
-        OutpostKit.Cassette(s, V(-1.45f, ground, 0.27f), 0.6f, true);
     }
 
     /// <summary>The wall toward the yard: x goes from its west end toward lower values. Where two pours met it cracked, and somebody has set a plate over that.</summary>
@@ -266,7 +262,7 @@ public sealed partial class OutpostForm
     }
 
     /// <summary>What a piece from the fallout is of: most of it is hull, some of it tile, and some is sheet that was beaten out later.</summary>
-    private static OutpostStuff Found(int number, int seed) => HighlandStone.Chance(number, seed) switch { < 0.2 => OutpostStuff.Tile, < 0.28 => OutpostStuff.Sheet, _ => OutpostStuff.Hull };
+    private static OutpostStuff Found(int number, int seed) => HighlandStone.Chance(number, seed) switch { < 0.2 => OutpostStuff.Tile, _ => OutpostStuff.Hull };
 
     /// <summary>The roof over the hatch, with its lamp.</summary>
     private void Lid(OutpostShell s)

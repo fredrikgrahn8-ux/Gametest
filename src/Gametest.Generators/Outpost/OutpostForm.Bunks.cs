@@ -51,7 +51,8 @@ public sealed partial class OutpostForm
         OutpostKit.In(s, house.On(OutpostSide.North, 0), () => NoseFront(s));
         foreach (var (at, lamp) in SouthWindows)
         {
-            OutpostKit.In(s, house.On(OutpostSide.North, at), () => OutpostKit.Pane(s, 1.35f, 0.7f, 0.62f, -0.28f, lamp));
+            // Behind the one beside the door somebody grows what is eaten green.
+            OutpostKit.In(s, house.On(OutpostSide.North, at), () => OutpostKit.Pane(s, 1.35f, 0.7f, 0.62f, -0.28f, lamp, 0, at > 5 && lamp > 0 ? 0.99f : 0.4f));
         }
 
         OutpostKit.In(s, house.On(OutpostSide.East, 3.5f), () => OutpostKit.Pane(s, 1.35f, 0.7f, 0.62f, -0.28f, 12));
@@ -60,6 +61,8 @@ public sealed partial class OutpostForm
             OutpostKit.In(s, house.On(OutpostSide.South, at), () => OutpostKit.Pane(s, 1.45f, 0.62f, 0.55f, -0.28f, 0));
         }
 
+        // On the side that the sun is on, where nobody goes: what cleans the air for those who sleep here, and is eaten when it has grown thick.
+        OutpostKit.In(s, house.On(OutpostSide.South, 6), () => OutpostKit.Culture(s, V(-1.45f, 0.35f, 0), 2.9f, 9));
         OutpostKit.In(s, house.On(OutpostSide.North, doorAt), () => SouthEntry(s, door.WideCm / 100f, door.HighCm / 100f));
         OutpostKit.In(s, house.On(OutpostSide.North, 0), () => SouthFront(s));
         OutpostKit.In(s, house.On(OutpostSide.East, 0), () => SouthEnd(s));
@@ -265,6 +268,8 @@ public sealed partial class OutpostForm
         {
             s.Box(V(x, -1.1f, 0.06f), V(x + 0.16f, 0.36f, 0.4f), OutpostStuff.Printed, 0.02f);
         }
+
+        OutpostKit.Undressed(s, V(2.12f, 1.86f, 0.09f), V(2.2f, 0.43f, 0.24f));
     }
 
     /// <summary>The ground floor toward the yard. x goes with the plot's.</summary>
@@ -285,6 +290,7 @@ public sealed partial class OutpostForm
         OutpostKit.Pipe(s, [V(-5.9f, SouthTop, 0.09f), V(-5.9f, 1.0f, 0.09f)], 0.055f);
         OutpostKit.Valve(s, V(-5.9f, 1.6f, 0.09f), 0.045f, true);
         OutpostKit.Coupling(s, V(-5.9f, 0.95f, 0), 0.055f);
+        OutpostKit.Culture(s, V(-5.55f, 0.55f, 0), 1.45f, 8);
         OutpostKit.Breather(s, V(-2.4f, 0.4f, 0), 0.5f, 0.5f);
         OutpostKit.Patch(s, V(-2.5f, 2.2f, 0), V(-1.7f, 2.75f, 0), 0.92f, -0.03f);
     }

@@ -38,8 +38,3 @@ internal readonly record struct OutpostFace(Vector3 At, Vector3 Half);
 /// <param name="Wide">How wide it is.</param>
 /// <param name="Thick">How thick the smoke is, against the others.</param>
 public readonly record struct OutpostSmoke(Vector3 At, float Wide, float Thick);
-
-/// <summary>A small thing that somebody has put down: one of the ready-made forms, or a crate, which has a form of its own elsewhere.</summary>
-/// <param name="Form">Its form's name: see <see cref="OutpostForm.ThingForms"/>.</param>
-/// <param name="At">Where it stands and how it is turned, from the middle of its underside, in metres from the outpost's middle.</param>
-public readonly record struct OutpostThing(string Form, Matrix4x4 At);
