@@ -494,14 +494,18 @@ public sealed record ThingsRequest([property: Key(0)] bool Holdings = false) : I
     public bool IsValid() => true;
 }
 
-/// <summary>One thing and its holder: the ground (with its place), a player or a player's locker (XCm and ZCm 0).</summary>
+/// <summary>
+/// One thing and its holder: the ground (with its place), a player, a player's locker or a backpack (XCm and ZCm 0); and for a
+/// backpack on the ground the order it was left in (<see cref="Gametest.Logic.Ledger.ThingHolding.Placed"/>).
+/// </summary>
 [MessagePackObject]
 public sealed record ThingOwner(
     [property: Key(0)] string Asset,
     [property: Key(1)] string Owner,
     [property: Key(2)] int XCm,
     [property: Key(3)] int ZCm,
-    [property: Key(4)] long? ChargeWh = null);
+    [property: Key(4)] long? ChargeWh = null,
+    [property: Key(5)] long Placed = 0);
 
 /// <summary>What an account holds of an asset that is no thing.</summary>
 [MessagePackObject]
