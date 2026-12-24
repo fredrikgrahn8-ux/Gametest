@@ -224,7 +224,7 @@ internal sealed partial class LandStart : Node
     {
         try
         {
-            if (toRead.TryDequeue(out var path) && GD.Load<Shader>(path) is { } shader)
+            if (toRead.TryDequeue(out var path) && WornSurfaces.Held(path) is { } shader)
             {
                 shaders.Add(shader);
                 // To ask for this is to have it sent to the renderer.
