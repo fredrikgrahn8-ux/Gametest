@@ -54,6 +54,28 @@ public class CellEmptyingTests
         world.Holds();
     }
 
+    // What the ledger said before it was emptied may come after it: it lies there no more all the same.
+    [Fact]
+    public void AnAnswerFromBeforeTheEmptyingDoesNotFillItAgain()
+    {
+        for (var late = 0; late < Cell.ThingsAskEveryTurns; late++)
+        {
+            var world = OneLies();
+            world.ThingsLate = 3;
+            world.Join(2, Beside);
+            world.Run(late);
+            Assert.Null(world.Empty(2, First));
+            world.Run(3);
+            for (var i = 0; i < 30; i++)
+            {
+                Assert.Equal(0, world.ToldTo<BackpackNear>(2).Last().Backpack);
+                world.Run(1);
+            }
+
+            world.Holds();
+        }
+    }
+
     // The way back: the owner itself, with what lay there.
     [Fact]
     public void TheOwnerTakesItsOwnBack()

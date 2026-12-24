@@ -3287,7 +3287,8 @@ public sealed partial class Cell
             throw new InvalidOperationException($"Player {playerId} is already in the cell.");
         }
 
-        member.LedgerFrom = Turn;
+        // What was asked in the turn before it came may be from before its fall was booked, by the server it came from.
+        member.LedgerFrom = Turn + 1;
         Decide(playerId, member);
         bridges.Remove(playerId);
         bridgeRefusals.Remove(playerId);

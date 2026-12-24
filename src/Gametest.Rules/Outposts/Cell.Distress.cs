@@ -227,7 +227,7 @@ public sealed partial class Cell
         /// <summary>The turn the last ledger answer that this cell took was asked in; null before the first since it came.</summary>
         public uint? LedgerAt { get; set; }
 
-        /// <summary>Only an answer asked in this turn or later says what it has: the turn it came here, or its fall was refused.</summary>
+        /// <summary>Only an answer asked in this turn or later says what it has: the turn after it came here, or the one its fall was refused in.</summary>
         public uint LedgerFrom { get; set; }
 
         /// <summary>Since when it is down, and has called, as another server or its save told.</summary>

@@ -137,6 +137,7 @@ public class CellDistressTests
 
         AssertWokeWithNothing(world);
         Assert.Single(world.Falls);
+        Assert.Single(world.Asked.Where(a => a.Request.Key.StartsWith("fall-", StringComparison.Ordinal)).Select(a => a.Request.Key).Distinct());
     }
 
     [Fact]
@@ -230,12 +231,16 @@ public class CellDistressTests
         Assert.Single(world.Falls);
     }
 
-    [Fact]
-    public void AnAnswerFromBeforeTheFallGivesNothingBackInTheOutpost()
+    // The answer that says it still has it all may come to the outpost's server after the player has.
+    [Theory]
+    [InlineData(0u)]
+    [InlineData(3u)]
+    public void AnAnswerFromBeforeTheFallGivesNothingBackInTheOutpost(uint thingsLate)
     {
         for (var late = 0; late < 40; late++)
         {
             var world = OneDown();
+            world.ThingsLate = thingsLate;
             world.Run(late);
             world.Cell(1).CallForHelp(1);
             world.RunUntil(() => world.IsAwake(1));

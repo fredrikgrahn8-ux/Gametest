@@ -45,6 +45,9 @@ internal sealed class DistressWorld
 
     public bool Unanswered { get; set; }
 
+    // How many turns longer than its other answers it takes to say where the things are.
+    public uint ThingsLate { get; set; }
+
     public IEnumerable<BookRequest> Falls => Booked("fall-");
 
     public IEnumerable<BookRequest> Booked(string prefix) => Asked.Where(a => a.Outcome == BookOutcome.Booked && a.Request.Key.StartsWith(prefix, StringComparison.Ordinal)).Select(a => a.Request);
@@ -267,8 +270,9 @@ internal sealed class DistressWorld
             server.Cell.SettleDistress(answer.Key, answer.Outcome, Turn, resent);
         }
 
-        while (server.Things.TryDequeue(out var things))
+        while (server.Things.TryPeek(out var things) && things.Asked + ThingsLate < Turn)
         {
+            server.Things.Dequeue();
             TellAll(server.Cell.TakeThings(things.Reply, things.Asked));
         }
     }
