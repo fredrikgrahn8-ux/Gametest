@@ -85,7 +85,8 @@ public sealed class Connection : IDisposable
         }
         else
         {
-            Lost?.Invoke(info.Reason.ToString());
+            // The gateway's own words, when it let the connection go with any.
+            Lost?.Invoke(info.AdditionalData is { AvailableBytes: > 0 } words ? Encoding.UTF8.GetString(words.GetRemainingBytes()) : info.Reason.ToString());
         }
     }
 

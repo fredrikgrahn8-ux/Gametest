@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 34;
+    public const int Version = 35;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -60,6 +60,7 @@ public readonly record struct State(
 [UnionTag(typeof(LockerNow), 32)]
 [UnionTag(typeof(AtBank), 33)]
 [UnionTag(typeof(BuoyCalls), 34)]
+[UnionTag(typeof(LetInSoon), 35)]
 public interface IMessage
 {
 }
@@ -299,6 +300,14 @@ public sealed record OutOfRange(
 public sealed record PutBack(
     [property: Key(0)] uint Turn,
     [property: Key(1)] State State) : IMessage;
+
+/// <summary>
+/// Gateway to client, reliable, before the <see cref="Welcome"/>: the player was here a moment ago, and is let in again in
+/// <paramref name="Ms"/> milliseconds, when every server has heard that it left.
+/// </summary>
+[MessagePackObject]
+public sealed record LetInSoon(
+    [property: Key(0)] int Ms) : IMessage;
 
 /// <summary>Server to client, reliable: a player is gone.</summary>
 [MessagePackObject]

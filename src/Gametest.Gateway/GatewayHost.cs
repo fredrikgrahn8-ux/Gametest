@@ -289,7 +289,22 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
     private void OnPeerConnected(NetPeer peer)
     {
         keys.Remove(peer, out var key);
-        var (playerId, again, waitMs) = persons.Come(key, Environment.TickCount64);
+        var (playerId, again, waitMs, drop) = persons.Come(key, Environment.TickCount64);
+        if (drop && peers.Remove(playerId, out var older))
+        {
+            // The same player again while its older window is still here, or was killed and is still held: that one goes, and
+            // the new one waits until every server has heard so.
+            players.Remove(older);
+            log.WriteLine($"client {playerId} comes again; its older connection is let go");
+            older.Disconnect(Encoding.UTF8.GetBytes(AgainText.OlderWindow));
+            TellLeft(playerId);
+        }
+
+        if (waitMs > 0)
+        {
+            peer.Send(Codec.Encode(new LetInSoon((int)waitMs)), DeliveryMethod.ReliableOrdered);
+        }
+
         peers[playerId] = peer;
         players[peer] = playerId;
         log.WriteLine($"client connected {playerId} from {peer}{(again ? ", who has been here before" : "")}");
@@ -417,6 +432,12 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
         peers.Remove(playerId);
         persons.Leave(playerId, Environment.TickCount64);
         log.WriteLine($"client disconnected {playerId}");
+        TellLeft(playerId);
+    }
+
+    // The cell server that has the player, and the world module, hear that it has left.
+    private void TellLeft(int playerId)
+    {
         var left = Codec.EncodeEnvelope(new Envelope(playerId, true, []));
         if (routes.ServerOf(playerId) is { } server)
         {

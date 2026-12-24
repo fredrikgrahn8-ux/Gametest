@@ -16,6 +16,7 @@ public class CodecTests
         new WorldState(9, [new Other(1, new State(1, 2, 3), WarnPercent: 34, Helmet: 1, LockTarget: 2, LockQuality: 345)]),
         new WorldState(9, [new Other(1, new State(1, 2, 3)), new Other(2, new State(-4, -5, -6))]),
         new PlayerLeft(2),
+        new LetInSoon(3_000),
         new Mark(),
         new ClearMark(),
         new Fire(),
@@ -838,7 +839,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsThirtyFour() => Assert.Equal(34, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsThirtyFive() => Assert.Equal(35, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()

@@ -21,28 +21,35 @@ public sealed class Persons
     private int lastId;
 
     /// <summary>
-    /// Someone connects: the player its key is known for, when that player is not connected now; else a new player, for
-    /// whom an unknown key is remembered from now on.
+    /// Someone connects: the player its key is known for; else a new player, for whom an unknown key is remembered from now
+    /// on. When that player is connected now (its window was killed, or another one is open), the gateway is to drop that
+    /// connection first: there are never two with one key.
     /// </summary>
     /// <param name="key">Its key, or empty for none.</param>
     /// <param name="nowMs">The gateway's clock.</param>
-    /// <returns>The player's id, whether it has been here before, and how long to wait before it joins the world.</returns>
-    public (int PlayerId, bool Again, long WaitMs) Come(ReadOnlySpan<byte> key, long nowMs)
+    /// <returns>The player's id, whether it has been here before, how long to wait before it joins the world, and whether an older connection of its is to be dropped.</returns>
+    public (int PlayerId, bool Again, long WaitMs, bool Drop) Come(ReadOnlySpan<byte> key, long nowMs)
     {
         var hash = key.IsEmpty ? null : Convert.ToHexString(SHA256.HashData(key));
-        if (hash is not null && known.TryGetValue(hash, out var id) && here.Add(id))
+        if (hash is not null && known.TryGetValue(hash, out var id))
         {
-            return (id, true, Math.Max(0, leftAtMs[id] + QuietMs - nowMs));
+            var drop = !here.Add(id);
+            if (drop)
+            {
+                leftAtMs[id] = nowMs;
+            }
+
+            return (id, true, Math.Max(0, leftAtMs[id] + QuietMs - nowMs), drop);
         }
 
         id = ++lastId;
         here.Add(id);
         if (hash is not null)
         {
-            known.TryAdd(hash, id);
+            known.Add(hash, id);
         }
 
-        return (id, false, 0);
+        return (id, false, 0, false);
     }
 
     /// <summary>A player's connection has ended.</summary>
