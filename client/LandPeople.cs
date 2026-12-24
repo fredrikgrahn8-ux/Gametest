@@ -5,7 +5,7 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// The match's people while the highland is shown: each player's plain body is hidden and a person stands in its place (<see cref="PersonFigure"/>); with the old look every plain body is back as it was. Nothing of the rules
+/// The match's people while the highland is shown: each player's plain body is hidden from the first moment, and a person stands in its place as soon as there is one to be seen (<see cref="PersonFigure"/>); with the old look every plain body is back as it was. Nothing of the rules
 /// asks which of them is seen.
 /// </summary>
 internal sealed class LandPeople : IDisposable
@@ -34,7 +34,10 @@ internal sealed class LandPeople : IDisposable
     public bool IsReady => people.Values.All(p => p.IsArmed);
 
     /// <summary>Whether there is anybody, and all of them stand as they are to be seen.</summary>
-    public bool IsSeen => people.Count > 0 && people.All(p => p.Value.Visible || !p.Key.Visible);
+    public bool IsSeen => people.Count > 0 && people.Where(p => GodotObject.IsInstanceValid(p.Key)).All(p => p.Value.Visible || !p.Key.Visible);
+
+    /// <summary>Whether this player would be drawn as the plain body, or as a person with nothing on.</summary>
+    public bool IsBare(Player player) => player.IsPlain || (people.TryGetValue(player, out var person) && person.Visible && !PersonLook.IsClad(person.Body));
 
     /// <summary>The person of a player, or null.</summary>
     public PersonFigure? Of(Player player) => people.GetValueOrDefault(player);
@@ -62,7 +65,8 @@ internal sealed class LandPeople : IDisposable
             if (!people.TryGetValue(player, out var person))
             {
                 people[player] = person = PersonFigure.StandIn(player, player.Number, player.Ground, armoury, tools);
-                person.Visible = false;
+                // The plain body has nothing on, and is not what is seen while the person gets ready.
+                (person.Visible, player.IsPlain) = (false, false);
                 // What was done before there was anybody to show it is over.
                 player.Forget();
             }
@@ -87,7 +91,7 @@ internal sealed class LandPeople : IDisposable
             // The first picture of somebody new would be of arms straight out, and it can stand long while the card gets ready.
             if (!person.Visible && person.FramesShown > FramesUnseen)
             {
-                (person.Visible, player.IsPlain) = (true, false);
+                person.Visible = true;
             }
         }
     }

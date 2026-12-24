@@ -54,6 +54,8 @@ internal sealed partial class LandView : Node3D
     private LandPeople? crowd;
     private Shader? dress;
     private bool hasNoPeople;
+    private IReadOnlyList<Player> followed = [];
+    private ClothesWatcher? clothes;
     private bool mayGoOn;
     private SiloState silo = SiloState.Closed;
     private IReadOnlyList<Resource> read = [];
@@ -86,16 +88,21 @@ internal sealed partial class LandView : Node3D
     public bool IsShown { get; private set; }
 
     /// <summary>Whether all that was asked for is there and seen.</summary>
-    public bool IsReady => Look == LandLook.Old ? !IsShown : IsShown && plants!.IsReady && things is { IsReady: true } && outpost?.IsReady != false && (crowd?.IsReady ?? hasNoPeople);
+    public bool IsReady => Look == LandLook.Old ? !IsShown : IsShown && plants!.IsReady && things is { IsReady: true } && outpost?.IsReady != false && crowd?.IsReady != false && IsPeopled;
 
     /// <summary>Whether something stands before all of it (<see cref="LandStart"/>): then it is put there at once, for nobody sees what is not done.</summary>
     public bool IsCovered { get; set; }
+
+    public override void _Ready() => AddChild(clothes = new ClothesWatcher { Name = "Clothes", Bare = WhoIsBare });
 
     /// <summary>What is put there while something stands before it comes in parts: the next of them may come now.</summary>
     public void GoOn() => mayGoOn = true;
 
     /// <summary>Whether the match has told of an hour, which it knows when the cluster has answered.</summary>
     public bool IsMet { get; private set; }
+
+    /// <summary>How many have been drawn without clothes (<see cref="ClothesWatcher"/>).</summary>
+    public int Bare => clothes?.Found ?? 0;
 
     /// <summary>Whether those who are there have been given their persons.</summary>
     public bool IsPeopled => hasNoPeople || crowd is { IsSeen: true };
@@ -283,6 +290,7 @@ internal sealed partial class LandView : Node3D
     /// <param name="delta">The time since the last frame.</param>
     public void Follow(IReadOnlyList<Player> people, double delta)
     {
+        followed = people;
         foreach (var player in people)
         {
             Clothe(player);
@@ -321,7 +329,8 @@ internal sealed partial class LandView : Node3D
         if (!IsShown)
         {
             waited += delta;
-            if (!IsCovered && ((!plants!.IsReady && waited < WaitsForPlantsSeconds) || (outpost is { IsReady: false } && outpost.IsNear(camera.GlobalPosition) && waited < WaitsForOutpostSeconds)))
+            // Nor is it shown before those who stand there have something to put on.
+            if (!IsCovered && (((!plants!.IsReady || !PersonDress.HasCome) && waited < WaitsForPlantsSeconds) || (outpost is { IsReady: false } && outpost.IsNear(camera.GlobalPosition) && waited < WaitsForOutpostSeconds)))
             {
                 return false;
             }
@@ -361,6 +370,10 @@ internal sealed partial class LandView : Node3D
             crowd = null;
         }
     }
+
+    // Where the people cannot be drawn the plain bodies stand in their undersuits, and that is as it should be.
+    private IEnumerable<int> WhoIsBare() => !IsShown || IsCovered ? [] : followed
+        .Where(p => IsInstanceValid(p) && p.IsVisibleInTree() && (crowd?.IsBare(p) ?? !(p.IsClothed && hasNoPeople))).Select(p => p.Number);
 
     /// <summary>Whether another part may come: always, when nothing stands before it.</summary>
     private bool IsTurn()

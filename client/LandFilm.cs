@@ -136,7 +136,7 @@ internal sealed partial class LandFilm : Node3D
                 await Play(tree, one);
             }
 
-            EngineExit.Quit(tree, 0, "film");
+            EngineExit.Quit(tree, land.Bare > 0 ? 1 : 0, "film");
         }
         catch (Exception e)
         {
