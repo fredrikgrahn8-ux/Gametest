@@ -175,6 +175,8 @@ public sealed partial class OutpostForm
             s.Box(V(x - 0.02f, 0.92f, BankPanel), V(x + 0.02f, 1.02f, BankCheeks - 0.02f), OutpostStuff.Black, 0.01f, 2);
         }
 
+        OutpostKit.In(s, Matrix4x4.CreateTranslation(BankIn.X, 1.87f, BankPanel) * s.Frame, () => MeridianPlate(s));
+
         // The seals of cells that it would not have: it cuts them off, and people hang them here, to be laughed at.
         s.Rod(V(-0.68f, 1.86f, BankPanel), V(-0.68f, 1.88f, BankPanel + 0.16f), 0.007f, OutpostStuff.Steel, 6);
         for (var i = 0; i < 7 && s.IsFine; i++)

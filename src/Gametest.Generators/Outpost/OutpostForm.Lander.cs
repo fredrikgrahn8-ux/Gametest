@@ -12,7 +12,7 @@ public sealed partial class OutpostForm
     // An engine's bell, from its throat to its rim: how far down, and how wide.
     private static readonly Vector2[] Bell = [new(0, 0.19f), new(0.1f, 0.22f), new(0.28f, 0.42f), new(0.58f, 0.69f), new(0.96f, 0.92f), new(1.4f, 1.09f), new(1.86f, 1.2f)];
     private static readonly float[] BellHoops = [0.36f, 0.74f, 1.12f, 1.5f];
-    private static readonly (float From, float To, float Low, float High, float Chance)[] ShoulderPatches = [(4.15f, 5.3f, 0.12f, 0.66f, 0.75f), (-0.9f, -0.15f, 0.35f, 1.3f, 0.5f)];
+    private static readonly (float From, float To, float Low, float High, float Chance)[] ShoulderPatches = [(4.15f, 5.3f, 0.12f, 0.66f, 0.62f), (-0.9f, -0.15f, 0.35f, 1.3f, 0.5f)];
 
     // Each engine's place on the hull, which way is out there, whether it was sold, and to which side it leans. North of the middle and south of it they hang as far in.
     private static readonly (Vector3 At, float Out, bool IsSold, int Side)[] EnginePlaces =
@@ -217,10 +217,10 @@ public sealed partial class OutpostForm
             OutpostKit.Patch(s, V(from, low, 0.004f), V(to, high, 0.004f), chance);
         }
 
-        for (var i = 0; i < 3 && s.Level < 2; i++)
+        foreach (var at in s.Level < 2 ? new[] { V(1.0f, 0.42f, 0), V(3.2f, 0.42f, 0), V(5.0f, 2.38f, 0) } : [])
         {
-            var at = V(1.0f + (1.55f * i), 2.35f, 0);
-            s.Rounded(at + V(-0.21f, -0.14f, 0), at + V(0.21f, 0.14f, 0.014f), 0.05f, OutpostStuff.Hull, 0.005f, i == 1 ? 0.5f : LanderPaint);
+            // The third was cut later, and nobody minded what stood there.
+            s.Rounded(at + V(-0.21f, -0.14f, 0), at + V(0.21f, 0.14f, 0.014f), 0.05f, OutpostStuff.Hull, 0.005f, at.Y > 1 ? 0.62f : LanderPaint);
             if (s.IsFine)
             {
                 OutpostKit.Bolts(s, at + V(-0.16f, 0.09f, 0.014f), at + V(0.16f, 0.09f, 0.014f), 4, 0.011f);

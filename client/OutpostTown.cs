@@ -12,6 +12,7 @@ internal sealed class OutpostTown : IDisposable
 {
     private const string PlainShader = "res://materials/outpost.gdshader";
     private const string FineShader = "res://materials/outpost_fine.gdshader";
+    private const string YardShader = "res://materials/outpost_yard.gdshader";
     private const string SharedShader = "res://materials/outpost.gdshaderinc";
     private const string ColoursPath = "res://outpost/surfaces_colour_height.webp";
     private const string FormsPath = "res://outpost/surfaces_normal_rough_ao.webp";
@@ -30,12 +31,15 @@ internal sealed class OutpostTown : IDisposable
     private readonly List<MeshInstance3D> shades = [];
     private readonly ShaderMaterial surface = new();
     private readonly ShaderMaterial farther = new();
+    // What was poured on the ground, near by: its rim has holes in it, and no other thing has to pay for that.
+    private readonly ShaderMaterial poured = new();
     private readonly Queue<Action> steps = new();
     private readonly Queue<string> coming;
     private readonly List<Resource> read = [];
     private readonly bool hasRain;
     private Shader? plain;
     private Shader? fine;
+    private Shader? crumbling;
     private ImageTexture3D? around;
     private ImageTexture? chance;
     private OutpostLights? lights;
@@ -53,7 +57,7 @@ internal sealed class OutpostTown : IDisposable
     {
         this.hasRain = hasRain;
         // The files are read beside the frames, one after the other, and are there when the forms are. What two shaders share comes before them: the engine loses count of an asking that is made in the middle of another.
-        coming = new([SharedShader, PlainShader, FineShader, ColoursPath, FormsPath, OutpostLights.GlowShader, .. OutpostAir.Shaders(hasRain)]);
+        coming = new([SharedShader, PlainShader, FineShader, YardShader, ColoursPath, FormsPath, OutpostLights.GlowShader, .. OutpostAir.Shaders(hasRain)]);
         ResourceLoader.LoadThreadedRequest(coming.Peek());
         foreach (var piece in work.Ready)
         {
@@ -65,6 +69,7 @@ internal sealed class OutpostTown : IDisposable
         steps.Enqueue(Await);
         steps.Enqueue(() => plain = WornSurfaces.ShaderAt(PlainShader));
         steps.Enqueue(() => fine = WornSurfaces.ShaderAt(FineShader));
+        steps.Enqueue(() => crumbling = WornSurfaces.ShaderAt(YardShader));
         steps.Enqueue(Dress);
         steps.Enqueue(() => lights = new OutpostLights(Node, work.Levels[0].Lamps));
         steps.Enqueue(() => air = new OutpostAir(Node, work.Levels[0].Smokes, chance!, hasRain ? GiveAround : null));
@@ -106,6 +111,7 @@ internal sealed class OutpostTown : IDisposable
         lights!.Set(setting);
         // The grain of every cause is only for what is near: from the next level of detail on nobody sees it, and it costs as much there.
         surface.Shader = setting.Contacts ? fine : plain;
+        poured.Shader = setting.Contacts ? crumbling : plain;
         foreach (var (instance, level) in drawn)
         {
             var from = setting.Contacts ? From : FromSoon;
@@ -155,6 +161,7 @@ internal sealed class OutpostTown : IDisposable
         meshes.ForEach(m => m.Dispose());
         surface.Dispose();
         farther.Dispose();
+        poured.Dispose();
         around?.Dispose();
         chance?.Dispose();
     }
@@ -164,17 +171,19 @@ internal sealed class OutpostTown : IDisposable
     {
         surface.SetShaderParameter(name, value);
         farther.SetShaderParameter(name, value);
+        poured.SetShaderParameter(name, value);
     }
 
     /// <summary>The materials get what they draw with.</summary>
     private void Dress()
     {
-        (surface.Shader, farther.Shader) = (plain, plain);
+        (surface.Shader, farther.Shader, poured.Shader) = (plain, plain, plain);
         Give("colours", PlaceGround.Loaded(ColoursPath));
         Give("forms", PlaceGround.Loaded(FormsPath));
         Give("chance", chance!);
         GiveAround(surface);
         GiveAround(farther);
+        GiveAround(poured);
     }
 
     /// <summary>Takes the file that has been read, if one has, and asks for the next. It is held on to, so that whoever asks for it by its name has it at once; what went wrong with it is told there.</summary>
@@ -298,7 +307,7 @@ internal sealed class OutpostTown : IDisposable
         var isYard = key == "yard";
         var instance = new MeshInstance3D
         {
-            Name = $"{key}{level}", Mesh = mesh, MaterialOverride = level == 0 ? surface : farther,
+            Name = $"{key}{level}", Mesh = mesh, MaterialOverride = level > 0 ? farther : isYard ? poured : surface,
 
             // The slabs are ground, and get no more of the sky's light than the land beside them.
             Layers = isYard ? LandLight.LandLayer : LandLight.ThingsLayer,
