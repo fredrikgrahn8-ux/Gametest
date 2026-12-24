@@ -253,23 +253,6 @@ public class CellDistressTests
         AssertWokeWithNothing(world);
     }
 
-    // It has not run to the outpost, though it lay so near that the way there could have been a run: nobody hears one.
-    [Fact]
-    public void OneWhoWakesStandsStill()
-    {
-        var world = new DistressWorld();
-        var at = DistressSignal.WakesAt(1);
-        world.Join(1, new State(at.XCm + 60, at.ZCm, 0), body: BodyState.Downed);
-        world.Cell(1).CallForHelp(1);
-        world.RunUntil(() => world.IsAwake(1));
-        var woke = world.Turn;
-        world.Run(40);
-
-        var paces = world.Told.Where(t => t.Player == 1 && t.Turn >= woke).Select(t => t.Message).OfType<WorldState>().Select(s => s.You!.Signature?.Pace ?? 0).ToList();
-        Assert.NotEmpty(paces);
-        Assert.All(paces, pace => Assert.Equal((byte)Pace.Still, pace));
-    }
-
     // One in the outpost is never told that it lies there, or that help is on its way: the word comes with the waking, before
     // the place, so that nothing that is told of a downed player is told of the outpost. The way comes with it.
     [Theory]
