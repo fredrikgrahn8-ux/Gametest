@@ -2002,13 +2002,14 @@ public sealed partial class Cell
         || (member.Gear.Moving is { IsSwap: true } swap && swap.Out == id));
 
     // Too heavy or too big when the crate is added to what the player's backpack holds (InBackpack) and has on its way to
-    // it, but not the thing that is to go in (except); null when it fits.
+    // it, off the ground, from another's hand or out of a backpack that lies there, but not the thing that is to go in (except); null when it fits.
     private ThingRefusal? FitFor(int playerId, CrateRecipe recipe, int except = 0)
     {
         var incoming = pending.Where(p => p.Value.Gains && p.Value.Receiver == playerId).Select(p => p.Key);
         var inBackpack = members.TryGetValue(playerId, out var member) ? InBackpack(member) : [];
-        CrateMeasures[] carried = [.. inBackpack.Concat(incoming).Distinct().Where(id => id != except && recipes.ContainsKey(id)).Select(id => CrateMeasures.Of(recipes[id]))];
-        return Backpack.Fits(carried, CrateMeasures.Of(recipe), OreOf(playerId)) switch
+        var emptied = OutOfABackpack(playerId);
+        CrateMeasures[] carried = [.. inBackpack.Concat(incoming).Concat(emptied.Things).Distinct().Where(id => id != except && recipes.ContainsKey(id)).Select(id => CrateMeasures.Of(recipes[id]))];
+        return Backpack.Fits(carried, CrateMeasures.Of(recipe), OreOf(playerId) + emptied.Ore) switch
         {
             BackpackFit.TooHeavy => ThingRefusal.TooHeavy,
             BackpackFit.TooBig => ThingRefusal.TooBig,

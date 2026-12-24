@@ -100,6 +100,11 @@ public sealed partial class Cell
         return (things, ore, ore < lying.Ore ? stays | EmptiedStays.Room : stays);
     }
 
+    // What a player's emptying takes out of a backpack while it is on its way to the ledger: it has its room, and its place among
+    // the few that go along, already. There is one at a time.
+    private (IEnumerable<int> Things, int Ore) OutOfABackpack(int playerId) =>
+        emptyings.Values.FirstOrDefault(e => e.PlayerId == playerId) is { } on ? (on.Things, on.Ore) : ([], 0);
+
     // Whether a thing is one of the few that go along with a player (Cell.Along.cs).
     private bool CountsAlong(int playerId, Member member, int thingId) =>
         InTown(member.State) ? !IsMoney(thingId) : Locker.PlayerOf(thingId) == playerId;
