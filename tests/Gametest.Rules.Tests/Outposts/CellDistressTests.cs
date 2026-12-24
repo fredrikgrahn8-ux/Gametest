@@ -321,6 +321,12 @@ public class CellDistressTests
         Assert.Equal([Row(1, 2)], world.Owned(Inside));
         Assert.Equal(new DistressNow((byte)DistressState.Up, 0, 0, two, second.XCm, second.ZCm), world.ToldTo<DistressNow>(1).Last());
         world.Holds();
+
+        world.Join(2, second);
+        Assert.Null(world.Empty(2, two));
+        world.Run(40);
+        Assert.Equal(new DistressNow((byte)DistressState.Up, 0, 0, First, AtSilo.XCm, AtSilo.ZCm), world.ToldTo<DistressNow>(1).Last());
+        world.Holds();
     }
 
     // Closing the window counts as the call.
@@ -366,6 +372,7 @@ public class CellDistressTests
         Assert.Equal(ThingAction.Ignored, cell.TryGive(1, mine, 2, world.Turn));
         Assert.Equal(ThingAction.Refused(ThingRefusal.NoOneToGive), cell.TryGive(2, others, 1, world.Turn));
         Assert.Null(cell.TryPlace(1, mine, (byte)Gametest.Logic.Things.GearPlace.Tool, world.Turn));
+        Assert.Equal(default, cell.TryEmpty(1, First, OutpostWorld.By(2), world.Turn));
         world.Run(20);
         Assert.Equal([Row(1, 2), Row(1, 3)], world.Owned(LedgerAccount.Player(1)));
     }
@@ -412,5 +419,32 @@ public class CellDistressTests
         var near = world.ToldTo<ThingsNear>(2).Last().Things.Single(t => t.Id == First);
         Assert.Equal((AtSilo.XCm, AtSilo.ZCm), (near.XCm, near.ZCm));
         Assert.Equal(ThingAction.Refused(ThingRefusal.OutOfReach).Refusal, world.Cell(2).TryPickUp(2, First, world.Turn).Refusal);
+    }
+
+    [Fact]
+    public void AHundredFallsAndEmptyingsLeaveTheSameSum()
+    {
+        var world = new DistressWorld();
+        world.Join(2, AtSilo);
+        world.Join(1, AtSilo, 500, [2, 3], BodyState.Downed);
+        var with = world.Book.Things().Count;
+
+        for (var i = 0; i < 100; i++)
+        {
+            world.Cell(1).CallForHelp(1);
+            world.Run(HelpTurns + 6);
+            Assert.True(world.IsAwake(1));
+            Assert.Null(world.Empty(2, First));
+            world.Run(30);
+            Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(new($"back-{i}", LedgerAccount.Player(2), LedgerAccount.Player(1), 500, "a test", LedgerAssets.Ore))));
+            var last = world.Close(1);
+            world.Open(1, last with { Place = AtSilo, Suit = 0, Body = (byte)BodyState.Downed });
+            world.Run(25);
+        }
+
+        Assert.Equal(with, world.Book.Things().Count);
+        Assert.Equal(100, world.Falls.Count());
+        Assert.Equal(500, world.Ore(LedgerAccount.Player(1)));
+        world.Holds();
     }
 }

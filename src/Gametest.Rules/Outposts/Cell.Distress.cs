@@ -98,9 +98,10 @@ public sealed partial class Cell
     }
 
     /// <summary>
-    /// The ledger's answer to a fall. Booked, or a Duplicate of a <paramref name="resent"/> key, puts the backpack where the
-    /// player fell and wakes the player, if it is here. Anything else moves nothing: the ledger's next answer to what each holds
-    /// says what there is to book.
+    /// The ledger's answer to a fall or an emptying (<see cref="TryEmpty"/>). Booked, or a Duplicate of a
+    /// <paramref name="resent"/> key, puts the backpack where the player fell and wakes the player, if it is here; or what was
+    /// taken out on the player who took it. Anything else moves nothing: the ledger's next answer to what each holds says what
+    /// there is to book.
     /// </summary>
     /// <param name="key">The booking's key.</param>
     /// <param name="outcome">The ledger's answer.</param>
@@ -114,6 +115,12 @@ public sealed partial class Cell
         if (falls.Remove(key, out var fall))
         {
             SettleFall(fall.PlayerId, fall.Left, isBooked, turn);
+            return true;
+        }
+
+        if (emptyings.Remove(key, out var emptying))
+        {
+            SettleEmptying(emptying, isBooked, turn);
             return true;
         }
 
@@ -202,7 +209,7 @@ public sealed partial class Cell
             return;
         }
 
-        groundChanged |= backpacks.Take(reply, askedTurn, id => falls.Values.Any(f => f.Left.Id == id));
+        groundChanged |= backpacks.Take(reply, askedTurn, id => falls.Values.Any(f => f.Left.Id == id) || emptyings.Values.Any(e => e.Backpack == id));
         foreach (var member in members.Values)
         {
             member.LedgerAt = askedTurn;

@@ -3,7 +3,8 @@ using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules;
 
-// What the distress signal tells: to the player alone how it is with it and where its own backpack lies.
+// What the distress signal tells: to the player alone how it is with it and where its own backpack lies, and to whoever stands
+// at a backpack what lies in that.
 public sealed partial class Cell
 {
     /// <summary>
@@ -36,6 +37,28 @@ public sealed partial class Cell
         return told;
     }
 
+    /// <summary>The backpack each member reaches, the nearest of them, when that changed or what lies in it did.</summary>
+    /// <returns>Each such member's message.</returns>
+    public IReadOnlyList<(int PlayerId, BackpackNear Message)> BackpacksToTell()
+    {
+        List<(int PlayerId, BackpackNear Message)> told = [];
+        foreach (var (playerId, member) in members)
+        {
+            var near = LiesDown(playerId, out _) ? null : backpacks.Lying.Where(b => ReachesBackpack(member, b)).MinBy(b => (DistanceCm(member.State, b.XCm, b.ZCm), b.Id));
+            if (ReferenceEquals(near, member.BackpackTold))
+            {
+                continue;
+            }
+
+            member.BackpackTold = near;
+            told.Add((playerId, near is null
+                ? new BackpackNear(0, 0, 0, [])
+                : new BackpackNear(near.Id, Backpacks.OwnerOf(near.Id), near.Ore, [.. near.Things.Where(Knows).Select(id => new ThingSeen(id, 0, 0, CrateRecipeWire.Of(recipes[id])))])));
+        }
+
+        return told;
+    }
+
     private DistressNow DistressOf(int playerId, Member member)
     {
         var own = backpacks.LeftLastBy(playerId);
@@ -58,5 +81,8 @@ public sealed partial class Cell
     {
         /// <summary>What it was last told of its distress signal; null before the first here.</summary>
         public DistressNow? DistressTold { get; set; }
+
+        /// <summary>The backpack it was last told lies within reach; null for none.</summary>
+        public LyingBackpack? BackpackTold { get; set; }
     }
 }

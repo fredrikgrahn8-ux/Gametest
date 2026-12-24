@@ -1414,7 +1414,7 @@ public sealed partial class CellHost
 
                 break;
             case IncomingKind.State:
-                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing, UseAbility, DoSafely, SellOre, TakeOrder, DeliverOre, MoveLocker, AtBank and CallForHelp.
+                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing, UseAbility, DoSafely, SellOre, TakeOrder, DeliverOre, MoveLocker, AtBank, CallForHelp and EmptyBackpack.
                 if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeFromClient(envelope.Payload) is { } fromClient)
                 {
                     // The route still leads here: a hand-over kept for the player is not yet known to be adopted.
@@ -1644,6 +1644,9 @@ public sealed partial class CellHost
                     log.WriteLine($"distress: player {playerId} calls for help");
                 }
 
+                return true;
+            case EmptyBackpack empty:
+                Empty(playerId, cell.TryEmpty(playerId, empty.Backpack, by, turn), toPlayers);
                 return true;
             default:
                 return false;

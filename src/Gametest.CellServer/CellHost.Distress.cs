@@ -1,3 +1,4 @@
+using System.Globalization;
 using Gametest.Rules;
 using Gametest.Rules.Protocol;
 
@@ -22,5 +23,37 @@ public sealed partial class CellHost
         {
             toPlayers.Add((playerId, true, message));
         }
+
+        foreach (var (playerId, message) in cell.EmptiedToTell())
+        {
+            log.WriteLine(EmptiedLine(playerId, message));
+            toPlayers.Add((playerId, true, message));
+            if (cell.BackpackOf(playerId) is { } backpack)
+            {
+                toPlayers.Add((playerId, true, backpack));
+            }
+        }
+
+        foreach (var (playerId, message) in cell.BackpacksToTell())
+        {
+            toPlayers.Add((playerId, true, message));
+        }
     }
+
+    // A press at a backpack: its booking goes into the outbox as a deal's does; what is told instead goes to the player at once.
+    private void Empty(int playerId, (BookRequest? Booking, Emptied? Told) press, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
+    {
+        if (press.Booking is { } booking)
+        {
+            bookings.Add(booking, bookingClock.ElapsedMilliseconds);
+        }
+        else if (press.Told is { } told)
+        {
+            toPlayers.Add((playerId, true, told));
+        }
+    }
+
+    private static string EmptiedLine(int playerId, Emptied message) => string.Create(
+        CultureInfo.InvariantCulture,
+        $"distress: player {playerId} at a backpack: {(EmptiedWhat)message.What}, {message.Ore} ore and {message.Things} things, left {message.OreLeft} ore and {message.ThingsLeft} things");
 }

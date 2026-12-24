@@ -122,6 +122,18 @@ internal sealed class DistressWorld
 
     public void Walk(int player, State to) => clients[player].At = to;
 
+    public Emptied? Empty(int player, int backpack)
+    {
+        var server = servers[ServerOf(player)];
+        var (booking, told) = server.Cell.TryEmpty(player, backpack, server.By(ServerOf(player)), Turn);
+        if (booking is not null)
+        {
+            server.Outbox.Add(booking, NowMs);
+        }
+
+        return told;
+    }
+
     public void Sell(int player)
     {
         var server = servers[ServerOf(player)];
@@ -285,6 +297,8 @@ internal sealed class DistressWorld
         TellAll(cell.OutpostToTell());
         TellAll(cell.LockersToTell());
         TellAll(cell.DistressToTell());
+        TellAll(cell.EmptiedToTell());
+        TellAll(cell.BackpacksToTell());
         TellAll(cell.Tick(Turn));
         TellAll(cell.ThingsToSend(Turn));
         TellAll(cell.FinishMoves(Turn));

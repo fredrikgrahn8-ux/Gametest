@@ -407,6 +407,7 @@ public sealed partial class Cell
     private bool HoldingsOnTheirWay(int playerId) =>
         deals.Values.Any(d => d.PlayerId == playerId)
         || falls.Values.Any(f => f.PlayerId == playerId)
+        || emptyings.Values.Any(e => e.PlayerId == playerId)
         || pending.Values.Any(p => p.AtBank && p.Actor == playerId)
         || oreTakes.Values.Any(t => t.PlayerId == playerId)
         || takesToBookAgain.Any(t => t.PlayerId == playerId);

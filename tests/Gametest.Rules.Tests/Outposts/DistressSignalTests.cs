@@ -73,6 +73,7 @@ public class DistressSignalTests
         var world = new DistressWorld(false);
         world.Join(1, DistressWorld.AtSilo, 500, [2], Gametest.Logic.BodyState.Downed);
         Assert.False(world.Cell(1).CallForHelp(1));
+        Assert.Equal(default, world.Empty(1, Backpacks.IdOf(1, 1)));
 
         world.Run(2_000);
 
