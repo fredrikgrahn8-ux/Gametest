@@ -40,6 +40,19 @@ public static class LandWrecks
     private static readonly (double R, double G, double B) Paint = (0.42, 0.4, 0.36);
     private static readonly (double R, double G, double B) Signal = (0.42, 0.13, 0.045);
 
+    /// <summary>All that people have left on the land: what is far out, the lift's line with its strands, and what lies on the ground that one walks on.</summary>
+    /// <param name="beyond">What is outside the rules' ground.</param>
+    /// <param name="ground">The rules' ground.</param>
+    /// <param name="scars">Its craters, which have been measured.</param>
+    /// <param name="places">What is built there.</param>
+    public static IReadOnlyList<LandWreck> All(LandBeyond beyond, IHighlandLie ground, LandScars scars, IReadOnlyList<LandPlace> places)
+    {
+        ArgumentNullException.ThrowIfNull(beyond);
+        double Height(double x, double z) => beyond.Drawn(x, z).Height;
+        var (line, strands) = LandTether.Build(Height);
+        return [.. Far(Height), line, strands, .. Near(ground, scars, places)];
+    }
+
     /// <summary>Those far out, which are seen from almost everywhere.</summary>
     /// <param name="height">How high the ground is at a place.</param>
     public static IReadOnlyList<LandWreck> Far(Func<double, double, double> height) => [Ring(height), Freighter(height), Leg(height)];

@@ -35,12 +35,29 @@ public class LandDykesTests
         {
             const int columns = 15;
             var rows = p.Mesh.Positions.Length / 3 / columns;
-            var tops = Enumerable.Range(0, rows).Select(r => Enumerable.Range(r * columns, columns).Max(i => p.Mesh.Positions[(3 * i) + 1] - Beyond.Height(p.Mesh.Positions[3 * i], p.Mesh.Positions[(3 * i) + 2]))).ToArray();
+            var tops = Enumerable.Range(0, rows).Select(r => Enumerable.Range(r * columns, columns).Max(i => p.Mesh.Positions[(3 * i) + 1] - Beyond.Drawn(p.Mesh.Positions[3 * i], p.Mesh.Positions[(3 * i) + 2]).Height)).ToArray();
             var middle = tops[(rows / 6)..(rows * 5 / 6)];
             Assert.True(middle.Min() < 0.75 * middle.Max(), $"{middle.Min()} of {middle.Max()}");
         });
         // Six sides with four corners each.
         Assert.InRange(Dykes.Blocks.Mesh.Positions.Length / 3 / 24, 150, 2_500);
+    }
+
+    /// <summary>A piece that has fallen lies on the ground that is seen, on three corners at the least, and is not all under it.</summary>
+    [Fact]
+    public void NoBlockHangsInTheAir()
+    {
+        var ground = new SeenGround([.. Beyond.Patches.Concat(Dykes.Patches).Append(Mound[0]).Select(p => p.Mesh)]);
+        foreach (var blocks in new[] { Dykes.Blocks.Mesh, Mound[1].Mesh })
+        {
+            for (var first = 0; first < blocks.Positions.Length / 3; first += 24)
+            {
+                var over = Enumerable.Range(first, 24).Select(i => SeenGround.At(blocks, i)).Distinct().Select(p => p.Y - ground.Height(p.X, p.Z)).Order().ToArray();
+                Assert.Equal(8, over.Length);
+                Assert.True(over[2] < 0, $"{first / 24}: {over[2]} m over the ground");
+                Assert.True(over[7] > 0.5, $"{first / 24}: {over[7]} m of it are seen");
+            }
+        }
     }
 
     /// <summary>What the ring threw up is steeper on the side where it was torn off.</summary>
@@ -52,7 +69,7 @@ public class LandDykesTests
             var p = Mound[0].Mesh.Positions;
             var (at, z) = (x - (0.18 * i * 12), 390.0 + (i * 12));
             var k = Enumerable.Range(0, p.Length / 3).MinBy(n => Math.Pow(p[3 * n] - at, 2) + Math.Pow(p[(3 * n) + 2] - z, 2));
-            return p[(3 * k) + 1] - Beyond.Height(p[3 * k], p[(3 * k) + 2]);
+            return p[(3 * k) + 1] - Beyond.Drawn(p[3 * k], p[(3 * k) + 2]).Height;
         });
         var (within, crest, outside) = (Over(-2590 + 12), Over(-2590 + 28), Over(-2590 + 44));
         Assert.InRange(crest, 9, 30);
@@ -71,8 +88,8 @@ public class LandDykesTests
                 Assert.True(((at[b + 2] - at[a + 2]) * (at[c] - at[a])) - ((at[b] - at[a]) * (at[c + 2] - at[a + 2])) > 0, $"{t}");
             }
 
-            Assert.True(p.Positions[1] < Beyond.Height(p.Positions[0], p.Positions[2]) - 5);
-            var highest = Enumerable.Range(0, p.Positions.Length / 3).Max(i => p.Positions[(3 * i) + 1] - Beyond.Height(p.Positions[3 * i], p.Positions[(3 * i) + 2]));
+            Assert.True(p.Positions[1] < Beyond.Drawn(p.Positions[0], p.Positions[2]).Height - 5);
+            var highest = Enumerable.Range(0, p.Positions.Length / 3).Max(i => p.Positions[(3 * i) + 1] - Beyond.Drawn(p.Positions[3 * i], p.Positions[(3 * i) + 2]).Height);
             Assert.InRange(highest, 12, 150);
         }
     }

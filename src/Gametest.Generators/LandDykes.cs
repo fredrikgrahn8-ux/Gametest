@@ -32,7 +32,11 @@ public sealed class LandDykes
         noise.SetFrequency(1);
         var walls = Walls().Select(w => (Wall: w, Stands: Stands(w.Own, w.Half).ToArray())).ToArray();
         Patches = [.. walls.AsParallel().AsOrdered().Select(w => Wall(w.Wall, w.Stands))];
-        Blocks = LandRock.Pieces(walls.SelectMany(w => Fallen(w.Wall, w.Stands)), 0.45);
+        // Where two walls' sheets meet, the higher of them is what is seen.
+        var ends = walls.Select(w => (w.Wall.X, w.Wall.Z, Reach: w.Wall.Half + w.Wall.Wide)).ToArray();
+        Blocks = LandRock.Pieces(walls.SelectMany(w => Fallen(w.Wall, w.Stands)), Seen, 0.45);
+
+        double Seen(double x, double z) => Patches.Where((_, i) => Math.Max(Math.Abs(ends[i].X - x), Math.Abs(ends[i].Z - z)) < ends[i].Reach + 20).Select(p => LandRock.Top(p, x, z) ?? double.MinValue).Append(beyond.Drawn(x, z).Height).Max();
     }
 
     /// <summary>The pieces, which are drawn as the ground beyond is.</summary>
@@ -123,7 +127,7 @@ public sealed class LandDykes
         var talus = (0.24 + (0.12 * fallen)) * Math.Pow(1 - Math.Min(off, 1), 1.6) * ends * one.High * (0.75 + (0.5 * noise.GetNoise((float)(on / 34), (float)(own - (side * 2)))));
         var lift = Math.Max(top * wall, talus * (1 - wall));
         // Its border lies a little under the ground, whose own cells are large there.
-        return new Vec(x, beyond.Height(x, z) + lift - (9 * HighlandGround.Smooth(0.75, 1, Math.Max(off, Math.Abs(s)))), z);
+        return new Vec(x, beyond.Drawn(x, z).Height + lift - (9 * HighlandGround.Smooth(0.75, 1, Math.Max(off, Math.Abs(s)))), z);
     }
 
     /// <summary>The blocks at a wall's foot: many where a piece of it has fallen, the largest nearest, and one here and there else.</summary>

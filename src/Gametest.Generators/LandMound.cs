@@ -29,14 +29,14 @@ public static class LandMound
         noise.SetFrequency(1);
         const int along = 108;
         const int across = 72;
-        Vec At(double on, double off, double lift) => new(X + (on * Way.X) - (off * Way.Z), beyond.Height(X + (on * Way.X) - (off * Way.Z), Z + (on * Way.Z) + (off * Way.X)) + lift, Z + (on * Way.Z) + (off * Way.X));
+        Vec At(double on, double off, double lift) => new(X + (on * Way.X) - (off * Way.Z), beyond.Drawn(X + (on * Way.X) - (off * Way.Z), Z + (on * Way.Z) + (off * Way.X)).Height + lift, Z + (on * Way.Z) + (off * Way.X));
         var bank = LandRock.Sheet(along, across + 1, (row, column) =>
         {
             var (on, off) = (HalfLong * ((2.0 * row / along) - 1), HalfWide * ((2.0 * column / across) - 1));
             var brim = Math.Max(Math.Abs(on) / HalfLong, Math.Abs(off) / HalfWide);
             return At(on, off, Lift(noise, on, off) - (8 * HighlandGround.Smooth(0.7, 1, brim)));
         }, 0.12, 0.6);
-        return [bank, LandRock.Pieces(Slabs().Select(s => (At(s.On, s.Off, Lift(noise, s.On, s.Off) + s.Lift), s.A, s.B, s.C, s.Own)), 0.16)];
+        return [bank, LandRock.Pieces(Slabs().Select(s => (At(s.On, s.Off, Lift(noise, s.On, s.Off) + s.Lift), s.A, s.B, s.C, s.Own)), (x, z) => Math.Max(LandRock.Top(bank, x, z) ?? double.MinValue, beyond.Drawn(x, z).Height), 0.16)];
     }
 
     /// <summary>How high the bank is over the ground, at so much along the ring and so far aside from it; to the east that is less than nothing.</summary>

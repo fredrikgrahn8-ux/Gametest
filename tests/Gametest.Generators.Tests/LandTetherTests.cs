@@ -4,7 +4,7 @@ public class LandTetherTests
 {
     private static readonly LandGround World = LandGroundTests.World;
     private static readonly LandBeyond Beyond = new(World, HighlandGround.TrialSeed);
-    private static readonly (LandWreck Line, LandWreck Strands) Built = LandTether.Build(Beyond.Height);
+    private static readonly (LandWreck Line, LandWreck Strands) Built = LandTether.Build((x, z) => Beyond.Drawn(x, z).Height);
 
     private static IEnumerable<((double X, double Y, double Z) A, (double X, double Y, double Z) B, (double X, double Y, double Z) C)> Triangles(Mesh mesh)
     {
@@ -52,7 +52,7 @@ public class LandTetherTests
         Assert.InRange(moved.Max(), 150, 255);
         for (var i = 0; i < moved.Length; i++)
         {
-            var over = p[(3 * i) + 1] - Beyond.Height(p[3 * i], p[(3 * i) + 2]);
+            var over = p[(3 * i) + 1] - Beyond.Drawn(p[3 * i], p[(3 * i) + 2]).Height;
             Assert.True(over > 1 || moved[i] < 12, $"{over} m over the ground it moves {moved[i]}");
         }
     }
@@ -89,6 +89,11 @@ public class LandTetherTests
         var under = Enumerable.Range(1, 199).Select(i => LandTether.Under(i / 200.0)).ToArray();
         Assert.True(under.Average(p => LandTether.Belt(chance, p.X, p.Z)) > 0.75);
         Assert.All(under, p => Assert.Equal(0, LandTether.Belt(chance, p.X + 60, p.Z), 1e-9));
+        // And it is there in what is drawn: the beds that the ground's shader and the fungi are told of are wetter under it than fifty metres to its side.
+        var scars = new LandScars(World, chance);
+        var onThePlain = under.Where(p => Math.Max(Math.Abs(p.X), Math.Abs(p.Z)) < 1_950).ToArray();
+        double Beds(double aside) => onThePlain.Average(p => scars.At(p.X + aside, p.Z).Bed);
+        Assert.True(Beds(0) > 0.25 + (1.5 * Math.Max(Beds(60), Beds(-60))), $"{Beds(0)} under it, {Beds(60)} and {Beds(-60)} beside it");
         // It does not end at once: beside it there is ground where a little of it grows.
         Assert.InRange(under.Average(p => LandTether.Belt(chance, p.X + 16, p.Z)), 0.15, 0.7);
     }

@@ -100,6 +100,43 @@ public class LandBeyondTests
         }
     }
 
+    /// <summary>What stands out there asks how high the ground is drawn: that is the triangles' own height, from the rules' edge to the mountains.</summary>
+    [Fact]
+    public void ThePlaceOfWhatStandsThereIsOnTheTriangles()
+    {
+        var seen = new SeenGround(Beyond.Patches.Select(p => p.Mesh));
+        var land = LandGroundTests.World;
+        var apart = 0.0;
+        for (var i = 0; i < 6_000; i++)
+        {
+            var (far, way) = (2_003 + (4_500 * Math.Pow(HighlandStone.Chance(i, 21), 3)), Math.Tau * HighlandStone.Chance(i, 22));
+            var (sin, cos) = Math.SinCos(way);
+            var longest = Math.Max(Math.Abs(sin), Math.Abs(cos));
+            var (x, z) = (land.Middle + (far * sin / longest), land.Middle + (far * cos / longest));
+            var (height, riseX, riseZ) = Beyond.Drawn(x, z);
+            Assert.Equal(seen.Height(x, z), height, 0.02);
+            Assert.Equal(seen.Height(x + 0.01, z + 0.01), height + (0.01 * riseX) + (0.01 * riseZ), 0.05);
+            apart = Math.Max(apart, Math.Abs(height - Beyond.Height(x, z)));
+        }
+
+        // And that is another height than the one that they were laid by.
+        Assert.True(apart > 2, $"{apart}");
+        Assert.Equal(land.Drawn(-1850, 330), Beyond.Drawn(-1850, 330));
+    }
+
+    /// <summary>The way that all of them lean is the way to the giant in the sky, and not the way from it; and the layers that are drawn in their cliffs lean as they do.</summary>
+    [Fact]
+    public void TheWayToTheGiantIsTheSkysAndTheShaders()
+    {
+        var (sin, cos) = Math.SinCos(HighlandShaderTests.GiantDegrees() * Math.PI / 180);
+        Assert.Equal(sin, LandBeyond.ToGiant.X, 1e-9);
+        Assert.Equal(cos, LandBeyond.ToGiant.Z, 1e-9);
+        var (way, falls) = HighlandShaderTests.LayersOfTheMountains();
+        Assert.Equal(sin, way.X, 1e-5);
+        Assert.Equal(cos, way.Z, 1e-5);
+        Assert.Equal(LandBeyond.Falls, falls, 1e-9);
+    }
+
     [Fact]
     public void ItIsTheSameEachTime() =>
         Assert.Equal(Beyond.Patches[3].Mesh.Positions, new LandBeyond(LandGroundTests.World, HighlandGround.TrialSeed).Patches[3].Mesh.Positions);

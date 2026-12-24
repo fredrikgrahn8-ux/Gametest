@@ -10,6 +10,20 @@ public partial class HighlandShaderTests
 
     private static string Shader(string name) => Read($"client/materials/{name}");
 
+    /// <summary>A file of the client's, as text: it is not built here.</summary>
+    internal static string Client(string name) => Read($"client/{name}");
+
+    /// <summary>The giant's heading in the sky.</summary>
+    internal static double GiantDegrees() => Numbers(From(Read("src/Gametest.Rules/RingedGiant.cs"), "double Heading = "))[0];
+
+    /// <summary>The way that the layers in the mountains' cliffs lean, and how much they fall for each metre along it.</summary>
+    internal static ((double X, double Z) Way, double Falls) LayersOfTheMountains()
+    {
+        var shader = Shader("highland_ground.gdshaderinc");
+        var way = SignedNumber.Matches(From(shader, "const vec2 TO_GIANT = vec2(")).Select(m => double.Parse(m.Value, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        return ((way[0], way[1]), Numbers(From(shader, "float layer = at.y + "))[0]);
+    }
+
     private static string Generator(string name) => Read($"src/Gametest.Generators/{name}.cs");
 
     // What the two call by different names, and what only one of them needs.

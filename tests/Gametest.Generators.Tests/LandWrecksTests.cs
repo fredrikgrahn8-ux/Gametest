@@ -28,6 +28,20 @@ public class LandWrecksTests
         });
     }
 
+    /// <summary>The match draws what this gives it and asks for nothing by name: what is missing here is not on the land.</summary>
+    [Fact]
+    public void AllOfItIsHandedOver()
+    {
+        var beyond = new LandBeyond(World, HighlandGround.TrialSeed);
+        var all = LandWrecks.All(beyond, World, LandScarsTests.Scars, [Built]);
+        Assert.Equal(3 + 2 + Near.Count, all.Count);
+        Assert.Single(all, w => w.Name == "tether" && w.IsGreat && !w.Sways);
+        Assert.Single(all, w => w.Name == "strands" && w.IsGreat && w.Sways);
+        Assert.Equal(all.Count, all.Select(w => w.Name).Distinct().Count());
+        Assert.Contains(", LandWrecks.All(beyond, ground, scars, places))", HighlandShaderTests.Client("LandWork.cs"), StringComparison.Ordinal);
+        Assert.Contains("work.Beyond.Patches.Concat(work.Rocks)", HighlandShaderTests.Client("LandSurface.cs"), StringComparison.Ordinal);
+    }
+
     /// <summary>The rules know of none of it, so nobody may be hidden by it: it is flat, or as thin as a stake.</summary>
     [Fact]
     public void WhatOneCanComeToHidesNobody()

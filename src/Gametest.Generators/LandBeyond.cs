@@ -7,7 +7,7 @@ namespace Gametest.Generators;
 /// <remarks>
 /// Rings round the rules' ground, whose innermost lies along its outermost points at their own heights, so that there is no step; cells are small there and large far off. In the coordinates that the ground is drawn in.
 /// </remarks>
-public sealed class LandBeyond
+public sealed class LandBeyond : IHighlandLie
 {
     /// <summary>So far out from the rules' ground it goes.</summary>
     public const double Reach = 6600;
@@ -39,7 +39,7 @@ public sealed class LandBeyond
 
     // The way to the giant, and the way that the cracks run; and how much a slab's back falls for each metre.
     internal static readonly (double X, double Z) ToGiant = Unit(Math.Sin(321 * Math.PI / 180), Math.Cos(321 * Math.PI / 180));
-    private const double Falls = 0.6;
+    internal const double Falls = 0.6;
 
     private readonly LandGround land;
     private readonly FastNoiseLite steppe;
@@ -48,7 +48,10 @@ public sealed class LandBeyond
     private readonly double[] outs;
     private readonly int[] counts;
 
-    /// <summary>What is beyond this ground; it takes about half a second of all the processor's cores.</summary>
+    // How high each point of each ring is drawn.
+    private readonly float[][] drawn;
+
+    /// <summary>What is beyond this ground; it takes one to two seconds of all the processor's cores.</summary>
     public LandBeyond(LandGround land, int seed, CancellationToken given = default)
     {
         ArgumentNullException.ThrowIfNull(land);
@@ -60,6 +63,7 @@ public sealed class LandBeyond
         massifs = Noise(seed + 515, 1 / 3300f, 2);
         outs = [.. Rings()];
         counts = [.. outs.Select(o => o < 30 ? 3456 : o < 130 ? 1728 : 864)];
+        drawn = [.. counts.Select(c => new float[c])];
         var patches = new HighlandPatch[Sectors];
         Parallel.For(0, Sectors, new ParallelOptions { CancellationToken = given }, i => patches[i] = Patch(i));
         Patches = patches;
@@ -67,6 +71,72 @@ public sealed class LandBeyond
 
     /// <summary>The pieces, for what is behind the camera not to be drawn.</summary>
     public IReadOnlyList<HighlandPatch> Patches { get; }
+
+    /// <summary>
+    /// The ground at a point as it is seen, on the rules' ground and beyond it. Beyond, the cells are up to sixty metres long and <see cref="Height"/> lies metres over or under them in between: what is to stand on it asks here.
+    /// </summary>
+    public (float Height, float RiseX, float RiseZ) Drawn(double x, double z)
+    {
+        var (dx, dz) = (x - land.Middle, z - land.Middle);
+        var (half, far) = (land.Half - (land.Step / 2), Math.Max(Math.Abs(dx), Math.Abs(dz)));
+        if (far <= half)
+        {
+            return land.Drawn(x, z);
+        }
+
+        // Each ring's points lie straight out from the middle: that way says which of them are near, and how far out which ring.
+        var (wayX, wayZ) = (dx / far, dz / far);
+        var share = wayZ >= 1 ? (wayX + 1) / 2 : wayX >= 1 ? 1 + ((1 - wayZ) / 2) : wayZ <= -1 ? 2 + ((1 - wayX) / 2) : 3 + ((wayZ + 1) / 2);
+        var out_ = Math.Sqrt((dx * dx) + (dz * dz)) * (1 - (half / far));
+        var ring = Math.Max(Array.FindLastIndex(outs, o => o <= out_), 0);
+        foreach (var r in new[] { ring, ring - 1, ring + 1 }.Where(r => r >= 0 && r + 1 < outs.Length))
+        {
+            var cell = (int)(share / 4 * counts[r + 1]);
+            foreach (var (a, b, c) in new[] { cell, cell - 1, cell + 1 }.SelectMany(k => Between(r, (k + counts[r + 1]) % counts[r + 1])))
+            {
+                if (On(a, b, c, x, z) is { } found)
+                {
+                    return found;
+                }
+            }
+        }
+
+        return ((float)Height(x, z), 0, 0);
+    }
+
+    /// <summary>What it is like at a point of the rules' ground; beyond that, as at its end.</summary>
+    public (float Hollow, float Steep, float Red, float Scree) Lie(double x, double z) => land.Lie(x, z);
+
+    /// <summary>The triangles between a ring and the next at one of the next one's cells, as <see cref="Patch"/> lays them.</summary>
+    private IEnumerable<(Vec A, Vec B, Vec C)> Between(int ring, int cell)
+    {
+        var times = counts[ring] / counts[ring + 1];
+        for (var i = 0; i < times; i++)
+        {
+            var at = (cell * times) + i;
+            yield return (Point(ring, at), Point(ring + 1, cell + (2 * i >= times ? 1 : 0)), Point(ring, at + 1));
+        }
+
+        yield return (Point(ring, (cell * times) + ((times + 1) / 2)), Point(ring + 1, cell), Point(ring + 1, cell + 1));
+    }
+
+    private Vec Point(int ring, int cell)
+    {
+        var (x, z) = At(ring, cell);
+        return new Vec(x, drawn[ring][cell % counts[ring]], z);
+    }
+
+    /// <summary>The height and the slope of a triangle at a place; null where it is not.</summary>
+    private static (float Height, float RiseX, float RiseZ)? On(Vec a, Vec b, Vec c, double x, double z)
+    {
+        var (p, q) = (b - a, c - a);
+        var twice = (p.X * q.Z) - (p.Z * q.X);
+        var (s, t) = ((((x - a.X) * q.Z) - ((z - a.Z) * q.X)) / twice, (((z - a.Z) * p.X) - ((x - a.X) * p.Z)) / twice);
+        const double line = 1e-6;
+        return s < -line || t < -line || s + t > 1 + line
+            ? null
+            : ((float)(a.Y + (s * p.Y) + (t * q.Y)), (float)(((p.Y * q.Z) - (q.Y * p.Z)) / twice), (float)(((q.Y * p.X) - (p.Y * q.X)) / twice));
+    }
 
     /// <summary>How high it is at a point beyond the rules' ground; at a point on it, the height there.</summary>
     public double Height(double x, double z)
@@ -234,6 +304,7 @@ public sealed class LandBeyond
     {
         var (x, z) = At(ring, cell);
         var here = Height(x, z);
+        drawn[ring][cell % counts[ring]] = (float)here;
         var side = Math.Max(2.3, 0.4 * (ring + 1 < outs.Length ? outs[ring + 1] - outs[ring] : outs[ring] - outs[ring - 1]));
         var (riseX, riseZ) = ((Height(x + side, z) - Height(x - side, z)) / (2 * side), (Height(x, z + side) - Height(x, z - side)) / (2 * side));
         var length = Math.Sqrt(1 + (riseX * riseX) + (riseZ * riseZ));
