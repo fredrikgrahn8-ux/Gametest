@@ -54,9 +54,10 @@ public sealed class LandHappened(HighlandMarks stead, HighlandField chance, Land
         var worn = LandWay.Worn(x, z);
         var bare = there.Bare + (worn > 0 ? worn * (0.3 + (0.8 * chance.At(x / 211, z / 211, 3).Y)) : 0);
         var scar = scars?.At(x, z) ?? default;
+        bare = Math.Max(bare, Math.Max(RimBares * scar.Rim, GlassBares * scar.Glass));
         var (row, lee) = LandCombs.At(chance, x, z);
         // Not where something else has happened.
         var left = 1 - Math.Clamp((bare - 0.1) / 0.4, 0, 1);
-        return there with { Bare = Math.Min(Math.Max(Math.Max(bare, left * Math.Max(LeeBares * lee, RowBares * row)), Math.Max(RimBares * scar.Rim, GlassBares * scar.Glass)), 1) };
+        return there with { Bare = Math.Min(Math.Max(bare, left * Math.Max(LeeBares * lee, RowBares * row)), 1) };
     }
 }
