@@ -5,7 +5,7 @@ namespace Gametest.Rules.Tests;
 public partial class InputMapTests
 {
     private static readonly string[] LookActions = ["look_left", "look_right", "look_up", "look_down"];
-    private static readonly string[] ComboActions = ["way", "ability_1", "ability_2", "safely"];
+    private static readonly string[] ComboActions = ["way", "ability_1", "ability_2", "safely", "shoulder"];
 
     [GeneratedRegex("""Object\(InputEventJoypadButton,.*?"button_index":(\d+)""")]
     private static partial Regex JoypadButton();

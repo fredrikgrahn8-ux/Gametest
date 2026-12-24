@@ -11,7 +11,7 @@ namespace Gametest.Client;
 
 /// <summary>
 /// Pictures and times of the match's highland without a match: <c>--land-album=&lt;folder&gt; --land-list=&lt;file&gt;</c>. A line makes a picture: <c>name look time weather x,z heading</c>, the place in metres as the
-/// rules have it, and the heading in degrees from north towards east, as a compass has it. After that can come <c>pitch=</c>, <c>distance=</c> and <c>aside=</c> for the match's own camera behind the player;
+/// rules have it, and the heading in degrees from north towards east, as a compass has it. After that can come <c>pitch=</c>, <c>distance=</c> and <c>aside=</c> for the match's own camera behind the player, and <c>shoulder=right</c> or <c>left</c> for the one over it;
 /// <c>person=metres,metres</c> for another so far ahead and to the right; <c>silo=closed</c> or another state; <c>size=1920x1080</c>; <c>nobody</c>; and <c>measure</c>, which prints what a frame takes.
 /// What the people do is said with <c>does=Cuts,0.4,1</c> (what, how much of it is done, and whether it goes on), <c>other=</c> the same for the other, <c>act=Stoop</c>, <c>speed=</c> and <c>then=</c> for the speed when the picture is taken, <c>turn=</c> in degrees a second, <c>load=</c>, <c>tool=Torch</c>, <c>creeps</c>, <c>ready</c>
 /// and <c>aims</c>; <c>crowd=12</c> stands so many round the place; <c>view=round,metres,height,at</c> looks at the own player from so many degrees round its front, so far off and so high up, at a point so high, with so wide a lens if a fifth number says it, and at the other with <c>other</c>; and <c>strip=seconds</c> makes eight
@@ -293,6 +293,13 @@ internal sealed partial class LandAlbum : Node3D
         var pose = Gametest.Rules.Camera.CameraRig.Pose(
             feet.X, feet.Y, feet.Z, 180 - heading, Number(Given(words, "aside") ?? "0"), Given(words, "pitch") is { } pitch ? Number(pitch) : Gametest.Rules.Camera.CameraRig.DefaultPitchDegrees, Given(words, "distance") is { } distance ? Number(distance) : Gametest.Rules.Camera.CameraRig.DefaultDistanceMetres,
             (x, z) => ground.DrawnSurface((float)x, (float)z).Height, CameraSettings.GroundClearanceMetres);
+        if (Given(words, "shoulder") is { } side)
+        {
+            pose = Gametest.Rules.Camera.Shoulder.Pose(
+                feet.X, feet.Y, feet.Z, 180 - heading, Number(Given(words, "aside") ?? "0"), Given(words, "pitch") is { } up ? Number(up) : Gametest.Rules.Camera.CameraRig.DefaultPitchDegrees, side == "left" ? -1 : 1, CameraSettings.OverShoulder,
+                (x, z) => ground.DrawnSurface((float)x, (float)z).Height, CameraSettings.GroundClearanceMetres);
+        }
+
         camera.Position = new Vector3((float)pose.X, (float)pose.Y, (float)pose.Z);
         camera.LookAt(new Vector3((float)pose.LookX, (float)pose.LookY, (float)pose.LookZ), Vector3.Up);
     }
@@ -355,19 +362,27 @@ internal sealed partial class LandAlbum : Node3D
     {
         var view = GetViewport().GetViewportRid();
         RenderingServer.ViewportSetMeasureRenderTime(view, true);
-        var (all, own, least) = (new List<double>(), new List<double>(), double.PositiveInfinity);
+        var (card, drawing, frames, used) = (new List<double>(), new List<double>(), 0, System.Environment.CpuUsage.TotalTime);
         var clock = System.Diagnostics.Stopwatch.StartNew();
         while (clock.Elapsed.TotalSeconds < AveragesHeld)
         {
             await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
-            var took = Math.Max(RenderingServer.ViewportGetMeasuredRenderTimeGpu(view), RenderingServer.GetFrameSetupTimeCpu() + RenderingServer.ViewportGetMeasuredRenderTimeCpu(view));
-            all.Add(took);
-            own.Add(1000 * Performance.GetMonitor(Performance.Monitor.TimeProcess));
-            least = Math.Min(least, took);
+            card.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(view));
+            drawing.Add(RenderingServer.GetFrameSetupTimeCpu() + RenderingServer.ViewportGetMeasuredRenderTimeCpu(view));
+            frames++;
         }
 
+        // All that the program took of the processor, on all its threads; the engine's own time for the game's work has the waiting for the card in it.
+        var own = (System.Environment.CpuUsage.TotalTime - used).TotalMilliseconds / Math.Max(frames, 1);
         var megabytes = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed) / 1e6;
-        GD.Print(string.Create(CultureInfo.InvariantCulture, $"land: time {name} {all.Skip(3).DefaultIfEmpty(0).Average():0.0} ms on average, {least:0.0} ms at the least, the game's own work {own.Skip(3).DefaultIfEmpty(0).Average():0.0} ms, {megabytes:0} MB on the card"));
+        GD.Print(string.Create(CultureInfo.InvariantCulture, $"land: time {name} the card {Middle(card):0.0} ms, the processor's drawing {Middle(drawing):0.0} ms, the whole program {own:0.0} ms of the processor for each frame, {megabytes:0} MB on the card"));
         RenderingServer.ViewportSetMeasureRenderTime(view, false);
+    }
+
+    /// <summary>The middle one, once the first few are over: one slow frame is not what a frame takes.</summary>
+    private static double Middle(IEnumerable<double> times)
+    {
+        var sorted = times.Skip(3).Order().ToArray();
+        return sorted.Length == 0 ? 0 : sorted[sorted.Length / 2];
     }
 }

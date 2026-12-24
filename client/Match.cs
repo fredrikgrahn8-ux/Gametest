@@ -157,6 +157,7 @@ public partial class Match : Node3D
     private bool wayWasDown;
     private bool safelyWasDown;
     private bool padRunPressed;
+    private bool padShoulder;
     private JobNow? job;
     private ulong jobAtMs;
     private readonly StoopsForThings stoops = new();
@@ -242,6 +243,9 @@ public partial class Match : Node3D
 
     /// <summary>The camera's distance from the feet, in metres; today's distance by default.</summary>
     private double cameraDistance = CameraRig.DefaultDistanceMetres;
+
+    // The other camera, over the shoulder, when the player has chosen it.
+    private ShoulderCamera shoulder = null!;
     private ClientTurns? clientTurns;
     private State lastSent = new(0, 0, 0);
     private Roster? roster;
@@ -282,6 +286,7 @@ public partial class Match : Node3D
     {
         playerScene = GD.Load<PackedScene>("res://Player.tscn");
         camera = GetNode<Camera3D>("Camera");
+        shoulder = new ShoulderCamera(!smoke && timeline is null);
         status = GetNode<Label>("Hud/Status");
         ground = GetNode<GroundView>("Ground");
         body = GetNode<CharacterBody3D>("Body");
@@ -883,6 +888,10 @@ public partial class Match : Node3D
             cameraYawOffset = CameraRig.ReturnTowardZero(cameraYawOffset, CameraSettings.FreeLookReturnDegreesPerSecond, delta);
         }
 
+        padShoulder &= Input.IsActionPressed("wear");
+        // A tap can be shorter than a frame: then it was pressed in this one and is up already.
+        shoulder.Look(!smoke && hasControls ? Input.IsActionPressed("shoulder") || Input.IsActionJustPressed("shoulder") || padShoulder : null, delta);
+        own?.IsNamed = !shoulder.IsOn;
         PlaceCamera();
         buoys.Refresh(camera.GlobalPosition, OnGround);
         coarse.Refresh(OwnFeet());
@@ -1340,6 +1349,11 @@ public partial class Match : Node3D
                 gamepadPlays = true;
                 padRunPressed = true;
                 break;
+            case InputEventJoypadButton when fromGamepad && @event.IsActionPressed("wear") && Input.IsActionPressed("free_look"):
+                // The look stick pressed while one looks round is the key of the other camera, and puts nothing on.
+                gamepadPlays = true;
+                padShoulder = true;
+                break;
             case InputEventJoypadButton when fromGamepad && (@event.IsActionPressed("put_down") || @event.IsActionPressed("give")):
                 // The D-pad left and right: with work held they press the two abilities, read and cleared in _Process;
                 // without, they put down and give in BackpackKeys.
@@ -1378,6 +1392,12 @@ public partial class Match : Node3D
     /// <summary>One step of <c>zoom_in</c> (nearer) or <c>zoom_out</c> (farther), held between the limits.</summary>
     private void Zoom(bool zoomIn)
     {
+        if (shoulder.IsOn)
+        {
+            shoulder.Zoom(zoomIn);
+            return;
+        }
+
         var step = zoomIn ? -CameraSettings.ZoomStepMetres : CameraSettings.ZoomStepMetres;
         cameraDistance = CameraRig.Clamp(cameraDistance + step, CameraSettings.MinDistanceMetres, CameraSettings.MaxDistanceMetres);
     }
@@ -1502,7 +1522,7 @@ public partial class Match : Node3D
     }
 
     /// <summary>
-    /// Places the camera by the rig: behind the feet by the heading and the yaw offset, at the pitch and distance, and
+    /// Places the camera by the rig, or over the shoulder when that is chosen (<see cref="ShoulderCamera"/>): behind the feet by the heading and the yaw offset, at the pitch and distance, and
     /// at least <see cref="CameraSettings.GroundClearanceMetres"/> over the drawn ground under it.
     /// </summary>
     private void PlaceCamera()
@@ -1511,6 +1531,8 @@ public partial class Match : Node3D
         var pose = CameraRig.Pose(
             at.X, at.Y, at.Z, headingDegrees, cameraYawOffset, cameraPitch, cameraDistance,
             CameraGroundAt, CameraSettings.GroundClearanceMetres);
+        pose = shoulder.Pose(pose, (side, place) => Shoulder.Pose(
+            at.X, at.Y, at.Z, headingDegrees, cameraYawOffset, cameraPitch, side, place, CameraGroundAt, CameraSettings.GroundClearanceMetres));
         camera.Position = new Vector3((float)pose.X, (float)pose.Y, (float)pose.Z);
         camera.LookAt(new Vector3((float)pose.LookX, (float)pose.LookY, (float)pose.LookZ), Vector3.Up);
     }
@@ -1936,7 +1958,7 @@ public partial class Match : Node3D
 
         handWasDown = handDown;
         var wearDown = Input.IsActionPressed("wear");
-        if (wearDown && !wearWasDown)
+        if (wearDown && !wearWasDown && !padShoulder)
         {
             var (thingId, place) = ThingPick.ForWear([.. carried.Select(c => c.Id)], places);
             connection?.SendReliable(new PlaceThing(thingId, place));

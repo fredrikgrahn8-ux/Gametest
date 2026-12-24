@@ -34,6 +34,13 @@ public partial class Player : Node3D
         GetNode<Label3D>("Id").Text = $"player {playerId}";
     }
 
+    /// <summary>Whether its name is seen over it. So near as the camera over the shoulder is, the own name stands before what one looks at.</summary>
+    internal bool IsNamed
+    {
+        get => GetNode<Label3D>("Id").Visible;
+        set => GetNode<Label3D>("Id").Visible = value;
+    }
+
     /// <summary>The player's number.</summary>
     internal int Number { get; private set; }
 
