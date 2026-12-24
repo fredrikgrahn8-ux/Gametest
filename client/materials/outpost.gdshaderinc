@@ -28,7 +28,7 @@ const vec2 PLATES = vec2(1.55, 2.35);
 const float LAMP_GLOWS = 1.15;
 // How wide a lane of the pad is, and where engines have burned against it: OutpostHappened has the same places, how far, and how much.
 const float LANE = 4.8;
-const vec4 BLASTS[3] = vec4[3](vec4(-15.2, 17.4, 4.4, 0.8), vec4(4.2, 17.4, 4.2, 0.8), vec4(36.0, 7.2, 6.5, 0.95));
+const vec4 BLASTS[3] = vec4[3](vec4(-15.2, 17.4, 4.4, 0.2), vec4(4.2, 17.4, 4.2, 0.2), vec4(36.0, 7.2, 6.5, 0.7));
 
 // OutpostStuff, by its numbers.
 const int CAST = 0, STEEL = 5, ZINC = 6, PAINTED = 7, GLASS = 8, LIT_GLASS = 9, LAMP = 10, CLOTH = 11, BLACK = 12, GRIP = 14,
@@ -119,7 +119,7 @@ vec3 window_light(vec2 where, float number, float own_chance) {
 	float folds = 0.75 + 0.25 * sin(58.0 * where.x + 5.0 * slow.y);
 	float curtain = smoothstep(0.16, 0.2, abs(where.x - 0.36) + 0.05 * slow.x);
 	float falls = 1.15 - 0.55 * where.y;
-	if (own_chance > 0.97) {
+	if (own_chance > 0.985) {
 		// Here there is no curtain: a row of plants stands in all the light there is, each with its leaves in pairs.
 		float bed = where.x / 0.105 + 0.25 * sin(9.0 * where.y + floor(where.x / 0.105) * 2.0);
 		float grown = 0.2 + 0.3 * cell_chance(vec2(floor(bed), 5.0));
@@ -171,9 +171,11 @@ void fragment() {
 	float under_edge = UV2.y;
 
 	vec4 broad = texture(chance, (at.xz + vec2(at.y * 0.7, -at.y * 0.4)) / 9.0) - 0.5;
-	vec4 lump = texture(chance, vec2(dot(at, u), dot(at, v)) / 1.9 + own.y * 7.0) - 0.5;
+	// Where it is on what it lies on. What is round, or has round corners, is asked in its own metres: there U and V turn, and the outpost's own would race past under them.
+	vec2 lain = stuff == PRINTED || (stuff == HULL && own.z > 0.9 && own.y > 0.69 && own.y < 0.84) ? on : vec2(dot(at, u), dot(at, v));
+	vec4 lump = texture(chance, lain / 1.9 + own.y * 7.0) - 0.5;
 #ifdef FINE
-	vec4 fine = texture(chance, vec2(dot(at, v), dot(at, u)) / 0.43 + own.y * 3.0) - 0.5;
+	vec4 fine = texture(chance, lain.yx / 0.43 + own.y * 3.0) - 0.5;
 #else
 	vec4 fine = 0.7 * lump.wxyz;
 #endif
@@ -319,9 +321,9 @@ void fragment() {
 		steel = 0.35;
 	} else if (stuff == GLASS) {
 		look = plain(vec3(0.012, 0.014, 0.015) + 0.02 * ramp(0.0, 0.3, 0.2 - on.y + 0.3 * lump.x), 0.0, 0.07 + 0.1 * ramp(-0.1, 0.4, lump.x));
-		if (own.y > 0.97) {
+		if (own.y > 0.985) {
 			// Water with something green alive in it, thicker here than there.
-			look.tone = vec3(0.045, 0.105, 0.018) * (1.0 + 1.1 * lump.x + 0.8 * broad.y);
+			look.tone = vec3(0.022, 0.044, 0.013) * (1.0 + 1.1 * lump.x + 0.8 * broad.y);
 		}
 	} else if (stuff == LIT_GLASS) {
 		// With its light out one sees a curtain in it, and a room that is not quite dark.
@@ -463,7 +465,7 @@ void fragment() {
 	bool is_glass = stuff == GLASS || stuff == LIT_GLASS || stuff == LAMP || stuff == DISPLAY || stuff == LINING;
 	if (!is_glass) {
 		// Rain has run down from every edge and sill for years, in the same few places.
-		vec2 falls = vec2(dot(at, u) * 1.7, at.y * 0.045 + own.y);
+		vec2 falls = vec2(lain.x * 1.7, at.y * 0.045 + own.y);
 #ifdef FINE
 		float runs = texture(chance, falls).x + 0.5 * texture(chance, falls * vec2(3.1, 1.0)).y - 0.72;
 #else
@@ -472,9 +474,9 @@ void fragment() {
 		float streak = ramp(0.0, 0.3, runs) * upright * exp(-0.42 * under_edge) * reached;
 		look.tone *= 1.0 - (0.5 * stone + 0.28 * steel) * streak;
 		// And under steel that is fixed to a wall it is brown.
-		vec2 bolt = vec2(floor(dot(at, u) / 1.15), floor(at.y / 2.3 + 0.5 * cell_chance(vec2(floor(dot(at, u) / 1.15), 3.0))));
+		vec2 bolt = vec2(floor(lain.x / 1.15), floor(at.y / 2.3 + 0.5 * cell_chance(vec2(floor(lain.x / 1.15), 3.0))));
 		float has = step(0.8, cell_chance(bolt + own.y * 13.0));
-		float aside = (fract(dot(at, u) / 1.15) - 0.25 - 0.5 * cell_chance(bolt.yx)) * 1.15 + 0.05 * lump.y;
+		float aside = (fract(lain.x / 1.15) - 0.25 - 0.5 * cell_chance(bolt.yx)) * 1.15 + 0.05 * lump.y;
 		float drop = 1.0 - fract(at.y / 2.3 + 0.5 * cell_chance(vec2(bolt.x, 3.0)));
 		float run = has * (1.0 - smoothstep(0.0, 0.045, abs(aside))) * smoothstep(0.0, 0.03, drop) * exp(-2.6 * drop) * upright * stone;
 		look.tone = mix(look.tone, vec3(0.16, 0.068, 0.028), 0.6 * run);
@@ -497,7 +499,7 @@ void fragment() {
 		grows = ramp(0.28, 0.62, grows) * reached * (stuff == FLAG || stuff == CLOTH || stuff == GRIP || stuff == BRIGHT || stuff == BLACK || stuff == MARK ? 0.0 : stuff == SLAB ? 0.35 : stuff == HULL ? 0.5 : 1.0) * (1.0 - 0.6 * own.z);
 		if (grows > 0.01) {
 #ifdef FINE
-			vec2 where = abs(n.y) > 0.6 ? at.xz : vec2(dot(at, u), at.y);
+			vec2 where = abs(n.y) > 0.6 ? at.xz : vec2(lain.x, at.y);
 			Look moss = measured(MOSS, where / 1.9, on_right / 1.9, on_down / 1.9, 1.6);
 #else
 			Look moss = plain(vec3(0.085, 0.1, 0.03) * (1.0 + fine.x), 0.0, 0.95);

@@ -269,7 +269,7 @@ public sealed partial class OutpostForm
             s.Box(V(x, -1.1f, 0.06f), V(x + 0.16f, 0.36f, 0.4f), OutpostStuff.Printed, 0.02f);
         }
 
-        OutpostKit.Undressed(s, V(2.12f, 1.86f, 0.09f), V(2.2f, 0.43f, 0.24f));
+        OutpostKit.Undressed(s, V(2.0f, 1.86f, 0.09f), V(2.42f, 0.43f, 0.24f));
     }
 
     /// <summary>The ground floor toward the yard. x goes with the plot's.</summary>

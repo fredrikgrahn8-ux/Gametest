@@ -269,7 +269,7 @@ public sealed partial class OutpostForm
         }
 
         OutpostKit.Pipe(s, [V(-half + 0.4f, DepotTop + 0.42f, 0.02f), V(half - 0.4f, DepotTop + 0.42f, 0.02f)], 0.055f, OutpostStuff.Zinc, 1.6f);
-        OutpostKit.Wing(s, -half - 0.45f, 20, (house.Deep + 0.9f) / 20, WingFrom, WingTo, WingOut, 0.34f, i => i is 6 or 13 ? 0.3f : 0.85f + (0.14f * (float)HighlandStone.Chance(i, 771)));
+        OutpostKit.Wing(s, (-half - 0.45f, 20, (house.Deep + 0.9f) / 20), (WingFrom, WingTo, WingOut), 0.34f, i => i is 6 or 13 ? 0.3f : 0.85f + (0.14f * (float)HighlandStone.Chance(i, 771)));
         var out_ = ((OutpostPlan.Solids.First(o => o.Of == "depot" && o.On.WideCm < 100).On.WestCm / 100f) - house.Corner.X) - house.Wide + 0.25f;
         var under = WingAt(out_) - 0.2f;
         s.Coat = 0.3f;

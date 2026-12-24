@@ -198,8 +198,10 @@ internal sealed partial class OutpostShell
     }
 
     /// <summary>The round corner between a wall and the one that begins where it ends.</summary>
-    public void RoundCorner(Vector3 corner, Vector3 way, Vector3 next, float round, (float Low, float High) goes, OutpostStuff stuff, float chance)
+    public void RoundCorner(Vector3 corner, (Vector3 Way, Vector3 Next) ways, float round, (float Low, float High) goes, OutpostStuff stuff, float start = 0)
     {
+        var (way, next) = ways;
+        var chance = Coat < 0 ? Chance() : Coat;
         var steps = level switch { 0 => 9, 1 => 4, _ => 1 };
         var middle = corner - (way * round) + (next * round);
         var (out_, nextOut) = (Vector3.Cross(way, Vector3.UnitY), Vector3.Cross(next, Vector3.UnitY));
@@ -210,7 +212,7 @@ internal sealed partial class OutpostShell
             var (outward, along_) = ((cos * out_) + (sin * nextOut), (cos * way) + (sin * next));
             foreach (var y in new[] { goes.Low, goes.High })
             {
-                Point(middle + (round * outward) + (Vector3.UnitY * y), outward, along_, new Vector2(round * MathF.PI / 2 * i / steps, y - goes.Low), stuff, chance, goes.High - y);
+                Point(middle + (round * outward) + (Vector3.UnitY * y), outward, along_, new Vector2(start + (round * MathF.PI / 2 * i / steps), y - goes.Low), stuff, chance, goes.High - y);
             }
         }
 

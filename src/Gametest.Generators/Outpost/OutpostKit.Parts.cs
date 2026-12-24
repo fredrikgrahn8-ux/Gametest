@@ -13,7 +13,7 @@ internal static partial class OutpostKit
     {
         shell.Tube([at - new Vector3(0, 0, 0.05f), at + new Vector3(0, -0.05f, far)], 0.05f, OutpostStuff.Steel, 10, true);
         shell.Lathed([at + new Vector3(0, -0.05f, far), at + new Vector3(0, 0, -0.05f)], [0.042f, 0.042f], OutpostStuff.Black, 10, false, true);
-        shell.Box(at + new Vector3(-0.1f, -0.1f, 0), at + new Vector3(0.1f, 0.1f, 0.02f), OutpostStuff.Steel, 0.006f);
+        shell.Box(at + new Vector3(-0.1f, -0.1f, 0), at + new Vector3(0.1f, 0.1f, 0.02f), OutpostStuff.Composite, 0.006f);
     }
 
     /// <summary>A ladder of two rails with its rungs, held to the wall; from so high on there are hoops round whoever climbs.</summary>

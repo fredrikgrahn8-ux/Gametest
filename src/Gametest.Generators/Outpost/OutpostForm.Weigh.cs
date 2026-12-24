@@ -274,7 +274,7 @@ public sealed partial class OutpostForm
         const float low = -1f;
         OutpostHole[] holes = [Seen(doorAt, 0, doorWide, doorHigh), Seen(CounterAt, CounterUp, CounterWide, CounterHigh), Seen(3.1f, 1.45f, 0.8f, 0.6f)];
         var foot = V(BayEast, 0, InfillAt);
-        s.Wall(foot + V(0, low, 0), -Vector3.UnitX, BayEast - BayWest, BayHigh - low, InfillThick, OutpostStuff.Printed, OutpostStuff.Lining, [.. holes.Select(h => h with { Up = h.Up - low })]);
+        s.Wall(foot + V(0, low, 0), -Vector3.UnitX, (BayEast - BayWest, BayHigh - low, InfillThick), (OutpostStuff.Printed, OutpostStuff.Lining), [.. holes.Select(h => h with { Up = h.Up - low })]);
         foreach (var hole in holes)
         {
             s.Hollow(foot + V(-hole.Along, hole.Up, 0), -Vector3.UnitX, -Vector3.UnitZ, new Vector2(hole.Wide, hole.High), hole.Wide > 2 ? 0.3f : 0.22f, InfillThick, OutpostStuff.Printed);

@@ -73,22 +73,28 @@ internal sealed class OutpostHouse
     public void Printed(float holeRound = 0.16f)
     {
         var low = Enum.GetValues<OutpostSide>().Min(LowestAt);
-        var own = shell.Chance(5);
-        foreach (var side in Enum.GetValues<OutpostSide>())
+        // It is all of one stuff, and U goes on round it from side to side: what grows and runs on it knows of no corner.
+        shell.Coat = shell.Chance(5);
+        var gone = 0f;
+        for (var i = 0; i < 4; i++)
         {
+            var side = (OutpostSide)(3 * i % 4);
             var (foot, way, length) = At(side);
             var @out = Vector3.Cross(way, Vector3.UnitY);
             OutpostHole[] open = [.. Of(side)];
-            shell.Wall(foot + (way * round) + (Vector3.UnitY * low), way, length - (2 * round), high - low, 0, OutpostStuff.Printed, OutpostStuff.Printed, [.. open.Select(h => h with { Along = h.Along - round, Up = h.Up - low })], round);
+            shell.Wall(foot + (way * round) + (Vector3.UnitY * low), way, (length - (2 * round), high - low, 0), (OutpostStuff.Printed, OutpostStuff.Printed), [.. open.Select(h => h with { Along = h.Along - round, Up = h.Up - low })], gone);
             foreach (var hole in open)
             {
                 shell.Hollow(foot + (way * hole.Along) + (Vector3.UnitY * hole.Up), way, @out, new Vector2(hole.Wide, hole.High), holeRound, thick, OutpostStuff.Printed);
             }
 
+            gone += length - (2 * round);
             var (next, nextWay, _) = At((OutpostSide)(((int)side + 3) % 4));
-            shell.RoundCorner(next, way, nextWay, round, (low, high), OutpostStuff.Printed, own);
+            shell.RoundCorner(next, (way, nextWay), round, (low, high), OutpostStuff.Printed, gone);
+            gone += round * MathF.PI / 2;
         }
 
+        shell.Coat = -1;
         Footing(0, OutpostSide.South, OutpostSide.East, OutpostSide.North, OutpostSide.West);
     }
 

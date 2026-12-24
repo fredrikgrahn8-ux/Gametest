@@ -79,7 +79,8 @@ internal sealed partial class OutpostShell(int level, Func<double, double, doubl
             var drawnIn = edge * (Vector3.One - Axes[axis]) * (Vector3.One - (2 * share));
             var at = from + (share * size) + drawnIn;
             var normal = Axes[axis] * ((2 * share[axis]) - 1);
-            var u = axis == grain ? (axis + 1) % 3 : grain;
+            // What a machine has laid lies in layers, one on the other, whichever way it is longest.
+            var u = stuff == OutpostStuff.Printed && axis != 1 ? 2 - axis : axis == grain ? (axis + 1) % 3 : grain;
             var v = 3 - axis - u;
             points[i] = Point(at, normal, Axes[u], start + new Vector2(at[u] - from[u], at[v] - from[v]), stuff, own, to.Y - at.Y);
         }
@@ -170,7 +171,8 @@ internal sealed partial class OutpostShell(int level, Func<double, double, doubl
         {
             var (sin, cos) = MathF.SinCos(MathF.Tau * k / sides);
             var outward = (cos * at.Right) + (sin * at.Over);
-            var round = MathF.Tau * is_.Radius * k / sides;
+            // To its back from both sides: so it has no line where it begins and ends.
+            var round = MathF.Tau * is_.Radius * Math.Min(k, sides - k) / sides;
             Point(at.Middle + (is_.Radius * outward), facing * Vector3.Normalize((is_.Goes * outward) - (is_.Grows * at.Next)), isLaid ? Vector3.Cross(at.Next, outward) : Vector3.Normalize((is_.Goes * at.Next) + (is_.Grows * outward)), isLaid ? new Vector2(round, is_.Gone) : new Vector2(is_.Gone, round), of.Stuff, of.Chance, 0.2f);
         }
 
@@ -235,17 +237,16 @@ internal sealed partial class OutpostShell(int level, Func<double, double, doubl
     /// </summary>
     /// <param name="foot">Its left end's foot.</param>
     /// <param name="way">Which way it goes, of length one.</param>
-    /// <param name="length">How long it is.</param>
-    /// <param name="high">How high.</param>
-    /// <param name="thick">How thick; 0 has no inner side.</param>
-    /// <param name="stuff">What its outer side is made of.</param>
-    /// <param name="inner">And its inner.</param>
+    /// <param name="size">How long it is, how high, and how thick; one that is 0 thick has no inner side.</param>
+    /// <param name="of">What its outer side is made of, and its inner.</param>
     /// <param name="holes">The holes, none over another.</param>
     /// <param name="start">Where U is 0 along it.</param>
-    public void Wall(Vector3 foot, Vector3 way, float length, float high, float thick, OutpostStuff stuff, OutpostStuff inner, IReadOnlyList<OutpostHole> holes, float start = 0)
+    public void Wall(Vector3 foot, Vector3 way, (float Long, float High, float Thick) size, (OutpostStuff Outer, OutpostStuff Inner) of, IReadOnlyList<OutpostHole> holes, float start = 0)
     {
+        var (length, high, thick) = size;
+        var (stuff, inner) = of;
         var @out = Vector3.Cross(way, Vector3.UnitY);
-        var own = Chance(3);
+        var own = Coat < 0 ? Chance(3) : Coat;
         float[] cuts = [.. holes.SelectMany(h => new[] { h.Along, h.Along + h.Wide }).Append(0).Append(length).Distinct().Order()];
         for (var i = 0; i + 1 < cuts.Length; i++)
         {
