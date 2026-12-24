@@ -32,16 +32,16 @@ public class GatewayLeavesTests
 
         await world.LeftAsync(last);
 
-        // Opened and closed at once, twice, and time for the question that would then have been asked.
+        // Opened and closed at once, twice, each time while the one before has just left and it has to wait; and then time for the
+        // questions that would have been asked.
         for (var i = 0; i < 2; i++)
         {
             await using (await world.OpenAsync())
             {
             }
-
-            await Task.Delay(TimeSpan.FromMilliseconds(Persons.QuietMs + 500));
         }
 
+        await Task.Delay(TimeSpan.FromMilliseconds(Persons.QuietMs + 500));
         Assert.Equal(1, world.Asked);
         await using (await world.OpenAsync())
         {
