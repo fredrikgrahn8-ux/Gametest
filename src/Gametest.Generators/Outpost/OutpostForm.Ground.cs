@@ -9,6 +9,10 @@ public sealed partial class OutpostForm
     private const float PadSunk = 0.16f;
     private const float PadRounds = 0.5f;
 
+    // Half-way out from its middle a heap on the rim is still so much of its height.
+    private const float LumpHalf = 0.55f;
+    private const float LumpSide = 0.72f;
+
     // How far apart the pad's points are, on each level.
     private static readonly float[] PadCells = [0.4f, 0.8f, 1.6f];
 
@@ -94,12 +98,18 @@ public sealed partial class OutpostForm
                 var within = WithinPad(x, z);
                 const float near = 0.3f;
                 var normal = Vector3.Normalize(V(s.GroundAt(x - near, z) - s.GroundAt(x + near, z), 2 * near, s.GroundAt(x, z - near) - s.GroundAt(x, z + near)));
-                var share = Math.Clamp(within / PadRounds, -1, 1);
-                known = 1 + s.Point(V(x, s.GroundAt(x, z) + (share > 0 ? float.Lerp(-0.02f, PadOver, MathF.Sqrt(share)) : (share * PadSunk) - 0.02f), z), normal, Vector3.UnitX, new Vector2(x, z), OutpostStuff.Slab, 0.5f, 1 - Math.Clamp(within / 1.6f, 0, 1));
+                known = 1 + s.Point(V(x, s.GroundAt(x, z) + PadTop(within), z), normal, Vector3.UnitX, new Vector2(x, z), OutpostStuff.Slab, 0.5f, 1 - Math.Clamp(within / 1.6f, 0, 1));
             }
 
             return known - 1;
         }
+    }
+
+    /// <summary>How far over the ground the pad's top is, so far within its edge.</summary>
+    private static float PadTop(float within)
+    {
+        var share = Math.Clamp(within / PadRounds, -1, 1);
+        return share > 0 ? float.Lerp(-0.02f, PadOver, MathF.Sqrt(share)) : (share * PadSunk) - 0.02f;
     }
 
     /// <summary>What has come in over the pad's rim since it was poured, where no feet go: low heaps of soil, and stones and broken bits of its own edge in them. Without that it ends like something cut out and laid down.</summary>
@@ -123,7 +133,14 @@ public sealed partial class OutpostForm
                 continue;
             }
 
-            Lump(s, on, 0.12f + (0.24f * By(3)), 0.015f + (0.02f * By(4)), true, i);
+            // One that lies all under what was poured is seen by nobody.
+            var (wide, high) = (0.12f + (0.24f * By(3)), 0.015f + (0.02f * By(4)));
+            within = WithinPad(on.X, on.Y);
+            if (high > PadTop(within) || LumpSide * high > PadTop(within - (LumpHalf * wide)))
+            {
+                Lump(s, on, wide, high, true, i);
+            }
+
             for (var k = 0; k < (int)(3.2f * By(4)) && s.IsFine; k++)
             {
                 var beside = on + (0.5f * new Vector2(By(5 + k) - 0.5f, By(8 + k) - 0.5f));
@@ -141,7 +158,7 @@ public sealed partial class OutpostForm
         var (sides, rim) = isSoil ? (9, 0.84f) : (5, 0f);
         var turn = (float)HighlandStone.Chance(number, 7_903);
         var top = s.Point(V(at.X, s.GroundAt(at.X, at.Y) + high, at.Y), Vector3.UnitY, Vector3.UnitX, at, OutpostStuff.Slab, 0.5f, rim);
-        foreach (var (share, up) in new[] { (0.55f, 0.72f), (1f, -0.5f) })
+        foreach (var (share, up) in new[] { (LumpHalf, LumpSide), (1f, -0.5f) })
         {
             for (var k = 0; k < sides; k++)
             {
