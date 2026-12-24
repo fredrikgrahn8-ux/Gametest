@@ -147,6 +147,11 @@ internal sealed class LandLight : IDisposable
             sun.Basis = Basis.LookingAt(-HighlandSky.Giant, Vector3.Up);
             sun.LightColor = GiantColour;
         }
+        else
+        {
+            // The match has just given it its hour's own.
+            sun.LightColor = new Color(hour.Sun.Red * HighlandSky.Star.R, hour.Sun.Green * HighlandSky.Star.G, hour.Sun.Blue * HighlandSky.Star.B);
+        }
 
         if (shownSky is not { } last || Off(dayMs, last.Day) >= SkyEveryMs || Changed(last.Weather, now))
         {
@@ -255,6 +260,10 @@ internal sealed class LandLight : IDisposable
         // In the evening some of it comes up out of the valley by itself, and stays for the night.
         Misty = Math.Max(now.Mist, 0.34f * Math.Clamp((2 * sky.Low) - 1, 0, 1));
         Haze = new Vector3(haze.R, haze.G, haze.B);
+        maps.TellAll("haze", new Vector4(haze.R, haze.G, haze.B, now.FogDensity));
+        maps.TellAll("haze_glows", (hour.SunEnergy * air.FogSunScatter * new Vector3(hour.Sun.Red, hour.Sun.Green * HighlandSky.Star.G, hour.Sun.Blue * HighlandSky.Star.B)));
+        maps.TellAll("to_sun", toSun);
+        maps.TellAll("closed_sky", now.Overcast);
         maps.TellAll("misty", Misty);
         // What the evening brings lies in the sheet alone: spread over the far ground it would shine there like water.
         maps.TellAll("misty_afar", now.Mist);

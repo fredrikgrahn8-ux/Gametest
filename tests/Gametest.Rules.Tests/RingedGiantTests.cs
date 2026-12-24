@@ -11,6 +11,17 @@ public class RingedGiantTests
     private static double Between((float X, float Y, float Z) one, (float X, float Y, float Z) other) =>
         double.RadiansToDegrees(Math.Acos(Math.Clamp((one.X * other.X) + (one.Y * other.Y) + (one.Z * other.Z), -1f, 1f)));
 
+    /// <summary>The giant is behind one who walks out; then the other moon is before him, high enough over the plain.</summary>
+    [Fact]
+    public void OneWhoWalksOutHasTideWorldBeforeHim()
+    {
+        var way = RingedGiant.SisterWay;
+        Assert.Equal(1, Math.Sqrt((way.X * way.X) + (way.Y * way.Y) + (way.Z * way.Z)), 5);
+        var aside = double.RadiansToDegrees(Math.Acos(-((way.X * Home.X) + (way.Z * Home.Z)) / Math.Sqrt(((way.X * way.X) + (way.Z * way.Z)) * ((Home.X * Home.X) + (Home.Z * Home.Z)))));
+        Assert.InRange(aside, 0, 42);
+        Assert.InRange(double.RadiansToDegrees(Math.Asin(way.Y)), 12, 26);
+    }
+
     [Fact]
     public void ItsWayAndItsAxisHaveTheLengthOne()
     {

@@ -5,16 +5,19 @@ shader_type sky;
 
 #include "highland_cloud.gdshaderinc"
 
-uniform vec3 above : source_color = vec3(0.2, 0.36, 0.62);
-uniform vec3 around : source_color = vec3(0.68, 0.76, 0.84);
+uniform vec3 above : source_color = vec3(0.07, 0.32, 0.44);
+uniform vec3 around : source_color = vec3(0.79, 0.84, 0.75);
 uniform vec3 around_low : source_color = vec3(0.86, 0.68, 0.52);
-uniform vec3 above_low : source_color = vec3(0.2, 0.29, 0.46);
+uniform vec3 above_low : source_color = vec3(0.19, 0.29, 0.37);
 // What the ground gives back of what falls on it.
 uniform vec3 ground : source_color = vec3(0.42, 0.38, 0.3);
 // Which way the giant is, how large, and its axis, which the ring goes round: the rules' RingedGiant.
 uniform vec3 giant = vec3(-0.6, 0.4, 0.68);
 uniform float giant_size = 0.2;
 uniform vec3 axis = vec3(0.3, 0.86, 0.4);
+// The way to its other moon that is seen, Tide World, and how large it is.
+uniform vec3 sister = vec3(0.9, 0.3, 0.1);
+uniform float sister_size = 0.0145;
 // The way to the sun and its light: not read from the engine's sun, for all of the sky's light is worked out anew each time that changes, and clouds dim it.
 uniform vec3 to_the_sun = vec3(0.0, 1.0, 0.0);
 uniform vec3 sun_light = vec3(0.0);
@@ -93,6 +96,19 @@ Giant giant_along(vec3 way, vec3 sun) {
 	return seen;
 }
 
+// Tide World: shallow seas under white weather, lit from where we are lit from.
+Giant sister_along(vec3 way, vec3 sun) {
+	float along = dot(way, sister);
+	float inside = along * along - (1.0 - sister_size * sister_size);
+	if (along < 0.0 || inside <= 0.0) {
+		return Giant(vec3(0.0), 0.0);
+	}
+	vec3 out_ = (way * (along - sqrt(inside)) - sister) / sister_size;
+	float weather = textureLod(chance, out_.xy * 0.34 + 0.21 * out_.z, 1.0).x * 0.65 + textureLod(chance, out_.zy * vec2(0.7, 1.5) + 0.3, 1.0).y * 0.35;
+	vec3 tone = mix(vec3(0.12, 0.4, 0.46), vec3(0.95, 0.97, 0.95), smoothstep(0.42, 0.6, weather));
+	return Giant(tone * smoothstep(-0.06, 0.5, dot(out_, sun)) * ramp(0.0, 0.00004, inside), ramp(0.0, 0.00004, inside));
+}
+
 // Stars, each a point of its own in one of many small cells all round, most of them faint: a pixel or two wide, and still, for the air up here is clear.
 vec3 stars_along(vec3 way) {
 	vec3 place = way * 95.0;
@@ -125,11 +141,14 @@ void sky() {
 	colour += light * (0.035 * pow(to_sun, 6.0) + 0.12 * pow(to_sun, 90.0)) * mix(1.0, 0.7, low);
 
 	if (high > 0.0) {
-		// By day the air's own light lies over it, and its dark side is hardly darker than the sky; the darker the sky is the more of it is seen.
+		// By day the air's own light lies over it, and yet it is so large and so near that its dark side stands dark in the sky, as a mountain does in the haze.
 		Giant seen = giant_along(EYEDIR, sun);
+		if (seen.hides <= 0.0 && !AT_CUBEMAP_PASS) {
+			seen = sister_along(EYEDIR, sun);
+		}
 		float clear = mix(0.45, 1.0, smoothstep(-0.02, 0.32, high));
-		colour *= 1.0 - seen.hides * mix(0.24, 0.5, night) * clear;
-		colour += seen.light * mix(vec3(0.62, 0.62, 0.61), vec3(0.6, 0.59, 0.57), max(night, 0.6 * low)) * clear * (1.0 - overcast);
+		colour *= 1.0 - seen.hides * mix(0.64, 0.5, night) * clear;
+		colour += seen.light * mix(vec3(0.7, 0.66, 0.6), vec3(0.6, 0.59, 0.57), max(night, 0.6 * low)) * clear * (1.0 - overcast);
 		if (night > 0.4 && !AT_CUBEMAP_PASS) {
 			colour += stars_along(EYEDIR) * ramp(0.4, 1.0, night) * (1.0 - min(4.0 * seen.hides, 1.0)) * smoothstep(0.02, 0.3, high) * 0.85;
 		}
@@ -139,7 +158,7 @@ void sky() {
 			colour = mix(colour, cloud.rgb, cloud.a);
 		}
 		if (!AT_CUBEMAP_PASS) {
-			colour += light * 12.0 * smoothstep(0.999982, 0.99999, dot(EYEDIR, sun));
+			colour += light * 12.0 * smoothstep(0.999952, 0.999966, dot(EYEDIR, sun));
 		}
 	} else {
 		vec3 falls = light * max(sun.y, 0.0) + mix(top, rim, 0.45) * shines;

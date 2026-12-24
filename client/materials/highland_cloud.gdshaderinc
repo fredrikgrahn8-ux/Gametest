@@ -54,8 +54,8 @@ vec4 cloud_along(vec3 way, float gone_by, vec3 sun, vec3 light) {
 	float veil = texture(chance, bent * vec2(0.03, 0.055) + 0.11).z;
 	float threads = texture(chance, bent * vec2(0.085, 0.26) + 0.3).w;
 	float fine = texture(chance, bent * vec2(0.4, 1.3) + 0.7).x;
-	float thick = ramp(0.0, 0.42, veil * 0.9 + 0.5 * threads + 0.22 * fine - 0.86) * smoothstep(0.03, 0.25, way.y);
-	vec3 white = mix(vec3(0.93, 0.95, 0.98), vec3(1.0, 0.78, 0.6), low * 0.8);
-	white = mix(white, vec3(0.36, 0.42, 0.56), night) * how_bright() + light * 0.12 * pow(max(dot(way, sun), 0.0), 4.0);
-	return vec4(white, 0.7 * thick);
+	float thick = ramp(0.0, 0.42, veil * 0.9 + 0.5 * threads + 0.22 * fine - 0.9) * smoothstep(0.03, 0.25, way.y);
+	vec3 white = mix(vec3(0.93, 0.92, 0.84), vec3(1.0, 0.78, 0.6), low * 0.8);
+	white = mix(white, vec3(0.36, 0.42, 0.56), night) * how_bright() + light * 0.09 * pow(max(dot(way, sun), 0.0), 4.0);
+	return vec4(white, 0.62 * thick);
 }
