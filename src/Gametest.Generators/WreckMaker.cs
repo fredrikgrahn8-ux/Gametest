@@ -8,7 +8,8 @@ internal sealed class WreckMaker
 
     /// <summary>A flat piece that looks this way.</summary>
     /// <param name="moves">How much the wind moves its first and last corner, and the two between them.</param>
-    private void Face(Vec a, Vec b, Vec c, Vec d, Vec outward, (double R, double G, double B) tone, (double Ends, double Middle) moves = default)
+    /// <param name="round">Which way the two points of its first side look, and the two of its last, where it is a side of something round; else all look as it does.</param>
+    private void Face(Vec a, Vec b, Vec c, Vec d, Vec outward, (double R, double G, double B) tone, (double Ends, double Middle) moves = default, (Vec First, Vec Last)? round = null)
     {
         var square = (c - a).Cross(d - b);
         if (square.Dot(square) < 1e-14)
@@ -27,7 +28,8 @@ internal sealed class WreckMaker
         var first = 0;
         foreach (var (p, i) in new[] { a, b, c, d }.Select((p, i) => (p, i)))
         {
-            var at = builder.Vertex((float)p.X, (float)p.Y, (float)p.Z, (float)looks.X, (float)looks.Y, (float)looks.Z);
+            var n = round is not { } sides ? looks : (isTurned ? i is 0 or 3 : i is 0 or 1) ? sides.First : sides.Last;
+            var at = builder.Vertex((float)p.X, (float)p.Y, (float)p.Z, (float)n.X, (float)n.Y, (float)n.Z);
             first = i == 0 ? at : first;
             colours.AddRange([Byte(tone.R), Byte(tone.G), Byte(tone.B), (byte)Math.Round(255 * ((isTurned ? i is 2 or 3 : i is 1 or 2) ? moves.Middle : moves.Ends))]);
         }
@@ -67,14 +69,15 @@ internal sealed class WreckMaker
 
     /// <summary>A straight piece with four sides.</summary>
     /// <param name="moves">How much the wind moves it where it begins and where it ends, 0 to 1.</param>
-    public void Beam(Vec from, Vec to, double wide, (double R, double G, double B) tone, (double From, double To) moves = default)
+    /// <param name="isRound">Whether its points look away from its middle, as a cord's: a shader can draw it broader then.</param>
+    public void Beam(Vec from, Vec to, double wide, (double R, double G, double B) tone, (double From, double To) moves = default, bool isRound = false)
     {
         var way = (to - from).Unit();
         var aside = way.Cross(Math.Abs(way.Y) > 0.9 ? new Vec(1, 0, 0) : new Vec(0, 1, 0)).Unit() * (wide / 2);
         var up = aside.Unit().Cross(way) * (wide / 2);
         foreach (var (n, m) in new[] { (aside, up), (up, aside), (aside * -1, up), (up * -1, aside) })
         {
-            Face(from + n + m, to + n + m, to + n - m, from + n - m, n, tone, moves);
+            Face(from + n + m, to + n + m, to + n - m, from + n - m, n, tone, moves, isRound ? ((n + m).Unit(), (n - m).Unit()) : null);
         }
     }
 

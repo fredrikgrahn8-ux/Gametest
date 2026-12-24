@@ -143,7 +143,7 @@ public static class LandTether
         for (var i = 0; i < parts; i++)
         {
             var (a, b) = (i / (double)parts, (i + 1) / (double)parts);
-            maker.Beam(At(a), At(b), isLong ? 0.07 : 0.12, LandWrecks.Bright(LandWrecks.Frame, 0.6), (Moves(a), Moves(b)));
+            maker.Beam(At(a), At(b), isLong ? 0.07 : 0.12, LandWrecks.Bright(LandWrecks.Frame, 0.6), (Moves(a), Moves(b)), isRound: true);
         }
     }
 }

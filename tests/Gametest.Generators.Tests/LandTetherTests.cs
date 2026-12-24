@@ -24,7 +24,7 @@ public class LandTetherTests
         foreach (var (a, b, c) in Triangles(Built.Line.Mesh).Concat(Triangles(Built.Strands.Mesh)))
         {
             var low = new[] { a, b, c }.MinBy(p => p.Y);
-            if (Math.Max(Math.Abs(low.X), Math.Abs(low.Z)) > 1_999 || low.Y - Math.Max(World.Drawn(low.X, low.Z).Height, 0) >= LandTether.FreeMetres - 8)
+            if (Math.Max(Math.Abs(low.X), Math.Abs(low.Z)) > 1_999 || low.Y - Math.Max(World.Drawn(low.X, low.Z).Height, 0) >= LandTether.FreeMetres)
             {
                 continue;
             }
@@ -56,6 +56,22 @@ public class LandTetherTests
             Assert.True(over > 1 || moved[i] < 12, $"{over} m over the ground it moves {moved[i]}");
         }
     }
+
+    /// <summary>Far off a strand is thinner than a pixel and its shader draws it one pixel broad, and fainter: for that its points have to look away from its middle, and not each side its own way.</summary>
+    [Fact]
+    public void AStrandCanBeDrawnBroader()
+    {
+        var (p, n) = (Built.Strands.Mesh.Positions, Built.Strands.Mesh.Normals);
+        // Each side has four points, and the two that are at the same end of it are as far apart as it is broad.
+        for (var i = 0; i < p.Length; i += 12)
+        {
+            var other = new[] { i + 3, i + 9 }.MinBy(j => Apart(p, i, j));
+            var (broad, broader) = (Apart(p, i, other), Math.Sqrt(Enumerable.Range(0, 3).Sum(k => Math.Pow(p[i + k] + n[i + k] - p[other + k] - n[other + k], 2))));
+            Assert.InRange(broader - broad, 1.35, 1.45);
+        }
+    }
+
+    private static double Apart(float[] p, int i, int j) => Math.Sqrt(Enumerable.Range(0, 3).Sum(k => Math.Pow(p[i + k] - p[j + k], 2)));
 
     [Fact]
     public void ItGoesOverTheWayBetweenTheOutpostAndTheSilo()
