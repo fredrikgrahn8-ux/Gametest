@@ -104,13 +104,13 @@ public class CellEmptyingTests
         Assert.Null(world.Empty(2, First));
         world.Run(3);
 
-        Assert.Equal(new Emptied((byte)EmptiedWhat.Took, 250, 0, 250), Answer(world, 2));
+        Assert.Equal(new Emptied((byte)EmptiedWhat.Took, 250, 0, 250, 0, (byte)EmptiedStays.Room), Answer(world, 2));
         Assert.Equal((750, 250), (world.Ore(LedgerAccount.Player(2)), world.Ore(Inside)));
         Assert.Equal(250, world.ToldTo<BackpackNear>(2).Last().Ore);
         world.Run(60);
         Assert.Equal(First, world.ToldTo<DistressNow>(1).Last().Backpack);
 
-        Assert.Equal(new Emptied((byte)EmptiedWhat.NoRoom, 0, 0, 250), world.Empty(2, First));
+        Assert.Equal(new Emptied((byte)EmptiedWhat.NoRoom, 0, 0, 250, 0, (byte)EmptiedStays.Room), world.Empty(2, First));
         world.Holds();
     }
 
@@ -120,7 +120,7 @@ public class CellEmptyingTests
         var world = OneLies(ore: 250);
         world.Join(2, Beside, 750);
 
-        Assert.Equal(new Emptied((byte)EmptiedWhat.NoRoom, 0, 0, 250, 1), world.Empty(2, First));
+        Assert.Equal(new Emptied((byte)EmptiedWhat.NoRoom, 0, 0, 250, 1, (byte)EmptiedStays.Room), world.Empty(2, First));
 
         world.Run(30);
         Assert.Empty(world.Booked("empty-"));
@@ -242,8 +242,56 @@ public class CellEmptyingTests
         Assert.Null(world.Empty(1, First));
         world.Run(3);
 
-        Assert.Equal(new Emptied((byte)EmptiedWhat.Took, 100, 1, 0, 1), Answer(world, 1));
+        Assert.Equal(new Emptied((byte)EmptiedWhat.Took, 100, 1, 0, 1, (byte)EmptiedStays.Along), Answer(world, 1));
         Assert.Equal([Row(1, 3)], world.Owned(Inside));
+        Assert.Equal(LedgerAccount.Ground, world.Holder(First));
+        Assert.Equal(new Emptied((byte)EmptiedWhat.EnoughAlong, 0, 0, 0, 1, (byte)EmptiedStays.Along), world.Empty(1, First));
+        world.Holds();
+    }
+
+    // Both at once: the ore for want of room, and its own things for the limit.
+    [Fact]
+    public void OneIsToldBothReasonsWhenBothStopIt()
+    {
+        var world = OneLies(rows: [2], ore: 300);
+        foreach (var row in new[] { 1, 3 })
+        {
+            Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(Gametest.Rules.Ledger.OutpostBookings.TakeFromLocker(Locker.StockOf(1)[row - 1].Id, 1, 2))));
+        }
+
+        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(Gametest.Rules.Ledger.ThingBookings.TakeOre(1, 400))));
+        var last = world.Close(1);
+        world.Open(1, last with { Place = Beside });
+        world.Run(25);
+        var stock = Locker.StockOf(1);
+        var room = Backpack.RoomForOre([CrateMeasures.Of(stock[0].Recipe), CrateMeasures.Of(stock[2].Recipe)], 400);
+        Assert.InRange(room, 1, 299);
+
+        Assert.Null(world.Empty(1, First));
+        world.Run(3);
+
+        var both = (byte)(EmptiedStays.Room | EmptiedStays.Along);
+        Assert.Equal(new Emptied((byte)EmptiedWhat.Took, room, 0, 300 - room, 1, both), Answer(world, 1));
+        Assert.Equal(new Emptied((byte)EmptiedWhat.NoRoom, 0, 0, 300 - room, 1, both), world.Empty(1, First));
+    }
+
+    // A tool on its way out of the hand is in the hand still, but its weight will be in the backpack.
+    [Fact]
+    public void AToolOnItsWayIntoTheBackpackCountsAsInIt()
+    {
+        var world = OneLies(rows: []);
+        world.Join(2, Beside, 250, [2]);
+        var torch = Locker.StockOf(2)[1].Id;
+        Assert.Equal(ThingRefusal.None, world.Cell(2).TryPlace(2, torch, (byte)GearPlace.Tool, world.Turn));
+        world.Run(40);
+        Assert.Equal(GearPlace.Tool, world.Cell(2).PlaceOf(2, torch));
+        Assert.Equal(ThingRefusal.None, world.Cell(2).TryPlace(2, torch, 0, world.Turn));
+
+        Assert.Null(world.Empty(2, First));
+        world.Run(60);
+
+        Assert.Equal(GearPlace.None, world.Cell(2).PlaceOf(2, torch));
+        Assert.InRange(world.Cell(2).CarriedG(2), Backpack.MaxWeightG - 100, Backpack.MaxWeightG);
         world.Holds();
     }
 

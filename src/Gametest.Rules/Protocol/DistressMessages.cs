@@ -67,13 +67,15 @@ public sealed record BackpackNear(
 /// <param name="Things">How many things came over.</param>
 /// <param name="OreLeft">The ore that still lies in it.</param>
 /// <param name="ThingsLeft">How many things still lie in it.</param>
+/// <param name="Stays">Why something still lies in it, an <see cref="EmptiedStays"/> as a byte; 0 when nothing does.</param>
 [MessagePackObject]
 public sealed record Emptied(
     [property: Key(0)] byte What,
     [property: Key(1)] int Ore = 0,
     [property: Key(2)] int Things = 0,
     [property: Key(3)] int OreLeft = 0,
-    [property: Key(4)] int ThingsLeft = 0) : IMessage;
+    [property: Key(4)] int ThingsLeft = 0,
+    [property: Key(5)] byte Stays = 0) : IMessage;
 
 /// <summary>What an <see cref="Emptied"/> tells. The values are fixed.</summary>
 public enum EmptiedWhat : byte
@@ -87,9 +89,26 @@ public enum EmptiedWhat : byte
     /// <summary>Something of the player's, or of that backpack, is on its way to the ledger: nothing was done.</summary>
     OneAtATime = 3,
 
-    /// <summary>The player has no room for any of it.</summary>
+    /// <summary>Nothing came over, and room is what was wanting, for some of it or for all.</summary>
     NoRoom = 4,
 
     /// <summary>Another was there first, or the ledger said no: nothing came over.</summary>
     SomebodyWasFirst = 5,
+
+    /// <summary>Nothing came over, and only for one reason: enough goes with the player already (<c>Locker.MostAlong</c>).</summary>
+    EnoughAlong = 6,
+}
+
+/// <summary>Why something stays in a backpack that was emptied, one reason or both. The values are fixed.</summary>
+[Flags]
+public enum EmptiedStays : byte
+{
+    /// <summary>Nothing stays, or it is not said why.</summary>
+    None = 0,
+
+    /// <summary>There is no room for it.</summary>
+    Room = 1,
+
+    /// <summary>Enough goes with the player already.</summary>
+    Along = 2,
 }

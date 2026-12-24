@@ -111,6 +111,18 @@ public class DistressFactsTests
         Assert.Equal("", Line(After(Lies), 0, -900, 81_000));
     }
 
+    // Two of one's own things and not room: one who looks for weight to put down looks in vain.
+    [Fact]
+    public void WhatStaysForTheLimitOfTwoIsSaidToDoSo()
+    {
+        var (along, both) = ((byte)EmptiedStays.Along, (byte)(EmptiedStays.Along | EmptiedStays.Room));
+        Assert.Equal("Only two things go with you: 1 thing stays here", Line(After(new Emptied((byte)EmptiedWhat.EnoughAlong, 0, 0, 0, 1, along))));
+        Assert.Equal("Only two things go with you: 2 things stay here", Line(After(new Emptied((byte)EmptiedWhat.EnoughAlong, 0, 0, 0, 2, along))));
+        Assert.Equal("You have no room, and only two things go with you: 250 ore and 2 things left", Line(After(new Emptied((byte)EmptiedWhat.NoRoom, 0, 0, 250, 2, both))));
+        Assert.Equal("You took 100 ore; 2 things left: only two things go with you", Line(After(new Emptied((byte)EmptiedWhat.Took, 100, 0, 0, 2, along))));
+        Assert.Equal("You took 100 ore; 250 ore left", Line(After(new Emptied((byte)EmptiedWhat.Took, 100, 0, 250, 0, (byte)EmptiedStays.Room))));
+    }
+
     [Fact]
     public void AtABackpackTheLineSaysWhatIsInItAndWhatCameOfThePress()
     {
@@ -120,7 +132,7 @@ public class DistressFactsTests
         Assert.Equal("Your backpack: 810 m to the south", Line(After(Lies, new BackpackNear(7, 1, 0, [thing]), new BackpackNear(0, 0, 0, []))));
         Assert.Equal("You took 250 ore; 250 ore and 1 thing left", Line(After(new Emptied((byte)EmptiedWhat.Took, 250, 0, 250, 1))));
         Assert.Equal("You took 500 ore and 1 thing; the backpack is empty", Line(After(new Emptied((byte)EmptiedWhat.Took, 500, 1))));
-        Assert.Equal("You have no room for it: 500 ore left", Line(After(new Emptied((byte)EmptiedWhat.NoRoom, 0, 0, 500))));
+        Assert.Equal("You have no room for it: 500 ore left", Line(After(new Emptied((byte)EmptiedWhat.NoRoom, 0, 0, 500, 0, (byte)EmptiedStays.Room))));
         Assert.Equal("Somebody else was at it first", Line(After(new Emptied((byte)EmptiedWhat.SomebodyWasFirst))));
         Assert.Equal("", Line(After(new Emptied((byte)EmptiedWhat.SomebodyWasFirst)), DistressFacts.NewsMs));
     }

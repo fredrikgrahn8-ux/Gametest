@@ -21,7 +21,7 @@ public sealed partial class Cell
     /// fits (<see cref="Backpack"/>) and that may go along (<see cref="Locker.MostAlong"/>), and then as much of the ore as there is
     /// room for. Returns the booking to send, on its way until <see cref="SettleDistress"/>, or what to tell instead, in this
     /// order: no such backpack within <see cref="PickUpReachCm"/>; something of the member's or of the backpack's on its way;
-    /// no room for any of it. Nothing for a player that is not a member, one that is down, and a world without the signal.
+    /// no room for any of it, or enough along already (<see cref="EmptiedStays"/>). Nothing for a player that is not a member, one that is down, and a world without the signal.
     /// </summary>
     /// <param name="playerId">The player.</param>
     /// <param name="backpack">The backpack, by its thing's id.</param>
@@ -45,14 +45,15 @@ public sealed partial class Cell
             return (null, new((byte)EmptiedWhat.OneAtATime));
         }
 
-        var (things, ore) = WhatFits(playerId, member, lying);
+        var (things, ore, stays) = WhatFits(playerId, member, lying);
         if (things.Count == 0 && ore == 0)
         {
-            return (null, new((byte)EmptiedWhat.NoRoom, OreLeft: lying.Ore, ThingsLeft: lying.Things.Count));
+            var what = stays == EmptiedStays.Along ? EmptiedWhat.EnoughAlong : EmptiedWhat.NoRoom;
+            return (null, new((byte)what, OreLeft: lying.Ore, ThingsLeft: lying.Things.Count, Stays: (byte)stays));
         }
 
         var booking = BackpackBookings.Take(backpack, lying.Ore, lying.Things, playerId, ore, things, by, turn);
-        emptyings[booking.Key] = new(playerId, backpack, ore, things);
+        emptyings[booking.Key] = new(playerId, backpack, ore, things, stays);
         return (booking, null);
     }
 
@@ -67,18 +68,26 @@ public sealed partial class Cell
 
     private static bool ReachesBackpack(Member member, LyingBackpack lying) => DistanceCm(member.State, lying.XCm, lying.ZCm) <= PickUpReachCm;
 
-    // What a member with nothing on its way takes out of a backpack.
-    private (IReadOnlyList<int> Things, int Ore) WhatFits(int playerId, Member member, LyingBackpack lying)
+    // What a member with nothing on its way takes out of a backpack, and why the rest stays.
+    private (IReadOnlyList<int> Things, int Ore, EmptiedStays Stays) WhatFits(int playerId, Member member, LyingBackpack lying)
     {
-        List<CrateMeasures> packed = [.. member.Carried.Where(id => PlaceIn(member.Gear, id) == GearPlace.None && recipes.ContainsKey(id)).Select(id => CrateMeasures.Of(recipes[id]))];
+        List<CrateMeasures> packed = [.. InBackpack(member).Where(recipes.ContainsKey).Select(id => CrateMeasures.Of(recipes[id]))];
         var along = member.Carried.Count(id => CountsAlong(playerId, member, id));
         List<int> things = [];
+        var stays = EmptiedStays.None;
         foreach (var id in lying.Things.Where(Knows))
         {
             var measures = CrateMeasures.Of(recipes[id]);
             var counts = CountsAlong(playerId, member, id);
-            if ((counts && along >= Locker.MostAlong) || Backpack.Fits(packed, measures, member.Ore) != BackpackFit.Fits)
+            if (counts && along >= Locker.MostAlong)
             {
+                stays |= EmptiedStays.Along;
+                continue;
+            }
+
+            if (Backpack.Fits(packed, measures, member.Ore) != BackpackFit.Fits)
+            {
+                stays |= EmptiedStays.Room;
                 continue;
             }
 
@@ -87,7 +96,8 @@ public sealed partial class Cell
             along += counts ? 1 : 0;
         }
 
-        return (things, Math.Min(lying.Ore, Backpack.RoomForOre(packed, member.Ore)));
+        var ore = Math.Min(lying.Ore, Backpack.RoomForOre(packed, member.Ore));
+        return (things, ore, ore < lying.Ore ? stays | EmptiedStays.Room : stays);
     }
 
     // Whether a thing is one of the few that go along with a player (Cell.Along.cs).
@@ -110,7 +120,7 @@ public sealed partial class Cell
             changedAt[thing] = turn;
         }
 
-        emptied.Add((emptying.PlayerId, new((byte)EmptiedWhat.Took, emptying.Ore, emptying.Things.Count, left?.Ore ?? 0, left?.Things.Count ?? 0)));
+        emptied.Add((emptying.PlayerId, new((byte)EmptiedWhat.Took, emptying.Ore, emptying.Things.Count, left?.Ore ?? 0, left?.Things.Count ?? 0, left is null ? (byte)0 : (byte)emptying.Stays)));
         if (members.TryGetValue(emptying.PlayerId, out var member))
         {
             member.Carried.AddRange(emptying.Things.Except(member.Carried));
@@ -119,6 +129,6 @@ public sealed partial class Cell
         }
     }
 
-    // An emptying on its way: who takes what out of which backpack.
-    private sealed record Emptying(int PlayerId, int Backpack, int Ore, IReadOnlyList<int> Things);
+    // An emptying on its way: who takes what out of which backpack, and why the rest stays.
+    private sealed record Emptying(int PlayerId, int Backpack, int Ore, IReadOnlyList<int> Things, EmptiedStays Stays);
 }

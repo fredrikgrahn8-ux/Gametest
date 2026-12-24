@@ -1994,16 +1994,19 @@ public sealed partial class Cell
             : null;
     }
 
-    // Too heavy or too big when the crate is added to what the player's backpack holds and has on its way to it; null
-    // when it fits. The backpack holds the carried things in no place, the one moving into it (Ruling 6) and the one a
-    // swap takes out of a hand (with the incoming one, still in no place), but not the thing that is to go in (except).
+    // What a backpack holds: the carried things in no place, the one moving into it (Ruling 6) and the one a swap takes out
+    // of a hand (with the incoming one, still in no place).
+    private static IEnumerable<int> InBackpack(Member member) => member.Carried.Where(id =>
+        PlaceIn(member.Gear, id) == GearPlace.None
+        || (member.Gear.Moving is { To: GearPlace.None } into && into.Thing == id)
+        || (member.Gear.Moving is { IsSwap: true } swap && swap.Out == id));
+
+    // Too heavy or too big when the crate is added to what the player's backpack holds (InBackpack) and has on its way to
+    // it, but not the thing that is to go in (except); null when it fits.
     private ThingRefusal? FitFor(int playerId, CrateRecipe recipe, int except = 0)
     {
         var incoming = pending.Where(p => p.Value.Gains && p.Value.Receiver == playerId).Select(p => p.Key);
-        var inBackpack = members.TryGetValue(playerId, out var member)
-            ? member.Carried.Where(id => PlaceIn(member.Gear, id) == GearPlace.None || member.Gear.Moving is { To: GearPlace.None } m && m.Thing == id
-                || member.Gear.Moving is { IsSwap: true } swap && swap.Out == id)
-            : [];
+        var inBackpack = members.TryGetValue(playerId, out var member) ? InBackpack(member) : [];
         CrateMeasures[] carried = [.. inBackpack.Concat(incoming).Distinct().Where(id => id != except && recipes.ContainsKey(id)).Select(id => CrateMeasures.Of(recipes[id]))];
         return Backpack.Fits(carried, CrateMeasures.Of(recipe), OreOf(playerId)) switch
         {

@@ -10,6 +10,8 @@ public static class DistressText
     /// <summary>Nearer to one's own backpack than this the way there is not shown any more, in metres: it is seen.</summary>
     public const int ThereMetres = 5;
 
+    private const string OnlyTwo = "only two things go with you";
+
     /// <summary>The line to show now; empty when there is nothing to say.</summary>
     /// <param name="facts">What the client knows.</param>
     /// <param name="xCm">East position of the feet in centimetres.</param>
@@ -36,13 +38,17 @@ public static class DistressText
 
     private static string What(Emptied told) => (EmptiedWhat)told.What switch
     {
-        EmptiedWhat.Took when told.OreLeft + told.ThingsLeft > 0 => Said($"You took {What(told.Ore, told.Things)}; {What(told.OreLeft, told.ThingsLeft)} left"),
+        EmptiedWhat.Took when told.OreLeft + told.ThingsLeft > 0 => Said($"You took {What(told.Ore, told.Things)}; {What(told.OreLeft, told.ThingsLeft)} left{(IsForTheLimit(told) ? $": {OnlyTwo}" : "")}"),
         EmptiedWhat.Took => Said($"You took {What(told.Ore, told.Things)}; the backpack is empty"),
+        EmptiedWhat.EnoughAlong => Said($"O{OnlyTwo[1..]}: {What(told.OreLeft, told.ThingsLeft)} {(told.ThingsLeft == 1 ? "stays" : "stay")} here"),
+        EmptiedWhat.NoRoom when IsForTheLimit(told) => Said($"You have no room, and {OnlyTwo}: {What(told.OreLeft, told.ThingsLeft)} left"),
         EmptiedWhat.NoRoom => Said($"You have no room for it: {What(told.OreLeft, told.ThingsLeft)} left"),
         EmptiedWhat.OneAtATime => "One at a time: wait",
         EmptiedWhat.SomebodyWasFirst => "Somebody else was at it first",
         _ => "There is no backpack within reach",
     };
+
+    private static bool IsForTheLimit(Emptied told) => ((EmptiedStays)told.Stays).HasFlag(EmptiedStays.Along);
 
     private static string What(int ore, int things)
     {
