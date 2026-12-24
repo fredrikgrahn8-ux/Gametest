@@ -43,20 +43,28 @@ void vertex() {
 		float on = UV.y * 0.5 + 0.5;
 		spread = vec2(UV.x, 1.0) * mix(0.08, UV2.y, on);
 		at += way * on * UV2.x + aside * spread.x;
-		seen = mist * (1.0 - 0.75 * abs(before)) * (1.0 - smoothstep(40.0, 90.0, away)) * step(0.001, lit);
+		// A flood lights so much more air that its cone has to be stronger to be seen at all.
+		seen = mist * (1.0 - 0.75 * abs(before)) * (1.0 - smoothstep(40.0, 90.0, away)) * step(0.001, lit) * (UV2.x > 10.0 ? 1.8 : 1.0);
 		VERTEX = seen > 0.001 ? at : vec3(0.0);
 	} else {
 		float least = UV2.y * pixel;
 		far_ = sort > DOME - 0.5 ? 0.0 : smoothstep(0.5, 1.7, least / UV2.x);
 		// From where one comes home a lamp is less than a pixel, and what the eye makes of it is more than that.
 		least *= 1.0 + 0.7 * far_;
-		float size = max(UV2.x * (0.35 + 1.1 * mist), least);
+		bool is_beacon = sort > BEACON - 0.5 && sort < DOME - 0.5;
+		float size = max(UV2.x * (0.35 + (is_beacon ? 0.45 : 1.1) * mist), least);
 		// Near by one sees nothing of a lamp from over its housing; far off there is always something that it lights.
 		seen = sort > BEACON - 0.5 ? 1.0 : sort > 0.5 && sort < 1.5 ? 0.1 + 1.3 * pow(max(before, 0.0), 5.0) : mix(smoothstep(-0.1, 0.4, before), smoothstep(-0.7, 0.3, before), far_);
 		if (sort > DOME - 0.5) {
 			// Over the roofs one sees from afar that somebody is at home: the air itself is lit.
 			seen = smoothstep(70.0, 220.0, away) * (0.6 + 0.6 * misty);
-		} else if (sort < BEACON - 0.5) {
+		} else if (is_beacon) {
+			// It is seen from everywhere; but close to it one sees its lit face, and hardly more.
+			seen = mix(0.5, 1.0, far_);
+		} else if (sort > 0.5 && sort < 1.5) {
+			// What rain shows of a flood is its cone.
+			seen *= far_;
+		} else {
 			seen *= max(mist, far_);
 		}
 		seen *= exp(-away * (0.0004 + 0.0022 * misty)) * mix(1.0, 0.8, far_) * mix(1.0, among_others, smoothstep(100.0, 450.0, away));
