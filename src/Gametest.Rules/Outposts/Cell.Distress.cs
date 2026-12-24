@@ -101,7 +101,8 @@ public sealed partial class Cell
     /// The ledger's answer to a fall or an emptying (<see cref="TryEmpty"/>). Booked, or a Duplicate of a
     /// <paramref name="resent"/> key, puts the backpack where the player fell and wakes the player, if it is here; or what was
     /// taken out on the player who took it. Anything else moves nothing: the ledger's next answer to what each holds says what
-    /// there is to book.
+    /// there is to book. Two known limits are in the design: a Duplicate may be of another booking that made the same backpack,
+    /// and a booking that a full outbox dropped is never answered.
     /// </summary>
     /// <param name="key">The booking's key.</param>
     /// <param name="outcome">The ledger's answer.</param>

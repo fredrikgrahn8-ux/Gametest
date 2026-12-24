@@ -15,7 +15,8 @@ woke hurt would stay hurt. No fee yet: one with no cells could not pay, and woul
 those in your hands too, each pack with its charge. With you come the suit, the carbine (it is no thing in the ledger yet),
 your bank account, your locker and an order you have taken.
 
-- **Whoever stands at it may empty it with E,** friend or not: as much as they can carry goes over, the rest stays.
+- **Whoever stands at it may empty it with E,** friend or not: as much as they can carry goes over, the rest stays. The limit of
+  two of one's own things along holds here too: who took two tools for the way back gets the ore but not the tools, and reads why.
 - **It lies until it is empty.** Only you are shown the way back: how far, and in which direction.
 - **Nothing is made or lost.** Each player has one backpack in the ledger from the starting kit. Falling is one booking, all
   or nothing, and you wake only when it is booked; if the ledger is silent you lie there and it is asked again.
@@ -40,8 +41,9 @@ your bank account, your locker and an order you have taken.
 **What others learn.** Whoever sees you lying sees that you have called, and then the backpack. The comrade who walks with you
 (T) reads that you are down, that you have called and that you have woken, never where. All others: nothing.
 
-**On the screen**, one line at a time: `You are down. Hold E: call for help` · `Help is on its way: 14 s` · `You woke in the
-outpost. Your backpack lies where you fell` · `Your backpack: 790 m to the north-east` · at it, `E: take what you can carry`.
+**On the screen**, one line at a time: `You are down. Hold E: call for help. Awake in 170 s` · while it is held `Keep holding E:
+calling for help, 1 s` · `Help is on its way: 14 s` · `You woke in the outpost. Your backpack lies where you fell` · `Your backpack:
+790 m to the north-east` · at it, `E: take what you can carry` · `Only two things go with you: 1 thing stays here`.
 
 **To play** (about 6 minutes, both windows at the silo with ore)
 
@@ -84,11 +86,21 @@ waking; emptying; the screen; a bot that falls. The risk is in waking: the silo 
 - The backpack is seen when its owner wakes, not when it falls: until then it still wears it.
 - One who has closed the window is in no cell server, so nothing is booked meanwhile. The call counts from the closing, and one who
   comes back after the 20 s lies there a moment and wakes: the booking is made then.
-- Known limit, as before the signal: a window whose goodbye does not reach the gateway (the client was killed, or the message was
-  lost) stands in the world for 5 s more. Whoever comes back at once is let in after about 3 s, where it was.
 - Of several backpacks the ledger knows which was left last, also after a server's fall; a clock would not.
 - Whoever sees one lying reads `is down, and has called for help` over it, and nothing before the call that was not there before.
 - One who walks a comrade along (T) and falls no longer asks it along once it has woken, or the comrade would walk after it.
+
+- A call may be lost with the cell server it was sent to. A new hold of E sends it again; the server counts the first it gets.
+
+**Known limits, not mended**
+
+- A window whose goodbye does not reach the gateway (the client was killed, or the message was lost) stands in the world for 5 s
+  more, as before the signal. Whoever comes back at once is let in after about 3 s, where it was.
+- With 10 000 bookings waiting for a ledger that has been silent very long, the next are dropped, as deals are. One whose fall was
+  among them lies there until its cell server is replaced.
+- The ledger says `Duplicate` both of a booking it has and of a backpack that another booking made first. Said of a fall that was
+  sent twice it is taken for the former. If it was the latter, one wakes in the outpost with its goods still on it: nothing is made
+  or lost. It needs an answer slower than a second and a first fall before the ledger has booked the player's first backpack.
 
 **By the evening of 26 December 2026?** Not into the build that works. A line in the world's file (`"distress": true`) turns it on,
 and without it all is as today. If it is not reviewed and played through with two clients by noon on the 26th*, the evening runs
