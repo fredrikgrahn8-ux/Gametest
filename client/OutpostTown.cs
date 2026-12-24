@@ -12,6 +12,7 @@ internal sealed class OutpostTown : IDisposable
 {
     private const string PlainShader = "res://materials/outpost.gdshader";
     private const string FineShader = "res://materials/outpost_fine.gdshader";
+    private const string SharedShader = "res://materials/outpost.gdshaderinc";
     private const string ColoursPath = "res://outpost/surfaces_colour_height.webp";
     private const string FormsPath = "res://outpost/surfaces_normal_rough_ao.webp";
 
@@ -30,7 +31,7 @@ internal sealed class OutpostTown : IDisposable
     private readonly ShaderMaterial surface = new();
     private readonly ShaderMaterial farther = new();
     private readonly Queue<Action> steps = new();
-    private readonly HashSet<string> coming = [];
+    private readonly Queue<string> coming;
     private readonly List<Resource> read = [];
     private readonly bool hasRain;
     private Shader? plain;
@@ -51,14 +52,9 @@ internal sealed class OutpostTown : IDisposable
     public OutpostTown(Node parent, OutpostWork work, HighlandField field, bool isGradual = false, bool hasRain = true)
     {
         this.hasRain = hasRain;
-        // The files are read beside the frames, and are there when the forms are.
-        string[] files = [PlainShader, FineShader, ColoursPath, FormsPath, OutpostLights.GlowShader, .. OutpostAir.Shaders(hasRain)];
-        foreach (var file in files)
-        {
-            ResourceLoader.LoadThreadedRequest(file);
-            coming.Add(file);
-        }
-
+        // The files are read beside the frames, one after the other, and are there when the forms are. What two shaders share comes before them: the engine loses count of an asking that is made in the middle of another.
+        coming = new([SharedShader, PlainShader, FineShader, ColoursPath, FormsPath, OutpostLights.GlowShader, .. OutpostAir.Shaders(hasRain)]);
+        ResourceLoader.LoadThreadedRequest(coming.Peek());
         foreach (var piece in work.Ready)
         {
             Add(piece);
@@ -66,11 +62,7 @@ internal sealed class OutpostTown : IDisposable
 
         steps.Enqueue(() => chance = ChanceOf(field));
         AddAround(work.Sky);
-        foreach (var file in files)
-        {
-            steps.Enqueue(() => Await(file));
-        }
-
+        steps.Enqueue(Await);
         steps.Enqueue(() => plain = WornSurfaces.ShaderAt(PlainShader));
         steps.Enqueue(() => fine = WornSurfaces.ShaderAt(FineShader));
         steps.Enqueue(Dress);
@@ -96,6 +88,7 @@ internal sealed class OutpostTown : IDisposable
     /// <summary>Takes one more step of what is left, none of them long; false when all is there.</summary>
     public bool AddNext()
     {
+        ReadOn();
         if (steps.TryDequeue(out var next))
         {
             next();
@@ -150,9 +143,9 @@ internal sealed class OutpostTown : IDisposable
     {
         // It may be only half built: what was never begun is not there to be given up.
         steps.Clear();
-        foreach (var file in coming.Where(f => ResourceLoader.LoadThreadedGetStatus(f) == ResourceLoader.ThreadLoadStatus.Loaded).ToArray())
+        if (coming.TryPeek(out var file))
         {
-            Take(file);
+            ResourceLoader.LoadThreadedGet(file)?.Dispose();
         }
 
         read.Clear();
@@ -184,32 +177,41 @@ internal sealed class OutpostTown : IDisposable
         GiveAround(farther);
     }
 
-    /// <summary>Waits for a file that is being read, at the end of what else there is to do; and when there is nothing else, for so short a while that the frame does not feel it.</summary>
-    private void Await(string file)
+    /// <summary>Takes the file that has been read, if one has, and asks for the next. It is held on to, so that whoever asks for it by its name has it at once; what went wrong with it is told there.</summary>
+    private void ReadOn()
     {
-        if (ResourceLoader.LoadThreadedGetStatus(file) != ResourceLoader.ThreadLoadStatus.InProgress)
+        if (!coming.TryPeek(out var file) || ResourceLoader.LoadThreadedGetStatus(file) == ResourceLoader.ThreadLoadStatus.InProgress)
         {
-            Take(file);
+            return;
+        }
+
+        coming.Dequeue();
+        if (ResourceLoader.LoadThreadedGet(file) is { } found)
+        {
+            read.Add(found);
+        }
+
+        if (coming.TryPeek(out var next))
+        {
+            ResourceLoader.LoadThreadedRequest(next);
+        }
+    }
+
+    /// <summary>The step that waits until all files have been read, for so short a while at a time that the frame does not feel it. All that comes after it needs them.</summary>
+    private void Await()
+    {
+        if (coming.Count == 0)
+        {
             return;
         }
 
         OS.DelayMsec(1);
         Action[] others = [.. steps];
         steps.Clear();
-        steps.Enqueue(() => Await(file));
+        steps.Enqueue(Await);
         foreach (var other in others)
         {
             steps.Enqueue(other);
-        }
-    }
-
-    /// <summary>Holds on to a file that has been read, so that whoever asks for it by its name has it at once; what went wrong with it is told there.</summary>
-    private void Take(string file)
-    {
-        coming.Remove(file);
-        if (ResourceLoader.LoadThreadedGet(file) is { } found)
-        {
-            read.Add(found);
         }
     }
 
