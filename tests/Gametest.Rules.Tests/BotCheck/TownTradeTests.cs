@@ -1,7 +1,9 @@
 using Gametest.Logic;
+using Gametest.Logic.Ledger;
 using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 using Gametest.Rules.BotCheck;
+using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Tests.Outposts;
 
@@ -44,7 +46,36 @@ public class TownTradeTests
         var asks = AsksOf(new TownTrade(OutpostPlace.Bank));
 
         Assert.Equal([new AtBank((byte)BankAsk.Deposit), new AtBank((byte)BankAsk.Pack)], asks.Select(a => a.Ask));
-        Assert.Equal([4, 8], asks.Select(a => (int)Math.Round(a.At)));
+        Assert.Equal([4, 13], asks.Select(a => (int)Math.Round(a.At)));
+    }
+
+    // The ledger trial runs beside: a bot welcomed at any turn of its round has a whole pack to take out when it asks, and the
+    // cell server, whose word from the ledger may be an asking and a second old, knows it.
+    [Fact]
+    public void WheneverItIsWelcomedThereIsAWholePackToTakeOut()
+    {
+        int[] bots = [.. Enumerable.Range(1, 6)];
+        const uint turns = 1000 / TurnClock.TurnMilliseconds;
+        var (deposit, pack) = ((uint)TownTrade.From.TotalSeconds * turns, (uint)TownTrade.PackAt.TotalSeconds * turns);
+        var known = pack - Cell.ThingsAskEveryTurns - turns;
+        for (var start = 600u; start < 1_200; start++)
+        {
+            var book = new LedgerBook();
+            foreach (var turn in Enumerable.Range(0, (int)pack + 1).Select(t => start + (uint)t))
+            {
+                foreach (var booking in TrialBookings.At(turn, 1, 10, bots))
+                {
+                    book.Book(OutpostWorld.ToTransfer(booking));
+                }
+
+                foreach (var bot in turn == start + deposit ? bots : [])
+                {
+                    book.Book(new Transfer($"handed-in-{bot}", ThingBookings.WorldCharged, LedgerAccount.Player(bot), 1_000, "a pack"));
+                }
+
+                Assert.True(turn < start + known || bots.All(b => book.BalanceOf(LedgerAccount.Player(b)) >= 1_000), $"welcomed at {start}, at {turn}");
+            }
+        }
     }
 
     [Theory]
