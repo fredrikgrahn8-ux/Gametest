@@ -29,9 +29,9 @@ public class OutpostSightTests
     public void AtTheEdgeOfAWallTheWallIsStillInTheWay() => Assert.Equal(0.5f, OutpostSight.Of([Plate(-5, 0.1f, 3, 0, 3)]).Free(new Vector3(0, 1.5f, 0), new Vector3(0, 1.5f, 6)), 3);
 
     [Theory]
-    [InlineData(29, -15.2f, 29, -20)]
+    [InlineData(-13.4f, -19.8f, -9, -18)]
     [InlineData(-4.7f, 13.8f, -4.7f, 9)]
-    public void AtTheBoardAndTheCounterTheRoofIsInTheWayOfACameraThatLooksDown(float x, float z, float backX, float backZ)
+    public void AtTheLockersAndTheCounterTheRoofIsInTheWayOfACameraThatLooksDown(float x, float z, float backX, float backZ)
     {
         var head = new Vector3(x, (float)OutpostSlope.Height(x, z) + 1.5f, z);
         var back = Vector3.Normalize(new Vector3(backX - x, 0, backZ - z));

@@ -32,7 +32,7 @@ void vertex() {
 void fragment() {
 	float r = length(UV);
 	vec4 lumps = texture(chance, own * 0.16 + age * 0.05);
-	float body = smoothstep(1.0, 0.15, r + 0.7 * (lumps.x - 0.5) + 0.35 * (lumps.y - 0.5));
+	float body = (1.0 - smoothstep(0.15, 1.0, r + 0.7 * (lumps.x - 0.5) + 0.35 * (lumps.y - 0.5)));
 	ALBEDO = tone * (0.86 + 0.3 * lumps.z);
 	ALPHA = clamp(body * thick * 0.5, 0.0, 1.0);
 }

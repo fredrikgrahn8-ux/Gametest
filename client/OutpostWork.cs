@@ -8,12 +8,9 @@ namespace Gametest.Client;
 /// <param name="Levels">Its form in each level of detail, the finest first.</param>
 /// <param name="Ready">All of its pieces, as the engine wants them.</param>
 /// <param name="Sky">How open each place there is to the sky, and how much of the lamps' light it has.</param>
-/// <param name="Crates">The crates' forms, by the names that they have among the outpost's things.</param>
 /// <param name="Sight">What is in the way of a camera.</param>
-internal sealed record OutpostWork(IReadOnlyList<OutpostForm> Levels, IReadOnlyList<OutpostReady> Ready, OutpostSky Sky, IReadOnlyDictionary<string, ThingForm> Crates, OutpostSight Sight)
+internal sealed record OutpostWork(IReadOnlyList<OutpostForm> Levels, IReadOnlyList<OutpostReady> Ready, OutpostSky Sky, OutpostSight Sight)
 {
-    private static readonly string[] CrateForms = ["crate", "heavy"];
-
     /// <summary>Works it out for a ground.</summary>
     /// <param name="ground">The ground, from the town's middle.</param>
     /// <param name="given">Gives it up.</param>
@@ -22,52 +19,82 @@ internal sealed record OutpostWork(IReadOnlyList<OutpostForm> Levels, IReadOnlyL
         double Height(double x, double z) => ground.Drawn(x, z).Height;
         var levels = new OutpostForm[OutpostForm.Levels];
         Parallel.For(0, levels.Length, new ParallelOptions { CancellationToken = given }, i => levels[i] = OutpostForm.Build(Height, i));
-        var crates = Task.Run(() => CrateForms.ToDictionary(k => k, k => FormOf(k, given)), given);
         var sky = Task.Run(() => OutpostSky.Of(levels[^1], Height, given), given);
         var sight = Task.Run(() => OutpostSight.Of(levels[^1]), given);
         var pieces = levels.SelectMany((l, i) => l.Pieces.Select(p => (Piece: p, Level: i))).ToArray();
         var ready = new OutpostReady[pieces.Length];
         Parallel.For(0, ready.Length, new ParallelOptions { CancellationToken = given }, i => ready[i] = OutpostReady.Of(pieces[i].Piece, pieces[i].Level));
-        return new OutpostWork(levels, ready, sky.Result, crates.Result, sight.Result);
-    }
-
-    private static ThingForm FormOf(string key, CancellationToken given)
-    {
-        var (parts, worn, scorched) = ThingsShown.All.First(t => t.Key == key).Forms[0](SiloState.Named[0].State);
-        return new ThingForm(parts, worn, scorched, given);
+        return new OutpostWork(levels, ready, sky.Result, sight.Result);
     }
 }
 
-/// <summary>A piece of the outpost as the engine wants it, turned into its own numbers beside the frames: U's way as its tangent, the surface's own metres as UV, the weather as UV2 and the traits as colour.</summary>
+/// <summary>A piece of the outpost as the engine wants it, in parts so small that none of them holds up a frame.</summary>
 /// <param name="Key">The piece's name.</param>
 /// <param name="Level">Its level of detail, from the finest.</param>
-internal sealed record OutpostReady(string Key, int Level, Vector3[] Points, Vector3[] Normals, float[] Tangents, Vector2[] Laid, Vector2[] Weather, Color[] Traits, int[] Indices)
+/// <param name="Parts">Its parts.</param>
+internal sealed record OutpostReady(string Key, int Level, IReadOnlyList<OutpostPart> Parts)
 {
-    /// <summary>Turns it.</summary>
+    // So many points at the most are in one part.
+    private const int MostPoints = 8_000;
+
+    /// <summary>Turns a piece.</summary>
     public static OutpostReady Of(OutpostPiece from, int level)
     {
-        var piece = from.Mesh;
-        var count = piece.Mesh.Positions.Length / 3;
+        var all = from.Mesh.Mesh.Indices;
+        List<OutpostPart> parts = [];
+        // Where each point of the piece is in the part that is being gathered, or less than nothing.
+        var placed = new int[from.Mesh.Mesh.Positions.Length / 3];
+        Array.Fill(placed, -1);
+        List<int> points = [];
+        List<int> indices = [];
+        for (var i = 0; i < all.Length; i += 3)
+        {
+            // The library winds a triangle counter-clockwise from outside, and the engine clockwise.
+            foreach (var point in new[] { all[i], all[i + 2], all[i + 1] })
+            {
+                if (placed[point] < 0)
+                {
+                    placed[point] = points.Count;
+                    points.Add(point);
+                }
+
+                indices.Add(placed[point]);
+            }
+
+            if (points.Count > MostPoints - 3 || i + 3 >= all.Length)
+            {
+                parts.Add(OutpostPart.Of(from.Mesh, points, [.. indices]));
+                points.ForEach(p => placed[p] = -1);
+                points.Clear();
+                indices.Clear();
+            }
+        }
+
+        return new OutpostReady(from.Key, level, parts);
+    }
+}
+
+/// <summary>A part of a piece, turned into the engine's own numbers beside the frames: U's way as its tangent, the surface's own metres as UV, the weather as UV2 and the traits as colour.</summary>
+internal sealed record OutpostPart(Vector3[] Points, Vector3[] Normals, float[] Tangents, Vector2[] Laid, Vector2[] Weather, Color[] Traits, int[] Indices)
+{
+    /// <summary>The part of a piece that has these of its points.</summary>
+    public static OutpostPart Of(OutpostMesh piece, List<int> of, int[] indices)
+    {
+        var count = of.Count;
         var (points, normals, tangents, laid, weather) = (new Vector3[count], new Vector3[count], new float[4 * count], new Vector2[count], new Vector2[count]);
         var traits = new Color[count];
         for (var i = 0; i < count; i++)
         {
-            points[i] = At(piece.Mesh.Positions, i);
-            normals[i] = At(piece.Mesh.Normals, i);
-            (tangents[4 * i], tangents[(4 * i) + 1], tangents[(4 * i) + 2], tangents[(4 * i) + 3]) = (piece.Along[3 * i], piece.Along[(3 * i) + 1], piece.Along[(3 * i) + 2], 1);
-            laid[i] = new Vector2(piece.Laid[2 * i], piece.Laid[(2 * i) + 1]);
-            weather[i] = new Vector2(piece.Weather[2 * i], piece.Weather[(2 * i) + 1]);
-            traits[i] = Color.Color8(piece.Traits[4 * i], piece.Traits[(4 * i) + 1], piece.Traits[(4 * i) + 2], piece.Traits[(4 * i) + 3]);
+            var from = of[i];
+            points[i] = At(piece.Mesh.Positions, from);
+            normals[i] = At(piece.Mesh.Normals, from);
+            (tangents[4 * i], tangents[(4 * i) + 1], tangents[(4 * i) + 2], tangents[(4 * i) + 3]) = (piece.Along[3 * from], piece.Along[(3 * from) + 1], piece.Along[(3 * from) + 2], 1);
+            laid[i] = new Vector2(piece.Laid[2 * from], piece.Laid[(2 * from) + 1]);
+            weather[i] = new Vector2(piece.Weather[2 * from], piece.Weather[(2 * from) + 1]);
+            traits[i] = Color.Color8(piece.Traits[4 * from], piece.Traits[(4 * from) + 1], piece.Traits[(4 * from) + 2], piece.Traits[(4 * from) + 3]);
         }
 
-        // The library winds a triangle counter-clockwise from outside, and the engine clockwise.
-        var indices = (int[])piece.Mesh.Indices.Clone();
-        for (var i = 0; i < indices.Length; i += 3)
-        {
-            (indices[i + 1], indices[i + 2]) = (indices[i + 2], indices[i + 1]);
-        }
-
-        return new OutpostReady(from.Key, level, points, normals, tangents, laid, weather, traits, indices);
+        return new OutpostPart(points, normals, tangents, laid, weather, traits, indices);
 
         static Vector3 At(float[] numbers, int i) => new(numbers[3 * i], numbers[(3 * i) + 1], numbers[(3 * i) + 2]);
     }

@@ -66,6 +66,30 @@ public class OutpostPlanTests
         Assert.Contains((stand.XCm / Cell, stand.ZCm / Cell), Reached((6_200 / Cell, -2_500 / Cell), bodyCm));
     }
 
+    /// <summary>The way that every evening begins with goes straight on, and so what one goes to is seen from where one is.</summary>
+    [Theory]
+    [InlineData("board", "locker")]
+    [InlineData("locker", "gate")]
+    public void OneGoesStraightFromTheBoardToTheLockersAndFromThereToTheGate(string from, string to)
+    {
+        var (a, b) = (OutpostPlan.Stands.First(s => s.Name == from), OutpostPlan.Stands.First(s => s.Name == to));
+        Assert.All(Enumerable.Range(0, 401), i => Assert.True(OutpostPlan.HasRoom(a.XCm + ((b.XCm - a.XCm) * i / 400.0), a.ZCm + ((b.ZCm - a.ZCm) * i / 400.0))));
+    }
+
+    /// <summary>The board is read from the yard, where the evening begins, and from the gate, where one comes home: nothing stands before it as high as a chest.</summary>
+    [Theory]
+    [InlineData(2_300, -1_500)]
+    [InlineData(5_400, -2_400)]
+    public void NothingStandsBeforeTheBoard(int xCm, int zCm)
+    {
+        var board = OutpostPlan.Plot("board").On;
+        foreach (var z in Enumerable.Range(0, 11).Select(i => board.SouthCm + 30 + ((board.DeepCm - 60) * i / 10.0)))
+        {
+            var face = xCm < board.WestCm ? board.WestCm - 30 : board.EastCm + 30;
+            Assert.All(Enumerable.Range(0, 201), i => Assert.DoesNotContain(OutpostPlan.Solids, s => s.HighCm > 120 && s.On.From(xCm + ((face - xCm) * i / 200.0), zCm + ((z - zCm) * i / 200.0)) <= 0));
+        }
+    }
+
     /// <summary>Before the bank's mouth nothing stands as far as one reaches: people queue there, with cells that weigh.</summary>
     [Fact]
     public void ItIsOpenBeforeTheBank()
@@ -126,20 +150,6 @@ public class OutpostPlanTests
         }
 
         Assert.True(stray.Count == 0, string.Join("; ", stray.Select(s => $"{s.Key}: {s.Value.Count}, {s.Value.By:F0} cm out at {s.Value.Worst}")));
-    }
-
-    [Fact]
-    public void EachSmallThingHasAFormAndStandsWhereNobodyWalks()
-    {
-        var form = OutpostForm.Build(Slope, 0);
-        Assert.NotEmpty(form.Put);
-        foreach (var thing in form.Put)
-        {
-            Assert.Contains(thing.Form, OutpostForm.ThingForms);
-            var at = thing.At.Translation;
-            Assert.InRange(at.Y - Slope(at.X, at.Z), -0.3, 2.3);
-            Assert.True(OutpostPlan.Solids.Min(s => s.On.From(100 * at.X, 100 * at.Z)) < 60, $"{thing.Form} at {at}");
-        }
     }
 
     [Fact]

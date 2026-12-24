@@ -1,5 +1,6 @@
 using Gametest.Generators;
 using Godot;
+using Mesh = Godot.Mesh;
 
 namespace Gametest.Client;
 
@@ -26,52 +27,64 @@ internal sealed class OutpostTown : IDisposable
     private readonly List<ArrayMesh> meshes = [];
     private readonly List<(MeshInstance3D Instance, int Level)> drawn = [];
     private readonly List<MeshInstance3D> shades = [];
-    private readonly Shader plain = WornSurfaces.ShaderAt(PlainShader);
-    private readonly Shader fine = WornSurfaces.ShaderAt(FineShader);
-    private readonly ShaderMaterial surface;
-    private readonly ShaderMaterial farther;
-    private readonly ImageTexture3D around;
-    private readonly ImageTexture chance;
-    private readonly OutpostLights lights;
-    private readonly OutpostAir air;
-    private readonly OutpostThings things;
+    private readonly ShaderMaterial surface = new();
+    private readonly ShaderMaterial farther = new();
+    private readonly Queue<Action> steps = new();
+    private readonly HashSet<string> coming = [];
+    private readonly List<Resource> read = [];
     private readonly bool hasRain;
-    private readonly Queue<OutpostReady> left;
+    private Shader? plain;
+    private Shader? fine;
+    private ImageTexture3D? around;
+    private ImageTexture? chance;
+    private OutpostLights? lights;
+    private OutpostAir? air;
 
-    /// <summary>The outpost under a node.</summary>
+    /// <summary>
+    /// The outpost under a node. It costs next to nothing to begin; all that takes time are steps (<see cref="AddNext"/>), and until the last of them is taken nothing may be asked of it but to stand somewhere, and to go.
+    /// </summary>
     /// <param name="parent">The view.</param>
     /// <param name="work">What has been worked out.</param>
     /// <param name="field">The fields of chance.</param>
-    /// <param name="isGradual">Whether its pieces are handed over by the caller, one at a time (<see cref="AddNext"/>), so that no frame has all of them; else all are there at once.</param>
+    /// <param name="isGradual">Whether its steps are taken by the caller, so that no frame has all of them; else all is there at once.</param>
     /// <param name="hasRain">Whether it draws the rain itself, as on the bench; in the match the drops are the land's.</param>
     public OutpostTown(Node parent, OutpostWork work, HighlandField field, bool isGradual = false, bool hasRain = true)
     {
         this.hasRain = hasRain;
-        using (var image = Image.CreateFromData(HighlandNoise.Size, HighlandNoise.Size, false, Image.Format.Rgba8, field.Bytes))
+        // The files are read beside the frames, and are there when the forms are.
+        string[] files = [PlainShader, FineShader, ColoursPath, FormsPath, OutpostLights.GlowShader, .. OutpostAir.Shaders(hasRain)];
+        foreach (var file in files)
         {
-            image.GenerateMipmaps();
-            chance = ImageTexture.CreateFromImage(image);
+            ResourceLoader.LoadThreadedRequest(file);
+            coming.Add(file);
         }
 
-        around = AroundOf(work.Sky);
-        surface = new ShaderMaterial { Shader = plain };
-        farther = new ShaderMaterial { Shader = plain };
-        Give("colours", PlaceGround.Loaded(ColoursPath));
-        Give("forms", PlaceGround.Loaded(FormsPath));
-        Give("chance", chance);
-        GiveAround(surface);
-        GiveAround(farther);
-        left = new Queue<OutpostReady>(work.Ready);
+        foreach (var piece in work.Ready)
+        {
+            Add(piece);
+        }
+
+        steps.Enqueue(() => chance = ChanceOf(field));
+        AddAround(work.Sky);
+        foreach (var file in files)
+        {
+            steps.Enqueue(() => Await(file));
+        }
+
+        steps.Enqueue(() => plain = WornSurfaces.ShaderAt(PlainShader));
+        steps.Enqueue(() => fine = WornSurfaces.ShaderAt(FineShader));
+        steps.Enqueue(Dress);
+        steps.Enqueue(() => lights = new OutpostLights(Node, work.Levels[0].Lamps));
+        steps.Enqueue(() => air = new OutpostAir(Node, work.Levels[0].Smokes, chance!, hasRain ? GiveAround : null));
+        steps.Enqueue(() =>
+        {
+            Set(PlaceAir.All[1]);
+            Tell(0, 0, 0, 0, 1);
+        });
+        parent.AddChild(Node);
         while (!isGradual && AddNext())
         {
         }
-
-        lights = new OutpostLights(Node, work.Levels[0].Lamps);
-        air = new OutpostAir(Node, work.Levels[0].Smokes, chance, GiveAround);
-        things = new OutpostThings(Node, work.Levels[0].Put, work.Crates, surface);
-        parent.AddChild(Node);
-        Set(PlaceAir.All[1]);
-        Tell(0, 0, 0, 0, 1);
     }
 
     /// <summary>The node that all of it is under.</summary>
@@ -80,25 +93,24 @@ internal sealed class OutpostTown : IDisposable
     /// <summary>Puts the town's middle at a point; all of it stands there, and the forms have been worked out for the ground there.</summary>
     public void Stand(Vector3 at) => Node.Position = at;
 
-    /// <summary>Hands one more of its pieces to the engine; false when all are there.</summary>
+    /// <summary>Takes one more step of what is left, none of them long; false when all is there.</summary>
     public bool AddNext()
     {
-        if (!left.TryDequeue(out var next))
+        if (steps.TryDequeue(out var next))
         {
-            return false;
+            next();
         }
 
-        Add(next);
-        return true;
+        return steps.Count > 0;
     }
 
     /// <summary>How bright the middle of a lamp is that is seen from far off (<see cref="OutpostLights.Bright"/>).</summary>
-    public void Bright(float much, float amongOthers) => lights.Bright(much, amongOthers);
+    public void Bright(float much, float amongOthers) => lights!.Bright(much, amongOthers);
 
     /// <summary>How much of the light is worked out: see <see cref="PlaceAir"/>.</summary>
     public void Set(PlaceAir setting)
     {
-        lights.Set(setting);
+        lights!.Set(setting);
         // The grain of every cause is only for what is near: from the next level of detail on nobody sees it, and it costs as much there.
         surface.Shader = setting.Contacts ? fine : plain;
         foreach (var (instance, level) in drawn)
@@ -129,38 +141,29 @@ internal sealed class OutpostTown : IDisposable
         Give("wet", wet);
         Give("raining", raining);
         Give("wind", wind);
-        lights.Show(lit, Math.Max(raining, 0.6f * dim));
+        lights!.Show(lit, Math.Max(raining, 0.6f * dim));
         var tone = new Color(0.66f, 0.68f, 0.7f).Lerp(new Color(0.42f, 0.36f, 0.35f), low).Lerp(new Color(0.05f, 0.06f, 0.085f), night);
-        air.Tell(wind, hasRain ? raining : 0, tone.Darkened(0.35f * dim));
+        air!.Tell(wind, hasRain ? raining : 0, tone.Darkened(0.35f * dim));
     }
 
     public void Dispose()
     {
-        lights.Dispose();
-        air.Dispose();
-        things.Dispose();
+        // It may be only half built: what was never begun is not there to be given up.
+        steps.Clear();
+        foreach (var file in coming.Where(f => ResourceLoader.LoadThreadedGetStatus(f) == ResourceLoader.ThreadLoadStatus.Loaded).ToArray())
+        {
+            Take(file);
+        }
+
+        read.Clear();
+        lights?.Dispose();
+        air?.Dispose();
         Node.Free();
         meshes.ForEach(m => m.Dispose());
         surface.Dispose();
         farther.Dispose();
-        around.Dispose();
-        chance.Dispose();
-    }
-
-    /// <summary>A form for a shader that moves its points itself: a way as normal, a corner as UV, a size as UV2.</summary>
-    internal static ArrayMesh FormOf(List<Vector3> points, List<Vector3> ways, List<Vector2> corners, List<Vector2> sizes, List<Color> colours, List<int> indices)
-    {
-        using var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Godot.Mesh.ArrayType.Max);
-        arrays[(int)Godot.Mesh.ArrayType.Vertex] = points.ToArray();
-        arrays[(int)Godot.Mesh.ArrayType.Normal] = ways.ToArray();
-        arrays[(int)Godot.Mesh.ArrayType.TexUV] = corners.ToArray();
-        arrays[(int)Godot.Mesh.ArrayType.TexUV2] = sizes.ToArray();
-        arrays[(int)Godot.Mesh.ArrayType.Color] = colours.ToArray();
-        arrays[(int)Godot.Mesh.ArrayType.Index] = indices.ToArray();
-        var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
-        return mesh;
+        around?.Dispose();
+        chance?.Dispose();
     }
 
     // What is near and what is far off are of the same stuff.
@@ -170,48 +173,125 @@ internal sealed class OutpostTown : IDisposable
         farther.SetShaderParameter(name, value);
     }
 
-    private static ImageTexture3D AroundOf(OutpostSky sky)
+    /// <summary>The materials get what they draw with.</summary>
+    private void Dress()
+    {
+        (surface.Shader, farther.Shader) = (plain, plain);
+        Give("colours", PlaceGround.Loaded(ColoursPath));
+        Give("forms", PlaceGround.Loaded(FormsPath));
+        Give("chance", chance!);
+        GiveAround(surface);
+        GiveAround(farther);
+    }
+
+    /// <summary>Waits for a file that is being read, at the end of what else there is to do; and when there is nothing else, for so short a while that the frame does not feel it.</summary>
+    private void Await(string file)
+    {
+        if (ResourceLoader.LoadThreadedGetStatus(file) != ResourceLoader.ThreadLoadStatus.InProgress)
+        {
+            Take(file);
+            return;
+        }
+
+        OS.DelayMsec(1);
+        Action[] others = [.. steps];
+        steps.Clear();
+        steps.Enqueue(() => Await(file));
+        foreach (var other in others)
+        {
+            steps.Enqueue(other);
+        }
+    }
+
+    /// <summary>Holds on to a file that has been read, so that whoever asks for it by its name has it at once; what went wrong with it is told there.</summary>
+    private void Take(string file)
+    {
+        coming.Remove(file);
+        if (ResourceLoader.LoadThreadedGet(file) is { } found)
+        {
+            read.Add(found);
+        }
+    }
+
+    private static ImageTexture ChanceOf(HighlandField field)
+    {
+        using var image = Image.CreateFromData(HighlandNoise.Size, HighlandNoise.Size, false, Image.Format.Rgba8, field.Bytes);
+        image.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    /// <summary>The steps that make the grid of what is open to the sky: its layers some at a time, and then all of it.</summary>
+    private void AddAround(OutpostSky sky)
     {
         const int layer = 2 * OutpostSky.Wide * OutpostSky.High;
+        const int atOnce = 24;
         var layers = new Godot.Collections.Array<Image>();
-        for (var z = 0; z < OutpostSky.Deep; z++)
+        for (var from = 0; from < OutpostSky.Deep; from += atOnce)
         {
-            layers.Add(Image.CreateFromData(OutpostSky.Wide, OutpostSky.High, false, Image.Format.Rg8, sky.Bytes.AsSpan(z * layer, layer).ToArray()));
+            var first = from;
+            steps.Enqueue(() =>
+            {
+                for (var z = first; z < Math.Min(first + atOnce, OutpostSky.Deep); z++)
+                {
+                    layers.Add(Image.CreateFromData(OutpostSky.Wide, OutpostSky.High, false, Image.Format.Rg8, sky.Bytes.AsSpan(z * layer, layer)));
+                }
+            });
         }
 
-        var texture = new ImageTexture3D();
-        var error = texture.Create(Image.Format.Rg8, OutpostSky.Wide, OutpostSky.High, OutpostSky.Deep, false, layers);
-        foreach (var image in layers)
+        steps.Enqueue(() =>
         {
-            image.Dispose();
-        }
+            around = new ImageTexture3D();
+            var error = around.Create(Image.Format.Rg8, OutpostSky.Wide, OutpostSky.High, OutpostSky.Deep, false, layers);
+            foreach (var image in layers)
+            {
+                image.Dispose();
+            }
 
-        return error == Error.Ok ? texture : throw new InvalidOperationException($"the outpost's grid could not be made: {error}");
+            layers.Clear();
+            if (error != Error.Ok)
+            {
+                throw new InvalidOperationException($"the outpost's grid could not be made: {error}");
+            }
+        });
     }
 
     /// <summary>Gives a shader the grid of what is open to the sky, from the town's middle.</summary>
     internal void GiveAround(ShaderMaterial material)
     {
-        material.SetShaderParameter("around", around);
+        material.SetShaderParameter("around", around!);
         material.SetShaderParameter("around_from", new Vector3(OutpostSky.From.X, OutpostSky.From.Y, OutpostSky.From.Z));
         material.SetShaderParameter("around_size", new Vector3(OutpostSky.Size.X, OutpostSky.Size.Y, OutpostSky.Size.Z));
     }
 
+    /// <summary>The steps that make a piece: its parts one after the other, all in one form, so that it changes its level of detail as one; and then what is seen of it.</summary>
     private void Add(OutpostReady piece)
     {
-        var (key, level) = (piece.Key, piece.Level);
-        using var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Godot.Mesh.ArrayType.Max);
-        arrays[(int)Godot.Mesh.ArrayType.Vertex] = piece.Points;
-        arrays[(int)Godot.Mesh.ArrayType.Normal] = piece.Normals;
-        arrays[(int)Godot.Mesh.ArrayType.Tangent] = piece.Tangents;
-        arrays[(int)Godot.Mesh.ArrayType.TexUV] = piece.Laid;
-        arrays[(int)Godot.Mesh.ArrayType.TexUV2] = piece.Weather;
-        arrays[(int)Godot.Mesh.ArrayType.Color] = piece.Traits;
-        arrays[(int)Godot.Mesh.ArrayType.Index] = piece.Indices;
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
         meshes.Add(mesh);
+        foreach (var part in piece.Parts)
+        {
+            steps.Enqueue(() => AddPart(mesh, part));
+        }
+
+        steps.Enqueue(() => AddInstance(piece.Key, piece.Level, mesh));
+    }
+
+    private static void AddPart(ArrayMesh mesh, OutpostPart part)
+    {
+        using var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = part.Points;
+        arrays[(int)Mesh.ArrayType.Normal] = part.Normals;
+        arrays[(int)Mesh.ArrayType.Tangent] = part.Tangents;
+        arrays[(int)Mesh.ArrayType.TexUV] = part.Laid;
+        arrays[(int)Mesh.ArrayType.TexUV2] = part.Weather;
+        arrays[(int)Mesh.ArrayType.Color] = part.Traits;
+        arrays[(int)Mesh.ArrayType.Index] = part.Indices;
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+    }
+
+    private void AddInstance(string key, int level, ArrayMesh mesh)
+    {
         // The finest throws no shadow of its own: the next one's is thrown for it, and looks the same. Slabs throw none that is seen.
         var isYard = key == "yard";
         var instance = new MeshInstance3D

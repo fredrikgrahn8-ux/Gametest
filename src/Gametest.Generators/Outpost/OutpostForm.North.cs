@@ -10,7 +10,7 @@ public sealed partial class OutpostForm
     private const float LyingRadius = 2.5f;
     private static readonly (OutpostSide Side, float At)[] NorthSpouts = [(OutpostSide.South, 0.95f), (OutpostSide.South, 6.05f), (OutpostSide.East, 5.4f), (OutpostSide.East, 10.0f), (OutpostSide.West, 4.6f), (OutpostSide.West, 9.6f), (OutpostSide.North, 1.0f)];
     private static readonly int[] HoldSides = [1, 3, 11];
-    private static readonly (float Angle, float Radius)[] StandingLines = [(195, 0.045f), (199, 0.03f), (135, 0.05f), (75, 0.04f)];
+    private static readonly (float Angle, float Radius)[] StandingLines = [(195, 0.045f), (135, 0.05f)];
     private static readonly float[] LongPanes = [2.8f, 7.6f];
     private static readonly Vector3 StandingAt = new(2.52f, NorthTop + 0.12f, 2.78f);
     private static readonly Vector3 LyingAt = new(3.55f, NorthTop + 0.95f, 5.75f);
@@ -91,7 +91,6 @@ public sealed partial class OutpostForm
                 OutpostKit.Bracket(s, V(-0.5f, 4.18f, StandingRadius + 0.02f), 0.45f);
             });
             Side(4, () => OutpostKit.Case(s, V(-0.28f, 0.35f, StandingRadius + 0.02f), V(0.3f, 1.05f, StandingRadius + 0.26f), 0.3f));
-            Side(10, () => OutpostKit.Case(s, V(-0.3f, 1.8f, StandingRadius + 0.02f), V(0.25f, 2.4f, StandingRadius + 0.22f), 0.9f));
             foreach (var side in HoldSides)
             {
                 Side(side, () => OutpostKit.Hold(s, V(-0.2f, 3.1f, StandingRadius + 0.03f), V(-0.2f, 3.8f, StandingRadius + 0.03f)));
@@ -123,7 +122,7 @@ public sealed partial class OutpostForm
         s.Rod(end + V(-0.05f, -0.02f, -0.06f), end + V(0.05f, -0.02f, -0.06f), 0.085f, OutpostStuff.Steel, 14);
         s.Rod(end - V(0, 0.02f, 0), end - V(0, falls, 0), 0.007f, OutpostStuff.Steel, 5, true);
         s.Lathed([end - V(0, falls - 0.12f, 0), end - V(0, falls, 0)], [0.05f, 0.03f], OutpostStuff.Painted, 10);
-        s.Tube([.. Enumerable.Range(0, 7).Select(i => 0.7f * i).Select(a => end + V(0.055f * MathF.Sin(a), -falls - 0.055f + (0.055f * MathF.Cos(a)), 0))], 0.014f, OutpostStuff.Grip, 6);
+        s.Tube([.. Enumerable.Range(0, 7).Select(i => 0.7f * i).Select(a => end + V(0.055f * MathF.Sin(a), -falls - 0.055f + (0.055f * MathF.Cos(a)), 0))], 0.014f, OutpostStuff.Steel, 6);
     }
 
     /// <summary>The cabin that lies: the mess. Its port looks north over the slope, with its lid shut; on its back are what it breathes by and the duct to the other.</summary>
@@ -211,10 +210,6 @@ public sealed partial class OutpostForm
         }
 
         OutpostKit.Eye(s, V(0.95f, 2.28f, 0), 25, 22);
-        var at = Vector3.Transform(V(-1.12f, 0, 0.26f), s.Frame);
-        var ground = s.GroundAt(at.X, at.Z) + SlabOver - house.Floor;
-        OutpostKit.Cassette(s, V(-1.16f, ground, 0.26f), 0.08f, true);
-        OutpostKit.Cassette(s, V(-1.45f, ground, 0.27f), 0.6f, true);
     }
 
     /// <summary>The wall toward the yard: x goes from its west end toward lower values. Where two pours met it cracked, and somebody has set a plate over that.</summary>
@@ -226,74 +221,35 @@ public sealed partial class OutpostForm
             OutpostKit.Case(s, V(-0.3f, 1.3f, -0.02f), V(0.3f, 2.1f, 0.2f), 0.3f, true);
             OutpostKit.Feed(s, [V(0.12f, 2.1f, 0.09f), V(0.12f, NorthTop + 0.3f, 0.09f)], 0.035f);
             OutpostKit.Feed(s, [V(-0.05f, 2.1f, 0.09f), V(-0.05f, NorthTop + 0.3f, 0.09f)], 0.035f);
-            OutpostKit.Pipe(s, [V(-0.2f, 1.26f, 0.05f), V(-0.2f, 0.9f, 0.05f), V(0.32f, 0.86f, 0.05f), V(0.32f, 0.62f, 0.05f)], 0.02f, OutpostStuff.Black, 0.4f);
-            OutpostKit.Coupling(s, V(0.32f, 0.6f, 0), 0.045f);
         });
         OutpostKit.Breather(s, V(-4.55f, 2.62f, 0), 0.62f, 0.4f);
-        OutpostKit.Patch(s, V(-2.68f, 2.45f, 0), V(-2.02f, 2.95f, 0), 0.75f, 0.06f);
         OutpostKit.Patch(s, V(-0.98f, 0.5f, 0), V(-0.6f, 1.15f, 0), 0.62f, -0.03f);
-        // A pipe along under the slab, with a wheel to shut it by.
-        OutpostKit.Pipe(s, [V(-0.9f, 2.42f, 0.09f), V(-1.95f, 2.42f, 0.09f), V(-1.95f, NorthTop + 0.1f, 0.09f)], 0.04f);
-        OutpostKit.Valve(s, V(-1.35f, 2.42f, 0.09f), 0.04f);
-        OutpostKit.HoseCoil(s, V(-1.02f, 2.1f, 0), 0.2f, 4);
-        OutpostKit.TieDown(s, V(-6.05f, 0.7f, 0));
-        OutpostKit.TieDown(s, V(-4.7f, 0.7f, 0));
         s.Stencil("3", -4.72f, 1.62f, 0.42f, 0.95f, 0.006f);
-        OutpostKit.In(s, Matrix4x4.CreateTranslation(-2.8f, 1.5f, 0) * s.Frame, () => WayToBank(s));
-    }
-
-    /// <summary>The plate that says which way round the bunk the bank is: a cell, and where it is to go. x goes from its left end, y from its lower edge.</summary>
-    private static void WayToBank(OutpostShell s)
-    {
-        if (s.Level > 1)
-        {
-            return;
-        }
-
-        const float chance = 0.3f;
-        s.Worn = 1;
-        s.Rounded(V(0, 0, -0.02f), V(0.84f, 0.46f, 0.022f), 0.06f, OutpostStuff.Hull, 0.005f, chance);
-        s.Worn = 0;
-        // The case with its two poles, and the strip on it.
-        foreach (var (west, low, east, top) in new[] { (0.09f, 0.08f, 0.27f, 0.105f), (0.09f, 0.325f, 0.27f, 0.35f), (0.09f, 0.115f, 0.115f, 0.315f), (0.245f, 0.115f, 0.27f, 0.315f), (0.155f, 0.14f, 0.205f, 0.28f), (0.115f, 0.36f, 0.145f, 0.385f), (0.215f, 0.36f, 0.245f, 0.385f) })
-        {
-            Painted([new(west, low), new(east, low), new(east, top), new(west, top)]);
-        }
-
-        Painted([new(0.36f, 0.19f), new(0.6f, 0.19f), new(0.6f, 0.25f), new(0.36f, 0.25f)]);
-        Painted([new(0.6f, 0.09f), new(0.75f, 0.22f), new(0.6f, 0.35f)]);
-
-        void Painted(Vector2[] corners) => s.Flat([.. corners.Select(c => V(c.X, c.Y, 0.0235f))], OutpostStuff.Mark, corners[0], 0, chance);
+        // Which way round the house the bank is.
+        OutpostKit.In(s, Matrix4x4.CreateTranslation(-1.42f, 2.66f, 0.04f) * s.Frame, () => Sign(s, Says.Cells, new(1.5f, 0.72f), 1));
     }
 
     /// <summary>The wall toward the gate: here is most of what keeps the house alive. x goes from its south end toward lower values.</summary>
     private static void NorthEast(OutpostShell s)
     {
-        OutpostKit.Pipe(s, [V(-0.9f, NorthTop - 0.45f, 0.12f), V(-10.1f, NorthTop - 0.45f, 0.12f)], 0.06f, OutpostStuff.Zinc, 1.15f);
-        OutpostKit.Pipe(s, [V(-1.4f, NorthTop - 0.62f, 0.08f), V(-6.3f, NorthTop - 0.62f, 0.08f), V(-6.3f, 0.5f, 0.08f)], 0.03f, OutpostStuff.Painted, 0.9f);
-        OutpostKit.Valve(s, V(-5.4f, NorthTop - 0.45f, 0.12f), 0.06f);
-        OutpostKit.Valve(s, V(-6.3f, 1.25f, 0.08f), 0.034f, true);
-        OutpostKit.Coupling(s, V(-6.3f, 0.46f, 0), 0.05f);
+        // From the bottles up to the mess.
+        OutpostKit.Pipe(s, [V(-5.95f, 1.6f, 0.06f), V(-6.3f, 1.6f, 0.08f), V(-6.3f, NorthTop + 0.1f, 0.08f)], 0.03f, OutpostStuff.Painted, 0.9f);
+        OutpostKit.Valve(s, V(-6.3f, 1.95f, 0.08f), 0.034f, true);
         OutpostKit.Bottles(s, V(-5.95f, -0.12f, 0), 4, 1.5f);
         OutpostKit.Case(s, V(-9.35f, 1.1f, -0.02f), V(-8.75f, 2.0f, 0.24f), 0.9f, true);
         OutpostKit.Pipe(s, [V(-9.05f, 2.0f, 0.1f), V(-9.05f, NorthTop + 0.2f, 0.1f)], 0.04f, OutpostStuff.Black);
         OutpostKit.Breather(s, V(-3.9f, 0.4f, 0), 0.5f, 0.5f);
-        OutpostKit.Breather(s, V(-1.55f, 0.4f, 0), 0.5f, 0.5f);
         OutpostKit.Patch(s, V(-2.35f, 2.15f, 0), V(-1.5f, 2.62f, 0), 0.12f, -0.02f);
-        OutpostKit.TieDown(s, V(-0.95f, 0.65f, 0));
-        OutpostKit.TieDown(s, V(-10.0f, 0.65f, 0));
     }
 
     /// <summary>The wall toward the lander, with the ladder up to the slab and on up the cabin that stands. x goes with z.</summary>
     private static void NorthWest(OutpostShell s)
     {
         OutpostKit.In(s, Matrix4x4.CreateTranslation(StandingAt.Z, 0, 0) * s.Frame, () => OutpostKit.Ladder(s, 0.35f, 8.55f, 2.7f));
-        OutpostKit.Pipe(s, [V(5.6f, NorthTop + 0.1f, 0.1f), V(5.6f, 2.4f, 0.1f), V(9.9f, 2.4f, 0.1f)], 0.055f);
-        OutpostKit.Pipe(s, [V(5.8f, NorthTop + 0.1f, 0.07f), V(5.8f, 2.58f, 0.07f), V(9.7f, 2.58f, 0.07f)], 0.028f, OutpostStuff.Black);
+        OutpostKit.Pipe(s, [V(6.75f, NorthTop + 0.1f, 0.1f), V(6.75f, 1.8f, 0.1f)], 0.04f, OutpostStuff.Black);
         OutpostKit.Case(s, V(6.4f, 1.0f, -0.02f), V(7.1f, 1.8f, 0.22f), 0.3f);
         OutpostKit.Breather(s, V(9.6f, 1.2f, 0), 0.6f, 0.6f);
         OutpostKit.Patch(s, V(1.05f, 1.1f, 0), V(1.75f, 2.1f, 0), 0.9f, 0.02f);
-        OutpostKit.TieDown(s, V(4.6f, 0.7f, 0));
         s.Stencil("3-0", 4.1f, 2.62f, 0.4f, 0.95f, 0.006f);
     }
 
@@ -306,7 +262,7 @@ public sealed partial class OutpostForm
     }
 
     /// <summary>What a piece from the fallout is of: most of it is hull, some of it tile, and some is sheet that was beaten out later.</summary>
-    private static OutpostStuff Found(int number, int seed) => HighlandStone.Chance(number, seed) switch { < 0.2 => OutpostStuff.Tile, < 0.28 => OutpostStuff.Sheet, _ => OutpostStuff.Hull };
+    private static OutpostStuff Found(int number, int seed) => HighlandStone.Chance(number, seed) switch { < 0.2 => OutpostStuff.Tile, _ => OutpostStuff.Hull };
 
     /// <summary>The roof over the hatch, with its lamp.</summary>
     private void Lid(OutpostShell s)

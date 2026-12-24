@@ -119,7 +119,7 @@ internal static partial class OutpostKit
         Hinge(shell, new(from + (wide * plates), high + last, 0), new(from + (wide * plates), low + last, far), plates % 2 == 1);
     }
 
-    /// <summary>A strut that a lander stood on, set up as a post: its pad on what was poured round it, the bright rod, and the cylinder over that.</summary>
+    /// <summary>A strut that a lander stood on, set up as a post: its pad on what was poured round it, the rod in its black folds, and the cylinder over that.</summary>
     /// <param name="shell">Where it is built.</param>
     /// <param name="at">Its place; its height is the ground's there.</param>
     /// <param name="top">How high it goes.</param>
@@ -128,13 +128,29 @@ internal static partial class OutpostKit
         Vector3 On(float y) => at with { Y = at.Y + y };
         shell.Lathed([On(-0.6f), On(0.06f), On(0.11f)], [0.5f, 0.5f, 0.4f], OutpostStuff.Printed, 24);
         shell.Lathed([On(0.05f), On(0.18f), On(0.28f), On(0.36f)], [0.43f, 0.38f, 0.17f, 0.12f], OutpostStuff.Painted, 24);
-        shell.Rod(On(0.25f), On(1.5f), 0.085f, OutpostStuff.Bright, 18);
+        Bellows(shell, On(0.34f), On(1.4f), 0.14f);
         shell.Rod(On(1.36f), On(1.54f), 0.2f, OutpostStuff.Steel, 20);
         shell.Coat = 0.3f;
         shell.Rod(On(1.4f), at with { Y = top }, 0.16f, OutpostStuff.Hull, 20);
         shell.Rod(at with { Y = top - 0.24f }, at with { Y = top - 0.12f }, 0.19f, OutpostStuff.Hull, 20);
         shell.Coat = -1;
         shell.Tube([On(1.3f) + new Vector3(0, 0, 0.21f), On(1.9f) + new Vector3(0, 0, 0.2f), at with { Y = top - 0.15f, Z = at.Z + 0.2f }], 0.02f, OutpostStuff.Black, 7, true);
+    }
+
+    /// <summary>What is drawn over the bright part of a strut, so that no grit comes in where it goes in and out: black folds, nearly as thick as the strut is over them.</summary>
+    public static void Bellows(OutpostShell shell, Vector3 from, Vector3 to, float radius)
+    {
+        var folds = shell.Level switch { 0 => 11, 1 => 5, _ => 0 };
+        if (folds == 0)
+        {
+            shell.Rod(from, to, radius, OutpostStuff.Composite, 12, true);
+            return;
+        }
+
+        var coat = shell.Coat;
+        shell.Coat = 0.15f;
+        shell.Lathed([.. Enumerable.Range(0, (2 * folds) + 1).Select(i => Vector3.Lerp(from, to, i / (2f * folds)))], [.. Enumerable.Range(0, (2 * folds) + 1).Select(i => i % 2 == 0 ? radius - 0.028f : radius)], OutpostStuff.Black, 16, true);
+        shell.Coat = coat;
     }
 
     /// <summary>
@@ -377,5 +393,80 @@ internal static partial class OutpostKit
         shell.Frame = OutpostShell.Between(from, to, up) * before;
         shell.Box(new(0, -size.Y / 2, -size.X / 2), new(Vector3.Distance(from, to), size.Y, size.X / 2), OutpostStuff.Hull, 0.012f, 0, chance);
         shell.Frame = before;
+    }
+
+    /// <summary>
+    /// What breathes for a house: green water that goes slowly to and fro in clear tubes on a wall, from a pipe at one end to a pipe at the other. It takes what the sleepers have breathed out, and gives it back.
+    /// </summary>
+    /// <param name="shell">Where it is built, in a wall's frame.</param>
+    /// <param name="at">Its lower left corner.</param>
+    /// <param name="wide">How wide it is.</param>
+    /// <param name="rows">How many tubes there are.</param>
+    public static void Culture(OutpostShell shell, Vector3 at, float wide, int rows)
+    {
+        const float place = 0.17f;
+        const float off = 0.15f;
+        const float full = 0.99f;
+        var high = rows * place;
+        var coat = shell.Coat;
+        shell.Coat = full;
+        for (var i = 0; i < rows; i++)
+        {
+            // One of them has been let out, and is only glass.
+            shell.Coat = i == rows - 3 ? 0.5f : full;
+            var y = (i + 0.5f) * place;
+            shell.Rod(at + new Vector3(0.06f, y, off), at + new Vector3(wide - 0.06f, y, off), 0.052f, OutpostStuff.Glass, shell.IsFine ? 14 : 8, true);
+        }
+
+        shell.Coat = coat;
+        foreach (var x in new[] { 0, wide })
+        {
+            shell.Rod(at + new Vector3(x, -0.02f, off), at + new Vector3(x, high + 0.02f, off), 0.068f, OutpostStuff.Composite, shell.IsFine ? 14 : 8);
+        }
+
+        foreach (var x in shell.Level < 2 ? new[] { 0.32f * wide, 0.68f * wide } : [])
+        {
+            shell.Box(at + new Vector3(x - 0.025f, 0, 0), at + new Vector3(x + 0.025f, high, off - 0.05f), OutpostStuff.Steel, 0.006f, 1);
+            for (var i = 0; i < rows && shell.IsFine; i++)
+            {
+                shell.Rod(at + new Vector3(x - 0.018f, (i + 0.5f) * place, off), at + new Vector3(x + 0.018f, (i + 0.5f) * place, off), 0.058f, OutpostStuff.Steel, 12, true);
+            }
+        }
+
+        // The pump that moves it, at its foot, and where it goes in through the wall.
+        shell.Rod(at + new Vector3(wide, high, off), at + new Vector3(wide, high, -0.05f), 0.045f, OutpostStuff.Steel, 10);
+        shell.Rod(at + new Vector3(-0.02f, -0.14f, off), at + new Vector3(0.3f, -0.14f, off), 0.085f, OutpostStuff.Painted, 14);
+        shell.Rod(at + new Vector3(0, -0.14f, off), at + new Vector3(0, 0, off), 0.045f, OutpostStuff.Steel, 10);
+        shell.Rod(at + new Vector3(0.22f, -0.14f, off), at + new Vector3(0.22f, -0.14f, -0.05f), 0.04f, OutpostStuff.Steel, 10);
+    }
+
+    /// <summary>What somebody took off when they came in: the liner of a suit, hung up by its neck to dry, and its boots and a cup on the bench below.</summary>
+    /// <param name="shell">Where it is built, in a wall's frame.</param>
+    /// <param name="peg">The peg.</param>
+    /// <param name="bench">Where the boots stand.</param>
+    public static void Undressed(OutpostShell shell, Vector3 peg, Vector3 bench)
+    {
+        if (shell.Level > 1)
+        {
+            return;
+        }
+
+        shell.Rod(peg with { Z = -0.02f }, peg + new Vector3(0, 0.02f, 0.05f), 0.014f, OutpostStuff.Steel, 8);
+        var top = peg - new Vector3(0, 0.05f, 0);
+        // It has hung long enough to have gone slack: broad over the shoulders, and thin where there is nobody in it.
+        shell.Rounded(top + new Vector3(-0.2f, -0.62f, -0.055f), top + new Vector3(0.2f, 0, 0.045f), 0.09f, OutpostStuff.Cloth, 0.03f, 0.8f);
+        shell.Rounded(top + new Vector3(-0.09f, -0.06f, -0.045f), top + new Vector3(0.09f, 0.05f, 0.06f), 0.04f, OutpostStuff.Leather, 0.02f, 0.9f);
+        foreach (var side in new[] { -1, 1 })
+        {
+            shell.Lathed([top + new Vector3(0.17f * side, -0.05f, 0), top + new Vector3(0.235f * side, -0.3f, 0.01f), top + new Vector3(0.225f * side, -0.58f, 0.03f)], [0.05f, 0.043f, 0.036f], OutpostStuff.Cloth, 9);
+            shell.Lathed([top + new Vector3(0.1f * side, -0.55f, 0), top + new Vector3(0.105f * side, -0.85f, 0.015f), top + new Vector3(0.095f * side, -1.16f, 0)], [0.085f, 0.06f, 0.047f], OutpostStuff.Cloth, 9);
+            var boot = bench + new Vector3(0.09f * side, 0, 0);
+            shell.Box(boot + new Vector3(-0.05f, 0, -0.14f), boot + new Vector3(0.05f, 0.03f, 0.15f), OutpostStuff.Black, 0.01f, 0);
+            shell.Box(boot + new Vector3(-0.046f, 0.03f, -0.13f), boot + new Vector3(0.046f, 0.11f, 0.14f), OutpostStuff.Leather, 0.03f, 0, 0.7f);
+            shell.Lathed([boot + new Vector3(0, 0.06f, -0.07f), boot + new Vector3(0, 0.27f, -0.08f)], [0.055f, 0.062f], OutpostStuff.Leather, 12);
+        }
+
+        var cup = bench + new Vector3(-0.62f, 0, -0.02f);
+        shell.Lathed([cup, cup + new Vector3(0, 0.1f, 0)], [0.034f, 0.042f], OutpostStuff.Bright, 14);
     }
 }

@@ -42,6 +42,47 @@ public partial class OutpostShaderTests
         Assert.Equal(start.ZCm / 100.0, z, 0.05);
     }
 
+    /// <summary>
+    /// A smoothstep whose first edge is the higher gives whatever the driver likes: one that is to fall is written as 1.0 - smoothstep(low, high, x). In the outpost's own shaders each edge begins with its number, so that this can be read here.
+    /// </summary>
+    [Fact]
+    public void NoStepIsWrittenBackward()
+    {
+        var folder = Folder();
+        List<string> wrong = [];
+        var seen = 0;
+        foreach (var file in Directory.EnumerateFiles(folder, "*.gdshader*").Where(f => !f.EndsWith(".uid", StringComparison.Ordinal)))
+        {
+            var isOurs = Path.GetFileName(file).StartsWith("outpost", StringComparison.Ordinal);
+            foreach (Match step in Steps().Matches(File.ReadAllText(file)))
+            {
+                seen++;
+                double? low = Number(step.Groups[1].Value), high = Number(step.Groups[2].Value);
+                if (low > high || (isOurs && (low is null || high is null)))
+                {
+                    wrong.Add($"{Path.GetFileName(file)}: {step.Value}");
+                }
+            }
+        }
+
+        Assert.True(seen > 40, $"only {seen} were found");
+        Assert.True(wrong.Count == 0, string.Join('\n', wrong));
+
+        static double? Number(string edge) => Regex.Match(edge, @"^-?[0-9]+\.[0-9]*") is { Success: true } found ? double.Parse(found.Value, CultureInfo.InvariantCulture) : null;
+    }
+
+    [Fact]
+    public void EnginesHaveBurnedTheSlabsWhereTheyBurnedTheGround()
+    {
+        var found = Regex.Matches(Regex.Match(Text, @"BLASTS\[3\] = vec4\[3\]\((.+)\);").Groups[1].Value, @"vec4\(([^)]+)\)").Select(m => m.Groups[1].Value.Split(',').Select(n => double.Parse(n, CultureInfo.InvariantCulture)).ToArray()).ToArray();
+        Assert.Equal(3, found.Length);
+        Assert.All(found, b => Assert.Contains((b[0], b[1], b[2], b[3]), OutpostHappened.Blasts));
+    }
+
+    // The two edges, that have no commas of their own.
+    [GeneratedRegex(@"smoothstep\(([^,]+), ([^,]+),")]
+    private static partial Regex Steps();
+
     [GeneratedRegex("(?<=.)([A-Z])")]
     private static partial Regex Humps();
 

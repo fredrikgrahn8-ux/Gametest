@@ -38,6 +38,7 @@ public sealed partial class OutpostForm
         SoftPlaces(s);
         Hoses(s);
         Terraces(s);
+        WayPost(s);
     });
 
     /// <summary>How far within the pad's edge a point is, in metres; less than nothing outside it. The edge is as uneven as what was poured by hand.</summary>
@@ -211,12 +212,21 @@ public sealed partial class OutpostForm
     /// <summary>What lies over the yard: thick lines for power and thin ones for water, side by side as they were first laid out for a week; and where crawlers cross them, a ramp of two halves over them.</summary>
     private static void Hoses(OutpostShell s)
     {
-        Vector2[] main = [new(-19.9f, 3.4f), new(-16.8f, 1.2f), new(-10.6f, -0.6f), new(-3.4f, -2.2f), new(3.6f, -4.4f), new(8.2f, -10.4f), new(9.9f, -17.2f), new(8.9f, -23.1f)];
-        Vector2[] east = [new(3.6f, -4.4f), new(10.6f, -1.2f), new(18.4f, 1.9f), new(21.4f, 3.9f), new(23f, 3.6f)];
+        Vector2[] main = [new(-20.2f, 3.3f), new(-16.8f, 1.2f), new(-10.6f, -0.6f), new(-3.4f, -2.2f), new(3.6f, -4.4f), new(8.2f, -10.4f), new(9.9f, -17.2f), new(8.7f, -23.2f)];
+        Vector2[] east = [new(3.6f, -4.4f), new(10.6f, -1.2f), new(18.4f, 1.9f), new(21.2f, 2.2f), new(22.55f, 3.02f)];
         foreach (var (line, off, radius) in new (Vector2[], float, float)[] { (main, 0, 0.034f), (main, 0.11f, 0.034f), (main, -0.13f, 0.022f), (east, 0.05f, 0.03f), (east, -0.07f, 0.02f) })
         {
             Lying(s, line, off, radius);
         }
+
+        // Each ends in a box at the wall of what it feeds; out of the wall one sees it no more.
+        foreach (var (at, turns) in new[] { (new Vector2(-20.41f, 3.3f), 90f), (new Vector2(8.7f, -23.41f), 0f), (new Vector2(22.55f, 3.21f), 180f) })
+        {
+            OutpostKit.In(s, OutpostShell.Standing(V(at.X, s.GroundAt(at.X, at.Y), at.Y), turns) * s.Frame, () => LineBox(s));
+        }
+
+        // Where two went apart there is one more, on the ground.
+        OutpostKit.In(s, Matrix4x4.CreateRotationY(0.5f) * Leaning(s, new(3.7f, -4.35f), 0), () => s.Rounded(V(-0.4f, -0.36f, 0), V(0.4f, 0.36f, 0.2f), 0.08f, OutpostStuff.Hull, 0.03f, 0.62f, true, new Matrix4x4(1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1)));
 
         foreach (var (at, turns) in new[] { (new Vector2(9.0f, -13.2f), 1.35f), (new Vector2(-3.4f, -2.2f), 1.25f) })
         {
@@ -228,6 +238,17 @@ public sealed partial class OutpostForm
                     s.Plate([V(side * 0.66f, 0.004f, 1.5f * side), V(side * 0.66f, 0.004f, -1.5f * side), V(side * 0.01f, 0.115f, -1.5f * side), V(side * 0.01f, 0.115f, 1.5f * side)], 0.1f, OutpostStuff.Composite);
                 }
             });
+        }
+    }
+
+    /// <summary>What lines go in to a house by: a low box with its lid, and a collar for each of the three toward the yard, which is +z.</summary>
+    private static void LineBox(OutpostShell s)
+    {
+        s.Box(V(-0.36f, -0.4f, -0.2f), V(0.36f, 0.3f, 0.12f), OutpostStuff.Printed, 0.03f, 0);
+        s.Box(V(-0.39f, 0.3f, -0.2f), V(0.39f, 0.35f, 0.15f), OutpostStuff.Hull, 0.012f, 0, 0.62f);
+        foreach (var x in s.Level < 2 ? new[] { -0.13f, 0f, 0.13f } : [])
+        {
+            s.Rod(V(x, 0.05f, 0.1f), V(x, 0.05f, 0.18f), 0.055f, OutpostStuff.Steel, 12);
         }
     }
 

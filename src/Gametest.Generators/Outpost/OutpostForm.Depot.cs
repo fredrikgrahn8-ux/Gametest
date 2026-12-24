@@ -58,11 +58,11 @@ public sealed partial class OutpostForm
         OutpostKit.In(s, house.On(OutpostSide.South, 0), () => DepotSouth(s));
         OutpostKit.In(s, house.On(OutpostSide.North, house.Wide / 2), () => DepotNorth(s));
         // What waits to be taken in, or out.
-        StandOut(s, "crate", V(10.72f, 0f, 14.6f), 92);
-        StandOut(s, "crate", V(10.7f, 0.3f, 14.62f), 84);
-        StandOut(s, "heavy", V(10.68f, 0f, 18.62f), 90);
-        StandOut(s, "heavy", V(10.66f, 0.18f, 18.6f), 93);
-        StandOut(s, "crate", V(10.68f, 0.36f, 18.5f), 101);
+        StandOut(s, false, V(10.72f, 0f, 14.6f), 92);
+        StandOut(s, false, V(10.7f, 0.3f, 14.62f), 84);
+        StandOut(s, true, V(10.68f, 0f, 18.62f), 90);
+        StandOut(s, true, V(10.66f, 0.18f, 18.6f), 93);
+        StandOut(s, false, V(10.68f, 0.36f, 18.5f), 101);
         foreach (var z in CasksAt)
         {
             Cask(s, V(10.78f, s.GroundAt(house.Corner.X + 10.78f, house.Corner.Z + z) + SlabOver - house.Floor, z));
@@ -269,8 +269,6 @@ public sealed partial class OutpostForm
         }
 
         OutpostKit.Pipe(s, [V(-half + 0.4f, DepotTop + 0.42f, 0.02f), V(half - 0.4f, DepotTop + 0.42f, 0.02f)], 0.055f, OutpostStuff.Zinc, 1.6f);
-        OutpostKit.Pipe(s, [V(-half + 0.4f, DepotTop + 0.56f, 0.0f), V(half - 0.4f, DepotTop + 0.56f, 0.0f)], 0.03f, OutpostStuff.Black, 1.6f);
-        OutpostKit.Valve(s, V(-5.4f, DepotTop + 0.42f, 0.02f), 0.05f);
         OutpostKit.Wing(s, -half - 0.45f, 20, (house.Deep + 0.9f) / 20, WingFrom, WingTo, WingOut, 0.34f, i => i is 6 or 13 ? 0.3f : 0.85f + (0.14f * (float)HighlandStone.Chance(i, 771)));
         var out_ = ((OutpostPlan.Solids.First(o => o.Of == "depot" && o.On.WideCm < 100).On.WestCm / 100f) - house.Corner.X) - house.Wide + 0.25f;
         var under = WingAt(out_) - 0.2f;
@@ -286,11 +284,14 @@ public sealed partial class OutpostForm
             var ground = s.GroundAt(house.Corner.X + house.Wide + out_, at / 100.0) - house.Floor;
             s.Rod(V(x - 0.16f, under, out_), V(x + 0.16f, under, out_), 0.21f, OutpostStuff.Steel, 20);
             OutpostKit.Post(s, V(x, ground, out_), under - 0.1f);
-            s.Rod(V(x, 4.0f, -0.1f), V(x, under + 0.02f, out_ - 0.1f), 0.045f, OutpostStuff.Steel, 10);
+            // Its stay is tied in the wall: that ends before the outermost posts do.
+            var root = V(Math.Clamp(x, 0.35f - half, half - 0.35f), 3.62f, 0.02f);
+            s.Rod(root, V(x, under + 0.02f, out_ - 0.1f), 0.045f, OutpostStuff.Steel, 10);
+            s.Box(root - V(0.1f, 0.14f, 0.07f), root + V(0.1f, 0.14f, 0.05f), OutpostStuff.Steel, 0.014f, 1);
         }
 
         // Beside the lockers: the fire's bottles, what one washes off with, and a case that counts what goes in and out.
-        OutpostKit.Bottles(s, V(-half + 5.05f, -0.05f, 0), 1, 1.4f);
+        OutpostKit.Bottles(s, V(half - 1.95f, -0.05f, 0), 1, 1.4f);
         OutpostKit.Case(s, V(half - 4.35f, 1.15f, -0.02f), V(half - 3.65f, 2.0f, 0.2f), 0.3f, true);
         OutpostKit.Feed(s, [V(half - 4.0f, 2.0f, 0.09f), V(half - 4.0f, DepotTop + 0.2f, 0.09f)], 0.035f);
         OutpostKit.HoseCoil(s, V(half - 1.0f, 1.85f, 0), 0.24f, 5);
@@ -301,18 +302,16 @@ public sealed partial class OutpostForm
         s.Stencil("2", half - 3.2f, 0.95f, 0.55f, 0.95f, 0.006f);
     }
 
-    /// <summary>The wall toward the weather: few openings, the pipes that go round, and what was mended. x goes with z.</summary>
+    /// <summary>The wall toward the weather: few openings, and what was mended. x goes with z.</summary>
     private static void DepotBack(OutpostShell s)
     {
-        OutpostKit.Pipe(s, [V(1.0f, 2.85f, 0.1f), V(18.0f, 2.85f, 0.1f)], 0.06f, OutpostStuff.Zinc, 1.9f);
-        OutpostKit.Valve(s, V(12.2f, 2.85f, 0.1f), 0.06f);
         foreach (var (x, y) in new[] { (5.6f, 1.0f), (11.9f, 1.0f) })
         {
             OutpostKit.Breather(s, V(x, y, 0), 0.8f, 0.6f);
         }
 
-        // The machine that laid the wall was moved four times: where it began again the wall was tied together with a hoop of the lander's.
-        foreach (var x in new[] { 0.6f, 4.2f, 10.4f, 14.7f, 18.4f })
+        // The machine that laid the wall was moved twice: where it began again the wall was tied together with a hoop of the lander's.
+        foreach (var x in new[] { 0.6f, 10.4f, 18.4f })
         {
             s.Box(V(x - 0.11f, -0.4f, -0.02f), V(x + 0.11f, DepotTop - 0.05f, 0.09f), OutpostStuff.Hull, 0.02f, 1, 0.62f);
             foreach (var y in new[] { 0.35f, 1.5f, 2.6f })
@@ -332,7 +331,6 @@ public sealed partial class OutpostForm
         }
 
         OutpostKit.Patch(s, V(7.4f, 0.7f, 0), V(8.7f, 1.7f, 0), 0.75f, -0.03f);
-        OutpostKit.Patch(s, V(13.3f, 1.6f, 0), V(14.1f, 2.5f, 0), 0.9f, 0.05f);
     }
 
     /// <summary>
@@ -362,11 +360,9 @@ public sealed partial class OutpostForm
             s.Box(V(x, 0.95f, 0.05f), V(x + 0.014f, 2.25f, 0.24f), OutpostStuff.Composite, 0, 1, 0.8f);
         }
 
-        OutpostKit.Pipe(s, [V(-4.1f, 2.35f, 0.09f), V(-4.1f, 2.95f, 0.09f), V(4.7f, 2.95f, 0.09f)], 0.05f, OutpostStuff.Zinc, 1.7f);
-        OutpostKit.Pipe(s, [V(-3.0f, 2.35f, 0.08f), V(-3.0f, 2.78f, 0.08f), V(4.7f, 2.78f, 0.08f)], 0.032f, OutpostStuff.Black, 1.7f);
-        OutpostKit.Valve(s, V(2.1f, 2.95f, 0.09f), 0.045f);
+        OutpostKit.Pipe(s, [V(-4.1f, 2.35f, 0.09f), V(-4.1f, DepotTop + 0.1f, 0.09f)], 0.05f, OutpostStuff.Zinc, 0.5f);
+        OutpostKit.Pipe(s, [V(-3.0f, 2.35f, 0.08f), V(-3.0f, DepotTop + 0.1f, 0.08f)], 0.05f, OutpostStuff.Zinc, 0.5f);
         OutpostKit.Breather(s, V(3.75f, 1.75f, 0), 0.8f, 0.6f);
-        OutpostKit.Patch(s, V(2.0f, 1.6f, 0), V(3.0f, 2.4f, 0), 0.75f, 0.03f);
         foreach (var (x, wide, chance) in new[] { (1.5f, 1.05f, 0.3f), (2.6f, 1.05f, 0.75f), (3.7f, 1.05f, 0.35f) })
         {
             s.Worn = 1;
@@ -386,7 +382,7 @@ public sealed partial class OutpostForm
             OutpostKit.Coupling(s, V(x, 0.95f, 0), 0.055f);
         }
 
-        OutpostKit.Case(s, V(-6.4f, 1.1f, -0.02f), V(-5.8f, 1.9f, 0.2f), 0.9f, true);
+        OutpostKit.Case(s, V(-6.4f, 1.1f, -0.02f), V(-5.8f, 1.9f, 0.17f), 0.9f, true);
         OutpostKit.Stripes(s, -8.3f, -6.6f, 0.62f, 0.72f, 0.005f);
         OutpostKit.In(s, Matrix4x4.CreateTranslation(-1.3f, 0, 0) * s.Frame, () => OutpostKit.Ladder(s, 0.35f, DepotTop + 1.0f, 2.7f));
         OutpostKit.Patch(s, V(-3.4f, 1.5f, 0), V(-2.5f, 2.2f, 0), 0.62f, 0.02f);
@@ -477,7 +473,7 @@ public sealed partial class OutpostForm
         }
     }
 
-    /// <summary>A locker's door: a slab with round corners on a seal, pressed deeper in its middle; dogs at its edge, a bar for a glove, whose it is as strokes that are counted, and a strip that says whether it is still tight.</summary>
+    /// <summary>A locker's door: a slab with round corners on a seal, pressed deeper in its middle; dogs at its edge, a bar for a glove, and whose it is as strokes that are counted. Nothing on it shines: what does here is a cell.</summary>
     private static void LockerDoor(OutpostShell s, float wide, float high, int number)
     {
         s.Worn = 1;
@@ -506,8 +502,6 @@ public sealed partial class OutpostForm
             s.Box(V(0.2f + (0.045f * i), plate - (isFive ? 0.1f : 0.05f), 0.008f), V(0.218f + (0.045f * i), plate, 0.015f), OutpostStuff.Mark, 0, 1, 0.1f);
         }
 
-        var charge = (float)HighlandStone.Chance(number, 78);
-        s.Flat([V(wide - 0.2f, plate - 0.17f, 0.015f), V(wide - 0.13f, plate - 0.17f, 0.015f), V(wide - 0.13f, plate - 0.01f, 0.015f), V(wide - 0.2f, plate - 0.01f, 0.015f)], OutpostStuff.Charge, default, 0, charge > 0.75f ? 0.02f : charge);
         var grip = isTall ? 1.01f : 0.2f;
         s.Tube([V(0.22f, grip, 0.01f), V(0.22f, grip, 0.07f), V(wide - 0.18f, grip, 0.07f), V(wide - 0.18f, grip, 0.01f)], 0.014f, OutpostStuff.Grip, 8);
         foreach (var y in isTall ? new[] { 0.3f, 1.01f, high - 0.3f } : [high / 2])
@@ -517,7 +511,7 @@ public sealed partial class OutpostForm
         }
     }
 
-    /// <summary>What hangs and lies in the open one: a shelf with a case and a flask, a lining that one wears under a suit, a coil of line, and two cassettes that are to come along.</summary>
+    /// <summary>What hangs and lies in the open one: a shelf with a case and a flask, a lining that one wears under a suit and a coil of line; its floor is for what one takes along.</summary>
     private static void InLocker(OutpostShell s, float x, float wide)
     {
         s.Box(V(x, LockerFoot + 1.72f, -0.36f), V(x + wide, LockerFoot + 1.75f, -0.02f), OutpostStuff.Composite, 0.004f);
@@ -527,8 +521,6 @@ public sealed partial class OutpostForm
         // The lining, hung by its neck.
         s.Lathed([V(x + 0.3f, LockerFoot + 1.6f, -0.2f), V(x + 0.3f, LockerFoot + 1.5f, -0.2f), V(x + 0.3f, LockerFoot + 1.38f, -0.2f), V(x + 0.3f, LockerFoot + 0.95f, -0.2f), V(x + 0.3f, LockerFoot + 0.55f, -0.2f)], [0.04f, 0.09f, 0.155f, 0.14f, 0.16f], OutpostStuff.Leather, 12);
         s.Tube([V(x + 0.17f, LockerFoot + 1.42f, -0.18f), V(x + 0.13f, LockerFoot + 1.15f, -0.15f), V(x + 0.15f, LockerFoot + 0.85f, -0.12f)], 0.05f, OutpostStuff.Leather, 8);
-        OutpostKit.Cassette(s, V(x + 0.22f, LockerFoot + 0.05f, -0.22f), 0.9f, true);
-        OutpostKit.Cassette(s, V(x + 0.54f, LockerFoot + 0.05f, -0.22f), 0.7f, true);
         for (var i = 0; i < 4; i++)
         {
             Coil(s, V(x + 0.66f, LockerFoot + 1.3f - (0.02f * i), -0.3f + (0.022f * i)), 0.15f);

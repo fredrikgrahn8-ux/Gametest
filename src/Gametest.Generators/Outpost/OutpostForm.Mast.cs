@@ -32,7 +32,7 @@ public sealed partial class OutpostForm
         OutpostKit.In(s, house.On(OutpostSide.East, doorAt), () => OutpostKit.Hatch(s, door.WideCm / 100f, door.HighCm / 100f, 0.4f, 0));
         foreach (var at in RackBays)
         {
-            OutpostKit.In(s, house.On(OutpostSide.East, at), () => PowerBay(s, at < doorAt));
+            OutpostKit.In(s, house.On(OutpostSide.East, at), () => PowerBay(s));
         }
 
         // How much there is in all of it, for who comes by.
@@ -60,10 +60,6 @@ public sealed partial class OutpostForm
         ShedParts(s, house, high);
         // Where the plan has its flue: the riser that takes the warmth up from the charger.
         s.Rounded(V(-0.3f + 1.6f, 0, -0.02f), V(0.3f + 1.6f, high + 0.2f, 0.3f), 0.08f, OutpostStuff.Composite, 0.02f, chance: 0.4f, false, Matrix4x4.CreateTranslation(0, 0, d));
-        foreach (var (x, charge) in new[] { (2.3f, 0.12f), (2.62f, 0.05f) })
-        {
-            OutpostKit.In(s, house.On(OutpostSide.East, x), () => OutpostKit.Cassette(s, V(0, s.GroundAt((plot.On.EastCm / 100f) + 0.2f, (plot.On.SouthCm / 100f) + x) + SlabOver - house.Floor, 0.26f), charge, true));
-        }
     });
 
     private static readonly float[] RackBays = [1.6f, 5.4f];
@@ -144,13 +140,13 @@ public sealed partial class OutpostForm
         OutpostKit.In(s, house.On(OutpostSide.North, w / 2), () =>
         {
             OutpostKit.In(s, Matrix4x4.CreateTranslation(1.7f, 0, 0.0f) * s.Frame, () => OutpostKit.Ladder(s, 0.2f, high + 1.0f, 2.4f));
-            foreach (var (x, radius) in new[] { (-2.28f, 0.07f), (-1.95f, 0.07f), (-0.88f, 0.045f) })
+            foreach (var (x, radius) in new[] { (-2.28f, 0.07f), (-1.95f, 0.07f) })
             {
-                OutpostKit.Pipe(s, [V(x, -0.5f, 0.12f), V(x, 1.2f, 0.12f), V(x, high + 0.05f, 0.12f)], radius);
-                OutpostKit.Valve(s, V(x, 1.25f, 0.12f), radius * 0.8f, true);
+                OutpostKit.Pipe(s, [V(x, -0.5f, 0.09f), V(x, 1.2f, 0.09f), V(x, high + 0.05f, 0.09f)], radius);
+                OutpostKit.Valve(s, V(x, 1.25f, 0.09f), radius * 0.8f, true);
             }
 
-            OutpostKit.Case(s, V(-0.55f, 1.0f, 0), V(0.1f, 1.75f, 0.2f), 0.3f, true);
+            OutpostKit.Case(s, V(-0.55f, 1.0f, 0), V(0.1f, 1.75f, 0.17f), 0.3f, true);
             OutpostKit.Patch(s, V(0.35f, 0.35f, 0), V(1.2f, 0.9f, 0), 0.5f);
             // What it is, and that one keeps off it.
             s.Rounded(V(0.45f, 1.45f, -0.01f), V(1.1f, 2.05f, 0.02f), 0.05f, OutpostStuff.Hull, 0.005f, 0.1f);
@@ -162,7 +158,6 @@ public sealed partial class OutpostForm
             OutpostKit.Breather(s, V(-1.2f, 1.2f, 0), 1.1f, 0.9f);
             OutpostKit.Breather(s, V(0.25f, 1.2f, 0), 1.1f, 0.9f);
             OutpostKit.Patch(s, V(1.2f, 0.7f, 0), V(1.9f, 1.7f, 0), 0.75f, 0.04f);
-            OutpostKit.HoseCoil(s, V(-2.25f, 1.7f, 0), 0.24f, 4);
         });
         OutpostKit.In(s, house.On(OutpostSide.West, d / 2), () =>
         {
@@ -172,23 +167,18 @@ public sealed partial class OutpostForm
             }
 
             OutpostKit.Patch(s, V(-1.6f, 0.9f, 0), V(-0.5f, 1.6f, 0), 0.5f, -0.03f);
-            OutpostKit.Patch(s, V(0.9f, 1.3f, 0), V(1.5f, 2.1f, 0), 0.75f);
-            foreach (var x in new[] { -2.9f, 2.9f })
-            {
-                OutpostKit.TieDown(s, V(x, 1.9f, 0));
-            }
         });
     }
 
     /// <summary>The frame of what lies flat at a height: its x is x, its y goes south, and its front is up.</summary>
     private static Matrix4x4 Lying(float high) => new(1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, high, 0, 1);
 
-    /// <summary>One of the two racks, deep in the wall and behind three bars.</summary>
-    private static void PowerBay(OutpostShell s, bool isFull)
+    /// <summary>One of the two stores of power, deep in the wall and behind three bars: each place in it is shut.</summary>
+    private static void PowerBay(OutpostShell s)
     {
         const float half = 0.875f;
         s.Flat([V(-half, 0.3f, -0.54f), V(half, 0.3f, -0.54f), V(half, 2.3f, -0.54f), V(-half, 2.3f, -0.54f)], OutpostStuff.Black);
-        OutpostKit.In(s, Matrix4x4.CreateTranslation(-0.83f, 0.33f, -0.25f) * s.Frame, () => OutpostKit.Rack(s, 5, 4, isFull ? 0.05f : 0.45f, isFull ? 0.75f : 0.3f));
+        OutpostKit.In(s, Matrix4x4.CreateTranslation(-0.83f, 0.33f, -0.25f) * s.Frame, () => OutpostKit.ShutPlaces(s, 5, 4));
         for (var y = 0.7f; y < 2.2f; y += 0.45f)
         {
             s.Rod(V(-half - 0.06f, y, 0.05f), V(half + 0.06f, y, 0.05f), 0.02f, OutpostStuff.Steel, 8);
@@ -214,17 +204,29 @@ public sealed partial class OutpostForm
         MastTube(s);
         Floods(s);
         Listeners(s);
-        // The light on the top.
-        s.Rod(V(0, MastHigh - 0.1f, 0), V(0, MastHigh + 1.5f, 0), 0.035f, OutpostStuff.Steel, 8);
-        var top = V(0, MastHigh + 1.62f, 0);
-        s.Rod(top - V(0, 0.12f, 0), top - V(0, 0.04f, 0), 0.12f, OutpostStuff.Steel, 12);
-        s.Lamp = 8;
-        s.Lathed([top - V(0, 0.04f, 0), top + V(0, 0.08f, 0), top + V(0, 0.17f, 0), top + V(0, 0.2f, 0)], [0.09f, 0.1f, 0.07f, 0.01f], OutpostStuff.Lamp, 12);
-        s.Lamp = 0;
-        Light(8, OutpostLampSort.Beacon, new(Vector3.Transform(top + V(0, 0.08f, 0), s.Frame), default), Vector3.UnitX, 0, 1);
+        TopLight(s);
         // The pilots read the wind by it.
         Streamer(s, V(0, MastHigh + 1.1f, 0), 2.6f, 0.34f);
     });
+
+    /// <summary>The light on the top: a ring of thick glass as high as a hand, between a foot and a hood that keeps it out of the eyes of whoever stands below, in four bars. It is meant for those who are far off.</summary>
+    private void TopLight(OutpostShell s)
+    {
+        s.Rod(V(0, MastHigh - 0.1f, 0), V(0, MastHigh + 1.42f, 0), 0.045f, OutpostStuff.Steel, 8);
+        var foot = V(0, MastHigh + 1.4f, 0);
+        s.Lathed([foot, foot + V(0, 0.05f, 0), foot + V(0, 0.12f, 0), foot + V(0, 0.16f, 0)], [0.09f, 0.27f, 0.27f, 0.2f], OutpostStuff.Composite, 20);
+        s.Lamp = 8;
+        s.Lathed([foot + V(0, 0.15f, 0), foot + V(0, 0.33f, 0)], [0.17f, 0.17f], OutpostStuff.Lamp, 20, true);
+        s.Lamp = 0;
+        s.Lathed([foot + V(0, 0.32f, 0), foot + V(0, 0.35f, 0), foot + V(0, 0.44f, 0), foot + V(0, 0.49f, 0)], [0.31f, 0.33f, 0.18f, 0.04f], OutpostStuff.Composite, 20);
+        for (var i = 0; i < 4; i++)
+        {
+            var (sin, cos) = MathF.SinCos((MathF.PI / 4) + (MathF.PI / 2 * i));
+            s.Rod(foot + V(0.24f * cos, 0.1f, 0.24f * sin), foot + V(0.24f * cos, 0.35f, 0.24f * sin), 0.016f, OutpostStuff.Steel, 6);
+        }
+
+        Light(8, OutpostLampSort.Beacon, new(Vector3.Transform(foot + V(0, 0.24f, 0), s.Frame), default), Vector3.UnitX, 0, 1);
+    }
 
     // The mast's lengths: from where, how far up, and how thick.
     private static readonly (float From, float To, float Radius)[] MastLengths = [(0.4f, 7.4f, 0.32f), (7.2f, 13.2f, 0.25f), (13f, MastHigh, 0.185f)];
@@ -290,7 +292,7 @@ public sealed partial class OutpostForm
     /// <summary>Two arms with the lamps that light the yard and the way to the gate, hooded above and at their sides.</summary>
     private void Floods(OutpostShell s)
     {
-        foreach (var (number, at, to) in new (byte, Vector3, Vector3)[] { (7, V(1.11f, 14.35f, -0.45f), V(21, -1, -17)), (18, V(1.11f, 13.95f, 0.35f), V(46, -2.5f, -19)) })
+        foreach (var (number, at, to) in new (byte, Vector3, Vector3)[] { (7, V(1.11f, 14.35f, -0.45f), V(23, -1, -17)), (18, V(1.11f, 13.95f, 0.35f), V(54, -1, -29)) })
         {
             var way = Vector3.Normalize(to - at);
             s.Beam(V(0.1f, at.Y - 0.32f, at.Z * 0.2f), at - V(0.06f, 0.32f, 0), 0.07f, 0.1f, OutpostStuff.Hull, 0.012f);
@@ -314,7 +316,7 @@ public sealed partial class OutpostForm
             s.Lamp = 0;
             s.Beam(V(-0.05f, -0.17f, 0), V(-0.05f, -0.34f, 0), 0.05f, 0.05f, OutpostStuff.Steel, 0.006f, Vector3.UnitX);
             s.Frame = before;
-            Light(number, OutpostLampSort.Flood, new(Vector3.Transform(at + (0.14f * way), before), default), way, number == 7 ? 52 : 70, number == 7 ? 1 : 0.8f, number == 7);
+            Light(number, OutpostLampSort.Flood, new(Vector3.Transform(at + (0.14f * way), before), default), way, number == 7 ? 62 : 105, number == 7 ? 0.7f : 1.6f, number == 18, number == 7 ? 27 : 13);
         }
     }
 

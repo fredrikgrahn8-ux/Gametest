@@ -12,16 +12,16 @@ internal sealed class OutpostAir : IDisposable
     private const string RainShader = "res://materials/outpost_rain.gdshader";
     private readonly ArrayMesh smokeForm;
     private readonly ShaderMaterial smoke;
-    private readonly ArrayMesh rainForm;
-    private readonly ShaderMaterial rain;
-    private readonly MeshInstance3D rains;
+    private readonly ArrayMesh? rainForm;
+    private readonly ShaderMaterial? rain;
+    private readonly MeshInstance3D? rains;
 
     /// <summary>Under the outpost's node.</summary>
     /// <param name="parent">The node.</param>
     /// <param name="flues">Where smoke comes up.</param>
     /// <param name="chance">The fields of chance.</param>
-    /// <param name="give">Gives a material the grid of what is open to the sky.</param>
-    public OutpostAir(Node3D parent, IReadOnlyList<OutpostSmoke> flues, Texture2D chance, Action<ShaderMaterial> give)
+    /// <param name="give">Gives the rain the grid of what is open to the sky; null when it draws no rain.</param>
+    public OutpostAir(Node3D parent, IReadOnlyList<OutpostSmoke> flues, Texture2D chance, Action<ShaderMaterial>? give)
     {
         smoke = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(SmokeShader) };
         smoke.SetShaderParameter("chance", chance);
@@ -31,6 +31,11 @@ internal sealed class OutpostAir : IDisposable
             Name = "Smoke", Mesh = smokeForm, MaterialOverride = smoke, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             CustomAabb = new Aabb(new Vector3(-40, -5, -45), new Vector3(90, 40, 90)), VisibilityRangeEnd = 900,
         });
+        if (give is null)
+        {
+            return;
+        }
+
         rain = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(RainShader) };
         give(rain);
         rainForm = RainOf();
@@ -42,11 +47,19 @@ internal sealed class OutpostAir : IDisposable
         parent.AddChild(rains);
     }
 
+    /// <summary>The shaders that it draws with.</summary>
+    public static IReadOnlyList<string> Shaders(bool hasRain) => hasRain ? [SmokeShader, RainShader] : [SmokeShader];
+
     /// <summary>The wind is so strong and it rains so hard; and what floats in the air has this colour at this hour.</summary>
     public void Tell(float wind, float raining, Color tone)
     {
         smoke.SetShaderParameter("wind", wind);
         smoke.SetShaderParameter("tone", tone);
+        if (rain is null || rains is null)
+        {
+            return;
+        }
+
         rain.SetShaderParameter("raining", raining);
         rain.SetShaderParameter("tone", tone.Lightened(0.25f));
         rains.Visible = raining > 0;
@@ -56,13 +69,13 @@ internal sealed class OutpostAir : IDisposable
     {
         smokeForm.Dispose();
         smoke.Dispose();
-        rainForm.Dispose();
-        rain.Dispose();
+        rainForm?.Dispose();
+        rain?.Dispose();
     }
 
     private static ArrayMesh SmokeOf(IReadOnlyList<OutpostSmoke> flues)
     {
-        var form = new Quads();
+        var form = new OutpostQuads();
         foreach (var (flue, i) in flues.Select((f, i) => (f, i)))
         {
             for (var k = 0; k < Puffs; k++)
@@ -77,7 +90,7 @@ internal sealed class OutpostAir : IDisposable
 
     private static ArrayMesh RainOf()
     {
-        var form = new Quads();
+        var form = new OutpostQuads();
         for (var i = 0; i < Drops; i++)
         {
             form.Add(new Vector3(Chance(4 * i), Chance((4 * i) + 1), Chance((4 * i) + 2)), Vector3.Up, Vector2.Zero, new Color(Chance((4 * i) + 3), 0, 0));
@@ -92,34 +105,5 @@ internal sealed class OutpostAir : IDisposable
         var mixed = ((uint)number + 1) * 2_654_435_761u;
         mixed = (mixed ^ (mixed >> 15)) * 2_246_822_519u;
         return (mixed ^ (mixed >> 13)) / (float)uint.MaxValue;
-    }
-
-    /// <summary>Squares that a shader moves, all in one form.</summary>
-    private sealed class Quads
-    {
-        private static readonly Vector2[] Corners = [new(-1, -1), new(1, -1), new(1, 1), new(-1, 1)];
-        private readonly List<Vector3> points = [];
-        private readonly List<Vector3> normals = [];
-        private readonly List<Vector2> corners = [];
-        private readonly List<Vector2> sizes = [];
-        private readonly List<Color> colours = [];
-        private readonly List<int> indices = [];
-
-        public void Add(Vector3 at, Vector3 normal, Vector2 size, Color colour)
-        {
-            var first = points.Count;
-            foreach (var corner in Corners)
-            {
-                points.Add(at);
-                normals.Add(normal);
-                corners.Add(corner);
-                sizes.Add(size);
-                colours.Add(colour);
-            }
-
-            indices.AddRange([first, first + 1, first + 2, first, first + 2, first + 3]);
-        }
-
-        public ArrayMesh Build() => OutpostTown.FormOf(points, normals, corners, sizes, colours, indices);
     }
 }

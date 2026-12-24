@@ -49,7 +49,7 @@ public partial class BorderView : MeshInstance3D
     // The same line where it is a mark on wild ground: strong underfoot and gone some way off, so that it never lies as a white thread round the horizon.
     private const string NearCode = """
             ALBEDO = colour * light;
-            ALPHA = 0.7 * (1.0 - smoothstep(8.0, 30.0, length(VERTEX)));
+            ALPHA = 0.4 * (1.0 - smoothstep(6.0, 22.0, length(VERTEX)));
         """;
 
     private float over;

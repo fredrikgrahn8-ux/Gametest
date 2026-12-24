@@ -6,18 +6,6 @@ public enum OutpostStuff : byte
     /// <summary>Concrete cast on the spot, with the marks of the boards it was cast in, which lie along U.</summary>
     Cast = 0,
 
-    /// <summary>Concrete from the Landing's moulds, smooth, in modules.</summary>
-    Moulded = 1,
-
-    /// <summary>Weathered timber, its grain along U; a wall of it has a board for each 18 cm of V.</summary>
-    Timber = 2,
-
-    /// <summary>A single piece of timber.</summary>
-    Beam = 3,
-
-    /// <summary>Dark sheet roof; its seams run along V, one for each 45 cm of U.</summary>
-    Sheet = 4,
-
     /// <summary>Brushed steel, brushed along U.</summary>
     Steel = 5,
 
@@ -42,17 +30,8 @@ public enum OutpostStuff : byte
     /// <summary>Rubber, tar and cable.</summary>
     Black = 12,
 
-    /// <summary>Paper on a board.</summary>
-    Paper = 13,
-
     /// <summary>The colour of what one takes hold of.</summary>
     Grip = 14,
-
-    /// <summary>Boards within doors, never rained on.</summary>
-    Indoors = 15,
-
-    /// <summary>Cut wood and peat, seen from the end.</summary>
-    Cut = 16,
 
     /// <summary>A flag's cloth, that the wind moves: V is how far along its line it is, and UV2 how free it hangs.</summary>
     Flag = 17,
@@ -86,7 +65,4 @@ public enum OutpostStuff : byte
 
     /// <summary>A worn display, some of its parts dead.</summary>
     Display = 27,
-
-    /// <summary>The strip on a cell that shows its charge, which is its number of chance.</summary>
-    Charge = 28,
 }

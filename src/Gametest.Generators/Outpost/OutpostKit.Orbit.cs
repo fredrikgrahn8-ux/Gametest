@@ -63,11 +63,11 @@ internal static partial class OutpostKit
     /// <param name="at">Where the glass is: less than nothing within the wall, more without it.</param>
     /// <param name="lamp">The lamp behind it, or 0 for a dark room.</param>
     /// <param name="snout">How far a hood goes out round it from the wall; nothing for none.</param>
-    public static void Pane(OutpostShell shell, float up, float wide, float high, float at, byte lamp, float snout = 0)
+    public static void Pane(OutpostShell shell, float up, float wide, float high, float at, byte lamp, float snout = 0, float chance = -1)
     {
         var (half, before) = (wide / 2, shell.Lamp);
         shell.Lamp = lamp;
-        shell.Flat([new(-half, up, at), new(half, up, at), new(half, up + high, at), new(-half, up + high, at)], lamp > 0 ? OutpostStuff.LitGlass : OutpostStuff.Glass);
+        shell.Flat([new(-half, up, at), new(half, up, at), new(half, up + high, at), new(-half, up + high, at)], lamp > 0 ? OutpostStuff.LitGlass : OutpostStuff.Glass, chance: chance);
         shell.Lamp = before;
         if (snout > 0)
         {
@@ -87,75 +87,74 @@ internal static partial class OutpostKit
         }
     }
 
-    /// <summary>A cassette of ten cells: a sealed case with a handle, and on its front the strip that shows its charge. Its middle is at its foot, and its front toward +z.</summary>
-    public static void Cassette(OutpostShell shell, Vector3 at, float charge, bool isLoose = false)
+    /// <summary>
+    /// Somebody's cargo: a bale in its cloth, or a long flat case, with two straps round it that are drawn tight and sealed. It is nobody else's to open, and has nothing of the crates that one carries. Its middle is at its foot.
+    /// </summary>
+    /// <param name="shell">Where it is built.</param>
+    /// <param name="isFlat">Whether it is the case.</param>
+    /// <param name="hasPallet">Whether it stands on a pallet of its own, which goes a hand's breadth down from its foot.</param>
+    public static void Cargo(OutpostShell shell, bool isFlat, bool hasPallet)
     {
-        const float half = 0.13f;
-        const float high = 0.32f;
-        const float deep = 0.21f;
-        shell.Box(at + new Vector3(-half, 0, -deep), at + new Vector3(half, high, deep), OutpostStuff.Painted, 0.018f, 1, 0.3f + (0.35f * shell.Chance(2)));
-        if (shell.Level > 1)
+        var (half, high, deep) = isFlat ? (0.45f, 0.18f, 0.2f) : (0.3f, 0.3f, 0.2f);
+        var own = shell.Chance(3);
+        shell.Box(new(-half, 0, -deep), new(half, high, deep), isFlat ? OutpostStuff.Hull : OutpostStuff.Cloth, isFlat ? 0.03f : 0.055f, 0, isFlat ? 0.3f + (0.5f * own) : own);
+        if (hasPallet)
         {
-            return;
+            foreach (var x in new[] { -half + 0.08f, half - 0.08f })
+            {
+                shell.Box(new(x - 0.05f, -0.1f, -deep - 0.04f), new(x + 0.05f, -0.025f, deep + 0.04f), OutpostStuff.Composite, 0.01f, 2);
+            }
+
+            shell.Box(new(-half - 0.05f, -0.03f, -deep - 0.05f), new(half + 0.05f, -0.002f, deep + 0.05f), OutpostStuff.Composite, 0.006f, 0);
         }
 
-        shell.Flat([at + new Vector3(-0.035f, 0.05f, deep + 0.003f), at + new Vector3(0.035f, 0.05f, deep + 0.003f), at + new Vector3(0.035f, 0.21f, deep + 0.003f), at + new Vector3(-0.035f, 0.21f, deep + 0.003f)], OutpostStuff.Charge, default, 0, charge);
-        if (!shell.IsFine)
+        foreach (var x in shell.Level < 2 ? new[] { -0.52f * half, 0.52f * half } : [])
         {
-            return;
+            shell.Box(new(x - 0.024f, -0.004f, -deep - 0.007f), new(x + 0.024f, high + 0.007f, deep + 0.007f), OutpostStuff.Black, 0.006f, 1);
+            if (shell.IsFine)
+            {
+                shell.Box(new(x - 0.036f, high - 0.01f, -0.045f), new(x + 0.036f, high + 0.02f, 0.045f), OutpostStuff.Steel, 0.006f, 0);
+            }
         }
 
-        shell.Tube([at + new Vector3(-0.075f, 0.25f, deep), at + new Vector3(-0.075f, 0.25f, deep + 0.045f), at + new Vector3(0.075f, 0.25f, deep + 0.045f), at + new Vector3(0.075f, 0.25f, deep)], 0.011f, isLoose ? OutpostStuff.Grip : OutpostStuff.Steel, 6, true);
-        foreach (var x in new[] { -0.085f, 0.085f })
+        if (shell.IsFine)
         {
-            shell.Rod(at + new Vector3(x, high, 0), at + new Vector3(x, high + 0.02f, 0), 0.028f, OutpostStuff.Bright, 10);
+            // The seal: a wire from strap to strap, and a disc of lead on it.
+            shell.Tube([new(-0.5f * half, 0.62f * high, deep + 0.012f), new(0, 0.5f * high, deep + 0.012f), new(0.5f * half, 0.62f * high, deep + 0.012f)], 0.004f, OutpostStuff.Steel, 5, true);
+            shell.Rod(new(0, 0.47f * high, deep + 0.004f), new(0, 0.47f * high, deep + 0.02f), 0.024f, OutpostStuff.Zinc, 12);
         }
     }
 
-    /// <summary>A rack of cassettes with their bars and what draws from them; so many places are empty, and so full are those that stand there.</summary>
+    /// <summary>
+    /// A wall of small steel doors, each with its lock, as where one keeps what is worth much. They are shut: how much there is behind them is for who owns it to say.
+    /// </summary>
     /// <param name="shell">Where it is built.</param>
     /// <param name="columns">How many beside each other, a third of a metre each, from x = 0.</param>
     /// <param name="rows">How many over each other.</param>
-    /// <param name="empty">The share of places that nothing stands in.</param>
-    /// <param name="charged">How full they are, near enough.</param>
-    public static void Rack(OutpostShell shell, int columns, int rows, float empty, float charged)
+    public static void ShutPlaces(OutpostShell shell, int columns, int rows)
     {
         const float place = 0.33f;
         const float floor = 0.43f;
-        var wide = columns * place;
-        for (var row = 0; row <= rows; row++)
+        shell.Box(new(-0.04f, 0, -0.24f), new((columns * place) + 0.04f, (rows * floor) + 0.08f, 0.17f), OutpostStuff.Painted, 0.01f, 1, 0.3f);
+        for (var i = 0; i < columns * rows && shell.Level < 2; i++)
         {
-            shell.Box(new(-0.03f, (row * floor) + 0.02f, -0.24f), new(wide + 0.03f, (row * floor) + 0.055f, 0.2f), OutpostStuff.Steel, 0.005f, 0);
-        }
-
-        for (var column = 0; column <= columns; column += Math.Max(1, columns / 3))
-        {
-            var x = column * place;
-            shell.Box(new(x - 0.022f, 0, 0.17f), new(x + 0.022f, (rows * floor) + 0.08f, 0.215f), OutpostStuff.Painted, 0.006f, 1);
-            shell.Box(new(x - 0.022f, 0, -0.24f), new(x + 0.022f, (rows * floor) + 0.08f, -0.2f), OutpostStuff.Painted, 0.006f, 1);
-        }
-
-        // The rail that all of them stand against, and what goes from it.
-        shell.Box(new(-0.03f, 0, -0.3f), new(wide + 0.03f, (rows * floor) + 0.08f, -0.25f), OutpostStuff.Black, 0, 0);
-        for (var i = 0; i < columns * rows; i++)
-        {
-            var (column, row) = (i % columns, i / columns);
-            if (HighlandStone.Chance(i, 911) > empty)
+            var at = new Vector3((i % columns * place) + 0.015f, (i / columns * floor) + 0.05f, 0);
+            shell.Box(at + new Vector3(0, 0, 0.16f), at + new Vector3(place - 0.03f, floor - 0.03f, 0.19f), OutpostStuff.Hull, 0.01f, 1, (float)HighlandStone.Chance(i, 911));
+            if (shell.IsFine)
             {
-                var charge = Math.Clamp(charged + (0.7f * ((float)HighlandStone.Chance(i, 912) - 0.5f)), 0.03f, 1);
-                Cassette(shell, new(((column + 0.5f) * place) - 0.0f, (row * floor) + 0.056f, -0.01f), charge);
+                shell.Rod(at + new Vector3(place - 0.075f, 0.2f, 0.185f), at + new Vector3(place - 0.075f, 0.2f, 0.205f), 0.022f, OutpostStuff.Steel, 10);
             }
         }
     }
 
-    /// <summary>A display in a case: its face toward +z, leaning back so many degrees. Which of its parts are dead goes by its number.</summary>
+    /// <summary>A display in a case: its face toward +z, leaning back so many degrees. Which of its parts are dead goes by its number, and with less than nothing all of it is.</summary>
     public static void Display(OutpostShell shell, Vector3 at, float wide, float high, float leansDegrees, float chance)
     {
         In(shell, Matrix4x4.CreateRotationX(-leansDegrees * MathF.PI / 180) * Matrix4x4.CreateTranslation(at) * shell.Frame, () =>
         {
             var half = wide / 2;
             shell.Rounded(new(-half - 0.04f, -0.04f, -0.07f), new(half + 0.04f, high + 0.04f, 0.012f), 0.035f, OutpostStuff.Composite, 0.01f, hasBack: true);
-            shell.Flat([new(-half, 0, 0.014f), new(half, 0, 0.014f), new(half, high, 0.014f), new(-half, high, 0.014f)], OutpostStuff.Display, default, 0, chance);
+            shell.Flat([new(-half, 0, 0.014f), new(half, 0, 0.014f), new(half, high, 0.014f), new(-half, high, 0.014f)], chance < 0 ? OutpostStuff.Glass : OutpostStuff.Display, default, 0, Math.Abs(chance));
             if (shell.IsFine)
             {
                 // A bar over it that takes the knocks.
