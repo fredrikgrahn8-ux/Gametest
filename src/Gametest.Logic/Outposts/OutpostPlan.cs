@@ -93,7 +93,7 @@ public static class OutpostPlan
     /// <summary>The board, the counter, the locker, the gate and the bank, as the rules have them.</summary>
     public static IReadOnlyList<OutpostStand> Stands { get; } =
     [
-        new("board", 3_000, -1_500), new("counter", -500, 1_500), new("locker", -1_500, -2_000), new("gate", 5_400, -2_400), new("bank", 1_500, 3_000),
+        new("board", 3_000, -1_500), new("counter", -500, 1_500), new("locker", -1_500, -2_000), new("gate", 5_400, -2_400), new("bank", 1_000, 2_800),
     ];
 
     /// <summary>The plots.</summary>
@@ -108,7 +108,7 @@ public static class OutpostPlan
         new("board", OutpostSort.Board, new(2_800, -1_430, 3_250, -1_290), 3_000, -1_500),
         new("gate", OutpostSort.Gate, new(5_320, -2_780, 5_480, -2_020), 5_400, -2_400),
         new("plate", OutpostSort.Plate, new(2_900, 200, 4_300, 1_250), 3_600, -100),
-        new("bank", OutpostSort.Bank, new(1_230, 3_100, 1_770, 3_690), 1_500, 3_000),
+        new("bank", OutpostSort.Bank, new(730, 2_900, 1_270, 3_490), 1_000, 2_800),
     ];
 
     /// <summary>The roofs.</summary>
@@ -160,10 +160,10 @@ public static class OutpostPlan
     internal static int[] DepotPosts { get; } = [-2_975, -2_470, -1_560, -1_025];
 
     /// <summary>The middle of the bank's shaft.</summary>
-    internal const int BankXCm = 1_500;
+    internal const int BankXCm = 1_000;
 
     /// <summary>See <see cref="BankXCm"/>.</summary>
-    internal const int BankZCm = 3_420;
+    internal const int BankZCm = 3_220;
 
     /// <summary>All that stops a body.</summary>
     public static IReadOnlyList<OutpostSolid> Solids { get; } = [.. Built(), .. Walls(), .. Terraces.Select(t => new OutpostSolid("terrace", t, TerraceCm + 6)), .. Things()];
@@ -223,7 +223,7 @@ public static class OutpostPlan
         yield return new("gate", new(5_320, -2_100, 5_480, -2_020), 340);
         yield return new("gate", new(5_320, -2_780, 5_480, -2_640), 340);
         // The bank: its mouth between two cheeks, the bell behind that, and the low ring with fins that it stands in.
-        yield return new("bank", new(BankXCm - 105, 3_100, BankXCm + 105, 3_300), 250);
+        yield return new("bank", new(BankXCm - 105, 2_900, BankXCm + 105, 3_100), 250);
         foreach (var solid in Drum("bank", BankXCm, BankZCm, 200, 340).Concat(Drum("bank", BankXCm, BankZCm, 270, 75)))
         {
             yield return solid;
@@ -278,7 +278,7 @@ public static class OutpostPlan
         new("cans", new(-2_050, 370, -1_980, 425), 50),
         new("block", new(1_130, 2_330, 1_200, 2_400), 60),
         new("bin", new(-1_740, -1_020, -1_600, -920), 120),
-        new("cart", new(1_790, 3_140, 1_870, 3_270), 100),
+        new("cart", new(1_290, 2_940, 1_370, 3_070), 100),
     ];
 
     private static OutpostArea Round(int xCm, int zCm, int cm) => new(xCm - cm, zCm - cm, xCm + cm, zCm + cm);

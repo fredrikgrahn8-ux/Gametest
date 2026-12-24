@@ -6,7 +6,7 @@ namespace Gametest.Logic.Outposts;
 /// <list type="table">
 /// <listheader><term>Figure</term><description>Value</description></listheader>
 /// <item><term>The town</term><description>a circle of 60 m round -1850 m, 330 m; its edge is town</description></item>
-/// <item><term>The board, the counter, the locker, the gate, the bank</term><description>-1820, 315 / -1855, 345 / -1865, 310 / -1796, 306 / -1835, 360 m, east and then z as everywhere (on screen -z is north)</description></item>
+/// <item><term>The board, the counter, the locker, the gate, the bank</term><description>-1820, 315 / -1855, 345 / -1865, 310 / -1796, 306 / -1840, 358 m, east and then z as everywhere (on screen -z is north)</description></item>
 /// <item><term>The reach of each</term><description>3 m from its middle to the feet</description></item>
 /// </list>
 /// The five may be moved within the town by whoever builds it, as long as none reaches another; the circle is a rule.
@@ -32,7 +32,7 @@ public static class Outpost
         new(OutpostPlace.Counter, -185_500, 34_500),
         new(OutpostPlace.Locker, -186_500, 31_000),
         new(OutpostPlace.Gate, -179_600, 30_600),
-        new(OutpostPlace.Bank, -183_500, 36_000),
+        new(OutpostPlace.Bank, -184_000, 35_800),
     ];
 
     /// <summary>The zone of a point: town within the circle, its edge included, else free land.</summary>
