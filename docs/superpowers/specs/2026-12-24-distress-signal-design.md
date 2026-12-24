@@ -84,6 +84,8 @@ waking; emptying; the screen; a bot that falls. The risk is in waking: the silo 
 - The backpack is seen when its owner wakes, not when it falls: until then it still wears it.
 - One who has closed the window is in no cell server, so nothing is booked meanwhile. The call counts from the closing, and one who
   comes back after the 20 s lies there a moment and wakes: the booking is made then.
+- Known limit, as before the signal: a window whose goodbye does not reach the gateway (the client was killed, or the message was
+  lost) stands in the world for 5 s more. Whoever comes back at once is let in after about 3 s, where it was.
 - Of several backpacks the ledger knows which was left last, also after a server's fall; a clock would not.
 - Whoever sees one lying reads `is down, and has called for help` over it, and nothing before the call that was not there before.
 - One who walks a comrade along (T) and falls no longer asks it along once it has woken, or the comrade would walk after it.
