@@ -52,8 +52,8 @@ void vertex() {
 	// The wind only shakes the cloth's edge: what moves the whole of it are the suit's own bones.
 	vec3 here = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 blows = (vec4(wind, 0.0) * MODEL_MATRIX).xyz;
-	float hard = min(length(wind), 12.0);
-	float shake = sin(TIME * (3.1 + 0.55 * hard) + dot(here, vec3(5.3, 3.1, 6.1))) * 0.6 + sin(TIME * (7.3 + 1.1 * hard) + dot(here, vec3(-11.0, 7.0, 9.0))) * 0.4;
+	// The wind makes the swing greater and never the pace: that is multiplied by the time since the start, and late in an evening the cloth would race whenever the wind changed. Turns a second, whole in the hour after which TIME starts again.
+	float shake = sin(TAU * 0.75 * TIME + dot(here, vec3(5.3, 3.1, 6.1))) * 0.6 + sin(TAU * 1.6 * TIME + dot(here, vec3(-11.0, 7.0, 9.0))) * 0.4;
 	// All that stands in one place goes the same way: along the wind and not along its own normal, or a sharp fold, which has two, would open into a slit.
 	VERTEX += blows * (0.0007 + 0.0020 * shake) * COLOR.g * COLOR.g;
 	// The sun's shadow is drawn from a little inside, or where the sun only grazes it the suit lays stripes of shade on itself. Its picture is the only one here without a perspective.
@@ -90,10 +90,12 @@ vec2 runs(vec2 at, float wide, float seen) {
 	float lane = floor(at.x / wide);
 	float luck = chance(vec2(lane, 3.0));
 	float x = (fract(at.x / wide) - 0.5) * wide - (luck - 0.5) * 0.5 * wide - sin(at.y * (38.0 + 30.0 * luck) + luck * 40.0) * 0.0011;
-	float gone = at.y * (1.6 + luck) - TIME * (0.05 + 0.20 * luck * luck) + luck * 17.0;
+	// So many drops in the hour after which TIME starts again.
+	float turns = floor(180.0 + 720.0 * luck * luck);
+	float gone = at.y * (1.6 + luck) - TIME / 3600.0 * turns + luck * 17.0;
 	float part = fract(gone);
 	// A drop goes first and leaves a line behind it that grows thin.
-	float line = part * part * step(0.35, chance(vec2(lane, floor(gone))));
+	float line = part * part * step(0.35, chance(vec2(lane, mod(floor(gone), turns))));
 	float half_wide = 0.0007 + 0.0014 * smoothstep(0.965, 0.99, part);
 	// From afar a line is thinner than what one sees of it, and grows faint instead of flickering.
 	float drawn = max(half_wide, seen);
