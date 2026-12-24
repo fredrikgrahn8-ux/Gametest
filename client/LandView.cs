@@ -321,6 +321,7 @@ internal sealed partial class LandView : Node3D
         things!.Follow();
         outpost?.Follow();
         outpost?.Shelter(air!);
+        outpost?.Look(people.Where(p => p.Visible).Select(p => crowd?.Of(p)?.Eyes ?? (p.GlobalPosition + (1.6f * Vector3.Up))), delta);
         air!.Follow(camera.GlobalPosition, pixel, light.IsStill ? 0 : delta);
         if (crowd is not null || IsTurn())
         {

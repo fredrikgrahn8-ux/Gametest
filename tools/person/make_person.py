@@ -21,6 +21,8 @@ REF = {k.lower(): Vector(v) for k, v in json.load(open(ARGS[1])).items()}
 WHO, OUT = ARGS[2], ARGS[3]
 # Triangles of the parts near by, a little farther off, and in the one form for far away. The face is worth most, then the hands.
 BUDGET = {"Head": (3650, 1150, 230), "Hands": (1650, 420, 90), "Undersuit": (4300, 1100, 330), "Hair": (700, 260, 90), "Eyes": (232, 40, 0)}
+# Whoever is seen from one side only, or wears more, may do with fewer.
+BUDGET.update(SPEC.get("budget", {}))
 LIDS = {"l": "left", "r": "right"}
 LID_KEYS = {}
 

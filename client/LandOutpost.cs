@@ -39,6 +39,8 @@ internal sealed class LandOutpost : IDisposable
     private bool isGone;
     private int frameMs = FrameMs;
     private OutpostSight? sight;
+    private OutpostSeller? seller;
+    private readonly Vector3 sellerAt;
 
     /// <summary>The outpost of a match; the plain boxes are what is seen until its form is done.</summary>
     /// <param name="parent">The land.</param>
@@ -50,6 +52,9 @@ internal sealed class LandOutpost : IDisposable
         this.plain = plain;
         var (x, z) = Middle;
         middle = new Vector3((float)x, work.Ground.Drawn(x, z).Height, (float)z);
+        // TRIAL: the outpost itself is to say this.
+        var plot = OutpostPlan.Plot("weigh");
+        sellerAt = new Vector3(-5.2f, work.Ground.Drawn(x + (plot.AtXCm / 100.0), z + (plot.AtZCm / 100.0)).Height - middle.Y + 0.07f, 17.85f);
         _ = Make(parent, work.Outpost!, field);
     }
 
@@ -114,6 +119,19 @@ internal sealed class LandOutpost : IDisposable
         lit = 1 - Math.Max(LowTakes * light.Low, NightTakes * light.Night);
     }
 
+    /// <summary>TRIAL.</summary>
+    public void Look(IEnumerable<Vector3> eyes, double delta)
+    {
+        if (seller is null || town is not { Node.Visible: true } || System.Environment.GetEnvironmentVariable("NO_SELLER") is not null)
+        {
+            seller?.Hide();
+            return;
+        }
+
+        var near = eyes.Where(e => e.DistanceTo(seller.GlobalPosition) < 6).OrderBy(e => e.DistanceTo(seller.GlobalPosition)).Select(e => (Vector3?)e).FirstOrDefault();
+        seller.Show(near, delta);
+    }
+
     /// <summary>One frame more: another world may have none.</summary>
     public void Follow()
     {
@@ -132,6 +150,36 @@ internal sealed class LandOutpost : IDisposable
         plain.ShowForms(false, 0, 1);
         (town ?? coming)?.Dispose();
         (town, coming) = (null, null);
+    }
+
+    /// <summary>Somebody comes behind the counter. Without her the outpost is as it was.</summary>
+    private async Task Man(SceneTree tree, OutpostTown whole)
+    {
+        try
+        {
+            while (!OutpostSeller.HasCome())
+            {
+                await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+                if (isGone)
+                {
+                    return;
+                }
+            }
+
+            var clock = Stopwatch.StartNew();
+            var place = new Node3D { Name = "SellerAt", Position = sellerAt };
+            whole.Node.AddChild(place);
+            seller = new OutpostSeller(place);
+            GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: somebody stands behind the counter, made in {clock.ElapsedMilliseconds} ms"));
+        }
+        catch (Exception) when (isGone)
+        {
+            // The match was left meanwhile.
+        }
+        catch (Exception e)
+        {
+            GD.PrintErr($"match: nobody stands behind the counter: {e.GetType().Name}: {e.Message}");
+        }
     }
 
     private async Task Make(Node parent, Task<OutpostWork> work, HighlandField field)
@@ -172,6 +220,7 @@ internal sealed class LandOutpost : IDisposable
             }
 
             (town, coming, sight) = (whole, null, made.Sight);
+            _ = Man(tree, whole);
             Show(quality);
             GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: the outpost is there, handed over in {frames} frames, the first {first} ms and none of the others over {longest} ms"));
         }
