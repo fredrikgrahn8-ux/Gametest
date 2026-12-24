@@ -31,7 +31,7 @@ void vertex() {
 	vec3 way = normalize(falls);
 	vec3 side = normalize(cross(way, normalize(CAMERA_POSITION_WORLD - place)));
 	float broad = max(0.0014, 0.6 * pixel * away);
-	float thread = mix(0.22, 0.5, UV2.y);
+	float thread = mix(0.07, 0.24, UV2.y * UV2.y);
 	place += side * (UV.x - 0.5) * 2.0 * broad + way * (UV.y - 0.5) * thread;
 	across = UV.x * 2.0 - 1.0;
 	along = UV.y;
@@ -41,5 +41,5 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = light_in * seen * (1.0 - across * across) * smoothstep(0.0, 0.25, along) * (1.0 - smoothstep(0.6, 1.0, along)) * 0.95;
+	ALBEDO = light_in * seen * (1.0 - across * across) * smoothstep(0.0, 0.25, along) * (1.0 - smoothstep(0.6, 1.0, along)) * 0.62;
 }

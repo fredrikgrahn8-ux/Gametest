@@ -17,6 +17,9 @@ internal sealed class LandAir : IDisposable
     private const float DropsBox = 16;
     private static readonly Vector2 DropsDrift = new(0.92f * 1.5f, 0.39f * 1.5f);
 
+    // For so many drops in the air one is seen to hit the ground.
+    private const int DropsToASplash = 6;
+
     // The two triangles of a square.
     private static readonly int[] Corners = [0, 1, 2, 1, 3, 2];
 
@@ -24,12 +27,15 @@ internal sealed class LandAir : IDisposable
     private readonly PlaceMaps maps;
     private readonly ArrayMesh drops;
     private readonly ArrayMesh sheet;
+    private readonly ArrayMesh crowns;
     private readonly CylinderMesh[] walls;
     private readonly ShaderMaterial rain = Shaded("land_rain");
     private readonly ShaderMaterial veil = Shaded("land_veil");
+    private readonly ShaderMaterial splash = Shaded("land_splash");
     private readonly ShaderMaterial mist = Shaded("land_mist");
     private readonly MeshInstance3D falling;
     private readonly MeshInstance3D lying;
+    private readonly MeshInstance3D splashes;
     private readonly List<MeshInstance3D> veils = [];
     private Vector2 carried;
     private float wind;
@@ -43,10 +49,13 @@ internal sealed class LandAir : IDisposable
         this.maps = maps;
         drops = Drops(count);
         sheet = Sheet();
+        crowns = Drops(count / DropsToASplash);
         maps.GiveTo(mist);
+        maps.GiveTo(splash);
         veil.SetShaderParameter("chance", maps.Chance);
         falling = Add("Rain", drops, rain);
         lying = Add("Mist", sheet, mist);
+        splashes = Add("Splashes", crowns, splash);
         walls = [.. new[] { LandWeather.VeilMetres, FarVeilMetres }.Select(r => new CylinderMesh { TopRadius = r, BottomRadius = r, Height = 0.7f * r, RadialSegments = 32, Rings = 1, CapTop = false, CapBottom = false })];
         veils.AddRange(walls.Select((w, i) => Add($"Sheets{i}", w, veil)));
         parent.AddChild(node);
@@ -55,10 +64,10 @@ internal sealed class LandAir : IDisposable
     /// <summary>The weather as it is now, and the colour of the haze, which is the sky's light in the air.</summary>
     public void Show(LandWeather weather, Vector3 haze, float misty)
     {
-        falling.Visible = weather.Rain > 0;
+        falling.Visible = splashes.Visible = weather.Rain > 0;
         veils.ForEach(v => v.Visible = weather.Rain > 0);
         lying.Visible = misty > 0.02f;
-        foreach (var material in new[] { rain, veil })
+        foreach (var material in new[] { rain, veil, splash })
         {
             material.SetShaderParameter("raining", weather.Rain);
             material.SetShaderParameter("light_in", haze);
@@ -72,19 +81,21 @@ internal sealed class LandAir : IDisposable
     public void Follow(Vector3 camera, float pixelMetres, double delta)
     {
         carried = (carried + (wind * (float)delta * DropsDrift)).PosMod(DropsBox);
-        falling.Position = camera;
+        falling.Position = splashes.Position = camera;
         veils.ForEach(v => v.Position = camera + new Vector3(0, 40, 0));
         // By whole cells of the ground's own grid, or the sheet would be seen to crawl over it.
         lying.Position = new Vector3(Mathf.Round(camera.X / MistCell) * MistCell, 0, Mathf.Round(camera.Z / MistCell) * MistCell);
         rain.SetShaderParameter("pixel", pixelMetres);
+        splash.SetShaderParameter("pixel", pixelMetres);
         rain.SetShaderParameter("carried", carried);
     }
 
     public void Dispose()
     {
         maps.Forget(mist);
+        maps.Forget(splash);
         node.Free();
-        foreach (var made in new IDisposable[] { drops, sheet, rain, veil, mist }.Concat(walls))
+        foreach (var made in new IDisposable[] { drops, sheet, crowns, rain, veil, splash, mist }.Concat(walls))
         {
             made.Dispose();
         }
@@ -110,13 +121,13 @@ internal sealed class LandAir : IDisposable
         var (points, corners, own, indices) = (new Vector3[4 * count], new Vector2[4 * count], new Vector2[4 * count], new int[6 * count]);
         for (var i = 0; i < count; i++)
         {
-            // Spread evenly by five numbers that have nothing to do with each other.
-            float Chance(double by) => (float)((i + 0.5) * by % 1);
-            var at = new Vector3(Chance(0.8566748838), Chance(0.7338918566), Chance(0.6287067210));
+            // By chance and not spread evenly: even spreading has rows in it, and they are seen as combs of threads side by side.
+            float Chance(int row) => (float)Math.Abs(Math.Sin((i * 12.9898) + (row * 78.233)) * 43758.5453 % 1);
+            var at = new Vector3(Chance(0), Chance(1), Chance(2));
             for (var corner = 0; corner < 4; corner++)
             {
                 var k = (4 * i) + corner;
-                (points[k], corners[k], own[k]) = (at, new Vector2(corner & 1, corner >> 1), new Vector2(Chance(0.5385972572), Chance(0.4614018389)));
+                (points[k], corners[k], own[k]) = (at, new Vector2(corner & 1, corner >> 1), new Vector2(Chance(3), Chance(4)));
             }
 
             for (var k = 0; k < Corners.Length; k++)
