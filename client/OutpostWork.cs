@@ -35,17 +35,37 @@ internal sealed record OutpostReady(string Key, int Level, IReadOnlyList<Outpost
     // So many points at the most are in one part.
     private const int MostPoints = 8_000;
 
+    // From so near the poured ground's rim on it has holes in it (outpost.gdshaderinc): a little before the shader begins with them.
+    private const float RimFrom = 0.7f;
+
     /// <summary>Turns a piece.</summary>
     public static OutpostReady Of(OutpostPiece from, int level)
     {
         var all = from.Mesh.Mesh.Indices;
+        var (whole, rim) = (new List<int>(all.Length), new List<int>());
+        for (var i = 0; i < all.Length; i += 3)
+        {
+            // What has holes in it costs several times as much to draw as what has none: so it is by itself, and only near by.
+            var isRim = level == 0 && Enumerable.Range(i, 3).Any(k => IsRim(from.Mesh, all[k]));
+            (isRim ? rim : whole).AddRange([all[i], all[i + 1], all[i + 2]]);
+        }
+
         List<OutpostPart> parts = [];
+        Gather(from.Mesh, whole, false, parts);
+        Gather(from.Mesh, rim, true, parts);
+        return new OutpostReady(from.Key, level, parts);
+    }
+
+    private static bool IsRim(OutpostMesh piece, int point) => piece.Traits[4 * point] == (byte)OutpostStuff.Slab && piece.Weather[(2 * point) + 1] > RimFrom;
+
+    private static void Gather(OutpostMesh piece, List<int> all, bool isRim, List<OutpostPart> parts)
+    {
         // Where each point of the piece is in the part that is being gathered, or less than nothing.
-        var placed = new int[from.Mesh.Mesh.Positions.Length / 3];
+        var placed = new int[piece.Mesh.Positions.Length / 3];
         Array.Fill(placed, -1);
         List<int> points = [];
         List<int> indices = [];
-        for (var i = 0; i < all.Length; i += 3)
+        for (var i = 0; i < all.Count; i += 3)
         {
             // The library winds a triangle counter-clockwise from outside, and the engine clockwise.
             foreach (var point in new[] { all[i], all[i + 2], all[i + 1] })
@@ -59,24 +79,22 @@ internal sealed record OutpostReady(string Key, int Level, IReadOnlyList<Outpost
                 indices.Add(placed[point]);
             }
 
-            if (points.Count > MostPoints - 3 || i + 3 >= all.Length)
+            if (points.Count > MostPoints - 3 || i + 3 >= all.Count)
             {
-                parts.Add(OutpostPart.Of(from.Mesh, points, [.. indices]));
+                parts.Add(OutpostPart.Of(piece, points, [.. indices], isRim));
                 points.ForEach(p => placed[p] = -1);
                 points.Clear();
                 indices.Clear();
             }
         }
-
-        return new OutpostReady(from.Key, level, parts);
     }
 }
 
 /// <summary>A part of a piece, turned into the engine's own numbers beside the frames: U's way as its tangent, the surface's own metres as UV, the weather as UV2 and the traits as colour.</summary>
-internal sealed record OutpostPart(Vector3[] Points, Vector3[] Normals, float[] Tangents, Vector2[] Laid, Vector2[] Weather, Color[] Traits, int[] Indices)
+internal sealed record OutpostPart(Vector3[] Points, Vector3[] Normals, float[] Tangents, Vector2[] Laid, Vector2[] Weather, Color[] Traits, int[] Indices, bool IsRim)
 {
     /// <summary>The part of a piece that has these of its points.</summary>
-    public static OutpostPart Of(OutpostMesh piece, List<int> of, int[] indices)
+    public static OutpostPart Of(OutpostMesh piece, List<int> of, int[] indices, bool isRim)
     {
         var count = of.Count;
         var (points, normals, tangents, laid, weather) = (new Vector3[count], new Vector3[count], new float[4 * count], new Vector2[count], new Vector2[count]);
@@ -92,7 +110,7 @@ internal sealed record OutpostPart(Vector3[] Points, Vector3[] Normals, float[] 
             traits[i] = Color.Color8(piece.Traits[4 * from], piece.Traits[(4 * from) + 1], piece.Traits[(4 * from) + 2], piece.Traits[(4 * from) + 3]);
         }
 
-        return new OutpostPart(points, normals, tangents, laid, weather, traits, indices);
+        return new OutpostPart(points, normals, tangents, laid, weather, traits, indices, isRim);
 
         static Vector3 At(float[] numbers, int i) => new(numbers[3 * i], numbers[(3 * i) + 1], numbers[(3 * i) + 2]);
     }

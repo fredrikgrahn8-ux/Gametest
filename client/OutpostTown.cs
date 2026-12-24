@@ -31,7 +31,7 @@ internal sealed class OutpostTown : IDisposable
     private readonly List<MeshInstance3D> shades = [];
     private readonly ShaderMaterial surface = new();
     private readonly ShaderMaterial farther = new();
-    // What was poured on the ground, near by: its rim has holes in it, and no other thing has to pay for that.
+    // The rim of what was poured on the ground, near by. It has holes in it, and a surface with holes costs the card several times as much: the yard with this on all of it made a picture take three times as long.
     private readonly ShaderMaterial poured = new();
     private readonly Queue<Action> steps = new();
     private readonly Queue<string> coming;
@@ -281,13 +281,13 @@ internal sealed class OutpostTown : IDisposable
         meshes.Add(mesh);
         foreach (var part in piece.Parts)
         {
-            steps.Enqueue(() => AddPart(mesh, part));
+            steps.Enqueue(() => AddPart(mesh, part, part.IsRim ? poured : piece.Level > 0 ? farther : surface));
         }
 
         steps.Enqueue(() => AddInstance(piece.Key, piece.Level, mesh));
     }
 
-    private static void AddPart(ArrayMesh mesh, OutpostPart part)
+    private static void AddPart(ArrayMesh mesh, OutpostPart part, ShaderMaterial material)
     {
         using var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
@@ -299,6 +299,7 @@ internal sealed class OutpostTown : IDisposable
         arrays[(int)Mesh.ArrayType.Color] = part.Traits;
         arrays[(int)Mesh.ArrayType.Index] = part.Indices;
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
     }
 
     private void AddInstance(string key, int level, ArrayMesh mesh)
@@ -307,7 +308,7 @@ internal sealed class OutpostTown : IDisposable
         var isYard = key == "yard";
         var instance = new MeshInstance3D
         {
-            Name = $"{key}{level}", Mesh = mesh, MaterialOverride = level > 0 ? farther : isYard ? poured : surface,
+            Name = $"{key}{level}", Mesh = mesh,
             CastShadow = isYard || level == 0 ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
         };
         Node.AddChild(instance);
