@@ -257,7 +257,7 @@ public class GuiTableTests
         yield return ("the lamp is empty", new() { Lamp = new(LampIs.Empty) });
         yield return ("the lamp has no cell", new() { Lamp = new(LampIs.NoCell) });
         yield return ("nothing at all, and Alt", new() { Suit = new(100, BodyState.Healthy), OtherKeys = [("B", "Backpack"), ("L", "Lamp on or off")] });
-        foreach (var kind in new[] { WordKind.Connecting, WordKind.MakingGround, WordKind.Trouble, WordKind.Fault, WordKind.Lost })
+        foreach (var kind in new[] { WordKind.Connecting, WordKind.MakingGround, WordKind.Plainer, WordKind.Trouble, WordKind.Fault, WordKind.Lost })
         {
             yield return ($"{kind}", new() { Word = new(kind) });
         }

@@ -49,6 +49,7 @@ public static partial class GuiMatch
     {
         Town = TownOf(sees),
         Goal = GoalOf(sees),
+        NobodyBuys = NobodyBuys(sees),
         Thing = ThingNear(sees)?.Recipe,
         Silo = SiloOf(sees),
         Comrade = ToGive(sees) is { } gives ? new(gives.To.Place, CellThings.KindOf(gives.Thing.Recipe)) : null,

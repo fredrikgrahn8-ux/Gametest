@@ -109,6 +109,7 @@ public class GuiTownTests
         Assert.Null(GuiMatch.StateOf(packed with { XCm = Silo.XCm, ZCm = Silo.ZCm }).Goal);
         Assert.Equal("Deliver your ore at the board", Goal(packed with { Ore = 450, XCm = 0 }));
         Assert.Equal("Sell your ore at the counter", Goal(packed with { Ore = 50, Outpost = Told with { Order = new(OrderNow.Filled, 400, 400) } }));
+        Assert.Null(Goal(packed with { Ore = 50, Outpost = Told with { Order = new(OrderNow.Filled, 400, 400), TreasuryWh = Told.PriceWh - 1 } }));
 
         // Nobody is sent to a silo that the ledger last said was empty, nor anywhere before the server has told.
         Assert.Null(Goal(packed with { Outpost = mine.Outpost! with { SiloOre = 0 } }));
@@ -153,6 +154,8 @@ public class GuiTownTests
         Assert.Equal((string.Empty, "The evening so far"), (card.Key, card.Title));
         Assert.Equal(["450 ore for 35.0 cells", "noticed twice"], card.Facts);
         Assert.DoesNotContain(Shown(after with { Ore = 50 }), i => i.Title == "The evening so far");
+        // Who has ore that nobody has cells for has done what there was to do.
+        Assert.Contains(Shown(after with { Ore = 50, Outpost = Told with { TreasuryWh = 0 } }), i => i.Title == "The evening so far");
         Assert.DoesNotContain(Shown(after with { Zone = (byte)Zone.FreeLand }), i => i.Title == "The evening so far");
     }
 

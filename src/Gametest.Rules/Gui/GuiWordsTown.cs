@@ -112,7 +112,7 @@ public static partial class GuiWords
     /// <summary>What a thing in the locker is good for on the way, or null.</summary>
     public static string? GoodFor(ThingKind kind) => kind switch
     {
-        ThingKind.Tool => "stops the lock's countdown",
+        ThingKind.Tool => "stops the countdown",
         ThingKind.Torch => "frees a jammed cut",
         ThingKind.Pack => "lights the lamp",
         ThingKind.Suit => "takes hits",

@@ -241,6 +241,7 @@ public partial class Match : Node3D
 
     /// <summary>The camera's distance from the feet, in metres; today's distance by default.</summary>
     private double cameraDistance = CameraRig.DefaultDistanceMetres;
+    private readonly CameraReach cameraReach = new();
     private ClientTurns? clientTurns;
     private State lastSent = new(0, 0, 0);
     private Roster? roster;
@@ -310,7 +311,7 @@ public partial class Match : Node3D
         AddChild(silo);
         if (!smoke)
         {
-            land = new LandView(LandLooks.Asked(OS.GetCmdlineUserArgs()));
+            land = new LandView(new LookChoice(OS.GetCmdlineUserArgs(), LookSettings.Load()));
             AddChild(land);
             land.Meet(ground, camera, GetNode<WorldEnvironment>("Environment"), sun, silo, crates, buoys);
             land.Meet(traces, border);
@@ -885,6 +886,10 @@ public partial class Match : Node3D
 
         ShowDeeds();
         land?.Follow([own, .. others.Values.Select(o => o.Node)], delta);
+        if (land?.Drawn(delta, DisplayServer.WindowIsFocused()) == true)
+        {
+            says.Say(new Word(WordKind.Plainer), (long)Time.GetTicksMsec());
+        }
     }
 
     /// <summary>The way the own player walks for the other window's, when it was asked to come along (<see cref="ComradeTalk"/>).</summary>
@@ -1539,8 +1544,17 @@ public partial class Match : Node3D
         var pose = CameraRig.Pose(
             at.X, at.Y, at.Z, headingDegrees, cameraYawOffset, cameraPitch, cameraDistance,
             CameraGroundAt, CameraSettings.GroundClearanceMetres);
-        camera.Position = new Vector3((float)pose.X, (float)pose.Y, (float)pose.Z);
+        camera.Position = BeforeWalls(at + (Vector3.Up * CameraSettings.HeadMetres), new Vector3((float)pose.X, (float)pose.Y, (float)pose.Z));
         camera.LookAt(new Vector3((float)pose.LookX, (float)pose.LookY, (float)pose.LookZ), Vector3.Up);
+    }
+
+    /// <summary>The camera's place on the player's side of what stands between them; where nothing does, the place it has.</summary>
+    private Vector3 BeforeWalls(Vector3 head, Vector3 behind)
+    {
+        var way = behind - head;
+        var wanted = way.Length();
+        var far = cameraReach.Of(wanted, land?.Free(head, behind) ?? 1, GetProcessDeltaTime());
+        return far < wanted ? head + (way * (float)(far / wanted)) : behind;
     }
 
     /// <summary>

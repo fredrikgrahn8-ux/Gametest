@@ -47,6 +47,9 @@ public sealed record GuiState
     /// <summary>What there is to do next, or null.</summary>
     public Goal? Goal { get; init; }
 
+    /// <summary>Whether the outpost has said that nobody there takes ore any more: the buyer has no cells, and the order is not the player's.</summary>
+    public bool NobodyBuys { get; init; }
+
     /// <summary>What the evening has given, or null before anything was sold.</summary>
     public EveningSum? Evening { get; init; }
 
@@ -279,6 +282,9 @@ public sealed record LampNow(LampIs Is, int LeftWh = 0);
 /// <summary>What the game can say for a moment, the most important last.</summary>
 public enum WordKind
 {
+    /// <summary>The game has gone over to a plainer look by itself (<see cref="LookChoice"/>).</summary>
+    Plainer,
+
     /// <summary>Something beside the game went wrong, such as the second window closing; the old screen says what.</summary>
     Trouble,
 

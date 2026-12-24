@@ -103,7 +103,7 @@ public sealed class WordNow
         WordKind.OreTaken => 8_000,
         WordKind.Deal => 5_000,
         WordKind.BuoyCalls => 5_000,
-        WordKind.Trouble => 10_000,
+        WordKind.Trouble or WordKind.Plainer => 10_000,
         _ => 0,
     };
 

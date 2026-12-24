@@ -58,6 +58,8 @@ internal sealed partial class LandView : Node3D
     private double watched;
     private double longest;
     private bool prepares;
+    private LookChoice? choice;
+    private bool wasInFront = true;
 
     /// <summary>For Godot, which wants every node to have a constructor without parameters.</summary>
     public LandView()
@@ -67,6 +69,10 @@ internal sealed partial class LandView : Node3D
 
     /// <summary>The highland in this look, once the ground is there.</summary>
     public LandView(LandLook look) => (Look, Name) = (look, "Land");
+
+    /// <summary>The highland in the look of this choice, which F4 and slow pictures change (<see cref="Drawn"/>).</summary>
+    public LandView(LookChoice choice)
+        : this(choice.Look) => this.choice = choice;
 
     /// <summary>The look that is wanted; it is what is seen when <see cref="IsShown"/> says so.</summary>
     public LandLook Look { get; private set; }
@@ -134,9 +140,35 @@ internal sealed partial class LandView : Node3D
     {
         if (@event is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F4 })
         {
-            Show(LandLooks.Next(Look));
+            Show(choice?.Press() ?? LandLooks.Next(Look));
+            LookSettings.Keep(choice?.ToKeep);
             GetViewport().SetInputAsHandled();
         }
+    }
+
+    /// <summary>One picture more of a match, in a window that is in front or not. What the other window has chosen is taken when this one comes to the front.</summary>
+    /// <returns>Whether the pictures have come so slowly that the game has gone over to a plainer look with this one.</returns>
+    public bool Drawn(double took, bool isInFront)
+    {
+        if (choice is null)
+        {
+            return false;
+        }
+
+        if (isInFront && !wasInFront && choice.TakeKept(LookSettings.Load()))
+        {
+            Show(choice.Look);
+        }
+
+        wasInFront = isInFront;
+        if (!choice.Drawn(took, isInFront && IsReady))
+        {
+            return false;
+        }
+
+        Show(choice.Look);
+        LookSettings.Keep(choice.ToKeep);
+        return true;
     }
 
     /// <summary>The ground is drawn: works out what is to lie on it, and shows it when it is done. With the old look nothing is made before another is asked for.</summary>
@@ -189,6 +221,9 @@ internal sealed partial class LandView : Node3D
         (dayMs, weather) = (day, rulesWeather);
         light?.Hurry();
     }
+
+    /// <summary>How much of the way from a player's head to the camera is free, 0 to 1: a house or a roof that is seen would hide the player from it.</summary>
+    public float Free(Vector3 head, Vector3 behind) => IsShown ? outpost?.Free(head, behind) ?? 1 : 1;
 
     /// <summary>What is under a foot at a drawn place, as it is seen there; null while the old look is what is seen, which knows no more than the rules.</summary>
     public LandTread? TreadAt(Vector3 at) => IsShown && light is not null ? work!.Feet.At(at.X, at.Z, light.Weather.Wet) : null;

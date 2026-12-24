@@ -1047,6 +1047,10 @@ Alt: Word Top {4} Looking for the server
 new: Word Top {3} Making the ground
 known: Word Top {3} Making the ground
 Alt: Word Top {3} Making the ground
+== Plainer
+new: Word Top {17} The land is drawn plainer now // The picture was slow. Press [F4] to have it as it was.
+known: Word Top {6} The land is drawn plainer now (more)
+Alt: Word Top {17} The land is drawn plainer now // The picture was slow. Press [F4] to have it as it was.
 == Trouble
 new: Word Top {7} Something went wrong // Press [F3] to read what.
 known: Word Top {3} Something went wrong (more)
@@ -1105,17 +1109,17 @@ Alt: Self BottomLeft {6} 18:20, In town, no shots here
 Alt: Self BottomLeft {5} 6.0 cells on your account
 == outpost: the locker is open
 new: Bag Bag {13} [E] Your locker, 1 of 2 go with you // Press a number. [E] closes it.
-new: Bag Bag {8} [1] Breaching tool, with you, stops the lock's countdown
+new: Bag Bag {7} [1] Breaching tool, with you, stops the countdown
 new: Bag Bag {9} [2] Cutting torch, in the locker, frees a jammed cut
 new: Bag Bag {8} [3] Cell pack, in the locker, lights the lamp
 new: Bag Bag {7} [4] Test suit, in the locker, takes hits
 known: Bag Bag {8} [E] Your locker, 1 of 2 go with you (more)
-known: Bag Bag {8} [1] Breaching tool, with you, stops the lock's countdown
+known: Bag Bag {7} [1] Breaching tool, with you, stops the countdown
 known: Bag Bag {9} [2] Cutting torch, in the locker, frees a jammed cut
 known: Bag Bag {8} [3] Cell pack, in the locker, lights the lamp
 known: Bag Bag {7} [4] Test suit, in the locker, takes hits
 Alt: Bag Bag {13} [E] Your locker, 1 of 2 go with you // Press a number. [E] closes it.
-Alt: Bag Bag {8} [1] Breaching tool, with you, stops the lock's countdown
+Alt: Bag Bag {7} [1] Breaching tool, with you, stops the countdown
 Alt: Bag Bag {9} [2] Cutting torch, in the locker, frees a jammed cut
 Alt: Bag Bag {8} [3] Cell pack, in the locker, lights the lamp
 Alt: Bag Bag {7} [4] Test suit, in the locker, takes hits

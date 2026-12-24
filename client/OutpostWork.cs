@@ -9,7 +9,8 @@ namespace Gametest.Client;
 /// <param name="Ready">All of its pieces, as the engine wants them.</param>
 /// <param name="Sky">How open each place there is to the sky, and how much of the lamps' light it has.</param>
 /// <param name="Crates">The crates' forms, by the names that they have among the outpost's things.</param>
-internal sealed record OutpostWork(IReadOnlyList<OutpostForm> Levels, IReadOnlyList<OutpostReady> Ready, OutpostSky Sky, IReadOnlyDictionary<string, ThingForm> Crates)
+/// <param name="Sight">What is in the way of a camera.</param>
+internal sealed record OutpostWork(IReadOnlyList<OutpostForm> Levels, IReadOnlyList<OutpostReady> Ready, OutpostSky Sky, IReadOnlyDictionary<string, ThingForm> Crates, OutpostSight Sight)
 {
     private static readonly string[] CrateForms = ["crate", "heavy"];
 
@@ -23,10 +24,11 @@ internal sealed record OutpostWork(IReadOnlyList<OutpostForm> Levels, IReadOnlyL
         Parallel.For(0, levels.Length, new ParallelOptions { CancellationToken = given }, i => levels[i] = OutpostForm.Build(Height, i));
         var crates = Task.Run(() => CrateForms.ToDictionary(k => k, k => FormOf(k, given)), given);
         var sky = Task.Run(() => OutpostSky.Of(levels[^1], Height, given), given);
+        var sight = Task.Run(() => OutpostSight.Of(levels[^1]), given);
         var pieces = levels.SelectMany((l, i) => l.Pieces.Select(p => (Piece: p, Level: i))).ToArray();
         var ready = new OutpostReady[pieces.Length];
         Parallel.For(0, ready.Length, new ParallelOptions { CancellationToken = given }, i => ready[i] = OutpostReady.Of(pieces[i].Piece, pieces[i].Level));
-        return new OutpostWork(levels, ready, sky.Result, crates.Result);
+        return new OutpostWork(levels, ready, sky.Result, crates.Result, sight.Result);
     }
 
     private static ThingForm FormOf(string key, CancellationToken given)

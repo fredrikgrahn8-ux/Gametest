@@ -16,7 +16,7 @@ internal sealed class LandOutpost : IDisposable
     private const float NearMetres = 400;
 
     // So much of a frame is given to the pieces while they come.
-    private const int FrameMs = 6;
+    private const int FrameMs = 3;
 
     // How bright a lamp's middle is from far off, where the picture lets what is bright spread, and where it does not.
     private const float BrightWithGlow = 1.05f;
@@ -34,6 +34,7 @@ internal sealed class LandOutpost : IDisposable
     private LandQuality? quality;
     private float lit = 1;
     private bool isGone;
+    private OutpostSight? sight;
 
     /// <summary>The outpost of a match; the plain boxes are what is seen until its form is done.</summary>
     /// <param name="parent">The land.</param>
@@ -56,6 +57,18 @@ internal sealed class LandOutpost : IDisposable
 
     /// <summary>Whether one who looks from there sees it come.</summary>
     public bool IsNear(Vector3 from) => new Vector2(from.X - middle.X, from.Z - middle.Z).Length() < NearMetres;
+
+    /// <summary>How much of the way between two drawn places is free of its houses and roofs, 0 to 1; all of it while the plain boxes are what is seen.</summary>
+    public float Free(Vector3 from, Vector3 to)
+    {
+        if (sight is null || quality is null)
+        {
+            return 1;
+        }
+
+        var (one, other) = (from - middle, to - middle);
+        return sight.Free(new(one.X, one.Y, one.Z), new(other.X, other.Y, other.Z));
+    }
 
     /// <summary>Keeps rain from falling under its roofs.</summary>
     public void Shelter(LandAir air)
@@ -124,6 +137,8 @@ internal sealed class LandOutpost : IDisposable
                 return;
             }
 
+            // The land may be gone while a frame is waited for; the tree is not.
+            var tree = parent.GetTree();
             var clock = Stopwatch.StartNew();
             var whole = new OutpostTown(parent, made, field, isGradual: true, hasRain: false);
             whole.Node.Visible = false;
@@ -140,7 +155,7 @@ internal sealed class LandOutpost : IDisposable
 
                 longest = Math.Max(longest, clock.ElapsedMilliseconds - from);
                 frames++;
-                await parent.ToSignal(parent.GetTree(), SceneTree.SignalName.ProcessFrame);
+                await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
                 if (isGone)
                 {
                     return;
@@ -149,7 +164,7 @@ internal sealed class LandOutpost : IDisposable
                 from = clock.ElapsedMilliseconds;
             }
 
-            (town, coming) = (whole, null);
+            (town, coming, sight) = (whole, null, made.Sight);
             Show(quality);
             GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: the outpost is there, handed over in {frames} frames, the first {first} ms and none of the others over {longest} ms"));
         }
@@ -159,7 +174,9 @@ internal sealed class LandOutpost : IDisposable
         }
         catch (Exception e)
         {
-            // The boxes are still there.
+            // The boxes are still there, and what was made of the town goes.
+            coming?.Dispose();
+            coming = null;
             GD.PrintErr($"match: the outpost could not be given its form: {e.GetType().Name}: {e.Message}");
         }
 

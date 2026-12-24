@@ -64,8 +64,8 @@ public static partial class GuiNow
 
     private static string Along(TownHere town) => GuiWords.GoAlong(town.Rows.Count(r => !r.InLocker));
 
-    // Between the places in town, once all the ore is gone: what it came to.
-    private static Draft? OfEvening(GuiState state) => state is { Evening: { Ore: > 0 } sum, Ore: 0, Zone: (byte)Zone.Town }
+    // Between the places in town, once all the ore is gone, or nobody is left who takes it: what it came to.
+    private static Draft? OfEvening(GuiState state) => state is { Evening: { Ore: > 0 } sum, Zone: (byte)Zone.Town } and ({ Ore: 0 } or { NobodyBuys: true })
         ? Card(string.Empty, GuiWords.EveningSoFar, [$"{GuiWords.LooseOre(sum.Ore)} {GuiWords.For(sum.Wh)}", GuiWords.NoticedTimes(sum.Noticed)], sum.LastNoticed)
         : null;
 

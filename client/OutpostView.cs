@@ -59,10 +59,14 @@ public partial class OutpostView : Node3D
     /// </summary>
     internal void ShowForms(bool have, float grassMetres, float lit)
     {
-        layers = have ? 0u : 1u;
-        foreach (var box in boxes.Values.Concat(walls))
+        var wanted = have ? 0u : 1u;
+        if (layers != wanted)
         {
-            box.Layers = layers;
+            layers = wanted;
+            foreach (var box in boxes.Values.Concat(walls))
+            {
+                box.Layers = layers;
+            }
         }
 
         if (!grassMetres.Equals(seenOver))

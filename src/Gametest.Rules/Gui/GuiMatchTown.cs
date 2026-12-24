@@ -22,6 +22,7 @@ public static partial class GuiMatch
             CellsWh = state.CellsWh,
             Zone = state.Zone,
             Goal = state.Goal,
+            NobodyBuys = state.NobodyBuys,
             Evening = state.Evening,
             ComradeSays = state.ComradeSays,
             KeysElsewhere = state.KeysElsewhere,
@@ -55,8 +56,10 @@ public static partial class GuiMatch
         var taker => taker == sees.PlayerId ? OrderIs.Yours : OrderIs.Anothers,
     };
 
+    private static bool NobodyBuys(ClientSees sees) => sees.Outpost is { } now && now.TreasuryWh < now.PriceWh && OrderOf(sees) != OrderIs.Yours;
+
     // Only what follows from what was told: nobody is sent to a silo that the ledger last said was empty, and no one is told to pack
-    // what lies in no locker of theirs. At the silo its own card says what to do.
+    // what lies in no locker of theirs, or to sell to one who has no cells left. At the silo its own card says what to do.
     private static Goal? GoalOf(ClientSees sees)
     {
         if (!sees.HasOutpost || sees.Outpost is not { } now || JobText.Shows(sees.HasSilo, sees.XCm, sees.ZCm))
@@ -68,7 +71,7 @@ public static partial class GuiMatch
         return (order, sees.Ore) switch
         {
             (OrderIs.Yours, > 0) => At(GoalIs.Deliver, OutpostPlace.Board),
-            (_, > 0) => At(GoalIs.Sell, OutpostPlace.Counter),
+            (_, > 0) when !NobodyBuys(sees) => At(GoalIs.Sell, OutpostPlace.Counter),
             (OrderIs.Free, _) when now.SiloOre > 0 => At(GoalIs.TakeOrder, OutpostPlace.Board),
             (OrderIs.Yours, _) when inTown && sees.Carried.Count == 0 && sees.LockerRows.Any(r => r.InLocker) => At(GoalIs.Pack, OutpostPlace.Locker),
             (OrderIs.Yours, _) when sees.HasSilo && now.SiloOre > 0 => To(GoalIs.Fetch, Silo.XCm, Silo.ZCm),

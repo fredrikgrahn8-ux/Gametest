@@ -31,6 +31,9 @@ public static class CameraSettings
     /// <summary>The least height of the camera over the drawn ground under it, in metres.</summary>
     public const double GroundClearanceMetres = 0.3;
 
+    /// <summary>How high over the feet the point is that the camera is always to have in sight, past walls and roofs, in metres.</summary>
+    public const float HeadMetres = 1.5f;
+
     /// <summary>How fast the camera comes back behind the character when <c>free_look</c> is let go, in degrees a second.</summary>
     public const double FreeLookReturnDegreesPerSecond = 360;
 }

@@ -1,0 +1,133 @@
+namespace Gametest.Rules.Tests;
+
+public class LookChoiceTests
+{
+    [Fact]
+    public void AStartIsRichUntilThePicturesHaveBeenSlowForSomeTime()
+    {
+        var choice = new LookChoice([], null);
+
+        Assert.Equal((LandLook.Rich, LookBy.Nobody), (choice.Look, choice.By));
+        Assert.Null(choice.ToKeep);
+        Assert.InRange(SecondsUntilPlainer(choice, 0.1), 14, 16);
+        Assert.Equal((LandLook.Middle, LookBy.Itself), (choice.Look, choice.By));
+        Assert.Equal(new LookKept(LandLook.Middle, LookBy.Itself), choice.ToKeep);
+    }
+
+    [Theory]
+    [InlineData(0.016)]
+    [InlineData(1 / 30.0)]
+    public void ThirtyPicturesASecondAreEnough(double took) => Assert.Equal(-1, SecondsUntilPlainer(new LookChoice([], null), took));
+
+    [Fact]
+    public void ALittleSlowerIsTooSlow() => Assert.NotEqual(-1, SecondsUntilPlainer(new LookChoice([], null), 0.036));
+
+    [Fact]
+    public void OneLongHaltDoesNotDecide()
+    {
+        var choice = new LookChoice([], null);
+        for (var i = 0; i < 900; i++)
+        {
+            Assert.False(choice.Drawn(i % 300 == 299 ? 4 : 0.02, counts: true));
+        }
+    }
+
+    [Fact]
+    public void WhatIsDrawnWhileItLoadsOrBehindAnotherWindowIsNotMeasured()
+    {
+        var choice = new LookChoice([], null);
+        for (var i = 0; i < 1_000; i++)
+        {
+            // Fourteen seconds at a time, and each time it begins again.
+            Assert.False(choice.Drawn(0.1, counts: i % 140 != 0));
+        }
+    }
+
+    [Theory]
+    [InlineData("--look=rich")]
+    [InlineData("--timeline=a.json --look=rich")]
+    public void WhatTheStartLineAsksForStands(string args)
+    {
+        var choice = new LookChoice(args.Split(' '), new(LandLook.Cheap, LookBy.Hand));
+
+        Assert.Equal((LandLook.Rich, LookBy.Hand), (choice.Look, choice.By));
+        Assert.Equal(-1, SecondsUntilPlainer(choice, 0.2));
+    }
+
+    [Fact]
+    public void AMatchThatIsPlayedByATimelineKeepsTheOldLookWhateverIsKept()
+    {
+        var choice = new LookChoice(["--timeline=a.json"], new(LandLook.Middle, LookBy.Hand));
+
+        Assert.Equal(LandLook.Old, choice.Look);
+        Assert.Equal(-1, SecondsUntilPlainer(choice, 0.2));
+        Assert.Null(choice.ToKeep);
+    }
+
+    [Fact]
+    public void TheKeyBringsRichBackAtOnceAndThenItStays()
+    {
+        var choice = new LookChoice([], null);
+        SecondsUntilPlainer(choice, 0.1);
+
+        Assert.Equal(LandLook.Rich, choice.Press());
+        Assert.Equal(-1, SecondsUntilPlainer(choice, 0.1));
+        Assert.Equal(new LookKept(LandLook.Rich, LookBy.Hand), choice.ToKeep);
+    }
+
+    [Fact]
+    public void ByHandTheKeyGoesRoundAsBefore()
+    {
+        var choice = new LookChoice([], null);
+
+        Assert.Equal([LandLook.Middle, LandLook.Cheap, LandLook.Old, LandLook.Rich], new[] { choice.Press(), choice.Press(), choice.Press(), choice.Press() });
+    }
+
+    [Fact]
+    public void TheOldLookIsNotKept()
+    {
+        var choice = new LookChoice(["--look=cheap"], null);
+
+        Assert.Equal(LandLook.Old, choice.Press());
+        Assert.Null(choice.ToKeep);
+        Assert.Equal(LandLook.Rich, new LookChoice([], new(LandLook.Old, LookBy.Hand)).Look);
+    }
+
+    [Fact]
+    public void TheNextStartIsAsItWasLeft()
+    {
+        Assert.Equal(LandLook.Middle, new LookChoice([], new(LandLook.Middle, LookBy.Itself)).Look);
+
+        var rich = new LookChoice([], new(LandLook.Rich, LookBy.Hand));
+        Assert.Equal(LandLook.Rich, rich.Look);
+        Assert.Equal(-1, SecondsUntilPlainer(rich, 0.1));
+    }
+
+    [Fact]
+    public void AWindowFollowsWhatTheOtherHasKeptUnlessItsOwnPlayerHasChosen()
+    {
+        var follows = new LookChoice([], null);
+        Assert.False(follows.TakeKept(null));
+        Assert.True(follows.TakeKept(new(LandLook.Middle, LookBy.Itself)));
+        Assert.False(follows.TakeKept(new(LandLook.Middle, LookBy.Itself)));
+        Assert.Equal(LandLook.Middle, follows.Look);
+
+        var chosen = new LookChoice(["--look=rich"], null);
+        Assert.False(chosen.TakeKept(new(LandLook.Middle, LookBy.Hand)));
+        Assert.Equal(LandLook.Rich, chosen.Look);
+    }
+
+    // How long a minute's pictures, each as slow, go on before the game goes over; -1 when it does not.
+    private static double SecondsUntilPlainer(LookChoice choice, double took)
+    {
+        for (var at = took; at < 60; at += took)
+        {
+            if (choice.Drawn(took, counts: true))
+            {
+                return at;
+            }
+        }
+
+        return -1;
+    }
+}
