@@ -30,8 +30,8 @@ uniform vec3 wind = vec3(0.6, 0.0, 0.3);
 const int LAYER[16] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0, 8, 6 };
 // How large a square of the weave is, in metres.
 const float SIZE[16] = { 0.036, 0.060, 0.026, 0.034, 0.050, 0.040, 0.032, 0.040, 0.110, 0.030, 0.050, 0.050, 0.060, 0.036, 0.130, 0.032 };
-const float ROUGH[16] = { 0.90, 0.40, 0.80, 0.95, 0.96, 0.66, 0.92, 0.86, 0.50, 0.38, 0.84, 0.70, 0.97, 0.92, 0.58, 0.92 };
-const float WORN_ROUGH[16] = { 0.86, 0.55, 0.74, 0.92, 0.95, 0.80, 0.94, 0.90, 0.36, 0.30, 0.90, 0.68, 0.95, 0.90, 0.76, 0.94 };
+const float ROUGH[16] = { 0.90, 0.40, 0.80, 0.95, 0.96, 0.66, 0.92, 0.86, 0.56, 0.44, 0.84, 0.70, 0.97, 0.92, 0.60, 0.92 };
+const float WORN_ROUGH[16] = { 0.86, 0.55, 0.74, 0.92, 0.95, 0.80, 0.94, 0.90, 0.50, 0.40, 0.90, 0.68, 0.95, 0.90, 0.60, 0.94 };
 // How much water it takes up: what takes up much goes dark and stays dull; on what takes up none the water stands in beads and runs off.
 const float DRINKS[16] = { 0.80, 0.05, 0.70, 0.95, 0.9, 0.10, 0.85, 0.80, 0.0, 0.0, 0.15, 0.65, 0.95, 0.80, 0.0, 0.85 };
 // How its nap catches the light from behind.
@@ -54,7 +54,10 @@ void vertex() {
 	vec3 blows = (vec4(wind, 0.0) * MODEL_MATRIX).xyz;
 	float hard = min(length(wind), 12.0);
 	float shake = sin(TIME * (3.1 + 0.55 * hard) + dot(here, vec3(5.3, 3.1, 6.1))) * 0.6 + sin(TIME * (7.3 + 1.1 * hard) + dot(here, vec3(-11.0, 7.0, 9.0))) * 0.4;
-	VERTEX += (NORMAL * 0.0016 * hard * shake + blows * 0.0007 * (1.0 + shake)) * COLOR.g * COLOR.g;
+	// All that stands in one place goes the same way: along the wind and not along its own normal, or a sharp fold, which has two, would open into a slit.
+	VERTEX += blows * (0.0007 + 0.0020 * shake) * COLOR.g * COLOR.g;
+	// The sun's shadow is drawn from a little inside, or where the sun only grazes it the suit lays stripes of shade on itself. Its picture is the only one here without a perspective.
+	VERTEX -= PROJECTION_MATRIX[3][3] > 0.5 ? NORMAL * 0.006 : vec3(0.0);
 }
 
 // Where something has come when there is so much of it, and the picture says how early it comes there. Water comes everywhere in the end; wear and mud do not.
@@ -144,10 +147,14 @@ void fragment() {
 	vec3 here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float falls = dFdx(here.y) * dFdx(UV2.y) + dFdy(here.y) * dFdy(UV2.y) > 0.0 ? -1.0 : 1.0;
 	colour *= mix(1.0, mix(0.74, 0.66, drinks), soaked);
-	rough = mix(rough, mix(0.40, 0.80, drinks), soaked);
+	rough = mix(rough, mix(k == 14 ? 0.48 : 0.40, 0.80, drinks), soaked);
 	fine *= 1.0 - 0.75 * soaked * (1.0 - drinks);
 	float full = drinks * soaked * smoothstep(0.80, 0.92, wet * (0.55 + 0.75 * texture(weaves, vec3(UV2 / 0.31, EARTHY)).b)) * smoothstep(0.3, 0.8, faces.y);
-	rough = mix(rough, 0.34, full);
+	// A coat is soaked and not lacquered: only a hat, which is moulded, is glossy when it is full.
+	rough = mix(rough, k == 7 ? 0.34 : 0.62, full);
+	// In shade wet cloth is one dark mass, and it is the water that stands along seams, ridges and edges and mirrors the sky that draws the shapes; on what lies outermost more than on the coat.
+	float ridge = soaked * drinks * smoothstep(0.30, 0.62, made.g) * (k == 0 ? 0.35 : 1.0);
+	rough = mix(rough, 0.36, ridge);
 	float sheds = soaked * clamp(1.0 - 1.6 * drinks, 0.0, 1.0);
 	// Out here: what is fetched, or asked of the points beside this one, must be so for all of them.
 	vec4 small = texture(weaves, vec3(UV2 / 0.030, DROPS_SMALL));
@@ -192,7 +199,7 @@ void fragment() {
 	ROUGHNESS = clamp(rough, 0.05, 1.0);
 	METALLIC = metal;
 	EMISSION = vec3(0.50, 0.66, 0.56) * shines * 0.45 + vec3(1.0, 0.90, 0.74) * lamps * 9.0;
-	SPECULAR = mix(mix(0.26, 0.5, soaked * (1.0 - drinks)), 0.5, max(max(full, mirror), float(k == 8 || k == 9)));
+	SPECULAR = mix(mix(0.26, 0.5, soaked * (1.0 - drinks)), 0.5, max(max(max(full, ridge), mirror), float(k == 8 || k == 9)));
 	RIM = NAP[k] * (1.0 - 0.7 * soaked) * (1.0 - earth);
 	RIM_TINT = 0.75;
 }

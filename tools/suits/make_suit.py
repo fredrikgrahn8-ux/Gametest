@@ -35,7 +35,7 @@ class Form:
             self.uv, self.cloth = q.atlas.copy(), q.uv.copy()
         else:
             q.high = q.high or (q.p, q.f)
-            self.p, self.f, *laid = self.thinned(q)
+            self.p, self.f, *laid = q.coarse or self.thinned(q)
             told = np.column_stack([q.flap, *q.carry.values()])
             got = carried(self.p, dict(p=q.p, f=q.f, w=np.hstack([q.w, told])))
             n = q.w.shape[1]

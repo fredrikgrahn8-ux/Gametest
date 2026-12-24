@@ -64,7 +64,8 @@ def coat(P, cut, pose):
     arm = P.share(g["w"], *ARMS)
     wrist = cut.wrist(q)
     base = cut.trunk.padded(g, P, PADDING)
-    t = 0.009 + 0.007 * arm - 0.007 * ease(wrist, 0.11, 0.035) - 0.004 * ease(z, cut.neck - 0.06, cut.neck) * (1 - arm)
+    # The sleeves are cut wide, so that they fall in folds at the elbow and over the cuff.
+    t = 0.009 + 0.015 * arm - 0.015 * ease(wrist, 0.10, 0.035) - 0.004 * ease(z, cut.neck - 0.06, cut.neck) * (1 - arm)
     r = np.zeros(len(q), bool)
     r[rims(g["f"])] = True
     n = normals_of(base, g["f"])
@@ -79,7 +80,7 @@ def coat(P, cut, pose):
     body = cut.body()
     keep = P.under["p"]
     P.under["p"] = body
-    got = P.hang("coat", p, g["f"], g["w"], pins, pose, more=0.028, bending=0.9, mass=0.45)
+    got = P.hang("coat", p, g["f"], g["w"], pins, pose, more=0.050, bending=0.7, mass=0.55)
     P.under["p"] = keep
     return g, p, got
 
@@ -128,7 +129,7 @@ LET_DOWN = 0.17
 
 
 def cape(P, cut, pose):
-    """Half a cape, laid on the posed body: over the back and the left shoulder, and round only so far on the right as the stock leaves room."""
+    """A cape, laid on the posed body: over the back and both shoulders. In front it is open over the right of the breast, where the stock has its place."""
     nu, nv = CAPE
     J = P.J
     m = P.moves(pose)
@@ -148,8 +149,8 @@ def cape(P, cut, pose):
     md = np.where(np.ptp(md, 1)[:, None] > 180, np.where(md < 0, md + 360, md), md).mean(1)
     md = (md + 180) % 360 - 180
     tf = tm[f].mean(1)
-    # On the right it ends behind the arm, cut slanting so that no corner stands out; in front it ends a little left of the middle, rounded.
-    right = -100 - 34 * ease(tf, 0.30, 1.0)
+    # Both its fronts are cut slanting, so that no corner stands out: the right one from the collarbone back over the arm, the left one a little left of the middle.
+    right = -54 - 30 * ease(tf, 0.20, 1.0)
     left = 8 + 10 * tf + 24 * np.clip((tf - 0.72) / 0.28, 0, 1) ** 2
     gone = (md > right) & (md < left) & (tf > 0.09)
     w = np.zeros((len(p), len(P.names)))
@@ -159,7 +160,7 @@ def cape(P, cut, pose):
     # It lies on the coat's sleeves and not on the arms.
     arm = P.share(P.under["w"], *ARMS)
     keep = P.under["p"]
-    P.under["p"] = cut.body() + P.under["n"] * (0.016 + 0.004 * arm)[:, None]
+    P.under["p"] = cut.body() + P.under["n"] * (0.021 + 0.012 * arm)[:, None]
     got = P.hang("cape", g["p"], g["f"], g["w"], pins, pose, ease_out=0.006, more=0.02, bending=1.6, mass=0.8, frames=90, still=True, lower=LET_DOWN, self_meet=True)
     P.under["p"] = keep
     return g, g["p"], got
