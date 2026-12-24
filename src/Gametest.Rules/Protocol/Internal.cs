@@ -107,7 +107,9 @@ public sealed record HandOver(
     int[]? DrawnWh = null,
     byte[]? Places = null,
     int Ore = 0,
-    long CellsWh = 0) : IInternalMessage
+    long CellsWh = 0,
+    byte Press = 0,
+    bool PressSpent = false) : IInternalMessage
 {
     /// <summary>The ids of the crates the player carries; none from a server from before the things.</summary>
     [Key(9)]
@@ -132,6 +134,14 @@ public sealed record HandOver(
     /// <summary>The player's cells in Wh, as this server last knew the ledger; 0 from an older server.</summary>
     [Key(14)]
     public long CellsWh { get; init; } = CellsWh;
+
+    /// <summary>The player's last press of the work key (<see cref="PlayerState.Press"/>); 0 from an older server.</summary>
+    [Key(15)]
+    public byte Press { get; init; } = Press;
+
+    /// <summary>Whether the player has worked a step under that press, so that it takes no other's half step over.</summary>
+    [Key(16)]
+    public bool PressSpent { get; init; } = PressSpent;
 
     public bool IsValid() =>
         PlayerId > 0 && HelmetByte.IsValid(Helmet) && ConditionBytes.IsValid(Suit, Body) && Carried is not null
@@ -160,9 +170,11 @@ public sealed record HandOver(
         && DrawnWh.SequenceEqual(other.DrawnWh)
         && Places.SequenceEqual(other.Places)
         && Ore == other.Ore
-        && CellsWh == other.CellsWh;
+        && CellsWh == other.CellsWh
+        && Press == other.Press
+        && PressSpent == other.PressSpent;
 
-    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length, Ore, CellsWh));
+    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length, Ore, CellsWh, Press, PressSpent));
 }
 
 /// <summary>A <see cref="Condition"/> as it travels: the suit and the body as bytes.</summary>

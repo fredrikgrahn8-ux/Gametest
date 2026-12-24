@@ -39,6 +39,28 @@ public class WorkHoldTests
         Assert.False(hold.HoldsOn);
     }
 
+    // What the server knows a new press by. Coming back to a window that held on is none, nor is anything but the key.
+    [Fact]
+    public void OnlyTheKeyGoingDownIsAPress()
+    {
+        var hold = HeldAtFirst(Working with { Beside = false });
+        Assert.Equal(1, hold.Presses);
+        hold.Look(Working, 16);
+        hold.Look(Left, 32);
+        hold.Look(Left with { KeyDown = true }, 48);
+        hold.Look(Working, 64);
+        Assert.Equal(1, hold.Presses);
+
+        hold.HandOver(64);
+        hold.Look(Working with { KeyDown = false }, 80);
+        hold.Look(Left, 96);
+        hold.Look(Working with { KeyDown = false }, 112);
+        Assert.True(hold.Held);
+        Assert.Equal(1, hold.Presses);
+        hold.Look(Working, 128);
+        Assert.Equal(2, hold.Presses);
+    }
+
     [Fact]
     public void AwayFromTheSiloTheKeyHoldsNothing()
     {

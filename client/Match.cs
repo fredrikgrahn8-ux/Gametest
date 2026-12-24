@@ -980,7 +980,7 @@ public partial class Match : Node3D
         if (clientTurns.Tick(heldNow) is { } at)
         {
             lastSent = OwnState();
-            connection?.Send(PlayerState.Of(at, lastSent, lampWanted, workHeld, (byte)wayWanted));
+            connection?.Send(PlayerState.Of(at, lastSent, lampWanted, workHeld, (byte)wayWanted, workHold.Presses));
         }
     }
 

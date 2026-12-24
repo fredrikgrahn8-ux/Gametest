@@ -350,6 +350,11 @@ public static class JobText
             return "another hand is on the silo: the work waits";
         }
 
+        if (held && pause == JobPause.PressAgain)
+        {
+            return $"another hand has begun to {step.Name}: let go, then hold F to take it over; it starts over";
+        }
+
         if (held && pause == JobPause.SecondHand)
         {
             return $"a second hand is needed to {step.Name}: the work waits";
@@ -399,6 +404,7 @@ public static class JobText
         SafelyReason.Pressed => "K pressed",
         SafelyReason.ByHand => "worked by hand",
         SafelyReason.Done => "the job is done",
+        SafelyReason.PressAgain => "another hand has begun what is left: press K again to take it over",
         SafelyReason.NeedsTwo => $"a second hand is needed to {StepAt(stepsDone, job).Name}",
         _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, "not a reason that is told"),
     };

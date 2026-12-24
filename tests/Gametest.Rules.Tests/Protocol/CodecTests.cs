@@ -839,7 +839,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsThirtyFive() => Assert.Equal(35, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsThirtySix() => Assert.Equal(36, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()
@@ -890,12 +890,14 @@ public class CodecTests
     }
 
     [Fact]
-    public void AWorkOf255DecodesAndReadsAsWayOneHundredTwentySeven()
+    public void AWorkOf255DecodesAndReadsAsNoWayAndTheLastPress()
     {
         var bytes = MessagePackSerializer.Serialize(new object[] { 5u, new State(1, 2, 3), false, (byte)255 });
         var read = MessagePackSerializer.Deserialize<PlayerState>(bytes);
         Assert.True(read.Working);
-        Assert.Equal(127, read.Way);
+        Assert.Equal(3, read.Way);
+        Assert.False(Gametest.Logic.Work.WorkWays.IsWay(read.Way));
+        Assert.Equal(15, read.Press);
     }
 
     [Fact]

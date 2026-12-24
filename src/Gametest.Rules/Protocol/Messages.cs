@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 35;
+    public const int Version = 36;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -67,10 +67,11 @@ public interface IMessage
 
 /// <summary>
 /// Client to server, unreliable: the client's own state. <paramref name="Lamp"/> is whether the player wants the lamp
-/// on; false from an older sender. <paramref name="Work"/> holds two values packed in one byte so that a player's
-/// state stays within 24 bytes: <c>way * 2 + (working ? 1 : 0)</c>, where <see cref="Working"/> is whether the work
-/// key is held and <see cref="Way"/> is the way the player wants to work, a <c>Gametest.Logic.Work.WorkWay</c> as a
-/// byte (0 safe, 1 quiet, 2 fast). 0 from an older sender: not working, safe. Build one with <see cref="Of"/>.
+/// on; false from an older sender. <paramref name="Work"/> holds three values packed in one byte so that a player's
+/// state stays within 24 bytes: <c>press * 8 + way * 2 + (working ? 1 : 0)</c>, where <see cref="Working"/> is whether
+/// work is held, <see cref="Way"/> is the way the player wants to work, a <c>Gametest.Logic.Work.WorkWay</c> as a byte
+/// (0 safe, 1 quiet, 2 fast), and <see cref="Press"/> which press of the work key it is, so that a let-go and a new press
+/// are known by the server also when every state between them was lost. Build one with <see cref="Of"/>.
 /// </summary>
 [MessagePackObject]
 public sealed record PlayerState(
@@ -85,11 +86,18 @@ public sealed record PlayerState(
 
     /// <summary>The way the player wants to work, as a byte; a value above 2 is not a way.</summary>
     [IgnoreMember]
-    public byte Way => (byte)(Work >> 1);
+    public byte Way => (byte)((Work >> 1) & 3);
 
-    /// <summary>A state with the work key and the wanted way packed into <see cref="Work"/>.</summary>
-    public static PlayerState Of(uint turn, State state, bool lamp, bool working, byte way) =>
-        new(turn, state, lamp, (byte)((way * 2) + (working ? 1 : 0)));
+    /// <summary>How many presses of the work key there have been, up to this one; it goes round at <see cref="Presses"/>.</summary>
+    [IgnoreMember]
+    public byte Press => (byte)((Work >> 3) & (Presses - 1));
+
+    /// <summary>How many presses are told apart: the byte stays below 128, one byte on the wire.</summary>
+    public const int Presses = 16;
+
+    /// <summary>A state with the hold, the wanted way and the press packed into <see cref="Work"/>.</summary>
+    public static PlayerState Of(uint turn, State state, bool lamp, bool working, byte way, int press = 0) =>
+        new(turn, state, lamp, (byte)(((press & (Presses - 1)) * 8) + (Math.Min(way, (byte)3) * 2) + (working ? 1 : 0)));
 }
 
 /// <summary>
@@ -595,6 +603,9 @@ public enum JobPause : byte
 
     /// <summary>The player keeps a step that needs two hands, and no second hand works it with the player.</summary>
     SecondHand = 5,
+
+    /// <summary>What is left is a step another player has begun, and the key has been held since before the player's own last step ended: it takes that step over only when let go and pressed again.</summary>
+    PressAgain = 6,
 }
 
 /// <summary>Why the server refused a <see cref="PickUp"/>, <see cref="PutDown"/>, <see cref="GiveThing"/>, <see cref="PlaceThing"/>, <see cref="UseAbility"/>, <see cref="MoveLocker"/> or <see cref="AtBank"/>, as a byte in <see cref="BackpackNow"/>.</summary>

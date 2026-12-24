@@ -341,7 +341,7 @@ public class JobTextTests
         Assert.Equal("worked by hand", JobText.SafelyWhy(SafelyReason.ByHand, 0));
         Assert.Equal("the job is done", JobText.SafelyWhy(SafelyReason.Done, 4));
         Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SafelyWhy(SafelyReason.None, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SafelyWhy((SafelyReason)10, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SafelyWhy((SafelyReason)11, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SafelyWhy(SafelyReason.Heard, 4));
     }
 
