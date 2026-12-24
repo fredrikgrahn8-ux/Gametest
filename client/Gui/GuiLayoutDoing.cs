@@ -20,14 +20,9 @@ internal sealed partial class GuiLayout
         var needs = indent + Width(act, urgent ? GuiText.WayOut : GuiText.Title);
         needs = urgent ? Math.Max(needs, Width(item.Title, GuiText.Danger) + sizes.ThingGap + Width(item.Reach, GuiText.Name) + atEnd) : needs + atEnd;
 
-        // It always begins in the same place, so that the key is found there, with Alt held too. Only a title that is too
-        // long can move it. Where a narrow window has the figure under that place, it stands on the figure's other side, and
-        // the word before the key is never outside.
         var end = sizes.Window.X - sizes.EdgeX;
         var width = Math.Max(sizes.CardWidth, needs);
-        var before = item.Key.Length > 0 && keySays.Length > 0 ? Width(keySays, GuiText.Name) + sizes.PartGap : 0;
-        var x = Math.Max(sizes.EdgeX + before, figureIsRight && !sizes.CardClearsTheRight ? 0 : Math.Min(sizes.CardLeft, end - width));
-        cardBegins = x - before;
+        var x = DoingBegins(item, end - width);
         var y = sizes.CardTop;
         if (urgent)
         {
@@ -53,6 +48,17 @@ internal sealed partial class GuiLayout
             var from = act.Length > 0 ? x + indent : x;
             Paragraph(Part, why, from, y + sizes.PartGap, Math.Min(Math.Max(width - indent, sizes.WhyWidth), end - from));
         }
+    }
+
+    // It always begins in the same place, so that the key is found there, with Alt held too. Only a title that is too long can
+    // move it. Where a narrow window has the figure under that place, it stands on the figure's other side, and the word
+    // before the key is never outside.
+    private float DoingBegins(GuiItem item, float atMost)
+    {
+        var before = item.Key.Length > 0 && keySays.Length > 0 ? Width(keySays, GuiText.Name) + sizes.PartGap : 0;
+        var x = Math.Max(sizes.EdgeX + before, figureIsRight && !sizes.CardClearsTheRight ? 0 : Math.Min(sizes.CardLeft, atMost));
+        cardBegins = x - before;
+        return x;
     }
 
     // The danger with its seconds and how far off it is heard; the time that is left, a block for each part of it; and why

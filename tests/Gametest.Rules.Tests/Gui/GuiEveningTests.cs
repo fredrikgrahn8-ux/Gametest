@@ -243,6 +243,10 @@ public class GuiEveningTests
         Assert.False(At(100));
         Assert.False(At(0));
         Assert.False(At(-100));
+
+        // One who turns back a stretch and comes again has heard it.
+        Assert.False(At(200));
+        Assert.False(At(100));
         Assert.False(At((LineAhead.ForgetsBeyondCm / 100) - 1));
         Assert.False(At(100));
         Assert.False(At((LineAhead.ForgetsBeyondCm / 100) + 1));

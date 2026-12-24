@@ -128,15 +128,17 @@ public sealed class NumberKeys
             return new(tool ? Slots(two, three) : 0, one);
         }
 
-        var counts = items.Any(GuiNow.IsAnsweredWithOne);
-        SpentAtMs = counts && (one || two) ? nowMs : SpentAtMs;
-        if (GuiNow.OneDoes(items) == GuiDo.TakeOut && (one || two))
+        var (counts, answers) = (items.Any(GuiNow.IsAnsweredWithOne), one || two);
+        SpentAtMs = counts && answers ? nowMs : SpentAtMs;
+        if (answers && GuiNow.OneDoes(items) == GuiDo.TakeOut)
         {
             return new(0, false, true);
         }
 
-        var marked = items.Any(i => i.Kind == GuiKind.Target);
-        return new(tool ? Slots((one && (counts || !marked)) || (two && counts), two || three) : 0, one && marked && !counts && nowMs - SpentAtMs >= AfterCountdownMs);
+        // For whoever is marked it is a shot, and no ability.
+        var shoots = one && !counts && items.Any(i => i.Kind == GuiKind.Target);
+        var first = counts ? answers : one && !shoots;
+        return new(tool ? Slots(first, two || three) : 0, shoots && nowMs - SpentAtMs >= AfterCountdownMs);
     }
 
     private static int Slots(bool first, bool second) => first ? 1 : second ? 2 : 0;
