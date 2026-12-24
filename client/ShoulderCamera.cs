@@ -17,7 +17,7 @@ internal sealed class ShoulderCamera
     private readonly ShoulderKey key;
     private double over;
     private double side;
-    private double distance = CameraSettings.OverShoulder.DistanceMetres;
+    private double distance = Shoulder.AtFirst.DistanceMetres;
 
     /// <summary>With what was chosen last.</summary>
     /// <param name="keeps">Whether the choice is read and written; without, it begins with the usual camera, as a match that is played by a timeline does.</param>
@@ -60,13 +60,13 @@ internal sealed class ShoulderCamera
 
     /// <summary>One step nearer or farther, for the camera over the shoulder.</summary>
     public void Zoom(bool zoomIn) =>
-        distance = CameraRig.Clamp(distance + (zoomIn ? -CameraSettings.ShoulderStepMetres : CameraSettings.ShoulderStepMetres), CameraSettings.MinShoulderMetres, CameraSettings.MaxShoulderMetres);
+        distance = CameraRig.Clamp(distance + (zoomIn ? -CameraSettings.ShoulderStepMetres : CameraSettings.ShoulderStepMetres), Shoulder.NearestMetres, Shoulder.FarthestMetres);
 
     /// <summary>The usual camera's pose, or as much of the way to the other as is gone.</summary>
     /// <param name="usual">The usual camera's.</param>
     /// <param name="shoulder">The other's, given the side and where it is to be.</param>
     public CameraPose Pose(CameraPose usual, Func<double, ShoulderPlace, CameraPose> shoulder) =>
-        over <= 0 ? usual : Shoulder.Between(usual, shoulder((2 * Mathf.SmoothStep(-1.0, 1.0, side)) - 1, CameraSettings.OverShoulder with { DistanceMetres = distance }), Mathf.SmoothStep(0.0, 1.0, over));
+        over <= 0 ? usual : Shoulder.Between(usual, shoulder((2 * Mathf.SmoothStep(-1.0, 1.0, side)) - 1, Shoulder.AtFirst with { DistanceMetres = distance }), Mathf.SmoothStep(0.0, 1.0, over));
 
     private void Keep()
     {

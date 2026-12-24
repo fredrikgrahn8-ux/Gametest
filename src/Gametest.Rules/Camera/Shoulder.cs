@@ -7,7 +7,7 @@ namespace Gametest.Rules.Camera;
 public readonly record struct ShoulderPlace(double HeightMetres, double AsideMetres, double DistanceMetres);
 
 /// <summary>
-/// The camera over the shoulder: nearer than the usual one and to one side, and it looks the same way as the usual one does with the same pitch, so that the picture does not swing when one goes over to the other. It is a way to
+/// The camera over the shoulder: nearer than the usual one and to one side, and it looks the same way as the usual one does with the same pitch and as far off as that is zoomed, so that the picture does not swing when one goes over to the other. It is a way to
 /// look and no more: the server decides what is seen and hit, and does not know of it.
 /// </summary>
 public static class Shoulder
@@ -15,19 +15,29 @@ public static class Shoulder
     /// <summary>The key is held when it has been down for so long, in milliseconds.</summary>
     public const long HeldMs = 350;
 
+    /// <summary>The nearest and the farthest that the wheel takes the camera behind the point that it turns about, in metres.</summary>
+    public const double NearestMetres = 1.3;
+
+    /// <inheritdoc cref="NearestMetres"/>
+    public const double FarthestMetres = 3;
+
     private const double DegreesToRadians = Math.PI / 180;
+
+    /// <summary>Where the camera is as long as nobody has used the wheel.</summary>
+    public static readonly ShoulderPlace AtFirst = new(1.5, 0.5, 1.9);
 
     /// <summary>
     /// The pose for a body at the given feet, as <see cref="CameraRig.Pose"/> has it for the usual camera.
     /// </summary>
+    /// <param name="usualMetres">How far behind the usual camera is zoomed, which decides how steeply it looks down.</param>
     /// <param name="side">1 for over the right shoulder, -1 for the left, and what is between on the way.</param>
     /// <param name="place">Where it is to be.</param>
     public static CameraPose Pose(
         double feetX, double feetY, double feetZ, double headingDegrees, double yawOffsetDegrees,
-        double pitchDegrees, double side, ShoulderPlace place, Func<double, double, double> groundAt, double clearanceMetres)
+        double pitchDegrees, double usualMetres, double side, ShoulderPlace place, Func<double, double, double> groundAt, double clearanceMetres)
     {
         ArgumentNullException.ThrowIfNull(groundAt);
-        var usual = CameraRig.Pose(0, 0, 0, 0, 0, pitchDegrees, CameraRig.DefaultDistanceMetres, (_, _) => double.NegativeInfinity, 0);
+        var usual = CameraRig.Pose(0, 0, 0, 0, 0, pitchDegrees, usualMetres, (_, _) => double.NegativeInfinity, 0);
         var down = Math.Atan2(usual.Y - usual.LookY, usual.Z - usual.LookZ);
         var turn = (headingDegrees + yawOffsetDegrees) * DegreesToRadians;
         var (facingX, facingZ) = (Math.Sin(turn), -Math.Cos(turn));

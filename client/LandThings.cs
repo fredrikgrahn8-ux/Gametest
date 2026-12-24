@@ -44,6 +44,8 @@ internal sealed class LandThings : IDisposable
     private SiloState? asked;
     private CancellationTokenSource? wanted;
     private float wet;
+    // What could not be given its form: its box is what is seen, and it is not waited for.
+    private readonly HashSet<object> lost = [];
     private bool isGone;
 
     /// <summary>The things of a match; the match's own are seen until each form is done.</summary>
@@ -68,8 +70,8 @@ internal sealed class LandThings : IDisposable
         _ = MakeBuoy();
     }
 
-    /// <summary>Whether all that has been asked for is there.</summary>
-    public bool IsReady => forms.Values.All(f => f is not null) && buoy is not null && (asked is null || shown?.State == asked);
+    /// <summary>Whether all that has been asked for is there, but for what never will be.</summary>
+    public bool IsReady => forms.All(f => f.Value is not null || lost.Contains(f.Key)) && (buoy is not null || lost.Contains(nameof(buoy))) && (asked is not { } state || shown?.State == state || lost.Contains(state));
 
     /// <summary>The silo's middle, on the ground.</summary>
     public Vector3 Stead => stead.Position;
@@ -238,14 +240,24 @@ internal sealed class LandThings : IDisposable
         async Task Make()
         {
             var made = await Working(() => new ThingForm(GearForm.Build(recipe), GearForm.WearPlaces(recipe), []));
-            if (made is not null)
+            if (made is null)
             {
-                forms[recipe] = made;
+                lost.Add(recipe);
+                return;
             }
+
+            forms[recipe] = made;
         }
     }
 
-    private async Task MakeBuoy() => buoy = await Working(() => new ThingForm(BuoyForm.Build(), BuoyForm.WearPlaces(), []));
+    private async Task MakeBuoy()
+    {
+        buoy = await Working(() => new ThingForm(BuoyForm.Build(), BuoyForm.WearPlaces(), []));
+        if (buoy is null)
+        {
+            lost.Add(nameof(buoy));
+        }
+    }
 
     /// <summary>Works a form out beside the frames and hands it to the engine; null when nobody wants it any more.</summary>
     private async Task<ThingSurfaces?> Working(Func<ThingForm> work)
@@ -280,6 +292,11 @@ internal sealed class LandThings : IDisposable
             var surfaces = await Working(() => new ThingForm(SiloForm.Build(state), SiloForm.WearPlaces(state), SiloForm.Scorched(state), given));
             if (surfaces is null || given.IsCancellationRequested)
             {
+                if (surfaces is null)
+                {
+                    lost.Add(state);
+                }
+
                 surfaces?.Dispose();
                 return;
             }

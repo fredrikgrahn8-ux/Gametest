@@ -76,6 +76,7 @@ internal sealed partial class PersonFigure : Node3D
     private float wall;
     private float tube;
     private float failedFor;
+    private bool isUnarmed;
 
     /// <summary>For Godot, which wants every node to have a constructor without parameters; it is made with <see cref="StandIn"/>.</summary>
     public PersonFigure() => (air, tools, body, weapon, reach, weaponNode) = (null!, null!, null!, null!, null!, null!);
@@ -111,8 +112,8 @@ internal sealed partial class PersonFigure : Node3D
     /// <summary>The middle between the eyes, in the world, as last drawn.</summary>
     public Vector3 Eyes => reach.Drawn.Head * (HandShape.ToGodot(body.Who.Measures.RightEye) with { X = 0 });
 
-    /// <summary>Whether the weapon has come to the hands.</summary>
-    public bool IsArmed => weapon.Hold is not null && reach.Hands.Right is not null;
+    /// <summary>Whether the weapon has come to the hands, or never will.</summary>
+    public bool IsArmed => isUnarmed || weapon.Hold is not null && reach.Hands.Right is not null;
 
     /// <summary>For how many frames it has moved as it is told.</summary>
     public int FramesShown { get; private set; }
@@ -177,6 +178,7 @@ internal sealed partial class PersonFigure : Node3D
         catch (Exception e)
         {
             // The hands are then empty.
+            isUnarmed = true;
             GD.PrintErr($"match: a weapon could not be put in the hands: {e.GetType().Name}: {e.Message}");
         }
     }

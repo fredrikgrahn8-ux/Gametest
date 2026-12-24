@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using Gametest.Rules;
 using Godot;
 
 namespace Gametest.Client;
@@ -19,28 +20,15 @@ internal sealed partial class LandStart : Node
     // Behind the screen there is no need for more, and what the engine's own turning takes would else be taken for work.
     private const int FramesASecond = 60;
 
-    // The processor is at rest when all of the program takes less than so much of one of its cores, so many times in a row.
-    private const double RestsUnder = 0.5;
-    private const double AskedEverySeconds = 0.15;
-    private const int RestsAsked = 3;
-
-    // Nobody is held behind the screen for longer than this, whatever is not done; and nobody waits so long for a cluster that does not answer.
-    private const double MostSeconds = 150;
-    private const double AnswerSeconds = 20;
-    private const double MostToReadSeconds = 40;
-
     // Where the shaders are; and those that only the benches draw with. One that is not known here is read, and costs some time at the most.
     private const string Materials = "res://materials/";
     private static readonly string[] OfTheBenches = ["bench_ground", "surface", "worn_wood", "highland_cliff", "highland_grass", "highland_gravel", "highland_ground", "highland_rock", "highland_water"];
 
-    // What the last start on this machine had made ready when it was over.
+    // What the last start on this machine had made ready when it was over, and what it had gone on without.
     private const string Kept = "user://start.cfg";
     private const string Section = "ready";
     private const string Key = "all";
-
-    // So many frames in a row must have gone without a stop.
-    private const int FramesInARow = 6;
-    private const double StopMs = 400;
+    private const string Without = "without";
 
     private readonly LandView land = null!;
     private readonly Camera3D camera = null!;
@@ -54,13 +42,11 @@ internal sealed partial class LandStart : Node
     private readonly Queue<string> toRead = new();
     private readonly List<Shader> shaders = [];
     private readonly List<ShaderMaterial> materials = [];
-    private Step step = Step.Reads;
-    private double stepAt;
-    private double askedAt;
-    private TimeSpan used;
-    private int inARow;
+    private readonly StartSteps steps = new();
+    private int drawn;
     private string all = "";
-    private bool isKnown;
+    private bool isOver;
+    private bool isStruck;
 
     /// <summary>For Godot, which wants every node to have a constructor without parameters.</summary>
     public LandStart()
@@ -81,17 +67,6 @@ internal sealed partial class LandStart : Node
     /// <summary>Done when what is to be drawn can be made: before that it would only be waited for.</summary>
     public Task IsRead => read.Task;
 
-    private enum Step
-    {
-        Reads,
-        Works,
-        Compiles,
-        Draws,
-        Lights,
-        Settles,
-        Over,
-    }
-
     public override void _Ready()
     {
         // Not even the look before: that would be so much more to make ready, for nobody.
@@ -110,15 +85,22 @@ internal sealed partial class LandStart : Node
 
     public override void _ExitTree() => GiveUp();
 
+    /// <summary>Whether the screen is gone and the picture moves: what is written on it can be read from now on.</summary>
+    public bool IsSeen => steps.IsSeen;
+
+    /// <summary>Somebody has struck the player, or the player is down: the screen goes in this frame, and what there is of the highland is what is seen. The rest comes while one looks.</summary>
+    public void Strike() => isStruck = true;
+
     /// <summary>The screen goes now, whatever there is behind it: something else is to be read.</summary>
     public void GiveUp()
     {
-        if (step == Step.Over)
+        if (isOver)
         {
             return;
         }
 
-        step = Step.Over;
+        isOver = true;
+        steps.Leave(clock.Elapsed.TotalSeconds);
         read.TrySetResult();
         land.Uncover();
         GetViewport().Disable3D = false;
@@ -126,98 +108,109 @@ internal sealed partial class LandStart : Node
         sun.Visible = true;
         Engine.MaxFps = framesBefore;
         Thread.CurrentThread.Priority = ThreadPriority.Normal;
+        if (land.Look == LandLook.Old)
+        {
+            // It was told what the highland is drawn with.
+            LightSettings.GiveBack(GetViewport());
+        }
+
+        materials.Clear();
+        shaders.Clear();
         screen.Go();
     }
 
     public override void _Process(double delta)
     {
-        if (step == Step.Over)
+        if (isOver)
         {
+            _ = steps.Look(Seen());
             return;
         }
 
-        var (now, took) = (clock.Elapsed.TotalSeconds, frame.Elapsed.TotalMilliseconds);
-        frame.Restart();
-        if (now > MostSeconds || (now > AnswerSeconds && !land.IsMet && step <= Step.Works) || land.Look == Rules.LandLook.Old)
+        if (all.Length == 0)
+        {
+            Read();
+        }
+
+        if (land.Look == LandLook.Old)
         {
             GD.Print("match: the highland is not waited for any longer");
             GiveUp();
             return;
         }
 
-        switch (step)
+        if (land.IsShown)
         {
-            case Step.Reads:
-                screen.Tell(0.1 * (1 - Math.Exp(-now / 5)));
-                Read(now);
+            GetViewport().Disable3D = false;
+        }
+
+        var (seen, before) = (Seen(), steps.Step);
+        var turn = steps.Look(seen);
+        screen.Tell(steps.Share);
+        if (steps.Step != before && turn != StartTurn.GivesUp)
+        {
+            GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: behind the screen {before} took {steps.StepSeconds:0.0} s{(steps.GaveUp.Contains(before) ? ", and was not waited for any longer" : "")}"));
+        }
+
+        Do(turn, seen.Seconds);
+    }
+
+    /// <summary>What a new driver, or a new version of the engine, makes anew though all else is the same.</summary>
+    private static string Maker() => $"{RenderingServer.GetVideoAdapterName()} {RenderingServer.GetVideoAdapterApiVersion()} {RenderingServer.GetRenderingDevice()?.GetDevicePipelineCacheUuid()} {Engine.GetVersionInfo()["string"]}";
+
+    private StartSeen Seen()
+    {
+        var (took, before) = (frame.Elapsed.TotalSeconds, drawn);
+        frame.Restart();
+        drawn = Engine.GetFramesDrawn();
+        return new StartSeen(clock.Elapsed.TotalSeconds, took, drawn > before, System.Environment.CpuUsage.TotalTime.TotalSeconds, all.Length > 0, land.IsMet, land.Parts, land.IsReady, isStruck);
+    }
+
+    private void Do(StartTurn turn, double now)
+    {
+        switch (turn)
+        {
+            case StartTurn.Makes:
+                // The first material of each makes what was worked through the renderer's own, and has it kept on disk: Terrain3D has the ground's text over again, and then finds it there.
+                materials.AddRange(shaders.Append(land.Dress).Select(s => new ShaderMaterial { Shader = s }));
+                materials.ForEach(m => _ = m.GetRid());
+                read.TrySetResult();
                 break;
-            case Step.Works:
-                if (land.IsShown)
-                {
-                    GetViewport().Disable3D = false;
-                }
-
-                screen.Tell(land.IsReady ? 0.35 : land.IsShown ? 0.25 : 0.12);
-                if (isKnown || Rests(now))
-                {
-                    // The highland comes in parts, each when what the last one brought is done: together they would be one long stop. Where all of it has been made ready before there is nothing to wait for.
-                    land.GoOn();
-                    inARow = 0;
-                }
-
-                if (land.IsShown && land.IsReady && land.IsPeopled)
-                {
-                    Begin(Step.Compiles, now);
-                    (askedAt, used) = (now, System.Environment.CpuUsage.TotalTime);
-                }
-
+            case StartTurn.NextPart:
+                land.GoOn();
                 break;
-            case Step.Compiles:
-                screen.Tell(0.35 + (0.5 * (1 - Math.Exp(-(now - stepAt) / 15))));
-                if (Rests(now))
-                {
-                    camera.CullMask = seenBefore;
-                    Begin(Step.Draws, now);
-                }
-
+            case StartTurn.Draws:
+                camera.CullMask = seenBefore;
                 break;
-            case Step.Draws:
-                if (InARow(took, 2))
-                {
-                    sun.Visible = true;
-                    Begin(Step.Lights, now);
-                }
-
-                screen.Tell(0.9);
+            case StartTurn.Lights:
+                sun.Visible = true;
                 break;
-            case Step.Lights:
-                if (InARow(took, 2))
-                {
-                    Engine.MaxFps = framesBefore;
-                    Begin(Step.Settles, now);
-                }
-
-                screen.Tell(0.95);
+            case StartTurn.Settles:
+                Engine.MaxFps = framesBefore;
                 break;
-            default:
-                screen.Tell(1);
-                if (InARow(took, FramesInARow))
+            case StartTurn.Ends:
+                Keep();
+                GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: the highland is seen after {now:0.0} s"));
+                GiveUp();
+                break;
+            case StartTurn.GivesUp:
+                if (steps.GaveUp.Count > 0 && !isStruck)
                 {
                     Keep();
-                    GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: the highland is seen after {now:0.0} s"));
-                    GiveUp();
                 }
 
+                GD.Print(isStruck ? "match: the screen goes, for the player is struck" : "match: the highland is not waited for any longer");
+                GiveUp();
                 break;
         }
     }
 
-    /// <summary>One more in each frame, which begins to work it through beside the frames; and when that is done for all of them the rest may come.</summary>
-    private void Read(double now)
+    /// <summary>One more in each frame, which begins to work it through beside the frames. If the ground's own cannot be read there is no highland, and one plays on in the look before.</summary>
+    private void Read()
     {
-        if (toRead.TryDequeue(out var path))
+        try
         {
-            if (GD.Load<Shader>(path) is { } shader)
+            if (toRead.TryDequeue(out var path) && GD.Load<Shader>(path) is { } shader)
             {
                 shaders.Add(shader);
                 // To ask for this is to have it sent to the renderer.
@@ -230,20 +223,15 @@ internal sealed partial class LandStart : Node
                 _ = land.Dress.GetRid();
                 all = All();
                 using var file = new ConfigFile();
-                isKnown = file.Load(Kept) == Error.Ok && file.GetValue(Section, Key, "").AsString() == all;
+                var isKnown = file.Load(Kept) == Error.Ok && file.GetValue(Section, Key, "").AsString() == all;
+                var without = isKnown ? file.GetValue(Section, Without, "").AsString() : "";
+                steps.Remember(isKnown, [.. Enum.GetValues<StartStep>().Where(s => without.Split(' ').Contains($"{s}"))]);
             }
-
-            (askedAt, used) = (now, System.Environment.CpuUsage.TotalTime);
-            return;
         }
-
-        if (isKnown || Rests(now) || now > MostToReadSeconds)
+        catch (Exception e)
         {
-            // The first material of each makes what was worked through the renderer's own, and has it kept on disk: Terrain3D has the ground's text over again, and then finds it there.
-            materials.AddRange(shaders.Append(land.Dress).Select(s => new ShaderMaterial { Shader = s }));
-            materials.ForEach(m => _ = m.GetRid());
-            read.SetResult();
-            Begin(Step.Works, now);
+            GD.PrintErr($"match: the highland's shaders could not be read: {e.GetType().Name}: {e.Message}");
+            land.Show(LandLook.Old);
         }
     }
 
@@ -251,7 +239,7 @@ internal sealed partial class LandStart : Node
     private string All()
     {
         var parts = ResourceLoader.ListDirectory(Materials).Where(f => f.EndsWith(".gdshaderinc", StringComparison.Ordinal)).Order(StringComparer.Ordinal).Select(f => GD.Load<ShaderInclude>(Materials + f).Code);
-        var text = string.Join('\n', shaders.Append(land.Dress).Select(s => s.Code).Concat(parts).Append(RenderingServer.GetVideoAdapterName()).Append(RenderingServer.GetVideoAdapterApiVersion()).Append($"{land.Look}"));
+        var text = string.Join('\n', shaders.Append(land.Dress).Select(s => s.Code).Concat(parts).Append(Maker()).Append($"{land.Look}"));
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
     }
 
@@ -259,37 +247,10 @@ internal sealed partial class LandStart : Node
     {
         using var file = new ConfigFile();
         file.SetValue(Section, Key, all);
-        if (!isKnown && file.Save(Kept) != Error.Ok)
+        file.SetValue(Section, Without, string.Join(' ', steps.GaveUp));
+        if (file.Save(Kept) != Error.Ok)
         {
             GD.Print($"match: what was made ready could not be noted in {Kept}");
         }
-    }
-
-    private void Begin(Step next, double now)
-    {
-        GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: behind the screen {step} took {now - stepAt:0.0} s"));
-        (step, stepAt, inARow) = (next, now, -1);
-    }
-
-    /// <summary>Whether so many frames have now gone without a stop, the one that something was changed in not counted.</summary>
-    private bool InARow(double tookMs, int many)
-    {
-        inARow = inARow < 0 || tookMs < StopMs ? inARow + 1 : 0;
-        return inARow > many;
-    }
-
-    /// <summary>Whether nothing more is made ready beside the frames. The engine does not say how much it has left; what it takes of the processor does.</summary>
-    private bool Rests(double now)
-    {
-        if (now - askedAt < AskedEverySeconds)
-        {
-            return false;
-        }
-
-        var total = System.Environment.CpuUsage.TotalTime;
-        var share = (total - used).TotalSeconds / (now - askedAt);
-        (askedAt, used) = (now, total);
-        inARow = share < RestsUnder ? Math.Max(inARow, 0) + 1 : 0;
-        return inARow >= RestsAsked;
     }
 }

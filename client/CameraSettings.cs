@@ -36,16 +36,7 @@ public static class CameraSettings
     /// <summary>How fast the camera comes back behind the character when <c>free_look</c> is let go, in degrees a second.</summary>
     public const double FreeLookReturnDegreesPerSecond = 360;
 
-    /// <summary>The camera over the shoulder as it is at first: the point it turns about is this high, this far to the side, and the camera this far behind it, in metres.</summary>
-    public static readonly ShoulderPlace OverShoulder = new(1.5, 0.5, 1.9);
-
-    /// <summary>The nearest and the farthest that <c>zoom_in</c> and <c>zoom_out</c> take it behind that point, in metres.</summary>
-    public const double MinShoulderMetres = 1.3;
-
-    /// <inheritdoc cref="MinShoulderMetres"/>
-    public const double MaxShoulderMetres = 3;
-
-    /// <summary>How far one step of them goes there, in metres.</summary>
+    /// <summary>How far one step of <c>zoom_in</c> or <c>zoom_out</c> moves the camera over the shoulder, in metres; where it is, is in <see cref="Shoulder"/>.</summary>
     public const double ShoulderStepMetres = 0.2;
 
     /// <summary>How long it takes to go over from one camera to the other, or from shoulder to shoulder, in seconds.</summary>

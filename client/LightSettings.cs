@@ -12,6 +12,11 @@ internal static class LightSettings
     // The project's, before anybody has said otherwise.
     private static readonly Viewport.Msaa edgesAtFirst = (Viewport.Msaa)ProjectSettings.GetSettingWithOverride(EdgeSettings + "msaa_3d").AsInt32();
 
+    // With this the line above is read before anything here is done, and not when somebody first asks for it: that may be after WillHave.
+    static LightSettings()
+    {
+    }
+
     /// <summary>
     /// Tells the engine beforehand how many points each edge is to have. What it makes ready beside the frames it makes for the number that the project's settings say, and not for the view's own; with another number there all of it would be
     /// made once more when it is drawn, and the picture stand still meanwhile. Only the running program is told, and no view is changed by it.

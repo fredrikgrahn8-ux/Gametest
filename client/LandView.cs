@@ -81,8 +81,8 @@ internal sealed partial class LandView : Node3D
     /// <summary>Whether the match has told of an hour, which it knows when the cluster has answered.</summary>
     public bool IsMet { get; private set; }
 
-    /// <summary>Whether those who are there have been given their persons.</summary>
-    public bool IsPeopled => hasNoPeople || crowd is { IsSeen: true };
+    /// <summary>How many of the parts it comes in are there, of <see cref="StartSteps.AllParts"/>: its ground, its things, and those who are there as persons.</summary>
+    public int Parts => (IsShown ? 1 : 0) + (things is null ? 0 : 1) + (hasNoPeople || crowd is { IsSeen: true } ? 1 : 0);
 
     /// <summary>What the ground is to be drawn with. Given to it from the first, it need not be made ready to be drawn otherwise before.</summary>
     public Shader Dress => dress ??= LandSurface.NewDress();
