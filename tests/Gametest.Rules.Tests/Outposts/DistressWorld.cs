@@ -1,0 +1,338 @@
+using Gametest.Logic;
+using Gametest.Logic.Ledger;
+using Gametest.Logic.Outposts;
+using Gametest.Logic.Work;
+using Gametest.Rules.Ledger;
+using Gametest.Rules.Protocol;
+using Gametest.Rules.Tests.Solids;
+
+namespace Gametest.Rules.Tests.Outposts;
+
+// The outpost's cell server and the silo's, a ledger they reach through their outboxes, and clients that stand where they are
+// put, all turned as the cell server turns them (CellHost.TurnAsync). The ledger can be silent, its answers can be lost, and a
+// server can fall and be replaced from its last save.
+internal sealed class DistressWorld
+{
+    public static readonly State AtSilo = new(Silo.XCm - 900, Silo.ZCm, 9_000);
+
+    private static readonly Partition TwoServers = OutpostPresetTests.Load("expedition").Partition;
+
+    private readonly bool distress;
+    private readonly OutpostWorld world = new();
+    private readonly SortedDictionary<int, Server> servers = [];
+    private readonly SortedDictionary<int, Client> clients = [];
+
+    public DistressWorld(bool distress = true)
+    {
+        this.distress = distress;
+        servers[1] = new(NewCell(), 10);
+        servers[2] = new(NewCell(), 20);
+        Run(25);
+    }
+
+    public LedgerBook Book => world.Book;
+
+    public uint Turn { get; private set; } = 1_000;
+
+    // Every message to a player, in order.
+    public List<(uint Turn, int Player, IMessage Message)> Told { get; } = [];
+
+    // Every booking the ledger was asked for, each time it was sent, with its answer.
+    public List<(BookRequest Request, BookOutcome Outcome)> Asked { get; } = [];
+
+    // While it is silent nothing sent to the ledger comes there; while it is deaf all is booked and no answer comes back.
+    public bool Silent { get; set; }
+
+    public bool Unanswered { get; set; }
+
+    public IEnumerable<BookRequest> Falls => Booked("fall-");
+
+    public IEnumerable<BookRequest> Booked(string prefix) => Asked.Where(a => a.Outcome == BookOutcome.Booked && a.Request.Key.StartsWith(prefix, StringComparison.Ordinal)).Select(a => a.Request);
+
+    public int ServerOf(int player) => servers.Single(s => s.Value.Cell.Members.Any(m => m.PlayerId == player)).Key;
+
+    public Cell Cell(int player) => servers[ServerOf(player)].Cell;
+
+    public Cell CellOf(int server) => servers[server].Cell;
+
+    public State Place(int player) => Cell(player).Members.Single(m => m.PlayerId == player).State;
+
+    public State ClientPlace(int player) => clients[player].At;
+
+    public BodyState Body(int player) => (BodyState)Cell(player).LastSeenOf(player)!.Body;
+
+    public bool IsAwake(int player) => Body(player) != BodyState.Downed;
+
+    // The things on an account; who has a backpack is told by Holder.
+    public string[] Owned(string account) => [.. Book.Things().Where(t => t.Owner == account && LedgerAssets.BackpackOwner(t.Asset) == 0).Select(t => t.Asset)];
+
+    public string Holder(int thing) => Book.Things().Single(t => t.Asset == LedgerAssets.Crate(thing)).Owner;
+
+    public long Ore(string account) => Book.BalanceOf(account, LedgerAssets.Ore);
+
+    public IEnumerable<T> ToldTo<T>(int player)
+        where T : IMessage => Told.Where(t => t.Player == player).Select(t => t.Message).OfType<T>();
+
+    // A player who joins somewhere, with ore and things out of its locker as the ledger has them.
+    public void Join(int player, State at, int ore = 0, int[]? rows = null, BodyState body = BodyState.Healthy, uint calledAt = 0)
+    {
+        var server = servers[TwoServers.OwnerOf(at.XCm, at.ZCm)];
+        foreach (var booking in OutpostBookings.StockLocker(player))
+        {
+            world.Book.Book(OutpostWorld.ToTransfer(booking));
+        }
+
+        if (ore > 0)
+        {
+            Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(OutpostBookings.StartOre(player, ore))));
+        }
+
+        foreach (var row in rows ?? [])
+        {
+            Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(OutpostBookings.TakeFromLocker(Locker.StockOf(player)[row - 1].Id, player, 1))));
+        }
+
+        Come(player, server, new LastSeen(at, body == BodyState.Downed ? (byte)0 : (byte)100, (byte)body, calledAt));
+        Run(25);
+    }
+
+    // The window is closed, and what the world module is told; and opened again, where it says.
+    public LastSeen Close(int player)
+    {
+        var cell = Cell(player);
+        var last = cell.LastSeenOf(player)!;
+        cell.Leave(player);
+        clients.Remove(player);
+        return last;
+    }
+
+    public void Open(int player, LastSeen last) => Come(player, servers[TwoServers.OwnerOf(last.Place.XCm, last.Place.ZCm)], last);
+
+    // One shoots another down, as it is done: a mark, a lock, and shots until it lies there.
+    public void ShootDown(int target, int shooter)
+    {
+        Assert.Equal(target, Cell(shooter).Mark(shooter));
+        while (IsAwake(target))
+        {
+            Assert.True(Turn < 20_000, "nobody fell");
+            Run(1);
+            Cell(shooter).Fire(shooter);
+        }
+    }
+
+    public void Walk(int player, State to) => clients[player].At = to;
+
+    public void Sell(int player)
+    {
+        var server = servers[ServerOf(player)];
+        server.Outbox.Add(server.Cell.TrySell(player, server.By(ServerOf(player)), Turn).Booking!, NowMs);
+    }
+
+    public void PutDown(int player, int thing)
+    {
+        var server = servers[ServerOf(player)];
+        server.Outbox.Add(server.Cell.TryPutDown(player, thing, Turn).Booking!, NowMs);
+    }
+
+    // A cell server falls: another starts with its last save and the players' next states.
+    public void Fall(int number)
+    {
+        var fallen = servers[number];
+        var players = fallen.Cell.Members.Select(m => m.PlayerId).ToArray();
+        var next = servers[number] = new(NewCell(), fallen.Fence + 100);
+        next.Cell.TakeSave(fallen.Saved);
+        foreach (var player in players)
+        {
+            next.Cell.Expect(player);
+        }
+    }
+
+    public void Run(int turns)
+    {
+        for (var i = 0; i < turns; i++)
+        {
+            RunTurn();
+        }
+    }
+
+    public void RunUntil(Func<bool> so, int atMost = 4_000)
+    {
+        for (var i = 0; !so(); i++)
+        {
+            Assert.True(i < atMost, $"it did not come to that in {atMost} turns");
+            RunTurn();
+        }
+    }
+
+    public void Holds()
+    {
+        world.Holds();
+        Assert.All(Book.Things(), t => Assert.False(Backpacks.Is(int.Parse(t.Asset["crate-".Length..], System.Globalization.CultureInfo.InvariantCulture)) && t.Owner == LedgerAccount.Ground
+            && Ore("thing:" + t.Asset["crate-".Length..]) == 0 && Owned("thing:" + t.Asset["crate-".Length..]).Length == 0, $"{t.Asset} lies there empty"));
+    }
+
+    private long NowMs => Turn * 100L;
+
+    private Cell NewCell()
+    {
+        var cell = new Cell(Ground.SmallWorld) { Outpost = true, Silo = true, TakesOre = true, SideBySide = true, TwoHands = true, Distress = distress };
+        cell.Tick(Turn);
+        return cell;
+    }
+
+    private void Come(int player, Server server, LastSeen last)
+    {
+        Tell(player, server.Cell.Join(player, last.Place, "abc", condition: new Condition(last.Suit, (BodyState)last.Body), calledAt: last.CalledAt));
+        clients[player] = new Client { At = last.Place };
+        if (distress)
+        {
+            server.Outbox.Add(BackpackBookings.First(player), NowMs);
+        }
+    }
+
+    private void Tell(int player, IMessage message)
+    {
+        Told.Add((Turn, player, message));
+        if (message is PutBack back && clients.TryGetValue(player, out var client))
+        {
+            client.At = back.State;
+        }
+    }
+
+    private void TellAll<T>(IEnumerable<(int PlayerId, T Message)> told)
+        where T : IMessage
+    {
+        foreach (var (player, message) in told)
+        {
+            Tell(player, message);
+        }
+    }
+
+    private void RunTurn()
+    {
+        Turn++;
+        foreach (var server in servers.Values)
+        {
+            TakeAnswers(server);
+        }
+
+        TakeStates();
+        servers[1].Cell.SetShadows(2, [.. servers[2].Cell.CopiesFor(1)], Turn);
+        servers[2].Cell.SetShadows(1, [.. servers[1].Cell.CopiesFor(2)], Turn);
+        foreach (var (number, server) in servers)
+        {
+            foreach (var (player, place, backpack) in server.Cell.WokenToTell())
+            {
+                Tell(player, place);
+                Tell(player, backpack);
+            }
+
+            foreach (var (player, owner) in server.Cell.Leavers(TwoServers, number, Turn).Where(l => !server.Cell.WaitsForThings(l.PlayerId, Turn)))
+            {
+                servers[owner].Cell.Adopt(server.Cell.Release(player)!);
+            }
+        }
+
+        foreach (var (number, server) in servers)
+        {
+            Finish(number, server);
+        }
+    }
+
+    private void TakeAnswers(Server server)
+    {
+        while (server.Answers.TryDequeue(out var answer))
+        {
+            var resent = server.Outbox.Sends(answer.Key) > 1;
+            server.Outbox.Settle(answer.Key, answer.Outcome);
+            TellAll(server.Cell.Settle(answer.Key, answer.Outcome, Turn, resent));
+            server.Cell.SettleTake(answer.Key, answer.Outcome);
+            if (server.Cell.SettleDeal(answer.Key, answer.Outcome, Turn, resent) is { } dealt)
+            {
+                Tell(dealt.PlayerId, dealt.Message);
+            }
+
+            server.Cell.SettleDistress(answer.Key, answer.Outcome, Turn, resent);
+        }
+
+        while (server.Things.TryDequeue(out var things))
+        {
+            TellAll(server.Cell.TakeThings(things.Reply, things.Asked));
+        }
+    }
+
+    // A state every other turn, three client turns apart, from each client that has not let go.
+    private void TakeStates()
+    {
+        foreach (var (player, client) in clients.Where(_ => Turn % 2 == 0))
+        {
+            var state = PlayerState.Of(Turn * 3 / 2, client.At, false, false, 0);
+            foreach (var server in servers.Values)
+            {
+                if (server.Cell.Update(player, state, out var refusal) == UpdateResult.Refused && refusal?.PutBack is { } back)
+                {
+                    Tell(player, back);
+                }
+            }
+        }
+    }
+
+    private void Finish(int number, Server server)
+    {
+        var cell = server.Cell;
+        TellAll(cell.Work(Turn));
+        TellAll(cell.HoldingsToTell());
+        TellAll(cell.OutpostToTell());
+        TellAll(cell.LockersToTell());
+        TellAll(cell.DistressToTell());
+        TellAll(cell.Tick(Turn));
+        TellAll(cell.ThingsToSend(Turn));
+        TellAll(cell.FinishMoves(Turn));
+        foreach (var booking in cell.Falls(server.By(number), Turn).Concat(cell.OreTakes(Turn)))
+        {
+            server.Outbox.Add(booking, NowMs);
+        }
+
+        foreach (var booking in server.Outbox.Due(NowMs).Where(_ => !Silent))
+        {
+            var outcome = Book.Book(OutpostWorld.ToTransfer(booking), booking.XCm, booking.ZCm);
+            Asked.Add((booking, outcome));
+            if (!Unanswered)
+            {
+                server.Answers.Enqueue((booking.Key, outcome));
+            }
+        }
+
+        if (cell.AsksThings(Turn) && !Silent && !Unanswered)
+        {
+            server.Things.Enqueue((Turn, world.Answer()));
+        }
+
+        if (Gametest.Rules.Cell.SavesAt(Turn))
+        {
+            server.Saved = [.. cell.Saves().Select(s => new SavedPlayer(s, 0, 0, 0, Turn, server.Fence))];
+        }
+    }
+
+    private sealed class Client
+    {
+        public State At { get; set; }
+    }
+
+    private sealed class Server(Cell cell, long fence)
+    {
+        public Cell Cell { get; } = cell;
+
+        public long Fence { get; } = fence;
+
+        public BookingOutbox Outbox { get; } = new();
+
+        public Queue<(string Key, BookOutcome Outcome)> Answers { get; } = [];
+
+        public Queue<(uint Asked, ThingsReply Reply)> Things { get; } = [];
+
+        public SavedPlayer[] Saved { get; set; } = [];
+
+        public BookedBy By(int number) => new(number, Fence);
+    }
+}

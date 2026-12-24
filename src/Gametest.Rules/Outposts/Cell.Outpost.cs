@@ -406,6 +406,7 @@ public sealed partial class Cell
     // Whether what a player holds is about to change: a deal of its, or ore it lifted, on its way to the ledger.
     private bool HoldingsOnTheirWay(int playerId) =>
         deals.Values.Any(d => d.PlayerId == playerId)
+        || falls.Values.Any(f => f.PlayerId == playerId)
         || pending.Values.Any(p => p.AtBank && p.Actor == playerId)
         || oreTakes.Values.Any(t => t.PlayerId == playerId)
         || takesToBookAgain.Any(t => t.PlayerId == playerId);
