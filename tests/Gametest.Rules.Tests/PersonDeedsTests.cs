@@ -253,6 +253,19 @@ public class PersonDeedsTests
     public void TheLegsAreToldTheSpeedAndTheWalkTogether() =>
         Assert.Equal(new Going(1.7, true), new PersonSeen { Speed = 1.7, Strolls = true }.Goes);
 
+    // The picture's legs alone: by what he is said to do he creeps, and does not stroll.
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, true)]
+    public void WhoAimsTakesTheCalmWalksSteps(bool strolls, bool aims, bool calm)
+    {
+        var seen = new PersonSeen { Speed = 1.4, Strolls = strolls, Aims = aims };
+
+        Assert.Equal(new Going(1.4, calm), seen.Goes);
+        Assert.Equal(strolls, seen.Strolls);
+    }
+
     // By what is told and never by the speed alone: a creep and a stroll are as fast.
     [Fact]
     public void WhoIsSaidToStrollIsDrawnUprightAndWhoIsNotCreeps()
