@@ -56,7 +56,7 @@ public class CameraAtWallsTests
     }
 
     [Fact]
-    public void WithTheBackToAWallTheLandIsSeenAsFarAsItGoesAndWhoWorksSeesTheHands()
+    public void WithTheBackToAWallTheLandIsSeenFarAheadAndWhoWorksSeesTheHands()
     {
         var wall = Among(Block(-50, 50, 0, 6, 0.31f, 1));
         foreach (var wanted in new[] { Usual(), Over(1), Over(-1) })
@@ -64,9 +64,26 @@ public class CameraAtWallsTests
             var stands = Still(wanted, wall);
             var works = Still(wanted, wall, works: true);
 
-            // Level ahead is in the picture, and then the hands before the chest are.
-            Assert.InRange(CameraPicture.Of(stands, Place(stands) + new Vector3(0, 0, -1000), 75)!.Value.Up, 0, 0.5);
+            // The ground 15 m ahead is in the picture, and then the hands before the chest are.
+            Assert.InRange(CameraPicture.Of(stands, new Vector3(0, 0, -15), 75)!.Value.Up, 0, 0.5);
             Assert.InRange(CameraPicture.Of(works, new Vector3(0, 1.2f, -0.1f), 75)!.Value.Up, -0.5, 0);
+        }
+    }
+
+    [Fact]
+    public void TheOwnHatIsInThePictureHoweverNearTheWallIs()
+    {
+        foreach (var away in new[] { 0.31f, 0.4f, 0.6f, 0.9f, 1.2f, 1.6f })
+        {
+            var wall = Block(-50, 50, 0, 6, away, 9);
+            var shelf = Block(-50, 50, 1.95f, 2.1f, away - 0.25f, away);
+            foreach (var sight in new[] { Among(wall), Among(wall, shelf), Among(wall, Block(-50, 50, 2.8f, 3, -5, 9)) })
+            {
+                foreach (var wanted in new[] { Usual(), Over(1), Over(-1), Usual(pitch: 60), Usual(pitch: -5) })
+                {
+                    Assert.InRange(CameraPicture.Of(Still(wanted, sight), new Vector3(0, 1.8f, -0.12f), 75)!.Value.Up, -0.485, 0.5);
+                }
+            }
         }
     }
 

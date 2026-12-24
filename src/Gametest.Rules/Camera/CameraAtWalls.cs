@@ -26,6 +26,11 @@ public sealed class CameraAtWalls
     private const double LooksNearer = 0.5;
     private const double TurnsToWorkSeconds = 0.5;
 
+    // But never so far ahead that the player's own hat goes out of the picture: this place on its front, from the point that is the head, stays a little over the picture's lower edge. The match's camera sees 75 degrees from the lower edge to the upper.
+    private const double HatOverMetres = 0.3;
+    private const double HatAheadMetres = 0.12;
+    private const double HatFromMiddleDegrees = 36.3;
+
     // Of the way to what is close beside the head, so much is gone.
     private const double ShareBeside = 0.8;
 
@@ -88,6 +93,13 @@ public sealed class CameraAtWalls
         double Ahead(double x, double z) => ((x - head.X) * aheadX) + ((z - head.Z) * aheadZ);
         var farther = Smooth(Math.Clamp(lift, 0, 1)) * (LooksFarther - ((LooksFarther + LooksNearer) * Smooth(atWork)));
         var far = (Ahead(wanted.LookX, wanted.LookZ) * (1 + farther)) - Ahead(at.X, at.Z);
+        if (lift > 0)
+        {
+            // So steeply down it looks at the least.
+            var least = (Math.Atan2(at.Y - head.Y - HatOverMetres, HatAheadMetres - Ahead(at.X, at.Z)) / DegreesToRadians) - HatFromMiddleDegrees;
+            far = least <= 0 ? far : Math.Min(far, (at.Y - wanted.LookY) / Math.Tan(least * DegreesToRadians));
+        }
+
         return new CameraPose(at.X, at.Y, at.Z, at.X + (aheadX * far), wanted.LookY, at.Z + (aheadZ * far));
     }
 
