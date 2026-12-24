@@ -414,7 +414,8 @@ internal sealed partial class GuiLayout
             var runName = i == 0 ? name : $"{name} run {i.ToString(CultureInfo.InvariantCulture)}";
             if (run.IsKey)
             {
-                Key(part, runName, run.Text, new Vector2(x, middle - (KeyHeight(GuiText.KeyInWords) / 2)), GuiText.KeyInWords, GuiTone.Dimmed);
+                // The odd pixel goes down and never up, into the line above.
+                Key(part, runName, run.Text, new Vector2(x, MathF.Ceiling(middle - (KeyHeight(GuiText.KeyInWords) / 2))), GuiText.KeyInWords, GuiTone.Dimmed);
             }
             else
             {

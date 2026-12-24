@@ -114,7 +114,7 @@ internal sealed partial class GuiLayout
         var row = sizes.LineOf(GuiText.Name);
         var why = Lines(steps.Select(s => s.Why).FirstOrDefault(w => w is not null)).ToList();
         var height = (steps.Count * row) + (why.Count == 0 ? 0 : sizes.PartGap + (why.Count * sizes.LineOf(GuiText.Small)));
-        var y = Math.Min(LeftEnds, TopOf(GuiPart.Self, sizes.Window.Y) - sizes.ThingGap) - height;
+        var y = MathF.Floor(Math.Min(LeftEnds, TopOf(GuiPart.Self, sizes.Window.Y) - sizes.ThingGap) - height);
         var column = sizes.EdgeX + steps.Where(s => s.Facts.Count > 0).Select(s => Width(s.Title, GuiText.Name)).DefaultIfEmpty(0).Max() + sizes.WordGap;
         foreach (var (step, i) in steps.Select((s, i) => (s, i)))
         {
