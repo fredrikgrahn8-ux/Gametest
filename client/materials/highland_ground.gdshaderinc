@@ -224,6 +224,12 @@ void fragment() {
 	// Where a picture's repeats would be seen many at once, most of what differs within it is taken away, and what is left is chance's.
 	vec3 mean = mix(MEAN[int(first.y)], MEAN[int(max(second.y, 0.0))], share);
 	colour.rgb = mix(colour.rgb, mean, 0.65 * ramp(14.0, 60.0, from_here) * (1.0 - ramp(3.5, 4.5, first.y)));
+#ifdef LAND
+	// Close by the smallest stones are one bed of gravel, and not each a light or a dark point: what stands on it is to be seen first.
+	float small = 1.0 - ramp(0.4, 1.0, abs(mix(first.y, max(second.y, 0.0), share) - 3.0));
+	colour.rgb = mix(colour.rgb, mean, 0.42 * small);
+	bumps *= 1.0 - 0.3 * small;
+#endif
 	if (from_here > 350.0) {
 		// So far away a stone is less than a pixel. The mountains get their crags from the granite's bumps instead, as large as crags are.
 		float far_ = ramp(350.0, 900.0, from_here);
@@ -281,7 +287,7 @@ void fragment() {
 		// Far off a row is narrower than a pixel is long, and is only a darker land.
 		combs *= mix(0.3, 1.0, 1.0 - ramp(150.0, 420.0, from_here));
 		float strewn = 0.5 + 0.9 * (colour.a - 0.5) + 0.8 * fine.z;
-		ALBEDO = mix(ALBEDO, vec3(0.05, 0.03, 0.037) * (0.6 + 0.9 * colour.a), 0.85 * (1.0 - rocky) * mix(combs.x, ramp(0.25, 0.75, combs.x * (0.65 + strewn)), 1.0 - ramp(100.0, 300.0, from_here)));
+		ALBEDO = mix(ALBEDO, vec3(0.05, 0.03, 0.037) * (0.6 + 0.9 * colour.a), 0.85 * (1.0 - rocky) * mix(combs.x, ramp(0.44, 0.58, combs.x * (0.6 + strewn) + 0.3 * fine.w), 1.0 - ramp(100.0, 300.0, from_here)));
 		ALBEDO = mix(ALBEDO, dot(colour.rgb, vec3(0.4, 0.45, 0.15)) * vec3(1.3, 1.12, 0.88) + vec3(0.05, 0.042, 0.03), 0.75 * (1.0 - rocky) * mix(combs.y, ramp(0.2, 0.8, combs.y * (0.6 + strewn)), 1.0 - ramp(100.0, 300.0, from_here)));
 		// Beds in the wet: the moss is wine-dark there, and pale threads run through it.
 		float bed = scar.b * ramp(-0.25, 0.2, lump.w + 0.6 * fine.y + 0.7 * (scar.b - 0.5));
@@ -301,7 +307,7 @@ void fragment() {
 			vec4 spots = textureLod(chance, at.xz / 2.3 + 0.4, clamp(log2(from_here * 0.05), 0.0, 5.0)) - 0.5;
 			float grows = spots.x + 0.45 * fine.y + 0.35 * lump.w;
 			vec3 lichen = lichen_here(at.xz, 0.5 + spots.w) * (1.0 + 0.9 * fine.z);
-			ALBEDO = mix(ALBEDO, lichen * (1.0 + 0.45 * (1.0 - ramp(0.0, 0.05, abs(grows - 0.15)))), 0.78 * mix(1.0, 0.2, ramp(150.0, 800.0, from_here)) * stone_ * ramp(0.1, 0.17, grows) * (1.0 - glassy) * (1.0 - 0.6 * pale));
+			ALBEDO = mix(ALBEDO, lichen * (1.0 + 0.45 * (1.0 - ramp(0.0, 0.05, abs(grows - 0.15)))), mix(0.5, 0.66, ramp(4.0, 30.0, from_here)) * mix(1.0, 0.2, ramp(150.0, 800.0, from_here)) * stone_ * ramp(0.1, 0.17, grows) * (1.0 - glassy) * (1.0 - 0.6 * pale));
 		}
 	}
 #endif
