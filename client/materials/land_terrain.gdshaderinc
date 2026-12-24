@@ -43,7 +43,8 @@ void vertex() {
 	to = clamp(to, first, last);
 	place.xz = mix(from, to, glides) * _vertex_spacing;
 	place.y = mix(texelFetch(_height_maps, region_at(from), 0).r, texelFetch(_height_maps, region_at(to), 0).r, glides);
-	place.y -= is_beyond ? 500.0 : 0.0;
+	// Not in the shadow map: that far down it would lie before all else there, and a low sun would light nothing that stands on the land.
+	place.y -= is_beyond && !IN_SHADOW_PASS ? 500.0 : 0.0;
 	at = place;
 	broad_ = textureLod(chance, at.xz / 211.0, 3.0);
 	traits_ = vec4(0.5, 1.0, 0.0, 0.0);

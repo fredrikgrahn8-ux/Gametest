@@ -141,6 +141,11 @@ public partial class HighlandShaderTests
         static double[] Signed(string text) => [.. SignedNumber.Matches(text).Select(m => double.Parse(m.Value, System.Globalization.CultureInfo.InvariantCulture))];
     }
 
+    /// <summary>What Terrain3D would draw past the rules' ground is sunk half a kilometre. In the shadow map that put it before all else, and at dusk the silo and the buoys lost the sun.</summary>
+    [Fact]
+    public void WhatIsSunkPastTheEndCastsNoShadowOnTheLand() =>
+        Assert.Contains("place.y -= is_beyond && !IN_SHADOW_PASS ? 500.0 : 0.0;", Shader("land_terrain.gdshaderinc"), StringComparison.Ordinal);
+
     [Fact]
     public void TheCloudsShadowIsTheSameInTheShaderAndHere()
     {
