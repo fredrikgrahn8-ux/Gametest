@@ -41,7 +41,7 @@ public static partial class GuiMatch
         // nothing here.
         var state = sees.Suit?.Body == BodyState.Downed ? Own(sees) with { Word = sees.Word ?? new Word(WordKind.Down) } : WithWhatToDo(sees, Own(sees));
         state = sees.Word?.Kind == WordKind.Silent ? state : state with { Notice = NoticeOf(sees), Heard = HeardOf(sees), Unnoticed = UnnoticedOf(sees), AimedAt = AimedAtOf(sees), Target = TargetOf(sees) };
-        return state with { InHand = InHandOf(sees, state.Countdown is null ? state.Target : null) };
+        return state with { InHand = InHandOf(sees, GuiNow.OneAnswers(state) ? null : state.Target) };
     }
 
     // What the player can do where they stand, and what counts down there.
@@ -182,13 +182,14 @@ public static partial class GuiMatch
         return Math.Abs(ahead) >= Math.Abs(right) ? (ahead >= 0 ? GuiSide.Ahead : GuiSide.Behind) : right > 0 ? GuiSide.Right : GuiSide.Left;
     }
 
-    // The tool's two, or the aimed shot while someone is marked and nothing counts: today it needs no weapon.
+    // The tool's own, or the aimed shot while someone is marked and 1 answers nothing: today it needs no weapon.
     private static IReadOnlyList<AbilityNow> InHandOf(ClientSees sees, Target? target)
     {
         if (target is not null)
         {
             var turns = (sees.NowMs - sees.ShotAtMs) / TurnClock.TurnMilliseconds;
-            return [GuiWords.AimedShot(GearText.SecondsLeft((int)Math.Max(0, AimedShot.CooldownTurns - Math.Min(turns, AimedShot.CooldownTurns)), 0))];
+            var cools = GearText.SecondsLeft((int)Math.Max(0, AimedShot.CooldownTurns - Math.Min(turns, AimedShot.CooldownTurns)), 0);
+            return [GuiWords.AimedShot(sees.NowMs - sees.OneSpentAtMs < NumberKeys.AfterCountdownMs ? Math.Max(1, cools) : cools)];
         }
 
         return sees.Carried.FirstOrDefault(c => c.Place == GearPlace.Tool) is { } tool ? GuiWords.AbilitiesOf(CellThings.KindOf(tool.Recipe)) : [];
@@ -243,7 +244,7 @@ public static partial class GuiMatch
     private static bool SomeoneHears(ClientSees sees, JobStep? step) => step is not null && sees.Others.Any(o => Safely.Hears(step, o.XCm, o.ZCm));
 
     private static Party? PartyOf(ClientSees sees, JobNow job) =>
-        job.Step is null ? null : new Party(JobText.DoneOf(job), job.OthersOn, sees.Others.Any(o => JobText.Shows(true, o.XCm, o.ZCm)));
+        job.Step is null ? null : new Party(JobText.DoneOf(job), job.OthersOn, sees.Others.Any(o => JobText.Shows(true, o.XCm, o.ZCm))) { InReach = sees.Others.Any(o => Silo.InReach(o.XCm, o.ZCm)) };
 
     // How the work stands: who holds it, what holds it up, and what it has brought.
     private static SiloHere WithWork(ClientSees sees, JobNow job, SiloHere silo) => silo with
@@ -293,11 +294,13 @@ public static partial class GuiMatch
             comes.EndTurn(steps[step].In(way).Seconds, 10), job.TurnsIntoStep, job.Working, Math.Max(0, sees.KnownToMs - sees.JobAtMs)));
     }
 
-    // A player comes before a buoy, but not one who stands beside: that they see one is seen on them.
+    // A player comes before a buoy, but not one who stands beside: that they see one is seen on them. Where there is an outpost
+    // or a silo the others are there to work together, and that a comrade hears one is no danger: it is not said. The server
+    // does not tell who belongs together, so this is as far as the client can know it. That somebody aims is always said.
     private static Notice? NoticeOf(ClientSees sees)
     {
         var player = sees.Others
-            .Where(o => o.Place != 0 && o.Notices is Perception.Seen or Perception.Heard && !Within(sees, o.XCm, o.ZCm, BesideCm))
+            .Where(o => !(sees.HasOutpost || sees.HasSilo) && o.Place != 0 && o.Notices is Perception.Seen or Perception.Heard && !Within(sees, o.XCm, o.ZCm, BesideCm))
             .OrderByDescending(o => o.Notices)
             .ThenBy(o => o.Place)
             .FirstOrDefault();

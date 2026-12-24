@@ -43,7 +43,9 @@ public static partial class GuiNow
         var card = Card(string.Empty, GuiWords.GoalTitle(goal.What), [GuiWords.WhereAndHowFar(goal.Side, goal.Metres)], GuiWords.WayHomeWhy(goal.What));
         return silo.Finished || !MayWork(silo) || IsComrades(silo)
             ? card
-            : card with { Item = card.Item with { Does = GuiDo.TakeOver, Aside = GuiWords.OrMend(MustLetGo(state, GuiDo.TakeOver), silo.BegunByOther) } };
+            : new(
+                card.Item with { Does = GuiDo.TakeOver, Title = GuiWords.WayHomeShort(goal.What), Aside = GuiWords.OrMendShort(MustLetGo(state, GuiDo.TakeOver)) },
+                card.Item with { Does = GuiDo.TakeOver, Aside = GuiWords.OrMend(MustLetGo(state, GuiDo.TakeOver)) });
     }
 
     // First whose the step is, then what stands in the way of it, then the work itself.
@@ -183,7 +185,8 @@ public static partial class GuiNow
             : Math.Clamp((float)silo.SecondsDone / silo.Steps[silo.StepsDone].In(silo.Way).Seconds, 0f, 1f);
 
     // The whole job, a line for each step, for one who is new and for Alt; then only the comrade's step, or the one that
-    // is free for them. That a comrade is at the player's own step stands on the card.
+    // is free for them. That a comrade is at the player's own step stands on the card. A window that only holds a step for
+    // the player says no more than that: the rest is in the other.
     private static List<GuiItem> OfSteps(GuiState state, Screen screen)
     {
         if (state is not { BagOpen: false, Silo: { Finished: false, Party: { } party } silo } || (screen.Waits && !screen.More))
@@ -197,14 +200,15 @@ public static partial class GuiNow
         var atOnce = silo.Steps[silo.StepsDone].Hands == 1;
         if (!screen.More && (!atOnce || state.KeysElsewhere || state.Word is not null || !IsNew(why, screen.Learned)))
         {
-            return ComradesLine(silo, party) is { } line ? [Line(line)] : [];
+            return !silo.HeldForYou && ComradesLine(silo, party) is { } line ? [Line(line)] : [];
         }
 
         var lines = silo.Steps.Select((_, i) => Line(GuiWords.StepShort(silo.Job, i), MarkOf(silo, party, i)) with { Progress = Has(party.DoneSteps, i) ? 1 : null }).ToList();
         lines[0] = atOnce ? lines[0] with { Why = why, Learns = why } : lines[0];
         if (screen.More && KDoes(state, silo))
         {
-            lines.Add(Line(silo.ByItself ? GuiWords.StopByItself : GuiWords.AllByItself) with { Key = "K" });
+            string[] price = silo is { ByItself: false, BegunByOther: true } ? [GuiWords.StartsOver] : [];
+            lines.Add(Line(silo.ByItself ? GuiWords.StopByItself : GuiWords.AllByItself, price) with { Key = "K" });
         }
 
         return lines;

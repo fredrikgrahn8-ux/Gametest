@@ -67,11 +67,18 @@ public class GuiHoldTests
             Assert.Equal("or let go, hold [E]: starts over", Shown(new() { E = EHeld.Waits, Silo = Theirs, Countdown = TheirCounts, Carried = [carried] })[0].Aside);
         }
 
-        // At a step of one's own E goes on with it, and the other's stands still.
+        // N6: at a step of one's own, with nothing that answers the other's, it is the own work that is told, with its time and its
+        // steps: the other's stands still for as long as nobody touches it.
         var tank = new SiloHere(2, WorkWay.Safe, Silo.Ore) { Working = true, SecondsDone = 9, Party = new(0b001, 0, true) };
-        var elsewhere = Shown(new() { Silo = tank, Countdown = TheirCounts })[0];
-        Assert.Equal(("Alarm paused", string.Empty, GuiDo.Work, "It waits until someone works there again."), (elsewhere.Title, elsewhere.Key, elsewhere.Does, elsewhere.Why));
-        Assert.Equal(["your comrade's lock"], elsewhere.Facts);
+        var elsewhere = Shown(new() { Silo = tank, Countdown = TheirCounts });
+        Assert.Equal((GuiKind.Card, "Free the ore tank", "E", GuiDo.Work, true), (elsewhere[0].Kind, elsewhere[0].Title, elsewhere[0].Key, elsewhere[0].Does, elsewhere[0].Now));
+        Assert.NotNull(elsewhere[0].Progress);
+        Assert.Contains(elsewhere, i => i.Kind == GuiKind.Steps);
+        Assert.Equal("let go, then hold", Shown(new() { E = EHeld.Over, Silo = tank with { Working = false }, Countdown = TheirCounts })[0].KeySays);
+
+        // With the tool there is something to press, also when it is only packed, and out of reach it says to step closer.
+        Assert.All([ToolInHand, ToolInBag], c => Assert.Equal(("Alarm paused", "1"), (Shown(new() { Silo = tank, Countdown = TheirCounts, Carried = [c] })[0].Title, Shown(new() { Silo = tank, Countdown = TheirCounts, Carried = [c] })[0].Key)));
+        Assert.Equal(GuiKind.Countdown, Shown(new() { Silo = tank with { Working = false, Pause = JobPause.OutOfReach }, Countdown = TheirCounts })[0].Kind);
 
         // The comrade at it, or a server that does not tell who is where: it runs, and E waits.
         foreach (var silo in new[] { Theirs with { Party = new(0b001, 0b010, true) }, Theirs with { Party = null } })
@@ -79,6 +86,76 @@ public class GuiHoldTests
             var runs = Shown(new() { Silo = silo, Countdown = TheirCounts })[0];
             Assert.Equal(("Alarm soon", string.Empty, GuiDo.Wait), (runs.Title, runs.Key, runs.Does));
         }
+    }
+
+    // N7: a comrade who stands there and lets go to change tools has not left. It is said as it is, and the key that would throw
+    // their work away is not the orange one; what it does and costs is still told, and it still wants a new press.
+    [Fact]
+    public void AComradeWhoOnlyLetGoIsNotSaidToBeGone()
+    {
+        var beside = Theirs with { Party = Theirs.Party! with { InReach = true } };
+        var countdown = Shown(new() { Silo = beside, Countdown = TheirCounts })[0];
+        Assert.Equal(["starts over", "your comrade let go"], countdown.Facts);
+        Assert.Equal(("E", "Take over", GuiDo.TakeOver, false), (countdown.Key, countdown.Action, countdown.Does, countdown.Now));
+        Assert.Equal("let go, then hold", Shown(new() { E = EHeld.Waits, Silo = beside, Countdown = TheirCounts })[0].KeySays);
+        var card = Shown(new() { Silo = beside, Carried = [ToolInHand] })[0];
+        Assert.Equal(("E", "starts over", GuiDo.TakeOver, false), (card.Key, card.Aside, card.Does, card.Now));
+
+        // Gone, or with the tool that stops it at no cost, there is something to press now.
+        Assert.True(Shown(new() { Silo = Theirs, Countdown = TheirCounts })[0].Now);
+        Assert.True(Shown(new() { Silo = beside, Countdown = TheirCounts, Carried = [ToolInHand] })[0].Now);
+        ClientSees At(int xCm) => new() { WorldAtMs = null, E = EHeld.No, HasSilo = true, XCm = Silo.XCm, ZCm = Silo.ZCm, Others = [new(2, 2, xCm, Silo.ZCm)], Job = new JobNow(1, 0, false, 0, Step: 1, DoneSteps: 1) };
+        Assert.True(GuiMatch.StateOf(At(Silo.XCm - Silo.ReachCm)).Silo!.Party!.InReach);
+        Assert.False(GuiMatch.StateOf(At(Silo.XCm - Silo.ReachCm - 1)).Silo!.Party!.InReach);
+    }
+
+    // The repair has one step at a time, and its countdown is in that one: a comrade who works there has not left it.
+    [Fact]
+    public void ACountdownInTheRepairIsLookedForAtTheRepairsStep()
+    {
+        var last = LockRepair.Steps.Count - 1;
+        var repair = new SiloHere(last, WorkWay.Fast, 0) { Job = JobKind.Repair, Lock = new(0, 100), BegunByOther = true, SecondsDone = 9, Party = new((1 << last) - 1, 1 << last, true) };
+        Assert.Equal("Alarm soon", Shown(new() { Silo = repair, Countdown = TheirCounts })[0].Title);
+        Assert.Equal("Alarm paused", Shown(new() { Silo = repair with { Party = new((1 << last) - 1, 0, true) }, Countdown = TheirCounts })[0].Title);
+    }
+
+    // In the open bag E is the bag's, so nothing there says that it takes a step over.
+    [Fact]
+    public void BesideTheOpenBagNothingIsSaidOfTakingOver()
+    {
+        var left = new GuiState { Silo = Theirs, Countdown = TheirCounts, Carried = [ToolInHand, new(CellThings.Pack, GearPlace.None, 0, true)] };
+        Assert.Equal("or hold [E]: starts over", Shown(left)[0].Aside);
+        var open = Shown(left with { BagOpen = true });
+        Assert.Equal((GuiKind.Countdown, string.Empty), (open[0].Kind, open[0].Aside));
+        Assert.Equal(GuiDo.PutDown, GuiNow.EDoes(open));
+    }
+
+    // A key that is spent does nothing in the bag either, so it is not the orange one until it is let go.
+    [Fact]
+    public void ASpentKeyIsNotOrangeInTheBag()
+    {
+        var bag = new GuiState { BagOpen = true, Carried = [new(CellThings.Pack, GearPlace.None, 0, true)] };
+        Assert.Contains(Shown(bag), i => i is { Key: "E", Now: true });
+        Assert.DoesNotContain(Shown(bag with { E = EHeld.Over }), i => i.Now);
+    }
+
+    // K begins a comrade's half step from its beginning too, and says so where Alt names it.
+    [Fact]
+    public void KSaysThatItStartsOver()
+    {
+        string[] Of(SiloHere silo) => [.. GuiNow.Of(new() { Silo = silo, Carried = [ToolInHand] }, Learned.Nothing, true).Single(i => i.Key == "K").Facts];
+        Assert.Equal(["starts over"], Of(Theirs));
+        Assert.Empty(Of(Lock with { Party = Theirs.Party }));
+        Assert.Empty(Of(Theirs with { ByItself = true, Working = true }));
+    }
+
+    // In a fight who aims matters more than the suit's number.
+    [Fact]
+    public void WhoAimsIsNotPushedOutByTheOneWhoIsMarked()
+    {
+        var fight = new GuiState { Silo = Lock, Carried = [ToolInHand], Target = new(2, 72), Suit = new(34, BodyState.Healthy), AimedAt = new(100, (GuiSide.Left, 60)) };
+        Assert.Equal([GuiKind.Card, GuiKind.Target, GuiKind.Notice], Shown(fight).Select(i => i.Kind).Where(k => k != GuiKind.Dots));
+        Assert.Contains(Shown(fight with { AimedAt = null, Notice = new(NoticedBy.Buoy, 1, Channels.Sound, GuiSide.Left) }), i => i.Kind == GuiKind.Self);
     }
 
     // Whatever is so, E never takes a step over without the screen saying so and what it costs.

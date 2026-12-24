@@ -69,10 +69,13 @@ After the second review, 24 December 2026:
   it starts over. The server keeps the same rule in a change of its own.
 - **A step that is left while it counts can be taken over.** When nobody is at it, its countdown stands still; the card says so,
   and that E starts it over. One who has the tool is shown [1] first, which loses nothing, and E under it.
+- **A comrade beside the silo has not left it.** One who lets go to change tools is said to have let go, not to be gone, and [E], which
+  would start their step over, is told without being the orange key. A comrade's countdown that stands still, and that
+  the player can neither answer nor take over, gives way to the player's own work.
 - **The window without the keys always says where they are**, also during a countdown, and never asks anyone to keep holding.
 - **No key is shown that does nothing.** Out of reach of a countdown it says "step closer", without a key.
-- **1 fires only at someone whom the screen shows as marked**, whatever is in hand, and not within one second after a
-  countdown, since it is the key that stopped it. The target is told before the suit and the danger, so that it has room.
+- **1 fires only at someone whom the screen shows as marked**, whatever is in hand. It belongs to a countdown only where that
+  names it, and is silent for one second only after a press that a countdown took; the row is not orange meanwhile. The target is told before the suit and the danger, so that it has room.
 - **Work under way comes before a thing on the ground**, except the tool that the step lacks. With no work under way the
   nearest thing comes first.
 - **B says why it does nothing** while the hands work, and is the way out when a countdown needs the wheel or E and the bag is open.
@@ -90,6 +93,9 @@ After two whole evenings played by script, 24 December 2026:
   one keeps it.
 - **The line of buoys is said once, 140 m before it**, with what to do: creep, on [Ctrl]. While one passes it, "No buoy notices you" stands where
   a danger would, and only when the server's own buoys say so.
+- **That a comrade hears or sees one is not said.** The words are a warning, for buoys and for opponents. Where there is an outpost or a silo
+  the others are there to work together; in a test with neither, such as two-apart, the other player is told of as
+  before, as the sentence about it says. That somebody aims is always told.
 - **What has no use yet is not shown in the match**: the second ability of each tool, the anchor points, the dots for modules
   and chips. This changes point 5 above, which had eight dots: there is now one for each thing that can be done.
 - **One name, "ore tank"**, in the rules and on the old screen too.

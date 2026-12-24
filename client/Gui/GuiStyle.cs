@@ -19,6 +19,9 @@ internal enum GuiTone
 
     /// <summary>The part of a line that is not reached yet.</summary>
     Unreached,
+
+    /// <summary>The light that goes along the line of the start.</summary>
+    Light,
 }
 
 /// <summary>The sizes of text; there are no others.</summary>
@@ -98,6 +101,21 @@ internal static class GuiStyle
 
     /// <summary>The time to come and to go.</summary>
     public const float ComeAndGoSeconds = 0.18f;
+
+    /// <summary>In which layer the start's screen is: in front of all else in the window.</summary>
+    public const int StartLayer = 100;
+
+    /// <summary>The time in which the start's screen goes.</summary>
+    public const double StartGoneSeconds = 0.35;
+
+    /// <summary>The share of the start's line that the light along it takes.</summary>
+    public const float StartLightShare = 0.16f;
+
+    /// <summary>The time in which that light goes along the line once.</summary>
+    public const double StartLightSeconds = 1.6;
+
+    /// <summary>The most that the start's screen moves on in a frame, however long the frame was.</summary>
+    public const double StartFrameSeconds = 0.1;
 
     /// <summary>How much of the world the open bag takes away.</summary>
     public const float BagVeil = 0.65f;
@@ -216,6 +234,7 @@ internal static class GuiStyle
         GuiTone.Dimmed => DimmedColour with { A = alpha },
         GuiTone.Now => OrangeColour with { A = alpha },
         GuiTone.OnNow => DarkColour with { A = alpha },
+        GuiTone.Light => DimmedColour with { A = 0.5f * alpha },
         _ => WhiteColour with { A = 0.35f * alpha },
     };
 
@@ -332,9 +351,9 @@ internal readonly record struct GuiSizes(Vector2 Window)
 
     /// <summary>
     /// Where the card begins: always here, so that nothing moves when its words come and go. All but the longest end over the
-    /// abilities, which stand under it.
+    /// abilities, which stand under it. In a window so narrow that the figure has no room beside it, it stands under the feet.
     /// </summary>
-    public float CardTop => Window.Y - EdgeY - KeyHeight(GuiText.Key) - PartGap - Px(250);
+    public float CardTop => MathF.Max(Window.Y - EdgeY - KeyHeight(GuiText.Key) - PartGap - Px(250), CardLeft < (Window.X / 2) + (Window.Y * 0.1f) ? Window.Y * 0.772f : 0);
 
     /// <summary>
     /// The card's left edge: beside the player's own figure and not over it. It is as far to the right as the window lets it
@@ -346,7 +365,7 @@ internal readonly record struct GuiSizes(Vector2 Window)
     /// Whether the card at its place is clear of a figure that stands in the right half, as it does with the camera over the
     /// left shoulder. In a narrow window it is not.
     /// </summary>
-    public bool CardClearsTheRight => CardLeft >= (Window.X / 2) + (Window.Y * 0.2f);
+    public bool CardClearsTheRight => CardLeft >= (Window.X / 2) + (Window.Y * 0.235f);
 
     /// <summary>The card's width, unless its words need more.</summary>
     public float CardWidth => Px(576);

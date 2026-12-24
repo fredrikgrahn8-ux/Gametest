@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using Gametest.Client.Gui;
 using Gametest.Rules;
 using Godot;
 

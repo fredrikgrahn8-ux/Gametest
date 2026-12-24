@@ -23,6 +23,7 @@ public partial class GuiView : Control
     private Control marksLayer = null!;
     private Control ink = null!;
     private Rect2 shadowOver;
+    private StartNow? start;
     private bool moving;
 
     /// <summary>A mark on its way in or out.</summary>
@@ -121,6 +122,14 @@ public partial class GuiView : Control
         Place();
     }
 
+    /// <summary>Shows the start's screen from now on, over all of the window, and no items.</summary>
+    /// <param name="now">How far it has come.</param>
+    internal void ShowStart(StartNow now)
+    {
+        start = now;
+        Place();
+    }
+
     /// <summary>Leaves out these parts, for the measuring.</summary>
     internal void LeaveOut(params GuiPart[] parts)
     {
@@ -173,7 +182,7 @@ public partial class GuiView : Control
             return;
         }
 
-        var marks = GuiLayout.Of(items, Size, target, FigureIsRight);
+        var marks = start is { } from ? GuiLayout.OfStart(Size, from) : GuiLayout.Of(items, Size, target, FigureIsRight);
         Leave(marks);
         foreach (var mark in marks)
         {
@@ -249,9 +258,14 @@ public partial class GuiView : Control
 
     private static float Eased(float share) => Mathf.SmoothStep(0, 1, share);
 
-    // The world behind the open bag, which has no shadow of its own.
+    // The world behind the open bag, which has no shadow of its own, and behind the start's screen, of which nothing is seen.
     private void DrawVeil()
     {
+        if (start is { } from)
+        {
+            veil.DrawRect(new Rect2(Vector2.Zero, Size), GuiStyle.Dark(from.Strength));
+        }
+
         var bag = Seen().Where(s => s.Mark.Part == GuiPart.Bag).Select(s => s.Alpha).DefaultIfEmpty(0).Max();
         if (bag > 0)
         {
@@ -314,7 +328,7 @@ public partial class GuiView : Control
         // The words last: a key's name stands on the key.
         foreach (var it in Seen().OrderBy(s => s.Mark is WordsMark))
         {
-            var alpha = Eased(it.Alpha);
+            var alpha = Eased(it.Alpha) * (start?.Strength ?? 1);
             var colour = GuiStyle.Of(it.Mark.Tone, alpha);
             switch (it.Mark)
             {

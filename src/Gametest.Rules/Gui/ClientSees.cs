@@ -166,6 +166,9 @@ public sealed record ClientSees
     /// <summary>When the own player last fired a shot that the rules allow.</summary>
     public long ShotAtMs { get; init; } = long.MinValue / 2;
 
+    /// <summary>When 1 was last pressed for a countdown (<see cref="NumberKeys.SpentAtMs"/>): just after it fires no shot.</summary>
+    public long OneSpentAtMs { get; init; } = long.MinValue / 2;
+
     /// <summary>Whether it is night.</summary>
     public bool Night { get; init; }
 

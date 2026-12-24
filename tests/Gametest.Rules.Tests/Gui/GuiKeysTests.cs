@@ -97,6 +97,35 @@ public class GuiKeysTests
         Assert.False(e.Works);
     }
 
+    // The owner's rule, 24 December 2026: only a new press takes over. One that was made for it is spent once the comrade is back.
+    [Fact]
+    public void APressThatTookOverIsSpentWhenTheComradeIsBack()
+    {
+        var e = new EKey();
+        Look(e, true, GuiDo.TakeOver);
+        Assert.True(e.Works);
+        Look(e, true, GuiDo.Wait);
+        Assert.False(e.Works);
+        Look(e, true, GuiDo.TakeOver);
+        Assert.False(e.Works);
+        Look(e, false, GuiDo.TakeOver);
+        Look(e, true, GuiDo.TakeOver);
+        Assert.True(e.Works);
+    }
+
+    // N1 again: a countdown in the comrade's step does not keep a hold from the player's own.
+    [Fact]
+    public void AHoldBeginsAgainWhileSomethingOfTheComradesCounts()
+    {
+        var theirs = new GuiState { Silo = new(2, WorkWay.Safe, Silo.Ore) { Party = new(1, 0b010, true) }, Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true } };
+        var e = new EKey();
+        Look(e, true, GuiDo.Wait);
+        Assert.False(e.Works);
+        Assert.Equal(GuiDo.Work, GuiNow.EDoes(GuiNow.Of(theirs, Learned.Nothing, false)));
+        e.Look(true, GuiNow.Of(theirs, Learned.Nothing, false), theirs, 0);
+        Assert.True(e.Works);
+    }
+
     [Fact]
     public void APressWhileTheComradeWorksDoesNothingEvenWhenTheyLetGo()
     {
@@ -284,6 +313,51 @@ public class GuiKeysTests
         Assert.Equal(default, One(999 + NumberKeys.AfterCountdownMs, Marked));
         Assert.Equal(new NumbersPressed(0, true), One(1_000 + NumberKeys.AfterCountdownMs, Marked));
         Assert.Equal(new NumbersPressed(0, true), keys.Look(true, false, false, true, null, 1_050));
+    }
+
+    // N5: the shot is the only one there is. 1 is a countdown's only where that names it, and is silent only after a press that
+    // was spent on one: not after a comrade's answer, nor for one who walked away from it.
+    [Fact]
+    public void OneFiresUnlessACountdownNamesIt()
+    {
+        var keys = new NumberKeys();
+        NumbersPressed One(long nowMs, params GuiItem[] items) => keys.Look(true, false, false, true, items, nowMs);
+        void Sees(long nowMs, params GuiItem[] items) => keys.Look(false, false, false, true, items, nowMs);
+        var others = Counts with { Key = string.Empty };
+        Sees(1_000, Counts, Marked);
+        Assert.Equal(new NumbersPressed(0, true), One(1_050, Marked));
+        Assert.Equal(new NumbersPressed(0, true), One(1_100, others, Marked));
+        Assert.Equal(new NumbersPressed(0, true), One(1_150, Counts with { Key = "E" }, Marked));
+        Assert.Equal(new NumbersPressed(1, false), One(1_200, Counts, Marked));
+        Assert.Equal(1_200, keys.SpentAtMs);
+        Assert.Equal(default, One(1_300, others, Marked));
+    }
+
+    // And the row says so: beside a countdown that has no use for 1 it is there and orange, and just after a spent press it is not.
+    [Fact]
+    public void TheShotIsOrangeWhereOneFiresAndNowhereElse()
+    {
+        var sees = new ClientSees
+        {
+            WorldAtMs = null, E = EHeld.No, HasSilo = true, NowMs = 10_000, XCm = Silo.XCm - Silo.ReachCm - 200, ZCm = Silo.ZCm, TargetId = 9, AimPercent = 100, Others = [new(9, 3, Silo.XCm, -90_000)],
+            Carried = [new(1, GearThings.TestTool, GearPlace.Tool)],
+            Job = new JobNow(1, 170, true, 0, (byte)WorkWay.Fast, Disturbance: (byte)DisturbanceKind.LockCountdown, DisturbancePhase: (byte)DisturbancePhase.Counting, OtherHand: true, Step: 1, DoneSteps: 1, OthersOn: 0b010),
+        };
+        IReadOnlyList<GuiItem> Of(ClientSees at) => GuiNow.Of(GuiMatch.StateOf(at), Learned.Nothing, false);
+        var far = Of(sees);
+        Assert.Equal((GuiKind.Countdown, string.Empty), (far[0].Kind, far[0].Key));
+        Assert.Equal((GuiKind.Ability, "1", "Aimed shot"), far.Where(i => i.Now).Select(i => (i.Kind, i.Key, i.Title)).Single());
+        Assert.True(new NumberKeys().Look(true, false, false, true, far, 10_000).Fires);
+
+        // In reach 1 stops it, and is not told of a second time.
+        var near = Of(sees with { XCm = Silo.XCm - 100 });
+        Assert.Equal((GuiKind.Countdown, "1"), near.Where(i => i.Now).Select(i => (i.Kind, i.Key)).Single());
+        Assert.False(new NumberKeys().Look(true, false, false, true, near, 10_000).Fires);
+
+        var over = sees with { Job = null, HasSilo = false, OneSpentAtMs = 10_000 - NumberKeys.AfterCountdownMs + 1 };
+        Assert.DoesNotContain(Of(over), i => i.Now);
+        Assert.Contains(Of(over), i => i.Facts.Contains("ready in 1 s"));
+        Assert.Contains(Of(over with { NowMs = 10_001 }), i => i.Now);
     }
 
     // Whoever is marked is shown whatever else is, so that 1 never means what the screen does not say.

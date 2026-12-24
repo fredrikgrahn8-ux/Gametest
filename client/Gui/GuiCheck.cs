@@ -36,8 +36,8 @@ public partial class GuiCheck : Node
     // Half of a screen at 1920 x 1080, as each of a test match's two windows has it: narrow, and the hardest to fit.
     private const string SideBySide = "960x1040";
 
-    // The most of the player's own figure that the card may stand over, in per cent: a hem of it, in a narrow window.
-    private const double OverTheFigureAtMostPercent = 2;
+    // The most of the player's own figure that the card may stand over, in per cent: a hem of the coat, or the few words before the key.
+    private const double OverTheFigureAtMostPercent = 4;
 
     // Where the player's own figure is seen, in shares of the window's height from the middle of its top: measured in pictures of the match on
     // 24 December 2026, with the usual camera as it stands at first, and over the right and the left shoulder.
