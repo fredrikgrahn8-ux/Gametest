@@ -202,7 +202,7 @@ class Suit(suit_coat.Suit):
             if (nn * (tri.mean(1) - middle)).sum() < 0:
                 side = side[:, ::-1]
             f = np.concatenate([f, side])
-            q = Piece(name, "Cloak", STUFF["cape"], points_, f, four(carried(points_, coat)), paint=self.paint_yoke)
+            q = Piece(name, "Cloak", STUFF["leather"], points_, f, four(carried(points_, coat)), paint=self.paint_yoke)
             x = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(outer[m // 2], axis=0), axis=1))])
             y = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(outer[:, n // 2], axis=0), axis=1))])
             u, v = (k.reshape(-1) for k in np.meshgrid(x, y))
@@ -724,4 +724,5 @@ class Suit(suit_coat.Suit):
                 q.told = (half, (y1 - y0) / 2 * (self.cut.belt - self.cut.hem), name)
                 self.add(q)
 
-    from hunter_paint import paint_front, paint_lapel, paint_pouch, paint_lid_, paint_flask, paint_cuff, paint_box, paint_shaft, paint_fold, paint_buckle, paint_yoke, paint_collar, paint_tab, paint_gaiter, paint_crown, paint_peak, paint_flaps, paint_goggles, paint_pocket
+    from hunter_paint import (paint_coat, paint_skirt, paint_hem, paint_trousers, paint_front, paint_collar, paint_lapel, paint_tab, paint_gaiter, paint_crown, paint_peak, paint_flaps, paint_goggles, paint_strap, paint_yoke,
+                              paint_buckle, paint_pouch, paint_lid_, paint_flask, paint_cuff, paint_box, paint_boot, paint_sole_edge, paint_shaft, paint_fold, paint_pocket, paint_roll)
