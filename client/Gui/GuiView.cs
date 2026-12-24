@@ -64,7 +64,7 @@ public partial class GuiView : Control
         set => shadow.Visible = world.Visible = !value;
     }
 
-    /// <summary>Whether the player's own figure stands in the right half: a card that would stand over it goes to its other side.</summary>
+    /// <summary>Whether the player's own figure stands in the right half: the card is then on its other side.</summary>
     internal bool FigureIsRight
     {
         get;

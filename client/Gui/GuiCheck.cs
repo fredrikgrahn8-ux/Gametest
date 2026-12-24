@@ -33,6 +33,8 @@ public partial class GuiCheck : Node
     private const string OutPrefix = "--gui-out=";
     private const string TheBag = "the open bag";
 
+    private const string Close = "close over the ";
+
     // Half of a screen at 1920 x 1080, as each of a test match's two windows has it: narrow, and the hardest to fit.
     private const string SideBySide = "960x1040";
 
@@ -40,12 +42,15 @@ public partial class GuiCheck : Node
     private const double OverTheFigureAtMostPercent = 4;
 
     // Where the player's own figure is seen, in shares of the window's height from the middle of its top: measured in pictures of the match on
-    // 24 December 2026, with the usual camera as it stands at first, and over the right and the left shoulder.
+    // 24 December 2026, with the usual camera as it stands at first, and over the right and the left shoulder. A wall behind the player presses the
+    // camera close, and the figure then fills a good part of the picture; in the half of a screen nothing can be beside that one.
     private static readonly (string Name, bool IsRight, Rect2 At)[] Figures =
     [
         ("usual", false, new(-0.058f, 0.455f, 0.115f, 0.315f)),
-        ("right shoulder", false, new(-0.25f, 0.4f, 0.2f, 0.59f)),
-        ("left shoulder", true, new(0.035f, 0.4f, 0.2f, 0.59f)),
+        ("right shoulder", false, new(-0.31f, 0.39f, 0.265f, 0.61f)),
+        ("left shoulder", true, new(0.04f, 0.39f, 0.265f, 0.61f)),
+        (Close + "right shoulder", false, new(-0.61f, 0.19f, 0.7f, 0.81f)),
+        (Close + "left shoulder", true, new(-0.01f, 0.23f, 0.58f, 0.77f)),
     ];
 
     // How far from a letter its ground is asked for, in the picture's own pixels, in every window.
@@ -231,7 +236,7 @@ public partial class GuiCheck : Node
     private (double Percent, string Camera) OverTheFigure(Vector2I size)
     {
         var most = (Percent: 0.0, Camera: "none");
-        foreach (var (name, isRight, at) in Figures)
+        foreach (var (name, isRight, at) in Figures.Where(f => size.X > size.Y || !f.Name.StartsWith(Close, StringComparison.Ordinal)))
         {
             view.FigureIsRight = isRight;
             var figure = new Rect2((size.X / 2f) + (at.Position.X * size.Y), at.Position.Y * size.Y, at.Size * size.Y);
@@ -288,7 +293,7 @@ public partial class GuiCheck : Node
         var smallest = words.Select(w => w.Pixels).DefaultIfEmpty(0).Min();
         var things = GuiNow.Things(items);
         var most = items.Select(i => i.Words).DefaultIfEmpty(0).Max();
-        var collides = Collides([.. view.Marks.Where(m => m is WordsMark or KeyMark)], size);
+        var collides = Collides(size) ?? CollidesAtTheLeft(size);
         var coveredAtMost = alt ? limits.CoveredWithAltAtMostPercent
             : told == Told.Known ? limits.CoveredKnownAtMostPercent : limits.CoveredFirstTimesAtMostPercent;
         var line = Text(
@@ -307,6 +312,17 @@ public partial class GuiCheck : Node
             ],
             line);
     }
+
+    // The same with the camera over the left shoulder, where the card stands on the figure's other side.
+    private string? CollidesAtTheLeft(Vector2I size)
+    {
+        view.FigureIsRight = true;
+        var collides = Collides(size);
+        view.FigureIsRight = false;
+        return collides is null ? null : collides + ", over the left shoulder";
+    }
+
+    private string? Collides(Vector2I size) => Collides([.. view.Marks.Where(m => m is WordsMark or KeyMark)], size);
 
     // The first words that are outside the window, or on others or on a key other than their own; null when none are.
     private static string? Collides(List<GuiMark> marks, Vector2 size)

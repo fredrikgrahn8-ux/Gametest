@@ -218,6 +218,21 @@ public static partial class GuiWords
         _ => ("The connection is lost", [], "The game does not try again. Press [F3] to read why, then start it again."),
     };
 
+    /// <summary>What a word still says to one who has read its explanation: the way out, or the way on. Null where the title says it, and where the explanation is how things work.</summary>
+    public static string? StillSaid(Word word) => word.Kind switch
+    {
+        WordKind.Deal => (ToldWhat?)word.Told?.What switch
+        {
+            ToldWhat.OrderIsYours => "silo " + ToTheSilo,
+            ToldWhat.OrderIsTaken => "anyone can deliver",
+            ToldWhat.OrderIsFilled => SellThere,
+            _ => null,
+        },
+        WordKind.Silent => word.Number < LongSilenceSeconds ? "stay: another takes over" : "wait, or start again",
+        WordKind.Down or WordKind.Lost => "start the game again",
+        _ => null,
+    };
+
     private static string? Refusal(ThingRefusal refusal) => refusal switch
     {
         ThingRefusal.OutOfReach => "Nothing within reach",

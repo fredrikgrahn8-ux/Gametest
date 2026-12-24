@@ -361,11 +361,8 @@ internal readonly record struct GuiSizes(Vector2 Window)
     /// </summary>
     public float CardLeft => MathF.Round(Math.Min(Window.X - EdgeX - CardWidth, (Window.X / 2) + (Window.Y * 0.3f)));
 
-    /// <summary>
-    /// Whether the card at its place is clear of a figure that stands in the right half, as it does with the camera over the
-    /// left shoulder. In a narrow window it is not.
-    /// </summary>
-    public bool CardClearsTheRight => CardLeft >= (Window.X / 2) + (Window.Y * 0.235f);
+    /// <summary>The card's left edge when the figure stands in the right half, as it does with the camera over the left shoulder: as far from the middle on the other side.</summary>
+    public float CardLeftOfFigure => MathF.Round(Math.Max(EdgeX, Window.X - CardLeft - CardWidth));
 
     /// <summary>The card's width, unless its words need more.</summary>
     public float CardWidth => Px(576);
