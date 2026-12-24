@@ -111,13 +111,20 @@ public sealed partial class Cell
 
     private void SiloAlarmIsForgotten() => alarms.Remove(0);
 
-    // The alarm hangs on the silo's outside, so the silo itself does not stand between.
+    // The distance first, for the line costs a sample each four metres. The alarm hangs on the silo's outside, so the silo itself does
+    // not stand between.
     private bool Hears(State at, LoudSound sound, ChannelPercents conditions)
     {
         var kind = (LoudKind)sound.Kind;
+        var distanceCm = DistanceCm(at, sound.XCm, sound.ZCm);
+        if (!Loud.Hears(kind, distanceCm, true, conditions))
+        {
+            return false;
+        }
+
         var clear = (ground is null || Sightline.Clear(ground, at.XCm, at.ZCm, sound.XCm, sound.ZCm))
             && (kind == LoudKind.Alarm || !Behind(at, sound.XCm, sound.ZCm));
-        return Loud.Hears(kind, DistanceCm(at, sound.XCm, sound.ZCm), clear, conditions);
+        return Loud.Hears(kind, distanceCm, clear, conditions);
     }
 
     private static HeardSound HeardAt(State at, LoudSound sound) => new(
