@@ -211,6 +211,8 @@ public class PersonDeedsTests
         Assert.True(stoops.Carries([1, 2, 3], 1_200));
         Assert.False(stoops.Carries([1, 2], 1_300), "it was not asked for");
         stoops.Asked(2_000);
-        Assert.False(stoops.Carries([1], 2_001 + StoopsForThings.AnsweredWithinMs), "the answer came too late to be one");
+        Assert.True(stoops.Carries([1], 3_490), "the answer came in time, if late");
+        stoops.Asked(4_000);
+        Assert.False(stoops.Carries([1, 4], 5_510), "the answer came too late to be one");
     }
 }
