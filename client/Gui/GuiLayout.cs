@@ -395,8 +395,9 @@ internal sealed partial class GuiLayout
 
     private float KeyHeight(GuiText text) => text == GuiText.KeyInWords ? sizes.LineOf(GuiText.Small) - sizes.Hairline : sizes.KeyHeight(text);
 
+    // In whole pixels, as it is drawn: what comes after a key in a sentence begins where the key ends.
     private float KeyWidth(string key, GuiText text) =>
-        key.Length == 1 ? KeyHeight(text) : Width(key, text) + (KeyHeight(text) * GuiStyle.KeyAirShare);
+        MathF.Round(key.Length == 1 ? KeyHeight(text) : Width(key, text) + (KeyHeight(text) * GuiStyle.KeyAirShare));
 
     private void Key(GuiPart part, string name, string key, Vector2 at, GuiText text, GuiTone tone)
     {
@@ -409,6 +410,7 @@ internal sealed partial class GuiLayout
     // A line of words where a key in brackets is drawn as a key.
     private void Sentence(GuiPart part, string name, string line, float x, float middle)
     {
+        x = MathF.Round(x);
         foreach (var (run, i) in Runs(line).Select((r, i) => (r, i)))
         {
             x += run.Air;
