@@ -105,6 +105,9 @@ public partial class WeaponHands : SkeletonModifier3D
         }
     }
 
+    /// <summary>Which of the body's ways of letting the weapon down this one has.</summary>
+    internal int Way { get; set; }
+
     /// <summary>How much the figure walks, 0 to 1: its feet then point where it goes.</summary>
     internal float Walking { get; set; }
 
@@ -232,7 +235,7 @@ public partial class WeaponHands : SkeletonModifier3D
 
         if (hold is null)
         {
-            now = from = closed[pose];
+            now = from = closed[pose, Way];
             changed = 1;
         }
 
@@ -317,7 +320,7 @@ public partial class WeaponHands : SkeletonModifier3D
     private void Pass(double delta)
     {
         changed = Math.Min(changed + (delta / ChangeSeconds), 1);
-        now = WeaponStance.Between(from, hold![pose], (float)Mathf.SmoothStep(0, 1, changed));
+        now = WeaponStance.Between(from, hold![pose, Way], (float)Mathf.SmoothStep(0, 1, changed));
         if (body.Face is { } face)
         {
             face.Aims = now.Sighted > 0.5f;

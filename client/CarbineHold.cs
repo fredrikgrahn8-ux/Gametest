@@ -76,6 +76,7 @@ internal sealed class CarbineHold
     private readonly Quaternion rightThumb;
     private readonly Quaternion leftThumb;
     private readonly WeaponStance[] stances;
+    private readonly WeaponStance[] rests;
 
     /// <summary>Settles both palms on the carbine, closes the fingers, and works out each pose; given up when it is no longer wanted.</summary>
     public CarbineHold(BodyAtRest body, HandShape right, HandShape left, HeldForm carbine, CancellationToken unwanted)
@@ -90,7 +91,7 @@ internal sealed class CarbineHold
         (RightWrist, rightFingers, rightThumb, alongTurn, triggerTurn, onTrigger) = rightHand;
         (LeftWrist, leftFingers, leftThumb) = leftHand;
 
-        stances = [.. Enum.GetValues<HoldPose>().Select(pose => WorkOut(PoseWish.Of(pose).With(carbine.Handling).For(body.Measures, carbine.Handling)))];
+        (stances, rests) = Stances();
     }
 
     /// <summary>
@@ -105,7 +106,7 @@ internal sealed class CarbineHold
         supports = Supports(body, carbine);
         RightWrist = before.RightWrist with { At = before.RightWrist.At + (carbine.Grip - before.carbine.Grip) };
         LeftWrist = before.LeftWrist with { At = before.LeftWrist.At + (supports - before.supports) };
-        stances = [.. Enum.GetValues<HoldPose>().Select(pose => WorkOut(PoseWish.Of(pose).With(carbine.Handling).For(body.Measures, carbine.Handling)))];
+        (stances, rests) = Stances();
     }
 
     /// <summary>How much longer than it is the neck may be drawn to bring the eye to the sight.</summary>
@@ -141,7 +142,11 @@ internal sealed class CarbineHold
     /// <summary>Where the library has the arms in this hold, pose by pose.</summary>
     public IReadOnlyList<Gametest.Generators.ArmPose> Arms => carbine.Handling.Arms;
 
-    public WeaponStance this[HoldPose pose] => stances[(int)pose];
+    /// <summary>How many ways the body has of letting the weapon down.</summary>
+    public int Ways => Math.Max(rests.Length, 1);
+
+    /// <summary>How the body stands in a pose; <paramref name="way"/> says which of its ways it is where a body has more than one of letting the weapon down.</summary>
+    public WeaponStance this[HoldPose pose, int way = 0] => pose == HoldPose.AtRest && rests.Length > 0 ? rests[way % rests.Length] : stances[(int)pose];
 
     /// <summary>Bends the skeleton's fingers, the right forefinger so much on the trigger, from 0 to 1.</summary>
     public void Bend(Skeleton3D skeleton, float trigger)
@@ -234,11 +239,14 @@ internal sealed class CarbineHold
         const float fine = 0.1f;
         const float stiff = 0.02f;
         const float standing = 0.8f;
-        const float relaxed = 0.8f;
+        const float willing = 0.03f;
+        // Laid along the weapon it is nearly straight, and to come there from under the handguard it is turned farther at its root.
+        var ahead = hand.Measures.LeftThumbAhead;
+        var (relaxed, more) = ahead > 0 ? (0.4f, 1) : (0.8f, 0);
         var steps = new[] { -1, 0, 1 };
         var best = Best(
-            from inward in Enumerable.Range(-1, 5)
-            from over in Enumerable.Range(-2, 5)
+            from inward in Enumerable.Range(-1 - more, 5 + (2 * more))
+            from over in Enumerable.Range(-2 - more, 5 + (2 * more))
             from rolled in Enumerable.Range(-3, 7)
             from bend in Enumerable.Range(1, 3)
             select new ThumbWay(rough * inward, rough * over, rough * rolled, 0.2f * bend));
@@ -255,9 +263,11 @@ internal sealed class CarbineHold
         Quaternion Turn(ThumbWay way) => new Quaternion(Vector3.Back, way.Inward) * new Quaternion(Vector3.Up, way.Over) * new Quaternion(hand.ThumbAlong, way.Rolled);
         float[] Bends(ThumbWay way) => [0, way.Bend, 1.3f * way.Bend];
         float Cost(ThumbWay way) => LaidCost(hand, wrist, form, Turn(way), Bends(way), Math.Abs(way.Inward) + Math.Abs(way.Over) + (0.5f * Math.Abs(way.Rolled)))
-            + (stiff * Math.Max(relaxed - (2.3f * way.Bend), 0)) + (standing * Stands(way));
+            + (stiff * Math.Max(relaxed - (2.3f * way.Bend), 0)) + (standing * Stands(way)) + (ahead > 0 ? willing * Math.Max(ahead - Ahead(way), 0) : 0);
         // How far the thumb's tip stands up from its last joint: it lies along the handguard and does not point in the air.
         float Stands(ThumbWay way) => hand.Joints(HandShape.Thumb, wrist, Turn(way), Bends(way)) is [.., var last, var tip] ? Math.Max(tip.Y - last.Y - 0.006f, 0) : 0;
+        // How much of the way from its ball to its tip is toward the muzzle.
+        float Ahead(ThumbWay way) => hand.Joints(HandShape.Thumb, wrist, Turn(way), Bends(way)) is [_, var ball, .., var tip] ? Num.Vector3.Normalize(tip - ball).X : 0;
     }
 
     /// <summary>A way for a thumb to lie: how far it is turned at its root, in toward the palm, over, and about its own length; and how far it is bent.</summary>
@@ -312,6 +322,10 @@ internal sealed class CarbineHold
             .MaxBy(t => right.FromForm(HandShape.Forefinger, wrist, others, carbine.IsWithin, t.turn, t.bends).Min());
     }
 
+    private (WeaponStance[] Poses, WeaponStance[] Rests) Stances() => (
+        [.. Enum.GetValues<HoldPose>().Select(pose => WorkOut(PoseWish.Of(pose).With(carbine.Handling).For(body.Measures, carbine.Handling)))],
+        [.. body.Measures.Rests.Select(rest => WorkOut(PoseWish.Of(rest, carbine.Handling)))]);
+
     /// <summary>A pose for this carbine: the chest turned until the left hand reaches, and the carbine against it.</summary>
     private WeaponStance WorkOut(PoseWish wish)
     {
@@ -342,7 +356,7 @@ internal sealed class CarbineHold
             var aside = Math.Min(new Vector2(place.X - eye.X - neckAt.X, wish.HeadForward).Length(), 0.95f * reach);
             var rise = MathF.Sqrt((reach * reach) - (aside * aside));
             var (lower, upper) = carbine.ButtEnds;
-            var plate = Math.Clamp(place.Y - (neckAt.Y + rise + eye.Y - carbine.SightLine.Y), lower + ButtOnShoulderMetres, upper - ButtOnShoulderMetres);
+            var plate = wish.IsLetDown ? (lower + upper) / 2 : Math.Clamp(place.Y - (neckAt.Y + rise + eye.Y - carbine.SightLine.Y), lower + ButtOnShoulderMetres, upper - ButtOnShoulderMetres);
             var at = place - (aimed * new Vector3(carbine.Butt.X, plate, 0));
             var slope = turned * ShoulderSlope;
             // Only what lies against the shoulder and not what stands over it.
@@ -360,7 +374,7 @@ internal sealed class CarbineHold
         }
 
         var least = WeaponHold.LeastTurn(
-            Stretch, (wish.Shouldered ? body.Measures.Aims?.Arm ?? ArmUsed : ArmUsed) * left.ArmLength, Mathf.DegToRad(wish.ChestTurn.Least), Mathf.DegToRad(wish.ChestTurn.Most));
+            Stretch, (wish.MostArm ?? (wish.Shouldered ? body.Measures.Aims?.Arm ?? ArmUsed : ArmUsed)) * left.ArmLength, Mathf.DegToRad(wish.ChestTurn.Least), Mathf.DegToRad(wish.ChestTurn.Most));
         var standing = ChestAt(least);
         var at = WeaponAt(standing);
         Vector3 Elbow(HandShape arm, Limb wrist, Basis drawn, Vector3 asked) => HandShape.ToGodot(WeaponHold.Elbow(
@@ -380,7 +394,7 @@ internal sealed class CarbineHold
             FeetTurn = (float)least * wish.FeetTurn,
             Weapon = aimed.GetRotationQuaternion(),
             WeaponAt = standing.Inverse() * at,
-            Hangs = wish.Shouldered ? 0.1f : 1,
+            Hangs = wish.Shouldered && !wish.IsLetDown ? 0.1f : 1,
             LeftShoulder = shoulders.Left.GetRotationQuaternion(),
             RightShoulder = shoulders.Right.GetRotationQuaternion(),
             LeftElbow = Elbow(left, LeftWrist, shoulders.Left, wish.Elbows.Left),
