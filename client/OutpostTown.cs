@@ -29,6 +29,7 @@ internal sealed class OutpostTown : IDisposable
     private readonly Shader plain = WornSurfaces.ShaderAt(PlainShader);
     private readonly Shader fine = WornSurfaces.ShaderAt(FineShader);
     private readonly ShaderMaterial surface;
+    private readonly ShaderMaterial farther;
     private readonly ImageTexture3D around;
     private readonly ImageTexture chance;
     private readonly OutpostLights lights;
@@ -53,11 +54,13 @@ internal sealed class OutpostTown : IDisposable
         }
 
         around = AroundOf(work.Sky);
-        surface = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(PlainShader) };
-        surface.SetShaderParameter("colours", PlaceGround.Loaded(ColoursPath));
-        surface.SetShaderParameter("forms", PlaceGround.Loaded(FormsPath));
-        surface.SetShaderParameter("chance", chance);
+        surface = new ShaderMaterial { Shader = plain };
+        farther = new ShaderMaterial { Shader = plain };
+        Give("colours", PlaceGround.Loaded(ColoursPath));
+        Give("forms", PlaceGround.Loaded(FormsPath));
+        Give("chance", chance);
         GiveAround(surface);
+        GiveAround(farther);
         left = new Queue<OutpostReady>(work.Ready);
         while (!isGradual && AddNext())
         {
@@ -96,7 +99,7 @@ internal sealed class OutpostTown : IDisposable
     public void Set(PlaceAir setting)
     {
         lights.Set(setting);
-        // Both have the same values, and what has been given for one is kept for the other.
+        // The grain of every cause is only for what is near: from the next level of detail on nobody sees it, and it costs as much there.
         surface.Shader = setting.Contacts ? fine : plain;
         foreach (var (instance, level) in drawn)
         {
@@ -121,11 +124,11 @@ internal sealed class OutpostTown : IDisposable
     public void Tell(float low, float night, float wet, float raining, float wind, float dim = 0)
     {
         var lit = Math.Max(Mathf.SmoothStep(LitFrom, LitAll, low), 0.75f * dim);
-        surface.SetShaderParameter("lit", lit);
-        surface.SetShaderParameter("lit_late", lit * (1 - Mathf.SmoothStep(LateUntil, LateUntil + 0.02f, night)));
-        surface.SetShaderParameter("wet", wet);
-        surface.SetShaderParameter("raining", raining);
-        surface.SetShaderParameter("wind", wind);
+        Give("lit", lit);
+        Give("lit_late", lit * (1 - Mathf.SmoothStep(LateUntil, LateUntil + 0.02f, night)));
+        Give("wet", wet);
+        Give("raining", raining);
+        Give("wind", wind);
         lights.Show(lit, Math.Max(raining, 0.6f * dim));
         var tone = new Color(0.66f, 0.68f, 0.7f).Lerp(new Color(0.42f, 0.36f, 0.35f), low).Lerp(new Color(0.05f, 0.06f, 0.085f), night);
         air.Tell(wind, hasRain ? raining : 0, tone.Darkened(0.35f * dim));
@@ -139,6 +142,7 @@ internal sealed class OutpostTown : IDisposable
         Node.Free();
         meshes.ForEach(m => m.Dispose());
         surface.Dispose();
+        farther.Dispose();
         around.Dispose();
         chance.Dispose();
     }
@@ -157,6 +161,13 @@ internal sealed class OutpostTown : IDisposable
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
         return mesh;
+    }
+
+    // What is near and what is far off are of the same stuff.
+    private void Give(string name, Variant value)
+    {
+        surface.SetShaderParameter(name, value);
+        farther.SetShaderParameter(name, value);
     }
 
     private static ImageTexture3D AroundOf(OutpostSky sky)
@@ -205,7 +216,7 @@ internal sealed class OutpostTown : IDisposable
         var isYard = key == "yard";
         var instance = new MeshInstance3D
         {
-            Name = $"{key}{level}", Mesh = mesh, MaterialOverride = surface,
+            Name = $"{key}{level}", Mesh = mesh, MaterialOverride = level == 0 ? surface : farther,
 
             // The slabs are ground, and get no more of the sky's light than the land beside them.
             Layers = isYard ? LandLight.LandLayer : LandLight.ThingsLayer,
@@ -217,7 +228,7 @@ internal sealed class OutpostTown : IDisposable
         {
             var shade = new MeshInstance3D
             {
-                Name = $"{key}-shade", Mesh = mesh, MaterialOverride = surface, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly,
+                Name = $"{key}-shade", Mesh = mesh, MaterialOverride = farther, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly,
             };
             Node.AddChild(shade);
             shades.Add(shade);

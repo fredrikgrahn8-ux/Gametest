@@ -35,6 +35,13 @@ const int CAST = 0, MOULDED = 1, TIMBER = 2, BEAM = 3, SHEET = 4, STEEL = 5, ZIN
 // The surfaces' places in the pictures.
 const float BOARDED = 0.0, STAINED = 1.0, FLOOR = 2.0, PLANKS = 3.0, RUST = 4.0, SPOTTED = 5.0, MOSS = 6.0, PLATE = 7.0;
 
+// For each stuff the surface that is measured under it, or less than nothing for none: which, how often it comes again in a metre, how far its number of chance moves it, and how deep it is.
+const vec4 NONE = vec4(-1.0);
+const vec4 READS[29] = vec4[29](
+		vec4(BOARDED, 1.0 / 2.0, 0.0, 1.9), vec4(STAINED, 1.0 / 2.4, 3.7, 1.0), vec4(PLANKS, 1.0 / 1.5, 0.0, 2.0), vec4(PLANKS, 1.0, 0.0, 1.7), vec4(PLATE, 1.0 / 2.6, 1.0, 0.8), NONE, NONE,
+		vec4(SPOTTED, 1.0 / 1.3, 5.0, 0.5), NONE, NONE, NONE, NONE, NONE, NONE, NONE, vec4(PLANKS, 1.0 / 1.5, 0.0, 1.0), NONE, NONE, NONE, NONE, vec4(FLOOR, 1.0 / 3.0, 0.0, 2.2),
+		vec4(FLOOR, 1.0 / 2.2, 5.0, 1.2), vec4(PLATE, 1.0 / 1.7, 7.0, 0.35), NONE, NONE, NONE, vec4(PLATE, 1.0 / 1.7, 7.0, 0.35), NONE, NONE);
+
 varying vec3 at;
 varying vec3 facing;
 varying vec3 along;
@@ -183,14 +190,32 @@ void fragment() {
 	float reached = clamp(lies.r * 1.5 - 0.25, 0.0, 1.0) * ramp(-0.6, 0.1, n.y);
 	float damp = wet * reached;
 
+	// The measured surface under it, if it has one, is read in one place for all.
 	Look look = plain(vec3(0.3), 0.0, 0.8);
+	vec4 read = READS[stuff];
+	if (read.x >= 0.0) {
+		vec2 where = on * read.y + own.y * read.z;
+		vec2 where_right = on_right * read.y;
+		vec2 where_down = on_down * read.y;
+		if (stuff == TIMBER || stuff == INDOORS) {
+			where = where.yx;
+			where_right = where_right.yx;
+			where_down = where_down.yx;
+		} else if (stuff == BEAM) {
+			// One board of the picture, there and back, whatever the piece's breadth.
+			float across = abs(fract(on.y / 0.5) * 2.0 - 1.0);
+			where = vec2((floor(own.y * 4.99) + 0.12 + 0.76 * across) / 5.0, on.x / 1.5 + own.y * 5.0);
+			where_right = vec2(on_right.y * 0.6, on_right.x / 1.5);
+			where_down = vec2(on_down.y * 0.6, on_down.x / 1.5);
+		}
+		look = measured(read.x, where, where_right, where_down, read.w);
+	}
 	vec3 shines = vec3(0.0);
 	float stone = 0.0;
 	float steel = 0.0;
 	float specular = 0.5;
 
 	if (stuff == CAST) {
-		look = measured(BOARDED, on / 2.0, on_right / 2.0, on_down / 2.0, 1.9);
 		look.tone *= 0.86;
 		// What was cast one day and what was cast the next do not have quite the same grey; and here is where the forms were held together.
 		float lift = floor(on.y / 1.2);
@@ -202,12 +227,10 @@ void fragment() {
 		look.tone *= 1.0 - 0.7 * hole;
 		stone = 1.0;
 	} else if (stuff == MOULDED) {
-		look = measured(STAINED, on / 2.4 + own.y * 3.7, on_right / 2.4, on_down / 2.4, 1.0);
 		look.tone = mix(vec3(dot(look.tone, vec3(0.4, 0.45, 0.15))), look.tone, 0.5) * (1.02 + 0.2 * (own.y - 0.5) + 0.25 * broad.y);
 		stone = 1.0;
 	} else if (stuff == SLAB) {
 		// What was poured, one lane beside the other; U and V are the outpost's own metres, and how far under an edge it is says how near its rim one is.
-		look = measured(FLOOR, on / 3.0, on_right / 3.0, on_down / 3.0, 2.2);
 		vec2 lane = vec2(on.x + 1.1, on.y - 0.6) / LANE;
 		vec2 field = floor(lane);
 		look.tone *= 0.5 + 0.13 * cell_chance(field) + 0.32 * broad.x + 0.22 * lump.y;
@@ -241,7 +264,7 @@ void fragment() {
 		float dirt = ramp(0.0, 0.16, 2.0 * rim - 1.12 + 0.9 * lump.z + 0.6 * broad.w + 0.35 * fine.z);
 		if (dirt > 0.01) {
 			// Its crumbs are those of the moss, without the green.
-			Look crumbs = measured(MOSS, at.zx / 1.3, right.zx / 1.3, down.zx / 1.3, 2.2);
+			Look crumbs = measured(MOSS, on.yx / 1.3, on_right.yx / 1.3, on_down.yx / 1.3, 2.2);
 			float height = crumbs.height + 0.5 * lump.y;
 			dirt *= ramp(-0.1, 0.25, height - 0.75 + dirt);
 			look.tone = mix(look.tone, vec3(0.115, 0.08, 0.051) * (0.55 + 0.9 * height), 0.96 * dirt);
@@ -273,26 +296,17 @@ void fragment() {
 		specular = 0.3;
 		stone = 0.6;
 	} else if (stuff == TIMBER) {
-		vec2 where = vec2(on.y, on.x) / 1.5;
-		look = measured(PLANKS, where, on_right.yx / 1.5, on_down.yx / 1.5, 2.0);
 		float board = cell_chance(vec2(floor(on.y / 0.3), floor(on.x / 3.7 + own.y * 9.0)));
 		look.tone *= mix(vec3(0.82, 0.76, 0.68), vec3(1.5, 1.46, 1.4), board * 0.75 + 0.5 * lump.x);
 	} else if (stuff == BEAM) {
-		// One board of the picture, there and back, whatever the piece's breadth.
-		float across = abs(fract(on.y / 0.5) * 2.0 - 1.0);
-		vec2 where = vec2((floor(own.y * 4.99) + 0.12 + 0.76 * across) / 5.0, on.x / 1.5 + own.y * 5.0);
-		look = measured(PLANKS, where, vec2(on_right.y * 0.6, on_right.x / 1.5), vec2(on_down.y * 0.6, on_down.x / 1.5), 1.7);
 		look.tone *= (1.15 + 0.9 * (own.y - 0.4)) * vec3(1.06, 0.98, 0.88);
 		// Where many have sat the grey is gone, and the wood is dark and smooth.
 		float seat = own.z * ramp(0.3, 1.0, n.y) * ramp(-0.1, 0.25, 0.42 - abs(fract(on.x / 1.7) - 0.5) + 0.4 * lump.x);
 		look.tone = mix(look.tone, look.tone * vec3(0.95, 0.66, 0.45), seat);
 		look.rough = mix(look.rough, 0.42, seat);
 	} else if (stuff == INDOORS) {
-		vec2 where = vec2(on.y, on.x) / 1.5;
-		look = measured(PLANKS, where, on_right.yx / 1.5, on_down.yx / 1.5, 1.0);
 		look.tone *= vec3(2.5, 1.95, 1.4);
 	} else if (stuff == SHEET) {
-		look = measured(PLATE, on / 2.6 + own.y, on_right / 2.6, on_down / 2.6, 0.8);
 		float strip = floor(on.x / 0.45);
 		float other = cell_chance(vec2(strip, own.y * 50.0));
 		float worn = dot(look.tone, vec3(0.4, 0.45, 0.15)) / 0.167;
@@ -323,7 +337,6 @@ void fragment() {
 		look = plain(vec3(0.215, 0.222, 0.228) * (0.85 + 0.25 * spangle + 0.4 * lump.x), 0.45, 0.55 + 0.25 * (spangle - 0.5));
 		steel = 0.5;
 	} else if (stuff == PAINTED) {
-		look = measured(SPOTTED, on / 1.3 + own.y * 5.0, on_right / 1.3, on_down / 1.3, 0.5);
 		vec3 coat = mix(vec3(0.105, 0.128, 0.112), vec3(0.19, 0.2, 0.185), step(0.72, own.y));
 		coat = mix(coat, vec3(0.075, 0.09, 0.1), step(own.y, 0.2));
 		coat *= (0.85 + 0.45 * own.y) * (1.0 + 0.35 * broad.x + 0.3 * lump.x);
@@ -379,7 +392,6 @@ void fragment() {
 	} else if (stuff == FLAG) {
 		look = plain(mix(vec3(0.09, 0.105, 0.12), vec3(0.42, 0.39, 0.33), step(0.5, fract(floor(at.x * 0.8) * 0.37 + own.y))) * (1.0 + 0.3 * lump.x), 0.0, 0.85);
 	} else if (stuff == PRINTED) {
-		look = measured(FLOOR, on / 2.2 + own.y * 5.0, on_right / 2.2, on_down / 2.2, 1.2);
 		float grey = dot(look.tone, vec3(0.4, 0.45, 0.15));
 		// One layer is as high as three fingers, and none is quite straight; each has set in its own time.
 		float layer = (on.y + 0.045 * (textureLod(chance, vec2(on.x * 0.05 + own.y, on.y * 0.03), 3.0).x - 0.5)) / 0.034;
@@ -399,14 +411,14 @@ void fragment() {
 		stone = 0.85;
 	} else if (stuff == HULL || stuff == MARK) {
 		float sooty = soot(at.xz, over) * ramp(-0.35, 0.25, lump.x + broad.y + 0.35);
-		look = measured(PLATE, on / 1.7 + own.y * 7.0, on_right / 1.7, on_down / 1.7, 0.35);
 		float worn = dot(look.tone, vec3(0.4, 0.45, 0.15)) / 0.167;
 		vec3 coat = hull_coat(own.y) * (0.75 + 0.25 * worn);
 		bool is_bare = own.y > 0.69 && own.y < 0.84;
 		// Panels, some of them changed; between them a seam, and along it what holds them.
 		vec2 grid = on / vec2(1.38, 0.74);
 		grid.x += 0.5 * mod(floor(grid.y), 2.0);
-		coat *= 0.93 + 0.16 * (cell_chance(floor(grid) + floor(own.y * 9.0)) - 0.3) + 0.25 * broad.x;
+		// What was cast in one has no plates.
+		coat *= 0.93 + 0.16 * (cell_chance(floor(grid) + floor(own.y * 9.0)) - 0.3) * (1.0 - own.z) + 0.25 * broad.x;
 		vec2 to_seam = (0.5 - abs(fract(grid) - 0.5)) * vec2(1.38, 0.74);
 		float seam = min(to_seam.x, to_seam.y);
 		float near = (1.0 - ramp(0.008, 0.03, pixel)) * (1.0 - own.z);

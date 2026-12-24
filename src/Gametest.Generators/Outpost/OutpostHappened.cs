@@ -19,9 +19,12 @@ public sealed class OutpostHappened(HighlandField chance) : IHighlandHappened
     [
         [(9.4, -9), (11.2, -1.5), (13.4, 6.8)], [(15.4, -17.6), (17.6, -21.4), (20.5, -26)], [(20.6, 0.4), (18.4, 3.6), (16.4, 7)], [(-9, -9), (-11.5, -2), (-13.6, 7)], [(-17, -9), (-17.6, -1), (-19.6, 4)], [(26, 2), (30, -4), (30.4, -12.6)],
         [(20.6, 5), (28.5, 6)], [(4, 18), (7, 27), (-4, 30), (-16, 27), (-17, 14)],
-        // Round the bunk to the bank, on either side of it.
-        [(10.6, 9), (9.7, 14), (9.6, 24), (11.6, 27.6), (14.6, 29.4)], [(19.6, 23), (18.6, 27), (15.6, 29.4)],
+        // Round the bunk's back to the bank.
+        [(19.6, 23), (18.2, 26.6), (14, 27.2), (10.8, 27.6)],
     ];
+
+    // Along what lies covered in the ground: there everybody goes, and beside the lids as often as on them.
+    private static readonly (double X, double Z)[][] Covered = [[(9.2, -9.4), (13.6, 7.2)], [.. OutpostForm.BankWay.Select(p => ((double)p.X, (double)p.Y))]];
 
     // Where crawlers swung in to the counter's scale and out again, before the pad had grown so far; and a short cut to the bunk's back.
     private static readonly (double X, double Z)[] OldWay = [(19.5, -11.5), (15.2, -6.4), (12.2, -0.4), (8.2, 4.4), (3.6, 7.6)];
@@ -50,6 +53,7 @@ public sealed class OutpostHappened(HighlandField chance) : IHighlandHappened
         // What was driven before is pressed down still, and grows over from its middle.
         bare = Math.Max(bare, (0.62 + (0.45 * small.Y)) * Math.Max(Track(OldWay, x, z), Track(BackWay, x, z)));
         bare = Math.Max(bare, 1.05 * (1 - HighlandGround.Smooth(0.25, 1.05, Trodden.Min(t => From(t, x, z)) + (0.35 * uneven))));
+        bare = Math.Max(bare, 1.05 * (1 - HighlandGround.Smooth(0.55, 1.9, Covered.Min(t => From(t, x, z)) + (0.9 * uneven))));
         // Where people stand and read, or wait, and before each door.
         var stood = 0.0;
         foreach (var (standX, standZ) in Stood)

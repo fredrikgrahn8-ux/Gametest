@@ -430,6 +430,39 @@ public sealed partial class OutpostForm
         s.Lathed([V(x, foot + 0.42f, PostsAt), V(x, foot + 0.32f, PostsAt), V(x, foot + 0.2f, PostsAt), V(x, foot + 0.05f, PostsAt)], [0.13f, 0.2f, 0.5f, 0.56f], OutpostStuff.Painted, 24);
         s.Lathed([V(x, foot - 0.5f, PostsAt), V(x, foot + 0.07f, PostsAt), V(x, foot + 0.12f, PostsAt)], [0.64f, 0.64f, 0.5f], OutpostStuff.Printed, 24);
         OutpostKit.Feed(s, [root + V(side * 0.1f, -0.2f, 0), Vector3.Lerp(root, knee, 0.5f) - V(0, 0.36f, 0), knee + V(0, -0.35f, 0.2f), V(x, foot + 1.75f, PostsAt + 0.19f)], 0.022f);
+        OutpostKit.In(s, OutpostShell.Standing(V(x, foot, PostsAt), 180 - (side * 50)) * s.Frame, () => OnLeg(s, knee.Y - foot));
+    }
+
+    /// <summary>What is on a leg, from its foot and with z out from the hull: the clamps that its lines are held by, the block that it is filled and let down at, and on the bright part the marks that say how much it bears.</summary>
+    private static void OnLeg(OutpostShell s, float knee)
+    {
+        if (s.Level > 1)
+        {
+            return;
+        }
+
+        for (var y = 0.62f; y < 1.5f && s.IsFine; y += 0.09f)
+        {
+            s.Rod(V(0, y, 0), V(0, y + 0.007f, 0), 0.102f, OutpostStuff.Black, 18, true);
+        }
+
+        foreach (var y in new[] { 1.98f, knee - 0.62f })
+        {
+            s.Rod(V(0, y, 0), V(0, y + 0.07f, 0), 0.182f, OutpostStuff.Steel, 20);
+            s.Box(V(-0.05f, y - 0.005f, 0.16f), V(0.05f, y + 0.075f, 0.23f), OutpostStuff.Steel, 0.008f);
+            s.Rod(V(-0.065f, y + 0.035f, 0.205f), V(0.065f, y + 0.035f, 0.205f), 0.013f, OutpostStuff.Bright, 7);
+        }
+
+        // The block, with the line from the knee, and the cap that nobody has lost yet.
+        s.Box(V(-0.085f, 2.12f, 0.12f), V(0.085f, 2.44f, 0.27f), OutpostStuff.Painted, 0.014f, 1, 0.3f);
+        s.Rod(V(0, 2.2f, 0.26f), V(0, 2.2f, 0.33f), 0.03f, OutpostStuff.Steel, 12);
+        s.Rod(V(0, 2.2f, 0.32f), V(0, 2.2f, 0.36f), 0.038f, OutpostStuff.Grip, 12);
+        OutpostKit.Bolts(s, V(-0.055f, 2.39f, 0.27f), V(0.055f, 2.39f, 0.27f), 2, 0.012f);
+        s.Tube([V(0.04f, 2.43f, 0.2f), V(0.04f, 2.6f, 0.215f), V(0.04f, knee - 0.7f, 0.2f), V(0.04f, knee - 0.2f, 0.16f)], 0.016f, OutpostStuff.Black, 7, true);
+        // It was drawn from one plate and welded down its back; and a number, as there were four of them.
+        OutpostKit.Weld(s, V(-0.166f, 1.7f, 0), V(-0.166f, knee - 0.25f, 0));
+        s.Rounded(V(-0.07f, 1.72f, 0.12f), V(0.07f, 1.9f, 0.172f), 0.02f, OutpostStuff.Hull, 0.004f, 0.3f);
+        s.Stencil("4", -0.027f, 1.76f, 0.1f, 0.3f, 0.174f);
     }
 
     /// <summary>What is seen of the bay through the door and over the counter: the hoops inside, the lashing rails in its floor, the racks with the buyer's cells, cases with samples, a desk, and a lamp over it.</summary>

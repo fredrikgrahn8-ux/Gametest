@@ -16,6 +16,11 @@ internal sealed class OutpostLights : IDisposable
     private const float FadesFrom = 95;
     private const float FadesOver = 35;
 
+    // The lesser ones light so much less far, as a share of that, and so do all where little is drawn; and so far off a lamp's shadows are no longer worked out.
+    private const float Lesser = 0.45f;
+    private const float Little = 0.35f;
+    private const float ShadowsUntil = 26;
+
     // How far a lamp spreads its light, in degrees from straight down.
     private const float DishDegrees = 62;
     private const float FloodDegrees = 34;
@@ -66,7 +71,8 @@ internal sealed class OutpostLights : IDisposable
         {
             light.SetMeta("wanted", lamp.IsFirst || (!isLittle && (air.Contacts || lamp.Sort != OutpostLampSort.Flood)));
             // Where little is drawn their light ends sooner: from the gate one sees the lamps in the yard, and not what each of them lights.
-            light.DistanceFadeBegin = air.Contacts ? FadesFrom : 0.35f * FadesFrom;
+            var share = (air.Contacts ? 1 : Little) * (lamp.IsFirst ? 1 : Lesser);
+            (light.DistanceFadeBegin, light.DistanceFadeLength) = (share * FadesFrom, Math.Max(share, Little) * FadesOver);
             light.ShadowEnabled = air.Contacts && (lamp.IsFirst || lamp.Sort == OutpostLampSort.Room);
         }
     }
@@ -111,7 +117,7 @@ internal sealed class OutpostLights : IDisposable
         light.LightColor = colour;
         light.LightSpecular = 0.5f;
         (light.ShadowBias, light.ShadowNormalBias, light.ShadowBlur) = (0.05f, 1.2f, 1.4f);
-        (light.DistanceFadeEnabled, light.DistanceFadeBegin, light.DistanceFadeLength, light.DistanceFadeShadow) = (true, FadesFrom, FadesOver, 45);
+        (light.DistanceFadeEnabled, light.DistanceFadeBegin, light.DistanceFadeLength, light.DistanceFadeShadow) = (true, FadesFrom, FadesOver, ShadowsUntil);
         // In a room it is a little under its own globe, whose shadow would else lie over all of the ceiling.
         light.Position = new Vector3(lamp.At.X, lamp.At.Y - (lamp.Sort == OutpostLampSort.Room ? 0.5f : 0), lamp.At.Z);
         var way = new Vector3(lamp.Way.X, lamp.Way.Y, lamp.Way.Z);
