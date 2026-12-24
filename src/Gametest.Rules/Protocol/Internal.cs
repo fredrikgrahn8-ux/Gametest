@@ -23,16 +23,36 @@ public sealed record JoinRequest(
 /// <summary>
 /// World module to gateway: the cell server that owns the player's place, the place, the place's number in the
 /// preset, counted from 1 (0 when it is not known, such as past place 255), and the player's helmet (a
-/// <see cref="HelmetKind"/> as a byte).
+/// <see cref="HelmetKind"/> as a byte). For a player who has been here before the place is where it was last judged to
+/// be, and <paramref name="Suit"/> and <paramref name="Body"/> what it was then (<see cref="LastSeen"/>).
 /// </summary>
 [MessagePackObject]
 public sealed record JoinReply(
     [property: Key(0)] int Server,
     [property: Key(1)] State Place,
     [property: Key(2)] byte PlaceNumber = 0,
-    [property: Key(3)] byte Helmet = 0) : IInternalMessage
+    [property: Key(3)] byte Helmet = 0,
+    [property: Key(4)] byte Suit = 100,
+    [property: Key(5)] byte Body = 0) : IInternalMessage
 {
-    public bool IsValid() => Server > 0 && HelmetByte.IsValid(Helmet);
+    public bool IsValid() => Server > 0 && HelmetByte.IsValid(Helmet) && LastSeen.IsCondition(Suit, Body);
+}
+
+/// <summary>
+/// Cell server to world module, in the envelope of <c>world.left</c>: where a player that has left was last judged to be, and
+/// what was left of its suit and body (a <c>Gametest.Logic.BodyState</c> as a byte), so that it comes back there and as it
+/// was. It is what the server judged, never what the client claimed.
+/// </summary>
+[MessagePackObject]
+public sealed record LastSeen(
+    [property: Key(0)] State Place,
+    [property: Key(1)] byte Suit = 100,
+    [property: Key(2)] byte Body = 0) : IInternalMessage
+{
+    public bool IsValid() => IsCondition(Suit, Body);
+
+    /// <summary>Whether the two bytes are a suit and a body.</summary>
+    public static bool IsCondition(byte suit, byte body) => suit <= 100 && Enum.IsDefined((Gametest.Logic.BodyState)body);
 }
 
 /// <summary>A <see cref="HelmetKind"/> as it travels: a byte.</summary>

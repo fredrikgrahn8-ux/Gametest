@@ -191,6 +191,20 @@ public class CodecTests
     }
 
     [Fact]
+    public void AJoinReplyAndALastSeenKeepTheSuitAndTheBodyAndRefuseWhatIsNone()
+    {
+        var reply = new JoinReply(2, new State(500, 0, -9000), 2, 1, 35, 2);
+        var last = new LastSeen(new State(500, 0, -9000), 35, 2);
+
+        Assert.Equal(reply, Codec.TryDecodeInternal<JoinReply>(Codec.EncodeInternal(reply)));
+        Assert.Equal(last, Codec.TryDecodeInternal<LastSeen>(Codec.EncodeInternal(last)));
+        Assert.Null(Codec.TryDecodeInternal<LastSeen>(Codec.EncodeInternal(last with { Suit = 101 })));
+        Assert.Null(Codec.TryDecodeInternal<LastSeen>(Codec.EncodeInternal(last with { Body = 9 })));
+        Assert.Null(Codec.TryDecodeInternal<JoinReply>(Codec.EncodeInternal(reply with { Suit = 101 })));
+        Assert.Null(Codec.TryDecodeInternal<JoinReply>(Codec.EncodeInternal(reply with { Body = 9 })));
+    }
+
+    [Fact]
     public void AWelcomeKeepsTheHelmetUnderKeyFourAndAnOldOneIsSimple()
     {
         var fields = (object[])MessagePackSerializer.Deserialize<object>(

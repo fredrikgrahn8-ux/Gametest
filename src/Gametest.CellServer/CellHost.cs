@@ -1363,7 +1363,7 @@ public sealed class CellHost
             case IncomingKind.Joined:
                 if (TryDecodeEnvelope(item.Data) is { Payload: { } payload } joined && Codec.TryDecodeInternal<JoinReply>(payload) is { } reply)
                 {
-                    Join(joined.PlayerId, reply.Place, reply.PlaceNumber, (HelmetKind)reply.Helmet, toPlayers);
+                    Join(joined.PlayerId, reply, toPlayers);
                 }
 
                 break;
@@ -1371,6 +1371,11 @@ public sealed class CellHost
                 if (TryDecodeEnvelope(item.Data) is { } left)
                 {
                     log.WriteLine($"client left {left.PlayerId}");
+                    if (cell.LastSeenOf(left.PlayerId) is { } last)
+                    {
+                        toServers.Add((Subjects.WorldLeft, Codec.EncodeEnvelope(new Envelope(left.PlayerId, true, Codec.EncodeInternal(last), server, fence)), null));
+                    }
+
                     forwards.Remove(left.PlayerId);
                     kept.Forget(left.PlayerId);
                     foreach (var (playerId, message) in cell.Leave(left.PlayerId))
@@ -1648,13 +1653,13 @@ public sealed class CellHost
         log.WriteLine($"{shot.Shooter} {what} {shot.Target}: damage {shot.Damage.ToString(CultureInfo.InvariantCulture)}, {landed}");
     }
 
-    private void Join(int playerId, State place, byte placeNumber, HelmetKind helmet, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
+    private void Join(int playerId, JoinReply reply, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
         Welcome welcome;
         try
         {
             cell.SetDay(Clock, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-            welcome = cell.Join(playerId, place, serverCommit, placeNumber, helmet);
+            welcome = cell.Join(playerId, reply.Place, serverCommit, reply.PlaceNumber, (HelmetKind)reply.Helmet, new Condition(reply.Suit, (BodyState)reply.Body));
         }
         catch (InvalidOperationException)
         {

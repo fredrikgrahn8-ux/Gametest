@@ -1,3 +1,6 @@
+using Gametest.Logic;
+using Gametest.Rules.Protocol;
+
 namespace Gametest.Rules.Tests;
 
 public class WorldTests
@@ -108,6 +111,41 @@ public class WorldTests
         world.Leave(42);
 
         Assert.Equal(-500, world.Join(7).Place.XCm);
+    }
+
+    // Closing the window is no way home: the place, the suit and the body are what the cell server last judged.
+    [Fact]
+    public void OneWhoComesAgainIsWhereItWasAndAsItWas()
+    {
+        var world = Across();
+        world.Join(7);
+        world.Leave(7);
+        world.Saw(7, new LastSeen(new State(90_000, 4_000, 1_200), 35, (byte)BodyState.Downed));
+
+        var again = world.Join(7);
+
+        Assert.Equal(new JoinReply(2, new State(90_000, 4_000, 1_200), 1, 0, 35, (byte)BodyState.Downed), again);
+        Assert.Equal(again, world.Join(7));
+
+        // Only it: a new player starts at the preset's place, whole.
+        var other = world.Join(8);
+        Assert.Equal((500, (byte)100, (byte)BodyState.Healthy), (other.Place.XCm, other.Suit, other.Body));
+    }
+
+    // The two that tell of a leave are the gateway and the cell server, and either may be heard first.
+    [Fact]
+    public void ThePlaceIsKeptWhicheverIsHeardFirst()
+    {
+        var world = Across();
+        world.Join(7);
+        world.Saw(7, new LastSeen(new State(90_000, 4_000, 0)));
+        world.Leave(7);
+        Assert.Equal(90_000, world.Join(7).Place.XCm);
+
+        // The next time it leaves elsewhere.
+        world.Leave(7);
+        world.Saw(7, new LastSeen(new State(-90_000, 4_000, 0), 80));
+        Assert.Equal((1, -90_000, (byte)80), (world.Join(7).Server, world.Join(7).Place.XCm, world.Join(7).Suit));
     }
 
     [Fact]

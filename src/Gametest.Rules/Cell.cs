@@ -2146,11 +2146,12 @@ public sealed partial class Cell
 
     /// <summary>
     /// Adds a new player at the place the world module gave it, with the place's number in the preset, counted from 1
-    /// (0 when it is not known), and its helmet, which the welcome tells it.
+    /// (0 when it is not known), and its helmet, which the welcome tells it. One who has been here before comes back with the
+    /// <paramref name="condition"/> it left in; without one it is fresh.
     /// </summary>
-    public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple)
+    public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple, Condition? condition = null)
     {
-        Add(playerId, new Member(place, null, placeNumber, helmet, Condition.Fresh, 0, new TurnCredit(Turn)));
+        Add(playerId, new Member(place, null, placeNumber, helmet, condition ?? Condition.Fresh, 0, new TurnCredit(Turn)));
         return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather, WorkSites, Silo, Outpost, BuoyLine);
     }
 
