@@ -840,7 +840,7 @@ new: Card BottomMiddle {21} Deliver your ore at the board, behind you, 1480 m / 
 new: Steps Left {16} The cover, you // One person mends it, a step at a time. The other keeps watch.
 new: Steps Left {3} The springs, later
 new: Steps Left {3} The test, later
-known: Card BottomMiddle {15} Deliver your ore at the board, behind you, 1480 m / or hold [E]: mend the lock (more)
+known: Card BottomMiddle {11} Ore to the board, behind you, 1480 m / or hold [E]: mend (more)
 Alt: Card BottomMiddle {21} Deliver your ore at the board, behind you, 1480 m / or hold [E]: mend the lock // The foundry's order pays for it.
 Alt: Steps Left {16} The cover, you // One person mends it, a step at a time. The other keeps watch.
 Alt: Steps Left {3} The springs, later
@@ -852,7 +852,7 @@ new: Card BottomMiddle {21} Deliver your ore at the board, behind you, 1480 m / 
 new: Steps Left {16} The cover, you // One person mends it, a step at a time. The other keeps watch.
 new: Steps Left {3} The springs, later
 new: Steps Left {3} The test, later
-known: Card BottomMiddle {15} Deliver your ore at the board, behind you, 1480 m / or hold [E]: mend the lock (more)
+known: Card BottomMiddle {11} Ore to the board, behind you, 1480 m / or hold [E]: mend (more)
 Alt: Card BottomMiddle {21} Deliver your ore at the board, behind you, 1480 m / or hold [E]: mend the lock // The foundry's order pays for it.
 Alt: Steps Left {16} The cover, you // One person mends it, a step at a time. The other keeps watch.
 Alt: Steps Left {3} The springs, later
@@ -877,10 +877,8 @@ Alt: Card BottomMiddle {9} The silo is open, your comrade holds the ore
 == this window holds for you
 new: Card BottomMiddle {25} Bypass the lock, 70 s, goes on for you (line 22) // You go on working here while you play in the other window. Click here to stop.
 new: Word Top {12} This window has no keys // Press [F1] in the other window, or click.
-new: Steps Left {7} Your comrade can do the ore tank
 known: Card BottomMiddle {9} Bypass the lock, 70 s, goes on for you (line 22) (more)
 known: Word Top {12} This window has no keys // Press [F1] in the other window, or click.
-known: Steps Left {7} Your comrade can do the ore tank
 Alt: Card BottomMiddle {25} Bypass the lock, 70 s, goes on for you (line 22) // You go on working here while you play in the other window. Click here to stop.
 Alt: Word Top {12} This window has no keys // Press [F1] in the other window, or click.
 Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.

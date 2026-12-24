@@ -294,11 +294,13 @@ public static partial class GuiMatch
             comes.EndTurn(steps[step].In(way).Seconds, 10), job.TurnsIntoStep, job.Working, Math.Max(0, sees.KnownToMs - sees.JobAtMs)));
     }
 
-    // A player comes before a buoy, but not one who stands beside: that they see one is seen on them.
+    // A player comes before a buoy, but not one who stands beside: that they see one is seen on them. Where there is an outpost
+    // or a silo the others are there to work together, and that a comrade hears one is no danger: it is not said. The server
+    // does not tell who belongs together, so this is as far as the client can know it. That somebody aims is always said.
     private static Notice? NoticeOf(ClientSees sees)
     {
         var player = sees.Others
-            .Where(o => o.Place != 0 && o.Notices is Perception.Seen or Perception.Heard && !Within(sees, o.XCm, o.ZCm, BesideCm))
+            .Where(o => !(sees.HasOutpost || sees.HasSilo) && o.Place != 0 && o.Notices is Perception.Seen or Perception.Heard && !Within(sees, o.XCm, o.ZCm, BesideCm))
             .OrderByDescending(o => o.Notices)
             .ThenBy(o => o.Place)
             .FirstOrDefault();

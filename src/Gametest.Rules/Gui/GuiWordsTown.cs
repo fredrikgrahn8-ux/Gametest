@@ -119,8 +119,18 @@ public static partial class GuiWords
 
     /// <summary>Under the way home at a silo whose lock is broken: what E, held, does there.</summary>
     /// <param name="letGo">Whether the key is down and must be let go first.</param>
-    /// <param name="anew">Whether someone else has begun, so that it starts over.</param>
-    public static string OrMend(bool letGo, bool anew) => (letGo ? "or let go, hold [E]: mend the lock" : "or hold [E]: mend the lock") + (anew ? ", starts over" : string.Empty);
+    public static string OrMend(bool letGo) => letGo ? "or let go, hold [E]: mend the lock" : "or hold [E]: mend the lock";
+
+    /// <summary>The same for one who has read it.</summary>
+    public static string OrMendShort(bool letGo) => letGo ? "or [E] again: mend" : "or hold [E]: mend";
+
+    /// <summary>Where the ore goes, for one who has read it: it stands with what E does there.</summary>
+    public static string WayHomeShort(GoalIs goal) => goal switch
+    {
+        GoalIs.Deliver => "Ore to the board",
+        GoalIs.Sell => "Ore to the counter",
+        _ => "An order waits",
+    };
 
     /// <summary>What the ore is worth where one takes it.</summary>
     public static string WayHomeWhy(GoalIs goal) => goal == GoalIs.Deliver ? "The foundry's order pays for it." : "She pays in cells.";

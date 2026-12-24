@@ -52,6 +52,19 @@ public class GuiEveningTests
         Assert.Equal(("Deliver your ore at the board", "or hold [E]: mend the lock", GuiDo.TakeOver), (card.Title, card.Aside, card.Does));
         Assert.Equal("or let go, hold [E]: mend the lock", Card(sees with { E = EHeld.Over }).Aside);
 
+        // In few words for one who has read it, however it stands.
+        foreach (var goal in new[] { GoalIs.Deliver, GoalIs.Sell, GoalIs.TakeOrder })
+        {
+            foreach (var key in new[] { EHeld.No, EHeld.Over })
+            {
+                var state = GuiMatch.StateOf(sees with { E = key });
+                state = state with { Goal = new(goal, GuiSide.Right, 1_480) };
+                var known = GuiNow.Of(state, GuiNow.LearnedOf(state), false).Single(i => i.Kind == GuiKind.Card);
+                Assert.InRange(known.Words, 1, 12);
+                Assert.Contains("mend", known.Aside, StringComparison.Ordinal);
+            }
+        }
+
         // The key that is still down from the lift does nothing; let go and pressed again it mends.
         var e = new EKey();
         e.Look(true, [new(GuiKind.Card, GuiPlace.BottomMiddle, "E", "Lift", [], null, null) { Does = GuiDo.Work }], new(), 0);
@@ -268,6 +281,23 @@ public class GuiEveningTests
         Assert.Null(GuiMatch.StateOf(heard).Unnoticed);
         Assert.NotEqual("No buoy notices you", Assert.Single(Shown(heard)).Title);
         Assert.Null(GuiMatch.StateOf(sees with { Word = new(WordKind.Silent, 12) }).Unnoticed);
+    }
+
+    // That a comrade hears one is no threat, and is not said in the words of one. A buoy is told of all the same, and so is whoever
+    // aims. With neither outpost nor silo the other is an opponent, as sentences/signature-on-foot.feature has it.
+    [Fact]
+    public void ThatAComradeHearsOneIsNotSaid()
+    {
+        var alone = new ClientSees { WorldAtMs = null, E = EHeld.No, Others = [new(2, 2, 0, -3_000) { Notices = Perception.Heard }] };
+        Assert.Equal("Player 2 hears you", Assert.Single(Shown(alone)).Title);
+        Assert.Equal("Player 2 sees you", Assert.Single(Shown(alone with { Others = [alone.Others[0] with { Notices = Perception.Seen }] })).Title);
+        foreach (var here in new[] { alone with { HasOutpost = true }, alone with { HasSilo = true } })
+        {
+            Assert.Null(GuiMatch.StateOf(here).Notice);
+            var buoy = BuoyLine.WithWorld[0];
+            var heard = GuiMatch.StateOf(here with { Buoys = [new SensorNotice(buoy.Id, (byte)Channels.Sound)], XCm = buoy.XCm, ZCm = buoy.ZCm + 2_000 }).Notice;
+            Assert.Equal(NoticedBy.Buoy, heard!.Who);
+        }
     }
 
     // What is heard of others, only as ears would tell: from which side, and about how far off. A shot comes before an alarm.
