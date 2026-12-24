@@ -351,9 +351,9 @@ internal readonly record struct GuiSizes(Vector2 Window)
 
     /// <summary>
     /// Where the card begins: always here, so that nothing moves when its words come and go. All but the longest end over the
-    /// abilities, which stand under it.
+    /// abilities, which stand under it. In a window so narrow that the figure has no room beside it, it stands under the feet.
     /// </summary>
-    public float CardTop => Window.Y - EdgeY - KeyHeight(GuiText.Key) - PartGap - Px(250);
+    public float CardTop => MathF.Max(Window.Y - EdgeY - KeyHeight(GuiText.Key) - PartGap - Px(250), CardLeft < (Window.X / 2) + (Window.Y * 0.1f) ? Window.Y * 0.772f : 0);
 
     /// <summary>
     /// The card's left edge: beside the player's own figure and not over it. It is as far to the right as the window lets it
@@ -365,7 +365,7 @@ internal readonly record struct GuiSizes(Vector2 Window)
     /// Whether the card at its place is clear of a figure that stands in the right half, as it does with the camera over the
     /// left shoulder. In a narrow window it is not.
     /// </summary>
-    public bool CardClearsTheRight => CardLeft >= (Window.X / 2) + (Window.Y * 0.2f);
+    public bool CardClearsTheRight => CardLeft >= (Window.X / 2) + (Window.Y * 0.235f);
 
     /// <summary>The card's width, unless its words need more.</summary>
     public float CardWidth => Px(576);
