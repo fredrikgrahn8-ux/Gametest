@@ -122,7 +122,7 @@ def patched(c, turned):
     on, s = ease(e, 0.0, 0.0008), np.where(0.056 - np.abs(u) < 0.050 - np.abs(v), v, u)
     stitch = np.clip(1 - np.abs(e - 0.0055 - 0.0010 * noise(np.stack([s, s * 0], 1), 0.012, 231)) / 0.0010, 0, 1) * ease(np.abs((s / 0.0085) % 1 - 0.5), 0.38, 0.30)
     cc = c.some(k)
-    cc.other = np.maximum(cc.other, 0.85 * on * (1 - stitch))
+    cc.other = np.maximum(cc.other, 0.70 * on * (1 - stitch))
     cc.lift(on, 0.0011)
     cc.lift(stitch, 0.0009)
     cc.tone *= (1 - 0.40 * np.clip(1 - np.abs(e + 0.0008) / 0.0014, 0, 1)) * (1 + on * (0.10 + 0.40 * (many(p, 0.020, 233, 4) - 0.5) + 0.35 * ease(e, 0.004, 0.0))) * (1 + 0.5 * stitch)
@@ -483,16 +483,18 @@ def paint_boot(self, c, q):
     pushed(c, np.stack([z, np.arctan2(s, u) * 0.05], 1), (0.017, 0.060), 593, 0.0030, ease(z, 0.060, 0.085), 0.28, 0.30)
     folds(c, 0.6)
     hide(self, c, 1.2)
-    dusty(self, c, 0.35, 0.14)
+    dusty(self, c, 0.25, 0.14)
     c.weather(self.floor)
-    muddy(c, z, 0.26)
+    c.mud *= 0.7
+    muddy(c, z + 0.03, 0.26, 1.0)
 
 
 def paint_sole_edge(self, c, q):
     coat_paint.paint_sole_edge(self, c, q)
-    c.tone *= 0.80
-    c.wear += 0.35 * many(c.p, 0.03, 585, 3)
-    muddy(c, 0 * c.wear, 0.10, 0.45)
+    # Rubber, darker than all over it; what sticks to it sits in spots.
+    c.tone *= 0.72
+    c.mud *= 0.45
+    muddy(c, 0.03 + 0 * c.wear, 0.10, 0.8)
 
 
 def paint_shaft(self, c, q):
