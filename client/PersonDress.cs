@@ -8,6 +8,9 @@ internal interface IPersonDress
     /// <summary>How far out from the chest's joint what is on the back reaches, in metres: a weapon that hangs there hangs outside it. 0.105 with nothing on the back but cloth.</summary>
     float BackMetres { get; }
 
+    /// <summary>How far before the lips the front of what covers nose and mouth is, in metres; 0 where the mouth is bare. The breath comes out through it.</summary>
+    float MouthMetres { get; }
+
     /// <summary>The weather it is in now: how wet it is, from 0 to 1, and the wind in metres a second. It is told when it has changed.</summary>
     void Feel(float wet, Vector3 wind);
 

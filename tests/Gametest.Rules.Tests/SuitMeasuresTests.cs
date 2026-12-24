@@ -24,6 +24,14 @@ public class SuitMeasuresTests
     }
 
     [Fact]
+    public void WhatCoversTheMouthIsToldInMillimetres()
+    {
+        Assert.Equal(0.014, SuitMeasures.Read("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17], "mouthOver": 14}""").MouthOver, 6);
+        Assert.Equal(0, SuitMeasures.Read("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17]}""").MouthOver, 6);
+        Assert.Throws<FormatException>(() => SuitMeasures.Read("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17], "mouthOver": 140}"""));
+    }
+
+    [Fact]
     public void TheLampHasAPlaceAndAWay()
     {
         var read = SuitMeasures.Read("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17], "lamp": [0.1, 1.3, 0.2, 0, -0.5, 0.9]}""");

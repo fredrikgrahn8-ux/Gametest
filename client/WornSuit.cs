@@ -74,6 +74,9 @@ internal sealed class WornSuit : IPersonDress
     /// <summary>How far out from the chest's joint what is on the back reaches, in metres.</summary>
     public float BackMetres => Slots.Where(s => s.Key is GearSlot.Backpack or GearSlot.Cloak or GearSlot.ChestPlate).Select(s => (float)s.Value.MeasuresFor(body.Who).Back).DefaultIfEmpty(BareBack).Max();
 
+    /// <summary>How far before the lips the front of what covers nose and mouth is, in metres; 0 where the mouth is bare.</summary>
+    public float MouthMetres { get; private set; }
+
     /// <summary>The triangles that are drawn near by.</summary>
     public int Triangles => skeleton.GetChildren().OfType<MeshInstance3D>().Where(m => m.Visible && m.VisibilityRangeBegin <= 0).Sum(m => m.Mesh.GetFaces().Length / 3);
 
@@ -191,6 +194,7 @@ internal sealed class WornSuit : IPersonDress
             (part.Mesh, part.Skin) = left is null ? (mesh, skin) : (left.Mesh, left.Skin);
         }
 
+        MouthMetres = Slots.Values.Distinct().Select(suit => (float)suit.MeasuresFor(body.Who).MouthOver).DefaultIfEmpty(0).Max();
         root.Position = new Vector3(0, Slots.TryGetValue(GearSlot.Boots, out var boots) ? (float)boots.MeasuresFor(body.Who).Sole : 0, 0);
     }
 

@@ -527,6 +527,6 @@ internal sealed partial class PersonFigure : Node3D
         }
 
         // The mouth is some way under the eyes.
-        air.Breathe(Eyes - (0.065f * face.Y.Normalized()) + (0.01f * face.Z.Normalized()), face.Z.Normalized(), (float)now.Cold, effort, around.Wind, delta);
+        air.Breathe(Eyes - (0.065f * face.Y.Normalized()) + (0.01f * face.Z.Normalized()), face.Z.Normalized(), dress?.MouthMetres ?? 0, (float)now.Cold, effort, around.Wind, delta);
     }
 }

@@ -97,11 +97,12 @@ internal sealed partial class PersonAir : Node3D
     /// <summary>One moment more of breathing.</summary>
     /// <param name="mouth">The mouth, in the world.</param>
     /// <param name="ahead">Which way the face is.</param>
+    /// <param name="cloth">How far before the lips the front of what covers them is, in metres; 0 where the mouth is bare.</param>
     /// <param name="cold">How cold the air is, 0 to 1.</param>
     /// <param name="effort">How hard one breathes, 0 to 1.</param>
     /// <param name="wind">The wind, in metres a second.</param>
     /// <param name="delta">The time.</param>
-    public void Breathe(Vector3 mouth, Vector3 ahead, float cold, double effort, Vector3 wind, double delta)
+    public void Breathe(Vector3 mouth, Vector3 ahead, float cloth, float cold, double effort, Vector3 wind, double delta)
     {
         var before = PersonBearing.BreathOut(breathes);
         breathes += delta / PersonBearing.BreathSeconds(effort);
@@ -109,7 +110,7 @@ internal sealed partial class PersonAir : Node3D
         if (before <= 0 && PersonBearing.BreathOut(breathes) > 0 && cold > 0.05f)
         {
             strength = cold * (0.34f + (0.2f * (float)effort));
-            cloud.Leave(from, to);
+            cloud.Leave(from, to, cloth);
         }
 
         cloud.Go(from, to, takes, delta);
