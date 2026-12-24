@@ -26,5 +26,6 @@
     <Project Path="tests/Gametest.Rules.Tests/Gametest.Rules.Tests.csproj" />
     <Project Path="tests/Gametest.Logic.Tests/Gametest.Logic.Tests.csproj" />
     <Project Path="tests/Gametest.Generators.Tests/Gametest.Generators.Tests.csproj" />
+    <Project Path="tests/Gametest.Services.Tests/Gametest.Services.Tests.csproj" />
   </Folder>
 </Solution>
