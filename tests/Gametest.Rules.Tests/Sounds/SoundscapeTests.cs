@@ -210,7 +210,9 @@ public class SoundscapeTests
         Assert.Superset(new HashSet<Sound> { Sound.RifleNear, Sound.RifleFar, Sound.TailValley, Sound.Action, Sound.ActionBolt, Sound.Casing }, own.Select(l => l.Sound).ToHashSet());
         Assert.Equal([Sound.CarbineFar, Sound.TailValley], far.Select(l => l.Sound));
         Assert.All(far, l => Assert.True(l.DelayMs > 600));
-        Assert.Empty(Shot(new ShotSeen(1, ShotWeapon.Carbine, 400, ShotMuzzle.Plain, new SoundPlace(271, 0))));
+        var reach = Loudness.ReachMetres(Loud.ShotSound, new SoundSeen().Conditions);
+        Assert.NotEmpty(Shot(new ShotSeen(1, ShotWeapon.Carbine, 400, ShotMuzzle.Plain, new SoundPlace(reach - 1, 0))));
+        Assert.Empty(Shot(new ShotSeen(1, ShotWeapon.Carbine, 400, ShotMuzzle.Plain, new SoundPlace(reach + 1, 0))));
     }
 
     [Fact]

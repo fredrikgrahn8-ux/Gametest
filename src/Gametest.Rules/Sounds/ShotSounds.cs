@@ -4,7 +4,8 @@ namespace Gametest.Rules.Sounds;
 
 /// <summary>
 /// A shot, put together from what the weapon is (concept 17.7): the bang, by barrel and muzzle; the mechanics, close by; and the
-/// tail, by the land. The rules hear one who has fired as one who runs, and it is heard exactly that far.
+/// tail, by the land. Another's shot is heard as far as the rules say that a shot is (<see cref="Loud.ShotSound"/>); the own one, at the ear, is as loud
+/// as when a shot was heard like one who runs, so that it does not drown the rest.
 /// </summary>
 public static class ShotSounds
 {
@@ -26,7 +27,7 @@ public static class ShotSounds
     {
         ArgumentNullException.ThrowIfNull(seen);
         var metres = shot.Place?.Metres ?? 0;
-        var reach = Loudness.ReachMetres(FootSignature.Of(Pace.Run, GroundKind.Firm, 0).Sound, seen.Conditions);
+        var reach = Loudness.ReachMetres(shot.Place is null ? FootSignature.Of(Pace.Run, GroundKind.Firm, 0).Sound : Loud.ShotSound, seen.Conditions);
         if (Loudness.At(reach, metres) is not { } edge)
         {
             yield break;

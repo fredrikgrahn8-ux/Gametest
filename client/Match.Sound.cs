@@ -70,7 +70,7 @@ public partial class Match
             Walkers = [.. others.Select(o => SoundWalker(o.Key, o.Value.Node, seconds, xCm, zCm))],
             Buoys = [.. SoundBuoys(xCm, zCm)],
             Sites = [.. SoundSites(xCm, zCm)],
-            Shot = SoundOwnWeapon with { Id = soundTally.Shots },
+            Shot = SoundOwnWeapon with { Id = soundTally.Shots, Place = soundTally.ShotFrom is { } from ? SoundRoughly(from.BearingCentiDegrees, from.DistanceMetres) : null },
             Hits = soundTally.Hits,
             Refusals = soundTally.Refusals,
             Uses = soundTally.Uses,
@@ -155,14 +155,26 @@ public partial class Match
         {
             if (((Channels)mark.Channels & Channels.Sound) != 0)
             {
-                var bearing = mark.BearingCentiDegrees / 100.0 * Math.PI / 180;
-                yield return new SiteSeen(1000 + i, new SoundPlace(Math.Sin(bearing) * mark.DistanceMetres, -Math.Cos(bearing) * mark.DistanceMetres), 0);
+                yield return new SiteSeen(1000 + i, SoundRoughly(mark.BearingCentiDegrees, mark.DistanceMetres), 0);
             }
         }
     }
 
+    // Where the server says that it is heard from, and no better than that.
+    private static SoundPlace SoundRoughly(double centiDegrees, double metres)
+    {
+        var bearing = centiDegrees / 100.0 * Math.PI / 180;
+        return new SoundPlace(Math.Sin(bearing) * metres, -Math.Cos(bearing) * metres);
+    }
+
     private SiloHeard? SoundWork(int xCm, int zCm)
     {
+        // Who has a part in the job is told of its alarm with it; everybody else hears it.
+        if (job is null && heardSounds.AlarmNow((long)Time.GetTicksMsec()) is { } alarm)
+        {
+            return new SiloHeard { Place = SoundRoughly(alarm.BearingCentiDegrees, alarm.DistanceMetres), Alarm = true };
+        }
+
         var place = SoundPlaceOf(Silo.XCm, Silo.ZCm, xCm, zCm);
         if (!welcome!.Silo || place.Metres > SiloHeardMetres)
         {
@@ -230,6 +242,7 @@ public partial class Match
     {
         private bool looked;
         private int asked;
+        private int heardShot;
         private double shotAt = double.NegativeInfinity;
         private ulong hitAt;
         private ulong refusedAt;
@@ -238,6 +251,9 @@ public partial class Match
         private ThingSeen[]? carried;
 
         public int Shots { get; private set; }
+
+        /// <summary>Where the newest shot was heard from; null for the own.</summary>
+        public HeardSound? ShotFrom { get; private set; }
 
         public int Hits { get; private set; }
 
@@ -256,6 +272,12 @@ public partial class Match
             Uses += Moved(ref usedAt, match.usedAtMs);
             Changes += Moved(ref way, match.wayWanted);
             TakeShot(match, seconds);
+            if (match.heardSounds.LastShot is { } last && Moved(ref heardShot, last.Id) > 0)
+            {
+                Shots++;
+                ShotFrom = last.Sound;
+            }
+
             if (!ReferenceEquals(carried, match.carried))
             {
                 carried = match.carried;
@@ -277,6 +299,7 @@ public partial class Match
             {
                 shotAt = seconds;
                 Shots++;
+                ShotFrom = null;
             }
             else
             {

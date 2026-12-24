@@ -148,6 +148,21 @@ public class WorldTests
         Assert.Equal((1, -90_000, (byte)80), (world.Join(7).Server, world.Join(7).Place.XCm, world.Join(7).Suit));
     }
 
+    // Its cell server fell and told nothing the second time: the first time's word is not given back as if it were now.
+    [Fact]
+    public void AnOldPlaceIsNotRememberedWhenNothingNewerIsTold()
+    {
+        var world = Across();
+        world.Join(7);
+        world.Leave(7);
+        world.Saw(7, new LastSeen(new State(90_000, 4_000, 0), 0, (byte)BodyState.Downed));
+        Assert.Equal(90_000, world.Join(7).Place.XCm);
+        world.Leave(7);
+
+        var third = world.Join(7);
+        Assert.Equal((-500, (byte)BodyState.Healthy), (third.Place.XCm, third.Body));
+    }
+
     [Fact]
     public void AJoinAfterAReplacementGoesToTheSurvivor()
     {

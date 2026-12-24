@@ -100,6 +100,77 @@ public class OutpostSolidsTests
         Assert.False(Between(5_000, -2_400, 5_900, -2_400));
     }
 
+    // The weigh house's post, 28 cm wide, exactly between two who stand still: one stops at it, and is seen past it.
+    [Fact]
+    public void APostStopsAStepAndHidesNobody()
+    {
+        Assert.Contains(Town.Obstacles, o => o.Contains(At(-930, 1_190).XCm, At(-930, 1_190).ZCm));
+        var cell = new Cell(Ground.SmallWorld) { Outpost = true };
+        cell.Join(1, At(-780, 1_500), "abc");
+        cell.Join(2, At(-1_080, 880), "abc");
+        var seen = Enumerable.Range(1, 60).Select(t => cell.Tick((uint)t).Single(m => m.PlayerId == 1).Message.Others).Last();
+
+        Assert.Equal(2, Assert.Single(seen).PlayerId);
+        cell.Join(3, At(-930, 1_250), "abc");
+        cell.Tick(70);
+        Assert.Equal(UpdateResult.Refused, cell.Update(3, new PlayerState(70, At(-930, 1_130))));
+    }
+
+    // The slanting wall's pieces are each narrower than a body, and together they hide as the straight wall's do.
+    [Fact]
+    public void APieceOfAWallHidesAndAPostDoesNot()
+    {
+        var narrow = OutpostSolids.All.Where(s => s.On.MaxXCm - s.On.MinXCm < SolidWorld.HidesCm && s.On.MaxZCm - s.On.MinZCm < SolidWorld.HidesCm).ToList();
+        var (inTheWall, post) = (At(-2_770, 2_603), At(-930, 1_190));
+
+        Assert.True(SolidWorld.Hides(narrow.First(s => s.On.Contains(inTheWall.XCm, inTheWall.ZCm)), OutpostSolids.All));
+        Assert.False(SolidWorld.Hides(narrow.First(s => s.On.Contains(post.XCm, post.ZCm)), OutpostSolids.All));
+    }
+
+    // Going through the one box round the town first says the same as asking each solid that hides, from inside and outside.
+    [Fact]
+    public void TheBoxRoundTheTownAnswersAsEachSolidWould()
+    {
+        var hiding = OutpostSolids.All.Where(s => SolidWorld.Hides(s, OutpostSolids.All)).ToList();
+        Assert.InRange(hiding.Count, OutpostSolids.All.Count / 2, OutpostSolids.All.Count - 1);
+        var (behind, clear) = (0, 0);
+        for (var x = -9_000; x <= 9_000; x += 900)
+        {
+            for (var z = -9_000; z <= 9_000; z += 900)
+            {
+                foreach (var (toX, toZ) in new[] { (-500, 2_700), (1_000, -300), (7_000, 100), (-8_000, -7_000) })
+                {
+                    var (from, to) = (At(x, z), At(toX, toZ));
+                    var each = hiding.Any(s => !Sightline.Passes(Ground.SmallWorld, from.XCm, from.ZCm, to.XCm, to.ZCm, s.On, s.HeightCm));
+                    Assert.Equal(each, Town.Between(Ground.SmallWorld, from.XCm, from.ZCm, to.XCm, to.ZCm));
+                    (behind, clear) = each ? (behind + 1, clear) : (behind, clear + 1);
+                }
+            }
+        }
+
+        Assert.True(behind > 50 && clear > 50, $"{behind} behind, {clear} clear");
+    }
+
+    // The slanting wind wall is made of squares that lie over each other: no step goes through between them, wherever along it but round
+    // the corner at its free end.
+    [Fact]
+    public void TheSlantingWallHasNoHoles()
+    {
+        var wall = OutpostPlan.WindWalls.Single(w => w.ToXCm - w.FromXCm > 900);
+        List<int> through = [];
+        for (var x = wall.FromXCm; x <= wall.ToXCm - StepCheck.CornerCm; x++)
+        {
+            var z = wall.FromZCm + ((x - wall.FromXCm) * (wall.ToZCm - wall.FromZCm) / (wall.ToXCm - wall.FromXCm));
+            var (from, to) = (At(x, z - 150), At(x, z + 150));
+            if (!Town.Obstacles.Any(o => o.Contains(from.XCm, from.ZCm)) && StepGuard.Allows(Ground.SmallWorld, from.XCm, from.ZCm, to.XCm, to.ZCm, Town.Obstacles))
+            {
+                through.Add(x);
+            }
+        }
+
+        Assert.Empty(through);
+    }
+
     // The bots in town know one way out: straight along their own line to the border beside it.
     [Fact]
     public void TheBotsWayOutOfTownIsClear()

@@ -29,7 +29,7 @@ public class OutpostSightTests
     public void AtTheEdgeOfAWallTheWallIsStillInTheWay() => Assert.Equal(0.5f, OutpostSight.Of([Plate(-5, 0.1f, 3, 0, 3)]).Free(new Vector3(0, 1.5f, 0), new Vector3(0, 1.5f, 6)), 3);
 
     [Theory]
-    [InlineData(-13.4f, -19.8f, -9, -18)]
+    [InlineData(-15, -20, -10, -20)]
     [InlineData(-4.7f, 13.8f, -4.7f, 9)]
     public void AtTheLockersAndTheCounterTheRoofIsInTheWayOfACameraThatLooksDown(float x, float z, float backX, float backZ)
     {

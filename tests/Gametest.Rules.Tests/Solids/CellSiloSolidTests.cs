@@ -95,6 +95,23 @@ public class CellSiloSolidTests
         Assert.Equal(expected, cell.Update(7, new PlayerState(220, At(toX, toZ))));
     }
 
+    // The same from a bridge: its server fell while it ran round the corner, and half a second went unheard.
+    [Theory]
+    [InlineData(-190, -60, -60, -190, UpdateResult.TakenUp)]
+    [InlineData(-190, -60, 60, -200, UpdateResult.TakenUp)]
+    [InlineData(-190, -60, -100, -60, UpdateResult.Refused)]
+    public void OneTakenUpFromABridgeMayHaveRunRoundIt(int fromX, int fromZ, int toX, int toZ, UpdateResult expected)
+    {
+        var cell = World();
+        cell.Join(7, At(fromX, fromZ), "abc");
+        cell.Tick(1_000);
+        cell.Update(7, new PlayerState(1_500, At(fromX, fromZ)));
+        cell.Release(7);
+        cell.Expect(7);
+        cell.Tick(1_004);
+        Assert.Equal(expected, cell.Update(7, new PlayerState(1_510, At(toX, toZ))));
+    }
+
     [Fact]
     public void OneWhoStandsStillBehindItIsNotSeenAndOneBesideItIs()
     {

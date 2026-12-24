@@ -463,6 +463,7 @@ public sealed partial class Cell
         takesToBookAgain.Clear();
         siloTaken = false;
         SiloTakeDidOver = false;
+        SiloAlarmIsForgotten();
         foreach (var member in members.Values)
         {
             member.AlarmUntil = 0;
@@ -600,7 +601,7 @@ public sealed partial class Cell
         List<int> holding = [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)];
         List<int> couldWork = [.. looks.Where(l => l.Value.Could).Select(l => l.Key)];
         var kept = current.Assign(holding, couldWork, safelyHand, OldPresses(looks));
-        SpendPresses(current);
+        SpendPresses(current, couldWork);
         foreach (var member in members.Values)
         {
             member.WorkingStep = null;
@@ -748,9 +749,11 @@ public sealed partial class Cell
                 var whose = workers.TryGetValue(step.Index, out var stepWorker) ? stepWorker : step.Hand;
                 if (change == DisturbanceChange.WentOff && watch.Kind == DisturbanceKind.LockCountdown)
                 {
+                    var until = turn + (uint)(Disturbances.AlarmSeconds * ServerTurnsPerSecond);
+                    SiloAlarmGoesOff(turn, until);
                     if (members.TryGetValue(whose, out var alarmed))
                     {
-                        alarmed.AlarmUntil = turn + (uint)(Disturbances.AlarmSeconds * ServerTurnsPerSecond);
+                        alarmed.AlarmUntil = until;
                     }
                 }
                 else if (change == DisturbanceChange.WentOff && watch.Kind == DisturbanceKind.CasingBinds)
@@ -2159,7 +2162,7 @@ public sealed partial class Cell
     /// </summary>
     public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple, Condition? condition = null)
     {
-        Add(playerId, new Member(place, null, placeNumber, helmet, condition ?? Condition.Fresh, 0, new TurnCredit(Turn)));
+        Add(playerId, new Member(place, null, placeNumber, helmet, condition ?? Condition.Fresh, 0, new TurnCredit(Turn)) { OrderToTell = Outpost });
         return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather, WorkSites, Silo, Outpost, BuoyLine);
     }
 
@@ -2248,7 +2251,7 @@ public sealed partial class Cell
             return UpdateResult.Ignored;
         }
 
-        var verdict = hasBridge ? Judge(bridge.State, bridge.LastTurn, message, bridge.Credit, 0) : Stands(message.State);
+        var verdict = hasBridge ? Judge(bridge.State, bridge.LastTurn, message, bridge.Credit, 0, wentRound: true) : Stands(message.State);
         if (verdict is { } refused)
         {
             refusal = hasBridge
@@ -2359,8 +2362,9 @@ public sealed partial class Cell
     // last place is a duplicate, or a turn of heading only, and is taken. Without a ground every state is taken. A step
     // from a last good state with a turn is credited with no more client turns than the credit holds, and a taken one
     // spends them; the first step from a place, with no turn, is credited the most a step may take and spends none. The
-    // top speed is the run, slowed by what the mover carries (a released bridge carries nothing).
-    private StepVerdict? Judge(State from, uint? fromTurn, PlayerState message, TurnCredit credit, int carriedG)
+    // top speed is the run, slowed by what the mover carries (a released bridge carries nothing). One who may have gone round
+    // what is solid, while no server heard it, is asked only where it ends (EndsInSolid).
+    private StepVerdict? Judge(State from, uint? fromTurn, PlayerState message, TurnCredit credit, int carriedG, bool wentRound = false)
     {
         if (ground is null)
         {
@@ -2378,7 +2382,8 @@ public sealed partial class Cell
             credited,
             Protocol.Protocol.ClientTurnsPerSecond,
             CarriedLoad.SpeedCmPerSecond(FootSpeeds.RunCmPerSecond, carriedG),
-            Solids.Obstacles);
+            wentRound ? [] : Solids.Obstacles);
+        verdict = wentRound && verdict == StepVerdict.Taken && EndsInSolid(from, message.State) ? StepVerdict.Blocked : verdict;
         if (verdict == StepVerdict.Stale && message.State.XCm == from.XCm && message.State.ZCm == from.ZCm)
         {
             return null;
@@ -2887,6 +2892,7 @@ public sealed partial class Cell
         }
 
         shooter.ShotTurn = shotTurn;
+        ShotIsLoud(shooterId, shooter.State, shotTurn);
         var damage = Behind(shooter.State, target.State.XCm, target.State.ZCm) ? 0 : AimedShot.Damage(held.Quality);
         if (members.TryGetValue(held.Target, out var hit))
         {
@@ -3481,6 +3487,9 @@ public sealed partial class Cell
 
         /// <summary>The outpost it was last told while in town; null when it is not in town, or before the first.</summary>
         public OutpostNow? OutpostTold { get; set; }
+
+        /// <summary>Whether it has just come into the world, and is to be told of the order if that is outside town.</summary>
+        public bool OrderToTell { get; set; }
 
         /// <summary>The turn it was last told that no shot is fired in town; null before the first.</summary>
         public uint? BarredToldAt { get; set; }

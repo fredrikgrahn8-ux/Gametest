@@ -161,11 +161,27 @@ public class TransferLegsTests
     }
 
     [Theory]
+    [InlineData(1, BookOutcome.Booked)]
+    [InlineData(2, BookOutcome.Changed)]
+    public void ASaleMayBeReckonedOnWhatNoLegOfItMoves(int holder, BookOutcome outcome)
+    {
+        var book = Book();
+        book.Book(new("paper", "source:world-written", "player:1", 1, "x", "order-1"));
+
+        Assert.Equal(outcome, book.Book(Sale() with { Expects = [new($"player:{holder}", "order-1", 1)] }));
+
+        Assert.Equal((1, 0), (book.BalanceOf("player:1", "order-1"), book.BalanceOf("player:2", "order-1")));
+    }
+
+    [Theory]
     [InlineData("actor:buyer", "ore", BookOutcome.Booked)]
     [InlineData("actor:buyer", "cells", BookOutcome.Booked)]
-    [InlineData("player:2", "ore", BookOutcome.Invalid)]
+    [InlineData("player:2", "ore", BookOutcome.Booked)]
+    [InlineData("player:2", "order-1", BookOutcome.Booked)]
+    [InlineData("nobody", "ore", BookOutcome.Invalid)]
     [InlineData("actor:buyer", "crate-1", BookOutcome.Invalid)]
-    public void OnlyWhatALegTouchesMayBeReckonedOn(string account, string asset, BookOutcome outcome) =>
+    [InlineData("actor:buyer", "gold", BookOutcome.Invalid)]
+    public void OnlyWhatAnAccountMayHoldIsReckonedOn(string account, string asset, BookOutcome outcome) =>
         Assert.Equal(outcome, Transfer.Check(Sale() with { Expects = [new(account, asset, 0)] }));
 
     [Fact]

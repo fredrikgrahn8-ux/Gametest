@@ -294,7 +294,8 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
             return;
         }
 
-        if (peers.TryGetValue(envelope.PlayerId, out var peer))
+        // One without a route is not in the world yet: what comes is meant for its older window, which has just been let go.
+        if (routes.ServerOf(envelope.PlayerId) is not null && peers.TryGetValue(envelope.PlayerId, out var peer))
         {
             try
             {

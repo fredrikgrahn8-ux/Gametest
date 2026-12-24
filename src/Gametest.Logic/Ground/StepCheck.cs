@@ -148,7 +148,8 @@ public static class StepCheck
     }
 
     // Whether the step ends in an obstacle or goes through one. One it starts inside is not in its way, so nobody is stuck
-    // there. The line may cut a corner by CornerCm: it is drawn between two places sent, and the way walked went round.
+    // there. The line may cut a corner by CornerCm: it is drawn between two places sent, and the way walked went round. A
+    // corner that another obstacle covers has no way round it, and is not cut at all.
     private static bool InTheWay(IReadOnlyList<Obstacle> obstacles, int fromXCm, int fromZCm, int toXCm, int toZCm)
     {
         for (var i = 0; i < obstacles.Count; i++)
@@ -161,13 +162,33 @@ public static class StepCheck
 
             var thinnest = Math.Min((long)obstacle.MaxXCm - obstacle.MinXCm, (long)obstacle.MaxZCm - obstacle.MinZCm);
             if (obstacle.Contains(toXCm, toZCm)
-                || obstacle.Crossed(fromXCm, fromZCm, toXCm, toZCm, -Math.Min(CornerCm, thinnest / 4.0)) is not null)
+                || obstacle.Crossed(fromXCm, fromZCm, toXCm, toZCm, -Math.Min(CornerCm, thinnest / 4.0)) is not null
+                || (obstacle.Crossed(fromXCm, fromZCm, toXCm, toZCm) is not null && CutsACoveredCorner(obstacles, i, fromXCm, fromZCm, toXCm, toZCm)))
             {
                 return true;
             }
         }
 
         return false;
+    }
+
+    // Of an obstacle that the line crosses beside its middle, whether another covers one of the corners on the side cut off.
+    private static bool CutsACoveredCorner(IReadOnlyList<Obstacle> obstacles, int crossed, int fromXCm, int fromZCm, int toXCm, int toZCm)
+    {
+        var o = obstacles[crossed];
+        var middle = SideOf(((double)o.MinXCm + o.MaxXCm) / 2, ((double)o.MinZCm + o.MaxZCm) / 2);
+        foreach (var (x, z) in new[] { (o.MinXCm, o.MinZCm), (o.MinXCm, o.MaxZCm), (o.MaxXCm, o.MinZCm), (o.MaxXCm, o.MaxZCm) })
+        {
+            if (SideOf(x, z) != middle && obstacles.Where((other, i) => i != crossed && other.Contains(x, z)).Any())
+            {
+                return true;
+            }
+        }
+
+        return false;
+
+        int SideOf(double x, double z) =>
+            Math.Sign((((double)toXCm - fromXCm) * (z - fromZCm)) - (((double)toZCm - fromZCm) * (x - fromXCm)));
     }
 
     // ceil(distance / SampleEveryCm): the least n whose (n * SampleEveryCm)^2 reaches the squared distance,

@@ -301,7 +301,7 @@ public sealed class SiloJob
     /// <param name="holding">The members that hold F on the silo.</param>
     /// <param name="could">The members that could work.</param>
     /// <param name="first">The hand of a safe run, 0 for none; it always comes first.</param>
-    /// <param name="old">The members whose press is from before their own last step ended; null for none.</param>
+    /// <param name="old">The members whose press is an old one: held since their own last step, or since they waited beside another's; null for none.</param>
     /// <returns>Each keeper and its step, by ascending step, then ascending id.</returns>
     public IReadOnlyList<(int PlayerId, int Step)> Assign(IReadOnlyCollection<int> holding, IReadOnlyCollection<int> could, int first = 0, IReadOnlyCollection<int>? old = null)
     {
@@ -368,7 +368,7 @@ public sealed class SiloJob
     /// </summary>
     /// <param name="step">The step's index.</param>
     /// <param name="playerId">The player's id.</param>
-    /// <returns>True when a press from before the player's own last step ended does not take it.</returns>
+    /// <returns>True when a press held since before it lay free does not take it.</returns>
     public bool NeedsNewPress(int step, int playerId) => Steps[step].Step.Hands == 1 && InOtherHands(step, playerId);
 
     /// <summary>Whether, after <see cref="Assign"/>, a step that a new press would take over lies half done with nobody on it.</summary>
