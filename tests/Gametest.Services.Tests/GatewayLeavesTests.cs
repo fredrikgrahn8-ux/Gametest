@@ -32,13 +32,12 @@ public class GatewayLeavesTests
 
         await world.LeftAsync(last);
 
-        // Opened and closed at once, twice, each time while the one before has just left and it has to wait; and then time for the
-        // questions that would have been asked.
+        // Opened and closed, twice, each time while the one before has just left and it is told that it has to wait; and then time
+        // for the questions that would have been asked.
         for (var i = 0; i < 2; i++)
         {
-            await using (await world.OpenAsync())
-            {
-            }
+            await using var window = await world.OpenAsync();
+            await Cluster.UntilAsync(() => window.HasToWait);
         }
 
         await Task.Delay(TimeSpan.FromMilliseconds(Persons.QuietMs + 500));
@@ -192,19 +191,27 @@ public class GatewayLeavesTests
         }
     }
 
-    // A client's connection, with a thread of its own until it is closed.
+    // A client's connection, with a thread of its own until it is closed. That it is open is not enough to close it on: the library
+    // says so to the client before it has the connection in its own list, and a farewell that comes in between is answered and
+    // forgotten. Something the gateway itself has said comes after that.
     private sealed class Window : IAsyncDisposable
     {
-        private readonly NetManager manager = new(new EventBasedNetListener()) { UnsyncedEvents = true };
+        private readonly NetManager manager;
         private readonly NetPeer peer;
+        private volatile bool hasToWait;
 
         public Window(int port, byte[] key)
         {
+            var listener = new EventBasedNetListener();
+            listener.NetworkReceiveEvent += (_, reader, _, _) => hasToWait |= Codec.Decode(reader.GetRemainingBytes()) is LetInSoon;
+            manager = new(listener) { UnsyncedEvents = true };
             Assert.True(manager.Start());
             peer = manager.Connect(new IPEndPoint(IPAddress.Loopback, port), LiteNetLib.Utils.NetDataWriter.FromBytes(key, false));
         }
 
         public bool IsOpen => peer.ConnectionState == ConnectionState.Connected;
+
+        public bool HasToWait => hasToWait;
 
         // As a window that is closed: the gateway hears of it at once.
         public ValueTask DisposeAsync()
