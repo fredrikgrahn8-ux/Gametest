@@ -19,6 +19,9 @@ internal enum GuiTone
 
     /// <summary>The part of a line that is not reached yet.</summary>
     Unreached,
+
+    /// <summary>The light that goes along the line of the start.</summary>
+    Light,
 }
 
 /// <summary>The sizes of text; there are no others.</summary>
@@ -98,6 +101,21 @@ internal static class GuiStyle
 
     /// <summary>The time to come and to go.</summary>
     public const float ComeAndGoSeconds = 0.18f;
+
+    /// <summary>In which layer the start's screen is: in front of all else in the window.</summary>
+    public const int StartLayer = 100;
+
+    /// <summary>The time in which the start's screen goes.</summary>
+    public const double StartGoneSeconds = 0.35;
+
+    /// <summary>The share of the start's line that the light along it takes.</summary>
+    public const float StartLightShare = 0.16f;
+
+    /// <summary>The time in which that light goes along the line once.</summary>
+    public const double StartLightSeconds = 1.6;
+
+    /// <summary>The most that the start's screen moves on in a frame, however long the frame was.</summary>
+    public const double StartFrameSeconds = 0.1;
 
     /// <summary>How much of the world the open bag takes away.</summary>
     public const float BagVeil = 0.65f;
@@ -216,6 +234,7 @@ internal static class GuiStyle
         GuiTone.Dimmed => DimmedColour with { A = alpha },
         GuiTone.Now => OrangeColour with { A = alpha },
         GuiTone.OnNow => DarkColour with { A = alpha },
+        GuiTone.Light => DimmedColour with { A = 0.5f * alpha },
         _ => WhiteColour with { A = 0.35f * alpha },
     };
 

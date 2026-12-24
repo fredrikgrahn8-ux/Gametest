@@ -28,6 +28,9 @@ internal enum GuiPart
 
     /// <summary>The player's own state.</summary>
     Self,
+
+    /// <summary>The screen before the match, while it is made ready.</summary>
+    Start,
 }
 
 /// <summary>
