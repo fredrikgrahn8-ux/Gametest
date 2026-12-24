@@ -21,6 +21,9 @@ internal sealed class OutpostLights : IDisposable
     private const float Little = 0.35f;
     private const float ShadowsUntil = 26;
 
+    // The light of all of them: the same as lamp_light in the shaders, as the engine has its colours.
+    private static readonly Color LampLight = new(1, 0.85f, 0.66f);
+
     // How far a lamp spreads its light, in degrees from straight down.
     private const float DishDegrees = 62;
     private const float FloodDegrees = 34;
@@ -93,7 +96,7 @@ internal sealed class OutpostLights : IDisposable
         foreach (var (light, lamp) in lights)
         {
             light.Visible = share > 0 && light.GetMeta("wanted", true).AsBool();
-            light.LightEnergy = share * lamp.Power * (lamp.Sort switch { OutpostLampSort.Flood => 7f, OutpostLampSort.Room => 1.9f, _ => 5.2f });
+            light.LightEnergy = share * lamp.Power * (lamp.Sort switch { OutpostLampSort.Flood => 30f, OutpostLampSort.Room => 1.9f, _ => 5.2f });
         }
     }
 
@@ -108,13 +111,13 @@ internal sealed class OutpostLights : IDisposable
     private static Light3D NewLight(OutpostLamp lamp)
     {
         var isFlood = lamp.Sort == OutpostLampSort.Flood;
-        var colour = isFlood ? new Color(1, 0.84f, 0.64f) : new Color(1, 0.77f, 0.51f);
-        var (degrees, softens) = isFlood ? (FloodDegrees, 1.1f) : (DishDegrees, 0.85f);
+        var (degrees, softens) = isFlood ? (FloodDegrees, 0.7f) : (DishDegrees, 0.85f);
+        degrees = lamp.Spread > 0 ? lamp.Spread : degrees;
         Light3D light = lamp.Sort == OutpostLampSort.Room
             ? new OmniLight3D { OmniRange = lamp.Reach, OmniAttenuation = 1.1f }
             : new SpotLight3D { SpotRange = lamp.Reach, SpotAngle = degrees, SpotAttenuation = 1.05f, SpotAngleAttenuation = softens };
         light.Name = $"Lamp{lamp.Number}";
-        light.LightColor = colour;
+        light.LightColor = LampLight;
         light.LightSpecular = 0.5f;
         (light.ShadowBias, light.ShadowNormalBias, light.ShadowBlur) = (0.05f, 1.2f, 1.4f);
         (light.DistanceFadeEnabled, light.DistanceFadeBegin, light.DistanceFadeLength, light.DistanceFadeShadow) = (true, FadesFrom, FadesOver, ShadowsUntil);

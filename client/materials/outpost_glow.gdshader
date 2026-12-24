@@ -84,8 +84,8 @@ void fragment() {
 		vec2 off = UV - strip * clamp(dot(UV, strip) / max(dot(strip, strip), 1e-5), -1.0, 1.0);
 		float r = length(off);
 		float side = mix(0.5 + 0.5 * smoothstep(-0.3, 0.3, dot(UV, onward)), 1.0, far_);
-		core = exp(-r * r * 16.0) * bright * (sort > BEACON - 0.5 ? 0.8 : far_);
+		core = exp(-r * r * 16.0) * bright * far_ * (sort > BEACON - 0.5 ? 0.8 : 1.0);
 		shine = pow(max(1.0 - r, 0.0), 2.6) * 0.17 * side * smoothstep(1.0, 0.7, length(UV));
 	}
-	ALBEDO = mix(lamp_light, vec3(1.0, 0.86, 0.66), clamp(core, 0.0, 1.0)) * (core + shine) * seen * lit;
+	ALBEDO = mix(lamp_light, vec3(1.0, 0.78, 0.52), clamp(core, 0.0, 1.0)) * (core + shine) * seen * lit;
 }

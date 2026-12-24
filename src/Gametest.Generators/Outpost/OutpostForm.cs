@@ -90,6 +90,6 @@ public sealed partial class OutpostForm
         Stand(s, form, at with { Y = at.Y + s.GroundAt(there.X, there.Z) + SlabOver - there.Y }, turnDegrees, leansDegrees);
     }
 
-    private void Light(byte number, OutpostLampSort sort, OutpostFace face, Vector3 way, float reach, float power, bool isFirst = false) =>
-        lamps.Add(new OutpostLamp(number, sort, face.At, Vector3.Normalize(way), reach, power, isFirst, face.Half));
+    private void Light(byte number, OutpostLampSort sort, OutpostFace face, Vector3 way, float reach, float power, bool isFirst = false, float spread = 0) =>
+        lamps.Add(new OutpostLamp(number, sort, face.At, Vector3.Normalize(way), reach, power, isFirst, face.Half, spread));
 }
