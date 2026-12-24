@@ -4,7 +4,7 @@ comes from the same files; what is laid on it is its own. He goes with the gaite
 """
 import suit_coat
 from suit_coat import *  # noqa: F401,F403
-from suit_coat import COLLAR, FRONT, STUFF
+from suit_coat import COLLAR, FRONT, SKIRT, STUFF
 
 # What these parts have near by; the rest is as the coat has it.
 THINNED = {"cap crown": 230, "peak": 80, "flaps": 120, "flap strap": 18, "goggles": 130, "goggles strap": 48, "gaiter": 180, "collar": 180, "lapel": 40, "collar tab": 12, "front": 70, "chest strap": 20, "buckle": 14,
@@ -14,6 +14,8 @@ THINNED = {"cap crown": 230, "peak": 80, "flaps": 120, "flap strap": 18, "goggle
 
 # What the coat has and the hunter has not: its boots are drawn with straps, and not with a wire on a reel.
 LEFT_OUT = ("dial",)
+# How much of the width that the skirt was hung with it keeps.
+HANGS = 0.40
 # How far in under another part the coat's cloth goes on, in metres.
 GOES_ON = 0.018
 # How much is worn on somebody who goes out (SuitState.Usual in the client), as the shader has it: where it begins, and over how much it comes.
@@ -28,6 +30,40 @@ class Suit(suit_coat.Suit):
         if P.who == "woman":
             # Her hair is seen under the cap, and takes its share.
             self.spec["triangles"].update(coat=790, gloves=390, trousers=300)
+
+    def apart(self, h):
+        self.weighed(h)
+        super().apart(h)
+
+    def weighed(self, h):
+        """The skirt was hung over legs that stand wide, and stood out like a bell. This cloth is heavy: from the hips it goes nearly straight down, no farther out than it must be to go clear of the legs, and what it had in width stands in long folds."""
+        nu, nv = SKIRT
+        q = h["p"].reshape(nv, nu, 3)
+        mid = self.cut.trunk.middle(np.array([self.cut.belt]))[0]
+        x, y = q[..., 0], q[..., 1] - mid
+        far, turn = np.hypot(x, y), np.arctan2(y, x)
+        wide = np.hanning(43)[1:-1] / np.hanning(43).sum()
+        soft = lambda a: np.array([np.convolve(np.pad(r, 20, "edge"), wide, "valid") for r in a])
+        plain = soft(far)
+        fold = far - plain
+        t = np.linspace(0, 1, nv)[:, None]
+        around = np.linspace(-np.pi, np.pi, 145)
+        legs = np.array([np.interp(row, around, hull_radius(self.legs_at(z) - np.array([0, mid]), around)) for row, z in zip(turn, q[..., 2].mean(1))])
+        less = np.maximum(plain[3:4] + (plain - plain[3:4]) * HANGS, soft(legs) + 0.020)
+        k = ease(t, 0.03, 0.22)
+        new = plain + (np.minimum(less, plain) - plain) * k + fold * (1 + 0.35 * k)
+        # As long as it was: what hangs straighter reaches farther down.
+        ds = np.linalg.norm(np.diff(q, axis=0), axis=2)
+        out = np.stack([np.cos(turn) * new, mid + np.sin(turn) * new], -1)
+        dz = np.sqrt(np.maximum(ds ** 2 - (np.diff(out, axis=0) ** 2).sum(2), (0.8 * ds) ** 2))
+        z = q[:1, :, 2] - np.concatenate([np.zeros((1, nu)), np.cumsum(dz, 0)])
+        z = q[..., 2] + soft(np.clip(z - q[..., 2], -0.030, 0.0))
+        h["p"] = np.stack([out[..., 0], out[..., 1], z], -1).reshape(-1, 3)
+        h["n"] = normals_of(h["p"], h["f"])
+
+    def legs_at(self, z):
+        p = self.P.under["p"]
+        return p[(np.abs(p[:, 2] - z) < 0.014) & (np.abs(p[:, 0]) < 0.24)][:, :2]
 
     def make(self):
         self.cloth()
@@ -81,7 +117,7 @@ class Suit(suit_coat.Suit):
 
     def measures(self, forms):
         """Besides what a coat tells: how far the knit stands before the lips, in millimetres, for the breath that comes through it, and how much of the hair stands out under a cap that lies loosely."""
-        told = super().measures(forms) | {"hair": 0.65}
+        told = super().measures(forms) | {"hair": 0.10 if self.shut else 0.65}
         if self.shut:
             z = (self.J["eye_l"][2] + self.J["eye_r"][2]) / 2 - 0.068
             front = lambda p: p[(np.abs(p[:, 0]) < 0.012) & (np.abs(p[:, 2] - z) < 0.008), 1].min()
@@ -471,7 +507,7 @@ class Suit(suit_coat.Suit):
         skin = tree(np.concatenate([m["p"] for m in at]), np.concatenate([m["f"] + b for m, b in zip(at, first)]))
         turn = np.linspace(np.radians(56), np.radians(304), 73)
         side = np.degrees(np.minimum(turn, 2 * np.pi - turn))
-        low = 0.018 + 0.092 * ease(side, 55, 80) * ease(side, 136, 108) + 0.040 * ease(side, 108, 136)
+        low = 0.018 + 0.092 * ease(side, 55, 80) * ease(side, 136, 108) + 0.072 * ease(side, 108, 136)
         way = np.stack([np.sin(turn), -np.cos(turn), 0 * turn], 1)
         edge = np.interp((turn - np.pi / 2) % (2 * np.pi), self.around, self.crown[1], period=2 * np.pi)
 
@@ -490,7 +526,7 @@ class Suit(suit_coat.Suit):
             return V(0, c[1], 0) + way * (far + gap)[:, None] + z[:, None] * V(0, 0, 1)
         fill = lambda t: 0.0085 * np.sin(np.pi * np.clip(t, 0.0, 0.94)) ** 0.5
         rows = [row(t, 0.0012) for t in (0.0, 0.5, 0.97)] + [row(1.0, 0.0040)] + [row(t, 0.0030 + fill(t)) for t in (0.95, 0.80, 0.60, 0.40, 0.20, 0.0)]
-        q = sheet(rows, False, "flaps", "Helmet", STUFF["leather"], w, self.paint_flaps)
+        q = sheet(rows, False, "flaps", "Helmet", STUFF["felt"], w, self.paint_flaps)
         out = q.p.reshape(len(rows), -1, 3)[5:9]
         if (normals_of(q.p, q.f).reshape(len(rows), -1, 3)[5:9] * (out - V(0, c[1], c[2])) * V(1, 1, 0)).sum() < 0:
             q.f, q.uv = q.f[:, ::-1], q.uv[:, ::-1]
@@ -511,7 +547,7 @@ class Suit(suit_coat.Suit):
             return self.crown_at(a, tall * t - 0.004) + way * (gap * ease(side, 56, 64) + 0.0010)[:, None]
         fill = lambda t: 0.0110 * np.sin(np.pi * np.clip(0.10 + 0.86 * t, 0, 1)) ** 0.5
         rows = [row(0.02, -0.0030)] + [row(t, 0.0030 + fill(t)) for t in (0.0, 0.22, 0.45, 0.70, 0.90)] + [row(1.0, 0.0050), row(0.96, 0.0005)]
-        q = sheet(rows, False, "flaps", "Helmet", STUFF["leather"], w, self.paint_flaps)
+        q = sheet(rows, False, "flaps", "Helmet", STUFF["felt"], w, self.paint_flaps)
         out = q.p.reshape(len(rows), -1, 3)[1:6]
         if (normals_of(q.p, q.f).reshape(len(rows), -1, 3)[1:6] * (out - V(0, self.hat_line[0][1], 0)) * V(1, 1, 0)).sum() < 0:
             q.f, q.uv = q.f[:, ::-1], q.uv[:, ::-1]

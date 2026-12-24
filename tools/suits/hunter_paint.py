@@ -18,7 +18,7 @@ def dusty(self, c, much=1.0, reach=0.34):
 
 def muddy(c, low, reach, much=1.25):
     """What was splashed up and has dried: thick at the edge and in tongues over it, and no two hands of it alike."""
-    c.mud += much * ease(low / reach, 1.0, 0.0) * ease(many(c.p * np.array([1, 1, 0.45], np.float32), 0.050, 405, 4) + 0.25 * ease(low / reach, 0.5, 0.0), 0.42, 0.72)
+    c.mud += much * ease(low / reach, 1.0, 0.0) * ease(many(c.p * np.array([1, 1, 0.45], np.float32), 0.034, 405, 4) + 0.12 * ease(low / reach, 0.4, 0.0), 0.50, 0.70)
 
 
 def waxed(self, c, much=1.0):
@@ -56,6 +56,22 @@ def stitched(c, e, s, *rows, pitch=0.0042):
             c.back(k, cc)
 
 
+def seams_worn(c):
+    """From here on every seam that is laid on the canvas is worn as well: a pale line along its raised side, broken where nothing rubs."""
+    tape = c.tape
+
+    def worn(d, on=1.0, wide=0.016, high=0.0005):
+        over = tape(d, on, wide, high * 1.8)
+        c.wear += 0.80 * np.asarray(on) * np.clip(1 - np.abs(d - wide / 2 + 0.0014) / 0.0020, 0, 1) * ease(many(c.p, 0.026, 441, 3), 0.40, 0.66)
+        return over
+    c.tape = worn
+
+
+def scuffed(c, e, reach=0.022, much=0.8):
+    """Beside an edge leather is scuffed: small spots, close at the edge and fewer inward."""
+    c.wear += much * ease(many(c.p, 0.0075, 447, 3) + 0.30 * ease(e, reach, 0.0), 0.66, 0.84) * ease(e, reach, 0.002)
+
+
 def pushed(c, at, size, seed, high, on=1.0, dark=0.20, pale=0.13):
     """Small folds: their tops dry and pale, their hollows dark."""
     k = wrinkled(at, size, seed)
@@ -66,14 +82,26 @@ def pushed(c, at, size, seed, high, on=1.0, dark=0.20, pale=0.13):
 
 # ---- the cloth
 def paint_coat(self, c, q):
+    seams_worn(c)
     coat_paint.paint_coat(self, c, q)
     c.other[:] = 0
+    # It breaks across at the elbow, and stands in short folds over the belt.
+    far, r, turn, elbow, hand, side = coat_paint.sleeve(self, c)
+    arm, t = ease(c.v["arm"], 0.48, 0.52), far - elbow
+    pushed(c, np.stack([t + 0.10 * np.abs(turn) * 0.052, turn * 0.052], 1), (0.017, 0.055), 611, 0.0042, arm * np.exp(-(t / 0.075) ** 2), 0.34, 0.42)
+    pushed(c, np.stack([t, turn * 0.052], 1), (0.022, 0.060), 613, 0.0026, arm * ease(t, 0.10, 0.17), 0.24, 0.24)
+    round_ = np.arctan2(c.p[:, 1] - self.cut.trunk.middle(c.p[:, 2]), c.p[:, 0]) * 0.165
+    up = c.p[:, 2] - self.cut.belt
+    pushed(c, np.stack([round_, up], 1), (0.026, 0.075), 615, 0.0040, (1 - arm) * ease(up, 0.125, 0.030), 0.32, 0.36)
     waxed(self, c)
 
 
 def paint_skirt(self, c, q):
+    seams_worn(c)
     coat_paint.paint_skirt(self, c, q)
     c.other[:] = 0
+    # Long folds go down from the belt and die out.
+    pushed(c, np.stack([c.v["angle"] * 0.21, c.v["down"] * 0.45], 1), (0.030, 0.26), 617, 0.0042, ease(c.v["down"], 0.62, 0.02), 0.28, 0.30)
     waxed(self, c)
     low = (1 - c.v["down"]) * (self.cut.belt - self.cut.hem)
     rubbed(c, low, 0.030, 0.55)
@@ -108,6 +136,7 @@ def paint_hem(self, c, q):
 
 
 def paint_trousers(self, c, q):
+    seams_worn(c)
     coat_paint.paint_trousers(self, c, q)
     waxed(self, c, 0.8)
     dusty(self, c, 0.9, 0.36)
@@ -241,15 +270,16 @@ def paint_flaps(self, c, q):
     u, v = s * 0.00185, t * high
     e = np.minimum((1 - t) * high, (s - side.min()) * 0.0019)
     inside = ease(e, 0.0105, 0.0120) * (out > 0.6)
-    a, b = np.abs(((u + v) / 0.0215) % 1 - 0.5) * 2, np.abs(((u - v) / 0.0215) % 1 - 0.5) * 2
+    # Of the cap's own cloth. The lozenges are large and shallow: small dark ones read as hair from the side.
+    a, b = np.abs(((u + v) / 0.036) % 1 - 0.5) * 2, np.abs(((u - v) / 0.036) % 1 - 0.5) * 2
     puff = np.sqrt(np.clip((1 - a ** 4) * (1 - b ** 4), 0, 1))
-    c.lift(inside * puff, 0.0030)
-    c.tone *= 1 - 0.38 * inside * ease(np.maximum(a, b), 0.86, 0.98)
-    c.wear += 0.30 * inside * ease(puff, 0.75, 1.0) * many(c.p, 0.02, 501, 3)
+    c.lift(inside * puff, 0.0028)
+    c.tone *= 1 - 0.12 * inside * ease(np.maximum(a, b), 0.93, 0.99)
+    c.wear += 0.22 * inside * ease(puff, 0.75, 1.0) * many(c.p, 0.02, 501, 3)
     stitched(c, np.where(out > 0.6, e, 1), u + v, 0.0090)
     rubbed(c, e, 0.006, 1.1)
     c.tone *= 1 - 0.45 * (out < 0.4)
-    hide(self, c, 0.9)
+    waxed(self, c, 1.0)
     c.weather(self.floor)
 
 
@@ -293,7 +323,8 @@ def paint_yoke(self, c, q):
     c.lift(ease(np.abs(e - 0.0042), 0.0042, 0.0010), 0.0014)
     c.tone *= 1 - 0.32 * np.clip(1 - np.abs(e - 0.0092) / 0.0018, 0, 1)
     stitched(c, np.where(face, e, 1), s, 0.0118, 0.0172, pitch=0.0050)
-    rubbed(c, e, 0.0085, 1.25)
+    rubbed(c, e, 0.0085, 1.35)
+    scuffed(c, e, 0.034, 0.9)
     c.tone *= np.where(face, 1, 0.55)
     # Over the top it is pale from rain and straps, long scuffs run down, and creases go across where the arm bends it.
     c.wear += 0.30 * ease(c.n[:, 2], 0.45, 0.95) * (0.3 + 0.9 * many(c.p, 0.045, 531, 4))
@@ -325,7 +356,8 @@ def paint_pouch(self, c, q):
     front = z > hz * 0.55
     stitched(c, np.where(front, e, 1), x + y, 0.0075)
     c.lift(front * ease(np.abs(e - 0.0025), 0.0025, 0.0005), 0.0010)
-    rubbed(c, np.where(front, e, np.abs(z - hz * 0.6)), 0.007, 1.0)
+    rubbed(c, np.where(front, e, np.abs(z - hz * 0.6)), 0.007, 1.2)
+    scuffed(c, np.where(front, e, np.abs(z - hz * 0.6)), 0.018)
     pushed(c, np.stack([y, x + z], 1), (0.020, 0.06), 551, 0.0028)
     folds(c)
     waxed(self, c, 1.1)
@@ -339,7 +371,8 @@ def paint_lid_(self, c, q):
     e = np.minimum(np.maximum(hx - np.abs(x), 0), np.maximum(hy + y + 0.16 * hy * (1 - (x / hx) ** 2), 0))
     front = z > hz * 0.55
     stitched(c, np.where(front, e, 1), x + y, 0.0062, 0.0105)
-    rubbed(c, np.where(front, e, 1), 0.0060, 1.2)
+    rubbed(c, np.where(front, e, 1), 0.0060, 1.3)
+    scuffed(c, np.where(front, e, 1), 0.020, 0.9)
     rubbed(c, np.where(front, 1, np.abs(z - hz * 0.7)), 0.006, 0.7)
     hide(self, c, 1.1)
     c.weather(self.floor)
@@ -427,28 +460,39 @@ def paint_boot(self, c, q):
     heel = -u - (0.018 + 0.35 * np.maximum(z - 0.03, 0))
     c.lift(ease(heel, -0.0006, 0.0008) * (z < 0.105), 0.0014)
     stitched(c, np.where(z < 0.105, heel, 1), z, 0.0035)
-    c.lift(ease(np.abs(z - 0.021), 0.0030, 0.0016), 0.0012)
+    # The welt: a ledge with coarse stitches where the upper is sewn to the sole, and a dark line over it.
+    c.lift(ease(np.abs(z - 0.021), 0.0036, 0.0020), 0.0022)
+    around = np.arctan2(s, u - 0.04) * 0.09
+    stitched(c, np.abs(z - 0.021), around, 0.0, pitch=0.0062)
+    c.tone *= 1 - 0.55 * np.clip(1 - np.abs(z - 0.0262) / 0.0022, 0, 1)
+    c.wear += 0.7 * ease(np.abs(z - 0.021), 0.0034, 0.0020) * many(c.p, 0.02, 587, 3)
     # The strap over the instep.
     d = c.v["way"] - 0.050
     where = ease(z, 0.030, 0.040) * (u < 0.10)
     on = ease(np.abs(d), 0.0115, 0.0107) * where
-    c.lift(on, 0.0030)
-    c.tone *= 1 - 0.50 * np.clip(1 - np.abs(np.abs(d) - 0.0125) / 0.0018, 0, 1) * where
-    rubbed(c, np.where(on > 0.5, 0.0110 - np.abs(d), 1), 0.004, 1.0)
-    bend = np.exp(-((u - 0.095) / 0.020) ** 2) * ease(c.n[:, 2], 0.05, 0.35)
+    c.lift(on, 0.0040)
+    c.tone *= 1 - 0.22 * on
+    c.tone *= 1 - 0.70 * np.clip(1 - np.abs(np.abs(d) - 0.0125) / 0.0018, 0, 1) * where
+    rubbed(c, np.where(on > 0.5, 0.0110 - np.abs(d), 1), 0.0045, 1.3)
+    stitched(c, np.where(on > 0.5, 0.0110 - np.abs(d), 1), s, 0.0035)
+    bend = np.exp(-((u - 0.092) / 0.026) ** 2) * ease(c.n[:, 2], -0.05, 0.30)
     cr = np.sin((u + 0.10 * s * s / 0.03 + 0.004 * many(c.p, 0.02, 581, 2)) * 2 * np.pi / 0.0125) * 0.5 + 0.5
-    c.lift(bend * cr, 0.0015)
-    c.wear += 0.45 * bend * cr + 0.9 * ease(u, umax - 0.040, umax - 0.004) * many(c.p, 0.02, 583, 3)
-    folds(c, 0.4)
-    hide(self, c, 1.0)
-    dusty(self, c, 0.6, 0.14)
+    c.lift(bend * cr, 0.0030)
+    c.tone *= 1 - 0.38 * bend * ease(cr, 0.35, 0.05)
+    c.wear += 0.65 * bend * ease(cr, 0.55, 0.95) * many(c.p, 0.03, 589, 3) + 0.9 * ease(u, umax - 0.040, umax - 0.004) * many(c.p, 0.02, 583, 3)
+    pushed(c, np.stack([z, np.arctan2(s, u) * 0.05], 1), (0.017, 0.060), 593, 0.0030, ease(z, 0.060, 0.085), 0.28, 0.30)
+    folds(c, 0.6)
+    hide(self, c, 1.2)
+    dusty(self, c, 0.35, 0.14)
     c.weather(self.floor)
-    muddy(c, z, 0.10)
+    muddy(c, z, 0.26)
 
 
 def paint_sole_edge(self, c, q):
     coat_paint.paint_sole_edge(self, c, q)
-    c.wear += 0.5 * many(c.p, 0.03, 585, 3)
+    c.tone *= 0.80
+    c.wear += 0.35 * many(c.p, 0.03, 585, 3)
+    muddy(c, 0 * c.wear, 0.10, 0.45)
 
 
 def paint_shaft(self, c, q):
@@ -461,9 +505,9 @@ def paint_shaft(self, c, q):
     pushed(c, np.stack([t, turn * r], 1), (0.016, 0.075), 591, 0.0042, 0.35 + 0.65 * on, pale=0.22)
     folds(c, 1.3)
     hide(self, c, 1.1)
-    dusty(self, c, 1.0, 0.24)
+    dusty(self, c, 0.7, 0.24)
     c.weather(self.floor)
-    muddy(c, np.maximum(c.p[:, 2] - self.floor - 0.06, 0), 0.16, 0.9)
+    muddy(c, np.maximum(c.p[:, 2] - self.floor, 0), 0.26)
 
 
 def paint_fold(self, c, q):
