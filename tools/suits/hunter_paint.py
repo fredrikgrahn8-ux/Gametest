@@ -6,7 +6,7 @@ import numpy as np
 import coat_paint
 from coat_paint import box, edges_uv, folds, hard, scratched, told_box, wrinkled
 from kit import ease
-from surface import creased, many
+from surface import creased, many, noise
 
 
 def dusty(self, c, much=1.0, reach=0.34):
@@ -72,7 +72,27 @@ def paint_skirt(self, c, q):
     waxed(self, c)
     low = (1 - c.v["down"]) * (self.cut.belt - self.cut.hem)
     rubbed(c, low, 0.030, 0.55)
+    patched(c, 0.86 if self.shut else 0.20)
     dusty(self, c, 1.15, 0.40)
+
+
+def patched(c, turned):
+    """What has been mended: a piece in the lining's colour, cut with a knife, with big stitches that are not in line. A hand's breadth, so many half turns round from the right side."""
+    u, v = (c.v["angle"] - np.pi * turned) * 0.24, (c.v["down"] - 0.60) * 0.45
+    u, v = u + 0.10 * v, v - 0.08 * u
+    k = np.nonzero((np.abs(u) < 0.070) & (np.abs(v) < 0.064))[0]
+    if not len(k):
+        return
+    u, v, p = u[k], v[k], c.p[k]
+    e = np.minimum(np.minimum(0.056 + 0.06 * v - np.abs(u), 0.050 - 0.05 * u - np.abs(v)), 0.092 - np.abs(u) - np.abs(v))
+    on, s = ease(e, 0.0, 0.0008), np.where(0.056 - np.abs(u) < 0.050 - np.abs(v), v, u)
+    stitch = np.clip(1 - np.abs(e - 0.0055 - 0.0010 * noise(np.stack([s, s * 0], 1), 0.012, 231)) / 0.0010, 0, 1) * ease(np.abs((s / 0.0085) % 1 - 0.5), 0.38, 0.30)
+    cc = c.some(k)
+    cc.other = np.maximum(cc.other, 0.85 * on * (1 - stitch))
+    cc.lift(on, 0.0011)
+    cc.lift(stitch, 0.0009)
+    cc.tone *= (1 - 0.40 * np.clip(1 - np.abs(e + 0.0008) / 0.0014, 0, 1)) * (1 + on * (0.10 + 0.40 * (many(p, 0.020, 233, 4) - 0.5) + 0.35 * ease(e, 0.004, 0.0))) * (1 + 0.5 * stitch)
+    c.back(k, cc)
 
 
 def paint_hem(self, c, q):
@@ -236,12 +256,13 @@ def paint_goggles(self, c, q):
     c.tone *= 1 - 0.55 * ease(np.abs(h), 1.00, 1.03)
     c.tone *= 1 - 0.60 * np.clip(1 - np.abs(d - 0.02) / 0.05, 0, 1)
     pane = ease(d, 0.0, -0.03)
-    sky = 0.34 + 0.34 * ease(h, -0.5, 0.65) + 0.10 * (many(np.stack([x, y], 1), (0.05, 0.014), 515, 3) - 0.5)
+    sky = 0.20 + 0.24 * ease(h, -0.5, 0.65) + 0.10 * (many(np.stack([x, y], 1), (0.05, 0.014), 515, 3) - 0.5)
     grit = ease(many(np.stack([x + 0.5 * y, y], 1), (0.030, 0.0011), 517, 2), 0.70, 0.86) + 0.8 * ease(many(np.stack([x - 0.8 * y, y * 0.6 + x * 0.2], 1), (0.0010, 0.022), 519, 2), 0.74, 0.88)
     shown = np.clip(sky + 0.22 * ease(d, -0.32, -0.02) + 0.20 * grit, 0.1, 0.95)
     c.tone = c.tone * (1 - pane) + pane * shown
     c.other = np.maximum(c.other, pane)
-    c.wear *= 1 - pane
+    # Where a pane is worn it is dull (suit.gdshader).
+    c.wear = c.wear * (1 - pane) + pane * (0.95 + 0.4 * grit)
     c.lift(pane * grit, -0.00010)
 
 

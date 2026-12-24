@@ -27,7 +27,7 @@ STUFF_PATCH = 15          # in the order that the surface has them
 class Form:
     """A part as the engine gets it: points, triangles, and for each corner where it lies in the picture and on its cloth."""
 
-    def __init__(self, piece):
+    def __init__(self, piece, covered=None):
         self.piece = q = piece
         self.uv = self.cloth = None
         if q.count is None:
@@ -35,7 +35,7 @@ class Form:
             self.uv, self.cloth = q.atlas.copy(), q.uv.copy()
         else:
             q.high = q.high or (q.p, q.f)
-            self.p, self.f, *laid = q.coarse or self.thinned(q)
+            self.p, self.f, *laid = q.coarse or self.thinned(q, None if covered is None else ~covered(q))
             told = np.column_stack([q.flap, *q.carry.values()])
             got = carried(self.p, dict(p=q.p, f=q.f, w=np.hstack([q.w, told])))
             n = q.w.shape[1]
@@ -55,11 +55,15 @@ class Form:
         self.n = normals_of(self.p, self.f)
 
     @staticmethod
-    def thinned(q):
-        """About so many triangles, more of them where it is bent. A part that is laid out already stays so."""
-        o = mesh_of("t", q.p, q.f, {} if q.atlas is None else {"UVMap": q.atlas, "Cloth": q.uv})
+    def thinned(q, seen=None):
+        """About so many triangles, more of them where it is bent. A part that is laid out already stays so. What is told as covered by another part is left out, so that it can not come through that."""
+        p, f, laid = q.p, q.f, {} if q.atlas is None else {"UVMap": q.atlas, "Cloth": q.uv}
+        if seen is not None and not seen.all():
+            of, f = np.unique(f[seen], return_inverse=True)
+            p, f, laid = p[of], f.reshape(-1, 3), {k: uv[seen] for k, uv in laid.items()}
+        o = mesh_of("t", p, f, laid)
         m = o.modifiers.new("d", "DECIMATE")
-        m.ratio = min(q.count / len(q.f), 1)
+        m.ratio = min(q.count / len(f), 1)
         e = o.evaluated_get(bpy.context.evaluated_depsgraph_get())
         x = e.to_mesh()
         p, f = points(x), triangles(x)
@@ -319,6 +323,7 @@ def painted(suit, forms, bakes, size):
         q.paint(c, q)
         # Nothing wears evenly: it goes thread by thread, and in spots.
         c.wear *= 0.45 + 0.75 * many(p, 0.016, 301, 5) + 0.35 * noise(p, 0.0022, 303)
+        c.wear = suit.told_wear(c.wear)
         # What is raised becomes slope: along the picture's two ways, in metres to metres.
         h = np.full((size, size), np.nan, np.float32)
         h[at] = c.h
@@ -488,7 +493,7 @@ if __name__ == "__main__":
     size = int(A[6]) if len(A) > 6 else 4096
     pieces = suit.make()
     bones = suit.bones()
-    forms = [Form(q) for q in pieces]
+    forms = [Form(q, suit.covered) for q in pieces]
     print("SUIT triangles", sum(len(m.f) for m in forms), {m.piece.name: len(m.f) for m in forms}, flush=True)
     if len(A) > 7:
         sketched(P, suit, forms, A[7], A[8].split(","))

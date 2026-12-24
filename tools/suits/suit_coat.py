@@ -252,6 +252,14 @@ class Suit:
     def many(P, name, count):
         return int(count * HIS.get(name, 1)) if P.who == "man" else count
 
+    def covered(self, piece):
+        """Which of its triangles lie under another part everywhere, and need not be there on the form that the engine gets."""
+        return np.zeros(len(piece.f), bool)
+
+    def told_wear(self, wear):
+        """The wear as it is painted, told as the picture has it: how early it comes when there is more and more of it."""
+        return wear
+
     def add(self, piece):
         if piece.count is None and piece.name in THINNED:
             piece.count, piece.reach = self.many(self.P, piece.name, THINNED[piece.name]), 0.004

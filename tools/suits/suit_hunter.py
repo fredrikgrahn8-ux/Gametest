@@ -7,16 +7,28 @@ from suit_coat import *  # noqa: F401,F403
 from suit_coat import COLLAR, FRONT, STUFF
 
 # What these parts have near by; the rest is as the coat has it.
-THINNED = {"cap crown": 170, "peak": 70, "flaps": 120, "flap strap": 18, "goggles": 130, "goggles strap": 48, "gaiter": 180, "collar": 180, "lapel": 40, "collar tab": 12, "front": 70, "chest strap": 14, "buckle": 14,
+THINNED = {"cap crown": 230, "peak": 80, "flaps": 120, "flap strap": 18, "goggles": 130, "goggles strap": 48, "gaiter": 180, "collar": 180, "lapel": 40, "collar tab": 12, "front": 70, "chest strap": 14, "buckle": 14,
            "skirt pocket": 46, "skirt flap": 22, "yoke back": 60, "yoke shoulder": 104, "pouch": 34, "pouch lid": 28, "pouch latch": 10, "flask": 70, "flask strap": 14, "guard": 100, "wrist strap": 18, "shaft": 116, "shaft fold": 64,
-           "boot strap": 18, "boot buckle": 10, "roll": 84, "roll strap": 16, "skirt hem": 84, "lead": 100}
+           "boot strap": 18, "boot buckle": 10, "roll": 90, "roll strap": 16, "skirt hem": 84, "lead": 90}
 
 
 # What the coat has and the hunter has not: its boots are drawn with straps, and not with a wire on a reel.
 LEFT_OUT = ("dial",)
+# How far in under another part the coat's cloth goes on, in metres.
+GOES_ON = 0.018
+# How much is worn on somebody who goes out (SuitState.Usual in the client), as the shader has it: where it begins, and over how much it comes.
+USUAL = 0.4
+SOFT = 0.45
+BEGINS = 1 - USUAL * (1 - 0.38 * USUAL) * (1 + SOFT)
 
 
 class Suit(suit_coat.Suit):
+    def __init__(self, P, cache):
+        super().__init__(P, cache)
+        if P.who == "woman":
+            # Her hair is seen under the cap, and takes its share.
+            self.spec["triangles"].update(coat=790, gloves=390, trousers=300)
+
     def make(self):
         self.cloth()
         self.collar()
@@ -35,11 +47,44 @@ class Suit(suit_coat.Suit):
         self.gloves()
         self.boots()
         self.shafts()
-        self.patches(True, 0.86 if self.shut else 0.20)
         self.pocket()
         self.hat()
         self.leads()
         return self.pieces
+
+    def covered(self, piece):
+        """The coat goes on a little under the front and the leather, and no farther: on a coarse form it would come through them."""
+        got = super().covered(piece)
+        if piece.name != "coat":
+            return got
+        over = [q for q in self.pieces if q.name == "front" or q.name.startswith("yoke")]
+        first = np.cumsum([0] + [len(q.p) for q in over])
+        on = tree(np.concatenate([q.p for q in over]), np.concatenate([q.f + b for q, b in zip(over, first)]))
+        n = normals_of(piece.p, piece.f)
+        under = np.array([on.ray_cast(Vector(p - m * 0.004), Vector(m), 0.040)[0] is not None for p, m in zip(piece.p, n)])
+        bare = piece.p[~under]
+        far = np.full(len(piece.p), 0.0)
+        k = np.nonzero(under)[0]
+        for part in np.array_split(k, max(len(k) // 400, 1)):
+            far[part] = np.sqrt(((piece.p[part][:, None] - bare[None]) ** 2).sum(2).min(1))
+        got = (far[piece.f] > GOES_ON).all(1)
+        print("SUIT covered", int(got.sum()), "of", len(got), flush=True)
+        return got
+
+    def told_wear(self, wear):
+        """So told that somebody who goes out in it has on as much as is painted: the shader lets nothing be seen of what is little, and all of what is much."""
+        w = np.clip(wear, 0, 1) * 0.72
+        x = 0.5 - np.sin(np.arcsin(1 - 2 * w) / 3)
+        return np.where(w < 0.02, BEGINS * np.sqrt(w / 0.02), BEGINS + SOFT * x)
+
+    def measures(self, forms):
+        """Besides what a coat tells: how far the knit stands before the lips, in millimetres, for the breath that comes through it, and how much of the hair stands out under a cap that lies loosely."""
+        told = super().measures(forms) | {"hair": 0.65}
+        if self.shut:
+            z = (self.J["eye_l"][2] + self.J["eye_r"][2]) / 2 - 0.068
+            front = lambda p: p[(np.abs(p[:, 0]) < 0.012) & (np.abs(p[:, 2] - z) < 0.008), 1].min()
+            told["mouthOver"] = round(1000 * float(front(self.P.head["p"]) - front(next(q for q in self.pieces if q.name == "gaiter").p)), 1)
+        return told
 
     def add(self, piece):
         if piece.name in LEFT_OUT:
