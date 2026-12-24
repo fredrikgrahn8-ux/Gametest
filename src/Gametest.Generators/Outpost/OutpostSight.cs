@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Gametest.Generators;
 
 /// <summary>
-/// How far one sees from a place at the outpost before a house or a roof is in the way: for the camera, which is to be on the player's side of it. It is worked out once from the houses' plainest form, and asked for the few metres
+/// How far one sees from a place at the outpost, or at the silo, before a house or a roof is in the way: for the camera, which is to be on the player's side of it. It is worked out once from the houses' plainest form, and asked for the few metres
 /// between a player and the camera.
 /// </summary>
 public sealed class OutpostSight

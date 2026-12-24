@@ -29,6 +29,9 @@ internal sealed partial class LandView : Node3D
     // Half the side of the rules' small world.
     private const float HalfWorldMetres = 2_000;
 
+    // So often a window that is not in front asks what the other has kept.
+    private const double AskedEverySeconds = 1;
+
     private readonly CancellationTokenSource closed = new();
     private GroundView ground = null!;
     private Camera3D camera = null!;
@@ -60,6 +63,7 @@ internal sealed partial class LandView : Node3D
     private bool prepares;
     private LookChoice? choice;
     private bool wasInFront = true;
+    private double sinceAsked;
 
     /// <summary>For Godot, which wants every node to have a constructor without parameters.</summary>
     public LandView()
@@ -135,7 +139,7 @@ internal sealed partial class LandView : Node3D
         closed.Dispose();
     }
 
-    /// <summary>F4 goes round among the looks, in this window alone.</summary>
+    /// <summary>F4 goes round among the looks; a window behind goes by it too, unless its own player has chosen.</summary>
     public override void _UnhandledKeyInput(InputEvent @event)
     {
         if (@event is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F4 })
@@ -146,7 +150,7 @@ internal sealed partial class LandView : Node3D
         }
     }
 
-    /// <summary>One picture more of a match, in a window that is in front or not. What the other window has chosen is taken when this one comes to the front.</summary>
+    /// <summary>One picture more of a match, in a window that is in front or not. What the other window has chosen is taken when this one comes to the front, and within a second while it is not: both draw on the same card.</summary>
     /// <returns>Whether the pictures have come so slowly that the game has gone over to a plainer look with this one.</returns>
     public bool Drawn(double took, bool isInFront)
     {
@@ -155,9 +159,15 @@ internal sealed partial class LandView : Node3D
             return false;
         }
 
-        if (isInFront && !wasInFront && choice.TakeKept(LookSettings.Load()))
+        sinceAsked += took;
+        if (isInFront ? !wasInFront : sinceAsked >= AskedEverySeconds)
         {
-            Show(choice.Look);
+            sinceAsked = 0;
+            if (choice.TakeKept(LookSettings.Load()))
+            {
+                GD.Print("match: the look is the other window's");
+                Show(choice.Look);
+            }
         }
 
         wasInFront = isInFront;
@@ -222,8 +232,8 @@ internal sealed partial class LandView : Node3D
         light?.Hurry();
     }
 
-    /// <summary>How much of the way from a player's head to the camera is free, 0 to 1: a house or a roof that is seen would hide the player from it.</summary>
-    public float Free(Vector3 head, Vector3 behind) => IsShown ? outpost?.Free(head, behind) ?? 1 : 1;
+    /// <summary>How much of the way from a player's head to the camera is free, 0 to 1: a house, a roof or the silo that is seen would hide the player from it.</summary>
+    public float Free(Vector3 head, Vector3 behind) => IsShown ? Math.Min(outpost?.Free(head, behind) ?? 1, things?.Free(head, behind) ?? 1) : 1;
 
     /// <summary>What is under a foot at a drawn place, as it is seen there; null while the old look is what is seen, which knows no more than the rules.</summary>
     public LandTread? TreadAt(Vector3 at) => IsShown && light is not null ? work!.Feet.At(at.X, at.Z, light.Weather.Wet) : null;

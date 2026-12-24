@@ -117,6 +117,17 @@ public class LookChoiceTests
         Assert.Equal(LandLook.Rich, chosen.Look);
     }
 
+    [Fact]
+    public void AWindowGoesOnFollowingThePlayerOfTheOtherOne()
+    {
+        var follows = new LookChoice([], new(LandLook.Rich, LookBy.Hand));
+
+        Assert.True(follows.TakeKept(new(LandLook.Middle, LookBy.Hand)));
+        Assert.True(follows.TakeKept(new(LandLook.Cheap, LookBy.Hand)));
+        follows.Press();
+        Assert.False(follows.TakeKept(new(LandLook.Middle, LookBy.Hand)));
+    }
+
     // How long a minute's pictures, each as slow, go on before the game goes over; -1 when it does not.
     private static double SecondsUntilPlainer(LookChoice choice, double took)
     {

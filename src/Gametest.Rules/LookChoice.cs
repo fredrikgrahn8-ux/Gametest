@@ -38,6 +38,8 @@ public sealed class LookChoice
     /// <summary>One picture counts for no more than this, so that a single halt does not decide.</summary>
     public const double LongestSeconds = 0.25;
 
+    // Chosen in this window; what is kept may have been chosen by hand in the other.
+    private bool isOwn;
     private double settled;
     private double seconds;
     private double counted;
@@ -49,6 +51,7 @@ public sealed class LookChoice
     public LookChoice(IReadOnlyList<string> args, LookKept? kept)
     {
         (Look, By) = (LandLooks.Asked(args), LandLooks.IsAsked(args) ? LookBy.Hand : LookBy.Nobody);
+        isOwn = By == LookBy.Hand;
         TakeKept(kept);
     }
 
@@ -66,7 +69,7 @@ public sealed class LookChoice
     /// <returns>Whether the look is another now.</returns>
     public bool TakeKept(LookKept? kept)
     {
-        if (By == LookBy.Hand || kept is not { By: not LookBy.Nobody, Look: not LandLook.Old } one)
+        if (isOwn || kept is not { By: not LookBy.Nobody, Look: not LandLook.Old } one)
         {
             return false;
         }
@@ -80,6 +83,7 @@ public sealed class LookChoice
     /// <returns>The look now.</returns>
     public LandLook Press()
     {
+        isOwn = true;
         (Look, By) = (By == LookBy.Itself ? LandLook.Rich : LandLooks.Next(Look), LookBy.Hand);
         return Look;
     }

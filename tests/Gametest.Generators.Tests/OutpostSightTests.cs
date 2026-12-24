@@ -37,6 +37,19 @@ public class OutpostSightTests
     }
 
     [Fact]
+    public void TheSiloIsInTheWayOfACameraOnItsOtherSide()
+    {
+        var silo = OutpostSight.Of(SiloForm.Build(SiloState.Closed).Select(p => p.Mesh));
+
+        foreach (var away in new[] { Vector3.UnitX, -Vector3.UnitX, Vector3.UnitZ, -Vector3.UnitZ })
+        {
+            var head = (away * 2.2f) + (Vector3.UnitY * 1.5f);
+            Assert.True(silo.Free(head, head - (away * 4) + (Vector3.UnitY * 2)) < 0.6f);
+            Assert.Equal(1f, silo.Free(head, head + (away * 4) + (Vector3.UnitY * 2)), 3);
+        }
+    }
+
+    [Fact]
     public void InTheOpenYardNothingIsInTheWay()
     {
         var head = new Vector3(4, (float)OutpostSlope.Height(4, 2) + 1.5f, 2);

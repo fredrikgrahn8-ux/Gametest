@@ -40,7 +40,7 @@ internal sealed class LandThings : IDisposable
     private readonly Dictionary<MeshInstance3D, (CrateRecipe Recipe, int Id, Node3D Node)> dressed = [];
     private readonly Dictionary<MeshInstance3D, OmniLight3D> lamps = [];
     private ThingSurfaces? buoy;
-    private (SiloState State, Node3D Node, ThingSurfaces Surfaces)? shown;
+    private (SiloState State, Node3D Node, ThingSurfaces Surfaces, OutpostSight Sight)? shown;
     private SiloState? asked;
     private CancellationTokenSource? wanted;
     private float wet;
@@ -82,6 +82,18 @@ internal sealed class LandThings : IDisposable
             asked = state;
             _ = MakeSilo(state);
         }
+    }
+
+    /// <summary>How much of the way between two drawn places is free of the silo, 0 to 1; all of it while the match's own box is what is seen.</summary>
+    public float Free(Vector3 from, Vector3 to)
+    {
+        if (shown is not { } there)
+        {
+            return 1;
+        }
+
+        var (one, other) = (there.Node.ToLocal(from), there.Node.ToLocal(to));
+        return there.Sight.Free(new(one.X, one.Y, one.Z), new(other.X, other.Y, other.Z));
     }
 
     /// <summary>The weather and the hour: how wet all of it is, and how far into the night it is.</summary>
@@ -278,14 +290,20 @@ internal sealed class LandThings : IDisposable
         var given = wanted.Token;
         try
         {
-            var surfaces = await Working(() => new ThingForm(SiloForm.Build(state), SiloForm.WearPlaces(state), SiloForm.Scorched(state), given));
+            OutpostSight? sight = null;
+            var surfaces = await Working(() =>
+            {
+                var parts = SiloForm.Build(state);
+                sight = OutpostSight.Of(parts.Select(p => p.Mesh));
+                return new ThingForm(parts, SiloForm.WearPlaces(state), SiloForm.Scorched(state), given);
+            });
             if (given.IsCancellationRequested)
             {
                 surfaces?.Dispose();
                 return;
             }
 
-            if (surfaces is null)
+            if (surfaces is null || sight is null)
             {
                 // The form of another state would tell what is not so. The box does not, and the next state is tried again.
                 TakeSilo();
@@ -301,7 +319,7 @@ internal sealed class LandThings : IDisposable
 
             TakeSilo();
             stead.AddChild(form);
-            shown = (state, form, surfaces);
+            shown = (state, form, surfaces, sight);
             silo.Box.Layers = Hidden;
             debris.Visible = state.IsCut;
         }
