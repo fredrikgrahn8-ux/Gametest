@@ -288,7 +288,7 @@ public class GuiEveningTests
         Assert.Empty(Shown(At(1_000 + HeardSounds.ShotShowsMs)));
 
         // The alarm of the silo that one stands at has its own words, and beside the old screen it is heard too.
-        Assert.Equal(GuiWords.AlarmSounds, Shown(At(0) with { Job = new JobNow(1, 0, false, 0, Alarm: true) })[0].Title);
+        Assert.Equal(GuiWords.AlarmSounds, Shown(At(0) with { ShotHeard = null, Job = new JobNow(1, 0, false, 0, Alarm: true) })[0].Title);
         Assert.NotNull(GuiMatch.WithoutOldLines(GuiMatch.StateOf(At(0))).Heard);
     }
 

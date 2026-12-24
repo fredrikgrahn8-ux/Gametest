@@ -22,6 +22,18 @@ public static partial class GuiNow
     // The most facts under a title.
     private const int FactsAtMost = 2;
 
+    // What counts and is to be told of. One that a comrade has left stands still for as long as nobody touches it: who can
+    // neither answer nor take it over has their own work told instead.
+    private static Countdown? CountdownOf(GuiState state) =>
+        state.Countdown is { Kind: DisturbanceKind.LockCountdown or DisturbanceKind.CasingBinds } known && !IsNoneOfTheirs(state, known) ? known : null;
+
+    private static bool IsNoneOfTheirs(GuiState state, Countdown countdown)
+    {
+        var tool = ToolAbilities.ToolOf(DisturbanceText.Answer(countdown.Kind, Silo.Numbers));
+        return MayWork(state.Silo) && RunOf(state, countdown) == CountdownRun.Left && !CanTakeOver(state.Silo)
+            && (WhereIs(state, tool) == ToolWhere.NotPacked || (WhereIs(state, tool) == ToolWhere.Packed && !CanTakeOut(state, tool)));
+    }
+
     private static Draft OfCountdown(GuiState state, Countdown countdown)
     {
         var answer = DisturbanceText.Answer(countdown.Kind, Silo.Numbers);
@@ -137,7 +149,7 @@ public static partial class GuiNow
     {
         CountdownRun.OtherWorks => AtMost(GuiWords.ComradesStep(countdown.Kind), cause, way),
         CountdownRun.Left when !CanTakeOver(state.Silo) => AtMost(GuiWords.ComradesStep(countdown.Kind), cause),
-        CountdownRun.Left => AtMost(takesOver ? GuiWords.StartsOver : cause, GuiWords.NobodyIsAtIt),
+        CountdownRun.Left => AtMost(takesOver ? GuiWords.StartsOver : cause, state.Silo?.Party is { InReach: true } ? GuiWords.ComradeLetGo : GuiWords.NobodyIsAtIt),
         CountdownRun.Waits => AtMost(GuiWords.Paused, cause, way),
         _ => AtMost(cause, way),
     };

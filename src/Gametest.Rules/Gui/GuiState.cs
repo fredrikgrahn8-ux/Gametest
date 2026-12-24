@@ -203,7 +203,11 @@ public sealed record SiloHere(int StepsDone, WorkWay Way, int Ore)
 /// <param name="DoneSteps">The steps done, a bit for each.</param>
 /// <param name="ComradesSteps">The steps a comrade holds, a bit for each.</param>
 /// <param name="Near">Whether a comrade stands at the silo, busy or not.</param>
-public sealed record Party(int DoneSteps, int ComradesSteps, bool Near);
+public sealed record Party(int DoneSteps, int ComradesSteps, bool Near)
+{
+    /// <summary>Whether another player stands within reach of the silo, with a hand on it or not.</summary>
+    public bool InReach { get; init; }
+}
 
 /// <summary>A comrade within reach whose step can need what the player has packed.</summary>
 /// <param name="Place">The comrade's place, as in "Player 2".</param>

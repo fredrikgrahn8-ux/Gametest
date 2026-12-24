@@ -204,7 +204,8 @@ public static partial class GuiNow
         lines[0] = atOnce ? lines[0] with { Why = why, Learns = why } : lines[0];
         if (screen.More && KDoes(state, silo))
         {
-            lines.Add(Line(silo.ByItself ? GuiWords.StopByItself : GuiWords.AllByItself) with { Key = "K" });
+            string[] price = silo is { ByItself: false, BegunByOther: true } ? [GuiWords.StartsOver] : [];
+            lines.Add(Line(silo.ByItself ? GuiWords.StopByItself : GuiWords.AllByItself, price) with { Key = "K" });
         }
 
         return lines;

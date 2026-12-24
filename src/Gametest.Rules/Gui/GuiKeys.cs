@@ -103,16 +103,17 @@ public readonly record struct NumbersPressed(int Slot, bool Fires, bool TakesOut
 /// <summary>The keys 1, 2 and 3 in the match. Not thread-safe.</summary>
 public sealed class NumberKeys
 {
-    private long countedAtMs = long.MinValue / 2;
-
-    /// <summary>How long after a countdown no shot is fired, in milliseconds: 1 was the key that stopped it.</summary>
+    /// <summary>How long after a press that went to a countdown no shot is fired, in milliseconds: a second press in a hurry is no shot.</summary>
     public const long AfterCountdownMs = 1_000;
+
+    /// <summary>When 1 or 2 was last pressed for a countdown.</summary>
+    public long SpentAtMs { get; private set; } = long.MinValue / 2;
 
     /// <summary>
     /// With the old screen, as before: 2 and 3 are the tool's two abilities and 1 fires. With the quiet one 1 and 2 are
     /// the two abilities, as it shows them, and 3 is the second always. 1 fires instead while the screen shows someone
-    /// marked and nothing counts, and never otherwise: nor just after a countdown, when it is a second press on the key
-    /// that stopped it. While something counts, 1 takes the tool out when the screen says so, and 2 is as 1, since it was the key for it.
+    /// marked, and never otherwise. It belongs to a countdown only where that names it: then it answers, or takes the tool out when the
+    /// screen says so, and 2 is as 1, since it was the key for it. Just after such a press it fires at no one.
     /// </summary>
     /// <param name="one">Whether 1 was pressed.</param>
     /// <param name="two">Whether 2 was pressed.</param>
@@ -127,15 +128,15 @@ public sealed class NumberKeys
             return new(tool ? Slots(two, three) : 0, one);
         }
 
-        var counts = items.Any(i => i.Kind == GuiKind.Countdown);
-        countedAtMs = counts ? nowMs : countedAtMs;
+        var counts = items.Any(GuiNow.IsAnsweredWithOne);
+        SpentAtMs = counts && (one || two) ? nowMs : SpentAtMs;
         if (GuiNow.OneDoes(items) == GuiDo.TakeOut && (one || two))
         {
             return new(0, false, true);
         }
 
         var marked = items.Any(i => i.Kind == GuiKind.Target);
-        return new(tool ? Slots((one && (counts || !marked)) || (two && counts), two || three) : 0, one && marked && nowMs - countedAtMs >= AfterCountdownMs);
+        return new(tool ? Slots((one && (counts || !marked)) || (two && counts), two || three) : 0, one && marked && !counts && nowMs - SpentAtMs >= AfterCountdownMs);
     }
 
     private static int Slots(bool first, bool second) => first ? 1 : second ? 2 : 0;

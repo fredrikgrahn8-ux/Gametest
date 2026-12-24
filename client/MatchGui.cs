@@ -373,6 +373,7 @@ public partial class Match
             Hands = (HandsHold)o.Hands,
         })],
         Buoys = lastYou?.Sensors,
+        OneSpentAtMs = numberKeys.SpentAtMs,
         AlarmHeard = heardSounds.AlarmNow((long)now),
         ShotHeard = heardSounds.ShotNow((long)now),
         TargetId = markHeld.Holds((long)now) && markHeld.Target is { } target && OnScreen(target.PlayerId) ? target.PlayerId : 0,

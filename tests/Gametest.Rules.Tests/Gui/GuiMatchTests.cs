@@ -109,7 +109,9 @@ public class GuiMatchTests
         two.Run(30);
         var left = two.Doing(2);
         Assert.Equal(("Cut jammed", "E", "Take over", GuiDo.TakeOver), (left.Title, left.Key, left.Action, left.Does));
-        Assert.Equal(["starts over", "nobody is at it"], left.Facts);
+        // N7: the comrade who let go stands beside it still, and E is told without being asked for.
+        Assert.Equal(["starts over", "your comrade let go"], left.Facts);
+        Assert.False(left.Now);
         Assert.Equal((false, "let go, then hold"), (two.SiloOf(2).Working, left.KeySays));
         two.Key(2, false);
         two.Run(5);

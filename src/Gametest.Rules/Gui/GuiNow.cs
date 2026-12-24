@@ -25,13 +25,17 @@ public static partial class GuiNow
     // The key that does what the card or the bag offers.
     private const string DoKey = "E";
 
+    // The first ability, which answers what counts, and fires at whoever is marked.
+    private const string OneKey = "1";
+
     /// <summary>
     /// The items, the most important first. When more is true than there is room for, the last wait: a countdown, the
-    /// card, what the game says for a moment and that another window has the keys, the target, a suit that is nearly spent,
-    /// a notice, the job's steps, the row of abilities and the suit. The target always has room, since 1 fires at whoever
+    /// card, what the game says for a moment and that another window has the keys, the target, who aims, a suit that is nearly
+    /// spent, a notice, the job's steps, the row of abilities and the suit. The target always has room, since 1 fires at whoever
     /// is marked. The row rests as dots, which are not counted. An open bag takes the place of all but a countdown, a word
     /// and a notice. While a countdown is shown, only it and the line that says where the keys are give a reason, the row
-    /// rests, and who does which step waits.
+    /// rests unless 1 is for the target, and who does which step waits. A countdown that a comrade has left, and that the
+    /// player can do nothing about, gives way to the player's own work.
     /// Alt unfolds the row beside all of this, with every reason: it has its own limit, in how much it covers.
     /// </summary>
     /// <param name="state">What the client knows.</param>
@@ -42,7 +46,7 @@ public static partial class GuiNow
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(learned);
-        var countdown = state.Countdown is { Kind: DisturbanceKind.LockCountdown or DisturbanceKind.CasingBinds } known ? known : null;
+        var countdown = CountdownOf(state);
         var screen = new Screen(learned, more, countdown is not null);
         var suit = state.BagOpen ? [] : OfSuit(state, more).ToList();
         var suitIsUrgent = state.Suit is { } worn && (worn.Suit < LowSuit || worn.Body != BodyState.Healthy);
@@ -50,8 +54,9 @@ public static partial class GuiNow
         screen.Tell(OfWord(state));
         screen.Tell(OfKeysElsewhere(state));
         screen.Tell(OfTarget(state));
+        screen.Tell(OfDanger(state), state.AimedAt is not null);
         screen.Tell(suit, suitIsUrgent);
-        screen.Tell(OfDanger(state));
+        screen.Tell(OfDanger(state), state.AimedAt is null);
         screen.Add(OfSteps(state, screen));
         screen.Add(OfGoal(state, screen));
         screen.AddAbilities(state);
@@ -141,11 +146,34 @@ public static partial class GuiNow
         }
 
         var now = shown.FindIndex(i => i is { Kind: GuiKind.Countdown or GuiKind.Card, Key.Length: > 0 } or { Kind: GuiKind.Bag, Key: DoKey });
+        now = now >= 0 && IsNotToBePressed(shown[now], state) ? -1 : now;
         now = now < 0 && state.Target is not null ? shown.FindIndex(i => i.Ready) : now;
         if (now >= 0)
         {
             shown[now] = shown[now] with { Now = true };
         }
+    }
+
+    // A step whose hand stands beside it and only let go, perhaps for a tool: the key is told, and not asked for. And in the
+    // bag a key that is spent.
+    private static bool IsNotToBePressed(GuiItem item, GuiState state) => item.Kind == GuiKind.Bag
+        ? MustLetGo(state, item.Does)
+        : item.Key == DoKey && item.Does == GuiDo.TakeOver && state.Silo?.Party is { InReach: true };
+
+    /// <summary>Whether an item is a countdown that 1 is the way out of.</summary>
+    /// <param name="item">The item.</param>
+    public static bool IsAnsweredWithOne(GuiItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return item is { Kind: GuiKind.Countdown, Key: OneKey };
+    }
+
+    /// <summary>Whether something counts that 1 is the way out of: then 1 is no shot.</summary>
+    /// <param name="state">What the client knows.</param>
+    public static bool OneAnswers(GuiState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return CountdownOf(state) is { } counts && IsAnsweredWithOne(OfCountdown(state, counts).Item);
     }
 
     /// <summary>
@@ -400,7 +428,7 @@ public static partial class GuiNow
                 return;
             }
 
-            var wanted = !waits && (state.InHandChanged || state.Target is not null);
+            var wanted = (!waits && state.InHandChanged) || (state.Target is not null && !Shown.Any(IsAnsweredWithOne));
             Shown.AddRange(more || (wanted && Things(Shown) < ThingsAtMost)
                 ? OfRow(state.InHand, learned, more)
                 : [Told(new(OfDots(state.InHand)), learned, more, waits || Shown.Any(i => i.Why is not null))]);

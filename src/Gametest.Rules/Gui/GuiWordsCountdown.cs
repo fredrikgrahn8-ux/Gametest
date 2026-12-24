@@ -17,6 +17,9 @@ public static partial class GuiWords
     /// <summary>Whoever began the step does not work it now.</summary>
     public const string NobodyIsAtIt = "nobody is at it";
 
+    /// <summary>The same with the comrade beside it, who may only be changing tools.</summary>
+    public const string ComradeLetGo = "your comrade let go";
+
     /// <summary>The bag is open, and the wheel chooses in it: B comes first, once it is known.</summary>
     public const string CloseBag = "Close the backpack";
 
