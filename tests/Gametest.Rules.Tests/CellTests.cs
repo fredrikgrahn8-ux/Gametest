@@ -61,6 +61,21 @@ public class CellTests
         Assert.Equal(DayClock.NoonMs, Assert.Single(cell.Tick(1)).Message.DayMs);
     }
 
+    // A clock that waits stands still in the window too, until it is let go.
+    [Fact]
+    public void ADayThatWaitsIsToldAsStandingUntilItIsLetGo()
+    {
+        var clock = new WorldClock(OriginUnixMs: 0, StartAtMs: DayClock.NoonMs, Fixed: false, Waits: true);
+        var cell = new Cell();
+        cell.SetDay(clock, 5_000);
+        var waiting = cell.Join(1, West, "abc");
+        cell.SetDay(clock.LetGo(9_000), 9_000);
+        var going = cell.Join(2, East, "abc");
+
+        Assert.Equal((DayClock.NoonMs, true), (waiting.DayMs, waiting.DayFixed));
+        Assert.Equal((DayClock.NoonMs, false), (going.DayMs, going.DayFixed));
+    }
+
     [Fact]
     public void ACellWhoseDayWasNeverSetSaysMidnightAndRunning()
     {

@@ -18,7 +18,9 @@ public sealed partial class Cell
             return null;
         }
 
-        var with = member.Carried.Concat(pending.Where(p => p.Value.Gains && p.Value.Receiver == playerId).Select(p => p.Key)).Distinct();
+        // What it has just given away counts no more, though the ledger has not answered yet.
+        var stays = member.Carried.Where(id => !(pending.TryGetValue(id, out var on) && on.Gives && on.Actor == playerId));
+        var with = stays.Concat(pending.Where(p => p.Value.Gains && p.Value.Receiver == playerId).Select(p => p.Key)).Distinct();
         if (InTown(member.State))
         {
             return with.Count(id => !IsMoney(id)) >= Locker.MostAlong ? ThingRefusal.EnoughAlong : null;
