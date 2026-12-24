@@ -41,6 +41,7 @@ internal sealed partial class LandView : Node3D
     private LandPlants? plants;
     private LandAir? air;
     private LandThings? things;
+    private LandWreckage? wreckage;
     private Func<HighlandField, IReadOnlyList<LandPlace>>? built;
     private readonly LandClothes clothes = new();
     private SiloState silo = SiloState.Closed;
@@ -96,11 +97,12 @@ internal sealed partial class LandView : Node3D
         closed.Cancel();
         things?.Dispose();
         air?.Dispose();
+        wreckage?.Dispose();
         plants?.Dispose();
         surface?.Dispose();
         light?.Dispose();
         maps?.Dispose();
-        (things, air, plants, surface, light, maps) = (null, null, null, null, null, null);
+        (things, air, wreckage, plants, surface, light, maps) = (null, null, null, null, null, null, null);
         read = [];
         prints?.Dispose();
         closed.Dispose();
@@ -251,6 +253,8 @@ internal sealed partial class LandView : Node3D
 
             light = new LandLight(this, world, sun, camera, maps);
             surface = new LandSurface(this, ground, work, maps);
+            wreckage = new LandWreckage(this, work.Wrecks);
+            wreckage.Show(false);
             GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: the highland was worked out in {clock.Elapsed.TotalSeconds:0.0} s"));
             Renew();
         }
@@ -322,6 +326,7 @@ internal sealed partial class LandView : Node3D
         IsShown = Look != LandLook.Old;
         plants?.Show(IsShown);
         surface.Show(IsShown);
+        wreckage!.Show(IsShown);
         light.Show(IsShown ? LandQuality.Of(Look) : null);
         if (lying.Traces is not null)
         {

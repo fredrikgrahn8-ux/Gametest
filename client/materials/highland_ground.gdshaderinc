@@ -299,6 +299,15 @@ void fragment() {
 		float slag = ramp(0.62, 0.74, textureGrad(colours, vec3(at.zx * 1.55, 3.0), right.zx * 1.55, down.zx * 1.55).a + 0.25 * mark.g - 0.12) * ramp(0.1, 0.3, mark.g);
 		ALBEDO = mix(ALBEDO, mix(vec3(0.014, 0.0125, 0.011), vec3(0.05, 0.047, 0.046), slag), max(0.92 * black, slag));
 	}
+#ifdef LAND
+	// Crawlers have gone here for years: across each track lie the bars of their belts, pressed in, and half washed away again.
+	if (from_here < 26.0 && beyond > 0.0) {
+		float belt = way_worn(at.xz, 0.02) * ramp(0.02, 0.35, mark.r) * ramp(-0.2, 0.12, lump.y + 0.6 * fine.x) * (1.0 - ramp(10.0, 26.0, from_here));
+		float turns = at.x * 19.6 + 0.8 * fine.y;
+		ALBEDO *= 1.0 - 0.3 * belt * smoothstep(-0.2, 0.5, sin(turns));
+		pressed.x += 0.42 * belt * cos(turns);
+	}
+#endif
 	vec2 turned = (form.rg * 2.0 - 1.0) * bumps;
 	vec3 leans = facing + vec3(turned.x, 0.0, -turned.y) + pressed;
 	NORMAL = normalize((VIEW_MATRIX * vec4(leans, 0.0)).xyz);

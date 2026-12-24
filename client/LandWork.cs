@@ -17,8 +17,9 @@ namespace Gametest.Client;
 /// <param name="Soot">The soot over its holes, as the bytes of a texture.</param>
 /// <param name="Place">What has happened round what else is built on the ground, and its middle: of the first such place, for the shader has room for one.</param>
 /// <param name="Scars">Craters, glass, beds and veins, as the bytes of a texture.</param>
+/// <param name="Wrecks">What people have left on it.</param>
 internal sealed record LandWork(
-    LandGround Ground, byte[] Slopes, HighlandShade Hills, LandBeyond Beyond, LandStead Stead, byte[] Marks, byte[] Traces, LandGrowth Growth, Mesh Banks, (Mesh Mesh, byte[] Colours) Debris, byte[] Soot, ((double X, double Z) Middle, byte[] Marks)? Place, byte[] Scars)
+    LandGround Ground, byte[] Slopes, HighlandShade Hills, LandBeyond Beyond, LandStead Stead, byte[] Marks, byte[] Traces, LandGrowth Growth, Mesh Banks, (Mesh Mesh, byte[] Colours) Debris, byte[] Soot, ((double X, double Z) Middle, byte[] Marks)? Place, byte[] Scars, IReadOnlyList<LandWreck> Wrecks)
 {
     /// <summary>The seed of all that is ours; the ground itself has the rules' own.</summary>
     public const int Seed = HighlandGround.TrialSeed;
@@ -46,6 +47,6 @@ internal sealed record LandWork(
         var cover = new HighlandCover(ground, chance, happened, knollsRise: true);
         return new LandWork(
             ground, ground.Slopes(), ground.Hills(), beyond, stead, marks.Result.Bytes(), traces.Result, new LandGrowth(ground, cover, chance, Seed, places, scars),
-            HighlandBanks.Build(stead, chance, HighlandYard.Match), HighlandDebris.Build(stead, Seed, HighlandYard.Match), soot.Result, placeMarks.Result is { } bytes ? (placed!.Middle, bytes) : null, scarred.Result);
+            HighlandBanks.Build(stead, chance, HighlandYard.Match), HighlandDebris.Build(stead, Seed, HighlandYard.Match), soot.Result, placeMarks.Result is { } bytes ? (placed!.Middle, bytes) : null, scarred.Result, [.. LandWrecks.Far(beyond.Height), .. LandWrecks.Near(ground, scars, places)]);
     }
 }
