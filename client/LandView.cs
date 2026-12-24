@@ -40,6 +40,7 @@ internal sealed partial class LandView : Node3D
     private LandSurface? surface;
     private LandPlants? plants;
     private LandAir? air;
+    private LandFeet? feet;
     private LandThings? things;
     private LandWreckage? wreckage;
     private Func<HighlandField, IReadOnlyList<LandPlace>>? built;
@@ -95,6 +96,7 @@ internal sealed partial class LandView : Node3D
     public override void _ExitTree()
     {
         closed.Cancel();
+        feet?.Dispose();
         things?.Dispose();
         air?.Dispose();
         wreckage?.Dispose();
@@ -102,7 +104,7 @@ internal sealed partial class LandView : Node3D
         surface?.Dispose();
         light?.Dispose();
         maps?.Dispose();
-        (things, air, wreckage, plants, surface, light, maps) = (null, null, null, null, null, null, null);
+        (feet, things, air, wreckage, plants, surface, light, maps) = (null, null, null, null, null, null, null, null);
         read = [];
         prints?.Dispose();
         closed.Dispose();
@@ -211,6 +213,7 @@ internal sealed partial class LandView : Node3D
         things!.Follow();
         air!.Follow(camera.GlobalPosition, pixel, light.IsStill ? 0 : delta);
         clothes.Dress(people);
+        feet!.Follow(people, 1 - light.Weather.Shade);
     }
 
     private async Task Prepare()
@@ -339,6 +342,7 @@ internal sealed partial class LandView : Node3D
         if (!IsShown)
         {
             clothes.Undress();
+            feet?.Hide();
             things?.Dispose();
             things = null;
         }
@@ -350,6 +354,7 @@ internal sealed partial class LandView : Node3D
                 things.ShowSilo(silo);
             }
 
+            feet ??= new LandFeet(this);
             light.Light(dayMs, weather, 0);
         }
     }
