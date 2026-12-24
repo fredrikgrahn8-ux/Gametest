@@ -2251,7 +2251,7 @@ public sealed partial class Cell
             return UpdateResult.Ignored;
         }
 
-        var verdict = hasBridge ? Judge(bridge.State, bridge.LastTurn, message, bridge.Credit, 0) : Stands(message.State);
+        var verdict = hasBridge ? Judge(bridge.State, bridge.LastTurn, message, bridge.Credit, 0, wentRound: true) : Stands(message.State);
         if (verdict is { } refused)
         {
             refusal = hasBridge
@@ -2362,8 +2362,9 @@ public sealed partial class Cell
     // last place is a duplicate, or a turn of heading only, and is taken. Without a ground every state is taken. A step
     // from a last good state with a turn is credited with no more client turns than the credit holds, and a taken one
     // spends them; the first step from a place, with no turn, is credited the most a step may take and spends none. The
-    // top speed is the run, slowed by what the mover carries (a released bridge carries nothing).
-    private StepVerdict? Judge(State from, uint? fromTurn, PlayerState message, TurnCredit credit, int carriedG)
+    // top speed is the run, slowed by what the mover carries (a released bridge carries nothing). One who may have gone round
+    // what is solid, while no server heard it, is asked only where it ends (EndsInSolid).
+    private StepVerdict? Judge(State from, uint? fromTurn, PlayerState message, TurnCredit credit, int carriedG, bool wentRound = false)
     {
         if (ground is null)
         {
@@ -2381,7 +2382,8 @@ public sealed partial class Cell
             credited,
             Protocol.Protocol.ClientTurnsPerSecond,
             CarriedLoad.SpeedCmPerSecond(FootSpeeds.RunCmPerSecond, carriedG),
-            Solids.Obstacles);
+            wentRound ? [] : Solids.Obstacles);
+        verdict = wentRound && verdict == StepVerdict.Taken && EndsInSolid(from, message.State) ? StepVerdict.Blocked : verdict;
         if (verdict == StepVerdict.Stale && message.State.XCm == from.XCm && message.State.ZCm == from.ZCm)
         {
             return null;

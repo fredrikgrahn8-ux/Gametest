@@ -7,24 +7,29 @@ namespace Gametest.Rules.Solids;
 /// <summary>
 /// All that is solid in a world: the silo and the outpost's walls (<see cref="OutpostPlan"/>), when it has them. The server judges
 /// steps, sight and shots by it, and the client its own body's way (<see cref="SolidGuard"/>), both by what the welcome says
-/// the world has.
+/// the world has. What is narrower than a body (<see cref="HidesCm"/>), such as a post, stops steps alone: a body shows on both
+/// sides of it, so it hides no one and stops no shot.
 /// </summary>
 public sealed class SolidWorld
 {
-    private static readonly SolidWorld Empty = new([]);
+    /// <summary>What is at least this wide in x or z hides what is behind it: as wide as a body, in centimetres.</summary>
+    public const int HidesCm = 2 * (int)SolidGuard.BodyRadiusCm;
+
+    private static readonly SolidWorld Empty = new();
 
     private static readonly SolidWorld WithSilo = new([new Solid(Silo.Solid, Silo.HeightCm)]);
 
     private static readonly SolidWorld WithOutpost = new([.. OutpostSolids.All]);
 
-    private static readonly SolidWorld WithBoth = new([.. WithSilo.solids, .. WithOutpost.solids]);
+    private static readonly SolidWorld WithBoth = new([new Solid(Silo.Solid, Silo.HeightCm)], [.. OutpostSolids.All]);
 
-    private readonly Solid[] solids;
+    // What hides, by where it stands: a line that misses the box round them all misses each of them.
+    private readonly (Obstacle Round, Solid[] Hiding)[] stands;
 
-    private SolidWorld(Solid[] solids)
+    private SolidWorld(params Solid[][] places)
     {
-        this.solids = solids;
-        Obstacles = [.. solids.Select(s => s.On)];
+        Obstacles = [.. places.SelectMany(p => p).Select(s => s.On)];
+        stands = [.. places.Select(p => p.Where(Hides).ToArray()).Where(p => p.Length > 0).Select(p => (Round(p), p))];
     }
 
     /// <summary>The ground each of them takes.</summary>
@@ -49,9 +54,10 @@ public sealed class SolidWorld
     /// <param name="toZCm">The other's z, in centimetres.</param>
     public bool Between(Ground? ground, int fromXCm, int fromZCm, int toXCm, int toZCm)
     {
-        foreach (var solid in solids)
+        foreach (var (round, hiding) in stands)
         {
-            if (!Sightline.Passes(ground, fromXCm, fromZCm, toXCm, toZCm, solid.On, solid.HeightCm))
+            if (round.Crossed(fromXCm, fromZCm, toXCm, toZCm) is not null
+                && hiding.Any(s => !Sightline.Passes(ground, fromXCm, fromZCm, toXCm, toZCm, s.On, s.HeightCm)))
             {
                 return true;
             }
@@ -59,4 +65,9 @@ public sealed class SolidWorld
 
         return false;
     }
+
+    private static bool Hides(Solid solid) => solid.On.MaxXCm - solid.On.MinXCm >= HidesCm || solid.On.MaxZCm - solid.On.MinZCm >= HidesCm;
+
+    private static Obstacle Round(Solid[] solids) =>
+        new(solids.Min(s => s.On.MinXCm), solids.Min(s => s.On.MinZCm), solids.Max(s => s.On.MaxXCm), solids.Max(s => s.On.MaxZCm));
 }
