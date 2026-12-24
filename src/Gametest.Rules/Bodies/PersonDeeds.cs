@@ -43,6 +43,11 @@ public readonly record struct OwnKnown
 
     public InHand Hand { get; init; }
 
+    /// <summary>Whether the server has said that the player's lamp draws from a cell, and what is left in the cells that are carried, from 0 to 1 (<see cref="PersonDeeds.ChargeLeft"/>).</summary>
+    public bool IsLampLit { get; init; }
+
+    public double Charge { get; init; }
+
     /// <summary>Whether another is marked, and whether there is a lock on that one.</summary>
     public bool Marks { get; init; }
 
@@ -111,7 +116,20 @@ public static class PersonDeeds
             Aims = own.Marks && own.Locks && own.Speed < PersonBearing.CreepsBelow,
             Load = PersonBearing.Load(own.CarriedG),
             Hand = own.Hand,
+            IsLampLit = own.IsLampLit,
+            Charge = own.Charge,
         };
+    }
+
+    /// <summary>What is left in the cells that one carries, as a share of what they hold when full; 0 with none, or where nothing is told of their charge.</summary>
+    /// <param name="carried">What is carried.</param>
+    /// <param name="chargesWh">The charge of each in watt-hours, in the same order; may be null or short.</param>
+    public static double ChargeLeft(IReadOnlyList<CrateRecipe> carried, IReadOnlyList<int>? chargesWh)
+    {
+        ArgumentNullException.ThrowIfNull(carried);
+        var rooms = carried.Select(c => CellThings.CapacityWh(CellThings.KindOf(c))).ToList();
+        var left = rooms.Select((room, i) => chargesWh is not null && i < chargesWh.Count ? Math.Clamp(chargesWh[i], 0, room) : 0).Sum();
+        return left == 0 ? 0 : (double)left / rooms.Sum();
     }
 
     /// <summary>What the others do, in the same order.</summary>

@@ -46,8 +46,15 @@ public partial class BorderView : MeshInstance3D
         }
         """;
 
+    // The same line where it is a mark on wild ground: strong underfoot and gone some way off, so that it never lies as a white thread round the horizon.
+    private const string NearCode = """
+            ALBEDO = colour * light;
+            ALPHA = 0.7 * (1.0 - smoothstep(8.0, 30.0, length(VERTEX)));
+        """;
+
     private float over;
     private float light = 1;
+    private bool isNear;
 
     /// <summary>The line's colour; set before the first <see cref="Replace"/>.</summary>
     public Color Colour { get; init; } = new(1f, 0.15f, 0.75f);
@@ -64,6 +71,21 @@ public partial class BorderView : MeshInstance3D
     {
         light = share;
         Tell("light", light);
+    }
+
+    /// <summary>Whether the line is only seen near by: a mark on wild ground, and not a line drawn over the land.</summary>
+    internal void OnlyNear(bool near)
+    {
+        if (isNear == near)
+        {
+            return;
+        }
+
+        isNear = near;
+        if (Mesh is ImmediateMesh line && line.GetSurfaceCount() > 0)
+        {
+            ((ShaderMaterial)line.SurfaceGetMaterial(0)).Shader = Form();
+        }
     }
 
     /// <summary>
@@ -86,7 +108,7 @@ public partial class BorderView : MeshInstance3D
             return;
         }
 
-        var material = new ShaderMaterial { Shader = new Shader { Code = ShaderCode } };
+        var material = new ShaderMaterial { Shader = Form() };
         material.SetShaderParameter("colour", Colour);
         material.SetShaderParameter("over", over);
         material.SetShaderParameter("light", light);
@@ -117,6 +139,8 @@ public partial class BorderView : MeshInstance3D
         mesh.SurfaceEnd();
         Mesh = mesh;
     }
+
+    private Shader Form() => new() { Code = isNear ? ShaderCode.Replace("    ALBEDO = colour * light;", NearCode, StringComparison.Ordinal) : ShaderCode };
 
     private void Tell(string what, float value)
     {

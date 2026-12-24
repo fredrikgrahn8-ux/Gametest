@@ -50,11 +50,16 @@ internal sealed class PersonTools : IDisposable
     private StandardMaterial3D? steel;
     private StandardMaterial3D? burnt;
 
+    // One of each that nobody sees: the engine makes ready beside the frames what is there already, and then it is ready when it is taken up.
+    private readonly Node3D store = new() { Name = "ToolStore", Visible = false };
+
     /// <summary>Begins to work the forms out, beside the frames.</summary>
+    /// <param name="parent">A node that is there as long as this is.</param>
     /// <param name="sand">What the ground is drawn with; no tool has any on it.</param>
-    public PersonTools(Material sand)
+    public PersonTools(Node parent, Material sand)
     {
         this.sand = sand;
+        parent.AddChild(store);
         _ = Make(InHand.Torch, GearThings.CuttingTorch);
         _ = Make(InHand.Tool, GearThings.TestTool);
     }
@@ -128,6 +133,7 @@ internal sealed class PersonTools : IDisposable
     public void Dispose()
     {
         isGone = true;
+        store.Free();
         foreach (var form in forms.Values)
         {
             form.Dispose();
@@ -198,6 +204,13 @@ internal sealed class PersonTools : IDisposable
             {
                 forms[tool] = new ThingSurfaces(form, chance);
                 forms[tool].ShowWet(wet);
+                var one = new Node3D { Name = $"{tool}" };
+                store.AddChild(one);
+                Show(one, tool);
+                if (tool == InHand.Torch)
+                {
+                    ShowTube(one, 1);
+                }
             }
         }
         catch (Exception e)

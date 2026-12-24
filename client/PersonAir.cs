@@ -20,13 +20,18 @@ internal sealed partial class PersonAir : Node3D
     private static GradientTexture2D? shade;
     private static ShaderMaterial? mist;
     private static StandardMaterial3D? glow;
+    private static StandardMaterial3D? spark;
 
     private readonly Decal[] soles;
     private readonly MeshInstance3D breath;
     private readonly float chance;
-    private Node3D? flame;
-    private OmniLight3D? light;
-    private CpuParticles3D? sparks;
+    private readonly Node3D flame = new() { Name = "Flame", TopLevel = true, Visible = false };
+    private readonly OmniLight3D light = new() { LightColor = new Color(1f, 0.72f, 0.42f), OmniRange = 4.5f, OmniAttenuation = 1.6f, Position = new Vector3(0, 0, -0.1f) };
+    private readonly CpuParticles3D sparks = new()
+    {
+        Name = "Sparks", TopLevel = true, Emitting = false, Amount = 36, Lifetime = 0.7, LocalCoords = false, Spread = 38, InitialVelocityMin = 0.8f, InitialVelocityMax = 2.6f, Gravity = new Vector3(0, -9.8f, 0), ScaleAmountMin = 0.4f, ScaleAmountMax = 1,
+        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = SeenMetres,
+    };
     private double breathes;
     private double since = BreathLasts;
     private float strength;
@@ -64,6 +69,16 @@ internal sealed partial class PersonAir : Node3D
         };
         AddChild(breath);
         breath.SetInstanceShaderParameter("seed", chance);
+
+        // Made now, and seen when it burns: the engine makes ready beside the frames what is there already.
+        glow ??= Shining(new Color(12f, 10f, 7.5f));
+        spark ??= Shining(new Color(5f, 2.4f, 0.7f));
+        flame.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.011f, Height = 0.075f, RadialSegments = 8, Rings = 4 }, MaterialOverride = glow, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, RotationDegrees = new Vector3(90, 0, 0) });
+        flame.AddChild(light);
+        sparks.Mesh = new SphereMesh { Radius = 0.0035f, Height = 0.007f, RadialSegments = 4, Rings = 2 };
+        sparks.MaterialOverride = spark;
+        AddChild(flame);
+        AddChild(sparks);
     }
 
     /// <summary>The shade under each foot: less of it when the foot is lifted.</summary>
@@ -115,43 +130,22 @@ internal sealed partial class PersonAir : Node3D
     /// <summary>The torch's flame while it cuts; the light of it is on what is near, and never quite still.</summary>
     public void Burn(Vector3 at, Vector3 along, bool isOn, double delta)
     {
+        flame.Visible = isOn;
+        sparks.Emitting = isOn;
         if (!isOn)
         {
-            flame?.Visible = false;
-            if (sparks is not null)
-            {
-                sparks.Emitting = false;
-            }
-
             return;
         }
 
-        if (flame is null)
-        {
-            glow ??= new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(12f, 10f, 7.5f) };
-            flame = new Node3D { Name = "Flame", TopLevel = true };
-            flame.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.011f, Height = 0.075f, RadialSegments = 8, Rings = 4 }, MaterialOverride = glow, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, RotationDegrees = new Vector3(90, 0, 0) });
-            light = new OmniLight3D { LightColor = new Color(1f, 0.72f, 0.42f), OmniRange = 4.5f, OmniAttenuation = 1.6f, Position = new Vector3(0, 0, -0.1f) };
-            flame.AddChild(light);
-            sparks = new CpuParticles3D
-            {
-                Name = "Sparks", TopLevel = true, Amount = 36, Lifetime = 0.7, LocalCoords = false, Spread = 38, InitialVelocityMin = 0.8f, InitialVelocityMax = 2.6f, Gravity = new Vector3(0, -9.8f, 0), ScaleAmountMin = 0.4f, ScaleAmountMax = 1,
-                Mesh = new SphereMesh { Radius = 0.0035f, Height = 0.007f, RadialSegments = 4, Rings = 2 }, MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(5f, 2.4f, 0.7f) },
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = SeenMetres,
-            };
-            AddChild(flame);
-            AddChild(sparks);
-        }
-
         burns += delta;
-        flame.Visible = true;
         flame.GlobalTransform = new Transform3D(Basis.LookingAt(along, Math.Abs(along.Y) > 0.95f ? Vector3.Right : Vector3.Up), at);
         var t = (float)burns + (chance * 10);
-        light!.LightEnergy = 1.5f + (0.35f * Mathf.Sin(t * 31)) + (0.3f * Mathf.Sin(t * 47.3f)) + (0.2f * Mathf.Sin(t * 13.1f));
-        sparks!.GlobalPosition = at;
+        light.LightEnergy = 1.5f + (0.35f * Mathf.Sin(t * 31)) + (0.3f * Mathf.Sin(t * 47.3f)) + (0.2f * Mathf.Sin(t * 13.1f));
+        sparks.GlobalPosition = at;
         sparks.Direction = (-along + (0.9f * Vector3.Down)).Normalized();
-        sparks.Emitting = true;
     }
+
+    private static StandardMaterial3D Shining(Color colour) => new() { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = colour };
 
     private static Decal NewSole(string name) => new()
     {

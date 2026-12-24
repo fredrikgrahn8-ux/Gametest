@@ -1,3 +1,4 @@
+using Gametest.Rules.Bodies;
 using Godot;
 
 namespace Gametest.Client;
@@ -8,9 +9,10 @@ namespace Gametest.Client;
 /// </summary>
 internal static class PersonLook
 {
-    /// <summary>From here on the second level is seen, and from here the third: a head is then some forty and some twelve points high at 1080 lines.</summary>
-    public const float NearMetres = 4.5f;
-    public const float MiddleMetres = 17f;
+    // All that a person is drawn with, whatever he does and has on, is within this room.
+    private static readonly Aabb Room = new(
+        new Vector3(-(float)PersonLevels.HalfWide, (float)(PersonLevels.MiddleHeight - PersonLevels.HalfHigh), -(float)PersonLevels.HalfWide),
+        2 * new Vector3((float)PersonLevels.HalfWide, (float)PersonLevels.HalfHigh, (float)PersonLevels.HalfWide));
 
     private const string Far = "Far";
     private static readonly Dictionary<string, ShaderMaterial> made = [];
@@ -29,9 +31,18 @@ internal static class PersonLook
                 part.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             }
 
-            // One level begins just where the other ends. A margin would leave a figure that is first seen there with neither.
-            (part.VisibilityRangeBegin, part.VisibilityRangeEnd) = kind == Far ? (MiddleMetres, 0) : second ? (NearMetres, MiddleMetres) : (0, NearMetres);
+            ShowAt(part, kind == Far ? 2 : second ? 1 : 0);
         }
+    }
+
+    /// <summary>
+    /// Lets a part of a person, or of what he has on, be seen at its level's distances and there alone. How far off it is is reckoned from the middle of its room, so all have the same: then all change together. One level begins just
+    /// where the other ends, for a margin would leave a figure that is first seen there with neither.
+    /// </summary>
+    public static void ShowAt(MeshInstance3D part, int level)
+    {
+        var (from, to) = PersonLevels.Of(level);
+        (part.CustomAabb, part.VisibilityRangeBegin, part.VisibilityRangeEnd) = (Room, (float)from, (float)to);
     }
 
     private static ShaderMaterial Of(string kind, Figure who)

@@ -10,14 +10,21 @@ uniform sampler2D form_map : hint_default_white, filter_linear_mipmap_anisotropi
 // How far the red, the green and the blue reach over the edge of the shade.
 uniform vec3 reach = vec3(0.72, 0.94, 1.0);
 uniform float oil : hint_range(0.0, 1.0) = 0.22;
+// How wet it is of rain.
+instance uniform float wet : hint_range(0.0, 1.0) = 0.0;
 
 varying float shade;
+varying float film;
 
 void fragment() {
 	vec4 form = texture(form_map, UV);
 	ALBEDO = texture(colour_map, UV).rgb;
 	NORMAL_MAP = vec3(form.rg, 1.0);
-	ROUGHNESS = form.b;
+	// Water lies on it as a film, most on what is turned up, and gathers in small patches.
+	vec3 faces = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	film = wet * smoothstep(-0.9, 0.5, faces.y + 0.35 * sin(UV.x * 190.0 + 3.0 * sin(UV.y * 70.0)) * sin(UV.y * 150.0));
+	ALBEDO *= 1.0 - 0.18 * film;
+	ROUGHNESS = mix(form.b, 0.34, 0.8 * film);
 	SPECULAR = 0.35;
 	shade = form.a;
 	AO = form.a;
@@ -50,7 +57,7 @@ void light() {
 	// Dry skin, and a thin film of oil on it.
 	float k = (ROUGHNESS + 1.0) * (ROUGHNESS + 1.0) / 8.0;
 	float seen = 0.25 / ((nv * (1.0 - k) + k) * (max(nl, 0.02) * (1.0 - k) + k));
-	float shine = mix(spread(nh, ROUGHNESS), spread(nh, ROUGHNESS * 0.62), oil);
+	float shine = mix(spread(nh, ROUGHNESS), spread(nh, ROUGHNESS * 0.62), max(oil, 0.5 * film));
 	float fresnel = 0.028 + 0.972 * pow(max(1.0 - lh, 0.0), 5.0);
 	SPECULAR_LIGHT += shine * seen * fresnel * lit * mix(0.3, 1.0, shade) * ATTENUATION * LIGHT_COLOR * SPECULAR_AMOUNT;
 }

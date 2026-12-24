@@ -26,10 +26,15 @@ internal sealed class LandPeople : IDisposable
     private float wet = -1;
 
     /// <summary>For people who stand on ground like this.</summary>
-    public LandPeople(Material ground) => tools = new PersonTools(ground);
+    /// <param name="parent">A node that is there as long as they are.</param>
+    /// <param name="ground">The ground's material.</param>
+    public LandPeople(Node parent, Material ground) => tools = new PersonTools(parent, ground);
 
     /// <summary>Whether all of them have what they carry.</summary>
     public bool IsReady => people.Values.All(p => p.IsArmed);
+
+    /// <summary>Whether there is anybody, and all of them stand as they are to be seen.</summary>
+    public bool IsSeen => people.Count > 0 && people.All(p => p.Value.Visible || !p.Key.Visible);
 
     /// <summary>The person of a player, or null.</summary>
     public PersonFigure? Of(Player player) => people.GetValueOrDefault(player);
