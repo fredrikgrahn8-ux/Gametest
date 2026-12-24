@@ -26,6 +26,9 @@ internal sealed class LandLight : IDisposable
     private const uint HillsEveryMs = 6_000;
     private const float SkyEveryShare = 0.02f;
 
+    // Haze that has come before its clouds gives so much less light.
+    private const float EarlyHazePales = 0.28f;
+
     // The camera sees as far as the mountains stand.
     private const float FarMetres = 9_500;
 
@@ -151,12 +154,12 @@ internal sealed class LandLight : IDisposable
         if (giant > 0)
         {
             sun.Basis = Basis.LookingAt(-HighlandSky.Giant, Vector3.Up);
-            sun.LightColor = GiantColour;
+            sun.LightColor = Under(GiantColour, now);
         }
         else
         {
             // The match has just given it its hour's own.
-            sun.LightColor = new Color(hour.Sun.Red * HighlandSky.Star.R, hour.Sun.Green * HighlandSky.Star.G, hour.Sun.Blue * HighlandSky.Star.B);
+            sun.LightColor = Under(new Color(hour.Sun.Red * HighlandSky.Star.R, hour.Sun.Green * HighlandSky.Star.G, hour.Sun.Blue * HighlandSky.Star.B), now);
         }
 
         if (shownSky is not { } last || Off(dayMs, last.Day) >= SkyEveryMs || Changed(last.Weather, now))
@@ -217,6 +220,19 @@ internal sealed class LandLight : IDisposable
         sky.Dispose();
     }
 
+    /// <summary>A light's colour under this weather's sky: see <see cref="LandWeather.Hue"/>.</summary>
+    private Color Under(Color light, LandWeather now)
+    {
+        if (now.Overcast <= 0)
+        {
+            return light;
+        }
+
+        var own = light.SrgbToLinear();
+        var (red, green, blue) = now.Hue((own.R, own.G, own.B), sky.Low * (1 - sky.Night));
+        return new Color(red, green, blue).LinearToSrgb();
+    }
+
     private static uint Off(uint one, uint other) => one > other ? one - other : other - one;
 
     private static bool Changed(LandWeather one, LandWeather other) =>
@@ -233,7 +249,7 @@ internal sealed class LandLight : IDisposable
             return;
         }
 
-        fill.LightColor = SkyFills.Lerp(GroundFills, Math.Clamp(hour.ElevationDegrees / 40, 0, 1) * (1 - now.Overcast));
+        fill.LightColor = Under(SkyFills.Lerp(GroundFills, Math.Clamp(hour.ElevationDegrees / 40, 0, 1)), now);
         var away = new Vector2(toSun.X, toSun.Z).Normalized() * Mathf.Cos(Mathf.DegToRad(FillDegrees));
         fill.Basis = Basis.LookingAt(new Vector3(away.X, -Mathf.Sin(Mathf.DegToRad(FillDegrees)), away.Y), Vector3.Up);
     }
@@ -251,8 +267,11 @@ internal sealed class LandLight : IDisposable
         var ambient = air.AmbientLightColor.SrgbToLinear();
         var pale = ambient.Luminance;
         air.AmbientLightColor = ambient.Lerp(new Color(pale, pale, pale), NightPales * sky.Night).LinearToSrgb();
+        // The rules' haze is there at once, before the clouds have closed. Until they have, it is darker than they are: else the horizon would be the brightest there is, under a sky that is closing.
+        var early = (1 - Math.Min(WeatherLook.Of(0).FogDensity / now.FogDensity, 1)) * (1 - now.Overcast);
+        air.FogLightEnergy *= 1 - (EarlyHazePales * early);
         // Towards a low sun the air itself glows; nothing more of what is in it is hidden by that.
-        air.FogSunScatter = (0.12f + (0.2f * sky.Low * (1 - sky.Night))) * (1 - now.Overcast);
+        air.FogSunScatter = (0.12f + (0.2f * sky.Low * (1 - sky.Night))) * (1 - now.Overcast) * (1 - early);
         // In thick fog the sky itself is gone, and what is over the haze is the overcast's own doing; until that is there the fog hides the sky.
         air.FogSkyAffect = now.FogDensity > 0.01f ? 1 - now.Overcast : 0;
         air.FogAerialPerspective = 0.7f * (1 - now.Overcast);

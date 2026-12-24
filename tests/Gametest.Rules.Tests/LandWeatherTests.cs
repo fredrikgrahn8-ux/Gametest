@@ -106,6 +106,59 @@ public class LandWeatherTests
         }
     }
 
+    private static readonly (float Red, float Green, float Blue) EveningSun = (1, 0.3f, 0.09f);
+    private static readonly (float Red, float Green, float Blue) Skylight = (0.6f, 0.73f, 1);
+
+    private static float Bright((float Red, float Green, float Blue) light) => (0.2126f * light.Red) + (0.7152f * light.Green) + (0.0722f * light.Blue);
+
+    /// <summary>No sun is seen, so nobody's coat may have one colour towards the west and another towards the east.</summary>
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(2, 0)]
+    [InlineData(2, 0.9f)]
+    public void UnderAClosedSkyAllLightHasOneHueAndAsMuchStrengthAsItHad(byte closed, float low)
+    {
+        var weather = LandWeather.Of(closed);
+        var (west, east) = (weather.Hue(EveningSun, low), weather.Hue(Skylight, low));
+        Assert.Equal(west.Red / west.Blue, east.Red / east.Blue, 4);
+        Assert.Equal(west.Green / west.Blue, east.Green / east.Blue, 4);
+        Assert.Equal(Bright(EveningSun), Bright(west), 4);
+        Assert.Equal(Bright(Skylight), Bright(east), 4);
+    }
+
+    [Fact]
+    public void UnderAnOpenSkyALightKeepsItsColour() => Assert.Equal(EveningSun, LandWeather.Of(0).Hue(EveningSun, 0.9f));
+
+    /// <summary>As the clouds come and go the colour goes one way only, never faster than an eye can follow, and the evening's orange is not back before the clouds have opened as much.</summary>
+    [Theory]
+    [InlineData(0, 2)]
+    [InlineData(2, 0)]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    public void TheHueTurnsWithTheCloudsAndWithoutAJump(byte from, byte to)
+    {
+        const float low = 0.9f;
+        var weather = LandWeather.Of(from);
+        var (open, closed) = (Warm(LandWeather.Of(0)), Warm(LandWeather.Of(2)));
+        for (var frame = 0; frame < 30 * 12; frame++)
+        {
+            var next = weather.Towards(LandWeather.Of(to), 1 / 30.0);
+            var turns = Warm(next) - Warm(weather);
+            Assert.InRange(from == 0 ? -turns : turns, -1e-5f, 0.01f);
+            Assert.Equal(1 - next.Overcast, (Warm(next) - closed) / (open - closed), 3);
+            weather = next;
+        }
+
+        Assert.Equal(Warm(LandWeather.Of(to)), Warm(weather), 5);
+
+        // How much more red than blue there is in the evening sun's light.
+        static float Warm(LandWeather weather)
+        {
+            var hue = weather.Hue(EveningSun, low);
+            return hue.Red - hue.Blue;
+        }
+    }
+
     /// <summary>In fog people are seen by being darker than what is behind them: more light would take them away.</summary>
     [Fact]
     public void InFogLessIsAddedThanInRain() => Assert.True(LandWeather.Of(1).Fill(40) < 0.5f * LandWeather.Of(2).Fill(40));

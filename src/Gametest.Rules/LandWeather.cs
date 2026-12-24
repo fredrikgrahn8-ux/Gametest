@@ -38,6 +38,10 @@ public readonly record struct LandWeather(float FogDensity, float Sun, float Ove
     private const float TurnsIn = 9;
     private const float DriesIn = 90;
 
+    // What comes through a closed sky, as light and not as a screen's numbers: a little teal by day, as this world's air is, and warmer towards the evening.
+    private static readonly (float Red, float Green, float Blue) ClosedSky = (0.807f, 0.966f, 1);
+    private static readonly (float Red, float Green, float Blue) ClosedEvening = (1, 0.912f, 0.787f);
+
     /// <summary>How dark the sun's shadows are, 0 to 1. Under a closed sky the light comes from all of it and nothing casts one: they pale away as the clouds come, and are not drawn when none is left.</summary>
     public float Shade => 1 - Overcast;
 
@@ -70,6 +74,19 @@ public readonly record struct LandWeather(float FogDensity, float Sun, float Ove
     }
 
     /// <summary>
+    /// What a light's colour becomes as the sky closes: the clouds' own, the same from every side, and as strong as it was. Else a coat would be of one colour where it is turned to the evening's sun and of another on its
+    /// other side, though no sun is seen.
+    /// </summary>
+    /// <param name="light">The light's own colour, as light and not as a screen's numbers.</param>
+    /// <param name="low">How low the sun is, 0 by day and 1 at the horizon; and 0 again at night.</param>
+    public (float Red, float Green, float Blue) Hue((float Red, float Green, float Blue) light, float low)
+    {
+        var cloud = Between(ClosedSky, ClosedEvening, low);
+        var strong = Bright(light) / Bright(cloud);
+        return Between(light, (cloud.Red * strong, cloud.Green * strong, cloud.Blue * strong), Overcast);
+    }
+
+    /// <summary>
     /// How much light people and things are given on the side that is turned from the sun, as a light's energy. The engine reckons with the sky alone; but one who stands on open land has bright ground all round him, and
     /// the higher the sun is the brighter; and under rain's grey sky all of it gives light. Without it a back turned from the sun is black, and that is what a player sees of himself.
     /// </summary>
@@ -84,6 +101,11 @@ public readonly record struct LandWeather(float FogDensity, float Sun, float Ove
 
     /// <summary>How much of a person is left to be seen so far off, 0 to 1: the rest is haze.</summary>
     public float Left(double metres) => MathF.Exp(-FogDensity * (float)metres);
+
+    private static float Bright((float Red, float Green, float Blue) light) => (0.2126f * light.Red) + (0.7152f * light.Green) + (0.0722f * light.Blue);
+
+    private static (float Red, float Green, float Blue) Between((float Red, float Green, float Blue) from, (float Red, float Green, float Blue) to, float share) =>
+        (from.Red + ((to.Red - from.Red) * share), from.Green + ((to.Green - from.Green) * share), from.Blue + ((to.Blue - from.Blue) * share));
 
     private static float Nearer(float from, float to, float step) => Math.Abs(to - from) <= step ? to : from + (Math.Sign(to - from) * step);
 }
