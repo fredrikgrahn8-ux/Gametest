@@ -38,7 +38,7 @@ internal sealed partial class GuiLayout
                 Arrow(part, side, side == GuiSide.Right ? x + FactsWidth(item.Facts) + sizes.PartGap : x, middle);
             }
 
-            Facts(part, item.Facts, item.Side == GuiSide.Right ? x : x + arrow, middle);
+            Facts(part, item.Facts, item.Side == GuiSide.Right ? x : x + arrow, middle, name);
             y += sizes.LineOf(GuiText.Name);
         }
 
@@ -79,7 +79,10 @@ internal sealed partial class GuiLayout
             var middle = y + (row / 2);
             if (item.Key.Length > 0)
             {
-                Sentence(Part, name, $"[{item.Key}] {item.Title}", sizes.EdgeX, middle);
+                // What the key has chosen now, after what it does.
+                var line = $"[{item.Key}] {item.Title}";
+                Sentence(Part, name, line, sizes.EdgeX, middle);
+                Facts(Part, item.Facts, sizes.EdgeX + LineWidth(line) + sizes.WordGap, middle, name + " ", GuiText.Small);
             }
             else
             {
