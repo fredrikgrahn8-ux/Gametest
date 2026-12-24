@@ -65,7 +65,7 @@ public class LandTetherTests
         // Each side has four points, and the two that are at the same end of it are as far apart as it is broad.
         for (var i = 0; i < p.Length; i += 12)
         {
-            var other = new[] { i + 3, i + 9 }.MinBy(j => Apart(p, i, j));
+            var other = new[] { i + 3, i + 9 }.MaxBy(j => Apart(n, i, j));
             var (broad, broader) = (Apart(p, i, other), Math.Sqrt(Enumerable.Range(0, 3).Sum(k => Math.Pow(p[i + k] + n[i + k] - p[other + k] - n[other + k], 2))));
             Assert.InRange(broader - broad, 1.35, 1.45);
         }

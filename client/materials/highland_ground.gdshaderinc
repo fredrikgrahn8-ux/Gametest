@@ -203,7 +203,15 @@ void fragment() {
 	vec4 bent_by = vec4(dFdx(bent), dFdy(bent));
 	Laid here = laid(first, facing, bent, bent_by, right, down);
 	vec4 colour = textureGrad(colours, here.where, here.right, here.down);
+#ifdef LAND
+	// On the mountains nothing is seen of it, and the crags stand in for it.
+	vec4 form = vec4(0.5, 0.5, 1.0, 1.0);
+	if (from_here < 900.0) {
+		form = textureGrad(forms, here.where, here.right, here.down);
+	}
+#else
 	vec4 form = textureGrad(forms, here.where, here.right, here.down);
+#endif
 	float bumps = first.w;
 	float ahead = first.x - second.x;
 	float share = 0.0;
@@ -234,10 +242,13 @@ void fragment() {
 	if (from_here > 350.0) {
 		// So far away a stone is less than a pixel. The mountains get their crags from the granite's bumps instead, as large as crags are.
 		float far_ = ramp(350.0, 900.0, from_here);
-		vec4 crags = textureGrad(forms, vec3(at.xz / 410.0, GRANITE), right.xz / 410.0, down.xz / 410.0) * 0.5 + textureGrad(forms, vec3(at.zx / 1130.0, GRANITE), right.zx / 1130.0, down.zx / 1130.0) * 0.5;
 #ifdef LAND
 		// On a steep side that would be drawn out into upright streaks: there they are laid against the side itself.
 		float upright_ = ramp(0.1, 0.26, 1.0 - facing.y);
+		vec4 crags = vec4(0.0);
+		if (upright_ < 1.0) {
+			crags = textureGrad(forms, vec3(at.xz / 410.0, GRANITE), right.xz / 410.0, down.xz / 410.0) * 0.5 + textureGrad(forms, vec3(at.zx / 1130.0, GRANITE), right.zx / 1130.0, down.zx / 1130.0) * 0.5;
+		}
 		if (upright_ > 0.0) {
 			bool east = abs(facing.x) > abs(facing.z);
 			vec2 on = east ? at.zy : at.xy;
@@ -245,6 +256,8 @@ void fragment() {
 			vec2 on_down = east ? down.zy : down.xy;
 			crags = mix(crags, textureGrad(forms, vec3(on / 370.0, GRANITE), on_right / 370.0, on_down / 370.0) * 0.55 + textureGrad(forms, vec3(on.yx / 940.0, GRANITE), on_right.yx / 940.0, on_down.yx / 940.0) * 0.45, upright_);
 		}
+#else
+		vec4 crags = textureGrad(forms, vec3(at.xz / 410.0, GRANITE), right.xz / 410.0, down.xz / 410.0) * 0.5 + textureGrad(forms, vec3(at.zx / 1130.0, GRANITE), right.zx / 1130.0, down.zx / 1130.0) * 0.5;
 #endif
 		form = mix(form, vec4(crags.rg, 0.95, crags.a), far_);
 		bumps = mix(bumps, 3.2 * ramp(0.02, 0.2, steep) + 0.6, far_);
@@ -268,7 +281,7 @@ void fragment() {
 		float layer = at.y + 0.6 * dot(at.xz, TO_GIANT);
 		float on = dot(at.xz, vec2(-TO_GIANT.y, TO_GIANT.x)) / 6100.0;
 		float laid_down = textureLod(chance, vec2(layer / 730.0, on), clamp(log2(from_here * 0.00035), 0.0, 4.0)).x + 0.6 * textureLod(chance, vec2(layer / 190.0, on * 2.3), clamp(log2(from_here * 0.0013), 0.0, 4.0)).y - 0.8;
-		ALBEDO *= 1.0 + 1.7 * laid_down * ramp(90.0, 260.0, at.y) * ramp(0.1, 0.4, steep);
+		ALBEDO *= 1.0 + 1.7 * laid_down * ramp(350.0, 700.0, from_here) * ramp(90.0, 260.0, at.y) * ramp(0.1, 0.4, steep);
 	}
 #endif
 #endif
