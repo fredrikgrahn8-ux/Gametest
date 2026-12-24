@@ -18,7 +18,7 @@ internal sealed class LandAir : IDisposable
     private static readonly Vector2 DropsDrift = new(0.92f * 1.5f, 0.39f * 1.5f);
 
     // For so many drops in the air one is seen to hit the ground.
-    private const int DropsToASplash = 6;
+    private const int DropsToASplash = 4;
 
     // The two triangles of a square.
     private static readonly int[] Corners = [0, 1, 2, 1, 3, 2];

@@ -79,7 +79,7 @@ vec3 lichen_here(vec2 place, float own) {
 	vec3 dry = mix(one, vec3(0.118, 0.103, 0.122), smoothstep(0.58, 0.63, part));
 	// Dry it sleeps; in the wet it wakes, and shows the colour that it lives by.
 	float grey = dot(dry, vec3(0.35, 0.5, 0.15));
-	return mix(dry, max(grey + (dry - grey) * 1.9, vec3(0.0)) * 1.45, wet);
+	return mix(dry, max(grey + (dry - grey) * 2.6, vec3(0.0)) * 1.9, wet);
 }
 #endif
 

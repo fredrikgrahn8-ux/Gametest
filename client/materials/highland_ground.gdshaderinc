@@ -306,7 +306,7 @@ void fragment() {
 		if (stone_ > 0.0) {
 			vec4 spots = textureLod(chance, at.xz / 2.3 + 0.4, clamp(log2(from_here * 0.05), 0.0, 5.0)) - 0.5;
 			float grows = spots.x + 0.45 * fine.y + 0.35 * lump.w;
-			vec3 lichen = lichen_here(at.xz, 0.5 + spots.w) * (1.0 + 0.9 * fine.z);
+			vec3 lichen = lichen_here(at.xz, 0.5 + spots.w) * (1.0 + 0.9 * fine.z) * (1.0 + 0.3 * wet * (1.0 - ramp(6.0, 14.0, from_here)));
 			ALBEDO = mix(ALBEDO, lichen * (1.0 + 0.45 * (1.0 - ramp(0.0, 0.05, abs(grows - 0.15)))), mix(0.5, 0.66, ramp(4.0, 30.0, from_here)) * mix(1.0, 0.2, ramp(150.0, 800.0, from_here)) * stone_ * ramp(0.1, 0.17, grows) * (1.0 - glassy) * (1.0 - 0.6 * pale));
 		}
 	}
