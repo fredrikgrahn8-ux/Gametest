@@ -87,33 +87,34 @@ public class OutpostSolidsTests
     public void AStepOverAThinWallIsStopped()
     {
         var cell = new Cell(Ground.SmallWorld) { Outpost = true };
-        cell.Join(1, At(2_060, -300), "abc");
+        cell.Join(1, At(2_060, -480), "abc");
         cell.Tick(10);
-        Assert.Equal(UpdateResult.Refused, cell.Update(1, new PlayerState(10, At(2_160, -300))));
+        Assert.Equal(UpdateResult.Refused, cell.Update(1, new PlayerState(10, At(2_160, -480))));
     }
 
     [Fact]
     public void AHouseHidesAndALowWallDoesNot()
     {
         Assert.True(Between(-500, 1_400, -500, 2_700));
-        Assert.False(Between(1_900, -300, 2_300, -300));
+        Assert.Contains(Town.Obstacles, o => o.Contains(At(2_110, -480).XCm, At(2_110, -480).ZCm));
+        Assert.False(Between(1_900, -480, 2_300, -480));
         Assert.False(Between(5_000, -2_400, 5_900, -2_400));
     }
 
-    // The weigh house's post, 28 cm wide, exactly between two who stand still: one stops at it, and is seen past it.
+    // The lander's east leg before the weigh house, 28 cm wide, exactly between two who stand still: one stops at it, and is seen past it.
     [Fact]
     public void APostStopsAStepAndHidesNobody()
     {
-        Assert.Contains(Town.Obstacles, o => o.Contains(At(-930, 1_190).XCm, At(-930, 1_190).ZCm));
+        Assert.Contains(Town.Obstacles, o => o.Contains(At(230, 1_190).XCm, At(230, 1_190).ZCm));
         var cell = new Cell(Ground.SmallWorld) { Outpost = true };
-        cell.Join(1, At(-780, 1_500), "abc");
-        cell.Join(2, At(-1_080, 880), "abc");
+        cell.Join(1, At(380, 1_500), "abc");
+        cell.Join(2, At(80, 880), "abc");
         var seen = Enumerable.Range(1, 60).Select(t => cell.Tick((uint)t).Single(m => m.PlayerId == 1).Message.Others).Last();
 
         Assert.Equal(2, Assert.Single(seen).PlayerId);
-        cell.Join(3, At(-930, 1_250), "abc");
+        cell.Join(3, At(230, 1_250), "abc");
         cell.Tick(70);
-        Assert.Equal(UpdateResult.Refused, cell.Update(3, new PlayerState(70, At(-930, 1_130))));
+        Assert.Equal(UpdateResult.Refused, cell.Update(3, new PlayerState(70, At(230, 1_130))));
     }
 
     // The slanting wall's pieces are each narrower than a body, and together they hide as the straight wall's do.
@@ -121,7 +122,7 @@ public class OutpostSolidsTests
     public void APieceOfAWallHidesAndAPostDoesNot()
     {
         var narrow = OutpostSolids.All.Where(s => s.On.MaxXCm - s.On.MinXCm < SolidWorld.HidesCm && s.On.MaxZCm - s.On.MinZCm < SolidWorld.HidesCm).ToList();
-        var (inTheWall, post) = (At(-2_770, 2_603), At(-930, 1_190));
+        var (inTheWall, post) = (At(-2_770, 2_603), At(230, 1_190));
 
         Assert.True(SolidWorld.Hides(narrow.First(s => s.On.Contains(inTheWall.XCm, inTheWall.ZCm)), OutpostSolids.All));
         Assert.False(SolidWorld.Hides(narrow.First(s => s.On.Contains(post.XCm, post.ZCm)), OutpostSolids.All));
