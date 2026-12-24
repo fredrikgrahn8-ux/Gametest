@@ -217,6 +217,7 @@ public partial class GroundView : Node3D, IDrawnGround
         }
 
         // In a look of ours it is on the land's own layer, for the light that the land itself throws back.
+        // Terrain3D only gives the layer to what it builds from then on, and what is drawn now it built before: it does get that light by day, two to four hundredths of what it has. The look was approved with it.
         var own = terrainLayers ??= terrain.Call("get_render_layers").AsUInt32();
         terrain.Call("set_render_layers", shader is null ? own : (own & ~LandLight.ThingsLayer) | LandLight.LandLayer);
         material.Set("shader_override", shader!);

@@ -106,6 +106,22 @@ public class LandWeatherTests
         }
     }
 
+    [Fact]
+    public void NobodyFloats()
+    {
+        // The sun or a lamp may be shut out from where one stands, whatever the hour: there is always some dark at the feet, more by night, and all of it when the sky is closed.
+        var (day, night) = (LandWeather.Of(0).Underfoot(0), LandWeather.Of(0).Underfoot(1));
+        Assert.InRange(day, 0.3f, 0.6f);
+        Assert.InRange(night, day + 0.1f, 0.9f);
+        Assert.All(new[] { 0, 0.5f, 1 }, dark => Assert.All(new byte[] { 1, 2 }, closed => Assert.Equal(1, LandWeather.Of(closed).Underfoot(dark), 5)));
+        for (var weather = LandWeather.Of(0); weather.Overcast < 1;)
+        {
+            var next = weather.Towards(LandWeather.Of(2), 1 / 30.0);
+            Assert.InRange(next.Underfoot(0) - weather.Underfoot(0), 0, 0.02f);
+            weather = next;
+        }
+    }
+
     private static readonly (float Red, float Green, float Blue) EveningSun = (1, 0.3f, 0.09f);
     private static readonly (float Red, float Green, float Blue) Skylight = (0.6f, 0.73f, 1);
 
