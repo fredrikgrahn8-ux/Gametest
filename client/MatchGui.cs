@@ -87,7 +87,7 @@ public partial class Match
         }
 
         ScreenKeys(now);
-        says.Look(new Link(connection?.IsUp ?? false, welcome is not null, groundReady, standing, faulty, (long)(now - Math.Min(now, lastWorldAtMs)), Covered: start?.IsSeen == false), (long)now);
+        says.Look(new Link(connection?.IsUp ?? false, welcome is not null, groundReady, standing, faulty, (long)(now - Math.Min(now, lastWorldAtMs)), Covered: start?.IsSeen == false, XCm: (int)Math.Round(x * 100f), ZCm: (int)Math.Round(z * 100f)), (long)now);
 
         // Struck behind the start screen: it goes in that frame, and what is written is there in the next, for the picture can stand still after it.
         screen.ShowAtOnce(start?.IsSeen == false);
@@ -131,7 +131,7 @@ public partial class Match
         crates.ShowNames(!oldScreen, t => oldScreen || NamesOver.Thing(sees, t.XCm, t.ZCm), camera);
         foreach (var (id, other) in others)
         {
-            other.Node.ShowName(oldScreen ? null : GuiWords.NameOf(PlaceOf(id)), oldScreen || NamesOver.Player(sees, id), camera);
+            other.Node.ShowName(oldScreen ? null : NamesOver.Of(sees, id, PlaceOf(id)), oldScreen || NamesOver.Player(sees, id), camera);
         }
     }
 
@@ -167,7 +167,7 @@ public partial class Match
             return;
         }
 
-        var (open, word) = GuiKeys.Bag(pressed, bagOpen, workHeld);
+        var (open, word) = GuiKeys.Bag(pressed, bagOpen, workHeld, distress.IsDown);
         if (word is { } kind)
         {
             says.Say(new Word(kind), (long)now);
@@ -383,6 +383,7 @@ public partial class Match
         {
             AtStep = o.WorkStep > 0 ? o.WorkStep - 1 : null,
             Hands = (HandsHold)o.Hands,
+            LiesDown = o.Body == (byte)BodyState.Downed,
         })],
         Places = placesTold,
         Buoys = lastYou?.Sensors,
