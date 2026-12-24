@@ -22,6 +22,9 @@ public static partial class GuiNow
     /// <summary>Under this the suit is told before what is only useful.</summary>
     public const int LowSuit = 50;
 
+    // How many times the words at the dots are said.
+    private const int DotsTimes = 2;
+
     // The key that does what the card or the bag offers.
     private const string DoKey = "E";
 
@@ -216,7 +219,8 @@ public static partial class GuiNow
             : item with { Why = null, HasMore = true };
     }
 
-    private static bool IsNew(string kind, Learned learned) => learned.Times(kind) < Learned.FirstTimes;
+    // The words at the dots are said twice at most: they stand long, and with nothing to do about it at once.
+    private static bool IsNew(string kind, Learned learned) => learned.Times(kind) < (kind == GuiWords.DotsWhy ? DotsTimes : Learned.FirstTimes);
 
     // What can be done comes before what cannot, and work under way before all but a swap, which makes it wait.
     private static Draft? OfCard(GuiState state)

@@ -96,6 +96,8 @@ After two whole evenings played by script, 24 December 2026:
 - **That a comrade hears or sees one is not said.** The words are a warning, for buoys and for opponents. Where there is an outpost or a silo
   the others are there to work together; in a test with neither, such as two-apart, the other player is told of as
   before, as the sentence about it says. That somebody aims is always told.
+- **What the dots mean is said until Alt has been held**, for a third of a second. If it is not, the words go by themselves after 12 seconds and
+  come back once, where the dots come again.
 - **What has no use yet is not shown in the match**: the second ability of each tool, the anchor points, the dots for modules
   and chips. This changes point 5 above, which had eight dots: there is now one for each thing that can be done.
 - **One name, "ore tank"**, in the rules and on the old screen too.

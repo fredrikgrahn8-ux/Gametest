@@ -41,10 +41,10 @@ public partial class MatchScreen : Control
     public void Show(GuiState state, bool more, Rect2 targetAt, bool figureIsRight, long nowMs)
     {
         view.FigureIsRight = figureIsRight;
-        Items = GuiNow.Of(state, learned, more);
+        Items = showings.Rested(GuiNow.Of(state, learned, more));
         view.Show(Items, targetAt);
         var before = learned;
-        (showings, learned) = showings.Next(Items, nowMs, learned);
+        (showings, learned) = showings.Next(Items, nowMs, learned, more);
         if (!ReferenceEquals(before, learned))
         {
             Keep();

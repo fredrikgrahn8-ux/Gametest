@@ -60,6 +60,11 @@ public sealed class Learned
     /// <returns>The count, 0 for never.</returns>
     public int Times(string kind) => times.GetValueOrDefault(kind);
 
+    /// <summary>With a kind that is new no longer, because the player has done what it tells of.</summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>What is learned then; the same when it was known.</returns>
+    public Learned Known(string kind) => Times(kind) >= FirstTimes ? this : new(times.SetItem(kind, FirstTimes));
+
     /// <summary>With one more showing of a kind.</summary>
     /// <param name="kind">The kind: one line, not blank.</param>
     /// <returns>What is learned then.</returns>
