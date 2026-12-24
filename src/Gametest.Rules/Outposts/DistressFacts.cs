@@ -41,6 +41,9 @@ public sealed class DistressFacts
     /// <summary>Where the player's own backpack lies, the last it left, in centimetres; null when none does.</summary>
     public (int XCm, int ZCm)? Own => now is { Backpack: > 0 } n ? (n.XCm, n.ZCm) : null;
 
+    /// <summary>The id of that backpack; 0 when none lies anywhere.</summary>
+    public int OwnId => now?.Backpack ?? 0;
+
     /// <summary>The backpack within reach, whoever left it; null when none is.</summary>
     public BackpackNear? Near { get; private set; }
 

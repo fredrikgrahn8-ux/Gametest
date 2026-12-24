@@ -22,21 +22,21 @@ Alt: Card BottomMiddle {19} [E] Pick up the cutting torch, 3.4 kg // It helps yo
 == 5. the wrong tool in hand
 new: Card BottomMiddle {28} [E] Take out the breaching tool, takes 4 s / [Wheel] fast way // Halfway, you start the lock's alarm countdown. This tool stops it. Quiet work needs no tool: mouse wheel.
 new: Dots BottomRight {0} [Alt] 1 (more)
-known: Card BottomMiddle {9} [E] Take out the breaching tool, takes 4 s / [Wheel] fast (more)
+known: Card BottomMiddle {11} [E] Take out the breaching tool, takes 4 s / [Wheel] fast, alarm halfway (more)
 known: Dots BottomRight {0} [Alt] 1 (more)
 Alt: Card BottomMiddle {28} [E] Take out the breaching tool, takes 4 s / [Wheel] fast way // Halfway, you start the lock's alarm countdown. This tool stops it. Quiet work needs no tool: mouse wheel.
 Alt: Ability BottomRight {12} [1] Free the cut, ready // Frees your cut when the shell jams it.
 == 6. the silo's lock
 new: Card BottomMiddle {30} hold [E] Bypass the lock, 30 s, heard 60 m away / [Wheel] fast way, breaks the lock // Halfway, you start its alarm countdown. Broken locks need repair. Mouse wheel: slower and quieter.
 new: Dots BottomRight {0} [Alt] 1 (more)
-known: Card BottomMiddle {12} hold [E] Bypass the lock, 30 s, heard 60 m / [Wheel] fast, breaks it (more)
+known: Card BottomMiddle {12} hold [E] Bypass the lock, 30 s, heard 60 m / [Wheel] alarm, breaks it (more)
 known: Dots BottomRight {0} [Alt] 1 (more)
 Alt: Card BottomMiddle {30} hold [E] Bypass the lock, 30 s, heard 60 m away / [Wheel] fast way, breaks the lock // Halfway, you start its alarm countdown. Broken locks need repair. Mouse wheel: slower and quieter.
 Alt: Ability BottomRight {11} [1] Stop the countdown, ready // Stops the lock's countdown to its alarm.
 == 7. working
 new: Card BottomMiddle {22} hold [E] Bypass the lock, 21 s, heard 60 m away / [Wheel] fast way, breaks the lock (line 30) // You can let go: the work waits.
 new: Dots BottomRight {0} [Alt] 1 (more)
-known: Card BottomMiddle {12} hold [E] Bypass the lock, 21 s, heard 60 m / [Wheel] fast, breaks it (line 30) (more)
+known: Card BottomMiddle {12} hold [E] Bypass the lock, 21 s, heard 60 m / [Wheel] alarm, breaks it (line 30) (more)
 known: Dots BottomRight {0} [Alt] 1 (more)
 Alt: Card BottomMiddle {22} hold [E] Bypass the lock, 21 s, heard 60 m away / [Wheel] fast way, breaks the lock (line 30) // You can let go: the work waits.
 Alt: Ability BottomRight {11} [1] Stop the countdown, ready // Stops the lock's countdown to its alarm.
@@ -86,7 +86,7 @@ Alt: Ability BottomRight {12} [1] Controlled Burst, ready // Hits hardest when y
 Alt: Ability BottomRight {13} [2] Covering Fire, ready in 6 s // Keeps them down and spoils their aim.
 == break the casing, fast, the right tool in hand
 new: Card BottomMiddle {27} hold [E] Break the casing, 40 s, heard 450 m away / [Wheel] fast way // This shell hides the ore. It can jam your cut. Mouse wheel: slower and quieter.
-known: Card BottomMiddle {10} hold [E] Break the casing, 40 s, heard 450 m / [Wheel] fast (more)
+known: Card BottomMiddle {12} hold [E] Break the casing, 40 s, heard 450 m / [Wheel] fast, can jam (more)
 Alt: Card BottomMiddle {27} hold [E] Break the casing, 40 s, heard 450 m away / [Wheel] fast way // This shell hides the ore. It can jam your cut. Mouse wheel: slower and quieter.
 == break the casing, quiet, the right tool in hand
 new: Card BottomMiddle {22} hold [E] Break the casing, 220 s, heard 60 m away / [Wheel] quiet way // This shell hides the ore. Mouse wheel: faster and louder.
@@ -94,11 +94,11 @@ known: Card BottomMiddle {10} hold [E] Break the casing, 220 s, heard 60 m / [Wh
 Alt: Card BottomMiddle {22} hold [E] Break the casing, 220 s, heard 60 m away / [Wheel] quiet way // This shell hides the ore. Mouse wheel: faster and louder.
 == break the casing, safe, the right tool in hand
 new: Card BottomMiddle {27} hold [E] Break the casing, 120 s, heard 180 m away / [Wheel] safe way // This shell hides the ore. It can jam your cut. Mouse wheel: faster or quieter.
-known: Card BottomMiddle {10} hold [E] Break the casing, 120 s, heard 180 m / [Wheel] safe (more)
+known: Card BottomMiddle {12} hold [E] Break the casing, 120 s, heard 180 m / [Wheel] safe, can jam (more)
 Alt: Card BottomMiddle {27} hold [E] Break the casing, 120 s, heard 180 m away / [Wheel] safe way // This shell hides the ore. It can jam your cut. Mouse wheel: faster or quieter.
 == bypass the lock, fast, the right tool in hand
 new: Card BottomMiddle {23} hold [E] Bypass the lock, 30 s, heard 60 m away / [Wheel] fast way // Halfway, you start its alarm countdown. Mouse wheel: slower and quieter.
-known: Card BottomMiddle {10} hold [E] Bypass the lock, 30 s, heard 60 m / [Wheel] fast (more)
+known: Card BottomMiddle {12} hold [E] Bypass the lock, 30 s, heard 60 m / [Wheel] fast, alarm halfway (more)
 Alt: Card BottomMiddle {23} hold [E] Bypass the lock, 30 s, heard 60 m away / [Wheel] fast way // Halfway, you start its alarm countdown. Mouse wheel: slower and quieter.
 == bypass the lock, quiet, the right tool in hand
 new: Card BottomMiddle {21} hold [E] Bypass the lock, 165 s, heard 15 m away / [Wheel] quiet way // It guards the ore. Mouse wheel: faster and louder.
@@ -106,7 +106,7 @@ known: Card BottomMiddle {10} hold [E] Bypass the lock, 165 s, heard 15 m / [Whe
 Alt: Card BottomMiddle {21} hold [E] Bypass the lock, 165 s, heard 15 m away / [Wheel] quiet way // It guards the ore. Mouse wheel: faster and louder.
 == bypass the lock, safe, the right tool in hand
 new: Card BottomMiddle {23} hold [E] Bypass the lock, 90 s, heard 30 m away / [Wheel] safe way // Halfway, you start its alarm countdown. Mouse wheel: faster or quieter.
-known: Card BottomMiddle {10} hold [E] Bypass the lock, 90 s, heard 30 m / [Wheel] safe (more)
+known: Card BottomMiddle {12} hold [E] Bypass the lock, 90 s, heard 30 m / [Wheel] safe, alarm halfway (more)
 Alt: Card BottomMiddle {23} hold [E] Bypass the lock, 90 s, heard 30 m away / [Wheel] safe way // Halfway, you start its alarm countdown. Mouse wheel: faster or quieter.
 == free the ore tank, fast, the right tool in hand
 new: Card BottomMiddle {28} hold [E] Free the ore tank, 30 s, heard 360 m away / [Wheel] fast way, loses 100 ore // It is the tank with the ore. Mouse wheel: slower and quieter.
@@ -134,15 +134,15 @@ known: Card BottomMiddle {9} hold [E] Lift aboard, 60 s, heard 90 m / [Wheel] sa
 Alt: Card BottomMiddle {20} hold [E] Lift aboard, 60 s, heard 90 m away / [Wheel] safe way // Lifts the ore tank. Mouse wheel: faster or quieter.
 == the casing, its tool not packed
 new: Card BottomMiddle {30} hold [E] Break the casing, 40 s, heard 450 m away / [Wheel] fast way, no cutting torch // This shell hides the ore. It can jam your cut. Mouse wheel: slower and quieter.
-known: Card BottomMiddle {12} hold [E] Break the casing, 40 s, heard 450 m / [Wheel] fast, no torch (more)
+known: Card BottomMiddle {12} hold [E] Break the casing, 40 s, heard 450 m / [Wheel] jam, no torch (more)
 Alt: Card BottomMiddle {30} hold [E] Break the casing, 40 s, heard 450 m away / [Wheel] fast way, no cutting torch // This shell hides the ore. It can jam your cut. Mouse wheel: slower and quieter.
 == the casing, its tool in the bag and empty hands
 new: Card BottomMiddle {28} [E] Take out the cutting torch, takes 3 s / [Wheel] fast way // The shell can jam your cut, and this tool frees it. Quiet work needs no tool: mouse wheel.
-known: Card BottomMiddle {9} [E] Take out the cutting torch, takes 3 s / [Wheel] fast (more)
+known: Card BottomMiddle {11} [E] Take out the cutting torch, takes 3 s / [Wheel] fast, can jam (more)
 Alt: Card BottomMiddle {28} [E] Take out the cutting torch, takes 3 s / [Wheel] fast way // The shell can jam your cut, and this tool frees it. Quiet work needs no tool: mouse wheel.
 == the casing, its tool in the bag and the other in hand
 new: Card BottomMiddle {28} [E] Take out the cutting torch, takes 4 s / [Wheel] fast way // The shell can jam your cut, and this tool frees it. Quiet work needs no tool: mouse wheel.
-known: Card BottomMiddle {9} [E] Take out the cutting torch, takes 4 s / [Wheel] fast (more)
+known: Card BottomMiddle {11} [E] Take out the cutting torch, takes 4 s / [Wheel] fast, can jam (more)
 Alt: Card BottomMiddle {28} [E] Take out the cutting torch, takes 4 s / [Wheel] fast way // The shell can jam your cut, and this tool frees it. Quiet work needs no tool: mouse wheel.
 == the casing, its disturbance answered
 new: Card BottomMiddle {22} hold [E] Break the casing, 40 s, heard 450 m away / [Wheel] fast way // This shell hides the ore. Mouse wheel: slower and quieter.
@@ -154,15 +154,15 @@ known: Card BottomMiddle {10} hold [E] Break the casing, 40 s, heard 450 m / [Wh
 Alt: Card BottomMiddle {22} hold [E] Break the casing, 40 s, heard 450 m away / [Wheel] fast way // This shell hides the ore. Mouse wheel: slower and quieter.
 == the lock, its tool not packed
 new: Card BottomMiddle {26} hold [E] Bypass the lock, 30 s, heard 60 m away / [Wheel] fast way, no breaching tool // Halfway, you start its alarm countdown. Mouse wheel: slower and quieter.
-known: Card BottomMiddle {12} hold [E] Bypass the lock, 30 s, heard 60 m / [Wheel] fast, no tool (more)
+known: Card BottomMiddle {12} hold [E] Bypass the lock, 30 s, heard 60 m / [Wheel] alarm, no tool (more)
 Alt: Card BottomMiddle {26} hold [E] Bypass the lock, 30 s, heard 60 m away / [Wheel] fast way, no breaching tool // Halfway, you start its alarm countdown. Mouse wheel: slower and quieter.
 == the lock, its tool in the bag and empty hands
 new: Card BottomMiddle {28} [E] Take out the breaching tool, takes 3 s / [Wheel] fast way // Halfway, you start the lock's alarm countdown. This tool stops it. Quiet work needs no tool: mouse wheel.
-known: Card BottomMiddle {9} [E] Take out the breaching tool, takes 3 s / [Wheel] fast (more)
+known: Card BottomMiddle {11} [E] Take out the breaching tool, takes 3 s / [Wheel] fast, alarm halfway (more)
 Alt: Card BottomMiddle {28} [E] Take out the breaching tool, takes 3 s / [Wheel] fast way // Halfway, you start the lock's alarm countdown. This tool stops it. Quiet work needs no tool: mouse wheel.
 == the lock, its tool in the bag and the other in hand
 new: Card BottomMiddle {28} [E] Take out the breaching tool, takes 4 s / [Wheel] fast way // Halfway, you start the lock's alarm countdown. This tool stops it. Quiet work needs no tool: mouse wheel.
-known: Card BottomMiddle {9} [E] Take out the breaching tool, takes 4 s / [Wheel] fast (more)
+known: Card BottomMiddle {11} [E] Take out the breaching tool, takes 4 s / [Wheel] fast, alarm halfway (more)
 Alt: Card BottomMiddle {28} [E] Take out the breaching tool, takes 4 s / [Wheel] fast way // Halfway, you start the lock's alarm countdown. This tool stops it. Quiet work needs no tool: mouse wheel.
 == the lock, its disturbance answered
 new: Card BottomMiddle {21} hold [E] Bypass the lock, 30 s, heard 60 m away / [Wheel] fast way // It guards the ore. Mouse wheel: slower and quieter.
@@ -174,7 +174,7 @@ known: Card BottomMiddle {10} hold [E] Bypass the lock, 30 s, heard 60 m / [Whee
 Alt: Card BottomMiddle {21} hold [E] Bypass the lock, 30 s, heard 60 m away / [Wheel] fast way // It guards the ore. Mouse wheel: slower and quieter.
 == the lock, its tool in a bag too full for a swap
 new: Card BottomMiddle {26} hold [E] Bypass the lock, 30 s, heard 60 m away / [Wheel] fast way, cannot swap tools // Halfway, you start its alarm countdown. Mouse wheel: slower and quieter.
-known: Card BottomMiddle {12} hold [E] Bypass the lock, 30 s, heard 60 m / [Wheel] fast, cannot swap (more)
+known: Card BottomMiddle {12} hold [E] Bypass the lock, 30 s, heard 60 m / [Wheel] alarm, cannot swap (more)
 Alt: Card BottomMiddle {26} hold [E] Bypass the lock, 30 s, heard 60 m away / [Wheel] fast way, cannot swap tools // Halfway, you start its alarm countdown. Mouse wheel: slower and quieter.
 == the lock counts: tool in a bag too full for a swap
 new: Countdown BottomMiddle {17} Alarm in 8 s, heard 1000 m away, cannot swap tools (line 80) // Quiet work sets off no alarm.
@@ -182,15 +182,15 @@ known: Countdown BottomMiddle {8} Alarm in 8 s, 1000 m, cannot swap (line 80) (m
 Alt: Countdown BottomMiddle {17} Alarm in 8 s, heard 1000 m away, cannot swap tools (line 80) // Quiet work sets off no alarm.
 == the lock that breaks (#120), its tool in hand
 new: Card BottomMiddle {30} hold [E] Bypass the lock, 30 s, heard 60 m away / [Wheel] fast way, breaks the lock // Halfway, you start its alarm countdown. Broken locks need repair. Mouse wheel: slower and quieter.
-known: Card BottomMiddle {12} hold [E] Bypass the lock, 30 s, heard 60 m / [Wheel] fast, breaks it (more)
+known: Card BottomMiddle {12} hold [E] Bypass the lock, 30 s, heard 60 m / [Wheel] alarm, breaks it (more)
 Alt: Card BottomMiddle {30} hold [E] Bypass the lock, 30 s, heard 60 m away / [Wheel] fast way, breaks the lock // Halfway, you start its alarm countdown. Broken locks need repair. Mouse wheel: slower and quieter.
 == the lock that breaks (#120), its tool not packed
 new: Card BottomMiddle {30} hold [E] Bypass the lock, 30 s, heard 60 m away / [Wheel] fast way, breaks the lock // Halfway, you start its alarm countdown. No breaching tool packed. Mouse wheel: slower and quieter.
-known: Card BottomMiddle {12} hold [E] Bypass the lock, 30 s, heard 60 m / [Wheel] fast, breaks it (more)
+known: Card BottomMiddle {12} hold [E] Bypass the lock, 30 s, heard 60 m / [Wheel] alarm, breaks it (more)
 Alt: Card BottomMiddle {30} hold [E] Bypass the lock, 30 s, heard 60 m away / [Wheel] fast way, breaks the lock // Halfway, you start its alarm countdown. No breaching tool packed. Mouse wheel: slower and quieter.
 == the lock that breaks (#120), its tool not packed, working
 new: Card BottomMiddle {25} hold [E] Bypass the lock, 21 s, heard 60 m away / [Wheel] fast way, breaks the lock (line 30) // No breaching tool. You can let go: the work waits.
-known: Card BottomMiddle {12} hold [E] Bypass the lock, 21 s, heard 60 m / [Wheel] fast, breaks it (line 30) (more)
+known: Card BottomMiddle {12} hold [E] Bypass the lock, 21 s, heard 60 m / [Wheel] alarm, breaks it (line 30) (more)
 Alt: Card BottomMiddle {25} hold [E] Bypass the lock, 21 s, heard 60 m away / [Wheel] fast way, breaks the lock (line 30) // No breaching tool. You can let go: the work waits.
 == the lock that breaks (#120), its tool not packed, begun by someone else
 new: Card BottomMiddle {27} hold [E] Bypass the lock, 30 s, heard 60 m away / starts over // Someone else has begun it. If you take over, it starts over. No breaching tool.
@@ -374,7 +374,7 @@ new: Steps Left {17} The casing, done (line 100) // The ore tank can be freed wh
 new: Steps Left {3} The lock, you
 new: Steps Left {5} The ore tank, your comrade
 new: Steps Left {5} The lift, needs you both
-known: Card BottomMiddle {10} hold [E] Bypass the lock, 21 s, heard 60 m / [Wheel] fast (line 30) (more)
+known: Card BottomMiddle {12} hold [E] Bypass the lock, 21 s, heard 60 m / [Wheel] fast, alarm halfway (line 30) (more)
 known: Steps Left {5} Your comrade: the ore tank
 Alt: Card BottomMiddle {22} hold [E] Bypass the lock, 21 s, heard 60 m away / [Wheel] fast way (line 30) // If you let go, your comrade can start it over.
 Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
@@ -510,7 +510,7 @@ Alt: Card BottomMiddle {23} hold [E] Free the ore tank, 30 s, alarm heard 1000 m
 Alt: Notice Danger {28} Player 2 hears you, on your right <Right> // Your alarm gives you away, for up to 60 s. A hill hides it only from buoys farther than 500 m.
 == the casing at night
 new: Card BottomMiddle {27} hold [E] Break the casing, 40 s, heard 675 m away / [Wheel] fast way // This shell hides the ore. It can jam your cut. Mouse wheel: slower and quieter.
-known: Card BottomMiddle {10} hold [E] Break the casing, 40 s, heard 675 m / [Wheel] fast (more)
+known: Card BottomMiddle {12} hold [E] Break the casing, 40 s, heard 675 m / [Wheel] fast, can jam (more)
 Alt: Card BottomMiddle {27} hold [E] Break the casing, 40 s, heard 675 m away / [Wheel] fast way // This shell hides the ore. It can jam your cut. Mouse wheel: slower and quieter.
 == the lift in rain
 new: Card BottomMiddle {20} hold [E] Lift aboard, 20 s, felt 120 m away / [Wheel] fast way // Lifts the ore tank. Mouse wheel: slower and quieter.
@@ -530,7 +530,7 @@ new: Steps Left {17} The casing, you // The ore tank can be freed while the lock
 new: Steps Left {3} The lock, later
 new: Steps Left {4} The ore tank, later
 new: Steps Left {5} The lift, needs you both
-known: Card BottomMiddle {10} hold [E] Break the casing, 120 s, heard 180 m / [Wheel] safe (more)
+known: Card BottomMiddle {12} hold [E] Break the casing, 120 s, heard 180 m / [Wheel] safe, can jam (more)
 Alt: Card BottomMiddle {27} hold [E] Break the casing, 120 s, heard 180 m away / [Wheel] safe way // This shell hides the ore. It can jam your cut. Mouse wheel: faster or quieter.
 Alt: Steps Left {17} The casing, you // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {3} The lock, later
@@ -582,7 +582,7 @@ new: Steps Left {17} The casing, done (line 100) // The ore tank can be freed wh
 new: Steps Left {3} The lock, you
 new: Steps Left {6} The ore tank, your comrade can
 new: Steps Left {5} The lift, needs you both
-known: Card BottomMiddle {10} hold [E] Bypass the lock, 90 s, heard 30 m / [Wheel] safe (more)
+known: Card BottomMiddle {12} hold [E] Bypass the lock, 90 s, heard 30 m / [Wheel] safe, alarm halfway (more)
 known: Steps Left {7} Your comrade can do the ore tank
 Alt: Card BottomMiddle {23} hold [E] Bypass the lock, 90 s, heard 30 m away / [Wheel] safe way // Halfway, you start its alarm countdown. Mouse wheel: faster or quieter.
 Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
@@ -716,7 +716,7 @@ new: Steps Left {17} The casing, you // The ore tank can be freed while the lock
 new: Steps Left {3} The lock, later
 new: Steps Left {4} The ore tank, later
 new: Steps Left {5} The lift, needs you both
-known: Card BottomMiddle {10} let go, then hold [E] Break the casing, 120 s / [Wheel] safe (more)
+known: Card BottomMiddle {12} let go, then hold [E] Break the casing, 120 s / [Wheel] safe, can jam (more)
 Alt: Card BottomMiddle {30} let go, then hold [E] Break the casing, 120 s, heard 180 m away / [Wheel] safe way // This shell hides the ore. It can jam your cut. Mouse wheel: faster or quieter.
 Alt: Steps Left {17} The casing, you // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {3} The lock, later
@@ -893,7 +893,7 @@ Alt: Steps Left {5} The lift, needs you both
 == the other window has the keys
 new: Card BottomMiddle {27} hold [E] Break the casing, 120 s, heard 180 m away / [Wheel] safe way // This shell hides the ore. It can jam your cut. Mouse wheel: faster or quieter.
 new: Word Top {12} This window has no keys // Press [F1] in the other window, or click.
-known: Card BottomMiddle {10} hold [E] Break the casing, 120 s, heard 180 m / [Wheel] safe (more)
+known: Card BottomMiddle {12} hold [E] Break the casing, 120 s, heard 180 m / [Wheel] safe, can jam (more)
 known: Word Top {12} This window has no keys // Press [F1] in the other window, or click.
 Alt: Card BottomMiddle {27} hold [E] Break the casing, 120 s, heard 180 m away / [Wheel] safe way // This shell hides the ore. It can jam your cut. Mouse wheel: faster or quieter.
 Alt: Word Top {12} This window has no keys // Press [F1] in the other window, or click.
@@ -990,7 +990,7 @@ new: Card BottomMiddle {26} hold [E] Set and test it, 25 s, heard 90 m away / [W
 new: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
 new: Steps Left {3} The springs, done (line 100)
 new: Steps Left {3} The test, you
-known: Card BottomMiddle {12} hold [E] Set and test it, 25 s, heard 90 m / [Wheel] fast, weaker (more)
+known: Card BottomMiddle {12} hold [E] Set and test it, 25 s, heard 90 m / [Wheel] alarm, weaker (more)
 Alt: Card BottomMiddle {26} hold [E] Set and test it, 25 s, heard 90 m away / [Wheel] fast way, lock 10 weaker // Halfway, its alarm countdown starts. Mouse wheel: slower and quieter.
 Alt: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
 Alt: Steps Left {3} The springs, done (line 100)
@@ -1012,7 +1012,7 @@ new: Card BottomMiddle {23} hold [E] Set and test it, 40 s, heard 30 m away / [W
 new: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
 new: Steps Left {3} The springs, done (line 100)
 new: Steps Left {3} The test, you
-known: Card BottomMiddle {11} hold [E] Set and test it, 40 s, heard 30 m / [Wheel] safe (more)
+known: Card BottomMiddle {12} hold [E] Set and test it, 40 s, heard 30 m / [Wheel] alarm halfway (more)
 Alt: Card BottomMiddle {23} hold [E] Set and test it, 40 s, heard 30 m away / [Wheel] safe way // Halfway, its alarm countdown starts. Mouse wheel: faster or quieter.
 Alt: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
 Alt: Steps Left {3} The springs, done (line 100)
@@ -1023,7 +1023,7 @@ new: Card BottomMiddle {27} [E] Take out the breaching tool, takes 3 s / [Wheel]
 new: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
 new: Steps Left {3} The springs, done (line 100)
 new: Steps Left {3} The test, you
-known: Card BottomMiddle {9} [E] Take out the breaching tool, takes 3 s / [Wheel] safe (more)
+known: Card BottomMiddle {11} [E] Take out the breaching tool, takes 3 s / [Wheel] safe, alarm halfway (more)
 Alt: Card BottomMiddle {27} [E] Take out the breaching tool, takes 3 s / [Wheel] safe way // Halfway, the lock's alarm countdown starts. This tool stops it. Quiet work needs no tool: mouse wheel.
 Alt: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
 Alt: Steps Left {3} The springs, done (line 100)
@@ -1034,7 +1034,7 @@ new: Card BottomMiddle {30} hold [E] Set and test it, 25 s, heard 90 m away / [W
 new: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
 new: Steps Left {3} The springs, done (line 100)
 new: Steps Left {3} The test, you
-known: Card BottomMiddle {12} hold [E] Set and test it, 25 s, heard 90 m / [Wheel] fast, weaker (more)
+known: Card BottomMiddle {12} hold [E] Set and test it, 25 s, heard 90 m / [Wheel] alarm, weaker (more)
 Alt: Card BottomMiddle {30} hold [E] Set and test it, 25 s, heard 90 m away / [Wheel] fast way, lock 10 weaker // Halfway, its alarm countdown starts. No breaching tool packed. Mouse wheel: slower and quieter.
 Alt: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
 Alt: Steps Left {3} The springs, done (line 100)
@@ -1515,6 +1515,10 @@ Alt: Steps Left {4} The lock, your comrade
 Alt: Steps Left {6} The ore tank, your comrade can
 Alt: Steps Left {5} The lift, needs you both
 Alt: Steps Left {7} Your backpack, on your left, 7 m
+== fallen: somebody has emptied your backpack
+new: Word Top {5} Somebody has emptied your backpack
+known: Word Top {5} Somebody has emptied your backpack
+Alt: Word Top {5} Somebody has emptied your backpack
 == fallen: at your backpack
 new: Card BottomMiddle {17} [E] Take what you can carry, 450 ore, 2 things, your backpack // What does not fit stays here.
 known: Card BottomMiddle {11} [E] Take what you can carry, 450 ore, 2 things, your backpack (more)

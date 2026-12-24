@@ -31,7 +31,7 @@ public static partial class GuiMatch
             Distress = state.Distress,
             Backpack = state.Backpack,
             OwnBackpack = state.OwnBackpack,
-            Word = state.Word is { Kind: WordKind.Deal or WordKind.BuoyCalls or WordKind.BuoysAhead or WordKind.Emptied or WordKind.Woke } || state is { Word.Kind: WordKind.Down, Distress: not null } ? state.Word : null,
+            Word = state.Word is { Kind: WordKind.Deal or WordKind.BuoyCalls or WordKind.BuoysAhead or WordKind.BackpackGone or WordKind.Emptied or WordKind.Woke } || state is { Word.Kind: WordKind.Down, Distress: not null } ? state.Word : null,
         };
     }
 

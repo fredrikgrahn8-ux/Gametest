@@ -21,6 +21,7 @@ public static partial class GuiStates
         new("awake in the outpost", InTownNow with { Word = new(WordKind.Woke, 1), OwnBackpack = new(GuiSide.Right, 822), Goal = new(GoalIs.Fetch, GuiSide.Right, 820) }) { Still = 0 },
         new("the way to your backpack", new GuiState { Zone = (byte)Zone.FreeLand, OwnBackpack = new(GuiSide.Ahead, 340) }) { Still = 0 },
         new("your backpack lies by the silo", new GuiState { Silo = Two(1, 0b001, 0b010), OwnBackpack = new(GuiSide.Left, 7) }) { Still = 4 },
+        new("somebody has emptied your backpack", new GuiState { Zone = (byte)Zone.FreeLand, Word = new(WordKind.BackpackGone) }) { Still = 0 },
         new("at your backpack", new GuiState { Backpack = Mine }) { Still = 0 },
         new("at your comrade's backpack", new GuiState { Backpack = Theirs }) { Still = 0 },
         new("your comrade's backpack, two things along", new GuiState { Backpack = Theirs with { Ore = 0, Things = 1, Fits = false, Stays = EmptiedStays.Along } }) { Still = 0 },

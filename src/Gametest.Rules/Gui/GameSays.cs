@@ -11,7 +11,9 @@ namespace Gametest.Rules.Gui;
 /// <param name="Faulty">Whether the game cannot go on.</param>
 /// <param name="SilentMs">How long ago the world was last heard of, in milliseconds.</param>
 /// <param name="Covered">Whether nothing on the screen can be read: the screen that a match begins with covers it, or the picture stands still behind it.</param>
-public readonly record struct Link(bool Up, bool Welcomed, bool GroundReady, bool Standing, bool Faulty, long SilentMs, bool Covered = false);
+/// <param name="XCm">Where the player is, in centimetres.</param>
+/// <param name="ZCm">See <paramref name="XCm"/>.</param>
+public readonly record struct Link(bool Up, bool Welcomed, bool GroundReady, bool Standing, bool Faulty, long SilentMs, bool Covered = false, int XCm = 0, int ZCm = 0);
 
 /// <summary>Which moments of the match are words on the quiet screen, and when. Not thread-safe.</summary>
 public sealed class GameSays
@@ -29,7 +31,8 @@ public sealed class GameSays
     private bool troubled;
 
     // One wakes far from where one lay, and the ground there may have to be made first: that word would hide this one.
-    private Word? woke;
+    private readonly Waking waking = new();
+    private int leftBackpack;
     private long? askedAtMs;
     private JobNow? job;
 
@@ -67,15 +70,27 @@ public sealed class GameSays
     public void Take(IMessage message, DistressFacts facts, long nowMs)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        var lay = facts.IsDown;
+        var (lay, had) = (facts.IsDown, facts.OwnId);
+        var wasNear = facts.Near?.Backpack == had;
         facts.Take(message, nowMs);
         if (message is Emptied emptied)
         {
             Say(new Word(WordKind.Emptied) { Emptied = emptied }, nowMs);
         }
-        else if (lay && !facts.IsDown)
+        else if (facts.IsDown)
         {
-            woke = new Word(WordKind.Woke, facts.Own is null ? 0 : 1);
+            waking.Down();
+        }
+        else if (lay)
+        {
+            // An older one can lie elsewhere still: only a new one lies where this player fell.
+            leftBackpack = facts.OwnId != 0 && facts.OwnId != had ? 1 : 0;
+            waking.Up();
+        }
+        else if (had != 0 && facts.OwnId != had && !wasNear)
+        {
+            // It is gone, and the player is nowhere near it.
+            Say(new Word(WordKind.BackpackGone), nowMs);
         }
     }
 
@@ -105,10 +120,9 @@ public sealed class GameSays
             Say(new Word(WordKind.Trouble), nowMs);
         }
 
-        if (woke is { } wakes && link is { GroundReady: true, Standing: true })
+        if (link is { GroundReady: true, Standing: true } && waking.Look(link.XCm, link.ZCm, stands: true, nowMs) == UpIs.Woken)
         {
-            woke = null;
-            Say(wakes, nowMs);
+            Say(new Word(WordKind.Woke, leftBackpack), nowMs);
         }
 
         if (askedAtMs is { } asked && nowMs - asked >= AnswersWithinMs)

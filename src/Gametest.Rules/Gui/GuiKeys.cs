@@ -1,3 +1,5 @@
+using Gametest.Rules.Protocol;
+
 namespace Gametest.Rules.Gui;
 
 /// <summary>How the key E is held, as far as the screen has to say something about it.</summary>
@@ -165,13 +167,14 @@ public static class GuiKeys
     public static WheelDo Wheel(IReadOnlyList<GuiItem> items) =>
         items.Any(i => i.Kind == GuiKind.Bag) ? WheelDo.Choose : items.Any(i => i.HasWays) ? WheelDo.Way : WheelDo.Zoom;
 
-    /// <summary>The key B: it opens the bag and closes it, but not while the hands work.</summary>
+    /// <summary>The key B: it opens the bag and closes it, but not while the hands work, and not for one who lies there: the bag closes then.</summary>
     /// <param name="pressed">Whether it was pressed.</param>
     /// <param name="open">Whether the bag is open.</param>
     /// <param name="works">Whether work is held.</param>
+    /// <param name="lies">Whether the player lies there in a world where one can call for help.</param>
     /// <returns>Whether the bag is open now, and what is said about a press that did nothing.</returns>
-    public static (bool Open, WordKind? Says) Bag(bool pressed, bool open, bool works) =>
-        works ? (false, pressed ? WordKind.BagAtWork : null) : (open != pressed, null);
+    public static (bool Open, WordKind? Says) Bag(bool pressed, bool open, bool works, bool lies = false) =>
+        lies ? (false, null) : works ? (false, pressed ? WordKind.BagAtWork : null) : (open != pressed, null);
 }
 
 /// <summary>
@@ -195,7 +198,7 @@ public sealed class WordNow
         WordKind.BuoyCalls => 5_000,
         WordKind.BuoysAhead => 12_000,
         WordKind.Trouble or WordKind.Plainer => 10_000,
-        WordKind.Emptied or WordKind.Woke => DistressFacts.NewsMs,
+        WordKind.BackpackGone or WordKind.Emptied or WordKind.Woke => DistressFacts.NewsMs,
         _ => 0,
     };
 
@@ -207,13 +210,20 @@ public sealed class WordNow
         ArgumentNullException.ThrowIfNull(word);
         if (StandsForMs(word.Kind) is var stands and > 0)
         {
-            passing = Now(nowMs) is { } now && StandsForMs(now.Kind) > 0 && now.Kind > word.Kind ? passing : (word, nowMs + stands);
+            passing = Now(nowMs) is { } now && StandsForMs(now.Kind) > 0 && now.Kind > word.Kind && !(IsLongNews(now.Kind) && IsAnswer(word)) ? passing : (word, nowMs + stands);
         }
         else
         {
             lasting[word.Kind] = word;
         }
     }
+
+    // They stand for so long that somebody goes on with something else meanwhile: a key pressed then is answered.
+    private static bool IsLongNews(WordKind kind) => kind is WordKind.BackpackGone or WordKind.Emptied or WordKind.Woke;
+
+    // What another did for the player, and what came of being away, answers no key.
+    private static bool IsAnswer(Word word) => word.Kind is WordKind.Refused or WordKind.BagAtWork or WordKind.NotByItself
+        || (word is { Kind: WordKind.Deal, Told.What: var what } && (ToldWhat)what is not (ToldWhat.DeliveredForYou or ToldWhat.OrderIsBack));
 
     /// <summary>Nobody can read a word now: the time of the one that passes begins anew.</summary>
     /// <param name="nowMs">The time.</param>
