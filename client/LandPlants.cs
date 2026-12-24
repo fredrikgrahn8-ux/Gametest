@@ -75,6 +75,7 @@ internal sealed class LandPlants : IDisposable
         maps.GiveTo(fungus);
         maps.GiveTo(combs);
         combs.SetShaderParameter("gone_metres", quality.Combs);
+        combs.SetShaderParameter("dry", 1f);
         fungus.SetShaderParameter("gone_metres", quality.Fungi);
         foreach (var (sort, form, isFar) in from s in Enumerable.Range(0, LandFungus.Sorts) from f in Enumerable.Range(0, LandFungus.FormsEach) from far in Enumerable.Range(0, 2) select (s, f, far == 1))
         {
@@ -82,7 +83,7 @@ internal sealed class LandPlants : IDisposable
             fungi[(FungusName(sort, form), isFar)] = MeshAdapter.ToArrayMesh(built.Mesh, built.Colours);
         }
 
-        foreach (var (form, isFar) in from f in Enumerable.Range(0, LandFungus.FormsEach) from far in Enumerable.Range(0, 2) select (f, far == 1))
+        foreach (var (form, isFar) in from f in Enumerable.Range(0, LandFungus.CombForms) from far in Enumerable.Range(0, 2) select (f, far == 1))
         {
             var built = LandFungus.Comb(form, isFar);
             fungi[(FungusName(CombSort, form), isFar)] = MeshAdapter.ToArrayMesh(built.Mesh, built.Colours);
@@ -321,7 +322,7 @@ internal sealed class LandPlants : IDisposable
             Kind.Pebbles => (PebblesThin, quality.Pebbles.Near, quality.Pebbles.Gone),
             _ => (0f, 0f, float.PositiveInfinity),
         };
-        return new Bulk(instance, mesh, sown.At, count, near, far) { Thins = thins, From = from, Gone = gone, Half = (float)(kind is Kind.Fungi or Kind.Combs or Kind.Stones ? LandGrowth.StoneCellMetres : HighlandGrass.CellMetres) / 2, HasTwoForms = kind is Kind.Fungi or Kind.Combs, Shades = sown.IsBig ? quality.StonesShade : 0 };
+        return new Bulk(instance, mesh, sown.At, count, near, far) { Thins = thins, From = from, Gone = gone, Half = (float)(kind is Kind.Fungi or Kind.Combs or Kind.Stones ? LandGrowth.StoneCellMetres : HighlandGrass.CellMetres) / 2, HasTwoForms = kind is Kind.Fungi or Kind.Combs, Shades = sown.IsBig ? quality.StonesShade : 0, NearForm = kind == Kind.Combs ? quality.CombsNear : NearFormMetres };
     }
 
     /// <summary>What has been worked out for a cell: the numbers of all of one form.</summary>
@@ -343,6 +344,9 @@ internal sealed class LandPlants : IDisposable
         public float From { get; init; }
 
         public float Gone { get; init; }
+
+        /// <summary>So near it has its finer form.</summary>
+        public float NearForm { get; init; } = NearFormMetres;
 
         /// <summary>Half the side of its cell.</summary>
         public float Half { get; init; }
@@ -378,7 +382,7 @@ internal sealed class LandPlants : IDisposable
                 Node.CastShadow = casts ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
             }
 
-            var comesNear = away < NearFormMetres;
+            var comesNear = away < NearForm;
             if (comesNear != isNear)
             {
                 isNear = comesNear;

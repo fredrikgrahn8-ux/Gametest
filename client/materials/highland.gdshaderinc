@@ -76,7 +76,10 @@ vec2 combs_here(vec2 place) {
 vec3 lichen_here(vec2 place, float own) {
 	float part = textureLod(chance, place / 420.0 + 0.23, 1.0).w + 0.22 * (own - 0.5);
 	vec3 one = mix(vec3(0.112, 0.06, 0.053), vec3(0.1, 0.122, 0.112), smoothstep(0.43, 0.49, part));
-	return mix(one, vec3(0.118, 0.103, 0.122), smoothstep(0.58, 0.63, part));
+	vec3 dry = mix(one, vec3(0.118, 0.103, 0.122), smoothstep(0.58, 0.63, part));
+	// Dry it sleeps; in the wet it wakes, and shows the colour that it lives by.
+	float grey = dot(dry, vec3(0.35, 0.5, 0.15));
+	return mix(dry, max(grey + (dry - grey) * 2.6, vec3(0.0)) * 1.9, wet);
 }
 #endif
 

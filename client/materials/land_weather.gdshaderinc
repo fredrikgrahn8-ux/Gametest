@@ -47,6 +47,11 @@ Weathered weather_on(Weathered dry, vec3 at_, float from_here, vec3 facing, vec3
 		now.shine = max(now.shine, mix(now.shine, 0.45, wetness));
 		// It gathers where it is level and low, first of all in the wheel tracks, and stones stand up out of it.
 		float level = wet * (0.3 * of.x + 0.55 * lump.y + 0.3 * smoothstep(0.55, 0.95, of.z) - 0.02 - 14.0 * (1.0 - facing.y));
+		// Between the stones and the straws the water stands where they are low, and the sky is seen in it: that is how one sees by day that it rains.
+		float film = wet * ramp(0.62, 0.34, of.y + 0.25 * fine.x) * (1.0 - ramp(12.0, 60.0, from_here));
+		now.rough = mix(now.rough, 0.2, 0.85 * film);
+		now.shine = mix(now.shine, 0.55, film);
+		now.leans = mix(now.leans, facing, 0.7 * film);
 		float water = ramp(0.0, 0.07, level - 0.34 * of.y) * (1.0 - ramp(90.0, 260.0, from_here));
 		if (water > 0.0) {
 			vec2 ripples = vec2(0.0);

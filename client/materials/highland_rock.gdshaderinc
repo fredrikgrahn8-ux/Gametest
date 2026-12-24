@@ -103,6 +103,10 @@ void fragment() {
 	tone *= mix(vec3(1.0), band > 0.0 ? vec3(1.32, 1.4, 1.5) : vec3(0.66, 0.6, 0.6), min(abs(band) * 1.9, 0.75) * (1.0 - ramp(0.6, 0.9, n.y)));
 #else
 	tone = colour.rgb / MEAN * mix(GRANITE, RED, red) * (0.72 + 0.5 * own.x) * (1.0 + 0.4 * lump.x);
+#ifdef LAND
+	// The smaller they are the more alike, and the nearer to the ground's own colour: else they are what one sees first.
+	tone = mix(tone, mix(GRANITE, RED, red) * 0.92, 0.55 * (1.0 - ramp(0.08, 0.4, own.w)));
+#endif
 #endif
 	float weather = dot(n, normalize(vec3(-WIND.x, 0.55, -WIND.y)));
 #ifndef GRAVEL

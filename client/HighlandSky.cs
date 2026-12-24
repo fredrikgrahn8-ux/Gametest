@@ -11,6 +11,7 @@ internal sealed class HighlandSky : IDisposable
 {
     private const string SkyShader = "res://materials/highland_sky.gdshader";
     private const string CloudShader = "res://materials/highland_cloud.gdshader";
+    private const string MoonShader = "res://materials/highland_moon.gdshader";
 
     // From here down the sun is said to be low, in degrees over the horizon, and here all the way.
     private const float LowFrom = 26;
@@ -36,6 +37,8 @@ internal sealed class HighlandSky : IDisposable
     private readonly ShaderMaterial cloud;
     private readonly SphereMesh cloudForm;
     private readonly MeshInstance3D clouds;
+    private readonly ShaderMaterial moon;
+    private readonly QuadMesh moonForm = new() { Size = new Vector2(2, 2) };
 
     /// <summary>The sky over what is under this node.</summary>
     public HighlandSky(Node parent, PlaceMaps maps)
@@ -45,14 +48,23 @@ internal sealed class HighlandSky : IDisposable
         sky.SetShaderParameter("giant", Giant);
         sky.SetShaderParameter("giant_size", RingedGiant.Size);
         sky.SetShaderParameter("axis", new Vector3(RingedGiant.Axis.X, RingedGiant.Axis.Y, RingedGiant.Axis.Z));
-        sky.SetShaderParameter("sister", new Vector3(RingedGiant.SisterWay.X, RingedGiant.SisterWay.Y, RingedGiant.SisterWay.Z));
-        sky.SetShaderParameter("sister_size", RingedGiant.SisterSize);
         dome = new Sky { SkyMaterial = sky, RadianceSize = Sky.RadianceSizeEnum.Size128 };
         cloud = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(CloudShader) };
         cloud.SetShaderParameter("chance", maps.Chance);
         cloudForm = new SphereMesh { Radius = CloudMetres, Height = 2 * CloudMetres, RadialSegments = 32, Rings = 16 };
         clouds = new MeshInstance3D { Name = "Clouds", Mesh = cloudForm, MaterialOverride = cloud, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         parent.AddChild(clouds);
+        // Behind the clouds, which are drawn after it.
+        moon = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(MoonShader), RenderPriority = -1 };
+        moon.SetShaderParameter("chance", maps.Chance);
+        moon.SetShaderParameter("way", new Vector3(RingedGiant.SisterWay.X, RingedGiant.SisterWay.Y, RingedGiant.SisterWay.Z));
+        moon.SetShaderParameter("size", RingedGiant.SisterSize);
+        moon.SetShaderParameter("metres", CloudMetres - 100);
+        // Its shader puts it where it is, so it is never left out for where its form is.
+        clouds.AddChild(new MeshInstance3D
+        {
+            Name = "TideWorld", Mesh = moonForm, MaterialOverride = moon, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(-CloudMetres * Vector3.One, 2 * CloudMetres * Vector3.One),
+        });
         Air = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky, Sky = dome,
@@ -79,7 +91,7 @@ internal sealed class HighlandSky : IDisposable
     /// <summary>How far into the night it is: 0 until the sun has set, and then up to 1.</summary>
     public float Night { get; private set; }
 
-    /// <summary>Shows the cloud, or not.</summary>
+    /// <summary>Shows the cloud and Tide World behind it, or not.</summary>
     public void ShowClouds(bool on) => clouds.Visible = on;
 
     /// <summary>The cloud's dome goes with the camera.</summary>
@@ -90,6 +102,7 @@ internal sealed class HighlandSky : IDisposable
     {
         sky.SetShaderParameter(name, value);
         cloud.SetShaderParameter(name, value);
+        moon.SetShaderParameter(name, value);
     }
 
     /// <summary>The light of an hour.</summary>
@@ -106,6 +119,7 @@ internal sealed class HighlandSky : IDisposable
         var shines = hour.SunEnergy * new Vector3(hour.Sun.Red * Star.R, hour.Sun.Green * Star.G, hour.Sun.Blue * Star.B);
         sky.SetShaderParameter("to_the_sun", toSun);
         cloud.SetShaderParameter("to_sun", toSun);
+        moon.SetShaderParameter("to_sun", toSun);
         Tell("sun_light", shines);
         // The eye opens in the dark, or nothing would be seen of what the match lets one see.
         Air.TonemapExposure = Mathf.Lerp(Mathf.Lerp(DayExposure, DuskExposure, low), NightExposure, night);
@@ -119,6 +133,8 @@ internal sealed class HighlandSky : IDisposable
         Air.Dispose();
         cloud.Dispose();
         cloudForm.Dispose();
+        moon.Dispose();
+        moonForm.Dispose();
         dome.Dispose();
         sky.Dispose();
     }
