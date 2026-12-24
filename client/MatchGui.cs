@@ -1,5 +1,6 @@
 using Gametest.Client.Gui;
 using Gametest.Logic;
+using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules;
@@ -28,6 +29,7 @@ public partial class Match
     private readonly EKey eKey = new();
     private readonly NumberKeys numberKeys = new();
     private readonly GameSays says = new();
+    private readonly LineAhead lineAhead = new();
     private Control oldLines = null!;
     private MatchScreen? screen;
     private bool oldScreen;
@@ -92,10 +94,12 @@ public partial class Match
         if (screen.Visible && now - screenAtMs >= ScreenEveryMs)
         {
             screenAtMs = now;
+            LookAhead(now);
             sees = SeesNow(now);
             screenState = GuiMatch.StateOf(sees);
             var more = hasControls && Input.IsActionPressed("words");
-            screen.Show(oldScreen ? GuiMatch.WithoutOldLines(screenState) : screenState, more, TargetAt(), (long)now);
+            screen.Show(oldScreen ? GuiMatch.WithoutOldLines(screenState) : screenState, more, TargetAt(), shoulder.HasFigureAtTheRight, (long)now);
+            ShowNames();
         }
         else if (!oldScreen && screenState.Target is not null)
         {
@@ -104,6 +108,28 @@ public partial class Match
 
         KeyE(now);
     }
+
+    // The line of buoys, in a world whose server watches with it.
+    private void LookAhead(ulong now)
+    {
+        if (lastYou?.Sensors is { } told && told.Any(b => BuoyLine.NumberOf(b.SensorId) > 0) && lineAhead.Look((int)Math.Round(x * 100f), (int)Math.Round(z * 100f)))
+        {
+            says.Say(new Word(WordKind.BuoysAhead), (long)now);
+        }
+    }
+
+    // The names over heads and things: with the quiet screen its own, and only where they tell something.
+    private void ShowNames()
+    {
+        silo.ShowName(!oldScreen, oldScreen || NamesOver.Silo(sees), camera);
+        crates.ShowNames(!oldScreen, t => oldScreen || NamesOver.Thing(sees, t.XCm, t.ZCm), camera);
+        foreach (var (id, other) in others)
+        {
+            other.Node.ShowName(oldScreen ? null : GuiWords.NameOf(PlaceOf(id)), oldScreen || NamesOver.Player(sees, id), camera);
+        }
+    }
+
+    private byte PlaceOf(int playerId) => othersTold.TryGetValue(playerId, out var other) ? other.Place : (byte)0;
 
     private void KeyE(ulong now)
     {
@@ -329,6 +355,7 @@ public partial class Match
         PlayerId = OwnId,
         HasOutpost = welcome?.Outpost ?? false,
         Outpost = outpost.Newest,
+        Order = outpost.Order,
         LockerRows = outpost.Rows,
         RowsOpen = outpost.RowsOpen,
         Ore = oreCarried,
@@ -340,8 +367,14 @@ public partial class Match
         BagOpen = bagOpen,
         ChosenId = chosenId,
         Things = crates.Seen,
-        Others = [.. seenOthers.Where(o => others.ContainsKey(o.PlayerId)).Select(o => new OtherSeen(o.PlayerId, o.Place, o.State.XCm, o.State.ZCm, perceptionShown.Of(o.PlayerId), o.WarnPercent))],
+        Others = [.. seenOthers.Where(o => others.ContainsKey(o.PlayerId)).Select(o => new OtherSeen(o.PlayerId, o.Place, o.State.XCm, o.State.ZCm, perceptionShown.Of(o.PlayerId), o.WarnPercent)
+        {
+            AtStep = o.WorkStep > 0 ? o.WorkStep - 1 : null,
+            Hands = (HandsHold)o.Hands,
+        })],
         Buoys = lastYou?.Sensors,
+        AlarmHeard = heardSounds.AlarmNow((long)now),
+        ShotHeard = heardSounds.ShotNow((long)now),
         TargetId = markHeld.Holds((long)now) && markHeld.Target is { } target && OnScreen(target.PlayerId) ? target.PlayerId : 0,
         AimPercent = markHeld.Target?.YourLock ?? 0,
         ShotAtMs = shotAtMs,

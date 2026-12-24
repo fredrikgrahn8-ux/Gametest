@@ -5,32 +5,33 @@ using Godot;
 namespace Gametest.Client.Gui;
 
 /// <summary>
-/// The card and the countdown, at the bottom in the middle. A card is the key beside what it does, and under it what
+/// The card and the countdown, beside the player's own figure. A card is the key beside what it does, and under it what
 /// that costs; a countdown is the danger with its seconds, why it comes, and then the key that ends it.
 /// </summary>
 internal sealed partial class GuiLayout
 {
-    private void Doing(GuiItem item, float free, bool alt)
+    private void Doing(GuiItem item, bool alt)
     {
         const GuiPart Part = GuiPart.Doing;
         var urgent = item.Kind == GuiKind.Countdown;
         var act = urgent ? item.Action : item.Title;
         var indent = Math.Max(sizes.KeyHeight(GuiText.Key), item.Key.Length > 0 ? KeyWidth(item.Key, GuiText.Key) : 0) + sizes.KeyGap;
+        var atEnd = alt ? sizes.ThingGap + RestingAltWidth() : 0;
         var needs = indent + Width(act, urgent ? GuiText.WayOut : GuiText.Title);
-        needs = urgent ? Math.Max(needs, Width(item.Title, GuiText.Danger) + sizes.ThingGap + Width(item.Reach, GuiText.Name)) : needs;
+        needs = urgent ? Math.Max(needs, Width(item.Title, GuiText.Danger) + sizes.ThingGap + Width(item.Reach, GuiText.Name) + atEnd) : needs + atEnd;
 
-        // A card of the usual width stands in the middle, and a longer one begins in the same place, so that the key is
-        // always found there, with Alt held too: facts that would reach the abilities take another line. Only a title
-        // that is too long, or a narrow window, can move it, and never so far that the word before the key is outside.
-        var end = Math.Min(free - sizes.ThingGap, sizes.Window.X - sizes.EdgeX);
+        // It always begins in the same place, so that the key is found there, with Alt held too. Only a title that is too
+        // long can move it. Where a narrow window has the figure under that place, it stands on the figure's other side, and
+        // the word before the key is never outside.
+        var end = sizes.Window.X - sizes.EdgeX;
         var width = Math.Max(sizes.CardWidth, needs);
-        var x = MathF.Round((sizes.Window.X - sizes.CardWidth) / 2);
         var before = item.Key.Length > 0 && keySays.Length > 0 ? Width(keySays, GuiText.Name) + sizes.PartGap : 0;
-        x = Math.Max(sizes.EdgeX + before, Math.Min(x, end - width));
+        var x = Math.Max(sizes.EdgeX + before, figureIsRight && !sizes.CardClearsTheRight ? 0 : Math.Min(sizes.CardLeft, end - width));
+        cardBegins = x - before;
         var y = sizes.CardTop;
         if (urgent)
         {
-            y = Danger(item, x, y, width, end);
+            y = Danger(item, x, y, width - atEnd, end);
         }
 
         if (act.Length > 0)
@@ -41,7 +42,7 @@ internal sealed partial class GuiLayout
 
         if (alt)
         {
-            var (after, line) = urgent ? (x + width, sizes.LineOf(GuiText.Danger)) : (x + indent + Width(act, GuiText.Title), sizes.KeyHeight(GuiText.Key));
+            var (after, line) = urgent ? (x + width - atEnd, sizes.LineOf(GuiText.Danger)) : (x + indent + Width(act, GuiText.Title), sizes.KeyHeight(GuiText.Key));
             RestingAlt(Part, after + sizes.ThingGap, sizes.CardTop + (line / 2));
         }
 

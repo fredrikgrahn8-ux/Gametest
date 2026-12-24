@@ -1,3 +1,4 @@
+using Gametest.Client.Gui;
 using Gametest.Logic.Things;
 using Gametest.Rules;
 using Gametest.Rules.Protocol;
@@ -22,7 +23,7 @@ public partial class CrateView : Node3D
     private readonly List<(MeshInstance3D Box, CrateRecipe Recipe, int Id)> shown = [];
     private uint lastTurn;
 
-    private readonly List<(MeshInstance3D Box, BoxMesh Mesh, Label3D Label)> pool = [];
+    private readonly List<(MeshInstance3D Box, BoxMesh Mesh, Label3D Label, NameLook Look)> pool = [];
 
     /// <summary>The crates of the last message shown, for the client to choose from when it picks one up.</summary>
     public ThingSeen[] Seen { get; private set; } = [];
@@ -52,7 +53,7 @@ public partial class CrateView : Node3D
 
         for (var i = 0; i < pool.Count; i++)
         {
-            var (box, mesh, label) = pool[i];
+            var (box, mesh, label, _) = pool[i];
             if (i >= seen.Length)
             {
                 box.Visible = false;
@@ -88,7 +89,20 @@ public partial class CrateView : Node3D
         }
     }
 
-    private (MeshInstance3D, BoxMesh, Label3D) MakeBox()
+    /// <summary>The names as the quiet screen has them, or as they were made.</summary>
+    /// <param name="quiet">Whether the quiet screen is up.</param>
+    /// <param name="shows">Whether a thing is worth a name, by its place in centimetres.</param>
+    /// <param name="seenBy">The camera.</param>
+    internal void ShowNames(bool quiet, Func<ThingSeen, bool> shows, Camera3D seenBy)
+    {
+        for (var i = 0; i < Math.Min(pool.Count, Seen.Length); i++)
+        {
+            pool[i].Look.Be(quiet, seenBy);
+            pool[i].Label.Visible = shows(Seen[i]);
+        }
+    }
+
+    private (MeshInstance3D, BoxMesh, Label3D, NameLook) MakeBox()
     {
         var mesh = new BoxMesh();
         var box = new MeshInstance3D
@@ -112,6 +126,6 @@ public partial class CrateView : Node3D
         };
         box.AddChild(label);
         AddChild(box);
-        return (box, mesh, label);
+        return (box, mesh, label, new NameLook(label));
     }
 }

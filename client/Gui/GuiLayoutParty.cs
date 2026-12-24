@@ -5,14 +5,13 @@ namespace Gametest.Client.Gui;
 
 /// <summary>
 /// The places of what is said: who notices the player and what the game says for a moment, at the top in the middle; the
-/// player's own state at the bottom left, or over the card in a window too narrow to have it beside; and the job's steps
-/// over that.
+/// player's own state at the bottom left, or over the card where that leaves no room beside it; and the job's steps over
+/// that.
 /// </summary>
 internal sealed partial class GuiLayout
 {
     // Whether the left has room beside the card, with the word before its key.
-    private bool HasRoomBesideCard =>
-        sizes.EdgeX + sizes.NarrowWidth + sizes.PartGap <= ((sizes.Window.X - sizes.CardWidth) / 2) - sizes.PartGap - Width(keySays, GuiText.Name);
+    private bool HasRoomBesideCard => sizes.EdgeX + sizes.NarrowWidth + sizes.PartGap <= cardBegins;
 
     // Where the left ends: at the bottom, or over the card.
     private float LeftEnds => HasRoomBesideCard ? sizes.Window.Y - sizes.EdgeY : TopOf(GuiPart.Doing, sizes.CardTop) - sizes.ThingGap;

@@ -33,7 +33,7 @@ internal enum GuiText
     /// <summary>The names of abilities, and what a step costs.</summary>
     Name,
 
-    /// <summary>The name of an ability that is not ready, or of an empty place: the same in the lighter weight.</summary>
+    /// <summary>The name of an ability that is not ready, the same in the lighter weight.</summary>
     QuietName,
 
     /// <summary>Facts and reasons.</summary>
@@ -281,6 +281,45 @@ internal static class GuiStyle
     };
 }
 
+/// <summary>
+/// The name over a head or a thing in the world: in the quiet screen's own letters, small, and hidden by what stands before
+/// it, so that it lies over nobody near by; or as it was made, which is what the old screen has.
+/// </summary>
+/// <param name="label">The label.</param>
+internal sealed class NameLook(Label3D label)
+{
+    private const int DrawnAt = 52;
+    private const int Outline = 12;
+
+    private readonly (Font? Font, int FontSize, float PixelSize, bool FixedSize, bool NoDepthTest, int OutlineSize, Color OutlineColour) made =
+        (label.Font, label.FontSize, label.PixelSize, label.FixedSize, label.NoDepthTest, label.OutlineSize, label.OutlineModulate);
+
+    private bool isQuiet;
+
+    /// <summary>Has the name look quiet, or as it was made.</summary>
+    /// <param name="quiet">Whether the quiet screen is up.</param>
+    /// <param name="seenBy">The camera, whose angle decides how large it is drawn.</param>
+    public void Be(bool quiet, Camera3D seenBy)
+    {
+        ArgumentNullException.ThrowIfNull(seenBy);
+        if (quiet)
+        {
+            var sizes = new GuiSizes(seenBy.GetViewport().GetVisibleRect().Size);
+            label.PixelSize = sizes.Of(GuiText.KeyInWords) / sizes.Window.Y * 2 * MathF.Tan(Mathf.DegToRad(seenBy.Fov) / 2) / DrawnAt;
+        }
+
+        if (quiet == isQuiet)
+        {
+            return;
+        }
+
+        isQuiet = quiet;
+        (label.Font, label.FontSize, label.FixedSize, label.NoDepthTest) = quiet ? (GuiStyle.Typeface(GuiText.Name), DrawnAt, true, false) : (made.Font, made.FontSize, made.FixedSize, made.NoDepthTest);
+        (label.OutlineSize, label.OutlineModulate) = quiet ? (Outline, GuiStyle.Dark(GuiStyle.BagVeil)) : (made.OutlineSize, made.OutlineColour);
+        label.PixelSize = quiet ? label.PixelSize : made.PixelSize;
+    }
+}
+
 /// <summary>The style's sizes and distances in a window, in its pixels. All follow the window's height.</summary>
 /// <param name="Window">The window's size.</param>
 internal readonly record struct GuiSizes(Vector2 Window)
@@ -292,10 +331,22 @@ internal readonly record struct GuiSizes(Vector2 Window)
     public float EdgeY => Px(61);
 
     /// <summary>
-    /// Where the card begins: always here, so that nothing moves when its words come and go. The player's own feet end over
-    /// it, as the camera stands.
+    /// Where the card begins: always here, so that nothing moves when its words come and go. All but the longest end over the
+    /// abilities, which stand under it.
     /// </summary>
-    public float CardTop => MathF.Round(Window.Y * 0.757f);
+    public float CardTop => Window.Y - EdgeY - KeyHeight(GuiText.Key) - PartGap - Px(250);
+
+    /// <summary>
+    /// The card's left edge: beside the player's own figure and not over it. It is as far to the right as the window lets it
+    /// be, but in a very wide one no farther from the figure than in the usual shape.
+    /// </summary>
+    public float CardLeft => MathF.Round(Math.Min(Window.X - EdgeX - CardWidth, (Window.X / 2) + (Window.Y * 0.3f)));
+
+    /// <summary>
+    /// Whether the card at its place is clear of a figure that stands in the right half, as it does with the camera over the
+    /// left shoulder. In a narrow window it is not.
+    /// </summary>
+    public bool CardClearsTheRight => CardLeft >= (Window.X / 2) + (Window.Y * 0.2f);
 
     /// <summary>The card's width, unless its words need more.</summary>
     public float CardWidth => Px(576);
@@ -308,6 +359,9 @@ internal readonly record struct GuiSizes(Vector2 Window)
 
     /// <summary>The widest the words of a notice or of a target are.</summary>
     public float NarrowWidth => Math.Max(Px(430), MathF.Round(Of(GuiText.Small) * 16.5f));
+
+    /// <summary>The widest the words over the dots are.</summary>
+    public float DotsWhyWidth => Px(285);
 
     /// <summary>The bag's left edge and top.</summary>
     public Vector2 BagAt => new(Px(173), Px(150));

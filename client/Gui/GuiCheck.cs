@@ -23,7 +23,8 @@ namespace Gametest.Client.Gui;
 /// value, and is found by drawing the world with it and without. It is asked over the grounds that the file names, and the most of
 /// them counts. What lies beside the open bag is measured, and not the bag. Contrast is that of the words as drawn
 /// against the lightest pixel close to the letters, found by drawing the same picture without the words; it too is asked
-/// over the grounds that the file names.
+/// over the grounds that the file names. The card is also asked how much of the player's own figure it stands over, with the
+/// usual camera and with the one over either shoulder; that number is this file's and not the owner's.
 /// </remarks>
 public partial class GuiCheck : Node
 {
@@ -34,6 +35,18 @@ public partial class GuiCheck : Node
 
     // Half of a screen at 1920 x 1080, as each of a test match's two windows has it: narrow, and the hardest to fit.
     private const string SideBySide = "960x1040";
+
+    // The most of the player's own figure that the card may stand over, in per cent: a hem of it, in a narrow window.
+    private const double OverTheFigureAtMostPercent = 2;
+
+    // Where the player's own figure is seen, in shares of the window's height from the middle of its top: measured in pictures of the match on
+    // 24 December 2026, with the usual camera as it stands at first, and over the right and the left shoulder.
+    private static readonly (string Name, bool IsRight, Rect2 At)[] Figures =
+    [
+        ("usual", false, new(-0.058f, 0.455f, 0.115f, 0.315f)),
+        ("right shoulder", false, new(-0.25f, 0.4f, 0.2f, 0.59f)),
+        ("left shoulder", true, new(0.035f, 0.4f, 0.2f, 0.59f)),
+    ];
 
     // How far from a letter its ground is asked for, in the picture's own pixels, in every window.
     private const int CloseToLetters = 2;
@@ -206,10 +219,28 @@ public partial class GuiCheck : Node
         double? resting = told == Told.Known && items.Any(i => i.Kind == GuiKind.Dots) ? await Covered(moment) : null;
         view.LeaveOut();
 
+        var over = OverTheFigure(size);
+
         // A lone stop or comma is no word: it is too small to be drawn in its full colour.
         var words = view.Marks.OfType<WordsMark>().Where(w => w.Words.Any(char.IsLetterOrDigit)).ToList();
         var least = await LeastContrast(size, moment, words, $"{told.ToString().ToLowerInvariant()}-{name}");
-        Judge(size, $"{told.ToString().ToLowerInvariant(),-5} {name,-34}", (told, alt), items, (covered, resting), words, least);
+        Judge(size, $"{told.ToString().ToLowerInvariant(),-5} {name,-34}", (told, alt), items, (covered, resting, over), words, least);
+    }
+
+    // How much of the figure the card stands over, in the camera where it is most.
+    private (double Percent, string Camera) OverTheFigure(Vector2I size)
+    {
+        var most = (Percent: 0.0, Camera: "none");
+        foreach (var (name, isRight, at) in Figures)
+        {
+            view.FigureIsRight = isRight;
+            var figure = new Rect2((size.X / 2f) + (at.Position.X * size.Y), at.Position.Y * size.Y, at.Size * size.Y);
+            var percent = 100.0 * view.Marks.Where(m => m.Part == GuiPart.Doing && m is WordsMark or KeyMark or LineMark).Sum(m => figure.Intersection(m.Box).Area) / figure.Area;
+            most = percent > most.Percent ? (percent, name) : most;
+        }
+
+        view.FigureIsRight = false;
+        return most;
     }
 
     // The words that stand out least from what is behind them, over all the grounds. The first picture is kept.
@@ -248,12 +279,12 @@ public partial class GuiCheck : Node
         string name,
         (Told Told, bool Alt) seen,
         IReadOnlyList<GuiItem> items,
-        (double Covered, double? Resting) share,
+        (double Covered, double? Resting, (double Percent, string Camera) Over) share,
         List<WordsMark> words,
         (double Contrast, string Words, GuiBehind Behind) least)
     {
         var (told, alt) = seen;
-        var (covered, resting) = share;
+        var (covered, resting, over) = share;
         var smallest = words.Select(w => w.Pixels).DefaultIfEmpty(0).Min();
         var things = GuiNow.Things(items);
         var most = items.Select(i => i.Words).DefaultIfEmpty(0).Max();
@@ -261,7 +292,7 @@ public partial class GuiCheck : Node
         var coveredAtMost = alt ? limits.CoveredWithAltAtMostPercent
             : told == Told.Known ? limits.CoveredKnownAtMostPercent : limits.CoveredFirstTimesAtMostPercent;
         var line = Text(
-            $"gui: {size.X}x{size.Y} {name} things {things}  words {most,2}  covered {covered,4:0.0} %{(items.Any(i => i.Kind == GuiKind.Bag) ? " beside the bag" : string.Empty)}{(resting is null ? string.Empty : $" (at rest {resting:0.00} %)")}  text {smallest} px  contrast {(words.Count == 0 ? "-" : $"{least.Contrast:0.00} ({least.Behind}: {least.Words})")}: ");
+            $"gui: {size.X}x{size.Y} {name} things {things}  words {most,2}  covered {covered,4:0.0} %{(items.Any(i => i.Kind == GuiKind.Bag) ? " beside the bag" : string.Empty)}{(resting is null ? string.Empty : $" (at rest {resting:0.00} %)")}{(over.Percent > 0 ? $"  over the player {over.Percent:0.0} % ({over.Camera})" : string.Empty)}  text {smallest} px  contrast {(words.Count == 0 ? "-" : $"{least.Contrast:0.00} ({least.Behind}: {least.Words})")}: ");
         var textAtLeast = (int)Math.Floor(limits.TextAtLeastPixels * new GuiSizes(size).Scale);
         Ask(
             [
@@ -271,6 +302,7 @@ public partial class GuiCheck : Node
                 (resting is null || resting <= limits.RestingMarksAtMostPercent, Text($"at most {limits.RestingMarksAtMostPercent} % at rest")),
                 (words.Count == 0 || smallest >= textAtLeast, $"text at least {textAtLeast} px"),
                 (collides is null, $"words on words, or outside the window: {collides}"),
+                (over.Percent <= OverTheFigureAtMostPercent, Text($"the card over the player: {over.Percent:0.0} % of the figure, {over.Camera}")),
                 (least.Contrast >= limits.ContrastAtLeast, Text($"contrast at least {limits.ContrastAtLeast}")),
             ],
             line);

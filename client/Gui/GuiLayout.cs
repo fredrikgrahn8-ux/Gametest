@@ -6,8 +6,8 @@ using Godot;
 namespace Gametest.Client.Gui;
 
 /// <summary>
-/// Puts the items in their places: doing at the bottom in the middle, abilities at the bottom right, danger at the top in
-/// the middle, the lock at the target, the bag at the top left. All sizes are the style's.
+/// Puts the items in their places: doing beside the player's own figure, at its right, abilities under it at the bottom
+/// right, danger at the top in the middle, the lock at the target, the bag at the top left. All sizes are the style's.
 /// </summary>
 internal sealed partial class GuiLayout
 {
@@ -16,23 +16,28 @@ internal sealed partial class GuiLayout
     private readonly List<GuiMark> marks = [];
     private readonly GuiSizes sizes;
     private readonly Rect2 target;
+    private readonly bool figureIsRight;
 
-    // What stands before the key of the card.
+    // What stands before the key of the card, and where the card begins with it; without a card, the window's end.
     private string keySays = string.Empty;
+    private float cardBegins;
 
-    private GuiLayout(Vector2 window, Rect2 target)
+    private GuiLayout(Vector2 window, Rect2 target, bool figureIsRight)
     {
         sizes = new GuiSizes(window);
+        cardBegins = window.X;
         this.target = target;
+        this.figureIsRight = figureIsRight;
     }
 
     /// <summary>The marks for the items.</summary>
     /// <param name="items">What to show.</param>
     /// <param name="window">The view's size.</param>
     /// <param name="target">Where the target is seen, in the view's pixels.</param>
-    public static IReadOnlyList<GuiMark> Of(IReadOnlyList<GuiItem> items, Vector2 window, Rect2 target)
+    /// <param name="figureIsRight">Whether the player's own figure stands in the right half, as it does with the camera over the left shoulder.</param>
+    public static IReadOnlyList<GuiMark> Of(IReadOnlyList<GuiItem> items, Vector2 window, Rect2 target, bool figureIsRight = false)
     {
-        var layout = new GuiLayout(window, target);
+        var layout = new GuiLayout(window, target, figureIsRight);
         layout.Place(items);
         return layout.marks;
     }
@@ -60,10 +65,8 @@ internal sealed partial class GuiLayout
 
         if (items.FirstOrDefault(i => i.Kind is GuiKind.Card or GuiKind.Countdown) is { } doing)
         {
-            // The abilities in one line stand lower than most of the card, and do not keep it to their left.
             keySays = doing.KeySays;
-            var inOneLine = row.Count > 0 && row.All(i => i.Why is null);
-            Doing(doing, inOneLine ? sizes.Window.X : LeftOf(GuiPart.Abilities), doing == alone);
+            Doing(doing, doing == alone);
             KeepOff(GuiPart.Doing, GuiPart.Abilities);
         }
 
@@ -97,11 +100,9 @@ internal sealed partial class GuiLayout
         }
     }
 
-    private float LeftOf(GuiPart part) => marks.Where(m => m.Part == part).Select(m => m.Box.Position.X).Append(sizes.Window.X).Min();
-
     private float TopOf(GuiPart part, float orElse) => marks.Where(m => m.Part == part).Select(m => m.Box.Position.Y).DefaultIfEmpty(orElse).Min();
 
-    // Moves a part up until none of it stands on or beside the other. Only a narrow window has them so close.
+    // Moves a part up until none of it stands on or beside the other.
     private void KeepOff(GuiPart part, GuiPart other)
     {
         var others = marks.Where(m => m.Part == other).Select(m => m.Box.Grow(sizes.PartGap)).ToList();
@@ -156,26 +157,25 @@ internal sealed partial class GuiLayout
     // The middle of the lowest line at the bottom right: the dots, the row and the Alt mark all stand on it.
     private float AbilitiesMiddle => sizes.Window.Y - sizes.EdgeY - (sizes.KeyHeight(GuiText.Key) / 2);
 
-    // The words for one who is new stand over the dots and no wider, and the dots do not move when they go. They end with the
-    // key that Alt is shown by here, so that it is drawn once: the last line stops right over it.
+    // The words for one who is new stand over the dots, a dot for each ability, and the dots do not move when they go. They
+    // end with the key that Alt is shown by here, so that it is drawn once: the last line stops right over it.
     private void Dots(GuiItem item)
     {
         const GuiPart Part = GuiPart.Abilities;
         var middle = AbilitiesMiddle;
         var x = sizes.Window.X - sizes.EdgeX - RestingAltWidth();
         RestingAlt(Part, x, middle);
-        var left = x -= sizes.KeyGap + (GuiNow.AbilityPlaces * sizes.Dot) + ((GuiNow.AbilityPlaces - 1) * sizes.DotGap);
-        for (var i = 1; i <= GuiNow.AbilityPlaces; i++)
+        x -= sizes.KeyGap + (item.Facts.Count * sizes.Dot) + ((item.Facts.Count - 1) * sizes.DotGap);
+        foreach (var name in item.Facts)
         {
-            var name = i.ToString(CultureInfo.InvariantCulture);
-            Dot(Part, "dot " + name, x + (sizes.Dot / 2), middle, sizes.Dot, item.Facts.Contains(name));
+            Dot(Part, "dot " + name, x + (sizes.Dot / 2), middle, sizes.Dot, true);
             x += sizes.Dot + sizes.DotGap;
         }
 
         if (item.Why is { } why)
         {
             var words = why.EndsWith($"[{Alt}]", StringComparison.Ordinal) ? why[..^(Alt.Length + 2)].TrimEnd() : why;
-            var lines = Wrapped(words, sizes.Window.X - sizes.EdgeX - left);
+            var lines = Wrapped(words, sizes.DotsWhyWidth);
             var y = middle - (sizes.KeyHeight(GuiText.RestingKey) / 2) - sizes.PartGap - (sizes.LineOf(GuiText.Small) * lines.Count);
             foreach (var (line, i) in lines.Select((l, i) => (l, i)))
             {
@@ -231,7 +231,6 @@ internal sealed partial class GuiLayout
         var y = sizes.Window.Y - sizes.EdgeY - row.Sum(Height) - (sizes.PartGap * (row.Count - 1));
         foreach (var item in row)
         {
-            // An empty place has one line, in the middle of its key.
             var tone = item.Ready ? GuiTone.White : GuiTone.Dimmed;
             var middle = y + (Height(item) / 2);
             Key(Part, "key " + item.Key, item.Key, new Vector2(x, MathF.Round(middle - (keyHeight / 2))), GuiText.Key, item.Now ? GuiTone.Now : tone);
@@ -252,10 +251,11 @@ internal sealed partial class GuiLayout
     private void Bag(List<GuiItem> bag, float top, bool alt)
     {
         const GuiPart Part = GuiPart.Bag;
-        // Under what is said at the top, and over the card.
+        // Under what is said at the top, and over the card where it does not stand beside it.
         var at = sizes.BagAt with { Y = Math.Max(sizes.BagAt.Y, top) };
-        var bottom = Math.Min(TopOf(GuiPart.Doing, sizes.Window.Y) - sizes.ThingGap, sizes.Window.Y - sizes.BagAt.Y);
         var width = Math.Min(sizes.BagWidth, sizes.Window.X - (2 * at.X));
+        var under = cardBegins < at.X + width + sizes.ThingGap ? TopOf(GuiPart.Doing, sizes.Window.Y) - sizes.ThingGap : sizes.Window.Y;
+        var bottom = Math.Min(under, sizes.Window.Y - sizes.BagAt.Y);
         var keyHeight = sizes.KeyHeight(GuiText.Key);
         var indent = keyHeight + sizes.KeyGap;
         var step = keyHeight + (2 * sizes.KeyGap);
