@@ -4,6 +4,7 @@ using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules;
 using Gametest.Rules.Bodies;
+using Gametest.Rules.Camera;
 using Gametest.Rules.Protocol;
 using Godot;
 
@@ -11,7 +12,7 @@ namespace Gametest.Client;
 
 /// <summary>
 /// Pictures and times of the match's highland without a match: <c>--land-album=&lt;folder&gt; --land-list=&lt;file&gt;</c>. A line makes a picture: <c>name look time weather x,z heading</c>, the place in metres as the
-/// rules have it, and the heading in degrees from north towards east, as a compass has it. After that can come <c>pitch=</c>, <c>distance=</c> and <c>aside=</c> for the match's own camera behind the player, and <c>shoulder=right</c> or <c>left</c> for the one over it;
+/// rules have it, and the heading in degrees from north towards east, as a compass has it. After that can come <c>pitch=</c>, <c>distance=</c> and <c>aside=</c> for the match's own camera behind the player, and <c>shoulder=right</c> or <c>left</c> for the one over it, and <c>walls</c> to keep it from what is solid, as the match does;
 /// <c>person=metres,metres</c> for another so far ahead and to the right; <c>silo=closed</c> or another state; <c>size=1920x1080</c>; <c>nobody</c>; <c>unnamed</c>, without the names over people; <c>lit</c>, when the buoys have noticed someone; and <c>measure</c>, which prints what a frame takes.
 /// What the people do is said with <c>does=Cuts,0.4,1</c> (what, how much of it is done, and whether it goes on), <c>other=</c> the same for the other, <c>act=Stoop</c>, <c>speed=</c> and <c>then=</c> for the speed when the picture is taken, <c>turn=</c> in degrees a second, <c>load=</c>, <c>tool=Torch</c>, <c>creeps</c>, <c>ready</c>
 /// and <c>aims</c>; <c>crowd=12</c> stands so many round the place; <c>view=round,metres,height,at</c> looks at the own player from so many degrees round its front, so far off and so high up, at a point so high, with so wide a lens if a fifth number says it, and at the other with <c>other</c>; <c>late</c> lets one more come beside the own player in the very moment that the picture is taken; and <c>strip=seconds</c> makes eight
@@ -37,6 +38,8 @@ internal sealed partial class LandAlbum : Node3D
     private readonly List<Player> people = [];
     private readonly Dictionary<Player, Vector3> walks = [];
     private float[]? view;
+    private CameraPose? wanted;
+    private CameraAtWalls atWalls = new();
     private int sees;
     private float turns;
     private OwnKnown known;
@@ -101,6 +104,7 @@ internal sealed partial class LandAlbum : Node3D
         {
             TellDeeds();
             land.Follow(people, delta);
+            KeepFromWalls(delta);
             LookAtOwn();
         }
     }
@@ -309,18 +313,28 @@ internal sealed partial class LandAlbum : Node3D
 
         people.ForEach(p => p.GetNode<Label3D>("Id").Visible = !words.Contains("unnamed"));
         // The rules' heading is from the drawn north that is the other way round: a compass is easier to write.
-        var pose = Gametest.Rules.Camera.CameraRig.Pose(
-            feet.X, feet.Y, feet.Z, 180 - heading, Number(Given(words, "aside") ?? "0"), Given(words, "pitch") is { } pitch ? Number(pitch) : Gametest.Rules.Camera.CameraRig.DefaultPitchDegrees, Given(words, "distance") is { } distance ? Number(distance) : Gametest.Rules.Camera.CameraRig.DefaultDistanceMetres,
+        var pose = CameraRig.Pose(
+            feet.X, feet.Y, feet.Z, 180 - heading, Number(Given(words, "aside") ?? "0"), Given(words, "pitch") is { } pitch ? Number(pitch) : CameraRig.DefaultPitchDegrees, Given(words, "distance") is { } distance ? Number(distance) : CameraRig.DefaultDistanceMetres,
             (x, z) => ground.DrawnSurface((float)x, (float)z).Height, CameraSettings.GroundClearanceMetres);
         if (Given(words, "shoulder") is { } side)
         {
-            pose = Gametest.Rules.Camera.Shoulder.Pose(
-                feet.X, feet.Y, feet.Z, 180 - heading, Number(Given(words, "aside") ?? "0"), Given(words, "pitch") is { } up ? Number(up) : Gametest.Rules.Camera.CameraRig.DefaultPitchDegrees, Gametest.Rules.Camera.CameraRig.DefaultDistanceMetres, side == "left" ? -1 : 1, Gametest.Rules.Camera.Shoulder.AtFirst,
+            pose = Shoulder.Pose(
+                feet.X, feet.Y, feet.Z, 180 - heading, Number(Given(words, "aside") ?? "0"), Given(words, "pitch") is { } up ? Number(up) : CameraRig.DefaultPitchDegrees, CameraRig.DefaultDistanceMetres, side == "left" ? -1 : 1, Shoulder.AtFirst,
                 (x, z) => ground.DrawnSurface((float)x, (float)z).Height, CameraSettings.GroundClearanceMetres);
         }
 
-        camera.Position = new Vector3((float)pose.X, (float)pose.Y, (float)pose.Z);
-        camera.LookAt(new Vector3((float)pose.LookX, (float)pose.LookY, (float)pose.LookZ), Vector3.Up);
+        camera.StandAt(pose);
+        wanted = words.Contains("walls") ? pose : null;
+        atWalls = new CameraAtWalls();
+    }
+
+    /// <summary>The camera as the match has it beside what is solid, where <c>walls</c> asks for it; what is solid may come later than the player.</summary>
+    private void KeepFromWalls(double delta)
+    {
+        if (wanted is { } pose)
+        {
+            camera.StandAt(atWalls.Of(pose, CameraPlace.Head(people[0].Position), CameraPlace.Sight(land), delta));
+        }
     }
 
     private Vector3 OnGround(int xCm, int zCm) => ground.Drawn(xCm / 100f, ground.DrawnHeight(xCm, zCm), zCm / 100f);
