@@ -229,7 +229,7 @@ public class PersonDeedsTests
     [Fact]
     public void EachStepIsDrawnAsWhatItsNameSays()
     {
-        static Deed Said(string name) => name.Split(' ')[0] switch { "break" => Deed.Cuts, "bypass" => Deed.Unlocks, "release" => Deed.Kneels, "lift" => Deed.Lifts, var other => throw new ArgumentException(other) };
+        static Deed Said(string name) => name.Split(' ')[0] switch { "break" => Deed.Cuts, "bypass" => Deed.Unlocks, "free" => Deed.Kneels, "lift" => Deed.Lifts, var other => throw new ArgumentException(other) };
 
         Assert.Equal(Silo.Steps.Select(s => Said(s.Name)), Silo.Steps.Select((_, i) => PersonBearing.OfStep(false, i)));
         Assert.All(LockRepair.Steps.Select((_, i) => PersonBearing.OfStep(true, i)), d => Assert.Equal(Deed.Unlocks, d));
