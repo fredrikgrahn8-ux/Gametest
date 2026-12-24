@@ -31,9 +31,11 @@ public class StrollSoundTests
         Assert.True(jog - stroll < stroll - creep);
     }
 
-    // The rules hear a creep on firm ground at 24 m, a stroll at 75 and a jog at 90.
+    // The rules hear a creep on firm ground at 24 m, a stroll at 75 and a jog at 90. A creeper whose states come unevenly is seen to
+    // go up to twice as fast for a moment, and is a creeper all the same.
     [Theory]
     [InlineData(1.7, false, 40, false)]
+    [InlineData(2.4, false, 40, false)]
     [InlineData(1.7, true, 40, true)]
     [InlineData(1.7, true, 80, false)]
     [InlineData(5, true, 80, true)]

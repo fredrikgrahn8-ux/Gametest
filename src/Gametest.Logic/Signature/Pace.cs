@@ -59,9 +59,20 @@ public static class Paces
     /// <param name="cmPerSecond">The speed in centimetres per second, 0 or more.</param>
     /// <param name="strolls">Whether they say that they stroll.</param>
     /// <returns>The pace.</returns>
-    public static Pace Of(int cmPerSecond, bool strolls) => FromSpeed(cmPerSecond) switch
+    public static Pace Of(int cmPerSecond, bool strolls) =>
+        AsSeen(cmPerSecond, strolls || cmPerSecond > CreepAtMostCmPerSecond);
+
+    /// <summary>
+    /// The pace of one whose speed is read off where they are drawn, for the ear: their word alone makes a creep a stroll. When their
+    /// states come unevenly a creeper is drawn faster than they go for a moment, so <see cref="CreepAtMostCmPerSecond"/> is no
+    /// limit here.
+    /// </summary>
+    /// <param name="cmPerSecond">The speed in centimetres per second, 0 or more.</param>
+    /// <param name="strolls">Whether they say that they stroll.</param>
+    /// <returns>The pace.</returns>
+    public static Pace AsSeen(int cmPerSecond, bool strolls) => FromSpeed(cmPerSecond) switch
     {
-        Pace.Creep when strolls || cmPerSecond > CreepAtMostCmPerSecond => Pace.Stroll,
+        Pace.Creep when strolls => Pace.Stroll,
         var pace => pace,
     };
 }

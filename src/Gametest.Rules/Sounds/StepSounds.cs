@@ -120,7 +120,7 @@ public sealed class StepSounds
         }
     }
 
-    private static Pace PaceOf(double metresPerSecond, bool strolls) => Paces.Of((int)Math.Round(Math.Max(0, metresPerSecond) * 100), strolls);
+    private static Pace PaceOf(double metresPerSecond, bool strolls) => Paces.AsSeen((int)Math.Round(Math.Max(0, metresPerSecond) * 100), strolls);
 
     // Whether a foot comes down in this look. At most one: a hitch does not make a drum roll.
     private bool Falls(double metresPerSecond, bool strolls, double seconds)

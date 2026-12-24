@@ -39,7 +39,7 @@ public sealed class BreathSounds
     private static double Effort(SoundSeen seen)
     {
         var load = Math.Min(seen.LoadKg, 40) / 40.0;
-        return Paces.Of((int)Math.Round(Math.Max(0, seen.SpeedMetresPerSecond) * 100), seen.Strolls) switch
+        return Paces.AsSeen((int)Math.Round(Math.Max(0, seen.SpeedMetresPerSecond) * 100), seen.Strolls) switch
         {
             Pace.Run => 0.09 + (0.08 * load),
             Pace.Walk => load > 0.25 ? 0.05 * load : -0.03,
