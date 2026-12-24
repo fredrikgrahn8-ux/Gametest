@@ -43,6 +43,8 @@ public partial class OneStyleTests
         ["CoarseView.cs"] = 1,
         ["CrateView.cs"] = 1,
         ["SiloView.cs"] = 1,
+        // How dark the shade on the ground is at people's feet, which is no interface: a decal has its strength by that name.
+        ["LandFeet.cs"] = 1,
     };
 
     // The ways that got through the two locks before this one, and some more; each in a file of its own.
