@@ -33,6 +33,7 @@ internal sealed partial class PersonFigure : Node3D
     private const float HandsSeconds = 0.45f;
     private const float StoopSeconds = 1.15f;
     private const float PressSeconds = 0.75f;
+    private const float AskAgainSeconds = 5;
 
     // So far from the wall the torch burns; and so far from the body a tool is held that reaches nothing.
     private const float FlameGap = 0.012f;
@@ -74,6 +75,7 @@ internal sealed partial class PersonFigure : Node3D
     private HandsFor hands;
     private float wall;
     private float tube;
+    private float failedFor;
 
     /// <summary>For Godot, which wants every node to have a constructor without parameters; it is made with <see cref="StandIn"/>.</summary>
     public PersonFigure() => (air, tools, body, weapon, reach, weaponNode) = (null!, null!, null!, null!, null!, null!);
@@ -253,9 +255,9 @@ internal sealed partial class PersonFigure : Node3D
 
         // A tool is taken when the weapon is nearly away, and let go of before it comes back.
         var canHave = hands.Takes != InHand.Weapon && holds < 0.35f;
-        if (works <= 0 && (canHave ? hands.Takes : InHand.Weapon) is var takes && takes != inHand)
+        if (works <= 0)
         {
-            (inHand, asked) = (takes, takes == InHand.Weapon ? null : PersonTools.Hold(body.Who.Word, takes, reach.Hands.Right, reach.Hands.Left));
+            Choose(canHave ? hands.Takes : InHand.Weapon, step);
         }
 
         var hold = asked is { IsCompletedSuccessfully: true } done ? done.Result : null;
@@ -266,7 +268,23 @@ internal sealed partial class PersonFigure : Node3D
             one.Visible = reach.Tool is not null && kind == inHand;
         }
 
-        works = Mathf.MoveToward(works, has && hands.Works ? 1 : 0, step / HandsSeconds);
+        GoToWork(has, step);
+    }
+
+    /// <summary>Asks how the hands hold what they are to have. What could not be worked out is asked for again after a while, and not at every frame.</summary>
+    private void Choose(InHand takes, float step)
+    {
+        failedFor = asked is { IsFaulted: true } ? failedFor + step : 0;
+        if (takes != inHand || failedFor > AskAgainSeconds)
+        {
+            (inHand, failedFor) = (takes, 0);
+            asked = takes == InHand.Weapon ? null : PersonTools.Hold(body.Who.Word, takes, reach.Hands.Right, reach.Hands.Left);
+        }
+    }
+
+    private void GoToWork(bool hasTool, float step)
+    {
+        works = Mathf.MoveToward(works, hasTool && hands.Works ? 1 : 0, step / HandsSeconds);
         palms = Mathf.MoveToward(palms, hands.Bare && holds < 0.5f ? 1 : 0, step / HandsSeconds);
     }
 

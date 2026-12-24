@@ -81,7 +81,8 @@ public partial class Match
         says.Look(new Link(connection?.IsUp ?? false, welcome is not null, groundReady, standing, faulty, (long)(now - Math.Min(now, lastWorldAtMs))), (long)now);
         if (own is not null)
         {
-            own.ShowsName = oldScreen;
+            // So near as the camera over the shoulder is, the own name stands before what one looks at.
+            own.ShowsName = oldScreen && !shoulder.IsOn;
         }
 
         if (screen.Visible && now - screenAtMs >= ScreenEveryMs)

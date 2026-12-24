@@ -1212,6 +1212,7 @@ Alt: Self BottomLeft {4} [Tab] Aim at the nearest
 Alt: Self BottomLeft {4} [R] Give the next thing
 Alt: Self BottomLeft {5} [H] Take out the next tool
 Alt: Self BottomLeft {9} [T] Ask your comrade to come along, or to stay
+Alt: Self BottomLeft {8} [V] Look over the shoulder; hold for the other
 Alt: Self BottomLeft {3} [F3] The old screen
 == outpost: the board, the silo emptied
 new: Card BottomMiddle {24} [E] Take the order, 50 ore wanted, for 4.0 cells // The foundry's store is empty. The silo 790 m to the north-east has been emptied.

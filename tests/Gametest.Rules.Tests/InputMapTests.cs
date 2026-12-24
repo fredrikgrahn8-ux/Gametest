@@ -5,7 +5,7 @@ namespace Gametest.Rules.Tests;
 public partial class InputMapTests
 {
     private static readonly string[] LookActions = ["look_left", "look_right", "look_up", "look_down"];
-    private static readonly string[] ComboActions = ["way", "ability_1", "ability_2", "safely", "come_along"];
+    private static readonly string[] ComboActions = ["way", "ability_1", "ability_2", "safely", "come_along", "shoulder"];
 
     // The quiet screen's own keys: the pad gets them with its whole layout (the quiet screen's design, "Not decided here").
     private static readonly string[] QuietScreenActions = ["bag", "words", "old_screen"];
