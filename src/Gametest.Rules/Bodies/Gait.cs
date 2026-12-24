@@ -1,5 +1,10 @@
 namespace Gametest.Rules.Bodies;
 
+/// <summary>How a body goes: what its legs are told, all at once.</summary>
+/// <param name="Speed">The speed shown, in metres a second.</param>
+/// <param name="Strolls">Whether its slow steps are the calm walk's (<see cref="Gait.AsSaid"/>).</param>
+public readonly record struct Going(double Speed, bool Strolls);
+
 /// <summary>Which clip plays and how fast.</summary>
 /// <param name="Clip">The one clip that plays.</param>
 /// <param name="PlayRate">Its time scale; 1 plays it as authored.</param>

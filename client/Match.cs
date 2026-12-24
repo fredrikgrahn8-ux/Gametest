@@ -836,10 +836,10 @@ public partial class Match : Node3D
             ShowAbilities();
         }
 
-        if (Tapped("stroll") && Plays)
+        if (pace.Look(new(Plays, Tapped("stroll"), keys.IsDown("creep"), keys.IsDown("run"), downed), (long)now))
         {
-            pace.Change();
-            GD.Print(pace.Strolls ? "match: walks" : "match: jogs");
+            screenAtMs = 0;
+            GD.Print(pace.Shown.Walks ? "match: walks" : "match: jogs");
         }
 
         // A downed player reads no movement: the server holds its place, and no stale input is left to send.
@@ -974,7 +974,7 @@ public partial class Match : Node3D
         {
             Job = job, IsConnected = connection?.IsUp ?? false, HasSilo = welcome!.Silo, HoldsWork = workHeld, IsDowned = downed,
             XCm = (int)Math.Round(x * 100f), ZCm = (int)Math.Round(z * 100f), Way = wayWanted, SinceToldMs = (long)Time.GetTicksMsec() - (long)jobAtMs,
-            Speed = ownShownSpeed, Creeps = Plays && keys.IsDown("creep"), Strolls = OwnStrolls, CarriedG = carriedG,
+            Speed = ownShownSpeed, Creeps = Plays && keys.IsDown("creep"), Strolls = pace.Strolls, CarriedG = carriedG,
             Hand = toolKind switch { ThingKind.Torch => InHand.Torch, ThingKind.Tool => InHand.Tool, _ => InHand.Weapon },
             Marks = marked is not null, Locks = target?.YourLock > 0,
             IsLampLit = lampWanted && lampThingId != 0 && lampCarried.Any(c => c.Id == lampThingId), Charge = PersonDeeds.ChargeLeft([.. lampCarried.Select(c => c.Recipe)], lampCharges),
@@ -1033,9 +1033,6 @@ public partial class Match : Node3D
         SendTick();
     }
 
-    /// <summary>Whether this window's player strolls. One who only comes along after the other window's does not: it has no keys.</summary>
-    private bool OwnStrolls => Plays && pace.Says(keys.IsDown("creep"));
-
     /// <summary>
     /// One physics tick of the turn counter: a state goes out every fourth tick (15 a second at 60 ticks), with the turn
     /// the ticks have counted, so a hitch that runs many ticks in one frame credits its step with the time it took.
@@ -1052,7 +1049,7 @@ public partial class Match : Node3D
         if (clientTurns.Tick(heldNow) is { } at)
         {
             lastSent = OwnState();
-            connection?.Send(PlayerState.Of(at, lastSent, lampWanted, workHeld, (byte)wayWanted, workHold.Presses, OwnStrolls));
+            connection?.Send(pace.Tell(at, lastSent, lampWanted, workHeld, (byte)wayWanted, workHold.Presses));
         }
     }
 
@@ -1615,7 +1612,7 @@ public partial class Match : Node3D
             return Vector2.Zero;
         }
 
-        var speed = CarriedLoad.SpeedCmPerSecond(FootSpeeds.Of(pace.Of(keys.IsDown("creep"), keys.IsDown("run"))), carriedG) / 100f;
+        var speed = CarriedLoad.SpeedCmPerSecond(FootSpeeds.Of(pace.Now), carriedG) / 100f;
         input = input.Normalized() * speed * (cheatSpeed ? CheatSpeedFactor : 1f);
         // Heading h faces (sin h, -cos h) on the ground; its right is (cos h, sin h).
         var h = Mathf.DegToRad(headingDegrees);

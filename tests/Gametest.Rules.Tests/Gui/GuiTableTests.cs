@@ -163,6 +163,10 @@ public class GuiTableTests
             yield return more;
         }
 
+        yield return ("X: the walk is chosen", new() { Walks = true, PaceChanged = true });
+        yield return ("X: the jog is chosen", new() { Walks = false, PaceChanged = true });
+        yield return ("the walk is chosen, and Alt", new() { Walks = true, OtherKeys = GuiMatch.OtherKeys });
+
         yield return ("the breaching tool at rest", new() { InHand = GuiWords.AbilitiesOf(ThingKind.Tool) });
         yield return ("the breaching tool just taken out", new() { InHand = GuiWords.AbilitiesOf(ThingKind.Tool), InHandChanged = true });
         yield return ("the cutting torch at rest", new() { InHand = GuiWords.AbilitiesOf(ThingKind.Torch) });

@@ -62,7 +62,7 @@ public partial class Match
             Ground = kind,
             Surface = LandSteps.On(land, ground.Drawn(x, 0, z), kind, (Weather)weather),
             SpeedMetresPerSecond = ownShownSpeed,
-            Strolls = OwnStrolls,
+            Strolls = pace.Strolls,
             LoadKg = CarriedLoad.Kilograms(Math.Max(0, carriedG)),
             Things = soundTally.Things,
             Lamp = lampWanted,

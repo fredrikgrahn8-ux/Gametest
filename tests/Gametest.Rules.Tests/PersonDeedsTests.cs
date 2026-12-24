@@ -248,6 +248,11 @@ public class PersonDeedsTests
         Assert.False(PersonDeeds.OfOthers(own, [default]).Single().Ready);
     }
 
+    // The legs get both at once, so that they cannot be told the one without the other.
+    [Fact]
+    public void TheLegsAreToldTheSpeedAndTheWalkTogether() =>
+        Assert.Equal(new Going(1.7, true), new PersonSeen { Speed = 1.7, Strolls = true }.Goes);
+
     // By what is told and never by the speed alone: a creep and a stroll are as fast.
     [Fact]
     public void WhoIsSaidToStrollIsDrawnUprightAndWhoIsNotCreeps()

@@ -13,7 +13,7 @@ namespace Gametest.Rules.Gui;
 /// </summary>
 public static partial class GuiMatch
 {
-    /// <summary>How long new abilities stand unfolded, in milliseconds.</summary>
+    /// <summary>How long new abilities stand unfolded, and how long a touch of X is answered, in milliseconds.</summary>
     public const int ChangedForMs = 2000;
 
     /// <summary>
@@ -23,7 +23,7 @@ public static partial class GuiMatch
     public const int BesideCm = 2 * Perceiving.NearCm;
 
     /// <summary>The keys that no card names.</summary>
-    public static IReadOnlyList<(string Key, string Does)> OtherKeys { get; } = [("B", "Backpack"), ("L", "Lamp on or off"), ("Tab", "Aim at the nearest"), ("X", "Jog or walk"), ("R", "Give the next thing"), ("H", "Take out the next tool"), ("T", "Ask your comrade to come along, or to stay"), ("V", "Look over the shoulder; hold for the other"), ("F3", "The old screen")];
+    public static IReadOnlyList<(string Key, string Does)> OtherKeys { get; } = [("B", "Backpack"), ("L", "Lamp on or off"), ("Tab", "Aim at the nearest"), (GuiNow.PaceKey, "Jog or walk"), ("R", "Give the next thing"), ("H", "Take out the next tool"), ("T", "Ask your comrade to come along, or to stay"), ("V", "Look over the shoulder; hold for the other"), ("F3", "The old screen")];
 
     /// <summary>What the screen needs, from what the client knows.</summary>
     /// <param name="sees">What the client knows.</param>
@@ -80,6 +80,8 @@ public static partial class GuiMatch
             CanHandOver = sees.CanHandOver,
             Suit = sees.Suit,
             Lamp = LampOf(sees),
+            Walks = sees.Pace?.Walks,
+            PaceChanged = sees.NowMs - sees.Pace?.ChangedAtMs < ChangedForMs,
             OtherKeys = OtherKeys,
         };
     }

@@ -31,10 +31,13 @@ public static partial class GuiNow
     // The first ability, which answers what counts, and fires at whoever is marked.
     private const string OneKey = "1";
 
+    /// <summary>The key that goes over between the jog and the walk.</summary>
+    public const string PaceKey = "X";
+
     /// <summary>
     /// The items, the most important first. When more is true than there is room for, the last wait: a countdown, the
     /// card, what the game says for a moment and that another window has the keys, the target, who aims, a suit that is nearly
-    /// spent, a notice, the job's steps, the row of abilities and the suit. The target always has room, since 1 fires at whoever
+    /// spent, which pace was just chosen, a notice, the job's steps, the row of abilities and the suit. The target always has room, since 1 fires at whoever
     /// is marked. The row rests as dots, which are not counted. An open bag takes the place of all but a countdown, a word
     /// and a notice. While a countdown is shown, only it and the line that says where the keys are give a reason, the row
     /// rests unless 1 is for the target, and who does which step waits. A countdown that a comrade has left, and that the
@@ -59,6 +62,7 @@ public static partial class GuiNow
         screen.Tell(OfTarget(state));
         screen.Tell(OfDanger(state), state.AimedAt is not null);
         screen.Tell(suit, suitIsUrgent);
+        screen.Tell(OfPace(state));
         screen.Tell(OfDanger(state), state.AimedAt is null);
         screen.Add(OfSteps(state, screen));
         screen.Add(OfGoal(state, screen));

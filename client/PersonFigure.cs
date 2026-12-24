@@ -138,7 +138,7 @@ internal sealed partial class PersonFigure : Node3D
         FramesShown++;
         var (step, before) = ((float)delta, now);
         (now, around) = (does, surroundings);
-        (body.ShownSpeed, body.Strolls) = (now.Speed, now.Strolls);
+        body.Go(now.Goes);
         stoodFor = now.Speed < Gait.IdleBelow && now.Deed == Deed.None && !now.Ready && !now.Aims ? stoodFor + step : 0;
         var strains = Math.Max((float)PersonBearing.Strain(now.Speed, now.Strolls), now.Deed == Deed.Lifts && now.GoesOn ? 1 : 0.35f * (float)now.Load);
         effort = Mathf.Lerp(effort, strains, 1 - Mathf.Exp(-step / (strains > effort ? 4f : 9f)));

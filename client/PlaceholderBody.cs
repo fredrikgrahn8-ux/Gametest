@@ -116,6 +116,9 @@ public partial class PlaceholderBody : Node3D
     /// </summary>
     internal bool Strolls { get; set; }
 
+    /// <summary>Tells the legs how to go from the next frame.</summary>
+    internal void Go(Going goes) => (ShownSpeed, Strolls) = (goes.Speed, goes.Strolls);
+
     /// <summary>The ground the feet stand on; without it they are left as the movement puts them.</summary>
     public IDrawnGround? Ground
     {

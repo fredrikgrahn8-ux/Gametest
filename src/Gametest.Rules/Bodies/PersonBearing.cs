@@ -51,6 +51,9 @@ public readonly record struct PersonSeen
     /// <summary>Whether one goes at the calm walk when one goes slowly; said also of one who stands.</summary>
     public bool Strolls { get; init; }
 
+    /// <summary>What the legs are to do.</summary>
+    public Going Goes => new(Speed, Strolls);
+
     /// <summary>What one does.</summary>
     public Deed Deed { get; init; }
 
