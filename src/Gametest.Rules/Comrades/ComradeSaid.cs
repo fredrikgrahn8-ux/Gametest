@@ -19,6 +19,9 @@ public enum ComradeWord
 
     /// <summary>I no longer come along, or do not: why.</summary>
     Ended,
+
+    /// <summary>My distress signal: how it is with me now, a <see cref="Protocol.DistressState"/>, and never where.</summary>
+    Distress,
 }
 
 /// <summary>Why the other window's player does not come along any more.</summary>

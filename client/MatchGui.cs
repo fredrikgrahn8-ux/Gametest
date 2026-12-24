@@ -236,12 +236,13 @@ public partial class Match
 
     private void PickUpNearest()
     {
-        if (PressTown())
+        // While the player is down the key is the distress signal's (Match.Distress.cs).
+        if (distress.IsDown || PressTown())
         {
             return;
         }
 
-        connection?.SendReliable(new PickUp(ThingPick.NearestCrate(crates.Seen, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), PickUpReachCm, [.. carried.Select(c => c.Id)])));
+        connection?.SendReliable(ThingPick.Take(ThingPick.NearestCrate(crates.Seen, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), PickUpReachCm, [.. carried.Select(c => c.Id)])));
         stoops.Asked((long)Time.GetTicksMsec());
         GD.Print("match: pick up");
     }

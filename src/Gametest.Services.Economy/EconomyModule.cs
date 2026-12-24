@@ -62,7 +62,7 @@ public sealed class EconomyModule(ILedgerStore ledger, TextWriter? log = null) :
             HoldingNow[]? holdings = asked.Holdings
                 ? [.. (await ledger.HoldingsAsync(cancellationToken).ConfigureAwait(false)).Select(h => new HoldingNow(h.Account, h.Asset, h.Amount))]
                 : null;
-            return Codec.EncodeInternal(new ThingsReply([.. things.Select(t => new ThingOwner(t.Asset, t.Owner, t.XCm, t.ZCm, t.ChargeWh))], holdings));
+            return Codec.EncodeInternal(new ThingsReply([.. things.Select(t => new ThingOwner(t.Asset, t.Owner, t.XCm, t.ZCm, t.ChargeWh, t.Placed))], holdings));
         }
 
         return null;

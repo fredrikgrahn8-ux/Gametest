@@ -20,6 +20,7 @@ public static class DoingText
         {
             HandsHold.Torch => "cutting torch in hand",
             HandsHold.Tool => "breaching tool in hand",
+            HandsHold.Signal => "is down, and has called for help",
             _ => string.Empty,
         };
         return string.Join(", ", new[] { work, hands }.Where(t => t.Length > 0));

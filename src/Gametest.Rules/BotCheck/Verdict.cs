@@ -19,6 +19,9 @@ public sealed record Floors(int HandOversAtLeast, int CellMovesAtLeast, int Ledg
     /// </summary>
     public IReadOnlyDictionary<string, int> DealsAtLeast { get; init; } = NoDeals;
 
+    /// <summary>The fewest falls that left a backpack, and the fewest emptyings of one, that a run with bots that fall must have; the bot check's <c>--backpacks-at-least</c>.</summary>
+    public int BackpacksAtLeast { get; init; }
+
     /// <summary>The kinds the bots in a town deal in, a sale, a cell handed in and a cell taken out, each with the same floor.</summary>
     /// <param name="each">The fewest of each.</param>
     public static IReadOnlyDictionary<string, int> InTown(int each) =>
@@ -137,6 +140,11 @@ public static class Verdict
             if (ledger.DealsBooked + ledger.DealsRefused > 0)
             {
                 lines.Add(Invariant($"bot check: deals: booked {ledger.DealsBooked}, refused {ledger.DealsRefused}"));
+            }
+
+            if (ledger.Backpacks != (0, 0))
+            {
+                lines.Add(Invariant($"bot check: distress: {ledger.Backpacks.Falls} backpacks left, {ledger.Backpacks.Emptyings} times emptied"));
             }
 
             if (saved is not null)
@@ -274,6 +282,11 @@ public static class Verdict
             {
                 reasons.Add(Invariant($"deals {kind.TrimEnd('-')} booked {booked}, fewer than {least}"));
             }
+        }
+
+        if (Math.Min(ledger.Backpacks.Falls, ledger.Backpacks.Emptyings) < (floors?.BackpacksAtLeast ?? 0))
+        {
+            reasons.Add(Invariant($"backpacks left {ledger.Backpacks.Falls} and emptied {ledger.Backpacks.Emptyings}, fewer than {floors!.BackpacksAtLeast}"));
         }
 
         // The bots ask for nothing that the ledger should refuse, but the same booking twice, and that is a Duplicate.

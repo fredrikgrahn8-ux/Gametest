@@ -46,6 +46,17 @@ public static class Backpack
         return volume > MaxVolumeMl ? BackpackFit.TooBig : BackpackFit.Fits;
     }
 
+    /// <summary>How much more loose ore fits beside what is carried.</summary>
+    /// <param name="carried">The things in the backpack.</param>
+    /// <param name="ore">The ore in the backpack, 0 or more.</param>
+    /// <returns>The ore, 0 or more.</returns>
+    public static int RoomForOre(IReadOnlyList<CrateMeasures> carried, int ore)
+    {
+        var weight = MaxWeightG - WeightG(carried) - Outposts.Ore.WeightG(ore);
+        var volume = MaxVolumeMl - carried.Sum(c => c.VolumeMl) - Outposts.Ore.VolumeMl(ore);
+        return Math.Max(0, Math.Min(weight / Outposts.Ore.GramsEach, volume / Outposts.Ore.MillilitresEach));
+    }
+
     /// <summary>
     /// The total weight of what is <paramref name="carried"/>, in grams. A null list throws
     /// <see cref="ArgumentNullException"/>; a null among the things throws <see cref="ArgumentException"/>.
