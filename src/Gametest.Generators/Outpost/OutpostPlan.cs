@@ -112,7 +112,7 @@ public static class OutpostPlan
     public static IReadOnlyList<OutpostRoof> Roofs { get; } =
     [
         new("weigh", new(-1_355, 1_660, 255, 2_575), 370, 900, true),
-        new("weigh", new(-1_430, 1_130, 330, 1_660), 302, 426, true),
+        new("weigh", new(-1_430, 1_230, 330, 1_660), 390, 426, true),
         new("depot", new(-2_870, -3_010, -1_330, -990), 316, 1_045, false),
         new("bunk-south", new(240, -3_110, 1_560, -2_290), 322, 850, true),
         new("bunk-north", new(1_190, 1_330, 2_010, 2_570), 332, 835, false),
@@ -146,11 +146,11 @@ public static class OutpostPlan
     /// <summary>The low walls where the yard ends toward the valley: one sits on them. There is a way through between them wherever one goes.</summary>
     public static IReadOnlyList<OutpostArea> Terraces { get; } =
     [
-        new(2_090, -640, 2_130, -80), new(2_090, 280, 2_130, 1_060), new(-1_330, 1_010, -980, 1_045),
+        new(2_090, -640, 2_130, -330), new(2_090, 280, 2_130, 1_060), new(-1_330, 1_010, -980, 1_045),
     ];
 
-    /// <summary>The posts of the weigh house's deep roof, along its front.</summary>
-    internal static int[] WeighPosts { get; } = [-1_330, -930, -170, 230];
+    /// <summary>The lander's two legs before the weigh house, at the ends of its deep roof; between them it stands on nothing.</summary>
+    internal static int[] WeighPosts { get; } = [-1_330, 230];
 
     /// <summary>The posts of the depot's, along the lockers.</summary>
     internal static int[] DepotPosts { get; } = [-2_975, -2_470, -1_560, -1_025];
@@ -276,7 +276,7 @@ public static class OutpostPlan
         new("bench", new(2_860, -1_205, 3_030, -1_155), 46),
         new("bench-weigh", new(-1_180, 1_600, -980, 1_650), 46),
         new("stack", new(-1_590, 120, -1_450, 370), 95),
-        new("stack", new(80, -1_480, 220, -1_290), 65),
+        new("stack", new(-1_590, -120, -1_450, 70), 65),
         new("tank", new(-2_040, 900, -1_900, 1_000), 150),
         new("peat", new(1_570, -3_000, 1_690, -2_420), 130),
         new("firewood", new(1_110, 1_500, 1_200, 2_300), 120),
