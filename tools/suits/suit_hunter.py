@@ -250,7 +250,7 @@ class Suit(suit_coat.Suit):
                 side = side[:, ::-1]
             f = np.concatenate([f, side])
             # Thick leather does not crease where the shoulder does: it bends over a hand's breadth.
-            w = drawn(carried(points_, coat), edges_of(f), 24, 0.5)
+            w = drawn(carried(points_, coat), edges_of(f), 24 if name == "yoke shoulder" else 8, 0.5)
             q = Piece(name, "Cloak", STUFF["leather"], points_, f, four(w), paint=self.paint_yoke)
             x = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(outer[m // 2], axis=0), axis=1))])
             y = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(outer[:, n // 2], axis=0), axis=1))])
@@ -266,7 +266,7 @@ class Suit(suit_coat.Suit):
         a, t = np.meshgrid(np.linspace(np.radians(168), np.radians(12), 29), np.linspace(0, 1, 13))
         down = 0.130 - 0.012 * np.cos(2 * (a - np.pi / 2))
         axis = np.stack([0 * a + np.cos(a) * 0.05, 0 * a + m, c[2] - 0.026 - down * t], -1)
-        plate("yoke back", axis, np.stack([np.cos(a), np.sin(a), 0.75 * (1 - t) ** 1.5], -1), 0.0030, 0.0045)
+        plate("yoke back", axis, np.stack([np.cos(a), np.sin(a), 0.75 * (1 - t) ** 1.5], -1), 0.0055, 0.0045)
         for s, x in (("l", 1), ("r", -1)):
             o, e = J[f"upperarm_{s}"], J[f"lowerarm_{s}"]
             d = unit(e - o)

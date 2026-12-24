@@ -24,10 +24,10 @@ SHIELD = {"woman": {SHELL: ("#4d585e", "#7d7a6d"), HIDE: ("#2f2926", "#6a5d52"),
 # her gaiter and her patch are rust, his patch is blue. What is folded out is lined with brown wool, and not with mirror cloth.
 HUNTER = {
     # Darker than the ground at night and in fog, for that is what they are found by there.
-    "woman": (["#46423a", "#554b40", "#292826", "#3f3b34", "#444037", "#312c27", "#423e35", "#423e35", "#434441", "#64625b", "#242322", "#2c2826", "#463e35", "#312c27", "#3a3934", "#50473d"],
-              ["#857d6d", "#827563", "#454440", "#686153", "#6c6557", "#6b6153", "#7c735f", "#7a715f", "#7c7c75", "#9a978d", "#484744", "#554e46", "#70675a", "#6b6153", "#6f6c63", "#7c7062"]),
-    "man": (["#43433a", "#534a3f", "#282725", "#3e3d35", "#424137", "#302d28", "#413f35", "#3f3e35", "#434441", "#64625b", "#242322", "#2b2926", "#3f3e35", "#302d28", "#383832", "#474840"],
-            ["#84806f", "#7f7462", "#454440", "#67634f", "#6b6757", "#6a6254", "#7a7461", "#78735f", "#7c7c75", "#9a978d", "#484744", "#544e47", "#68645a", "#6a6254", "#6e6c62", "#747468"]),
+    "woman": (["#3b3935", "#46413c", "#272624", "#353330", "#393733", "#2c2825", "#373531", "#373531", "#40403e", "#5e5d57", "#222120", "#292625", "#3a3632", "#292624", "#32312f", "#423e39"],
+              ["#7a7468", "#766d5f", "#403f3c", "#5f5a4f", "#635d53", "#615a50", "#716a5b", "#6f695b", "#73736e", "#8e8c85", "#434240", "#4e4843", "#666056", "#615a50", "#66645d", "#71685e"]),
+    "man": (["#393935", "#44403b", "#262523", "#353430", "#383733", "#2b2926", "#373631", "#353531", "#40403e", "#5e5d57", "#222120", "#282725", "#353531", "#282724", "#30302d", "#3d3d3a"],
+            ["#79766a", "#746b5e", "#403f3c", "#5e5b4c", "#625f53", "#615b50", "#706b5d", "#6e6a5b", "#73736e", "#8e8c85", "#434240", "#4d4843", "#605d55", "#615b50", "#65645d", "#6b6b62"]),
 }
 
 
@@ -36,7 +36,7 @@ def of(suit, who):
     whole, bared = list(whole), list(bared)
     if suit == "hunter":
         whole, bared = HUNTER[who]
-        return {"whole": whole, "bared": bared, "sewn": [whole[1], *["#6f6a5b"] * 4, WIRE, WIRE, "#6f6a5b", "#61655f", WIRE, WIRE, "#6f6a5b", "#6f6a5b", whole[1], "#7a7566", THREAD], "mirrors": 0.0, "weave": 0.35, "greased": 0.8}
+        return {"whole": whole, "bared": bared, "sewn": [whole[1], *["#6f6a5b"] * 4, WIRE, WIRE, "#6f6a5b", "#4b4f4a", WIRE, WIRE, "#6f6a5b", "#6f6a5b", whole[1], "#7a7566", THREAD], "mirrors": 0.0, "weave": 0.35, "greased": 0.45}
     if suit == "shield":
         for stuff, (new, worn) in SHIELD[who].items():
             whole[stuff], bared[stuff] = new, worn
