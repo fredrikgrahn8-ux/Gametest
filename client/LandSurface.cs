@@ -74,7 +74,13 @@ internal sealed class LandSurface : IDisposable
     public ShaderMaterial Gathered { get; }
 
     /// <summary>The shader that the ground is drawn with. Terrain3D hands the text on to the engine as it stands.</summary>
-    public static Shader NewDress() => new Shader { Code = ShaderText.Whole(GroundShader, name => GD.Load<Resource>(Folder + name) switch { Shader s => s.Code, ShaderInclude i => i.Code, _ => throw new InvalidOperationException($"the shader {name} could not be loaded") }) };
+    public static Shader NewDress() => new Shader { Code = ShaderText.Whole(GroundShader, name => TextOf(Folder + name)) };
+
+    /// <summary>
+    /// A shader's text, or what several of them have in common, as it stands in its file. It is not asked of the engine's own <c>Shader</c> and <c>ShaderInclude</c>: when the collector lets go of a shader just as what it includes is
+    /// given to C# for the first time, the engine stops the whole game ("!rc_owner", Godot 4.7.1).
+    /// </summary>
+    public static string TextOf(string path) => Godot.FileAccess.GetFileAsString(path) is { Length: > 0 } text ? text : throw new InvalidOperationException($"the shader {path} could not be read: {Godot.FileAccess.GetOpenError()}");
 
     /// <summary>Puts the highland's surfaces on the ground, or takes them off so that it is as it was.</summary>
     public void Show(bool on)
