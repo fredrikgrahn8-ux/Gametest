@@ -112,16 +112,16 @@ internal sealed partial class OutpostShell
         // Each length of it is a body, as it is when it is flat.
         bodies += count;
         var first = positions.Count / 3;
-        var gone = 0f;
-        // Its sharp corners have a point for each of the two sides that meet there; round ones have one for each step.
+        var (gone, before) = (0f, 0);
         var isSharp = count == 4;
-        for (var i = 0; i < (isSharp ? 2 * count : count + 1); i++)
+        var points = isSharp ? 2 * count : count + 1;
+        for (var i = 0; i < points; i++)
         {
-            var at = isSharp ? (i + 1) / 2 % count : i % count;
-            var turn = isSharp ? MathF.PI / 2 * ((i / 2) - 1) : MathF.PI / 2 * ((at / (count / 4)) - 1 + (at % (count / 4) / ((count / 4) - 1f)));
+            var (at, turn) = Meets(i, count);
             var (sin, cos) = MathF.SinCos(turn);
             var normal = new Vector3(outward * cos, outward * sin, forward);
-            gone += i > 0 ? Vector3.Distance(near.Line[at], near.Line[isSharp ? i / 2 : i - 1]) : 0;
+            gone += Vector3.Distance(near.Line[at], near.Line[before]);
+            before = at;
             foreach (var (line, z) in new[] { near, far })
             {
                 var point = line[at] with { Z = z };
@@ -135,6 +135,18 @@ internal sealed partial class OutpostShell
             var a = first + (2 * i * (isSharp ? 2 : 1));
             Four(a, a + 2, a + 3, a + 1, false);
         }
+    }
+
+    // A ring's points one after the other: which of its outline's, and which way it faces there. Sharp corners have a point for each of the two sides that meet there; round ones have one for each step, and the first comes again at the end.
+    private static (int At, float Turn) Meets(int i, int count)
+    {
+        if (count == 4)
+        {
+            return ((i + 1) / 2 % count, MathF.PI / 2 * ((i / 2) - 1));
+        }
+
+        var (at, steps) = (i % count, count / 4);
+        return (at, MathF.PI / 2 * ((at / steps) - 1 + (at % steps / (steps - 1f))));
     }
 
     /// <summary>A plate that is bent along x: its line from one end to the other, as z and y, going toward lower z; so thick below that line.</summary>
