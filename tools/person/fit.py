@@ -3,7 +3,7 @@
   blender ... -P fit.py -- people.json <who> <folder of make_person.py> <today's body.gltf> <out.json>
 
 Today's figure is measured too, because the places on its chest where a butt lies are found again on the new body. What is tried out and not measured, how a
-finger and a thumb may bend and how long the stride is in the sprint, is under "hold" in people.json.
+finger and a thumb may bend, how the body stands when it aims and how long the stride is in the sprint, is under "hold" in people.json.
 """
 import bpy, json, sys
 import numpy as np
@@ -121,7 +121,7 @@ out = {
     "palm": palm, "rightHolds": tried.get("rightHolds", [0.01, 0, 0]), "fingers": fingers, "glove": 0, "rightEye": eye.round(4).tolist(), "shoulderSlope": [0, round(n.z, 4), round(-n.y, 4)], "cheek": cheek,
     "triggerFrom": tried.get("triggerFrom", [0.05, 0.25, 0.85]), "triggerTo": tried.get("triggerTo", [0.3, 0.65, 1.5]), "thumbBends": tried.get("thumbBends", [0.05, 0.3, 0.6]),
     **({"turned": tried["turned"]} if "turned" in tried else {}),
-    **{k: tried[k] for k in ("leftAcross", "leftTipped") if k in tried},
+    **{k: tried[k] for k in ("leftAcross", "leftTipped", "aims", "spread") if k in tried},
     "chest": {"aside": round(aside, 4), "up": round(shoulder.z - t_shoulder.z, 4), "forward": [[y, round(a - b, 4)] for (y, a), (_, b) in zip(front, t_front)]},
     "armMetres": round(m["upper arm"] + m["forearm"], 4), "legRatio": round((m["thigh"] + m["shin"]) / 0.8876, 4), "sprintStride": tried.get("sprintStride", 1), "lidTurn": round(made["lid"]["r"], 3),
 }

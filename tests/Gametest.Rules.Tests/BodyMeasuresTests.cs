@@ -31,6 +31,8 @@ public class BodyMeasuresTests
         Assert.Equal([0.05f, 0.3f, 0.6f], today.ThumbBends);
         Assert.Null(today.Chest);
         Assert.Null(today.Turned);
+        Assert.Null(today.Aims);
+        Assert.Empty(today.Spread);
     }
 
     [Fact]
@@ -60,6 +62,44 @@ public class BodyMeasuresTests
     [InlineData("woman")]
     [InlineData("man")]
     public void APersonsArmsAreLongEnoughForEveryWeapon(string who) => Assert.InRange(Of(who).ArmMetres, 0.495, 0.56);
+
+    [Theory]
+    [InlineData("woman")]
+    [InlineData("man")]
+    public void APersonAimsWithTheButtInTheHollowOfTheShoulderAndABentArm(string who)
+    {
+        var measures = Of(who);
+        var aims = measures.Aims;
+
+        Assert.NotNull(aims);
+        // Beside the neck's own breadth, and under the collarbone.
+        Assert.InRange(aims.Butt.X, -0.16f, -0.1f);
+        Assert.InRange(aims.Butt.Y, 1.38f, 1.48f);
+        Assert.InRange(aims.Arm, 0.8f, 0.93f);
+        // Nobody's neck is half as long again.
+        Assert.InRange(aims.Neck, 1, 1.25f);
+        Assert.InRange(aims.Turn.Most, aims.Turn.Least, 50);
+        Assert.Equal(measures.Fingers.Count, measures.Spread.Count);
+    }
+
+    [Theory]
+    [InlineData("butt")]
+    [InlineData("cant")]
+    [InlineData("lean")]
+    [InlineData("turn")]
+    [InlineData("arm")]
+    [InlineData("hand")]
+    [InlineData("head")]
+    [InlineData("neck")]
+    [InlineData("forward")]
+    [InlineData("up")]
+    public void AWayToAimThatSaysTooLittleIsRefused(string left)
+    {
+        var body = System.Text.Json.Nodes.JsonNode.Parse(ClientProject.RepoFile("client", "people", "man.json"))!.AsObject();
+
+        Assert.True(body["aims"]!.AsObject().Remove(left));
+        Assert.Contains($"aims.{left}", Assert.Throws<InvalidDataException>(() => BodyMeasures.Read(body.ToJsonString())).Message, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void BetweenTwoHeightsTheChestIsBetweenThem()

@@ -49,7 +49,10 @@ public enum StartTurn
     /// <summary>To note what is ready, and take the screen away.</summary>
     Ends,
 
-    /// <summary>To take the screen away as it is.</summary>
+    /// <summary>To take the screen away at once, and to show what is written over the picture without the picture, which may take seconds to be drawn the first time.</summary>
+    ShowsHit,
+
+    /// <summary>To take the screen away as it is, and show what there is of the highland.</summary>
     GivesUp,
 }
 
@@ -102,6 +105,10 @@ public sealed class StartSteps
     private const int FramesOfEach = 2;
     private const int FramesAtTheEnd = 6;
 
+    // What is written of a hit is on the glass when so many frames have been drawn, which take next to nothing without the picture; and longer than this nobody waits for them, for a window that is minimised is drawn none.
+    private const int FramesOfTheHit = 2;
+    private const double MostOfTheHitSeconds = 0.5;
+
     // When the screen went before all was ready the picture may stand still for a while; so many frames without a stop show that it moves, and longer than this nobody waits for that.
     private const int FramesToSee = 3;
     private const double MostToSeeSeconds = 20;
@@ -116,12 +123,17 @@ public sealed class StartSteps
     private double used;
     private int parts;
     private int inARow;
+    private double? struckAt;
+    private int struckFrames;
 
     /// <summary>The step that is under way.</summary>
     public StartStep Step { get; private set; }
 
     /// <summary>The steps that went on without what they waited for, so far.</summary>
     public IReadOnlyCollection<StartStep> GaveUp => gaveUp;
+
+    /// <summary>Whether all of the highland has been put there and drawn, now or at a start before: only then may the next one put all of it there at once. When the screen was taken away on the way there is no telling what was not made ready.</summary>
+    public bool IsAllReady { get; private set; }
 
     /// <summary>How long the step that is under way has taken, at the last frame.</summary>
     public double StepSeconds { get; private set; }
@@ -132,14 +144,34 @@ public sealed class StartSteps
     /// <summary>Whether the screen is gone and the picture moves: what is written on it can be read from now on.</summary>
     public bool IsSeen { get; private set; }
 
+    /// <summary>
+    /// Whether the ground, when it is made now, has the highland's surfaces from the first. Not before they have been worked through, for they may be missing; nor when the screen is going or gone, for then what is ready is the plain ground.
+    /// </summary>
+    public bool IsDressed => struckAt is null && Step is > StartStep.Reads and < StartStep.Over;
+
+    /// <summary>What is to be noted for the next start.</summary>
+    /// <param name="made">What was to be made ready, in one word: the next start asks whether it is the same.</param>
+    public StartNote Note(string made) => new(made, IsAllReady, [.. gaveUp.Order()]);
+
     /// <summary>The screen was taken away from without.</summary>
     /// <param name="seconds">The time since the start.</param>
     public void Leave(double seconds) => (Step, since, inARow) = (StartStep.Over, seconds, 0);
 
-    /// <summary>What was noted at the last start, which is known when the shaders have been read; without it this is the first.</summary>
+    /// <summary>What was noted at the last start, which is known when the shaders have been read; without it, or when it was of something else, this is the first.</summary>
+    /// <param name="noted">The note, or null.</param>
+    /// <param name="made">What is to be made ready now.</param>
+    public void Remember(StartNote? noted, string made)
+    {
+        if (noted?.Made == made)
+        {
+            Remember(noted.IsAll, noted.Without);
+        }
+    }
+
+    /// <summary>The same, by its parts.</summary>
     /// <param name="known">Whether all of it was made ready on this machine before: then nothing is waited for between the parts.</param>
     /// <param name="gaveUpThen">The steps that went on without at the last start.</param>
-    public void Remember(bool known, IReadOnlyCollection<StartStep> gaveUpThen) => (isKnown, gaveUpBefore) = (known, gaveUpThen);
+    public void Remember(bool known, IReadOnlyCollection<StartStep> gaveUpThen) => (isKnown, IsAllReady, gaveUpBefore) = (known, known, gaveUpThen);
 
     /// <summary>One frame more.</summary>
     /// <returns>What is to be done now.</returns>
@@ -153,7 +185,12 @@ public sealed class StartSteps
             return StartTurn.None;
         }
 
-        if (seen.IsStruck || seen.Seconds > MostSeconds || (seen.Seconds > AnswerSeconds && !seen.IsMet && Step <= StartStep.Works))
+        if (seen.IsStruck || struckAt is not null)
+        {
+            return Struck(seen);
+        }
+
+        if (seen.Seconds > MostSeconds || (seen.Seconds > AnswerSeconds && !seen.IsMet && Step <= StartStep.Works))
         {
             Leave(seen.Seconds);
             return StartTurn.GivesUp;
@@ -168,6 +205,25 @@ public sealed class StartSteps
             StartStep.Lights => Frames(seen, FramesOfEach, StartTurn.Settles),
             _ => Frames(seen, FramesAtTheEnd, StartTurn.Ends),
         };
+    }
+
+    /// <summary>First what is written of the hit, on frames that cost nothing; and then the picture, whatever it costs.</summary>
+    private StartTurn Struck(in StartSeen seen)
+    {
+        if (struckAt is not { } at)
+        {
+            struckAt = seen.Seconds;
+            return StartTurn.ShowsHit;
+        }
+
+        struckFrames += seen.IsDrawn ? 1 : 0;
+        if (struckFrames < FramesOfTheHit && seen.Seconds - at < MostOfTheHitSeconds)
+        {
+            return StartTurn.None;
+        }
+
+        Leave(seen.Seconds);
+        return StartTurn.GivesUp;
     }
 
     private StartTurn Reads(in StartSeen seen)
@@ -244,6 +300,7 @@ public sealed class StartSteps
     private StartTurn Next(in StartSeen seen, StartTurn turn)
     {
         Step++;
+        IsAllReady |= turn == StartTurn.Ends;
         (began, since, drawnFor, inARow) = (seen.Seconds, seen.Seconds, 0, -1);
         return turn;
     }
