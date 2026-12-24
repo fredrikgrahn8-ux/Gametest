@@ -122,6 +122,35 @@ public partial class HighlandShaderTests
         Assert.Equal([0.56, 0.74, 540, 540, 1], Numbers(here));
     }
 
+    /// <summary>
+    /// The rows of wind combs, and the bare stretch behind each, are seen where the combs stand and the grass does not: the ground's shader draws them, and <see cref="LandCombs"/> and <see cref="LandHappened"/> say where
+    /// things grow.
+    /// </summary>
+    [Fact]
+    public void TheRowsOfCombsAreTheSameInTheShaderAndHere()
+    {
+        var (shader, here) = (Shader("highland.gdshaderinc"), Generator("LandCombs"));
+        Assert.Equal([0.47, 0.56, 470, 0.37, 1], Numbers(From(shader, "float region = smoothstep(")));
+        Assert.Equal([0.47, 0.56, 470, 0.37, 470, 0.37, 1], Numbers(From(here, "var region = HighlandGround.Smooth(")));
+        Assert.Equal([LandCombs.RowMetres, 2.4, 97, 1], Numbers(From(shader, "float phase = fract(dot(place, WIND) / ")));
+        Assert.Equal([2.4, 97, 97, 1], Numbers(From(here, "/ RowMetres) + ")));
+        var (row, lee) = (Numbers(From(shader, "return region * vec2(")), Numbers(From(here, "return (region * (")));
+        Assert.Equal([0, 0.04, 0.17, 0.24, 0.17, 0.26, 1, 0.35, 0.62], row);
+        Assert.Equal(row, lee);
+    }
+
+    [Fact]
+    public void WhereNothingGrowsBackIsTheSameInTheShaderAndHere()
+    {
+        var (shader, here) = (Shader("highland_ground.gdshaderinc"), Generator("LandStead"));
+        double Here(string name) => Numbers(From(here, $"private const double {name} = "))[0];
+        Assert.Equal([Here("RimBares"), Here("GlassBares")], Numbers(From(shader, "mark.r = max(mark.r, max(")).Where(n => n > 0));
+        Assert.Equal([Here("LeeBares"), Here("RowBares")], Numbers(From(shader[shader.IndexOf("vec2 combs = ", StringComparison.Ordinal)..], "mark.r = max(mark.r, max(")));
+        // Neither where something else has happened: from so bare on they are fewer, and so much barer there are none.
+        Assert.Equal([1, 0.1, 0.5], Numbers(From(shader, "vec2 combs = combs_here(at.xz) * (1.0 - only_earth) * (")));
+        Assert.Equal([0.1, 0.4, 0, 1], Numbers(From(here, "var left = 1 - Math.Clamp(")));
+    }
+
     /// <summary>What a graphics card may answer with anything: a power of what is less than nothing, and the way of what has no length. One maker's cards draw it as it was meant, and another's draw black blocks.</summary>
     [Fact]
     public void NothingIsAskedOfAGraphicsCardThatItNeedNotAnswer()
