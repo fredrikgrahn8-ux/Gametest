@@ -198,6 +198,10 @@ public class GuiNowTests
 
         Assert.Equal("quiet", Aside(1, WorkWay.Quiet));
 
+        // The repair's last step has the longest name of those that something can happen in.
+        Assert.Equal("alarm halfway", OnceKnown(new GuiState { Silo = new SiloHere(2, WorkWay.Safe, 0) { Job = JobKind.Repair } })[0].Aside);
+        Assert.Equal("alarm, weaker", OnceKnown(new GuiState { Silo = new SiloHere(2, WorkWay.Fast, 0) { Job = JobKind.Repair } })[0].Aside);
+
         // Settled, it is not told of.
         foreach (var phase in new[] { DisturbancePhase.Answered, DisturbancePhase.WentOff })
         {

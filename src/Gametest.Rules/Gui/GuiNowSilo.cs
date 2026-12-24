@@ -115,7 +115,7 @@ public static partial class GuiNow
         };
     }
 
-    // Where there is not room for all of it the danger goes before the way's name: the price or the danger tells it.
+    // Where there is not room for all of it the danger goes before the way's name, and before that a tool is not there.
     private static IEnumerable<string> AsidesOnceKnown(string way, (string Known, string Short)? danger, string? cost)
     {
         yield return string.Join(", ", Said(way, danger?.Known, cost));
@@ -123,6 +123,7 @@ public static partial class GuiNow
         {
             yield return string.Join(", ", Said(can.Known, cost));
             yield return string.Join(", ", Said(can.Short, cost));
+            yield return can.Known;
         }
     }
 
