@@ -41,6 +41,7 @@ public sealed partial class OutpostForm
         var plot = OutpostPlan.Plot("weigh");
         var house = new OutpostHouse(s, plot, BayHigh, InfillThick);
         Hull(s);
+        house.Footing(OutpostSide.West, OutpostSide.North, OutpostSide.East);
         HullEnds(s, house);
         EndParts(s, house);
         HullBack(s);
@@ -426,24 +427,19 @@ public sealed partial class OutpostForm
         // The leg itself, and its foot.
         s.Rod(knee, V(x, foot + 1.55f, PostsAt), 0.165f, OutpostStuff.Composite, 20);
         s.Rod(V(x, foot + 1.5f, PostsAt), V(x, foot + 1.66f, PostsAt), 0.2f, OutpostStuff.Steel, 20);
-        s.Rod(V(x, foot + 1.55f, PostsAt), V(x, foot + 0.3f, PostsAt), 0.1f, OutpostStuff.Bright, 18);
+        OutpostKit.Bellows(s, V(x, foot + 0.4f, PostsAt), V(x, foot + 1.52f, PostsAt), 0.135f);
         s.Lathed([V(x, foot + 0.42f, PostsAt), V(x, foot + 0.32f, PostsAt), V(x, foot + 0.2f, PostsAt), V(x, foot + 0.05f, PostsAt)], [0.13f, 0.2f, 0.5f, 0.56f], OutpostStuff.Painted, 24);
         s.Lathed([V(x, foot - 0.5f, PostsAt), V(x, foot + 0.07f, PostsAt), V(x, foot + 0.12f, PostsAt)], [0.64f, 0.64f, 0.5f], OutpostStuff.Printed, 24);
         OutpostKit.Feed(s, [root + V(side * 0.1f, -0.2f, 0), Vector3.Lerp(root, knee, 0.5f) - V(0, 0.36f, 0), knee + V(0, -0.35f, 0.2f), V(x, foot + 1.75f, PostsAt + 0.19f)], 0.022f);
         OutpostKit.In(s, OutpostShell.Standing(V(x, foot, PostsAt), 180 - (side * 50)) * s.Frame, () => OnLeg(s, knee.Y - foot));
     }
 
-    /// <summary>What is on a leg, from its foot and with z out from the hull: the clamps that its lines are held by, the block that it is filled and let down at, and on the bright part the marks that say how much it bears.</summary>
+    /// <summary>What is on a leg, from its foot and with z out from the hull: the clamps that its lines are held by, the block that it is filled and let down at.</summary>
     private static void OnLeg(OutpostShell s, float knee)
     {
         if (s.Level > 1)
         {
             return;
-        }
-
-        for (var y = 0.62f; y < 1.5f && s.IsFine; y += 0.09f)
-        {
-            s.Rod(V(0, y, 0), V(0, y + 0.007f, 0), 0.102f, OutpostStuff.Black, 18, true);
         }
 
         foreach (var y in new[] { 1.98f, knee - 0.62f })
@@ -456,7 +452,7 @@ public sealed partial class OutpostForm
         // The block, with the line from the knee, and the cap that nobody has lost yet.
         s.Box(V(-0.085f, 2.12f, 0.12f), V(0.085f, 2.44f, 0.27f), OutpostStuff.Painted, 0.014f, 1, 0.3f);
         s.Rod(V(0, 2.2f, 0.26f), V(0, 2.2f, 0.33f), 0.03f, OutpostStuff.Steel, 12);
-        s.Rod(V(0, 2.2f, 0.32f), V(0, 2.2f, 0.36f), 0.038f, OutpostStuff.Grip, 12);
+        s.Rod(V(0, 2.2f, 0.32f), V(0, 2.2f, 0.36f), 0.038f, OutpostStuff.Steel, 12);
         OutpostKit.Bolts(s, V(-0.055f, 2.39f, 0.27f), V(0.055f, 2.39f, 0.27f), 2, 0.012f);
         s.Tube([V(0.04f, 2.43f, 0.2f), V(0.04f, 2.6f, 0.215f), V(0.04f, knee - 0.7f, 0.2f), V(0.04f, knee - 0.2f, 0.16f)], 0.016f, OutpostStuff.Black, 7, true);
         // It was drawn from one plate and welded down its back; and a number, as there were four of them.
@@ -481,7 +477,10 @@ public sealed partial class OutpostForm
             s.Rod(lamp + V(side, 0.6f, 0), lamp + V(side, 0, 0), 0.012f, OutpostStuff.Steel, 6, true);
         }
 
-        Light(3, OutpostLampSort.Room, OutpostKit.Bar(s, lamp, 3, 1.3f), -Vector3.UnitY, 10, 1.15f);
+        // It leans toward the counter: there one counts what is laid down, and from the yard one sees that it is lit.
+        OutpostFace face = default;
+        OutpostKit.In(s, Matrix4x4.CreateRotationX(0.9f) * Matrix4x4.CreateTranslation(lamp) * s.Frame, () => face = OutpostKit.Bar(s, Vector3.Zero, 3, 1.3f));
+        Light(3, OutpostLampSort.Room, face, -Vector3.UnitY, 10, 1.15f);
         if (s.Level > 1)
         {
             return;

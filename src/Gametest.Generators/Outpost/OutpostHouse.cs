@@ -117,6 +117,60 @@ internal sealed class OutpostHouse
             var (next, nextWay, _) = At((OutpostSide)(((int)side + 3) % 4));
             shell.RoundCorner(next, way, nextWay, round, (low, high), OutpostStuff.Printed, own);
         }
+
+        Footing(OutpostSide.South, OutpostSide.East, OutpostSide.North, OutpostSide.West);
+    }
+
+    /// <summary>
+    /// What it stands on, as far as one sees it: a low kerb that was cast round it by hand, in lengths, each as high as the ground there asks for; at its doors there is none.
+    /// </summary>
+    public void Footing(params ReadOnlySpan<OutpostSide> sides)
+    {
+        if (shell.Level > 1)
+        {
+            return;
+        }
+
+        const float stands = 0.15f;
+        foreach (var side in sides)
+        {
+            var (foot, way, length) = At(side);
+            var @out = Vector3.Cross(way, Vector3.UnitY);
+            var count = (int)MathF.Ceiling(length / (shell.IsFine ? 1.7f : 3.4f));
+            for (var i = 0; i < count; i++)
+            {
+                var (from, to) = ((length * i / count) - (i == 0 ? stands : 0), (length * (i + 1) / count) + (i == count - 1 ? stands : -0.012f));
+                foreach (var (a, b) in Beside(side, from, to))
+                {
+                    var (first, last) = (Ground(a), Ground(b));
+                    // So much over the ground, and never as high as a knee over where that is lowest.
+                    var top = Math.Min(Math.Max(first, last) + 0.13f, Math.Min(first, last) + 0.4f);
+                    var before = shell.Frame;
+                    shell.Frame = new Matrix4x4(way.X, 0, way.Z, 0, 0, 1, 0, 0, @out.X, 0, @out.Z, 0, foot.X, 0, foot.Z, 1) * before;
+                    shell.Box(new(a, Math.Min(first, last) - 0.35f, -0.05f), new(b, top, stands), OutpostStuff.Cast, 0.03f, 0);
+                    shell.Frame = before;
+                }
+            }
+
+            float Ground(float at)
+            {
+                var there = Corner + foot + (way * at) + (@out * stands);
+                return shell.GroundAt(there.X, there.Z) - Floor;
+            }
+        }
+    }
+
+    // What of a length is not before a door, or before anything else that goes down to the floor.
+    private List<(float From, float To)> Beside(OutpostSide side, float from, float to)
+    {
+        List<(float From, float To)> left = [(from, to)];
+        foreach (var hole in Of(side).Where(h => h.Up < 0.3f))
+        {
+            var (west, east) = (hole.Along - 0.1f, hole.Along + hole.Wide + 0.1f);
+            left = [.. left.SelectMany(p => new[] { (p.From, To: Math.Min(p.To, west)), (From: Math.Max(p.From, east), p.To) }).Where(p => p.Item2 - p.Item1 > 0.12f).Distinct()];
+        }
+
+        return left;
     }
 
     /// <summary>The upper end of a house under its roof, from the walls' tops to the ridge.</summary>

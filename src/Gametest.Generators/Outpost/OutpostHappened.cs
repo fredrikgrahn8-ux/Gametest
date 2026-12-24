@@ -45,14 +45,14 @@ public sealed class OutpostHappened(HighlandField chance) : IHighlandHappened
         var bare = 1.1 * (1 - HighlandGround.Smooth(0.1, 1.2, Yard(x, z) + (1.5 * uneven)));
         // Beside the pad it is trodden, but not everywhere: gravel shows, and between the ways something grows.
         var often = chance.At(x / 13, z / 13).Z + (0.7 * (small.Z - 0.5));
-        bare = Math.Max(bare, (0.31 + (0.42 * HighlandGround.Smooth(0.35, 0.75, often))) * (1 - HighlandGround.Smooth(0.2, 2.4, (OutpostPlan.Yard.From(100 * x, 100 * z) / 100) + uneven)));
+        bare = Math.Max(bare, (0.12 + (0.44 * HighlandGround.Smooth(0.35, 0.75, often))) * (1 - HighlandGround.Smooth(0.2, 2.4, (OutpostPlan.Yard.From(100 * x, 100 * z) / 100) + uneven)));
         bare = Math.Max(bare, 0.75 * (1 - HighlandGround.Smooth(1.2, 3.2, Math.Min(From(Way, x, z), From(PlateWay, x, z)) + uneven)));
         // Nothing grows through what was poured.
         bare = OutpostForm.WithinPad((float)x, (float)z) > -0.1f ? 1 : bare;
         bare = Math.Max(bare, Ruts(x, z));
         // What was driven before is pressed down still, and grows over from its middle.
         bare = Math.Max(bare, (0.62 + (0.45 * small.Y)) * Math.Max(Track(OldWay, x, z), Track(BackWay, x, z)));
-        bare = Math.Max(bare, 1.05 * (1 - HighlandGround.Smooth(0.25, 1.05, Trodden.Min(t => From(t, x, z)) + (0.35 * uneven))));
+        bare = Math.Max(bare, 1.1 * (1 - HighlandGround.Smooth(0.45, 1.15, Trodden.Min(t => From(t, x, z)) + (0.3 * uneven))));
         bare = Math.Max(bare, 1.05 * (1 - HighlandGround.Smooth(0.55, 1.9, Covered.Min(t => From(t, x, z)) + (0.9 * uneven))));
         // Where people stand and read, or wait, and before each door.
         var stood = 0.0;
@@ -67,8 +67,9 @@ public sealed class OutpostHappened(HighlandField chance) : IHighlandHappened
         // Out on the land the way is seldom driven, and is lost in the grass.
         bare *= 1 - HighlandGround.Smooth(56, 63, Math.Max(Math.Abs(x), Math.Abs(z)) + (2 * uneven));
         var near = Buildings(x, z);
-        // A narrow strip along each house is trodden by nobody but who goes in; there it grows tall.
-        var lush = (1 - HighlandGround.Smooth(0.5, 1.6, near)) * HighlandGround.Smooth(0.15, 0.6, Yard(x, z)) * (0.4 + small.Z) * (1 - Math.Min(stood, 1));
+        // Along each wall is a strip that was dug up when it was laid, and where water drips; nothing has grown there since. Outside that nobody treads but who goes in, and it grows tall.
+        bare = Math.Max(bare, 1.05 * (1 - HighlandGround.Smooth(0.45, 1.0, near + (0.35 * uneven))));
+        var lush = (1 - HighlandGround.Smooth(0.9, 2.0, near)) * HighlandGround.Smooth(0.55, 1.1, near) * HighlandGround.Smooth(0.15, 0.6, Yard(x, z)) * (0.4 + small.Z) * (1 - Math.Min(stood, 1));
         return new HighlandMark(Math.Min(bare * (1 - (0.7 * lush)), 1), Burnt(x, z), Math.Min(lush, 1), 0.75 * (1 - HighlandGround.Smooth(-0.1, 1.1, near)));
     }
 

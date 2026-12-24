@@ -65,12 +65,9 @@ public sealed partial class OutpostForm
         OutpostKit.In(s, house.On(OutpostSide.East, 0), () => SouthEnd(s));
         // The stair begins south of the house, and its landing is before the loft's door.
         OutpostKit.In(s, house.On(OutpostSide.West, -0.55f), () => OutpostKit.Stair(s, SouthTop, 3.3f, 1.05f, 1.45f));
-        // On the ledges by the nose: what the loft is kept warm by, and the water.
-        var smoke = Vector3.Zero;
-        OutpostKit.In(s, Matrix4x4.CreateTranslation(9.2f, SouthTop + 0.12f, 6.05f) * s.Frame, () => smoke = OutpostKit.Exchanger(s, 2.2f, 1.15f, 0.7f));
-        smokes.Add(new OutpostSmoke(smoke, 0.26f, 0.6f));
-        OutpostKit.Duct(s, [V(9.7f, SouthTop + 0.8f, 6.2f), V(9.7f, SouthTop + 1.5f, 5.9f), V(9.5f, SouthTop + 1.75f, 5.3f), V(9.3f, SouthTop + 1.75f, 4.6f)], 0.17f, 0.3f);
-        OutpostKit.Tank(s, V(8.9f, SouthTop + 0.72f, 0.75f), 2.7f, 0.42f, OutpostStuff.Composite, 0.7f);
+        // On the free corner by the nose's tip: what the loft is kept warm by, and the short duct in to it.
+        OutpostKit.In(s, Matrix4x4.CreateTranslation(10.72f, SouthTop + 0.12f, 6.08f) * s.Frame, () => OutpostKit.Exchanger(s, 1.15f, 0.95f, 0.62f));
+        OutpostKit.Duct(s, [V(11.0f, SouthTop + 0.6f, 6.15f), V(11.0f, SouthTop + 0.75f, 5.75f), V(10.8f, SouthTop + 0.8f, 5.0f)], 0.15f, 0.3f);
     });
 
     /// <summary>A point of the nose's shell: how far along it, and how far round.</summary>
@@ -231,8 +228,6 @@ public sealed partial class OutpostForm
 
         s.Worn = 0;
         OutpostKit.Breather(s, V(4.95f, SouthTop + 1.5f, -0.2f), 0.7f, 0.6f);
-        OutpostKit.Pipe(s, [V(0.5f, SouthTop + 0.5f, 0.0f), V(7.0f, SouthTop + 0.5f, 0.0f)], 0.05f, OutpostStuff.Zinc, 1.3f);
-        OutpostKit.Pipe(s, [V(0.5f, SouthTop + 0.64f, -0.02f), V(7.0f, SouthTop + 0.64f, -0.02f)], 0.026f, OutpostStuff.Black, 1.3f);
 
         // A point of this wall's foot or of its upper edge.
         static Vector3 Front(float x, bool isUp)
@@ -268,7 +263,7 @@ public sealed partial class OutpostForm
         s.Box(V(1.35f, 0.36f, 0.04f), V(2.6f, 0.43f, 0.42f), OutpostStuff.Hull, 0.02f, 0, 0.75f);
         foreach (var x in new[] { 1.5f, 2.3f })
         {
-            s.Box(V(x, -0.2f, 0.06f), V(x + 0.16f, 0.36f, 0.4f), OutpostStuff.Printed, 0.02f);
+            s.Box(V(x, -1.1f, 0.06f), V(x + 0.16f, 0.36f, 0.4f), OutpostStuff.Printed, 0.02f);
         }
     }
 
@@ -277,18 +272,9 @@ public sealed partial class OutpostForm
     {
         OutpostKit.Case(s, V(8.55f, 1.2f, -0.02f), V(9.15f, 2.0f, 0.2f), 0.9f, true);
         OutpostKit.Feed(s, [V(8.75f, 2.0f, 0.09f), V(8.75f, SouthTop + 0.3f, 0.09f)], 0.035f);
-        OutpostKit.Feed(s, [V(8.93f, 2.0f, 0.09f), V(8.93f, SouthTop + 0.3f, 0.09f)], 0.035f);
         OutpostKit.Bottles(s, V(2.25f, -0.1f, 0), 3, 1.45f);
-        OutpostKit.HoseCoil(s, V(0.75f, 2.0f, 0), 0.21f, 4);
-        OutpostKit.Pipe(s, [V(0.6f, 2.55f, 0.09f), V(6.2f, 2.55f, 0.09f)], 0.05f, OutpostStuff.Zinc, 1.2f);
-        OutpostKit.Pipe(s, [V(4.75f, 2.42f, 0.07f), V(4.75f, 0.6f, 0.07f)], 0.028f, OutpostStuff.Painted);
-        OutpostKit.Valve(s, V(2.6f, 2.55f, 0.09f), 0.05f);
-        OutpostKit.Valve(s, V(4.75f, 1.15f, 0.07f), 0.032f, true);
-        OutpostKit.Coupling(s, V(4.75f, 0.55f, 0), 0.045f);
         OutpostKit.Breather(s, V(11.2f, 2.35f, 0), 0.6f, 0.4f);
         OutpostKit.Patch(s, V(5.95f, 0.5f, 0), V(6.5f, 1.15f, 0), 0.75f, 0.04f);
-        OutpostKit.TieDown(s, V(11.5f, 0.65f, 0));
-        OutpostKit.TieDown(s, V(0.65f, 0.65f, 0));
         s.Stencil("4", 6.25f, 1.55f, 0.42f, 0.95f, 0.006f);
     }
 
@@ -299,7 +285,6 @@ public sealed partial class OutpostForm
         OutpostKit.Pipe(s, [V(-5.9f, SouthTop, 0.09f), V(-5.9f, 1.0f, 0.09f)], 0.055f);
         OutpostKit.Valve(s, V(-5.9f, 1.6f, 0.09f), 0.045f, true);
         OutpostKit.Coupling(s, V(-5.9f, 0.95f, 0), 0.055f);
-        OutpostKit.Case(s, V(-5.2f, 1.1f, -0.02f), V(-4.6f, 1.85f, 0.2f), 0.62f);
         OutpostKit.Breather(s, V(-2.4f, 0.4f, 0), 0.5f, 0.5f);
         OutpostKit.Patch(s, V(-2.5f, 2.2f, 0), V(-1.7f, 2.75f, 0), 0.92f, -0.03f);
     }

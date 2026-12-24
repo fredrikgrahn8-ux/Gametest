@@ -52,6 +52,7 @@ public sealed partial class OutpostForm
 
         var way = Vector3.Normalize(V(0.13f, -1, 0.1f * side));
         Engine(s, V(EngineOut, -0.12f, 0), way);
+        Struts(s, V(EngineOut, -0.12f, 0), way);
         foreach (var (z, radius) in new[] { (-0.1f, 0.055f), (0.06f, 0.075f) })
         {
             s.Tube([V(EngineOut - 0.24f, 0.34f, z), V(EngineOut + 0.02f, 0.34f, z * 2), V(EngineOut + 0.12f, 0.2f, z * 3.4f), V(EngineOut + 0.13f, -0.2f, z * 3.2f)], radius, OutpostStuff.Zinc, 12, true);
@@ -98,12 +99,35 @@ public sealed partial class OutpostForm
             var end = V(EngineOut + 0.36f, 0.3f, z * 1.6f);
             s.Tube([V(EngineOut - 0.24f, 0.34f, z), V(EngineOut + 0.2f, 0.34f, z * 1.6f), end], radius, OutpostStuff.Zinc, 12, true);
             s.Rod(end - V(0.03f, 0, 0), end + V(0.02f, 0, 0), radius + 0.035f, OutpostStuff.Steel, 14);
-            s.Rod(end, end + V(0.1f, 0, 0), radius + 0.02f, OutpostStuff.Grip, 14);
+            s.Rod(end, end + V(0.1f, 0, 0), radius + 0.02f, OutpostStuff.Steel, 14);
         }
 
         // Its cables were left as long as they were, tied up in a bundle.
         s.Tube([V(EngineOut - 0.3f, 0.1f, 0.24f), V(EngineOut - 0.1f, -0.3f, 0.36f), V(EngineOut - 0.16f, -0.62f, 0.33f), V(EngineOut - 0.3f, -0.5f, 0.3f), V(EngineOut - 0.24f, -0.1f, 0.3f)], 0.03f, OutpostStuff.Black, 8);
         s.Rod(V(EngineOut - 0.2f, -0.36f, 0.32f), V(EngineOut - 0.2f, -0.31f, 0.32f), 0.09f, OutpostStuff.Cloth, 10);
+    }
+
+    /// <summary>What takes an engine's push up into its arm, and what keeps the bell from swinging now that nothing steers it: four struts down to its second hoop, and two props from the hull to its third.</summary>
+    private static void Struts(OutpostShell s, Vector3 from, Vector3 way)
+    {
+        var throat = from + (way * 0.36f);
+        var (hoop, wide) = (throat + (way * BellHoops[1]), BellAt(BellHoops[1]));
+        for (var i = 0; i < 4; i++)
+        {
+            var (sin, cos) = MathF.SinCos((MathF.PI / 4) + (MathF.PI / 2 * i));
+            var (up, down) = (from + V(0.3f * cos, 0.1f, 0.22f * sin), hoop + V(wide * cos, 0, wide * sin));
+            s.Rod(up, down, 0.042f, OutpostStuff.Painted, 10);
+            s.Rod(down - V(0, 0.05f, 0), down + V(0, 0.07f, 0), 0.07f, OutpostStuff.Steel, 10);
+        }
+
+        var (low, broad) = (throat + (way * BellHoops[2]), BellAt(BellHoops[2]));
+        foreach (var side in new[] { -1, 1 })
+        {
+            var (sin, cos) = MathF.SinCos(0.85f);
+            var (root, end) = (V(-0.02f, low.Y - 0.35f, side * 1.05f), low + V(-(broad + 0.03f) * cos, 0, side * (broad + 0.03f) * sin));
+            s.Rod(root, end, 0.05f, OutpostStuff.Painted, 10);
+            s.Box(root - V(0.03f, 0.14f, 0.12f), root + V(0.05f, 0.14f, 0.12f), OutpostStuff.Steel, 0.014f, 1);
+        }
     }
 
     /// <summary>One engine: the joint it swings in, its two pumps, and the bell. It has burned: the metal has the colours of that.</summary>
@@ -155,22 +179,11 @@ public sealed partial class OutpostForm
         {
             s.Stencil("3407", -0.78f, 5.2f, 0.56f, 0.1f, 0.006f);
             OutpostKit.Patch(s, V(1.2f, 0.5f, 0), V(2.15f, 1.15f, 0), 0.75f);
-            OutpostKit.Patch(s, V(-0.95f, 0.75f, 0), V(-0.35f, 1.5f, 0), 0.5f, 0.05f);
             OutpostKit.Breather(s, V(-2.75f, 0.55f, 0), 0.62f, 0.5f);
-            // Where another ship's lines were joined on: beside the ring, as on all of them.
-            foreach (var (x, y) in new[] { (-1.45f, 2.55f), (1.42f, 2.35f), (1.42f, 2.75f) })
-            {
-                OutpostKit.Coupling(s, V(x, y, 0), 0.06f);
-            }
-
-            OutpostKit.Pipe(s, [V(1.42f, 2.24f, 0.07f), V(1.42f, 1.5f, 0.07f), V(3.1f, 1.5f, 0.07f), V(3.1f, 0.1f, 0.07f)], 0.035f);
+            // Where another ship's line was joined on: beside the ring, as on all of them.
+            OutpostKit.Coupling(s, V(-1.45f, 2.55f, 0), 0.06f);
             OutpostKit.Hold(s, V(-1.32f, 3.0f, 0), V(-1.32f, 3.6f, 0));
             OutpostKit.Hold(s, V(1.32f, 3.0f, 0), V(1.32f, 3.6f, 0));
-            foreach (var x in new[] { -3.2f, 3.2f })
-            {
-                OutpostKit.TieDown(s, V(x, 1.95f, 0));
-            }
-
             OutpostKit.Weld(s, V(-3.3f, 0.42f, 0.004f), V(3.3f, 0.42f, 0.004f));
         });
         // Up to the arm in the north-east.
@@ -192,17 +205,13 @@ public sealed partial class OutpostForm
 
             OutpostKit.Breather(s, V(2.35f, 1.5f, 0), 0.8f, 0.7f);
             OutpostKit.Patch(s, V(-2.5f, 0.6f, 0), V(-1.35f, 1.35f, 0), 0.5f);
-            OutpostKit.Patch(s, V(-1.75f, 1.9f, 0), V(-1.15f, 2.5f, 0), 0.75f, -0.06f);
-            OutpostKit.HoseCoil(s, V(-2.75f, 2.35f, 0), 0.26f, 5);
             OutpostKit.Weld(s, V(-3.3f, 0.42f, 0.004f), V(3.3f, 0.42f, 0.004f));
         });
     }
 
-    /// <summary>What there is on the shoulder over the bay, in the frame of the number that stands there: a run of cables that was laid after it came down, small lids, and two plates that are not its own.</summary>
+    /// <summary>What there is on the shoulder over the bay, in the frame of the number that stands there: small lids, and two plates that are not its own.</summary>
     private static void ShoulderParts(OutpostShell s)
     {
-        OutpostKit.Pipe(s, [V(-1.0f, 2.72f, 0.05f), V(6.8f, 2.72f, 0.05f)], 0.03f, OutpostStuff.Black, 0.65f);
-        OutpostKit.Pipe(s, [V(5.75f, 2.72f, 0.05f), V(5.75f, 0.1f, 0.05f)], 0.03f, OutpostStuff.Black, 0.65f);
         foreach (var (from, to, low, high, chance) in ShoulderPatches)
         {
             OutpostKit.Patch(s, V(from, low, 0.004f), V(to, high, 0.004f), chance);
@@ -237,11 +246,8 @@ public sealed partial class OutpostForm
         OutpostKit.In(s, seat(4.6f), () =>
         {
             OutpostKit.Patch(s, V(-0.62f, 0.32f, 0), V(0.2f, 0.95f, 0), 0.5f, 0.03f);
-            OutpostKit.Pipe(s, [V(-0.75f, 0.0f, 0.06f), V(-0.75f, 3.05f, 0.06f), V(1.5f, 3.05f, 0.06f), V(1.5f, 3.7f, 0.06f)], 0.035f);
-            OutpostKit.Valve(s, V(-0.75f, 1.3f, 0.06f), 0.035f, true);
         });
         OutpostKit.In(s, seat(6.2f), () => OutpostKit.Bottles(s, V(-0.31f, 0.02f, 0), 1, 1.25f));
         OutpostKit.In(s, seat(1.95f), () => OutpostKit.Breather(s, V(0, 2.45f, 0), 0.66f, 0.55f));
-        OutpostKit.In(s, seat(14.2f), () => OutpostKit.HoseCoil(s, V(0, 1.75f, 0), 0.24f, 4));
     }
 }

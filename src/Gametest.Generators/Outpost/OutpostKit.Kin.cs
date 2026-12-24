@@ -119,7 +119,7 @@ internal static partial class OutpostKit
         Hinge(shell, new(from + (wide * plates), high + last, 0), new(from + (wide * plates), low + last, far), plates % 2 == 1);
     }
 
-    /// <summary>A strut that a lander stood on, set up as a post: its pad on what was poured round it, the bright rod, and the cylinder over that.</summary>
+    /// <summary>A strut that a lander stood on, set up as a post: its pad on what was poured round it, the rod in its black folds, and the cylinder over that.</summary>
     /// <param name="shell">Where it is built.</param>
     /// <param name="at">Its place; its height is the ground's there.</param>
     /// <param name="top">How high it goes.</param>
@@ -128,13 +128,29 @@ internal static partial class OutpostKit
         Vector3 On(float y) => at with { Y = at.Y + y };
         shell.Lathed([On(-0.6f), On(0.06f), On(0.11f)], [0.5f, 0.5f, 0.4f], OutpostStuff.Printed, 24);
         shell.Lathed([On(0.05f), On(0.18f), On(0.28f), On(0.36f)], [0.43f, 0.38f, 0.17f, 0.12f], OutpostStuff.Painted, 24);
-        shell.Rod(On(0.25f), On(1.5f), 0.085f, OutpostStuff.Bright, 18);
+        Bellows(shell, On(0.34f), On(1.4f), 0.14f);
         shell.Rod(On(1.36f), On(1.54f), 0.2f, OutpostStuff.Steel, 20);
         shell.Coat = 0.3f;
         shell.Rod(On(1.4f), at with { Y = top }, 0.16f, OutpostStuff.Hull, 20);
         shell.Rod(at with { Y = top - 0.24f }, at with { Y = top - 0.12f }, 0.19f, OutpostStuff.Hull, 20);
         shell.Coat = -1;
         shell.Tube([On(1.3f) + new Vector3(0, 0, 0.21f), On(1.9f) + new Vector3(0, 0, 0.2f), at with { Y = top - 0.15f, Z = at.Z + 0.2f }], 0.02f, OutpostStuff.Black, 7, true);
+    }
+
+    /// <summary>What is drawn over the bright part of a strut, so that no grit comes in where it goes in and out: black folds, nearly as thick as the strut is over them.</summary>
+    public static void Bellows(OutpostShell shell, Vector3 from, Vector3 to, float radius)
+    {
+        var folds = shell.Level switch { 0 => 11, 1 => 5, _ => 0 };
+        if (folds == 0)
+        {
+            shell.Rod(from, to, radius, OutpostStuff.Composite, 12, true);
+            return;
+        }
+
+        var coat = shell.Coat;
+        shell.Coat = 0.15f;
+        shell.Lathed([.. Enumerable.Range(0, (2 * folds) + 1).Select(i => Vector3.Lerp(from, to, i / (2f * folds)))], [.. Enumerable.Range(0, (2 * folds) + 1).Select(i => i % 2 == 0 ? radius - 0.028f : radius)], OutpostStuff.Black, 16, true);
+        shell.Coat = coat;
     }
 
     /// <summary>

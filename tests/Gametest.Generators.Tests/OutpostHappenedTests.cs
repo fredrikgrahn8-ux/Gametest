@@ -9,7 +9,7 @@ public class OutpostHappenedTests
     public void TheYardIsWornAndTheLandOutsideIsNot()
     {
         Assert.InRange(Happened.At(-12, -20).Bare, 0.8, 1);
-        Assert.InRange(Happened.At(5, 0).Bare, 0.3, 1);
+        Assert.InRange(Happened.At(5, 0).Bare, 0.12, 0.7);
         Assert.InRange(Happened.At(-10, 45).Bare, 0, 0.02);
     }
 
