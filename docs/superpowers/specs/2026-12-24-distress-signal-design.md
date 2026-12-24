@@ -56,9 +56,16 @@ Feature: The distress signal
     Then I wake in the outpost soon after, with no ore
 
   Scenario: My backpack is where I fell
-    Given that
+    Given that, and that I took nothing out of my locker
     When I follow the line back and press E at the backpack
     Then I have my 500 ore and my tools again
+
+  Scenario: I took two tools with me for the way back
+    Given my backpack where I fell, with 500 ore and two of my tools
+    And that I took two others out of my locker
+    When I press E at the backpack
+    Then I have my 500 ore, and read that only two things go with me
+    And my two tools lie there until I come again without any, or my comrade takes them
 
   Scenario: My comrade takes what it can carry
     Given my backpack beside my comrade, who carries 500 ore
