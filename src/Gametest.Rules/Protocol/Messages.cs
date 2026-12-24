@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 36;
+    public const int Version = 37;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -61,6 +61,7 @@ public readonly record struct State(
 [UnionTag(typeof(AtBank), 33)]
 [UnionTag(typeof(BuoyCalls), 34)]
 [UnionTag(typeof(LetInSoon), 35)]
+[UnionTag(typeof(Heard), 36)]
 public interface IMessage
 {
 }
@@ -421,6 +422,25 @@ public readonly record struct CoarseMark(
 public sealed record CoarseMarks(
     [property: Key(0)] uint Turn,
     [property: Key(1)] CoarseMark[] Marks) : IMessage;
+
+/// <summary>
+/// One sound in a <see cref="Heard"/>: what makes it (a <c>Gametest.Logic.LoudKind</c> as a byte), the bearing to it rounded to
+/// 10 degrees, and how far it is, rounded to 250 m and never less.
+/// </summary>
+[MessagePackObject]
+public readonly record struct HeardSound(
+    [property: Key(0)] byte Kind,
+    [property: Key(1)] short BearingCentiDegrees,
+    [property: Key(2)] ushort DistanceMetres);
+
+/// <summary>
+/// Server to client, reliable: what the receiver hears of others in <paramref name="Turn"/>. A shot is told once; an alarm
+/// every two seconds while it sounds. Only what reaches the receiver's ears is told, and no more than they give: not where it is, nor who.
+/// </summary>
+[MessagePackObject]
+public sealed record Heard(
+    [property: Key(0)] uint Turn,
+    [property: Key(1)] HeardSound[] Sounds) : IMessage;
 
 /// <summary>
 /// A crate's recipe on the wire: the six recipe numbers, millimetres and density as <see cref="short"/>. The receiver

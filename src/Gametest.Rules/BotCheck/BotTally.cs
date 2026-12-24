@@ -163,8 +163,8 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                 }
 
                 break;
-            case CoarseMarks:
-                // The coarse markers are for a player's senses; the bot check has no use for them.
+            case CoarseMarks or Heard:
+                // What is far off or loud is for a player's senses; the bot check has no use for it.
                 break;
             case ServerFigures figures:
                 // The newest window wins, whatever order they arrive in.

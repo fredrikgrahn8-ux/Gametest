@@ -192,6 +192,21 @@ public class CodecTests
     }
 
     [Fact]
+    public void WhatIsHeardSurvivesARoundTripAndSoDoesWhatIsLoudAtANeighbour()
+    {
+        HeardSound[] sounds = [new(1, -17_000, 3_000), new(2, 0, 250)];
+        var heard = Assert.IsType<Heard>(Codec.Decode(Codec.Encode(new Heard(9, sounds))));
+        Assert.Equal((9u, sounds.Length), (heard.Turn, heard.Sounds.Length));
+        Assert.Equal(sounds, heard.Sounds);
+
+        LoudSound[] loud = [new(1, 5, -6, 7), new(2, 1, 2, 3, 4)];
+        Assert.Equal(loud, Codec.DecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [], 2, loud))).Loud);
+        Assert.Null(Codec.DecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [], 2))).Loud);
+        Assert.Null(Codec.TryDecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [], 2, [new LoudSound(3, 0, 0, 1)]))));
+        Assert.Null(Codec.TryDecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [], 2, [new LoudSound(2, 0, 0, 1, -1)]))));
+    }
+
+    [Fact]
     public void AJoinReplyAndALastSeenKeepTheSuitAndTheBodyAndRefuseWhatIsNone()
     {
         var reply = new JoinReply(2, new State(500, 0, -9000), 2, 1, 35, 2);
@@ -839,7 +854,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsThirtySix() => Assert.Equal(36, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsThirtySeven() => Assert.Equal(37, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()

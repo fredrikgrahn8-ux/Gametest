@@ -888,6 +888,7 @@ public partial class Match : Node3D
         PlaceCamera();
         buoys.Refresh(camera.GlobalPosition, OnGround);
         coarse.Refresh(OwnFeet());
+        ShowHeard();
         workSites.Place(OnGround);
         silo.Place(OnGround);
         outpost.Refresh(OnGround, groundReady, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
@@ -1646,6 +1647,9 @@ public partial class Match : Node3D
                 break;
             case BackpackNow now when welcome is not null:
                 ShowBackpack(now);
+                break;
+            case Heard heard when welcome is not null:
+                OnHeard(heard);
                 break;
             case CoarseMarks marks when welcome is not null:
                 coarse.ShowMarks(marks);

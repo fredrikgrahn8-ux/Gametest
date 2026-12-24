@@ -463,6 +463,7 @@ public sealed partial class Cell
         takesToBookAgain.Clear();
         siloTaken = false;
         SiloTakeDidOver = false;
+        SiloAlarmIsForgotten();
         foreach (var member in members.Values)
         {
             member.AlarmUntil = 0;
@@ -748,9 +749,11 @@ public sealed partial class Cell
                 var whose = workers.TryGetValue(step.Index, out var stepWorker) ? stepWorker : step.Hand;
                 if (change == DisturbanceChange.WentOff && watch.Kind == DisturbanceKind.LockCountdown)
                 {
+                    var until = turn + (uint)(Disturbances.AlarmSeconds * ServerTurnsPerSecond);
+                    SiloAlarmGoesOff(turn, until);
                     if (members.TryGetValue(whose, out var alarmed))
                     {
-                        alarmed.AlarmUntil = turn + (uint)(Disturbances.AlarmSeconds * ServerTurnsPerSecond);
+                        alarmed.AlarmUntil = until;
                     }
                 }
                 else if (change == DisturbanceChange.WentOff && watch.Kind == DisturbanceKind.CasingBinds)
@@ -2887,6 +2890,7 @@ public sealed partial class Cell
         }
 
         shooter.ShotTurn = shotTurn;
+        ShotIsLoud(shooterId, shooter.State, shotTurn);
         var damage = Behind(shooter.State, target.State.XCm, target.State.ZCm) ? 0 : AimedShot.Damage(held.Quality);
         if (members.TryGetValue(held.Target, out var hit))
         {

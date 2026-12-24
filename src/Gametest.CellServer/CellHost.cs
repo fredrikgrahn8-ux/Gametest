@@ -1087,6 +1087,11 @@ public sealed class CellHost
             toPlayers.Add((playerId, false, coarse));
         }
 
+        foreach (var (playerId, heard) in cell.HeardToSend(turn))
+        {
+            toPlayers.Add((playerId, true, heard));
+        }
+
         foreach (var (playerId, things) in cell.ThingsToSend(turn))
         {
             toPlayers.Add((playerId, false, things));
@@ -1556,6 +1561,7 @@ public sealed class CellHost
                     && copies.FromServer != server
                     && IsCurrent(IncomingKind.Shadows, copies.FromServer, copies.Fence))
                 {
+                    cell.HearFrom(copies.FromServer, copies.Loud, turn);
                     foreach (var shot in cell.SetShadows(copies.FromServer, copies.Players, turn))
                     {
                         LogShot(shot, $"on cell server {copies.FromServer.ToString(CultureInfo.InvariantCulture)} shot");
@@ -1839,6 +1845,7 @@ public sealed class CellHost
     /// </summary>
     private void CastShadows(List<(string Subject, byte[] Data, NatsHeaders? Headers)> toServers, List<(int Neighbour, byte[] Data)> directShadows)
     {
+        LoudSound[]? loud = cell.LoudHere is { Count: > 0 } sounds ? [.. sounds] : null;
         foreach (var neighbour in neighbours)
         {
             Other[] near =
@@ -1846,7 +1853,7 @@ public sealed class CellHost
                 .. cell.CopiesFor(neighbour)
                     .Where(m => partition.NeighboursWithin(server, m.State.XCm, m.State.ZCm, Partition.ShadowRangeCm).Contains(neighbour)),
             ];
-            var data = Codec.EncodeInternal(new ShadowCopies(server, near, fence));
+            var data = Codec.EncodeInternal(new ShadowCopies(server, near, fence, loud));
             if (Direct is not null)
             {
                 directShadows.Add((neighbour, data));
