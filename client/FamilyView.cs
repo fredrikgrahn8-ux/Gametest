@@ -92,7 +92,9 @@ internal sealed partial class FamilyView : Control
         last = waiting[0];
         var next = seats[last];
 
-        var form = WornForm.Of(recipe!, CarbineMix.Of(next.Example));
+        var mix = CarbineMix.Of(next.Example);
+        var why = mix.WhyNot(recipe!);
+        var form = why is null ? WornForm.Of(recipe!, mix) : null;
         if (next.Form is { } old)
         {
             // Not to be left there if the new one cannot be added.
@@ -100,10 +102,14 @@ internal sealed partial class FamilyView : Control
             scene.Remove(old);
         }
 
-        next.Form = scene.AddTarget(next.Stage.Held, form, wear);
         next.Built = recipe;
-        next.Points = TargetScene.Corners(form.Parts.Select(p => p.Mesh));
-        next.Name.Text = next.Example.Name;
+        next.Name.Text = why is null ? next.Example.Name : $"{next.Example.Name}: {why}";
+        if (form is not null)
+        {
+            next.Form = scene.AddTarget(next.Stage.Held, form, wear);
+            next.Points = TargetScene.Corners(form.Parts.Select(p => p.Mesh));
+        }
+
         Arrange();
     }
 
@@ -139,7 +145,7 @@ internal sealed partial class FamilyView : Control
         var view = new SubViewportContainer { Stretch = true };
         AddChild(view);
         view.GuiInput += e => OnInput(view, e);
-        var name = new Label { Text = $"{example.Name} is built ...", MouseFilter = MouseFilterEnum.Ignore };
+        var name = new Label { Text = $"{example.Name} is built ...", MouseFilter = MouseFilterEnum.Ignore, AutowrapMode = TextServer.AutowrapMode.WordSmart };
         name.AddThemeColorOverride("font_color", new Color("#1e2226"));
         // Zoomed in, a carbine may be behind it.
         name.AddThemeColorOverride("font_outline_color", new Color("#c4ccd4"));
@@ -195,7 +201,8 @@ internal sealed partial class FamilyView : Control
             var at = new Vector2(place % columns, place / columns);
             seat.View.Position = (at * cell).Round();
             seat.View.Size = ((at + Vector2.One) * cell).Round() - seat.View.Position;
-            // Under the stock, where nothing is in its way however small the view is.
+            // Under the stock, where nothing is in its way however small the view is; a reason why it cannot be takes as many lines as it needs.
+            seat.Name.Size = new Vector2(seat.View.Size.X - 24, 0);
             seat.Name.Position = new Vector2(12, seat.View.Size.Y - seat.Name.Size.Y - 4);
         }
 

@@ -5,7 +5,10 @@ namespace Gametest.Rules.Tests;
 public partial class InputMapTests
 {
     private static readonly string[] LookActions = ["look_left", "look_right", "look_up", "look_down"];
-    private static readonly string[] ComboActions = ["way", "ability_1", "ability_2", "safely"];
+    private static readonly string[] ComboActions = ["way", "ability_1", "ability_2", "safely", "come_along", "shoulder"];
+
+    // The quiet screen's own keys: the pad gets them with its whole layout (the quiet screen's design, "Not decided here").
+    private static readonly string[] QuietScreenActions = ["bag", "words", "old_screen"];
 
     [GeneratedRegex("""Object\(InputEventJoypadButton,.*?"button_index":(\d+)""")]
     private static partial Regex JoypadButton();
@@ -33,7 +36,7 @@ public partial class InputMapTests
     [Fact]
     public void EveryActionHasAGamepadControl()
     {
-        foreach (var (action, events) in ClientProject.InputActions().Where(a => !ComboActions.Contains(a.Key)))
+        foreach (var (action, events) in ClientProject.InputActions().Where(a => !ComboActions.Contains(a.Key) && !QuietScreenActions.Contains(a.Key)))
         {
             Assert.True(GamepadControls(events).Count > 0, $"{action} has no gamepad control");
         }
@@ -50,6 +53,17 @@ public partial class InputMapTests
 
         Assert.Equal(["look_down", "look_left", "look_right", "look_up"], actions.Keys.Where(a => a.StartsWith("look_", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
         Assert.All(LookActions, look => Assert.Empty(Regex.Matches(actions[look], "InputEvent(Key|MouseButton)")));
+    }
+
+    [Theory]
+    [InlineData("bag", 66)]
+    [InlineData("words", 4194328)]
+    [InlineData("old_screen", 4194334)]
+    public void TheQuietScreensKeysAreBAltAndF3(string action, int key)
+    {
+        var actions = ClientProject.InputActions();
+        Assert.Contains($"\"physical_keycode\":{key},", actions[action], StringComparison.Ordinal);
+        Assert.Equal([action], actions.Where(a => a.Value.Contains($"\"physical_keycode\":{key},", StringComparison.Ordinal)).Select(a => a.Key));
     }
 
     [Fact]
@@ -101,6 +115,15 @@ public partial class InputMapTests
         Assert.True(actions.ContainsKey("safely"), "safely is missing");
         Assert.Contains("\"physical_keycode\":75,", actions["safely"], StringComparison.Ordinal);
         Assert.Empty(GamepadControls(actions["safely"]));
+    }
+
+    [Fact]
+    public void ComeAlongIsTAndHasNoPadControl()
+    {
+        var actions = ClientProject.InputActions();
+        Assert.True(actions.ContainsKey("come_along"), "come_along is missing");
+        Assert.Contains("\"physical_keycode\":84,", actions["come_along"], StringComparison.Ordinal);
+        Assert.Empty(GamepadControls(actions["come_along"]));
     }
 
     [Fact]

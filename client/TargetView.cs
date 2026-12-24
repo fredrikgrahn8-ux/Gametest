@@ -71,6 +71,8 @@ public partial class TargetView : VBoxContainer
     private WearSlider wearSlider = null!;
     private HBoxContainer formSwitch = null!;
     private MixPickers pickers = null!;
+    private Label refusal = null!;
+    private string? refused;
     private Button familyButton = null!;
     private MixLine mixLine = null!;
     private SubViewportContainer view = null!;
@@ -144,6 +146,9 @@ public partial class TargetView : VBoxContainer
     /// <summary>The weapon that is shown; for the family, whose lengths are the carbine's, the carbine.</summary>
     internal WeaponFrame Shown => showsFamily ? CarbineTarget.Frame : mix.Frame;
 
+    /// <summary>The feed of the weapon that is shown; null for the family.</summary>
+    internal CarbinePart? ShownFeed => showsFamily ? null : mix.Parts[CarbineSlot.Feed];
+
     // Today's plain form is a carbine, made from a carbine's recipe.
     private bool HasToday => mix.Frame == CarbineTarget.Frame;
 
@@ -192,7 +197,7 @@ public partial class TargetView : VBoxContainer
     /// <summary>
     /// Shows the recipe's two carbines, today's in <paramref name="style"/>, in place of those shown; of another weapon than a carbine only the target. The camera
     /// follows their size, in or out, unless it has been zoomed or moved by hand. While the family is shown it is that
-    /// one that follows the recipe.
+    /// one that follows the recipe. A target whose parts cannot be together in these measures is not made: the last that could be stays, and the reason is told.
     /// </summary>
     public void ShowCarbines(CarbineRecipe recipe, CarbineStyle style)
     {
@@ -202,6 +207,11 @@ public partial class TargetView : VBoxContainer
         {
             stale = true;
             family.Show(recipe, wear, daylight);
+            return;
+        }
+
+        if (IsRefused())
+        {
             return;
         }
 
@@ -219,6 +229,17 @@ public partial class TargetView : VBoxContainer
 
         todaysPoints = TargetScene.Corners(todays.Select(p => p.Mesh));
         ShowMix();
+    }
+
+    /// <summary>Whether the mix cannot be in these measures, and tells why.</summary>
+    private bool IsRefused()
+    {
+        var why = mix.WhyNot(recipe);
+        refused = why;
+        OfferLine();
+        // To be built when it can be again.
+        stale |= why is not null;
+        return why is not null;
     }
 
     /// <summary>Builds the target of this mix, in place of the one that is shown; today's carbine stays.</summary>
@@ -296,6 +317,7 @@ public partial class TargetView : VBoxContainer
     {
         var sameWeapon = asked.Frame == mix.Frame;
         var sameParts = sameWeapon && asked.Parts.All.SequenceEqual(mix.Parts.All);
+        var sameSliders = asked.Parts.Feeding.KeepsItsLength == mix.Parts.Feeding.KeepsItsLength;
         mix = asked;
         // What was asked for on the command line is no longer waited for.
         warning?.Hide();
@@ -313,20 +335,28 @@ public partial class TargetView : VBoxContainer
             WeaponSwitched?.Invoke();
             ShowCarbines(recipe, style);
         }
-        else if (!sameParts || target is null)
+        else if (!sameParts || stale || target is null)
         {
-            ShowMix();
+            if (!IsRefused())
+            {
+                ShowMix();
+            }
         }
         else
         {
             scene.Paint(target, recipe, mix);
+        }
+
+        if (!sameSliders)
+        {
+            WeaponSwitched?.Invoke();
         }
     }
 
     /// <summary>Any parts and any finish, but not what is shown already, and another copy.</summary>
     private void Surprise()
     {
-        var other = MixPickers.Another(mix);
+        var other = MixPickers.Another(mix, recipe);
         wear = wear with { Seed = (wear.Seed + 1) & 0xffff };
         Use(other);
         Use(wear);
@@ -339,6 +369,7 @@ public partial class TargetView : VBoxContainer
     private void ShowFamily(bool on)
     {
         showsFamily = on;
+        refused = null;
         figures.Text = on ? $"family: {CarbineLibrary.Examples.Count} examples" : targetFigures;
         family.Visible = on;
         view.Visible = !on;
@@ -386,7 +417,7 @@ public partial class TargetView : VBoxContainer
         lines.AddThemeConstantOverride("separation", 6);
         margin.AddChild(lines);
 
-        pickers = new MixPickers(mix);
+        pickers = new MixPickers(mix, () => recipe);
         pickers.Picked += Use;
         pickers.Surprised += Surprise;
         familyButton = new Button { Text = "family", ToggleMode = true, SizeFlagsVertical = SizeFlags.ShrinkEnd };
@@ -396,6 +427,10 @@ public partial class TargetView : VBoxContainer
 
         mixLine = new MixLine();
         lines.AddChild(mixLine);
+
+        refusal = new Label { Visible = false, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        refusal.AddThemeColorOverride("font_color", new Color("#ff9c8f"));
+        lines.AddChild(refusal);
 
         var switches = new HFlowContainer();
         switches.AddThemeConstantOverride("h_separation", 28);
@@ -467,11 +502,19 @@ public partial class TargetView : VBoxContainer
         pickers.Offer(showsTarget, reason);
         familyButton.Disabled = !showsTarget;
         familyButton.TooltipText = reason;
-        mixLine.Offer(showsTarget, reason);
+        OfferLine();
         var toggle = formSwitch.GetChildren().OfType<CheckButton>().Single();
         toggle.Disabled = showsFamily || !HasToday;
         toggle.TooltipText = showsFamily ? "not in the family" : HasToday ? "" : $"there is no {mix.Frame.Name} of today's";
         formSwitch.Modulate = new Color(1, 1, 1, toggle.Disabled ? 0.45f : 1f);
+    }
+
+    /// <summary>The line is of what was asked for, and not of what is still shown: while that cannot be made it is not to be copied, and why is told where the target is looked at.</summary>
+    private void OfferLine()
+    {
+        refusal.Text = $"This cannot be made: {refused}.";
+        refusal.Visible = refused is not null && showsTarget;
+        mixLine.Offer(refused is null && showsTarget, showsTarget ? refused ?? "" : "the target only");
     }
 
     /// <summary>A switch between two words; the word that holds is lit and the other dimmed.</summary>

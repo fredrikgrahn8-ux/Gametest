@@ -104,6 +104,19 @@ public partial class HighlandShaderTests
     }
 
     [Fact]
+    public void TheRainStandsInTheSameHollowsInTheShaderAndHere()
+    {
+        var (shader, here) = (Shader("land_weather.gdshaderinc"), Generator("LandFeet"));
+        // The shader is given the three as one: how much of a hollow it is, how high the picture is, and how worn.
+        Assert.Equal(
+            Same(From(shader, "float level = wet * (")).Replace("of.x", "hollow", StringComparison.Ordinal).Replace("of.z", "worn", StringComparison.Ordinal).Replace("facing.y", "facing", StringComparison.Ordinal),
+            Same(From(here, "var level = wet * (")).Replace("highlandground.smooth", "smoothstep", StringComparison.Ordinal));
+        Assert.Equal([0, 0.07, 0.34], Numbers(From(shader, "float water = "))[..3]);
+        Assert.Contains("level - (0.34 * PictureHeight)", here, StringComparison.Ordinal);
+        Assert.Equal([0.35, 0.02], Numbers(From(Shader("highland_ground.gdshaderinc"), "float worn = mark.r + ")));
+    }
+
+    [Fact]
     public void TheWayOverThePlainIsTheSameInTheShaderAndHere()
     {
         var shader = Shader("highland.gdshaderinc");

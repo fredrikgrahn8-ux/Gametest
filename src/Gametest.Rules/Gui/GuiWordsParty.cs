@@ -1,0 +1,271 @@
+using Gametest.Logic;
+using Gametest.Logic.Things;
+using Gametest.Logic.Work;
+using Gametest.Rules.Protocol;
+
+namespace Gametest.Rules.Gui;
+
+/// <summary>
+/// The words for two at the silo, for the lock's repair, and for what the game says for a moment: the AI's draft of 23
+/// December 2026. That two do different steps at once is said wherever a second person could expect to help with the same.
+/// </summary>
+public static partial class GuiWords
+{
+    /// <summary>A comrade holds the step, and one hand is what it takes.</summary>
+    public const string ComradeIsAtIt = "your comrade is at it";
+
+    /// <summary>A comrade holds the lift and waits for the player.</summary>
+    public const string ComradeWaits = "your comrade waits";
+
+    /// <summary>The player holds the lift alone.</summary>
+    public const string WaitsForComrade = "waits for your comrade";
+
+    /// <summary>Why it waits.</summary>
+    public const string WaitsForComradeWhy = "Only the lift takes two: you both hold [E] here at the silo.";
+
+    /// <summary>What holding together asks.</summary>
+    public const string TogetherWhy = "Both hold [E] to the end. If one lets go, it waits.";
+
+    /// <summary>The window holds on for the player who left it.</summary>
+    public const string HeldForYou = "goes on for you";
+
+    /// <summary>How it is let go.</summary>
+    public const string HeldForYouWhy = "You go on working here while you play in the other window. Click here to stop.";
+
+    /// <summary>The way of a safe run.</summary>
+    public const string ByItself = "by itself";
+
+    /// <summary>What a safe run does and what stops it.</summary>
+    public const string ByItselfWhy = "Look around: it goes on alone, the safe way, until something happens. [K] stops it.";
+
+    /// <summary>What K does before a safe run.</summary>
+    public const string AllByItself = "Do it all safely, by itself";
+
+    /// <summary>What K does during one.</summary>
+    public const string StopByItself = "Stop it";
+
+    /// <summary>A step that is done.</summary>
+    public const string StepDone = "done";
+
+    /// <summary>The player's own step.</summary>
+    public const string StepYours = "you";
+
+    /// <summary>A comrade's step.</summary>
+    public const string StepComrades = "your comrade";
+
+    /// <summary>The lift with both at it.</summary>
+    public const string StepBoth = "both of you";
+
+    /// <summary>A step that a comrade at the silo can begin now.</summary>
+    public const string StepForComrade = "your comrade can";
+
+    /// <summary>A step that can be begun now, with no one there for it.</summary>
+    public const string StepFree = "free for a comrade";
+
+    /// <summary>A step for two.</summary>
+    public const string StepTakesTwo = "needs you both";
+
+    /// <summary>A step that waits for others.</summary>
+    public const string StepLater = "later";
+
+    /// <summary>What the lock's repair costs it in the fast way, once it is known.</summary>
+    public const string WeakensLock = "weaker";
+
+    /// <summary>The lock is mended.</summary>
+    public const string LockMended = "The lock is mended";
+
+    /// <summary>What mending leaves.</summary>
+    public static string LockMendedWhy { get; } = Text($"It was {LockRepair.Whole.Max} at most when it was new. Fast work leaves less.");
+
+    /// <summary>The other lifted the ore.</summary>
+    public const string ComradeHolds = "your comrade holds the ore";
+
+    /// <summary>Someone's lock on the player: their aim.</summary>
+    public const string AimsAtYou = "Someone aims at you";
+
+    /// <summary>What helps against it: no one can mark, or hit, from farther away.</summary>
+    public static string AimsAtYouWhy { get; } =
+        Text($"The better their aim, the more a hit hurts. Get more than {Gametest.Logic.AimedShot.RangeCm / CentimetresPerMetre} m away.");
+
+    /// <summary>The keys go elsewhere: to the other window, or to another program.</summary>
+    public const string KeysElsewhere = "This window has no keys";
+
+    /// <summary>How they come here.</summary>
+    /// <param name="handsOver">Whether the windows can hand them over with a key.</param>
+    public static string KeysElsewhereWhy(bool handsOver) => handsOver ? "Press [F1] in the other window, or click." : "Click here.";
+
+    /// <summary>The number of a <see cref="WordKind.Lost"/> when there never was a connection.</summary>
+    public const int NeverAnswered = 1;
+
+    /// <summary>From how many seconds of silence a server's fall takes longer than it should.</summary>
+    public const int LongSilenceSeconds = 30;
+
+    /// <summary>"lock 10 weaker".</summary>
+    public static string WeakensLockFull(int by) => Text($"lock {by} weaker");
+
+    /// <summary>"70 of at most 80".</summary>
+    public static string LockNow(Durability now) => Text($"{now.Now} of at most {now.Max}");
+
+    /// <summary>"you hold 450 ore".</summary>
+    public static string YouHold(int ore) => Text($"you hold {ore} ore");
+
+    /// <summary>A step in a word or two: "the lock", "the ore tank".</summary>
+    public static string StepShort(JobKind job, int step) => (job, step) switch
+    {
+        (JobKind.Breaching, 0) => "The casing",
+        (JobKind.Breaching, 1) => "The lock",
+        (JobKind.Breaching, 2) => "The ore tank",
+        (JobKind.Breaching, _) => "The lift",
+        (_, 0) => "The cover",
+        (_, 1) => "The springs",
+        _ => "The test",
+    };
+
+    /// <summary>"Your comrade: the lock".</summary>
+    public static string ComradeDoes(JobKind job, int step) => "Your comrade: " + Lower(StepShort(job, step));
+
+    /// <summary>"Your comrade can do the ore tank".</summary>
+    public static string ComradeCanDo(JobKind job, int step) => "Your comrade can do " + Lower(StepShort(job, step));
+
+    /// <summary>How two share the job.</summary>
+    public static string StepsWhy(JobKind job) => job == JobKind.Repair
+        ? "One person mends it, a step at a time. The other keeps watch."
+        : "The ore tank can be freed while the lock is opened: one person each.";
+
+    /// <summary>What to do while a comrade is at the only step there is.</summary>
+    public static string ComradeIsAtItWhy(SiloHere silo) => (silo.Job, silo.StepsDone) switch
+    {
+        (JobKind.Repair, _) => "One person mends at a time. Keep watch meanwhile.",
+        (_, 0) => "One person does this. Then you do different steps at once: one the lock, one the ore tank.",
+        _ => "One person does this. Then you lift together.",
+    };
+
+    /// <summary>What a step of the lock's repair is, what can happen in it, and what the wheel does.</summary>
+    public static string RepairWhy(int step, WorkWay way, DisturbanceKind happens, string? lacks) => Join(
+        (step, happens) switch
+        {
+            (_, DisturbanceKind.LockCountdown) => Join("Halfway, its alarm countdown starts.", lacks is null ? string.Empty : Capital(lacks) + " packed."),
+            (0, _) => "The lock is broken. Three steps mend it.",
+            (1, _) => "Mended, it is never as good as new.",
+            _ => "The last step.",
+        },
+        Wheel(way));
+
+    /// <summary>"Suit 74".</summary>
+    public static string Suit(int left) => Text($"Suit {Math.Clamp(left, 0, Condition.Fresh.Suit)} %");
+
+    /// <summary>The body when it is not whole, or null.</summary>
+    public static string? Body(BodyState body) => body switch
+    {
+        BodyState.Damaged => "you are hurt",
+        BodyState.Downed => "you are down",
+        _ => null,
+    };
+
+    /// <summary>What the suit does. A hit that finds it spent takes the body one step down.</summary>
+    public static string SuitWhy(SuitNow suit) => suit switch
+    {
+        { Body: BodyState.Downed } => "You cannot move or work.",
+        { Body: BodyState.Damaged } => "One more hit and you are down.",
+        _ => "It takes the hits. When it is spent, two more take you down.",
+    };
+
+    /// <summary>The lamp, by whether it shines.</summary>
+    public static string Lamp(LampNow lamp) => lamp.Is is LampIs.On or LampIs.Lighting ? "Lamp on" : "Lamp out";
+
+    /// <summary>What it draws from, or why it does not shine.</summary>
+    public static string LampFact(LampNow lamp) => lamp.Is switch
+    {
+        LampIs.On => Text($"{lamp.LeftWh} Wh left"),
+        LampIs.Lighting => "lighting",
+        LampIs.Empty => "the cells are empty",
+        _ => "no cell in your backpack",
+    };
+
+    /// <summary>"on your left, 60 m".</summary>
+    public static string WhereAndHowFar(GuiSide side, int metres) => Text($"{Where(side)}, {metres} m");
+
+    /// <summary>A shot of another's, far off.</summary>
+    public const string HearsShot = "You hear a shot";
+
+    /// <summary>An alarm that is not of the silo where the player stands.</summary>
+    public const string HearsAlarm = "You hear an alarm";
+
+    /// <summary>"about 500 m away", or "less than 400 m away" for the nearest that the server tells apart (<see cref="Hearing.HeardSounds"/>).</summary>
+    public static string About(int metres) => metres <= Hearing.HeardSounds.NearestMetres ? "less than 400 m away" : Text($"about {metres} m away");
+
+    /// <summary>What the game says for a moment, or null when it has no words for it.</summary>
+    public static (string Title, IReadOnlyList<string> Facts, string? Why)? Said(Word word) => word.Kind switch
+    {
+        WordKind.Refused => Refusal((ThingRefusal)word.Number) is { } no ? (no, [], null) : null,
+        WordKind.BagAtWork => ("The backpack stays closed while you work", [], null),
+        WordKind.NotByItself => WhyNotByItself(word) is { } reason ? ("It does not go by itself", [reason], word.Number == (int)SafelyReason.PressAgain ? "Press [K] again to take it over: it starts over." : "Press [K] to try again later.") : null,
+        WordKind.OreTaken => (Capital(YouHold(word.Number)), [], "Those who lift share the ore."),
+        WordKind.Deal => Deal(word.Told, word.Place),
+        WordKind.BuoyCalls => Calls(word.Calls),
+        WordKind.BuoysAhead => BuoysAhead,
+        WordKind.Hit => ("You are hit", [Text($"suit −{word.Number} %")], Text($"No shot reaches farther than {Gametest.Logic.AimedShot.RangeCm / CentimetresPerMetre} m: get away.")),
+        WordKind.Down => ("You are down", [], "You cannot move or work. Start the game again."),
+        WordKind.Plainer => ("The land is drawn plainer now", [], "The picture was slow. Press [F4] to have it as it was."),
+        WordKind.Trouble => ("Something went wrong", [], "Press [F3] to read what."),
+        WordKind.Fault => ("The game cannot go on", [], "Press [F3] to read why."),
+        WordKind.MakingGround => ("Making the ground", [], null),
+        WordKind.Connecting => ("Looking for the server", [], null),
+        WordKind.Silent => ("The server is silent", [Seconds(word.Number)], word.Number < LongSilenceSeconds
+            ? Text($"Stay: another takes over, most often within {LongSilenceSeconds} s. You keep what you carry.")
+            : "This is long. It can take ten minutes: wait, or start again."),
+        _ when word.Number == NeverAnswered => ("No server answers", [], "The game has stopped trying. See that the server is on, then start the game again."),
+        _ => ("The connection is lost", [], "The game does not try again. Press [F3] to read why, then start it again."),
+    };
+
+    /// <summary>What a word still says to one who has read its explanation: the way out, or the way on. Null where the title says it, and where the explanation is how things work.</summary>
+    public static string? StillSaid(Word word) => word.Kind switch
+    {
+        WordKind.Deal => (ToldWhat?)word.Told?.What switch
+        {
+            ToldWhat.OrderIsYours => "silo " + ToTheSilo,
+            ToldWhat.OrderIsTaken => "anyone can deliver",
+            ToldWhat.OrderIsFilled => SellThere,
+            _ => null,
+        },
+        WordKind.Silent => word.Number < LongSilenceSeconds ? "stay: another takes over" : "wait, or start again",
+        WordKind.Down or WordKind.Lost => "start the game again",
+        _ => null,
+    };
+
+    private static string? Refusal(ThingRefusal refusal) => refusal switch
+    {
+        ThingRefusal.OutOfReach => "Nothing within reach",
+        ThingRefusal.TooHeavy => "Too heavy for the backpack",
+        ThingRefusal.TooBig => "Too big for the backpack",
+        ThingRefusal.NotYours => "You do not carry that",
+        ThingRefusal.NotFree => "It is not free now",
+        ThingRefusal.NoOneToGive => "No one near to give it to",
+        ThingRefusal.DoesNotGoThere => "It does not go there",
+        ThingRefusal.PlaceTaken => "That place is taken",
+        ThingRefusal.Busy => "Your hands are busy",
+        ThingRefusal.NothingGoesThere => "You carry nothing for that",
+        ThingRefusal.NotInHand => "It is not in your hand",
+        ThingRefusal.NoSuchAbility => "It cannot do that",
+        ThingRefusal.EnoughAlong => "Only two things go with you",
+        ThingRefusal.NothingSealed => "Only a full, sealed cell is taken",
+        ThingRefusal.TooFewCells => "Too few cells on your account",
+        ThingRefusal.NoCasing => "The vault has no such cell left",
+        _ => null,
+    };
+
+    // The player who stopped it, or took over by hand, is told nothing new.
+    private static string? WhyNotByItself(Word word) => (SafelyReason)word.Number switch
+    {
+        SafelyReason.NotAtSilo => "step closer",
+        SafelyReason.OtherHand => ComradeIsAtIt,
+        SafelyReason.Clock => "an alarm or a countdown runs",
+        SafelyReason.Heard => word.Step is { } step ? Text($"someone can hear, within {Safely.HearingCm(step) / CentimetresPerMetre} m") : "someone can hear",
+        SafelyReason.Disturbance => "a countdown began",
+        SafelyReason.NeedsTwo => "the lift takes two",
+        SafelyReason.PressAgain => "your comrade has begun this step",
+        _ => null,
+    };
+
+    private static string Lower(string text) => char.ToLowerInvariant(text[0]) + text[1..];
+}

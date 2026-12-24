@@ -14,34 +14,79 @@ public class WeaponFrameTests
     private static IEnumerable<WeaponFrame> Frames => CarbineLibrary.AllFrames.Append(PlainFrame.Frame);
 
     /// <summary>
-    /// The very bits, the grain and the wear of the carbine's four first examples and of sixteen mixes in which every two of their parts meet, so that no frame that is added changes it unseen. As
-    /// for the standard, they have only been worked out on Linux x64.
+    /// The very bits, the grain, what it is made of and the wear of the six first examples, and of 25 mixes on each weapon in which every two of their parts meet, so that nothing that is
+    /// added to the library changes them unseen. In what order the bodies and the places come says nothing of how they look. As for the standard, they have only been worked out on Linux x64.
     /// </summary>
     [Theory]
-    [InlineData(0, "A71BF286DC090B04AAE3D7EA57BD70F086DECD890EE191E1607E4524F5E2B14A")]
-    [InlineData(2, "18EA17432649EDDC8F03A252186637040E26A058E91C4214E78FEE627FF627DD")]
-    [InlineData(17, "825B4D19BB5A0B7A5BD1950BE4A5D3546EFD8E6D092C2D1D9E2884D5EF062634")]
-    public void TheCarbinesMixesAreTheSameToTheBit(int i, string hash)
+    [InlineData(0, "175532D2117DAAFD19FD9F72FEF324EE250BECC8DEC0A1431DF8DF4767D33ED2")]
+    [InlineData(2, "488C3134334F9C4204B15846A77BE7D88420A9B88B20D29DA0505033E8C9F94F")]
+    [InlineData(17, "BBDCFBD3E1610CDA78E45D3F069AF299E639C971AC86D9995F6646AF1369A120")]
+    public void TheFirstWeaponsAreTheSameToTheBit(int i, string hash)
     {
         // The numbers in the text are written the same whatever the computer's language is. Only this test's own flow is touched.
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-        string[][] keys =
-        [
-            ["stock-hook", "stock-solid", "stock-smooth", "stock-wooden"],
-            ["handguard-open", "handguard-ribbed", "handguard-smooth", "handguard-wooden"],
-            ["sight-tube", "sight-guarded", "sight-visor", "sight-trestle"],
-            ["muzzle-rings", "muzzle-square", "muzzle-flush", "muzzle-slim"],
-        ];
-        var examples = Enumerable.Range(0, 4).Select(k => CarbineParts.Stored(keys.Select(slot => slot[k])));
-        // Of four things two sums without carry tell any two apart: a field of four elements.
-        int[] twice = [0, 2, 3, 1];
-        var mixes = Enumerable.Range(0, 16).Select(k => (A: k / 4, B: k % 4))
-            .Select(k => CarbineParts.Stored(keys[0][k.A], keys[1][k.B], keys[2][k.A ^ k.B], keys[3][k.A ^ twice[k.B]]));
-        var text = string.Join('\n', examples.Concat(mixes)
-            .SelectMany(parts => CarbineTarget.Build(CarbineMixes.Listed[i], parts).Select(b => $"{b.Name} {b.Treatment} {b.Along} {MeshAssert.Hash(b.Mesh)}")
-                .Concat(CarbineTarget.WearPlaces(CarbineMixes.Listed[i], parts).Select(w => w.ToString()))));
+        var examples = FirstExamples.Select(e => (e.Frame, e.Parts, e.Finish));
+        // Of five things a sum round and round, with one of them taken once, twice or thrice, tells any two apart.
+        var mixes = from frame in FirstFrames
+                    from a in Enumerable.Range(0, 5)
+                    from b in Enumerable.Range(0, 5)
+                    select (frame, new[] { FirstParts[0][a], FirstParts[1][b], FirstParts[2][(a + b) % 5], FirstParts[3][(a + 2 * b) % 5] }, FirstFinishes[(a + b) % 4]);
+        var text = string.Join("\n\n", examples.Concat(mixes).Select(asked =>
+        {
+            var (frame, parts, finish) = (CarbineLibrary.FindFrame(asked.Item1), CarbineParts.Stored(asked.Item2), CarbineLibrary.FindFinish(asked.Item3));
+            var size = frame.Range.As(CarbineMixes.Listed[i]);
+            return string.Join('\n', frame.Assemble(size, parts, finish).Select(b => $"{b.Name} {b.Treatment} {b.Along} {MeshAssert.Hash(b.Mesh)}")
+                .Concat(frame.WornPlaces(size, parts).Select(w => w.ToString())).Order(StringComparer.Ordinal));
+        }));
         Assert.Equal(hash, Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(text))));
     }
+
+    /// <summary>So many triangles have they had since they were made; and a line that was written of them then still opens them.</summary>
+    [Theory]
+    [InlineData(0, 3808)]
+    [InlineData(1, 4116)]
+    [InlineData(2, 4236)]
+    [InlineData(3, 4244)]
+    [InlineData(4, 4708)]
+    [InlineData(5, 4660)]
+    public void ALineOfTheFirstExamplesOpensTheSameWeapon(int place, int triangles)
+    {
+        var (name, frame, parts, finish) = FirstExamples[place];
+        string[] words = [.. frame == "frame-carbine" ? [] : new[] { frame }, .. parts, finish, "0.35"];
+        var known = CarbineLine.Read($"{name}: {string.Join(", ", words)}").Mix;
+        Assert.Equal((frame, finish), (known.Frame.Key, known.Finish.Key));
+        Assert.Equal(triangles, known.Frame.Assemble(known.Frame.Range.Usual, known.Parts, known.Finish).Sum(b => b.Mesh.Indices.Length / 3));
+        // Also under a name that nobody knows any more, and with nothing but the parts.
+        Assert.All(new[] { $"weighty: {string.Join(", ", words)}", string.Join(", ", words) }, line =>
+        {
+            var read = CarbineLine.Read(line).Mix;
+            Assert.Equal(known.Parts.All, read.Parts.All);
+            Assert.Same(known.Frame, read.Frame);
+        });
+    }
+
+    // Everything that there was when feeds and grips were the frames' own.
+    private static readonly string[][] FirstParts =
+    [
+        ["stock-hook", "stock-solid", "stock-smooth", "stock-wooden", "stock-precise"],
+        ["handguard-open", "handguard-ribbed", "handguard-smooth", "handguard-wooden", "handguard-free"],
+        ["sight-tube", "sight-guarded", "sight-visor", "sight-trestle", "sight-telescope"],
+        ["muzzle-rings", "muzzle-square", "muzzle-flush", "muzzle-slim", "muzzle-chambers"],
+    ];
+
+    private static readonly string[] FirstFrames = ["frame-carbine", "frame-rifle"];
+
+    private static readonly string[] FirstFinishes = ["finish-green", "finish-dark-grey", "finish-pale-grey", "finish-sand"];
+
+    private static readonly (string Name, string Frame, string[] Parts, string Finish)[] FirstExamples =
+    [
+        ("standard", "frame-carbine", ["stock-hook", "handguard-open", "sight-tube", "muzzle-rings"], "finish-green"),
+        ("heavy", "frame-carbine", ["stock-solid", "handguard-ribbed", "sight-guarded", "muzzle-square"], "finish-dark-grey"),
+        ("smooth", "frame-carbine", ["stock-smooth", "handguard-smooth", "sight-visor", "muzzle-flush"], "finish-pale-grey"),
+        ("light", "frame-carbine", ["stock-wooden", "handguard-wooden", "sight-trestle", "muzzle-slim"], "finish-sand"),
+        ("precise", "frame-rifle", ["stock-precise", "handguard-free", "sight-telescope", "muzzle-chambers"], "finish-dark-grey"),
+        ("hunter's", "frame-rifle", ["stock-wooden", "handguard-wooden", "sight-telescope", "muzzle-slim"], "finish-sand"),
+    ];
 
     /// <summary>Of the carbine, whose sizes are the recipe's, this and more is asked in <see cref="CarbinePartsTests"/>.</summary>
     [Fact]
@@ -53,9 +98,9 @@ public class WeaponFrameTests
             .SelectMany(f => WeaponSizes.Some(f).Select(size => (Frame: f, Size: size, IsUsual: size == f.Range.Usual))).ToArray();
         string[] wrong = [.. asked.AsParallel().SelectMany(a =>
         {
-            var rules = new CarbineRules(a.Frame, a.Size);
-            var choices = Enum.GetValues<CarbineSlot>().SelectMany(CarbineMixes.In).Select(CarbineLibrary.Standard.With);
-            return (a.IsUsual ? choices.Concat(CarbineMixes.EveryPair()) : choices).Select(rules.Report).Where(r => r.Length > 0).Concat(rules.FrameFaults()).ToArray();
+            var (rules, fit) = (new CarbineRules(a.Frame, a.Size), new CarbineFit(a.Frame, a.Size));
+            var choices = CarbineMixes.Each(fit);
+            return (a.IsUsual ? choices.Concat(CarbineMixes.EveryPairThatFits(fit)) : choices).Select(rules.Report).Where(r => r.Length > 0).Concat(rules.FrameFaults()).ToArray();
         })];
         Assert.True(wrong.Length == 0, $"{wrong.Length} weapons break a rule:\n{string.Join("\n", wrong.Take(12))}");
     }
@@ -186,7 +231,7 @@ public class WeaponFrameTests
         var usual = PlainFrame.Frame.Range.Usual;
         Assert.All(Frames, f => Assert.All(WeaponSizes.Ends(f), size => Assert.NotNull(f.Layout(size))));
         string Refused(WeaponSize size, WeaponReach reach) =>
-            Assert.Throws<ArgumentOutOfRangeException>(() => new CarbineLayout(size, CarbineMeasures.Of(CarbineBench.Middle()), reach)).Message;
+            Assert.Throws<ArgumentOutOfRangeException>(() => new CarbineLayout(size, CarbineMeasures.Of(CarbineBench.Middle()), reach, CarbineTarget.Places)).Message;
         Assert.Contains("made for long weapons: a frame's barrel is from 280 to 700, not 120", Refused(usual with { BarrelMm = 120 }, WeaponReach.Carbine), StringComparison.Ordinal);
         Assert.Contains("a frame's stock is from 200", Refused(usual with { StockMm = 80 }, WeaponReach.Carbine), StringComparison.Ordinal);
         Assert.Contains("mm of the barrel bare", Refused(usual with { BarrelMm = 300 }, new WeaponReach(0.3, 0.7, 0)), StringComparison.Ordinal);

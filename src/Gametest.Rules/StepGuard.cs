@@ -11,11 +11,14 @@ namespace Gametest.Rules;
 public static class StepGuard
 {
     /// <summary>Whether <paramref name="ground"/> lets a body go from (<paramref name="fromXCm"/>, <paramref name="fromZCm"/>) to (<paramref name="toXCm"/>, <paramref name="toZCm"/>).</summary>
-    public static bool Allows(Ground ground, int fromXCm, int fromZCm, int toXCm, int toZCm)
+    public static bool Allows(Ground ground, int fromXCm, int fromZCm, int toXCm, int toZCm) => Allows(ground, fromXCm, fromZCm, toXCm, toZCm, []);
+
+    /// <summary>As the other, with the solid things the server stops at.</summary>
+    public static bool Allows(Ground ground, int fromXCm, int fromZCm, int toXCm, int toZCm, IReadOnlyList<Obstacle> solids)
     {
         ArgumentNullException.ThrowIfNull(ground);
         var verdict = StepCheck.Check(
-            ground, fromXCm, fromZCm, toXCm, toZCm, StepCheck.MaxStepClientTurns, Protocol.Protocol.ClientTurnsPerSecond, StepCheck.TopSpeedCmPerSecond, []);
+            ground, fromXCm, fromZCm, toXCm, toZCm, StepCheck.MaxStepClientTurns, Protocol.Protocol.ClientTurnsPerSecond, StepCheck.TopSpeedCmPerSecond, solids);
         return verdict is not (StepVerdict.Impassable or StepVerdict.Blocked);
     }
 }

@@ -1,3 +1,5 @@
+using Gametest.Rules.Camera;
+
 namespace Gametest.Client;
 
 /// <summary>
@@ -31,6 +33,15 @@ public static class CameraSettings
     /// <summary>The least height of the camera over the drawn ground under it, in metres.</summary>
     public const double GroundClearanceMetres = 0.3;
 
+    /// <summary>How high over the feet the point is that the camera is always to have in sight, past walls and roofs, in metres.</summary>
+    public const float HeadMetres = 1.5f;
+
     /// <summary>How fast the camera comes back behind the character when <c>free_look</c> is let go, in degrees a second.</summary>
     public const double FreeLookReturnDegreesPerSecond = 360;
+
+    /// <summary>How far one step of <c>zoom_in</c> or <c>zoom_out</c> moves the camera over the shoulder, in metres; where it is, is in <see cref="Shoulder"/>.</summary>
+    public const double ShoulderStepMetres = 0.2;
+
+    /// <summary>How long it takes to go over from one camera to the other, or from shoulder to shoulder, in seconds.</summary>
+    public const double ShoulderSeconds = 0.25;
 }

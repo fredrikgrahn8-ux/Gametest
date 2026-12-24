@@ -19,11 +19,24 @@ internal enum GuiPart
 
     /// <summary>The open bag.</summary>
     Bag,
+
+    /// <summary>What the game says for a moment.</summary>
+    Word,
+
+    /// <summary>The job's steps and who does which.</summary>
+    Steps,
+
+    /// <summary>The player's own state.</summary>
+    Self,
+
+    /// <summary>The screen before the match, while it is made ready.</summary>
+    Start,
 }
 
 /// <summary>
 /// One thing to draw: a line of words, a key, a line, a dot or a corner. When the next layout has a mark of the same
-/// name in the same part, that mark takes this one's place at once; otherwise it fades.
+/// name in the same part, that mark takes this one's place at once; otherwise it goes, and fades only when nothing takes
+/// the place of its part.
 /// </summary>
 /// <param name="Part">Its part of the screen.</param>
 /// <param name="Name">Its name within the part.</param>

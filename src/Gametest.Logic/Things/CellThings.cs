@@ -1,14 +1,16 @@
 namespace Gametest.Logic.Things;
 
 /// <summary>
-/// The two things that hold charge: a cell pack and a cassette, each a fixed <see cref="CrateRecipe"/>. These are the
-/// AI's first figures of 20 December 2026, not the owner's; the owner changes them by playing.
+/// The two things that hold charge: a cell pack and a cassette, each a fixed <see cref="CrateRecipe"/>. The pack is small
+/// enough for a hand and weighs a kilogram, and the cassette is ten of them in a casing: the owner's yes of 23 December
+/// 2026, in place of the first figures of 20 December 2026 (3.8 kg and 6 l, 11.3 kg and 24 l). The recipe is a hollow box, so
+/// the pack's thick wall and high density are what makes it solid.
 /// <list type="table">
 /// <listheader><term>Figure</term><description>Cell pack / Cassette</description></listheader>
-/// <item><term>Recipe (width, depth, height, wall mm, kg/m3, seed)</term><description>200, 200, 150, 30, 900, 3 / 400, 300, 200, 30, 900, 4</description></item>
-/// <item><term>Weight</term><description>3812 g / 11 318 g</description></item>
-/// <item><term>Volume</term><description>6000 ml / 24 000 ml</description></item>
-/// <item><term>Footprint</term><description>400 cm2 / 1200 cm2</description></item>
+/// <item><term>Recipe (width, depth, height, wall mm, kg/m3, seed)</term><description>62, 34, 88, 16, 5490, 3 / 200, 160, 125, 30, 3560, 4</description></item>
+/// <item><term>Weight</term><description>1000 g / 11 000 g</description></item>
+/// <item><term>Volume</term><description>186 ml / 4000 ml</description></item>
+/// <item><term>Footprint</term><description>21 cm2 / 320 cm2</description></item>
 /// <item><term>Cells</term><description>1 / 10</description></item>
 /// <item><term>Capacity (1 cell = 1 kWh = 1000 Wh)</term><description>1000 Wh / 10 000 Wh</description></item>
 /// </list>
@@ -24,11 +26,11 @@ public static class CellThings
     /// <summary>The cells in a cassette.</summary>
     public const int CassetteCells = 10;
 
-    /// <summary>The cell pack's recipe: 200 by 200 by 150 mm, a 30 mm wall, 900 kg per cubic metre, seed 3.</summary>
-    public static CrateRecipe Pack { get; } = new(200, 200, 150, 30, 900, 3);
+    /// <summary>The cell pack's recipe: 62 by 34 by 88 mm, a 16 mm wall, 5490 kg per cubic metre, seed 3.</summary>
+    public static CrateRecipe Pack { get; } = new(62, 34, 88, 16, 5490, 3);
 
-    /// <summary>The cassette's recipe: 400 by 300 by 200 mm, a 30 mm wall, 900 kg per cubic metre, seed 4.</summary>
-    public static CrateRecipe Cassette { get; } = new(400, 300, 200, 30, 900, 4);
+    /// <summary>The cassette's recipe: 200 by 160 by 125 mm, a 30 mm wall, 3560 kg per cubic metre, seed 4.</summary>
+    public static CrateRecipe Cassette { get; } = new(200, 160, 125, 30, 3560, 4);
 
     /// <summary>The kind a recipe makes: the pack or the cassette when it equals theirs, a crate otherwise.</summary>
     public static ThingKind KindOf(CrateRecipe recipe)

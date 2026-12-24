@@ -79,9 +79,9 @@ public partial class GroundView : Node3D, IDrawnGround
     /// <summary>
     /// A new Terrain3D (by reflection, through ClassDB) at <paramref name="cm"/>, holding the baked
     /// <paramref name="bytes"/>, with its collision built around <paramref name="collisionTarget"/> and its vertex grid
-    /// shown or not. The view must be in the tree.
+    /// shown or not. The view must be in the tree. With a <paramref name="dress"/> it is drawn with that from the first (<see cref="Dress"/>).
     /// </summary>
-    public void Import(byte[] bytes, int cm, Node3D collisionTarget, bool vertexGrid)
+    public void Import(byte[] bytes, int cm, Node3D collisionTarget, bool vertexGrid, Shader? dress = null)
     {
         var size = GroundSamples.SizeFor(cm);
         using var image = Image.CreateFromData(size, size, false, Image.Format.Rf, bytes);
@@ -93,7 +93,20 @@ public partial class GroundView : Node3D, IDrawnGround
         // Freeing the editor's textures needs the assets saved to a file; the scene keeps none, so it is off.
         terrain.Set("free_editor_textures", false);
         GiveEarth(terrain);
+        if (dress is not null)
+        {
+            // Before it is in the tree: there it makes its own shader ready at once, if it has not another.
+            terrain.Set("material", ClassDB.Instantiate("Terrain3DMaterial"));
+            Dress(dress);
+        }
+
         AddChild(terrain);
+        if (terrain.FindChild("MouseViewport", recursive: true, owned: false) is SubViewport picking)
+        {
+            // It draws the ground once more to tell an editor what is under the mouse. Nobody asks it here, and the whole picture would wait for it at the first start.
+            picking.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
+        }
+
         terrain.Call("change_region_size", RegionSize);
         terrain.Set("collision_target", collisionTarget);
         terrain.Set("collision_mode", CollisionDynamicGame);

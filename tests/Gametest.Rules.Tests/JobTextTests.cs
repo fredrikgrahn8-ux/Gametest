@@ -14,7 +14,7 @@ public class JobTextTests
                 "silo: 4 steps, safe, 360 s in all, loses no ore",
                 "1. break the casing · 120 s · heard to 60 m, felt to 20 m · next",
                 "2. bypass the lock · 90 s · heard to 10 m, felt to 3 m",
-                "3. release the vessel · 90 s · heard to 50 m, felt to 40 m",
+                "3. free the ore tank · 90 s · heard to 50 m, felt to 40 m",
                 "4. lift aboard · 60 s · heard to 30 m, felt to 50 m",
                 "ways of step 1 (Q changes):",
                 "fast · 40 s · heard to 150 m, felt to 40 m · loses no ore",
@@ -72,7 +72,7 @@ public class JobTextTests
             "silo: 4 steps, quiet, 660 s in all, loses no ore",
             "1. break the casing · 220 s · heard to 20 m, felt to 5 m · done",
             "2. bypass the lock · 165 s · heard to 5 m, felt to 1 m · next",
-            "3. release the vessel · 165 s · heard to 15 m, felt to 10 m",
+            "3. free the ore tank · 165 s · heard to 15 m, felt to 10 m",
             "4. lift aboard · 110 s · heard to 10 m, felt to 15 m",
             "ways of step 2 (Q changes):",
             "fast · 30 s · heard to 20 m, felt to 5 m · loses no ore",
@@ -84,7 +84,7 @@ public class JobTextTests
             "silo: 4 steps, fast, 120 s in all, loses 100 ore, a tenth",
             "1. break the casing · 40 s · heard to 150 m, felt to 40 m · done",
             "2. bypass the lock · 30 s · heard to 20 m, felt to 5 m · done",
-            "3. release the vessel · 30 s · heard to 120 m, felt to 100 m · loses 100 ore, a tenth · done",
+            "3. free the ore tank · 30 s · heard to 120 m, felt to 100 m · loses 100 ore, a tenth · done",
             "4. lift aboard · 20 s · heard to 60 m, felt to 120 m · one anchor point · next",
             "ways of step 4 (Q changes):",
             "fast · 20 s · heard to 60 m, felt to 120 m · loses no ore, one anchor point · chosen",
@@ -121,7 +121,7 @@ public class JobTextTests
         }
 
         Assert.True(longest.Length <= Limit, $"{longest.Length}: {longest}");
-        Assert.Equal("3. release the vessel · 30 s · heard to 120 m, felt to 100 m · loses 100 ore, a tenth · another hand", longest);
+        Assert.Equal("3. free the ore tank · 30 s · heard to 120 m, felt to 100 m · loses 100 ore, a tenth · another hand", longest);
     }
 
     [Fact]
@@ -166,7 +166,7 @@ public class JobTextTests
     {
         var fast = JobText.Steps(0, WorkWay.Fast, 1000);
         Assert.Equal("silo: 4 steps, fast, 120 s in all, loses 100 ore, a tenth", fast[0]);
-        Assert.Equal("3. release the vessel · 30 s · heard to 120 m, felt to 100 m · loses 100 ore, a tenth", fast[3]);
+        Assert.Equal("3. free the ore tank · 30 s · heard to 120 m, felt to 100 m · loses 100 ore, a tenth", fast[3]);
     }
 
     [Fact]
@@ -290,7 +290,7 @@ public class JobTextTests
         }
 
         Assert.Equal(
-            "hold F to release the vessel, quiet: begun by another hand, it starts over",
+            "hold F to free the ore tank, quiet: begun by another hand, it starts over",
             JobText.Work(2, 0, false, JobPause.None, false, WorkWay.Quiet, 1000, true));
     }
 
@@ -341,7 +341,7 @@ public class JobTextTests
         Assert.Equal("worked by hand", JobText.SafelyWhy(SafelyReason.ByHand, 0));
         Assert.Equal("the job is done", JobText.SafelyWhy(SafelyReason.Done, 4));
         Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SafelyWhy(SafelyReason.None, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SafelyWhy((SafelyReason)10, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SafelyWhy((SafelyReason)11, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SafelyWhy(SafelyReason.Heard, 4));
     }
 
@@ -378,7 +378,7 @@ public class JobTextTests
             "doing it all safely, K stops: break the casing, 120 of 120 s",
             JobText.Work(0, 120, true, JobPause.None, false, WorkWay.Safe, 1000, false, true));
         Assert.Equal(
-            "doing it all safely, K stops: release the vessel, 90 of 90 s",
+            "doing it all safely, K stops: free the ore tank, 90 of 90 s",
             JobText.Work(2, 90, true, JobPause.None, false, WorkWay.Safe, 1000, false, true));
     }
 
@@ -468,9 +468,9 @@ public class JobTextTests
         var one = JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, 0, carried: 450, oneAnchor: true);
         var two = JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, 0, carried: 450, oneAnchor: false);
         var none = JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, 0, carried: 0);
-        Assert.Equal("the vessel is aboard: you hold 450 ore, on one anchor point", one);
-        Assert.Equal("the vessel is aboard: you hold 450 ore, on two anchor points", two);
-        Assert.Equal("the vessel is aboard: the hands that lifted it hold its ore", none);
+        Assert.Equal("the ore tank is aboard: you hold 450 ore, on one anchor point", one);
+        Assert.Equal("the ore tank is aboard: you hold 450 ore, on two anchor points", two);
+        Assert.Equal("the ore tank is aboard: the hands that lifted it hold its ore", none);
         Assert.Equal("the silo is open: all 4 steps done, 0 ore inside", JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, 0, carried: null));
         foreach (var line in new[] { one, two, none })
         {

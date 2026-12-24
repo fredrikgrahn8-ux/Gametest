@@ -356,4 +356,14 @@ public class GaitTests
 
         Assert.InRange(tracker.Shown(6000), 4.99, 5.01);
     }
+
+    [Fact]
+    public void ALongerSprintStrideSlowsTheSprintAlone()
+    {
+        Assert.Equal(Gait.Pick(5, 1.02), Gait.Pick(5, 1.02, 1.1));
+        var (plain, longer) = (Gait.Pick(9), Gait.Pick(9, 1, 1.1));
+
+        Assert.Equal(Gait.Sprint, longer.Clip);
+        Assert.InRange(longer.PlayRate * 1.1, plain.PlayRate - 1e-9, plain.PlayRate + 1e-9);
+    }
 }

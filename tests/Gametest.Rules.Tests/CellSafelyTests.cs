@@ -82,7 +82,7 @@ public class CellSafelyTests
         log.Hands.AddRange(cell.HandsChanged.Select(h => (turn, h)));
         log.Disturbed.AddRange(cell.Disturbed.Select(d => (turn, d)));
         log.Safely.AddRange(cell.SafelyChanged.Select(c => (turn, c)));
-        log.Losses.AddRange(cell.OreLosses(turn, 0, 7));
+        log.Losses.AddRange(cell.OreLosses(turn));
         cell.Tick(turn);
         cell.FinishMoves(turn);
         return log;

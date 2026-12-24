@@ -20,7 +20,7 @@ public class CellSideBySideTests
     private const int Torch = 7;
 
     // What a member sends in one turn: whether it holds F, where it stands, and the way it wants.
-    private readonly record struct Input(bool Working, int X, int Z, WorkWay Way);
+    private readonly record struct Input(bool Working, int X, int Z, WorkWay Way, int Press = 0);
 
     private static Input One(bool working = true, WorkWay way = WorkWay.Fast, int x = AtX, int z = 0) => new(working, x, z, way);
 
@@ -94,7 +94,7 @@ public class CellSideBySideTests
         {
             if (input is { } i)
             {
-                cell.Update(id, PlayerState.Of(turn, new State(i.X, i.Z, 0), false, i.Working, (byte)i.Way));
+                cell.Update(id, PlayerState.Of(turn, new State(i.X, i.Z, 0), false, i.Working, (byte)i.Way, i.Press));
             }
         }
 
@@ -103,7 +103,7 @@ public class CellSideBySideTests
         log.Hands.AddRange(cell.HandsChanged.Select(h => (turn, h)));
         log.Disturbed.AddRange(cell.Disturbed.Select(d => (turn, d)));
         log.Safely.AddRange(cell.SafelyChanged.Select(c => (turn, c)));
-        log.Losses.AddRange(cell.OreLosses(turn, 0, 7));
+        log.Losses.AddRange(cell.OreLosses(turn));
         log.LastTick = cell.Tick(turn);
         cell.FinishMoves(turn);
         return log;
@@ -288,15 +288,19 @@ public class CellSideBySideTests
     [Fact]
     public void AnotherTakingALetGoHalfStepDoesItOver()
     {
-        // Member 2 lets go 100 turns into the vessel; member 1 finishes the lock at 700 and holds on.
+        // Member 2 lets go 100 turns into the vessel; member 1 finishes the lock at 700, holds on, and at 703 presses anew.
         var cell = Pair();
         var log = Steps(cell, 1, 500, One(), Two());
         Steps(cell, 501, 700, One(), Two(false), log);
         Assert.Equal([(401u, new HandChange(1, 2, 3, 0))], log.Hands);
 
-        Step(cell, 701, One(), Two(false), log);
+        Steps(cell, 701, 702, One(), Two(false), log);
+        Assert.Single(log.Hands);
+        Assert.Equal((byte)JobPause.PressAgain, cell.JobOf(1)!.Pause);
 
-        Assert.Equal([(401u, new HandChange(1, 2, 3, 0)), (701u, new HandChange(2, 1, 3, 100))], log.Hands);
+        Step(cell, 703, One() with { Press = 1 }, Two(false), log);
+
+        Assert.Equal([(401u, new HandChange(1, 2, 3, 0)), (703u, new HandChange(2, 1, 3, 100))], log.Hands);
         Assert.Equal((byte)2, cell.JobOf(1)!.Step);
         Assert.Equal(1, cell.JobOf(1)!.TurnsIntoStep);
         Assert.True(cell.JobOf(1)!.Working);

@@ -15,10 +15,10 @@ public static partial class TestMatch
 
     /// <summary>
     /// Starts a second process of the same executable as slot 2, aimed at <paramref name="address"/>, with the
-    /// project, the renderer this window ended up with, and its own log (see <see cref="SecondWindow.Arguments"/>).
+    /// project, the renderer this window ended up with, its own log and the ports they reach each other on (see <see cref="SecondWindow.Arguments"/>).
     /// Returns its process id, or a value of zero or less if it could not be started.
     /// </summary>
-    public static int StartSecondWindow(IPAddress address)
+    public static int StartSecondWindow(IPAddress address, int handoffPort)
     {
         ArgumentNullException.ThrowIfNull(address);
         var project = OS.HasFeature("template") ? null : ProjectSettings.GlobalizePath("res://");
@@ -32,7 +32,7 @@ public static partial class TestMatch
         }
 
         var cheat = ClientOptions.Parse(OS.GetCmdlineUserArgs()).CheatSecond;
-        var args = SecondWindow.Arguments(project, method, driver, log, address.ToString(), cheat);
+        var args = SecondWindow.Arguments(project, method, driver, log, address.ToString(), cheat, handoffPort);
         if (OS.GetCmdlineUserArgs().LastOrDefault(a => a.StartsWith(LandLooks.Option, StringComparison.Ordinal)) is { } look)
         {
             args = [.. args, look];

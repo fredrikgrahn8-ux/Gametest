@@ -23,16 +23,39 @@ public sealed record JoinRequest(
 /// <summary>
 /// World module to gateway: the cell server that owns the player's place, the place, the place's number in the
 /// preset, counted from 1 (0 when it is not known, such as past place 255), and the player's helmet (a
-/// <see cref="HelmetKind"/> as a byte).
+/// <see cref="HelmetKind"/> as a byte). For a player who has been here before the place is where it was last judged to
+/// be, and <paramref name="Suit"/>, <paramref name="Body"/> and <paramref name="CalledAt"/> what it was then (<see cref="LastSeen"/>).
 /// </summary>
 [MessagePackObject]
 public sealed record JoinReply(
     [property: Key(0)] int Server,
     [property: Key(1)] State Place,
     [property: Key(2)] byte PlaceNumber = 0,
-    [property: Key(3)] byte Helmet = 0) : IInternalMessage
+    [property: Key(3)] byte Helmet = 0,
+    [property: Key(4)] byte Suit = 100,
+    [property: Key(5)] byte Body = 0,
+    [property: Key(6)] uint CalledAt = 0) : IInternalMessage
 {
-    public bool IsValid() => Server > 0 && HelmetByte.IsValid(Helmet);
+    public bool IsValid() => Server > 0 && HelmetByte.IsValid(Helmet) && LastSeen.IsCondition(Suit, Body);
+}
+
+/// <summary>
+/// Cell server to world module, in the envelope of <c>world.left</c>: where a player that has left was last judged to be, and
+/// what was left of its suit and body (a <c>Gametest.Logic.BodyState</c> as a byte), so that it comes back there and as it
+/// was. It is what the server judged, never what the client claimed. <paramref name="CalledAt"/> is the server turn in which one
+/// who left lying down called for help, 0 for none (<c>Gametest.Rules.Cell.Distress</c>).
+/// </summary>
+[MessagePackObject]
+public sealed record LastSeen(
+    [property: Key(0)] State Place,
+    [property: Key(1)] byte Suit = 100,
+    [property: Key(2)] byte Body = 0,
+    [property: Key(3)] uint CalledAt = 0) : IInternalMessage
+{
+    public bool IsValid() => IsCondition(Suit, Body);
+
+    /// <summary>Whether the two bytes are a suit and a body.</summary>
+    public static bool IsCondition(byte suit, byte body) => suit <= 100 && Enum.IsDefined((Gametest.Logic.BodyState)body);
 }
 
 /// <summary>A <see cref="HelmetKind"/> as it travels: a byte.</summary>
@@ -62,15 +85,15 @@ public sealed record AssignmentReply(
     [property: Key(2)] PartitionMap Map,
     [property: Key(3)] WorldClock Clock = default) : IInternalMessage
 {
-    public bool IsValid() => PresetJson is not null && Map is not null && Map.IsValid() && Clock.StartAtMs < DayClock.DayLengthMs
-        && Enum.IsDefined(Clock.StartWeather);
+    public bool IsValid() => PresetJson is not null && Map is not null && Map.IsValid() && Clock.IsValid;
 }
 
 /// <summary>
 /// Old owner to new owner: a player's whole state, including the last turn taken from its client, its preset
 /// place number (0 when it is not known), its helmet (a <see cref="HelmetKind"/> as a byte), its suit and body
 /// (a <see cref="BodyState"/> as a byte), fresh from before the suit, and the server turn of its last aimed shot,
-/// 0 for none, and the ids of the crates it carries.
+/// 0 for none, the ids of the crates it carries, its last press of the work key and whether it has worked under it, and for one
+/// who is down the turns it fell and called for help in.
 /// </summary>
 [MessagePackObject]
 public sealed record HandOver(
@@ -86,7 +109,13 @@ public sealed record HandOver(
     int[]? Carried = null,
     int[]? ChargesWh = null,
     int[]? DrawnWh = null,
-    byte[]? Places = null) : IInternalMessage
+    byte[]? Places = null,
+    int Ore = 0,
+    long CellsWh = 0,
+    byte Press = 0,
+    bool PressSpent = false,
+    uint DownedAt = 0,
+    uint CalledAt = 0) : IInternalMessage
 {
     /// <summary>The ids of the crates the player carries; none from a server from before the things.</summary>
     [Key(9)]
@@ -104,6 +133,30 @@ public sealed record HandOver(
     [Key(12)]
     public byte[] Places { get; init; } = Places ?? [];
 
+    /// <summary>The ore the player carries, as this server last knew the ledger; 0 from an older server.</summary>
+    [Key(13)]
+    public int Ore { get; init; } = Ore;
+
+    /// <summary>The player's cells in Wh, as this server last knew the ledger; 0 from an older server.</summary>
+    [Key(14)]
+    public long CellsWh { get; init; } = CellsWh;
+
+    /// <summary>The player's last press of the work key (<see cref="PlayerState.Press"/>); 0 from an older server.</summary>
+    [Key(15)]
+    public byte Press { get; init; } = Press;
+
+    /// <summary>Whether the player has worked a step under that press, so that it takes no other's half step over.</summary>
+    [Key(16)]
+    public bool PressSpent { get; init; } = PressSpent;
+
+    /// <summary>The server turn a player who is down fell in; 0 when it is up, from an older server and in a world without the distress signal.</summary>
+    [Key(17)]
+    public uint DownedAt { get; init; } = DownedAt;
+
+    /// <summary>The server turn it called for help in; 0 when it has not.</summary>
+    [Key(18)]
+    public uint CalledAt { get; init; } = CalledAt;
+
     public bool IsValid() =>
         PlayerId > 0 && HelmetByte.IsValid(Helmet) && ConditionBytes.IsValid(Suit, Body) && Carried is not null
         && ChargesWh is not null && DrawnWh is not null
@@ -111,7 +164,8 @@ public sealed record HandOver(
         && (DrawnWh.Length == 0 || DrawnWh.Length == Carried.Length)
         && ChargesWh.All(w => w >= 0) && DrawnWh.All(w => w >= 0)
         && Places is not null && (Places.Length == 0 || Places.Length == Carried.Length)
-        && Places.All(p => p <= Gametest.Logic.Things.GearPlaces.Count) && Places.Where(p => p != 0).Distinct().Count() == Places.Count(p => p != 0);
+        && Places.All(p => p <= Gametest.Logic.Things.GearPlaces.Count) && Places.Where(p => p != 0).Distinct().Count() == Places.Count(p => p != 0)
+        && Ore is >= 0 and <= Gametest.Logic.Outposts.Ore.MostCarried && CellsWh >= 0;
 
     /// <summary>Equal when every field is, the carried ids in the same order.</summary>
     public bool Equals(HandOver? other) =>
@@ -128,9 +182,15 @@ public sealed record HandOver(
         && Carried.SequenceEqual(other.Carried)
         && ChargesWh.SequenceEqual(other.ChargesWh)
         && DrawnWh.SequenceEqual(other.DrawnWh)
-        && Places.SequenceEqual(other.Places);
+        && Places.SequenceEqual(other.Places)
+        && Ore == other.Ore
+        && CellsWh == other.CellsWh
+        && Press == other.Press
+        && PressSpent == other.PressSpent
+        && DownedAt == other.DownedAt
+        && CalledAt == other.CalledAt;
 
-    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length));
+    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length, Ore, CellsWh, (Press, PressSpent, DownedAt, CalledAt)));
 }
 
 /// <summary>A <see cref="Condition"/> as it travels: the suit and the body as bytes.</summary>
@@ -152,21 +212,35 @@ public sealed record Route(
 
 /// <summary>
 /// Cell server to its neighbour: read copies of its players near the border, each with its helmet, the lock it
-/// holds, its condition, its last shot, and its pace and ground (<see cref="Other"/>). Not named Shadows, a reserved word in Visual Basic (CA1716).
+/// holds, its condition, its last shot, and its pace and ground (<see cref="Other"/>), and what is loud there. Not named Shadows, a reserved word in Visual Basic (CA1716).
 /// </summary>
 [MessagePackObject]
 public sealed record ShadowCopies(
     [property: Key(0)] int FromServer,
     [property: Key(1)] Other[] Players,
-    [property: Key(2)] long Fence = 0) : IInternalMessage
+    [property: Key(2)] long Fence = 0,
+    [property: Key(3)] LoudSound[]? Loud = null) : IInternalMessage
 {
     public bool IsValid() =>
         FromServer > 0 && Players is not null
+        && (Loud is null || Loud.All(l => l is { Kind: (byte)LoudKind.Alarm or (byte)LoudKind.Shot, PlayerId: >= 0 }))
         && Players.All(p =>
             p is { PlayerId: > 0, LockTarget: >= 0, LockQuality: >= 0 and <= SensorLock.Full, ShotTarget: >= 0, ShotDamage: >= 0 and <= AimedShot.MaxDamage, Pace: <= (byte)Logic.Pace.Run, Ground: <= (byte)GroundKind.Water }
             && HelmetByte.IsValid(p.Helmet)
             && ConditionBytes.IsValid(p.Suit, p.Body));
 }
+
+/// <summary>
+/// Something loud at a cell server, for its neighbour's players to hear (<c>Cell.HearFrom</c>): what makes it (a
+/// <see cref="LoudKind"/> as a byte), where, the turn it began, and who shot; 0 for an alarm.
+/// </summary>
+[MessagePackObject]
+public readonly record struct LoudSound(
+    [property: Key(0)] byte Kind,
+    [property: Key(1)] int XCm,
+    [property: Key(2)] int ZCm,
+    [property: Key(3)] uint Turn,
+    [property: Key(4)] int PlayerId = 0);
 
 /// <summary>One leaf of the partition and the server that owns it; a map from before the levels decodes as level 0.</summary>
 [MessagePackObject]
@@ -272,7 +346,8 @@ public sealed record InTransit(
 
 /// <summary>
 /// Cell server to world module, request: the players this server owns, under its fencing number, its load per leaf,
-/// and its players in transit; a report from before the loads or the transit decodes with none.
+/// its players in transit, and whether one of its players is out of town (<see cref="Cell.SomeoneIsOut"/>); a report from
+/// before the loads or the transit decodes with none.
 /// </summary>
 [MessagePackObject]
 public sealed record OwnedReport(
@@ -281,7 +356,8 @@ public sealed record OwnedReport(
     [property: Key(2)] int[] Players,
     CellLoad[]? Loads = null,
     long Number = 0,
-    InTransit[]? Transit = null) : IInternalMessage
+    InTransit[]? Transit = null,
+    bool Out = false) : IInternalMessage
 {
     [Key(3)]
     public CellLoad[] Loads { get; init; } = Loads ?? [];
@@ -293,6 +369,10 @@ public sealed record OwnedReport(
     /// <summary>The players handed over and not yet known to be taken, each with its target; none of them is in <see cref="Players"/>.</summary>
     [Key(5)]
     public InTransit[] Transit { get; init; } = Transit ?? [];
+
+    /// <summary>Whether one of the players has left town, in a world that has one.</summary>
+    [Key(6)]
+    public bool Out { get; init; } = Out;
 
     public bool IsValid() =>
         Server > 0
@@ -314,7 +394,8 @@ public enum Verdict
 
 /// <summary>
 /// World module to cell server: the verdict on a report, the server's current number and map, and the players of the
-/// report's transit that their targets have taken; a reply from before the transit decodes with none taken.
+/// report's transit that their targets have taken; a reply from before the transit decodes with none taken. In a world with
+/// an outpost also the world's clock as it goes now, and every player in the world (<see cref="PlayersHere"/>); else null.
 /// </summary>
 [MessagePackObject]
 public sealed record OwnedReply(
@@ -322,18 +403,30 @@ public sealed record OwnedReply(
     [property: Key(1)] long Fence,
     [property: Key(2)] PartitionMap Map,
     [property: Key(3)] long Number = 0,
-    int[]? Taken = null) : IInternalMessage
+    int[]? Taken = null,
+    WorldClock? Clock = null,
+    int[]? Here = null) : IInternalMessage
 {
     /// <summary>The players in the report's transit that their targets have claimed, in order.</summary>
     [Key(4)]
     public int[] Taken { get; init; } = Taken ?? [];
 
-    public bool IsValid() => Enum.IsDefined(Verdict) && Map is not null && Map.IsValid() && Taken is not null;
+    /// <summary>The world's clock, or null in a world whose clock never changes.</summary>
+    [Key(5)]
+    public WorldClock? Clock { get; init; } = Clock;
+
+    /// <summary>Every player in the world, or null where no one asks.</summary>
+    [Key(6)]
+    public int[]? Here { get; init; } = Here;
+
+    public bool IsValid() => Enum.IsDefined(Verdict) && Map is not null && Map.IsValid() && Taken is not null && Clock is null or { IsValid: true };
 }
 
 /// <summary>
 /// Cell server to economy service, request: book this transfer once, whatever the key has seen before. The asset is
-/// cells unless a thing is named; a thing booked to the ground lies at XCm, ZCm.
+/// cells unless a thing is named; a thing booked to the ground lies at XCm, ZCm. <paramref name="And"/> is what else moves
+/// under the same key, all of it or none; none from an older sender. <paramref name="Expects"/> is what the sender reckoned on:
+/// the transfer is booked only when those accounts hold just that; none from an older sender.
 /// </summary>
 [MessagePackObject]
 public sealed record BookRequest(
@@ -346,12 +439,39 @@ public sealed record BookRequest(
     [property: Key(6)] int XCm = 0,
     [property: Key(7)] int ZCm = 0,
     [property: Key(8)] int Server = 0,
-    [property: Key(9)] long Fence = 0) : IInternalMessage
+    [property: Key(9)] long Fence = 0,
+    BookLeg[]? And = null,
+    BookExpect[]? Expects = null) : IInternalMessage
 {
+    /// <summary>The further legs of the booking.</summary>
+    [Key(10)]
+    public BookLeg[] And { get; init; } = And ?? [];
+
+    /// <summary>What the sender reckoned on.</summary>
+    [Key(11)]
+    public BookExpect[] Expects { get; init; } = Expects ?? [];
+
     // The ledger's own rules (key length, amount, names, asset) answer Invalid; here only a request that cannot be read is refused.
     // Server is the sending cell server (0 for none) and Fence its number, which the ledger checks against the fence book.
-    public bool IsValid() => !string.IsNullOrEmpty(Key) && From is not null && To is not null && Reason is not null && Asset is not null && Server >= 0;
+    public bool IsValid() => !string.IsNullOrEmpty(Key) && From is not null && To is not null && Reason is not null && Asset is not null && Server >= 0
+        && And is not null && And.All(l => l is { From: not null, To: not null, Asset: not null })
+        && Expects is not null && Expects.All(x => x is { Account: not null, Asset: not null });
 }
+
+/// <summary>One further movement under a booking's key.</summary>
+[MessagePackObject]
+public sealed record BookLeg(
+    [property: Key(0)] string From,
+    [property: Key(1)] string To,
+    [property: Key(2)] long Amount,
+    [property: Key(3)] string Asset);
+
+/// <summary>One account and what it must hold for a booking to be booked.</summary>
+[MessagePackObject]
+public sealed record BookExpect(
+    [property: Key(0)] string Account,
+    [property: Key(1)] string Asset,
+    [property: Key(2)] long Balance);
 
 /// <summary>Economy service to cell server: what came of the transfer with this key, a <see cref="Gametest.Logic.Ledger.BookOutcome"/> as a byte.</summary>
 [MessagePackObject]
@@ -380,25 +500,45 @@ public sealed record LedgerSumReply(
     public bool IsValid() => Sourced >= 0 && Sunk >= 0 && Transfers >= 0;
 }
 
-/// <summary>Cell server or bot check to economy service, request: who holds each thing, and where those on the ground lie.</summary>
+/// <summary>
+/// Cell server or bot check to economy service, request: who holds each thing, and where those on the ground lie; with
+/// <paramref name="Holdings"/> also what each player, actor and order holds of cells, ore and papers.
+/// </summary>
 [MessagePackObject]
-public sealed record ThingsRequest : IInternalMessage
+public sealed record ThingsRequest([property: Key(0)] bool Holdings = false) : IInternalMessage
 {
     public bool IsValid() => true;
 }
 
-/// <summary>One thing and its holder: the ground (with its place) or a player (XCm and ZCm 0).</summary>
+/// <summary>
+/// One thing and its holder: the ground (with its place), a player, a player's locker or a backpack (XCm and ZCm 0); and for a
+/// backpack on the ground the order it was left in (<see cref="Gametest.Logic.Ledger.ThingHolding.Placed"/>).
+/// </summary>
 [MessagePackObject]
 public sealed record ThingOwner(
     [property: Key(0)] string Asset,
     [property: Key(1)] string Owner,
     [property: Key(2)] int XCm,
     [property: Key(3)] int ZCm,
-    [property: Key(4)] long? ChargeWh = null);
+    [property: Key(4)] long? ChargeWh = null,
+    [property: Key(5)] long Placed = 0);
 
-/// <summary>Economy service to the asker: every thing a player or the ground holds now, in asset order.</summary>
+/// <summary>What an account holds of an asset that is no thing.</summary>
 [MessagePackObject]
-public sealed record ThingsReply([property: Key(0)] ThingOwner[] Things) : IInternalMessage
+public sealed record HoldingNow(
+    [property: Key(0)] string Account,
+    [property: Key(1)] string Asset,
+    [property: Key(2)] long Amount);
+
+/// <summary>
+/// Economy service to the asker: every thing a player, a locker or the ground holds now, in asset order, and when asked for what
+/// each player, actor and order holds of cells, ore and papers (an account not listed holds none); null when not asked for.
+/// </summary>
+[MessagePackObject]
+public sealed record ThingsReply(
+    [property: Key(0)] ThingOwner[] Things,
+    [property: Key(1)] HoldingNow[]? Holdings = null) : IInternalMessage
 {
-    public bool IsValid() => Things is not null && Things.All(t => t is { Asset: not null, Owner: not null });
+    public bool IsValid() => Things is not null && Things.All(t => t is { Asset: not null, Owner: not null })
+        && (Holdings is null || Holdings.All(h => h is { Account: not null, Asset: not null, Amount: >= 0 }));
 }

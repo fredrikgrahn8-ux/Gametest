@@ -8,10 +8,10 @@ namespace Gametest.Logic.Work;
 /// <listheader><term>Step</term><description>fast / quiet / safe: seconds, sound, vibration; then the ore the fast way loses; then the hands it needs</description></listheader>
 /// <item><term>break the casing</term><description>40 s, 150, 40 / 220 s, 20, 5 / 120 s, 60, 20; no ore; one hand</description></item>
 /// <item><term>bypass the lock</term><description>30 s, 20, 5 / 165 s, 5, 1 / 90 s, 10, 3; no ore; one hand; fast breaks the lock (with Repairs)</description></item>
-/// <item><term>release the vessel</term><description>30 s, 120, 100 / 165 s, 15, 10 / 90 s, 50, 40; fast loses 100 ore, a tenth; one hand</description></item>
+/// <item><term>free the ore tank</term><description>30 s, 120, 100 / 165 s, 15, 10 / 90 s, 50, 40; fast loses 100 ore, a tenth; one hand</description></item>
 /// <item><term>lift aboard</term><description>20 s, 60, 120 / 110 s, 10, 15 / 60 s, 30, 50; no ore; two hands; fast on one anchor point</description></item>
 /// </list>
-/// The order (<see cref="Before"/>): break the casing first; bypass the lock and release the vessel after the casing,
+/// The order (<see cref="Before"/>): break the casing first; bypass the lock and free the ore tank after the casing,
 /// side by side; lift aboard after both.
 /// The AI's first figures of 21 December 2026, not the owner's: the fast lift's price is one anchor point (quiet and
 /// safe: two), and no ore; at the lift's finish the ore left in the silo is taken by the hands that lifted it
@@ -49,6 +49,12 @@ public static class Silo
     /// <summary>The height in centimetres.</summary>
     public const int HeightCm = 600;
 
+    /// <summary>
+    /// The silo's solid: the ground plan of the form that is drawn, side for side. Nobody walks through it, and it stops
+    /// sight and shots (<see cref="HeightCm"/> high).
+    /// </summary>
+    public static Obstacle Solid { get; } = new(XCm - (WidthCm / 2), ZCm - (DepthCm / 2), XCm + (WidthCm / 2), ZCm + (DepthCm / 2));
+
     /// <summary>How far from the centre a hand reaches the silo, in centimetres.</summary>
     public const int ReachCm = 350;
 
@@ -60,7 +66,7 @@ public static class Silo
     [
         Step("break the casing", (40, 150, 40), (220, 20, 5), (120, 60, 20)),
         Step("bypass the lock", (30, 20, 5), (165, 5, 1), (90, 10, 3), fastBreaks: true),
-        Step("release the vessel", (30, 120, 100), (165, 15, 10), (90, 50, 40), fastOre: 100),
+        Step("free the ore tank", (30, 120, 100), (165, 15, 10), (90, 50, 40), fastOre: 100),
         Step("lift aboard", (20, 60, 120), (110, 10, 15), (60, 30, 50), hands: 2, oneAnchor: true),
     ];
 

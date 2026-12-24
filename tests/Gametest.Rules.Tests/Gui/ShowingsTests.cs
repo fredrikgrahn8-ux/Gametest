@@ -84,5 +84,72 @@ public class ShowingsTests
         Assert.Equal(string.Empty, learned.ToText());
     }
 
+    // Whole evenings, 24 December 2026: the words at the dots came back ten minutes after Alt had been held, since a showing was counted
+    // and not that the player had done it.
+    [Fact]
+    public void AltHeldForAMomentHasTaughtWhatTheDotsSay()
+    {
+        var player = new Watching();
+        player.Look(2_000);
+        Assert.True(player.DotsSay);
+        player.Look(3_000, alt: true);
+        player.Look(600_000);
+        Assert.False(player.DotsSay);
+
+        // Brushing past the key teaches nothing.
+        player = new Watching();
+        player.Look(1_000);
+        player.Look(200, alt: true);
+        player.Look(200);
+        Assert.True(player.DotsSay);
+    }
+
+    // And they stood the whole way, since nothing took their place.
+    [Fact]
+    public void TheWordsAtTheDotsGoByThemselvesAndComeBackOnce()
+    {
+        var player = new Watching();
+        player.Look(Showings.DotsSayMs - 100);
+        Assert.True(player.DotsSay);
+        player.Look(300);
+        Assert.False(player.DotsSay);
+        Assert.True(player.HasDots);
+        player.Look(600_000);
+        Assert.False(player.DotsSay);
+
+        // Where the dots come again, once; and then no more.
+        player.Look(5_000, dots: false);
+        player.Look(1_000);
+        Assert.True(player.DotsSay);
+        player.Look(Showings.DotsSayMs);
+        Assert.False(player.DotsSay);
+        player.Look(5_000, dots: false);
+        player.Look(1_000);
+        Assert.False(player.DotsSay);
+    }
+
+    // The match's screen as the client runs it, a tenth of a second at a time.
+    private sealed class Watching
+    {
+        private const int EveryMs = 100;
+        private long now = Start;
+        private Learned learned = Learned.Nothing;
+        private Showings showings = Showings.None;
+        private IReadOnlyList<GuiItem> items = [];
+
+        public bool HasDots => items.Any(i => i.Kind == GuiKind.Dots);
+
+        public bool DotsSay => items.Any(i => i.Kind == GuiKind.Dots && i.Why is not null);
+
+        public void Look(long forMs, bool alt = false, bool dots = true)
+        {
+            for (var until = now + forMs; now < until; now += EveryMs)
+            {
+                items = showings.Rested(GuiNow.Of(new() { InHand = dots ? GuiWords.Carbine(0, 0) : [] }, learned, alt));
+                (showings, learned) = showings.Next(items, now, learned, alt);
+            }
+        }
+    }
+
     private static IReadOnlyList<GuiItem> Of(GuiState state) => GuiNow.Of(state, Learned.Nothing, false);
 }

@@ -16,6 +16,7 @@ public class CodecTests
         new WorldState(9, [new Other(1, new State(1, 2, 3), WarnPercent: 34, Helmet: 1, LockTarget: 2, LockQuality: 345)]),
         new WorldState(9, [new Other(1, new State(1, 2, 3)), new Other(2, new State(-4, -5, -6))]),
         new PlayerLeft(2),
+        new LetInSoon(3_000),
         new Mark(),
         new ClearMark(),
         new Fire(),
@@ -125,7 +126,7 @@ public class CodecTests
 
         Assert.Equal(other, decoded.Others.Single());
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
-        Assert.Equal(18, fields.Length);
+        Assert.Equal(23, fields.Length);
         Assert.Equal(2, Convert.ToInt32(fields[2], CultureInfo.InvariantCulture));
         Assert.Equal(4, Convert.ToInt32(fields[3], CultureInfo.InvariantCulture));
         Assert.Equal(0, Convert.ToInt32(fields[4], CultureInfo.InvariantCulture));
@@ -191,6 +192,35 @@ public class CodecTests
     }
 
     [Fact]
+    public void WhatIsHeardSurvivesARoundTripAndSoDoesWhatIsLoudAtANeighbour()
+    {
+        HeardSound[] sounds = [new(1, -17_000, 3_000), new(2, 0, 250)];
+        var heard = Assert.IsType<Heard>(Codec.Decode(Codec.Encode(new Heard(9, sounds))));
+        Assert.Equal((9u, sounds.Length), (heard.Turn, heard.Sounds.Length));
+        Assert.Equal(sounds, heard.Sounds);
+
+        LoudSound[] loud = [new(1, 5, -6, 7), new(2, 1, 2, 3, 4)];
+        Assert.Equal(loud, Codec.DecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [], 2, loud))).Loud);
+        Assert.Null(Codec.DecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [], 2))).Loud);
+        Assert.Null(Codec.TryDecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [], 2, [new LoudSound(3, 0, 0, 1)]))));
+        Assert.Null(Codec.TryDecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [], 2, [new LoudSound(2, 0, 0, 1, -1)]))));
+    }
+
+    [Fact]
+    public void AJoinReplyAndALastSeenKeepTheSuitAndTheBodyAndRefuseWhatIsNone()
+    {
+        var reply = new JoinReply(2, new State(500, 0, -9000), 2, 1, 35, 2);
+        var last = new LastSeen(new State(500, 0, -9000), 35, 2);
+
+        Assert.Equal(reply, Codec.TryDecodeInternal<JoinReply>(Codec.EncodeInternal(reply)));
+        Assert.Equal(last, Codec.TryDecodeInternal<LastSeen>(Codec.EncodeInternal(last)));
+        Assert.Null(Codec.TryDecodeInternal<LastSeen>(Codec.EncodeInternal(last with { Suit = 101 })));
+        Assert.Null(Codec.TryDecodeInternal<LastSeen>(Codec.EncodeInternal(last with { Body = 9 })));
+        Assert.Null(Codec.TryDecodeInternal<JoinReply>(Codec.EncodeInternal(reply with { Suit = 101 })));
+        Assert.Null(Codec.TryDecodeInternal<JoinReply>(Codec.EncodeInternal(reply with { Body = 9 })));
+    }
+
+    [Fact]
     public void AWelcomeKeepsTheHelmetUnderKeyFourAndAnOldOneIsSimple()
     {
         var fields = (object[])MessagePackSerializer.Deserialize<object>(
@@ -232,7 +262,7 @@ public class CodecTests
         var assignment = new AssignmentReply("{}", 1, SampleMap(), new WorldClock(-5, 600_000, true));
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(assignment))!;
         Assert.Equal(
-            [-5L, 600_000L, 1L, 0L, 0L],
+            [-5L, 600_000L, 1L, 0L, 0L, 0L, 0L, 0L],
             ((object[])fields[3]).Select(f => Convert.ToInt64(f, CultureInfo.InvariantCulture)).ToArray());
 
         var old = MessagePackSerializer.Serialize(new object[] { "{}", 1, SampleMap() });
@@ -281,7 +311,7 @@ public class CodecTests
 
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(assignment))!;
         Assert.Equal(
-            [-5L, 600_000L, 1L, 2L, 1L],
+            [-5L, 600_000L, 1L, 2L, 1L, 0L, 0L, 0L],
             ((object[])fields[3]).Select(f => Convert.ToInt64(f, CultureInfo.InvariantCulture)).ToArray());
 
         var oldClock = MessagePackSerializer.Serialize(new object[] { "{}", 1, SampleMap(), new object[] { 7L, 600_000L, true } });
@@ -824,7 +854,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsTwentySix() => Assert.Equal(26, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsThirtyNine() => Assert.Equal(39, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()
@@ -875,12 +905,14 @@ public class CodecTests
     }
 
     [Fact]
-    public void AWorkOf255DecodesAndReadsAsWayOneHundredTwentySeven()
+    public void AWorkOf255DecodesAndReadsAsNoWayAndTheLastPress()
     {
         var bytes = MessagePackSerializer.Serialize(new object[] { 5u, new State(1, 2, 3), false, (byte)255 });
         var read = MessagePackSerializer.Deserialize<PlayerState>(bytes);
         Assert.True(read.Working);
-        Assert.Equal(127, read.Way);
+        Assert.Equal(3, read.Way);
+        Assert.False(Gametest.Logic.Work.WorkWays.IsWay(read.Way));
+        Assert.Equal(15, read.Press);
     }
 
     [Fact]
@@ -1182,8 +1214,8 @@ public class CodecTests
         Assert.False(new BookRequest("", "player:1", "player:2", 1, "").IsValid());
         Assert.True(new BookRequest("k", "player:1", "player:2", 1, "").IsValid());
         Assert.False(new BookReply("", 0).IsValid());
-        Assert.True(new BookReply("k", 5).IsValid());
-        Assert.False(new BookReply("k", 6).IsValid());
+        Assert.True(new BookReply("k", 6).IsValid());
+        Assert.False(new BookReply("k", 7).IsValid());
         Assert.True(new BookReply("k", 4).IsValid());
         Assert.True(new LedgerSumReply(-1, 0, 0, 0).IsValid());
         Assert.False(new LedgerSumReply(0, -1, 0, 0).IsValid());

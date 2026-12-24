@@ -14,7 +14,7 @@ public class CarbineMixTests
     public void AnExampleIsKnownAgainAndOneChangeMakesItAMixOfOnesOwn()
     {
         Assert.All(CarbineLibrary.Examples, e => Assert.Same(e, CarbineMix.Of(e).Example));
-        foreach (var slot in Enum.GetValues<CarbineSlot>())
+        foreach (var slot in Enum.GetValues<CarbineSlot>().Where(slot => CarbineLibrary.In(slot).Count > 1))
         {
             var other = CarbineLibrary.In(slot).First(p => p != Standard.Parts[slot]);
             var mixed = Standard with { Parts = Standard.Parts.With(other) };
@@ -31,11 +31,11 @@ public class CarbineMixTests
     {
         var heavy = CarbineMix.Of(CarbineLibrary.Examples.Single(e => e.Name == "heavy"));
         Assert.Equal(
-            "heavy: stock-solid, handguard-ribbed, sight-guarded, muzzle-square, finish-dark-grey, 0.35", Written(heavy, 0.35f, 1));
+            "heavy: stock-solid, handguard-ribbed, sight-guarded, muzzle-square, feed-drum, grip-guarded, finish-dark-grey, 0.35", Written(heavy, 0.35f, 1));
         Assert.Equal(
-            "heavy: stock-solid, handguard-ribbed, sight-guarded, muzzle-square, finish-dark-grey, 1.00, copy 7", Written(heavy, 1, 7));
+            "heavy: stock-solid, handguard-ribbed, sight-guarded, muzzle-square, feed-drum, grip-guarded, finish-dark-grey, 1.00, copy 7", Written(heavy, 1, 7));
         Assert.Equal(
-            "own mix: stock-solid, handguard-ribbed, sight-guarded, muzzle-square, finish-sand, 0.00",
+            "own mix: stock-solid, handguard-ribbed, sight-guarded, muzzle-square, feed-drum, grip-guarded, finish-sand, 0.00",
             Written(heavy with { Finish = CarbineLibrary.FindFinish("finish-sand") }, 0, 1));
     }
 
@@ -55,13 +55,17 @@ public class CarbineMixTests
     [Fact]
     public void ALineThatWasWrittenDownGivesTheSameCarbineBack()
     {
+        // Every two parts that can be together on one of the weapons, in one finish after the other.
+        var asked = CarbineLibrary.AllFrames.SelectMany(frame => CarbineMixes.EveryPairThatFits(new CarbineFit(frame, frame.Range.Usual)).Where(p => p.All.All(CarbineLibrary.All.Contains))
+            .Select(parts => (frame, parts))).ToArray();
         foreach (var finish in CarbineLibrary.AllFinishes)
         {
-            foreach (var parts in CarbineMixes.EveryPair().Where(p => p.All.All(CarbineLibrary.All.Contains)))
+            foreach (var (frame, parts) in asked)
             {
-                var mix = new CarbineMix(parts, finish);
+                var mix = new CarbineMix(parts, finish) { Frame = frame };
                 var read = CarbineLine.Read(Written(mix, 0.65f, 12));
                 Assert.Equal(parts.Keys, read.Mix.Parts.Keys);
+                Assert.Same(frame, read.Mix.Frame);
                 Assert.Same(finish, read.Mix.Finish);
                 Assert.Equal(0.65f, read.Condition!.Value, 1e-6f);
                 Assert.Equal(12, read.Copy);
@@ -90,10 +94,26 @@ public class CarbineMixTests
     public void WhatFollowsAnExamplesNameChangesIt()
     {
         var read = CarbineLine.Read("heavy: stock-wooden, 0.65, barrel 300");
-        Assert.Equal(["stock-wooden", "handguard-ribbed", "sight-guarded", "muzzle-square"], read.Mix.Parts.Keys);
+        Assert.Equal(["stock-wooden", "handguard-ribbed", "sight-guarded", "muzzle-square", "feed-drum", "grip-guarded"], read.Mix.Parts.Keys);
         Assert.Equal("finish-dark-grey", read.Mix.Finish.Key);
         Assert.Equal(300, read.Recipe.BarrelMm);
         Assert.Null(read.Copy);
+    }
+
+    /// <summary>
+    /// The examples have got feeds and grips since the first lines were written. A line that told all there was to tell then means what it did, name and all; one that says a feed or a grip, or less than all, is about
+    /// the example as it is now.
+    /// </summary>
+    [Theory]
+    [InlineData("heavy: stock-solid, handguard-ribbed, sight-guarded, muzzle-square, finish-dark-grey, 0.35", "feed-box", "grip-plain")]
+    [InlineData("hunter's: frame-rifle, stock-wooden, handguard-wooden, sight-telescope, muzzle-slim, finish-sand, 0.35", "feed-box", "grip-plain")]
+    [InlineData("heavy: stock-solid, handguard-ribbed, sight-guarded, muzzle-square, feed-rack, finish-dark-grey", "feed-rack", "grip-guarded")]
+    [InlineData("heavy, 0.65", "feed-drum", "grip-guarded")]
+    [InlineData("standard", "feed-box", "grip-plain")]
+    public void AnOlderLineMeansWhatItDid(string line, string feed, string grip)
+    {
+        var parts = CarbineLine.Read(line).Mix.Parts;
+        Assert.Equal((feed, grip), (parts[CarbineSlot.Feed].Key, parts[CarbineSlot.Grip].Key));
     }
 
     [Fact]
@@ -141,6 +161,10 @@ public class CarbineMixTests
     [InlineData("stock-hook, barrel 300, barrel 310", "told before")]
     [InlineData("family: standard, weighty", "weighty")]
     [InlineData("family: stock-hook", "stock-hook")]
+    // Each word is known, but on so short a carbine the arm is where the magazine is.
+    [InlineData("smooth: sight-telescope, feed-tray", "cannot be made: the telescope is in the way of the top tray")]
+    [InlineData("frame-rifle, feed-tray, sight-height 38", "cannot be made: the tube sight is in the way of the top tray")]
+    [InlineData("feed-side, barrel 280, receiver 220", "cannot be made: the left forearm, at rest, is in the way of the side magazine")]
     public void ALineThatCannotBeUnderstoodIsRefusedAndSaysWhy(string line, string why) =>
         Assert.Contains(why, Assert.Throws<FormatException>(() => CarbineLine.Read(line)).Message, StringComparison.Ordinal);
 
@@ -148,11 +172,19 @@ public class CarbineMixTests
     public void ARandomMixMayHaveAnyPartAndAnyFinish()
     {
         // The highest and the lowest that may be drawn, and each place in turn.
-        Assert.Equal(CarbineLibrary.Finishes[^1], CarbineMix.Random(n => n - 1).Finish);
-        Assert.Equal(CarbineLibrary.Standard.Keys, CarbineMix.Random(_ => 0).Parts.Keys);
-        var mixes = Enumerable.Range(0, 200).Select(turn => CarbineMix.Random(n => turn % n)).ToArray();
+        Assert.Equal(CarbineLibrary.Finishes[^1], CarbineMix.Random(n => n - 1, CarbineTarget.Frame, Middle).Finish);
+        Assert.Equal(CarbineLibrary.Standard.Keys, CarbineMix.Random(_ => 0, CarbineTarget.Frame, Middle).Parts.Keys);
+        // Among all the weapons: a part may be refused on one of them.
+        var mixes = CarbineLibrary.Frames.SelectMany(frame =>
+        {
+            // Knuth's step, so that no two slots go in time with each other.
+            var state = 20261223u;
+            return Enumerable.Range(0, 200).Select(_ => CarbineMix.Random(n => (int)((ulong)(state = state * 1664525 + 1013904223) * (ulong)n >> 32), frame, Middle));
+        }).ToArray();
         Assert.All(CarbineLibrary.All.Where(p => !p.IsRetired), p => Assert.Contains(mixes, m => m.Parts.All.Contains(p)));
         Assert.All(CarbineLibrary.Finishes, f => Assert.Contains(mixes, m => m.Finish == f));
-        Assert.Throws<ArgumentNullException>(() => CarbineMix.Random(null!));
+        // And whatever it is, it can be made, and is held in some way.
+        Assert.All(mixes, m => Assert.Null(m.WhyNot(Middle)));
+        Assert.Throws<ArgumentNullException>(() => CarbineMix.Random(null!, CarbineTarget.Frame, Middle));
     }
 }

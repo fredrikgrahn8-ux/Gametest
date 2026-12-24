@@ -1,4 +1,5 @@
 using Gametest.Generators;
+using Gametest.Rules.Bodies;
 using Godot;
 using Num = System.Numerics;
 
@@ -26,6 +27,9 @@ internal sealed record PoseWish
     /// <summary>The least and the most that the chest turns to the right, so that the left shoulder comes forward.</summary>
     public (float Least, float Most) ChestTurn { get; init; }
 
+    // A body that has the butt in the hollow of its shoulder is nearer the sight, and gives so much of the way that a long weapon asks of today's figure.
+    private const float LessForWeight = 0.5f;
+
     /// <summary>How far the upper body leans forward.</summary>
     public float Lean { get; init; }
 
@@ -49,6 +53,15 @@ internal sealed record PoseWish
 
     /// <summary>Whether the butt is in the shoulder; otherwise the carbine hangs in the hands and goes with the chest.</summary>
     public bool Shouldered { get; init; }
+
+    /// <summary>Whether the butt is where one brings it to aim, and not let down there for want of another place.</summary>
+    public bool IsUsual { get; init; }
+
+    /// <summary>Whether the weapon is let down from there: the middle of the butt is then against the body, whatever the eye would need, and it goes with the chest.</summary>
+    public bool IsLetDown { get; init; }
+
+    /// <summary>How much of the left arm's length is used at the most, where the pose itself says.</summary>
+    public float? MostArm { get; init; }
 
     /// <summary>How far to the side of the elbows, down and back they point: right and left.</summary>
     public (Vector3 Left, Vector3 Right) Elbows { get; init; }
@@ -86,8 +99,43 @@ internal sealed record PoseWish
         },
     };
 
-    /// <summary>The same for a weapon that asks for more of the body.</summary>
-    public PoseWish With(WeaponHandling handling) => this with
+    /// <summary>
+    /// The same for a weapon that asks for more of the body. Where the shooting hand is laid further out, the forearm comes to the weapon from its right side also at rest; across the body it would then have to go
+    /// through the stock. So there the butt stays in the shoulder, and the muzzle is let down.
+    /// </summary>
+    public PoseWish With(WeaponHandling handling) => (handling.IsTurned && !Shouldered
+        ? Shoulder with
+        {
+            IsUsual = false, Lean = 2, Lively = 0.4f, ShouldersUp = (0, -1), Place = new(-0.145f, 1.465f, 0.115f), Weapon = (4, -37, 25), Head = Head, Elbows = (Shoulder.Elbows.Left, new(-0.6f, -0.8f, -0.8f)),
+        }
+        : this).Leaning(handling);
+
+    /// <summary>The same for a body that stands with a butt in its shoulder in a way of its own. How high the muzzle points stays as it is.</summary>
+    public PoseWish For(BodyMeasures body, WeaponHandling handling)
+    {
+        var there = this with { Place = HandShape.ToGodot(body.OnChest(HandShape.ToNum(Place))) };
+        if (!IsUsual || body.Aims is not { } own)
+        {
+            return there;
+        }
+
+        // Before it is brought up to the eye the butt lies a little lower.
+        return this with
+        {
+            ChestTurn = own.Turn, Lean = Lean + own.Lean - ((1 - LessForWeight) * handling.LeansMore), ShouldersForward = own.Forward, ShouldersUp = Sighted > 0 ? own.Up : ShouldersUp,
+            Place = HandShape.ToGodot(own.Butt) + (handling.ButtIn * Vector3.Right) + (Sighted > 0 ? Vector3.Zero : new Vector3(0, -0.03f, 0.005f)), Weapon = Weapon with { Roll = Weapon.Roll - own.Cant },
+            Head = Sighted > 0 ? (own.Head.X, own.Head.Y - (LessForWeight * handling.HeadFurther.Down), own.Head.Z + (LessForWeight * handling.HeadFurther.Over)) : Head,
+        };
+    }
+
+    /// <summary>The weapon let down as a body has it that has ways of its own.</summary>
+    public static PoseWish Of(RestStance own, WeaponHandling handling) => new()
+    {
+        ChestTurn = own.Turn, Lean = own.Lean, FeetTurn = 0.5f, Lively = 0.45f, ShouldersForward = own.Forward, ShouldersUp = own.Up, Shouldered = true, IsLetDown = true, MostArm = own.Arm,
+        Weapon = (own.Weapon.X, own.Weapon.Y, own.Weapon.Z), Place = HandShape.ToGodot(own.Butt) + (handling.ButtIn * Vector3.Right), Elbows = (HandShape.ToGodot(own.Left), HandShape.ToGodot(own.Right)), Head = (0, -2, 0),
+    };
+
+    private PoseWish Leaning(WeaponHandling handling) => this with
     {
         Lean = Lean + (Shouldered ? handling.LeansMore : 0),
         Weapon = Weapon with { Up = Weapon.Up + (Shouldered ? 0 : handling.MuzzleRaised) },
@@ -99,7 +147,7 @@ internal sealed record PoseWish
     {
         ChestTurn = (8, 65), Lean = 6, FeetTurn = 0.5f, Lively = 0.12f,
         ShouldersForward = (32, 10), ShouldersUp = (0, 8),
-        Place = new(-0.13f, 1.5f, 0.06f), Shouldered = true,
+        Place = new(-0.13f, 1.5f, 0.06f), Shouldered = true, IsUsual = true,
         Elbows = (new(0.25f, -1f, -0.1f), new(-0.6f, -0.95f, -0.6f)),
     };
 }

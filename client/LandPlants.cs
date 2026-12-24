@@ -19,7 +19,7 @@ internal sealed class LandPlants : IDisposable
     private const float LooksEveryMetres = 1.5f;
 
     // And so much of a frame may go to putting them in.
-    private const double PutsInMs = 1.6;
+    public const double PutsInMs = 1.6;
 
     private readonly Node3D node = new() { Name = "Plants" };
     private readonly LandGrowth growth;
@@ -129,8 +129,8 @@ internal sealed class LandPlants : IDisposable
     /// <summary>One frame more: asks for what has come within reach, puts in what is done, and draws of each cell what is worth it from here.</summary>
     /// <param name="camera">Where the camera is.</param>
     /// <param name="pixelMetres">How broad a pixel is at one metre.</param>
-    /// <param name="hurries">Puts in all that is done, however long it takes: when nothing is seen yet.</param>
-    public void LookFrom(Vector3 camera, float pixelMetres, bool hurries)
+    /// <param name="mostMs">For so long in this frame what is done is put in; the rest of it waits for the next.</param>
+    public void LookFrom(Vector3 camera, float pixelMetres, double mostMs = PutsInMs)
     {
         if (lookedFrom is not { } last || new Vector2(last.X - camera.X, last.Z - camera.Z).Length() > LooksEveryMetres)
         {
@@ -138,7 +138,7 @@ internal sealed class LandPlants : IDisposable
             Ask(camera);
         }
 
-        PutIn(hurries);
+        PutIn(mostMs);
         shortGrass.SetShaderParameter("pixel", pixelMetres);
         tallGrass.SetShaderParameter("pixel", pixelMetres);
         foreach (var bulk in there.Values.SelectMany(b => b))
@@ -269,10 +269,10 @@ internal sealed class LandPlants : IDisposable
         }
     }
 
-    private void PutIn(bool hurries)
+    private void PutIn(double mostMs)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        while ((hurries || clock.Elapsed.TotalMilliseconds < PutsInMs) && done.TryDequeue(out var next))
+        while (clock.Elapsed.TotalMilliseconds < mostMs && done.TryDequeue(out var next))
         {
             // It may have been left behind while it was made, or be there already.
             if (cells[next.Kind].Take(next.Cell))

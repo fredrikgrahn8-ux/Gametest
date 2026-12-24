@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 26;
+    public const int Version = 39;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -51,16 +51,34 @@ public readonly record struct State(
 [UnionTag(typeof(UseAbility), 23)]
 [UnionTag(typeof(AbilityUsed), 24)]
 [UnionTag(typeof(DoSafely), 25)]
+[UnionTag(typeof(Told), 26)]
+[UnionTag(typeof(SellOre), 27)]
+[UnionTag(typeof(OutpostNow), 28)]
+[UnionTag(typeof(TakeOrder), 29)]
+[UnionTag(typeof(DeliverOre), 30)]
+[UnionTag(typeof(MoveLocker), 31)]
+[UnionTag(typeof(LockerNow), 32)]
+[UnionTag(typeof(AtBank), 33)]
+[UnionTag(typeof(BuoyCalls), 34)]
+[UnionTag(typeof(LetInSoon), 35)]
+[UnionTag(typeof(Heard), 36)]
+[UnionTag(typeof(OrderNow), 37)]
+[UnionTag(typeof(CallForHelp), 38)]
+[UnionTag(typeof(EmptyBackpack), 39)]
+[UnionTag(typeof(DistressNow), 40)]
+[UnionTag(typeof(BackpackNear), 41)]
+[UnionTag(typeof(Emptied), 42)]
 public interface IMessage
 {
 }
 
 /// <summary>
 /// Client to server, unreliable: the client's own state. <paramref name="Lamp"/> is whether the player wants the lamp
-/// on; false from an older sender. <paramref name="Work"/> holds two values packed in one byte so that a player's
-/// state stays within 24 bytes: <c>way * 2 + (working ? 1 : 0)</c>, where <see cref="Working"/> is whether the work
-/// key is held and <see cref="Way"/> is the way the player wants to work, a <c>Gametest.Logic.Work.WorkWay</c> as a
-/// byte (0 safe, 1 quiet, 2 fast). 0 from an older sender: not working, safe. Build one with <see cref="Of"/>.
+/// on; false from an older sender. <paramref name="Work"/> holds three values packed in one byte so that a player's
+/// state stays within 24 bytes: <c>press * 8 + way * 2 + (working ? 1 : 0)</c>, where <see cref="Working"/> is whether
+/// work is held, <see cref="Way"/> is the way the player wants to work, a <c>Gametest.Logic.Work.WorkWay</c> as a byte
+/// (0 safe, 1 quiet, 2 fast), and <see cref="Press"/> which press of the work key it is, so that a let-go and a new press
+/// are known by the server also when every state between them was lost. Build one with <see cref="Of"/>.
 /// </summary>
 [MessagePackObject]
 public sealed record PlayerState(
@@ -75,18 +93,26 @@ public sealed record PlayerState(
 
     /// <summary>The way the player wants to work, as a byte; a value above 2 is not a way.</summary>
     [IgnoreMember]
-    public byte Way => (byte)(Work >> 1);
+    public byte Way => (byte)((Work >> 1) & 3);
 
-    /// <summary>A state with the work key and the wanted way packed into <see cref="Work"/>.</summary>
-    public static PlayerState Of(uint turn, State state, bool lamp, bool working, byte way) =>
-        new(turn, state, lamp, (byte)((way * 2) + (working ? 1 : 0)));
+    /// <summary>How many presses of the work key there have been, up to this one; it goes round at <see cref="Presses"/>.</summary>
+    [IgnoreMember]
+    public byte Press => (byte)((Work >> 3) & (Presses - 1));
+
+    /// <summary>How many presses are told apart: the byte stays below 128, one byte on the wire.</summary>
+    public const int Presses = 16;
+
+    /// <summary>A state with the hold, the wanted way and the press packed into <see cref="Work"/>.</summary>
+    public static PlayerState Of(uint turn, State state, bool lamp, bool working, byte way, int press = 0) =>
+        new(turn, state, lamp, (byte)(((press & (Presses - 1)) * 8) + (Math.Min(way, (byte)3) * 2) + (working ? 1 : 0)));
 }
 
 /// <summary>
 /// Server to client, reliable: the answer to a login. <paramref name="Helmet"/> is the player's own helmet, a
 /// <c>Gametest.Logic.HelmetKind</c> as a byte: 0 simple, 1 sensor. <paramref name="DayMs"/> is the time of day, in
 /// milliseconds into the four-hour day (<c>Gametest.Rules.DayClock</c>), and <paramref name="DayFixed"/> whether the
-/// preset pins it, so the client does not run it on.
+/// preset pins it, so the client does not run it on. <paramref name="Outpost"/> is whether the world has the outpost and
+/// its zones, and <paramref name="BuoyLine"/> whether the line of buoys stands across the valley.
 /// </summary>
 [MessagePackObject]
 public sealed record Welcome(
@@ -99,7 +125,9 @@ public sealed record Welcome(
     [property: Key(6)] bool DayFixed = false,
     [property: Key(7)] byte Weather = 0,
     [property: Key(8)] bool WorkSites = false,
-    [property: Key(9)] bool Silo = false) : IMessage;
+    [property: Key(9)] bool Silo = false,
+    [property: Key(10)] bool Outpost = false,
+    [property: Key(11)] bool BuoyLine = false) : IMessage;
 
 /// <summary>
 /// One other player's state in a <see cref="WorldState"/>: <paramref name="NoticesYou"/> is how this other takes in
@@ -129,6 +157,17 @@ public sealed record Welcome(
 /// last verdict, so the receiving cell can work out its signature and whether its own players perceive it.
 /// <paramref name="LoadKg"/> (Key 17, for the servers only, 0 to a client and from a server from before the load) is the
 /// whole kilograms this other carries, 0 to 255, so the receiving cell works out its sound and vibration with the load.
+/// <paramref name="HeardBy"/> (Key 18, likewise for the servers only) is the first buoy that notices this other now, 0 for
+/// none, so the receiving cell can tell its own players near that buoy that it calls (<see cref="BuoyCalls"/>).
+/// </para>
+/// <para>
+/// Keys 19 to 22 are what eyes at the receiver's place see this other do, and 0 to a client that does not see it, as when
+/// it is only heard: <paramref name="WorkStep"/> is the step of the silo it is at, 1 to 4, and 0 for none, also for one who
+/// stands by; <paramref name="WorkGoes"/> whether that step's work goes on now (a lone hand at the lift is at the step, and
+/// it does not); <paramref name="WorkJob"/> the job the step is of (a <c>Gametest.Logic.Work.JobKind</c> as a byte: 0 the
+/// breaching, 1 the lock's repair); and <paramref name="Hands"/> what it has in the hands (a
+/// <c>Gametest.Logic.Things.HandsHold</c> as a byte: 0 not told, 1 nothing, 2 the carbine, 3 the cutting torch, 4 the
+/// breaching tool, 5 a load, 6 the distress signal, of one who lies there and has called for help). Between the servers all four are always told.
 /// </para>
 /// </summary>
 [MessagePackObject]
@@ -150,7 +189,12 @@ public sealed record Other(
     [property: Key(14)] int ShotDamage = 0,
     [property: Key(15)] byte Pace = 0,
     [property: Key(16)] byte Ground = 0,
-    [property: Key(17)] byte LoadKg = 0);
+    [property: Key(17)] byte LoadKg = 0,
+    [property: Key(18)] byte HeardBy = 0,
+    [property: Key(19)] byte WorkStep = 0,
+    [property: Key(20)] bool WorkGoes = false,
+    [property: Key(21)] byte WorkJob = 0,
+    [property: Key(22)] byte Hands = 0);
 
 /// <summary>
 /// Server to client, unreliable: where the other players are, and <paramref name="You"/>, the receiver's own
@@ -171,7 +215,8 @@ public sealed record WorldState(
 /// <c>Gametest.Logic.BodyState</c> as a byte: 0 healthy, 1 damaged, 2 downed), and the damage of the hits that
 /// landed on the receiver in this turn, 0 for none. The sensor notices say what each buoy noticed of the receiver, and
 /// the signature is the receiver's own pace, ground and channel strengths behind them. A lost world state only loses
-/// the flash: the next one has the suit.
+/// the flash: the next one has the suit. <paramref name="Zone"/> is the zone the receiver stands in, a
+/// <c>Gametest.Logic.Outposts.Zone</c> as a byte, every turn; null in a world without zones.
 /// </summary>
 [MessagePackObject]
 public sealed record You(
@@ -179,7 +224,8 @@ public sealed record You(
     [property: Key(1)] byte Body,
     [property: Key(2)] byte HitDamage,
     [property: Key(3)] SensorNotice[]? Sensors = null,
-    [property: Key(4)] OwnSignature? Signature = null);
+    [property: Key(4)] OwnSignature? Signature = null,
+    [property: Key(5)] byte? Zone = null);
 
 /// <summary>
 /// What one sensor of the world noticed of the receiver at its last verdict: the sensor's id, and the channels it
@@ -226,7 +272,7 @@ public sealed record Positions(
 
 /// <summary>
 /// Server to client, reliable, when one of them changes: the parts of an <see cref="Other"/> that change rarely, with
-/// the same meaning as there.
+/// the same meaning as there; what the other does and holds is 0 from a server from before it.
 /// </summary>
 [MessagePackObject]
 public sealed record Rarely(
@@ -234,7 +280,11 @@ public sealed record Rarely(
     [property: Key(1)] byte Place,
     [property: Key(2)] byte NoticesYou,
     [property: Key(3)] byte Suit,
-    [property: Key(4)] byte Body) : IMessage;
+    [property: Key(4)] byte Body,
+    [property: Key(5)] byte WorkStep = 0,
+    [property: Key(6)] bool WorkGoes = false,
+    [property: Key(7)] byte WorkJob = 0,
+    [property: Key(8)] byte Hands = 0) : IMessage;
 
 /// <summary>
 /// Server to client, reliable, when one of them changes: the receiver's lock and mark on an other, and that other's
@@ -265,6 +315,14 @@ public sealed record OutOfRange(
 public sealed record PutBack(
     [property: Key(0)] uint Turn,
     [property: Key(1)] State State) : IMessage;
+
+/// <summary>
+/// Gateway to client, reliable, before the <see cref="Welcome"/>: the player was here a moment ago, and is let in again in
+/// <paramref name="Ms"/> milliseconds, when every server has heard that it left.
+/// </summary>
+[MessagePackObject]
+public sealed record LetInSoon(
+    [property: Key(0)] int Ms) : IMessage;
 
 /// <summary>Server to client, reliable: a player is gone.</summary>
 [MessagePackObject]
@@ -372,6 +430,25 @@ public sealed record CoarseMarks(
     [property: Key(1)] CoarseMark[] Marks) : IMessage;
 
 /// <summary>
+/// One sound in a <see cref="Heard"/>: what makes it (a <c>Gametest.Logic.LoudKind</c> as a byte), the bearing to it rounded to
+/// 10 degrees, and how far it is, rounded to 250 m and never less.
+/// </summary>
+[MessagePackObject]
+public readonly record struct HeardSound(
+    [property: Key(0)] byte Kind,
+    [property: Key(1)] short BearingCentiDegrees,
+    [property: Key(2)] ushort DistanceMetres);
+
+/// <summary>
+/// Server to client, reliable: what the receiver hears of others in <paramref name="Turn"/>. A shot is told once; an alarm
+/// every two seconds while it sounds. Only what reaches the receiver's ears is told, and no more than they give: not where it is, nor who.
+/// </summary>
+[MessagePackObject]
+public sealed record Heard(
+    [property: Key(0)] uint Turn,
+    [property: Key(1)] HeardSound[] Sounds) : IMessage;
+
+/// <summary>
 /// A crate's recipe on the wire: the six recipe numbers, millimetres and density as <see cref="short"/>. The receiver
 /// works out the measures with the same generator (<c>Gametest.Logic.Things.CrateMeasures.Of</c>).
 /// </summary>
@@ -472,7 +549,7 @@ public sealed record PlaceThing(
 /// from an older sender: the first <paramref name="StepsDone"/> steps); <paramref name="OthersOn"/> the steps another
 /// hand keeps, a bit per step, 0 from an older sender; <paramref name="DisturbanceElsewhere"/> whether a disturbance
 /// counts on a step other than the player's, false from an older sender.
-/// <paramref name="Carried"/> the ore the player holds: 0 until the vessel is aboard (or when the hands took nothing),
+/// <paramref name="Carried"/> the ore the player holds: 0 until the ore tank is aboard (or when the hands took nothing),
 /// the player's share once taken, null from an older sender or a cell that does not take ore;
 /// <paramref name="OneAnchor"/> whether the lift lies on one anchor point, false from an older sender.
 /// <paramref name="Job"/> a <c>Gametest.Logic.Work.JobKind</c> as a byte, 0 (breaching) from an older sender; with 1
@@ -552,9 +629,12 @@ public enum JobPause : byte
 
     /// <summary>The player keeps a step that needs two hands, and no second hand works it with the player.</summary>
     SecondHand = 5,
+
+    /// <summary>What is left is a step another player has begun, and the key has been held since before the player's own last step ended: it takes that step over only when let go and pressed again.</summary>
+    PressAgain = 6,
 }
 
-/// <summary>Why the server refused a <see cref="PickUp"/>, <see cref="PutDown"/>, <see cref="GiveThing"/>, <see cref="PlaceThing"/> or <see cref="UseAbility"/>, as a byte in <see cref="BackpackNow"/>.</summary>
+/// <summary>Why the server refused a <see cref="PickUp"/>, <see cref="PutDown"/>, <see cref="GiveThing"/>, <see cref="PlaceThing"/>, <see cref="UseAbility"/>, <see cref="MoveLocker"/> or <see cref="AtBank"/>, as a byte in <see cref="BackpackNow"/>.</summary>
 public enum ThingRefusal : byte
 {
     /// <summary>Nothing was refused.</summary>
@@ -595,6 +675,18 @@ public enum ThingRefusal : byte
 
     /// <summary>The tool has no ability in that slot (not 1 or 2).</summary>
     NoSuchAbility = 12,
+
+    /// <summary>The player carries as many things as go along from the locker already.</summary>
+    EnoughAlong = 13,
+
+    /// <summary>No full pack or cassette is carried: the bank takes no other.</summary>
+    NothingSealed = 14,
+
+    /// <summary>The account has fewer cells than were asked for.</summary>
+    TooFewCells = 15,
+
+    /// <summary>The vault has no such casing left.</summary>
+    NoCasing = 16,
 }
 
 /// <summary>
@@ -606,7 +698,9 @@ public enum ThingRefusal : byte
 /// draws from now, 0 when the lamp is off or out. <paramref name="Places"/> is the place of each entry of
 /// <paramref name="Carried"/>, in the same order (0 is the backpack; null or short reads 0). A move under way is
 /// <paramref name="MovingThingId"/> going to <paramref name="MovingTo"/> with <paramref name="MovingTurnsLeft"/> server
-/// turns to go; all 0 when none.
+/// turns to go; all 0 when none. <paramref name="Ore"/> is the ore the receiver carries, which weighs
+/// (<c>Gametest.Logic.Outposts.Ore</c>), and <paramref name="CellsWh"/> its cells in Wh, which do not: both as the ledger
+/// has them, 0 from an older sender. Sent when either changes.
 /// </summary>
 [MessagePackObject]
 public sealed record BackpackNow(
@@ -617,4 +711,6 @@ public sealed record BackpackNow(
     [property: Key(4)] byte[]? Places = null,
     [property: Key(5)] int MovingThingId = 0,
     [property: Key(6)] byte MovingTo = 0,
-    [property: Key(7)] int MovingTurnsLeft = 0) : IMessage;
+    [property: Key(7)] int MovingTurnsLeft = 0,
+    [property: Key(8)] int Ore = 0,
+    [property: Key(9)] long CellsWh = 0) : IMessage;

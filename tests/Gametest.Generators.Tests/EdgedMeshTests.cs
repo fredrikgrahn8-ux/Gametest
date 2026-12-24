@@ -248,7 +248,15 @@ public class EdgedMeshTests
     [Fact]
     public void TheEdgesOfOneCarbineAreTheSameToTheBit()
     {
-        var parts = CarbineTarget.Build(CarbineFormTests.Recipe(6)).Select(p => EdgedMesh.Of(p.Mesh, Crease)).ToArray();
+        // In the order that the bodies had when it was worked out: the grip and the magazine have since become parts, which come after the frame's own.
+        string[] order =
+        [
+            "spine", "upper receiver", "seam", "lower receiver", "magazine well", "pins", "rail", "bolt", "charging handle", "fire selector", "magazine catch", "stock band", "handguard band",
+            "barrel", "grip", "trigger", "trigger guard", "magazine", "base plate",
+        ];
+        var bodies = CarbineTarget.Build(CarbineFormTests.Recipe(6));
+        Assert.All(order, name => Assert.Contains(bodies, b => b.Name == name));
+        var parts = bodies.OrderBy(b => Array.IndexOf(order, b.Name) is var place && place < 0 ? order.Length : place).Select(p => EdgedMesh.Of(p.Mesh, Crease)).ToArray();
         var known = parts.SelectMany(p => p.FacesBeyond.Chunk(12).Select(t => t.Take(4).Count(f => MathF.Abs(f) > 0.5f))).CountBy(n => n).OrderBy(n => n.Key);
         Assert.Equal("0:754 2:276 3:625 4:2153", string.Join(" ", known.Select(n => $"{n.Key}:{n.Value}")));
         static float Snapped(float value) => MathF.Abs(value) < 1e-9f ? 0f : value;

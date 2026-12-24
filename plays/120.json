@@ -1,0 +1,364 @@
+{
+  "title": { "sv": "Grupp 6: silon för två, och låset som ska lagas", "en": "Group 6: the silo for two, and its lock mended" },
+  "intro": "Två händer på samma silo: stegen delas, lyftet kräver båda, och låset kan gå sönder och lagas. Det är 19 meningar i fem starter och en sak att läsa, ungefär en halvtimme. En person räcker.",
+  "unlocks": "Därefter kan grupp 7 spelas: samma silo när en server faller.",
+  "english": "*This pull request is played for the whole of group 6: #114, #115, #116, #117 and #$PR* (the owner's yes of 22 December 2026 to go on in groups). Its build holds all five. When every sentence holds, only this one is approved and merged; the other four come with it. One person plays both windows.",
+  "played": { "date": "2026-12-23", "says": "alla 19 meningar håller. Första försöket föll på mening 1, och felet lagades samma dag." },
+  "system": "Windows",
+  "machine": "Windows (Ryzen 5 5600G)",
+  "who": "group 6 (#114 to #117, #$PR)",
+  "sentenceFiles": [ "sentences/silo-together.feature", "sentences/silo-work.feature", "sentences/silo-choices.feature" ],
+  "feel": "the lift needs two / the ore split in two / the repair fast 75 s, safe 180 s, its maximum 20 to 50 lower",
+  "untried": [
+    { "id": "hand-over", "what": { "sv": "att lämna ett fönster med [F] nere, så att det arbetar vidare medan du är i det andra", "en": "leaving a window with [F] down, so that it works on while you are in the other" } }
+  ],
+  "holdsOn": [ { "key": "F", "rule": "src/Gametest.Rules/WorkHold.cs" } ],
+  "before": {
+    "minutes": 2,
+    "note": "I alla starter heter det första fönstret @Vänster och det andra @Höger. Ett fönster du lämnar med [F] nere fortsätter att arbeta och säger det i orange. Ett fönster du lämnar med [F] uppe gör ingenting. Nedräkningarna är orange rader nere till höger, och du har 10 sekunder på dig.",
+    "steps": [
+      { "in": "powershell", "do": "öppna ett *nytt* fönster på Windows." },
+      { "in": "powershell", "do": "kör raden.", "run": "$env:GAMETEST_SERVER", "until": "Svaret ska börja med {fredrik@}. Är det tomt: säg till mig i chatten innan du går vidare." },
+      { "in": "server", "do": "öppna ett andra fönster där du är inloggad på Linuxdatorn. Det kallas servern här nedanför, och behövs i start 2." }
+    ]
+  },
+  "ifStuck": "Hamnar du fel: stäng båda fönstren som i startens sista steg och kör samma start från början. Det du redan har svarat står kvar. Händer det två gånger på samma ställe: välj *Håller inte*, skriv vad du såg, och ta nästa start.",
+  "starts": [
+    {
+      "title": { "sv": "tillsammans och försiktigt", "en": "together and safely (from #114 and #116)" },
+      "minutes": 7,
+      "preset": "silo-two",
+      "tried": [ { "system": "Linux", "date": "2026-12-22", "by": "AI" } ],
+      "overview": [
+        { "what": "Höljet, 120 s", "first": "arbetar", "second": "försöker och får vänta", "you": "[2] i @Vänster vid 30 s" },
+        { "what": "Låset, 90 s", "first": "arbetar", "second": "börjar på tanken", "you": "[2] i @Höger när @Vänster visar 45 s" },
+        { "what": "Tanken, 90 s", "first": "försöker och får vänta", "second": "arbetar", "you": "inget" },
+        { "what": "Lyftet, 60 s", "first": "håller [F]", "second": "håller [F]", "you": "inget" }
+      ],
+      "steps": [
+        { "use": "way-in" },
+        { "in": "first", "do": "titta på en klocka och kom ihåg tiden: du behöver den sist. Håll [F]. Vänta 3 sekunder, och släpp inte.", "holds": ["F"], "shows": [1, 6] },
+        { "use": "hand-over-to-right" },
+        { "in": "second", "do": "håll [F] och läs båda fönstren i högst tio sekunder. Släpp [F].", "up": ["F"], "until": "Svara på mening 1 om en stund: @Vänster behöver dig snart.", "shows": [1] },
+        { "in": "second", "do": "tryck [F1]. Nu styr du @Vänster.", "to": "first" },
+        {
+          "in": "first", "do": "håll [F].", "holds": ["F"],
+          "ready": {
+            "in": 10, "at": "när det visar 30 av 120 s", "sees": "answer: Cool the Cut", "press": "2",
+            "missed": "steget börjar om. Håll kvar [F] och svara när raden kommer igen."
+          },
+          "until": "Håll kvar [F] tills det står {working: bypass the lock}. Det tar en och en halv minut, så svara på mening 1 under tiden."
+        },
+        { "ask": 1 },
+        { "use": "hand-over-to-right" },
+        { "in": "second", "do": "vänta med [F] uppe tills @Vänster visar 25 av 90 s.", "up": ["F"] },
+        {
+          "in": "second", "do": "håll [F] och håll kvar. Läs båda fönstren.", "holds": ["F"], "shows": [2, 3],
+          "ready": {
+            "in": 20, "at": "när @Vänster visar 45 av 90 s", "sees": "answer: Freeze the Counter", "press": "2",
+            "missed": "ett larm ljuder i ungefär en minut. Då håller inte mening 3, men arbetet går vidare: fortsätt."
+          },
+          "until": "När du har tryckt har du ungefär 40 sekunder till nästa steg, med [F] nere. Hinner du inte svara på mening 2 och 3 nu: de väntar."
+        },
+        { "ask": 2 },
+        { "ask": 3 },
+        {
+          "in": "second", "do": "läs först nästa två steg: de ska göras inom 25 sekunder. Håll kvar [F] tills steg 2 är {done} och den orange raden i @Vänster är borta.", "holds": ["F"]
+        },
+        { "use": "hand-over-to-left" },
+        {
+          "in": "first", "do": "håll [F] direkt och håll kvar. Läs raden i @Vänster.", "holds": ["F"], "shows": [4],
+          "until": "Fortsätt hålla: lyftet börjar av sig självt i båda fönstren och tar 60 s. Svara på mening 4 under tiden."
+        },
+        { "ask": 4 },
+        { "in": "first", "do": "håll kvar [F] tills det står {the vessel is aboard} i båda. Släpp [F] och titta på klockan.", "up": ["F"], "shows": [5, 6] },
+        { "ask": 5 },
+        { "ask": 6 },
+        { "use": "close" }
+      ]
+    },
+    {
+      "title": { "sv": "tillsammans och snabbt", "en": "together and fast (from #115 and #116)" },
+      "minutes": 4,
+      "preset": "silo-two",
+      "tried": [ { "system": "Linux", "date": "2026-12-22", "by": "AI" } ],
+      "overview": [
+        { "what": "Höljet, 40 s", "first": "arbetar", "second": "väntar", "you": "[2] i @Vänster vid 10 s" },
+        { "what": "Låset, 30 s", "first": "arbetar", "second": "börjar på tanken", "you": "[2] i @Höger när @Vänster visar 15 s" },
+        { "what": "Tanken, 30 s", "first": "inget", "second": "arbetar", "you": "inget" },
+        { "what": "Lyftet, 20 s", "first": "håller [F], släpper en gång", "second": "håller [F]", "you": "inget" },
+        { "what": "Bokföringen", "first": "inget", "second": "inget", "you": "raden på servern" }
+      ],
+      "steps": [
+        { "use": "way-in-fast" },
+        { "use": "fast-first-three" },
+        { "in": "second", "do": "håll kvar [F] och läs båda panelerna.", "holds": ["F"], "shows": [7, 8] },
+        { "ask": 7 },
+        { "ask": 8 },
+        { "use": "hand-over-to-left" },
+        { "in": "first", "do": "håll [F] till ungefär 5 av 20 s och släpp. Läs båda fönstren.", "up": ["F"], "shows": [9] },
+        { "in": "first", "do": "håll [F] igen.", "up": ["F"], "until": "Vid 20 s står det {the vessel is aboard}. Släpp [F] och läs båda panelerna.", "shows": [9, 10] },
+        { "ask": 9 },
+        { "ask": 10 },
+        { "in": "server", "do": "kör raden medan spelfönstren fortfarande är öppna.", "run": "docker logs $(docker ps -qf name=cellserver-1) 2>&1 | grep -E \"ore:\"", "shows": [11] },
+        { "ask": 11 },
+        { "use": "close" }
+      ]
+    },
+    {
+      "title": { "sv": "ensam vid lyftet", "en": "alone at the lift (from #115)" },
+      "minutes": 3,
+      "preset": "silo-safe",
+      "tried": [ { "system": "Linux", "date": "2026-12-22", "by": "AI" } ],
+      "overview": [
+        { "what": "Höljet, 40 s", "first": "arbetar", "second": "inget", "you": "[2] i @Vänster vid 10 s" },
+        { "what": "Verktyget byts", "first": "byter", "second": "inget", "you": "[H] i @Vänster" },
+        { "what": "Låset, 30 s", "first": "arbetar", "second": "inget", "you": "[2] i @Vänster vid 15 s" },
+        { "what": "Tanken, 30 s", "first": "arbetar", "second": "inget", "you": "inget" },
+        { "what": "Lyftet", "first": "väntar på en hand till", "second": "inget", "you": "[K] i @Vänster" }
+      ],
+      "steps": [
+        { "use": "menu" },
+        {
+          "in": "both", "to": "first",
+          "do": "titta överst till vänster i dem. Det fönster som *saknar* raden {A click or F1 in the other window…} tar emot tangenterna. Är det @Höger: tryck [F1]. Nu styr du @Vänster, och bara det används i den här starten."
+        },
+        { "in": "first", "do": "tryck [E], vänta en sekund och tryck [E] igen: båda verktygen ska med." },
+        { "in": "first", "do": "tryck [H].", "until": "Vänta tills det står {tool cutting torch} nere till vänster." },
+        { "in": "first", "do": "tryck [Q] två gånger, tills raden som börjar med {fast} slutar med {chosen}." },
+        {
+          "in": "first", "do": "håll [F] och håll kvar.", "up": ["F"],
+          "ready": {
+            "in": 10, "at": "när det visar 10 av 40 s", "sees": "answer: Cool the Cut", "press": "2",
+            "missed": "steget börjar om. Håll kvar [F] och svara när raden kommer igen."
+          },
+          "until": "När det står {bypass the lock}: släpp [F]."
+        },
+        { "in": "first", "do": "tryck [H].", "until": "Vänta ungefär 4 s, tills det står {tool breaching tool}." },
+        {
+          "in": "first", "do": "håll [F] och håll kvar.", "up": ["F"], "shows": [12],
+          "ready": {
+            "in": 15, "at": "när det visar 15 av 30 s", "sees": "answer: Freeze the Counter", "press": "2",
+            "missed": "ett larm ljuder i ungefär en minut. Vänta ut det innan du trycker [K] i nästa steg."
+          },
+          "until": "När det står {a second hand is needed to lift aboard}: släpp [F]."
+        },
+        { "in": "first", "do": "tryck [K] och läs raden.", "until": "Står det {a clock is running} har larmet gått: vänta en minut och tryck [K] igen.", "shows": [12] },
+        { "ask": 12 },
+        { "use": "close" }
+      ]
+    },
+    {
+      "title": { "sv": "låset går sönder och lagas försiktigt", "en": "the lock broken and mended safely (from #117)" },
+      "minutes": 7,
+      "preset": "silo-repair",
+      "tried": [ { "system": "Linux", "date": "2026-12-22", "by": "AI" } ],
+      "overview": [
+        { "what": "Höljet, 40 s", "first": "arbetar", "second": "väntar", "you": "[2] i @Vänster vid 10 s" },
+        { "what": "Låset, 30 s", "first": "arbetar", "second": "börjar på tanken", "you": "[2] i @Höger när @Vänster visar 15 s" },
+        { "what": "Tanken och lyftet, 50 s", "first": "håller [F] i lyftet", "second": "arbetar", "you": "inget" },
+        { "what": "Lagningen, 3 min", "first": "inget", "second": "arbetar", "you": "[2] i @Höger, 20 s in i sista steget" }
+      ],
+      "steps": [
+        { "use": "way-in-fast" },
+        { "in": "first", "do": "läs vad steg 2 på panelen säger om låset.", "shows": [13] },
+        { "use": "fast-first-three" },
+        { "use": "hand-over-to-left" },
+        {
+          "in": "first", "do": "håll [F] i 20 s. Släpp *direkt* när det står {open the cover}. Läs panelen.", "up": ["F"], "shows": [13],
+          "looksWrong": "namnet över huvudet kan skymma de första orden på panelen."
+        },
+        { "ask": 13 },
+        { "in": "first", "do": "se efter att ingen orange rad syns i något fönster. Tryck [F1] med [F] uppe. Nu styr du @Höger.", "up": ["F"], "to": "second" },
+        { "in": "second", "do": "tryck [Q] *en* gång, så att raden som börjar med {safe} slutar med {chosen}." },
+        { "in": "second", "do": "håll [F] till ungefär 20 av 50 s och släpp. Läs raden.", "up": ["F"], "shows": [14] },
+        {
+          "in": "second", "do": "håll [F] igen och håll kvar genom hela {open the cover} och {mend the springs}. Svara på mening 14 under tiden.", "holds": ["F"], "shows": [14],
+          "until": "Läs nästa steg redan nu. Det börjar när det står {set and test it}, om ungefär två minuter."
+        },
+        { "ask": 14 },
+        {
+          "in": "second", "do": "håll kvar [F] och titta bara på @Höger när det står {set and test it}.", "up": ["F"], "shows": [15, 16],
+          "ready": {
+            "in": 20, "at": "när @Höger visar 20 av 40 s", "sees": "answer: Freeze the Counter", "press": "2",
+            "missed": "ett larm ljuder i ungefär en minut. Då håller inte mening 15, men lagningen går vidare: fortsätt."
+          },
+          "until": "Håll kvar [F] tills det står {the lock is mended}. Släpp [F] och läs raden.",
+          "looksWrong": "sekunderna i @Vänster är andra än i @Höger. Det felet är känt."
+        },
+        { "ask": 15 },
+        { "ask": 16 },
+        { "use": "close" }
+      ]
+    },
+    {
+      "title": { "sv": "låset lagas snabbt, av en annan hand", "en": "the same preset again, mended fast (from #117)" },
+      "minutes": 4,
+      "preset": "silo-repair",
+      "tried": [ { "system": "Linux", "date": "2026-12-22", "by": "AI" } ],
+      "overview": [
+        { "what": "Höljet, 40 s", "first": "arbetar", "second": "väntar", "you": "[2] i @Vänster vid 10 s" },
+        { "what": "Låset, 30 s", "first": "arbetar", "second": "börjar på tanken", "you": "[2] i @Höger när @Vänster visar 15 s" },
+        { "what": "Tanken och lyftet, 50 s", "first": "håller [F] i lyftet", "second": "arbetar", "you": "inget" },
+        { "what": "Lagningen, 75 s", "first": "börjar, och släpper halvvägs", "second": "tar över", "you": "[2] i @Höger, 12 s in i sista steget" }
+      ],
+      "steps": [
+        { "use": "way-in-fast" },
+        { "use": "fast-first-three" },
+        { "use": "hand-over-to-left" },
+        {
+          "in": "first", "do": "håll [F] och håll kvar, också efter lyftet.", "holds": ["F"],
+          "until": "Arbetet fortsätter av sig självt med {open the cover} (20 s) och sedan {mend the springs}."
+        },
+        { "in": "first", "do": "släpp [F] vid ungefär 15 av 30 s i {mend the springs}. Tryck sedan [F1]. Nu styr du @Höger.", "up": ["F"], "to": "second", "shows": [17] },
+        { "in": "second", "do": "håll [F] och håll kvar. Läs vilken sekund steget börjar på.", "holds": ["F"], "shows": [17] },
+        {
+          "in": "second", "do": "håll kvar [F] och läs @Höger.", "up": ["F"], "shows": [18],
+          "ready": {
+            "in": 40, "at": "när {set and test it} visar 12 av 25 s", "sees": "answer: Freeze the Counter", "press": "2",
+            "missed": "ett larm ljuder i ungefär en minut. Lagningen går vidare: fortsätt."
+          },
+          "until": "Håll kvar [F] tills det står {the lock is mended}. Släpp [F] och läs raden."
+        },
+        { "ask": 17 },
+        { "ask": 18 },
+        { "use": "close" }
+      ]
+    },
+    {
+      "title": { "sv": "läs, utan att spela", "en": "read, not played" },
+      "minutes": 1,
+      "steps": [
+        {
+          "in": "github", "shows": [19],
+          "do": "öppna [Checks i #$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR/checks), sedan {ci} och {botcheck}. Fäll ut steget {Thirty bots walk while cellserver-1 is frozen and replaced} och läs slutet."
+        },
+        { "ask": 19 }
+      ]
+    }
+  ],
+  "sentences": [
+    {
+      "title": { "sv": "Ett steg har en hand", "en": "One step has one hand." },
+      "given": { "sv": "båda fönstren med sina verktyg i handen och {safe} valt, och @Vänster i arbete på höljet: håll [F], tryck [F1], släpp", "en": "both windows with their tools in hand and {safe} chosen, and the first working the casing: hold [F], tap [F1], let go" },
+      "when": { "sv": "jag håller [F] i @Höger", "en": "I hold [F] in the second window" },
+      "then": { "sv": "i @Höger står {another hand is on the silo: the work waits}, och steg 1 är märkt {another hand}, medan @Vänster arbetar med {break the casing}", "en": "it says {another hand is on the silo: the work waits} there, and step 1 is marked {another hand}, while the first works {break the casing}" }
+    },
+    {
+      "title": { "sv": "Efter höljet: två steg samtidigt", "en": "After the casing, two steps at once." },
+      "given": { "sv": "höljet är klart, och @Vänster har gått vidare till {bypass the lock} med [F] nere", "en": "the casing done, and the first gone on to {bypass the lock} with [F] held" },
+      "when": { "sv": "jag trycker [F1], släpper, väntar tills låset har kommit till ungefär 25 s, och håller [F] i @Höger", "en": "I tap [F1], let go, wait until the lock has come to about 25 s, and hold [F] in the second" },
+      "then": { "sv": "@Höger arbetar med {release the vessel}, och båda räknar samtidigt. Varje panel märker sitt eget steg {working} och det andra steget {another hand}, och den orange raden står i @Vänster", "en": "the second works {release the vessel}, and both count at once; each panel marks its own step {working} and the other's {another hand}, and the orange line stands in the first" }
+    },
+    {
+      "title": { "sv": "Min vän svarar på mitt lås", "en": "My friend answers my lock." },
+      "given": { "sv": "mening 2 håller, med [F] nere i @Höger", "en": "sentence 2 holds, with [F] held in the second" },
+      "when": { "sv": "låset räknar vid 45 s och jag trycker [2] i @Höger", "en": "the lock counts at 45 s, and I press [2] in the second" },
+      "then": { "sv": "nedräkningen är besvarad, tanken fortsätter, och inget larm ljuder", "en": "the countdown is answered, the vessel goes on, and no alarm sounds" }
+    },
+    {
+      "title": { "sv": "Lyftet väntar på båda stegen", "en": "The lift waits for both steps." },
+      "given": { "sv": "låset är klart men inte tanken: ungefär 25 s är kvar, och @Vänster har släppt av sig självt", "en": "the lock done and the vessel not: about 25 s are left, and the first window has let go by itself" },
+      "when": { "sv": "jag trycker [F1] med [F] nere, släpper, och håller [F] i @Vänster", "en": "I tap [F1] with [F] held, let go, and hold [F] in the first" },
+      "then": { "sv": "@Vänster säger {another hand is on the silo: the work waits}", "en": "the first says {another hand is on the silo: the work waits}" }
+    },
+    {
+      "title": { "sv": "Försiktigt lyft ligger den på två fästen", "en": "Lifted safely, it lies on two anchor points." },
+      "given": { "sv": "mening 4 håller, och [F] är fortfarande nere i @Vänster", "en": "sentence 4 holds, and [F] still held in the first" },
+      "when": { "sv": "tanken är klar", "en": "the vessel is done" },
+      "then": { "sv": "lyftet börjar i båda, och vid slutet säger båda {the vessel is aboard: you hold 500 ore, on two anchor points}", "en": "the lift begins in both, and at its end both say {the vessel is aboard: you hold 500 ore, on two anchor points}" }
+    },
+    {
+      "title": { "sv": "Två går fortare, men inte genast", "en": "Two are quicker, not instant." },
+      "given": { "sv": "mening 5 håller, och jag vet vad klockan var när jag först höll [F]", "en": "sentence 5 holds, and the time on a clock when I first held [F]" },
+      "when": { "sv": "det står {the vessel is aboard}", "en": "it says {the vessel is aboard}" },
+      "then": { "sv": "ungefär fem minuter har gått sedan jag började, mot sex för en ensam (panelens {360 s in all})", "en": "about five minutes have gone, against six for one (the panel's {360 s in all})" }
+    },
+    {
+      "title": { "sv": "Ensam får lyftet vänta", "en": "Alone, the lift waits." },
+      "given": { "sv": "de tre första stegen är klara, och bara @Höger håller [F]", "en": "the first three steps done, and only the second window holding [F]" },
+      "when": { "sv": "jag läser raden i @Höger", "en": "I read its work line" },
+      "then": { "sv": "i @Höger står {a second hand is needed to lift aboard: the work waits}, och det står kvar: inget går vidare, och inga sekunder visas medan det väntar", "en": "it says {a second hand is needed to lift aboard: the work waits}, and stays so: nothing goes on, and no seconds are shown while it waits" }
+    },
+    {
+      "title": { "sv": "Det snabba lyftets pris sägs i förväg", "en": "The fast lift's price is told first." },
+      "given": { "sv": "mening 7 håller", "en": "sentence 7 holds" },
+      "when": { "sv": "jag läser panelen", "en": "I read the panel" },
+      "then": { "sv": "på panelen säger steg 4 {one anchor point}, och raden som börjar med {fast} säger {loses no ore, one anchor point} och slutar med {chosen}", "en": "step 4 says {one anchor point}, and the way {fast} says {loses no ore, one anchor point} and {chosen}" }
+    },
+    {
+      "title": { "sv": "Båda lyfter, och släpper en så stannar båda", "en": "Both lift, and one letting go stops both." },
+      "given": { "sv": "@Höger håller [F]", "en": "the second holding [F]" },
+      "when": { "sv": "jag trycker [F1], släpper, och håller [F] i @Vänster, släpper en stund innan 15 s, och håller igen", "en": "I tap [F1], let go, and hold [F] in the first, let go for a moment before 15 s, and hold again" },
+      "then": { "sv": "båda sa {working: lift aboard, fast}. När jag hade släppt sa @Vänster {let go: lift aboard, fast, stays at … of 20 s} och @Höger {a second hand is needed to lift aboard: the work waits}. Sedan gick båda vidare därifrån", "en": "both said {working: lift aboard, fast}; while it was let go the first said {let go: lift aboard, fast, stays at … of 20 s} and the second {a second hand is needed to lift aboard: the work waits}; and both went on from there" }
+    },
+    {
+      "title": { "sv": "De två som lyfter delar på malmen", "en": "The two that lift share the ore." },
+      "given": { "sv": "mening 9 håller", "en": "sentence 9 holds" },
+      "when": { "sv": "lyftet är klart", "en": "the lift is done" },
+      "then": { "sv": "båda säger {the vessel is aboard: you hold 450 ore, on one anchor point}, och panelen säger {ore in the silo: 0 of 1000}", "en": "both say {the vessel is aboard: you hold 450 ore, on one anchor point}, and the panel says {ore in the silo: 0 of 1000}" }
+    },
+    {
+      "title": { "sv": "Det är bokfört för var och en", "en": "It is booked for each of them." },
+      "given": { "sv": "mening 10 håller", "en": "sentence 10 holds" },
+      "when": { "sv": "jag kör `docker logs $(docker ps -qf name=cellserver-1) 2>&1 | grep -E \"ore:\"` på *servern*", "en": "I run on the *server* `docker logs $(docker ps -qf name=cellserver-1) 2>&1 | grep -E \"ore:\"`" },
+      "then": { "sv": "bland raderna på servern står {ore: 450 ore taken from the silo booked} två gånger, och {100 ore lost from the silo booked} en gång. Två rader till säger vem som tog den", "en": "{ore: 450 ore taken from the silo booked} stands there twice, and {100 ore lost from the silo booked} once; two more lines say who took it" }
+    },
+    {
+      "title": { "sv": "Den som är ensam får stanna vid lyftet", "en": "A run alone stops at the lift." },
+      "given": { "sv": "bara @Vänster används, med höljet, låset och tanken klara", "en": "the first window alone, with the casing, the lock and the vessel done" },
+      "when": { "sv": "jag släpper [F] och trycker [K]", "en": "I let go of [F] and press [K]" },
+      "then": { "sv": "i @Vänster står {not doing it all safely: a second hand is needed to lift aboard}", "en": "it says {not doing it all safely: a second hand is needed to lift aboard}" }
+    },
+    {
+      "title": { "sv": "Snabbt genom låset, och det går sönder, som det stod", "en": "Fast through the lock breaks it, and I was told." },
+      "given": { "sv": "{fast} är valt i båda fönstren", "en": "{fast} chosen in both windows" },
+      "when": { "sv": "jag läser panelen, och sedan gör låset, tanken och lyftet snabbt, och släpper [F] så snart raden byter från {lift aboard} till {open the cover}", "en": "I read the panel, and then do the lock, the vessel and the lift fast, and let go of [F] as soon as the work line changes from {lift aboard} to {open the cover}" },
+      "then": { "sv": "på panelen sa steg 2 {breaks the lock} innan jag började, och efter lyftet säger panelen {the lock: broken, 0 of at most 100} och {the lock's repair: 3 steps}", "en": "step 2 said {breaks the lock} before I began, and after the lift the panel says {the lock: broken, 0 of at most 100} and {the lock's repair: 3 steps}" }
+    },
+    {
+      "title": { "sv": "Lagningen är ett arbete i steg, som silon", "en": "The repair is work in steps, like the silo." },
+      "given": { "sv": "ingen orange rad i något fönster efter lyftet, och du styr @Höger", "en": "no orange line in either window after the lift, and the controls in the second" },
+      "when": { "sv": "jag trycker [Q] en gång där, så att {safe} är valt, håller [F], och släpper en gång mitt i ett steg", "en": "I press [Q] once there, so that {safe} is chosen, hold [F], and let go once in the middle of a step" },
+      "then": { "sv": "i @Höger stod {working: open the cover, safe}, och {let go: … stays at …} när jag hade släppt, och varje steg märks {done} när det är klart", "en": "it says {working: open the cover, safe}, and {let go: … stays at …}, and each step is marked {done} when it ends" }
+    },
+    {
+      "title": { "sv": "Låset räknar igen när det provas", "en": "The lock counts again when it is tested." },
+      "given": { "sv": "steg 3, {set and test it}, med {safe} valt", "en": "step 3, {set and test it}, with {safe} chosen" },
+      "when": { "sv": "låset räknar vid 20 s och jag trycker [2]", "en": "the lock counts at 20 s, and I press [2]" },
+      "then": { "sv": "nedräkningen är besvarad, och inget larm ljuder", "en": "it is answered, and no alarm sounds" }
+    },
+    {
+      "title": { "sv": "Det blir inte som det var", "en": "It is not what it was." },
+      "given": { "sv": "de tre stegen är gjorda med {safe} valt", "en": "the three steps done with {safe} chosen" },
+      "when": { "sv": "jag läser raden i @Höger", "en": "I read the work line" },
+      "then": { "sv": "i @Höger står {the lock is mended: 70 of at most 80, it was at most 100}", "en": "it says {the lock is mended: 70 of at most 80, it was at most 100}" }
+    },
+    {
+      "title": { "sv": "Ett halvt lagat steg görs om av en annan hand", "en": "A half repair step is done over by another hand." },
+      "given": { "sv": "låset är sönder som i start 4, {fast} är valt i båda fönstren, och @Vänster är vid ungefär 15 av 30 s i {mend the springs}", "en": "the lock broken as in start 4, {fast} chosen in both windows, and the first at about 15 of 30 s in {mend the springs}" },
+      "when": { "sv": "jag släpper [F] där, trycker [F1], och håller [F] i @Höger", "en": "I let go of [F] there, tap [F1], and hold [F] in the second" },
+      "then": { "sv": "i @Höger började steget om från 0 s", "en": "the step started again from 0 s" }
+    },
+    {
+      "title": { "sv": "Snabbt lagat är det sämre", "en": "Mended fast, it is worse." },
+      "given": { "sv": "mening 17 håller", "en": "sentence 17 holds" },
+      "when": { "sv": "@Höger gör resten snabbt och svarar på nedräkningen med [2]", "en": "the second window does the rest fast, and answers the countdown with [2]" },
+      "then": { "sv": "i @Höger står {the lock is mended: 50 of at most 50, it was at most 100}", "en": "it says {the lock is mended: 50 of at most 50, it was at most 100}" }
+    },
+    {
+      "title": { "sv": "Robotarna är som förut", "en": "The bots are as before." },
+      "given": { "sv": "den här körningen på GitHub, jobbet {botcheck}", "en": "this pull request's run on GitHub, the job {botcheck}" },
+      "when": { "sv": "jag öppnar steget {Thirty bots walk while cellserver-1 is frozen and replaced} och läser de sista raderna", "en": "I open the step {Thirty bots walk while cellserver-1 is frozen and replaced} and read its last lines" },
+      "then": { "sv": "på GitHub är näst sista raden {bot check: green}. Den sista säger hur lång tid det tog", "en": "the last line but one is {bot check: green}; the last says how long it took" }
+    }
+  ],
+  "whenAllHold": [
+    { "in": "github", "do": "godkänn [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR) och tryck {Merge pull request}. Merga bara #$PR: de andra fyra följer med." },
+    { "in": "chat", "do": "skriv *klart*." }
+  ],
+  "whenOneDoesNot": [
+    { "in": "github", "do": "klistra in svaret som det är, och merga inte." },
+    { "in": "chat", "do": "skriv *klart*. Jag läser svaret och lagar det som inte höll. Sedan spelar du om bara den starten." }
+  ]
+}

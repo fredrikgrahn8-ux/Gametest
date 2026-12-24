@@ -7,6 +7,10 @@ public static class Subjects
 {
     public const string WorldJoin = "world.join";
     public const string WorldLeft = "world.left";
+
+    /// <summary>The gateway tells the world module that a player's window was gone before the player came in: no cell server had it.</summary>
+    public const string WorldNeverIn = "world.never-in";
+
     public const string WorldAssignment = "world.assignment";
     public const string GatewayRoute = "gateway.route";
     public const string ToPlayer = "gateway.to-player";

@@ -34,6 +34,11 @@ public static class ThingPick
         return best;
     }
 
+    /// <summary>What the key for the nearest thing asks for: a backpack somebody left is emptied, anything else is picked up.</summary>
+    /// <param name="thingId">The thing, from <see cref="NearestCrate"/>; 0 lets the server choose.</param>
+    /// <returns>The message to send.</returns>
+    public static IMessage Take(int thingId) => Gametest.Logic.Outposts.Backpacks.Is(thingId) ? new EmptyBackpack(thingId) : new PickUp(thingId);
+
     /// <summary>
     /// The id of the nearest player, within reach or not (the server refuses one out of reach with its own words); 0 when
     /// there is no player at all.

@@ -8,7 +8,25 @@ namespace Gametest.Rules.BotCheck;
 /// (<c>ledgerTransfersAtLeast</c>) is optional: a file without it has no ledger floor (0). So is <c>secondsLostAtMost</c>
 /// (measurement 6): without it no time lost is red.
 /// </summary>
-public sealed record Floors(int HandOversAtLeast, int CellMovesAtLeast, int LedgerTransfersAtLeast = 0, int? SecondsLostAtMost = null);
+public sealed record Floors(int HandOversAtLeast, int CellMovesAtLeast, int LedgerTransfersAtLeast = 0, int? SecondsLostAtMost = null)
+{
+    /// <summary>No floor for any deal; one and the same, so that two floors without any are equal.</summary>
+    public static IReadOnlyDictionary<string, int> NoDeals { get; } = new Dictionary<string, int>();
+
+    /// <summary>
+    /// The fewest deals booked of each kind that a run in a town must have, by the start of their keys
+    /// (<see cref="LedgerCounts.DealPrefixes"/>); not in the file, but the bot check's <c>--deals-of-each-at-least</c>.
+    /// </summary>
+    public IReadOnlyDictionary<string, int> DealsAtLeast { get; init; } = NoDeals;
+
+    /// <summary>The fewest falls that left a backpack, and the fewest emptyings of one, that a run with bots that fall must have; the bot check's <c>--backpacks-at-least</c>.</summary>
+    public int BackpacksAtLeast { get; init; }
+
+    /// <summary>The kinds the bots in a town deal in, a sale, a cell handed in and a cell taken out, each with the same floor.</summary>
+    /// <param name="each">The fewest of each.</param>
+    public static IReadOnlyDictionary<string, int> InTown(int each) =>
+        new Dictionary<string, int>(StringComparer.Ordinal) { ["sell-"] = each, ["deposit-"] = each, ["withdraw-"] = each };
+}
 
 /// <summary>
 /// The figures of one bot-check run besides the three counts: the hand-overs the bots saw, the cell moves in the
@@ -90,7 +108,7 @@ public static class Verdict
 
     /// <summary>
     /// The lines the bot check prints: the three counts, the figures (with <c>no floors yet</c> when there are none),
-    /// the two ledger lines, the things line, the cells line, the burned line, the saved line (when the saves were read), and <c>bot check: green</c> or <c>bot check: red: </c> with the reasons, joined by semicolons.
+    /// the two ledger lines, the ore line (when any ore was booked), the things line, the cells line, the burned line, the saved line (when the saves were read), and <c>bot check: green</c> or <c>bot check: red: </c> with the reasons, joined by semicolons.
     /// </summary>
     public static IReadOnlyList<string> Lines(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger, SavedCounts? saved = null, MeasurementSix? six = null, MeasurementFive? five = null)
     {
@@ -109,11 +127,26 @@ public static class Verdict
             var sum = ledger.Sum;
             lines.Add(Invariant($"bot check: ledger: transfers {sum.Transfers}, duplicates refused {ledger.Duplicates}, refused {ledger.Refused}"));
             lines.Add(Invariant($"bot check: ledger: exists {sum.Exists} = sourced {sum.Sourced} - sunk {sum.Sunk}, ") + (sum.Holds ? "holds" : "off"));
+            if (ledger.Ore.Transfers > 0)
+            {
+                lines.Add(Invariant($"bot check: ore: exists {ledger.Ore.Exists} = sourced {ledger.Ore.Sourced} - sunk {ledger.Ore.Sunk}, ") + (ledger.Ore.Holds ? "holds" : "off"));
+            }
+
             lines.Add(Invariant($"bot check: things: crates {ledger.ThingsMade}, picked up {ledger.ThingsPickedUp}, given {ledger.ThingsGiven}, put down {ledger.ThingsPutDown}"));
             lines.Add(Invariant($"bot check: cells: things charged {ledger.ThingsCharged}, holding {ledger.ChargeWh} Wh, in things never made {ledger.ChargeInNothing}"));
             lines.Add(Invariant(
-                $"bot check: burned: {ledger.BurnedWh} Wh in {ledger.BurnLumps} lumps from {ledger.ThingsBurned} things, {ledger.ThingsRunDown} run down; charged {ledger.ChargedWh} - burned {ledger.BurnedWh} = held {ledger.HeldWh} Wh, ")
+                $"bot check: burned: {ledger.BurnedWh} Wh in {ledger.BurnLumps} lumps from {ledger.ThingsBurned} things, {ledger.ThingsRunDown} run down; charged {ledger.ChargedWh} - burned {ledger.BurnedWh} = held {ledger.HeldWh} Wh{Accounts(ledger.Flow)}, ")
                 + (ledger.BurnHolds ? "holds" : "off"));
+            if (ledger.DealsBooked + ledger.DealsRefused > 0)
+            {
+                lines.Add(Invariant($"bot check: deals: booked {ledger.DealsBooked}, refused {ledger.DealsRefused}"));
+            }
+
+            if (ledger.Backpacks != (0, 0))
+            {
+                lines.Add(Invariant($"bot check: distress: {ledger.Backpacks.Falls} backpacks left, {ledger.Backpacks.Emptyings} times emptied"));
+            }
+
             if (saved is not null)
             {
                 lines.Add(Invariant($"bot check: saved: {saved.Players} of {figures.BotsConnected} players, by {saved.Servers} cell servers"));
@@ -212,6 +245,11 @@ public static class Verdict
             reasons.Add("ledger sum off");
         }
 
+        if (!ledger.Ore.Holds)
+        {
+            reasons.Add("ore sum off");
+        }
+
         if (ledger.OneSided != 0)
         {
             reasons.Add(Invariant($"ledger one-sided transfers {ledger.OneSided}"));
@@ -235,6 +273,26 @@ public static class Verdict
         if (floors is not null && ledger.Sum.Transfers < floors.LedgerTransfersAtLeast)
         {
             reasons.Add(Invariant($"ledger transfers {ledger.Sum.Transfers}, under the floor ledgerTransfersAtLeast {floors.LedgerTransfersAtLeast}"));
+        }
+
+        foreach (var (kind, least) in floors?.DealsAtLeast ?? Floors.NoDeals)
+        {
+            var booked = ledger.DealsOfKind.GetValueOrDefault(kind);
+            if (booked < least)
+            {
+                reasons.Add(Invariant($"deals {kind.TrimEnd('-')} booked {booked}, fewer than {least}"));
+            }
+        }
+
+        if (Math.Min(ledger.Backpacks.Falls, ledger.Backpacks.Emptyings) < (floors?.BackpacksAtLeast ?? 0))
+        {
+            reasons.Add(Invariant($"backpacks left {ledger.Backpacks.Falls} and emptied {ledger.Backpacks.Emptyings}, fewer than {floors!.BackpacksAtLeast}"));
+        }
+
+        // The bots ask for nothing that the ledger should refuse, but the same booking twice, and that is a Duplicate.
+        if (ledger.DealsRefused != 0)
+        {
+            reasons.Add(Invariant($"deals refused {ledger.DealsRefused}"));
         }
 
         // The bot check sends every booking twice on purpose, so no refused duplicate means the key was never exercised.
@@ -367,4 +425,11 @@ public static class Verdict
             : throw new InvalidDataException($"The floors have no {name} that is a whole number of at least {least}.");
 
     private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
+
+    // What the accounts hold, and what was put into them, once there is any.
+    private static string Accounts(CellFlow flow) =>
+        flow is { InAccountsWh: 0, HandedInWh: 0, PutInWh: 0, AstrayWh: 0 }
+            ? string.Empty
+            : Invariant($"; put in {flow.PutInWh}, taken out {flow.TakenOutWh}, handed in {flow.HandedInWh}, on accounts {flow.InAccountsWh}")
+            + (flow.AstrayWh == 0 ? string.Empty : Invariant($", gone astray {flow.AstrayWh}"));
 }

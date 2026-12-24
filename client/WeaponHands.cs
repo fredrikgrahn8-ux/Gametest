@@ -8,7 +8,9 @@ namespace Gametest.Client;
 /// <param name="FromPointMm">From the palm's skin to the frozen point, in millimetres.</param>
 /// <param name="ArmUsed">How much of the arm's length is used; 1 is a straight arm.</param>
 /// <param name="WristDegrees">How far the hand is bent from the forearm.</param>
-internal readonly record struct HandHold(float FromPointMm, float ArmUsed, float WristDegrees);
+/// <param name="ElbowMm">Where the elbow is from the frozen point, in the carbine's own directions and in millimetres: see <see cref="Gametest.Generators.ArmJoints"/>.</param>
+/// <param name="ShoulderMm">The same of the shoulder.</param>
+internal readonly record struct HandHold(float FromPointMm, float ArmUsed, float WristDegrees, Num.Vector3 ElbowMm, Num.Vector3 ShoulderMm);
 
 /// <summary>How well both hands hold the carbine.</summary>
 /// <param name="Right">The right hand.</param>
@@ -67,6 +69,7 @@ public partial class WeaponHands : SkeletonModifier3D
     private HandShape right = null!;
     private HandShape left = null!;
     private TwoBoneIK3D arms = null!;
+    private WeaponHands fingers = null!;
     private Node3D[] targets = [];
     private Node3D[] poles = [];
     private int[] spine = [];
@@ -102,8 +105,64 @@ public partial class WeaponHands : SkeletonModifier3D
         }
     }
 
+    /// <summary>Which of the body's ways of letting the weapon down this one has.</summary>
+    internal int Way { get; set; }
+
     /// <summary>How much the figure walks, 0 to 1: its feet then point where it goes.</summary>
     internal float Walking { get; set; }
+
+    /// <summary>What a person's bearing adds to the pose: how far the back leans more, the head's turn to the left and up, and how far the shoulders are drawn up; in degrees. Nothing for today's figure.</summary>
+    internal (float Lean, float Left, float Up, float Shrug) Bearing { get; set; }
+
+    /// <summary>How far the carbine is on the way to hanging on the back, from 0 in the hands to 1. Whoever changes it lets the arms go as well, with the modifiers' own influence, and calls <see cref="Sling"/>.</summary>
+    internal float Slung { get; set; }
+
+    /// <summary>How far out from the chest's joint what is on the back reaches: the carbine hangs outside it.</summary>
+    internal float BackMetres { get; set; } = 0.105f;
+
+    /// <summary>Lets this carbine's hold on the arms, the back and the head be so strong, 0 to 1.</summary>
+    internal void HoldOn(float strength)
+    {
+        if (Math.Abs(strength - Influence) > 1e-4f)
+        {
+            Influence = arms.Influence = fingers.Influence = strength;
+        }
+    }
+
+    /// <summary>The carbine has been let go of: from where it was, to where it lies in the world, and how much of the way it has gone. Null while somebody has it.</summary>
+    internal (Transform3D From, Transform3D To, float Part)? Dropped { get; set; }
+
+    /// <summary>Where the carbine was last put, in the world.</summary>
+    internal Transform3D At => weapon.GlobalTransform;
+
+    /// <summary>What hands need to know of the carbine; null before one is taken.</summary>
+    internal HeldForm? Taken => carbine;
+
+    /// <summary>Hangs the carbine on the back, as far as <see cref="Slung"/> says, once all else has moved the bones.</summary>
+    internal void Sling(Skeleton3D skeleton)
+    {
+        if (Dropped is { } fell)
+        {
+            weapon.GlobalTransform = fell.From.InterpolateWith(fell.To, fell.Part);
+            return;
+        }
+
+        if (Slung <= 0 || carbine is null)
+        {
+            return;
+        }
+
+        // Along the back with the muzzle down to the left, the sights to the side; and on the way there it goes round the right shoulder.
+        var ahead = new Vector3(0.36f, -0.93f, 0).Normalized();
+        var hangs = new Basis(ahead, Vector3.Back.Cross(ahead), Vector3.Back);
+        var middle = hangs * new Vector3((carbine.Butt.X + carbine.Muzzle) / 2, 0.02f, 0);
+        var back = skeleton.GetBoneGlobalPose(spine[^1]) * new Transform3D(hangs, new Vector3(0, -0.02f, -BackMetres) - middle);
+        var part = Mathf.SmoothStep(0, 1, Slung);
+        var held = new Transform3D(weaponNow.Basis.Orthonormalized(), weaponNow.Origin);
+        var way = held.InterpolateWith(back, part);
+        way.Origin += Mathf.Sin(Mathf.Pi * part) * new Vector3(-0.3f, 0.12f, 0);
+        weapon.GlobalTransform = skeleton.GlobalTransform * way;
+    }
 
     /// <summary>Puts the modifiers on the body's skeleton; the carbine is a child of <paramref name="weapon"/>, which is moved.</summary>
     internal static WeaponHands AddTo(PlaceholderBody body, Node3D weapon)
@@ -111,8 +170,8 @@ public partial class WeaponHands : SkeletonModifier3D
         var skeleton = body.Skeleton ?? throw new InvalidOperationException("the body is not ready");
         // The bones first: where one is not there, no node has been made.
         int Bone(string name) => HandShape.Bone(skeleton, name);
-        var (right, left) = (new HandShape(skeleton, "Right"), new HandShape(skeleton, "Left"));
-        var (rest, neck, head) = (BodyAtRest.Of(skeleton), Bone("Neck"), Bone("Head"));
+        var (right, left) = (new HandShape(skeleton, "Right", body.Who.Measures), new HandShape(skeleton, "Left", body.Who.Measures));
+        var (rest, neck, head) = (BodyAtRest.Of(skeleton, body.Who.Measures), Bone("Neck"), Bone("Head"));
         int[] spine = [.. SpineNames.Select(Bone)];
         (int, int, float)[] rodBones = [.. Rods.Select(rod => (Bone(rod.From), Bone(rod.To), rod.Metres))];
         var hands = new WeaponHands
@@ -122,7 +181,7 @@ public partial class WeaponHands : SkeletonModifier3D
         hands.arms = new TwoBoneIK3D { Name = "Arms", Active = false };
         skeleton.AddChild(hands);
         skeleton.AddChild(hands.arms);
-        skeleton.AddChild(new WeaponHands { Name = "WeaponFingers", lead = hands, Active = false });
+        skeleton.AddChild(hands.fingers = new WeaponHands { Name = "WeaponFingers", lead = hands, Active = false });
         hands.arms.SettingCount = 2;
         hands.targets = [new Node3D { Name = "RightWrist" }, new Node3D { Name = "LeftWrist" }];
         hands.poles = [new Node3D { Name = "RightElbowPole" }, new Node3D { Name = "LeftElbowPole" }];
@@ -140,6 +199,8 @@ public partial class WeaponHands : SkeletonModifier3D
             hands.arms.SetPoleDirection(i, SecondaryDirection.MinusZ);
         }
 
+        // The eyes look from where the head then is.
+        body.Face?.GoLast();
         return hands;
     }
 
@@ -147,7 +208,9 @@ public partial class WeaponHands : SkeletonModifier3D
     /// Takes this carbine in the hands. It is held at once as the one before was, and the hands have closed on it when the task is done: that is
     /// worked out beside, so that the picture goes on, and is given up when another is taken meanwhile. The first is not held before then.
     /// </summary>
-    internal async Task Take(HeldForm taken)
+    /// <param name="taken">The carbine.</param>
+    /// <param name="shared">Its name, where many with the same body take the same: the hold is then worked out once for all of them.</param>
+    internal async Task Take(HeldForm taken, string? shared = null)
     {
         GiveUp();
         closing = new CancellationTokenSource();
@@ -157,7 +220,7 @@ public partial class WeaponHands : SkeletonModifier3D
         CarbineHold closed;
         try
         {
-            closed = await Task.Run(() => new CarbineHold(rest, right, left, taken, unwanted), unwanted);
+            closed = await (shared is null ? Task.Run(() => new CarbineHold(rest, right, left, taken, unwanted), unwanted) : Shared(shared, taken));
         }
         catch (Exception) when (unwanted.IsCancellationRequested)
         {
@@ -172,7 +235,7 @@ public partial class WeaponHands : SkeletonModifier3D
 
         if (hold is null)
         {
-            now = from = closed[pose];
+            now = from = closed[pose, Way];
             changed = 1;
         }
 
@@ -180,6 +243,33 @@ public partial class WeaponHands : SkeletonModifier3D
         foreach (var modifier in GetSkeleton().GetChildren().OfType<SkeletonModifier3D>().Where(m => m is WeaponHands || m == arms))
         {
             modifier.Active = true;
+        }
+    }
+
+    // For every body and carbine that many have; what one no longer wants the next does.
+    private static readonly Dictionary<(string Who, string Carbine), Task<CarbineHold>> holds = [];
+
+    private Task<CarbineHold> Shared(string name, HeldForm taken)
+    {
+        if (!holds.TryGetValue((body.Who.Word, name), out var known))
+        {
+            holds[(body.Who.Word, name)] = known = WorkOut(name, taken);
+        }
+
+        return known;
+    }
+
+    /// <summary>What fails is not kept: the next who takes one like it tries again, and each tells of it.</summary>
+    private async Task<CarbineHold> WorkOut(string name, HeldForm taken)
+    {
+        try
+        {
+            return await Task.Run(() => new CarbineHold(rest, right, left, taken, CancellationToken.None));
+        }
+        catch
+        {
+            holds.Remove((body.Who.Word, name));
+            throw;
         }
     }
 
@@ -201,6 +291,9 @@ public partial class WeaponHands : SkeletonModifier3D
 
     /// <summary>How well the carbine is held, as last drawn.</summary>
     internal WeaponHeld Held { get; private set; }
+
+    /// <summary>Where the head and the two hands were last drawn, in the world: the skeleton itself has its animated pose back by then.</summary>
+    internal (Transform3D Head, Vector3 Right, Vector3 Left) Drawn { get; private set; }
 
     /// <summary>The carbine in the hands, and how the fingers lie on it.</summary>
     internal CarbineHold? Hold => hold;
@@ -227,7 +320,12 @@ public partial class WeaponHands : SkeletonModifier3D
     private void Pass(double delta)
     {
         changed = Math.Min(changed + (delta / ChangeSeconds), 1);
-        now = WeaponStance.Between(from, hold![pose], (float)Mathf.SmoothStep(0, 1, changed));
+        now = WeaponStance.Between(from, hold![pose, Way], (float)Mathf.SmoothStep(0, 1, changed));
+        if (body.Face is { } face)
+        {
+            face.Aims = now.Sighted > 0.5f;
+        }
+
         // When the feet stand to the right of the aim, the whole body does; the carbine still points where the figure faces.
         body.Rotation = new Vector3(0, -FeetTurnNow, 0);
     }
@@ -241,6 +339,11 @@ public partial class WeaponHands : SkeletonModifier3D
         var aim = new Quaternion(Vector3.Up, FeetTurnNow);
         var wanted = (aim * now.Chest).Normalized();
         var leans = aim * now.Lean * aim.Inverse();
+        if (Bearing.Lean != 0)
+        {
+            leans = new Quaternion(Vector3.Right, Mathf.DegToRad(Bearing.Lean)) * leans;
+        }
+
         var turned = (aim * now.Turned).Normalized();
         var chest = Quaternion.Identity;
         for (var i = 0; i < spine.Length; i++)
@@ -258,8 +361,9 @@ public partial class WeaponHands : SkeletonModifier3D
         PlaceHead(skeleton, aim);
         weapon.GlobalTransform = skeleton.GlobalTransform * weaponNow;
 
-        Turn(skeleton, right.Shoulder, chest * now.RightShoulder * Rest(skeleton, right.Shoulder));
-        Turn(skeleton, left.Shoulder, chest * now.LeftShoulder * Rest(skeleton, left.Shoulder));
+        var (rightUp, leftUp) = Bearing.Shrug > 0 ? (new Quaternion(Vector3.Forward, Mathf.DegToRad(Bearing.Shrug)), new Quaternion(Vector3.Back, Mathf.DegToRad(Bearing.Shrug))) : (Quaternion.Identity, Quaternion.Identity);
+        Turn(skeleton, right.Shoulder, chest * now.RightShoulder * rightUp * Rest(skeleton, right.Shoulder));
+        Turn(skeleton, left.Shoulder, chest * now.LeftShoulder * leftUp * Rest(skeleton, left.Shoulder));
         PlaceArm(skeleton, 0, right, hold!.RightWrist, aim * now.RightElbow);
         PlaceArm(skeleton, 1, left, hold.LeftWrist, aim * now.LeftElbow);
     }
@@ -276,6 +380,12 @@ public partial class WeaponHands : SkeletonModifier3D
     private void PlaceHead(Skeleton3D skeleton, Quaternion aim)
     {
         var looks = aim * now.Head;
+        if (Bearing.Left != 0 || Bearing.Up != 0)
+        {
+            var free = 1 - now.Sighted;
+            looks = new Quaternion(Vector3.Up, Mathf.DegToRad(Bearing.Left * free)) * looks * new Quaternion(Vector3.Right, -Mathf.DegToRad(Bearing.Up * free));
+        }
+
         var root = skeleton.GetBoneGlobalPose(neck).Origin;
         var upright = skeleton.GetBoneRest(head).Origin;
 
@@ -283,13 +393,13 @@ public partial class WeaponHands : SkeletonModifier3D
         var chest = skeleton.GetBoneGlobalPose(spine[^1]).Basis.GetRotationQuaternion();
         var bent = chest.Slerp(looks, 0.5f);
         var at = root + (bent * upright);
-        var eye = looks * CarbineHold.RightEye;
+        var eye = looks * hold!.RightEye;
         if (now.Sighted > 0)
         {
             var line = weaponNow * hold!.EyeAt;
             var ahead = weaponNow.Basis.X;
             var sighted = HandShape.ToGodot(WeaponHold.HeadBehindSight(
-                HandShape.ToNum(root), upright.Length(), upright.Length() * CarbineHold.NeckStretch, HandShape.ToNum(line), HandShape.ToNum(ahead), HandShape.ToNum(eye)));
+                HandShape.ToNum(root), upright.Length(), upright.Length() * hold.NeckStretch, HandShape.ToNum(line), HandShape.ToNum(ahead), HandShape.ToNum(eye)));
             at = at.Lerp(sighted, now.Sighted);
             var off = at + eye - line;
             var beside = off - (off.Dot(ahead) * ahead);
@@ -325,11 +435,14 @@ public partial class WeaponHands : SkeletonModifier3D
         var middle = skeleton.GetBoneGlobalPose(head) * HeadMiddle;
         rods.Add((middle, middle, HeadMetres));
         rods.Add((weaponNow * new Vector3(carbine!.Butt.X, 0, 0), weaponNow * new Vector3(carbine.Muzzle, 0, 0), CarbineMetres));
+        var world = skeleton.GlobalTransform;
+        Drawn = (
+            world * skeleton.GetBoneGlobalPose(head), world * (skeleton.GetBoneGlobalPose(right.Hand) * HandShape.ToGodot(hold.Right.PalmMiddle)), world * (skeleton.GetBoneGlobalPose(left.Hand) * HandShape.ToGodot(left.PalmMiddle)));
         // The skeleton itself has its animated pose back when the frame is drawn, so who wants to know is told here.
         if (Watched)
         {
             Held = new WeaponHeld(
-                HowHeld(skeleton, right, hold.Points.Right), HowHeld(skeleton, left, hold.Points.Left), eyeMiss * 1000, settled * 1000, Mathf.RadToDeg(now.Head.AngleTo(Quaternion.Identity)), behindSight * 1000);
+                HowHeld(skeleton, hold.Right, hold.Points.Right), HowHeld(skeleton, left, hold.Points.Left), eyeMiss * 1000, settled * 1000, Mathf.RadToDeg(now.Head.AngleTo(Quaternion.Identity)), behindSight * 1000);
         }
     }
 
@@ -346,16 +459,24 @@ public partial class WeaponHands : SkeletonModifier3D
     {
         var hand = skeleton.GetBoneGlobalPose(arm.Hand);
         var palm = weaponNow.AffineInverse() * (hand * HandShape.ToGodot(arm.PalmMiddle));
+        Num.Vector3 From(int bone) => (HandShape.ToNum(weaponNow.AffineInverse() * skeleton.GetBoneGlobalPose(bone).Origin) - point) * 1000;
         return new HandHold(
             palm.DistanceTo(HandShape.ToGodot(point)) * 1000,
             skeleton.GetBoneGlobalPose(arm.UpperArm).Origin.DistanceTo(hand.Origin) / arm.ArmLength,
-            Mathf.RadToDeg(skeleton.GetBoneGlobalPose(arm.LowerArm).Basis.Y.AngleTo(hand.Basis.Y)));
+            Mathf.RadToDeg(skeleton.GetBoneGlobalPose(arm.LowerArm).Basis.Y.AngleTo(hand.Basis.Y)),
+            From(arm.LowerArm), From(arm.UpperArm));
     }
 
     private void TurnHand(Skeleton3D skeleton, HandShape arm, Limb wrist)
     {
         var wanted = (weaponNow.Basis * new Basis(HandShape.ToGodot(wrist.X), HandShape.ToGodot(wrist.Y), HandShape.ToGodot(wrist.Z)))
             .Orthonormalized().GetRotationQuaternion();
+        SetHand(skeleton, arm, wanted);
+    }
+
+    /// <summary>Turns a hand on the arm that the IK has bent, and shares the twist of it over the arm's joints.</summary>
+    internal static void SetHand(Skeleton3D skeleton, HandShape arm, Quaternion wanted)
+    {
         var at = skeleton.GetBoneGlobalPose(arm.Hand).Origin;
         var (shoulder, upper, forearm) = (Global(skeleton, arm.Shoulder), Global(skeleton, arm.UpperArm), Global(skeleton, arm.LowerArm));
 
@@ -376,14 +497,14 @@ public partial class WeaponHands : SkeletonModifier3D
         return ArmTwist.Of(new Num.Quaternion(turned.X, turned.Y, turned.Z, turned.W));
     }
 
-    private static Quaternion Global(Skeleton3D skeleton, int bone) => skeleton.GetBoneGlobalPose(bone).Basis.Orthonormalized().GetRotationQuaternion();
+    internal static Quaternion Global(Skeleton3D skeleton, int bone) => skeleton.GetBoneGlobalPose(bone).Basis.Orthonormalized().GetRotationQuaternion();
 
     /// <summary>Turns a bone so that it stands like this in the skeleton's space.</summary>
-    private static void Turn(Skeleton3D skeleton, int bone, Quaternion turned)
+    internal static void Turn(Skeleton3D skeleton, int bone, Quaternion turned)
     {
         var parent = Global(skeleton, skeleton.GetBoneParent(bone));
         skeleton.SetBonePoseRotation(bone, (parent.Inverse() * turned).Normalized());
     }
 
-    private static Quaternion Rest(Skeleton3D skeleton, int bone) => skeleton.GetBoneGlobalRest(bone).Basis.Orthonormalized().GetRotationQuaternion();
+    internal static Quaternion Rest(Skeleton3D skeleton, int bone) => skeleton.GetBoneGlobalRest(bone).Basis.Orthonormalized().GetRotationQuaternion();
 }

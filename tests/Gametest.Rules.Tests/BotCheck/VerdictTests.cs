@@ -280,6 +280,44 @@ public class VerdictTests
     }
 
     [Fact]
+    public void FewerDealsOfAnyKindThanARunInTownWantsIsRed()
+    {
+        var floors = new Floors(1, 1) { DealsAtLeast = Floors.InTown(2) };
+        LedgerCounts With(int sales, int deposits, int withdrawals) => Holding with
+        {
+            DealsBooked = sales + deposits + withdrawals,
+            DealsOfKind = new Dictionary<string, int> { ["sell-"] = sales, ["deposit-"] = deposits, ["withdraw-"] = withdrawals },
+        };
+
+        Assert.True(Verdict.IsGreen(Zero, Good, floors, With(2, 2, 2)));
+        Assert.EndsWith("deals sell booked 0, fewer than 2", Verdict.Lines(Zero, Good, floors, With(0, 6, 6))[^1], StringComparison.Ordinal);
+        Assert.EndsWith("deals deposit booked 1, fewer than 2", Verdict.Lines(Zero, Good, floors, With(5, 1, 6))[^1], StringComparison.Ordinal);
+        Assert.EndsWith("deals withdraw booked 1, fewer than 2", Verdict.Lines(Zero, Good, floors, With(5, 6, 1))[^1], StringComparison.Ordinal);
+        Assert.False(Verdict.IsGreen(Zero, Good, floors, Holding));
+    }
+
+    [Fact]
+    public void FewerBackpacksLeftOrEmptiedThanARunWithFallsWantsIsRed()
+    {
+        var floors = new Floors(1, 1) { BackpacksAtLeast = 2 };
+        LedgerCounts With(int falls, int emptyings) => Holding with { Backpacks = (falls, emptyings) };
+
+        Assert.True(Verdict.IsGreen(Zero, Good, floors, With(2, 2)));
+        Assert.Contains("bot check: distress: 2 backpacks left, 3 times emptied", Verdict.Lines(Zero, Good, floors, With(2, 3)));
+        Assert.EndsWith("backpacks left 1 and emptied 2, fewer than 2", Verdict.Lines(Zero, Good, floors, With(1, 2))[^1], StringComparison.Ordinal);
+        Assert.EndsWith("backpacks left 2 and emptied 0, fewer than 2", Verdict.Lines(Zero, Good, floors, With(2, 0))[^1], StringComparison.Ordinal);
+        Assert.DoesNotContain(Verdict.Lines(Zero, Good, null, Holding), l => l.Contains("distress", StringComparison.Ordinal));
+    }
+
+    // The bots ask for no deal that the ledger should refuse, so one refused is a fault, in every form.
+    [Fact]
+    public void ARefusedDealIsRed()
+    {
+        Assert.False(Verdict.IsGreen(Zero, Good, null, Holding with { DealsRefused = 1 }));
+        Assert.EndsWith("deals refused 1", Verdict.Lines(Zero, Good, null, Holding with { DealsRefused = 1 })[^1], StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ALedgerThatHoldsPrintsItsTwoLinesAndIsGreen()
     {
         var ledger = LedgerOf(40, 50, 10, 7);

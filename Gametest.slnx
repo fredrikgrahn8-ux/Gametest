@@ -3,6 +3,7 @@
     <Project Path="src/Gametest.Rules/Gametest.Rules.csproj" />
     <Project Path="src/Gametest.Bot/Gametest.Bot.csproj" />
     <Project Path="src/Gametest.BotCheck/Gametest.BotCheck.csproj" />
+    <Project Path="src/Gametest.PlayGuide/Gametest.PlayGuide.csproj" />
     <Project Path="src/Gametest.CellServer/Gametest.CellServer.csproj" />
     <Project Path="src/Gametest.ServiceHost/Gametest.ServiceHost.csproj" />
     <Project Path="src/Gametest.Gateway/Gametest.Gateway.csproj" />
@@ -26,5 +27,6 @@
     <Project Path="tests/Gametest.Rules.Tests/Gametest.Rules.Tests.csproj" />
     <Project Path="tests/Gametest.Logic.Tests/Gametest.Logic.Tests.csproj" />
     <Project Path="tests/Gametest.Generators.Tests/Gametest.Generators.Tests.csproj" />
+    <Project Path="tests/Gametest.Services.Tests/Gametest.Services.Tests.csproj" />
   </Folder>
 </Solution>

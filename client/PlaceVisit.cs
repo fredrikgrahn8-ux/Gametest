@@ -27,6 +27,22 @@ internal sealed class PlaceVisit(PlaceFigure figure, PlaceCamera camera)
         camera.Look(at, round, up, metres);
     }
 
+    /// <summary>Puts the figure anywhere, for the album: so many degrees from north towards west it faces, and so fast it walks where it stands.</summary>
+    public void Put(float x, float z, float degrees, HoldPose pose, float speed)
+    {
+        follows = false;
+        var facing = Mathf.DegToRad(degrees);
+        figure.Stand(new Vector3(x, 0, z), new Vector3(-MathF.Sin(facing), 0, -MathF.Cos(facing)), pose);
+        figure.OnSpot = speed;
+    }
+
+    /// <summary>Looks at the figure's face, for the album, from so far to its left; or at a point so high over its feet.</summary>
+    public void LookAtFigure(float round, float up, float metres, float height) =>
+        Look(height > 0 ? figure.Node.Position + (height * Vector3.Up) : figure.Face, Mathf.RadToDeg(figure.Turn) + 180 + round, up, metres);
+
+    /// <summary>Looks at one of the figure's hands, for the album, from so far to the figure's left.</summary>
+    public void LookAtHand(string side, float round, float up, float metres) => Look(figure.Hand(side), Mathf.RadToDeg(figure.Turn) + 180 + round, up, metres);
+
     /// <summary>One frame more.</summary>
     public void Move(double delta)
     {

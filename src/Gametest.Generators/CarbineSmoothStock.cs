@@ -17,7 +17,7 @@ internal static class CarbineSmoothStock
     private const double Pad = 9;
 
     /// <summary>The library's entry. It does without the spine.</summary>
-    public static CarbinePart Part { get; } = CarbinePart.Stock("stock-smooth", "smooth stock", Build, Wears);
+    public static CarbinePart Part { get; } = CarbinePart.Stock("stock-smooth", "smooth stock", Build, Wears, joinsGrip: true);
 
     private static IEnumerable<TargetPart> Build(CarbineLayout m)
     {

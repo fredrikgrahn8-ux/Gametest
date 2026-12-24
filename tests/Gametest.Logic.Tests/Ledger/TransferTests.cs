@@ -100,6 +100,7 @@ public class TransferTests
         Assert.Equal(2, (byte)BookOutcome.Invalid);
         Assert.Equal(3, (byte)BookOutcome.UnknownAccount);
         Assert.Equal(4, (byte)BookOutcome.Lacking);
+        Assert.Equal(6, (byte)BookOutcome.Changed);
     }
 
     private static Transfer Thing(string from = "source:world-placed", string to = "ground", long amount = 1, string asset = "crate-1") =>

@@ -19,6 +19,9 @@ public enum WalkPattern
     /// inside the one deepest cell of 250 m (cell 3/-1/0, x -250 to 0 m, z 0 to 250 m), so the cell manager cannot split it.
     /// </summary>
     Load,
+
+    /// <summary>To and fro between x = -1780 m and x = -1720 m, outside the outpost's edge and across the border at x = -1750 m, at the z of its start.</summary>
+    Town,
 }
 
 /// <summary>Which walks a run of bots uses.</summary>
@@ -32,6 +35,9 @@ public enum Walk
 
     /// <summary>Every bot crowds in the west server, for the load measurement (measurement 1).</summary>
     Crowd,
+
+    /// <summary>Every bot from the outpost over the border beside it.</summary>
+    Town,
 }
 
 /// <summary>
@@ -52,14 +58,14 @@ public static class BotWalk
         return index < count * 4 / 5 ? WalkPattern.Crowd : WalkPattern.Cross;
     }
 
-    /// <summary>The pattern for bot <paramref name="index"/> of <paramref name="count"/>: with <see cref="Walk.Corner"/> the first four fifths crowd, the rest go round; with <see cref="Walk.Crowd"/> all crowd.</summary>
+    /// <summary>The pattern for bot <paramref name="index"/> of <paramref name="count"/>: with <see cref="Walk.Corner"/> the first four fifths crowd, the rest go round; with <see cref="Walk.Crowd"/> all crowd; with <see cref="Walk.Town"/> all go from the outpost over the border beside it.</summary>
     public static WalkPattern PatternOf(int index, int count, Walk walk)
     {
-        if (walk == Walk.Crowd)
+        if (walk is Walk.Crowd or Walk.Town)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(index);
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, count);
-            return WalkPattern.Load;
+            return walk == Walk.Town ? WalkPattern.Town : WalkPattern.Load;
         }
 
         var pattern = PatternOf(index, count);
@@ -78,6 +84,7 @@ public static class BotWalk
         var (west, east, ownZ) = pattern switch
         {
             WalkPattern.Crowd => (-18000, -2000, (((index * 53) % 41) - 20) * 500),
+            WalkPattern.Town => (-178_000, -172_000, start.ZCm),
             WalkPattern.Load => (-18000, -2000, 2000 + (((index * 53) % 33) * 500)),
             _ => (-3000, 3000, (((index * 53) % 9) - 4) * 500),
         };

@@ -8,7 +8,7 @@ namespace Gametest.Rules;
 /// the timeline file a client plays, and the test-only cheat flags. Unknown arguments are ignored.
 /// </summary>
 public sealed record ClientOptions(int? TestMatchSlot, string? Address, bool Smoke, bool MeasureRenderer, string? Timeline = null, int SmokeSeconds = ClientOptions.DefaultSmokeSeconds,
-    bool CheatSpeed = false, bool CheatClimb = false, bool CheatSecond = false)
+    bool CheatSpeed = false, bool CheatClimb = false, bool CheatSecond = false, int HandoffPort = HandoffPorts.First)
 {
     public const int DefaultSmokeSeconds = 10;
     private const int MaxSmokeSeconds = 600;
@@ -28,6 +28,9 @@ public sealed record ClientOptions(int? TestMatchSlot, string? Address, bool Smo
     /// <summary>Test only: the first window starts the second with <see cref="CheatSpeedFlag"/> (<c>play -Cheat</c>).</summary>
     public const string CheatSecondFlag = "--cheat-second";
 
+    /// <summary>The first port of the pair a test match's windows reach each other on (<see cref="HandoffPorts"/>); the first pair's when not given.</summary>
+    public const string HandoffPortPrefix = "--handoff-port=";
+
     public static ClientOptions Parse(IReadOnlyList<string> args)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -38,6 +41,7 @@ public sealed record ClientOptions(int? TestMatchSlot, string? Address, bool Smo
         string? timeline = null;
         var smokeSeconds = DefaultSmokeSeconds;
         bool cheatSpeed = false, cheatClimb = false, cheatSecond = false;
+        var handoffPort = HandoffPorts.First;
         foreach (var arg in args)
         {
             if (arg.StartsWith(SlotPrefix, StringComparison.Ordinal))
@@ -63,6 +67,10 @@ public sealed record ClientOptions(int? TestMatchSlot, string? Address, bool Smo
                     ? s
                     : DefaultSmokeSeconds;
             }
+            else if (arg.StartsWith(HandoffPortPrefix, StringComparison.Ordinal))
+            {
+                handoffPort = HandoffPorts.Read(arg[HandoffPortPrefix.Length..]);
+            }
             else if (arg == SmokeFlag)
             {
                 smoke = true;
@@ -85,6 +93,6 @@ public sealed record ClientOptions(int? TestMatchSlot, string? Address, bool Smo
             }
         }
 
-        return new ClientOptions(slot, address, smoke, measureRenderer, timeline, smokeSeconds, cheatSpeed, cheatClimb, cheatSecond);
+        return new ClientOptions(slot, address, smoke, measureRenderer, timeline, smokeSeconds, cheatSpeed, cheatClimb, cheatSecond, handoffPort);
     }
 }

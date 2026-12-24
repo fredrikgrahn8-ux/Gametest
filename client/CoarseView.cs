@@ -14,6 +14,9 @@ public partial class CoarseView : Node3D
     private readonly List<Label3D> pool = [];
     private CoarseMark[] marks = [];
 
+    /// <summary>The marks shown now.</summary>
+    public IReadOnlyList<CoarseMark> Marks => marks;
+
     /// <summary>Shows exactly these marks; an empty message clears every label.</summary>
     /// <param name="message">The newest message.</param>
     public void ShowMarks(CoarseMarks message)

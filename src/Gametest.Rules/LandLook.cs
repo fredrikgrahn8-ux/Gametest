@@ -37,6 +37,14 @@ public static class LandLooks
         return Of(given) ?? (args.Any(a => a.StartsWith(TimelineOption, StringComparison.Ordinal)) ? LandLook.Old : LandLook.Rich);
     }
 
+    /// <summary>Whether a start asks for a look of its own, or is one that is held against approved pictures: such a window never changes its look by itself.</summary>
+    /// <param name="args">The client's own arguments.</param>
+    public static bool IsAsked(IReadOnlyList<string> args)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        return args.Any(a => a.StartsWith(TimelineOption, StringComparison.Ordinal) || (a.StartsWith(Option, StringComparison.Ordinal) && Of(a[Option.Length..]) is not null));
+    }
+
     /// <summary>The look with this name, in small letters; null for any other word.</summary>
     public static LandLook? Of(string? word) => word switch
     {

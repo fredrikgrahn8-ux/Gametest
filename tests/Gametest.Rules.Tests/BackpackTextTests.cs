@@ -42,7 +42,11 @@ public class BackpackTextTests
     [InlineData(10, "nothing to put there")]
     [InlineData(11, "not in hand")]
     [InlineData(12, "no such ability")]
-    [InlineData(13, "")]
+    [InlineData(13, "two things go with you: put one back first")]
+    [InlineData(14, "you carry no sealed cell: only a full one is taken")]
+    [InlineData(15, "not that many cells on your account")]
+    [InlineData(16, "the vault has no such cell left")]
+    [InlineData(17, "")]
     [InlineData(255, "")]
     public void EachRefusalHasItsWords(byte code, string expected) =>
         Assert.Equal(expected, BackpackText.Refusal(code));
@@ -141,5 +145,12 @@ public class BackpackTextTests
     {
         Assert.Equal("cells: cell pack 0.50 of 1 kWh", BackpackText.Charges([GearThings.TestTool, CellThings.Pack], [0, 500]));
         Assert.Equal("lamp: out, no cell carried", BackpackText.Lamp(true, 0, [(1, GearThings.TestTool)], [0]));
+    }
+
+    [Fact]
+    public void TheOreIsInTheBackpackWithTheRest()
+    {
+        Assert.Equal("backpack 20.0 of 30 kg, 10 of 65 l", BackpackText.Line([], 500));
+        Assert.Equal("backpack 23.4 of 30 kg, 25 of 65 l", BackpackText.Line([CrateMeasures.Of(GearThings.CuttingTorch)], 500));
     }
 }

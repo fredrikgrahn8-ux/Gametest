@@ -9,6 +9,20 @@ internal static class LightSettings
     private const string ContactSettings = "rendering/environment/ssao/";
     private const string EdgeSettings = "rendering/anti_aliasing/quality/";
 
+    // The project's, before anybody has said otherwise.
+    private static readonly Viewport.Msaa edgesAtFirst = (Viewport.Msaa)ProjectSettings.GetSettingWithOverride(EdgeSettings + "msaa_3d").AsInt32();
+
+    // With this the line above is read before anything here is done, and not when somebody first asks for it: that may be after WillHave.
+    static LightSettings()
+    {
+    }
+
+    /// <summary>
+    /// Tells the engine beforehand how many points each edge is to have. What it makes ready beside the frames it makes for the number that the project's settings say, and not for the view's own; with another number there all of it would be
+    /// made once more when it is drawn, and the picture stand still meanwhile. Only the running program is told, and no view is changed by it.
+    /// </summary>
+    public static void WillHave(Viewport.Msaa edges) => ProjectSettings.SetSetting(EdgeSettings + "msaa_3d", (int)edges);
+
     /// <summary>Draws a view as this says.</summary>
     /// <param name="view">The view.</param>
     /// <param name="air">Its air, which has the darkening between things that lie close.</param>
@@ -21,6 +35,7 @@ internal static class LightSettings
         RenderingServer.EnvironmentSetSsaoQuality(RenderingServer.EnvironmentSsaoQuality.Low, true, 0.5f, 2, 40, 90);
         RenderingServer.DirectionalShadowAtlasSetSize(setting.ShadowPoints, true);
         RenderingServer.DirectionalSoftShadowFilterSetQuality(setting.Shadows);
+        WillHave(setting.Edges);
         view.Msaa3D = setting.Edges;
         view.ScreenSpaceAA = setting.Edges == Viewport.Msaa.Disabled ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
         view.Scaling3DScale = setting.Scale;
@@ -59,7 +74,8 @@ internal static class LightSettings
     /// <summary>A window's own edges and size of picture are the project's again.</summary>
     public static void GiveBack(Viewport view)
     {
-        view.Msaa3D = (Viewport.Msaa)ProjectSettings.GetSettingWithOverride(EdgeSettings + "msaa_3d").AsInt32();
+        WillHave(edgesAtFirst);
+        view.Msaa3D = edgesAtFirst;
         view.ScreenSpaceAA = (Viewport.ScreenSpaceAAEnum)ProjectSettings.GetSettingWithOverride(EdgeSettings + "screen_space_aa").AsInt32();
         view.Scaling3DScale = ProjectSettings.GetSettingWithOverride("rendering/scaling_3d/scale").AsSingle();
     }

@@ -28,8 +28,7 @@ internal sealed class LandSurface : IDisposable
     private readonly Node3D node = new() { Name = "Beyond" };
     private readonly List<ArrayMesh> meshes = [];
 
-    // Terrain3D hands the text on to the engine as it stands.
-    private readonly Shader dress = new() { Code = ShaderText.Whole(GroundShader, name => GD.Load<Resource>(Folder + name) switch { Shader s => s.Code, ShaderInclude i => i.Code, _ => throw new InvalidOperationException($"the shader {name} could not be loaded") }) };
+    private readonly Shader dress;
     private readonly Vector4[] shades = new Vector4[MostStanding];
     private Action<string, Variant>? told;
     private (float Share, bool IsCut)? silo;
@@ -42,9 +41,10 @@ internal sealed class LandSurface : IDisposable
     /// <param name="ground">Its ground, which is there.</param>
     /// <param name="work">What has been worked out.</param>
     /// <param name="maps">What all the shaders read; it is the caller's.</param>
-    public LandSurface(Node parent, GroundView ground, LandWork work, PlaceMaps maps)
+    /// <param name="dress">What the ground is drawn with (<see cref="NewDress"/>); it is the caller's.</param>
+    public LandSurface(Node parent, GroundView ground, LandWork work, PlaceMaps maps, Shader dress)
     {
-        (this.ground, this.maps) = (ground, maps);
+        (this.ground, this.maps, this.dress) = (ground, maps, dress);
         var side = work.Ground.Points;
         traits = Map(side, Image.Format.Rgba8, work.Ground.Traits.ToArray());
         slopes = Map(side, Image.Format.Rgh, work.Slopes);
@@ -72,6 +72,15 @@ internal sealed class LandSurface : IDisposable
 
     /// <summary>What the earth is drawn with that has gathered on things.</summary>
     public ShaderMaterial Gathered { get; }
+
+    /// <summary>The shader that the ground is drawn with. Terrain3D hands the text on to the engine as it stands.</summary>
+    public static Shader NewDress() => new Shader { Code = ShaderText.Whole(GroundShader, name => TextOf(Folder + name)) };
+
+    /// <summary>
+    /// A shader's text, or what several of them have in common, as it stands in its file. It is not asked of the engine's own <c>Shader</c> and <c>ShaderInclude</c>: when the collector lets go of a shader just as what it includes is
+    /// given to C# for the first time, the engine stops the whole game ("!rc_owner", Godot 4.7.1).
+    /// </summary>
+    public static string TextOf(string path) => Godot.FileAccess.GetFileAsString(path) is { Length: > 0 } text ? text : throw new InvalidOperationException($"the shader {path} could not be read: {Godot.FileAccess.GetOpenError()}");
 
     /// <summary>Puts the highland's surfaces on the ground, or takes them off so that it is as it was.</summary>
     public void Show(bool on)
@@ -136,7 +145,7 @@ internal sealed class LandSurface : IDisposable
         told = null;
         node.Free();
         meshes.ForEach(m => m.Dispose());
-        foreach (var made in new IDisposable[] { dress, sheet, water, beyond, Gathered, traits, slopes })
+        foreach (var made in new IDisposable[] { sheet, water, beyond, Gathered, traits, slopes })
         {
             made.Dispose();
         }
