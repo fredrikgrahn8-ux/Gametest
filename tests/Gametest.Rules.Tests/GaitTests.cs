@@ -51,7 +51,7 @@ public class GaitTests
     // The calm walk has a clip of its own, with a longer step, so that it is no hurried patter at 1.7 m/s: some two steps a second.
     [Theory]
     [InlineData(1.7, 1.0)]
-    [InlineData(1.02, 1.0)]
+    [InlineData(1.44, 1.0)]
     [InlineData(1.7, 1.1)]
     public void WhoStrollsHasItsOwnClipAndItsFeetKeepUp(double speed, double legs)
     {

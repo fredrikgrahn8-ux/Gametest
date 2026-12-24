@@ -6,7 +6,7 @@ public enum Pace
     /// <summary>Standing still, or a jump too fast to be movement.</summary>
     Still,
 
-    /// <summary>Creeping, 50 to 250 cm/s.</summary>
+    /// <summary>Creeping, 50 to 250 cm/s; one who is judged by <see cref="Paces.Of"/> creeps at 175 at most.</summary>
     Creep,
 
     /// <summary>The ordinary pace, 251 to 650 cm/s. It is drawn as a jog, and the word at the key is "jog".</summary>
@@ -27,6 +27,13 @@ public enum Pace
 public static class Paces
 {
     /// <summary>
+    /// The fastest that is still taken for a creep, in centimetres a second. A creep goes 150. Its places are told in whole
+    /// centimetres fifteen times a second, so the speed of one turn can be read as up to 171, and of two turns or more, as when
+    /// a state is lost, as less. The least that is over it, and safe from every honest creep, is therefore some 175.
+    /// </summary>
+    public const int CreepAtMostCmPerSecond = 175;
+
+    /// <summary>
     /// The pace from a speed in centimetres per second: under 50 still, 50 to 250 creep, 251 to 650 walk, 651 to 2000
     /// run, and over 2000 (a jump, not movement) still. A negative speed is refused.
     /// </summary>
@@ -45,15 +52,16 @@ public static class Paces
 
     /// <summary>
     /// The pace of one who may have said that they stroll. It is believed of a creep alone, and makes it the stroll, which gives
-    /// off more on every channel that a creep gives off anything on: nobody is quieter for having said it, and one who does not
-    /// say it is judged by the speed.
+    /// off more on every channel that a creep gives off anything on: nobody is quieter for having said it. One who does not say
+    /// it is judged by the speed, and is a stroller too where they go faster than anybody creeps
+    /// (<see cref="CreepAtMostCmPerSecond"/>).
     /// </summary>
     /// <param name="cmPerSecond">The speed in centimetres per second, 0 or more.</param>
     /// <param name="strolls">Whether they say that they stroll.</param>
     /// <returns>The pace.</returns>
     public static Pace Of(int cmPerSecond, bool strolls) => FromSpeed(cmPerSecond) switch
     {
-        Pace.Creep when strolls => Pace.Stroll,
+        Pace.Creep when strolls || cmPerSecond > CreepAtMostCmPerSecond => Pace.Stroll,
         var pace => pace,
     };
 }

@@ -23,12 +23,14 @@ public class PaceTests
         Assert.Throws<ArgumentOutOfRangeException>(() => Paces.Of(-1, true));
     }
 
-    // Whoever says nothing is judged as before there was a stroll; and what is said is believed of a creep alone.
+    // What is said is believed of what is as slow as a creep; and whoever says nothing is a creep only as slowly as one can creep.
     [Theory]
     [InlineData(0, Pace.Still)]
     [InlineData(49, Pace.Still)]
     [InlineData(50, Pace.Stroll)]
     [InlineData(170, Pace.Stroll)]
+    [InlineData(175, Pace.Stroll)]
+    [InlineData(176, Pace.Stroll)]
     [InlineData(250, Pace.Stroll)]
     [InlineData(251, Pace.Walk)]
     [InlineData(650, Pace.Walk)]
@@ -37,8 +39,17 @@ public class PaceTests
     public void TheStrollIsSaidAndOnlyAsSlowAsACreep(int cmPerSecond, Pace said)
     {
         Assert.Equal(said, Paces.Of(cmPerSecond, true));
-        Assert.Equal(Paces.FromSpeed(cmPerSecond), Paces.Of(cmPerSecond, false));
+        Assert.Equal(said == Pace.Stroll && cmPerSecond <= Paces.CreepAtMostCmPerSecond ? Pace.Creep : said, Paces.Of(cmPerSecond, false));
     }
+
+    [Theory]
+    [InlineData(150, Pace.Creep)]
+    [InlineData(175, Pace.Creep)]
+    [InlineData(176, Pace.Stroll)]
+    [InlineData(250, Pace.Stroll)]
+    [InlineData(251, Pace.Walk)]
+    public void NobodyCreepsFasterThanACreepGoes(int cmPerSecond, Pace silent) =>
+        Assert.Equal(silent, Paces.Of(cmPerSecond, false));
 
     [Fact]
     public void NobodyIsQuieterForSayingThatTheyStroll()

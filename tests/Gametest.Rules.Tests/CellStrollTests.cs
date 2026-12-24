@@ -55,6 +55,37 @@ public class CellStrollTests
         Assert.Equal(FootSignature.Of(pace, GroundKind.Firm, 0), new ChannelStrengths(own.Heat, own.Sound, own.Vibration, own.Light));
     }
 
+    // A changed client that keeps silent about it: 240 cm/s was a creep's sound.
+    [Fact]
+    public void WhoGoesFasterThanACreepAndSaysNothingIsAStroller() =>
+        Assert.Equal(Pace.Stroll, (Pace)Own(Going(16, false)).Pace);
+
+    // The places are whole centimetres, so one turn's speed is up to 21 cm/s wrong; and a state that is lost makes the next step
+    // longer and the speed truer. In every direction, from every place within a centimetre, however many states are lost.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(15)]
+    public void AnHonestCreepIsNeverTakenForMore(int turns)
+    {
+        var fastest = 0;
+        for (var degrees = 0; degrees < 360; degrees++)
+        {
+            var (sin, cos) = Math.SinCos(degrees * Math.PI / 180);
+            var cm = FootSpeeds.CreepCmPerSecond * turns / 15.0;
+            for (var from = 0; from < 400; from++)
+            {
+                var (x, z) = ((from % 20) / 20.0, from / 20 / 20.0);
+                fastest = Math.Max(fastest, Cell.SpeedCmPerSecond(At(x, z), At(x + (cm * sin), z + (cm * cos)), (uint)turns));
+            }
+        }
+
+        Assert.InRange(fastest, FootSpeeds.CreepCmPerSecond, Paces.CreepAtMostCmPerSecond - 1);
+
+        static State At(double x, double z) => new((int)Math.Round(x), (int)Math.Round(z), 0);
+    }
+
     // By how it moves another server works out the same: the pace goes with its copy.
     [Fact]
     public void ANeighbourHearsAStrollFartherThanACreep()

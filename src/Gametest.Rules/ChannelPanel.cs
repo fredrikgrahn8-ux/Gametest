@@ -37,7 +37,7 @@ public static class ChannelPanel
             Pace.Still => "Standing still",
             Pace.Creep => "Creeping",
             Pace.Stroll => "Walking calmly",
-            Pace.Walk => "Walking",
+            Pace.Walk => "Jogging",
             Pace.Run => "Running",
             _ => "Moving",
         };

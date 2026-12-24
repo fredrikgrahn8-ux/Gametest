@@ -21,7 +21,7 @@ public class ChannelPanelTests
     public void ANoticedWalkerIsListedChannelByChannel() =>
         Assert.Equal(
             [
-                "Walking on firm ground",
+                "Jogging on firm ground",
                 "Heat 25",
                 "Sound 30 · gave you away to the valley buoy",
                 "Vibration 12 · gave you away to the valley buoy",
@@ -83,7 +83,7 @@ public class ChannelPanelTests
     [InlineData(Pace.Still, "Standing still")]
     [InlineData(Pace.Creep, "Creeping")]
     [InlineData(Pace.Stroll, "Walking calmly")]
-    [InlineData(Pace.Walk, "Walking")]
+    [InlineData(Pace.Walk, "Jogging")]
     [InlineData(Pace.Run, "Running")]
     public void EachPaceHasAWord(Pace pace, string expected) =>
         Assert.Equal(
@@ -91,10 +91,10 @@ public class ChannelPanelTests
             ChannelPanel.Lines(WithSignature(new((byte)pace, (byte)GroundKind.Firm, 0, 0, 0, 0)))[0]);
 
     [Theory]
-    [InlineData(GroundKind.Firm, "Walking on firm ground")]
-    [InlineData(GroundKind.Soft, "Walking on soft ground")]
-    [InlineData(GroundKind.Rock, "Walking on rock")]
-    [InlineData(GroundKind.Water, "Walking in water")]
+    [InlineData(GroundKind.Firm, "Jogging on firm ground")]
+    [InlineData(GroundKind.Soft, "Jogging on soft ground")]
+    [InlineData(GroundKind.Rock, "Jogging on rock")]
+    [InlineData(GroundKind.Water, "Jogging in water")]
     public void EachGroundHasAWord(GroundKind ground, string expected) =>
         Assert.Equal(
             expected,
@@ -109,7 +109,7 @@ public class ChannelPanelTests
     [Fact]
     public void AnUnknownGroundAddsNothing() =>
         Assert.Equal(
-            "Walking",
+            "Jogging",
             ChannelPanel.Lines(WithSignature(new((byte)Pace.Walk, 99, 0, 0, 0, 0)))[0]);
 
     [Fact]

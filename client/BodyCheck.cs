@@ -32,7 +32,7 @@ public partial class BodyCheck : Node
     private static readonly double[] Speeds = [2, 5, 8];
 
     /// <summary>The stroll with nothing carried, under the load that slows one the most, and at the ends of what the step is asked for.</summary>
-    private static readonly double[] Strolls = [1.7, 1.02, 0.8, 2.4];
+    private static readonly double[] Strolls = [1.7, 1.44, 0.8, 2.4];
 
     /// <summary>How much longer the second body's thighs and calves are.</summary>
     private const float LongLegs = 1.2f;
