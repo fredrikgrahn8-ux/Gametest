@@ -72,14 +72,10 @@ internal sealed partial class OutpostShell
         edge = level > 0 ? 0 : edge;
         var (outer, inner) = (Outline(from, to, radius, 0), Outline(from, to, radius, edge));
         var front = to.Z - edge;
-        for (var i = 0; i < outer.Length; i++)
+        Ring((outer, from.Z), (outer, front), 1, 0, to.Y, stuff, own);
+        if (edge > 0)
         {
-            var (a, b, c, d) = (outer[i], outer[(i + 1) % outer.Length], inner[(i + 1) % outer.Length], inner[i]);
-            Flat([a with { Z = from.Z }, b with { Z = from.Z }, b with { Z = front }, a with { Z = front }], stuff, new Vector2(a.X + a.Y, 0), chance: own);
-            if (edge > 0)
-            {
-                Flat([a with { Z = front }, b with { Z = front }, c with { Z = to.Z }, d with { Z = to.Z }], stuff, new Vector2(a.X, a.Y), chance: own);
-            }
+            Ring((outer, front), (inner, to.Z), 1, 1, to.Y, stuff, own);
         }
 
         Flat([.. inner.Select(p => p with { Z = to.Z })], stuff, new Vector2(inner[0].X - from.X, inner[0].Y - from.Y), 0, own, Vector3.UnitX);
@@ -97,13 +93,47 @@ internal sealed partial class OutpostShell
         var own = chance >= 0 ? chance : Chance();
         bodies++;
         var (outer, inner) = (Outline(from, to, radius, 0), Outline(from, to, radius, wide));
-        for (var i = 0; i < outer.Length; i++)
+        Ring((outer, from.Z), (outer, to.Z), 1, 0, to.Y, stuff, own);
+        Ring((outer, to.Z), (inner, to.Z), 0, 1, to.Y, stuff, own);
+        Ring((inner, to.Z), (inner, from.Z), -1, 0, to.Y, stuff, own);
+    }
+
+    /// <summary>A band all round, from one outline to another, each at its own z. Round a corner it is as smooth as the corner is meant: lit flat by flat, and with the hull's plates begun anew on each, it would be splinters.</summary>
+    /// <param name="near">The outline it goes from.</param>
+    /// <param name="far">The outline it goes to.</param>
+    /// <param name="outward">How much it faces out from the middle; less than nothing is in toward it.</param>
+    /// <param name="forward">How much it faces toward +z.</param>
+    /// <param name="top">How high up the edge is that water runs from.</param>
+    /// <param name="stuff">What it is made of.</param>
+    /// <param name="own">Its number of chance.</param>
+    private void Ring((Vector3[] Line, float Z) near, (Vector3[] Line, float Z) far, float outward, float forward, float top, OutpostStuff stuff, float own)
+    {
+        var count = near.Line.Length;
+        // Each length of it is a body, as it is when it is flat.
+        bodies += count;
+        var first = positions.Count / 3;
+        var gone = 0f;
+        // Its sharp corners have a point for each of the two sides that meet there; round ones have one for each step.
+        var isSharp = count == 4;
+        for (var i = 0; i < (isSharp ? 2 * count : count + 1); i++)
         {
-            var next = (i + 1) % outer.Length;
-            var (a, b, c, d) = (outer[i], outer[next], inner[next], inner[i]);
-            Flat([a with { Z = from.Z }, b with { Z = from.Z }, b with { Z = to.Z }, a with { Z = to.Z }], stuff, chance: own);
-            Flat([a with { Z = to.Z }, b with { Z = to.Z }, c with { Z = to.Z }, d with { Z = to.Z }], stuff, new Vector2(a.X, a.Y), chance: own);
-            Flat([c with { Z = from.Z }, d with { Z = from.Z }, d with { Z = to.Z }, c with { Z = to.Z }], stuff, chance: own);
+            var at = isSharp ? (i + 1) / 2 % count : i % count;
+            var turn = isSharp ? MathF.PI / 2 * ((i / 2) - 1) : MathF.PI / 2 * ((at / (count / 4)) - 1 + (at % (count / 4) / ((count / 4) - 1f)));
+            var (sin, cos) = MathF.SinCos(turn);
+            var normal = new Vector3(outward * cos, outward * sin, forward);
+            gone += i > 0 ? Vector3.Distance(near.Line[at], near.Line[isSharp ? i / 2 : i - 1]) : 0;
+            foreach (var (line, z) in new[] { near, far })
+            {
+                var point = line[at] with { Z = z };
+                var (way, lies) = forward > 0 ? (Vector3.UnitX, new Vector2(point.X, point.Y)) : (new Vector3(-sin, cos, 0), new Vector2(gone, outward * z));
+                Point(point, normal, way, lies, stuff, own, top - point.Y);
+            }
+        }
+
+        for (var i = 0; i < count; i++)
+        {
+            var a = first + (2 * i * (isSharp ? 2 : 1));
+            Four(a, a + 2, a + 3, a + 1, false);
         }
     }
 
