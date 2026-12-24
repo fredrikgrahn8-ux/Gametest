@@ -352,7 +352,7 @@ void fragment() {
 		look = plain(vec3(0.018, 0.018, 0.019) * (1.0 + 0.8 * lump.x), 0.0, 0.62);
 	} else if (stuff == GRIP) {
 		// Its colour is worn through to the metal where gloves take it, and what is left of it is grimy and chipped.
-		float touched = ramp(0.03, 0.15, lump.x + 0.5 * fine.y + 0.7 * (texture(chance, on / 0.11).x - 0.5));
+		float touched = ramp(0.15, 0.3, lump.x + 0.5 * fine.y + 0.5 * (texture(chance, on / 0.11).x - 0.5));
 		vec3 paint = vec3(0.52, 0.14, 0.018) * (0.62 + 0.9 * ramp(-0.3, 0.3, fine.z + 0.5 * lump.y));
 		look = plain(mix(paint, vec3(0.17, 0.16, 0.15), touched * 0.85), 0.6 * touched, 0.5);
 	} else if (stuff == FLAG) {
