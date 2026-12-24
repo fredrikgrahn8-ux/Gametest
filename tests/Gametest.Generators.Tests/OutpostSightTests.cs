@@ -25,6 +25,9 @@ public class OutpostSightTests
     [Fact]
     public void OneSeesPastAPost() => Assert.Equal(1f, OutpostSight.Of([Plate(-0.12f, 0.12f, 3, 0, 3)]).Free(new Vector3(0, 1.5f, 0), new Vector3(0, 1.5f, 6)), 3);
 
+    [Fact]
+    public void AtTheEdgeOfAWallTheWallIsStillInTheWay() => Assert.Equal(0.5f, OutpostSight.Of([Plate(-5, 0.1f, 3, 0, 3)]).Free(new Vector3(0, 1.5f, 0), new Vector3(0, 1.5f, 6)), 3);
+
     [Theory]
     [InlineData(29, -15.2f, 29, -20)]
     [InlineData(-4.7f, 13.8f, -4.7f, 9)]

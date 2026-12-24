@@ -62,7 +62,8 @@ public sealed class OutpostSight
         // Each side starts at the same place, so that nobody who stands close to a wall looks through it.
         var aside = Vector3.Cross(way, Vector3.UnitY);
         aside = aside.LengthSquared() < 1e-6f ? Vector3.UnitX * PastMetres : Vector3.Normalize(aside) * PastMetres;
-        return Math.Max(free, Math.Max(Reaches(from, way + aside), Reaches(from, way - aside)));
+        // A post lets both of them by; at the edge of a wall only one gets by, and the place itself is behind the wall, or in it.
+        return Math.Max(free, Math.Min(Reaches(from, way + aside), Reaches(from, way - aside)));
     }
 
     private void Add(Mesh wall)
