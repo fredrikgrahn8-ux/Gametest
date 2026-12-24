@@ -541,7 +541,8 @@ void fragment() {
 	if (stuff == SLAB) {
 		float low_ = broad.y * 1.7 + 0.75 * lump.x + 0.07 * fine.x - 0.12 * (look.height - 0.5);
 		// First it is only dark, then it is full, and last it stands over all but the highest.
-		float stands = low_ - 0.74 + 0.68 * damp;
+		// Out at the rim it has run off into the soil.
+		float stands = low_ - 0.74 + 0.68 * damp - 0.8 * ramp(0.55, 0.82, under_edge);
 		look.tone *= 1.0 - 0.12 * ramp(-0.2, 0.05, stands) * ramp(0.05, 0.3, damp);
 		look.rough = mix(look.rough, 0.42, ramp(-0.12, 0.05, stands) * ramp(0.05, 0.3, damp));
 		pool = ramp(0.0, 0.16, stands) * ramp(0.05, 0.3, damp) * ramp(0.9, 0.99, n.y);
