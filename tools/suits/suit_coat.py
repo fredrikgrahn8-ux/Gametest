@@ -256,7 +256,7 @@ class Suit:
         """Which of its triangles lie under another part everywhere, and need not be there on the form that the engine gets."""
         return np.zeros(len(piece.f), bool)
 
-    def told_wear(self, wear):
+    def told_wear(self, wear, piece):
         """The wear as it is painted, told as the picture has it: how early it comes when there is more and more of it."""
         return wear
 

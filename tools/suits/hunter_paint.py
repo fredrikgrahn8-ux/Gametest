@@ -16,13 +16,18 @@ def dusty(self, c, much=1.0, reach=0.34):
     c.wear += much * 0.85 * np.exp(-low / reach) * (0.35 + 0.65 * cloud) * (0.75 + 0.5 * many(c.p, 0.012, 403, 3))
 
 
+def muddy(c, low, reach, much=1.25):
+    """What was splashed up and has dried: thick at the edge and in tongues over it, and no two hands of it alike."""
+    c.mud += much * ease(low / reach, 1.0, 0.0) * ease(many(c.p * np.array([1, 1, 0.45], np.float32), 0.050, 405, 4) + 0.25 * ease(low / reach, 0.5, 0.0), 0.42, 0.72)
+
+
 def waxed(self, c, much=1.0):
     """Waxed cloth that has been out for years: it is dark where the wax is left, and dry and pale in creases, clouds and scuffs."""
     k = many(c.p, 0.085, 411, 4)
     c.tone *= 0.82 + 0.34 * k
-    c.wear += much * (0.30 * ease(many(c.p, 0.045, 413, 4), 0.52, 0.80) * ease(k, 0.35, 0.65))
+    c.wear += much * (0.20 * ease(many(c.p, 0.045, 413, 4), 0.52, 0.80) * ease(k, 0.35, 0.65))
     scuffs = ease(many(c.p * np.array([1, 1, 0.35], np.float32), 0.011, 419, 3), 0.64, 0.80) * ease(many(c.p, 0.06, 421, 3), 0.50, 0.70)
-    c.wear += much * 0.55 * scuffs
+    c.wear += much * 0.45 * scuffs
 
 
 def hide(self, c, much=1.0):
@@ -32,7 +37,7 @@ def hide(self, c, much=1.0):
     crack = creased(c.p, 0.0065, 433) ** 2 * ease(many(c.p, 0.05, 435, 3), 0.35, 0.70)
     c.lift(crack, -0.00025)
     c.tone *= 1 - 0.18 * crack
-    c.wear += much * (0.24 * ease(many(c.p, 0.0055, 443, 3), 0.50, 0.75) * ease(many(c.p, 0.040, 445, 3), 0.42, 0.68) + 0.24 * ease(many(c.p, 0.070, 437, 4), 0.52, 0.80))
+    c.wear += much * (0.14 * ease(many(c.p, 0.0055, 443, 3), 0.50, 0.75) * ease(many(c.p, 0.040, 445, 3), 0.42, 0.68) + 0.12 * ease(many(c.p, 0.070, 437, 4), 0.52, 0.80))
     c.lift(many(c.p, 0.022, 439, 3), 0.0008)
 
 
@@ -73,7 +78,8 @@ def paint_skirt(self, c, q):
     low = (1 - c.v["down"]) * (self.cut.belt - self.cut.hem)
     rubbed(c, low, 0.030, 0.55)
     patched(c, 0.86 if self.shut else 0.20)
-    dusty(self, c, 1.15, 0.40)
+    dusty(self, c, 1.4, 0.40)
+    muddy(c, low, 0.13)
 
 
 def patched(c, turned):
@@ -97,7 +103,8 @@ def patched(c, turned):
 
 def paint_hem(self, c, q):
     coat_paint.paint_hem(self, c, q)
-    dusty(self, c, 1.0)
+    dusty(self, c, 1.2)
+    muddy(c, 0 * c.wear, 0.13, 1.1)
 
 
 def paint_trousers(self, c, q):
@@ -251,18 +258,19 @@ def paint_goggles(self, c, q):
     s, h = c.v["s"], c.v["h"]
     x, y = s * 0.078, h * 0.0245
     d = np.maximum(np.abs(h) - 0.70, (np.abs(s) - 0.90) * 3.2)
-    hard(self, c, np.abs(np.abs(h) - 0.90) * 0.0245 + 0.0002, 511)
-    c.wear += 0.45 * ease(np.abs(h), 0.72, 0.90) * many(c.p, 0.008, 513, 3)
-    c.tone *= 1 - 0.55 * ease(np.abs(h), 1.00, 1.03)
+    c.weather(self.floor)
+    c.wear += 0.35 * ease(np.abs(np.abs(h) - 0.90), 0.05, 0.0) * many(c.p, 0.008, 513, 3)
+    c.tone *= 0.62 * (1 - 0.45 * ease(np.abs(h), 1.00, 1.03))
     c.tone *= 1 - 0.60 * np.clip(1 - np.abs(d - 0.02) / 0.05, 0, 1)
     pane = ease(d, 0.0, -0.03)
-    sky = 0.20 + 0.24 * ease(h, -0.5, 0.65) + 0.10 * (many(np.stack([x, y], 1), (0.05, 0.014), 515, 3) - 0.5)
+    sky = 0.30 + 0.10 * ease(h, -0.6, 0.6) + 0.14 * (many(np.stack([x, y], 1), (0.05, 0.014), 515, 3) - 0.5)
     grit = ease(many(np.stack([x + 0.5 * y, y], 1), (0.030, 0.0011), 517, 2), 0.70, 0.86) + 0.8 * ease(many(np.stack([x - 0.8 * y, y * 0.6 + x * 0.2], 1), (0.0010, 0.022), 519, 2), 0.74, 0.88)
-    shown = np.clip(sky + 0.22 * ease(d, -0.32, -0.02) + 0.20 * grit, 0.1, 0.95)
+    # Dust has stayed along the frame, where no thumb comes.
+    shown = np.clip(sky + 0.16 * ease(d, -0.30, -0.03) * many(c.p, 0.012, 516, 3) + 0.14 * grit, 0.1, 0.95)
     c.tone = c.tone * (1 - pane) + pane * shown
     c.other = np.maximum(c.other, pane)
     # Where a pane is worn it is dull (suit.gdshader).
-    c.wear = c.wear * (1 - pane) + pane * (0.95 + 0.4 * grit)
+    c.wear = c.wear * (1 - pane) + pane * (1.0 + 0.4 * grit)
     c.lift(pane * grit, -0.00010)
 
 
@@ -288,8 +296,8 @@ def paint_yoke(self, c, q):
     rubbed(c, e, 0.0085, 1.25)
     c.tone *= np.where(face, 1, 0.55)
     # Over the top it is pale from rain and straps, long scuffs run down, and creases go across where the arm bends it.
-    c.wear += 0.42 * ease(c.n[:, 2], 0.45, 0.95) * (0.3 + 0.9 * many(c.p, 0.045, 531, 4))
-    c.wear += 0.60 * ease(many(flat, (0.007, 0.045), 533, 3), 0.62, 0.82)
+    c.wear += 0.30 * ease(c.n[:, 2], 0.45, 0.95) * (0.3 + 0.9 * many(c.p, 0.045, 531, 4))
+    c.wear += 0.45 * ease(many(flat, (0.007, 0.045), 533, 3), 0.64, 0.84)
     pushed(c, flat[:, ::-1], (0.022, 0.080), 535, 0.0024, pale=0.18)
     folds(c, 0.8)
     hide(self, c, 1.15)
@@ -435,7 +443,7 @@ def paint_boot(self, c, q):
     hide(self, c, 1.0)
     dusty(self, c, 0.6, 0.14)
     c.weather(self.floor)
-    c.mud += 0.55 * ease(z, 0.060, 0.010) * many(c.p, 0.022, 187, 4)
+    muddy(c, z, 0.10)
 
 
 def paint_sole_edge(self, c, q):
@@ -453,8 +461,9 @@ def paint_shaft(self, c, q):
     pushed(c, np.stack([t, turn * r], 1), (0.016, 0.075), 591, 0.0042, 0.35 + 0.65 * on, pale=0.22)
     folds(c, 1.3)
     hide(self, c, 1.1)
-    dusty(self, c, 0.8, 0.20)
+    dusty(self, c, 1.0, 0.24)
     c.weather(self.floor)
+    muddy(c, np.maximum(c.p[:, 2] - self.floor - 0.06, 0), 0.16, 0.9)
 
 
 def paint_fold(self, c, q):

@@ -323,7 +323,7 @@ def painted(suit, forms, bakes, size):
         q.paint(c, q)
         # Nothing wears evenly: it goes thread by thread, and in spots.
         c.wear *= 0.45 + 0.75 * many(p, 0.016, 301, 5) + 0.35 * noise(p, 0.0022, 303)
-        c.wear = suit.told_wear(c.wear)
+        c.wear = suit.told_wear(c.wear, q)
         # What is raised becomes slope: along the picture's two ways, in metres to metres.
         h = np.full((size, size), np.nan, np.float32)
         h[at] = c.h

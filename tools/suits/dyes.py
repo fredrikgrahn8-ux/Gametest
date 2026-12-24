@@ -23,10 +23,11 @@ SHIELD = {"woman": {SHELL: ("#4d585e", "#7d7a6d"), HIDE: ("#2f2926", "#6a5d52"),
 # The hunter's cloth and leather are nearly one colour, a dark grey olive, and what tells one part from another is what it is made of and where it has gone dry and pale. Who is who is told by small things in an old dye that has faded:
 # her gaiter and her patch are rust, his patch is blue. What is folded out is lined with brown wool, and not with mirror cloth.
 HUNTER = {
-    "woman": (["#4c4842", "#5a5048", "#2b2a29", "#44403b", "#49453f", "#39332f", "#48443d", "#48443d", "#484947", "#676461", "#272625", "#302c2b", "#4e3e3b", "#39332f", "#3f3e3c", "#554742"],
-              ["#898177", "#86786d", "#484543", "#6d665c", "#706961", "#7c7167", "#81786b", "#80776b", "#81807c", "#9e9a95", "#4b4947", "#58514f", "#7b6864", "#7c7167", "#74716e", "#81736a"]),
-    "man": (["#4a4944", "#574e46", "#2b2928", "#43413b", "#484641", "#36322f", "#48443c", "#45433c", "#494947", "#696461", "#272524", "#2e2b2a", "#44423d", "#36322f", "#3e3d3b", "#4c4e4c"],
-            ["#898177", "#86756b", "#494543", "#6b655c", "#6f6962", "#7b6e65", "#81776b", "#7f776c", "#84807c", "#a19a95", "#4a4745", "#57504e", "#6c665e", "#7b6e65", "#74706d", "#7b7874"]),
+    # Darker than the ground at night and in fog, for that is what they are found by there.
+    "woman": (["#46423a", "#554b40", "#292826", "#3f3b34", "#444037", "#312c27", "#423e35", "#423e35", "#434441", "#64625b", "#242322", "#2c2826", "#463e35", "#312c27", "#3a3934", "#50473d"],
+              ["#857d6d", "#827563", "#454440", "#686153", "#6c6557", "#6b6153", "#7c735f", "#7a715f", "#7c7c75", "#9a978d", "#484744", "#554e46", "#70675a", "#6b6153", "#6f6c63", "#7c7062"]),
+    "man": (["#43433a", "#534a3f", "#282725", "#3e3d35", "#424137", "#302d28", "#413f35", "#3f3e35", "#434441", "#64625b", "#242322", "#2b2926", "#3f3e35", "#302d28", "#383832", "#474840"],
+            ["#84806f", "#7f7462", "#454440", "#67634f", "#6b6757", "#6a6254", "#7a7461", "#78735f", "#7c7c75", "#9a978d", "#484744", "#544e47", "#68645a", "#6a6254", "#6e6c62", "#747468"]),
 }
 
 
@@ -35,7 +36,7 @@ def of(suit, who):
     whole, bared = list(whole), list(bared)
     if suit == "hunter":
         whole, bared = HUNTER[who]
-        return {"whole": whole, "bared": bared, "sewn": [whole[1], *["#6f6a5b"] * 4, WIRE, WIRE, "#6f6a5b", "#61655f", WIRE, WIRE, "#6f6a5b", "#6f6a5b", whole[1], "#7a7566", THREAD], "mirrors": 0.0}
+        return {"whole": whole, "bared": bared, "sewn": [whole[1], *["#6f6a5b"] * 4, WIRE, WIRE, "#6f6a5b", "#61655f", WIRE, WIRE, "#6f6a5b", "#6f6a5b", whole[1], "#7a7566", THREAD], "mirrors": 0.0, "weave": 0.35, "greased": 0.8}
     if suit == "shield":
         for stuff, (new, worn) in SHIELD[who].items():
             whole[stuff], bared[stuff] = new, worn

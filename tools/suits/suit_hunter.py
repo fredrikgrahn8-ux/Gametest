@@ -7,7 +7,7 @@ from suit_coat import *  # noqa: F401,F403
 from suit_coat import COLLAR, FRONT, STUFF
 
 # What these parts have near by; the rest is as the coat has it.
-THINNED = {"cap crown": 230, "peak": 80, "flaps": 120, "flap strap": 18, "goggles": 130, "goggles strap": 48, "gaiter": 180, "collar": 180, "lapel": 40, "collar tab": 12, "front": 70, "chest strap": 14, "buckle": 14,
+THINNED = {"cap crown": 230, "peak": 80, "flaps": 120, "flap strap": 18, "goggles": 130, "goggles strap": 48, "gaiter": 180, "collar": 180, "lapel": 40, "collar tab": 12, "front": 70, "chest strap": 20, "buckle": 14,
            "skirt pocket": 46, "skirt flap": 22, "yoke back": 60, "yoke shoulder": 104, "pouch": 34, "pouch lid": 28, "pouch latch": 10, "flask": 70, "flask strap": 14, "guard": 100, "wrist strap": 18, "shaft": 116, "shaft fold": 64,
            "boot strap": 18, "boot buckle": 10, "roll": 90, "roll strap": 16, "skirt hem": 84, "lead": 90}
 
@@ -71,8 +71,10 @@ class Suit(suit_coat.Suit):
         print("SUIT covered", int(got.sum()), "of", len(got), flush=True)
         return got
 
-    def told_wear(self, wear):
-        """So told that somebody who goes out in it has on as much as is painted: the shader lets nothing be seen of what is little, and all of what is much."""
+    def told_wear(self, wear, piece):
+        """So told that somebody who goes out in it has on as much as is painted: the shader lets nothing be seen of what is little, and all of what is much. On painted sheet that is as it should be."""
+        if piece.stuff in (STUFF["steel"], STUFF["shell"]):
+            return wear
         w = np.clip(wear, 0, 1) * 0.72
         x = 0.5 - np.sin(np.arcsin(1 - 2 * w) / 3)
         return np.where(w < 0.02, BEGINS * np.sqrt(w / 0.02), BEGINS + SOFT * x)
@@ -148,8 +150,8 @@ class Suit(suit_coat.Suit):
         cut, coat = self.cut, self.hung["coat"]
         on = tree(coat["p"], coat["f"])
         z = np.linspace(self.J["neck_01"][2] - 0.020, cut.belt - 0.004, 27)
-        s = np.r_[0.0, 0.0, 0.05, np.linspace(0.15, 1, 9)]
-        gap = np.r_[-0.0020, 0.0052, 0.0070, 0.0066, 0.0064, 0.0062, 0.0060, 0.0056, 0.0050, 0.0040, 0.0020, -0.0015]
+        s = np.r_[0.0, 0.0, 0.05, np.linspace(0.15, 1, 9), 1.0]
+        gap = np.r_[-0.0020, 0.0052, 0.0070, 0.0066, 0.0064, 0.0062, 0.0060, 0.0056, 0.0052, 0.0048, 0.0044, 0.0040, -0.0040]
         rows = []
         for zz in z:
             y = cut.trunk.middle(np.array([zz]))[0]
@@ -187,7 +189,7 @@ class Suit(suit_coat.Suit):
             x = np.linspace(-0.112, 0.060, 15)
             y = cut.trunk.middle(np.array([z]))[0]
             path = np.stack([x, 0 * x + y - 0.10, z + 0.10 * (x + 0.03)], 1)
-            on, no = laid(path, self.outer, np.stack([x * 1.5, 0 * x - 1, 0 * x], 1), 0.0010, even=16)
+            on, no = laid(path, self.outer, np.stack([x * 1.5, 0 * x - 1, 0 * x], 1), 0.0026, even=16)
             self.add(ribbon(on, no, 0.026, 0.0032, "chest strap", "ChestPlate", STUFF["leather"], self.like_outer, self.paint_strap)).matters = 1.2
             i = 3
             self.box((0.034, 0.036, 0.0080), (3, 2, 1), "buckle", "ChestPlate", self.like(self.outer_form, on[i]), on[i] + no[i] * 0.0045, no[i], self.paint_buckle)
@@ -247,7 +249,9 @@ class Suit(suit_coat.Suit):
             if (nn * (tri.mean(1) - middle)).sum() < 0:
                 side = side[:, ::-1]
             f = np.concatenate([f, side])
-            q = Piece(name, "Cloak", STUFF["leather"], points_, f, four(carried(points_, coat)), paint=self.paint_yoke)
+            # Thick leather does not crease where the shoulder does: it bends over a hand's breadth.
+            w = drawn(carried(points_, coat), edges_of(f), 24, 0.5)
+            q = Piece(name, "Cloak", STUFF["leather"], points_, f, four(w), paint=self.paint_yoke)
             x = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(outer[m // 2], axis=0), axis=1))])
             y = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(outer[:, n // 2], axis=0), axis=1))])
             u, v = (k.reshape(-1) for k in np.meshgrid(x, y))
