@@ -889,6 +889,7 @@ public partial class Match : Node3D
         buoys.Refresh(camera.GlobalPosition, OnGround);
         coarse.Refresh(OwnFeet());
         ShowHeard();
+        LookAtDistress();
         workSites.Place(OnGround);
         silo.Place(OnGround);
         outpost.Refresh(OnGround, groundReady, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
@@ -921,7 +922,8 @@ public partial class Match : Node3D
             Controls: hasControls,
             Ready: standing && (connection?.IsUp ?? false),
             Works: workHeld || (job?.Safely ?? false),
-            Downed: downed);
+            Downed: downed,
+            Distress: distress.State);
         return comrade.Look(handoff, seen, ref headingDegrees, delta);
     }
 
@@ -1223,6 +1225,7 @@ public partial class Match : Node3D
         if (back.Done)
         {
             GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: glided back to ({x:0.00}, {z:0.00}) m"));
+            SetDownIfFetched();
         }
     }
 
@@ -1234,6 +1237,8 @@ public partial class Match : Node3D
             GD.Print($"match: put-back of turn {back.Turn} ignored, a newer one was taken");
             return;
         }
+
+        fetched |= IsFar(back.State);
 
         // The server's last good state is the put-back state: the next steps are judged, and predicted, from there.
         lastSent = back.State;
@@ -1648,6 +1653,9 @@ public partial class Match : Node3D
             case BackpackNow now when welcome is not null:
                 ShowBackpack(now);
                 break;
+            case DistressNow or BackpackNear or Emptied when welcome is not null:
+                distress.Take(message, (long)Time.GetTicksMsec());
+                break;
             case Heard heard when welcome is not null:
                 OnHeard(heard);
                 break;
@@ -1893,7 +1901,11 @@ public partial class Match : Node3D
         if (pickUpKey.Pressed(Input.IsActionPressed("pick_up")))
         {
             var (ownX, ownZ) = ((int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
-            if (outpost.Press(ownX, ownZ, out var asked))
+            if (distress.IsDown)
+            {
+                // The key is the distress signal's (Match.Distress.cs).
+            }
+            else if (outpost.Press(ownX, ownZ, out var asked))
             {
                 // The nearest thing is a place at the outpost: the key is its.
                 if (asked is not null)
@@ -1903,7 +1915,7 @@ public partial class Match : Node3D
             }
             else
             {
-                connection?.SendReliable(new PickUp(ThingPick.NearestCrate(crates.Seen, ownX, ownZ, PickUpReachCm, [.. carried.Select(c => c.Id)])));
+                connection?.SendReliable(ThingPick.Take(ThingPick.NearestCrate(crates.Seen, ownX, ownZ, PickUpReachCm, [.. carried.Select(c => c.Id)])));
                 GD.Print("match: pick up");
             }
         }
