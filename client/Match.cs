@@ -901,7 +901,7 @@ public partial class Match : Node3D
         padShoulder &= Input.IsActionPressed("wear");
         // A tap can be shorter than a frame: then it was pressed in this one and is up already.
         shoulder.Look(!smoke && hasControls ? Input.IsActionPressed("shoulder") || Input.IsActionJustPressed("shoulder") || padShoulder : null, delta);
-        own?.IsNamed = !shoulder.IsOn;
+        own.IsNamed = !shoulder.IsOn;
         PlaceCamera();
         buoys.Refresh(camera.GlobalPosition, OnGround);
         coarse.Refresh(OwnFeet());
