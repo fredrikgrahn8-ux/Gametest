@@ -127,28 +127,22 @@ public class OutpostSolidsTests
         Assert.False(SolidWorld.Hides(narrow.First(s => s.On.Contains(post.XCm, post.ZCm)), OutpostSolids.All));
     }
 
-    // Going through the one box round the town first says the same as asking each solid that hides, from inside and outside.
+    // A line asks only the solids in the squares it passes, and says the same as asking each solid that hides: from everywhere
+    // round the town, along the squares' own edges, from the solids' corners, and of every length.
     [Fact]
-    public void TheBoxRoundTheTownAnswersAsEachSolidWould()
+    public void ALineAnswersAsEachSolidWould()
     {
         var hiding = OutpostSolids.All.Where(s => SolidWorld.Hides(s, OutpostSolids.All)).ToList();
         Assert.InRange(hiding.Count, OutpostSolids.All.Count / 2, OutpostSolids.All.Count - 1);
         var (behind, clear) = (0, 0);
-        for (var x = -9_000; x <= 9_000; x += 900)
+        foreach (var (from, to) in Lines(hiding))
         {
-            for (var z = -9_000; z <= 9_000; z += 900)
-            {
-                foreach (var (toX, toZ) in new[] { (-500, 2_700), (1_000, -300), (7_000, 100), (-8_000, -7_000) })
-                {
-                    var (from, to) = (At(x, z), At(toX, toZ));
-                    var each = hiding.Any(s => !Sightline.Passes(Ground.SmallWorld, from.XCm, from.ZCm, to.XCm, to.ZCm, s.On, s.HeightCm));
-                    Assert.Equal(each, Town.Between(Ground.SmallWorld, from.XCm, from.ZCm, to.XCm, to.ZCm));
-                    (behind, clear) = each ? (behind + 1, clear) : (behind, clear + 1);
-                }
-            }
+            var each = hiding.Any(s => !Sightline.Passes(Ground.SmallWorld, from.XCm, from.ZCm, to.XCm, to.ZCm, s.On, s.HeightCm));
+            Assert.True(each == Town.Between(Ground.SmallWorld, from.XCm, from.ZCm, to.XCm, to.ZCm), $"{from} to {to}: {each}");
+            (behind, clear) = each ? (behind + 1, clear) : (behind, clear + 1);
         }
 
-        Assert.True(behind > 50 && clear > 50, $"{behind} behind, {clear} clear");
+        Assert.True(behind > 10_000 && clear > 10_000, $"{behind} behind, {clear} clear");
     }
 
     // The slanting wind wall is made of squares that lie over each other: no step goes through between them, wherever along it but round
@@ -179,6 +173,32 @@ public class OutpostSolidsTests
         foreach (var start in Enumerable.Range(0, bots.Places.Count).Select(bots.PlaceFor))
         {
             Assert.True(FootWay.IsClear(start, new State(-178_000, start.ZCm, 0)), $"{start}");
+        }
+    }
+
+    // 90 000 lines, scattered by Knuth's multiplicative hash: the same in every run.
+    private static IEnumerable<(State From, State To)> Lines(List<Solid> hiding)
+    {
+        var (west, south) = (hiding.Min(s => s.On.MinXCm), hiding.Min(s => s.On.MinZCm));
+        uint last = 1;
+        for (var i = 0; i < 30_000; i++)
+        {
+            var from = At(Next(18_000) - 9_000, Next(18_000) - 9_000);
+            yield return (from, At(Next(18_000) - 9_000, Next(18_000) - 9_000));
+            var near = At(Next(9_000) - 4_500, Next(9_000) - 4_500);
+            yield return (near, new State(near.XCm + Next(1_200) - 600, near.ZCm + Next(1_200) - 600, 0));
+
+            // Straight along an edge of the squares of 5 m, or a centimetre beside it, and from a solid's corner.
+            var (edge, on) = ((Next(24) * 500) + Next(3) - 1, hiding[Next(hiding.Count)].On);
+            yield return i % 3 == 0 ? (new State(west + edge, near.ZCm, 0), new State(west + edge, from.ZCm, 0))
+                : i % 3 == 1 ? (new State(near.XCm, south + edge, 0), new State(from.XCm, south + edge, 0))
+                : (new State(on.MaxXCm, on.MinZCm, 0), near);
+        }
+
+        int Next(int below)
+        {
+            last = (last * 2_654_435_761) + 12_345;
+            return (int)((last >> 8) % (uint)below);
         }
     }
 
