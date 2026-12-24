@@ -34,7 +34,7 @@ public partial class SuitCloth : SkeletonModifier3D
 
     // Along a leg from the hip to the knee and on to the ankle: where it is felt, and how thick it is there with what is worn on it.
     private static readonly (bool Shin, float At, float Radius)[] Leg =
-        [(false, 0.15f, 0.094f), (false, 0.4f, 0.092f), (false, 0.7f, 0.086f), (false, 0.97f, 0.082f), (true, 0.3f, 0.080f), (true, 0.6f, 0.074f), (true, 0.85f, 0.066f)];
+        [(false, 0.15f, 0.098f), (false, 0.4f, 0.097f), (false, 0.7f, 0.091f), (false, 0.97f, 0.085f), (true, 0.3f, 0.080f), (true, 0.6f, 0.074f), (true, 0.85f, 0.066f)];
 
     private readonly List<Strip> strips = [];
     private readonly List<Joint> joints = [];
