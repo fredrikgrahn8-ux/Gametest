@@ -45,8 +45,9 @@ internal sealed record LandWork(
         var scarred = Task.Run(() => scars.Bytes(given), given);
         var happened = places.Aggregate((IHighlandHappened)new LandHappened(marks.Result, chance, scars), (rest, place) => place.Among(rest));
         var cover = new HighlandCover(ground, chance, happened, knollsRise: true);
+        var (line, strands) = LandTether.Build(beyond.Height);
         return new LandWork(
             ground, ground.Slopes(), ground.Hills(), beyond, stead, marks.Result.Bytes(), traces.Result, new LandGrowth(ground, cover, chance, Seed, places, scars),
-            HighlandBanks.Build(stead, chance, HighlandYard.Match), HighlandDebris.Build(stead, Seed, HighlandYard.Match), soot.Result, placeMarks.Result is { } bytes ? (placed!.Middle, bytes) : null, scarred.Result, [.. LandWrecks.Far(beyond.Height), .. LandWrecks.Near(ground, scars, places)]);
+            HighlandBanks.Build(stead, chance, HighlandYard.Match), HighlandDebris.Build(stead, Seed, HighlandYard.Match), soot.Result, placeMarks.Result is { } bytes ? (placed!.Middle, bytes) : null, scarred.Result, [.. LandWrecks.Far(beyond.Height), line, strands, .. LandWrecks.Near(ground, scars, places)]);
     }
 }

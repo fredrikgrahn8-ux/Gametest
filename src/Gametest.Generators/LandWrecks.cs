@@ -3,9 +3,16 @@ namespace Gametest.Generators;
 /// <summary>Something of people's that lies on the land, in one form: its points are where they are on the ground.</summary>
 /// <param name="Name">What it is.</param>
 /// <param name="Mesh">Its form.</param>
-/// <param name="Colours">Four bytes a point: its colour, and one that nothing uses.</param>
+/// <param name="Colours">Four bytes a point: its colour, and how much the wind moves it.</param>
 /// <param name="Middle">Where it is, for whoever asks how far off that is.</param>
-public sealed record LandWreck(string Name, Mesh Mesh, byte[] Colours, (double X, double Y, double Z) Middle);
+public sealed record LandWreck(string Name, Mesh Mesh, byte[] Colours, (double X, double Y, double Z) Middle)
+{
+    /// <summary>Whether it is so great that it is seen from everywhere, wherever its middle is.</summary>
+    public bool IsGreat { get; init; }
+
+    /// <summary>Whether the wind moves it.</summary>
+    public bool Sways { get; init; }
+}
 
 /// <summary>
 /// What people have left on the land in the time when everything came down from above (the concept's section 1): an arc of a station's ring, a freighter's hull and a lift's leg, half sunk and stripped of all that could be
@@ -25,10 +32,10 @@ public static class LandWrecks
 
     private const double Turn = 2 * Math.PI;
 
-    private static readonly (double R, double G, double B) Hull = (0.235, 0.225, 0.205);
-    private static readonly (double R, double G, double B) Primer = (0.2, 0.135, 0.09);
-    private static readonly (double R, double G, double B) Burnt = (0.055, 0.05, 0.048);
-    private static readonly (double R, double G, double B) Frame = (0.15, 0.135, 0.125);
+    internal static readonly (double R, double G, double B) Hull = (0.235, 0.225, 0.205);
+    internal static readonly (double R, double G, double B) Primer = (0.2, 0.135, 0.09);
+    internal static readonly (double R, double G, double B) Burnt = (0.055, 0.05, 0.048);
+    internal static readonly (double R, double G, double B) Frame = (0.15, 0.135, 0.125);
     private static readonly (double R, double G, double B) Rust = (0.2, 0.095, 0.05);
     private static readonly (double R, double G, double B) Paint = (0.42, 0.4, 0.36);
     private static readonly (double R, double G, double B) Signal = (0.42, 0.13, 0.045);
@@ -52,7 +59,7 @@ public static class LandWrecks
         const double thick = 12;
         const int pieces = 34;
         const int sides = 10;
-        var maker = new Maker();
+        var maker = new WreckMaker();
         // It stands across the way that one looks at it from the silo and from the outpost, and leans.
         var (along, up) = (new Vec(-0.18, 0, 1).Unit(), new Vec(0.22, 1, 0.04).Unit());
         var out_ = along.Cross(up).Unit();
@@ -100,7 +107,7 @@ public static class LandWrecks
         const double thick = 25;
         const int pieces = 19;
         const int sides = 14;
-        var maker = new Maker();
+        var maker = new WreckMaker();
         var along = new Vec(-0.8, 0.27, -0.6).Unit();
         var aside = along.Cross(new Vec(0, 1, 0)).Unit();
         var up = aside.Cross(along).Unit();
@@ -147,7 +154,7 @@ public static class LandWrecks
     {
         const double x = -420;
         const double z = -2360;
-        var maker = new Maker();
+        var maker = new WreckMaker();
         var foot = new Vec(x, height(x, z) - 4, z);
         var way = new Vec(-0.3, 1, 0.12).Unit();
         var bent = new Vec(-0.93, -0.36, 0.1).Unit();
@@ -158,7 +165,7 @@ public static class LandWrecks
         return maker.Done("leg", (x, foot.Y, z));
     }
 
-    private static void Mast(Maker maker, Vec from, Vec way, double length, double wide, double narrow, int bays)
+    private static void Mast(WreckMaker maker, Vec from, Vec way, double length, double wide, double narrow, int bays)
     {
         var aside = way.Cross(new Vec(0.2, 0.1, 1)).Unit();
         var across = way.Cross(aside).Unit();
@@ -198,7 +205,7 @@ public static class LandWrecks
                 continue;
             }
 
-            var maker = new Maker();
+            var maker = new WreckMaker();
             var (sin, cos) = Math.SinCos(Turn * Chance(2));
             var (wide, deep) = (1.05 + (0.35 * Chance(3)), 0.95 + (0.5 * Chance(4)));
             var (across, along) = (2 + (int)(3 * Chance(5)), 2 + (int)(4 * Chance(6)));
@@ -270,7 +277,7 @@ public static class LandWrecks
                 continue;
             }
 
-            var maker = new Maker();
+            var maker = new WreckMaker();
             Vec On(double dx, double dz, double lifts) => new(x + dx, ground.Drawn(x + dx, z + dz).Height + lifts, z + dz);
             if (isCross)
             {
@@ -298,142 +305,8 @@ public static class LandWrecks
 
     private static bool IsClear(IReadOnlyList<LandPlace> places, double x, double z, double reach) => places.All(p => p.HasRoom(x, z, reach));
 
-    private static (double R, double G, double B) Mixed((double R, double G, double B) a, (double R, double G, double B) b, double share) =>
+    internal static (double R, double G, double B) Mixed((double R, double G, double B) a, (double R, double G, double B) b, double share) =>
         (a.R + ((b.R - a.R) * share), a.G + ((b.G - a.G) * share), a.B + ((b.B - a.B) * share));
 
-    private static (double R, double G, double B) Bright((double R, double G, double B) a, double by) => (a.R * by, a.G * by, a.B * by);
-
-    /// <summary>Flat pieces, each with its own points and its own colour.</summary>
-    private sealed class Maker
-    {
-        private readonly MeshBuilder builder = new();
-        private readonly List<byte> colours = [];
-
-        /// <summary>A flat piece that looks this way.</summary>
-        private void Face(Vec a, Vec b, Vec c, Vec d, Vec outward, (double R, double G, double B) tone)
-        {
-            var square = (c - a).Cross(d - b);
-            if (square.Dot(square) < 1e-14)
-            {
-                return;
-            }
-
-            var looks = square.Unit();
-            if (looks.Dot(outward) < 0)
-            {
-                (b, d, looks) = (d, b, looks * -1);
-            }
-
-            var first = 0;
-            foreach (var (p, i) in new[] { a, b, c, d }.Select((p, i) => (p, i)))
-            {
-                var at = builder.Vertex((float)p.X, (float)p.Y, (float)p.Z, (float)looks.X, (float)looks.Y, (float)looks.Z);
-                first = i == 0 ? at : first;
-                colours.AddRange([Byte(tone.R), Byte(tone.G), Byte(tone.B), 255]);
-            }
-
-            builder.Triangle(first, first + 1, first + 2);
-            builder.Triangle(first, first + 2, first + 3);
-        }
-
-        /// <summary>A plate of a hull that is seen from within too, and is dark there.</summary>
-        public void Panel(Vec a, Vec b, Vec c, Vec d, (double R, double G, double B) tone, Vec inside)
-        {
-            var outward = ((a + b + c + d) * 0.25) - inside;
-            Face(a, b, c, d, outward, tone);
-            var inner = outward.Unit() * -0.35;
-            Face(a + inner, b + inner, c + inner, d + inner, outward * -1, Bright(Frame, 0.6));
-        }
-
-        /// <summary>A plate on the ground, with its edges down.</summary>
-        public void Plate(Vec a, Vec b, Vec c, Vec d, double thick, (double R, double G, double B) tone)
-        {
-            var up = new Vec(0, 1, 0);
-            var middle = (a + b + c + d) * 0.25;
-            Face(a, b, c, d, up, tone);
-            foreach (var (p, q) in new[] { (a, b), (b, c), (c, d), (d, a) })
-            {
-                Face(p, q, q - (up * thick), p - (up * thick), ((p + q) * 0.5) - middle, Bright(tone, 0.55));
-            }
-        }
-
-        public void Beam(Vec from, Vec to, double wide, (double R, double G, double B) tone)
-        {
-            var way = (to - from).Unit();
-            var aside = way.Cross(Math.Abs(way.Y) > 0.9 ? new Vec(1, 0, 0) : new Vec(0, 1, 0)).Unit() * (wide / 2);
-            var up = aside.Unit().Cross(way) * (wide / 2);
-            foreach (var (n, m) in new[] { (aside, up), (up, aside), (aside * -1, up), (up * -1, aside) })
-            {
-                Face(from + n + m, to + n + m, to + n - m, from + n - m, n, tone);
-            }
-        }
-
-        /// <summary>An upright post with a lid.</summary>
-        public void Post(Vec from, Vec to, double half, (double R, double G, double B) tone)
-        {
-            Vec[] corners = [new(half, 0, half), new(-half, 0, half), new(-half, 0, -half), new(half, 0, -half)];
-            for (var i = 0; i < 4; i++)
-            {
-                var (p, q) = (corners[i], corners[(i + 1) % 4]);
-                Face(from + p, from + q, to + q, to + p, p + q, tone);
-            }
-
-            Face(to + corners[0], to + corners[1], to + corners[2], to + corners[3], new Vec(0, 1, 0), tone);
-        }
-
-        public void Hoop(IReadOnlyList<Vec> corners, double wide, (double R, double G, double B) tone)
-        {
-            for (var i = 0; i < corners.Count; i++)
-            {
-                Beam(corners[i], corners[(i + 1) % corners.Count], wide, tone);
-            }
-        }
-
-        public void Slab(Vec from, Vec to, Vec aside, double half, double thick, (double R, double G, double B) tone)
-        {
-            var way = (to - from).Unit();
-            var up = aside.Cross(way).Unit() * (thick / 2);
-            var out_ = aside.Unit() * half;
-            Vec[] ends = [from, to];
-            Face(from + out_ + up, to + out_ + up, to - out_ + up, from - out_ + up, up, tone);
-            Face(from + out_ - up, to + out_ - up, to - out_ - up, from - out_ - up, up * -1, Bright(tone, 0.6));
-            Face(from + out_ + up, to + out_ + up, to + out_ - up, from + out_ - up, out_, tone);
-            Face(from - out_ + up, to - out_ + up, to - out_ - up, from - out_ - up, out_ * -1, tone);
-            foreach (var (end, i) in ends.Select((e, i) => (e, i)))
-            {
-                Face(end + out_ + up, end - out_ + up, end - out_ - up, end + out_ - up, way * (i == 0 ? -1 : 1), tone);
-            }
-        }
-
-        /// <summary>An engine's bell, open at its end.</summary>
-        public void Bell(Vec foot, Vec way, double narrow, double wide, double length, (double R, double G, double B) tone)
-        {
-            const int sides = 12;
-            var aside = way.Cross(new Vec(0, 1, 0)).Unit();
-            var up = aside.Cross(way).Unit();
-            Vec At(double s, int k)
-            {
-                var (sin, cos) = Math.SinCos(Turn * k / sides);
-                var r = narrow + ((wide - narrow) * Math.Sqrt(s));
-                return foot + (way * (length * s)) + (aside * (r * cos)) + (up * (r * sin));
-            }
-
-            foreach (var (from, to) in new[] { (0.0, 0.3), (0.3, 1.0) })
-            {
-                for (var k = 0; k < sides; k++)
-                {
-                    Panel(At(from, k), At(to, k), At(to, k + 1), At(from, k + 1), tone, foot + (way * (length * from)));
-                }
-            }
-        }
-
-        public LandWreck Done(string name, (double X, double Y, double Z) middle) => new(name, builder.Build(), [.. colours], middle);
-
-        // As the eye sees it: Godot's vertex colours are told to be so.
-        private static byte Byte(double light)
-        {
-            var l = Math.Clamp(light, 0, 1);
-            return (byte)Math.Round(255 * (l <= 0.0031308 ? 12.92 * l : (1.055 * Math.Pow(l, 1 / 2.4)) - 0.055));
-        }
-    }
+    internal static (double R, double G, double B) Bright((double R, double G, double B) a, double by) => (a.R * by, a.G * by, a.B * by);
 }
