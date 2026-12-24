@@ -23,6 +23,12 @@ public sealed class OutpostHappened(HighlandField chance) : IHighlandHappened
         [(19.6, 23), (18.2, 26.6), (14, 27.2), (10.8, 27.6)],
     ];
 
+    // The evening's own ways, straight over whatever lies there: from the one place to the next.
+    private static readonly (double X, double Z)[][] Walked =
+    [
+        [(23, -15), (30, -15), (20.4, -13.4), (-15, -20), (54, -24)], [(54, -24), (-5, 15), (30, -15)], [(36, -1), (21.1, 1), (-5, 15), (6, 9), (10, 28)],
+    ];
+
     // Along what lies covered in the ground: there everybody goes, and beside the lids as often as on them.
     private static readonly (double X, double Z)[][] Covered = [[(9.2, -9.4), (13.6, 7.2)], [.. OutpostForm.BankWay.Select(p => ((double)p.X, (double)p.Y))]];
 
@@ -47,8 +53,8 @@ public sealed class OutpostHappened(HighlandField chance) : IHighlandHappened
         var often = chance.At(x / 13, z / 13).Z + (0.7 * (small.Z - 0.5));
         bare = Math.Max(bare, (0.12 + (0.44 * HighlandGround.Smooth(0.35, 0.75, often))) * (1 - HighlandGround.Smooth(0.2, 2.4, (OutpostPlan.Yard.From(100 * x, 100 * z) / 100) + uneven)));
         bare = Math.Max(bare, 0.75 * (1 - HighlandGround.Smooth(1.2, 3.2, Math.Min(From(Way, x, z), From(PlateWay, x, z)) + uneven)));
-        // Nothing grows through what was poured.
-        bare = OutpostForm.WithinPad((float)x, (float)z) > -0.1f ? 1 : bare;
+        // Nothing grows through what was poured; but over its rim it comes in, where no feet go.
+        bare = IsPoured(x, z, uneven) ? 1 : bare;
         bare = Math.Max(bare, Ruts(x, z));
         // What was driven before is pressed down still, and grows over from its middle.
         bare = Math.Max(bare, (0.62 + (0.45 * small.Y)) * Math.Max(Track(OldWay, x, z), Track(BackWay, x, z)));
@@ -79,6 +85,16 @@ public sealed class OutpostHappened(HighlandField chance) : IHighlandHappened
     /// <param name="rest">What has happened elsewhere.</param>
     /// <param name="middle">The town's middle on that ground, as it is drawn.</param>
     public IHighlandHappened Among(IHighlandHappened rest, (double X, double Z) middle) => new Both(this, rest, middle);
+
+    /// <summary>How far it is to the nearest line that anybody walks or drives along, in metres.</summary>
+    internal static double Feet(double x, double z) =>
+        Math.Min(Math.Min(Walked.Min(t => From(t, x, z)), Trodden.Min(t => From(t, x, z))), Math.Min(Covered.Min(t => From(t, x, z)), Math.Min(From(Way, x, z), From(PlateWay, x, z)) - 1));
+
+    private static bool IsPoured(double x, double z, double uneven)
+    {
+        var within = OutpostForm.WithinPad((float)x, (float)z);
+        return within > -0.1f && (within > 0.3 + (0.3 * uneven) || Feet(x, z) < 0.6);
+    }
 
     /// <summary>How burnt it is there: most in the middle, and out from that in streaks, the way the gas went.</summary>
     private double Burnt(double x, double z)
