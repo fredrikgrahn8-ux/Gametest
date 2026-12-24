@@ -47,22 +47,25 @@ public class CellOrderTests
     public void TheTakerIsPaidForEachWeighingAndToldWhatIsShort()
     {
         var cell = world.Cell();
-        world.Join(cell, 1, 450, AtBoard);
+        world.Join(cell, 1, 650, AtBoard);
         Assert.Equal(Told(ToldWhat.TakeItFirst), Deliver(cell, 1, 101));
         Take(cell, 1, 102);
 
-        Assert.Equal(Told(ToldWhat.Delivered, 100, 8_000, 300), Deliver(cell, 1, 103));
-        Assert.Equal((350, 8_000L), (cell.OreOf(1), cell.BackpackOf(1)!.CellsWh));
+        Assert.Equal(Told(ToldWhat.Delivered, 100, 8_000, 500), Deliver(cell, 1, 103));
+        Assert.Equal((550, 8_000L), (cell.OreOf(1), cell.BackpackOf(1)!.CellsWh));
         Assert.Equal(new OrderNow(1, 100, 100), Order(cell));
-        Assert.Equal(Told(ToldWhat.Delivered, 100, 8_000, 200), Deliver(cell, 1, 104));
-        Assert.Equal(Told(ToldWhat.Delivered, 100, 8_000, 100), Deliver(cell, 1, 105));
-        Assert.Equal(Told(ToldWhat.Delivered, 100, 8_000), Deliver(cell, 1, 106));
+        for (var turn = 104u; turn < 108; turn++)
+        {
+            Assert.Equal(Told(ToldWhat.Delivered, 100, 8_000, 500 - (100 * (int)(turn - 103))), Deliver(cell, 1, turn));
+        }
 
-        Assert.Equal(new OrderNow(OrderNow.Filled, 400, 400), Order(cell));
-        Assert.Equal(Told(ToldWhat.OrderIsFilled), Deliver(cell, 1, 107));
-        Assert.Equal(Told(ToldWhat.OrderIsFilled), Take(cell, 1, 107));
-        Assert.Equal((50L, 32_000L), (world.Ore("player:1"), world.Book.BalanceOf("player:1")));
-        Assert.Equal((400L, 0L), (world.Ore("actor:foundry"), world.Book.BalanceOf("order:1")));
+        Assert.Equal(Told(ToldWhat.Delivered, 100, 8_000), Deliver(cell, 1, 108));
+
+        Assert.Equal(new OrderNow(OrderNow.Filled, 600, 600), Order(cell));
+        Assert.Equal(Told(ToldWhat.OrderIsFilled), Deliver(cell, 1, 109));
+        Assert.Equal(Told(ToldWhat.OrderIsFilled), Take(cell, 1, 109));
+        Assert.Equal((50L, 48_000L), (world.Ore("player:1"), world.Book.BalanceOf("player:1")));
+        Assert.Equal((600L, 0L), (world.Ore("actor:foundry"), world.Book.BalanceOf("order:1")));
         Assert.Equal(1, world.Book.BalanceOf("sink:filled", "order-1"));
         world.Holds();
     }
@@ -71,9 +74,9 @@ public class CellOrderTests
     public void ALedgerThatHasSeenTheOrderFilledSaysSoToAFreshCell()
     {
         var cell = world.Cell();
-        world.Join(cell, 1, 450, AtBoard);
+        world.Join(cell, 1, 600, AtBoard);
         Take(cell, 1, 101);
-        for (var turn = 102u; turn < 106; turn++)
+        for (var turn = 102u; turn < 108; turn++)
         {
             Deliver(cell, 1, turn);
         }
@@ -81,7 +84,7 @@ public class CellOrderTests
         var fresh = world.Cell(200);
         fresh.Join(5, AtBoard, "abc");
 
-        Assert.Equal(new OrderNow(OrderNow.Filled, 400, 400), Order(fresh));
+        Assert.Equal(new OrderNow(OrderNow.Filled, 600, 600), Order(fresh));
     }
 
     [Fact]
@@ -105,7 +108,7 @@ public class CellOrderTests
 
         Assert.Equal(new OrderNow(1, 200, 200), Order(taker));
         Assert.Equal((250, 16_000L), (taker.OreOf(1), taker.BackpackOf(1)!.CellsWh));
-        Assert.Equal(Told(ToldWhat.Delivered, 100, 8_000, 100), Deliver(taker, 1, 201));
+        Assert.Equal(Told(ToldWhat.Delivered, 100, 8_000, 300), Deliver(taker, 1, 201));
         world.Holds();
     }
 
@@ -120,7 +123,7 @@ public class CellOrderTests
         Assert.Equal(BookOutcome.Booked, world.Book.Book(booking));
         Assert.Equal(BookOutcome.Duplicate, world.Book.Book(booking));
 
-        Assert.Equal(Told(ToldWhat.Delivered, 100, 8_000, 300), cell.SettleDeal(booking.Key, BookOutcome.Duplicate, 112, resent: true)!.Value.Message);
+        Assert.Equal(Told(ToldWhat.Delivered, 100, 8_000, 500), cell.SettleDeal(booking.Key, BookOutcome.Duplicate, 112, resent: true)!.Value.Message);
         Assert.Equal(8_000, world.Book.BalanceOf("player:1"));
     }
 
@@ -130,18 +133,18 @@ public class CellOrderTests
         var cell = world.Cell();
         world.Join(cell, 1, 1000, AtBoard);
         Take(cell, 1, 101);
-        for (var turn = 102u; turn < 105; turn++)
+        for (var turn = 102u; turn < 107; turn++)
         {
             Deliver(cell, 1, turn);
         }
 
         // Two deliveries of the last hundred, from a server and the one that replaced it: only one is paid.
-        var one = OutpostBookings.Deliver(1, 100, 8_000, OutpostWorld.By(1), 105);
-        var two = OutpostBookings.Deliver(1, 100, 8_000, OutpostWorld.By(2), 105);
+        var one = OutpostBookings.Deliver(1, 100, 8_000, OutpostWorld.By(1), 107);
+        var two = OutpostBookings.Deliver(1, 100, 8_000, OutpostWorld.By(2), 107);
 
         Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(one)));
         Assert.Equal(BookOutcome.Changed, world.Book.Book(OutpostWorld.ToTransfer(two)));
-        Assert.Equal((600L, 32_000L), (world.Ore("player:1"), world.Book.BalanceOf("player:1")));
+        Assert.Equal((400L, 48_000L), (world.Ore("player:1"), world.Book.BalanceOf("player:1")));
     }
 
     [Fact]
@@ -196,7 +199,7 @@ public class CellOrderTests
         Assert.Null(Assert.Single(cell.OutpostToTell()).Message.Order);
         Assert.Equal(Told(ToldWhat.OneAtATime), cell.TryTakeOrder(1, OutpostWorld.By(), 2).Told);
 
-        cell.TakeThings(new ThingsReply([], [new HoldingNow("order:1", "cells", 32_000)]), 3);
+        cell.TakeThings(new ThingsReply([], [new HoldingNow("order:1", "cells", 48_000)]), 3);
         Assert.Equal(Told(ToldWhat.OneAtATime), cell.TryTakeOrder(1, OutpostWorld.By(), 4).Told);
     }
 
@@ -213,14 +216,17 @@ public class CellOrderTests
     public void ACopyOneDeliveryOldNeverFillsTheOrderWithoutItsPaper()
     {
         var fallen = world.Cell();
-        world.Join(fallen, 1, 450, AtBoard);
+        world.Join(fallen, 1, 650, AtBoard);
         Take(fallen, 1, 101);
-        Deliver(fallen, 1, 102);
-        Deliver(fallen, 1, 103);
-        var old = world.Answer();
-        Deliver(fallen, 1, 104);
+        for (var turn = 102u; turn < 106; turn++)
+        {
+            Deliver(fallen, 1, turn);
+        }
 
-        // Another server, whose copy is one delivery old: 200 delivered, where the ledger has 300.
+        var old = world.Answer();
+        Deliver(fallen, 1, 106);
+
+        // Another server, whose copy is one delivery old: 400 delivered, where the ledger has 500.
         var taker = world.Cell(200);
         taker.Join(1, AtBoard, "abc");
         taker.TakeThings(old, 200);
@@ -265,7 +271,7 @@ public class CellOrderTests
 
         Assert.Equal(new OrderNow(OrderNow.NoOne, 100, 100), Order(cell));
         Assert.Equal(Told(ToldWhat.OrderIsYours), Take(cell, 2, 3_302));
-        Assert.Equal(Told(ToldWhat.Delivered, 100, 8_000, 200), Deliver(cell, 2, 3_303));
+        Assert.Equal(Told(ToldWhat.Delivered, 100, 8_000, 400), Deliver(cell, 2, 3_303));
         world.Holds();
     }
 
@@ -297,9 +303,9 @@ public class CellOrderTests
         Assert.Null(cell.OrderToHangUpAgain([], OutpostWorld.By(), 101));
         Assert.Null(cell.OrderToHangUpAgain([], OutpostWorld.By(), 101 + Cell.OrderKeptTurns));
 
-        world.Join(cell, 1, 400, AtBoard);
+        world.Join(cell, 1, 600, AtBoard);
         Take(cell, 1, 9_000);
-        for (var turn = 9_001u; turn < 9_005; turn++)
+        for (var turn = 9_001u; turn < 9_007; turn++)
         {
             Deliver(cell, 1, turn);
         }

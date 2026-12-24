@@ -10,7 +10,7 @@ namespace Gametest.Logic.Outposts;
 /// casings. The AI's first figures of 23 December 2026, not the owner's; the owner changes them by playing.
 /// <list type="table">
 /// <listheader><term>Figure</term><description>Value, and why</description></listheader>
-/// <item><term>Casings in the vault at the start</term><description>10 cassettes and 30 packs: room for 130 cells, over twice what the outpost pays out</description></item>
+/// <item><term>Casings in the vault at the start</term><description>10 cassettes and 40 packs: room for 140 cells, over twice what the outpost pays out</description></item>
 /// <item><term>What counts as sealed</term><description>a pack or a cassette with its full charge: one that has lit a lamp is not taken</description></item>
 /// </list>
 /// </summary>
@@ -18,7 +18,7 @@ public static class Bank
 {
     private const int FirstId = 90_000;
     private const int Cassettes = 10;
-    private const int Packs = 30;
+    private const int Packs = 40;
 
     /// <summary>The casings the vault holds at the start, cassettes first, each with its id.</summary>
     public static IReadOnlyList<(int Id, CrateRecipe Recipe)> Casings { get; } =

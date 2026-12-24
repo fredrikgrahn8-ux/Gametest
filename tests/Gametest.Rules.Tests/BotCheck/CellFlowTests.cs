@@ -26,7 +26,7 @@ public class CellFlowTests
         OutpostBookings.Withdraw(7, 1000, 1, 20),
         OutpostBookings.Deposit(7, 1000, 1, 30),
         OutpostBookings.TakeOrder(1, By, 40),
-        OutpostBookings.Deliver(1, 100, 32_000, By, 50),
+        OutpostBookings.Deliver(1, 100, FoundryOrder.PayWh, By, 50),
         OutpostBookings.Sell(1, 100, 6000, 0, By, 60),
     ];
 
@@ -49,7 +49,7 @@ public class CellFlowTests
         var counts = Count();
 
         Assert.True(counts.BurnHolds);
-        Assert.Equal(new CellFlow(2000, 52_000, 30, 0, 1000, 970, 53_000), counts.Flow);
+        Assert.Equal(new CellFlow(2000, Buyer.TreasuryWh + FoundryOrder.PayWh, 30, 0, 1000, 970, 1000 + Buyer.TreasuryWh + FoundryOrder.PayWh), counts.Flow);
         Assert.Equal(6, counts.DealsBooked);
         Assert.Equal((1, 2, 1), (counts.DealsOfKind["sell-"], counts.DealsOfKind["deposit-"], counts.DealsOfKind["withdraw-"]));
         Assert.Equal(0, counts.OneSided + counts.BalancesDiffer + counts.OutOfBounds);
@@ -127,7 +127,7 @@ public class CellFlowTests
     {
         var lines = Verdict.Lines(new Counts(0, 0, 0), new Figures(HandOvers: 40, CellMoves: 3, BotsConnected: 30, BotsStarted: 30, HistoryRows: 500, Cheaters: 1, CheaterPutBacks: 130, HonestPutBacks: 0, CheaterSeconds: 60, HandOversCarrying: 10), null, Count() with { DealsRefused = 3 });
 
-        Assert.Contains("bot check: burned: 30 Wh in 1 lumps from 1 things, 1 run down; charged 2000 - burned 30 = held 970 Wh; put in 52000, taken out 0, handed in 1000, on accounts 53000, holds", lines);
+        Assert.Contains("bot check: burned: 30 Wh in 1 lumps from 1 things, 1 run down; charged 2000 - burned 30 = held 970 Wh; put in 68000, taken out 0, handed in 1000, on accounts 69000, holds", lines);
         Assert.Contains("bot check: deals: booked 6, refused 3", lines);
     }
 }

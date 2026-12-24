@@ -17,11 +17,13 @@ public sealed record SellOre : IMessage;
 public sealed record TakeOrder : IMessage;
 
 /// <summary>
-/// Client to server, reliable: deliver ore on the order at the board, which the player must have taken and have in reach.
-/// As much is delivered as one weighing takes and the order still wants. The answer is a <see cref="Told"/>.
+/// Client to server, reliable: deliver ore on the order at the board, which must be in reach. As much is delivered as one
+/// weighing takes and the order still wants, and its taker is paid, whoever delivers. <paramref name="Taker"/> is the
+/// player the card said has the order (<see cref="OrderNow.Taker"/>), so that no one gives its ore to an order it has not
+/// read of; 0 delivers to the player's own order only. The answer is a <see cref="Told"/>.
 /// </summary>
 [MessagePackObject]
-public sealed record DeliverOre : IMessage;
+public sealed record DeliverOre([property: Key(0)] int Taker = 0) : IMessage;
 
 /// <summary>
 /// Client to server, reliable: move the thing <paramref name="ThingId"/> out of the player's own locker
@@ -63,13 +65,15 @@ public enum BankAsk : byte
 /// <summary>
 /// The foundry's order as the ledger has it: <paramref name="Taker"/> is the player who has it, 0 while no one has and -1
 /// once it is filled; <paramref name="Delivered"/> the ore delivered and paid; <paramref name="StoreOre"/> the ore in the
-/// foundry's store.
+/// foundry's store. In town it comes inside <see cref="OutpostNow"/>. Alone it goes to a player who comes into the world
+/// outside town, reliable and once: what it could have read off the board before it went out. It leads to the harvester's
+/// silo (<see cref="Gametest.Logic.Work.Silo"/>); <c>Gametest.Rules.OutpostText.WayLine</c> has the words.
 /// </summary>
 [MessagePackObject]
 public sealed record OrderNow(
     [property: Key(0)] int Taker,
     [property: Key(1)] int Delivered,
-    [property: Key(2)] long StoreOre)
+    [property: Key(2)] long StoreOre) : IMessage
 {
     /// <summary>The <see cref="Taker"/> of an order no one has.</summary>
     public const int NoOne = 0;
@@ -92,17 +96,19 @@ public sealed record OutpostNow(
     [property: Key(4)] long SiloOre = 0) : IMessage;
 
 /// <summary>
-/// Server to client, reliable, to the presser only: what came of a press that the outpost has a rule for.
+/// Server to client, reliable, to the presser, and to the order's taker when another delivers to its order: what came of a
+/// press that the outpost has a rule for.
 /// <paramref name="What"/> is a <see cref="ToldWhat"/> as a byte; <paramref name="Ore"/> and <paramref name="Wh"/> are the
 /// ore that went and the cells that came, 0 when nothing did; <paramref name="StillShort"/> is what the order still wants after a
-/// delivery. <c>Gametest.Rules.OutpostText</c> has the words.
+/// delivery; <paramref name="Player"/> is the other player it is about, 0 for none. <c>Gametest.Rules.OutpostText</c> has the words.
 /// </summary>
 [MessagePackObject]
 public sealed record Told(
     [property: Key(0)] byte What,
     [property: Key(1)] int Ore = 0,
     [property: Key(2)] int Wh = 0,
-    [property: Key(3)] int StillShort = 0) : IMessage;
+    [property: Key(3)] int StillShort = 0,
+    [property: Key(4)] int Player = 0) : IMessage;
 
 /// <summary>What a <see cref="Told"/> tells. The values are fixed.</summary>
 public enum ToldWhat : byte
@@ -148,6 +154,15 @@ public enum ToldWhat : byte
 
     /// <summary>The order's taker has been gone for a while: the order hangs on the board again.</summary>
     OrderIsBack = 13,
+
+    /// <summary>The ore was delivered on the order that <see cref="Told.Player"/> has, who was paid.</summary>
+    DeliveredFor = 14,
+
+    /// <summary><see cref="Told.Player"/> delivered ore on this player's order, and this player was paid.</summary>
+    DeliveredForYou = 15,
+
+    /// <summary>The order is <see cref="Told.Player"/>'s, and was not when the presser read the board: nothing was delivered.</summary>
+    OrderIsNow = 16,
 }
 
 /// <summary>

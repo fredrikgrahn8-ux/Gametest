@@ -877,6 +877,7 @@ public partial class Match : Node3D
         PlaceCamera();
         buoys.Refresh(camera.GlobalPosition, OnGround);
         coarse.Refresh(OwnFeet());
+        ShowHeard();
         workSites.Place(OnGround);
         silo.Place(OnGround);
         outpost.Refresh(OnGround, groundReady, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
@@ -1737,6 +1738,9 @@ public partial class Match : Node3D
             case BackpackNow now when welcome is not null:
                 ShowBackpack(now);
                 break;
+            case Heard heard when welcome is not null:
+                OnHeard(heard);
+                break;
             case CoarseMarks marks when welcome is not null:
                 coarse.ShowMarks(marks);
                 break;
@@ -1776,7 +1780,7 @@ public partial class Match : Node3D
             case AbilityUsed used when welcome is not null:
                 ShowAbilityUsed(used);
                 break;
-            case Told or OutpostNow or LockerNow or BuoyCalls when welcome is not null:
+            case Told or OutpostNow or OrderNow or LockerNow or BuoyCalls when welcome is not null:
                 outpost.Take(message);
                 says.Take(message, OwnId, (long)Time.GetTicksMsec());
                 if (message is BuoyCalls call)

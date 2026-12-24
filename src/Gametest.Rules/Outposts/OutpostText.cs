@@ -59,14 +59,17 @@ public static class OutpostText
             ToldWhat.OrderIsTaken => "another has taken the order",
             ToldWhat.OrderIsFilled => "the order is filled",
             ToldWhat.TakeItFirst => "take the order first",
-            ToldWhat.Delivered => told.StillShort > 0
-                ? Said($"delivered {told.Ore} ore for {Cells(told.Wh)}: {told.StillShort} short")
-                : Said($"delivered {told.Ore} ore for {Cells(told.Wh)}: the order is filled"),
+            ToldWhat.Delivered => Said($"delivered {told.Ore} ore for {Cells(told.Wh)}: {Short(told)}"),
+            ToldWhat.DeliveredFor => Said($"delivered {told.Ore} ore to player {told.Player}'s order: {Cells(told.Wh)} to player {told.Player}, {Short(told)}"),
+            ToldWhat.DeliveredForYou => Said($"player {told.Player} delivered {told.Ore} ore to your order: {Cells(told.Wh)} to you, {Short(told)}"),
+            ToldWhat.OrderIsNow => Said($"the order is player {told.Player}'s now: nothing delivered, press again to deliver to it"),
             ToldWhat.OrderIsBack => "gone too long: the order hangs on the board again",
             ToldWhat.LedgerSaidNo => "nothing changed hands: try again",
             _ => "",
         };
     }
+
+    private static string Short(Told told) => told.StillShort > 0 ? Said($"{told.StillShort} short") : "the order is filled";
 
     /// <summary>What a buoy's call says to those near it: "line buoy 7 calls: it notices player 2".</summary>
     /// <param name="call">The call.</param>
@@ -208,14 +211,48 @@ public static class OutpostText
 
     private static ThingKind KindOf(ThingSeen thing) => CellThings.KindOf(thing.Recipe.ToRecipe());
 
-    /// <summary>What a press of E asks the server for at a place.</summary>
+    /// <summary>
+    /// The way of an order that is taken, for one outside town, whoever took it: "player 1's order: its ore lies in the
+    /// harvester's silo, 600 m to the north-east", and with ore on the back "...: bring the ore to the board, 650 m to the
+    /// south-west". The metres are to the nearest 50. Empty for an order that is unknown, untaken or filled, in town, and
+    /// within 25 m of the silo with no ore, where the work's own words stand.
+    /// </summary>
+    /// <param name="order">The order as it was last read, or null.</param>
+    /// <param name="playerId">The player.</param>
+    /// <param name="ore">The ore the player carries.</param>
+    /// <param name="xCm">East position in centimetres.</param>
+    /// <param name="zCm">North position in centimetres.</param>
+    /// <returns>The line.</returns>
+    public static string WayLine(OrderNow? order, int playerId, int ore, int xCm, int zCm)
+    {
+        if (order is not { Taker: > OrderNow.NoOne } || Gametest.Logic.Outposts.Outpost.ZoneAt(xCm, zCm) == Zone.Town)
+        {
+            return "";
+        }
+
+        var board = Gametest.Logic.Outposts.Outpost.Of(OutpostPlace.Board);
+        var (east, south) = ore > 0
+            ? (board.XCm - xCm, board.ZCm - zCm)
+            : (Gametest.Logic.Work.Silo.XCm - xCm, Gametest.Logic.Work.Silo.ZCm - zCm);
+        var metres = ((Cell.DistanceCm(new State(0, 0, 0), new State(east, south, 0)) / 100) + 25) / 50 * 50;
+        if (metres < 50 && ore == 0)
+        {
+            return "";
+        }
+
+        var whose = order.Taker == playerId ? "your order" : Said($"player {order.Taker}'s order");
+        var what = ore > 0 ? "bring the ore to the board" : "its ore lies in the harvester's silo";
+        return Said($"{whose}: {what}, {metres} m to the {Gametest.Logic.Helmet.Compass(east, south)}");
+    }
+
+    /// <summary>What a press of E asks the server for at a place; at the board, once the order is taken, to deliver to the one whose it is.</summary>
     /// <param name="place">The place in reach.</param>
     /// <param name="now">The newest of the outpost, or null.</param>
     /// <param name="playerId">The player.</param>
     /// <returns>The message, or null where a press is not the outpost's.</returns>
     public static IMessage? Press(OutpostPlace place, OutpostNow? now, int playerId) => place switch
     {
-        OutpostPlace.Board => now?.Order?.Taker == playerId ? new DeliverOre() : new TakeOrder(),
+        OutpostPlace.Board => now?.Order?.Taker is { } taker and > OrderNow.NoOne ? new DeliverOre(taker) : new TakeOrder(),
         OutpostPlace.Counter => new SellOre(),
         _ => null,
     };
@@ -245,9 +282,10 @@ public static class OutpostText
             },
             order.Taker switch
             {
+                OrderNow.Filled => "",
                 OrderNow.NoOne => "E: take the order",
-                var taker when taker != playerId => "",
-                _ => ore < 1 ? "you carry no ore" : Deliver(ore, order.Delivered),
+                _ when ore < 1 => "you carry no ore",
+                var taker => Deliver(ore, order.Delivered, taker == playerId ? null : taker),
             },
         ];
     }
@@ -274,10 +312,12 @@ public static class OutpostText
         return Said($"{(metres + 5) / 10 * 10} m to the {Gametest.Logic.Helmet.Compass(east, south)}, past the buoy");
     }
 
-    private static string Deliver(int ore, int delivered)
+    private static string Deliver(int ore, int delivered, int? others)
     {
         var (takes, wh) = FoundryOrder.Takes(ore, delivered);
-        return Said($"E: deliver {takes} ore for {Cells(wh)}");
+        return others is { } taker
+            ? Said($"E: deliver {takes} ore: this goes to player {taker}'s order, and {Cells(wh)} to player {taker}")
+            : Said($"E: deliver {takes} ore for {Cells(wh)}");
     }
 
     private static IReadOnlyList<string> Counter(OutpostNow now, int ore)

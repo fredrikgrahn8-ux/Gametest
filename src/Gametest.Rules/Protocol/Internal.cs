@@ -89,7 +89,7 @@ public sealed record AssignmentReply(
 /// Old owner to new owner: a player's whole state, including the last turn taken from its client, its preset
 /// place number (0 when it is not known), its helmet (a <see cref="HelmetKind"/> as a byte), its suit and body
 /// (a <see cref="BodyState"/> as a byte), fresh from before the suit, and the server turn of its last aimed shot,
-/// 0 for none, and the ids of the crates it carries.
+/// 0 for none, the ids of the crates it carries, and its last press of the work key and whether it has worked under it.
 /// </summary>
 [MessagePackObject]
 public sealed record HandOver(
@@ -196,21 +196,35 @@ public sealed record Route(
 
 /// <summary>
 /// Cell server to its neighbour: read copies of its players near the border, each with its helmet, the lock it
-/// holds, its condition, its last shot, and its pace and ground (<see cref="Other"/>). Not named Shadows, a reserved word in Visual Basic (CA1716).
+/// holds, its condition, its last shot, and its pace and ground (<see cref="Other"/>), and what is loud there. Not named Shadows, a reserved word in Visual Basic (CA1716).
 /// </summary>
 [MessagePackObject]
 public sealed record ShadowCopies(
     [property: Key(0)] int FromServer,
     [property: Key(1)] Other[] Players,
-    [property: Key(2)] long Fence = 0) : IInternalMessage
+    [property: Key(2)] long Fence = 0,
+    [property: Key(3)] LoudSound[]? Loud = null) : IInternalMessage
 {
     public bool IsValid() =>
         FromServer > 0 && Players is not null
+        && (Loud is null || Loud.All(l => l is { Kind: (byte)LoudKind.Alarm or (byte)LoudKind.Shot, PlayerId: >= 0 }))
         && Players.All(p =>
             p is { PlayerId: > 0, LockTarget: >= 0, LockQuality: >= 0 and <= SensorLock.Full, ShotTarget: >= 0, ShotDamage: >= 0 and <= AimedShot.MaxDamage, Pace: <= (byte)Logic.Pace.Run, Ground: <= (byte)GroundKind.Water }
             && HelmetByte.IsValid(p.Helmet)
             && ConditionBytes.IsValid(p.Suit, p.Body));
 }
+
+/// <summary>
+/// Something loud at a cell server, for its neighbour's players to hear (<c>Cell.HearFrom</c>): what makes it (a
+/// <see cref="LoudKind"/> as a byte), where, the turn it began, and who shot; 0 for an alarm.
+/// </summary>
+[MessagePackObject]
+public readonly record struct LoudSound(
+    [property: Key(0)] byte Kind,
+    [property: Key(1)] int XCm,
+    [property: Key(2)] int ZCm,
+    [property: Key(3)] uint Turn,
+    [property: Key(4)] int PlayerId = 0);
 
 /// <summary>One leaf of the partition and the server that owns it; a map from before the levels decodes as level 0.</summary>
 [MessagePackObject]

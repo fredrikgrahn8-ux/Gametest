@@ -7,22 +7,33 @@ public class FoundryOrderTests
 {
     [Theory]
     [InlineData(450, 0, 100, 8_000)]
-    [InlineData(450, 350, 50, 4_000)]
+    [InlineData(450, 550, 50, 4_000)]
     [InlineData(30, 0, 30, 2_400)]
-    [InlineData(450, 400, 0, 0)]
+    [InlineData(450, 600, 0, 0)]
     [InlineData(0, 0, 0, 0)]
     public void OneWeighingTakesWhatIsCarriedAndStillShort(int carried, int delivered, int ore, int wh) =>
         Assert.Equal((ore, wh), FoundryOrder.Takes(carried, delivered));
 
     [Theory]
-    [InlineData(32_000, 0)]
-    [InlineData(24_000, 100)]
-    [InlineData(0, 400)]
+    [InlineData(48_000, 0)]
+    [InlineData(40_000, 100)]
+    [InlineData(0, 600)]
     public void WhatIsDeliveredIsWhatHasBeenPaid(long left, int delivered) => Assert.Equal(delivered, FoundryOrder.Delivered(left));
 
-    [Fact]
-    public void OneShareOfTheSiloFillsItEvenAfterAFastRelease() =>
-        Assert.True(Silo.Split(Silo.Ore - Silo.OreLost(WorkWay.Fast), 2)[1] >= FoundryOrder.WantsOre);
+    [Theory]
+    [InlineData(WorkWay.Safe, 23)]
+    [InlineData(WorkWay.Fast, 0)]
+    public void WhatTwoCarryHomeIsPaidForAllButALittle(WorkWay way, int left)
+    {
+        var (home, treasury, store) = (Silo.Ore - Silo.OreLost(way) - FoundryOrder.WantsOre, (long)Buyer.TreasuryWh, 0L);
+        while (Buyer.Buys(home, treasury, store) is { Ore: > 0 } deal)
+        {
+            (home, treasury, store) = (home - deal.Ore, treasury - deal.Wh, store + deal.Ore);
+        }
+
+        Assert.Equal(left, home);
+        Assert.True(Silo.Split(Silo.Ore, 2)[0] < FoundryOrder.WantsOre);
+    }
 
     [Fact]
     public void TheFoundryPaysMoreThanTheBuyer() => Assert.True(FoundryOrder.PriceWh > Buyer.HighestPriceWh);
@@ -31,9 +42,9 @@ public class FoundryOrderTests
     public void WhatCannotBeIsRefused()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => FoundryOrder.Delivered(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => FoundryOrder.Delivered(32_001));
+        Assert.Throws<ArgumentOutOfRangeException>(() => FoundryOrder.Delivered(48_001));
         Assert.Throws<ArgumentOutOfRangeException>(() => FoundryOrder.Takes(-1, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => FoundryOrder.Takes(0, -1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => FoundryOrder.Takes(0, 401));
+        Assert.Throws<ArgumentOutOfRangeException>(() => FoundryOrder.Takes(0, 601));
     }
 }

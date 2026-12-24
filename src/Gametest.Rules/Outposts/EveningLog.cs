@@ -25,6 +25,9 @@ public sealed class EveningLog
     private int deliveredOre;
     private int deliveredWh;
 
+    // What the player delivered to others' orders, by taker: ore, and the cells the taker was paid.
+    private readonly SortedDictionary<int, (int Ore, int Wh)> givenTo = [];
+
     /// <summary>How many times a buoy began to notice the player.</summary>
     public int Noticed => noticed.Count;
 
@@ -32,7 +35,7 @@ public sealed class EveningLog
     public Gui.EveningSum? Sum => HasTraded ? new(soldOre + deliveredOre, soldWh + deliveredWh, noticed.Count, noticed.Count > 0 ? noticed[^1] + "." : null) : null;
 
     /// <summary>Whether anything was sold or delivered: from then on there is an evening to look back on.</summary>
-    public bool HasTraded => soldOre + deliveredOre > 0;
+    public bool HasTraded => soldOre + deliveredOre > 0 || givenTo.Count > 0;
 
     /// <summary>
     /// Takes the own state of a turn. When a buoy begins to notice the player, the line of it is kept and returned, such as
@@ -65,7 +68,7 @@ public sealed class EveningLog
         return began;
     }
 
-    /// <summary>Takes what came of a press: a sale and a delivery are added up, anything else changes nothing.</summary>
+    /// <summary>Takes what came of a press: a sale and a delivery, to this player's order or another's, are added up; anything else changes nothing.</summary>
     /// <param name="told">The server's answer.</param>
     public void Take(Told told)
     {
@@ -76,9 +79,13 @@ public sealed class EveningLog
                 soldOre += told.Ore;
                 soldWh += told.Wh;
                 break;
-            case ToldWhat.Delivered:
+            case ToldWhat.Delivered or ToldWhat.DeliveredForYou:
                 deliveredOre += told.Ore;
                 deliveredWh += told.Wh;
+                break;
+            case ToldWhat.DeliveredFor:
+                var given = givenTo.GetValueOrDefault(told.Player);
+                givenTo[told.Player] = (given.Ore + told.Ore, given.Wh + told.Wh);
                 break;
         }
     }
@@ -100,6 +107,7 @@ public sealed class EveningLog
             lines.Add(Said($"the order: {deliveredOre} of {FoundryOrder.WantsOre} ore for {OutpostText.Cells(deliveredWh)}"));
         }
 
+        lines.AddRange(givenTo.Select(g => Said($"to player {g.Key}'s order: {g.Value.Ore} ore, {OutpostText.Cells(g.Value.Wh)} to player {g.Key}")));
         if (soldOre > 0)
         {
             lines.Add(Said($"the buyer: {soldOre} ore for {OutpostText.Cells(soldWh)}"));
