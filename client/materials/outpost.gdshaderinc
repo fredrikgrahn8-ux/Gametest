@@ -23,7 +23,9 @@ uniform vec3 lamp_light = vec3(1.0, 0.69, 0.39);
 
 const vec2 WIND = vec2(0.92, 0.39);
 const float LATE = 11.0;
-const float LAMP_GLOWS = 1.5;
+// How wide and high a plate of a hull is.
+const vec2 PLATES = vec2(1.55, 2.35);
+const float LAMP_GLOWS = 1.15;
 // How wide a lane of the pad is, and where engines have burned against it: OutpostHappened has the same places, how far, and how much.
 const float LANE = 4.8;
 const vec4 BLASTS[3] = vec4[3](vec4(-15.2, 17.4, 4.4, 0.8), vec4(4.2, 17.4, 4.2, 0.85), vec4(36.0, 7.2, 6.5, 1.0));
@@ -40,7 +42,7 @@ const vec4 NONE = vec4(-1.0);
 const vec4 READS[29] = vec4[29](
 		vec4(BOARDED, 1.0 / 2.0, 0.0, 1.9), vec4(STAINED, 1.0 / 2.4, 3.7, 1.0), vec4(PLANKS, 1.0 / 1.5, 0.0, 2.0), vec4(PLANKS, 1.0, 0.0, 1.7), vec4(PLATE, 1.0 / 2.6, 1.0, 0.8), NONE, NONE,
 		vec4(SPOTTED, 1.0 / 1.3, 5.0, 0.5), NONE, NONE, NONE, NONE, NONE, NONE, NONE, vec4(PLANKS, 1.0 / 1.5, 0.0, 1.0), NONE, NONE, NONE, NONE, vec4(FLOOR, 1.0 / 3.0, 0.0, 2.2),
-		vec4(FLOOR, 1.0 / 2.2, 5.0, 1.2), vec4(PLATE, 1.0 / 1.7, 7.0, 0.35), NONE, NONE, NONE, vec4(PLATE, 1.0 / 1.7, 7.0, 0.35), NONE, NONE);
+		vec4(FLOOR, 1.0 / 2.2, 5.0, 1.2), vec4(PLATE, 1.0 / 1.7, 7.0, 0.12), NONE, NONE, NONE, vec4(PLATE, 1.0 / 1.7, 7.0, 0.12), NONE, NONE);
 
 varying vec3 at;
 varying vec3 facing;
@@ -234,6 +236,7 @@ void fragment() {
 		vec2 lane = vec2(on.x + 1.1, on.y - 0.6) / LANE;
 		vec2 field = floor(lane);
 		look.tone *= 0.5 + 0.13 * cell_chance(field) + 0.32 * broad.x + 0.22 * lump.y;
+		float clean = dot(look.tone, vec3(0.4, 0.45, 0.15));
 		float rim = under_edge;
 		// Between two lanes there is a joint with a seal in it, squeezed up here and gone there; and where four meet, a cup to tie a ship down by.
 		vec2 to_joint = (0.5 - abs(fract(lane) - 0.5)) * LANE;
@@ -289,9 +292,12 @@ void fragment() {
 		float cracked = step(luck.w, 0.62) * step(0.0, gone) * step(gone, 1.0) * (1.0 - ramp(0.012, 0.05, pixel));
 		look.tone *= 1.0 - cracked * (0.62 * smoothstep(0.005 + 0.5 * pixel, 0.001, abs(aside)) + 0.2 * smoothstep(0.07, 0.0, abs(aside)) * ramp(-0.2, 0.2, fine.z));
 		// Oil has dripped on it.
-		float oil = ramp(0.02, 0.1, broad.w - 0.24 + 0.12 * fine.x);
-		look.tone *= 1.0 - 0.5 * oil;
+		float oil = ramp(0.02, 0.2, broad.w - 0.29 + 0.2 * fine.x);
+		look.tone *= 1.0 - 0.25 * oil;
 #endif
+		// Whatever has happened to it, it is concrete: only its joints and its cups are darker than that is when it is wet.
+		float least = 0.55 * clean * (1.0 - max(seal, smoothstep(0.125, 0.115, cup) * near)) * (1.0 - dirt);
+		look.tone *= max(1.0, least / max(dot(look.tone, vec3(0.4, 0.45, 0.15)), 0.002));
 		look.rough = 0.9 - 0.2 * smoothstep(0.55, 0.95, burnt);
 		specular = 0.3;
 		stone = 0.6;
@@ -368,7 +374,7 @@ void fragment() {
 		look = plain(vec3(0.4, 0.38, 0.34), 0.0, 0.25);
 		float faces = clamp(dot(normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(n, 0.0)).xyz), VIEW), 0.0, 1.0);
 		float rows = mix(0.8, 0.62 + 0.38 * smoothstep(0.5, 0.2, abs(fract(on.x / 0.055) - 0.5)), 1.0 - ramp(0.006, 0.02, pixel));
-		shines = mix(lamp_light, vec3(1.0, 0.86, 0.66), 0.35) * lit * LAMP_GLOWS * rows * (0.12 + 0.88 * smoothstep(0.0, 0.45, faces));
+		shines = lamp_light * lit * LAMP_GLOWS * rows * (0.12 + 0.88 * smoothstep(0.0, 0.45, faces));
 	} else if (stuff == CLOTH) {
 		vec2 weave = on * 210.0;
 		float threads = (sin(weave.x) * sin(weave.y)) * (1.0 - ramp(0.001, 0.004, pixel));
@@ -412,14 +418,17 @@ void fragment() {
 	} else if (stuff == HULL || stuff == MARK) {
 		float sooty = soot(at.xz, over) * ramp(-0.35, 0.25, lump.x + broad.y + 0.35);
 		float worn = dot(look.tone, vec3(0.4, 0.45, 0.15)) / 0.167;
-		vec3 coat = hull_coat(own.y) * (0.75 + 0.25 * worn);
+		// Of what was measured only the wear is wanted, not the small plates that it was on.
+		vec3 coat = hull_coat(own.y) * (0.9 + 0.1 * worn);
+		look.shade = mix(1.0, look.shade, 0.35);
 		bool is_bare = own.y > 0.69 && own.y < 0.84;
 		// Panels, some of them changed; between them a seam, and along it what holds them.
-		vec2 grid = on / vec2(1.38, 0.74);
-		grid.x += 0.5 * mod(floor(grid.y), 2.0);
+		// They stand, and each begins at its own height: laid in rows, one over the other's joint, they would be bricks.
+		vec2 grid = on / PLATES;
+		grid.y += 0.37 * floor(grid.x);
 		// What was cast in one has no plates.
 		coat *= 0.93 + 0.16 * (cell_chance(floor(grid) + floor(own.y * 9.0)) - 0.3) * (1.0 - own.z) + 0.25 * broad.x;
-		vec2 to_seam = (0.5 - abs(fract(grid) - 0.5)) * vec2(1.38, 0.74);
+		vec2 to_seam = (0.5 - abs(fract(grid) - 0.5)) * PLATES;
 		float seam = min(to_seam.x, to_seam.y);
 		float near = (1.0 - ramp(0.008, 0.03, pixel)) * (1.0 - own.z);
 		coat *= 1.0 - 0.6 * smoothstep(0.006 + pixel, 0.002, seam) * near;
@@ -429,8 +438,8 @@ void fragment() {
 		// It was hot once: soot and ash lie in long streaks the way the air went, thickest low down and toward what met it first.
 		float streaks = texture(chance, vec2(on.x * 0.06 + own.y * 3.0, on.y * 0.22 + own.y)).x + 0.3 * texture(chance, vec2(on.x * 0.12, on.y * 0.8 + own.y)).z - 0.65;
 		float hot = ramp(-0.05, 0.3, streaks + 0.2 * (1.0 - ramp(1.0, 5.5, over)) - 0.1);
-		coat = mix(coat, vec3(0.045, 0.042, 0.04), 0.7 * hot);
-		coat = mix(coat, vec3(0.03, 0.028, 0.027), 0.85 * sooty);
+		coat = mix(coat, coat * 0.5, 0.7 * hot);
+		coat = mix(coat, coat * 0.4, 0.85 * sooty);
 		look.metal = is_bare ? 0.6 : 0.1;
 		look.rough = is_bare ? 0.52 : 0.64;
 		if (is_bare) {
@@ -543,7 +552,7 @@ void fragment() {
 		}
 		// Moss where it stays wet: on the north side, low down, on ledges, and on roofs from their lower ends.
 		float grows = 0.62 * n.z + 0.3 * n.y * (stuff == SHEET ? 0.15 : 1.0) - 0.32 * ramp(0.0, 2.6, stuff == SHEET ? under_edge * 0.0 + 1.3 : over) + 1.15 * lump.w + 0.9 * broad.z + 0.35 * fine.w;
-		grows = ramp(stuff == SHEET ? 0.42 : 0.28, stuff == SHEET ? 0.8 : 0.62, grows) * reached * (stuff == FLAG || stuff == CLOTH || stuff == GRIP || stuff == BRIGHT || stuff == BLACK ? 0.0 : stuff == SLAB ? 0.35 : 1.0) * (1.0 - 0.6 * own.z);
+		grows = ramp(stuff == SHEET ? 0.42 : 0.28, stuff == SHEET ? 0.8 : 0.62, grows) * reached * (stuff == FLAG || stuff == CLOTH || stuff == GRIP || stuff == BRIGHT || stuff == BLACK || stuff == MARK ? 0.0 : stuff == SLAB ? 0.35 : stuff == HULL ? 0.5 : 1.0) * (1.0 - 0.6 * own.z);
 		if (grows > 0.01) {
 #ifdef FINE
 			vec2 where = abs(n.y) > 0.6 ? at.xz : vec2(dot(at, u), at.y);
@@ -560,7 +569,7 @@ void fragment() {
 
 	// Water: what is wet is darker and shines, and on a slab it stands where that is low.
 	if (damp > 0.01 && stuff != LIT_GLASS && stuff != LAMP && stuff != LINING) {
-		float soaks = stuff == GLASS || look.metal > 0.5 ? 0.12 : 0.42;
+		float soaks = stuff == GLASS || look.metal > 0.5 ? 0.12 : stuff == SLAB ? 0.3 : 0.42;
 		look.tone *= 1.0 - soaks * damp;
 		look.rough = mix(look.rough, max(look.rough * 0.45, stuff == SLAB ? 0.55 : 0.16), damp * (0.55 + 0.6 * lump.y + 0.2));
 	}
@@ -569,11 +578,11 @@ void fragment() {
 		float low_ = broad.y * 1.7 + 0.75 * lump.x + 0.07 * fine.x - 0.12 * (look.height - 0.5);
 		// First it is only dark, then it is full, and last it stands over all but the highest.
 		float stands = low_ - 0.74 + 0.68 * damp;
-		look.tone *= 1.0 - 0.3 * ramp(-0.2, 0.05, stands) * ramp(0.05, 0.3, damp);
+		look.tone *= 1.0 - 0.12 * ramp(-0.2, 0.05, stands) * ramp(0.05, 0.3, damp);
 		look.rough = mix(look.rough, 0.42, ramp(-0.12, 0.05, stands) * ramp(0.05, 0.3, damp));
 		pool = ramp(0.0, 0.16, stands) * ramp(0.05, 0.3, damp) * ramp(0.9, 0.99, n.y);
 		// It is brown from what it stands on, and a skin of dust keeps it from being a mirror.
-		look.tone = mix(look.tone, look.tone * 0.42 + vec3(0.007, 0.006, 0.004), pool);
+		look.tone = mix(look.tone, look.tone * 0.72 + vec3(0.007, 0.006, 0.004), pool);
 		look.rough = mix(look.rough, mix(0.34, 0.08, raining), pool);
 		specular = mix(specular, mix(0.1, 0.34, raining), pool);
 		look.bump *= 1.0 - pool;
