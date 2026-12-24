@@ -133,7 +133,7 @@ Feature: The foundry's order
 
 ## E4: the bank (`outpost-bank`, about 3 minutes)
 
-Both start 8 m from the desk. At Left's feet lies a full cassette, at Right's a pack that has lit a lamp.
+Both start 3 m before the bank, facing it. At Left's feet lies a full cassette, at Right's a pack that has lit a lamp.
 
 | # | Do | See |
 |---|---|---|
