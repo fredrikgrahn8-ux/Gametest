@@ -247,7 +247,7 @@ public sealed class PostgresLedgerStore : ILedgerStore
                     return BookOutcome.Duplicate;
                 }
 
-                var balances = await LockAsync(connection, transaction, legs, cancellationToken).ConfigureAwait(false);
+                var balances = await LockAsync(connection, transaction, t.Touches, cancellationToken).ConfigureAwait(false);
                 var outcome = t.WorkOut(balances);
                 if (outcome != BookOutcome.Booked)
                 {
@@ -292,12 +292,11 @@ public sealed class PostgresLedgerStore : ILedgerStore
         }
     }
 
-    // The balances the legs touch, each with its row made and locked.
-    private static async Task<Dictionary<(string Account, string Asset), long>> LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<TransferLeg> legs, CancellationToken cancellationToken)
+    // The balances the transfer is worked out on, each with its row made and locked.
+    private static async Task<Dictionary<(string Account, string Asset), long>> LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<(string Account, string Asset)> touched, CancellationToken cancellationToken)
     {
-        var touched = legs.SelectMany(l => new[] { (l.From, l.Asset), (l.To, l.Asset) }).Distinct().ToList();
-        string[] accounts = [.. touched.Select(a => a.Item1)];
-        string[] assets = [.. touched.Select(a => a.Item2)];
+        string[] accounts = [.. touched.Select(a => a.Account)];
+        string[] assets = [.. touched.Select(a => a.Asset)];
         await RunAsync(connection, transaction, EnsureBalances, cancellationToken, accounts, assets).ConfigureAwait(false);
         var balances = new Dictionary<(string Account, string Asset), long>();
         var command = new NpgsqlCommand(LockBalances, connection, transaction) { Parameters = { new() { Value = accounts }, new() { Value = assets } } };

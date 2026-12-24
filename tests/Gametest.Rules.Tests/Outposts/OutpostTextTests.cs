@@ -91,7 +91,8 @@ public class OutpostTextTests
     [InlineData(1, 0, 450, "it is yours: 0 delivered, 600 short", "E: deliver 100 ore for 8.0 cells")]
     [InlineData(1, 550, 450, "it is yours: 550 delivered, 50 short", "E: deliver 50 ore for 4.0 cells")]
     [InlineData(1, 100, 0, "it is yours: 100 delivered, 500 short", "you carry no ore")]
-    [InlineData(2, 100, 450, "player 2 has taken it: 100 delivered, 500 short", "")]
+    [InlineData(2, 100, 450, "player 2 has taken it: 100 delivered, 500 short", "E: deliver 100 ore: this goes to player 2's order, and 8.0 cells to player 2")]
+    [InlineData(2, 100, 0, "player 2 has taken it: 100 delivered, 500 short", "you carry no ore")]
     [InlineData(-1, 600, 50, "the order is filled", "")]
     [InlineData(0, 100, 50, "no one has it: 100 delivered, 500 short", "E: take the order")]
     public void TheBoardTellsHowTheOrderStandsAndWhatEDoes(int taker, int delivered, int ore, string stands, string press)
@@ -114,8 +115,9 @@ public class OutpostTextTests
         static OutpostNow Now(int taker) => new(60, 20_000, 0, new OrderNow(taker, 0, 0));
 
         Assert.Equal(new TakeOrder(), OutpostText.Press(OutpostPlace.Board, Now(OrderNow.NoOne), 1));
-        Assert.Equal(new DeliverOre(), OutpostText.Press(OutpostPlace.Board, Now(1), 1));
-        Assert.Equal(new TakeOrder(), OutpostText.Press(OutpostPlace.Board, Now(2), 1));
+        Assert.Equal(new DeliverOre(1), OutpostText.Press(OutpostPlace.Board, Now(1), 1));
+        Assert.Equal(new DeliverOre(2), OutpostText.Press(OutpostPlace.Board, Now(2), 1));
+        Assert.Equal(new TakeOrder(), OutpostText.Press(OutpostPlace.Board, Now(OrderNow.Filled), 1));
         Assert.Equal(new TakeOrder(), OutpostText.Press(OutpostPlace.Board, null, 1));
         Assert.Empty(OutpostText.Card(OutpostPlace.Board, new OutpostNow(60, 20_000, 0), 1, 1));
     }
@@ -125,13 +127,17 @@ public class OutpostTextTests
     {
         Assert.Equal("delivered 100 ore for 8.0 cells: 300 short", OutpostText.Line(new Told((byte)ToldWhat.Delivered, 100, 8_000, 300)));
         Assert.Equal("delivered 100 ore for 8.0 cells: the order is filled", OutpostText.Line(new Told((byte)ToldWhat.Delivered, 100, 8_000)));
+        Assert.Equal("delivered 100 ore to player 2's order: 8.0 cells to player 2, 300 short", OutpostText.Line(new Told((byte)ToldWhat.DeliveredFor, 100, 8_000, 300, 2)));
+        Assert.Equal("player 3 delivered 50 ore to your order: 4.0 cells to you, the order is filled", OutpostText.Line(new Told((byte)ToldWhat.DeliveredForYou, 50, 4_000, 0, 3)));
+        Assert.Equal("the order is player 2's now: nothing delivered, press again to deliver to it", OutpostText.Line(new Told((byte)ToldWhat.OrderIsNow, Player: 2)));
     }
 
     [Fact]
     public void TheOrdersMessagesGoAndComeBack()
     {
         Assert.Equal(new TakeOrder(), Codec.Decode(Codec.Encode(new TakeOrder())));
-        Assert.Equal(new DeliverOre(), Codec.Decode(Codec.Encode(new DeliverOre())));
+        Assert.Equal(new DeliverOre(7), Codec.Decode(Codec.Encode(new DeliverOre(7))));
+        Assert.Equal(new Told(14, 100, 8_000, 300, 7), Codec.Decode(Codec.Encode(new Told(14, 100, 8_000, 300, 7))));
         var now = new OutpostNow(45, 3_500, 300, new OrderNow(2, 100, 100), 900);
         Assert.Equal(now, Codec.Decode(Codec.Encode(now)));
     }

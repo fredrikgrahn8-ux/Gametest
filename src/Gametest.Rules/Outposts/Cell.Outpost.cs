@@ -23,6 +23,18 @@ public sealed partial class Cell
     private (long PayLeftWh, OrderNow Now)? order;
     private uint? orderAt;
 
+    // The turn this cell saw the order's present taker first.
+    private uint takerSince;
+
+    // What the order's takers are to be told of others' deliveries, wherever they are; told once.
+    private readonly List<(int PlayerId, Told Message)> takersToTell = [];
+
+    /// <summary>
+    /// How long after the order was taken no one else's ore is taken for it, in turns: 1 second, since the key that would
+    /// have taken the order is the one that then gives ore to it. The AI's first figure of 24 December 2026.
+    /// </summary>
+    public const uint ReadTurns = ServerTurnsPerSecond;
+
     // The ore in the silo, as the ledger last said: what the board tells of it.
     private long oreInSilo;
 
@@ -141,13 +153,16 @@ public sealed partial class Cell
     /// <summary>
     /// A member asks to deliver ore on the order at the board (<see cref="FoundryOrder.Takes"/>). Returns the booking, on its
     /// way until <see cref="SettleDeal"/>, or what to tell instead: as <see cref="TryTakeOrder"/> up to the filled order;
-    /// then the order is another's, or no one has taken it; then no ore is carried.
+    /// then no one has taken it; then no ore is carried. Anybody may deliver to an order that is taken, and its taker is
+    /// paid, wherever it is; but only one who has read whose it is: another's order that <paramref name="taker"/> does not
+    /// name, or that was taken less than <see cref="ReadTurns"/> ago, is told of instead.
     /// </summary>
     /// <param name="playerId">The player.</param>
     /// <param name="by">This cell server and its fencing number.</param>
     /// <param name="turn">The turn.</param>
+    /// <param name="taker">Whose order the player read that it is (<see cref="DeliverOre.Taker"/>); 0 for its own only.</param>
     /// <returns>The booking or the answer; neither when the press is ignored.</returns>
-    public (BookRequest? Booking, Told? Told) TryDeliver(int playerId, BookedBy by, uint turn)
+    public (BookRequest? Booking, Told? Told) TryDeliver(int playerId, BookedBy by, uint turn, int taker = 0)
     {
         if (!ActsAtOutpost(playerId, out var member))
         {
@@ -160,9 +175,14 @@ public sealed partial class Cell
         }
 
         var now = order!.Value.Now;
-        if (now.Taker != playerId)
+        if (now.Taker == OrderNow.NoOne)
         {
-            return (null, Tell(now.Taker == OrderNow.NoOne ? ToldWhat.TakeItFirst : ToldWhat.OrderIsTaken));
+            return (null, Tell(ToldWhat.TakeItFirst));
+        }
+
+        if (now.Taker != playerId && (taker != now.Taker || turn - takerSince < ReadTurns))
+        {
+            return (null, taker == 0 ? Tell(ToldWhat.OrderIsTaken) : Tell(ToldWhat.OrderIsNow) with { Player = now.Taker });
         }
 
         var (ore, wh) = FoundryOrder.Takes(member.Ore, now.Delivered);
@@ -171,8 +191,8 @@ public sealed partial class Cell
             return (null, Tell(ToldWhat.NoOre));
         }
 
-        var booking = OutpostBookings.Deliver(playerId, ore, order.Value.PayLeftWh, by, turn);
-        deals[booking.Key] = new Deal(playerId, ToldWhat.Delivered, ore, wh);
+        var booking = OutpostBookings.Deliver(playerId, ore, order.Value.PayLeftWh, by, turn, now.Taker);
+        deals[booking.Key] = new Deal(playerId, ToldWhat.Delivered, ore, wh) { Paid = now.Taker };
         return (booking, null);
     }
 
@@ -223,8 +243,13 @@ public sealed partial class Cell
         if (members.TryGetValue(deal.PlayerId, out var member))
         {
             member.Ore = Math.Max(0, member.Ore - deal.Ore);
-            member.CellsWh += deal.Wh;
             member.HoldingsAt = turn;
+        }
+
+        if (members.TryGetValue(deal.Paid, out var paid))
+        {
+            paid.CellsWh += deal.Wh;
+            paid.HoldingsAt = turn;
         }
 
         if (deal.What == ToldWhat.Sold)
@@ -233,7 +258,23 @@ public sealed partial class Cell
             return (deal.PlayerId, Tell(deal.What, deal.Ore, deal.Wh));
         }
 
-        return (deal.PlayerId, Tell(deal.What, deal.Ore, deal.Wh, SettleOrder(deal, turn)));
+        var stillShort = SettleOrder(deal, turn);
+        if (deal.Paid == deal.PlayerId)
+        {
+            return (deal.PlayerId, Tell(deal.What, deal.Ore, deal.Wh, stillShort));
+        }
+
+        takersToTell.Add((deal.Paid, Tell(ToldWhat.DeliveredForYou, deal.Ore, deal.Wh, stillShort) with { Player = deal.PlayerId }));
+        return (deal.PlayerId, Tell(ToldWhat.DeliveredFor, deal.Ore, deal.Wh, stillShort) with { Player = deal.Paid });
+    }
+
+    /// <summary>What the order's takers are to be told of what others delivered to their orders, on whichever cell server they are; each once.</summary>
+    /// <returns>Each taker and what it is told.</returns>
+    public IReadOnlyList<(int PlayerId, Told Message)> TakersToTell()
+    {
+        var told = takersToTell.ToArray();
+        takersToTell.Clear();
+        return told;
     }
 
     // The buyer's side of a sale.
@@ -257,12 +298,23 @@ public sealed partial class Cell
         orderAt = turn;
         if (deal.What is ToldWhat.OrderIsYours or ToldWhat.OrderIsBack)
         {
-            order = (was.PayLeftWh, was.Now with { Taker = deal.What == ToldWhat.OrderIsYours ? deal.PlayerId : OrderNow.NoOne });
+            SetOrder((was.PayLeftWh, was.Now with { Taker = deal.What == ToldWhat.OrderIsYours ? deal.PlayerId : OrderNow.NoOne }), turn);
             return 0;
         }
 
-        order = OrderOf(Math.Max(0, was.PayLeftWh - deal.Wh), was.Now.Taker, was.Now.StoreOre + deal.Ore);
-        return FoundryOrder.WantsOre - order.Value.Now.Delivered;
+        var now = OrderOf(Math.Max(0, was.PayLeftWh - deal.Wh), was.Now.Taker, was.Now.StoreOre + deal.Ore);
+        SetOrder(now, turn);
+        return FoundryOrder.WantsOre - now.Now.Delivered;
+    }
+
+    private void SetOrder((long PayLeftWh, OrderNow Now)? now, uint turn)
+    {
+        if (now?.Now.Taker != order?.Now.Taker)
+        {
+            takerSince = turn;
+        }
+
+        order = now;
     }
 
     // The order from what is set aside for it, who has its paper and what lies in the foundry's store. With nothing left to
@@ -355,7 +407,7 @@ public sealed partial class Cell
         long Of(string account, string asset) => held.GetValueOrDefault((account, asset));
         foreach (var (playerId, member) in members)
         {
-            if (HoldingsOnTheirWay(playerId) || member.HoldingsAt >= askedTurn)
+            if (HoldingsOnTheirWay(playerId) || deals.Values.Any(d => d.Paid == playerId) || member.HoldingsAt >= askedTurn)
             {
                 continue;
             }
@@ -380,7 +432,7 @@ public sealed partial class Cell
 
             // Neither pay nor paper and an empty store: the order is not hung up yet.
             var paper = holdings.FirstOrDefault(h => h.Asset == LedgerAssets.Paper(FoundryOrder.Id));
-            order = paper is null && (pay > 0 || foundry == 0) ? null : OrderOf(pay, TakerOf(paper), foundry);
+            SetOrder(paper is null && (pay > 0 || foundry == 0) ? null : OrderOf(pay, TakerOf(paper), foundry), Turn);
         }
     }
 
@@ -396,6 +448,10 @@ public sealed partial class Cell
 
     private bool InTown(State at) => ZoneOf(at) == (byte)Zone.Town;
 
-    // A deal on its way: who made it, what is told when it is booked, the ore the player gives and the cells it gets.
-    private sealed record Deal(int PlayerId, ToldWhat What, int Ore, int Wh);
+    // A deal on its way: who made it, what is told when it is booked, the ore the player gives and the cells it is paid with,
+    // which go to the player itself but for a delivery to another's order.
+    private sealed record Deal(int PlayerId, ToldWhat What, int Ore, int Wh)
+    {
+        public int Paid { get; init; } = PlayerId;
+    }
 }

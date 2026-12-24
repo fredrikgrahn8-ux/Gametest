@@ -63,6 +63,21 @@ public class EveningLogTests
     }
 
     [Fact]
+    public void WhatWentToAnothersOrderIsToldAsTheirsAndWhatCameToOnesOwnAsOnesOwn()
+    {
+        var helper = new EveningLog();
+        helper.Take(new Told((byte)ToldWhat.OrderIsNow, Player: 1));
+        Assert.False(helper.HasTraded);
+        helper.Take(new Told((byte)ToldWhat.DeliveredFor, 100, 8_000, 500, 1));
+        helper.Take(new Told((byte)ToldWhat.DeliveredFor, 50, 4_000, 450, 1));
+        Assert.Equal(["THE EVENING SO FAR", "to player 1's order: 150 ore, 12.0 cells to player 1", "on your account: 0.0 cells"], helper.Lines(0, 0).Take(3));
+
+        var taker = new EveningLog();
+        taker.Take(new Told((byte)ToldWhat.DeliveredForYou, 100, 8_000, 500, 2));
+        Assert.Equal("the order: 100 of 600 ore for 8.0 cells", taker.Lines(0, 8_000)[1]);
+    }
+
+    [Fact]
     public void TheLatestThreeNoticingsStandLast()
     {
         var log = new EveningLog();

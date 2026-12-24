@@ -93,27 +93,29 @@ public static class OutpostBookings
     }
 
     /// <summary>
-    /// The taker delivers on the order: ore to the foundry and its pay out of what was set aside, and with the last of it
-    /// the paper is done with; all of it or none. There is pay for the ore wanted and for no more, so nothing is paid twice.
+    /// Ore is delivered on the order: to the foundry from the one who carries it, whoever that is, and its pay out of what
+    /// was set aside to the order's taker; with the last of it the taker's paper is done with; all of it or none. There is pay for the ore wanted and for no more, so nothing is paid twice.
     /// It is booked only while the pay set aside is what the cell server reckoned on, so that the last delivery, and no
-    /// other, takes the paper.
+    /// other, takes the paper, and only while the taker has the paper, so that no one is paid for an order it has not.
     /// </summary>
-    /// <param name="player">The taker, 1 or more.</param>
+    /// <param name="player">Who delivers, 1 or more.</param>
     /// <param name="ore">The ore, 1 or more.</param>
     /// <param name="payLeftWh">The pay set aside before it, in Wh, as the cell server knows it; it fills the order when it is just the pay for the ore.</param>
     /// <param name="by">The cell server and its fencing number.</param>
     /// <param name="turn">The turn of the press.</param>
+    /// <param name="taker">Who has the order and is paid; null for the one who delivers.</param>
     /// <returns>The booking <c>deliver-1-&lt;player&gt;-&lt;server&gt;-&lt;fence&gt;-&lt;turn&gt;</c>.</returns>
-    public static BookRequest Deliver(int player, int ore, long payLeftWh, BookedBy by, uint turn)
+    public static BookRequest Deliver(int player, int ore, long payLeftWh, BookedBy by, uint turn, int? taker = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(player, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(ore, 1);
-        var holder = LedgerAccount.Player(player);
+        ArgumentOutOfRangeException.ThrowIfLessThan(taker ?? 1, 1);
+        var holder = LedgerAccount.Player(taker ?? player);
         BookLeg pay = new(LedgerAccount.Order(FoundryOrder.Id), holder, (long)ore * FoundryOrder.PriceWh, LedgerAssets.Cells);
-        return new(Key($"deliver-{FoundryOrder.Id}-{player}-{by.Server}-{by.Fence}-{turn}"), holder, LedgerAccount.Actor(FoundryOrder.Foundry), ore, "delivered on the order", LedgerAssets.Ore)
+        return new(Key($"deliver-{FoundryOrder.Id}-{player}-{by.Server}-{by.Fence}-{turn}"), LedgerAccount.Player(player), LedgerAccount.Actor(FoundryOrder.Foundry), ore, "delivered on the order", LedgerAssets.Ore)
         {
             And = payLeftWh == pay.Amount ? [pay, new BookLeg(holder, Filled, 1, LedgerAssets.Paper(FoundryOrder.Id))] : [pay],
-            Expects = [new BookExpect(LedgerAccount.Order(FoundryOrder.Id), LedgerAssets.Cells, payLeftWh)],
+            Expects = [new BookExpect(LedgerAccount.Order(FoundryOrder.Id), LedgerAssets.Cells, payLeftWh), new BookExpect(holder, LedgerAssets.Paper(FoundryOrder.Id), 1)],
         };
     }
 

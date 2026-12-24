@@ -329,6 +329,12 @@ public sealed class CellHost
             toPlayers.Add((playerId, true, message));
         }
 
+        // The order's taker is told what others deliver to it, on whichever cell server it is.
+        foreach (var (playerId, message) in cell.TakersToTell())
+        {
+            toPlayers.Add((playerId, true, message));
+        }
+
         foreach (var (playerId, message) in cell.OutpostToTell())
         {
             toPlayers.Add((playerId, true, message));
@@ -1606,8 +1612,8 @@ public sealed class CellHost
             case TakeOrder:
                 Deal(playerId, cell.TryTakeOrder(playerId, by, turn), toPlayers);
                 return true;
-            case DeliverOre:
-                Deal(playerId, cell.TryDeliver(playerId, by, turn), toPlayers);
+            case DeliverOre deliver:
+                Deal(playerId, cell.TryDeliver(playerId, by, turn, deliver.Taker), toPlayers);
                 return true;
             case MoveLocker locker:
                 Act(playerId, cell.TryMoveLocker(playerId, locker.ThingId, locker.Out, turn), toPlayers, turn);
