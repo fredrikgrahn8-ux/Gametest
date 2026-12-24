@@ -59,6 +59,24 @@ After the first review and a third reader, 23 December 2026:
 - **A silent server**: nothing is counted further than it has told, and nobody is said to see or aim. A lost connection says
   that the game must be started again, since nothing in it connects by itself.
 
+After the second review, 24 December 2026:
+
+- **A key that is down and does nothing is never shown as if it worked.** A hold that has ended begins again by itself only
+  where nobody can lose anything by it: at the lift, and at a step in which nobody else has work. Everywhere else the card
+  says "let go, then hold [E]". It does not begin by itself while the player's own step counts down, since the countdown
+  would run again, nor during a safe run, which it would end.
+- **A step that a comrade has begun is taken over only by a new press** (the owner, 24 December 2026), and the card says that
+  it starts over. The server keeps the same rule in a change of its own.
+- **A step that is left while it counts can be taken over.** When nobody is at it, its countdown stands still; the card says so,
+  and that E starts it over. One who has the tool is shown [1] first, which loses nothing, and E under it.
+- **The window without the keys always says where they are**, also during a countdown, and never asks anyone to keep holding.
+- **No key is shown that does nothing.** Out of reach of a countdown it says "step closer", without a key.
+- **1 fires only at someone whom the screen shows as marked**, whatever is in hand, and not within one second after a
+  countdown, since it is the key that stopped it. The target is told before the suit and the danger, so that it has room.
+- **Work under way comes before a thing on the ground**, except the tool that the step lacks. With no work under way the
+  nearest thing comes first.
+- **B says why it does nothing** while the hands work, and is the way out when a countdown needs the wheel or E and the bag is open.
+
 ## The eight rules (to be the owner's own words in `look/gui.md`)
 
 1. The thing first, the screen last. What can be seen on the thing is not written on the screen.
