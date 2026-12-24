@@ -40,6 +40,7 @@ internal sealed partial class LandAlbum : Node3D
     private readonly Dictionary<Player, Vector3> walks = [];
     private float[]? view;
     private CameraPose? wanted;
+    private double pitch = CameraRig.DefaultPitchDegrees;
     private CameraAtWalls atWalls = new();
     private CameraOverFallen overFallen = new();
     private int sees;
@@ -346,13 +347,14 @@ internal sealed partial class LandAlbum : Node3D
 
         people.ForEach(p => p.GetNode<Label3D>("Id").Visible = !words.Contains("unnamed"));
         // The rules' heading is from the drawn north that is the other way round: a compass is easier to write.
+        pitch = Given(words, "pitch") is { } steep ? Number(steep) : CameraRig.DefaultPitchDegrees;
         var pose = CameraRig.Pose(
-            feet.X, feet.Y, feet.Z, 180 - heading, Number(Given(words, "aside") ?? "0"), Given(words, "pitch") is { } pitch ? Number(pitch) : CameraRig.DefaultPitchDegrees, Given(words, "distance") is { } distance ? Number(distance) : CameraRig.DefaultDistanceMetres,
+            feet.X, feet.Y, feet.Z, 180 - heading, Number(Given(words, "aside") ?? "0"), pitch, Given(words, "distance") is { } distance ? Number(distance) : CameraRig.DefaultDistanceMetres,
             (x, z) => ground.DrawnSurface((float)x, (float)z).Height, CameraSettings.GroundClearanceMetres);
         if (Given(words, "shoulder") is { } side)
         {
             pose = Shoulder.Pose(
-                feet.X, feet.Y, feet.Z, 180 - heading, Number(Given(words, "aside") ?? "0"), Given(words, "pitch") is { } up ? Number(up) : CameraRig.DefaultPitchDegrees, CameraRig.DefaultDistanceMetres, side == "left" ? -1 : 1, Shoulder.AtFirst,
+                feet.X, feet.Y, feet.Z, 180 - heading, Number(Given(words, "aside") ?? "0"), pitch, CameraRig.DefaultDistanceMetres, side == "left" ? -1 : 1, Shoulder.AtFirst,
                 (x, z) => ground.DrawnSurface((float)x, (float)z).Height, CameraSettings.GroundClearanceMetres);
         }
 
@@ -369,7 +371,7 @@ internal sealed partial class LandAlbum : Node3D
         {
             var (sight, own) = (CameraPlace.Sight(land), people[0]);
             (pose, var head) = overFallen.Of(pose, CameraPlace.Head(own.Position), -own.RotationDegrees.Y, own.Seen.Deed == Deed.Lies, sight, delta);
-            camera.StandAt(atWalls.Of(pose, head, sight, own.Seen.Works, delta));
+            camera.StandAt(atWalls.Of(pose, head, sight, CameraPlace.IsIn(land), own.Seen.Works, delta, pitch));
         }
     }
 

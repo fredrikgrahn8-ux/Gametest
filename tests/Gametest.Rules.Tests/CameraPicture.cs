@@ -1,8 +1,9 @@
 using System.Numerics;
+using Gametest.Rules.Camera;
 
-namespace Gametest.Rules.Camera;
+namespace Gametest.Rules.Tests;
 
-/// <summary>Where a place is in the picture that a camera draws: for whoever writes beside the player's own figure and not over it.</summary>
+/// <summary>Where a place is in the picture that a camera draws: for the tests of what the player has in sight.</summary>
 public static class CameraPicture
 {
     // What is nearer to the camera's own plane than this is nowhere in particular.

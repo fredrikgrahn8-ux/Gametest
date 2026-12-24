@@ -77,7 +77,7 @@ internal sealed partial class PersonFigure : Node3D
     private float tube;
     private float failedFor;
     private bool isUnarmed;
-    private List<(GeometryInstance3D Part, GeometryInstance3D.ShadowCastingSetting Casts, uint Layers)>? unseen;
+    private Dictionary<GeometryInstance3D, (GeometryInstance3D.ShadowCastingSetting Casts, uint Layers)>? unseen;
 
     /// <summary>For Godot, which wants every node to have a constructor without parameters; it is made with <see cref="StandIn"/>.</summary>
     public PersonFigure() => (air, tools, body, weapon, reach, weaponNode) = (null!, null!, null!, null!, null!, null!);
@@ -116,37 +116,48 @@ internal sealed partial class PersonFigure : Node3D
     /// <summary>Whether the weapon has come to the hands, or never will.</summary>
     public bool IsArmed => isUnarmed || weapon.Hold is not null && reach.Hands.Right is not null;
 
-    /// <summary>Whether only the shadow is drawn, of the body and all that it has.</summary>
+    /// <summary>Whether only the shadow is drawn, of the body and all that it has. Said again in every frame, so that what it takes or puts on meanwhile is not seen either.</summary>
     public bool IsUnseen
     {
         get => unseen is not null;
         set
         {
-            if (value && unseen is null)
+            if (value)
             {
-                unseen = [.. FindChildren("*", nameof(GeometryInstance3D), true, false).OfType<GeometryInstance3D>().Select(p => (p, p.CastShadow, p.Layers))];
-                foreach (var (part, casts, _) in unseen)
+                unseen ??= [];
+                foreach (var part in FindChildren("*", nameof(GeometryInstance3D), true, false).OfType<GeometryInstance3D>())
                 {
-                    // What casts no shadow is to cast none now either.
-                    if (casts == GeometryInstance3D.ShadowCastingSetting.Off)
-                    {
-                        part.Layers = 0;
-                    }
-                    else
-                    {
-                        part.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
-                    }
+                    Hide(part, unseen);
                 }
             }
-            else if (!value && unseen is not null)
+            else if (unseen is not null)
             {
-                foreach (var (part, casts, layers) in unseen.Where(p => IsInstanceValid(p.Part)))
+                foreach (var (part, (casts, layers)) in unseen.Where(p => IsInstanceValid(p.Key)))
                 {
                     (part.CastShadow, part.Layers) = (casts, layers);
                 }
 
                 unseen = null;
             }
+        }
+    }
+
+    private static void Hide(GeometryInstance3D part, Dictionary<GeometryInstance3D, (GeometryInstance3D.ShadowCastingSetting Casts, uint Layers)> known)
+    {
+        if (part.Layers == 0 || part.CastShadow == GeometryInstance3D.ShadowCastingSetting.ShadowsOnly)
+        {
+            return;
+        }
+
+        known[part] = (part.CastShadow, part.Layers);
+        // What casts no shadow is to cast none now either.
+        if (part.CastShadow == GeometryInstance3D.ShadowCastingSetting.Off)
+        {
+            part.Layers = 0;
+        }
+        else
+        {
+            part.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
         }
     }
 

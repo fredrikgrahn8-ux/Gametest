@@ -2,6 +2,7 @@ using System.Numerics;
 using Gametest.Logic.Outposts;
 using Gametest.Logic.Work;
 using Gametest.Rules.Camera;
+using Gametest.Rules.Tests;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -100,6 +101,14 @@ public class CameraInTownTests(ITestOutputHelper says)
         Assert.InRange(few.Count, 0, all / 50);
     }
 
+    // A post or a rail hides nobody: there is free sight on both sides of it, or over it and under it, no more than 0.6 m from each other.
+    private static bool IsThin(OutpostSight sight, Vector3 from, Vector3 to)
+    {
+        var side = Vector3.Normalize(Vector3.Cross(to - from, Vector3.UnitY)) * 0.15f;
+        var over = Vector3.Normalize(Vector3.Cross(side, to - from)) * 0.15f;
+        return new[] { side, over }.Any(by => Enumerable.Range(1, 3).Any(i => sight.Free(from + (by * i), to + (by * i)) >= 1 && sight.Free(from + (by * (i - 4)), to + (by * (i - 4))) >= 1));
+    }
+
     // How far the camera is from the head when it has come to rest; and nothing solid is between, nor as near as the nearest that is drawn.
     private static (double Metres, Vector3 At, string Wrong) Seen(OutpostSight sight, double x, double z, double ground, double heading, int kind)
     {
@@ -113,12 +122,12 @@ public class CameraInTownTests(ITestOutputHelper says)
         var pose = wanted;
         for (var i = 0; i < 8; i++)
         {
-            pose = walls.Of(wanted, head, (from, to) => sight.Free(from, to), false, 0.5);
+            pose = walls.Of(wanted, head, (from, to) => sight.Free(from, to), sight.IsIn, false, 0.5, CameraRig.DefaultPitchDegrees);
         }
 
         var at = new Vector3((float)pose.X, (float)pose.Y, (float)pose.Z);
         var where = $"at {x:0.0},{z:0.0} to {heading}, {kind}: {at - head}";
-        var wrong = sight.Free(head, at) < 1 ? $"something is between {where}" : "";
+        var wrong = sight.Free(head, at) < 1 && !IsThin(sight, head, at) ? $"something is between {where}" : sight.IsIn(at) ? $"it stands in something {where}" : "";
         var ahead = Vector3.Normalize(new Vector3((float)pose.LookX, (float)pose.LookY, (float)pose.LookZ) - at);
         var right = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY));
         var up = Vector3.Cross(right, ahead);
@@ -129,6 +138,9 @@ public class CameraInTownTests(ITestOutputHelper says)
             wrong = sight.Free(at, corner) < 1 && sight.Free(head, corner) < 1 ? $"the picture begins behind something {where}" : wrong;
         }
 
+        // Whoever may stand there: the ground 15 m ahead of the player is in the picture everywhere, in the doors too.
+        var land = head + new Vector3((float)(15 * Math.Sin(turned * Math.PI / 180)), -1.5f, (float)(-15 * Math.Cos(turned * Math.PI / 180)));
+        wrong = CameraPicture.Of(pose, land, 75) is { Up: <= 0.5 } ? wrong : $"the land ahead is over the picture {where}";
         return ((at - head).Length(), at, wrong);
     }
 }

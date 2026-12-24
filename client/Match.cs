@@ -1629,7 +1629,7 @@ public partial class Match : Node3D
         // In the old look nobody lies.
         (pose, var head) = cameraOverFallen.Of(pose, CameraPlace.Head(at), headingDegrees, downed && land?.IsShown == true, sight, delta);
         // The one place for walls and roofs, whichever camera it is and over whichever shoulder.
-        camera.StandAt(cameraAtWalls.Of(pose, head, sight, own!.Seen.Works, delta));
+        camera.StandAt(cameraAtWalls.Of(pose, head, sight, CameraPlace.IsIn(land), own!.Seen.Works, delta, cameraPitch));
     }
 
     /// <summary>

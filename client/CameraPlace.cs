@@ -12,6 +12,9 @@ internal static class CameraPlace
     /// <summary>What the highland's look has that is solid; nothing before it is there, and in the old look.</summary>
     public static CameraAtWalls.Sight Sight(LandView? land) => (from, to) => land?.Free(new Vector3(from.X, from.Y, from.Z), new Vector3(to.X, to.Y, to.Z)) ?? 1;
 
+    /// <summary>Whether a place is inside something of the highland's look, as <see cref="Sight"/>.</summary>
+    public static Predicate<System.Numerics.Vector3> IsIn(LandView? land) => at => land?.IsIn(new Vector3(at.X, at.Y, at.Z)) == true;
+
     /// <summary>Stands the camera at a pose.</summary>
     public static void StandAt(this Camera3D camera, CameraPose pose)
     {

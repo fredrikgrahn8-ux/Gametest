@@ -21,8 +21,12 @@ public sealed class OutpostSight
     // What is narrower than this is no house, but a post or a thing.
     private const int HouseCm = 200;
 
+    // And what is no broader than this either way is a post.
+    private const int PostCm = 60;
+
     private readonly Dictionary<(int X, int Z), List<int>> over = [];
     private readonly List<(Vector3 At, Vector3 One, Vector3 Other, Vector3 Least, Vector3 Most)> sides = [];
+    private readonly List<(Vector3 Least, Vector3 Most)> solids = [];
 
     private OutpostSight()
     {
@@ -35,11 +39,19 @@ public sealed class OutpostSight
         ArgumentNullException.ThrowIfNull(form);
         // The ground has its own rule, and what hangs in the air and the mast that one sees through hide nobody.
         var sight = Of(form.Pieces.Where(p => p.Key is not ("lines" or "mast" or "yard")).Select(p => p.Mesh.Mesh));
+        // One sees past a post, and so meets no side of it from inside.
+        foreach (var post in OutpostPlan.Solids.Where(s => Math.Max(s.On.WideCm, s.On.DeepCm) <= PostCm))
+        {
+            sight.AddSolid(post, (float)form.GroundAt((post.On.WestCm + post.On.EastCm) / 200.0, (post.On.SouthCm + post.On.NorthCm) / 200.0));
+        }
+
         // A house is solid all through by the rules: a camera does not go in at the counter's hatch or a door that stands open.
         foreach (var house in OutpostPlan.Solids.Where(s => Math.Min(s.On.WideCm, s.On.DeepCm) >= HouseCm && OutpostPlan.Roofs.Any(r => r.Of == s.Of)))
         {
             var plot = OutpostPlan.Plot(house.Of);
-            sight.AddHouse(house.On, (float)form.GroundAt(plot.AtXCm / 100.0, plot.AtZCm / 100.0), house.HighCm / 100f);
+            var floor = (float)form.GroundAt(plot.AtXCm / 100.0, plot.AtZCm / 100.0);
+            sight.AddHouse(house.On, floor, house.HighCm / 100f);
+            sight.AddSolid(house, floor);
         }
 
         return sight;
@@ -77,6 +89,13 @@ public sealed class OutpostSight
         // A post lets both of them by; at the edge of a wall only one gets by, and the place itself is behind the wall, or in it.
         return Math.Max(free, Math.Min(Reaches(from, way + aside), Reaches(from, way - aside)));
     }
+
+    private void AddSolid(OutpostSolid solid, float floor) => solids.Add((
+        new(solid.On.WestCm / 100f, floor, solid.On.SouthCm / 100f), new(solid.On.EastCm / 100f, floor + (solid.HighCm / 100f), solid.On.NorthCm / 100f)));
+
+    /// <summary>Whether a place is inside a house or a post.</summary>
+    /// <param name="at">The place, in metres from the outpost's middle.</param>
+    public bool IsIn(Vector3 at) => solids.Exists(s => Vector3.Clamp(at, s.Least, s.Most) == at);
 
     private void AddHouse(OutpostArea on, float floor, float high)
     {
