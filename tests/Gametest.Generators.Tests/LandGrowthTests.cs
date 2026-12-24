@@ -193,7 +193,7 @@ public class LandGrowthTests
     public void WindCombsStandInRowsAcrossTheWind()
     {
         var growth = new LandGrowth(World, Cover, Chance, HighlandGround.TrialSeed);
-        var high = Enumerable.Range(0, LandFungus.FormsEach).Select(f => LandFungus.Comb(f).High).ToArray();
+        var high = Enumerable.Range(0, LandFungus.CombForms).Select(f => LandFungus.Comb(f).High).ToArray();
         var all = 0;
         foreach (var (east, north) in Cells(LandGrowth.StoneCellMetres, 700))
         {
@@ -211,6 +211,25 @@ public class LandGrowthTests
         }
 
         Assert.InRange(all, 1_000, 60_000);
+    }
+
+    /// <summary>What stands as evenly as posts, all as large and all alike, is taken for something that people have put there.</summary>
+    [Fact]
+    public void WindCombsAreOfAllAgesAndStandInBunches()
+    {
+        var growth = new LandGrowth(World, Cover, Chance, HighlandGround.TrialSeed);
+        var cells = Cells(LandGrowth.StoneCellMetres, 700).Select(c => growth.Combs(c.East, c.North)).Where(c => c.Count > 0).ToArray();
+        var sizes = cells.SelectMany(c => c).SelectMany(g => Enumerable.Range(0, g.Numbers.Length / HighlandRockGroup.NumbersEach).Select(i => g.Numbers[(i * HighlandRockGroup.NumbersEach) + 15])).Order().ToArray();
+        Assert.True(sizes[sizes.Length * 95 / 100] > 1.7f * sizes[sizes.Length * 5 / 100], $"{sizes[0]} to {sizes[^1]}");
+        foreach (var form in Enumerable.Range(0, LandFungus.CombForms))
+        {
+            Assert.InRange(cells.SelectMany(c => c).Where(g => g.Form == form).Sum(g => g.Numbers.Length) / (double)(sizes.Length * HighlandRockGroup.NumbersEach), 0.05, 0.6);
+        }
+
+        var many = cells.Select(c => (double)c.Sum(g => g.Numbers.Length / HighlandRockGroup.NumbersEach)).ToArray();
+        var mean = many.Average();
+        // Spread by chance alone, the variance would be as large as the mean.
+        Assert.True(many.Average(m => (m - mean) * (m - mean)) > 2 * mean, $"{mean} in each");
     }
 
     /// <summary>From some way off they are leaves of a few triangles and not ribs.</summary>

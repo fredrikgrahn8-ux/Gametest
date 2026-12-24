@@ -8,6 +8,8 @@ render_mode blend_mix, depth_draw_opaque, cull_back;
 
 // Where the last of them is gone.
 uniform float gone_metres = 40.0;
+// 1 for the wind combs, which are stiff and dry: nothing shines on them, and no light goes through. Their number of chance is how old they are.
+uniform float dry = 0.0;
 
 varying float sun_seen;
 varying vec3 at;
@@ -30,16 +32,21 @@ void light() {
 	float sun = LIGHT_IS_DIRECTIONAL ? max(sun_seen, 0.0) : 1.0;
 	DIFFUSE_LIGHT += wraps * ATTENUATION * LIGHT_COLOR / PI * sun;
 	float shine = pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), 38.0);
-	SPECULAR_LIGHT += shine * (0.22 + 0.5 * wet) * SPECULAR_AMOUNT * max(falls, 0.0) * ATTENUATION * LIGHT_COLOR * sun;
+	SPECULAR_LIGHT += shine * mix(0.22 + 0.5 * wet, 0.12 * wet, dry) * SPECULAR_AMOUNT * max(falls, 0.0) * ATTENUATION * LIGHT_COLOR * sun;
 }
 
 void fragment() {
 	vec3 tone = COLOR.rgb * COLOR.rgb;
 	vec4 fine = texture(chance, at.xz * 1.7 + own.x) - 0.5;
 	// No two bunches are quite alike, and old ones are browner.
-	tone *= (0.8 + 0.45 * own.x) * (1.0 + 0.7 * fine.x);
-	tone = mix(tone, dot(tone, vec3(0.4, 0.4, 0.2)) * vec3(1.3, 0.92, 0.66), 0.5 * fract(own.x * 7.3));
-	ALBEDO = tone * mix(1.0, 0.72, wet);
+	tone *= mix(0.8 + 0.45 * own.x, 1.12 - 0.4 * own.x, dry) * (1.0 + 0.7 * fine.x);
+	tone = mix(tone, dot(tone, vec3(0.4, 0.4, 0.2)) * vec3(1.3, 0.92, 0.66), 0.5 * fract(own.x * 7.3) * (1.0 - dry));
+	// A comb is pale when it is young and rusts with the years.
+	tone = mix(tone, dot(tone, vec3(0.4, 0.4, 0.2)) * mix(vec3(1.15, 1.0, 0.72), vec3(1.72, 0.74, 0.4), smoothstep(0.1, 0.7, own.x + 0.6 * fine.y)), 0.75 * dry);
+	// Dry they sleep, and in the wet they wake: then their colour comes out.
+	float grey = dot(tone, vec3(0.35, 0.5, 0.15));
+	tone = mix(tone, max(grey + (tone - grey) * 1.5, vec3(0.0)) * 1.25, wet);
+	ALBEDO = tone * mix(1.0, 0.8, wet);
 	ROUGHNESS = 0.55 - 0.25 * wet;
 	SPECULAR = 0.35;
 	AO = COLOR.a * COLOR.a;

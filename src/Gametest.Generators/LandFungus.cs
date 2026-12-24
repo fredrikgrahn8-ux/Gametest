@@ -16,6 +16,9 @@ public static class LandFungus
     /// <summary>How many sorts there are: plates, fingers, crusts.</summary>
     public const int Sorts = 3;
 
+    /// <summary>How many forms a wind comb has: two whole ones, one that the wind has broken, and one that has folded up to wait for fog.</summary>
+    public const int CombForms = 4;
+
     /// <summary>How many forms there are of each sort.</summary>
     public const int FormsEach = 2;
 
@@ -40,54 +43,72 @@ public static class LandFungus
 
     /// <summary>
     /// A wind comb (<see cref="LandCombs"/>): stiff ribs in a fan across the wind, which goes along z, bellied out by it as a sail is; threads from rib to rib that the fog's drops hang in; and a brim that is
-    /// paler, where it grows. From some way off it is one dark leaf with a pale brim.
+    /// paler, where it grows. From some way off it is a few dark leaves with a brim that is paler here and there.
     /// </summary>
     /// <param name="form">Which of its forms.</param>
     /// <param name="isFar">Whether it is for some way off.</param>
     public static LandFungusForm Comb(int form, bool isFar = false)
     {
         var maker = new Maker();
-        const double spread = 1.38;
         const double foot = 0.09;
+        var (ribs, spread, belly) = form switch { 0 => (15, 1.38, 0.3), 1 => (17, 1.3, 0.38), 2 => (15, 1.34, 0.24), _ => (8, 0.36, 0.1) };
         double Chance(int row) => HighlandStone.Chance(row, 270 + form);
         double Tall(double turn) => (0.86 + (0.09 * Math.Sin((3 * turn) + (6 * Chance(1))))) * Math.Pow(Math.Cos(0.7 * turn), 0.5);
+        // How much of a rib is left there, 0 to 1: the wind has broken one of them off in two places.
+        double Left(double turn) => form != 2 ? 1 : turn is > 0.1 and < 0.72 ? 0.34 + (0.4 * Math.Abs(turn - 0.35)) : turn < -1.02 ? 0.6 : 1;
         Vec At(double turn, double share)
         {
             var out_ = foot + ((Tall(turn) - foot) * share);
-            return new Vec(0.92 * out_ * Math.Sin(turn), (out_ * Math.Cos(turn)) - (0.05 * share), 0.3 * share * share * Math.Cos(turn));
+            return new Vec(0.92 * out_ * Math.Sin(turn), (out_ * Math.Cos(turn)) - (0.05 * share), belly * share * share * Math.Cos(turn));
         }
 
+        // What holds it in the ground: a knob as broad as its ribs are together, with old ones' stumps on it.
+        double Knob(double a, double r) => 1 + (0.22 * r * Math.Sin((5 * a) + form));
+        maker.Turned(0, 0, isFar ? 5 : 10, Knob, (0, 0), [(0.2, -0.06, Soot, 0.3), (0.17, 0.05, Mixed(Soot, Wine, 0.5), 0.6), (0.1, 0.13, Wine, 0.8), (0, 0.16, Soot, 0.7)]);
         if (isFar)
         {
-            for (var i = 0; i < 5; i++)
+            const int leaves = 6;
+            for (var i = 0; i < leaves; i++)
             {
-                var (a, b) = (spread * ((2 * i / 5.0) - 1), spread * ((2 * (i + 1) / 5.0) - 1));
-                maker.Leaf(At(a, 0), At(b, 0), At(a, 0.8), At(b, 0.8), Soot, Wine, 0.8);
-                maker.Leaf(At(a, 0.8), At(b, 0.8), At(a, 1), At(b, 1), Rust, Sulphur, 1);
+                var (a, b) = (spread * ((2 * i / (double)leaves) - 1), spread * ((2 * (i + 1) / (double)leaves) - 1));
+                var left = Left((a + b) / 2);
+                // Each a little narrower than its place: from afar one sees that it is made of ribs.
+                var (c, d) = (a + (0.12 * (b - a)), b - (0.12 * (b - a)));
+                maker.Leaf(At(a, 0), At(b, 0), At(a, 0.72 * left), At(b, 0.72 * left), Soot, i % 2 == 0 ? Wine : Soot, 0.8);
+                maker.Leaf(At(a, 0.72 * left), At(b, 0.72 * left), At(c, left), At(d, left), Wine, left < 1 ? Wine : i % 2 == 0 ? Sulphur : Rust, 1);
             }
 
             return maker.Done();
         }
 
-        var ribs = 15 + (2 * form);
         for (var i = 0; i < ribs; i++)
         {
             var turn = spread * ((2.0 * i / (ribs - 1)) - 1);
+            var left = Left(turn);
             const int joints = 4;
             for (var k = 0; k < joints; k++)
             {
                 var (low, high) = (k / (double)joints, (k + 1) / (double)joints);
                 var (thick, thin) = (0.052 * (1 - (0.35 * low)), 0.052 * (1 - (0.35 * high)));
-                maker.Leaf(At(turn - thick, low), At(turn + thick, low), At(turn - thin, high), At(turn + thin, high), k == 0 ? Soot : Mixed(Soot, Wine, low), k == joints - 1 ? Sulphur : Mixed(Soot, Wine, high), 0.5 + (0.5 * high));
+                // A rib is folded along its middle, as a blade of grass is: it has a side in the light and one in the shade.
+                var (keel, keelHigh) = (At(turn, left * low) + new Vec(0, 0, 0.035 * (1 - (0.5 * low))), At(turn, left * high) + new Vec(0, 0, 0.035 * (1 - (0.5 * high))));
+                var (tone, toneHigh) = (k == 0 ? Soot : Mixed(Soot, Wine, low), k == joints - 1 && left >= 1 ? Sulphur : Mixed(Soot, Wine, high));
+                maker.Leaf(At(turn - thick, left * low), keel, At(turn - thin, left * high), keelHigh, tone, toneHigh, 0.5 + (0.5 * high));
+                maker.Leaf(keel, At(turn + thick, left * low), keelHigh, At(turn + thin, left * high), tone, toneHigh, 0.5 + (0.5 * high));
             }
         }
 
-        foreach (var (share, broad, tone) in new[] { (0.42, 0.02, Wine), (0.6, 0.02, Wine), (0.77, 0.024, Mixed(Wine, Rust, 0.6)), (0.95, 0.05, Sulphur) })
+        foreach (var (share, broad, tone) in new[] { (0.42, 0.02, Wine), (0.6, 0.02, Wine), (0.77, 0.024, Mixed(Wine, Rust, 0.6)), (0.95, 0.04, Sulphur) })
         {
             const int cells = 12;
             for (var i = 0; i < cells; i++)
             {
                 var (a, b) = (spread * ((2 * i / (double)cells) - 1), spread * ((2 * (i + 1) / (double)cells) - 1));
+                if (Math.Min(Left(a), Left(b)) < share + broad)
+                {
+                    continue;
+                }
+
                 maker.Leaf(At(a, share), At(b, share), At(a, share + broad), At(b, share + broad), tone, tone, 0.4 + (0.6 * share));
             }
         }

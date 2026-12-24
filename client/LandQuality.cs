@@ -26,6 +26,9 @@ internal sealed record LandQuality(PlaceAir Air)
     /// <summary>The same of the wind combs, that stand in rows.</summary>
     public float Combs { get; init; } = 64;
 
+    /// <summary>How far off they still have all their ribs and threads, in metres.</summary>
+    public float CombsNear { get; init; } = 5;
+
     /// <summary>From one to the next of the stiff stems that stand in the place of grass here and there, in metres.</summary>
     public double WireStep { get; init; } = 0.6;
 
@@ -51,7 +54,7 @@ internal sealed record LandQuality(PlaceAir Air)
         LandLook.Middle => new(PlaceAir.All[1] with { Scale = 0.76f }) { Blades = (5, 21, 40), Stones = 84, Drops = 4_500, Shadows = 70, FourShadows = false, StonesShade = 40 },
         _ => new(new PlaceAir("rich") { Contacts = true, Shadows = RenderingServer.ShadowQuality.SoftHigh, ShadowPoints = 6144, Edges = Viewport.Msaa.Msaa4X })
         {
-            Grass = new(0.145, 0.5), Blades = (8, 40, 84), Pebbles = (4.5f, 22), Stones = 150, Fungi = 58, Combs = 125, WireStep = 0.42, Drops = 14_000, Shadows = 190, Glows = true,
+            Grass = new(0.145, 0.5), Blades = (8, 40, 84), Pebbles = (4.5f, 22), Stones = 150, Fungi = 58, Combs = 125, CombsNear = 16, WireStep = 0.42, Drops = 14_000, Shadows = 190, Glows = true,
         },
     };
 }

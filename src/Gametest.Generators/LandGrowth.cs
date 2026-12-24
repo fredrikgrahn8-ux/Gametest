@@ -95,43 +95,56 @@ public sealed class LandGrowth
     /// <returns>Of each form those that are there, with sixteen numbers each as in <see cref="HighlandRockGroup"/>: the last four its number of chance, its order in which it is taken away with the distance, how wet its bed is, and its size.</returns>
     public IReadOnlyList<(int Sort, int Form, float[] Numbers)> Fungi(int east, int north) => scars is null ? [] : new FungusCell(this, scars, east, north).Grown();
 
-    /// <summary>The wind combs of a cell of <see cref="StoneCellMetres"/>, in their rows across the wind: of each of <see cref="LandFungus.FormsEach"/> forms those that are there, with numbers as in <see cref="Fungi"/>.</summary>
+    /// <summary>The wind combs of a cell of <see cref="StoneCellMetres"/>, in their rows across the wind: of each of <see cref="LandFungus.CombForms"/> forms those that are there, with numbers as in <see cref="Fungi"/>.</summary>
     /// <param name="east">The cell's number.</param>
     /// <param name="north">The cell's number.</param>
     public IReadOnlyList<(int Form, float[] Numbers)> Combs(int east, int north)
     {
         var number = Number(east, north, 6);
-        var all = new List<float>[LandFungus.FormsEach];
+        var all = new List<float>[LandFungus.CombForms];
         var side = (int)(StoneCellMetres / CombStep);
         for (var n = 0; n < side * side; n++)
         {
             double Chance(int row) => HighlandStone.Chance((n * 8) + row, number);
             var (x, z) = ((east * StoneCellMetres) + (((n % side) + Chance(0)) * StoneCellMetres / side), (north * StoneCellMetres) + (((n / side) + Chance(1)) * StoneCellMetres / side));
             var row = LandCombs.At(chance, x, z).Row;
-            if (row < 0.4 || Chance(2) > 0.95 * row || !IsFree(x, z, 0.2) || cover.At(x, z).Granite > 0.4)
+            // They come up beside each other, and the wind takes some rows away again: bunches of them, and gaps.
+            var bunch = 0.03 + (0.97 * HighlandGround.Smooth(0.42, 0.6, chance.At(x / 19, z / 19).Y));
+            if (row < 0.4 || Chance(2) > 1.3 * row * bunch || !IsFree(x, z, 0.2) || cover.At(x, z).Granite > 0.4)
             {
                 continue;
             }
 
-            var size = 0.27 + (0.12 * Chance(4));
+            // Many are young and few are large. An old one has lost its colour, leans from the wind and is broken now and then; a young one is folded up as often as not.
+            var age = (0.75 * Chance(4)) + (0.25 * Chance(5));
+            var size = 0.15 + (0.23 * age * Math.Sqrt(age));
+            var form = Chance(6) < 0.45 - (0.4 * age) ? 3 : Chance(6) > 1.12 - (0.42 * age) ? 2 : Chance(6) * 97 % 1 < 0.5 ? 0 : 1;
             // Across the wind, all of them, as near as makes no difference.
-            var turn = Math.Atan2(LandCombs.Wind.X, LandCombs.Wind.Z) + (0.3 * (Chance(5) - 0.5));
-            Stand(all[(int)(Chance(6) * LandFungus.FormsEach) % LandFungus.FormsEach] ??= [], x, z, size, turn, ((float)Chance(6), (float)Chance(7), (float)row));
+            var turn = Math.Atan2(LandCombs.Wind.X, LandCombs.Wind.Z) + (0.36 * (Chance(5) - 0.5));
+            var (over, aside) = (0.32 * age * Chance(7), 0.5 * ((Chance(7) * 31 % 1) - 0.5));
+            Stand(all[form] ??= [], x, z, size, turn, ((float)age, (float)Chance(3), (float)row), ((over * LandCombs.Wind.X) - (aside * LandCombs.Wind.Z), (over * LandCombs.Wind.Z) + (aside * LandCombs.Wind.X)));
         }
 
         return [.. all.Select((numbers, form) => (form, numbers)).Where(g => g.numbers is not null).Select(g => (g.form, g.numbers.ToArray()))];
     }
 
     /// <summary>Puts one down, upright but along the ground's slope at its foot, turned so far from east towards south.</summary>
-    private void Stand(List<float> others, double x, double z, double size, double turn, (float Own, float Order, float Bed) says)
+    /// <param name="others">Those of its form.</param>
+    /// <param name="x">The place.</param>
+    /// <param name="z">The place.</param>
+    /// <param name="size">Its size.</param>
+    /// <param name="turn">How far it is turned.</param>
+    /// <param name="says">What the shader is told.</param>
+    /// <param name="leans">How far it goes east and north for each length up.</param>
+    private void Stand(List<float> others, double x, double z, double size, double turn, (float Own, float Order, float Bed) says, (double X, double Z) leans = default)
     {
         var (height, riseX, riseZ) = ground.Drawn(x, z);
         var (sin, cos) = Math.SinCos(turn);
         others.AddRange(
         [
-            (float)(size * cos), 0, (float)(size * sin), (float)x,
+            (float)(size * cos), (float)(size * leans.X), (float)(size * sin), (float)x,
             (float)(size * ((riseX * cos) - (riseZ * sin))), (float)size, (float)(size * ((riseX * sin) + (riseZ * cos))), height,
-            (float)(-size * sin), 0, (float)(size * cos), (float)z,
+            (float)(-size * sin), (float)(size * leans.Z), (float)(size * cos), (float)z,
             says.Own, says.Order, says.Bed, (float)size,
         ]);
     }
@@ -298,7 +311,7 @@ public sealed class LandGrowth
             var seen = land.cover.At(x, z);
             if (Chance(n, 1) < 0.006 + (0.12 * (1 - seen.Grown)) + (0.4 * seen.Grown * (1 - seen.Grown)))
             {
-                Lay(x, z, 0.07 + (0.24 * Math.Pow(Chance(n, 2), 2.4)), 0.42, n, Chance(n, 4) < 1.4 * land.ground.Lie(x, z).Red ? 1 : 0);
+                Lay(x, z, 0.07 + (0.24 * Math.Pow(Chance(n, 2), 2.4)), 0.46 + (0.28 * Chance(n, 5)), n, Chance(n, 4) < 1.4 * land.ground.Lie(x, z).Red ? 1 : 0);
             }
         });
 
