@@ -156,10 +156,9 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
                     await ManageAsync(cancellation).ConfigureAwait(false);
                     break;
                 case Kind.Left:
-                    if (TryDecodeLeft(item.Data) is { } playerId)
+                    if (Left(item.Data) is { } said)
                     {
-                        world.Leave(playerId);
-                        await log.WriteLineAsync($"player left {playerId}").ConfigureAwait(false);
+                        await log.WriteLineAsync(said).ConfigureAwait(false);
                     }
 
                     break;
@@ -290,13 +289,41 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         }
     }
 
+    /// <summary>
+    /// A player has left: the gateway says so, and its place is free; and the cell server that had it says where it was last
+    /// judged to be (<see cref="LastSeen"/>), which only a server that runs its cells now is believed in.
+    /// </summary>
+    /// <param name="data">The envelope.</param>
+    /// <returns>What to log; null for nothing.</returns>
+    public string? Left(byte[] data)
+    {
+        if (TryDecodeLeft(data) is not { } envelope)
+        {
+            return null;
+        }
+
+        if (envelope.Payload is not { Length: > 0 })
+        {
+            world.Leave(envelope.PlayerId);
+            return $"player left {envelope.PlayerId}";
+        }
+
+        if (Codec.TryDecodeInternal<LastSeen>(envelope.Payload) is not { } last || !Fencing.IsCurrentInstance(registry.Map, envelope.Server, envelope.Fence))
+        {
+            return null;
+        }
+
+        world.Saw(envelope.PlayerId, last);
+        return $"player {envelope.PlayerId} was last on cell server {envelope.Server}";
+    }
+
     // The gateway announces a departure like it does to a cell server: an envelope naming the player.
-    private static int? TryDecodeLeft(byte[] data)
+    private static Envelope? TryDecodeLeft(byte[] data)
     {
         try
         {
             var envelope = Codec.DecodeEnvelope(data);
-            return envelope.PlayerId > 0 ? envelope.PlayerId : null;
+            return envelope.PlayerId > 0 ? envelope : null;
         }
         catch (MessagePackSerializationException)
         {

@@ -366,6 +366,7 @@ public sealed partial class Cell
         }
 
         oreInSilo = Of(LedgerAccount.Thing(Gametest.Logic.Work.Silo.ThingId), LedgerAssets.Ore);
+        SettleSiloOre(askedTurn);
         if (Outpost && !AtCounter && !(buyerAt >= askedTurn))
         {
             var account = LedgerAccount.Actor(Buyer.Name);

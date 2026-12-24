@@ -51,6 +51,7 @@ public class CellFlowTests
         Assert.True(counts.BurnHolds);
         Assert.Equal(new CellFlow(2000, 52_000, 30, 0, 1000, 970, 53_000), counts.Flow);
         Assert.Equal(6, counts.DealsBooked);
+        Assert.Equal((1, 2, 1), (counts.DealsOfKind["sell-"], counts.DealsOfKind["deposit-"], counts.DealsOfKind["withdraw-"]));
         Assert.Equal(0, counts.OneSided + counts.BalancesDiffer + counts.OutOfBounds);
     }
 

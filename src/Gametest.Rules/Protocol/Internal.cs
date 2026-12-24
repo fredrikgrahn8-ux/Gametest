@@ -23,16 +23,36 @@ public sealed record JoinRequest(
 /// <summary>
 /// World module to gateway: the cell server that owns the player's place, the place, the place's number in the
 /// preset, counted from 1 (0 when it is not known, such as past place 255), and the player's helmet (a
-/// <see cref="HelmetKind"/> as a byte).
+/// <see cref="HelmetKind"/> as a byte). For a player who has been here before the place is where it was last judged to
+/// be, and <paramref name="Suit"/> and <paramref name="Body"/> what it was then (<see cref="LastSeen"/>).
 /// </summary>
 [MessagePackObject]
 public sealed record JoinReply(
     [property: Key(0)] int Server,
     [property: Key(1)] State Place,
     [property: Key(2)] byte PlaceNumber = 0,
-    [property: Key(3)] byte Helmet = 0) : IInternalMessage
+    [property: Key(3)] byte Helmet = 0,
+    [property: Key(4)] byte Suit = 100,
+    [property: Key(5)] byte Body = 0) : IInternalMessage
 {
-    public bool IsValid() => Server > 0 && HelmetByte.IsValid(Helmet);
+    public bool IsValid() => Server > 0 && HelmetByte.IsValid(Helmet) && LastSeen.IsCondition(Suit, Body);
+}
+
+/// <summary>
+/// Cell server to world module, in the envelope of <c>world.left</c>: where a player that has left was last judged to be, and
+/// what was left of its suit and body (a <c>Gametest.Logic.BodyState</c> as a byte), so that it comes back there and as it
+/// was. It is what the server judged, never what the client claimed.
+/// </summary>
+[MessagePackObject]
+public sealed record LastSeen(
+    [property: Key(0)] State Place,
+    [property: Key(1)] byte Suit = 100,
+    [property: Key(2)] byte Body = 0) : IInternalMessage
+{
+    public bool IsValid() => IsCondition(Suit, Body);
+
+    /// <summary>Whether the two bytes are a suit and a body.</summary>
+    public static bool IsCondition(byte suit, byte body) => suit <= 100 && Enum.IsDefined((Gametest.Logic.BodyState)body);
 }
 
 /// <summary>A <see cref="HelmetKind"/> as it travels: a byte.</summary>
@@ -87,7 +107,9 @@ public sealed record HandOver(
     int[]? DrawnWh = null,
     byte[]? Places = null,
     int Ore = 0,
-    long CellsWh = 0) : IInternalMessage
+    long CellsWh = 0,
+    byte Press = 0,
+    bool PressSpent = false) : IInternalMessage
 {
     /// <summary>The ids of the crates the player carries; none from a server from before the things.</summary>
     [Key(9)]
@@ -112,6 +134,14 @@ public sealed record HandOver(
     /// <summary>The player's cells in Wh, as this server last knew the ledger; 0 from an older server.</summary>
     [Key(14)]
     public long CellsWh { get; init; } = CellsWh;
+
+    /// <summary>The player's last press of the work key (<see cref="PlayerState.Press"/>); 0 from an older server.</summary>
+    [Key(15)]
+    public byte Press { get; init; } = Press;
+
+    /// <summary>Whether the player has worked a step under that press, so that it takes no other's half step over.</summary>
+    [Key(16)]
+    public bool PressSpent { get; init; } = PressSpent;
 
     public bool IsValid() =>
         PlayerId > 0 && HelmetByte.IsValid(Helmet) && ConditionBytes.IsValid(Suit, Body) && Carried is not null
@@ -140,9 +170,11 @@ public sealed record HandOver(
         && DrawnWh.SequenceEqual(other.DrawnWh)
         && Places.SequenceEqual(other.Places)
         && Ore == other.Ore
-        && CellsWh == other.CellsWh;
+        && CellsWh == other.CellsWh
+        && Press == other.Press
+        && PressSpent == other.PressSpent;
 
-    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length, Ore, CellsWh));
+    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length, Ore, CellsWh, Press, PressSpent));
 }
 
 /// <summary>A <see cref="Condition"/> as it travels: the suit and the body as bytes.</summary>

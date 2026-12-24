@@ -57,11 +57,21 @@ public sealed class WorkHold
     // When the controls were handed over with work held; null once they have left, or did not.
     private long? handedAtMs;
 
+    // Whether the key was down when it was last read.
+    private bool wasDown;
+
     // The job that was worked when work was last held by the key.
     private byte heldJob;
 
     /// <summary>Whether work is held: by the key, or for the player who left the window.</summary>
     public bool Held { get; private set; }
+
+    /// <summary>
+    /// How many times the work key has gone down here, wherever the player stood. The server takes it with each state
+    /// (<see cref="PlayerState.Press"/>) and so knows a new press from a hold that goes on, whatever is lost on the way. To
+    /// come back to a window that held on is no press; only the key is.
+    /// </summary>
+    public int Presses { get; private set; }
 
     /// <summary>Whether the window holds on for the player who left it.</summary>
     public bool HoldsOn { get; private set; }
@@ -92,6 +102,12 @@ public sealed class WorkHold
             return;
         }
 
+        if (seen.KeyDown && !wasDown)
+        {
+            Presses++;
+        }
+
+        wasDown = seen.KeyDown;
         if (handedAtMs is { } handed)
         {
             HoldsOn = nowMs - handed < LeavesWithinMs && CanGoOn(seen);
@@ -126,7 +142,7 @@ public sealed class WorkHold
 
     private bool CanGoOn(in WorkSeen seen) =>
         seen.Partner && seen.Beside && !seen.Downed && seen.Connected
-        && JobOf(seen) == heldJob && !JobText.Done(seen.Job) && seen.Job?.Pause != (byte)JobPause.OtherHand;
+        && JobOf(seen) == heldJob && !JobText.Done(seen.Job) && seen.Job?.Pause is not ((byte)JobPause.OtherHand or (byte)JobPause.PressAgain);
 
     // Before the server has told a job it is the silo's.
     private static byte JobOf(in WorkSeen seen) => seen.Job?.Job ?? (byte)JobKind.Breaching;

@@ -540,8 +540,9 @@ public sealed partial class Cell
     /// its disturbance is <see cref="Disturbances.InLockRepair"/>, a fast step adds <see cref="JobStep.MaxLost"/> to
     /// <see cref="SiloLockLowered"/>, no ore is lost or taken, and its last step mends the lock (<see cref="LockMended"/>).
     /// A safe run carries the job it started on and stops as <see cref="SafelyReason.Done"/> when that job is done.
+    /// A step that another has begun is taken over only by a new press (<c>Cell.NewPress.cs</c>).
     /// Each member is told why held work pauses: out of reach before not still before hands busy before another hand
-    /// (<see cref="JobPause.OtherHand"/>, one that could work but keeps no step) before a second hand
+    /// (<see cref="JobPause.OtherHand"/>, or <see cref="JobPause.PressAgain"/>, one that could work but keeps no step) before a second hand
     /// (<see cref="JobPause.SecondHand"/>, the lone keeper of a step that needs two, able to work). A <see cref="JobNow"/>
     /// (<see cref="JobOf(int)"/>) goes to each member whose message differs from the one last sent it in anything but the
     /// turns (none sent counts as nothing done, not working, no pause, safe, the full silo), which a step's end always
@@ -589,7 +590,7 @@ public sealed partial class Cell
             var downed = member.Condition.Body == BodyState.Downed;
             var holds = wishes && inReach && !downed;
             var could = holds && still && !swapping && !current.Done;
-            looks[playerId] = new(wishes, heard && inReach && !downed, inReach, still, swapping, holds, could);
+            looks[playerId] = new(wishes, heard && inReach && !downed, inReach, still, swapping, holds, could, !member.PressSpent);
         }
 
         var safely = DecideSafely(turn, looks, current);
@@ -598,7 +599,8 @@ public sealed partial class Cell
         // order of the looks.
         List<int> holding = [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)];
         List<int> couldWork = [.. looks.Where(l => l.Value.Could).Select(l => l.Key)];
-        var kept = current.Assign(holding, couldWork, safelyHand);
+        var kept = current.Assign(holding, couldWork, safelyHand, OldPresses(looks));
+        SpendPresses(current);
         foreach (var member in members.Values)
         {
             member.WorkingStep = null;
@@ -632,6 +634,7 @@ public sealed partial class Cell
             }
             else if (current.TakeHand(index, able[0]) is { From: >= 1 } change)
             {
+                LosesItsStep(change);
                 hands.Add(change);
             }
 
@@ -771,7 +774,7 @@ public sealed partial class Cell
                 : !look.InReach ? JobPause.OutOfReach
                 : !look.Still ? JobPause.NotStill
                 : look.Swapping ? JobPause.HandsBusy
-                : look.Could && !keepers.Contains(playerId) ? JobPause.OtherHand
+                : look.Could && !keepers.Contains(playerId) ? WhyNoStep(current, look)
                 : look.Could && waitingForTwo.Contains(playerId) ? JobPause.SecondHand
                 : JobPause.None;
             member.JobState = (working.Contains(playerId) && !current.Done, pause);
@@ -834,6 +837,7 @@ public sealed partial class Cell
             if (reason == SafelyReason.None)
             {
                 safelyHand = playerId;
+                safelySpent = false;
                 safelyOn = job;
                 changes.Add(new(playerId, SafelyChangeKind.Started, step, reason));
             }
@@ -852,29 +856,30 @@ public sealed partial class Cell
     private SafelyLook SafelyLookOf(int playerId, uint turn, Dictionary<int, WorkLook> looks, SiloJob job)
     {
         var look = looks[playerId];
-        var step = job.StepFor(playerId, [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)]);
+        var step = job.StepFor(playerId, [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)], RunMayTakeOver(playerId));
         var otherHandKeeps = step < 0 || members.Keys.Any(id => id != playerId && id == safelyHand);
         var clock = job.Steps.Any(s => s.Watch.Phase == DisturbancePhase.Counting) || members.Values.Any(m => turn < m.AlarmUntil);
         var heard = RunStepAt(step, job);
         var someoneHears = !job.Done && members.Any(m => m.Key != playerId
             && Safely.Hears(job.Steps[heard].Step, m.Value.State.XCm, m.Value.State.ZCm));
         var needsTwo = !job.Done && job.Steps[heard].Needs == 2 && !SecondKeeper(playerId, heard, looks, job);
-        return new(look.AtSilo, look.Wishes, otherHandKeeps, clock, someoneHears, job.Done, needsTwo);
+        var pressAgain = step < 0 && !RunMayTakeOver(playerId) && job.LeftHalfDone;
+        return new(look.AtSilo, look.Wishes, otherHandKeeps, clock, someoneHears, job.Done, needsTwo, pressAgain);
     }
 
     // Whether another member that could work would keep the step beside the player, were the player holding too.
     private static bool SecondKeeper(int playerId, int step, Dictionary<int, WorkLook> looks, SiloJob job)
     {
         List<int> holding = [.. looks.Where(l => l.Value.Holds).Select(l => l.Key).Append(playerId).Distinct()];
-        return looks.Any(l => l.Key != playerId && l.Value.Could && job.StepFor(l.Key, holding) == step);
+        return looks.Any(l => l.Key != playerId && l.Value.Could && job.StepFor(l.Key, holding, l.Value.New) == step);
     }
 
     // The step a safe run of the player is on, as an index: the one the silo would give it (SiloJob.StepFor, the members
     // that hold deciding the others' keeps); with no step of its own, the lowest step it waits for; the steps' count once
     // the silo is done. Each step after the one before, this is always the steps done.
-    private static int RunStepOf(int playerId, Dictionary<int, WorkLook> looks, SiloJob job)
+    private int RunStepOf(int playerId, Dictionary<int, WorkLook> looks, SiloJob job)
     {
-        return RunStepAt(job.StepFor(playerId, [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)]), job);
+        return RunStepAt(job.StepFor(playerId, [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)], RunMayTakeOver(playerId)), job);
     }
 
     // The run's step when the silo would give the player this step (-1 for none): that step, else the lowest step waited for.
@@ -882,8 +887,8 @@ public sealed partial class Cell
         step >= 0 ? step : job.Steps.First(s => job.Available(s.Index)).Index;
 
     // What Work sees of a member: heard and wishing to work, at the silo for a safe run (heard, within reach, not downed),
-    // within reach, still, swapping tools, holding the silo, and able to work.
-    private readonly record struct WorkLook(bool Wishes, bool AtSilo, bool InReach, bool Still, bool Swapping, bool Holds, bool Could);
+    // within reach, still, swapping tools, holding the silo, able to work, and whether its press is new (Cell.NewPress.cs).
+    private readonly record struct WorkLook(bool Wishes, bool AtSilo, bool InReach, bool Still, bool Swapping, bool Holds, bool Could, bool New);
 
     /// <summary>
     /// The ore bookings of <paramref name="turn"/>: when the last counting <see cref="Work"/> call was of that turn, one
@@ -922,6 +927,8 @@ public sealed partial class Cell
             return null;
         }
 
+        siloOreAt = Turn;
+        lostBefore |= outcome == BookOutcome.Duplicate;
         if (outcome is BookOutcome.Booked or BookOutcome.Duplicate)
         {
             OreLostBooked += ore;
@@ -976,6 +983,7 @@ public sealed partial class Cell
         }
 
         var ore = take.Ore;
+        siloOreAt = Turn;
         if (members.TryGetValue(take.PlayerId, out var member))
         {
             member.HoldingsAt = Turn;
@@ -2146,11 +2154,12 @@ public sealed partial class Cell
 
     /// <summary>
     /// Adds a new player at the place the world module gave it, with the place's number in the preset, counted from 1
-    /// (0 when it is not known), and its helmet, which the welcome tells it.
+    /// (0 when it is not known), and its helmet, which the welcome tells it. One who has been here before comes back with the
+    /// <paramref name="condition"/> it left in; without one it is fresh.
     /// </summary>
-    public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple)
+    public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple, Condition? condition = null)
     {
-        Add(playerId, new Member(place, null, placeNumber, helmet, Condition.Fresh, 0, new TurnCredit(Turn)));
+        Add(playerId, new Member(place, null, placeNumber, helmet, condition ?? Condition.Fresh, 0, new TurnCredit(Turn)));
         return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather, WorkSites, Silo, Outpost, BuoyLine);
     }
 
@@ -2210,6 +2219,7 @@ public sealed partial class Cell
 
         member.Take(message.State, message.Turn);
         member.Hear(message.Lamp, message.Working, message.Way, Turn);
+        member.HearPress(message.Press);
         return UpdateResult.Updated;
     }
 
@@ -2251,6 +2261,7 @@ public sealed partial class Cell
             ? new Member(message.State, message.Turn, bridge.Place, bridge.Helmet, bridge.Condition, bridge.ShotTurn, bridge.Credit)
             : new Member(message.State, message.Turn, 0, HelmetKind.Simple, Condition.Fresh, 0, new TurnCredit(Turn));
         takenUp.Hear(message.Lamp, message.Working, message.Way, Turn);
+        takenUp.SetPress(message.Press, spent: true);
         AddTakenUp(playerId, takenUp, save?.Player);
         return UpdateResult.TakenUp;
     }
@@ -2306,6 +2317,7 @@ public sealed partial class Cell
             saved.ShotTurn,
             new TurnCredit(Turn));
         takenUp.Hear(!downed && message.Lamp, !downed && message.Working, message.Way, Turn);
+        takenUp.SetPress(message.Press, spent: true);
         var age = Turn > save.Turn ? Turn - save.Turn : 0;
         AddTakenUp(playerId, takenUp, saved);
         savedAges[playerId] = age;
@@ -2500,7 +2512,9 @@ public sealed partial class Cell
             DrawnWh: [.. released.Select(r => r.DrawnWh)],
             Places: PlacesOf(member),
             Ore: member.Ore,
-            CellsWh: member.CellsWh);
+            CellsWh: member.CellsWh,
+            Press: member.Press,
+            PressSpent: member.PressSpent);
     }
 
     // Each carried thing's place, in carried order; a move under way is not carried, so the thing is where it was (Ruling 8).
@@ -2550,7 +2564,9 @@ public sealed partial class Cell
             Carried: [.. member.Carried],
             Places: PlacesOf(member),
             Ore: member.Ore,
-            CellsWh: member.CellsWh);
+            CellsWh: member.CellsWh,
+            Press: member.Press,
+            PressSpent: member.PressSpent);
 
     /// <summary>
     /// Moves a released player's bridge to a state its client sent after the release, which the cell server also
@@ -2636,6 +2652,7 @@ public sealed partial class Cell
             CellsWh = handOver.CellsWh,
             HoldingsAt = Turn,
         };
+        member.SetPress(handOver.Press, handOver.PressSpent);
         Add(handOver.PlayerId, member);
 
         // The crates it carries are its own here at once, and off this ground: an older things answer does not undo it.
@@ -3361,7 +3378,7 @@ public sealed partial class Cell
         }
     }
 
-    private sealed class Member(State state, uint? lastTurn, byte place, HelmetKind helmet, Condition condition, uint shotTurn, TurnCredit credit)
+    private sealed partial class Member(State state, uint? lastTurn, byte place, HelmetKind helmet, Condition condition, uint shotTurn, TurnCredit credit)
     {
         private readonly Dictionary<byte, SenseMemory> memories = [];
         private readonly Dictionary<int, SenseMemory> others = [];

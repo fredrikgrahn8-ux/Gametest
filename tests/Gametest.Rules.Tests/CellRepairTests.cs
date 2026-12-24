@@ -18,7 +18,7 @@ public class CellRepairTests
     private static readonly (int X, int Z)[] Places = [(AtX, 0), (AtX + 200, Silo.ZCm)];
 
     // What a member sends in every turn of a run: whether it holds F, and the way it wants.
-    private readonly record struct Input(bool Working, WorkWay Way);
+    private readonly record struct Input(bool Working, WorkWay Way, int Press = 0);
 
     private static Input Holds(WorkWay way) => new(true, way);
 
@@ -74,7 +74,7 @@ public class CellRepairTests
     {
         for (var i = 0; i < inputs.Length; i++)
         {
-            cell.Update(i + 1, PlayerState.Of(turn, new State(Places[i].X, Places[i].Z, 0), false, inputs[i].Working, (byte)inputs[i].Way));
+            cell.Update(i + 1, PlayerState.Of(turn, new State(Places[i].X, Places[i].Z, 0), false, inputs[i].Working, (byte)inputs[i].Way, inputs[i].Press));
         }
 
         cell.Work(turn);
@@ -243,7 +243,7 @@ public class CellRepairTests
         Run(cell, 901, 1700, Holds(WorkWay.Safe), LetGo);
         Assert.Equal(300, cell.JobOf(1)!.TurnsIntoStep);
 
-        var two = Run(cell, 1701, 2600, LetGo, Holds(WorkWay.Safe));
+        var two = Run(cell, 1701, 2600, LetGo, Holds(WorkWay.Safe) with { Press = 1 });
         Assert.Equal([new HandChange(1, 2, 2, 300, false)], At(two, 1701).Hands);
         Assert.Equal([(2600u, (2, 2, WorkWay.Safe, 0))], Done(two));
 

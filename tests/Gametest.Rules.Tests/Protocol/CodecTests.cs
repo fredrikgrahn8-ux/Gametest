@@ -16,6 +16,7 @@ public class CodecTests
         new WorldState(9, [new Other(1, new State(1, 2, 3), WarnPercent: 34, Helmet: 1, LockTarget: 2, LockQuality: 345)]),
         new WorldState(9, [new Other(1, new State(1, 2, 3)), new Other(2, new State(-4, -5, -6))]),
         new PlayerLeft(2),
+        new LetInSoon(3_000),
         new Mark(),
         new ClearMark(),
         new Fire(),
@@ -188,6 +189,20 @@ public class CodecTests
 
         var handOver = new HandOver(3, new State(1, 2, 3), 4, 6, 2);
         Assert.Equal(handOver, Codec.DecodeInternal<HandOver>(Codec.EncodeInternal(handOver)));
+    }
+
+    [Fact]
+    public void AJoinReplyAndALastSeenKeepTheSuitAndTheBodyAndRefuseWhatIsNone()
+    {
+        var reply = new JoinReply(2, new State(500, 0, -9000), 2, 1, 35, 2);
+        var last = new LastSeen(new State(500, 0, -9000), 35, 2);
+
+        Assert.Equal(reply, Codec.TryDecodeInternal<JoinReply>(Codec.EncodeInternal(reply)));
+        Assert.Equal(last, Codec.TryDecodeInternal<LastSeen>(Codec.EncodeInternal(last)));
+        Assert.Null(Codec.TryDecodeInternal<LastSeen>(Codec.EncodeInternal(last with { Suit = 101 })));
+        Assert.Null(Codec.TryDecodeInternal<LastSeen>(Codec.EncodeInternal(last with { Body = 9 })));
+        Assert.Null(Codec.TryDecodeInternal<JoinReply>(Codec.EncodeInternal(reply with { Suit = 101 })));
+        Assert.Null(Codec.TryDecodeInternal<JoinReply>(Codec.EncodeInternal(reply with { Body = 9 })));
     }
 
     [Fact]
@@ -824,7 +839,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsThirtyFour() => Assert.Equal(34, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsThirtySix() => Assert.Equal(36, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()
@@ -875,12 +890,14 @@ public class CodecTests
     }
 
     [Fact]
-    public void AWorkOf255DecodesAndReadsAsWayOneHundredTwentySeven()
+    public void AWorkOf255DecodesAndReadsAsNoWayAndTheLastPress()
     {
         var bytes = MessagePackSerializer.Serialize(new object[] { 5u, new State(1, 2, 3), false, (byte)255 });
         var read = MessagePackSerializer.Deserialize<PlayerState>(bytes);
         Assert.True(read.Working);
-        Assert.Equal(127, read.Way);
+        Assert.Equal(3, read.Way);
+        Assert.False(Gametest.Logic.Work.WorkWays.IsWay(read.Way));
+        Assert.Equal(15, read.Press);
     }
 
     [Fact]

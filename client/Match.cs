@@ -196,6 +196,9 @@ public partial class Match : Node3D
     /// </summary>
     private bool predictGround = true;
 
+    // What the window says while its player waits to be let in again; null when it does not.
+    private string? letInSoon;
+
     /// <summary>Test only (<c>--cheat-speed</c>): the own body moves at <see cref="CheatSpeedFactor"/> times run speed.</summary>
     private bool cheatSpeed;
 
@@ -996,7 +999,7 @@ public partial class Match : Node3D
         if (clientTurns.Tick(heldNow) is { } at)
         {
             lastSent = OwnState();
-            connection?.Send(PlayerState.Of(at, lastSent, lampWanted, workHeld, (byte)wayWanted));
+            connection?.Send(PlayerState.Of(at, lastSent, lampWanted, workHeld, (byte)wayWanted, workHold.Presses));
         }
     }
 
@@ -1142,7 +1145,7 @@ public partial class Match : Node3D
 
             groundReady = true;
             _ = land?.GroundIsThere(bytes);
-            status.Text = welcome is null ? $"Connecting to {address}…" : $"Player {welcome.PlayerId}";
+            status.Text = welcome is null ? letInSoon ?? $"Connecting to {address}…" : $"Player {welcome.PlayerId}";
             ShowBorders();
             if (welcome is not null)
             {
@@ -1674,6 +1677,10 @@ public partial class Match : Node3D
         {
             case Welcome w when welcome is null:
                 OnWelcome(w);
+                break;
+            case LetInSoon soon when welcome is null:
+                status.Text = letInSoon = AgainText.Waiting(soon.Ms);
+                GD.Print($"match: {status.Text}");
                 break;
             case Positions or Rarely or Effect or OutOfRange or PlayerLeft when roster is not null && view is not null:
                 if (message is Positions positions)
