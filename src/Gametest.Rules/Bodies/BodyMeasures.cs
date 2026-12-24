@@ -120,7 +120,7 @@ public sealed record BodyMeasures
                 : null,
             Aims = said.Aims is { } aims
                 ? new AimStance(
-                    At(aims.Butt, "aims.butt"), aims.Cant, aims.Lean, Pair(aims.Turn, "aims.turn"), aims.Arm, aims.Hand, At(aims.Head, "aims.head"), aims.Neck, Pair(aims.Forward, "aims.forward"), Pair(aims.Up, "aims.up"))
+                    At(aims.Butt, "aims.butt"), One(aims.Cant, "aims.cant"), One(aims.Lean, "aims.lean"), Pair(aims.Turn, "aims.turn"), One(aims.Arm, "aims.arm"), One(aims.Hand, "aims.hand"), At(aims.Head, "aims.head"), One(aims.Neck, "aims.neck"), Pair(aims.Forward, "aims.forward"), Pair(aims.Up, "aims.up"))
                 : null,
             LeftAcross = said.LeftAcross,
             LeftTipped = said.LeftTipped,
@@ -139,6 +139,8 @@ public sealed record BodyMeasures
 
     private static (float, float) Pair(float[]? given, string name) => given is { Length: 2 } ? (given[0], given[1]) : throw Missing(name);
 
+    private static float One(float? given, string name) => given ?? throw Missing(name);
+
     private static InvalidDataException Missing(string name) => new($"a body's file does not say its {name}");
 
     private sealed record Said(
@@ -147,7 +149,7 @@ public sealed record BodyMeasures
 
     private sealed record SaidTurned(float[]? RightHolds, float[]? TriggerFrom, float[]? TriggerTo);
 
-    private sealed record SaidAims(float[]? Butt, float Cant, float Lean, float[]? Turn, float Arm, float Hand, float[]? Head, float Neck, float[]? Forward, float[]? Up);
+    private sealed record SaidAims(float[]? Butt, float? Cant, float? Lean, float[]? Turn, float? Arm, float? Hand, float[]? Head, float? Neck, float[]? Forward, float[]? Up);
 
     private sealed record SaidChest(float Aside, float Up, float[][]? Forward);
 }

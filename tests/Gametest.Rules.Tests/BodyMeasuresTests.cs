@@ -82,14 +82,23 @@ public class BodyMeasuresTests
         Assert.Equal(measures.Fingers.Count, measures.Spread.Count);
     }
 
-    [Fact]
-    public void AWayToAimThatSaysTooLittleIsNone()
+    [Theory]
+    [InlineData("butt")]
+    [InlineData("cant")]
+    [InlineData("lean")]
+    [InlineData("turn")]
+    [InlineData("arm")]
+    [InlineData("hand")]
+    [InlineData("head")]
+    [InlineData("neck")]
+    [InlineData("forward")]
+    [InlineData("up")]
+    public void AWayToAimThatSaysTooLittleIsRefused(string left)
     {
-        var text = ClientProject.RepoFile("client", "people", "man.json");
-        var without = System.Text.RegularExpressions.Regex.Replace(text, "\"butt\": \\[[^\\]]*\\], ", "");
+        var body = System.Text.Json.Nodes.JsonNode.Parse(ClientProject.RepoFile("client", "people", "man.json"))!.AsObject();
 
-        Assert.NotEqual(text, without);
-        Assert.Throws<InvalidDataException>(() => BodyMeasures.Read(without));
+        Assert.True(body["aims"]!.AsObject().Remove(left));
+        Assert.Contains($"aims.{left}", Assert.Throws<InvalidDataException>(() => BodyMeasures.Read(body.ToJsonString())).Message, StringComparison.Ordinal);
     }
 
     [Fact]
