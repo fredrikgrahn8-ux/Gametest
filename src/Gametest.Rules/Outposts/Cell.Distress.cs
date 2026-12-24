@@ -155,18 +155,21 @@ public sealed partial class Cell
     }
 
     /// <summary>
-    /// Who has woken since the last call, each with the put-back to where it stands now and what it has on it; each once. The
-    /// put-back goes before anything else that is told of the new place.
+    /// Who has woken since the last call, each once, with what it is to be told in this order: that it is up, and the way to its
+    /// backpack; the put-back to where it stands now, before anything else that is told of the new place; and what it has on it.
+    /// It is told here, by the cell that woke it: the next one knows the way only when the ledger has spoken, and until then its
+    /// player would stand in the outpost and read that help is on its way.
     /// </summary>
-    /// <returns>Each player's two messages.</returns>
-    public IReadOnlyList<(int PlayerId, PutBack Place, BackpackNow Backpack)> WokenToTell()
+    /// <returns>Each player's three messages.</returns>
+    public IReadOnlyList<(int PlayerId, DistressNow Up, PutBack Place, BackpackNow Backpack)> WokenToTell()
     {
-        List<(int PlayerId, PutBack Place, BackpackNow Backpack)> told = [];
+        List<(int PlayerId, DistressNow Up, PutBack Place, BackpackNow Backpack)> told = [];
         foreach (var playerId in woken)
         {
             if (members.TryGetValue(playerId, out var member))
             {
-                told.Add((playerId, new PutBack(member.LastTurn ?? 0, member.State), BackpackOf(playerId)!));
+                var up = member.DistressTold = DistressOf(playerId, member);
+                told.Add((playerId, up, new PutBack(member.LastTurn ?? 0, member.State), BackpackOf(playerId)!));
             }
         }
 
@@ -174,11 +177,10 @@ public sealed partial class Cell
         return told;
     }
 
-    // Up again in the outpost, whole: what it held a mark on is let go, and it is judged from there.
+    // Up again in the outpost, whole, and judged from there. It holds a mark on nobody: that was let go when it was downed.
     private void Wake(int playerId, Member member)
     {
         member.Wake(DistressSignal.WakesAt(playerId));
-        locks.Remove(playerId);
         woken.Add(playerId);
         Decide(playerId, member);
     }

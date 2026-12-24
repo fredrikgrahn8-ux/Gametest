@@ -37,20 +37,28 @@ public sealed partial class Cell
         return told;
     }
 
-    /// <summary>The backpack each member reaches, the nearest of them, when that changed or what lies in it did.</summary>
+    /// <summary>
+    /// The backpack each member reaches, the nearest of them, when that changed or what lies in it did; and once to each that
+    /// came here, also when there is none: the cell server it had before may have told it of one. None in a world without the signal.
+    /// </summary>
     /// <returns>Each such member's message.</returns>
     public IReadOnlyList<(int PlayerId, BackpackNear Message)> BackpacksToTell()
     {
         List<(int PlayerId, BackpackNear Message)> told = [];
+        if (!HasDistress)
+        {
+            return told;
+        }
+
         foreach (var (playerId, member) in members)
         {
             var near = LiesDown(playerId, out _) ? null : backpacks.Lying.Where(b => ReachesBackpack(member, b)).MinBy(b => (DistanceCm(member.State, b.XCm, b.ZCm), b.Id));
-            if (ReferenceEquals(near, member.BackpackTold))
+            if (member.IsToldOfBackpacks && ReferenceEquals(near, member.BackpackTold))
             {
                 continue;
             }
 
-            member.BackpackTold = near;
+            (member.IsToldOfBackpacks, member.BackpackTold) = (true, near);
             told.Add((playerId, near is null
                 ? new BackpackNear(0, 0, 0, [])
                 : new BackpackNear(near.Id, Backpacks.OwnerOf(near.Id), near.Ore, [.. near.Things.Where(Knows).Select(id => new ThingSeen(id, 0, 0, CrateRecipeWire.Of(recipes[id])))])));
@@ -81,6 +89,9 @@ public sealed partial class Cell
     {
         /// <summary>What it was last told of its distress signal; null before the first here.</summary>
         public DistressNow? DistressTold { get; set; }
+
+        /// <summary>Whether this cell has told it of a backpack within reach, or of none.</summary>
+        public bool IsToldOfBackpacks { get; set; }
 
         /// <summary>The backpack it was last told lies within reach; null for none.</summary>
         public LyingBackpack? BackpackTold { get; set; }

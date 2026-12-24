@@ -236,8 +236,9 @@ internal sealed class DistressWorld
         servers[2].Cell.SetShadows(1, [.. servers[1].Cell.CopiesFor(2)], Turn);
         foreach (var (number, server) in servers)
         {
-            foreach (var (player, place, backpack) in server.Cell.WokenToTell())
+            foreach (var (player, up, place, backpack) in server.Cell.WokenToTell())
             {
+                Tell(player, up);
                 Tell(player, place);
                 Tell(player, backpack);
             }

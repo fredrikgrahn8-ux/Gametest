@@ -9,9 +9,10 @@ public sealed partial class CellHost
 {
     private void TellTheWoken(List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
-        foreach (var (playerId, place, backpack) in cell.WokenToTell())
+        foreach (var (playerId, up, place, backpack) in cell.WokenToTell())
         {
             log.WriteLine($"distress: player {playerId} wakes in the outpost");
+            toPlayers.Add((playerId, true, up));
             toPlayers.Add((playerId, true, place));
             toPlayers.Add((playerId, true, backpack));
         }

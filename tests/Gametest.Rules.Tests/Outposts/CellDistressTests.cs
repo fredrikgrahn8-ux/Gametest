@@ -195,6 +195,30 @@ public class CellDistressTests
         AssertWokeWithNothing(world);
     }
 
+    // One in the outpost is never told that it lies there, or that help is on its way: the word comes with the waking, before
+    // the place, so that nothing that is told of a downed player is told of the outpost. The way comes with it.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OneIsToldThatItIsUpAsSoonAsItIs(bool silentAfter)
+    {
+        for (var late = 0; late < Cell.ThingsAskEveryTurns; late++)
+        {
+            var world = OneDown();
+            world.Run(late);
+            world.Cell(1).CallForHelp(1);
+            world.RunUntil(() => world.IsAwake(1));
+            world.Silent = silentAfter;
+
+            var up = new DistressNow((byte)DistressState.Up, 0, 0, First, AtSilo.XCm, AtSilo.ZCm);
+            Assert.Equal(up, world.ToldTo<DistressNow>(1).Last());
+            var order = world.Told.Where(t => t.Player == 1).Select(t => t.Message).ToList();
+            Assert.True(order.FindIndex(m => m is DistressNow { State: (byte)DistressState.Up }) < order.FindLastIndex(m => m is PutBack));
+            world.Run(60);
+            Assert.All(world.ToldTo<DistressNow>(1).SkipWhile(d => d.State != (byte)DistressState.Up), d => Assert.Equal(up, d));
+        }
+    }
+
     [Theory]
     [InlineData(-60)]
     [InlineData(-3)]
@@ -430,7 +454,7 @@ public class CellDistressTests
 
         Assert.Equal(
             [DistressState.Down, DistressState.Called, DistressState.Up],
-            world.ToldTo<DistressNow>(1).Select(d => (DistressState)d.State));
+            world.ToldTo<DistressNow>(1).Select(d => (DistressState)d.State).Distinct());
         Assert.Equal((HelpTurns, HelpTurns), world.ToldTo<DistressNow>(1).Where(d => d.State == (byte)DistressState.Called).Select(d => (d.TurnsLeft, d.TurnsWhole)).Single());
         Assert.Equal((First, AtSilo.XCm, AtSilo.ZCm), world.ToldTo<DistressNow>(1).Select(d => (d.Backpack, d.XCm, d.ZCm)).Last());
         Assert.All(world.ToldTo<DistressNow>(2), d => Assert.Equal(new DistressNow((byte)DistressState.Up), d));

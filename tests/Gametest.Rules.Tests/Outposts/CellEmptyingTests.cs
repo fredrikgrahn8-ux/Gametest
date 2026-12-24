@@ -295,6 +295,23 @@ public class CellEmptyingTests
         world.Holds();
     }
 
+    // The next cell server has not told one of any backpack, and says so: the line of the one it stood at goes away.
+    [Fact]
+    public void WhoHasWalkedAwayWhileItsServerFellIsToldThatNoneIsThere()
+    {
+        var world = OneLies();
+        world.Join(2, Beside);
+        Assert.Equal(First, world.ToldTo<BackpackNear>(2).Last().Backpack);
+        world.Run(60);
+
+        world.Fall(2);
+        world.Walk(2, Beside with { ZCm = Beside.ZCm + 400 });
+        world.Run(200);
+
+        Assert.True(Cell.DistanceCm(world.Place(2), AtSilo) > Cell.PickUpReachCm);
+        Assert.Equal(0, world.ToldTo<BackpackNear>(2).Last().Backpack);
+    }
+
     private static CrateMeasures Of(int weightG, int volumeMl) => new(100, 100, 100, weightG, volumeMl, 100);
 
     [Fact]
