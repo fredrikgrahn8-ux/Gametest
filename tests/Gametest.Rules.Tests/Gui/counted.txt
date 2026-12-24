@@ -1,144 +1,161 @@
-#:#: line buoy # heard you, # m to the south of it, with # ore.
-A buoy is a guard post. Put a hill between you.
-A buoy is a listening post. Creep with [Ctrl], or get behind a hill.
-A comrade with the tool can stop it.
-All who are near it hear that.
-Anyone can deliver ore to it here.
-At # the step starts over. You can do it from here.
-At most # at a time. The cells go to your account at the bank.
-At most # at a time. The more ore she has, the less she gives, down to # Wh.
-Both hold [E] to the end. If one lets go, it waits.
-Choose what to bring. What you leave stays yours.
-Creep with [Ctrl], and put a hill between you.
-Get away, and put a hill between you.
-Halfway, its alarm countdown starts. Mouse wheel: faster or quieter.
-Halfway, its alarm countdown starts. Mouse wheel: slower and quieter.
-Halfway, its alarm countdown starts. No breaching tool packed. Mouse wheel: slower and quieter.
-Halfway, the lock's alarm countdown starts. This tool stops it. Quiet work needs no tool: mouse wheel.
-Halfway, you start its alarm countdown. Broken locks need repair. Mouse wheel: slower and quieter.
-Halfway, you start its alarm countdown. Mouse wheel: faster or quieter.
-Halfway, you start its alarm countdown. Mouse wheel: slower and quieter.
-Halfway, you start its alarm countdown. No breaching tool packed. Mouse wheel: slower and quieter.
-Halfway, you start the lock's alarm countdown. This tool stops it. Quiet work needs no tool: mouse wheel.
-Hand in a full cell: its charge is on your account, and weighs nothing.
-Hold [Ctrl] to creep. Heavy steps are heard farther.
-If you let go, your comrade can start it over.
-If you take over, the step starts from its beginning.
-It follows you for up to # s. A hill hides it only from buoys farther than # m.
-It frees their cut if the shell jams it. Then they carry it, not you.
-It goes in your backpack: [B].
-It guards the ore. Mouse wheel: faster and louder.
-It guards the ore. Mouse wheel: slower and quieter.
-It helps you cut open a silo. It goes in your backpack: [B].
-It helps you with a silo's lock. It goes in your backpack: [B].
-It holds power for your lamp: [L]. It goes in your backpack: [B].
-It is jammed: at # the step starts over. It runs while you hold [E]. Let go, and it waits.
-It is more than your backpack can hold.
-It is the tank with the ore. Mouse wheel: faster and louder.
-It is the tank with the ore. Mouse wheel: faster or quieter.
-It is the tank with the ore. Mouse wheel: slower and quieter.
-It jammed. Keep holding [E]. It waits while you swap. Then press [#] again.
-It jammed. Keep holding [E]. It waits while you swap. Then press [#].
-It jammed. Keep holding [E]. Then press [#] again.
-It jammed. Keep holding [E]. Then press [#].
-It jammed. Keep holding [E]. Your hands are free after that.
-It jammed. Quiet work never jams.
-It needs more room in your backpack. Put something down first.
-It runs while you hold [E]. Let go, and it waits.
-It runs: this window works on for you.
-It stops the countdown in their lock. Then they carry it, not you.
-It takes the hits. When it is spent, two more take you down.
-It waits until someone works there again.
-It waits until you work again.
-It waits until you work again. Then press [#] again.
-It waits, unless your comrade takes your step.
-It waits, unless your comrade takes your step. Then press [#] again.
-It was # at most when it was new. Fast work leaves less.
-Keep holding [E], or you can lose the step.
-Keep holding [E], or you can lose the step. Then press [#] again.
-Keep holding [E], or you can lose the step. Then press [#].
-Keep holding [E]. It waits while you swap. Then press [#] again.
-Keep holding [E]. It waits while you swap. Then press [#].
-Keep holding [E]. Then press [#] again.
-Keep holding [E]. Then press [#].
-Keep holding [E]. Your hands are free after that.
-Lifts the ore tank. Mouse wheel: faster and louder.
-Lifts the ore tank. Mouse wheel: faster or quieter.
-Lifts the ore tank. Mouse wheel: slower and quieter.
-Lifts the ore tank. You both hold [E]. Mouse wheel: faster and louder.
-Lifts the ore tank. You both hold [E]. Mouse wheel: faster or quieter.
-Lifts the ore tank. You both hold [E]. Mouse wheel: slower and quieter.
-Look around: it goes on alone, the safe way, until something happens. [K] stops it.
-Mended, it is never as good as new. Mouse wheel: faster and louder.
-Mended, it is never as good as new. Mouse wheel: faster or quieter.
-Mended, it is never as good as new. Mouse wheel: slower and quieter.
-Mouse wheel: choose. You can only use what you carry.
-No breaching tool. You can let go: the work waits.
-No shot reaches farther than # m: get away.
-One more hit and you are down.
-One person does this. Then you do different steps at once: one the lock, one the ore tank.
-One person does this. Then you lift together.
-One person mends at a time. Keep watch meanwhile.
-One person mends it, a step at a time. The other keeps watch.
-Only the lift takes two: you both hold [E] here at the silo.
-Open the silo # m to the north-east, and carry the ore here.
-Pack at your locker. The silo is # m to the north-east.
-Player # took the order, and is paid. The counter pays you.
-Press [E] again to deliver to it.
-Press [F#] to read what.
-Press [F#] to read why.
-Press [K] again to take it over: it starts over.
-Press [K] to try again later.
-Press a number. [E] closes it.
-Quiet work sets off no alarm.
-She buys ore for cells. Come back when you carry some.
-She pays in cells.
-Someone else has begun it. If you take over, it starts over.
-Someone else has begun it. If you take over, it starts over. No breaching tool.
-Stay: another takes over, most often within # s. You keep what you carry.
-The better their aim, the more a hit hurts. Get more than # m away.
-The dots are what you can do: hold [Alt]
-The foundry's order pays for it.
-The foundry's store is empty. A silo # m to the north-east holds # ore.
-The foundry's store is empty. The silo # m to the north-east has been emptied.
-The game does not try again. Press [F#] to read why, then start it again.
-The game has stopped trying. See that the server is on, then start the game again.
-The last step. Mouse wheel: faster and louder.
-The lock is broken. Three steps mend it. Mouse wheel: faster and louder.
-The lock is broken. Three steps mend it. Mouse wheel: faster or quieter.
-The lock is broken. Three steps mend it. Mouse wheel: slower and quieter.
-The order is filled too: nobody here takes more ore.
-The order there still wants # ore, from anyone.
-The ore tank can be freed while the lock is opened: one person each.
-The picture was slow. Press [F#] to have it as it was.
-The shell can jam your cut, and this tool frees it. Quiet work needs no tool: mouse wheel.
-The silo # m to the north-east has been emptied.
-Then press [#] again.
-They took the order, so they are paid. The counter pays you.
-This is long. It can take ten minutes: wait, or start again.
-This shell hides the ore. It can jam your cut. Mouse wheel: faster or quieter.
-This shell hides the ore. It can jam your cut. Mouse wheel: slower and quieter.
-This shell hides the ore. Mouse wheel: faster and louder.
-This shell hides the ore. Mouse wheel: slower and quieter.
-Those who lift share the ore.
-With [#] nothing is lost.
-Work waits meanwhile.
-Work waits while you move your things.
-Work waits while you move.
-You can do it from here.
-You can go on meanwhile.
-You can let go: the work waits.
-You can wear it. It goes in your backpack: [B].
-You cannot move or work.
-You cannot move or work. Start the game again.
-You cannot reach it from here.
-You cannot stop it. Warn your comrade.
-You go on working here while you play in the other window. Click here to stop.
-Your aim at Player #. This is the share of full damage your shot does, not the chance to hit.
-Your alarm gives you away, for up to # s. A hill hides it only from buoys farther than # m.
-Your ore can be sold at the counter.
-Your work gives you away. Let go, and it goes silent.
-Your work gives you away. Mouse wheel: slower and quieter.
-ability Controlled Burst
-ability Covering Fire
-ability Stop the countdown
+still "noticed" | #:#: line buoy # heard you, # m to the south of it, with # ore.
+how | A buoy is a guard post. Put a hill between you.
+how | A buoy is a listening post. Creep with [Ctrl], or get behind a hill.
+how | A comrade with the tool can stop it.
+how | A rescue drone fetches you.
+how | All who are near it hear that.
+still "You have no room for it" | And only two things go with you.
+still "anyone" | Anyone can deliver ore to it here.
+still "Cut " | At # the step starts over. You can do it from here.
+how | At most # at a time. The cells go to your account at the bank.
+how | At most # at a time. The more ore she has, the less she gives, down to # Wh.
+how | Both hold [E] to the end. If one lets go, it waits.
+how | Choose what to bring. What you leave stays yours.
+how | Creep with [Ctrl], and put a hill between you.
+how | Get away, and put a hill between you.
+how | Halfway, its alarm countdown starts. Mouse wheel: faster or quieter.
+how | Halfway, its alarm countdown starts. Mouse wheel: slower and quieter.
+gone "the price comes first where there is no room for both: breaks it, weaker" | Halfway, its alarm countdown starts. No breaching tool packed. Mouse wheel: slower and quieter.
+how | Halfway, the lock's alarm countdown starts. This tool stops it. Quiet work needs no tool: mouse wheel.
+how | Halfway, you start its alarm countdown. Broken locks need repair. Mouse wheel: slower and quieter.
+how | Halfway, you start its alarm countdown. Mouse wheel: faster or quieter.
+how | Halfway, you start its alarm countdown. Mouse wheel: slower and quieter.
+gone "the price comes first where there is no room for both: breaks it, weaker" | Halfway, you start its alarm countdown. No breaching tool packed. Mouse wheel: slower and quieter.
+how | Halfway, you start the lock's alarm countdown. This tool stops it. Quiet work needs no tool: mouse wheel.
+how | Hand in a full cell: its charge is on your account, and weighs nothing.
+how | Hold [Ctrl] to creep. Heavy steps are heard farther.
+how | If you let go, your comrade can start it over.
+still "starts over" | If you take over, the step starts from its beginning.
+how | It follows you for up to # s. A hill hides it only from buoys farther than # m.
+how | It frees their cut if the shell jams it. Then they carry it, not you.
+how | It goes in your backpack: [B].
+how | It guards the ore. Mouse wheel: faster and louder.
+how | It guards the ore. Mouse wheel: slower and quieter.
+how | It helps you cut open a silo. It goes in your backpack: [B].
+how | It helps you with a silo's lock. It goes in your backpack: [B].
+how | It holds power for your lamp: [L]. It goes in your backpack: [B].
+still "Cut lost" | It is jammed: at # the step starts over. It runs while you hold [E]. Let go, and it waits.
+still "Cut lost" | It is jammed: at # the step starts over. It waits until you work again.
+still "Cut lost" | It is jammed: at # the step starts over. It waits, unless your comrade takes your step.
+still "Cut lost" | It is jammed: at # the step starts over. Keep holding [E], or you can lose the step.
+how | It is more than your backpack can hold.
+how | It is the tank with the ore. Mouse wheel: faster and louder.
+how | It is the tank with the ore. Mouse wheel: faster or quieter.
+how | It is the tank with the ore. Mouse wheel: slower and quieter.
+still "Cut lost" | It jammed. A comrade with the tool can stop it.
+still "Cut lost" | It jammed. It waits until you work again. Then press [#] again.
+still "Cut lost" | It jammed. It waits, unless your comrade takes your step. Then press [#] again.
+still "Cut lost" | It jammed. Keep holding [E], or you can lose the step. Then press [#] again.
+how | It jammed. Keep holding [E]. It waits while you swap. Then press [#] again.
+how | It jammed. Keep holding [E]. It waits while you swap. Then press [#].
+how | It jammed. Keep holding [E]. Then press [#] again.
+how | It jammed. Keep holding [E]. Then press [#].
+how | It jammed. Keep holding [E]. Your hands are free after that.
+how | It jammed. Quiet work never jams.
+how | It needs more room in your backpack. Put something down first.
+how | It runs while you hold [E]. Let go, and it waits.
+how | It runs: this window works on for you.
+how | It stops the countdown in their lock. Then they carry it, not you.
+how | It takes the hits. When it is spent, two more take you down.
+how | It waits until someone works there again.
+how | It waits until you work again.
+how | It waits until you work again. Then press [#] again.
+how | It waits, unless your comrade takes your step.
+how | It waits, unless your comrade takes your step. Then press [#] again.
+how | It was # at most when it was new. Fast work leaves less.
+gone "how work changes hands; the title has the danger and its seconds" | Keep holding [E], or you can lose the step.
+gone "how work changes hands; the title has the danger and its seconds" | Keep holding [E], or you can lose the step. Then press [#] again.
+gone "how work changes hands; the title has the danger and its seconds" | Keep holding [E], or you can lose the step. Then press [#].
+how | Keep holding [E]. It waits while you swap. Then press [#] again.
+how | Keep holding [E]. It waits while you swap. Then press [#].
+how | Keep holding [E]. Then press [#] again.
+how | Keep holding [E]. Then press [#].
+how | Keep holding [E]. Your hands are free after that.
+how | Lifts the ore tank. Mouse wheel: faster and louder.
+how | Lifts the ore tank. Mouse wheel: faster or quieter.
+how | Lifts the ore tank. Mouse wheel: slower and quieter.
+how | Lifts the ore tank. You both hold [E]. Mouse wheel: faster and louder.
+how | Lifts the ore tank. You both hold [E]. Mouse wheel: faster or quieter.
+how | Lifts the ore tank. You both hold [E]. Mouse wheel: slower and quieter.
+how | Look around: it goes on alone, the safe way, until something happens. [K] stops it.
+how | Mended, it is never as good as new. Mouse wheel: faster and louder.
+how | Mended, it is never as good as new. Mouse wheel: faster or quieter.
+how | Mended, it is never as good as new. Mouse wheel: slower and quieter.
+how | Mouse wheel: choose. You can only use what you carry.
+gone "the price stands in its place" | No breaching tool. If you let go, your comrade can start it over.
+gone "the price comes first where there is no room for both: breaks it, weaker" | No breaching tool. You can let go: the work waits.
+how | No shot reaches farther than # m: get away.
+still "one more hit" | One more hit and you are down.
+how | One person does this. Then you do different steps at once: one the lock, one the ore tank.
+how | One person does this. Then you lift together.
+how | One person mends at a time. Keep watch meanwhile.
+how | One person mends it, a step at a time. The other keeps watch.
+how | Only the lift takes two: you both hold [E] here at the silo.
+still "only two go along" | Only two things go with you.
+still "m to the north-east" | Open the silo # m to the north-east, and carry the ore here.
+still "m to the north-east" | Pack at your locker. The silo is # m to the north-east.
+still "to them" | Player # took the order, and is paid. The counter pays you.
+how | Press [E] again to deliver to it.
+still "F3 says what" | Press [F#] to read what.
+still "F3 says why" | Press [F#] to read why.
+still "starts it over" | Press [K] again to take it over: it starts over.
+how | Press [K] to try again later.
+how | Press a number. [E] closes it.
+how | Quiet work sets off no alarm.
+how | She buys ore for cells. Come back when you carry some.
+how | She pays in cells.
+still "starts over" | Someone else has begun it. If you take over, it starts over.
+still "starts over" | Someone else has begun it. If you take over, it starts over. No breaching tool.
+still "starts over" | Someone else has begun it. If you take over, it starts over. No cutting torch.
+still "stay: another takes over" | Stay: another takes over, most often within # s. You keep what you carry.
+how | The better their aim, the more a hit hurts. Get more than # m away.
+how | The dots are what you can do: hold [Alt]
+how | The foundry's order pays for it.
+gone "the goal and the order itself say the way once it is taken" | The foundry's store is empty. A silo # m to the north-east holds # ore.
+still "the silo is emptied" | The foundry's store is empty. The silo # m to the north-east has been emptied.
+still "start the game again" | The game does not try again. Press [F#] to read why, then start it again.
+still "start the game again" | The game has stopped trying. See that the server is on, then start the game again.
+how | The last step. Mouse wheel: faster and louder.
+gone "the title is a step of the repair, and one who is new has the list" | The lock is broken. Three steps mend it. Mouse wheel: faster and louder.
+gone "the title is a step of the repair, and one who is new has the list" | The lock is broken. Three steps mend it. Mouse wheel: faster or quieter.
+gone "the title is a step of the repair, and one who is new has the list" | The lock is broken. Three steps mend it. Mouse wheel: slower and quieter.
+still "you keep your" | The order is filled too: nobody here takes more ore.
+still "the board takes your ore" | The order there still wants # ore, from anyone.
+how | The ore tank can be freed while the lock is opened: one person each.
+how | The picture was slow. Press [F#] to have it as it was.
+how | The shell can jam your cut, and this tool frees it. Quiet work needs no tool: mouse wheel.
+still "the silo is emptied" | The silo # m to the north-east has been emptied.
+how | Then press [#] again.
+still "to them" | They took the order, so they are paid. The counter pays you.
+still "or start again" | This is long. It can take ten minutes: wait, or start again.
+how | This shell hides the ore. It can jam your cut. Mouse wheel: faster or quieter.
+how | This shell hides the ore. It can jam your cut. Mouse wheel: slower and quieter.
+how | This shell hides the ore. Mouse wheel: faster and louder.
+how | This shell hides the ore. Mouse wheel: slower and quieter.
+how | Those who lift share the ore.
+how | What does not fit stays here.
+how | What you leave lies here until someone takes it.
+how | With [#] nothing is lost.
+how | Work waits meanwhile.
+how | Work waits while you move your things.
+how | Work waits while you move.
+how | You can do it from here.
+how | You can go on meanwhile.
+how | You can let go: the work waits.
+how | You can wear it. It goes in your backpack: [B].
+how | You cannot move or work.
+still "start the game again" | You cannot move or work. Start the game again.
+still "step closer" | You cannot reach it from here.
+gone "the card has no key and says no torch or no tool" | You cannot stop it. Warn your comrade.
+how | You go on working here while you play in the other window. Click here to stop.
+still "no room for the rest" | You have no room for the rest.
+still "no room for the rest" | You have no room, and only two things go with you.
+how | Your aim at Player #. This is the share of full damage your shot does, not the chance to hit.
+how | Your alarm gives you away, for up to # s. A hill hides it only from buoys farther than # m.
+still "your backpack stays here" | Your backpack stays here, with your tools and ore.
+still "sell ore at the counter" | Your ore can be sold at the counter.
+how | Your work gives you away. Let go, and it goes silent.
+how | Your work gives you away. Mouse wheel: slower and quieter.
+how | ability Controlled Burst
+how | ability Covering Fire
+how | ability Stop the countdown
