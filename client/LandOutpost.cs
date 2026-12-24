@@ -165,7 +165,8 @@ internal sealed class LandOutpost : IDisposable
     {
         try
         {
-            while (!OutpostSeller.HasCome())
+            // In the old look nobody is made, and nothing of hers is read.
+            while (quality is null || !OutpostSeller.HasCome())
             {
                 await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
                 if (isGone)
