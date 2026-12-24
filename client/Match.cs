@@ -1613,7 +1613,7 @@ public partial class Match : Node3D
         pose = shoulder.Pose(pose, (side, place) => Shoulder.Pose(
             at.X, at.Y, at.Z, headingDegrees, cameraYawOffset, cameraPitch, cameraDistance, side, place, CameraGroundAt, CameraSettings.GroundClearanceMetres));
         // The one place for walls and roofs, whichever camera it is and over whichever shoulder.
-        camera.StandAt(cameraAtWalls.Of(pose, CameraPlace.Head(at), CameraPlace.Sight(land), GetProcessDeltaTime()));
+        camera.StandAt(cameraAtWalls.Of(pose, CameraPlace.Head(at), CameraPlace.Sight(land), own!.Seen.Works, GetProcessDeltaTime()));
     }
 
     /// <summary>

@@ -1,4 +1,5 @@
 using System.Numerics;
+using Gametest.Logic.Outposts;
 
 namespace Gametest.Generators;
 
@@ -11,14 +12,17 @@ public sealed class OutpostSight
     // The triangles are kept by the square of ground that they are over.
     private const float Cell = 1.5f;
 
-    // What has less than so much on each side of the middle is a post or a pipe: one sees past it.
-    private const float PastMetres = 0.4f;
+    // What has less than so much on each side of the middle is a post or a pipe: one sees past it. By the rules too what is as broad as a body, twice this, hides who stands behind it.
+    private const float PastMetres = 0.3f;
 
     // A smaller triangle than this, in square metres, is no wall.
     private const float LeastArea = 0.05f;
 
+    // What is narrower than this is no house, but a post or a thing.
+    private const int HouseCm = 200;
+
     private readonly Dictionary<(int X, int Z), List<int>> over = [];
-    private readonly List<(Vector3 At, Vector3 One, Vector3 Other)> sides = [];
+    private readonly List<(Vector3 At, Vector3 One, Vector3 Other, Vector3 Least, Vector3 Most)> sides = [];
 
     private OutpostSight()
     {
@@ -30,7 +34,15 @@ public sealed class OutpostSight
     {
         ArgumentNullException.ThrowIfNull(form);
         // The ground has its own rule, and what hangs in the air and the mast that one sees through hide nobody.
-        return Of(form.Pieces.Where(p => p.Key is not ("lines" or "mast" or "yard")).Select(p => p.Mesh.Mesh));
+        var sight = Of(form.Pieces.Where(p => p.Key is not ("lines" or "mast" or "yard")).Select(p => p.Mesh.Mesh));
+        // A house is solid all through by the rules: a camera does not go in at the counter's hatch or a door that stands open.
+        foreach (var house in OutpostPlan.Solids.Where(s => Math.Min(s.On.WideCm, s.On.DeepCm) >= HouseCm && OutpostPlan.Roofs.Any(r => r.Of == s.Of)))
+        {
+            var plot = OutpostPlan.Plot(house.Of);
+            sight.AddHouse(house.On, (float)form.GroundAt(plot.AtXCm / 100.0, plot.AtZCm / 100.0), house.HighCm / 100f);
+        }
+
+        return sight;
     }
 
     /// <summary>Works it out for any forms.</summary>
@@ -66,33 +78,49 @@ public sealed class OutpostSight
         return Math.Max(free, Math.Min(Reaches(from, way + aside), Reaches(from, way - aside)));
     }
 
+    private void AddHouse(OutpostArea on, float floor, float high)
+    {
+        var (west, east, south, north) = (on.WestCm / 100f, on.EastCm / 100f, on.SouthCm / 100f, on.NorthCm / 100f);
+        (float X, float Z)[] corners = [(west, south), (east, south), (east, north), (west, north)];
+        for (var i = 0; i < corners.Length; i++)
+        {
+            var (one, other) = (corners[i], corners[(i + 1) % corners.Length]);
+            Add(new Vector3(one.X, floor, one.Z), new Vector3(other.X, floor, other.Z), new Vector3(other.X, floor + high, other.Z));
+            Add(new Vector3(one.X, floor, one.Z), new Vector3(other.X, floor + high, other.Z), new Vector3(one.X, floor + high, one.Z));
+        }
+    }
+
     private void Add(Mesh wall)
     {
         Vector3 Point(int i) => new(wall.Positions[3 * i], wall.Positions[(3 * i) + 1], wall.Positions[(3 * i) + 2]);
         for (var i = 0; i < wall.Indices.Length; i += 3)
         {
-            var (a, b, c) = (Point(wall.Indices[i]), Point(wall.Indices[i + 1]), Point(wall.Indices[i + 2]));
-            if (Vector3.Cross(b - a, c - a).Length() / 2 < LeastArea)
-            {
-                continue;
-            }
-
-            var (least, most) = (Vector3.Min(a, Vector3.Min(b, c)), Vector3.Max(a, Vector3.Max(b, c)));
-            for (var x = Of(least.X); x <= Of(most.X); x++)
-            {
-                for (var z = Of(least.Z); z <= Of(most.Z); z++)
-                {
-                    if (!over.TryGetValue((x, z), out var here))
-                    {
-                        over[(x, z)] = here = [];
-                    }
-
-                    here.Add(sides.Count);
-                }
-            }
-
-            sides.Add((a, b - a, c - a));
+            Add(Point(wall.Indices[i]), Point(wall.Indices[i + 1]), Point(wall.Indices[i + 2]));
         }
+    }
+
+    private void Add(Vector3 a, Vector3 b, Vector3 c)
+    {
+        if (Vector3.Cross(b - a, c - a).Length() / 2 < LeastArea)
+        {
+            return;
+        }
+
+        var (least, most) = (Vector3.Min(a, Vector3.Min(b, c)), Vector3.Max(a, Vector3.Max(b, c)));
+        for (var x = Of(least.X); x <= Of(most.X); x++)
+        {
+            for (var z = Of(least.Z); z <= Of(most.Z); z++)
+            {
+                if (!over.TryGetValue((x, z), out var here))
+                {
+                    over[(x, z)] = here = [];
+                }
+
+                here.Add(sides.Count);
+            }
+        }
+
+        sides.Add((a, b - a, c - a, least, most));
     }
 
     // The share of the way to the first triangle on it, or 1.
@@ -111,7 +139,14 @@ public sealed class OutpostSight
 
                 foreach (var side in here)
                 {
-                    nearest = Math.Min(nearest, Meets(from, way, sides[side]));
+                    var one = sides[side];
+                    // Most of what stands over the same ground is nowhere near.
+                    if (IsApart(least, most, one.Least, one.Most))
+                    {
+                        continue;
+                    }
+
+                    nearest = Math.Min(nearest, Meets(from, way, one));
                 }
             }
         }
@@ -119,7 +154,10 @@ public sealed class OutpostSight
         return nearest;
     }
 
-    private static float Meets(Vector3 from, Vector3 way, in (Vector3 At, Vector3 One, Vector3 Other) side)
+    private static bool IsApart(Vector3 least, Vector3 most, Vector3 othersLeast, Vector3 othersMost) =>
+        most.X < othersLeast.X || othersMost.X < least.X || most.Y < othersLeast.Y || othersMost.Y < least.Y || most.Z < othersLeast.Z || othersMost.Z < least.Z;
+
+    private static float Meets(Vector3 from, Vector3 way, in (Vector3 At, Vector3 One, Vector3 Other, Vector3 Least, Vector3 Most) side)
     {
         var across = Vector3.Cross(way, side.Other);
         var turned = Vector3.Dot(side.One, across);
