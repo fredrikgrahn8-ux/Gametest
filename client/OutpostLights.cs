@@ -16,9 +16,10 @@ internal sealed class OutpostLights : IDisposable
     private const float FadesFrom = 95;
     private const float FadesOver = 35;
 
-    // The lesser ones light so much less far, as a share of that; and so far off a lamp's shadows are no longer worked out.
-    private const float Lesser = 0.6f;
-    private const float ShadowsUntil = 32;
+    // The lesser ones light so much less far, as a share of that, and so do all where little is drawn; and so far off a lamp's shadows are no longer worked out.
+    private const float Lesser = 0.45f;
+    private const float Little = 0.35f;
+    private const float ShadowsUntil = 26;
 
     // How far a lamp spreads its light, in degrees from straight down.
     private const float DishDegrees = 62;
@@ -70,7 +71,8 @@ internal sealed class OutpostLights : IDisposable
         {
             light.SetMeta("wanted", lamp.IsFirst || (!isLittle && (air.Contacts || lamp.Sort != OutpostLampSort.Flood)));
             // Where little is drawn their light ends sooner: from the gate one sees the lamps in the yard, and not what each of them lights.
-            light.DistanceFadeBegin = (air.Contacts ? FadesFrom : 0.35f * FadesFrom) * (lamp.IsFirst || !air.Contacts ? 1 : Lesser);
+            var share = (air.Contacts ? 1 : Little) * (lamp.IsFirst ? 1 : Lesser);
+            (light.DistanceFadeBegin, light.DistanceFadeLength) = (share * FadesFrom, Math.Max(share, Little) * FadesOver);
             light.ShadowEnabled = air.Contacts && (lamp.IsFirst || lamp.Sort == OutpostLampSort.Room);
         }
     }
