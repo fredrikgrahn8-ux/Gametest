@@ -27,6 +27,7 @@ public sealed partial class OutpostForm
 
         s.Frame = Matrix4x4.CreateTranslation(x, middle, 0);
         Hoop(s);
+        GateSign(s);
         foreach (var (number, z) in new (byte, float)[] { (13, -25.1f), (14, -22.3f) })
         {
             OutpostFace face = default;
@@ -83,11 +84,11 @@ public sealed partial class OutpostForm
         for (var i = 0; i < 9; i++)
         {
             var z = -25.3f + (0.32f * i);
-            s.Rod(V(-0.2f, 5.25f, z), V(-0.2f, 5.9f + (0.09f * (i % 4)) + (0.05f * i), z), 0.016f, OutpostStuff.Steel, 6);
+            s.Rod(V(0.2f, 5.25f, z), V(0.2f, 5.9f + (0.09f * (i % 4)) + (0.05f * i), z), 0.016f, OutpostStuff.Steel, 6);
         }
 
-        s.Box(V(-0.26f, 5.3f, -25.45f), V(-0.14f, 5.42f, -22.6f), OutpostStuff.Composite, 0.015f, 2);
-        s.Tube([V(-0.2f, 5.34f, -25.4f), V(-0.42f, 5.2f, -25.9f), V(-0.46f, 4.3f, -26.85f), V(-0.46f, 2.9f, -27.2f), V(-0.46f, 2.3f, -27.15f)], 0.03f, OutpostStuff.Black, 8, true);
+        s.Box(V(0.14f, 5.3f, -25.45f), V(0.26f, 5.42f, -22.6f), OutpostStuff.Composite, 0.015f, 2);
+        s.Tube([V(0.2f, 5.34f, -25.4f), V(-0.42f, 5.2f, -25.9f), V(-0.46f, 4.3f, -26.85f), V(-0.46f, 2.9f, -27.2f), V(-0.46f, 2.3f, -27.15f)], 0.03f, OutpostStuff.Black, 8, true);
     }
 
     /// <summary>The plate in the way: five lengths of it, each on its own feelers, as the ground lies under them; up on to it goes a low ramp from both sides.</summary>
@@ -155,7 +156,6 @@ public sealed partial class OutpostForm
             s.Rounded(V(0.24f, 1.02f, -0.02f), V(0.6f, 1.28f, 0.05f), 0.05f, OutpostStuff.Hull, 0.01f, 0.75f);
             OutpostKit.Breather(s, V(-0.3f, 0.35f, 0), 0.6f, 0.4f);
             OutpostKit.Stripes(s, -0.7f, 0.75f, 2.12f, 2.22f, 0.005f);
-            OutpostKit.TieDown(s, V(0.6f, 0.6f, 0));
         });
         var top = V(0.45f, 2.38f, (south + north) / 2);
         s.Rod(top, top + V(0, 1.1f, 0), 0.055f, OutpostStuff.Composite, 12);

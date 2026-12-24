@@ -38,6 +38,7 @@ public sealed partial class OutpostForm
                 s.Rod(V(x, 2.4f, 0.62f), V(x, 2.56f, 0.62f), 0.012f, OutpostStuff.Steel, 6, true);
             }
         });
+        BoardTag(s);
         Bench(s, "bench", 0.46f);
     });
 
@@ -335,7 +336,6 @@ public sealed partial class OutpostForm
         s.Lamp = 19;
         s.Flat([.. Enumerable.Range(0, 20).Select(i => V(1.0f + (0.33f * MathF.Cos(MathF.Tau * i / 20)), 1.5f + (0.33f * MathF.Sin(MathF.Tau * i / 20)), 0.05f))], OutpostStuff.LitGlass, new Vector2(0.66f, 0.33f), way: Vector3.UnitX);
         s.Lamp = 0;
-        OutpostKit.Pipe(s, [V(-0.62f, 0.62f, 0.05f), V(2.4f, 0.62f, 0.05f)], 0.03f);
         s.Stencil("3-1", 1.72f, 1.62f, 0.3f, 0.1f, 0.008f);
         OutpostKit.Bracket(s, V(-1.6f, 2.24f, -0.06f), 0.42f);
         var face = OutpostKit.Bar(s, V(-1.6f, 2.2f, 0.32f), 19, 0.7f);
@@ -352,7 +352,6 @@ public sealed partial class OutpostForm
             OutpostKit.Bracket(s, V(0.7f, 1.98f, 0), 0.36f);
             OutpostKit.In(s, Matrix4x4.CreateTranslation(-0.55f, 0, 0) * s.Frame, () => OutpostKit.Ladder(s, -0.05f, 2.95f, 9));
             OutpostKit.Feed(s, [V(0.55f, 0.75f, 0.0f), V(0.55f, 0.72f, 0.12f), V(0.58f, 0.3f, 0.14f), V(0.62f, -0.25f, 0.2f)], 0.03f);
-            OutpostKit.Coupling(s, V(0.3f, 0.75f, 0), 0.05f);
         });
     }
 

@@ -32,6 +32,7 @@ public sealed partial class OutpostForm
         BankPipe(s);
         BankMouth(s);
         BankJib(s);
+        BankSign(s);
         BankCart(s);
     });
 
@@ -179,7 +180,7 @@ public sealed partial class OutpostForm
         for (var i = 0; i < 7 && s.IsFine; i++)
         {
             var (at, round) = (V(-0.68f + (0.012f * ((i % 3) - 1)), 1.815f, BankPanel + 0.03f + (0.018f * i)), 0.05f + (0.008f * (i % 2)));
-            s.Tube([.. Enumerable.Range(0, 13).Select(k => MathF.Tau * k / 12).Select(a => at + V(round * MathF.Sin(a), round * MathF.Cos(a), 0.012f * MathF.Sin(a + i)))], 0.006f, i % 3 == 1 ? OutpostStuff.Grip : OutpostStuff.Zinc, 5, true);
+            s.Tube([.. Enumerable.Range(0, 13).Select(k => MathF.Tau * k / 12).Select(a => at + V(round * MathF.Sin(a), round * MathF.Cos(a), 0.012f * MathF.Sin(a + i)))], 0.006f, i % 3 == 1 ? OutpostStuff.Bright : OutpostStuff.Zinc, 5, true);
         }
     }
 
@@ -226,34 +227,29 @@ public sealed partial class OutpostForm
         s.Box(V(x - 0.18f, y - 0.2f, z + 0.28f), V(x + 0.18f, y - 0.11f, z + 0.305f), OutpostStuff.Bright, 0.008f, 0);
     }
 
-    /// <summary>The jib from the pipe out over whoever stands before the mouth: ten cells in one case are more than one lifts, and under its end hangs the lamp.</summary>
+    /// <summary>The jib from the pipe out over whoever stands before the mouth: ten cells in one case are more than one lifts.</summary>
     private void BankJib(OutpostShell s)
     {
         var (root, end) = (V(0, 4.75f, 0.25f), V(0, 4.35f, 4.35f));
         s.Beam(root, end, 0.1f, 0.16f, OutpostStuff.Hull, 0.012f, chance: 0.12f);
-        s.Rod(V(0, 6.6f, 0.28f), Vector3.Lerp(root, end, 0.72f) + V(0, 0.08f, 0), 0.022f, OutpostStuff.Steel, 8);
-        s.Box(V(-0.12f, 6.5f, 0.2f), V(0.12f, 6.7f, 0.38f), OutpostStuff.Steel, 0.015f, 1);
+        s.Rod(V(0, 3.6f, 0.28f), Vector3.Lerp(root, end, 0.45f), 0.04f, OutpostStuff.Hull, 10);
+        s.Box(V(-0.12f, 3.5f, 0.2f), V(0.12f, 3.72f, 0.38f), OutpostStuff.Steel, 0.015f, 1);
         s.Box(V(-0.16f, 4.6f, 0.2f), V(0.16f, 4.92f, 0.42f), OutpostStuff.Steel, 0.02f, 1);
-        var lamp = V(0, 3.62f, 4.2f);
-        foreach (var x in new[] { -0.3f, 0.3f })
-        {
-            s.Rod(lamp + V(x, 0, 0), V(0.2f * x, 4.32f, 4.2f), 0.012f, OutpostStuff.Steel, 6, true);
-        }
-
-        var face = OutpostKit.Bar(s, lamp, 20, 1.2f);
-        Light(20, OutpostLampSort.Hanging, face, -Vector3.UnitY + (0.3f * Vector3.TransformNormal(-Vector3.UnitZ, s.Frame)), 9, 0.9f);
+        // The lamp sits up under the brow: it is for whoever has a cell in his hands, and for nobody else.
+        var face = OutpostKit.Bar(s, V(0, 2.12f, 2.98f), 20, 1.1f);
+        Light(20, OutpostLampSort.Hanging, face, -Vector3.UnitY + (0.25f * Vector3.TransformNormal(Vector3.UnitZ, s.Frame)), 3.4f, 0.4f);
         if (s.Level > 1)
         {
             return;
         }
 
-        // The runner, pushed in to the pipe, and its hook over everybody's head.
-        var at = Vector3.Lerp(root, end, 0.6f);
+        // The runner, pushed out to the jib's end, and its hook drawn up over everybody's head.
+        var at = Vector3.Lerp(root, end, 0.92f);
         s.Box(at + V(-0.09f, -0.2f, -0.13f), at + V(0.09f, -0.06f, 0.13f), OutpostStuff.Painted, 0.015f, 2);
         s.Rod(at - V(0.12f, 0.14f, 0), at + V(0.12f, -0.14f, 0), 0.05f, OutpostStuff.Steel, 12);
-        s.Rod(at - V(0, 0.2f, 0), at - V(0, 1.15f, 0), 0.007f, OutpostStuff.Steel, 5, true);
-        s.Lathed([at - V(0, 1.02f, 0), at - V(0, 1.16f, 0)], [0.055f, 0.035f], OutpostStuff.Painted, 12);
-        s.Tube([.. Enumerable.Range(0, 7).Select(i => 0.7f * i).Select(a => at + V(0.055f * MathF.Sin(a), -1.215f + (0.055f * MathF.Cos(a)), 0))], 0.014f, OutpostStuff.Grip, 6);
+        s.Rod(at - V(0, 0.2f, 0), at - V(0, 0.45f, 0), 0.007f, OutpostStuff.Steel, 5, true);
+        s.Lathed([at - V(0, 0.32f, 0), at - V(0, 0.46f, 0)], [0.055f, 0.035f], OutpostStuff.Painted, 12);
+        s.Tube([.. Enumerable.Range(0, 7).Select(i => 0.7f * i).Select(a => at + V(0.055f * MathF.Sin(a), -0.515f + (0.055f * MathF.Cos(a)), 0))], 0.014f, OutpostStuff.Steel, 6);
     }
 
     /// <summary>The cart that cells are drawn here on, set down where it is in nobody's way: two cassettes on it, that somebody waits to have fetched.</summary>
