@@ -212,6 +212,17 @@ void fragment() {
 		// So far away a stone is less than a pixel. The mountains get their crags from the granite's bumps instead, as large as crags are.
 		float far_ = ramp(350.0, 900.0, from_here);
 		vec4 crags = textureGrad(forms, vec3(at.xz / 410.0, GRANITE), right.xz / 410.0, down.xz / 410.0) * 0.5 + textureGrad(forms, vec3(at.zx / 1130.0, GRANITE), right.zx / 1130.0, down.zx / 1130.0) * 0.5;
+#ifdef LAND
+		// On a steep side that would be drawn out into upright streaks: there they are laid against the side itself.
+		float upright_ = ramp(0.1, 0.26, 1.0 - facing.y);
+		if (upright_ > 0.0) {
+			bool east = abs(facing.x) > abs(facing.z);
+			vec2 on = east ? at.zy : at.xy;
+			vec2 on_right = east ? right.zy : right.xy;
+			vec2 on_down = east ? down.zy : down.xy;
+			crags = mix(crags, textureGrad(forms, vec3(on / 370.0, GRANITE), on_right / 370.0, on_down / 370.0) * 0.55 + textureGrad(forms, vec3(on.yx / 940.0, GRANITE), on_right.yx / 940.0, on_down.yx / 940.0) * 0.45, upright_);
+		}
+#endif
 		form = mix(form, vec4(crags.rg, 0.95, crags.a), far_);
 		bumps = mix(bumps, 3.2 * ramp(0.02, 0.2, steep) + 0.6, far_);
 	}
