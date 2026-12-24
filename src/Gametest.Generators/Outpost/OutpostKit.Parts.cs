@@ -155,19 +155,6 @@ internal static partial class OutpostKit
         shell.Beam(at + new Vector3(0, high + 0.01f, 0.0f), at + new Vector3(0, high - 0.06f, 0.19f), wide + 0.06f, 0.016f, OutpostStuff.Hull, 0.004f);
     }
 
-    /// <summary>A ring to tie something down by, in its plate.</summary>
-    public static void TieDown(OutpostShell shell, Vector3 at)
-    {
-        if (shell.Level > 0)
-        {
-            return;
-        }
-
-        shell.Rounded(at + new Vector3(-0.075f, -0.075f, -0.005f), at + new Vector3(0.075f, 0.075f, 0.014f), 0.03f, OutpostStuff.Steel, 0.004f);
-        Bolts(shell, at + new Vector3(-0.05f, 0.05f, 0.014f), at + new Vector3(0.05f, 0.05f, 0.014f), 2, 0.011f);
-        shell.Tube([.. Enumerable.Range(0, 11).Select(i => MathF.Tau * i / 10).Select(a => at + new Vector3(0.05f * MathF.Sin(a), -0.045f + (0.05f * MathF.Cos(a)), 0.03f))], 0.009f, OutpostStuff.Bright, 6, true);
-    }
-
     /// <summary>A plate that was set over what had cracked, by somebody with other screws: more of them than are needed, and a bead of sealant round it that was drawn with a thumb.</summary>
     public static void Patch(OutpostShell shell, Vector3 from, Vector3 to, float chance, float turns = 0)
     {
@@ -269,10 +256,10 @@ internal static partial class OutpostKit
     {
         shell.Rod(at - new Vector3(0, 0, 0.01f), at + new Vector3(0, 0, 0.025f), 1.7f * radius, OutpostStuff.Steel, 14);
         shell.Rod(at, at + new Vector3(0, 0, 0.11f), radius, OutpostStuff.Steel, 14);
-        shell.Rod(at + new Vector3(0, 0, 0.1f), at + new Vector3(0, 0, 0.145f), 1.25f * radius, OutpostStuff.Grip, 12);
+        shell.Rod(at + new Vector3(0, 0, 0.1f), at + new Vector3(0, 0, 0.145f), 1.25f * radius, OutpostStuff.Steel, 12);
         if (shell.IsFine)
         {
-            shell.Box(at + new Vector3(-1.7f * radius, -0.014f, 0.11f), at + new Vector3(1.7f * radius, 0.014f, 0.135f), OutpostStuff.Grip, 0.005f);
+            shell.Box(at + new Vector3(-1.7f * radius, -0.014f, 0.11f), at + new Vector3(1.7f * radius, 0.014f, 0.135f), OutpostStuff.Steel, 0.005f);
             shell.Tube([at + new Vector3(0, -radius, 0.12f), at + new Vector3(0.4f * radius, -2.6f * radius, 0.06f), at + new Vector3(radius, -1.3f * radius, 0.02f)], 0.005f, OutpostStuff.Steel, 4, true);
         }
     }
