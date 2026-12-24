@@ -20,6 +20,7 @@ public partial class OutpostHud : Node
     private Label cardLines = null!;
     private Label purseLine = null!;
     private OutpostNow? now;
+    private OrderNow? order;
     private int ore;
     private int playerId;
     private LockerNow? locker;
@@ -235,7 +236,15 @@ public partial class OutpostHud : Node
         if (message is OutpostNow newest)
         {
             now = newest;
+            order = newest.Order;
             GD.Print(FormattableString.Invariant($"match: the buyer gives {newest.PriceWh} Wh, has {newest.TreasuryWh} Wh and {newest.StoreOre} ore; the order's taker {newest.Order?.Taker}, delivered {newest.Order?.Delivered}"));
+            return true;
+        }
+
+        if (message is OrderNow read)
+        {
+            order = read;
+            GD.Print(FormattableString.Invariant($"match: the order's taker is {read.Taker}, delivered {read.Delivered}"));
             return true;
         }
 
@@ -288,8 +297,8 @@ public partial class OutpostHud : Node
                 OutpostPlace.Locker => OutpostText.LockerCard(OutpostText.LockerRows(locker, carried), RowsOpen),
                 OutpostPlace.Bank => OutpostText.BankCard(cellsWh, RowsOpen),
 
-                // Between the places in town, once something was sold or delivered: what the evening gave.
-                OutpostPlace.None => Outpost.ZoneAt(xCm, zCm) == Zone.Town ? evening.Lines(ore, cellsWh) : [],
+                // Between the places in town, once something was sold or delivered: what the evening gave. Outside: the way.
+                OutpostPlace.None => Outpost.ZoneAt(xCm, zCm) == Zone.Town ? evening.Lines(ore, cellsWh) : [OutpostText.WayLine(order, playerId, ore, xCm, zCm)],
                 _ => OutpostText.Card(place, now, playerId, ore),
             }));
         }

@@ -62,6 +62,7 @@ public readonly record struct State(
 [UnionTag(typeof(BuoyCalls), 34)]
 [UnionTag(typeof(LetInSoon), 35)]
 [UnionTag(typeof(Heard), 36)]
+[UnionTag(typeof(OrderNow), 37)]
 public interface IMessage
 {
 }

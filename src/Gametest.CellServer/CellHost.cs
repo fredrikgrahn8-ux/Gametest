@@ -340,6 +340,11 @@ public sealed class CellHost
             toPlayers.Add((playerId, true, message));
         }
 
+        foreach (var (playerId, message) in cell.OrderToTell())
+        {
+            toPlayers.Add((playerId, true, message));
+        }
+
         foreach (var (playerId, message) in cell.LockersToTell())
         {
             toPlayers.Add((playerId, true, message));

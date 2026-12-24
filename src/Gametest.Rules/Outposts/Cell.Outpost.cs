@@ -367,6 +367,32 @@ public sealed partial class Cell
         return told;
     }
 
+    /// <summary>
+    /// The order to each member that came into the world outside town, such as one whose window was closed on the way: whose
+    /// it is, as it could be read off the board, once the ledger has told of it, and only then. One in town reads the board
+    /// itself (<see cref="OutpostToTell"/>), and what is taken while a player is out is not told out there.
+    /// </summary>
+    /// <returns>Each such member and the order.</returns>
+    public IReadOnlyList<(int PlayerId, OrderNow Message)> OrderToTell()
+    {
+        List<(int PlayerId, OrderNow Message)> told = [];
+        if (order is not { } known)
+        {
+            return told;
+        }
+
+        foreach (var (playerId, member) in members.Where(m => m.Value.OrderToTell))
+        {
+            member.OrderToTell = false;
+            if (!InTown(member.State))
+            {
+                told.Add((playerId, known.Now));
+            }
+        }
+
+        return told;
+    }
+
     private OutpostNow? OutpostOf() =>
         buyer is { } now ? new OutpostNow(Buyer.PriceWh(now.StoreOre), now.TreasuryWh, now.StoreOre, order?.Now, oreInSilo) : null;
 

@@ -122,6 +122,24 @@ public class OutpostTextTests
         Assert.Empty(OutpostText.Card(OutpostPlace.Board, new OutpostNow(60, 20_000, 0), 1, 1));
     }
 
+    [Theory]
+    [InlineData(1, 0, -160_000, "your order: its ore lies in the harvester's silo, 600 m to the north-east")]
+    [InlineData(2, 0, -160_000, "player 2's order: its ore lies in the harvester's silo, 600 m to the north-east")]
+    [InlineData(2, 500, -120_000, "player 2's order: bring the ore to the board, 600 m to the west")]
+    [InlineData(2, 500, -180_000, "")]
+    [InlineData(OrderNow.NoOne, 0, -160_000, "")]
+    [InlineData(OrderNow.Filled, 0, -160_000, "")]
+    public void OutsideTownTheOrderSaysWhoseItIsAndWhereItLeads(int taker, int ore, int xCm, string line) =>
+        Assert.Equal(line, OutpostText.WayLine(new OrderNow(taker, 0, 0), 1, ore, xCm, 33_000));
+
+    [Fact]
+    public void AtTheSiloAndUnreadTheOrderSaysNoWay()
+    {
+        Assert.Equal("", OutpostText.WayLine(null, 1, 0, -160_000, 33_000));
+        Assert.Equal("", OutpostText.WayLine(new OrderNow(1, 0, 0), 1, 0, Gametest.Logic.Work.Silo.XCm + 2_000, Gametest.Logic.Work.Silo.ZCm));
+        Assert.NotEqual("", OutpostText.WayLine(new OrderNow(1, 0, 0), 1, 0, Gametest.Logic.Work.Silo.XCm + 3_000, Gametest.Logic.Work.Silo.ZCm));
+    }
+
     [Fact]
     public void AHalfDeliveryIsTold()
     {
@@ -138,6 +156,7 @@ public class OutpostTextTests
         Assert.Equal(new TakeOrder(), Codec.Decode(Codec.Encode(new TakeOrder())));
         Assert.Equal(new DeliverOre(7), Codec.Decode(Codec.Encode(new DeliverOre(7))));
         Assert.Equal(new Told(14, 100, 8_000, 300, 7), Codec.Decode(Codec.Encode(new Told(14, 100, 8_000, 300, 7))));
+        Assert.Equal(new OrderNow(2, 100, 100), Codec.Decode(Codec.Encode(new OrderNow(2, 100, 100))));
         var now = new OutpostNow(45, 3_500, 300, new OrderNow(2, 100, 100), 900);
         Assert.Equal(now, Codec.Decode(Codec.Encode(now)));
     }

@@ -211,6 +211,40 @@ public static class OutpostText
 
     private static ThingKind KindOf(ThingSeen thing) => CellThings.KindOf(thing.Recipe.ToRecipe());
 
+    /// <summary>
+    /// The way of an order that is taken, for one outside town, whoever took it: "player 1's order: its ore lies in the
+    /// harvester's silo, 600 m to the north-east", and with ore on the back "...: bring the ore to the board, 650 m to the
+    /// south-west". The metres are to the nearest 50. Empty for an order that is unknown, untaken or filled, in town, and
+    /// within 25 m of the silo with no ore, where the work's own words stand.
+    /// </summary>
+    /// <param name="order">The order as it was last read, or null.</param>
+    /// <param name="playerId">The player.</param>
+    /// <param name="ore">The ore the player carries.</param>
+    /// <param name="xCm">East position in centimetres.</param>
+    /// <param name="zCm">North position in centimetres.</param>
+    /// <returns>The line.</returns>
+    public static string WayLine(OrderNow? order, int playerId, int ore, int xCm, int zCm)
+    {
+        if (order is not { Taker: > OrderNow.NoOne } || Gametest.Logic.Outposts.Outpost.ZoneAt(xCm, zCm) == Zone.Town)
+        {
+            return "";
+        }
+
+        var board = Gametest.Logic.Outposts.Outpost.Of(OutpostPlace.Board);
+        var (east, south) = ore > 0
+            ? (board.XCm - xCm, board.ZCm - zCm)
+            : (Gametest.Logic.Work.Silo.XCm - xCm, Gametest.Logic.Work.Silo.ZCm - zCm);
+        var metres = ((Cell.DistanceCm(new State(0, 0, 0), new State(east, south, 0)) / 100) + 25) / 50 * 50;
+        if (metres < 50 && ore == 0)
+        {
+            return "";
+        }
+
+        var whose = order.Taker == playerId ? "your order" : Said($"player {order.Taker}'s order");
+        var what = ore > 0 ? "bring the ore to the board" : "its ore lies in the harvester's silo";
+        return Said($"{whose}: {what}, {metres} m to the {Gametest.Logic.Helmet.Compass(east, south)}");
+    }
+
     /// <summary>What a press of E asks the server for at a place; at the board, once the order is taken, to deliver to the one whose it is.</summary>
     /// <param name="place">The place in reach.</param>
     /// <param name="now">The newest of the outpost, or null.</param>

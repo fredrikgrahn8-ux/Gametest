@@ -65,13 +65,15 @@ public enum BankAsk : byte
 /// <summary>
 /// The foundry's order as the ledger has it: <paramref name="Taker"/> is the player who has it, 0 while no one has and -1
 /// once it is filled; <paramref name="Delivered"/> the ore delivered and paid; <paramref name="StoreOre"/> the ore in the
-/// foundry's store.
+/// foundry's store. In town it comes inside <see cref="OutpostNow"/>. Alone it goes to a player who comes into the world
+/// outside town, reliable and once: what it could have read off the board before it went out. It leads to the harvester's
+/// silo (<see cref="Gametest.Logic.Work.Silo"/>); <c>Gametest.Rules.OutpostText.WayLine</c> has the words.
 /// </summary>
 [MessagePackObject]
 public sealed record OrderNow(
     [property: Key(0)] int Taker,
     [property: Key(1)] int Delivered,
-    [property: Key(2)] long StoreOre)
+    [property: Key(2)] long StoreOre) : IMessage
 {
     /// <summary>The <see cref="Taker"/> of an order no one has.</summary>
     public const int NoOne = 0;

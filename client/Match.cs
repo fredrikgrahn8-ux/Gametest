@@ -1688,7 +1688,7 @@ public partial class Match : Node3D
             case AbilityUsed used when welcome is not null:
                 ShowAbilityUsed(used);
                 break;
-            case Told or OutpostNow or LockerNow or BuoyCalls when welcome is not null:
+            case Told or OutpostNow or OrderNow or LockerNow or BuoyCalls when welcome is not null:
                 outpost.Take(message);
                 if (message is BuoyCalls call)
                 {

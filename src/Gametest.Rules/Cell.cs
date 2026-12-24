@@ -2162,7 +2162,7 @@ public sealed partial class Cell
     /// </summary>
     public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple, Condition? condition = null)
     {
-        Add(playerId, new Member(place, null, placeNumber, helmet, condition ?? Condition.Fresh, 0, new TurnCredit(Turn)));
+        Add(playerId, new Member(place, null, placeNumber, helmet, condition ?? Condition.Fresh, 0, new TurnCredit(Turn)) { OrderToTell = Outpost });
         return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather, WorkSites, Silo, Outpost, BuoyLine);
     }
 
@@ -3485,6 +3485,9 @@ public sealed partial class Cell
 
         /// <summary>The outpost it was last told while in town; null when it is not in town, or before the first.</summary>
         public OutpostNow? OutpostTold { get; set; }
+
+        /// <summary>Whether it has just come into the world, and is to be told of the order if that is outside town.</summary>
+        public bool OrderToTell { get; set; }
 
         /// <summary>The turn it was last told that no shot is fired in town; null before the first.</summary>
         public uint? BarredToldAt { get; set; }
