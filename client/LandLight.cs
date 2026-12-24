@@ -151,12 +151,12 @@ internal sealed class LandLight : IDisposable
         if (giant > 0)
         {
             sun.Basis = Basis.LookingAt(-HighlandSky.Giant, Vector3.Up);
-            sun.LightColor = GiantColour;
+            sun.LightColor = Under(GiantColour, now);
         }
         else
         {
             // The match has just given it its hour's own.
-            sun.LightColor = new Color(hour.Sun.Red * HighlandSky.Star.R, hour.Sun.Green * HighlandSky.Star.G, hour.Sun.Blue * HighlandSky.Star.B);
+            sun.LightColor = Under(new Color(hour.Sun.Red * HighlandSky.Star.R, hour.Sun.Green * HighlandSky.Star.G, hour.Sun.Blue * HighlandSky.Star.B), now);
         }
 
         if (shownSky is not { } last || Off(dayMs, last.Day) >= SkyEveryMs || Changed(last.Weather, now))
@@ -217,6 +217,19 @@ internal sealed class LandLight : IDisposable
         sky.Dispose();
     }
 
+    /// <summary>A light's colour under this weather's sky: see <see cref="LandWeather.Hue"/>.</summary>
+    private Color Under(Color light, LandWeather now)
+    {
+        if (now.Overcast <= 0)
+        {
+            return light;
+        }
+
+        var own = light.SrgbToLinear();
+        var (red, green, blue) = now.Hue((own.R, own.G, own.B), sky.Low * (1 - sky.Night));
+        return new Color(red, green, blue).LinearToSrgb();
+    }
+
     private static uint Off(uint one, uint other) => one > other ? one - other : other - one;
 
     private static bool Changed(LandWeather one, LandWeather other) =>
@@ -233,7 +246,7 @@ internal sealed class LandLight : IDisposable
             return;
         }
 
-        fill.LightColor = SkyFills.Lerp(GroundFills, Math.Clamp(hour.ElevationDegrees / 40, 0, 1) * (1 - now.Overcast));
+        fill.LightColor = Under(SkyFills.Lerp(GroundFills, Math.Clamp(hour.ElevationDegrees / 40, 0, 1)), now);
         var away = new Vector2(toSun.X, toSun.Z).Normalized() * Mathf.Cos(Mathf.DegToRad(FillDegrees));
         fill.Basis = Basis.LookingAt(new Vector3(away.X, -Mathf.Sin(Mathf.DegToRad(FillDegrees)), away.Y), Vector3.Up);
     }

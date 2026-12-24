@@ -10,7 +10,7 @@ namespace Gametest.Client;
 /// <summary>
 /// Pictures and times of the match's highland without a match: <c>--land-album=&lt;folder&gt; --land-list=&lt;file&gt;</c>. A line makes a picture: <c>name look time weather x,z heading</c>, the place in metres as the
 /// rules have it, and the heading in degrees from north towards east, as a compass has it. After that can come <c>pitch=</c>, <c>distance=</c> and <c>aside=</c> for the match's own camera behind the player;
-/// <c>person=metres,metres</c> for another so far ahead and to the right; <c>silo=closed</c> or another state; <c>size=1920x1080</c>; <c>nobody</c>; <c>unnamed</c>, without the names over people; <c>lit</c>, when the buoys have noticed someone; and <c>measure</c>, which prints what a frame takes.
+/// <c>person=metres,metres</c> for another so far ahead and to the right; <c>silo=closed</c> or another state; <c>size=1920x1080</c>; <c>nobody</c>; <c>unnamed</c>, without the names over people; <c>lit</c>, when the buoys have noticed someone; <c>since=0,4.5</c>, where the weather was another so many seconds ago, as the rules number it; and <c>measure</c>, which prints what a frame takes.
 /// </summary>
 internal sealed partial class LandAlbum : Node3D
 {
@@ -34,6 +34,9 @@ internal sealed partial class LandAlbum : Node3D
     private MatchLight light = null!;
     private (uint Day, byte Weather) now;
     private uint turn;
+
+    // For a picture of a weather on its way: so many seconds go in the next frame, and none after it.
+    private double? step;
 
     /// <summary>For Godot, which wants every node to have a constructor without parameters.</summary>
     public LandAlbum() => land = new LandView(LandLook.Rich);
@@ -64,7 +67,8 @@ internal sealed partial class LandAlbum : Node3D
     {
         light.ShowTime(now.Day);
         world.Environment.FogDensity = WeatherLook.Of(now.Weather).FogDensity;
-        land.Tell(now.Day, now.Weather, delta);
+        land.Tell(now.Day, now.Weather, step ?? delta);
+        step = step is null ? null : 0;
         if (ground.HasGround)
         {
             silo.Place(OnGround);
@@ -126,6 +130,26 @@ internal sealed partial class LandAlbum : Node3D
         crates.ShowThings(new ThingsNear(++turn, Given(words, "things") == "none" ? [] : Things(words)), OnGround);
         buoys.Show(new You(100, 0, 0, words.Contains("lit") ? [.. Enumerable.Range(0, byte.MaxValue).Select(id => new SensorNotice((byte)id, 1))] : null));
         land.Hurry(now.Day, now.Weather);
+        if (Given(words, "since")?.Split(',') is { } since)
+        {
+            // First the other weather, all there; then so many seconds of this one.
+            var to = now;
+            while (!land.IsReady)
+            {
+                await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            }
+
+            now.Weather = (byte)Number(since[0]);
+            land.Hurry(now.Day, now.Weather);
+            await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            (now, step) = (to, Number(since[1]));
+        }
+        else
+        {
+            step = null;
+        }
+
         for (var frame = 0; frame < FramesToSettle || !land.IsReady; frame++)
         {
             await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
