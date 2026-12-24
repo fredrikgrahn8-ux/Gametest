@@ -9,12 +9,14 @@ namespace Gametest.Client;
 /// </summary>
 internal sealed class PersonArmoury : IDisposable
 {
-    private static readonly string[] Examples = ["hunter's", "standard", "field", "light"];
+    // Those of steel and polymer that this world made; a wooden stock and a telescope could be of our own time.
+    private static readonly string[] Examples = ["standard", "cell", "heavy", "smooth"];
 
     private readonly ImageTexture3D chance = WornSurfaces.NewChance();
     private readonly IReadOnlyList<Shader> shaders = WornSurfaces.Shaders();
     private readonly Dictionary<string, Task<(WornForm Form, HeldForm Held)>> made = [];
     private readonly Dictionary<string, WornSurfaces> surfaces = [];
+    private readonly Dictionary<string, List<(string Name, Godot.Mesh Mesh, Material Material)>> parts = [];
     private bool isGone;
 
     /// <summary>The weapon of the player with this number.</summary>
@@ -28,18 +30,39 @@ internal sealed class PersonArmoury : IDisposable
             made[example] = work = Task.Run(() => HandsCarbine.WorkOut(CarbineBench.Middle(), CarbineMix.Of(CarbineLibrary.Examples.First(e => e.Name == example))));
         }
 
-        var (form, held) = await work;
+        WornForm form;
+        HeldForm held;
+        try
+        {
+            (form, held) = await work;
+        }
+        catch
+        {
+            // Not kept: the next who carries it tries again.
+            made.Remove(example);
+            throw;
+        }
+
         if (isGone || !GodotObject.IsInstanceValid(parent))
         {
             return null;
         }
 
-        if (!surfaces.TryGetValue(example, out var worn))
+        if (!surfaces.ContainsKey(example))
         {
-            surfaces[example] = worn = new WornSurfaces(form, chance);
+            var worn = surfaces[example] = new WornSurfaces(form, chance);
+            worn.AddTo(parent);
+            parts[example] = [.. parent.GetChildren().OfType<MeshInstance3D>().Select(p => (p.Name.ToString(), p.Mesh, p.MaterialOverride))];
+        }
+        else
+        {
+            // The next who carries it has the same forms and surfaces, and only wear of its own.
+            foreach (var (name, mesh, material) in parts[example])
+            {
+                parent.AddChild(new MeshInstance3D { Name = name, Mesh = mesh, MaterialOverride = material });
+            }
         }
 
-        worn.AddTo(parent);
         foreach (var part in parent.GetChildren().OfType<GeometryInstance3D>())
         {
             WornSurfaces.Show(part, new Wear(Wear.Marks[1].Condition, 1 + number));

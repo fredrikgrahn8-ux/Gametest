@@ -16,6 +16,8 @@ internal sealed class LandPeople : IDisposable
     // So near another is worth a look.
     private const float LooksWithin = 8;
 
+    private const int FramesUnseen = 3;
+
     private static readonly Vector3 Windward = new Vector3(0.92f, 0, 0.39f);
 
     private readonly PersonArmoury armoury = new();
@@ -55,7 +57,9 @@ internal sealed class LandPeople : IDisposable
             if (!people.TryGetValue(player, out var person))
             {
                 people[player] = person = PersonFigure.StandIn(player, player.Number, player.Ground, armoury, tools);
-                player.IsPlain = false;
+                person.Visible = false;
+                // What was done before there was anybody to show it is over.
+                player.Forget();
             }
 
             if (!player.Visible)
@@ -69,14 +73,17 @@ internal sealed class LandPeople : IDisposable
             WorkPlace? work = null;
             if (seen.Deed is not (Deed.None or Deed.Lies))
             {
-                var off = at - silo;
-                var near = new Vector3(Math.Clamp(off.X, -SiloHalf, SiloHalf), 0, Math.Clamp(off.Z, -SiloHalf, SiloHalf));
-                work = new WorkPlace(near.DistanceTo(off with { Y = 0 }) > 0.05f ? silo + near : at + (0.7f * (silo - at).Slide(Vector3.Up).Normalized()));
+                work = WorkPlace.For(at, silo, SiloHalf);
             }
 
             var marked = player.Marks is { } other && GodotObject.IsInstanceValid(other) ? other : null;
             Vector3? worth = marked is not null ? marked.GlobalPosition + (1.5f * Vector3.Up) : Near(players, player, at);
             person.Show(seen with { Speed = player.ShownSpeed, Rain = weather.Rain > 0.3f, Cold = cold }, new PersonSurroundings(4 * weather.Wind * Windward, weather.Wet, work, worth), delta);
+            // The first picture of somebody new would be of arms straight out, and it can stand long while the card gets ready.
+            if (!person.Visible && person.FramesShown > FramesUnseen)
+            {
+                (person.Visible, player.IsPlain) = (true, false);
+            }
         }
     }
 

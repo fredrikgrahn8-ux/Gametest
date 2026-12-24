@@ -1,6 +1,7 @@
 using System.Globalization;
 using Gametest.Generators;
 using Gametest.Logic.Things;
+using Gametest.Logic.Work;
 using Gametest.Rules;
 using Gametest.Rules.Bodies;
 using Gametest.Rules.Protocol;
@@ -12,8 +13,8 @@ namespace Gametest.Client;
 /// Pictures and times of the match's highland without a match: <c>--land-album=&lt;folder&gt; --land-list=&lt;file&gt;</c>. A line makes a picture: <c>name look time weather x,z heading</c>, the place in metres as the
 /// rules have it, and the heading in degrees from north towards east, as a compass has it. After that can come <c>pitch=</c>, <c>distance=</c> and <c>aside=</c> for the match's own camera behind the player;
 /// <c>person=metres,metres</c> for another so far ahead and to the right; <c>silo=closed</c> or another state; <c>size=1920x1080</c>; <c>nobody</c>; and <c>measure</c>, which prints what a frame takes.
-/// What the people do is said with <c>does=Cuts,0.4,1</c> (what, how much of it is done, and whether it goes on), <c>other=</c> the same for the other, <c>act=Stoop</c>, <c>speed=</c>, <c>turn=</c> in degrees a second, <c>load=</c>, <c>tool=Torch</c>, <c>creeps</c>, <c>ready</c>
-/// and <c>aims</c>; <c>crowd=12</c> stands so many round the place; <c>view=round,metres,height,at</c> looks at the own player from so many degrees round its front, so far off and so high up, at a point so high, with so wide a lens if a fifth number says it; and <c>strip=seconds</c> makes eight
+/// What the people do is said with <c>does=Cuts,0.4,1</c> (what, how much of it is done, and whether it goes on), <c>other=</c> the same for the other, <c>act=Stoop</c>, <c>speed=</c> and <c>then=</c> for the speed when the picture is taken, <c>turn=</c> in degrees a second, <c>load=</c>, <c>tool=Torch</c>, <c>creeps</c>, <c>ready</c>
+/// and <c>aims</c>; <c>crowd=12</c> stands so many round the place; <c>view=round,metres,height,at</c> looks at the own player from so many degrees round its front, so far off and so high up, at a point so high, with so wide a lens if a fifth number says it, and at the other with <c>other</c>; and <c>strip=seconds</c> makes eight
 /// pictures of so long a time, after <c>wait=</c> seconds.
 /// </summary>
 internal sealed partial class LandAlbum : Node3D
@@ -35,7 +36,11 @@ internal sealed partial class LandAlbum : Node3D
     private readonly List<Player> people = [];
     private readonly Dictionary<Player, Vector3> walks = [];
     private float[]? view;
+    private int sees;
     private float turns;
+    private OwnKnown known;
+    private bool othersLie;
+    private bool othersLock;
     private WorldEnvironment world = null!;
     private DirectionalLight3D sun = null!;
     private MatchLight light = null!;
@@ -87,6 +92,7 @@ internal sealed partial class LandAlbum : Node3D
 
         if (people.Count > 0)
         {
+            TellDeeds();
             land.Follow(people, delta);
             LookAtOwn();
         }
@@ -152,6 +158,11 @@ internal sealed partial class LandAlbum : Node3D
         }
 
         await Wait(Number(Given(words, "wait") ?? "0"));
+        if (Given(words, "then") is { } then)
+        {
+            Go(Number(then));
+        }
+
         var pictures = Given(words, "strip") is { } seconds ? (Count: 8, Each: Number(seconds) / 7) : (Count: 1, Each: 0);
         for (var i = 0; i < pictures.Count; i++)
         {
@@ -176,24 +187,58 @@ internal sealed partial class LandAlbum : Node3D
         }
     }
 
-    /// <summary>What the own player and the other do, by the words.</summary>
+    /// <summary>What the own player and the other do, by the words. It is told as the server would tell it, and <see cref="PersonDeeds"/> makes of it what it makes of it in a match: from too far off nobody works.</summary>
     private void Do(string[] words)
     {
-        walks.Clear();
+        sees = words.Contains("other") ? 1 : 0;
         view = Given(words, "view")?.Split(',').Select(n => (float)Number(n)).ToArray();
         camera.Fov = view?.Length > 4 ? view[4] : 75;
-        var speed = Number(Given(words, "speed") ?? "0");
         turns = Mathf.DegToRad((float)Number(Given(words, "turn") ?? "0"));
-        for (var i = 0; i < people.Count; i++)
+        var (own, other) = (Told("does"), Told("other"));
+        var step = Step(own.Deed) ?? Step(other.Deed);
+        var told = step == Step(own.Deed) ? own : other;
+        var isUp = words.Contains("ready") || words.Contains("aims");
+        known = new OwnKnown
         {
-            var one = people[i];
-            var does = Given(words, i == 0 ? "does" : "other")?.Split(',');
+            Job = step is not { } on ? null : new JobNow((byte)on, (int)(told.Share * Silo.Steps[on].In(WorkWay.Safe).Seconds * 1000 / TurnClock.TurnMilliseconds), told.GoesOn, 0, Step: (byte)on, OthersOn: (byte)(Step(other.Deed) is { } kept ? 1 << kept : 0)),
+            IsConnected = true, HasSilo = true, HoldsWork = Step(own.Deed) is not null, IsDowned = own.Deed == Deed.Lies, Creeps = words.Contains("creeps"),
+            CarriedG = (int)(Number(Given(words, "load") ?? "0") * PersonBearing.MostKilograms * 1000), Hand = Given(words, "tool") is { } tool ? Enum.Parse<InHand>(tool) : InHand.Weapon,
+            Marks = isUp, Locks = words.Contains("aims"),
+        };
+        (othersLie, othersLock) = (other.Deed == Deed.Lies, isUp);
+        Go(Number(Given(words, "speed") ?? "0"));
+        TellDeeds();
+        if (people[0].Seen.Deed != own.Deed || (people.Count > 1 && people[1].Visible && people[1].Seen.Deed != other.Deed))
+        {
+            GD.PrintErr($"land: {words[0]}: nobody could be drawn at that in a match: {people[0].Seen.Deed}, {people.ElementAtOrDefault(1)?.Seen.Deed}");
+        }
+
+        (Deed Deed, double Share, bool GoesOn) Told(string name) => Given(words, name)?.Split(',') is { } does ? (Enum.Parse<Deed>(does[0]), Number(does[1]), does[2] == "1") : default;
+
+        static int? Step(Deed deed) => deed switch { Deed.Cuts => 0, Deed.Unlocks => 1, Deed.Kneels => 2, Deed.Lifts => 3, _ => null };
+    }
+
+    /// <summary>What each is drawn doing, as in a match.</summary>
+    private void TellDeeds()
+    {
+        var own = people[0];
+        known = known with { XCm = ground.WorldCm(own.Position.X), ZCm = ground.WorldCm(own.Position.Z), Speed = own.ShownSpeed };
+        own.Seen = PersonDeeds.OfOwn(known);
+        var others = people.Skip(1).Where(p => p.Visible).ToArray();
+        var seen = PersonDeeds.OfOthers(known, [.. others.Select(p => new OtherKnown(p.Number, ground.WorldCm(p.Position.X), ground.WorldCm(p.Position.Z), p.ShownSpeed, othersLie && p == people[1], othersLock))]);
+        for (var i = 0; i < others.Length; i++)
+        {
+            others[i].Seen = seen[i];
+        }
+    }
+
+    /// <summary>All walk ahead at this speed from now on.</summary>
+    private void Go(double speed)
+    {
+        walks.Clear();
+        foreach (var one in people)
+        {
             one.ShownSpeed = speed;
-            one.Seen = new PersonSeen
-            {
-                Deed = does is null ? Deed.None : Enum.Parse<Deed>(does[0]), Share = does is null ? 0 : Number(does[1]), GoesOn = does is null || does[2] == "1", Creeps = words.Contains("creeps"), Ready = words.Contains("ready"),
-                Aims = words.Contains("aims"), Load = Number(Given(words, "load") ?? "0"), Hand = Given(words, "tool") is { } tool ? Enum.Parse<InHand>(tool) : InHand.Weapon,
-            };
             if (speed > 0 || turns != 0)
             {
                 walks[one] = -(float)speed * one.GlobalBasis.Z;
@@ -201,7 +246,7 @@ internal sealed partial class LandAlbum : Node3D
         }
     }
 
-    /// <summary>The camera before the own player, where <c>view=</c> has it.</summary>
+    /// <summary>The camera before the own player or the other, where <c>view=</c> has it.</summary>
     private void LookAtOwn()
     {
         if (view is null)
@@ -209,9 +254,10 @@ internal sealed partial class LandAlbum : Node3D
             return;
         }
 
+        var one = people[Math.Min(sees, people.Count - 1)];
         var (sin, cos) = MathF.SinCos(Mathf.DegToRad(view[0]));
-        var at = people[0].GlobalPosition;
-        var round = people[0].GlobalBasis * new Vector3(-sin, 0, -cos);
+        var at = one.GlobalPosition;
+        var round = one.GlobalBasis * new Vector3(-sin, 0, -cos);
         camera.LookAtFromPosition(at + (view[1] * round) + (view[2] * Vector3.Up), at + (view[3] * Vector3.Up), Vector3.Up);
     }
 
@@ -309,18 +355,19 @@ internal sealed partial class LandAlbum : Node3D
     {
         var view = GetViewport().GetViewportRid();
         RenderingServer.ViewportSetMeasureRenderTime(view, true);
-        var (all, least) = (new List<double>(), double.PositiveInfinity);
+        var (all, own, least) = (new List<double>(), new List<double>(), double.PositiveInfinity);
         var clock = System.Diagnostics.Stopwatch.StartNew();
         while (clock.Elapsed.TotalSeconds < AveragesHeld)
         {
             await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
             var took = Math.Max(RenderingServer.ViewportGetMeasuredRenderTimeGpu(view), RenderingServer.GetFrameSetupTimeCpu() + RenderingServer.ViewportGetMeasuredRenderTimeCpu(view));
             all.Add(took);
+            own.Add(1000 * Performance.GetMonitor(Performance.Monitor.TimeProcess));
             least = Math.Min(least, took);
         }
 
         var megabytes = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed) / 1e6;
-        GD.Print(string.Create(CultureInfo.InvariantCulture, $"land: time {name} {all.Skip(3).DefaultIfEmpty(0).Average():0.0} ms on average, {least:0.0} ms at the least, {megabytes:0} MB on the card"));
+        GD.Print(string.Create(CultureInfo.InvariantCulture, $"land: time {name} {all.Skip(3).DefaultIfEmpty(0).Average():0.0} ms on average, {least:0.0} ms at the least, the game's own work {own.Skip(3).DefaultIfEmpty(0).Average():0.0} ms, {megabytes:0} MB on the card"));
         RenderingServer.ViewportSetMeasureRenderTime(view, false);
     }
 }

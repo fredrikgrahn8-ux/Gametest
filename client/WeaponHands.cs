@@ -250,10 +250,24 @@ public partial class WeaponHands : SkeletonModifier3D
     {
         if (!holds.TryGetValue((body.Who.Word, name), out var known))
         {
-            holds[(body.Who.Word, name)] = known = Task.Run(() => new CarbineHold(rest, right, left, taken, CancellationToken.None));
+            holds[(body.Who.Word, name)] = known = WorkOut(name, taken);
         }
 
         return known;
+    }
+
+    /// <summary>What fails is not kept: the next who takes one like it tries again, and each tells of it.</summary>
+    private async Task<CarbineHold> WorkOut(string name, HeldForm taken)
+    {
+        try
+        {
+            return await Task.Run(() => new CarbineHold(rest, right, left, taken, CancellationToken.None));
+        }
+        catch
+        {
+            holds.Remove((body.Who.Word, name));
+            throw;
+        }
     }
 
     public override void _ExitTree() => GiveUp();

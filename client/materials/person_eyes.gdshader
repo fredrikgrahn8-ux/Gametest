@@ -34,7 +34,7 @@ void fragment() {
 	AO = shade;
 	AO_LIGHT_AFFECT = 0.55;
 	// The cornea stands out from the ball, and where the lower lid meets it a little water lies.
-	float water = smoothstep(lower + 0.11, lower + 0.055, way.y);
+	float water = 1.0 - smoothstep(lower + 0.055, lower + 0.11, way.y);
 	vec3 n = NORMAL + (TANGENT * at.x + BINORMAL * at.y) * 0.30 * (1.0 - smoothstep(IRIS * 0.8, IRIS * 1.15, r));
 	NORMAL = normalize(n + BINORMAL * 0.75 * water);
 	ROUGHNESS = mix(0.05, 0.22, white * (1.0 - water));

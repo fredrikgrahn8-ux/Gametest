@@ -555,9 +555,9 @@ cx, cy, r0 = 146.5 / 500 * 1024, (1 - 350.5 / 500) * 1024, 117 / (0.0060 / float
 g = (np.arange(256) + 0.5) / 256 * 2 - 1
 ex, ey = np.meshgrid(g, g)
 eye = sample(pic[..., :3], np.stack([(cx + ex.ravel() * r0) / 1024, (cy + ey.ravel() * r0) / 1024], 1)).reshape(256, 256, 3)
-# As dark and as grey as eyes are out of doors.
+# As dark and as grey as eyes are out of doors, and darker in a ring at the edge of the iris, which is what tells the iris from the white some way off.
 far = np.hypot(ex, ey)[..., None] * float(kept["radius"]) > 0.0063
 calm = eye.mean(-1, keepdims=True) * LOOK["iris"][1] + eye * (1 - LOOK["iris"][1])
-eye = np.where(far, eye, calm * LOOK["iris"][0])
+eye = np.where(far, eye, calm * LOOK["iris"][0] * (1 - 0.65 * smooth(0.0043, 0.0058, np.hypot(ex, ey)[..., None] * float(kept["radius"]))))
 paint.write(eye, os.path.join(OUT, f"{WHO}_eye.webp"), quality=90)
 print("SKIN", WHO, "mean of the face", colour[face].mean(0).round(3), {f: os.path.getsize(os.path.join(OUT, f)) // 1000 for f in sorted(os.listdir(OUT)) if f.startswith(WHO) and f.endswith("webp")})

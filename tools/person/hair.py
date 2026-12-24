@@ -116,7 +116,7 @@ def shells(scalp, high, spec, collection, triangles):
     deform = bm.verts.layers.deform.verify()
     co = np.array([v.co[:] for v in bm.verts])
     inside = scalp.within(co)
-    ear = np.array([v[deform].get(ears, 0) > 0.3 for v in bm.verts])
+    ear = np.array([v[deform].get(ears, 0) > 0.08 for v in bm.verts])
     # Not in front of the ears' own height, where the cheek is, nor on them.
     keep = (inside > -0.007) & ~ear
     bmesh.ops.delete(bm, geom=[v for v, k in zip(bm.verts, keep) if not k], context="VERTS")

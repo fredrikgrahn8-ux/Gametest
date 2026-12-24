@@ -55,4 +55,5 @@ for 3D, with smaller sizes of themselves, and a form is not marked as a normal m
 - **The bind pose is MPFB's own,** with the arms half down, so that the form is not bent twice.
 - **The root is in the origin.** The movements reckon the hips' height from there.
 - **The finger's joints are in the middle of the finger.** MPFB's lie near its back, and a closed hand then sinks into what it holds.
+- **The face has three ways beside its own** (`SAYS` in `make_person.py`), as sliders of the nearest form: `strains`, `braces` against cold and rain, and `aims`. `client/PersonFace.cs` asks for them by name.
 - **The lids' bones turn about the eye's middle.** How much each point takes of the turn is read off MPFB's own slider for a shut eye. The eye's ball is as large as fills the lids; MPFB's own is larger and lies behind them.

@@ -241,7 +241,8 @@ func _write_library(imported_res: String, library_res: String, clips: Array[Stri
 	scene.free()
 	if failed != OK:
 		return failed
-	failed = ResourceSaver.save(library, library_res, ResourceSaver.FLAG_COMPRESS)
+	# Not compressed: the tests read the movements' names in the file.
+	failed = ResourceSaver.save(library, library_res)
 	if failed == OK:
 		print("wrote ", library_res, ": ", ", ".join(clips + poses.keys()))
 	return failed

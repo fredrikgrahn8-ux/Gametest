@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Gametest.Rules.Tests;
 
@@ -78,6 +79,32 @@ public class PeopleFilesTests
             "bone_map/LeftEye":&"eye_l"
             """.Trim(), import, StringComparison.Ordinal);
         Assert.Contains("SkeletonProfileHumanoid", import, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("woman")]
+    [InlineData("man")]
+    public void TheNearestFaceHasTheWaysThatTheClientAsksFor(string who)
+    {
+        var heads = Contents(who).GetProperty("meshes").EnumerateArray().Where(m => m.TryGetProperty("extras", out var said) && said.TryGetProperty("targetNames", out _)).ToList();
+
+        var ways = Assert.Single(heads).GetProperty("extras").GetProperty("targetNames").EnumerateArray().Select(n => n.GetString());
+        Assert.Equal(["strains", "braces", "aims"], ways);
+    }
+
+    /// <summary>A movement that is asked for by a name that the file does not have leaves the body in its rest pose, and nothing says so.</summary>
+    [Fact]
+    public void TheMovementsThatTheBodyAsksForAreInTheFile()
+    {
+        var asked = Regex.Matches(File.ReadAllText(Path.Combine(Folder(), "..", "PlaceholderBody.cs")), """internal const string (?:Kneel|Fall) = "(\w+)";""").Select(m => m.Groups[1].Value).ToList();
+        var file = File.ReadAllBytes(Path.Combine(Folder(), "moves.res"));
+
+        Assert.Equal(2, asked.Count);
+        // The names are written out in it, each with its length before it and a zero after it.
+        Assert.All(asked, name => Assert.True(file.AsSpan().IndexOf(Written(name)) > 0, $"there is no movement {name}"));
+        Assert.InRange(file.Length, 10_000, 400_000);
+
+        static byte[] Written(string name) => [.. BitConverter.GetBytes(name.Length + 1), .. Encoding.UTF8.GetBytes(name), 0];
     }
 
     [Fact]

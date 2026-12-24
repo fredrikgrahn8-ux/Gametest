@@ -1,3 +1,4 @@
+using Gametest.Logic.Things;
 using Gametest.Rules.Bodies;
 
 namespace Gametest.Rules.Tests;
@@ -34,15 +35,15 @@ public class PersonBearingTests
         Assert.False(PersonBearing.SeemsToCreep(5 * 0.85));
     }
 
-    [Theory]
-    [InlineData(false, 0, Deed.Cuts)]
-    [InlineData(false, 1, Deed.Unlocks)]
-    [InlineData(false, 2, Deed.Kneels)]
-    [InlineData(false, 3, Deed.Lifts)]
-    [InlineData(false, 4, Deed.None)]
-    [InlineData(true, 0, Deed.Unlocks)]
-    [InlineData(true, 2, Deed.Unlocks)]
-    public void EveryStepHasItsDeed(bool isRepair, int step, Deed deed) => Assert.Equal(deed, PersonBearing.OfStep(isRepair, step));
+    [Fact]
+    public void TheFullLoadIsWhereTheRulesSlowOneNoMore()
+    {
+        const int full = (int)(PersonBearing.MostKilograms * 1000);
+
+        Assert.Equal(CarriedLoad.SlowestSpeedPermille, CarriedLoad.SpeedPermille(full));
+        Assert.True(CarriedLoad.SpeedPermille(full - 1000) > CarriedLoad.SlowestSpeedPermille);
+        Assert.Equal(1, PersonBearing.Load(full), 1e-9);
+    }
 
     [Fact]
     public void TheLiftGoesUpAllTheWay()
