@@ -143,6 +143,32 @@ public static class PersonBearing
     public static double Cold(double night, double low, bool wet) => Math.Clamp((0.9 * night) + (0.5 * low) + (wet ? 0.45 : 0) - 0.1, 0, 1);
 
     /// <summary>
+    /// Which way of letting the weapon down the player with this number has, out of three: never the same as the next one's, so that two who stand side by side are not twins, and not always the same with the same weapon.
+    /// </summary>
+    public static int RestsAs(int number) => (number + (number / 3)) % 3;
+
+    /// <summary>
+    /// Which foot carries one who has stood for a while, from -1 for the left to 1 for the right: some seconds on the one, then slowly over to the other, and each at a time of his own.
+    /// </summary>
+    /// <param name="seconds">How long one has stood.</param>
+    /// <param name="chance">What tells one from another, 0 to 1.</param>
+    public static double Weight(double seconds, double chance)
+    {
+        const double over = 1.8;
+        var each = 7 + (4 * chance);
+        var t = seconds - 1.5 - (each * chance / 2);
+        if (t <= 0)
+        {
+            return 0;
+        }
+
+        var turn = (int)(t / each);
+        double Side(int which) => which < 0 ? 0 : (which + (chance < 0.5 ? 0 : 1)) % 2 == 0 ? 1 : -1;
+        var part = Smooth(Math.Min((t - (turn * each)) / over, 1));
+        return Side(turn - 1) + ((Side(turn) - Side(turn - 1)) * part);
+    }
+
+    /// <summary>
     /// Where the head turns when one has stood for long, to the left and up in degrees: from one side to the other, with a rest at each, and not at all in the first seconds.
     /// </summary>
     /// <param name="seconds">How long one has stood.</param>

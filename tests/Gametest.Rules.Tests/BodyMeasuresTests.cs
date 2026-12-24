@@ -33,6 +33,8 @@ public class BodyMeasuresTests
         Assert.Null(today.Turned);
         Assert.Null(today.Aims);
         Assert.Empty(today.Spread);
+        Assert.Empty(today.Rests);
+        Assert.False(today.LeftThumbAhead > 0);
     }
 
     [Fact]
@@ -99,6 +101,66 @@ public class BodyMeasuresTests
 
         Assert.True(body["aims"]!.AsObject().Remove(left));
         Assert.Contains($"aims.{left}", Assert.Throws<InvalidDataException>(() => BodyMeasures.Read(body.ToJsonString())).Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("woman")]
+    [InlineData("man")]
+    public void AWeaponThatIsLetDownStaysAgainstTheBody(string who)
+    {
+        var measures = Of(who);
+
+        Assert.Equal(3, measures.Rests.Count);
+        Assert.All(measures.Rests, rest =>
+        {
+            // In the hollow of the shoulder, or between the upper arm and the ribs: nowhere else does anything carry it.
+            Assert.True(Vector3.Distance(rest.Butt, measures.Aims!.Butt) < 0.07f || rest.Butt is { X: > -0.25f and < -0.19f, Y: > 1.15f and < 1.3f, Z: > -0.05f and < 0.05f }, $"the butt is at {rest.Butt}");
+            Assert.InRange(rest.Weapon.Y, -75, -10);
+            Assert.InRange(rest.Arm, 0.6f, 0.93f);
+        });
+        // No two of them look the same: twelve degrees at least between where the weapons point.
+        Assert.All(measures.Rests.SelectMany((one, i) => measures.Rests.Skip(i + 1), (one, other) => (one, other)), p => Assert.True(Apart(p.one.Weapon, p.other.Weapon) > 12));
+
+        static double Apart(Vector3 one, Vector3 other)
+        {
+            static Vector3 Way(Vector3 w)
+            {
+                var (left, up) = (w.X * MathF.PI / 180, w.Y * MathF.PI / 180);
+                return new Vector3(MathF.Sin(left) * MathF.Cos(up), MathF.Sin(up), MathF.Cos(left) * MathF.Cos(up));
+            }
+
+            return Math.Acos(Math.Clamp(Vector3.Dot(Way(one), Way(other)), -1, 1)) * 180 / Math.PI;
+        }
+    }
+
+    [Theory]
+    [InlineData("butt")]
+    [InlineData("weapon")]
+    [InlineData("lean")]
+    [InlineData("turn")]
+    [InlineData("arm")]
+    [InlineData("forward")]
+    [InlineData("up")]
+    [InlineData("left")]
+    [InlineData("right")]
+    public void AWayToLetTheWeaponDownThatSaysTooLittleIsRefused(string left)
+    {
+        var body = System.Text.Json.Nodes.JsonNode.Parse(ClientProject.RepoFile("client", "people", "man.json"))!.AsObject();
+
+        Assert.True(body["rests"]!.AsArray()[1]!.AsObject().Remove(left));
+        Assert.Contains($"rests.{left}", Assert.Throws<InvalidDataException>(() => BodyMeasures.Read(body.ToJsonString())).Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("aside")]
+    [InlineData("up")]
+    [InlineData("forward")]
+    public void AChestThatSaysTooLittleIsRefused(string left)
+    {
+        var body = System.Text.Json.Nodes.JsonNode.Parse(ClientProject.RepoFile("client", "people", "man.json"))!.AsObject();
+
+        Assert.True(body["chest"]!.AsObject().Remove(left));
+        Assert.Contains("chest", Assert.Throws<InvalidDataException>(() => BodyMeasures.Read(body.ToJsonString())).Message, StringComparison.Ordinal);
     }
 
     [Fact]

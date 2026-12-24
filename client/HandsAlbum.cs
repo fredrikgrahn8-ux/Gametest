@@ -101,13 +101,17 @@ internal static class HandsAlbum
         async Task All(string what)
         {
             PrintFingers(what, view.Hands.Hold!);
-            foreach (var pose in Enum.GetValues<HoldPose>())
+            foreach (var (pose, way) in Enum.GetValues<HoldPose>().SelectMany(p => Enumerable.Range(0, p == HoldPose.AtRest ? view.Hands.Hold!.Ways : 1).Select(w => (p, w))))
             {
+                view.Hands.Way = way;
                 view.Hold(pose, atOnce: true);
                 await Wait(view, FramesToStand);
-                Print(what, pose, view.Hands.Held);
-                PrintElbows(what, pose, view.Hands.Held, view.Hands.Hold!.Arms[(int)pose]);
+                var named = way > 0 ? string.Create(CultureInfo.InvariantCulture, $"{what}, let down in another way {way}") : what;
+                Print(named, pose, view.Hands.Held);
+                PrintElbows(named, pose, view.Hands.Held, view.Hands.Hold!.Arms[(int)pose]);
             }
+
+            view.Hands.Way = 0;
         }
 
         foreach (var example in CarbineLibrary.Examples)
