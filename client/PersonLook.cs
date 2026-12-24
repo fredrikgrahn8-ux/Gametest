@@ -45,6 +45,14 @@ internal static class PersonLook
         (part.CustomAabb, part.VisibilityRangeBegin, part.VisibilityRangeEnd) = (Room, (float)from, (float)to);
     }
 
+    /// <summary>Whether something is worn at each of the three distances: the undersuit, or what is over it.</summary>
+    public static bool IsClad(Node body)
+    {
+        var cloth = body.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>()
+            .Where(p => p.Visible && p.Mesh is not null && p.Name.ToString().TrimEnd('1') is not ("Head" or "Hands" or "Hair" or "Eyes")).Select(p => p.VisibilityRangeBegin).ToHashSet();
+        return Enumerable.Range(0, 3).All(level => cloth.Contains((float)PersonLevels.Of(level).From));
+    }
+
     private static ShaderMaterial Of(string kind, Figure who)
     {
         var part = kind is "Head" or "Hands" ? "skin" : kind.ToLowerInvariant();
