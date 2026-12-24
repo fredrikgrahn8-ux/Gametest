@@ -179,7 +179,16 @@ public partial class OutpostPage : VBoxContainer
             ground = new PlaceGround(viewport, work.Land.Patches, work.Land, maps, chance);
             ground.Shade(0, 0, []);
             growth = new PlaceGrowth(viewport, work.Tufts, Nothing(), maps);
-            town = new OutpostTown(viewport, work.Town, field);
+            var steps = System.Diagnostics.Stopwatch.StartNew();
+            town = new OutpostTown(viewport, work.Town, field, isGradual: true);
+            var (first, longest, count, from) = (steps.Elapsed.TotalMilliseconds, 0.0, 1, steps.Elapsed.TotalMilliseconds);
+            for (var isLeft = true; isLeft; count++, from = steps.Elapsed.TotalMilliseconds)
+            {
+                isLeft = town.AddNext();
+                longest = Math.Max(longest, steps.Elapsed.TotalMilliseconds - from);
+            }
+
+            GD.Print(string.Create(CultureInfo.InvariantCulture, $"bench: the outpost was handed over in {count} steps and {from:F0} ms: the first {first:F1} ms, the longest of the others {longest:F1} ms"));
             town.Set(light.Setting);
             Tell();
             figure = new PlaceFigure(viewport, ground, OutpostVisit.OnWayIn);

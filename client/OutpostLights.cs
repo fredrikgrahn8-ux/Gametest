@@ -9,7 +9,9 @@ namespace Gametest.Client;
 /// </summary>
 internal sealed class OutpostLights : IDisposable
 {
-    private const string GlowShader = "res://materials/outpost_glow.gdshader";
+    /// <summary>What draws the lamps' shine.</summary>
+    internal const string GlowShader = "res://materials/outpost_glow.gdshader";
+
     private const string Lit = "lit";
 
     // From so far off a lamp's light on the ground is no longer worked out: only its shine is left.
@@ -31,8 +33,6 @@ internal sealed class OutpostLights : IDisposable
     // In the shine's form, beside the lamps' own sorts: the light that lies over all of the yard, and a cone in mist.
     private const byte DomeSort = 4;
     private const byte ConeSort = 5;
-
-    private static readonly Vector2[] Corners = [new(-1, -1), new(1, -1), new(1, 1), new(-1, 1)];
 
     private readonly List<(Light3D Light, OutpostLamp Lamp)> lights = [];
     private readonly ArrayMesh glowForm;
@@ -131,7 +131,7 @@ internal sealed class OutpostLights : IDisposable
     /// <summary>A square for each lamp, all in one form.</summary>
     private static ArrayMesh Glows(IReadOnlyList<OutpostLamp> lamps)
     {
-        var (points, ways, corners, sizes, colours, indices) = (new List<Vector3>(), new List<Vector3>(), new List<Vector2>(), new List<Vector2>(), new List<Color>(), new List<int>());
+        var form = new OutpostQuads();
         foreach (var lamp in lamps)
         {
             var size = lamp.Sort switch
@@ -143,30 +143,15 @@ internal sealed class OutpostLights : IDisposable
             var turn = MathF.Atan2(lamp.Half.Z, lamp.Half.X);
             turn = turn < 0 ? turn + MathF.PI : turn;
             var strip = new Color(lamp.Number / 255f, (byte)lamp.Sort / 255f, turn / MathF.PI, lamp.Half.Length() / 2);
-            Square(at, size, strip, way);
+            form.Add(at, way, size, strip);
             if (lamp.Sort is OutpostLampSort.Hanging or OutpostLampSort.Flood)
             {
-                Square(at, lamp.Sort == OutpostLampSort.Flood ? new Vector2(16, 5) : new Vector2(3.4f, 2.6f), new Color(lamp.Number / 255f, ConeSort / 255f, 0, 0), way);
+                form.Add(at, way, lamp.Sort == OutpostLampSort.Flood ? new Vector2(16, 5) : new Vector2(3.4f, 2.6f), new Color(lamp.Number / 255f, ConeSort / 255f, 0, 0));
             }
         }
 
         // And one more, large and faint, for the light that lies in the air over the yard.
-        Square(new Vector3(-2, 4, -3), new Vector2(34, 0), Color.Color8(0, DomeSort, 0, 0));
-        return OutpostTown.FormOf(points, ways, corners, sizes, colours, indices);
-
-        void Square(Vector3 at, Vector2 size, Color told, Vector3? way = null)
-        {
-            var first = points.Count;
-            foreach (var corner in Corners)
-            {
-                points.Add(at);
-                ways.Add(way ?? Vector3.Up);
-                corners.Add(corner);
-                sizes.Add(size);
-                colours.Add(told);
-            }
-
-            indices.AddRange([first, first + 1, first + 2, first, first + 2, first + 3]);
-        }
+        form.Add(new Vector3(-2, 4, -3), Vector3.Up, new Vector2(34, 0), Color.Color8(0, DomeSort, 0, 0));
+        return form.Build();
     }
 }

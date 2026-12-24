@@ -39,7 +39,7 @@ internal sealed class OutpostVisit(PlaceFigure figure, PlaceCamera camera, Place
     [
         new("at-the-gate", new(63, -25.6f), new(54, -24), 97, 9, 4.6f),
         new("in-the-yard", new(17, -11), new(0, 6), 131, 9, 4.6f),
-        new("at-the-board", new(30, -15.2f), new(30.4f, -13), 194, 6, 4.2f),
+        new("at-the-board", new(30, -15), new(32, -15), 262, 12, 4.2f),
         new("at-the-counter", new(-5, 14.4f), new(-5, 17), 160, -3, 3.4f),
         new("at-the-lockers", new(-15.4f, -20.3f), new(-18, -20.3f), 76, 0, 3.9f),
         new("coming-home", new(210, -98), new(0, 0), 107, 6, 4.6f),
