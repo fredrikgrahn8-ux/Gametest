@@ -280,13 +280,28 @@ public class VerdictTests
     }
 
     [Fact]
-    public void FewerDealsBookedThanARunInTownWantsIsRed()
+    public void FewerDealsOfAnyKindThanARunInTownWantsIsRed()
     {
-        var floors = new Floors(1, 1) { DealsAtLeast = 2 };
+        var floors = new Floors(1, 1) { DealsAtLeast = Floors.InTown(2) };
+        LedgerCounts With(int sales, int deposits, int withdrawals) => Holding with
+        {
+            DealsBooked = sales + deposits + withdrawals,
+            DealsOfKind = new Dictionary<string, int> { ["sell-"] = sales, ["deposit-"] = deposits, ["withdraw-"] = withdrawals },
+        };
 
-        Assert.True(Verdict.IsGreen(Zero, Good, floors, Holding with { DealsBooked = 2 }));
-        Assert.EndsWith("deals booked 1, fewer than 2", Verdict.Lines(Zero, Good, floors, Holding with { DealsBooked = 1 })[^1], StringComparison.Ordinal);
-        Assert.False(Verdict.IsGreen(Zero, Good, floors, Holding with { DealsBooked = 1 }));
+        Assert.True(Verdict.IsGreen(Zero, Good, floors, With(2, 2, 2)));
+        Assert.EndsWith("deals sell booked 0, fewer than 2", Verdict.Lines(Zero, Good, floors, With(0, 6, 6))[^1], StringComparison.Ordinal);
+        Assert.EndsWith("deals deposit booked 1, fewer than 2", Verdict.Lines(Zero, Good, floors, With(5, 1, 6))[^1], StringComparison.Ordinal);
+        Assert.EndsWith("deals withdraw booked 1, fewer than 2", Verdict.Lines(Zero, Good, floors, With(5, 6, 1))[^1], StringComparison.Ordinal);
+        Assert.False(Verdict.IsGreen(Zero, Good, floors, Holding));
+    }
+
+    // The bots ask for no deal that the ledger should refuse, so one refused is a fault, in every form.
+    [Fact]
+    public void ARefusedDealIsRed()
+    {
+        Assert.False(Verdict.IsGreen(Zero, Good, null, Holding with { DealsRefused = 1 }));
+        Assert.EndsWith("deals refused 1", Verdict.Lines(Zero, Good, null, Holding with { DealsRefused = 1 })[^1], StringComparison.Ordinal);
     }
 
     [Fact]

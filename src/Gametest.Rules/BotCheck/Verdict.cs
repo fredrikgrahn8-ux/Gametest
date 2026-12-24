@@ -10,8 +10,19 @@ namespace Gametest.Rules.BotCheck;
 /// </summary>
 public sealed record Floors(int HandOversAtLeast, int CellMovesAtLeast, int LedgerTransfersAtLeast = 0, int? SecondsLostAtMost = null)
 {
-    /// <summary>The fewest deals booked at the outpost; not in the file, but the bot check's <c>--deals-at-least</c>, for a run in a town.</summary>
-    public int DealsAtLeast { get; init; }
+    /// <summary>No floor for any deal; one and the same, so that two floors without any are equal.</summary>
+    public static IReadOnlyDictionary<string, int> NoDeals { get; } = new Dictionary<string, int>();
+
+    /// <summary>
+    /// The fewest deals booked of each kind that a run in a town must have, by the start of their keys
+    /// (<see cref="LedgerCounts.DealPrefixes"/>); not in the file, but the bot check's <c>--deals-of-each-at-least</c>.
+    /// </summary>
+    public IReadOnlyDictionary<string, int> DealsAtLeast { get; init; } = NoDeals;
+
+    /// <summary>The kinds the bots in a town deal in, a sale, a cell handed in and a cell taken out, each with the same floor.</summary>
+    /// <param name="each">The fewest of each.</param>
+    public static IReadOnlyDictionary<string, int> InTown(int each) =>
+        new Dictionary<string, int>(StringComparer.Ordinal) { ["sell-"] = each, ["deposit-"] = each, ["withdraw-"] = each };
 }
 
 /// <summary>
@@ -256,9 +267,19 @@ public static class Verdict
             reasons.Add(Invariant($"ledger transfers {ledger.Sum.Transfers}, under the floor ledgerTransfersAtLeast {floors.LedgerTransfersAtLeast}"));
         }
 
-        if (floors is not null && ledger.DealsBooked < floors.DealsAtLeast)
+        foreach (var (kind, least) in floors?.DealsAtLeast ?? Floors.NoDeals)
         {
-            reasons.Add(Invariant($"deals booked {ledger.DealsBooked}, fewer than {floors.DealsAtLeast}"));
+            var booked = ledger.DealsOfKind.GetValueOrDefault(kind);
+            if (booked < least)
+            {
+                reasons.Add(Invariant($"deals {kind.TrimEnd('-')} booked {booked}, fewer than {least}"));
+            }
+        }
+
+        // The bots ask for nothing that the ledger should refuse, but the same booking twice, and that is a Duplicate.
+        if (ledger.DealsRefused != 0)
+        {
+            reasons.Add(Invariant($"deals refused {ledger.DealsRefused}"));
         }
 
         // The bot check sends every booking twice on purpose, so no refused duplicate means the key was never exercised.
