@@ -922,6 +922,8 @@ public sealed partial class Cell
             return null;
         }
 
+        siloOreAt = Turn;
+        lostBefore |= outcome == BookOutcome.Duplicate;
         if (outcome is BookOutcome.Booked or BookOutcome.Duplicate)
         {
             OreLostBooked += ore;
@@ -976,6 +978,7 @@ public sealed partial class Cell
         }
 
         var ore = take.Ore;
+        siloOreAt = Turn;
         if (members.TryGetValue(take.PlayerId, out var member))
         {
             member.HoldingsAt = Turn;
