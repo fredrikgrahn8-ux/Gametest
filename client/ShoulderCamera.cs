@@ -33,9 +33,6 @@ internal sealed class ShoulderCamera
     /// <summary>Whether the camera over the shoulder is what is chosen.</summary>
     public bool IsOn => key.Choice.IsOn;
 
-    /// <summary>Whether it is over the left shoulder, so that the player's own figure stands in the picture's right half.</summary>
-    public bool HasFigureAtTheRight => key.Choice is { IsOn: true, IsLeft: true };
-
     private double Over => key.Choice.IsOn ? 1 : 0;
 
     private double Side => key.Choice.IsLeft ? -1 : 1;

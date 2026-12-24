@@ -44,7 +44,7 @@ public class GuiTableTests
         Assert.Fail($"Line {first + 1} of shown.txt is\n{then.ElementAtOrDefault(first)}\nand the screen says\n{now.ElementAtOrDefault(first)}\nAll of it is in {path}");
     }
 
-    private static IEnumerable<(string Name, GuiState State)> Cases()
+    internal static IEnumerable<(string Name, GuiState State)> Cases()
     {
         foreach (var (scene, i) in GuiStates.All.Select((s, i) => (s, i)))
         {

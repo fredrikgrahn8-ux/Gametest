@@ -194,6 +194,12 @@ public static partial class GuiNow
             return [];
         }
 
+        // Beside the way home the lock's steps would say something else than the card, unless a comrade is at them.
+        if (!screen.More && !silo.Working && state.Goal is not null && IsLifted(silo) && !IsComrades(silo))
+        {
+            return [];
+        }
+
         // One lesson at a time, and in the window with the keys. At the lift there is no longer anything to do at once,
         // and the card says that it takes both.
         var why = GuiWords.StepsWhy(silo.Job);

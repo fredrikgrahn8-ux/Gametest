@@ -144,13 +144,30 @@ public class GuiTownTests
         Assert.Null(Goal(town with { HasOutpost = false }));
     }
 
+    // A review, 24 December 2026: the way to the silo went out for good during the walk, since it was counted as learned each
+    // time that the bag, another window or a card had taken its place.
     [Fact]
-    public void TheWayIsSaidUntilItIsKnownAndThenWithAlt()
+    public void TheWayIsSaidForAsLongAsItIsTheGoalHoweverOftenItHasGone()
     {
         var state = GuiMatch.StateOf(new ClientSees { WorldAtMs = null, E = EHeld.No, PlayerId = Me, HasOutpost = true, XCm = Outpost.XCm, ZCm = Outpost.ZCm, Outpost = Told });
-        var known = GuiNow.LearnedOf(state);
-        Assert.DoesNotContain(GuiNow.Of(state, known, false), i => i.Kind == GuiKind.Steps);
-        Assert.Contains(GuiNow.Of(state, known, true), i => i.Kind == GuiKind.Steps);
+        state = state with { Goal = new(GoalIs.Fetch, GuiSide.Ahead, 1_200) };
+        var (showings, learned, now) = (Showings.None, Learned.Nothing, 0L);
+        for (var i = 0; i < 5; i++)
+        {
+            foreach (var bagOpen in new[] { false, true })
+            {
+                (showings, learned) = showings.Next(GuiNow.Of(state with { BagOpen = bagOpen }, learned, false), now += 5_000, learned);
+            }
+        }
+
+        // Nor does what an earlier evening has counted take it away.
+        foreach (var known in new[] { learned, GuiNow.LearnedOf(state), Learned.Read("9 Fetch the ore at the silo\n") })
+        {
+            var goal = Assert.Single(GuiNow.Of(state, known, false), i => i.Kind == GuiKind.Steps);
+            Assert.Equal(("Fetch the ore at the silo", "ahead of you, 1200 m", string.Empty), (goal.Title, goal.Facts[0], goal.Learns));
+        }
+
+        Assert.Equal(0, learned.Times("Fetch the ore at the silo"));
     }
 
     [Fact]

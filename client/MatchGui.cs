@@ -25,9 +25,11 @@ public partial class Match
     private const float TargetAir = 0.12f;
     private const float TargetWidth = 0.75f;
     private const float LeastTargetPixels = 24f;
+    private const float ChestMetres = 1.2f;
 
     private readonly EKey eKey = new();
     private readonly NumberKeys numberKeys = new();
+    private readonly FigureSide figureSide = new();
     private readonly GameSays says = new();
     private readonly LineAhead lineAhead = new();
     private Control oldLines = null!;
@@ -98,7 +100,7 @@ public partial class Match
             sees = SeesNow(now);
             screenState = GuiMatch.StateOf(sees);
             var more = hasControls && Input.IsActionPressed("words");
-            screen.Show(oldScreen ? GuiMatch.WithoutOldLines(screenState) : screenState, more, TargetAt(), shoulder.HasFigureAtTheRight, (long)now);
+            screen.Show(oldScreen ? GuiMatch.WithoutOldLines(screenState) : screenState, more, TargetAt(), figureSide.Look(FigureAt()), (long)now);
             ShowNames();
         }
         else if (!oldScreen && screenState.Target is not null)
@@ -409,6 +411,25 @@ public partial class Match
     }
 
     private bool OnScreen(int playerId) => others.TryGetValue(playerId, out var other) && !camera.IsPositionBehind(other.Node.GlobalPosition);
+
+    // Where the player's own figure is in the picture, in shares of the window's height to the right of its middle; null where
+    // the camera does not see that far. It is asked of the picture, whatever moved the camera: the shoulder, or a wall.
+    private double? FigureAt()
+    {
+        if (own is null)
+        {
+            return null;
+        }
+
+        var chest = own.GlobalPosition + new Vector3(0, ChestMetres, 0);
+        if (camera.IsPositionBehind(chest))
+        {
+            return null;
+        }
+
+        var window = GetViewport().GetVisibleRect().Size;
+        return (camera.UnprojectPosition(chest).X - (window.X / 2)) / window.Y;
+    }
 
     // The box round the marked player as the camera sees them, kept inside the window.
     private Rect2 TargetAt()

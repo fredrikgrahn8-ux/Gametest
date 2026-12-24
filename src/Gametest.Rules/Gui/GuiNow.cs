@@ -233,6 +233,7 @@ public static partial class GuiNow
             // The place in reach has the key before all else, as it always had.
             { Town: { } town } when OfTown(state, town) is { } card => card,
             { Coming: { Swaps: true } swap } => OfMove(swap),
+            // Not told apart from a press of one's own: a hold that the server carries on from the lift into the repair. No world has both an outpost and a lock that breaks today.
             { Silo: { Working: true } silo } => OfSilo(state, silo),
             { Coming: { } move } => OfMove(move),
             { Comrade: { } wants, Silo: { Finished: false } silo } when IsComrades(silo) => OfGiving(wants),
@@ -442,6 +443,7 @@ public static partial class GuiNow
     }
 
     // An item before it is known whether its reader is new. The whole one, in more words, is for one who is. What is said
-    // always is never learned, and does not wait for a countdown to be over.
+    // always is never learned, and does not wait for a countdown to be over. The item is what is left once the words are
+    // known: where they tell the state or the way, it tells it too, as a fact.
     private sealed record Draft(GuiItem Item, GuiItem? Whole = null, bool Always = false);
 }

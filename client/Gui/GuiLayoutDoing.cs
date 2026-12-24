@@ -51,12 +51,12 @@ internal sealed partial class GuiLayout
     }
 
     // It always begins in the same place, so that the key is found there, with Alt held too. Only a title that is too long can
-    // move it. Where a narrow window has the figure under that place, it stands on the figure's other side, and the word
-    // before the key is never outside.
+    // move it. With the camera over the left shoulder it stands on the figure's other side: the figure has no room beside it
+    // at the right when a wall presses the camera close. The word before the key is never outside.
     private float DoingBegins(GuiItem item, float atMost)
     {
         var before = item.Key.Length > 0 && keySays.Length > 0 ? Width(keySays, GuiText.Name) + sizes.PartGap : 0;
-        var x = Math.Max(sizes.EdgeX + before, figureIsRight && !sizes.CardClearsTheRight ? 0 : Math.Min(sizes.CardLeft, atMost));
+        var x = Math.Max(sizes.EdgeX + before, Math.Min(figureIsRight ? sizes.CardLeftOfFigure : sizes.CardLeft, atMost));
         cardBegins = x - before;
         return x;
     }
