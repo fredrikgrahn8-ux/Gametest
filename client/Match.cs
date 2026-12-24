@@ -1774,7 +1774,8 @@ public partial class Match : Node3D
                 shownNow = true;
             }
 
-            entry.Node.ShowDoing(DoingText.Of(other));
+            // In the highland's look the people are drawn doing it, and nothing has to be said over them.
+            entry.Node.ShowDoing(land?.IsShown ?? false ? "" : DoingText.Of(other));
             if (shownNow || moved.Contains(other.PlayerId))
             {
                 entry.Interpolator.Add(now, other.State);
