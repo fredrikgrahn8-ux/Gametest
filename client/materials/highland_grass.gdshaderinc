@@ -71,7 +71,7 @@ void vertex() {
 	// ground's own colour, all of it, and nothing is seen to sparkle.
 	float seen = clamp(1.5 * half_blade * wide / (pixel * away) - 0.35, 0.0, 1.0);
 	close_by = seen * (1.0 - ramp(0.25 * gone_metres, 0.75 * gone_metres, away));
-	tone = COLOR.rgb * mix(INSTANCE_CUSTOM.z, 1.0, close_by) * mix(1.0, mix(0.5, 1.35, up_blade), close_by) * (1.0 + 0.25 * bend * up_blade * close_by);
+	tone = mix(grown_here(COLOR.rgb), COLOR.rgb, INSTANCE_CUSTOM.w) * mix(INSTANCE_CUSTOM.z, 1.0, close_by) * mix(1.0, mix(0.5, 1.35, up_blade), close_by) * (1.0 + 0.25 * bend * up_blade * close_by);
 }
 
 void light() {

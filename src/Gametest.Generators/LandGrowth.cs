@@ -21,6 +21,7 @@ public sealed class LandGrowth
     private const double BackStep = 8;
     private const double SlabStep = 1.35;
     private const double SmallStep = 1.7;
+    private const double CombStep = 1.15;
 
     // Nothing lies this near the silo's middle, nor in the wheel tracks.
     private const double SiloMetres = 4.6;
@@ -81,7 +82,7 @@ public sealed class LandGrowth
                 (float)(wide * ((stands.RiseX * cos) - (stands.RiseZ * sin))), (float)high, (float)(wide * ((stands.RiseX * sin) + (stands.RiseZ * cos))), stands.Height - 0.01f,
                 (float)(-wide * sin), 0, (float)(wide * cos), (float)z,
                 (float)((0.098 + (0.014 * ripe)) * bright), (float)((0.108 - (0.036 * ripe)) * bright), (float)((0.094 - (0.042 * ripe)) * bright), 1,
-                (float)order, 0.35f, 0.8f, 0,
+                (float)order, 0.35f, 0.8f, 1,
             ]));
         }
 
@@ -94,11 +95,52 @@ public sealed class LandGrowth
     /// <returns>Of each form those that are there, with sixteen numbers each as in <see cref="HighlandRockGroup"/>: the last four its number of chance, its order in which it is taken away with the distance, how wet its bed is, and its size.</returns>
     public IReadOnlyList<(int Sort, int Form, float[] Numbers)> Fungi(int east, int north) => scars is null ? [] : new FungusCell(this, scars, east, north).Grown();
 
+    /// <summary>The wind combs of a cell of <see cref="StoneCellMetres"/>, in their rows across the wind: of each of <see cref="LandFungus.FormsEach"/> forms those that are there, with numbers as in <see cref="Fungi"/>.</summary>
+    /// <param name="east">The cell's number.</param>
+    /// <param name="north">The cell's number.</param>
+    public IReadOnlyList<(int Form, float[] Numbers)> Combs(int east, int north)
+    {
+        var number = Number(east, north, 6);
+        var all = new List<float>[LandFungus.FormsEach];
+        var side = (int)(StoneCellMetres / CombStep);
+        for (var n = 0; n < side * side; n++)
+        {
+            double Chance(int row) => HighlandStone.Chance((n * 8) + row, number);
+            var (x, z) = ((east * StoneCellMetres) + (((n % side) + Chance(0)) * StoneCellMetres / side), (north * StoneCellMetres) + (((n / side) + Chance(1)) * StoneCellMetres / side));
+            var row = LandCombs.At(chance, x, z).Row;
+            if (row < 0.4 || Chance(2) > 0.95 * row || !IsFree(x, z, 0.2) || cover.At(x, z).Granite > 0.4)
+            {
+                continue;
+            }
+
+            var size = 0.27 + (0.12 * Chance(4));
+            // Across the wind, all of them, as near as makes no difference.
+            var turn = Math.Atan2(LandCombs.Wind.X, LandCombs.Wind.Z) + (0.3 * (Chance(5) - 0.5));
+            Stand(all[(int)(Chance(6) * LandFungus.FormsEach) % LandFungus.FormsEach] ??= [], x, z, size, turn, ((float)Chance(6), (float)Chance(7), (float)row));
+        }
+
+        return [.. all.Select((numbers, form) => (form, numbers)).Where(g => g.numbers is not null).Select(g => (g.form, g.numbers.ToArray()))];
+    }
+
+    /// <summary>Puts one down, upright but along the ground's slope at its foot, turned so far from east towards south.</summary>
+    private void Stand(List<float> others, double x, double z, double size, double turn, (float Own, float Order, float Bed) says)
+    {
+        var (height, riseX, riseZ) = ground.Drawn(x, z);
+        var (sin, cos) = Math.SinCos(turn);
+        others.AddRange(
+        [
+            (float)(size * cos), 0, (float)(size * sin), (float)x,
+            (float)(size * ((riseX * cos) - (riseZ * sin))), (float)size, (float)(size * ((riseX * sin) + (riseZ * cos))), height,
+            (float)(-size * sin), 0, (float)(size * cos), (float)z,
+            says.Own, says.Order, says.Bed, (float)size,
+        ]);
+    }
+
     /// <summary>How surely the stiff stems grow at a place.</summary>
     private double WiresAt(double x, double z)
     {
         var (large, small) = (chance.At(x / 330, z / 330, 1), chance.At(x / 27, z / 27));
-        return HighlandGround.Smooth(0.53, 0.66, large.X + (0.35 * (small.Y - 0.5)));
+        return HighlandGround.Smooth(0.57, 0.69, large.X + (0.35 * (small.Y - 0.5)));
     }
 
     /// <summary>The gravel of a cell at one's feet.</summary>
@@ -198,22 +240,13 @@ public sealed class LandGrowth
                 return;
             }
 
-            var (height, riseX, riseZ) = land.ground.Drawn(x, z);
-            var (sin, cos) = Math.SinCos(6.28 * own);
             var form = (int)(own * 7) % LandFungus.FormsEach;
             if (!groups.TryGetValue((sort, form), out var others))
             {
                 groups[(sort, form)] = others = [];
             }
 
-            // Upright, but along the ground's slope at its foot.
-            others.AddRange(
-            [
-                (float)(size * cos), 0, (float)(size * sin), (float)x,
-                (float)(size * ((riseX * cos) - (riseZ * sin))), (float)size, (float)(size * ((riseX * sin) + (riseZ * cos))), height,
-                (float)(-size * sin), 0, (float)(size * cos), (float)z,
-                (float)own, (float)order, (float)bed, (float)size,
-            ]);
+            land.Stand(others, x, z, size, 6.28 * own, ((float)own, (float)order, (float)bed));
         }
     }
 

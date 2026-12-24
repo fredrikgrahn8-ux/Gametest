@@ -18,6 +18,11 @@ uniform float misty_afar = 0.0;
 uniform vec3 mist_colour = vec3(0.5);
 uniform vec2 gusts_gone = vec2(0.0);
 uniform float windy = 1.0;
+// The haze: its colour as the light sees it and how thick it is, how it glows towards a low sun, the way there, and how much of the sky is closed.
+uniform vec4 haze = vec4(0.5, 0.5, 0.5, 0.0002);
+uniform vec3 haze_glows = vec3(0.0);
+uniform vec3 to_sun = vec3(0.0, 1.0, 0.0);
+uniform float closed_sky = 0.0;
 #else
 const float SUNLIT_METRES = 320.0;
 const vec2 stead = vec2(0.0);
@@ -46,17 +51,35 @@ vec2 land_at(vec2 place) {
 #endif
 }
 
+// The way that the wind goes, over the land.
+const vec2 WIND = vec2(0.92, 0.39);
+
+// The colour of what grows with leaves here. The star is redder than the Sun, and a leaf throws away the little blue and green that it gets: what lives is a dusky blue-green, near to slate,
+// and what has withered is bleached to straw and bone. As bright as it was, for the pictures and the forms have an Earth moor's.
+vec3 grown_here(vec3 leaf) {
+	float lit = dot(leaf, vec3(0.35, 0.5, 0.15));
+	return lit * mix(vec3(1.12, 0.98, 0.67), vec3(0.68, 1.06, 0.99), smoothstep(0.82, 0.92, leaf.g / max(leaf.r, 1e-4)));
+}
+
 #ifdef LAND
+// Where the wind combs stand in their rows, and the bare stretch behind each: LandCombs has the same.
+vec2 combs_here(vec2 place) {
+	float region = smoothstep(0.47, 0.56, textureLod(chance, place / 470.0 + 0.37, 1.0).z);
+	if (region <= 0.0) {
+		return vec2(0.0);
+	}
+	float phase = fract(dot(place, WIND) / 13.0 + 2.4 * textureLod(chance, place / 97.0, 1.0).x);
+	return region * vec2(smoothstep(0.0, 0.04, phase) - smoothstep(0.17, 0.24, phase), smoothstep(0.17, 0.26, phase) * (1.0 - smoothstep(0.35, 0.62, phase)));
+}
+
 // What the lichen is like in this part of the land: wine-red, pale blue-green, or the grey of slate with some violet in it. Dull as stone, all three, and of no moor on Earth.
 vec3 lichen_here(vec2 place, float own) {
 	float part = textureLod(chance, place / 420.0 + 0.23, 1.0).w + 0.22 * (own - 0.5);
-	vec3 one = mix(vec3(0.112, 0.06, 0.053), vec3(0.145, 0.163, 0.148), smoothstep(0.43, 0.49, part));
+	vec3 one = mix(vec3(0.112, 0.06, 0.053), vec3(0.1, 0.122, 0.112), smoothstep(0.43, 0.49, part));
 	return mix(one, vec3(0.118, 0.103, 0.122), smoothstep(0.58, 0.63, part));
 }
 #endif
 
-// The way that the wind goes, over the land.
-const vec2 WIND = vec2(0.92, 0.39);
 
 // From 0 at one value to 1 at the other.
 float ramp(float from, float to, float x) {

@@ -24,6 +24,8 @@ public static class LandFungus
     private static readonly (double R, double G, double B) Bone = (0.27, 0.225, 0.175);
     private static readonly (double R, double G, double B) Slate = (0.095, 0.12, 0.115);
     private static readonly (double R, double G, double B) Rust = (0.17, 0.09, 0.055);
+    private static readonly (double R, double G, double B) Soot = (0.04, 0.02, 0.028);
+    private static readonly (double R, double G, double B) Sulphur = (0.3, 0.215, 0.1);
 
     /// <summary>One of the forms.</summary>
     /// <param name="sort">Which sort.</param>
@@ -35,6 +37,63 @@ public static class LandFungus
         1 => Fingers(form, isFar ? 3 : 6),
         _ => Crust(form, isFar ? 9 : 20),
     };
+
+    /// <summary>
+    /// A wind comb (<see cref="LandCombs"/>): stiff ribs in a fan across the wind, which goes along z, bellied out by it as a sail is; threads from rib to rib that the fog's drops hang in; and a brim that is
+    /// paler, where it grows. From some way off it is one dark leaf with a pale brim.
+    /// </summary>
+    /// <param name="form">Which of its forms.</param>
+    /// <param name="isFar">Whether it is for some way off.</param>
+    public static LandFungusForm Comb(int form, bool isFar = false)
+    {
+        var maker = new Maker();
+        const double spread = 1.38;
+        const double foot = 0.09;
+        double Chance(int row) => HighlandStone.Chance(row, 270 + form);
+        double Tall(double turn) => (0.86 + (0.09 * Math.Sin((3 * turn) + (6 * Chance(1))))) * Math.Pow(Math.Cos(0.7 * turn), 0.5);
+        Vec At(double turn, double share)
+        {
+            var out_ = foot + ((Tall(turn) - foot) * share);
+            return new Vec(0.92 * out_ * Math.Sin(turn), (out_ * Math.Cos(turn)) - (0.05 * share), 0.3 * share * share * Math.Cos(turn));
+        }
+
+        if (isFar)
+        {
+            for (var i = 0; i < 5; i++)
+            {
+                var (a, b) = (spread * ((2 * i / 5.0) - 1), spread * ((2 * (i + 1) / 5.0) - 1));
+                maker.Leaf(At(a, 0), At(b, 0), At(a, 0.8), At(b, 0.8), Soot, Wine, 0.8);
+                maker.Leaf(At(a, 0.8), At(b, 0.8), At(a, 1), At(b, 1), Rust, Sulphur, 1);
+            }
+
+            return maker.Done();
+        }
+
+        var ribs = 15 + (2 * form);
+        for (var i = 0; i < ribs; i++)
+        {
+            var turn = spread * ((2.0 * i / (ribs - 1)) - 1);
+            const int joints = 4;
+            for (var k = 0; k < joints; k++)
+            {
+                var (low, high) = (k / (double)joints, (k + 1) / (double)joints);
+                var (thick, thin) = (0.052 * (1 - (0.35 * low)), 0.052 * (1 - (0.35 * high)));
+                maker.Leaf(At(turn - thick, low), At(turn + thick, low), At(turn - thin, high), At(turn + thin, high), k == 0 ? Soot : Mixed(Soot, Wine, low), k == joints - 1 ? Sulphur : Mixed(Soot, Wine, high), 0.5 + (0.5 * high));
+            }
+        }
+
+        foreach (var (share, broad, tone) in new[] { (0.42, 0.02, Wine), (0.6, 0.02, Wine), (0.77, 0.024, Mixed(Wine, Rust, 0.6)), (0.95, 0.05, Sulphur) })
+        {
+            const int cells = 12;
+            for (var i = 0; i < cells; i++)
+            {
+                var (a, b) = (spread * ((2 * i / (double)cells) - 1), spread * ((2 * (i + 1) / (double)cells) - 1));
+                maker.Leaf(At(a, share), At(b, share), At(a, share + broad), At(b, share + broad), tone, tone, 0.4 + (0.6 * share));
+            }
+        }
+
+        return maker.Done();
+    }
 
     /// <summary>Broad plates over and beside each other, each on a short foot: slate above with a pale brim, and wine-red under it.</summary>
     private static LandFungusForm Plates(int form, int around)
@@ -150,6 +209,22 @@ public static class LandFungus
                         indices.AddRange([a, c, d]);
                     }
                 }
+            }
+        }
+
+        /// <summary>One piece of something thin, which is seen from both sides.</summary>
+        public void Leaf(Vec left, Vec right, Vec upLeft, Vec upRight, (double R, double G, double B) low, (double R, double G, double B) high, double open)
+        {
+            for (var side = 0; side < 2; side++)
+            {
+                var first = points.Count;
+                points.AddRange([left, right, upLeft, upRight]);
+                foreach (var tone in new[] { low, low, high, high })
+                {
+                    colours.AddRange([Byte(tone.R), Byte(tone.G), Byte(tone.B), (byte)Math.Round(255 * open)]);
+                }
+
+                indices.AddRange(side == 0 ? [first, first + 1, first + 2, first + 1, first + 3, first + 2] : [first, first + 2, first + 1, first + 1, first + 2, first + 3]);
             }
         }
 
