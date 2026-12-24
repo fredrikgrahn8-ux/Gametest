@@ -19,7 +19,7 @@ namespace Gametest.Client;
 /// </para>
 /// <para>
 /// <c>--body-check=woman</c> or <c>=man</c> checks one of the bench's two people in their stead, and prints beside at which stride of theirs the sprint's feet stand
-/// stillest, for their file of measures.
+/// stillest, for their file of measures; and it checks their stroll, from the slowest to the fastest it is asked for, and prints at which natural speed its feet stand stillest (<see cref="Gait.StrollSpeed"/>).
 /// </para>
 /// </summary>
 public partial class BodyCheck : Node
@@ -30,6 +30,9 @@ public partial class BodyCheck : Node
     /// The speeds the bodies are moved at, in metres per second: a walk, the match's walk speed, and its run speed.
     /// </summary>
     private static readonly double[] Speeds = [2, 5, 8];
+
+    /// <summary>The stroll with nothing carried, under the load that slows one the most, and at the ends of what the step is asked for.</summary>
+    private static readonly double[] Strolls = [1.7, 1.02, 0.8, 2.4];
 
     /// <summary>How much longer the second body's thighs and calves are.</summary>
     private const float LongLegs = 1.2f;
@@ -106,14 +109,14 @@ public partial class BodyCheck : Node
     /// </summary>
     private bool CheckPerson(Figure who, AnimationLibrary library)
     {
-        (double Flat, double Toes) Worst(double speed, double? stride, bool tells)
+        (double Flat, double Toes) Worst(double speed, double? stride, bool tells, double faster = 1)
         {
-            var body = new PlaceholderBody { Name = who.Word, Who = who };
+            var body = new PlaceholderBody { Name = who.Word, Who = who, Strolls = Strolls.Contains(speed) };
             AddChild(body);
             body.SprintStride = stride ?? body.SprintStride;
             body.ShownSpeed = speed;
             List<FootSample>[] onToes = [[], []];
-            var flat = Walk(body, body.Skeleton!, speed, library, onToes).Select(FootDrift.Measure).ToArray();
+            var flat = Walk(body, body.Skeleton!, speed * faster, library, onToes).Select(FootDrift.Measure).ToArray();
             var toes = onToes.Select(FootDrift.Measure).ToArray();
             if (tells)
             {
@@ -126,7 +129,7 @@ public partial class BodyCheck : Node
             return (flat.All(d => d.Spans >= 2) ? flat.Max(d => d.Metres) : double.PositiveInfinity, toes.Max(d => d.Metres));
         }
 
-        var held = Speeds.Select(speed => Worst(speed, null, tells: true)).ToList().TrueForAll(w => w.Flat < FootDrift.MaxMetres);
+        var held = Speeds.Concat(Strolls).Select(speed => Worst(speed, null, tells: true)).ToList().TrueForAll(w => w.Flat < FootDrift.MaxMetres);
         var strides = Enumerable.Range(70, 71).Select(i => i / 100.0).Select(stride => (Stride: stride, Slid: Worst(Speeds[^1], stride, tells: false))).ToList();
         foreach (var (word, by) in new (string, Func<(double Flat, double Toes), double>)[] { ("flat", s => s.Flat), ("on their toes", s => s.Toes), ("both ways", s => Math.Max(s.Flat, s.Toes)) })
         {
@@ -135,8 +138,14 @@ public partial class BodyCheck : Node
                 CultureInfo.InvariantCulture, $"body-check: {who.Word}'s feet stand stillest in the sprint, {word}, at a stride of {stride:0.00}: flat {slid.Flat * 100:0.00} cm, toes {slid.Toes * 100:0.00} cm"));
         }
 
+        var (natural, least) = Enumerable.Range(-60, 121).Select(i => 1 + (i / 1000.0)).Select(f => (Natural: f * Gait.StrollSpeed, Worst(Strolls[0], null, tells: false, f).Flat)).MinBy(s => s.Flat);
+        GD.Print(string.Create(CultureInfo.InvariantCulture, $"body-check: {who.Word}'s feet stand stillest in the stroll where it goes {natural:0.000} m/s by itself: {least * 100:0.00} cm"));
         return held;
     }
+
+    /// <summary>How long the movement is that the body plays, in seconds.</summary>
+    private static double LengthOf(string clip, AnimationLibrary library) =>
+        (clip == Gait.Stroll ? GD.Load<AnimationLibrary>(PlaceholderBody.MovesPath) : library).GetAnimation(clip).Length;
 
     private void End(bool holds)
     {
@@ -191,7 +200,7 @@ public partial class BodyCheck : Node
             body.Position = new Vector3(0, 0, (float)(-speed * step * StepSeconds));
             if (step == 1)
             {
-                var loopSeconds = library.GetAnimation(body.Playing.Clip).Length / body.Playing.PlayRate;
+                var loopSeconds = LengthOf(body.Playing.Clip, library) / body.Playing.PlayRate;
                 steps = warmUp + (int)Math.Ceiling(Loops * loopSeconds / StepSeconds);
             }
 

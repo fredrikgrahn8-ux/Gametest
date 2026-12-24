@@ -40,5 +40,5 @@ All of it by script, and it can be done again: `tools/person/README.md`.
 | `*_skin.webp`, `*_skin_form.webp` | the colour of head and hands; and their form (red, green), dryness (blue) and hollows (alpha) |
 | `*_hair.webp`, `*_hair_form.webp` | strands and where they end; and which way they lie (red, green) and how high in the lock (blue) |
 | `*_eye.webp` | the ball of the eye |
-| `moves.res` | two movements that the four in `locomotion.tres` lack: the fall (`Death01`, whole) and the kneeling (`Fixing_Kneeling` at 2.0 s, a pose). Made by `tools/quaternius/extract.gd` with `moves` first |
+| `moves.res` | three movements that the four in `locomotion.tres` lack: the fall (`Death01`, whole), the kneeling (`Fixing_Kneeling` at 2.0 s, a pose), and the calm walk (`Stroll`: `Walk_Formal_Loop` with the arms of `Walk_Loop` and a longer step, for some 1.2 m/s where the clips go 1.0). Made by `tools/quaternius/extract.gd` with `moves` first |
 | `woman.json`, `man.json`, `today.json` | what the weapon holds need to know of each body. `today.json` is today's figure's, with the numbers its holds were made with |

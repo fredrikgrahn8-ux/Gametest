@@ -16,6 +16,11 @@ public sealed class PaceChoice
     /// <summary>Goes over to the other of the two.</summary>
     public void Change() => Strolls = !Strolls;
 
+    /// <summary>Whether the server and the eye are to be told that the player strolls: also while one stands or runs, for the speed says that.</summary>
+    /// <param name="creeps">Whether the key of the creep is held.</param>
+    /// <returns>Whether what goes slowly is a stroll and no creep.</returns>
+    public bool Says(bool creeps) => Strolls && !creeps;
+
     /// <summary>The pace that the keys ask for, whether one goes or stands.</summary>
     /// <param name="creeps">Whether the key of the creep is held.</param>
     /// <param name="runs">Whether the key of the run is held.</param>

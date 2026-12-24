@@ -24,7 +24,7 @@ public partial class PlaceholderBody : Node3D
     internal const string BodyPath = "res://placeholder/quaternius-body/body.gltf";
     internal const string LibraryPath = "res://placeholder/quaternius-body/locomotion.tres";
     private const string Moves = "moves";
-    private const string MovesPath = "res://people/moves.res";
+    internal const string MovesPath = "res://people/moves.res";
     private const string Transition = "Transition";
 
     // Longer than the fall takes.
@@ -44,7 +44,7 @@ public partial class PlaceholderBody : Node3D
     private static readonly StringName TransitionRequest = $"parameters/{Transition}/transition_request";
     private static readonly string[] Clips = [Gait.Idle, Gait.Walk, Gait.Jog, Gait.Sprint];
     private static readonly Dictionary<string, StringName> Rates =
-        Clips.ToDictionary(c => c, c => new StringName($"parameters/{c}Rate/scale"));
+        Clips.Append(Gait.Stroll).ToDictionary(c => c, c => new StringName($"parameters/{c}Rate/scale"));
 
     /// <summary>Beyond this distance from the camera, in metres, the feet are not put on the ground.</summary>
     public const float IkMetres = 100;
@@ -111,6 +111,11 @@ public partial class PlaceholderBody : Node3D
         set => speed = Math.Clamp(value, 0, Gait.MaxShownSpeed);
     }
 
+    /// <summary>
+    /// Whether its slow steps are the calm walk's (<see cref="Gait.AsSaid"/>), whatever the reason. Of the two people alone: today's figure has no such movement, and walks as it always has.
+    /// </summary>
+    internal bool Strolls { get; set; }
+
     /// <summary>The ground the feet stand on; without it they are left as the movement puts them.</summary>
     public IDrawnGround? Ground
     {
@@ -168,15 +173,12 @@ public partial class PlaceholderBody : Node3D
         for (var i = 0; i < Clips.Length; i++)
         {
             var clip = Clips[i];
-            transition.AddInput(clip);
-            blend.AddNode(clip, new AnimationNodeAnimation { Animation = clip }, new Vector2(0, i * 150));
-            blend.AddNode($"{clip}Rate", new AnimationNodeTimeScale(), new Vector2(200, i * 150));
-            blend.ConnectNode($"{clip}Rate", 0, clip);
-            blend.ConnectNode(Transition, i, $"{clip}Rate");
+            AddMovement(clip, clip, i);
         }
 
         if (Who.IsPerson)
         {
+            AddMovement(Gait.Stroll, $"{Moves}/{Gait.Stroll}", Clips.Length);
             foreach (var pose in new[] { Kneel, Fall })
             {
                 transition.AddInput(pose);
@@ -206,6 +208,15 @@ public partial class PlaceholderBody : Node3D
         if (Who.IsPerson)
         {
             Face = PersonFace.AddTo(skeleton, Who.Measures);
+        }
+
+        void AddMovement(string clip, string animation, int input)
+        {
+            transition.AddInput(clip);
+            blend.AddNode(clip, new AnimationNodeAnimation { Animation = animation }, new Vector2(0, input * 150));
+            blend.AddNode($"{clip}Rate", new AnimationNodeTimeScale(), new Vector2(200, input * 150));
+            blend.ConnectNode($"{clip}Rate", 0, clip);
+            blend.ConnectNode(Transition, input, $"{clip}Rate");
         }
     }
 
@@ -291,7 +302,7 @@ public partial class PlaceholderBody : Node3D
             return;
         }
 
-        var pick = hold.Pick(speed, LegLengthRatio, SprintStride);
+        var pick = Gait.AsSaid(hold.Pick(speed, LegLengthRatio, SprintStride), Strolls && Who.IsPerson, speed, LegLengthRatio);
         Stance?.Stands = pick.Clip == Gait.Idle;
         if (posed is not null)
         {

@@ -35,5 +35,7 @@ public class PaceChoiceTests
         Assert.Equal(Pace.Creep, choice.Of(true, true));
         Assert.Equal(strolls ? Pace.Stroll : Pace.Walk, choice.Of(false, false));
         Assert.Equal(strolls, choice.Strolls);
+        Assert.Equal(strolls, choice.Says(false));
+        Assert.False(choice.Says(true));
     }
 }

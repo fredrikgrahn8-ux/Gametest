@@ -36,6 +36,26 @@ public class PersonBearingTests
     }
 
     [Fact]
+    public void WhoStrollsIsUprightAndBreathesNearlyAsAtAJog()
+    {
+        Assert.False(PersonBearing.SeemsToCreep(1.7, strolls: true));
+        Assert.Equal(0, PersonBearing.HipsDown(1.7, false, 0));
+        Assert.Equal(0, PersonBearing.Lean(1.7, false, 0));
+
+        var (creep, stroll, jog) = (PersonBearing.Strain(1.5, false), PersonBearing.Strain(1.7, true), PersonBearing.Strain(5, false));
+        Assert.True(creep < stroll && stroll < jog && jog - stroll < stroll - creep);
+        Assert.Equal((0.0, 1.0), (PersonBearing.Strain(0, true), PersonBearing.Strain(8, true)));
+    }
+
+    [Theory]
+    [InlineData(0, true, true)]
+    [InlineData(1.5, false, true)]
+    [InlineData(1.7, true, false)]
+    [InlineData(5, false, false)]
+    public void OneAimsStandingOrCreepingAndAStrollIsNoBetterThanAJog(double speed, bool strolls, bool aims) =>
+        Assert.Equal(aims, PersonBearing.CanAim(speed, strolls));
+
+    [Fact]
     public void TheFullLoadIsWhereTheRulesSlowOneNoMore()
     {
         const int full = (int)(PersonBearing.MostKilograms * 1000);

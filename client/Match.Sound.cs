@@ -62,6 +62,7 @@ public partial class Match
             Ground = kind,
             Surface = LandSteps.On(land, ground.Drawn(x, 0, z), kind, (Weather)weather),
             SpeedMetresPerSecond = ownShownSpeed,
+            Strolls = OwnStrolls,
             LoadKg = CarriedLoad.Kilograms(Math.Max(0, carriedG)),
             Things = soundTally.Things,
             Lamp = lampWanted,
@@ -123,7 +124,7 @@ public partial class Match
         }
 
         var kind = Ground.SmallWorld.KindAt(atX, atZ);
-        return new WalkerSeen(id, SoundPlaceOf(atX, atZ, xCm, zCm), node.ShownSpeed, kind, LandSteps.On(land, node.Position, kind, (Weather)weather), line.Clear);
+        return new WalkerSeen(id, SoundPlaceOf(atX, atZ, xCm, zCm), node.ShownSpeed, kind, LandSteps.On(land, node.Position, kind, (Weather)weather), line.Clear, othersTold.GetValueOrDefault(id)?.Strolls ?? false);
     }
 
     private IEnumerable<BuoySeen> SoundBuoys(int xCm, int zCm)
