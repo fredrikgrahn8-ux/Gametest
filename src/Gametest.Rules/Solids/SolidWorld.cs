@@ -7,8 +7,8 @@ namespace Gametest.Rules.Solids;
 /// <summary>
 /// All that is solid in a world: the silo and the outpost's walls (<see cref="OutpostPlan"/>), when it has them. The server judges
 /// steps, sight and shots by it, and the client its own body's way (<see cref="SolidGuard"/>), both by what the welcome says
-/// the world has. What is narrower than a body (<see cref="HidesCm"/>), such as a post, stops steps alone: a body shows on both
-/// sides of it, so it hides no one and stops no shot.
+/// the world has. What is narrower than a body (<see cref="HidesCm"/>) and stands alone, such as a post, stops steps alone: a
+/// body shows on both sides of it, so it hides no one and stops no shot.
 /// </summary>
 public sealed class SolidWorld
 {
@@ -29,7 +29,7 @@ public sealed class SolidWorld
     private SolidWorld(params Solid[][] places)
     {
         Obstacles = [.. places.SelectMany(p => p).Select(s => s.On)];
-        stands = [.. places.Select(p => p.Where(Hides).ToArray()).Where(p => p.Length > 0).Select(p => (Round(p), p))];
+        stands = [.. places.Select(p => p.Where(s => Hides(s, p)).ToArray()).Where(p => p.Length > 0).Select(p => (Round(p), p))];
     }
 
     /// <summary>The ground each of them takes.</summary>
@@ -66,7 +66,14 @@ public sealed class SolidWorld
         return false;
     }
 
-    private static bool Hides(Solid solid) => solid.On.MaxXCm - solid.On.MinXCm >= HidesCm || solid.On.MaxZCm - solid.On.MinZCm >= HidesCm;
+    /// <summary>Whether it hides what is behind it: it is as wide as a body, or a piece of something that is.</summary>
+    /// <param name="solid">What stands there.</param>
+    /// <param name="all">All that stand in the same place, itself too.</param>
+    public static bool Hides(Solid solid, IEnumerable<Solid> all) =>
+        solid.On.MaxXCm - solid.On.MinXCm >= HidesCm || solid.On.MaxZCm - solid.On.MinZCm >= HidesCm || all.Any(o => o != solid && Meet(o.On, solid.On));
+
+    private static bool Meet(Obstacle one, Obstacle other) =>
+        one.MinXCm <= other.MaxXCm && other.MinXCm <= one.MaxXCm && one.MinZCm <= other.MaxZCm && other.MinZCm <= one.MaxZCm;
 
     private static Obstacle Round(Solid[] solids) =>
         new(solids.Min(s => s.On.MinXCm), solids.Min(s => s.On.MinZCm), solids.Max(s => s.On.MaxXCm), solids.Max(s => s.On.MaxZCm));

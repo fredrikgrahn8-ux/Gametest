@@ -116,11 +116,22 @@ public class OutpostSolidsTests
         Assert.Equal(UpdateResult.Refused, cell.Update(3, new PlayerState(70, At(-930, 1_130))));
     }
 
+    // The slanting wall's pieces are each narrower than a body, and together they hide as the straight wall's do.
+    [Fact]
+    public void APieceOfAWallHidesAndAPostDoesNot()
+    {
+        var narrow = OutpostSolids.All.Where(s => s.On.MaxXCm - s.On.MinXCm < SolidWorld.HidesCm && s.On.MaxZCm - s.On.MinZCm < SolidWorld.HidesCm).ToList();
+        var (inTheWall, post) = (At(-2_770, 2_603), At(-930, 1_190));
+
+        Assert.True(SolidWorld.Hides(narrow.First(s => s.On.Contains(inTheWall.XCm, inTheWall.ZCm)), OutpostSolids.All));
+        Assert.False(SolidWorld.Hides(narrow.First(s => s.On.Contains(post.XCm, post.ZCm)), OutpostSolids.All));
+    }
+
     // Going through the one box round the town first says the same as asking each solid that hides, from inside and outside.
     [Fact]
     public void TheBoxRoundTheTownAnswersAsEachSolidWould()
     {
-        var hiding = OutpostSolids.All.Where(s => s.On.MaxXCm - s.On.MinXCm >= SolidWorld.HidesCm || s.On.MaxZCm - s.On.MinZCm >= SolidWorld.HidesCm).ToList();
+        var hiding = OutpostSolids.All.Where(s => SolidWorld.Hides(s, OutpostSolids.All)).ToList();
         Assert.InRange(hiding.Count, OutpostSolids.All.Count / 2, OutpostSolids.All.Count - 1);
         var (behind, clear) = (0, 0);
         for (var x = -9_000; x <= 9_000; x += 900)
