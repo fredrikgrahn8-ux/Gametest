@@ -30,13 +30,27 @@ public class OutpostSightTests
 
     [Theory]
     [InlineData(-15, -20, -10, -20)]
-    [InlineData(-4.7f, 13.8f, -4.7f, 9)]
+    [InlineData(-4.7f, 15, -4.7f, 9)]
     public void AtTheLockersAndTheCounterTheRoofIsInTheWayOfACameraThatLooksDown(float x, float z, float backX, float backZ)
     {
         var head = new Vector3(x, (float)OutpostSlope.Height(x, z) + 1.5f, z);
         var back = Vector3.Normalize(new Vector3(backX - x, 0, backZ - z));
 
         Assert.True(Town.Free(head, head + (back * 4) + (Vector3.UnitY * 5)) < 0.6f);
+    }
+
+    // The usual camera as a match begins with it, two metres up for four back, from the nearest to the farthest that the wheel takes it.
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4.5f)]
+    [InlineData(8)]
+    [InlineData(12)]
+    public void WhoTradesUnderTheRoofIsSeenByTheUsualCameraFromOutside(float metres)
+    {
+        var feet = new Vector3(-4.7f, (float)OutpostSlope.Height(-4.7f, 15), 15);
+        var behind = feet + (metres * Vector3.Normalize(new Vector3(0, 2, -4)));
+
+        Assert.Equal(1f, Town.Free(feet + (1.5f * Vector3.UnitY), behind), 3);
     }
 
     [Fact]
