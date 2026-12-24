@@ -31,6 +31,7 @@ public partial class GroundView : Node3D, IDrawnGround
 
     private Node3D? terrain;
     private uint? terrainLayers;
+    private bool castsShade = true;
 
     /// <summary>Whether the Terrain3D extension loaded, so the ground can be drawn.</summary>
     public static bool Loads => ClassDB.ClassExists("Terrain3D");
@@ -86,6 +87,7 @@ public partial class GroundView : Node3D, IDrawnGround
         using var image = Image.CreateFromData(size, size, false, Image.Format.Rf, bytes);
         terrain = ClassDB.Instantiate("Terrain3D").AsGodotObject() as Node3D
                   ?? throw new InvalidOperationException("Terrain3D is not a Node3D");
+        castsShade = true;
         terrain.Name = "Terrain";
         terrain.Set("vertex_spacing", cm / 100f);
         // Freeing the editor's textures needs the assets saved to a file; the scene keeps none, so it is off.
@@ -207,6 +209,16 @@ public partial class GroundView : Node3D, IDrawnGround
         material.Set("shader_override", shader!);
         material.Set("shader_override_enabled", shader is not null);
         return (name, value) => material.Call("set_shader_param", name, value);
+    }
+
+    /// <summary>Whether the ground itself is drawn into the sun's shadow map; as Terrain3D has it from the beginning, it is.</summary>
+    internal void Cast(bool on)
+    {
+        if (castsShade != on)
+        {
+            castsShade = on;
+            terrain?.Set("cast_shadows", (int)(on ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off));
+        }
     }
 
     /// <summary>Terrain3D's vertex grid overlay (its material's <c>show_vertex_grid</c>), on or off.</summary>

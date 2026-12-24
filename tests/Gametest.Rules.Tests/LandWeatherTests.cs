@@ -85,6 +85,27 @@ public class LandWeatherTests
         }
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void WhereTheSunIsHiddenNothingCastsAShadowAndItComesAndGoesWithoutAJump(byte closed)
+    {
+        Assert.Equal(1, LandWeather.Of(0).Shade, 5);
+        Assert.Equal(0, LandWeather.Of(closed).Shade, 5);
+        foreach (var (from, to) in new[] { ((byte)0, closed), (closed, (byte)0) })
+        {
+            var weather = LandWeather.Of(from);
+            for (var frame = 0; frame < 30 * 12; frame++)
+            {
+                var next = weather.Towards(LandWeather.Of(to), 1 / 30.0);
+                Assert.InRange(Math.Abs(next.Shade - weather.Shade), 0, 0.02f);
+                weather = next;
+            }
+
+            Assert.Equal(LandWeather.Of(to).Shade, weather.Shade, 5);
+        }
+    }
+
     /// <summary>In fog people are seen by being darker than what is behind them: more light would take them away.</summary>
     [Fact]
     public void InFogLessIsAddedThanInRain() => Assert.True(LandWeather.Of(1).Fill(40) < 0.5f * LandWeather.Of(2).Fill(40));

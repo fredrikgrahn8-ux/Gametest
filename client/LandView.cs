@@ -155,6 +155,7 @@ internal sealed partial class LandView : Node3D
         if (light is { IsOn: true })
         {
             light.Light(day, rulesWeather, delta);
+            surface!.LitFrom(light.ShinesFrom);
             plants!.ShowLow(light.Low);
             things!.ShowHour(light.Weather.Wet, light.Night);
             air!.Show(light.Weather, light.Haze, light.Misty);

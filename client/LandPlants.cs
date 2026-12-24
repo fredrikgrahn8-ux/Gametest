@@ -238,7 +238,7 @@ internal sealed class LandPlants : IDisposable
         switch (kind)
         {
             case Kind.Stones:
-                return growth.Stones(cell.East, cell.North).Groups.Select(g => new Sown(g.Numbers, $"{(char)('a' + g.Shape)}{g.Level}", g.Class == HighlandRockClass.Big));
+                return growth.Stones(cell.East, cell.North).Groups.Select(g => new Sown(g.Numbers, $"{(char)('a' + g.Shape)}{g.Level}", g.Class == HighlandRockClass.Big) { At = Middle(cell, g.Numbers[7]) });
             case Kind.Pebbles:
                 return growth.Gravel(cell.East, cell.North).Select(g => new Sown(g.Numbers, $"{(char)('a' + g.Shape)}", false) { At = new((float)g.X, (float)g.Y, (float)g.Z) });
             case Kind.Fungi:
@@ -321,7 +321,7 @@ internal sealed class LandPlants : IDisposable
             Kind.Pebbles => (PebblesThin, quality.Pebbles.Near, quality.Pebbles.Gone),
             _ => (0f, 0f, float.PositiveInfinity),
         };
-        return new Bulk(instance, mesh, sown.At, count, near, far) { Thins = thins, From = from, Gone = gone, Half = (float)(kind is Kind.Fungi or Kind.Combs ? LandGrowth.StoneCellMetres : HighlandGrass.CellMetres) / 2, HasTwoForms = kind is Kind.Fungi or Kind.Combs };
+        return new Bulk(instance, mesh, sown.At, count, near, far) { Thins = thins, From = from, Gone = gone, Half = (float)(kind is Kind.Fungi or Kind.Combs or Kind.Stones ? LandGrowth.StoneCellMetres : HighlandGrass.CellMetres) / 2, HasTwoForms = kind is Kind.Fungi or Kind.Combs, Shades = sown.IsBig ? quality.StonesShade : 0 };
     }
 
     /// <summary>What has been worked out for a cell: the numbers of all of one form.</summary>
@@ -335,6 +335,7 @@ internal sealed class LandPlants : IDisposable
     {
         private int drawn = -1;
         private bool isNear;
+        private bool casts = Node.CastShadow == GeometryInstance3D.ShadowCastingSetting.On;
 
         /// <summary>By what power they grow fewer with the distance, from where, and where all are gone; 0 where they do not.</summary>
         public float Thins { get; init; }
@@ -349,9 +350,12 @@ internal sealed class LandPlants : IDisposable
         /// <summary>Whether it has a form for near by even though it does not grow fewer.</summary>
         public bool HasTwoForms { get; init; }
 
+        /// <summary>How far off it still casts a shadow, in metres.</summary>
+        public float Shades { get; init; }
+
         public void LookFrom(Vector3 camera)
         {
-            if (Thins <= 0 && !HasTwoForms)
+            if (Thins <= 0 && !HasTwoForms && Shades <= 0)
             {
                 return;
             }
@@ -366,6 +370,12 @@ internal sealed class LandPlants : IDisposable
                 drawn = now;
                 Node.Visible = now > 0;
                 Mesh.VisibleInstanceCount = now;
+            }
+
+            if (casts != away < Shades)
+            {
+                casts = !casts;
+                Node.CastShadow = casts ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
             }
 
             var comesNear = away < NearFormMetres;

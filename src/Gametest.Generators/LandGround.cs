@@ -21,6 +21,9 @@ public sealed class LandGround : IHighlandLie
     /// <summary>So many times as steep as it is a slope is taken to be, when it is asked what grows there: the ground's shader has the same number.</summary>
     public const double Steeper = 2.6;
 
+    /// <summary>Hardly any of the ground is steeper than this, in degrees: a light that stands higher casts no shadow of the ground on the ground.</summary>
+    public const float SteepDegrees = 20;
+
     // As far as this from a point, in cells, its hollows are measured: what is within a few steps, and what is all round.
     private const int Close = 2;
     private const int Around = 8;

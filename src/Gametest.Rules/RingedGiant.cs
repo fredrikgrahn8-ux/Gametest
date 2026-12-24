@@ -12,12 +12,14 @@ public static class RingedGiant
     /// <summary>The same of its other moon that is seen, Tide World, which has shallow seas over nearly all of it: larger than it would be, or it would be no more than a point.</summary>
     public const float SisterSize = 0.0145f;
 
+    /// <summary>How high it stands over the horizon, in degrees.</summary>
+    public const float HeightDegrees = 16;
+
     /// <summary>How far out its ring reaches, in its own radii.</summary>
     public const float RingReach = 2.35f;
 
     // Where it stands, in degrees from north to east and over the horizon: aside of the way from the silo to the outpost, with the sunset on the other side.
     private const double Heading = 321;
-    private const double Height = 16;
 
     // How its axis leans: over to the side as it is seen, and towards us, so that the ring is seen from the side that the sun shines on from morning to dusk.
     private const double LeansAside = 42;
@@ -36,7 +38,7 @@ public static class RingedGiant
     private const float GlobeGives = 0.3f;
 
     /// <summary>The way to it: east, up and north, with the length one.</summary>
-    public static (float X, float Y, float Z) Way { get; } = To(Heading, Height);
+    public static (float X, float Y, float Z) Way { get; } = To(Heading, HeightDegrees);
 
     /// <summary>What its ring goes round.</summary>
     public static (float X, float Y, float Z) Axis { get; } = Leaning();
@@ -86,7 +88,7 @@ public static class RingedGiant
     private static (float X, float Y, float Z) Leaning()
     {
         // Up as it is seen there, and aside.
-        var (up, aside) = (To(Heading, Height + 90), To(Heading - 90, 0));
+        var (up, aside) = (To(Heading, HeightDegrees + 90), To(Heading - 90, 0));
         var (over, here) = (double.DegreesToRadians(LeansAside), double.DegreesToRadians(LeansHere));
         var (alongUp, along, alongWay) = ((float)(Math.Cos(here) * Math.Cos(over)), (float)(Math.Cos(here) * Math.Sin(over)), -(float)Math.Sin(here));
         return ((alongUp * up.X) + (along * aside.X) + (alongWay * Way.X), (alongUp * up.Y) + (along * aside.Y) + (alongWay * Way.Y), (alongUp * up.Z) + (along * aside.Z) + (alongWay * Way.Z));

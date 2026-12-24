@@ -13,6 +13,9 @@ internal sealed class LandLight : IDisposable
     // The shadows of clouds take so much of the sun at the most.
     private const float CloudsTake = 0.5f;
 
+    // Shadows as pale as this are not drawn: nobody would see them, and they cost as much as dark ones.
+    private const float NoShade = 0.01f;
+
     // The first part of the sun's shadow map covers what the camera is near; and where the next two begin.
     private const float BehindMetres = 1.6f;
     private const float NextPartMetres = 15;
@@ -81,6 +84,9 @@ internal sealed class LandLight : IDisposable
     /// <summary>How far into the night it is.</summary>
     public float Night => sky.Night;
 
+    /// <summary>How high the light stands that casts the shadows now, the sun or the giant, in degrees.</summary>
+    public float ShinesFrom { get; private set; } = 90;
+
     /// <summary>The weather as it is just now, on its way from one to another.</summary>
     public LandWeather Weather => weather ?? LandWeather.Of(0);
 
@@ -120,7 +126,7 @@ internal sealed class LandLight : IDisposable
         }
 
         LightSettings.Use(camera.GetViewport(), sky.Air, quality.Air);
-        LightSettings.Reach(sun, quality.Shadows, NextPartMetres, ThirdPartMetres);
+        LightSettings.Reach(sun, quality.Shadows, NextPartMetres, ThirdPartMetres, quality.FourShadows);
         (sky.Air.GlowEnabled, sky.Air.GlowIntensity, sky.Air.GlowStrength, sky.Air.GlowBloom) = (quality.Glows, 0.5f, 0.9f, 0);
         (sky.Air.GlowHdrThreshold, sky.Air.GlowHdrScale, sky.Air.GlowBlendMode) = (1.15f, 1.6f, Godot.Environment.GlowBlendModeEnum.Softlight);
         sun.SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly;
@@ -168,9 +174,10 @@ internal sealed class LandLight : IDisposable
         ShowFill(hour, toSun, now);
         sky.Air.FogDensity = now.FogDensity;
         (energy, take) = ((giant > 0 ? giant : hour.SunEnergy) * now.Sun, CloudsTake * (1 - sky.Night) * (1 - now.Overcast));
-        sun.ShadowEnabled = (hour.SunShines || giant > 0) && now.Sun > 0.05f;
-        // Under a closed sky the light comes from all of it: what stands there has a faint, soft shade under it and no outline on the ground, and what is wet shines of the sky and not of a sun.
-        (sun.ShadowOpacity, sun.ShadowBlur) = (1 - (0.75f * now.Overcast), 1 + (4 * now.Overcast));
+        sun.ShadowEnabled = (hour.SunShines || giant > 0) && now.Shade > NoShade;
+        // Under a closed sky the light comes from all of it: nothing casts an outline on the ground, and what is wet shines of the sky and not of a sun.
+        (sun.ShadowOpacity, sun.ShadowBlur) = (now.Shade, 1 + (4 * now.Overcast));
+        ShinesFrom = giant > 0 ? RingedGiant.HeightDegrees : hour.ElevationDegrees;
         sun.LightSpecular = before.Shine * (1 - now.Overcast);
     }
 

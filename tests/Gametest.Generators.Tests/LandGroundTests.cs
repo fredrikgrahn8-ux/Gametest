@@ -37,6 +37,14 @@ public class LandGroundTests
     }
 
     [Fact]
+    public void HardlyAnyOfItIsSoSteepThatAHighLightLeavesItInItsOwnShade()
+    {
+        var steepest = Math.Tan(LandGround.SteepDegrees * Math.PI / 180);
+        var places = Enumerable.Range(0, 20_000).Select(i => World.Drawn((3900 * HighlandStone.Chance(i, 1)) - 1950, (3900 * HighlandStone.Chance(i, 2)) - 1950)).ToArray();
+        Assert.InRange(places.Count(p => Math.Sqrt((p.RiseX * p.RiseX) + (p.RiseZ * p.RiseZ)) > steepest) / (double)places.Length, 0, 0.01);
+    }
+
+    [Fact]
     public void TheSlopeIsThatOfTheHeights()
     {
         foreach (var (x, z) in new[] { (-1100.3, 2.2), (640.7, -512.4), (1207.1, 33.9) })

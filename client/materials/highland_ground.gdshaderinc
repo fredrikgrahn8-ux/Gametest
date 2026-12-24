@@ -132,13 +132,17 @@ void fragment() {
 	// What has happened here. The wheels have pressed the ground down: its border leans, by how fast that changes over a pixel.
 	// All that is asked of the neighbouring pixels is asked before any branch: within one a graphics card may answer with anything.
 	vec2 by = at.xz - stead;
-	vec4 mark = textureLod(marks, by / (2.0 * MARKS_METRES) + 0.5, 0.0) * marked * stead_there;
-	mark.g *= burnt_here;
+	vec4 mark = vec4(0.0);
 	// Beyond the map nothing has happened: else its outermost points would be drawn out to the horizon.
-	mark *= step(max(abs(by.x), abs(by.y)), MARKS_METRES - 0.2);
+	if (max(abs(by.x), abs(by.y)) < MARKS_METRES - 0.2) {
+		mark = textureLod(marks, by / (2.0 * MARKS_METRES) + 0.5, 0.0) * marked * stead_there;
+		mark.g *= burnt_here;
+	}
 #ifdef LAND
 	vec2 from_place = at.xz - place_at.xy;
-	mark = max(mark, textureLod(place_marks, from_place / (2.0 * MARKS_METRES) + 0.5, 0.0) * marked * place_at.z * step(max(abs(from_place.x), abs(from_place.y)), MARKS_METRES - 0.2));
+	if (max(abs(from_place.x), abs(from_place.y)) < MARKS_METRES - 0.2) {
+		mark = max(mark, textureLod(place_marks, from_place / (2.0 * MARKS_METRES) + 0.5, 0.0) * marked * place_at.z);
+	}
 #endif
 	vec3 right = dFdx(at);
 	vec3 down = dFdy(at);
@@ -209,7 +213,10 @@ void fragment() {
 		vec4 other = textureGrad(colours, there.where, there.right, there.down);
 		// Where they weigh the same both are seen, each as high as it is; so that nothing jumps where they change places.
 		share = ramp(-goes_over, goes_over, (other.a - colour.a) * 0.5 - ahead);
-		form = mix(form, textureGrad(forms, there.where, there.right, there.down), share);
+		// Farther off than this its bumps are smaller than a pixel.
+		if (share > 0.0 && from_here < 60.0) {
+			form = mix(form, textureGrad(forms, there.where, there.right, there.down), share * (1.0 - ramp(40.0, 60.0, from_here)));
+		}
 		colour = mix(colour, other, share);
 		bumps = mix(bumps, second.w, share);
 	}
@@ -253,7 +260,8 @@ void fragment() {
 		vec2 laid_by = vec2(dot(at.xz, WIND) / 83.0, dot(at.xz, vec2(-WIND.y, WIND.x)) / 9.0) / mix(1.0, 13.0, large);
 		float seen = mix(1.0 - ramp(120.0, 280.0, from_here), ramp(280.0, 600.0, from_here) * (1.0 - ramp(1100.0, 2600.0, from_here)) * 0.7, large);
 		float streak = textureLod(chance, laid_by, mix(clamp(log2(from_here * 0.012), 0.0, 5.0), clamp(log2(from_here * 0.004) + 1.0, 1.0, 5.0), large)).y - 0.5;
-		ALBEDO *= 1.0 + grassy * (0.45 * seen * streak + 0.5 * (1.0 - ramp(150.0, 450.0, from_here)) * (gust_over(at.xz) - 0.6));
+		float gusty = from_here < 450.0 ? 0.5 * (1.0 - ramp(150.0, 450.0, from_here)) * (gust_over(at.xz) - 0.6) : 0.0;
+		ALBEDO *= 1.0 + grassy * (0.45 * seen * streak + gusty);
 	}
 #ifdef LAND
 	float glassy = 0.0;
@@ -263,9 +271,11 @@ void fragment() {
 		float pale = ramp(0.2, 0.5, scar.r + 0.6 * fine.x + 0.35 * lump.y);
 		ALBEDO = mix(ALBEDO, dot(colour.rgb, vec3(0.35, 0.45, 0.2)) * vec3(1.62, 1.52, 1.42) + vec3(0.045, 0.04, 0.037), 0.82 * pale);
 		// The glass: black, with a green edge, in splashes and beads. From afar it is a dark dust among the pale.
-		vec4 beads = textureLod(chance, mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * at.xz * 0.27, clamp(log2(from_here * 0.024), 0.0, 5.0)) - 0.5;
-		glassy = ramp(0.0, 0.1, 0.55 * scar.g + 0.4 * fine.z + 0.9 * beads.y + 0.4 * lump.z + 0.5 * (colour.a - 0.5) - 0.6) * ramp(0.02, 0.2, scar.g);
-		ALBEDO = mix(ALBEDO, mix(vec3(0.011, 0.012, 0.012), vec3(0.028, 0.035, 0.031), ramp(0.1, 0.5, colour.a + beads.x)), glassy * mix(0.55, 0.94, by_eye));
+		if (scar.g > 0.02) {
+			vec4 beads = textureLod(chance, mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * at.xz * 0.27, clamp(log2(from_here * 0.024), 0.0, 5.0)) - 0.5;
+			glassy = ramp(0.0, 0.1, 0.55 * scar.g + 0.4 * fine.z + 0.9 * beads.y + 0.4 * lump.z + 0.5 * (colour.a - 0.5) - 0.6) * ramp(0.02, 0.2, scar.g);
+			ALBEDO = mix(ALBEDO, mix(vec3(0.011, 0.012, 0.012), vec3(0.028, 0.035, 0.031), ramp(0.1, 0.5, colour.a + beads.x)), glassy * mix(0.55, 0.94, by_eye));
+		}
 		// Rows of wind combs: dark with what falls from them, and behind each the dust that they let go, pale and level.
 		float rocky = mix(step(3.5, first.y), step(3.5, second.y), share);
 		// Far off a row is narrower than a pixel is long, and is only a darker land.
