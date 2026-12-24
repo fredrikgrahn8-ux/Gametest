@@ -12,12 +12,12 @@ namespace Gametest.Rules;
 /// </summary>
 public sealed partial class Cell
 {
-    // A member's own copy with what it does as the last counted turn left it. One who is downed does nothing.
+    // A member's own copy with what it does as the last counted turn left it. One who is downed does nothing, but may have called for help.
     private Other WithDoing(Other copy, Member member)
     {
         if (member.Condition.Body == BodyState.Downed)
         {
-            return copy with { Hands = (byte)HandsHold.Nothing };
+            return copy with { Hands = (byte)(HasDistress && member.CalledAt is not null ? HandsHold.Signal : HandsHold.Nothing) };
         }
 
         var step = Silo && workedAt is not null ? CurrentJob.Steps.FirstOrDefault(s => s.Keepers.Contains(copy.PlayerId)) : null;

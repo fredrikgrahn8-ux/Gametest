@@ -1,5 +1,6 @@
 using System.Globalization;
 using Gametest.Logic;
+using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules;
 
@@ -12,7 +13,8 @@ namespace Gametest.Rules;
 /// <param name="Ready">Whether the player stands in the world and the connection is up.</param>
 /// <param name="Works">Whether it works.</param>
 /// <param name="Downed">Whether it is downed.</param>
-public readonly record struct ComradeSeen(double X, double Z, Pace Pace, int CarriedG, bool Controls, bool Ready, bool Works, bool Downed);
+/// <param name="Distress">How it is with its distress signal; always up in a world without one.</param>
+public readonly record struct ComradeSeen(double X, double Z, Pace Pace, int CarriedG, bool Controls, bool Ready, bool Works, bool Downed, DistressState Distress = DistressState.Up);
 
 /// <summary>
 /// The talk between the two windows of a test match about coming along: the window that is played asks and says where its
@@ -39,6 +41,11 @@ public sealed class ComradeTalk
     private string words = "";
     private long wordsUntilMs = long.MaxValue;
 
+    // Whether the two walk together, or did when one of them fell; and what this window last said of its own signal.
+    private bool together;
+    private DistressState distress;
+    private DistressState theirs;
+
     /// <summary>Whether this window's player comes along with the other's.</summary>
     public bool Comes => walk.Comes;
 
@@ -51,7 +58,7 @@ public sealed class ComradeTalk
     {
         if (asks)
         {
-            asks = false;
+            (asks, together) = (false, false);
             Say(new(ComradeWord.Stay));
             Tell("your comrade stays", nowMs + ShownMs);
             return;
@@ -96,8 +103,13 @@ public sealed class ComradeTalk
                 heardAtMs = nowMs;
                 Tell(string.Create(CultureInfo.InvariantCulture, $"your comrade comes along, {said.A} m behind"), long.MaxValue);
                 break;
+            case ComradeWord.Distress when together:
+                theirs = (DistressState)said.A;
+                Tell(DistressWords(theirs), nowMs + ShownMs);
+                break;
             case ComradeWord.Ended when asks:
                 asks = false;
+                together = said.A == (int)ComradeEnd.Downed;
                 Tell(AskersWords((ComradeEnd)said.A), nowMs + ShownMs);
                 break;
         }
@@ -109,6 +121,8 @@ public sealed class ComradeTalk
     /// <returns>The velocity on the ground, x and z in metres a second; zero unless it comes along.</returns>
     public (double X, double Z) Look(in ComradeSeen seen, long nowMs)
     {
+        together |= asks || walk.Comes;
+        SayDistress(seen.Distress, nowMs);
         var step = walk.Comes ? Follow(seen, nowMs) : (0, 0);
         if (asks)
         {
@@ -150,6 +164,13 @@ public sealed class ComradeTalk
         _ => "your comrade stays",
     };
 
+    private static string DistressWords(DistressState now) => now switch
+    {
+        DistressState.Down => "your comrade is down",
+        DistressState.Called => "your comrade is down, and has called for help",
+        _ => "your comrade has woken",
+    };
+
     private static string OwnWords(ComradeEnd why) => why switch
     {
         ComradeEnd.ControlsTaken => "you no longer come along: you have the controls",
@@ -182,8 +203,36 @@ public sealed class ComradeTalk
             Say(new(ComradeWord.Coming, (int)Math.Round(walk.MetresBehind)));
         }
 
-        Tell("you come along with the other player", long.MaxValue);
+        Tell(theirs == DistressState.Up ? "you come along with the other player" : DistressWords(theirs), long.MaxValue);
         return step;
+    }
+
+    // How it is with one who fell, to the one it walked with: down, called, awake. One who wakes stands far away and asks
+    // nobody along any more, so that the other does not walk after it.
+    private void SayDistress(DistressState now, long nowMs)
+    {
+        if (now == distress)
+        {
+            return;
+        }
+
+        distress = now;
+        if (!together)
+        {
+            return;
+        }
+
+        if (now == DistressState.Up)
+        {
+            if (asks)
+            {
+                Press(nowMs);
+            }
+
+            together = false;
+        }
+
+        Say(new(ComradeWord.Distress, (int)now));
     }
 
     private void Ask(in ComradeSeen seen, long nowMs)
@@ -205,6 +254,7 @@ public sealed class ComradeTalk
     private void End(ComradeEnd why, long nowMs)
     {
         walk.Stay();
+        together = why is ComradeEnd.Downed or ComradeEnd.Told;
         Say(new(ComradeWord.Ended, (int)why));
         Tell(OwnWords(why), nowMs + ShownMs);
     }
