@@ -2811,7 +2811,8 @@ public sealed partial class Cell
     /// memory of each other (<see cref="SenseMemory"/>), or within <see cref="Perceiving.NearCm"/> now; and always the
     /// other it holds a mark on and an other whose lock on it warns it.
     /// </para>
-    /// A lock whose target is gone or beyond <see cref="SensorLock.MarkRangeCm"/> is dropped for good.
+    /// A lock whose target is gone or beyond <see cref="SensorLock.MarkRangeCm"/> is dropped for good; in a world with the
+    /// distress signal (<see cref="HasDistress"/>) also one whose target is down, on whichever cell server it fell.
     /// </summary>
     public IReadOnlyList<(int PlayerId, WorldState Message)> Tick(uint turn)
     {
@@ -2888,7 +2889,8 @@ public sealed partial class Cell
     /// perception and to locks on it.
     /// </para>
     /// A shot at a target behind something solid is fired and hits that: its damage is 0.
-    /// In a world with the outpost no shot is fired by, or at, anyone in town (<see cref="BarredFromShooting"/>).
+    /// In a world with the outpost no shot is fired by, or at, anyone in town (<see cref="BarredFromShooting"/>), and in
+    /// one with the distress signal (<see cref="HasDistress"/>) none at anyone who is down.
     /// </summary>
     public Shot? Fire(int shooterId)
     {
@@ -2907,6 +2909,7 @@ public sealed partial class Cell
         var inTransit = !members.ContainsKey(held.Target) && bridges.ContainsKey(held.Target);
         if (target is null
             || inTransit
+            || IsOutOfAim(target)
             || !AimedShot.CanFire(true, DistanceCm(shooter.State, target.State), TurnsSince(shooter.ShotTurn, shotTurn), shooter.Condition.Body))
         {
             return null;
@@ -3022,7 +3025,8 @@ public sealed partial class Cell
     /// Marks, for a member, the nearest other within <see cref="SensorLock.MarkRangeCm"/>: an own player, a bridge or
     /// a shadow, the lowest id when two are as near, and starts a lock on it at 0. Returns the target's id; null, and
     /// nothing changes, for a member that already has a lock or is downed, a player that is not a member, or no one
-    /// within range that the marker perceives (without a signature there is nothing to mark).
+    /// within range that the marker perceives (without a signature there is nothing to mark). In a world with the distress
+    /// signal (<see cref="HasDistress"/>) whoever is down is passed over.
     /// </summary>
     public int? Mark(int markerId)
     {
@@ -3032,7 +3036,7 @@ public sealed partial class Cell
         }
 
         var inRange = Seen()
-            .Where(o => o.PlayerId != markerId)
+            .Where(o => o.PlayerId != markerId && !IsOutOfAim(o))
             .Select(o => (o.PlayerId, o.State, Distance: DistanceCm(marker.State, o.State)))
             .Where(o => SensorLock.InMarkRange(o.Distance))
             .Where(o => IsNear(marker.State, o.State) || marker.Perceives(o.PlayerId))
@@ -3254,14 +3258,14 @@ public sealed partial class Cell
         return [.. seen.DistinctBy(o => o.PlayerId)];
     }
 
-    // Steps each lock once against its target as seen now; drops one whose target is gone or out of range. Every
+    // Steps each lock once against its target as seen now; drops one whose target is gone, out of range or out of the aim. Every
     // marker is a member: a lock goes when its marker leaves or is released.
     private void StepLocks(Other[] seen)
     {
         var byId = seen.ToDictionary(o => o.PlayerId);
         foreach (var (markerId, (targetId, quality)) in locks.ToList())
         {
-            if (!byId.TryGetValue(targetId, out var target))
+            if (!byId.TryGetValue(targetId, out var target) || IsOutOfAim(target))
             {
                 locks.Remove(markerId);
                 continue;
