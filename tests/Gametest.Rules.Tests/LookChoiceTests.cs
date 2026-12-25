@@ -128,6 +128,53 @@ public class LookChoiceTests
         Assert.False(follows.TakeKept(new(LandLook.Middle, LookBy.Hand)));
     }
 
+    [Fact]
+    public void ACardInTheProcessorBeginsInTheMiddle()
+    {
+        var choice = new LookChoice([], null, isBuiltIn: true);
+
+        Assert.Equal((LandLook.Middle, LookBy.Nobody), (choice.Look, choice.By));
+        Assert.Null(choice.ToKeep);
+        Assert.Equal(-1, SecondsUntilPlainer(choice, 1 / 30.0));
+        Assert.Equal(LandLook.Middle, new LookChoice([], new(LandLook.Old, LookBy.Hand), isBuiltIn: true).Look);
+    }
+
+    [Theory]
+    [InlineData("--look=rich", LandLook.Rich)]
+    [InlineData("--look=cheap", LandLook.Cheap)]
+    [InlineData("--timeline=a.json", LandLook.Old)]
+    public void WhatIsAskedForStandsOnACardInTheProcessorToo(string args, LandLook look)
+    {
+        var choice = new LookChoice([args], new(LandLook.Middle, LookBy.Hand), isBuiltIn: true);
+
+        Assert.Equal((look, LookBy.Hand), (choice.Look, choice.By));
+        Assert.Equal(-1, SecondsUntilPlainer(choice, 0.2));
+    }
+
+    [Theory]
+    [InlineData(LandLook.Rich, LookBy.Hand)]
+    [InlineData(LandLook.Cheap, LookBy.Hand)]
+    [InlineData(LandLook.Middle, LookBy.Itself)]
+    public void WhatIsKeptStandsOnACardInTheProcessorToo(LandLook look, LookBy by)
+    {
+        var choice = new LookChoice([], new(look, by), isBuiltIn: true);
+
+        Assert.Equal((look, by), (choice.Look, choice.By));
+        Assert.Equal(-1, SecondsUntilPlainer(choice, 0.2));
+    }
+
+    [Fact]
+    public void FromTheMiddleTheGameGoesOverOnceTooAndTheKeyGoesBack()
+    {
+        var choice = new LookChoice([], null, isBuiltIn: true);
+
+        Assert.InRange(SecondsUntilPlainer(choice, 0.1), 14, 16);
+        Assert.Equal(new LookKept(LandLook.Cheap, LookBy.Itself), choice.ToKeep);
+        Assert.Equal(-1, SecondsUntilPlainer(choice, 0.1));
+        Assert.Equal([LandLook.Middle, LandLook.Cheap, LandLook.Old, LandLook.Rich], new[] { choice.Press(), choice.Press(), choice.Press(), choice.Press() });
+        Assert.Equal(-1, SecondsUntilPlainer(choice, 0.1));
+    }
+
     // How long a minute's pictures, each as slow, go on before the game goes over; -1 when it does not.
     private static double SecondsUntilPlainer(LookChoice choice, double took)
     {

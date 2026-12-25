@@ -325,6 +325,9 @@ public enum WordKind
     /// <summary>The game has gone over to a plainer look by itself (<see cref="LookChoice"/>).</summary>
     Plainer,
 
+    /// <summary>The look that the player has gone over to with the key; the number is the <see cref="LandLook"/>.</summary>
+    Look,
+
     /// <summary>Something beside the game went wrong, such as the second window closing; the old screen says what.</summary>
     Trouble,
 

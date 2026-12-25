@@ -292,6 +292,11 @@ public class GuiTableTests
             yield return ($"{kind}", new() { Word = new(kind) });
         }
 
+        foreach (var look in Enum.GetValues<LandLook>())
+        {
+            yield return ($"F4: {look}", new() { Word = new(WordKind.Look, (int)look) });
+        }
+
         yield return ("no server ever answered", new() { Word = new(WordKind.Lost, GuiWords.NeverAnswered) });
         yield return ("the server is silent", new() { Word = new(WordKind.Silent, 12) });
         yield return ("the server is silent for long", new() { Word = new(WordKind.Silent, 95) });

@@ -331,7 +331,10 @@ public partial class Match : Node3D
         AddChild(silo);
         if (!smoke)
         {
-            land = new LandView(new LookChoice(OS.GetCmdlineUserArgs(), LookSettings.Load()));
+            land = new LandView(new LookChoice(OS.GetCmdlineUserArgs(), LookSettings.Load(), RenderingServer.GetVideoAdapterType() == RenderingDevice.DeviceType.IntegratedGpu))
+            {
+                Pressed = look => says.Say(new Word(WordKind.Look, (int)look), (long)Time.GetTicksMsec()),
+            };
             AddChild(land);
             land.Meet(ground, camera, GetNode<WorldEnvironment>("Environment"), sun, silo, crates, buoys);
             land.Meet(traces, border);
