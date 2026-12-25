@@ -27,7 +27,7 @@ internal sealed record LandWork(
     public Task<OutpostWork>? Outpost { get; init; }
 
     /// <summary>The same without what is only handed on, once it has been: what the card alone reads, and the outpost's form. Nobody asks for it again, for what is drawn anew when another look is chosen is made of the rest.</summary>
-    public LandWork HandedOn() => this with { Slopes = [], Marks = [], Traces = [], Scars = [], Place = null, Outpost = null };
+    public LandWork HandedOn() => this with { Slopes = [], Marks = [], Traces = [], Scars = [], Place = null, Rocks = [], Wrecks = [], Outpost = null };
 
     /// <summary>The seed of all that is ours; the ground itself has the rules' own.</summary>
     public const int Seed = HighlandGround.TrialSeed;
