@@ -2534,7 +2534,8 @@ public sealed partial class Cell
             PressSpent: member.PressSpent,
             DownedAt: member.DownedAt ?? 0,
             CalledAt: member.CalledAt ?? 0,
-            Strolls: member.Strolls);
+            Strolls: member.Strolls,
+            Sees: member.Sees());
     }
 
     // Each carried thing's place, in carried order; a move under way is not carried, so the thing is where it was (Ruling 8).
@@ -2678,6 +2679,7 @@ public sealed partial class Cell
         };
         member.SetPress(handOver.Press, handOver.PressSpent);
         member.SetFall(handOver);
+        member.TakeSees(handOver.Sees);
         Add(handOver.PlayerId, member);
 
         // The crates it carries are its own here at once, and off this ground: an older things answer does not undo it.
@@ -2809,7 +2811,8 @@ public sealed partial class Cell
     /// Each own player is sent only the others it perceives (<see cref="Perceiving.Perceives"/>): by its verdict at the
     /// last decision turn (every <see cref="Buoy.DecideEveryTurns"/> turns, and when a player is added), held by its
     /// memory of each other (<see cref="SenseMemory"/>), or within <see cref="Perceiving.NearCm"/> now; and always the
-    /// other it holds a mark on and an other whose lock on it warns it.
+    /// other it holds a mark on and an other whose lock on it warns it. In a world with the distress signal whoever it was
+    /// sent as they went down is sent for <see cref="Gametest.Logic.Outposts.DistressSignal.SeenToFallSeconds"/> more.
     /// </para>
     /// A lock whose target is gone or beyond <see cref="SensorLock.MarkRangeCm"/> is dropped for good; in a world with the
     /// distress signal (<see cref="HasDistress"/>) also one whose target is down, on whichever cell server it fell.
@@ -2863,6 +2866,7 @@ public sealed partial class Cell
         var seen = Seen();
         IReadOnlyList<(int PlayerId, WorldState Message)> states =
             [.. members.Select(m => (m.Key, new WorldState(turn, [.. Perceived(m.Key, m.Value, seen)], YouOf(m.Value), DayMs, (byte)Weather)))];
+        RememberWhoIsUp(states);
         locksCutByHit.Clear();
         foreach (var member in members.Values)
         {
@@ -3109,7 +3113,8 @@ public sealed partial class Cell
             : Pace.Still;
 
     // The others the receiver perceives, as it is to be told of them: by the last verdict, or within
-    // Perceiving.NearCm now; and always the other it holds a mark on and an other whose lock on it warns it.
+    // Perceiving.NearCm now; always the other it holds a mark on and an other whose lock on it warns it; and one it saw go
+    // down a moment ago.
     private IEnumerable<Other> Perceived(int playerId, Member receiver, Other[] seen)
     {
         var movement = AimedShot.Shown(HowMoves(receiver), TurnsSince(receiver.ShotTurn, Turn));
@@ -3134,7 +3139,11 @@ public sealed partial class Cell
                 LoadKg = 0,
                 HeardBy = 0,
             };
-            if (shown.Marked || shown.WarnPercent > 0 || IsNear(receiver.State, o.State) || receiver.Perceives(o.PlayerId))
+            if (SeesFallen(receiver, o))
+            {
+                yield return shown;
+            }
+            else if (shown.Marked || shown.WarnPercent > 0 || IsNear(receiver.State, o.State) || receiver.Perceives(o.PlayerId))
             {
                 yield return AsSeen(receiver, o, distanceCm, shown);
             }
@@ -3186,12 +3195,12 @@ public sealed partial class Cell
             return Perceiving.Heard(strengths, distanceCm, CurrentConditions());
         }
 
-        var clear = ground is null
-            || !InWorld(receiver.State)
-            || !InWorld(other.State)
-            || Sightline.Clear(ground, receiver.State.XCm, receiver.State.ZCm, other.State.XCm, other.State.ZCm);
-        return Perceiving.Perceives(strengths, distanceCm, clear, CurrentConditions());
+        return Perceiving.Perceives(strengths, distanceCm, IsOverLand(receiver.State, other.State), CurrentConditions());
     }
+
+    // Whether the coarse ground leaves the line between two places clear; it does where it is not known.
+    private bool IsOverLand(State from, State to) =>
+        ground is null || !InWorld(from) || !InWorld(to) || Sightline.Clear(ground, from.XCm, from.ZCm, to.XCm, to.ZCm);
 
     // An other's strengths, with the load it carries (other.LoadKg): an own member and a shadow by the pace and ground
     // they carry (an own member's from its signature, see Copy); a bridge, a player on its way between two cells, still on the ground at its place

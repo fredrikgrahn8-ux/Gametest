@@ -8,6 +8,7 @@ namespace Gametest.Logic.Outposts;
 /// <item><term>The key is held</term><description>2 s: nobody calls by mistake, and leaves the backpack by it</description></item>
 /// <item><term>Help is there</term><description>20 s after the call: long enough to be asked "are you coming?", short enough to wait out</description></item>
 /// <item><term>Without a call</term><description>180 s after the fall</description></item>
+/// <item><term>Who saw the fall sees on</term><description>5 s: long enough to see that they fell and lie still, at any distance</description></item>
 /// <item><term>Where one wakes</term><description>before the lockers, five places 1.2 m apart, within reach of the locker: what one needs next lies there</description></item>
 /// </list>
 /// </summary>
@@ -21,6 +22,9 @@ public static class DistressSignal
 
     /// <summary>How long after the fall one wakes who has not called, in seconds.</summary>
     public const int AloneSeconds = 180;
+
+    /// <summary>How long after the fall whoever had the fallen in sight as they fell still sees them lie there, in seconds.</summary>
+    public const int SeenToFallSeconds = 5;
 
     /// <summary>The way one looks who wakes: out from the lockers over the yard, in hundredths of a degree.</summary>
     public const int HeadingCentiDegrees = 9_000;
