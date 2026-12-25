@@ -160,6 +160,42 @@ public class PlayRulesTests
         Broken("presses [2], which answers a countdown, without \"ready\"", t => t.Steps()[Look]!["do"] = "tryck [2].");
         Broken("the table has 1 countdowns, and the steps warn of 0", t => t.Steps()[Work]!.AsObject().Remove("ready"));
         Broken("[H] answers no countdown", t => t.Steps()[Work]!["ready"]!["press"] = "H");
+        Broken("presses [1], which answers a countdown, without \"ready\"", t => t.Steps()[Look]!["do"] = "tryck [1].");
+        Assert.Empty(PlayRules.Check(
+            PlaySample.With(t =>
+            {
+                t.Steps()[Work]!["ready"]!["press"] = "1";
+                t["starts"]![0]!["overview"]![0]!["you"] = "[1] vid 10 s";
+            }), PlaySample.Files));
+    }
+
+    // In an open locker or bank the number keys are its rows, and with a weapon in hand they shoot.
+    [Theory]
+    [InlineData("rows")]
+    [InlineData("shots")]
+    public void NumberKeysThatAnswerNoCountdownAreSaidToBeSomethingElse(string numbers)
+    {
+        Assert.Empty(PlayRules.Check(
+            PlaySample.With(t =>
+            {
+                t.Steps()[Look]!["do"] = "tryck [1], sedan [2].";
+                t.Steps()[Look]!["numbers"] = numbers;
+            }), PlaySample.Files));
+        Broken("the table has 1 countdowns, and the steps warn of 0", t =>
+        {
+            t.Steps()[Work]!["numbers"] = numbers;
+            t.Steps()[Work]!.AsObject().Remove("ready");
+        });
+    }
+
+    // F4 is read by the client's code and stands in no input map.
+    [Fact]
+    public void TheKeysOfTheQuietScreenAreKnown()
+    {
+        Assert.Empty(PlayRules.Check(PlaySample.With(t => t.Steps()[Look]!["do"] = "tryck [Alt], [F3] och [F4]."), PlaySample.Files));
+        var map = new InputMap(PlaySample.Files.Text("client/project.godot"));
+        Assert.False(map.Has("F4"));
+        Assert.True(new InputMap(string.Empty, "PhysicalKeycode: Key.F4 }").Has("F4"));
     }
 
     [Fact]

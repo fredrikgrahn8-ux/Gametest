@@ -132,7 +132,7 @@ public static class Page
     }
 
     private static string Warning(Ready ready, string window) =>
-        $"läs det här först.<span class=\"ready\"><b>Var beredd: ungefär {ready.In} sekunder in i steget{(ready.At is { } at ? $", {Markup.Html(at)}," : string.Empty)} kommer en orange rad nere till höger i {window}: <q>{Markup.Escape(ready.Sees)}</q>. Tryck <kbd>{Markup.Escape(ready.Press)}</kbd> direkt.</b> Hann du inte: {Markup.Html(ready.Missed)}</span>";
+        $"läs det här först.<span class=\"ready\"><b>Var beredd: ungefär {ready.In} sekunder in i steget{(ready.At is { } at ? $", {Markup.Html(at)}," : string.Empty)} kommer {Markup.Html(ready.As ?? "en orange rad nere till höger")} i {window}: <q>{Markup.Escape(ready.Sees)}</q>. Tryck <kbd>{Markup.Escape(ready.Press)}</kbd> direkt.</b> Hann du inte: {Markup.Html(ready.Missed)}</span>";
 
     private static string FileWords(NewFile file)
     {

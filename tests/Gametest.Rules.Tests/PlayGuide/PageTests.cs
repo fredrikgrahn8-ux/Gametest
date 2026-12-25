@@ -178,6 +178,13 @@ public class PageTests
         Assert.EndsWith("Håll F. Håll tills det står done.", step.Parent!.Value, StringComparison.Ordinal);
     }
 
+    // The quiet screen tells of a countdown in another place and form than the old one.
+    [Fact]
+    public void ACountdownCanSayWhereItComes() => Assert.Contains(
+        "kommer ett kort nere i mitten i Vänster: answer",
+        Assert.Single(Spans(PlaySample.With(t => t.Steps()[1]!["ready"]!["as"] = "ett kort nere i mitten"), "ready")).Value,
+        StringComparison.Ordinal);
+
     [Fact]
     public void WhatNobodyHasTriedIsSaidAtTheStartAndAtTheStep()
     {

@@ -63,7 +63,7 @@ public static partial class PlayRules
     // What changes with the game. A play test that has been played is a record, and is not held to it.
     private static IEnumerable<string> AsTheGameIs(PlayTest test, PlayFiles files)
     {
-        var map = new InputMap(files.Text("client/project.godot"));
+        var map = new InputMap(files.Text("client/project.godot"), files.Text("client/LandView.cs"));
         return
         [
             .. HoldRules(test, files),
@@ -280,7 +280,7 @@ public static partial class PlayRules
         IEnumerable<string?> all =
         [
             test.Intro, test.Unlocks, test.English, test.IfStuck, test.Before?.Note, test.Played?.Says,
-            .. test.AllSteps.SelectMany(s => new[] { s.Do, s.Until, s.LooksWrong, s.Ready?.At, s.Ready?.Missed }),
+            .. test.AllSteps.SelectMany(s => new[] { s.Do, s.Until, s.LooksWrong, s.Ready?.At, s.Ready?.As, s.Ready?.Missed }),
             .. rows.SelectMany(r => new[] { r.What, r.You, r.First, r.Second }),
             .. (test.Untried ?? []).SelectMany(u => new[] { u.What.Sv, u.What.En }),
             .. test.Sentences.SelectMany(s => new[] { s.Title, s.Given, s.When, s.Then }).SelectMany(b => new[] { b.Sv, b.En }),
