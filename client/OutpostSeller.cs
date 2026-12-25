@@ -67,35 +67,33 @@ internal sealed partial class OutpostSeller : Node3D
     /// <summary>Reads what she is drawn with beside the frames: whether all of it has come. To be asked in each frame before she is made, or whoever makes her waits for the files.</summary>
     public static bool HasCome()
     {
-        if (read.Count > 0)
-        {
-            return true;
-        }
-
-        // Her trousers and boots are the players', and she may be the first who puts them on.
+        // Her trousers and boots may be the players', and she may be the first who puts them on.
         if (!hasAsked)
         {
             hasAsked = true;
             PersonDress.Ask();
         }
 
-        var all = files.Select(f => (File: f, How: ResourceLoader.LoadThreadedGetStatus(f))).ToArray();
-        foreach (var (file, _) in all.Where(a => a.How == ResourceLoader.ThreadLoadStatus.InvalidResource))
+        // One after the other: with all of them at once the engine said, now and then, that it had waited for a load that was over.
+        while (read.Count < files.Length)
         {
-            if (ResourceLoader.LoadThreadedRequest(file) != Error.Ok)
+            var file = files[read.Count];
+            var how = ResourceLoader.LoadThreadedGetStatus(file);
+            if (how == ResourceLoader.ThreadLoadStatus.InvalidResource && ResourceLoader.LoadThreadedRequest(file) != Error.Ok)
             {
                 throw new FileNotFoundException($"{file} is not there");
             }
+
+            if (how is ResourceLoader.ThreadLoadStatus.InvalidResource or ResourceLoader.ThreadLoadStatus.InProgress)
+            {
+                return false;
+            }
+
+            // Kept, so that whoever asks for one of them finds it.
+            read.Add(ResourceLoader.LoadThreadedGet(file) ?? throw new FileNotFoundException($"{file} could not be read"));
         }
 
-        if (!PersonDress.HasCome || all.Any(a => a.How is ResourceLoader.ThreadLoadStatus.InProgress or ResourceLoader.ThreadLoadStatus.InvalidResource))
-        {
-            return false;
-        }
-
-        // Kept, so that whoever asks for one of them finds it.
-        read.AddRange(files.Select(f => ResourceLoader.LoadThreadedGet(f) ?? throw new FileNotFoundException($"{f} could not be read")));
-        return true;
+        return PersonDress.HasCome;
     }
 
     /// <summary>Something has been weighed: she looks down at it for a moment.</summary>
