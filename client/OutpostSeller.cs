@@ -67,14 +67,14 @@ internal sealed partial class OutpostSeller : Node3D
     /// <summary>Reads what she is drawn with beside the frames: whether all of it has come. To be asked in each frame before she is made, or whoever makes her waits for the files.</summary>
     public static bool HasCome()
     {
-        // Her trousers and boots may be the players', and she may be the first who puts them on.
+        // Her trousers and boots are the players', and she may be the first who puts them on.
         if (!hasAsked)
         {
             hasAsked = true;
             PersonDress.Ask();
         }
 
-        // One after the other: with all of them at once the engine said, now and then, that it had waited for a load that was over.
+        // One after the other. With all of them at once the engine said, now and then, that it had waited for a load that was over: it tidies up after itself then, and what is read is whole. Whether this is what stopped it is not proven.
         while (read.Count < files.Length)
         {
             var file = files[read.Count];
