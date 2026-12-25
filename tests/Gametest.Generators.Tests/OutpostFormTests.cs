@@ -73,6 +73,18 @@ public class OutpostFormTests
         Assert.All(Levels, l => Assert.Equal(Levels[0].Pieces.Select(p => p.Key), l.Pieces.Select(p => p.Key)));
     }
 
+    // Ore has scratched the counter's plate dull, and all else that is worn bright is to stay bright.
+    [Fact]
+    public void OnlyTheCountersPlateIsBrightAndWornDull()
+    {
+        var worn = Levels[0].Pieces.SelectMany(p => Enumerable.Range(0, p.Mesh.Traits.Length / 4).Where(i => p.Mesh.Traits[4 * i] == (byte)OutpostStuff.Bright && p.Mesh.Traits[(4 * i) + 2] > 0).Select(i => (p.Key, At: new Vector3(p.Mesh.Mesh.Positions.AsSpan(3 * i, 3))))).ToList();
+
+        Assert.NotEmpty(worn);
+        Assert.All(worn, w => Assert.Equal("weigh", w.Key));
+        Assert.InRange(worn.Max(w => w.At.X) - worn.Min(w => w.At.X), 3.8f, 3.9f);
+        Assert.InRange(worn.Max(w => w.At.Y) - worn.Min(w => w.At.Y), 0.06f, 0.08f);
+    }
+
     // The match's ground is not as flat as a drawing board, and what came up through the plates looked like broken glass.
     [Fact]
     public void TheGroundComesUpThroughNoPlateInTheGate()

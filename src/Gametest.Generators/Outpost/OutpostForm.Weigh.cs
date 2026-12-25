@@ -585,7 +585,9 @@ public sealed partial class OutpostForm
     {
         const float half = CounterWide / 2;
         // In the hole, and out over the front: from inside to where the ore is put.
+        s.Worn = 1;
         s.Box(V(CounterAt - half + 0.02f, 0.98f, -0.6f), V(CounterAt + half - 0.02f, 1.05f, InfillAt + 0.75f), OutpostStuff.Bright, 0.014f, 0);
+        s.Worn = 0;
         s.Prism([new(InfillAt + 0.02f, -0.7f), new(-0.4f, -0.7f), new(-0.46f, 0.25f), new(-0.58f, 0.98f), new(InfillAt + 0.02f, 0.98f)], CounterAt - 1.85f, CounterAt + 1.85f, OutpostStuff.Printed);
         // The shutter that is let down at night, in its case over the hole.
         s.Prism([new(InfillAt + 0.02f, 2.5f), new(-0.12f, 2.56f), new(-0.16f, 2.8f), new(InfillAt + 0.02f, 2.88f)], CounterAt - half - 0.12f, CounterAt + half + 0.12f, OutpostStuff.Hull, 0.62f);

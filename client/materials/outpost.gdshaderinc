@@ -301,6 +301,11 @@ void fragment() {
 			look.tone *= mix(0.55, 1.15, touched);
 			look.rough = mix(0.55, 0.27, touched);
 			steel = 0.25 * (1.0 - touched);
+#ifdef FINE
+			// The counter's: ore drawn over it for years has scratched it dull, so that it gives a lamp back as a sheen and not as a white hole with no grain in it. In the other looks no lamp hangs where it could be mirrored.
+			look.rough = mix(look.rough, 0.8 - 0.1 * touched, own.z);
+			look.tone *= 1.0 - 0.25 * own.z;
+#endif
 		} else {
 			steel = 0.3;
 		}
