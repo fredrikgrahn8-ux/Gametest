@@ -59,10 +59,43 @@ public class StartStepsTests
     public void AMachineThatRestsGoesThroughAllStepsInOrder()
     {
         var run = Play(new Machine());
-        Assert.Equal([StartTurn.Makes, StartTurn.Draws, StartTurn.Lights, StartTurn.Settles, StartTurn.Ends], run.Turns.Select(t => t.Turn));
+        Assert.Equal([StartTurn.Makes, StartTurn.GivesBack, StartTurn.Draws, StartTurn.Lights, StartTurn.Settles, StartTurn.Ends], run.Turns.Select(t => t.Turn));
         Assert.Empty(run.Steps.GaveUp);
         Assert.InRange(run.Last.At, 0.3, 5);
     }
+
+    // To give memory back stops the program for some tenths of a second, which nobody may see.
+    [Theory]
+    [InlineData(false, 0, 0)]
+    [InlineData(true, 0, 0)]
+    [InlineData(false, 12, 8)]
+    [InlineData(true, 0, double.PositiveInfinity)]
+    public void WhatTheWorkLeftIsGivenBackOnceWhenAllIsThereAndBeforeAnyOfItIsSeen(bool isKnown, double restsFrom, double readyFrom)
+    {
+        var run = Play(new Machine { RestsFrom = restsFrom, ReadyFrom = readyFrom }, isKnown);
+        Assert.Single(run.Turns, t => t.Turn == StartTurn.GivesBack);
+        Assert.InRange(run.At(StartTurn.GivesBack), run.At(StartTurn.Makes), run.At(StartTurn.Draws));
+        Assert.True(run.At(StartTurn.GivesBack) >= Math.Min(readyFrom, StartSteps.WorkSeconds));
+    }
+
+    [Theory]
+    [InlineData(StartStep.Reads)]
+    [InlineData(StartStep.Works)]
+    public void ButNotWhenSomebodyIsStruckBeforeThatForThenTheGameGoesOn(StartStep struckIn)
+    {
+        Assert.DoesNotContain(Play(new Machine { StruckIn = struckIn }).Turns, t => t.Turn == StartTurn.GivesBack);
+        // In the very frame that all of it is there, too.
+        var steps = new StartSteps();
+        steps.Remember(true, []);
+        var seen = new StartSeen(1, Quick, true, 0, true, true, StartSteps.AllParts, true, false);
+        Assert.Equal(StartTurn.Makes, steps.Look(seen));
+        Assert.Equal(StartTurn.ShowsHit, steps.Look(seen with { Seconds = 1.1, IsStruck = true }));
+        Assert.NotEqual(StartTurn.GivesBack, steps.Look(seen with { Seconds = 1.2 }));
+    }
+
+    [Fact]
+    public void NorWhenTheHighlandNeverCame() =>
+        Assert.DoesNotContain(Play(new Machine { MetFrom = double.PositiveInfinity, HasParts = false }).Turns, t => t.Turn == StartTurn.GivesBack);
 
     [Fact]
     public void NothingIsDrawnWhileTheProcessorIsAtWork()
@@ -172,8 +205,8 @@ public class StartStepsTests
         Assert.Equal([StartTurn.ShowsHit, StartTurn.GivesUp], run.Turns.TakeLast(2).Select(t => t.Turn));
         // As many turns before as there are steps before, but for the parts, which come without one.
         Assert.Equal(all.Turns.Take(run.Turns.Count - 2), run.Turns.SkipLast(2));
-        var began = step == StartStep.Reads ? 0 : step == StartStep.Works ? run.At(StartTurn.Makes) : step == StartStep.Compiles ? 0.3 : run.Turns[^3].At;
-        Assert.InRange(run.At(StartTurn.ShowsHit) - began, 0, step == StartStep.Compiles ? 5 : Quick + 0.001);
+        var began = step == StartStep.Reads ? 0 : step == StartStep.Works ? run.At(StartTurn.Makes) : run.Turns[^3].At;
+        Assert.InRange(run.At(StartTurn.ShowsHit) - began, 0, Quick + 0.001);
         // Two frames have been drawn with what is written before the picture is asked for.
         Assert.InRange(run.Last.At - run.At(StartTurn.ShowsHit), (2 * Quick) - 0.001, (2 * Quick) + 0.001);
     }
