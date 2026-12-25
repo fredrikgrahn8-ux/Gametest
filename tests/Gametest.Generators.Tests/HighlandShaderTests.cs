@@ -191,6 +191,49 @@ public partial class HighlandShaderTests
         Assert.Equal([most, most], Numbers(From(shader, "if (dot(off, off) < ")));
     }
 
+    /// <summary>What has happened there is worked out only where there is any of it. Where that begins it is still nothing, or it would have an edge as cut out with scissors.</summary>
+    [Theory]
+    [InlineData("if (broken > ", "pale = ramp(", "broken);")]
+    [InlineData("if (scar.g > ", "glassy = ramp(", "scar.g);")]
+    [InlineData("if (scar.b > ", "float bed = ramp(", "scar.b);")]
+    public void WhatHasHappenedBeginsWithNothing(string asks, string gives, string by)
+    {
+        var shader = Shader("highland_ground.gdshaderinc");
+        var last = "ramp(" + From(shader, gives);
+        last = last[last.LastIndexOf("ramp(", StringComparison.Ordinal)..];
+        Assert.EndsWith(by, last.TrimEnd(), StringComparison.Ordinal);
+        Assert.InRange(Numbers(From(shader, asks))[0], 0, Numbers(last)[0]);
+    }
+
+    /// <summary>A vein is nothing here as faint as this, and never was: with more it would lose its thin ends.</summary>
+    [Fact]
+    public void AVeinIsLeftOutOnlyWhereThereIsNone() => Assert.InRange(Numbers(From(Shader("highland_ground.gdshaderinc"), "if (scar.a > "))[0], 0, 0.02);
+
+    /// <summary>The clouds' dome has its middle in the camera. Drawn with the rest that one sees through it came last, and wiped out what hangs before it.</summary>
+    [Fact]
+    public void TheSkyIsDrawnBeforeAllElseThatOneSeesThrough()
+    {
+        var sky = Client("HighlandSky.cs");
+        double Of(string shader) => double.Parse(Priorities.Match(From(sky, $"WornSurfaces.ShaderAt({shader})")).Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+        var (moon, cloud) = (Of("MoonShader"), Of("CloudShader"));
+        Assert.True(moon < cloud && cloud < 0, $"{moon} {cloud}");
+        foreach (var path in Directory.EnumerateFiles(Path.Combine(Root(), "client"), "*.cs").Where(p => Path.GetFileName(p) != "HighlandSky.cs"))
+        {
+            var text = File.ReadAllText(path);
+            Assert.All(Priorities.Matches(text), m => Assert.True(int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) > cloud, $"{Path.GetFileName(path)}: {m.Value}"));
+        }
+    }
+
+    /// <summary>A strand is thinner than a pixel from some way off, and would be a row of dashes there.</summary>
+    [Fact]
+    public void AStrandIsNeverThinnerThanAPixel()
+    {
+        var shader = Shader("land_strand.gdshader");
+        Assert.Contains("VERTEX += NORMAL * max(needs - HALF, 0.0);", shader, StringComparison.Ordinal);
+        // From its middle to its edge, in pixels: a half and a little more.
+        Assert.InRange(Numbers(From(shader, "float needs = "))[0], 0.5, 1);
+    }
+
     [Fact]
     public void WhereNothingGrowsBackIsTheSameInTheShaderAndHere()
     {
@@ -230,6 +273,9 @@ public partial class HighlandShaderTests
     }
 
     private static string Root([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "..", "..");
+
+    [GeneratedRegex(@"RenderPriority = (-?\d+)")]
+    private static partial Regex Priorities { get; }
 
     [GeneratedRegex(@"\bpow\(")]
     private static partial Regex Powers { get; }

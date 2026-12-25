@@ -6,36 +6,42 @@ internal sealed class WreckMaker
     private readonly MeshBuilder builder = new();
     private readonly List<byte> colours = [];
 
+    /// <summary>A corner of a flat piece.</summary>
+    /// <param name="At">Where it is.</param>
+    /// <param name="Moves">How much the wind moves it, 0 to 1.</param>
+    /// <param name="Looks">Which way it looks, where the piece is a side of something round; else as the piece does.</param>
+    private readonly record struct Corner(Vec At, double Moves = 0, Vec? Looks = null);
+
     /// <summary>A flat piece that looks this way.</summary>
-    /// <param name="moves">How much the wind moves its first and last corner, and the two between them.</param>
-    /// <param name="round">Which way the two points of its first side look, and the two of its last, where it is a side of something round; else all look as it does.</param>
-    private void Face(Vec a, Vec b, Vec c, Vec d, Vec outward, (double R, double G, double B) tone, (double Ends, double Middle) moves = default, (Vec First, Vec Last)? round = null)
+    private void Face(Vec a, Vec b, Vec c, Vec d, Vec outward, (double R, double G, double B) tone) => Lay(new(a), new(b), new(c), new(d), outward, tone);
+
+    private void Lay(Corner a, Corner b, Corner c, Corner d, Vec outward, (double R, double G, double B) tone)
     {
-        var square = (c - a).Cross(d - b);
+        var square = (c.At - a.At).Cross(d.At - b.At);
         if (square.Dot(square) < 1e-14)
         {
             return;
         }
 
         var looks = square.Unit();
-        var isTurned = false;
         if (looks.Dot(outward) < 0)
         {
             (b, d, looks) = (d, b, looks * -1);
-            isTurned = true;
         }
 
-        var first = 0;
-        foreach (var (p, i) in new[] { a, b, c, d }.Select((p, i) => (p, i)))
-        {
-            var n = round is not { } sides ? looks : (isTurned ? i is 0 or 3 : i is 0 or 1) ? sides.First : sides.Last;
-            var at = builder.Vertex((float)p.X, (float)p.Y, (float)p.Z, (float)n.X, (float)n.Y, (float)n.Z);
-            first = i == 0 ? at : first;
-            colours.AddRange([Byte(tone.R), Byte(tone.G), Byte(tone.B), (byte)Math.Round(255 * ((isTurned ? i is 2 or 3 : i is 1 or 2) ? moves.Middle : moves.Ends))]);
-        }
-
+        var first = Put(a, looks, tone);
+        Put(b, looks, tone);
+        Put(c, looks, tone);
+        Put(d, looks, tone);
         builder.Triangle(first, first + 1, first + 2);
         builder.Triangle(first, first + 2, first + 3);
+    }
+
+    private int Put(Corner corner, Vec looks, (double R, double G, double B) tone)
+    {
+        var (p, n) = (corner.At, corner.Looks ?? looks);
+        colours.AddRange([Byte(tone.R), Byte(tone.G), Byte(tone.B), (byte)Math.Round(255 * corner.Moves)]);
+        return builder.Vertex((float)p.X, (float)p.Y, (float)p.Z, (float)n.X, (float)n.Y, (float)n.Z);
     }
 
     /// <summary>A plate of a hull that is seen from within too, and is dark there.</summary>
@@ -77,7 +83,8 @@ internal sealed class WreckMaker
         var up = aside.Unit().Cross(way) * (wide / 2);
         foreach (var (n, m) in new[] { (aside, up), (up, aside), (aside * -1, up), (up * -1, aside) })
         {
-            Face(from + n + m, to + n + m, to + n - m, from + n - m, n, tone, moves, isRound ? ((n + m).Unit(), (n - m).Unit()) : null);
+            var (first, last) = isRound ? ((Vec?)(n + m).Unit(), (Vec?)(n - m).Unit()) : (null, null);
+            Lay(new(from + n + m, moves.From, first), new(to + n + m, moves.To, first), new(to + n - m, moves.To, last), new(from + n - m, moves.From, last), n, tone);
         }
     }
 
