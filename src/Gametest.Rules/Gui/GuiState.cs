@@ -397,6 +397,9 @@ public sealed record Word(WordKind Kind, int Number = 0, JobStep? Step = null)
 
     /// <summary>What came of a press at a backpack.</summary>
     public Emptied? Emptied { get; init; }
+
+    /// <summary>Whether it is read by one who lies there: the word of a silent server is another then.</summary>
+    public bool OverOneWhoLies { get; init; }
 }
 
 /// <summary>What is said of the comrade who is asked to come along (<see cref="ComradeTalk"/>).</summary>

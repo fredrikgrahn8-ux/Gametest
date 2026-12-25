@@ -46,6 +46,15 @@ public partial class ClientWiringTests
         Assert.DoesNotContain("body.ShownSpeed =", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
     }
 
+    // One who falls or wakes is told of it by several messages, and the screen shows them as one change.
+    [Fact]
+    public void TheScreenIsToldOfTheFallAndOfTheWakingBeforeItIsMade()
+    {
+        var gui = ClientProject.RepoFile("client", "MatchGui.cs");
+        Assert.InRange(gui.IndexOf("heardSounds.Lies(downed || distress.IsDown, (long)now);", StringComparison.Ordinal), 1, gui.IndexOf("sees = SeesNow(now);", StringComparison.Ordinal));
+        Assert.Contains("WakesFrom = says.WakesFrom(downed, (long)now),", gui, StringComparison.Ordinal);
+    }
+
     // The frame of one who aims goes by the camera and the players as they stand when the picture is drawn: asked for before them it trails a picture behind.
     [Fact]
     public void TheAimsFrameFollowsWhenTheCameraAndThePlayersHaveTheirPlaces()

@@ -18,6 +18,7 @@ public static partial class GuiStates
         new("the call was lost, and E is still down", Fallen(new(160) { LeavesBackpack = true, WasLost = true }) with { E = EHeld.Over }) { Still = 9 },
         new("help is on its way", Fallen(new(14) { LeavesBackpack = true, Called = true })) { Still = 9 },
         new("you wake soon", Fallen(new(0) { LeavesBackpack = true })) { Still = 9 },
+        new("down, and the server is silent", Fallen(new(14) { LeavesBackpack = true, Called = true }) with { Word = new(WordKind.Silent, 5) }) { Still = 9 },
         new("awake in the outpost", InTownNow with { Word = new(WordKind.Woke, 1), OwnBackpack = new(GuiSide.Right, 822), Goal = new(GoalIs.Fetch, GuiSide.Right, 820) }) { Still = 0 },
         new("the way to your backpack", new GuiState { Zone = (byte)Zone.FreeLand, OwnBackpack = new(GuiSide.Ahead, 340) }) { Still = 0 },
         new("your backpack lies by the silo", new GuiState { Silo = Two(1, 0b001, 0b010), OwnBackpack = new(GuiSide.Left, 7) }) { Still = 4 },

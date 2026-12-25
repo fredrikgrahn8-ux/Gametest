@@ -27,6 +27,9 @@ public sealed class Waking
     private bool isUp;
     private long? standsSinceMs;
 
+    /// <summary>Whether it is up and it is not known yet what that was.</summary>
+    public bool IsAwaited => isUp;
+
     /// <summary>One who lay there is up.</summary>
     public void Up() => (isUp, standsSinceMs) = (true, null);
 

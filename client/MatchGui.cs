@@ -85,6 +85,8 @@ public partial class Match
         ScreenKeys(now);
         says.Look(new Link(connection?.IsUp ?? false, welcome is not null, groundReady, standing, faulty, (long)(now - Math.Min(now, lastWorldAtMs)), Covered: start?.IsSeen == false, XCm: (int)Math.Round(x * 100f), ZCm: (int)Math.Round(z * 100f)), (long)now);
 
+        heardSounds.Lies(downed || distress.IsDown, (long)now);
+
         // Struck behind the start screen: it goes in that frame, and what is written is there in the next, for the picture can stand still after it.
         screen.ShowAtOnce(start?.IsSeen == false);
         if (own is not null)
@@ -420,6 +422,7 @@ public partial class Match
         LampThingId = lampThingId,
         Pace = pace.Shown,
         Distress = distress,
+        WakesFrom = says.WakesFrom(downed, (long)now),
         Word = says.Now((long)now),
     };
 

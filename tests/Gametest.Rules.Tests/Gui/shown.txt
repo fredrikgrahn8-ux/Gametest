@@ -1496,6 +1496,13 @@ Alt: Word Top {18} Help is on its way, you wake in the outpost in 14 s // A resc
 new: Word Top {15} You are down, you wake soon // Your backpack stays here, with your tools and ore.
 known: Word Top {10} You are down, you wake soon, your backpack stays here (more)
 Alt: Word Top {15} You are down, you wake soon // Your backpack stays here, with your tools and ore.
+== fallen: down, and the server is silent
+new: Word Top {14} The server is silent, 5 s // Another takes over, most often within 30 s.
+new: Self BottomLeft {11} Suit 0 %, you are down (line 0) // You cannot move or work.
+known: Word Top {9} The server is silent, 5 s, another takes over (more)
+known: Self BottomLeft {6} Suit 0 %, you are down (line 0) (more)
+Alt: Word Top {14} The server is silent, 5 s // Another takes over, most often within 30 s.
+Alt: Self BottomLeft {11} Suit 0 %, you are down (line 0) // You cannot move or work.
 == fallen: awake in the outpost
 new: Word Top {11} You woke in the outpost, your backpack lies where you fell
 new: Steps Left {7} Your backpack, on your right, 822 m

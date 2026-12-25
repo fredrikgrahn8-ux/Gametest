@@ -34,4 +34,47 @@ public class HeardSoundsTests
         Assert.Equal("You hear a shot to the west, about 750 m away.", sounds.Text(5_100));
         Assert.Equal("", sounds.Text(1_200 + HeardSounds.ShotShowsMs));
     }
+
+    // "You are down" says that the shot hit: told of just before the fall or just after, it is not said beside it, but it is heard.
+    [Fact]
+    public void TheShotThatFellsOneIsNotToldOf()
+    {
+        foreach (var at in new[] { 800, 1_000, 1_000 + HeardSounds.OfTheFallMs - 1 })
+        {
+            var sounds = new HeardSounds();
+            for (long now = 0; now < 7_000; now += 10)
+            {
+                if (now == at / 10 * 10)
+                {
+                    sounds.Take(new Heard(10, [Sound(LoudKind.Shot, 0, 250), Sound(LoudKind.Alarm, 0, 500)]), now);
+                }
+
+                sounds.Lies(now >= 1_000, now);
+                Assert.Equal(now is >= 800 and < 1_000 && at == 800, sounds.ShotNow(now) is not null);
+            }
+
+            Assert.Equal(1, sounds.LastShot?.Id);
+        }
+    }
+
+    [Fact]
+    public void AShotAfterTheFallIsToldOfWhileOneLiesThereAndOnceOneIsUp()
+    {
+        var sounds = new HeardSounds();
+        sounds.Lies(false, 0);
+        foreach (var fell in new[] { 1_000, 40_000 })
+        {
+            sounds.Lies(true, fell);
+            sounds.Take(new Heard(10, [Sound(LoudKind.Shot, 0, 250)]), fell + 5);
+            sounds.Lies(true, fell + 500);
+            Assert.Null(sounds.ShotNow(fell + 500));
+
+            var later = fell + (int)HeardSounds.OfTheFallMs;
+            sounds.Lies(true, later);
+            sounds.Take(new Heard(20, [Sound(LoudKind.Shot, 0, 500)]), later);
+            Assert.Equal((ushort)500, sounds.ShotNow(later + 10)?.DistanceMetres);
+            sounds.Lies(false, later + 20);
+            Assert.Equal((ushort)500, sounds.ShotNow(later + 30)?.DistanceMetres);
+        }
+    }
 }

@@ -5,6 +5,7 @@ how | A comrade with the tool can stop it.
 how | A rescue drone fetches you.
 how | All who are near it hear that.
 still "You have no room for it" | And only two things go with you.
+still "another takes over" | Another takes over, most often within # s.
 still "anyone" | Anyone can deliver ore to it here.
 still "Cut " | At # the step starts over. You can do it from here.
 how | At most # at a time. The cells go to your account at the bank.
