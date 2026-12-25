@@ -191,13 +191,18 @@ internal sealed class WornSuit : IPersonDress
             var kind = Kind(part);
             part.Visible = kind switch { "Hands" => !hands, "Undersuit" => !suit, Far => head || !suit || !hands, _ => head };
             var left = hat is not null && (kind == "Hair" || (kind == Far && suit && hands)) ? hat.Body.GetValueOrDefault(part.Name.ToString()) : null;
-            (part.Mesh, part.Skin) = left is null ? (mesh, skin) : (left.Mesh, left.Skin);
+            (part.Mesh, part.Skin) = left is null ? (kind == "Undersuit" && !suit ? SeenOf(mesh, skin) : mesh, skin) : (left.Mesh, left.Skin);
         }
 
         // What covers the mouth is sewn into the coat's collar.
         MouthMetres = Slots.TryGetValue(GearSlot.ChestPlate, out var coat) ? (float)coat.MeasuresFor(body.Who.Size).MouthOver : 0;
         root.Position = new Vector3(0, Slots.TryGetValue(GearSlot.Boots, out var boots) ? (float)boots.MeasuresFor(body.Who.Size).Sole : 0, 0);
     }
+
+    /// <summary>The undersuit as it is seen: whole, or down to the trousers' edge.</summary>
+    private Mesh SeenOf(Mesh mesh, Skin skin) => UndersuitCut.IsFor(Slots.Keys.ToHashSet())
+        ? UndersuitCut.Of(mesh, skin, skeleton, SuitFiles.Of(Slots[GearSlot.LegGuards], body.Who.Size).For(new HashSet<GearSlot> { GearSlot.LegGuards }).Max(f => f.Mesh.GetAabb().End.Y))
+        : mesh;
 
     /// <summary>The light of the lamp on the carrying strap: out of its pane, down and ahead, and no other way.</summary>
     private BoneAttachment3D? Lamp(IReadOnlyList<double> told)
