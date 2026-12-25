@@ -487,6 +487,9 @@ public class GuiDistressTests
         Assert.DoesNotContain(lies, i => i.Kind is GuiKind.Dots or GuiKind.Ability or GuiKind.Target || (i.Kind == GuiKind.Notice && i.Why is not null));
         Assert.Contains(lies, i => i.Title == "You hear a shot");
 
+        // Nor by the alarm of the silo where it fell, which says what can be done about it.
+        Assert.DoesNotContain(Shown(sees with { Distress = After(Down), Suit = Lies, ShotHeard = null }), i => i.Kind == GuiKind.Notice);
+
         // Without the signal it stands as it did.
         Assert.Contains(Shown(sees with { Distress = null, Suit = Lies }), i => i.Kind is GuiKind.Dots or GuiKind.Ability);
     }

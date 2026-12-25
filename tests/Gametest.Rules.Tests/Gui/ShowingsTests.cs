@@ -93,6 +93,11 @@ public class ShowingsTests
         player.Look(2_000);
         Assert.True(player.DotsSay);
         player.Look(3_000, alt: true);
+
+        // At once, and not only when they would have gone by themselves.
+        player.Look(300);
+        Assert.False(player.DotsSay);
+        Assert.True(player.HasDots);
         player.Look(600_000);
         Assert.False(player.DotsSay);
 
