@@ -208,13 +208,14 @@ public sealed record Played(DateOnly Date, string Says);
 /// <param name="Untried">What nobody has tried on the system it is played on.</param>
 /// <param name="HoldsOn">The keys a window goes on holding without the controls.</param>
 /// <param name="Played">Set when it has been played.</param>
+/// <param name="Also">One thing more the reply says in a line of its own: Swedish asks it, English begins the line; null for no such line.</param>
 /// <param name="Draft">Whether it is a draft: a start that nobody has rehearsed is let through, and the page and the section say so.</param>
 public sealed record PlayTest(
     Both Title, string Intro, string Unlocks, string English, string System, string Machine, string Who,
     IReadOnlyList<string> SentenceFiles, IReadOnlyList<Start> Starts, IReadOnlyList<Sentence> Sentences, string IfStuck,
     IReadOnlyList<PlayStep> WhenAllHold, IReadOnlyList<PlayStep> WhenOneDoesNot, Before? Before = null, string? Feel = null,
     string? Link = null, IReadOnlyList<Untried>? Untried = null, IReadOnlyList<HoldsOn>? HoldsOn = null,
-    Played? Played = null, bool Draft = false)
+    Played? Played = null, Both? Also = null, bool Draft = false)
 {
     /// <summary>The pull request's number; the file's name.</summary>
     [JsonIgnore]
