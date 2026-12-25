@@ -7,6 +7,9 @@ namespace Gametest.Rules.People;
 /// <summary>The words over another player's head for what it is seen to do: plain, until the people are drawn doing it.</summary>
 public static class DoingText
 {
+    /// <summary>What is said of one who lies there and has called.</summary>
+    public const string HasCalled = "is down, and has called for help";
+
     /// <summary>"works: break the casing, cutting torch in hand", "waits: lift aboard", "breaching tool in hand", or empty for one who does nothing and holds the carbine.</summary>
     /// <param name="other">The other, as the server told it.</param>
     public static string Of(Other other)
@@ -20,7 +23,7 @@ public static class DoingText
         {
             HandsHold.Torch => "cutting torch in hand",
             HandsHold.Tool => "breaching tool in hand",
-            HandsHold.Signal => "is down, and has called for help",
+            HandsHold.Signal => HasCalled,
             _ => string.Empty,
         };
         return string.Join(", ", new[] { work, hands }.Where(t => t.Length > 0));

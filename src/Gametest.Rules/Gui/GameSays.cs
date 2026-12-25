@@ -10,7 +10,10 @@ namespace Gametest.Rules.Gui;
 /// <param name="Standing">Whether the player stands in the world.</param>
 /// <param name="Faulty">Whether the game cannot go on.</param>
 /// <param name="SilentMs">How long ago the world was last heard of, in milliseconds.</param>
-public readonly record struct Link(bool Up, bool Welcomed, bool GroundReady, bool Standing, bool Faulty, long SilentMs);
+/// <param name="Covered">Whether nothing on the screen can be read: the screen that a match begins with covers it, or the picture stands still behind it.</param>
+/// <param name="XCm">Where the player is, in centimetres.</param>
+/// <param name="ZCm">See <paramref name="XCm"/>.</param>
+public readonly record struct Link(bool Up, bool Welcomed, bool GroundReady, bool Standing, bool Faulty, long SilentMs, bool Covered = false, int XCm = 0, int ZCm = 0);
 
 /// <summary>Which moments of the match are words on the quiet screen, and when. Not thread-safe.</summary>
 public sealed class GameSays
@@ -26,6 +29,13 @@ public sealed class GameSays
 
     private readonly WordNow words = new();
     private bool troubled;
+
+    // One wakes far from where one lay, and the ground there may have to be made first: that word would hide this one.
+    private readonly Waking waking = new();
+    private int leftBackpack;
+
+    // The backpacks that this player's own hand has been at. The answer can be lost with its server, and then nobody says whose hand emptied it.
+    private readonly HashSet<int> handled = [];
     private long? askedAtMs;
     private JobNow? job;
 
@@ -56,6 +66,41 @@ public sealed class GameSays
         }
     }
 
+    /// <summary>The player asks for what lies in a backpack, or for a thing.</summary>
+    /// <param name="id">Its id.</param>
+    public void Asks(int id) => handled.Add(id);
+
+    /// <summary>What is told of the call for help and of the backpacks: that the player woke, and what came of a press.</summary>
+    /// <param name="message">The message.</param>
+    /// <param name="facts">What was known; it takes the message.</param>
+    /// <param name="nowMs">The time.</param>
+    public void Take(IMessage message, DistressFacts facts, long nowMs)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        var (lay, had) = (facts.IsDown, facts.OwnId);
+        var wasNear = facts.Near?.Backpack == had;
+        facts.Take(message, nowMs);
+        if (message is Emptied emptied)
+        {
+            Say(new Word(WordKind.Emptied) { Emptied = emptied }, nowMs);
+        }
+        else if (facts.IsDown)
+        {
+            waking.Down();
+        }
+        else if (lay)
+        {
+            // An older one can lie elsewhere still: only a new one lies where this player fell.
+            leftBackpack = facts.OwnId != 0 && facts.OwnId != had ? 1 : 0;
+            waking.Up();
+        }
+        else if (had != 0 && facts.OwnId != had && !wasNear && !handled.Contains(had))
+        {
+            // It is gone, the player is nowhere near it and has had no hand in it.
+            Say(new Word(WordKind.BackpackGone), nowMs);
+        }
+    }
+
     /// <summary>Something beside the game went wrong. It is said once the ground is there, since that word would hide it.</summary>
     public void Trouble() => troubled = true;
 
@@ -64,6 +109,11 @@ public sealed class GameSays
     /// <param name="nowMs">The time.</param>
     public void Look(in Link link, long nowMs)
     {
+        if (link.Covered)
+        {
+            words.Wait(nowMs);
+        }
+
         // Nothing connects again by itself, so without a connection the game does not look for a server.
         var silent = link is { Up: true, Welcomed: true, Standing: true } && link.SilentMs >= SilentFromMs;
         Lasts(WordKind.Lost, link is { Up: false, Faulty: false }, link.Welcomed ? 0 : GuiWords.NeverAnswered);
@@ -75,6 +125,11 @@ public sealed class GameSays
         {
             troubled = false;
             Say(new Word(WordKind.Trouble), nowMs);
+        }
+
+        if (link is { GroundReady: true, Standing: true } && waking.Look(link.XCm, link.ZCm, stands: true, nowMs) == UpIs.Woken)
+        {
+            Say(new Word(WordKind.Woke, leftBackpack), nowMs);
         }
 
         if (askedAtMs is { } asked && nowMs - asked >= AnswersWithinMs)

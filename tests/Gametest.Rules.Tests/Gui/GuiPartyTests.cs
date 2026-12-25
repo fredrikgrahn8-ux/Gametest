@@ -283,6 +283,46 @@ public class GuiPartyTests
         Assert.Equal([GuiKind.Card, GuiKind.Word, GuiKind.Target], Shown(full).Select(i => i.Kind));
     }
 
+    // The key that no card names is said with the others while Alt is held, and beside it which of the two one goes at.
+    [Theory]
+    [InlineData(false, "you jog")]
+    [InlineData(true, "you walk")]
+    public void TheKeyOfTheWalkIsSaidWhileAltIsHeldWithWhatIsChosen(bool walks, string now)
+    {
+        var state = GuiMatch.StateOf(new ClientSees { WorldAtMs = null, E = EHeld.No, Pace = new(walks, null) });
+
+        var said = Assert.Single(GuiNow.Of(state, Learned.Nothing, true), i => i.Key == "X");
+        Assert.Equal((GuiKind.Self, "Jog or walk", now), (said.Kind, said.Title, Assert.Single(said.Facts)));
+        Assert.Empty(Shown(state));
+    }
+
+    // A touch of the key says what it did, for two seconds, also under another word, at work, in the bag and by a card.
+    [Theory]
+    [InlineData(true, "Walk")]
+    [InlineData(false, "Jog")]
+    public void ATouchOfTheKeySaysWhatItDidForAMoment(bool walks, string word)
+    {
+        var sees = new ClientSees { WorldAtMs = null, E = EHeld.No, NowMs = 10_000, Pace = new(walks, 8_001) };
+        Assert.Equal((GuiKind.Word, GuiPlace.Top, word, null), Assert.Single(Shown(GuiMatch.StateOf(sees)).Select(i => (i.Kind, i.Place, i.Title, i.Why))));
+        Assert.Empty(Shown(GuiMatch.StateOf(sees with { NowMs = 10_001 })));
+
+        Assert.Contains(Shown(GuiMatch.StateOf(sees with { Word = new(WordKind.BuoysAhead) })), i => i.Title == word);
+        Assert.Contains(Shown(GuiMatch.StateOf(sees with { BagOpen = true })), i => i.Title == word);
+        foreach (var working in new[] { false, true })
+        {
+            var atWork = new GuiState { Silo = new SiloHere(2, WorkWay.Fast, Silo.Ore) { Working = working, Party = new(0b001, 0b010, true) }, Notice = new(NoticedBy.Buoy, 1, Channels.Sound, GuiSide.Left), PaceChanged = true, Walks = walks };
+            Assert.Contains(Shown(atWork), i => i.Title == word);
+        }
+    }
+
+    // Who aims, and at whom one aims, is worth more than a word that one can feel in the legs.
+    [Fact]
+    public void ThePaceTakesNoRoomFromWhatIsDangerous()
+    {
+        var fight = new GuiState { Target = new(2, 72), AimedAt = new(50, null), Suit = new(34, BodyState.Healthy), PaceChanged = true, Walks = true };
+        Assert.Equal([GuiKind.Target, GuiKind.Notice, GuiKind.Self], Shown(fight).Select(i => i.Kind).Distinct());
+    }
+
     [Fact]
     public void TheSuitIsTheTraceOfAHitAndAltShowsItWhole()
     {
@@ -406,6 +446,20 @@ public class GuiPartyTests
         foreach (var body in Enum.GetValues<BodyState>())
         {
             Keeps($"{body}", new() { Suit = new(0, body), Lamp = new(LampIs.NoCell) });
+        }
+
+        foreach (var fell in GuiStates.WhereOneFell)
+        {
+            Keeps(fell.Name, fell.State);
+        }
+
+        // A backpack holds 500 ore at most, and no more than two things of one's own go along.
+        foreach (var what in Enum.GetValues<EmptiedWhat>())
+        {
+            foreach (var (stays, things, left) in new[] { (EmptiedStays.None, 2, 0), (EmptiedStays.Room, 2, 2), (EmptiedStays.Along, 1, 1), (EmptiedStays.Room | EmptiedStays.Along, 1, 2) })
+            {
+                Keeps($"{what} {stays}", new() { Word = new(WordKind.Emptied) { Emptied = new((byte)what, 450, things, left * 100, left, (byte)stays) } });
+            }
         }
 
         Keeps("aimed at", new() { AimedAt = new(99, (GuiSide.Behind, 100)) });

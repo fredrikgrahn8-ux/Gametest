@@ -162,13 +162,26 @@ public static partial class GuiWords
         _ => null,
     };
 
+    /// <summary>The danger that one who is hurt is still told of.</summary>
+    public const string OneMoreHit = "one more hit downs you";
+
+    /// <summary>The same once the suit is spent and the body is whole.</summary>
+    public const string TwoMoreHits = "two more hits down you";
+
     /// <summary>What the suit does. A hit that finds it spent takes the body one step down.</summary>
     public static string SuitWhy(SuitNow suit) => suit switch
     {
         { Body: BodyState.Downed } => "You cannot move or work.",
         { Body: BodyState.Damaged } => "One more hit and you are down.",
+        { Suit: <= 0 } => "It is spent. Two more hits take you down.",
         _ => "It takes the hits. When it is spent, two more take you down.",
     };
+
+    /// <summary>What a touch of X chose.</summary>
+    public static string Pace(bool walks) => walks ? "Walk" : "Jog";
+
+    /// <summary>What is chosen, beside the key.</summary>
+    public static string PaceNow(bool walks) => walks ? "you walk" : "you jog";
 
     /// <summary>The lamp, by whether it shines.</summary>
     public static string Lamp(LampNow lamp) => lamp.Is is LampIs.On or LampIs.Lighting ? "Lamp on" : "Lamp out";
@@ -205,7 +218,10 @@ public static partial class GuiWords
         WordKind.BuoyCalls => Calls(word.Calls),
         WordKind.BuoysAhead => BuoysAhead,
         WordKind.Hit => ("You are hit", [Text($"suit −{word.Number} %")], Text($"No shot reaches farther than {Gametest.Logic.AimedShot.RangeCm / CentimetresPerMetre} m: get away.")),
-        WordKind.Down => ("You are down", [], "You cannot move or work. Start the game again."),
+        WordKind.Emptied => Came(word.Emptied),
+        WordKind.Woke => Woke(word.Number),
+        WordKind.BackpackGone => ("Somebody has emptied your backpack", [], null),
+        WordKind.Down => (YouAreDown, [], "You cannot move or work. Start the game again."),
         WordKind.Plainer => ("The land is drawn plainer now", [], "The picture was slow. Press [F4] to have it as it was."),
         WordKind.Trouble => ("Something went wrong", [], "Press [F3] to read what."),
         WordKind.Fault => ("The game cannot go on", [], "Press [F3] to read why."),
@@ -218,7 +234,13 @@ public static partial class GuiWords
         _ => ("The connection is lost", [], "The game does not try again. Press [F3] to read why, then start it again."),
     };
 
-    /// <summary>What a word still says to one who has read its explanation: the way out, or the way on. Null where the title says it, and where the explanation is how things work.</summary>
+    /// <summary>The facts of a word for one who has read its explanation. Where there is not room for all, the cost and the reason go before what one sees.</summary>
+    public static IReadOnlyList<string> FactsOnceKnown(Word word, IReadOnlyList<string> facts) =>
+        StillSaid(word) is not { } still ? facts
+        : word.Kind is WordKind.Emptied || (word.Kind == WordKind.NotByItself && word.Number == (int)SafelyReason.PressAgain) ? [still]
+        : [.. facts, still];
+
+    /// <summary>What a word still says to one who has read its explanation: the way out, the way on, or what that costs. Null where the title says it, and where the explanation is how things work.</summary>
     public static string? StillSaid(Word word) => word.Kind switch
     {
         WordKind.Deal => (ToldWhat?)word.Told?.What switch
@@ -230,6 +252,10 @@ public static partial class GuiWords
         },
         WordKind.Silent => word.Number < LongSilenceSeconds ? "stay: another takes over" : "wait, or start again",
         WordKind.Down or WordKind.Lost => "start the game again",
+        WordKind.NotByItself when word.Number == (int)SafelyReason.PressAgain => "a new press starts it over",
+        WordKind.Emptied => WhyNotAll(word.Emptied),
+        WordKind.Trouble => "F3 says what",
+        WordKind.Fault => "F3 says why",
         _ => null,
     };
 

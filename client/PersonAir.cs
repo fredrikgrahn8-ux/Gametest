@@ -10,13 +10,10 @@ internal sealed partial class PersonAir : Node3D
 {
     // Farther off than this nobody sees them.
     private const float SeenMetres = 26;
-    private const double BreathLasts = 1.2;
-
-    // The breath's width when it is largest.
-    private const float BreathMetres = 0.36f;
 
     private static readonly StringName Gone = "gone";
     private static readonly StringName Thick = "thick";
+    private static readonly StringName Wide = "wide";
     private static GradientTexture2D? shade;
     private static ShaderMaterial? mist;
     private static StandardMaterial3D? glow;
@@ -24,6 +21,7 @@ internal sealed partial class PersonAir : Node3D
 
     private readonly Decal[] soles;
     private readonly MeshInstance3D breath;
+    private readonly Breath cloud = new();
     private readonly float chance;
     private readonly Node3D flame = new() { Name = "Flame", TopLevel = true, Visible = false };
     private readonly OmniLight3D light = new() { LightColor = new Color(1f, 0.72f, 0.42f), OmniRange = 4.5f, OmniAttenuation = 1.6f, Position = new Vector3(0, 0, -0.1f) };
@@ -33,9 +31,7 @@ internal sealed partial class PersonAir : Node3D
         CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = SeenMetres,
     };
     private double breathes;
-    private double since = BreathLasts;
     private float strength;
-    private Vector3 moves;
     private double burns;
 
     /// <summary>For Godot, which wants every node to have a constructor without parameters.</summary>
@@ -64,7 +60,7 @@ internal sealed partial class PersonAir : Node3D
         mist ??= new ShaderMaterial { Shader = WornSurfaces.ShaderAt("res://materials/person_breath.gdshader") };
         breath = new MeshInstance3D
         {
-            Name = "Breath", TopLevel = true, Visible = false, Mesh = new QuadMesh { Size = BreathMetres * Vector2.One }, MaterialOverride = mist, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Name = "Breath", TopLevel = true, Visible = false, Mesh = new QuadMesh(), MaterialOverride = mist, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             VisibilityRangeEnd = SeenMetres,
         };
         AddChild(breath);
@@ -109,21 +105,21 @@ internal sealed partial class PersonAir : Node3D
     {
         var before = PersonBearing.BreathOut(breathes);
         breathes += delta / PersonBearing.BreathSeconds(effort);
-        since += delta;
+        var (from, to, takes) = (ToRules(mouth), ToRules(ahead), ToRules(wind));
         if (before <= 0 && PersonBearing.BreathOut(breathes) > 0 && cold > 0.05f)
         {
-            (since, strength) = (0, cold * (0.42f + (0.25f * (float)effort)));
-            moves = (0.42f * ahead) + new Vector3(0, 0.06f, 0);
-            breath.GlobalPosition = mouth + (0.04f * ahead);
+            strength = cold * (0.34f + (0.2f * (float)effort));
+            cloud.Leave(from, to);
         }
 
-        breath.Visible = since < BreathLasts;
+        cloud.Go(from, to, takes, delta);
+        breath.Visible = cloud.Share > 0;
         if (breath.Visible)
         {
-            moves = moves.Lerp((0.22f * wind) + new Vector3(0, 0.1f, 0), 1 - Mathf.Exp(-1.8f * (float)delta));
-            breath.GlobalPosition += (float)delta * moves;
-            breath.SetInstanceShaderParameter(Gone, (float)(since / BreathLasts));
-            breath.SetInstanceShaderParameter(Thick, strength);
+            breath.GlobalPosition = new Vector3(cloud.At.X, cloud.At.Y, cloud.At.Z);
+            breath.SetInstanceShaderParameter(Gone, (float)cloud.Gone);
+            breath.SetInstanceShaderParameter(Wide, 2 * (float)cloud.Radius);
+            breath.SetInstanceShaderParameter(Thick, strength * (float)cloud.Share);
         }
     }
 
@@ -144,6 +140,8 @@ internal sealed partial class PersonAir : Node3D
         sparks.GlobalPosition = at;
         sparks.Direction = (-along + (0.9f * Vector3.Down)).Normalized();
     }
+
+    private static System.Numerics.Vector3 ToRules(Vector3 v) => new(v.X, v.Y, v.Z);
 
     private static StandardMaterial3D Shining(Color colour) => new() { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = colour };
 

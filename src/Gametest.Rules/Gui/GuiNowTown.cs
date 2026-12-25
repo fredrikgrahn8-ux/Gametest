@@ -40,7 +40,7 @@ public static partial class GuiNow
     private static Draft OfFreeOrder(int missing, long siloOre)
     {
         var card = InTown(GuiWords.TakeOrder, [GuiWords.Wanted(missing), GuiWords.For((long)missing * FoundryOrder.PriceWh)], GuiWords.OrderWhy(siloOre));
-        return siloOre > 0 ? card : StillSays(card, GuiWords.Wanted(missing), GuiWords.SiloIs(siloOre));
+        return siloOre > 0 ? card : StillSays(card, GuiWords.WantedFor(missing, (long)missing * FoundryOrder.PriceWh), GuiWords.SiloIs(siloOre));
     }
 
     // What one who has read the words is still told: the state and the way are never learned, only how things work.
@@ -97,17 +97,28 @@ public static partial class GuiNow
             sum.LastNoticed)
         : null;
 
-    // For as long as it is the goal, however often it has been shown: a way is nothing that one learns.
-    private static List<GuiItem> OfGoal(GuiState state, Screen screen)
+    // For as long as it is the goal, however often it has been shown: a way is nothing that one learns. The way to one's own
+    // backpack comes first, and stands beside a card too: one falls where there is something to do.
+    private static IEnumerable<GuiItem> OfGoal(GuiState state, Screen screen)
     {
-        if (state is not { BagOpen: false, KeysElsewhere: false, Goal: { } goal } || screen.Shown.Any(i => i.Kind is GuiKind.Card or GuiKind.Countdown))
+        if (state is not { BagOpen: false, KeysElsewhere: false } || screen.Shown.Any(i => i.Kind == GuiKind.Countdown))
         {
-            return [];
+            yield break;
         }
 
-        var title = GuiWords.GoalTitle(goal.What);
-        return [new GuiItem(GuiKind.Steps, GuiPlace.Left, string.Empty, title, [GuiWords.WhereAndHowFar(goal.Side, goal.Metres)], null, null)];
+        if (state.OwnBackpack is { } own)
+        {
+            yield return Way(GuiWords.YourBackpack, own.Side, own.Metres);
+        }
+
+        if (state.Goal is { } goal && screen.Shown.All(i => i.Kind != GuiKind.Card))
+        {
+            yield return Way(GuiWords.GoalTitle(goal.What), goal.Side, goal.Metres);
+        }
     }
+
+    private static GuiItem Way(string to, GuiSide side, int metres) =>
+        new(GuiKind.Steps, GuiPlace.Left, string.Empty, to, [GuiWords.WhereAndHowFar(side, metres)], null, null);
 
     // The hour, the zone, and what is owned: with Alt.
     private static IEnumerable<Draft> OfOutside(GuiState state)

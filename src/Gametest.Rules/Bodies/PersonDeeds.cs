@@ -38,6 +38,9 @@ public readonly record struct OwnKnown
 
     public bool Creeps { get; init; }
 
+    /// <summary>Whether the player strolls when it goes slowly.</summary>
+    public bool Strolls { get; init; }
+
     /// <summary>What is carried, in grams, and what of it is in the hands.</summary>
     public int CarriedG { get; init; }
 
@@ -59,6 +62,9 @@ public readonly record struct OtherKnown
 {
     /// <summary>The speed as shown, in metres a second.</summary>
     public double Speed { get; init; }
+
+    /// <summary>Whether the server says that the player strolls when it goes slowly.</summary>
+    public bool Strolls { get; init; }
 
     /// <summary>Whether the server says that the player is downed.</summary>
     public bool IsDowned { get; init; }
@@ -83,6 +89,7 @@ public readonly record struct OtherKnown
     public static OtherKnown Of(Other? told, double speed) => told is null ? new() { Speed = speed } : new()
     {
         Speed = speed,
+        Strolls = told.Strolls,
         IsDowned = told.Body == (byte)Gametest.Logic.BodyState.Downed,
         LocksOnYou = told.WarnPercent > 0,
         Step = told.WorkStep > 0 && told.WorkStep <= PersonDeeds.StepsOf(told.WorkJob).Count ? told.WorkStep - 1 : null,
@@ -111,9 +118,10 @@ public static class PersonDeeds
             Deed = own.IsDowned ? Deed.Lies : step is { } at ? PersonBearing.OfStep(IsRepair(own), at) : Deed.None,
             GoesOn = !own.IsDowned && step is not null && own.Job!.Working,
             Share = step is { } on ? ShareDone(own, on) : 0,
-            Creeps = PersonBearing.SeemsToCreep(own.Speed) || own.Creeps,
+            Creeps = PersonBearing.SeemsToCreep(own.Speed, own.Strolls) || own.Creeps,
+            Strolls = own.Strolls,
             Ready = own.Marks,
-            Aims = own.Marks && own.Locks && own.Speed < PersonBearing.CreepsBelow,
+            Aims = own.Marks && own.Locks && PersonBearing.CanAim(own.Speed, own.Strolls),
             Load = PersonBearing.Load(own.CarriedG),
             Hand = own.Hand,
             IsLampLit = own.IsLampLit,
@@ -152,9 +160,10 @@ public static class PersonDeeds
             Deed = other.IsDowned ? Deed.Lies : step is { } at ? PersonBearing.OfStep(other.IsRepair, at) : Deed.None,
             GoesOn = !other.IsDowned && step is not null && other.StepGoes,
             Share = step is not { } part ? 0 : own.Job is { } job && IsRepair(own) == other.IsRepair && JobText.StepOf(job) == part ? ShareDone(own, part) : SomewhereInIt,
-            Creeps = PersonBearing.SeemsToCreep(other.Speed),
+            Creeps = PersonBearing.SeemsToCreep(other.Speed, other.Strolls),
+            Strolls = other.Strolls,
             Ready = other.LocksOnYou,
-            Aims = other.LocksOnYou && other.Speed < PersonBearing.CreepsBelow,
+            Aims = other.LocksOnYou && PersonBearing.CanAim(other.Speed, other.Strolls),
             Hand = other.Hand,
         };
     }

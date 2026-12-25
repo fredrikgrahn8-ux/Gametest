@@ -6,7 +6,7 @@ import json
 import os
 
 # In order: the coat's membrane, heat-mirror cloth, ribbed seal, cloth, filled cloth, the boots' mould, pack cloth, the hat's mould, sheet, bare metal, rubber, glove, knitted, the cape's membrane, pressed shell, a patch.
-SHELL = 14
+PACK, SHELL = 6, 14
 MIRROR, GLASS, WIRE, THREAD = "#7d8482", "#0d1211", "#7b7d78", "#8f897b"
 COAT = {
     "woman": (["#643c34", "#6d706b", "#2b2b29", "#3b3e3d", "#464138", "#303335", "#545c56", "#444640", "#3a4041", "#6b6c66", "#272828", "#32363a", "#45484a", "#403a39", "#4b514e", "#4c5655"],
@@ -30,6 +30,10 @@ HUNTER = {
             ["#79766a", "#746b5e", "#403f3c", "#5e5b4c", "#6e695b", "#615b50", "#706b5d", "#6e6a5b", "#73736e", "#8e8c85", "#434240", "#4d4843", "#605d55", "#615b50", "#65645d", "#6b6b62"]),
 }
 
+# The front that is worn at the outpost's counter: glass cloth that was pale when it lay under a hull's plates, a pocket of the plate itself, and eyelets of steel.
+COUNTER = {PACK: ("#74776c", "#94968a"), SHELL: ("#5c645f", "#7d827c")}
+EYELET = "#8c8e88"
+
 
 def of(suit, who):
     whole, bared, signal, stripe = COAT[who]
@@ -42,6 +46,8 @@ def of(suit, who):
             whole[stuff], bared[stuff] = new, worn
     # The mirror cloth where an edge is turned out, wire on the boots, glass in sheet, the signal colour on shells, a dark stripe in what is knitted, thread on what is mended.
     sewn = [MIRROR, stripe, stripe, stripe, stripe, WIRE, WIRE, stripe, GLASS, WIRE, WIRE, stripe, stripe, MIRROR, signal, THREAD]
+    for stuff, (new, worn) in COUNTER.items() if suit == "counter" else ():
+        whole[stuff], bared[stuff], sewn[PACK] = new, worn, EYELET
     return {"whole": whole, "bared": bared, "sewn": sewn}
 
 

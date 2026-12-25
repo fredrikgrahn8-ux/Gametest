@@ -17,6 +17,11 @@ public sealed class FigureSide
 
     private bool isRight;
 
+    /// <summary>Looks where the figure is now, as the engine counts: from the left of the picture.</summary>
+    /// <param name="seen">Its middle, and the picture's width and height; null while it is not seen, which changes nothing.</param>
+    /// <returns>Whether it stands in the right half.</returns>
+    public bool Look((double X, double Width, double Height)? seen) => Look(seen is { } at ? (at.X - (at.Width / 2)) / at.Height : (double?)null);
+
     /// <summary>Looks where the figure is now.</summary>
     /// <param name="at">Its middle, in shares of the window's height to the right of the window's; null while it is not seen, which changes nothing.</param>
     /// <returns>Whether it stands in the right half.</returns>

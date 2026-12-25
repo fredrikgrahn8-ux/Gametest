@@ -15,7 +15,7 @@ public sealed class StepSounds
     /// <summary>From this load the straps are heard.</summary>
     public const int HeavyFromKg = 10;
 
-    // The seconds of the three clips the figure walks by, each two steps long (measured in UAL1_Standard).
+    // The seconds of the clips the figure walks by, each two steps long (measured in UAL1_Standard, which the stroll is made from too).
     private const double WalkClipSeconds = 1.3333;
     private const double JogClipSeconds = 0.9333;
     private const double SprintClipSeconds = 0.6667;
@@ -26,13 +26,15 @@ public sealed class StepSounds
 
     /// <summary>The steps in a second at a speed: those that the figure takes, so that ear and eye agree.</summary>
     /// <param name="metresPerSecond">The speed shown.</param>
+    /// <param name="strolls">Whether it strolls when it goes slowly.</param>
     /// <returns>Steps in a second; 0 standing still.</returns>
-    public static double PerSecond(double metresPerSecond)
+    public static double PerSecond(double metresPerSecond, bool strolls = false)
     {
-        var pick = Gait.Pick(Math.Clamp(metresPerSecond, 0, Gait.MaxShownSpeed));
+        var shown = Math.Clamp(metresPerSecond, 0, Gait.MaxShownSpeed);
+        var pick = Gait.AsSaid(Gait.Pick(shown), strolls, shown);
         return pick.Clip switch
         {
-            Gait.Walk => 2 * pick.PlayRate / WalkClipSeconds,
+            Gait.Walk or Gait.Stroll => 2 * pick.PlayRate / WalkClipSeconds,
             Gait.Jog => 2 * pick.PlayRate / JogClipSeconds,
             Gait.Sprint => 2 * pick.PlayRate / SprintClipSeconds,
             _ => 0,
@@ -72,12 +74,12 @@ public sealed class StepSounds
     public IEnumerable<SoundLayer> Own(SoundSeen seen, double seconds)
     {
         ArgumentNullException.ThrowIfNull(seen);
-        if (!Falls(seen.SpeedMetresPerSecond, seconds))
+        if (!Falls(seen.SpeedMetresPerSecond, seen.Strolls, seconds))
         {
             yield break;
         }
 
-        var pace = PaceOf(seen.SpeedMetresPerSecond);
+        var pace = PaceOf(seen.SpeedMetresPerSecond, seen.Strolls);
         var strength = FootSignature.Of(pace, seen.Ground, seen.LoadKg).Sound;
         if (Loudness.At(Loudness.ReachMetres(strength, seen.Conditions), OwnFeetMetres) is not { } rule)
         {
@@ -105,12 +107,12 @@ public sealed class StepSounds
     public IEnumerable<SoundLayer> Of(WalkerSeen walker, SoundSeen seen, double seconds)
     {
         ArgumentNullException.ThrowIfNull(seen);
-        if (!Falls(walker.SpeedMetresPerSecond, seconds))
+        if (!Falls(walker.SpeedMetresPerSecond, walker.Strolls, seconds))
         {
             yield break;
         }
 
-        var strength = FootSignature.Of(PaceOf(walker.SpeedMetresPerSecond), walker.Ground, 0).Sound;
+        var strength = FootSignature.Of(PaceOf(walker.SpeedMetresPerSecond, walker.Strolls), walker.Ground, 0).Sound;
         var metres = walker.Place.Metres;
         if (Loudness.At(Loudness.ReachMetres(strength, seen.Conditions, walker.ClearLine), metres) is { } heard)
         {
@@ -118,12 +120,12 @@ public sealed class StepSounds
         }
     }
 
-    private static Pace PaceOf(double metresPerSecond) => Paces.FromSpeed((int)Math.Round(Math.Max(0, metresPerSecond) * 100));
+    private static Pace PaceOf(double metresPerSecond, bool strolls) => Paces.AsSeen((int)Math.Round(Math.Max(0, metresPerSecond) * 100), strolls);
 
     // Whether a foot comes down in this look. At most one: a hitch does not make a drum roll.
-    private bool Falls(double metresPerSecond, double seconds)
+    private bool Falls(double metresPerSecond, bool strolls, double seconds)
     {
-        var each = PaceOf(metresPerSecond) == Pace.Still ? 0 : PerSecond(metresPerSecond);
+        var each = PaceOf(metresPerSecond, strolls) == Pace.Still ? 0 : PerSecond(metresPerSecond, strolls);
         if (each <= 0)
         {
             _phase = 0.6;

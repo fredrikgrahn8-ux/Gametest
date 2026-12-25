@@ -321,13 +321,14 @@ internal sealed partial class LandView : Node3D
         things!.Follow();
         outpost?.Follow();
         outpost?.Shelter(air!);
+        outpost?.Look(people.Where(p => p.Visible).Select(p => crowd?.Of(p)?.Eyes ?? (p.GlobalPosition + (1.6f * Vector3.Up))), delta);
         air!.Follow(camera.GlobalPosition, pixel, light.IsStill ? 0 : delta);
         if (crowd is not null || IsTurn())
         {
             ShowPeople(people, surface.Gathered, things.Stead, light, delta);
         }
 
-        feet!.Follow(people, 1 - light.Weather.Shade);
+        feet!.Follow(people, (x, z) => ground.DrawnSurface(x, z).Up, light.Weather.Underfoot(light.Night), light.Weather.FogDensity);
     }
 
     /// <summary>Puts the highland there when it is time, and says whether it is: in one piece, or its ground first and then its things while something stands before it.</summary>

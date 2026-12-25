@@ -97,6 +97,8 @@ waking; emptying; the screen; a bot that falls. The risk is in waking: the silo 
 - Whoever sees one lying reads `is down, and has called for help` over it, and nothing before the call that was not there before.
 - One who walks a comrade along (T) and falls no longer asks it along once it has woken, or the comrade would walk after it.
 
+- Whoever is down cannot be harmed, so it is out of the aim: Tab passes over it, and a lock on it is let go in the turn of the fall,
+  or, from another cell server, in the turn that server's next copies come. Without `"distress"` a lock stays on the fallen.
 - A call may be lost with the cell server it was sent to. A new hold of E sends it again; the server counts the first it gets.
 
 **Known limits, not mended**

@@ -88,10 +88,14 @@ public static partial class GuiStates
         new("refused", new GuiState { Word = new(WordKind.Refused, (int)ThingRefusal.NothingGoesThere) }) { Still = 0 },
         new("hit in combat", Combat with { Word = new(WordKind.Hit, 26), Suit = new(34, BodyState.Healthy), AimedAt = new(100, (GuiSide.Left, 60)) }) { Still = 9 },
         new("someone aims, and the suit is worn", new GuiState { AimedAt = new(50, null), Suit = new(74, BodyState.Healthy) }) { Still = 2 },
-        new("the lamp and the keys", new GuiState { InHand = GuiWords.AbilitiesOf(ThingKind.Tool), Lamp = new(LampIs.On, 28), Suit = new(100, BodyState.Healthy), OtherKeys = GuiMatch.OtherKeys }) { Still = 2 },
+        new("the suit is spent", new GuiState { Suit = new(0, BodyState.Healthy) }) { Still = 2 },
+        new("the casing, torch in hand", new GuiState { Silo = Two(0, 0, 0), Carried = [TorchInHand] }) { Still = 4 },
+        new("the casing without its torch", new GuiState { Silo = Two(0, 0, 0) }) { Still = 4 },
+        new("the lamp and the keys", new GuiState { InHand = GuiWords.AbilitiesOf(ThingKind.Tool), Lamp = new(LampIs.On, 28), Suit = new(100, BodyState.Healthy), Walks = false, OtherKeys = GuiMatch.OtherKeys }) { Still = 2 },
         new("the server is silent", new GuiState { Word = new(WordKind.Silent, 12) }) { Still = 0 },
         new("the server is silent for long", new GuiState { Word = new(WordKind.Silent, 95) }) { Still = 0 },
         .. InTown,
+        .. WhereOneFell,
     ];
 
     private static Goal Home => new(GoalIs.Deliver, GuiSide.Behind, 1_480);

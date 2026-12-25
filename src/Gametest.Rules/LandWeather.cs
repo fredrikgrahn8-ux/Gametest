@@ -34,6 +34,10 @@ public readonly record struct LandWeather(float FogDensity, float Sun, float Ove
     private const float AllFillDegrees = 4;
     private const float NoonDegrees = 60;
 
+    // The dark at people's feet when the sun shines, and in a clear night.
+    private const float AlwaysUnderfoot = 0.55f;
+    private const float NightUnderfoot = 0.8f;
+
     // How long it takes for one weather to become another, in seconds; and for all to be dry again after rain.
     private const float TurnsIn = 9;
     private const float DriesIn = 90;
@@ -44,6 +48,13 @@ public readonly record struct LandWeather(float FogDensity, float Sun, float Ove
 
     /// <summary>How dark the sun's shadows are, 0 to 1. Under a closed sky the light comes from all of it and nothing casts one: they pale away as the clouds come, and are not drawn when none is left.</summary>
     public float Shade => 1 - Overcast;
+
+    /// <summary>
+    /// How much is seen of the dark that a body makes on the ground by its own feet, 0 to 1. All of it under a closed sky, where nothing else is dark there; more by night than by day, for lamps cast no shadow; and always
+    /// some, for a roof may keep the sun off, and nobody is to float.
+    /// </summary>
+    /// <param name="night">How far into the night it is, 0 to 1.</param>
+    public float Underfoot(float night) => Math.Max(AlwaysUnderfoot + ((NightUnderfoot - AlwaysUnderfoot) * Math.Clamp(night, 0, 1)), Overcast);
 
     /// <summary>The look of a weather sent as a byte (0 clear, 1 fog, 2 rain); any other value is drawn as clear.</summary>
     public static LandWeather Of(byte weather)

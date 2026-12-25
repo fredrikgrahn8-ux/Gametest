@@ -337,6 +337,15 @@ internal sealed class NameLook(Label3D label)
         (label.OutlineSize, label.OutlineModulate) = quiet ? (Outline, GuiStyle.Dark(GuiStyle.BagVeil)) : (made.OutlineSize, made.OutlineColour);
         label.PixelSize = quiet ? label.PixelSize : made.PixelSize;
     }
+
+    /// <summary>How the name is moved for its last line to end so far above its place; for the quiet look, whose size on the screen is the same from everywhere.</summary>
+    /// <param name="pixels">How far above, in the window's pixels.</param>
+    /// <param name="lines">How many lines it has.</param>
+    public Vector2 Above(float pixels, int lines)
+    {
+        var sizes = new GuiSizes(label.GetViewport().GetVisibleRect().Size);
+        return new(0, (((label.Font.GetHeight(DrawnAt) * lines) + (label.LineSpacing * (lines - 1))) / 2) + (pixels * DrawnAt / sizes.Of(GuiText.KeyInWords)));
+    }
 }
 
 /// <summary>The style's sizes and distances in a window, in its pixels. All follow the window's height.</summary>
@@ -354,6 +363,9 @@ internal readonly record struct GuiSizes(Vector2 Window)
     /// abilities, which stand under it. In a window so narrow that the figure has no room beside it, it stands under the feet.
     /// </summary>
     public float CardTop => MathF.Max(Window.Y - EdgeY - KeyHeight(GuiText.Key) - PartGap - Px(250), CardLeft < (Window.X / 2) + (Window.Y * 0.1f) ? Window.Y * 0.772f : 0);
+
+    /// <summary>Where it begins while the figure lies on the ground: over the body, which lies near the lower edge, whichever way it fell.</summary>
+    public float CardTopOverOneWhoLies => Math.Min(CardTop, Window.Y * 0.6f);
 
     /// <summary>
     /// The card's left edge: beside the player's own figure and not over it. It is as far to the right as the window lets it

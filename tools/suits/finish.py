@@ -68,7 +68,7 @@ class Glb:
         self.root["meshes"].append({"name": name, "primitives": [g]})
         self.root["nodes"].append({"mesh": len(self.root["meshes"]) - 1, "name": name, "skin": 0})
         here = len(self.root["nodes"]) - 1
-        beside = self.root["nodes"].index(self.nodes["Boots"])
+        beside = next(i for i, n in enumerate(self.root["nodes"]) if "mesh" in n)
         for lists in (self.root["scenes"][0]["nodes"], *(n["children"] for n in self.root["nodes"] if "children" in n)):
             if beside in lists:
                 lists.append(here)

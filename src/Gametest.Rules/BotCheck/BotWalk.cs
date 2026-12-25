@@ -72,6 +72,27 @@ public static class BotWalk
         return walk == Walk.Corner && pattern == WalkPattern.Cross ? WalkPattern.Round : pattern;
     }
 
+    /// <summary>
+    /// The bots in the order they come: each group once everyone in the one before is welcomed. The world gives its places to
+    /// whoever joins first. In the town the last places are of the pairs that try the distress signal (<see cref="BotFall"/>),
+    /// where one that cheats does nothing, so there the cheating bots, which are the last ones, come before the others and get
+    /// the first places; in the other walks all come at once.
+    /// </summary>
+    /// <param name="count">The bots of the run.</param>
+    /// <param name="cheaters">How many of them cheat.</param>
+    /// <param name="walk">The run's walk.</param>
+    /// <returns>The groups of indexes, none of them empty.</returns>
+    public static IReadOnlyList<IReadOnlyList<int>> Coming(int count, int cheaters, Walk walk)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        ArgumentOutOfRangeException.ThrowIfNegative(cheaters);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(cheaters, count);
+        var honest = count - cheaters;
+        return walk == Walk.Town && cheaters > 0 && honest > 0
+            ? [[.. Enumerable.Range(honest, cheaters)], [.. Enumerable.Range(0, honest)]]
+            : [[.. Enumerable.Range(0, count)]];
+    }
+
     /// <summary>The state to send at <paramref name="elapsed"/> after the <c>Welcome</c> for bot <paramref name="index"/>, from its <c>Welcome</c> place.</summary>
     public static State At(WalkPattern pattern, int index, State start, TimeSpan elapsed)
     {

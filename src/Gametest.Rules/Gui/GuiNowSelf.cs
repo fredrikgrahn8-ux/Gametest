@@ -5,8 +5,9 @@ namespace Gametest.Rules.Gui;
 /// <summary>What is on the screen about the player: what the game says for a moment, the suit, the lamp and who aims.</summary>
 public static partial class GuiNow
 {
-    private static Draft[] OfWord(GuiState state) => state.Word is { } word && GuiWords.Said(word) is { } said
-        ? [StillSays(new(new(GuiKind.Word, GuiPlace.Top, string.Empty, said.Title, said.Facts, said.Why, null)), [.. said.Facts, .. Said(GuiWords.StillSaid(word))])]
+    private static Draft[] OfWord(GuiState state) => state is { Word.Kind: WordKind.Down, Distress: { } lies } ? [OfLying(lies)]
+        : state.Word is { } word && GuiWords.Said(word) is { } said
+        ? [StillSays(new(new(GuiKind.Word, GuiPlace.Top, string.Empty, said.Title, said.Facts, said.Why, null)), [.. GuiWords.FactsOnceKnown(word, said.Facts)])]
         : [];
 
     // Always, under what the game says for a moment, and always with how they come back: whoever does not have the keys has
@@ -15,13 +16,26 @@ public static partial class GuiNow
         ? [new(new(GuiKind.Word, GuiPlace.Top, string.Empty, GuiWords.KeysElsewhere, [], GuiWords.KeysElsewhereWhy(state.CanHandOver), null), Always: true)]
         : [];
 
-    // A whole suit is worth a word only while someone is marked, and with Alt.
+    // A touch of X is answered where the game speaks, under what it says; it is over in two seconds, and Alt says it any time.
+    // Who has fallen since has no pace, and reads there only that one is down.
+    private static Draft[] OfPace(GuiState state) => state is { PaceChanged: true, Walks: { } walks } and not { Word.Kind: WordKind.Down }
+        ? [new(new(GuiKind.Word, GuiPlace.Top, string.Empty, GuiWords.Pace(walks), [], null, null))]
+        : [];
+
+    // A whole suit is worth a word only while someone is marked, and with Alt. "You are down" says all there is to say of the suit
+    // of one who lies there and will wake.
     private static IEnumerable<Draft> OfSuit(GuiState state, bool more)
     {
-        if (state.Suit is { } suit && (more || suit.Suit < Condition.Fresh.Suit || suit.Body != BodyState.Healthy))
+        if (state.Suit is { } suit && state is not { Word.Kind: WordKind.Down, Distress: not null } && (more || suit.Suit < Condition.Fresh.Suit || suit.Body != BodyState.Healthy))
         {
-            yield return OfSelf(
+            var line = OfSelf(
                 string.Empty, GuiWords.Suit(suit.Suit), GuiWords.Body(suit.Body) is { } body ? [body] : [], GuiWords.SuitWhy(suit), Math.Clamp(suit.Suit / (float)Condition.Fresh.Suit, 0f, 1f));
+            yield return suit switch
+            {
+                { Body: BodyState.Damaged } => StillSays(line, [.. line.Item.Facts, GuiWords.OneMoreHit]),
+                { Body: BodyState.Healthy, Suit: <= 0 } => StillSays(line, [GuiWords.TwoMoreHits]),
+                _ => line,
+            };
         }
 
         if (state.Lamp is { } lamp)
@@ -36,7 +50,7 @@ public static partial class GuiNow
 
         foreach (var (key, does) in more ? state.OtherKeys : [])
         {
-            yield return OfSelf(key, does, [], null, null);
+            yield return OfSelf(key, does, key == PaceKey && state.Walks is { } walks ? [GuiWords.PaceNow(walks)] : [], null, null);
         }
     }
 

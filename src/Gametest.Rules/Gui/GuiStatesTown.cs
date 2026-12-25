@@ -40,7 +40,8 @@ public static partial class GuiStates
         new("the bank", At(OutpostPlace.Bank, OrderIs.Filled)) { Still = 3 },
         new("the bank is open", Opened(OutpostPlace.Bank)) { Still = 10 },
         new("the evening so far", InTownNow with { CellsWh = 29_000, Evening = new(450, 35_000, 2, $"18:04: {SensorText.Name(LineBuoy)} heard you, 40 m to the south of it, with 450 ore.") }) { Still = 0 },
-        new("Alt in town", InTownNow with { Ore = 100, CellsWh = 29_000, Suit = new(100, Gametest.Logic.BodyState.Healthy), OtherKeys = GuiMatch.OtherKeys }) { Still = 0 },
+        new("Alt in town", InTownNow with { Ore = 100, CellsWh = 29_000, Suit = new(100, Gametest.Logic.BodyState.Healthy), Walks = true, OtherKeys = GuiMatch.OtherKeys }) { Still = 0 },
+        new("X goes over to the walk, and a buoy calls", new GuiState { Zone = (byte)Zone.FreeLand, Word = new(WordKind.BuoyCalls) { Calls = new(LineBuoy, 2) }, Walks = true, PaceChanged = true, Goal = new(GoalIs.Fetch, GuiSide.Ahead, 700) }) { Still = 2 },
     ];
 
     private static byte LineBuoy => BuoyLine.WithWorld[^1].Id;

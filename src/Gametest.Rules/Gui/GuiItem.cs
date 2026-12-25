@@ -64,6 +64,12 @@ public enum GuiDo
     /// <summary>Puts the chosen thing down.</summary>
     PutDown,
 
+    /// <summary>Takes what fits out of a backpack that somebody left.</summary>
+    Empty,
+
+    /// <summary>Calls for help, once it has been held (<see cref="DistressFacts.Key"/> counts it).</summary>
+    Call,
+
     /// <summary>What the place at the outpost is for: takes the order, delivers, sells, or opens and closes the locker and the bank.</summary>
     Town,
 }
@@ -161,6 +167,9 @@ public sealed record GuiItem(
 
     /// <summary>Whether the wheel chooses the way while this is shown.</summary>
     public bool HasWays { get; init; }
+
+    /// <summary>Whether the player's own figure lies on the ground under it: it stands higher then, and not over the body.</summary>
+    public bool OverOneWhoLies { get; init; }
 
     /// <summary>Whether it is an ability that can be used at once.</summary>
     public bool Ready { get; init; }

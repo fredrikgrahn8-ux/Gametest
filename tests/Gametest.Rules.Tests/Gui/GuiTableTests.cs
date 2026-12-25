@@ -163,6 +163,10 @@ public class GuiTableTests
             yield return more;
         }
 
+        yield return ("X: the walk is chosen", new() { Walks = true, PaceChanged = true });
+        yield return ("X: the jog is chosen", new() { Walks = false, PaceChanged = true });
+        yield return ("the walk is chosen, and Alt", new() { Walks = true, OtherKeys = GuiMatch.OtherKeys });
+
         yield return ("the breaching tool at rest", new() { InHand = GuiWords.AbilitiesOf(ThingKind.Tool) });
         yield return ("the breaching tool just taken out", new() { InHand = GuiWords.AbilitiesOf(ThingKind.Tool), InHandChanged = true });
         yield return ("the cutting torch at rest", new() { InHand = GuiWords.AbilitiesOf(ThingKind.Torch) });
@@ -298,6 +302,11 @@ public class GuiTableTests
         foreach (var scene in GuiStates.InTown)
         {
             yield return ($"outpost: {scene.Name}", scene.State);
+        }
+
+        foreach (var scene in GuiStates.WhereOneFell)
+        {
+            yield return ($"fallen: {scene.Name}", scene.State);
         }
 
         OutpostNow told = new(Buyer.LowestPriceWh, 200_000, 9_000, new(OrderNow.NoOne, 350, 350), 0);

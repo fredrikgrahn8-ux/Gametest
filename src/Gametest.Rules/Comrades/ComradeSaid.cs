@@ -20,7 +20,10 @@ public enum ComradeWord
     /// <summary>I no longer come along, or do not: why.</summary>
     Ended,
 
-    /// <summary>My distress signal: how it is with me now, a <see cref="Protocol.DistressState"/>, and never where.</summary>
+    /// <summary>
+    /// My distress signal: how it is with me now, a <see cref="Protocol.DistressState"/>, and when I am up what that is, a
+    /// <see cref="UpIs"/>; and never where.
+    /// </summary>
     Distress,
 }
 
