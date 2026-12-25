@@ -13,18 +13,19 @@ internal sealed class LandWreckage : IDisposable
     private readonly Node3D node = new() { Name = "Wreckage" };
     private readonly List<ArrayMesh> meshes = [];
     private readonly StandardMaterial3D hull = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Metallic = 0.25f, Roughness = 0.66f };
+    private readonly ShaderMaterial strand = new() { Shader = WornSurfaces.ShaderAt("res://materials/land_strand.gdshader") };
 
     /// <summary>All of it, under the match.</summary>
     public LandWreckage(Node parent, IReadOnlyList<LandWreck> wrecks)
     {
         foreach (var wreck in wrecks)
         {
-            var isFar = Math.Max(Math.Abs(wreck.Middle.X), Math.Abs(wreck.Middle.Z)) > FarAt;
+            var isFar = wreck.IsGreat || Math.Max(Math.Abs(wreck.Middle.X), Math.Abs(wreck.Middle.Z)) > FarAt;
             var mesh = MeshAdapter.ToArrayMesh(wreck.Mesh, wreck.Colours);
             meshes.Add(mesh);
             node.AddChild(new MeshInstance3D
             {
-                Name = wreck.Name, Mesh = mesh, MaterialOverride = hull, VisibilityRangeEnd = isFar ? 0 : NearMetres,
+                Name = wreck.Name, Mesh = mesh, MaterialOverride = wreck.Sways ? strand : hull, VisibilityRangeEnd = isFar ? 0 : NearMetres,
                 CastShadow = isFar ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
             });
         }
@@ -40,5 +41,6 @@ internal sealed class LandWreckage : IDisposable
         node.Free();
         meshes.ForEach(m => m.Dispose());
         hull.Dispose();
+        strand.Dispose();
     }
 }

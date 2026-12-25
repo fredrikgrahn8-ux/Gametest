@@ -36,10 +36,15 @@ void vertex() {
 	// The ground ends where the rules' does; what is beyond is drawn by itself.
 	vec2 first = (land.xy - land.z) * _vertex_density + 0.5;
 	vec2 last = (land.xy + land.z) * _vertex_density - 0.5;
+	// What lies wholly beyond is sunk out of sight: drawn in to the end it would stand there on edge, as a low wall.
+	vec2 past = max(first - from, from - last);
+	bool is_beyond = max(past.x, past.y) > 2.0 * scale * _vertex_density;
 	from = clamp(from, first, last);
 	to = clamp(to, first, last);
 	place.xz = mix(from, to, glides) * _vertex_spacing;
 	place.y = mix(texelFetch(_height_maps, region_at(from), 0).r, texelFetch(_height_maps, region_at(to), 0).r, glides);
+	// Not in the shadow map: that far down it would lie before all else there, and a low sun would light nothing that stands on the land.
+	place.y -= is_beyond && !IN_SHADOW_PASS ? 500.0 : 0.0;
 	at = place;
 	broad_ = textureLod(chance, at.xz / 211.0, 3.0);
 	traits_ = vec4(0.5, 1.0, 0.0, 0.0);

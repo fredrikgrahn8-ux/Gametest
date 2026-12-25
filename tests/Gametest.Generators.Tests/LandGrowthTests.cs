@@ -23,6 +23,37 @@ public class LandGrowthTests
         Assert.All(all, r => Assert.InRange(r.High, 0, LandGrowth.HighestMetres));
     }
 
+    /// <summary>One who stands at the end of the rules' ground sees on over it, and what lies and grows there is on the ground that is drawn there.</summary>
+    [Fact]
+    public void WhatIsPastTheRulesGroundStandsOnWhatIsDrawnThere()
+    {
+        var beyond = new LandBeyond(World, HighlandGround.TrialSeed);
+        var seen = new SeenGround(beyond.Patches.Select(p => p.Mesh));
+        var growth = new LandGrowth(beyond, Cover, Chance, HighlandGround.TrialSeed);
+        var (places, apart) = (new List<(double X, double Y, double Z)>(), 0.0);
+        for (var i = -80; i < 80; i += 9)
+        {
+            foreach (var (east, north) in new[] { (84, i), (-86, i), (i, 85), (i, -85) })
+            {
+                places.AddRange(growth.Stones(east, north).Groups.SelectMany(g => Feet(g.Numbers, 16)));
+                places.AddRange(growth.Grass(east * 6, north * 6, false, Rich) is { } tufts ? Feet(tufts.Numbers, HighlandTufts.NumbersEach) : []);
+            }
+        }
+
+        var past = places.Where(p => Math.Max(Math.Abs(p.X - World.Middle), Math.Abs(p.Z - World.Middle)) > World.Half).ToArray();
+        Assert.True(past.Length > 2_000, $"{past.Length}");
+        Assert.All(past, p =>
+        {
+            Assert.InRange(p.Y - seen.Height(p.X, p.Z), -1.2, 0.1);
+            apart = Math.Max(apart, Math.Abs(World.Drawn(p.X, p.Z).Height - p.Y));
+        });
+        // At the height of the end itself some would hang metres up.
+        Assert.True(apart > 1, $"{apart}");
+        Assert.Contains("new LandGrowth(beyond, ", HighlandShaderTests.Client("LandWork.cs"), StringComparison.Ordinal);
+
+        static IEnumerable<(double, double, double)> Feet(float[] numbers, int each) => Enumerable.Range(0, numbers.Length / each).Select(i => ((double)numbers[(i * each) + 3], (double)numbers[(i * each) + 7], (double)numbers[(i * each) + 11]));
+    }
+
     [Fact]
     public void NoGrassStandsHigherThanTheKnee()
     {
