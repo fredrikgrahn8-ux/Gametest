@@ -46,6 +46,16 @@ public partial class ClientWiringTests
         Assert.DoesNotContain("body.ShownSpeed =", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
     }
 
+    // A backpack lay there as a plain yellow box for a second, for its form was first asked for when somebody had fallen.
+    [Fact]
+    public void TheBackpacksFormIsAskedForAtTheStartAndAnAwaitedThingIsShownAsTheRulesSay()
+    {
+        var things = ClientProject.RepoFile("client", "LandThings.cs");
+
+        Assert.Contains("foreach (var recipe in new[] { Backpacks.Recipe, ", things, StringComparison.Ordinal);
+        Assert.Contains("Show(box, AwaitedThing.ShowsBox(recipe, ", things, StringComparison.Ordinal);
+    }
+
     [GeneratedRegex(@"TapActions =\s*\[(.*?)\];", RegexOptions.Singleline)]
     private static partial Regex TapActions();
 

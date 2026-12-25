@@ -99,6 +99,11 @@ waking; emptying; the screen; a bot that falls. The risk is in waking: the silo 
 
 - Whoever is down cannot be harmed, so it is out of the aim: Tab passes over it, and a lock on it is let go in the turn of the fall,
   or, from another cell server, in the turn that server's next copies come. Without `"distress"` a lock stays on the fallen.
+- Whoever had the fallen in sight in the turn before the fall sees them lie there for 5 s more, at any distance and without a lock, and
+  over a border between two servers: beyond 80 m the lock alone had kept them in sight, and they vanished in the moment of the hit.
+  It is sight only, nobody new gets it, what stands or rises between hides them, and it is over when they wake or are moved.
+- Who wakes is somebody new in the outpost: in the turn of the waking everybody's sight of them goes, on every cell server, and theirs of
+  everybody. The ordinary rules decide from the new place. A client that is told of both places shows them there at once, with no way between; so does their own.
 - A call may be lost with the cell server it was sent to. A new hold of E sends it again; the server counts the first it gets.
 
 **Known limits, not mended**

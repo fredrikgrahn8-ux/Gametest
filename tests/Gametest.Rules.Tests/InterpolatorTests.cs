@@ -17,6 +17,34 @@ public class InterpolatorTests
         Assert.Equal(50, interpolator.Sample(200)!.Value.XCm);
     }
 
+    // One who wakes in the outpost, seen by somebody who sees both places, stands there and has not slid over the land.
+    [Fact]
+    public void AJumpIsANewPlaceAndNotAWalk()
+    {
+        var interpolator = new Interpolator();
+        interpolator.Add(0, new State(0, 0, 0));
+        interpolator.Add(100, new State(10, 0, 0));
+        interpolator.Add(200, new State(6_000, 0, 0));
+
+        for (var now = 200; now < 1_000; now += 16)
+        {
+            Assert.Equal(6_000, interpolator.Sample(now)!.Value.XCm);
+        }
+
+        interpolator.Add(300, new State(6_100, 0, 0));
+        Assert.InRange(interpolator.Sample(1_000)!.Value.XCm, 6_000, 6_100);
+    }
+
+    // Who runs and is sent seldom has come some way between two states, and is still walked there.
+    [Fact]
+    public void ALongWayOfARunnerIsStillAWay()
+    {
+        var interpolator = new Interpolator();
+        interpolator.Add(0, new State(0, 0, 0));
+        interpolator.Add(1_000, new State(0, 4_000, 0));
+        Assert.InRange(interpolator.Sample(1_100)!.Value.ZCm, 1, 3_999);
+    }
+
     [Fact]
     public void PastTheNewestHoldsTheNewest()
     {
