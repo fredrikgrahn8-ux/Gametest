@@ -24,6 +24,51 @@ SOFT = 0.45
 BEGINS = 1 - USUAL * (1 - 0.38 * USUAL) * (1 + SOFT)
 
 
+def pressed(on, axis, no):
+    """How far out from its axis a sheet lies that is pressed onto a form: where it meets nothing it lies as what is beside it does."""
+    m, n = no.shape[:2]
+    far = np.full((m, n), np.nan)
+    for i, j in np.ndindex(m, n):
+        hit = on.ray_cast(Vector(axis[i, j] + no[i, j] * 0.32), Vector(-no[i, j]), 0.32)
+        if hit[0] is not None:
+            far[i, j] = (np.array(hit[0]) - axis[i, j]) @ no[i, j]
+    around = lambda a: np.stack([np.pad(a, 1, "edge")[1 + y:1 + y + m, 1 + x:1 + x + n] for y in (-1, 0, 1) for x in (-1, 0, 1)])
+    while np.isnan(far).any():
+        with np.errstate(invalid="ignore"):
+            near = np.nansum(around(far), 0) / np.maximum((~np.isnan(around(far))).sum(0), 1)
+        far = np.where(np.isnan(far) & (near > 0), near, far)
+    low = far
+    for _ in range(8):
+        far = np.clip(around(far).mean(0), low - 0.0025, low + 0.0060)
+    for _ in range(2):
+        far = around(far).mean(0)
+    return far
+
+
+def edged(outer, under, no, f):
+    """The outside of a plate, a rounded edge, and a finger's breadth of its inside: its points, its triangles, and which points of the outside are its rim."""
+    m, n = no.shape[:2]
+    ring = lambda q, i: np.concatenate([q[i, i:n - i], q[i + 1:m - i, n - 1 - i], q[m - 1 - i, i:n - 1 - i][::-1], q[i + 1:m - 1 - i, i][::-1]])
+    rim = ring(np.arange(m * n).reshape(m, n, 1), 0)[:, 0]
+    a, b = np.arange(len(rim)), (np.arange(len(rim)) + 1) % len(rim)
+    low = m * n + a
+    side = np.concatenate([np.stack([rim[a], rim[b], low[b]], 1), np.stack([rim[a], low[b], low[a]], 1)])
+    p = np.concatenate([outer.reshape(-1, 3), ring(under, 0)])
+    if (normals_of(outer.reshape(-1, 3), f) * no.reshape(-1, 3)).sum() < 0:
+        f = f[:, ::-1]
+    tri = p[side]
+    if (np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]) * (tri.mean(1) - outer.reshape(-1, 3).mean(0))).sum() < 0:
+        side = side[:, ::-1]
+    return p, np.concatenate([f, side]), rim
+
+
+def faced(q, a, d, some):
+    """Turns a sheet round a bone so that its outside is out, as some of its points tell."""
+    if (normals_of(q.p, q.f)[some] * (q.p - a - np.outer((q.p - a) @ d, d))[some]).sum() < 0:
+        q.f, q.uv = q.f[:, ::-1], q.uv[:, ::-1]
+        q.atlas = q.uv
+
+
 class Suit(suit_coat.Suit):
     def __init__(self, P, cache):
         super().__init__(P, cache)
@@ -242,67 +287,12 @@ class Suit(suit_coat.Suit):
         J, coat = self.J, self.hung["coat"]
         on = tree(coat["p"], coat["f"])
         c, up = J["neck_01"], J["upperarm_l"][2]
-
-        def plate(name, axis, ways, gap, thick, stands=None):
-            """A sheet cast onto the coat: from so many places on an axis, in so many ways out. It is pressed over a last, and does not take the cloth's folds."""
-            m, n = ways.shape[:2]
-            no = unit(ways)
-            far = np.full((m, n), np.nan)
-            for i in range(m):
-                for j in range(n):
-                    hit = on.ray_cast(Vector(axis[i, j] + no[i, j] * 0.32), Vector(-no[i, j]), 0.32)
-                    if hit[0] is not None:
-                        far[i, j] = (np.array(hit[0]) - axis[i, j]) @ no[i, j]
-            around = lambda a: np.stack([np.pad(a, 1, "edge")[1 + y:1 + y + m, 1 + x:1 + x + n] for y in (-1, 0, 1) for x in (-1, 0, 1)])
-            while np.isnan(far).any():
-                with np.errstate(invalid="ignore"):
-                    near = np.nansum(around(far), 0) / np.maximum((~np.isnan(around(far))).sum(0), 1)
-                far = np.where(np.isnan(far) & (near > 0), near, far)
-            low = far
-            for _ in range(8):
-                far = np.clip(around(far).mean(0), low - 0.0025, low + 0.0060)
-            for _ in range(2):
-                far = around(far).mean(0)
-            soft = axis + no * far[..., None]
-            f = grid(n, m, False)
-            face = normals_of(soft.reshape(-1, 3), f).reshape(m, n, 3)
-            face *= np.sign((face * no).sum(-1, keepdims=True))
-            outer = soft + face * (gap + thick + (0 if stands is None else stands[..., None]))
-            under = soft + face * (gap - 0.005 + (0 if stands is None else stands[..., None]))
-            # The outside, a rounded edge, and a finger's breadth of its inside.
-            ring = lambda q, i: np.concatenate([q[i, i:n - i], q[i + 1:m - i, n - 1 - i], q[m - 1 - i, i:n - 1 - i][::-1], q[i + 1:m - 1 - i, i][::-1]])
-            rim = ring(np.arange(m * n).reshape(m, n, 1), 0)[:, 0]
-            r = len(rim)
-            a, b = np.arange(r), (np.arange(r) + 1) % r
-            low = m * n + a
-            side = np.concatenate([np.stack([rim[a], rim[b], low[b]], 1), np.stack([rim[a], low[b], low[a]], 1)])
-            points_ = np.concatenate([outer.reshape(-1, 3), ring(under, 0)])
-            if (normals_of(outer.reshape(-1, 3), f) * no.reshape(-1, 3)).sum() < 0:
-                f = f[:, ::-1]
-            middle = outer.reshape(-1, 3).mean(0)
-            tri = points_[side]
-            nn = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
-            if (nn * (tri.mean(1) - middle)).sum() < 0:
-                side = side[:, ::-1]
-            f = np.concatenate([f, side])
-            # Thick leather does not crease where the shoulder does: it bends over a hand's breadth.
-            w = drawn(carried(points_, coat), edges_of(f), 24 if name == "yoke shoulder" else 8, 0.5)
-            q = Piece(name, "Cloak", STUFF["leather"], points_, f, four(w), paint=self.paint_yoke)
-            x = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(outer[m // 2], axis=0), axis=1))])
-            y = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(outer[:, n // 2], axis=0), axis=1))])
-            u, v = (k.reshape(-1) for k in np.meshgrid(x, y))
-            lie = lambda k: np.concatenate([k, k[rim]])
-            q.carry = dict(u=lie(u), v=lie(v), eu=lie(np.minimum(u, x[-1] - u)), ev=lie(np.minimum(v, y[-1] - v)), out=np.r_[np.ones(m * n), np.zeros(r)])
-            q.high, q.matters = (q.p, q.f), 1.25
-            q.told = (x[-1], y[-1])
-            self.add(q)
-
         # Over the back, from the collar's foot down between the shoulder blades.
         m = self.cut.trunk.middle(np.array([up - 0.05]))[0]
         a, t = np.meshgrid(np.linspace(np.radians(168), np.radians(12), 29), np.linspace(0, 1, 13))
         down = 0.130 - 0.012 * np.cos(2 * (a - np.pi / 2))
         axis = np.stack([0 * a + np.cos(a) * 0.05, 0 * a + m, c[2] - 0.026 - down * t], -1)
-        plate("yoke back", axis, np.stack([np.cos(a), np.sin(a), 0.75 * (1 - t) ** 1.5], -1), 0.0055, 0.0045)
+        self.plate(on, "yoke back", axis, np.stack([np.cos(a), np.sin(a), 0.75 * (1 - t) ** 1.5], -1), (0.0055, 0.0045))
         for s, x in (("l", 1), ("r", -1)):
             o, e = J[f"upperarm_{s}"], J[f"lowerarm_{s}"]
             d = unit(e - o)
@@ -316,8 +306,36 @@ class Suit(suit_coat.Suit):
             # Broad over the arm, narrow at the neck.
             phi = b * np.radians(32 + 60 * ease(t, 0.05, 0.80) - 10 * ease(t, 0.85, 1.0) * np.abs(b) ** 6)
             ways = np.cos(phi)[..., None] * top[i] + np.sin(phi)[..., None] * ahead[i]
-            plate("yoke shoulder", line[i], ways, 0.0080, 0.0055, 0.0030 * ease(t, 0.6, 1.0))
-        made = [q for q in self.pieces if q.name.startswith("yoke")]
+            self.plate(on, "yoke shoulder", line[i], ways, (0.0080, 0.0055), 0.0030 * ease(t, 0.6, 1.0))
+        self.over_the_coat([q for q in self.pieces if q.name.startswith("yoke")])
+
+    def plate(self, on, name, axis, ways, lies, stands=0):
+        """A sheet cast onto the coat: from so many places on an axis, in so many ways out. It is pressed over a last, and does not take the cloth's folds. It lies so far off the cloth and is so thick, and stands so much farther out."""
+        m, n = ways.shape[:2]
+        no = unit(ways)
+        soft = axis + no * pressed(on, axis, no)[..., None]
+        f = grid(n, m, False)
+        face = normals_of(soft.reshape(-1, 3), f).reshape(m, n, 3)
+        face *= np.sign((face * no).sum(-1, keepdims=True))
+        gap, thick = lies
+        stands = np.zeros((m, n)) + stands
+        outer = soft + face * (gap + thick + stands[..., None])
+        under = soft + face * (gap - 0.005 + stands[..., None])
+        points_, f, rim = edged(outer, under, no, f)
+        # Thick leather does not crease where the shoulder does: it bends over a hand's breadth.
+        w = drawn(carried(points_, self.hung["coat"]), edges_of(f), 24 if name == "yoke shoulder" else 8, 0.5)
+        q = Piece(name, "Cloak", STUFF["leather"], points_, f, four(w), paint=self.paint_yoke)
+        x = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(outer[m // 2], axis=0), axis=1))])
+        y = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(outer[:, n // 2], axis=0), axis=1))])
+        u, v = (k.reshape(-1) for k in np.meshgrid(x, y))
+        lie = lambda k: np.concatenate([k, k[rim]])
+        q.carry = dict(u=lie(u), v=lie(v), eu=lie(np.minimum(u, x[-1] - u)), ev=lie(np.minimum(v, y[-1] - v)), out=np.r_[np.ones(m * n), np.zeros(len(rim))])
+        q.high, q.matters = (q.p, q.f), 1.25
+        q.told = (x[-1], y[-1])
+        self.add(q)
+
+    def over_the_coat(self, made):
+        """These lie outermost from here on, and what comes after is laid on them."""
         first = np.cumsum([0] + [len(q.p) for q in made])
         h = dict(p=np.concatenate([q.p for q in made]), f=np.concatenate([q.f + k for q, k in zip(made, first)]), w=np.concatenate([q.w for q in made]))
         self.hung["cape"] = h
@@ -729,88 +747,92 @@ class Suit(suit_coat.Suit):
     # ---- the boots
     def shafts(self):
         """The boot's shaft: leather up over the half of the calf, turned down at the top, with two straps round it that lie so close that they are painted; their buckles sit on the outside. The trousers go down into it."""
-        J, U = self.J, self.P.under
         for s, x in (("l", 1), ("r", -1)):
-            a, b = self.leg(s)
-            d = unit(b - a)
-            ahead = unit(V(J[f"ball_{s}"][0] - b[0], J[f"ball_{s}"][1] - b[1], 0))
-            f = unit(ahead - (ahead @ d) * d)
-            g = np.cross(d, f)
-            L = np.linalg.norm(b - a)
-            q = np.concatenate([U["p"], self.boot_tops[s]])
-            q = q[q[:, 0] * x > 0]
-            rel = q - a
-            t = rel @ d
-            n = 48
-            A = np.linspace(0, 2 * np.pi, n, endpoint=False)
-            turn = (A + np.pi) % (2 * np.pi) - np.pi
-            s0, s1 = 0.36 * L, L - 0.028
-            S = np.r_[s0, s0 + 0.006, np.linspace(s0 + 0.020, s1 - 0.008, 14), s1]
-            waves = np.column_stack([np.ones(n)] + [h(i * A) for i in (1, 2) for h in (np.cos, np.sin)])
-            R = []
-            for z in S:
-                k = np.abs(t - z) < 0.014
-                r = hull_radius(np.stack([rel[k] @ f, rel[k] @ g], 1), A)
-                even = waves @ np.linalg.lstsq(waves, r, rcond=None)[0]
-                R.append(even + max((r - even).max(), 0) * 0.7)
-            u = (S - S[0]) / (S[-1] - S[0])
-            R = np.stack([np.polyval(np.polyfit(u, np.array(R)[:, i], 3), u) for i in range(n)], 1) + 0.0062
-            # It has sunk into soft rings above the ankle, where it bends.
-            sunk = ease(u, 0.52, 0.70) * ease(u, 1.0, 0.90)
-            R += (0.0034 * np.sin(u * 46)[:, None] * (0.7 + 0.3 * np.cos(A))[None] + 0.0030) * sunk[:, None]
-            # It opens a little over the instep, and its lower end goes with the boot that it is sewn to.
-            R += 0.0030 * ease(u, 0.88, 1.0)[:, None]
-            w = self.bone(**{f"calf_{s}": 1})
-            boot = next(q for q in self.pieces if q.name == "boot" and q.told[3] == x)
-            # What is inside the shaft is drawn in, or its coarse form would come through at the heel.
-            def inside(p):
-                rel = p - a
-                t = rel @ d
-                away = rel - np.outer(t, d)
-                k = (np.arctan2(rel @ g, rel @ f) % (2 * np.pi)) / (2 * np.pi) * n
-                at = np.clip(np.interp(t, S, np.arange(len(S))), 0, len(S) - 1).astype(int)
-                most = R[at, np.round(k).astype(int) % n] - 0.0030 - 0.0080 * ease(t, s1 + 0.004, s1 - 0.012)
-                far = np.linalg.norm(away, axis=1)
-                less = np.minimum(1, most / np.maximum(far, 1e-6))
-                return p - away * ((1 - less) * ease(t, s1 + 0.008, s1 - 0.004))[:, None]
-            boot.p, boot.high = inside(boot.p), (inside(boot.high[0]), boot.high[1])
-            boot = dict(p=boot.p, f=boot.f, w=boot.w)
+            self.shaft(s, x)
 
-            def sewn(p):
-                on = ease((p - a) @ d, s0 + 0.62 * (s1 - s0), s1)[:, None]
-                return four((1 - on) * w + on * carried(p, boot))
-            # Its lower edge is only turned over: a hem that goes up again inside does not stand being made coarse.
-            at = lambda z, r: a + z * d + (r * np.cos(A))[:, None] * f + (r * np.sin(A))[:, None] * g
-            rows = [at(S[0] + 0.001, R[0] - 0.0030)] + [at(z, r) for z, r in zip(S, R)] + [at(S[-1] + 0.0010, R[-1] - 0.0022)]
-            q = sheet(rows, True, "shaft", "Boots", STUFF["leather"], sewn, self.paint_shaft)
-            if (normals_of(q.p, q.f) * (q.p - a - np.outer((q.p - a) @ d, d))).sum() < 0:
-                q.f, q.uv = q.f[:, ::-1], q.uv[:, ::-1]
-                q.atlas = q.uv
-            q.told, q.matters = (a, d, f, g, s0, s1, x), 1.2
-            self.add(q)
-            self.tucked(a, d, f, g, x, S, R, 0 * turn)
-            # The top is turned down: a band that stands off a little at its lower edge.
-            z = s0 + np.array([0.004, -0.0035, -0.0010, 0.020, 0.038, 0.052, 0.0535, 0.050])
-            o = np.array([-0.001, 0.0010, 0.0050, 0.0072, 0.0085, 0.0100, 0.0082, 0.0050])
-            dip = 0.007 * np.cos(A - 0.4 * x) * np.array([0, 0, 0, 0.3, 0.7, 1, 1, 1])[:, None]
-            rows = [a + (zz + dd)[:, None] * d + (np.interp(zz + dd, S, np.arange(len(S)))[:, None] * 0 + 1) * (np.array([np.interp(q_, S, R[:, i]) for i, q_ in enumerate(zz + dd)]) + oo)[:, None] * (np.cos(A)[:, None] * f + np.sin(A)[:, None] * g)
-                    for zz, oo, dd in zip(z, o, dip)]
-            q = sheet(rows, True, "shaft fold", "Boots", STUFF["leather"], w, self.paint_fold)
-            mid = a + np.outer((q.p - a) @ d, d)
-            ring = slice(2 * n, 5 * n)
-            if (normals_of(q.p, q.f)[ring] * (q.p - mid)[ring]).sum() < 0:
-                q.f, q.uv = q.f[:, ::-1], q.uv[:, ::-1]
-                q.atlas = q.uv
-            q.matters = 1.2
-            self.add(q)
-            out = V(x, 0, 0)
-            side = np.arctan2(out @ g, out @ f)
-            for z in (0.36, 0.84):
-                zz = s0 + z * (s1 - s0)
-                r = np.array([np.interp(zz, S, R[:, i]) for i in range(n)])
-                way = np.cos(side) * f + np.sin(side) * g
-                at = a + zz * d + way * (np.interp(side % (2 * np.pi), np.r_[A, 2 * np.pi], np.r_[r, r[0]]) + 0.0024)
-                self.box((0.026, 0.026, 0.0075), (2, 2, 1), "boot buckle", "Boots", sewn(at[None])[0], at, way, self.paint_buckle, up=d)
+    def shaft(self, s, x):
+        J = self.J
+        a, b = self.leg(s)
+        d = unit(b - a)
+        ahead = unit(V(J[f"ball_{s}"][0] - b[0], J[f"ball_{s}"][1] - b[1], 0))
+        f = unit(ahead - (ahead @ d) * d)
+        g = np.cross(d, f)
+        L = np.linalg.norm(b - a)
+        n = 48
+        A = np.linspace(0, 2 * np.pi, n, endpoint=False)
+        s0, s1 = 0.36 * L, L - 0.028
+        S = np.r_[s0, s0 + 0.006, np.linspace(s0 + 0.020, s1 - 0.008, 14), s1]
+        q = np.concatenate([self.P.under["p"], self.boot_tops[s]])
+        R = self.shaft_thick(q[q[:, 0] * x > 0] - a, (d, f, g), A, S)
+        w = self.bone(**{f"calf_{s}": 1})
+        boot = next(q for q in self.pieces if q.name == "boot" and q.told[3] == x)
+        inside = lambda p: self.in_shaft(p, a, (d, f, g), S, R)
+        boot.p, boot.high = inside(boot.p), (inside(boot.high[0]), boot.high[1])
+        boot = dict(p=boot.p, f=boot.f, w=boot.w)
+
+        def sewn(p):
+            on = ease((p - a) @ d, s0 + 0.62 * (s1 - s0), s1)[:, None]
+            return four((1 - on) * w + on * carried(p, boot))
+        # Its lower edge is only turned over: a hem that goes up again inside does not stand being made coarse.
+        at = lambda z, r: a + z * d + (r * np.cos(A))[:, None] * f + (r * np.sin(A))[:, None] * g
+        rows = [at(S[0] + 0.001, R[0] - 0.0030)] + [at(z, r) for z, r in zip(S, R)] + [at(S[-1] + 0.0010, R[-1] - 0.0022)]
+        q = sheet(rows, True, "shaft", "Boots", STUFF["leather"], sewn, self.paint_shaft)
+        faced(q, a, d, slice(None))
+        q.told, q.matters = (a, d, f, g, s0, s1, x), 1.2
+        self.add(q)
+        self.tucked(a, d, f, g, x, S, R, 0 * A)
+        # The top is turned down: a band that stands off a little at its lower edge.
+        z = s0 + np.array([0.004, -0.0035, -0.0010, 0.020, 0.038, 0.052, 0.0535, 0.050])
+        o = np.array([-0.001, 0.0010, 0.0050, 0.0072, 0.0085, 0.0100, 0.0082, 0.0050])
+        dip = 0.007 * np.cos(A - 0.4 * x) * np.array([0, 0, 0, 0.3, 0.7, 1, 1, 1])[:, None]
+        thick = lambda where: np.array([np.interp(q_, S, R[:, i]) for i, q_ in enumerate(where)])
+        rows = [a + (zz + dd)[:, None] * d + (thick(zz + dd) + oo)[:, None] * (np.cos(A)[:, None] * f + np.sin(A)[:, None] * g) for zz, oo, dd in zip(z, o, dip)]
+        q = sheet(rows, True, "shaft fold", "Boots", STUFF["leather"], w, self.paint_fold)
+        faced(q, a, d, slice(2 * n, 5 * n))
+        q.matters = 1.2
+        self.add(q)
+        out = V(x, 0, 0)
+        side = np.arctan2(out @ g, out @ f)
+        for z in (0.36, 0.84):
+            zz = s0 + z * (s1 - s0)
+            r = thick(np.full(n, zz))
+            way = np.cos(side) * f + np.sin(side) * g
+            at = a + zz * d + way * (np.interp(side % (2 * np.pi), np.r_[A, 2 * np.pi], np.r_[r, r[0]]) + 0.0024)
+            self.box((0.026, 0.026, 0.0075), (2, 2, 1), "boot buckle", "Boots", sewn(at[None])[0], at, way, self.paint_buckle, up=d)
+
+    def shaft_thick(self, rel, frame, A, S):
+        """How far out the shaft is at each height and all round: close to what is in it, and even."""
+        d, f, g = frame
+        t = rel @ d
+        waves = np.column_stack([np.ones(len(A))] + [h(i * A) for i in (1, 2) for h in (np.cos, np.sin)])
+        R = []
+        for z in S:
+            k = np.abs(t - z) < 0.014
+            r = hull_radius(np.stack([rel[k] @ f, rel[k] @ g], 1), A)
+            even = waves @ np.linalg.lstsq(waves, r, rcond=None)[0]
+            R.append(even + max((r - even).max(), 0) * 0.7)
+        u = (S - S[0]) / (S[-1] - S[0])
+        R = np.stack([np.polyval(np.polyfit(u, np.array(R)[:, i], 3), u) for i in range(len(A))], 1) + 0.0062
+        # It has sunk into soft rings above the ankle, where it bends.
+        sunk = ease(u, 0.52, 0.70) * ease(u, 1.0, 0.90)
+        R += (0.0034 * np.sin(u * 46)[:, None] * (0.7 + 0.3 * np.cos(A))[None] + 0.0030) * sunk[:, None]
+        # It opens a little over the instep, and its lower end goes with the boot that it is sewn to.
+        R += 0.0030 * ease(u, 0.88, 1.0)[:, None]
+        return R
+
+    def in_shaft(self, p, a, frame, S, R):
+        """What is inside the shaft is drawn in, or its coarse form would come through at the heel."""
+        d, f, g = frame
+        n, s1 = R.shape[1], S[-1]
+        rel = p - a
+        t = rel @ d
+        away = rel - np.outer(t, d)
+        k = (np.arctan2(rel @ g, rel @ f) % (2 * np.pi)) / (2 * np.pi) * n
+        at = np.clip(np.interp(t, S, np.arange(len(S))), 0, len(S) - 1).astype(int)
+        most = R[at, np.round(k).astype(int) % n] - 0.0030 - 0.0080 * ease(t, s1 + 0.004, s1 - 0.012)
+        far = np.linalg.norm(away, axis=1)
+        less = np.minimum(1, most / np.maximum(far, 1e-6))
+        return p - away * ((1 - less) * ease(t, s1 + 0.008, s1 - 0.004))[:, None]
 
     # ---- on the skirt
     def pocket(self):
