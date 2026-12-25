@@ -93,11 +93,14 @@ Laid laid(vec4 one, vec3 facing, vec2 bent, vec4 bent_by, vec3 right, vec3 down)
 void light() {
 	// As the engine's own, without gloss: nothing here shines. And the sun stands behind the ground's own hills at last.
 	float falls = max(dot(NORMAL, LIGHT), 0.0) * ATTENUATION;
-	DIFFUSE_LIGHT += falls * LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? max(sun_seen, 0.0) : 1.0);
+	// The sun has lost to clouds and hills what they take where one looks, and sun_over has given it that again. The light that the land gives back (LandLight.fill, the one without any gloss) falls on Terrain3D's
+	// ground too, and has lost nothing.
+	float share = LIGHT_IS_DIRECTIONAL ? max(sun_seen, 0.0) * (SPECULAR_AMOUNT > 0.0 ? 1.0 : sun_here) : 1.0;
+	DIFFUSE_LIGHT += falls * LIGHT_COLOR / PI * share;
 #ifdef LAND
 	// What is dry has no gloss, and asks for none.
 	if (ROUGHNESS <= 0.95) {
-		SPECULAR_LIGHT += gloss(NORMAL, normalize(LIGHT + VIEW), ROUGHNESS, SPECULAR_AMOUNT) * falls * LIGHT_COLOR * (LIGHT_IS_DIRECTIONAL ? max(sun_seen, 0.0) : 1.0);
+		SPECULAR_LIGHT += gloss(NORMAL, normalize(LIGHT + VIEW), ROUGHNESS, SPECULAR_AMOUNT) * falls * LIGHT_COLOR * share;
 	}
 #endif
 }
@@ -213,6 +216,10 @@ void fragment() {
 	float share = 0.0;
 	// Farther off the pictures' own heights are lost, and one goes over into the other more slowly instead.
 	float goes_over = mix(0.12, 0.3, ramp(6.0, 45.0, from_here));
+#ifdef LAND
+	// And never faster than over a pixel, or their border is a flight of steps.
+	goes_over = max(goes_over, 0.6 * min(fwidth(ahead), 1.0));
+#endif
 	if (ahead < goes_over + mix(0.23, 0.08, ramp(6.0, 45.0, from_here))) {
 		Laid there = laid(second, facing, bent, bent_by, right, down);
 		vec4 other = textureGrad(colours, there.where, there.right, there.down);
@@ -311,12 +318,18 @@ void fragment() {
 		// Far off a row is narrower than a pixel is long, and is only a darker land.
 		combs *= mix(0.3, 1.0, 1.0 - ramp(150.0, 420.0, from_here));
 		float strewn = 0.5 + 0.9 * (colour.a - 0.5) + 0.8 * fine.z;
-		ALBEDO = mix(ALBEDO, vec3(0.05, 0.03, 0.037) * (0.6 + 0.9 * colour.a), 0.85 * (1.0 - rocky) * mix(combs.x, ramp(0.3, 0.8, combs.x * (0.6 + strewn) + 0.7 * fine.w - 0.1), 1.0 - ramp(100.0, 300.0, from_here)));
-		ALBEDO = mix(ALBEDO, dot(colour.rgb, vec3(0.4, 0.45, 0.15)) * vec3(1.3, 1.12, 0.88) + vec3(0.05, 0.042, 0.03), 0.75 * (1.0 - rocky) * mix(combs.y, ramp(0.2, 0.8, combs.y * (0.6 + strewn)), 1.0 - ramp(100.0, 300.0, from_here)));
+		// No border is narrower than a pixel: it would be a flight of steps, and move when one walks.
+		float fallen = combs.x * (0.6 + strewn) + 0.7 * fine.w - 0.1;
+		float dust = combs.y * (0.6 + strewn);
+		float fallen_edge = 0.5 * min(fwidth(fallen), 1.0);
+		float dust_edge = 0.5 * min(fwidth(dust), 1.0);
+		float bed_edge = 0.8 * min(fwidth(fine.y), 0.6);
+		ALBEDO = mix(ALBEDO, vec3(0.05, 0.03, 0.037) * (0.6 + 0.9 * colour.a), 0.85 * (1.0 - rocky) * mix(combs.x, ramp(0.3 - fallen_edge, 0.8 + fallen_edge, fallen), 1.0 - ramp(100.0, 300.0, from_here)));
+		ALBEDO = mix(ALBEDO, dot(colour.rgb, vec3(0.4, 0.45, 0.15)) * vec3(1.3, 1.12, 0.88) + vec3(0.05, 0.042, 0.03), 0.75 * (1.0 - rocky) * mix(combs.y, ramp(0.2 - dust_edge, 0.8 + dust_edge, dust), 1.0 - ramp(100.0, 300.0, from_here)));
 		// Beds in the wet: the moss is wine-dark there, and pale threads run through it.
 		// Where it gets drier they end in tufts, and at last in single plants.
 		if (scar.b > 0.02) {
-			float bed = ramp(-0.1, 0.3, scar.b - 0.42 + 1.6 * fine.y + 0.3 * lump.w) * ramp(0.02, 0.12, scar.b);
+			float bed = ramp(-0.1 - bed_edge, 0.3 + bed_edge, scar.b - 0.42 + 1.6 * fine.y + 0.3 * lump.w) * ramp(0.02, 0.12, scar.b);
 			ALBEDO = mix(ALBEDO, dot(ALBEDO, vec3(0.4, 0.45, 0.15)) * vec3(1.16, 0.84, 0.8) * (1.0 + 1.3 * fine.x), 0.6 * bed);
 			// In the rain what lives there opens: a rust-red film over the moss, which is seen as far as the rain lets one see.
 			if (wet > 0.0) {

@@ -100,6 +100,8 @@ float ramp(float from, float to, float x) {
 uniform vec2 clouds_gone = vec2(0.0);
 uniform float clouds_take = 0.0;
 uniform float sun_here = 1.0;
+// The same without the clouds: what the ground's own hills leave of it there.
+uniform float hills_here = 1.0;
 
 float sun_past_the_ground(vec2 at) {
 	return textureLod(sunlit, land_at(at), 0.0).r;

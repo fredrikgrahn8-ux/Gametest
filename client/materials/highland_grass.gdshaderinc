@@ -66,7 +66,7 @@ void vertex() {
 	upright = normalize((VIEW_MATRIX * vec4(0.35 * along.x, 1.0, 0.35 * along.z, 0.0)).xyz);
 	NORMAL = upright;
 	// So near the camera the clouds take as much as there, and the sun's own strength has that already.
-	sun_seen = sun_past_the_ground(root.xz);
+	sun_seen = sun_past_the_ground(root.xz) / hills_here;
 	// Dark at the root and pale at the end, as long as a blade is as broad as a pixel. When it is less, its end is seen as a row of dots: then it has the
 	// ground's own colour, all of it, and nothing is seen to sparkle.
 	float seen = clamp(1.5 * half_blade * wide / (pixel * away) - 0.35, 0.0, 1.0);
