@@ -277,6 +277,9 @@ internal sealed partial class LandView : Node3D
     /// <summary>How much of the way from a player's head to the camera is free, 0 to 1: a house, a roof or the silo that is seen would hide the player from it.</summary>
     public float Free(Vector3 head, Vector3 behind) => IsShown ? Math.Min(outpost?.Free(head, behind) ?? 1, things?.Free(head, behind) ?? 1) : 1;
 
+    /// <summary>Whether a drawn place is inside something solid; never in the old look.</summary>
+    public bool IsIn(Vector3 at) => IsShown && (outpost?.IsIn(at) == true || things?.IsIn(at) == true);
+
     /// <summary>What is under a foot at a drawn place, as it is seen there; null while the old look is what is seen, which knows no more than the rules.</summary>
     public LandTread? TreadAt(Vector3 at) => IsShown && light is not null ? work!.Feet.At(at.X, at.Z, light.Weather.Wet) : null;
 
@@ -372,6 +375,7 @@ internal sealed partial class LandView : Node3D
         {
             crowd ??= new LandPeople(this, ground);
             crowd.Follow(people, stead, light.Weather, PersonBearing.Cold(light.Night, light.Low, weather != 0), delta);
+            crowd.LeaveRoom(camera.GlobalPosition);
         }
         catch (Exception e)
         {
