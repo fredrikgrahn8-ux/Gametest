@@ -88,8 +88,8 @@ def paint_coat(self, c, q):
     # It breaks across at the elbow, and stands in short folds over the belt.
     far, r, turn, elbow, hand, side = coat_paint.sleeve(self, c)
     arm, t = ease(c.v["arm"], 0.48, 0.52), far - elbow
-    pushed(c, np.stack([t + 0.10 * np.abs(turn) * 0.052, turn * 0.052], 1), (0.017, 0.055), 611, 0.0042, arm * np.exp(-(t / 0.075) ** 2), 0.34, 0.42)
-    pushed(c, np.stack([t, turn * 0.052], 1), (0.022, 0.060), 613, 0.0026, arm * ease(t, 0.10, 0.17), 0.24, 0.24)
+    pushed(c, np.stack([t + 0.10 * np.abs(turn) * 0.052, turn * 0.052], 1), (0.017, 0.055), 611, 0.0042, arm * np.exp(-(t / 0.075) ** 2), 0.24, 0.30)
+    pushed(c, np.stack([t, turn * 0.052], 1), (0.022, 0.060), 613, 0.0026, arm * ease(t, 0.10, 0.17), 0.11, 0.12)
     round_ = np.arctan2(c.p[:, 1] - self.cut.trunk.middle(c.p[:, 2]), c.p[:, 0]) * 0.165
     up = c.p[:, 2] - self.cut.belt
     pushed(c, np.stack([round_, up], 1), (0.026, 0.075), 615, 0.0040, (1 - arm) * ease(up, 0.125, 0.030), 0.32, 0.36)
