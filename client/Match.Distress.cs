@@ -33,7 +33,7 @@ public partial class Match
 
     private void ShowDistress(string text)
     {
-        // Only in the log so far: the line on the screen is the quiet screen's to say, through GuiNow.
+        // Only in the log: on the screen it is the quiet screen that says it, through GuiNow, and beside the old one too.
         // The seconds and the metres change all the time: the log has the words up to them.
         var words = text.Split(':')[0];
         if (words != distressLogged)

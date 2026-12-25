@@ -448,6 +448,20 @@ public class GuiPartyTests
             Keeps($"{body}", new() { Suit = new(0, body), Lamp = new(LampIs.NoCell) });
         }
 
+        foreach (var fell in GuiStates.WhereOneFell)
+        {
+            Keeps(fell.Name, fell.State);
+        }
+
+        // A backpack holds 500 ore at most, and no more than two things of one's own go along.
+        foreach (var what in Enum.GetValues<EmptiedWhat>())
+        {
+            foreach (var (stays, things, left) in new[] { (EmptiedStays.None, 2, 0), (EmptiedStays.Room, 2, 2), (EmptiedStays.Along, 1, 1), (EmptiedStays.Room | EmptiedStays.Along, 1, 2) })
+            {
+                Keeps($"{what} {stays}", new() { Word = new(WordKind.Emptied) { Emptied = new((byte)what, 450, things, left * 100, left, (byte)stays) } });
+            }
+        }
+
         Keeps("aimed at", new() { AimedAt = new(99, (GuiSide.Behind, 100)) });
         Keeps("keys", new() { KeysElsewhere = true });
     }

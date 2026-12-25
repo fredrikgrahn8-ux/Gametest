@@ -32,6 +32,15 @@ public sealed record GuiState
     /// <summary>The comrade within reach who can need what E gives them, or null.</summary>
     public ComradeHere? Comrade { get; init; }
 
+    /// <summary>How it is with the call for help while the player is down; null for one who is up, and where nobody can call.</summary>
+    public DistressHere? Distress { get; init; }
+
+    /// <summary>The backpack that somebody left within reach, or null.</summary>
+    public BackpackHere? Backpack { get; init; }
+
+    /// <summary>Where the player's own backpack lies, or null.</summary>
+    public BackpackLies? OwnBackpack { get; init; }
+
     /// <summary>The place at the outpost within reach, or null.</summary>
     public TownHere? Town { get; init; }
 
@@ -340,6 +349,15 @@ public enum WordKind
     /// <summary>The line of listening buoys is near (<see cref="LineAhead"/>).</summary>
     BuoysAhead,
 
+    /// <summary>The player's own backpack no longer lies where it lay, and it was somebody else who emptied it.</summary>
+    BackpackGone,
+
+    /// <summary>What came of a press at a backpack, in <see cref="Word.Emptied"/>.</summary>
+    Emptied,
+
+    /// <summary>The player woke in the outpost; the number is 1 when a backpack lies where they fell.</summary>
+    Woke,
+
     /// <summary>A hit; the number is what it took of the suit.</summary>
     Hit,
 
@@ -376,6 +394,9 @@ public sealed record Word(WordKind Kind, int Number = 0, JobStep? Step = null)
 
     /// <summary>The buoy's call.</summary>
     public BuoyCalls? Calls { get; init; }
+
+    /// <summary>What came of a press at a backpack.</summary>
+    public Emptied? Emptied { get; init; }
 }
 
 /// <summary>What is said of the comrade who is asked to come along (<see cref="ComradeTalk"/>).</summary>

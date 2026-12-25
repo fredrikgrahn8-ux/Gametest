@@ -128,25 +128,35 @@ public class ShowingsTests
         Assert.False(player.DotsSay);
     }
 
+    [Fact]
+    public void AltBringsBackWhatIsLearned()
+    {
+        var state = new GuiState { Silo = new(1, WorkWay.Fast, Silo.Ore) };
+        var learned = GuiNow.LearnedOf(state);
+        var screen = ScreenShown.For(learned);
+        screen.Look(state, false, Start);
+        Assert.All(screen.Items, i => Assert.Null(i.Why));
+        screen.Look(state, true, Start + 100);
+        Assert.Equal(GuiNow.Of(state, learned, true).Select(i => (i.Title, i.Why)), screen.Items.Select(i => (i.Title, i.Why)));
+        Assert.Contains(screen.Items, i => i.Why is not null);
+    }
+
     // The match's screen as the client runs it, a tenth of a second at a time.
     private sealed class Watching
     {
         private const int EveryMs = 100;
         private long now = Start;
-        private Learned learned = Learned.Nothing;
-        private Showings showings = Showings.None;
-        private IReadOnlyList<GuiItem> items = [];
+        private readonly ScreenShown screen = ScreenShown.For(Learned.Nothing);
 
-        public bool HasDots => items.Any(i => i.Kind == GuiKind.Dots);
+        public bool HasDots => screen.Items.Any(i => i.Kind == GuiKind.Dots);
 
-        public bool DotsSay => items.Any(i => i.Kind == GuiKind.Dots && i.Why is not null);
+        public bool DotsSay => screen.Items.Any(i => i.Kind == GuiKind.Dots && i.Why is not null);
 
         public void Look(long forMs, bool alt = false, bool dots = true)
         {
             for (var until = now + forMs; now < until; now += EveryMs)
             {
-                items = showings.Rested(GuiNow.Of(new() { InHand = dots ? GuiWords.Carbine(0, 0) : [] }, learned, alt));
-                (showings, learned) = showings.Next(items, now, learned, alt);
+                screen.Look(new() { InHand = dots ? GuiWords.Carbine(0, 0) : [] }, alt, now);
             }
         }
     }

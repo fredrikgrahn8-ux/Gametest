@@ -166,6 +166,14 @@ public static partial class GuiWords
     /// <summary>"no torch" or "no tool".</summary>
     public static string Without(ThingKind tool) => tool == ThingKind.Torch ? "no torch" : "no tool";
 
+    /// <summary>What can happen in the step, for one who knows how: "alarm halfway", or "alarm" where there is no room; null for nothing.</summary>
+    public static (string Known, string Short)? CanHappen(DisturbanceKind happens) => happens switch
+    {
+        DisturbanceKind.LockCountdown => ("alarm halfway", "alarm"),
+        DisturbanceKind.CasingBinds => ("can jam", "jam"),
+        _ => null,
+    };
+
     /// <summary>"900 ore inside".</summary>
     public static string OreInside(int ore) => Text($"{ore} ore inside");
 

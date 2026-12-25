@@ -26,6 +26,9 @@ public sealed record OtherSeen(int Id, byte Place, int XCm, int ZCm, Perception?
 
     /// <summary>What the player is seen to have in the hands.</summary>
     public HandsHold Hands { get; init; }
+
+    /// <summary>Whether the player lies there.</summary>
+    public bool LiesDown { get; init; }
 }
 
 /// <summary>
@@ -148,6 +151,9 @@ public sealed record ClientSees
     /// <summary>The other players seen.</summary>
     public IReadOnlyList<OtherSeen> Others { get; init; } = [];
 
+    /// <summary>The places of the players told of so far, seen now or not; null when nothing is kept of them.</summary>
+    public PlacesTold? Places { get; init; }
+
     /// <summary>What the buoys notice of the own player.</summary>
     public IReadOnlyList<SensorNotice>? Buoys { get; init; }
 
@@ -189,6 +195,9 @@ public sealed record ClientSees
 
     /// <summary>Whether the walk or the jog is chosen and since when, or null when it is not known.</summary>
     public PaceShown? Pace { get; init; }
+
+    /// <summary>What is known of the call for help and of the backpacks, or null.</summary>
+    public DistressFacts? Distress { get; init; }
 
     /// <summary>What the game says for a moment, or null.</summary>
     public Word? Word { get; init; }

@@ -23,7 +23,8 @@ internal sealed partial class GuiLayout
         var end = sizes.Window.X - sizes.EdgeX;
         var width = Math.Max(sizes.CardWidth, needs);
         var x = DoingBegins(item, end - width);
-        var y = sizes.CardTop;
+        var top = item.OverOneWhoLies ? sizes.CardTopOverOneWhoLies : sizes.CardTop;
+        var y = top;
         if (urgent)
         {
             y = Danger(item, x, y, width - atEnd, end);
@@ -38,7 +39,7 @@ internal sealed partial class GuiLayout
         if (alt)
         {
             var (after, line) = urgent ? (x + width - atEnd, sizes.LineOf(GuiText.Danger)) : (x + indent + Width(act, GuiText.Title), sizes.KeyHeight(GuiText.Key));
-            RestingAlt(Part, after + sizes.ThingGap, sizes.CardTop + (line / 2));
+            RestingAlt(Part, after + sizes.ThingGap, top + (line / 2));
         }
 
         y = urgent ? Aside(item, x + indent, y) : Costs(item, new Vector2(x, y), width, end, indent);

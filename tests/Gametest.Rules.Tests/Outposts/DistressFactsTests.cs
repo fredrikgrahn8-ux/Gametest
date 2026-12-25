@@ -59,12 +59,24 @@ public class DistressFactsTests
         }
 
         Assert.False(facts.IsCalling(4_000));
+        Assert.Equal((false, true), (facts.WasLost(3_900), facts.WasLost(4_000)));
         Assert.StartsWith("You are down. Hold E: call for help", Line(facts, 4_000), StringComparison.Ordinal);
         facts.Key(false, 4_100);
         facts.Key(true, 4_200);
         Assert.NotNull(facts.Key(true, 6_200));
+        Assert.False(facts.WasLost(6_250));
         facts.Take(Called, 6_300);
         Assert.False(facts.IsCalling(6_300));
+        Assert.False(facts.WasLost(60_000));
+
+        // Answered by a server that fell before it had saved it: the next one says that one is just down again.
+        facts.Take(Down, 60_500);
+        Assert.True(facts.WasLost(60_500));
+
+        // Down another time: that call is not this one's.
+        facts.Take(new DistressNow((byte)DistressState.Up), 61_000);
+        facts.Take(Down, 90_000);
+        Assert.False(facts.WasLost(99_000));
     }
 
     [Fact]

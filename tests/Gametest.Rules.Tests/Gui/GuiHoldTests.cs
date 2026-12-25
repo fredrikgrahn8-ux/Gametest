@@ -314,7 +314,7 @@ public class GuiHoldTests
     }
 
     // Every step of both jobs in every way, whoever is at it, with and without what counts, for every hold of E.
-    private static IEnumerable<GuiState> States()
+    internal static IEnumerable<GuiState> States()
     {
         foreach (var job in Enum.GetValues<JobKind>())
         {

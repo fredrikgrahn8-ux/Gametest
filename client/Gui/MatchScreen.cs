@@ -12,13 +12,17 @@ namespace Gametest.Client.Gui;
 public partial class MatchScreen : Control
 {
     private readonly GuiView view = new();
-    private Learned learned = Learned.Nothing;
-    private Showings showings = Showings.None;
+    private ScreenShown shown = ScreenShown.For(Learned.Nothing);
     private string file = "";
     private string told = "";
+    private bool still;
 
     /// <summary>What is on the screen now.</summary>
-    public IReadOnlyList<GuiItem> Items { get; private set; } = [];
+    public IReadOnlyList<GuiItem> Items => shown.Items;
+
+    /// <summary>What is shown is there in the same frame, and does not come by degrees.</summary>
+    /// <param name="atOnce">Whether it is so from now on.</param>
+    public void ShowAtOnce(bool atOnce) => view.Still = still || atOnce;
 
     /// <summary>The screen of the player in a window of a test match, or in the only window.</summary>
     /// <param name="slot">The window, or null.</param>
@@ -29,7 +33,8 @@ public partial class MatchScreen : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
         AddChild(view);
-        learned = Learned.Read(Godot.FileAccess.FileExists(file) ? Godot.FileAccess.GetFileAsString(file) : null);
+        still = view.Still;
+        shown = ScreenShown.For(Learned.Read(Godot.FileAccess.FileExists(file) ? Godot.FileAccess.GetFileAsString(file) : null));
     }
 
     /// <summary>Shows a state from now on. A line in the log says what changed, without its numbers.</summary>
@@ -41,14 +46,12 @@ public partial class MatchScreen : Control
     public void Show(GuiState state, bool more, Rect2 targetAt, bool figureIsRight, long nowMs)
     {
         view.FigureIsRight = figureIsRight;
-        Items = showings.Rested(GuiNow.Of(state, learned, more));
-        view.Show(Items, targetAt);
-        var before = learned;
-        (showings, learned) = showings.Next(Items, nowMs, learned, more);
-        if (!ReferenceEquals(before, learned))
+        if (shown.Look(state, more, nowMs))
         {
             Keep();
         }
+
+        view.Show(Items, targetAt);
 
         var says = string.Join(" | ", Items.Where(i => i.Kind is not (GuiKind.Dots or GuiKind.Ability)).Select(Told));
         if (says != told)
@@ -86,6 +89,6 @@ public partial class MatchScreen : Control
             return;
         }
 
-        to.StoreString(learned.ToText());
+        to.StoreString(shown.Learned.ToText());
     }
 }
