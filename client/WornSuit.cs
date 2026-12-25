@@ -72,7 +72,7 @@ internal sealed class WornSuit : IPersonDress
     }
 
     /// <summary>How far out from the chest's joint what is on the back reaches, in metres.</summary>
-    public float BackMetres => Slots.Where(s => s.Key is GearSlot.Backpack or GearSlot.Cloak or GearSlot.ChestPlate).Select(s => (float)s.Value.MeasuresFor(body.Who).Back).DefaultIfEmpty(BareBack).Max();
+    public float BackMetres => Slots.Where(s => s.Key is GearSlot.Backpack or GearSlot.Cloak or GearSlot.ChestPlate).Select(s => (float)s.Value.MeasuresFor(body.Who.Size).Back).DefaultIfEmpty(BareBack).Max();
 
     /// <summary>The triangles that are drawn near by.</summary>
     public int Triangles => skeleton.GetChildren().OfType<MeshInstance3D>().Where(m => m.Visible && m.VisibilityRangeBegin <= 0).Sum(m => m.Mesh.GetFaces().Length / 3);
@@ -91,7 +91,7 @@ internal sealed class WornSuit : IPersonDress
         ArgumentNullException.ThrowIfNull(body);
         ArgumentNullException.ThrowIfNull(suit);
         // What cannot be read says so before the body is touched.
-        var files = SuitFiles.Of(suit, body.Who);
+        var files = SuitFiles.Of(suit, body.Who.Size);
         var worn = On(body);
         try
         {
@@ -111,7 +111,7 @@ internal sealed class WornSuit : IPersonDress
     public void Wear(IReadOnlyDictionary<GearSlot, Suit> asked)
     {
         ArgumentNullException.ThrowIfNull(asked);
-        var files = asked.Values.Distinct().ToDictionary(suit => suit, suit => SuitFiles.Of(suit, body.Who));
+        var files = asked.Values.Distinct().ToDictionary(suit => suit, suit => SuitFiles.Of(suit, body.Who.Size));
         var wanted = asked.Where(a => files[a.Value].Slots.Contains(a.Key)).ToDictionary();
         if (wanted.Count == Slots.Count && wanted.All(w => Slots.GetValueOrDefault(w.Key) == w.Value))
         {
@@ -139,7 +139,7 @@ internal sealed class WornSuit : IPersonDress
 
         Cloth.TakeUp(skeleton, Slots.GetValueOrDefault(GearSlot.ChestPlate)?.Word, Slots.GetValueOrDefault(GearSlot.Backpack)?.Word);
         lamp?.Free();
-        lamp = Slots.TryGetValue(GearSlot.Harness, out var harness) ? Lamp(harness.MeasuresFor(body.Who).Lamp) : null;
+        lamp = Slots.TryGetValue(GearSlot.Harness, out var harness) ? Lamp(harness.MeasuresFor(body.Who.Size).Lamp) : null;
         Light();
         Cover();
     }
@@ -181,7 +181,7 @@ internal sealed class WornSuit : IPersonDress
     {
         var hands = Slots.ContainsKey(GearSlot.Gloves);
         var suit = GearZones.HidesUndersuit(Slots.Keys.ToHashSet());
-        var hat = Slots.TryGetValue(GearSlot.Helmet, out var worn) ? SuitFiles.Of(worn, body.Who) : null;
+        var hat = Slots.TryGetValue(GearSlot.Helmet, out var worn) ? SuitFiles.Of(worn, body.Who.Size) : null;
         var head = hat is not { Measures.Sealed: true };
         foreach (var (part, mesh, skin) in own)
         {
@@ -191,7 +191,7 @@ internal sealed class WornSuit : IPersonDress
             (part.Mesh, part.Skin) = left is null ? (mesh, skin) : (left.Mesh, left.Skin);
         }
 
-        root.Position = new Vector3(0, Slots.TryGetValue(GearSlot.Boots, out var boots) ? (float)boots.MeasuresFor(body.Who).Sole : 0, 0);
+        root.Position = new Vector3(0, Slots.TryGetValue(GearSlot.Boots, out var boots) ? (float)boots.MeasuresFor(body.Who.Size).Sole : 0, 0);
     }
 
     /// <summary>The light of the lamp on the carrying strap: out of its pane, down and ahead, and no other way.</summary>

@@ -19,16 +19,20 @@ public partial class SuitSurfaceTests
         Assert.Equal(asked.Except(NotSet).Order(StringComparer.Ordinal), set.Order(StringComparer.Ordinal));
     }
 
+    // What the weigh house's keeper wears is cut for her size and for no other.
+    private const string ForHerAlone = "counter";
+
     [Fact]
     public void EveryFileOfEverySuitIsThere()
     {
         // The names are put together in client/Suit.cs and client/SuitFiles.cs.
         var ends = Quoted().Matches(FilesEnds().Match(Client("SuitFiles.cs")).Value).Select(m => m.Groups[1].Value).Append(".json").ToArray();
         var suits = Named().Matches(Client("Suit.cs")).Select(m => m.Groups[1].Value).ToArray();
-        string[] files = ["weaves.webp", .. from suit in suits from who in (string[])["man", "woman"] from end in ends select $"{who}_{suit}{end}"];
+        string[] files = ["weaves.webp", .. from suit in suits from who in suit == ForHerAlone ? ["woman"] : (string[])["man", "woman"] from end in ends select $"{who}_{suit}{end}"];
 
         Assert.Equal(4, ends.Length);
         Assert.Contains("coat", suits);
+        Assert.Contains(ForHerAlone, suits);
         Assert.All(files, name => Assert.True(File.Exists(Path.Combine(Folder(), "suits", name)), $"client/suits/{name} is not there"));
         // Without this beside it the engine does not pack it.
         Assert.All(files.Where(f => !f.EndsWith(".json", StringComparison.Ordinal)), name => Assert.True(File.Exists(Path.Combine(Folder(), "suits", name + ".import")), $"client/suits/{name}.import is not there"));

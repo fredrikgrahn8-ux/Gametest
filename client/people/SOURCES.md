@@ -3,6 +3,8 @@
 A woman and a man of about fifty who have worked out of doors, in a plain undersuit. They are on the bench (`client/Figure.cs`, `client/PersonLook.cs`), and in the match when it is shown in the
 highland's look (`client/LandPeople.cs`); in the old look the plain body is seen as before.
 
+Beside them there is a woman of about sixty who weighs ore at the outpost's counter (`seller`, shown by `client/OutpostSeller.cs`): the woman's body with a face, a skin and hair of her own. She is in the match's picture only, and nobody plays her.
+
 **No real person is meant.** Each face comes from sliders for age, build and form, with numbers that were chosen here (`tools/person/people.json`): no photograph, scan or likeness of anybody was
 used for it, and none is to be. Where the skins' photographs come from is not said by those who made them; only the grain of the skin is left of those here, under what has been painted over it.
 
@@ -36,9 +38,9 @@ All of it by script, and it can be done again: `tools/person/README.md`.
 
 | File | What |
 |---|---|
-| `woman.glb`, `man.glb` | form and skeleton, all three levels |
+| `woman.glb`, `man.glb`, `seller.glb` | form and skeleton, all three levels |
 | `*_skin.webp`, `*_skin_form.webp` | the colour of head and hands; and their form (red, green), dryness (blue) and hollows (alpha) |
 | `*_hair.webp`, `*_hair_form.webp` | strands and where they end; and which way they lie (red, green) and how high in the lock (blue) |
 | `*_eye.webp` | the ball of the eye |
 | `moves.res` | three movements that the four in `locomotion.tres` lack: the fall (`Death01`, whole), the kneeling (`Fixing_Kneeling` at 2.0 s, a pose), and the calm walk (`Stroll`: `Walk_Formal_Loop` with the arms of `Walk_Loop` and a longer step, for some 1.2 m/s where the clips go 1.0). Made by `tools/quaternius/extract.gd` with `moves` first |
-| `woman.json`, `man.json`, `today.json` | what the weapon holds need to know of each body. `today.json` is today's figure's, with the numbers its holds were made with |
+| `woman.json`, `man.json`, `seller.json`, `today.json` | what the weapon holds need to know of each body. `today.json` is today's figure's, with the numbers its holds were made with |

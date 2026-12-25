@@ -14,7 +14,10 @@ internal sealed record Suit(string Word, string Shown)
     /// <summary>The long coat and half cape with a hat, for one who is mostly outdoors.</summary>
     public static Suit Coat { get; } = new("coat", "long coat");
 
-    /// <summary>All of them.</summary>
+    /// <summary>The front that is worn at the outpost's counter: not for anybody who goes out, and so not in the wardrobe.</summary>
+    public static Suit Counter { get; } = new("counter", "counter front");
+
+    /// <summary>All that hang in the wardrobe.</summary>
     public static IReadOnlyList<Suit> All { get; } = [Coat];
 
     /// <summary>The slots that a suit can have a part in, in the order that they are put on: all but what is under it and what is in the hands or carried for itself.</summary>
