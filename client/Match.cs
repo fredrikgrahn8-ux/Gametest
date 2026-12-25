@@ -672,6 +672,11 @@ public partial class Match : Node3D
             try
             {
                 handoff = new ControlHandoff(s, HandoffPort);
+                // A film and a run of frames are given each picture its time, and nobody is in front of them.
+                if (timeline is null && !OS.HasFeature("movie"))
+                {
+                    AddChild(new WindowBehind(handoff, () => land is { IsShown: true, IsReady: true, IsCovered: false } && start?.IsSeen != false));
+                }
             }
             catch (SocketException)
             {
