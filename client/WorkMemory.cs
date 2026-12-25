@@ -11,6 +11,9 @@ internal static class WorkMemory
     // Nobody waits longer than this for what the engine is told of that is let go of.
     private const int MostMs = 1_000;
 
+    /// <summary>Gives back what nobody holds any more, as much of it as can be found beside the frames while one plays on.</summary>
+    public static void GiveBackBeside() => GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: false);
+
     /// <summary>
     /// Gives back what nobody holds any more. The program stands still for it, for some tenths of a second: only for when nobody sees it.
     /// </summary>

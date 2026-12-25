@@ -188,7 +188,7 @@ internal sealed partial class LandStart : Node
                 land.GoOn();
                 break;
             case StartTurn.GivesBack:
-                WorkMemory.GiveBack();
+                land.GiveBack();
                 break;
             case StartTurn.Draws:
                 camera.CullMask = seenBefore;
