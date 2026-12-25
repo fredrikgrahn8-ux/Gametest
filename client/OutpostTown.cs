@@ -163,7 +163,8 @@ internal sealed class OutpostTown : IDisposable
         steps.Clear();
         if (coming.TryPeek(out var file))
         {
-            ResourceLoader.LoadThreadedGet(file)?.Dispose();
+            // Taken out, so that the engine lets go of the asking, and no more: it may be a shader that is held for the next match (WornSurfaces.Held).
+            _ = ResourceLoader.LoadThreadedGet(file);
         }
 
         read.Clear();
