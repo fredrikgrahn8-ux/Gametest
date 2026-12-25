@@ -25,8 +25,8 @@
     {
       "id": "screen",
       "what": {
-        "sv": "den nya skärmen, där [E] gör nästan allt",
-        "en": "the new screen, where [E] does nearly everything"
+        "sv": "den nya skärmen med kort i stället för rader",
+        "en": "the new screen with cards in place of lines"
       }
     },
     {
@@ -56,8 +56,8 @@
     "steps": [
       {
         "in": "page",
-        "do": "öppna den här sidan på telefonen om du kan, och stäng sedan webbläsaren och andra tunga program på datorn.",
-        "until": "De två spelfönstren tar ungefär 7 GB minne tillsammans. Spelar du med för lite minne kan spelet dö mitt i."
+        "do": "öppna den här sidan på telefonen om du kan, och stäng sedan webbläsaren och andra tunga program på datorn. De två raderna som startar spelet är korta och går att skriva av.",
+        "until": "De två spelfönstren tar ungefär 7 GB minne tillsammans. Är minnet slut kan spelet dö mitt i."
       },
       {
         "in": "powershell",
@@ -162,8 +162,8 @@
         {
           "in": "first",
           "do": "tryck [F4] *en gång*. Då ritas landet enklare, på nivån mellan, och spelet går lättare.",
-          "until": "Bilden byter i @Vänster, och strax efter i @Höger. Står det redan {The land is drawn plainer now}: tryck inte, för då har spelet bytt själv.",
-          "looksWrong": "det står ingenstans vilken nivå du har. Hackar det fortfarande om en stund: tryck en gång till, så blir det enklast. Blir allt slät sand har du tryckt en gång för mycket: ett tryck till ger den finaste, och ett till ger mellan."
+          "until": "Bilden byter i @Vänster, och strax efter i @Höger. Står det redan {The land is drawn plainer now}: tryck inte, för då har spelet bytt själv. Hackar det fortfarande om en stund: tryck en gång till, så blir det enklast. Blir allt slät sand har du tryckt en gång för mycket: tryck två gånger till.",
+          "looksWrong": "det står ingenstans vilken nivå du har."
         },
         {
           "in": "first",
@@ -185,8 +185,7 @@
         {
           "in": "first",
           "do": "dra ut kameran med mushjulet. Vänd dig sedan om och gå till skåpen. De sitter på långsidan av det långa huset på andra sidan gården.",
-          "until": "Nere till vänster står {Pack at your locker}, åt vilket håll det är och hur långt. Gå tills det står {Open your locker}.",
-          "looksWrong": "kameran kan ta ett hopp när du går nära ett hus. Lägg märke till det: jag frågar i slutet."
+          "until": "Nere till vänster står {Pack at your locker}, åt vilket håll det är och hur långt. Gå tills det står {Open your locker}. Lägg märke till om kameran hoppar när du är nära husen: jag frågar i slutet."
         },
         {
           "in": "first",
@@ -228,14 +227,13 @@
         {
           "in": "first",
           "do": "tryck [T] och gå tillbaka över gården, förbi tavlan och ut genom porten. Den är till vänster bortom tavlan. Stanna till en gång på vägen.",
-          "until": "Titta i @Höger under tiden: den personen ska gå efter av sig själv.",
+          "until": "Titta i @Höger under tiden: den personen ska gå efter av sig själv. Står det {Your comrade cannot get to you} har den fastnat: gå tillbaka mot den.",
           "shows": [
             3
           ],
           "relies": [
             "along"
-          ],
-          "looksWrong": "står det {Your comrade cannot get to you} har den andra fastnat. Gå tillbaka mot den, så kommer den loss."
+          ]
         },
         {
           "in": "first",
@@ -267,8 +265,8 @@
         },
         {
           "in": "first",
-          "do": "håll [E]. Först tar du fram skärbrännaren, sedan börjar arbetet av sig självt.",
-          "until": "Håll kvar i ungefär två minuter, tills kortet inte längre heter {Break the casing}. Släpp då.",
+          "do": "håll [E]. Först tar du fram skärbrännaren, sedan börjar arbetet av sig självt. Håll kvar [E] också när du trycker [1].",
+          "until": "Håll i ungefär två minuter, tills det står {Bypass the lock}. Släpp då.",
           "up": [
             "E"
           ],
@@ -281,13 +279,12 @@
           },
           "relies": [
             "screen"
-          ],
-          "looksWrong": "du ska hålla kvar [E] medan du trycker [1]."
+          ]
         },
         {
           "in": "first",
           "do": "håll [E] igen. Du byter till det andra verktyget, och sedan börjar låset.",
-          "until": "När nedräkningen är borta: fortsätt hålla [E] och läs nästa steg.",
+          "until": "När nedräkningen är borta: fortsätt hålla [E] och läs nästa steg. Står det {Take out the breaching tool} på nedräkningens kort: tryck [1], vänta fyra sekunder och tryck [1] igen.",
           "holds": [
             "E"
           ],
@@ -297,13 +294,12 @@
             "sees": "Alarm in",
             "press": "1",
             "missed": "ett larm ljuder i ungefär en minut. Arbetet går vidare ändå, så fortsätt."
-          },
-          "looksWrong": "står det {Take out the breaching tool} på kortet med nedräkningen: tryck [1], vänta fyra sekunder och tryck [1] igen."
+          }
         },
         {
           "in": "first",
           "do": "lämna över. Håll kvar [E], tryck kort på [F1], släpp sedan [E]. Nu styr du @Höger.",
-          "until": "I @Vänster ska det stå {goes on for you}.",
+          "until": "I @Vänster ska det stå {goes on for you}. Gör det inte det: gå vidare ändå, och gör klart låset i @Vänster efter nästa steg.",
           "holds": [
             "E"
           ],
@@ -313,20 +309,18 @@
           ],
           "relies": [
             "hand-over"
-          ],
-          "looksWrong": "står det inte så: gå vidare ändå. Låset får du då göra klart i @Vänster efteråt."
+          ]
         },
         {
           "in": "second",
           "do": "gå fram till luckan och håll [E]. Klicka inte i @Vänster: då slutar det arbeta.",
-          "until": "Det ska stå {Free the ore tank}. Håll kvar i en och en halv minut, tills det står {Lift aboard together} och {waits for your comrade}.",
+          "until": "Det ska stå {Free the ore tank}. Står det {step closer}: gå ett steg närmare och håll [E] igen. Håll kvar i en och en halv minut, tills det står {Lift aboard together} och {waits for your comrade}.",
           "holds": [
             "E"
           ],
           "shows": [
             4
-          ],
-          "looksWrong": "står det {step closer}: gå ett steg närmare och håll [E] igen."
+          ]
         },
         {
           "in": "second",
@@ -505,7 +499,7 @@
         {
           "in": "both",
           "do": "titta. Vänta tills silon syns i båda.",
-          "until": "Tryck inte F4 den här gången: spelet minns nivån från förra starten."
+          "until": "Det kan ta lika lång tid som första gången. Tryck inte F4 nu: spelet minns nivån från förra starten."
         },
         {
           "in": "both",
@@ -514,10 +508,9 @@
         },
         {
           "in": "first",
-          "do": "tryck [Tab] och stå stilla. Den andra står framför dig. Du behöver inte sikta med musen.",
-          "until": "Vid den andra personen står ett tal i procent. Vänta tills det är 100 %, ungefär 20 s.",
-          "click": true,
-          "looksWrong": "du kan skjuta tidigare, men då behövs många fler skott."
+          "do": "vrid med musen tills du ser den andra. Tryck [Tab] och stå stilla. Du behöver inte sikta.",
+          "until": "Vid den andra personen står ett tal i procent. Vänta tills det är 100 %, ungefär 20 s. Skjuter du tidigare behövs många fler skott.",
+          "click": true
         },
         {
           "in": "first",
@@ -536,14 +529,13 @@
         {
           "in": "second",
           "do": "håll [E] i två sekunder.",
-          "until": "Släpp när det står {Help is on its way}.",
+          "until": "Släpp när det står {Help is on its way}. Står det {the call was lost}: släpp och håll [E] igen.",
           "up": [
             "E"
           ],
           "shows": [
             11
-          ],
-          "looksWrong": "står det {the call was lost}: släpp och håll [E] igen."
+          ]
         },
         {
           "in": "second",
