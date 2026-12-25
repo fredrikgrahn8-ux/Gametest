@@ -506,6 +506,13 @@ def paint_shaft(self, c, q):
     on = ease(t, s0 + 0.35 * (s1 - s0), s0 + 0.60 * (s1 - s0))
     pushed(c, np.stack([t, turn * r], 1), (0.016, 0.075), 591, 0.0042, 0.35 + 0.65 * on, pale=0.22)
     folds(c, 1.3)
+    # Two straps drawn round it, that press it together: dark beside them, and worn along their edges.
+    for z in (0.36, 0.84):
+        e = np.abs(t - s0 - z * (s1 - s0)) - 0.010
+        c.lift(ease(e, 0.0008, -0.0008), 0.0028)
+        c.tone *= 1 - 0.34 * ease(e, 0.0075, 0.0002) * (e > 0) - 0.16 * (e < 0)
+        stitched(c, np.maximum(-e, 0), turn * r, 0.0036)
+        rubbed(c, np.where(e < 0, -e, 1), 0.0030, 1.1)
     hide(self, c, 1.1)
     dusty(self, c, 0.7, 0.24)
     c.weather(self.floor)

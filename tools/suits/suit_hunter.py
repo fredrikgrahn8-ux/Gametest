@@ -8,8 +8,8 @@ from suit_coat import COLLAR, FRONT, SKIRT, STUFF
 
 # What these parts have near by; the rest is as the coat has it.
 THINNED = {"cap crown": 230, "peak": 80, "flaps": 120, "flap strap": 18, "goggles": 130, "goggles strap": 48, "gaiter": 180, "collar": 180, "lapel": 40, "collar tab": 12, "front": 70, "chest strap": 20, "buckle": 14,
-           "skirt pocket": 46, "skirt flap": 22, "yoke back": 60, "yoke shoulder": 104, "pouch": 34, "pouch lid": 28, "pouch latch": 10, "flask": 70, "flask strap": 14, "guard": 100, "wrist strap": 18, "shaft": 116, "shaft fold": 64,
-           "boot strap": 18, "boot buckle": 10, "roll": 90, "roll strap": 16, "skirt hem": 84, "lead": 90}
+           "skirt pocket": 46, "skirt flap": 22, "yoke back": 60, "yoke shoulder": 104, "pouch": 34, "pouch lid": 28, "pouch latch": 10, "flask": 70, "flask strap": 14, "guard": 100, "wrist strap": 18, "shaft": 132, "shaft fold": 64,
+           "boot buckle": 10, "roll": 90, "roll strap": 16, "skirt hem": 84, "lead": 90}
 
 
 # What the coat has and the hunter has not: its boots are drawn with straps, and not with a wire on a reel.
@@ -348,6 +348,8 @@ class Suit(suit_coat.Suit):
             # A stiff cloth stands in flat pieces with a bend between them, and does not go round as a pipe.
             flat = 0.0028 * np.cos(5 * a + 0.8) * t
             rr = wide + flat + out - inward
+            # Where the gaiter is up its ends stand off from it.
+            rr += (0.012 if self.shut else 0.0) * ease(back, 0.30, 0.0) * ease(np.array([t]), 0.15, 0.55)[0]
             z = z0 - 0.026 + (high + 0.026) * t
             return np.stack([np.cos(a) * rr, c[1] - 0.012 * t + np.sin(a) * rr, z], 1)
         inner = [row(t, -0.0036) for t in (0.0, 0.30, 0.62, 0.90, 0.985)]
@@ -716,7 +718,7 @@ class Suit(suit_coat.Suit):
 
     # ---- the boots
     def shafts(self):
-        """The boot's shaft: leather up over the half of the calf, turned down at the top, with two straps round it that are drawn on the outside. The trousers go down into it."""
+        """The boot's shaft: leather up over the half of the calf, turned down at the top, with two straps round it that lie so close that they are painted; their buckles sit on the outside. The trousers go down into it."""
         J, U = self.J, self.P.under
         for s, x in (("l", 1), ("r", -1)):
             a, b = self.leg(s)
@@ -746,8 +748,16 @@ class Suit(suit_coat.Suit):
             # It has sunk into soft rings above the ankle, where it bends.
             sunk = ease(u, 0.52, 0.70) * ease(u, 1.0, 0.90)
             R += (0.0034 * np.sin(u * 46)[:, None] * (0.7 + 0.3 * np.cos(A))[None] + 0.0030) * sunk[:, None]
+            # It opens a little over the instep, and its lower end goes with the boot that it is sewn to.
+            R += 0.0030 * ease(u, 0.88, 1.0)[:, None]
             w = self.bone(**{f"calf_{s}": 1})
-            q = self.tube_shell(a, d, f, g, S, R, 0.0030, "shaft", "Boots", STUFF["leather"], w, self.paint_shaft)
+            boot = next(q for q in self.pieces if q.name == "boot" and q.told[3] == x)
+            boot = dict(p=boot.p, f=boot.f, w=boot.w)
+
+            def sewn(p):
+                on = ease((p - a) @ d, s0 + 0.62 * (s1 - s0), s1)[:, None]
+                return four((1 - on) * w + on * carried(p, boot))
+            q = self.tube_shell(a, d, f, g, S, R, 0.0030, "shaft", "Boots", STUFF["leather"], sewn, self.paint_shaft)
             q.told, q.matters = (a, d, f, g, s0, s1, x), 1.2
             self.add(q)
             self.tucked(a, d, f, g, x, S, R, 0 * turn)
@@ -770,12 +780,9 @@ class Suit(suit_coat.Suit):
             for z in (0.36, 0.84):
                 zz = s0 + z * (s1 - s0)
                 r = np.array([np.interp(zz, S, R[:, i]) for i in range(n)])
-                t_ = side + np.linspace(0, 2 * np.pi, 31)
-                rr = np.interp(t_ % (2 * np.pi), np.r_[A, 2 * np.pi], np.r_[r, r[0]]) + 0.0030 + 0.0015 * (np.linspace(0, 1, 31) > 0.9)
-                way = np.cos(t_)[:, None] * f + np.sin(t_)[:, None] * g
-                self.add(ribbon(a + zz * d + way * rr[:, None], way, 0.020, 0.0026, "boot strap", "Boots", STUFF["leather"], w, self.paint_strap))
                 way = np.cos(side) * f + np.sin(side) * g
-                self.box((0.026, 0.026, 0.0075), (2, 2, 1), "boot buckle", "Boots", w, a + zz * d + way * (rr[0] + 0.0055), way, self.paint_buckle, up=d)
+                at = a + zz * d + way * (np.interp(side % (2 * np.pi), np.r_[A, 2 * np.pi], np.r_[r, r[0]]) + 0.0024)
+                self.box((0.026, 0.026, 0.0075), (2, 2, 1), "boot buckle", "Boots", sewn(at[None])[0], at, way, self.paint_buckle, up=d)
 
     # ---- on the skirt
     def pocket(self):
