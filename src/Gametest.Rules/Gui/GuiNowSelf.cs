@@ -17,7 +17,8 @@ public static partial class GuiNow
         : [];
 
     // A touch of X is answered where the game speaks, under what it says; it is over in two seconds, and Alt says it any time.
-    private static Draft[] OfPace(GuiState state) => state is { PaceChanged: true, Walks: { } walks }
+    // Who has fallen since has no pace, and reads there only that one is down.
+    private static Draft[] OfPace(GuiState state) => state is { PaceChanged: true, Walks: { } walks } and not { Word.Kind: WordKind.Down }
         ? [new(new(GuiKind.Word, GuiPlace.Top, string.Empty, GuiWords.Pace(walks), [], null, null))]
         : [];
 

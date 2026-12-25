@@ -735,6 +735,19 @@ public class GuiDistressTests
         }
     }
 
+    // Who falls just after a touch of X has no pace any more, and reads only what counts there.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhoLiesThereIsToldOfNoPace(bool walks)
+    {
+        var lies = GuiStates.WhereOneFell[0].State;
+        var chosen = lies with { PaceChanged = true, Walks = walks };
+
+        Assert.Equal(GuiNow.Of(lies, Learned.Nothing, false).Select(i => i.Title), GuiNow.Of(chosen, Learned.Nothing, false).Select(i => i.Title));
+        Assert.Contains(GuiNow.Of(chosen with { Word = null, Distress = null }, Learned.Nothing, false), i => i.Title == GuiWords.Pace(walks));
+    }
+
     // A client of that world: what it was told, and where it stands.
     private static ClientSees SeenBy(DistressWorld world, int player)
     {
