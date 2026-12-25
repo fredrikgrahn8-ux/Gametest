@@ -221,6 +221,17 @@ public partial class GuiCheck : Node
             }
         }
 
+        // One whose head is over the window's upper edge, and one who is wholly over it.
+        foreach (var (down, isSeen) in new[] { (40, true), (60, false) })
+        {
+            camera.LookAtFromPosition(new Vector3(0, 3.2f, 8), new Vector3(0, 1.4f, 0));
+            camera.RotateObjectLocal(Vector3.Right, -Mathf.DegToRad(down));
+            var (whole, cut) = (AimFrame.Round(camera, player.GlobalPosition), AimFrame.Within(AimFrame.Round(camera, player.GlobalPosition), world.Size));
+            Ask(
+                [(whole.Position.Y < 0 && whole.End.Y > 0 == isSeen, "a player at the edge"), (cut.Position.Y >= 0 && cut.Size.Y > 9 && (!isSeen || Math.Abs(cut.End.Y - whole.End.Y) < 1), "the frame in the window, and round what is seen")],
+                Text($"gui: the frame at the edge, {down} degrees over the middle: ends at {cut.End.Y:0}, round the player at {whole.End.Y:0}: "));
+        }
+
         world.QueueFree();
     }
 

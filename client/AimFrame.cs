@@ -24,6 +24,19 @@ internal static class AimFrame
         return new Rect2(foot - new Vector2(height * Width / 2, height), new Vector2(height * Width, height)).Grow(height * Air);
     }
 
+    /// <summary>
+    /// As much of a frame as there is room for in the window: it is cut off at the edge, as the player is, and not moved from them. Of one who is
+    /// wholly outside, a little stands at the edge nearest to them.
+    /// </summary>
+    /// <param name="frame">The frame.</param>
+    /// <param name="window">The window's size.</param>
+    public static Rect2 Within(Rect2 frame, Vector2 window)
+    {
+        var least = new Vector2(LeastPixels, LeastPixels);
+        var from = frame.Position.Clamp(Vector2.Zero, window - least);
+        return new Rect2(from, frame.End.Clamp(least, window) - from);
+    }
+
     /// <summary>How many of the window's pixels a place over a player must be raised for the frame to be clear of it; less than 0 for as much as it is clear already.</summary>
     /// <param name="camera">The camera.</param>
     /// <param name="feet">Where the player stands.</param>

@@ -476,8 +476,6 @@ public partial class Match
             return default;
         }
 
-        var box = AimFrame.Round(camera, others[target.PlayerId].Node.GlobalPosition);
-        var window = GetViewport().GetVisibleRect().Size;
-        return box with { Position = box.Position.Clamp(Vector2.Zero, (window - box.Size).Max(Vector2.Zero)) };
+        return AimFrame.Within(AimFrame.Round(camera, others[target.PlayerId].Node.GlobalPosition), GetViewport().GetVisibleRect().Size);
     }
 }
