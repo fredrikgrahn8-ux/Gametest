@@ -50,13 +50,13 @@ internal sealed class HighlandSky : IDisposable
         sky.SetShaderParameter("axis", new Vector3(RingedGiant.Axis.X, RingedGiant.Axis.Y, RingedGiant.Axis.Z));
         dome = new Sky { SkyMaterial = sky, RadianceSize = Sky.RadianceSizeEnum.Size128 };
         // Its middle is in the camera, so by itself it is drawn after all else that one sees through, and over it: the strands of the lift's line ended where a cloud began.
-        cloud = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(CloudShader), RenderPriority = -1 };
+        cloud = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(CloudShader), RenderPriority = -2 };
         cloud.SetShaderParameter("chance", maps.Chance);
         cloudForm = new SphereMesh { Radius = CloudMetres, Height = 2 * CloudMetres, RadialSegments = 32, Rings = 16 };
         clouds = new MeshInstance3D { Name = "Clouds", Mesh = cloudForm, MaterialOverride = cloud, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         parent.AddChild(clouds);
         // Behind the clouds, which are drawn after it.
-        moon = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(MoonShader), RenderPriority = -2 };
+        moon = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(MoonShader), RenderPriority = -3 };
         moon.SetShaderParameter("chance", maps.Chance);
         moon.SetShaderParameter("way", new Vector3(RingedGiant.SisterWay.X, RingedGiant.SisterWay.Y, RingedGiant.SisterWay.Z));
         moon.SetShaderParameter("size", RingedGiant.SisterSize);
