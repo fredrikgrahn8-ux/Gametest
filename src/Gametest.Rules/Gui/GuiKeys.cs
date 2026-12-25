@@ -194,7 +194,7 @@ public sealed class WordNow
         WordKind.Refused or WordKind.BagAtWork => 3_000,
         WordKind.NotByItself => 6_000,
         WordKind.OreTaken => 8_000,
-        WordKind.Deal => 5_000,
+        WordKind.Deal or WordKind.Look => 5_000,
         WordKind.BuoyCalls => 5_000,
         WordKind.BuoysAhead => 12_000,
         WordKind.Trouble or WordKind.Plainer => 10_000,
@@ -222,7 +222,7 @@ public sealed class WordNow
     private static bool IsLongNews(WordKind kind) => kind is WordKind.BackpackGone or WordKind.Emptied or WordKind.Woke;
 
     // What another did for the player, and what came of being away, answers no key.
-    private static bool IsAnswer(Word word) => word.Kind is WordKind.Refused or WordKind.BagAtWork or WordKind.NotByItself
+    private static bool IsAnswer(Word word) => word.Kind is WordKind.Look or WordKind.Refused or WordKind.BagAtWork or WordKind.NotByItself
         || (word is { Kind: WordKind.Deal, Told.What: var what } && (ToldWhat)what is not (ToldWhat.DeliveredForYou or ToldWhat.OrderIsBack));
 
     /// <summary>Nobody can read a word now: the time of the one that passes begins anew.</summary>

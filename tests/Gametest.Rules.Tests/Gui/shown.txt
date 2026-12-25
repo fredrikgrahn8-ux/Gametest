@@ -1239,6 +1239,22 @@ Alt: Word Top {9} The game cannot go on // Press [F3] to read why.
 new: Word Top {18} The connection is lost // The game does not try again. Press [F3] to read why, then start it again.
 known: Word Top {8} The connection is lost, start the game again (more)
 Alt: Word Top {18} The connection is lost // The game does not try again. Press [F3] to read why, then start it again.
+== F4: Rich
+new: Word Top {10} The land is drawn in full, look 1 of 4
+known: Word Top {10} The land is drawn in full, look 1 of 4
+Alt: Word Top {10} The land is drawn in full, look 1 of 4
+== F4: Middle
+new: Word Top {9} The land is drawn plainer, look 2 of 4
+known: Word Top {9} The land is drawn plainer, look 2 of 4
+Alt: Word Top {9} The land is drawn plainer, look 2 of 4
+== F4: Cheap
+new: Word Top {9} The land is drawn plainest, look 3 of 4
+known: Word Top {9} The land is drawn plainest, look 3 of 4
+Alt: Word Top {9} The land is drawn plainest, look 3 of 4
+== F4: Old
+new: Word Top {9} The plain sand from before, look 4 of 4
+known: Word Top {9} The plain sand from before, look 4 of 4
+Alt: Word Top {9} The plain sand from before, look 4 of 4
 == no server ever answered
 new: Word Top {19} No server answers // The game has stopped trying. See that the server is on, then start the game again.
 known: Word Top {7} No server answers, start the game again (more)
