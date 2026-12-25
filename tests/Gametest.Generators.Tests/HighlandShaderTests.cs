@@ -10,6 +10,20 @@ public partial class HighlandShaderTests
 
     private static string Shader(string name) => Read($"client/materials/{name}");
 
+    /// <summary>A file of the client's, as text: it is not built here.</summary>
+    internal static string Client(string name) => Read($"client/{name}");
+
+    /// <summary>The giant's heading in the sky.</summary>
+    internal static double GiantDegrees() => Numbers(From(Read("src/Gametest.Rules/RingedGiant.cs"), "double Heading = "))[0];
+
+    /// <summary>The way that the layers in the mountains' cliffs lean, and how much they fall for each metre along it.</summary>
+    internal static ((double X, double Z) Way, double Falls) LayersOfTheMountains()
+    {
+        var shader = Shader("highland_ground.gdshaderinc");
+        var way = SignedNumber.Matches(From(shader, "const vec2 TO_GIANT = vec2(")).Select(m => double.Parse(m.Value, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        return ((way[0], way[1]), Numbers(From(shader, "float layer = at.y + "))[0]);
+    }
+
     private static string Generator(string name) => Read($"src/Gametest.Generators/{name}.cs");
 
     // What the two call by different names, and what only one of them needs.
@@ -127,6 +141,11 @@ public partial class HighlandShaderTests
         static double[] Signed(string text) => [.. SignedNumber.Matches(text).Select(m => double.Parse(m.Value, System.Globalization.CultureInfo.InvariantCulture))];
     }
 
+    /// <summary>What Terrain3D would draw past the rules' ground is sunk half a kilometre. In the shadow map that put it before all else, and at dusk the silo and the buoys lost the sun.</summary>
+    [Fact]
+    public void WhatIsSunkPastTheEndCastsNoShadowOnTheLand() =>
+        Assert.Contains("place.y -= is_beyond && !IN_SHADOW_PASS ? 500.0 : 0.0;", Shader("land_terrain.gdshaderinc"), StringComparison.Ordinal);
+
     [Fact]
     public void TheCloudsShadowIsTheSameInTheShaderAndHere()
     {
@@ -147,9 +166,72 @@ public partial class HighlandShaderTests
         Assert.Equal([0.47, 0.56, 470, 0.37, 470, 0.37, 1], Numbers(From(here, "var region = HighlandGround.Smooth(")));
         Assert.Equal([LandCombs.RowMetres, 2.4, 97, 1], Numbers(From(shader, "float phase = fract(dot(place, WIND) / ")));
         Assert.Equal([2.4, 97, 97, 1], Numbers(From(here, "/ RowMetres) + ")));
-        var (row, lee) = (Numbers(From(shader, "return region * vec2(")), Numbers(From(here, "return (region * (")));
+        var (row, lee) = (Numbers(From(shader, "return lie.x * vec2(")), Numbers(From(here, "return (region * (")));
         Assert.Equal([0, 0.04, 0.17, 0.24, 0.17, 0.26, 1, 0.35, 0.62], row);
         Assert.Equal(row, lee);
+        // For a place beside, the shader goes on from where it is between two rows, and asks for nothing more.
+        Assert.Equal([LandCombs.RowMetres], Numbers(From(shader, "float phase = fract(lie.y + dot(beside, WIND) / ")));
+    }
+
+    /// <summary>The ground's shader asks how worn the old way is only so near to it as it can be, and what stands on the ground shades it only so far out as that is seen.</summary>
+    [Fact]
+    public void NothingIsLeftOutThatWouldBeSeen()
+    {
+        var (common, shader) = (Shader("highland.gdshaderinc"), Shader("highland_ground.gdshaderinc"));
+        Assert.Contains("if (abs(at.y - stead.y - WAY_PAST) > WAY_LARGE.x + WAY_SMALL.x + 5.0) {", common, StringComparison.Ordinal);
+        var bends = Enumerable.Range(-2_200, 4_400).Max(x => Math.Abs(LandWay.At(LandWay.Silo.X + x) - LandWay.Silo.Z - LandWay.Past));
+        // A pixel is at the most three metres wide there, and the wheel's edge is drawn out as much.
+        Assert.InRange(bends + 0.98 + 0.36 + 3, 30, LandWay.Large + LandWay.Small + 5);
+
+        var silo = Numbers(From(shader, "if (max(own.x, own.y) < "))[0];
+        var beside = Math.Max(silo - 1.35, 0);
+        Assert.Equal([1.35, 0], Numbers(From(shader, "float beside = length(max(own - vec2(")));
+        Assert.True(beside > 1.7 && 0.38 * Math.Exp(-7 * (silo - 1.37 - 0.12)) < 1 / 512.0, $"{silo}");
+        var most = Numbers(From(shader, "smoothstep(0.4, "))[0];
+        Assert.Equal([most, most], Numbers(From(shader, "if (dot(off, off) < ")));
+    }
+
+    /// <summary>What has happened there is worked out only where there is any of it. Where that begins it is still nothing, or it would have an edge as cut out with scissors.</summary>
+    [Theory]
+    [InlineData("if (broken > ", "pale = ramp(", "broken);")]
+    [InlineData("if (scar.g > ", "glassy = ramp(", "scar.g);")]
+    [InlineData("if (scar.b > ", "float bed = ramp(", "scar.b);")]
+    public void WhatHasHappenedBeginsWithNothing(string asks, string gives, string by)
+    {
+        var shader = Shader("highland_ground.gdshaderinc");
+        var last = "ramp(" + From(shader, gives);
+        last = last[last.LastIndexOf("ramp(", StringComparison.Ordinal)..];
+        Assert.EndsWith(by, last.TrimEnd(), StringComparison.Ordinal);
+        Assert.InRange(Numbers(From(shader, asks))[0], 0, Numbers(last)[0]);
+    }
+
+    /// <summary>A vein is nothing here as faint as this, and never was: with more it would lose its thin ends.</summary>
+    [Fact]
+    public void AVeinIsLeftOutOnlyWhereThereIsNone() => Assert.InRange(Numbers(From(Shader("highland_ground.gdshaderinc"), "if (scar.a > "))[0], 0, 0.02);
+
+    /// <summary>The clouds' dome has its middle in the camera. Drawn with the rest that one sees through it came last, and wiped out what hangs before it.</summary>
+    [Fact]
+    public void TheSkyIsDrawnBeforeAllElseThatOneSeesThrough()
+    {
+        var sky = Client("HighlandSky.cs");
+        double Of(string shader) => double.Parse(Priorities.Match(From(sky, $"WornSurfaces.ShaderAt({shader})")).Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+        var (moon, cloud) = (Of("MoonShader"), Of("CloudShader"));
+        Assert.True(moon < cloud && cloud < 0, $"{moon} {cloud}");
+        foreach (var path in Directory.EnumerateFiles(Path.Combine(Root(), "client"), "*.cs").Where(p => Path.GetFileName(p) != "HighlandSky.cs"))
+        {
+            var text = File.ReadAllText(path);
+            Assert.All(Priorities.Matches(text), m => Assert.True(int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) > cloud, $"{Path.GetFileName(path)}: {m.Value}"));
+        }
+    }
+
+    /// <summary>A strand is thinner than a pixel from some way off, and would be a row of dashes there.</summary>
+    [Fact]
+    public void AStrandIsNeverThinnerThanAPixel()
+    {
+        var shader = Shader("land_strand.gdshader");
+        Assert.Contains("VERTEX += NORMAL * max(needs - HALF, 0.0);", shader, StringComparison.Ordinal);
+        // From its middle to its edge, in pixels: a half and a little more.
+        Assert.InRange(Numbers(From(shader, "float needs = "))[0], 0.5, 1);
     }
 
     [Fact]
@@ -160,7 +242,7 @@ public partial class HighlandShaderTests
         Assert.Equal([Here("RimBares"), Here("GlassBares")], Numbers(From(shader, "mark.r = max(mark.r, max(")).Where(n => n > 0));
         Assert.Equal([Here("LeeBares"), Here("RowBares")], Numbers(From(shader[shader.IndexOf("vec2 combs = ", StringComparison.Ordinal)..], "mark.r = max(mark.r, max(")));
         // Neither where something else has happened: from so bare on they are fewer, and so much barer there are none.
-        Assert.Equal([1, 0.1, 0.5], Numbers(From(shader, "vec2 combs = combs_here(at.xz) * (1.0 - only_earth) * (")));
+        Assert.Equal([1, 0.1, 0.5], Numbers(From(shader, "float left_alone = (1.0 - only_earth) * (")));
         Assert.Equal([0.1, 0.4, 0, 1], Numbers(From(here, "var left = 1 - Math.Clamp(")));
     }
 
@@ -191,6 +273,9 @@ public partial class HighlandShaderTests
     }
 
     private static string Root([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "..", "..");
+
+    [GeneratedRegex(@"RenderPriority = (-?\d+)")]
+    private static partial Regex Priorities { get; }
 
     [GeneratedRegex(@"\bpow\(")]
     private static partial Regex Powers { get; }
