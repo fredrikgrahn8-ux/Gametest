@@ -14,11 +14,13 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hair as hairs  # noqa: E402
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from tool_paths import allowed  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1:]
-SPEC = json.load(open(ARGS[0]))[ARGS[2]]
-REF = {k.lower(): Vector(v) for k, v in json.load(open(ARGS[1])).items()}
-WHO, OUT = ARGS[2], ARGS[3]
+SPEC = json.load(open(allowed(ARGS[0])))[ARGS[2]]
+REF = {k.lower(): Vector(v) for k, v in json.load(open(allowed(ARGS[1]))).items()}
+WHO, OUT = ARGS[2], allowed(ARGS[3])
 # Triangles of the parts near by, a little farther off, and in the one form for far away. The face is worth most, then the hands.
 BUDGET = {"Head": (3650, 1150, 230), "Hands": (1650, 420, 90), "Undersuit": (4300, 1100, 330), "Hair": (700, 260, 90), "Eyes": (232, 40, 0)}
 # Whoever is seen from one side only, or wears more, may do with fewer.
@@ -380,7 +382,7 @@ def dress(o):
     # From the seat the trousers fall straight to the middle of the thigh, and are not drawn in under it.
     hip = head_of("thigh_l")
     high_, low_ = hip.z - 0.06, hip.z - 0.40
-    for i in np.where(leg & (at[:, 2] < high_) & (at[:, 2] > low_) & (normal[:, 1] > 0.05))[0]:
+    for i in np.nonzero(leg & (at[:, 2] < high_) & (at[:, 2] > low_) & (normal[:, 1] > 0.05))[0]:
         same = np.abs(np.abs(at[:, 0]) - abs(at[i, 0])) < 0.02
         seat_, thigh_ = same & (np.abs(at[:, 2] - high_) < 0.025), leg & (np.abs(at[:, 2] - low_) < 0.025)
         if seat_.any() and thigh_.any():
@@ -430,7 +432,7 @@ def dress(o):
     for side, sign in (("l", 1), ("r", -1)):
         ankle, ball = head_of(f"foot_{side}"), head_of(f"ball_{side}")
         ahead = np.array([ball.x - ankle.x, ball.y - ankle.y]); ahead /= np.linalg.norm(ahead)
-        k = np.where(toes & (p[:, 0] * sign > 0))[0]
+        k = np.nonzero(toes & (p[:, 0] * sign > 0))[0]
         u = (p[k][:, :2] - np.array([ankle.x, ankle.y])) @ ahead
         on = np.clip((u - (u.max() - 0.12)) / 0.06, 0, 1)
         p[k, 2] += on * 0.010 * np.clip((p[k, 2] - floor) / 0.03, 0, 1)
@@ -666,7 +668,7 @@ def lids(o):
         turns[side] = float(full)
         names = {g.index: g for g in o.vertex_groups if g.name in DEFORM}
         lid = o.vertex_groups.new(name=f"lid_{side}")
-        for i in np.where(w > 0.01)[0]:
+        for i in np.nonzero(w > 0.01)[0]:
             for g in list(o.data.vertices[i].groups):
                 if g.group in names:
                     names[g.group].add([int(i)], g.weight * (1 - float(w[i])), "REPLACE")
@@ -785,7 +787,7 @@ def lashes():
         g = high.vertex_groups[f"lid_{side}"].index
         w = np.array([next((q.weight for q in v.groups if q.group == g), 0) for v in high.data.vertices])
         a = at - e
-        near = np.where((w > 0.6) & (np.linalg.norm(a, axis=1) < RADIUS + 0.0035) & (a[:, 1] < 0))[0]
+        near = np.nonzero((w > 0.6) & (np.linalg.norm(a, axis=1) < RADIUS + 0.0035) & (a[:, 1] < 0))[0]
         edge = []
         cuts_ = np.linspace(a[near][:, 0].min(), a[near][:, 0].max(), 10)
         for x0, x1 in zip(cuts_, cuts_[1:]):
@@ -951,7 +953,7 @@ for level in range(3):
     levels.append(parts)
 
 # Far away it is one form with one surface, and its colours are in its points.
-FAR = json.load(open(ARGS[0]))["far"]
+FAR = json.load(open(allowed(ARGS[0])))["far"]
 far = levels[2]
 # The hem is a line, also when there are so few triangles: they are cut along it.
 bm = bmesh.new()
@@ -1086,12 +1088,12 @@ tri = {name + str(i or ""): triangles(o) for i, parts in enumerate(levels) for n
 print("PERSON triangles near", sum(triangles(o) for o in levels[0].values()), "without the undersuit", sum(triangles(o) for n, o in levels[0].items() if n != "Undersuit"), tri)
 os.makedirs(OUT, exist_ok=True)
 json.dump({"measures": {k: round(float(v), 4) for k, v in measures.items()}, "triangles": tri, "lid": {k: round(v, 4) for k, v in SHUT.items()}, "eye radius": round(RADIUS, 5),
-           "joints": {k: [round(x, 4) for x in v] for k, v in j.items()}}, open(os.path.join(OUT, WHO + ".json"), "w"), indent=1)
-np.savez(os.path.join(OUT, WHO + "-scalp.npz"), eye=np.array([0, EYE["l"].y, EYE["l"].z]), eyes=np.array([EYE["l"], EYE["r"]]), back=back, radius=RADIUS, brows=BROWS)
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, WHO + ".blend"))
+           "joints": {k: [round(x, 4) for x in v] for k, v in j.items()}}, open(allowed(OUT, WHO + ".json"), "w"), indent=1)
+np.savez(allowed(OUT, WHO + "-scalp.npz"), eye=np.array([0, EYE["l"].y, EYE["l"].z]), eyes=np.array([EYE["l"], EYE["r"]]), back=back, radius=RADIUS, brows=BROWS)
+bpy.ops.wm.save_as_mainfile(filepath=allowed(OUT, WHO + ".blend"))
 bpy.ops.object.select_all(action="DESELECT")
 for o in [arm, *(o for parts in levels for o in parts.values())]:
     o.select_set(True)
-bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, WHO + ".glb"), use_selection=True, export_rest_position_armature=False, export_animations=False,
+bpy.ops.export_scene.gltf(filepath=allowed(OUT, WHO + ".glb"), use_selection=True, export_rest_position_armature=False, export_animations=False,
                           export_materials="EXPORT", export_image_format="NONE", export_tangents=False, export_apply=False, export_def_bones=False, export_vertex_color="ACTIVE")
 print("PERSON written", WHO)

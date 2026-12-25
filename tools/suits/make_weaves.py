@@ -8,7 +8,9 @@ Red and green are the slope, blue how high it is, alpha how rough. How large eac
 import os, sys
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "person"))
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import paint  # noqa: E402
+from tool_paths import allowed  # noqa: E402
 
 N = 512
 Y, X = np.meshgrid(np.arange(N) / N, np.arange(N) / N, indexing="ij")
@@ -102,4 +104,4 @@ for h, rough in layers:
     rows.append(np.stack([0.5 - 0.5 * dx / z, 0.5 - 0.5 * dy / z, np.clip((h - lo) / (hi - lo + 1e-9), 0, 1), np.clip(rough, 0, 1)], -1))
 # The engine cuts the picture up from its upper left corner; the file is written with its first row at the bottom.
 out = np.concatenate([np.concatenate(rows[4 * r:4 * r + 4], 1) for r in (3, 2, 1, 0)], 0)
-paint.write(out, sys.argv[sys.argv.index("--") + 1], light=False, quality=94)
+paint.write(out, allowed(sys.argv[sys.argv.index("--") + 1]), light=False, quality=94)

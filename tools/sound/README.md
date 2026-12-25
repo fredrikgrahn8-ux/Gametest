@@ -9,4 +9,6 @@ Makes the game's sound layers and measures them. Where every recording comes fro
   waveform over a spectrogram.
 - `measure.py`: the same measures and picture for a finished recording, as the bench's evening.
 
+They read and write only in this repository, in `~/.cache/gametest-work` and in the machine's temporary folder (`tools/tool_paths.py`).
+
 After a new file, `godot --headless --path client --import` writes its `.import`; a loop needs `loop=true` there (a test asks for it).

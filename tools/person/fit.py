@@ -5,10 +5,13 @@
 Today's figure is measured too, because the places on its chest where a butt lies are found again on the new body. What is tried out and not measured, how a
 finger and a thumb may bend, how the body stands when it aims and when it lets the weapon down, and how long the stride is in the sprint, is under "hold" in people.json.
 """
-import bpy, json, sys
+import bpy, json, os, sys
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from tool_paths import allowed  # noqa: E402
 
 A = sys.argv[sys.argv.index("--") + 1:]
 WHO, MADE = A[1], A[2]
@@ -60,11 +63,11 @@ class Body:
 
 
 TODAY = ("SuperHero_Male",)
-today = Body(A[3])
+today = Body(allowed(A[3]))
 t_shoulder, _, t_front, _ = today.front(today.form(TODAY)[0])
-body = Body(f"{MADE}/{WHO}.blend")
-made = json.load(open(f"{MADE}/{WHO}.json"))
-tried = json.load(open(A[0]))[WHO]["hold"]
+body = Body(allowed(MADE, WHO + ".blend"))
+made = json.load(open(allowed(MADE, WHO + ".json")))
+tried = json.load(open(allowed(A[0])))[WHO]["hold"]
 skin, verts, faces = body.form(("HeadHigh", "HandsHigh"))
 suit = body.form(("UndersuitHigh",))[0]
 j = body.j
@@ -125,6 +128,6 @@ out = {
     "chest": {"aside": round(aside, 4), "up": round(shoulder.z - t_shoulder.z, 4), "forward": [[y, round(a - b, 4)] for (y, a), (_, b) in zip(front, t_front)]},
     "armMetres": round(m["upper arm"] + m["forearm"], 4), "legRatio": round((m["thigh"] + m["shin"]) / 0.8876, 4), "sprintStride": tried.get("sprintStride", 1), "lidTurn": round(made["lid"]["r"], 3),
 }
-with open(A[4], "w") as f:
+with open(allowed(A[4]), "w") as f:
     f.write("{\n" + ",\n".join(f"  {json.dumps(k)}: {json.dumps(v)}" for k, v in out.items()) + "\n}\n")
 print("FIT", json.dumps(out))

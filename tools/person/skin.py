@@ -14,18 +14,24 @@ from mathutils.bvhtree import BVHTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.append(os.path.join(HERE, ".."))
 import hair as hairs  # noqa: E402
 import paint  # noqa: E402
 from paint import smooth, chance3  # noqa: E402
+from tool_paths import allowed  # noqa: E402
 
 A = sys.argv[sys.argv.index("--") + 1:]
-WHO, MADE, ASSETS, OUT = A[1], A[2], A[3], A[4]
-SPEC = json.load(open(A[0]))[WHO]
+WHO, MADE, ASSETS, OUT = A[1], allowed(A[2]), allowed(A[3]), allowed(A[4])
+SPEC = json.load(open(allowed(A[0])))[WHO]
 LOOK = SPEC["look"]
+# Each is drawn one at a time, over a picture of four million points: many more than a face has are a slip of the hand in the file.
+LIP_LINES, BROW_HAIRS = int(LOOK["lip lines"]), int(LOOK["brow"]["hairs"])
+if not (0 <= LIP_LINES <= 100 and 0 <= BROW_HAIRS <= 5000):
+    sys.exit(f"{WHO} has {LIP_LINES} lines on the lips and {BROW_HAIRS} hairs in a brow; at most 100 and 5000 are drawn")
 PACKED = json.load(open(os.path.join(HERE, "packing.json")))
 SIZE = 2048
-bpy.ops.wm.open_mainfile(filepath=os.path.join(MADE, WHO + ".blend"))
-kept = np.load(os.path.join(MADE, WHO + "-scalp.npz"))
+bpy.ops.wm.open_mainfile(filepath=allowed(MADE, WHO + ".blend"))
+kept = np.load(allowed(MADE, WHO + "-scalp.npz"))
 scalp = hairs.Scalp(kept["eye"], float(kept["back"]), SPEC["hair"])
 rng = np.random.default_rng(LOOK["chance"])
 head, hands = bpy.data.objects["HeadHigh"], bpy.data.objects["HandsHigh"]
@@ -381,7 +387,7 @@ for s in (1, -1):
     c = corner[s]
     line(arc(wing[s] + np.array([s * 0.003, 0, 0.003]), c + np.array([s * 0.0095, 0.002, 0.001]), (s * 0.0042, 0, 0.001)), 0.0021, Y * 0.00050, red=0.30, ends=0.30)
     line(arc(c + np.array([s * 0.002, 0, -0.001]), c + np.array([s * 0.0045, 0.002, -0.017]), (s * 0.0014, 0, 0)), 0.0016, Y * 0.00034, red=0.28, ends=0.45)
-    for n in range(LOOK["lip lines"]):
+    for n in range(LIP_LINES):
         x = s * rng.uniform(0.001, 0.017)
         z0 = lips[:, 2].max() + 0.0005 - 0.10 * abs(x)
         line(arc((x, mouth[1] - 0.004, z0), (x * 1.08, mouth[1] - 0.004, z0 + rng.uniform(0.004, 0.0085)), (0.0004, 0, 0), 5), 0.00035, Y * 0.00015, red=0.25, ends=0.45)
@@ -460,7 +466,7 @@ for s in (1, -1):
     top = np.array([b[np.abs(x - q) < 0.006][:, 2].max() for q in bins])
     bottom = np.array([b[np.abs(x - q) < 0.006][:, 2].min() for q in bins])
     mid, half_ = (top + bottom) / 2 + LOOK["brow"]["up"], np.clip((top - bottom) / 2, 0.002, 0.0048) * LOOK["brow"]["wide"]
-    for _ in range(LOOK["brow"]["hairs"]):
+    for _ in range(BROW_HAIRS):
         t = rng.beta(1.15, 1.2)
         q = inner + (outer - inner) * t
         across = rng.normal(0, 0.45)

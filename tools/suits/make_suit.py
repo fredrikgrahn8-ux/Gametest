@@ -9,12 +9,14 @@ import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(1, os.path.join(HERE, "..", "person"))
+sys.path.append(os.path.join(HERE, ".."))
 from kit import *  # noqa: E402,F403
 import paint  # noqa: E402
 from surface import Canvas, many, noise  # noqa: E402
 import json  # noqa: E402
 import dyes  # noqa: E402
 import finish  # noqa: E402
+from tool_paths import allowed  # noqa: E402
 
 LEVELS = (1.0, 0.40, 0.13)
 # How far out what is sewn on lies on each, in metres.
@@ -488,15 +490,16 @@ def bones_added(P, new):
 
 if __name__ == "__main__":
     A = sys.argv[sys.argv.index("--") + 1:]
-    P = Person(A[0], A[1], bone_map(A[2]))
-    suit = __import__("suit_" + A[5]).Suit(P, A[3])
+    blend, poses, settings, hung, folder = (allowed(p) for p in A[:5])
+    P = Person(blend, poses, bone_map(settings))
+    suit = __import__("suit_" + A[5]).Suit(P, hung)
     size = int(A[6]) if len(A) > 6 else 4096
     pieces = suit.make()
     bones = suit.bones()
     forms = [Form(q, suit.covered) for q in pieces]
     print("SUIT triangles", sum(len(m.f) for m in forms), {m.piece.name: len(m.f) for m in forms}, flush=True)
     if len(A) > 7:
-        sketched(P, suit, forms, A[7], A[8].split(","))
+        sketched(P, suit, forms, allowed(A[7]), A[8].split(","))
         sys.exit(0)
     for m in forms:
         if m.uv is None:
@@ -505,8 +508,8 @@ if __name__ == "__main__":
     bakes = baked(forms, whole, min(size, 2048))
     bpy.data.objects.remove(whole)
     form, made = painted(suit, forms, bakes, size)
-    os.makedirs(A[4], exist_ok=True)
-    name = os.path.join(A[4], f"{P.who}_{A[5]}")
+    os.makedirs(folder, exist_ok=True)
+    name = allowed(folder, f"{P.who}_{A[5]}")
     paint.write(form, name + "_form.webp", light=False, quality=92)
     paint.write(made, name + "_made.webp", light=False, quality=88)
     del form, made, bakes
@@ -528,5 +531,5 @@ if __name__ == "__main__":
     print("SUIT levels", {i: sum(len(o.data.polygons) for o in out if (o.name[-1] == str(i)) or (i == 0 and not o.name[-1].isdigit())) for i in range(3)}, flush=True)
     bpy.ops.export_scene.gltf(filepath=name + ".glb", use_selection=True, export_rest_position_armature=False, export_animations=False, export_def_bones=False, export_skins=True, export_influence_nb=4, export_morph=True, export_morph_normal=True, export_morph_tangent=False,
                               export_normals=True, export_tangents=False, export_materials="NONE", export_image_format="NONE", export_vertex_color="ACTIVE", export_yup=True)
-    finish.finish(name + ".glb", os.path.join(os.path.dirname(A[2]), P.who + ".glb"), name + ".json")
+    finish.finish(name + ".glb", allowed(os.path.dirname(A[2]), P.who + ".glb"), name + ".json")
     print("SUIT done", name, flush=True)
