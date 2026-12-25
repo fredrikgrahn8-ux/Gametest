@@ -334,7 +334,7 @@ public partial class Match : Node3D
         AddChild(silo);
         if (!smoke)
         {
-            land = new LandView(new LookChoice(OS.GetCmdlineUserArgs(), LookSettings.Load(), RenderingServer.GetVideoAdapterType() == RenderingDevice.DeviceType.IntegratedGpu))
+            land = new LandView(new LookChoice(OS.GetCmdlineUserArgs(), LookSettings.Load(), RenderingServer.GetVideoAdapterType() == RenderingDevice.DeviceType.IntegratedGpu, sharesCard: slot is not null))
             {
                 Pressed = look => says.Say(new Word(WordKind.Look, (int)look), (long)Time.GetTicksMsec()),
             };
