@@ -52,7 +52,7 @@
   ],
   "before": {
     "minutes": 5,
-    "note": "Det första fönstret heter @Vänster och det andra @Höger. [F1] byter vilket du styr, och bara det du styr tar emot tangenter. Gå med [W] [A] [S] [D] och vrid med musen. Du joggar från början; [X] byter mellan att jogga och gå, [Shift] springer och [Ctrl] kryper. [E] gör det som står på kortet vid din person: tryck kort, eller håll när det står {hold}. Med två fönster på samma dator hör du bara dina egna ljud: stegen och skotten från den andra hörs inte, och det är inget fel. Går spelet för långsamt: tryck [F4] tills det överst står {look 3 of 4}, som är lättast för datorn. Är bilden långsam i 15 sekunder byter spelet också själv, en gång, till ett enklare land och säger det överst. *Stäng alltid* med [Esc] och krysset, aldrig med Ctrl+C.",
+    "note": "Det första fönstret heter @Vänster och det andra @Höger. [F1] byter vilket du styr, och bara det du styr tar emot tangenter. Gå med [W] [A] [S] [D] och vrid med musen. Du joggar från början; [X] byter mellan att jogga och gå, [Shift] springer och [Ctrl] kryper. [E] gör det som står på kortet vid din person: tryck kort, eller håll när det står {hold}. Med två fönster på samma dator hör du bara dina egna ljud: stegen och skotten från den andra hörs inte, och det är inget fel. Går spelet för långsamt: tryck [F4] tills det överst står {look 3 of 3}, som är lättast för datorn. Är bilden långsam i 15 sekunder byter spelet också själv, en gång, till ett enklare land och säger det överst. *Stäng alltid* med [Esc] och krysset, aldrig med Ctrl+C.",
     "steps": [
       {
         "in": "page",
