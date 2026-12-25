@@ -128,8 +128,9 @@ internal sealed class PlaceLight : IDisposable
 
         // The silo and the figure are lit by the sun itself: it is as strong as where one looks, and the ground's shaders reckon from there.
         var left = isOn ? HighlandWeather.Left(maps.Field, camera.LooksAt.X, camera.LooksAt.Z, gone, take) : 1;
-        light.Sun.LightEnergy = (float)(energy * left);
-        maps.Cloud(new Vector2((float)gone.X, (float)gone.Z), isOn ? take : 0, (float)left);
+        var share = SunShare.At(energy, left, 1);
+        light.Sun.LightEnergy = share.Energy;
+        maps.Cloud(new Vector2((float)gone.X, (float)gone.Z), isOn ? take : 0, share);
         var metres = camera.Distance;
         var part = Math.Clamp(metres + BehindMetres, 2, NextPartMetres - 1) / light.Sun.DirectionalShadowMaxDistance;
         if (!Mathf.IsEqualApprox(part, light.Sun.DirectionalShadowSplit1))

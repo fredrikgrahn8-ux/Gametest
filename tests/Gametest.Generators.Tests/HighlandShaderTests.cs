@@ -6,9 +6,9 @@ namespace Gametest.Generators.Tests;
 /// <summary>What stands twice, once in a shader and once here, is held together: the numbers of the two, in the order that they stand.</summary>
 public partial class HighlandShaderTests
 {
-    private static string Read(string path, [CallerFilePath] string here = "") => File.ReadAllText(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", path));
+    internal static string Read(string path, [CallerFilePath] string here = "") => File.ReadAllText(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", path));
 
-    private static string Shader(string name) => Read($"client/materials/{name}");
+    internal static string Shader(string name) => Read($"client/materials/{name}");
 
     /// <summary>A file of the client's, as text: it is not built here.</summary>
     internal static string Client(string name) => Read($"client/{name}");
@@ -50,6 +50,9 @@ public partial class HighlandShaderTests
 
     [GeneratedRegex(@"-?\d+(\.\d+)?")]
     private static partial Regex SignedNumber { get; }
+
+    [GeneratedRegex(@"\bsun\.LightEnergy = ")]
+    private static partial Regex EnergyGiven { get; }
 
     [GeneratedRegex(@"[\s();]")]
     private static partial Regex Brackets { get; }
@@ -173,8 +176,17 @@ public partial class HighlandShaderTests
     {
         var light = Client("LandLight.cs");
         var follows = light[light.IndexOf("public void Follow(", StringComparison.Ordinal)..light.IndexOf("public void Dispose()", StringComparison.Ordinal)];
-        Assert.Contains("left = horizon.Leave(at.X, at.Z, toSun.X, toSun.Y, toSun.Z);", follows, StringComparison.Ordinal);
         Assert.DoesNotContain("quality", follows, StringComparison.OrdinalIgnoreCase);
+        // What SunShare has worked out is what the sun and the shaders get, and nothing else.
+        Assert.Contains("SunShare.At(energy, HighlandWeather.Left(maps.Field, looksAt.X, looksAt.Z, gone, take), hills);", follows, StringComparison.Ordinal);
+        Assert.Contains("var hills = left.Follow(looksAt.X, looksAt.Z, (toSun.X, toSun.Y, toSun.Z), ShinesFrom, delta);", follows, StringComparison.Ordinal);
+        Assert.Single(EnergyGiven.Matches(light));
+        Assert.Contains("sun.LightEnergy = share.Energy;", follows, StringComparison.Ordinal);
+        Assert.Contains("sky.Air.FogSunScatter = share.Scatters(scatter);", follows, StringComparison.Ordinal);
+        Assert.Contains("take, share);", follows, StringComparison.Ordinal);
+        var maps = Client("PlaceMaps.cs");
+        Assert.Contains("clouds = (gone, take, sun.Told);", maps, StringComparison.Ordinal);
+        Assert.Matches(@"foreach \(var \(name, value\) in clouds\.Sun\)\s*\{\s*reader\(name, value\);\s*\}", maps);
     }
 
     /// <summary>A pale cap of a pixel or two, shining, was a white point far brighter than anything else by day. At fourteen metres it has no gloss left and no lighter tone than dry ground.</summary>
