@@ -166,9 +166,29 @@ public partial class HighlandShaderTests
         Assert.Equal([0.47, 0.56, 470, 0.37, 470, 0.37, 1], Numbers(From(here, "var region = HighlandGround.Smooth(")));
         Assert.Equal([LandCombs.RowMetres, 2.4, 97, 1], Numbers(From(shader, "float phase = fract(dot(place, WIND) / ")));
         Assert.Equal([2.4, 97, 97, 1], Numbers(From(here, "/ RowMetres) + ")));
-        var (row, lee) = (Numbers(From(shader, "return region * vec2(")), Numbers(From(here, "return (region * (")));
+        var (row, lee) = (Numbers(From(shader, "return lie.x * vec2(")), Numbers(From(here, "return (region * (")));
         Assert.Equal([0, 0.04, 0.17, 0.24, 0.17, 0.26, 1, 0.35, 0.62], row);
         Assert.Equal(row, lee);
+        // For a place beside, the shader goes on from where it is between two rows, and asks for nothing more.
+        Assert.Equal([LandCombs.RowMetres], Numbers(From(shader, "float phase = fract(lie.y + dot(beside, WIND) / ")));
+    }
+
+    /// <summary>The ground's shader asks how worn the old way is only so near to it as it can be, and what stands on the ground shades it only so far out as that is seen.</summary>
+    [Fact]
+    public void NothingIsLeftOutThatWouldBeSeen()
+    {
+        var (common, shader) = (Shader("highland.gdshaderinc"), Shader("highland_ground.gdshaderinc"));
+        Assert.Contains("if (abs(at.y - stead.y - WAY_PAST) > WAY_LARGE.x + WAY_SMALL.x + 5.0) {", common, StringComparison.Ordinal);
+        var bends = Enumerable.Range(-2_200, 4_400).Max(x => Math.Abs(LandWay.At(LandWay.Silo.X + x) - LandWay.Silo.Z - LandWay.Past));
+        // A pixel is at the most three metres wide there, and the wheel's edge is drawn out as much.
+        Assert.InRange(bends + 0.98 + 0.36 + 3, 30, LandWay.Large + LandWay.Small + 5);
+
+        var silo = Numbers(From(shader, "if (max(own.x, own.y) < "))[0];
+        var beside = Math.Max(silo - 1.35, 0);
+        Assert.Equal([1.35, 0], Numbers(From(shader, "float beside = length(max(own - vec2(")));
+        Assert.True(beside > 1.7 && 0.38 * Math.Exp(-7 * (silo - 1.37 - 0.12)) < 1 / 512.0, $"{silo}");
+        var most = Numbers(From(shader, "smoothstep(0.4, "))[0];
+        Assert.Equal([most, most], Numbers(From(shader, "if (dot(off, off) < ")));
     }
 
     [Fact]

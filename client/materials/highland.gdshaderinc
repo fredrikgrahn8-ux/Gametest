@@ -62,14 +62,20 @@ vec3 grown_here(vec3 leaf) {
 }
 
 #ifdef LAND
-// Where the wind combs stand in their rows, and the bare stretch behind each: LandCombs has the same.
-vec2 combs_here(vec2 place) {
+// Where the wind combs stand in their rows, and the bare stretch behind each: LandCombs has the same. First how surely they stand in this part of the land, and where between two rows a place lies.
+vec2 combs_lie(vec2 place) {
 	float region = smoothstep(0.47, 0.56, textureLod(chance, place / 470.0 + 0.37, 1.0).z);
 	if (region <= 0.0) {
 		return vec2(0.0);
 	}
 	float phase = fract(dot(place, WIND) / 13.0 + 2.4 * textureLod(chance, place / 97.0, 1.0).x);
-	return region * vec2(smoothstep(0.0, 0.04, phase) - smoothstep(0.17, 0.24, phase), smoothstep(0.17, 0.26, phase) * (1.0 - smoothstep(0.35, 0.62, phase)));
+	return vec2(region, phase);
+}
+
+// And then the row and the bare stretch, for a place a little beside as well: that one asks for nothing more.
+vec2 combs_here(vec2 lie, vec2 beside) {
+	float phase = fract(lie.y + dot(beside, WIND) / 13.0);
+	return lie.x * vec2(smoothstep(0.0, 0.04, phase) - smoothstep(0.17, 0.24, phase), smoothstep(0.17, 0.26, phase) * (1.0 - smoothstep(0.35, 0.62, phase)));
 }
 
 // What the lichen is like in this part of the land: wine-red, pale blue-green, or the grey of slate with some violet in it. Dull as stone, all three, and of no moor on Earth.
@@ -140,6 +146,10 @@ const vec2 WAY_LARGE = vec2(26.0, 171.0);
 const vec2 WAY_SMALL = vec2(9.0, 61.0);
 
 float way_worn(vec2 at, float wide) {
+	// It never bends farther to a side than this: on the rest of the land nothing more is asked.
+	if (abs(at.y - stead.y - WAY_PAST) > WAY_LARGE.x + WAY_SMALL.x + 5.0) {
+		return 0.0;
+	}
 	float from = at.x - stead.x;
 	float north = stead.y + WAY_PAST + smoothstep(WAY_BENDS.x, WAY_BENDS.y, abs(from)) * (WAY_LARGE.x * sin(from / WAY_LARGE.y) + WAY_SMALL.x * sin(from / WAY_SMALL.y));
 	float aside = abs(at.y - north);
