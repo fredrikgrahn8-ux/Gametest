@@ -10,6 +10,8 @@ Everything in this folder is made by the scripts in `tools/suits` and has no sou
 | `<who>_<suit>.json` | what the client has to know: the soles, how far out the back reaches, where the hat goes round the head, how bent a joint is when its shape comes, where the lamp is and which way it shines, the colours of its stuffs (`dyes.py`) | the same |
 | `weaves.webp` | sixteen small patterns: membrane, mirror cloth, weaves, mould, sheet, drops, mud | `make_weaves.py` |
 
+`woman_counter` is no suit but one garment, the front that the outpost's seller wears; `tools/suits/suit_counter.py` says what it is and why it looks so. It hangs no cloth, and has only one slot.
+
 They are cut on the two people of `client/people`, whose form is CC0 (see the SOURCES.md there), and carry their skeleton.
 
 Blender 5.3.1, with nothing added to it.

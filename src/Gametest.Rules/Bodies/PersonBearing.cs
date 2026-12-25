@@ -48,8 +48,17 @@ public readonly record struct PersonSeen
     /// <summary>Whether one creeps, or stands ready to.</summary>
     public bool Creeps { get; init; }
 
+    /// <summary>Whether one goes at the calm walk when one goes slowly; said also of one who stands.</summary>
+    public bool Strolls { get; init; }
+
+    /// <summary>What the legs are to do. Who holds a weapon at the eye takes the calm walk's steps, whichever way he goes otherwise: nobody lets it swing. That is in the picture alone; he does not stroll by it.</summary>
+    public Going Goes => new(Speed, Strolls || Aims);
+
     /// <summary>What one does.</summary>
     public Deed Deed { get; init; }
+
+    /// <summary>Whether that is work, done with the hands.</summary>
+    public bool Works => Deed is not (Deed.None or Deed.Lies);
 
     /// <summary>Whether that goes on just now, or is only held.</summary>
     public bool GoesOn { get; init; }
@@ -93,6 +102,9 @@ public static class PersonBearing
     private const double LowMetres = 0.14;
     private const double LoadedMetres = 0.045;
 
+    // A jog's is 0.4.
+    private const double StrollStrain = 0.3;
+
     /// <summary>What the four steps of the silo are for a body; and the lock's repair is work on the lock all through.</summary>
     /// <param name="isRepair">Whether it is the lock's repair.</param>
     /// <param name="step">The step, 0 to 3.</param>
@@ -122,8 +134,18 @@ public static class PersonBearing
     /// </summary>
     public static double LiftDown(double share) => 0.36 * (1 - Smooth(Math.Clamp(share * 1.15, 0, 1)));
 
-    /// <summary>Whether another seems to creep: he moves, and no faster than a creep is.</summary>
-    public static bool SeemsToCreep(double speed) => speed is > Gait.IdleBelow and <= CreepsBelow;
+    /// <summary>Whether another seems to creep: he moves, no faster than a creep is, and has not said that he strolls.</summary>
+    public static bool SeemsToCreep(double speed, bool strolls = false) => !strolls && GoesSlowly(speed);
+
+    /// <summary>
+    /// Whether one is drawn aiming who has the weapon up and a lock: standing or creeping. A stroll is no better for it than a jog.
+    /// </summary>
+    public static bool CanAim(double speed, bool strolls) => speed < CreepsBelow && !(strolls && GoesSlowly(speed));
+
+    /// <summary>
+    /// What the speed asks of the breath, from 0 to 1: nothing of a creep, and all at a run. A stroll is upright and asks a little less than a jog.
+    /// </summary>
+    public static double Strain(double speed, bool strolls) => strolls && GoesSlowly(speed) ? StrollStrain : Math.Clamp((speed - 3) / 5, 0, 1);
 
     /// <summary>How long one breath takes, in seconds: faster after a run and under a load.</summary>
     /// <param name="effort">From 0 at rest to 1.</param>
@@ -188,6 +210,8 @@ public static class PersonBearing
         var (from, to) = (Place(which, chance), Place(which + 1, chance));
         return (from.Left + ((to.Left - from.Left) * part), from.Up + ((to.Up - from.Up) * part));
     }
+
+    private static bool GoesSlowly(double speed) => speed is > Gait.IdleBelow and <= CreepsBelow;
 
     private static (double Left, double Up) Place(double which, double chance)
     {

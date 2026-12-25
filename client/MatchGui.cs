@@ -21,15 +21,12 @@ namespace Gametest.Client;
 public partial class Match
 {
     private const ulong ScreenEveryMs = 50;
-    private const float TargetHeightMetres = 1.9f;
-    private const float TargetAir = 0.12f;
-    private const float TargetWidth = 0.75f;
-    private const float LeastTargetPixels = 24f;
     private const float ChestMetres = 1.2f;
 
     private readonly EKey eKey = new();
     private readonly NumberKeys numberKeys = new();
     private readonly FigureSide figureSide = new();
+    private readonly PlacesTold placesTold = new();
     private readonly GameSays says = new();
     private readonly LineAhead lineAhead = new();
     private Control oldLines = null!;
@@ -86,7 +83,10 @@ public partial class Match
         }
 
         ScreenKeys(now);
-        says.Look(new Link(connection?.IsUp ?? false, welcome is not null, groundReady, standing, faulty, (long)(now - Math.Min(now, lastWorldAtMs))), (long)now);
+        says.Look(new Link(connection?.IsUp ?? false, welcome is not null, groundReady, standing, faulty, (long)(now - Math.Min(now, lastWorldAtMs)), Covered: start?.IsSeen == false, XCm: (int)Math.Round(x * 100f), ZCm: (int)Math.Round(z * 100f)), (long)now);
+
+        // Struck behind the start screen: it goes in that frame, and what is written is there in the next, for the picture can stand still after it.
+        screen.ShowAtOnce(start?.IsSeen == false);
         if (own is not null)
         {
             // So near as the camera over the shoulder is, the own name stands before what one looks at.
@@ -127,11 +127,11 @@ public partial class Match
         crates.ShowNames(!oldScreen, t => oldScreen || NamesOver.Thing(sees, t.XCm, t.ZCm), camera);
         foreach (var (id, other) in others)
         {
-            other.Node.ShowName(oldScreen ? null : GuiWords.NameOf(PlaceOf(id)), oldScreen || NamesOver.Player(sees, id), camera);
+            other.Node.ShowName(oldScreen ? null : NamesOver.Of(sees, id, PlaceOf(id)), oldScreen || NamesOver.Player(sees, id), camera);
         }
     }
 
-    private byte PlaceOf(int playerId) => othersTold.TryGetValue(playerId, out var other) ? other.Place : (byte)0;
+    private byte PlaceOf(int playerId) => placesTold.Of(playerId);
 
     private void KeyE(ulong now)
     {
@@ -163,7 +163,7 @@ public partial class Match
             return;
         }
 
-        var (open, word) = GuiKeys.Bag(pressed, bagOpen, workHeld);
+        var (open, word) = GuiKeys.Bag(pressed, bagOpen, workHeld, distress.IsDown);
         if (word is { } kind)
         {
             says.Say(new Word(kind), (long)now);
@@ -188,6 +188,11 @@ public partial class Match
                 connection?.SendReliable(new PickUp(thing.Id));
                 stoops.Asked((long)Time.GetTicksMsec());
                 GD.Print("match: pick up");
+                break;
+            case GuiDo.Empty when GuiMatch.BackpackOf(sees) is { } backpack:
+                AskFor(backpack.Id);
+                stoops.Asked((long)Time.GetTicksMsec());
+                GD.Print("match: empty the backpack");
                 break;
             case GuiDo.PickUp:
                 // Nothing on the screen is for E: the outpost or the server says why, as it always has.
@@ -234,6 +239,13 @@ public partial class Match
         return true;
     }
 
+    // A crate, or what lies in a backpack.
+    private void AskFor(int id)
+    {
+        says.Asks(id);
+        connection?.SendReliable(ThingPick.Take(id));
+    }
+
     private void PickUpNearest()
     {
         // While the player is down the key is the distress signal's (Match.Distress.cs).
@@ -242,7 +254,7 @@ public partial class Match
             return;
         }
 
-        connection?.SendReliable(ThingPick.Take(ThingPick.NearestCrate(crates.Seen, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), PickUpReachCm, [.. carried.Select(c => c.Id)])));
+        AskFor(ThingPick.NearestCrate(crates.Seen, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), PickUpReachCm, [.. carried.Select(c => c.Id)]));
         stoops.Asked((long)Time.GetTicksMsec());
         GD.Print("match: pick up");
     }
@@ -374,7 +386,9 @@ public partial class Match
         {
             AtStep = o.WorkStep > 0 ? o.WorkStep - 1 : null,
             Hands = (HandsHold)o.Hands,
+            LiesDown = o.Body == (byte)BodyState.Downed,
         })],
+        Places = placesTold,
         Buoys = lastYou?.Sensors,
         OneSpentAtMs = numberKeys.SpentAtMs,
         AlarmHeard = heardSounds.AlarmNow((long)now),
@@ -388,6 +402,8 @@ public partial class Match
         Suit = lastYou is { } you ? new SuitNow(you.Suit, (BodyState)you.Body) : null,
         LampWanted = lampWanted,
         LampThingId = lampThingId,
+        Pace = pace.Shown,
+        Distress = distress,
         Word = says.Now((long)now),
     };
 
@@ -413,9 +429,9 @@ public partial class Match
 
     private bool OnScreen(int playerId) => others.TryGetValue(playerId, out var other) && !camera.IsPositionBehind(other.Node.GlobalPosition);
 
-    // Where the player's own figure is in the picture, in shares of the window's height to the right of its middle; null where
+    // Where the player's own figure is in the picture, counted from its left, with the picture's width and height; null where
     // the camera does not see that far. It is asked of the picture, whatever moved the camera: the shoulder, or a wall.
-    private double? FigureAt()
+    private (double X, double Width, double Height)? FigureAt()
     {
         if (own is null)
         {
@@ -429,7 +445,7 @@ public partial class Match
         }
 
         var window = GetViewport().GetVisibleRect().Size;
-        return (camera.UnprojectPosition(chest).X - (window.X / 2)) / window.Y;
+        return (camera.UnprojectPosition(chest).X, window.X, window.Y);
     }
 
     // The box round the marked player as the camera sees them, kept inside the window.
@@ -440,10 +456,7 @@ public partial class Match
             return default;
         }
 
-        var feet = others[target.PlayerId].Node.GlobalPosition;
-        var (foot, head) = (camera.UnprojectPosition(feet), camera.UnprojectPosition(feet + new Vector3(0, TargetHeightMetres, 0)));
-        var height = Math.Max(LeastTargetPixels, foot.Y - head.Y);
-        var box = new Rect2(foot - new Vector2(height * TargetWidth / 2, height), new Vector2(height * TargetWidth, height)).Grow(height * TargetAir);
+        var box = AimFrame.Round(camera, others[target.PlayerId].Node.GlobalPosition);
         var window = GetViewport().GetVisibleRect().Size;
         return box with { Position = box.Position.Clamp(Vector2.Zero, (window - box.Size).Max(Vector2.Zero)) };
     }

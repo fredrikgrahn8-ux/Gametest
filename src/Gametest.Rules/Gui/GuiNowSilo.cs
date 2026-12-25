@@ -77,7 +77,7 @@ public static partial class GuiNow
 
         if (silo.Pause == JobPause.SecondHand)
         {
-            return AsWork(WithWay(Card(DoKey, title, [GuiWords.WaitsForComrade], GuiWords.WaitsForComradeWhy), silo, null), silo);
+            return AsWork(WithWay(Card(DoKey, title, [GuiWords.WaitsForComrade], GuiWords.WaitsForComradeWhy), silo, null, null), silo);
         }
 
         return OfWork(state, silo, step, happens, tool is { } lacking ? LacksOf(state, silo, lacking) : null);
@@ -101,23 +101,39 @@ public static partial class GuiNow
         return step.Hands > 1 && (silo.NeedsTwo || silo.Pause == JobPause.SecondHand || silo.Party is not null) ? GuiWords.StepTogether(name) : name;
     }
 
-    // The way and what it costs, on a line of its own beside the wheel that changes it.
-    private static Draft WithWay(Draft card, SiloHere silo, (string Known, string Full)? costs)
+    // The way, what can happen in it and what it costs, or else the tool that is not there, on a line of its own beside the
+    // wheel that changes it. One who is new is told what can happen in the sentence under it.
+    private static Draft WithWay(Draft card, SiloHere silo, (string Known, string Full)? price, (string Known, string Full)? lacks, DisturbanceKind happens = DisturbanceKind.None)
     {
         var (way, full) = (WorkWays.Name(silo.Way), GuiWords.WayFull(silo.Way));
-        var (known, whole) = costs is { } c ? ($"{way}, {c.Known}", $"{full}, {c.Full}") : (way, full);
-        var item = card.Item with { AsideKey = WheelKey, HasWays = true, Aside = known };
+        var item = card.Item with { AsideKey = WheelKey, HasWays = true };
+        var known = AsidesOnceKnown(way, GuiWords.CanHappen(happens), price?.Known, lacks?.Known).FirstOrDefault(a => (item with { Why = null, Hold = true, Aside = a }).Words <= CardWordsKnownAtMost);
+        return card with
+        {
+            Item = item with { Aside = known ?? price?.Known ?? way },
+            Whole = (card.Whole ?? card.Item) with { AsideKey = WheelKey, HasWays = true, Aside = string.Join(", ", Said(full, (price ?? lacks)?.Full)) },
+        };
+    }
 
-        // The longest title leaves no room for the way: its price tells it.
-        item = costs is { } price && item with { Why = null, Hold = true } is { Words: > CardWordsKnownAtMost } ? item with { Aside = price.Known } : item;
-        return card with { Item = item, Whole = (card.Whole ?? card.Item) with { AsideKey = WheelKey, HasWays = true, Aside = whole } };
+    // Where there is not room for all of it the tool that is not there goes first: it stands under Alt and in the bag. A price
+    // stays, and tells the way that has it from the others; the danger stays always.
+    private static IEnumerable<string> AsidesOnceKnown(string way, (string Known, string Short)? danger, string? price, string? lacks)
+    {
+        yield return string.Join(", ", Said(way, danger?.Known, price ?? lacks));
+        yield return string.Join(", ", Said(way, danger?.Known, price));
+        if (danger is { } can)
+        {
+            yield return string.Join(", ", Said(way, can.Short, price));
+            yield return string.Join(", ", Said(can.Known, price));
+            yield return string.Join(", ", Said(can.Short, price));
+        }
     }
 
     // The way is chosen here too, since the quiet one needs no tool.
     private static Draft OfTakingOut(GuiState state, SiloHere silo, ThingKind tool, DisturbanceKind happens)
     {
         var takes = GuiWords.Takes(SecondsTo(state, GearPlace.Tool));
-        return WithWay(Card(DoKey, GuiWords.TakeOut(tool), [takes], GuiWords.TakeOutWhy(happens, silo.Job), GuiDo.TakeOut), silo, null);
+        return WithWay(Card(DoKey, GuiWords.TakeOut(tool), [takes], GuiWords.TakeOutWhy(happens, silo.Job), GuiDo.TakeOut), silo, null, null, happens);
     }
 
     private static IReadOnlyList<string> HeldFacts(SiloHere silo, JobStep step) =>
@@ -158,7 +174,7 @@ public static partial class GuiNow
         var card = Card(silo.ByItself ? string.Empty : DoKey, TitleOf(silo, step), [first, noticed], why);
         card = card with { Whole = card.Item with { Facts = [first, noticedFull] } };
         var aside = silo.BegunByOther ? GuiWords.StartsOver : silo.ByItself ? GuiWords.ByItself : null;
-        card = aside is null ? WithWay(card, silo, price ?? lacks) : card with { Item = card.Item with { Aside = aside }, Whole = card.Whole with { Aside = aside } };
+        card = aside is null ? WithWay(card, silo, price, lacks, happens) : card with { Item = card.Item with { Aside = aside }, Whole = card.Whole with { Aside = aside } };
         return AsWork(card, silo);
     }
 

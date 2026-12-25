@@ -1,4 +1,5 @@
 using Gametest.Generators;
+using Gametest.Logic.Outposts;
 using Godot;
 using Mesh = Godot.Mesh;
 
@@ -87,6 +88,17 @@ internal sealed class OutpostTown : IDisposable
     /// <summary>The node that all of it is under.</summary>
     public Node3D Node { get; } = new() { Name = "Outpost" };
 
+    /// <summary>Where one stands who keeps the weigh house's counter, from the town's middle: on the floor behind it, beside the display that the customer reads and not behind it. She looks south, out over the counter.</summary>
+    /// <param name="ground">The ground's height at a point, from the town's middle, as the town was worked out for it.</param>
+    public static Vector3 SellerAt(Func<double, double, double> ground)
+    {
+        // From the plot's south-west corner: the counter's middle is 8.5 m along it, and the floor 7 cm over the ground at the door.
+        const float along = 8.05f;
+        const float inside = 1.25f;
+        var plot = OutpostPlan.Plot("weigh");
+        return new Vector3((plot.On.WestCm / 100f) + along, (float)ground(plot.AtXCm / 100.0, plot.AtZCm / 100.0) + 0.07f, (plot.On.SouthCm / 100f) + inside);
+    }
+
     /// <summary>Puts the town's middle at a point; all of it stands there, and the forms have been worked out for the ground there.</summary>
     public void Stand(Vector3 at) => Node.Position = at;
 
@@ -151,7 +163,8 @@ internal sealed class OutpostTown : IDisposable
         steps.Clear();
         if (coming.TryPeek(out var file))
         {
-            ResourceLoader.LoadThreadedGet(file)?.Dispose();
+            // Taken out, so that the engine lets go of the asking, and no more: it may be a shader that is held for the next match (WornSurfaces.Held).
+            _ = ResourceLoader.LoadThreadedGet(file);
         }
 
         read.Clear();

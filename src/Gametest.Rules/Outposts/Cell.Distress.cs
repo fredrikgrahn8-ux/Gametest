@@ -191,6 +191,10 @@ public sealed partial class Cell
     private uint WakesAt(Member member) =>
         Math.Min((member.DownedAt ?? Turn) + AloneTurns, member.CalledAt is { } called ? called + HelpTurns : uint.MaxValue);
 
+    // Whoever is down waits for its waking and cannot be harmed: nobody marks it, keeps a lock on it or shoots at it, so that it
+    // is not in the way of those who can. A member, a bridge and a shadow all say how their body is.
+    private bool IsOutOfAim(Other other) => HasDistress && (BodyState)other.Body == BodyState.Downed;
+
     // Whether a player is a member that is down, in a world with the signal: it does nothing but wait.
     private bool LiesDown(int playerId, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Member? member)
     {

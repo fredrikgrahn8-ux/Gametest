@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace Gametest.Rules.Tests;
 
-/// <summary>The two people's files under client/people/, made by tools/person/: that they keep to their budget and have what the client asks of them.</summary>
+/// <summary>The files of the two people and of the weigh house's keeper under client/people/, made by tools/person/: that they keep to their budget and have what the client asks of them.</summary>
 public class PeopleFilesTests
 {
     private const int NearTriangles = 9_000;
@@ -44,6 +44,7 @@ public class PeopleFilesTests
     [Theory]
     [InlineData("woman")]
     [InlineData("man")]
+    [InlineData("seller")]
     public void HeadHairEyesAndHandsKeepToTheirBudget(string who)
     {
         var triangles = Triangles(Contents(who));
@@ -56,6 +57,7 @@ public class PeopleFilesTests
     [Theory]
     [InlineData("woman")]
     [InlineData("man")]
+    [InlineData("seller")]
     public void ThereAreThreeLevelsOfDetailAndTheLastIsOneForm(string who)
     {
         var triangles = Triangles(Contents(who));
@@ -69,6 +71,7 @@ public class PeopleFilesTests
     [Theory]
     [InlineData("woman")]
     [InlineData("man")]
+    [InlineData("seller")]
     public void EyesAndLidsHaveBones(string who)
     {
         var names = Contents(who).GetProperty("nodes").EnumerateArray().Select(n => n.GetProperty("name").GetString()).ToList();
@@ -84,6 +87,7 @@ public class PeopleFilesTests
     [Theory]
     [InlineData("woman")]
     [InlineData("man")]
+    [InlineData("seller")]
     public void TheNearestFaceHasTheWaysThatTheClientAsksFor(string who)
     {
         var heads = Contents(who).GetProperty("meshes").EnumerateArray().Where(m => m.TryGetProperty("extras", out var said) && said.TryGetProperty("targetNames", out _)).ToList();
@@ -100,6 +104,7 @@ public class PeopleFilesTests
         var file = File.ReadAllBytes(Path.Combine(Folder(), "moves.res"));
 
         Assert.Equal(2, asked.Count);
+        asked.Add(Gametest.Rules.Bodies.Gait.Stroll);
         // The names are written out in it, each with its length before it and a zero after it.
         Assert.All(asked, name => Assert.True(file.AsSpan().IndexOf(Written(name)) > 0, $"there is no movement {name}"));
         Assert.InRange(file.Length, 10_000, 400_000);
@@ -108,11 +113,11 @@ public class PeopleFilesTests
     }
 
     [Fact]
-    public void ThePicturesOfBothAreSmallAndEachHasItsOwn()
+    public void ThePicturesOfAllThreeAreSmallAndEachHasItsOwn()
     {
         var pictures = Directory.GetFiles(Folder(), "*.webp");
 
-        Assert.Equal(10, pictures.Length);
+        Assert.Equal(15, pictures.Length);
         Assert.InRange(pictures.Sum(p => new FileInfo(p).Length), 1, PictureBytes);
         Assert.All(pictures, p => Assert.Contains("mipmaps/generate=true", File.ReadAllText(p + ".import"), StringComparison.Ordinal));
         // A form is no colour: the engine must not take it for a normal map of its own kind and throw two of its four parts away.

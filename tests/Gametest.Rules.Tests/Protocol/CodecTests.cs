@@ -126,7 +126,7 @@ public class CodecTests
 
         Assert.Equal(other, decoded.Others.Single());
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
-        Assert.Equal(23, fields.Length);
+        Assert.Equal(24, fields.Length);
         Assert.Equal(2, Convert.ToInt32(fields[2], CultureInfo.InvariantCulture));
         Assert.Equal(4, Convert.ToInt32(fields[3], CultureInfo.InvariantCulture));
         Assert.Equal(0, Convert.ToInt32(fields[4], CultureInfo.InvariantCulture));
@@ -467,7 +467,7 @@ public class CodecTests
         Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), ShotTarget: -1)])),
         Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), ShotDamage: -1)])),
         Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), ShotDamage: 41)])),
-        Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), Pace: 4)])),
+        Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), Pace: 5)])),
         Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), Ground: 4)])),
     ];
 
@@ -854,7 +854,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsThirtyNine() => Assert.Equal(39, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsForty() => Assert.Equal(40, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()
@@ -913,6 +913,40 @@ public class CodecTests
         Assert.Equal(3, read.Way);
         Assert.False(Gametest.Logic.Work.WorkWays.IsWay(read.Way));
         Assert.Equal(15, read.Press);
+        Assert.True(read.Strolls);
+    }
+
+    [Fact]
+    public void AStateSaysThatOneStrollsAndNothingElseChanges()
+    {
+        var sent = PlayerState.Of(5, new State(1, 2, 3), true, true, 2, 15, strolls: true);
+        var back = MessagePackSerializer.Deserialize<PlayerState>(MessagePackSerializer.Serialize(sent));
+        Assert.Equal((true, true, true, (byte)2, (byte)15), (back.Strolls, back.Lamp, back.Working, back.Way, back.Press));
+        Assert.True(Codec.Encode(PlayerState.Of(123456, new State(-250000, 250000, 17999), true, true, 2, 15, strolls: true)).Length <= 25);
+    }
+
+    [Fact]
+    public void AStateThatDoesNotSayItIsByteForByteWhatItWasAndAnOldOneDoesNotStroll()
+    {
+        // The bytes of a state of protocol 38: turn 5, at 1, 2 heading 3, the lamp on, press 3, fast, working.
+        byte[] old = [0x94, 0x05, 0x93, 0x01, 0x02, 0x03, 0xC3, 0x1D];
+        Assert.Equal(old, MessagePackSerializer.Serialize(PlayerState.Of(5, new State(1, 2, 3), true, true, 2, 3)));
+        Assert.False(MessagePackSerializer.Deserialize<PlayerState>(old).Strolls);
+    }
+
+    [Fact]
+    public void WhoStrollsIsToldOfAnOtherAndAtAHandOverAndAnOldSenderSaysNo()
+    {
+        var other = new Other(5, new State(1, 2, 3), Pace: 4, Strolls: true);
+        Assert.Equal(other, Codec.DecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [other]))).Players[0]);
+        var handOver = new HandOver(3, new State(1, 2, 3), 4, Strolls: true);
+        Assert.Equal(handOver, Codec.DecodeInternal<HandOver>(Codec.EncodeInternal(handOver)));
+        Assert.NotEqual(handOver, handOver with { Strolls = false });
+        Assert.NotEqual(handOver.GetHashCode(), (handOver with { Strolls = false }).GetHashCode());
+
+        Assert.False(MessagePackSerializer.Deserialize<Other>(MessagePackSerializer.Serialize(new object[] { 5, new State(1, 2, 3), (byte)0 })).Strolls);
+        Assert.False(MessagePackSerializer.Deserialize<Rarely>(MessagePackSerializer.Serialize(new object[] { 5, (byte)0, (byte)0, (byte)100, (byte)0 })).Strolls);
+        Assert.False(MessagePackSerializer.Deserialize<HandOver>(MessagePackSerializer.Serialize(new object?[] { 3, new State(1, 2, 3), null })).Strolls);
     }
 
     [Fact]

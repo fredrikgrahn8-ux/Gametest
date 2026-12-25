@@ -13,7 +13,7 @@ namespace Gametest.Rules.Gui;
 /// </summary>
 public static partial class GuiMatch
 {
-    /// <summary>How long new abilities stand unfolded, in milliseconds.</summary>
+    /// <summary>How long new abilities stand unfolded, and how long a touch of X is answered, in milliseconds.</summary>
     public const int ChangedForMs = 2000;
 
     /// <summary>
@@ -23,7 +23,7 @@ public static partial class GuiMatch
     public const int BesideCm = 2 * Perceiving.NearCm;
 
     /// <summary>The keys that no card names.</summary>
-    public static IReadOnlyList<(string Key, string Does)> OtherKeys { get; } = [("B", "Backpack"), ("L", "Lamp on or off"), ("Tab", "Aim at the nearest"), ("R", "Give the next thing"), ("H", "Take out the next tool"), ("T", "Ask your comrade to come along, or to stay"), ("V", "Look over the shoulder; hold for the other"), ("F3", "The old screen")];
+    public static IReadOnlyList<(string Key, string Does)> OtherKeys { get; } = [("B", "Backpack"), ("L", "Lamp on or off"), ("Tab", "Aim at the nearest"), (GuiNow.PaceKey, "Jog or walk"), ("R", "Give the next thing"), ("H", "Take out the next tool"), ("T", "Ask your comrade to come along, or to stay"), ("V", "Look over the shoulder; hold for the other"), ("F3", "The old screen")];
 
     /// <summary>What the screen needs, from what the client knows.</summary>
     /// <param name="sees">What the client knows.</param>
@@ -39,7 +39,15 @@ public static partial class GuiMatch
 
         // A server that is silent tells of no one: who saw or aimed a while ago may not any longer. One who is down can do
         // nothing here.
-        var state = sees.Suit?.Body == BodyState.Downed ? Own(sees) with { Word = sees.Word ?? new Word(WordKind.Down) } : WithWhatToDo(sees, Own(sees));
+        var lies = LiesDown(sees) ?? sees.Suit?.Body == BodyState.Downed;
+        var state = lies ? Lying(sees, Own(sees)) : sees.Suit?.Body == BodyState.Downed ? Own(sees) : WithWhatToDo(sees, Own(sees));
+        if (state.Distress is not null)
+        {
+            // Nobody who lies there can follow an advice, and nothing more can happen to them: what notices or aims at them, and
+            // what they have in the hands, is not told. What they hear is.
+            return sees.Word?.Kind == WordKind.Silent ? state : state with { Heard = HeardOf(sees) };
+        }
+
         state = sees.Word?.Kind == WordKind.Silent ? state : state with { Notice = NoticeOf(sees), Heard = HeardOf(sees), Unnoticed = UnnoticedOf(sees), AimedAt = AimedAtOf(sees), Target = TargetOf(sees) };
         return state with { InHand = InHandOf(sees, GuiNow.OneAnswers(state) ? null : state.Target) };
     }
@@ -51,6 +59,8 @@ public static partial class GuiMatch
         Goal = GoalOf(sees),
         NobodyBuys = NobodyBuys(sees),
         Thing = ThingNear(sees)?.Recipe,
+        Backpack = BackpackOf(sees),
+        OwnBackpack = OwnBackpackOf(sees),
         Silo = SiloOf(sees),
         Comrade = ToGive(sees) is { } gives ? new(gives.To.Place, CellThings.KindOf(gives.Thing.Recipe)) : null,
         Countdown = CountdownOf(sees),
@@ -80,18 +90,22 @@ public static partial class GuiMatch
             CanHandOver = sees.CanHandOver,
             Suit = sees.Suit,
             Lamp = LampOf(sees),
+            Walks = sees.Pace?.Walks,
+            PaceChanged = sees.NowMs - sees.Pace?.ChangedAtMs < ChangedForMs,
             OtherKeys = OtherKeys,
         };
     }
 
-    /// <summary>The nearest thing within reach of a hand, or null.</summary>
+    /// <summary>The nearest thing within reach of a hand, or null; a backpack that somebody left is no thing to pick up (<see cref="BackpackOf"/>).</summary>
     /// <param name="sees">What the client knows.</param>
     public static (int Id, CrateRecipe Recipe)? ThingNear(ClientSees sees)
     {
         ArgumentNullException.ThrowIfNull(sees);
-        var id = ThingPick.NearestCrate(sees.Things, sees.XCm, sees.ZCm, Cell.PickUpReachCm, [.. sees.Carried.Select(c => c.Id)]);
-        return id == 0 ? null : RecipeOf(sees.Things.First(t => t.Id == id).Recipe) is { } recipe ? (id, recipe) : null;
+        var id = NearestThing(sees);
+        return id == 0 || Backpacks.Is(id) ? null : RecipeOf(sees.Things.First(t => t.Id == id).Recipe) is { } recipe ? (id, recipe) : null;
     }
+
+    private static int NearestThing(ClientSees sees) => ThingPick.NearestCrate(sees.Things, sees.XCm, sees.ZCm, Cell.PickUpReachCm, [.. sees.Carried.Select(c => c.Id)]);
 
     /// <summary>
     /// The player within reach whose step at the silo can need a tool that lies in the bag, and the tool; null when nobody would
@@ -337,9 +351,10 @@ public static partial class GuiMatch
                 : null;
     }
 
+    // Nobody aims farther than a mark reaches: what is still told of somebody left behind far away is old.
     private static AimedAt? AimedAtOf(ClientSees sees)
     {
-        var strongest = sees.Others.Where(o => o.AimPercent > 0).OrderByDescending(o => o.AimPercent).ThenBy(o => o.Place).FirstOrDefault();
+        var strongest = sees.Others.Where(o => o.AimPercent > 0 && Within(sees, o.XCm, o.ZCm, SensorLock.MarkRangeCm)).OrderByDescending(o => o.AimPercent).ThenBy(o => o.Place).FirstOrDefault();
         return strongest is null ? null
             : sees.Helmet != HelmetKind.Sensor ? new(strongest.AimPercent, null)
             : new(strongest.AimPercent, (SideOf(sees, strongest.XCm, strongest.ZCm), (int)Math.Round(Math.Sqrt(Squared(sees, strongest.XCm, strongest.ZCm)) / 100.0)));

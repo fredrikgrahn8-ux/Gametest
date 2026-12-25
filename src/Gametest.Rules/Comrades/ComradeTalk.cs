@@ -38,6 +38,7 @@ public sealed class ComradeTalk
 
     private readonly ComradeWalk walk = new();
     private readonly Queue<string> toSay = new();
+    private readonly Waking waking = new();
     private bool asks;
     private long heardAtMs;
     private long saidAtMs;
@@ -112,7 +113,7 @@ public sealed class ComradeTalk
                 break;
             case ComradeWord.Distress when together:
                 theirs = (DistressState)said.A;
-                Tell(DistressWords(theirs), nowMs + ShownMs);
+                Tell(theirs == DistressState.Up && said.B == (int)UpIs.AsBefore ? "your comrade is up again" : DistressWords(theirs), nowMs + ShownMs);
                 break;
             case ComradeWord.Ended when asks:
                 asks = false;
@@ -129,7 +130,7 @@ public sealed class ComradeTalk
     public (double X, double Z) Look(in ComradeSeen seen, long nowMs)
     {
         together |= asks || walk.Comes;
-        SayDistress(seen.Distress, nowMs);
+        SayDistress(seen, nowMs);
         var step = walk.Comes ? Follow(seen, nowMs) : (0, 0);
         if (asks)
         {
@@ -214,22 +215,47 @@ public sealed class ComradeTalk
         return step;
     }
 
-    // How it is with one who fell, to the one it walked with: down, called, awake. One who wakes stands far away and asks
-    // nobody along any more, so that the other does not walk after it.
-    private void SayDistress(DistressState now, long nowMs)
+    // How it is with one who fell, to the one it walked with: down, called, awake.
+    private void SayDistress(in ComradeSeen seen, long nowMs)
     {
-        if (now == distress)
+        if (seen.Distress == DistressState.Up)
+        {
+            if (waking.Look((int)Math.Round(seen.X * 100), (int)Math.Round(seen.Z * 100), seen.Ready, nowMs) is { } up)
+            {
+                SayUp(up, nowMs);
+            }
+            else if (distress != DistressState.Up)
+            {
+                distress = DistressState.Up;
+                waking.Up();
+            }
+
+            return;
+        }
+
+        if (seen.Distress == distress)
         {
             return;
         }
 
-        distress = now;
+        waking.Down();
+        distress = seen.Distress;
+        if (together)
+        {
+            Say(new(ComradeWord.Distress, (int)distress));
+        }
+    }
+
+    // One who wakes stands far away and asks nobody along any more, so that the other does not walk after it. One who is up
+    // where it was goes on as before.
+    private void SayUp(UpIs up, long nowMs)
+    {
         if (!together)
         {
             return;
         }
 
-        if (now == DistressState.Up)
+        if (up == UpIs.Woken)
         {
             if (asks)
             {
@@ -239,7 +265,7 @@ public sealed class ComradeTalk
             together = false;
         }
 
-        Say(new(ComradeWord.Distress, (int)now));
+        Say(new(ComradeWord.Distress, (int)DistressState.Up, (int)up));
     }
 
     private void Ask(in ComradeSeen seen, long nowMs)

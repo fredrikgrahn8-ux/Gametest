@@ -15,11 +15,23 @@ internal sealed record Figure(string Word, string Body)
 
     private BodyMeasures? measures;
 
+    private readonly Figure? size;
+
     /// <summary>The game's figure as it is.</summary>
     public static Figure Today { get; } = new("today", PlaceholderBody.BodyPath);
 
     /// <summary>All of them, today's first.</summary>
     public static IReadOnlyList<Figure> All { get; } = [Today, new("woman", Folder + "woman.glb"), new("man", Folder + "man.glb")];
+
+    /// <summary>Who stands behind the outpost's counter. Nobody chooses her, so she is not among all of them; she has the woman's height and joints, and her clothes.</summary>
+    public static Figure Seller { get; } = new("seller", Folder + "seller.glb") { Size = All[1] };
+
+    /// <summary>The one whose clothes fit: this one, where they are cut for this one.</summary>
+    public Figure Size
+    {
+        get => size ?? this;
+        private init => size = value;
+    }
 
     /// <summary>Whether it is one of the two people, with a face and an undersuit of its own.</summary>
     public bool IsPerson => this != Today;

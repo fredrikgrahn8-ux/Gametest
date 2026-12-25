@@ -59,6 +59,8 @@ internal sealed partial class PersonFigure : Node3D
     private float works;
     private float palms;
     private float fell;
+    private Vector3 stood;
+    private float sinceLeap = 1;
     private float stoop = 1;
     private float press = 1;
     private float flinch;
@@ -77,6 +79,7 @@ internal sealed partial class PersonFigure : Node3D
     private float tube;
     private float failedFor;
     private bool isUnarmed;
+    private Dictionary<GeometryInstance3D, (GeometryInstance3D.ShadowCastingSetting Casts, uint Layers)>? unseen;
 
     /// <summary>For Godot, which wants every node to have a constructor without parameters; it is made with <see cref="StandIn"/>.</summary>
     public PersonFigure() => (air, tools, body, weapon, reach, weaponNode) = (null!, null!, null!, null!, null!, null!);
@@ -116,6 +119,51 @@ internal sealed partial class PersonFigure : Node3D
     /// <summary>Whether the weapon has come to the hands, or never will.</summary>
     public bool IsArmed => isUnarmed || weapon.Hold is not null && reach.Hands.Right is not null;
 
+    /// <summary>Whether only the shadow is drawn, of the body and all that it has. Said again in every frame, so that what it takes or puts on meanwhile is not seen either.</summary>
+    public bool IsUnseen
+    {
+        get => unseen is not null;
+        set
+        {
+            if (value)
+            {
+                unseen ??= [];
+                foreach (var part in FindChildren("*", nameof(GeometryInstance3D), true, false).OfType<GeometryInstance3D>())
+                {
+                    Hide(part, unseen);
+                }
+            }
+            else if (unseen is not null)
+            {
+                foreach (var (part, (casts, layers)) in unseen.Where(p => IsInstanceValid(p.Key)))
+                {
+                    (part.CastShadow, part.Layers) = (casts, layers);
+                }
+
+                unseen = null;
+            }
+        }
+    }
+
+    private static void Hide(GeometryInstance3D part, Dictionary<GeometryInstance3D, (GeometryInstance3D.ShadowCastingSetting Casts, uint Layers)> known)
+    {
+        if (part.Layers == 0 || part.CastShadow == GeometryInstance3D.ShadowCastingSetting.ShadowsOnly)
+        {
+            return;
+        }
+
+        known[part] = (part.CastShadow, part.Layers);
+        // What casts no shadow is to cast none now either.
+        if (part.CastShadow == GeometryInstance3D.ShadowCastingSetting.Off)
+        {
+            part.Layers = 0;
+        }
+        else
+        {
+            part.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
+        }
+    }
+
     /// <summary>For how many frames it has moved as it is told.</summary>
     public int FramesShown { get; private set; }
 
@@ -139,9 +187,9 @@ internal sealed partial class PersonFigure : Node3D
         FramesShown++;
         var (step, before) = ((float)delta, now);
         (now, around) = (does, surroundings);
-        body.ShownSpeed = now.Speed;
+        body.Go(now.Goes);
         stoodFor = now.Speed < Gait.IdleBelow && now.Deed == Deed.None && !now.Ready && !now.Aims ? stoodFor + step : 0;
-        var strains = Math.Max(Math.Clamp(((float)now.Speed - 3) / 5, 0, 1), now.Deed == Deed.Lifts && now.GoesOn ? 1 : 0.35f * (float)now.Load);
+        var strains = Math.Max((float)PersonBearing.Strain(now.Speed, now.Strolls), now.Deed == Deed.Lifts && now.GoesOn ? 1 : 0.35f * (float)now.Load);
         effort = Mathf.Lerp(effort, strains, 1 - Mathf.Exp(-step / (strains > effort ? 4f : 9f)));
         flinch = Mathf.MoveToward(flinch, 0, step / 0.5f);
         stoop = Mathf.MoveToward(stoop, 1, step / StoopSeconds);
@@ -184,6 +232,20 @@ internal sealed partial class PersonFigure : Node3D
         }
     }
 
+    /// <summary>Who has been carried home has slept there and stands: he does not get up from where he fell.</summary>
+    private void Wake(float step, bool lies)
+    {
+        // The word that he is awake and his new place need not come in the same frame.
+        var here = GlobalPosition;
+        sinceLeap = FramesShown > 1 && LooseCloth.IsLeap(here.DistanceTo(stood)) ? 0 : sinceLeap + step;
+        stood = here;
+        if (!lies && fell > 0 && sinceLeap < 1)
+        {
+            fell = 0;
+            body.PosedLongSince();
+        }
+    }
+
     /// <summary>Who is downed falls, lies on the slope as it is, and what he had lies beside.</summary>
     private void Lie(float step, in PersonSeen before)
     {
@@ -195,6 +257,7 @@ internal sealed partial class PersonFigure : Node3D
 
         // Who lay there already when this one came to be seen has not just fallen.
         fell = lies && FramesShown == 1 ? 1 : Mathf.MoveToward(fell, lies ? 1 : 0, step / (lies ? 0.75f : 0.4f));
+        Wake(step, lies);
         dropFrom = !lies ? null : dropFrom ?? (weapon.Taken is null ? null : fell < 1 ? weapon.At : OnGround());
         weapon.Dropped = dropFrom is { } from && lies ? (from, OnGround(), fell * fell) : null;
         if (!lies && now.Deed == Deed.Kneels != (body.Posed == PlaceholderBody.Kneel))

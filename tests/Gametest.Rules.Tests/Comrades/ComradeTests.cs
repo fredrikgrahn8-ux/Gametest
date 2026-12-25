@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Outposts;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Tests.Comrades;
@@ -7,6 +8,8 @@ namespace Gametest.Rules.Tests.Comrades;
 public class ComradeTests
 {
     private const double Turn = 1 / 60.0;
+
+    private static readonly (double X, double Z) InTheOutpost = (DistressSignal.WakesAt(1).XCm / 100.0, DistressSignal.WakesAt(1).ZCm / 100.0);
 
     private readonly ComradeTalk asker = new();
     private readonly ComradeTalk comrade = new();
@@ -239,7 +242,7 @@ public class ComradeTests
         Walk(0, 0, 1);
         Assert.Equal("your comrade is down, and has called for help", asker.Words);
         Walk(0, 0, 20);
-        (otherDowned, others) = (false, DistressState.Up);
+        (other, otherDowned, others) = (InTheOutpost, false, DistressState.Up);
         Walk(0, 0, 1);
         Assert.Equal("your comrade has woken", asker.Words);
         Assert.False(comrade.Comes);
@@ -258,13 +261,39 @@ public class ComradeTests
         Walk(0, 0, 20);
         Assert.Equal("your comrade is down, and has called for help", comrade.Words);
         var stood = other;
-        (me, mine) = ((-800, 800), DistressState.Up);
+        (me, mine) = (InTheOutpost, DistressState.Up);
         Walk(0, 0, 1);
 
         Assert.False(comrade.Comes);
         Assert.Equal("your comrade has woken", comrade.Words);
         Walk(5, 0, 5);
         Assert.InRange(Math.Abs(other.X - stood.X) + Math.Abs(other.Z - stood.Z), 0, 0.5);
+    }
+
+    // Its server fell before it had saved the fall: it stands where it was, and nobody has woken.
+    [Fact]
+    public void WhoIsUpWhereItFellHasNotWoken()
+    {
+        other = (0, 5);
+        asker.Press(nowMs);
+        Walk(0, -5, 2);
+        mine = DistressState.Down;
+        Walk(0, 0, 1);
+        mine = DistressState.Up;
+        Walk(0, 0, 1);
+        Assert.Equal("your comrade is down", comrade.Words);
+        Walk(0, 0, 2);
+        Assert.Equal((true, "you come along with the other player"), (comrade.Comes, comrade.Words));
+
+        // The one who came along has stopped, and is told of as before when it falls again.
+        (otherDowned, others) = (true, DistressState.Down);
+        Walk(0, 0, 1);
+        (otherDowned, others) = (false, DistressState.Up);
+        Walk(0, 0, 3);
+        Assert.Equal("your comrade is up again", asker.Words);
+        (otherDowned, others) = (true, DistressState.Down);
+        Walk(0, 0, 1);
+        Assert.Equal("your comrade is down", asker.Words);
     }
 
     [Fact]

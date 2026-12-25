@@ -277,6 +277,9 @@ internal sealed partial class LandView : Node3D
     /// <summary>How much of the way from a player's head to the camera is free, 0 to 1: a house, a roof or the silo that is seen would hide the player from it.</summary>
     public float Free(Vector3 head, Vector3 behind) => IsShown ? Math.Min(outpost?.Free(head, behind) ?? 1, things?.Free(head, behind) ?? 1) : 1;
 
+    /// <summary>Whether a drawn place is inside something solid; never in the old look.</summary>
+    public bool IsIn(Vector3 at) => IsShown && (outpost?.IsIn(at) == true || things?.IsIn(at) == true);
+
     /// <summary>What is under a foot at a drawn place, as it is seen there; null while the old look is what is seen, which knows no more than the rules.</summary>
     public LandTread? TreadAt(Vector3 at) => IsShown && light is not null ? work!.Feet.At(at.X, at.Z, light.Weather.Wet) : null;
 
@@ -286,6 +289,9 @@ internal sealed partial class LandView : Node3D
         silo = state;
         things?.ShowSilo(state);
     }
+
+    /// <summary>The own player's ore was sold at the outpost's counter.</summary>
+    public void Weigh() => outpost?.Weigh();
 
     /// <summary>Whoever is seen where the highland is to be is clothed: from the first frame, and also while it is made. In the old look nobody is dressed otherwise than ever.</summary>
     public void Clothe(Player player) => player.IsClothed = Look != LandLook.Old;
@@ -321,13 +327,14 @@ internal sealed partial class LandView : Node3D
         things!.Follow();
         outpost?.Follow();
         outpost?.Shelter(air!);
+        outpost?.Look(people.Where(p => p.Visible).Select(p => crowd?.Of(p)?.Eyes ?? (p.GlobalPosition + (1.6f * Vector3.Up))), delta);
         air!.Follow(camera.GlobalPosition, pixel, light.IsStill ? 0 : delta);
         if (crowd is not null || IsTurn())
         {
             ShowPeople(people, surface.Gathered, things.Stead, light, delta);
         }
 
-        feet!.Follow(people, 1 - light.Weather.Shade);
+        feet!.Follow(people, (x, z) => ground.DrawnSurface(x, z).Up, light.Weather.Underfoot(light.Night), light.Weather.FogDensity);
     }
 
     /// <summary>Puts the highland there when it is time, and says whether it is: in one piece, or its ground first and then its things while something stands before it.</summary>
@@ -368,6 +375,7 @@ internal sealed partial class LandView : Node3D
         {
             crowd ??= new LandPeople(this, ground);
             crowd.Follow(people, stead, light.Weather, PersonBearing.Cold(light.Night, light.Low, weather != 0), delta);
+            crowd.LeaveRoom(camera.GlobalPosition);
         }
         catch (Exception e)
         {

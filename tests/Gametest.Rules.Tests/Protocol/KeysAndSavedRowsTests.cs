@@ -1,0 +1,59 @@
+using System.Reflection;
+using Gametest.Logic;
+using Gametest.Rules.Protocol;
+using Gametest.Rules.Saving;
+using Gametest.Services.Saving;
+using MessagePack;
+
+namespace Gametest.Rules.Tests.Protocol;
+
+/// <summary>
+/// The numbers of the fields on the wire and in the database, which two branches can take for two things without a word from the
+/// one who joins them.
+/// </summary>
+public class KeysAndSavedRowsTests
+{
+    // A player who was down and had called for help, as the build with the distress signal and without the calm walk (c3d2228, protocol 39) wrote it.
+    private const string DistressRow = "DC00130793CD015E0CD1FF06CD12670702010002CD125C92031292001C920002C4021100CD01C2CD177005C3CE1298BA18CE1298BA90";
+
+    [Fact]
+    public void NoTwoFieldsOfAMessageShareAKey()
+    {
+        var messages = typeof(HandOver).Assembly.GetTypes().Where(t => t.GetCustomAttribute<MessagePackObjectAttribute>() is not null).ToArray();
+        Assert.Contains(typeof(Other), messages);
+
+        foreach (var message in messages)
+        {
+            var twice = KeysOf(message).GroupBy(k => k.Key).Where(g => g.Count() > 1).Select(g => string.Join(" and ", g.Select(k => k.Name)));
+            Assert.True(!twice.Any(), $"{message.Name}: {string.Join("; ", twice)} have the same key");
+        }
+    }
+
+    // A saved player is a HandOver, so a number that has been given is never given to anything else.
+    [Fact]
+    public void TheFieldsOfASavedPlayerKeepTheirKeys() =>
+        Assert.Equal(
+            ["PlayerId", "State", "LastTurn", "Fence", "Place", "Helmet", "Suit", "Body", "ShotTurn", "Carried", "ChargesWh", "DrawnWh", "Places", "Ore", "CellsWh", "Press", "PressSpent", "DownedAt", "CalledAt", "Strolls"],
+            KeysOf(typeof(HandOver)).OrderBy(k => k.Key).Select(k => k.Name));
+
+    // SavingModule leaves out a row that it cannot read, and says nothing: the player would have lost everything.
+    [Fact]
+    public async Task ARowThatTheBuildWithTheDistressSignalSavedIsReadWhole()
+    {
+        var store = new MemorySaveStore();
+        await store.SaveAsync([new SavedRow(7, 1, 7, 1025, 0, -1, 0, Convert.FromHexString(DistressRow))], null, CancellationToken.None);
+
+        var reply = Codec.DecodeInternal<LoadReply>((await new SavingModule(store).AnswerSavingAsync(Subjects.SavingLoad, Codec.EncodeInternal(new LoadRequest(1)), CancellationToken.None))!);
+
+        var saved = Assert.Single(reply.Players).Player;
+        Assert.Equal(
+            new HandOver(
+                7, new State(350, 12, -250), 4711, Fence: 7, Place: 2, Helmet: 1, Suit: 0, Body: (byte)BodyState.Downed, ShotTurn: 4700, Carried: [3, 18], ChargesWh: [0, 28], DrawnWh: [0, 2], Places: [17, 0], Ore: 450,
+                CellsWh: 6000, Press: 5, PressSpent: true, DownedAt: 311_999_000, CalledAt: 311_999_120),
+            saved);
+        Assert.False(saved.Strolls);
+    }
+
+    private static IEnumerable<(int Key, string Name)> KeysOf(Type message) =>
+        message.GetProperties().Select(p => (p.GetCustomAttribute<KeyAttribute>()?.IntKey, p.Name)).Where(k => k.IntKey is not null).Select(k => (k.IntKey!.Value, k.Name));
+}

@@ -19,6 +19,34 @@ const CLIPS: Array[String] = ["Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Sprint_
 const MOVES: Array[String] = ["Death01"]
 const POSES := {"Kneel": ["Fixing_Kneeling", 2.0]}
 const MOVES_NAME := "moves.res"
+## The calm walk of the two people, made of two of the pack's clips, which set their feet down at the same moments: the
+## body and the legs of the one, whose trunk is upright and its shoulders level, and the arms of the other, which swing.
+## Both step 0.65 m, a stroll of 1 m/s; hurried to 1.7 m/s that is a patter of small steps. So the step is made longer: the
+## ground goes by under a standing foot STRIDE times as fast, and the foot comes forward as much farther. The knees are
+## bent anew to reach it. The foot keeps its slant, so it comes down on the heel as before; but the heel comes up a
+## little more before the toes leave the ground, as it must for so long a step, and the foot is lifted less on its way
+## forward: LIFT times its height over the ground. As it leaves the ground it is raised by TOES_UP, in metres, where the clip
+## drags the toes.
+const STROLL := "Stroll"
+const STROLL_BODY := "Walk_Formal_Loop"
+const STROLL_ARMS := "Walk_Loop"
+const STROLL_KEYS := 40
+const STRIDE := 1.15
+const LIFT := 0.35
+const TOES_UP := 0.03
+## How much more the heel comes up, in degrees. The clip's right heel comes up less than its left, so it is given more.
+const HEEL := {"Left": 8.0, "Right": 12.0}
+## The height of the hips over the ground, in metres, on the average and how much lower and higher they go: lowest as a heel comes
+## down, highest over the standing leg.
+const HIPS_MEAN := 0.881
+const HIPS_SWAY := 0.023
+## The clip's own ground, in metres a second; where its heel comes down before the hips, in metres; and when the toes leave the ground, in seconds.
+const CLIP_GROUND := 0.98
+const CLIP_REACH := 0.317
+const TOES_LEAVE := 0.67
+## The ankle's and the ball's height over the ground when the foot is flat on it, in this skeleton.
+const FLAT_ANKLE := 0.103
+const FLAT_BALL := 0.016
 const BODY_SOURCE := "Base Characters/Godot - UE/Superhero_Male_FullBody.gltf"
 const ANIMATION_SOURCE := "Unreal-Godot/UAL1_Standard.glb"
 const ROOT_MOTION_SOURCE := "Unreal-Godot/UAL1_Standard_RM.glb"
@@ -100,7 +128,7 @@ func _run_moves(animation_folder: String, output_folder: String) -> int:
 	if failed == OK:
 		failed = _import_project()
 	if failed == OK:
-		failed = _write_library(temporary_res.path_join(ANIMATION_SOURCE.get_file()), out_res.path_join(MOVES_NAME), MOVES, POSES)
+		failed = _write_library(temporary_res.path_join(ANIMATION_SOURCE.get_file()), out_res.path_join(MOVES_NAME), MOVES, POSES, true)
 	_remove_temporary(temporary_res)
 	return failed
 
@@ -205,7 +233,7 @@ func _import_project() -> int:
 	return OK
 
 
-func _write_library(imported_res: String, library_res: String, clips: Array[String] = CLIPS, poses := {}) -> int:
+func _write_library(imported_res: String, library_res: String, clips: Array[String] = CLIPS, poses := {}, with_stroll := false) -> int:
 	var packed := load(imported_res) as PackedScene
 	if packed == null:
 		printerr("cannot load the imported animation library: ", imported_res)
@@ -238,13 +266,15 @@ func _write_library(imported_res: String, library_res: String, clips: Array[Stri
 	for pose: String in poses:
 		var whole := player.get_animation(_imported_name(player, poses[pose][0]))
 		library.add_animation(pose, _moment(whole, poses[pose][1]))
+	if with_stroll:
+		library.add_animation(STROLL, _stroll(player, _find_skeleton(scene)))
 	scene.free()
 	if failed != OK:
 		return failed
 	# Not compressed: the tests read the movements' names in the file.
 	failed = ResourceSaver.save(library, library_res)
 	if failed == OK:
-		print("wrote ", library_res, ": ", ", ".join(clips + poses.keys()))
+		print("wrote ", library_res, ": ", ", ".join(library.get_animation_list()))
 	return failed
 
 
@@ -262,6 +292,130 @@ func _moment(whole: Animation, at: float) -> Animation:
 			Animation.TYPE_ROTATION_3D: still.rotation_track_insert_key(made, 0.0, whole.rotation_track_interpolate(track, at))
 			Animation.TYPE_SCALE_3D: still.scale_track_insert_key(made, 0.0, whole.scale_track_interpolate(track, at))
 	return still
+
+
+## The calm walk (see STROLL). It is worked out in the skeleton's own space, where the model faces +z and stands on y = 0.
+func _stroll(player: AnimationPlayer, skeleton: Skeleton3D) -> Animation:
+	var body := player.get_animation(_imported_name(player, STROLL_BODY))
+	var made := body.duplicate(true) as Animation
+	_take_arms(made, player.get_animation(_imported_name(player, STROLL_ARMS)))
+	var hips_track := _emptied(made, "Hips", Animation.TYPE_POSITION_3D)
+	var tracks := {}
+	for side: String in HEEL:
+		for bone: String in ["UpperLeg", "LowerLeg", "Foot", "Toes"]:
+			tracks[side + bone] = _emptied(made, side + bone, Animation.TYPE_ROTATION_3D)
+
+	var straightest := 0.0
+	for key in STROLL_KEYS + 1:
+		var at := body.length * key / STROLL_KEYS
+		var root := _posed(body, skeleton, "Root", at)
+		var was := root * _posed(body, skeleton, "Hips", at)
+		var hips := was
+		hips.origin.y = HIPS_MEAN - HIPS_SWAY * cos(4.0 * PI * key / STROLL_KEYS)
+		made.position_track_insert_key(hips_track, at, root.affine_inverse() * hips.origin / skeleton.motion_scale)
+		for side: String in HEEL:
+			var leg := _leg_at(body, skeleton, side, was, at)
+			var hip := hips * _posed(body, skeleton, side + "UpperLeg", at).origin
+			straightest = maxf(straightest, hip.distance_to(leg.ankle) / (leg.thigh + leg.shin))
+			var turned := _bent(leg, hip)
+			made.rotation_track_insert_key(tracks[side + "UpperLeg"], at, _local(hips.basis, turned[0]))
+			made.rotation_track_insert_key(tracks[side + "LowerLeg"], at, _local(turned[0], turned[1]))
+			made.rotation_track_insert_key(tracks[side + "Foot"], at, _local(turned[1], leg.foot))
+			made.rotation_track_insert_key(tracks[side + "Toes"], at, _local(leg.foot, leg.toes))
+	print("stroll: a leg is drawn out to %.2f %% of its length at the most" % (straightest * 100))
+	return made
+
+
+## The arms of one clip in place of another's: every bone of them, by the turns they have on the trunk.
+func _take_arms(made: Animation, arms: Animation) -> void:
+	for track in made.get_track_count():
+		var bone := String(made.track_get_path(track).get_concatenated_subnames())
+		var of_arm := ["Shoulder", "Arm", "Hand", "Thumb", "Index", "Middle", "Ring", "Little"].any(func(part: String) -> bool: return bone.contains(part))
+		if not of_arm or made.track_get_type(track) != Animation.TYPE_ROTATION_3D:
+			continue
+		var from := _track_of(arms, bone, Animation.TYPE_ROTATION_3D)
+		_emptied(made, bone, Animation.TYPE_ROTATION_3D)
+		for key in arms.track_get_key_count(from):
+			made.rotation_track_insert_key(track, arms.track_get_key_time(from, key), arms.track_get_key_value(from, key))
+
+
+## A leg as the clip has it at a moment, and where its ankle is to be and how the foot is to slant in the longer step.
+func _leg_at(clip: Animation, skeleton: Skeleton3D, side: String, hips: Transform3D, at: float) -> Dictionary:
+	var upper := hips * _posed(clip, skeleton, side + "UpperLeg", at)
+	var lower := upper * _posed(clip, skeleton, side + "LowerLeg", at)
+	var foot := lower * _posed(clip, skeleton, side + "Foot", at)
+	var toes := foot * _posed(clip, skeleton, side + "Toes", at)
+	# The time since its heel came down: the left one's does as the clip begins, the right one's half way through.
+	var since := fposmod(at - (0.0 if side == "Left" else clip.length / 2.0), clip.length)
+	var over_ground := maxf(0.0, minf(foot.origin.y - FLAT_ANKLE, toes.origin.y - FLAT_BALL))
+	var raised := TOES_UP * smoothstep(0.65, 0.74, since) * (1.0 - smoothstep(0.80, 1.0, since)) - (1.0 - LIFT) * over_ground * smoothstep(0.72, 0.95, since)
+	var ball := toes.origin + Vector3(0, raised, _farther(since, clip.length))
+	var heel_up := smoothstep(0.30, 0.64, since) if since < 0.72 else 1.0 - smoothstep(0.72, 1.10, since)
+	var slant := Basis(Vector3.RIGHT, deg_to_rad(HEEL[side]) * heel_up)
+	return {
+		"knee_was": lower.origin - upper.origin, "shin_was": foot.origin - lower.origin,
+		"upper": upper.basis, "lower": lower.basis, "foot": slant * foot.basis, "toes": toes.basis,
+		"thigh": upper.origin.distance_to(lower.origin), "shin": lower.origin.distance_to(foot.origin),
+		"ankle": ball + slant * (foot.origin - toes.origin),
+	}
+
+
+## How much farther ahead a foot is than in the clip, this long after its heel came down: while it stands it goes back with
+## the faster ground, and on its way forward it catches that up.
+func _farther(since: float, length: float) -> float:
+	var standing := func(time: float) -> float: return (STRIDE - 1.0) * (CLIP_REACH - CLIP_GROUND * time)
+	if since <= TOES_LEAVE:
+		return standing.call(since)
+	var part := (since - TOES_LEAVE) / (length - TOES_LEAVE)
+	var arrives := -(STRIDE - 1.0) * CLIP_GROUND * (length - TOES_LEAVE)
+	return lerpf(standing.call(TOES_LEAVE), standing.call(0.0), part * part * (3.0 - 2.0 * part)) + arrives * part * part * (part - 1.0)
+
+
+## The turns of the upper and the lower leg, in the skeleton's space, that put the ankle where it is to be.
+func _bent(leg: Dictionary, hip: Vector3) -> Array[Basis]:
+	var way: Vector3 = leg.ankle - hip
+	var far := minf(way.length(), leg.thigh + leg.shin - 0.0001)
+	var along := way.normalized()
+	# The knee goes straight ahead, but for how far out or in the clip has it: a leg that is nearly straight says too little of it.
+	var out: Vector3 = leg.knee_was + Vector3(0, 0, 0.3)
+	out = (out - along * out.dot(along)).normalized()
+	var on_way: float = (leg.thigh * leg.thigh - leg.shin * leg.shin + far * far) / (2.0 * far)
+	var knee := along * on_way + out * sqrt(maxf(0.0, leg.thigh * leg.thigh - on_way * on_way))
+	return [
+		Basis(Quaternion(leg.knee_was.normalized(), knee.normalized())) * leg.upper,
+		Basis(Quaternion(leg.shin_was.normalized(), (along * far - knee).normalized())) * leg.lower,
+	]
+
+
+func _local(parent: Basis, child: Basis) -> Quaternion:
+	return (parent.orthonormalized().inverse() * child.orthonormalized()).get_rotation_quaternion()
+
+
+## A bone's pose in a clip at a moment: its rest where the clip does not move it.
+func _posed(clip: Animation, skeleton: Skeleton3D, bone: String, at: float) -> Transform3D:
+	var pose := skeleton.get_bone_rest(skeleton.find_bone(bone))
+	var place := _track_of(clip, bone, Animation.TYPE_POSITION_3D)
+	var turn := _track_of(clip, bone, Animation.TYPE_ROTATION_3D)
+	if turn >= 0:
+		pose.basis = Basis(clip.rotation_track_interpolate(turn, at))
+	if place >= 0:
+		pose.origin = clip.position_track_interpolate(place, at) * skeleton.motion_scale
+	return pose
+
+
+func _track_of(clip: Animation, bone: String, kind: Animation.TrackType) -> int:
+	for track in clip.get_track_count():
+		if clip.track_get_type(track) == kind and String(clip.track_get_path(track).get_concatenated_subnames()) == bone:
+			return track
+	return -1
+
+
+## The number of a bone's track, without its keys.
+func _emptied(clip: Animation, bone: String, kind: Animation.TrackType) -> int:
+	var track := _track_of(clip, bone, kind)
+	while clip.track_get_key_count(track) > 0:
+		clip.track_remove_key(track, 0)
+	return track
 
 
 ## Each clip's root joint travel in the root-motion file, horizontally, over one loop, divided by the loop's length.

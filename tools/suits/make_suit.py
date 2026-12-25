@@ -209,6 +209,9 @@ def bend_of(p, f):
 
 def baked(forms, whole, side):
     """The folds of the fine cloth as form, how it is bent, and how open each place is to the sky with all the parts in their places."""
+    # The person of the file stands there in another pose, and what came to be inside him was as dark as a pocket.
+    for o in bpy.data.objects:
+        o.hide_render = o is not whole
     sc = bake_ready(1)
     images = {k: bpy.data.images.new(k, side, side, float_buffer=True, is_data=True) if k != "AO" else bpy.data.images.new(k, side // 2, side // 2, float_buffer=True, is_data=True) for k in ("NORMAL", "EMIT", "AO")}
     for k, v in (("NORMAL", (0.5, 0.5, 1, 1)), ("EMIT", (0.5, 0.5, 0.5, 1))):

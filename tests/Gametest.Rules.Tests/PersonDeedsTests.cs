@@ -248,6 +248,39 @@ public class PersonDeedsTests
         Assert.False(PersonDeeds.OfOthers(own, [default]).Single().Ready);
     }
 
+    // The legs get both at once, so that they cannot be told the one without the other.
+    [Fact]
+    public void TheLegsAreToldTheSpeedAndTheWalkTogether() =>
+        Assert.Equal(new Going(1.7, true), new PersonSeen { Speed = 1.7, Strolls = true }.Goes);
+
+    // The picture's legs alone: by what he is said to do he creeps, and does not stroll.
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, true)]
+    public void WhoAimsTakesTheCalmWalksSteps(bool strolls, bool aims, bool calm)
+    {
+        var seen = new PersonSeen { Speed = 1.4, Strolls = strolls, Aims = aims };
+
+        Assert.Equal(new Going(1.4, calm), seen.Goes);
+        Assert.Equal(strolls, seen.Strolls);
+    }
+
+    // By what is told and never by the speed alone: a creep and a stroll are as fast.
+    [Fact]
+    public void WhoIsSaidToStrollIsDrawnUprightAndWhoIsNotCreeps()
+    {
+        var own = First((JobNow?)null) with { Speed = 1.7, Marks = true, Locks = true };
+        Assert.Equal((true, false, true), Shown(PersonDeeds.OfOwn(own)));
+        Assert.Equal((false, true, false), Shown(PersonDeeds.OfOwn(own with { Strolls = true })));
+
+        var told = new Other(2, default, WarnPercent: 80);
+        Assert.Equal((true, false, true), Shown(PersonDeeds.OfOthers(own, [OtherKnown.Of(told, 1.7)]).Single()));
+        Assert.Equal((false, true, false), Shown(PersonDeeds.OfOthers(own, [OtherKnown.Of(told with { Strolls = true }, 1.7)]).Single()));
+
+        static (bool Creeps, bool Strolls, bool Aims) Shown(PersonSeen seen) => (seen.Creeps, seen.Strolls, seen.Aims);
+    }
+
     [Fact]
     public void OneStoopsForWhatOneHasAskedForAndForNothingElse()
     {

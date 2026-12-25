@@ -1,5 +1,6 @@
 using Gametest.Rules;
 using Gametest.Rules.Bodies;
+using Gametest.Rules.Camera;
 using Godot;
 
 namespace Gametest.Client;
@@ -93,6 +94,16 @@ internal sealed class LandPeople : IDisposable
             {
                 person.Visible = true;
             }
+        }
+    }
+
+    /// <summary>Whoever the camera is in is not seen by it; the shadow stays.</summary>
+    public void LeaveRoom(Vector3 camera)
+    {
+        foreach (var (player, person) in people)
+        {
+            var at = player.GlobalPosition;
+            person.IsUnseen = CameraInBody.Is(new(camera.X, camera.Y, camera.Z), new(at.X, at.Y, at.Z), person.IsUnseen);
         }
     }
 

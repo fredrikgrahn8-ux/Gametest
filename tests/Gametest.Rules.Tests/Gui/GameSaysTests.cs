@@ -53,6 +53,26 @@ public class GameSaysTests
         Assert.Null(game.Now(30_000));
     }
 
+    // Hit while the screen that a match begins with still covers the land: it goes in that frame, and then the picture can stand
+    // still for seconds. The word's time begins when it can be read.
+    [Fact]
+    public void AWordSaidBehindTheStartScreenStandsItsWholeTimeAfterwards()
+    {
+        var game = new GameSays();
+        game.Look(Plays with { Covered = true }, 0);
+        game.Say(new Word(WordKind.Hit, 26), 100);
+        game.Look(Plays with { Covered = true }, 110);
+        Assert.Equal(WordKind.Hit, game.Now(110)!.Kind);
+
+        // The picture stood still for six seconds, and then goes on.
+        game.Look(Plays with { Covered = true }, 6_100);
+        Assert.Equal(WordKind.Hit, game.Now(6_100)!.Kind);
+        game.Look(Plays, 6_150);
+        Assert.Equal(WordKind.Hit, game.Now(8_000)!.Kind);
+        game.Look(Plays, 8_101);
+        Assert.Null(game.Now(8_101));
+    }
+
     // I7: the server tells a job only when it changes, and a second refusal for the same reason changes nothing.
     [Fact]
     public void ASecondRefusalForTheSameReasonIsSaidAgain()

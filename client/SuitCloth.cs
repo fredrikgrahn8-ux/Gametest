@@ -6,20 +6,13 @@ namespace Gametest.Client;
 /// <summary>
 /// Moves what hangs loose on a suit: the skirt of a coat, in strips of two bones each, and the bag. Each strip hangs down whichever way the hips lean, is pushed out by
 /// the leg that is behind it, is carried by the wind and by how fast its wearer goes, and swings a little before it is still. It is worked out and not simulated: a leg
-/// never goes through the cloth, whatever the frames do. And where an elbow, a knee or a hip is bent it gives the cloth the shape that it lies in there.
+/// never goes through the cloth, whatever the frames do. How far it may go is reckoned in <see cref="LooseCloth"/>. Who comes to be seen, or is put somewhere else, has it at rest at once. And where an elbow, a knee or a hip is bent it gives the cloth the shape that it lies in there.
 /// </summary>
 public partial class SuitCloth : SkeletonModifier3D
 {
-    // How stiff the swing is, and how soon it dies: a coat is heavy.
-    private const float Pull = 70f;
-    private const float Damping = 9f;
     private const float LongestStep = 1f / 30;
 
-    // How far a metre a second of air lifts it, in radians, and how far at the most.
-    private const float AirLifts = 0.026f;
-    private const float AirMost = 0.45f;
-
-    // How much of the hips' lean it does not follow.
+    // How much of the hips' lean it does not follow, on who stands.
     private const float Upright = 0.85f;
 
     // How much of a strip's angle the ones beside it take over.
@@ -45,7 +38,6 @@ public partial class SuitCloth : SkeletonModifier3D
     private Vector3 last;
     private Vector3 speed;
     private bool begun;
-    private double time;
 
     /// <summary>The wind in the world, in metres a second.</summary>
     public Vector3 Wind { get; set; }
@@ -96,7 +88,11 @@ public partial class SuitCloth : SkeletonModifier3D
         }
     }
 
-    public override void _EnterTree() => GetParent<Skeleton3D>().SkeletonUpdated += Follow;
+    public override void _EnterTree()
+    {
+        begun = false;
+        GetParent<Skeleton3D>().SkeletonUpdated += Follow;
+    }
 
     public override void _ExitTree() => GetParent<Skeleton3D>().SkeletonUpdated -= Follow;
 
@@ -107,14 +103,13 @@ public partial class SuitCloth : SkeletonModifier3D
             return;
         }
 
-        if (Away(skeleton) > PersonLevels.ClothMetres)
+        if (!skeleton.IsVisibleInTree() || Away(skeleton) > PersonLevels.ClothMetres)
         {
             begun = false;
             return;
         }
 
         var step = Mathf.Clamp((float)delta, 0, LongestStep);
-        time += step;
         var pose = skeleton.GetBoneGlobalPose(hips);
         var lean = pose.Basis * hipsRest.Inverse();
         var hang = Righted(lean);
@@ -124,7 +119,7 @@ public partial class SuitCloth : SkeletonModifier3D
         Even();
         foreach (var strip in strips)
         {
-            strip.Swing(hang, air, step, time, begun);
+            strip.Swing(hang, air, step, begun);
             strip.Write(skeleton, pose, hang);
         }
 
@@ -150,22 +145,25 @@ public partial class SuitCloth : SkeletonModifier3D
         var up = lean * Vector3.Up;
         var axis = up.Cross(Vector3.Up);
         var sine = axis.Length();
-        return sine < 1e-4f ? lean : new Basis(axis / sine, Mathf.Atan2(sine, up.Y) * Upright) * lean;
+        return sine < 1e-4f ? lean : new Basis(axis / sine, Mathf.Atan2(sine, up.Y) * Upright * (float)LooseCloth.Hangs(up.Y)) * lean;
     }
 
-    /// <summary>The air that the cloth meets, in the skeleton's space: the wind, less how fast the wearer goes.</summary>
+    /// <summary>The air that the cloth meets, in the skeleton's space: the wind, less how fast the wearer goes. Who has been put somewhere else has not gone there: for him it begins anew.</summary>
     private Vector3 Air(Skeleton3D skeleton, Vector3 at, float delta)
     {
         var here = skeleton.GlobalTransform * at;
-        if (begun && delta > 0)
+        begun = begun && !LooseCloth.IsLeap(here.DistanceTo(last));
+        if (!begun)
         {
-            var now = (here - last) / delta;
-            // A leap from one place to another is no wind.
-            speed = now.LengthSquared() > 200 ? Vector3.Zero : speed.Lerp(now, Mathf.Min(8 * delta, 1));
+            speed = Vector3.Zero;
+        }
+        else if (delta > 0)
+        {
+            speed = speed.Lerp(((here - last) / delta).LimitLength((float)LooseCloth.MostAir), Mathf.Min(8 * delta, 1));
         }
 
         last = here;
-        return skeleton.GlobalBasis.Inverse() * (Wind - new Vector3(speed.X, speed.Y * 0.5f, speed.Z));
+        return (skeleton.GlobalBasis.Inverse() * (Wind - new Vector3(speed.X, speed.Y * 0.5f, speed.Z))).LimitLength((float)LooseCloth.MostAir);
     }
 
     private void FeelLegs(Skeleton3D skeleton)
@@ -283,7 +281,8 @@ public partial class SuitCloth : SkeletonModifier3D
         private readonly float[] rate = new float[2];
         private readonly float length;
         private readonly Basis secondRest;
-        private readonly float beat;
+        private float beat;
+        private float most;
         private float asideGoal;
         private float aside;
         private Vector3 from;
@@ -319,11 +318,13 @@ public partial class SuitCloth : SkeletonModifier3D
             (o, down, side) = (hang * outward, hang * Vector3.Down, hang * axis);
             // Its own stiffness: it does not fall in toward the legs.
             (need[0], need[1]) = (restAngle[0] - 0.10f, restAngle[1] - 0.16f);
+            most = float.PositiveInfinity;
             if (HasTwo)
             {
                 // It lies on the ground when its wearer sits, and does not go into it.
-                var room = (from.Y - FloorGap) / (2 * length);
-                need[0] = need[1] = Mathf.Max(need[0], room < 1 ? Mathf.Acos(Mathf.Clamp(room, 0.05f, 1)) : -9);
+                var ground = LooseCloth.Ground(from.Y - FloorGap, 2 * length, o.Y, down.Y);
+                need[0] = need[1] = Mathf.Max(need[0], (float)ground.Least);
+                most = (float)ground.Most;
             }
         }
 
@@ -350,7 +351,7 @@ public partial class SuitCloth : SkeletonModifier3D
         {
             var over = Mathf.Max(need[0], need[1]) - LiftMost;
             asideGoal = away * Mathf.Clamp(over * 1.3f, 0, AsideMost);
-            (need[0], need[1]) = (Mathf.Min(need[0], LiftMost), Mathf.Min(need[1], LiftMost * 0.8f));
+            (need[0], need[1]) = (Mathf.Min(need[0], Mathf.Min(most, LiftMost)), Mathf.Min(need[1], Mathf.Min(most, LiftMost * 0.8f)));
         }
 
         public void Beside(Strip? before, Strip? after, float share)
@@ -362,30 +363,19 @@ public partial class SuitCloth : SkeletonModifier3D
             }
         }
 
-        public void Swing(Basis hang, Vector3 air, float step, double time, bool begun)
+        public void Swing(Basis hang, Vector3 air, float step, bool begun)
         {
             var strong = air.Length();
-            var gust = Mathf.Sin(((float)time * (2.3f + (0.25f * strong))) + beat) * 0.35f;
-            var lift = Mathf.Clamp(air.Dot(hang * outward) * AirLifts * (1 + gust), -AirMost, AirMost) + (0.004f * strong * gust);
+            // Added up a frame at a time: the pace changes with the air, and must not change what has been.
+            beat = (beat + (step * (2.3f + (0.25f * strong)))) % Mathf.Tau;
+            var lift = (float)LooseCloth.Lift(air.Dot(hang * outward), strong, Mathf.Sin(beat));
             aside = begun ? Mathf.Lerp(aside, asideGoal, 1 - Mathf.Exp(-14 * step)) : asideGoal;
             for (var i = 0; i < 2; i++)
             {
                 var least = HasTwo ? Mathf.Max(even[i], need[i]) : need[i];
-                var goal = Mathf.Max(restAngle[i] + (lift * (HasTwo ? 1 + (0.5f * i) : 0.25f)), least);
-                if (!begun)
-                {
-                    (angle[i], rate[i]) = (goal, 0);
-                    continue;
-                }
-
-                rate[i] += ((goal - angle[i]) * Pull - (rate[i] * Damping)) * step;
-                angle[i] += rate[i] * step;
-                if (angle[i] < need[i])
-                {
-                    // The leg takes it along, and lets it go with the speed that it had.
-                    rate[i] = step > 0 ? Mathf.Clamp((need[i] - angle[i]) / step * 0.3f, 0, 2.5f) : 0;
-                    angle[i] = need[i];
-                }
+                var goal = Mathf.Min(Mathf.Max(restAngle[i] + (lift * (HasTwo ? 1 + (0.5f * i) : 0.25f)), least), most);
+                var (at, goes) = begun ? LooseCloth.Swing(angle[i], rate[i], goal, restAngle[i], need[i], step) : (goal, 0);
+                (angle[i], rate[i]) = ((float)at, (float)goes);
             }
         }
 

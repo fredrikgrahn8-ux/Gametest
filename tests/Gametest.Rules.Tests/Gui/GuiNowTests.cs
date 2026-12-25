@@ -85,7 +85,7 @@ public class GuiNowTests
         Assert.Equal(("Wheel", "fast way"), (card.AsideKey, card.Aside));
         var known = OnceKnown(ToolInHand with { InHand = [], Silo = AtTheLock })[0];
         Assert.Equal(["30 s", "heard 60 m"], known.Facts);
-        Assert.Equal("fast", known.Aside);
+        Assert.Equal("fast, alarm halfway", known.Aside);
         Assert.NotNull(card.Why);
         Assert.Null(card.Progress);
     }
@@ -169,7 +169,7 @@ public class GuiNowTests
     {
         var breaks = AtTheLock with { BreaksLock = true };
         var card = OnceKnown(ToolInHand with { Silo = breaks })[0];
-        Assert.Equal("fast, breaks it", card.Aside);
+        Assert.Equal("alarm, breaks it", card.Aside);
 
         // The price and the missing tool have no room together on the known card: the tool is among the words of Alt.
         var state = new GuiState { Silo = breaks };
@@ -179,6 +179,67 @@ public class GuiNowTests
         Assert.True(GuiNow.Of(state, Known(state), false)[0].HasMore);
         Assert.StartsWith("No breaching tool.", Shown(new GuiState { Silo = breaks with { Working = true } })[0].Why, StringComparison.Ordinal);
         Assert.EndsWith("No breaching tool.", Shown(new GuiState { Silo = breaks with { BegunByOther = true } })[0].Why, StringComparison.Ordinal);
+    }
+
+    // One who has read that the alarm or the jam comes is still told that it does, wherever there is work to choose the way for.
+    [Fact]
+    public void WhatCanHappenIsStillSaidToOneWhoKnows()
+    {
+        static string Aside(int step, WorkWay way, params Carried[] carried) => OnceKnown(new GuiState { Silo = new SiloHere(step, way, Silo.Ore), Carried = carried })[0].Aside;
+        foreach (var way in new[] { WorkWay.Safe, WorkWay.Fast })
+        {
+            Assert.Equal(WorkWays.Name(way) + ", can jam", Aside(0, way, Torch with { Place = GearPlace.Tool }));
+            Assert.Equal(WorkWays.Name(way) + ", can jam", Aside(0, way, Torch));
+            Assert.Equal(WorkWays.Name(way) + ", alarm halfway", Aside(1, way, Tool with { Place = GearPlace.Tool }));
+            Assert.Equal(WorkWays.Name(way) + ", alarm halfway", Aside(1, way, Tool));
+
+            // Without the tool the way is still told from the other, and the tool that is not there stands under Alt.
+            Assert.Equal(WorkWays.Name(way) + ", can jam", Aside(0, way));
+            Assert.Equal(WorkWays.Name(way) + ", alarm halfway", Aside(1, way));
+        }
+
+        Assert.Equal("quiet", Aside(1, WorkWay.Quiet));
+
+        // The repair's last step has the longest name of those that something can happen in.
+        Assert.Equal("safe, alarm", OnceKnown(new GuiState { Silo = new SiloHere(2, WorkWay.Safe, 0) { Job = JobKind.Repair } })[0].Aside);
+        Assert.Equal("alarm, weaker", OnceKnown(new GuiState { Silo = new SiloHere(2, WorkWay.Fast, 0) { Job = JobKind.Repair } })[0].Aside);
+
+        // Settled, it is not told of.
+        foreach (var phase in new[] { DisturbancePhase.Answered, DisturbancePhase.WentOff })
+        {
+            Assert.Equal("fast", OnceKnown(ToolInHand with { Silo = AtTheLock with { Phase = phase } })[0].Aside);
+        }
+    }
+
+    // Turning the wheel changes the words beside it, whatever is in the hands, in the bag and in the ground.
+    [Fact]
+    public void TheWaysAreToldApartByOneWhoKnows()
+    {
+        bool[] either = [false, true];
+        JobKind[] jobs = [JobKind.Breaching, JobKind.Repair];
+        Carried[][] all = [[], [Tool], [Torch], [Tool with { Place = GearPlace.Tool }], [Torch with { Place = GearPlace.Tool }]];
+        foreach (var (job, step, carried, worn) in from j in jobs from s in Enumerable.Range(0, 3) from c in all from w in either select (j, s, c, w))
+        {
+            var silo = new SiloHere(step, WorkWay.Safe, job == JobKind.Repair ? 0 : Silo.Ore) { Job = job };
+            var asides = WorkWays.Shown.Select(w => OnceKnown(new GuiState { Silo = silo with { Way = w, BreaksLock = worn && w == WorkWay.Fast && job == JobKind.Breaching && step == 1 }, Carried = carried })[0]).ToList();
+            Assert.Equal(asides.Count, asides.Select(c => c.Aside).Distinct().Count());
+            Assert.All(asides, c => Assert.InRange(c.Words, 1, GuiNow.CardWordsKnownAtMost));
+        }
+    }
+
+    [Fact]
+    public void ASpentSuitSaysHowManyHitsAreLeft()
+    {
+        static GuiItem Suit(GuiState state, Learned learned) => GuiNow.Of(state, learned, false).Single(i => i.Kind == GuiKind.Self);
+        var spent = new GuiState { Suit = new(0, BodyState.Healthy) };
+        Assert.Equal("It is spent. Two more hits take you down.", Suit(spent, Learned.Nothing).Why);
+        Assert.Equal(["two more hits down you"], Suit(spent, Known(spent)).Facts);
+        var last = new GuiState { Suit = new(1, BodyState.Healthy) };
+        Assert.Empty(Suit(last, Known(last)).Facts);
+
+        // Asked of the rule itself.
+        var hit = new Condition(0, BodyState.Healthy).Hit(20);
+        Assert.Equal((BodyState.Damaged, BodyState.Downed), (hit.Body, hit.Hit(20).Body));
     }
 
     [Fact]

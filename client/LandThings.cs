@@ -1,5 +1,6 @@
 using Gametest.Generators;
 using Gametest.Logic.Things;
+using Gametest.Logic.Work;
 using Godot;
 
 namespace Gametest.Client;
@@ -13,6 +14,9 @@ internal sealed class LandThings : IDisposable
     // The boxes are on the first of the engine's layers.
     private const uint Seen = 1;
     private const uint Hidden = 0;
+
+    // How far inside the silo's box counts as in it.
+    private const float WellMetres = 0.5f;
 
     // How used the things are: some years out of doors.
     private const float Condition = 0.55f;
@@ -100,6 +104,10 @@ internal sealed class LandThings : IDisposable
         var (one, other) = (there.Node.ToLocal(from), there.Node.ToLocal(to));
         return there.Sight.Free(new(one.X, one.Y, one.Z), new(other.X, other.Y, other.Z));
     }
+
+    /// <summary>Whether a drawn place is well inside the silo. It is not as broad everywhere as the rules' box, and its sides are met by the sight.</summary>
+    public bool IsIn(Vector3 at) => shown is { } there && there.Node.ToLocal(at) is var one
+        && Math.Max(Math.Abs(one.X), Math.Abs(one.Z)) < (Silo.WidthCm / 200f) - WellMetres && one.Y > 0 && one.Y < (Silo.HeightCm / 100f) - WellMetres;
 
     /// <summary>The weather and the hour: how wet all of it is, and how far into the night it is.</summary>
     public void ShowHour(float isWet, float night)
