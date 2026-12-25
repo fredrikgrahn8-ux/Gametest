@@ -13,6 +13,9 @@ public sealed record SuitMeasures(double Sole, double Back, double HatHeight, do
     // Less of a bend than this between the two and there is nothing for a shape to follow.
     private const double LeastBend = 5;
 
+    // Whatever is so far out is over something else than a mouth.
+    private const double MostOverMouth = 0.08;
+
     /// <summary>The shapes that come when its wearer's joints are bent; none in a suit that is stiff there.</summary>
     public IReadOnlyList<SuitBend> Bends { get; init; } = [];
 
@@ -24,6 +27,9 @@ public sealed record SuitMeasures(double Sole, double Back, double HatHeight, do
 
     /// <summary>Whether what is on the head is closed all round: then neither face nor hair is there to be seen.</summary>
     public bool Sealed { get; init; }
+
+    /// <summary>How far before the lips the front of what covers nose and mouth is, in metres; 0 where the mouth is bare.</summary>
+    public double MouthOver { get; init; }
 
     /// <summary>Reads the file.</summary>
     /// <exception cref="FormatException">It is not such a file, or says something that no suit has.</exception>
@@ -37,8 +43,13 @@ public sealed record SuitMeasures(double Sole, double Back, double HatHeight, do
             var found = new SuitMeasures(root.GetProperty("sole").GetDouble(), root.GetProperty("back").GetDouble(), hat[0], hat[1], hat[2]) 
             {
                 Bends = BendsIn(root), Lamp = LampIn(root), Dyes = root.TryGetProperty("dyes", out var dyes) ? SuitDyes.In(dyes) : SuitDyes.Plain,
-                Sealed = root.TryGetProperty("sealed", out var closed) && closed.GetBoolean(),
+                Sealed = root.TryGetProperty("sealed", out var closed) && closed.GetBoolean(), MouthOver = root.TryGetProperty("mouthOver", out var over) ? over.GetDouble() / 1000 : 0,
             };
+            if (found.MouthOver is not (>= 0 and < MostOverMouth))
+            {
+                throw new FormatException($"nobody has a cloth {found.MouthOver} m before the lips");
+            }
+
             return found.Sole is >= 0 and < 0.06 && found.Back is > 0.05 and < 0.6 && hat.Length == 3
                 ? found
                 : throw new FormatException($"no suit has soles of {found.Sole} m and a back of {found.Back} m");
