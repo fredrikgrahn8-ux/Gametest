@@ -16,23 +16,32 @@ public partial class SuitCloth : SkeletonModifier3D
     private const float Upright = 0.85f;
 
     // How much of a strip's angle the ones beside it take over.
-    private const float Beside = 0.62f;
+    private const float Beside = 0.35f;
     private const float FloorGap = 0.02f;
 
     // Farther out than this no leg lifts the cloth: it slips aside, and the knee comes out between the two fronts.
-    private const float LiftMost = 0.95f;
+    private const float LiftMost = 1.25f;
     private const float AsideMost = 0.85f;
+
+    // So much farther than a leg asks for the cloth is lifted, once it is lifted well out.
+    private const float LiftSpare = 0.15f;
+
+    // A leg swings forward and back: so much of what is spared for that is spared at the sides, or the skirt would stand out like a bell.
+    private const float AtSides = 0.1f;
 
     private static readonly string[] Sides = ["Left", "Right"];
 
-    // Along a leg from the hip to the knee and on to the ankle: where it is felt, and how thick it is there with what is worn on it.
-    private static readonly (bool Shin, float At, float Radius)[] Leg =
-        [(false, 0.15f, 0.098f), (false, 0.4f, 0.097f), (false, 0.7f, 0.091f), (false, 0.97f, 0.085f), (true, 0.3f, 0.080f), (true, 0.6f, 0.074f), (true, 0.85f, 0.066f)];
+    // Along a leg from the hip to the knee and on to the ankle: where it is felt, how thick it is there with what is worn on it, and how much thicker before and behind, where trousers and a boot's shaft stand out as it is bent.
+    private static readonly (bool Shin, float At, float Radius, float More)[] Leg =
+    [
+        (false, 0.12f, 0.098f, 0.03f), (false, 0.25f, 0.098f, 0.03f), (false, 0.38f, 0.097f, 0.03f), (false, 0.50f, 0.095f, 0), (false, 0.62f, 0.093f, 0), (false, 0.74f, 0.090f, 0), (false, 0.86f, 0.087f, 0), (false, 0.97f, 0.085f, 0),
+        (true, 0.12f, 0.083f, 0.015f), (true, 0.27f, 0.081f, 0.015f), (true, 0.42f, 0.078f, 0.015f), (true, 0.57f, 0.075f, 0.015f), (true, 0.72f, 0.070f, 0.015f), (true, 0.87f, 0.066f, 0.015f),
+    ];
 
     private readonly List<Strip> strips = [];
     private readonly List<Joint> joints = [];
     private readonly int[] legBones = new int[6];
-    private readonly Vector3[] legs = new Vector3[14];
+    private readonly Vector3[] legs = new Vector3[2 * Leg.Length];
     private Basis hipsRest;
     private int hips = -1;
     private Vector3 last;
@@ -187,10 +196,10 @@ public partial class SuitCloth : SkeletonModifier3D
             strip.Begin(pose, hang);
             for (var i = 0; i < legs.Length; i++)
             {
-                strip.Feel(legs[i], Leg[i % Leg.Length].Radius);
+                strip.Feel(legs[i], Leg[i % Leg.Length]);
             }
 
-            strip.Settle(legs, Leg);
+            strip.Settle(legs);
         }
     }
 
@@ -271,10 +280,12 @@ public partial class SuitCloth : SkeletonModifier3D
         private readonly Transform3D rest;
         private readonly Vector3 outward;
         private readonly Vector3 axis;
+        private readonly float across;
         private readonly Vector3 low;
         private readonly float half;
         private readonly float thick;
         private readonly float[] restAngle = new float[2];
+        private readonly float[] least = new float[2];
         private readonly float[] need = new float[2];
         private readonly float[] even = new float[2];
         private readonly float[] angle = new float[2];
@@ -299,6 +310,7 @@ public partial class SuitCloth : SkeletonModifier3D
             var out_ = whole.Origin - root.Origin;
             outward = new Vector3(out_.X, 0, out_.Z).Normalized();
             axis = Vector3.Down.Cross(outward);
+            across = Mathf.Lerp(AtSides, 1, outward.Z > 0 ? Mathf.SmoothStep(0, 0.4f, outward.Z) : Mathf.SmoothStep(0.35f, 0.9f, -outward.Z));
             var next = second >= 0 ? skeleton.GetBoneRest(second) : new Transform3D(Basis.Identity, new Vector3(0, 0.25f, 0));
             low = next.Origin;
             length = low.Length();
@@ -306,6 +318,8 @@ public partial class SuitCloth : SkeletonModifier3D
             restAngle[0] = AngleOf(whole.Basis * low);
             restAngle[1] = AngleOf(whole.Basis * secondRest * Vector3.Up);
             (angle[0], angle[1]) = (restAngle[0], restAngle[1]);
+            // Its own stiffness: it does not fall in toward the legs.
+            (least[0], least[1]) = (restAngle[0] - 0.10f, restAngle[1] - 0.16f);
             beat = out_.X * 9 + out_.Z * 13;
         }
 
@@ -316,8 +330,7 @@ public partial class SuitCloth : SkeletonModifier3D
         {
             from = pose * rest.Origin;
             (o, down, side) = (hang * outward, hang * Vector3.Down, hang * axis);
-            // Its own stiffness: it does not fall in toward the legs.
-            (need[0], need[1]) = (restAngle[0] - 0.10f, restAngle[1] - 0.16f);
+            (need[0], need[1]) = (least[0], least[1]);
             most = float.PositiveInfinity;
             if (HasTwo)
             {
@@ -329,11 +342,12 @@ public partial class SuitCloth : SkeletonModifier3D
         }
 
         /// <summary>A place on a leg, felt by the upper half.</summary>
-        public void Feel(Vector3 at, float radius) => need[0] = Mathf.Max(need[0], Wanted(at, from, radius + thick, length * 1.15f));
+        public void Feel(Vector3 at, (bool Shin, float At, float Radius, float More) leg) => need[0] = Mathf.Max(need[0], Wanted(0, from, at, leg.Radius + (leg.More * across) + thick));
 
         /// <summary>The upper half is where it is; now the lower one feels the legs.</summary>
-        public void Settle(Vector3[] legs, (bool Shin, float At, float Radius)[] leg)
+        public void Settle(Vector3[] legs)
         {
+            Spare(0);
             middle = from + (Way(need[0]) * length);
             if (!HasTwo)
             {
@@ -342,16 +356,22 @@ public partial class SuitCloth : SkeletonModifier3D
 
             for (var i = 0; i < legs.Length; i++)
             {
-                need[1] = Mathf.Max(need[1], Wanted(legs[i], middle, leg[i % leg.Length].Radius, length * 1.15f));
+                var (_, _, radius, more) = Leg[i % Leg.Length];
+                need[1] = Mathf.Max(need[1], Wanted(1, middle, legs[i], radius + (more * across)));
             }
+
+            Spare(1);
         }
+
+        // Between two strips, and where its folds go in, the cloth lies farther in than they do, and the more so the farther a leg lifts one of them. As it hangs on who stands there is nothing to spare.
+        private void Spare(int part) => need[part] += LiftSpare * across * Mathf.SmoothStep(0.03f, 0.33f, need[part] - restAngle[part]);
 
         /// <summary>Goes aside for a leg that is lifted higher than the cloth goes; away says which way, and how readily.</summary>
         public void Slip(float away)
         {
             var over = Mathf.Max(need[0], need[1]) - LiftMost;
             asideGoal = away * Mathf.Clamp(over * 1.3f, 0, AsideMost);
-            (need[0], need[1]) = (Mathf.Min(need[0], Mathf.Min(most, LiftMost)), Mathf.Min(need[1], Mathf.Min(most, LiftMost * 0.8f)));
+            (need[0], need[1]) = (Mathf.Min(need[0], Mathf.Min(most, LiftMost)), Mathf.Min(need[1], Mathf.Min(most, LiftMost)));
         }
 
         public void Beside(Strip? before, Strip? after, float share)
@@ -372,8 +392,8 @@ public partial class SuitCloth : SkeletonModifier3D
             aside = begun ? Mathf.Lerp(aside, asideGoal, 1 - Mathf.Exp(-14 * step)) : asideGoal;
             for (var i = 0; i < 2; i++)
             {
-                var least = HasTwo ? Mathf.Max(even[i], need[i]) : need[i];
-                var goal = Mathf.Min(Mathf.Max(restAngle[i] + (lift * (HasTwo ? 1 + (0.5f * i) : 0.25f)), least), most);
+                var nearest = HasTwo ? Mathf.Max(even[i], need[i]) : need[i];
+                var goal = Mathf.Min(Mathf.Max(restAngle[i] + (lift * (HasTwo ? 1 + (0.5f * i) : 0.25f)), nearest), most);
                 var (at, goes) = begun ? LooseCloth.Swing(angle[i], rate[i], goal, restAngle[i], need[i], step) : (goal, 0);
                 (angle[i], rate[i]) = ((float)at, (float)goes);
             }
@@ -396,25 +416,11 @@ public partial class SuitCloth : SkeletonModifier3D
 
         private float AngleOf(Vector3 way) => Mathf.Atan2(way.Dot(outward), -way.Y);
 
-        /// <summary>How far out a line from a place must hang to go clear of a ball; far in where it is not in the way.</summary>
-        private float Wanted(Vector3 at, Vector3 start, float radius, float reach)
+        /// <summary>How far out one half must hang, from a place, to go clear of a place on a leg.</summary>
+        private float Wanted(int part, Vector3 start, Vector3 at, float radius)
         {
             var to = at - start;
-            var beside = Mathf.Max(Mathf.Abs(to.Dot(side)) - half, 0);
-            if (beside >= radius)
-            {
-                return -9;
-            }
-
-            var (x, z) = (to.Dot(o), to.Dot(down));
-            var far = Mathf.Sqrt((x * x) + (z * z));
-            var broad = Mathf.Sqrt((radius * radius) - (beside * beside));
-            if (z < -0.02f || far - broad > reach || far < 0.02f)
-            {
-                return -9;
-            }
-
-            return Mathf.Min(Mathf.Atan2(x, z) + Mathf.Asin(Mathf.Min(broad / far, 0.95f)), 1.9f);
+            return (float)LooseCloth.Clear((to.Dot(o), to.Dot(down), Math.Max(Mathf.Abs(to.Dot(side)) - half, 0)), radius, length, least[part]);
         }
     }
 }

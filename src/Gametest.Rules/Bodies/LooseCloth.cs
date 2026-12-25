@@ -23,6 +23,12 @@ public static class LooseCloth
     private const double AirMost = 0.45;
     private const double Gusts = 0.35;
 
+    // A leg pushes a strip wholly out as far to the side as this much of its thickness; and how far beyond that, below the strip's end, and over where it hangs from it is felt, in metres.
+    private const double Whole = 0.8;
+    private const double BesideFades = 0.08;
+    private const double BelowFades = 0.08;
+    private const double AboveFades = 0.06;
+
     /// <summary>Whether somebody who is so far from where he was a frame ago has been moved there and has not gone: the cloth is then at rest at once.</summary>
     public static bool IsLeap(double metres) => !(metres <= LeapMetres);
 
@@ -59,6 +65,35 @@ public static class LooseCloth
         var beside = Math.Acos(Math.Clamp(above / (steep * length), -1, 1));
         // Under who lies it is held in against him, and else it is pushed out.
         return straight > Math.PI / 4 ? (double.NegativeInfinity, straight - beside) : (straight + beside, double.PositiveInfinity);
+    }
+
+    /// <summary>
+    /// How far out a strip of cloth must hang to go clear of a place on a leg. It changes little by little as the leg goes, and has no edges: cloth is drawn along by a leg that is a little beside it or a little below it, and does not
+    /// leap out in the moment that they meet.
+    /// </summary>
+    /// <param name="place">Where the place is from where the strip hangs, in metres: outward, down, and to the side of the strip's edge, nought where it is behind it.</param>
+    /// <param name="radius">How thick the leg is there.</param>
+    /// <param name="length">How long the strip is.</param>
+    /// <param name="least">What it hangs at when no leg is in its way.</param>
+    public static double Clear((double Out, double Down, double Beside) place, double radius, double length, double least)
+    {
+        var far = Math.Sqrt((place.Out * place.Out) + (place.Down * place.Down));
+        if (far < 0.02)
+        {
+            return least;
+        }
+
+        var broad = Math.Sqrt((radius * radius) - Math.Pow(Math.Min(place.Beside, Whole * radius), 2));
+        var minds = Fades(place.Beside - (Whole * radius), BesideFades) * Fades(far - broad - length, BelowFades) * Fades(-place.Down, AboveFades);
+        var angle = Math.Min(Math.Atan2(place.Out, place.Down) + Math.Asin(Math.Min(broad / far, 0.95)), 1.9);
+        return angle <= least ? least : least + ((angle - least) * minds);
+    }
+
+    /// <summary>From 1 at nought to 0 at the end, without a corner.</summary>
+    private static double Fades(double past, double end)
+    {
+        var t = Math.Clamp(past / end, 0, 1);
+        return 1 - (t * t * (3 - (2 * t)));
     }
 
     /// <summary>One step of its swing toward where it would hang.</summary>
