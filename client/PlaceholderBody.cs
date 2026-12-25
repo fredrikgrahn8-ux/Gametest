@@ -153,7 +153,7 @@ public partial class PlaceholderBody : Node3D
 
     public override void _Ready()
     {
-        if (!scenes.TryGetValue(Who.Body, out var scene))
+        if (!scenes.TryGetValue(Who.Body, out var scene) || !IsInstanceValid(scene))
         {
             scenes[Who.Body] = scene = GD.Load<PackedScene>(Who.Body);
         }

@@ -293,12 +293,13 @@ internal sealed class WornSurfaces : IDisposable
     /// </summary>
     internal static Shader? Held(string path)
     {
-        if (!held.TryGetValue(path, out var shader) && GD.Load<Shader>(path) is { } read)
+        // What somebody has disposed of is read anew.
+        if (held.TryGetValue(path, out var shader) && GodotObject.IsInstanceValid(shader))
         {
-            held[path] = shader = read;
+            return shader;
         }
 
-        return shader;
+        return GD.Load<Shader>(path) is { } read ? held[path] = read : null;
     }
 
     internal static Shader ShaderAt(string path)
