@@ -373,7 +373,7 @@ class Suit(suit_coat.Suit):
             on = row(t, 0.0036)
             at_ = np.stack([np.interp(1 - k * w_, s, on[:, i]) for i in range(3)], 1)
             way = unit((at_ - V(0, c[1], 0)) * V(1, 1, 0))
-            lies.append(at_ + way * (0.0010 + 0.0105 * np.sin(np.pi * np.clip(k * 1.0 + 0.12, 0, 1)) ** 0.7 + 0.0025 * k)[:, None] - V(0, 0, 0.012) * (k * ease(np.array([t]), 0.3, 1.0)[0])[:, None])
+            lies.append(at_ + way * (0.0010 + 0.0045 * ease(k, 0.0, 0.17) + 0.0105 * np.sin(np.pi * np.clip(k * 1.0 + 0.12, 0, 1)) ** 0.7 + 0.0025 * k)[:, None] - V(0, 0, 0.012) * (k * ease(np.array([t]), 0.3, 1.0)[0])[:, None])
         lies = np.array(lies)
         lapel = np.concatenate([lies, (lies - unit((lies - V(0, c[1], 0)) * V(1, 1, 0)) * 0.0034)[:, ::-1]], 1)
         q = sheet(np.concatenate([lapel, lapel[:, :1]], 1), False, "lapel", "ChestPlate", STUFF["wax"], share, self.paint_lapel)
@@ -752,6 +752,18 @@ class Suit(suit_coat.Suit):
             R += 0.0030 * ease(u, 0.88, 1.0)[:, None]
             w = self.bone(**{f"calf_{s}": 1})
             boot = next(q for q in self.pieces if q.name == "boot" and q.told[3] == x)
+            # What is inside the shaft is drawn in, or its coarse form would come through at the heel.
+            def inside(p):
+                rel = p - a
+                t = rel @ d
+                away = rel - np.outer(t, d)
+                k = (np.arctan2(rel @ g, rel @ f) % (2 * np.pi)) / (2 * np.pi) * n
+                at = np.clip(np.interp(t, S, np.arange(len(S))), 0, len(S) - 1).astype(int)
+                most = R[at, np.round(k).astype(int) % n] - 0.0030 - 0.0080 * ease(t, s1 + 0.004, s1 - 0.012)
+                far = np.linalg.norm(away, axis=1)
+                less = np.minimum(1, most / np.maximum(far, 1e-6))
+                return p - away * ((1 - less) * ease(t, s1 + 0.008, s1 - 0.004))[:, None]
+            boot.p, boot.high = inside(boot.p), (inside(boot.high[0]), boot.high[1])
             boot = dict(p=boot.p, f=boot.f, w=boot.w)
 
             def sewn(p):
