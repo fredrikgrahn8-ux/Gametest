@@ -14,6 +14,9 @@ internal static class SuitColours
         material.SetShaderParameter("whole", Colours(dyes.Whole));
         material.SetShaderParameter("bared", Colours(dyes.Bared));
         material.SetShaderParameter("sewn", Colours(dyes.Sewn));
+        material.SetShaderParameter("mirrors", (float)dyes.Mirrors);
+        material.SetShaderParameter("weave_seen", (float)dyes.Weave);
+        material.SetShaderParameter("greased", (float)dyes.Greased);
     }
 
     private static Color[] Colours(IReadOnlyList<string> words) => [.. words.Select(word => new Color(word))];

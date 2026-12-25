@@ -108,12 +108,12 @@ def on_bones(form, of, to):
     return {**form, "JOINTS_0": np.where(form["WEIGHTS_0"] > 0, place[form["JOINTS_0"]], 0).astype(form["JOINTS_0"].dtype)}
 
 
-def hair(form, hat):
+def hair(form, hat, left=LEFT):
     colour = form["COLOR_0"]
     out = colour[:, 0] / (np.iinfo(colour.dtype).max if colour.dtype.kind == "u" else 1.0)
     a = above(form["POSITION"], hat)
     t = np.clip((a + UNDER) / UNDER, 0, 1)
-    p = form["POSITION"] - form["NORMAL"] * (out * FAR_OUT * t * t * (3 - 2 * t) * (1 - LEFT))[:, None]
+    p = form["POSITION"] - form["NORMAL"] * (out * FAR_OUT * t * t * (3 - 2 * t) * (1 - left))[:, None]
     return {**form, "POSITION": p.astype(np.float32), "f": form["f"][(a[form["f"]] < OVER).any(1)]}
 
 
@@ -140,7 +140,7 @@ def finish(suit_file, person_file, measures_file):
     if not told.get("sealed"):
         of, to = person.joints(), suit.joints()
         for name in ("Hair", "Hair1"):
-            suit.add(name, on_bones(hair(person.form(name), told["hat"]), of, to), person.likes(name))
+            suit.add(name, on_bones(hair(person.form(name), told["hat"], told.get("hair", LEFT)), of, to), person.likes(name))
         suit.add("Far", on_bones(far(person.form("Far"), told["hat"], of), of, to), person.likes("Far"))
     suit.write(suit_file)
     print("SUIT finished", {n: len(suit.form(n)["f"]) for n in ("Whole", "Whole1", "Whole2", "Hair", "Hair1", "Far") if n in suit.nodes}, flush=True)

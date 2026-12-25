@@ -27,5 +27,8 @@ else has a form.
 
 The colours are in `dyes.py`, and are written into each suit's `.json`. To change them alone: `python3 tools/suits/dyes.py`.
 
+The people of the match wear `hunter` (`suit_hunter.py`, `hunter_paint.py`): the coat's hung cloth, with parts and surfaces of its own over it. So it needs no cloth of its own: the commands are the coat's, with `hunter` for `coat` in the
+last one. `coat` is still made, and `Worn` in `client/PersonDress.cs` says which of them people have on.
+
 A new suit is a new `suit_<name>.py` with a class `Suit`: `make()`, `bones()`, `weights()`, `measures()`, its colours in `dyes.py`, and a line in `client/Suit.cs`. Its parts are named by their slots, its own bones `skirt_<i>_<0 or 1>` and
 `bag`, and if what is on its head is closed all round its measures say `"sealed": true`.

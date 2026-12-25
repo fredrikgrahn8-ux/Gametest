@@ -12,8 +12,10 @@ internal sealed record SuitForm(Mesh Mesh, Skin Skin, int Level);
 /// </summary>
 internal sealed class SuitFiles
 {
+    /// <summary>How the names of its files end that are read beside the frames.</summary>
+    public static readonly string[] Ends = [".glb", "_form.webp", "_made.webp"];
+
     private const string WeavesPath = "res://suits/weaves.webp";
-    private static readonly string[] Ends = [".glb", "_form.webp", "_made.webp"];
     private static readonly Dictionary<(Suit, Figure), SuitFiles> read = [];
 
     private readonly List<(GearSlot Slot, SuitForm Form)> parts = [];

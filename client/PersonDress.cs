@@ -8,6 +8,9 @@ internal interface IPersonDress
     /// <summary>How far out from the chest's joint what is on the back reaches, in metres: a weapon that hangs there hangs outside it. 0.105 with nothing on the back but cloth.</summary>
     float BackMetres { get; }
 
+    /// <summary>How far before the lips the front of what covers nose and mouth is, in metres; 0 where the mouth is bare. The breath comes out through it.</summary>
+    float MouthMetres { get; }
+
     /// <summary>The weather it is in now: how wet it is, from 0 to 1, and the wind in metres a second. It is told when it has changed.</summary>
     void Feel(float wet, Vector3 wind);
 
@@ -29,14 +32,17 @@ internal interface IPersonDress
 /// </summary>
 internal static class PersonDress
 {
+    // What people of the match wear. The long coat is still in the wardrobe: with Suit.Coat here they have that again.
+    private static readonly Suit Worn = Suit.Hunter;
+
     // What has been said once in the log of a suit that could not be put on.
     private static readonly HashSet<string> told = [];
 
     /// <summary>Begins to read what people of the match will have on; it takes some tenths of a second, and nothing stands still meanwhile.</summary>
-    public static void Ask() => SuitFiles.Ask(Suit.Coat);
+    public static void Ask() => SuitFiles.Ask(Worn);
 
     /// <summary>Whether that has come, or will not. Whoever is dressed before it waits for the files.</summary>
-    public static bool HasCome => SuitFiles.HasCome(Suit.Coat);
+    public static bool HasCome => SuitFiles.HasCome(Worn);
 
     /// <summary>Dresses a person; null for one who has the undersuit alone.</summary>
     /// <param name="body">The body, in the tree.</param>
@@ -44,7 +50,7 @@ internal static class PersonDress
     public static IPersonDress? PutOn(PlaceholderBody body, int number)
     {
         ArgumentNullException.ThrowIfNull(body);
-        // Both have the long coat, each a cut, colours and marks of their own.
+        // Both have the same suit, each a cut, colours and marks of their own.
         _ = number;
         if (!body.Who.IsPerson)
         {
@@ -53,7 +59,7 @@ internal static class PersonDress
 
         try
         {
-            var worn = WornSuit.PutOn(body, Suit.Coat);
+            var worn = WornSuit.PutOn(body, Worn);
             worn.State = SuitState.Untold;
             return worn;
         }

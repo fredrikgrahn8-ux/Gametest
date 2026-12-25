@@ -13,6 +13,11 @@ uniform sampler2DArray weaves : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 whole[16] : source_color;
 uniform vec3 bared[16] : source_color;
 uniform vec3 sewn[16] : source_color;
+// How much of what falls on it the lining throws back: mirror cloth all, wool nothing.
+uniform float mirrors : hint_range(0.0, 1.0) = 1.0;
+// How plainly one sees the threads of its cloth, and how much its leather shines.
+uniform float weave_seen : hint_range(0.0, 1.0) = 1.0;
+uniform float greased : hint_range(0.0, 1.0) = 0.0;
 
 uniform float wear : hint_range(0.0, 1.0) = 0.35;
 uniform float wet : hint_range(0.0, 1.0) = 0.0;
@@ -114,12 +119,14 @@ void fragment() {
 	vec4 foil = texture(weaves, vec3(UV2 / SIZE[1], 1.0));
 	bool inside = !FRONT_FACING;
 
-	float grain = weave.b - 0.5;
+	float threads = k == 8 || k == 9 ? 1.0 : weave_seen;
+	float hide = k == 5 ? greased : 0.0;
+	float grain = (weave.b - 0.5) * threads;
 	float worn = come(clamp(made.g + 0.30 * grain * made.g, 0.0, 1.0), wear * (1.0 - 0.38 * wear), 0.45);
 	vec3 colour = mix(whole[k], bared[k], worn);
 	colour = mix(colour, sewn[k], form.a);
 	colour *= tint * made.r * 2.0 * (1.0 + (k == 14 ? 0.18 : 0.45) * grain);
-	float rough = mix(ROUGH[k], WORN_ROUGH[k], worn) + (weave.a - 0.6) * 0.35;
+	float rough = mix(ROUGH[k], WORN_ROUGH[k], worn) + (weave.a - 0.6) * 0.35 - 0.16 * hide * (1.0 - 0.6 * worn);
 	float metal = (k == 8 ? worn : k == 9 ? 1.0 : k == 1 ? 0.35 : 0.0) * (1.0 - form.a);
 	// Glass in what is hard. Where the picture is brighter than paint can be, the glass is lit.
 	float pane = k == 8 ? form.a : 0.0;
@@ -130,15 +137,16 @@ void fragment() {
 	shines *= cell && mark >= ceil(charge * 5.0 - 0.01) ? 0.0 : 1.0;
 	float lamps = pane * smoothstep(0.53, 0.555, made.r) * (1.0 - smoothstep(0.60, 0.62, made.r)) * lamp;
 	colour = mix(colour, sewn[8] * made.r * 2.0, pane);
-	rough = mix(rough, 0.16, pane);
+	// A pane that sand has gone over is dull.
+	rough = mix(rough, 0.16 + 0.42 * smoothstep(0.55, 0.95, made.g), pane);
 	// Where an edge of the coat or the cape is turned out one sees the mirror cloth.
-	float mirror = k == 0 || k == 13 ? form.a : 0.0;
+	float mirror = k == 0 || k == 13 ? form.a * mirrors : 0.0;
 	rough = mix(rough, 0.40 + 0.2 * worn, mirror);
 	metal = max(metal, 0.60 * mirror);
 
 	// The weave is laid on the folds. It has no more form than one can see from there: the smaller pictures of it are flat.
 	vec2 slope = (form.rg - 0.5) * 2.0;
-	vec2 fine = (weave.rg - 0.5) * 2.0 * (1.0 - 0.9 * pane) * (k == 0 || k == 13 ? 1.2 : 1.0);
+	vec2 fine = (weave.rg - 0.5) * 2.0 * (1.0 - 0.9 * pane) * (k == 0 || k == 13 ? 1.2 : 1.0) * (0.4 + 0.6 * threads);
 	fine = mix(fine, (foil.rg - 0.5) * 2.0, mirror);
 
 	// Water. Cloth drinks it and goes dark, where it is turned to the sky first and long before the rest, and stays dull but for small spots where it is full; what is hard
@@ -185,8 +193,8 @@ void fragment() {
 		// The other side of a loose cloth is its lining; of anything else one sees only the dark.
 		colour = loose > 0.5 ? whole[1] * (0.85 + 0.4 * foil.b) * mix(1.0, 0.8, wet) : whole[1] * 0.25;
 		fine = (foil.rg - 0.5) * 2.0;
-		rough = loose > 0.5 ? 0.38 : 0.9;
-		metal = loose > 0.5 ? 0.5 : 0.0;
+		rough = loose > 0.5 ? mix(0.94, 0.38, mirrors) : 0.9;
+		metal = loose > 0.5 ? 0.5 * mirrors : 0.0;
 		shines = lamps = 0.0;
 		slope.x = -slope.x;
 	}
@@ -201,7 +209,7 @@ void fragment() {
 	ROUGHNESS = clamp(rough, 0.05, 1.0);
 	METALLIC = metal;
 	EMISSION = vec3(0.50, 0.66, 0.56) * shines * 0.45 + vec3(1.0, 0.90, 0.74) * lamps * 9.0;
-	SPECULAR = mix(mix(0.26, 0.5, soaked * (1.0 - drinks)), 0.5, max(max(max(full, ridge), mirror), float(k == 8 || k == 9)));
+	SPECULAR = mix(mix(0.26 + 0.14 * hide, 0.5, soaked * (1.0 - drinks)), 0.5, max(max(max(full, ridge), mirror), float(k == 8 || k == 9)));
 	RIM = NAP[k] * (1.0 - 0.7 * soaked) * (1.0 - earth);
 	RIM_TINT = 0.75;
 }

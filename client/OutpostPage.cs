@@ -191,7 +191,7 @@ public partial class OutpostPage : VBoxContainer
             GD.Print(string.Create(CultureInfo.InvariantCulture, $"bench: the outpost was handed over in {count} steps and {from:F0} ms: the first {first:F1} ms, the longest of the others {longest:F1} ms"));
             town.Set(light.Setting);
             Tell();
-            figure = new PlaceFigure(viewport, ground, Gametest.Client.Figure.Of("woman"), new Outfit(Suit.Coat, [], SuitState.Untold), OutpostVisit.OnWayIn);
+            figure = new PlaceFigure(viewport, ground, Gametest.Client.Figure.Of("woman"), new Outfit(Suit.Hunter, [], SuitState.Untold), OutpostVisit.OnWayIn);
             visit = new OutpostVisit(figure, camera, ground);
             await figure.Prepare();
             if (unwanted.IsCancellationRequested)

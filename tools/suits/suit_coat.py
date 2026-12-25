@@ -252,6 +252,14 @@ class Suit:
     def many(P, name, count):
         return int(count * HIS.get(name, 1)) if P.who == "man" else count
 
+    def covered(self, piece):
+        """Which of its triangles lie under another part everywhere, and need not be there on the form that the engine gets."""
+        return np.zeros(len(piece.f), bool)
+
+    def told_wear(self, wear, piece):
+        """The wear as it is painted, told as the picture has it: how early it comes when there is more and more of it."""
+        return wear
+
     def add(self, piece):
         if piece.count is None and piece.name in THINNED:
             piece.count, piece.reach = self.many(self.P, piece.name, THINNED[piece.name]), 0.004
@@ -1144,15 +1152,16 @@ class Suit:
         o = np.array(hit[0])
         self.box((0.026, 0.034, 0.0130), (2, 2, 1), "coupling", "Cloak", like(o[None])[0], o + unit(out) * 0.005, out, self.paint_latch)
 
-    def patches(self):
+    def patches(self, skirt=None, turned=0.86):
         """What has been mended with a piece of somebody else's suit: hers on the cape's back, his on the skirt's right side."""
-        h = self.hung["skirt" if self.shut else "cape"]
+        skirt = self.shut if skirt is None else skirt
+        h = self.hung["skirt" if skirt else "cape"]
         p, f = h["p"], h["f"]
-        if self.shut:
+        if skirt:
             nu, nv = SKIRT
             a = np.tile(np.linspace(FRONT - OVERLAP, FRONT + 2 * np.pi + OVERLAP, nu), nv)
             t = np.repeat(np.linspace(0, 1, nv), nu)
-            u, v = (a - np.pi * 0.86) * 0.24 / 0.058, (t - 0.60) / 0.115
+            u, v = (a - np.pi * turned) * 0.24 / 0.058, (t - 0.60) / 0.115
         else:
             c, s = self.J["neck_01"], h["start"]
             x, y = s[:, 0] / 1.02, -(s[:, 1] - c[1] - 0.012) / 1.05
@@ -1166,17 +1175,17 @@ class Suit:
         X, Y = X * k, Y * k
         flat = lambda a_, b_: np.stack([a_, b_, 0 * a_], 1)
         near = (np.abs(u) < 2.5) & (np.abs(v) < 2.5)
-        said = np.column_stack([p, normals_of(p, f), a if self.shut else 0 * u, t if self.shut else far, h["w"]])
+        said = np.column_stack([p, normals_of(p, f), a if skirt else 0 * u, t if skirt else far, h["w"]])
         got = carried(flat(X * (1 + 0.10 * Y) - 0.10 * Y, Y + 0.07 * X), dict(p=flat(np.where(near, u, 9), np.where(near, v, 9)), f=f[near[f].all(1)], w=said))
         g = grid(n, n, False)
-        q = Piece("skirt patch" if self.shut else "patch", "ChestPlate" if self.shut else "Cloak", STUFF["patch"], got[:, :3] + got[:, 3:6] * 0.0022, g, got[:, 8:], paint=self.paint_patch, count=56)
+        q = Piece("skirt patch" if skirt else "patch", "ChestPlate" if skirt else "Cloak", STUFF["patch"], got[:, :3] + got[:, 3:6] * 0.0022, g, got[:, 8:], paint=self.paint_patch, count=56)
         if (normals_of(q.p, q.f) * got[:, 3:6]).sum() < 0:
             q.f = q.f[:, ::-1]
         q.high = (q.p, q.f)
-        q.carry = dict(u=X, v=Y) | (dict(angle=got[:, 6], down=got[:, 7]) if self.shut else {})
-        t, far = (got[:, 7], None) if self.shut else (None, got[:, 7])
-        whole_far = None if self.shut else (np.hypot(x, y).min(), np.ptp(np.hypot(x, y)))
-        q.flap = (ease(t, 0.1, 1.0) if self.shut else ease(far, whole_far[0] + 0.3 * whole_far[1], whole_far[0] + whole_far[1]))
+        q.carry = dict(u=X, v=Y) | (dict(angle=got[:, 6], down=got[:, 7]) if skirt else {})
+        t, far = (got[:, 7], None) if skirt else (None, got[:, 7])
+        whole_far = None if skirt else (np.hypot(x, y).min(), np.ptp(np.hypot(x, y)))
+        q.flap = (ease(t, 0.1, 1.0) if skirt else ease(far, whole_far[0] + 0.3 * whole_far[1], whole_far[0] + whole_far[1]))
         q.without = ("LegGuards", "Boots")
         self.add(q)
 

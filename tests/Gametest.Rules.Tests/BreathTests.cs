@@ -20,13 +20,16 @@ public sealed class BreathTests
     [InlineData(9, 3, 0)]
     [InlineData(0, 0, 5)]
     [InlineData(-6, -6, 1.5)]
-    public void ABreathNeverLiesOverTheEyes(double windAcross, double windAlong, double walks)
+    [InlineData(0, 0, 0, 0.014)]
+    [InlineData(0, -12, 0, 0.014)]
+    [InlineData(-6, -6, 1.5, 0.014)]
+    public void ABreathNeverLiesOverTheEyes(double windAcross, double windAlong, double walks, double cloth = 0)
     {
         var (breath, mouth, wasSeen) = (new Breath(), Mouth, 0);
         breath.Go(mouth, Ahead, Vector3.Zero, Step);
         mouth += (float)(walks * Step) * Ahead;
         breath.Go(mouth, Ahead, Vector3.Zero, Step);
-        breath.Leave(mouth, Ahead);
+        breath.Leave(mouth, Ahead, cloth);
         for (var time = 0.0; time < 1.5; time += Step)
         {
             mouth += (float)(walks * Step) * Ahead;
@@ -38,7 +41,7 @@ public sealed class BreathTests
 
             wasSeen++;
             Assert.True(breath.At.Y + breath.Radius < mouth.Y + EyesOver, $"after {time:0.00} s its upper edge is {breath.At.Y + breath.Radius - mouth.Y:0.000} m over the mouth");
-            Assert.True(Vector3.Dot(breath.At - mouth, Ahead) > 0, $"after {time:0.00} s it is in the face");
+            Assert.True(Vector3.Dot(breath.At - mouth, Ahead) > cloth, $"after {time:0.00} s it is in the face");
         }
 
         Assert.True(wasSeen > 3, $"it was seen in {wasSeen} pictures");
@@ -63,6 +66,24 @@ public sealed class BreathTests
         }
 
         Assert.True(breath.Share <= 0);
+    }
+
+    [Fact]
+    public void ThroughAClothABreathIsFainterAndWiderAndDoesNotGoSoFar()
+    {
+        var (bare, covered) = (new Breath(), new Breath());
+        bare.Leave(Mouth, Ahead);
+        covered.Leave(Mouth, Ahead, 0.014);
+        Assert.True(covered.At.Z > bare.At.Z);
+        for (var i = 0; i < 15; i++)
+        {
+            bare.Go(Mouth, Ahead, Vector3.Zero, Step);
+            covered.Go(Mouth, Ahead, Vector3.Zero, Step);
+        }
+
+        Assert.InRange(covered.Share, 0.01, 0.8 * bare.Share);
+        Assert.True(covered.Radius > bare.Radius + 0.01);
+        Assert.True(covered.At.Z < bare.At.Z);
     }
 
     [Fact]
