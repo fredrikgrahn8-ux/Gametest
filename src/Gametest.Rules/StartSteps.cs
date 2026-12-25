@@ -37,6 +37,9 @@ public enum StartTurn
     /// <summary>To let the highland's next part come.</summary>
     NextPart,
 
+    /// <summary>To give back the memory that all of the work took and nobody needs any more: all of it is there, and nobody sees that the program stands still for it.</summary>
+    GivesBack,
+
     /// <summary>To let the camera see it.</summary>
     Draws,
 
@@ -250,7 +253,7 @@ public sealed class StartSteps
         if (parts >= AllParts && (seen.IsReady || IsTooLong(seen)))
         {
             Ask(seen);
-            return Next(seen, StartTurn.None);
+            return Next(seen, StartTurn.GivesBack);
         }
 
         // The highland comes in parts, each when what the last one brought is done: together they would be one long stop. Where all of it has been made ready before there is nothing to wait for.
