@@ -22,6 +22,9 @@ public static class LandLooks
     /// <summary>The option that asks for one, as in <c>--look=old</c>.</summary>
     public const string Option = "--look=";
 
+    /// <summary>The looks that the key goes round among, the fullest first. The old one is for a timeline and for whoever asks for it.</summary>
+    public static IReadOnlyList<LandLook> Round { get; } = [LandLook.Rich, LandLook.Middle, LandLook.Cheap];
+
     private const string TimelineOption = "--timeline=";
 
     /// <summary>
@@ -62,12 +65,11 @@ public static class LandLooks
         _ => null,
     };
 
-    /// <summary>The next one, for a key that goes round among them.</summary>
+    /// <summary>The next one in the <see cref="Round"/>; from the old one, which is not in it, the first.</summary>
     public static LandLook Next(LandLook look) => look switch
     {
         LandLook.Rich => LandLook.Middle,
         LandLook.Middle => LandLook.Cheap,
-        LandLook.Cheap => LandLook.Old,
         _ => LandLook.Rich,
     };
 

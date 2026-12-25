@@ -416,6 +416,9 @@ public class GuiKeysTests
     }
 
     [Fact]
+    public void TheOldLookHasNoWord() => Assert.Null(GuiWords.Said(new(WordKind.Look, (int)LandLook.Old)));
+
+    [Fact]
     public void TheKeyForTheLookIsAnsweredAlsoWhileTheGameSaysThatItHasChangedIt()
     {
         var said = new WordNow();
