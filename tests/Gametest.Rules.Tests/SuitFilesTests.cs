@@ -16,6 +16,8 @@ public class SuitFilesTests
     [Theory]
     [InlineData("woman", "coat")]
     [InlineData("man", "coat")]
+    [InlineData("woman", "hunter")]
+    [InlineData("man", "hunter")]
     public void EveryPartIsInASlotAndHasThreeLevels(string who, string suit)
     {
         var parts = Triangles($"client/suits/{who}_{suit}.glb");
@@ -30,6 +32,8 @@ public class SuitFilesTests
     [Theory]
     [InlineData("woman", "coat")]
     [InlineData("man", "coat")]
+    [InlineData("woman", "hunter")]
+    [InlineData("man", "hunter")]
     public void ThePersonAndTheSuitTogetherAreNotTooMuchToDraw(string who, string suit)
     {
         // The undersuit and the hands are not drawn under a whole suit, nor the hair that is inside the hat.
@@ -43,6 +47,8 @@ public class SuitFilesTests
     [Theory]
     [InlineData("woman", "coat")]
     [InlineData("man", "coat")]
+    [InlineData("woman", "hunter")]
+    [InlineData("man", "hunter")]
     public void AWholeSuitIsOneFormFarOffAndNothingIsMissingInIt(string who, string suit)
     {
         var parts = Triangles($"client/suits/{who}_{suit}.glb");
@@ -58,6 +64,8 @@ public class SuitFilesTests
     [Theory]
     [InlineData("woman", "coat")]
     [InlineData("man", "coat")]
+    [InlineData("woman", "hunter")]
+    [InlineData("man", "hunter")]
     public void FarOffNothingIsLeftOfTheBodyButWhatTheSuitLeavesOpen(string who, string suit)
     {
         var path = $"client/suits/{who}_{suit}.glb";
@@ -76,6 +84,8 @@ public class SuitFilesTests
     [Theory]
     [InlineData("woman", "coat")]
     [InlineData("man", "coat")]
+    [InlineData("woman", "hunter")]
+    [InlineData("man", "hunter")]
     public void ItsOwnBonesAreOfWhatHangsLoose(string who, string suit)
     {
         // Others would hang on nothing: the client takes up these alone.

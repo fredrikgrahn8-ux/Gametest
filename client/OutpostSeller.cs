@@ -25,10 +25,10 @@ internal sealed partial class OutpostSeller : Node3D
     // which she is out of.
     private static readonly Dictionary<GearSlot, Suit> Wears = new() { [GearSlot.LegGuards] = Suit.Coat, [GearSlot.Boots] = Suit.Coat, [GearSlot.Harness] = Suit.Counter };
 
-    // Her own files: the body with its pictures, and the front that nobody else wears. What she has of the coat's is read for the players.
+    // Her files: the body with its pictures, and those of each suit that she has something of. The players may have on another.
     private static readonly string[] files =
     [
-        Figure.Seller.Body, .. new[] { "_skin.webp", "_skin_form.webp", "_hair.webp", "_hair_form.webp", "_eye.webp" }.Select(Figure.Seller.File), .. new[] { ".glb", "_form.webp", "_made.webp" }.Select(end => Suit.Counter.File(Figure.Seller.Size, end)),
+        Figure.Seller.Body, .. new[] { "_skin.webp", "_skin_form.webp", "_hair.webp", "_hair_form.webp", "_eye.webp" }.Select(Figure.Seller.File), .. Wears.Values.Distinct().SelectMany(suit => SuitFiles.Ends.Select(end => suit.File(Figure.Seller.Size, end))),
     ];
 
     private static readonly List<Resource> read = [];
