@@ -118,14 +118,15 @@ public partial class Match
             return;
         }
 
-        if (screen.Visible && screenState.Target is not null)
+        var aims = screen.Visible && screenState.Target is not null;
+        if (aims)
         {
             screen.Follow(TargetAt());
         }
 
-        foreach (var other in others.Values)
+        foreach (var (id, other) in others)
         {
-            other.Node.KeepNameClear(camera);
+            other.Node.KeepNameClear(camera, aims && id == markHeld.Target?.PlayerId);
         }
     }
 

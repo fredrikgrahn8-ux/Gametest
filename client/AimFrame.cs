@@ -24,13 +24,13 @@ internal static class AimFrame
         return new Rect2(foot - new Vector2(height * Width / 2, height), new Vector2(height * Width, height)).Grow(height * Air);
     }
 
-    /// <summary>How many of the window's pixels above its place something over a player begins, so that the frame does not cross it. At its place, when that is clear.</summary>
+    /// <summary>How many of the window's pixels a place over a player must be raised for the frame to be clear of it; less than 0 for as much as it is clear already.</summary>
     /// <param name="camera">The camera.</param>
     /// <param name="feet">Where the player stands.</param>
     /// <param name="place">The place over the player.</param>
     public static float Lift(Camera3D camera, Vector3 feet, Vector3 place)
     {
         ArgumentNullException.ThrowIfNull(camera);
-        return camera.IsPositionBehind(feet) || camera.IsPositionBehind(place) ? 0 : Math.Max(0, camera.UnprojectPosition(place).Y - Round(camera, feet).Position.Y + ClearPixels);
+        return camera.IsPositionBehind(feet) || camera.IsPositionBehind(place) ? 0 : camera.UnprojectPosition(place).Y - Round(camera, feet).Position.Y + ClearPixels;
     }
 }

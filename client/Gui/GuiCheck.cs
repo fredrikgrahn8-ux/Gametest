@@ -62,6 +62,9 @@ public partial class GuiCheck : Node
     // From where a name over a head is asked for, in metres: from arm's length to as far as a mark reaches.
     private static readonly int[] NamesFromMetres = [4, 8, 13, 25, 50, 100];
 
+    // How far under the player the camera looks: it does when it is near and high, as with a wall behind it.
+    private static readonly int[] LooksDownDegrees = [0, 20];
+
     // The grounds as the numbers' file names them.
     private static readonly Dictionary<string, GuiBehind> Grounds = new(StringComparer.Ordinal)
     {
@@ -191,7 +194,7 @@ public partial class GuiCheck : Node
     private async Task NamesAreClearOfTheFrame()
     {
         const int DarkerIsNoLetter = 40;
-        string[] names = [GuiWords.NameOf(1) + "\n" + GuiWords.LiesThere(false), GuiWords.NameOf(1) + "\n" + GuiWords.LiesThere(true)];
+        string[] names = [GuiWords.NameOf(1), GuiWords.NameOf(1) + "\n" + GuiWords.LiesThere(false), GuiWords.NameOf(1) + "\n" + GuiWords.LiesThere(true)];
         var camera = new Camera3D { Fov = 75, Current = true };
         var player = GD.Load<PackedScene>("res://Player.tscn").Instantiate<Player>();
         var world = new SubViewport { OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled, Size = ReadSize(SideBySide) };
@@ -199,20 +202,22 @@ public partial class GuiCheck : Node
         world.AddChild(camera);
         world.AddChild(player);
         player.IsPlain = false;
-        foreach (var metres in NamesFromMetres)
+        foreach (var (metres, down) in from metres in NamesFromMetres from down in LooksDownDegrees select (metres, down))
         {
             camera.LookAtFromPosition(new Vector3(0, 3.2f, metres), new Vector3(0, 1.4f, 0));
+            camera.RotateObjectLocal(Vector3.Right, -Mathf.DegToRad(down));
             foreach (var name in names)
             {
                 player.ShowName(name, true, camera);
+                player.KeepNameClear(camera, true);
                 var with = await Picture(world);
                 player.ShowName(name, false, camera);
                 var (whole, bare, size) = (with.GetData(), (await Picture(world)).GetData(), world.Size);
                 var rows = Enumerable.Range(0, size.Y).Where(y => Enumerable.Range(0, size.X).Any(x => Sum(whole, ((y * size.X) + x) * 3) - Sum(bare, ((y * size.X) + x) * 3) > DarkerIsNoLetter)).ToList();
                 var (ends, frame) = (rows.Count == 0 ? -1 : rows[^1] + 1, AimFrame.Round(camera, player.GlobalPosition).Position.Y);
                 Ask(
-                    [(rows.Count > 0, "words that are drawn"), (ends <= frame - 1 && frame - ends <= 30, "over the frame of the aim, and close")],
-                    Text($"gui: {name.Replace("\n", " ", StringComparison.Ordinal)}, from {metres} m: ends at {ends}, the frame begins at {frame:0}: "));
+                    [(rows.Count > 0, "words that are drawn"), (ends <= frame - 1 && frame - ends <= (down == 0 ? 30 : 40), "over the frame of the aim, and close")],
+                    Text($"gui: {name.Replace("\n", " ", StringComparison.Ordinal)}, from {metres} m, {down} degrees over the middle: ends at {ends}, the frame begins at {frame:0}: "));
             }
         }
 
