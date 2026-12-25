@@ -23,7 +23,7 @@ public static partial class GuiNow
         { HoldShare: > 0 } => Held(Card(DoKey, GuiWords.Calling, [GuiWords.KeepHolding(lies.HoldSeconds)], null, GuiDo.Call), lies.HoldShare),
         { Calling: true } => Card(string.Empty, GuiWords.Calling, [], null),
         { SecondsLeft: > DistressSignal.HelpSeconds, WasLost: true } => Held(Card(DoKey, GuiWords.CallAgain, [GuiWords.CallWasLost], GuiWords.CallWhy, GuiDo.Call), null),
-        { SecondsLeft: > DistressSignal.HelpSeconds } => Held(Card(DoKey, GuiWords.CallForHelp, [GuiWords.WakesLater], GuiWords.CallWhy, GuiDo.Call), null),
+        { SecondsLeft: > DistressSignal.HelpSeconds } => Held(Card(DoKey, GuiWords.CallForHelp, [GuiWords.WakesByCall], GuiWords.CallWhy, GuiDo.Call), null),
         _ => null,
     };
 

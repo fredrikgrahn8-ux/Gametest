@@ -220,7 +220,7 @@ public static partial class GuiWords
         WordKind.Hit => ("You are hit", [Text($"suit −{word.Number} %")], Text($"No shot reaches farther than {Gametest.Logic.AimedShot.RangeCm / CentimetresPerMetre} m: get away.")),
         WordKind.Emptied => Came(word.Emptied),
         WordKind.Woke => Woke(word.Number),
-        WordKind.BackpackGone => ("Somebody has emptied your backpack", [], null),
+        WordKind.BackpackGone => ("Somebody has emptied the backpack you left", [], null),
         WordKind.Down => (YouAreDown, [], "You cannot move or work. Start the game again."),
         WordKind.Plainer => ("The land is drawn plainer now", [], "The picture was slow. Press [F4] to have it as it was."),
         WordKind.Trouble => ("Something went wrong", [], "Press [F3] to read what."),

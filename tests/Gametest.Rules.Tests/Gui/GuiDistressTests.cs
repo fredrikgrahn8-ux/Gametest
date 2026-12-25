@@ -69,7 +69,7 @@ public class GuiDistressTests
         Assert.Equal("You are down / you wake in the outpost in 170 s", Said(Word(items)));
         Assert.Equal("Your backpack stays here, with your tools and ore.", Word(items).Why);
         var card = Card(items);
-        Assert.Equal(("E", "hold", "Call for help / you wake 20 s later", GuiDo.Call, true), (card.Key, card.KeySays, Said(card), card.Does, card.Now));
+        Assert.Equal(("E", "hold", "Call for help / then you wake in 20 s", GuiDo.Call, true), (card.Key, card.KeySays, Said(card), card.Does, card.Now));
         Assert.All(items, i => Assert.DoesNotContain("again", Said(i) + i.Why, StringComparison.Ordinal));
 
         // Once known it still says what one loses, and one with nothing to lose is not told of a backpack.
@@ -319,7 +319,7 @@ public class GuiDistressTests
             return game.Now(0);
         }
 
-        Assert.Equal("Somebody has emptied your backpack", Said(Word(GuiNow.Of(new() { Word = Now(With(MyPack), Up) }, Learned.Nothing, false))));
+        Assert.Equal("Somebody has emptied the backpack you left", Said(Word(GuiNow.Of(new() { Word = Now(With(MyPack), Up) }, Learned.Nothing, false))));
         Assert.Equal(WordKind.BackpackGone, Now(With(second), With(MyPack))?.Kind);
         Assert.Null(Now(With(MyPack), With(MyPack) with { XCm = 200 }));
         Assert.Null(Now(Up, With(MyPack)));
@@ -470,8 +470,8 @@ public class GuiDistressTests
     }
 
     [Theory]
-    [InlineData(EmptiedWhat.Took, 450, 2, 0, 0, EmptiedStays.None, "You took 450 ore and 2 things / the backpack is empty")]
-    [InlineData(EmptiedWhat.Took, 0, 1, 0, 0, EmptiedStays.None, "You took 1 thing / the backpack is empty")]
+    [InlineData(EmptiedWhat.Took, 450, 2, 0, 0, EmptiedStays.None, "You took 450 ore and 2 things / nothing is left")]
+    [InlineData(EmptiedWhat.Took, 0, 1, 0, 0, EmptiedStays.None, "You took 1 thing / nothing is left")]
     [InlineData(EmptiedWhat.Took, 250, 0, 200, 2, EmptiedStays.Room, "You took 250 ore / 200 ore, 2 things left / You have no room for the rest.")]
     [InlineData(EmptiedWhat.Took, 450, 0, 0, 2, EmptiedStays.Along, "You took 450 ore / 2 things left / Only two things go with you.")]
     [InlineData(EmptiedWhat.Took, 250, 1, 200, 1, EmptiedStays.Room | EmptiedStays.Along, "You took 250 ore and 1 thing / 200 ore, 1 thing left / You have no room, and only two things go with you.")]
