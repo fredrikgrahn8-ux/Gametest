@@ -6,9 +6,14 @@ namespace Gametest.Rules.Gui;
 public static partial class GuiNow
 {
     private static Draft[] OfWord(GuiState state) => state is { Word.Kind: WordKind.Down, Distress: { } lies } ? [OfLying(lies)]
-        : state.Word is { } word && GuiWords.Said(word) is { } said
+        : SaidOver(state) is { } word && GuiWords.Said(word) is { } said
         ? [StillSays(new(new(GuiKind.Word, GuiPlace.Top, string.Empty, said.Title, said.Facts, said.Why, null)), [.. GuiWords.FactsOnceKnown(word, said.Facts)])]
         : [];
+
+    // One who lies there cannot leave, and what it carried stays where it fell: neither is said over it.
+    private static Word? SaidOver(GuiState state) => state is { Word: { Kind: WordKind.Silent } silent } && (state.Distress is not null || state.Suit?.Body == BodyState.Downed)
+        ? silent with { OverOneWhoLies = true }
+        : state.Word;
 
     // Always, under what the game says for a moment, and always with how they come back: whoever does not have the keys has
     // no other key to try, and Alt is not theirs either.

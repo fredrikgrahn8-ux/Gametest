@@ -935,6 +935,7 @@ public partial class Match : Node3D
 
         ShowDeeds();
         land?.Follow([own, .. others.Values.Select(o => o.Node)], delta);
+        FollowTarget();
         if (land?.Drawn(delta, DisplayServer.WindowIsFocused()) == true)
         {
             says.Say(new Word(WordKind.Plainer), (long)Time.GetTicksMsec());

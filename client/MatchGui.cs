@@ -85,6 +85,8 @@ public partial class Match
         ScreenKeys(now);
         says.Look(new Link(connection?.IsUp ?? false, welcome is not null, groundReady, standing, faulty, (long)(now - Math.Min(now, lastWorldAtMs)), Covered: start?.IsSeen == false, XCm: (int)Math.Round(x * 100f), ZCm: (int)Math.Round(z * 100f)), (long)now);
 
+        heardSounds.Lies(downed || distress.IsDown, (long)now);
+
         // Struck behind the start screen: it goes in that frame, and what is written is there in the next, for the picture can stand still after it.
         screen.ShowAtOnce(start?.IsSeen == false);
         if (own is not null)
@@ -103,12 +105,29 @@ public partial class Match
             screen.Show(oldScreen ? GuiMatch.WithoutOldLines(screenState) : screenState, more, TargetAt(), figureSide.Look(FigureAt()), (long)now);
             ShowNames();
         }
-        else if (!oldScreen && screenState.Target is not null)
+
+        KeyE(now);
+    }
+
+    // The last of a picture: the frame goes where the marked player is seen, by the camera and the players as they then stand,
+    // and what is said over one who lies there keeps clear of it. Asked for before them it would trail a picture behind.
+    private void FollowTarget()
+    {
+        if (screen is null || oldScreen)
+        {
+            return;
+        }
+
+        var aims = screen.Visible && screenState.Target is not null;
+        if (aims)
         {
             screen.Follow(TargetAt());
         }
 
-        KeyE(now);
+        foreach (var (id, other) in others)
+        {
+            other.Node.KeepNameClear(camera, aims && id == markHeld.Target?.PlayerId);
+        }
     }
 
     // The line of buoys, in a world whose server watches with it.
@@ -404,6 +423,7 @@ public partial class Match
         LampThingId = lampThingId,
         Pace = pace.Shown,
         Distress = distress,
+        WakesFrom = says.WakesFrom(downed, (long)now),
         Word = says.Now((long)now),
     };
 
@@ -456,8 +476,6 @@ public partial class Match
             return default;
         }
 
-        var box = AimFrame.Round(camera, others[target.PlayerId].Node.GlobalPosition);
-        var window = GetViewport().GetVisibleRect().Size;
-        return box with { Position = box.Position.Clamp(Vector2.Zero, (window - box.Size).Max(Vector2.Zero)) };
+        return AimFrame.Within(AimFrame.Round(camera, others[target.PlayerId].Node.GlobalPosition), GetViewport().GetVisibleRect().Size);
     }
 }

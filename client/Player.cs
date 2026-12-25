@@ -54,10 +54,24 @@ public partial class Player : Node3D
         var label = GetNode<Label3D>("Id");
         (look ??= new NameLook(label)).Be(name is not null, seenBy);
         label.Visible = shows;
-        // A name with words under it stands wholly over the frame of one who aims, and not half in it.
-        label.Offset = name is not null && name.Contains('\n') ? look.Above(AimFrame.Lift(seenBy, GlobalPosition, label.GlobalPosition), 2) : Vector2.Zero;
         named = name;
         SayName();
+        KeepNameClear(seenBy, false);
+    }
+
+    /// <summary>
+    /// A name with words under it stands wholly over the frame of one who aims, and not half in it. A name alone is moved only while
+    /// there is a frame, and only when that would cross it: seen from above it would. It goes with the camera, every picture.
+    /// </summary>
+    /// <param name="seenBy">The camera, where it stands for this picture.</param>
+    /// <param name="isFramed">Whether the frame stands round this player.</param>
+    internal void KeepNameClear(Camera3D seenBy, bool isFramed)
+    {
+        var label = GetNode<Label3D>("Id");
+        label.Offset = look is null || named is null ? Vector2.Zero
+            : named.Contains('\n') ? look.Above(Math.Max(0, AimFrame.Lift(seenBy, GlobalPosition, label.GlobalPosition)), 2)
+            : isFramed ? look.Above(AimFrame.Lift(seenBy, GlobalPosition, label.GlobalPosition), 1).Max(Vector2.Zero)
+            : Vector2.Zero;
     }
 
     private void SayName() => GetNode<Label3D>("Id").Text = named ?? (doing.Length == 0 ? $"player {Number}" : $"player {Number}\n{doing}");

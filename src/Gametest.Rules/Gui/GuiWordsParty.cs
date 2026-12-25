@@ -220,7 +220,7 @@ public static partial class GuiWords
         WordKind.Hit => ("You are hit", [Text($"suit −{word.Number} %")], Text($"No shot reaches farther than {Gametest.Logic.AimedShot.RangeCm / CentimetresPerMetre} m: get away.")),
         WordKind.Emptied => Came(word.Emptied),
         WordKind.Woke => Woke(word.Number),
-        WordKind.BackpackGone => ("Somebody has emptied your backpack", [], null),
+        WordKind.BackpackGone => ("Somebody has emptied the backpack you left", [], null),
         WordKind.Down => (YouAreDown, [], "You cannot move or work. Start the game again."),
         WordKind.Plainer => ("The land is drawn plainer now", [], "The picture was slow. Press [F4] to have it as it was."),
         WordKind.Trouble => ("Something went wrong", [], "Press [F3] to read what."),
@@ -228,7 +228,7 @@ public static partial class GuiWords
         WordKind.MakingGround => ("Making the ground", [], null),
         WordKind.Connecting => ("Looking for the server", [], null),
         WordKind.Silent => ("The server is silent", [Seconds(word.Number)], word.Number < LongSilenceSeconds
-            ? Text($"Stay: another takes over, most often within {LongSilenceSeconds} s. You keep what you carry.")
+            ? Text($"{(word.OverOneWhoLies ? "Another" : "Stay: another")} takes over, most often within {LongSilenceSeconds} s.{(word.OverOneWhoLies ? string.Empty : " You keep what you carry.")}")
             : "This is long. It can take ten minutes: wait, or start again."),
         _ when word.Number == NeverAnswered => ("No server answers", [], "The game has stopped trying. See that the server is on, then start the game again."),
         _ => ("The connection is lost", [], "The game does not try again. Press [F3] to read why, then start it again."),
@@ -250,7 +250,7 @@ public static partial class GuiWords
             ToldWhat.OrderIsFilled => SellThere,
             _ => null,
         },
-        WordKind.Silent => word.Number < LongSilenceSeconds ? "stay: another takes over" : "wait, or start again",
+        WordKind.Silent => word.Number < LongSilenceSeconds ? (word.OverOneWhoLies ? "another takes over" : "stay: another takes over") : "wait, or start again",
         WordKind.Down or WordKind.Lost => "start the game again",
         WordKind.NotByItself when word.Number == (int)SafelyReason.PressAgain => "a new press starts it over",
         WordKind.Emptied => WhyNotAll(word.Emptied),
