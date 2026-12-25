@@ -162,10 +162,12 @@ internal sealed class LandPlants : IDisposable
         }
 
         there.Clear();
-        foreach (var made in new IDisposable[] { shortForm, nearForm, tallForm, wireForm, shortGrass, tallGrass, stones, pebbles, fungus, combs, closed }.Concat(fungi.Values))
+        foreach (var made in new IDisposable[] { shortForm, nearForm, tallForm, wireForm, shortGrass, tallGrass, stones, pebbles, fungus, combs }.Concat(fungi.Values))
         {
             made.Dispose();
         }
+
+        closed.Dispose();
     }
 
     private static ShaderMaterial NewRock(string shader, PlaceMaps maps)
