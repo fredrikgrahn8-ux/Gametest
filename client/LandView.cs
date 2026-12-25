@@ -453,6 +453,7 @@ internal sealed partial class LandView : Node3D
             wreckage = new LandWreckage(this, work.Wrecks);
             wreckage.Show(false);
             outpost = told.Outpost is null ? null : new LandOutpost(this, work, chance, told.Outpost);
+            (work, heights) = (work.HandedOn(), null);
             GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: the highland was worked out in {clock.Elapsed.TotalSeconds:0.0} s"));
             Renew();
         }
