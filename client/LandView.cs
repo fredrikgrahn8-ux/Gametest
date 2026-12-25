@@ -65,6 +65,7 @@ internal sealed partial class LandView : Node3D
     private byte weather;
     private double waited;
     private bool prepares;
+    private bool hasLeftovers;
     private LookChoice? choice;
     private bool wasInFront = true;
     private double sinceAsked;
@@ -125,6 +126,13 @@ internal sealed partial class LandView : Node3D
         {
             ground.Dress(null);
         }
+    }
+
+    /// <summary>Gives back the memory that the work took, while something stands before it: the program stands still for that.</summary>
+    public void GiveBack()
+    {
+        hasLeftovers = false;
+        WorkMemory.GiveBack();
     }
 
     /// <summary>The light, for trials.</summary>
@@ -338,6 +346,13 @@ internal sealed partial class LandView : Node3D
             ShowPeople(people, surface.Gathered, things.Stead, light, delta);
         }
 
+        if (hasLeftovers && IsReady && !IsCovered)
+        {
+            // The look was chosen in the middle of the match, or the screen went early: one plays on.
+            hasLeftovers = false;
+            WorkMemory.GiveBackBeside();
+        }
+
         feet!.Follow(people, (x, z) => ground.DrawnSurface(x, z).Up, light.Weather.Underfoot(light.Night), light.Weather.FogDensity);
     }
 
@@ -408,6 +423,7 @@ internal sealed partial class LandView : Node3D
         {
             things = new LandThings(this, work!, surface, ground, plain.Silo, plain.Crates, plain.Buoys);
             things.ShowSilo(silo);
+            hasLeftovers = true;
         }
     }
 
@@ -457,6 +473,7 @@ internal sealed partial class LandView : Node3D
             wreckage = new LandWreckage(this, work.Wrecks);
             wreckage.Show(false);
             outpost = told.Outpost is null ? null : new LandOutpost(this, work, chance, told.Outpost);
+            (work, heights) = (work.HandedOn(), null);
             GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: the highland was worked out in {clock.Elapsed.TotalSeconds:0.0} s"));
             Renew();
         }
