@@ -614,7 +614,7 @@ for o, places_ in ((headpart, [(neck.lerp(skull, 0.42), up)]), (hands, [(head_of
     for v in o.data.vertices:
         place, out_ = min(places_, key=lambda q: (q[0] - v.co).length)
         far = (v.co - place).dot(out_)
-        deep = min(max((-far - (0.016 if o is headpart else 0.016)) / 0.012, 0), 1)
+        deep = min(max((-far - 0.016) / 0.012, 0), 1)
         if deep:
             axis = place + out_ * far
             v.co += (axis - v.co).normalized() * (0.005 if o is headpart else 0.007) * deep

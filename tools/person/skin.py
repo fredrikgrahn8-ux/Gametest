@@ -393,7 +393,7 @@ for k in range(3):
 # The lips: a little more blood, dry, with their own fine folds.
 lip = smooth(0.25, 0.9, soft(get("lips"), 2)) * one
 shift((0.93, 0.68, 0.66), LOOK["lips"] * lip * (0.9 + 0.2 * small))
-height += lip * 0.05 * np.sin(P[:, 0] / 0.00042 + 2.2 * small) * (1 if Y > 0 else 1)
+height += lip * 0.05 * np.sin(P[:, 0] / 0.00042 + 2.2 * small)
 # Where they meet it is dark.
 gap = lip * smooth(0.0016, 0.0002, np.abs(P[:, 2] - mouth[2])) * smooth(0.6, 0.3, sky)
 shift((0.45, 0.30, 0.28), gap)
