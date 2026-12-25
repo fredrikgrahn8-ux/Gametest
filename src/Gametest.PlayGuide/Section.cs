@@ -21,6 +21,7 @@ public static class Section
         var text = new StringBuilder();
         text.Append(CultureInfo.InvariantCulture, $"{Heading}\n\n{Markup.Markdown(test.English)}\n\n");
         text.Append(test.Played is { } a ? $"**Played and answered on {Dates.English(a.Date)}.** What follows stands as it was handed over.\n\n" : string.Empty);
+        text.Append(PlayRules.Unrehearsed(test).Count > 0 ? "**A draft: nobody has rehearsed it.** It is not to be played yet, and its words and minutes may be wrong.\n\n" : string.Empty);
         text.Append(CultureInfo.InvariantCulture, $"Sentences: {string.Join(' ', test.SentenceFiles)}\n\n");
         text.Append(CultureInfo.InvariantCulture, $"**Played from the guide**, in Swedish, with every key press in order: {test.Link ?? "the owner has the link in the conversation"}. It is made from `plays/{test.Pull}.json`, as this section is.\n\n");
         text.Append(Untried(test));
