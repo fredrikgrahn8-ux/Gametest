@@ -287,6 +287,9 @@ internal sealed partial class LandView : Node3D
         things?.ShowSilo(state);
     }
 
+    /// <summary>The own player's ore was sold at the outpost's counter.</summary>
+    public void Weigh() => outpost?.Weigh();
+
     /// <summary>Whoever is seen where the highland is to be is clothed: from the first frame, and also while it is made. In the old look nobody is dressed otherwise than ever.</summary>
     public void Clothe(Player player) => player.IsClothed = Look != LandLook.Old;
 

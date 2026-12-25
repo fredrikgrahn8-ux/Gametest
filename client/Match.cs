@@ -1848,6 +1848,11 @@ public partial class Match : Node3D
             case Told or OutpostNow or OrderNow or LockerNow or BuoyCalls when welcome is not null:
                 outpost.Take(message);
                 says.Take(message, OwnId, PlaceOf, (long)Time.GetTicksMsec());
+                if (message is Told { What: (byte)ToldWhat.Sold })
+                {
+                    land?.Weigh();
+                }
+
                 if (message is BuoyCalls call)
                 {
                     buoys.Call(call.SensorId);

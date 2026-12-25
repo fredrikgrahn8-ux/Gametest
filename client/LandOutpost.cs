@@ -140,6 +140,9 @@ internal sealed class LandOutpost : IDisposable
         seller.Show(eyes.Where(e => e.DistanceTo(from) < CustomerMetres).OrderBy(e => e.DistanceTo(from)).Select(e => (Vector3?)e).FirstOrDefault(), delta);
     }
 
+    /// <summary>The own player's ore was sold at the counter: whoever stands behind it, if anybody does yet, looks down at it.</summary>
+    public void Weigh() => seller?.Weigh();
+
     /// <summary>One frame more: another world may have none.</summary>
     public void Follow()
     {
