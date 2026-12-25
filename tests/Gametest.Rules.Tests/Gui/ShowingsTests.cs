@@ -128,6 +128,19 @@ public class ShowingsTests
         Assert.False(player.DotsSay);
     }
 
+    [Fact]
+    public void AltBringsBackWhatIsLearned()
+    {
+        var state = new GuiState { Silo = new(1, WorkWay.Fast, Silo.Ore) };
+        var learned = GuiNow.LearnedOf(state);
+        var screen = ScreenShown.For(learned);
+        screen.Look(state, false, Start);
+        Assert.All(screen.Items, i => Assert.Null(i.Why));
+        screen.Look(state, true, Start + 100);
+        Assert.Equal(GuiNow.Of(state, learned, true).Select(i => (i.Title, i.Why)), screen.Items.Select(i => (i.Title, i.Why)));
+        Assert.Contains(screen.Items, i => i.Why is not null);
+    }
+
     // The match's screen as the client runs it, a tenth of a second at a time.
     private sealed class Watching
     {

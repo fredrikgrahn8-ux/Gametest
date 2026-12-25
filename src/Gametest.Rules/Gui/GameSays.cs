@@ -33,6 +33,9 @@ public sealed class GameSays
     // One wakes far from where one lay, and the ground there may have to be made first: that word would hide this one.
     private readonly Waking waking = new();
     private int leftBackpack;
+
+    // The backpacks that this player's own hand has been at. The answer can be lost with its server, and then nobody says whose hand emptied it.
+    private readonly HashSet<int> handled = [];
     private long? askedAtMs;
     private JobNow? job;
 
@@ -63,6 +66,10 @@ public sealed class GameSays
         }
     }
 
+    /// <summary>The player asks for what lies in a backpack, or for a thing.</summary>
+    /// <param name="id">Its id.</param>
+    public void Asks(int id) => handled.Add(id);
+
     /// <summary>What is told of the call for help and of the backpacks: that the player woke, and what came of a press.</summary>
     /// <param name="message">The message.</param>
     /// <param name="facts">What was known; it takes the message.</param>
@@ -87,9 +94,9 @@ public sealed class GameSays
             leftBackpack = facts.OwnId != 0 && facts.OwnId != had ? 1 : 0;
             waking.Up();
         }
-        else if (had != 0 && facts.OwnId != had && !wasNear)
+        else if (had != 0 && facts.OwnId != had && !wasNear && !handled.Contains(had))
         {
-            // It is gone, and the player is nowhere near it.
+            // It is gone, the player is nowhere near it and has had no hand in it.
             Say(new Word(WordKind.BackpackGone), nowMs);
         }
     }

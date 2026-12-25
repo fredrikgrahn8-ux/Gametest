@@ -247,6 +247,48 @@ public class GuiDistressTests
         Assert.Equal(1, client.Game.Now(world.Turn * 100L)?.Number);
     }
 
+    // The town is wide, and one who fell at its edge runs in before it is known that nobody carried it there.
+    [Fact]
+    public void WhoFellAtTheTownsEdgeAndRunsInHasNotWoken()
+    {
+        for (var metres = 2; metres <= 10; metres += 4)
+        {
+            var world = new DistressWorld();
+            var at = new State(Outpost.XCm + Outpost.RadiusCm + (metres * 100), Outpost.ZCm, 0);
+            world.Join(1, at);
+            world.Join(2, at with { XCm = at.XCm + 600 });
+            world.ShootDown(1, 2);
+            var client = new Follows(world, 1);
+            client.Run(1);
+            Assert.True(client.Facts.IsDown);
+            world.Fall(world.ServerOf(1));
+            var isIn = false;
+            for (var i = 0; i < 60; i++)
+            {
+                if (world.Has(1) && !client.Facts.IsDown)
+                {
+                    var stands = world.ClientPlace(1);
+                    isIn |= Outpost.ZoneAt(stands.XCm, stands.ZCm) == Zone.Town;
+                    world.Walk(1, stands with { XCm = Math.Max(Outpost.XCm + 5_000, stands.XCm - 50) });
+                }
+
+                client.Run(1);
+            }
+
+            Assert.True(isIn);
+            Assert.DoesNotContain(WordKind.Woke, client.Said);
+        }
+
+        // Wherever a player wakes is near enough.
+        foreach (var player in Enumerable.Range(1, 12))
+        {
+            var waking = new Waking();
+            waking.Up();
+            var (xCm, zCm) = DistressSignal.WakesAt(player);
+            Assert.Equal(UpIs.Woken, waking.Look(xCm, zCm, true, 0));
+        }
+    }
+
     [Fact]
     public void OnlyWhatWasLeftNowLiesWhereOneFell()
     {
@@ -289,6 +331,52 @@ public class GuiDistressTests
 
         // Nor does one who falls lose the old one by falling.
         Assert.Null(Now(With(MyPack), With(second) with { State = (byte)DistressState.Down }));
+    }
+
+    // The ledger has booked it and the server falls before it has said so: the next one says first that nothing is in reach.
+    [Fact]
+    public void WhoHasEmptiedItIsNotToldThatSomebodyDid()
+    {
+        Assert.All(Enumerable.Range(0, 9), turns => Assert.DoesNotContain(WordKind.BackpackGone, SaidWhenItIsEmptied(turns, false)));
+        Assert.Contains(WordKind.BackpackGone, SaidWhenItIsEmptied(null, true));
+    }
+
+    // The player stands at the own backpack and presses, or one who is far away has another empty it.
+    private static HashSet<WordKind> SaidWhenItIsEmptied(int? turnsToTheFall, bool other)
+    {
+        var world = new DistressWorld();
+        world.Join(1, DistressWorld.AtSilo, 300, []);
+        world.Join(2, DistressWorld.AtSilo with { XCm = DistressWorld.AtSilo.XCm - 100 });
+        world.ShootDown(1, 2);
+        world.RunUntil(() => world.IsAwake(1));
+        world.Run(30);
+        if (!other)
+        {
+            var left = world.Close(1);
+            world.Run(5);
+            world.Open(1, left with { Place = DistressWorld.AtSilo });
+        }
+
+        var client = new Follows(world, 1);
+        client.Run(100);
+        world.Way = () => 2;
+        client.Run(5);
+        var pack = Backpacks.IdOf(1, 1);
+        Assert.Equal((pack, !other), (client.Facts.OwnId, client.Facts.Near?.Backpack == pack));
+        if (!other)
+        {
+            client.Game.Asks(pack);
+        }
+
+        world.Empty(other ? 2 : 1, pack);
+        if (turnsToTheFall is { } turns)
+        {
+            client.Run(turns);
+            world.Fall(world.ServerOf(1));
+        }
+
+        client.Run(120);
+        return client.Said;
     }
 
     // What is news for eight seconds does not swallow the answer to a key that is pressed meanwhile.

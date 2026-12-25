@@ -134,7 +134,7 @@ known: Card BottomMiddle {9} hold [E] Lift aboard, 60 s, heard 90 m / [Wheel] sa
 Alt: Card BottomMiddle {20} hold [E] Lift aboard, 60 s, heard 90 m away / [Wheel] safe way // Lifts the ore tank. Mouse wheel: faster or quieter.
 == the casing, its tool not packed
 new: Card BottomMiddle {30} hold [E] Break the casing, 40 s, heard 450 m away / [Wheel] fast way, no cutting torch // This shell hides the ore. It can jam your cut. Mouse wheel: slower and quieter.
-known: Card BottomMiddle {12} hold [E] Break the casing, 40 s, heard 450 m / [Wheel] jam, no torch (more)
+known: Card BottomMiddle {12} hold [E] Break the casing, 40 s, heard 450 m / [Wheel] fast, can jam (more)
 Alt: Card BottomMiddle {30} hold [E] Break the casing, 40 s, heard 450 m away / [Wheel] fast way, no cutting torch // This shell hides the ore. It can jam your cut. Mouse wheel: slower and quieter.
 == the casing, its tool in the bag and empty hands
 new: Card BottomMiddle {28} [E] Take out the cutting torch, takes 3 s / [Wheel] fast way // The shell can jam your cut, and this tool frees it. Quiet work needs no tool: mouse wheel.
@@ -154,7 +154,7 @@ known: Card BottomMiddle {10} hold [E] Break the casing, 40 s, heard 450 m / [Wh
 Alt: Card BottomMiddle {22} hold [E] Break the casing, 40 s, heard 450 m away / [Wheel] fast way // This shell hides the ore. Mouse wheel: slower and quieter.
 == the lock, its tool not packed
 new: Card BottomMiddle {26} hold [E] Bypass the lock, 30 s, heard 60 m away / [Wheel] fast way, no breaching tool // Halfway, you start its alarm countdown. Mouse wheel: slower and quieter.
-known: Card BottomMiddle {12} hold [E] Bypass the lock, 30 s, heard 60 m / [Wheel] alarm, no tool (more)
+known: Card BottomMiddle {12} hold [E] Bypass the lock, 30 s, heard 60 m / [Wheel] fast, alarm halfway (more)
 Alt: Card BottomMiddle {26} hold [E] Bypass the lock, 30 s, heard 60 m away / [Wheel] fast way, no breaching tool // Halfway, you start its alarm countdown. Mouse wheel: slower and quieter.
 == the lock, its tool in the bag and empty hands
 new: Card BottomMiddle {28} [E] Take out the breaching tool, takes 3 s / [Wheel] fast way // Halfway, you start the lock's alarm countdown. This tool stops it. Quiet work needs no tool: mouse wheel.
@@ -174,7 +174,7 @@ known: Card BottomMiddle {10} hold [E] Bypass the lock, 30 s, heard 60 m / [Whee
 Alt: Card BottomMiddle {21} hold [E] Bypass the lock, 30 s, heard 60 m away / [Wheel] fast way // It guards the ore. Mouse wheel: slower and quieter.
 == the lock, its tool in a bag too full for a swap
 new: Card BottomMiddle {26} hold [E] Bypass the lock, 30 s, heard 60 m away / [Wheel] fast way, cannot swap tools // Halfway, you start its alarm countdown. Mouse wheel: slower and quieter.
-known: Card BottomMiddle {12} hold [E] Bypass the lock, 30 s, heard 60 m / [Wheel] alarm, cannot swap (more)
+known: Card BottomMiddle {12} hold [E] Bypass the lock, 30 s, heard 60 m / [Wheel] fast, alarm halfway (more)
 Alt: Card BottomMiddle {26} hold [E] Bypass the lock, 30 s, heard 60 m away / [Wheel] fast way, cannot swap tools // Halfway, you start its alarm countdown. Mouse wheel: slower and quieter.
 == the lock counts: tool in a bag too full for a swap
 new: Countdown BottomMiddle {17} Alarm in 8 s, heard 1000 m away, cannot swap tools (line 80) // Quiet work sets off no alarm.
@@ -1012,7 +1012,7 @@ new: Card BottomMiddle {23} hold [E] Set and test it, 40 s, heard 30 m away / [W
 new: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
 new: Steps Left {3} The springs, done (line 100)
 new: Steps Left {3} The test, you
-known: Card BottomMiddle {12} hold [E] Set and test it, 40 s, heard 30 m / [Wheel] alarm halfway (more)
+known: Card BottomMiddle {12} hold [E] Set and test it, 40 s, heard 30 m / [Wheel] safe, alarm (more)
 Alt: Card BottomMiddle {23} hold [E] Set and test it, 40 s, heard 30 m away / [Wheel] safe way // Halfway, its alarm countdown starts. Mouse wheel: faster or quieter.
 Alt: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
 Alt: Steps Left {3} The springs, done (line 100)

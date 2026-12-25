@@ -190,7 +190,7 @@ public partial class Match
                 GD.Print("match: pick up");
                 break;
             case GuiDo.Empty when GuiMatch.BackpackOf(sees) is { } backpack:
-                connection?.SendReliable(ThingPick.Take(backpack.Id));
+                AskFor(backpack.Id);
                 stoops.Asked((long)Time.GetTicksMsec());
                 GD.Print("match: empty the backpack");
                 break;
@@ -239,6 +239,13 @@ public partial class Match
         return true;
     }
 
+    // A crate, or what lies in a backpack.
+    private void AskFor(int id)
+    {
+        says.Asks(id);
+        connection?.SendReliable(ThingPick.Take(id));
+    }
+
     private void PickUpNearest()
     {
         // While the player is down the key is the distress signal's (Match.Distress.cs).
@@ -247,7 +254,7 @@ public partial class Match
             return;
         }
 
-        connection?.SendReliable(ThingPick.Take(ThingPick.NearestCrate(crates.Seen, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), PickUpReachCm, [.. carried.Select(c => c.Id)])));
+        AskFor(ThingPick.NearestCrate(crates.Seen, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), PickUpReachCm, [.. carried.Select(c => c.Id)]));
         stoops.Asked((long)Time.GetTicksMsec());
         GD.Print("match: pick up");
     }

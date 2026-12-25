@@ -12,17 +12,18 @@ namespace Gametest.Rules.Tests.Gui;
 /// <item><description><c>how | …</c>: what a key does or how something works. It may go.</description></item>
 /// <item><description><c>still "these words" | …</c>: it tells the state now, a way, a price, a cost or a danger, and the screen
 /// goes on telling it in these words to one who knows the sentence.</description></item>
-/// <item><description><c>gone "the reason" | …</c>: such a thing that goes all the same, and why.</description></item>
+/// <item><description><c>gone "the reason" | …</c>: such a thing that goes all the same, and why. It can stand after <c>still</c> too:
+/// <c>still "these words", gone "the reason" | …</c>, when a part of the sentence stays and another part goes.</description></item>
 /// </list>
 /// A sentence that nobody has judged makes the test red, and stands with a question mark in the file that it writes.
 /// </summary>
 public partial class CountedTests
 {
-    private static readonly Dictionary<string, (string Is, string Words)> Judged = Read();
+    private static readonly Dictionary<string, (string Is, string Words, string Gone)> Judged = Read();
 
-    private static Dictionary<string, (string Is, string Words)> Read() => ClientProject.RepoFile("tests", "Gametest.Rules.Tests", "Gui", "counted.txt")
+    private static Dictionary<string, (string Is, string Words, string Gone)> Read() => ClientProject.RepoFile("tests", "Gametest.Rules.Tests", "Gui", "counted.txt")
         .ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => Line().Match(l))
-        .ToDictionary(m => m.Groups["said"].Value, m => (m.Groups["is"].Value, m.Groups["words"].Value), StringComparer.Ordinal);
+        .ToDictionary(m => m.Groups["said"].Value, m => (m.Groups["is"].Value, m.Groups["words"].Value, m.Groups["gone"].Value), StringComparer.Ordinal);
 
     [Fact]
     public void EverySentenceThatIsCountedIsJudged()
@@ -32,12 +33,20 @@ public partial class CountedTests
         if (counted.Exists(c => !Judged.ContainsKey(c)) || written.Except(counted).Any())
         {
             var path = Path.Combine(AppContext.BaseDirectory, "counted-now.txt");
-            File.WriteAllLines(path, counted.Select(c => (Judged.TryGetValue(c, out var j) ? j.Words.Length > 0 ? $"{j.Is} \"{j.Words}\"" : j.Is : "?") + " | " + c));
+            File.WriteAllLines(path, counted.Select(c => (Judged.TryGetValue(c, out var j) ? j.Is + Quoted(" ", j.Words) + Quoted(", gone ", j.Gone) : "?") + " | " + c));
             Assert.Fail($"Not judged:\n{string.Join('\n', counted.Except(written))}\nNever said:\n{string.Join('\n', written.Except(counted))}\nAll of it is in {path}");
         }
 
-        Assert.All(Judged, j => Assert.True(j.Value is ("how", "") or ("still" or "gone", { Length: > 3 }), $"not judged: {j.Key}"));
+        Assert.All(Judged, j => Assert.True(j.Value is ("how", "", "") or ("still", { Length: > 3 }, _) or ("gone", { Length: > 3 }, ""), $"not judged: {j.Key}"));
     }
+
+    private static string Quoted(string before, string words) => words.Length > 0 ? $"{before}\"{words}\"" : string.Empty;
+
+    // A tool that is not there goes with the sentence that tells of it, or the known card has it still: somebody has said which.
+    [Fact]
+    public void ThatAToolIsNotThereIsJudgedWhereverItIsSaid() => Assert.All(
+        Judged.Where(j => j.Key.Contains("No breaching tool", StringComparison.Ordinal) || j.Key.Contains("No cutting torch", StringComparison.Ordinal)),
+        j => Assert.True(j.Value.Is == "gone" || j.Value.Gone.Length > 0, $"nobody has said why it goes that a tool is missing: {j.Key}"));
 
     // The explanations stand in GuiWords, and each is said in one of the states here: else nobody would have been asked of it.
     [Fact]
@@ -78,6 +87,6 @@ public partial class CountedTests
 
     private static IReadOnlyList<GuiItem> New(GuiState state) => GuiNow.Of(state, Learned.Nothing, false);
 
-    [GeneratedRegex("^(?<is>how|still|gone|\\?)( \"(?<words>[^\"]+)\")? \\| (?<said>.+)$")]
+    [GeneratedRegex("^(?<is>how|still|gone|\\?)( \"(?<words>[^\"]+)\")?(, gone \"(?<gone>[^\"]+)\")? \\| (?<said>.+)$")]
     private static partial Regex Line();
 }

@@ -15,12 +15,12 @@ how | Creep with [Ctrl], and put a hill between you.
 how | Get away, and put a hill between you.
 still "alarm" | Halfway, its alarm countdown starts. Mouse wheel: faster or quieter.
 still "alarm" | Halfway, its alarm countdown starts. Mouse wheel: slower and quieter.
-still "alarm" | Halfway, its alarm countdown starts. No breaching tool packed. Mouse wheel: slower and quieter.
+still "alarm", gone "the price comes first where there is no room for both: breaks it, weaker" | Halfway, its alarm countdown starts. No breaching tool packed. Mouse wheel: slower and quieter.
 still "alarm" | Halfway, the lock's alarm countdown starts. This tool stops it. Quiet work needs no tool: mouse wheel.
 still "alarm" | Halfway, you start its alarm countdown. Broken locks need repair. Mouse wheel: slower and quieter.
 still "alarm" | Halfway, you start its alarm countdown. Mouse wheel: faster or quieter.
 still "alarm" | Halfway, you start its alarm countdown. Mouse wheel: slower and quieter.
-still "alarm" | Halfway, you start its alarm countdown. No breaching tool packed. Mouse wheel: slower and quieter.
+still "alarm", gone "the price comes first where there is no room for both: breaks it, weaker" | Halfway, you start its alarm countdown. No breaching tool packed. Mouse wheel: slower and quieter.
 still "alarm" | Halfway, you start the lock's alarm countdown. This tool stops it. Quiet work needs no tool: mouse wheel.
 how | Hand in a full cell: its charge is on your account, and weighs nothing.
 how | Hold [Ctrl] to creep. Heavy steps are heard farther.
@@ -106,8 +106,8 @@ how | Quiet work sets off no alarm.
 how | She buys ore for cells. Come back when you carry some.
 how | She pays in cells.
 still "starts over" | Someone else has begun it. If you take over, it starts over.
-still "starts over" | Someone else has begun it. If you take over, it starts over. No breaching tool.
-still "starts over" | Someone else has begun it. If you take over, it starts over. No cutting torch.
+still "starts over", gone "that it starts over comes first, and Alt and the bag have the tool" | Someone else has begun it. If you take over, it starts over. No breaching tool.
+still "starts over", gone "that it starts over comes first, and Alt and the bag have the tool" | Someone else has begun it. If you take over, it starts over. No cutting torch.
 still "stay: another takes over" | Stay: another takes over, most often within # s. You keep what you carry.
 how | The better their aim, the more a hit hurts. Get more than # m away.
 how | The dots are what you can do: hold [Alt]

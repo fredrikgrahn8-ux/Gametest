@@ -108,9 +108,8 @@ public class GuiNowTests
             // The anchor points have no use yet, so nothing is said of them.
             Assert.DoesNotContain("anchor", card.Aside, StringComparison.Ordinal);
 
-            // The longest title leaves no room for the way beside its price, and none does beside what can happen and the tool that is not there.
-            var danger = Disturbances.ForSilo(step, way)?.Kind;
-            Assert.Equal(danger switch { DisturbanceKind.CasingBinds => "jam, no torch", DisturbanceKind.LockCountdown => "alarm, no tool", _ => ore > 0 ? card.Aside : WorkWays.Name(way) }, card.Aside);
+            // The longest title leaves no room for the way beside its price.
+            Assert.True(ore > 0 || card.Aside.StartsWith(WorkWays.Name(way), StringComparison.Ordinal));
         }
     }
 
@@ -193,19 +192,38 @@ public class GuiNowTests
             Assert.Equal(WorkWays.Name(way) + ", can jam", Aside(0, way, Torch));
             Assert.Equal(WorkWays.Name(way) + ", alarm halfway", Aside(1, way, Tool with { Place = GearPlace.Tool }));
             Assert.Equal(WorkWays.Name(way) + ", alarm halfway", Aside(1, way, Tool));
-            Assert.Equal("alarm, no tool", Aside(1, way));
+
+            // Without the tool the way is still told from the other, and the tool that is not there stands under Alt.
+            Assert.Equal(WorkWays.Name(way) + ", can jam", Aside(0, way));
+            Assert.Equal(WorkWays.Name(way) + ", alarm halfway", Aside(1, way));
         }
 
         Assert.Equal("quiet", Aside(1, WorkWay.Quiet));
 
         // The repair's last step has the longest name of those that something can happen in.
-        Assert.Equal("alarm halfway", OnceKnown(new GuiState { Silo = new SiloHere(2, WorkWay.Safe, 0) { Job = JobKind.Repair } })[0].Aside);
+        Assert.Equal("safe, alarm", OnceKnown(new GuiState { Silo = new SiloHere(2, WorkWay.Safe, 0) { Job = JobKind.Repair } })[0].Aside);
         Assert.Equal("alarm, weaker", OnceKnown(new GuiState { Silo = new SiloHere(2, WorkWay.Fast, 0) { Job = JobKind.Repair } })[0].Aside);
 
         // Settled, it is not told of.
         foreach (var phase in new[] { DisturbancePhase.Answered, DisturbancePhase.WentOff })
         {
             Assert.Equal("fast", OnceKnown(ToolInHand with { Silo = AtTheLock with { Phase = phase } })[0].Aside);
+        }
+    }
+
+    // Turning the wheel changes the words beside it, whatever is in the hands, in the bag and in the ground.
+    [Fact]
+    public void TheWaysAreToldApartByOneWhoKnows()
+    {
+        bool[] either = [false, true];
+        JobKind[] jobs = [JobKind.Breaching, JobKind.Repair];
+        Carried[][] all = [[], [Tool], [Torch], [Tool with { Place = GearPlace.Tool }], [Torch with { Place = GearPlace.Tool }]];
+        foreach (var (job, step, carried, worn) in from j in jobs from s in Enumerable.Range(0, 3) from c in all from w in either select (j, s, c, w))
+        {
+            var silo = new SiloHere(step, WorkWay.Safe, job == JobKind.Repair ? 0 : Silo.Ore) { Job = job };
+            var asides = WorkWays.Shown.Select(w => OnceKnown(new GuiState { Silo = silo with { Way = w, BreaksLock = worn && w == WorkWay.Fast && job == JobKind.Breaching && step == 1 }, Carried = carried })[0]).ToList();
+            Assert.Equal(asides.Count, asides.Select(c => c.Aside).Distinct().Count());
+            Assert.All(asides, c => Assert.InRange(c.Words, 1, GuiNow.CardWordsKnownAtMost));
         }
     }
 

@@ -21,6 +21,9 @@ public sealed class Waking
     /// <summary>For how long the place is waited for, in milliseconds.</summary>
     public const long PlaceWithinMs = 2_000;
 
+    /// <summary>So near the place where one wakes it has woken, in centimetres: the players' places lie within five metres, and the town's edge is far off.</summary>
+    public const int NearCm = 1_000;
+
     private bool isUp;
     private long? standsSinceMs;
 
@@ -43,7 +46,7 @@ public sealed class Waking
             return null;
         }
 
-        if (Outpost.ZoneAt(xCm, zCm) == Zone.Town)
+        if (IsWhereOneWakes(xCm, zCm))
         {
             isUp = false;
             return UpIs.Woken;
@@ -63,5 +66,13 @@ public sealed class Waking
 
         isUp = false;
         return UpIs.AsBefore;
+    }
+
+    // Not anywhere in the town: one who fell just outside it can run in before the place is known.
+    private static bool IsWhereOneWakes(int xCm, int zCm)
+    {
+        var (wakesXCm, wakesZCm) = DistressSignal.WakesAt(1);
+        var (dx, dz) = ((long)xCm - wakesXCm, (long)zCm - wakesZCm);
+        return (dx * dx) + (dz * dz) <= (long)NearCm * NearCm;
     }
 }
