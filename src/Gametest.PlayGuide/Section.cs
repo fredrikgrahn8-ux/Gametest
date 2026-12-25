@@ -46,13 +46,14 @@ public static class Section
     /// <summary>The reply before anything is answered.</summary>
     /// <param name="test">The play test.</param>
     /// <param name="machine">The machine it is played on.</param>
-    /// <returns>A line for the day and the machine, one for each sentence, and one for the figures where they are asked.</returns>
+    /// <returns>A line for the day and the machine, one for each sentence, and one each for the figures and the thing more where they are asked.</returns>
     public static string ReplyForm(PlayTest test, string machine)
     {
         ArgumentNullException.ThrowIfNull(test);
         var lines = Enumerable.Range(1, test.Sentences.Count).Select(n => $"{n}. holds / does not hold / not played: …");
         var feel = test.Feel is { } f ? $"\nThe figures feel: … ({f})" : string.Empty;
-        return $"Played <date> on {machine}, {test.Who}.\n{string.Join('\n', lines)}{feel}";
+        var also = test.Also is { } a ? $"\n{a.En}: …" : string.Empty;
+        return $"Played <date> on {machine}, {test.Who}.\n{string.Join('\n', lines)}{feel}{also}";
     }
 
     /// <summary>Holds a pull request's text against the section.</summary>

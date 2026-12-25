@@ -52,7 +52,7 @@
   ],
   "before": {
     "minutes": 5,
-    "note": "Det första fönstret heter @Vänster och det andra @Höger. [F1] byter vilket du styr, och bara det du styr tar emot tangenter. Gå med [W] [A] [S] [D] och vrid med musen. Du joggar från början; [X] byter mellan att jogga och gå, [Shift] springer och [Ctrl] kryper. [E] gör det som står på kortet vid din person: tryck kort, eller håll när det står {hold}. Med två fönster på samma dator hör du bara dina egna ljud: stegen och skotten från den andra hörs inte, och det är inget fel. Går spelet för långsamt: tryck [F4] tills det överst står {look 3 of 3}, som är lättast för datorn. Är bilden långsam i 15 sekunder byter spelet också själv, en gång, till ett enklare land och säger det överst. *Stäng alltid* med [Esc] och krysset, aldrig med Ctrl+C.",
+    "note": "Det första fönstret heter @Vänster och det andra @Höger. [F1] byter vilket du styr, och bara det du styr tar emot tangenter. Gå med [W] [A] [S] [D] och vrid med musen. Du joggar från början; [X] byter mellan att jogga och gå, [Shift] springer och [Ctrl] kryper. [E] gör det som står på kortet vid din person: tryck kort, eller håll när det står {hold}. Med två fönster på samma dator hör du bara dina egna ljud: stegen och skotten från den andra hörs inte, och det är inget fel. Landet kan ritas på tre sätt: {look 1 of 3} är finast och {look 3 of 3} är lättast för datorn. Är bilden långsam i 15 sekunder kan spelet självt byta till ett enklare, en gång. Då står det {The land is drawn plainer now} överst, och vad du gör då står i den första starten. *Stäng alltid* med [Esc] och krysset, aldrig med Ctrl+C.",
     "steps": [
       {
         "in": "page",
@@ -70,6 +70,10 @@
         "run": "$env:GAMETEST_SERVER"
       }
     ]
+  },
+  "also": {
+    "sv": "Kom orden {The land is drawn plainer now}, och vilket land spelade du kvällen i? Skriv till exempel: ja, look 2. Kom de inte och du aldrig tryckte [F4]: skriv nej.",
+    "en": "Whether \"The land is drawn plainer now\" came, and the look the evening was played in"
   },
   "draft": true,
   "ifStuck": "Dör spelet, eller står det {The server is silent} i mer än en halv minut: skriv upp vad klockan är, stäng det som är kvar som i startens sista steg, och kör samma start från början. Det du redan har svarat står kvar. Händer det två gånger på samma ställe: välj *Håller inte*, skriv vad du såg och när, och ta nästa start.",
@@ -156,7 +160,7 @@
         {
           "in": "first",
           "do": "titta dig omkring med musen, och gå sedan fram till tavlan rakt framför dig.",
-          "until": "Gå tills det står {Take the order} vid din person.",
+          "until": "Gå tills det står {Take the order} vid din person. Kommer orden {The land is drawn plainer now} överst någon gång: kom ihåg det. De står i tio sekunder, och jag frågar strax.",
           "click": true
         },
         {
@@ -168,12 +172,25 @@
           ]
         },
         {
+          "in": "first",
+          "do": "dra ut kameran med mushjulet. Vänd dig sedan om och gå några steg bort från tavlan. Så länge du står vid den täcker kortet nästa rad.",
+          "until": "Nere till vänster ska det stå {Pack at your locker}, åt vilket håll det är och hur långt.",
+          "shows": [
+            1
+          ]
+        },
+        {
           "ask": 1
         },
         {
           "in": "first",
-          "do": "dra ut kameran med mushjulet. Vänd dig sedan om och gå till skåpen. De sitter på långsidan av det långa huset på andra sidan gården.",
-          "until": "Nere till vänster står {Pack at your locker}, åt vilket håll det är och hur långt. Gå tills det står {Open your locker}. Lägg märke till om kameran hoppar när du är nära husen: jag frågar i slutet."
+          "do": "har orden {The land is drawn plainer now} kommit? Då har spelet självt bytt till ett enklare land, för att bilden var långsam. Tryck [F4] *en gång*, så får du tillbaka det land du hade. Har orden inte kommit: tryck inte, utan gå vidare.",
+          "until": "Efter trycket ska det stå {look 2 of 3} överst i fem sekunder, eller {look 1 of 3}. @Höger byter strax efter, av sig självt. Står det {look 3 of 3}: tryck [F4] tills det står {look 2 of 3}. Kommer orden senare i kvällen, gör samma sak då. Blir det för långsamt att spela: tryck [F4] tills det står {look 3 of 3}, och behåll det. Kom ihåg om orden kom och vilken siffra du spelade med: jag frågar i slutet."
+        },
+        {
+          "in": "first",
+          "do": "gå till skåpen. De sitter på långsidan av det långa huset på andra sidan gården.",
+          "until": "Gå tills det står {Open your locker}. Lägg märke till om kameran hoppar när du är nära husen: jag frågar i slutet."
         },
         {
           "in": "first",
@@ -345,7 +362,7 @@
         },
         {
           "in": "first",
-          "do": "tryck [T] och vänd dig om. Gå rakt mot staden, i vanlig fart. Raden {Deliver your ore at the board} visar vägen.",
+          "do": "tryck [T] och vänd dig om. Gå rakt mot staden, i vanlig fart. Raden {Deliver your ore at the board} visar vägen, nere till vänster när du har gått några steg.",
           "until": "Inom en halv minut går du förbi en boj som lyssnar. Läs överst i båda fönstren.",
           "shows": [
             6
@@ -417,7 +434,7 @@
         },
         {
           "in": "second",
-          "do": "gå till köparens disk. Raden {Sell your ore at the counter} visar vägen.",
+          "do": "gå några steg bort från tavlan. Då kommer raden {Sell your ore at the counter} nere till vänster. Följ den till köparens disk.",
           "until": "Gå tills det står {Sell 100 ore}."
         },
         {
@@ -553,7 +570,7 @@
         },
         {
           "in": "page",
-          "do": "skriv fem korta svar i rutan {Hur känns tiderna och siffrorna?} längst ner. Skriv 1 till 5 för varje, där 5 är bäst, eller några ord. *a*: var vägen hem förbi bojarna spännande? *b*: kändes det rätt att X byter mellan att gå och jogga? Förut var X tänkt för nej och tillbaka. *c*: var kameran lugn nära husen, när du hade dragit ut den? *d*: var krypandet tydligt långsammare än gåendet? *e*: var det lätt att se vem som är vem av de två?",
+          "do": "skriv fem korta svar i rutan {Hur känns tiderna och siffrorna?} längst ner. Skriv 1 till 5 för varje, där 5 är bäst, eller några ord. *a*: var vägen hem förbi bojarna spännande? *b*: kändes det rätt att X byter mellan att gå och jogga? Förut var X tänkt för nej och tillbaka. *c*: var kameran lugn nära husen, när du hade dragit ut den? *d*: var krypandet tydligt långsammare än gåendet? *e*: var det lätt att se vem som är vem av de två? Fyll sedan i rutan under den, om landet.",
           "until": "Skriv till exempel: a 4, b 2, c 3, d 1, e 5."
         }
       ]
@@ -570,8 +587,8 @@
         "en": "me at the board in the first window"
       },
       "when": {
-        "sv": "jag trycker [E]",
-        "en": "I press [E]"
+        "sv": "jag trycker [E] och går några steg från tavlan",
+        "en": "I press [E] and go a few steps from the board"
       },
       "then": {
         "sv": "det står {The order is yours}, och vad jag ska göra härnäst: {Pack at your locker}",

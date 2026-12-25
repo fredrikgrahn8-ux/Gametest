@@ -31,7 +31,7 @@ Feature: The first expedition
 
   Scenario: I take the order
     Given the preset evening and me at the board
-    When I press E
+    When I press E and go a few steps from the board
     Then it says "The order is yours", and what comes next: "Pack at your locker"
 
   Scenario: Only two things go with me

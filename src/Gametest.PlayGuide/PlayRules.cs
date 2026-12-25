@@ -296,7 +296,7 @@ public static partial class PlayRules
         var rows = test.Starts.SelectMany(s => s.Overview ?? []);
         IEnumerable<string?> all =
         [
-            test.Intro, test.Unlocks, test.English, test.IfStuck, test.Before?.Note, test.Played?.Says,
+            test.Intro, test.Unlocks, test.English, test.IfStuck, test.Before?.Note, test.Played?.Says, test.Also?.Sv,
             .. test.AllSteps.SelectMany(s => new[] { s.Do, s.Until, s.LooksWrong, s.Ready?.At, s.Ready?.As, s.Ready?.Missed }),
             .. rows.SelectMany(r => new[] { r.What, r.You, r.First, r.Second }),
             .. (test.Untried ?? []).SelectMany(u => new[] { u.What.Sv, u.What.En }),

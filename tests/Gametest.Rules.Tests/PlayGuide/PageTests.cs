@@ -42,6 +42,21 @@ public class PageTests
     }
 
     [Fact]
+    public void OneThingMoreHasItsOwnLineLast()
+    {
+        var test = PlaySample.With(t => t["also"] = new JsonObject { ["sv"] = "Kom orden {slow}?", ["en"] = "The word slow came" });
+        using var browser = new StandInBrowser(Page.Html(test));
+
+        browser.Answer(1, 'y');
+        Assert.EndsWith("(10 s to answer)\nThe word slow came: …", browser.Reply, StringComparison.Ordinal);
+        browser.Write("also", "ja, look 2");
+
+        Assert.EndsWith("(10 s to answer)\nThe word slow came: ja, look 2", browser.Reply, StringComparison.Ordinal);
+        Assert.EndsWith("(10 s to answer)\nThe word slow came: …", Section.ReplyForm(test, "x"), StringComparison.Ordinal);
+        Assert.Contains("a loose {", Assert.Single(PlayRules.Check(PlaySample.With(t => t["also"] = new JsonObject { ["sv"] = "Kom {slow?", ["en"] = "x" }), PlaySample.Files)), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheReplyIsCopiedAsItStands()
     {
         using var browser = new StandInBrowser(Page.Html(PlaySample.With()));

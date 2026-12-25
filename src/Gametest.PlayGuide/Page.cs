@@ -171,8 +171,9 @@ public static class Page
         var feel = test.Feel is { } f
             ? "<label for=\"feel\">Hur känns tiderna och siffrorna? Frivilligt.</label><input type=\"text\" id=\"feel\" />"
             : string.Empty;
-        var data = $"data-machine=\"{Markup.Escape(test.Machine)}\" data-who=\"{Markup.Escape(test.Who)}\" data-feel=\"{Markup.Escape(test.Feel ?? string.Empty)}\"";
-        return $"<section id=\"answer\"><h2>Svaret till #{test.Pull}</h2><div class=\"st\"><h3>Ett svar, i en kommentar</h3>{feel}"
+        var also = test.Also is { } a ? $"<label for=\"also\">{Markup.Html(a.Sv)}</label><input type=\"text\" id=\"also\" />" : string.Empty;
+        var data = $"data-machine=\"{Markup.Escape(test.Machine)}\" data-who=\"{Markup.Escape(test.Who)}\" data-feel=\"{Markup.Escape(test.Feel ?? string.Empty)}\" data-also=\"{Markup.Escape(test.Also?.En ?? string.Empty)}\"";
+        return $"<section id=\"answer\"><h2>Svaret till #{test.Pull}</h2><div class=\"st\"><h3>Ett svar, i en kommentar</h3>{feel}{also}"
             + $"<p id=\"left\">Allt du har svarat ovan hamnar här.</p><label for=\"reply\">Svaret, färdigt att klistra in</label>"
             + $"<textarea id=\"reply\" readonly=\"readonly\" {data}>{Markup.Escape(Section.ReplyForm(test, test.Machine))}</textarea>"
             + $"<button type=\"button\" data-from=\"reply\">Kopiera svaret</button><p>Klistra in det som en kommentar i <a href=\"{Repository}pull/{test.Pull}\">#{test.Pull}</a>.</p></div>"
