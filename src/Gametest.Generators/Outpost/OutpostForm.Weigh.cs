@@ -17,6 +17,10 @@ public sealed partial class OutpostForm
     private const float InfillAt = 0.12f;
     private const float InfillThick = 0.5f;
 
+    // Whoever sells stands so far from the house's west end, and the lamp over the counter leans in to that one so far, a turn being tau.
+    private const float SellerAt = 8.05f;
+    private const float SellersLampLeans = 0.6f;
+
     // Which of the hull plate's colours the lander has.
     private const float LanderPaint = 0.2f;
 
@@ -66,6 +70,7 @@ public sealed partial class OutpostForm
         StandOut(s, false, V(0.8f, 0f, -0.42f), 6);
         StandOut(s, false, V(1.42f, 0f, -0.4f), -3);
         StandOut(s, false, V(1.08f, 0.31f, -0.41f), 12);
+        SellersLamp(s);
     });
 
     /// <summary>The lander's skin: tiles as far up as it was hottest, plate over that, and nothing where the bay is.</summary>
@@ -523,6 +528,26 @@ public sealed partial class OutpostForm
         Stand(s, false, V(11.0f, 0.02f, 6.2f), 80);
         Cask(s, V(13.9f, 0.02f, 3.4f));
         Cask(s, V(13.9f, 0.02f, 2.5f));
+    }
+
+    /// <summary>
+    /// The lamp in the counter's hole, between the two who trade: it hangs under the upper edge and leans in toward whoever sells, so that it falls on hands, plate and face. The room's own lamp hangs behind that one's back, and the one under the
+    /// door is too high up and too far out to come in to a face. It reaches no farther than it has to: each part of the picture that a lamp may reach costs, and here it hangs close before one's eyes.
+    /// </summary>
+    private void SellersLamp(OutpostShell s)
+    {
+        const float over = CounterUp + CounterHigh;
+        var at = V(SellerAt, over - 0.3f, InfillAt + 0.33f);
+        foreach (var side in new[] { -0.36f, 0.36f })
+        {
+            s.Rod(at + V(side, 0.32f, 0), at + V(side, 0, 0), 0.011f, OutpostStuff.Steel, 6, true);
+        }
+
+        OutpostFace face = default;
+        OutpostKit.In(s, Matrix4x4.CreateRotationX(-SellersLampLeans) * Matrix4x4.CreateTranslation(at) * s.Frame, () => face = OutpostKit.Bar(s, Vector3.Zero, 21, 0.95f));
+        var (sin, cos) = MathF.SinCos(SellersLampLeans);
+        Light(21, OutpostLampSort.Hanging, face, Vector3.TransformNormal(V(0, -cos, sin), s.Frame), 1.9f, 0.36f, true, 30);
+        OutpostKit.Feed(s, [at + V(0.3f, 0.03f, 0), at + V(0.42f, 0.27f, 0.08f), at + V(0.42f, 0.27f, 0.24f), at + V(0.42f, 0.7f, 0.26f)], 0.012f);
     }
 
     /// <summary>The buyer's desk behind the counter: a plate on two cases and a display.</summary>

@@ -83,6 +83,9 @@ internal sealed class LandOutpost : IDisposable
         return sight.Free(new(one.X, one.Y, one.Z), new(other.X, other.Y, other.Z));
     }
 
+    /// <summary>Whether a drawn place is inside one of its houses or things.</summary>
+    public bool IsIn(Vector3 at) => sight is not null && quality is not null && sight.IsIn(new(at.X - middle.X, at.Y - middle.Y, at.Z - middle.Z));
+
     /// <summary>Keeps rain from falling under its roofs.</summary>
     public void Shelter(LandAir air)
     {
@@ -139,6 +142,9 @@ internal sealed class LandOutpost : IDisposable
         var from = seller.GlobalPosition;
         seller.Show(eyes.Where(e => e.DistanceTo(from) < CustomerMetres).OrderBy(e => e.DistanceTo(from)).Select(e => (Vector3?)e).FirstOrDefault(), delta);
     }
+
+    /// <summary>The own player's ore was sold at the counter: whoever stands behind it, if anybody does yet, looks down at it.</summary>
+    public void Weigh() => seller?.Weigh();
 
     /// <summary>One frame more: another world may have none.</summary>
     public void Follow()

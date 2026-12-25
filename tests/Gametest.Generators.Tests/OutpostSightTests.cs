@@ -1,4 +1,5 @@
 using System.Numerics;
+using Gametest.Logic.Outposts;
 using Xunit;
 
 namespace Gametest.Generators.Tests;
@@ -23,7 +24,34 @@ public class OutpostSightTests
     public void WhoStandsCloseToAWallDoesNotSeeThroughIt() => Assert.InRange(OutpostSight.Of([Plate(-5, 5, 0.1f, 0, 3)]).Free(new Vector3(0, 1.5f, 0), new Vector3(0, 2, 5)), 0, 0.05f);
 
     [Fact]
-    public void OneSeesPastAPost() => Assert.Equal(1f, OutpostSight.Of([Plate(-0.12f, 0.12f, 3, 0, 3)]).Free(new Vector3(0, 1.5f, 0), new Vector3(0, 1.5f, 6)), 3);
+    public void WhatIsThinIsInTheWayToo() => Assert.Equal(0.5f, OutpostSight.Of([Plate(-0.12f, 0.12f, 3, 0, 3)]).Free(new Vector3(0, 1.5f, 0), new Vector3(0, 1.5f, 6)), 3);
+
+    [Fact]
+    public void AHouseIsSolidAllThroughAndSoIsALowWall()
+    {
+        var floor = (float)OutpostSlope.Height(-15, -20);
+
+        Assert.True(Town.IsIn(new Vector3(-22, floor + 1.5f, -20)));
+        Assert.False(Town.IsIn(new Vector3(-15, floor + 1.5f, -20)));
+        Assert.True(Town.IsIn(new Vector3(-32.5f, (float)OutpostSlope.Height(-32.5, 0) + 0.7f, 0)));
+        Assert.False(Town.IsIn(new Vector3(-32.5f, (float)OutpostSlope.Height(-32.5, 0) + 1.8f, 0)));
+    }
+
+    [Fact]
+    public void WhatStopsABodyIsInTheWayFromAboveToo()
+    {
+        foreach (var solid in OutpostPlan.Solids.Where(s => s.Of != "mast" && (s.Of == "wall" || Math.Max(s.On.WideCm, s.On.DeepCm) > 60)))
+        {
+            foreach (var (east, north) in new[] { (0.1, 0.2), (0.5, 0.52), (0.9, 0.7) })
+            {
+                var (x, z) = ((solid.On.WestCm + (east * solid.On.WideCm)) / 100, (solid.On.SouthCm + (north * solid.On.DeepCm)) / 100);
+                var top = new Vector3((float)x, (float)OutpostSlope.Height(x, z) + (solid.HighCm / 100f), (float)z);
+
+                // Not a hand's breadth into it.
+                Assert.True(Town.Free(top + Vector3.UnitY, top - (0.05f * Vector3.UnitY)) < 1, $"{solid.Of} at {x:0.00},{z:0.00}");
+            }
+        }
+    }
 
     [Fact]
     public void AtTheEdgeOfAWallTheWallIsStillInTheWay() => Assert.Equal(0.5f, OutpostSight.Of([Plate(-5, 0.1f, 3, 0, 3)]).Free(new Vector3(0, 1.5f, 0), new Vector3(0, 1.5f, 6)), 3);

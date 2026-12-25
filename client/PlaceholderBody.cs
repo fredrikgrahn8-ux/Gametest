@@ -51,6 +51,9 @@ public partial class PlaceholderBody : Node3D
 
     private static readonly string[] Sides = ["Left", "Right"];
 
+    // Held for as long as the program runs: a scene that is let go of and loaded again for the next person, before the collector has done with it, leaves the engine an empty handle (godotengine/godot 112067). For the main thread only.
+    private static readonly Dictionary<string, PackedScene> scenes = [];
+
     private static StandardMaterial3D? flatMaterial;
 
     // The modifiers that put the feet on the ground, on or off together.
@@ -150,7 +153,12 @@ public partial class PlaceholderBody : Node3D
 
     public override void _Ready()
     {
-        var body = GD.Load<PackedScene>(Who.Body).Instantiate<Node3D>();
+        if (!scenes.TryGetValue(Who.Body, out var scene) || !IsInstanceValid(scene))
+        {
+            scenes[Who.Body] = scene = GD.Load<PackedScene>(Who.Body);
+        }
+
+        var body = scene.Instantiate<Node3D>();
         // The model faces +z; the player's forward (and its nose) is -z.
         body.Rotation = new Vector3(0, Mathf.Pi, 0);
         AddChild(body);
