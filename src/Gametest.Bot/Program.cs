@@ -115,11 +115,25 @@ for (var i = 0; i < count; i++)
 }
 
 var end = DateTimeOffset.UtcNow;
+var came = new List<(BotTally Tally, Connection Connection)>();
+var welcomedWithin = TimeSpan.FromSeconds(5);
 try
 {
-    foreach (var (_, connection) in bots)
+    foreach (var group in BotWalk.Coming(count, options.Cheaters, options.Walk))
     {
-        connection.Connect();
+        // Everyone who has come so far is in before the next connect: the world gives its places in that order.
+        var waiting = Stopwatch.StartNew();
+        while (waiting.Elapsed < welcomedWithin && came.Any(b => b.Tally.Player == 0 && !b.Tally.Left))
+        {
+            came.ForEach(b => b.Connection.Poll());
+            await Task.Delay(pollEvery, stop.Token);
+        }
+
+        foreach (var index in group)
+        {
+            bots[index].Connection.Connect();
+            came.Add(bots[index]);
+        }
     }
 
     var clock = Stopwatch.StartNew();

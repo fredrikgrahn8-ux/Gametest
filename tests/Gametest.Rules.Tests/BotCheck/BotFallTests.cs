@@ -66,6 +66,32 @@ public class BotFallTests
         }
     }
 
+    // The places go to whoever joins first, and those who come at the same time join in any order.
+    [Fact]
+    public void WhoeverJoinsFirstTheOneThatCheatsIsInNeitherPair()
+    {
+        const int count = 16;
+        const int cheats = count - 1;
+        var preset = OutpostPresetTests.Load("bots-distress");
+        Assert.Equal(count, preset.Places.Count);
+
+        for (var first = 0; first < count; first++)
+        {
+            var joined = BotWalk.Coming(count, 1, Walk.Town).SelectMany(group => group.OrderBy(i => (i - first + count) % count)).ToList();
+
+            Assert.Equal(Enumerable.Range(0, count), joined.Order());
+            Assert.False(new BotFall(preset.PlaceFor(joined.IndexOf(cheats))).Stands, $"it cheats in a pair when bot {first} is first");
+        }
+    }
+
+    [Theory]
+    [InlineData(Walk.Border, 1)]
+    [InlineData(Walk.Corner, 1)]
+    [InlineData(Walk.Crowd, 0)]
+    [InlineData(Walk.Town, 0)]
+    public void InTheOtherWalksAndWhereNobodyCheatsAllComeAtOnce(Walk walk, int cheaters) =>
+        Assert.Equal(Enumerable.Range(0, 30), Assert.Single(BotWalk.Coming(30, cheaters, walk)));
+
     // Who wakes in the outpost is no bot that the server puts back for its steps, and it stays there.
     [Fact]
     public void AWakingIsNoPutBackForAStep()
