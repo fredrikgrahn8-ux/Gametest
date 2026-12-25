@@ -133,7 +133,8 @@ rm -f "$out"/*.png
 echo "building the client"
 limited 300 "the build of the client" dotnet build "$root/client/Gametest.Client.csproj" >"$work/build.log" 2>&1 \
     || { cat "$work/build.log" >&2; echo "the client did not build" >&2; exit 1; }
-limited 300 "the import of the client" "$godot" --headless --path "$root/client" --import >"$work/import.log" 2>&1 \
+# An import that hangs is given up. A slow runner needs over 300 seconds for one that does not: the graphics card's form (BC7) of all pictures is made in it.
+limited 900 "the import of the client" "$godot" --headless --path "$root/client" --import >"$work/import.log" 2>&1 \
     || { cat "$work/import.log" >&2; echo "the import of the client failed" >&2; exit 1; }
 
 echo "starting the cluster, preset $preset, gateway at $address"
