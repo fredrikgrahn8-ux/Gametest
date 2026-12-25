@@ -52,7 +52,7 @@
   ],
   "before": {
     "minutes": 5,
-    "note": "Det första fönstret heter @Vänster och det andra @Höger. [F1] byter vilket du styr, och bara det du styr tar emot tangenter. Gå med [W] [A] [S] [D] och vrid med musen. Du joggar från början; [X] byter mellan att jogga och gå, [Shift] springer och [Ctrl] kryper. [E] gör det som står på kortet vid din person: tryck kort, eller håll när det står {hold}. Med två fönster på samma dator hör du bara dina egna ljud: stegen och skotten från den andra hörs inte, och det är inget fel. Landet kan ritas på tre sätt: {look 1 of 3} är finast och {look 3 of 3} är lättast för datorn. Är bilden långsam i 15 sekunder kan spelet självt byta till ett enklare, en gång. Då står det {The land is drawn plainer now} överst, och vad du gör då står i den första starten. *Stäng alltid* med [Esc] och krysset, aldrig med Ctrl+C.",
+    "note": "Det första fönstret heter @Vänster och det andra @Höger. [F1] byter vilket du styr, och bara det du styr tar emot tangenter. Gå med [W] [A] [S] [D] och vrid med musen. Du joggar från början; [X] byter mellan att jogga och gå, [Shift] springer och [Ctrl] kryper. [E] gör det som står på kortet vid din person: tryck kort, eller håll när det står {hold}. Med två fönster på samma dator hör du bara dina egna ljud: stegen och skotten från den andra hörs inte, och det är inget fel. Fönstret du inte styr ritar med flit bara tio bilder i sekunden, så det ser lite hackigt ut. Det blir mjukt så fort du styr det. *Stäng alltid* med [Esc] och krysset, aldrig med Ctrl+C.",
     "steps": [
       {
         "in": "page",
@@ -72,11 +72,11 @@
     ]
   },
   "also": {
-    "sv": "Kom orden {The land is drawn plainer now}, och vilket land spelade du kvällen i? Skriv till exempel: ja, look 2. Kom de inte och du aldrig tryckte [F4]: skriv nej.",
-    "en": "Whether \"The land is drawn plainer now\" came, and the look the evening was played in"
+    "sv": "Vilket land spelade du i, var bilden mjuk nog i fönstret du styrde, och behövde du raden med GAMETEST_DRAW_BOTH? Skriv till exempel: look 3, mjuk, nej. Tryckte du aldrig [F4]: skriv orört i stället för siffran.",
+    "en": "The look played in, whether the steered window was smooth enough, and whether GAMETEST_DRAW_BOTH was needed"
   },
   "draft": true,
-  "ifStuck": "Dör spelet, eller står det {The server is silent} i mer än en halv minut: skriv upp vad klockan är, stäng det som är kvar som i startens sista steg, och kör samma start från början. Det du redan har svarat står kvar. Händer det två gånger på samma ställe: välj *Håller inte*, skriv vad du såg och när, och ta nästa start.",
+  "ifStuck": "Dör spelet, eller står det {The server is silent} i mer än en halv minut: skriv upp vad klockan är, stäng det som är kvar som i startens sista steg, och kör samma start från början. Det du redan har svarat står kvar. Är ett fönster svart, står det stilla, eller är det hackigt fast du styr det: klicka i det eller tryck [F1]. Hjälper inte det: stäng båda fönstren, skriv `$env:GAMETEST_DRAW_BOTH = \"1\"` i samma PowerShell-fönster och kör startens rad igen. Händer samma fel två gånger på samma ställe: välj *Håller inte*, skriv vad du såg och när, och ta nästa start.",
   "starts": [
     {
       "title": {
@@ -160,7 +160,7 @@
         {
           "in": "first",
           "do": "titta dig omkring med musen, och gå sedan fram till tavlan rakt framför dig.",
-          "until": "Gå tills det står {Take the order} vid din person. Kommer orden {The land is drawn plainer now} överst någon gång: kom ihåg det. De står i tio sekunder, och jag frågar strax.",
+          "until": "Gå tills det står {Take the order} vid din person.",
           "click": true
         },
         {
@@ -184,8 +184,8 @@
         },
         {
           "in": "first",
-          "do": "har orden {The land is drawn plainer now} kommit? Då har spelet självt bytt till ett enklare land, för att bilden var långsam. Tryck [F4] *en gång*, så får du tillbaka det land du hade. Har orden inte kommit: tryck inte, utan gå vidare.",
-          "until": "Efter trycket ska det stå {look 2 of 3} överst i fem sekunder, eller {look 1 of 3}. @Höger byter strax efter, av sig självt. Står det {look 3 of 3}: tryck [F4] tills det står {look 2 of 3}. Kommer orden senare i kvällen, gör samma sak då. Blir det för långsamt att spela: tryck [F4] tills det står {look 3 of 3}, och behåll det. Kom ihåg om orden kom och vilken siffra du spelade med: jag frågar i slutet."
+          "do": "är bilden för långsam för att spela? Tryck [F4] *en gång*, så ritas landet enklare. Går det bra: tryck inte. Det gäller hela kvällen, och landet ändras bara när du trycker.",
+          "until": "Efter trycket ska det stå {look 3 of 3} överst i fem sekunder, eller {look 2 of 3}. Trean är lättast för datorn. Ett tryck till efter trean ger {look 1 of 3}, som är tyngst: tryck då två gånger till. @Höger byter strax efter, av sig självt."
         },
         {
           "in": "first",
@@ -570,7 +570,7 @@
         },
         {
           "in": "page",
-          "do": "skriv fem korta svar i rutan {Hur känns tiderna och siffrorna?} längst ner. Skriv 1 till 5 för varje, där 5 är bäst, eller några ord. *a*: var vägen hem förbi bojarna spännande? *b*: kändes det rätt att X byter mellan att gå och jogga? Förut var X tänkt för nej och tillbaka. *c*: var kameran lugn nära husen, när du hade dragit ut den? *d*: var krypandet tydligt långsammare än gåendet? *e*: var det lätt att se vem som är vem av de två? Fyll sedan i rutan under den, om landet.",
+          "do": "skriv fem korta svar i rutan {Hur känns tiderna och siffrorna?} längst ner. Skriv 1 till 5 för varje, där 5 är bäst, eller några ord. *a*: var vägen hem förbi bojarna spännande? *b*: kändes det rätt att X byter mellan att gå och jogga? Förut var X tänkt för nej och tillbaka. *c*: var kameran lugn nära husen, när du hade dragit ut den? *d*: var krypandet tydligt långsammare än gåendet? *e*: var det lätt att se vem som är vem av de två? Fyll sedan i rutan under den, om bilden.",
           "until": "Skriv till exempel: a 4, b 2, c 3, d 1, e 5."
         }
       ]
