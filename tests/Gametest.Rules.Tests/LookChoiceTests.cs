@@ -193,6 +193,43 @@ public class LookChoiceTests
         Assert.Equal(-1, SecondsUntilPlainer(choice, 0.1));
     }
 
+    [Theory]
+    [InlineData(true, LandLook.Middle)]
+    [InlineData(false, LandLook.Rich)]
+    public void WithTwoWindowsOnOneCardTheGameNeverGoesOverByItself(bool isBuiltIn, LandLook look)
+    {
+        var choice = new LookChoice([], null, isBuiltIn, sharesCard: true);
+
+        Assert.Equal(-1, SecondsUntilPlainer(choice, 0.2));
+        Assert.Equal((look, LookBy.Nobody), (choice.Look, choice.By));
+        Assert.Null(choice.ToKeep);
+    }
+
+    [Fact]
+    public void WithTwoWindowsTheKeyGoesRoundAsItDoes()
+    {
+        var choice = new LookChoice([], null, isBuiltIn: true, sharesCard: true);
+        SecondsUntilPlainer(choice, 0.2);
+
+        Assert.Equal([LandLook.Cheap, LandLook.Rich, LandLook.Middle], new[] { choice.Press(), choice.Press(), choice.Press() });
+        Assert.Equal(new LookKept(LandLook.Middle, LookBy.Hand), choice.ToKeep);
+    }
+
+    [Theory]
+    [InlineData(LookBy.Hand, LandLook.Rich)]
+    [InlineData(LookBy.Itself, LandLook.Middle)]
+    public void WithTwoWindowsWhatWasKeptIsTakenWhoeverChoseIt(LookBy by, LandLook next)
+    {
+        var choice = new LookChoice([], new(LandLook.Cheap, by), isBuiltIn: true, sharesCard: true);
+
+        Assert.Equal((LandLook.Cheap, by), (choice.Look, choice.By));
+        Assert.Equal(next, choice.Press());
+
+        var follows = new LookChoice([], null, isBuiltIn: true, sharesCard: true);
+        Assert.True(follows.TakeKept(new(LandLook.Cheap, by)));
+        Assert.Equal(LandLook.Cheap, follows.Look);
+    }
+
     // How long a minute's pictures, each as slow, go on before the game goes over; -1 when it does not.
     private static double SecondsUntilPlainer(LookChoice choice, double took)
     {
