@@ -308,7 +308,7 @@ public sealed partial class CellHost
         if (mapTaken)
         {
             mapTaken = false;
-            log.WriteLine($"the map is now version {map.Version}: {partition.Leaves.Count} leaves, {partition.Leaves.Values.Count(o => o == server)} of them mine");
+            await log.WriteLineAsync($"the map is now version {map.Version}: {partition.Leaves.Count} leaves, {partition.Leaves.Values.Count(o => o == server)} of them mine").ConfigureAwait(false);
             foreach (var (playerId, _) in cell.Members)
             {
                 AddTestInfo(playerId, toPlayers);
@@ -368,7 +368,7 @@ public sealed partial class CellHost
 
         foreach (var playerId in hold.HeldLongerThan(turn, HeldTooLongTurns))
         {
-            log.WriteLine($"cell server {server} holds the hand-over of {playerId}: no accepted report");
+            await log.WriteLineAsync($"cell server {server} holds the hand-over of {playerId}: no accepted report").ConfigureAwait(false);
         }
 
         // The hand-overs the verdicts released go right after the report, and before the turn's shadows, so the taker never
@@ -403,9 +403,9 @@ public sealed partial class CellHost
 
         foreach (var (playerId, move) in ended)
         {
-            log.WriteLine(move.IsSwap
+            await log.WriteLineAsync(move.IsSwap
                 ? string.Create(CultureInfo.InvariantCulture, $"gear: player {playerId} swapped thing {move.Out} for thing {move.Thing} in place {(byte)move.To}")
-                : string.Create(CultureInfo.InvariantCulture, $"gear: player {playerId} put thing {move.Thing} in place {(byte)move.To}"));
+                : string.Create(CultureInfo.InvariantCulture, $"gear: player {playerId} put thing {move.Thing} in place {(byte)move.To}")).ConfigureAwait(false);
         }
 
         await BookAsync(turn, cancellation).ConfigureAwait(false);
@@ -1026,7 +1026,7 @@ public sealed partial class CellHost
                 if (reply.Fenced)
                 {
                     // The saving holds a newer number for this server: it was replaced, sends no save, and stops.
-                    log.WriteLine(FenceBook.StopLine(server, fence, "saving", null));
+                    await log.WriteLineAsync(FenceBook.StopLine(server, fence, "saving", null)).ConfigureAwait(false);
                     Stop();
                     return;
                 }

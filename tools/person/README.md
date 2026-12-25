@@ -42,6 +42,8 @@ b fit.py "$people" man out "$today" client/people/man.json                      
 cp out/man.glb out/man_*.webp client/people/
 ```
 
+They read and write only in this repository, in `~/.cache/gametest-work` and in the machine's temporary folder (`tools/tool_paths.py`); so that is where `<assets>` and `out` lie.
+
 The same numbers give the same person. In Godot the `.glb` has today's `BoneMap`, with `head` for `Head`, `eye_l` and `eye_r` for the eyes, and without levels of detail of the engine's own; the pictures are
 for 3D, with smaller sizes of themselves, and a form is not marked as a normal map, for it has two parts more.
 

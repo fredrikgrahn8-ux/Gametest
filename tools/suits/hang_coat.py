@@ -7,7 +7,9 @@ The pieces: trousers, coat (trunk and sleeves), skirt, cape. The first pose is t
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from kit import *  # noqa: E402,F403
+from tool_paths import allowed  # noqa: E402
 
 HOLD = "hunter-AtRest"
 # A jersey, a lining, and what is in the pockets.
@@ -168,9 +170,9 @@ def cape(P, cut, pose):
 
 if __name__ == "__main__":
     A = sys.argv[sys.argv.index("--") + 1:]
-    P = Person(A[0], A[1], bone_map(A[2]))
+    P = Person(allowed(A[0]), allowed(A[1]), bone_map(allowed(A[2])))
     cut = Cut(P)
     pose = A[5] if len(A) > 5 else HOLD
     for piece in A[4].split(","):
         g, start, got = globals()[piece](P, cut, POSES.get(pose, pose))
-        np.savez_compressed(os.path.join(A[3], f"{P.who}-{piece}-{pose}.npz"), start=start, got=got, f=g["f"], w=four(g["w"]), under=g["p"], n=g["n"])
+        np.savez_compressed(allowed(A[3], f"{P.who}-{piece}-{pose}.npz"), start=start, got=got, f=g["f"], w=four(g["w"]), under=g["p"], n=g["n"])

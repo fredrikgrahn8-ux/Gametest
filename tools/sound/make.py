@@ -14,12 +14,14 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import numpy as np  # noqa: E402
 import snd  # noqa: E402
+from tool_paths import allowed  # noqa: E402
 
 R = 44100
-SRC, OUT = sys.argv[1], sys.argv[2]
-PICTURES = sys.argv[3] if len(sys.argv) > 3 else None
+SRC, OUT = allowed(sys.argv[1]), allowed(sys.argv[2])
+PICTURES = allowed(sys.argv[3]) if len(sys.argv) > 3 else None
 rng = np.random.default_rng(20261223)
 PEAK = -1.5
 made = []

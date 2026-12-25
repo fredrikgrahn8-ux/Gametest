@@ -27,15 +27,15 @@ internal sealed class ShoulderCamera
         using var file = new ConfigFile();
         // No file is no choice made yet.
         key = new ShoulderKey(keeps && file.Load(Kept) == Error.Ok ? ShoulderChoice.Of(file.GetValue(Section, Name, "").AsString()) : default);
-        (over, side) = (Over, Side);
+        (over, side) = (WantedOver, WantedSide);
     }
 
     /// <summary>Whether the camera over the shoulder is what is chosen.</summary>
     public bool IsOn => key.Choice.IsOn;
 
-    private double Over => key.Choice.IsOn ? 1 : 0;
+    private double WantedOver => key.Choice.IsOn ? 1 : 0;
 
-    private double Side => key.Choice.IsLeft ? -1 : 1;
+    private double WantedSide => key.Choice.IsLeft ? -1 : 1;
 
     /// <summary>The key as it is in this frame.</summary>
     /// <param name="isDown">Whether it is down, or null when this window does not have the controls.</param>
@@ -53,9 +53,9 @@ internal sealed class ShoulderCamera
         }
 
         var step = delta / CameraSettings.ShoulderSeconds;
-        over = Mathf.MoveToward(over, Over, step);
+        over = Mathf.MoveToward(over, WantedOver, step);
         // While the usual camera is what is seen the shoulder changes at once.
-        side = over > 0 ? Mathf.MoveToward(side, Side, 2 * step) : Side;
+        side = over > 0 ? Mathf.MoveToward(side, WantedSide, 2 * step) : WantedSide;
     }
 
     /// <summary>One step nearer or farther, for the camera over the shoulder.</summary>
