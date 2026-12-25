@@ -468,7 +468,7 @@ internal sealed partial class LandView : Node3D
                 maps.TakePlace(new Vector2((float)place.Middle.X, (float)place.Middle.Z), place.Marks);
             }
 
-            light = new LandLight(this, world, sun, camera, maps);
+            light = new LandLight(this, world, sun, camera, maps, new LandHorizon(work.Ground));
             surface = new LandSurface(this, ground, work, maps, Dress);
             wreckage = new LandWreckage(this, work.Wrecks);
             wreckage.Show(false);

@@ -14,7 +14,7 @@ public sealed class HighlandShade
 
 
     // The sun's own breadth, and what the air spreads: from quite dark to quite light, as the tangent of an angle.
-    private const double Soft = 0.028;
+    internal const double Soft = 0.028;
 
     // A sun so high throws no shadow that is not the side's own.
     private const double SteepestSun = 0.9;

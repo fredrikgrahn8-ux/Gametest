@@ -20,6 +20,21 @@ ivec3 region_at(vec2 point) {
 	return ivec3(ivec2(mod(whole, _region_size)), max(_region_map[place.y * _region_map_size + place.x] - 1, 0));
 }
 
+// So far from the camera the ground is drawn into the sun's shadow map. What stands farther off weakens the sun itself (LandHorizon has the same number), as softly as it does for the ground: this map would
+// let the shadow of a ridge a kilometre away creep up people with a sharp edge.
+const float CASTS_METRES = 100.0;
+
+// The ground ends where the rules' does; what is beyond is drawn by itself. In points of the grid: the first along x and z, and the last.
+vec4 land_ends(bool casts) {
+	vec2 first = land.xy - land.z;
+	vec2 last = land.xy + land.z;
+	if (casts) {
+		first = clamp(_target_pos.xz - CASTS_METRES, first, last);
+		last = clamp(_target_pos.xz + CASTS_METRES, first, last);
+	}
+	return vec4(first * _vertex_density + 0.5, last * _vertex_density - 0.5);
+}
+
 void vertex() {
 	vec3 place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float scale = MODEL_MATRIX[0][0];
@@ -33,18 +48,17 @@ void vertex() {
 		: odd * round((fract(place.xz * 0.25 * inverse_scale) - 0.5) * 4.0);
 	vec2 from = place.xz * _vertex_density;
 	vec2 to = (place.xz - shift * scale) * _vertex_density;
-	// The ground ends where the rules' does; what is beyond is drawn by itself.
-	vec2 first = (land.xy - land.z) * _vertex_density + 0.5;
-	vec2 last = (land.xy + land.z) * _vertex_density - 0.5;
-	// What lies wholly beyond is sunk out of sight: drawn in to the end it would stand there on edge, as a low wall.
+	vec4 ends = land_ends(IN_SHADOW_PASS);
+	vec2 first = ends.xy;
+	vec2 last = ends.zw;
+	// What lies wholly beyond is sunk out of sight: drawn in to the end it would stand there on edge, as a low wall. In the shadow map it is the wall that closes the body, down from its edge.
 	vec2 past = max(first - from, from - last);
 	bool is_beyond = max(past.x, past.y) > 2.0 * scale * _vertex_density;
 	from = clamp(from, first, last);
 	to = clamp(to, first, last);
 	place.xz = mix(from, to, glides) * _vertex_spacing;
 	place.y = mix(texelFetch(_height_maps, region_at(from), 0).r, texelFetch(_height_maps, region_at(to), 0).r, glides);
-	// Not in the shadow map: that far down it would lie before all else there, and a low sun would light nothing that stands on the land.
-	place.y -= is_beyond && !IN_SHADOW_PASS ? 500.0 : 0.0;
+	place.y -= is_beyond ? 500.0 : 0.0;
 	at = place;
 	broad_ = textureLod(chance, at.xz / 211.0, 3.0);
 	traits_ = vec4(0.5, 1.0, 0.0, 0.0);

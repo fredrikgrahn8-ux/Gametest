@@ -35,6 +35,16 @@ internal sealed class LandLight : IDisposable
     // The giant's light: the sun's, off clouds and ice.
     private static readonly Color GiantColour = new(1f, 0.93f, 0.82f);
 
+    // So much of the sun is left to what is not the ground at the least, for the ground's shaders divide by it: nobody sees so little.
+    private const double LeastLeft = 0.05;
+
+    // By its gloss the ground's shader tells the sun from the light that the land gives back, so it has always a little: nobody sees so little.
+    private const float LeastShine = 0.001f;
+
+    // How far one walks, and how much the sun moves, in degrees, before it is looked up anew how much of the sun the land leaves.
+    private const float LooksEveryMetres = 0.5f;
+    private const float LooksEveryDegrees = 0.02f;
+
     // So much of the night's colour is taken away.
     private const float NightPales = 0.25f;
 
@@ -44,7 +54,7 @@ internal sealed class LandLight : IDisposable
     private static readonly Color GroundFills = new(1, 0.92f, 0.78f);
 
     /// <summary>
-    /// The engine's layer that people and things are drawn on, as everything is that says nothing else; and the one for the land and what grows on it, which gets none of the light that it throws back itself.
+    /// The engine's layer that people and things are drawn on, as everything is that says nothing else; and the one for the land and what grows on it, which gets none of the light that it throws back itself; but for the ground that Terrain3D draws, which takes a little of it all the same.
     /// </summary>
     public const uint ThingsLayer = 1;
 
@@ -55,6 +65,7 @@ internal sealed class LandLight : IDisposable
     private readonly DirectionalLight3D sun;
     private readonly Camera3D camera;
     private readonly PlaceMaps maps;
+    private readonly LandHorizon horizon;
     private readonly HighlandSky sky;
     private readonly DirectionalLight3D fill = new() { Name = "Fill", ShadowEnabled = false, LightSpecular = 0, LightCullMask = ThingsLayer, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly, Visible = false };
     private readonly Godot.Environment old;
@@ -66,11 +77,13 @@ internal sealed class LandLight : IDisposable
     private (uint Day, bool IsGiant)? shownHills;
     private float energy;
     private float take;
+    private double left = 1;
+    private (Vector3 At, float Height)? looked;
 
     /// <summary>The light of a match; nothing is changed before <see cref="Show"/>.</summary>
-    public LandLight(Node parent, WorldEnvironment world, DirectionalLight3D sun, Camera3D camera, PlaceMaps maps)
+    public LandLight(Node parent, WorldEnvironment world, DirectionalLight3D sun, Camera3D camera, PlaceMaps maps, LandHorizon horizon)
     {
-        (this.world, this.sun, this.camera, this.maps, old) = (world, sun, camera, maps, world.Environment);
+        (this.world, this.sun, this.camera, this.maps, this.horizon, old) = (world, sun, camera, maps, horizon, world.Environment);
         before = (camera.Far, sun.DirectionalShadowMaxDistance, sun.DirectionalShadowSplit1, sun.DirectionalShadowSplit2, sun.DirectionalShadowSplit3, sun.ShadowBias, sun.ShadowNormalBias, sun.ShadowBlur,
             sun.DirectionalShadowFadeStart, sun.ShadowOpacity, sun.LightSpecular, sun.DirectionalShadowBlendSplits, sun.DirectionalShadowMode, sun.SkyMode);
         sky = new HighlandSky(parent, maps);
@@ -184,7 +197,7 @@ internal sealed class LandLight : IDisposable
         // Under a closed sky the light comes from all of it: nothing casts an outline on the ground, and what is wet shines of the sky and not of a sun.
         (sun.ShadowOpacity, sun.ShadowBlur) = (now.Shade, 1 + (4 * now.Overcast));
         ShinesFrom = giant > 0 ? 90 : hour.ElevationDegrees;
-        sun.LightSpecular = before.Shine * (1 - now.Overcast);
+        sun.LightSpecular = Math.Max(before.Shine * (1 - now.Overcast), LeastShine);
     }
 
     /// <summary>One frame more: the finest shadows reach as far as what the camera looks at, and clouds and gusts go on with the wind.</summary>
@@ -200,15 +213,35 @@ internal sealed class LandLight : IDisposable
         }
 
         // What the sun itself lights, as people and the silo, is lit as much as where one looks; the ground's shaders reckon from there.
-        var left = HighlandWeather.Left(maps.Field, looksAt.X, looksAt.Z, gone, take);
-        sun.LightEnergy = (float)(energy * left);
-        maps.Cloud(new Vector2((float)gone.X, (float)gone.Z), take, (float)left);
+        Look(looksAt);
+        var here = Math.Max(HighlandWeather.Left(maps.Field, looksAt.X, looksAt.Z, gone, take) * left, LeastLeft);
+        sun.LightEnergy = (float)(energy * here);
+        maps.Cloud(new Vector2((float)gone.X, (float)gone.Z), take, (float)here, (float)Math.Max(left, LeastLeft));
         maps.TellAll("gusts_gone", gusts);
         var part = Math.Clamp(camera.GlobalPosition.DistanceTo(looksAt) + BehindMetres, 2, NextPartMetres - 1) / sun.DirectionalShadowMaxDistance;
         if (!Mathf.IsEqualApprox(part, sun.DirectionalShadowSplit1))
         {
             sun.DirectionalShadowSplit1 = part;
         }
+    }
+
+    /// <summary>How much of a low sun the land leaves where one looks: with that everything goes into the evening that does not know the ground's own hills, as people and houses.</summary>
+    private void Look(Vector3 at)
+    {
+        if (ShinesFrom >= LandGround.SteepDegrees)
+        {
+            (left, looked) = (1, null);
+            return;
+        }
+
+        if (looked is { } last && last.At.DistanceTo(at) < LooksEveryMetres && Math.Abs(last.Height - ShinesFrom) < LooksEveryDegrees)
+        {
+            return;
+        }
+
+        looked = (at, ShinesFrom);
+        var toSun = sun.Basis.Z.Normalized();
+        left = horizon.Leave(at.X, at.Z, toSun.X, toSun.Y, toSun.Z);
     }
 
     public void Dispose()

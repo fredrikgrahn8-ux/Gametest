@@ -141,10 +141,65 @@ public partial class HighlandShaderTests
         static double[] Signed(string text) => [.. SignedNumber.Matches(text).Select(m => double.Parse(m.Value, System.Globalization.CultureInfo.InvariantCulture))];
     }
 
-    /// <summary>What Terrain3D would draw past the rules' ground is sunk half a kilometre. In the shadow map that put it before all else, and at dusk the silo and the buoys lost the sun.</summary>
+    /// <summary>
+    /// The ground near the camera is drawn into the sun's shadow map as a body that is closed all round, or a low sun shines in under its edge and lights people from the knees down; what is farther off is
+    /// <see cref="LandHorizon"/>'s, which begins where that is still there.
+    /// </summary>
     [Fact]
-    public void WhatIsSunkPastTheEndCastsNoShadowOnTheLand() =>
-        Assert.Contains("place.y -= is_beyond && !IN_SHADOW_PASS ? 500.0 : 0.0;", Shader("land_terrain.gdshaderinc"), StringComparison.Ordinal);
+    public void TheNearGroundCastsShadowsAsAClosedBody()
+    {
+        var shader = Shader("land_terrain.gdshaderinc");
+        Assert.Equal([LandHorizon.FarMetres], Numbers(From(shader, "const float CASTS_METRES = ")));
+        Assert.True(LandHorizon.NearMetres < LandHorizon.FarMetres);
+        Assert.Contains("vec4 ends = land_ends(IN_SHADOW_PASS);", shader, StringComparison.Ordinal);
+        Assert.Contains("place.y -= is_beyond ? 500.0 : 0.0;", shader, StringComparison.Ordinal);
+    }
+
+    /// <summary>The sun is weakened by the hills where one looks, for people and houses. What the land's shaders know of the hills themselves is divided by that, or the land would lose the sun twice; and
+    /// the light without gloss, which has lost nothing, is not given anything again: far slopes shone white of it.</summary>
+    [Fact]
+    public void TheLandDoesNotLoseTheSunTwice()
+    {
+        Assert.Contains("* (1.0 - clouds_take * cloud) / sun_here;", Shader("highland.gdshaderinc"), StringComparison.Ordinal);
+        Assert.Contains("sun_seen = sun_past_the_ground(root.xz) / hills_here;", Shader("highland_grass.gdshaderinc"), StringComparison.Ordinal);
+        Assert.Contains("max(sun_seen, 0.0) * (SPECULAR_AMOUNT > 0.0 ? 1.0 : sun_here)", Shader("highland_ground.gdshaderinc"), StringComparison.Ordinal);
+        Assert.Contains("LightSpecular = 0, LightCullMask = ThingsLayer", Client("LandLight.cs"), StringComparison.Ordinal);
+        Assert.Contains("Math.Max(before.Shine * (1 - now.Overcast), LeastShine)", Client("LandLight.cs"), StringComparison.Ordinal);
+    }
+
+    /// <summary>What the hills leave of the sun is not a matter of the graphics' level: nobody is to see another sooner in middle than in rich.</summary>
+    [Fact]
+    public void TheHillsTakeAsMuchOfTheSunAtEveryLevel()
+    {
+        var light = Client("LandLight.cs");
+        var follows = light[light.IndexOf("public void Follow(", StringComparison.Ordinal)..light.IndexOf("public void Dispose()", StringComparison.Ordinal)];
+        Assert.Contains("left = horizon.Leave(at.X, at.Z, toSun.X, toSun.Y, toSun.Z);", follows, StringComparison.Ordinal);
+        Assert.DoesNotContain("quality", follows, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>A pale cap of a pixel or two, shining, was a white point far brighter than anything else by day. At fourteen metres it has no gloss left and no lighter tone than dry ground.</summary>
+    [Fact]
+    public void ASmallPaleCapIsNoLamp()
+    {
+        var shader = Shader("land_fungus.gdshader");
+        Assert.Equal([4, 14], Numbers(From(shader, "small = ramp(")));
+        Assert.Contains("* sun * (1.0 - small);", shader, StringComparison.Ordinal);
+        Assert.Contains("tone *= mix(1.0, min(0.14 / max(dot(tone, vec3(0.35, 0.5, 0.15)), 0.01), 1.0), small);", shader, StringComparison.Ordinal);
+    }
+
+    /// <summary>No bed ends in less than a pixel: its border would be a flight of steps, and creep when one walks.</summary>
+    [Fact]
+    public void NoBedsBorderIsNarrowerThanAPixel()
+    {
+        var shader = Shader("highland_ground.gdshaderinc");
+        foreach (var (edge, of) in new[] { ("fallen_edge", "fallen"), ("dust_edge", "dust"), ("bed_edge", "fine.y") })
+        {
+            Assert.Matches($@"float {edge} = 0\.\d \* min\(fwidth\({of.Replace(".", "\\.", StringComparison.Ordinal)}\)", shader);
+            Assert.Matches($@"ramp\(-?0\.\d - {edge}, 0\.\d \+ {edge}, ", shader);
+        }
+
+        Assert.Contains("goes_over = max(goes_over, 0.6 * min(fwidth(ahead), 1.0));", shader, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void TheCloudsShadowIsTheSameInTheShaderAndHere()
