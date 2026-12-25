@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # make.sh <script> <film.mp4> [1280x720] [pictures a second, 30] [look, rich]
-# A film of the match's land: the client draws the script with the engine's movie writer, and Blender cuts it. The client must be built and imported. It wants a screen; the graphics card does the drawing.
+# A film of the match's land: the client draws the script with the engine's movie writer, and Blender cuts it. The client must be built and imported. The film goes to a place in this repository, in ~/.cache/gametest-work or in the temporary folder (tools/tool_paths.py). It wants a screen; the graphics card does the drawing.
 set -euo pipefail
 script=$(realpath "$1") out=$(realpath -m "$2") size=${3:-1280x720} rate=${4:-30} look=${5:-rich}
 here=$(cd "$(dirname "$0")/../.." && pwd)

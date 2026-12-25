@@ -1,4 +1,5 @@
 using Gametest.Client.Gui;
+using Gametest.Logic;
 using Gametest.Rules.Bodies;
 using Gametest.Rules.Protocol;
 using Godot;
@@ -54,10 +55,24 @@ public partial class Player : Node3D
         var label = GetNode<Label3D>("Id");
         (look ??= new NameLook(label)).Be(name is not null, seenBy);
         label.Visible = shows;
-        // A name with words under it stands wholly over the frame of one who aims, and not half in it.
-        label.Offset = name is not null && name.Contains('\n') ? look.Above(AimFrame.Lift(seenBy, GlobalPosition, label.GlobalPosition), 2) : Vector2.Zero;
         named = name;
         SayName();
+        KeepNameClear(seenBy, false);
+    }
+
+    /// <summary>
+    /// A name with words under it stands wholly over the frame of one who aims, and not half in it. A name alone is moved only while
+    /// there is a frame, and only when that would cross it: seen from above it would. It goes with the camera, every picture.
+    /// </summary>
+    /// <param name="seenBy">The camera, where it stands for this picture.</param>
+    /// <param name="isFramed">Whether the frame stands round this player.</param>
+    internal void KeepNameClear(Camera3D seenBy, bool isFramed)
+    {
+        var label = GetNode<Label3D>("Id");
+        label.Offset = look is null || named is null ? Vector2.Zero
+            : named.Contains('\n') ? look.Above(Math.Max(0, AimFrame.Lift(seenBy, GlobalPosition, label.GlobalPosition)), 2)
+            : isFramed ? look.Above(AimFrame.Lift(seenBy, GlobalPosition, label.GlobalPosition), 1).Max(Vector2.Zero)
+            : Vector2.Zero;
     }
 
     private void SayName() => GetNode<Label3D>("Id").Text = named ?? (doing.Length == 0 ? $"player {Number}" : $"player {Number}\n{doing}");
@@ -70,6 +85,15 @@ public partial class Player : Node3D
 
     /// <summary>Whom the player has marked, where this window knows it.</summary>
     internal Player? Marks { get; set; }
+
+    /// <summary>How the player lies who is down, in the highland's look; null for one who is not.</summary>
+    internal FallenBody? Lies { get; private set; }
+
+    /// <summary>Whether the player is down. How one lies is settled when one falls, and stays so until one is up: from then on the mouse turns no more than one's own camera.</summary>
+    /// <param name="isDown">Whether he is.</param>
+    /// <param name="stood">Where the server has him, as all are told it.</param>
+    /// <param name="solids">All that is solid in the world.</param>
+    internal void IsDown(bool isDown, State stood, IReadOnlyList<Obstacle> solids) => Lies = isDown ? Lies ?? FallenBody.Of(stood, Number, solids) : null;
 
     /// <summary>The player does something once: it is shown at the next frame.</summary>
     internal void Does(PersonAct act) => acts |= act;

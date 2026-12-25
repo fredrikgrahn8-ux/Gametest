@@ -261,6 +261,7 @@ public sealed partial class Cell
             Previous = null;
             Condition = Condition.Fresh;
             (DownedAt, CalledAt) = (null, null);
+            ForgetAll();
         }
     }
 }

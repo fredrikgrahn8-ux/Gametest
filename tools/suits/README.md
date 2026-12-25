@@ -19,6 +19,8 @@ $B tools/suits/hang_coat.py -- man.blend tools/suits/poses client/people/man.glb
 $B tools/suits/make_suit.py -- man.blend tools/suits/poses client/people/man.glb.import hung made coat 4096
 ```
 
+They read and write only in this repository, in `~/.cache/gametest-work` and in the machine's temporary folder (`tools/tool_paths.py`).
+
 **The hung cloth is not in the repository**: twelve `.npz` files, 14 MB. They come out of the first three commands, and lie on the machine that the suits were made on in `~/.cache/gametest-work/suits-scratch/cache`, with the two `.blend`
 files in `people` beside it. The simulation has nothing of chance in it, but it has not been tried whether another version of Blender hangs the cloth quite the same.
 

@@ -325,6 +325,9 @@ public enum WordKind
     /// <summary>The game has gone over to a plainer look by itself (<see cref="LookChoice"/>).</summary>
     Plainer,
 
+    /// <summary>The look that the player has gone over to with the key; the number is the <see cref="LandLook"/>.</summary>
+    Look,
+
     /// <summary>Something beside the game went wrong, such as the second window closing; the old screen says what.</summary>
     Trouble,
 
@@ -397,6 +400,9 @@ public sealed record Word(WordKind Kind, int Number = 0, JobStep? Step = null)
 
     /// <summary>What came of a press at a backpack.</summary>
     public Emptied? Emptied { get; init; }
+
+    /// <summary>Whether it is read by one who lies there: the word of a silent server is another then.</summary>
+    public bool OverOneWhoLies { get; init; }
 }
 
 /// <summary>What is said of the comrade who is asked to come along (<see cref="ComradeTalk"/>).</summary>

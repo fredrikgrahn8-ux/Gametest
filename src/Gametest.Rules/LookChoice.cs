@@ -19,8 +19,8 @@ public enum LookBy
 public readonly record struct LookKept(LandLook Look, LookBy By);
 
 /// <summary>
-/// The look of a window, and how it changes. A start gives <see cref="LandLook.Rich"/>; when the pictures come too slowly for that the game goes over to <see cref="LandLook.Middle"/> by itself, once. Whoever has chosen by hand is
-/// never overruled. Not thread-safe.
+/// The look of a window, and how it changes. A start gives <see cref="LandLook.Rich"/>, or <see cref="LandLook.Middle"/> where the card is built into the processor (<see cref="LandLooks.StartsIn"/>); when the pictures come too slowly
+/// for that the game goes over to the next plainer one by itself, once. Whoever has chosen by hand is never overruled. Not thread-safe.
 /// </summary>
 public sealed class LookChoice
 {
@@ -48,9 +48,10 @@ public sealed class LookChoice
     /// <summary>The look that a window begins with.</summary>
     /// <param name="args">The client's own arguments. What they ask for is chosen by hand, and so is the look of a match that a timeline plays.</param>
     /// <param name="kept">What was kept from the last start; null for nothing.</param>
-    public LookChoice(IReadOnlyList<string> args, LookKept? kept)
+    /// <param name="isBuiltIn">Whether the graphics card is built into the processor. It says where a start begins that nobody has chosen a look for, and nothing else.</param>
+    public LookChoice(IReadOnlyList<string> args, LookKept? kept, bool isBuiltIn = false)
     {
-        (Look, By) = (LandLooks.Asked(args), LandLooks.IsAsked(args) ? LookBy.Hand : LookBy.Nobody);
+        (Look, By) = LandLooks.IsAsked(args) ? (LandLooks.Asked(args), LookBy.Hand) : (LandLooks.StartsIn(isBuiltIn), LookBy.Nobody);
         isOwn = By == LookBy.Hand;
         TakeKept(kept);
     }
@@ -79,19 +80,19 @@ public sealed class LookChoice
         return isAnother;
     }
 
-    /// <summary>The key: the next look, and rich at once when the game itself has gone over from it.</summary>
+    /// <summary>The key: the next look, or the one before at once when the game itself has gone over from it.</summary>
     /// <returns>The look now.</returns>
     public LandLook Press()
     {
         isOwn = true;
-        (Look, By) = (By == LookBy.Itself ? LandLook.Rich : LandLooks.Next(Look), LookBy.Hand);
+        (Look, By) = (By == LookBy.Itself ? LandLooks.Before(Look) : LandLooks.Next(Look), LookBy.Hand);
         return Look;
     }
 
     /// <summary>One picture more.</summary>
     /// <param name="took">How long it took, in seconds.</param>
     /// <param name="counts">Whether it says anything of the machine: all is loaded, and the window is the one in front.</param>
-    /// <returns>Whether the game has gone over to the middle look with this picture.</returns>
+    /// <returns>Whether the game has gone over to a plainer look with this picture.</returns>
     public bool Drawn(double took, bool counts)
     {
         if (!counts)
@@ -100,7 +101,7 @@ public sealed class LookChoice
             return false;
         }
 
-        if (By != LookBy.Nobody || Look != LandLook.Rich)
+        if (By != LookBy.Nobody)
         {
             return false;
         }
@@ -121,7 +122,7 @@ public sealed class LookChoice
         (seconds, counted, pictures) = (0, 0, 0);
         if (isSlow)
         {
-            (Look, By) = (LandLook.Middle, LookBy.Itself);
+            (Look, By) = (LandLooks.Next(Look), LookBy.Itself);
         }
 
         return isSlow;

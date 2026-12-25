@@ -264,7 +264,7 @@ public partial class WeaponHands : SkeletonModifier3D
     {
         try
         {
-            return await Task.Run(() => new CarbineHold(rest, right, left, taken, CancellationToken.None));
+            return await Task.Run(() => new CarbineHold(rest, right, left, taken, CancellationToken.None), CancellationToken.None);
         }
         catch
         {

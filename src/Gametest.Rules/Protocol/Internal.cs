@@ -93,7 +93,7 @@ public sealed record AssignmentReply(
 /// place number (0 when it is not known), its helmet (a <see cref="HelmetKind"/> as a byte), its suit and body
 /// (a <see cref="BodyState"/> as a byte), fresh from before the suit, and the server turn of its last aimed shot,
 /// 0 for none, the ids of the crates it carries, its last press of the work key and whether it has worked under it, for one
-/// who is down the turns it fell and called for help in, and whether it strolls.
+/// who is down the turns it fell and called for help in, whether it strolls, and whom it had in sight.
 /// </summary>
 [MessagePackObject]
 public sealed record HandOver(
@@ -116,7 +116,8 @@ public sealed record HandOver(
     bool PressSpent = false,
     uint DownedAt = 0,
     uint CalledAt = 0,
-    bool Strolls = false) : IInternalMessage
+    bool Strolls = false,
+    Sighting[]? Sees = null) : IInternalMessage
 {
     /// <summary>The ids of the crates the player carries; none from a server from before the things.</summary>
     [Key(9)]
@@ -162,6 +163,13 @@ public sealed record HandOver(
     [Key(19)]
     public bool Strolls { get; init; } = Strolls;
 
+    /// <summary>
+    /// Whom the player had in sight in the last turn, and whom it saw go down a moment ago, so that it sees them on over a border;
+    /// none in a save, from an older server and in a world without the distress signal.
+    /// </summary>
+    [Key(20)]
+    public Sighting[] Sees { get; init; } = Sees ?? [];
+
     public bool IsValid() =>
         PlayerId > 0 && HelmetByte.IsValid(Helmet) && ConditionBytes.IsValid(Suit, Body) && Carried is not null
         && ChargesWh is not null && DrawnWh is not null
@@ -170,7 +178,8 @@ public sealed record HandOver(
         && ChargesWh.All(w => w >= 0) && DrawnWh.All(w => w >= 0)
         && Places is not null && (Places.Length == 0 || Places.Length == Carried.Length)
         && Places.All(p => p <= Gametest.Logic.Things.GearPlaces.Count) && Places.Where(p => p != 0).Distinct().Count() == Places.Count(p => p != 0)
-        && Ore is >= 0 and <= Gametest.Logic.Outposts.Ore.MostCarried && CellsWh >= 0;
+        && Ore is >= 0 and <= Gametest.Logic.Outposts.Ore.MostCarried && CellsWh >= 0
+        && Sees is not null && Sees.All(s => s.PlayerId > 0);
 
     /// <summary>Equal when every field is, the carried ids in the same order.</summary>
     public bool Equals(HandOver? other) =>
@@ -194,10 +203,24 @@ public sealed record HandOver(
         && PressSpent == other.PressSpent
         && DownedAt == other.DownedAt
         && CalledAt == other.CalledAt
-        && Strolls == other.Strolls;
+        && Strolls == other.Strolls
+        && Sees.SequenceEqual(other.Sees);
 
     public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length, Ore, CellsWh, (Press, PressSpent, DownedAt, CalledAt, Strolls)));
 }
+
+/// <summary>
+/// One that a player had in sight, as it goes with the player to another server (<see cref="HandOver.Sees"/>): up in the last turn
+/// it was told of, or down since a turn it saw, and where it lies.
+/// </summary>
+/// <param name="PlayerId">The one that was seen.</param>
+/// <param name="FellAt">The server turn it was first seen down in; 0 while it is up.</param>
+/// <param name="At">Where it lies; nothing said while it is up.</param>
+[MessagePackObject]
+public readonly record struct Sighting(
+    [property: Key(0)] int PlayerId,
+    [property: Key(1)] uint FellAt = 0,
+    [property: Key(2)] State At = default);
 
 /// <summary>A <see cref="Condition"/> as it travels: the suit and the body as bytes.</summary>
 public static class ConditionBytes

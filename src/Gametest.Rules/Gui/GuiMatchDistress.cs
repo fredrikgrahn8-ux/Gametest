@@ -42,7 +42,7 @@ public static partial class GuiMatch
 
     // The signal's own word is trusted for whether one lies there, since the condition comes in another message. Null where the
     // world has no signal, or none has been told of.
-    private static bool? LiesDown(ClientSees sees) => sees.Distress is { IsTold: true } facts ? facts.IsDown : null;
+    private static bool? LiesDown(ClientSees sees) => sees.Distress is { IsTold: true } facts ? facts.IsDown || sees.WakesFrom is not null : null;
 
     // One who is down can do nothing here but call; what lasts, such as a silent server, is said before that.
     private static GuiState Lying(ClientSees sees, GuiState own) => LiesDown(sees) is not true
@@ -55,12 +55,15 @@ public static partial class GuiMatch
             Distress = DistressOf(sees, sees.Distress!),
         };
 
+    // The words of the waking come with the place, and the condition can come after it: it is the one that the player lay there with.
+    private static GuiState JustUp(ClientSees sees, GuiState own) => sees.Word?.Kind == WordKind.Woke ? own with { Suit = null } : own;
+
     private static DistressHere DistressOf(ClientSees sees, DistressFacts facts)
     {
         var share = facts.HoldShare(sees.NowMs);
         return new((int)Math.Ceiling(facts.TurnsLeft(sees.NowMs) * TurnClock.TurnMilliseconds / 1_000.0))
         {
-            Called = facts.State == DistressState.Called,
+            Called = (sees.WakesFrom ?? facts.State) == DistressState.Called,
             Calling = facts.IsCalling(sees.NowMs),
             WasLost = facts.WasLost(sees.NowMs),
             HoldShare = (float)share,

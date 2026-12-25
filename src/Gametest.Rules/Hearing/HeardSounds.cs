@@ -21,7 +21,15 @@ public sealed class HeardSounds
     /// <summary>The distance that the server tells for all from beside one to 375 m.</summary>
     public const int NearestMetres = 250;
 
+    /// <summary>
+    /// How long after the fall a shot can be told of and be the one that felled the player: the two come in messages of their own.
+    /// Whoever fires cannot fire again so soon.
+    /// </summary>
+    public const long OfTheFallMs = 1_000;
+
     private (HeardSound Sound, long AtMs)? alarm;
+    private bool lies;
+    private long? fellAtMs;
 
     /// <summary>The last shot heard; null before the first. A new one has a new <see cref="HeardShot.Id"/>.</summary>
     public HeardShot? LastShot { get; private set; }
@@ -45,13 +53,21 @@ public sealed class HeardSounds
         }
     }
 
+    /// <summary>
+    /// Whether the player lies there, once a frame. Nothing more is told of a shot from before the fall, nor of the one that felled
+    /// the player: "You are down" says it. It is heard all the same (<see cref="LastShot"/>).
+    /// </summary>
+    /// <param name="isDown">Whether it does.</param>
+    /// <param name="nowMs">The window's clock.</param>
+    public void Lies(bool isDown, long nowMs) => (fellAtMs, lies) = (isDown && !lies ? nowMs : fellAtMs, isDown);
+
     /// <summary>The alarm that sounds now; null for none.</summary>
     /// <param name="nowMs">The window's clock.</param>
     public HeardSound? AlarmNow(long nowMs) => alarm is { } a && nowMs - a.AtMs < AlarmHoldsMs ? a.Sound : null;
 
     /// <summary>The last shot, for as long as it is told of; null for none.</summary>
     /// <param name="nowMs">The window's clock.</param>
-    public HeardSound? ShotNow(long nowMs) => LastShot is { } shot && nowMs - shot.AtMs < ShotShowsMs ? shot.Sound : null;
+    public HeardSound? ShotNow(long nowMs) => LastShot is { } shot && nowMs - shot.AtMs < ShotShowsMs && !(shot.AtMs - fellAtMs < OfTheFallMs) ? shot.Sound : null;
 
     /// <summary>The words for it, a line each: "You hear an alarm to the north-east, about 500 m away." Empty for nothing.</summary>
     /// <param name="nowMs">The window's clock.</param>

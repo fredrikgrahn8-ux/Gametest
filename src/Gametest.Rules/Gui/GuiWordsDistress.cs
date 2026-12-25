@@ -27,8 +27,8 @@ public static partial class GuiWords
     /// <summary>Who comes.</summary>
     public const string CallWhy = "A rescue drone fetches you.";
 
-    /// <summary>What a call is good for.</summary>
-    public static string WakesLater { get; } = Text($"you wake {Seconds(DistressSignal.HelpSeconds)} later");
+    /// <summary>What a call is good for, beside the longer count without it: "20 s later" would read as so much longer.</summary>
+    public static string WakesByCall { get; } = "then " + WakesSoon(DistressSignal.HelpSeconds);
 
     /// <summary>What a fall costs.</summary>
     public const string BackpackStays = "your backpack stays here";
@@ -99,7 +99,7 @@ public static partial class GuiWords
         IReadOnlyList<string> stays = [left + (told.ThingsLeft == 0 || told is { OreLeft: 0, ThingsLeft: 1 } ? " stays here" : " stay here")];
         return (EmptiedWhat)told.What switch
         {
-            EmptiedWhat.Took when told.OreLeft + told.ThingsLeft == 0 => (Took(told), ["the backpack is empty"], null),
+            EmptiedWhat.Took when told.OreLeft + told.ThingsLeft == 0 => (Took(told), ["nothing is left"], null),
             EmptiedWhat.Took => (Took(told), [left + " left"], isAlong ? (isRoom ? "You have no room, and " + OnlyTwo : Capital(OnlyTwo)) + "." : "You have no room for the rest."),
             EmptiedWhat.EnoughAlong => (Capital(OnlyTwo), stays, null),
             EmptiedWhat.NoRoom => ("You have no room for it", stays, isAlong ? "And " + OnlyTwo + "." : null),

@@ -215,8 +215,9 @@ public sealed class GaitTracker
             }
 
             var elapsedMs = timeMs - _lastMs;
-            // After a stop the old speed is not carried into the new move, and the stale position is no measure of it.
-            _shown = elapsedMs >= StallMs ? 0 : Gait.ShownSpeed(_shown, distance * 1000.0 / elapsedMs, elapsedMs / 1000.0);
+            // After a stop the old speed is not carried into the new move, and the stale position is no measure of it; nor is a
+            // jump to a new place a speed.
+            _shown = elapsedMs >= StallMs || distance * 100 > Interpolator.NewPlaceCm ? 0 : Gait.ShownSpeed(_shown, distance * 1000.0 / elapsedMs, elapsedMs / 1000.0);
         }
 
         _seen = true;

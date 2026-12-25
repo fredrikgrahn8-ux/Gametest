@@ -8,6 +8,7 @@ namespace Gametest.Client;
 /// <param name="Slopes">How much it rises, as the bytes of a texture.</param>
 /// <param name="Hills">Its own hills, for the shadows of a low sun.</param>
 /// <param name="Beyond">What is seen where it ends.</param>
+/// <param name="Rocks">The walls of rock that stand there, and the earth round the great ring.</param>
 /// <param name="Stead">The same ground from the silo's middle.</param>
 /// <param name="Marks">What has happened round the silo, as the bytes of a texture.</param>
 /// <param name="Traces">What those have left who have opened it, as the bytes of a texture.</param>
@@ -20,7 +21,7 @@ namespace Gametest.Client;
 /// <param name="Scars">Craters, glass, beds and veins, as the bytes of a texture.</param>
 /// <param name="Wrecks">What people have left on it.</param>
 internal sealed record LandWork(
-    LandGround Ground, byte[] Slopes, HighlandShade Hills, LandBeyond Beyond, LandStead Stead, byte[] Marks, byte[] Traces, LandGrowth Growth, Mesh Banks, (Mesh Mesh, byte[] Colours) Debris, byte[] Soot, Gametest.Generators.LandFeet Feet, ((double X, double Z) Middle, byte[] Marks)? Place, byte[] Scars, IReadOnlyList<LandWreck> Wrecks)
+    LandGround Ground, byte[] Slopes, HighlandShade Hills, LandBeyond Beyond, IReadOnlyList<HighlandPatch> Rocks, LandStead Stead, byte[] Marks, byte[] Traces, LandGrowth Growth, Mesh Banks, (Mesh Mesh, byte[] Colours) Debris, byte[] Soot, Gametest.Generators.LandFeet Feet, ((double X, double Z) Middle, byte[] Marks)? Place, byte[] Scars, IReadOnlyList<LandWreck> Wrecks)
 {
     /// <summary>The outpost's form on this ground, on its way: the land does not wait for it. Null where there is no outpost.</summary>
     public Task<OutpostWork>? Outpost { get; init; }
@@ -46,14 +47,21 @@ internal sealed record LandWork(
         var ground = new LandGround(MemoryMarshal.Cast<byte, float>(heights).ToArray(), step, west, chance, given);
         var town = outpost is { } middle ? Task.Run(() => OutpostWork.Of(new LandStead(ground, middle), given), given) : null;
         var beyond = new LandBeyond(ground, Seed, given);
+        var rocks = Task.Run<IReadOnlyList<HighlandPatch>>(
+            () =>
+            {
+                var dykes = new LandDykes(beyond, ground.Half, Seed);
+                return [.. dykes.Patches, dykes.Blocks, .. LandMound.Build(beyond, Seed)];
+            },
+            given);
         var stead = new LandStead(ground, LandWay.Silo);
         var scars = new LandScars(ground, chance, places);
         var scarred = Task.Run(() => scars.Bytes(given), given);
         var happened = places.Aggregate((IHighlandHappened)new LandHappened(marks.Result, chance, scars), (rest, place) => place.Among(rest));
         var cover = new HighlandCover(ground, chance, happened, knollsRise: true);
         return new LandWork(
-            ground, ground.Slopes(), ground.Hills(), beyond, stead, marks.Result.Bytes(), traces.Result, new LandGrowth(ground, cover, chance, Seed, places, scars),
-            HighlandBanks.Build(stead, chance, HighlandYard.Match), HighlandDebris.Build(stead, Seed, HighlandYard.Match), soot.Result, new Gametest.Generators.LandFeet(ground, cover, chance, places), placeMarks.Result is { } bytes ? (placed!.Middle, bytes) : null, scarred.Result, [.. LandWrecks.Far(beyond.Height), .. LandWrecks.Near(ground, scars, places)])
+            ground, ground.Slopes(), ground.Hills(), beyond, rocks.Result, stead, marks.Result.Bytes(), traces.Result, new LandGrowth(beyond, cover, chance, Seed, places, scars),
+            HighlandBanks.Build(stead, chance, HighlandYard.Match), HighlandDebris.Build(stead, Seed, HighlandYard.Match), soot.Result, new Gametest.Generators.LandFeet(ground, cover, chance, places), placeMarks.Result is { } bytes ? (placed!.Middle, bytes) : null, scarred.Result, LandWrecks.All(beyond, ground, scars, places))
         {
             Outpost = town,
         };

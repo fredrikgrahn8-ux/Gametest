@@ -5,13 +5,21 @@ namespace Gametest.Rules;
 /// <summary>
 /// Shows another player's states a delay behind, blending linearly between them. The delay follows how often the
 /// states arrive: the median of the last three gaps plus a margin, never below the constructor's minimum. The delay
-/// in use glides toward that target, so the shown time never runs backwards.
+/// in use glides toward that target, so the shown time never runs backwards. A jump farther than <see cref="NewPlaceCm"/>
+/// is not blended.
 /// </summary>
 public sealed class Interpolator(int delayMs = Interpolator.MinDelayMs)
 {
     public const int MinDelayMs = 150;
     public const int MarginMs = 50;
     public const int MaxDelayMs = 1500;
+
+    /// <summary>
+    /// Farther than this between two states nobody has gone, in centimetres: a runner whose states are lost for five seconds comes
+    /// 40 m. It is a new place, as when one wakes in the outpost, and the body stands there at once.
+    /// </summary>
+    public const int NewPlaceCm = 5_000;
+
     private const double GrowPerMs = 0.5;
     private const double ShrinkPerMs = 1.0;
 
@@ -58,6 +66,11 @@ public sealed class Interpolator(int delayMs = Interpolator.MinDelayMs)
 
     public void Add(long receivedAtMs, State state)
     {
+        if (_samples.Count > 0 && receivedAtMs >= _samples[^1].At && Cell.DistanceCm(_samples[^1].State, state) > NewPlaceCm)
+        {
+            _samples.Clear();
+        }
+
         var index = _samples.Count;
         while (index > 0 && _samples[index - 1].At > receivedAtMs)
         {

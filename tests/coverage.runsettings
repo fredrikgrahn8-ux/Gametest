@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- How coverage is counted when it is asked for with "XPlat Code Coverage" on the command line, as CI's sonarqube job does.
+     SingleHit writes down that a line or a branch was reached, and not how many times: each time a line is run it is only looked at,
+     where the usual count is one shared number that all threads have to take turns to raise. What is covered comes out the same.
+     enabled="false": nothing is counted in a test run that does not ask for it. What is on the command line wins over this file. -->
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat Code Coverage" enabled="false">
+        <Configuration>
+          <SingleHit>true</SingleHit>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>

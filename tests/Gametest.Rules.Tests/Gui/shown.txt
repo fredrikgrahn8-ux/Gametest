@@ -1239,6 +1239,22 @@ Alt: Word Top {9} The game cannot go on // Press [F3] to read why.
 new: Word Top {18} The connection is lost // The game does not try again. Press [F3] to read why, then start it again.
 known: Word Top {8} The connection is lost, start the game again (more)
 Alt: Word Top {18} The connection is lost // The game does not try again. Press [F3] to read why, then start it again.
+== F4: Rich
+new: Word Top {10} The land is drawn in full, look 1 of 4
+known: Word Top {10} The land is drawn in full, look 1 of 4
+Alt: Word Top {10} The land is drawn in full, look 1 of 4
+== F4: Middle
+new: Word Top {9} The land is drawn plainer, look 2 of 4
+known: Word Top {9} The land is drawn plainer, look 2 of 4
+Alt: Word Top {9} The land is drawn plainer, look 2 of 4
+== F4: Cheap
+new: Word Top {9} The land is drawn plainest, look 3 of 4
+known: Word Top {9} The land is drawn plainest, look 3 of 4
+Alt: Word Top {9} The land is drawn plainest, look 3 of 4
+== F4: Old
+new: Word Top {9} The plain sand from before, look 4 of 4
+known: Word Top {9} The plain sand from before, look 4 of 4
+Alt: Word Top {9} The plain sand from before, look 4 of 4
 == no server ever answered
 new: Word Top {19} No server answers // The game has stopped trying. See that the server is on, then start the game again.
 known: Word Top {7} No server answers, start the game again (more)
@@ -1447,18 +1463,18 @@ Alt: Word Top {14} Line buoy 14 calls, it notices another // All who are near it
 Alt: Word Top {1} Walk
 Alt: Steps Left {11} Fetch the ore at the silo, ahead of you, 700 m
 == fallen: down, and help can be called
-new: Card BottomMiddle {14} hold [E] Call for help, you wake 20 s later // A rescue drone fetches you.
+new: Card BottomMiddle {15} hold [E] Call for help, then you wake in 20 s // A rescue drone fetches you.
 new: Word Top {20} You are down, you wake in the outpost in 170 s // Your backpack stays here, with your tools and ore.
-known: Card BottomMiddle {9} hold [E] Call for help, you wake 20 s later (more)
+known: Card BottomMiddle {10} hold [E] Call for help, then you wake in 20 s (more)
 known: Word Top {12} You are down, you wake in 170 s, your backpack stays here (more)
-Alt: Card BottomMiddle {14} hold [E] Call for help, you wake 20 s later // A rescue drone fetches you.
+Alt: Card BottomMiddle {15} hold [E] Call for help, then you wake in 20 s // A rescue drone fetches you.
 Alt: Word Top {20} You are down, you wake in the outpost in 170 s // Your backpack stays here, with your tools and ore.
 == fallen: down with nothing to lose
-new: Card BottomMiddle {14} hold [E] Call for help, you wake 20 s later // A rescue drone fetches you.
+new: Card BottomMiddle {15} hold [E] Call for help, then you wake in 20 s // A rescue drone fetches you.
 new: Word Top {11} You are down, you wake in the outpost in 170 s
-known: Card BottomMiddle {9} hold [E] Call for help, you wake 20 s later (more)
+known: Card BottomMiddle {10} hold [E] Call for help, then you wake in 20 s (more)
 known: Word Top {11} You are down, you wake in the outpost in 170 s
-Alt: Card BottomMiddle {14} hold [E] Call for help, you wake 20 s later // A rescue drone fetches you.
+Alt: Card BottomMiddle {15} hold [E] Call for help, then you wake in 20 s // A rescue drone fetches you.
 Alt: Word Top {11} You are down, you wake in the outpost in 170 s
 == fallen: the call is held
 new: Card BottomMiddle {8} hold [E] Calling for help, keep holding, 1 s (line 55)
@@ -1496,6 +1512,13 @@ Alt: Word Top {18} Help is on its way, you wake in the outpost in 14 s // A resc
 new: Word Top {15} You are down, you wake soon // Your backpack stays here, with your tools and ore.
 known: Word Top {10} You are down, you wake soon, your backpack stays here (more)
 Alt: Word Top {15} You are down, you wake soon // Your backpack stays here, with your tools and ore.
+== fallen: down, and the server is silent
+new: Word Top {14} The server is silent, 5 s // Another takes over, most often within 30 s.
+new: Self BottomLeft {11} Suit 0 %, you are down (line 0) // You cannot move or work.
+known: Word Top {9} The server is silent, 5 s, another takes over (more)
+known: Self BottomLeft {6} Suit 0 %, you are down (line 0) (more)
+Alt: Word Top {14} The server is silent, 5 s // Another takes over, most often within 30 s.
+Alt: Self BottomLeft {11} Suit 0 %, you are down (line 0) // You cannot move or work.
 == fallen: awake in the outpost
 new: Word Top {11} You woke in the outpost, your backpack lies where you fell
 new: Steps Left {7} Your backpack, on your right, 822 m
@@ -1526,10 +1549,10 @@ Alt: Steps Left {4} The lock, your comrade
 Alt: Steps Left {6} The ore tank, your comrade can
 Alt: Steps Left {5} The lift, needs you both
 Alt: Steps Left {7} Your backpack, on your left, 7 m
-== fallen: somebody has emptied your backpack
-new: Word Top {5} Somebody has emptied your backpack
-known: Word Top {5} Somebody has emptied your backpack
-Alt: Word Top {5} Somebody has emptied your backpack
+== fallen: somebody has emptied the backpack you left
+new: Word Top {7} Somebody has emptied the backpack you left
+known: Word Top {7} Somebody has emptied the backpack you left
+Alt: Word Top {7} Somebody has emptied the backpack you left
 == fallen: at your backpack
 new: Card BottomMiddle {17} [E] Take what you can carry, 450 ore, 2 things, your backpack // What does not fit stays here.
 known: Card BottomMiddle {11} [E] Take what you can carry, 450 ore, 2 things, your backpack (more)
@@ -1547,9 +1570,9 @@ new: Card BottomMiddle {20} Player 2's backpack, 450 ore, 2 things, you have no 
 known: Card BottomMiddle {11} Player 2's backpack, 450 ore, 2 things, you have no room (more)
 Alt: Card BottomMiddle {20} Player 2's backpack, 450 ore, 2 things, you have no room // What you leave lies here until someone takes it.
 == fallen: you took all of it
-new: Word Top {11} You took 450 ore and 2 things, the backpack is empty
-known: Word Top {11} You took 450 ore and 2 things, the backpack is empty
-Alt: Word Top {11} You took 450 ore and 2 things, the backpack is empty
+new: Word Top {10} You took 450 ore and 2 things, nothing is left
+known: Word Top {10} You took 450 ore and 2 things, nothing is left
+Alt: Word Top {10} You took 450 ore and 2 things, nothing is left
 == fallen: you took a part of it
 new: Card BottomMiddle {19} Your backpack, 2 things, only two things go with you // What you leave lies here until someone takes it.
 new: Word Top {13} You took 450 ore, 2 things left // Only two things go with you.

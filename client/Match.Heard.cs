@@ -15,6 +15,9 @@ public partial class Match
     private void OnHeard(Heard heard)
     {
         heardSounds.Take(heard, (long)Time.GetTicksMsec());
-        GD.Print($"match: {heardSounds.Text((long)Time.GetTicksMsec()).Replace('\n', ' ')}");
+        if (heardSounds.Text((long)Time.GetTicksMsec()) is { Length: > 0 } text)
+        {
+            GD.Print($"match: {text.Replace('\n', ' ')}");
+        }
     }
 }

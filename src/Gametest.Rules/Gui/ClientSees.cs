@@ -199,6 +199,9 @@ public sealed record ClientSees
     /// <summary>What is known of the call for help and of the backpacks, or null.</summary>
     public DistressFacts? Distress { get; init; }
 
+    /// <summary>How the player lay there, while it is on its way up and the waking is not said yet; null otherwise (<see cref="GameSays.WakesFrom"/>).</summary>
+    public DistressState? WakesFrom { get; init; }
+
     /// <summary>What the game says for a moment, or null.</summary>
     public Word? Word { get; init; }
 }

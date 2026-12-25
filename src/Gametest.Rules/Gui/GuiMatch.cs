@@ -40,7 +40,7 @@ public static partial class GuiMatch
         // A server that is silent tells of no one: who saw or aimed a while ago may not any longer. One who is down can do
         // nothing here.
         var lies = LiesDown(sees) ?? sees.Suit?.Body == BodyState.Downed;
-        var state = lies ? Lying(sees, Own(sees)) : sees.Suit?.Body == BodyState.Downed ? Own(sees) : WithWhatToDo(sees, Own(sees));
+        var state = lies ? Lying(sees, Own(sees)) : sees.Suit?.Body == BodyState.Downed ? JustUp(sees, Own(sees)) : WithWhatToDo(sees, Own(sees));
         if (state.Distress is not null)
         {
             // Nobody who lies there can follow an advice, and nothing more can happen to them: what notices or aims at them, and

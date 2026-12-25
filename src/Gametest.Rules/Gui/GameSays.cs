@@ -1,3 +1,4 @@
+using Gametest.Logic.Outposts;
 using Gametest.Logic.Work;
 using Gametest.Rules.Protocol;
 
@@ -27,12 +28,20 @@ public sealed class GameSays
     /// </summary>
     public const long AnswersWithinMs = 500;
 
+    /// <summary>
+    /// How long the place where one wakes is waited for as if one still lay there, when the condition has come and says that one is up,
+    /// in milliseconds. After that one is more likely up where one fell (<see cref="UpIs.AsBefore"/>), and can go on.
+    /// </summary>
+    public const long PlaceIsNearMs = 500;
+
     private readonly WordNow words = new();
     private bool troubled;
 
     // One wakes far from where one lay, and the ground there may have to be made first: that word would hide this one.
     private readonly Waking waking = new();
     private int leftBackpack;
+    private DistressState layAs;
+    private long upAtMs;
 
     // The backpacks that this player's own hand has been at. The answer can be lost with its server, and then nobody says whose hand emptied it.
     private readonly HashSet<int> handled = [];
@@ -77,7 +86,7 @@ public sealed class GameSays
     public void Take(IMessage message, DistressFacts facts, long nowMs)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        var (lay, had) = (facts.IsDown, facts.OwnId);
+        var (lay, was, had) = (facts.IsDown, facts.State, facts.OwnId);
         var wasNear = facts.Near?.Backpack == had;
         facts.Take(message, nowMs);
         if (message is Emptied emptied)
@@ -92,6 +101,7 @@ public sealed class GameSays
         {
             // An older one can lie elsewhere still: only a new one lies where this player fell.
             leftBackpack = facts.OwnId != 0 && facts.OwnId != had ? 1 : 0;
+            (layAs, upAtMs) = (was, nowMs);
             waking.Up();
         }
         else if (had != 0 && facts.OwnId != had && !wasNear && !handled.Contains(had))
@@ -100,6 +110,14 @@ public sealed class GameSays
             Say(new Word(WordKind.BackpackGone), nowMs);
         }
     }
+
+    /// <summary>
+    /// How the player lay there, for as long as it is on its way up: that one is up, the new condition and the new place come in
+    /// messages of their own, and what one lay there with stands until the words of the waking take its place. Null otherwise.
+    /// </summary>
+    /// <param name="bodyIsDown">Whether the newest condition is that of one who is down.</param>
+    /// <param name="nowMs">The time.</param>
+    public DistressState? WakesFrom(bool bodyIsDown, long nowMs) => waking.IsAwaited && (bodyIsDown || nowMs - upAtMs < PlaceIsNearMs) ? layAs : null;
 
     /// <summary>Something beside the game went wrong. It is said once the ground is there, since that word would hide it.</summary>
     public void Trouble() => troubled = true;

@@ -88,7 +88,7 @@ internal sealed class LandPeople : IDisposable
 
             var marked = player.Marks is { } other && GodotObject.IsInstanceValid(other) ? other : null;
             Vector3? worth = marked is not null ? marked.GlobalPosition + (1.5f * Vector3.Up) : Near(players, player, at);
-            person.Show(seen with { Speed = player.ShownSpeed, Rain = weather.Rain > 0.3f, Cold = cold }, new PersonSurroundings(4 * weather.Wind * Windward, weather.Wet, work, worth), delta);
+            person.Show(seen with { Speed = player.ShownSpeed, Rain = weather.Rain > 0.3f, Cold = cold }, new PersonSurroundings(4 * weather.Wind * Windward, weather.Wet, work, worth, player.Lies), delta);
             // The first picture of somebody new would be of arms straight out, and it can stand long while the card gets ready.
             if (!person.Visible && person.FramesShown > FramesUnseen)
             {

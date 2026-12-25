@@ -69,7 +69,7 @@ public class GuiDistressTests
         Assert.Equal("You are down / you wake in the outpost in 170 s", Said(Word(items)));
         Assert.Equal("Your backpack stays here, with your tools and ore.", Word(items).Why);
         var card = Card(items);
-        Assert.Equal(("E", "hold", "Call for help / you wake 20 s later", GuiDo.Call, true), (card.Key, card.KeySays, Said(card), card.Does, card.Now));
+        Assert.Equal(("E", "hold", "Call for help / then you wake in 20 s", GuiDo.Call, true), (card.Key, card.KeySays, Said(card), card.Does, card.Now));
         Assert.All(items, i => Assert.DoesNotContain("again", Said(i) + i.Why, StringComparison.Ordinal));
 
         // Once known it still says what one loses, and one with nothing to lose is not told of a backpack.
@@ -157,6 +157,16 @@ public class GuiDistressTests
         var silent = Shown(sees with { Word = new(WordKind.Silent, 5) });
         Assert.Equal("The server is silent", Word(silent).Title);
         Assert.DoesNotContain(silent, i => i.Kind == GuiKind.Card);
+
+        // The backpack stays where one fell, and one who lies there stays without being asked to.
+        foreach (var lies in new[] { sees, sees with { Distress = null }, sees with { Suit = Stands } })
+        {
+            var hears = lies with { Word = new(WordKind.Silent, 5) };
+            Assert.Equal("Another takes over, most often within 30 s.", Word(Shown(hears)).Why);
+            Assert.Equal("The server is silent / 5 s / another takes over", Said(Word(Shown(hears, true))));
+        }
+
+        Assert.Contains("You keep what you carry.", Word(Shown(Sees(After(Up), Stands) with { Word = new(WordKind.Silent, 5) })).Why, StringComparison.Ordinal);
     }
 
     // "Get more than 100 m away" is no advice to one who lies there, nor to one who woke 800 m from whoever aimed.
@@ -177,6 +187,57 @@ public class GuiDistressTests
         Assert.Equal(WordKind.Down, GuiMatch.StateOf(Sees(After(Down), Stands)).Word?.Kind);
         var waking = GuiMatch.StateOf(Sees(After(Down, Up), Lies) with { Word = new(WordKind.Woke) });
         Assert.Equal((WordKind.Woke, null, null), (waking.Word?.Kind, waking.Distress, waking.Silo));
+    }
+
+    // That one is up, the new condition and the new place: three messages in any order, some turns apart. What one lay there with
+    // stands until the waking is said, and never beside it.
+    [Fact]
+    public void FromLyingThereToAwakeThereIsOneChange()
+    {
+        var called = new DistressNow((byte)DistressState.Called, 0, 200);
+        foreach (var (lay, title) in new[] { (Down with { TurnsLeft = 0 }, "You are down"), (called, "Help is on its way") })
+        {
+            foreach (var (upAt, bodyAt, placeAt) in new[] { (1_000, 1_290, 1_160), (1_000, 1_000, 1_150), (1_200, 1_000, 1_350), (1_000, 1_100, 1_400), (1_000, 3_000, 2_800) })
+            {
+                var (game, facts) = (new GameSays(), new DistressFacts());
+                game.Take(lay, facts, 0);
+                List<string> read = [];
+                for (long now = 900; now < 4_000; now += 10)
+                {
+                    if (now == upAt)
+                    {
+                        game.Take(Up, facts, now);
+                    }
+
+                    var (bodyIsDown, isThere) = (now < bodyAt, now >= placeAt);
+                    game.Look(isThere ? InTown : InTown with { XCm = Silo.XCm, ZCm = Silo.ZCm }, now);
+                    var items = Shown(Sees(facts, bodyIsDown ? Lies : Stands) with { NowMs = now, Word = game.Now(now), WakesFrom = game.WakesFrom(bodyIsDown, now) });
+                    var top = Word(items).Title;
+                    Assert.DoesNotContain(items, i => i.Facts.Contains("you are down"));
+                    Assert.True(top != title || !items.Any(i => i.Kind == GuiKind.Card || i.Title.StartsWith("An order", StringComparison.Ordinal)));
+                    if (read.Count == 0 || read[^1] != top)
+                    {
+                        read.Add(top);
+                    }
+                }
+
+                Assert.Equal([title, "You woke in the outpost"], read);
+            }
+        }
+    }
+
+    // Its server fell before it had saved the fall: up where it fell, it can go on, and is not held for down until the place is given up.
+    [Fact]
+    public void WhoIsUpWhereItFellIsSoonToldNoMoreThatItLies()
+    {
+        var (game, facts) = (new GameSays(), After(Down));
+        Assert.Null(game.WakesFrom(true, 0));
+        game.Take(Up, facts, 1_000);
+        Assert.Equal((DistressState.Down, DistressState.Down), (game.WakesFrom(false, 1_000 + GameSays.PlaceIsNearMs - 1), game.WakesFrom(true, 2_900)));
+        Assert.Null(game.WakesFrom(false, 1_000 + GameSays.PlaceIsNearMs));
+        game.Look(InTown with { XCm = Silo.XCm, ZCm = Silo.ZCm }, 1_000);
+        game.Look(InTown with { XCm = Silo.XCm, ZCm = Silo.ZCm }, 1_000 + Waking.PlaceWithinMs);
+        Assert.Null(game.WakesFrom(true, 1_000 + Waking.PlaceWithinMs));
     }
 
     [Fact]
@@ -319,7 +380,7 @@ public class GuiDistressTests
             return game.Now(0);
         }
 
-        Assert.Equal("Somebody has emptied your backpack", Said(Word(GuiNow.Of(new() { Word = Now(With(MyPack), Up) }, Learned.Nothing, false))));
+        Assert.Equal("Somebody has emptied the backpack you left", Said(Word(GuiNow.Of(new() { Word = Now(With(MyPack), Up) }, Learned.Nothing, false))));
         Assert.Equal(WordKind.BackpackGone, Now(With(second), With(MyPack))?.Kind);
         Assert.Null(Now(With(MyPack), With(MyPack) with { XCm = 200 }));
         Assert.Null(Now(Up, With(MyPack)));
@@ -470,8 +531,8 @@ public class GuiDistressTests
     }
 
     [Theory]
-    [InlineData(EmptiedWhat.Took, 450, 2, 0, 0, EmptiedStays.None, "You took 450 ore and 2 things / the backpack is empty")]
-    [InlineData(EmptiedWhat.Took, 0, 1, 0, 0, EmptiedStays.None, "You took 1 thing / the backpack is empty")]
+    [InlineData(EmptiedWhat.Took, 450, 2, 0, 0, EmptiedStays.None, "You took 450 ore and 2 things / nothing is left")]
+    [InlineData(EmptiedWhat.Took, 0, 1, 0, 0, EmptiedStays.None, "You took 1 thing / nothing is left")]
     [InlineData(EmptiedWhat.Took, 250, 0, 200, 2, EmptiedStays.Room, "You took 250 ore / 200 ore, 2 things left / You have no room for the rest.")]
     [InlineData(EmptiedWhat.Took, 450, 0, 0, 2, EmptiedStays.Along, "You took 450 ore / 2 things left / Only two things go with you.")]
     [InlineData(EmptiedWhat.Took, 250, 1, 200, 1, EmptiedStays.Room | EmptiedStays.Along, "You took 250 ore and 1 thing / 200 ore, 1 thing left / You have no room, and only two things go with you.")]

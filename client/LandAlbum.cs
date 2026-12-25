@@ -6,6 +6,7 @@ using Gametest.Rules;
 using Gametest.Rules.Bodies;
 using Gametest.Rules.Camera;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Solids;
 using Godot;
 
 namespace Gametest.Client;
@@ -13,7 +14,7 @@ namespace Gametest.Client;
 /// <summary>
 /// Pictures and times of the match's highland without a match: <c>--land-album=&lt;folder&gt; --land-list=&lt;file&gt;</c>, and <c>--land-weapon=precise</c> for another weapon in all hands. A line makes a picture: <c>name look time weather x,z heading</c>, the place in metres as the
 /// rules have it, and the heading in degrees from north towards east, as a compass has it. After that can come <c>pitch=</c>, <c>distance=</c> and <c>aside=</c> for the match's own camera behind the player, and <c>shoulder=right</c> or <c>left</c> for the one over it, and <c>walls</c> to keep it from what is solid, as the match does;
-/// <c>person=metres,metres</c> for another so far ahead and to the right; <c>silo=closed</c> or another state; <c>size=1920x1080</c>; <c>nobody</c>; <c>unnamed</c>, without the names over people; <c>quiet</c>, with the silo's name as the quiet screen has it; <c>lit</c>, when the buoys have noticed someone; <c>since=0,4.5</c>, where the weather was another so many seconds ago, as the rules number it; and <c>measure</c>, which prints what a frame takes.
+/// <c>person=metres,metres</c> for another so far ahead and to the right, and <c>low</c>, when no more than a metre of that one is over the ground; <c>silo=closed</c> or another state; <c>size=1920x1080</c>; <c>nobody</c>; <c>unnamed</c>, without the names over people; <c>quiet</c>, with the silo's name as the quiet screen has it; <c>lit</c>, when the buoys have noticed someone; <c>since=0,4.5</c>, where the weather was another so many seconds ago, as the rules number it; and <c>measure</c>, which prints what a frame takes.
 /// What the people do is said with <c>does=Cuts,0.4,1</c> (what, how much of it is done, and whether it goes on), <c>other=</c> the same for the other, <c>act=Stoop</c>, <c>speed=</c> and <c>then=</c> for the speed when the picture is taken, <c>turn=</c> in degrees a second, <c>load=</c>, <c>tool=Torch</c>, <c>creeps</c>, <c>strolls</c> (both), <c>ready</c>
 /// and <c>aims</c>; <c>crowd=12</c> stands so many round the place; <c>view=round,metres,height,at</c> looks at the own player from so many degrees round its front, so far off and so high up, at a point so high, with so wide a lens if a fifth number says it, at what is so far before the player if there is a sixth, and at the other with <c>other</c>; <c>late</c> lets one more come beside the own player in the very moment that the picture is taken; and <c>strip=seconds</c> makes eight
 /// pictures of so long a time, after <c>wait=</c> seconds.
@@ -27,6 +28,9 @@ internal sealed partial class LandAlbum : Node3D
     private const int FramesToSettle = 24;
     private const int AveragesHeld = 4;
 
+    // No figure crouches yet: one that stands so deep in the ground is as low as one who does.
+    private const float LowMetres = 0.78f;
+
     private readonly GroundView ground = new() { Name = "Ground" };
     private readonly Camera3D camera = new() { Name = "Camera", Current = true, Fov = 75 };
     private readonly SiloView silo = new() { Name = "Silo" };
@@ -39,7 +43,7 @@ internal sealed partial class LandAlbum : Node3D
     private readonly List<Player> people = [];
     private readonly Dictionary<Player, Vector3> walks = [];
     private float[]? view;
-    private CameraPose? wanted;
+    private Func<double, CameraPose>? wanted;
     private double pitch = CameraRig.DefaultPitchDegrees;
     private CameraAtWalls atWalls = new();
     private CameraOverFallen overFallen = new();
@@ -272,6 +276,7 @@ internal sealed partial class LandAlbum : Node3D
         var own = people[0];
         known = known with { XCm = ground.WorldCm(own.Position.X), ZCm = ground.WorldCm(own.Position.Z), Speed = own.ShownSpeed };
         own.Seen = PersonDeeds.OfOwn(known);
+        LieDown(own);
         var others = people.Skip(1).Where(p => p.Visible).ToArray();
         var seen = PersonDeeds.OfOthers(known, [.. others.Select(p => new OtherKnown
         {
@@ -280,7 +285,14 @@ internal sealed partial class LandAlbum : Node3D
         for (var i = 0; i < others.Length; i++)
         {
             others[i].Seen = seen[i];
+            LieDown(others[i]);
         }
+
+        // As the server has them.
+        void LieDown(Player one) => one.IsDown(
+            one.Seen.Deed == Deed.Lies,
+            new State(ground.WorldCm(one.Position.X), ground.WorldCm(one.Position.Z), Heading.Normalise((int)Math.Round(-one.RotationDegrees.Y * 100.0))),
+            SolidWorld.Of(silo: true, outpost: true).Obstacles);
     }
 
     /// <summary>All walk ahead at this speed from now on.</summary>
@@ -329,7 +341,7 @@ internal sealed partial class LandAlbum : Node3D
         if (other is not null)
         {
             var (ahead, aside) = (Number(other[0]), Number(other[1]));
-            Put(1, Number(at[0]) + (ahead * sin) + (aside * cos), Number(at[1]) + (ahead * cos) - (aside * sin), heading + 180 + (other.Length > 2 ? Number(other[2]) : 0), true);
+            Put(1, Number(at[0]) + (ahead * sin) + (aside * cos), Number(at[1]) + (ahead * cos) - (aside * sin), heading + 180 + (other.Length > 2 ? Number(other[2]) : 0), true, words.Contains("low") ? LowMetres : 0);
         }
 
         var crowd = int.Parse(Given(words, "crowd") ?? "0", CultureInfo.InvariantCulture);
@@ -348,18 +360,14 @@ internal sealed partial class LandAlbum : Node3D
         people.ForEach(p => p.GetNode<Label3D>("Id").Visible = !words.Contains("unnamed"));
         // The rules' heading is from the drawn north that is the other way round: a compass is easier to write.
         pitch = Given(words, "pitch") is { } steep ? Number(steep) : CameraRig.DefaultPitchDegrees;
-        var pose = CameraRig.Pose(
-            feet.X, feet.Y, feet.Z, 180 - heading, Number(Given(words, "aside") ?? "0"), pitch, Given(words, "distance") is { } distance ? Number(distance) : CameraRig.DefaultDistanceMetres,
-            (x, z) => ground.DrawnSurface((float)x, (float)z).Height, CameraSettings.GroundClearanceMetres);
-        if (Given(words, "shoulder") is { } side)
-        {
-            pose = Shoulder.Pose(
-                feet.X, feet.Y, feet.Z, 180 - heading, Number(Given(words, "aside") ?? "0"), pitch, CameraRig.DefaultDistanceMetres, side == "left" ? -1 : 1, Shoulder.AtFirst,
-                (x, z) => ground.DrawnSurface((float)x, (float)z).Height, CameraSettings.GroundClearanceMetres);
-        }
+        var (tilt, turned, far, side) = (pitch, Number(Given(words, "aside") ?? "0"), Given(words, "distance") is { } distance ? Number(distance) : CameraRig.DefaultDistanceMetres, Given(words, "shoulder"));
+        double Height(double x, double z) => ground.DrawnSurface((float)x, (float)z).Height;
+        CameraPose Pose(double round) => side is null
+            ? CameraRig.Pose(feet.X, feet.Y, feet.Z, 180 - heading, turned + round, tilt, far, Height, CameraSettings.GroundClearanceMetres)
+            : Shoulder.Pose(feet.X, feet.Y, feet.Z, 180 - heading, turned + round, tilt, CameraRig.DefaultDistanceMetres, side == "left" ? -1 : 1, Shoulder.AtFirst, Height, CameraSettings.GroundClearanceMetres);
 
-        camera.StandAt(pose);
-        wanted = words.Contains("walls") ? pose : null;
+        camera.StandAt(Pose(0));
+        wanted = words.Contains("walls") ? Pose : null;
         atWalls = new CameraAtWalls();
         overFallen = new CameraOverFallen();
     }
@@ -367,10 +375,10 @@ internal sealed partial class LandAlbum : Node3D
     /// <summary>The camera as the match has it beside what is solid, where <c>walls</c> asks for it; what is solid may come later than the player.</summary>
     private void KeepFromWalls(double delta)
     {
-        if (wanted is { } pose)
+        if (wanted is { } from)
         {
             var (sight, own) = (CameraPlace.Sight(land), people[0]);
-            (pose, var head) = overFallen.Of(pose, CameraPlace.Head(own.Position), -own.RotationDegrees.Y, own.Seen.Deed == Deed.Lies, sight, delta);
+            var (pose, head) = overFallen.Of(from(overFallen.RoundDegreesNow), CameraPlace.Head(own.Position), own.Lies, sight, delta);
             camera.StandAt(atWalls.Of(pose, head, sight, CameraPlace.IsIn(land), own.Seen.Works, delta, pitch));
         }
     }
@@ -411,7 +419,7 @@ internal sealed partial class LandAlbum : Node3D
         });
     }
 
-    private Vector3 Put(int which, double x, double z, double heading, bool isSeen)
+    private Vector3 Put(int which, double x, double z, double heading, bool isSeen, float sunk = 0)
     {
         while (people.Count <= which)
         {
@@ -424,8 +432,9 @@ internal sealed partial class LandAlbum : Node3D
 
         var (xCm, zCm) = ((int)Math.Round(x * 100), (int)Math.Round(z * 100));
         var feet = ground.Drawn((float)x, ground.DrawnHeight(xCm, zCm), (float)z);
-        people[which].Place(feet, 180 - heading);
+        people[which].Place(feet with { Y = feet.Y - sunk }, 180 - heading);
         people[which].Visible = isSeen;
+        people[which].IsDown(false, default, []);
         return feet;
     }
 

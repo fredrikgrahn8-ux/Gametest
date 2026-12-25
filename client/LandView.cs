@@ -69,6 +69,9 @@ internal sealed partial class LandView : Node3D
     private bool wasInFront = true;
     private double sinceAsked;
 
+    /// <summary>Told of the look that F4 has gone over to, so that it can be said.</summary>
+    public Action<LandLook>? Pressed { get; init; }
+
     /// <summary>For Godot, which wants every node to have a constructor without parameters.</summary>
     public LandView()
         : this(LandLook.Rich)
@@ -187,6 +190,7 @@ internal sealed partial class LandView : Node3D
         {
             Show(choice?.Press() ?? LandLooks.Next(Look));
             LookSettings.Keep(choice?.ToKeep);
+            Pressed?.Invoke(Look);
             GetViewport().SetInputAsHandled();
         }
     }
@@ -324,7 +328,7 @@ internal sealed partial class LandView : Node3D
         // The camera goes round the own player.
         light!.Follow(people[0].Position + (LooksAtMetres * Vector3.Up), delta);
         plants.Part(surface!.Shade(people.Where(p => p.Visible).Select(p => new StandsOn(p.Position, 0.42f, 0.55f)), camera.GlobalPosition));
-        things!.Follow();
+        things!.Follow(IsCovered);
         outpost?.Follow();
         outpost?.Shelter(air!);
         outpost?.Look(people.Where(p => p.Visible).Select(p => crowd?.Of(p)?.Eyes ?? (p.GlobalPosition + (1.6f * Vector3.Up))), delta);

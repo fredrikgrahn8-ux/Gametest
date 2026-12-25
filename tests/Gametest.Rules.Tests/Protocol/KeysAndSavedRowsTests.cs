@@ -33,7 +33,7 @@ public class KeysAndSavedRowsTests
     [Fact]
     public void TheFieldsOfASavedPlayerKeepTheirKeys() =>
         Assert.Equal(
-            ["PlayerId", "State", "LastTurn", "Fence", "Place", "Helmet", "Suit", "Body", "ShotTurn", "Carried", "ChargesWh", "DrawnWh", "Places", "Ore", "CellsWh", "Press", "PressSpent", "DownedAt", "CalledAt", "Strolls"],
+            ["PlayerId", "State", "LastTurn", "Fence", "Place", "Helmet", "Suit", "Body", "ShotTurn", "Carried", "ChargesWh", "DrawnWh", "Places", "Ore", "CellsWh", "Press", "PressSpent", "DownedAt", "CalledAt", "Strolls", "Sees"],
             KeysOf(typeof(HandOver)).OrderBy(k => k.Key).Select(k => k.Name));
 
     // SavingModule leaves out a row that it cannot read, and says nothing: the player would have lost everything.
@@ -52,6 +52,7 @@ public class KeysAndSavedRowsTests
                 CellsWh: 6000, Press: 5, PressSpent: true, DownedAt: 311_999_000, CalledAt: 311_999_120),
             saved);
         Assert.False(saved.Strolls);
+        Assert.Empty(saved.Sees);
     }
 
     private static IEnumerable<(int Key, string Name)> KeysOf(Type message) =>

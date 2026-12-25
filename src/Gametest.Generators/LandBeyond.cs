@@ -7,7 +7,7 @@ namespace Gametest.Generators;
 /// <remarks>
 /// Rings round the rules' ground, whose innermost lies along its outermost points at their own heights, so that there is no step; cells are small there and large far off. In the coordinates that the ground is drawn in.
 /// </remarks>
-public sealed class LandBeyond
+public sealed class LandBeyond : IHighlandLie
 {
     /// <summary>So far out from the rules' ground it goes.</summary>
     public const double Reach = 6600;
@@ -30,6 +30,17 @@ public sealed class LandBeyond
     private const double LowHalf = 17;
     private const double LowEnds = 46;
 
+    // Slabs of the crust. The giant pulls the ground open the same way each time the world has gone round it, and what lay between two cracks has tipped, all of it to the same side: a cliff where it broke, and behind it a
+    // long back that goes down as evenly as it was laid. Few, and no two of a size: where the middle of its edge is, half as long as it is, and how high.
+    internal static readonly (double X, double Z, double Half, double High)[] Slabs =
+    [
+        (-2250, 4350, 1750, 960), (-4700, 2900, 1300, 300), (-2050, 2950, 520, 230), (520, 4700, 1500, 760), (3300, 3300, 1900, 930), (1900, 2450, 640, 250), (3700, -2300, 1250, 520), (900, -4300, 2000, 1010), (-900, -3300, 760, 330),
+    ];
+
+    // The way to the giant, and the way that the cracks run; and how much a slab's back falls for each metre.
+    internal static readonly (double X, double Z) ToGiant = Unit(Math.Sin(321 * Math.PI / 180), Math.Cos(321 * Math.PI / 180));
+    internal const double Falls = 0.6;
+
     private readonly LandGround land;
     private readonly FastNoiseLite steppe;
     private readonly FastNoiseLite ridges;
@@ -37,7 +48,10 @@ public sealed class LandBeyond
     private readonly double[] outs;
     private readonly int[] counts;
 
-    /// <summary>What is beyond this ground; it takes about half a second of all the processor's cores.</summary>
+    // How high each point of each ring is drawn.
+    private readonly float[][] drawn;
+
+    /// <summary>What is beyond this ground; it takes one to two seconds of all the processor's cores.</summary>
     public LandBeyond(LandGround land, int seed, CancellationToken given = default)
     {
         ArgumentNullException.ThrowIfNull(land);
@@ -49,6 +63,7 @@ public sealed class LandBeyond
         massifs = Noise(seed + 515, 1 / 3300f, 2);
         outs = [.. Rings()];
         counts = [.. outs.Select(o => o < 30 ? 3456 : o < 130 ? 1728 : 864)];
+        drawn = [.. counts.Select(c => new float[c])];
         var patches = new HighlandPatch[Sectors];
         Parallel.For(0, Sectors, new ParallelOptions { CancellationToken = given }, i => patches[i] = Patch(i));
         Patches = patches;
@@ -56,6 +71,72 @@ public sealed class LandBeyond
 
     /// <summary>The pieces, for what is behind the camera not to be drawn.</summary>
     public IReadOnlyList<HighlandPatch> Patches { get; }
+
+    /// <summary>
+    /// The ground at a point as it is seen, on the rules' ground and beyond it. Beyond, the cells are up to sixty metres long and <see cref="Height"/> lies metres over or under them in between: what is to stand on it asks here.
+    /// </summary>
+    public (float Height, float RiseX, float RiseZ) Drawn(double x, double z)
+    {
+        var (dx, dz) = (x - land.Middle, z - land.Middle);
+        var (half, far) = (land.Half - (land.Step / 2), Math.Max(Math.Abs(dx), Math.Abs(dz)));
+        if (far <= half)
+        {
+            return land.Drawn(x, z);
+        }
+
+        // Each ring's points lie straight out from the middle: that way says which of them are near, and how far out which ring.
+        var (wayX, wayZ) = (dx / far, dz / far);
+        var share = wayZ >= 1 ? (wayX + 1) / 2 : wayX >= 1 ? 1 + ((1 - wayZ) / 2) : wayZ <= -1 ? 2 + ((1 - wayX) / 2) : 3 + ((wayZ + 1) / 2);
+        var out_ = Math.Sqrt((dx * dx) + (dz * dz)) * (1 - (half / far));
+        var ring = Math.Max(Array.FindLastIndex(outs, o => o <= out_), 0);
+        foreach (var r in new[] { ring, ring - 1, ring + 1 }.Where(r => r >= 0 && r + 1 < outs.Length))
+        {
+            var cell = (int)(share / 4 * counts[r + 1]);
+            foreach (var (a, b, c) in new[] { cell, cell - 1, cell + 1 }.SelectMany(k => Between(r, (k + counts[r + 1]) % counts[r + 1])))
+            {
+                if (On(a, b, c, x, z) is { } found)
+                {
+                    return found;
+                }
+            }
+        }
+
+        return ((float)Height(x, z), 0, 0);
+    }
+
+    /// <summary>What it is like at a point of the rules' ground; beyond that, as at its end.</summary>
+    public (float Hollow, float Steep, float Red, float Scree) Lie(double x, double z) => land.Lie(x, z);
+
+    /// <summary>The triangles between a ring and the next at one of the next one's cells, as <see cref="Patch"/> lays them.</summary>
+    private IEnumerable<(Vec A, Vec B, Vec C)> Between(int ring, int cell)
+    {
+        var times = counts[ring] / counts[ring + 1];
+        for (var i = 0; i < times; i++)
+        {
+            var at = (cell * times) + i;
+            yield return (Point(ring, at), Point(ring + 1, cell + (2 * i >= times ? 1 : 0)), Point(ring, at + 1));
+        }
+
+        yield return (Point(ring, (cell * times) + ((times + 1) / 2)), Point(ring + 1, cell), Point(ring + 1, cell + 1));
+    }
+
+    private Vec Point(int ring, int cell)
+    {
+        var (x, z) = At(ring, cell);
+        return new Vec(x, drawn[ring][cell % counts[ring]], z);
+    }
+
+    /// <summary>The height and the slope of a triangle at a place; null where it is not.</summary>
+    private static (float Height, float RiseX, float RiseZ)? On(Vec a, Vec b, Vec c, double x, double z)
+    {
+        var (p, q) = (b - a, c - a);
+        var twice = (p.X * q.Z) - (p.Z * q.X);
+        var (s, t) = ((((x - a.X) * q.Z) - ((z - a.Z) * q.X)) / twice, (((z - a.Z) * p.X) - ((x - a.X) * p.Z)) / twice);
+        const double line = 1e-6;
+        return s < -line || t < -line || s + t > 1 + line
+            ? null
+            : ((float)(a.Y + (s * p.Y) + (t * q.Y)), (float)(((p.Y * q.Z) - (q.Y * p.Z)) / twice), (float)(((q.Y * p.X) - (p.Y * q.X)) / twice));
+    }
 
     /// <summary>How high it is at a point beyond the rules' ground; at a point on it, the height there.</summary>
     public double Height(double x, double z)
@@ -99,7 +180,8 @@ public sealed class LandBeyond
     private static IEnumerable<double> Rings()
     {
         yield return 0;
-        for (var (at, step) = (4.6, 4.6); at < Reach; at += step, step *= 1.095)
+        // Never larger steps than this: a cliff is not to be a slope.
+        for (var (at, step) = (4.6, 4.6); at < Reach; at += step, step = Math.Min(step * 1.095, 62))
         {
             yield return at;
         }
@@ -126,8 +208,45 @@ public sealed class LandBeyond
         // Not one row of peaks like another: in places the ridge has been worn down to a table with steep sides, at a height of its own.
         var table = 0.47 + (0.6 * HighlandGround.Smooth(-0.35, 0.45, massifs.GetNoise((float)(1.9 * x) + 7_771, (float)(1.9 * z) - 3_313)));
         ridge = ridge > table ? table + (0.14 * (ridge - table)) : ridge;
-        return (1 - low) * valley * ((HighlandGround.Smooth(120, 1500, beyond) * 150 * ridge) + (HighlandGround.Smooth(350, 3600, beyond) * (0.25 + (0.75 * massif)) * 1250 * Math.Pow(ridge, 1.25)))
+        return (1 - low) * valley * ((HighlandGround.Smooth(120, 1500, beyond) * 150 * ridge) + (HighlandGround.Smooth(350, 3600, beyond) * (0.25 + (0.75 * massif)) * 330 * Math.Pow(ridge, 1.25)) + (HighlandGround.Smooth(300, 1500, beyond) * Slab(x, z)))
             + (low * HighlandGround.Smooth(500, 4000, beyond) * 130 * ridge);
+    }
+
+    /// <summary>How high the highest slab is at a point over what it stands on.</summary>
+    private double Slab(double x, double z)
+    {
+        var highest = 0.0;
+        // The edges are broken in three sizes: whole pieces have gone out of them, and notches, and stones.
+        var along = (x * -ToGiant.Z) + (z * ToGiant.X);
+        foreach (var slab in Slabs)
+        {
+            var (dx, dz) = (x - slab.X, z - slab.Z);
+            var on = ((dx * -ToGiant.Z) + (dz * ToGiant.X)) / slab.Half;
+            var wide = slab.High / Falls;
+            var behind = (dx * ToGiant.X) + (dz * ToGiant.Z);
+            if (Math.Abs(on) > 1.2 || behind < -0.6 * wide || behind > 1.3 * wide)
+            {
+                continue;
+            }
+
+            var own = (float)(slab.X + (3 * slab.Z));
+            var large = steppe.GetNoise((float)(along * 0.24), own);
+            var small = steppe.GetNoise((float)(along * 1.9), own + 900);
+            var back = steppe.GetNoise((float)(x * 1.3), (float)(z * 1.3));
+            behind += wide * ((0.2 * large) + (0.025 * small));
+            // Pieces of it have sunk by themselves: it is as high for a stretch, and then there is a step.
+            var pieces = 0.5 + (0.9 * steppe.GetNoise((float)(along * 0.26), own - 700));
+            var step = Math.Floor(3 * pieces);
+            var stands = 0.66 + (0.34 * Math.Clamp((step + HighlandGround.Smooth(0.86, 1, (3 * pieces) - step)) / 3, 0, 1)) + (0.05 * small);
+            var ends = 1 - HighlandGround.Smooth(0.62, 1.02, Math.Abs(on) + (0.2 * large));
+            // What has fallen lies against its foot; then the cliff; then the back, where water has cut into it.
+            var foot = 0.3 * HighlandGround.Smooth(-0.34, 0, behind / wide);
+            var cliff = 0.7 * HighlandGround.Smooth(-0.015, 0.075, behind / wide);
+            var fall = Math.Max(1 - Math.Max(behind / wide, 0), 0);
+            highest = Math.Max(highest, slab.High * stands * ends * (foot + cliff) * fall * (1 + (0.16 * back * HighlandGround.Smooth(0.05, 0.4, behind / wide))));
+        }
+
+        return highest;
     }
 
     /// <summary>The points of its outermost ring, one after the other.</summary>
@@ -185,6 +304,7 @@ public sealed class LandBeyond
     {
         var (x, z) = At(ring, cell);
         var here = Height(x, z);
+        drawn[ring][cell % counts[ring]] = (float)here;
         var side = Math.Max(2.3, 0.4 * (ring + 1 < outs.Length ? outs[ring + 1] - outs[ring] : outs[ring] - outs[ring - 1]));
         var (riseX, riseZ) = ((Height(x + side, z) - Height(x - side, z)) / (2 * side), (Height(x, z + side) - Height(x, z - side)) / (2 * side));
         var length = Math.Sqrt(1 + (riseX * riseX) + (riseZ * riseZ));
