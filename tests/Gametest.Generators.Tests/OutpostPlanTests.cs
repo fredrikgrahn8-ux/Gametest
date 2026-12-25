@@ -197,6 +197,27 @@ public class OutpostPlanTests
         Assert.Single(lamps, l => l.Sort == OutpostLampSort.Beacon);
     }
 
+    /// <summary>Whoever sells is lit from before, where the one who buys sees it: by a lamp that is lit in every look, near the middle of its cone. The others reach that face from behind, or with the last of their cones.</summary>
+    [Fact]
+    public void ALampBetweenThemFallsOnTheFaceAndTheHandsOfWhoeverSells()
+    {
+        var form = OutpostForm.Build(Slope, 0);
+        var plot = OutpostPlan.Plot("weigh");
+        var floor = (float)Slope(plot.AtXCm / 100.0, plot.AtZCm / 100.0) + 0.07f;
+        // As the client has it (OutpostTown.SellerAt): 8.05 m along the house and 1.25 m in from its front, with the counter's plate before her.
+        var feet = new Vector3((plot.On.WestCm / 100f) + 8.05f, floor, (plot.On.SouthCm / 100f) + 1.25f);
+        var lamp = form.Lamps.Single(l => l.Number == 21);
+
+        Assert.True(lamp.IsFirst);
+        foreach (var lit in new[] { feet + new Vector3(0, 1.6f, -0.1f), feet + new Vector3(0, 1.06f, -0.47f) })
+        {
+            var way = lit - lamp.At;
+            Assert.True(way.Z > 0.2f, $"it hangs {way.Z} m before {lit}");
+            Assert.InRange(way.Length(), 0.4f, 0.7f * lamp.Reach);
+            Assert.InRange(MathF.Acos(Vector3.Dot(Vector3.Normalize(way), lamp.Way)) * 180 / MathF.PI, 0, 0.75f * lamp.Spread);
+        }
+    }
+
     private static string Root([CallerFilePath] string here = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));
 
     /// <summary>All the cells that a round body gets to from one.</summary>
