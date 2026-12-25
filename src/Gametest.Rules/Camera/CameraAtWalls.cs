@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Gametest.Rules.Camera;
 
 /// <summary>
-/// The camera with something solid behind the player. It is never in what is solid, and never stays on its other side, so it comes in; what is thin, as a post, it lets stand between. And before it has come in so far that the player's own head fills the picture, it goes up over the player, along the wall,
+/// The camera with something solid behind the player. It is never in what is solid, and never stays on its other side, so it comes in. A post is not in the sight that it is given and may stand between; it only does not stand in one. And before it has come in so far that the player's own head fills the picture, it goes up over the player, along the wall,
 /// as far as it must to have room again. It stays in the upright plane through the player that it was in and looks the same way over the ground: what is ahead stays ahead. With nothing in the way it is exactly where it was wanted.
 /// </summary>
 public sealed class CameraAtWalls
@@ -40,10 +40,6 @@ public sealed class CameraAtWalls
     private const double LooksUpWhenLifted = 0.25;
 
     private const double LeastAhead = 0.2;
-
-    // What is thin is less broad than so many times the metres that the camera keeps aside, or less high: by the rules too what is broader hides who stands behind it. And beside it one sees so much farther, in metres.
-    private const int ThinSteps = 4;
-    private const double Farther = 0.5;
 
     // So near it there is to be nothing where it stands, in metres.
     private const double ClearMetres = 0.1;
@@ -195,44 +191,21 @@ public sealed class CameraAtWalls
             return bestRoom < enough ? best : Least(Math.Max(0, best - (most / Tries)), best, enough);
         }
 
-        /// <summary>How far it can go from the head this way: it stops before what is solid, and so does what is beside it. Where it is not lifted it goes past what is thin.</summary>
+        /// <summary>How far it can go from the head this way: it stops before what is solid, and so does what is beside it.</summary>
         public double Room(double lift)
         {
             var way = Way(lift);
             var (side, over) = Axes(way);
             // Where there is something so near beside the head there is no way of its own there, and none is asked for.
-            Span<double> free = [Free(way, Vector3.Zero, Metres), Free(way, side, Metres), Free(way, -side, Metres), Free(way, over, Metres), Free(way, -over, Metres)];
-            var least = free[0];
-            var from = Vector3.Zero;
-            for (var i = 1; i < free.Length; i++)
-            {
-                if (free[i] < least)
-                {
-                    (least, from) = (free[i], (i < 3 ? side : over) * (i % 2 == 1 ? 1 : -1));
-                }
-            }
-
-            if (least >= Metres)
-            {
-                // It is let past a post, but not to stand in one.
-                return lift > 0 || MayStand(way, Metres) ? Metres : Nearer(way, Metres, Math.Max(0, Metres - MostNearer));
-            }
-
-            // What was let pass as a post at the whole length of the way, and from nearer is none, is not between.
-            var nearer = sight(head, head + (way * (float)least));
-            var room = nearer < 1 ? Math.Max(0, (nearer * least) - CameraReach.KeepsMetres) : least;
-            if (lift > 0)
-            {
-                return room;
-            }
-
-            var past = Math.Max(Past(way, from, side, least), Past(way, from, over, least));
+            Span<double> free = [Free(way, Vector3.Zero), Free(way, side), Free(way, -side), Free(way, over), Free(way, -over)];
+            var least = Metres;
             foreach (var one in free)
             {
-                past = one > least + Farther ? Math.Min(past, one) : past;
+                least = Math.Min(least, one);
             }
 
-            return past > room ? Nearer(way, past, room) : room;
+            // It is let past a post, but not to stand in one.
+            return least < Metres || lift > 0 || MayStand(way, Metres) ? least : Nearer(way, Metres, Math.Max(0, Metres - MostNearer));
         }
 
         // The farthest that it may stand in no more than so far from the head, and not nearer than is said.
@@ -276,40 +249,12 @@ public sealed class CameraAtWalls
             return (side * (float)AsideMetres, Vector3.Normalize(Vector3.Cross(side, way)) * (float)AsideMetres);
         }
 
-        // How far it is free past the thing that is in the way there, if that is thin: on both sides of it, and those are near each other. Otherwise 0.
-        private double Past(Vector3 way, Vector3 from, Vector3 aside, double room)
-        {
-            var (one, metres) = Beside(way, from, aside, room);
-            if (one >= ThinSteps)
-            {
-                return 0;
-            }
-
-            var (other, others) = Beside(way, from, -aside, room);
-            return one + other <= ThinSteps ? Math.Min(metres, others) : 0;
-        }
-
-        // After how many steps to the side it is free farther than there, and how far.
-        private (int Steps, double Metres) Beside(Vector3 way, Vector3 from, Vector3 aside, double room)
-        {
-            for (var i = 1; i < ThinSteps; i++)
-            {
-                var free = Free(way, from + (aside * i), 0);
-                if (free > room + Farther)
-                {
-                    return (i, free);
-                }
-            }
-
-            return (ThinSteps, 0);
-        }
-
-        // How far it is free from beside the head, or as far as is said where that is not free itself.
-        private double Free(Vector3 way, Vector3 aside, double orElse)
+        // How far it is free from beside the head, or all the way where that is not free itself.
+        private double Free(Vector3 way, Vector3 aside)
         {
             if (aside != Vector3.Zero && sight(head, head + aside) < 1)
             {
-                return orElse;
+                return Metres;
             }
 
             var far = Metres + CameraReach.KeepsMetres;

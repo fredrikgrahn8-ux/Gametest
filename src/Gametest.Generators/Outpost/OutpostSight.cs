@@ -4,29 +4,30 @@ using Gametest.Logic.Outposts;
 namespace Gametest.Generators;
 
 /// <summary>
-/// How far one sees from a place at the outpost, or at the silo, before a house or a roof is in the way: for the camera, which is to be on the player's side of it. It is worked out once from the houses' plainest form, and asked for the few metres
-/// between a player and the camera.
+/// How far one sees from a place at the outpost, or at the silo, before something is in the way: for the camera, which is to be on the player's side of it. It is worked out once from the houses' plainest form and from the plan, and asked for the few metres
+/// between a player and the camera. Only what the plan has as a post is not in the way; all else is, however thin it is.
 /// </summary>
 public sealed class OutpostSight
 {
     // The triangles are kept by the square of ground that they are over.
     private const float Cell = 1.5f;
 
-    // What has less than so much on each side of the middle is a post or a pipe: one sees past it. By the rules too what is as broad as a body, twice this, hides who stands behind it.
-    private const float PastMetres = 0.3f;
-
     // A smaller triangle than this, in square metres, is no wall.
     private const float LeastArea = 0.05f;
 
-    // What is narrower than this is no house, but a post or a thing.
-    private const int HouseCm = 200;
-
-    // And what is no broader than this either way is a post.
+    // What the plan has that is no broader than this either way is a post.
     private const int PostCm = 60;
+
+    // And so far outside it, in metres, goes what it is dressed in: a foot, a ring, a pipe up along it.
+    private const float DressMetres = 0.45f;
+
+    // So much farther from one the camera stands, in metres.
+    private const float PostMetres = 0.15f;
 
     private readonly Dictionary<(int X, int Z), List<int>> over = [];
     private readonly List<(Vector3 At, Vector3 One, Vector3 Other, Vector3 Least, Vector3 Most)> sides = [];
     private readonly List<(Vector3 Least, Vector3 Most)> solids = [];
+    private readonly List<(Vector3 Least, Vector3 Most)> posts = [];
 
     private OutpostSight()
     {
@@ -38,20 +39,24 @@ public sealed class OutpostSight
     {
         ArgumentNullException.ThrowIfNull(form);
         // The ground has its own rule, and what hangs in the air and the mast that one sees through hide nobody.
-        var sight = Of(form.Pieces.Where(p => p.Key is not ("lines" or "mast" or "yard")).Select(p => p.Mesh.Mesh));
-        // One sees past a post, and so meets no side of it from inside.
-        foreach (var post in OutpostPlan.Solids.Where(s => Math.Max(s.On.WideCm, s.On.DeepCm) <= PostCm))
+        var sight = new OutpostSight();
+        sight.posts.AddRange(OutpostPlan.Solids.Where(IsPost).Select(s => Box(s, form)));
+        foreach (var piece in form.Pieces.Where(p => p.Key is not ("lines" or "mast" or "yard")))
         {
-            sight.AddSolid(post, (float)form.GroundAt((post.On.WestCm + post.On.EastCm) / 200.0, (post.On.SouthCm + post.On.NorthCm) / 200.0));
+            sight.Add(piece.Mesh.Mesh);
         }
 
-        // A house is solid all through by the rules: a camera does not go in at the counter's hatch or a door that stands open.
-        foreach (var house in OutpostPlan.Solids.Where(s => Math.Min(s.On.WideCm, s.On.DeepCm) >= HouseCm && OutpostPlan.Roofs.Any(r => r.Of == s.Of)))
+        // What stops a body is solid all through, as the plan has it: a camera does not look out between a low wall's stones, and does not go in at the counter's hatch or a door that stands open.
+        foreach (var solid in OutpostPlan.Solids.Where(s => s.Of != "mast"))
         {
-            var plot = OutpostPlan.Plot(house.Of);
-            var floor = (float)form.GroundAt(plot.AtXCm / 100.0, plot.AtZCm / 100.0);
-            sight.AddHouse(house.On, floor, house.HighCm / 100f);
-            sight.AddSolid(house, floor);
+            var box = Box(solid, form);
+            // A post is drawn a little thicker than it stops a body.
+            var by = IsPost(solid) ? new Vector3(PostMetres, 0, PostMetres) : Vector3.Zero;
+            sight.solids.Add((box.Least - by, box.Most + by));
+            if (!IsPost(solid))
+            {
+                sight.Add(box);
+            }
         }
 
         return sight;
@@ -71,42 +76,41 @@ public sealed class OutpostSight
         return sight;
     }
 
-    /// <summary>How much of the way from one place to another is free, 0 to 1. What is thin does not count.</summary>
+    /// <summary>How much of the way from one place to another is free, 0 to 1.</summary>
     /// <param name="from">The one, in metres from the outpost's middle.</param>
     /// <param name="to">The other.</param>
-    public float Free(Vector3 from, Vector3 to)
-    {
-        var way = to - from;
-        var free = Reaches(from, way);
-        if (free >= 1)
-        {
-            return 1;
-        }
+    public float Free(Vector3 from, Vector3 to) => Reaches(from, to - from);
 
-        // Each side starts at the same place, so that nobody who stands close to a wall looks through it.
-        var aside = Vector3.Cross(way, Vector3.UnitY);
-        aside = aside.LengthSquared() < 1e-6f ? Vector3.UnitX * PastMetres : Vector3.Normalize(aside) * PastMetres;
-        // A post lets both of them by; at the edge of a wall only one gets by, and the place itself is behind the wall, or in it.
-        return Math.Max(free, Math.Min(Reaches(from, way + aside), Reaches(from, way - aside)));
-    }
-
-    private void AddSolid(OutpostSolid solid, float floor) => solids.Add((
-        new(solid.On.WestCm / 100f, floor, solid.On.SouthCm / 100f), new(solid.On.EastCm / 100f, floor + (solid.HighCm / 100f), solid.On.NorthCm / 100f)));
-
-    /// <summary>Whether a place is inside a house or a post.</summary>
+    /// <summary>Whether a place is inside something that the plan has, a post too.</summary>
     /// <param name="at">The place, in metres from the outpost's middle.</param>
     public bool IsIn(Vector3 at) => solids.Exists(s => Vector3.Clamp(at, s.Least, s.Most) == at);
 
-    private void AddHouse(OutpostArea on, float floor, float high)
+    // A wall that goes aslant is in the plan as many small pieces, close to each other.
+    private static bool IsPost(OutpostSolid solid) => solid.Of != "wall" && Math.Max(solid.On.WideCm, solid.On.DeepCm) <= PostCm;
+
+    // Where it is and how high over the ground, where that is highest; and it goes down into the ground, where that falls under it.
+    private static (Vector3 Least, Vector3 Most) Box(OutpostSolid solid, OutpostForm form)
     {
-        var (west, east, south, north) = (on.WestCm / 100f, on.EastCm / 100f, on.SouthCm / 100f, on.NorthCm / 100f);
-        (float X, float Z)[] corners = [(west, south), (east, south), (east, north), (west, north)];
-        for (var i = 0; i < corners.Length; i++)
+        var its = solid.On;
+        var ground = (from x in new[] { its.WestCm, its.EastCm } from z in new[] { its.SouthCm, its.NorthCm } select (float)form.GroundAt(x / 100.0, z / 100.0)).ToArray();
+        return (new(its.WestCm / 100f, ground.Min() - 1, its.SouthCm / 100f), new(its.EastCm / 100f, ground.Max() + (solid.HighCm / 100f), its.NorthCm / 100f));
+    }
+
+    // Its four sides and its top.
+    private void Add((Vector3 Least, Vector3 Most) box)
+    {
+        var (least, most) = box;
+        Vector3[] low = [least, least with { X = most.X }, most with { Y = least.Y }, least with { Z = most.Z }];
+        var high = Array.ConvertAll(low, c => c with { Y = most.Y });
+        for (var i = 0; i < 4; i++)
         {
-            var (one, other) = (corners[i], corners[(i + 1) % corners.Length]);
-            Add(new Vector3(one.X, floor, one.Z), new Vector3(other.X, floor, other.Z), new Vector3(other.X, floor + high, other.Z));
-            Add(new Vector3(one.X, floor, one.Z), new Vector3(other.X, floor + high, other.Z), new Vector3(one.X, floor + high, one.Z));
+            var next = (i + 1) % 4;
+            Keep(low[i], low[next], high[next]);
+            Keep(low[i], high[next], high[i]);
         }
+
+        Keep(high[0], high[1], high[2]);
+        Keep(high[0], high[2], high[3]);
     }
 
     private void Add(Mesh wall)
@@ -114,17 +118,16 @@ public sealed class OutpostSight
         Vector3 Point(int i) => new(wall.Positions[3 * i], wall.Positions[(3 * i) + 1], wall.Positions[(3 * i) + 2]);
         for (var i = 0; i < wall.Indices.Length; i += 3)
         {
-            Add(Point(wall.Indices[i]), Point(wall.Indices[i + 1]), Point(wall.Indices[i + 2]));
+            var (a, b, c) = (Point(wall.Indices[i]), Point(wall.Indices[i + 1]), Point(wall.Indices[i + 2]));
+            if (Vector3.Cross(b - a, c - a).Length() / 2 >= LeastArea && !posts.Exists(p => Dresses(p, a) && Dresses(p, b) && Dresses(p, c)))
+            {
+                Keep(a, b, c);
+            }
         }
     }
 
-    private void Add(Vector3 a, Vector3 b, Vector3 c)
+    private void Keep(Vector3 a, Vector3 b, Vector3 c)
     {
-        if (Vector3.Cross(b - a, c - a).Length() / 2 < LeastArea)
-        {
-            return;
-        }
-
         var (least, most) = (Vector3.Min(a, Vector3.Min(b, c)), Vector3.Max(a, Vector3.Max(b, c)));
         for (var x = Of(least.X); x <= Of(most.X); x++)
         {
@@ -141,6 +144,9 @@ public sealed class OutpostSight
 
         sides.Add((a, b - a, c - a, least, most));
     }
+
+    private static bool Dresses((Vector3 Least, Vector3 Most) post, Vector3 at) =>
+        at.X > post.Least.X - DressMetres && at.X < post.Most.X + DressMetres && at.Z > post.Least.Z - DressMetres && at.Z < post.Most.Z + DressMetres;
 
     // The share of the way to the first triangle on it, or 1.
     private float Reaches(Vector3 from, Vector3 way)

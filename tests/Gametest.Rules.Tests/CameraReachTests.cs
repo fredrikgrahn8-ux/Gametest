@@ -16,28 +16,40 @@ public class CameraReachTests
         Assert.Equal(2, reach.Of(2, 4.5, Everywhere, 0.02), 9);
     }
 
-    [Fact]
-    public void PastWhatIsBetweenItComesInInATenthOfASecondHoweverNearThatIs()
+    [Theory]
+    [InlineData(25, 4.5)]
+    [InlineData(60, 4.5)]
+    [InlineData(144, 4.5)]
+    [InlineData(25, 12)]
+    [InlineData(60, 12)]
+    [InlineData(144, 12)]
+    public void PastWhatIsBetweenItComesInWithinATenthOfASecondInEvenSteps(int pictures, double metres)
     {
         var reach = new CameraReach();
-        reach.Of(4.1, 5, Everywhere, 0.005);
-
-        Assert.Equal(3.9, reach.Of(4.1, 0.1, Everywhere, 0.005), 9);
-        for (var i = 0; i < 18; i++)
+        var last = reach.Of(metres, metres, Everywhere, 1.0 / pictures);
+        var most = Math.Max(0.3, (metres - 0.2) * 10 / pictures) + 1e-9;
+        var shown = 0;
+        while (reach.Of(metres, 0.2, Everywhere, 1.0 / pictures) is var now && now > 0.2)
         {
-            reach.Of(4.1, 0.1, Everywhere, 0.005);
+            Assert.InRange(last - now, 1e-3, most);
+            (last, shown) = (now, shown + 1);
         }
 
-        Assert.Equal(0.1, reach.Of(4.1, 0.1, Everywhere, 0.005), 9);
+        Assert.InRange(last - 0.2, 0, most);
+        Assert.InRange(shown / (double)pictures, 0.05, 0.1);
     }
 
     [Fact]
-    public void WithFewPicturesItGoesNoFartherInOne()
+    public void AShortWayInItGoesAtOnceAndEveryNewThingHasItsOwnTenthOfASecond()
     {
         var reach = new CameraReach();
         reach.Of(5, 5, Everywhere, 0.04);
 
-        Assert.Equal(4.7, reach.Of(5, 2, Everywhere, 0.04), 9);
+        Assert.Equal(4.8, reach.Of(5, 4.8, Everywhere, 0.04), 9);
+        Assert.Equal(3.68, reach.Of(5, 2, Everywhere, 0.04), 9);
+        Assert.Equal(2.56, reach.Of(5, 2, Everywhere, 0.04), 9);
+        Assert.Equal(2, reach.Of(5, 2, Everywhere, 0.04), 9);
+        Assert.Equal(1.4, reach.Of(5, 1, Everywhere, 0.06), 9);
     }
 
     [Fact]
@@ -46,8 +58,8 @@ public class CameraReachTests
         var reach = new CameraReach();
         reach.Of(5, 5, Everywhere, 0.02);
 
-        Assert.Equal(4.7, reach.Of(5, 2, m => m > 4.5, 0.02), 9);
-        Assert.Equal(2, reach.Of(5, 2, m => m > 4.5, 0.02), 9);
+        Assert.Equal(4.4, reach.Of(5, 2, m => m > 4, 0.02), 9);
+        Assert.Equal(2, reach.Of(5, 2, m => m > 4, 0.02), 9);
     }
 
     [Fact]

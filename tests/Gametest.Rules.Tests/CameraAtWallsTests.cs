@@ -1,10 +1,11 @@
 using System.Numerics;
 using Gametest.Rules.Camera;
+using Xunit.Abstractions;
 
 namespace Gametest.Rules.Tests;
 
 /// <summary>The camera beside what is solid, among plain blocks. The player looks north, where z falls; what is behind is in the south.</summary>
-public class CameraAtWallsTests
+public class CameraAtWallsTests(ITestOutputHelper says)
 {
     private const double Frame = 1 / 60.0;
 
@@ -269,21 +270,6 @@ public class CameraAtWallsTests
     }
 
     [Fact]
-    public void WhatIsNoPostFromNearerIsNotBetween()
-    {
-        // Something hangs behind the player: the whole way goes past it, as past a post, and a shorter one does not.
-        CameraAtWalls.Sight sight = (from, to) =>
-        {
-            var wall = Among(Block(-50, 50, 0, 1.2f, 3, 4))(from, to);
-            return (to - from).Length() is < 3.5f and > 0.5f ? Math.Min(wall, 0.5) : wall;
-        };
-
-        var at = Place(Still(Usual(pitch: 0), sight));
-
-        Assert.InRange((at - Head).Length(), 0, 2);
-    }
-
-    [Fact]
     public void WhoStandsStillSeesItComeToRest()
     {
         var chance = new Random(7);
@@ -337,8 +323,7 @@ public class CameraAtWallsTests
             {
                 var at = Place(walls.Of(Usual(pitch: pitch, turned: turned), Head, Among(blocks), Nowhere, false, 0.1, CameraRig.DefaultPitchDegrees));
 
-                // What is less broad than a body is let stand between.
-                Assert.True(Among(blocks)(Head, at) >= 1 || IsThin(Among(blocks), Head, at));
+                Assert.Equal(1, Among(blocks)(Head, at));
                 // The tip of a corner may come in between two of the ways that it asks for.
                 Assert.All(blocks, b => Assert.InRange(Away(b, at), Nearest / 10, 100));
             }
@@ -346,23 +331,40 @@ public class CameraAtWallsTests
     }
 
     [Theory]
-    [InlineData(25)]
-    [InlineData(60)]
-    [InlineData(144)]
-    public void APostThatOneWalksPastDoesNotMoveTheCamera(int pictures)
+    [InlineData(25, 4.472)]
+    [InlineData(60, 4.472)]
+    [InlineData(144, 4.472)]
+    [InlineData(25, 12)]
+    [InlineData(60, 12)]
+    [InlineData(144, 12)]
+    public void AWallThatComesBetweenIsSeenFromItsOtherSideForATenthOfASecondAtTheMost(int pictures, double metres)
     {
-        foreach (var behind in new[] { 0.5f, 1.5f, 3f })
+        foreach (var away in new[] { 0.31f, 0.4f, 1, 2.5f })
         {
-            foreach (var broad in new[] { 0.1f, 0.28f, 0.44f })
+            var wall = Among(Block(-50, 50, 0, 9, away, away + 0.1f));
+            // It is there at once; one turns the back to it and away again, slowly and quickly; one walks along the end of it.
+            var comes = Behind(pictures, _ => 0, t => t < 0.5 ? Among() : wall);
+            Assert.InRange(comes, 1.0 / pictures, 0.101);
+            foreach (var each in new[] { 0.1, 0.3, 1 })
             {
-                var most = Walk(pictures, out var nearest, Block(-broad / 2, broad / 2, 0, 5, behind, behind + 0.1f));
-                Assert.InRange(most, 0, 0.001f);
-                Assert.InRange(nearest, 3.9f, 5);
+                Assert.InRange(Behind(pictures, t => 100 * Math.Abs(Math.IEEERemainder(t / each, 2)), _ => wall), 0, 0.101);
             }
         }
 
-        // And a rail across the way.
-        Assert.InRange(Walk(pictures, out _, Block(-2, 2, 1.7f, 1.8f, 1.5f, 1.6f)), 0, 0.001f);
+        // For how long, at the longest, it stands so that the wall is between, in three seconds.
+        double Behind(int pictures, Func<double, double> turned, Func<double, CameraAtWalls.Sight> there)
+        {
+            var (walls, longest, now) = (new CameraAtWalls(), 0, 0);
+            for (var i = 0; i < 3 * pictures; i++)
+            {
+                var (at, sight) = (i / (double)pictures, there(i / (double)pictures));
+                var stands = Place(walls.Of(Usual(metres: metres, turned: turned(at)), Head, sight, Nowhere, false, 1.0 / pictures, CameraRig.DefaultPitchDegrees));
+                now = sight(Head, stands) < 1 ? now + 1 : 0;
+                longest = Math.Max(longest, now);
+            }
+
+            return longest / (double)pictures;
+        }
     }
 
     [Fact]
@@ -392,11 +394,27 @@ public class CameraAtWallsTests
             {
                 foreach (var thick in new[] { 0.1f, 0.3f, 3 })
                 {
-                    var jump = Walk(pictures, out _, Block(-9, -gap / 2, 0, 6, behind, behind + thick), Block(gap / 2, 9, 0, 6, behind, behind + thick));
+                    var jump = Walk(pictures, isAll: false, Block(-9, -gap / 2, 0, 6, behind, behind + thick), Block(gap / 2, 9, 0, 6, behind, behind + thick));
 
-                    Assert.InRange(jump, 0, 0.41f);
+                    // A tenth of a second for all of the way.
+                    Assert.InRange(jump, 0, Math.Max(0.34f, 45f / pictures));
                 }
             }
+        }
+    }
+
+    // What the test before lets through, in metres: a free wall is as thin as it is, and the camera goes from one side of it to the other in one picture.
+    [Theory]
+    [InlineData(0.1f)]
+    [InlineData(0.4f)]
+    public void PastTheEndOfAFreeWallItGoesAsFarInOnePictureAsItMustToStandNowhereInIt(float thick)
+    {
+        foreach (var behind in new[] { 0.4f, 1.5f, 3f })
+        {
+            var most = Walk(144, isAll: true, Block(0, 9, 0, 6, behind, behind + thick));
+
+            says.WriteLine($"{thick} m thick, {behind} m behind: {most:0.00} m in one picture");
+            Assert.InRange(most, 0, thick + 1.2f);
         }
     }
 
@@ -419,19 +437,17 @@ public class CameraAtWallsTests
         Assert.InRange(asked, 1, 70);
     }
 
-    // Walks 5 m a second to the side past what is behind, and says how far the camera went in one picture at the most, but for the walking, and how near the head it was. Where a step more would have it stand in something it may go as far as it must.
-    private static float Walk(int pictures, out float nearest, params (Vector3 Least, Vector3 Most)[] blocks)
+    // Walks 5 m a second to the side past what is behind, and says how far the camera went in one picture at the most, but for the walking: all told, or without the pictures in which it goes past a place where it may not stand.
+    private static float Walk(int pictures, bool isAll, params (Vector3 Least, Vector3 Most)[] blocks)
     {
         var sight = Among(blocks);
         var walls = new CameraAtWalls();
         var (most, last) = (0f, default(Vector3?));
-        nearest = 99;
         for (var x = -4f; x < 4; x += 5f / pictures)
         {
             var step = new Vector3(x, 0, 0);
             var off = Place(walls.Of(Moved(Usual(), step), Head + step, sight, Nowhere, false, 1.0 / pictures, CameraRig.DefaultPitchDegrees)) - Head - step;
-            nearest = Math.Min(nearest, off.Length());
-            if (last is { } was && (off - was).Length() > most && !StandsIn(blocks, Head + step, off, was.Length()))
+            if (last is { } was && (off - was).Length() > most && (isAll || !GoesPastWhereItMayNotStand(blocks, Head + step, off, was.Length(), 4.5f * 10 / pictures)))
             {
                 most = (off - was).Length();
             }
@@ -442,16 +458,9 @@ public class CameraAtWallsTests
         return most;
     }
 
-    // Whether the camera, so far from the head as it was or a picture's way on to where it goes, is in something or close at it.
-    private static bool StandsIn((Vector3 Least, Vector3 Most)[] blocks, Vector3 head, Vector3 goes, float was) => Enumerable.Range(0, 7)
+    // This lets jumps of any length through: every picture in which the camera, from as far out as it was to a picture's way nearer or farther, meets a place within 0.16 m of a block. At the end of a free wall that is each picture in which it changes sides.
+    private static bool GoesPastWhereItMayNotStand((Vector3 Least, Vector3 Most)[] blocks, Vector3 head, Vector3 goes, float was, float step) => Enumerable.Range(0, 1 + (int)Math.Ceiling(Math.Max(0.3f, step) / 0.05f))
         .Select(i => head + (Vector3.Normalize(goes) * (was + (Math.Sign(goes.Length() - was) * i * 0.05f)))).Any(at => blocks.Any(b => Away(b, at) < 0.16f));
-
-    private static bool IsThin(CameraAtWalls.Sight sight, Vector3 from, Vector3 to)
-    {
-        var side = Vector3.Normalize(Vector3.Cross(to - from, Vector3.UnitY)) * 0.15f;
-        var over = Vector3.Normalize(Vector3.Cross(side, to - from)) * 0.15f;
-        return new[] { side, over }.Any(by => Enumerable.Range(1, 3).Any(i => sight(from + (by * i), to + (by * i)) >= 1 && sight(from + (by * (i - 4)), to + (by * (i - 4))) >= 1));
-    }
 
     private static CameraPose Usual(double pitch = 26.565, double metres = 4.472, double turned = 0) => CameraRig.Pose(0, 0, 0, turned, 0, pitch, metres, (_, _) => 0, 0.3);
 
