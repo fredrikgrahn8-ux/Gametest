@@ -23,7 +23,7 @@ internal sealed partial class OutpostSeller : Node3D
 
     // What she has on: trousers and boots, and the front that keeps off what comes out of the casks that she weighs. No hat, no long coat and no cape: those are how one knows a comrade from afar, and they are against cold and wind,
     // which she is out of.
-    private static readonly Dictionary<GearSlot, Suit> Wears = new() { [GearSlot.LegGuards] = Suit.Coat, [GearSlot.Boots] = Suit.Coat, [GearSlot.Harness] = Suit.Counter };
+    private static readonly Dictionary<GearSlot, Suit> Wears = new() { [GearSlot.LegGuards] = Suit.Hunter, [GearSlot.Boots] = Suit.Hunter, [GearSlot.Harness] = Suit.Counter };
 
     // Her files: the body with its pictures, and those of each suit that she has something of. The players may have on another.
     private static readonly string[] files =
