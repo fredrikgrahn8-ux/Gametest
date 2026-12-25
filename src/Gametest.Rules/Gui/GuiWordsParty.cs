@@ -223,7 +223,7 @@ public static partial class GuiWords
         WordKind.BackpackGone => ("Somebody has emptied the backpack you left", [], null),
         WordKind.Down => (YouAreDown, [], "You cannot move or work. Start the game again."),
         WordKind.Plainer => ("The land is drawn plainer now", [], "The picture was slow. Press [F4] to have it as it was."),
-        WordKind.Look => (Drawn((LandLook)word.Number), [Text($"look {word.Number + 1} of {Enum.GetValues<LandLook>().Length}")], null),
+        WordKind.Look => Drawn((LandLook)word.Number) is { } drawn ? (drawn, [Text($"look {word.Number + 1} of {LandLooks.Round.Count}")], null) : null,
         WordKind.Trouble => ("Something went wrong", [], "Press [F3] to read what."),
         WordKind.Fault => ("The game cannot go on", [], "Press [F3] to read why."),
         WordKind.MakingGround => ("Making the ground", [], null),
@@ -235,12 +235,13 @@ public static partial class GuiWords
         _ => ("The connection is lost", [], "The game does not try again. Press [F3] to read why, then start it again."),
     };
 
-    private static string Drawn(LandLook look) => look switch
+    // The key never goes to the old look: that is only what is left when the highland cannot be drawn, and the log says why.
+    private static string? Drawn(LandLook look) => look switch
     {
         LandLook.Rich => "The land is drawn in full",
         LandLook.Middle => "The land is drawn plainer",
         LandLook.Cheap => "The land is drawn plainest",
-        _ => "The plain sand from before",
+        _ => null,
     };
 
     /// <summary>The facts of a word for one who has read its explanation. Where there is not room for all, the cost and the reason go before what one sees.</summary>

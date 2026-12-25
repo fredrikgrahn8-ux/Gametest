@@ -38,14 +38,10 @@ public class LandLookTests
     }
 
     [Fact]
-    public void TheKeyGoesRoundThroughAllFour()
+    public void TheKeyGoesRoundAmongThreeAndNeverToTheOldOne()
     {
-        var seen = new HashSet<LandLook>();
-        for (var look = LandLook.Rich; seen.Add(look); look = LandLooks.Next(look))
-        {
-            // Goes on until one comes again.
-        }
-
-        Assert.Equal(4, seen.Count);
+        Assert.Equal([LandLook.Rich, LandLook.Middle, LandLook.Cheap], LandLooks.Round);
+        Assert.Equal([LandLook.Middle, LandLook.Cheap, LandLook.Rich], LandLooks.Round.Select(LandLooks.Next));
+        Assert.Equal(LandLook.Rich, LandLooks.Next(LandLook.Old));
     }
 }

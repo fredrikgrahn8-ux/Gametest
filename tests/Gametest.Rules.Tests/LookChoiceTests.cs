@@ -76,21 +76,39 @@ public class LookChoiceTests
     }
 
     [Fact]
-    public void ByHandTheKeyGoesRoundAsBefore()
+    public void ByHandTheKeyGoesRoundAmongThree()
     {
         var choice = new LookChoice([], null);
 
-        Assert.Equal([LandLook.Middle, LandLook.Cheap, LandLook.Old, LandLook.Rich], new[] { choice.Press(), choice.Press(), choice.Press(), choice.Press() });
+        Assert.Equal([LandLook.Middle, LandLook.Cheap, LandLook.Rich, LandLook.Middle], new[] { choice.Press(), choice.Press(), choice.Press(), choice.Press() });
     }
 
     [Fact]
-    public void TheOldLookIsNotKept()
+    public void TheOldLookIsWhereItIsAskedForAndTheKeyGoesOnFromItAndNeverBack()
     {
-        var choice = new LookChoice(["--look=cheap"], null);
+        var choice = new LookChoice(["--look=old"], new(LandLook.Middle, LookBy.Hand));
 
-        Assert.Equal(LandLook.Old, choice.Press());
+        Assert.Equal((LandLook.Old, LookBy.Hand), (choice.Look, choice.By));
         Assert.Null(choice.ToKeep);
-        Assert.Equal(LandLook.Rich, new LookChoice([], new(LandLook.Old, LookBy.Hand)).Look);
+        Assert.Equal(-1, SecondsUntilPlainer(choice, 0.2));
+        Assert.Equal(LandLook.Rich, choice.Press());
+        Assert.Equal(new LookKept(LandLook.Rich, LookBy.Hand), choice.ToKeep);
+        for (var i = 0; i < 6; i++)
+        {
+            Assert.NotEqual(LandLook.Old, choice.Press());
+        }
+    }
+
+    [Theory]
+    [InlineData(LookBy.Hand)]
+    [InlineData(LookBy.Itself)]
+    public void AnOldLookThatWasKeptCountsAsNothingKept(LookBy by)
+    {
+        var choice = new LookChoice([], new(LandLook.Old, by));
+
+        Assert.Equal((LandLook.Rich, LookBy.Nobody), (choice.Look, choice.By));
+        Assert.False(choice.TakeKept(new(LandLook.Old, by)));
+        Assert.InRange(SecondsUntilPlainer(choice, 0.1), 14, 16);
     }
 
     [Fact]
@@ -171,7 +189,7 @@ public class LookChoiceTests
         Assert.InRange(SecondsUntilPlainer(choice, 0.1), 14, 16);
         Assert.Equal(new LookKept(LandLook.Cheap, LookBy.Itself), choice.ToKeep);
         Assert.Equal(-1, SecondsUntilPlainer(choice, 0.1));
-        Assert.Equal([LandLook.Middle, LandLook.Cheap, LandLook.Old, LandLook.Rich], new[] { choice.Press(), choice.Press(), choice.Press(), choice.Press() });
+        Assert.Equal([LandLook.Middle, LandLook.Cheap, LandLook.Rich, LandLook.Middle], new[] { choice.Press(), choice.Press(), choice.Press(), choice.Press() });
         Assert.Equal(-1, SecondsUntilPlainer(choice, 0.1));
     }
 

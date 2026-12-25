@@ -191,7 +191,7 @@ internal sealed partial class LandView : Node3D
         closed.Dispose();
     }
 
-    /// <summary>F4 goes round among the looks; a window behind goes by it too, unless its own player has chosen.</summary>
+    /// <summary>F4 goes round among the three of the highland (<see cref="LandLooks.Round"/>); a window behind goes by it too, unless its own player has chosen.</summary>
     public override void _UnhandledKeyInput(InputEvent @event)
     {
         if (@event is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F4 })

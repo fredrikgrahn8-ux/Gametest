@@ -292,7 +292,7 @@ public class GuiTableTests
             yield return ($"{kind}", new() { Word = new(kind) });
         }
 
-        foreach (var look in Enum.GetValues<LandLook>())
+        foreach (var look in LandLooks.Round)
         {
             yield return ($"F4: {look}", new() { Word = new(WordKind.Look, (int)look) });
         }
