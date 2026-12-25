@@ -416,6 +416,23 @@ public class GuiKeysTests
     }
 
     [Fact]
+    public void TheKeyForTheLookIsAnsweredAlsoWhileTheGameSaysThatItHasChangedIt()
+    {
+        var said = new WordNow();
+        said.Say(new(WordKind.Plainer), 0);
+        said.Say(new(WordKind.Look, (int)LandLook.Rich), 1_000);
+        Assert.Equal(new Word(WordKind.Look, (int)LandLook.Rich), said.Now(5_999));
+        Assert.Null(said.Now(6_000));
+
+        said.Say(new(WordKind.Woke), 10_000);
+        said.Say(new(WordKind.Look, (int)LandLook.Middle), 11_000);
+        Assert.Equal(WordKind.Look, said.Now(11_000)!.Kind);
+        said.Say(new(WordKind.Hit, 20), 12_000);
+        said.Say(new(WordKind.Look, (int)LandLook.Cheap), 12_100);
+        Assert.Equal(WordKind.Hit, said.Now(12_100)!.Kind);
+    }
+
+    [Fact]
     public void WhatLastsStandsUntilItIsTakenBackAndTheWorstComesFirst()
     {
         var said = new WordNow();

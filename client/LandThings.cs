@@ -346,7 +346,7 @@ internal sealed class LandThings : IDisposable
     {
         try
         {
-            var form = await Task.Run(work);
+            var form = await Task.Run(work, CancellationToken.None);
             if (isGone)
             {
                 return null;

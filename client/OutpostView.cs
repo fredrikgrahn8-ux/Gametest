@@ -30,8 +30,7 @@ public partial class OutpostView : Node3D
     private uint layers = 1;
     private BorderView line = null!;
     private bool lineLaid;
-    private float seenOver;
-    private float lineLit = 1;
+    private LineLook lineLook = new(0, 1);
 
     /// <summary>Builds the boxes and the line; the boxes are hidden until they stand on the ground.</summary>
     public override void _Ready()
@@ -69,19 +68,18 @@ public partial class OutpostView : Node3D
             }
         }
 
-        if (!grassMetres.Equals(seenOver))
+        var look = new LineLook(grassMetres, lit);
+        if (look != lineLook)
         {
-            seenOver = grassMetres;
+            lineLook = look;
             line.SeeOver(grassMetres);
             line.OnlyNear(grassMetres > 0);
-        }
-
-        if (!lit.Equals(lineLit))
-        {
-            lineLit = lit;
             line.Light(lit);
         }
     }
+
+    /// <summary>What the line was told last: past how high grass it is seen, and how much it is lit.</summary>
+    private readonly record struct LineLook(float GrassMetres, float Lit);
 
     /// <summary>Stands the boxes on the ground, and lays the town's line on it once the ground is there.</summary>
     /// <param name="onGround">The drawn point on the ground for a place in centimetres.</param>

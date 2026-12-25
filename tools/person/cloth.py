@@ -13,11 +13,14 @@ import numpy as np
 from mathutils import Vector, Matrix, Quaternion
 from mathutils.bvhtree import BVHTree
 
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from tool_paths import allowed  # noqa: E402
+
 A = sys.argv[sys.argv.index("--") + 1:]
-OUT = A[1]
+OUT = allowed(A[1])
 SELF = "self" in A
 ONLY = [a[5:] for a in A if a.startswith("only=")]
-bpy.ops.wm.open_mainfile(filepath=A[0])
+bpy.ops.wm.open_mainfile(filepath=allowed(A[0]))
 arm = [o for o in bpy.data.objects if o.type == "ARMATURE"][0]
 suit = bpy.data.objects["Undersuit"]
 stand = {b.name: b.matrix_basis.copy() for b in arm.pose.bones}

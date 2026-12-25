@@ -1,11 +1,24 @@
 """Takes chosen members out of a zip on a server that serves ranges, and nothing else of it.
-   python3 -I rangezip.py list URL | get URL FOLDER PATTERN..."""
-import fnmatch, hashlib, io, os, sys, urllib.request, zipfile
+   python3 -I range_zip.py list URL | get URL FOLDER PATTERN...
+   Only from the servers under HOSTS, also when one of them sends us on to another."""
+import fnmatch, hashlib, io, os, sys, urllib.parse, urllib.request, zipfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from tool_paths import allowed  # noqa: E402
+HOSTS = ("files.makehumancommunity.org",)
 UA = {"User-Agent": "Mozilla/5.0 (compatible; generic-client)"}
+def known(url):
+    """The address, put together again from a server that is under HOSTS and the place on it; anything else stops the tool."""
+    u = urllib.parse.urlsplit(url)
+    if u.scheme != "https" or u.netloc not in HOSTS: raise SystemExit(f"{url} is not on a server that this is for: {', '.join(HOSTS)}")
+    return f"https://{HOSTS[HOSTS.index(u.netloc)]}{u.path}"
+class Onward(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return super().redirect_request(req, fp, code, msg, headers, known(newurl))
+OPENER = urllib.request.build_opener(Onward)
 class Remote(io.RawIOBase):
     def __init__(self, url):
         self.url, self.at, self.got = url, 0, 0
-        with urllib.request.urlopen(urllib.request.Request(url, headers=UA, method="HEAD")) as r:
+        with OPENER.open(urllib.request.Request(url, headers=UA, method="HEAD")) as r:
             self.size = int(r.headers["Content-Length"])
         self.block, self.start = b"", 0
     def seekable(self): return True
@@ -20,7 +33,7 @@ class Remote(io.RawIOBase):
         if not (self.start <= self.at and self.at + n <= self.start + len(self.block)):
             take = min(max(n, 1 << 18), self.size - self.at)
             q = urllib.request.Request(self.url, headers={**UA, "Range": f"bytes={self.at}-{self.at + take - 1}"})
-            with urllib.request.urlopen(q) as r:
+            with OPENER.open(q) as r:
                 if r.status != 206: raise SystemExit("no ranges")
                 self.block, self.start = r.read(), self.at
             self.got += len(self.block)
@@ -29,11 +42,11 @@ class Remote(io.RawIOBase):
         return self.block[o:o + n]
     def readinto(self, b):
         d = self.read(len(b)); b[:len(d)] = d; return len(d)
-r = Remote(sys.argv[2]); z = zipfile.ZipFile(r)
+r = Remote(known(sys.argv[2])); z = zipfile.ZipFile(r)
 if sys.argv[1] == "list":
     for i in z.infolist(): print(i.file_size, i.compress_size, i.filename)
 else:
-    out = os.path.realpath(sys.argv[3])
+    out = allowed(sys.argv[3])
     for i in z.infolist():
         if i.is_dir() or not any(fnmatch.fnmatch(i.filename, p) for p in sys.argv[4:]): continue
         to = os.path.realpath(os.path.join(out, i.filename))

@@ -13,11 +13,14 @@ import aud
 import bpy
 import numpy
 
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from tool_paths import allowed  # noqa: E402
+
 LOUDEST, MOST_LOUDER = 0.9, 8.0
 # Of H.264's constant rate factor: less is better.
 BEST_LOOK, WORST_LOOK = 20, 30
 
-movie, log, out = sys.argv[sys.argv.index("--") + 1:][:3]
+movie, log, out = (allowed(p) for p in sys.argv[sys.argv.index("--") + 1:][:3])
 most = float((sys.argv[sys.argv.index("--") + 1:] + ["24"])[3])
 with open(log, encoding="utf-8", errors="replace") as lines:
     shots = [(m[1], int(m[2]), int(m[3])) for m in re.finditer(r"^film: (.+) is from picture (\d+) to (\d+)$", lines.read(), re.M)]
@@ -25,9 +28,9 @@ if not shots:
     sys.exit("film: the log tells of no shot")
 
 # The game leaves room for a shot; a telephone has none to give away. The whole film gets one and the same gain, so that what is quiet beside what stays so.
-heard = aud.Sound(os.path.abspath(movie))
+heard = aud.Sound(movie)
 scene = bpy.context.scene
-clip = bpy.data.movieclips.load(os.path.abspath(movie))
+clip = bpy.data.movieclips.load(movie)
 rate, (wide, high), length = round(clip.fps), clip.size, clip.frame_duration
 samples, sampled = numpy.abs(heard.data()).max(axis=1), heard.specs[0]
 peak = max(float(samples[int((a - 1) / rate * sampled):int(b / rate * sampled)].max(initial=0.0)) for _, a, b in shots)
@@ -46,7 +49,7 @@ at = 1
 for name, first, last in shots:
     last = min(last, length)
     for channel, new in ((1, strips.new_movie), (2, strips.new_sound)):
-        strip = new(f"{name} {channel}", os.path.abspath(movie), channel, 1)
+        strip = new(f"{name} {channel}", movie, channel, 1)
         # The strip's own first picture is the movie's first: what comes before the shot is cut away, and it is moved to where the last one ended.
         strip.frame_offset_start = first - 1
         strip.frame_offset_end = strip.frame_duration - last
@@ -66,7 +69,7 @@ coded.audio_bitrate, coded.audio_mixrate, coded.audio_channels = 160, 48000, "ST
 coded.gopsize = 2 * rate
 coded.ffmpeg_preset = "BEST"
 render.use_file_extension = False
-render.filepath = os.path.abspath(out)
+render.filepath = out
 render.use_sequencer = True
 # The same look all through, so that rain and grass get the bits that a wall does without: as good as BEST_LOOK, and worse only as far as the size wants. Six steps of the factor halve the film.
 factor = BEST_LOOK

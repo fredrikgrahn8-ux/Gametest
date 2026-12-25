@@ -8,10 +8,14 @@ What is added to a suit's .glb when its parts are made, so that nothing has to b
 make_suit.py calls it. Alone: python3 tools/suits/finish.py <suit.glb> <person.glb> <suit.json>, on a file that has not been finished.
 """
 import json
+import os
 import struct
 import sys
 
 import numpy as np
+
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from tool_paths import allowed  # noqa: E402
 
 TYPES = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 WIDE = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
@@ -147,4 +151,4 @@ def finish(suit_file, person_file, measures_file):
 
 
 if __name__ == "__main__":
-    finish(*sys.argv[1:4])
+    finish(*(allowed(p) for p in sys.argv[1:4]))
