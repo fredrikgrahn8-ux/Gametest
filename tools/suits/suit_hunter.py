@@ -355,7 +355,17 @@ class Suit(suit_coat.Suit):
         inner = [row(t, -0.0036) for t in (0.0, 0.30, 0.62, 0.90, 0.985)]
         outer = [row(t, 0.0036) for t in (1.0, 0.90, 0.62, 0.30, 0.0)]
         rows = inner + [row(1.012, 0.0)] + outer
-        share = lambda p: self.mix(p, 0.32 * ease(p[:, 2], z0, z0 + 0.07), "neck_01", "spine_03")
+
+        def share(p):
+            w = self.mix(p, 0.32 * ease(p[:, 2], z0, z0 + 0.07), "neck_01", "spine_03")
+            if not self.shut:
+                return w
+            # The gaiter over the chin pushes the collar's ends along when he turns his head.
+            behind = 0.5 + 0.5 * unit((p - c) * V(1, 1, 0))[:, 1]
+            on = 0.70 * ease(behind, 0.62, 0.15) * ease(p[:, 2], z0 - 0.010, z0 + 0.050)
+            w *= (1 - on)[:, None]
+            w[:, self.P.at["head"]] += on
+            return w
         q = sheet(rows, False, "collar", "ChestPlate", STUFF["wax"], share, self.paint_collar)
         out = q.p.reshape(len(rows), n, 3)[-4:-1]
         if (normals_of(q.p, q.f).reshape(len(rows), n, 3)[-4:-1] * (out - c) * V(1, 1, 0)).sum() < 0:
@@ -769,7 +779,13 @@ class Suit(suit_coat.Suit):
             def sewn(p):
                 on = ease((p - a) @ d, s0 + 0.62 * (s1 - s0), s1)[:, None]
                 return four((1 - on) * w + on * carried(p, boot))
-            q = self.tube_shell(a, d, f, g, S, R, 0.0030, "shaft", "Boots", STUFF["leather"], sewn, self.paint_shaft)
+            # Its lower edge is only turned over: a hem that goes up again inside does not stand being made coarse.
+            at = lambda z, r: a + z * d + (r * np.cos(A))[:, None] * f + (r * np.sin(A))[:, None] * g
+            rows = [at(S[0] + 0.001, R[0] - 0.0030)] + [at(z, r) for z, r in zip(S, R)] + [at(S[-1] + 0.0010, R[-1] - 0.0022)]
+            q = sheet(rows, True, "shaft", "Boots", STUFF["leather"], sewn, self.paint_shaft)
+            if (normals_of(q.p, q.f) * (q.p - a - np.outer((q.p - a) @ d, d))).sum() < 0:
+                q.f, q.uv = q.f[:, ::-1], q.uv[:, ::-1]
+                q.atlas = q.uv
             q.told, q.matters = (a, d, f, g, s0, s1, x), 1.2
             self.add(q)
             self.tucked(a, d, f, g, x, S, R, 0 * turn)
