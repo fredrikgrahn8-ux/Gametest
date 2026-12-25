@@ -4,6 +4,9 @@ namespace Gametest.Rules.Tests;
 
 public class SuitMeasuresTests
 {
+    // Where the lining's cloth is among a suit's stuffs, as tools/suits/dyes.py has them.
+    private const int Lining = 4;
+
     [Fact]
     public void ReadsWhatTheMakerWrites()
     {
@@ -113,6 +116,43 @@ public class SuitMeasuresTests
 
         Assert.InRange(read.Sole, 0.01, 0.03);
         Assert.InRange(read.Back, 0.12, 0.35);
+    }
+
+    [Theory]
+    [InlineData("man", 0.0149)]
+    [InlineData("woman", 0)]
+    public void HeHasTheHuntersGaiterOverHisMouthAndSheHasHersUnderTheChin(string who, double metres)
+    {
+        // Else his breath would come out within the wool, or hers from the air before her.
+        var read = SuitMeasures.Read(File.ReadAllText(RepoFile($"client/suits/{who}_hunter.json")));
+
+        Assert.Equal(metres, read.MouthOver, 0.003);
+    }
+
+    [Theory]
+    [InlineData("man", false)]
+    [InlineData("woman", true)]
+    public void WhatIsBrickRedOnHerIsBoneOnHim(string who, bool isRed)
+    {
+        // Beside the gaiter and the flaps it is this that tells them apart from behind: the roll, the collar's lining and the patch.
+        var dyes = SuitMeasures.Read(File.ReadAllText(RepoFile($"client/suits/{who}_hunter.json"))).Dyes;
+
+        Assert.All(new[] { dyes.Whole[Lining], dyes.Bared[Lining], dyes.Sewn[0] }, colour => Assert.Equal(isRed, Part(colour, 1) > 1.2 * Part(colour, 3)));
+
+        static int Part(string colour, int at) => Convert.ToInt32(colour.Substring(at, 2), 16);
+    }
+
+    [Fact]
+    public void PeopleOfTheMatchWearTheSuitThatIsAskedForAndItIsTheHunters()
+    {
+        var dress = File.ReadAllText(RepoFile("client/PersonDress.cs"));
+
+        Assert.Contains("Suit Worn = Suit.Hunter;", dress, StringComparison.Ordinal);
+        Assert.Contains("void Ask() => SuitFiles.Ask(Worn);", dress, StringComparison.Ordinal);
+        Assert.Contains("bool HasCome => SuitFiles.HasCome(Worn);", dress, StringComparison.Ordinal);
+        Assert.Contains("WornSuit.PutOn(body, Worn)", dress, StringComparison.Ordinal);
+        // No other suit is named in what it does; the comments may tell of one.
+        Assert.DoesNotContain(dress.Split('\n'), line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal) && line.Contains("Suit.Coat", StringComparison.Ordinal));
     }
 
     private static string RepoFile(string path)
