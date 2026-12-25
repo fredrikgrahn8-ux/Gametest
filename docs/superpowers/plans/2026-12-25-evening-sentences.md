@@ -16,6 +16,14 @@ which were written for the old screen.
 
 Nothing in the evening waits for them. The check "owner plays" of a pull request that is to be merged does.
 
+## The guide is a draft until it is rehearsed
+
+On 25 December 2026 nobody has gone through `plays/143.json` from beginning to end: its steps come from the code and
+from the notes of earlier matches, each of them of a part. The file therefore says `"draft": true` and has no `tried`,
+the page and the section say that it is not to be played yet, and `check` warns of it. The rehearsal is on the final
+build, on 26 December 2026 in the afternoon. After it, the words and the minutes are corrected, `tried` gets the date and
+the system for each start that was gone through, and `draft` is taken away; the rules refuse a guide without either.
+
 ## 1. `sentences/first-expedition.feature`
 
 ```gherkin
@@ -85,7 +93,7 @@ Feature: The distress signal
   Scenario: The backpack lies where I fell
     Given me awake in the town without ore
     When I walk back and press E at the backpack
-    Then I have my 500 ore again, and the backpack is empty
+    Then it says "You took 500 ore" and "nothing is left"
 ```
 
 ## 3 to 6. Lines that no longer hold on this build

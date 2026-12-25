@@ -52,7 +52,7 @@
   ],
   "before": {
     "minutes": 5,
-    "note": "Det första fönstret heter @Vänster och det andra @Höger. [F1] byter vilket du styr, och bara det du styr tar emot tangenter. Gå med [W] [A] [S] [D] och vrid med musen. Du joggar från början; [X] byter mellan att jogga och gå, [Shift] springer och [Ctrl] kryper. [E] gör det som står på kortet vid din person: tryck kort, eller håll när det står {hold}. Med två fönster på samma dator hör du bara dina egna ljud: stegen och skotten från den andra hörs inte, och det är inget fel. Blir spelet för långsamt byter det själv till ett enklare land och säger det överst. *Stäng alltid* med [Esc] och krysset, aldrig med Ctrl+C.",
+    "note": "Det första fönstret heter @Vänster och det andra @Höger. [F1] byter vilket du styr, och bara det du styr tar emot tangenter. Gå med [W] [A] [S] [D] och vrid med musen. Du joggar från början; [X] byter mellan att jogga och gå, [Shift] springer och [Ctrl] kryper. [E] gör det som står på kortet vid din person: tryck kort, eller håll när det står {hold}. Med två fönster på samma dator hör du bara dina egna ljud: stegen och skotten från den andra hörs inte, och det är inget fel. Går spelet för långsamt: tryck [F4] tills det överst står {look 3 of 4}, som är lättast för datorn. Är bilden långsam i 15 sekunder byter spelet också själv, en gång, till ett enklare land och säger det överst. *Stäng alltid* med [Esc] och krysset, aldrig med Ctrl+C.",
     "steps": [
       {
         "in": "page",
@@ -71,6 +71,7 @@
       }
     ]
   },
+  "draft": true,
   "ifStuck": "Dör spelet, eller står det {The server is silent} i mer än en halv minut: skriv upp vad klockan är, stäng det som är kvar som i startens sista steg, och kör samma start från början. Det du redan har svarat står kvar. Händer det två gånger på samma ställe: välj *Håller inte*, skriv vad du såg och när, och ta nästa start.",
   "starts": [
     {
@@ -80,13 +81,6 @@
       },
       "minutes": 35,
       "preset": "evening",
-      "tried": [
-        {
-          "system": "Linux",
-          "date": "2026-12-25",
-          "by": "AI"
-        }
-      ],
       "overview": [
         {
           "what": "Staden: uppdrag och packning, 5 min",
@@ -158,12 +152,6 @@
           "relies": [
             "screen"
           ]
-        },
-        {
-          "in": "first",
-          "do": "tryck [F4] *en gång*. Då ritas landet enklare, på nivån mellan, och spelet går lättare.",
-          "until": "Bilden byter i @Vänster, och strax efter i @Höger. Står det redan {The land is drawn plainer now}: tryck inte, för då har spelet bytt själv. Hackar det fortfarande om en stund: tryck en gång till, så blir det enklast. Blir allt slät sand har du tryckt en gång för mycket: tryck två gånger till.",
-          "looksWrong": "det står ingenstans vilken nivå du har."
         },
         {
           "in": "first",
@@ -459,13 +447,6 @@
       },
       "minutes": 10,
       "preset": "outpost-distress",
-      "tried": [
-        {
-          "system": "Linux",
-          "date": "2026-12-25",
-          "by": "AI"
-        }
-      ],
       "overview": [
         {
           "what": "Siktet, 20 s",
@@ -499,7 +480,7 @@
         {
           "in": "both",
           "do": "titta. Vänta tills silon syns i båda.",
-          "until": "Det kan ta lika lång tid som första gången. Tryck inte F4 nu: spelet minns nivån från förra starten."
+          "until": "Det kan ta lika lång tid som första gången."
         },
         {
           "in": "both",
@@ -791,8 +772,8 @@
         "en": "I walk back and press [E] at the backpack"
       },
       "then": {
-        "sv": "det står {You took 500 ore} och {the backpack is empty}",
-        "en": "it says {You took 500 ore} and {the backpack is empty}"
+        "sv": "det står {You took 500 ore} och {nothing is left}",
+        "en": "it says {You took 500 ore} and {nothing is left}"
       }
     }
   ],
