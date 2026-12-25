@@ -1,7 +1,10 @@
 using System.Numerics;
 using Gametest.Logic.Outposts;
 using Gametest.Logic.Work;
+using Gametest.Rules.Bodies;
 using Gametest.Rules.Camera;
+using Gametest.Rules.Protocol;
+using Gametest.Rules.Solids;
 using Gametest.Rules.Tests;
 using Xunit;
 using Xunit.Abstractions;
@@ -101,6 +104,71 @@ public class CameraInTownTests(ITestOutputHelper says)
         wrongs.Take(40).ToList().ForEach(says.WriteLine);
         Assert.Empty(wrongs);
         Assert.InRange(few.Count, 0, all / 50);
+    }
+
+    /// <summary>Who is shot beside a house or the silo lies there for minutes: the whole body is in the picture then and the land round it, and the camera does not look down from over it.</summary>
+    [Fact]
+    public void WhoIsDownBesideAWallIsSeenFromBesideTheBody()
+    {
+        var (all, gone, steep, out_) = (0, 0.0, new List<string>(), new List<string>());
+        for (var x = -34.0; x <= 56; x += 0.9)
+        {
+            for (var z = -33.0; z <= 27; z += 0.9)
+            {
+                if (OutpostPlan.Solids.Min(s => s.On.From(100 * x, 100 * z)) / 100 is >= BodyMetres and <= 1)
+                {
+                    Down(Town, x, z, OutpostSlope.Height(x, z), new((int)Outpost.XCm, (int)Outpost.ZCm));
+                }
+            }
+        }
+
+        for (var along = -1.8; along <= 1.8; along += 0.3)
+        {
+            foreach (var (x, z) in new[] { (along, 1.81), (along, -1.81), (1.81, along), (-1.81, along) })
+            {
+                Down(Closed, x, z, 0, new((int)Silo.XCm, (int)Silo.ZCm));
+            }
+        }
+
+        void Down(OutpostSight sight, double x, double z, double ground, (int X, int Z) middle)
+        {
+            for (var turn = 0; turn < 4; turn++)
+            {
+                var heading = (turn * 90) + (all++ % 5 * 18);
+                var at = new State(middle.X + (int)Math.Round(100 * x), middle.Z + (int)Math.Round(100 * z), (short)(Math.IEEERemainder(heading, 360) * 100));
+                var lies = FallenBody.Of(at, 1 + (all % 2), SolidWorld.Of(silo: true, outpost: true).Obstacles);
+                var (fallen, walls, head, pose) = (new CameraOverFallen(), new CameraAtWalls(), new Vector3((float)x, (float)ground + 1.5f, (float)z), default(CameraPose));
+                for (var i = 0; i < 20; i++)
+                {
+                    var wanted = CameraRig.Pose(x, ground, z, heading, fallen.RoundDegreesNow, CameraRig.DefaultPitchDegrees, CameraRig.DefaultDistanceMetres, (_, _) => double.NegativeInfinity, 0.3);
+                    (wanted, var over) = fallen.Of(wanted, head, lies, (from, to) => sight.Free(from, to), 0.1);
+                    pose = walls.Of(wanted, over, (from, to) => sight.Free(from, to), sight.IsIn, false, 0.1, CameraRig.DefaultPitchDegrees);
+                }
+
+                var down = Math.Atan2(pose.Y - pose.LookY, Math.Sqrt(Math.Pow(pose.X - pose.LookX, 2) + Math.Pow(pose.Z - pose.LookZ, 2))) * 180 / Math.PI;
+                var what = $"{down:0} degrees down at {x:0.0},{z:0.0} to {heading}, gone {fallen.RoundDegreesNow:0} round";
+                gone += Math.Abs(fallen.RoundDegreesNow);
+                if (down > 50)
+                {
+                    steep.Add(what);
+                }
+
+                var isIn = new[] { 0, 0.9, 1.7 }.Select(b => lies.Middle(b)).All(m => CameraPicture.Of(pose, new Vector3((float)(x + m.X), (float)ground + 0.15f, (float)(z + m.Z)), 75) is { Up: > -0.5 and < 0.5, Right: > -0.8 and < 0.8 });
+                // Nor does anything stand between.
+                var seen = new Vector3((float)pose.X, (float)pose.Y, (float)pose.Z);
+                isIn &= new[] { 0, 0.9, 1.5 }.Select(b => lies.Middle(b)).All(m => sight.Free(new Vector3((float)(x + m.X), (float)ground + 0.3f, (float)(z + m.Z)), seen) >= 1);
+                if (!isIn)
+                {
+                    out_.Add(what);
+                }
+            }
+        }
+
+        says.WriteLine($"{all} places, the camera gone {gone / all:0} degrees round: {steep.Count} looked at from over it, {out_.Count} not wholly seen");
+        steep.Take(30).Concat(out_.Take(30)).ToList().ForEach(says.WriteLine);
+        Assert.InRange(all, 1_000, 100_000);
+        Assert.InRange(steep.Count, 0, all / 50);
+        Assert.InRange(out_.Count, 0, all / 50);
     }
 
     /// <summary>With the back to every wall of the plan, near it and farther from it, aslant and straight, and looking up, level and down: where the camera rests nothing broad is between, by the plan's own rectangles and by how broad the shadow is of what is drawn.</summary>

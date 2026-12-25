@@ -352,7 +352,7 @@ public partial class Match
         WorldAtMs = (long)lastWorldAtMs,
         XCm = (int)Math.Round(x * 100f),
         ZCm = (int)Math.Round(z * 100f),
-        LooksDegrees = headingDegrees + cameraYawOffset,
+        LooksDegrees = headingDegrees + CameraYawDegrees,
         HasSilo = welcome?.Silo ?? false,
         Job = job,
         JobAtMs = (long)jobAtMs,

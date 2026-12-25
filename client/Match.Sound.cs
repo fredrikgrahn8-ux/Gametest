@@ -37,7 +37,7 @@ public partial class Match
     {
         if (!smoke && MatchSound.Wanted(OS.GetCmdlineUserArgs()))
         {
-            AddChild(new MatchSound(SoundSees, () => headingDegrees + cameraYawOffset) { Name = "Sound" });
+            AddChild(new MatchSound(SoundSees, () => headingDegrees + CameraYawDegrees) { Name = "Sound" });
         }
     }
 

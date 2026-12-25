@@ -1,5 +1,8 @@
 using System.Numerics;
+using Gametest.Logic;
+using Gametest.Rules.Bodies;
 using Gametest.Rules.Camera;
+using Gametest.Rules.Protocol;
 using Xunit.Abstractions;
 
 namespace Gametest.Rules.Tests;
@@ -111,13 +114,15 @@ public class CameraAtWallsTests(ITestOutputHelper says)
     {
         foreach (var away in new[] { 0.31f, 0.4f, 0.6f, 0.9f, 1.2f, 1.6f })
         {
+            // Who has turned the camera back to the wall that the body lies along.
+            var lies = FallenBody.Of(new State(0, 0, 0), 1, [new Obstacle(-5000, (int)(100 * away), 5000, 900)]);
             foreach (var shelf in new[] { 1.75f, 1.95f, 5 })
             {
                 var sight = Among(Block(-50, 50, 0, 6, away, 9), Block(-50, 50, shelf, shelf + 0.2f, away - 0.4f, away));
                 var (walls, fallen, at) = (new CameraAtWalls(), new CameraOverFallen(), default(CameraPose));
                 for (var i = 0; i < 120; i++)
                 {
-                    var (wanted, over) = fallen.Of(Usual(), Head, 0, true, sight, Frame);
+                    var (wanted, over) = fallen.Of(Usual(), Head, lies, sight, Frame);
                     at = walls.Of(wanted, over, sight, Nowhere, false, Frame, CameraRig.DefaultPitchDegrees);
                     Assert.InRange(at.LookZ - at.Z, -20, -0.1);
                 }
