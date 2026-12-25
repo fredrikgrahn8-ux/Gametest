@@ -18,7 +18,7 @@ internal sealed class PlaceMaps : IDisposable
     private ImageTexture? placeMarks;
     private ImageTexture? scars;
     private ImageTexture? high;
-    private (Vector2 Gone, float Take, float Here, float Hills) clouds = (Vector2.Zero, 0, 1, 1);
+    private (Vector2 Gone, float Take, (string Name, float Value)[] Sun) clouds = (Vector2.Zero, 0, SunShare.At(1, 1, 1).Told);
     private HighlandShade? hills;
     private (Vector3 Sun, bool IsWanted) asked;
     private float marked = 1;
@@ -146,10 +146,10 @@ internal sealed class PlaceMaps : IDisposable
         TellAll("marked", marked);
     }
 
-    /// <summary>The shadows of clouds have gone so far, and take so much of the sun; and so much of it is left where one looks, which the sun itself has lost already. Of that, hills is what the ground's own hills leave.</summary>
-    public void Cloud(Vector2 gone, float take, float here, float hills = 1)
+    /// <summary>The shadows of clouds have gone so far, and take so much of the sun; and so much of it is left where one looks, which the sun itself has lost already.</summary>
+    public void Cloud(Vector2 gone, float take, SunShare sun)
     {
-        clouds = (gone, take, here, hills);
+        clouds = (gone, take, sun.Told);
         readers.ForEach(r => Tell(r.Reader));
     }
 
@@ -176,8 +176,10 @@ internal sealed class PlaceMaps : IDisposable
     {
         reader("clouds_gone", clouds.Gone);
         reader("clouds_take", clouds.Take);
-        reader("sun_here", clouds.Here);
-        reader("hills_here", clouds.Hills);
+        foreach (var (name, value) in clouds.Sun)
+        {
+            reader(name, value);
+        }
     }
 
     private async Task Follow()

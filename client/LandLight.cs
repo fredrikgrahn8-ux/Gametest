@@ -35,15 +35,8 @@ internal sealed class LandLight : IDisposable
     // The giant's light: the sun's, off clouds and ice.
     private static readonly Color GiantColour = new(1f, 0.93f, 0.82f);
 
-    // So much of the sun is left to what is not the ground at the least, for the ground's shaders divide by it: nobody sees so little.
-    private const double LeastLeft = 0.05;
-
     // By its gloss the ground's shader tells the sun from the light that the land gives back, so it has always a little: nobody sees so little.
     private const float LeastShine = 0.001f;
-
-    // How far one walks, and how much the sun moves, in degrees, before it is looked up anew how much of the sun the land leaves.
-    private const float LooksEveryMetres = 0.5f;
-    private const float LooksEveryDegrees = 0.02f;
 
     // So much of the night's colour is taken away.
     private const float NightPales = 0.25f;
@@ -65,7 +58,7 @@ internal sealed class LandLight : IDisposable
     private readonly DirectionalLight3D sun;
     private readonly Camera3D camera;
     private readonly PlaceMaps maps;
-    private readonly LandHorizon horizon;
+    private readonly SunLeft left;
     private readonly HighlandSky sky;
     private readonly DirectionalLight3D fill = new() { Name = "Fill", ShadowEnabled = false, LightSpecular = 0, LightCullMask = ThingsLayer, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly, Visible = false };
     private readonly Godot.Environment old;
@@ -77,13 +70,12 @@ internal sealed class LandLight : IDisposable
     private (uint Day, bool IsGiant)? shownHills;
     private float energy;
     private float take;
-    private double left = 1;
-    private (Vector3 At, float Height)? looked;
+    private float scatter;
 
     /// <summary>The light of a match; nothing is changed before <see cref="Show"/>.</summary>
     public LandLight(Node parent, WorldEnvironment world, DirectionalLight3D sun, Camera3D camera, PlaceMaps maps, LandHorizon horizon)
     {
-        (this.world, this.sun, this.camera, this.maps, this.horizon, old) = (world, sun, camera, maps, horizon, world.Environment);
+        (this.world, this.sun, this.camera, this.maps, left, old) = (world, sun, camera, maps, new SunLeft(horizon), world.Environment);
         before = (camera.Far, sun.DirectionalShadowMaxDistance, sun.DirectionalShadowSplit1, sun.DirectionalShadowSplit2, sun.DirectionalShadowSplit3, sun.ShadowBias, sun.ShadowNormalBias, sun.ShadowBlur,
             sun.DirectionalShadowFadeStart, sun.ShadowOpacity, sun.LightSpecular, sun.DirectionalShadowBlendSplits, sun.DirectionalShadowMode, sun.SkyMode);
         sky = new HighlandSky(parent, maps);
@@ -122,7 +114,11 @@ internal sealed class LandLight : IDisposable
     public bool IsStill { get; set; }
 
     /// <summary>What weather it is next is all there at once, and nothing drifts: for pictures.</summary>
-    internal void Hurry() => (IsStill, weather, shownSky, shownHills) = (true, null, null, null);
+    internal void Hurry()
+    {
+        (IsStill, weather, shownSky, shownHills) = (true, null, null, null);
+        left.Forget();
+    }
 
     /// <summary>The highland's light, as this quality has it; or with null the match's own again.</summary>
     public void Show(LandQuality? quality)
@@ -132,6 +128,7 @@ internal sealed class LandLight : IDisposable
         sky.ShowClouds(IsOn);
         fill.Visible = false;
         (shownSky, shownHills) = (null, null);
+        left.Forget();
         if (quality is null)
         {
             LightSettings.GiveBack();
@@ -212,36 +209,19 @@ internal sealed class LandLight : IDisposable
             gusts += new Vector2(0.92f, 0.39f) * (float)(delta * 4.2 * Math.Sqrt(Weather.Wind));
         }
 
-        // What the sun itself lights, as people and the silo, is lit as much as where one looks; the ground's shaders reckon from there.
-        Look(looksAt);
-        var here = Math.Max(HighlandWeather.Left(maps.Field, looksAt.X, looksAt.Z, gone, take) * left, LeastLeft);
-        sun.LightEnergy = (float)(energy * here);
-        maps.Cloud(new Vector2((float)gone.X, (float)gone.Z), take, (float)here, (float)Math.Max(left, LeastLeft));
+        // What the sun itself lights, as people and the silo, is lit as much as where one looks: with that everything goes into the evening that does not know the ground's own hills. The ground's shaders reckon from there.
+        var toSun = sun.Basis.Z.Normalized();
+        var hills = left.Follow(looksAt.X, looksAt.Z, (toSun.X, toSun.Y, toSun.Z), ShinesFrom, delta);
+        var share = SunShare.At(energy, HighlandWeather.Left(maps.Field, looksAt.X, looksAt.Z, gone, take), hills);
+        sun.LightEnergy = share.Energy;
+        sky.Air.FogSunScatter = share.Scatters(scatter);
+        maps.Cloud(new Vector2((float)gone.X, (float)gone.Z), take, share);
         maps.TellAll("gusts_gone", gusts);
         var part = Math.Clamp(camera.GlobalPosition.DistanceTo(looksAt) + BehindMetres, 2, NextPartMetres - 1) / sun.DirectionalShadowMaxDistance;
         if (!Mathf.IsEqualApprox(part, sun.DirectionalShadowSplit1))
         {
             sun.DirectionalShadowSplit1 = part;
         }
-    }
-
-    /// <summary>How much of a low sun the land leaves where one looks: with that everything goes into the evening that does not know the ground's own hills, as people and houses.</summary>
-    private void Look(Vector3 at)
-    {
-        if (ShinesFrom >= LandGround.SteepDegrees)
-        {
-            (left, looked) = (1, null);
-            return;
-        }
-
-        if (looked is { } last && last.At.DistanceTo(at) < LooksEveryMetres && Math.Abs(last.Height - ShinesFrom) < LooksEveryDegrees)
-        {
-            return;
-        }
-
-        looked = (at, ShinesFrom);
-        var toSun = sun.Basis.Z.Normalized();
-        left = horizon.Leave(at.X, at.Z, toSun.X, toSun.Y, toSun.Z);
     }
 
     public void Dispose()
@@ -307,7 +287,7 @@ internal sealed class LandLight : IDisposable
         var early = (1 - Math.Min(WeatherLook.Of(0).FogDensity / now.FogDensity, 1)) * (1 - now.Overcast);
         air.FogLightEnergy *= 1 - (EarlyHazePales * early);
         // Towards a low sun the air itself glows; nothing more of what is in it is hidden by that.
-        air.FogSunScatter = (0.12f + (0.2f * sky.Low * (1 - sky.Night))) * (1 - now.Overcast) * (1 - early);
+        scatter = (0.12f + (0.2f * sky.Low * (1 - sky.Night))) * (1 - now.Overcast) * (1 - early);
         // In thick fog the sky itself is gone, and what is over the haze is the overcast's own doing; until that is there the fog hides the sky.
         air.FogSkyAffect = now.FogDensity > 0.01f ? 1 - now.Overcast : 0;
         air.FogAerialPerspective = 0.7f * (1 - now.Overcast);
@@ -323,7 +303,7 @@ internal sealed class LandLight : IDisposable
         Misty = Math.Max(now.Mist, 0.34f * Math.Clamp((2 * sky.Low) - 1, 0, 1));
         Haze = new Vector3(haze.R, haze.G, haze.B);
         maps.TellAll("haze", new Vector4(haze.R, haze.G, haze.B, now.FogDensity));
-        maps.TellAll("haze_glows", (hour.SunEnergy * air.FogSunScatter * new Vector3(hour.Sun.Red, hour.Sun.Green * HighlandSky.Star.G, hour.Sun.Blue * HighlandSky.Star.B)));
+        maps.TellAll("haze_glows", (hour.SunEnergy * scatter * new Vector3(hour.Sun.Red, hour.Sun.Green * HighlandSky.Star.G, hour.Sun.Blue * HighlandSky.Star.B)));
         maps.TellAll("to_sun", toSun);
         maps.TellAll("closed_sky", now.Overcast);
         maps.TellAll("misty", Misty);
