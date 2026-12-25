@@ -1,4 +1,5 @@
 using Gametest.Client.Gui;
+using Gametest.Logic;
 using Gametest.Rules.Bodies;
 using Gametest.Rules.Protocol;
 using Godot;
@@ -84,6 +85,15 @@ public partial class Player : Node3D
 
     /// <summary>Whom the player has marked, where this window knows it.</summary>
     internal Player? Marks { get; set; }
+
+    /// <summary>How the player lies who is down, in the highland's look; null for one who is not.</summary>
+    internal FallenBody? Lies { get; private set; }
+
+    /// <summary>Whether the player is down. How one lies is settled when one falls, and stays so until one is up: from then on the mouse turns no more than one's own camera.</summary>
+    /// <param name="isDown">Whether he is.</param>
+    /// <param name="stood">Where the server has him, as all are told it.</param>
+    /// <param name="solids">All that is solid in the world.</param>
+    internal void IsDown(bool isDown, State stood, IReadOnlyList<Obstacle> solids) => Lies = isDown ? Lies ?? FallenBody.Of(stood, Number, solids) : null;
 
     /// <summary>The player does something once: it is shown at the next frame.</summary>
     internal void Does(PersonAct act) => acts |= act;

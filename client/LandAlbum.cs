@@ -6,6 +6,7 @@ using Gametest.Rules;
 using Gametest.Rules.Bodies;
 using Gametest.Rules.Camera;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Solids;
 using Godot;
 
 namespace Gametest.Client;
@@ -39,7 +40,7 @@ internal sealed partial class LandAlbum : Node3D
     private readonly List<Player> people = [];
     private readonly Dictionary<Player, Vector3> walks = [];
     private float[]? view;
-    private CameraPose? wanted;
+    private Func<double, CameraPose>? wanted;
     private double pitch = CameraRig.DefaultPitchDegrees;
     private CameraAtWalls atWalls = new();
     private CameraOverFallen overFallen = new();
@@ -272,6 +273,7 @@ internal sealed partial class LandAlbum : Node3D
         var own = people[0];
         known = known with { XCm = ground.WorldCm(own.Position.X), ZCm = ground.WorldCm(own.Position.Z), Speed = own.ShownSpeed };
         own.Seen = PersonDeeds.OfOwn(known);
+        LieDown(own);
         var others = people.Skip(1).Where(p => p.Visible).ToArray();
         var seen = PersonDeeds.OfOthers(known, [.. others.Select(p => new OtherKnown
         {
@@ -280,7 +282,14 @@ internal sealed partial class LandAlbum : Node3D
         for (var i = 0; i < others.Length; i++)
         {
             others[i].Seen = seen[i];
+            LieDown(others[i]);
         }
+
+        // As the server has them.
+        void LieDown(Player one) => one.IsDown(
+            one.Seen.Deed == Deed.Lies,
+            new State(ground.WorldCm(one.Position.X), ground.WorldCm(one.Position.Z), Heading.Normalise((int)Math.Round(-one.RotationDegrees.Y * 100.0))),
+            SolidWorld.Of(silo: true, outpost: true).Obstacles);
     }
 
     /// <summary>All walk ahead at this speed from now on.</summary>
@@ -348,18 +357,14 @@ internal sealed partial class LandAlbum : Node3D
         people.ForEach(p => p.GetNode<Label3D>("Id").Visible = !words.Contains("unnamed"));
         // The rules' heading is from the drawn north that is the other way round: a compass is easier to write.
         pitch = Given(words, "pitch") is { } steep ? Number(steep) : CameraRig.DefaultPitchDegrees;
-        var pose = CameraRig.Pose(
-            feet.X, feet.Y, feet.Z, 180 - heading, Number(Given(words, "aside") ?? "0"), pitch, Given(words, "distance") is { } distance ? Number(distance) : CameraRig.DefaultDistanceMetres,
-            (x, z) => ground.DrawnSurface((float)x, (float)z).Height, CameraSettings.GroundClearanceMetres);
-        if (Given(words, "shoulder") is { } side)
-        {
-            pose = Shoulder.Pose(
-                feet.X, feet.Y, feet.Z, 180 - heading, Number(Given(words, "aside") ?? "0"), pitch, CameraRig.DefaultDistanceMetres, side == "left" ? -1 : 1, Shoulder.AtFirst,
-                (x, z) => ground.DrawnSurface((float)x, (float)z).Height, CameraSettings.GroundClearanceMetres);
-        }
+        var (tilt, turned, far, side) = (pitch, Number(Given(words, "aside") ?? "0"), Given(words, "distance") is { } distance ? Number(distance) : CameraRig.DefaultDistanceMetres, Given(words, "shoulder"));
+        double Height(double x, double z) => ground.DrawnSurface((float)x, (float)z).Height;
+        CameraPose Pose(double round) => side is null
+            ? CameraRig.Pose(feet.X, feet.Y, feet.Z, 180 - heading, turned + round, tilt, far, Height, CameraSettings.GroundClearanceMetres)
+            : Shoulder.Pose(feet.X, feet.Y, feet.Z, 180 - heading, turned + round, tilt, CameraRig.DefaultDistanceMetres, side == "left" ? -1 : 1, Shoulder.AtFirst, Height, CameraSettings.GroundClearanceMetres);
 
-        camera.StandAt(pose);
-        wanted = words.Contains("walls") ? pose : null;
+        camera.StandAt(Pose(0));
+        wanted = words.Contains("walls") ? Pose : null;
         atWalls = new CameraAtWalls();
         overFallen = new CameraOverFallen();
     }
@@ -367,10 +372,10 @@ internal sealed partial class LandAlbum : Node3D
     /// <summary>The camera as the match has it beside what is solid, where <c>walls</c> asks for it; what is solid may come later than the player.</summary>
     private void KeepFromWalls(double delta)
     {
-        if (wanted is { } pose)
+        if (wanted is { } from)
         {
             var (sight, own) = (CameraPlace.Sight(land), people[0]);
-            (pose, var head) = overFallen.Of(pose, CameraPlace.Head(own.Position), -own.RotationDegrees.Y, own.Seen.Deed == Deed.Lies, sight, delta);
+            var (pose, head) = overFallen.Of(from(overFallen.RoundDegreesNow), CameraPlace.Head(own.Position), own.Lies, sight, delta);
             camera.StandAt(atWalls.Of(pose, head, sight, CameraPlace.IsIn(land), own.Seen.Works, delta, pitch));
         }
     }
@@ -426,6 +431,7 @@ internal sealed partial class LandAlbum : Node3D
         var feet = ground.Drawn((float)x, ground.DrawnHeight(xCm, zCm), (float)z);
         people[which].Place(feet, 180 - heading);
         people[which].Visible = isSeen;
+        people[which].IsDown(false, default, []);
         return feet;
     }
 

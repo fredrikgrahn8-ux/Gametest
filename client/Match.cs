@@ -251,6 +251,9 @@ public partial class Match : Node3D
     /// <summary>The camera's turn around the character, beside the heading, while <c>free_look</c> is held; in degrees.</summary>
     private double cameraYawOffset;
 
+    /// <summary>All of the camera's turn beside the heading: <see cref="cameraYawOffset"/>, and what it goes round one who lies with a wall behind.</summary>
+    private double CameraYawDegrees => cameraYawOffset + cameraOverFallen.RoundDegreesNow;
+
     /// <summary>The camera's pitch over the feet, in degrees; today's angle by default.</summary>
     private double cameraPitch = CameraRig.DefaultPitchDegrees;
 
@@ -983,12 +986,14 @@ public partial class Match : Node3D
         };
         own!.Marks = marked;
         own.Seen = PersonDeeds.OfOwn(known);
+        own.IsDown(downed, lastSent, Solids);
 
         var nodes = others.Select(o => (o.Value.Node, Told: othersTold.GetValueOrDefault(o.Key))).ToArray();
         var seen = PersonDeeds.OfOthers(known, [.. nodes.Select(o => OtherKnown.Of(o.Told, o.Node.ShownSpeed))]);
         for (var i = 0; i < nodes.Length; i++)
         {
             (nodes[i].Node.Seen, nodes[i].Node.Marks) = (seen[i], seen[i].Ready ? own : null);
+            nodes[i].Node.IsDown(seen[i].Deed == Deed.Lies, nodes[i].Told?.State ?? default, Solids);
         }
     }
 
@@ -1630,13 +1635,13 @@ public partial class Match : Node3D
     {
         var at = OwnFeet();
         var pose = CameraRig.Pose(
-            at.X, at.Y, at.Z, headingDegrees, cameraYawOffset, cameraPitch, cameraDistance,
+            at.X, at.Y, at.Z, headingDegrees, CameraYawDegrees, cameraPitch, cameraDistance,
             CameraGroundAt, CameraSettings.GroundClearanceMetres);
         pose = shoulder.Pose(pose, (side, place) => Shoulder.Pose(
-            at.X, at.Y, at.Z, headingDegrees, cameraYawOffset, cameraPitch, cameraDistance, side, place, CameraGroundAt, CameraSettings.GroundClearanceMetres));
+            at.X, at.Y, at.Z, headingDegrees, CameraYawDegrees, cameraPitch, cameraDistance, side, place, CameraGroundAt, CameraSettings.GroundClearanceMetres));
         var (sight, delta) = (CameraPlace.Sight(land), GetProcessDeltaTime());
         // In the old look nobody lies.
-        (pose, var head) = cameraOverFallen.Of(pose, CameraPlace.Head(at), headingDegrees, downed && land?.IsShown == true, sight, delta);
+        (pose, var head) = cameraOverFallen.Of(pose, CameraPlace.Head(at), land?.IsShown == true ? own!.Lies : null, sight, delta);
         // The one place for walls and roofs, whichever camera it is and over whichever shoulder.
         camera.StandAt(cameraAtWalls.Of(pose, head, sight, CameraPlace.IsIn(land), own!.Seen.Works, delta, cameraPitch));
     }

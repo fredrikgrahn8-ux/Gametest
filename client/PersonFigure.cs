@@ -20,8 +20,8 @@ internal readonly record struct WorkPlace(Vector3 Near, Vector3 Middle, float Ha
     public float? Ahead(Vector3 from, Vector3 way) => (float?)WorkReach.Ahead((from.X - Middle.X, from.Z - Middle.Z), (way.X, way.Z), Half);
 }
 
-/// <summary>What is round all of the people: the wind, and who or what is worth a look near this one.</summary>
-internal readonly record struct PersonSurroundings(Vector3 Wind, float Wet, WorkPlace? Work, Vector3? Near);
+/// <summary>What is round all of the people: the wind, and who or what is worth a look near this one; and for one who is down where there is room to lie.</summary>
+internal readonly record struct PersonSurroundings(Vector3 Wind, float Wet, WorkPlace? Work, Vector3? Near, FallenBody? Lies);
 
 /// <summary>
 /// One of the match's people: the man or the woman by the player's number, dressed (<see cref="PersonDress"/>), with a weapon, and doing what the match knows that the player does (<see cref="PersonSeen"/>). It stands where the
@@ -59,6 +59,8 @@ internal sealed partial class PersonFigure : Node3D
     private float works;
     private float palms;
     private float fell;
+    private FallenBody lying;
+    private float fellFrom;
     private Vector3 stood;
     private float sinceLeap = 1;
     private float stoop = 1;
@@ -241,7 +243,8 @@ internal sealed partial class PersonFigure : Node3D
         stood = here;
         if (!lies && fell > 0 && sinceLeap < 1)
         {
-            fell = 0;
+            // Nor does he turn round from the way he lay.
+            (fell, turned) = (0, 0);
             body.PosedLongSince();
         }
     }
@@ -253,7 +256,10 @@ internal sealed partial class PersonFigure : Node3D
         if (lies != (before.Deed == Deed.Lies))
         {
             body.Posed = lies ? PlaceholderBody.Fall : null;
+            fellFrom = GetParent<Node3D>().GlobalRotation.Y + turned;
         }
+
+        lying = around.Lies ?? lying;
 
         // Who lay there already when this one came to be seen has not just fallen.
         fell = lies && FramesShown == 1 ? 1 : Mathf.MoveToward(fell, lies ? 1 : 0, step / (lies ? 0.75f : 0.4f));
@@ -273,20 +279,40 @@ internal sealed partial class PersonFigure : Node3D
         // On its side at the right hand, the muzzle away.
         Transform3D OnGround()
         {
-            var (ahead, right) = (-GlobalBasis.Z.Normalized(), GlobalBasis.X.Normalized());
-            var at = GlobalPosition + (0.62f * right) - (0.25f * ahead);
+            var there = GetParent<Node3D>().GlobalPosition + Moved();
+            var rests = new Basis(new Quaternion(Vector3.Up, body.Ground?.DrawnSurface(there.X, there.Z).Up ?? Vector3.Up)) * new Basis(Vector3.Up, LiesTo);
+            var (ahead, right) = (-rests.Z, rests.X);
+            var at = there + ((float)lying.WeaponRight * right) - ((float)lying.WeaponBack * ahead);
             var (height, up) = body.Ground?.DrawnSurface(at.X, at.Z) ?? (at.Y, Vector3.Up);
-            var along = ((0.9f * ahead) + (0.35f * right)).Slide(up).Normalized();
+            var along = ((0.9f * ahead) + (Math.Sign(lying.WeaponRight) * 0.35f * right)).Slide(up).Normalized();
             var side = along.Cross(up).Normalized();
             return new Transform3D(new Basis(along, side, along.Cross(side)), new Vector3(at.X, height, at.Z) + (0.035f * up));
         }
     }
 
-    /// <summary>The body toward what it works on or aims at; and flat on the ground when it lies.</summary>
+    // Which way the body is turned that lies.
+    private float LiesTo => -Mathf.DegToRad((float)lying.HeadingDegrees);
+
+    // How far from where the player stands it lies, over the ground there.
+    private Vector3 Moved()
+    {
+        var by = new Vector3((float)lying.XMetres, 0, (float)lying.ZMetres);
+        if (by == Vector3.Zero || body.Ground is not { } ground)
+        {
+            return by;
+        }
+
+        var stands = GetParent<Node3D>().GlobalPosition;
+        return by with { Y = ground.DrawnSurface(stands.X + by.X, stands.Z + by.Z).Height - ground.DrawnSurface(stands.X, stands.Z).Height };
+    }
+
+    /// <summary>The body toward what it works on or aims at; and flat on the ground when it lies, on its feet still turned to where there is room and moved there.</summary>
     private void Turn(float step)
     {
         var wanted = 0f;
-        var own = GetParent<Node3D>().GlobalRotation.Y;
+        var parent = GetParent<Node3D>();
+        var own = parent.GlobalRotation.Y;
+        var share = Mathf.SmoothStep(0, 1, fell);
         if (now.Deed is not (Deed.None or Deed.Lies) && around.Work is { } place)
         {
             var to = place.Near - GlobalPosition;
@@ -298,13 +324,17 @@ internal sealed partial class PersonFigure : Node3D
             wanted = Math.Clamp(Mathf.AngleDifference(own, Mathf.Atan2(-to.X, -to.Z)), -MostTurned, MostTurned);
         }
 
-        turned += Mathf.AngleDifference(turned, wanted) * (1 - Mathf.Exp(-7 * step));
+        turned = now.Deed == Deed.Lies
+            // The mouse turns the player still, and not who lies there.
+            ? Mathf.AngleDifference(own, Mathf.LerpAngle(fellFrom, LiesTo, share))
+            : turned + (Mathf.AngleDifference(turned, wanted) * (1 - Mathf.Exp(-7 * step)));
         var stands = new Quaternion(Vector3.Up, turned);
+        var level = parent.GlobalBasis.Orthonormalized().Inverse();
+        Position = fell > 0 ? share * (level * Moved()) : Vector3.Zero;
         if (fell > 0 && body.Ground is { } ground)
         {
             var (_, up) = ground.DrawnSurface(GlobalPosition.X, GlobalPosition.Z);
-            var level = GetParent<Node3D>().GlobalBasis.Orthonormalized().Inverse() * up;
-            stands = Quaternion.Identity.Slerp(new Quaternion(Vector3.Up, level.Normalized()), fell) * stands;
+            stands = Quaternion.Identity.Slerp(new Quaternion(Vector3.Up, (level * up).Normalized()), fell) * stands;
         }
 
         Quaternion = stands;
