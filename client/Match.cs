@@ -256,7 +256,8 @@ public partial class Match : Node3D
 
     /// <summary>The camera's distance from the feet, in metres; today's distance by default.</summary>
     private double cameraDistance = CameraRig.DefaultDistanceMetres;
-    private readonly CameraReach cameraReach = new();
+    private readonly CameraAtWalls cameraAtWalls = new();
+    private readonly CameraOverFallen cameraOverFallen = new();
 
     // The other camera, over the shoulder, when the player has chosen it.
     private ShoulderCamera shoulder = null!;
@@ -1632,18 +1633,11 @@ public partial class Match : Node3D
             CameraGroundAt, CameraSettings.GroundClearanceMetres);
         pose = shoulder.Pose(pose, (side, place) => Shoulder.Pose(
             at.X, at.Y, at.Z, headingDegrees, cameraYawOffset, cameraPitch, cameraDistance, side, place, CameraGroundAt, CameraSettings.GroundClearanceMetres));
+        var (sight, delta) = (CameraPlace.Sight(land), GetProcessDeltaTime());
+        // In the old look nobody lies.
+        (pose, var head) = cameraOverFallen.Of(pose, CameraPlace.Head(at), headingDegrees, downed && land?.IsShown == true, sight, delta);
         // The one place for walls and roofs, whichever camera it is and over whichever shoulder.
-        camera.Position = BeforeWalls(at + (Vector3.Up * CameraSettings.HeadMetres), new Vector3((float)pose.X, (float)pose.Y, (float)pose.Z));
-        camera.LookAt(new Vector3((float)pose.LookX, (float)pose.LookY, (float)pose.LookZ), Vector3.Up);
-    }
-
-    /// <summary>The camera's place on the player's side of what stands between them; where nothing does, the place it has.</summary>
-    private Vector3 BeforeWalls(Vector3 head, Vector3 behind)
-    {
-        var way = behind - head;
-        var wanted = way.Length();
-        var far = cameraReach.Of(wanted, land?.Free(head, behind) ?? 1, GetProcessDeltaTime());
-        return far < wanted ? head + (way * (float)(far / wanted)) : behind;
+        camera.StandAt(cameraAtWalls.Of(pose, head, sight, CameraPlace.IsIn(land), own!.Seen.Works, delta, cameraPitch));
     }
 
     /// <summary>

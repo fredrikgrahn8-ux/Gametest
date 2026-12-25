@@ -57,6 +57,9 @@ public readonly record struct PersonSeen
     /// <summary>What one does.</summary>
     public Deed Deed { get; init; }
 
+    /// <summary>Whether that is work, done with the hands.</summary>
+    public bool Works => Deed is not (Deed.None or Deed.Lies);
+
     /// <summary>Whether that goes on just now, or is only held.</summary>
     public bool GoesOn { get; init; }
 

@@ -83,6 +83,9 @@ internal sealed class LandOutpost : IDisposable
         return sight.Free(new(one.X, one.Y, one.Z), new(other.X, other.Y, other.Z));
     }
 
+    /// <summary>Whether a drawn place is inside one of its houses or things.</summary>
+    public bool IsIn(Vector3 at) => sight is not null && quality is not null && sight.IsIn(new(at.X - middle.X, at.Y - middle.Y, at.Z - middle.Z));
+
     /// <summary>Keeps rain from falling under its roofs.</summary>
     public void Shelter(LandAir air)
     {

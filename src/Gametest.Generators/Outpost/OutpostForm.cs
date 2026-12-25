@@ -28,6 +28,9 @@ public sealed partial class OutpostForm
     private readonly Func<double, double, double> ground;
     private readonly int level;
 
+    /// <summary>How high the ground is that it stands on.</summary>
+    internal double GroundAt(double x, double z) => ground(x, z);
+
     /// <summary>The pieces.</summary>
     public IReadOnlyList<OutpostPiece> Pieces => pieces;
 
