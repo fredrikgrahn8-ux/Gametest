@@ -95,4 +95,43 @@ public class LooseClothTests
         Assert.Equal(0, LooseCloth.Hangs(0.1), 9);
         Assert.InRange(LooseCloth.Hangs(0.42), 0.3, 0.7);
     }
+
+    [Theory]
+    [InlineData(0.02, 0.30)]
+    [InlineData(0.10, 0.20)]
+    [InlineData(-0.05, 0.25)]
+    public void ItHangsClearOfALegThatIsBehindIt(double outward, double down)
+    {
+        const double radius = 0.10;
+
+        var angle = LooseCloth.Clear((outward, down, 0), radius, 0.3, 0);
+
+        // From the leg's middle straight to the strip's line, outward.
+        Assert.Equal(radius, (down * Math.Sin(angle)) - (outward * Math.Cos(angle)), 6);
+    }
+
+    [Fact]
+    public void ALegThatIsFarBesideOrBelowOrAboveItIsNotFelt()
+    {
+        Assert.Equal(0.1, LooseCloth.Clear((0.1, 0.2, 0.25), 0.1, 0.3, 0.1), 9);
+        Assert.Equal(0.1, LooseCloth.Clear((0.1, 0.55, 0), 0.1, 0.3, 0.1), 9);
+        Assert.Equal(0.1, LooseCloth.Clear((0.1, -0.1, 0), 0.1, 0.3, 0.1), 9);
+        Assert.Equal(0.1, LooseCloth.Clear((-0.4, 0.2, 0), 0.1, 0.3, 0.1), 9);
+    }
+
+    [Fact]
+    public void ItDoesNotLeapWhenALegComesToIt()
+    {
+        const double step = 0.001;
+
+        // A leg that comes from the side, from below, and from above: in a millimetre the cloth turns by as much as three degrees at the most.
+        for (var at = -0.3; at < 0.6; at += step)
+        {
+            Assert.InRange(Turn((0.12, 0.2, Math.Max(at, 0)), (0.12, 0.2, Math.Max(at + step, 0))), 0, 0.05);
+            Assert.InRange(Turn((0.12, at, 0), (0.12, at + step, 0)), 0, 0.05);
+            Assert.InRange(Turn((at, 0.2, 0), (at + step, 0.2, 0)), 0, 0.05);
+        }
+
+        static double Turn((double, double, double) from, (double, double, double) to) => Math.Abs(LooseCloth.Clear(to, 0.1, 0.3, 0) - LooseCloth.Clear(from, 0.1, 0.3, 0));
+    }
 }

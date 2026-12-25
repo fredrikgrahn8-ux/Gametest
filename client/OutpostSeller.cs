@@ -23,7 +23,7 @@ internal sealed partial class OutpostSeller : Node3D
 
     // What she has on: trousers and boots, and the front that keeps off what comes out of the casks that she weighs. No hat, no long coat and no cape: those are how one knows a comrade from afar, and they are against cold and wind,
     // which she is out of.
-    private static readonly Dictionary<GearSlot, Suit> Wears = new() { [GearSlot.LegGuards] = Suit.Coat, [GearSlot.Boots] = Suit.Coat, [GearSlot.Harness] = Suit.Counter };
+    private static readonly Dictionary<GearSlot, Suit> Wears = new() { [GearSlot.LegGuards] = Suit.Hunter, [GearSlot.Boots] = Suit.Hunter, [GearSlot.Harness] = Suit.Counter };
 
     // Her files: the body with its pictures, and those of each suit that she has something of. The players may have on another.
     private static readonly string[] files =
@@ -67,14 +67,14 @@ internal sealed partial class OutpostSeller : Node3D
     /// <summary>Reads what she is drawn with beside the frames: whether all of it has come. To be asked in each frame before she is made, or whoever makes her waits for the files.</summary>
     public static bool HasCome()
     {
-        // Her trousers and boots may be the players', and she may be the first who puts them on.
+        // Her trousers and boots are the players', and she may be the first who puts them on.
         if (!hasAsked)
         {
             hasAsked = true;
             PersonDress.Ask();
         }
 
-        // One after the other: with all of them at once the engine said, now and then, that it had waited for a load that was over.
+        // One after the other. With all of them at once the engine said, now and then, that it had waited for a load that was over: it tidies up after itself then, and what is read is whole. Whether this is what stopped it is not proven.
         while (read.Count < files.Length)
         {
             var file = files[read.Count];
