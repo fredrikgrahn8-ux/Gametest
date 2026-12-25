@@ -69,6 +69,23 @@ def faced(q, a, d, some):
         q.atlas = q.uv
 
 
+def outward(q, middle):
+    """The same piece with its face turned away from a place."""
+    if (normals_of(q.p, q.f) * (q.p - middle)).sum() < 0:
+        q.f, q.uv = q.f[:, ::-1], q.uv[:, ::-1]
+        q.atlas = q.uv
+    return q
+
+
+def open_behind(q, out):
+    """What lies against the cloth is never seen, and is left out."""
+    n = np.cross(q.p[q.f[:, 1]] - q.p[q.f[:, 0]], q.p[q.f[:, 2]] - q.p[q.f[:, 0]])
+    k = unit(n) @ out > -0.75
+    q.f, q.uv = q.f[k], q.uv[k]
+    q.atlas = q.uv
+    return q
+
+
 class Suit(suit_coat.Suit):
     def __init__(self, P, cache):
         super().__init__(P, cache)
@@ -175,14 +192,6 @@ class Suit(suit_coat.Suit):
         if piece.count is None and piece.name in THINNED:
             piece.count, piece.reach = THINNED[piece.name], 0.003
         return super().add(piece)
-
-    @staticmethod
-    def outward(q, middle):
-        """The same piece with its face turned away from a place."""
-        if (normals_of(q.p, q.f) * (q.p - middle)).sum() < 0:
-            q.f, q.uv = q.f[:, ::-1], q.uv[:, ::-1]
-            q.atlas = q.uv
-        return q
 
     # ---- the shoulders
     def cloth(self):
@@ -463,7 +472,7 @@ class Suit(suit_coat.Suit):
             share = lambda p: self.mix(p, 0.72 + 0 * p[:, 0], "neck_01", "spine_03")
         q = sheet(rings, True, "gaiter", "ChestPlate", STUFF["knit"], share, self.paint_gaiter)
         q.told, q.matters = (c, eye, len(rings)), 1.4
-        self.add(self.outward(q, V(0, c[1] - 0.03, 0) + V(0, 0, q.p[:, 2].mean())))
+        self.add(outward(q, V(0, c[1] - 0.03, 0) + V(0, 0, q.p[:, 2].mean())))
 
     # ---- the cap
     def crown_at(self, a, z):
@@ -502,7 +511,7 @@ class Suit(suit_coat.Suit):
             slack = 0.0075 * ease(np.array([z]), 0.30, 0.75)[0] * soft(1.2, 1.7 * z)
             pieces = -0.0022 * np.abs(np.cos(3 * A)) ** 8 * ease(np.array([z]), 0.20, 0.5)[0]
             rows.append(ring + unit((ring - V(0, c[1], c[2] + 0.02)))* (slack + pieces)[:, None])
-        q = self.outward(sheet(rows, True, "cap crown", "Helmet", STUFF["felt"], head, self.paint_crown), V(0, c[1], c[2] + 0.03))
+        q = outward(sheet(rows, True, "cap crown", "Helmet", STUFF["felt"], head, self.paint_crown), V(0, c[1], c[2] + 0.03))
         q.told, q.matters = (c, r, slope, high), 1.4
         self.add(q)
         self.peak(head)
@@ -629,15 +638,6 @@ class Suit(suit_coat.Suit):
         self.add(ribbon(path + way * np.broadcast_to(over, b.shape)[:, None], no, 0.025, 0.0030, "goggles strap", "Helmet", STUFF["canvas"], w, self.paint_strap)).matters = 1.2
 
     # ---- at the belt
-    @staticmethod
-    def open_behind(q, out):
-        """What lies against the cloth is never seen, and is left out."""
-        n = np.cross(q.p[q.f[:, 1]] - q.p[q.f[:, 0]], q.p[q.f[:, 2]] - q.p[q.f[:, 0]])
-        k = unit(n) @ out > -0.75
-        q.f, q.uv = q.f[k], q.uv[k]
-        q.atlas = q.uv
-        return q
-
     def at_belt(self, turn, down, out):
         """A place at the belt, so far round, so far down from it and so far out from the cloth there; and the way out."""
         z = self.cut.belt
@@ -665,7 +665,7 @@ class Suit(suit_coat.Suit):
                 q[:, 2] *= 1 - 0.22 * ease(q[:, 1], -0.3, 1.0) * (q[:, 2] > 0)
                 q[:, 1] -= 0.05 * (1 - q[:, 0] ** 2) * ease(-q[:, 1], 0.3, 1)
                 return q
-            q = self.add(self.open_behind(rounded(size, (6, 6, 3), 8, "pouch", "Belt", STUFF["canvas"], w, o, axes, self.paint_pouch, bulge=0.007, shape=sag), out))
+            q = self.add(open_behind(rounded(size, (6, 6, 3), 8, "pouch", "Belt", STUFF["canvas"], w, o, axes, self.paint_pouch, bulge=0.007, shape=sag), out))
             q.told = (o, axes, size)
             lid = (size[0] + 0.008, size[1] * 0.52, size[2] * 0.86 + 0.010)
             at = o + up * (size[1] * 0.5 - lid[1] * 0.5 + 0.007) + out * 0.0015
@@ -675,7 +675,7 @@ class Suit(suit_coat.Suit):
                 q[:, 2] += 0.12 * ease(-q[:, 1], -0.6, 1.0) * (q[:, 2] > 0)
                 q[:, 1] -= 0.16 * (1 - q[:, 0] ** 2) * ease(-q[:, 1], 0.2, 1) * (q[:, 2] > 0)
                 return q
-            q = self.add(self.open_behind(rounded(lid, (6, 4, 3), 8, "pouch lid", "Belt", STUFF["leather"], w, at, axes, self.paint_lid_, bulge=0.004, shape=lie), out))
+            q = self.add(open_behind(rounded(lid, (6, 4, 3), 8, "pouch lid", "Belt", STUFF["leather"], w, at, axes, self.paint_lid_, bulge=0.004, shape=lie), out))
             q.told = (at, axes, lid)
             self.box((0.022, 0.030, 0.0080), (2, 2, 1), "pouch latch", "Belt", w, at - up * lid[1] * 0.52 + out * (lid[2] / 2 + 0.0070), out, self.paint_latch, up=up)
 
