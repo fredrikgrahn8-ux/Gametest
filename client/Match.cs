@@ -46,6 +46,10 @@ public partial class Match : Node3D
     private const float BorderLiftMetres = 0.04f;
     private const string HitchOption = "--hitch-every=";
     private const int HitchMs = 300;
+
+    // Set to anything, both windows of a test match draw as always, whichever is in front (WindowBehind): a way back without another build. The second window has it from the first.
+    private const string DrawBothVariable = "GAMETEST_DRAW_BOTH";
+
     private const int FallsBeforeWarning = 3;
     private const ulong SmokeWelcomeLimitMs = 15_000;
     private const long HitShownMs = 1_000;
@@ -672,9 +676,13 @@ public partial class Match : Node3D
             try
             {
                 handoff = new ControlHandoff(s, HandoffPort);
-                // A film and a run of frames are given each picture its time, and nobody is in front of them.
-                if (timeline is null && !OS.HasFeature("movie"))
+                if (OS.HasEnvironment(DrawBothVariable))
                 {
+                    GD.Print($"match: {DrawBothVariable} is set, and both windows draw as always");
+                }
+                else if (timeline is null && !OS.HasFeature("movie"))
+                {
+                    // A film and a run of frames are given each picture its time, and nobody is in front of them.
                     AddChild(new WindowBehind(handoff, () => land is { IsShown: true, IsReady: true, IsCovered: false } && start?.IsSeen != false));
                 }
             }
