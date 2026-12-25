@@ -369,7 +369,7 @@ public class GaitTests
         tracker.Observe(100, 50, 0);
         tracker.Observe(50, 90, 0);
         Near(0, tracker.Shown(100));
-        tracker.Observe(150, 1000, 0);
+        tracker.Observe(150, 40, 0);
         Assert.InRange(tracker.Shown(150), 0, Gait.MaxShownSpeed);
         Assert.True(tracker.Shown(150) > 1);
     }
@@ -404,5 +404,15 @@ public class GaitTests
 
         Assert.Equal(Gait.Sprint, longer.Clip);
         Assert.InRange(longer.PlayRate * 1.1, plain.PlayRate - 1e-9, plain.PlayRate + 1e-9);
+    }
+
+    [Fact]
+    public void WhoIsSuddenlyInAnotherPlaceHasNotRunThere()
+    {
+        var tracker = new GaitTracker();
+        tracker.Observe(0, 0, 0);
+        tracker.Observe(16, 750, 0);
+
+        Assert.Equal(0, tracker.Shown(16));
     }
 }

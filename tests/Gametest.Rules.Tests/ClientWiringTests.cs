@@ -48,12 +48,12 @@ public partial class ClientWiringTests
 
     // A backpack lay there as a plain yellow box for a second, for its form was first asked for when somebody had fallen.
     [Fact]
-    public void TheBackpacksFormIsAskedForAtTheStartAndNoThingIsABoxWhileItsFormIsAwaited()
+    public void TheBackpacksFormIsAskedForAtTheStartAndAnAwaitedThingIsShownAsTheRulesSay()
     {
         var things = ClientProject.RepoFile("client", "LandThings.cs");
 
-        Assert.Contains("GearThings.TestSuit, Backpacks.Recipe }", things, StringComparison.Ordinal);
-        Assert.Contains("Await(box, !lost.Contains(recipe));", things, StringComparison.Ordinal);
+        Assert.Contains("foreach (var recipe in new[] { Backpacks.Recipe, ", things, StringComparison.Ordinal);
+        Assert.Contains("Show(box, AwaitedThing.ShowsBox(recipe, ", things, StringComparison.Ordinal);
     }
 
     [GeneratedRegex(@"TapActions =\s*\[(.*?)\];", RegexOptions.Singleline)]

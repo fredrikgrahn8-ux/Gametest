@@ -2812,7 +2812,8 @@ public sealed partial class Cell
     /// last decision turn (every <see cref="Buoy.DecideEveryTurns"/> turns, and when a player is added), held by its
     /// memory of each other (<see cref="SenseMemory"/>), or within <see cref="Perceiving.NearCm"/> now; and always the
     /// other it holds a mark on and an other whose lock on it warns it. In a world with the distress signal whoever it was
-    /// sent as they went down is sent for <see cref="Gametest.Logic.Outposts.DistressSignal.SeenToFallSeconds"/> more.
+    /// sent as they went down is sent for <see cref="Gametest.Logic.Outposts.DistressSignal.SeenToFallSeconds"/> more,
+    /// and nobody's sight of one who wakes goes along to the place it wakes in.
     /// </para>
     /// A lock whose target is gone or beyond <see cref="SensorLock.MarkRangeCm"/> is dropped for good; in a world with the
     /// distress signal (<see cref="HasDistress"/>) also one whose target is down, on whichever cell server it fell.
@@ -2843,6 +2844,7 @@ public sealed partial class Cell
         }
 
         takenShots.RemoveWhere(s => (long)s.ShotTurn + ShadowLifetimeTurns <= turn);
+        ForgetTheWoken();
 
         if (turn % Buoy.DecideEveryTurns == 0)
         {
@@ -2867,6 +2869,7 @@ public sealed partial class Cell
         IReadOnlyList<(int PlayerId, WorldState Message)> states =
             [.. members.Select(m => (m.Key, new WorldState(turn, [.. Perceived(m.Key, m.Value, seen)], YouOf(m.Value), DayMs, (byte)Weather)))];
         RememberWhoIsUp(states);
+        RememberWhoLies(seen);
         locksCutByHit.Clear();
         foreach (var member in members.Values)
         {

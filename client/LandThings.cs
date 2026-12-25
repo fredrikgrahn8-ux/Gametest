@@ -2,13 +2,14 @@ using Gametest.Generators;
 using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
+using Gametest.Rules;
 using Godot;
 
 namespace Gametest.Client;
 
 /// <summary>
 /// The silo, the crates, the tools and the buoys of the match in their forms, each where the match has its own plain box or post, and as the server tells them: the silo's casing, lock and vessel are as far as the job has
-/// come. The match's own are only hidden, with their labels left, and come back when this goes. The forms are worked out beside the frames; until one is done the silo and the buoys are their boxes, and a thing that lies about is not seen at all.
+/// come. The match's own are only hidden, with their labels left, and come back when this goes. The forms are worked out beside the frames; until one is done the silo and the buoys are their boxes, and what is seen of a thing that lies about is as <see cref="AwaitedThing"/> has it.
 /// </summary>
 internal sealed class LandThings : IDisposable
 {
@@ -43,8 +44,8 @@ internal sealed class LandThings : IDisposable
     private readonly float sunk;
     private readonly Dictionary<CrateRecipe, ThingSurfaces?> forms = [];
     private readonly Dictionary<MeshInstance3D, (CrateRecipe Recipe, int Id, Node3D Node)> dressed = [];
-    // The boxes of things whose form is not done yet: neither they nor their names are seen.
-    private readonly HashSet<MeshInstance3D> awaited = [];
+    // The boxes of things whose form is not done yet, which thing it is, and since when it could have been seen, in milliseconds.
+    private readonly Dictionary<MeshInstance3D, (int Id, ulong Since)> awaited = [];
     private readonly Dictionary<MeshInstance3D, (SpotLight3D Light, MeshInstance3D Glass)> lamps = [];
     private readonly ArrayMesh glassForm = MeshAdapter.ToArrayMesh(BuoyForm.Glass());
     private readonly ShaderMaterial litGlass = NewGlass(true);
@@ -71,8 +72,8 @@ internal sealed class LandThings : IDisposable
         stead.AddChild(debris);
         node.AddChild(stead);
         parent.AddChild(node);
-        // Those that are always the same, before anybody comes to them; the backpack before anybody falls.
-        foreach (var recipe in new[] { GearThings.CuttingTorch, GearThings.TestTool, CellThings.Pack, CellThings.Cassette, CrateRecipe.First, GearThings.TestSuit, Backpacks.Recipe })
+        // Those that are always the same, before anybody comes to them; the backpack first, for it is never a box while it is waited for.
+        foreach (var recipe in new[] { Backpacks.Recipe, GearThings.CuttingTorch, GearThings.TestTool, CellThings.Pack, CellThings.Cassette, CrateRecipe.First, GearThings.TestSuit })
         {
             Ask(recipe);
         }
@@ -129,7 +130,8 @@ internal sealed class LandThings : IDisposable
     }
 
     /// <summary>One frame more: each form is where the match's own thing is now.</summary>
-    public void Follow()
+    /// <param name="isCovered">Whether something stands before all of it, so that nothing is missed yet.</param>
+    public void Follow(bool isCovered)
     {
         var isThere = silo.IsVisibleInTree() && silo.Box.Visible;
         stead.Visible = isThere;
@@ -139,7 +141,7 @@ internal sealed class LandThings : IDisposable
         foreach (var (box, recipe, id) in crates.Shown)
         {
             there.Add(box);
-            Dress(box, recipe, id);
+            Dress(box, recipe, id, isCovered);
         }
 
         foreach (var (box, one) in dressed.Where(d => !there.Contains(d.Key)).ToArray())
@@ -147,6 +149,11 @@ internal sealed class LandThings : IDisposable
             one.Node.QueueFree();
             box.Layers = Seen;
             dressed.Remove(box);
+        }
+
+        foreach (var box in awaited.Keys.Where(b => !there.Contains(b)).ToArray())
+        {
+            NoLongerAwait(box);
         }
 
         foreach (var (root, post, isLit) in buoys.Posts)
@@ -166,9 +173,9 @@ internal sealed class LandThings : IDisposable
             one.Node.Free();
         }
 
-        foreach (var box in awaited.ToArray())
+        foreach (var box in awaited.Keys.ToArray())
         {
-            Await(box, false);
+            NoLongerAwait(box);
         }
 
         foreach (var (root, post, _) in buoys.Posts)
@@ -209,7 +216,7 @@ internal sealed class LandThings : IDisposable
         return new Transform3D(new Basis(up.Cross(ahead), up, ahead), at - (SunkMetres * up));
     }
 
-    private void Dress(MeshInstance3D box, CrateRecipe recipe, int id)
+    private void Dress(MeshInstance3D box, CrateRecipe recipe, int id, bool isCovered)
     {
         if (dressed.TryGetValue(box, out var has))
         {
@@ -226,12 +233,11 @@ internal sealed class LandThings : IDisposable
 
         if (Ask(recipe) is not { } form)
         {
-            // What will never have a form is better seen as a box than not at all.
-            Await(box, !lost.Contains(recipe));
+            Await(box, recipe, id, isCovered);
             return;
         }
 
-        Await(box, false);
+        NoLongerAwait(box);
 
         var one = new Node3D { Name = $"Thing{id}" };
         form.AddTo(one, new Wear(Condition, 1 + Math.Abs(id % 997)), surface.Gathered);
@@ -241,13 +247,27 @@ internal sealed class LandThings : IDisposable
         dressed[box] = (recipe, id, one);
     }
 
-    private void Await(MeshInstance3D box, bool isAwaited)
+    private void Await(MeshInstance3D box, CrateRecipe recipe, int id, bool isCovered)
     {
-        if (isAwaited ? awaited.Add(box) : awaited.Remove(box))
+        var now = Time.GetTicksMsec();
+        if (isCovered || !awaited.TryGetValue(box, out var one) || one.Id != id)
         {
-            box.Layers = box.GetNode<Label3D>("Label").Layers = isAwaited ? Hidden : Seen;
+            awaited[box] = one = (id, now);
+        }
+
+        Show(box, AwaitedThing.ShowsBox(recipe, (now - one.Since) / 1000.0, lost.Contains(recipe)));
+    }
+
+    private void NoLongerAwait(MeshInstance3D box)
+    {
+        if (awaited.Remove(box))
+        {
+            Show(box, true);
         }
     }
+
+    // The box and its name.
+    private static void Show(MeshInstance3D box, bool isSeen) => box.Layers = box.GetNode<Label3D>("Label").Layers = isSeen ? Seen : Hidden;
 
     private static ShaderMaterial NewGlass(bool isLit)
     {
