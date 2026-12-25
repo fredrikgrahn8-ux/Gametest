@@ -34,16 +34,47 @@ public class SunShareTests
         Assert.Equal(1.7 * clouds * 0.35, share.Energy * 0.35 / Told(share, "hills_here"), clouds * hills < SunShare.Least ? 0.02 : 1e-5);
     }
 
-    /// <summary>The far haze's glow is not put out when one steps into the shade.</summary>
+    /// <summary>
+    /// The far haze is nowhere brighter because one stands in the shade: towards the sun its glow goes with the sun, and on the other side, where a light shines that has lost nothing, it is what it was. Reckoned as the
+    /// engine does (scene_forward_clustered.glsl, fog_process): every directional light there is, whatever its mask, by its strength and the eighth power of how straight one looks towards it.
+    /// </summary>
     [Theory]
     [MemberData(nameof(Shares))]
     [InlineData(1, 0)]
     [InlineData(0.5, 0.04)]
-    public void TheHazeGlowsAsMuchWhereverOneStands(double clouds, double hills)
+    public void TheHazeGlaresNowhereWhereverOneStands(double clouds, double hills)
     {
-        var share = SunShare.At(1.7, clouds, hills);
-        Assert.Equal(1.7 * 0.32, share.Energy * share.Scatters(0.32f), 1e-5);
-        Assert.InRange(share.Scatters(0.32f), 0.3199, 6.4001);
+        const double west = 266, east = west - 180, fill = 0.35;
+        for (var degrees = 0; degrees < 360; degrees += 15)
+        {
+            var open = Haze(SunShare.At(1.7, 1, 1), degrees);
+            var shaded = Haze(SunShare.At(1.7, clouds, hills), degrees);
+            Assert.InRange(shaded, 0, open + 1e-6);
+            if (Towards(degrees - west) <= 0)
+            {
+                Assert.Equal(open, shaded, 1e-6);
+            }
+        }
+
+        static double Haze(SunShare share, double looks) => Scatter * ((share.Energy * Towards(looks - west)) + (fill * Towards(looks - east)));
+
+        static double Towards(double off) => Math.Pow(Math.Max(Math.Cos(off * Math.PI / 180), 0), 8);
+    }
+
+    // As LandLight has it with a low sun. It is given once for every hour, and by nothing that knows where one stands: that is asked of the client's own text.
+    private const double Scatter = 0.32;
+
+    [Fact]
+    public void HowMuchTheHazeScattersIsTheHoursAlone()
+    {
+        var light = HighlandShaderTests.Client("LandLight.cs");
+        Assert.Equal(2, light.Split("FogSunScatter = ").Length);
+        Assert.DoesNotContain("FogSunScatter *=", light, StringComparison.Ordinal);
+        Assert.DoesNotContain("FogSunScatter /=", light, StringComparison.Ordinal);
+        var sky = light[light.IndexOf("private void ShowSky(", StringComparison.Ordinal)..];
+        Assert.Contains("air.FogSunScatter = (0.12f + (0.2f * sky.Low * (1 - sky.Night))) * (1 - now.Overcast) * (1 - early);", sky, StringComparison.Ordinal);
+        // No third light either: the engine asks every pixel about each, and that costs more than a millisecond.
+        Assert.Equal(2, light.Split("new() { Name = ").Length);
     }
 
     [Fact]

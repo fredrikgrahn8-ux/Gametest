@@ -70,7 +70,6 @@ internal sealed class LandLight : IDisposable
     private (uint Day, bool IsGiant)? shownHills;
     private float energy;
     private float take;
-    private float scatter;
 
     /// <summary>The light of a match; nothing is changed before <see cref="Show"/>.</summary>
     public LandLight(Node parent, WorldEnvironment world, DirectionalLight3D sun, Camera3D camera, PlaceMaps maps, LandHorizon horizon)
@@ -214,7 +213,6 @@ internal sealed class LandLight : IDisposable
         var hills = left.Follow(looksAt.X, looksAt.Z, (toSun.X, toSun.Y, toSun.Z), ShinesFrom, delta);
         var share = SunShare.At(energy, HighlandWeather.Left(maps.Field, looksAt.X, looksAt.Z, gone, take), hills);
         sun.LightEnergy = share.Energy;
-        sky.Air.FogSunScatter = share.Scatters(scatter);
         maps.Cloud(new Vector2((float)gone.X, (float)gone.Z), take, share);
         maps.TellAll("gusts_gone", gusts);
         var part = Math.Clamp(camera.GlobalPosition.DistanceTo(looksAt) + BehindMetres, 2, NextPartMetres - 1) / sun.DirectionalShadowMaxDistance;
@@ -287,7 +285,8 @@ internal sealed class LandLight : IDisposable
         var early = (1 - Math.Min(WeatherLook.Of(0).FogDensity / now.FogDensity, 1)) * (1 - now.Overcast);
         air.FogLightEnergy *= 1 - (EarlyHazePales * early);
         // Towards a low sun the air itself glows; nothing more of what is in it is hidden by that.
-        scatter = (0.12f + (0.2f * sky.Low * (1 - sky.Night))) * (1 - now.Overcast) * (1 - early);
+        // Where one stands in the shade the sun is weak in the scene, and this glow with it. It is not to be made up for here: the haze scatters every light there is, and the one from the other side has lost nothing.
+        air.FogSunScatter = (0.12f + (0.2f * sky.Low * (1 - sky.Night))) * (1 - now.Overcast) * (1 - early);
         // In thick fog the sky itself is gone, and what is over the haze is the overcast's own doing; until that is there the fog hides the sky.
         air.FogSkyAffect = now.FogDensity > 0.01f ? 1 - now.Overcast : 0;
         air.FogAerialPerspective = 0.7f * (1 - now.Overcast);
@@ -303,7 +302,7 @@ internal sealed class LandLight : IDisposable
         Misty = Math.Max(now.Mist, 0.34f * Math.Clamp((2 * sky.Low) - 1, 0, 1));
         Haze = new Vector3(haze.R, haze.G, haze.B);
         maps.TellAll("haze", new Vector4(haze.R, haze.G, haze.B, now.FogDensity));
-        maps.TellAll("haze_glows", (hour.SunEnergy * scatter * new Vector3(hour.Sun.Red, hour.Sun.Green * HighlandSky.Star.G, hour.Sun.Blue * HighlandSky.Star.B)));
+        maps.TellAll("haze_glows", (hour.SunEnergy * air.FogSunScatter * new Vector3(hour.Sun.Red, hour.Sun.Green * HighlandSky.Star.G, hour.Sun.Blue * HighlandSky.Star.B)));
         maps.TellAll("to_sun", toSun);
         maps.TellAll("closed_sky", now.Overcast);
         maps.TellAll("misty", Misty);

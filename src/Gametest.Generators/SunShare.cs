@@ -23,11 +23,6 @@ public readonly record struct SunShare
     /// <summary>What the shaders are told (<c>client/materials/highland.gdshaderinc</c>): the uniforms' names and their values.</summary>
     public (string Name, float Value)[] Told => [("sun_here", Here), ("hills_here", Hills)];
 
-    /// <summary>The engine's haze glows towards the sun by the scene's sun, and the far plain's air is in the light though one stands in the shade: as the mountains' own haze it has all of the sun's strength.</summary>
-    /// <param name="scatter">How much of an unweakened sun the haze spreads.</param>
-    /// <returns>As much of this one: at the most 1 / <see cref="Least"/> times as large a number.</returns>
-    public float Scatters(float scatter) => scatter / Here;
-
     /// <summary>The sun where one looks.</summary>
     /// <param name="energy">How strong it is at this hour in this weather, with nothing in its way.</param>
     /// <param name="clouds">What the clouds leave there, 0 to 1.</param>

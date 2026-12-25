@@ -182,7 +182,6 @@ public partial class HighlandShaderTests
         Assert.Contains("var hills = left.Follow(looksAt.X, looksAt.Z, (toSun.X, toSun.Y, toSun.Z), ShinesFrom, delta);", follows, StringComparison.Ordinal);
         Assert.Single(EnergyGiven.Matches(light));
         Assert.Contains("sun.LightEnergy = share.Energy;", follows, StringComparison.Ordinal);
-        Assert.Contains("sky.Air.FogSunScatter = share.Scatters(scatter);", follows, StringComparison.Ordinal);
         Assert.Contains("take, share);", follows, StringComparison.Ordinal);
         var maps = Client("PlaceMaps.cs");
         Assert.Contains("clouds = (gone, take, sun.Told);", maps, StringComparison.Ordinal);
