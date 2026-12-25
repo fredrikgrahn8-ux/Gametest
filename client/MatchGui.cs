@@ -103,12 +103,28 @@ public partial class Match
             screen.Show(oldScreen ? GuiMatch.WithoutOldLines(screenState) : screenState, more, TargetAt(), figureSide.Look(FigureAt()), (long)now);
             ShowNames();
         }
-        else if (!oldScreen && screenState.Target is not null)
+
+        KeyE(now);
+    }
+
+    // The last of a picture: the frame goes where the marked player is seen, by the camera and the players as they then stand,
+    // and what is said over one who lies there keeps clear of it. Asked for before them it would trail a picture behind.
+    private void FollowTarget()
+    {
+        if (screen is null || oldScreen)
+        {
+            return;
+        }
+
+        if (screen.Visible && screenState.Target is not null)
         {
             screen.Follow(TargetAt());
         }
 
-        KeyE(now);
+        foreach (var other in others.Values)
+        {
+            other.Node.KeepNameClear(camera);
+        }
     }
 
     // The line of buoys, in a world whose server watches with it.

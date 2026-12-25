@@ -46,6 +46,19 @@ public partial class ClientWiringTests
         Assert.DoesNotContain("body.ShownSpeed =", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
     }
 
+    // The frame of one who aims goes by the camera and the players as they stand when the picture is drawn: asked for before them it trails a picture behind.
+    [Fact]
+    public void TheAimsFrameFollowsWhenTheCameraAndThePlayersHaveTheirPlaces()
+    {
+        string[] order = ["        PlaceCamera();\n        buoys.", "node.Place(OnGround(state.XCm", "land?.Follow([own", "        FollowTarget();"];
+        var places = order.Select(o => Match.ReplaceLineEndings("\n").IndexOf(o, StringComparison.Ordinal)).ToArray();
+
+        Assert.All(places, p => Assert.True(p > 0, "client/Match.cs no longer places the camera, the players and the frame the way this test reads it: change the test with it"));
+        Assert.Equal(places.Order(), places);
+        Assert.Single(MatchFiles, f => f.Contains("screen.Follow(", StringComparison.Ordinal));
+        Assert.Contains("private void FollowTarget()", ClientProject.RepoFile("client", "MatchGui.cs"), StringComparison.Ordinal);
+    }
+
     [GeneratedRegex(@"TapActions =\s*\[(.*?)\];", RegexOptions.Singleline)]
     private static partial Regex TapActions();
 
