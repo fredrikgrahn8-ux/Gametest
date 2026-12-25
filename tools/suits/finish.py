@@ -19,6 +19,8 @@ WIDE = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
 OVER, UNDER = 0.012, 0.030
 # The hair's own colour tells how far out it stands, in this many metres; so much of it is left where it is pressed.
 FAR_OUT, LEFT = 0.03, 0.2
+# From afar the face is kept so far behind what covers it, and is taken to have come through it where it is no farther out than so; and where the head's middle line is, forward, in metres.
+ROOM, THROUGH, MIDDLE = 0.005, 0.03, 0.02
 # What a whole suit leaves open.
 OPEN = {"neck_01", "head", "eye_l", "eye_r", "lid_l", "lid_r"}
 
@@ -129,6 +131,30 @@ def far(form, hat, joints):
     return {**form, "POSITION": p, "f": form["f"][keep]}
 
 
+def outermost(p, form):
+    """How far out from the head's middle line the outermost cloth is that lies the same way as each point, and how far out the point is; so far that it does not count where there is none."""
+    a, b, c = (form["POSITION"][form["f"][:, i]].astype(np.float64) for i in range(3))
+    from_ = np.stack([0 * p[:, 0], p[:, 1], 0 * p[:, 2] + MIDDLE], 1)
+    out = np.maximum(np.linalg.norm(p - from_, axis=1), 1e-6)
+    way = ((p - from_) / out[:, None])[:, None]
+    e, g, to = b - a, c - a, from_[:, None] - a
+    x, y = np.cross(way, g), np.cross(to, e)
+    det = (e * x).sum(-1)
+    det = np.where(np.abs(det) < 1e-14, np.inf, det)
+    u, v, t = (to * x).sum(-1) / det, (way * y).sum(-1) / det, (g * y).sum(-1) / det
+    return np.where((u >= 0) & (v >= 0) & (u + v <= 1) & (t > 0.02), t, -1).max(1), out
+
+
+def behind(form, cloth):
+    """The face drawn in behind what covers nose and mouth: coarse as both are from afar, the nose would come through it."""
+    p = form["POSITION"].astype(np.float64)
+    cover, out = outermost(p, cloth)
+    less = np.where((cover > 0) & (out - cover < THROUGH), np.minimum(cover - ROOM, out) / out, 1)
+    p[:, 0] *= less
+    p[:, 2] = MIDDLE + (p[:, 2] - MIDDLE) * less
+    return {**form, "POSITION": p.astype(np.float32)}
+
+
 def finish(suit_file, person_file, measures_file):
     with open(measures_file, encoding="utf-8") as f:
         told = json.load(f)
@@ -141,7 +167,10 @@ def finish(suit_file, person_file, measures_file):
         of, to = person.joints(), suit.joints()
         for name in ("Hair", "Hair1"):
             suit.add(name, on_bones(hair(person.form(name), told["hat"], told.get("hair", LEFT)), of, to), person.likes(name))
-        suit.add("Far", on_bones(far(person.form("Far"), told["hat"], of), of, to), person.likes("Far"))
+        left = far(person.form("Far"), told["hat"], of)
+        if told.get("mouthOver"):
+            left = behind(left, suit.form("Whole2"))
+        suit.add("Far", on_bones(left, of, to), person.likes("Far"))
     suit.write(suit_file)
     print("SUIT finished", {n: len(suit.form(n)["f"]) for n in ("Whole", "Whole1", "Whole2", "Hair", "Hair1", "Far") if n in suit.nodes}, flush=True)
 
