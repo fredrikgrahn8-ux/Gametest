@@ -1,15 +1,19 @@
 # Starts the Windows client of a pull request from CI's build:
-# play.ps1 <pull-request> [-Full] [-Preset <name>] [-Cheat]
+# play.ps1 <pull-request> [-Full] [-Preset <name>] [-World <name> [-New]] [-Cheat]
 # With $env:GAMETEST_SERVER (e.g. fredrik@192.168.50.55) it also starts the pull request's cluster on the development
 # machine over SSH (key $HOME\.ssh\gametest_play), and stops it when the client is closed. -Preset starts that cluster
-# with a preset from cluster/presets (such as two-apart) in place of the cluster's own. -Cheat is for testing the server's
-# step check: the client starts its second window with --cheat-speed, so that window claims 3 times run speed and is put back.
+# with a preset from cluster/presets (such as two-apart) in place of the cluster's own. -World starts it on the world that
+# is kept there under that name (such as fjord), or makes it; with -New the old one is put aside and a new one begins.
+# -Cheat is for testing the server's step check: the client starts its second window with --cheat-speed, so that window
+# claims 3 times run speed and is put back.
 # Works in Windows PowerShell 5.1 and in PowerShell 7.
 param(
     [Parameter(Mandatory = $true, Position = 0)]
     [int]$PullRequest,
     [switch]$Full,
     [string]$Preset = '',
+    [string]$World = '',
+    [switch]$New,
     [switch]$Cheat
 )
 
@@ -37,6 +41,25 @@ if ($Preset -ne '') {
     # The same words the development machine's forced command accepts: a-z, 0-9 and -, not starting with -.
     if ($Preset -cnotmatch '^[a-z0-9][a-z0-9-]*\z') {
         Stop-Play "-Preset '$Preset' is not a preset name: only a-z, 0-9 and -, such as two-apart."
+    }
+}
+
+$named = $PSBoundParameters.ContainsKey('World')
+if ($New -and -not $named) {
+    Stop-Play '-New needs -World: it puts that world aside and begins a new one.'
+}
+$worldName = ''
+if ($named) {
+    if ([string]::IsNullOrWhiteSpace($server)) {
+        Stop-Play '-World needs GAMETEST_SERVER: the world is kept on the development machine.'
+    }
+    if ($Full) {
+        Stop-Play '-World cannot be used with -Full.'
+    }
+    # The same words the development machine's forced command accepts, once in lower case.
+    $worldName = $World.ToLowerInvariant()
+    if ($worldName -cnotmatch '^[a-z0-9][a-z0-9-]{0,31}\z') {
+        Stop-Play "-World '$World' is not a name for a world: a-z, 0-9 and -, at most 32 signs, such as fjord."
     }
 }
 
@@ -111,6 +134,8 @@ $command = "cluster $PullRequest"
 if ($Full) { $command += ' full' }
 elseif ($Preset -ne '') { $command += ' small' }
 if ($Preset -ne '') { $command += " $Preset" }
+if ($named) { $command += " world $worldName" }
+if ($New) { $command += ' new' }
 $psi = New-Object System.Diagnostics.ProcessStartInfo
 $psi.FileName = 'ssh'
 if ($env:GAMETEST_SSH) { $psi.FileName = $env:GAMETEST_SSH }  # for tests only: a stub in place of ssh
@@ -174,6 +199,8 @@ try {
     if ($result -eq '') { $result = 'timeout' }
     if ($result -ne 'ready') {
         if ($result -like 'busy*') { Stop-Play 'The cluster is busy: another cluster is running on the development machine (see the line above). Wait a few minutes and start again; if it stays busy, ask the AI to stop it.' }
+        if ($result -eq 'refused' -and $named) { Stop-Play 'The development machine refused the command: its scripts may be from before worlds could be kept. Ask the AI.' }
+        if ($result -eq 'not ready' -and $named) { Stop-Play 'The cluster did not get ready: see the line above.' }
         if ($result -eq 'refused') { Stop-Play 'The development machine refused the command.' }
         if ($result -eq 'not ready') { Stop-Play 'The cluster did not get ready.' }
         if ($result -eq 'timeout') { Stop-Play 'The cluster was not ready within 200 seconds.' }
