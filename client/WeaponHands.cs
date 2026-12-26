@@ -351,6 +351,15 @@ public partial class WeaponHands : SkeletonModifier3D
             // The spine's bones are not turned at rest. The lowest, at the hip, takes all of the lean, so that the back is straight; each turns a
             // part more to the side than the one under it.
             var animated = skeleton.GetBoneGlobalPose(spine[i]).Basis.GetRotationQuaternion();
+            if (body.Turned is { Active: true } legs)
+            {
+                // The hips are turned to where one goes, and the back is on the way from there to the aim: the turn is carried up by each joint, and is not the movement's own.
+                var left = new Quaternion(Vector3.Up, legs.Left(i, spine.Length));
+                chest = leans * left * Quaternion.Identity.Slerp(turned, (i + 1f) / spine.Length) * Quaternion.Identity.Slerp((left.Inverse() * animated).Normalized(), now.Lively);
+                Turn(skeleton, spine[i], chest);
+                continue;
+            }
+
             chest = leans * Quaternion.Identity.Slerp(turned, (i + 1f) / spine.Length) * Quaternion.Identity.Slerp(animated.Normalized(), now.Lively);
             Turn(skeleton, spine[i], chest);
         }

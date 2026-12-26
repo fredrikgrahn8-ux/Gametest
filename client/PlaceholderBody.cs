@@ -43,8 +43,11 @@ public partial class PlaceholderBody : Node3D
     // Made once: a string passed where a StringName is asked is converted, and allocated, on every call.
     private static readonly StringName TransitionRequest = $"parameters/{Transition}/transition_request";
     private static readonly string[] Clips = [Gait.Idle, Gait.Walk, Gait.Jog, Gait.Sprint];
+
+    // Of the two people alone, who jog and run by these and not by the clips of the same speeds.
+    private static readonly string[] PeoplesOwn = [Gait.Stroll, Gait.Trot, Gait.Run];
     private static readonly Dictionary<string, StringName> Rates =
-        Clips.Append(Gait.Stroll).ToDictionary(c => c, c => new StringName($"parameters/{c}Rate/scale"));
+        Clips.Concat(PeoplesOwn).ToDictionary(c => c, c => new StringName($"parameters/{c}Rate/scale"));
 
     /// <summary>Beyond this distance from the camera, in metres, the feet are not put on the ground.</summary>
     public const float IkMetres = 100;
@@ -66,6 +69,8 @@ public partial class PlaceholderBody : Node3D
 
     // The clip, held near its switch points so a hovering speed does not cross-fade back and forth.
     private readonly GaitClipHold hold = new();
+    private readonly LegsTurn way = new();
+    private LegsTurned? turned;
     private AnimationTree? tree;
     private Skeleton3D? skeleton;
     private double speed;
@@ -119,8 +124,16 @@ public partial class PlaceholderBody : Node3D
     /// </summary>
     internal bool Strolls { get; set; }
 
+    /// <summary>
+    /// Which way it goes, in degrees to the right of where it faces: hips and legs turn there, and the back turns again (<see cref="LegsTurned"/>). Of the two people alone, as <see cref="Strolls"/> is.
+    /// </summary>
+    internal double Way { get; set; }
+
     /// <summary>Tells the legs how to go from the next frame.</summary>
-    internal void Go(Going goes) => (ShownSpeed, Strolls) = (goes.Speed, goes.Strolls);
+    internal void Go(Going goes) => (ShownSpeed, Strolls, Way) = (goes.Speed, goes.Strolls, goes.Way);
+
+    /// <summary>How the hips and the legs of one of the two people are turned; null for today's figure.</summary>
+    internal LegsTurned? Turned => turned;
 
     /// <summary>The ground the feet stand on; without it they are left as the movement puts them.</summary>
     public IDrawnGround? Ground
@@ -189,7 +202,11 @@ public partial class PlaceholderBody : Node3D
 
         if (Who.IsPerson)
         {
-            AddMovement(Gait.Stroll, $"{Moves}/{Gait.Stroll}", Clips.Length);
+            for (var i = 0; i < PeoplesOwn.Length; i++)
+            {
+                AddMovement(PeoplesOwn[i], $"{Moves}/{PeoplesOwn[i]}", Clips.Length + i);
+            }
+
             foreach (var pose in new[] { Kneel, Fall })
             {
                 transition.AddInput(pose);
@@ -238,6 +255,11 @@ public partial class PlaceholderBody : Node3D
     private void AddFeet(Skeleton3D skeleton)
     {
         Stance = Who.IsPerson ? new Stance() : null;
+        if (Who.IsPerson)
+        {
+            skeleton.AddChild(turned = new LegsTurned { Name = "LegsTurned", Active = false });
+        }
+
         feetOnGround = new FeetOnGround { Name = "FeetOnGround", Ground = ground, Standing = this, Stance = Stance, Active = false };
         var legs = new TwoBoneIK3D { Name = "Legs", Active = false };
         var tilt = new FeetOnGround { Name = "FeetTilt", Lead = feetOnGround, Active = false };
@@ -259,6 +281,10 @@ public partial class PlaceholderBody : Node3D
             var upperLeg = skeleton.FindBone($"{side}UpperLeg");
             var pole = new Node3D { Name = $"{side}KneePole", Position = new Vector3(skeleton.GetBoneRest(upperLeg).Origin.X, 0.5f, 1f) };
             skeleton.AddChild(pole);
+            if (turned is not null)
+            {
+                turned.Knees[i] = (pole, pole.Position);
+            }
 
             legs.SetRootBoneName(i, $"{side}UpperLeg");
             legs.SetMiddleBoneName(i, $"{side}LowerLeg");
@@ -285,7 +311,7 @@ public partial class PlaceholderBody : Node3D
             feetOn = on;
         }
 
-        Choose();
+        Choose(delta);
     }
 
     /// <summary>
@@ -301,19 +327,28 @@ public partial class PlaceholderBody : Node3D
 
         SetProcess(false);
         tree.CallbackModeProcess = AnimationMixer.AnimationCallbackModeProcess.Manual;
-        Choose();
+        Choose(delta);
         tree.Advance(delta);
     }
 
-    /// <summary>Picks the clip and its rate from the shown speed; a new clip is cross-faded to.</summary>
-    private void Choose()
+    /// <summary>Picks the clip and its rate from the shown speed, and turns the legs to where it goes; a new clip is cross-faded to.</summary>
+    private void Choose(double delta)
     {
         if (tree is null)
         {
             return;
         }
 
-        var pick = Gait.AsSaid(hold.Pick(speed, LegLengthRatio, SprintStride), Strolls && Who.IsPerson, speed, LegLengthRatio);
+        var pick = hold.Pick(speed, LegLengthRatio, SprintStride);
+        if (turned is not null)
+        {
+            pick = Gait.AsSaid(Gait.OfPeople(pick, speed, LegLengthRatio), Strolls, speed, LegLengthRatio);
+            way.Go(posed is null ? speed : 0, Way, delta);
+            turned.Turn(way.Legs, way.Hips);
+            Stance!.LegsTurned = turned.Legs;
+            pick = pick with { PlayRate = pick.PlayRate * way.Along };
+        }
+
         Stance?.Stands = pick.Clip == Gait.Idle;
         if (posed is not null)
         {

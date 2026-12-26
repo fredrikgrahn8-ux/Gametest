@@ -18,8 +18,9 @@ namespace Gametest.Client;
 /// the pick and the leg-length ratio, not about the ground.
 /// </para>
 /// <para>
-/// <c>--body-check=woman</c> or <c>=man</c> checks one of the bench's two people in their stead, and prints beside at which stride of theirs the sprint's feet stand
-/// stillest, for their file of measures; and it checks their stroll, from the slowest to the fastest it is asked for, and prints at which natural speed its feet stand stillest (<see cref="Gait.StrollSpeed"/>).
+/// <c>--body-check=woman</c> or <c>=man</c> checks one of the bench's two people in their stead; and it checks their stroll, from the
+/// slowest to the fastest it is asked for, and prints at which natural speeds the feet stand stillest in the stroll, the jog and the run (<see cref="Gait.StrollSpeed"/>). It says how often its feet come down and how
+/// long both are in the air (<see cref="Footfalls"/>), and it goes every way round the clock while it faces one, as the legs are turned then (<see cref="LegsTurned"/>).
 /// </para>
 /// </summary>
 public partial class BodyCheck : Node
@@ -34,6 +35,10 @@ public partial class BodyCheck : Node
     /// <summary>The stroll with nothing carried, under the load that slows one the most, and at the ends of what the step is asked for.</summary>
     private static readonly double[] Strolls = [1.7, 1.44, 0.8, 2.4];
 
+    /// <summary>The ways round the clock, in degrees to the right of where the body faces, and the speeds a player goes them at: the creep, the stroll, the jog and the run.</summary>
+    private static readonly double[] Ways = [0, 45, 90, 135, 180, -135, -90, -45];
+    private static readonly (double Speed, bool Strolls)[] Paces = [(1.5, false), (1.7, true), (5, false), (8, false)];
+
     /// <summary>How much longer the second body's thighs and calves are.</summary>
     private const float LongLegs = 1.2f;
 
@@ -46,6 +51,7 @@ public partial class BodyCheck : Node
     private const int Loops = 3;
 
     private static readonly string[] Sides = ["Left", "Right"];
+    private static readonly string[] LowerBones = ["LowerLeg", "Foot", "Toes"];
 
     /// <summary>Whether the command line asks for the check.</summary>
     public static bool Asked(IReadOnlyList<string> args) => args.Any(a => a == Option || a.StartsWith(Option + "=", StringComparison.Ordinal));
@@ -104,48 +110,76 @@ public partial class BodyCheck : Node
     }
 
     /// <summary>
-    /// One of the bench's people at the three speeds, and which stride in the sprint suits them best. A sprinting foot lands on its toes and is flat for a moment
+    /// One of the bench's people at the three speeds, and every way round the clock. A sprinting foot lands on its toes and is flat for a moment
     /// only, so it is also said how far the toes slide while they are low: see <see cref="Gait"/>.
     /// </summary>
     private bool CheckPerson(Figure who, AnimationLibrary library)
     {
-        (double Flat, double Toes) Worst(double speed, double? stride, bool tells, double faster = 1)
+        (double Flat, double Toes) Worst(double speed, bool tells, double faster = 1)
         {
             var body = new PlaceholderBody { Name = who.Word, Who = who, Strolls = Strolls.Contains(speed) };
             AddChild(body);
-            body.SprintStride = stride ?? body.SprintStride;
             body.ShownSpeed = speed;
             List<FootSample>[] onToes = [[], []];
-            var flat = Walk(body, body.Skeleton!, speed * faster, library, onToes).Select(FootDrift.Measure).ToArray();
+            var hips = new List<double>();
+            var walked = Walk(body, body.Skeleton!, speed * faster, library, onToes, hips);
+            var flat = walked.Select(FootDrift.Measure).ToArray();
             var toes = onToes.Select(FootDrift.Measure).ToArray();
             if (tells)
             {
                 GD.Print(string.Create(
                     CultureInfo.InvariantCulture,
                     $"body-check: {who.Word}@{speed:0.#}m/s plays {body.Playing.Clip} at rate {body.Playing.PlayRate:0.000}: left drift {flat[0].Metres * 100:0.00} cm, right drift {flat[1].Metres * 100:0.00} cm; the toes' {toes[0].Metres * 100:0.00} and {toes[1].Metres * 100:0.00} cm"));
+                var falls = Footfalls.Of(walked[0], walked[1], hips, StepSeconds, speed);
+                GD.Print(string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"body-check: {who.Word}@{speed:0.#}m/s takes {falls.StepsAMinute:0} steps a minute of {falls.StepMetres:0.00} m, {falls.AirSeconds:0.000} s in the air between two; the hips go {falls.HipsMetres * 100:0.0} cm up and down"));
             }
 
             body.Free();
             return (flat.All(d => d.Spans >= 2) ? flat.Max(d => d.Metres) : double.PositiveInfinity, toes.Max(d => d.Metres));
         }
 
-        var held = Speeds.Concat(Strolls).Select(speed => Worst(speed, null, tells: true)).ToList().TrueForAll(w => w.Flat < FootDrift.MaxMetres);
-        var strides = Enumerable.Range(70, 71).Select(i => i / 100.0).Select(stride => (Stride: stride, Slid: Worst(Speeds[^1], stride, tells: false))).ToList();
-        foreach (var (word, by) in new (string, Func<(double Flat, double Toes), double>)[] { ("flat", s => s.Flat), ("on their toes", s => s.Toes), ("both ways", s => Math.Max(s.Flat, s.Toes)) })
+        var held = Speeds.Concat(Strolls).Select(speed => Worst(speed, tells: true)).ToList().TrueForAll(w => w.Flat < FootDrift.MaxMetres);
+        held &= RoundTheClock(who, library);
+        foreach (var (clip, speed, known) in new[] { (Gait.Trot, Speeds[1], Gait.TrotSpeed), (Gait.Run, Speeds[2], Gait.RunSpeed) })
         {
-            var (stride, slid) = strides.MinBy(s => by(s.Slid));
-            GD.Print(string.Create(
-                CultureInfo.InvariantCulture, $"body-check: {who.Word}'s feet stand stillest in the sprint, {word}, at a stride of {stride:0.00}: flat {slid.Flat * 100:0.00} cm, toes {slid.Toes * 100:0.00} cm"));
+            var (at, slid) = Enumerable.Range(-120, 241).Select(i => 1 + (i / 1000.0)).Select(f => (f * known, Worst(speed, tells: false, f).Toes)).MinBy(s => s.Toes);
+            GD.Print(string.Create(CultureInfo.InvariantCulture, $"body-check: {who.Word}'s toes stand stillest in the {clip} where it goes {at:0.000} m/s by itself: {slid * 100:0.00} cm"));
         }
 
-        var (natural, least) = Enumerable.Range(-60, 121).Select(i => 1 + (i / 1000.0)).Select(f => (Natural: f * Gait.StrollSpeed, Worst(Strolls[0], null, tells: false, f).Flat)).MinBy(s => s.Flat);
+        var (natural, least) = Enumerable.Range(-60, 121).Select(i => 1 + (i / 1000.0)).Select(f => (Natural: f * Gait.StrollSpeed, Worst(Strolls[0], tells: false, f).Flat)).MinBy(s => s.Flat);
         GD.Print(string.Create(CultureInfo.InvariantCulture, $"body-check: {who.Word}'s feet stand stillest in the stroll where it goes {natural:0.000} m/s by itself: {least * 100:0.00} cm"));
         return held;
     }
 
+    /// <summary>One of the two people goes every way while it faces one: how far a planted foot slides at the most, and how near each other the shins and the feet come.</summary>
+    private bool RoundTheClock(Figure who, AnimationLibrary library)
+    {
+        var holds = true;
+        foreach (var (speed, strolls) in Paces)
+        {
+            foreach (var way in Ways)
+            {
+                var body = new PlaceholderBody { Name = who.Word, Who = who };
+                AddChild(body);
+                body.Go(new Going(speed, strolls, way));
+                var gaps = new List<double>();
+                var slid = Walk(body, body.Skeleton!, speed, library, gaps: gaps).Select(FootDrift.Measure).Max(d => d.Metres);
+                holds &= slid < FootDrift.MaxMetres;
+                GD.Print(string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"body-check: {who.Word}@{speed:0.#}m/s going {way:0} degrees to the right plays {body.Playing.Clip} at rate {body.Playing.PlayRate:0.000}: the worse foot drifts {slid * 100:0.00} cm, the legs come {gaps.Min() * 100:0.0} cm near each other"));
+                body.Free();
+            }
+        }
+
+        return holds;
+    }
+
     /// <summary>How long the movement is that the body plays, in seconds.</summary>
     private static double LengthOf(string clip, AnimationLibrary library) =>
-        (clip == Gait.Stroll ? GD.Load<AnimationLibrary>(PlaceholderBody.MovesPath) : library).GetAnimation(clip).Length;
+        (clip is Gait.Stroll or Gait.Trot or Gait.Run ? GD.Load<AnimationLibrary>(PlaceholderBody.MovesPath) : library).GetAnimation(clip).Length;
 
     private void End(bool holds)
     {
@@ -187,9 +221,24 @@ public partial class BodyCheck : Node
         }
     }
 
-    /// <summary>Moves the body along -z (its front) at <paramref name="speed"/>; each foot's samples after the warm-up.</summary>
-    private static List<FootSample>[] Walk(PlaceholderBody body, Skeleton3D skeleton, double speed, AnimationLibrary library, List<FootSample>[]? onToes = null)
+    /// <summary>The smallest distance between the middles of the two lower legs and the feet.</summary>
+    private static double Gap(Skeleton3D skeleton)
     {
+        Vector3[] Leg(string side) => [.. LowerBones.Select(b => skeleton.GetBoneGlobalPose(skeleton.FindBone(side + b)).Origin)];
+        var (left, right) = (Leg("Left"), Leg("Right"));
+        var pairs =
+            from i in Enumerable.Range(0, 2)
+            from j in Enumerable.Range(0, 2)
+            let near = Geometry3D.GetClosestPointsBetweenSegments(left[i], left[i + 1], right[j], right[j + 1])
+            select (double)near[0].DistanceTo(near[1]);
+        return pairs.Min();
+    }
+
+    /// <summary>Moves the body at <paramref name="speed"/> the way that it says it goes, its front along -z; each foot's samples after the warm-up.</summary>
+    private static List<FootSample>[] Walk(PlaceholderBody body, Skeleton3D skeleton, double speed, AnimationLibrary library, List<FootSample>[]? onToes = null, List<double>? hips = null, List<double>? gaps = null)
+    {
+        var (sin, cos) = Math.SinCos(body.Way * Math.PI / 180);
+        var middle = skeleton.FindBone("Hips");
         var warmUp = (int)Math.Ceiling(WarmUpSeconds / StepSeconds);
         var feet = Sides.Select(s => (Foot: skeleton.FindBone($"{s}Foot"), Toes: skeleton.FindBone($"{s}Toes"))).ToArray();
         var samples = Sides.Select(_ => new List<FootSample>()).ToArray();
@@ -197,10 +246,11 @@ public partial class BodyCheck : Node
         for (var step = 1; step <= steps; step++)
         {
             body.AdvanceByHand(StepSeconds);
-            body.Position = new Vector3(0, 0, (float)(-speed * step * StepSeconds));
+            var gone = speed * step * StepSeconds;
+            body.Position = new Vector3((float)(gone * sin), 0, (float)(-gone * cos));
             if (step == 1)
             {
-                var loopSeconds = LengthOf(body.Playing.Clip, library) / body.Playing.PlayRate;
+                var loopSeconds = LengthOf(body.Playing.Clip, library) / Gait.Play(body.Playing.Clip, speed, body.LegLengthRatio).PlayRate;
                 steps = warmUp + (int)Math.Ceiling(Loops * loopSeconds / StepSeconds);
             }
 
@@ -209,6 +259,14 @@ public partial class BodyCheck : Node
                 continue;
             }
 
+            // No picture is drawn, and nobody else turns the bones.
+            if (body.Turned is { Active: true } turned)
+            {
+                turned.Apply(skeleton);
+            }
+
+            hips?.Add(skeleton.GetBoneGlobalPose(middle).Origin.Y);
+            gaps?.Add(Gap(skeleton));
             var world = skeleton.GlobalTransform;
             for (var i = 0; i < feet.Length; i++)
             {

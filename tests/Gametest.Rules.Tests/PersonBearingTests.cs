@@ -6,6 +6,21 @@ namespace Gametest.Rules.Tests;
 /// <summary>How a body bears itself by what the rules say of it.</summary>
 public class PersonBearingTests
 {
+    // Into a run one leans, and not away from it: whoever goes sideways or backward is upright but for what is on the back.
+    [Fact]
+    public void OnlyWhoGoesAheadLeansIntoIt()
+    {
+        Assert.Equal(PersonBearing.Lean(8, false, 0.5), PersonBearing.Lean(8, false, 0.5, 0));
+        Assert.InRange(PersonBearing.Lean(8, false, 0, 45), 5, PersonBearing.Lean(8, false, 0) - 1);
+        foreach (var way in new[] { 90, -90, 135, 180 })
+        {
+            Assert.Equal(PersonBearing.Lean(1, false, 0.5), PersonBearing.Lean(8, false, 0.5, way), 1e-9);
+        }
+    }
+
+    [Fact]
+    public void TheLegsAreToldWhichWay() => Assert.Equal(new Going(5, false, -90), new PersonSeen { Speed = 5, Way = -90 }.Goes);
+
     [Fact]
     public void WhoStandsWithNothingStandsUpright()
     {

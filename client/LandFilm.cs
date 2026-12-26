@@ -231,8 +231,8 @@ internal sealed partial class LandFilm : Node3D
     /// <summary>Where the player is, in metres, so many seconds into a shot.</summary>
     private static (double X, double Z) PlaceOf(FilmShot of, double at)
     {
-        var (sin, cos) = Math.SinCos(of.Heading * Math.PI / 180);
-        return (of.X + (of.Speed * at * sin), of.Z - (of.Speed * at * cos));
+        var (x, z) = of.WalkedAt(at);
+        return (of.X + x, of.Z + z);
     }
 
     private Vector3 OnDrawnGround(double x, double z)
@@ -256,6 +256,7 @@ internal sealed partial class LandFilm : Node3D
         people[which].Place(OnDrawnGround(x, z), heading);
         people[which].Visible = isSeen;
         people[which].ShownSpeed = speed;
+        people[which].ShownWay = shot?.WayAt(gone) ?? 0;
     }
 
     private Vector3 OnGround(int xCm, int zCm) => ground.Drawn(xCm / 100f, ground.DrawnHeight(xCm, zCm), zCm / 100f);

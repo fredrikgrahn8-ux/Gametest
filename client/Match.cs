@@ -250,6 +250,9 @@ public partial class Match : Node3D
     /// <summary>The own body's shown speed in metres per second, not smoothed (<see cref="Gait.OwnShownSpeed"/>).</summary>
     private double ownShownSpeed;
 
+    /// <summary>Which way the own body last went, as a heading in degrees.</summary>
+    private double ownShownBearing;
+
     private float x;
     private float z;
     private double headingDegrees;
@@ -923,6 +926,8 @@ public partial class Match : Node3D
         own.Place(OwnFeet(), headingDegrees);
         ownShownSpeed = Gait.OwnShownSpeed(ownShownSpeed, OwnSpeed(), glide.Target is not null);
         own.ShownSpeed = ownShownSpeed;
+        ownShownBearing = glide.Target is null && BodyInPlay && body.GetRealVelocity() is var goes && new Vector2(goes.X, goes.Z).Length() >= Gait.IdleBelow ? Gait.Bearing(goes.X, goes.Z) : ownShownBearing;
+        own.ShownWay = ownShownBearing - headingDegrees;
         if (!keys.IsDown("free_look"))
         {
             cameraYawOffset = CameraRig.ReturnTowardZero(cameraYawOffset, CameraSettings.FreeLookReturnDegreesPerSecond, delta);
@@ -952,6 +957,7 @@ public partial class Match : Node3D
             }
 
             node.ShownSpeed = gait.Shown((long)now);
+            node.ShownWay = gait.Bearing + Mathf.RadToDeg(node.Rotation.Y);
         }
 
         ShowDeeds();

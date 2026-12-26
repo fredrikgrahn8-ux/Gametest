@@ -45,6 +45,9 @@ public readonly record struct PersonSeen
     /// <summary>How fast one goes, in metres a second, as it is shown.</summary>
     public double Speed { get; init; }
 
+    /// <summary>Which way one goes, in degrees to the right of where one faces.</summary>
+    public double Way { get; init; }
+
     /// <summary>Whether one creeps, or stands ready to.</summary>
     public bool Creeps { get; init; }
 
@@ -52,7 +55,7 @@ public readonly record struct PersonSeen
     public bool Strolls { get; init; }
 
     /// <summary>What the legs are to do. Who holds a weapon at the eye takes the calm walk's steps, whichever way he goes otherwise: nobody lets it swing. That is in the picture alone; he does not stroll by it.</summary>
-    public Going Goes => new(Speed, Strolls || Aims);
+    public Going Goes => new(Speed, Strolls || Aims, Way);
 
     /// <summary>What one does.</summary>
     public Deed Deed { get; init; }
@@ -116,9 +119,13 @@ public static class PersonBearing
     public static double Load(int carriedG) => Math.Clamp(carriedG / 1000.0 / MostKilograms, 0, 1);
 
     /// <summary>How far the trunk leans forward, in degrees: into a run, low when creeping, and against what is on the back.</summary>
-    public static double Lean(double speed, bool creeps, double load)
+    /// <param name="speed">The speed shown.</param>
+    /// <param name="creeps">Whether one creeps.</param>
+    /// <param name="load">The share of the most that one can be slowed by.</param>
+    /// <param name="way">Which way one goes, in degrees to the right of where one faces: only who goes ahead leans into it.</param>
+    public static double Lean(double speed, bool creeps, double load, double way = 0)
     {
-        var run = Math.Clamp((speed - 2.5) / 5.5, 0, 1);
+        var run = Math.Clamp((speed - 2.5) / 5.5, 0, 1) * Math.Max(Math.Cos(way * Math.PI / 180), 0);
         return (13 * run) + (creeps ? 13 : 0) + (load * (6 + (4 * Math.Clamp(speed, 0, 1))));
     }
 
