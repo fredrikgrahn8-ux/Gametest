@@ -9,11 +9,11 @@ public class CellThingsTests
     public void ThePackIsItsSixNumbers()
     {
         var r = CellThings.Pack;
-        Assert.Equal(200, r.WidthMm);
-        Assert.Equal(200, r.DepthMm);
-        Assert.Equal(150, r.HeightMm);
-        Assert.Equal(30, r.WallMm);
-        Assert.Equal(900, r.DensityKgM3);
+        Assert.Equal(62, r.WidthMm);
+        Assert.Equal(34, r.DepthMm);
+        Assert.Equal(88, r.HeightMm);
+        Assert.Equal(16, r.WallMm);
+        Assert.Equal(5490, r.DensityKgM3);
         Assert.Equal(3, r.Seed);
     }
 
@@ -21,12 +21,22 @@ public class CellThingsTests
     public void TheCassetteIsItsSixNumbers()
     {
         var r = CellThings.Cassette;
-        Assert.Equal(400, r.WidthMm);
-        Assert.Equal(300, r.DepthMm);
-        Assert.Equal(200, r.HeightMm);
+        Assert.Equal(200, r.WidthMm);
+        Assert.Equal(160, r.DepthMm);
+        Assert.Equal(125, r.HeightMm);
         Assert.Equal(30, r.WallMm);
-        Assert.Equal(900, r.DensityKgM3);
+        Assert.Equal(3560, r.DensityKgM3);
         Assert.Equal(4, r.Seed);
+    }
+
+    [Fact]
+    public void APackIsAKilogramInTheHandAndACassetteIsTenOfThemInACasing()
+    {
+        var (pack, cassette) = (CrateMeasures.Of(CellThings.Pack), CrateMeasures.Of(CellThings.Cassette));
+
+        Assert.Equal((1_000, 186, 21), (pack.WeightG, pack.VolumeMl, pack.FootprintCm2));
+        Assert.Equal((11_000, 4_000, 320), (cassette.WeightG, cassette.VolumeMl, cassette.FootprintCm2));
+        Assert.True(cassette.WeightG > CellThings.CassetteCells * pack.WeightG && cassette.VolumeMl > CellThings.CassetteCells * pack.VolumeMl);
     }
 
     [Fact]
@@ -46,14 +56,14 @@ public class CellThingsTests
     [Fact]
     public void ThePackWithAnotherSeedIsACrate()
     {
-        Assert.Equal(ThingKind.Crate, CellThings.KindOf(new CrateRecipe(200, 200, 150, 30, 900, 5)));
+        Assert.Equal(ThingKind.Crate, CellThings.KindOf(new CrateRecipe(62, 34, 88, 16, 5490, 5)));
     }
 
     [Fact]
     public void AnEqualRecipeIsTheSameKind()
     {
-        Assert.Equal(ThingKind.Pack, CellThings.KindOf(new CrateRecipe(200, 200, 150, 30, 900, 3)));
-        Assert.Equal(ThingKind.Cassette, CellThings.KindOf(new CrateRecipe(400, 300, 200, 30, 900, 4)));
+        Assert.Equal(ThingKind.Pack, CellThings.KindOf(new CrateRecipe(62, 34, 88, 16, 5490, 3)));
+        Assert.Equal(ThingKind.Cassette, CellThings.KindOf(new CrateRecipe(200, 160, 125, 30, 3560, 4)));
     }
 
     [Fact]

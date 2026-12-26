@@ -20,7 +20,7 @@ internal static class LedgerReader
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
 
         var transfers = new List<LedgerTransferRow>();
-        await using (var command = new NpgsqlCommand("SELECT key, from_account, to_account, amount, asset FROM ledger_transfers", connection, transaction))
+        await using (var command = new NpgsqlCommand("SELECT key, from_account, to_account, amount, asset FROM ledger_transfers UNION ALL SELECT transfer_key, from_account, to_account, amount, asset FROM ledger_legs", connection, transaction))
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
         {
             while (await reader.ReadAsync(cancellationToken))
@@ -61,8 +61,18 @@ internal static class LedgerReader
             refused = reader.GetInt64(1);
         }
 
+        long dealsRefused;
+        await using (var command = new NpgsqlCommand(
+            "SELECT count(*) FROM ledger_rejected WHERE outcome <> @duplicate AND key LIKE ANY (@deals)", connection, transaction))
+        {
+            // A deal is refused under its first leg's asset, which is ore or a thing, never cells.
+            command.Parameters.AddWithValue("duplicate", DuplicateOutcome);
+            command.Parameters.AddWithValue("deals", LedgerCounts.DealPrefixes.Select(p => p + "%").ToArray());
+            dealsRefused = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         await transaction.CommitAsync(cancellationToken);
-        return LedgerCounts.Count(entries, transfers, balances, duplicates, refused);
+        return LedgerCounts.Count(entries, transfers, balances, duplicates, refused) with { DealsRefused = dealsRefused };
     }
 
     /// <summary>

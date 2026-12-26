@@ -574,7 +574,7 @@ public partial class Match : Node3D
         childStartedAtMs = Time.GetTicksMsec();
         WatchChild();
 
-        connection = new Connection(address);
+        connection = new Connection(address, smoke ? [] : PersonKey.Of(slot));
         connection.Connected += OnConnected;
         connection.Refused += OnRefused;
         connection.Lost += OnLost;
@@ -1965,8 +1965,8 @@ public partial class Match : Node3D
         }
 
         // The speed counts everything carried, as the server's CarriedG does; the backpack line only what is in it.
-        carriedG = Backpack.WeightG(measures);
-        var text = BackpackText.Line(looseMeasures);
+        carriedG = Backpack.WeightG(measures) + Gametest.Logic.Outposts.Ore.WeightG(now.Ore);
+        var text = BackpackText.Line(looseMeasures, now.Ore);
         backpackLine.Text = text;
         backpackLine.Visible = text.Length > 0;
         var chargeText = BackpackText.Charges(recipes, now.ChargesWh is null ? null : charges);

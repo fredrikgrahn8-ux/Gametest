@@ -125,7 +125,7 @@ public class CodecTests
 
         Assert.Equal(other, decoded.Others.Single());
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
-        Assert.Equal(18, fields.Length);
+        Assert.Equal(19, fields.Length);
         Assert.Equal(2, Convert.ToInt32(fields[2], CultureInfo.InvariantCulture));
         Assert.Equal(4, Convert.ToInt32(fields[3], CultureInfo.InvariantCulture));
         Assert.Equal(0, Convert.ToInt32(fields[4], CultureInfo.InvariantCulture));
@@ -232,7 +232,7 @@ public class CodecTests
         var assignment = new AssignmentReply("{}", 1, SampleMap(), new WorldClock(-5, 600_000, true));
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(assignment))!;
         Assert.Equal(
-            [-5L, 600_000L, 1L, 0L, 0L],
+            [-5L, 600_000L, 1L, 0L, 0L, 0L, 0L, 0L],
             ((object[])fields[3]).Select(f => Convert.ToInt64(f, CultureInfo.InvariantCulture)).ToArray());
 
         var old = MessagePackSerializer.Serialize(new object[] { "{}", 1, SampleMap() });
@@ -281,7 +281,7 @@ public class CodecTests
 
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(assignment))!;
         Assert.Equal(
-            [-5L, 600_000L, 1L, 2L, 1L],
+            [-5L, 600_000L, 1L, 2L, 1L, 0L, 0L, 0L],
             ((object[])fields[3]).Select(f => Convert.ToInt64(f, CultureInfo.InvariantCulture)).ToArray());
 
         var oldClock = MessagePackSerializer.Serialize(new object[] { "{}", 1, SampleMap(), new object[] { 7L, 600_000L, true } });
@@ -824,7 +824,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsTwentySix() => Assert.Equal(26, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsThirtyThree() => Assert.Equal(33, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()

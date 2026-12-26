@@ -1,0 +1,13 @@
+{
+  "name": "outpost-line",
+  "seed": 1,
+  "clock": { "startAt": "10:00", "fixed": true },
+  "weather": { "is": "clear", "turns": false },
+  "border": { "xCm": -150000, "west": 1, "east": 2 },
+  "silo": true,
+  "outpost": true,
+  "places": [ { "xCm": -178600, "zCm": 30600, "headingCentiDegrees": -9000 }, { "xCm": -180600, "zCm": 30600, "headingCentiDegrees": 9000 } ],
+  "checkpoints": [
+    { "frame": 120, "name": "outpost-line" }
+  ]
+}

@@ -62,8 +62,7 @@ public sealed record AssignmentReply(
     [property: Key(2)] PartitionMap Map,
     [property: Key(3)] WorldClock Clock = default) : IInternalMessage
 {
-    public bool IsValid() => PresetJson is not null && Map is not null && Map.IsValid() && Clock.StartAtMs < DayClock.DayLengthMs
-        && Enum.IsDefined(Clock.StartWeather);
+    public bool IsValid() => PresetJson is not null && Map is not null && Map.IsValid() && Clock.IsValid;
 }
 
 /// <summary>
@@ -86,7 +85,9 @@ public sealed record HandOver(
     int[]? Carried = null,
     int[]? ChargesWh = null,
     int[]? DrawnWh = null,
-    byte[]? Places = null) : IInternalMessage
+    byte[]? Places = null,
+    int Ore = 0,
+    long CellsWh = 0) : IInternalMessage
 {
     /// <summary>The ids of the crates the player carries; none from a server from before the things.</summary>
     [Key(9)]
@@ -104,6 +105,14 @@ public sealed record HandOver(
     [Key(12)]
     public byte[] Places { get; init; } = Places ?? [];
 
+    /// <summary>The ore the player carries, as this server last knew the ledger; 0 from an older server.</summary>
+    [Key(13)]
+    public int Ore { get; init; } = Ore;
+
+    /// <summary>The player's cells in Wh, as this server last knew the ledger; 0 from an older server.</summary>
+    [Key(14)]
+    public long CellsWh { get; init; } = CellsWh;
+
     public bool IsValid() =>
         PlayerId > 0 && HelmetByte.IsValid(Helmet) && ConditionBytes.IsValid(Suit, Body) && Carried is not null
         && ChargesWh is not null && DrawnWh is not null
@@ -111,7 +120,8 @@ public sealed record HandOver(
         && (DrawnWh.Length == 0 || DrawnWh.Length == Carried.Length)
         && ChargesWh.All(w => w >= 0) && DrawnWh.All(w => w >= 0)
         && Places is not null && (Places.Length == 0 || Places.Length == Carried.Length)
-        && Places.All(p => p <= Gametest.Logic.Things.GearPlaces.Count) && Places.Where(p => p != 0).Distinct().Count() == Places.Count(p => p != 0);
+        && Places.All(p => p <= Gametest.Logic.Things.GearPlaces.Count) && Places.Where(p => p != 0).Distinct().Count() == Places.Count(p => p != 0)
+        && Ore is >= 0 and <= Gametest.Logic.Outposts.Ore.MostCarried && CellsWh >= 0;
 
     /// <summary>Equal when every field is, the carried ids in the same order.</summary>
     public bool Equals(HandOver? other) =>
@@ -128,9 +138,11 @@ public sealed record HandOver(
         && Carried.SequenceEqual(other.Carried)
         && ChargesWh.SequenceEqual(other.ChargesWh)
         && DrawnWh.SequenceEqual(other.DrawnWh)
-        && Places.SequenceEqual(other.Places);
+        && Places.SequenceEqual(other.Places)
+        && Ore == other.Ore
+        && CellsWh == other.CellsWh;
 
-    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length));
+    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length, Ore, CellsWh));
 }
 
 /// <summary>A <see cref="Condition"/> as it travels: the suit and the body as bytes.</summary>
@@ -272,7 +284,8 @@ public sealed record InTransit(
 
 /// <summary>
 /// Cell server to world module, request: the players this server owns, under its fencing number, its load per leaf,
-/// and its players in transit; a report from before the loads or the transit decodes with none.
+/// its players in transit, and whether one of its players is out of town (<see cref="Cell.SomeoneIsOut"/>); a report from
+/// before the loads or the transit decodes with none.
 /// </summary>
 [MessagePackObject]
 public sealed record OwnedReport(
@@ -281,7 +294,8 @@ public sealed record OwnedReport(
     [property: Key(2)] int[] Players,
     CellLoad[]? Loads = null,
     long Number = 0,
-    InTransit[]? Transit = null) : IInternalMessage
+    InTransit[]? Transit = null,
+    bool Out = false) : IInternalMessage
 {
     [Key(3)]
     public CellLoad[] Loads { get; init; } = Loads ?? [];
@@ -293,6 +307,10 @@ public sealed record OwnedReport(
     /// <summary>The players handed over and not yet known to be taken, each with its target; none of them is in <see cref="Players"/>.</summary>
     [Key(5)]
     public InTransit[] Transit { get; init; } = Transit ?? [];
+
+    /// <summary>Whether one of the players has left town, in a world that has one.</summary>
+    [Key(6)]
+    public bool Out { get; init; } = Out;
 
     public bool IsValid() =>
         Server > 0
@@ -314,7 +332,8 @@ public enum Verdict
 
 /// <summary>
 /// World module to cell server: the verdict on a report, the server's current number and map, and the players of the
-/// report's transit that their targets have taken; a reply from before the transit decodes with none taken.
+/// report's transit that their targets have taken; a reply from before the transit decodes with none taken. In a world with
+/// an outpost also the world's clock as it goes now, and every player in the world (<see cref="PlayersHere"/>); else null.
 /// </summary>
 [MessagePackObject]
 public sealed record OwnedReply(
@@ -322,13 +341,23 @@ public sealed record OwnedReply(
     [property: Key(1)] long Fence,
     [property: Key(2)] PartitionMap Map,
     [property: Key(3)] long Number = 0,
-    int[]? Taken = null) : IInternalMessage
+    int[]? Taken = null,
+    WorldClock? Clock = null,
+    int[]? Here = null) : IInternalMessage
 {
     /// <summary>The players in the report's transit that their targets have claimed, in order.</summary>
     [Key(4)]
     public int[] Taken { get; init; } = Taken ?? [];
 
-    public bool IsValid() => Enum.IsDefined(Verdict) && Map is not null && Map.IsValid() && Taken is not null;
+    /// <summary>The world's clock, or null in a world whose clock never changes.</summary>
+    [Key(5)]
+    public WorldClock? Clock { get; init; } = Clock;
+
+    /// <summary>Every player in the world, or null where no one asks.</summary>
+    [Key(6)]
+    public int[]? Here { get; init; } = Here;
+
+    public bool IsValid() => Enum.IsDefined(Verdict) && Map is not null && Map.IsValid() && Taken is not null && Clock is null or { IsValid: true };
 }
 
 /// <summary>

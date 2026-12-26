@@ -27,11 +27,11 @@ public class CrateLookTests
 
     [Fact]
     public void ACassetteIsLabelledByItsName() =>
-        Assert.Equal("cassette, 11.3 kg", CrateLook.Label(CellThings.Cassette));
+        Assert.Equal("cassette, 11.0 kg", CrateLook.Label(CellThings.Cassette));
 
     [Fact]
     public void ACellPackIsLabelledByItsName() =>
-        Assert.Equal("cell pack, 3.8 kg", CrateLook.Label(CellThings.Pack));
+        Assert.Equal("cell pack, 1.0 kg", CrateLook.Label(CellThings.Pack));
 
     [Fact]
     public void TheFirstCrateRecipeIsLabelledAsACrate() =>

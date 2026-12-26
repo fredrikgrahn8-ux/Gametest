@@ -14,10 +14,15 @@ public sealed class Connection : IDisposable
 {
     private readonly NetManager manager;
     private readonly IPEndPoint gateway;
+    private readonly byte[] personKey;
     private NetPeer? peer;
 
-    public Connection(IPAddress address)
+    /// <summary>Makes the connection, not yet up.</summary>
+    /// <param name="address">The gateway's address.</param>
+    /// <param name="personKey">This window's own key (<see cref="PersonKey"/>), or empty for none.</param>
+    public Connection(IPAddress address, byte[] personKey)
     {
+        this.personKey = personKey;
         gateway = new IPEndPoint(address, Protocol.Port);
         var listener = new EventBasedNetListener();
         listener.PeerConnectedEvent += _ => Connected?.Invoke();
@@ -46,7 +51,7 @@ public sealed class Connection : IDisposable
     /// <summary>The payload bytes sent so far, every message's encoded length; transport headers are not counted.</summary>
     public long BytesSent { get; private set; }
 
-    public void Connect() => peer = manager.Connect(gateway, Admission.ConnectKey(Protocol.Version));
+    public void Connect() => peer = manager.Connect(gateway, Admission.ConnectKey(Protocol.Version, personKey));
 
     public void Poll() => manager.PollEvents();
 
@@ -80,7 +85,8 @@ public sealed class Connection : IDisposable
         }
         else
         {
-            Lost?.Invoke(info.Reason.ToString());
+            // The gateway's own words, when it let the connection go with any.
+            Lost?.Invoke(info.AdditionalData is { AvailableBytes: > 0 } words ? Encoding.UTF8.GetString(words.GetRemainingBytes()) : info.Reason.ToString());
         }
     }
 

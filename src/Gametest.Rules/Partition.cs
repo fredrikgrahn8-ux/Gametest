@@ -401,21 +401,32 @@ public sealed class Partition
     /// <summary>Every cell is server 1.</summary>
     public static Partition SingleServer() => new(new Dictionary<CellKey, int>(), 1);
 
-    /// <summary>West of <paramref name="xCm"/> is <paramref name="west"/>, the rest <paramref name="east"/>; cells of 2 km -5..4 on both axes.</summary>
+    /// <summary>
+    /// West of <paramref name="xCm"/> is <paramref name="west"/>, the rest <paramref name="east"/>; cells of 2 km -5..4 on
+    /// both axes, those the border runs through split down to the level it is an edge of. The border must be a multiple of
+    /// 250 m, the edge of the smallest cell.
+    /// </summary>
     public static Partition SplitAtX(int xCm, int west, int east)
     {
-        if (xCm % CellSizeCm != 0)
+        if (xCm % StepCm != 0)
         {
-            throw new InvalidDataException($"The border at {xCm} cm is not on a cell edge (a multiple of {CellSizeCm} cm).");
+            throw new InvalidDataException($"The border at {xCm} cm is not on a cell edge (a multiple of {StepCm} cm).");
         }
 
-        var edge = xCm / CellSizeCm;
         var owners = new Dictionary<CellKey, int>();
-        for (var x = -5; x <= 4; x++)
+        var cells = new Stack<CellKey>(Enumerable.Range(-5, 10).SelectMany(x => Enumerable.Range(-5, 10).Select(z => new CellKey(0, x, z))));
+        while (cells.TryPop(out var cell))
         {
-            for (var z = -5; z <= 4; z++)
+            if (cell.X0Cm < xCm && cell.X0Cm + cell.SizeCm > xCm)
             {
-                owners[new CellKey(0, x, z)] = x < edge ? west : east;
+                foreach (var child in cell.Children)
+                {
+                    cells.Push(child);
+                }
+            }
+            else
+            {
+                owners[cell] = cell.X0Cm < xCm ? west : east;
             }
         }
 

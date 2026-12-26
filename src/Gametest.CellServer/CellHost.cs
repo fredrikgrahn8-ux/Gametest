@@ -200,10 +200,10 @@ public sealed class CellHost
     public bool LedgerTrial { get; init; }
 
     /// <summary>
-    /// The world's clock, from the world module's registration reply: every welcome and every turn's state carries its
-    /// time of day.
+    /// The world's clock, from the world module's registration reply, and from its answers to the reports where the clock may
+    /// be let go: every welcome and every turn's state carries its time of day.
     /// </summary>
-    public required WorldClock Clock { get; init; }
+    public required WorldClock Clock { get; set; }
 
     /// <summary>
     /// Runs until cancelled, until a part fails, or until the world module, the ledger or the saving says this server was
@@ -323,6 +323,22 @@ public sealed class CellHost
 
         LogWork();
 
+        // What a member's ore or cells came to since it was last told, whatever changed them: a lift, a deal, the ledger.
+        foreach (var (playerId, message) in cell.HoldingsToTell())
+        {
+            toPlayers.Add((playerId, true, message));
+        }
+
+        foreach (var (playerId, message) in cell.OutpostToTell())
+        {
+            toPlayers.Add((playerId, true, message));
+        }
+
+        foreach (var (playerId, message) in cell.LockersToTell())
+        {
+            toPlayers.Add((playerId, true, message));
+        }
+
         SendWorld(turn, toPlayers);
 
         // The report goes out before the hand-overs. A hand-over is sent only after the world module has accepted (and
@@ -434,9 +450,10 @@ public sealed class CellHost
 
                 // So is a loss of ore from the silo; refused, the ore is not given back (Ruling 8).
                 var oreBooked = outcome == BookOutcome.Booked || (outcome == BookOutcome.Duplicate && resent);
-                if (cell.SettleOre(reply.Key, outcome, resent) is { } ore)
+                // A Duplicate is the same loss booked before, by a server that fell after it.
+                if (cell.SettleOre(reply.Key, outcome) is { } ore)
                 {
-                    thing = true;
+                    thing = outcome != BookOutcome.Duplicate;
                     if (oreBooked)
                     {
                         log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"ore: {ore} ore lost from the silo booked"));
@@ -444,12 +461,23 @@ public sealed class CellHost
                 }
 
                 // And a take of ore by the hands that lifted it; refused, what they hold is not taken back (Ruling 4).
-                if (cell.SettleTake(reply.Key, outcome, resent) is { } taken)
+                // A Duplicate is the same take booked before, by a server that fell after it.
+                if (cell.SettleTake(reply.Key, outcome) is { } taken)
                 {
-                    thing = true;
+                    thing = outcome != BookOutcome.Duplicate;
                     if (oreBooked)
                     {
                         log.WriteLine(JobText.TakeBookedLine(taken));
+                    }
+                }
+
+                if (cell.SettleDeal(reply.Key, outcome, turn, resent) is { } settled)
+                {
+                    thing = true;
+                    toPlayers.Add((settled.PlayerId, true, settled.Message));
+                    if (oreBooked)
+                    {
+                        log.WriteLine(OutpostText.LogLine(settled.PlayerId, settled.Message));
                     }
                 }
 
@@ -694,11 +722,27 @@ public sealed class CellHost
         else if (action == ThingAction.Ignored && hold.HandOverOf(playerId) is { } held)
         {
             // Released and waiting for its hand-over to go: it is no member here, and its crates go with the hand-over.
-            toPlayers.Add((playerId, true, cell.BackpackWith(held.Carried, ThingRefusal.NotFree)));
+            toPlayers.Add((playerId, true, cell.BackpackWith(held.Carried, ThingRefusal.NotFree) with { Ore = held.Ore, CellsWh = held.CellsWh }));
         }
         else if (action.Refusal != ThingRefusal.None && cell.BackpackOf(playerId, action.Refusal) is { } refused)
         {
             toPlayers.Add((playerId, true, refused));
+        }
+    }
+
+    /// <summary>
+    /// A press at the outpost: its booking goes into the outbox, to be sent this turn and again until answered; what is told
+    /// instead goes to the player at once.
+    /// </summary>
+    private void Deal(int playerId, (BookRequest? Booking, Told? Told) deal, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
+    {
+        if (deal.Booking is { } booking)
+        {
+            bookings.Add(booking, bookingClock.ElapsedMilliseconds);
+        }
+        else if (deal.Told is { } told)
+        {
+            toPlayers.Add((playerId, true, told));
         }
     }
 
@@ -717,39 +761,7 @@ public sealed class CellHost
         if (!cratesPlaced)
         {
             cratesPlaced = true;
-            foreach (var (id, xCm, zCm, _) in preset.Crates)
-            {
-                bookings.Add(ThingBookings.Place(id, xCm, zCm), now);
-            }
-
-            if (preset.Crates.Count > 0)
-            {
-                await log.WriteLineAsync($"places {preset.Crates.Count.ToString(CultureInfo.InvariantCulture)} crates in the ledger").ConfigureAwait(false);
-            }
-
-            var charged = 0;
-            var chargedWh = 0L;
-            foreach (var (id, chargeWh) in preset.Charges)
-            {
-                if (chargeWh >= 1)
-                {
-                    bookings.Add(ThingBookings.Charge(id, chargeWh), now);
-                    charged++;
-                    chargedWh += chargeWh;
-                }
-            }
-
-            if (charged > 0)
-            {
-                await log.WriteLineAsync($"charges {charged.ToString(CultureInfo.InvariantCulture)} cells with {chargedWh.ToString(CultureInfo.InvariantCulture)} Wh in the ledger").ConfigureAwait(false);
-            }
-
-            // The silo is filled once: every cell server with the silo sends it, the first is booked, the rest are Duplicate.
-            if (cell.Silo)
-            {
-                bookings.Add(ThingBookings.FillSilo(), now);
-                await log.WriteLineAsync($"fills the silo with {Silo.Ore.ToString(CultureInfo.InvariantCulture)} ore in the ledger").ConfigureAwait(false);
-            }
+            await BookTheStartAsync(now).ConfigureAwait(false);
         }
 
         if (LedgerTrial)
@@ -765,13 +777,13 @@ public sealed class CellHost
 
         // The ore the silo lost this turn, one booking at most per member; added whatever the room, as the outbox
         // drops what passes its maximum anyway.
-        foreach (var loss in cell.OreLosses(turn, server, fence))
+        foreach (var loss in cell.OreLosses(turn))
         {
             bookings.Add(loss, now);
         }
 
         // The ore the lifting hands took this turn, after the losses, one booking each.
-        foreach (var take in cell.OreTakes(turn, server, fence))
+        foreach (var take in cell.OreTakes(turn))
         {
             bookings.Add(take, now);
         }
@@ -784,6 +796,55 @@ public sealed class CellHost
             await log.WriteLineAsync(string.Create(
                 CultureInfo.InvariantCulture,
                 $"burn: booked {cell.LumpsBooked} lumps, {cell.BurnedWh} Wh, refused {cell.LumpsRefused}")).ConfigureAwait(false);
+        }
+    }
+
+    // What the world starts with, booked once however many cell servers send it: the crates, the charges, the silo's ore and
+    // what lies at the outpost.
+    private async Task BookTheStartAsync(long now)
+    {
+        foreach (var (id, xCm, zCm, _) in preset.Crates)
+        {
+            bookings.Add(ThingBookings.Place(id, xCm, zCm), now);
+        }
+
+        if (preset.Crates.Count > 0)
+        {
+            await log.WriteLineAsync($"places {preset.Crates.Count.ToString(CultureInfo.InvariantCulture)} crates in the ledger").ConfigureAwait(false);
+        }
+
+        var charged = 0;
+        var chargedWh = 0L;
+        foreach (var (id, chargeWh) in preset.Charges)
+        {
+            if (chargeWh >= 1)
+            {
+                bookings.Add(ThingBookings.Charge(id, chargeWh), now);
+                charged++;
+                chargedWh += chargeWh;
+            }
+        }
+
+        if (charged > 0)
+        {
+            await log.WriteLineAsync($"charges {charged.ToString(CultureInfo.InvariantCulture)} cells with {chargedWh.ToString(CultureInfo.InvariantCulture)} Wh in the ledger").ConfigureAwait(false);
+        }
+
+        // The silo is filled once: every cell server with the silo sends it, the first is booked, the rest are Duplicate.
+        if (cell.Silo)
+        {
+            bookings.Add(ThingBookings.FillSilo(), now);
+            await log.WriteLineAsync($"fills the silo with {Silo.Ore.ToString(CultureInfo.InvariantCulture)} ore in the ledger").ConfigureAwait(false);
+        }
+
+        if (cell.Outpost)
+        {
+            foreach (var booking in OutpostBookings.AtStart())
+            {
+                bookings.Add(booking, now);
+            }
+
+            await log.WriteLineAsync($"the buyer starts with {OutpostText.Cells(Gametest.Logic.Outposts.Buyer.TreasuryWh)} in the ledger, and {OutpostText.Cells(Gametest.Logic.Outposts.FoundryOrder.PayWh)} are set aside for the foundry's order").ConfigureAwait(false);
         }
     }
 
@@ -842,7 +903,7 @@ public sealed class CellHost
 
         try
         {
-            await nats.PublishAsync(Subjects.EconomyThings, Codec.EncodeInternal(new ThingsRequest()), replyTo: inbox.ThingsSubject(turn), cancellationToken: cancellation).ConfigureAwait(false);
+            await nats.PublishAsync(Subjects.EconomyThings, Codec.EncodeInternal(new ThingsRequest(cell.AsksHoldings)), replyTo: inbox.ThingsSubject(turn), cancellationToken: cancellation).ConfigureAwait(false);
         }
         catch (NatsException)
         {
@@ -1004,6 +1065,11 @@ public sealed class CellHost
         var states = cell.Members.ToDictionary(m => m.PlayerId, m => m.State);
         cell.SetDay(Clock, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         var ticks = cell.Tick(turn);
+        foreach (var (playerId, call) in cell.CallsToTell())
+        {
+            toPlayers.Add((playerId, true, call));
+        }
+
         if (grid is null || turn % Outbox.RecomputeEveryTurns == 0)
         {
             grid = new Neighbourhood(
@@ -1174,7 +1240,7 @@ public sealed class CellHost
         reportNumber++;
         var loads = partition.LoadsOf(server, cell.Members.Select(m => (m.State.XCm, m.State.ZCm)));
         InTransit[] transit = [.. TransitNow(players, released)];
-        var report = Codec.EncodeInternal(new OwnedReport(server, fence, players, [.. loads], reportNumber, transit));
+        var report = Codec.EncodeInternal(new OwnedReport(server, fence, players, [.. loads], reportNumber, transit, cell.SomeoneIsOut));
         try
         {
             await nats.PublishAsync(Subjects.WorldOwned, report, replyTo: inbox.VerdictSubject, cancellationToken: cancellation).ConfigureAwait(false);
@@ -1264,7 +1330,26 @@ public sealed class CellHost
         }
 
         released.AddRange(TakeVerdict(reply));
+        TakeWorldNews(reply);
         return reply;
+    }
+
+    // What the world module tells beside its verdict: the clock, let go when the first left town, and who is in the world, by
+    // which an order whose taker is gone is hung up again by the server that has the board.
+    private void TakeWorldNews(OwnedReply reply)
+    {
+        if (reply.Clock is { } clock && clock != Clock)
+        {
+            Clock = clock;
+            log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"the world's clock goes from {clock.StartAtMs} ms: origin {clock.OriginUnixMs}"));
+        }
+
+        var board = Gametest.Logic.Outposts.Outpost.Of(Gametest.Logic.Outposts.OutpostPlace.Board);
+        if (reply is { Verdict: Verdict.Accepted, Here: { } here } && partition.OwnerOf(board.XCm, board.ZCm) == server
+            && cell.OrderToHangUpAgain(here, new BookedBy(server, fence), cell.Turn) is { } booking)
+        {
+            bookings.Add(booking, bookingClock.ElapsedMilliseconds);
+        }
     }
 
     private void Handle(
@@ -1296,7 +1381,7 @@ public sealed class CellHost
 
                 break;
             case IncomingKind.State:
-                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing, UseAbility and DoSafely.
+                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing, UseAbility, DoSafely, SellOre, TakeOrder, DeliverOre, MoveLocker and AtBank.
                 if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeFromClient(envelope.Payload) is { } fromClient)
                 {
                     // The route still leads here: a hand-over kept for the player is not yet known to be adopted.
@@ -1397,6 +1482,10 @@ public sealed class CellHost
                             }
                         }
                     }
+                    else if (TakeAtOutpost(envelope.PlayerId, fromClient, turn, toPlayers))
+                    {
+                        // A press at one of the outpost's places, or one that did nothing there.
+                    }
                     else if (fromClient is DoSafely ask)
                     {
                         // Only noted: the next counting Work decides it, and the next JobNow answers.
@@ -1404,7 +1493,16 @@ public sealed class CellHost
                     }
                     else if (fromClient is Fire)
                     {
-                        if (cell.Fire(envelope.PlayerId) is { } shot)
+                        if (cell.BarredFromShooting(envelope.PlayerId))
+                        {
+                            // Its own window says so before it asks; one that asks anyway is told once a second.
+                            if (cell.TellsBarred(envelope.PlayerId))
+                            {
+                                log.WriteLine($"{envelope.PlayerId} did not shoot: town");
+                                toPlayers.Add((envelope.PlayerId, true, new Told((byte)ToldWhat.NoShotsInTown)));
+                            }
+                        }
+                        else if (cell.Fire(envelope.PlayerId) is { } shot)
                         {
                             LogShot(shot, "shot");
                         }
@@ -1485,6 +1583,32 @@ public sealed class CellHost
         }
     }
 
+    // A press at the outpost: the counter, the board, the locker or the bank. False for any other message.
+    private bool TakeAtOutpost(int playerId, IMessage fromClient, uint turn, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
+    {
+        var by = new BookedBy(server, fence);
+        switch (fromClient)
+        {
+            case SellOre:
+                Deal(playerId, cell.TrySell(playerId, by, turn), toPlayers);
+                return true;
+            case TakeOrder:
+                Deal(playerId, cell.TryTakeOrder(playerId, by, turn), toPlayers);
+                return true;
+            case DeliverOre:
+                Deal(playerId, cell.TryDeliver(playerId, by, turn), toPlayers);
+                return true;
+            case MoveLocker locker:
+                Act(playerId, cell.TryMoveLocker(playerId, locker.ThingId, locker.Out, turn), toPlayers, turn);
+                return true;
+            case AtBank bank:
+                Act(playerId, cell.TryBank(playerId, bank.Ask, turn), toPlayers, turn);
+                return true;
+            default:
+                return false;
+        }
+    }
+
     // A refused step: the put-back, if one is due, and the log line, if one is.
     private void AnnounceRefusal(int playerId, StepRefusal? refusal, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
@@ -1543,6 +1667,18 @@ public sealed class CellHost
         toPlayers.Add((playerId, true, welcome));
         AddTestInfo(playerId, toPlayers);
         AddBackpack(playerId, toPlayers);
+        if (cell.Outpost)
+        {
+            foreach (var booking in OutpostBookings.StockLocker(playerId))
+            {
+                bookings.Add(booking, bookingClock.ElapsedMilliseconds);
+            }
+        }
+
+        if (preset.StartOre > 0)
+        {
+            bookings.Add(OutpostBookings.StartOre(playerId, preset.StartOre), bookingClock.ElapsedMilliseconds);
+        }
     }
 
     private void Adopt(

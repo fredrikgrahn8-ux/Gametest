@@ -6,7 +6,7 @@ namespace Gametest.Rules.BotCheck;
 /// <summary>One row of <c>ledger_entries</c>: the transfer it belongs to, the account, the signed amount and the asset.</summary>
 public sealed record LedgerEntryRow(string Key, string Account, long Amount, string Asset = LedgerAssets.Cells);
 
-/// <summary>One row of <c>ledger_transfers</c>.</summary>
+/// <summary>One row of <c>ledger_transfers</c>, or one of <c>ledger_legs</c>: a further leg of the transfer with the same key.</summary>
 public sealed record LedgerTransferRow(string Key, string From, string To, long Amount, string Asset = LedgerAssets.Cells);
 
 /// <summary>One row of <c>ledger_balances</c>: an account's balance in one asset.</summary>
@@ -23,7 +23,6 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
     private const string PickPrefix = "pick-";
     private const string GivePrefix = "give-";
     private const string DropPrefix = "drop-";
-    private const string ChargedSource = "source:world-charged";
     private const string BurnedSink = "sink:burned";
     private const string ThingPrefix = "thing:";
 
@@ -60,7 +59,7 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
     /// <summary>How many charged things are things no booked transfer from a source made (<c>crate-&lt;id&gt;</c>).</summary>
     public int ChargeInNothing { get; init; }
 
-    /// <summary>The Wh booked from <c>source:world-charged</c> into things (cells transfers).</summary>
+    /// <summary>The Wh charged into things by the world, its own and new players' (<see cref="CellFlow.Charged"/>) (cells transfers).</summary>
     public long ChargedWh { get; init; }
 
     /// <summary>The Wh booked to <c>sink:burned</c> (cells transfers).</summary>
@@ -78,14 +77,33 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
     /// <summary>The sum of every <c>thing:</c> account's cells balance, in Wh.</summary>
     public long HeldWh { get; init; }
 
-    /// <summary>Whether what was charged less what was burned is what the things hold.</summary>
-    public bool BurnHolds => ChargedWh - BurnedWh == HeldWh;
+    /// <summary>The totals of ore, as <see cref="Sum"/> has those of cells: Exists from the stored balances, Sourced and Sunk from the entries.</summary>
+    public LedgerSum Ore { get; init; }
+
+    /// <summary>Every Wh, in things and on accounts: where it came from and where it is.</summary>
+    public CellFlow Flow { get; init; }
+
+    /// <summary>The booked deals: sales, takes of the order, deliveries, and cells handed in and out at the bank.</summary>
+    public int DealsBooked { get; init; }
+
+    /// <summary>The refused deals, but the Duplicates.</summary>
+    public long DealsRefused { get; init; }
+
+    /// <summary>What the key of a deal starts with.</summary>
+    public static IReadOnlyList<string> DealPrefixes { get; } = ["sell-", "take-order-", "deliver-", "deposit-", "withdraw-"];
+
+    /// <summary>
+    /// Whether what was charged less what was burned is what the things hold, with what was handed in at the bank, and
+    /// whether every Wh put into the world and not gone out of it is in a thing or on an account.
+    /// </summary>
+    public bool BurnHolds => ChargedWh - BurnedWh - Flow.HandedInWh == HeldWh && Flow.Holds && Flow.ThingsHold;
 
     /// <summary>
     /// Counts the ledger. Every figure is per asset: an account's cells and its things are apart. The sum is of cells only:
     /// Exists is the sum of the holder balances in <c>ledger_balances</c>; Sourced is minus the sum of the cells entries on
     /// source accounts, Sunk the sum on sink accounts; Transfers the cells transfers. A transfer key is one-sided unless it
-    /// has exactly two entries of one asset that sum to 0 on accounts that parse. Balances differ counts each account and
+    /// has exactly two entries for each of its legs (one when it has no transfer row), each asset's sum to 0, on accounts
+    /// that parse. Balances differ counts each account and
     /// asset whose stored balance is not the sum of its entries (a missing side is 0) and each transfer whose amount is not
     /// the credit in its asset on its to-account or whose debit in its asset on its from-account is not minus the amount
     /// (so a transfer row of another asset than its entries differs). Out of bounds counts the
@@ -101,38 +119,38 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
         ArgumentNullException.ThrowIfNull(entries);
         ArgumentNullException.ThrowIfNull(transfers);
         ArgumentNullException.ThrowIfNull(balances);
-        long sourced = 0;
-        long sunk = 0;
-        var perKey = new Dictionary<string, (int Count, long Sum, bool Bad, string? Asset)>(StringComparer.Ordinal);
+        var sourced = new Dictionary<string, long>(StringComparer.Ordinal);
+        var sunk = new Dictionary<string, long>(StringComparer.Ordinal);
+        var perKey = new Dictionary<string, (int Count, bool Bad)>(StringComparer.Ordinal);
+        var perKeyAsset = new Dictionary<(string Key, string Asset), long>();
         var perAccount = new Dictionary<(string, string), long>();
         var perKeyAccount = new Dictionary<(string, string, string), long>();
         foreach (var transfer in transfers)
         {
-            perKey.TryAdd(transfer.Key, (0, 0, false, null));
+            perKey.TryAdd(transfer.Key, (0, false));
         }
 
         foreach (var entry in entries)
         {
             var known = LedgerAccount.TryParse(entry.Account, out var account);
-            if (known && entry.Asset == LedgerAssets.Cells)
+            if (known && account.Kind == AccountKind.Source)
             {
-                if (account.Kind == AccountKind.Source)
-                {
-                    sourced -= entry.Amount;
-                }
-                else if (account.Kind == AccountKind.Sink)
-                {
-                    sunk += entry.Amount;
-                }
+                sourced[entry.Asset] = sourced.GetValueOrDefault(entry.Asset) - entry.Amount;
+            }
+            else if (known && account.Kind == AccountKind.Sink)
+            {
+                sunk[entry.Asset] = sunk.GetValueOrDefault(entry.Asset) + entry.Amount;
             }
 
-            var (count, sum, bad, asset) = perKey.GetValueOrDefault(entry.Key);
-            perKey[entry.Key] = (count + 1, sum + entry.Amount, bad || !known || (asset is not null && asset != entry.Asset), asset ?? entry.Asset);
+            var (count, bad) = perKey.GetValueOrDefault(entry.Key);
+            perKey[entry.Key] = (count + 1, bad || !known);
+            perKeyAsset[(entry.Key, entry.Asset)] = perKeyAsset.GetValueOrDefault((entry.Key, entry.Asset)) + entry.Amount;
             perAccount[(entry.Account, entry.Asset)] = perAccount.GetValueOrDefault((entry.Account, entry.Asset)) + entry.Amount;
             perKeyAccount[(entry.Key, entry.Account, entry.Asset)] = perKeyAccount.GetValueOrDefault((entry.Key, entry.Account, entry.Asset)) + entry.Amount;
         }
 
         long exists = 0;
+        long oreExists = 0;
         var outOfBounds = 0;
         var stored = new Dictionary<(string, string), long>();
         var holders = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -173,6 +191,10 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
                         chargedAssets.Add(LedgerAssets.Crate(thingId));
                     }
                 }
+                else if (balance.Asset == LedgerAssets.Ore)
+                {
+                    oreExists += balance.Balance;
+                }
                 else if (balance.Balance > 0 && holders.TryGetValue(balance.Asset, out var held))
                 {
                     holders[balance.Asset] = held + 1;
@@ -192,10 +214,21 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
 
         var differ = perAccount.Keys.Union(stored.Keys)
             .Count(a => perAccount.GetValueOrDefault(a) != stored.GetValueOrDefault(a));
-        differ += transfers.Count(t =>
-            perKeyAccount.GetValueOrDefault((t.Key, t.To, t.Asset)) != t.Amount || perKeyAccount.GetValueOrDefault((t.Key, t.From, t.Asset)) != -t.Amount);
 
-        var oneSided = perKey.Values.Count(v => v.Count != 2 || v.Sum != 0 || v.Bad);
+        // What the legs of a key say each account should have got of each asset, against what its entries say.
+        var said = new Dictionary<(string, string, string), long>();
+        foreach (var t in transfers)
+        {
+            said[(t.Key, t.To, t.Asset)] = said.GetValueOrDefault((t.Key, t.To, t.Asset)) + t.Amount;
+            said[(t.Key, t.From, t.Asset)] = said.GetValueOrDefault((t.Key, t.From, t.Asset)) - t.Amount;
+        }
+
+        differ += transfers.Count(t =>
+            perKeyAccount.GetValueOrDefault((t.Key, t.To, t.Asset)) != said[(t.Key, t.To, t.Asset)] || perKeyAccount.GetValueOrDefault((t.Key, t.From, t.Asset)) != said[(t.Key, t.From, t.Asset)]);
+
+        var legs = transfers.GroupBy(t => t.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+        var unbalanced = perKeyAsset.Where(a => a.Value != 0).Select(a => a.Key.Key).ToHashSet(StringComparer.Ordinal);
+        var oneSided = perKey.Count(k => k.Value.Count != 2 * legs.GetValueOrDefault(k.Key, 1) || k.Value.Bad || unbalanced.Contains(k.Key));
         var booked = transfers.Where(t => t.Asset == LedgerAssets.Cells).Select(t => t.Key).Distinct(StringComparer.Ordinal).Count();
         var thingTransfers = transfers.Where(t => LedgerAssets.IsThing(t.Asset)).ToList();
         var made = thingTransfers
@@ -203,12 +236,17 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
             .Select(t => t.Asset)
             .ToHashSet(StringComparer.Ordinal);
         var cellsTransfers = transfers.Where(t => t.Asset == LedgerAssets.Cells).ToList();
-        var charges = cellsTransfers.Where(t => t.From == ChargedSource).ToList();
+        var charges = cellsTransfers.Where(t => CellFlow.Charged.Contains(t.From)).ToList();
         var burns = cellsTransfers.Where(t => t.To == BurnedSink).ToList();
         var chargedAccounts = charges.Select(t => t.To).Where(to => to.StartsWith(ThingPrefix, StringComparison.Ordinal)).ToHashSet(StringComparer.Ordinal);
         var thingKeys = thingTransfers.Select(t => t.Key).Distinct(StringComparer.Ordinal).ToList();
-        return new LedgerCounts(new LedgerSum(exists, sourced, sunk, booked), oneSided, differ, outOfBounds, duplicates, refused)
+        return new LedgerCounts(new LedgerSum(exists, sourced.GetValueOrDefault(LedgerAssets.Cells), sunk.GetValueOrDefault(LedgerAssets.Cells), booked), oneSided, differ, outOfBounds, duplicates, refused)
         {
+            Ore = new LedgerSum(
+                oreExists,
+                sourced.GetValueOrDefault(LedgerAssets.Ore),
+                sunk.GetValueOrDefault(LedgerAssets.Ore),
+                transfers.Where(t => t.Asset == LedgerAssets.Ore).Select(t => t.Key).Distinct(StringComparer.Ordinal).Count()),
             ThingHolders = holders,
             ThingOwners = owners.ToDictionary(o => o.Key, o => (IReadOnlyList<string>)[.. o.Value.Order(StringComparer.Ordinal)], StringComparer.Ordinal),
             ThingsMade = made.Count,
@@ -224,6 +262,8 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
             ThingsBurned = burns.Select(t => t.From).Where(from => from.StartsWith(ThingPrefix, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).Count(),
             ThingsRunDown = chargedAccounts.Count(account => stored.GetValueOrDefault((account, LedgerAssets.Cells)) == 0),
             HeldWh = heldWh,
+            Flow = CellFlow.Of(transfers, balances),
+            DealsBooked = transfers.Select(t => t.Key).Distinct(StringComparer.Ordinal).Count(k => DealPrefixes.Any(p => k.StartsWith(p, StringComparison.Ordinal))),
             ThingsPutDown = thingKeys.Count(k => k.StartsWith(DropPrefix, StringComparison.Ordinal)),
         };
     }

@@ -8,7 +8,11 @@ namespace Gametest.Rules.BotCheck;
 /// (<c>ledgerTransfersAtLeast</c>) is optional: a file without it has no ledger floor (0). So is <c>secondsLostAtMost</c>
 /// (measurement 6): without it no time lost is red.
 /// </summary>
-public sealed record Floors(int HandOversAtLeast, int CellMovesAtLeast, int LedgerTransfersAtLeast = 0, int? SecondsLostAtMost = null);
+public sealed record Floors(int HandOversAtLeast, int CellMovesAtLeast, int LedgerTransfersAtLeast = 0, int? SecondsLostAtMost = null)
+{
+    /// <summary>The fewest deals booked at the outpost; not in the file, but the bot check's <c>--deals-at-least</c>, for a run in a town.</summary>
+    public int DealsAtLeast { get; init; }
+}
 
 /// <summary>
 /// The figures of one bot-check run besides the three counts: the hand-overs the bots saw, the cell moves in the
@@ -90,7 +94,7 @@ public static class Verdict
 
     /// <summary>
     /// The lines the bot check prints: the three counts, the figures (with <c>no floors yet</c> when there are none),
-    /// the two ledger lines, the things line, the cells line, the burned line, the saved line (when the saves were read), and <c>bot check: green</c> or <c>bot check: red: </c> with the reasons, joined by semicolons.
+    /// the two ledger lines, the ore line (when any ore was booked), the things line, the cells line, the burned line, the saved line (when the saves were read), and <c>bot check: green</c> or <c>bot check: red: </c> with the reasons, joined by semicolons.
     /// </summary>
     public static IReadOnlyList<string> Lines(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger, SavedCounts? saved = null, MeasurementSix? six = null, MeasurementFive? five = null)
     {
@@ -109,11 +113,21 @@ public static class Verdict
             var sum = ledger.Sum;
             lines.Add(Invariant($"bot check: ledger: transfers {sum.Transfers}, duplicates refused {ledger.Duplicates}, refused {ledger.Refused}"));
             lines.Add(Invariant($"bot check: ledger: exists {sum.Exists} = sourced {sum.Sourced} - sunk {sum.Sunk}, ") + (sum.Holds ? "holds" : "off"));
+            if (ledger.Ore.Transfers > 0)
+            {
+                lines.Add(Invariant($"bot check: ore: exists {ledger.Ore.Exists} = sourced {ledger.Ore.Sourced} - sunk {ledger.Ore.Sunk}, ") + (ledger.Ore.Holds ? "holds" : "off"));
+            }
+
             lines.Add(Invariant($"bot check: things: crates {ledger.ThingsMade}, picked up {ledger.ThingsPickedUp}, given {ledger.ThingsGiven}, put down {ledger.ThingsPutDown}"));
             lines.Add(Invariant($"bot check: cells: things charged {ledger.ThingsCharged}, holding {ledger.ChargeWh} Wh, in things never made {ledger.ChargeInNothing}"));
             lines.Add(Invariant(
-                $"bot check: burned: {ledger.BurnedWh} Wh in {ledger.BurnLumps} lumps from {ledger.ThingsBurned} things, {ledger.ThingsRunDown} run down; charged {ledger.ChargedWh} - burned {ledger.BurnedWh} = held {ledger.HeldWh} Wh, ")
+                $"bot check: burned: {ledger.BurnedWh} Wh in {ledger.BurnLumps} lumps from {ledger.ThingsBurned} things, {ledger.ThingsRunDown} run down; charged {ledger.ChargedWh} - burned {ledger.BurnedWh} = held {ledger.HeldWh} Wh{Accounts(ledger.Flow)}, ")
                 + (ledger.BurnHolds ? "holds" : "off"));
+            if (ledger.DealsBooked + ledger.DealsRefused > 0)
+            {
+                lines.Add(Invariant($"bot check: deals: booked {ledger.DealsBooked}, refused {ledger.DealsRefused}"));
+            }
+
             if (saved is not null)
             {
                 lines.Add(Invariant($"bot check: saved: {saved.Players} of {figures.BotsConnected} players, by {saved.Servers} cell servers"));
@@ -212,6 +226,11 @@ public static class Verdict
             reasons.Add("ledger sum off");
         }
 
+        if (!ledger.Ore.Holds)
+        {
+            reasons.Add("ore sum off");
+        }
+
         if (ledger.OneSided != 0)
         {
             reasons.Add(Invariant($"ledger one-sided transfers {ledger.OneSided}"));
@@ -235,6 +254,11 @@ public static class Verdict
         if (floors is not null && ledger.Sum.Transfers < floors.LedgerTransfersAtLeast)
         {
             reasons.Add(Invariant($"ledger transfers {ledger.Sum.Transfers}, under the floor ledgerTransfersAtLeast {floors.LedgerTransfersAtLeast}"));
+        }
+
+        if (floors is not null && ledger.DealsBooked < floors.DealsAtLeast)
+        {
+            reasons.Add(Invariant($"deals booked {ledger.DealsBooked}, fewer than {floors.DealsAtLeast}"));
         }
 
         // The bot check sends every booking twice on purpose, so no refused duplicate means the key was never exercised.
@@ -367,4 +391,10 @@ public static class Verdict
             : throw new InvalidDataException($"The floors have no {name} that is a whole number of at least {least}.");
 
     private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
+
+    // What the accounts hold, and what was put into them, once there is any.
+    private static string Accounts(CellFlow flow) =>
+        flow.InAccountsWh == 0 && flow.HandedInWh == 0 && flow.PutInWh == 0
+            ? string.Empty
+            : Invariant($"; put in {flow.PutInWh}, taken out {flow.TakenOutWh}, handed in {flow.HandedInWh}, on accounts {flow.InAccountsWh}");
 }
