@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Gametest.Rules.Bodies;
 using Godot;
 
@@ -16,6 +17,9 @@ internal static class PersonLook
 
     private const string Far = "Far";
     private static readonly Dictionary<string, ShaderMaterial> made = [];
+
+    // What each part is, kept: it is asked for in every picture (ClothesWatcher), and a node's name is made anew each time that it is read.
+    private static readonly ConditionalWeakTable<MeshInstance3D, string> kinds = [];
 
     /// <summary>Dresses the body's parts. The materials are made once for each person and shared by all who look the same.</summary>
     public static void Dress(Node body, Figure who)
@@ -49,9 +53,11 @@ internal static class PersonLook
     public static bool IsClad(Node body)
     {
         var cloth = body.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>()
-            .Where(p => p.Visible && p.Mesh is not null && p.Name.ToString().TrimEnd('1') is not ("Head" or "Hands" or "Hair" or "Eyes")).Select(p => p.VisibilityRangeBegin).ToHashSet();
+            .Where(p => p.Visible && p.Mesh is not null && kinds.GetValue(p, KindOf) is not ("Head" or "Hands" or "Hair" or "Eyes")).Select(p => p.VisibilityRangeBegin).ToHashSet();
         return Enumerable.Range(0, 3).All(level => cloth.Contains((float)PersonLevels.Of(level).From));
     }
+
+    private static string KindOf(MeshInstance3D part) => part.Name.ToString().TrimEnd('1');
 
     private static ShaderMaterial Of(string kind, Figure who)
     {

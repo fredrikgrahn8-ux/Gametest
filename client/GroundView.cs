@@ -31,6 +31,7 @@ public partial class GroundView : Node3D, IDrawnGround
 
     // Asked for several times in every picture: a name made anew each time is work for the garbage collector.
     private static readonly StringName GetHeight = "get_height";
+    private static readonly StringName SetShaderParam = "set_shader_param";
 
     private Node3D? terrain;
     private GodotObject? drawn;
@@ -213,7 +214,7 @@ public partial class GroundView : Node3D, IDrawnGround
     /// Draws the ground with a shader of ours in place of Terrain3D's own, or gives it that back with null. Nothing but the picture is changed: the heights and what one stands on are the same.
     /// </summary>
     /// <returns>What tells the shader a value; null when there is no ground.</returns>
-    internal Action<string, Variant>? Dress(Shader? shader)
+    internal Action<StringName, Variant>? Dress(Shader? shader)
     {
         if (terrain?.Get("material").AsGodotObject() is not { } material)
         {
@@ -226,7 +227,17 @@ public partial class GroundView : Node3D, IDrawnGround
         terrain.Call("set_render_layers", shader is null ? own : (own & ~LandLight.ThingsLayer) | LandLight.LandLayer);
         material.Set("shader_override", shader!);
         material.Set("shader_override_enabled", shader is not null);
-        return (name, value) => material.Call("set_shader_param", name, value);
+        // It takes the name as any other value, and that too is made once for each.
+        var names = new Dictionary<StringName, Variant>();
+        return (name, value) =>
+        {
+            if (!names.TryGetValue(name, out var kept))
+            {
+                names[name] = kept = name;
+            }
+
+            material.Call(SetShaderParam, kept, value);
+        };
     }
 
     /// <summary>Whether the ground itself is drawn into the sun's shadow map; as Terrain3D has it from the beginning, it is.</summary>
