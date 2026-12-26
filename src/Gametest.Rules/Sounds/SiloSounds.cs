@@ -1,4 +1,5 @@
 using Gametest.Logic.Work;
+using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Sounds;
@@ -6,6 +7,12 @@ namespace Gametest.Rules.Sounds;
 /// <summary>What the server has told a window of the silo, and what else bears on what is heard of it.</summary>
 public sealed record SiloTold
 {
+    /// <summary>Whether there is a line to the server. It must be told: without it the work sounds on when the line is lost.</summary>
+    public required bool IsUp { get; init; }
+
+    /// <summary>How long ago the world was last heard of, in milliseconds.</summary>
+    public required long SilentMs { get; init; }
+
     /// <summary>Where the silo is; null when the world has none.</summary>
     public SoundPlace? Place { get; init; }
 
@@ -34,10 +41,14 @@ public static class SiloSounds
     {
         ArgumentNullException.ThrowIfNull(told);
 
+        // How the work and the alarm go on when the server is not heard of, no one knows: from the same moment as the screen says so,
+        // they are silent.
+        var goesOn = told is { IsUp: true, SilentMs: < GameSays.SilentFromMs };
+
         // Where no silo is known of there is only what the server says of the alarm, and that is rough.
         if (told.Place is not { } place)
         {
-            return told.AlarmFrom is { } from ? new SiloHeard { Place = from, Alarm = true } : null;
+            return goesOn && told.AlarmFrom is { } from ? new SiloHeard { Place = from, Alarm = true } : null;
         }
 
         if (place.Metres > HeardMetres)
@@ -47,14 +58,14 @@ public static class SiloSounds
 
         // The one who works the step is told of the alarm with the job, and everybody within hearing that they hear it: it is one and
         // the same alarm, and it hangs on the silo.
-        var alarm = told.AlarmFrom is not null;
+        var alarm = goesOn && told.AlarmFrom is not null;
         if (told.Job is not { } job)
         {
             return new SiloHeard { Place = place, Alarm = alarm };
         }
 
         var phase = (DisturbancePhase)job.DisturbancePhase;
-        var counts = phase == DisturbancePhase.Counting && !job.DisturbanceElsewhere;
+        var counts = goesOn && phase == DisturbancePhase.Counting && !job.DisturbanceElsewhere;
         var kind = (DisturbanceKind)job.Disturbance;
         return new SiloHeard
         {
@@ -62,13 +73,13 @@ public static class SiloSounds
             Job = job.Job == 1 ? JobKind.Repair : JobKind.Breaching,
             Step = JobText.StepOf(job),
             Way = WayOf(job),
-            Working = job.Working,
+            Working = goesOn && job.Working,
             Done = JobText.DoneOf(job),
-            Others = job.OthersOn,
+            Others = goesOn ? job.OthersOn : 0,
             LockSeconds = counts && kind == DisturbanceKind.LockCountdown ? SecondsLeft(job, told.JobAgeMs) : null,
             Binds = counts && kind == DisturbanceKind.CasingBinds,
             Answered = phase == DisturbancePhase.Answered,
-            Alarm = job.Alarm || alarm,
+            Alarm = alarm || (goesOn && job.Alarm),
         };
     }
 

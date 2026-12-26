@@ -172,6 +172,8 @@ public partial class Match
         var now = Time.GetTicksMsec();
         return SiloSounds.Of(new SiloTold
         {
+            IsUp = connection?.IsUp ?? false,
+            SilentMs = (long)(now - Math.Min(now, lastWorldAtMs)),
             Place = welcome!.Silo ? SoundPlaceOf(Silo.XCm, Silo.ZCm, xCm, zCm) : null,
             Job = job,
             JobAgeMs = (long)(now - Math.Min(now, jobAtMs)),

@@ -1,5 +1,6 @@
 using Gametest.Logic;
 using Gametest.Logic.Work;
+using Gametest.Rules.Gui;
 using Gametest.Rules.Hearing;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Sounds;
@@ -19,7 +20,7 @@ public class SiloSoundsTests
     private static readonly JobNow LockCounts = new(
         1, 160, true, 0, (byte)WorkWay.Fast, Disturbance: (byte)DisturbanceKind.LockCountdown, DisturbancePhase: (byte)DisturbancePhase.Counting, OthersOn: 4, Step: 1, DoneSteps: 1);
 
-    private static readonly SiloTold Told = new() { Place = AtSilo, Job = Untouched };
+    private static readonly SiloTold Told = new() { IsUp = true, SilentMs = 0, Place = AtSilo, Job = Untouched };
 
     [Fact]
     public void WhoWorksHearsTheWorkTheLockAndTheAlarmFromTheSilo()
@@ -98,6 +99,64 @@ public class SiloSoundsTests
     [Fact]
     public void AnAlarmInAWorldWithNoSiloIsHeardFromWhereItIsSaidToBe() =>
         Assert.Equal(new SiloHeard { Place = Roughly, Alarm = true }, SiloSounds.Of(Told with { Place = null, AlarmFrom = Roughly }));
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, GameSays.SilentFromMs)]
+    [InlineData(true, 60_000)]
+    public void NoWorkNoTickAndNoAlarmIsHeardWithoutTheServer(bool isUp, long silentMs)
+    {
+        SiloTold Lost(JobNow? job) => Told with { Job = job, AlarmFrom = Roughly, IsUp = isUp, SilentMs = silentMs };
+        var works = LockCounts with { Alarm = true };
+        var binds = works with { Step = 0, DoneSteps = 0, Disturbance = (byte)DisturbanceKind.CasingBinds };
+
+        // The silo stands where it stood, with the steps that were done: the rain falls on it, and nothing is news when the server is back.
+        Assert.Equal(new SiloHeard { Place = AtSilo, Step = 1, Way = WorkWay.Fast, Done = 1 }, SiloSounds.Of(Lost(works)));
+        Assert.Equal(new SiloHeard { Place = AtSilo, Way = WorkWay.Fast }, SiloSounds.Of(Lost(binds)));
+        Assert.Equal(new SiloHeard { Place = AtSilo }, SiloSounds.Of(Lost(null)));
+        Assert.Null(SiloSounds.Of(Lost(works) with { Place = null }));
+        Assert.DoesNotContain(Hear(Lost(works)).Loops, l => l.Key.StartsWith("work", StringComparison.Ordinal) || l.Sound == Sound.Alarm);
+    }
+
+    [Fact]
+    public void AShortSilenceChangesNothing()
+    {
+        var works = Told with { Job = LockCounts, AlarmFrom = Roughly };
+
+        Assert.Equal(SiloSounds.Of(works), SiloSounds.Of(works with { SilentMs = GameSays.SilentFromMs - 1 }));
+    }
+
+    // Beside the lock with four seconds left, and the server silent for two of them: the count goes on from where the server has it.
+    [Fact]
+    public void WhenTheServerIsBackTheWorkTheTickAndTheAlarmAreToo()
+    {
+        var ear = new Soundscape();
+        List<(double At, SoundLayer Blow)> blows = [];
+        List<(double At, string Key)> loops = [];
+        for (var ms = 0; ms < 4_000; ms += 20)
+        {
+            var told = Told with { Job = LockCounts with { TurnsIntoStep = 210, OthersOn = 0 }, JobAgeMs = ms, AlarmFrom = Roughly, SilentMs = ms is >= 1_000 and < 3_000 ? GameSays.SilentFromMs : 0 };
+            var frame = ear.Hear(new SoundSeen { Seconds = ms / 1000.0, Work = SiloSounds.Of(told) });
+            blows.AddRange(frame.Blows.Select(b => (ms / 1000.0, b)));
+            loops.AddRange(frame.Loops.Where(l => l.Key is "work" or "alarm").Select(l => (ms / 1000.0, l.Key)));
+        }
+
+        Assert.All(blows, b => Assert.Equal(Sound.LockTick, b.Blow.Sound));
+        Assert.DoesNotContain(blows, b => b.At is >= 1 and < 3);
+        Assert.True(blows.Count(b => b.At >= 3) > blows.Count(b => b.At < 1));
+        Assert.DoesNotContain(loops, l => l.At is >= 1 and < 3);
+        Assert.Equal(["alarm", "work"], loops.Where(l => l.At == 3).Select(l => l.Key).Order());
+    }
+
+    [Fact]
+    public void AnAnswerThatWasHeardIsNotHeardAgainWhenTheServerIsBack()
+    {
+        var ear = new Soundscape();
+        var answered = Told with { Job = LockCounts with { DisturbancePhase = (byte)DisturbancePhase.Answered, OthersOn = 0 } };
+        var blows = new[] { 0, GameSays.SilentFromMs, 0 }.SelectMany((silent, i) => ear.Hear(new SoundSeen { Seconds = i / 10.0, Work = SiloSounds.Of(answered with { SilentMs = silent }) }).Blows);
+
+        Assert.Empty(blows);
+    }
 
     // The whole way from the server to the ear: the one works and lets the lock count to its end, the other stands by with a hand in nothing.
     [Fact]
