@@ -26,7 +26,7 @@ public sealed partial class Cell
     /// <summary>
     /// A member asks to take what it has room for of the ore left in the open silo (<see cref="SiloOre"/>). Returns the booking
     /// to send, on its way until <see cref="SettleFetch"/>, or what to tell instead, in this order: the silo is out of reach;
-    /// something of the member's, or of the silo's ore, is on its way; nothing is left, told as out of reach is; no room for any
+    /// something of the member's, or of the silo's ore, is on its way, or the ledger has yet to say what one who joined holds; nothing is left, told as out of reach is; no room for any
     /// of it. Nothing for a player that is not a member, one that is down, a silo that is not open, and without
     /// <see cref="TakesOre"/>. It asks for neither the outpost nor the distress signal.
     /// </summary>
@@ -46,7 +46,7 @@ public sealed partial class Cell
             return (null, new((byte)EmptiedWhat.NotHere));
         }
 
-        if (IsBooking(playerId) || SiloOreIsOnItsWay)
+        if (member.IsUnheard || IsBooking(playerId) || SiloOreIsOnItsWay)
         {
             return (null, new((byte)EmptiedWhat.OneAtATime));
         }

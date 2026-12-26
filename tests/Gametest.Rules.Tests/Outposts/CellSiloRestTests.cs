@@ -549,6 +549,7 @@ public class CellSiloRestTests
                 }
 
                 world.Run(1);
+                NothingIsCountedThatTheLedgerHasNot(world, $"seed {seed}, turn {turn}");
             }
 
             world.Unanswered = false;
@@ -559,7 +560,16 @@ public class CellSiloRestTests
             for (var player = 1; player <= 3; player++)
             {
                 BothHave(world, player, (int)Has(world, player), (int)world.Ore(InTheSilo));
+                Assert.False(world.Cell(player).HasPendingThings(player), $"player {player} still waits, seed {seed}");
             }
         }
+    }
+
+    // A cell may be behind the ledger, but never before it: nobody has ore here that is not booked, and an open silo is not
+    // emptier than the ledger says.
+    private static void NothingIsCountedThatTheLedgerHasNot(DistressWorld world, string when)
+    {
+        Assert.All(Enumerable.Range(1, 3).Where(world.Has), p => Assert.True(world.Cell(p).OreOf(p) <= Has(world, p), $"player {p} has {world.Cell(p).OreOf(p)} and in the ledger {Has(world, p)}, {when}"));
+        Assert.True(world.CellOf(2).SiloOre >= world.Ore(InTheSilo), $"the silo has {world.CellOf(2).SiloOre} and in the ledger {world.Ore(InTheSilo)}, {when}");
     }
 }

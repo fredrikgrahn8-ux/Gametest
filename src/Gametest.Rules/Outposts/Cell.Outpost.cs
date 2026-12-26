@@ -440,7 +440,7 @@ public sealed partial class Cell
         long Of(string account, string asset) => held.GetValueOrDefault((account, asset));
         foreach (var (playerId, member) in members)
         {
-            if (HoldingsOnTheirWay(playerId) || deals.Values.Any(d => d.Paid == playerId) || member.HoldingsAt >= askedTurn)
+            if (HoldingsAreOwn(playerId, member, askedTurn))
             {
                 continue;
             }

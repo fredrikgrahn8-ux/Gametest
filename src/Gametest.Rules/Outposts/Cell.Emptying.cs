@@ -20,7 +20,8 @@ public sealed partial class Cell
     /// A member asks to take what it can carry out of a backpack: the things first, in the order of their ids, each that
     /// fits (<see cref="Backpack"/>) and that may go along (<see cref="Locker.MostAlong"/>), and then as much of the ore as there is
     /// room for. Returns the booking to send, on its way until <see cref="SettleDistress"/>, or what to tell instead, in this
-    /// order: no such backpack within <see cref="PickUpReachCm"/>; something of the member's or of the backpack's on its way;
+    /// order: no such backpack within <see cref="PickUpReachCm"/>; something of the member's or of the backpack's on its way,
+    /// or one who joined and of whose holdings the ledger has yet to speak;
     /// no room for any of it, or enough along already (<see cref="EmptiedStays"/>). Nothing for a player that is not a member, one that is down, and a world without the signal.
     /// </summary>
     /// <param name="playerId">The player.</param>
@@ -40,7 +41,7 @@ public sealed partial class Cell
             return (null, new((byte)EmptiedWhat.NotHere));
         }
 
-        if (IsBooking(playerId) || emptyings.Values.Any(e => e.Backpack == backpack))
+        if (member.IsUnheard || IsBooking(playerId) || emptyings.Values.Any(e => e.Backpack == backpack))
         {
             return (null, new((byte)EmptiedWhat.OneAtATime));
         }

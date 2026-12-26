@@ -4,6 +4,7 @@ using System.Threading.Channels;
 using Gametest.CellServer;
 using Gametest.Logic;
 using Gametest.Logic.Ledger;
+using Gametest.Logic.Outposts;
 using Gametest.Logic.Work;
 using Gametest.Rules;
 using Gametest.Rules.Ledger;
@@ -97,6 +98,59 @@ public class CellHostFetchTests
         Assert.Contains("ore: player 1 fetched 25 ore from the silo, 0 left", log.ToString().Split(Environment.NewLine));
     }
 
+    // The ledger answers nothing, and so many bookings wait for it that there is no room for one more. A press is answered all the
+    // same, and so is the next: neither the silo nor the backpack is held by a booking that was never sent.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task APressIsAnsweredAlsoWhenTheOutboxIsFull(bool atTheSilo)
+    {
+        var backpack = Backpacks.IdOf(2, 1);
+        var crates = string.Join(',', Enumerable.Repeat("{ \"xCm\": 90000, \"zCm\": 0 }", BookingOutbox.MaxWaiting));
+        var preset = Preset.Parse($"{Json[..^1]}, \"crates\": [{crates}] }}");
+        var map = preset.Partition.ToMap(1, []);
+        var told = new ConcurrentQueue<Emptied>();
+        var full = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var nats = DispatchProxy.Create<INatsConnection, HearingConnection>();
+        var wire = (HearingConnection)nats;
+        wire.Published = (subject, bytes, replyTo) =>
+        {
+            if (subject == Subjects.WorldOwned)
+            {
+                wire.Deliver(replyTo!, Codec.EncodeInternal(new OwnedReply(Verdict.Accepted, 10, map, Codec.DecodeInternal<OwnedReport>(bytes).Number)));
+            }
+            else if (subject == Subjects.EconomyBook)
+            {
+                full.TrySetResult();
+            }
+            else if (subject == Subjects.ToPlayer && Codec.Decode(Codec.DecodeEnvelope(bytes).Payload) is Emptied emptied)
+            {
+                told.Enqueue(emptied);
+            }
+        };
+        using var stopping = new CancellationTokenSource();
+        await using var inbox = await CellInbox.OpenAsync(nats, 1, stopping.Token);
+        using var log = new StringWriter();
+        var host = new CellHost(atTheSilo ? OneAtTheOpenSilo() : OneAtABackpack(backpack), preset, 1, 10, map, "abc", nats, inbox, log) { Clock = default };
+        var running = host.RunAsync(stopping.Token);
+        await full.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        for (var press = 1; press <= 2; press++)
+        {
+            wire.Deliver(Subjects.Cell(1, "state"), Codec.EncodeEnvelope(new Envelope(1, true, Codec.Encode(new EmptyBackpack(atTheSilo ? Silo.ThingId : backpack)))));
+            for (var i = 0; i < 100 && told.Count < press; i++)
+            {
+                await Task.Delay(50);
+            }
+        }
+
+        await stopping.CancelAsync();
+        await running;
+
+        Assert.Equal(Enumerable.Repeat(new Emptied((byte)EmptiedWhat.SomebodyWasFirst), 2), told);
+        Assert.Contains("the booking outbox is full", log.ToString(), StringComparison.Ordinal);
+    }
+
     private static Transfer ToTransfer(BookRequest b) => new(b.Key, b.From, b.To, b.Amount, b.Reason, b.Asset)
     {
         Expects = [.. b.Expects.Select(x => new ExpectedBalance(x.Account, x.Asset, x.Balance))],
@@ -109,6 +163,17 @@ public class CellHostFetchTests
         cell.Tick(TurnClock.TurnAt(DateTimeOffset.UtcNow) - 20);
         Assert.Equal(SiloTake.Taken, cell.TryTakeSiloSave(new SavedSilo([0, 1, 2, 3], 25, 100, 100, 0, false, 0, [], [], [])));
         cell.Join(1, new State(Silo.XCm - 250, Silo.ZCm, 9_000), "abc");
+        return cell;
+    }
+
+    // Player 2 fell where player 1 stands, and left a backpack with ore in it.
+    private static Cell OneAtABackpack(int backpack)
+    {
+        var (turn, at) = (TurnClock.TurnAt(DateTimeOffset.UtcNow) - 20, new State(Silo.XCm - 900, Silo.ZCm, 9_000));
+        var cell = new Cell { Outpost = true, Distress = true, Silo = true, TakesOre = true };
+        cell.Tick(turn);
+        cell.Join(1, at, "abc");
+        cell.TakeThings(new([new(LedgerAssets.Crate(backpack), LedgerAccount.Ground, at.XCm, at.ZCm)], [new(LedgerAccount.Thing(backpack), LedgerAssets.Ore, 100)]), turn + 1);
         return cell;
     }
 

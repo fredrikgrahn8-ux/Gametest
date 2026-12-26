@@ -1720,7 +1720,8 @@ public sealed partial class Cell
     /// <summary>
     /// A member asks to pick up the crate <paramref name="thingId"/>, or with 0 the nearest free crate, lying within
     /// <see cref="PickUpReachCm"/> of its feet. Returns the booking to send, and the crate is pending until
-    /// <see cref="Settle"/>; or the refusal: out of reach, not free (pending, or carried by a member), too many
+    /// <see cref="Settle"/>; or the refusal: out of reach, not free (pending, or carried by a member, or the ledger has yet to
+    /// say what one who joined holds), too many
     /// already (<see cref="Gametest.Logic.Outposts.Locker.MostAlong"/>), too heavy or no
     /// slot for it beside what it carries and has on its way. A player that is not a member is ignored (no booking, no refusal).
     /// </summary>
@@ -1764,6 +1765,11 @@ public sealed partial class Cell
             // A known crate that is neither on this ground nor carried here is held on another cell: not free.
             var elsewhere = recipes.ContainsKey(thingId) && !groundThings.Any(t => t.Id == thingId);
             return ThingAction.Refused(elsewhere ? ThingRefusal.NotFree : ThingRefusal.OutOfReach);
+        }
+
+        if (member.IsUnheard)
+        {
+            return ThingAction.Refused(ThingRefusal.NotFree);
         }
 
         var thing = inReach[index];
@@ -1915,6 +1921,7 @@ public sealed partial class Cell
     {
         ArgumentNullException.ThrowIfNull(reply);
         TakeHoldings(reply.Holdings, askedTurn);
+        HearOfThoseWhoJoined(askedTurn);
         TakeBackpacks(reply, askedTurn);
         bool Kept(int id) => pending.ContainsKey(id) || (changedAt.TryGetValue(id, out var at) && at >= askedTurn);
 
@@ -2183,11 +2190,12 @@ public sealed partial class Cell
     /// Adds a new player at the place the world module gave it, with the place's number in the preset, counted from 1
     /// (0 when it is not known), and its helmet, which the welcome tells it. One who has been here before comes back with the
     /// <paramref name="condition"/> it left in, and when it left lying down, with the turn it called for help in
-    /// (<paramref name="calledAt"/>, 0 for none); without a condition it is fresh.
+    /// (<paramref name="calledAt"/>, 0 for none); without a condition it is fresh. When it is <paramref name="unheard"/>, the ledger
+    /// is asked what it holds and has not said it yet: until then nothing more goes into its backpack (Cell.Unheard.cs).
     /// </summary>
-    public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple, Condition? condition = null, uint calledAt = 0)
+    public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple, Condition? condition = null, uint calledAt = 0, bool unheard = false)
     {
-        Add(playerId, new Member(place, null, placeNumber, helmet, condition ?? Condition.Fresh, 0, new TurnCredit(Turn)) { OrderToTell = Outpost, CalledAt = calledAt == 0 ? null : calledAt });
+        Add(playerId, new Member(place, null, placeNumber, helmet, condition ?? Condition.Fresh, 0, new TurnCredit(Turn)) { OrderToTell = Outpost, CalledAt = calledAt == 0 ? null : calledAt, IsUnheard = unheard });
         return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather, WorkSites, Silo, Outpost, BuoyLine);
     }
 

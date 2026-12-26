@@ -169,6 +169,18 @@ internal sealed class DistressWorld
         return told;
     }
 
+    public ThingRefusal PickUp(int player, int thing)
+    {
+        var server = servers[ServerOf(player)];
+        var action = server.Cell.TryPickUp(player, thing, Turn);
+        if (action.Booking is { } booking)
+        {
+            server.Outbox.Add(booking, NowMs);
+        }
+
+        return action.Refusal;
+    }
+
     public void Sell(int player)
     {
         var server = servers[ServerOf(player)];
@@ -237,7 +249,7 @@ internal sealed class DistressWorld
 
     private void Come(int player, Server server, LastSeen last)
     {
-        Tell(player, server.Cell.Join(player, last.Place, "abc", condition: new Condition(last.Suit, (BodyState)last.Body), calledAt: last.CalledAt));
+        Tell(player, server.Cell.Join(player, last.Place, "abc", condition: new Condition(last.Suit, (BodyState)last.Body), calledAt: last.CalledAt, unheard: true));
         clients[player] = new Client { At = last.Place };
         if (distress)
         {

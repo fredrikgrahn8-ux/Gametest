@@ -1,6 +1,8 @@
 using System.Globalization;
+using Gametest.Logic.Ledger;
 using Gametest.Logic.Work;
 using Gametest.Rules;
+using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.CellServer;
@@ -43,11 +45,19 @@ public sealed partial class CellHost
     }
 
     // A press at a backpack, or at the open silo: its booking goes into the outbox as a deal's does; what is told instead goes
-    // to the player at once.
-    private void Empty(int playerId, (BookRequest? Booking, Emptied? Told) press, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
+    // to the player at once. A booking that the outbox has no room for would never be answered, and is refused here and now: what
+    // came of it is told later in this turn (TellOfDistress).
+    private void Empty(int playerId, (BookRequest? Booking, Emptied? Told) press, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers, uint turn)
     {
         if (press.Booking is { } booking)
         {
+            if (bookings.Waiting >= BookingOutbox.MaxWaiting)
+            {
+                log.WriteLine($"the booking outbox is full; {booking.Key} is refused");
+                _ = cell.SettleDistress(booking.Key, BookOutcome.Invalid, turn) || cell.SettleFetch(booking.Key, BookOutcome.Invalid, turn);
+                return;
+            }
+
             bookings.Add(booking, bookingClock.ElapsedMilliseconds);
         }
         else if (press.Told is { } told)

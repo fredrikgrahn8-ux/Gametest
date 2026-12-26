@@ -914,8 +914,8 @@ public sealed partial class CellHost
     }
 
     /// <summary>
-    /// Every <see cref="Cell.ThingsAskEveryTurns"/> turns, when there are crates, asks the economy service where the
-    /// things are; the answer comes on a subject that names this turn, so the cell knows how old it is. A failed send is
+    /// Every <see cref="Cell.ThingsAskEveryTurns"/> turns, where the cell needs the ledger's word (<see cref="Cell.AsksThings"/>), asks the economy service where
+    /// the things are and what each holds; the answer comes on a subject that names this turn, so the cell knows how old it is. A failed send is
     /// not a failure: the next ask comes in two seconds.
     /// </summary>
     private async Task AskThingsAsync(uint turn, CancellationToken cancellation)
@@ -1648,10 +1648,10 @@ public sealed partial class CellHost
 
                 return true;
             case EmptyBackpack { Backpack: Silo.ThingId }:
-                Empty(playerId, cell.TryFetchOre(playerId, by, turn), toPlayers);
+                Empty(playerId, cell.TryFetchOre(playerId, by, turn), toPlayers, turn);
                 return true;
             case EmptyBackpack empty:
-                Empty(playerId, cell.TryEmpty(playerId, empty.Backpack, by, turn), toPlayers);
+                Empty(playerId, cell.TryEmpty(playerId, empty.Backpack, by, turn), toPlayers, turn);
                 return true;
             default:
                 return false;
@@ -1703,7 +1703,7 @@ public sealed partial class CellHost
         try
         {
             cell.SetDay(Clock, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-            welcome = cell.Join(playerId, reply.Place, serverCommit, reply.PlaceNumber, (HelmetKind)reply.Helmet, new Condition(reply.Suit, (BodyState)reply.Body), reply.CalledAt);
+            welcome = cell.Join(playerId, reply.Place, serverCommit, reply.PlaceNumber, (HelmetKind)reply.Helmet, new Condition(reply.Suit, (BodyState)reply.Body), reply.CalledAt, unheard: true);
         }
         catch (InvalidOperationException)
         {
