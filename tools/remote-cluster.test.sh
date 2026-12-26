@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests tools/remote-cluster.sh against a stub cluster.sh and a stub docker. Never runs the real ones.
+# Tests tools/remote-cluster.sh against a stub cluster.sh, stub economy bots and a stub docker. Never runs the real ones.
 # tools/remote-cluster.test.sh
 set -uo pipefail
 trap "" PIPE
@@ -25,6 +25,10 @@ if [[ "\$1 \$2" == "ps --filter" ]]; then
     exit 0
 fi
 echo "\$PWD docker \$*" >>"$work/docker.log"
+if [[ "\$1 \$2" == "ps -aq" ]]; then
+    [[ -e "$work/left-behind" ]] && echo c0ffee
+    exit 0
+fi
 if [[ "\$1 \$2" == "ps --format" ]]; then
     [[ -e "$work/ps-output" ]] && cat "$work/ps-output"
     exit 0
@@ -264,6 +268,196 @@ exec 3>&-
 wait "$pid9"
 rm -f "$work/ps-output"
 
+# "economy": the bots of the pull request's own build play an evening, and the pages come back. The stub of cluster.sh fetches
+# when FETCH_ONLY=1 asks it to, and the stub of the build's economy-bots.sh notes what it was given and writes the pages. In
+# $work, "plays-on" makes it play until it is stopped, "clings" also then, "red" and "no-page" make it end so, "no-build" that
+# there is no build, and "fetches-on" that it is never down.
+cat >"$work/fetch-stub.sh" <<STUB
+#!/usr/bin/env bash
+[[ "\${FETCH_ONLY-}" == 1 ]] || { echo "a cluster was started" >>"$work/started.log"; exit 1; }
+echo "\$*" >>"$work/fetched.log"
+if [[ -e "$work/no-build" ]]; then echo "pull request #\$1 has no successful run of ci.yml" >&2; exit 1; fi
+while [[ -e "$work/fetches-on" ]]; do sleep 0.2; done
+echo "$dir"
+STUB
+cat >"$work/economy-stub.sh" <<STUB
+echo "\$\$ \$*" >>"$work/bots.log"
+echo "tamper=\${TAMPER-} gateway=\${ECONOMY_GATEWAY-}" >"$work/bots.env"
+echo "economy bots: the servers are up"
+out="\$3"
+trap 'echo "the bots let go" >>"$work/let-go.log"; exit 143' TERM
+[[ ! -e "$work/clings" ]] || trap '' TERM
+while [[ -e "$work/plays-on" || -e "$work/clings" ]]; do sleep 0.2; done
+[[ ! -e "$work/no-page" ]] || { echo "economy bots: the servers did not start"; exit 2; }
+echo "<p>the page of \$*</p>" >"\$out/page.html"
+echo "<p>a cell is missing</p>" >"\$out/missing.html"
+printf 'THE SUM HOLDS.\n' >"\$out/verdict.txt"
+[[ ! -e "$work/red" ]] || { printf 'THE SUM DOES NOT HOLD.\n1.000 cell is missing.\n' >"\$out/verdict.txt"; exit 1; }
+STUB
+chmod +x "$work/fetch-stub.sh" # the build's own script has lost that mark on its way through CI, and is run without it
+cp "$work/economy-stub.sh" "$dir/economy-bots.sh"
+pages="$HOME/.cache/gametest/economy"
+
+wait_for() { # seconds, then a command: until it is so
+    local until=$((SECONDS + $1))
+    shift
+    until "$@"; do
+        ((SECONDS < until)) || return 1
+        sleep 0.2
+    done
+}
+has() { grep -q -- "$2" "$1" 2>/dev/null; }
+gone() { ! kill -0 "$1" 2>/dev/null; }
+no_bots() { ! pgrep -f "$dir/economy-bots.sh" >/dev/null && ! pgrep -f "$work/fetch-stub.sh" >/dev/null; }
+economy() { # line: begins it with its input open as fd 5, and its output in $work/out-economy; sets $pid
+    rm -f "$work/bots.log" "$work/fetched.log" "$work/let-go.log" "$work/in-economy" "$work/started.log"
+    : >"$work/docker.log"
+    mkfifo "$work/in-economy"
+    set -m
+    TAMPER=1 ECONOMY_GATEWAY=elsewhere CLUSTER_SH="$work/fetch-stub.sh" "$script" "$1" <"$work/in-economy" >"$work/out-economy" 2>&1 &
+    pid=$!
+    set +m
+    exec 5>"$work/in-economy"
+}
+economy_to_its_end() { # line: sets rc
+    economy "$1"
+    wait_for 20 gone "$pid" || kill -KILL "$pid"
+    wait "$pid"
+    rc=$?
+    exec 5>&-
+}
+page_of() { sed -n "/^$1-begin\$/,/^$1-end\$/p" "$work/out-economy" | sed '1d;$d' | base64 -d 2>/dev/null; } # name
+
+rm -f "$work/started.log"
+for line in 'economy' 'economy ' 'economy 151 29' 'economy 151 0' 'economy 151 07' 'economy 151; ls' 'economy 151 alone extra' \
+    'economy 151 7 alone' 'economy 151 alone 7 7' 'economy 1234567' 'economy x' ' economy 151' 'economy 151 ' 'economy  151' \
+    'Economy 151' 'economy 151 --alone' 'economy 151 $(id)' $'economy 151\nls' $'economy 151 7\n' 'economy ٣' 'economy 151 alone٣'; do
+    out="$(LC_ALL=en_US.UTF-8 CLUSTER_SH="$work/fetch-stub.sh" "$script" "$line" </dev/null 2>/dev/null)"
+    rc=$?
+    [[ "$out" == "refused" && $rc -eq 1 && ! -e "$work/fetched.log" && ! -e "$work/started.log" ]]
+    check "refused: ${line//$'\n'/\\n}" $?
+done
+
+for asked in '151|' '151 alone| --alone' '151 7| --days 7' '151 28| --days 28' '151 alone 1| --alone --days 1'; do
+    economy_to_its_end "economy ${asked%%|*}"
+    [[ $rc -eq 0 && "$(cat "$work/fetched.log")" == 151 && "$(sed 's/^[0-9]* //' "$work/bots.log")" == "$dir --out $pages${asked#*|}" && ! -e "$work/started.log" ]]
+    check "economy ${asked%%|*} plays the bots of the build of 151:${asked#*|}" $?
+done
+[[ "$(cat "$work/bots.env")" == "tamper= gateway=" ]]
+check "nothing but the line says how they play" $?
+grep -qx "economy bots: the servers are up" "$work/out-economy" && grep -qx "verdict: THE SUM HOLDS." "$work/out-economy"
+check "the run's lines and the verdict are passed on" $?
+[[ "$(page_of page)" == "$(cat "$pages/page.html")" && "$(page_of page)" == "<p>the page of"* && "$(page_of missing)" == "<p>a cell is missing</p>" ]]
+check "both pages come, each between its two lines" $?
+! grep -q " down" "$work/docker.log" && no_bots
+check "a run that let go of its own servers is not taken down again" $?
+
+touch "$work/red"
+economy_to_its_end "economy 151"
+[[ $rc -eq 1 && "$(page_of page)" == "<p>the page of"* ]] && grep -qx "verdict: 1.000 cell is missing." "$work/out-economy"
+check "a red run is red, and its page comes too" $?
+rm "$work/red"
+touch "$work/no-page"
+economy_to_its_end "economy 151"
+[[ $rc -eq 2 ]] && has "$work/out-economy" "the servers did not start" && ! has "$work/out-economy" "page-begin" && ! has "$work/out-economy" "verdict"
+check "with no page the reason comes, and not the page of an earlier run" $?
+rm "$work/no-page"
+touch "$work/no-build"
+economy_to_its_end "economy 151"
+[[ $rc -eq 2 && ! -e "$work/bots.log" ]] && has "$work/out-economy" "pull request #151 has no successful run of ci.yml"
+check "a build that is not there is told, and nothing is played" $?
+rm "$work/no-build"
+rm "$dir/economy-bots.sh"
+economy_to_its_end "economy 151"
+[[ $rc -eq 2 ]] && has "$work/out-economy" "the build of pull request #151 has no economy bots"
+check "a build from before the bots is told" $?
+cp "$work/economy-stub.sh" "$dir/economy-bots.sh"
+rm -f "$work/started.log"
+out="$("$script" "economy 151" </dev/null 2>&1)"
+rc=$?
+[[ $rc -eq 1 && "$out" == "refused" && ! -e "$work/started.log" ]]
+check "a cluster.sh that cannot only fetch is not asked: it would start a cluster" $?
+
+# One thing at a time: a cluster that runs, a start by play, and the bots themselves.
+echo "gametest-frames" >"$work/gateway-projects"
+economy_to_its_end "economy 151"
+[[ $rc -eq 1 && ! -e "$work/fetched.log" ]] && has "$work/out-economy" "^busy: a cluster is already running on this machine (project gametest-frames)"
+check "busy while a cluster runs" $?
+rm "$work/gateway-projects"
+touch "$work/plays-on"
+economy "economy 151"
+wait_for 10 has "$work/out-economy" "the servers are up"
+for line in "cluster 29" "economy 152"; do
+    out="$(CLUSTER_SH="$work/fetch-stub.sh" "$script" "$line" </dev/null 2>&1)"
+    rc=$?
+    [[ $rc -eq 1 && "$out" == busy:* && ! -e "$work/started.log" && "$(wc -l <"$work/bots.log")" == 1 ]]
+    check "busy while the bots play: $line" $?
+done
+
+# The closed connection: the bots are asked to let go, and what they do then is waited for.
+exec 5>&-
+wait_for 10 gone "$pid" && grep -qx stopped "$work/out-economy" && [[ "$(cat "$work/let-go.log")" == "the bots let go" ]] && no_bots
+check "a closed connection stops the run" $?
+! grep -q " down" "$work/docker.log" && ! has "$work/out-economy" "page-begin"
+check "and what let go of its own is left at that" $?
+flock -n "$work/run/gametest-remote/lock" true
+check "the lock is free after it" $?
+
+# Bots that do not let go are killed, and then their project, and no other, is taken down.
+touch "$work/clings" "$work/left-behind"
+export ECONOMY_STOP_SECONDS=1
+economy "economy 151"
+wait_for 10 has "$work/out-economy" "the servers are up"
+exec 5>&-
+wait_for 15 gone "$pid" && no_bots
+check "bots that do not let go are killed" $?
+own="gametest-economy-$(cut -d' ' -f1 "$work/bots.log")"
+[[ "$(grep " down" "$work/docker.log")" == *" docker compose -p $own down -v --remove-orphans" && "$(grep -c " down" "$work/docker.log")" == 1 ]] &&
+    grep -q "docker ps -aq --filter label=com.docker.compose.project=$own$" "$work/docker.log"
+check "and their own project is taken down, and no other" $?
+rm -f "$work/clings" "$work/left-behind"
+unset ECONOMY_STOP_SECONDS
+
+export CLUSTER_HEARTBEAT_SECONDS=3
+economy "economy 151"
+for _ in 1 2 3 4 5; do printf 'alive\r\n' >&5; sleep 1; done
+! gone "$pid"
+check "alive lines keep the bots playing" $?
+wait_for 15 gone "$pid" && no_bots && grep -qx stopped "$work/out-economy"
+check "without them the run is stopped, with its input still open" $?
+exec 5>&-
+export CLUSTER_HEARTBEAT_SECONDS=60
+CLUSTER_LIMIT_SECONDS=2 economy "economy 151"
+wait_for 15 gone "$pid" && no_bots
+check "so is a run that takes too long" $?
+exec 5>&-
+touch "$work/fetches-on"
+economy "economy 151"
+wait_for 10 has "$work/fetched.log" 151
+exec 5>&-
+wait_for 15 gone "$pid" && no_bots && [[ ! -e "$work/bots.log" ]]
+check "a connection closed during the download stops that" $?
+rm -f "$work/fetches-on" "$work/plays-on"
+
+# A client that has gone, or takes nothing more: the bots' lines go on to the end, so they must not hold the lock for ever.
+export CLUSTER_HEARTBEAT_SECONDS=2
+rm -f "$work/in-economy" "$work/exit-economy"
+mkfifo "$work/in-economy"
+head -c 300000 /dev/zero | tr '\0' x >"$work/long"
+sed -i "s|^echo \"economy bots: the servers are up\"|cat \"$work/long\"; echo|" "$dir/economy-bots.sh"
+set -m
+( CLUSTER_SH="$work/fetch-stub.sh" "$script" "economy 151" <"$work/in-economy" 2>&1; echo "exit $?" >"$work/exit-economy" ) | {
+    exec -a "$work/reads-nothing" sleep 60
+} &
+set +m
+exec 5>"$work/in-economy"
+wait_for 20 has "$work/exit-economy" exit && no_bots
+check "a client that takes nothing does not hold it" $?
+exec 5>&-
+pkill -f "$work/reads-nothing" 2>/dev/null
+export CLUSTER_HEARTBEAT_SECONDS=60
+rm -f "$dir/economy-bots.sh" "$work/started.log"
+
 # A cluster of another project (a frames run) with a gateway: refused, nothing started.
 echo "gametest-frames" >"$work/gateway-projects"
 rm -f "$work/started.log"
@@ -273,22 +467,27 @@ rc=$?
 check "a frames cluster running makes play busy" $?
 rm -f "$work/gateway-projects"
 
-# After ready the cluster's output goes to the log only: a client that reads nothing and sends no alive cannot block it.
+# After ready the cluster's output goes to the log only: a client that reads nothing more and sends no alive cannot block it.
+# The flood begins when the client has read "ready", however long the machine took to get there.
 touch "$work/flood"
 export CLUSTER_HEARTBEAT_SECONDS=3
 fifo10="$work/in10"
 mkfifo "$fifo10"
 rm -f "$work/exit10"
 set -m
-( "$script" "cluster 39" <"$fifo10" 2>&1; echo "exit $?" >"$work/exit10" ) | { read -r _; sleep 40; } &
+( "$script" "cluster 39" <"$fifo10" 2>&1; echo "exit $?" >"$work/exit10" ) | {
+    while read -r said && [[ "$said" != ready ]]; do :; done
+    touch "$work/ready-was-read"
+    exec -a "$work/reads-nothing" sleep 60
+} &
 set +m
 exec 3>"$fifo10"
-for _ in $(seq 30); do [[ -e "$work/exit10" ]] && break; sleep 0.5; done
+for _ in $(seq 90); do [[ -e "$work/exit10" ]] && break; sleep 0.5; done
 [[ -e "$work/exit10" ]] && ! left_running
 check "a client that reads nothing and sends no alive: stopped within the heartbeat time" $?
 exec 3>&-
-pkill -f "sleep 40" 2>/dev/null
-rm -f "$work/flood"
+pkill -f "$work/reads-nothing" 2>/dev/null
+rm -f "$work/flood" "$work/ready-was-read"
 export CLUSTER_HEARTBEAT_SECONDS=60
 
 # An unknown preset: cluster.sh refuses it, so the client sees the message, "not ready", exit 1, and the lock is free.

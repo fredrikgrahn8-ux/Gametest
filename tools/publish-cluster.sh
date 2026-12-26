@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Publishes the gateway, the cell server, the service host, the bot and the bot check, and copies the compose files
-# (the small form's and the full form's), the presets and tools/economy-bots.sh beside them: tools/publish-cluster.sh <out-dir>
+# (the small form's and the full form's) and the presets beside them: tools/publish-cluster.sh <out-dir>
 set -euo pipefail
 
 if [[ $# -ne 1 ]]; then
@@ -19,9 +19,11 @@ dotnet publish "$root/src/Gametest.ServiceHost/Gametest.ServiceHost.csproj" -c R
 dotnet publish "$root/src/Gametest.Bot/Gametest.Bot.csproj" -c Release -o "$out/bot"
 dotnet publish "$root/src/Gametest.BotCheck/Gametest.BotCheck.csproj" -c Release -o "$out/botcheck"
 
+# The bots' evening goes along, so that a pull request's bots play on its own build.
+cp "$root/tools/economy-bots.sh" "$out/economy-bots.sh"
+
 cp "$root/cluster/compose.yml" "$out/compose.yml"
 cp "$root/cluster/compose.full.yml" "$out/compose.full.yml"
-cp "$root/tools/economy-bots.sh" "$out/economy-bots.sh"
 rm -rf "$out/presets"
 cp -r "$root/cluster/presets" "$out/presets"
 echo "cluster published to $out"

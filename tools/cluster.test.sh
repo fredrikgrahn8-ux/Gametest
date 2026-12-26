@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests the preset check of tools/cluster.sh against a stub gh and a stub docker. Never runs the real ones.
+# Tests the preset check and FETCH_ONLY of tools/cluster.sh against a stub gh and a stub docker. Never runs the real ones.
 # tools/cluster.test.sh
 set -uo pipefail
 
@@ -16,6 +16,8 @@ touch "$dir/compose.yml" "$dir/compose.full.yml" "$dir/presets/across-the-border
 cat >"$work/bin/gh" <<STUB
 #!/usr/bin/env bash
 [[ "\$1" == "api" ]] && echo "$sha"
+if [[ "\$1 \$2" == "run list" ]]; then cat "$work/ci-run" 2>/dev/null; fi
+if [[ "\$1 \$2" == "run download" ]]; then touch "\${*: -1}/compose.yml"; echo "downloaded"; fi
 exit 0
 STUB
 cat >"$work/bin/docker" <<STUB
@@ -58,6 +60,35 @@ out="$("$script" 5 silo-kill 2>&1)"
 rc=$?
 grep -q "docker compose -f compose.yml up" "$work/docker.log" 2>/dev/null
 check "a known preset starts" $?
+
+# FETCH_ONLY=1: the build is there and its folder is printed, and nothing is started or taken down, whatever runs.
+rm -f "$work/docker.log"
+echo "gametest-frames" >"$work/gateway-projects"
+out="$(FETCH_ONLY=1 "$script" 5 2>"$work/err")"
+rc=$?
+[[ $rc -eq 0 && "$out" == "$dir" && ! -s "$work/err" && ! -e "$work/docker.log" ]]
+check "FETCH_ONLY=1 prints the build's folder and starts nothing" $?
+rm -f "$work/gateway-projects"
+rm -rf "$dir.kept"
+mv "$dir" "$dir.kept"
+out="$(FETCH_ONLY=1 "$script" 5 2>"$work/err")"
+rc=$?
+[[ $rc -eq 1 && -z "$out" && "$(cat "$work/err")" == *"has no successful run of ci.yml"* && ! -e "$work/docker.log" ]]
+check "FETCH_ONLY=1 without a build says why, and prints no folder" $?
+echo 77 >"$work/ci-run"
+out="$(FETCH_ONLY=1 "$script" 5 2>"$work/err")"
+rc=$?
+[[ $rc -eq 0 && "$out" == "$dir" && -f "$dir/compose.yml" && ! -e "$work/docker.log" ]]
+check "FETCH_ONLY=1 downloads the build that is not there" $?
+rm -rf "$dir" "$work/ci-run"
+mv "$dir.kept" "$dir"
+out="$(FETCH_ONLY=yes "$script" 5 2>&1)"
+rc=$?
+[[ $rc -eq 1 && "$out" == "FETCH_ONLY must be 0 or 1, but it is 'yes'" && ! -e "$work/docker.log" ]]
+check "another FETCH_ONLY is refused" $?
+out="$(FETCH_ONLY=0 "$script" 5 2>&1)"
+grep -q "docker compose -f compose.yml up" "$work/docker.log" 2>/dev/null
+check "FETCH_ONLY=0 starts as before" $?
 
 # A gateway of any running cluster makes the start busy; a stopped one does not.
 rm -f "$work/docker.log"
