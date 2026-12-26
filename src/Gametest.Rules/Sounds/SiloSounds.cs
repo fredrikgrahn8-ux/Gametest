@@ -34,20 +34,23 @@ public static class SiloSounds
     {
         ArgumentNullException.ThrowIfNull(told);
 
-        // Who has a part in the job is told of its alarm with it; everybody else hears it.
-        if (told is { Job: null, AlarmFrom: { } from })
+        // Where no silo is known of there is only what the server says of the alarm, and that is rough.
+        if (told.Place is not { } place)
         {
-            return new SiloHeard { Place = from, Alarm = true };
+            return told.AlarmFrom is { } from ? new SiloHeard { Place = from, Alarm = true } : null;
         }
 
-        if (told.Place is not { Metres: <= HeardMetres } place)
+        if (place.Metres > HeardMetres)
         {
             return null;
         }
 
+        // The one who works the step is told of the alarm with the job, and everybody within hearing that they hear it: it is one and
+        // the same alarm, and it hangs on the silo.
+        var alarm = told.AlarmFrom is not null;
         if (told.Job is not { } job)
         {
-            return new SiloHeard { Place = place };
+            return new SiloHeard { Place = place, Alarm = alarm };
         }
 
         var phase = (DisturbancePhase)job.DisturbancePhase;
@@ -65,7 +68,7 @@ public static class SiloSounds
             LockSeconds = counts && kind == DisturbanceKind.LockCountdown ? SecondsLeft(job, told.JobAgeMs) : null,
             Binds = counts && kind == DisturbanceKind.CasingBinds,
             Answered = phase == DisturbancePhase.Answered,
-            Alarm = job.Alarm,
+            Alarm = job.Alarm || alarm,
         };
     }
 

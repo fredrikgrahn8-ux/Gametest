@@ -65,6 +65,17 @@ public partial class ClientWiringTests
         Assert.Contains("WakesFrom = says.WakesFrom(downed, (long)now),", gui, StringComparison.Ordinal);
     }
 
+    // The comrade at the silo read of the alarm and heard none.
+    [Fact]
+    public void TheEarIsToldOfTheJobAndOfTheAlarmThatIsHeard()
+    {
+        var sound = ClientProject.RepoFile("client", "Match.Sound.cs");
+
+        Assert.Contains("SiloSounds.Of(new SiloTold", sound, StringComparison.Ordinal);
+        Assert.Contains("Job = job,", sound, StringComparison.Ordinal);
+        Assert.Contains("AlarmFrom = heardSounds.AlarmNow(", sound, StringComparison.Ordinal);
+    }
+
     // The frame of one who aims goes by the camera and the players as they stand when the picture is drawn: asked for before them it trails a picture behind.
     [Fact]
     public void TheAimsFrameFollowsWhenTheCameraAndThePlayersHaveTheirPlaces()
