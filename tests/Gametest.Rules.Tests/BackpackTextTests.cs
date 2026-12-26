@@ -19,7 +19,7 @@ public class BackpackTextTests
 
     [Fact]
     public void AToolAndASuitAreTwoSlots() =>
-        Assert.Equal("backpack 10.8 of 30 kg, 2 of 16 slots", BackpackText.Line([GearThings.TestTool, GearThings.TestSuit]));
+        Assert.Equal("backpack 13.3 of 30 kg, 2 of 16 slots", BackpackText.Line([GearThings.TestTool, GearThings.TestSuit]));
 
     [Fact]
     public void NothingCarriedIsAnEmptyLine() =>
@@ -158,7 +158,7 @@ public class BackpackTextTests
     public void TheOreIsInTheBackpackWithTheRest()
     {
         Assert.Equal("backpack 20.0 of 30 kg, 10 of 16 slots", BackpackText.Line([], 500));
-        Assert.Equal("backpack 23.4 of 30 kg, 11 of 16 slots", BackpackText.Line([GearThings.CuttingTorch], 500));
+        Assert.Equal("backpack 26.0 of 30 kg, 11 of 16 slots", BackpackText.Line([GearThings.CuttingTorch], 500));
         Assert.Equal("backpack 30.0 of 30 kg, 15 of 16 slots", BackpackText.Line([], 750));
     }
 }

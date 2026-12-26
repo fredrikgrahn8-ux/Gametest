@@ -5,7 +5,7 @@ namespace Gametest.Logic.Outposts;
 /// playing.
 /// <list type="table">
 /// <listheader><term>Figure</term><description>Value, and why</description></listheader>
-/// <item><term>Weight of one</term><description>40 g: half a silo, 500, is 20 kg, and two tools beside it stay under the backpack's 30 kg</description></item>
+/// <item><term>Weight of one</term><description>40 g: half a silo, 500, is 20 kg; with one tool it stays under the backpack's 30 kg (25 to 26 kg), and with both tools (11 kg) there is room for 475</description></item>
 /// <item><term>One weighing</term><description>100 ore, 4 kg: what a counter or a board takes at one press, so that a deal can be stopped half way</description></item>
 /// </list>
 /// </summary>

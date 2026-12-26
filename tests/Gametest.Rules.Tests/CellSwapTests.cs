@@ -17,8 +17,11 @@ public class CellSwapTests
     private const int Ballast = 20;
     private const int Another = 30;
 
-    // 200 by 200 by 150 mm, a 30 mm wall, 900 kg per cubic metre: 3812 g. Seven are 26 684 g.
+    // 200 by 200 by 150 mm, a 30 mm wall, 900 kg per cubic metre: 3812 g. Six are 22 872 g.
     private static readonly CrateRecipe Small = new(200, 200, 150, 30, 900, 20);
+
+    // 100 by 100 by 100 mm, a 6 mm wall, 4700 kg per cubic metre: 1497 g, which with six small ones is 24 369 g.
+    private static readonly CrateRecipe Dense = new(100, 100, 100, 6, 4700, 31);
 
     // 100 by 100 by 100 mm, a 6 mm wall, 300 kg per cubic metre: 96 g, to take a slot and hardly weigh.
     private static readonly CrateRecipe Tiny = new(100, 100, 100, 6, 300, 30);
@@ -157,9 +160,10 @@ public class CellSwapTests
     [Fact]
     public void ASwapThatDoesNotFitIsRefused()
     {
-        // The torch in hand; the backpack holds the tool and seven small crates, 29 170 g. Without the tool and with the
-        // torch it would hold 30 075 g, more than the 30 000 g a backpack takes.
-        var ballast = Enumerable.Range(Ballast, 7).Select(id => (id, Small)).ToArray();
+        // The torch in hand; the backpack holds the tool and six small crates and a dense one, 29 370 g. Without the tool and
+        // with the torch it would hold 30 368 g, more than the 30 000 g a backpack takes.
+        var ballast = Enumerable.Range(Ballast, 7).Select(id => (id, id == Ballast + 6 ? Dense : Small)).ToArray();
+        Assert.Equal(24_369, ballast.Sum(b => CrateMeasures.Of(b.Item2).WeightG));
         var log = new Log();
         var cell = Disturbing(ballast);
         Step(cell, 1, log);

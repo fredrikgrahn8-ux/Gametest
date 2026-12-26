@@ -6,7 +6,7 @@ namespace Gametest.Logic;
 public static class FootSignature
 {
     // The AI's first figures (batch 12, 19 December 2026); the owner tunes them by playing. The stroll's are of 24 December 2026, by the owner's
-    // word that slower is quieter without exception: its sound is the lowest at which one with half a silo on the back is heard after sunset in the
+    // word that slower is quieter without exception: its sound is the lowest at which one with a tool and half a silo on the back (26 kg) is heard after sunset in the
     // middle of a gap of the buoys' line (Outposts.BuoyLine), and its vibration stands to that as the walk's does.
     private static readonly ChannelStrengths[] ByPace =
     [

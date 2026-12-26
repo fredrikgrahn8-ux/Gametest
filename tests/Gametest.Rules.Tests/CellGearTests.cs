@@ -263,7 +263,7 @@ public class CellGearTests
         var worn = CarryingSixteen();
         var next = Place(worn, 6, GearPlace.ChestPlate, 3);
 
-        Assert.Equal(2486 + 8342 + (14 * 96), worn.CarriedG(1));
+        Assert.Equal(5001 + 8342 + (14 * 96), worn.CarriedG(1));
         var pickUp = worn.TryPickUp(1, 2, next);
         Assert.Equal(ThingRefusal.None, pickUp.Refusal);
         Assert.NotNull(pickUp.Booking);

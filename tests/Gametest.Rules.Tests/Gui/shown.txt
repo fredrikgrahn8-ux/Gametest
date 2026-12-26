@@ -16,9 +16,9 @@ Alt: Notice Danger {21} The valley buoy hears you, on your right <Right> // A bu
 Alt: Ability BottomRight {12} [1] Controlled Burst, ready // Hits hardest when your aim is at 100 %.
 Alt: Ability BottomRight {10} [2] Covering Fire, ready // Keeps them down and spoils their aim.
 == 4. a thing to pick up
-new: Card BottomMiddle {19} [E] Pick up the cutting torch, 3.4 kg // It helps you cut open a silo. It goes in your backpack: [B].
-known: Card BottomMiddle {7} [E] Pick up the cutting torch, 3.4 kg (more)
-Alt: Card BottomMiddle {19} [E] Pick up the cutting torch, 3.4 kg // It helps you cut open a silo. It goes in your backpack: [B].
+new: Card BottomMiddle {19} [E] Pick up the cutting torch, 6.0 kg // It helps you cut open a silo. It goes in your backpack: [B].
+known: Card BottomMiddle {7} [E] Pick up the cutting torch, 6.0 kg (more)
+Alt: Card BottomMiddle {19} [E] Pick up the cutting torch, 6.0 kg // It helps you cut open a silo. It goes in your backpack: [B].
 == 5. the wrong tool in hand
 new: Card BottomMiddle {28} [E] Take out the breaching tool, takes 4 s / [Wheel] fast way // Halfway, you start the lock's alarm countdown. This tool stops it. Quiet work needs no tool: mouse wheel.
 new: Dots BottomRight {0} [Alt] 1 (more)
@@ -65,13 +65,13 @@ Alt: Target AtTarget {22} 72 % (line 72) // Your aim at Player 2. This is the sh
 Alt: Ability BottomRight {12} [1] Controlled Burst, ready // Hits hardest when your aim is at 100 %.
 Alt: Ability BottomRight {13} [2] Covering Fire, ready in 6 s // Keeps them down and spoils their aim.
 == 11. the bag
-new: Bag Bag {19} [B] Backpack, 14.4 of 30 kg, 2 of 16 slots // Mouse wheel: choose. You can only use what you carry.
+new: Bag Bag {19} [B] Backpack, 17.0 of 30 kg, 2 of 16 slots // Mouse wheel: choose. You can only use what you carry.
 new: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
 new: Bag Bag {5} Cassette, 7.00 of 10 kWh
-known: Bag Bag {9} [B] Backpack, 14.4 of 30 kg, 2 of 16 slots (more)
+known: Bag Bag {9} [B] Backpack, 17.0 of 30 kg, 2 of 16 slots (more)
 known: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
 known: Bag Bag {5} Cassette, 7.00 of 10 kWh
-Alt: Bag Bag {19} [B] Backpack, 14.4 of 30 kg, 2 of 16 slots // Mouse wheel: choose. You can only use what you carry.
+Alt: Bag Bag {19} [B] Backpack, 17.0 of 30 kg, 2 of 16 slots // Mouse wheel: choose. You can only use what you carry.
 Alt: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
 Alt: Bag Bag {5} Cassette, 7.00 of 10 kWh
 == 12. Alt held in combat
@@ -176,12 +176,12 @@ Alt: Card BottomMiddle {21} hold [E] Bypass the lock, 30 s, heard 60 m away / [W
 new: Card BottomMiddle {26} hold [E] Bypass the lock, 30 s, heard 60 m away / [Wheel] fast way, cannot swap tools // Halfway, you start its alarm countdown. Mouse wheel: slower and quieter.
 known: Card BottomMiddle {12} hold [E] Bypass the lock, 30 s, heard 60 m / [Wheel] fast, alarm halfway (more)
 Alt: Card BottomMiddle {26} hold [E] Bypass the lock, 30 s, heard 60 m away / [Wheel] fast way, cannot swap tools // Halfway, you start its alarm countdown. Mouse wheel: slower and quieter.
-Alt: Self BottomLeft {9} 0.0 cells on your account, 479 ore, 19.1 kg
+Alt: Self BottomLeft {9} 0.0 cells on your account, 416 ore, 16.6 kg
 == the lock counts: tool in a bag too full for a swap
 new: Countdown BottomMiddle {17} Alarm in 8 s, heard 1000 m away, cannot swap tools (line 80) // Quiet work sets off no alarm.
 known: Countdown BottomMiddle {8} Alarm in 8 s, 1000 m, cannot swap (line 80) (more)
 Alt: Countdown BottomMiddle {17} Alarm in 8 s, heard 1000 m away, cannot swap tools (line 80) // Quiet work sets off no alarm.
-Alt: Self BottomLeft {9} 0.0 cells on your account, 479 ore, 19.1 kg
+Alt: Self BottomLeft {9} 0.0 cells on your account, 416 ore, 16.6 kg
 == the lock that breaks (#120), its tool in hand
 new: Card BottomMiddle {30} hold [E] Bypass the lock, 30 s, heard 60 m away / [Wheel] fast way, breaks the lock // Halfway, you start its alarm countdown. Broken locks need repair. Mouse wheel: slower and quieter.
 known: Card BottomMiddle {12} hold [E] Bypass the lock, 30 s, heard 60 m / [Wheel] alarm, breaks it (more)
@@ -416,13 +416,13 @@ new: Card BottomMiddle {17} [E] Pick up the cassette, 11.0 kg // It holds power 
 known: Card BottomMiddle {6} [E] Pick up the cassette, 11.0 kg (more)
 Alt: Card BottomMiddle {17} [E] Pick up the cassette, 11.0 kg // It holds power for your lamp: [L]. It goes in your backpack: [B].
 == a breaching tool on the ground
-new: Card BottomMiddle {19} [E] Pick up the breaching tool, 2.5 kg // It helps you with a silo's lock. It goes in your backpack: [B].
-known: Card BottomMiddle {7} [E] Pick up the breaching tool, 2.5 kg (more)
-Alt: Card BottomMiddle {19} [E] Pick up the breaching tool, 2.5 kg // It helps you with a silo's lock. It goes in your backpack: [B].
+new: Card BottomMiddle {19} [E] Pick up the breaching tool, 5.0 kg // It helps you with a silo's lock. It goes in your backpack: [B].
+known: Card BottomMiddle {7} [E] Pick up the breaching tool, 5.0 kg (more)
+Alt: Card BottomMiddle {19} [E] Pick up the breaching tool, 5.0 kg // It helps you with a silo's lock. It goes in your backpack: [B].
 == a cutting torch on the ground
-new: Card BottomMiddle {19} [E] Pick up the cutting torch, 3.4 kg // It helps you cut open a silo. It goes in your backpack: [B].
-known: Card BottomMiddle {7} [E] Pick up the cutting torch, 3.4 kg (more)
-Alt: Card BottomMiddle {19} [E] Pick up the cutting torch, 3.4 kg // It helps you cut open a silo. It goes in your backpack: [B].
+new: Card BottomMiddle {19} [E] Pick up the cutting torch, 6.0 kg // It helps you cut open a silo. It goes in your backpack: [B].
+known: Card BottomMiddle {7} [E] Pick up the cutting torch, 6.0 kg (more)
+Alt: Card BottomMiddle {19} [E] Pick up the cutting torch, 6.0 kg // It helps you cut open a silo. It goes in your backpack: [B].
 == a test suit on the ground
 new: Card BottomMiddle {16} [E] Pick up the test suit, 8.3 kg // You can wear it. It goes in your backpack: [B].
 known: Card BottomMiddle {7} [E] Pick up the test suit, 8.3 kg (more)
@@ -432,9 +432,9 @@ new: Card BottomMiddle {21} The crate does not fit, no room, one slot short // I
 known: Card BottomMiddle {10} The crate does not fit, no room, one slot short (more)
 Alt: Card BottomMiddle {21} The crate does not fit, no room, one slot short // It needs more room in your backpack. Put something down first.
 == a thing too heavy for the bag
-new: Card BottomMiddle {22} The crate does not fit, too heavy, 0.9 kg over // It is too heavy with what you carry. Put something down first.
-known: Card BottomMiddle {10} The crate does not fit, too heavy, 0.9 kg over (more)
-Alt: Card BottomMiddle {22} The crate does not fit, too heavy, 0.9 kg over // It is too heavy with what you carry. Put something down first.
+new: Card BottomMiddle {22} The crate does not fit, too heavy, 3.5 kg over // It is too heavy with what you carry. Put something down first.
+known: Card BottomMiddle {10} The crate does not fit, too heavy, 3.5 kg over (more)
+Alt: Card BottomMiddle {22} The crate does not fit, too heavy, 3.5 kg over // It is too heavy with what you carry. Put something down first.
 == a thing too heavy beside the ore, and nothing to put down
 new: Card BottomMiddle {18} The cassette does not fit, too heavy, 1.0 kg over // It is too heavy with what you carry.
 known: Card BottomMiddle {10} The cassette does not fit, too heavy, 1.0 kg over (more)
@@ -445,9 +445,9 @@ new: Card BottomMiddle {18} The crate does not fit, too heavy, 20.9 kg over // I
 known: Card BottomMiddle {10} The crate does not fit, too heavy, 20.9 kg over (more)
 Alt: Card BottomMiddle {18} The crate does not fit, too heavy, 20.9 kg over // It is more than your backpack can hold.
 == a thing too heavy for any bag, and something in it
-new: Card BottomMiddle {18} The crate does not fit, too heavy, 24.3 kg over // It is more than your backpack can hold.
-known: Card BottomMiddle {10} The crate does not fit, too heavy, 24.3 kg over (more)
-Alt: Card BottomMiddle {18} The crate does not fit, too heavy, 24.3 kg over // It is more than your backpack can hold.
+new: Card BottomMiddle {18} The crate does not fit, too heavy, 26.9 kg over // It is more than your backpack can hold.
+known: Card BottomMiddle {10} The crate does not fit, too heavy, 26.9 kg over (more)
+Alt: Card BottomMiddle {18} The crate does not fit, too heavy, 26.9 kg over // It is more than your backpack can hold.
 == a comrade at the lock without its tool
 new: Card BottomMiddle {20} [E] Give the breaching tool to Player 2 // It stops the countdown in their lock. Then they carry it, not you.
 known: Card BottomMiddle {7} [E] Give the breaching tool to Player 2 (more)
@@ -1410,13 +1410,13 @@ Alt: Card BottomMiddle {21} The buyer has no cells left, you keep your 250 ore /
 Alt: Self BottomLeft {6} 18:20, In town, no shots here
 Alt: Self BottomLeft {9} 6.0 cells on your account, 250 ore, 10.0 kg
 == outpost: a bag with ore
-new: Bag Bag {19} [B] Backpack, 21.4 of 30 kg, 10 of 16 slots // Mouse wheel: choose. You can only use what you carry.
+new: Bag Bag {19} [B] Backpack, 24.0 of 30 kg, 10 of 16 slots // Mouse wheel: choose. You can only use what you carry.
 new: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
 new: Bag Bag {4} 450 ore, 18.0 kg
-known: Bag Bag {9} [B] Backpack, 21.4 of 30 kg, 10 of 16 slots (more)
+known: Bag Bag {9} [B] Backpack, 24.0 of 30 kg, 10 of 16 slots (more)
 known: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
 known: Bag Bag {4} 450 ore, 18.0 kg
-Alt: Bag Bag {19} [B] Backpack, 21.4 of 30 kg, 10 of 16 slots // Mouse wheel: choose. You can only use what you carry.
+Alt: Bag Bag {19} [B] Backpack, 24.0 of 30 kg, 10 of 16 slots // Mouse wheel: choose. You can only use what you carry.
 Alt: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
 Alt: Bag Bag {4} 450 ore, 18.0 kg
 == outpost: the bank
@@ -1825,33 +1825,33 @@ known: Bag Bag {6} Test suit, you wear one already
 Alt: Bag Bag {19} [B] Backpack, 8.3 of 30 kg, 1 of 16 slots // Mouse wheel: choose. You can only use what you carry.
 Alt: Bag Bag {6} Test suit, you wear one already
 == the bag, a tool chosen and empty hands
-new: Bag Bag {19} [B] Backpack, 2.5 of 30 kg, 1 of 16 slots // Mouse wheel: choose. You can only use what you carry.
+new: Bag Bag {19} [B] Backpack, 5.0 of 30 kg, 1 of 16 slots // Mouse wheel: choose. You can only use what you carry.
 new: Bag Bag {7} [E] Breaching tool, take in hand, 3 s
-known: Bag Bag {9} [B] Backpack, 2.5 of 30 kg, 1 of 16 slots (more)
+known: Bag Bag {9} [B] Backpack, 5.0 of 30 kg, 1 of 16 slots (more)
 known: Bag Bag {7} [E] Breaching tool, take in hand, 3 s
-Alt: Bag Bag {19} [B] Backpack, 2.5 of 30 kg, 1 of 16 slots // Mouse wheel: choose. You can only use what you carry.
+Alt: Bag Bag {19} [B] Backpack, 5.0 of 30 kg, 1 of 16 slots // Mouse wheel: choose. You can only use what you carry.
 Alt: Bag Bag {7} [E] Breaching tool, take in hand, 3 s
 == the bag, too full for a swap
-new: Bag Bag {19} [B] Backpack, 30.0 of 30 kg, 12 of 16 slots // Mouse wheel: choose. You can only use what you carry.
+new: Bag Bag {19} [B] Backpack, 30.0 of 30 kg, 11 of 16 slots // Mouse wheel: choose. You can only use what you carry.
 new: Bag Bag {5} Breaching tool, cannot swap tools
 new: Bag Bag {2} Test suit
-new: Bag Bag {4} 479 ore, 19.1 kg
-known: Bag Bag {9} [B] Backpack, 30.0 of 30 kg, 12 of 16 slots (more)
+new: Bag Bag {4} 416 ore, 16.6 kg
+known: Bag Bag {9} [B] Backpack, 30.0 of 30 kg, 11 of 16 slots (more)
 known: Bag Bag {5} Breaching tool, cannot swap tools
 known: Bag Bag {2} Test suit
-known: Bag Bag {4} 479 ore, 19.1 kg
-Alt: Bag Bag {19} [B] Backpack, 30.0 of 30 kg, 12 of 16 slots // Mouse wheel: choose. You can only use what you carry.
+known: Bag Bag {4} 416 ore, 16.6 kg
+Alt: Bag Bag {19} [B] Backpack, 30.0 of 30 kg, 11 of 16 slots // Mouse wheel: choose. You can only use what you carry.
 Alt: Bag Bag {5} Breaching tool, cannot swap tools
 Alt: Bag Bag {2} Test suit
-Alt: Bag Bag {4} 479 ore, 19.1 kg
+Alt: Bag Bag {4} 416 ore, 16.6 kg
 == the bag, a tool on its way
-new: Bag Bag {19} [B] Backpack, 5.9 of 30 kg, 2 of 16 slots // Mouse wheel: choose. You can only use what you carry.
+new: Bag Bag {19} [B] Backpack, 11.0 of 30 kg, 2 of 16 slots // Mouse wheel: choose. You can only use what you carry.
 new: Bag Bag {6} Breaching tool, done in 2 s
 new: Bag Bag {5} Cutting torch, hands are busy
-known: Bag Bag {9} [B] Backpack, 5.9 of 30 kg, 2 of 16 slots (more)
+known: Bag Bag {9} [B] Backpack, 11.0 of 30 kg, 2 of 16 slots (more)
 known: Bag Bag {6} Breaching tool, done in 2 s
 known: Bag Bag {5} Cutting torch, hands are busy
-Alt: Bag Bag {19} [B] Backpack, 5.9 of 30 kg, 2 of 16 slots // Mouse wheel: choose. You can only use what you carry.
+Alt: Bag Bag {19} [B] Backpack, 11.0 of 30 kg, 2 of 16 slots // Mouse wheel: choose. You can only use what you carry.
 Alt: Bag Bag {6} Breaching tool, done in 2 s
 Alt: Bag Bag {5} Cutting torch, hands are busy
 == everything at once
@@ -1869,31 +1869,31 @@ Alt: Notice Danger {18} The valley buoy hears you, on your right <Right> // Your
 Alt: Ability BottomRight {11} [1] Stop the countdown, ready // Stops the lock's countdown to its alarm.
 == everything at once, the bag open
 new: Countdown BottomMiddle {23} Alarm in 8 s, heard 1000 m away, fast way -> [1] Stop the countdown (line 80) // It runs while you hold [E]. Let go, and it waits.
-new: Bag Bag {9} [B] Backpack, 3.4 of 30 kg, 1 of 16 slots (more)
+new: Bag Bag {9} [B] Backpack, 6.0 of 30 kg, 1 of 16 slots (more)
 new: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
 new: Notice Danger {8} The valley buoy hears you, on your right <Right> (more)
 known: Countdown BottomMiddle {10} Alarm in 8 s, 1000 m, fast -> [1] Stop the countdown (line 80) (more)
-known: Bag Bag {9} [B] Backpack, 3.4 of 30 kg, 1 of 16 slots (more)
+known: Bag Bag {9} [B] Backpack, 6.0 of 30 kg, 1 of 16 slots (more)
 known: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
 known: Notice Danger {8} The valley buoy hears you, on your right <Right> (more)
 Alt: Countdown BottomMiddle {23} Alarm in 8 s, heard 1000 m away, fast way -> [1] Stop the countdown (line 80) // It runs while you hold [E]. Let go, and it waits.
-Alt: Bag Bag {19} [B] Backpack, 3.4 of 30 kg, 1 of 16 slots // Mouse wheel: choose. You can only use what you carry.
+Alt: Bag Bag {19} [B] Backpack, 6.0 of 30 kg, 1 of 16 slots // Mouse wheel: choose. You can only use what you carry.
 Alt: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
 Alt: Notice Danger {18} The valley buoy hears you, on your right <Right> // Your work gives you away. Mouse wheel: slower and quieter.
 Alt: Ability BottomRight {11} [1] Stop the countdown, ready // Stops the lock's countdown to its alarm.
 == everything at once, the bag open and the tool in it
 new: Countdown BottomMiddle {28} Alarm in 8 s, heard 1000 m away, fast way -> [1] Take out the breaching tool, takes 4 s (line 80) // Keep holding [E]. It waits while you swap. Then press [1] again.
-new: Bag Bag {9} [B] Backpack, 5.9 of 30 kg, 2 of 16 slots (more)
+new: Bag Bag {9} [B] Backpack, 11.0 of 30 kg, 2 of 16 slots (more)
 new: Bag Bag {2} Breaching tool
 new: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
 new: Notice Danger {8} The valley buoy hears you, on your right <Right> (more)
 known: Countdown BottomMiddle {12} Alarm in 8 s, 1000 m -> [1] Take out the tool, 4 s (line 80) (more)
-known: Bag Bag {9} [B] Backpack, 5.9 of 30 kg, 2 of 16 slots (more)
+known: Bag Bag {9} [B] Backpack, 11.0 of 30 kg, 2 of 16 slots (more)
 known: Bag Bag {2} Breaching tool
 known: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
 known: Notice Danger {8} The valley buoy hears you, on your right <Right> (more)
 Alt: Countdown BottomMiddle {28} Alarm in 8 s, heard 1000 m away, fast way -> [1] Take out the breaching tool, takes 4 s (line 80) // Keep holding [E]. It waits while you swap. Then press [1] again.
-Alt: Bag Bag {19} [B] Backpack, 5.9 of 30 kg, 2 of 16 slots // Mouse wheel: choose. You can only use what you carry.
+Alt: Bag Bag {19} [B] Backpack, 11.0 of 30 kg, 2 of 16 slots // Mouse wheel: choose. You can only use what you carry.
 Alt: Bag Bag {2} Breaching tool
 Alt: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
 Alt: Notice Danger {18} The valley buoy hears you, on your right <Right> // Your work gives you away. Mouse wheel: slower and quieter.

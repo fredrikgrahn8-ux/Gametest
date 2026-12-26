@@ -27,7 +27,7 @@ public class GuiTruthTests
     public void TheBagsLoadIsWhatLiesInIt()
     {
         var bag = Shown(new() { BagOpen = true, Carried = [Suit with { Place = GearPlace.ChestPlate }, ToolInHand, Cassette, Torch] })[0];
-        Assert.Equal(["14.4 of 30 kg, 2 of 16 slots"], bag.Facts);
+        Assert.Equal(["17.0 of 30 kg, 2 of 16 slots"], bag.Facts);
         Assert.Equal(["empty"], Shown(new() { BagOpen = true, Carried = [ToolInHand] })[0].Facts);
     }
 
@@ -40,7 +40,7 @@ public class GuiTruthTests
         Assert.Equal(["no room, one slot short"], noSlot.Facts);
         Assert.Equal("It needs more room in your backpack. Put something down first.", noSlot.Why);
         var tooHeavy = Assert.Single(Shown(new() { Thing = CrateRecipe.Heavy, Carried = [Torch] }));
-        Assert.Equal(["too heavy, 0.9 kg over"], tooHeavy.Facts);
+        Assert.Equal(["too heavy, 3.5 kg over"], tooHeavy.Facts);
         Assert.Equal("It is too heavy with what you carry. Put something down first.", tooHeavy.Why);
         Assert.Equal("E", Shown(new() { Thing = CrateRecipe.First, Carried = [.. Sixteen.Skip(1), Suit with { Place = GearPlace.ChestPlate }] })[0].Key);
     }
