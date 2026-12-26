@@ -129,8 +129,11 @@ public partial class PlaceholderBody : Node3D
     /// </summary>
     internal double Way { get; set; }
 
+    /// <summary>Whether the weapon's butt is in the shoulder: the legs then choose otherwise to the left (<see cref="LegsTurn.ShoulderedBackwardFrom"/>).</summary>
+    internal bool IsShouldered { get; set; }
+
     /// <summary>Tells the legs how to go from the next frame.</summary>
-    internal void Go(Going goes) => (ShownSpeed, Strolls, Way) = (goes.Speed, goes.Strolls, goes.Way);
+    internal void Go(Going goes) => (ShownSpeed, Strolls, Way, IsShouldered) = (goes.Speed, goes.Strolls, goes.Way, goes.IsShouldered);
 
     /// <summary>How the hips and the legs of one of the two people are turned; null for today's figure.</summary>
     internal LegsTurned? Turned => turned;
@@ -343,7 +346,7 @@ public partial class PlaceholderBody : Node3D
         if (turned is not null)
         {
             pick = Gait.AsSaid(Gait.OfPeople(pick, speed, LegLengthRatio), Strolls, speed, LegLengthRatio);
-            way.Go(posed is null ? speed : 0, Way, delta);
+            way.Go(posed is null ? speed : 0, Way, delta, IsShouldered);
             turned.Turn(way.Legs, way.Hips);
             Stance!.LegsTurned = turned.Legs;
             pick = pick with { PlayRate = pick.PlayRate * way.Along };

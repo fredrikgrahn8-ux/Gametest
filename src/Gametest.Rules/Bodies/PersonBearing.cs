@@ -55,7 +55,7 @@ public readonly record struct PersonSeen
     public bool Strolls { get; init; }
 
     /// <summary>What the legs are to do. Who holds a weapon at the eye takes the calm walk's steps, whichever way he goes otherwise: nobody lets it swing. That is in the picture alone; he does not stroll by it.</summary>
-    public Going Goes => new(Speed, Strolls || Aims, Way);
+    public Going Goes => new(Speed, Strolls || Aims, Way, Aims || Ready);
 
     /// <summary>What one does.</summary>
     public Deed Deed { get; init; }

@@ -4,7 +4,8 @@ namespace Gametest.Rules.Bodies;
 /// <param name="Speed">The speed shown, in metres a second.</param>
 /// <param name="Strolls">Whether its slow steps are the calm walk's (<see cref="Gait.AsSaid"/>).</param>
 /// <param name="Way">Which way it goes, in degrees to the right of where it faces (<see cref="LegsTurn"/>).</param>
-public readonly record struct Going(double Speed, bool Strolls, double Way = 0);
+/// <param name="IsShouldered">Whether the weapon's butt is in the shoulder.</param>
+public readonly record struct Going(double Speed, bool Strolls, double Way = 0, bool IsShouldered = false);
 
 /// <summary>Which clip plays and how fast.</summary>
 /// <param name="Clip">The one clip that plays.</param>

@@ -28,6 +28,48 @@ public class LegsTurnTests
         Assert.Equal(backward ? -1 : 1, turn.Along, 1e-6);
     }
 
+    // With the butt in the right shoulder the chest faces to the right: straight to the left the hips are turned under it and the steps go backward, and all other ways are as before.
+    [Theory]
+    [InlineData(0, 0, false)]
+    [InlineData(45, 45, false)]
+    [InlineData(90, 90, false)]
+    [InlineData(135, -45, true)]
+    [InlineData(180, 0, true)]
+    [InlineData(-135, 45, true)]
+    [InlineData(-90, 90, true)]
+    [InlineData(-45, -45, false)]
+    public void WithTheButtInTheShoulderOneStepsBackwardToTheLeft(double way, double legs, bool backward)
+    {
+        var turn = After(new LegsTurn(), way, 1, isShouldered: true);
+
+        Assert.Equal(legs, turn.Legs, 1e-3);
+        Assert.Equal(backward, turn.IsBackward);
+        // The chest is 44 degrees to the right at the most, and the waist is never wrung past a right angle, nor near it.
+        Assert.InRange(44 - turn.Hips, -20, 75);
+        for (var i = 0; i < 240; i++)
+        {
+            turn.Go(Jog, way + (12 * Math.Sin(i * 0.7)), Frame, isShouldered: true);
+            Assert.Equal(backward, turn.IsBackward);
+        }
+    }
+
+    [Fact]
+    public void WhoAimsAndGoesFromSideToSideDoesNotSwingTheLegs()
+    {
+        var turn = After(new LegsTurn(), 90, 1, isShouldered: true);
+        turn.Go(Jog, -90, Frame, isShouldered: true);
+
+        Assert.Equal(90, turn.Legs, 1e-3);
+        Assert.Equal(-1, turn.Along, 1e-6);
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    public void TheButtIsInTheShoulderOfWhoAimsOrIsReadyTo(bool ready, bool aims, bool shouldered) =>
+        Assert.Equal(shouldered, new PersonSeen { Speed = 2, Ready = ready, Aims = aims }.Goes.IsShouldered);
+
     [Fact]
     public void WhoGoesStraightAheadIsNotTouched()
     {
@@ -130,11 +172,11 @@ public class LegsTurnTests
         Assert.Equal((0, -1), (turn.Legs, turn.Along));
     }
 
-    private static LegsTurn After(LegsTurn turn, double way, double seconds)
+    private static LegsTurn After(LegsTurn turn, double way, double seconds, bool isShouldered = false)
     {
         for (var i = 0; i < (int)Math.Round(seconds / Frame); i++)
         {
-            turn.Go(Jog, way, Frame);
+            turn.Go(Jog, way, Frame, isShouldered);
         }
 
         return turn;
