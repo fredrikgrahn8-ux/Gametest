@@ -21,6 +21,7 @@ namespace Gametest.Client;
 /// <c>--body-check=woman</c> or <c>=man</c> checks one of the bench's two people in their stead; and it checks their stroll, from the
 /// slowest to the fastest it is asked for, and prints at which natural speeds the feet stand stillest in the stroll, the jog and the run (<see cref="Gait.StrollSpeed"/>). It says how often its feet come down and how
 /// long both are in the air (<see cref="Footfalls"/>), and it goes every way round the clock while it faces one, as the legs are turned then (<see cref="LegsTurned"/>).
+/// Today's figure (<c>=today</c>) has neither those movements nor turned legs, and is checked straight ahead alone.
 /// </para>
 /// </summary>
 public partial class BodyCheck : Node
@@ -141,8 +142,12 @@ public partial class BodyCheck : Node
         }
 
         var held = Speeds.Concat(Strolls).Select(speed => Worst(speed, tells: true)).ToList().TrueForAll(w => w.Flat < FootDrift.MaxMetres);
-        held &= RoundTheClock(who, library);
-        foreach (var (clip, speed, known) in new[] { (Gait.Trot, Speeds[1], Gait.TrotSpeed), (Gait.Run, Speeds[2], Gait.RunSpeed) })
+        if (who.IsPerson)
+        {
+            held &= RoundTheClock(who, library);
+        }
+
+        foreach (var (clip, speed, known) in who.IsPerson ? new[] { (Gait.Trot, Speeds[1], Gait.TrotSpeed), (Gait.Run, Speeds[2], Gait.RunSpeed) } : [])
         {
             var (at, slid) = Enumerable.Range(-120, 241).Select(i => 1 + (i / 1000.0)).Select(f => (f * known, Worst(speed, tells: false, f).Toes)).MinBy(s => s.Toes);
             GD.Print(string.Create(CultureInfo.InvariantCulture, $"body-check: {who.Word}'s toes stand stillest in the {clip} where it goes {at:0.000} m/s by itself: {slid * 100:0.00} cm"));
