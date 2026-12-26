@@ -33,4 +33,7 @@ public static class Habits
         new(WorkWay.Fast, Pace.Walk, Pace.Walk),
         new(WorkWay.Fast, Pace.Run, Pace.Run),
     ];
+
+    /// <summary>The quiet way: too slow for a week in an hour, so it is played only when somebody asks for it.</summary>
+    public static Habit Quiet { get; } = new(WorkWay.Quiet, Pace.Walk, Pace.Walk);
 }

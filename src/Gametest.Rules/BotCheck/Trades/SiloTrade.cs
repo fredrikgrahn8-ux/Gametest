@@ -16,8 +16,9 @@ namespace Gametest.Rules.BotCheck.Trades;
 /// <item><term>A thing it needs</term><description>30 s: <see cref="EndReason.NoTool"/></description></item>
 /// <item><term>A second hand at the lift</term><description>120 s: home, then <see cref="EndReason.NoSecondHand"/></description></item>
 /// <item><term>A leg</term><description>twice its expected time and 30 s: at the silo home, then <see cref="EndReason.WorkStopped"/>; else <see cref="EndReason.OutOfTime"/></description></item>
-/// <item><term>The evening</term><description>20 minutes: <see cref="EndReason.OutOfTime"/></description></item>
+/// <item><term>The evening</term><description>20 minutes: <see cref="EndReason.OutOfTime"/>; at the silo it stops while there is time to walk home</description></item>
 /// </list>
+/// An ending names the refusal, when the last press of the leg was refused.
 /// The figures are the plan's of 26 December 2026. One that is ended stands where it is.
 /// </summary>
 /// <param name="part">Its part of the two.</param>
@@ -29,7 +30,7 @@ public sealed partial class SiloTrade(Part part, Habit habit, bool alone = false
     private static readonly TimeSpan WaitsForAHand = TimeSpan.FromSeconds(120);
     private static readonly TimeSpan AnEvening = TimeSpan.FromMinutes(20);
 
-    // One press at a time: the next when it is answered, or after so long.
+    // One press at a time: the next when something came of it, or after so long; and after a refusal always so long.
     private static readonly TimeSpan AsksAgainAfter = TimeSpan.FromSeconds(1);
 
     private readonly bool isTaker = alone || part == Part.Taker;
@@ -49,8 +50,9 @@ public sealed partial class SiloTrade(Part part, Habit habit, bool alone = false
     private DateTimeOffset pressedAt;
     private int toldBefore;
 
-    // The answers counted into the ore.
+    // The answers counted into the ore, and the newest of all when it last looked.
     private int counted;
+    private Answer? answer;
 
     /// <inheritdoc/>
     public string Name => "the silo's ore";
@@ -72,7 +74,7 @@ public sealed partial class SiloTrade(Part part, Habit habit, bool alone = false
 
     /// <inheritdoc/>
     public void Finish(EndReason reason, string detail) =>
-        Ended ??= new(reason, Leg, cause is null ? detail : $"{detail}; before that {cause.Reason} ({cause.Leg}): {cause.Detail}");
+        Ended ??= new(reason, Leg, cause is null ? WithRefusal(reason, detail) : $"{WithRefusal(reason, detail)}; before that {cause.Reason} ({cause.Leg}): {cause.Detail}");
 
     /// <inheritdoc/>
     public Deed Decide(BotWindow window, Feet feet, DateTimeOffset now)
@@ -86,6 +88,7 @@ public sealed partial class SiloTrade(Part part, Habit habit, bool alone = false
         }
 
         CountOre(window);
+        answer = window.Answer;
         GiveUpInTime(window, feet, now);
         var stands = new Deed(null, Pace.Still, false, false, habit.Way, []);
         var deed = Ended is null ? OnTheLeg(window, feet, now) : stands;
@@ -109,7 +112,7 @@ public sealed partial class SiloTrade(Part part, Habit habit, bool alone = false
         }
         else if (now - began >= AnEvening)
         {
-            Finish(EndReason.OutOfTime, Text($"the evening is {AnEvening.TotalMinutes} minutes"));
+            Finish(EndReason.OutOfTime, Text($"the evening is {AnEvening.TotalMinutes} minutes; {SoFar(window)}"));
         }
         else if (feet.Stuck)
         {
@@ -120,14 +123,23 @@ public sealed partial class SiloTrade(Part part, Habit habit, bool alone = false
             var over = Text($"it took more than {legLimit.TotalSeconds:0} s");
             if (Leg == Leg.Work)
             {
-                GoHomeFor(EndReason.WorkStopped, Text($"{over}, and {window.Job?.StepsDone ?? 0} of {Silo.Steps.Count} steps were done"), now);
+                GoHomeFor(EndReason.WorkStopped, $"{over}, and {StepsDone(window)}", now);
             }
             else
             {
-                Finish(EndReason.OutOfTime, over);
+                Finish(EndReason.OutOfTime, $"{over}; {SoFar(window)}");
             }
         }
     }
+
+    private static string StepsDone(BotWindow window) => Text($"{window.Job?.StepsDone ?? 0} of {Silo.Steps.Count} steps were done");
+
+    private string SoFar(BotWindow window) =>
+        $"{StepsDone(window)}, and {(answer is null ? "no press was answered" : $"the last answer was {answer.What}")}";
+
+    // A refusal of an earlier leg has nothing to do with this one, and one out of time has said it already.
+    private string WithRefusal(EndReason reason, string detail) =>
+        reason != EndReason.OutOfTime && answer is { Refuses: true } refused && refused.At >= legBegan ? $"{detail}; the last press was refused: {refused.What}" : detail;
 
     private void Begin(Leg leg, double expectedSeconds, DateTimeOffset now) =>
         (Leg, legBegan, legLimit, waitsSince) = (leg, now, TimeSpan.FromSeconds((2 * expectedSeconds) + 30), null);
@@ -135,7 +147,7 @@ public sealed partial class SiloTrade(Part part, Habit habit, bool alone = false
     // It walks home first, with what it has, and ends there.
     private void GoHomeFor(EndReason reason, string detail, DateTimeOffset now)
     {
-        cause = new(reason, Leg, detail);
+        cause = new(reason, Leg, WithRefusal(reason, detail));
         BeginHome(now);
     }
 
@@ -153,7 +165,8 @@ public sealed partial class SiloTrade(Part part, Habit habit, bool alone = false
     // has done already it does not do again.
     private IReadOnlyList<IMessage> Press(BotWindow window, IMessage message, DateTimeOffset now)
     {
-        if (message.Equals(pressed) && now - pressedAt < AsksAgainAfter && !IsAnswered(window))
+        var isRefused = window.Answer is { Refuses: true } refused && now - refused.At < AsksAgainAfter;
+        if (isRefused || (message.Equals(pressed) && now - pressedAt < AsksAgainAfter && !HasBrought(window)))
         {
             return [];
         }
@@ -162,7 +175,9 @@ public sealed partial class SiloTrade(Part part, Habit habit, bool alone = false
         return [message];
     }
 
-    private bool IsAnswered(BotWindow window) => window.Told.Skip(toldBefore).Any(t => t.What.What != (byte)ToldWhat.OneAtATime);
+    // Whether the last press sold or delivered some: there may be more.
+    private bool HasBrought(BotWindow window) =>
+        window.Told.Skip(toldBefore).Any(t => (ToldWhat)t.What.What is ToldWhat.Sold or ToldWhat.Delivered or ToldWhat.DeliveredFor);
 
     private Deed Go(State to, Pace pace, IReadOnlyList<IMessage>? presses = null, bool lamp = false, bool works = false)
     {

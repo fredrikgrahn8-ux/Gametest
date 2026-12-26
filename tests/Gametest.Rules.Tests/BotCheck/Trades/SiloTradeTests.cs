@@ -14,21 +14,21 @@ public class SiloTradeTests
     // The first evening of the week, played once and only read by the tests that ask of it.
     private static readonly Lazy<Evening> First = new(() => new Evening(Habits.Week[0]).Play());
 
-    // How each ending comes about, by what the window is told, and the leg it comes on.
-    private static readonly Dictionary<EndReason, (Leg On, Func<TellingWindow> Told)> Endings = new()
+    // How each ending comes about, by what the window is told, the leg it comes on, and what its detail says.
+    private static readonly Dictionary<EndReason, (Leg On, string Says, Func<TellingWindow> Told)> Endings = new()
     {
-        [EndReason.Paid] = (Leg.Sell, () => new(Part.Helper) { Order = new(OrderNow.Filled, 600, 600) }),
-        [EndReason.NotLetIn] = (Leg.Town, () => new(Part.Taker, isWelcomed: false)),
-        [EndReason.Lost] = (Leg.Town, () => new(Part.Taker) { After = (TimeSpan.FromSeconds(3), t => t.Bot.Lose()) }),
-        [EndReason.NoWay] = (Leg.Town, () => new(Part.Taker, new State(Silo.XCm, Silo.ZCm, 0))),
-        [EndReason.NoTool] = (Leg.Work, () => new(Part.Taker) { PutsInHand = false }),
-        [EndReason.OrderIsAnothers] = (Leg.Town, () => new(Part.Taker) { Order = new(7, 0, 0) }),
-        [EndReason.SiloIsEmpty] = (Leg.Town, () => new(Part.Taker) { SiloOre = 0 }),
-        [EndReason.NoSecondHand] = (Leg.Work, () => new(Part.Taker) { Job = new(3, 0, false, (byte)JobPause.SecondHand, Step: 3, DoneSteps: 7) }),
-        [EndReason.WorkStopped] = (Leg.Work, () => new(Part.Taker) { Job = new(1, 0, false, (byte)JobPause.OtherHand, Step: 1, DoneSteps: 1) }),
-        [EndReason.Down] = (Leg.Out, () => new(Part.Taker) { After = (TimeSpan.FromSeconds(40), t => t.FallsDown()) }),
-        [EndReason.NobodyBuys] = (Leg.Sell, () => new(Part.Helper) { Order = new(OrderNow.Filled, 600, 600), Sale = new((byte)ToldWhat.BuyerIsOut) }),
-        [EndReason.OutOfTime] = (Leg.Town, () => new(Part.Taker) { After = (TimeSpan.FromSeconds(3), t => t.Wait(TimeSpan.FromMinutes(20))) }),
+        [EndReason.Paid] = (Leg.Sell, "0 delivered, 100 sold", () => new(Part.Helper) { Order = new(OrderNow.Filled, 600, 600) }),
+        [EndReason.NotLetIn] = (Leg.Town, "30 s", () => new(Part.Taker, isWelcomed: false)),
+        [EndReason.Lost] = (Leg.Town, "connection", () => new(Part.Taker) { After = (TimeSpan.FromSeconds(3), t => t.Bot.Lose()) }),
+        [EndReason.NoWay] = (Leg.Town, "no nearer to", () => new(Part.Taker, new State(Silo.XCm, Silo.ZCm, 0))),
+        [EndReason.NoTool] = (Leg.Work, "Tool did not come in the hand in 30 s", () => new(Part.Taker) { PutsInHand = false }),
+        [EndReason.OrderIsAnothers] = (Leg.Town, "player 7", () => new(Part.Taker) { Order = new(7, 0, 0) }),
+        [EndReason.SiloIsEmpty] = (Leg.Town, "no ore", () => new(Part.Taker) { SiloOre = 0 }),
+        [EndReason.NoSecondHand] = (Leg.Work, "120 s at the lift", () => new(Part.Taker) { Job = new(3, 0, false, (byte)JobPause.SecondHand, Step: 3, DoneSteps: 7) }),
+        [EndReason.WorkStopped] = (Leg.Work, "1 of 4 steps", () => new(Part.Taker) { Job = new(1, 0, false, (byte)JobPause.OtherHand, Step: 1, DoneSteps: 1) }),
+        [EndReason.Down] = (Leg.Out, "went down", () => new(Part.Taker) { After = (TimeSpan.FromSeconds(40), t => t.FallsDown()) }),
+        [EndReason.NobodyBuys] = (Leg.Sell, "BuyerIsOut", () => new(Part.Helper) { Order = new(OrderNow.Filled, 600, 600), Sale = new((byte)ToldWhat.BuyerIsOut) }),
+        [EndReason.OutOfTime] = (Leg.Town, "the evening is 20 minutes", () => new(Part.Taker) { After = (TimeSpan.FromSeconds(3), t => t.Wait(TimeSpan.FromMinutes(20))) }),
     };
 
     public static TheoryData<int> EachHabitOfTheWeek => [1, 2, 3, 4, 5, 6, 7];
@@ -70,7 +70,81 @@ public class SiloTradeTests
 
         Assert.Equal((EndReason.Paid, EndReason.Paid), played.Reasons);
         Assert.Equal(habit.Way == WorkWay.Safe ? 1000 : 900, played.Taker.OreLifted + played.Helper.OreLifted);
-        played.AssertHolds();
+        if (habit.Way == WorkWay.Safe)
+        {
+            AssertPaidAsTheFirstEvening(played);
+        }
+        else
+        {
+            AssertPaidWithTheFastWaysLoss(played);
+        }
+    }
+
+    [Fact]
+    public void AQuietEveningComesHomePaidToo()
+    {
+        var evening = new Evening(Habits.Quiet).Play();
+
+        Assert.Equal((EndReason.Paid, EndReason.Paid), evening.Reasons);
+        AssertPaidAsTheFirstEvening(evening);
+        Assert.InRange(evening.Minutes, 12, 18);
+    }
+
+    // The quiet way may take so long that twice its time does not fit in the evening.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AQuietEveningThatStallsAtTheSiloSaysSoAndIsHomeBeforeTheEveningIsOver(bool alone)
+    {
+        var window = new TellingWindow(Part.Taker, habit: Habits.Quiet, alone: alone) { Job = new(1, 0, false, (byte)JobPause.OtherHand, Step: 1, DoneSteps: 1) };
+
+        window.RunUntilEnded();
+
+        Assert.Equal((EndReason.WorkStopped, Leg.Work), (window.Trade.Ended!.Reason, window.Trade.Ended.Leg));
+        Assert.Contains("1 of 4 steps", window.Trade.Ended.Detail, StringComparison.Ordinal);
+        Assert.InRange(window.Seconds, Silo.TotalSeconds(WorkWay.Quiet), 1_200);
+        Assert.True(Outpost.InReach(OutpostPlace.Board, window.At.XCm, window.At.ZCm));
+    }
+
+    [Fact]
+    public void OutOfTimeSaysHowFarItCame()
+    {
+        var window = new TellingWindow(Part.Taker) { After = (TimeSpan.FromSeconds(40), t => t.Wait(TimeSpan.FromMinutes(20))) };
+
+        window.RunUntilEnded();
+
+        Assert.Equal((EndReason.OutOfTime, Leg.Out), (window.Trade.Ended!.Reason, window.Trade.Ended.Leg));
+        Assert.Equal("the evening is 20 minutes; 0 of 4 steps were done, and the last answer was OrderIsYours", window.Trade.Ended.Detail);
+    }
+
+    public static TheoryData<string, string, EndReason, Leg> EachRefusal => new()
+    {
+        { nameof(TakeOrder), nameof(ToldWhat.LedgerSaidNo), EndReason.OutOfTime, Leg.Town },
+        { nameof(MoveLocker), nameof(ThingRefusal.EnoughAlong), EndReason.NoTool, Leg.Town },
+        { nameof(PlaceThing), nameof(ThingRefusal.Busy), EndReason.NoTool, Leg.Work },
+        { nameof(UseAbility), nameof(ThingRefusal.NotInHand), EndReason.WorkStopped, Leg.Work },
+        { nameof(DeliverOre), nameof(ToldWhat.LedgerSaidNo), EndReason.OutOfTime, Leg.Sell },
+        { nameof(SellOre), nameof(ToldWhat.OneAtATime), EndReason.OutOfTime, Leg.Sell },
+    };
+
+    // The refusal comes half a second after the press.
+    [Theory]
+    [MemberData(nameof(EachRefusal))]
+    public void AfterEveryRefusalItWaitsASecondAndTheEndingNamesIt(string press, string refusal, EndReason reason, Leg on)
+    {
+        var window = new TellingWindow(press == nameof(SellOre) ? Part.Helper : Part.Taker) { Refused = (press, refusal) };
+        window.Order = press == nameof(SellOre) ? new(OrderNow.Filled, 600, 600) : window.Order;
+        window.Job = press == nameof(UseAbility)
+            ? new(1, 0, true, 0, Step: 1, DoneSteps: 1, Disturbance: (byte)DisturbanceKind.LockCountdown, DisturbancePhase: (byte)DisturbancePhase.Counting)
+            : window.Job;
+
+        window.RunUntilEnded();
+
+        var apart = window.PressedAt.Zip(window.PressedAt.Skip(1), (one, next) => (next - one).TotalSeconds).ToList();
+        Assert.InRange(apart.Min(), 1.5, 1.7);
+        Assert.InRange(apart.Max(), 1.5, 1.7);
+        Assert.Equal((reason, on), (window.Trade.Ended!.Reason, window.Trade.Ended.Leg));
+        Assert.Contains(refusal, window.Trade.Ended.Detail, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -178,13 +252,13 @@ public class SiloTradeTests
     [MemberData(nameof(EachReason))]
     public void EachEndingHasItsReason(EndReason reason)
     {
-        var (on, told) = Endings[reason];
+        var (on, says, told) = Endings[reason];
         var window = told();
 
         window.RunUntilEnded();
 
         Assert.Equal((reason, on), (window.Trade.Ended!.Reason, window.Trade.Ended.Leg));
-        Assert.NotEmpty(window.Trade.Ended.Detail);
+        Assert.Contains(says, window.Trade.Ended.Detail, StringComparison.Ordinal);
         Assert.Equal(reason == EndReason.Paid, window.Trade.Ended.CameHome);
     }
 
@@ -264,6 +338,17 @@ public class SiloTradeTests
         evening.AssertHolds();
     }
 
+    // The two lift 450 each: the order takes 600 of them, and the buyer the 300 left, for 16_500 Wh.
+    private static void AssertPaidWithTheFastWaysLoss(Evening evening)
+    {
+        var book = evening.World.Book;
+        Assert.Equal((48_000L, 16_500L), (book.BalanceOf("player:1"), book.BalanceOf("player:2")));
+        Assert.Equal((3_500L, 0L), (book.BalanceOf("actor:buyer"), book.BalanceOf("order:1")));
+        Assert.Equal((600L, 300L), (book.BalanceOf("actor:foundry", "ore"), book.BalanceOf("actor:buyer", "ore")));
+        Assert.Equal((0L, 0L), (book.BalanceOf("player:1", "ore"), book.BalanceOf("player:2", "ore")));
+        evening.AssertHolds();
+    }
+
     private static void AssertAt(OutpostPlace place, IReadOnlyList<IMessage> sent)
     {
         var last = sent.OfType<PlayerState>().Last().State;
@@ -317,12 +402,13 @@ public class SiloTradeTests
         private readonly BotWindow window = new();
         private readonly List<ThingSeen> bag = [];
         private readonly byte[] places = new byte[2];
+        private readonly Queue<(DateTimeOffset At, IMessage Message)> late = [];
         private DateTimeOffset now = T;
         private uint turn = 100;
 
-        public TellingWindow(Part part, State? at = null, bool isWelcomed = true)
+        public TellingWindow(Part part, State? at = null, bool isWelcomed = true, Habit? habit = null, bool alone = false)
         {
-            Trade = new(part, Habits.Week[0]);
+            Trade = new(part, habit ?? Habits.Week[0], alone);
             Bot = new(window, Trade);
             if (isWelcomed)
             {
@@ -342,10 +428,15 @@ public class SiloTradeTests
         public bool PutsInHand { get; init; } = true;
 
         // What it is told when it works at the silo: unless it is set, that all is done, with half of the ore on it.
-        public JobNow Job { get; init; } = new(4, 0, false, 0, Step: 4, DoneSteps: 15, Carried: 500);
+        public JobNow Job { get; set; } = new(4, 0, false, 0, Step: 4, DoneSteps: 15, Carried: 500);
 
         // Its answer at the counter, which takes all that is left.
         public Told Sale { get; init; } = new((byte)ToldWhat.Sold, 100, 6_000);
+
+        // The press that is always refused, by the message's name, and with what; and when it was pressed.
+        public (string Press, string With)? Refused { get; init; }
+
+        public List<DateTimeOffset> PressedAt { get; } = [];
 
         // What happens so long after it began, once.
         public (TimeSpan At, Action<TellingWindow> Does)? After { get; set; }
@@ -387,9 +478,22 @@ public class SiloTradeTests
                 window.Take(new OutpostNow(60, 20_000, 0, Order, SiloOre), now);
             }
 
+            while (late.TryPeek(out var next) && next.At <= now)
+            {
+                window.Take(late.Dequeue().Message, now);
+            }
+
             foreach (var message in Bot.Step(now))
             {
-                Answer(message);
+                if (Refused is { } refused && message.GetType().Name == refused.Press)
+                {
+                    PressedAt.Add(now);
+                    late.Enqueue((now + TimeSpan.FromSeconds(0.5), Refusal(refused.With)));
+                }
+                else
+                {
+                    Answer(message);
+                }
             }
 
             if (After is { } then && Seconds >= then.At.TotalSeconds)
@@ -443,7 +547,10 @@ public class SiloTradeTests
             }
         }
 
-        private void TellBag(int ore = 0, ThingRefusal refusal = ThingRefusal.None) =>
-            window.Take(new BackpackNow([.. bag], (byte)refusal, Places: [.. places.Take(bag.Count)], Ore: ore), now);
+        private IMessage Refusal(string with) => Enum.TryParse<ToldWhat>(with, out var what) ? new Told((byte)what) : Bag(0, Enum.Parse<ThingRefusal>(with));
+
+        private void TellBag(int ore = 0, ThingRefusal refusal = ThingRefusal.None) => window.Take(Bag(ore, refusal), now);
+
+        private BackpackNow Bag(int ore, ThingRefusal refusal) => new([.. bag], (byte)refusal, Places: [.. places.Take(bag.Count)], Ore: ore);
     }
 }

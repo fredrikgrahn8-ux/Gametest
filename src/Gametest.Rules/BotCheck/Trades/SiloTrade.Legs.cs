@@ -93,6 +93,8 @@ public sealed partial class SiloTrade
             // All four steps in one hand: the other may come late, or not at all.
             oreBefore = window.Bag?.Ore ?? 0;
             Begin(Leg.Work, Silo.TotalSeconds(habit.Way), now);
+            var untilHome = AnEvening - (now - began!.Value) - TimeSpan.FromSeconds(HomeSeconds + PressesSeconds);
+            legLimit = legLimit < untilHome ? legLimit : untilHome;
         }
 
         return Go(atSilo, habit.Out);
@@ -149,7 +151,9 @@ public sealed partial class SiloTrade
         return Go(atSilo, habit.Out, asks is null ? [] : Press(window, asks, now));
     }
 
-    private void BeginHome(DateTimeOffset now) => Begin(Leg.Home, Seconds(atSilo, Board, habit.Home), now);
+    private double HomeSeconds => Seconds(atSilo, Board, habit.Home);
+
+    private void BeginHome(DateTimeOffset now) => Begin(Leg.Home, HomeSeconds, now);
 
     private Deed OnTheWayHome(BotWindow window, Feet feet, DateTimeOffset now)
     {

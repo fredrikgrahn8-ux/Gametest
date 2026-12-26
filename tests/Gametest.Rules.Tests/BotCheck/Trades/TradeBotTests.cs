@@ -205,6 +205,45 @@ public class TradeBotTests
     }
 
     [Fact]
+    public void AWindowKnowsTheNewestAnswerToAPressAndWhetherItRefusedIt()
+    {
+        var window = new BotWindow();
+        window.Take(new BackpackNow([], 0), T);
+        Assert.Null(window.Answer);
+        Heard(new BackpackNow([], (byte)ThingRefusal.Busy), "Busy", refuses: true);
+
+        // It comes for many reasons: only a thing that came, went or moved is an answer.
+        window.Take(new BackpackNow([], 0, Ore: 7, CellsWh: 9), T + TimeSpan.FromSeconds(9));
+        Assert.Equal(new Answer("Busy", true, T), window.Answer);
+        var tool = new ThingSeen(3, 0, 0, CrateRecipeWire.Of(Locker.StockOf(1)[0].Recipe));
+        Heard(new BackpackNow([tool], 0), "BackpackNow", refuses: false);
+        Heard(new BackpackNow([tool], (byte)ThingRefusal.Busy), "Busy", refuses: true);
+        Heard(new BackpackNow([tool], 0, MovingThingId: 3), "BackpackNow", refuses: false);
+        Heard(new BackpackNow([tool], (byte)ThingRefusal.PlaceTaken), "PlaceTaken", refuses: true);
+        Heard(new BackpackNow([tool], 0, Places: [2]), "BackpackNow", refuses: false);
+        Heard(new Told((byte)ToldWhat.LedgerSaidNo), "LedgerSaidNo", refuses: true);
+
+        // Nor is any of it an answer to a deal, nor what another did for it.
+        window.Take(new BackpackNow([], 0), T + TimeSpan.FromSeconds(9));
+        window.Take(new Told((byte)ToldWhat.DeliveredForYou), T + TimeSpan.FromSeconds(9));
+        window.Take(new Told((byte)ToldWhat.OrderIsBack), T + TimeSpan.FromSeconds(9));
+        Assert.Equal(new Answer("LedgerSaidNo", true, T), window.Answer);
+
+        foreach (var done in new[] { ToldWhat.OrderIsYours, ToldWhat.Delivered, ToldWhat.DeliveredFor, ToldWhat.Sold })
+        {
+            Heard(new Told((byte)done), done.ToString(), refuses: false);
+        }
+
+        Heard(new AbilityUsed(1, 1), "AbilityUsed", refuses: false);
+
+        void Heard(IMessage message, string what, bool refuses)
+        {
+            window.Take(message, T);
+            Assert.Equal(new Answer(what, refuses, T), window.Answer);
+        }
+    }
+
+    [Fact]
     public void ItIsHeardOnceEachTimeASensorBeginsToNoticeIt()
     {
         var window = new BotWindow();
