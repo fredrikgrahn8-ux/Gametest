@@ -77,16 +77,14 @@ public class SecondWindowWatchTests
 
     [Fact]
     public void PlayersPresentAtTheWelcomeAreNotTheSecondWindow() =>
-        Assert.False(SecondWindow.HasJoined(7, [3, 7]));
+        Assert.False(SecondWindow.HasJoined(new HashSet<int> { 7, 3 }, [3, 7]));
 
+    // In a world that is kept each window has its number from the evening before, whichever comes first.
     [Fact]
-    public void APlayerWithAHigherIdThanAnySeenAtTheWelcomeHasJoined() =>
-        Assert.True(SecondWindow.HasJoined(7, [3, 8]));
-
-    [Fact]
-    public void TheHighestIdAtTheWelcomeCountsTheOwnIdAndTheOthers()
+    public void ASecondWindowWithALowerNumberHasJoined()
     {
-        Assert.Equal(7, SecondWindow.HighestAtWelcome(7, [3, 5]));
-        Assert.Equal(9, SecondWindow.HighestAtWelcome(2, [9, 4]));
+        Assert.True(SecondWindow.HasJoined(new HashSet<int> { 2, 7 }, [7, 1]));
+        Assert.False(SecondWindow.HasJoined(new HashSet<int> { 2, 7 }, [7]));
+        Assert.False(SecondWindow.HasJoined(null, [1]));
     }
 }

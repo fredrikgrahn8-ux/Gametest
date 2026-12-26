@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Globalization;
+using Gametest.Rules.Protocol;
 using Gametest.Rules.Saving;
 using Npgsql;
 
@@ -6,7 +8,7 @@ namespace Gametest.Services.Saving;
 
 /// <summary>
 /// The saved players in PostgreSQL: one row per player in <c>saved_players</c> and one per thing in
-/// <c>saved_things</c>, made when missing and never dropped.
+/// <c>saved_things</c>, and in <c>persons</c> who each window of a kept world is; made when missing and never dropped.
 /// A save is one transaction; a row is written when its turn is at least the stored one, else it is kept.
 /// </summary>
 public sealed class PostgresSaveStore : ISaveStore
@@ -19,6 +21,7 @@ public sealed class PostgresSaveStore : ISaveStore
         CREATE INDEX IF NOT EXISTS saved_players_server ON saved_players (server);
         CREATE TABLE IF NOT EXISTS saved_things (thing int PRIMARY KEY, server int NOT NULL, fence bigint NOT NULL, turn bigint NOT NULL, state bytea NOT NULL, saved_at timestamptz NOT NULL);
         CREATE INDEX IF NOT EXISTS saved_things_server ON saved_things (server);
+        CREATE TABLE IF NOT EXISTS persons (key_hash bytea PRIMARY KEY CHECK (octet_length(key_hash) = 32), player int NOT NULL UNIQUE);
         """;
 
     private const string Upsert = """
@@ -43,6 +46,23 @@ public sealed class PostgresSaveStore : ISaveStore
 
     private const string SelectThing =
         "SELECT thing, server, fence, turn, state FROM saved_things WHERE thing = $1";
+
+    private const string SelectPlayers =
+        "SELECT player, server, fence, turn, cell_level, cell_x, cell_z, state FROM saved_players WHERE cardinality($1) = 0 OR player = ANY($1) ORDER BY player";
+
+    private const string SelectPersons =
+        "SELECT key_hash, player FROM persons ORDER BY player";
+
+    // GREATEST passes over an empty table's NULL.
+    private const string SelectHighest =
+        "SELECT COALESCE(GREATEST((SELECT MAX(player) FROM persons), (SELECT MAX(player) FROM saved_players)), 0)";
+
+    // Without a conflict to raise, the hash is not written in PostgreSQL's own log either.
+    private const string InsertPerson =
+        "INSERT INTO persons (key_hash, player) VALUES ($1, $2) ON CONFLICT DO NOTHING";
+
+    private const string IsPerson =
+        "SELECT EXISTS (SELECT 1 FROM persons WHERE key_hash = $1 AND player = $2)";
 
     private const string Count = "SELECT COUNT(*) FROM saved_players";
 
@@ -80,7 +100,7 @@ public sealed class PostgresSaveStore : ISaveStore
                 var count = dataSource.CreateCommand(Count);
                 await using (count.ConfigureAwait(false))
                 {
-                    var kept = Convert.ToInt32(await count.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture);
+                    var kept = Convert.ToInt32(await count.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), CultureInfo.InvariantCulture);
                     return new PostgresSaveStore(dataSource, kept);
                 }
             }
@@ -166,12 +186,18 @@ public sealed class PostgresSaveStore : ISaveStore
         }
     }
 
-    public async Task<IReadOnlyList<SavedRow>> LoadAsync(int server, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<SavedRow>> LoadAsync(int server, CancellationToken cancellationToken) =>
+        LoadRowsAsync(Select, server, cancellationToken);
+
+    public Task<IReadOnlyList<SavedRow>> LoadPlayersAsync(IReadOnlyList<int> playerIds, CancellationToken cancellationToken) =>
+        LoadRowsAsync(SelectPlayers, playerIds.ToArray(), cancellationToken);
+
+    private async Task<IReadOnlyList<SavedRow>> LoadRowsAsync(string select, object which, CancellationToken cancellationToken)
     {
-        var command = dataSource.CreateCommand(Select);
+        var command = dataSource.CreateCommand(select);
         await using (command.ConfigureAwait(false))
         {
-            command.Parameters.Add(new NpgsqlParameter { Value = server });
+            command.Parameters.Add(new NpgsqlParameter { Value = which });
             var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
@@ -236,6 +262,54 @@ public sealed class PostgresSaveStore : ISaveStore
                     ? new SavedThing(reader.GetInt32(0), reader.GetInt32(1), reader.GetInt64(2), checked((uint)reader.GetInt64(3)), (byte[])reader.GetValue(4))
                     : null;
             }
+        }
+    }
+
+    public async Task<PersonsReply> LoadPersonsAsync(CancellationToken cancellationToken)
+    {
+        var persons = new List<KnownPerson>();
+        var command = dataSource.CreateCommand(SelectPersons);
+        await using (command.ConfigureAwait(false))
+        {
+            var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    persons.Add(new KnownPerson((byte[])reader.GetValue(0), reader.GetInt32(1)));
+                }
+            }
+        }
+
+        // Asked after the persons, so that it is never below one of them.
+        var highest = dataSource.CreateCommand(SelectHighest);
+        await using (highest.ConfigureAwait(false))
+        {
+            return new PersonsReply([.. persons], Convert.ToInt32(await highest.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), CultureInfo.InvariantCulture));
+        }
+    }
+
+    public async Task<bool> RememberAsync(KnownPerson person, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(person);
+        var insert = dataSource.CreateCommand(InsertPerson);
+        await using (insert.ConfigureAwait(false))
+        {
+            insert.Parameters.Add(new NpgsqlParameter { Value = person.KeyHash });
+            insert.Parameters.Add(new NpgsqlParameter { Value = person.PlayerId });
+            if (await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1)
+            {
+                return true;
+            }
+        }
+
+        // A statement of its own: it sees what another had just written when the insert gave way to it.
+        var same = dataSource.CreateCommand(IsPerson);
+        await using (same.ConfigureAwait(false))
+        {
+            same.Parameters.Add(new NpgsqlParameter { Value = person.KeyHash });
+            same.Parameters.Add(new NpgsqlParameter { Value = person.PlayerId });
+            return await same.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is true;
         }
     }
 }

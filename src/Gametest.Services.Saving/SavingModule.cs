@@ -12,6 +12,8 @@ namespace Gametest.Services.Saving;
 /// The rows are in the store; a player's state is kept as its encoded hand-over, and the silo as one row of things
 /// (its thing id) holding the encoded <see cref="SavedSilo"/>, which only this module reads. A save
 /// from a cell server whose fencing number is old is not written and is answered <see cref="SaveReply.Fenced"/>.
+/// In a world that is kept it also knows who each window is (<see cref="Subjects.SavingRemember"/> and
+/// <see cref="Subjects.SavingPersons"/>), and gives back players by number (<see cref="Subjects.SavingLoadPlayers"/>).
 /// </summary>
 public sealed class SavingModule(ISaveStore saves, TextWriter? log = null) : ServiceModule("saving", "The only one that writes state and condition to storage"), ISavingModule, IFenceKeeper
 {
@@ -67,6 +69,22 @@ public sealed class SavingModule(ISaveStore saves, TextWriter? log = null) : Ser
             return Codec.EncodeInternal(row is null
                 ? new LoadThingReply(loadThing.ThingId, 0)
                 : new LoadThingReply(loadThing.ThingId, row.Server, ReadSilo(row)));
+        }
+
+        if (subject == Subjects.SavingPersons && Codec.TryDecodeInternal<PersonsRequest>(payload) is not null)
+        {
+            return Codec.EncodeInternal(await saves.LoadPersonsAsync(cancellationToken).ConfigureAwait(false));
+        }
+
+        if (subject == Subjects.SavingRemember && Codec.TryDecodeInternal<KnownPerson>(payload) is { } person)
+        {
+            return Codec.EncodeInternal(new RememberReply(person.PlayerId, await saves.RememberAsync(person, cancellationToken).ConfigureAwait(false)));
+        }
+
+        if (subject == Subjects.SavingLoadPlayers && Codec.TryDecodeInternal<LoadPlayersRequest>(payload) is { } loadPlayers)
+        {
+            var rows = await saves.LoadPlayersAsync(loadPlayers.PlayerIds, cancellationToken).ConfigureAwait(false);
+            return Codec.EncodeInternal(new LoadPlayersReply(loadPlayers.PlayerIds, [.. rows.Select(Read).OfType<SavedPlayer>()]));
         }
 
         return null;

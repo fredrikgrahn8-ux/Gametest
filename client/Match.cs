@@ -190,7 +190,7 @@ public partial class Match : Node3D
     private string childLog = "";
     private ulong childStartedAtMs;
     private string? childShown;
-    private int? highestAtWelcome;
+    private HashSet<int>? thereAtWelcome;
     private bool childJoined;
 
     private GroundView ground = null!;
@@ -1713,7 +1713,7 @@ public partial class Match : Node3D
         var running = OS.IsProcessRunning(pid);
         var exitCode = running ? -1 : OS.GetProcessExitCode(pid);
         var elapsedMs = (long)(Time.GetTicksMsec() - childStartedAtMs);
-        if (!childJoined && SecondWindow.HasJoined(highestAtWelcome, others.Keys))
+        if (!childJoined && SecondWindow.HasJoined(thereAtWelcome, others.Keys))
         {
             childJoined = true;
             GD.Print($"test match: the second window (process {pid}) has joined");
@@ -2622,7 +2622,7 @@ public partial class Match : Node3D
         weather = w.Weather;
         roster = new Roster(w.PlayerId);
         view = new View(w.PlayerId);
-        highestAtWelcome = SecondWindow.HighestAtWelcome(w.PlayerId, others.Keys);
+        thereAtWelcome = [w.PlayerId, .. others.Keys];
         welcomedAtMs = Time.GetTicksMsec();
         lastWorldAtMs = welcomedAtMs;
         clientTurns = new ClientTurns(w.Turn, ClientTurns.TicksPerTurnAt(Engine.PhysicsTicksPerSecond, Protocol.ClientTurnsPerSecond));

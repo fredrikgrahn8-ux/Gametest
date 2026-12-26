@@ -34,6 +34,15 @@ public static class Subjects
     /// <summary>A cell server asks here for a thing's saved row by its id, whichever server wrote it.</summary>
     public const string SavingLoadThing = "service.saving.loadthing";
 
+    /// <summary>The gateway of a kept world asks here who has been in it before.</summary>
+    public const string SavingPersons = "service.saving.persons";
+
+    /// <summary>The gateway of a kept world has a new player's number and the hash of its key kept here, before the player is let in.</summary>
+    public const string SavingRemember = "service.saving.remember";
+
+    /// <summary>Asks here for the saved rows of players by their numbers, whichever server wrote them.</summary>
+    public const string SavingLoadPlayers = "service.saving.loadplayers";
+
     /// <summary>Outside <c>world.&gt;</c>, so the world module does not hear its own news.</summary>
     public const string PartitionChanged = "partition.changed";
 

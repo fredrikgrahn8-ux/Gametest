@@ -235,4 +235,83 @@ public class SavingCodecTests
 
     [Fact]
     public void TheLoadThingSubjectIsNamed() => Assert.Equal("service.saving.loadthing", Subjects.SavingLoadThing);
+
+    private static KnownPerson Person(int id, int hashLength = 32) => new([.. Enumerable.Range(id, hashLength).Select(i => (byte)i)], id);
+
+    [Fact]
+    public void AKnownPersonAndItsAnswerRoundTrip()
+    {
+        var person = Codec.DecodeInternal<KnownPerson>(Codec.EncodeInternal(Person(7)));
+        var reply = Codec.DecodeInternal<RememberReply>(Codec.EncodeInternal(new RememberReply(7, true)));
+
+        Assert.Equal(Person(7).KeyHash, person.KeyHash);
+        Assert.Equal(7, person.PlayerId);
+        Assert.Equal(new RememberReply(7, true), reply);
+    }
+
+    [Fact]
+    public void APersonsRequestAndReplyRoundTrip()
+    {
+        Assert.Equal(new PersonsRequest(), Codec.DecodeInternal<PersonsRequest>(Codec.EncodeInternal(new PersonsRequest())));
+        var reply = Codec.DecodeInternal<PersonsReply>(Codec.EncodeInternal(new PersonsReply([Person(1), Person(2)], 4)));
+
+        Assert.Equal(4, reply.HighestPlayer);
+        Assert.Equal([1, 2], reply.Persons.Select(p => p.PlayerId));
+        Assert.Equal(Person(2).KeyHash, reply.Persons[1].KeyHash);
+    }
+
+    [Fact]
+    public void ALoadPlayersRequestAndReplyRoundTrip()
+    {
+        var player = new SavedPlayer(Hand(7, [3, 18]), 1, 2, 3, 1025, 7);
+        var request = Codec.DecodeInternal<LoadPlayersRequest>(Codec.EncodeInternal(new LoadPlayersRequest([7, 9])));
+        var reply = Codec.DecodeInternal<LoadPlayersReply>(Codec.EncodeInternal(new LoadPlayersReply([7, 9], [player])));
+
+        Assert.Equal([7, 9], request.PlayerIds);
+        Assert.Equal([7, 9], reply.Asked);
+        Assert.Equal(player, Assert.Single(reply.Players));
+    }
+
+    [Fact]
+    public void AKnownPersonIsValidOnlyWithAWholeHashAndAPlayer()
+    {
+        Assert.True(Person(1).IsValid());
+        Assert.False(Person(1, 31).IsValid());
+        Assert.False(Person(1, 33).IsValid());
+        Assert.False(Person(0).IsValid());
+        Assert.False(new KnownPerson(null!, 1).IsValid());
+        Assert.Null(Codec.TryDecodeInternal<KnownPerson>(Codec.EncodeInternal(Person(1, 31))));
+    }
+
+    [Fact]
+    public void APersonsReplyIsValidOnlyWithValidPersonsUpToTheHighest()
+    {
+        Assert.True(new PersonsReply([], 0).IsValid());
+        Assert.True(new PersonsReply([Person(2)], 2).IsValid());
+        Assert.False(new PersonsReply([Person(2)], 1).IsValid());
+        Assert.False(new PersonsReply([Person(2, 31)], 2).IsValid());
+        Assert.False(new PersonsReply(null!, 0).IsValid());
+        Assert.False(new PersonsReply([], -1).IsValid());
+        Assert.False(new RememberReply(0, true).IsValid());
+    }
+
+    [Fact]
+    public void ALoadPlayersMessageIsValidOnlyWithPlayersNumbersAndPlayers()
+    {
+        Assert.True(new LoadPlayersRequest([]).IsValid());
+        Assert.False(new LoadPlayersRequest([1, 0]).IsValid());
+        Assert.False(new LoadPlayersRequest(null!).IsValid());
+        Assert.True(new LoadPlayersReply([], [Player(7)]).IsValid());
+        Assert.False(new LoadPlayersReply(null!, []).IsValid());
+        Assert.False(new LoadPlayersReply([], null!).IsValid());
+        Assert.False(new LoadPlayersReply([], [Player(7, 9)]).IsValid());
+    }
+
+    [Fact]
+    public void ThePersonsSubjectsAreNamed()
+    {
+        Assert.Equal("service.saving.persons", Subjects.SavingPersons);
+        Assert.Equal("service.saving.remember", Subjects.SavingRemember);
+        Assert.Equal("service.saving.loadplayers", Subjects.SavingLoadPlayers);
+    }
 }

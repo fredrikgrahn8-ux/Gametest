@@ -49,24 +49,16 @@ public static class SecondWindow
     }
 
     /// <summary>
-    /// The highest player id this window knows of when its Welcome arrives: its own and the others shown then.
-    /// Ids are a gateway counter, never reused, so the second window joining later gets a higher one.
+    /// True if a player has appeared that was not there at this window's Welcome. Players already there, such as a window
+    /// started by hand, are not taken for the second window. Its number says nothing: in a world that is kept the second
+    /// window has the one from the evening before, which may be the lower.
     /// </summary>
-    public static int HighestAtWelcome(int ownId, IEnumerable<int> othersPresent)
+    /// <param name="thereAtWelcome">This window's own number and the others shown when its Welcome came; null before the Welcome.</param>
+    /// <param name="othersPresent">The others shown now.</param>
+    public static bool HasJoined(IReadOnlySet<int>? thereAtWelcome, IEnumerable<int> othersPresent)
     {
         ArgumentNullException.ThrowIfNull(othersPresent);
-        return othersPresent.Aggregate(ownId, Math.Max);
-    }
-
-    /// <summary>
-    /// True if a player has appeared with a higher id than any seen at this window's Welcome
-    /// (<paramref name="highestAtWelcome"/>, null before the Welcome). Players already there, such as a window
-    /// started by hand, are not taken for the second window.
-    /// </summary>
-    public static bool HasJoined(int? highestAtWelcome, IEnumerable<int> othersPresent)
-    {
-        ArgumentNullException.ThrowIfNull(othersPresent);
-        return highestAtWelcome is { } highest && othersPresent.Any(id => id > highest);
+        return thereAtWelcome is not null && othersPresent.Any(id => !thereAtWelcome.Contains(id));
     }
 
     /// <summary>
