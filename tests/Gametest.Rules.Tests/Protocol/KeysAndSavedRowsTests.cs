@@ -36,7 +36,7 @@ public class KeysAndSavedRowsTests
     [Fact]
     public void TheFieldsOfASavedPlayerKeepTheirKeys() =>
         Assert.Equal(
-            ["PlayerId", "State", "LastTurn", "Fence", "Place", "Helmet", "Suit", "Body", "ShotTurn", "Carried", "ChargesWh", "DrawnWh", "Places", "Ore", "CellsWh", "Press", "PressSpent", "DownedAt", "CalledAt", "Strolls", "Sees", "LeavesAt", "Away", "ReadyAt"],
+            ["PlayerId", "State", "LastTurn", "Fence", "Place", "Helmet", "Suit", "Body", "ShotTurn", "Carried", "ChargesWh", "DrawnWh", "Places", "Ore", "CellsWh", "Press", "PressSpent", "DownedAt", "CalledAt", "Strolls", "Sees", "LeavesAt", "Away", "ReadyAt", "Lamp"],
             KeysOf(typeof(HandOver)).OrderBy(k => k.Key).Select(k => k.Name));
 
     // SavingModule leaves out a row that it cannot read, and says nothing: the player would have lost everything.
@@ -68,7 +68,7 @@ public class KeysAndSavedRowsTests
                 7, new State(350, 12, -250), 4711, Fence: 7, Place: 2, Helmet: 1, Suit: 60, Body: (byte)BodyState.Damaged, ShotTurn: 4700, Carried: [3, 18], Places: [17, 0], Ore: 450, CellsWh: 6000, Press: 5,
                 PressSpent: true, Strolls: true),
             saved);
-        Assert.Equal((0u, false, 0u), (saved.LeavesAt, saved.Away, saved.ReadyAt));
+        Assert.Equal((0u, false, 0u, false), (saved.LeavesAt, saved.Away, saved.ReadyAt, saved.Lamp));
     }
 
     private static async Task<HandOver> ReadAsync(string row)

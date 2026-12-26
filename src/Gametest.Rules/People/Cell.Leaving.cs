@@ -97,6 +97,7 @@ public sealed partial class Cell
         }
 
         member.Return(Turn, Outpost);
+        takeUpBackpacks.Add((playerId, BackpackOf(playerId)!));
         return true;
     }
 
@@ -227,11 +228,18 @@ public sealed partial class Cell
 
     // Takes up the expected whose window is gone, as TakeUp does from a client's state: where the shadow of the fallen server last
     // showed them, else where the save has them, and with what the save says they carry. While a save is waited for the shadow's
-    // copy is kept, and one that nothing is known of is waited for.
+    // copy is kept, and one that nothing is known of is waited for. One that a neighbour shows is that neighbour's: a second body
+    // would stand here.
     private void TakeUpTheAway()
     {
         expectedAway.IntersectWith(expected);
-        foreach (var playerId in expectedAway.Order().ToList())
+        if (expectedAway.Count == 0)
+        {
+            return;
+        }
+
+        var elsewhere = shadows.Values.SelectMany(s => s.Players).Select(p => p.PlayerId).ToHashSet();
+        foreach (var playerId in expectedAway.Where(p => !elsewhere.Contains(p)).Order().ToList())
         {
             var save = KeptSaveOf(playerId);
             var isShown = bridges.TryGetValue(playerId, out var bridge);
@@ -254,6 +262,7 @@ public sealed partial class Cell
     }
 
     // How it is with the leaving of one that is taken up. Whether it has a window its host has said, not the save, which is older.
+    // Without one its lamp stays as it was saved, and nothing that it does ends its clock.
     private void TakeUpLeaving(int playerId, Member member, HandOver? saved)
     {
         var isAway = expectedAway.Contains(playerId);
@@ -264,6 +273,10 @@ public sealed partial class Cell
 
         member.Away = isAway;
         StaysIfItMoves(member);
+        if (isAway)
+        {
+            (member.AskedAt, member.Lamp) = (null, saved is { Lamp: true });
+        }
     }
 
     private sealed partial class Member
@@ -313,7 +326,6 @@ public sealed partial class Cell
             SetPress(0, spent: false);
             LampSent = null;
             JobSent = JobSent with { StepsDone = byte.MaxValue };
-            HoldingsTold = (-1, -1);
             LockerTold = null;
             OutpostTold = null;
             OrderToTell = hasOutpost;

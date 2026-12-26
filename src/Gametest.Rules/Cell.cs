@@ -1305,7 +1305,8 @@ public sealed partial class Cell
     // was taken up in.
     private readonly Dictionary<int, uint> toldWithNextAnswer = [];
 
-    // The backpacks of members taken up in a cell that knows no thing, told at once (TakeUpBackpacks).
+    // The backpacks of members taken up in a cell that knows no thing, and of those whose window is back, told at once
+    // (TakeUpBackpacks).
     private readonly List<(int PlayerId, BackpackNow Message)> takeUpBackpacks = [];
 
     /// <summary>
@@ -1349,7 +1350,8 @@ public sealed partial class Cell
 
     /// <summary>
     /// The backpacks of the members taken up in a cell that knows no thing, which has no things answer to tell them
-    /// with; each is returned once.
+    /// with, and of those with a new window (<see cref="WindowBack"/>), which knows nothing of what they carry; each is
+    /// returned once.
     /// </summary>
     public IReadOnlyList<(int PlayerId, BackpackNow Message)> TakeUpBackpacks()
     {
@@ -2588,7 +2590,8 @@ public sealed partial class Cell
             Sees: member.Sees(),
             LeavesAt: member.LeavesAt,
             Away: member.Away,
-            ReadyAt: member.ReadyAt);
+            ReadyAt: member.ReadyAt,
+            Lamp: member.Lamp);
     }
 
     // Each carried thing's place, in carried order; a move under way is not carried, so the thing is where it was (Ruling 8).
@@ -2646,7 +2649,8 @@ public sealed partial class Cell
             Strolls: member.Strolls,
             LeavesAt: member.LeavesAt,
             Away: member.Away,
-            ReadyAt: member.ReadyAt);
+            ReadyAt: member.ReadyAt,
+            Lamp: member.Lamp);
 
     /// <summary>
     /// Moves a released player's bridge to a state its client sent after the release, which the cell server also
@@ -2732,6 +2736,7 @@ public sealed partial class Cell
             CellsWh = handOver.CellsWh,
             HoldingsAt = Turn,
             Strolls = handOver.Strolls,
+            Lamp = handOver.Lamp,
         };
         member.SetPress(handOver.Press, handOver.PressSpent);
         member.SetFall(handOver);
@@ -3602,8 +3607,8 @@ public sealed partial class Cell
         /// <summary>What it has in the seventeen places, and its one move under way.</summary>
         public Gear Gear { get; } = new();
 
-        /// <summary>Whether its last taken state wanted the lamp on.</summary>
-        public bool Lamp { get; private set; }
+        /// <summary>Whether its last taken state wanted the lamp on, here or on the server it came from.</summary>
+        public bool Lamp { get; set; }
 
         /// <summary>The server turn its last state was taken in.</summary>
         public uint HeardAt { get; private set; }

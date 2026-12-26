@@ -971,16 +971,16 @@ public class CodecTests
         Assert.Equal(other, Codec.DecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [other]))).Players[0]);
         var rarely = new Rarely(5, 0, 0, 100, 0, Leaves: true);
         Assert.Equal(rarely, MessagePackSerializer.Deserialize<IMessage>(Codec.Encode(rarely)));
-        var handOver = new HandOver(3, new State(1, 2, 3), 4, LeavesAt: 900, Away: true, ReadyAt: 700);
+        var handOver = new HandOver(3, new State(1, 2, 3), 4, LeavesAt: 900, Away: true, ReadyAt: 700, Lamp: true);
         Assert.Equal(handOver, Codec.DecodeInternal<HandOver>(Codec.EncodeInternal(handOver)));
-        HandOver[] others = [handOver with { LeavesAt = 901 }, handOver with { Away = false }, handOver with { ReadyAt = 0 }];
+        HandOver[] others = [handOver with { LeavesAt = 901 }, handOver with { Away = false }, handOver with { ReadyAt = 0 }, handOver with { Lamp = false }];
         Assert.All(others, o => Assert.NotEqual(handOver, o));
         Assert.All(others, o => Assert.NotEqual(handOver.GetHashCode(), o.GetHashCode()));
 
         Assert.False(MessagePackSerializer.Deserialize<Other>(MessagePackSerializer.Serialize(new object[] { 5, new State(1, 2, 3), (byte)0 })).Leaves);
         Assert.Null(MessagePackSerializer.Deserialize<Rarely>(MessagePackSerializer.Serialize(new object[] { 5, (byte)0, (byte)0, (byte)100, (byte)0 })).Leaves);
         var old = MessagePackSerializer.Deserialize<HandOver>(MessagePackSerializer.Serialize(new object?[] { 3, new State(1, 2, 3), null }));
-        Assert.Equal((0u, false, 0u), (old.LeavesAt, old.Away, old.ReadyAt));
+        Assert.Equal((0u, false, 0u, false), (old.LeavesAt, old.Away, old.ReadyAt, old.Lamp));
     }
 
     // It goes with what changes rarely, once when it begins and once when it ends, and the client puts it together again.

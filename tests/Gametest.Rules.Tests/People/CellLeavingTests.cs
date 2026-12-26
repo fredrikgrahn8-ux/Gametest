@@ -353,7 +353,13 @@ public class CellLeavingTests
         scene.Open(1);
 
         Assert.Equal(before with { LastTurn = null, Press = 0, PressSpent = false }, scene.Cell.SaveOf(1));
-        Assert.Equal([1], scene.Cell.HoldingsToTell().Select(t => t.PlayerId));
+        var told = Assert.Single(scene.Cell.TakeUpBackpacks());
+        Assert.Equal(1, told.PlayerId);
+        Assert.Equal([LeavingScene.Torch, LeavingScene.Pack], told.Message.Carried.Select(t => t.Id));
+        Assert.Equal(before.Places, told.Message.Places);
+        Assert.Equal([0, 30], told.Message.ChargesWh!);
+        Assert.Empty(scene.Cell.TakeUpBackpacks());
+        Assert.Empty(scene.Cell.HoldingsToTell());
         Assert.Equal([1], scene.Cell.DistressToTell().Select(t => t.PlayerId));
         Assert.Equal([1], scene.Cell.BackpacksToTell().Select(t => t.PlayerId));
         Assert.Equal([(1, new LeavingNow(30, 0, 0))], scene.Cell.LeavingToTell());
@@ -870,6 +876,146 @@ public class CellLeavingTests
         Assert.Equal(UpdateResult.TakenUp, next.Cell.Update(1, state));
 
         Assert.Equal(movedCm <= LogOut.StillCm && !works ? goes : 0u, next.Cell.SaveOf(1)!.LeavesAt);
+    }
+
+    // A lift by two hands: when one window closes the comrade waits for a second hand, and what is lifted stays as it was until
+    // another takes hold.
+    [Fact]
+    public void ALiftByTwoWaitsForAnotherHandWhenOneWindowCloses()
+    {
+        var scene = LeavingScene.Two();
+        Assert.Equal(SiloTake.Taken, scene.Cell.TryTakeSiloSave(new SavedSilo([0, 1, 2], Silo.Ore, 70, 100, 0, false, 0, [], [], [])));
+        (scene[1].Works, scene[2].Works) = (true, true);
+        scene.Run(20);
+        var lifted = scene.Cell.JobOf(2)!;
+        Assert.Equal((true, (byte)JobPause.None), (lifted.Working, lifted.Pause));
+        Assert.InRange(lifted.TurnsIntoStep, 10, 20);
+
+        scene.Close(1);
+        scene.Run(30);
+
+        var waits = scene.Cell.JobOf(2)!;
+        Assert.Equal((false, (byte)JobPause.SecondHand, lifted.TurnsIntoStep), (waits.Working, waits.Pause, waits.TurnsIntoStep));
+        Assert.Equal(lifted.StepsDone, waits.StepsDone);
+
+        scene.Come(3, LeavingScene.Beside with { ZCm = Silo.ZCm - 100 });
+        scene[3].Works = true;
+        scene.Run(10);
+
+        var goesOn = scene.Cell.JobOf(2)!;
+        Assert.Equal((true, (byte)JobPause.None), (goesOn.Working, goesOn.Pause));
+        Assert.InRange(goesOn.TurnsIntoStep, lifted.TurnsIntoStep + 8, lifted.TurnsIntoStep + 10);
+    }
+
+    // The lamp stays as it was on the way to another server too, whether its window is gone when it goes over or closes there
+    // before it has said anything.
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void ItsLampStaysAsItWasOverTheBorder(bool lit, bool closesFirst)
+    {
+        var (from, to) = (LeavingScene.Two(), new LeavingScene());
+        from.Take(1, LeavingScene.Pack);
+        from[1].Lamp = lit;
+        from.RunTurn();
+        if (closesFirst)
+        {
+            from.Close(1);
+        }
+
+        from.Run(10);
+        to.RunTo(from.Turn);
+        Over(from.Cell, to.Cell);
+        if (!closesFirst)
+        {
+            to.Cell.WindowLeft(1);
+        }
+
+        to.Run(10);
+
+        Assert.Equal(lit ? LeavingScene.Pack : 0, to.Cell.LampOf(1));
+        Assert.Equal(lit, to.Cell.SaveOf(1)!.Lamp);
+    }
+
+    // And over the fall of a server, but one who sits at a window says itself how the lamp is.
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void ItsLampStaysAsItWasInTheSave(bool lit, bool away)
+    {
+        var fallen = LeavingScene.Two();
+        fallen.Take(1, LeavingScene.Pack);
+        fallen[1].Lamp = lit;
+        fallen.Run(5);
+        var next = new LeavingScene(turn: fallen.Turn + 5);
+        next.Cell.TakeSave([new SavedPlayer(fallen.Cell.SaveOf(1)!, 0, 0, 0, fallen.Turn)]);
+        next.Cell.Expect(1);
+        if (away)
+        {
+            next.Cell.WindowLeft(1);
+        }
+        else
+        {
+            Assert.Equal(UpdateResult.TakenUp, next.Cell.Update(1, new PlayerState(30, LeavingScene.AtSilo)));
+        }
+
+        next.Run(3);
+
+        Assert.Equal(away, next.Cell.IsAway(1));
+        Assert.Equal(lit && away ? LeavingScene.Pack : 0, next.Cell.LampOf(1));
+    }
+
+    // The logout was chosen when it was saved, and then the window closed too: the clock is no longer one that the player breaks
+    // off, whatever it had sent before.
+    [Fact]
+    public void AChosenLogOutInTheSaveCountsOnForABodyWithoutAWindow()
+    {
+        var fallen = LeavingScene.Two();
+        fallen.Cell.AskLogOut(1, true);
+        var goes = fallen.Turn + Stands;
+        fallen.Run(5);
+        var next = new LeavingScene(turn: fallen.Turn + 5);
+        next.Cell.TakeSave([new SavedPlayer(fallen.Cell.SaveOf(1)!, 0, 0, 0, fallen.Turn)]);
+        next.Cell.Expect(1);
+        next.Cell.WindowLeft(1);
+        next.RunTurn();
+        Assert.True(next.Cell.IsAway(1));
+
+        next.Cell.TryPickUp(1, 999, next.Turn);
+
+        Assert.Equal(goes, next.Cell.SaveOf(1)!.LeavesAt);
+        next.GoesAt(goes);
+    }
+
+    // The neighbour has it: it is not taken up here from a save, or there would be two of it. When the neighbour falls it is.
+    [Fact]
+    public void OneWhoIsShownAtANeighbourIsNotTakenUpHere()
+    {
+        var neighbour = LeavingScene.Two();
+        neighbour.Run(5);
+        neighbour.Close(1);
+        var saved = new SavedPlayer(neighbour.Cell.SaveOf(1)!, 0, 0, 0, neighbour.Turn);
+        var scene = new LeavingScene(turn: neighbour.Turn);
+        scene.Cell.SetShadows(2, [.. neighbour.Cell.Copies], scene.Turn);
+        scene.Cell.Expect(1);
+        scene.Cell.WindowLeft(1);
+        scene.Cell.TakeSave([saved]);
+
+        for (var i = 0; i < 20; i++)
+        {
+            neighbour.RunTurn();
+            scene.Cell.SetShadows(2, [.. neighbour.Cell.Copies], neighbour.Turn);
+            scene.RunTurn();
+            Assert.Empty(scene.Cell.Members);
+        }
+
+        scene.Cell.DropShadowsOf(2);
+        scene.RunTurn();
+
+        Assert.True(scene.Cell.IsAway(1));
+        Assert.Equal(saved.Player.LeavesAt, scene.Cell.SaveOf(1)!.LeavesAt);
     }
 
     // What F14 will ask for, five minutes, needs nothing more than another number.

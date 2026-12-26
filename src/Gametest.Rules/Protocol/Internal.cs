@@ -93,7 +93,8 @@ public sealed record AssignmentReply(
 /// place number (0 when it is not known), its helmet (a <see cref="HelmetKind"/> as a byte), its suit and body
 /// (a <see cref="BodyState"/> as a byte), fresh from before the suit, and the server turn of its last aimed shot,
 /// 0 for none, the ids of the crates it carries, its last press of the work key and whether it has worked under it, for one
-/// who is down the turns it fell and called for help in, whether it strolls, whom it had in sight, and how it is with its leaving.
+/// who is down the turns it fell and called for help in, whether it strolls, whom it had in sight, how it is with its leaving,
+/// and whether its lamp is wanted on.
 /// </summary>
 [MessagePackObject]
 public sealed record HandOver(
@@ -120,7 +121,8 @@ public sealed record HandOver(
     Sighting[]? Sees = null,
     uint LeavesAt = 0,
     bool Away = false,
-    uint ReadyAt = 0) : IInternalMessage
+    uint ReadyAt = 0,
+    bool Lamp = false) : IInternalMessage
 {
     /// <summary>The ids of the crates the player carries; none from a server from before the things.</summary>
     [Key(9)]
@@ -185,6 +187,10 @@ public sealed record HandOver(
     [Key(23)]
     public uint ReadyAt { get; init; } = ReadyAt;
 
+    /// <summary>Whether the player's last state wanted the lamp on, so that the lamp of one whose window is gone stays as it was; false from an older server.</summary>
+    [Key(24)]
+    public bool Lamp { get; init; } = Lamp;
+
     public bool IsValid() =>
         PlayerId > 0 && HelmetByte.IsValid(Helmet) && ConditionBytes.IsValid(Suit, Body) && Carried is not null
         && ChargesWh is not null && DrawnWh is not null
@@ -222,9 +228,10 @@ public sealed record HandOver(
         && Sees.SequenceEqual(other.Sees)
         && LeavesAt == other.LeavesAt
         && Away == other.Away
-        && ReadyAt == other.ReadyAt;
+        && ReadyAt == other.ReadyAt
+        && Lamp == other.Lamp;
 
-    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length, Ore, CellsWh, (Press, PressSpent, DownedAt, CalledAt, Strolls, LeavesAt, Away, ReadyAt)));
+    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length, Ore, CellsWh, (Press, PressSpent, DownedAt, CalledAt, Strolls, LeavesAt, Away, (ReadyAt, Lamp))));
 }
 
 /// <summary>
