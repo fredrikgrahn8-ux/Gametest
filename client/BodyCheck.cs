@@ -170,11 +170,11 @@ public partial class BodyCheck : Node
                 AddChild(body);
                 body.Go(new Going(speed, strolls, way, isShouldered));
                 var gaps = new List<double>();
-                var slid = Walk(body, body.Skeleton!, speed, library, gaps: gaps).Select(FootDrift.Measure).Max(d => d.Metres);
-                holds &= slid < FootDrift.MaxMetres;
+                var feet = Walk(body, body.Skeleton!, speed, library, gaps: gaps).Select(FootDrift.Measure).ToArray();
+                holds &= feet.All(d => d.Holds);
                 GD.Print(string.Create(
                     CultureInfo.InvariantCulture,
-                    $"body-check: {who.Word}@{speed:0.#}m/s going {way:0} degrees to the right{(isShouldered ? " with the butt in the shoulder" : "")} plays {body.Playing.Clip} at rate {body.Playing.PlayRate:0.000}: the worse foot drifts {slid * 100:0.00} cm, the legs come {gaps.Min() * 100:0.0} cm near each other"));
+                    $"body-check: {who.Word}@{speed:0.#}m/s going {way:0} degrees to the right{(isShouldered ? " with the butt in the shoulder" : "")} plays {body.Playing.Clip} at rate {body.Playing.PlayRate:0.000}: the worse foot drifts {feet.Max(d => d.Metres) * 100:0.00} cm, planted {feet.Min(d => d.Spans)} times or more, the legs come {gaps.Min() * 100:0.0} cm near each other"));
                 body.Free();
             }
         }
