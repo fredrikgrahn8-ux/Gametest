@@ -75,11 +75,11 @@ there before F, and what may be built beside it, stands under stage E.
 | What | Where it stands on 26 December 2026 | Approved at |
 |---|---|---|
 | Weapons: a family of carbines and a rifle, from an open library of parts | seen on the bench, #131 to #138; feeds and grips #142 | A2 (the first), F17 |
-| People, and suits kept in a bank where none replaces another | two people and the hunter's coat in the evening, #143; three combat suits chosen in form, being painted | G9 |
-| The highland, its weather and its light | seen on the bench, #140; played in the evening, #143 | N4, N6 |
-| The outpost's houses; the silo and the crate | played in the evening, #143; the owner asks for rooms to walk into | J1 |
-| Sound | played in the evening, #143 | Q8 |
-| The quiet screen: little on it, and a card where something can be done | chosen 22 December 2026, #139; played in the evening, #143 | here: it is stage E's interface |
+| People, and suits kept in a bank where none replaces another | two people and the hunter's coat in the evening, #143, #158; three combat suits chosen in form, being painted | G9 |
+| The highland, its weather and its light | seen on the bench, #140; played in the evening, #143, #158 | N4, N6 |
+| The outpost's houses; the silo and the crate | played in the evening, #143, #158; the owner asks for rooms to walk into | J1 |
+| Sound | played in the evening, #143, #158: the timing is good; the sounds are placeholders, to be gone through | Q8 |
+| The quiet screen: little on it, and a card where something can be done | chosen 22 December 2026, #139; played in the evening, #143, #158 | here: it is stage E's interface |
 
 ---
 
@@ -118,7 +118,7 @@ A character of our own on generated ground, checked by the server.
 | A8 | The world clock and a day of four hours, from the world server | dusk falls at the same moment in both windows | 4.4 | done: played 19 December 2026, #64, #65, sentences/dusk.feature |
 | A9 | The filter by distance: an entity is sent when it is near and taken away when it is not | a player beyond the range is not in my client, and appears whole when near | 16.4, 16.5 | built, not yet played: #52, #54 |
 | A10 | The states at three rates, and others shown 150 ms behind | a distant walker moves smoothly on a line with 100 ms delay and lost packets added | 16.5, 17.10 | built, not yet played: #51, #54 |
-| A11 | Steps in every direction, also with the weapon aimed, and a calm walk on a key of its own; one jogs backward but does not run | I walk sideways and backward and the legs go that way; one key makes me stroll, and I am heard less than at a jog | 3.1, 17.3 characters, movements | partly: the calm walk played 26 December 2026, #143; the directions approved on film 26 December 2026, not yet played in the game |
+| A11 | Steps in every direction, also with the weapon aimed, and a calm walk on a key of its own; one jogs backward but does not run | I walk sideways and backward and the legs go that way; one key makes me stroll, and I am heard less than at a jog | 3.1, 17.3 characters, movements | partly: the calm walk played 26 December 2026, #143, on main with #158, and in no sentence yet; the directions approved on film 26 December 2026, not yet played in the game |
 
 ## B. Signature
 
@@ -185,12 +185,12 @@ E9 to E13. The measure stays the owner's: a second person understands what to do
 
 | # | Step | The owner plays | Concept | Where it stands |
 |---|---|---|---|---|
-| E1 | Two zones, shown always: a corner of town and free land | the screen tells me which I am in, at every step across the line | 3.3 | built, not yet played: #143 |
-| E2 | A buyer in town with a treasury of its own in the ledger | I sell ore and the buyer's cells become mine; when its treasury is empty it does not buy | 8.3, 8.5 | played, sentence not on main: played 26 December 2026, #143, sentences/first-expedition.feature |
-| E3 | A purchase order as a contract with a Because line: take, deliver, be paid | I read why the foundry wants ore, take the order, and am paid on delivery | 9.1, 9.4, rule 12 | played, sentence not on main: played 26 December 2026, #143, sentences/first-expedition.feature |
-| E4 | The bank: a sealed cell deposited is an account credit, and a withdrawal always goes through | I deposit, carry nothing home, and withdraw the same | 8.2 | built, not yet played: #143 |
-| E5 | A locker in town: gear up before leaving | I choose which two tools go with me and leave the rest | 2.1, 7.2 | played, sentence not on main: played 26 December 2026, #143, sentences/first-expedition.feature |
-| E7 | **The expedition**: read, gear up, out, the work, home with the loot, turn it into value | I play all six legs in half an hour with a friend, and the way home is the tense part | 2.1 | played, sentence not on main: played 26 December 2026, #143, sentences/first-expedition.feature (the way home is not tense yet: F28) |
+| E1 | Two zones, shown always: a corner of town and free land | the screen tells me which I am in, at every step across the line | 3.3 | done: played 26 December 2026, #158, sentences/first-expedition.feature |
+| E2 | A buyer in town with a treasury of its own in the ledger | I sell ore and the buyer's cells become mine; when its treasury is empty it does not buy | 8.3, 8.5 | done: played 26 December 2026, #143, #158, sentences/first-expedition.feature |
+| E3 | A purchase order as a contract with a Because line: take, deliver, be paid | I read why the foundry wants ore, take the order, and am paid on delivery | 9.1, 9.4, rule 12 | done: played 26 December 2026, #143, #158, sentences/first-expedition.feature (that the order says why is in no sentence yet) |
+| E4 | The bank: a sealed cell deposited is an account credit, and a withdrawal always goes through | I deposit, carry nothing home, and withdraw the same | 8.2 | partly: taking a cell out played 26 December 2026, #158, sentences/first-expedition.feature; handing a full cell in is built, and is in no sentence yet |
+| E5 | A locker in town: gear up before leaving | I choose which two tools go with me and leave the rest | 2.1, 7.2 | done: played 26 December 2026, #143, #158, sentences/first-expedition.feature |
+| E7 | **The expedition**: read, gear up, out, the work, home with the loot, turn it into value | I play all six legs in half an hour with a friend, and the way home is the tense part | 2.1 | done: played 26 December 2026, #143, #158, sentences/first-expedition.feature (the way home is not tense yet: F28) |
 | E9 | The slotted bag: one thing, one slot, and a line for the weight (after this C3's volume is gone) | I lift with a full bag, get what fits, and see the rest wait until I have made room | 7.3 | — |
 | E10 | A world that is kept between the evenings and knows who I am | I earn cells, close everything, start again another evening, and both windows have what they had | 16.9 | — |
 | E11 | You beside your bag: what you wear, your weapon and what it can do | I see my carbine and what it does, and put the suit on from the bag | 7.3 | — |
@@ -237,9 +237,9 @@ F25; what machines feel (3.7 and 12.4 differ), before F15; how far weapons reach
 | F11 | The emergency repair of fifteen seconds, and limping home at 70 % | I stop a bleed with the field kit and walk home, slow and useless in a fight | 7.6 | — |
 | F30 | A second pair of hands for one who is alone: a drone or a hired hand, slower than a friend and for a price | alone in one window I open the silo, lift, get home and am paid | 2.4, 3.8 | — |
 | F28 | **The expedition again, with something to fear** and something of one's own to lose | alone, with my second pair of hands, I carry the ore home past what hunts me, and the way home is the tense part | 2.1, 15 | — |
-| F12 | Downed for three minutes; the distress signal | a friend reaches me in time, or does not | 7.6 | partly: the signal played 26 December 2026, #143, sentences/distress-signal.feature; a friend who raises me comes with G3 |
-| F13 | Death: the clinic, the backpack left at the place, ten minutes of neural shock, thirty of immunity; a new plain tool free in town for one who has none | I wake in town, my backpack is where I fell, and I can fetch a plain tool to work with | 7.6, 7.5, 3.4 | partly: waking and the backpack that stays played 26 December 2026, #143, sentences/distress-signal.feature; the clinic, the shock (it waits by the owner's word), the immunity and the plain tool are left |
-| F14 | The loss rule in a fight: what is carried can be taken; logging out under threat takes five minutes | I am robbed of my ore and keep my suit; the button said "5 min" | 3.4 | partly: a fallen one's backpack is open to anyone, built, not yet played: #143; the five minutes wait for E6 |
+| F12 | Downed for three minutes; the distress signal | a friend reaches me in time, or does not | 7.6 | partly: the signal played 26 December 2026, #143, #158, sentences/distress-signal.feature; a friend who raises me comes with G3 |
+| F13 | Death: the clinic, the backpack left at the place, ten minutes of neural shock, thirty of immunity; a new plain tool free in town for one who has none | I wake in town, my backpack is where I fell, and I can fetch a plain tool to work with | 7.6, 7.5, 3.4 | partly: waking and the backpack that stays played 26 December 2026, #143, #158, sentences/distress-signal.feature; the clinic, the shock (it waits by the owner's word), the immunity and the plain tool are left |
+| F14 | The loss rule in a fight: what is carried can be taken; logging out under threat takes five minutes | I am robbed of my ore and keep my suit; the button said "5 min" | 3.4 | partly: a fallen one's backpack is open to anyone, built, not yet played: #158; the five minutes wait for E6 |
 | F17 | Each weapon owns its range: the pistol and the precision rifle beside the carbine | each of the three wins at its own distance and loses at the others' | 7.3 | — |
 | F20 | Four kinds of damage against four kinds of protection; three weight classes | no suit is best against all four, and the heavy one is heard in the ground | 7.3 | — |
 | F19 | The blade, in the sidearm's place: cramped and quiet, *Silent Takedown*, and the tenth of cutting damage that passes the plate | I take a drone that never noticed me | 3.7, 7.3 | — |
