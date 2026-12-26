@@ -167,10 +167,12 @@ public sealed partial class Cell
     public bool TwoHands { get; init; }
 
     /// <summary>
-    /// Whether the hands that lift the vessel aboard take the ore left in the silo at the lift's finish
-    /// (<see cref="Gametest.Logic.Work.Silo.Split"/>, in ascending id; <see cref="Taken"/>), each kept for its player
-    /// (<see cref="OreCarried"/>) and told in <see cref="JobNow.Carried"/>; false by default, so a cell that is not
-    /// told leaves the ore in the silo, as before. The cell server sets it with <see cref="Silo"/>.
+    /// Whether the hands that lift the vessel aboard take the ore left in the silo at the lift's finish: each its share
+    /// (<see cref="Gametest.Logic.Work.Silo.Split"/>, in ascending id), but no more of it than fits in its backpack
+    /// (<see cref="Backpack.RoomForOre"/>); see <see cref="Taken"/>. What each took is kept for its player
+    /// (<see cref="OreCarried"/>), and what it carries is told in <see cref="JobNow.Carried"/>. What does not fit stays in the open silo
+    /// (<see cref="SiloOre"/>) and is not given to the other. False by default, so a cell that is not
+    /// told leaves all the ore in the silo, as before. The cell server sets it with <see cref="Silo"/>.
     /// </summary>
     public bool TakesOre { get; init; }
 
@@ -287,8 +289,8 @@ public sealed partial class Cell
 
     /// <summary>
     /// The ore the silo holds in this cell's count: <see cref="Gametest.Logic.Work.Silo.Ore"/> at the start, less the
-    /// price of every step finished fast here (<see cref="JobStep.OreLost"/>), never below 0. A refused booking does not
-    /// give it back (Ruling 8).
+    /// price of every step finished fast here (<see cref="JobStep.OreLost"/>) and what the lift took (<see cref="TakesOre"/>),
+    /// never below 0. A refused booking does not give it back (Ruling 8); the ledger's next answer sets the count right.
     /// </summary>
     public int SiloOre { get; private set; } = Gametest.Logic.Work.Silo.Ore;
 
@@ -303,9 +305,9 @@ public sealed partial class Cell
     private readonly Dictionary<string, int> oreLosses = [];
 
     /// <summary>
-    /// The ore taken from the silo in the last <see cref="Work"/> call, for the log: each lifting hand, in ascending
-    /// id, its share (1 or more) and whether it lies on one anchor point; empty after a call that did not count, as
-    /// <see cref="Finished"/>.
+    /// The ore taken from the silo in the last <see cref="Work"/> call, for the log: each lifting hand that got some, in
+    /// ascending id, what it took of its share (1 or more) and whether it lies on one anchor point; a hand with no room for
+    /// any is not here. Empty after a call that did not count, as <see cref="Finished"/>.
     /// </summary>
     public IReadOnlyList<(int PlayerId, int Ore, bool OneAnchor)> Taken { get; private set; } = [];
 
@@ -522,9 +524,10 @@ public sealed partial class Cell
     /// safely has its reason cleared. A step finished takes its price in the way it was finished in from
     /// <see cref="SiloOre"/>, at most what is left, once, under the keeper's id, is listed in <see cref="Finished"/>, and
     /// its watch starts fresh. With <see cref="TakesOre"/>, a step whose finish leaves the silo done hands the ore left
-    /// in it to the keepers that worked it, in ascending id, split by <see cref="Gametest.Logic.Work.Silo.Split"/> and
+    /// in it to the keepers that worked it, in ascending id, split by <see cref="Gametest.Logic.Work.Silo.Split"/>, each as
+    /// much of its share as fits in its backpack, and
     /// on one anchor point when the step says so in its way (<see cref="JobStep.OneAnchor"/>); <see cref="SiloOre"/>
-    /// becomes 0, and each share of 1 or more is kept for its player and listed in <see cref="Taken"/>. Each available
+    /// falls by what they took, and each that took 1 or more has it kept for it and is listed in <see cref="Taken"/>. Each available
     /// step not worked this turn takes the way its hand wants, when the hand is a
     /// member.
     /// With <see cref="Disturbs"/>, each available step's watch then looks once at the step's disturbance in the step's
@@ -696,19 +699,21 @@ public sealed partial class Cell
                 step.Watch.NextStep();
                 if (TakesOre && breaching && current.Done)
                 {
-                    // The hands that worked the last step take what the silo holds, the lower id first.
+                    // The hands that worked the last step take what the silo holds, the lower id first: each as much of
+                    // its share as fits in its backpack, and the rest stays.
                     List<int> lifters = [.. able.Take(step.Needs).Order()];
                     var shares = Gametest.Logic.Work.Silo.Split(SiloOre, lifters.Count);
                     var oneAnchor = step.Step.OneAnchor(job.Way);
-                    SiloOre = 0;
                     for (var i = 0; i < lifters.Count; i++)
                     {
-                        if (shares[i] >= 1)
+                        var takes = Math.Min(shares[i], RoomForOreOf(lifters[i]));
+                        if (takes >= 1)
                         {
-                            carried[lifters[i]] = (OreCarried(lifters[i]) + shares[i], oneAnchor);
-                            members[lifters[i]].Ore += shares[i];
+                            SiloOre -= takes;
+                            carried[lifters[i]] = (OreCarried(lifters[i]) + takes, oneAnchor);
+                            members[lifters[i]].Ore += takes;
                             members[lifters[i]].HoldingsAt = turn;
-                            taken.Add((lifters[i], shares[i], oneAnchor));
+                            taken.Add((lifters[i], takes, oneAnchor));
                         }
                     }
                 }
@@ -2001,21 +2006,30 @@ public sealed partial class Cell
         || (member.Gear.Moving is { To: GearPlace.None } into && into.Thing == id)
         || (member.Gear.Moving is { IsSwap: true } swap && swap.Out == id));
 
-    // Too heavy or no slot when the crate is added to what the player's backpack holds (InBackpack) and has on its way to
-    // it, off the ground, from another's hand or out of a backpack that lies there, but not the thing that is to go in (except); null when it fits.
-    private ThingRefusal? FitFor(int playerId, CrateRecipe recipe, int except = 0)
+    // The things a player's backpack holds (InBackpack) and has on its way to it, off the ground, from another's hand or
+    // out of a backpack that lies there, but not the thing that is to go in (except).
+    private Packed[] PackedOf(int playerId, int except = 0)
     {
         var incoming = pending.Where(p => p.Value.Gains && p.Value.Receiver == playerId).Select(p => p.Key);
         var inBackpack = members.TryGetValue(playerId, out var member) ? InBackpack(member) : [];
-        var emptied = OutOfABackpack(playerId);
-        Packed[] packed = [.. inBackpack.Concat(incoming).Concat(emptied.Things).Distinct().Where(id => id != except && recipes.ContainsKey(id)).Select(id => Packed.Of(recipes[id]))];
-        return Backpack.Fits(packed, Packed.Of(recipe), OreOf(playerId) + emptied.Ore) switch
+        return [.. inBackpack.Concat(incoming).Concat(OutOfABackpack(playerId).Things).Distinct().Where(id => id != except && recipes.ContainsKey(id)).Select(id => Packed.Of(recipes[id]))];
+    }
+
+    // The ore a player's backpack holds, and has on its way to it.
+    private int OrePackedOf(int playerId) => OreOf(playerId) + OutOfABackpack(playerId).Ore;
+
+    // Too heavy or no slot when the crate is added to what the player's backpack holds and has on its way to it (PackedOf);
+    // null when it fits.
+    private ThingRefusal? FitFor(int playerId, CrateRecipe recipe, int except = 0) =>
+        Backpack.Fits(PackedOf(playerId, except), Packed.Of(recipe), OrePackedOf(playerId)) switch
         {
             BackpackFit.TooHeavy => ThingRefusal.TooHeavy,
             BackpackFit.NoSlot => ThingRefusal.NoSlot,
             _ => null,
         };
-    }
+
+    // How much more ore fits beside what the player's backpack holds and has on its way to it.
+    private int RoomForOreOf(int playerId) => Backpack.RoomForOre(PackedOf(playerId), OrePackedOf(playerId));
 
     private static int? CrateIdOf(string asset) =>
         LedgerAssets.IsThing(asset) && int.TryParse(asset.AsSpan(asset.IndexOf('-', StringComparison.Ordinal) + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var id)

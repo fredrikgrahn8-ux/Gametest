@@ -85,6 +85,30 @@ public class CellSiloSaveTests
         Assert.Null(Build(silo: false).SiloSave());
     }
 
+    // Member 1 has both tools in the backpack and the ore tank is freed safely: 475 and 500 are taken, and 25 are left.
+    [Fact]
+    public void ALiftThatLeavesSomeSavesWhatIsLeftAndWhatEachTook()
+    {
+        var cell = Build();
+        CellTakeOreTests.Give(cell, (1, GearThings.TestTool), (1, GearThings.CuttingTorch));
+        for (var turn = 1u; turn < 5_000 && cell.Taken.Count == 0; turn++)
+        {
+            Run(cell, turn, turn, WorkWay.Safe, WorkWay.Safe);
+        }
+
+        var saved = cell.SiloSave()!;
+
+        Assert.Equal(4, saved.Done.Length);
+        Assert.Equal(25, saved.Ore);
+        Assert.Equal([1, 2], saved.Holders);
+        Assert.Equal([475, 500], saved.HeldOre);
+        Assert.True(saved.IsValid());
+        var next = Build();
+        Assert.True(next.TakeSiloSave(Through(saved)));
+        Assert.Equal((25, 475, 500), (next.SiloOre, next.OreCarried(1), next.OreCarried(2)));
+        Assert.Equal(Codec.EncodeInternal(saved), Codec.EncodeInternal(next.SiloSave()!));
+    }
+
     [Fact]
     public void AskingForASaveMakesNoJob()
     {

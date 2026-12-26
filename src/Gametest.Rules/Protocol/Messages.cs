@@ -553,7 +553,7 @@ public sealed record PlaceThing(
 /// current step done, 0 when all four are done; <paramref name="Working"/> whether work counted on the last turn;
 /// <paramref name="Pause"/> a <see cref="JobPause"/> as a byte; <paramref name="Way"/> the way the server counts the
 /// work in, a <c>Gametest.Logic.Work.WorkWay</c> as a byte (0 safe, 1 quiet, 2 fast), 0 from an older sender;
-/// <paramref name="Ore"/> the silo's ore as the cell server counts it, -1 from an older sender (the client then shows
+/// <paramref name="Ore"/> the silo's ore as the cell server counts it, after the lift what is left in it, -1 from an older sender (the client then shows
 /// the full silo); <paramref name="Disturbance"/> the disturbance of the current step that is counting, answered or
 /// went off, a <c>Gametest.Logic.Work.DisturbanceKind</c> as a byte (0 none); <paramref name="DisturbancePhase"/> where
 /// the player stands to it, a <c>Gametest.Logic.Work.DisturbancePhase</c> as a byte (0 ahead, 1 counting, 2 answered,

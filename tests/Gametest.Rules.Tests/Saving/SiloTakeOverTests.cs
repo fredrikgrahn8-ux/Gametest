@@ -1,7 +1,11 @@
 using Gametest.Logic;
+using Gametest.Logic.Ledger;
+using Gametest.Logic.Things;
 using Gametest.Logic.Work;
+using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Saving;
+using Gametest.Rules.Tests.Outposts;
 using Gametest.Services.Saving;
 
 namespace Gametest.Rules.Tests.Saving;
@@ -287,5 +291,82 @@ public class SiloTakeOverTests
         await SaveAsync(module, Saves.Request(1, 3, 1200, [Hand(1)], Border, own));
         Assert.Equal(SiloTake.WorkedHere, worked.TryTakeSiloSave(late));
         Assert.Equal(1, (await LoadThingAsync(module))!.Server);
+    }
+
+    // The server falls after the lift, with none, one or both of its two takes in the ledger: the next books both again, each
+    // counts once, and what the lift left is there still.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task AServerThatFallsBetweenTheLiftAndTheBookingGivesNobodyTwice(int reachedTheLedger)
+    {
+        var module = ModuleWithServerOneAtFenceOne();
+        var world = new OutpostWorld();
+        var a = Build();
+        CellTakeOreTests.Give(a, (1, GearThings.TestTool), (1, GearThings.CuttingTorch));
+        var turn = 0u;
+        while (a.Taken.Count == 0 && turn < 5_000)
+        {
+            turn++;
+            Run(a, turn, turn, WorkWay.Safe, WorkWay.Safe);
+        }
+
+        await SaveAsync(module, Saves.Request(1, 1, turn, [Hand(1)], Border, Saves.SiloFor(a, Border, 1, turn, true)));
+        foreach (var take in a.OreTakes(turn).Take(reachedTheLedger))
+        {
+            Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(take)));
+        }
+
+        ServerOneReplaced(module);
+        var b = Build();
+        b.Tick(turn);
+        Assert.Equal(SiloTake.Taken, b.TryTakeSiloSave((await LoadAsync(module, 1))!.Silo!));
+        world.Tell(b, turn + 1);
+        Assert.Equal((475, 500, 25), (b.OreCarried(1), b.OreCarried(2), b.SiloOre));
+
+        var again = b.OreTakes(turn);
+        Assert.Equal([ThingBookings.TakeOre(1, 475), ThingBookings.TakeOre(2, 500)], again);
+        foreach (var take in again)
+        {
+            b.SettleTake(take.Key, world.Book.Book(OutpostWorld.ToTransfer(take)));
+        }
+
+        b.Tick(turn + 1);
+        world.Tell(b, turn + 1);
+
+        Assert.Equal((475, 500, 25), (b.OreOf(1), b.OreOf(2), b.SiloOre));
+        Assert.Equal((475L, 500L, 25L), (world.Ore(LedgerAccount.Player(1)), world.Ore(LedgerAccount.Player(2)), world.Ore(LedgerAccount.Thing(Silo.ThingId))));
+        Assert.Equal((975, 0), (b.OreTakenBooked, b.OreTakesRefused));
+        world.Holds();
+    }
+
+    // The lift's own save never came: the next server has the silo from before it, and the two lift once more what the
+    // ledger already gave them.
+    [Fact]
+    public void AServerWithTheSiloFromBeforeTheLiftGivesNobodyTwice()
+    {
+        var world = new OutpostWorld();
+        var b = Build();
+        CellTakeOreTests.Give(b, (1, GearThings.TestTool), (1, GearThings.CuttingTorch));
+        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(ThingBookings.TakeOre(1, 475))));
+        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(ThingBookings.TakeOre(2, 500))));
+        for (var turn = 1u; turn < 5_000 && b.Taken.Count == 0; turn++)
+        {
+            Run(b, turn, turn, WorkWay.Safe, WorkWay.Safe);
+        }
+
+        foreach (var take in b.OreTakes(b.Turn))
+        {
+            var outcome = world.Book.Book(OutpostWorld.ToTransfer(take));
+            Assert.Equal(BookOutcome.Duplicate, outcome);
+            b.SettleTake(take.Key, outcome);
+        }
+
+        b.Tick(b.Turn + 1);
+        world.Tell(b, b.Turn);
+
+        Assert.Equal((475, 500, 25), (b.OreOf(1), b.OreOf(2), b.SiloOre));
+        world.Holds();
     }
 }
