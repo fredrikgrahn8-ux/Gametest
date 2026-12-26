@@ -61,7 +61,7 @@ public sealed record MoneyReport(string Page, string Text, string? Missing, stri
             Faults = run.Faults,
             PapersAstray = PapersAstray(rows),
             ThingBookingsOff = rest.OneSided,
-            ThingPlacesOff = rest.BalancesDiffer + rest.OutOfBounds,
+            ThingsOffTheirPlaces = rest.BalancesDiffer + rest.OutOfBounds > 0,
         };
         return (cells, ore, MoneyVerdict.Reasons(cells, ore, counts.ThingsInTwoPlaces + counts.ThingsNowhere, diary.Lines, run.IsAlone, notes, language));
     }

@@ -18,6 +18,6 @@ public sealed record MoneyNotes
     /// <summary>How many bookings of things and papers do not have both their sides.</summary>
     public int ThingBookingsOff { get; init; }
 
-    /// <summary>In how many places the stored figures of things and papers are not what was booked, or are below 0.</summary>
-    public int ThingPlacesOff { get; init; }
+    /// <summary>Whether a stored figure of a thing or a paper is not what was booked, or is below 0. How many is not told: one place can be both.</summary>
+    public bool ThingsOffTheirPlaces { get; init; }
 }

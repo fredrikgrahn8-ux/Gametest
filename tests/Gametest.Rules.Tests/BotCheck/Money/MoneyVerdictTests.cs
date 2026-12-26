@@ -256,7 +256,7 @@ public class MoneyVerdictTests
     }
 
     [Theory]
-    [InlineData(MoneyFault.SentPast, "Mer skickades på bottarnas anslutningar än vad deras uppdrag skickade.", "More was sent on the bots' connections than their trades sent.")]
+    [InlineData(MoneyFault.SentPast, "Från bottarna skickades mer än de själva hade bestämt: kvällen går inte att lita på.", "More was sent from the bots than they had decided themselves: the evening is not to be trusted.")]
     [InlineData(MoneyFault.Stopped, "Bottarnas program slutade inte som det ska: det stannade eller fick stoppas.", "The bots' program did not end as it should: it broke down or had to be stopped.")]
     [InlineData(MoneyFault.NotStill, "Kassaboken stod inte stilla när den lästes, eller gick inte att fråga: något kan fattas här.", "The ledger did not stand still when it was read, or could not be asked: something may be missing here.")]
     [InlineData(MoneyFault.NothingTaken, "En cell skulle tas som prov, men ingen hade någon: provet visar ingenting.", "A cell was to be taken as a trial, but no one had one: the trial shows nothing.")]
@@ -282,11 +282,11 @@ public class MoneyVerdictTests
     public void ThingsThatAreNotBookedAsTheyShouldAreReasons()
     {
         Assert.Equal(
-            ["1 papper för ett uppdrag finns på två ställen eller ingenstans.", "1 bokning av saker går inte ihop.", "Saker ligger inte där bokningarna säger, på 2 ställen."],
-            With(new() { PapersAstray = 1, ThingBookingsOff = 1, ThingPlacesOff = 2 }, "sv"));
+            ["1 papper för ett uppdrag finns på två ställen eller ingenstans.", "1 bokning av saker går inte ihop.", "Saker ligger inte där bokningarna säger."],
+            With(new() { PapersAstray = 1, ThingBookingsOff = 1, ThingsOffTheirPlaces = true }, "sv"));
         Assert.Equal(
-            ["2 papers of orders are in two places or nowhere.", "2 bookings of things do not balance.", "Things are not where the bookings say, in 1 place."],
-            With(new() { PapersAstray = 2, ThingBookingsOff = 2, ThingPlacesOff = 1 }, "en"));
+            ["2 papers of orders are in two places or nowhere.", "2 bookings of things do not balance.", "Things are not where the bookings say."],
+            With(new() { PapersAstray = 2, ThingBookingsOff = 2, ThingsOffTheirPlaces = true }, "en"));
     }
 
     // One alone that finds no second hand is no fault, but then the world it went out in was there.

@@ -138,15 +138,18 @@ public static class MoneyVerdict
             yield return Text($"{bookings} {Say(language, bookings == 1 ? "bokning av saker går inte ihop." : "bokningar av saker går inte ihop.", bookings == 1 ? "booking of things does not balance." : "bookings of things do not balance.")}");
         }
 
-        if (notes.ThingPlacesOff is > 0 and var places)
+        if (notes.ThingsOffTheirPlaces)
         {
-            yield return Text($"{Say(language, "Saker ligger inte där bokningarna säger, på", "Things are not where the bookings say, in")} {places} {Say(language, "ställe", "place")}{(places == 1 ? string.Empty : Say(language, "n", "s"))}.");
+            yield return Say(language, "Saker ligger inte där bokningarna säger.", "Things are not where the bookings say.");
         }
     }
 
     private static string WordsOf(MoneyFault fault, string language) => fault switch
     {
-        MoneyFault.SentPast => Say(language, "Mer skickades på bottarnas anslutningar än vad deras uppdrag skickade.", "More was sent on the bots' connections than their trades sent."),
+        MoneyFault.SentPast => Say(
+            language,
+            "Från bottarna skickades mer än de själva hade bestämt: kvällen går inte att lita på.",
+            "More was sent from the bots than they had decided themselves: the evening is not to be trusted."),
         MoneyFault.Stopped => Say(language, "Bottarnas program slutade inte som det ska: det stannade eller fick stoppas.", "The bots' program did not end as it should: it broke down or had to be stopped."),
         MoneyFault.NotStill => Say(
             language,

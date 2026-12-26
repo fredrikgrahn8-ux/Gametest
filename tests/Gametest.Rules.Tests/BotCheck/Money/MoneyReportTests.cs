@@ -2,6 +2,7 @@ using Gametest.Rules.BotCheck;
 using Gametest.Rules.BotCheck.Money;
 using Gametest.Rules.BotCheck.Trades;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Tests.BotCheck.Trades;
 
 namespace Gametest.Rules.Tests.BotCheck.Money;
 
@@ -140,6 +141,32 @@ public class MoneyReportTests
         Assert.DoesNotContain("En bott skickades ensam", Of(MoneyRows.Evening, Written).Page, StringComparison.Ordinal);
     }
 
+    // One bot alone on the test's server, as its own seat writes the diary and the ledger books: it finds that the lift takes
+    // two, and that is no fault.
+    [Fact]
+    public void AnEveningPlayedAloneIsGreenAndSaysThatOneCannotLift()
+    {
+        var trade = new SiloTrade(Part.Taker, Habits.Week[0], alone: true);
+        var world = new TradeWorld(trade);
+        var began = world.Now;
+        world.RunUntil(() => trade.Ended is not null, TimeSpan.FromMinutes(21));
+        var line = new DiaryLine(
+            1, 1, 1, trade.Name, Part.Taker, Habits.Week[0].Way, began, world.Now, trade.Ended!.Reason, trade.Ended.Leg, trade.Ended.Detail,
+            trade.OreLifted, trade.OreDelivered, trade.OreSold, 0, world.Window(1).Bag!.CellsWh, world.Window(1).Heard, world.Window(1).PutBacks);
+        world.Run(TimeSpan.FromSeconds(3));
+
+        var report = Of(world.Rows, [Diary.Line(line)], Run with { IsAlone = true });
+
+        Assert.Equal("THE SUM HOLDS.\n", report.Verdict);
+        Assert.True(report.IsGreen);
+        Assert.Contains("En bott skickades ensam", report.Page, StringComparison.Ordinal);
+        Assert.Contains("0 av 1 kom hem med betalt", report.Page, StringComparison.Ordinal);
+        Assert.Contains(
+            "Spelare 1 stod vid lyftet, som kräver två, fick ingen hjälp inom 2 minuter och gick hem utan malm.", report.Page, StringComparison.Ordinal);
+        Assert.Contains("Det var väntat: en ensam bott kan inte lyfta.", report.Page, StringComparison.Ordinal);
+        Assert.Contains("<td>Köparens kassa</td><td>20,000</td>", report.Page, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void TheTimeOnThePageIsTheOwnersWhereverItIsMade()
     {
@@ -156,7 +183,7 @@ public class MoneyReportTests
         var rows = MoneyRows.Evening;
         rows = rows with { Balances = [.. rows.Balances.Select(b => b is { Asset: "crate-100011", Balance: 1 } ? b with { Balance = 2 } : b)] };
 
-        Assert.Equal("THE SUM HOLDS, BUT THE EVENING IS NOT RIGHT.\nThings are not where the bookings say, in 1 place.\n", Of(rows, Written).Verdict);
+        Assert.Equal("THE SUM HOLDS, BUT THE EVENING IS NOT RIGHT.\nThings are not where the bookings say.\n", Of(rows, Written).Verdict);
     }
 
     [Fact]
