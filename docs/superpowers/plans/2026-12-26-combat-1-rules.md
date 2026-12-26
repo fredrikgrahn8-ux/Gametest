@@ -25,16 +25,18 @@ and answered "ja". It had been described as: nothing to play, only what comes ou
 |---|---|
 | What thin and solid mean, how near one must stand, the 10 m, whether a silo stops everything | One number for each pair, 0 to 1000 thousandths of a shot that gets there, asked of whoever knows the ground. No figure for it in the file |
 | One who runs is hit harder (× 1.3); every shot misses one who *Rushes* | Left out. Each would be one more factor (`FightShare.Times`) |
-| Harm that varies by chance (up to 35 % on the page) | Left out. **There is no chance anywhere, nor a place for it.** Told in the pull request |
+| Harm that varies by chance (up to 35 % on the page) | **In, since the owner's answer:** Task 6. How much is a figure in the file |
 | × 1.5 from one he has no lock on | Left out: with one lock a person everybody but the marked one would count as unwarned in a group, and nobody has settled that |
 | The two sets, which comes first, the 22 other abilities, the four states, what *Cooling Pulse* does beside the heat, the pistol's reach, a charge on the ground, a drone | Left out. Only three abilities are here, one of each kind, and all six sets have them |
 | What follows a fall, when one is "in a fight", what the opponent is and has | Left out. A fall is an event and nothing more |
 | May another person heat your suit or take a key from you | Left out |
 
+**Answered on 26 December 2026, late in the evening, after Tasks 1 to 3 were written.** The owner answered all seven questions of the combat plan: yes to the first fight as it is planned; cover as in its picture; all are hit alike; **chance as on the tried page**; a fall costs nothing when practising; the opponent at the fallen lift car; both lines in the hand-over's list. In their words: "Slump borde vara en del, critical strike på längre sikt likväl, välbekant koncept för målgruppen som utgör en till enkel dynamik att lägga till." So chance is in, by Task 6, which goes **before** Task 4. Critical hits are for later and are not built here: one would be one more factor beside the throw. The other rows of the table above stand.
+
 ## Global Constraints
 
 - C# files only in `src/Gametest.Logic/Fights/`, `src/Gametest.Rules/Fights/`, `tests/Gametest.Logic.Tests/Fights/` and `tests/Gametest.Rules.Tests/Fights/`; beside them only `cluster/fight.json` and this plan. **`git diff --name-status main...` shows nothing but `A`.** Taking it away is deleting four folders and one file.
-- `Gametest.Logic` reads no file, no clock and no chance. The turn is an argument.
+- `Gametest.Logic` reads no file, no clock and no source of chance. The turn is an argument, and so is the seed that the throws are reckoned from: the same seed, turn, shooter and ability always throw the same, on every server and whatever order people come in. The seed is the server's secret: whoever has it can reckon the throws in advance.
 - **Whole numbers, no `double`, `float`, `Math.Sqrt` or `sin`.** The units, written in every name or comment where they stand: time in turns (ten a second); suit, body and harm in **tenths of a point**; heat in **hundredths of a point**, 0 to 10 000; lock in **hundredths of a percent**, 0 to 10 000; shares in thousandths.
 - **One rounding.** Everything that makes a hit more or less is multiplied exactly, as a fraction, and rounded once at the end: to the nearest tenth of a point, a half upwards. So the order of the factors can never matter.
 - A state is kept as "from turn N" or "until turn N", never as a countdown: turn numbers may skip or repeat (`CellHost.cs:255`).
@@ -81,6 +83,7 @@ and answered "ja". It had been described as: nothing to play, only what comes ou
 | `src/Gametest.Rules/Fights/FightFile.cs`, `cluster/fight.json` | the file, and from its seconds, points and percent to whole units | 1 |
 | `src/Gametest.Logic/Fights/FightShare.cs`, `FightHeat.cs`, `FightSight.cs`, `FightLock.cs`, `FightHarm.cs` | the arithmetic | 2 |
 | `src/Gametest.Logic/Fights/Fighter.cs`, `FightRefusal.cs` | one person in a fight, and what may be pressed now | 3 |
+| `src/Gametest.Logic/Fights/FightChance.cs` | the throw in each hit | 6, before 4 |
 | `src/Gametest.Logic/Fights/FightTurn.cs`, `FightPress.cs`, `FightEvent.cs`, `IFightGround.cs` | one turn of everybody | 4 |
 | `tests/Gametest.Rules.Tests/Fights/FightCrowd.cs`, `FightServer.cs`, `FightLoadFactAttribute.cs`, `FightLoadTests.cs` | the measurement | 5 |
 
@@ -386,7 +389,7 @@ public readonly record struct FightEvent(
     uint Turn, int Who, uint Number, FightEventKind Kind, FightAbility? Ability = null,
     int? At = null, int HarmTenths = 0, uint Until = 0, FightRefusal Why = FightRefusal.None);
 
-public sealed class FightTurn(FightFigures figures)     // keeps its working lists from turn to turn; one for each cell, one thread
+public sealed class FightTurn(FightFigures figures, ulong seed)     // the seed goes to FightChance; keeps its working lists from turn to turn; one for each cell, one thread
 {
     // Adds to events and clears nothing: the list is the caller's.
     public void Run(uint turn, Dictionary<int, Fighter> people, ReadOnlySpan<FightPress> presses, IFightGround ground, List<FightEvent> events);
@@ -400,7 +403,7 @@ public sealed class FightTurn(FightFigures figures)     // keeps its working lis
 1. **Time.** For each who is not down: the turns passed since `Reckoned` (none if the turn is the same or older) cool his heat. His mark goes if the marked one is not among `people` or is down; else his lock goes by `Sight`, the marked one's `Shows(turn)` and the turns passed. `Reckoned` becomes the turn, never an older one.
 2. **Aims.** One who aims and moves, in a turn after `AimsFrom`: *Broke*. Half the heat (`StoppedHeatPerMille`) is added, `ActsFrom` = `AimsFrom` + pause, ready from this turn + half the recovery (`StoppedRecoveryPerMille`). One who aims and whose `GoesAt` is reached: it goes off (step 4).
 3. **Presses,** in the order given; one whose `Who` is not among `people` is passed over without a word. `MayPress` refuses: *Refused*. Else the recovery counts from now, and his own clocks move at once, so that his next press in the same turn is judged by them. A reply: `RepliesFrom` = turn + `BetweenRepliesTurns`, goes off now. An action: `ActsFrom` = turn + pause, goes off now. A heavy: `AimsFrom`, `GoesAt` = turn + aim, `ActsFrom` = turn + aim + pause: *Began*.
-4. **Going off.** Its heat is added. With harm: he shows until turn + `ShowsTurns`; `GetsThere` is asked, and the harm reckoned from his lock, his heat and the other's heat as they stood after step 1. A heavy with nobody marked or 0 there: *Stopped*, and only half the heat, ready from this turn + half the recovery. All else: *Went*, an action also with 0.
+4. **Going off.** Its heat is added. With harm: he shows until turn + `ShowsTurns`; `GetsThere` is asked, and the harm reckoned from it times the throw (`FightChance.Of`, Task 6), his lock, his heat and the other's heat as they stood after step 1. A heavy with nobody marked or 0 there: *Stopped*, and only half the heat, ready from this turn + half the recovery. All else: *Went*, an action also with 0.
 5. **What was done.** Each hit is taken from suit and body, and costs the one who is hit lock if the shooter is the one he has marked. Whoever has no body left and had before: *Fell*, his aim and his mark gone. Then everybody's heat: all that was added in the turn as one sum, held within 0 and `Full` once.
 
 An event gets its number (`++Told`) when it is made. The sum of heat of the turn may lie in an internal field of `Fighter`.
@@ -422,12 +425,55 @@ An event gets its number (`++Told`) when it is made. The sum of heat of the turn
   - `JunkStopsNobody`: presses `(1, (FightAbility)99)`, `(77, ControlledBurst)`, `(2, ControlledBurst)`: a *Refused* with `NoSuchAbility`, nothing, and a *Went*.
   - `OneWhoIsDownDoesNothing`: his aim is gone, his press is refused with `Down`, his heat stands.
   - `TheNumbersRunWithoutAGap`: over 60 turns of a small fight each one's events are 1, 2, 3, … in the order of the list.
+  - `TheThrowIsInTheHarm`: with `HarmVariesPerMille` 350 the harm in *Went* is that of `FightHarm.Of` with 1000 thousandths times `FightChance.Of` for the same seed, turn, shooter and ability; over 50 shots at least two differ; another seed gives another row of harms. All the other tests of the turn have 0 in that figure, but `TheOrderChangesNothing` has 350.
   - `AGroundThatSaysMoreThanAllIsRefused`: 1001 and −1 throw `ArgumentOutOfRangeException`.
   - `FightTurnOrderTests.TheOrderChangesNothing`: eight people in two sides, 200 turns, each pressing by a fixed table (`(turn × 7 + id × 13) % 5` picks burst, heavy, pulse or nothing, `% 11 == 0` walks). Run as it is, with `people` filled backwards, and with the presses of a turn gone through person by person from the other end. Each one's own presses keep their order. After every turn all state is the same, and so are the events sorted by `Who` and `Number`.
 - [ ] **Step 2: Run** `heavy dotnet test tests/Gametest.Logic.Tests --filter Fights`. Expected: does not build.
 - [ ] **Step 3: Implement.** One private method for each of the five steps, so that none grows complex. No LINQ. `Fighter`'s setters are internal and are used here alone.
 - [ ] **Step 4: Run** the same, then the project whole: `heavy dotnet test tests/Gametest.Logic.Tests`. Expected: PASS.
 - [ ] **Step 5: Commit** `A turn of the fight, judged as it stood when the turn began`
+
+### Task 6: Chance in a hit (done before Task 4)
+
+**Files:**
+- Create: `src/Gametest.Logic/Fights/FightChance.cs`
+- Modify (all new in this pull request): `src/Gametest.Logic/Fights/FightFigures.cs`, `FightHarm.cs` (summaries only), `src/Gametest.Rules/Fights/FightFile.cs`, `cluster/fight.json`
+- Test: `tests/Gametest.Logic.Tests/Fights/FightChanceTests.cs`; `FightHarmTests.cs`, `FightFigures`' and `FightFile`'s tests, and the tests' own figures `Ours`
+
+**Interfaces:**
+- Consumes: Tasks 1 and 2
+- Produces:
+
+```csharp
+// FightFigures, required like its neighbours; the file's name for it is harmVariesPercent, at the top level, 35
+public required int HarmVariesPerMille { get; init; }   // how much more or less a hit may do by chance, in thousandths, 0 to 1000
+
+public static class FightChance
+{
+    // Thousandths of an ordinary hit: 1000 - HarmVariesPerMille to 1000 + HarmVariesPerMille, both ends too, each as likely as the next.
+    public static int Of(ulong seed, uint turn, int shooter, FightAbility ability, FightFigures figures);
+}
+```
+
+The throw is reckoned with a mixing function of whole numbers written out here (SplitMix64's finisher over the seed and, one after another, turn, shooter and ability), never `Random` or `HashCode`, which may differ from one run or version to the next. From 64 bits to the span by the high half of a product (`Math.BigMul`), not by `%`.
+
+`Ours` gets 0, so no figure of an earlier test moves.
+
+- [ ] **Step 1: Write the failing tests:**
+  - `TheSameThrowIsTheSame`: equal arguments give the same. Three rows with fixed arguments and their fixed answers (written from the first green run, reckoned a second time outside the code), so that a changed mixing is seen.
+  - `EachArgumentCounts`: over 200 turns, changing the seed, the shooter or the ability alone changes at least 150 throws; so does going one turn on.
+  - `ItKeepsWithinItsSpanAndReachesBothEnds`: with 5 in the figure, 10 000 turns give all of 995 to 1005 and nothing else, each at least 700 times.
+  - `ItIsFairInTheLong`: with 350, 100 000 throws have a mean of 1000 give or take 3, and neighbouring turns do not follow each other: the throw above 1000 is followed by one above 1000 in 49 to 51 of 100.
+  - `NothingVariesWithNoSpan`: 0 gives 1000 always.
+  - `ItAllocatesNothing`, as `AskingAllocatesNothing` of Task 3.
+  - `FightHarmTests`: a throw of 1350 and one of 650 as the share that gets there, times 600: rounded once. And the review's case of four factors at once: `Of(Fire, 9_000, 7_000, 6_000, FightShare.Whole.Times(600), F)` is 540.
+  - The figure's limits, and the file's row: left out, spelt wrong, 101 percent.
+- [ ] **Step 2: Run** `heavy dotnet test tests/Gametest.Logic.Tests --filter Fights`. Expected: does not build.
+- [ ] **Step 3: Implement.** The summary of `FightHarm` says no longer that there is no chance: the throw is multiplied into `gets` by the caller; and it says that a share with too many factors throws `OverflowException`.
+- [ ] **Step 4: Run** `heavy dotnet test --filter Fights` in both test projects. Expected: PASS.
+- [ ] **Step 5: Commit** `A hit does up to a third more or less, by a throw every server reckons the same`
+
+---
 
 ### Task 5: How much fighting the server bears, and the pull request
 
@@ -498,7 +544,7 @@ Expected: six blocks, some three minutes (a guess). Over eight minutes: 300 turn
 - [ ] **Step 7: The pull request** into `main`, *Combat 1: the rules as plain logic, and what they cost the server*. The body, in English and short:
   - `Nothing to play: only rules that nothing in the game calls yet, and a measurement.` (this line first and exactly so begun: the check "owner plays" reads it)
   - the owner's yes with its question and time, and that it is no yes to the combat plan;
-  - what is left out because it hangs on an answer (the table above), and that **no harm varies by chance**, which the page did;
+  - what is left out because it hangs on an answer (the table above), and that **a hit does up to 35 % more or less by chance**, as on the page and by the owner's answer, thrown the same on every server; no critical hits yet;
   - the measurement's blocks as printed, the date and the machine, and its last two lines;
   - how it is taken away; the survivors; `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 
