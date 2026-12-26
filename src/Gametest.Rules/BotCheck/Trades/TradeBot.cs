@@ -25,6 +25,7 @@ public sealed class TradeBot(BotWindow window, ITrade trade)
     private const double HeadwayCm = 50;
 
     private DateTimeOffset? began;
+    private bool isGone;
     private Welcome? welcome;
     private uint turn;
     private double x;
@@ -49,11 +50,16 @@ public sealed class TradeBot(BotWindow window, ITrade trade)
 
     private bool There => goal is { } g && (x, z) == (g.XCm, g.ZCm);
 
-    /// <summary>One step at <paramref name="now"/>, some ten a second: the messages to send, the state last; none before the welcome.</summary>
+    /// <summary>One step at <paramref name="now"/>, some ten a second: the messages to send, the state last; none before the welcome, nor once refused or lost.</summary>
     /// <param name="now">The time, never less than before.</param>
     public IReadOnlyList<IMessage> Step(DateTimeOffset now)
     {
         began ??= now;
+        if (isGone)
+        {
+            return [];
+        }
+
         if (window.Welcome is not { } let)
         {
             if (now - began >= TimeSpan.FromSeconds(LetInWithinSeconds))
@@ -83,8 +89,19 @@ public sealed class TradeBot(BotWindow window, ITrade trade)
         return [.. deed.Presses, PlayerState.Of(turn, Place, deed.Lamp, works, (byte)deed.Way, presses, deed.Pace == Pace.Stroll)];
     }
 
-    /// <summary>The connection is lost: the trade ends where it is.</summary>
-    public void Lose() => trade.Finish(EndReason.Lost, "the connection was lost");
+    /// <summary>The connection is lost: the trade ends where it is, for good. A new welcome does not begin it again.</summary>
+    /// <param name="why">What there is to say of it.</param>
+    public void Lose(string why = "the connection was lost") => Leave(EndReason.Lost, why);
+
+    /// <summary>The connection was refused: the trade ends before it began, for good.</summary>
+    /// <param name="why">What there is to say of it.</param>
+    public void Refuse(string why) => Leave(EndReason.NotLetIn, why);
+
+    private void Leave(EndReason reason, string why)
+    {
+        isGone = true;
+        trade.Finish(reason, why);
+    }
 
     private uint TurnAt(Welcome let, DateTimeOffset now) =>
         let.Turn + (uint)(Math.Max(0, (long)(now - window.WelcomedAt).TotalMilliseconds) * Protocol.Protocol.ClientTurnsPerSecond / 1000);

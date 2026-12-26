@@ -48,7 +48,9 @@ Turned down:
 - *Several worlds side by side.* They do not add up to one week, and 12 threads and 15 GB do not carry them.
 
 Reckoned from the figures in the code (the walk 45 + 827 + 787 + 46 metres, 500 and 800 cm/s, the load, the silo's steps
-with two hands). **Not measured;** tasks 3 and 6 measure it and correct this table.
+with two hands). Evening 1 was played on 26 December 2026 by two bots through the real servers: **582 s measured, 605
+reckoned**, from the welcome to the last pay, 592 with the servers' start and stop. The others are measured in task 6,
+which corrects this table.
 
 | Evening | The silo's way | Out | Home | Seconds | Ore |
 |---|---|---|---|---|---|
@@ -296,7 +298,8 @@ public void EveryHabitComesHome(int evening)
 ### Task 3: The bot program and one evening through the real server
 
 **Files:**
-- Create: `src/Gametest.Rules/BotCheck/Trades/Diary.cs`, `tools/economy-bots.sh`, `tools/economy-bots.test.sh`
+- Create: `src/Gametest.Rules/BotCheck/Trades/Diary.cs`, `TradeSeat.cs` (one bot's seat between connection, trade and diary),
+  `TradeWire.cs` (the seven messages, and no other), `tools/economy-bots.sh`, `tools/economy-bots.test.sh`
 - Modify: `src/Gametest.Rules/BotCheck/BotOptions.cs`, `src/Gametest.Bot/Program.cs`, `tools/publish-cluster.sh`
 - Test: `tests/Gametest.Rules.Tests/BotCheck/Trades/DiaryTests.cs`, `tests/Gametest.Rules.Tests/BotCheck/BotOptionsTests.cs`
 

@@ -348,6 +348,21 @@ public class TradeBotTests
         Assert.Null(trade.Feet);
     }
 
+    // A new try is a new evening, and no evening is tried again in silence.
+    [Fact]
+    public void OnceLostItSendsNothingMoreAlsoWhenItIsWelcomedAgain()
+    {
+        var trade = new Stub(Going(AtSilo, Pace.Run));
+        var bot = Welcomed(trade, out var window);
+        Assert.NotEmpty(bot.Step(T));
+
+        bot.Lose();
+        window.Take(new Welcome(2, 200, AtBoard, "abc"), T + TimeSpan.FromSeconds(6));
+
+        Assert.Empty(bot.Step(T + TimeSpan.FromSeconds(7)));
+        Assert.Equal(EndReason.Lost, trade.Ended!.Reason);
+    }
+
     [Fact]
     public void ToAGoalInsideTheSiloThereIsNoWayAndItIsStuckAfterElevenSeconds()
     {

@@ -36,4 +36,14 @@ public static class Habits
 
     /// <summary>The quiet way: too slow for a week in an hour, so it is played only when somebody asks for it.</summary>
     public static Habit Quiet { get; } = new(WorkWay.Quiet, Pace.Walk, Pace.Walk);
+
+    /// <summary>The habit of an evening.</summary>
+    /// <param name="day">The evening, from 1; after the seventh the week begins again.</param>
+    /// <param name="name">The way asked for, safe, fast or quiet: the week's first evening of that way, or <see cref="Quiet"/>. Null for the day's own.</param>
+    public static Habit Of(int day, string? name) => name switch
+    {
+        null => Week[(day - 1) % Week.Count],
+        "quiet" => Quiet,
+        _ => Week.First(h => h.Way == (name == "fast" ? WorkWay.Fast : WorkWay.Safe)),
+    };
 }
