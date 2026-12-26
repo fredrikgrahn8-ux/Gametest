@@ -3,7 +3,7 @@ Feature: A cassette and its charge
   Scenario: The boxes are labelled with what they are
     Given the preset cells-valley
     When I look at the boxes
-    Then two are labelled "cassette, 11.3 kg" and one "cell pack, 3.8 kg"
+    Then two are labelled "cassette, 11.0 kg" and one "cell pack, 1.0 kg"
 
   Scenario: I hold a cassette and read its charge
     Given the preset cells-valley
