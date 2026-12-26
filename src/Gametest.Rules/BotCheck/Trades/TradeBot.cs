@@ -25,7 +25,6 @@ public sealed class TradeBot(BotWindow window, ITrade trade)
     private const double HeadwayCm = 50;
 
     private DateTimeOffset? began;
-    private bool isGone;
     private Welcome? welcome;
     private uint turn;
     private double x;
@@ -50,12 +49,15 @@ public sealed class TradeBot(BotWindow window, ITrade trade)
 
     private bool There => goal is { } g && (x, z) == (g.XCm, g.ZCm);
 
+    /// <summary>Whether it was refused, was never let in, or has lost its connection: it sends nothing more, whatever comes.</summary>
+    public bool IsGone { get; private set; }
+
     /// <summary>One step at <paramref name="now"/>, some ten a second: the messages to send, the state last; none before the welcome, nor once refused or lost.</summary>
     /// <param name="now">The time, never less than before.</param>
     public IReadOnlyList<IMessage> Step(DateTimeOffset now)
     {
         began ??= now;
-        if (isGone)
+        if (IsGone)
         {
             return [];
         }
@@ -64,7 +66,7 @@ public sealed class TradeBot(BotWindow window, ITrade trade)
         {
             if (now - began >= TimeSpan.FromSeconds(LetInWithinSeconds))
             {
-                trade.Finish(EndReason.NotLetIn, $"no welcome in {LetInWithinSeconds} s");
+                Refuse($"no welcome in {LetInWithinSeconds} s");
             }
 
             return [];
@@ -93,13 +95,13 @@ public sealed class TradeBot(BotWindow window, ITrade trade)
     /// <param name="why">What there is to say of it.</param>
     public void Lose(string why = "the connection was lost") => Leave(EndReason.Lost, why);
 
-    /// <summary>The connection was refused: the trade ends before it began, for good.</summary>
+    /// <summary>The connection was refused, or no welcome came: the trade ends before it began, for good.</summary>
     /// <param name="why">What there is to say of it.</param>
     public void Refuse(string why) => Leave(EndReason.NotLetIn, why);
 
     private void Leave(EndReason reason, string why)
     {
-        isGone = true;
+        IsGone = true;
         trade.Finish(reason, why);
     }
 

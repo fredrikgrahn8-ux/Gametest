@@ -7,11 +7,20 @@
 #   --out     where the diary and the servers' log go (<cluster-dir>/economy without it)
 # It starts the cluster with Docker Compose in a project of its own, with the untouched preset expedition and no trial
 # changes in the ledger, lets the bots play until each has an ending, waits until the ledger has stood still for 3 s (at
-# most 30 s), and prints the bots' diary. It takes its cluster down in every case, and no other: it refuses to start while
-# another cluster of the game runs. An evening takes about 10 minutes. Needs dotnet 10 on the host.
+# most 30 s), and prints the bots' diary. An evening takes about 10 minutes. Needs dotnet 10 on the host.
+#
+# It takes its cluster down in every case but its own violent death (SIGKILL), and no other cluster. It does not start while
+# another of the game runs or is on its way up or down (a gateway, a NATS or a PostgreSQL of Compose), while one of the ports
+# they share is taken (4222, 55432, 7777), or while another run of this script goes on: that one holds a lock in
+# $XDG_RUNTIME_DIR, or in /tmp when the variable is empty, where only runs without the variable see each other's. The owner's own
+# start takes no such lock: for the few seconds between the look here and the start of NATS the two can still meet.
+#
 # Exit code: 0 when the bots wrote every ending, however they ended (nothing judges the evening yet); 1 when the bot program
-# did not; 2 when nothing was played: bad arguments, another cluster, or servers that did not start.
-# The gateway is the published cluster's, unless ECONOMY_GATEWAY says otherwise. tools/economy-bots.test.sh tests it.
+# did not; 2 when nothing was played: bad arguments, another cluster, or servers that did not start; 3 when every ending was
+# written, but more went out on the bots' connections than their trades sent.
+# The gateway is the published cluster's, unless ECONOMY_GATEWAY says otherwise. ECONOMY_LIMIT is the seconds a bot program that
+# hangs is given (1600), and ECONOMY_GRACE those between asking a program to stop and killing it (15).
+# tools/economy-bots.test.sh tests it.
 set -euo pipefail
 
 usage() {
@@ -50,15 +59,26 @@ for need in compose.yml presets/expedition.json bot/Gametest.Bot.dll; do
         exit 2
     fi
 done
-# Any running cluster of the game has a gateway (the ports are the host's, so two never fit), whoever started it.
-if ! running="$(timeout 10 docker ps --filter label=com.docker.compose.service=gateway --format '{{.Label "com.docker.compose.project"}}')"; then
-    echo "economy bots: Docker does not say what runs on this machine, so nothing is started" >&2
+
+refuse() { # why nothing is started
+    echo "economy bots: $1" >&2
     exit 2
-fi
-if [[ -n "$running" ]]; then
-    echo "economy bots: busy: a cluster is already running on this machine (project $(sort -u <<<"$running" | paste -sd' ' -)); wait until it has stopped" >&2
-    exit 2
-fi
+}
+# One run at a time, from here to the end. The lock goes along to what is started below, so it is held until that is gone too.
+lock="${XDG_RUNTIME_DIR:-/tmp}/gametest-economy-$(id -u).lock"
+[[ -n "${XDG_RUNTIME_DIR:-}" ]] || echo "economy bots: XDG_RUNTIME_DIR is empty, so the lock is $lock"
+{ exec 9>>"$lock"; } 2>/dev/null || refuse "the lock $lock cannot be opened, so nothing is started"
+flock -n 9 || refuse "busy: another run of this script goes on ($lock)"
+
+# The gateway is the last service to start: NATS and PostgreSQL tell of a cluster that is on its way up, or whose gateway died.
+running="$(timeout 10 docker ps --format '{{.Label "com.docker.compose.service"}} {{.Label "com.docker.compose.project"}}')" \
+    || refuse "Docker does not say what runs on this machine, so nothing is started"
+running="$(awk '$1 == "nats" || $1 == "postgres" || $1 == "gateway" { print $2 }' <<<"$running" | sort -u | paste -sd' ' -)"
+[[ -z "$running" ]] || refuse "busy: a cluster is already running on this machine (project $running); wait until it has stopped"
+# The ports are the host's: with one of them taken, the services here would join somebody else's world.
+taken="$(ss -Hltun)" || refuse "ss does not say which ports are taken, so nothing is started"
+taken="$(awk '$5 ~ /:(4222|55432|7777)$/ { sub(/.*:/, "", $5); print $5 }' <<<"$taken" | sort -un | paste -sd' ' -)"
+[[ -z "$taken" ]] || refuse "busy: something on this machine has port $taken, which the cluster needs"
 
 dir="$(cd "$dir" && pwd)"
 out="${out:-$dir/economy}"
@@ -68,19 +88,51 @@ diary="$out/diary.jsonl"
 
 cd "$dir"
 export COMPOSE_FILE=compose.yml COMPOSE_PROJECT_NAME="gametest-economy-$$" PRESET=expedition
-unset LEDGER_TRIAL
+unset LEDGER_TRIAL SHADOWS
 began=$SECONDS
+# What an evening before left is kept beside the new, under the time it was last written.
+for name in diary.jsonl cluster.log; do
+    [[ -e "$out/$name" ]] || continue
+    kept="${name%.*}-$(date -u -r "$out/$name" +%Y-%m-%dT%H-%M-%SZ)"
+    while [[ -e "$out/$kept.${name##*.}" ]]; do kept+="-again"; done
+    mv "$out/$name" "$out/$kept.${name##*.}"
+    echo "economy bots: the earlier $name is kept as $out/$kept.${name##*.}"
+done
 : >"$diary"
-bot=""
-# Whatever happens, a bot run still going is stopped and this script's own cluster is taken down, with its volumes.
+
+# What takes long runs beside the script, which waits for it, so that a stop signal is heard at once. SIGTERM ends it and not
+# SIGINT, which a program started so has been told to ignore; one that does not end is killed. timeout gives it a process group
+# of its own, so that Ctrl+C at the terminal comes to the script alone.
+job=""
+grace="${ECONOMY_GRACE:-15}"
+run_within() { # seconds, then the command
+    local status=0
+    timeout --kill-after="$grace" "$@" &
+    job=$!
+    wait "$job" || status=$?
+    job=""
+    return "$status"
+}
+# Whatever happens, what still goes on is stopped and this script's own cluster is taken down, with its volumes. A second stop
+# signal does not break it off.
 finish() {
-    if [[ -n "$bot" ]] && kill -0 "$bot" 2>/dev/null; then
-        kill "$bot" 2>/dev/null || true
+    trap '' HUP INT TERM
+    if [[ -n "$job" ]]; then
+        kill "$job" 2>/dev/null || true
+        wait "$job" 2>/dev/null || true
     fi
-    docker compose logs --no-color >"$out/cluster.log" 2>/dev/null || true
-    docker compose down -v >/dev/null 2>&1 || true
+    timeout --kill-after=5 20 docker compose logs --no-color >"$out/cluster.log" 2>/dev/null || true
+    local attempt
+    for attempt in 1 2; do
+        if timeout --kill-after=5 120 docker compose down -v >/dev/null 2>&1; then
+            return
+        fi
+        echo "economy bots: the cluster could not be taken down (attempt $attempt)" >&2
+    done
+    echo "economy bots: it may still run: docker compose -p $COMPOSE_PROJECT_NAME down -v" >&2
 }
 trap finish EXIT
+trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
@@ -99,7 +151,7 @@ ready() {
     grep -q "listening on udp" <<<"$log"
 }
 started=0
-if docker compose up -d --quiet-pull; then
+if run_within 600 docker compose up -d --quiet-pull; then
     for (( second = 0; second < 90; second++ )); do
         if ready; then
             started=1
@@ -110,22 +162,32 @@ if docker compose up -d --quiet-pull; then
 fi
 if [[ "$started" != 1 ]]; then
     echo "economy bots: the servers did not start"
-    docker compose logs --no-color --tail 20 || true
+    timeout 10 docker compose logs --no-color --tail 20 || true
     exit 2
 fi
 echo "economy bots: the servers are up after $((SECONDS - began)) s; $count at the outpost"
 
-# The bots end by themselves; the ceiling is the bot program's own (--seconds), and the limit here only ends one that hangs.
+# The bots end by themselves, and the bot program has a ceiling of its own (--seconds): the limit here is for one that hangs.
+limit="${ECONOMY_LIMIT:-1600}"
 status=0
-timeout --signal=INT 1600 dotnet bot/Gametest.Bot.dll --address "${ECONOMY_GATEWAY:-127.0.0.1}" --trade silo --count "$count" \
-    --day 1 --diary "$diary" &
-bot=$!
-wait "$bot" || status=$?
-bot=""
-if [[ "$status" != 0 ]]; then
-    echo "economy bots: the bot program ended with $status before every ending was written"
-    status=1
-fi
+run_within "$limit" dotnet bot/Gametest.Bot.dll --address "${ECONOMY_GATEWAY:-127.0.0.1}" --trade silo --count "$count" \
+    --day 1 --diary "$diary" || status=$?
+case "$status" in
+    0) ;;
+    3) echo "economy bots: every ending was written, but the bot program found that more was sent than the trades sent; its words are above" ;;
+    124)
+        echo "economy bots: the bot program had not ended after $limit s, and was stopped"
+        status=1
+        ;;
+    137)
+        echo "economy bots: the bot program was killed; its limit is $limit s, and $grace s more to stop by itself"
+        status=1
+        ;;
+    *)
+        echo "economy bots: the bot program ended with $status before every ending was written; its words are above"
+        status=1
+        ;;
+esac
 
 # What the bots pressed last may still be on its way: the ledger is read once a second until it has been alike for 3 s.
 ledger_stands_still() {

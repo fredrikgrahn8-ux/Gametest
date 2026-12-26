@@ -273,7 +273,8 @@ static string Short(string commit) => commit.Length == 0 ? "local" : commit[..Ma
 
 // The bots with a trade: each a Connection of its own and a seat, which has all there is to decide. They stay until every one
 // has its ending, as one may deliver to the other's order. Exit code 0 when every ending is written, however they ended; 1 when
-// it was stopped before that (the diary then has their first lines, without an end), or when more went out than the seats sent.
+// it was stopped before that (the diary then has their first lines, without an end); 3 when every ending is written, but more
+// went out than the seats sent.
 static async Task<int> PlayATradeAsync(BotOptions options, IPAddress address, CancellationToken stop)
 {
     Console.WriteLine($"bots: {options.Count} with the trade {options.Trade}, evening {options.Day}, against {address}");
@@ -286,7 +287,7 @@ static async Task<int> PlayATradeAsync(BotOptions options, IPAddress address, Ca
         {
             var connection = new Connection(address, []);
             var wire = new TradeWire(connection.Send, connection.SendReliable);
-            var seat = new TradeSeat(bot, options, wire, Write);
+            var seat = new TradeSeat(bot, options, wire, Write, Console.WriteLine);
             seats.Add((seat, wire, connection));
             connection.Received += message => seat.Take(message, started + clock.Elapsed);
             connection.Refused += seat.Refuse;
@@ -326,7 +327,7 @@ static async Task<int> PlayATradeAsync(BotOptions options, IPAddress address, Ca
         if (connection.BytesSent != wire.BytesSent)
         {
             await Console.Error.WriteLineAsync($"bots: {connection.BytesSent} bytes went out, but the trade sent {wire.BytesSent}: something was sent past it");
-            return 1;
+            return 3;
         }
     }
 

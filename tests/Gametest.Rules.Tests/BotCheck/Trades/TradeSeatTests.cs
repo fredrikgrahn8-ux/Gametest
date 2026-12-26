@@ -61,6 +61,26 @@ public class TradeSeatTests
         Assert.True(seat.Seat.IsOver);
     }
 
+    // It waits for the other then, so its line stays as it is, and the loss is said beside it.
+    [Fact]
+    public void OneThatLosesItsConnectionAfterItsEndingKeepsTheEndingAndSaysSo()
+    {
+        var seat = new Seated();
+        seat.LetIn(at: 0);
+        seat.Seat.Take(new OutpostNow(60, 20_000, 0, new OrderNow(0, 0, 0), SiloOre: 0), T);
+        seat.Step(1);
+        seat.Step(2);
+        Assert.True(seat.Seat.IsOver);
+        Assert.Empty(seat.Said);
+        var sent = seat.Sent.Count;
+
+        seat.Seat.Lose("Timeout");
+        seat.Step(3);
+
+        Assert.Equal(["bots: bot 1 lost its connection after its ending, SiloIsEmpty: Timeout"], seat.Said);
+        Assert.Equal((2, sent), (seat.Written.Count, seat.Sent.Count));
+    }
+
     [Fact]
     public void OneTheGatewayRefusesIsInTheDiaryWithItsWords()
     {
@@ -84,6 +104,9 @@ public class TradeSeatTests
 
         seat.Step(30);
 
+        seat.LetIn(at: 31);
+        seat.Step(31);
+        Assert.Empty(seat.Sent);
         Assert.Equal([null, EndReason.NotLetIn], seat.Written.Select(l => l.End));
         Assert.All(seat.Written, l => Assert.Equal((0, T + TimeSpan.FromSeconds(30)), (l.Player, l.Began)));
     }
@@ -99,7 +122,7 @@ public class TradeSeatTests
         seat.Seat.Stop(T + TimeSpan.FromSeconds(6), "once more");
 
         Assert.Equal([null, EndReason.OutOfTime], seat.Written.Select(l => l.End));
-        Assert.Equal("the program was given 5 s", seat.Written[1].Detail);
+        Assert.Equal("the program was given 5 s; 0 of 4 steps were done, and no press was answered", seat.Written[1].Detail);
     }
 
     [Fact]
@@ -152,13 +175,15 @@ public class TradeSeatTests
     private sealed class Seated
     {
         public Seated(BotOptions? options = null, int bot = 1) => Seat = new TradeSeat(
-            bot, options ?? new BotOptions(null, 2, 1500, null, Trade: "silo"), new TradeWire(Sent.Add, Sent.Add), Written.Add);
+            bot, options ?? new BotOptions(null, 2, 1500, null, Trade: "silo"), new TradeWire(Sent.Add, Sent.Add), Written.Add, Said.Add);
 
         public TradeSeat Seat { get; }
 
         public List<IMessage> Sent { get; } = [];
 
         public List<DiaryLine> Written { get; } = [];
+
+        public List<string> Said { get; } = [];
 
         public void LetIn(double at, int player = 7) =>
             Seat.Take(new Welcome(player, 100, OutpostWorld.At(OutpostPlace.Board), "abc"), T + TimeSpan.FromSeconds(at));

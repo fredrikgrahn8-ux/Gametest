@@ -337,7 +337,8 @@ public class TradeBotTests
     public void OneNotLetInForThirtySecondsEndsAndSaysSo()
     {
         var trade = new Stub(Going(AtBoard, Pace.Walk));
-        var bot = new TradeBot(new BotWindow(), trade);
+        var window = new BotWindow();
+        var bot = new TradeBot(window, trade);
         bot.Step(T);
         bot.Step(T + TimeSpan.FromSeconds(29.9));
         Assert.Null(trade.Ended);
@@ -346,6 +347,11 @@ public class TradeBotTests
 
         Assert.Equal(new Ending(EndReason.NotLetIn, Leg.Town, "no welcome in 30 s"), trade.Ended);
         Assert.Null(trade.Feet);
+
+        // A welcome that comes too late does not stand it in the world.
+        window.Take(new Welcome(1, 100, AtBoard, "abc"), T + TimeSpan.FromSeconds(31));
+        Assert.Empty(bot.Step(T + TimeSpan.FromSeconds(31)));
+        Assert.True(bot.IsGone);
     }
 
     // A new try is a new evening, and no evening is tried again in silence.

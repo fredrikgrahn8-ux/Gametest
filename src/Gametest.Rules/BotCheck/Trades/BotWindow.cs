@@ -46,6 +46,9 @@ public sealed class BotWindow
     /// <summary>The newest answer to a press of its own, for a thing or at the outpost; null before the first.</summary>
     public Answer? Answer { get; private set; }
 
+    /// <summary>When a thing last came to it, went from it or was moved by it; null before the first.</summary>
+    internal DateTimeOffset? ThingsMovedAt { get; private set; }
+
     /// <summary>How many times the server refused a step and put it back; an honest walker is never put back.</summary>
     public int PutBacks { get; private set; }
 
@@ -109,11 +112,13 @@ public sealed class BotWindow
     // It comes for many reasons, such as a pack that is drawn from: only a thing that came, went or moved is an answer.
     private void TakeAnswer(BackpackNow bag, DateTimeOffset at)
     {
+        var isMoved = Bag is not { } had || !IsAlike(bag, had);
+        ThingsMovedAt = isMoved ? at : ThingsMovedAt;
         if (bag.Refusal != (byte)ThingRefusal.None)
         {
             (Answer, refusesAThing) = (new(((ThingRefusal)bag.Refusal).ToString(), true, at), true);
         }
-        else if (refusesAThing && !IsAlike(bag, Bag!))
+        else if (refusesAThing && isMoved)
         {
             (Answer, refusesAThing) = (new(nameof(BackpackNow), false, at), false);
         }

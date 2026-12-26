@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests tools/economy-bots.sh against a stub docker, a stub bot (a stub dotnet) and a stub sleep: no cluster is started.
+# Tests tools/economy-bots.sh against a stub docker, a stub bot (a stub dotnet), a stub ss and a stub sleep: no cluster is started.
 # tools/economy-bots.test.sh
 set -uo pipefail
 
@@ -22,21 +22,24 @@ check() { # name, status of the condition (0 = ok)
 }
 
 # Stub docker: notes each call with the environment Compose gets, and answers as a cluster that is up does. In $work,
-# "running" holds the projects that run already, "deaf" makes the gateway never listen, "restless" the ledger never still,
-# "no-docker" ps fail.
+# "running" holds the services and projects that run already, "ports" what ss says, "deaf" makes the gateway never listen,
+# "restless" the ledger never still, "no-docker" ps fail, "slow" the last reading of the log take a while, "stuck" the first
+# taking down fail.
 mkdir -p "$work/bin" "$work/cluster/bot" "$work/cluster/presets"
 touch "$work/cluster/compose.yml" "$work/cluster/presets/expedition.json" "$work/cluster/bot/Gametest.Bot.dll"
 cat >"$work/bin/docker" <<STUB
 #!/usr/bin/env bash
 if [[ "\$1" == ps ]]; then
     [[ ! -e "$work/no-docker" ]] || exit 1
-    cat "$work/running" 2>/dev/null
+    if [[ "\$*" == *service=gateway* ]]; then grep "^gateway " "$work/running" 2>/dev/null; else cat "$work/running" 2>/dev/null; fi
     exit 0
 fi
-echo "\$* | \${COMPOSE_PROJECT_NAME:-none} preset=\${PRESET:-none} trial=\${LEDGER_TRIAL-unset} file=\${COMPOSE_FILE:-none}" >>"$work/docker.log"
+echo "\$* | \${COMPOSE_PROJECT_NAME:-none} preset=\${PRESET:-none} trial=\${LEDGER_TRIAL-unset} shadows=\${SHADOWS-unset} file=\${COMPOSE_FILE:-none}" >>"$work/docker.log"
 case "\$*" in
     "compose logs --no-color servicehost") echo "cell server 1 registered"; echo "cell server 2 registered" ;;
     "compose logs --no-color gateway") [[ -e "$work/deaf" ]] || echo "gateway local, listening on udp 7777" ;;
+    "compose logs --no-color") [[ ! -e "$work/slow" ]] || $real_sleep 1 ;;
+    "compose down -v") if [[ -e "$work/stuck" ]]; then rm "$work/stuck"; exit 1; fi ;;
     *psql*) if [[ -e "$work/restless" ]]; then wc -l <"$work/docker.log"; else echo 41; fi ;;
 esac
 exit 0
@@ -50,21 +53,25 @@ while [[ \$# -gt 0 ]]; do
 done
 echo '{"day":1,"bot":1,"end":null}' >>"\$diary"
 [[ ! -e "$work/dies" ]] || exit 134
-if [[ -e "$work/plays-on" ]]; then
+[[ ! -e "$work/hangs" ]] || trap '' INT TERM
+if [[ -e "$work/plays-on" || -e "$work/hangs" ]]; then
     echo \$\$ >"$work/bot.pid"
     exec $real_sleep 30
 fi
 echo '{"day":1,"bot":1,"end":"Paid"}' >>"\$diary"
+[[ ! -e "$work/sends-past" ]] || { echo "bots: something was sent past it" >&2; exit 3; }
 STUB
+printf '#!/usr/bin/env bash\ncat "%s/ports" 2>/dev/null\nexit 0\n' "$work" >"$work/bin/ss"
 printf '#!/usr/bin/env bash\necho "$*" >>"%s/sleeps"\n' "$work" >"$work/bin/sleep"
-chmod +x "$work/bin/docker" "$work/bin/dotnet" "$work/bin/sleep"
-export PATH="$work/bin:$PATH"
+chmod +x "$work/bin/docker" "$work/bin/dotnet" "$work/bin/sleep" "$work/bin/ss"
+mkdir "$work/run"
+export PATH="$work/bin:$PATH" XDG_RUNTIME_DIR="$work/run" ECONOMY_GRACE=1
 
 run() { # the script's arguments; its output in $said, its exit code in $status
     rm -f "$work/docker.log" "$work/bot.args" "$work/sleeps"
     rm -rf "$work/cluster/economy"
     touch "$work/docker.log"
-    said="$(LEDGER_TRIAL=1 PRESET=bots-crates timeout 60 "$script" "$@" 2>&1)"
+    said="$(LEDGER_TRIAL=1 SHADOWS=direct PRESET=bots-crates timeout 60 "$script" "$@" 2>&1)"
     status=$?
 }
 downs() { grep -c "^compose down -v " "$work/docker.log"; }
@@ -84,9 +91,9 @@ check "a week is refused until there is a daily order" "$([[ $status == 2 && "$s
 run "$work/cluster"
 check "an evening whose bots wrote their endings exits 0" "$status"
 check "the diary is printed" "$([[ "$said" == *'"end":"Paid"'* ]]; echo $?)"
-grep -q "^compose up -d .*| gametest-economy-[0-9]* preset=expedition trial=unset file=compose.yml$" "$work/docker.log"
+grep -q "^compose up -d .*| gametest-economy-[0-9]* preset=expedition trial=unset shadows=unset file=compose.yml$" "$work/docker.log"
 check "the cluster is one of its own, of the untouched preset and without trial changes" $?
-[[ -z "$(grep -v "| gametest-economy-[0-9]* preset=expedition trial=unset" "$work/docker.log")" ]]
+[[ -z "$(grep -v "| gametest-economy-[0-9]* preset=expedition trial=unset shadows=unset" "$work/docker.log")" ]]
 check "and so is every call to it" $?
 [[ "$(cat "$work/bot.args")" == "bot/Gametest.Bot.dll --address 127.0.0.1 --trade silo --count 2 --day 1 --diary $work/cluster/economy/diary.jsonl" ]]
 check "two bots go through the gateway" $?
@@ -97,6 +104,10 @@ run "$work/cluster" --out "$work/elsewhere/economy" --alone
 check "--alone sends one bot, and --out says where the diary goes" "$([[ $status == 0 && "$(cat "$work/bot.args")" == *"--count 1 --day 1 --diary $work/elsewhere/economy/diary.jsonl" ]]; echo $?)"
 run "$work/cluster" --out "$work/elsewhere/economy"
 check "the diary of an evening before is not in it" "$([[ "$(wc -l <"$work/elsewhere/economy/diary.jsonl")" == 2 ]]; echo $?)"
+run "$work/cluster" --out "$work/elsewhere/economy"
+kept=("$work/elsewhere/economy"/diary-20??-??-??T??-??-??Z*.jsonl)
+check "but is kept beside it, each under its time, and that is told" \
+    "$([[ ${#kept[@]} == 2 && "$(wc -l <"${kept[0]}")" == 2 && "$(wc -l <"${kept[1]}")" == 2 && "$said" == *"the earlier diary.jsonl is kept as $work/elsewhere/economy/diary-20"* ]]; echo $?)"
 
 touch "$work/restless"
 run "$work/cluster"
@@ -114,23 +125,88 @@ check "a gateway that never listens: nothing is played" "$([[ $status == 2 && "$
 check "and the cluster is taken down" "$([[ "$(downs)" == 1 ]]; echo $?)"
 rm "$work/deaf"
 
+touch "$work/sends-past"
+run "$work/cluster"
+check "more sent than the trades sent has an exit code of its own, and no word of missing endings" \
+    "$([[ $status == 3 && "$said" == *"more was sent than"* && "$said" != *"before every ending"* && "$(downs)" == 1 ]]; echo $?)"
+rm "$work/sends-past"
+
+begin() { # starts the script beside the test, and waits until its bot plays; it hears every signal, also under nohup
+    rm -f "$work/docker.log" "$work/bot.pid"
+    env --default-signal=HUP,INT,TERM "$script" "$work/cluster" >"$work/begun.log" 2>&1 &
+    script_pid=$!
+    for _ in $(seq 100); do [[ -s "$work/bot.pid" ]] && return; "$real_sleep" 0.1; done
+    echo "FAIL the bot was never started"
+}
+is_gone() { ! kill -0 "$(cat "$work/bot.pid")" 2>/dev/null; }
+
 touch "$work/plays-on"
-rm -f "$work/docker.log" "$work/bot.pid"
-"$script" "$work/cluster" >/dev/null 2>&1 &
-script_pid=$!
-until [[ -s "$work/bot.pid" ]]; do "$real_sleep" 0.1; done
+for signal in TERM:143 INT:130 HUP:129; do
+    begin
+    kill "-${signal%:*}" "$script_pid"
+    wait "$script_pid"
+    status=$?
+    check "stopped in the middle by ${signal%:*}, it stops its bots and takes its cluster down" "$([[ $status == "${signal#*:}" && "$(downs)" == 1 ]] && is_gone; echo $?)"
+done
+
+touch "$work/slow"
+begin
+kill -TERM "$script_pid"
+"$real_sleep" 0.5
+kill -HUP "$script_pid"
 kill -TERM "$script_pid"
 wait "$script_pid"
 status=$?
-"$real_sleep" 0.2
-check "stopped in the middle, it stops its bots and takes its cluster down" \
-    "$([[ $status == 143 && "$(downs)" == 1 ]] && ! kill -0 "$(cat "$work/bot.pid")" 2>/dev/null; echo $?)"
-rm "$work/plays-on"
+check "a second stop signal during the clean-up does not leave the cluster up" "$([[ $status == 143 && "$(downs)" == 1 ]] && is_gone; echo $?)"
+rm "$work/slow" "$work/plays-on"
 
-echo "gametest-evening" >"$work/running"
+touch "$work/hangs"
+began=$SECONDS
+rm -f "$work/bot.pid"
+ECONOMY_LIMIT=2 run "$work/cluster"
+check "a bot program that hangs and hears no signal is ended at the limit" \
+    "$([[ $status == 1 && "$said" == *"was killed; its limit is 2 s"* && "$(downs)" == 1 ]] && (( SECONDS - began < 10 )) && is_gone; echo $?)"
+begin
+kill -TERM "$script_pid"
+wait "$script_pid"
+check "and is ended too when the script is stopped" "$([[ "$(downs)" == 1 ]] && is_gone; echo $?)"
+rm "$work/hangs"
+
+touch "$work/stuck"
 run "$work/cluster"
-check "another cluster of the game: it does not start, and takes nothing down" "$([[ $status == 2 && "$said" == *"busy: "*"gametest-evening"* && ! -s "$work/docker.log" ]]; echo $?)"
+check "a taking down that fails is tried once more" "$([[ $status == 0 && "$(downs)" == 2 && "$said" == *"could not be taken down (attempt 1)"* && "$said" != *"it may still run"* ]]; echo $?)"
+
+is_busy() { [[ $status == 2 && "$said" == *"busy: "*"$1"* && ! -s "$work/docker.log" && ! -e "$work/cluster/economy" ]]; }
+for service in gateway nats postgres; do
+    echo "$service gametest-evening" >"$work/running"
+    run "$work/cluster"
+    check "a $service of another cluster runs: it does not start, and takes nothing down" "$(is_busy gametest-evening; echo $?)"
+done
+printf 'web shop\n \n' >"$work/running"
+run "$work/cluster"
+check "a container that is no part of a cluster is no hindrance" "$status"
 rm "$work/running"
+for line in "tcp LISTEN 0 4096 127.0.0.1:4222 0.0.0.0:*" "tcp LISTEN 0 244 [::1]:55432 [::]:*" "udp UNCONN 0 0 0.0.0.0:7777 0.0.0.0:*"; do
+    port="$(grep -oE ':(4222|55432|7777) ' <<<"$line" | tr -d ': ')"
+    echo "$line" >"$work/ports"
+    run "$work/cluster"
+    check "port $port is taken: it does not start" "$(is_busy "port $port"; echo $?)"
+done
+printf 'tcp LISTEN 0 128 0.0.0.0:22 0.0.0.0:*\ntcp LISTEN 0 128 0.0.0.0:14222 0.0.0.0:*\n' >"$work/ports"
+run "$work/cluster"
+check "other ports are no hindrance" "$status"
+rm "$work/ports"
+
+exec 8>"$work/run/gametest-economy-$(id -u).lock"
+flock 8
+run "$work/cluster"
+check "another run of the script goes on: it does not start" "$(is_busy "another run of this script"; echo $?)"
+exec 8>&-
+XDG_RUNTIME_DIR="" run "$work/cluster"
+check "without XDG_RUNTIME_DIR the lock is in /tmp, and that is told" "$([[ $status == 0 && "$said" == *"the lock is /tmp/gametest-economy-$(id -u).lock"* ]]; echo $?)"
+XDG_RUNTIME_DIR="$work/nowhere" run "$work/cluster"
+check "a lock that cannot be opened: it does not start" "$([[ $status == 2 && "$said" == *"cannot be opened"* && ! -s "$work/docker.log" ]]; echo $?)"
+
 touch "$work/no-docker"
 run "$work/cluster"
 check "nor when Docker does not say what runs" "$([[ $status == 2 && ! -s "$work/docker.log" ]]; echo $?)"

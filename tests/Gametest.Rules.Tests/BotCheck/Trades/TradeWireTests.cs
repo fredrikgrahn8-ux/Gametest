@@ -54,29 +54,39 @@ public class TradeWireTests
     [Fact]
     public void TheSevenAreSealed() => Assert.All(TheSeven, m => Assert.True(m.GetType().IsSealed, m.GetType().Name));
 
-    // The program itself is glue without tests, so its text is read: where it plays a trade it gives its connection to the wire
-    // and sends nothing on it, it compares the bytes that went out with the wire's, and a lost connection is told to the seat.
+    // The program itself is glue without tests, so its text is read, all of it. Where it plays a trade it has one connection a bot,
+    // and all that is done with it stands here: it is given to the wire, hears, connects, polls, is closed, and tells how many bytes
+    // it sent. What is left of the text when that is taken away does not know of it.
     [Fact]
     public void TheProgramSendsForATradeOnlyByTheWire()
     {
         var program = WithoutComments(ClientProject.RepoFile("src", "Gametest.Bot", "Program.cs"));
         var parts = program.Split("static async Task<int> PlayATradeAsync(");
         Assert.Equal(2, parts.Length);
-        var trade = parts[1];
+        var (before, trade) = (parts[0], parts[1]);
+        string[] uses =
+        [
+            "List<(TradeSeat Seat, TradeWire Wire, Connection Connection)>()", "var connection = new Connection(address, []);",
+            "new TradeWire(connection.Send, connection.SendReliable)", "seats.Add((seat, wire, connection));",
+            "connection.Received += message => seat.Take(message, started + clock.Elapsed);", "connection.Refused += seat.Refuse;",
+            "connection.Lost += seat.Lose;", "connection.Connect();", "s.Connection.Poll()", "s.Connection.Dispose()",
+            "foreach (var (_, wire, connection) in seats)", "if (connection.BytesSent != wire.BytesSent)", "{connection.BytesSent} bytes went out",
+        ];
 
-        Assert.Equal(["new TradeWire(connection.Send, connection.SendReliable)"], Regex.Matches(trade, @"new TradeWire\([^)]*\)").Select(m => m.Value));
-        Assert.Equal(2, Regex.Count(trade, @"\bSend"));
-        Assert.Equal(1, Regex.Count(trade, @"\bnew Connection\("));
-        Assert.DoesNotContain("LiteNetLib", program, StringComparison.Ordinal);
-        Assert.DoesNotContain("Reflection", program, StringComparison.Ordinal);
-        Assert.DoesNotContain("Codec", program, StringComparison.Ordinal);
-        Assert.Contains("connection.BytesSent != wire.BytesSent", trade, StringComparison.Ordinal);
-        Assert.Contains("connection.Lost += seat.Lose;", trade, StringComparison.Ordinal);
-        Assert.Contains("connection.Refused += seat.Refuse;", trade, StringComparison.Ordinal);
-        Assert.Equal(1, Regex.Count(trade, @"\.Connect\(\)"));
+        Assert.All(uses, use => Assert.Equal(1, trade.Split(use).Length - 1));
+        var rest = uses.Aggregate(trade, (text, use) => text.Replace(use, string.Empty, StringComparison.Ordinal));
+        Assert.DoesNotContain("connection", rest, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotMatch(@"\bSend|\bPost\b|s\.Wire\b", rest);
 
-        // The trade leaves before the walking bots, whose connections send as they like, are made.
-        Assert.True(parts[0].IndexOf("PlayATradeAsync(", StringComparison.Ordinal) < parts[0].IndexOf("new Connection(", StringComparison.Ordinal));
+        // Before it stand the walking bots, whose connections send two things. The trade has left by then, with nothing but what it is told.
+        Assert.Equal(["return await PlayATradeAsync(options, address, stop.Token);"], Regex.Matches(before, @".*PlayATradeAsync.*").Select(m => m.Value.Trim()));
+        Assert.True(before.IndexOf("PlayATradeAsync(", StringComparison.Ordinal) < before.IndexOf("new Connection(", StringComparison.Ordinal));
+        Assert.Equal(["connection.Send(state)", "connection.SendReliable(action)"], Regex.Matches(before, @"\w+\.Send\w*\([^)]*\)").Select(m => m.Value));
+        Assert.Equal(2, Regex.Count(before, @"\bSend"));
+        Assert.Equal(1, Regex.Count(before, @"new Connection\("));
+
+        // Nor is there any other way out to the net, or round what is read here.
+        Assert.DoesNotMatch(@"/\*|LiteNetLib|NetManager|Sockets|UdpClient|TcpClient|HttpClient|Reflection|dynamic|unsafe|DllImport|LibraryImport|Process\.|Codec|MessagePack", program);
     }
 
     // It has nothing to reach the ledger, NATS or a cell server with: the rules, the client's own network code, and LiteNetLib for that.

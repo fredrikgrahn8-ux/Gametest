@@ -50,9 +50,11 @@ public sealed partial class SiloTrade(Part part, Habit habit, bool alone = false
     private DateTimeOffset pressedAt;
     private int toldBefore;
 
-    // The answers counted into the ore, and the newest of all when it last looked.
+    // The answers counted into the ore.
     private int counted;
-    private Answer? answer;
+
+    // What it was asked by last; null before it is let in.
+    private BotWindow? told;
 
     /// <inheritdoc/>
     public string Name => "the silo's ore";
@@ -73,8 +75,16 @@ public sealed partial class SiloTrade(Part part, Habit habit, bool alone = false
     public int OreSold { get; private set; }
 
     /// <inheritdoc/>
-    public void Finish(EndReason reason, string detail) =>
-        Ended ??= new(reason, Leg, cause is null ? WithRefusal(reason, detail) : $"{WithRefusal(reason, detail)}; before that {cause.Reason} ({cause.Leg}): {cause.Detail}");
+    public void Finish(EndReason reason, string detail)
+    {
+        var words = reason switch
+        {
+            EndReason.OutOfTime => $"{detail}; {StepsDone}, and {(told?.Answer is { } last ? $"the last answer was {last.What}" : "no press was answered")}",
+            EndReason.Lost when pressed is not null && !IsAnswered => $"{detail}; its {pressed.GetType().Name} was not answered",
+            _ => WithRefusal(detail),
+        };
+        Ended ??= new(reason, Leg, cause is null ? words : $"{words}; before that {cause.Reason} ({cause.Leg}): {cause.Detail}");
+    }
 
     /// <inheritdoc/>
     public Deed Decide(BotWindow window, Feet feet, DateTimeOffset now)
@@ -87,8 +97,8 @@ public sealed partial class SiloTrade(Part part, Habit habit, bool alone = false
             Begin(Leg.Town, Seconds(feet.At, Board, Pace.Walk) + Seconds(Board, AtLocker, Pace.Walk) + PressesSeconds, now);
         }
 
+        told = window;
         CountOre(window);
-        answer = window.Answer;
         GiveUpInTime(window, feet, now);
         var stands = new Deed(null, Pace.Still, false, false, habit.Way, []);
         var deed = Ended is null ? OnTheLeg(window, feet, now) : stands;
@@ -112,7 +122,7 @@ public sealed partial class SiloTrade(Part part, Habit habit, bool alone = false
         }
         else if (now - began >= AnEvening)
         {
-            Finish(EndReason.OutOfTime, Text($"the evening is {AnEvening.TotalMinutes} minutes; {SoFar(window)}"));
+            Finish(EndReason.OutOfTime, Text($"the evening is {AnEvening.TotalMinutes} minutes"));
         }
         else if (feet.Stuck)
         {
@@ -123,23 +133,23 @@ public sealed partial class SiloTrade(Part part, Habit habit, bool alone = false
             var over = Text($"it took more than {legLimit.TotalSeconds:0} s");
             if (Leg == Leg.Work)
             {
-                GoHomeFor(EndReason.WorkStopped, $"{over}, and {StepsDone(window)}", now);
+                GoHomeFor(EndReason.WorkStopped, $"{over}, and {StepsDone}", now);
             }
             else
             {
-                Finish(EndReason.OutOfTime, $"{over}; {SoFar(window)}");
+                Finish(EndReason.OutOfTime, over);
             }
         }
     }
 
-    private static string StepsDone(BotWindow window) => Text($"{window.Job?.StepsDone ?? 0} of {Silo.Steps.Count} steps were done");
+    private string StepsDone => Text($"{told?.Job?.StepsDone ?? 0} of {Silo.Steps.Count} steps were done");
 
-    private string SoFar(BotWindow window) =>
-        $"{StepsDone(window)}, and {(answer is null ? "no press was answered" : $"the last answer was {answer.What}")}";
+    // Whether an answer has come since the last press. That a thing was moved is answered by what it carries.
+    private bool IsAnswered => told?.Answer?.At >= pressedAt || (pressed is MoveLocker or PlaceThing && told?.ThingsMovedAt >= pressedAt);
 
-    // A refusal of an earlier leg has nothing to do with this one, and one out of time has said it already.
-    private string WithRefusal(EndReason reason, string detail) =>
-        reason != EndReason.OutOfTime && answer is { Refuses: true } refused && refused.At >= legBegan ? $"{detail}; the last press was refused: {refused.What}" : detail;
+    // A refusal of an earlier leg has nothing to do with this one.
+    private string WithRefusal(string detail) =>
+        told?.Answer is { Refuses: true } refused && refused.At >= legBegan ? $"{detail}; the last press was refused: {refused.What}" : detail;
 
     private void Begin(Leg leg, double expectedSeconds, DateTimeOffset now) =>
         (Leg, legBegan, legLimit, waitsSince) = (leg, now, TimeSpan.FromSeconds((2 * expectedSeconds) + 30), null);
@@ -147,7 +157,7 @@ public sealed partial class SiloTrade(Part part, Habit habit, bool alone = false
     // It walks home first, with what it has, and ends there.
     private void GoHomeFor(EndReason reason, string detail, DateTimeOffset now)
     {
-        cause = new(reason, Leg, WithRefusal(reason, detail));
+        cause = new(reason, Leg, WithRefusal(detail));
         BeginHome(now);
     }
 

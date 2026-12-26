@@ -304,6 +304,33 @@ public class SiloTradeTests
         Assert.Contains("NoSecondHand", window.Trade.Ended.Detail, StringComparison.Ordinal);
     }
 
+    // The press is on its way when the connection goes: what came of it nobody at this end knows.
+    [Theory]
+    [InlineData(nameof(TakeOrder), 3)]
+    [InlineData(nameof(MoveLocker), 1)]
+    public void ALossNamesThePressThatWasNotAnswered(string press, double pressedAgo)
+    {
+        var window = new TellingWindow(Part.Taker) { Unanswered = press };
+        window.RunUntil(() => window.PressedAt.Count == (int)Math.Ceiling(pressedAgo));
+
+        window.Bot.Lose();
+
+        Assert.Equal($"the connection was lost; its {press} was not answered", window.Trade.Ended!.Detail);
+    }
+
+    [Theory]
+    [InlineData(20)]
+    [InlineData(60)]
+    public void ALossWithEveryPressAnsweredNamesNone(double seconds)
+    {
+        var window = new TellingWindow(Part.Taker);
+        window.RunFor(TimeSpan.FromSeconds(seconds));
+
+        window.Bot.Lose();
+
+        Assert.Equal("the connection was lost", window.Trade.Ended!.Detail);
+    }
+
     [Fact]
     public void OnceEndedItStaysEndedAndStands()
     {
@@ -436,6 +463,9 @@ public class SiloTradeTests
         // The press that is always refused, by the message's name, and with what; and when it was pressed.
         public (string Press, string With)? Refused { get; init; }
 
+        // The press that nothing ever comes of, by the message's name.
+        public string? Unanswered { get; init; }
+
         public List<DateTimeOffset> PressedAt { get; } = [];
 
         // What happens so long after it began, once.
@@ -489,6 +519,10 @@ public class SiloTradeTests
                 {
                     PressedAt.Add(now);
                     late.Enqueue((now + TimeSpan.FromSeconds(0.5), Refusal(refused.With)));
+                }
+                else if (message.GetType().Name == Unanswered)
+                {
+                    PressedAt.Add(now);
                 }
                 else
                 {

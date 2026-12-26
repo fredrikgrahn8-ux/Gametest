@@ -18,21 +18,22 @@ public sealed class TradeSeat
     private readonly TradeBot player;
     private readonly TradeWire wire;
     private readonly Action<DiaryLine> write;
+    private readonly Action<string> say;
 
     private DateTimeOffset? began;
     private long whBefore;
-    private bool isGone;
 
     /// <summary>Seats a bot.</summary>
     /// <param name="bot">Which of the bots, from 1: the first is the taker on odd days, the second on even.</param>
     /// <param name="options">The run's; its count says whether the bot is alone, and then it is the taker each day.</param>
     /// <param name="wire">Where its messages go.</param>
     /// <param name="write">Writes a line in the diary.</param>
-    public TradeSeat(int bot, BotOptions options, TradeWire wire, Action<DiaryLine> write)
+    /// <param name="say">Says what has no place in the diary.</param>
+    public TradeSeat(int bot, BotOptions options, TradeWire wire, Action<DiaryLine> write, Action<string> say)
     {
         ArgumentNullException.ThrowIfNull(options);
         var isAlone = options.Count == 1;
-        (this.bot, day, this.wire, this.write) = (bot, options.Day, wire, write);
+        (this.bot, day, this.wire, this.write, this.say) = (bot, options.Day, wire, write, say);
         part = isAlone || (bot + day) % 2 == 0 ? Part.Taker : Part.Helper;
         trade = new SiloTrade(part, Habits.Of(day, options.HabitName), isAlone);
         player = new TradeBot(window, trade);
@@ -46,7 +47,7 @@ public sealed class TradeSeat
     /// <param name="at">When it came.</param>
     public void Take(IMessage message, DateTimeOffset at)
     {
-        if (!isGone)
+        if (!player.IsGone)
         {
             window.Take(message, at);
             whBefore = trade.Leg == Leg.Town ? window.Bag?.CellsWh ?? 0 : whBefore;
@@ -55,17 +56,17 @@ public sealed class TradeSeat
 
     /// <summary>The gateway refused the connection.</summary>
     /// <param name="why">Its words.</param>
-    public void Refuse(string why)
-    {
-        isGone = true;
-        player.Refuse($"the gateway refused it: {why}");
-    }
+    public void Refuse(string why) => player.Refuse($"the gateway refused it: {why}");
 
-    /// <summary>The connection was lost, or never came up.</summary>
+    /// <summary>The connection was lost, or never came up. One that has its ending keeps it, and the loss is said beside it.</summary>
     /// <param name="why">Why.</param>
     public void Lose(string why)
     {
-        isGone = true;
+        if (IsOver)
+        {
+            say($"bots: bot {bot} lost its connection after its ending, {trade.Ended!.Reason}: {why}");
+        }
+
         player.Lose($"the connection was lost: {why}");
     }
 
