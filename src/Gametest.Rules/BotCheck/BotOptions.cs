@@ -11,13 +11,13 @@ namespace Gametest.Rules.BotCheck;
 public sealed record BotOptions(IPAddress? Address, int Count, int Seconds, string? Report, Walk Walk = Walk.Border, int Cheaters = 0, bool Crates = false)
 {
     /// <summary>The line printed when the arguments are refused.</summary>
-    public const string Usage = "usage: Gametest.Bot [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd] [--cheat <n>] [--crates yes|no]";
+    public const string Usage = "usage: Gametest.Bot [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd|town] [--cheat <n>] [--crates yes|no]";
 
     /// <summary>The most bots one run may send.</summary>
     private const int MostBots = 300;
 
     /// <summary>
-    /// Reads the flags <c>--address</c>, <c>--count</c>, <c>--seconds</c>, <c>--report</c> and <c>--walk</c> (border, corner or crowd) and <c>--cheat</c> (how many of the last bots claim 3 times their pace, 0 to the count) and <c>--crates</c> (yes or no), each with a value. Null for an
+    /// Reads the flags <c>--address</c>, <c>--count</c>, <c>--seconds</c>, <c>--report</c> and <c>--walk</c> (border, corner, crowd or town) and <c>--cheat</c> (how many of the last bots claim 3 times their pace, 0 to the count) and <c>--crates</c> (yes or no), each with a value. Null for an
     /// odd number of arguments, an unknown or repeated flag, a bad address, a count outside 1 to 300, seconds that are
     /// not a positive whole number, or an empty report path; <c>--count</c> and <c>--seconds</c> are required.
     /// </summary>
@@ -67,6 +67,9 @@ public sealed record BotOptions(IPAddress? Address, int Count, int Seconds, stri
                     break;
                 case "crowd":
                     walk = Walk.Crowd;
+                    break;
+                case "town":
+                    walk = Walk.Town;
                     break;
                 default:
                     return null;

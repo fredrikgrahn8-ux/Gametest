@@ -11,19 +11,25 @@ public sealed class World(Preset preset, Registry registry)
     private readonly Preset preset = preset ?? throw new ArgumentNullException(nameof(preset));
     private readonly Registry registry = registry ?? throw new ArgumentNullException(nameof(registry));
     private readonly Dictionary<int, int> placeIndex = [];
+    private readonly Dictionary<int, LastSeen> lastSeen = [];
+
+    // What was last seen of each player here when it came: an old word once it leaves again.
+    private readonly Dictionary<int, LastSeen?> cameFrom = [];
 
     /// <summary>The preset the world runs.</summary>
     public Preset Preset => preset;
 
     /// <summary>
     /// The lowest free place, the server that owns it now, and the place's helmet. A player already placed gets the same answer again, so
-    /// a join asked twice (the first answer lost) is answered.
+    /// a join asked twice (the first answer lost) is answered. A player that has been here before and left comes back where
+    /// it was last judged to be, and as it was (<see cref="Saw"/>): leaving is not a way home. When nothing is known of it, a
+    /// new player or one whose server fell before it told, it starts at the place.
     /// </summary>
     public JoinReply Join(int playerId)
     {
         if (placeIndex.TryGetValue(playerId, out var placed))
         {
-            return Reply(placed);
+            return Reply(playerId, placed);
         }
 
         var taken = placeIndex.Values.ToHashSet();
@@ -34,16 +40,40 @@ public sealed class World(Preset preset, Registry registry)
         }
 
         placeIndex[playerId] = index;
-        return Reply(index);
+        cameFrom[playerId] = lastSeen.GetValueOrDefault(playerId);
+        return Reply(playerId, index);
     }
 
-    /// <summary>Frees the player's place; an unknown player is ignored.</summary>
-    public void Leave(int playerId) => placeIndex.Remove(playerId);
-
-    private JoinReply Reply(int index)
+    /// <summary>
+    /// Frees the player's place; an unknown player is ignored. What was seen of it before it came is forgotten: where it is
+    /// now, its cell server says (<see cref="Saw"/>), before this or after.
+    /// </summary>
+    public void Leave(int playerId)
     {
-        var place = preset.PlaceFor(index);
+        if (placeIndex.Remove(playerId) && cameFrom.Remove(playerId, out var old) && old is not null && ReferenceEquals(old, lastSeen.GetValueOrDefault(playerId)))
+        {
+            lastSeen.Remove(playerId);
+        }
+    }
+
+    /// <summary>
+    /// Frees the place of a player whose window was gone before it came in: no cell server ever had it, so where it was last
+    /// judged to be still holds, and closing the window while it waits to be let in is no way home. An unknown player is ignored.
+    /// </summary>
+    public void LeaveUnseen(int playerId)
+    {
+        placeIndex.Remove(playerId);
+        cameFrom.Remove(playerId);
+    }
+
+    /// <summary>Where a player that has left was last judged to be, and what it was then, from the cell server that had it.</summary>
+    public void Saw(int playerId, LastSeen last) => lastSeen[playerId] = last;
+
+    private JoinReply Reply(int playerId, int index)
+    {
+        var last = lastSeen.GetValueOrDefault(playerId) ?? new LastSeen(preset.PlaceFor(index));
+        var place = last.Place;
         var number = index < byte.MaxValue ? (byte)(index + 1) : (byte)0;
-        return new JoinReply(registry.Partition.OwnerOf(place.XCm, place.ZCm), place, number, (byte)preset.HelmetFor(index));
+        return new JoinReply(registry.Partition.OwnerOf(place.XCm, place.ZCm), place, number, (byte)preset.HelmetFor(index), last.Suit, last.Body, last.CalledAt);
     }
 }

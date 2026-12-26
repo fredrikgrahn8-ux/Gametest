@@ -42,4 +42,19 @@ public class AdmissionTests
         Assert.False(Admission.IsDiscovery(Encoding.UTF8.GetBytes("hello")));
         Assert.False(Admission.IsDiscovery(Admission.ConnectKey(WireProtocol.Version)));
     }
+
+    [Fact]
+    public void AConnectKeyMayCarryThePlayersOwnKey()
+    {
+        byte[] own = [.. Enumerable.Range(1, Admission.PersonKeyLength).Select(i => (byte)i)];
+        var key = Admission.ConnectKey(WireProtocol.Version, own);
+
+        Assert.Equal(AdmissionResult.Accept, Admission.Check(key));
+        Assert.Equal(own, Admission.PersonKey(key).ToArray());
+        Assert.True(Admission.PersonKey(Admission.ConnectKey(WireProtocol.Version)).IsEmpty);
+        Assert.True(Admission.PersonKey([1, 2, 3]).IsEmpty);
+        Assert.Equal(AdmissionResult.Malformed, Admission.Check(key.AsSpan(0, key.Length - 1)));
+        Assert.Equal(AdmissionResult.Malformed, Admission.Check([.. key, 0]));
+        Assert.Throws<ArgumentException>(() => Admission.ConnectKey(WireProtocol.Version, new byte[5]));
+    }
 }

@@ -84,5 +84,87 @@ public class ShowingsTests
         Assert.Equal(string.Empty, learned.ToText());
     }
 
+    // Whole evenings, 24 December 2026: the words at the dots came back ten minutes after Alt had been held, since a showing was counted
+    // and not that the player had done it.
+    [Fact]
+    public void AltHeldForAMomentHasTaughtWhatTheDotsSay()
+    {
+        var player = new Watching();
+        player.Look(2_000);
+        Assert.True(player.DotsSay);
+        player.Look(3_000, alt: true);
+
+        // At once, and not only when they would have gone by themselves.
+        player.Look(300);
+        Assert.False(player.DotsSay);
+        Assert.True(player.HasDots);
+        player.Look(600_000);
+        Assert.False(player.DotsSay);
+
+        // Brushing past the key teaches nothing.
+        player = new Watching();
+        player.Look(1_000);
+        player.Look(200, alt: true);
+        player.Look(200);
+        Assert.True(player.DotsSay);
+    }
+
+    // And they stood the whole way, since nothing took their place.
+    [Fact]
+    public void TheWordsAtTheDotsGoByThemselvesAndComeBackOnce()
+    {
+        var player = new Watching();
+        player.Look(Showings.DotsSayMs - 100);
+        Assert.True(player.DotsSay);
+        player.Look(300);
+        Assert.False(player.DotsSay);
+        Assert.True(player.HasDots);
+        player.Look(600_000);
+        Assert.False(player.DotsSay);
+
+        // Where the dots come again, once; and then no more.
+        player.Look(5_000, dots: false);
+        player.Look(1_000);
+        Assert.True(player.DotsSay);
+        player.Look(Showings.DotsSayMs);
+        Assert.False(player.DotsSay);
+        player.Look(5_000, dots: false);
+        player.Look(1_000);
+        Assert.False(player.DotsSay);
+    }
+
+    [Fact]
+    public void AltBringsBackWhatIsLearned()
+    {
+        var state = new GuiState { Silo = new(1, WorkWay.Fast, Silo.Ore) };
+        var learned = GuiNow.LearnedOf(state);
+        var screen = ScreenShown.For(learned);
+        screen.Look(state, false, Start);
+        Assert.All(screen.Items, i => Assert.Null(i.Why));
+        screen.Look(state, true, Start + 100);
+        Assert.Equal(GuiNow.Of(state, learned, true).Select(i => (i.Title, i.Why)), screen.Items.Select(i => (i.Title, i.Why)));
+        Assert.Contains(screen.Items, i => i.Why is not null);
+    }
+
+    // The match's screen as the client runs it, a tenth of a second at a time.
+    private sealed class Watching
+    {
+        private const int EveryMs = 100;
+        private long now = Start;
+        private readonly ScreenShown screen = ScreenShown.For(Learned.Nothing);
+
+        public bool HasDots => screen.Items.Any(i => i.Kind == GuiKind.Dots);
+
+        public bool DotsSay => screen.Items.Any(i => i.Kind == GuiKind.Dots && i.Why is not null);
+
+        public void Look(long forMs, bool alt = false, bool dots = true)
+        {
+            for (var until = now + forMs; now < until; now += EveryMs)
+            {
+                screen.Look(new() { InHand = dots ? GuiWords.Carbine(0, 0) : [] }, alt, now);
+            }
+        }
+    }
+
     private static IReadOnlyList<GuiItem> Of(GuiState state) => GuiNow.Of(state, Learned.Nothing, false);
 }

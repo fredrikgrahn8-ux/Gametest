@@ -1,3 +1,4 @@
+using Gametest.Client.Gui;
 using Gametest.Logic.Things;
 using Gametest.Rules;
 using Gametest.Rules.Protocol;
@@ -19,12 +20,16 @@ public partial class CrateView : Node3D
 
     private static readonly Color PlywoodColour = new(0.78f, 0.62f, 0.40f);
 
+    private readonly List<(MeshInstance3D Box, CrateRecipe Recipe, int Id)> shown = [];
     private uint lastTurn;
 
-    private readonly List<(MeshInstance3D Box, BoxMesh Mesh, Label3D Label)> pool = [];
+    private readonly List<(MeshInstance3D Box, BoxMesh Mesh, Label3D Label, NameLook Look)> pool = [];
 
     /// <summary>The crates of the last message shown, for the client to choose from when it picks one up.</summary>
     public ThingSeen[] Seen { get; private set; } = [];
+
+    /// <summary>The boxes that are shown, each with what it is and its own number: whoever draws them in other forms does it in their places, and hides them by their layers.</summary>
+    internal IEnumerable<(MeshInstance3D Box, CrateRecipe Recipe, int Id)> Shown => shown;
 
     /// <summary>Shows exactly these crates: reuses the boxes it has, makes more when needed and hides the rest.</summary>
     /// <param name="things">The newest message, an empty one clearing every crate; one older than the last shown is ignored.</param>
@@ -40,6 +45,7 @@ public partial class CrateView : Node3D
         lastTurn = things.Turn;
         var seen = things.Things ?? [];
         Seen = seen;
+        shown.Clear();
         while (pool.Count < seen.Length)
         {
             pool.Add(MakeBox());
@@ -47,7 +53,7 @@ public partial class CrateView : Node3D
 
         for (var i = 0; i < pool.Count; i++)
         {
-            var (box, mesh, label) = pool[i];
+            var (box, mesh, label, _) = pool[i];
             if (i >= seen.Length)
             {
                 box.Visible = false;
@@ -76,13 +82,27 @@ public partial class CrateView : Node3D
             var size = new Vector3(measures.WidthMm / MmPerMetre, measures.HeightMm / MmPerMetre, measures.DepthMm / MmPerMetre);
             mesh.Size = size;
             box.Position = at + (Vector3.Up * (size.Y / 2));
-            label.Text = CrateLook.Label(recipe);
+            label.Text = CrateLook.Label(seen[i].Id, recipe);
             label.Position = new Vector3(0, (size.Y / 2) + LabelLiftMetres, 0);
             box.Visible = true;
+            shown.Add((box, recipe, seen[i].Id));
         }
     }
 
-    private (MeshInstance3D, BoxMesh, Label3D) MakeBox()
+    /// <summary>The names as the quiet screen has them, or as they were made.</summary>
+    /// <param name="quiet">Whether the quiet screen is up.</param>
+    /// <param name="shows">Whether a thing is worth a name, by its place in centimetres.</param>
+    /// <param name="seenBy">The camera.</param>
+    internal void ShowNames(bool quiet, Func<ThingSeen, bool> shows, Camera3D seenBy)
+    {
+        for (var i = 0; i < Math.Min(pool.Count, Seen.Length); i++)
+        {
+            pool[i].Look.Be(quiet, seenBy);
+            pool[i].Label.Visible = shows(Seen[i]);
+        }
+    }
+
+    private (MeshInstance3D, BoxMesh, Label3D, NameLook) MakeBox()
     {
         var mesh = new BoxMesh();
         var box = new MeshInstance3D
@@ -106,6 +126,6 @@ public partial class CrateView : Node3D
         };
         box.AddChild(label);
         AddChild(box);
-        return (box, mesh, label);
+        return (box, mesh, label, new NameLook(label));
     }
 }

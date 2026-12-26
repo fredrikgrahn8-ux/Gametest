@@ -35,8 +35,9 @@ public static partial class PlayRules
     {
         ArgumentNullException.ThrowIfNull(test);
         ArgumentNullException.ThrowIfNull(files);
+        var unrehearsed = Unrehearsed(test) is { Count: > 0 } starts ? [$"a draft: nobody has rehearsed start {string.Join(" and ", starts)}. Go through it before the owner plays"] : Array.Empty<string>();
         var handed = test.AllSteps.Select(s => s.File?.Name).OfType<string>().ToHashSet(StringComparer.Ordinal);
-        return [.. test.SentenceFiles.Where(f => !files.Exists(f) && !handed.Contains(f)).Select(f =>
+        return [.. unrehearsed, .. test.SentenceFiles.Where(f => !files.Exists(f) && !handed.Contains(f)).Select(f =>
             $"{f} is not in the repository, and no step hands it over: is its name spelt as the owner's file?")];
     }
 
@@ -47,6 +48,15 @@ public static partial class PlayRules
     {
         ArgumentNullException.ThrowIfNull(start);
         return start.Steps.All(s => s.Ask is not null || s.In == Window.GitHub);
+    }
+
+    /// <summary>The starts of a draft that nobody has gone through, on any machine.</summary>
+    /// <param name="test">The play test.</param>
+    /// <returns>Their numbers, from 1; none for a play test that is no draft, since that is refused.</returns>
+    public static IReadOnlyList<int> Unrehearsed(PlayTest test)
+    {
+        ArgumentNullException.ThrowIfNull(test);
+        return test.Draft ? [.. Enumerable.Range(1, test.Starts.Count).Where(n => IsUnrehearsed(test.Starts[n - 1]))] : [];
     }
 
     /// <summary>Whether a start has been tried on the system the test is played on.</summary>
@@ -60,10 +70,12 @@ public static partial class PlayRules
         return start.Tried?.Any(t => t.System == test.System) == true;
     }
 
+    private static bool IsUnrehearsed(Start start) => !IsRead(start) && start.Tried is not { Count: > 0 };
+
     // What changes with the game. A play test that has been played is a record, and is not held to it.
     private static IEnumerable<string> AsTheGameIs(PlayTest test, PlayFiles files)
     {
-        var map = new InputMap(files.Text("client/project.godot"));
+        var map = new InputMap(files.Text("client/project.godot"), files.Text("client/LandView.cs"));
         return
         [
             .. HoldRules(test, files),
@@ -183,7 +195,7 @@ public static partial class PlayRules
                 continue;
             }
 
-            if (test.Starts[i].Tried is not { Count: > 0 })
+            if (!test.Draft && IsUnrehearsed(test.Starts[i]))
             {
                 yield return $"start {i + 1} has been rehearsed by nobody: go through it, and write where and when in \"tried\"";
             }
@@ -203,6 +215,11 @@ public static partial class PlayRules
             {
                 yield return $"start {i + 1} is not tried on {test.System}, but comes after one that is";
             }
+        }
+
+        if (test.Draft && !test.Starts.Any(IsUnrehearsed))
+        {
+            yield return "every start has been rehearsed: take away \"draft\"";
         }
 
         if (untried.Count > 0 && test.Starts.All(s => IsRead(s) || IsTried(test, s)))
@@ -279,8 +296,8 @@ public static partial class PlayRules
         var rows = test.Starts.SelectMany(s => s.Overview ?? []);
         IEnumerable<string?> all =
         [
-            test.Intro, test.Unlocks, test.English, test.IfStuck, test.Before?.Note, test.Played?.Says,
-            .. test.AllSteps.SelectMany(s => new[] { s.Do, s.Until, s.LooksWrong, s.Ready?.At, s.Ready?.Missed }),
+            test.Intro, test.Unlocks, test.English, test.IfStuck, test.Before?.Note, test.Played?.Says, test.Also?.Sv,
+            .. test.AllSteps.SelectMany(s => new[] { s.Do, s.Until, s.LooksWrong, s.Ready?.At, s.Ready?.As, s.Ready?.Missed }),
             .. rows.SelectMany(r => new[] { r.What, r.You, r.First, r.Second }),
             .. (test.Untried ?? []).SelectMany(u => new[] { u.What.Sv, u.What.En }),
             .. test.Sentences.SelectMany(s => new[] { s.Title, s.Given, s.When, s.Then }).SelectMany(b => new[] { b.Sv, b.En }),

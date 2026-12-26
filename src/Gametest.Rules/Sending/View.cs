@@ -149,7 +149,12 @@ public sealed class View(int ownId)
             effect.Marked,
             effect.WarnPercent,
             Suit: rarely.Suit,
-            Body: rarely.Body);
+            Body: rarely.Body,
+            WorkStep: rarely.WorkStep,
+            WorkGoes: rarely.WorkGoes,
+            WorkJob: rarely.WorkJob,
+            Hands: rarely.Hands,
+            Strolls: rarely.Strolls);
     }
 
     private bool Shows(int id) => id != ownId && !_departed.Contains(id);

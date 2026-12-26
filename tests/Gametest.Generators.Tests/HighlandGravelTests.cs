@@ -5,7 +5,7 @@ public class HighlandGravelTests
     private const int Each = HighlandRockGroup.NumbersEach;
     private static readonly HighlandField Chance = new(HighlandGround.TrialSeed);
     private static readonly HighlandMesh Mesh = new(new HighlandGround(HighlandGround.TrialSeed));
-    private static readonly HighlandCover Cover = new(Mesh, Chance, new HighlandMarks(Chance));
+    private static readonly HighlandCover Cover = new(Mesh, Chance, new HighlandMarks(Chance, HighlandYard.Bench));
     private static readonly IReadOnlyList<HighlandPebbles> Laid = HighlandGravel.Lay(Mesh, Cover, HighlandGround.TrialSeed);
 
     private static IEnumerable<(double X, double Y, double Z, double Order, double Size)> Stones(HighlandPebbles cell) =>

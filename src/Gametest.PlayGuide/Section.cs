@@ -21,6 +21,7 @@ public static class Section
         var text = new StringBuilder();
         text.Append(CultureInfo.InvariantCulture, $"{Heading}\n\n{Markup.Markdown(test.English)}\n\n");
         text.Append(test.Played is { } a ? $"**Played and answered on {Dates.English(a.Date)}.** What follows stands as it was handed over.\n\n" : string.Empty);
+        text.Append(PlayRules.Unrehearsed(test).Count > 0 ? "**A draft: nobody has rehearsed it.** It is not to be played yet, and its words and minutes may be wrong.\n\n" : string.Empty);
         text.Append(CultureInfo.InvariantCulture, $"Sentences: {string.Join(' ', test.SentenceFiles)}\n\n");
         text.Append(CultureInfo.InvariantCulture, $"**Played from the guide**, in Swedish, with every key press in order: {test.Link ?? "the owner has the link in the conversation"}. It is made from `plays/{test.Pull}.json`, as this section is.\n\n");
         text.Append(Untried(test));
@@ -45,13 +46,14 @@ public static class Section
     /// <summary>The reply before anything is answered.</summary>
     /// <param name="test">The play test.</param>
     /// <param name="machine">The machine it is played on.</param>
-    /// <returns>A line for the day and the machine, one for each sentence, and one for the figures where they are asked.</returns>
+    /// <returns>A line for the day and the machine, one for each sentence, and one each for the figures and the thing more where they are asked.</returns>
     public static string ReplyForm(PlayTest test, string machine)
     {
         ArgumentNullException.ThrowIfNull(test);
         var lines = Enumerable.Range(1, test.Sentences.Count).Select(n => $"{n}. holds / does not hold / not played: …");
         var feel = test.Feel is { } f ? $"\nThe figures feel: … ({f})" : string.Empty;
-        return $"Played <date> on {machine}, {test.Who}.\n{string.Join('\n', lines)}{feel}";
+        var also = test.Also is { } a ? $"\n{a.En}: …" : string.Empty;
+        return $"Played <date> on {machine}, {test.Who}.\n{string.Join('\n', lines)}{feel}{also}";
     }
 
     /// <summary>Holds a pull request's text against the section.</summary>

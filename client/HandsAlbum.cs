@@ -9,7 +9,8 @@ namespace Gametest.Client;
 /// A round through the view of the carbine in hands that nobody has to sit at. <see cref="Draw"/> saves a picture of each
 /// pose, by day and at dusk, from the player's place, over the shoulder, from in front and beside, and close on both hands, and of each of the
 /// library's examples. <see cref="Check"/> prints how well the carbine is held, also with the recipes at the ends of the
-/// sliders, one line for each pose and one for each hand's fingers: <c>hands: &lt;what&gt; &lt;pose&gt;: right &lt;n&gt; mm from its point, ...</c>.
+/// sliders, one line for each pose and one for each hand's fingers: <c>hands: &lt;what&gt; &lt;pose&gt;: right &lt;n&gt; mm from its point, ...</c>; and for each pose where the elbows are,
+/// and how far that is from where the library has them (<see cref="WeaponHandling.Arms"/>), which is what a feed and a grip are kept clear of.
 /// <see cref="Measure"/> prints how long a frame takes.
 /// </summary>
 internal static class HandsAlbum
@@ -100,12 +101,17 @@ internal static class HandsAlbum
         async Task All(string what)
         {
             PrintFingers(what, view.Hands.Hold!);
-            foreach (var pose in Enum.GetValues<HoldPose>())
+            foreach (var (pose, way) in Enum.GetValues<HoldPose>().SelectMany(p => Enumerable.Range(0, p == HoldPose.AtRest ? view.Hands.Hold!.Ways : 1).Select(w => (p, w))))
             {
+                view.Hands.Way = way;
                 view.Hold(pose, atOnce: true);
                 await Wait(view, FramesToStand);
-                Print(what, pose, view.Hands.Held);
+                var named = way > 0 ? string.Create(CultureInfo.InvariantCulture, $"{what}, let down in another way {way}") : what;
+                Print(named, pose, view.Hands.Held);
+                PrintElbows(named, pose, view.Hands.Held, view.Hands.Hold!.Arms[(int)pose]);
             }
+
+            view.Hands.Way = 0;
         }
 
         foreach (var example in CarbineLibrary.Examples)
@@ -122,9 +128,19 @@ internal static class HandsAlbum
             await view.Settled;
             foreach (var (name, recipe) in Recipes())
             {
+                var what = weapon == mix ? name : $"{weapon.Frame.Name}, {name}";
                 view.ShowCarbine(recipe);
-                await view.Settled;
-                await All(weapon == mix ? name : $"{weapon.Frame.Name}, {name}");
+                try
+                {
+                    await view.Settled;
+                }
+                catch (CannotBeMadeException e)
+                {
+                    GD.Print($"hands: {what}: cannot be made: {e.Message}");
+                    continue;
+                }
+
+                await All(what);
             }
 
             view.ShowCarbine(CarbineBench.Middle());
@@ -174,6 +190,13 @@ internal static class HandsAlbum
                 $"; eye {held.EyeMm:F0} mm from the sight's line, the carbine moved {held.SettledMm:F0} mm for it, head {held.HeadDegrees:F0} degrees over; the eye {held.BehindSightMm:F0} mm behind the sight")
             : "";
         GD.Print($"hands: {what} {pose}: right {Hand(held.Right)}; left {Hand(held.Left)}{sight}");
+    }
+
+    private static void PrintElbows(string what, HoldPose pose, WeaponHeld held, ArmPose known)
+    {
+        static string One(System.Numerics.Vector3 elbow, System.Numerics.Vector3 known) => string.Create(
+            CultureInfo.InvariantCulture, $"({elbow.X:F0}, {elbow.Y:F0}, {elbow.Z:F0}), {System.Numerics.Vector3.Distance(elbow, known):F0} mm from the library's");
+        GD.Print($"hands: {what} {pose}: elbows from the points: left {One(held.Left.ElbowMm, known.Usual.LeftElbow)}; right {One(held.Right.ElbowMm, known.Usual.RightElbow)}; its shoulder {One(held.Right.ShoulderMm, known.Usual.RightShoulder)}");
     }
 
     private static void PrintFingers(string what, CarbineHold hold)

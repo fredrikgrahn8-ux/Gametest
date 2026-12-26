@@ -29,7 +29,13 @@ public partial class GroundView : Node3D, IDrawnGround
     // Terrain3D's Terrain3DCollision.CollisionMode.DYNAMIC_GAME: collision is built around the collision target.
     private const int CollisionDynamicGame = 1;
 
+    // Asked for several times in every picture: a name made anew each time is work for the garbage collector.
+    private static readonly StringName GetHeight = "get_height";
+
     private Node3D? terrain;
+    private GodotObject? drawn;
+    private uint? terrainLayers;
+    private bool castsShade = true;
 
     /// <summary>Whether the Terrain3D extension loaded, so the ground can be drawn.</summary>
     public static bool Loads => ClassDB.ClassExists("Terrain3D");
@@ -70,33 +76,47 @@ public partial class GroundView : Node3D, IDrawnGround
 
         RemoveChild(terrain);
         terrain.QueueFree();
-        terrain = null;
+        (terrain, terrainLayers, drawn) = (null, null, null);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
     }
 
     /// <summary>
     /// A new Terrain3D (by reflection, through ClassDB) at <paramref name="cm"/>, holding the baked
     /// <paramref name="bytes"/>, with its collision built around <paramref name="collisionTarget"/> and its vertex grid
-    /// shown or not. The view must be in the tree.
+    /// shown or not. The view must be in the tree. With a <paramref name="dress"/> it is drawn with that from the first (<see cref="Dress"/>).
     /// </summary>
-    public void Import(byte[] bytes, int cm, Node3D collisionTarget, bool vertexGrid)
+    public void Import(byte[] bytes, int cm, Node3D collisionTarget, bool vertexGrid, Shader? dress = null)
     {
         var size = GroundSamples.SizeFor(cm);
         using var image = Image.CreateFromData(size, size, false, Image.Format.Rf, bytes);
         terrain = ClassDB.Instantiate("Terrain3D").AsGodotObject() as Node3D
                   ?? throw new InvalidOperationException("Terrain3D is not a Node3D");
+        castsShade = true;
         terrain.Name = "Terrain";
         terrain.Set("vertex_spacing", cm / 100f);
         // Freeing the editor's textures needs the assets saved to a file; the scene keeps none, so it is off.
         terrain.Set("free_editor_textures", false);
         GiveEarth(terrain);
+        if (dress is not null)
+        {
+            // Before it is in the tree: there it makes its own shader ready at once, if it has not another.
+            terrain.Set("material", ClassDB.Instantiate("Terrain3DMaterial"));
+            Dress(dress);
+        }
+
         AddChild(terrain);
+        if (terrain.FindChild("MouseViewport", recursive: true, owned: false) is SubViewport picking)
+        {
+            // It draws the ground once more to tell an editor what is under the mouse. Nobody asks it here, and the whole picture would wait for it at the first start.
+            picking.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
+        }
+
         terrain.Call("change_region_size", RegionSize);
         terrain.Set("collision_target", collisionTarget);
         terrain.Set("collision_mode", CollisionDynamicGame);
         ShowVertexGrid(vertexGrid);
         var data = terrain.Get("data").AsGodotObject();
-        SpacingCm = cm;
+        (SpacingCm, drawn) = (cm, data);
 
         // The vertex at or west of the samples' first point; the image is placed a quarter of a step past it, so
         // Terrain3D's rounding to its grid lands on that vertex whether it rounds down or to the nearest.
@@ -151,7 +171,7 @@ public partial class GroundView : Node3D, IDrawnGround
     /// </summary>
     public (float Height, Vector3 Up) DrawnSurface(float xMetres, float zMetres)
     {
-        if (terrain?.Get("data").AsGodotObject() is not { } data || SpacingCm <= 0)
+        if (terrain is null || drawn is not { } data || SpacingCm <= 0)
         {
             return (float.NaN, Vector3.Up);
         }
@@ -161,7 +181,7 @@ public partial class GroundView : Node3D, IDrawnGround
         var cellZ = MathF.Floor(zMetres / step);
         var fx = Math.Clamp((xMetres / step) - cellX, 0f, 1f);
         var fz = Math.Clamp((zMetres / step) - cellZ, 0f, 1f);
-        float Vertex(float i, float k) => data.Call("get_height", new Vector3((i + 0.25f) * step, 0, (k + 0.25f) * step)).AsSingle();
+        float Vertex(float i, float k) => data.Call(GetHeight, new Vector3((i + 0.25f) * step, 0, (k + 0.25f) * step)).AsSingle();
         var h00 = Vertex(cellX, cellZ);
         var h10 = Vertex(cellX + 1, cellZ);
         var h01 = Vertex(cellX, cellZ + 1);
@@ -188,6 +208,36 @@ public partial class GroundView : Node3D, IDrawnGround
 
     /// <summary>A world coordinate in whole centimetres kept within <see cref="InsideCm"/> of the middle.</summary>
     public static int KeptInside(int cm) => Math.Clamp(cm, -InsideCm, InsideCm);
+
+    /// <summary>
+    /// Draws the ground with a shader of ours in place of Terrain3D's own, or gives it that back with null. Nothing but the picture is changed: the heights and what one stands on are the same.
+    /// </summary>
+    /// <returns>What tells the shader a value; null when there is no ground.</returns>
+    internal Action<string, Variant>? Dress(Shader? shader)
+    {
+        if (terrain?.Get("material").AsGodotObject() is not { } material)
+        {
+            return null;
+        }
+
+        // In a look of ours it is on the land's own layer, for the light that the land itself throws back.
+        // Terrain3D only gives the layer to what it builds from then on, and what is drawn now it built before: it does get that light by day, two to four hundredths of what it has. The look was approved with it.
+        var own = terrainLayers ??= terrain.Call("get_render_layers").AsUInt32();
+        terrain.Call("set_render_layers", shader is null ? own : (own & ~LandLight.ThingsLayer) | LandLight.LandLayer);
+        material.Set("shader_override", shader!);
+        material.Set("shader_override_enabled", shader is not null);
+        return (name, value) => material.Call("set_shader_param", name, value);
+    }
+
+    /// <summary>Whether the ground itself is drawn into the sun's shadow map; as Terrain3D has it from the beginning, it is.</summary>
+    internal void Cast(bool on)
+    {
+        if (castsShade != on)
+        {
+            castsShade = on;
+            terrain?.Set("cast_shadows", (int)(on ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off));
+        }
+    }
 
     /// <summary>Terrain3D's vertex grid overlay (its material's <c>show_vertex_grid</c>), on or off.</summary>
     public void ShowVertexGrid(bool on)

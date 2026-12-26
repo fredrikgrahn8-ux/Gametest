@@ -149,6 +149,9 @@ internal sealed class ThingSurfaces : IDisposable
         }
     }
 
+    /// <summary>How wet it is just now, 0 to 1.</summary>
+    public void ShowWet(float wet) => bodies.ForEach(b => b.Material.SetShaderParameter("rained_on", wet));
+
     /// <summary>Shows a body as used as this. Nothing is built again.</summary>
     public void Show(GeometryInstance3D instance, Wear wear)
     {

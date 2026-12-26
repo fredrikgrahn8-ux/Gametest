@@ -25,17 +25,72 @@ public partial class BorderView : MeshInstance3D
 
         uniform vec3 colour : source_color;
 
+        // How much light there is on it, 0 to 1.
+        uniform float light = 1.0;
+
+        // How high the grass is that is not to hide it, in metres.
+        uniform float over = 0.0;
+
         void vertex() {
             POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+            if (over > 0.0) {
+                vec4 there = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+                vec4 nearer = PROJECTION_MATRIX * vec4(there.xyz * max(1.0 - over / max(length(there.xyz), 0.01), 0.3), 1.0);
+                POSITION.z = nearer.z / nearer.w * POSITION.w;
+            }
             POSITION.z *= 1.0001;
         }
 
         void fragment() {
-            ALBEDO = colour;
+            ALBEDO = colour * light;
         }
         """;
 
-    private static readonly Color LineColour = new(1f, 0.15f, 0.75f);
+    // The same line where it is a mark on wild ground: strong underfoot and gone some way off, so that it never lies as a white thread round the horizon.
+    // It is paint there and has no light of its own: under a lamp it is as bright as what it is painted on, and in the dusk it is as dim.
+    private const string NearCode = """
+            ALBEDO = 0.5 * colour;
+            ROUGHNESS = 0.95;
+            SPECULAR = 0.1;
+            NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+            ALPHA = 0.55 * (1.0 - smoothstep(6.0, 22.0, length(VERTEX)));
+        """;
+
+    private float over;
+    private float light = 1;
+    private bool isNear;
+
+    /// <summary>The line's colour; set before the first <see cref="Replace"/>.</summary>
+    public Color Colour { get; init; } = new(1f, 0.15f, 0.75f);
+
+    /// <summary>The line is seen past grass that is this high, in metres; 0 where nothing grows.</summary>
+    internal void SeeOver(float metres)
+    {
+        over = metres;
+        Tell("over", over);
+    }
+
+    /// <summary>The line is lit by so much, 0 to 1: a painted line in the dusk is no lamp. A mark on wild ground has the light that falls on it instead.</summary>
+    internal void Light(float share)
+    {
+        light = share;
+        Tell("light", light);
+    }
+
+    /// <summary>Whether the line is only seen near by: a mark on wild ground, and not a line drawn over the land.</summary>
+    internal void OnlyNear(bool near)
+    {
+        if (isNear == near)
+        {
+            return;
+        }
+
+        isNear = near;
+        if (Mesh is ImmediateMesh line && line.GetSurfaceCount() > 0)
+        {
+            ((ShaderMaterial)line.SurfaceGetMaterial(0)).Shader = Form();
+        }
+    }
 
     /// <summary>
     /// Replaces whatever was drawn with the given segments (centimetres), each cut to the square of
@@ -57,8 +112,10 @@ public partial class BorderView : MeshInstance3D
             return;
         }
 
-        var material = new ShaderMaterial { Shader = new Shader { Code = ShaderCode } };
-        material.SetShaderParameter("colour", LineColour);
+        var material = new ShaderMaterial { Shader = Form() };
+        material.SetShaderParameter("colour", Colour);
+        material.SetShaderParameter("over", over);
+        material.SetShaderParameter("light", light);
         var mesh = new ImmediateMesh();
         mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles, material);
         foreach (var (from, to) in lines)
@@ -85,6 +142,18 @@ public partial class BorderView : MeshInstance3D
 
         mesh.SurfaceEnd();
         Mesh = mesh;
+    }
+
+    private Shader Form() => new() { Code = isNear
+        ? ShaderCode.Replace("    ALBEDO = colour * light;", NearCode, StringComparison.Ordinal).Replace("render_mode unshaded, ", "render_mode ", StringComparison.Ordinal)
+        : ShaderCode };
+
+    private void Tell(string what, float value)
+    {
+        if (Mesh is ImmediateMesh line && line.GetSurfaceCount() > 0)
+        {
+            ((ShaderMaterial)line.SurfaceGetMaterial(0)).SetShaderParameter(what, value);
+        }
     }
 
     /// <summary>A flat line from <paramref name="from"/> to <paramref name="to"/> cut into pieces laid on the ground.</summary>

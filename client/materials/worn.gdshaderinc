@@ -760,4 +760,13 @@ void fragment() {
 	METALLIC = metal;
 	ROUGHNESS = min(rough, 1.0);
 	SPECULAR = shine;
+#ifdef THING
+	if (rained_on > 0.0) {
+		// Wet: darker where the coat is dull, and a film that shines on what faces up, and runs in threads down what is upright.
+		float film = rained_on * sky * mix(0.35 + 0.65 * smoothstep(0.4, 0.6, texture(chance, at * vec3(0.004, 0.0007, 0.004)).x), 1.0, ramp(0.1, 0.8, out_of.y));
+		ALBEDO *= 1.0 - 0.42 * film * smoothstep(0.35, 0.8, rough);
+		ROUGHNESS = mix(ROUGHNESS, 0.16, 0.85 * film);
+		SPECULAR = mix(SPECULAR, 0.5, film);
+	}
+#endif
 }

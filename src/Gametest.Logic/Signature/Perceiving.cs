@@ -49,4 +49,14 @@ public static class Perceiving
             ? Channels.Heat
             : Sensing.Notices(Person, other, distanceCm, clearLine, conditions);
     }
+
+    /// <summary>
+    /// What a person notices of another behind a solid thing: what is loud enough to be heard or felt round it, as with a
+    /// blocked line, and nothing for being near (<see cref="NearCm"/>).
+    /// </summary>
+    /// <param name="other">What the other gives off.</param>
+    /// <param name="distanceCm">The distance on the ground plane.</param>
+    /// <param name="conditions">How far each channel carries now.</param>
+    public static Channels Heard(ChannelStrengths other, int distanceCm, ChannelPercents conditions) =>
+        Sensing.Notices(Person, other, distanceCm, false, conditions);
 }

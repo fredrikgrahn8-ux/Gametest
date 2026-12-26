@@ -60,12 +60,13 @@ internal sealed class StepWalk(InputMap map, IReadOnlySet<string> holdsOn)
         return problems;
     }
 
-    // An ability's key answers a countdown. It is pressed only where the step has said that the countdown comes.
+    // An ability's key answers a countdown. It is pressed only where the step has said that the countdown comes, or that the
+    // number keys do something else in it.
     private IEnumerable<string> Countdown(PlayStep step, string text)
     {
-        foreach (var key in Markup.Keys(text).Where(k => map.IsAbility(k) && step.Ready?.Press != k))
+        foreach (var key in Markup.Keys(text).Where(k => step.Numbers is null && map.IsAbility(k) && step.Ready?.Press != k))
         {
-            yield return $"presses [{key}], which answers a countdown, without \"ready\": write there after how many seconds it comes, what the screen says, and what happens when it is missed";
+            yield return $"presses [{key}], which answers a countdown, without \"ready\": write there after how many seconds it comes, what the screen says, and what happens when it is missed; or, in an open locker or bank or for a shot, say so in \"numbers\"";
         }
 
         if (step.Ready is { } ready && !map.IsAbility(ready.Press))

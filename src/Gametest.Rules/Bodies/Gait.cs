@@ -1,5 +1,10 @@
 namespace Gametest.Rules.Bodies;
 
+/// <summary>How a body goes: what its legs are told, all at once.</summary>
+/// <param name="Speed">The speed shown, in metres a second.</param>
+/// <param name="Strolls">Whether its slow steps are the calm walk's (<see cref="Gait.AsSaid"/>).</param>
+public readonly record struct Going(double Speed, bool Strolls);
+
 /// <summary>Which clip plays and how fast.</summary>
 /// <param name="Clip">The one clip that plays.</param>
 /// <param name="PlayRate">Its time scale; 1 plays it as authored.</param>
@@ -21,6 +26,9 @@ public static class Gait
     public const string Idle = "Idle_Loop";
     public const string Walk = "Walk_Loop";
     public const string Jog = "Jog_Fwd_Loop";
+
+    /// <summary>The calm walk of one who says that it strolls (<see cref="AsSaid"/>): of the two people alone, in <c>client/people/moves.res</c>.</summary>
+    public const string Stroll = "Stroll";
     public const string Sprint = "Sprint_Loop";
 
     // Natural speeds, in metres per second: the speed at which the clip's planted foot stands still. Measured on
@@ -35,11 +43,14 @@ public static class Gait
     //   left is stillest at 6.435 m/s, the right at about 8.6 m/s. Read from the toes, both feet are stillest together at
     //   8.69 m/s (2.44 cm and 2.41 cm); with steps of 1/960 s, at about 8.55 m/s. 6.435 m/s, the flat-foot figure used
     //   before, slid the left foot 4.5 cm at the match's run speed.
+    // - Stroll (24 December 2026): the two people's own legs at 1.7 m/s, the clip's speed scanned in steps of 0.1 % and planted
+    //   means flat; the mean of the man's and the woman's, 1.165 and 1.160 m/s.
     // The root's travel in UAL1_Standard_RM.glb, used first, is not the planted foot's speed: 1.3 m in 1.3333 s
     // (0.975 m/s) for the walk, 5.0 m in 0.9333 s (5.357 m/s) for the jog, 5.5 m in 0.6667 s (8.25 m/s) for the sprint.
     public const double IdleSpeed = 0;
     public const double WalkSpeed = 1.006;
     public const double JogSpeed = 5.968;
+    public const double StrollSpeed = 1.163;
     public const double SprintSpeed = 8.69;
 
     /// <summary>Below this shown speed (metres per second) the body stands.</summary>
@@ -63,8 +74,9 @@ public static class Gait
     /// <summary>
     /// The clip and play rate for a body moving at <paramref name="shownSpeedMetresPerSecond"/>. A longer leg
     /// (<paramref name="legLengthRatio"/> above 1) makes a longer stride, so the clips' natural speeds scale with it.
+    /// <paramref name="sprintStride"/> is how much longer still a body's stride is in the sprint, where it lands on its toes.
     /// </summary>
-    public static GaitPick Pick(double shownSpeedMetresPerSecond, double legLengthRatio = 1.0)
+    public static GaitPick Pick(double shownSpeedMetresPerSecond, double legLengthRatio = 1.0, double sprintStride = 1.0)
     {
         if (!double.IsFinite(legLengthRatio) || legLengthRatio <= 0)
         {
@@ -87,21 +99,35 @@ public static class Gait
             clip = Jog;
         }
 
-        return Play(clip, shownSpeedMetresPerSecond, legLengthRatio);
+        return Play(clip, shownSpeedMetresPerSecond, legLengthRatio, sprintStride);
     }
+
+    /// <summary>
+    /// The pick of a body that may stroll: whoever does has a clip of its own at every speed up to <see cref="PersonBearing.CreepsBelow"/>,
+    /// with a longer step than the walk's, as one takes who goes calmly. One foot is always on the ground in it, so it is for
+    /// anyone who is to go steadily at such a speed, whatever the reason, also where the jog's clip is still held. A body that has
+    /// no such clip is not asked.
+    /// </summary>
+    /// <param name="pick">The pick by the speed alone.</param>
+    /// <param name="strolls">Whether it strolls when it goes slowly.</param>
+    /// <param name="shownSpeedMetresPerSecond">The speed shown.</param>
+    /// <param name="legLengthRatio">How much longer its legs are.</param>
+    /// <returns>The pick to play.</returns>
+    public static GaitPick AsSaid(GaitPick pick, bool strolls, double shownSpeedMetresPerSecond, double legLengthRatio = 1.0) =>
+        strolls && shownSpeedMetresPerSecond is >= IdleBelow and <= PersonBearing.CreepsBelow ? Play(Stroll, shownSpeedMetresPerSecond, legLengthRatio) : pick;
 
     /// <summary>
     /// <paramref name="clip"/> played so that it covers <paramref name="shownSpeedMetresPerSecond"/>: at the shown speed
     /// over its natural speed for the leg-length ratio, the sprint at most <see cref="MaxSprintRate"/>; idle at rate 1.
     /// </summary>
-    public static GaitPick Play(string clip, double shownSpeedMetresPerSecond, double legLengthRatio = 1.0)
+    public static GaitPick Play(string clip, double shownSpeedMetresPerSecond, double legLengthRatio = 1.0, double sprintStride = 1.0)
     {
         if (clip == Idle)
         {
             return new GaitPick(Idle, 1);
         }
 
-        var rate = shownSpeedMetresPerSecond / (legLengthRatio * ClipSpeed(clip));
+        var rate = shownSpeedMetresPerSecond / (legLengthRatio * ClipSpeed(clip) * (clip == Sprint ? sprintStride : 1));
         return new GaitPick(clip, clip == Sprint ? Math.Min(rate, MaxSprintRate) : rate);
     }
 
@@ -134,6 +160,7 @@ public static class Gait
     private static double ClipSpeed(string clip) => clip switch
     {
         Walk => WalkSpeed,
+        Stroll => StrollSpeed,
         Jog => JogSpeed,
         Sprint => SprintSpeed,
         _ => IdleSpeed,
@@ -188,8 +215,9 @@ public sealed class GaitTracker
             }
 
             var elapsedMs = timeMs - _lastMs;
-            // After a stop the old speed is not carried into the new move, and the stale position is no measure of it.
-            _shown = elapsedMs >= StallMs ? 0 : Gait.ShownSpeed(_shown, distance * 1000.0 / elapsedMs, elapsedMs / 1000.0);
+            // After a stop the old speed is not carried into the new move, and the stale position is no measure of it; nor is a
+            // jump to a new place a speed.
+            _shown = elapsedMs >= StallMs || distance * 100 > Interpolator.NewPlaceCm ? 0 : Gait.ShownSpeed(_shown, distance * 1000.0 / elapsedMs, elapsedMs / 1000.0);
         }
 
         _seen = true;

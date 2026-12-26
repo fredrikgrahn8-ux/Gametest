@@ -1,3 +1,4 @@
+using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 
 namespace Gametest.Rules.Tests;
@@ -27,11 +28,19 @@ public class CrateLookTests
 
     [Fact]
     public void ACassetteIsLabelledByItsName() =>
-        Assert.Equal("cassette, 11.3 kg", CrateLook.Label(CellThings.Cassette));
+        Assert.Equal("cassette, 11.0 kg", CrateLook.Label(CellThings.Cassette));
+
+    // Its recipe is a crate's, and its weight without what lies in it says nothing.
+    [Fact]
+    public void ABackpackSomebodyLeftIsLabelledAsOne()
+    {
+        Assert.Equal("backpack", CrateLook.Label(Backpacks.IdOf(2, 1), Backpacks.Recipe));
+        Assert.Equal("cassette, 11.0 kg", CrateLook.Label(7, CellThings.Cassette));
+    }
 
     [Fact]
     public void ACellPackIsLabelledByItsName() =>
-        Assert.Equal("cell pack, 3.8 kg", CrateLook.Label(CellThings.Pack));
+        Assert.Equal("cell pack, 1.0 kg", CrateLook.Label(CellThings.Pack));
 
     [Fact]
     public void TheFirstCrateRecipeIsLabelledAsACrate() =>

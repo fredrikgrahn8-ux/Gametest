@@ -1,0 +1,959 @@
+{
+  "title": {
+    "sv": "En hel kväll på höglandet",
+    "en": "A whole evening on the highland"
+  },
+  "intro": "Du spelar hela kvällen en gång till, nu som den sista av fjorton delar. Tolv av meningarna känner du igen. Tre är nya: att ingen skjuter i staden, var staden slutar, och banken. Dessutom är det som ibland fick spelet att dö vid start lagat, och det har du inte spelat med än. Det är 15 meningar i två starter, ungefär 60 minuter med förberedelserna. En person räcker: du styr båda.",
+  "unlocks": "Därefter kan du merga kvällen. Alla fjorton delarna följer med på en gång.",
+  "english": "*#$PR is the last of fourteen parts, and holds the whole evening. It is merged alone, as a merge commit, and takes the other thirteen with it.* Twelve of the sentences were played in #143 on 26 December 2026 and held; 3, 4 and 13 are new. The mend of the crash at the start was made after that play. One person plays both windows.",
+  "system": "Windows",
+  "machine": "Windows (Ryzen 5 5600G)",
+  "who": "the whole evening, last of fourteen parts (#$PR)",
+  "sentenceFiles": [
+    "sentences/first-expedition.feature",
+    "sentences/distress-signal.feature"
+  ],
+  "feel": "a whether it is clear where the town ends / b whether the bank can be understood / c anything that is worse than in #143; 1 to 5 each, or some words",
+  "untried": [
+    {
+      "id": "no-shots",
+      "what": {
+        "sv": "att försöka skjuta inne i staden",
+        "en": "trying to shoot in the town"
+      }
+    },
+    {
+      "id": "edge",
+      "what": {
+        "sv": "att se var staden slutar",
+        "en": "seeing where the town ends"
+      }
+    },
+    {
+      "id": "bank",
+      "what": {
+        "sv": "att ta ut en cell ur banken",
+        "en": "taking a cell out of the bank"
+      }
+    }
+  ],
+  "holdsOn": [
+    {
+      "key": "E",
+      "rule": "src/Gametest.Rules/WorkHold.cs"
+    }
+  ],
+  "before": {
+    "minutes": 5,
+    "note": "Det första fönstret heter @Vänster och det andra @Höger. [F1] byter vilket du styr, och bara det du styr tar emot tangenter. Gå med [W] [A] [S] [D] och vrid med musen. Du joggar från början; [X] byter mellan att jogga och gå, [Shift] springer och [Ctrl] kryper. [E] gör det som står på kortet vid din person: tryck kort, eller håll när det står {hold}. Med två fönster på samma dator hör du bara dina egna ljud: stegen och skotten från den andra hörs inte, och det är inget fel. Fönstret du inte styr ritar med flit bara tio bilder i sekunden, så det ser lite hackigt ut. Det blir mjukt så fort du styr det. *Stäng alltid* med [Esc] och krysset, aldrig med Ctrl+C.",
+    "steps": [
+      {
+        "in": "page",
+        "do": "öppna den här sidan på telefonen om du kan, och stäng sedan webbläsaren och andra tunga program på datorn. De två raderna som startar spelet är korta och går att skriva av.",
+        "until": "De två spelfönstren tar ungefär 7 GB minne tillsammans. Är minnet slut kan spelet dö mitt i."
+      },
+      {
+        "in": "powershell",
+        "do": "öppna ett *nytt* fönster på Windows."
+      },
+      {
+        "in": "powershell",
+        "do": "kör raden.",
+        "until": "Svaret ska börja med {fredrik@}. Är det tomt: säg till mig i chatten innan du går vidare.",
+        "run": "$env:GAMETEST_SERVER"
+      }
+    ]
+  },
+  "also": {
+    "sv": "Hur många gånger startade du spelet, och hur många gånger försvann ett fönster av sig självt? Skriv till exempel: 2 starter, 0 försvann.",
+    "en": "How many starts were made, and how many windows went away by themselves"
+  },
+  "ifStuck": "Försvinner ett av fönstren, eller båda: det hände ungefär tre gånger av hundra förra gången, oftast just när spelet startade, och ska vara lagat nu. Händer det ändå är det inte ditt fel, och jag vill veta det. I det som är kvar kan det stå {Something went wrong}. Skriv upp vad klockan är, stäng det fönster som är kvar som i startens sista steg, vänta tills PowerShell svarar och kör startens rad igen. Starten börjar om från början, men det du redan har svarat står kvar. Gör likadant om det står {The server is silent} i mer än en halv minut. Är ett fönster svart, står det stilla, eller är det hackigt fast du styr det: klicka i det eller tryck [F1]. Hjälper inte det: stäng båda fönstren, skriv `$env:GAMETEST_DRAW_BOTH = \"1\"` i samma PowerShell-fönster och kör startens rad igen. Händer samma fel två gånger på samma ställe: välj *Håller inte*, skriv vad du såg och när, och ta nästa start.",
+  "starts": [
+    {
+      "title": {
+        "sv": "hela kvällen, från uppdraget till betalningen",
+        "en": "the whole evening, from the order to the pay"
+      },
+      "minutes": 40,
+      "preset": "evening",
+      "tried": [
+        {
+          "system": "Linux",
+          "date": "2026-12-26",
+          "by": "AI, with a script that pressed the keys"
+        }
+      ],
+      "overview": [
+        {
+          "what": "Staden: uppdrag, packning och ett skott som inte går, 6 min",
+          "first": "tar uppdraget, packar, försöker skjuta",
+          "second": "packar",
+          "you": "[E] vid tavlan och skåpen, [Tab] och ett försök att skjuta"
+        },
+        {
+          "what": "Vägen ut, 4 min",
+          "first": "går",
+          "second": "följer efter",
+          "you": "[T] en gång, [Alt] i porten, sedan går du"
+        },
+        {
+          "what": "Höljet, 2 min",
+          "first": "arbetar",
+          "second": "väntar",
+          "you": "håll [E], och [1] efter ungefär 35 s"
+        },
+        {
+          "what": "Låset, 1,5 min",
+          "first": "arbetar",
+          "second": "väntar",
+          "you": "håll [E], och [1] efter ungefär 50 s"
+        },
+        {
+          "what": "Malmtanken, 1,5 min",
+          "first": "gör klart låset av sig självt",
+          "second": "arbetar",
+          "you": "håll [E]"
+        },
+        {
+          "what": "Lyftet, 1 min",
+          "first": "arbetar",
+          "second": "arbetar av sig självt",
+          "you": "håll [E]"
+        },
+        {
+          "what": "Hem i skymningen, 6 min",
+          "first": "går, och kryper förbi bojarna",
+          "second": "följer efter",
+          "you": "[T] en gång, sedan går du"
+        },
+        {
+          "what": "Leverans, försäljning och banken, 6 min",
+          "first": "levererar 500 malm",
+          "second": "levererar 100, säljer resten och tar ut en cell",
+          "you": "[E] några gånger, en siffra i banken"
+        }
+      ],
+      "steps": [
+        {
+          "use": "menu"
+        },
+        {
+          "in": "both",
+          "do": "titta. Det står {Getting the highland ready} i båda. Rör inget.",
+          "until": "Vänta tills staden syns i båda. Första gången tar det en halv minut, ibland en och en halv. Har det gått tre minuter, eller försvinner ett av fönstren: stäng det som är kvar, vänta tills PowerShell svarar och kör raden igen.",
+          "looksWrong": "ett av fönstren kan bli klart långt före det andra, och bilden kan stå stilla under tiden."
+        },
+        {
+          "in": "both",
+          "do": "titta överst. I det ena står det {This window has no keys}: det fönstret tar inte emot tangenterna. Är det @Vänster: tryck [F1]. Nu styr du @Vänster.",
+          "until": "Meningen ska stå i @Höger.",
+          "to": "first"
+        },
+        {
+          "in": "first",
+          "do": "titta dig omkring med musen, och gå sedan fram till tavlan rakt framför dig.",
+          "until": "Gå tills det står {Take the order} vid din person.",
+          "click": true
+        },
+        {
+          "in": "first",
+          "do": "läs kortet och tryck [E].",
+          "until": "Överst ska det stå {The order is yours}.",
+          "shows": [
+            1
+          ]
+        },
+        {
+          "in": "first",
+          "do": "dra ut kameran med mushjulet. Vänd dig sedan om och gå några steg bort från tavlan. Så länge du står vid den täcker kortet nästa rad.",
+          "until": "Nere till vänster ska det stå {Pack at your locker}, åt vilket håll det är och hur långt.",
+          "shows": [
+            1
+          ]
+        },
+        {
+          "ask": 1
+        },
+        {
+          "in": "first",
+          "do": "är bilden för långsam för att spela? Tryck [F4] *en gång*, så ritas landet enklare. Går det bra: tryck inte. Det gäller hela kvällen, och landet ändras bara när du trycker.",
+          "until": "Efter trycket ska det stå {look 3 of 3} överst i fem sekunder, eller {look 2 of 3}. Trean är lättast för datorn. Ett tryck till efter trean ger {look 1 of 3}, som är tyngst: tryck då två gånger till. @Höger byter strax efter, av sig självt."
+        },
+        {
+          "in": "first",
+          "do": "gå till skåpen. De sitter på långsidan av det långa huset på andra sidan gården.",
+          "until": "Gå tills det står {Open your locker}. Lägg märke till om kameran hoppar när du är nära husen: jag frågar i slutet."
+        },
+        {
+          "in": "first",
+          "do": "tryck [E], sedan [1] och [2].",
+          "until": "Det ska stå {with you} på de två raderna.",
+          "numbers": "rows",
+          "shows": [
+            2
+          ]
+        },
+        {
+          "in": "first",
+          "do": "tryck [3], läs överst, och tryck sedan [E] så att skåpet stängs.",
+          "numbers": "rows",
+          "shows": [
+            2
+          ]
+        },
+        {
+          "ask": 2
+        },
+        {
+          "in": "first",
+          "do": "tryck [F1]. Nu styr du @Höger.",
+          "to": "second"
+        },
+        {
+          "in": "second",
+          "do": "gå till samma skåp. Tryck [E], sedan [2] och [3], och [E] igen.",
+          "until": "Två rader ska säga {with you} innan du stänger.",
+          "numbers": "rows",
+          "looksWrong": "skåpet är fullt igen. Var och en har ett eget."
+        },
+        {
+          "in": "second",
+          "do": "tryck [F1]. Nu styr du @Vänster.",
+          "to": "first"
+        },
+        {
+          "in": "first",
+          "do": "vänd dig mot @Högers person, som står vid skåpen. Tryck [Tab].",
+          "until": "Vid den personen ska det stå ett tal i procent.",
+          "shows": [
+            3
+          ],
+          "relies": [
+            "no-shots"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "tryck [1].",
+          "until": "Överst ska det stå {No shots in town}. Inget skott ska höras eller synas.",
+          "numbers": "shots",
+          "shows": [
+            3
+          ],
+          "relies": [
+            "no-shots"
+          ],
+          "looksWrong": "@Höger märker ingenting. Det är meningen."
+        },
+        {
+          "in": "first",
+          "do": "tryck [Tab] igen, så att siktet släpper."
+        },
+        {
+          "ask": 3
+        },
+        {
+          "in": "first",
+          "do": "tryck [T] och gå tillbaka över gården, förbi tavlan och fram till porten. Den är till vänster bortom tavlan. Stanna till en gång på vägen, och stanna sedan strax innan du går igenom porten.",
+          "until": "Titta i @Höger under tiden: den personen ska gå efter av sig själv. Står det {Your comrade cannot get to you} har den fastnat: gå tillbaka mot den.",
+          "shows": [
+            5
+          ]
+        },
+        {
+          "in": "first",
+          "do": "håll [Alt] och läs nere till vänster.",
+          "until": "Där ska det stå {In town, no shots here}. Håll kvar [Alt].",
+          "holds": [
+            "Alt"
+          ],
+          "shows": [
+            4
+          ],
+          "relies": [
+            "edge"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "gå ut genom porten med [Alt] nere, och några steg till. Släpp sedan [Alt].",
+          "until": "Raden ska bytas till {Free land} och {no one comes to help}.",
+          "up": [
+            "Alt"
+          ],
+          "shows": [
+            4
+          ],
+          "relies": [
+            "edge"
+          ]
+        },
+        {
+          "ask": 4
+        },
+        {
+          "in": "first",
+          "do": "tryck [X] och gå en bit. Håll sedan [Ctrl] och gå en bit till. Släpp, och tryck [X] igen.",
+          "until": "Överst står det {Walk} och sedan {Jog}. Känn efter om krypandet är tydligt långsammare än gåendet: jag frågar i slutet.",
+          "up": [
+            "Ctrl"
+          ],
+          "shows": [
+            5
+          ]
+        },
+        {
+          "ask": 5
+        },
+        {
+          "in": "first",
+          "do": "gå till silon. Raden nere till vänster, {Fetch the ore at the silo}, visar vägen. Det tar knappt tre minuter.",
+          "until": "Regnet ska ge sig på vägen eller strax efteråt. Gå ända fram till luckan på silon.",
+          "shows": [
+            10
+          ],
+          "looksWrong": "halvvägs går du mellan bojar som lyssnar, och det står {A line of listening buoys ahead}. På väg ut är ni lätta och det regnar: då hör de er inte, så fortsätt i vanlig fart."
+        },
+        {
+          "in": "first",
+          "do": "håll [E]. Först tar du fram skärbrännaren, sedan börjar arbetet av sig självt. Håll kvar [E] också när du trycker [1]. Rör inte mushjulet vid silon: där byter det arbetssätt, och tiderna här stämmer inte längre.",
+          "until": "Håll i ungefär två minuter, tills det står {Bypass the lock}. Släpp då.",
+          "up": [
+            "E"
+          ],
+          "ready": {
+            "in": 35,
+            "as": "ett nytt kort på nedre delen av skärmen, med en nedräkning,",
+            "sees": "Cut lost in",
+            "press": "1",
+            "missed": "steget börjar om från början. Håll kvar [E] och tryck [1] nästa gång."
+          }
+        },
+        {
+          "in": "first",
+          "do": "håll [E] igen. Du byter till det andra verktyget, och sedan börjar låset.",
+          "until": "När nedräkningen är borta: fortsätt hålla [E] och läs nästa steg. Står det {Take out the breaching tool} på nedräkningens kort: tryck [1], vänta fyra sekunder och tryck [1] igen.",
+          "holds": [
+            "E"
+          ],
+          "ready": {
+            "in": 50,
+            "as": "ett nytt kort på nedre delen av skärmen, med en nedräkning,",
+            "sees": "Alarm in",
+            "press": "1",
+            "missed": "ett larm ljuder i ungefär en minut. Arbetet går vidare ändå, så fortsätt."
+          }
+        },
+        {
+          "in": "first",
+          "do": "lämna över. Håll kvar [E], tryck kort på [F1], släpp sedan [E]. Nu styr du @Höger.",
+          "until": "I @Vänster ska det stå {goes on for you}. Gör det inte det: gå vidare ändå, och gör klart låset i @Vänster efter nästa steg.",
+          "holds": [
+            "E"
+          ],
+          "to": "second",
+          "shows": [
+            6
+          ]
+        },
+        {
+          "in": "second",
+          "do": "gå fram till luckan och håll [E]. Klicka inte i @Vänster: då slutar det arbeta.",
+          "until": "Det ska stå {Free the ore tank}. Står det {step closer}: gå ett steg närmare och håll [E] igen. Håll kvar i en och en halv minut, tills det står {Lift aboard together} och {waits for your comrade}.",
+          "holds": [
+            "E"
+          ],
+          "shows": [
+            6
+          ]
+        },
+        {
+          "in": "second",
+          "do": "lämna över. Håll kvar [E], tryck kort på [F1], släpp sedan [E]. Nu styr du @Vänster.",
+          "until": "I @Höger ska det stå {goes on for you}.",
+          "holds": [
+            "E"
+          ],
+          "to": "first",
+          "shows": [
+            6
+          ]
+        },
+        {
+          "ask": 6
+        },
+        {
+          "in": "first",
+          "do": "håll [E] i en minut.",
+          "until": "Håll tills det står {You hold 500 ore}, och släpp. Läs i @Höger också.",
+          "up": [
+            "E"
+          ],
+          "shows": [
+            7
+          ],
+          "looksWrong": "@Höger släpper av sig självt när lyftet är klart."
+        },
+        {
+          "ask": 7
+        },
+        {
+          "in": "first",
+          "do": "tryck [T] och vänd dig om. Gå rakt mot staden, i vanlig fart. Raden {Deliver your ore at the board} visar vägen, nere till vänster när du har gått några steg.",
+          "until": "Inom en halv minut går du förbi en boj som lyssnar. Läs överst i båda fönstren.",
+          "shows": [
+            8
+          ],
+          "looksWrong": "det händer inget mer än att bojen hör er. Ingen kommer."
+        },
+        {
+          "ask": 8
+        },
+        {
+          "in": "first",
+          "do": "fortsätt tills det står {A line of listening buoys ahead}, och stanna när raden nere till vänster visar ungefär 500 m. Leta efter två mycket små gula ljus vid marken, ett på var sida om stadens ljus. Där står bojarna.",
+          "until": "Gå sedan rakt mot stadens ljus, mitt emellan bojarna, tills raden visar ungefär 460 m. Bojarna hamnar då utanför bilden, åt sidorna."
+        },
+        {
+          "in": "first",
+          "do": "kryp: håll [Ctrl] och [W].",
+          "until": "Kryp i ungefär en och en halv minut, tills raden visar 350 m, och släpp. Läs överst under tiden.",
+          "up": [
+            "Ctrl",
+            "W"
+          ],
+          "shows": [
+            9
+          ],
+          "looksWrong": "@Höger kryper också, av sig självt."
+        },
+        {
+          "ask": 9
+        },
+        {
+          "in": "first",
+          "do": "gå hem genom porten och fram till tavlan. Se dig omkring på vägen.",
+          "until": "Gå tills det står {Deliver 100 ore}.",
+          "shows": [
+            10
+          ],
+          "looksWrong": "det är mörkare i stan än du är van vid. Lamporna ska lysa."
+        },
+        {
+          "ask": 10
+        },
+        {
+          "in": "first",
+          "do": "tryck [E] fem gånger, med en sekund emellan.",
+          "until": "Det ska stå {Your order} och {100 ore wanted}.",
+          "shows": [
+            11
+          ]
+        },
+        {
+          "in": "first",
+          "do": "tryck [F1]. Nu styr du @Höger.",
+          "to": "second",
+          "shows": [
+            11
+          ]
+        },
+        {
+          "in": "second",
+          "do": "gå fram till tavlan, läs kortet och tryck [E] *en gång*.",
+          "until": "Läs överst i båda fönstren.",
+          "shows": [
+            11
+          ]
+        },
+        {
+          "ask": 11
+        },
+        {
+          "in": "second",
+          "do": "gå några steg bort från tavlan. Då kommer raden {Sell your ore at the counter} nere till vänster. Följ den till köparens disk.",
+          "until": "Gå tills det står {Sell 100 ore}."
+        },
+        {
+          "in": "second",
+          "do": "tryck [E] med en sekund emellan, tills hon inte köper mer. Det blir fyra gånger.",
+          "shows": [
+            12
+          ]
+        },
+        {
+          "ask": 12
+        },
+        {
+          "in": "second",
+          "do": "gå några steg bort från disken.",
+          "until": "Då kommer kortet {The evening so far}. Läs det."
+        },
+        {
+          "in": "second",
+          "do": "gå till banken. Ställ dig vänd mot disken igen: då ligger banken till vänster, ungefär 20 m bort. Det är det lilla huset med en stor skylt över taket, ett batteri med tre streck.",
+          "until": "Gå tills det står {Open the bank}. Kom ihåg hur många celler det står att du har på kontot.",
+          "shows": [
+            13
+          ],
+          "relies": [
+            "bank"
+          ]
+        },
+        {
+          "in": "second",
+          "do": "tryck [E], sedan [3].",
+          "until": "Raden heter {Take out a cell pack}, 1.0 kg, och kontot ska minska med 1.0. Tryck inte på fler siffror.",
+          "numbers": "rows",
+          "shows": [
+            13
+          ],
+          "relies": [
+            "bank"
+          ]
+        },
+        {
+          "in": "second",
+          "do": "tryck [E] så att banken stängs, och sedan [B].",
+          "until": "Nu ska det ligga två {Cell pack}, var och en {1.00 of 1 kWh}: den ena tog du ur skåpet, den andra ur banken. Tryck [B] igen.",
+          "shows": [
+            13
+          ],
+          "relies": [
+            "bank"
+          ]
+        },
+        {
+          "ask": 13
+        },
+        {
+          "use": "close"
+        }
+      ]
+    },
+    {
+      "title": {
+        "sv": "någon blir skjuten, ropar på hjälp och hämtar sin ryggsäck",
+        "en": "one is shot, calls for help and fetches the backpack"
+      },
+      "minutes": 10,
+      "preset": "outpost-distress",
+      "tried": [
+        {
+          "system": "Linux",
+          "date": "2026-12-26",
+          "by": "AI, with a script that pressed the keys"
+        },
+        {
+          "system": "Windows",
+          "date": "2026-12-26",
+          "by": "owner, in #143"
+        }
+      ],
+      "overview": [
+        {
+          "what": "Siktet, 20 s",
+          "first": "siktar",
+          "second": "står stilla",
+          "you": "[Tab], sedan väntar du"
+        },
+        {
+          "what": "Skotten, 20 s",
+          "first": "skjuter",
+          "second": "träffas och faller",
+          "you": "skjut fem eller sex gånger"
+        },
+        {
+          "what": "Ropet, 25 s",
+          "first": "väntar",
+          "second": "ropar och vaknar i staden",
+          "you": "håll [E] i 2 s"
+        },
+        {
+          "what": "Tillbaka till ryggsäcken, 3 min",
+          "first": "väntar",
+          "second": "går",
+          "you": "[E] vid ryggsäcken"
+        }
+      ],
+      "steps": [
+        {
+          "use": "menu"
+        },
+        {
+          "in": "both",
+          "do": "titta. Vänta tills landet och de två personerna syns i båda.",
+          "until": "Det kan ta lika lång tid som första gången. Försvinner ett av fönstren: gör som i första starten."
+        },
+        {
+          "in": "both",
+          "do": "titta överst. Står det {This window has no keys} i @Vänster: tryck [F1]. Nu styr du @Vänster.",
+          "to": "first"
+        },
+        {
+          "in": "first",
+          "do": "den andra står rakt framför dig, nästan gömd bakom din egen person. Tryck [Tab] och stå stilla. Du behöver inte sikta.",
+          "until": "Vid den andra personen står ett tal i procent. Vänta tills det är 100 %, ungefär 20 s. Skjuter du tidigare behövs många fler skott.",
+          "click": true,
+          "looksWrong": "nere till vänster står det {An order waits at the board}. Det hör inte till den här starten."
+        },
+        {
+          "in": "first",
+          "do": "tryck [1], vänta tre sekunder, och tryck igen.",
+          "until": "Fortsätt tills det står {You are down} i @Höger. Det blir fem eller sex skott.",
+          "numbers": "shots"
+        },
+        {
+          "in": "first",
+          "do": "tryck [F1]. Nu styr du @Höger.",
+          "to": "second",
+          "shows": [
+            14
+          ]
+        },
+        {
+          "in": "second",
+          "do": "håll [E] i två sekunder.",
+          "until": "Släpp när det står {Help is on its way}. Står det {the call was lost}: släpp och håll [E] igen.",
+          "up": [
+            "E"
+          ],
+          "shows": [
+            14
+          ]
+        },
+        {
+          "in": "second",
+          "do": "vänta ungefär 20 s.",
+          "until": "Personen ska vakna i staden. Läs överst.",
+          "shows": [
+            14
+          ]
+        },
+        {
+          "ask": 14
+        },
+        {
+          "in": "second",
+          "do": "gå ut genom porten och till silon igen. Raden {Your backpack} visar vägen. Det tar ungefär tre minuter.",
+          "until": "Gå tills det står {Take what you can carry}. Ta inget ur skåpet där du vaknar.",
+          "shows": [
+            15
+          ]
+        },
+        {
+          "in": "second",
+          "do": "tryck [E].",
+          "until": "Läs överst.",
+          "shows": [
+            15
+          ]
+        },
+        {
+          "ask": 15
+        },
+        {
+          "use": "close"
+        },
+        {
+          "in": "page",
+          "do": "skriv tre korta svar i rutan {Hur känns tiderna och siffrorna?} längst ner. Skriv 1 till 5 för varje, där 5 är bäst, eller några ord. *a*: förstod du var staden slutar? *b*: gick banken att förstå? *c*: var något sämre än när du spelade kvällen förra gången?",
+          "until": "Skriv till exempel: a 4, b 2, c nej."
+        }
+      ]
+    }
+  ],
+  "sentences": [
+    {
+      "title": {
+        "sv": "Jag tar uppdraget",
+        "en": "I take the order"
+      },
+      "given": {
+        "sv": "jag står vid tavlan i @Vänster",
+        "en": "me at the board in the first window"
+      },
+      "when": {
+        "sv": "jag trycker [E] och går några steg från tavlan",
+        "en": "I press [E] and go a few steps from the board"
+      },
+      "then": {
+        "sv": "det står {The order is yours}, och vad jag ska göra härnäst: {Pack at your locker}",
+        "en": "it says {The order is yours}, and what comes next: {Pack at your locker}"
+      }
+    },
+    {
+      "title": {
+        "sv": "Bara två saker följer med",
+        "en": "Only two things go with me"
+      },
+      "given": {
+        "sv": "två saker ur skåpet är med mig",
+        "en": "two things out of the locker with me"
+      },
+      "when": {
+        "sv": "jag trycker på siffran för en tredje",
+        "en": "I press the number of a third"
+      },
+      "then": {
+        "sv": "det står {Only two things go with you}, och den tredje ligger kvar",
+        "en": "it says {Only two things go with you}, and the third stays"
+      }
+    },
+    {
+      "title": {
+        "sv": "Ingen skjuter i staden",
+        "en": "No one shoots in town"
+      },
+      "given": {
+        "sv": "båda är i staden, och mitt sikte är på den andra",
+        "en": "both of us in town and my lock on the other"
+      },
+      "when": {
+        "sv": "jag trycker [1]",
+        "en": "I press [1]"
+      },
+      "then": {
+        "sv": "inget skott går av, och det står {No shots in town}",
+        "en": "no shot is fired, and it says {No shots in town}"
+      }
+    },
+    {
+      "title": {
+        "sv": "Jag ser var staden slutar",
+        "en": "I can see where the town ends"
+      },
+      "given": {
+        "sv": "jag står innanför porten med [Alt] nere",
+        "en": "me inside the gate with [Alt] held"
+      },
+      "when": {
+        "sv": "jag går ut genom porten",
+        "en": "I walk out through the gate"
+      },
+      "then": {
+        "sv": "{In town, no shots here} byts till {Free land, no one comes to help}",
+        "en": "{In town, no shots here} changes to {Free land, no one comes to help}"
+      }
+    },
+    {
+      "title": {
+        "sv": "Den andra följer med",
+        "en": "The other comes along"
+      },
+      "given": {
+        "sv": "jag styr @Vänster",
+        "en": "me in the first window"
+      },
+      "when": {
+        "sv": "jag trycker [T] och går ut ur staden",
+        "en": "I press [T] and walk out of the town"
+      },
+      "then": {
+        "sv": "den andra går några meter bakom mig hela vägen, runt husen och genom porten, och stannar när jag stannar",
+        "en": "the other walks some metres behind me all the way, round the houses and through the gate, and stops when I stop"
+      }
+    },
+    {
+      "title": {
+        "sv": "Jag arbetar i båda fönstren samtidigt",
+        "en": "I work in both windows at once"
+      },
+      "given": {
+        "sv": "jag håller [E] vid silon",
+        "en": "me holding [E] at the silo"
+      },
+      "when": {
+        "sv": "jag trycker [F1], släpper [E] och arbetar i det andra fönstret",
+        "en": "I press [F1], let go of [E] and work in the other window"
+      },
+      "then": {
+        "sv": "fönstret jag lämnade arbetar vidare och säger {goes on for you}, åt båda hållen",
+        "en": "the window I left works on and says {goes on for you}, both ways"
+      }
+    },
+    {
+      "title": {
+        "sv": "Vi delar på malmen",
+        "en": "We share the ore"
+      },
+      "given": {
+        "sv": "båda arbetar med lyftet",
+        "en": "both at the lift"
+      },
+      "when": {
+        "sv": "minuten har gått",
+        "en": "the minute has gone"
+      },
+      "then": {
+        "sv": "det står {You hold 500 ore} i båda fönstren",
+        "en": "it says {You hold 500 ore} in both windows"
+      }
+    },
+    {
+      "title": {
+        "sv": "Bojen vid silon hör oss",
+        "en": "The buoy by the silo hears us"
+      },
+      "given": {
+        "sv": "vi har 500 malm var och regnet har slutat",
+        "en": "500 ore with each of us and the rain over"
+      },
+      "when": {
+        "sv": "jag går rakt förbi bojen i vanlig fart",
+        "en": "I walk straight past the buoy at the usual pace"
+      },
+      "then": {
+        "sv": "det står {The valley buoy hears you}, och åt vilket håll den är",
+        "en": "it says {The valley buoy hears you}, and on which side it is"
+      }
+    },
+    {
+      "title": {
+        "sv": "Den som kryper hörs inte",
+        "en": "Who creeps is not heard"
+      },
+      "given": {
+        "sv": "raden med små gula ljus framför oss",
+        "en": "the line of small yellow lights ahead of us"
+      },
+      "when": {
+        "sv": "jag kryper mitt emellan två av dem",
+        "en": "I creep through the middle between two of them"
+      },
+      "then": {
+        "sv": "det står {No buoy notices you} när vi går igenom, och ingen boj i raden hör någon av oss",
+        "en": "it says {No buoy notices you} as we go through, and no buoy in the line hears either of us"
+      }
+    },
+    {
+      "title": {
+        "sv": "Vädret och ljuset går vidare",
+        "en": "The weather and the light go on"
+      },
+      "given": {
+        "sv": "vi gick ut i regn",
+        "en": "we went out in rain"
+      },
+      "when": {
+        "sv": "vi har varit vid silon och går hem",
+        "en": "we have been at the silo and walk home"
+      },
+      "then": {
+        "sv": "regnet har slutat och solen har gått ner, och jag ser ändå vart jag går",
+        "en": "the rain is over and the sun has set, and I still see where I walk"
+      }
+    },
+    {
+      "title": {
+        "sv": "Uppdraget är klart",
+        "en": "The order is filled"
+      },
+      "given": {
+        "sv": "jag har lämnat 500 malm i @Vänster",
+        "en": "500 ore delivered in the first window"
+      },
+      "when": {
+        "sv": "jag lämnar 100 till i @Höger",
+        "en": "I deliver 100 more in the second"
+      },
+      "then": {
+        "sv": "det står {You filled Player 1's order} i @Höger och {Player 2 filled your order} i @Vänster",
+        "en": "it says {You filled Player 1's order} in the second and {Player 2 filled your order} in the first"
+      }
+    },
+    {
+      "title": {
+        "sv": "Köparen köper för det hon har",
+        "en": "The buyer buys for what she has"
+      },
+      "given": {
+        "sv": "400 malm kvar i @Höger",
+        "en": "400 ore left in the second window"
+      },
+      "when": {
+        "sv": "jag trycker [E] tills hon slutar",
+        "en": "I press [E] until she stops"
+      },
+      "then": {
+        "sv": "jag får mindre för varje gång, och till sist står det {The buyer has no cells left} och {you keep your 23 ore}",
+        "en": "I get less each time, and in the end it says {The buyer has no cells left} and {you keep your 23 ore}"
+      }
+    },
+    {
+      "title": {
+        "sv": "Banken ger ut det jag äger",
+        "en": "The bank gives out what I own"
+      },
+      "given": {
+        "sv": "jag har fått betalt, och banken är öppen",
+        "en": "that I have been paid, and the bank open"
+      },
+      "when": {
+        "sv": "jag trycker [3], {Take out a cell pack}, 1.0 kg",
+        "en": "I press [3], {Take out a cell pack}, 1.0 kg"
+      },
+      "then": {
+        "sv": "jag bär ett {cell pack} till, och det är en cell mindre på mitt konto",
+        "en": "I carry one {cell pack} more, and there is one cell less on my account"
+      }
+    },
+    {
+      "title": {
+        "sv": "Den som faller får hjälp",
+        "en": "Who falls is helped"
+      },
+      "given": {
+        "sv": "det står {You are down} i @Höger",
+        "en": "it says {You are down} in the second window"
+      },
+      "when": {
+        "sv": "jag håller [E] i 2 s",
+        "en": "I hold [E] for 2 s"
+      },
+      "then": {
+        "sv": "det står {Help is on its way}, och efter ungefär 20 s vaknar jag i staden",
+        "en": "it says {Help is on its way}, and after about 20 s I wake in the town"
+      }
+    },
+    {
+      "title": {
+        "sv": "Ryggsäcken ligger där jag föll",
+        "en": "The backpack lies where I fell"
+      },
+      "given": {
+        "sv": "jag har vaknat i staden utan malm",
+        "en": "me awake in the town without ore"
+      },
+      "when": {
+        "sv": "jag går tillbaka och trycker [E] vid ryggsäcken",
+        "en": "I walk back and press [E] at the backpack"
+      },
+      "then": {
+        "sv": "det står {You took 500 ore} och {nothing is left}",
+        "en": "it says {You took 500 ore} and {nothing is left}"
+      }
+    }
+  ],
+  "whenAllHold": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som en kommentar i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR)."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*. Jag läser svaret och säger till när det går att godkänna och merga: *en* gång, i #$PR, med {Create a merge commit}."
+    }
+  ],
+  "whenOneDoesNot": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som det är i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR). *Merga inte*."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*, och skriv upp klockslagen om spelet dog. Jag lagar det som inte höll, och du spelar om bara den starten."
+    }
+  ]
+}

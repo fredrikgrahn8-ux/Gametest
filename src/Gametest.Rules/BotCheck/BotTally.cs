@@ -13,12 +13,18 @@ namespace Gametest.Rules.BotCheck;
 /// they were: the bot walked over the line. A change that comes with new borders (a cell move, a drift, a replacement
 /// and take-up) moved the line, not the bot, so it is not counted; a bot that stands still then counts none.
 /// With <paramref name="crates"/> the bot also acts on crates by <see cref="CrateSchedule"/> (<see cref="Actions"/>) and
-/// stands still until <see cref="CrateSchedule.WalkFrom"/>.
+/// stands still until <see cref="CrateSchedule.WalkFrom"/>; one welcomed at the outpost's counter or bank trades there
+/// first (<see cref="TownTrade"/>), and one welcomed in the free land beside it tries the distress signal (<see cref="BotFall"/>).
 /// </summary>
 public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset startedAt, BotMeasures? measures = null, bool cheats = false, bool crates = false)
 {
     /// <summary>How many times faster than the client's pace a cheating bot walks; the server's limit is 1.25 times 8 m/s, and 5 m/s times this is 15 m/s.</summary>
     public const int CheatSpeedFactor = 3;
+
+    // No step is refused this far from the last good place: it is a bot that woke in the outpost. The steps that were on their way
+    // when it did are put back too, for a moment.
+    private const int WokenFromCm = 5_000;
+    private static readonly TimeSpan WakingTakes = TimeSpan.FromSeconds(2);
 
     private Welcome? welcome;
     private DateTimeOffset welcomedAt;
@@ -43,6 +49,9 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
     private ThingSeen[] lastThings = [];
     private bool thingsSeen;
     private bool lampBot;
+    private TownTrade town = new(Gametest.Logic.Outposts.OutpostPlace.None);
+    private BotFall? fall;
+    private DateTimeOffset? wokeAt;
     private bool pickUpDecided;
     private bool giveDecided;
     private bool putDownDecided;
@@ -71,6 +80,9 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
 
     /// <summary>How many times the cell server put the bot back after refusing a step; an honest walker gets about none.</summary>
     public int PutBacks { get; private set; }
+
+    /// <summary>Whether the bot fell and woke in the outpost (<see cref="BotFall"/>).</summary>
+    public bool Woke => fall?.Woke == true;
 
     /// <summary>Whether this bot claims <see cref="CheatSpeedFactor"/> times its pace, so the server must put it back.</summary>
     public bool Cheats => cheats;
@@ -110,6 +122,8 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                 welcomedAt = at;
                 walkFrom = w.Place;
                 walkFromAt = at;
+                town = new TownTrade(Gametest.Logic.Outposts.Outpost.Nearest(w.Place.XCm, w.Place.ZCm));
+                fall = pattern == WalkPattern.Town && !cheats ? new BotFall(w.Place) : null;
                 view = new View(w.PlayerId);
                 break;
             case Positions or Rarely or Effect or OutOfRange or PlayerLeft when view is not null:
@@ -137,8 +151,9 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
 
                 break;
             case PutBack back when welcome is not null:
-                // The server refused a step: the bot stands where it says and walks on from there.
-                PutBacks++;
+                // The server refused a step: the bot stands where it says and walks on from there. One who fell is put back in the outpost.
+                wokeAt = lastSent is { } own && Cell.DistanceCm(own, back.State) > WokenFromCm ? at : wokeAt;
+                PutBacks += at - wokeAt < WakingTakes ? 0 : 1;
                 walkFrom = back.State;
                 walkFromAt = at;
                 break;
@@ -160,8 +175,11 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                 }
 
                 break;
-            case CoarseMarks:
-                // The coarse markers are for a player's senses; the bot check has no use for them.
+            case DistressNow or BackpackNear:
+                fall?.Take(message);
+                break;
+            case CoarseMarks or Heard:
+                // What is far off or loud is for a player's senses; the bot check has no use for it.
                 break;
             case ServerFigures figures:
                 // The newest window wins, whatever order they arrive in.
@@ -221,8 +239,9 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
         lastTurn = turn;
 
         // A crate bot stands at its place until its walk starts; a put-back after that walks on from the put-back.
-        var walkStart = crates && welcomedAt + CrateSchedule.WalkFrom > walkFromAt ? welcomedAt + CrateSchedule.WalkFrom : walkFromAt;
-        var walked = now > walkStart ? now - walkStart : TimeSpan.Zero;
+        var stands = town.Trades ? TownTrade.Until : CrateSchedule.WalkFrom;
+        var walkStart = crates && welcomedAt + stands > walkFromAt ? welcomedAt + stands : walkFromAt;
+        var walked = now > walkStart && fall?.Stands != true ? now - walkStart : TimeSpan.Zero;
         var lamp = lampBot && now - welcomedAt >= CrateSchedule.LampFrom;
         var next = new PlayerState(turn, BotWalk.At(pattern, index, walkFrom, walked * (cheats ? CheatSpeedFactor : 1)), lamp);
         lastSent = next.State;
@@ -256,7 +275,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                 due.Add(new PickUp(cell));
                 PickUps++;
             }
-            else if (CrateSchedule.PicksUp(index))
+            else if (CrateSchedule.PicksUp(index) || town.PicksUp)
             {
                 due.Add(new PickUp(0));
                 PickUps++;
@@ -288,6 +307,16 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
             fallPutDownDone = true;
             due.Add(new PutDown(0));
             PutDowns++;
+        }
+
+        if (town.Ask(since) is { } ask)
+        {
+            due.Add(ask);
+        }
+
+        if (fall?.Ask(since) is { } falls)
+        {
+            due.Add(falls);
         }
 
         return due;

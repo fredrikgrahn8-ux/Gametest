@@ -68,7 +68,7 @@ const answer=s=>{const t=note(s);
 const draw=()=>{
  const d=reply.dataset,left=asked.filter(s=>!['y','x','n'].some(k=>on(k,s))),mute=asked.filter(s=>on('x',s)&&!note(s));
  reply.value=['Played '+(saved.day||today())+' on '+d.machine+', '+d.who+'.',...asked.map(s=>s.n+'. '+answer(s)),
-  ...(d.feel?['The figures feel: '+($('feel').value.trim()||'…')+' ('+d.feel+')']:[])].join('\n');
+  ...(d.feel?['The figures feel: '+($('feel').value.trim()||'…')+' ('+d.feel+')']:[]),...(d.also?[d.also+': '+($('also').value.trim()||'…')]:[])].join('\n');
  $('left').textContent=(left.length?'Kvar att svara på: '+list(left)+'.':'Alla meningar har ett svar.')+(mute.length?' Skriv vad du såg vid mening '+list(mute)+'.':'');
  const done=ticks.filter(e=>e.checked).length,next=ticks.find(e=>!e.checked);
  $('pos').textContent=done?done+' av '+ticks.length+' steg klara':'Inget avbockat än';

@@ -463,4 +463,22 @@ public class PresetTests
         Assert.Contains("\"spade\"", refusal.Message, StringComparison.Ordinal);
         Assert.EndsWith("it can be first, heavy, pack, cassette, tool, suit or torch.", refusal.Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void TheWeatherOfAPresetMayChangeOnce()
+    {
+        var clock = Preset.Parse("{" + OnePlace + """, "clock": { "startAt": "16:40" }, "weather": { "is": "rain", "until": "17:10", "then": "clear" } }""").Clock;
+
+        Assert.Equal(new PresetClock(DayClock.Parse("16:40"), false, Weather.Rain, false, Weather.Clear, DayClock.Parse("17:10")), clock);
+    }
+
+    [Theory]
+    [InlineData(""" "weather": { "is": "rain", "until": "17:10" } """)]
+    [InlineData(""" "weather": { "is": "rain", "then": "clear" } """)]
+    [InlineData(""" "weather": { "is": "rain", "until": "17:10", "then": "snow" } """)]
+    [InlineData(""" "weather": { "is": "rain", "until": "25:10", "then": "clear" } """)]
+    [InlineData(""" "weather": { "is": "rain", "turns": true, "until": "17:10", "then": "clear" } """)]
+    [InlineData(""" "clock": { "fixed": true }, "weather": { "is": "rain", "until": "17:10", "then": "clear" } """)]
+    public void AChangeOfWeatherIsWholeOrRefused(string rest) =>
+        Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + "," + rest + "}"));
 }

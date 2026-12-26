@@ -1,0 +1,17 @@
+{
+  "name": "outpost-bank",
+  "seed": 1,
+  "clock": { "startAt": "10:00", "fixed": true },
+  "weather": { "is": "clear", "turns": false },
+  "border": { "xCm": -150000, "west": 1, "east": 2 },
+  "silo": true,
+  "outpost": true,
+  "places": [ { "xCm": -184100, "zCm": 35500, "headingCentiDegrees": 18000 }, { "xCm": -183850, "zCm": 35500, "headingCentiDegrees": 18000 } ],
+  "crates": [
+    { "xCm": -184100, "zCm": 35600, "recipe": "cassette" },
+    { "xCm": -183850, "zCm": 35600, "recipe": "pack", "chargeWh": 900 }
+  ],
+  "checkpoints": [
+    { "frame": 120, "name": "outpost-bank" }
+  ]
+}

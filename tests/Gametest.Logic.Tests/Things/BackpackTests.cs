@@ -117,17 +117,18 @@ public class BackpackTests
     }
 
     [Fact]
-    public void ACassetteAndAFirstCrateAreTooBig()
+    public void ACassetteAndTwoFirstCratesAreTooBigAndOneIsNot()
     {
-        var cassette = CrateMeasures.Of(CellThings.Cassette);
-        Assert.Equal(BackpackFit.TooBig, Backpack.Fits([cassette], CrateMeasures.Of(CrateRecipe.First)));
+        var (cassette, crate) = (CrateMeasures.Of(CellThings.Cassette), CrateMeasures.Of(CrateRecipe.First));
+        Assert.Equal(BackpackFit.Fits, Backpack.Fits([cassette], crate));
+        Assert.Equal(BackpackFit.TooBig, Backpack.Fits([cassette, crate], crate));
     }
 
     [Fact]
-    public void SevenPacksFitAndAnEighthIsTooHeavy()
+    public void ThirtyPacksFitAndOneMoreIsTooHeavy()
     {
         var pack = CrateMeasures.Of(CellThings.Pack);
-        Assert.Equal(BackpackFit.Fits, Backpack.Fits(Enumerable.Repeat(pack, 6).ToArray(), pack));
-        Assert.Equal(BackpackFit.TooHeavy, Backpack.Fits(Enumerable.Repeat(pack, 7).ToArray(), pack));
+        Assert.Equal(BackpackFit.Fits, Backpack.Fits(Enumerable.Repeat(pack, 29).ToArray(), pack));
+        Assert.Equal(BackpackFit.TooHeavy, Backpack.Fits(Enumerable.Repeat(pack, 30).ToArray(), pack));
     }
 }

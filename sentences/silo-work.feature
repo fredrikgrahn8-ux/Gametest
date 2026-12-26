@@ -3,7 +3,7 @@ Feature: The silo's work
   Scenario: A silo stands beside me
     Given the preset silo-tools
     When I look to my right
-    Then a grey box labelled "silo" stands there, and I can walk through it
+    Then a grey box labelled "silo" stands there, and I cannot walk through it
 
   Scenario: I read the job before I touch it
     Given me beside the silo

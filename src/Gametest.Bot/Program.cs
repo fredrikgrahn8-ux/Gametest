@@ -5,7 +5,7 @@ using Gametest.Rules;
 using Gametest.Rules.BotCheck;
 using Gametest.Rules.Protocol;
 
-// dotnet Gametest.Bot.dll [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd] [--cheat <n>] [--crates yes|no]
+// dotnet Gametest.Bot.dll [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd|town] [--cheat <n>] [--crates yes|no]
 //
 // A run of bots in one process: each bot is a player with its own Connection to the gateway, the client's own. Without
 // an address the cluster is found on the home network by the client's own Discovery. One loop polls every bot each
@@ -99,7 +99,7 @@ for (var i = 0; i < count; i++)
 {
     var index = i;
     var tally = new BotTally(index, BotWalk.PatternOf(index, count, options.Walk), started, measures, cheats: index >= count - options.Cheaters, crates: options.Crates);
-    var connection = new Connection(address);
+    var connection = new Connection(address, []);
     connection.Received += message => tally.Take(message, DateTimeOffset.UtcNow);
     connection.Refused += reason =>
     {
@@ -115,11 +115,25 @@ for (var i = 0; i < count; i++)
 }
 
 var end = DateTimeOffset.UtcNow;
+var came = new List<(BotTally Tally, Connection Connection)>();
+var welcomedWithin = TimeSpan.FromSeconds(5);
 try
 {
-    foreach (var (_, connection) in bots)
+    foreach (var group in BotWalk.Coming(count, options.Cheaters, options.Walk))
     {
-        connection.Connect();
+        // Everyone who has come so far is in before the next connect: the world gives its places in that order.
+        var waiting = Stopwatch.StartNew();
+        while (waiting.Elapsed < welcomedWithin && came.Any(b => b.Tally.Player == 0 && !b.Tally.Left))
+        {
+            came.ForEach(b => b.Connection.Poll());
+            await Task.Delay(pollEvery, stop.Token);
+        }
+
+        foreach (var index in group)
+        {
+            bots[index].Connection.Connect();
+            came.Add(bots[index]);
+        }
     }
 
     var clock = Stopwatch.StartNew();

@@ -91,4 +91,18 @@ public sealed record CarbineFinish(string Key, string Name)
 
     /// <summary>Whether it is no longer offered. It can still be used, for the carbines that have it.</summary>
     public bool IsRetired { get; init; }
+
+    /// <summary>A part's body as this finish has it: a form is made without knowing of any finish.</summary>
+    public TargetPart On(TargetPart body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        return body.Finished switch
+        {
+            FinishedAs.Grip => body with { Treatment = Grip },
+            FinishedAs.Magazine => body with { Treatment = Magazine },
+            FinishedAs.MagazineBase => body with { Treatment = MagazineBase },
+            FinishedAs.Bands => body with { Treatment = Bands },
+            _ => body,
+        };
+    }
 }

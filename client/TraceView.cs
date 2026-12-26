@@ -18,6 +18,21 @@ public partial class TraceView : Node3D
     private static readonly Color DarkColour = new(0.05f, 0.04f, 0.03f);
 
     private readonly List<(MeshInstance3D Quad, StandardMaterial3D Material)> pool = [];
+    private ShaderMaterial? dress;
+
+    /// <summary>What they are drawn with where grass grows, or null for the plain quads.</summary>
+    internal ShaderMaterial? Dress
+    {
+        get => dress;
+        set
+        {
+            dress = value;
+            foreach (var (quad, material) in pool)
+            {
+                quad.MaterialOverride = value is null ? material : value;
+            }
+        }
+    }
 
     /// <summary>Shows exactly these marks: reuses the quads it has, makes more when needed and hides the rest.</summary>
     /// <param name="traces">The newest message; an empty one clears every footprint.</param>
@@ -51,6 +66,7 @@ public partial class TraceView : Node3D
             quad.Position = at + (Vector3.Up * LiftMetres);
             quad.Rotation = new Vector3(0, -Mathf.DegToRad(mark.HeadingCentiDegrees / 100f), 0);
             material.AlbedoColor = new Color(DarkColour, TraceLook.Alpha(mark.FreshPercent));
+            quad.SetInstanceShaderParameter("fresh", TraceLook.Alpha(mark.FreshPercent));
             quad.Visible = true;
         }
     }
@@ -68,7 +84,7 @@ public partial class TraceView : Node3D
             Name = $"Trace{pool.Count}",
             // A quad faces +Z by default; laid flat it faces up, its long side along the heading (-Z).
             Mesh = new QuadMesh { Size = new Vector2(WidthMetres, LengthMetres), Orientation = PlaneMesh.OrientationEnum.Y },
-            MaterialOverride = material,
+            MaterialOverride = dress is null ? material : dress,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Visible = false,
         };

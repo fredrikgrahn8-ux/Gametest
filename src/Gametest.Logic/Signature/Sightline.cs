@@ -46,6 +46,36 @@ public static class Sightline
         return true;
     }
 
+    /// <summary>
+    /// Whether the line of <see cref="Clear"/> passes a solid thing that stands on the ground: beside it, or over its top
+    /// all the way across. A line with an end inside the solid passes it, so that nobody who stands there is hidden.
+    /// </summary>
+    /// <param name="ground">The ground, or null for level ground.</param>
+    /// <param name="fromXCm">The sensor's x, in centimetres.</param>
+    /// <param name="fromZCm">The sensor's z, in centimetres.</param>
+    /// <param name="toXCm">The mover's x, in centimetres.</param>
+    /// <param name="toZCm">The mover's z, in centimetres.</param>
+    /// <param name="solid">The solid's ground plan.</param>
+    /// <param name="heightCm">How high it stands over the coarse ground at its middle, in centimetres.</param>
+    public static bool Passes(Ground? ground, int fromXCm, int fromZCm, int toXCm, int toZCm, Obstacle solid, int heightCm)
+    {
+        if (solid.Contains(fromXCm, fromZCm) || solid.Contains(toXCm, toZCm)
+            || solid.Crossed(fromXCm, fromZCm, toXCm, toZCm) is not { } across)
+        {
+            return true;
+        }
+
+        var eyeCm = HeightAt(ground, fromXCm, fromZCm) + EyeCm;
+        var targetCm = HeightAt(ground, toXCm, toZCm) + TargetCm;
+        var topCm = HeightAt(ground, (int)(((long)solid.MinXCm + solid.MaxXCm) / 2), (int)(((long)solid.MinZCm + solid.MaxZCm) / 2)) + heightCm;
+        var lowestCm = Math.Min(LineAt(across.Enter), LineAt(across.Leave));
+        return lowestCm >= topCm;
+
+        double LineAt(double share) => eyeCm + ((targetCm - eyeCm) * share);
+    }
+
+    private static double HeightAt(Ground? ground, int xCm, int zCm) => ground?.CoarseHeightCm(xCm, zCm) ?? 0;
+
     private static long Interpolate(long whole, long part, long of)
     {
         var product = whole * part;

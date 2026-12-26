@@ -27,14 +27,18 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
     // number handed out before it.
     private readonly Queue<long> spareFences = [];
 
+    // Every player in the world by the newest reports; touched only by the one loop.
+    private readonly PlayersHere here = new();
+
     // The players each cell server has in transit; single-threaded, so touched only by the one loop.
     private readonly ClaimsInTransit transit = new();
 
     /// <summary>
     /// The world's clock, picked once as the world module starts: the preset's start time of day now. Every cell server
-    /// that registers, again or in place of another, is given this same clock.
+    /// that registers, again or in place of another, is given this same clock. A preset's clock that waits is let go by the
+    /// first report of a player out of town (<see cref="News"/>), once.
     /// </summary>
-    public WorldClock Clock { get; } = WorldClock.Start(world.Preset.Clock, time.GetUtcNow().ToUnixTimeMilliseconds());
+    public WorldClock Clock { get; private set; } = WorldClock.Start(world.Preset.Clock, time.GetUtcNow().ToUnixTimeMilliseconds());
 
     /// <summary>
     /// Registers cell server <paramref name="server"/> under <paramref name="fence"/>: its assignment, with the preset,
@@ -44,6 +48,34 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
     {
         var change = registry.Register(server, fence, time.GetUtcNow());
         return (new AssignmentReply(presetJson, fence, change.Map, Clock), change);
+    }
+
+    /// <summary>
+    /// An answer to a report with what the world has to tell beside the verdict, in a world with an outpost: the clock, let
+    /// go now if it waited and an accepted report has a player out of town, and every player in the world.
+    /// </summary>
+    /// <param name="report">The report.</param>
+    /// <param name="reply">The answer to it.</param>
+    /// <returns>The answer to send.</returns>
+    public OwnedReply News(OwnedReport report, OwnedReply reply)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        ArgumentNullException.ThrowIfNull(reply);
+        if (!world.Preset.Outpost)
+        {
+            return reply;
+        }
+
+        if (reply.Verdict == Verdict.Accepted)
+        {
+            here.Take(report);
+            if (report.Out)
+            {
+                Clock = Clock.LetGo(time.GetUtcNow().ToUnixTimeMilliseconds());
+            }
+        }
+
+        return reply with { Clock = Clock, Here = here.Now };
     }
 
     /// <summary>The answer to a <c>world.map</c> request: the registry's map, with each server's fencing numbers.</summary>
@@ -58,9 +90,16 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         await store.ResetAsync(cancellation).ConfigureAwait(false);
         await store.SaveMapAsync(registry.Map, cancellation).ConfigureAwait(false);
         await log.WriteLineAsync(store is MemoryRegistryStore ? "registry: in memory" : "registry: PostgreSQL").ConfigureAwait(false);
-        await log.WriteLineAsync($"world clock: origin {Clock.OriginUnixMs}, {(Clock.Fixed ? "pinned" : "running")} from {Clock.StartAtMs} ms").ConfigureAwait(false);
+        await log.WriteLineAsync($"world clock: origin {Clock.OriginUnixMs}, {Goes(Clock)} from {Clock.StartAtMs} ms").ConfigureAwait(false);
         return await Supervisor.RunAsync("the world module", log, cancellation, ListenAsync, ClockAsync, LoopAsync).ConfigureAwait(false);
     }
+
+    private static string Goes(WorldClock clock) => clock switch
+    {
+        { Fixed: true } => "pinned",
+        { Waits: true } => "waiting",
+        _ => "running",
+    };
 
     /// <summary>One subscription for the whole world module, so NATS keeps the order of a player's join and left.</summary>
     private async Task ListenAsync(CancellationToken cancellation)
@@ -72,6 +111,7 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
                 Subjects.WorldJoin => Kind.Join,
                 Subjects.WorldAssignment => Kind.Assignment,
                 Subjects.WorldLeft => Kind.Left,
+                Subjects.WorldNeverIn => Kind.NeverIn,
                 Subjects.WorldOwned => Kind.Owned,
                 Subjects.WorldMap => Kind.Map,
                 _ => null,
@@ -117,10 +157,10 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
                     await ManageAsync(cancellation).ConfigureAwait(false);
                     break;
                 case Kind.Left:
-                    if (TryDecodeLeft(item.Data) is { } playerId)
+                case Kind.NeverIn:
+                    if ((item.Kind == Kind.Left ? Left(item.Data) : NeverIn(item.Data)) is { } said)
                     {
-                        world.Leave(playerId);
-                        await log.WriteLineAsync($"player left {playerId}").ConfigureAwait(false);
+                        await log.WriteLineAsync(said).ConfigureAwait(false);
                     }
 
                     break;
@@ -171,7 +211,12 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
 
         verdict = reply.Verdict;
         var current = reply.Fence;
-        await ReplyAsync(item, Codec.EncodeInternal(reply), cancellation).ConfigureAwait(false);
+        var waited = Clock.Waits;
+        await ReplyAsync(item, Codec.EncodeInternal(News(report, reply)), cancellation).ConfigureAwait(false);
+        if (waited && !Clock.Waits)
+        {
+            await log.WriteLineAsync($"world clock: the first left town, and it goes: origin {Clock.OriginUnixMs}").ConfigureAwait(false);
+        }
 
         if (verdict == Verdict.Accepted && acceptedSaid.Add((report.Server, report.Fence)))
         {
@@ -204,6 +249,7 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         {
             // The replaced server's rows are gone with the map; its transits and completions go with them.
             transit.Forget(move.From);
+            here.Forget(move.From);
         }
 
         await nats.PublishAsync(Subjects.PartitionChanged, Codec.EncodeInternal(change), cancellationToken: cancellation).ConfigureAwait(false);
@@ -245,13 +291,55 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         }
     }
 
+    /// <summary>
+    /// A player has left: the gateway says so, and its place is free; and the cell server that had it says where it was last
+    /// judged to be (<see cref="LastSeen"/>), which only a server that runs its cells now is believed in.
+    /// </summary>
+    /// <param name="data">The envelope.</param>
+    /// <returns>What to log; null for nothing.</returns>
+    public string? Left(byte[] data)
+    {
+        if (TryDecodeLeft(data) is not { } envelope)
+        {
+            return null;
+        }
+
+        if (envelope.Payload is not { Length: > 0 })
+        {
+            world.Leave(envelope.PlayerId);
+            return $"player left {envelope.PlayerId}";
+        }
+
+        if (Codec.TryDecodeInternal<LastSeen>(envelope.Payload) is not { } last || !Fencing.IsCurrentInstance(registry.Map, envelope.Server, envelope.Fence))
+        {
+            return null;
+        }
+
+        world.Saw(envelope.PlayerId, last);
+        return $"player {envelope.PlayerId} was last on cell server {envelope.Server}";
+    }
+
+    /// <summary>A player's window was gone before it came in, says the gateway: its place is free, and what is known of it stands.</summary>
+    /// <param name="data">The envelope.</param>
+    /// <returns>What to log; null for nothing.</returns>
+    public string? NeverIn(byte[] data)
+    {
+        if (TryDecodeLeft(data) is not { } envelope)
+        {
+            return null;
+        }
+
+        world.LeaveUnseen(envelope.PlayerId);
+        return $"player {envelope.PlayerId} left before it came in";
+    }
+
     // The gateway announces a departure like it does to a cell server: an envelope naming the player.
-    private static int? TryDecodeLeft(byte[] data)
+    private static Envelope? TryDecodeLeft(byte[] data)
     {
         try
         {
             var envelope = Codec.DecodeEnvelope(data);
-            return envelope.PlayerId > 0 ? envelope.PlayerId : null;
+            return envelope.PlayerId > 0 ? envelope : null;
         }
         catch (MessagePackSerializationException)
         {
@@ -264,6 +352,7 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         Join,
         Assignment,
         Left,
+        NeverIn,
         Owned,
         Map,
         Check,
