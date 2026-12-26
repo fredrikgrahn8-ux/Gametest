@@ -20,6 +20,15 @@ godot --headless --path client --script "$PWD/tools/quaternius/extract.gd" -- \
 
 The output folder must lie inside `client/`. The script exits with 0 when everything was written.
 
+With `moves` first it writes instead what the two people of `client/people` do beside standing and walking, from the
+animation library alone. The calm walk among it is worked out here, from two of the library's walks: how is said by the comments
+at `STROLL` in the script, and it prints how far a leg is drawn out at the most, which must stay below 100 %:
+
+```sh
+godot --headless --path client --script "$PWD/tools/quaternius/extract.gd" -- moves \
+  "<unzipped>/Universal Animation Library[Standard]" "$PWD/client/people"
+```
+
 ## What it does
 
 1. Builds a `BoneMap` from the Unreal-mannequin joints (`root`, `pelvis`, `spine_01`, `thigh_l`, ...) to
