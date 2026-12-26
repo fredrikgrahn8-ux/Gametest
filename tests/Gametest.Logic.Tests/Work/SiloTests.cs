@@ -15,7 +15,7 @@ public class SiloTests
     [Fact]
     public void TheSiloHasThe4StepsOfTheExampleInOrder() =>
         Assert.Equal(
-            ["break the casing", "bypass the lock", "release the vessel", "lift aboard"],
+            ["break the casing", "bypass the lock", "free the ore tank", "lift aboard"],
             Silo.Steps.Select(s => s.Name));
 
     [Fact]

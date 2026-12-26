@@ -56,7 +56,7 @@ public sealed class SiloStep
 /// checkpoint nothing is lost. These are the AI's first figures of 20 December 2026, not the owner's.
 /// <list type="table">
 /// <listheader><term>Figure</term><description>value; where</description></listheader>
-/// <item><term>The order</term><description>1 break the casing first; 2 bypass the lock and 3 release the vessel after the casing, side by side; 4 lift aboard after both; <c>Silo.Before</c></description></item>
+/// <item><term>The order</term><description>1 break the casing first; 2 bypass the lock and 3 free the ore tank after the casing, side by side; 4 lift aboard after both; <c>Silo.Before</c></description></item>
 /// <item><term>Hands on a step</term><description>one (35.1); the lift two (35.2); <c>JobStep.Hands</c>, <c>SiloJob.Assign</c></description></item>
 /// <item><term>The step a member takes</term><description>the step it keeps (it is that step's hand, or, for a step with no hand yet, the hand of its highest-numbered before-step, and holds F); else the lowest-numbered available step with room, one that another has begun only with a new press; else it waits (<c>OtherHand</c>); <c>SiloJob.Assign</c></description></item>
 /// <item><term>A half step on a change of hands</term><description>done over, per step, as batch 33; the lift only when both its hands change (35.2); <c>SiloJob.TakeHand</c>, <c>TakeHands</c></description></item>

@@ -23,6 +23,7 @@ public partial class GuiView : Control
     private Control marksLayer = null!;
     private Control ink = null!;
     private Rect2 shadowOver;
+    private StartNow? start;
     private bool moving;
 
     /// <summary>A mark on its way in or out.</summary>
@@ -63,8 +64,25 @@ public partial class GuiView : Control
         set => shadow.Visible = world.Visible = !value;
     }
 
+    /// <summary>Whether the player's own figure stands in the right half: the card is then on its other side.</summary>
+    internal bool FigureIsRight
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                Place();
+            }
+        }
+    }
+
     /// <summary>The marks that are on the screen or on their way there.</summary>
     internal IEnumerable<GuiMark> Marks => shown.Values.Where(s => s.Wanted && !hidden.Contains(s.Mark.Part)).Select(s => s.Mark);
+
+    /// <summary>The marks that are on their way out.</summary>
+    internal IEnumerable<GuiMark> Going => shown.Values.Where(s => !s.Wanted).Select(s => s.Mark);
 
     public override void _Ready()
     {
@@ -101,6 +119,14 @@ public partial class GuiView : Control
 
         items = now;
         target = targetAt;
+        Place();
+    }
+
+    /// <summary>Shows the start's screen from now on, over all of the window, and no items.</summary>
+    /// <param name="now">How far it has come.</param>
+    internal void ShowStart(StartNow now)
+    {
+        start = now;
         Place();
     }
 
@@ -156,13 +182,8 @@ public partial class GuiView : Control
             return;
         }
 
-        var marks = GuiLayout.Of(items, Size, target);
-        var names = marks.Select(m => (m.Part, m.Name)).ToHashSet();
-        foreach (var (key, mark) in shown)
-        {
-            mark.Wanted &= names.Contains(key);
-        }
-
+        var marks = start is { } from ? GuiLayout.OfStart(Size, from) : GuiLayout.Of(items, Size, target, FigureIsRight);
+        Leave(marks);
         foreach (var mark in marks)
         {
             if (shown.TryGetValue((mark.Part, mark.Name), out var there))
@@ -184,6 +205,21 @@ public partial class GuiView : Control
         else
         {
             Redraw();
+        }
+    }
+
+    // What is gone fades, but never through what comes in its place: then it is away before that is seen.
+    private void Leave(IReadOnlyList<GuiMark> marks)
+    {
+        var names = marks.Select(m => (m.Part, m.Name)).ToHashSet();
+        var parts = marks.Select(m => m.Part).ToHashSet();
+        foreach (var (key, mark) in shown.Where(s => !names.Contains(s.Key)).ToList())
+        {
+            mark.Wanted = false;
+            if (parts.Contains(key.Part) || marks.Any(m => m.Box.Intersects(mark.Mark.Box)))
+            {
+                shown.Remove(key);
+            }
         }
     }
 
@@ -222,9 +258,14 @@ public partial class GuiView : Control
 
     private static float Eased(float share) => Mathf.SmoothStep(0, 1, share);
 
-    // The world behind the open bag, which has no shadow of its own.
+    // The world behind the open bag, which has no shadow of its own, and behind the start's screen, of which nothing is seen.
     private void DrawVeil()
     {
+        if (start is { } from)
+        {
+            veil.DrawRect(new Rect2(Vector2.Zero, Size), GuiStyle.Dark(from.Strength));
+        }
+
         var bag = Seen().Where(s => s.Mark.Part == GuiPart.Bag).Select(s => s.Alpha).DefaultIfEmpty(0).Max();
         if (bag > 0)
         {
@@ -287,7 +328,7 @@ public partial class GuiView : Control
         // The words last: a key's name stands on the key.
         foreach (var it in Seen().OrderBy(s => s.Mark is WordsMark))
         {
-            var alpha = Eased(it.Alpha);
+            var alpha = Eased(it.Alpha) * (start?.Strength ?? 1);
             var colour = GuiStyle.Of(it.Mark.Tone, alpha);
             switch (it.Mark)
             {

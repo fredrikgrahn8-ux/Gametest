@@ -20,7 +20,7 @@ public sealed record GuiState
     /// <summary>The thing on its way to another place, or null.</summary>
     public Coming? Coming { get; init; }
 
-    /// <summary>Whether the bag is open.</summary>
+    /// <summary>Whether the bag is open, or in its place the locker or the bank (<see cref="TownHere.Open"/>).</summary>
     public bool BagOpen { get; init; }
 
     /// <summary>The thing within reach to pick up, or null.</summary>
@@ -29,8 +29,47 @@ public sealed record GuiState
     /// <summary>The silo, when it is within reach, or null.</summary>
     public SiloHere? Silo { get; init; }
 
-    /// <summary>The comrade within reach and what E gives them, or null.</summary>
+    /// <summary>The comrade within reach who can need what E gives them, or null.</summary>
     public ComradeHere? Comrade { get; init; }
+
+    /// <summary>How it is with the call for help while the player is down; null for one who is up, and where nobody can call.</summary>
+    public DistressHere? Distress { get; init; }
+
+    /// <summary>The backpack that somebody left within reach, or null.</summary>
+    public BackpackHere? Backpack { get; init; }
+
+    /// <summary>Where the player's own backpack lies, or null.</summary>
+    public BackpackLies? OwnBackpack { get; init; }
+
+    /// <summary>The place at the outpost within reach, or null.</summary>
+    public TownHere? Town { get; init; }
+
+    /// <summary>The loose ore that is carried.</summary>
+    public int Ore { get; init; }
+
+    /// <summary>The cells on the player's account, in watt-hours.</summary>
+    public long CellsWh { get; init; }
+
+    /// <summary>The zone the player is in, or null in a world without zones.</summary>
+    public byte? Zone { get; init; }
+
+    /// <summary>What there is to do next, or null.</summary>
+    public Goal? Goal { get; init; }
+
+    /// <summary>Whether the outpost has said that nobody there takes ore any more: the buyer has no cells, and the order is filled.</summary>
+    public bool NobodyBuys { get; init; }
+
+    /// <summary>What the evening has given, or null before anything was sold.</summary>
+    public EveningSum? Evening { get; init; }
+
+    /// <summary>The time of day, "18:04", or null.</summary>
+    public string? Clock { get; init; }
+
+    /// <summary>What is said of the comrade who is asked to come along, or null.</summary>
+    public ComradeSays? ComradeSays { get; init; }
+
+    /// <summary>How the key E is held.</summary>
+    public EHeld E { get; init; }
 
     /// <summary>The countdown, or null.</summary>
     public Countdown? Countdown { get; init; }
@@ -44,8 +83,41 @@ public sealed record GuiState
     /// <summary>Who notices the player, or null.</summary>
     public Notice? Notice { get; init; }
 
+    /// <summary>A shot or an alarm of others that the player hears, or null.</summary>
+    public HeardHere? Heard { get; init; }
+
+    /// <summary>The buoy of the line that the player passes and that does not notice them, as the server tells, or null.</summary>
+    public Unnoticed? Unnoticed { get; init; }
+
+    /// <summary>Who aims at the player, as the helmet warns, or null.</summary>
+    public AimedAt? AimedAt { get; init; }
+
     /// <summary>The marked target, or null.</summary>
     public Target? Target { get; init; }
+
+    /// <summary>What the game says for a moment, or null.</summary>
+    public Word? Word { get; init; }
+
+    /// <summary>Whether that window can hand them over with a key; else a click here is what is left.</summary>
+    public bool CanHandOver { get; init; } = true;
+
+    /// <summary>Whether another window has the keys: then nothing on this screen is to be pressed now.</summary>
+    public bool KeysElsewhere { get; init; }
+
+    /// <summary>The suit and the body, or null when they are not known.</summary>
+    public SuitNow? Suit { get; init; }
+
+    /// <summary>The lamp when it is wanted on, or null.</summary>
+    public LampNow? Lamp { get; init; }
+
+    /// <summary>Whether the calm walk is chosen, and not the jog; null when it is not known.</summary>
+    public bool? Walks { get; init; }
+
+    /// <summary>Whether it was chosen in the last two seconds.</summary>
+    public bool PaceChanged { get; init; }
+
+    /// <summary>The keys that no card names, for Alt.</summary>
+    public IReadOnlyList<(string Key, string Does)> OtherKeys { get; init; } = [];
 }
 
 /// <summary>An ability of what is in hand.</summary>
@@ -102,17 +174,69 @@ public sealed record SiloHere(int StepsDone, WorkWay Way, int Ore)
 
     /// <summary>Where the step's disturbance stands. Once answered or gone off it does not come again in the step.</summary>
     public DisturbancePhase Phase { get; init; }
+
+    /// <summary>The job: opening the silo, or mending its lock.</summary>
+    public JobKind Job { get; init; }
+
+    /// <summary>The silo's own figures, which decide what can happen: a lock worn far enough has no alarm left.</summary>
+    public SiloNumbers Numbers { get; init; } = Silo.Numbers;
+
+    /// <summary>Who does what, or null when it is not told.</summary>
+    public Party? Party { get; init; }
+
+    /// <summary>Whether the work goes on by itself, safely (K).</summary>
+    public bool ByItself { get; init; }
+
+    /// <summary>Whether someone is seen so near that they would hear the step's safe way: no safe run begins then.</summary>
+    public bool SomeoneHears { get; init; }
+
+    /// <summary>Whether the window goes on holding for the player who went to the other one.</summary>
+    public bool HeldForYou { get; init; }
+
+    /// <summary>The ore the player holds: 0 for none, null when it is not told.</summary>
+    public int? Holds { get; init; }
+
+    /// <summary>The lock as it is now, or null when it is not told.</summary>
+    public Durability? Lock { get; init; }
+
+    /// <summary>The steps of the job.</summary>
+    public IReadOnlyList<JobStep> Steps => Job == JobKind.Repair ? LockRepair.Steps : Silo.Steps;
+
+    /// <summary>Whether no step is left.</summary>
+    public bool Finished => StepsDone >= Steps.Count;
+
+    /// <summary>What can happen in the step in the way chosen, or null.</summary>
+    public Disturbance? CanHappen => Job == JobKind.Repair
+        ? Disturbances.InLockRepair(StepsDone, Way, Numbers)
+        : Disturbances.In(StepsDone, Way, Numbers);
+
+    /// <summary>Whether a comrade is at the player's own step.</summary>
+    public bool ComradeIsHere => Party is { } party && (party.ComradesSteps & (1 << StepsDone)) != 0;
 }
 
-/// <summary>A comrade to give to.</summary>
+/// <summary>Who does what at the silo.</summary>
+/// <param name="DoneSteps">The steps done, a bit for each.</param>
+/// <param name="ComradesSteps">The steps a comrade holds, a bit for each.</param>
+/// <param name="Near">Whether a comrade stands at the silo, busy or not.</param>
+public sealed record Party(int DoneSteps, int ComradesSteps, bool Near)
+{
+    /// <summary>Whether another player stands within reach of the silo, with a hand on it or not.</summary>
+    public bool InReach { get; init; }
+}
+
+/// <summary>A comrade within reach whose step can need what the player has packed.</summary>
 /// <param name="Place">The comrade's place, as in "Player 2".</param>
 /// <param name="Gives">What is given.</param>
 public sealed record ComradeHere(byte Place, ThingKind Gives);
 
 /// <summary>A countdown that must be answered.</summary>
 /// <param name="Kind">What counts.</param>
-/// <param name="SecondsLeft">The seconds left.</param>
-public sealed record Countdown(DisturbanceKind Kind, int SecondsLeft);
+/// <param name="SecondsLeft">The seconds left, or null when they are not known: the server tells no one how far another has come.</param>
+public sealed record Countdown(DisturbanceKind Kind, int? SecondsLeft)
+{
+    /// <summary>Whether it is in a comrade's step. Anyone at the silo can answer it.</summary>
+    public bool Comrades { get; init; }
+}
 
 /// <summary>Who can notice the player.</summary>
 public enum NoticedBy
@@ -147,7 +271,146 @@ public enum GuiSide
 /// <param name="Side">From which side.</param>
 public sealed record Notice(NoticedBy Who, byte Id, Channels By, GuiSide Side);
 
+/// <summary>What the player hears of others, as ears would tell.</summary>
+/// <param name="IsShot">Whether it is a shot; else it is an alarm.</param>
+/// <param name="Side">From which side it comes.</param>
+/// <param name="Metres">About how far off, as the server rounds it.</param>
+public sealed record HeardHere(bool IsShot, GuiSide Side, int Metres);
+
+/// <summary>A buoy that the server watches the player with, and that does not notice them.</summary>
+/// <param name="Id">The buoy's id.</param>
+/// <param name="Side">From which side it is.</param>
+/// <param name="Metres">How far off.</param>
+public sealed record Unnoticed(byte Id, GuiSide Side, int Metres);
+
 /// <summary>The marked target.</summary>
 /// <param name="Place">The target's place, as in "Player 2".</param>
 /// <param name="LockPercent">The lock's quality, 0 to 100.</param>
 public sealed record Target(byte Place, int LockPercent);
+
+/// <summary>Someone aims at the player.</summary>
+/// <param name="Percent">How far the aim has come.</param>
+/// <param name="From">From which side and how many metres away, or null for a helmet that does not tell.</param>
+public sealed record AimedAt(int Percent, (GuiSide Side, int Metres)? From);
+
+/// <summary>The suit and the body behind it.</summary>
+/// <param name="Suit">What is left of the suit, 100 to 0.</param>
+/// <param name="Body">The body.</param>
+public sealed record SuitNow(int Suit, BodyState Body);
+
+/// <summary>What the lamp does.</summary>
+public enum LampIs
+{
+    /// <summary>It shines.</summary>
+    On,
+
+    /// <summary>It is about to.</summary>
+    Lighting,
+
+    /// <summary>No cell is carried.</summary>
+    NoCell,
+
+    /// <summary>The cells carried are empty.</summary>
+    Empty,
+}
+
+/// <summary>The lamp when it is wanted on.</summary>
+/// <param name="Is">What it does.</param>
+/// <param name="LeftWh">What the cell it draws from has left, in watt-hours.</param>
+public sealed record LampNow(LampIs Is, int LeftWh = 0);
+
+/// <summary>What the game can say for a moment, the most important last.</summary>
+public enum WordKind
+{
+    /// <summary>The game has gone over to a plainer look by itself (<see cref="LookChoice"/>).</summary>
+    Plainer,
+
+    /// <summary>The look that the player has gone over to with the key; the number is the <see cref="LandLook"/>.</summary>
+    Look,
+
+    /// <summary>Something beside the game went wrong, such as the second window closing; the old screen says what.</summary>
+    Trouble,
+
+    /// <summary>The bag was asked for while the hands work.</summary>
+    BagAtWork,
+
+    /// <summary>An action was refused; the number is the <see cref="ThingRefusal"/>.</summary>
+    Refused,
+
+    /// <summary>The work does not go on by itself; the number is the <see cref="SafelyReason"/>.</summary>
+    NotByItself,
+
+    /// <summary>The player has taken ore; the number is how much.</summary>
+    OreTaken,
+
+    /// <summary>What came of a press at the outpost, in <see cref="Word.Told"/>.</summary>
+    Deal,
+
+    /// <summary>A buoy calls that it notices another, in <see cref="Word.Calls"/>.</summary>
+    BuoyCalls,
+
+    /// <summary>The line of listening buoys is near (<see cref="LineAhead"/>).</summary>
+    BuoysAhead,
+
+    /// <summary>The player's own backpack no longer lies where it lay, and it was somebody else who emptied it.</summary>
+    BackpackGone,
+
+    /// <summary>What came of a press at a backpack, in <see cref="Word.Emptied"/>.</summary>
+    Emptied,
+
+    /// <summary>The player woke in the outpost; the number is 1 when a backpack lies where they fell.</summary>
+    Woke,
+
+    /// <summary>A hit; the number is what it took of the suit.</summary>
+    Hit,
+
+    /// <summary>The player is down.</summary>
+    Down,
+
+    /// <summary>The game cannot go on, and the old screen says why.</summary>
+    Fault,
+
+    /// <summary>The ground is being made.</summary>
+    MakingGround,
+
+    /// <summary>The game looks for its server.</summary>
+    Connecting,
+
+    /// <summary>The server has said nothing for a while; the number is the seconds.</summary>
+    Silent,
+
+    /// <summary>There is no connection, and nothing tries for one; the number is 1 when there never was one.</summary>
+    Lost,
+}
+
+/// <summary>What the game says for a moment.</summary>
+/// <param name="Kind">What it is.</param>
+/// <param name="Number">Its number, as the kind says.</param>
+/// <param name="Step">The step it is about, for a safe run.</param>
+public sealed record Word(WordKind Kind, int Number = 0, JobStep? Step = null)
+{
+    /// <summary>What came of a press at the outpost.</summary>
+    public Told? Told { get; init; }
+
+    /// <summary>The place of the player it is about, as in "Player 2"; 0 when it is about none, or not known.</summary>
+    public byte Place { get; init; }
+
+    /// <summary>The buoy's call.</summary>
+    public BuoyCalls? Calls { get; init; }
+
+    /// <summary>What came of a press at a backpack.</summary>
+    public Emptied? Emptied { get; init; }
+
+    /// <summary>Whether it is read by one who lies there: the word of a silent server is another then.</summary>
+    public bool OverOneWhoLies { get; init; }
+}
+
+/// <summary>What is said of the comrade who is asked to come along (<see cref="ComradeTalk"/>).</summary>
+/// <param name="Title">What the comrade does.</param>
+/// <param name="Fact">How far behind, or why; empty for nothing.</param>
+/// <param name="IsNews">Whether it is worth saying now: not while all goes well and the comrade is near.</param>
+public sealed record ComradeSays(string Title, string Fact, bool IsNews)
+{
+    /// <summary>The key that asks for it, or empty.</summary>
+    public string Key { get; init; } = string.Empty;
+}
