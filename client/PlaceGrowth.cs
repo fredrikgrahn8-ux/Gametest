@@ -118,7 +118,7 @@ internal sealed class PlaceGrowth : IDisposable
     }
 
     /// <summary>A tuft: as UV the way across a blade, as UV2 how high up it the point is and half of how broad it is at its root, and as normal the way that the blade goes on there.</summary>
-    private static ArrayMesh ToArrayMesh(HighlandTuft tuft)
+    internal static ArrayMesh ToArrayMesh(HighlandTuft tuft)
     {
         var (positions, tells) = (tuft.Mesh.Positions, tuft.Mesh.Normals);
         var count = positions.Length / 3;

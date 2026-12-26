@@ -26,11 +26,11 @@ public static class HighlandGravel
 
     private const double Step = 0.18;
 
-    // How many shapes there are among the stones of one cell.
-    private const int Sorts = 2;
+    /// <summary>How many shapes there are among the stones of one cell.</summary>
+    internal const int Sorts = 2;
 
     /// <summary>All of them, cell by cell.</summary>
-    public static IReadOnlyList<HighlandPebbles> Lay(HighlandMesh ground, HighlandCover cover, int seed, CancellationToken given = default)
+    public static IReadOnlyList<HighlandPebbles> Lay(IHighlandLie ground, HighlandCover cover, int seed, CancellationToken given = default)
     {
         ArgumentNullException.ThrowIfNull(ground);
         ArgumentNullException.ThrowIfNull(cover);
@@ -46,18 +46,21 @@ public static class HighlandGravel
                 return;
             }
 
-            const int kinds = HighlandStone.Shapes - HighlandStone.FirstSmall;
-            var shape = HighlandStone.FirstSmall + (((int)(HighlandStone.Chance(c, seed + 31) * (kinds - 1e-6)) + (4 * sort)) % kinds);
-            var stones = LayCell(ground, cover, west, south, shape, sort, seed + 17 + (c * 7919));
-            if (stones.Length > 0)
-            {
-                laid[i] = new HighlandPebbles(x, ground.Drawn(x, z).Height, z, shape, stones);
-            }
+            var shape = ShapeOf(HighlandStone.Chance(c, seed + 31), sort);
+            laid[i] = LayCell(ground, cover, west, south, shape, sort, seed + 17 + (c * 7919));
         });
         return [.. laid.OfType<HighlandPebbles>()];
     }
 
-    private static float[] LayCell(HighlandMesh ground, HighlandCover cover, double west, double south, int shape, int sort, int seed)
+    /// <summary>Which of the small shapes a sort of stones in a cell has, by the cell's number of chance, 0 to 1.</summary>
+    internal static int ShapeOf(double chance, int sort)
+    {
+        const int kinds = HighlandStone.Shapes - HighlandStone.FirstSmall;
+        return HighlandStone.FirstSmall + (((int)(chance * (kinds - 1e-6)) + (4 * sort)) % kinds);
+    }
+
+    /// <summary>One sort of stones in one cell, or null where there are none; only where it is within, if that is given.</summary>
+    internal static HighlandPebbles? LayCell(IHighlandLie ground, HighlandCover cover, double west, double south, int shape, int sort, int seed, Func<double, double, bool>? isWithin = null)
     {
         var side = (int)(CellMetres / Step);
         var stones = new List<(double Order, float[] Numbers)>();
@@ -65,6 +68,11 @@ public static class HighlandGravel
         {
             double Chance(int row) => HighlandStone.Chance((n * 8) + row, seed);
             var (x, z) = (west + (((n % side) + Chance(0)) * Step), south + (((n / side) + Chance(1)) * Step));
+            if (isWithin?.Invoke(x, z) == false)
+            {
+                continue;
+            }
+
             var seen = cover.At(x, z);
             // Those that have been trodden or driven on are in the ground.
             if (Chance(2) > seen.Stony * (1 - (0.75 * seen.Mark.Bare)) || seen.Mark.Burnt > 0.4)
@@ -86,6 +94,9 @@ public static class HighlandGravel
             ]));
         }
 
-        return [.. stones.OrderBy(s => s.Order).SelectMany(s => s.Numbers)];
+        const double middle = CellMetres / 2;
+        return stones.Count == 0
+            ? null
+            : new HighlandPebbles(west + middle, ground.Drawn(west + middle, south + middle).Height, south + middle, shape, [.. stones.OrderBy(s => s.Order).SelectMany(s => s.Numbers)]);
     }
 }

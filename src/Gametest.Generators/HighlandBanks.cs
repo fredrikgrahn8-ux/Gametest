@@ -16,12 +16,14 @@ public static class HighlandBanks
     /// <summary>All of them as one mesh in the place's own coordinates.</summary>
     /// <param name="ground">The ground, drawn.</param>
     /// <param name="chance">The fields of chance.</param>
-    public static Mesh Build(HighlandMesh ground, HighlandField chance)
+    /// <param name="yard">The silo that they are round.</param>
+    public static Mesh Build(IHighlandLie ground, HighlandField chance, HighlandYard yard)
     {
         ArgumentNullException.ThrowIfNull(ground);
         ArgumentNullException.ThrowIfNull(chance);
+        ArgumentNullException.ThrowIfNull(yard);
         var builder = new MeshBuilder();
-        foreach (var (outline, high, broad) in Footprints())
+        foreach (var (outline, high, broad) in Footprints(yard))
         {
             Round(builder, ground, chance, outline, high, broad);
         }
@@ -30,15 +32,15 @@ public static class HighlandBanks
     }
 
     /// <summary>What stands on the ground, by the outline of its foot, counter-clockwise as x and z are drawn on paper; and how high and how broad the bank round it is.</summary>
-    internal static IEnumerable<((double X, double Z)[] Outline, double High, double Broad)> Footprints()
+    internal static IEnumerable<((double X, double Z)[] Outline, double High, double Broad)> Footprints(HighlandYard yard)
     {
         var crateSides = CrateMeasures.Of(CrateRecipe.First);
-        foreach (var crate in HighlandStead.Crates)
+        foreach (var crate in yard.Crates)
         {
             yield return (Box(crate.X, crate.Z, crateSides.WidthMm / 2000.0, crateSides.DepthMm / 2000.0, crate.Turn), 0.075, 0.2);
         }
 
-        var turn = HighlandStead.SiloTurn * Math.PI / 180;
+        var turn = yard.Turn * Math.PI / 180;
         var (sin, cos) = Math.SinCos(turn);
         (double X, double Z) Placed(double x, double z) => ((x * cos) + (z * sin), (z * cos) - (x * sin));
         foreach (var (i, k) in Corners)
@@ -65,7 +67,7 @@ public static class HighlandBanks
         return [.. Corners.Select(c => (x + (c.Item1 * halfWide * cos) + (c.Item2 * halfDeep * sin), z + (c.Item2 * halfDeep * cos) - (c.Item1 * halfWide * sin)))];
     }
 
-    private static void Round(MeshBuilder builder, HighlandMesh ground, HighlandField chance, (double X, double Z)[] outline, double high, double broad)
+    private static void Round(MeshBuilder builder, IHighlandLie ground, HighlandField chance, (double X, double Z)[] outline, double high, double broad)
     {
         // Points along the outline, each with the way out from it; three more at each corner, that the bank goes round.
         var points = new List<(double X, double Z, double OutX, double OutZ)>();
