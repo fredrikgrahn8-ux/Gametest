@@ -42,6 +42,8 @@ kept_check_build() { # build's folder, pull request
 kept_lock() {
     mkdir -p "$kept_root"
     chmod 700 "$kept_root"
+    # Docker knows a container's folder by the name it was given, so the worlds have one name whichever way one came here.
+    kept_root="$(realpath -e -- "$kept_root")"
     exec 8>>"$kept_root/.lock"
     flock -n 8 ||
         kept_busy "busy: a kept world is open on this machine; wait until it has stopped, then start again"
@@ -121,14 +123,16 @@ kept_empty_making() {
     local real thing
     kept_making="$kept_root/making"
     [[ -e "$kept_making" ]] || [[ -L "$kept_making" ]] || mkdir "$kept_making"
-    real="$(realpath -e -- "$kept_root")/making"
+    real="$kept_root/making"
     [[ -d "$kept_making" ]] && [[ "$(realpath -e -- "$kept_making")" == "$real" ]] ||
         kept_refuse "$kept_making is not a folder of its own: nothing is changed"
     while IFS= read -r -d '' thing; do
         [[ "$(realpath -e -- "$(dirname -- "$thing")")" == "$real" ]] ||
             kept_refuse "$thing is not in $kept_making: it is left as it is"
-        rm -rf --one-file-system -- "$thing"
+        rm -rf --one-file-system -- "$thing" || true # seen below
     done < <(find "$kept_making" -mindepth 1 -maxdepth 1 -print0)
+    thing="$(ls -A -- "$kept_making")" && [[ -z "$thing" ]] ||
+        kept_refuse "$kept_making cannot be emptied: the world \"$kept_name\" is left as it is"
 }
 
 kept_free_name() { # folder, name: the name, or the name with -2, -3 and so on, that is not taken there
@@ -151,6 +155,15 @@ kept_write() { # the world's folder, begun, evenings
     sync -- "$1"
 }
 
+# The making hides what Docker says, and so also that it fetches the image. When it cannot be told, nothing is said.
+kept_say_fetch() {
+    local image
+    image="$(docker compose -f compose.yml -f compose.world.yml config --images postgres 2>/dev/null)" || return 0
+    if [[ -n "$image" ]] && [[ "$image" != *$'\n'* ]] && ! docker image inspect "$image" >/dev/null 2>&1; then
+        echo "$image is not on this machine and is fetched first; that can take some minutes"
+    fi
+}
+
 # Makes a new world whole in making/, then moves the old one aside and the new one in. PostgreSQL refuses a half-made
 # database for ever ("exists but is not empty"), so none is ever made in its final place.
 kept_make() {
@@ -158,8 +171,9 @@ kept_make() {
     new="$(mktemp -d "$kept_making/world-XXXXXX")"
     mkdir "$new/data"
     export WORLD_DATA="$new/data"
+    kept_say_fetch
     if ! noise="$(docker compose -f compose.yml -f compose.world.yml run --rm --no-deps \
-        --entrypoint docker-ensure-initdb.sh postgres </dev/null 2>&1)"; then
+        --entrypoint docker-ensure-initdb.sh postgres </dev/null 2>&1)" || [[ ! -f "$new/data/PG_VERSION" ]]; then
         printf '%s\n' "$noise" >&2
         kept_refuse "the world \"$kept_name\" could not be made: nothing is changed"
     fi

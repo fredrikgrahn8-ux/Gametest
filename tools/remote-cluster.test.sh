@@ -41,7 +41,10 @@ trap 'echo "the cluster has stopped"; echo "interrupted \$*" >>"$work/interrupte
 echo "\$FORM \$*" >>"$work/started.log"
 echo "cluster of pull request #\$1, commit abc1234, on 10.0.0.1:7777"
 echo "shadows travel through nats"
-if [[ -e "$work/flood" ]]; then sleep 1; yes flood-line | head -n 20000; fi
+if [[ -e "$work/flood" ]]; then
+    while [[ ! -e "$work/ready-was-read" ]]; do sleep 0.1; done
+    yes flood-line | head -n 20000
+fi
 while true; do sleep 0.2; done
 STUB
 chmod +x "$work/bin/docker" "$work/cluster-stub.sh"
@@ -273,22 +276,27 @@ rc=$?
 check "a frames cluster running makes play busy" $?
 rm -f "$work/gateway-projects"
 
-# After ready the cluster's output goes to the log only: a client that reads nothing and sends no alive cannot block it.
+# After ready the cluster's output goes to the log only: a client that reads nothing more and sends no alive cannot block it.
+# The flood begins when the client has read "ready", however long the machine took to get there.
 touch "$work/flood"
 export CLUSTER_HEARTBEAT_SECONDS=3
 fifo10="$work/in10"
 mkfifo "$fifo10"
 rm -f "$work/exit10"
 set -m
-( "$script" "cluster 39" <"$fifo10" 2>&1; echo "exit $?" >"$work/exit10" ) | { read -r _; sleep 40; } &
+( "$script" "cluster 39" <"$fifo10" 2>&1; echo "exit $?" >"$work/exit10" ) | {
+    while read -r said && [[ "$said" != ready ]]; do :; done
+    touch "$work/ready-was-read"
+    exec -a "$work/reads-nothing" sleep 60
+} &
 set +m
 exec 3>"$fifo10"
-for _ in $(seq 30); do [[ -e "$work/exit10" ]] && break; sleep 0.5; done
+for _ in $(seq 90); do [[ -e "$work/exit10" ]] && break; sleep 0.5; done
 [[ -e "$work/exit10" ]] && ! left_running
 check "a client that reads nothing and sends no alive: stopped within the heartbeat time" $?
 exec 3>&-
-pkill -f "sleep 40" 2>/dev/null
-rm -f "$work/flood"
+pkill -f "$work/reads-nothing" 2>/dev/null
+rm -f "$work/flood" "$work/ready-was-read"
 export CLUSTER_HEARTBEAT_SECONDS=60
 
 # An unknown preset: cluster.sh refuses it, so the client sees the message, "not ready", exit 1, and the lock is free.

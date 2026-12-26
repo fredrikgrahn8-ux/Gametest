@@ -42,6 +42,11 @@ if [[ "\$1 \$2" == "ps -q" ]]; then
     exit 0
 fi
 [[ "\$1" == "ps" ]] && exit 0
+if [[ "\$*" == *" config --images"* ]]; then echo "postgres:17"; exit 0; fi
+if [[ "\$1 \$2" == "image inspect" ]]; then
+    [[ "\$3" == "postgres:17" && ! -e "$work/no-image" ]]
+    exit
+fi
 echo "docker \$*" >>"$work/docker.log"
 if [[ "\$*" == *docker-ensure-initdb.sh* ]]; then
     echo "the noise of a database being made"
@@ -51,11 +56,16 @@ if [[ "\$*" == *docker-ensure-initdb.sh* ]]; then
         exit 1
     fi
     echo "\$WORLD_DATA" >"$work/made-in"
+    [[ -e "$work/makes-nothing" ]] && exit 0
     echo 17 >"\$WORLD_DATA/PG_VERSION"
 fi
 if [[ "\$*" == *" up "* ]]; then
     echo "\$WORLD|\$WORLD_DATA|\$WORLD_USER|\$LEDGER_TRIAL" >"$work/up-environment"
     if flock -n "\$KEPT_WORLDS/.lock" true; then echo free; else echo held; fi >"$work/up-lock"
+    if [[ -e "$work/stays" ]]; then
+        echo \$\$ >"$work/stays"
+        exec sleep 60
+    fi
 fi
 exit 0
 STUB
@@ -131,6 +141,8 @@ start 2026-12-27 WORLD=fjord 5
 check "a first start says a new world, and makes it" $?
 [[ "$(cat "$work/made-in" 2>/dev/null)" == "$KEPT_WORLDS/making/"*/data ]] && ! grep -q noise "$work/out" "$work/err"
 check "the database is made in making/, and its noise is not shown" $?
+! grep -q "is fetched first" "$work/out"
+check "nothing is said of an image that is there" $?
 [[ "$(cat "$work/up-environment" 2>/dev/null)" == "fjord|$kept/fjord/data|$(id -u):$(id -g)|" ]]
 check "the cluster gets the world's name, folder and user" $?
 [[ "$(cat "$work/up-lock" 2>/dev/null)" == held ]] && flock -n "$KEPT_WORLDS/.lock" true
@@ -160,6 +172,14 @@ check "the world's own preset may be named" $?
 start 2026-12-30 WORLD=fjord LEDGER_TRIAL=1000 5
 [[ "$(cat "$work/up-environment" 2>/dev/null)" == *"|" ]]
 check "the ledger's trial is not run in a named world" $?
+
+fresh
+touch "$work/no-image"
+start 2026-12-27 WORLD=fjord 5
+rm "$work/no-image"
+[[ $rc -eq 0 && "$(grep -v "^cluster of \|^shadows " "$work/out" | head -n 2)" == 'postgres:17 is not on this machine and is fetched first; that can take some minutes
+a new world, "fjord"' ]]
+check "an image that must be fetched is said before the world is made" $?
 
 # WORLD_NEW.
 fresh
@@ -218,6 +238,12 @@ check "$kept_as_it_was: too little room for a new one" $?
 start 2026-12-28 WORLD=fjord KEPT_FREE_MB=1024 5
 [[ $rc -eq 0 ]] && has "$kept/fjord" "evenings 2"
 check "just enough room is enough" $?
+free="$(df --output=avail -BM "$KEPT_WORLDS" | tail -n 1 | tr -dc 0-9)"
+if ((free >= 1100)); then # more than is needed: the machine may be writing
+    start 2026-12-28 KEPT_FREE_MB= WORLD=fjord 5
+    [[ $rc -eq 0 ]] && has "$kept/fjord" "evenings 2"
+    check "the room is asked of the machine itself" $?
+fi
 goods
 head -c 3000000 /dev/zero >"$kept/fjord/data/much"
 needed=$((1024 + $(du -sm "$kept/fjord/data" | cut -f1)))
@@ -283,6 +309,36 @@ refused 'docker does not answer, so it cannot be seen whether the database of "f
 check "a docker that does not answer is not taken for a free folder" $?
 rm "$work/docker-is-down"
 
+# The folder of the worlds by another name is the same folder, so its running database is seen.
+fresh
+start 2026-12-27 WORLD=fjord 5
+echo "$kept/fjord/data" >"$work/holds"
+real="$KEPT_WORLDS"
+KEPT_WORLDS="$work/case $cases/another-name"
+ln -s worlds "$KEPT_WORLDS"
+stopped_with out "busy: the database of \"fjord\" is still running (c0ffee123456); wait until it has stopped, then start again" \
+    2026-12-28 WORLD=fjord 5
+check "a running database is seen also through a link to the folder of the worlds" $?
+rm "$work/holds" "$KEPT_WORLDS"
+KEPT_WORLDS="$real"
+
+# The script is killed, and what it started lives on and has the lock.
+touch "$work/stays"
+{ KEPT_TODAY=2026-12-28 WORLD=fjord "$script" 5 >"$work/first" 2>&1 </dev/null & } 2>/dev/null
+first=$!
+for _ in $(seq 300); do [[ -s "$work/stays" ]] && break; sleep 0.1; done
+living="$(cat "$work/stays")"
+rm "$work/stays"
+{ kill -KILL "$first" && wait "$first"; } 2>/dev/null
+kill -0 "$living" 2>/dev/null &&
+    stopped_with out "busy: a kept world is open on this machine; wait until it has stopped, then start again" 2026-12-28 WORLD=fjord 5
+check "a killed script whose cluster lives on is busy" $?
+kill "$living" 2>/dev/null
+for _ in $(seq 100); do kill -0 "$living" 2>/dev/null || break; sleep 0.1; done
+start 2026-12-28 WORLD=fjord 5
+[[ $rc -eq 0 ]] && has "$kept/fjord" "evenings 2"
+check "and it is free when that has ended" $?
+
 # A start that dies on the way.
 fresh
 touch "$work/fail-once"
@@ -296,6 +352,13 @@ start 2026-12-27 WORLD=fjord 5
     -z "$(ls -A "$KEPT_WORLDS/making")" ]] && said 'a new world, "fjord"'
 check "a start that dies while the world is made leaves no world, and the next start makes it" $?
 goods
+touch "$work/makes-nothing"
+start 2026-12-28 WORLD=fjord WORLD_NEW=1 5
+rm "$work/makes-nothing"
+[[ $rc -eq 1 && "$(cat "$kept/fjord/data/goods" 2>/dev/null)" == goods && -z "$(ls -A "$aside" 2>/dev/null)" ]] &&
+    grep -q -x -F 'the world "fjord" could not be made: nothing is changed' "$work/err" && grep -q noise "$work/err" &&
+    ! grep -q " up " "$work/docker.log"
+check "a making that says it went well and left no database is not trusted" $?
 touch "$work/fail-once"
 start 2026-12-28 WORLD=fjord WORLD_NEW=1 5
 [[ $rc -eq 1 && "$(cat "$kept/fjord/data/goods" 2>/dev/null)" == goods && -z "$(ls -A "$aside" 2>/dev/null)" ]] &&
@@ -347,6 +410,19 @@ ln -s ../kept/fjord "$KEPT_WORLDS/making/link"
 start 2026-12-28 WORLD=fjord 5
 [[ $rc -eq 0 && -z "$(ls -A "$KEPT_WORLDS/making")" && -f "$kept/fjord/data/PG_VERSION" ]]
 check "a link in making/ is removed, and not what it leads to" $?
+
+mkdir -p "$KEPT_WORLDS/making/stuck"
+touch "$KEPT_WORLDS/making/stuck/thing"
+chmod 555 "$KEPT_WORLDS/making/stuck"
+goods
+for new in 0 1; do
+    before="$(picture)"
+    start 2026-12-29 WORLD=fjord "WORLD_NEW=$new" 5
+    [[ $rc -eq 1 && "$(tail -n 1 "$work/err")" == "$KEPT_WORLDS/making cannot be emptied: the world \"fjord\" is left as it is" &&
+        "$(picture)" == "$before" ]] && ! grep -q "docker compose" "$work/docker.log" 2>/dev/null
+    check "a making/ that cannot be emptied is said, and the world is left as it is (WORLD_NEW=$new)" $?
+done
+chmod 755 "$KEPT_WORLDS/making/stuck"
 
 echo "ok $passed of $total"
 [[ $passed -eq $total ]]

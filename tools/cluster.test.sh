@@ -101,7 +101,8 @@ rm -f "$work/docker.log"
 out="$(WORLD=fjord WORLD_NEW=1 "$script" 5 silo-kill 2>&1)"
 rc=$?
 files="-f compose.yml -f compose.world.yml"
-[[ $rc -eq 0 && "$(grep -v "docker ps" "$work/docker.log")" == "docker compose $files run --rm --no-deps --entrypoint docker-ensure-initdb.sh postgres
+[[ $rc -eq 0 && "$(grep -v "docker ps" "$work/docker.log")" == "docker compose $files config --images postgres
+docker compose $files run --rm --no-deps --entrypoint docker-ensure-initdb.sh postgres
 docker compose $files down -v
 docker compose $files up --remove-orphans" ]]
 check "with a name both files are read" $?
