@@ -175,6 +175,12 @@ internal static class TargetPages
                 word.AddThemeColorOverride("font_color", new Color("#1e2226"));
                 viewport.AddChild(word);
                 using var view = await Capture(viewport);
+                if (place == 0)
+                {
+                    // Where there is no example the sheet goes on.
+                    page.FillRect(new Rect2I(0, row * (int)area.Y, PhoneLayout.Width, (int)area.Y), view.GetPixel(view.GetWidth() - 1, 0));
+                }
+
                 var corner = new Vector2I(place % columns * (int)cell.X, row * (int)area.Y + place / columns * (int)cell.Y);
                 page.BlitRect(view, new Rect2I(0, 0, (int)cell.X, (int)cell.Y), corner);
             }

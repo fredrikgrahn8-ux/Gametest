@@ -56,7 +56,7 @@ void vertex() {
 	VERTEX *= clamp((left * 1.25 - own.z) * 5.0, 0.0, 1.0);
 #endif
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	over = at.y - textureLod(ground_high, at.xz / (2.0 * SUNLIT_METRES) + 0.5, 0.0).r;
+	over = at.y - textureLod(ground_high, land_at(at.xz), 0.0).r;
 	sun_seen = sun_over(at.xz);
 }
 
@@ -103,13 +103,24 @@ void fragment() {
 	tone *= mix(vec3(1.0), band > 0.0 ? vec3(1.32, 1.4, 1.5) : vec3(0.66, 0.6, 0.6), min(abs(band) * 1.9, 0.75) * (1.0 - ramp(0.6, 0.9, n.y)));
 #else
 	tone = colour.rgb / MEAN * mix(GRANITE, RED, red) * (0.72 + 0.5 * own.x) * (1.0 + 0.4 * lump.x);
+#ifdef LAND
+	// The smaller they are the more alike, and the nearer to the ground's own colour: else they are what one sees first.
+	tone = mix(tone, mix(GRANITE, RED, red) * 0.92, 0.55 * (1.0 - ramp(0.08, 0.4, own.w)));
+#endif
 #endif
 	float weather = dot(n, normalize(vec3(-WIND.x, 0.55, -WIND.y)));
 #ifndef GRAVEL
 	if (own.w > 0.1) {
 		// Pale lichen in rings where the weather comes from; dark moss low down in the lee.
 		float lichen = ramp(0.05, 0.14, 0.35 * fine.x + 0.3 * lump.y + 0.3 * weather - 0.13) * ramp(0.05, 0.3, over) * (1.0 - 0.75 * red);
+#ifdef LAND
+		// More of it than on the bench's own place, and in this world's colours.
+		vec4 spots = texture(chance, (flat_ + vec2(own.x * 11.0)) * 3.1) - 0.5;
+		lichen = ramp(0.02, 0.09, 0.5 * fine.x + 0.25 * lump.y + 0.5 * spots.z + 0.18 * weather - 0.08) * ramp(0.02, 0.16, over) * (1.0 - 0.4 * red);
+		tone = mix(tone, lichen_here(at.xz, own.x) * (1.0 + 0.9 * fine.y + 0.8 * spots.x), 0.74 * lichen);
+#else
 		tone = mix(tone, vec3(0.25, 0.26, 0.2) * (1.0 + 0.8 * fine.y), 0.5 * lichen);
+#endif
 		float moss = ramp(0.0, 0.2, 0.5 * lump.z + 0.4 * fine.w - 0.22 * weather + 0.16 * n.y - 0.5 * over) * (1.0 - 0.7 * red);
 		tone = mix(tone, vec3(0.115, 0.11, 0.05) * (1.0 + 0.9 * fine.x), 0.55 * moss);
 	}

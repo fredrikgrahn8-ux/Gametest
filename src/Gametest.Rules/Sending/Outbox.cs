@@ -177,7 +177,7 @@ public sealed class Outbox(int receiverId)
             if (!_known.TryGetValue(other.PlayerId, out var known))
             {
                 known = new Known(
-                    new Rarely(other.PlayerId, other.Place, other.NoticesYou, other.Suit, other.Body),
+                    RarelyOf(other),
                     new Effect(other.PlayerId, other.YourLock, other.Marked, other.WarnPercent));
                 _known[other.PlayerId] = known;
                 sent.Add((true, known.Rarely));
@@ -185,10 +185,10 @@ public sealed class Outbox(int receiverId)
             }
             else
             {
-                var r = known.Rarely;
-                if (r.Place != other.Place || r.NoticesYou != other.NoticesYou || r.Suit != other.Suit || r.Body != other.Body)
+                var rarely = RarelyOf(other);
+                if (known.Rarely != rarely)
                 {
-                    known.Rarely = new Rarely(other.PlayerId, other.Place, other.NoticesYou, other.Suit, other.Body);
+                    known.Rarely = rarely;
                     sent.Add((true, known.Rarely));
                 }
 
@@ -514,6 +514,18 @@ public sealed class Outbox(int receiverId)
     }
 
     private static int Encoded(Positions chunk) => Codec.Encode(chunk).Length;
+
+    private static Rarely RarelyOf(Other other) => new(
+        other.PlayerId,
+        other.Place,
+        other.NoticesYou,
+        other.Suit,
+        other.Body,
+        other.WorkStep,
+        other.WorkGoes,
+        other.WorkJob,
+        other.Hands,
+        other.Strolls);
 
     /// <summary>The rare values and the effect last sent of one other, and the call it was last seen in.</summary>
     private sealed class Known(Rarely rarely, Effect effect)

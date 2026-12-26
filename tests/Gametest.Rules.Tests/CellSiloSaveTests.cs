@@ -392,8 +392,11 @@ public class CellSiloSaveTests
         Assert.Equal(Silo.Ore, cell.SiloOre);
         Assert.Equal(0, cell.OreCarried(1) + cell.OreCarried(2));
         Assert.Equal(Codec.EncodeInternal(fresh.SiloSave()!), Codec.EncodeInternal(cell.SiloSave()!));
-        Assert.Equal(Codec.Encode(fresh.JobOf(1)! with { Way = 0 }), Codec.Encode(cell.JobOf(1)! with { Way = 0 }));
-        Assert.Equal(Codec.Encode(fresh.JobOf(2)! with { Way = 0 }), Codec.Encode(cell.JobOf(2)! with { Way = 0 }));
+        Assert.Equal(Codec.Encode(fresh.JobOf(1)! with { Way = 0 }), Codec.Encode(cell.JobOf(1)! with { Way = 0, Carried = 0 }));
+        Assert.Equal(Codec.Encode(fresh.JobOf(2)! with { Way = 0 }), Codec.Encode(cell.JobOf(2)! with { Way = 0, Carried = 0 }));
+
+        // What was lifted out of it is carried still: it is the players' and not the silo's.
+        Assert.True(cell.OreOf(1) > 0 && cell.OreOf(1) == cell.JobOf(1)!.Carried);
     }
 
     [Fact]

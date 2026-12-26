@@ -264,7 +264,7 @@ public class CellWorkTests
         Assert.Empty(sent);
         Assert.Equal(Fresh, cell.JobOf(1));
         Assert.Empty(cell.Finished);
-        Assert.Empty(cell.OreLosses(50, 0, 7));
+        Assert.Empty(cell.OreLosses(50));
     }
 
     [Fact]
@@ -567,7 +567,7 @@ public class CellWorkTests
         {
             Step(cell, turn);
             finished.AddRange(cell.Finished);
-            losses.AddRange(cell.OreLosses(turn, 0, 7));
+            losses.AddRange(cell.OreLosses(turn));
         }
 
         Assert.Equal([(1, 1, WorkWay.Fast, 0), (1, 2, WorkWay.Fast, 0)], finished);
@@ -587,7 +587,7 @@ public class CellWorkTests
         {
             var at = UntilFinished(cell, turn, turn + 10_000, (byte)way);
             vessel = cell.Finished.Single();
-            Assert.Empty(cell.OreLosses(at, 0, 7));
+            Assert.Empty(cell.OreLosses(at));
             turn = at + 1;
         }
 
@@ -631,12 +631,12 @@ public class CellWorkTests
         {
             StepAll(cell, turn, ten, (byte)WorkWay.Fast);
             vessel.AddRange(cell.Finished.Where(f => f.Step == 3).Select(f => (turn, f)));
-            losses.AddRange(cell.OreLosses(turn, 0, 7));
+            losses.AddRange(cell.OreLosses(turn));
         }
 
         Assert.Equal([(1000u, (1, 3, WorkWay.Fast, 100))], vessel);
         Assert.Equal(900, cell.SiloOre);
-        Assert.Equal([ThingBookings.LoseOre(1, 3, 100, 0, 7, 1000)], losses);
+        Assert.Equal([ThingBookings.LoseOre(3, 100)], losses);
     }
 
     [Fact]
@@ -664,11 +664,11 @@ public class CellWorkTests
         var cell = Working();
         Steps(cell, 1, 1000);
 
-        var losses = cell.OreLosses(1000, 0, 7);
-        var again = cell.OreLosses(1000, 0, 7);
-        var next = cell.OreLosses(1001, 0, 7);
+        var losses = cell.OreLosses(1000);
+        var again = cell.OreLosses(1000);
+        var next = cell.OreLosses(1001);
 
-        Assert.Equal([ThingBookings.LoseOre(1, 3, 100, 0, 7, 1000)], losses);
+        Assert.Equal([ThingBookings.LoseOre(3, 100)], losses);
         Assert.Empty(again);
         Assert.Empty(next);
     }
@@ -679,8 +679,8 @@ public class CellWorkTests
         var cell = Working();
         Steps(cell, 1, 1000);
 
-        Assert.Empty(cell.OreLosses(999, 0, 7));
-        Assert.Single(cell.OreLosses(1000, 0, 7));
+        Assert.Empty(cell.OreLosses(999));
+        Assert.Single(cell.OreLosses(1000));
     }
 
     [Fact]
@@ -688,11 +688,11 @@ public class CellWorkTests
     {
         var cell = Working();
         Steps(cell, 1, 1000);
-        var key = cell.OreLosses(1000, 0, 7).Single().Key;
+        var key = cell.OreLosses(1000).Single().Key;
 
-        var settled = cell.SettleOre(key, BookOutcome.Duplicate, resent: true);
+        var settled = cell.SettleOre(key, BookOutcome.Duplicate);
         var twice = cell.SettleOre(key, BookOutcome.Booked);
-        var unknown = cell.SettleOre("lose-ore-9-3-0-7-1000", BookOutcome.Booked);
+        var unknown = cell.SettleOre("lose-ore-1000000-4", BookOutcome.Booked);
 
         Assert.Equal(100, settled);
         Assert.Null(twice);
@@ -706,7 +706,7 @@ public class CellWorkTests
     {
         var cell = Working();
         Steps(cell, 1, 1000);
-        var key = cell.OreLosses(1000, 0, 7).Single().Key;
+        var key = cell.OreLosses(1000).Single().Key;
 
         var settled = cell.SettleOre(key, BookOutcome.Lacking);
 
@@ -717,14 +717,22 @@ public class CellWorkTests
     }
 
     [Fact]
-    public void ADuplicateNotResentIsRefused()
+    public void AStepDoneAgainFromASaveBeforeItLosesTheSameOreAndNotMore()
     {
-        var cell = Working();
-        Steps(cell, 1, 1000);
-        var key = cell.OreLosses(1000, 0, 7).Single().Key;
+        var book = new LedgerBook();
+        static Transfer Of(BookRequest b) => new(b.Key, b.From, b.To, b.Amount, b.Reason, b.Asset);
+        Assert.Equal(BookOutcome.Booked, book.Book(Of(ThingBookings.FillSilo())));
+        var fallen = Working();
+        Steps(fallen, 1, 1000);
+        Assert.Equal(BookOutcome.Booked, book.Book(Of(fallen.OreLosses(1000).Single())));
 
-        Assert.Equal(100, cell.SettleOre(key, BookOutcome.Duplicate));
-        Assert.Equal(1, cell.OreLossesRefused);
-        Assert.Equal(0, cell.OreLostBooked);
+        // The server fell before its save went: the next one has the step still to do.
+        var next = Working();
+        Steps(next, 1, 1000);
+        var again = next.OreLosses(1000).Single();
+        Assert.Equal(100, next.SettleOre(again.Key, book.Book(Of(again))));
+
+        Assert.Equal((900, 900L), (next.SiloOre, book.BalanceOf("thing:1000000", LedgerAssets.Ore)));
+        Assert.Equal((100, 0), (next.OreLostBooked, next.OreLossesRefused));
     }
 }

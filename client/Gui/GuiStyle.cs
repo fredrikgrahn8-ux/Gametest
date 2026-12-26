@@ -19,12 +19,15 @@ internal enum GuiTone
 
     /// <summary>The part of a line that is not reached yet.</summary>
     Unreached,
+
+    /// <summary>The light that goes along the line of the start.</summary>
+    Light,
 }
 
 /// <summary>The sizes of text; there are no others.</summary>
 internal enum GuiText
 {
-    /// <summary>What it is, and the time that is left.</summary>
+    /// <summary>What it is, and what a key does.</summary>
     Title,
 
     /// <summary>The same in a list where nothing is chosen: a title in the lighter weight.</summary>
@@ -33,7 +36,7 @@ internal enum GuiText
     /// <summary>The names of abilities, and what a step costs.</summary>
     Name,
 
-    /// <summary>The name of an ability that is not ready, or of an empty place: the same in the lighter weight.</summary>
+    /// <summary>The name of an ability that is not ready, the same in the lighter weight.</summary>
     QuietName,
 
     /// <summary>Facts and reasons.</summary>
@@ -48,11 +51,14 @@ internal enum GuiText
     /// <summary>The name of a key in a sentence.</summary>
     KeyInWords,
 
-    /// <summary>The heading of the bag, and what must be answered now with the time that is left.</summary>
+    /// <summary>The heading of the bag.</summary>
     Heading,
 
-    /// <summary>The key that answers it.</summary>
-    UrgentKey,
+    /// <summary>What must be answered now, with the time that is left.</summary>
+    Danger,
+
+    /// <summary>What the key does about it: less than the danger, which is read first.</summary>
+    WayOut,
 }
 
 /// <summary>
@@ -65,6 +71,9 @@ internal static class GuiStyle
 {
     /// <summary>The height that the sizes below are given for; they follow the window's.</summary>
     public const float DesignHeight = 1080f;
+
+    /// <summary>The narrowest shape of a window, width to height, whose height decides the sizes.</summary>
+    public const float NarrowestShape = 1.6f;
 
     /// <summary>
     /// The smallest a text may be on any screen, in its pixels. In a low window the small sizes stop here, and take a
@@ -84,8 +93,29 @@ internal static class GuiStyle
     /// <summary>The least of a side that a corner round the target reaches, so that it is a corner without a lock too.</summary>
     public const float LeastCorner = 0.15f;
 
+    /// <summary>The parts that a countdown's line goes out in: one for each second of those the rules have.</summary>
+    public const int Blocks = 10;
+
+    /// <summary>The share of a block that must be left for it to be lit.</summary>
+    public const float LeastBlock = 0.05f;
+
     /// <summary>The time to come and to go.</summary>
     public const float ComeAndGoSeconds = 0.18f;
+
+    /// <summary>In which layer the start's screen is: in front of all else in the window.</summary>
+    public const int StartLayer = 100;
+
+    /// <summary>The time in which the start's screen goes.</summary>
+    public const double StartGoneSeconds = 0.35;
+
+    /// <summary>The share of the start's line that the light along it takes.</summary>
+    public const float StartLightShare = 0.16f;
+
+    /// <summary>The time in which that light goes along the line once.</summary>
+    public const double StartLightSeconds = 1.6;
+
+    /// <summary>The most that the start's screen moves on in a frame, however long the frame was.</summary>
+    public const double StartFrameSeconds = 0.1;
 
     /// <summary>How much of the world the open bag takes away.</summary>
     public const float BagVeil = 0.65f;
@@ -204,6 +234,7 @@ internal static class GuiStyle
         GuiTone.Dimmed => DimmedColour with { A = alpha },
         GuiTone.Now => OrangeColour with { A = alpha },
         GuiTone.OnNow => DarkColour with { A = alpha },
+        GuiTone.Light => DimmedColour with { A = 0.5f * alpha },
         _ => WhiteColour with { A = 0.35f * alpha },
     };
 
@@ -269,6 +300,54 @@ internal static class GuiStyle
     };
 }
 
+/// <summary>
+/// The name over a head or a thing in the world: in the quiet screen's own letters, small, and hidden by what stands before
+/// it, so that it lies over nobody near by; or as it was made, which is what the old screen has.
+/// </summary>
+/// <param name="label">The label.</param>
+internal sealed class NameLook(Label3D label)
+{
+    private const int DrawnAt = 52;
+    private const int Outline = 12;
+
+    private readonly (Font? Font, int FontSize, float PixelSize, bool FixedSize, bool NoDepthTest, int OutlineSize, Color OutlineColour) made =
+        (label.Font, label.FontSize, label.PixelSize, label.FixedSize, label.NoDepthTest, label.OutlineSize, label.OutlineModulate);
+
+    private bool isQuiet;
+
+    /// <summary>Has the name look quiet, or as it was made.</summary>
+    /// <param name="quiet">Whether the quiet screen is up.</param>
+    /// <param name="seenBy">The camera, whose angle decides how large it is drawn.</param>
+    public void Be(bool quiet, Camera3D seenBy)
+    {
+        ArgumentNullException.ThrowIfNull(seenBy);
+        if (quiet)
+        {
+            var sizes = new GuiSizes(seenBy.GetViewport().GetVisibleRect().Size);
+            label.PixelSize = sizes.Of(GuiText.KeyInWords) / sizes.Window.Y * 2 * MathF.Tan(Mathf.DegToRad(seenBy.Fov) / 2) / DrawnAt;
+        }
+
+        if (quiet == isQuiet)
+        {
+            return;
+        }
+
+        isQuiet = quiet;
+        (label.Font, label.FontSize, label.FixedSize, label.NoDepthTest) = quiet ? (GuiStyle.Typeface(GuiText.Name), DrawnAt, true, false) : (made.Font, made.FontSize, made.FixedSize, made.NoDepthTest);
+        (label.OutlineSize, label.OutlineModulate) = quiet ? (Outline, GuiStyle.Dark(GuiStyle.BagVeil)) : (made.OutlineSize, made.OutlineColour);
+        label.PixelSize = quiet ? label.PixelSize : made.PixelSize;
+    }
+
+    /// <summary>How the name is moved for its last line to end so far above its place; for the quiet look, whose size on the screen is the same from everywhere.</summary>
+    /// <param name="pixels">How far above, in the window's pixels.</param>
+    /// <param name="lines">How many lines it has.</param>
+    public Vector2 Above(float pixels, int lines)
+    {
+        var sizes = new GuiSizes(label.GetViewport().GetVisibleRect().Size);
+        return new(0, (((label.Font.GetHeight(DrawnAt) * lines) + (label.LineSpacing * (lines - 1))) / 2) + (pixels * DrawnAt / sizes.Of(GuiText.KeyInWords)));
+    }
+}
+
 /// <summary>The style's sizes and distances in a window, in its pixels. All follow the window's height.</summary>
 /// <param name="Window">The window's size.</param>
 internal readonly record struct GuiSizes(Vector2 Window)
@@ -279,8 +358,23 @@ internal readonly record struct GuiSizes(Vector2 Window)
     /// <summary>The empty edge at the bottom.</summary>
     public float EdgeY => Px(61);
 
-    /// <summary>Where the card begins: always here, so that nothing moves when its words come and go.</summary>
-    public float CardTop => MathF.Round(Window.Y * 0.7f);
+    /// <summary>
+    /// Where the card begins: always here, so that nothing moves when its words come and go. All but the longest end over the
+    /// abilities, which stand under it. In a window so narrow that the figure has no room beside it, it stands under the feet.
+    /// </summary>
+    public float CardTop => MathF.Max(Window.Y - EdgeY - KeyHeight(GuiText.Key) - PartGap - Px(250), CardLeft < (Window.X / 2) + (Window.Y * 0.1f) ? Window.Y * 0.772f : 0);
+
+    /// <summary>Where it begins while the figure lies on the ground: over the body, which lies near the lower edge, whichever way it fell.</summary>
+    public float CardTopOverOneWhoLies => Math.Min(CardTop, Window.Y * 0.6f);
+
+    /// <summary>
+    /// The card's left edge: beside the player's own figure and not over it. It is as far to the right as the window lets it
+    /// be, but in a very wide one no farther from the figure than in the usual shape.
+    /// </summary>
+    public float CardLeft => MathF.Round(Math.Min(Window.X - EdgeX - CardWidth, (Window.X / 2) + (Window.Y * 0.3f)));
+
+    /// <summary>The card's left edge when the figure stands in the right half, as it does with the camera over the left shoulder: as far from the middle on the other side.</summary>
+    public float CardLeftOfFigure => MathF.Round(Math.Max(EdgeX, Window.X - CardLeft - CardWidth));
 
     /// <summary>The card's width, unless its words need more.</summary>
     public float CardWidth => Px(576);
@@ -289,19 +383,22 @@ internal readonly record struct GuiSizes(Vector2 Window)
     public float AbilitiesWidth => Px(504);
 
     /// <summary>The widest the reasons on a card are, when nothing stands in their way.</summary>
-    public float WhyWidth => MathF.Round(Of(GuiText.Small) * 25f);
+    public float WhyWidth => MathF.Round(Of(GuiText.Small) * 30f);
 
     /// <summary>The widest the words of a notice or of a target are.</summary>
     public float NarrowWidth => Math.Max(Px(430), MathF.Round(Of(GuiText.Small) * 16.5f));
 
-    /// <summary>Where a notice at the side stands.</summary>
-    public float NoticeTop => MathF.Round(Window.Y * 0.44f);
+    /// <summary>The widest the words over the dots are.</summary>
+    public float DotsWhyWidth => Px(285);
 
     /// <summary>The bag's left edge and top.</summary>
     public Vector2 BagAt => new(Px(173), Px(150));
 
     /// <summary>The bag's width.</summary>
     public float BagWidth => Px(690);
+
+    /// <summary>The length of the line that shows how much of the suit is left.</summary>
+    public float SelfLine => Px(180);
 
     /// <summary>Between a key and its words.</summary>
     public float KeyGap => Px(19);
@@ -322,13 +419,19 @@ internal readonly record struct GuiSizes(Vector2 Window)
     public Vector2 Arrow => new(Px(18), Px(24));
 
     /// <summary>The thickness of a countdown's line.</summary>
-    public float UrgentLine => Math.Max(3, Px(9));
+    public float UrgentLine => Math.Max(3, Px(5));
 
     /// <summary>Between things that do not belong together.</summary>
     public float ThingGap => Px(38);
 
     /// <summary>Between a title and what follows it.</summary>
     public float PartGap => Px(12);
+
+    /// <summary>Between the lines of a countdown, which are close together so that all of it is seen at once.</summary>
+    public float SmallGap => Px(7);
+
+    /// <summary>Between two blocks of a countdown's line.</summary>
+    public float BlockGap => Math.Max(3, Px(12));
 
     /// <summary>The thickness of the line of progress.</summary>
     public float Line => Math.Max(2, Px(5));
@@ -357,8 +460,11 @@ internal readonly record struct GuiSizes(Vector2 Window)
     /// </summary>
     public Vector2 Shadow => new(GuiStyle.Shadow.X * Math.Max(1, Scale), GuiStyle.Shadow.Y * Scale);
 
-    /// <summary>How much larger than at the design's height everything is.</summary>
-    public float Scale => Window.Y / GuiStyle.DesignHeight;
+    /// <summary>
+    /// How much larger than at the design's height everything is. It follows the height; in a window narrower than 16 to
+    /// 10, as each of two side by side, it follows the window's area instead, so that the same share of it is covered.
+    /// </summary>
+    public float Scale => MathF.Min(Window.Y, MathF.Sqrt(Window.X * Window.Y / GuiStyle.NarrowestShape)) / GuiStyle.DesignHeight;
 
     /// <summary>A text's size, in whole pixels and never rounded up, so that a low window is not fuller than a high one.</summary>
     public int Of(GuiText text) => Math.Max(GuiStyle.ReadablePixels, (int)(Scale * text switch
@@ -368,7 +474,8 @@ internal readonly record struct GuiSizes(Vector2 Window)
         GuiText.Small => 26,
         GuiText.Key => 31,
         GuiText.RestingKey or GuiText.KeyInWords => 22,
-        GuiText.UrgentKey => 40,
+        GuiText.Danger => 46,
+        GuiText.WayOut => 34,
         _ => 54,
     } + 0.01f));
 

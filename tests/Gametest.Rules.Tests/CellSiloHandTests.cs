@@ -17,12 +17,12 @@ public class CellSiloHandTests
     private const int Tool = 5;
     private const int Torch = 7;
 
-    // What a member sends in one turn: whether it holds F, where it stands, and the way it wants.
-    private readonly record struct Input(bool Working, int X, int Z, WorkWay Way);
+    // What a member sends in one turn: whether it holds F, where it stands, the way it wants, and which press of F it is.
+    private readonly record struct Input(bool Working, int X, int Z, WorkWay Way, byte Press = 0);
 
     private static Input One(bool working = true, WorkWay way = WorkWay.Fast, int x = AtX, int z = 0) => new(working, x, z, way);
 
-    private static Input Two(bool working = true, WorkWay way = WorkWay.Fast, int x = AtX, int z = TwoZ) => new(working, x, z, way);
+    private static Input Two(bool working = true, WorkWay way = WorkWay.Fast, int x = AtX, int z = TwoZ, byte press = 0) => new(working, x, z, way, press);
 
     // What turns did: every message, the steps finished, the changes of hands, the disturbance changes and the ore lost.
     private sealed class Log
@@ -73,7 +73,7 @@ public class CellSiloHandTests
         {
             if (input is { } i)
             {
-                cell.Update(id, PlayerState.Of(turn, new State(i.X, i.Z, 0), false, i.Working, (byte)i.Way));
+                cell.Update(id, PlayerState.Of(turn, new State(i.X, i.Z, 0), false, i.Working, (byte)i.Way, press: i.Press));
             }
         }
 
@@ -81,7 +81,7 @@ public class CellSiloHandTests
         log.Finished.AddRange(cell.Finished.Select(f => (turn, f)));
         log.Hands.AddRange(cell.HandsChanged.Select(h => (turn, h)));
         log.Disturbed.AddRange(cell.Disturbed.Select(d => (turn, d)));
-        log.Losses.AddRange(cell.OreLosses(turn, 0, 7));
+        log.Losses.AddRange(cell.OreLosses(turn));
         log.LastTick = cell.Tick(turn);
         cell.FinishMoves(turn);
         return log;
@@ -161,10 +161,15 @@ public class CellSiloHandTests
 
         Assert.Empty(log.Hands);
 
-        // Member 1 lets go: member 2 takes the hand in that turn, and the half step is done over.
+        // Member 1 lets go: member 2 has waited with F held, and takes nothing over by that.
         Step(cell, 71, One(false), Two(), log);
+        Assert.Empty(log.Hands);
+        Assert.Equal((byte)JobPause.PressAgain, cell.JobOf(2)!.Pause);
 
-        Assert.Equal([(71u, new HandChange(1, 2, 1, 50))], log.Hands);
+        // By a new press it takes the hand in that turn, and the half step is done over.
+        Step(cell, 72, One(false), Two(press: 1), log);
+
+        Assert.Equal([(72u, new HandChange(1, 2, 1, 50))], log.Hands);
         Assert.Equal(2, cell.SiloHand);
         Assert.Equal(1, cell.JobOf(2)!.TurnsIntoStep);
         Assert.True(cell.JobOf(2)!.Working);
@@ -177,7 +182,7 @@ public class CellSiloHandTests
         Steps(cell, 1, 50, One(), Two(false));
 
         // Member 1 still holds F and is heard, but stands 10 m from the silo: the silo passes to member 2 at once.
-        var log = Step(cell, 51, One(x: AtX + 1000), Two());
+        var log = Step(cell, 51, One(x: AtX + 1000), Two(press: 1));
 
         Assert.Equal([(51u, new HandChange(1, 2, 1, 50))], log.Hands);
         Assert.Equal(2, cell.SiloHand);
@@ -213,7 +218,7 @@ public class CellSiloHandTests
 
         Assert.Empty(log.Hands);
         var done = cell.JobOf(1)!.TurnsIntoStep;
-        Step(cell, turn, One(), Two(), log);
+        Step(cell, turn, One(), Two(press: 1), log);
 
         Assert.Equal([(turn, new HandChange(1, 2, 1, done))], log.Hands);
         Assert.Equal(2, cell.SiloHand);
@@ -233,9 +238,13 @@ public class CellSiloHandTests
             Assert.Equal(1, cell.SiloHand);
         }
 
-        var log = Step(cell, 51 + Cell.WorkHeardTurns, null, Two());
+        var waited = Step(cell, 51 + Cell.WorkHeardTurns, null, Two());
+        Assert.Empty(waited.Hands);
+        Assert.False(cell.JobOf(2)!.Working);
 
-        Assert.Equal([(51u + Cell.WorkHeardTurns, new HandChange(1, 2, 1, 60))], log.Hands);
+        var log = Step(cell, 52 + Cell.WorkHeardTurns, null, Two(press: 1));
+
+        Assert.Equal([(52u + Cell.WorkHeardTurns, new HandChange(1, 2, 1, 60))], log.Hands);
         Assert.Equal(2, cell.SiloHand);
     }
 
@@ -247,8 +256,8 @@ public class CellSiloHandTests
         Steps(cell, 1, 50, One(), Two(false));
 
         // Members 2 and 3 both hold F when member 1 lets go: the lowest id, 2, takes the hand.
-        cell.Update(3, PlayerState.Of(51, new State(AtX, 500, 0), false, true, (byte)WorkWay.Fast));
-        var log = Step(cell, 51, One(false), Two());
+        cell.Update(3, PlayerState.Of(51, new State(AtX, 500, 0), false, true, (byte)WorkWay.Fast, 1));
+        var log = Step(cell, 51, One(false), Two(press: 1));
 
         Assert.Equal([(51u, new HandChange(1, 2, 1, 50))], log.Hands);
         Assert.Equal(2, cell.SiloHand);
@@ -302,11 +311,11 @@ public class CellSiloHandTests
         Assert.Equal(1, cell.JobOf(1)!.StepsDone);
         Assert.Equal(100, cell.JobOf(1)!.TurnsIntoStep);
 
-        Step(cell, 501, One(false), Two(), log);
+        Step(cell, 501, One(false), Two(press: 1), log);
         Assert.Equal([(501u, new HandChange(1, 2, 2, 100))], log.Hands);
         Assert.Equal(1, cell.JobOf(2)!.TurnsIntoStep);
 
-        Steps(cell, 502, 1300, One(false), Two(), log);
+        Steps(cell, 502, 1300, One(false), Two(press: 1), log);
 
         Assert.Equal(
             [(400u, (1, 1, WorkWay.Fast, 0)), (800u, (2, 2, WorkWay.Fast, 0)), (1100u, (2, 3, WorkWay.Fast, 100)), (1300u, (2, 4, WorkWay.Fast, 0))],
@@ -450,7 +459,7 @@ public class CellSiloHandTests
         Steps(cell, 1, 100, One(), Two(false));
 
         cell.Leave(1);
-        var log = Step(cell, 101, null, Two());
+        var log = Step(cell, 101, null, Two(press: 1));
 
         Assert.Equal([(101u, new HandChange(1, 2, 1, 100))], log.Hands);
         Assert.Equal(2, cell.SiloHand);
@@ -507,7 +516,7 @@ public class CellSiloHandTests
             [(400u, (1, 1, WorkWay.Fast, 0)), (700u, (1, 2, WorkWay.Fast, 0)), (1000u, (2, 3, WorkWay.Fast, 100)), (1200u, (2, 4, WorkWay.Fast, 0))],
             log.Finished);
         Assert.Equal(900, cell.SiloOre);
-        Assert.Equal([ThingBookings.LoseOre(2, 3, 100, 0, 7, 1000)], log.Losses);
+        Assert.Equal([ThingBookings.LoseOre(3, 100)], log.Losses);
         Assert.Equal(900, cell.JobOf(1)!.Ore);
         Assert.Equal(900, cell.JobOf(2)!.Ore);
     }
@@ -586,7 +595,7 @@ public class CellSiloHandTests
         var log = Steps(cell, 1, 120, One(), Two(false));
         Assert.Equal([(100u, (1, 1, WorkWay.Fast, DisturbanceKind.CasingBinds, DisturbanceChange.Came))], log.Disturbed);
 
-        Steps(cell, 121, 220, One(false), Two(), log);
+        Steps(cell, 121, 220, One(false), Two(press: 1), log);
 
         Assert.Equal([(121u, new HandChange(1, 2, 1, 120))], log.Hands);
         Assert.Equal(
@@ -605,7 +614,7 @@ public class CellSiloHandTests
         for (var i = 0; i < 2; i++)
         {
             Steps(cells[i], 1, 250, One(), Two(way: WorkWay.Quiet), logs[i]);
-            Steps(cells[i], 251, 300, One(false), Two(way: WorkWay.Quiet), logs[i]);
+            Steps(cells[i], 251, 300, One(false), Two(way: WorkWay.Quiet, press: 1), logs[i]);
             Steps(cells[i], 301, 400, One(), Two(false), logs[i]);
             Steps(cells[i], 401, 2000, One(), Two(), logs[i]);
         }

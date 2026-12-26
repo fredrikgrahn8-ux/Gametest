@@ -15,7 +15,7 @@ internal static class CarbineWoodenStock
     private static readonly double[] Sections = [0.1, 0.155, 0.21, 0.27, 0.34, 0.41, 0.49, 0.6, 0.74, 0.88];
 
     /// <summary>The library's entry. It does without the spine.</summary>
-    public static CarbinePart Part { get; } = CarbinePart.Stock("stock-wooden", "wooden stock", Build, Wears);
+    public static CarbinePart Part { get; } = CarbinePart.Stock("stock-wooden", "wooden stock", Build, Wears, joinsGrip: true);
 
     private static IEnumerable<TargetPart> Build(CarbineLayout m)
     {

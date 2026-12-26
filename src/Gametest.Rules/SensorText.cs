@@ -9,11 +9,12 @@ public static class SensorText
     /// <summary>A buoy is named only within this distance on the ground plane, in cm (1 km), by the distance rounded down to whole centimetres.</summary>
     public const int ShownWithinCm = 100_000;
 
-    /// <summary>The buoy's name in lower case: "the valley buoy", "the ridge buoy", or "buoy 7" for an unknown id.</summary>
+    /// <summary>The buoy's name in lower case: "the valley buoy", "the ridge buoy", "line buoy 3", or "buoy 7" for an unknown id.</summary>
     public static string Name(byte sensorId) => sensorId switch
     {
         1 => "the valley buoy",
         2 => "the ridge buoy",
+        _ when Gametest.Logic.Outposts.BuoyLine.NumberOf(sensorId) is var number and > 0 => $"line buoy {number}",
         _ => $"buoy {sensorId}",
     };
 
@@ -57,6 +58,17 @@ public static class SensorText
     /// <summary>As <see cref="Notices(SensorNotice[], int, int)"/>, for the given <paramref name="sensors"/>.</summary>
     public static bool Notices(SensorNotice[]? notices, int ownXCm, int ownZCm, IReadOnlyList<Sensor> sensors) =>
         Named(notices, ownXCm, ownZCm, sensors) is { } named && Rank(named.Noticed) > 0;
+
+    /// <summary>
+    /// The buoy that <see cref="Line(SensorNotice[], int, int)"/> names and what it notices the own player by; a null
+    /// buoy when none is within <see cref="ShownWithinCm"/>.
+    /// </summary>
+    public static (Sensor? Buoy, Channels By) Nearest(SensorNotice[]? notices, int ownXCm, int ownZCm) =>
+        Nearest(notices, ownXCm, ownZCm, Buoy.InWorld);
+
+    /// <summary>As <see cref="Nearest(SensorNotice[], int, int)"/>, for the given <paramref name="sensors"/>.</summary>
+    public static (Sensor? Buoy, Channels By) Nearest(SensorNotice[]? notices, int ownXCm, int ownZCm, IReadOnlyList<Sensor> sensors) =>
+        Named(notices, ownXCm, ownZCm, sensors) is var (id, noticed) ? (sensors.First(b => b.Id == id), noticed) : (null, Channels.None);
 
     /// <summary>The largest r with r * r at most <paramref name="square"/>, found without trusting the float.</summary>
     private static long FloorSqrt(long square)

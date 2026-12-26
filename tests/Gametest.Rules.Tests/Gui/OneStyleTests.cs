@@ -19,7 +19,7 @@ public partial class OneStyleTests
     {
         "Control", "SubViewport", "BackBufferCopy",
         "Vector2", "Rect2", "List", "Dictionary", "HashSet",
-        "GuiLayout", "GuiSizes", "Shown", "WordsMark", "KeyMark", "LineMark", "DotMark", "ArrowMark", "CornerMark",
+        "GuiLayout", "GuiSizes", "GuiView", "Shown", "WordsMark", "KeyMark", "LineMark", "DotMark", "ArrowMark", "CornerMark", "StartNow",
     };
 
     // The one exception: the bench's own tools and the measuring, with buttons and lists of the engine's. They are never on
@@ -27,8 +27,8 @@ public partial class OneStyleTests
     private static readonly HashSet<string> TheBenchsOwn = new(StringComparer.Ordinal)
     {
         "Bench.cs", Gui + "GuiBench.cs", Gui + "GuiBackdrop.cs", Gui + "GuiCheck.cs",
-        "TargetView.cs", "TargetPages.cs", "ThingsView.cs", "HandsView.cs", "FamilyView.cs", "PlaceView.cs", "PlaceControls.cs", "PlaceLayers.cs",
-        "MixPickers.cs", "MixLine.cs", "WearSlider.cs", "WearRow.cs", "PictureNotes.cs",
+        "TargetView.cs", "TargetPages.cs", "ThingsView.cs", "HandsView.cs", "FamilyView.cs", "PlaceView.cs", "PlaceControls.cs", "PlaceLayers.cs", "OutpostPage.cs",
+        "MixPickers.cs", "MixLine.cs", "WearSlider.cs", "WearRow.cs", "PictureNotes.cs", "Audio/SoundBench.cs", "FigureChoice.cs",
     };
 
     // The rest of the client, with the most places each may have; a file that is not here has none. Match.cs has room for

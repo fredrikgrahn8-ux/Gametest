@@ -1,0 +1,34 @@
+{
+  "name": "bots-town",
+  "border": { "xCm": -175000, "west": 1, "east": 2 },
+  "showBorder": true,
+  "silo": true,
+  "outpost": true,
+  "startOre": 60,
+  "places": [
+    { "xCm": -185750, "zCm": 34350, "headingCentiDegrees": 18000 },
+    { "xCm": -185650, "zCm": 34350, "headingCentiDegrees": 18000 },
+    { "xCm": -185550, "zCm": 34350, "headingCentiDegrees": 18000 },
+    { "xCm": -185450, "zCm": 34350, "headingCentiDegrees": 18000 },
+    { "xCm": -185350, "zCm": 34350, "headingCentiDegrees": 18000 },
+    { "xCm": -184250, "zCm": 35650, "headingCentiDegrees": 18000 },
+    { "xCm": -184150, "zCm": 35650, "headingCentiDegrees": 18000 },
+    { "xCm": -184050, "zCm": 35650, "headingCentiDegrees": 18000 },
+    { "xCm": -183950, "zCm": 35650, "headingCentiDegrees": 18000 },
+    { "xCm": -183850, "zCm": 35650, "headingCentiDegrees": 18000 },
+    { "xCm": -183750, "zCm": 35650, "headingCentiDegrees": 18000 },
+    { "xCm": -184500, "zCm": 34350, "headingCentiDegrees": 18000 }
+  ],
+  "crates": [
+    { "xCm": -185750, "zCm": 34350 },
+    { "xCm": -185550, "zCm": 34350 },
+    { "xCm": -185350, "zCm": 34350 },
+    { "xCm": -184250, "zCm": 35580, "recipe": "pack", "chargeWh": 1000 },
+    { "xCm": -184150, "zCm": 35580, "recipe": "pack", "chargeWh": 1000 },
+    { "xCm": -184050, "zCm": 35580, "recipe": "pack", "chargeWh": 1000 },
+    { "xCm": -183950, "zCm": 35580, "recipe": "pack", "chargeWh": 1000 },
+    { "xCm": -183850, "zCm": 35580, "recipe": "pack", "chargeWh": 1000 },
+    { "xCm": -183750, "zCm": 35580, "recipe": "pack", "chargeWh": 1000 },
+    { "xCm": -184500, "zCm": 34350, "recipe": "pack", "chargeWh": 1000 }
+  ]
+}

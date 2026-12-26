@@ -48,6 +48,45 @@ public class GaitTests
         Near(8.69, Gait.SprintSpeed);
     }
 
+    // The calm walk has a clip of its own, with a longer step, so that it is no hurried patter at 1.7 m/s: some two steps a second.
+    [Theory]
+    [InlineData(1.7, 1.0)]
+    [InlineData(1.44, 1.0)]
+    [InlineData(1.7, 1.1)]
+    public void WhoStrollsHasItsOwnClipAndItsFeetKeepUp(double speed, double legs)
+    {
+        var pick = Gait.AsSaid(Gait.Pick(speed, legs), true, speed, legs);
+
+        Assert.Equal(Gait.Stroll, pick.Clip);
+        Near(speed, pick.PlayRate * Gait.NaturalSpeed(pick, legs));
+        Assert.True(pick.PlayRate < Gait.Pick(speed, legs).PlayRate);
+        Assert.Equal(Gait.Pick(speed, legs), Gait.AsSaid(Gait.Pick(speed, legs), false, speed, legs));
+    }
+
+    // It is asked for by speed and bearing, whoever asks: at every speed that is no jog, also where the body still holds the jog's clip.
+    [Theory]
+    [InlineData(0.8)]
+    [InlineData(1.5)]
+    [InlineData(2.4)]
+    [InlineData(PersonBearing.CreepsBelow)]
+    public void TheCalmStepIsThereAtEverySpeedBelowTheJog(double speed)
+    {
+        foreach (var clip in new[] { Gait.Walk, Gait.Jog })
+        {
+            var pick = Gait.AsSaid(Gait.Play(clip, speed), true, speed);
+
+            Assert.Equal(Gait.Stroll, pick.Clip);
+            Near(speed, pick.PlayRate * Gait.NaturalSpeed(pick));
+        }
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(5)]
+    [InlineData(8)]
+    public void WhoStandsJogsOrRunsDoesItAsBeforeWhateverIsSaid(double speed) =>
+        Assert.Equal(Gait.Pick(speed), Gait.AsSaid(Gait.Pick(speed), true, speed));
+
     [Fact]
     public void TheSwitchesAreAtTheGeometricMeansOfNeighbouringSpeeds()
     {
@@ -330,7 +369,7 @@ public class GaitTests
         tracker.Observe(100, 50, 0);
         tracker.Observe(50, 90, 0);
         Near(0, tracker.Shown(100));
-        tracker.Observe(150, 1000, 0);
+        tracker.Observe(150, 40, 0);
         Assert.InRange(tracker.Shown(150), 0, Gait.MaxShownSpeed);
         Assert.True(tracker.Shown(150) > 1);
     }
@@ -355,5 +394,25 @@ public class GaitTests
         }
 
         Assert.InRange(tracker.Shown(6000), 4.99, 5.01);
+    }
+
+    [Fact]
+    public void ALongerSprintStrideSlowsTheSprintAlone()
+    {
+        Assert.Equal(Gait.Pick(5, 1.02), Gait.Pick(5, 1.02, 1.1));
+        var (plain, longer) = (Gait.Pick(9), Gait.Pick(9, 1, 1.1));
+
+        Assert.Equal(Gait.Sprint, longer.Clip);
+        Assert.InRange(longer.PlayRate * 1.1, plain.PlayRate - 1e-9, plain.PlayRate + 1e-9);
+    }
+
+    [Fact]
+    public void WhoIsSuddenlyInAnotherPlaceHasNotRunThere()
+    {
+        var tracker = new GaitTracker();
+        tracker.Observe(0, 0, 0);
+        tracker.Observe(16, 750, 0);
+
+        Assert.Equal(0, tracker.Shown(16));
     }
 }

@@ -62,8 +62,9 @@ public partial class CarbineFinishTests
                 Treatment Of(string name) => bodies.Single(b => b.Name == name).Treatment;
                 Assert.Equal(finish.Bands, Of("stock band"));
                 Assert.Equal(finish.Bands, Of("handguard band"));
-                Assert.Equal(finish.Grip, Of("grip"));
-                Assert.Equal(finish.Magazine, Of("magazine"));
+                // What a part leaves to the finish is as that says, whatever part it is of.
+                Assert.All(bodies.Where(b => b.Finished is not (FinishedAs.Itself or FinishedAs.Stock)), b => Assert.Equal(
+                    b.Finished switch { FinishedAs.Grip => finish.Grip, FinishedAs.Magazine => finish.Magazine, FinishedAs.MagazineBase => finish.MagazineBase, _ => finish.Bands }, b.Treatment));
                 Assert.Equal(usual.Select(b => (b.Name, MeshAssert.Hash(b.Mesh))), bodies.Select(b => (b.Name, MeshAssert.Hash(b.Mesh))));
             }
         }

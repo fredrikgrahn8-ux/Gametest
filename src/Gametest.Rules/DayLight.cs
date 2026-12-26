@@ -32,6 +32,16 @@ public readonly record struct SkyLight(
     /// </summary>
     public float FogEnergy => BackgroundEnergy;
 
+    /// <summary>The way to the sun: towards +X (east), up and towards +Z, with the length one.</summary>
+    public (float X, float Y, float Z) ToSun
+    {
+        get
+        {
+            var (round, up) = (float.DegreesToRadians(AzimuthDegrees), float.DegreesToRadians(ElevationDegrees));
+            return (MathF.Cos(up) * MathF.Sin(round), MathF.Sin(up), MathF.Cos(up) * MathF.Cos(round));
+        }
+    }
+
     /// <summary>
     /// Whether the sun gives any light. A sun with none, under the horizon at night, casts no shadow; while it shines,
     /// the Sun keeps the scene's own shadow setting.

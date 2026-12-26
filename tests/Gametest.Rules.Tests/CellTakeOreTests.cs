@@ -96,9 +96,9 @@ public class CellTakeOreTests
         Assert.True(one.OneAnchor);
         Assert.Equal(0, one.Ore);
 
-        var bookings = cell.OreTakes(900, 1, 3);
-        Assert.Equal([ThingBookings.TakeOre(1, 450, 1, 3, 900), ThingBookings.TakeOre(2, 450, 1, 3, 900)], bookings);
-        Assert.Equal(["take-ore-1-1-3-900", "take-ore-2-1-3-900"], bookings.Select(b => b.Key));
+        var bookings = cell.OreTakes(900);
+        Assert.Equal([ThingBookings.TakeOre(1, 450), ThingBookings.TakeOre(2, 450)], bookings);
+        Assert.Equal(["take-ore-1000000-1", "take-ore-1000000-2"], bookings.Select(b => b.Key));
     }
 
     [Fact]
@@ -120,14 +120,14 @@ public class CellTakeOreTests
         Assert.Empty(cell.Work(900));
         Assert.Empty(cell.Taken);
         Assert.Equal(0, cell.SiloOre);
-        Assert.Empty(cell.OreTakes(899, 1, 3));
-        Assert.Equal(2, cell.OreTakes(900, 1, 3).Count);
-        Assert.Empty(cell.OreTakes(900, 1, 3));
+        Assert.Empty(cell.OreTakes(899));
+        Assert.Equal(2, cell.OreTakes(900).Count);
+        Assert.Empty(cell.OreTakes(900));
 
         Assert.Empty(Steps(cell, 901, 1000, Holds(1), Holds(2)));
         Assert.Equal(0, cell.SiloOre);
         Assert.Equal(450, cell.OreCarried(1));
-        Assert.Empty(cell.OreTakes(1000, 1, 3));
+        Assert.Empty(cell.OreTakes(1000));
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public class CellTakeOreTests
         var (cell, _) = Lifted(reversed: true);
 
         Assert.Equal([(1, 450, true), (2, 450, true)], cell.Taken);
-        Assert.Equal(["take-ore-1-1-3-900", "take-ore-2-1-3-900"], cell.OreTakes(900, 1, 3).Select(b => b.Key));
+        Assert.Equal(["take-ore-1000000-1", "take-ore-1000000-2"], cell.OreTakes(900).Select(b => b.Key));
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public class CellTakeOreTests
         Assert.Equal(900, cell.OreCarried(1));
         Assert.Equal(0, cell.OreCarried(2));
         Assert.Equal(0, cell.JobOf(2)!.Carried);
-        Assert.Equal(["take-ore-1-1-3-900"], cell.OreTakes(900, 1, 3).Select(b => b.Key));
+        Assert.Equal(["take-ore-1000000-1"], cell.OreTakes(900).Select(b => b.Key));
     }
 
     [Fact]
@@ -181,29 +181,29 @@ public class CellTakeOreTests
     public void SettlingATakeCountsIt()
     {
         var (cell, _) = Lifted();
-        var bookings = cell.OreTakes(900, 1, 3);
+        var bookings = cell.OreTakes(900);
 
         Assert.Equal(450, cell.SettleTake(bookings[0].Key, BookOutcome.Booked));
         Assert.Equal(450, cell.OreTakenBooked);
         Assert.Null(cell.SettleTake(bookings[0].Key, BookOutcome.Booked));
 
-        Assert.Equal(450, cell.SettleTake(bookings[1].Key, BookOutcome.Duplicate));
+        Assert.Equal(450, cell.SettleTake(bookings[1].Key, BookOutcome.Lacking));
         Assert.Equal(1, cell.OreTakesRefused);
         Assert.Equal(450, cell.OreTakenBooked);
 
-        Assert.Null(cell.SettleTake("take-ore-9-1-3-900", BookOutcome.Booked));
+        Assert.Null(cell.SettleTake("take-ore-1000000-9", BookOutcome.Booked));
         Assert.Null(cell.SettleTake(null!, BookOutcome.Booked));
         Assert.Equal(0, cell.SiloOre);
         Assert.Equal(450, cell.OreCarried(2));
     }
 
     [Fact]
-    public void AResentDuplicateCountsAsBooked()
+    public void ADuplicateIsTheSameTakeBookedBefore()
     {
         var (cell, _) = Lifted();
-        var bookings = cell.OreTakes(900, 1, 3);
+        var bookings = cell.OreTakes(900);
 
-        Assert.Equal(450, cell.SettleTake(bookings[1].Key, BookOutcome.Duplicate, resent: true));
+        Assert.Equal(450, cell.SettleTake(bookings[1].Key, BookOutcome.Duplicate));
         Assert.Equal(450, cell.OreTakenBooked);
         Assert.Equal(0, cell.OreTakesRefused);
         Assert.Null(cell.SettleOre(bookings[0].Key, BookOutcome.Booked));
@@ -220,7 +220,7 @@ public class CellTakeOreTests
         Assert.Null(cell.JobOf(1)!.Carried);
         Assert.False(cell.JobOf(1)!.OneAnchor);
         Assert.Equal(0, cell.OreCarried(1));
-        Assert.Empty(cell.OreTakes(900, 1, 3));
+        Assert.Empty(cell.OreTakes(900));
     }
 
     [Fact]
@@ -237,6 +237,6 @@ public class CellTakeOreTests
             Assert.Equal(first.JobOf(id), second.JobOf(id));
         }
 
-        Assert.Equal(first.OreTakes(900, 1, 3), second.OreTakes(900, 1, 3));
+        Assert.Equal(first.OreTakes(900), second.OreTakes(900));
     }
 }

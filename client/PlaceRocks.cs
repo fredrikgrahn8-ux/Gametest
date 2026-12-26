@@ -25,8 +25,8 @@ internal sealed class PlaceRocks : IDisposable
 
     private static readonly string[] Files = ["cliff", "stones"];
 
-    // The light falls by the pictures and not by the triangles, so that a form may be simpler than others are at the same distance.
-    private const float Detail = 0.3f;
+    /// <summary>The light falls by the pictures and not by the triangles, so that a form may be simpler than others are at the same distance.</summary>
+    internal const float Detail = 0.3f;
 
     // The cliff is one form and so long that the engine always takes some of it to be close by: which of its three it is, is decided here, by how far off the nearest of it is.
     private static readonly float[] CliffFrom = [0, 15, 80];
@@ -164,11 +164,11 @@ internal sealed class PlaceRocks : IDisposable
         return material;
     }
 
-    private static T Loaded<T>(string file)
+    internal static T Loaded<T>(string file)
         where T : class => GD.Load<T>(Folder + file) ?? throw new InvalidOperationException($"the scanned rock {file} could not be loaded");
 
     /// <summary>The forms in one file, by their names.</summary>
-    private static IEnumerable<(string Name, Godot.Mesh Form)> FormsIn(string file)
+    internal static IEnumerable<(string Name, Godot.Mesh Form)> FormsIn(string file)
     {
         var scene = Loaded<PackedScene>(file + ".glb").Instantiate();
         try

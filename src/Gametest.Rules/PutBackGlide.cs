@@ -7,7 +7,9 @@ namespace Gametest.Rules;
 /// <see cref="GlideMs"/>, and the next states are sent from there. The client's turn counter is not touched. Of
 /// several put-backs the newest by <see cref="PutBack.Turn"/> wins: one older than a put-back already taken is
 /// ignored (two servers may each send one during a hand-over), and one of the same turn is taken again, because the
-/// server repeats it when the first step from the put-back state is refused too. Not thread-safe.
+/// server repeats it when the first step from the put-back state is refused too. Farther than
+/// <see cref="Interpolator.NewPlaceCm"/> is a new place, as when one wakes in the outpost, and no glide: the body is
+/// there at the next look. Not thread-safe.
 /// </summary>
 public sealed class PutBackGlide
 {
@@ -54,7 +56,7 @@ public sealed class PutBackGlide
         }
 
         var share = Math.Clamp((nowMs - startedAtMs) / (double)GlideMs, 0.0, 1.0);
-        if (nowMs - startedAtMs >= GlideMs)
+        if (nowMs - startedAtMs >= GlideMs || Cell.DistanceCm(new State((int)fromXCm, (int)fromZCm, 0), target) > Interpolator.NewPlaceCm)
         {
             Target = null;
             return new GlidePlace(target.XCm, target.ZCm, Done: true);

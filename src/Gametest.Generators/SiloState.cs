@@ -87,6 +87,23 @@ public sealed record SiloState
         ("closed", Closed), ("casing-open", CasingOpen), ("lock-open", LockOpen), ("lock-broken", LockBroken), ("vessel-free", VesselFree), ("vessel-gone", VesselGone),
     ];
 
+    /// <summary>The state that the match's job is in, as the server tells it.</summary>
+    /// <param name="done">The steps that are done, a bit for each in their order: the casing, the lock, the vessel and the lift.</param>
+    /// <param name="lockNow">What is left of the lock, 0 when it is broken; null when nothing is told of it.</param>
+    /// <returns>The state; where something seems to be done before what must come first, what came first is taken as done or it as not.</returns>
+    public static SiloState Of(int done, int? lockNow)
+    {
+        bool Has(int step) => (done & (1 << step)) != 0;
+        if (!Has(0))
+        {
+            return Closed;
+        }
+
+        var vessel = Has(3) ? SiloVessel.Gone : Has(2) ? SiloVessel.Free : SiloVessel.Held;
+        var isOpen = Has(1) || vessel == SiloVessel.Gone;
+        return new SiloState(true, !isOpen ? SiloLock.Shut : lockNow == 0 ? SiloLock.Broken : SiloLock.Open, vessel);
+    }
+
     /// <summary>Whether the casing's front plates are cut away.</summary>
     public bool IsCut { get; }
 

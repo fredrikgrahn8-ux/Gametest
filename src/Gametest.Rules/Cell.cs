@@ -13,7 +13,7 @@ namespace Gametest.Rules;
 /// The authoritative world state of one cell server's players, and read copies (shadows) of its neighbours'
 /// players near the border, without a network. Not thread-safe: the cell server calls it from one loop.
 /// </summary>
-public sealed class Cell
+public sealed partial class Cell
 {
     /// <summary>
     /// A neighbour's shadows are dropped when they are more than this many turns older than the tick. A live
@@ -98,8 +98,9 @@ public sealed class Cell
     // Movement is how it moved when it was released, which a lock on it, and its first shadow here, go on with;
     // Helmet is its helmet, which a lock on it climbs by; Condition its suit and body; ShotTurn the server turn of its
     // last shot, 0 for none, which a lock on it counts as running for a while.
-    // Credit is the client turns its steps may still be credited with (see ClockSlackClientTurns).
-    private readonly SortedDictionary<int, (State State, uint Turn, uint? LastTurn, State HandedOver, byte Place, Movement Movement, HelmetKind Helmet, Condition Condition, uint ShotTurn, TurnCredit Credit)> bridges = [];
+    // Credit is the client turns its steps may still be credited with (see ClockSlackClientTurns). Hands is what it had in
+    // them; what it worked at ends with the cell that counted it. Strolls is whether it said that it strolls.
+    private readonly SortedDictionary<int, (State State, uint Turn, uint? LastTurn, State HandedOver, byte Place, Movement Movement, HelmetKind Helmet, Condition Condition, uint ShotTurn, TurnCredit Credit, byte Hands, bool Strolls)> bridges = [];
 
     /// <summary>
     /// Makes a cell. With a <paramref name="ground"/> every member's state is checked as a step from its last good
@@ -120,7 +121,7 @@ public sealed class Cell
     /// </summary>
     public uint DayMs { get; private set; }
 
-    /// <summary>Whether the preset pins the time of day; every <see cref="Welcome"/> says so.</summary>
+    /// <summary>Whether the time of day stands still, pinned by the preset or waiting; every <see cref="Welcome"/> says so.</summary>
     public bool DayFixed { get; private set; }
 
     /// <summary>
@@ -291,14 +292,14 @@ public sealed class Cell
     /// </summary>
     public int SiloOre { get; private set; } = Gametest.Logic.Work.Silo.Ore;
 
-    /// <summary>Losses of ore settled as booked (a resent Duplicate counts as booked), in ore.</summary>
+    /// <summary>Losses of ore settled as booked (a Duplicate is the same loss booked before), in ore.</summary>
     public int OreLostBooked { get; private set; }
 
     /// <summary>Losses of ore settled with a refusal.</summary>
     public int OreLossesRefused { get; private set; }
 
     // The losses of the last counting Work call and its turn, until OreLosses takes them; then the losses on their way.
-    private (uint Turn, List<(int PlayerId, int Step, int Ore)> Losses)? unbookedLosses;
+    private (uint Turn, List<(int Step, int Ore)> Losses)? unbookedLosses;
     private readonly Dictionary<string, int> oreLosses = [];
 
     /// <summary>
@@ -319,7 +320,10 @@ public sealed class Cell
 
     // The takes of the last counting Work call and its turn, until OreTakes takes them; then the takes on their way.
     private (uint Turn, List<(int PlayerId, int Ore, bool OneAnchor)> Takes)? unbookedTakes;
-    private readonly Dictionary<string, int> oreTakes = [];
+    private readonly Dictionary<string, (int PlayerId, int Ore)> oreTakes = [];
+
+    // The takes in a silo saved by another server, booked again here: the server may have fallen between lift and booking.
+    private readonly List<(int PlayerId, int Ore)> takesToBookAgain = [];
 
     /// <summary>Whether the last <see cref="TryTakeSiloSave"/> that took a silo did a half step here over.</summary>
     public bool SiloTakeDidOver { get; private set; }
@@ -416,7 +420,13 @@ public sealed class Cell
         carried.Clear();
         for (var i = 0; i < saved.Holders.Length; i++)
         {
-            carried[saved.Holders[i]] = (saved.HeldOre[i], saved.OneAnchor[i]);
+            var holder = saved.Holders[i];
+            carried[holder] = (saved.HeldOre[i], saved.OneAnchor[i]);
+            takesToBookAgain.Add((holder, saved.HeldOre[i]));
+            if (members.TryGetValue(holder, out var present))
+            {
+                TakeUpLiftedOre(holder, present);
+            }
         }
 
         siloTaken = true;
@@ -450,8 +460,10 @@ public sealed class Cell
         SiloLockLowered = 0;
         SiloOre = Gametest.Logic.Work.Silo.Ore;
         carried.Clear();
+        takesToBookAgain.Clear();
         siloTaken = false;
         SiloTakeDidOver = false;
+        SiloAlarmIsForgotten();
         foreach (var member in members.Values)
         {
             member.AlarmUntil = 0;
@@ -461,7 +473,7 @@ public sealed class Cell
         }
     }
 
-    /// <summary>The ore the player took from the silo in this cell (<see cref="TakesOre"/>); 0 for none.</summary>
+    /// <summary>The ore the player took from the silo in this cell (<see cref="TakesOre"/>), whatever became of it since (<see cref="OreOf"/>); 0 for none.</summary>
     /// <param name="playerId">The player.</param>
     /// <returns>The ore, 0 or more.</returns>
     public int OreCarried(int playerId) => carried.TryGetValue(playerId, out var hold) ? hold.Ore : 0;
@@ -529,8 +541,9 @@ public sealed class Cell
     /// its disturbance is <see cref="Disturbances.InLockRepair"/>, a fast step adds <see cref="JobStep.MaxLost"/> to
     /// <see cref="SiloLockLowered"/>, no ore is lost or taken, and its last step mends the lock (<see cref="LockMended"/>).
     /// A safe run carries the job it started on and stops as <see cref="SafelyReason.Done"/> when that job is done.
+    /// A step that another has begun is taken over only by a new press (<c>Cell.NewPress.cs</c>).
     /// Each member is told why held work pauses: out of reach before not still before hands busy before another hand
-    /// (<see cref="JobPause.OtherHand"/>, one that could work but keeps no step) before a second hand
+    /// (<see cref="JobPause.OtherHand"/>, or <see cref="JobPause.PressAgain"/>, one that could work but keeps no step) before a second hand
     /// (<see cref="JobPause.SecondHand"/>, the lone keeper of a step that needs two, able to work). A <see cref="JobNow"/>
     /// (<see cref="JobOf(int)"/>) goes to each member whose message differs from the one last sent it in anything but the
     /// turns (none sent counts as nothing done, not working, no pause, safe, the full silo), which a step's end always
@@ -578,7 +591,7 @@ public sealed class Cell
             var downed = member.Condition.Body == BodyState.Downed;
             var holds = wishes && inReach && !downed;
             var could = holds && still && !swapping && !current.Done;
-            looks[playerId] = new(wishes, heard && inReach && !downed, inReach, still, swapping, holds, could);
+            looks[playerId] = new(wishes, heard && inReach && !downed, inReach, still, swapping, holds, could, member.PressTakes);
         }
 
         var safely = DecideSafely(turn, looks, current);
@@ -587,7 +600,8 @@ public sealed class Cell
         // order of the looks.
         List<int> holding = [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)];
         List<int> couldWork = [.. looks.Where(l => l.Value.Could).Select(l => l.Key)];
-        var kept = current.Assign(holding, couldWork, safelyHand);
+        var kept = current.Assign(holding, couldWork, safelyHand, id => TakesOver(id, looks));
+        SpendPresses(current, looks);
         foreach (var member in members.Values)
         {
             member.WorkingStep = null;
@@ -621,6 +635,7 @@ public sealed class Cell
             }
             else if (current.TakeHand(index, able[0]) is { From: >= 1 } change)
             {
+                LosesItsStep(change);
                 hands.Add(change);
             }
 
@@ -691,6 +706,8 @@ public sealed class Cell
                         if (shares[i] >= 1)
                         {
                             carried[lifters[i]] = (OreCarried(lifters[i]) + shares[i], oneAnchor);
+                            members[lifters[i]].Ore += shares[i];
+                            members[lifters[i]].HoldingsAt = turn;
                             taken.Add((lifters[i], shares[i], oneAnchor));
                         }
                     }
@@ -732,9 +749,11 @@ public sealed class Cell
                 var whose = workers.TryGetValue(step.Index, out var stepWorker) ? stepWorker : step.Hand;
                 if (change == DisturbanceChange.WentOff && watch.Kind == DisturbanceKind.LockCountdown)
                 {
+                    var until = turn + (uint)(Disturbances.AlarmSeconds * ServerTurnsPerSecond);
+                    SiloAlarmGoesOff(turn, until);
                     if (members.TryGetValue(whose, out var alarmed))
                     {
-                        alarmed.AlarmUntil = turn + (uint)(Disturbances.AlarmSeconds * ServerTurnsPerSecond);
+                        alarmed.AlarmUntil = until;
                     }
                 }
                 else if (change == DisturbanceChange.WentOff && watch.Kind == DisturbanceKind.CasingBinds)
@@ -758,7 +777,7 @@ public sealed class Cell
                 : !look.InReach ? JobPause.OutOfReach
                 : !look.Still ? JobPause.NotStill
                 : look.Swapping ? JobPause.HandsBusy
-                : look.Could && !keepers.Contains(playerId) ? JobPause.OtherHand
+                : look.Could && !keepers.Contains(playerId) ? WhyNoStep(current, look)
                 : look.Could && waitingForTwo.Contains(playerId) ? JobPause.SecondHand
                 : JobPause.None;
             member.JobState = (working.Contains(playerId) && !current.Done, pause);
@@ -776,7 +795,7 @@ public sealed class Cell
         Disturbed = disturbed;
         HandsChanged = hands;
         SafelyChanged = safely;
-        unbookedLosses = (turn, [.. finished.Where(f => f.OreLost >= 1).Select(f => (f.PlayerId, f.Step, f.OreLost))]);
+        unbookedLosses = (turn, [.. finished.Where(f => f.OreLost >= 1).Select(f => (f.Step, f.OreLost))]);
         Taken = taken;
         unbookedTakes = (turn, taken);
         return sent;
@@ -821,6 +840,7 @@ public sealed class Cell
             if (reason == SafelyReason.None)
             {
                 safelyHand = playerId;
+                safelyTakes = SiloJob.EveryStep;
                 safelyOn = job;
                 changes.Add(new(playerId, SafelyChangeKind.Started, step, reason));
             }
@@ -839,29 +859,30 @@ public sealed class Cell
     private SafelyLook SafelyLookOf(int playerId, uint turn, Dictionary<int, WorkLook> looks, SiloJob job)
     {
         var look = looks[playerId];
-        var step = job.StepFor(playerId, [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)]);
+        var step = job.StepFor(playerId, [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)], RunTakesOver(playerId));
         var otherHandKeeps = step < 0 || members.Keys.Any(id => id != playerId && id == safelyHand);
         var clock = job.Steps.Any(s => s.Watch.Phase == DisturbancePhase.Counting) || members.Values.Any(m => turn < m.AlarmUntil);
         var heard = RunStepAt(step, job);
         var someoneHears = !job.Done && members.Any(m => m.Key != playerId
             && Safely.Hears(job.Steps[heard].Step, m.Value.State.XCm, m.Value.State.ZCm));
         var needsTwo = !job.Done && job.Steps[heard].Needs == 2 && !SecondKeeper(playerId, heard, looks, job);
-        return new(look.AtSilo, look.Wishes, otherHandKeeps, clock, someoneHears, job.Done, needsTwo);
+        var pressAgain = step < 0 && (job.LeftHalfDone & ~RunTakesOver(playerId)) != 0;
+        return new(look.AtSilo, look.Wishes, otherHandKeeps, clock, someoneHears, job.Done, needsTwo, pressAgain);
     }
 
     // Whether another member that could work would keep the step beside the player, were the player holding too.
     private static bool SecondKeeper(int playerId, int step, Dictionary<int, WorkLook> looks, SiloJob job)
     {
         List<int> holding = [.. looks.Where(l => l.Value.Holds).Select(l => l.Key).Append(playerId).Distinct()];
-        return looks.Any(l => l.Key != playerId && l.Value.Could && job.StepFor(l.Key, holding) == step);
+        return looks.Any(l => l.Key != playerId && l.Value.Could && job.StepFor(l.Key, holding, l.Value.Takes) == step);
     }
 
     // The step a safe run of the player is on, as an index: the one the silo would give it (SiloJob.StepFor, the members
     // that hold deciding the others' keeps); with no step of its own, the lowest step it waits for; the steps' count once
     // the silo is done. Each step after the one before, this is always the steps done.
-    private static int RunStepOf(int playerId, Dictionary<int, WorkLook> looks, SiloJob job)
+    private int RunStepOf(int playerId, Dictionary<int, WorkLook> looks, SiloJob job)
     {
-        return RunStepAt(job.StepFor(playerId, [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)]), job);
+        return RunStepAt(job.StepFor(playerId, [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)], RunTakesOver(playerId)), job);
     }
 
     // The run's step when the silo would give the player this step (-1 for none): that step, else the lowest step waited for.
@@ -869,15 +890,15 @@ public sealed class Cell
         step >= 0 ? step : job.Steps.First(s => job.Available(s.Index)).Index;
 
     // What Work sees of a member: heard and wishing to work, at the silo for a safe run (heard, within reach, not downed),
-    // within reach, still, swapping tools, holding the silo, and able to work.
-    private readonly record struct WorkLook(bool Wishes, bool AtSilo, bool InReach, bool Still, bool Swapping, bool Holds, bool Could);
+    // within reach, still, swapping tools, holding the silo, able to work, and the steps its press may take over (Cell.NewPress.cs).
+    private readonly record struct WorkLook(bool Wishes, bool AtSilo, bool InReach, bool Still, bool Swapping, bool Holds, bool Could, int Takes);
 
     /// <summary>
     /// The ore bookings of <paramref name="turn"/>: when the last counting <see cref="Work"/> call was of that turn, one
     /// <see cref="ThingBookings.LoseOre"/> for each step it finished that cost ore, in order. Each is on its way until
     /// <see cref="SettleOre"/>. None for another turn, nor twice for one.
     /// </summary>
-    public IReadOnlyList<BookRequest> OreLosses(uint turn, int server, long fence)
+    public IReadOnlyList<BookRequest> OreLosses(uint turn)
     {
         if (unbookedLosses is not { } unbooked || unbooked.Turn != turn)
         {
@@ -886,9 +907,9 @@ public sealed class Cell
 
         unbookedLosses = null;
         List<BookRequest> booked = [];
-        foreach (var (playerId, step, ore) in unbooked.Losses)
+        foreach (var (step, ore) in unbooked.Losses)
         {
-            var booking = ThingBookings.LoseOre(playerId, step, ore, server, fence, turn);
+            var booking = ThingBookings.LoseOre(step, ore);
             oreLosses[booking.Key] = ore;
             booked.Add(booking);
         }
@@ -898,18 +919,20 @@ public sealed class Cell
 
     /// <summary>
     /// The ledger's answer to a loss of ore: the ore when <paramref name="key"/> is a loss on its way, which then leaves
-    /// flight; null otherwise, also for a loss already settled. A Booked answer, or a Duplicate of a
-    /// <paramref name="resent"/> key, adds the ore to <see cref="OreLostBooked"/>; any other adds one to
-    /// <see cref="OreLossesRefused"/>. The silo's ore is not given back either way (Ruling 8).
+    /// flight; null otherwise, also for a loss already settled. A Booked answer, or a Duplicate, which is this loss
+    /// booked before (its key names only the silo and the step), adds the ore to <see cref="OreLostBooked"/>; any other adds
+    /// one to <see cref="OreLossesRefused"/>. The silo's ore is not given back either way (Ruling 8).
     /// </summary>
-    public int? SettleOre(string key, BookOutcome outcome, bool resent = false)
+    public int? SettleOre(string key, BookOutcome outcome)
     {
         if (key is null || !oreLosses.Remove(key, out var ore))
         {
             return null;
         }
 
-        if (outcome == BookOutcome.Booked || (outcome == BookOutcome.Duplicate && resent))
+        siloOreAt = Turn;
+        lostBefore |= outcome == BookOutcome.Duplicate;
+        if (outcome is BookOutcome.Booked or BookOutcome.Duplicate)
         {
             OreLostBooked += ore;
         }
@@ -922,23 +945,26 @@ public sealed class Cell
     }
 
     /// <summary>
-    /// The bookings of the ore taken in <paramref name="turn"/>: when the last counting <see cref="Work"/> call was of
-    /// that turn, one <see cref="ThingBookings.TakeOre"/> for each of its <see cref="Taken"/>, in order. Each is on its
-    /// way until <see cref="SettleTake"/>. None for another turn, nor twice for one.
+    /// The bookings of the ore taken: first each take of a silo saved by another server (<see cref="TryTakeSiloSave"/>),
+    /// which that server may have fallen before it booked; then, when the last counting <see cref="Work"/> call was of
+    /// <paramref name="turn"/>, one <see cref="ThingBookings.TakeOre"/> for each of its <see cref="Taken"/>, in order. Each
+    /// is on its way until <see cref="SettleTake"/>. None of the turn's for another turn, and nothing twice.
     /// </summary>
-    public IReadOnlyList<BookRequest> OreTakes(uint turn, int server, long fence)
+    public IReadOnlyList<BookRequest> OreTakes(uint turn)
     {
-        if (unbookedTakes is not { } unbooked || unbooked.Turn != turn)
+        List<(int PlayerId, int Ore)> takes = [.. takesToBookAgain];
+        takesToBookAgain.Clear();
+        if (unbookedTakes is { } unbooked && unbooked.Turn == turn)
         {
-            return [];
+            unbookedTakes = null;
+            takes.AddRange(unbooked.Takes.Select(t => (t.PlayerId, t.Ore)));
         }
 
-        unbookedTakes = null;
         List<BookRequest> booked = [];
-        foreach (var (playerId, ore, _) in unbooked.Takes)
+        foreach (var (playerId, ore) in takes)
         {
-            var booking = ThingBookings.TakeOre(playerId, ore, server, fence, turn);
-            oreTakes[booking.Key] = ore;
+            var booking = ThingBookings.TakeOre(playerId, ore);
+            oreTakes[booking.Key] = (playerId, ore);
             booked.Add(booking);
         }
 
@@ -947,18 +973,26 @@ public sealed class Cell
 
     /// <summary>
     /// The ledger's answer to a take of ore: the ore when <paramref name="key"/> is a take on its way, which then
-    /// leaves flight; null otherwise, also for a take already settled. A Booked answer, or a Duplicate of a
-    /// <paramref name="resent"/> key, adds the ore to <see cref="OreTakenBooked"/>; any other adds one to
-    /// <see cref="OreTakesRefused"/>. What the hands hold is not taken back either way (Ruling 4).
+    /// leaves flight; null otherwise, also for a take already settled. A Booked answer, or a Duplicate, which is this take
+    /// booked before (its key names only the silo and the player), adds the ore to <see cref="OreTakenBooked"/>; any other
+    /// adds one to <see cref="OreTakesRefused"/>. What the hands hold is not taken back here (Ruling 4): the ledger's next
+    /// answer to what each holds sets it right (<see cref="TakeThings"/>).
     /// </summary>
-    public int? SettleTake(string key, BookOutcome outcome, bool resent = false)
+    public int? SettleTake(string key, BookOutcome outcome)
     {
-        if (key is null || !oreTakes.Remove(key, out var ore))
+        if (key is null || !oreTakes.Remove(key, out var take))
         {
             return null;
         }
 
-        if (outcome == BookOutcome.Booked || (outcome == BookOutcome.Duplicate && resent))
+        var ore = take.Ore;
+        siloOreAt = Turn;
+        if (members.TryGetValue(take.PlayerId, out var member))
+        {
+            member.HoldingsAt = Turn;
+        }
+
+        if (outcome is BookOutcome.Booked or BookOutcome.Duplicate)
         {
             OreTakenBooked += ore;
         }
@@ -981,7 +1015,7 @@ public sealed class Cell
     /// <see cref="JobNow.DisturbanceElsewhere"/>; without it the four keep their defaults.
     /// <see cref="JobNow.Safely"/> says when the member runs it all safely, and <see cref="JobNow.SafelyWhy"/> why its
     /// last ask was refused or its run stopped, until its next accepted ask or turn worked by hand.
-    /// With <see cref="TakesOre"/>, <see cref="JobNow.Carried"/> is the ore the member took (<see cref="OreCarried"/>)
+    /// With <see cref="TakesOre"/>, <see cref="JobNow.Carried"/> is the ore the member carries (<see cref="OreOf"/>)
     /// and <see cref="JobNow.OneAnchor"/> whether it lies on one anchor point; without it the two keep their defaults.
     /// With <see cref="Repairs"/>, <see cref="JobNow.Job"/> is the job now (the repair once it has opened), whose steps,
     /// turns, way, disturbance and steps done are the ones told, and <see cref="JobNow.LockNow"/>,
@@ -1029,7 +1063,7 @@ public sealed class Cell
             SideBySide ? cur.DoneSteps : null,
             SideBySide ? (byte)othersOn : (byte)0,
             elsewhere,
-            TakesOre ? OreCarried(playerId) : null,
+            TakesOre ? member.Ore : null,
             TakesOre && carried.TryGetValue(playerId, out var hold) && hold.OneAnchor,
             (byte)JobKindOf(cur),
             Repairs ? SiloLock.Now : null,
@@ -1103,22 +1137,24 @@ public sealed class Cell
         }
     }
 
-    /// <summary>Whether the cell server asks the ledger where the things are after <paramref name="turn"/>: every <see cref="ThingsAskEveryTurns"/>th turn, when the cell knows of a crate.</summary>
-    public bool AsksThings(uint turn) => recipes.Count > 0 && turn % ThingsAskEveryTurns == 0;
+    /// <summary>Whether the cell server asks the ledger where the things are after <paramref name="turn"/>: every <see cref="ThingsAskEveryTurns"/>th turn, when the cell knows of a crate or has the outpost.</summary>
+    public bool AsksThings(uint turn) => (recipes.Count > 0 || Outpost) && turn % ThingsAskEveryTurns == 0;
 
     /// <summary>The ids of the crates a member carries, in the order it took them; none for a player that is not a member.</summary>
     public IReadOnlyList<int> CarriedBy(int playerId) => members.TryGetValue(playerId, out var member) ? [.. member.Carried] : [];
 
-    /// <summary>The weight, in grams, of the crates a member carries whose recipe is known; 0 for a player that is not a member.</summary>
+    /// <summary>The weight, in grams, of the crates a member carries whose recipe is known, and of its ore; 0 for a player that is not a member.</summary>
     public int CarriedG(int playerId) =>
-        Backpack.WeightG([.. CarriedBy(playerId).Where(recipes.ContainsKey).Select(id => CrateMeasures.Of(recipes[id]))]);
+        Backpack.WeightG([.. CarriedBy(playerId).Where(recipes.ContainsKey).Select(id => CrateMeasures.Of(recipes[id]))])
+        + Gametest.Logic.Outposts.Ore.WeightG(OreOf(playerId));
 
     /// <summary>
     /// Whether the player acts in, or receives by, a booking on its way to the ledger, or carries a cell with a lump on
-    /// its way (<see cref="Lumps"/>).
+    /// its way (<see cref="Lumps"/>), or has a deal or a take of ore on its way.
     /// </summary>
     public bool HasPendingThings(int playerId) =>
-        pending.Values.Any(p => p.Actor == playerId || p.Receiver == playerId)
+        HoldingsOnTheirWay(playerId)
+        || pending.Values.Any(p => p.Actor == playerId || p.Receiver == playerId)
         || (members.TryGetValue(playerId, out var member) && member.Carried.Any(id => id >= 1 && cellCharges.InFlightOf(id) > 0));
 
     /// <summary>
@@ -1354,7 +1390,7 @@ public sealed class Cell
             return 0;
         }
 
-        return Lamp.DrawFrom([.. member.Carried.Select(id => (id, KindOf(id), ChargeOf(id)))]);
+        return Lamp.DrawFrom([.. member.Carried.Where(id => !IsAtDesk(id)).Select(id => (id, KindOf(id), ChargeOf(id)))]);
     }
 
     // A thing's kind by its recipe; a crate when the recipe is not known.
@@ -1455,7 +1491,7 @@ public sealed class Cell
     /// null for a player that is not a member.
     /// </summary>
     public BackpackNow? BackpackOf(int playerId, ThingRefusal refusal = ThingRefusal.None) =>
-        members.TryGetValue(playerId, out var member) ? BackpackWith(member.Carried, refusal, LampOf(member), member.Gear) : null;
+        members.TryGetValue(playerId, out var member) ? BackpackWith(member.Carried, refusal, LampOf(member), member.Gear) with { Ore = member.Ore, CellsWh = member.CellsWh } : null;
 
     /// <summary>
     /// A <see cref="BackpackNow"/> of these crate ids, such as a held hand-over's, with no lamp; an id without a known
@@ -1524,7 +1560,7 @@ public sealed class Cell
     /// </summary>
     public ThingRefusal? TryPlace(int playerId, int thingId, byte place, uint turn)
     {
-        if (!members.TryGetValue(playerId, out var member))
+        if (!members.TryGetValue(playerId, out var member) || LiesDown(playerId, out _))
         {
             return null;
         }
@@ -1679,12 +1715,13 @@ public sealed class Cell
     /// <summary>
     /// A member asks to pick up the crate <paramref name="thingId"/>, or with 0 the nearest free crate, lying within
     /// <see cref="PickUpReachCm"/> of its feet. Returns the booking to send, and the crate is pending until
-    /// <see cref="Settle"/>; or the refusal: out of reach, not free (pending, or carried by a member), too heavy or too
+    /// <see cref="Settle"/>; or the refusal: out of reach, not free (pending, or carried by a member), too many
+    /// already (<see cref="Gametest.Logic.Outposts.Locker.MostAlong"/>), too heavy or too
     /// big for what it carries and has on its way. A player that is not a member is ignored (no booking, no refusal).
     /// </summary>
     public ThingAction TryPickUp(int playerId, int thingId, uint turn)
     {
-        if (!members.TryGetValue(playerId, out var member))
+        if (!members.TryGetValue(playerId, out var member) || LiesDown(playerId, out _))
         {
             return ThingAction.Ignored;
         }
@@ -1725,7 +1762,7 @@ public sealed class Cell
         }
 
         var thing = inReach[index];
-        if (FitFor(playerId, thing.Recipe) is { } full)
+        if ((TooManyAlong(playerId, thing.Id) ?? FitFor(playerId, thing.Recipe)) is { } full)
         {
             return ThingAction.Refused(full);
         }
@@ -1741,7 +1778,7 @@ public sealed class Cell
     /// </summary>
     public ThingAction TryPutDown(int playerId, int thingId, uint turn)
     {
-        if (!members.TryGetValue(playerId, out var member))
+        if (!members.TryGetValue(playerId, out var member) || LiesDown(playerId, out _))
         {
             return ThingAction.Ignored;
         }
@@ -1765,7 +1802,7 @@ public sealed class Cell
     /// </summary>
     public ThingAction TryGive(int playerId, int thingId, int toPlayer, uint turn)
     {
-        if (!members.TryGetValue(playerId, out var member))
+        if (!members.TryGetValue(playerId, out var member) || LiesDown(playerId, out _))
         {
             return ThingAction.Ignored;
         }
@@ -1775,13 +1812,13 @@ public sealed class Cell
             return ThingAction.Refused(refusal);
         }
 
-        if (toPlayer == playerId || !members.TryGetValue(toPlayer, out var receiver) || DistanceCm(member.State, receiver.State) > GiveReachCm)
+        if (toPlayer == playerId || !members.TryGetValue(toPlayer, out var receiver) || LiesDown(toPlayer, out _) || DistanceCm(member.State, receiver.State) > GiveReachCm)
         {
             return ThingAction.Refused(ThingRefusal.NoOneToGive);
         }
 
         var id = thingId > 0 ? thingId : member.Carried.First(c => !pending.ContainsKey(c));
-        if (recipes.TryGetValue(id, out var recipe) && FitFor(toPlayer, recipe) is { } full)
+        if ((TooManyAlong(toPlayer, id) ?? (recipes.TryGetValue(id, out var recipe) ? FitFor(toPlayer, recipe) : null)) is { } full)
         {
             return ThingAction.Refused(full);
         }
@@ -1826,7 +1863,9 @@ public sealed class Cell
         }
 
         changedAt[thing] = turn;
-        if (move.Move != ThingMove.PickUp && members.TryGetValue(move.Actor, out var giver))
+        SettleLocker(thing, move);
+        SettleBank(thing, move);
+        if (move.Gives && members.TryGetValue(move.Actor, out var giver))
         {
             giver.Carried.Remove(thing);
             if (thing >= 1)
@@ -1835,7 +1874,7 @@ public sealed class Cell
             }
         }
 
-        if (move.Move != ThingMove.PutDown && members.TryGetValue(move.Receiver, out var taker) && !taker.Carried.Contains(thing))
+        if (move.Gains && members.TryGetValue(move.Receiver, out var taker) && !taker.Carried.Contains(thing))
         {
             taker.Carried.Add(thing);
         }
@@ -1870,16 +1909,21 @@ public sealed class Cell
     public IReadOnlyList<(int PlayerId, BackpackNow Message)> TakeThings(ThingsReply reply, uint askedTurn)
     {
         ArgumentNullException.ThrowIfNull(reply);
+        TakeHoldings(reply.Holdings, askedTurn);
+        TakeBackpacks(reply, askedTurn);
         bool Kept(int id) => pending.ContainsKey(id) || (changedAt.TryGetValue(id, out var at) && at >= askedTurn);
 
         var ledger = new SortedDictionary<int, ThingOwner>();
         foreach (var owner in reply.Things)
         {
-            if (owner is not null && CrateIdOf(owner.Asset) is { } id && recipes.ContainsKey(id) && !Kept(id))
+            if (owner is not null && CrateIdOf(owner.Asset) is { } id && Knows(id) && !Kept(id))
             {
                 ledger[id] = owner;
             }
         }
+
+        TakeLockers(ledger);
+        TakeVault(ledger);
 
         // The charges as each member was last shown them, so a member whose charges change is told.
         var chargesBefore = members.ToDictionary(m => m.Key, m => BackpackOf(m.Key)!.ChargesWh!);
@@ -1905,7 +1949,12 @@ public sealed class Cell
         {
             var account = LedgerAccount.Player(playerId);
             List<int> now = [.. member.Carried.Where(id => !ledger.TryGetValue(id, out var owner) || owner.Owner == account)];
-            now.AddRange(ledger.Where(l => l.Value.Owner == account && !now.Contains(l.Key)).Select(l => l.Key));
+            if (!(Distress && askedTurn < member.LedgerFrom))
+            {
+                // One that fell and was handed over here has nothing of what an older answer says.
+                now.AddRange(ledger.Where(l => l.Value.Owner == account && !now.Contains(l.Key)).Select(l => l.Key));
+            }
+
             var carriedChanged = !now.SequenceEqual(member.Carried);
             if (carriedChanged)
             {
@@ -1945,18 +1994,22 @@ public sealed class Cell
             : null;
     }
 
-    // Too heavy or too big when the crate is added to what the player's backpack holds and has on its way to it; null
-    // when it fits. The backpack holds the carried things in no place, the one moving into it (Ruling 6) and the one a
-    // swap takes out of a hand (with the incoming one, still in no place), but not the thing that is to go in (except).
+    // What a backpack holds: the carried things in no place, the one moving into it (Ruling 6) and the one a swap takes out
+    // of a hand (with the incoming one, still in no place).
+    private static IEnumerable<int> InBackpack(Member member) => member.Carried.Where(id =>
+        PlaceIn(member.Gear, id) == GearPlace.None
+        || (member.Gear.Moving is { To: GearPlace.None } into && into.Thing == id)
+        || (member.Gear.Moving is { IsSwap: true } swap && swap.Out == id));
+
+    // Too heavy or too big when the crate is added to what the player's backpack holds (InBackpack) and has on its way to
+    // it, off the ground, from another's hand or out of a backpack that lies there, but not the thing that is to go in (except); null when it fits.
     private ThingRefusal? FitFor(int playerId, CrateRecipe recipe, int except = 0)
     {
-        var incoming = pending.Where(p => p.Value.Move != ThingMove.PutDown && p.Value.Receiver == playerId).Select(p => p.Key);
-        var inBackpack = members.TryGetValue(playerId, out var member)
-            ? member.Carried.Where(id => PlaceIn(member.Gear, id) == GearPlace.None || member.Gear.Moving is { To: GearPlace.None } m && m.Thing == id
-                || member.Gear.Moving is { IsSwap: true } swap && swap.Out == id)
-            : [];
-        CrateMeasures[] carried = [.. inBackpack.Concat(incoming).Distinct().Where(id => id != except && recipes.ContainsKey(id)).Select(id => CrateMeasures.Of(recipes[id]))];
-        return Backpack.Fits(carried, CrateMeasures.Of(recipe)) switch
+        var incoming = pending.Where(p => p.Value.Gains && p.Value.Receiver == playerId).Select(p => p.Key);
+        var inBackpack = members.TryGetValue(playerId, out var member) ? InBackpack(member) : [];
+        var emptied = OutOfABackpack(playerId);
+        CrateMeasures[] carried = [.. inBackpack.Concat(incoming).Concat(emptied.Things).Distinct().Where(id => id != except && recipes.ContainsKey(id)).Select(id => CrateMeasures.Of(recipes[id]))];
+        return Backpack.Fits(carried, CrateMeasures.Of(recipe), OreOf(playerId) + emptied.Ore) switch
         {
             BackpackFit.TooHeavy => ThingRefusal.TooHeavy,
             BackpackFit.TooBig => ThingRefusal.TooBig,
@@ -1988,7 +2041,7 @@ public sealed class Cell
         groundChanged = false;
         return [.. members.Select(m => (m.Key, new ThingsNear(
                 turn,
-                [.. GroundThings
+                [.. LyingAbout
                     .Select(t => (Thing: t, Distance: DistanceCm(m.Value.State, t.XCm, t.ZCm)))
                     .Where(t => t.Distance <= Sending.Outbox.RangeCm)
                     .OrderBy(t => t.Distance).ThenBy(t => t.Thing.Id)
@@ -2070,7 +2123,7 @@ public sealed class Cell
                 continue;
             }
 
-            var clear = ground is null || Sightline.Clear(ground, at.XCm, at.ZCm, site.XCm, site.ZCm);
+            var clear = (ground is null || Sightline.Clear(ground, at.XCm, at.ZCm, site.XCm, site.ZCm)) && !Behind(at, site.XCm, site.ZCm);
             var noticed = Perceiving.Perceives(site.Strengths, distanceCm, clear, conditions);
             if (noticed != Channels.None)
             {
@@ -2089,7 +2142,7 @@ public sealed class Cell
     public void SetDay(WorldClock clock, long nowUnixMs)
     {
         DayMs = clock.At(nowUnixMs);
-        DayFixed = clock.Fixed;
+        DayFixed = clock.Fixed || clock.Waits;
         Weather = clock.WeatherAt(nowUnixMs);
         dayIsSet = true;
     }
@@ -2114,12 +2167,14 @@ public sealed class Cell
 
     /// <summary>
     /// Adds a new player at the place the world module gave it, with the place's number in the preset, counted from 1
-    /// (0 when it is not known), and its helmet, which the welcome tells it.
+    /// (0 when it is not known), and its helmet, which the welcome tells it. One who has been here before comes back with the
+    /// <paramref name="condition"/> it left in, and when it left lying down, with the turn it called for help in
+    /// (<paramref name="calledAt"/>, 0 for none); without a condition it is fresh.
     /// </summary>
-    public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple)
+    public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple, Condition? condition = null, uint calledAt = 0)
     {
-        Add(playerId, new Member(place, null, placeNumber, helmet, Condition.Fresh, 0, new TurnCredit(Turn)));
-        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather, WorkSites, Silo);
+        Add(playerId, new Member(place, null, placeNumber, helmet, condition ?? Condition.Fresh, 0, new TurnCredit(Turn)) { OrderToTell = Outpost, CalledAt = calledAt == 0 ? null : calledAt });
+        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather, WorkSites, Silo, Outpost, BuoyLine);
     }
 
     /// <summary>
@@ -2177,7 +2232,8 @@ public sealed class Cell
         }
 
         member.Take(message.State, message.Turn);
-        member.Hear(message.Lamp, message.Working, message.Way, Turn);
+        member.Hear(message.Lamp, message.Working, message.Way, message.Strolls, Turn);
+        member.HearPress(message.Press);
         return UpdateResult.Updated;
     }
 
@@ -2206,7 +2262,7 @@ public sealed class Cell
             return UpdateResult.Ignored;
         }
 
-        var verdict = hasBridge ? Judge(bridge.State, bridge.LastTurn, message, bridge.Credit, 0) : Stands(message.State);
+        var verdict = hasBridge ? Judge(bridge.State, bridge.LastTurn, message, bridge.Credit, 0, wentRound: true) : Stands(message.State);
         if (verdict is { } refused)
         {
             refusal = hasBridge
@@ -2218,7 +2274,8 @@ public sealed class Cell
         var takenUp = hasBridge
             ? new Member(message.State, message.Turn, bridge.Place, bridge.Helmet, bridge.Condition, bridge.ShotTurn, bridge.Credit)
             : new Member(message.State, message.Turn, 0, HelmetKind.Simple, Condition.Fresh, 0, new TurnCredit(Turn));
-        takenUp.Hear(message.Lamp, message.Working, message.Way, Turn);
+        takenUp.Hear(message.Lamp, message.Working, message.Way, message.Strolls, Turn);
+        takenUp.SetPress(message.Press, spent: true);
         AddTakenUp(playerId, takenUp, save?.Player);
         return UpdateResult.TakenUp;
     }
@@ -2245,7 +2302,7 @@ public sealed class Cell
             var sinceSave = Turn > save.Turn ? (ulong)(Turn - save.Turn) : 0;
             var byClock = (sinceSave * Protocol.Protocol.ClientTurnsPerSecond / ServerTurnsPerSecond) + ClockSlackClientTurns;
             var credited = (uint)Math.Min(Math.Min(elapsed, byClock), StepCheck.LongestTakeUpClientTurns);
-            var carriedG = Backpack.WeightG([.. carried.Select(id => CrateMeasures.Of(recipes[id]))]);
+            var carriedG = Backpack.WeightG([.. carried.Select(id => CrateMeasures.Of(recipes[id]))]) + Gametest.Logic.Outposts.Ore.WeightG(saved.Ore);
             var verdict = StepCheck.Check(
                 ground,
                 saved.State.XCm,
@@ -2257,6 +2314,7 @@ public sealed class Cell
                 CarriedLoad.SpeedCmPerSecond(FootSpeeds.RunCmPerSecond, carriedG),
                 [],
                 StepCheck.LongestTakeUpClientTurns);
+            verdict = verdict == StepVerdict.Taken && EndsInSolid(saved.State, message.State) ? StepVerdict.Blocked : verdict;
             if (verdict != StepVerdict.Taken)
             {
                 refusal = Refusals(playerId).Refuse(verdict, Turn, playerId, new PutBack(saved.LastTurn ?? 0, saved.State));
@@ -2272,7 +2330,8 @@ public sealed class Cell
             new Condition(saved.Suit, (BodyState)saved.Body),
             saved.ShotTurn,
             new TurnCredit(Turn));
-        takenUp.Hear(!downed && message.Lamp, !downed && message.Working, message.Way, Turn);
+        takenUp.Hear(!downed && message.Lamp, !downed && message.Working, message.Way, message.Strolls, Turn);
+        takenUp.SetPress(message.Press, spent: true);
         var age = Turn > save.Turn ? Turn - save.Turn : 0;
         AddTakenUp(playerId, takenUp, saved);
         savedAges[playerId] = age;
@@ -2280,7 +2339,7 @@ public sealed class Cell
     }
 
     // The distinct ids among these whose recipe this cell knows.
-    private List<int> Known(IEnumerable<int> ids) => [.. ids.Distinct().Where(recipes.ContainsKey)];
+    private List<int> Known(IEnumerable<int> ids) => [.. ids.Distinct().Where(Knows)];
 
     // Makes a taken-up player a member carrying the saved copy of its things, in their saved places with no move under
     // way (Ruling 8), taken off this ground but not marked as changed here, so the ledger's next things answer corrects them; it is told its backpack with that answer, or at
@@ -2291,8 +2350,12 @@ public sealed class Cell
         {
             member.Carried.AddRange(Known(saved.Carried));
             SetPlaces(member, saved);
+            member.Ore = saved.Ore;
+            member.CellsWh = saved.CellsWh;
+            member.SetFall(saved);
         }
 
+        TakeUpLiftedOre(playerId, member);
         Add(playerId, member);
         var before = groundThings.Count;
         groundThings = [.. groundThings.Where(t => !member.Carried.Contains(t.Id))];
@@ -2311,8 +2374,9 @@ public sealed class Cell
     // last place is a duplicate, or a turn of heading only, and is taken. Without a ground every state is taken. A step
     // from a last good state with a turn is credited with no more client turns than the credit holds, and a taken one
     // spends them; the first step from a place, with no turn, is credited the most a step may take and spends none. The
-    // top speed is the run, slowed by what the mover carries (a released bridge carries nothing).
-    private StepVerdict? Judge(State from, uint? fromTurn, PlayerState message, TurnCredit credit, int carriedG)
+    // top speed is the run, slowed by what the mover carries (a released bridge carries nothing). One who may have gone round
+    // what is solid, while no server heard it, is asked only where it ends (EndsInSolid).
+    private StepVerdict? Judge(State from, uint? fromTurn, PlayerState message, TurnCredit credit, int carriedG, bool wentRound = false)
     {
         if (ground is null)
         {
@@ -2330,7 +2394,8 @@ public sealed class Cell
             credited,
             Protocol.Protocol.ClientTurnsPerSecond,
             CarriedLoad.SpeedCmPerSecond(FootSpeeds.RunCmPerSecond, carriedG),
-            []);
+            wentRound ? [] : Solids.Obstacles);
+        verdict = wentRound && verdict == StepVerdict.Taken && EndsInSolid(from, message.State) ? StepVerdict.Blocked : verdict;
         if (verdict == StepVerdict.Stale && message.State.XCm == from.XCm && message.State.ZCm == from.ZCm)
         {
             return null;
@@ -2445,7 +2510,8 @@ public sealed class Cell
         Forget(playerId);
         bridgeRefusals[playerId] = member.Refusals;
 
-        bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place, HowMoves(member), member.Helmet, member.Condition, member.ShotTurn, member.Credit);
+        var hands = Copy(playerId, member).Hands;
+        bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place, HowMoves(member), member.Helmet, member.Condition, member.ShotTurn, member.Credit, hands, member.Strolls);
 
         // Each carried cell's charge and its unsent draw go with it; its lumps already sent stay here until answered.
         var released = member.Carried.Select(id => CellThings.IsCell(KindOf(id)) ? cellCharges.Release(id) : (ChargeWh: 0, DrawnWh: 0)).ToList();
@@ -2461,7 +2527,15 @@ public sealed class Cell
             Carried: [.. member.Carried],
             ChargesWh: [.. released.Select(r => r.ChargeWh)],
             DrawnWh: [.. released.Select(r => r.DrawnWh)],
-            Places: PlacesOf(member));
+            Places: PlacesOf(member),
+            Ore: member.Ore,
+            CellsWh: member.CellsWh,
+            Press: member.Press,
+            PressSpent: member.PressSpent,
+            DownedAt: member.DownedAt ?? 0,
+            CalledAt: member.CalledAt ?? 0,
+            Strolls: member.Strolls,
+            Sees: member.Sees());
     }
 
     // Each carried thing's place, in carried order; a move under way is not carried, so the thing is where it was (Ruling 8).
@@ -2509,7 +2583,14 @@ public sealed class Cell
             Body: (byte)member.Condition.Body,
             ShotTurn: member.ShotTurn,
             Carried: [.. member.Carried],
-            Places: PlacesOf(member));
+            Places: PlacesOf(member),
+            Ore: member.Ore,
+            CellsWh: member.CellsWh,
+            Press: member.Press,
+            PressSpent: member.PressSpent,
+            DownedAt: member.DownedAt ?? 0,
+            CalledAt: member.CalledAt ?? 0,
+            Strolls: member.Strolls);
 
     /// <summary>
     /// Moves a released player's bridge to a state its client sent after the release, which the cell server also
@@ -2589,11 +2670,25 @@ public sealed class Cell
             (HelmetKind)handOver.Helmet,
             new Condition(handOver.Suit, (BodyState)handOver.Body),
             handOver.ShotTurn,
-            new TurnCredit(Turn));
+            new TurnCredit(Turn))
+        {
+            Ore = handOver.Ore,
+            CellsWh = handOver.CellsWh,
+            HoldingsAt = Turn,
+            Strolls = handOver.Strolls,
+        };
+        member.SetPress(handOver.Press, handOver.PressSpent);
+        member.SetFall(handOver);
+        member.TakeSees(handOver.Sees);
         Add(handOver.PlayerId, member);
 
         // The crates it carries are its own here at once, and off this ground: an older things answer does not undo it.
         member.Carried.AddRange(handOver.Carried.Distinct());
+        foreach (var id in member.Carried)
+        {
+            _ = Knows(id);
+        }
+
         SetPlaces(member, handOver);
 
         // Each carried cell's charge, and its draw not yet booked, which this server books (none from an older sender).
@@ -2644,6 +2739,7 @@ public sealed class Cell
             if (player is { ShotTarget: > 0, ShotDamage: > 0, ShotTurn: > 0 }
                 && members.TryGetValue(player.ShotTarget, out var hit)
                 && (long)Turn < (long)player.ShotTurn + ShadowLifetimeTurns
+                && !InTown(hit.State)
                 && takenShots.Add((player.PlayerId, player.ShotTurn)))
             {
                 taken.Add(new Shot(player.PlayerId, player.ShotTarget, player.ShotDamage, Hit(player.ShotTarget, hit, player.PlayerId, player.ShotDamage)));
@@ -2695,7 +2791,9 @@ public sealed class Cell
                 (HelmetKind)player.Helmet,
                 new Condition(player.Suit, (BodyState)player.Body),
                 player.ShotTurn,
-                new TurnCredit(Turn));
+                new TurnCredit(Turn),
+                player.Hands,
+                player.Strolls);
         }
     }
 
@@ -2713,9 +2811,12 @@ public sealed class Cell
     /// Each own player is sent only the others it perceives (<see cref="Perceiving.Perceives"/>): by its verdict at the
     /// last decision turn (every <see cref="Buoy.DecideEveryTurns"/> turns, and when a player is added), held by its
     /// memory of each other (<see cref="SenseMemory"/>), or within <see cref="Perceiving.NearCm"/> now; and always the
-    /// other it holds a mark on and an other whose lock on it warns it.
+    /// other it holds a mark on and an other whose lock on it warns it. In a world with the distress signal whoever it was
+    /// sent as they went down is sent for <see cref="Gametest.Logic.Outposts.DistressSignal.SeenToFallSeconds"/> more,
+    /// and nobody's sight of one who wakes goes along to the place it wakes in.
     /// </para>
-    /// A lock whose target is gone or beyond <see cref="SensorLock.MarkRangeCm"/> is dropped for good.
+    /// A lock whose target is gone or beyond <see cref="SensorLock.MarkRangeCm"/> is dropped for good; in a world with the
+    /// distress signal (<see cref="HasDistress"/>) also one whose target is down, on whichever cell server it fell.
     /// </summary>
     public IReadOnlyList<(int PlayerId, WorldState Message)> Tick(uint turn)
     {
@@ -2743,6 +2844,7 @@ public sealed class Cell
         }
 
         takenShots.RemoveWhere(s => (long)s.ShotTurn + ShadowLifetimeTurns <= turn);
+        ForgetTheWoken();
 
         if (turn % Buoy.DecideEveryTurns == 0)
         {
@@ -2766,6 +2868,8 @@ public sealed class Cell
         var seen = Seen();
         IReadOnlyList<(int PlayerId, WorldState Message)> states =
             [.. members.Select(m => (m.Key, new WorldState(turn, [.. Perceived(m.Key, m.Value, seen)], YouOf(m.Value), DayMs, (byte)Weather)))];
+        RememberWhoIsUp(states);
+        RememberWhoLies(seen);
         locksCutByHit.Clear();
         foreach (var member in members.Values)
         {
@@ -2791,9 +2895,17 @@ public sealed class Cell
     /// For <see cref="AimedShot.ShowsForTurns"/> turns from the shot's turn the shooter counts as running, to the others'
     /// perception and to locks on it.
     /// </para>
+    /// A shot at a target behind something solid is fired and hits that: its damage is 0.
+    /// In a world with the outpost no shot is fired by, or at, anyone in town (<see cref="BarredFromShooting"/>), and in
+    /// one with the distress signal (<see cref="HasDistress"/>) none at anyone who is down.
     /// </summary>
     public Shot? Fire(int shooterId)
     {
+        if (BarredFromShooting(shooterId))
+        {
+            return null;
+        }
+
         if (!members.TryGetValue(shooterId, out var shooter) || !locks.TryGetValue(shooterId, out var held))
         {
             return null;
@@ -2804,13 +2916,15 @@ public sealed class Cell
         var inTransit = !members.ContainsKey(held.Target) && bridges.ContainsKey(held.Target);
         if (target is null
             || inTransit
+            || IsOutOfAim(target)
             || !AimedShot.CanFire(true, DistanceCm(shooter.State, target.State), TurnsSince(shooter.ShotTurn, shotTurn), shooter.Condition.Body))
         {
             return null;
         }
 
         shooter.ShotTurn = shotTurn;
-        var damage = AimedShot.Damage(held.Quality);
+        ShotIsLoud(shooterId, shooter.State, shotTurn);
+        var damage = Behind(shooter.State, target.State.XCm, target.State.ZCm) ? 0 : AimedShot.Damage(held.Quality);
         if (members.TryGetValue(held.Target, out var hit))
         {
             return new Shot(shooterId, held.Target, damage, Hit(held.Target, hit, shooterId, damage));
@@ -2856,8 +2970,8 @@ public sealed class Cell
         : turn <= shotTurn ? 0
         : (int)Math.Min(turn - shotTurn, int.MaxValue);
 
-    private static You YouOf(Member member) =>
-        new((byte)member.Condition.Suit, (byte)member.Condition.Body, (byte)Math.Min(member.HitDamage, byte.MaxValue), member.Sensors, member.Signature);
+    private You YouOf(Member member) =>
+        new((byte)member.Condition.Suit, (byte)member.Condition.Body, (byte)Math.Min(member.HitDamage, byte.MaxValue), member.Sensors, member.Signature, ZoneOf(member.State));
 
     // A runner's footstep: at its place and heading, with the heat and vibration of its signature as of this turn's
     // decision (a downed member is still, so it lays none).
@@ -2890,7 +3004,7 @@ public sealed class Cell
             member.WorkingStep,
             Turn < member.AlarmUntil ? Disturbances.AlarmSound : 0); // agrees with JobOf under Work-then-Tick
         member.Signature = new OwnSignature((byte)pace, (byte)kind, strengths.Heat, strengths.Sound, strengths.Vibration, strengths.Light);
-        member.Sensors = [.. Buoy.InWorld.Select(s => new SensorNotice(s.Id, (byte)member.MemoryOf(s.Id).Decide(Turn, Notices(s, strengths, member))))];
+        member.Sensors = [.. (BuoyLine ? Gametest.Logic.Outposts.BuoyLine.WithWorld : Buoy.InWorld).Select(s => new SensorNotice(s.Id, (byte)member.MemoryOf(s.Id).Decide(Turn, Notices(s, strengths, member))))];
     }
 
     // How far each channel carries now: the night and the weather, through the one table.
@@ -2909,7 +3023,8 @@ public sealed class Cell
             return Channels.None;
         }
 
-        var clear = ground is null || Sightline.Clear(ground, sensor.XCm, sensor.ZCm, member.State.XCm, member.State.ZCm);
+        var clear = (ground is null || Sightline.Clear(ground, sensor.XCm, sensor.ZCm, member.State.XCm, member.State.ZCm))
+            && !Behind(member.State, sensor.XCm, sensor.ZCm);
         return Sensing.Notices(sensor, strengths, distanceCm, clear, CurrentConditions());
     }
 
@@ -2917,7 +3032,8 @@ public sealed class Cell
     /// Marks, for a member, the nearest other within <see cref="SensorLock.MarkRangeCm"/>: an own player, a bridge or
     /// a shadow, the lowest id when two are as near, and starts a lock on it at 0. Returns the target's id; null, and
     /// nothing changes, for a member that already has a lock or is downed, a player that is not a member, or no one
-    /// within range that the marker perceives (without a signature there is nothing to mark).
+    /// within range that the marker perceives (without a signature there is nothing to mark). In a world with the distress
+    /// signal (<see cref="HasDistress"/>) whoever is down is passed over.
     /// </summary>
     public int? Mark(int markerId)
     {
@@ -2927,10 +3043,10 @@ public sealed class Cell
         }
 
         var inRange = Seen()
-            .Where(o => o.PlayerId != markerId)
-            .Select(o => (o.PlayerId, Distance: DistanceCm(marker.State, o.State)))
+            .Where(o => o.PlayerId != markerId && !IsOutOfAim(o))
+            .Select(o => (o.PlayerId, o.State, Distance: DistanceCm(marker.State, o.State)))
             .Where(o => SensorLock.InMarkRange(o.Distance))
-            .Where(o => o.Distance <= Perceiving.NearCm || marker.Perceives(o.PlayerId))
+            .Where(o => IsNear(marker.State, o.State) || marker.Perceives(o.PlayerId))
             .ToList();
         if (inRange.Count == 0)
         {
@@ -2992,14 +3108,16 @@ public sealed class Cell
             ? Signature.MovementFromSpeed(SpeedCmPerSecond(previous.State, member.State, last - previous.Turn))
             : Movement.Still;
 
-    // The pace from the same measured speed as HowMoves, and the same rule for a downed member: still.
+    // The pace from the same measured speed as HowMoves, and the same rule for a downed member: still. Whoever says that it
+    // strolls is a stroller where the speed alone would say a creep, which gives off more; nothing said makes anyone quieter.
     private static Pace PaceOf(Member member) =>
         member.Condition.Body != BodyState.Downed && member.Previous is { } previous && member.LastTurn is { } last
-            ? Paces.FromSpeed(SpeedCmPerSecond(previous.State, member.State, last - previous.Turn))
+            ? Paces.Of(SpeedCmPerSecond(previous.State, member.State, last - previous.Turn), member.Strolls)
             : Pace.Still;
 
     // The others the receiver perceives, as it is to be told of them: by the last verdict, or within
-    // Perceiving.NearCm now; and always the other it holds a mark on and an other whose lock on it warns it.
+    // Perceiving.NearCm now; always the other it holds a mark on and an other whose lock on it warns it; and one it saw go
+    // down a moment ago.
     private IEnumerable<Other> Perceived(int playerId, Member receiver, Other[] seen)
     {
         var movement = AimedShot.Shown(HowMoves(receiver), TurnsSince(receiver.ShotTurn, Turn));
@@ -3022,10 +3140,15 @@ public sealed class Cell
                 Pace = 0,
                 Ground = 0,
                 LoadKg = 0,
+                HeardBy = 0,
             };
-            if (shown.Marked || shown.WarnPercent > 0 || distanceCm <= Perceiving.NearCm || receiver.Perceives(o.PlayerId))
+            if (SeesFallen(receiver, o))
             {
                 yield return shown;
+            }
+            else if (shown.Marked || shown.WarnPercent > 0 || IsNear(receiver.State, o.State) || receiver.Perceives(o.PlayerId))
+            {
+                yield return AsSeen(receiver, o, distanceCm, shown);
             }
         }
     }
@@ -3070,12 +3193,17 @@ public sealed class Cell
             return Channels.None;
         }
 
-        var clear = ground is null
-            || !InWorld(receiver.State)
-            || !InWorld(other.State)
-            || Sightline.Clear(ground, receiver.State.XCm, receiver.State.ZCm, other.State.XCm, other.State.ZCm);
-        return Perceiving.Perceives(strengths, distanceCm, clear, CurrentConditions());
+        if (Behind(receiver.State, other.State.XCm, other.State.ZCm))
+        {
+            return Perceiving.Heard(strengths, distanceCm, CurrentConditions());
+        }
+
+        return Perceiving.Perceives(strengths, distanceCm, IsOverLand(receiver.State, other.State), CurrentConditions());
     }
+
+    // Whether the coarse ground leaves the line between two places clear; it does where it is not known.
+    private bool IsOverLand(State from, State to) =>
+        ground is null || !InWorld(from) || !InWorld(to) || Sightline.Clear(ground, from.XCm, from.ZCm, to.XCm, to.ZCm);
 
     // An other's strengths, with the load it carries (other.LoadKg): an own member and a shadow by the pace and ground
     // they carry (an own member's from its signature, see Copy); a bridge, a player on its way between two cells, still on the ground at its place
@@ -3100,7 +3228,7 @@ public sealed class Cell
     private Other Copy(int playerId, Member member)
     {
         var (target, quality) = locks.TryGetValue(playerId, out var held) ? held : (0, 0);
-        return new Other(
+        var copy = new Other(
             playerId,
             member.State,
             Place: member.Place,
@@ -3114,7 +3242,10 @@ public sealed class Cell
             ShotDamage: member.Outgoing?.Damage ?? 0,
             Pace: member.Signature?.Pace ?? 0,
             Ground: member.Signature?.Ground ?? 0,
-            LoadKg: (byte)Math.Clamp(CarriedLoad.Kilograms(CarriedG(playerId)), 0, byte.MaxValue));
+            LoadKg: (byte)Math.Clamp(CarriedLoad.Kilograms(CarriedG(playerId)), 0, byte.MaxValue),
+            HeardBy: HeardBy(member),
+            Strolls: member.Strolls);
+        return WithDoing(copy, member);
     }
 
     // The other own players, the bridges and the shadows, each id once: an own player before a bridge, a bridge
@@ -3131,20 +3262,22 @@ public sealed class Cell
                 Helmet: (byte)b.Value.Helmet,
                 Suit: (byte)b.Value.Condition.Suit,
                 Body: (byte)b.Value.Condition.Body,
-                ShotTurn: b.Value.ShotTurn)),
+                ShotTurn: b.Value.ShotTurn,
+                Hands: b.Value.Hands,
+                Strolls: b.Value.Strolls)),
             .. shadows.Values.SelectMany(s => s.Players),
         ];
         return [.. seen.DistinctBy(o => o.PlayerId)];
     }
 
-    // Steps each lock once against its target as seen now; drops one whose target is gone or out of range. Every
+    // Steps each lock once against its target as seen now; drops one whose target is gone, out of range or out of the aim. Every
     // marker is a member: a lock goes when its marker leaves or is released.
     private void StepLocks(Other[] seen)
     {
         var byId = seen.ToDictionary(o => o.PlayerId);
         foreach (var (markerId, (targetId, quality)) in locks.ToList())
         {
-            if (!byId.TryGetValue(targetId, out var target))
+            if (!byId.TryGetValue(targetId, out var target) || IsOutOfAim(target))
             {
                 locks.Remove(markerId);
                 continue;
@@ -3157,7 +3290,7 @@ public sealed class Cell
                 continue;
             }
 
-            if (locksCutByHit.Contains(markerId))
+            if (locksCutByHit.Contains(markerId) || Behind(members[markerId].State, target.State.XCm, target.State.ZCm))
             {
                 continue;
             }
@@ -3181,6 +3314,8 @@ public sealed class Cell
             throw new InvalidOperationException($"Player {playerId} is already in the cell.");
         }
 
+        // What was asked in the turn before it came may be from before its fall was booked, by the server it came from.
+        member.LedgerFrom = Turn + 1;
         Decide(playerId, member);
         bridges.Remove(playerId);
         bridgeRefusals.Remove(playerId);
@@ -3291,7 +3426,7 @@ public sealed class Cell
         }
     }
 
-    private sealed class Member(State state, uint? lastTurn, byte place, HelmetKind helmet, Condition condition, uint shotTurn, TurnCredit credit)
+    private sealed partial class Member(State state, uint? lastTurn, byte place, HelmetKind helmet, Condition condition, uint shotTurn, TurnCredit credit)
     {
         private readonly Dictionary<byte, SenseMemory> memories = [];
         private readonly Dictionary<int, SenseMemory> others = [];
@@ -3377,6 +3512,30 @@ public sealed class Cell
         /// <summary>The ids of the crates it carries, in the order it took them.</summary>
         public List<int> Carried { get; } = [];
 
+        /// <summary>The ore it carries: this cell's copy of the ledger's.</summary>
+        public int Ore { get; set; }
+
+        /// <summary>Its cells in Wh: this cell's copy of the ledger's.</summary>
+        public long CellsWh { get; set; }
+
+        /// <summary>The turn this cell last changed that copy itself, or took it from another cell; null before the first.</summary>
+        public uint? HoldingsAt { get; set; }
+
+        /// <summary>The ore and the cells it was last told; none before the first.</summary>
+        public (int Ore, long CellsWh) HoldingsTold { get; set; }
+
+        /// <summary>The ids in its locker it was last told while in town; null when it is not in town, or before the first.</summary>
+        public int[]? LockerTold { get; set; }
+
+        /// <summary>The outpost it was last told while in town; null when it is not in town, or before the first.</summary>
+        public OutpostNow? OutpostTold { get; set; }
+
+        /// <summary>Whether it has just come into the world, and is to be told of the order if that is outside town.</summary>
+        public bool OrderToTell { get; set; }
+
+        /// <summary>The turn it was last told that no shot is fired in town; null before the first.</summary>
+        public uint? BarredToldAt { get; set; }
+
         /// <summary>What it has in the seventeen places, and its one move under way.</summary>
         public Gear Gear { get; } = new();
 
@@ -3412,9 +3571,13 @@ public sealed class Cell
         /// <summary>Why its last ask to do it all safely was refused or its run stopped; none after an accepted ask or a turn worked by hand.</summary>
         public SafelyReason SafelyWhy { get; set; }
 
-        /// <summary>Takes the lamp, the wish to work and the wanted way of a state taken in a server turn.</summary>
-        public void Hear(bool lamp, bool working, byte way, uint turn)
+        /// <summary>Whether its last taken state said that it strolls when it walks (<see cref="PlayerState.Strolls"/>).</summary>
+        public bool Strolls { get; set; }
+
+        /// <summary>Takes the lamp, the wish to work, the wanted way and the word of the stroll of a state taken in a server turn.</summary>
+        public void Hear(bool lamp, bool working, byte way, bool strolls, uint turn)
         {
+            Strolls = strolls;
             Lamp = lamp;
             Working = working;
             WantedWay = way;
@@ -3504,7 +3667,20 @@ internal enum ThingMove
     PickUp,
     PutDown,
     Give,
+    ToLocker,
+    FromLocker,
+    Deposit,
+    Withdraw,
 }
 
 // A booking on its way: its key, the move, who acts, who gets it (the actor for a pick-up) and where it goes down.
-internal sealed record PendingThing(string Key, ThingMove Move, int Actor, int Receiver, int XCm, int ZCm);
+internal sealed record PendingThing(string Key, ThingMove Move, int Actor, int Receiver, int XCm, int ZCm)
+{
+    // Whether the actor gives the thing away, and whether the receiver gets it into its hands.
+    public bool Gives => Move is ThingMove.PutDown or ThingMove.Give or ThingMove.ToLocker or ThingMove.Deposit;
+
+    public bool Gains => Move is ThingMove.PickUp or ThingMove.Give or ThingMove.FromLocker or ThingMove.Withdraw;
+
+    // Whether it changes what is on the actor's account too.
+    public bool AtBank => Move is ThingMove.Deposit or ThingMove.Withdraw;
+}

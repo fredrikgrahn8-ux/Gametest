@@ -4,8 +4,8 @@
 #
 # The client's --gui-check draws every moment in every window size that thresholds/gui.json names (the tests' copy until
 # that file is on main), on a software renderer (Mesa's lavapipe under xvfb-run), so that it says the same on every
-# machine and needs no graphics card. It takes a few minutes. GODOT names the Godot executable (default: godot);
-# GUI_CHECK_TIMEOUT sets the seconds the measuring may take (default 1200).
+# machine and needs no graphics card. It takes ten to twenty minutes. GODOT names the Godot executable (default: godot);
+# GUI_CHECK_TIMEOUT sets the seconds the measuring may take (default 2400).
 # Writes <out-dir>/gui-check.log, <out-dir>/pictures/ with every picture, and <out-dir>/stills/ with the ones the owner
 # approves: the twelve moments at 1280x720 as one who is new sees them, and the last with Alt.
 # The last line is the verdict: "gui: green, N measurings within the numbers" or "gui: red, <why>".
@@ -25,7 +25,7 @@ fi
 mkdir -p "$want" || exit 2
 out="$want"
 godot="${GODOT:-godot}"
-measure_timeout="${GUI_CHECK_TIMEOUT:-1200}"
+measure_timeout="${GUI_CHECK_TIMEOUT:-2400}"
 
 red() { echo "gui: red, $1"; exit 1; }
 
@@ -43,7 +43,8 @@ done
 rm -rf "$out/pictures" "$out/stills" "$out/gui-check.log"
 timeout 300 dotnet build "$root/client/Gametest.Client.csproj" >"$out/build.log" 2>&1 \
     || { tail -20 "$out/build.log" >&2; red "the client did not build"; }
-timeout 300 "$godot" --headless --path "$root/client" --import >"$out/import.log" 2>&1 \
+# An import that hangs is given up. A slow runner needs over 300 seconds for one that does not: the graphics card's form (BC7) of all pictures is made in it.
+timeout 900 "$godot" --headless --path "$root/client" --import >"$out/import.log" 2>&1 \
     || { tail -20 "$out/import.log" >&2; red "the import of the client failed"; }
 
 # Godot now and then stays alive after it has said its last line, so the line decides and not the exit code.

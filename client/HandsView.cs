@@ -23,6 +23,7 @@ namespace Gametest.Client;
 /// <item><c>--hands-pose=&lt;AtRest, Ready or Aiming&gt;</c>, <c>--hands-time=&lt;HH:MM&gt;</c>, <c>--hands-walk</c>, and
 /// <c>--hands-condition=&lt;0 to 1&gt;</c>: what it starts with.</item>
 /// <item><c>--hands-mix=&lt;a line&gt;</c>: the carbine, as <see cref="Gametest.Generators.CarbineLine.Read"/> takes it, such as <c>heavy</c>.</item>
+/// <item><c>--hands-figure=&lt;today, woman or man&gt;</c>: who holds it. Today's figure is there until another is chosen.</item>
 /// <item><c>--hands-view=&lt;round,up,distance&gt;</c>: where the camera starts, in degrees from behind the figure and
 /// from level, and in metres; or <c>player</c> or <c>shoulder</c>.</item>
 /// <item><c>--hands-album=&lt;folder&gt;</c>, <c>--hands-check</c> and <c>--hands-measure</c>: pictures and figures without anybody at the
@@ -69,6 +70,10 @@ public partial class HandsView : VBoxContainer
     private Label waiting = null!;
     private FrameTime frameTime = null!;
 
+    private Figure who = Figure.Today;
+    private Outfit outfit = Outfit.Undersuit;
+    private WornSuit? worn;
+    private bool stands;
     private bool walks;
     private float speed;
     private Vector3 feet;
@@ -117,6 +122,9 @@ public partial class HandsView : VBoxContainer
     /// <summary>The weapon that is shown.</summary>
     internal WeaponFrame Shown => mix.Frame;
 
+    /// <summary>The feed of the weapon that is shown.</summary>
+    internal CarbinePart ShownFeed => mix.Parts[CarbineSlot.Feed];
+
     /// <summary>What the carbine is made of, how used it is, and which copy.</summary>
     internal (CarbineMix Mix, Wear Wear) Left => (mix, wear);
 
@@ -144,6 +152,8 @@ public partial class HandsView : VBoxContainer
         var line = BuildLine();
         AddChild(line);
         BuildView();
+        who = options.Who;
+        FigureChoice.Write(view, who, outfit, Show, Dress);
         try
         {
             BuildFigure();
@@ -199,19 +209,69 @@ public partial class HandsView : VBoxContainer
         }
     }
 
+    /// <summary>Another figure in the place of this one, which stands, walks and holds as it did.</summary>
+    internal void Show(Figure asked)
+    {
+        if (asked == who || hands is null)
+        {
+            return;
+        }
+
+        who = asked;
+        var pose = hands.Pose;
+        body.Free();
+        ready = false;
+        figure.Visible = false;
+        try
+        {
+            MakeBody();
+        }
+        catch (Exception e)
+        {
+            Fail(e, GetTree());
+            return;
+        }
+
+        Hold(pose, atOnce: true);
+        // One that is being worked out goes to these hands when it is done.
+        if (!working && carbine.Held is { } held)
+        {
+            settled = Close(held);
+        }
+    }
+
+    /// <summary>Lets the new hands close on the weapon that is there.</summary>
+    private async Task Close(HeldForm held)
+    {
+        try
+        {
+            await hands!.Take(held);
+        }
+        catch (Exception e)
+        {
+            weaponWrong = Reason(e);
+            Tell();
+            throw;
+        }
+
+        Begun();
+    }
+
     /// <summary>Another mix. A new finish alone is only painted on.</summary>
     internal void Use(CarbineMix asked)
     {
         var sameWeapon = asked.Frame == mix.Frame;
         var sameParts = sameWeapon && asked.Parts.All.SequenceEqual(mix.Parts.All);
+        var sameSliders = sameWeapon && asked.Parts.Feeding.KeepsItsLength == mix.Parts.Feeding.KeepsItsLength;
         mix = asked;
         pickers.Show(mix);
-        if (!sameWeapon)
+        if (!sameSliders)
         {
             WeaponSwitched?.Invoke();
         }
 
-        if (sameParts && !working && carbine.Form is not null)
+        // What is shown may be older than what was asked for last, if that could not be made.
+        if (sameParts && !working && weaponWrong is null && carbine.Form is not null)
         {
             carbine.Paint(recipe, mix);
             SayMix();
@@ -245,7 +305,8 @@ public partial class HandsView : VBoxContainer
         }
         catch (Exception e)
         {
-            weaponWrong = Reason(e);
+            // That parts cannot be together is no fault of the program's.
+            weaponWrong = e is CannotBeMadeException ? $"This cannot be made: {e.Message}." : Reason(e);
             Tell();
             throw;
         }
@@ -267,7 +328,17 @@ public partial class HandsView : VBoxContainer
             {
                 stale = false;
                 var (measures, parts) = (recipe, mix);
-                var made = await Task.Run(() => HandsCarbine.WorkOut(measures, parts));
+                (WornForm Form, HeldForm Held) made;
+                try
+                {
+                    made = await Task.Run(() => HandsCarbine.WorkOut(measures, parts));
+                }
+                catch (Exception) when (IsOvertaken())
+                {
+                    // It is overtaken already, and what was asked for since may do.
+                    continue;
+                }
+
                 if (!IsInstanceValid(this) || !IsInsideTree())
                 {
                     return Task.CompletedTask;
@@ -288,6 +359,9 @@ public partial class HandsView : VBoxContainer
         return closing;
     }
 
+    /// <summary>Whether another has been asked for since the one that is worked on. It is asked between two waits, and so it is not what it was a line before.</summary>
+    private bool IsOvertaken() => stale;
+
     /// <summary>Lets the figure stand there when there is a ground for it and something in its hands, whichever comes last.</summary>
     private void Begun()
     {
@@ -296,9 +370,11 @@ public partial class HandsView : VBoxContainer
             return;
         }
 
-        feet = place!.Start;
+        // Another figure stands where the one before did.
+        feet = stands ? feet : place!.Start;
+        stands = true;
         figure.Visible = true;
-        body.Ground = place.Ground;
+        body.Ground = place!.Ground;
         ready = true;
     }
 
@@ -469,6 +545,8 @@ public partial class HandsView : VBoxContainer
         {
             waiting.Text = placeWrong ?? weaponWrong ?? (!viewport.Disable3D ? "" : grounded ? "Making the weapon…" : "Baking the ground…");
             waiting.Visible = waiting.Text.Length > 0;
+            // The line is of what was asked for, and not of what is still shown.
+            mixLine.Offer(weaponWrong is null, weaponWrong ?? "");
         }
     }
 
@@ -486,13 +564,13 @@ public partial class HandsView : VBoxContainer
         var lines = new VBoxContainer();
         lines.AddThemeConstantOverride("separation", 6);
         margin.AddChild(lines);
-        pickers = new MixPickers(mix);
+        pickers = new MixPickers(mix, () => recipe);
         pickers.Picked += Use;
         pickers.Surprised += () =>
         {
             // As in the target's own view: another copy too.
             Use(wear with { Seed = (wear.Seed + 1) & 0xffff });
-            Use(MixPickers.Another(mix));
+            Use(MixPickers.Another(mix, recipe));
         };
         lines.AddChild(pickers);
         mixLine = new MixLine();
@@ -604,12 +682,24 @@ public partial class HandsView : VBoxContainer
         place = new HandsPlace(viewport);
         figure = new Node3D { Visible = false };
         viewport.AddChild(figure);
-        body = new PlaceholderBody();
+        weapon = new Node3D { TopLevel = true };
+        MakeBody();
+        figure.AddChild(weapon);
+    }
+
+    private void MakeBody()
+    {
+        body = new PlaceholderBody { Who = who };
         figure.AddChild(body);
         WorkSuit.Dress(body);
-        weapon = new Node3D { TopLevel = true };
-        figure.AddChild(weapon);
+        worn = outfit.PutOn(body, null);
         hands = WeaponHands.AddTo(body, weapon);
+    }
+
+    private void Dress(Outfit asked)
+    {
+        outfit = asked;
+        worn = body is null ? null : asked.PutOn(body, worn);
     }
 
     private void ShowHour(double minutes)

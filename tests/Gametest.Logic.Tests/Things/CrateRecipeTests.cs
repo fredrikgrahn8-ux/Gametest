@@ -10,11 +10,11 @@ public class CrateRecipeTests
 
     public static TheoryData<string, int, int> Ranges => new()
     {
-        { "widthMm", 200, 1200 },
-        { "depthMm", 200, 1200 },
-        { "heightMm", 150, 1000 },
+        { "widthMm", 30, 1200 },
+        { "depthMm", 30, 1200 },
+        { "heightMm", 80, 1000 },
         { "wallMm", 6, 30 },
-        { "densityKgM3", 300, 900 },
+        { "densityKgM3", 300, 6000 },
         { "seed", 0, int.MaxValue },
     };
 
@@ -73,13 +73,19 @@ public class CrateRecipeTests
         }
     }
 
-    [Fact]
-    public void TheWidestWallOnTheSmallestCrateIsAllowed()
-    {
-        // 2 x 30 = 60 is far below the smallest side, 150: the wall rule is a guard that the ranges keep out of reach.
-        var r = Make(w: 200, d: 200, h: 150, wall: 30);
-        Assert.Equal(30, r.WallMm);
-    }
+    [Theory]
+    [InlineData(34, 200, 150, 16)]
+    [InlineData(200, 34, 150, 16)]
+    [InlineData(200, 200, 80, 30)]
+    public void AWallThatLeavesRoomInsideIsAllowed(int width, int depth, int height, int wall) =>
+        Assert.Equal(wall, Make(w: width, d: depth, h: height, wall: wall).WallMm);
+
+    [Theory]
+    [InlineData(34, 200, 150, 17)]
+    [InlineData(200, 34, 150, 17)]
+    [InlineData(200, 58, 80, 29)]
+    public void AWallThatLeavesNoRoomInsideIsRefused(int width, int depth, int height, int wall) =>
+        Assert.Equal("wallMm", Assert.Throws<ArgumentOutOfRangeException>(() => Make(w: width, d: depth, h: height, wall: wall)).ParamName);
 
     [Fact]
     public void TheHeavyCrateIsTheBriefsSixNumbers()

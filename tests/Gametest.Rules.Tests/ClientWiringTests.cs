@@ -1,0 +1,89 @@
+using System.Text.RegularExpressions;
+
+namespace Gametest.Rules.Tests;
+
+/// <summary>
+/// What of the client no test can run: that it asks the rules where the rules decide. The tests read its text, so they are red
+/// where a line is lost, also in a join of two branches that builds.
+/// </summary>
+public partial class ClientWiringTests
+{
+    private static IReadOnlyList<string> Beside => ["MatchGui.cs", "Match.Sound.cs", "Match.Distress.cs", "Match.Heard.cs"];
+
+    private static string Match { get; } = ClientProject.RepoFile("client", "Match.cs");
+
+    private static string[] MatchFiles { get; } = [Match, .. Beside.Select(f => ClientProject.RepoFile("client", f))];
+
+    // A key that is touched between two long frames is known by its event alone, and only the events of these actions are taken.
+    [Fact]
+    public void EveryKeyThatIsTappedIsTakenFromItsEvent()
+    {
+        var list = TapActions().Match(Match);
+        Assert.True(list.Success, "client/Match.cs no longer lists its taps the way this test reads it: change the test with it");
+        var taken = Words().Matches(list.Groups[1].Value).Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+        var asked = MatchFiles.SelectMany(f => Tapped().Matches(f)).Select(m => m.Groups[1].Value).Distinct(StringComparer.Ordinal).ToArray();
+
+        Assert.Contains("stroll", asked);
+        Assert.All(asked, a => Assert.Contains(a, taken));
+    }
+
+    [Fact]
+    public void TheStateThatIsSentIsThePacesOwn()
+    {
+        Assert.Contains("connection?.Send(pace.Tell(", Match, StringComparison.Ordinal);
+        Assert.All(MatchFiles, f => Assert.DoesNotContain("PlayerState.Of(", f, StringComparison.Ordinal));
+        Assert.Contains("pace.Look(new(Plays, Tapped(\"stroll\"), keys.IsDown(\"creep\"), keys.IsDown(\"run\"), downed), (long)now)", Match, StringComparison.Ordinal);
+    }
+
+    // The own body, the own steps and the screen; the other players' come with what the server tells of them (PersonDeeds).
+    [Fact]
+    public void TheEyeTheEarAndTheScreenAreToldOfTheWalk()
+    {
+        Assert.Contains("Strolls = pace.Strolls, CarriedG = carriedG", Match, StringComparison.Ordinal);
+        Assert.Contains("Strolls = pace.Strolls,", ClientProject.RepoFile("client", "Match.Sound.cs"), StringComparison.Ordinal);
+        Assert.Contains("Pace = pace.Shown,", ClientProject.RepoFile("client", "MatchGui.cs"), StringComparison.Ordinal);
+        Assert.Contains("body.Go(now.Goes);", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
+        Assert.DoesNotContain("body.ShownSpeed =", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
+    }
+
+    // A backpack lay there as a plain yellow box for a second, for its form was first asked for when somebody had fallen.
+    [Fact]
+    public void TheBackpacksFormIsAskedForAtTheStartAndAnAwaitedThingIsShownAsTheRulesSay()
+    {
+        var things = ClientProject.RepoFile("client", "LandThings.cs");
+
+        Assert.Contains("foreach (var recipe in new[] { Backpacks.Recipe, ", things, StringComparison.Ordinal);
+        Assert.Contains("Show(box, AwaitedThing.ShowsBox(recipe, ", things, StringComparison.Ordinal);
+    }
+
+    // One who falls or wakes is told of it by several messages, and the screen shows them as one change.
+    [Fact]
+    public void TheScreenIsToldOfTheFallAndOfTheWakingBeforeItIsMade()
+    {
+        var gui = ClientProject.RepoFile("client", "MatchGui.cs");
+        Assert.InRange(gui.IndexOf("heardSounds.Lies(downed || distress.IsDown, (long)now);", StringComparison.Ordinal), 1, gui.IndexOf("sees = SeesNow(now);", StringComparison.Ordinal));
+        Assert.Contains("WakesFrom = says.WakesFrom(downed, (long)now),", gui, StringComparison.Ordinal);
+    }
+
+    // The frame of one who aims goes by the camera and the players as they stand when the picture is drawn: asked for before them it trails a picture behind.
+    [Fact]
+    public void TheAimsFrameFollowsWhenTheCameraAndThePlayersHaveTheirPlaces()
+    {
+        string[] order = ["        PlaceCamera();\n        buoys.", "node.Place(OnGround(state.XCm", "land?.Follow([own", "        FollowTarget();"];
+        var places = order.Select(o => Match.ReplaceLineEndings("\n").IndexOf(o, StringComparison.Ordinal)).ToArray();
+
+        Assert.All(places, p => Assert.True(p > 0, "client/Match.cs no longer places the camera, the players and the frame the way this test reads it: change the test with it"));
+        Assert.Equal(places.Order(), places);
+        Assert.Single(MatchFiles, f => f.Contains("screen.Follow(", StringComparison.Ordinal));
+        Assert.Contains("private void FollowTarget()", ClientProject.RepoFile("client", "MatchGui.cs"), StringComparison.Ordinal);
+    }
+
+    [GeneratedRegex(@"TapActions =\s*\[(.*?)\];", RegexOptions.Singleline)]
+    private static partial Regex TapActions();
+
+    [GeneratedRegex(@"""(\w+)""")]
+    private static partial Regex Words();
+
+    [GeneratedRegex(@"\bTapped\(""(\w+)""\)")]
+    private static partial Regex Tapped();
+}

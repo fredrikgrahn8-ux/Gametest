@@ -37,6 +37,18 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
     /// <summary>Whether the silo's lock can break and be repaired (<see cref="Cell.Repairs"/>); the preset's "repair". Needs the silo.</summary>
     public bool Repair { get; init; }
 
+    /// <summary>Whether the world has the outpost (<see cref="Gametest.Logic.Outposts.Outpost"/>), and with it its zones; the preset's "outpost".</summary>
+    public bool Outpost { get; init; }
+
+    /// <summary>Whether the line of buoys stands across the valley (<see cref="Gametest.Logic.Outposts.BuoyLine"/>) beside the world's own; the preset's "buoyLine". Needs the outpost.</summary>
+    public bool BuoyLine { get; init; }
+
+    /// <summary>Whether one who is down calls for help and wakes in the outpost (<see cref="Cell.Distress"/>); the preset's "distress". Needs the outpost.</summary>
+    public bool Distress { get; init; }
+
+    /// <summary>The ore each player who joins is handed out of the silo, for a trial of one step; the preset's "startOre", 0 without. Needs the silo.</summary>
+    public int StartOre { get; init; }
+
     /// <summary>
     /// The crates lying on the ground at the start, each the recipe its "recipe" names ("first", the default, or "heavy"), ids 1, 2, ... in the order of
     /// the preset's "crates"; none when it has no such key.
@@ -78,13 +90,32 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             throw new InvalidDataException("The preset has the repair but no silo; the repair needs the silo.");
         }
 
+        if (file.StartOre is < 0 or > Gametest.Logic.Work.Silo.Ore || (file.StartOre > 0 && !file.Silo))
+        {
+            throw new InvalidDataException($"The preset hands out {file.StartOre} ore at the start; it can be 0 to {Gametest.Logic.Work.Silo.Ore}, and needs the silo it comes from.");
+        }
+
+        if (file.BuoyLine && !file.Outpost)
+        {
+            throw new InvalidDataException("The preset has the line of buoys but no outpost; the line stands on the way to it.");
+        }
+
+        if (file.Distress && !file.Outpost)
+        {
+            throw new InvalidDataException("The preset has the distress signal but no outpost; the outpost is where one wakes.");
+        }
+
+        if (file.Clock is { Waits: true } && (!file.Outpost || file.Clock.Fixed))
+        {
+            throw new InvalidDataException("The preset's clock waits for the first to leave town: that needs the outpost and a clock that is not fixed.");
+        }
+
         var cellManager = file.CellManager is { } c ? c.ToSettings() : new CellManagerSettings();
         cellManager.Check();
         var clock = file.Clock is { } k ? k.ToClock() : PresetClock.Default;
         if (file.Weather is { } w)
         {
-            var (start, turns) = w.Read();
-            clock = clock with { StartWeather = start, WeatherTurns = turns };
+            clock = w.On(clock);
         }
 
         return new Preset(
@@ -101,6 +132,10 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             WorkSites = file.WorkSites,
             Silo = file.Silo,
             Repair = file.Repair,
+            Outpost = file.Outpost,
+            StartOre = file.StartOre,
+            BuoyLine = file.BuoyLine,
+            Distress = file.Distress,
             Crates = [.. (file.Crates ?? []).Select((c, i) => (i + 1, c.XCm, c.ZCm, ParseRecipe(c.Recipe, i + 1)))],
             Charges = [.. (file.Crates ?? []).Select((c, i) => (Id: i + 1, ChargeWh: ParseCharge(c, i + 1))).Where(c => c.ChargeWh >= 0)],
         };
@@ -145,7 +180,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
         _ => throw new InvalidDataException($"Place {placeNumber} of the preset has the helmet \"{helmet}\"; it can be simple or sensor."),
     };
 
-    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather, bool WorkSites, bool Silo, List<CrateFile>? Crates, bool Repair);
+    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather, bool WorkSites, bool Silo, List<CrateFile>? Crates, bool Repair, bool Outpost, int StartOre, bool BuoyLine, bool Distress);
 
     // A crate's "recipe": "first" or "heavy", in lower case; a missing one is first, any other value is refused.
     private static CrateRecipe ParseRecipe(string? recipe, int crateNumber) => recipe switch
@@ -179,20 +214,36 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
 
     private sealed record CrateFile(int XCm, int ZCm, string? Recipe, int? ChargeWh);
 
-    private sealed record ClockFile(string? StartAt, bool Fixed)
+    private sealed record ClockFile(string? StartAt, bool Fixed, bool Waits)
     {
-        public PresetClock ToClock() => new(StartAt is null ? DayClock.DefaultStartAtMs : DayClock.Parse(StartAt), Fixed);
+        public PresetClock ToClock() => new(StartAt is null ? DayClock.DefaultStartAtMs : DayClock.Parse(StartAt), Fixed, Waits: Waits);
     }
 
-    private sealed record WeatherFile(string? Is, bool Turns)
+    private sealed record WeatherFile(string? Is, bool Turns, string? Until, string? Then)
     {
-        public (Weather Weather, bool Turns) Read() => (Is switch
+        public PresetClock On(PresetClock clock)
+        {
+            var start = Read(Is);
+            if (Until is null && Then is null)
+            {
+                return clock with { StartWeather = start, WeatherTurns = Turns };
+            }
+
+            if (Until is null || Then is null || Turns || clock.Fixed)
+            {
+                throw new InvalidDataException("The preset's weather changes once with both \"until\" and \"then\", without \"turns\", and under a clock that is not fixed.");
+            }
+
+            return clock with { StartWeather = start, ThenWeather = Read(Then), ThenAtMs = DayClock.Parse(Until) };
+        }
+
+        private static Weather Read(string? name) => name switch
         {
             "clear" => Weather.Clear,
             "fog" => Weather.Fog,
             "rain" => Weather.Rain,
-            _ => throw new InvalidDataException($"The preset's weather is \"{Is}\"; it can be clear, fog or rain."),
-        }, Turns);
+            _ => throw new InvalidDataException($"The preset's weather is \"{name}\"; it can be clear, fog or rain."),
+        };
     }
 
     private sealed record CellManagerFile(int? SplitAbove, int? MergeAtMost, int? ServerCeiling, int? ServerFloor, double? PaceSeconds)
@@ -222,9 +273,10 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
 
 /// <summary>
 /// A preset's "clock" and "weather": the time of day the world starts at, whether it stays there, the weather it
-/// starts with, and whether the weather turns about once an hour.
+/// starts with, and whether the weather turns about once an hour; or the one time of day it changes ("until") and what it
+/// changes to ("then"). With "waits" the time stands at its start until the first player leaves town.
 /// </summary>
-public sealed record PresetClock(uint StartAtMs, bool Fixed, Weather StartWeather = Weather.Clear, bool WeatherTurns = false)
+public sealed record PresetClock(uint StartAtMs, bool Fixed, Weather StartWeather = Weather.Clear, bool WeatherTurns = false, Weather ThenWeather = Weather.Clear, uint? ThenAtMs = null, bool Waits = false)
 {
     /// <summary>A preset with no "clock": the day starts at 10:00 and runs, clear and not turning.</summary>
     public static PresetClock Default { get; } = new(DayClock.DefaultStartAtMs, false);

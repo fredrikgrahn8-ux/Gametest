@@ -5,13 +5,16 @@ namespace Gametest.Logic;
 /// <summary>The four channels of a person on foot, by pace, ground and what they carry.</summary>
 public static class FootSignature
 {
-    // The AI's first figures (batch 12, 19 December 2026); the owner tunes them by playing.
+    // The AI's first figures (batch 12, 19 December 2026); the owner tunes them by playing. The stroll's are of 24 December 2026, by the owner's
+    // word that slower is quieter without exception: its sound is the lowest at which one with half a silo on the back is heard after sunset in the
+    // middle of a gap of the buoys' line (Outposts.BuoyLine), and its vibration stands to that as the walk's does.
     private static readonly ChannelStrengths[] ByPace =
     [
         new(20, 0, 0, 0), // Still
         new(22, 8, 3, 0), // Creep
         new(25, 30, 12, 0), // Walk
         new(35, 90, 40, 0), // Run
+        new(24, 25, 10, 0), // Stroll
     ];
 
     // Percent applied to sound and vibration, in the order of GroundKind: Firm, Soft, Rock, Water.
@@ -46,6 +49,7 @@ public static class FootSignature
         Pace.Creep => 1,
         Pace.Walk => 2,
         Pace.Run => 3,
+        Pace.Stroll => 4,
         _ => throw new ArgumentOutOfRangeException(nameof(pace)),
     };
 

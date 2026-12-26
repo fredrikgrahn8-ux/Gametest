@@ -14,12 +14,12 @@ public sealed class GaitClipHold
     private string held = Gait.Idle;
 
     /// <summary>The clip and rate for this body at <paramref name="shownSpeedMetresPerSecond"/>; remembers the clip.</summary>
-    public GaitPick Pick(double shownSpeedMetresPerSecond, double legLengthRatio = 1.0)
+    public GaitPick Pick(double shownSpeedMetresPerSecond, double legLengthRatio = 1.0, double sprintStride = 1.0)
     {
-        var fresh = Gait.Pick(shownSpeedMetresPerSecond, legLengthRatio);
+        var fresh = Gait.Pick(shownSpeedMetresPerSecond, legLengthRatio, sprintStride);
         if (fresh.Clip != Gait.Idle && held != Gait.Idle && Holds(held, shownSpeedMetresPerSecond / legLengthRatio))
         {
-            return Gait.Play(held, shownSpeedMetresPerSecond, legLengthRatio);
+            return Gait.Play(held, shownSpeedMetresPerSecond, legLengthRatio, sprintStride);
         }
 
         held = fresh.Clip;

@@ -3,7 +3,7 @@ namespace Gametest.Generators.Tests;
 public class HighlandMarksTests
 {
     private static readonly HighlandField Chance = new(HighlandGround.TrialSeed);
-    private static readonly HighlandMarks Marks = new(Chance);
+    private static readonly HighlandMarks Marks = new(Chance, HighlandYard.Bench);
     private static readonly HighlandMesh Mesh = new(new HighlandGround(HighlandGround.TrialSeed));
     private static readonly HighlandCover Cover = new(Mesh, Chance, Marks);
 
@@ -54,7 +54,7 @@ public class HighlandMarksTests
     [Fact]
     public void WhatIsLaidDownIsDarkUnderItAndNotBeside()
     {
-        var marks = new HighlandMarks(Chance);
+        var marks = new HighlandMarks(Chance, HighlandYard.Bench);
         marks.Lay(20, 21, 0.8, 0.7);
         Assert.InRange(marks.At(20, 21).Dark, 0.65, 0.75);
         Assert.InRange(marks.At(22, 21).Dark, 0, 0.001);

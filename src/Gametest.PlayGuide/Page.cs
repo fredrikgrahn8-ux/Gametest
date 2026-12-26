@@ -39,8 +39,9 @@ public static class Page
     private static string Header(PlayTest test)
     {
         var played = test.Played is { } a ? $"\n<p><b>Spelad och besvarad den {Dates.Swedish(a.Date)}: {Markup.Html(a.Says)}</b> Sidan står kvar som den var då.</p>" : string.Empty;
+        var draft = PlayRules.Unrehearsed(test).Count > 0 ? "\n<p><b>Det här är ett utkast. Ingen har gått igenom det från början till slut än, så spela inte efter det: orden och tiderna kan vara fel.</b></p>" : string.Empty;
         return $"""
-            <h1>{Markup.Escape(test.Title.Sv)}</h1>{played}
+            <h1>{Markup.Escape(test.Title.Sv)}</h1>{played}{draft}
             <p>{Markup.Html(test.Intro)}</p>
             <p id="keeps">Bockarna och svaren sparas i den här webbläsaren, så håll dig till samma enhet. Använd inte ett privat fönster: där försvinner allt när du stänger.{(test.Starts.Count > 1 ? " Du kan sluta mellan två starter och fortsätta en annan dag." : string.Empty)}</p>
             <p id="news" hidden="hidden"></p>
@@ -132,7 +133,7 @@ public static class Page
     }
 
     private static string Warning(Ready ready, string window) =>
-        $"läs det här först.<span class=\"ready\"><b>Var beredd: ungefär {ready.In} sekunder in i steget{(ready.At is { } at ? $", {Markup.Html(at)}," : string.Empty)} kommer en orange rad nere till höger i {window}: <q>{Markup.Escape(ready.Sees)}</q>. Tryck <kbd>{Markup.Escape(ready.Press)}</kbd> direkt.</b> Hann du inte: {Markup.Html(ready.Missed)}</span>";
+        $"läs det här först.<span class=\"ready\"><b>Var beredd: ungefär {ready.In} sekunder in i steget{(ready.At is { } at ? $", {Markup.Html(at)}," : string.Empty)} kommer {Markup.Html(ready.As ?? "en orange rad nere till höger")} i {window}: <q>{Markup.Escape(ready.Sees)}</q>. Tryck <kbd>{Markup.Escape(ready.Press)}</kbd> direkt.</b> Hann du inte: {Markup.Html(ready.Missed)}</span>";
 
     private static string FileWords(NewFile file)
     {
@@ -170,8 +171,9 @@ public static class Page
         var feel = test.Feel is { } f
             ? "<label for=\"feel\">Hur känns tiderna och siffrorna? Frivilligt.</label><input type=\"text\" id=\"feel\" />"
             : string.Empty;
-        var data = $"data-machine=\"{Markup.Escape(test.Machine)}\" data-who=\"{Markup.Escape(test.Who)}\" data-feel=\"{Markup.Escape(test.Feel ?? string.Empty)}\"";
-        return $"<section id=\"answer\"><h2>Svaret till #{test.Pull}</h2><div class=\"st\"><h3>Ett svar, i en kommentar</h3>{feel}"
+        var also = test.Also is { } a ? $"<label for=\"also\">{Markup.Html(a.Sv)}</label><input type=\"text\" id=\"also\" />" : string.Empty;
+        var data = $"data-machine=\"{Markup.Escape(test.Machine)}\" data-who=\"{Markup.Escape(test.Who)}\" data-feel=\"{Markup.Escape(test.Feel ?? string.Empty)}\" data-also=\"{Markup.Escape(test.Also?.En ?? string.Empty)}\"";
+        return $"<section id=\"answer\"><h2>Svaret till #{test.Pull}</h2><div class=\"st\"><h3>Ett svar, i en kommentar</h3>{feel}{also}"
             + $"<p id=\"left\">Allt du har svarat ovan hamnar här.</p><label for=\"reply\">Svaret, färdigt att klistra in</label>"
             + $"<textarea id=\"reply\" readonly=\"readonly\" {data}>{Markup.Escape(Section.ReplyForm(test, test.Machine))}</textarea>"
             + $"<button type=\"button\" data-from=\"reply\">Kopiera svaret</button><p>Klistra in det som en kommentar i <a href=\"{Repository}pull/{test.Pull}\">#{test.Pull}</a>.</p></div>"

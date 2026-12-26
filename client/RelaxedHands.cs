@@ -20,7 +20,7 @@ public partial class RelaxedHands : SkeletonModifier3D
     internal static void AddTo(PlaceholderBody body)
     {
         var skeleton = body.Skeleton ?? throw new InvalidOperationException("the body is not ready");
-        skeleton.AddChild(new RelaxedHands { Name = "RelaxedHands", hands = [new HandShape(skeleton, "Right"), new HandShape(skeleton, "Left")] });
+        skeleton.AddChild(new RelaxedHands { Name = "RelaxedHands", hands = [new HandShape(skeleton, "Right", body.Who.Measures), new HandShape(skeleton, "Left", body.Who.Measures)] });
     }
 
     public override void _ProcessModificationWithDelta(double delta)

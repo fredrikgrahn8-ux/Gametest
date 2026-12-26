@@ -18,5 +18,11 @@ void fragment() {
 	vec3 way = normalize(out_there);
 	vec4 cloud = way.y > 0.0 ? cloud_along(way, TIME * 0.006, to_sun, sun_light) : vec4(0.0);
 	ALBEDO = cloud.rgb;
-	ALPHA = cloud.a;
+	ALPHA = cloud.a * (1.0 - overcast);
+	if (overcast > 0.0 && way.y > 0.0) {
+		vec4 ragged = ragged_along(way, vec2(0.92, 0.39) * TIME * 0.0011);
+		ragged.a *= overcast;
+		ALPHA = ragged.a + ALPHA * (1.0 - ragged.a);
+		ALBEDO = mix(cloud.rgb, ragged.rgb, ragged.a / max(ALPHA, 1e-4));
+	}
 }

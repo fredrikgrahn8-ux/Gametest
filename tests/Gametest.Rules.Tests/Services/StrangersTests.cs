@@ -65,7 +65,7 @@ public class StrangersTests
             .Select(Path.GetFileName)
             .ToList();
 
-        Assert.Equal(["Gametest.ServiceHost.csproj"], referring);
+        Assert.Equal(["Gametest.ServiceHost.csproj", "Gametest.Services.Tests.csproj"], referring);
     }
 
     [Fact]

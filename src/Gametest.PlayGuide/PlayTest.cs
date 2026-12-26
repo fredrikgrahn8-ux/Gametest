@@ -36,13 +36,25 @@ public enum Window
     [JsonStringEnumMemberName("chat")] Chat,
 }
 
+/// <summary>What the number keys are in a step where they answer no countdown.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<Numbers>))]
+public enum Numbers
+{
+    /// <summary>The rows of an open locker or bank.</summary>
+    [JsonStringEnumMemberName("rows")] Rows,
+
+    /// <summary>A shot at the one who is marked.</summary>
+    [JsonStringEnumMemberName("shots")] Shots,
+}
+
 /// <summary>A countdown that comes in a step: the page warns of it before it comes.</summary>
 /// <param name="In">About how many seconds after the step is begun it comes.</param>
 /// <param name="Sees">The words on the screen when it comes.</param>
 /// <param name="Press">The key that answers it.</param>
 /// <param name="Missed">Swedish: what happens, and what to do, when it was not answered in time.</param>
 /// <param name="At">Swedish: what the screen shows at that moment, such as "när Vänster visar 15 s"; null for nothing.</param>
-public sealed record Ready(int In, string Sees, string Press, string Missed, string? At = null);
+/// <param name="As">Swedish: what it looks like and where, such as "ett kort nere i mitten"; null for the old screen's orange line.</param>
+public sealed record Ready(int In, string Sees, string Press, string Missed, string? At = null, string? As = null);
 
 /// <summary>A new sentence file, handed to the owner to put on main: GitHub's page opens with it filled in.</summary>
 /// <param name="Name">sentences/&lt;name&gt;.feature.</param>
@@ -72,6 +84,9 @@ public sealed record PlayStep
 
     /// <summary>The countdown that comes in this step.</summary>
     public Ready? Ready { get; init; }
+
+    /// <summary>What the number keys are in this step, where they answer no countdown; null where they do, or are not pressed.</summary>
+    public Numbers? Numbers { get; init; }
 
     /// <summary>What may look wrong here, and is right.</summary>
     public string? LooksWrong { get; init; }
@@ -193,12 +208,14 @@ public sealed record Played(DateOnly Date, string Says);
 /// <param name="Untried">What nobody has tried on the system it is played on.</param>
 /// <param name="HoldsOn">The keys a window goes on holding without the controls.</param>
 /// <param name="Played">Set when it has been played.</param>
+/// <param name="Also">One thing more the reply says in a line of its own: Swedish asks it, English begins the line; null for no such line.</param>
+/// <param name="Draft">Whether it is a draft: a start that nobody has rehearsed is let through, and the page and the section say so.</param>
 public sealed record PlayTest(
     Both Title, string Intro, string Unlocks, string English, string System, string Machine, string Who,
     IReadOnlyList<string> SentenceFiles, IReadOnlyList<Start> Starts, IReadOnlyList<Sentence> Sentences, string IfStuck,
     IReadOnlyList<PlayStep> WhenAllHold, IReadOnlyList<PlayStep> WhenOneDoesNot, Before? Before = null, string? Feel = null,
     string? Link = null, IReadOnlyList<Untried>? Untried = null, IReadOnlyList<HoldsOn>? HoldsOn = null,
-    Played? Played = null)
+    Played? Played = null, Both? Also = null, bool Draft = false)
 {
     /// <summary>The pull request's number; the file's name.</summary>
     [JsonIgnore]

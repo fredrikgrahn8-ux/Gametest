@@ -1,0 +1,36 @@
+# How a suit is made
+
+1. The two people's `.blend` files, from `tools/person` (`make_person.py`).
+2. The pose that the cloth is hung in, in `poses/<who>-hunter-AtRest.pose`: a name, twelve numbers for the bone's rest and twelve for its pose, a line for each bone, as Godot has them. They were written out of the client once, from
+   `Skeleton3D.GetBoneGlobalRest` and `GetBoneGlobalPose` in `client/WeaponHands.cs` after the hands had been laid on the longest weapon, and lie here so that a suit can be made again without that.
+3. `hang_coat.py` hangs the loose cloth on the person: whole garments, simulated from the bound form into the pose, and kept as they come to rest. Some minutes for each piece.
+   The coat is hung once more in `hunter-Aiming` and the trousers with bent `knees`; from those come the shapes that the cloth has at a bent joint.
+4. `make_suit.py` brings the cloth back to the bound form, lays everything else on it (`suit_coat.py`), makes the coarse forms, bakes the folds, paints the seams and the wear (`coat_paint.py`, `surface.py`), and writes the `.glb`,
+   the two pictures and the measures. With a folder and a list of views after the size it only draws the forms in plain colours, in some minutes, to see faults of form before anything is baked.
+5. `make_weaves.py` makes the small patterns that all suits share.
+
+The commands, for the man's coat; the woman's are the same with her name, and with his `body.import`, which holds the bones' names for both:
+
+```sh
+B="blender -b --offline-mode --factory-startup --python-exit-code 7 -P"
+$B tools/suits/hang_coat.py -- man.blend tools/suits/poses client/people/man.glb.import hung trousers,coat,skirt,cape
+$B tools/suits/hang_coat.py -- man.blend tools/suits/poses client/people/man.glb.import hung coat hunter-Aiming
+$B tools/suits/hang_coat.py -- man.blend tools/suits/poses client/people/man.glb.import hung trousers knees
+$B tools/suits/make_suit.py -- man.blend tools/suits/poses client/people/man.glb.import hung made coat 4096
+```
+
+They read and write only in this repository, in `~/.cache/gametest-work` and in the machine's temporary folder (`tools/tool_paths.py`).
+
+**The hung cloth is not in the repository**: twelve `.npz` files, 14 MB. They come out of the first three commands, and lie on the machine that the suits were made on in `~/.cache/gametest-work/suits-scratch/cache`, with the two `.blend`
+files in `people` beside it. The simulation has nothing of chance in it, but it has not been tried whether another version of Blender hangs the cloth quite the same.
+
+How many triangles: a person has 12,000 near by, suit included and weapon apart (`docs/game-concept.md` 17.10); `tests/Gametest.Rules.Tests/SuitFilesTests.cs` counts them. Folds go into the picture, and only what is seen against something
+else has a form.
+
+The colours are in `dyes.py`, and are written into each suit's `.json`. To change them alone: `python3 tools/suits/dyes.py`.
+
+The people of the match wear `hunter` (`suit_hunter.py`, `hunter_paint.py`): the coat's hung cloth, with parts and surfaces of its own over it. So it needs no cloth of its own: the commands are the coat's, with `hunter` for `coat` in the
+last one. `coat` is still made, and `Worn` in `client/PersonDress.cs` says which of them people have on.
+
+A new suit is a new `suit_<name>.py` with a class `Suit`: `make()`, `bones()`, `weights()`, `measures()`, its colours in `dyes.py`, and a line in `client/Suit.cs`. Its parts are named by their slots, its own bones `skirt_<i>_<0 or 1>` and
+`bag`, and if what is on its head is closed all round its measures say `"sealed": true`.

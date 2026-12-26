@@ -76,5 +76,9 @@ internal sealed class WornForm
     public double BuildMs { get; }
 
     /// <summary>Works out the weapon of a mix. A frame other than the carbine's is as large in its own range as the recipe is in the carbine's.</summary>
-    public static WornForm Of(CarbineRecipe recipe, CarbineMix mix) => new(recipe, mix);
+    /// <exception cref="CannotBeMadeException">Its parts cannot be together in these measures; the message says why.</exception>
+    public static WornForm Of(CarbineRecipe recipe, CarbineMix mix) => mix.WhyNot(recipe) is { } why ? throw new CannotBeMadeException(why) : new(recipe, mix);
 }
+
+/// <summary>The parts of a weapon cannot be together in its measures; the message says why, in words such as a player reads.</summary>
+internal sealed class CannotBeMadeException(string why) : InvalidOperationException(why);
