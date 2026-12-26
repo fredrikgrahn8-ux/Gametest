@@ -30,6 +30,8 @@ public sealed partial class CellHost
     // The gateway says that nobody sits there any more, or, with Gone, that the body is on another cell server than this.
     private void Left(Envelope left, uint turn, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers, List<(string Subject, byte[] Data, NatsHeaders? Headers)> toServers)
     {
+        // Whichever it is, no window waits here for that body any more.
+        backs.Forget(left.PlayerId);
         if (left.Gone)
         {
             foreach (var (playerId, message) in cell.Elsewhere(left.PlayerId))
@@ -41,7 +43,6 @@ public sealed partial class CellHost
         }
 
         log.WriteLine($"client left {left.PlayerId}");
-        backs.Forget(left.PlayerId);
         IsAlone(left.PlayerId, turn, toPlayers, toServers);
     }
 
@@ -61,7 +62,7 @@ public sealed partial class CellHost
     {
         if (cell.LastSeenOf(playerId) is null && !cell.Expects(playerId))
         {
-            kept.IsAlone(playerId);
+            kept.IsAlone(playerId, turn);
         }
         else if (cell.LogOut)
         {
@@ -212,7 +213,7 @@ public sealed partial class CellHost
         }
 
         gone[playerId] = window;
-        backs.Went(playerId, turn);
+        backs.Went(playerId, turn, window);
     }
 
     // Who has gone, and then what is said to the players: nothing to one that has, or whose window is gone.

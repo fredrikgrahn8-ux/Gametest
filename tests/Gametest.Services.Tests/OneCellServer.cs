@@ -39,7 +39,9 @@ internal sealed class OneCellServer : IAsyncDisposable
     private readonly ConcurrentQueue<(string Subject, byte[] Data)> published = new();
     private readonly ConcurrentQueue<(string Subject, byte[] Data, string ReplyTo)> held = new();
     private readonly ConcurrentQueue<(string Subject, string ReplyTo)> asked = new();
-    private readonly Lines log = new();
+    private readonly ConcurrentQueue<(byte[] Data, string ReplyTo)> reports = new();
+    private readonly Lines log;
+    private volatile bool worldIsSilent;
     private readonly Task<bool> running;
     private readonly CellInbox inbox;
 
@@ -60,6 +62,7 @@ internal sealed class OneCellServer : IAsyncDisposable
         saving = new SavingModule(saves);
         economy = new EconomyModule(ledger);
         Silent = [.. silentTo];
+        log = new Lines(() => published.Count);
         nats.Published = (subject, data) => published.Enqueue((subject, data));
         nats.Asked = Ask;
         var preset = Preset.Parse(Json);
@@ -80,7 +83,7 @@ internal sealed class OneCellServer : IAsyncDisposable
     public ConcurrentBag<string> Silent { get; private set; }
 
     /// <summary>Gets what it has said, a line each.</summary>
-    public IReadOnlyList<string> Log => [.. log.Said];
+    public IReadOnlyList<string> Log => [.. log.Said.Select(s => s.Line)];
 
     /// <summary>Gets every save that was sent, in order.</summary>
     public IReadOnlyList<SaveRequest> Saves => [.. All<SaveRequest>(Subjects.SavingSave)];
@@ -144,6 +147,18 @@ internal sealed class OneCellServer : IAsyncDisposable
     public IReadOnlyList<string> Order() =>
         [.. published.Select(p => p.Subject == Subjects.ToPlayer && Codec.DecodeEnvelope(p.Data).Gone ? "gone" : p.Subject)];
 
+    /// <summary>How much it had published when it said a line for the first time: from there on <see cref="Order"/> is what came after.</summary>
+    /// <param name="line">The line.</param>
+    /// <returns>How many.</returns>
+    public int PublishedBefore(string line) => log.Said.First(s => s.Line == line).Published;
+
+    /// <summary>A player's rows in the saves that were sent before the gateway was told that a body is gone, in order.</summary>
+    /// <param name="player">The player.</param>
+    /// <returns>The rows.</returns>
+    public IReadOnlyList<HandOver> RowsBeforeGone(int player = 1) =>
+        [.. published.Take(Order().ToList().IndexOf("gone")).Where(p => p.Subject == Subjects.SavingSave)
+            .SelectMany(p => Codec.DecodeInternal<SaveRequest>(p.Data).Players).Select(p => p.Player).Where(p => p.PlayerId == player)];
+
     /// <summary>What the world module was told of players that left, in order.</summary>
     /// <returns>Each player, and where it was; null when that was not known.</returns>
     public IReadOnlyList<(int PlayerId, LastSeen? Last)> LeftTheWorld() =>
@@ -180,6 +195,19 @@ internal sealed class OneCellServer : IAsyncDisposable
 
     /// <summary>The other cell server says that it runs, with nobody near the border; one that says nothing gets no player.</summary>
     public void TheOtherSpeaks() => nats.Give(Subjects.Cell(server, "shadows"), Codec.EncodeInternal(new ShadowCopies(server + 1, [])));
+
+    /// <summary>The world module does not answer the reports for now, so that no hand-over is sent.</summary>
+    public void WorldFallsSilent() => worldIsSilent = true;
+
+    /// <summary>The world module accepts all that was reported, and answers again.</summary>
+    public void WorldAnswers()
+    {
+        worldIsSilent = false;
+        while (reports.TryDequeue(out var report))
+        {
+            Accept(report.Data, report.ReplyTo);
+        }
+    }
 
     /// <summary>The world module gives another server's cells to this one, or a server that came back its own.</summary>
     /// <param name="from">The server that had them.</param>
@@ -273,7 +301,15 @@ internal sealed class OneCellServer : IAsyncDisposable
         asked.Enqueue((subject, replyTo));
         if (subject == Subjects.WorldOwned)
         {
-            nats.Give(replyTo, Codec.EncodeInternal(new OwnedReply(Verdict.Accepted, fence, Map, Codec.DecodeInternal<OwnedReport>(data).Number)));
+            if (worldIsSilent)
+            {
+                reports.Enqueue((data, replyTo));
+            }
+            else
+            {
+                Accept(data, replyTo);
+            }
+
             return;
         }
 
@@ -286,6 +322,9 @@ internal sealed class OneCellServer : IAsyncDisposable
         _ = AnswerAsync(subject, data, replyTo);
     }
 
+    private void Accept(byte[] report, string replyTo) =>
+        nats.Give(replyTo, Codec.EncodeInternal(new OwnedReply(Verdict.Accepted, fence, Map, Codec.DecodeInternal<OwnedReport>(report).Number)));
+
     private async Task AnswerAsync(string subject, byte[] data, string replyTo)
     {
         var answer = subject.StartsWith("service.saving.", StringComparison.Ordinal)
@@ -297,13 +336,13 @@ internal sealed class OneCellServer : IAsyncDisposable
         }
     }
 
-    private sealed class Lines : TextWriter
+    private sealed class Lines(Func<int> published) : TextWriter
     {
-        public ConcurrentQueue<string> Said { get; } = new();
+        public ConcurrentQueue<(string Line, int Published)> Said { get; } = new();
 
         public override Encoding Encoding => Encoding.UTF8;
 
-        public override void WriteLine(string? value) => Said.Enqueue(value ?? string.Empty);
+        public override void WriteLine(string? value) => Said.Enqueue((value ?? string.Empty, published()));
 
         public override Task WriteLineAsync(string? value)
         {

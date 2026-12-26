@@ -248,14 +248,52 @@ public class KeptHandOversTests
         kept.Keep(2, At(500) with { Away = closedBefore }, 100);
         if (!closedBefore)
         {
-            kept.IsAlone(26);
+            kept.IsAlone(26, 105);
         }
 
-        kept.IsAlone(27);
+        kept.IsAlone(27, 105);
 
         Assert.Empty(kept.Expire(199));
         Assert.True(kept.Holds(26));
         Assert.False(kept.Holds(27));
         Assert.Equal([26], kept.Expire(200));
+    }
+
+    // Its window closes while the hand-over waits for the world module's word, and is not sent yet.
+    [Fact]
+    public void ThatNobodySitsThereIsRememberedUntilTheHandOverIsSent()
+    {
+        var kept = new KeptHandOvers(keepTurns: 100, quietTurns: 10);
+        kept.IsAlone(26, 95);
+        kept.Keep(2, At(500), 100);
+
+        Assert.Empty(kept.Expire(150));
+
+        // Of the next hand-over it says nothing.
+        Assert.True(kept.Forget(26));
+        kept.Keep(2, At(500), 150);
+        Assert.Equal([26], kept.Expire(161));
+    }
+
+    // It came here again, or it was said of one that is on another server altogether.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ThatNobodySatThereIsForgottenAgain(bool cameHere)
+    {
+        var kept = new KeptHandOvers(keepTurns: 100, quietTurns: 10);
+        kept.IsAlone(26, 95);
+        if (cameHere)
+        {
+            Assert.False(kept.Forget(26));
+        }
+        else
+        {
+            Assert.Empty(kept.Expire(195));
+        }
+
+        kept.Keep(2, At(500), 195);
+
+        Assert.Equal([26], kept.Expire(206));
     }
 }

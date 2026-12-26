@@ -95,8 +95,8 @@ public class CellHostLeavesTests
         var world = order.IndexOf(Subjects.WorldLeft);
         Assert.InRange(world, 0, order.IndexOf("gone") - 1);
 
-        // And its row is on its way before both can lead to a question about it.
-        Assert.Contains(Subjects.SavingSave, order.Take(order.IndexOf("gone")));
+        // And the last of its rows, from after its window was gone, is on its way before both can lead to a question about it.
+        Assert.True(server.RowsBeforeGone()[^1].Away);
     }
 
     [Fact]
@@ -270,26 +270,42 @@ public class CellHostLeavesTests
     }
 
     // It went over the border, and the word that its window is closed comes to the server it left. The next one falls before it has
-    // taken it up, and nobody else has it.
-    [Fact]
-    public async Task LeftForSomeoneElsesPlayerKeepsTheirHandOver()
+    // taken it up, and nobody else has it. The word may come while the hand-over still waits for the world module.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LeftForSomeoneElsesPlayerKeepsTheirHandOver(bool isHeld)
     {
         await using var server = new OneCellServer(saves, ledger, owners: (1, 2), logOut: true);
         await ComesInAsync(server, BeforeTheBorder);
         server.Send(PlayerState.Of(1, BeforeTheBorder, false, false, 0));
+        if (isHeld)
+        {
+            server.WorldFallsSilent();
+        }
+
         for (var (x, turn) = (BeforeTheBorder.XCm, 2u); x <= BeyondTheBorder.XCm; (x, turn) = (x + 40, turn + 1))
         {
             server.TheOtherSpeaks();
             server.Send(PlayerState.Of(turn, BeforeTheBorder with { XCm = x }, false, false, 0));
             await Task.Delay(100);
-            if (server.Log.Contains("handed over 1 to 2"))
+            if (HasLeftTheReport())
             {
                 break;
             }
         }
 
-        await server.UntilAsync(() => server.Log.Contains("handed over 1 to 2"));
+        await server.UntilAsync(HasLeftTheReport);
+        if (!isHeld)
+        {
+            await server.UntilAsync(() => server.Log.Contains("handed over 1 to 2"));
+        }
+
         server.Leave();
+        await server.UntilAsync(() => server.Log.Contains("client left 1"));
+        Assert.Equal(!isHeld, server.Log.Contains("handed over 1 to 2"));
+        server.WorldAnswers();
+        await server.UntilAsync(() => server.Log.Contains("handed over 1 to 2"));
         await Task.Delay(2_500);
         Assert.False(IsGone(server));
         Assert.Empty(server.LeftTheWorld());
@@ -299,6 +315,8 @@ public class CellHostLeavesTests
         await server.UntilAsync(() => server.Log.Contains("took back 1: cell server 2 fell"));
         await server.UntilAsync(() => server.All<OwnedReport>(Subjects.WorldOwned).Last().Players.Length == 1);
         Assert.Single(server.All<Route>(Subjects.GatewayRoute));
+
+        bool HasLeftTheReport() => server.All<OwnedReport>(Subjects.WorldOwned).Last().Players.Length == 0;
     }
 
     // The neighbour had taken it up before it fell, and handed it on: the one that waited for it here lets it be.
@@ -318,6 +336,23 @@ public class CellHostLeavesTests
         await Task.Delay(300);
         Assert.Empty(server.ToPlayer());
         Assert.Empty(server.LeftTheWorld());
+    }
+
+    // And no window waits for it here any more: after five seconds the world would hear that a player who plays there has left.
+    [Fact]
+    public async Task AWindowThatWaitedForABodyThatIsElsewhereIsForgotten()
+    {
+        await using var server = new OneCellServer(saves, ledger, owners: (1, 2), logOut: true);
+        await server.UntilAsync(() => server.All<OwnedReport>(Subjects.WorldOwned).Any());
+        server.TakesOverFrom(2);
+        server.IsGiven(away: true);
+        server.Back(3);
+
+        server.IsElsewhere();
+
+        await Task.Delay(6_500);
+        Assert.Empty(server.LeftTheWorld());
+        Assert.Empty(server.ToPlayer());
     }
 
     [Theory]
@@ -370,6 +405,12 @@ public class CellHostLeavesTests
         Assert.Equal((1, OneCellServer.FarOut), (Assert.Single(server.LeftTheWorld()).PlayerId, server.LeftTheWorld()[0].Last!.Place));
         var after = server.Order().Skip(at).ToList();
         Assert.InRange(after.IndexOf(Subjects.WorldLeft), 0, after.IndexOf("gone") - 1);
+
+        // The one beside it is told something in every turn, and was told nothing between the two: they are of one turn.
+        var said = server.PublishedBefore("client left 1");
+        var order = server.Order();
+        Assert.InRange(server.Told<Positions>(2).Count, 3, int.MaxValue);
+        Assert.DoesNotContain(Subjects.ToPlayer, order.Skip(said).TakeWhile(o => o != "gone"));
         Assert.All(server.Saves, s => Assert.True(Cell.SavesAt(s.Turn), "a save out of its turn"));
         Assert.Empty(server.All<LoadPlayersRequest>(Subjects.SavingLoadPlayers));
         Assert.Equal(["client joined 1", "client joined 2", "client left 1"], server.Log.Where(l => l.StartsWith("client", StringComparison.Ordinal)));

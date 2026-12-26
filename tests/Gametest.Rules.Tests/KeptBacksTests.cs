@@ -58,4 +58,19 @@ public class KeptBacksTests
         backs.Keep(5, 3, 150);
         Assert.Equal([(5, 3)], backs.Kept);
     }
+
+    // The word was the answer to window 2, and the gateway passes it over when window 3 has been opened: that one is waited for, or
+    // nobody would ever answer it.
+    [Fact]
+    public void AWindowNewerThanTheOneThatWasAnsweredIsWaitedFor()
+    {
+        backs.Went(5, 100, window: 2);
+        backs.Keep(5, 2, 101);
+        Assert.Empty(backs.Kept);
+
+        backs.Keep(5, 3, 101);
+
+        Assert.Equal([(5, 3)], backs.Kept);
+        Assert.Equal([(5, 3)], backs.Late(151, Nobody));
+    }
 }

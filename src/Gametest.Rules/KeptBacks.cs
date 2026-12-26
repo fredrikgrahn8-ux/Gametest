@@ -9,18 +9,21 @@ namespace Gametest.Rules;
 public sealed class KeptBacks(uint atMostTurns)
 {
     private readonly SortedDictionary<int, (int Window, uint Since)> kept = [];
-    private readonly Dictionary<int, uint> went = [];
+    private readonly Dictionary<int, (uint At, int Window)> went = [];
 
     /// <summary>Gets the players and the numbers of their windows, in the order of the players.</summary>
     public IReadOnlyList<(int PlayerId, int Window)> Kept => [.. kept.Select(k => (k.Key, k.Value.Window))];
 
-    /// <summary>The player's window is back. Not kept when its body has just gone: the gateway has been told, and lets it in again.</summary>
+    /// <summary>
+    /// The player's window is back. Not kept when its body has just gone: the gateway has been told, and lets it in again. If that word
+    /// was the answer to one window alone, the gateway passes it over for a newer one, which is kept.
+    /// </summary>
     /// <param name="playerId">The player.</param>
     /// <param name="window">The window's number.</param>
     /// <param name="turn">The turn.</param>
     public void Keep(int playerId, int window, uint turn)
     {
-        if (!went.TryGetValue(playerId, out var at) || Passed(at, turn))
+        if (!went.TryGetValue(playerId, out var last) || Passed(last.At, turn) || (last.Window != 0 && window > last.Window))
         {
             kept[playerId] = (window, turn);
         }
@@ -42,15 +45,16 @@ public sealed class KeptBacks(uint atMostTurns)
     /// <summary>The gateway is told in this turn that the player's body is gone.</summary>
     /// <param name="playerId">The player.</param>
     /// <param name="turn">The turn.</param>
-    public void Went(int playerId, uint turn)
+    /// <param name="window">The number of the window that this is the answer to; 0 when a body went.</param>
+    public void Went(int playerId, uint turn, int window = 0)
     {
         kept.Remove(playerId);
-        foreach (var old in went.Where(w => Passed(w.Value, turn)).Select(w => w.Key).ToList())
+        foreach (var old in went.Where(w => Passed(w.Value.At, turn)).Select(w => w.Key).ToList())
         {
             went.Remove(old);
         }
 
-        went[playerId] = turn;
+        went[playerId] = (turn, window);
     }
 
     /// <summary>The windows that have waited too long for a body that nobody here knows of; they are no longer kept.</summary>
