@@ -41,7 +41,7 @@ public static class MoneyPage
         header{background:#1d120a;color:#ffe9cf;border-top:10px solid #4f9a5b}header.bad{border-top-color:#e5482d}
         header>div,main{max-width:1000px;margin:auto;padding:clamp(20px,4vw,40px) max(4vw,16px);display:grid;gap:12px}
         header p{color:#cfae8d}header p.count{color:#ffe9cf;font-size:21px}
-        .trial{background:#ffd25e;color:#1d120a;font-weight:600;padding:14px max(4vw,16px);text-align:center}
+        .trial{background:#ffd25e;color:#1d120a;font-weight:600;padding:14px max(4vw,16px);text-align:center;max-width:none}
         main{gap:36px;padding-bottom:70px}section{display:grid;gap:14px}
         .reasons{list-style:none;padding:16px 20px;background:var(--card);border-left:6px solid var(--bad);border-radius:6px;display:grid;gap:8px;font-weight:600}
         .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:20px;align-items:start}
