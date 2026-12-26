@@ -132,6 +132,23 @@ public class SkirtClothTests
         }
     }
 
+    [Theory]
+    [MemberData(nameof(Gaits))]
+    public void ItsHemIsHeavyAndSwingsLittle(float pace, float ahead, float back, float bend)
+    {
+        var (hems, knees) = (new List<Vector3>(), new List<Vector3>());
+        Go(pace, ahead, back, bend, Frame, (cloth, left, _) =>
+        {
+            hems.Add(cloth.At(LeftFront).Hem);
+            knees.Add(left.Knee);
+        });
+
+        // Heavy cloth goes little: not much more than a third as far to and fro as the knee under it.
+        Assert.InRange(Swings(hems), 0, 0.36 * Swings(knees));
+
+        static float Swings(List<Vector3> way) => way.Max(p => p.Z) - way.Min(p => p.Z);
+    }
+
     [Fact]
     public void ItGoesTheSameWayHoweverFastTheFramesAre()
     {

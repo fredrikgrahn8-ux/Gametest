@@ -35,8 +35,8 @@ public sealed class SkirtCloth
 
     // How stiffly it seeks where it hangs, and how soon its swing dies; and how much of the speed that a leg gives it, it keeps: it is heavy, and is not thrown.
     private const float Pull = 70;
-    private const float Damping = 9;
-    private const float Thrown = 0.35f;
+    private const float Damping = 13;
+    private const float Thrown = 0.10f;
     private const float Fastest = 4;
 
     // How much the lower half goes on in the upper one's way, and does not hang from it: waxed cloth breaks softly.
@@ -52,11 +52,11 @@ public sealed class SkirtCloth
     // It does not fall in toward the legs farther than this, in radians, the upper and the lower half; nor does it go farther to the side than so much of its length, but for a leg.
     private const float InUpper = 0.10f;
     private const float InLower = 0.16f;
-    private const float Aside = 0.22f;
+    private const float Aside = 0.32f;
 
-    // No half goes higher over where it hangs from than so much of its length. Where its own thigh goes out toward it, it has the thigh to lie on, and is not turned inside out;
+    // No half goes higher over where it hangs from than so much of its length. Where its own thigh goes out toward it, it lies along the thigh, or so much higher, and does not stand up from it like a tent;
     // where the thigh goes another way, what is before it does not draw it up either. The one is so when the thigh goes that far out its way, and the other when it goes none of it.
-    private const float OnThigh = 0.15f;
+    private const float OnThigh = 0.12f;
     private const float OffThigh = -0.45f;
     private const float Toward = 0.4f;
 
@@ -71,10 +71,9 @@ public sealed class SkirtCloth
     // And what is on the other leg's side goes aside for it: the skirt opens behind and in front, and lets it through.
     private const float Opens = 1.2f;
 
-    // Its folds go in from where the strips are, which is felt first when it lies on a leg and does not hang any more: so far, and from so far away from rest to so far.
+    // Its folds go in from where the strips are, which is felt when it is moved from where it hangs at rest: so far, and wholly when it is so far away from rest.
     private const float Folds = 0.018f;
-    private const float FoldsFrom = 0.02f;
-    private const float FoldsTo = 0.10f;
+    private const float FoldsTo = 0.07f;
 
     // Where along its upper half a strip is felt beside its ends.
     private const float High = 0.6f;
@@ -222,7 +221,7 @@ public sealed class SkirtCloth
         for (var i = 0; i < count; i++)
         {
             var (thigh, from) = (i < count / 2 ? goes : otherGoes, uppers[i].Out);
-            highest[i] = float.Lerp(OffThigh, OnThigh, Smooth(Vector3.Dot(thigh, from) / Toward));
+            highest[i] = float.Lerp(OffThigh, Math.Clamp(Vector3.Dot(thigh, up) + OnThigh, OffThigh, OnThigh), Smooth(Vector3.Dot(thigh, from) / Toward));
             var flat = Way(thigh - (up * Vector3.Dot(thigh, up)), ahead);
             parted[i] = (from - (flat * Vector3.Dot(from, flat))) * (Parts * Smooth(Math.Abs(Vector3.Dot(thigh, left)) / Splayed));
         }
@@ -471,7 +470,7 @@ public sealed class SkirtCloth
         public void Swing(ref Vector3 end, Vector3 rests, float step)
         {
             was = end;
-            Folds = SkirtCloth.Folds * Smooth((Vector3.Distance(end, rests) - FoldsFrom) / (FoldsTo - FoldsFrom));
+            Folds = SkirtCloth.Folds * Smooth(Vector3.Distance(end, rests) / FoldsTo);
             Rate += (((Goal - end) * Pull) - (Rate * Damping)) * step;
             end += Rate * step;
         }
