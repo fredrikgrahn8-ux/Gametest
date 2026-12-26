@@ -26,6 +26,9 @@ public static partial class GuiWords
     /// <summary>The silo's job is done.</summary>
     public const string SiloOpen = "The silo is open";
 
+    /// <summary>What to do for more of what is left in it.</summary>
+    public const string PutDownFirstWhy = "Put something down first: [B].";
+
     /// <summary>The step starts from its beginning, since someone else has work in it.</summary>
     public const string StartsOver = "starts over";
 
@@ -175,6 +178,19 @@ public static partial class GuiWords
 
     /// <summary>"900 ore inside".</summary>
     public static string OreInside(int ore) => Text($"{ore} ore inside");
+
+    /// <summary>"Take 25 ore".</summary>
+    public static string TakeOre(int ore) => Text($"Take {ore} ore");
+
+    /// <summary>Why no more ore goes into the backpack, or null when some does.</summary>
+    public static string? NoMoreOre(BackpackFit why) => TooMuchOre(why) is { } no ? no + " for more" : null;
+
+    private static string? TooMuchOre(BackpackFit why) => why switch
+    {
+        BackpackFit.TooHeavy => "too heavy",
+        BackpackFit.NoSlot => "no slot",
+        _ => null,
+    };
 
     /// <summary>"no cutting torch".</summary>
     public static string No(ThingKind tool) => "no " + CrateLook.Name(tool);

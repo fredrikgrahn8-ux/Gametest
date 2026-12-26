@@ -52,13 +52,13 @@ public static class DistressText
     private static string What(Emptied told) => (EmptiedWhat)told.What switch
     {
         EmptiedWhat.Took when told.OreLeft + told.ThingsLeft > 0 => Said($"You took {What(told.Ore, told.Things)}; {What(told.OreLeft, told.ThingsLeft)} left{(IsForTheLimit(told) ? $": {(IsForRoom(told) ? NoRoomAnd : "")}{OnlyTwo}" : "")}"),
-        EmptiedWhat.Took => Said($"You took {What(told.Ore, told.Things)}; the backpack is empty"),
+        EmptiedWhat.Took => Said($"You took {What(told.Ore, told.Things)}; nothing is left"),
         EmptiedWhat.EnoughAlong => Said($"O{OnlyTwo[1..]}: {What(told.OreLeft, told.ThingsLeft)} {(told.ThingsLeft == 1 ? "stays" : "stay")} here"),
         EmptiedWhat.NoRoom when IsForTheLimit(told) => Said($"Y{NoRoomAnd[1..]}{OnlyTwo}: {What(told.OreLeft, told.ThingsLeft)} left"),
         EmptiedWhat.NoRoom => Said($"You have no room for it: {What(told.OreLeft, told.ThingsLeft)} left"),
-        EmptiedWhat.OneAtATime => "One at a time: wait",
+        EmptiedWhat.OneAtATime => "Wait a moment, then press again",
         EmptiedWhat.SomebodyWasFirst => "Somebody else was at it first",
-        _ => "There is no backpack within reach",
+        _ => "There is nothing within reach",
     };
 
     private static bool IsForRoom(Emptied told) => ((EmptiedStays)told.Stays).HasFlag(EmptiedStays.Room);

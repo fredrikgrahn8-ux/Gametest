@@ -65,6 +65,15 @@ public partial class ClientWiringTests
         Assert.Contains("WakesFrom = says.WakesFrom(downed, (long)now),", gui, StringComparison.Ordinal);
     }
 
+    // The key at the open silo asks by the silo's own number, and the hands reach as for a backpack.
+    [Fact]
+    public void WhatIsLeftInTheSiloIsAskedForAsABackpackIs()
+    {
+        var gui = ClientProject.RepoFile("client", "MatchGui.cs").ReplaceLineEndings("\n");
+        Assert.Contains("            case GuiDo.FetchOre:\n                AskFor(Silo.ThingId);\n                stoops.Asked((long)Time.GetTicksMsec());\n", gui, StringComparison.Ordinal);
+        Assert.Contains("connection?.SendReliable(ThingPick.Take(id));", gui, StringComparison.Ordinal);
+    }
+
     // The frame of one who aims goes by the camera and the players as they stand when the picture is drawn: asked for before them it trails a picture behind.
     [Fact]
     public void TheAimsFrameFollowsWhenTheCameraAndThePlayersHaveTheirPlaces()

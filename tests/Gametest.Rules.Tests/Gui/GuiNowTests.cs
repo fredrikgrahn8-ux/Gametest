@@ -330,6 +330,137 @@ public class GuiNowTests
         Assert.All([packed, missing, coming, another, leaving, late], i => Assert.Equal((GuiKind.Countdown, i == late ? "Alarm in 4 s" : "Alarm in 8 s"), (i.Kind, i.Title)));
     }
 
+    // The lift is done, 475 are held beside both tools, and 25 are left in the open silo.
+    private static readonly GuiState AtTheRest = new()
+    {
+        Silo = new SiloHere(4, WorkWay.Fast, 25) { Holds = 475, Party = new(0b1111, 0, true) },
+        Ore = 475,
+        Carried = [Tool, Torch],
+    };
+
+    private static readonly Goal Home = new(GoalIs.Deliver, GuiSide.Behind, 1_480);
+
+    // One tool put down made the room: it lies there, and fits again, and still the ore comes first. So it does before the way home.
+    [Fact]
+    public void WhatIsLeftInTheSiloIsTakenBeforeTheToolThatWasPutDownForIt()
+    {
+        var room = AtTheRest with { Carried = [Tool], Thing = GearThings.CuttingTorch };
+        foreach (var state in new[] { room, room with { Goal = Home }, room with { Thing = null, Comrade = new(2, ThingKind.Tool) } })
+        {
+            var card = Shown(state)[0];
+            Assert.Equal((GuiKind.Card, "E", "Take 25 ore", GuiDo.FetchOre, true), (card.Kind, card.Key, card.Title, card.Does, card.Now));
+            Assert.Equal(["25 ore inside"], card.Facts);
+            Assert.Null(card.Why);
+            Assert.Equal(GuiDo.FetchOre, GuiNow.EDoes(Shown(state)));
+        }
+    }
+
+    [Fact]
+    public void WhereNotAllFitsTheCardSaysHowMuchDoesAndWhatBecomesOfTheRest()
+    {
+        var card = Shown(AtTheRest with { Ore = 465 })[0];
+        Assert.Equal(("Take 10 ore", "What does not fit stays here.", GuiDo.FetchOre), (card.Title, card.Why, card.Does));
+        Assert.Equal(["25 ore inside"], card.Facts);
+    }
+
+    [Fact]
+    public void WithNoRoomForMoreTheOpenSiloSaysWhyAndWhatHelps()
+    {
+        var heavy = Shown(AtTheRest)[0];
+        Assert.Equal((string.Empty, "The silo is open", "Put something down first: [B].", GuiDo.None), (heavy.Key, heavy.Title, heavy.Why, heavy.Does));
+        Assert.Equal(["25 ore inside", "too heavy for more"], heavy.Facts);
+        Assert.Equal(["25 ore inside", "too heavy for more"], OnceKnown(AtTheRest)[0].Facts);
+
+        var full = AtTheRest with { Ore = 450, Carried = [.. Enumerable.Repeat(new Carried(Small, GearPlace.None), 7)] };
+        Assert.Equal(["25 ore inside", "no slot for more"], Shown(full)[0].Facts);
+        Assert.Equal(("Put something down first: [B].", GuiDo.None), (Shown(full)[0].Why, Shown(full)[0].Does));
+
+        // Ore cannot be put down.
+        var ore = Shown(AtTheRest with { Ore = 750, Carried = [Tool with { Place = GearPlace.Tool }] })[0];
+        Assert.Equal(["25 ore inside", "too heavy for more"], ore.Facts);
+        Assert.Null(ore.Why);
+    }
+
+    // The way home hides that some is left; it stands under Alt.
+    [Fact]
+    public void WithNoRoomForMoreTheWayHomeComesFirstAndAltSaysWhatIsLeft()
+    {
+        foreach (var silo in new[] { AtTheRest.Silo!, new SiloHere(0, WorkWay.Fast, 25) { Job = JobKind.Repair, Lock = new(0, 100), Party = new(0, 0, true), Holds = 475 } })
+        {
+            var state = AtTheRest with { Silo = silo, Goal = Home };
+            var (some, none) = (state, state with { Silo = silo with { Ore = 0 } });
+            Assert.StartsWith("Deliver your ore", Shown(some)[0].Title, StringComparison.Ordinal);
+            Assert.Equal(Says(Shown(none)), Says(Shown(some)));
+            Assert.Equal(Says(OnceKnown(none)), Says(OnceKnown(some)));
+            Assert.Equal(["behind you, 1480 m", "25 ore inside"], Shown(some, more: true)[0].Facts);
+            Assert.Equal(["behind you, 1480 m"], Shown(none, more: true)[0].Facts);
+        }
+    }
+
+    // What is left can be had now, and the lock can wait; with no room for it there is only the lock.
+    [Fact]
+    public void WhatIsLeftComesBeforeTheLockThatCanBeMended()
+    {
+        var mend = AtTheRest with { Silo = new SiloHere(0, WorkWay.Fast, 25) { Job = JobKind.Repair, Lock = new(0, 100), Party = new(0, 0, true), Holds = 475 } };
+        var room = mend with { Carried = [Tool] };
+        Assert.Equal(("Take 25 ore", GuiDo.FetchOre), (Shown(room)[0].Title, Shown(room)[0].Does));
+
+        // And nothing beside it lists the lock's steps as if they were next.
+        Assert.DoesNotContain(Shown(room), i => i.Kind == GuiKind.Steps);
+        Assert.Equal(Says(Shown(mend with { Silo = mend.Silo! with { Ore = 0 } })), Says(Shown(mend)));
+        Assert.Equal(GuiDo.Work, Shown(mend)[0].Does);
+
+        // The server carries a hold on from the lift into the repair: it ends here, so that it does not mend unasked. A run that
+        // goes by itself holds no key, and is let be.
+        var carried = room with { E = EHeld.Works, Silo = room.Silo! with { Working = true } };
+        Assert.Equal(("Take 25 ore", GuiDo.FetchOre), (Shown(carried)[0].Title, Shown(carried)[0].Does));
+        Assert.StartsWith("Open the cover", Shown(carried with { E = EHeld.No })[0].Title, StringComparison.Ordinal);
+        Assert.StartsWith("Open the cover", Shown(carried with { Silo = carried.Silo! with { ByItself = true } })[0].Title, StringComparison.Ordinal);
+    }
+
+    // Nothing left, a server that does not say what one holds, or a silo that is still shut: every line is as it was.
+    [Fact]
+    public void WithNothingLeftEverythingIsAsItWas()
+    {
+        var room = AtTheRest with { Carried = [Tool], Thing = GearThings.CuttingTorch };
+        Assert.Equal("Pick up the cutting torch", Shown(room with { Silo = room.Silo! with { Ore = 0 } })[0].Title);
+        Assert.Equal("Pick up the cutting torch", Shown(room with { Silo = room.Silo! with { Holds = null } })[0].Title);
+        Assert.Equal(["you hold 475 ore"], Shown(AtTheRest with { Silo = AtTheRest.Silo! with { Ore = 0 } })[0].Facts);
+        Assert.Equal(["25 ore inside"], Shown(AtTheRest with { Silo = AtTheRest.Silo! with { Holds = null } })[0].Facts);
+        Assert.NotEqual(GuiDo.FetchOre, Shown(room with { Silo = new SiloHere(3, WorkWay.Fast, 900) { Holds = 0 } })[0].Does);
+    }
+
+    // The silo is seen from farther away than it is reached.
+    [Fact]
+    public void FromTooFarAwayWhatIsLeftIsToldAndNotOffered()
+    {
+        var card = Shown(AtTheRest with { Carried = [Tool], Silo = AtTheRest.Silo! with { Pause = JobPause.OutOfReach } })[0];
+        Assert.Equal((string.Empty, "The silo is open", GuiDo.None, "You cannot reach it from here."), (card.Key, card.Title, card.Does, card.Why));
+        Assert.Equal(["25 ore inside", "step closer"], card.Facts);
+    }
+
+    [Fact]
+    public void TheWordAtTheLiftSaysWhatWasTakenWhatIsLeftAndWhy()
+    {
+        var word = AtTheRest with { Silo = null, Word = new(WordKind.OreTaken, 475) { Left = 25 } };
+        Assert.Equal(("You took 475 ore", "Put something down and take it, or come back."), (Shown(word)[0].Title, Shown(word)[0].Why));
+        Assert.Equal(["25 are left: too heavy"], Shown(word)[0].Facts);
+        Assert.Equal(["25 are left: too heavy"], OnceKnown(word)[0].Facts);
+        Assert.Equal(["25 are left: no slot"], Shown(word with { Ore = 450, Carried = [.. Enumerable.Repeat(new Carried(Small, GearPlace.None), 7)] })[0].Facts);
+        Assert.Null(Shown(word with { Ore = 750, Carried = [] })[0].Why);
+
+        var room = Shown(word with { Ore = 500, Carried = [Tool], Word = new(WordKind.OreTaken, 500) { Left = 25 } })[0];
+        Assert.Equal(("You took 500 ore", null), (room.Title, room.Why));
+        Assert.Equal(["25 are left"], room.Facts);
+        Assert.Equal(["1 is left"], Shown(word with { Ore = 0, Word = new(WordKind.OreTaken, 500) { Left = 1 } })[0].Facts);
+
+        var all = Shown(word with { Word = new(WordKind.OreTaken, 500) })[0];
+        Assert.Equal(("You hold 500 ore", "Those who lift share the ore."), (all.Title, all.Why));
+        Assert.Empty(all.Facts);
+    }
+
+    private static IEnumerable<string> Says(IReadOnlyList<GuiItem> items) => items.Select(i => string.Join('|', (string?[])[i.Key, i.Title, .. i.Facts, i.Aside, i.Why, i.Does.ToString()]));
+
     // Two facts under a title, and no more: four were too many to read.
     [Fact]
     public void NoItemHasMoreThanTwoFacts()

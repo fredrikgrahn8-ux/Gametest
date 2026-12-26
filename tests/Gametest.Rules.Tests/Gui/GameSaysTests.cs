@@ -126,4 +126,41 @@ public class GameSaysTests
         game.Told(done, 40_000);
         Assert.NotNull(game.Now(40_000));
     }
+
+    // What one holds grows by a fetch too, and that has a word of its own (Emptied).
+    [Fact]
+    public void AFetchIsSaidOnce()
+    {
+        var game = new GameSays();
+        var lifts = new JobNow(3, 0, true, 0, Ore: 25, Step: 3, DoneSteps: 7) { Carried = 0 };
+        var done = new JobNow(4, 0, false, 0, Ore: 25, Step: 4, DoneSteps: 15) { Carried = 475 };
+        game.Told(lifts, 0);
+        game.Told(done, 100);
+        Assert.Equal(new Word(WordKind.OreTaken, 475) { Left = 25 }, game.Now(100));
+        game.Told(done with { Carried = 500, Ore = 0 }, 20_000);
+        Assert.Null(game.Now(20_000));
+    }
+
+    // The repair of a broken lock begins in the very turn of the lift. And what was carried before it is not counted as taken.
+    [Fact]
+    public void WhatTheLiftGaveIsSaidAlsoWhereTheLockIsLeftToMend()
+    {
+        var game = new GameSays();
+        var lifts = new JobNow(3, 0, true, 0, Ore: 1_000, Step: 3, DoneSteps: 7) { Carried = 100 };
+        var mend = new JobNow(0, 0, false, 0, Ore: 25, Step: 0, DoneSteps: 0) { Job = (byte)JobKind.Repair, Carried = 475 };
+        game.Told(lifts, 0);
+        game.Told(mend, 100);
+        Assert.Equal(new Word(WordKind.OreTaken, 375) { Left = 25 }, game.Now(100));
+
+        game.ForgetJob();
+        game.Told(lifts, 20_000);
+        game.Told(mend with { Ore = 0 }, 20_100);
+        Assert.Equal(new Word(WordKind.OreTaken, 475), game.Now(20_100));
+
+        // Who had room for none of it is told by the card.
+        game.ForgetJob();
+        game.Told(lifts, 40_000);
+        game.Told(mend with { Carried = 100 }, 40_100);
+        Assert.Null(game.Now(40_100));
+    }
 }

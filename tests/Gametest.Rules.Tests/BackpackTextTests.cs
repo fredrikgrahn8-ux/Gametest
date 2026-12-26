@@ -41,7 +41,7 @@ public class BackpackTextTests
     [InlineData(2, "too heavy")]
     [InlineData(3, "no room")]
     [InlineData(4, "not yours")]
-    [InlineData(5, "someone else has it")]
+    [InlineData(5, "not free now")]
     [InlineData(6, "no one to give to")]
     [InlineData(7, "it does not go there")]
     [InlineData(8, "that place is taken")]

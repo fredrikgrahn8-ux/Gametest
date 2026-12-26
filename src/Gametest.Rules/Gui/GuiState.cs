@@ -403,6 +403,9 @@ public sealed record Word(WordKind Kind, int Number = 0, JobStep? Step = null)
 
     /// <summary>Whether it is read by one who lies there: the word of a silent server is another then.</summary>
     public bool OverOneWhoLies { get; init; }
+
+    /// <summary>The ore that was left in the silo when the lift was done, for <see cref="WordKind.OreTaken"/>; 0 when none was.</summary>
+    public int Left { get; init; }
 }
 
 /// <summary>What is said of the comrade who is asked to come along (<see cref="ComradeTalk"/>).</summary>

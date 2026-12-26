@@ -208,11 +208,14 @@ public static partial class GuiWords
     public static string About(int metres) => metres <= Hearing.HeardSounds.NearestMetres ? "less than 400 m away" : Text($"about {metres} m away");
 
     /// <summary>What the game says for a moment, or null when it has no words for it.</summary>
-    public static (string Title, IReadOnlyList<string> Facts, string? Why)? Said(Word word) => word.Kind switch
+    /// <param name="word">The word.</param>
+    /// <param name="noMore">Why no more ore goes into the backpack, for what is left at the lift.</param>
+    public static (string Title, IReadOnlyList<string> Facts, string? Why)? Said(Word word, BackpackFit noMore = BackpackFit.Fits) => word.Kind switch
     {
         WordKind.Refused => Refusal((ThingRefusal)word.Number) is { } no ? (no, RefusalFacts((ThingRefusal)word.Number), null) : null,
         WordKind.BagAtWork => ("The backpack stays closed while you work", [], null),
         WordKind.NotByItself => WhyNotByItself(word) is { } reason ? ("It does not go by itself", [reason], word.Number == (int)SafelyReason.PressAgain ? "Press [K] again to take it over: it starts over." : "Press [K] to try again later.") : null,
+        WordKind.OreTaken when word.Left > 0 => TookAtTheLift(word, TooMuchOre(noMore)),
         WordKind.OreTaken => (Capital(YouHold(word.Number)), [], "Those who lift share the ore."),
         WordKind.Deal => Deal(word.Told, word.Place),
         WordKind.BuoyCalls => Calls(word.Calls),
@@ -234,6 +237,11 @@ public static partial class GuiWords
         _ when word.Number == NeverAnswered => ("No server answers", [], "The game has stopped trying. See that the server is on, then start the game again."),
         _ => ("The connection is lost", [], "The game does not try again. Press [F3] to read why, then start it again."),
     };
+
+    private static (string Title, IReadOnlyList<string> Facts, string? Why) TookAtTheLift(Word word, string? why) => (
+        Text($"You took {word.Number} ore"),
+        [Text($"{word.Left} {(word.Left == 1 ? "is" : "are")} left{(why is null ? string.Empty : ": " + why)}")],
+        why is null ? null : "Put something down and take it, or come back.");
 
     // The key never goes to the old look: that is only what is left when the highland cannot be drawn, and the log says why.
     private static string? Drawn(LandLook look) => look switch

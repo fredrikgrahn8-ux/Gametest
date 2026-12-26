@@ -59,6 +59,32 @@ public class GuiKeysTests
         }
     }
 
+    // The card says "let go, then" while the key is still down from the lift.
+    [Fact]
+    public void AHoldThroughTheLiftTakesNothing()
+    {
+        var state = new GuiState { Silo = new SiloHere(4, WorkWay.Fast, 25) { Holds = 475 }, Ore = 475, Carried = [new(GearThings.TestTool, GearPlace.None)] };
+        var key = new EKey();
+        Assert.Equal(GuiDo.None, Look(key, true, GuiDo.Work, nowMs: 1_000));
+        Assert.True(key.Works);
+
+        Assert.Equal(GuiDo.None, key.Look(down: true, AtTheRest(), state, 21_000));
+        Assert.False(key.Works);
+        Assert.Equal(EHeld.Waits, key.Held);
+        Assert.Equal("let go, then", AtTheRest()[0].KeySays);
+
+        _ = key.Look(down: false, AtTheRest(), state, 21_100);
+        Assert.Equal(GuiDo.FetchOre, key.Look(down: true, AtTheRest(), state, 21_200));
+
+        // And held on from there it neither takes again nor begins on the lock.
+        Assert.Equal(GuiDo.None, key.Look(down: true, AtTheRest(), state, 22_000));
+        Look(key, true, GuiDo.TakeOver, nowMs: 23_000);
+        Look(key, true, GuiDo.Work, nowMs: 24_000);
+        Assert.Equal((false, EHeld.Over), (key.Works, key.Held));
+
+        IReadOnlyList<GuiItem> AtTheRest() => GuiNow.Of(state with { E = key.Held }, Learned.Nothing, false);
+    }
+
     // C1: the hold ends at a step that the comrade has or has begun, and only a new press takes that one.
     [Theory]
     [InlineData(GuiDo.Wait)]

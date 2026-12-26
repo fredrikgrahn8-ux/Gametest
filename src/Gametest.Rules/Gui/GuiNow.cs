@@ -219,10 +219,12 @@ public static partial class GuiNow
         }
 
         var item = draft.Item with { Learns = Numbers().Replace(why, "#") };
-        return more || IsNew(item.Learns, learned)
-            ? (draft.Whole ?? item) with { Learns = item.Learns }
+        return more ? WithAltFact((draft.Whole ?? item) with { Learns = item.Learns }, draft.AltFact)
+            : IsNew(item.Learns, learned) ? (draft.Whole ?? item) with { Learns = item.Learns }
             : item with { Why = null, HasMore = true };
     }
+
+    private static GuiItem WithAltFact(GuiItem item, string? fact) => fact is null ? item : item with { Facts = [.. item.Facts, fact] };
 
     // The words at the dots are said twice at most: they stand long, and with nothing to do about it at once.
     private static bool IsNew(string kind, Learned learned) => learned.Times(kind) < (kind == GuiWords.DotsWhy ? DotsTimes : Learned.FirstTimes);
@@ -232,6 +234,7 @@ public static partial class GuiNow
     {
         Packed[] inBag = [.. Loose(state).Select(Packed.Of)];
         var workFirst = IsUnderWay(state.Silo) && !IsTheToolItLacks(state);
+        var rest = RestThatFits(state);
         var tooMuch = state.Thing is null ? null : GuiWords.TooMuch(inBag, Packed.Of(state.Thing), state.Ore);
         return state switch
         {
@@ -241,12 +244,18 @@ public static partial class GuiNow
             // The place in reach has the key before all else, as it always had.
             { Town: { } town } when OfTown(state, town) is { } card => card,
             { Coming: { Swaps: true } swap } => OfMove(swap),
-            // Not told apart from a press of one's own: a hold that the server carries on from the lift into the repair. No world has both an outpost and a lock that breaks today.
+
+            // Not told apart from a press of one's own: a hold that the server carries on from the lift into the repair. It ends at
+            // what there is room for of the ore that is left. No world has both an outpost and a lock that breaks today.
+            { Silo: { Working: true, ByItself: false } silo, E: not EHeld.No } when rest > 0 => OfRest(silo, rest),
             { Silo: { Working: true } silo } => OfSilo(state, silo),
             { Coming: { } move } => OfMove(move),
 
             // The tools that the work wants may lie in it.
             { Backpack: { Fits: true } lies } => OfBackpack(lies),
+
+            // Before the thing that was put down to make room for it.
+            { Silo: { } silo } when rest > 0 => OfRest(silo, rest),
             { Comrade: { } wants, Silo: { Finished: false } silo } when IsComrades(silo) => OfGiving(wants),
             { Silo: { } silo } when workFirst => OfSilo(state, silo),
             { Thing: { } thing } when tooMuch is null => OfThing(thing),
@@ -254,7 +263,7 @@ public static partial class GuiNow
             { Silo: { Finished: false } silo } => OfSilo(state, silo),
             { Backpack: { } lies } => OfBackpack(lies),
             { Comrade: { } comrade } => OfGiving(comrade),
-            { Silo: { } silo } => OfSiloDone(silo),
+            { Silo: { } silo } => OfSiloDone(state, silo),
             { Thing: { } thing } => Card(string.Empty, GuiWords.DoesNotFit(CellThings.KindOf(thing)), [tooMuch!], GuiWords.DoesNotFitWhy(inBag, Packed.Of(thing), state.Ore)),
             _ => OfEvening(state),
         };
@@ -456,6 +465,6 @@ public static partial class GuiNow
 
     // An item before it is known whether its reader is new. The whole one, in more words, is for one who is. What is said
     // always is never learned, and does not wait for a countdown to be over. The item is what is left once the words are
-    // known: where they tell the state or the way, it tells it too, as a fact.
-    private sealed record Draft(GuiItem Item, GuiItem? Whole = null, bool Always = false);
+    // known: where they tell the state or the way, it tells it too, as a fact. One fact more can be for Alt alone.
+    private sealed record Draft(GuiItem Item, GuiItem? Whole = null, bool Always = false, string? AltFact = null);
 }

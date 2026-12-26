@@ -6,9 +6,14 @@ namespace Gametest.Rules.Gui;
 public static partial class GuiNow
 {
     private static Draft[] OfWord(GuiState state) => state is { Word.Kind: WordKind.Down, Distress: { } lies } ? [OfLying(lies)]
-        : SaidOver(state) is { } word && GuiWords.Said(word) is { } said
+        : SaidOver(state) is { } word && SaidOf(state, word) is { } said
         ? [StillSays(new(new(GuiKind.Word, GuiPlace.Top, string.Empty, said.Title, said.Facts, said.Why, null)), [.. GuiWords.FactsOnceKnown(word, said.Facts)])]
         : [];
+
+    // What is left at the lift takes room, and where nothing in the bag can be put down nobody is asked to.
+    private static (string Title, IReadOnlyList<string> Facts, string? Why)? SaidOf(GuiState state, Word word) => word is not { Kind: WordKind.OreTaken, Left: > 0 }
+        ? GuiWords.Said(word)
+        : GuiWords.Said(word, NoMoreOre(state)) is { } said ? said with { Why = Loose(state).Length > 0 ? said.Why : null } : null;
 
     // One who lies there cannot leave, and what it carried stays where it fell: neither is said over it.
     private static Word? SaidOver(GuiState state) => state is { Word: { Kind: WordKind.Silent } silent } && (state.Distress is not null || state.Suit?.Body == BodyState.Downed)

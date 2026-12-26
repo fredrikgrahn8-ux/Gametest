@@ -88,7 +88,8 @@ public sealed class EKey
         takesOver &= does is not (GuiDo.Work or GuiDo.Wait);
         return does switch
         {
-            GuiDo.Wait => false,
+            // What is left in the open silo is taken by a press of its own, never by the hold that opened it.
+            GuiDo.Wait or GuiDo.FetchOre => false,
             GuiDo.TakeOver => takesOver,
             GuiDo.Work => pressed || Works || state is { Countdown: null or { Comrades: true }, Silo: null or { ByItself: false } },
             _ => Works,

@@ -124,7 +124,7 @@ public static class BackpackText
         ThingRefusal.TooHeavy => "too heavy",
         ThingRefusal.NoSlot => "no room",
         ThingRefusal.NotYours => "not yours",
-        ThingRefusal.NotFree => "someone else has it",
+        ThingRefusal.NotFree => "not free now",
         ThingRefusal.NoOneToGive => "no one to give to",
         ThingRefusal.DoesNotGoThere => "it does not go there",
         ThingRefusal.PlaceTaken => "that place is taken",

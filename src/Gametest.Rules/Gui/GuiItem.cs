@@ -67,6 +67,9 @@ public enum GuiDo
     /// <summary>Takes what fits out of a backpack that somebody left.</summary>
     Empty,
 
+    /// <summary>Takes what fits of the ore that the lift left in the open silo.</summary>
+    FetchOre,
+
     /// <summary>Calls for help, once it has been held (<see cref="DistressFacts.Key"/> counts it).</summary>
     Call,
 

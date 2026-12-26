@@ -213,6 +213,11 @@ public partial class Match
                 stoops.Asked((long)Time.GetTicksMsec());
                 GD.Print("match: empty the backpack");
                 break;
+            case GuiDo.FetchOre:
+                AskFor(Silo.ThingId);
+                stoops.Asked((long)Time.GetTicksMsec());
+                GD.Print("match: fetch the ore");
+                break;
             case GuiDo.PickUp:
                 // Nothing on the screen is for E: the outpost or the server says why, as it always has.
                 PickUpNearest();

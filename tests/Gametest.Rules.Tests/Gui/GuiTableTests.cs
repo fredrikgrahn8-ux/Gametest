@@ -238,21 +238,49 @@ public class GuiTableTests
         yield return ("the lift, you hold and wait", new() { Silo = lift with { Pause = JobPause.SecondHand } });
         yield return ("the lift, your comrade holds and waits", new() { Silo = lift with { Party = new(0b111, 0b1000, true) } });
         yield return ("the lift, both of you", new() { Silo = lift with { Working = true, NeedsTwo = false, SecondsDone = 5, Party = new(0b111, 0b1000, true) } });
-        yield return ("the lift is done, half the ore each", new() { Silo = At(4, WorkWay.Fast) with { Holds = 450 }, Word = new(WordKind.OreTaken, 450) });
+        yield return ("the lift is done, half the ore each", new() { Silo = At(4, WorkWay.Fast) with { Holds = 450, Ore = 0 }, Word = new(WordKind.OreTaken, 450) });
         foreach (var goal in new[] { GoalIs.Deliver, GoalIs.TakeOrder, GoalIs.Sell })
         {
-            yield return ($"the lift is done, the way home: {goal}", new() { Silo = At(4, WorkWay.Fast) with { Holds = 450 }, Ore = 450, Goal = new(goal, GuiSide.Behind, 1_480) });
+            yield return ($"the lift is done, the way home: {goal}", new() { Silo = At(4, WorkWay.Fast) with { Holds = 450, Ore = 0 }, Ore = 450, Goal = new(goal, GuiSide.Behind, 1_480) });
         }
 
         yield return ("the way home, the lock broken", new() { Silo = Mend(0, WorkWay.Safe), Ore = 450, Carried = [Tool], Goal = new(GoalIs.Deliver, GuiSide.Behind, 1_480) });
         yield return ("the way home, the lock broken, E still down", new() { Silo = Mend(0, WorkWay.Safe), Ore = 450, Goal = new(GoalIs.Deliver, GuiSide.Behind, 1_480), E = EHeld.Works });
         yield return ("the way home, your comrade mends the lock", new() { Silo = Mend(0, WorkWay.Safe) with { Party = new(0, 1, true) }, Ore = 450, Goal = new(GoalIs.Deliver, GuiSide.Behind, 1_480) });
-        yield return ("the lift is done, by others", new() { Silo = At(4, WorkWay.Fast) with { Holds = 0 } });
+        yield return ("the lift is done, by others", new() { Silo = At(4, WorkWay.Fast) with { Holds = 0, Ore = 0 } });
+        foreach (var (name, state) in TheRest())
+        {
+            yield return (name, state);
+        }
+
         yield return ("this window holds for you", new() { Silo = At(1, WorkWay.Safe) with { Working = true, SecondsDone = 20, HeldForYou = true, Party = new(0b001, 0, true) }, KeysElsewhere = true });
         yield return ("this window holds the lift for you", new() { Silo = lift with { Pause = JobPause.SecondHand, HeldForYou = true }, KeysElsewhere = true });
         yield return ("the other window has the keys", new() { Silo = casing, Carried = [TorchInHand], KeysElsewhere = true });
         yield return ("it goes by itself", new() { Silo = casing with { Working = true, SecondsDone = 20, ByItself = true } });
         yield return ("a lock worn to half has no alarm left", new() { Silo = At(1, WorkWay.Fast) with { Numbers = new(50, 12) } });
+    }
+
+    // What the lift left: 25 in the open silo, beside both tools and the 475 that fit.
+    private static IEnumerable<(string Name, GuiState State)> TheRest()
+    {
+        var full = new GuiState { Silo = At(4, WorkWay.Fast) with { Holds = 475, Ore = 25 }, Ore = 475, Carried = [Tool, Torch] };
+        var home = new Goal(GoalIs.Deliver, GuiSide.Behind, 1_480);
+        var room = full with { Carried = [Tool], Thing = GearThings.CuttingTorch };
+        var mend = Mend(0, WorkWay.Safe) with { Holds = 475, Ore = 25 };
+        yield return ("some ore is left: room for it, the tool put down lies there", room);
+        yield return ("some ore is left: room for it, E still down from the lift", room with { E = EHeld.Waits });
+        yield return ("some ore is left: room for a part of it", full with { Ore = 465 });
+        yield return ("some ore is left: too heavy", full);
+        yield return ("some ore is left: no slot", full with { Ore = 450, Carried = Sixteen[..7] });
+        yield return ("some ore is left: no room, and nothing to put down", full with { Ore = 750, Carried = [] });
+        yield return ("some ore is left: too far away for it", room with { Thing = null, Silo = full.Silo! with { Pause = JobPause.OutOfReach } });
+        yield return ("some ore is left: no room, the way home", full with { Goal = home });
+        yield return ("some ore is left: room for it, the lock broken", room with { Silo = mend, Goal = home });
+        yield return ("some ore is left: no room, the lock broken", full with { Silo = mend });
+        yield return ("some ore is left: no room, the way home, the lock broken", full with { Silo = mend, Goal = home });
+        yield return ("the word at the lift: too heavy for the rest", full with { Silo = null, Word = new(WordKind.OreTaken, 475) { Left = 25 } });
+        yield return ("the word at the lift: no slot for the rest", full with { Silo = null, Ore = 450, Carried = Sixteen[..7], Word = new(WordKind.OreTaken, 450) { Left = 50 } });
+        yield return ("the word at the lift: room for the rest", new() { Ore = 500, Word = new(WordKind.OreTaken, 500) { Left = 25 } });
     }
 
     private static IEnumerable<(string Name, GuiState State)> TheRepair()

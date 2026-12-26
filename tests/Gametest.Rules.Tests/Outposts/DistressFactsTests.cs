@@ -186,7 +186,9 @@ public class DistressFactsTests
         Assert.Equal("A backpack: 1 thing. E: take what you can carry", Line(After(Lies, new BackpackNear(7, 1, 0, [thing]))));
         Assert.Equal("Your backpack: 810 m to the south", Line(After(Lies, new BackpackNear(7, 1, 0, [thing]), new BackpackNear(0, 0, 0, []))));
         Assert.Equal("You took 250 ore; 250 ore and 1 thing left", Line(After(new Emptied((byte)EmptiedWhat.Took, 250, 0, 250, 1))));
-        Assert.Equal("You took 500 ore and 1 thing; the backpack is empty", Line(After(new Emptied((byte)EmptiedWhat.Took, 500, 1))));
+        Assert.Equal("You took 500 ore and 1 thing; nothing is left", Line(After(new Emptied((byte)EmptiedWhat.Took, 500, 1))));
+        Assert.Equal("Wait a moment, then press again", Line(After(new Emptied((byte)EmptiedWhat.OneAtATime))));
+        Assert.Equal("There is nothing within reach", Line(After(new Emptied((byte)EmptiedWhat.NotHere))));
         Assert.Equal("You have no room for it: 500 ore left", Line(After(new Emptied((byte)EmptiedWhat.NoRoom, 0, 0, 500, 0, (byte)EmptiedStays.Room))));
         Assert.Equal("Somebody else was at it first", Line(After(new Emptied((byte)EmptiedWhat.SomebodyWasFirst))));
         Assert.Equal("", Line(After(new Emptied((byte)EmptiedWhat.SomebodyWasFirst)), DistressFacts.NewsMs));
