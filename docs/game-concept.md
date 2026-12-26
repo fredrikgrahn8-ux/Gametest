@@ -24,7 +24,7 @@ holds two kinds of claims, and they change on different terms:
   12. The contract is the tool for everything two parties agree on (9, 10.6).
   13. NPCs and minor factions obey the same rules as players (8.5, 12).
   14. A place is what stands on it. No one appoints a village (10.3).
-- **The numbers that carry the interface are fixed:** eight abilities, four slots for chips, seventeen places for
+- **The numbers that carry the interface are fixed:** ten abilities, four slots for chips, seventeen places for
   gear, three weight classes, four kinds of damage, four powers, five planets.
 - **All other numbers are guideline values.** Times, distances, percentages, costs, thresholds and caps (ten plot
   rights, five households, thirty to ninety seconds of combat) say what order of magnitude is intended and why.
@@ -126,6 +126,10 @@ All roles in the game do, at bottom, the same thing: an expedition in six legs.
 
 ### 2.4 Who the game is for
 
+**The game can always be played meaningfully alone.** Every ordinary job can be done alone, slower. Only the
+largest things need several players: sieges, the heart of a minor faction and the largest vehicles at their full
+ability.
+
 | | What they do | What makes them stay |
 |---|---|---|
 | **Alone, an hour now and then** | Expeditions, a couple of harvesters, learning the routes | The seasons, the news sheet, a crawler of their own, a depot |
@@ -142,8 +146,8 @@ All roles in the game do, at bottom, the same thing: an expedition in six legs.
   (section 7.5) gives the first role. No choice at creation is one you can regret.
 - **Third person, free camera.** The camera sits behind the character with free rotation and zoom, on foot and
   in vehicles. It shows the suit and gear and gives an overview of cover and flank.
-- **Keyboard and mouse, and gamepad, on equal terms.** Eight abilities, target switching and work in steps fit
-  on a gamepad, and the interface is built for both from the start.
+- **Keyboard and mouse first, gamepad possible.** The game is built above all for the computer, with few keys.
+  Ten abilities, target switching and work in steps shall also fit on an ordinary gamepad.
 - **Talk is free, data transmits.** Conversation nearby, in the group and in the guild costs nothing. What
   transmits and shows is what the game shares with the group: shared lock, markers, sensor picture and position
   on the map. Radio silence is a choice, and the group then sees only what each member sees alone.
@@ -167,26 +171,29 @@ In transit, the player weighs three things against each other:
 | **Signature** | Who notices you | Speed, engine load, weather, terrain, cargo, time of day |
 | **Wear and energy** | What the journey costs in cells and parts | Terrain surface, weight, speed |
 
-Fast means a hot engine and a large signature. Quiet means slow. The shortcut saves time but wears. Fog, rain
-and snowfall lower everyone's signature, and a clear night on open plain does the opposite.
+Fast means a hot engine and a large signature. Quiet means slow, on foot as well: creep, walk, jog and run, each
+more noticeable than the one before. The shortcut saves time but wears. Fog, rain and snowfall lower everyone's
+signature, and a clear night on open plain does the opposite.
 
 This is no punishment and no gauge that drains. The game has no survival gauges, no passive weather wear and no
 artificial navigation penalties. The signature is a situation to read, and there is no route that is always
 right. It is also what fills the journeys: a quarter of an hour between two towns is a quarter of an hour of
 decisions.
 
-**The player sees an assessment, not five gauges.** The screen shows one combined situation and who notices you:
-"the herd hears you", "the buoy does not see you". The channels are one keypress away for those who want
-to fine-tune.
+**The screen is quiet.** It shows as little as possible: what you stand at, what you can do there and who notices
+you ("the herd hears you", "the buoy does not see you"), never five gauges. What you sense far away stays as a
+small sign until you see it. More is one keypress away, also each channel of the signature by itself (heat,
+sound, vibration, radio, light), and a newcomer should understand what to do and why.
 
 **Identity is the sixth channel.** Who you claim to be is something you transmit: transponder, waybill, passkey,
 declaration and response code. A check reads identity as a sensor reads heat. The question "may you be here" is
 thus the same question as "what do they see". False papers and borrowed codes are breaching done in advance, and
 they hold until someone reads more carefully than they were made for.
 
-**The signature leaves traces.** Everything that has had a high signature leaves traces that fade with time and
-weather: heat in the ground, wheel tracks, logs in a relay mast, a transponder that answered. Anyone can read
-fresh traces, and chips and tools read older ones. Tracking someone is reading signature backward in time.
+**The signature leaves traces.** What moves or works leaves traces that fade with time and weather, stronger or
+fainter by pace and ground: heat in the ground, footprints, wheel tracks, logs in a relay mast, a transponder
+that answered. Anyone can read fresh traces, and chips and tools read older ones. Tracking someone is reading
+signature backward in time.
 
 ### 3.2 Combat and field work, one principle
 
@@ -206,9 +213,9 @@ decides who gets there in time.
   - *Repair and care:* a wheel axle, a harvester, a wounded comrade.
   - *Survey:* probes in patterns, an answer to read, a vein to ring in.
 
-**The work uses the same eight places as combat** (section 3.7). The tool in hand gives two abilities in the
-same way as the weapon, and the chips give theirs. There is one interface to learn, not several.
-Every form of mission in section 9 is a combination of combat and field work plus a journey.
+**The work uses the same places as combat** (section 3.7). While you work the tool gives two abilities in the
+main weapon's place, and the chips give theirs. There is one interface to learn, not several. Every form of
+mission in section 9 is a combination of combat and field work plus a journey.
 
 ### 3.3 The security gradient
 
@@ -217,7 +224,7 @@ one they are in.
 
 | Zone | Where | What applies |
 |---|---|---|
-| **Town** | The megacity's starting district, the cores of the hub towns | No open violence. The crimes are theft, forgery and espionage. Safe for new players. |
+| **Town** | The megacity's starting district, the cores of the hub towns, the outposts (14.7) | No open violence. The crimes are theft, forgery and espionage. Safe for new players. |
 | **Corridor** | Maglev, main roads, shipping lanes, customs stations | Patrolled but not fully safe. The patrol comes, but not at once, and a high signature draws attacks here too. Public transport cannot be hijacked. If the robber is caught, the cargo is returned, otherwise the robbed party gets a small share from the customs treasury. |
 | **Charter land** | The protection zone around player towns | The town's own guards and rules. The two-phase protection against conquest applies. |
 | **Free land** | Everything else | No one comes. Here are the richest deposits, the shortest smuggling routes and the ruins. |
@@ -230,7 +237,7 @@ guards and rules, and there combat can break out against anyone who has got in.
 
 **You can lose what you carry and what you haul. You never lose, overnight, what you have built.**
 
-- Cargo, backpack, tools and data cores can be taken.
+- Cargo, backpack, tools and data cores can be taken. What you are wearing and your weapons stay, but wear (7.3).
 - A player's vehicles and harvesters can be knocked out, emptied and shut down, but never taken or scrapped by
   others. The owner can always order salvage home for a fee, and the salvage is a mission that other players can
   take. NPCs' vehicles can be taken.
@@ -272,8 +279,10 @@ rent.
 ### 3.7 Combat: sensor lock
 
 Combat is target-based. The player marks an enemy and uses abilities against them, without aiming by hand. That
-keeps combat calm in the hands, works with high latency and carries hundreds of players in the same place. What
-makes it demanding is that **the lock must be earned, and that the place decides more than the buttons.**
+works with high latency and carries hundreds of players in the same place. **No weapon fires by itself:** every
+shot is a chosen press, there is always something worth pressing, and one press does one thing that can be seen.
+Combat is quick, easy to grasp and hard to master. What makes it demanding is that **the lock must be earned, and
+that the place decides more than the buttons.**
 
 **The lock.** The weapons' trackers lock on signature: heat, sound, vibration, radio and light.
 
@@ -305,8 +314,12 @@ meets an unprotected target.
 - **Cover is taken without a keypress.** Whoever stands still next to something that protects is in cover. An
   arc around the character shows which directions the cover applies to, and on a marked target you can see
   whether it is covered from your direction.
-- **Open ground under fire costs.** Whoever moves in the open against someone with a full lock takes extra
-  damage. Whoever wants to get close uses cover, smoke or a flank.
+- **One fights on the move.** Moving and firing go together, and crossing the open is no worse than standing in
+  it. Only the heavy shots are made standing, and they are seen coming. Whoever wants to get close uses cover,
+  smoke or a flank.
+- **Cover holds, and protects by what it is.** It is not shot to pieces. A thin thing takes some of a shot and a
+  solid one most of it, and that is seen at a glance. Whoever sits still behind it is not safe for that: there
+  are abilities that drive people out.
 - **Each weapon owns its range.** Short weapons do no damage outside their range, and long weapons win by a
   margin at long range.
 - **Melee is cramped and quiet.** It belongs where combat starts at zero distance (tunnels, ruins, aboard
@@ -316,11 +329,11 @@ meets an unprotected target.
   ground.
 
 **Shooting shows.** Every shot raises your own signature, and whoever has just fired is easy to lock. **Every
-shot and every rush also heats the suit.** The heat is signature, and the hotter the suit, the worse the hit
-picture. No weapon stops working: the player chooses when it is worth firing on and when it is time to cool.
-Heavy weapons heat the most and heavy suits cool the slowest, so sustained fire has a price in combat. The first
-salvo is therefore worth the most, and it belongs to whoever chose the position and waited for a full lock:
-**shots at a target that has not locked back do extra damage.** Combat is largely decided before the first
+ability but those that cool also heats the suit.** The heat is signature, and the hotter the suit, the worse the
+hit picture. No weapon stops working: whoever presses everything at once runs hot, and whoever plans hardly
+notices. Heavy weapons heat the most and heavy suits cool the slowest, so sustained fire has a price in combat.
+The first salvo is therefore worth the most, and it belongs to whoever chose the position and waited for a full
+lock: **shots at a target that has not locked back do extra damage.** Combat is largely decided before the first
 shot.
 
 **The damage.** A fight on foot usually lasts 30 to 90 seconds. The suit takes the damage first, and it can be
@@ -331,19 +344,21 @@ twenty. Whoever stands wrong goes down fast. Whoever stands right has time to us
 **Vehicles** are a target with protection. The vehicle is locked like a person, the armor takes the damage
 first, and when it is spent the vehicle is knocked out but not destroyed (section 3.4).
 
-**Eight abilities.** The player has eight abilities at a time, and no more can be kept at hand:
+**Ten abilities.** The player has ten abilities at a time, and no more can be kept at hand:
 
 | Source | Count | Examples |
 |---|---|---|
-| The weapon or tool in hand | 2 | *Aimed Shot* (high damage at full lock, long cooldown), *Suppressing Fire* (lowers the target's lock quality) |
+| The main weapon, or the tool while you work | 2 | *Aimed Shot* (high damage at full lock, long cooldown), *Suppressing Fire* (lowers the target's lock quality) |
+| The sidearm, always near | 2 | *Quick Draw*, *Double Tap* |
 | The suit's two modules | 2 | *Smoke* (breaks all locks through the cloud), *Cooling Pulse* (empties the suit's heat and lowers your heat signature for a while) |
 | The four chips | 4, one per chip | *Sensor Pulse* (lock through smoke for five seconds, reveals you to everyone nearby), *Jamming* (breaks a lock on you), *Fire Direction* (shares your lock with the group), *Raise* (a downed person comes back) |
 
-Weapons, modules and chips are in sections 7.1 and 7.3. The depth comes from the combination. A chip that is not
-made for combat also gives an ability that can be used in one: the prospector's *Seismic Spectral Reading* hears
-footsteps through a wall, and the breacher's chip can lock a door behind the group. The choice of role before an
-expedition (section 7.1) is thereby also a choice of how the group fights, and no one is without a task when it
-hits the fan.
+Weapons, modules and chips are in sections 7.1 and 7.3. The depth comes from the combination. The chips attack
+too, and are not only aids. A chip that is made for work fights differently, not worse: the prospector's *Seismic
+Spectral Reading* hears footsteps through a wall, and the breacher's chip can lock a door behind the group.
+Whoever carries such chips may be weaker alone, but never helpless. The choice of role before an expedition
+(section 7.1) is thereby also a choice of how the group fights, and no one is without a task when it hits the
+fan.
 
 **No one takes control from a player.** Abilities that steer or stun have full effect against the game's own
 enemies. Against players they only hinder: *Draw Fire* makes you the easiest to lock and lowers the locks on
@@ -380,9 +395,9 @@ done, how long it takes and what it will be heard as.
 - **Fast has a fixed price, shown in advance.** It is heard and seen, wears the tool and damages what you are
   working on: lower value of the loot, a worse repaired vehicle, an alarm that goes off. No chance decides.
 - **Disturbances.** During a step something can happen: pressure rises, an alarm wakes, the patient bleeds, a
-  cable starts to slip. The player answers with one of their eight abilities or takes the consequence. The
-  disturbances belong to the thing itself and to the chosen way, not to a die. A better chip shows more of them
-  in advance.
+  cable starts to slip. The player answers with one of their abilities or takes the consequence. The disturbances
+  belong to the thing itself and to the chosen way, not to a die. The player sees beforehand which steps can be
+  disturbed and what answers. A better chip warns when it comes.
 - **Hold to work, release to look around.** The work goes on while the player holds the work button. Whoever
   releases can look up, listen or draw a weapon, and the step stays where it was.
 - **Every step is a checkpoint, and the progress lies in the thing.** Completed steps belong to the thing.
@@ -392,10 +407,11 @@ done, how long it takes and what it will be heard as.
   The work then goes on by itself until something disturbs it.
 - **The kind gives the steps, the thing gives the disturbances.** Each kind of thing has its steps. The
   individual thing's own numbers from the recipe (17.1), such as wear, material and age, decide which
-  disturbances come. The chip shows that a disturbance is coming, not which.
-- **The tools answer the disturbances.** The tool in hand gives two named abilities (3.2), and the player swaps
-  tools from the backpack in a few seconds. What is packed is a choice before the job. The table of the tools'
-  abilities is not written.
+  disturbances come. The chip warns that a disturbance is on its way, but does not say which.
+- **The tools answer the disturbances.** The tool hangs on the belt, comes out at the job and gives two named
+  abilities while the work lasts (3.2). Another is fetched from the backpack in a few seconds. Without the right
+  one the work can still be done, but there is no answer when something happens. Nothing forbids packing them
+  all: room and weight make it a choice. The table of the tools' abilities is not written.
 - **Big things are repaired in steps, small ones in fifteen seconds.** Vehicles, harvesters and structures are
   repaired as field work. Suit and hand tools are emergency-repaired according to 7.6.
 - **The survey's answer is drawn on the map.** When the probes stand, the chip draws the deposit on the map,
@@ -403,9 +419,9 @@ done, how long it takes and what it will be heard as.
 - **Knowledge shortens the job.** The right codes from a stolen data core, an accomplice inside the system or a
   blueprint of the wreck remove steps.
 - **Several hands.** A job has steps that different people can do at the same time, and some that require two:
-  lifting, or holding and cutting. A lone player can let the vehicle's crane or a drone take the other place,
-  slower than a human. Whoever is not working keeps watch or runs the sensor. More hands shorten the time under
-  exposure, but not to zero.
+  lifting, or holding and cutting. A lone player lets the vehicle's crane, a drone or a hired companion (9.3)
+  take the other place, slower than another player. Whoever is not working keeps watch or runs the sensor. More
+  hands shorten the time under exposure, but not to zero.
 
 **An example: a silo in an abandoned harvester, two people.**
 
@@ -568,8 +584,7 @@ home, for payment.
 ## 6. Vehicles, cargo and customs
 
 Since no goods can be teleported, vehicles are needed. They are built by practical logistics parameters (cargo
-volume, load capacity, fuel consumption, protection, speed and signature), not a complex offroad simulation, and
-without AI followers in tow.
+volume, load capacity, fuel consumption, protection, speed and signature), not a complex offroad simulation.
 
 ### 6.1 Modular vehicles
 
@@ -605,9 +620,9 @@ for the seats for wages and a share, and they remember how they were treated.
 
 **Crew notices.** In the cantinas' and terminals' local contract network, captains and convoy leaders can post
 direct ads ("Seeking: 1 gunner, 1 field mechanic. Departure in 5 min, 25% profit share"). Players in town join
-with a click and get a guide to the loading dock. The profit share is a binding agreement paid out
-automatically on delivery, and broken agreements show in the captain's reputation, so that strangers dare to
-travel together.
+with a click and get a guide to the loading dock. The profit share is a binding agreement paid out automatically
+on delivery, and any group that takes a job together can agree on one, on foot too. Broken agreements show in the
+captain's reputation, so that strangers dare to travel together.
 
 ### 6.3 The cargo
 
@@ -648,7 +663,8 @@ has gray zones of its own, and even someone who never smuggles has something to 
   arrival.
 - **Cargo and vehicles travel as containers**, with the ships of shuttle day (section 8.4) or with a chartered
   freighter. It takes longer and costs, and the cargo may run into customs and hijacking.
-- **No line goes to the outposts.** One travels there with the freighters that players and factions charter.
+- **No line goes to the two undeveloped planets.** One travels there with the freighters that players and
+  factions charter.
 
 ## 7. Progression without levels
 
@@ -671,7 +687,8 @@ a beginner can sit as a gunner in a veteran's crawler from the first day.
 - **Shares in others' work.** Capital can be lent out or put into others' harvesters, convoys, workshops and
   town building, for interest or a share.
 - **Master pieces.** A few items can be rebuilt and refined over a long time toward the ceiling of 50%
-  (section 7.3), with materials found only at the outposts and in the depths of the ruins.
+  (section 7.3), with materials found only at the outposts of the two undeveloped planets and in the depths of
+  the ruins.
 - **The map and the archive.** A map of your own of veins, routes, ruins and the habits of minor factions on
   five planets, which can be sold, lent out and passed on.
 - **A farm of your own.** A settlement on free land, bigger than a depot and smaller than a town, with room for
@@ -689,7 +706,7 @@ Breaching* lets you open locks. *Ballistic Fire Control*, *Metallurgical Synthes
 *Sensor Reading* (customs coverage as a map) work in the same way. Each chip has a basic function and a couple
 of advanced functions, for example seeing a deposit's depth and properties and not only that it exists.
 
-**Each chip also gives one of the player's eight abilities in combat** (section 3.7). The four slots thus decide
+**Each chip also gives one of the player's ten abilities in combat** (section 3.7). The four slots thus decide
 both what you can work with and how you fight.
 
 **The chips in three groups.** Each chip has a basic function that is always on and gives an ability in combat.
@@ -716,10 +733,11 @@ else.
 |---|---|---|---|
 | *Field Surgery* | Medic | Restores the wounded in the field | *Raise*: a downed comrade comes back in combat |
 | *Sensor Reading* | Scout | Customs' and others' sensor coverage as a map | *Sensor Pulse*: lock through smoke and fog for five seconds, gives you away |
-| *Drone Control* | Technician | Controls drones and turrets remotely | *Sentry Drone*: sets out a drone that locks and shoots by itself |
+| *Drone Control* | Technician | Controls drones and turrets remotely | *Sentry Drone*: a drone flies out, fires one burst and flies home |
 | *Field Mechanics* | Mechanic | Repairs vehicles and suits in the field | *Emergency Repair*: a knocked-out suit, drone or vehicle part works again |
 
-*Trade chips.* They are made for work, but none is without a task when it all goes loud.
+*Trade chips.* They are made for work. When it all goes loud they are not worse, only different, and at their
+best in a group.
 
 | Chip | Basic function | Ability |
 |---|---|---|
@@ -727,23 +745,24 @@ else.
 | *Encryption Breaching* | Opens locks | *Bolt*: locks a door or an airlock, or turns a hostile turret |
 | *Metallurgical Synthesis* | Makes and assesses materials | *Weak Point*: the group's shots at an armored target do more |
 | *Biochemical Synthesis* | Grows and mixes cultures | *Stimulant*: a comrade's cooldowns go faster for a while |
-| *Loadmaster* | Loads, secures and salvages faster | *Carry Out*: you drag a downed person or a crate at full speed |
+| *Loadmaster* | Loads, secures and salvages faster, and drags a downed person at full speed | *Spare Plate*: a loose plate on your suit or a comrade's takes the next hit |
 
-The list is a foundation and is meant to grow. The rule for new chips is that the basic function gives something
-to see or to be able to do, never a percentage, and that every ability that hides has an ability that reveals:
-*Douse* meets *Mark*, smoke meets *Sensor Pulse*, *Draw Fire* meets *Jamming*.
+The list is a foundation and is meant to grow. What each chip does in a fight is written anew when ten abilities
+on the move have been played. The rule for new chips is that the basic function gives something to see or to be
+able to do, never a percentage, and that every ability that hides has an ability that reveals: *Douse* meets
+*Mark*, smoke meets *Sensor Pulse*, *Draw Fire* meets *Jamming*.
 
 **Eight play styles as examples:**
 
 | Play style | Suit | Weapon | Chip |
 |---|---|---|---|
 | Sniper | Light, cloak | Precision rifle, pistol | Fire Direction, Shadow Protocol, Hunter's Sense, Sensor Reading |
-| Assaulter | Medium | Submachine gun, shotgun | Storm Reflex, Adrenal Control, Demolitions, Field Mechanics |
+| Assaulter | Medium | Shotgun, pistol | Storm Reflex, Adrenal Control, Demolitions, Field Mechanics |
 | Bulwark | Heavy, sealed | Machine gun, power tool | Bulwark Doctrine, Adrenal Control, Tactical Link, Field Mechanics |
 | Shadow | Light | Dart gun, blade | Shadow Protocol, Encryption Breaching, Electronic Warfare, Sensor Reading |
 | Jammer | Medium | Pulse weapon, pistol | Electronic Warfare, Drone Control, Sensor Reading, Encryption Breaching |
-| Medic | Medium | Carbine | Field Surgery, Biochemical Synthesis, Storm Reflex, Loadmaster |
-| Armor hunter | Medium | Missile weapon, carbine | Ballistic Fire Control, Demolitions, Metallurgical Synthesis, Tactical Link |
+| Medic | Medium | Carbine, pistol | Field Surgery, Biochemical Synthesis, Storm Reflex, Loadmaster |
+| Armor hunter | Medium | Missile weapon, pistol | Ballistic Fire Control, Demolitions, Metallurgical Synthesis, Tactical Link |
 | Prospector in the field | Medium, sealed | Carbine, cutting torch | Seismic Spectral Reading, Metallurgical Synthesis, Loadmaster, Field Mechanics |
 
 **Where the chip comes from is the choice:**
@@ -761,13 +780,14 @@ cells, and wetware chips if the locker is connected to a fixed neural terminal.
 ### 7.3 Gear and crafting
 
 Your capacity as a prospector, mechanic, surgeon or bounty hunter is governed by the physical tools, harvesters,
-suits and weapons you own and maintain. Every made item carries the maker's mark and the material's origin
-("steel from the Coal Keepers' northern vein, forged by X"), so that a skilled craftsman becomes a known name.
+suits and weapons you own, maintain, buy and sell. Every made item carries the maker's mark and the material's
+origin ("steel from the Coal Keepers' northern vein, forged by X"), so that a skilled craftsman becomes a known
+name.
 
 **The classes are balanced against each other.** No weapon type, weight class or suit part is simply better than
 another. It is better at something and worse at something else. More protection weighs more, and weight can be
-heard. A powerful sensor transmits, and whoever transmits is seen. Choosing gear is choosing how you intend to
-be seen and what you intend to withstand.
+heard. A powerful sensor transmits, and whoever transmits is seen. Choosing gear is choosing how you intend to be
+seen and what you intend to withstand, and room and weight set the limits, not extra rules.
 
 **Within a class, the maker decides.** Material moves the item along its trade-offs (lighter but more brittle,
 tougher but hotter), and a skilled maker with the best materials and an original blueprint can build an item
@@ -777,8 +797,8 @@ else, costs to maintain afterward and cannot be bought in a shop.
 
 #### Seventeen slots
 
-A character has seventeen slots for gear: eight armor parts, four layers and carriers, two modules and three
-places in the hands.
+A character has seventeen slots for gear: eight armor parts, four layers and carriers, two modules, two weapons
+and a tool.
 
 | Slot | Part | What it decides beyond protection |
 |---|---|---|
@@ -786,18 +806,18 @@ places in the hands.
 | | Shoulder guards | Support for heavy weapons and how much you can carry |
 | | Chest plate | Most of the protection, and room for the suit's power cell |
 | | Arm guards | Wrist computer: breaching, map, remote control of harvesters and drones |
-| | Gloves | Handling: reloading, weapon swapping, climbing, speed in breaching and salvage |
+| | Gloves | Handling: reloading, changing tools, climbing, speed in breaching and salvage |
 | | Leg guards | Mobility and how fast you take and leave cover |
 | | Boots | Sound and vibration, and grip on ice, sand, mud and lava |
 | | Belt | Quick access: field kit, grenades and cells you can reach in the middle of a fight |
 | **Layers and carriers** | Undersuit | Climate and heat signature: how much body heat leaks out |
 | | Cloak | Camouflage against light and heat, and protection against weather. The planet's weather decides which. |
 | | Harness | Ammunition and how many consumables you carry |
-| | Backpack | Cargo volume, or a power pack for energy weapons and a heavy suit |
-| **Modules** | Suit module 1 and 2 | Each gives one of your eight abilities (section 3.7): *Smoke*, *Cooling Pulse*, *Decoy*, *Grapple*, *Shield Plate* |
-| **The hands** | Main weapon | Two abilities while it is in the hand |
-| | Sidearm | Two abilities while it is in the hand. Swapping takes a couple of seconds. |
-| | Tool | Drill, cutting torch, breaching kit, surgeon's kit, scanner. Two abilities while it is in the hand. |
+| | Backpack | Cargo: each thing takes one place and has its weight. Or a power pack for energy weapons and a heavy suit. |
+| **Modules** | Suit module 1 and 2 | Each gives one of your ten abilities (section 3.7): *Smoke*, *Cooling Pulse*, *Decoy*, *Grapple*, *Shield Plate* |
+| **Weapons and tool** | Main weapon | Two abilities |
+| | Sidearm | A small weapon: a pistol, a blade, or a power tool carried as a weapon. Two abilities that are always near, without changing weapon. |
+| | Tool | Drill, cutting torch, breaching kit, surgeon's kit, scanner. Hangs on the belt. Two abilities while you work with it. |
 
 **Four kinds of damage** meet four kinds of protection: *kinetic* (bullets, shrapnel, blows), *thermal* (beam
 weapons, fire, lava), *electric* (pulse weapons, which hit hardest against machines, vehicles and electronics)
@@ -818,19 +838,20 @@ the Ash World and in the depths of the ruins. This is the reason to collect a wh
 exists in the world.
 
 **Appearance tells.** What you wear can be seen, and whoever meets you can read your class, your weapon and
-roughly what you can withstand before the first shot. Appearance follows the maker's faction and the planet's
-building language (section
-14.6), and color, marks and surface finish are the player's own. Meridian's suits are
-smooth and full of sensors. The Iron Union's are welded and heavy. The Outland League's are light and
-camouflaged. The Strait Guild's look like ordinary clothes.
+roughly what you can withstand before the first shot. Light and medium suits look like a soldier's field gear and
+as a rule show the face; the heavy one closes its wearer in. Appearance follows the maker and the planet's
+building language (section 14.6), and color, marks and surface finish are the player's own. The four powers lend
+the makers a leaning, not a fixed set of parts: Meridian's is smooth and full of sensors, the Iron Union's welded
+and heavy, the Outland League's light and camouflaged, the Strait Guild's like ordinary clothes. There are more
+makers than four, and they mix.
 
-**Loss and wear.** What you are wearing stays on you when you die, but wears. The contents of the backpack and
-the harness are left lying, under the loss rule.
+**Loss and wear.** What you are wearing and your weapons stay on you when you die, but wear. The tools and the
+contents of the backpack and the harness are left lying, under the loss rule.
 
 #### Weapons
 
 Every weapon type has a range where it is best, a way of relating to the lock and a signature when fired. The
-weapon in the hand gives two abilities.
+main weapon gives two abilities, and the sidearm two of its own.
 
 | Family | Weapon type | Best at | Distinctive trait | Example abilities |
 |---|---|---|---|---|
@@ -860,7 +881,8 @@ weapon in the hand gives two abilities.
 #### Who does what
 
 Players make everything, from materials whose properties decide the result (section 8.6). How an item comes into
-being is in section 7.7. Each faction has its own strength, and its blueprints are worth getting hold of:
+being is in section 7.7. Each faction has its own strength, and its blueprints are worth getting hold of. The
+list says who is best, not who may make it:
 
 | Faction | Best at |
 |---|---|
@@ -891,15 +913,19 @@ be sold, copied, stolen and grow old.
 All new characters start in the Fjord World's megacity, in the town zone of the security gradient.
 
 - **Apprentice contract.** The player chooses an apprentice contract with one of the factions and gets a whole
-  borrowed set for a role: suit, weapon, tool and four chips. No one needs to understand seventeen slots the
-  first evening. The role can be changed by changing contract.
+  plain set for a role: suit, weapon, tool and four chips. It is the player's own and cannot be sold. No one
+  needs to understand seventeen slots the first evening. The role can be changed by changing contract. A new
+  contract gives only the new role's plain tool and chips; the old plain ones are handed in, and suit and weapons
+  are kept.
 - **A master and three expeditions.** The contract has a named master, an NPC in the faction, who gives the
   first three expeditions in rising difficulty: one in a corridor, one in charter land and one on free land in a
-  party. Each expedition teaches a few concepts. The apprenticeship ends when the loan is paid.
-- **Borrowed is borrowed.** The gear is fitted with tracking beacons, comes from the faction's actual depot stock
-  and is paid off with work, in the same way as a knocked-out NPC hauler's leased vehicle (section 8).
-- **Your own choices come bit by bit.** Each borrowed part can be swapped for one of your own when the player can
-  afford it and knows what they want. Whoever swaps out the last part is no longer an apprentice.
+  party. The third needs no other player: a drone or a hired hand fills the party for one who is alone, and a
+  friend works as well. Each expedition teaches a few concepts. The apprenticeship ends with the third.
+- **The first set is your own.** It is plain, and comes from the faction's actual depot stock. There is no debt
+  to work off. Whoever has lost the tool and has none fetches a new plain one free in town, and it cannot be
+  sold.
+- **Your own choices come bit by bit.** Better parts are bought, made or earned, one at a time, when the player
+  can afford them and knows what they want.
 - **Crew place.** Anyone who would rather can crew a place in a veteran's large vehicle from the first day.
 
 ### 7.6 Damage and death
@@ -909,7 +935,8 @@ All new characters start in the Fjord World's megacity, in the town zone of the 
   capacity. A field medic or mechanic with the right wetware restores 95% capacity at once in the field, which
   makes support roles decisive on expeditions.
 - **Downed.** Downed players have 3 minutes to be rescued by a field medic or to activate a distress signal. The
-  signal creates a local rescue mission with payment, or a pickup by rescue drone for a fee.
+  signal creates a local rescue mission with payment, or a pickup by rescue drone for a fee. Whoever is fetched
+  wakes in safety, and what they carried lies where they fell, for anyone.
 - **Death.** The character is reconstructed at its registered clinic, or in any safe allied town during an
   ongoing siege to counter spawn camping. The 4 implanted chips stay but take 10% structural wear. Backpack,
   tools and data cores are left at the place of death.
@@ -1138,7 +1165,7 @@ reactors against minimum density for VTOL, high conductivity for electronics.
 
 Low-grade ore is mined on a large scale and sold as cheap bulk tonnage by weight to the Iron Union's foundries
 for town walls, road building, vehicle chassis, cartridge cases and cell casings. Bulk is the backbone of the
-freight jobs and means that even a beginner with a borrowed crawler is useful.
+freight jobs and means that even a beginner in somebody else's crawler is useful.
 
 ### 8.7 Wear and recycling
 
@@ -1673,7 +1700,7 @@ only what they can. The stance is mostly open or wary.
 
 **The Resin & Forestry Crew (temperate old-growth forest)**
 
-- *Means of power & economy:* Controls timber cabins, sawmills and biochemical distilleries that produce lumber,
+- *Means of power & economy:* Controls timber houses, sawmills and biochemical distilleries that produce lumber,
   medicinal fungus cultures and low-value fuel compounds. Funds its operation through raw materials sold and local
   contracts.
 - *Inner fracture & relations:* Plays the Outland League's free builders against the Iron Union's need for
@@ -2043,11 +2070,12 @@ one trade, two or three districts and a clear character, and none resembles the 
 ### 14.6 One building language per planet
 
 Each planet has its own building language. It is not a style laid on top, but a consequence of the climate, the
-material found on the spot and the company that founded the colony.
+material found on the spot and the company that founded the colony. **Nothing built may look as if it could stand on
+Earth today:** it shows which world it stands on, who brought it there and what it has had to withstand.
 
 | Planet | The megacity | Building language | Districts that exist only here |
 |---|---|---|---|
-| **Fjord World** | At a deep harbor and a river delta | Brutalist concrete, brushed steel, timber and composite. Heavy, closed against the weather, steep roofs. | The Timber Harbor, the terrace homes in the mountainside |
+| **Fjord World** | At a deep harbor and a river delta | Brutalist concrete, brushed steel, timber and composite. Heavy, closed against the weather, steep roofs, and nothing of the mountain cottage. | The Timber Harbor, the terrace homes in the mountainside |
 | **Canyon World** | Sunk into a canyon, in shade | Hewn stone, rammed earth, ceramics, mirrors and wind catchers. The city grows downward and inward, and the finest site is the deepest. | The Cistern Quarters, the mirror towers on the rim |
 | **Tide World** | On piles and pontoons over a tidal flat | Pile work, light composite, tensioned canvas, bridges and lifts. The city has one level at ebb and another at flood. | The floating shipyard city, the ebb market on the sea floor |
 | **Ice World** | None. An outpost. | Prefabricated modules, containers, ice blocks. | – |
@@ -2084,28 +2112,31 @@ The outposts are the cluster's frontier, and this is where a growing world has i
 can grow into a village, a town and a hub town through what players build and haul there. Who holds the charter on
 the first town on a new planet is the biggest question a guild can ask itself.
 
+Small outposts stand on free land on the developed planets as well, many founded by a company that is gone. Inside
+one a town's peace holds, and a step outside it is free land.
+
 ## 15. What the concept must prove
 
 Before the final goal is broken down into sub-goals, the load-bearing assumptions should be tested on paper. Each
 item has a question that can be answered yes or no.
 
-Items 1–17 have been tested once on paper. No paper test is a measurement: the models rest on assumed
-numbers, and the written tests are reasoning. The owner has taken a position on most of what the tests
-pointed to, and those decisions are entered in the text above. They have not been tested again, except the suit's
-double measure and the plain helmet's warning: with them the fight lasts 39 seconds at the median and the ambush
-gives a head start instead of a kill. The counterweights in combat are rules for everyone and tested: heat that
-gradually lowers the hit profile, and cutting damage where a small part gets past the suit. With them no set wins
-everywhere. A mixed group beats three of a kind when synergy is counted. The guild (section 10.6) and the town's
-services (section 10.1) have been tested once ([Guild and services](model/guild-and-services.md)), as have field
-work (section 3.8, [Field work](paper-tests/field-work.md)) and logout (section 3.4,
-[Logout](paper-tests/logout.md)). All four got the verdict Partly, and the owner's decisions after them are
-entered and not tested again. Structures (section 10.3) and crafting
-(section 7.7) have been tested once ([Structures and crafting](model/structures-and-crafting.md)). The plot rights
-suffice. Seven decisions after the test are entered and not tested again.
+Items 1–17 have been tested once on paper. No paper test is a measurement: the models rest on assumed numbers, and
+the written tests are reasoning. Signature, field work and one small expedition have since been played, and hold in
+the small. The owner has taken a position on most of what the tests pointed to, and those decisions are entered in
+the text above. They have not been tested again, except the suit's double measure and the plain helmet's warning:
+with them the fight lasts 39 seconds at the median and the ambush gives a head start instead of a kill. The
+counterweights in combat are rules for everyone and tested: heat that gradually lowers the hit profile, and cutting
+damage where a small part gets past the suit. With them no set wins everywhere. A mixed group beats three of a kind
+when synergy is counted. The guild (section 10.6) and the town's services (section 10.1) have been tested once
+([Guild and services](model/guild-and-services.md)), as have field work (section 3.8,
+[Field work](paper-tests/field-work.md)) and logout (section 3.4, [Logout](paper-tests/logout.md)). All four got the
+verdict Partly, and the owner's decisions after them are entered and not tested again. Structures (section 10.3) and
+crafting (section 7.7) have been tested once ([Structures and crafting](model/structures-and-crafting.md)). The plot
+rights suffice. Seven decisions after the test are entered and not tested again.
 
 | # | Assumption | Verdict | Paper test |
 |---|---|---|---|
-| 1 | The journey carries the game | Partly | [Journey, mechanics, beginners](paper-tests/journey-mechanics-beginners.md) |
+| 1 | The journey carries the game | Partly. Played in the small: the work holds, but the way home is not exciting without a real threat | [Journey, mechanics, beginners](paper-tests/journey-mechanics-beginners.md) |
 | 2 | The economy stands steady | Holds, after decisions | [Economy and scale](model/economy-and-scale.md) |
 | 3 | The game holds at every player count | Holds, after decisions | [Economy and scale](model/economy-and-scale.md) |
 | 4 | Builders and robbers can share a world | Partly | [Robbers, veterans, simulation, siege](paper-tests/robbers-veterans-simulation-siege.md) |
@@ -2119,8 +2150,8 @@ suffice. Seven decisions after the test are entered and not tested again.
 | 12 | Dangerous minor factions can be read | Holds, after decisions | [Economy and scale](model/economy-and-scale.md) |
 | 13 | The world grows with the population | Partly | [Economy and scale](model/economy-and-scale.md), the conversion |
 | 14 | Procedural cities hang together | Partly | [Towns](paper-tests/towns.md) |
-| 15 | The sensor lock carries the combat | Partly | [Combat on paper](model/combat-on-paper.md) |
-| 16 | The gear gives choices, not a ladder | Mostly yes, after decisions | [Combat on paper](model/combat-on-paper.md) |
+| 15 | The sensor lock carries the combat | Partly. To be tried again with ten abilities and fighting on the move | [Combat on paper](model/combat-on-paper.md) |
+| 16 | The gear gives choices, not a ladder | Mostly yes, after decisions. Rests on the same fights as no. 15, and is tried again with them | [Combat on paper](model/combat-on-paper.md) |
 | 17 | Money that is fuel holds the price level | Partly: holds in an ordinary year, falls 29–42 % in two weeks when the world burns more than it can charge. Three decisions entered in 8.2: charging rule, stock and full coverage. A double harvest lowers prices all the same, and that is intended. Saving: reactor steps count what is saved (4.5), and reactors can then stand idle when the saving stops | [Money supply](model/money-supply.md) |
 
 The questions and how they were tested:
@@ -2141,7 +2172,7 @@ The questions and how they were tested:
 | 12 | Dangerous minor factions can be read | Can a player learn what a faction can bear, and do the threats grow out of the economy without taking over the world? | Follow an outlaw crew, a Works and a nest through a year cycle: what they get hold of, how they grow, what stops them. |
 | 13 | The world grows with the population | Do the megacity and new hub towns manage to grow in step with the players, and what happens meanwhile? | Follow a world from 500 to 5,000 players: when the energy runs out, when the roads get full, which player town becomes a hub town. |
 | 14 | Procedural cities hang together | Does a player find their way in a city they have never seen, and do three megacities look like three different places? | Generate the three megacities on paper from the rules in 14.5 and 14.6: skeleton, phases, districts, landmarks. Walk a route through each. |
-| 15 | The sensor lock carries the combat | Is a target-based fight with eight abilities engaging for a quarter of an hour, and can every way of hiding be countered? | Write three fights step by step (two against three on foot, an ambush on a convoy, a siege) and list every decision. Set out all ways of breaking a lock against their countermeasures. |
+| 15 | The sensor lock carries the combat | Is a target-based fight with ten abilities engaging for a quarter of an hour, and can every way of hiding be countered? | Write three fights step by step (two against three on foot, an ambush on a convoy, a siege) and list every decision. Set out all ways of breaking a lock against their countermeasures. |
 | 16 | The gear gives choices, not a ladder | Is there one set that is always best, and does every weapon, weight class and combat chip have a situation where it is the right choice? | Set the eight play styles in 7.1 against each other at three distances and in three kinds of weather. Look for the set that wins everywhere and the item no one would choose. |
 | 17 | Money that is fuel holds the price level | Does the money run out when the world works hard, and do players save cells instead of using their gear? | Follow the quantity of cells and the price level through a year cycle at 50 and 5,000 players: what is charged, burned, saved and goes with the ship. |
 
@@ -2322,8 +2353,8 @@ the client's sensors. The signature rule (3.1) is thus literally what the networ
 
 - **In and out.** The filter in 16.4 decides when a thing starts and stops being sent. The client gets the whole
   thing once, and a message when it disappears.
-- **The client shows others 150 ms behind** and smooths the movement between two known states. It shows its own
-  character at once.
+- **The client shows others 150 ms behind,** those far away somewhat more, and smooths the movement between two known
+  states. It shows its own character at once.
 - **Upward the client sends its state** 10 to 20 times a second, unreliable, and its intentions reliably.
 - **Every message carries the server's turn number,** so that client and server mean the same moment.
 - **A state is about 14 bytes:** integers in centimeters from the cell's corner.
@@ -2504,7 +2535,8 @@ recipe = blueprint + material + the maker's choices + seed
 - **The server never builds what is seen.** It reads the frozen numbers.
 - **A series is one form.** All copies from the same template (7.7) share recipe and form in memory.
 
-**The picture style is true and spare:** real proportions, real materials, simple light.
+**The picture style is true, spare and used:** real proportions, real materials, simple light, and traces of the
+hands and weather a thing has been through.
 
 - No edge is sharp. The rounding is done in the surface, so that it costs no triangles.
 - The surfaces rest on measured materials, which the material shaders blend and color by the material's
@@ -2551,7 +2583,7 @@ built for hard operation is big. The look cannot lie about what the thing is.
 | **Cities** | District, block, plot, house, in that order (14.5), with the same house grammar as the players'. DeBroglie lays parts that fit together. | The rules for districts and streets |
 | **Animals** | Four to six rig templates (four-legged, two-legged, six-legged, snake-like, flying) with sub-variants that are scaled per species. The gait is worked out from the legs' length with IK. The species follows from the biome. | The rig templates, the sub-variants, the gait model |
 | **Machines, drones, furnishings** | As weapons: parts on attachment points, one grammar per kind | Profiles |
-| **Wear** | A layer on top of the surface that follows the item's condition: scratches, soot, repairs | One material shader |
+| **Wear** | A layer on top of the surface that follows the item's condition: scratches, soot, rust, mud, weather, repairs | One material shader |
 | **Surfaces** | Material shaders made in Material Maker, with ambientCG and Poly Haven as the base | The material shaders |
 
 This comes to a few hundred sub-generators and grammars. The work grows with the number of *kinds* of things, not
@@ -2571,9 +2603,9 @@ properties.
 - **The style template:** all the choices are saved and can be applied to the next item. A known smith is
   recognized in a pistol, a suit and a house.
 
-The faction's blueprint gives the basic style, the planet's building language gives the materials, and the maker
-puts their mark on top. **What carries legibility cannot be changed:** the silhouette shows weapon type and weight
-class, the size shows the properties.
+The blueprint gives the basic style, the planet's building language gives the materials, and the maker puts their
+mark on top. **What carries legibility cannot be changed:** the silhouette shows weapon type and weight class, the
+size shows the properties.
 
 ### 17.5 How it runs in Godot
 
@@ -2652,7 +2684,7 @@ server for Linux.
 | Resolution and rate | 1920×1080, worked out at a lower resolution and enlarged; 30 frames a second |
 | Light | Sun, sky and one shadow at close range |
 | Forms | Few segments, short view distance for details |
-| Godot's renderer | A single one, chosen by measurement 11 |
+| Godot's renderer | A single one, the full one (18.2, no. 11) |
 
 | Budget | Ceiling |
 |---|---|
@@ -2683,7 +2715,8 @@ server for Linux.
 
 ## 18. The technology: risks and measurements
 
-Nothing in sections 16 and 17 is measured.
+Most of the measurements in 18.2 have been made once, on a small piece of world. What they did not cover is still
+unproven.
 
 ### 18.1 Risks
 
@@ -2704,15 +2737,15 @@ Nothing in sections 16 and 17 is measured.
 8. **Items can change look.** The protection is the stills in 17.9, and it is only as good as the one who approves.
 9. **The target machine is weak.** If 30 frames a second is not reached, the ceilings in 17.10 are lowered, never
    the rules for who is visible.
-10. **The large ground is not tested in Terrain3D.** 150 by 150 km requires 2.3 m between the ground's points
-    instead of 1 m (17.6). Whether the ground then looks too coarse up close is not measured. If it does not hold,
-    100 by 100 km with 1.5 m is the next choice, and it carries about 3,000 concurrent players.
+10. **The large ground is tried in Terrain3D only as a small piece.** 150 by 150 km requires 2.3 m between the
+    ground's points instead of 1 m (17.6). Up close it looked good. If it does not hold when the ground is large, 100
+    by 100 km with 1.5 m is the next choice, and it carries about 3,000 concurrent players.
 11. **A building cannot be hidden.** A cheating program can show every base within a kilometer. What happens in it
     is hidden.
 12. **The free may not be enough.** The game's own movements and unusual body plans are probably not available
     free, and end up on the shopping list.
-13. **The order is a draft.** [The steps](steps.md) put field work and the first whole expedition before combat,
-    56 steps in. None of it has been built, and the order is the owner's to change.
+13. **The order is a draft.** [The steps](steps.md) put field work and the first whole expedition before combat. That
+    expedition has been played in the small, combat comes next, and the order is the owner's to change.
 
 ### 18.2 What to measure early
 
@@ -2736,4 +2769,5 @@ Nothing in sections 16 and 17 is measured.
 10. **Crowding:** 300 characters with generated gear in a square, on the target machine, against the ceilings in
     17.10.
 11. **The renderer:** the same scene in Godot's light (Mobile) and full (Forward+) renderers on the target machine.
-    The one that holds 30 frames a second with the best picture is chosen, and only it is built for.
+    The full one is chosen, and only it is built for. The choice is made again if it does not hold 30 frames a
+    second.
