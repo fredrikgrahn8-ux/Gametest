@@ -75,6 +75,9 @@ public sealed class SkirtCloth
     private const float Level = 0.6f;
     private const float Fades = 2f;
 
+    // Over one that is lifted straight ahead it does not slip out to the side of it either, but is pushed up more than aside: so much.
+    private const float Raised = 4f;
+
     // And what is on the other leg's side goes aside for it: the skirt opens behind and in front, and lets it through.
     private const float Opens = 1.2f;
 
@@ -239,7 +242,7 @@ public sealed class SkirtCloth
             var splays = Smooth(Math.Abs(Vector3.Dot(thigh, left)) / Splayed);
             var level = Smooth((1 + Vector3.Dot(thigh, up)) / Level);
             upon[i] = Smooth((Vector3.Dot(from, flat) - Over) / (Wholly - Over)) * level;
-            parted[i] = (from - (flat * Vector3.Dot(from, flat))) * (Parts * splays * (1 - upon[i]));
+            parted[i] = ((from - (flat * Vector3.Dot(from, flat))) * (Parts * splays * (1 - upon[i]))) + (up * (Raised * upon[i] * (1 - splays)));
             reach[i] = Vector3.Dot(thigh, left) * Smooth(Vector3.Dot(thigh, from) / Toward);
         }
     }
