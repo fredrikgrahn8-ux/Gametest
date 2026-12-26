@@ -21,9 +21,11 @@
 # Exit code: 0 when the evening is green: the sum holds, and the expedition came home paid (with --alone: found that the lift
 # takes two); 1 when it is not, when the bots did not write every ending, or when no page could be made; 2 when nothing was
 # played: bad arguments, another cluster, or servers that did not start; 3 when every ending was written, but more went out on
-# the bots' connections than their trades sent, whatever the page says.
+# the bots' connections than their trades sent. What goes wrong here is told to the page too, so that it is never green when the
+# run is red: more sent, a bot program that did not end by itself, and a ledger that did not stand still, which is red as well.
 # TAMPER=1 shows that the page finds a fault: 1000 Wh are taken from one stored balance in this script's own database, after
-# the bots and before the page, and the run is to end red. It is refused for any project not named gametest-economy-<number>.
+# the bots and before the page, and the run is to end red. The page says that it is a trial, and there is no missing.html. It is
+# refused for any project not named gametest-economy-<number>. TAMPER=0 is no trial, and anything else is refused.
 # The gateway is the published cluster's, unless ECONOMY_GATEWAY says otherwise. ECONOMY_LIMIT is the seconds a bot program that
 # hangs is given (1600), and ECONOMY_GRACE those between asking a program to stop and killing it (15).
 # tools/economy-bots.test.sh tests it.
@@ -70,6 +72,7 @@ refuse() { # why nothing is started
     echo "economy bots: $1" >&2
     exit 2
 }
+[[ "${TAMPER:-0}" == [01] ]] || refuse "TAMPER is 1 or 0, and not '$TAMPER'"
 # One run at a time, from here to the end. The lock goes along to what is started below, so it is held until that is gone too.
 lock="${XDG_RUNTIME_DIR:-/tmp}/gametest-economy-$(id -u).lock"
 [[ -n "${XDG_RUNTIME_DIR:-}" ]] || echo "economy bots: XDG_RUNTIME_DIR is empty, so the lock is $lock"
@@ -179,11 +182,15 @@ echo "economy bots: the servers are up after $((SECONDS - began)) s; $count at t
 # The bots end by themselves, and the bot program has a ceiling of its own (--seconds): the limit here is for one that hangs.
 limit="${ECONOMY_LIMIT:-1600}"
 status=0
+faults=() # what went wrong, for the page
 run_within "$limit" dotnet bot/Gametest.Bot.dll --address "${ECONOMY_GATEWAY:-127.0.0.1}" --trade silo --count "$count" \
     --day 1 --diary "$diary" || status=$?
 case "$status" in
     0) ;;
-    3) echo "economy bots: every ending was written, but the bot program found that more was sent than the trades sent; its words are above" ;;
+    3)
+        echo "economy bots: every ending was written, but the bot program found that more was sent than the trades sent; its words are above"
+        faults+=(--fault sent-past)
+        ;;
     124)
         echo "economy bots: the bot program had not ended after $limit s, and was stopped"
         status=1
@@ -193,10 +200,11 @@ case "$status" in
         status=1
         ;;
     *)
-        echo "economy bots: the bot program ended with $status before every ending was written; its words are above"
+        echo "economy bots: the bot program ended with $status, and not as it should; its words are above"
         status=1
         ;;
 esac
+[[ "$status" != 1 ]] || faults+=(--fault stopped)
 
 ask() { # one question to this run's own database
     timeout 10 docker compose exec -T postgres psql -U gametest -d gametest -h 127.0.0.1 -p 55432 -v ON_ERROR_STOP=1 -qAtc "$1"
@@ -222,6 +230,8 @@ ledger_stands_still() {
 }
 if ! ledger_stands_still; then
     echo "economy bots: the ledger did not stand still in 30 s, or could not be read"
+    faults+=(--fault not-still)
+    [[ "$status" != 0 ]] || status=1
 fi
 
 echo "economy bots: the diary ($diary)"
@@ -232,8 +242,10 @@ if [[ "${TAMPER:-}" == 1 ]]; then
     robbed="$(ask "UPDATE ledger_balances SET balance = balance - 1000 WHERE asset = 'cells' AND account = (SELECT account FROM ledger_balances WHERE asset = 'cells' AND balance >= 1000 AND account NOT LIKE 'source:%' AND account NOT LIKE 'sink:%' ORDER BY account NOT LIKE 'player:%', account COLLATE \"C\" LIMIT 1) RETURNING account")" || robbed=""
     if [[ -n "$robbed" ]]; then
         echo "economy bots: TAMPER=1: 1000 Wh were taken from the stored balance of $robbed"
+        faults+=(--tampered)
     else
         echo "economy bots: TAMPER=1: nothing could be taken from any stored balance, so the run shows nothing"
+        faults+=(--fault nothing-taken)
         status=1
     fi
 fi
@@ -242,12 +254,14 @@ fi
 judge=0
 judged=(--registry "Host=127.0.0.1;Port=55432;Username=gametest;Database=gametest;GSS Encryption Mode=Disable" --page "$out" --diary "$diary")
 [[ "$count" == 2 ]] || judged+=(--alone)
+judged+=("${faults[@]}")
 run_within 60 dotnet botcheck/Gametest.BotCheck.dll "${judged[@]}" || judge=$?
 if [[ "$judge" -le 1 && -s "$out/page.html" && -s "$out/page.txt" ]]; then
     echo "economy bots: the page ($out/page.html), and what it says:"
     cat "$out/page.txt"
 else
     echo "economy bots: no page could be made of the evening (the program ended with $judge)"
+    rm -f -- "$out/page.html" "$out/page.txt" "$out/verdict.txt" "$out/missing.html"
     judge=1
 fi
 [[ "$status" != 0 ]] || status="$judge"

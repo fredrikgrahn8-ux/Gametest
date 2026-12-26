@@ -6,7 +6,7 @@ namespace Gametest.Rules.BotCheck.Money;
 
 /// <summary>
 /// What makes the bots' evenings red. None of it has a figure that can be tuned: a sum holds or it does not, and an expedition
-/// came home or it did not. Who got how much, the prices, the minutes and the buoys are only shown.
+/// came home paid or it did not. Who got how much, the prices, the minutes and the buoys are only shown.
 /// </summary>
 public static class MoneyVerdict
 {
@@ -18,7 +18,7 @@ public static class MoneyVerdict
     /// <param name="thingsAstray">How many things are in two places or nowhere.</param>
     /// <param name="diary">The bots' diary.</param>
     /// <param name="alone">Whether one bot went alone: then it finds that the lift needs two, and that is no fault.</param>
-    /// <param name="unreadable">The numbers of the diary's lines that could not be read.</param>
+    /// <param name="notes">What else there is to say.</param>
     /// <param name="language">The language of the sentences.</param>
     /// <returns>The reasons, the sums first.</returns>
     public static IReadOnlyList<string> Reasons(
@@ -27,13 +27,20 @@ public static class MoneyVerdict
         int thingsAstray,
         IReadOnlyList<DiaryLine> diary,
         bool alone,
-        IReadOnlyList<int>? unreadable = null,
+        MoneyNotes? notes = null,
         string language = MoneyWords.English)
     {
         ArgumentNullException.ThrowIfNull(cells);
         ArgumentNullException.ThrowIfNull(ore);
         ArgumentNullException.ThrowIfNull(diary);
+        notes ??= new();
         List<string> reasons = [.. OfTheSum(cells, LedgerAssets.Cells, language), .. OfTheSum(ore, LedgerAssets.Ore, language)];
+        reasons.AddRange(BelowZero(cells, LedgerAssets.Cells, language).Concat(BelowZero(ore, LedgerAssets.Ore, language)));
+        if (cells.CameIn.Sum(l => l.Amount) == 0)
+        {
+            reasons.Add(Say(language, "Inga celler kom in: kassaboken är tom, eller så började världen aldrig.", "No cells came in: the ledger is empty, or the world never started."));
+        }
+
         if (thingsAstray > 0)
         {
             reasons.Add(thingsAstray == 1
@@ -41,11 +48,16 @@ public static class MoneyVerdict
                 : Text($"{thingsAstray} {Say(language, "saker finns på två ställen eller ingenstans.", "things are in two places or nowhere.")}"));
         }
 
-        reasons.AddRange((unreadable ?? []).Select(n => Say(
+        reasons.AddRange(OfTheThings(notes, language).Concat(notes.Faults.Select(f => WordsOf(f, language))));
+        reasons.AddRange(notes.Unreadable.Select(n => Say(
             language,
             Text($"Rad {n} i bottarnas dagbok går inte att läsa: här kan en expedition saknas."),
             Text($"Line {n} of the bots' diary cannot be read: an expedition may be missing here."))));
-        return [.. reasons, .. OfTheEvenings(MoneyEvening.Of(diary, cells), alone, language)];
+        reasons.AddRange(notes.Twice.Select(d => Say(
+            language,
+            Text($"Kväll {d} står mer än en gång i bottarnas dagbok: bara den första visas."),
+            Text($"Evening {d} is more than once in the bots' diary: only the first is shown."))));
+        return [.. reasons, .. OfTheOreTheBotsTellOf(ore, diary, language), .. OfTheEvenings(MoneyEvening.Of(diary, cells), alone, language)];
     }
 
     private static IEnumerable<string> OfTheSum(MoneyRound round, string asset, string language)
@@ -102,6 +114,71 @@ public static class MoneyVerdict
             : $"{amount} {Say(language, "för mycket", "too many")}";
     }
 
+    // The ledger books what it is asked to: a sum that holds does not say that they had what they gave.
+    private static IEnumerable<string> BelowZero(MoneyRound round, string asset, string language) => round.OutOfBounds.Select(l =>
+    {
+        var purse = MoneyWords.Purse(l.Account, asset, language);
+        var much = MoneyWords.Amount(Math.Abs(l.Amount), asset, language);
+        return !LedgerAccount.TryParse(l.Account, out var account) || account.IsHolder
+            ? $"{purse} {Say(language, "är under noll", "is below zero")}: {MoneyWords.Amount(l.Amount, asset, language)}."
+            : account.Kind == AccountKind.Source
+                ? $"{purse} {Say(language, "har fått tillbaka mer än den gav", "has got back more than it gave")}: {much}."
+                : $"{purse} {Say(language, "har gett tillbaka mer än det tog", "has given back more than it took")}: {much}.";
+    });
+
+    private static IEnumerable<string> OfTheThings(MoneyNotes notes, string language)
+    {
+        if (notes.PapersAstray is > 0 and var papers)
+        {
+            yield return Text($"{papers} {Say(language, papers == 1 ? "papper för ett uppdrag" : "papper för uppdrag", papers == 1 ? "paper of an order is" : "papers of orders are")} {Say(language, "finns på två ställen eller ingenstans.", "in two places or nowhere.")}");
+        }
+
+        if (notes.ThingBookingsOff is > 0 and var bookings)
+        {
+            yield return Text($"{bookings} {Say(language, bookings == 1 ? "bokning av saker går inte ihop." : "bokningar av saker går inte ihop.", bookings == 1 ? "booking of things does not balance." : "bookings of things do not balance.")}");
+        }
+
+        if (notes.ThingPlacesOff is > 0 and var places)
+        {
+            yield return Text($"{Say(language, "Saker ligger inte där bokningarna säger, på", "Things are not where the bookings say, in")} {places} {Say(language, "ställe", "place")}{(places == 1 ? string.Empty : Say(language, "n", "s"))}.");
+        }
+    }
+
+    private static string WordsOf(MoneyFault fault, string language) => fault switch
+    {
+        MoneyFault.SentPast => Say(language, "Mer skickades på bottarnas anslutningar än vad deras uppdrag skickade.", "More was sent on the bots' connections than their trades sent."),
+        MoneyFault.Stopped => Say(language, "Bottarnas program slutade inte som det ska: det stannade eller fick stoppas.", "The bots' program did not end as it should: it broke down or had to be stopped."),
+        MoneyFault.NotStill => Say(
+            language,
+            "Kassaboken stod inte stilla när den lästes, eller gick inte att fråga: något kan fattas här.",
+            "The ledger did not stand still when it was read, or could not be asked: something may be missing here."),
+        MoneyFault.NothingTaken => Say(language, "En cell skulle tas som prov, men ingen hade någon: provet visar ingenting.", "A cell was to be taken as a trial, but no one had one: the trial shows nothing."),
+        _ => fault.ToString(),
+    };
+
+    // What each player delivered and sold by the ledger, against what its own window was told. One that was lost or broken off
+    // may not have heard of its last; with less in the ledger than it was told of, something is gone.
+    private static IEnumerable<string> OfTheOreTheBotsTellOf(MoneyRound ore, IReadOnlyList<DiaryLine> diary, string language)
+    {
+        var wrote = diary.Where(l => l.Player > 0).ToLookup(l => LedgerAccount.Player(l.Player), StringComparer.Ordinal);
+        var players = wrote.Select(w => w.Key).Union(ore.Given.Where(_ => diary.Count > 0).Select(l => l.Account), StringComparer.Ordinal).Order(StringComparer.Ordinal);
+        foreach (var (player, way) in players.SelectMany(p => new[] { (p, MoneyWords.OnTheOrder), (p, MoneyWords.AtTheCounter) }))
+        {
+            var told = wrote[player].Sum(l => (long)(way == MoneyWords.OnTheOrder ? l.OreDelivered : l.OreSold));
+            var booked = ore.Given.Where(l => l.Account == player && l.Way == way).Sum(l => l.Amount);
+            var given = way == MoneyWords.OnTheOrder ? Say(language, "malm lämnad på uppdraget", "ore delivered on the order") : Say(language, "malm såld till köparen", "ore sold to the buyer");
+            var name = MoneyWords.Name(player, language);
+            if (booked > 0 && !wrote.Contains(player))
+            {
+                yield return Text($"{Say(language, "Kassaboken har", "The ledger has")} {booked} {given} {Say(language, "av", "by")} {name}, {Say(language, "som inte finns i dagboken.", "who is not in the diary.")}");
+            }
+            else if (booked < told || (booked > told && wrote[player].All(l => l.End is not (null or EndReason.Lost))))
+            {
+                yield return Text($"{char.ToUpperInvariant(name[0])}{name[1..]} {Say(language, "fick besked om", "was told of")} {told} {given}, {Say(language, "men kassaboken har", "but the ledger has")} {booked}.");
+            }
+        }
+    }
+
     private static IEnumerable<string> OfTheEvenings(IReadOnlyList<MoneyEvening> evenings, bool alone, string language)
     {
         if (evenings.Count == 0)
@@ -109,10 +186,10 @@ public static class MoneyVerdict
             yield return Say(language, "Ingen expedition påbörjades.", "No expedition was begun.");
         }
 
-        MoneyEvening[] failed = [.. evenings.Where(e => !e.CameHome && !(alone && e.Bots.All(b => b.End == EndReason.NoSecondHand)))];
+        MoneyEvening[] failed = [.. evenings.Where(e => !e.CameHomePaid && !(alone && e.Bots.All(b => b.End == EndReason.NoSecondHand)))];
         if (failed.Length > 0)
         {
-            yield return Text($"{evenings.Count(e => e.CameHome)} {Say(language, "av", "of")} {evenings.Count} {Say(language, "expeditioner kom hem.", "expeditions came home.")}");
+            yield return Text($"{evenings.Count(e => e.CameHomePaid)} {Say(language, "av", "of")} {evenings.Count} {Say(language, "expeditioner kom hem med betalt.", "expeditions came home paid.")}");
         }
 
         foreach (var evening in failed)

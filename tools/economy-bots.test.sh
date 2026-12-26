@@ -25,7 +25,8 @@ check() { # name, status of the condition (0 = ok)
 # "running" holds the services and projects that run already, "ports" what ss says, "deaf" makes the gateway never listen,
 # "restless" the ledger never still, "no-docker" ps fail, "slow" the last reading of the log take a while, "stuck" the first
 # taking down fail, "poor" that no one has a cell to take. The program that makes the page is noted in the same log, so that
-# the order can be seen; "missing" makes the page red, and "deaf-ledger" that there is none.
+# the order can be seen; "missing" makes the page red, "deaf-ledger" that there is none, and "breaks-off" that it ends in error
+# when it has written some of it.
 mkdir -p "$work/bin" "$work/cluster/bot" "$work/cluster/botcheck" "$work/cluster/presets"
 touch "$work/cluster/compose.yml" "$work/cluster/presets/expedition.json" "$work/cluster/bot/Gametest.Bot.dll" "$work/cluster/botcheck/Gametest.BotCheck.dll"
 cat >"$work/bin/docker" <<STUB
@@ -56,6 +57,7 @@ if [[ "\$1" == botcheck/* ]]; then
     done
     [[ ! -e "$work/deaf-ledger" ]] || { echo "the page: could not read the ledger"; exit 2; }
     for name in page.html page.txt verdict.txt missing.html; do echo "THE SUM HOLDS OR NOT" >"\$page/\$name"; done
+    [[ ! -e "$work/breaks-off" ]] || { echo "the page: could not write"; exit 2; }
     [[ ! -e "$work/missing" ]] || { echo "1.000 cell is missing, at player 1." >>"\$page/page.txt"; exit 1; }
     exit 0
 fi
@@ -140,19 +142,35 @@ touch "$work/deaf-ledger"
 run "$work/cluster"
 check "an evening no page could be made of is red, and not one that was never played" "$([[ $status == 1 && "$said" == *"no page could be made"* && "$(downs)" == 1 ]]; echo $?)"
 rm "$work/deaf-ledger"
+touch "$work/breaks-off"
+run "$work/cluster"
+check "and what was written of one that broke off is not left to be read as an evening's page" \
+    "$([[ $status == 1 && "$said" == *"no page could be made"* && ! -e "$work/cluster/economy/page.html" && ! -e "$work/cluster/economy/page.txt" && -s "$work/cluster/economy/diary.jsonl" ]]; echo $?)"
+rm "$work/breaks-off"
+faults() { # what the page's program was told went wrong
+    grep "^page " "$work/docker.log" | grep -oE -- "--fault [a-z-]+|--tampered" | paste -sd, -
+}
+run "$work/cluster"
+check "of an evening where nothing went wrong the page is told of nothing" "$([[ $status == 0 && -z "$(faults)" ]]; echo $?)"
 
 touch "$work/missing"
 TAMPER=1 run "$work/cluster"
 check "TAMPER takes a cell from its own database, after the bots and before the page" \
-    "$([[ $status == 1 && "$(order)" == "SELECT count,UPDATE ledger_balances,page ,compose down -v" && "$said" == *"taken from the stored balance of player:1"* ]] \
+    "$([[ $status == 1 && "$(order)" == "SELECT count,UPDATE ledger_balances,page ,compose down -v" && "$said" == *"taken from the stored balance of player:1"* && "$(faults)" == --tampered ]] \
         && grep -q "UPDATE ledger_balances.*| gametest-economy-[0-9]* " "$work/docker.log"; echo $?)"
 rm "$work/missing"
 touch "$work/poor"
 TAMPER=1 run "$work/cluster"
-check "and says so when there is none to take" "$([[ $status == 1 && "$said" == *"nothing could be taken"* ]]; echo $?)"
+check "and says so when there is none to take" "$([[ $status == 1 && "$said" == *"nothing could be taken"* && "$(faults)" == "--fault nothing-taken" ]]; echo $?)"
 rm "$work/poor"
 TAMPER=0 run "$work/cluster"
 check "and not unless it is asked to" "$([[ $status == 0 && "$(order)" != *UPDATE* ]]; echo $?)"
+TAMPER="" run "$work/cluster"
+check "nor when it is empty" "$([[ $status == 0 && "$(order)" != *UPDATE* ]]; echo $?)"
+for other in yes 2 01 " 1" true; do
+    TAMPER="$other" run "$work/cluster"
+    check "TAMPER='$other' is refused, and not passed over" "$([[ $status == 2 && "$said" == *"TAMPER is 1 or 0"* && ! -s "$work/docker.log" ]]; echo $?)"
+done
 own="$script"
 for other in gametest-evening my-gametest-economy-1 gametest-economy-1-evening gametest-economy-; do
     sed "s/gametest-economy-[$][$]/$other/" "$own" >"$work/other.sh"
@@ -167,13 +185,16 @@ script="$own"
 
 touch "$work/restless"
 run "$work/cluster"
-check "a ledger that never stands still is waited for 30 s and told of" "$([[ "$(cat "$work/sleeps" | wc -l)" == 30 && "$said" == *"did not stand still in 30 s"* && "$said" == *'"end":"Paid"'* ]]; echo $?)"
+check "a ledger that never stands still is waited for 30 s and told of, also on the page, and is red" "$([[ $status == 1 && "$(faults)" == "--fault not-still" && "$said" == *", and is red"* && "$(cat "$work/sleeps" | wc -l)" == 30 && "$said" == *"did not stand still in 30 s"* && "$said" == *'"end":"Paid"'* ]]; echo $?)"
 rm "$work/restless"
 
 touch "$work/dies"
 run "$work/cluster"
-check "a bot program that dies: the diary is still printed, the page still made, and it is red" "$(grep -q "^page " "$work/docker.log" && [[ $status == 1 && "$said" == *"ended with 134"* && "$said" == *'"end":null'* && "$(downs)" == 1 ]]; echo $?)"
-rm "$work/dies"
+check "a bot program that dies: the diary is still printed, the page still made, and it is red" "$(grep -q "^page " "$work/docker.log" && [[ $status == 1 && "$said" == *"ended with 134"* && "$said" == *'"end":null'* && "$(faults)" == "--fault stopped" && "$(downs)" == 1 ]]; echo $?)"
+touch "$work/restless"
+run "$work/cluster"
+check "two faults are both told of" "$([[ $status == 1 && "$(faults)" == "--fault stopped,--fault not-still" ]]; echo $?)"
+rm "$work/dies" "$work/restless"
 
 touch "$work/deaf"
 run "$work/cluster"
@@ -184,7 +205,7 @@ rm "$work/deaf"
 touch "$work/sends-past"
 run "$work/cluster"
 check "more sent than the trades sent has an exit code of its own, and no word of missing endings" \
-    "$(grep -q "^page " "$work/docker.log" && [[ $status == 3 && "$said" == *"more was sent than"* && "$said" != *"before every ending"* && "$(downs)" == 1 ]]; echo $?)"
+    "$(grep -q "^page " "$work/docker.log" && [[ $status == 3 && "$said" == *"more was sent than"* && "$said" != *"not as it should"* && "$(faults)" == "--fault sent-past" && "$(downs)" == 1 ]]; echo $?)"
 rm "$work/sends-past"
 
 begin() { # starts the script beside the test, and waits until its bot plays; it hears every signal, also under nohup
@@ -221,7 +242,7 @@ began=$SECONDS
 rm -f "$work/bot.pid"
 ECONOMY_LIMIT=2 run "$work/cluster"
 check "a bot program that hangs and hears no signal is ended at the limit" \
-    "$([[ $status == 1 && "$said" == *"was killed; its limit is 2 s"* && "$(downs)" == 1 ]] && (( SECONDS - began < 10 )) && is_gone; echo $?)"
+    "$([[ $status == 1 && "$said" == *"was killed; its limit is 2 s"* && "$(faults)" == "--fault stopped" && "$(downs)" == 1 ]] && (( SECONDS - began < 10 )) && is_gone; echo $?)"
 begin
 kill -TERM "$script_pid"
 wait "$script_pid"

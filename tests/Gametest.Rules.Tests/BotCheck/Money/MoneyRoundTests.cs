@@ -170,5 +170,37 @@ public class MoneyRoundTests
         Assert.True(round.Holds);
     }
 
+    // The ledger agrees with itself, and yet no one can pay with what it has not.
+    [Fact]
+    public void ABalanceBelowZeroIsFoundThoughTheSumHolds()
+    {
+        var rows = MoneyRows.Evening.Booked(new BookRequest("sell-2-1-10-99", "player:2", "actor:buyer", 50, "sold at the counter", LedgerAssets.Ore)
+        {
+            And = [new("actor:buyer", "player:2", 5_000, LedgerAssets.Cells)],
+        });
+
+        var (cells, ore) = (MoneyRound.Of(rows, LedgerAssets.Cells), MoneyRound.Of(rows, LedgerAssets.Ore));
+
+        Assert.True(cells.Holds && ore.Holds);
+        Assert.Equal([new("actor:buyer", string.Empty, -4_965)], cells.OutOfBounds);
+        Assert.Equal([new("player:2", string.Empty, -27)], ore.OutOfBounds);
+        Assert.Empty(Cells.OutOfBounds);
+    }
+
+    [Fact]
+    public void ASourceThatTookBackMoreThanItGaveAndASinkThatGaveMoreAreFoundToo()
+    {
+        var rows = MoneyRows.Evening
+            .Booked(new BookRequest("x-1", "player:1", "source:gifts", 5_000, "starting kit"))
+            .Booked(new BookRequest("x-2", "sink:mended", "player:1", 3_000, "starting kit"));
+
+        Assert.Equal([new("sink:mended", string.Empty, -3_000), new("source:gifts", string.Empty, 5_000)], MoneyRound.Of(rows, LedgerAssets.Cells).OutOfBounds);
+    }
+
+    [Fact]
+    public void WhoGaveTheOreIsReadFromTheLegs() => Assert.Equal(
+        [new("player:1", "delivered on the order", 500), new("player:2", "delivered on the order", 100), new("player:2", "sold at the counter", 377)],
+        MoneyRound.Of(MoneyRows.Evening, LedgerAssets.Ore).Given);
+
     private static long LeftAt(MoneyRound round, string account) => Assert.Single(round.Left, l => l.Account == account).Amount;
 }

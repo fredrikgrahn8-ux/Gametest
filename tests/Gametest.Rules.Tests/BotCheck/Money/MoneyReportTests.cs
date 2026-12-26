@@ -1,6 +1,7 @@
 using Gametest.Rules.BotCheck;
 using Gametest.Rules.BotCheck.Money;
 using Gametest.Rules.BotCheck.Trades;
+using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Tests.BotCheck.Money;
 
@@ -8,6 +9,7 @@ namespace Gametest.Rules.Tests.BotCheck.Money;
 public class MoneyReportTests
 {
     private static readonly string[] Written = [.. MoneyRows.Diary.Select(Diary.Line)];
+    private static readonly MoneyRun Run = new(false, false, []);
 
     [Fact]
     public void AGreenEveningsFiles()
@@ -57,7 +59,7 @@ public class MoneyReportTests
 
         Assert.False(report.IsGreen);
         Assert.Contains("Rad 3 i bottarnas dagbok går inte att läsa", report.Page, StringComparison.Ordinal);
-        Assert.Contains("1 av 1 kom hem", report.Page, StringComparison.Ordinal);
+        Assert.Contains("1 av 1 kom hem med betalt", report.Page, StringComparison.Ordinal);
         Assert.StartsWith("THE SUM HOLDS, BUT THE EVENING IS NOT RIGHT.\n", report.Verdict, StringComparison.Ordinal);
     }
 
@@ -90,6 +92,94 @@ public class MoneyReportTests
         Assert.Null(Of(MoneyRows.Of([]), Written).Missing);
     }
 
-    private static MoneyReport Of(LedgerRows rows, IEnumerable<string> diary) =>
-        MoneyReport.Of(rows, diary, alone: false, new BuildStamp("b7cc456b", 151), rows.BookedAt.Values.DefaultIfEmpty(MoneyRows.T).Max());
+    // Whatever the one who ran the evening saw go wrong, the page does not stay green.
+    [Fact]
+    public void AFaultAroundTheEveningIsOnThePage()
+    {
+        foreach (var fault in Enum.GetValues<MoneyFault>())
+        {
+            var report = Of(MoneyRows.Evening, Written, Run with { Faults = [fault] });
+
+            Assert.False(report.IsGreen);
+            Assert.Contains("<header class=\"bad\">", report.Page, StringComparison.Ordinal);
+            Assert.Contains("<ul class=\"reasons\"><li>", report.Page, StringComparison.Ordinal);
+            Assert.Equal(2, report.Verdict.Trim().Split('\n').Length);
+        }
+    }
+
+    [Fact]
+    public void AnEveningPlayedTwiceIsRedAndTheFirstIsShown()
+    {
+        string[] lost = [.. MoneyRows.Diary.Select(l => Diary.Line(l with { End = EndReason.Lost, Leg = Leg.Home }))];
+
+        var report = Of(MoneyRows.Evening, [.. lost, .. Written]);
+
+        Assert.False(report.IsGreen);
+        Assert.Contains("Kväll 1 står mer än en gång i bottarnas dagbok", report.Page, StringComparison.Ordinal);
+        Assert.Contains("0 av 1 kom hem med betalt", report.Page, StringComparison.Ordinal);
+    }
+
+    // A second cell would be missing on the page that is to show one.
+    [Fact]
+    public void ATamperedEveningSaysSoAndHasNoTrialPageBesideIt()
+    {
+        var report = Of(MoneyRows.Evening.Stored("player:1", -1_000), Written, Run with { IsTampered = true });
+
+        Assert.Contains("Det här är ett prov: 1,000 cell togs ur kassaboken", report.Page, StringComparison.Ordinal);
+        Assert.StartsWith("THE SUM DOES NOT HOLD.", report.Text, StringComparison.Ordinal);
+        Assert.Contains("A TRIAL:", report.Text, StringComparison.Ordinal);
+        Assert.Null(report.Missing);
+    }
+
+    [Fact]
+    public void OneAloneIsSaidToBeAlone()
+    {
+        var report = Of(MoneyRows.Evening, Written, Run with { IsAlone = true });
+
+        Assert.Contains("En bott skickades ensam", report.Page, StringComparison.Ordinal);
+        Assert.DoesNotContain("En bott skickades ensam", Of(MoneyRows.Evening, Written).Page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheTimeOnThePageIsTheOwnersWhereverItIsMade()
+    {
+        var report = MoneyReport.Of(MoneyRows.Evening, Written, Run, new BuildStamp("b7cc456b", 151), new(2026, 12, 26, 18, 42, 0, TimeSpan.Zero));
+
+        Assert.Contains("26 december 2026 klockan 19.42", report.Page, StringComparison.Ordinal);
+        Assert.Contains("26 December 2026, 19:42 Swedish time", report.Text, StringComparison.Ordinal);
+    }
+
+    // The ledger's things and papers: a balance that is not what was booked, a booking with one side, and a paper in two hands.
+    [Fact]
+    public void AThingWhoseBalanceIsNotWhatWasBookedIsRed()
+    {
+        var rows = MoneyRows.Evening;
+        rows = rows with { Balances = [.. rows.Balances.Select(b => b is { Asset: "crate-100011", Balance: 1 } ? b with { Balance = 2 } : b)] };
+
+        Assert.Equal("THE SUM HOLDS, BUT THE EVENING IS NOT RIGHT.\nThings are not where the bookings say, in 1 place.\n", Of(rows, Written).Verdict);
+    }
+
+    [Fact]
+    public void ABookingOfAThingWithOneSideIsRed()
+    {
+        var rows = MoneyRows.Evening;
+        var lost = rows.Entries.First(e => e is { Asset: "crate-100011", Amount: < 0 });
+
+        Assert.Contains("1 booking of things does not balance.", Of(rows with { Entries = [.. rows.Entries.Where(e => e != lost)] }, Written).Verdict, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnOrdersPaperInTwoHandsIsRed()
+    {
+        var rows = MoneyRows.Evening.Booked(new BookRequest("hang-order-again", "source:world-written", "player:2", 1, "hung up on the board", "order-1"));
+
+        Assert.Equal("THE SUM HOLDS, BUT THE EVENING IS NOT RIGHT.\n1 paper of an order is in two places or nowhere.\n", Of(rows, Written).Verdict);
+
+        rows = MoneyRows.Evening;
+        rows = rows with { Balances = [.. rows.Balances.Where(b => b.Asset != "order-1")] };
+        Assert.Contains("1 paper of an order is in two places or nowhere.", Of(rows, Written).Verdict, StringComparison.Ordinal);
+    }
+
+    private static MoneyReport Of(LedgerRows rows, IEnumerable<string> diary, MoneyRun? run = null) =>
+        MoneyReport.Of(rows, diary, run ?? Run, new BuildStamp("b7cc456b", 151), rows.BookedAt.Values.DefaultIfEmpty(MoneyRows.T).Max());
 }

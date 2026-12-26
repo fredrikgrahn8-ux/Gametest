@@ -22,6 +22,11 @@ public static class MoneyWords
     /// <summary>The reason of the bookings that pay for the order.</summary>
     internal const string OnTheOrder = "delivered on the order";
 
+    /// <summary>The reason of the bookings that sell to the buyer.</summary>
+    internal const string AtTheCounter = "sold at the counter";
+
+    private const char Minus = '\u2212';
+
     private static readonly Dictionary<string, (string Swedish, string English)> Ways = new(StringComparer.Ordinal)
     {
         ["set aside by the foundry"] = ("Gjuteriet lade undan till uppdraget", "The foundry set aside for the order"),
@@ -32,7 +37,7 @@ public static class MoneyWords
         ["handed in at the bank"] = ("Inlämnat på banken", "Handed in at the bank"),
         ["handed out at the bank"] = ("Uttaget på banken", "Handed out at the bank"),
         [OnTheOrder] = ("Lämnat på uppdraget", "Delivered on the order"),
-        ["sold at the counter"] = ("Sålt till köparen", "Sold to the buyer"),
+        [AtTheCounter] = ("Sålt till köparen", "Sold to the buyer"),
         ["world filled"] = ("Fyllt i silon när världen började", "Filled into the silo at the world's start"),
         ["lost working fast"] = ("Spillt när silon tömdes fort", "Lost working fast"),
         ["lifted aboard"] = ("Lyft ur silon", "Lifted out of the silo"),
@@ -94,6 +99,25 @@ public static class MoneyWords
         return $"{(isInside ? Say(language, "i", "in") : Say(language, "hos", "at"))} {Name(account, language)}";
     }
 
+    /// <summary>What an account has, as what a sentence of it begins with: "Köparens kassa", "The ore in the silo"; for a source or a sink the ledger's own name.</summary>
+    internal static string Purse(string account, string asset, string language)
+    {
+        if (!LedgerAccount.TryParse(account, out var parsed) || !parsed.IsHolder)
+        {
+            return account;
+        }
+
+        var name = Name(account, language);
+        var words = (asset, parsed.Kind) switch
+        {
+            (LedgerAssets.Ore, _) => $"{Say(language, "malmen", "the ore")} {At(account, language)}",
+            (_, AccountKind.Holder) => Say(language, $"{name}:s kassa", $"{name}'s purse"),
+            (_, AccountKind.Actor) => Say(language, $"{name}s kassa", $"{name}'s purse"),
+            _ => name,
+        };
+        return $"{char.ToUpperInvariant(words[0])}{words[1..]}";
+    }
+
     /// <summary>How a bot's evening ended, as what is said after its name.</summary>
     /// <param name="reason">The ending. <see cref="EndReason.Paid"/> says nothing of pay: that is read from the ledger.</param>
     /// <param name="language">The language.</param>
@@ -107,8 +131,8 @@ public static class MoneyWords
         EndReason.NoTool => Say(language, "fick inte fram verktyget som arbetet kräver", "did not get the tool that the work needs"),
         EndReason.OrderIsAnothers => Say(language, "kunde inte ta uppdraget, som redan var någon annans", "could not take the order, which was another's already"),
         EndReason.SiloIsEmpty => Say(language, "fick veta att silon var tom", "was told that the silo was empty"),
-        EndReason.NoSecondHand => Say(language, "stod vid lyftet, som kräver två, och ingen hjälpte till inom 2 minuter", "stood at the lift, which takes two, and no second hand came within 2 minutes"),
-        EndReason.WorkStopped => Say(language, "fick inte arbetet att gå vidare", "could not get the work to go on"),
+        EndReason.NoSecondHand => Say(language, "stod vid lyftet, som kräver två, fick ingen hjälp inom 2 minuter och gick hem utan malm", "stood at the lift, which takes two, got no second hand within 2 minutes and went home without ore"),
+        EndReason.WorkStopped => Say(language, "fick inte arbetet vid silon att gå vidare och gick hem utan malm", "could not get the work at the silo to go on and went home without ore"),
         EndReason.Down => Say(language, "föll och blev liggande", "went down and was left lying"),
         EndReason.NobodyBuys => Say(language, "kom hem, men ingen tog emot något av malmen", "came home, but nobody took any of its ore"),
         EndReason.OutOfTime => Say(language, "hann inte klart innan tiden var slut", "was not done before the time was out"),
@@ -144,17 +168,24 @@ public static class MoneyWords
     /// <summary>One of two texts.</summary>
     internal static string Say(string language, string swedish, string english) => language == Swedish ? swedish : english;
 
-    /// <summary>Wh as cells with three decimals, so that rows add up as they are shown: 19,965 in Swedish, where a point parts thousands, and 19.965 in English.</summary>
+    /// <summary>Wh as cells with three decimals, so that rows add up as they are shown: 19,965 in Swedish, where a point parts thousands, and 19.965 in English. Below 0 it has its sign.</summary>
     internal static string Cells(long wh, string language)
     {
         var cells = ((decimal)wh / CellThings.WhPerCell).ToString("0.000", CultureInfo.InvariantCulture);
-        return Say(language, cells.Replace('.', ','), cells);
+        return Say(language, cells.Replace('.', ',').Replace('-', Minus), cells);
     }
 
     /// <summary>An amount with its unit: "1.000 cell", "2.500 cells", "3 ore".</summary>
     internal static string Amount(long amount, string asset, string language) => asset == LedgerAssets.Cells
-        ? $"{Cells(amount, language)} {(amount == CellThings.WhPerCell ? "cell" : Say(language, "celler", "cells"))}"
-        : string.Create(CultureInfo.InvariantCulture, $"{amount} {Say(language, "malm", "ore")}");
+        ? $"{Cells(amount, language)} {(Math.Abs(amount) == CellThings.WhPerCell ? "cell" : Say(language, "celler", "cells"))}"
+        : $"{Ore(amount, language)} {Say(language, "malm", "ore")}";
+
+    /// <summary>A number of ore; below 0 with its sign.</summary>
+    internal static string Ore(long ore, string language)
+    {
+        var number = ore.ToString(CultureInfo.InvariantCulture);
+        return Say(language, number.Replace('-', Minus), number);
+    }
 
     /// <summary>A time in minutes and seconds.</summary>
     internal static string Time(TimeSpan time) => string.Create(CultureInfo.InvariantCulture, $"{(int)time.TotalMinutes} min {time.Seconds} s");

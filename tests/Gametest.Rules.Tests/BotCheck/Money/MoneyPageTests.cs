@@ -125,13 +125,13 @@ public class MoneyPageTests
 
         foreach (var words in new[]
         {
-            "En kväll, inte en vecka ännu", "Pull request 151", "3 januari 2027 klockan 19.42", "tog 10 min 48 s", "commit b7cc456",
+            "En kväll, inte en vecka ännu", "Pull request 151", "3 januari 2027 klockan 19.42 · ", "tog 10 min 48 s", "commit b7cc456",
             "<td>Gjuteriet lade undan till uppdraget</td><td>48,000</td>", "<td>Köparens kassa</td><td>20,000</td>",
             "<td>Hos den som tog uppdraget (spelare 1)</td><td>48,000</td>", "<td>Hos den andra (spelare 2)</td><td>19,965</td>",
             "<td>600 malm till gjuteriet</td><td>den som tog uppdraget (spelare 1)</td><td>48,000</td>",
             "<td>377 malm till köparen</td><td>den andra (spelare 2)</td><td>19,965</td>",
             "1000 malm ur silon = 600 hos gjuteriet + 377 hos köparen + 23 i en ryggsäck. Förlorad: 0.",
-            "1 av 1 kom hem", "Kväll 1: uppdraget togs, silon öppnades på det säkra sättet, hemma på 9 min 42 s. Bojarna hörde dem 2 gånger var.",
+            "1 av 1 kom hem med betalt", "Kväll 1: uppdraget togs, silon öppnades på det säkra sättet, hemma på 9 min 42 s. Bojarna hörde dem 2 gånger var.",
         })
         {
             Assert.Contains(words, page, StringComparison.Ordinal);
@@ -147,9 +147,9 @@ public class MoneyPageTests
 
         foreach (var words in new[]
         {
-            "One evening, not yet a week", "Pull request 151 · 3 January 2027, 19:42 · took 10 min 48 s", "WHERE THE CELLS CAME FROM", "WHERE THEY ARE NOW", "USED UP",
+            "One evening, not yet a week", "Pull request 151 · 3 January 2027, 19:42 Swedish time · took 10 min 48 s", "WHERE THE CELLS CAME FROM", "WHERE THEY ARE NOW", "USED UP",
             "600 ore to the foundry", "377 ore to the buyer",
-            "1000 out of the silo = 600 with the foundry + 377 with the buyer + 23 in a backpack. Lost: 0.", "1 of 1 came home",
+            "1000 out of the silo = 600 with the foundry + 377 with the buyer + 23 in a backpack. Lost: 0.", "1 of 1 came home paid",
             "Evening 1: order taken, silo opened the safe way, home in 9 min 42 s. Heard by the buoys 2 times each.",
         })
         {
@@ -177,7 +177,7 @@ public class MoneyPageTests
 
         Assert.StartsWith("THE SUM HOLDS, BUT THE EVENING IS NOT RIGHT.", text, StringComparison.Ordinal);
         Assert.Contains("Summan stämmer, men kvällen är inte som den ska.", page, StringComparison.Ordinal);
-        Assert.Contains("0 av 1 kom hem", page, StringComparison.Ordinal);
+        Assert.Contains("0 av 1 kom hem med betalt", page, StringComparison.Ordinal);
         Assert.Contains("Spelare 2 tappade kontakten med servern, på vägen hem.", page, StringComparison.Ordinal);
         Assert.Contains("Servern flyttade tillbaka dem 3 gånger, och det ska den aldrig behöva.", page, StringComparison.Ordinal);
         Assert.Contains("the connection was lost: &lt;Timeout&gt;", page, StringComparison.Ordinal);
@@ -200,13 +200,60 @@ public class MoneyPageTests
     {
         DiaryLine[] diary = [MoneyRows.Diary[0] with { End = EndReason.NoSecondHand, Leg = Leg.Work, OreLifted = 0, OreDelivered = 0, Heard = 1 }];
 
-        var page = MoneyPage.Html(Cells(MoneyRows.Evening), Ore(MoneyRows.Evening), diary, [], Stamp);
+        var page = MoneyPage.Html(Cells(MoneyRows.Evening), Ore(MoneyRows.Evening), diary, [], Stamp with { IsAlone = true });
 
         Assert.Contains("Summan stämmer.", page, StringComparison.Ordinal);
-        Assert.Contains("0 av 1 kom hem", page, StringComparison.Ordinal);
-        Assert.Contains("lyftet, som kräver två", page, StringComparison.Ordinal);
+        Assert.Contains("0 av 1 kom hem med betalt", page, StringComparison.Ordinal);
+        Assert.Contains("Kväll 1: gick inte hela vägen till betalning. Spelare 1 stod vid lyftet, som kräver två", page, StringComparison.Ordinal);
+        Assert.Contains("gick hem utan malm.", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("kom inte hem", page, StringComparison.Ordinal);
+        Assert.Contains("<p>En bott skickades ensam genom de riktiga servrarna", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("till betalningen.", page, StringComparison.Ordinal);
         Assert.Contains("Det var väntat: en ensam bott kan inte lyfta.", page, StringComparison.Ordinal);
         Assert.Contains("Bojarna hörde den 1 gång.", page, StringComparison.Ordinal);
+    }
+
+    // What the page says of itself is true of every evening: it says what the bots were sent to do, and whose words are whose.
+    [Fact]
+    public void ThePageSaysWhoWasSentAndWhoseWordsItHas()
+    {
+        var page = Html(MoneyRows.Evening, MoneyRows.Diary);
+
+        Assert.Contains("<p>Två bottar skickades genom de riktiga servrarna", page, StringComparison.Ordinal);
+        Assert.Contains("Hur det gick är hämtat ur bottarnas egen dagbok. Att någon fick betalt är läst ur kassaboken.", page, StringComparison.Ordinal);
+        Assert.Contains("How it went is from the bots' own diary; that someone was paid is from the ledger.", Text(MoneyRows.Evening, MoneyRows.Diary), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ATimeInUtcSaysSo()
+    {
+        var stamp = Stamp with { IsUtc = true };
+
+        Assert.Contains("3 januari 2027 klockan 19.42 UTC · tog", MoneyPage.Html(Cells(MoneyRows.Evening), Ore(MoneyRows.Evening), MoneyRows.Diary, [], stamp), StringComparison.Ordinal);
+        Assert.Contains("3 January 2027, 19:42 UTC · took", MoneyPage.Text(Cells(MoneyRows.Evening), Ore(MoneyRows.Evening), MoneyRows.Diary, [], stamp), StringComparison.Ordinal);
+        Assert.DoesNotContain("svensk tid", Html(MoneyRows.Evening, MoneyRows.Diary), StringComparison.OrdinalIgnoreCase);
+    }
+
+    // What was played was another evening than the one the ledger now tells of.
+    [Fact]
+    public void ACellTakenAsATrialIsToldOfAtTheTop()
+    {
+        var stamp = Stamp with { IsTampered = true };
+        var rows = MoneyRows.Evening.Stored("player:1", -1_000);
+
+        Assert.Contains("<p class=\"trial\">Det här är ett prov: 1,000 cell togs ur kassaboken innan sidan gjordes.</p>", MoneyPage.Html(Cells(rows), Ore(rows), MoneyRows.Diary, [], stamp), StringComparison.Ordinal);
+        Assert.Equal("A TRIAL: 1.000 cell was taken from the ledger before this page was made.", MoneyPage.Text(Cells(rows), Ore(rows), MoneyRows.Diary, [], stamp).Split('\n')[1]);
+        Assert.DoesNotContain("prov", Html(MoneyRows.Evening, MoneyRows.Diary), StringComparison.Ordinal);
+        Assert.DoesNotContain("TRIAL", Text(MoneyRows.Evening, MoneyRows.Diary), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ABalanceBelowZeroIsShownWithItsSign()
+    {
+        var rows = MoneyRows.Evening.Booked(new BookRequest("capital-2", "actor:buyer", "player:2", 5_000, "starting capital"));
+
+        Assert.Contains("<td>I köparens kassa</td><td>\u22124,965</td>", Html(rows, MoneyRows.Diary), StringComparison.Ordinal);
+        Assert.StartsWith("THE SUM HOLDS, BUT THE EVENING IS NOT RIGHT.", Text(rows, MoneyRows.Diary), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -256,7 +303,7 @@ public class MoneyPageTests
     private static decimal? Number(string line) =>
         Regex.Match(line.TrimEnd(), @"-?[0-9]+\.[0-9]{3}$") is { Success: true } found ? decimal.Parse(found.Value, CultureInfo.InvariantCulture) : null;
 
-    private static decimal Shown(XElement row) => decimal.Parse(row.Elements("td").Last().Value.Replace(',', '.'), CultureInfo.InvariantCulture);
+    private static decimal Shown(XElement row) => decimal.Parse(row.Elements("td").Last().Value.Replace(',', '.').Replace('\u2212', '-'), CultureInfo.InvariantCulture);
 
     private static MoneyRound Cells(LedgerRows rows) => MoneyRound.Of(rows, LedgerAssets.Cells);
 

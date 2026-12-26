@@ -47,9 +47,10 @@ public sealed record DiaryLine(
     int PutBacks);
 
 /// <summary>What was read of a diary.</summary>
-/// <param name="Lines">Each bot's days, in the order they began: the last line of each.</param>
+/// <param name="Lines">Each bot's days, in the order they began: the last line of each, before it was begun again.</param>
 /// <param name="Unreadable">The numbers in the file, from 1, of the lines that could not be read: an evening may be missing.</param>
-public sealed record DiaryRead(IReadOnlyList<DiaryLine> Lines, IReadOnlyList<int> Unreadable);
+/// <param name="Twice">The evenings that were written of again after they had ended, or begun again: only the first of each is in <paramref name="Lines"/>.</param>
+public sealed record DiaryRead(IReadOnlyList<DiaryLine> Lines, IReadOnlyList<int> Unreadable, IReadOnlyList<int> Twice);
 
 /// <summary>The bots' diary: a file of lines, each a <see cref="DiaryLine"/> as JSON.</summary>
 public static class Diary
@@ -74,12 +75,23 @@ public static class Diary
     {
         var days = new OrderedDictionary<(int Day, int Bot), DiaryLine>();
         List<int> unreadable = [];
+        var twice = new HashSet<(int Day, int Bot)>();
         foreach (var (written, number) in lines.Select((l, i) => (l, i + 1)).Where(l => !string.IsNullOrWhiteSpace(l.l)))
         {
             try
             {
                 var line = JsonSerializer.Deserialize<DiaryLine>(written, Json) ?? throw new JsonException("null");
-                days[(line.Day, line.Bot)] = line;
+                var day = (line.Day, line.Bot);
+
+                // Each is begun once and ended once. What comes after that is of another run, and may not hide this one.
+                if (twice.Contains(day) || (days.TryGetValue(day, out var before) && (before.End is not null || line.End is null)))
+                {
+                    twice.Add(day);
+                }
+                else
+                {
+                    days[day] = line;
+                }
             }
             catch (JsonException)
             {
@@ -87,6 +99,6 @@ public static class Diary
             }
         }
 
-        return new([.. days.Values], unreadable);
+        return new([.. days.Values], unreadable, [.. twice.Select(t => t.Day).Distinct().Order()]);
     }
 }

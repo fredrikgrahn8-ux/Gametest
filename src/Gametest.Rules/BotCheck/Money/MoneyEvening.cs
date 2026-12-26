@@ -9,8 +9,8 @@ namespace Gametest.Rules.BotCheck.Money;
 /// <param name="HasPay">Whether the ledger has a pay to a player.</param>
 internal sealed record MoneyEvening(int Day, IReadOnlyList<DiaryLine> Bots, bool HasPay)
 {
-    /// <summary>Whether all of them came home, and there is pay: how the bots call their ending is not enough.</summary>
-    public bool CameHome => HasPay && Bots.All(b => b.End == EndReason.Paid);
+    /// <summary>Whether all of them came home paid, and there is pay: how the bots call their ending is not enough.</summary>
+    public bool CameHomePaid => HasPay && Bots.All(b => b.End == EndReason.Paid);
 
     private bool IsBrokenOff => Bots.Any(b => b.End is null);
 
@@ -25,7 +25,7 @@ internal sealed record MoneyEvening(int Day, IReadOnlyList<DiaryLine> Bots, bool
 
     /// <summary>How it went, in a line that begins with the evening's number.</summary>
     /// <param name="language">The language.</param>
-    public string Line(string language) => $"{Say(language, "Kväll", "Evening")} {Day}: " + (CameHome, IsBrokenOff) switch
+    public string Line(string language) => $"{Say(language, "Kväll", "Evening")} {Day}: " + (CameHomePaid, IsBrokenOff) switch
     {
         (true, _) => HomeLine(language),
         (_, true) => Say(language, "avbruten. ", "broken off. ")
@@ -35,7 +35,7 @@ internal sealed record MoneyEvening(int Day, IReadOnlyList<DiaryLine> Bots, bool
             language,
             "bottarna säger att de fick betalt, men ingen betalning finns i kassaboken.",
             "the bots say that they were paid, but the ledger has no pay."),
-        _ => Say(language, "kom inte hem. ", "did not come home. ") + string.Join(' ', Bots.Select(b => EndingOf(b, language))),
+        _ => Say(language, "gick inte hela vägen till betalning. ", "did not get all the way to its pay. ") + string.Join(' ', Bots.Select(b => EndingOf(b, language))),
     };
 
     /// <summary>What the buoys and the server had to do with it, after a space; nothing of an evening that was broken off, whose first lines do not know.</summary>
@@ -62,7 +62,7 @@ internal sealed record MoneyEvening(int Day, IReadOnlyList<DiaryLine> Bots, bool
             $"The server put {them} back {Times(putBacks, language)}, which it should never have to.");
     }
 
-    /// <summary>What a bot that did not come home wrote itself, in English in both languages.</summary>
+    /// <summary>What a bot that did not come home paid wrote itself, in English in both languages.</summary>
     /// <param name="language">The language.</param>
     public IEnumerable<string> OwnWords(string language) => Bots.Where(b => b.End is not (null or EndReason.Paid) && b.Detail.Length > 0)
         .Select(b => $"{NameOf(b, language, isFirst: true)}{Say(language, ", med egna ord på engelska: ", ", in its own words: ")}{b.Detail}");
@@ -71,10 +71,10 @@ internal sealed record MoneyEvening(int Day, IReadOnlyList<DiaryLine> Bots, bool
         Say(language, $"uppdraget togs, silon öppnades {MoneyWords.OpenedBy(Bots[0].Way, language)}, hemma på ", $"order taken, silo opened {MoneyWords.OpenedBy(Bots[0].Way, language)}, home in ")
         + $"{MoneyWords.Time(Bots.Max(b => b.Ended ?? b.Began) - Bots.Min(b => b.Began))}.";
 
-    // For the lift the place goes without saying, and so it does for one who is home.
+    // At the silo the place goes without saying, and so it does for one who is home.
     private static string EndingOf(DiaryLine bot, string language)
     {
-        var place = bot is { End: EndReason.Paid or EndReason.NoSecondHand or EndReason.NotLetIn or EndReason.SiloIsEmpty or EndReason.NobodyBuys } or { Leg: null }
+        var place = bot is { End: EndReason.Paid or EndReason.NoSecondHand or EndReason.WorkStopped or EndReason.NotLetIn or EndReason.SiloIsEmpty or EndReason.NobodyBuys } or { Leg: null }
             ? string.Empty : $", {MoneyWords.Leg(bot.Leg.Value, language)}";
         return $"{NameOf(bot, language, isFirst: true)} {MoneyWords.Ending(bot.End!.Value, language)}{place}.";
     }

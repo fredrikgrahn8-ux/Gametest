@@ -87,4 +87,38 @@ public class DiaryTests
         Assert.Empty(Diary.Read([]).Lines);
         Assert.Empty(Diary.Read([]).Unreadable);
     }
+
+    // The program ran twice for the same evening: what the first run came to is not hidden by the second.
+    [Fact]
+    public void AnEveningWrittenOfAgainAfterItsEndIsToldOf()
+    {
+        var lost = Done with { End = EndReason.Lost, Leg = Leg.Home };
+
+        var read = Diary.Read([Diary.Line(Begun), Diary.Line(lost), Diary.Line(Begun), Diary.Line(Done)]);
+
+        Assert.Equal([lost], read.Lines);
+        Assert.Equal([3], read.Twice);
+        Assert.Equal([3], Diary.Read([Diary.Line(lost), Diary.Line(Done)]).Twice);
+    }
+
+    // The first was broken off, and its line has no end: to begin again is as bad as to end again.
+    [Fact]
+    public void AnEveningBegunAgainIsToldOf()
+    {
+        var again = Begun with { Began = T + TimeSpan.FromHours(1) };
+
+        var read = Diary.Read([Diary.Line(Begun), Diary.Line(again), Diary.Line(Done with { Began = again.Began })]);
+
+        Assert.Equal([Begun], read.Lines);
+        Assert.Equal([3], read.Twice);
+    }
+
+    [Fact]
+    public void TheTwoOfAnEveningAreNotTheSameTwice()
+    {
+        DiaryLine[] both = [Begun, Begun with { Bot = 1 }, Done, Done with { Bot = 1 }];
+
+        Assert.Empty(Diary.Read(both.Select(Diary.Line)).Twice);
+        Assert.Equal([3], Diary.Read(both.Concat(both).Select(Diary.Line)).Twice);
+    }
 }

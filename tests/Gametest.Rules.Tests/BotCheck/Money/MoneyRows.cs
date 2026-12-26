@@ -54,6 +54,18 @@ internal static class MoneyRows
         Balances = [.. rows.Balances.Select(b => b.Account == account && b.Asset == "cells" ? b with { Balance = b.Balance + more } : b)],
     };
 
+    // The rows as if some bookings had never been made.
+    public static LedgerRows Without(this LedgerRows rows, Func<string, bool> key)
+    {
+        List<LedgerEntryRow> entries = [.. rows.Entries.Where(e => !key(e.Key))];
+        return rows with
+        {
+            Entries = entries,
+            Transfers = [.. rows.Transfers.Where(t => !key(t.Key))],
+            Balances = [.. entries.GroupBy(e => (e.Account, e.Asset)).Select(g => new LedgerBalanceRow(g.Key.Account, g.Sum(e => e.Amount), g.Key.Asset))],
+        };
+    }
+
     // The rows with one more booking.
     public static LedgerRows Booked(this LedgerRows rows, BookRequest booking)
     {

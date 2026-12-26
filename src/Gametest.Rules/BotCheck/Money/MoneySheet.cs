@@ -30,6 +30,15 @@ internal sealed record MoneySheet
     /// <summary>What build, when, and how long it took.</summary>
     public required string Stamp { get; init; }
 
+    /// <summary>That a cell was taken before the page was made; null when none was.</summary>
+    public required string? Tampered { get; init; }
+
+    /// <summary>What the bots were sent to do.</summary>
+    public required string Sent { get; init; }
+
+    /// <summary>Whose words the expeditions' are.</summary>
+    public required string Told { get; init; }
+
     /// <summary>Where the cells came from, and their sum.</summary>
     public required (IReadOnlyList<SheetRow> Rows, string Sum) CameIn { get; init; }
 
@@ -48,10 +57,10 @@ internal sealed record MoneySheet
     /// <summary>The ore, in one line.</summary>
     public required string Ore { get; init; }
 
-    /// <summary>How many came home.</summary>
+    /// <summary>How many came home paid.</summary>
     public required string Home { get; init; }
 
-    /// <summary>Each evening, and what its bots wrote themselves when they did not come home.</summary>
+    /// <summary>Each evening, and what its bots wrote themselves when they did not come home paid.</summary>
     public required IReadOnlyList<(string Line, IReadOnlyList<string> OwnWords)> Each { get; init; }
 
     /// <summary>Puts the figures into words.</summary>
@@ -79,6 +88,17 @@ internal sealed record MoneySheet
                 _ => $"{stamp.Evenings} {Say("kvällar", "evenings")}",
             },
             Stamp = StampOf(stamp, language),
+            Tampered = stamp.IsTampered
+                ? Say("Det här är ett prov: 1,000 cell togs ur kassaboken innan sidan gjordes.", "A TRIAL: 1.000 cell was taken from the ledger before this page was made.")
+                : null,
+            Sent = stamp.IsAlone
+                ? Say(
+                    "En bott skickades ensam genom de riktiga servrarna, för att ta uppdraget på tavlan och gå till silon, där lyftet kräver två.",
+                    "One bot was sent alone through the real servers, to take the order on the board and go to the silo, where the lift takes two.")
+                : Say(
+                    "Två bottar skickades genom de riktiga servrarna, för att ta uppdraget på tavlan, hämta malmen och få betalt.",
+                    "Two bots were sent through the real servers, to take the order on the board, fetch the ore and be paid."),
+            Told = Say("Hur det gick är hämtat ur bottarnas egen dagbok. Att någon fick betalt är läst ur kassaboken.", "How it went is from the bots' own diary; that someone was paid is from the ledger."),
             CameIn = ([.. cameIn.OrderByDescending(r => r.Amount).Select(Show)], Cells(cameIn.Sum(r => r.Amount))),
             Now = ([.. left.Select(Show)], [.. usedUp.Select(Show)], Cells(left.Sum(r => r.Amount) + usedUp.Sum(r => r.Amount))),
             Off = cells.Off == 0 ? null : new(cells.Off > 0 ? Say("Saknas", "Missing") : Say("För mycket", "Too many"), Cells(Math.Abs(cells.Off))),
@@ -89,12 +109,12 @@ internal sealed record MoneySheet
             ],
             Paid = PaidOf(cells, ore, names, language),
             Ore = OreOf(ore, language),
-            Home = $"{evenings.Count(e => e.CameHome)} {Say("av", "of")} {evenings.Count} {Say("kom hem", "came home")}",
+            Home = $"{evenings.Count(e => e.CameHomePaid)} {Say("av", "of")} {evenings.Count} {Say("kom hem med betalt", "came home paid")}",
             Each =
             [
                 .. evenings.Select(e => (
                     $"{e.Line(language)}{e.Noticed(language)}"
-                        + (!e.CameHome && reasons.Count == 0 ? Say(" Det var väntat: en ensam bott kan inte lyfta.", " It was to be expected: one bot alone cannot lift.") : string.Empty),
+                        + (!e.CameHomePaid && reasons.Count == 0 ? Say(" Det var väntat: en ensam bott kan inte lyfta.", " It was to be expected: one bot alone cannot lift.") : string.Empty),
                     (IReadOnlyList<string>)[.. e.OwnWords(language)])),
             ],
         };
@@ -112,8 +132,8 @@ internal sealed record MoneySheet
         string Say(string swedish, string english) => MoneyWords.Say(language, swedish, english);
         var at = stamp.At;
         var when = Say(
-            Text($"{at.Day} {Months[at.Month - 1]} {at.Year} klockan {at:HH.mm}"),
-            at.ToString("d MMMM yyyy, HH:mm", CultureInfo.InvariantCulture));
+            Text($"{at.Day} {Months[at.Month - 1]} {at.Year} klockan {at:HH.mm}{(stamp.IsUtc ? " UTC" : string.Empty)}"),
+            Text($"{at:d MMMM yyyy, HH:mm} {(stamp.IsUtc ? "UTC" : "Swedish time")}"));
         List<string> parts =
         [
             stamp.PullRequest > 0 ? Text($"Pull request {stamp.PullRequest}") : Say("Eget bygge", "A local build"),
@@ -151,7 +171,7 @@ internal sealed record MoneySheet
         var places = Rows(ore.Left.Where(l => l.Amount != 0), l => MoneyWords.Holds(l.Account, LedgerAssets.Ore, language) ?? l.Account).OrderByDescending(r => r.Amount).ToList();
         var isLeft = places.Exists(p => p.Label == MoneyWords.Holds(LedgerAccount.Thing(Logic.Work.Silo.ThingId), LedgerAssets.Ore, language));
         var from = isLeft ? Say("malm fanns i silon från början", "ore was in the silo at first") : Say("malm ur silon", "out of the silo");
-        var sum = places.Count == 0 ? "0" : string.Join(" + ", places.Select(p => Text($"{p.Amount} {p.Label}")));
+        var sum = places.Count == 0 ? "0" : string.Join(" + ", places.Select(p => $"{MoneyWords.Ore(p.Amount, language)} {p.Label}"));
         var off = ore.Off switch
         {
             0 => string.Empty,

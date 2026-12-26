@@ -9,7 +9,17 @@ namespace Gametest.Rules.BotCheck.Money;
 /// <param name="At">When the page was made, in the time it is to be shown in.</param>
 /// <param name="Took">How long it took, from the world's start.</param>
 /// <param name="Evenings">How many evenings are in the diary.</param>
-public sealed record PageStamp(int PullRequest, string Commit, DateTimeOffset At, TimeSpan Took, int Evenings);
+public sealed record PageStamp(int PullRequest, string Commit, DateTimeOffset At, TimeSpan Took, int Evenings)
+{
+    /// <summary>Whether <see cref="At"/> is in UTC, for want of the owner's time zone.</summary>
+    public bool IsUtc { get; init; }
+
+    /// <summary>Whether one bot was sent alone.</summary>
+    public bool IsAlone { get; init; }
+
+    /// <summary>Whether a cell was taken from the ledger as a trial before the page was made.</summary>
+    public bool IsTampered { get; init; }
+}
 
 /// <summary>
 /// The page of figures: where the cells and the ore came from, where they are, what the cells paid for and how each expedition
@@ -57,13 +67,14 @@ public static class MoneyPage
         html.Add("<!DOCTYPE html>\n<html lang=\"sv\"><head><meta charset=\"utf-8\" /><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\" />\n");
         html.Add($"<title>Bottarnas kväll: {Escape(sheet.Verdict)}</title>\n<style>\n{Style.ReplaceLineEndings("\n")}\n</style></head><body>\n");
         html.Add(isTrial ? "<p class=\"trial\">Så här ser sidan ut när en cell saknas. Det här är ett prov.</p>\n" : string.Empty);
+        html.Add(sheet.Tampered is { } tampered ? $"<p class=\"trial\">{Escape(tampered)}</p>\n" : string.Empty);
         html.Add($"<header{(reasons.Count == 0 ? string.Empty : " class=\"bad\"")}><div><h1>{Escape(sheet.Verdict)}</h1><p class=\"count\">{Escape(sheet.Evenings)}</p><p>{Escape(sheet.Stamp)}</p></div></header>\n<main>\n");
         if (reasons.Count > 0)
         {
             html.Add($"<ul class=\"reasons\">{string.Concat(sheet.Reasons.Select(r => $"<li>{Escape(r)}</li>"))}</ul>\n");
         }
 
-        html.Add("<p>Bottar har spelat genom de riktiga servrarna, från uppdraget på tavlan till betalningen. Siffrorna för celler och malm är lästa ur spelets kassabok, inte ur vad bottarna säger. Cellerna står med tre decimaler, så att raderna går att lägga ihop.</p>\n");
+        html.Add($"<p>{Escape(sheet.Sent)} Siffrorna för celler och malm är lästa ur spelets kassabok, inte ur vad bottarna säger. Cellerna står med tre decimaler, så att raderna går att lägga ihop.</p>\n");
         html.Add("<section><h2>Cellerna</h2><div class=\"two\">\n");
         html.Add($"<div class=\"card\"><h3>Var de kom ifrån</h3><table><tbody>{Rows(sheet.CameIn.Rows)}</tbody><tfoot>{Row(new("Kom in", sheet.CameIn.Sum))}</tfoot></table></div>\n");
         html.Add($"<div class=\"card\"><h3>Var de är nu</h3><table><tbody>{Rows(sheet.Now.Left)}</tbody>");
@@ -82,7 +93,7 @@ public static class MoneyPage
             : "<table class=\"pay\"><thead><tr><th>Vad</th><th>Vem som fick betalt</th><th>Celler</th></tr></thead><tbody>"
                 + string.Concat(sheet.Paid.Select(p => $"<tr><td>{Escape(p.What)}</td><td>{Escape(p.Whom)}</td><td>{p.Amount}</td></tr>")) + "</tbody></table></section>\n");
         html.Add($"<section class=\"card\"><h2>Malmen</h2><p>{Escape(sheet.Ore)}</p></section>\n");
-        html.Add($"<section class=\"card\"><h2>Expeditionerna: {Escape(sheet.Home)}</h2>\n");
+        html.Add($"<section class=\"card\"><h2>Expeditionerna: {Escape(sheet.Home)}</h2>\n<p class=\"dim\">{Escape(sheet.Told)}</p>\n");
         foreach (var (line, ownWords) in sheet.Each)
         {
             html.Add($"<p>{Escape(line)}</p>{string.Concat(ownWords.Select(w => $"<p class=\"dim\">{Escape(w)}</p>"))}\n");
@@ -107,7 +118,7 @@ public static class MoneyPage
         var rows = Math.Max(left.Count, right.Count);
         List<string> lines =
         [
-            $"{sheet.Verdict.PadRight(Column)}{sheet.Evenings}", sheet.Stamp, .. sheet.Reasons.Select(r => $"- {r}"), string.Empty,
+            $"{sheet.Verdict.PadRight(Column)}{sheet.Evenings}", .. sheet.Tampered is { } tampered ? [tampered] : Array.Empty<string>(), sheet.Stamp, sheet.Sent, .. sheet.Reasons.Select(r => $"- {r}"), string.Empty,
             .. Enumerable.Range(0, rows).Select(i => $"{(i < left.Count ? left[i] : string.Empty).PadRight(Column)}{(i < right.Count ? right[i] : string.Empty)}"),
             $"{Line(new("Came in", sheet.CameIn.Sum)).PadRight(Column)}{Line(new("Left and used up", sheet.Now.Sum))}",
         ];
@@ -118,7 +129,7 @@ public static class MoneyPage
 
         lines.AddRange(sheet.WithoutName.Count == 0 ? [] : [string.Empty, "WAYS THIS PAGE HAS NO WORDS FOR", .. sheet.WithoutName.Select(r => $"{r.Label}  {r.Amount}")]);
         lines.AddRange([string.Empty, "WHAT THE CELLS PAID FOR", .. sheet.Paid.Count == 0 ? ["Nothing: no ore was delivered or sold."] : sheet.Paid.Select(p => $"{p.What.PadRight(LabelWidth)}{p.Amount,AmountWidth}   to {p.Whom}")]);
-        lines.AddRange([string.Empty, "THE ORE", sheet.Ore, string.Empty, $"THE EXPEDITIONS: {sheet.Home}"]);
+        lines.AddRange([string.Empty, "THE ORE", sheet.Ore, string.Empty, $"THE EXPEDITIONS: {sheet.Home}", sheet.Told]);
         lines.AddRange(sheet.Each.SelectMany(e => e.OwnWords.Select(w => $"  {w}").Prepend(e.Line)));
         return string.Join('\n', lines.Select(l => l.TrimEnd())) + "\n";
     }

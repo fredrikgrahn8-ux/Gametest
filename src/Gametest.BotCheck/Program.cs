@@ -13,9 +13,10 @@ using Npgsql;
 // OwnershipCounts, in the rule library, and tested there. --frozen-stopped, a flag with no value, says the frozen
 // server's log showed that it stopped after it was woken (measurement 5).
 //
-// dotnet Gametest.BotCheck.dll --registry <connection string> --page <dir> --diary <path> [--alone]
+// dotnet Gametest.BotCheck.dll --registry <connection string> --page <dir> --diary <path> [--alone] [--tampered] [--fault <what went wrong>]...
 //
 // The page of figures of bots with a trade: MakeThePageAsync, last in this file. What it is made of is in BotCheck/Money.
+// The command line is read by MoneyAsk there.
 if (args.Contains("--page", StringComparer.Ordinal))
 {
     return await MakeThePageAsync(args);
@@ -204,19 +205,16 @@ static async Task<int> Usage()
 // nothing to say of the evening, 1 when there is, and 2 when the ledger could not be read or the files not be written.
 static async Task<int> MakeThePageAsync(string[] args)
 {
-    var alone = args.Contains("--alone", StringComparer.Ordinal);
-    if (args.Where(a => a != "--alone").ToArray() is not [var first, var one, var second, var two, var third, var three]
-        || new Dictionary<string, string>(StringComparer.Ordinal) { [first] = one, [second] = two, [third] = three } is not { Count: 3 } given
-        || !given.TryGetValue("--registry", out var registry) || !given.TryGetValue("--page", out var folder) || !given.TryGetValue("--diary", out var diaryPath))
+    if (MoneyAsk.Of(args) is not { } ask)
     {
-        await Console.Error.WriteLineAsync("usage: Gametest.BotCheck --registry <connection string> --page <dir> --diary <path> [--alone]");
+        await Console.Error.WriteLineAsync($"usage: Gametest.BotCheck {MoneyAsk.Usage}");
         return 2;
     }
 
     string[] diary = [];
     try
     {
-        diary = await File.ReadAllLinesAsync(diaryPath);
+        diary = await File.ReadAllLinesAsync(ask.Diary);
     }
     catch (Exception e) when (e is IOException or UnauthorizedAccessException)
     {
@@ -226,15 +224,15 @@ static async Task<int> MakeThePageAsync(string[] args)
     try
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        var rows = await LedgerReader.RowsAsync(registry, timeout.Token);
-        var report = MoneyReport.Of(rows, diary, alone, BuildInfo.Read(typeof(LedgerReader).Assembly), DateTimeOffset.Now);
-        Directory.CreateDirectory(folder);
-        await File.WriteAllTextAsync(Path.Combine(folder, "page.html"), report.Page);
-        await File.WriteAllTextAsync(Path.Combine(folder, "page.txt"), report.Text);
-        await File.WriteAllTextAsync(Path.Combine(folder, "verdict.txt"), report.Verdict);
+        var rows = await LedgerReader.RowsAsync(ask.Registry, timeout.Token);
+        var report = MoneyReport.Of(rows, diary, ask.Run, BuildInfo.Read(typeof(LedgerReader).Assembly), DateTimeOffset.UtcNow);
+        Directory.CreateDirectory(ask.Folder);
+        await File.WriteAllTextAsync(Path.Combine(ask.Folder, "page.html"), report.Page);
+        await File.WriteAllTextAsync(Path.Combine(ask.Folder, "page.txt"), report.Text);
+        await File.WriteAllTextAsync(Path.Combine(ask.Folder, "verdict.txt"), report.Verdict);
         if (report.Missing is { } missing)
         {
-            await File.WriteAllTextAsync(Path.Combine(folder, "missing.html"), missing);
+            await File.WriteAllTextAsync(Path.Combine(ask.Folder, "missing.html"), missing);
         }
 
         return report.IsGreen ? 0 : 1;
@@ -246,7 +244,7 @@ static async Task<int> MakeThePageAsync(string[] args)
     }
     catch (Exception e) when (e is IOException or UnauthorizedAccessException)
     {
-        Console.WriteLine($"the page: could not write in {folder}: {e.Message}");
+        Console.WriteLine($"the page: could not write in {ask.Folder}: {e.Message}");
         return 2;
     }
 }
