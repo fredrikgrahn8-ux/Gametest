@@ -331,6 +331,22 @@ public class SiloTradeTests
         Assert.Equal("the connection was lost", window.Trade.Ended!.Detail);
     }
 
+    // The answer came, and the connection went before the trade was asked again.
+    [Theory]
+    [InlineData(nameof(DeliverOre), 100, 0)]
+    [InlineData(nameof(SellOre), 0, 100)]
+    public void WhatWasToldInTheTurnOfALossIsCounted(string press, int delivered, int sold)
+    {
+        var window = new TellingWindow(press == nameof(SellOre) ? Part.Helper : Part.Taker);
+        window.Order = press == nameof(SellOre) ? new(OrderNow.Filled, 600, 600) : window.Order;
+        window.RunUntil(() => window.Answered == press);
+
+        window.Bot.Lose();
+
+        Assert.Equal((EndReason.Lost, Leg.Sell), (window.Trade.Ended!.Reason, window.Trade.Ended.Leg));
+        Assert.Equal((delivered, sold), (window.Trade.OreDelivered, window.Trade.OreSold));
+    }
+
     [Fact]
     public void OnceEndedItStaysEndedAndStands()
     {
@@ -466,6 +482,9 @@ public class SiloTradeTests
         // The press that nothing ever comes of, by the message's name.
         public string? Unanswered { get; init; }
 
+        // The last press that was answered at once, by the message's name; its state is none.
+        public string? Answered { get; private set; }
+
         public List<DateTimeOffset> PressedAt { get; } = [];
 
         // What happens so long after it began, once.
@@ -539,6 +558,7 @@ public class SiloTradeTests
 
         private void Answer(IMessage message)
         {
+            Answered = message is PlayerState ? Answered : message.GetType().Name;
             switch (message)
             {
                 case TakeOrder:

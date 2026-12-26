@@ -77,6 +77,12 @@ public sealed partial class SiloTrade(Part part, Habit habit, bool alone = false
     /// <inheritdoc/>
     public void Finish(EndReason reason, string detail)
     {
+        // What was told since it was last asked belongs to the evening too.
+        if (told is not null && Ended is null)
+        {
+            CountOre(told);
+        }
+
         var words = reason switch
         {
             EndReason.OutOfTime => $"{detail}; {StepsDone}, and {(told?.Answer is { } last ? $"the last answer was {last.What}" : "no press was answered")}",
