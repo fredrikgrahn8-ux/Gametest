@@ -8,12 +8,12 @@ namespace Gametest.Logic.Outposts;
 /// <list type="table">
 /// <listheader><term>Figure</term><description>Value, and why</description></listheader>
 /// <item><term>Buoys, and metres between them</term><description>14, 88 m: the middle of a gap is 44 m from two of them (43.9 to 44.3 m in the real gaps, 43.9 in the narrowest)</description></item>
-/// <item><term>Loads</term><description>11 kg is both tools; 12 kg with a cell pack too; 26 kg is one tool and half a silo; 31 kg is one tool in the hand, one in the bag and 500 ore (a cell pack too is 32 kg, which the bag alone, stopping at 30 kg, never holds)</description></item>
+/// <item><term>Loads</term><description>11 kg is both tools; 12 kg with a cell pack too; 26 kg is one tool and half a silo; 31 kg is one tool in the hand, one in the bag and 500 ore, and 32 kg with a cell pack too; the bag alone stops at 30 kg</description></item>
 /// <item><term>Heard at a walk by day</term><description>29 m with both tools, 30 m with a pack, 39 m with half a silo too: all slip through</description></item>
 /// <item><term>Heard at a walk after sunset</term><description>43.5 m with both tools: slips through in the very middle of a gap and nowhere else; 45 m with a pack, 54 m with one tool and half a silo, 58.5 m with both: heard in every gap</description></item>
 /// <item><term>Heard at a stroll after sunset</term><description>45 m with one tool and half a silo (26 kg): heard in every gap, and at no lower sound would it be; 48 m with both tools and half a silo; 36 m and 37.5 m with both tools, without and with a pack: slips through</description></item>
-/// <item><term>Heard at a creep after sunset</term><description>12 m with a pack, 15 m with all of it: slips through, for some 77 m at 1.27 m/s in place of 4.4, some 43 s more than walking</description></item>
-/// <item><term>Heard at a run</term><description>88 m by day and 44 m in the day's rain with both tools: heard (the rain's was not before the tools were heavier)</description></item>
+/// <item><term>Heard at a creep after sunset</term><description>12 m with a pack, 15 m with all of it: slips through, for some 77 m at 1.27 m/s in place of 4.25, some 43 s more than walking</description></item>
+/// <item><term>Heard at a run</term><description>88 m by day and 44 m in the day's rain with both tools: heard, in the rain everywhere but in the very middle of the five wider gaps</description></item>
 /// <item><term>The way round either end</term><description>720 m more close round its hearing and 800 m by one corner: some three minutes with one tool and half a silo at a walk</description></item>
 /// </list>
 /// </summary>

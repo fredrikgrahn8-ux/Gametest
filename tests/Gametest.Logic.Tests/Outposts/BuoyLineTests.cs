@@ -12,6 +12,21 @@ public class BuoyLineTests
     private const int OneToolAndHalfTheSiloKg = 26;
     private const int BothAndHalfTheSiloKg = 31;
 
+    // The loads are what the things weigh, so that a weight changed elsewhere is seen here.
+    [Fact]
+    public void TheLoadsAreWhatTheThingsWeigh()
+    {
+        var (tool, torch, pack) = (Packed.Of(GearThings.TestTool), Packed.Of(GearThings.CuttingTorch), Packed.Of(CellThings.Pack));
+        const int HalfTheSilo = Silo.Ore / 2;
+
+        Assert.Equal(TwoToolsKg, Kilograms(0, tool, torch));
+        Assert.Equal(AndAPackKg, Kilograms(0, tool, torch, pack));
+        Assert.Equal(OneToolAndHalfTheSiloKg, Kilograms(HalfTheSilo, torch));
+        Assert.Equal(BothAndHalfTheSiloKg, Kilograms(HalfTheSilo, tool, torch));
+    }
+
+    private static int Kilograms(int ore, params Packed[] things) => CarriedLoad.Kilograms((int)Backpack.WeightG(things, ore));
+
     // Half the least distance between two neighbours: where the middle of the narrowest gap is.
     private static readonly int NarrowestHalfGapCm = (int)Math.Round(BuoyLine.Buoys.Zip(BuoyLine.Buoys.Skip(1)).Min(p => Apart(p.First.XCm, p.First.ZCm, p.Second.XCm, p.Second.ZCm)) / 2);
 
