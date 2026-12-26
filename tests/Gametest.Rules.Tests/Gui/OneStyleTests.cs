@@ -28,7 +28,7 @@ public partial class OneStyleTests
     {
         "Bench.cs", Gui + "GuiBench.cs", Gui + "GuiBackdrop.cs", Gui + "GuiCheck.cs",
         "TargetView.cs", "TargetPages.cs", "ThingsView.cs", "HandsView.cs", "FamilyView.cs", "PlaceView.cs", "PlaceControls.cs", "PlaceLayers.cs",
-        "MixPickers.cs", "MixLine.cs", "WearSlider.cs", "WearRow.cs", "PictureNotes.cs", "FigureChoice.cs",
+        "MixPickers.cs", "MixLine.cs", "WearSlider.cs", "WearRow.cs", "PictureNotes.cs", "Audio/SoundBench.cs", "FigureChoice.cs",
     };
 
     // The rest of the client, with the most places each may have; a file that is not here has none. Match.cs has room for
