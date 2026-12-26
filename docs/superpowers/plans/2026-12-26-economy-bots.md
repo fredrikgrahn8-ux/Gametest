@@ -157,7 +157,7 @@ public interface ITrade
     string Name { get; }
     Leg Leg { get; }
     Ending? Ended { get; }             // task 2
-    Deed Next(BotWindow window, Feet feet, DateTimeOffset now);
+    Deed Decide(BotWindow window, Feet feet, DateTimeOffset now);
 }
 
 public sealed record Deed(State? Goal, Pace Pace, bool Lamp, bool Works, WorkWay Way, IReadOnlyList<IMessage> Presses);
