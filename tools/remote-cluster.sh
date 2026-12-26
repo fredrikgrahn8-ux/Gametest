@@ -11,7 +11,12 @@ trap '' PIPE
 
 line="${SSH_ORIGINAL_COMMAND-${1-}}"
 re='^cluster ([0-9]{1,6})( (small|full)( ([a-z0-9][a-z0-9-]*))?)?( world ([a-z0-9][a-z0-9-]{0,31})( new)?)?$'
-if ! [[ "$line" =~ $re ]]; then
+# In plain C: elsewhere a letter such as å lies between a and z, and a digit of another script between 0 and 9.
+matches() {
+    local LC_ALL=C
+    [[ "$line" =~ $re ]]
+}
+if ! matches; then
     echo "refused"
     exit 1
 fi
@@ -30,6 +35,11 @@ stop_seconds="${CLUSTER_STOP_SECONDS:-30}"
 limit_seconds="${CLUSTER_LIMIT_SECONDS:-28800}"
 heartbeat_seconds="${CLUSTER_HEARTBEAT_SECONDS:-60}"
 cluster_sh="${CLUSTER_SH:-$HOME/.local/bin/cluster.sh}"
+# A cluster.sh from before worlds could be kept does not know WORLD: it would start a world that is not kept, silently.
+if [[ -n "${WORLD:-}" ]] && ! grep -q -F kept-world.sh "$cluster_sh"; then
+    echo "refused"
+    exit 1
+fi
 if [[ "$form" = "full" ]]; then compose_file="compose.full.yml"; else compose_file="compose.yml"; fi
 
 state="${XDG_RUNTIME_DIR:-/tmp}/gametest-remote"

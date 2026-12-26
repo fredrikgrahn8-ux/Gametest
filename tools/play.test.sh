@@ -29,7 +29,7 @@ cat >"$work/bin/ssh-stub" <<STUB
 #!/usr/bin/env bash
 printf '%s\n' "\${*: -1}" >>"$work/sent.log"
 cat "$work/answer"
-sleep 0.5
+sleep 2
 STUB
 printf '#!/usr/bin/env bash\necho started >>"%s"\n' "$work/client.log" >"$work/local/Gametest/$sha/Gametest.exe"
 chmod +x "$work/bin/gh" "$work/bin/ssh-stub" "$work/local/Gametest/$sha/Gametest.exe"
