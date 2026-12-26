@@ -89,7 +89,7 @@ public class WearAgainTests
     public void TheSavedRowMayComeAfterTheLedger()
     {
         Fetch(Suit);
-        cell.AwaitWorn(1);
+        cell.AwaitWorn(1, Joined);
         Assert.Equal([(Suit, (byte)0)], Worn(Assert.Single(world.Tell(cell, Joined)).Message));
         Assert.True(cell.WaitsToWear(1));
 
@@ -150,7 +150,7 @@ public class WearAgainTests
     public void PlacesOfAnotherLengthThanTheThingsAreReadAsNone()
     {
         Fetch(Tool, Suit);
-        cell.AwaitWorn(1);
+        cell.AwaitWorn(1, Joined);
         cell.WearAgain(1, new HandOver(1, OutpostWorld.AtCounter, 40, Carried: [Tool, Suit], Places: [Hand]));
 
         Assert.False(cell.WaitsToWear(1));
@@ -173,16 +173,16 @@ public class WearAgainTests
     [Fact]
     public void OneOfWhomNothingIsSavedWaitsForNothing()
     {
-        cell.AwaitWorn(1);
+        cell.AwaitWorn(1, Joined);
         Assert.True(cell.WaitsToWear(1));
         cell.WearAgain(1, null);
         Assert.False(cell.WaitsToWear(1));
 
         // Nor does one who is not here, or who has left meanwhile.
-        cell.AwaitWorn(2);
+        cell.AwaitWorn(2, Joined);
         cell.WearAgain(2, Saved((Suit, Chest)));
         Assert.False(cell.WaitsToWear(2));
-        cell.AwaitWorn(1);
+        cell.AwaitWorn(1, Joined);
         cell.Leave(1);
         Assert.False(cell.WaitsToWear(1));
         cell.Join(1, OutpostWorld.AtCounter, "abc");
@@ -193,15 +193,26 @@ public class WearAgainTests
     [Fact]
     public void OneIsNotHandedOverBeforeItIsKnownWhatItWore()
     {
-        cell.AwaitWorn(1);
+        cell.AwaitWorn(1, Joined);
         Assert.True(cell.WaitsForThings(1, 102));
-        Assert.True(cell.WaitsForThings(1, 100 + Cell.WearWaitTurns - 1));
-        Assert.False(cell.WaitsForThings(1, 100 + Cell.WearWaitTurns));
+        Assert.True(cell.WaitsForThings(1, Joined + Cell.WearWaitTurns - 1));
+        Assert.False(cell.WaitsForThings(1, Joined + Cell.WearWaitTurns));
 
         cell.WearAgain(1, Saved((Suit, Chest)));
         Assert.True(cell.WaitsForThings(1, 103));
         world.Tell(cell, Joined);
         Assert.False(cell.WaitsForThings(1, 104));
+    }
+
+    // It came in the cell server's first turn: the cell has had no tick, and knows no turn of its own yet.
+    [Fact]
+    public void OneIsHeldAsLongInTheFirstTurnOfAll()
+    {
+        cell.AwaitWorn(1, Evening);
+
+        Assert.True(cell.WaitsForThings(1, Evening + 1));
+        Assert.True(cell.WaitsForThings(1, Evening + Cell.WearWaitTurns - 1));
+        Assert.False(cell.WaitsForThings(1, Evening + Cell.WearWaitTurns));
     }
 
     // What is worn stays on one who falls. Which it was is known only when the row has come.
@@ -210,7 +221,7 @@ public class WearAgainTests
     {
         Fetch(Tool, Suit);
         Down();
-        cell.AwaitWorn(1);
+        cell.AwaitWorn(1, Evening);
         world.Tell(cell, Evening + 1);
         Assert.Empty(cell.Falls(OutpostWorld.By(), Evening + 2));
 
@@ -227,7 +238,7 @@ public class WearAgainTests
     {
         Fetch(Tool, Suit);
         Down();
-        cell.AwaitWorn(1);
+        cell.AwaitWorn(1, Evening);
         world.Tell(cell, Evening + 1);
         Assert.Empty(cell.Falls(OutpostWorld.By(), Evening + Cell.WearWaitTurns - 1));
 

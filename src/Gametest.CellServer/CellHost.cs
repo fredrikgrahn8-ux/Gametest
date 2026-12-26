@@ -527,10 +527,11 @@ public sealed partial class CellHost
             if (Codec.TryDecodeInternal<LoadReply>(data) is { } loaded && loaded.IsValid())
             {
                 loadsPending.Remove(loaded.Server);
-                cell.TakeSave(loaded.Players);
+                var players = Saves.OfTakeover(loaded.Players, turn, KeepsWorld);
+                cell.TakeSave(players);
                 log.WriteLine(string.Create(
                     CultureInfo.InvariantCulture,
-                    $"loads the save of cell server {loaded.Server}: {loaded.Players.Length} players, the newest {NewestAgeSeconds(loaded.Players, turn):0.0} s old"));
+                    $"loads the save of cell server {loaded.Server}: {players.Count} players, the newest {NewestAgeSeconds(players, turn):0.0} s old"));
                 if (loaded.Silo is { } silo && Saves.OwnsSilo(partition, server) && TakesSiloFrom(loaded.Server))
                 {
                     TakeSilo(loaded.Server, silo);
@@ -615,9 +616,9 @@ public sealed partial class CellHost
     /// The age of the newest of <paramref name="saved"/> in <paramref name="turn"/>, in seconds rounded up to a tenth; 0
     /// when there is none, or when the save's turn is ahead.
     /// </summary>
-    private static double NewestAgeSeconds(SavedPlayer[] saved, uint turn)
+    private static double NewestAgeSeconds(IReadOnlyList<SavedPlayer> saved, uint turn)
     {
-        if (saved.Length == 0)
+        if (saved.Count == 0)
         {
             return 0;
         }
@@ -1412,7 +1413,7 @@ public sealed partial class CellHost
             case IncomingKind.Joined:
                 if (TryDecodeEnvelope(item.Data) is { Payload: { } payload } joined && Codec.TryDecodeInternal<JoinReply>(payload) is { } reply)
                 {
-                    Join(joined.PlayerId, reply, toPlayers);
+                    Join(joined.PlayerId, reply, turn, toPlayers);
                 }
 
                 break;
@@ -1579,7 +1580,7 @@ public sealed partial class CellHost
                                 : $"took up {envelope.PlayerId} from the save");
                             if (cell.SavedAgeOf(envelope.PlayerId) is null)
                             {
-                                WantWorn(envelope.PlayerId);
+                                WantWorn(envelope.PlayerId, turn);
                             }
 
                             AddTestInfo(envelope.PlayerId, toPlayers);
@@ -1725,7 +1726,7 @@ public sealed partial class CellHost
         log.WriteLine($"{shot.Shooter} {what} {shot.Target}: damage {shot.Damage.ToString(CultureInfo.InvariantCulture)}, {landed}");
     }
 
-    private void Join(int playerId, JoinReply reply, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
+    private void Join(int playerId, JoinReply reply, uint turn, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
         Welcome welcome;
         try
@@ -1741,7 +1742,7 @@ public sealed partial class CellHost
 
         kept.Forget(playerId);
         log.WriteLine($"client joined {playerId}");
-        WantWorn(playerId);
+        WantWorn(playerId, turn);
         toPlayers.Add((playerId, true, welcome));
         AddTestInfo(playerId, toPlayers);
         AddBackpack(playerId, toPlayers);

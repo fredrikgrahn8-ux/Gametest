@@ -1,3 +1,4 @@
+using Gametest.Logic;
 using Gametest.Logic.Work;
 using Gametest.Rules.Protocol;
 
@@ -54,6 +55,29 @@ public static class Saves
     /// <param name="keepsWorld">Whether the world is kept.</param>
     /// <returns>Whether it is taken.</returns>
     public static bool TakesSiloOf(int from, int server, bool keepsWorld) => !(keepsWorld && from == server);
+
+    /// <summary>
+    /// How old a saved row may be and still be of someone who was in when its server fell: one minute. Whoever is in is saved every
+    /// <see cref="Cell.SaveEveryTurns"/> turns, five seconds.
+    /// </summary>
+    public const uint TakeoverRowTurns = 60 * 1000 / TurnClock.TurnMilliseconds;
+
+    /// <summary>
+    /// Those of a fallen server's saved players that its players are taken up from. In a world that is kept a row may be of an
+    /// evening before, when its player came in again only a moment before the server fell: then it says where one stood that evening,
+    /// and is passed over. One who lay down then and has not been saved since has not woken, and lies there still.
+    /// </summary>
+    /// <param name="saved">The server's saved players.</param>
+    /// <param name="turn">The turn.</param>
+    /// <param name="keepsWorld">Whether the world is kept.</param>
+    /// <returns>Those that count; all of them in a world that is not kept.</returns>
+    public static IReadOnlyList<SavedPlayer> OfTakeover(IReadOnlyList<SavedPlayer> saved, uint turn, bool keepsWorld)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        return keepsWorld
+            ? [.. saved.Where(p => turn <= p.Turn || turn - p.Turn <= TakeoverRowTurns || p.Player.Body == (byte)BodyState.Downed)]
+            : saved;
+    }
 
     /// <summary>
     /// Whether <paramref name="server"/> has got the silo's place from a server that fell: <paramref name="moves"/> has moves,

@@ -36,11 +36,11 @@ public sealed partial class CellHost
     public bool KeepsWorld { get; init; }
 
     // A member of whom this server knows nothing from before: its saved row is wanted. A world with no things has none to wear.
-    private void WantWorn(int playerId)
+    private void WantWorn(int playerId, uint turn)
     {
         if (KeepsWorld && (cell.Outpost || preset.Crates.Count > 0))
         {
-            cell.AwaitWorn(playerId);
+            cell.AwaitWorn(playerId, turn);
             rowsWanted.Want(playerId);
             toWear[playerId] = null;
         }

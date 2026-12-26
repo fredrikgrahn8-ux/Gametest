@@ -1,3 +1,4 @@
+using System.Globalization;
 using Gametest.Logic;
 using Gametest.Rules;
 using Gametest.Rules.Protocol;
@@ -57,9 +58,14 @@ public sealed class WorldHostKeepsTests : IDisposable
         Assert.All(asked, s => Assert.Equal(Subjects.SavingLoadPlayers, s));
         var lines = log.ToString().Split(Environment.NewLine).Where(l => l.Contains("saving", StringComparison.Ordinal) || l.Contains("saved", StringComparison.Ordinal)).ToList();
         Assert.Equal("waiting for the saving to give the players that are kept", lines[0]);
-        Assert.StartsWith("still waiting for the saving to give the players that are kept, after ", lines[1], StringComparison.Ordinal);
-        Assert.InRange(lines.Count, 3, 8);
         Assert.Equal("the saving gave the 2 players that are kept", lines[^1]);
+
+        // How many it says depends on how loaded this machine is; that ten seconds of its clock go to each does not.
+        const string still = "still waiting for the saving to give the players that are kept, after ";
+        int[] after = [.. lines[1..^1].Select(l => int.Parse(l[still.Length..].Split(' ')[0], CultureInfo.InvariantCulture))];
+        Assert.All(lines[1..^1], l => Assert.StartsWith(still, l, StringComparison.Ordinal));
+        Assert.NotEmpty(after);
+        Assert.All(after.Index(), a => Assert.True(a.Item >= 10 * (a.Index + 1), $"line {a.Index + 1} says {a.Item} s"));
     }
 
     [Fact]

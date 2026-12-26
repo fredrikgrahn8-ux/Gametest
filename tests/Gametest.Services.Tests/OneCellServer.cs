@@ -139,6 +139,18 @@ internal sealed class OneCellServer : IAsyncDisposable
 
     public void Send(IMessage message, int player = 1) => Give("state", player, Codec.Encode(message));
 
+    /// <summary>The gateway says that a player's cells have come here from a server that fell.</summary>
+    /// <param name="player">The player.</param>
+    public void IsGiven(int player = 1) => Give("taken", player, []);
+
+    /// <summary>Someone on another cell server shoots a player who is hurt already, and it goes down.</summary>
+    /// <param name="player">The player.</param>
+    public void Downs(int player = 1)
+    {
+        var turn = TurnClock.TurnAt(DateTimeOffset.UtcNow);
+        nats.Give(Subjects.Cell(server, "shadows"), Codec.EncodeInternal(new ShadowCopies(server + 1, [new Other(77, FarOut, ShotTurn: turn, ShotTarget: player, ShotDamage: 30)])));
+    }
+
     /// <summary>The world module gives another server's cells to this one, or a server that came back its own.</summary>
     /// <param name="from">The server that had them.</param>
     public void TakesOverFrom(int from) => GetsAll([new Move(from, server)]);
@@ -162,6 +174,10 @@ internal sealed class OneCellServer : IAsyncDisposable
     /// <param name="subject">The subject.</param>
     /// <returns>Where.</returns>
     public string FirstReplyTo(string subject) => asked.First(a => a.Subject == subject).ReplyTo;
+
+    /// <summary>The ledger's answer to what each holds, as it is now, to the first time it was asked; the server itself asks every two seconds.</summary>
+    /// <returns>When it is given.</returns>
+    public Task TellThingsAgainAsync() => AnswerAsync(Subjects.EconomyThings, Codec.EncodeInternal(new ThingsRequest(true)), FirstReplyTo(Subjects.EconomyThings));
 
     /// <summary>Puts an answer in its inbox by hand.</summary>
     /// <param name="replyTo">Where it was asked to come.</param>

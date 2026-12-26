@@ -109,6 +109,60 @@ public class CellHostKeepsTests
         Assert.Equal(there, Codec.DecodeInternal<HandOver>(Assert.Single(await saves.LoadPlayersAsync([1], CancellationToken.None)).State).State);
     }
 
+    // Else a stop within five seconds after it, with the window still open, would keep it as standing, and it would begin in town
+    // with its ore.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OneWhoFallsIsSavedAtOnceInAKeptWorld(bool keepsWorld)
+    {
+        await using var server = new OneCellServer(saves, ledger, keepsWorld: keepsWorld);
+        server.Join(default, reply: new JoinReply(1, OneCellServer.FarOut, 1, Suit: 0, Body: (byte)BodyState.Damaged));
+        await server.UntilAsync(() => server.Saves.Any(s => s.Players.Length > 0));
+        await server.PastASaveTurnAsync();
+
+        server.Downs();
+
+        // It is told in the turn it falls, after that turn's save is sent.
+        await server.UntilAsync(() => server.Told<DistressNow>().Any(d => d.State == (byte)DistressState.Down));
+        List<SaveRequest> fell = [.. server.Saves.Where(s => s.Players.Any(p => p.Player.Body == (byte)BodyState.Downed))];
+        if (keepsWorld)
+        {
+            Assert.NotEmpty(fell);
+            Assert.NotEqual(0u, Assert.Single(fell[0].Players).Player.DownedAt);
+        }
+        else
+        {
+            Assert.All(fell, s => Assert.True(Cell.SavesAt(s.Turn), "a save out of its turn"));
+        }
+    }
+
+    // It came in, and its server fell before it had saved it. The row that server wrote last evening is not of where it stands now.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LastEveningsRowIsNotWhatATakeoverGoesBy(bool keepsWorld)
+    {
+        var (suit, tool) = await OneCellServer.FetchAsync(ledger);
+        await OneCellServer.SavedAsync(saves, 2, Wearing(suit, tool) with { State = OneCellServer.FarOut, Suit = 30, Body = (byte)BodyState.Damaged });
+        await using var server = new OneCellServer(saves, ledger, owners: (1, 2), keepsWorld: keepsWorld);
+        await server.UntilAsync(() => server.All<OwnedReport>(Subjects.WorldOwned).Any());
+
+        server.TakesOverFrom(2);
+        await server.UntilAsync(() => server.Log.Any(l => l.StartsWith("loads the save of cell server 2: ", StringComparison.Ordinal)));
+        server.IsGiven();
+        server.Send(PlayerState.Of(50, OneCellServer.AtLocker, false, false, 0));
+
+        await server.UntilAsync(() => server.Log.Any(l => l.StartsWith("took up 1", StringComparison.Ordinal)));
+        await server.UntilAsync(() => server.Saves.Any(s => s.Players.Length > 0));
+        var saved = server.Saves.First(s => s.Players.Length > 0).Players[0].Player;
+        Assert.Contains(keepsWorld ? "took up 1" : "took up 1 from the save", server.Log);
+        Assert.Equal(keepsWorld ? ((byte)100, (byte)BodyState.Healthy) : ((byte)30, (byte)BodyState.Damaged), (saved.Suit, saved.Body));
+
+        // What it wore it has on in either case.
+        await server.UntilAsync(() => server.Told<BackpackNow>().Any(b => b.Carried.Length == 2 && b.Places!.Contains(Chest)));
+    }
+
     // It closed the window before the saving had answered: the row from the evening before still says what it wore.
     [Fact]
     public async Task ALeaverWhoseRowHasNotComeLeavesItAsItWas()
@@ -149,7 +203,7 @@ public class CellHostKeepsTests
         await server.UntilAsync(() => server.Told<BackpackNow>().Any(b => b.Places!.Contains(Chest)));
     }
 
-    // It lay far out when all was closed. Its tool and its ore stay there in a backpack, its suit stays on it, and it wakes in town.
+    // It lay far out when all was closed, and comes in the cell server's first turn, before the saving answers. Its tool and its ore stay there in a backpack, its suit stays on it, and it wakes in town.
     [Fact]
     public async Task OneWhoLayDownWhenAllWasClosedWakesInTownWithItsSuitOn()
     {
@@ -161,8 +215,15 @@ public class CellHostKeepsTests
         var reply = world.Join(1);
         Assert.Equal((OneCellServer.FarOut, (byte)BodyState.Downed), (reply.Place, reply.Body));
 
-        await using var server = new OneCellServer(saves, ledger);
+        await using var server = new OneCellServer(saves, ledger, silentTo: Subjects.SavingLoadPlayers);
         server.Join(default, reply: reply);
+
+        // The ledger has said what it carries, and its time is up; but which of it is its suit is not known yet.
+        await server.UntilAsync(() => server.Told<BackpackNow>().Any(b => b.Carried.Length == 2));
+        await Task.Delay(300);
+        Assert.DoesNotContain(server.All<BookRequest>(Subjects.EconomyBook), b => b.And.Any(l => l.Asset == LedgerAssets.Crate(tool)));
+        await server.AnswerHeldAsync(Subjects.SavingLoadPlayers);
+        await server.TellThingsAgainAsync();
         await server.UntilAsync(() => server.Log.Contains("distress: player 1 wakes in the outpost"));
         var seen = TurnClock.TurnAt(DateTimeOffset.UtcNow);
         await server.UntilAsync(() => server.Saves.Any(s => s.Players.Any(p => p.Player.Body == (byte)BodyState.Healthy)));

@@ -27,6 +27,11 @@ public sealed partial class CellHost
         foreach (var (playerId, message) in cell.DistressToTell())
         {
             toPlayers.Add((playerId, true, message));
+            if (message.State != (byte)DistressState.Up)
+            {
+                // One who falls, or calls, is saved in this turn: a stop before the next save would else keep it as standing.
+                saveNow.Add(playerId);
+            }
         }
 
         foreach (var (playerId, message, from) in cell.EmptiedToTell())

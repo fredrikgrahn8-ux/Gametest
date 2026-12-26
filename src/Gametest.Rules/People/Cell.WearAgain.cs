@@ -10,18 +10,20 @@ public sealed partial class Cell
 {
     /// <summary>
     /// How many turns, five seconds, one is kept from leaving for another cell server and from falling because it is not known
-    /// yet what it wore. After them it goes on with its things in the backpack; what comes later still counts.
+    /// yet what it wore. After them it goes on with its things in the backpack. What comes later still counts for as long as it is a
+    /// member here; with a hand-over it is lost, for the next cell server asks for no saved row.
     /// </summary>
     public const uint WearWaitTurns = 5 * ServerTurnsPerSecond;
 
     /// <summary>A member's saved row has been asked for: until it comes it is not known what it wore (<see cref="WaitsToWear"/>).</summary>
     /// <param name="playerId">The player; one that is not a member is ignored.</param>
-    public void AwaitWorn(int playerId)
+    /// <param name="turn">The turn it is asked for in. The cell's own is not known before its first <see cref="Tick"/>.</param>
+    public void AwaitWorn(int playerId, uint turn)
     {
         if (members.TryGetValue(playerId, out var member))
         {
             member.WornAwaited = true;
-            member.WearBy = Turn + WearWaitTurns;
+            member.WearBy = turn + WearWaitTurns;
         }
     }
 
