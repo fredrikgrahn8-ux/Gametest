@@ -80,6 +80,73 @@ public class GaitTests
         }
     }
 
+    // They jog and run by movements of their own, at the speeds where the clips do, and their feet keep up; whoever walks or stands does it as before.
+    [Theory]
+    [InlineData(5, 1.0, Gait.Trot)]
+    [InlineData(5, 0.95, Gait.Trot)]
+    [InlineData(3, 1.0, Gait.Trot)]
+    [InlineData(8, 1.0, Gait.Run)]
+    [InlineData(8, 0.95, Gait.Run)]
+    public void TheTwoPeopleHaveAJogAndARunOfTheirOwn(double speed, double legs, string clip)
+    {
+        var pick = Gait.OfPeople(Gait.Pick(speed, legs), speed, legs);
+
+        Assert.Equal(clip, pick.Clip);
+        Near(speed, pick.PlayRate * Gait.NaturalSpeed(pick, legs));
+        foreach (var slow in new[] { 0, 0.5, 2 })
+        {
+            Assert.Equal(Gait.Pick(slow, legs), Gait.OfPeople(Gait.Pick(slow, legs), slow, legs));
+        }
+    }
+
+    [Theory]
+    [InlineData(0, -1, 0)]
+    [InlineData(1, 0, 90)]
+    [InlineData(0, 1, 180)]
+    [InlineData(-1, 0, -90)]
+    [InlineData(2, -2, 45)]
+    public void AWayIsSaidAsAHeadingIs(double x, double z, double degrees) => Near(degrees, Gait.Bearing(x, z));
+
+    // Another's way is read from where it is seen, in whole centimetres and sixty times a second: at a stroll less than three of them at a time.
+    [Theory]
+    [InlineData(1.7, 20)]
+    [InlineData(1.7, 205)]
+    [InlineData(5, 77)]
+    [InlineData(8, -60)]
+    public void AnothersWayIsReadFromItsMoves(double speed, double heading)
+    {
+        var tracker = new GaitTracker();
+        var (sin, cos) = Math.SinCos(heading * Math.PI / 180);
+        for (var i = 0; i < 90; i++)
+        {
+            var ms = i * 1000L / 60;
+            tracker.Observe(ms, Math.Round(speed * ms * sin / 10) / 100, Math.Round(-speed * ms * cos / 10) / 100);
+            if (i > 20)
+            {
+                Assert.InRange(Math.Abs(Math.IEEERemainder(tracker.Bearing - heading, 360)), 0, 5);
+            }
+        }
+    }
+
+    [Fact]
+    public void WhoStopsAndGoesAnotherWayHasTheNewOneAtOnce()
+    {
+        var tracker = new GaitTracker();
+        for (var i = 0; i <= 10; i++)
+        {
+            tracker.Observe(i * 20, i * 0.1, 0);
+        }
+
+        Near(90, tracker.Bearing);
+        tracker.Observe(1000, 1, 0.1);
+        Near(180, tracker.Bearing);
+
+        // Nor is where one has been put a way that one went.
+        tracker.Observe(1020, -500, 0.1);
+        tracker.Observe(1040, -500, 0);
+        Near(0, tracker.Bearing);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(5)]

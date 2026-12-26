@@ -22,6 +22,16 @@ public class StrollSoundTests
         Assert.Equal(0, StepSounds.PerSecond(0, strolls: true));
     }
 
+    // The jog and the run are the two people's own: with a load one takes some 170 steps a minute at 5 m/s, and more of them in a run.
+    [Fact]
+    public void AJogIsHeardAsOftenAsTheFigureSetsAFootDown()
+    {
+        Assert.Equal(2 * Gait.OfPeople(Gait.Pick(5), 5).PlayRate / 0.73, StepSounds.PerSecond(5), 1e-9);
+        Assert.Equal(2 * Gait.OfPeople(Gait.Pick(8), 8).PlayRate / 0.625, StepSounds.PerSecond(8), 1e-9);
+        Assert.InRange(60 * StepSounds.PerSecond(5), 160, 180);
+        Assert.InRange(60 * StepSounds.PerSecond(8), 185, 210);
+    }
+
     [Fact]
     public void TheOwnStepsAreLouderThanACreepsAndQuieterThanAJogs()
     {

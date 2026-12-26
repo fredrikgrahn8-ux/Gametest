@@ -15,10 +15,10 @@ public sealed class StepSounds
     /// <summary>From this load the straps are heard.</summary>
     public const int HeavyFromKg = 10;
 
-    // The seconds of the clips the figure walks by, each two steps long (measured in UAL1_Standard, which the stroll is made from too).
+    // The seconds of the clips the two people walk by, each two steps long: the walk of UAL1_Standard, which the stroll is made from too, and the jog and the run of tools/quaternius/extract.gd.
     private const double WalkClipSeconds = 1.3333;
-    private const double JogClipSeconds = 0.9333;
-    private const double SprintClipSeconds = 0.6667;
+    private const double TrotClipSeconds = 0.73;
+    private const double RunClipSeconds = 0.625;
 
     // The first foot comes down a little after one begins to move.
     private double _phase = 0.6;
@@ -31,12 +31,12 @@ public sealed class StepSounds
     public static double PerSecond(double metresPerSecond, bool strolls = false)
     {
         var shown = Math.Clamp(metresPerSecond, 0, Gait.MaxShownSpeed);
-        var pick = Gait.AsSaid(Gait.Pick(shown), strolls, shown);
+        var pick = Gait.AsSaid(Gait.OfPeople(Gait.Pick(shown), shown), strolls, shown);
         return pick.Clip switch
         {
             Gait.Walk or Gait.Stroll => 2 * pick.PlayRate / WalkClipSeconds,
-            Gait.Jog => 2 * pick.PlayRate / JogClipSeconds,
-            Gait.Sprint => 2 * pick.PlayRate / SprintClipSeconds,
+            Gait.Trot => 2 * pick.PlayRate / TrotClipSeconds,
+            Gait.Run => 2 * pick.PlayRate / RunClipSeconds,
             _ => 0,
         };
     }

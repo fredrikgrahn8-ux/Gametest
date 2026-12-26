@@ -47,6 +47,37 @@ const TOES_LEAVE := 0.67
 ## The ankle's and the ball's height over the ground when the foot is flat on it, in this skeleton.
 const FLAT_ANKLE := 0.103
 const FLAT_BALL := 0.016
+## The jog and the run of the two people, for 5 and 8 m/s. The pack's own leap: at 5 m/s its jog takes 108 steps a minute of 2.8 m each,
+## is off the ground for 0.35 s of every step, and carries the hips up and down by 25 cm. So the legs' way is worked out anew
+## for shorter and more steps, and the arms alone are the clip's. Each foot comes down BALL_AHEAD of the hips' joint, goes back with the ground while it stands, and leaves
+## it at BALL_BEHIND; so long as it stands, and so long as the body is in the air between, is said by the speed and the length. What falls falls as it does on
+## Earth: in the air the hips go up and down by gravity, and over the standing leg they are let down and pushed up so that the speed is one and the same where the
+## two meet. HIPS_LOW is how high the joint of the hip is when it is lowest: the knee is bent under a load.
+## The swing says for parts of it, 0 to 1, where the ankle is before the joint, how high over the ground, and the foot's slant in degrees; at 30 it is flat.
+const RUNS := {
+	"Trot": {
+		"source": "Jog_Fwd_Loop", "source_stands": 0.10, "length": 0.73, "ground": 4.70, "ball_ahead": 0.47, "ball_behind": -0.46, "hips_low": 0.787, "lands_at": 25.0, "leaves_at": 86.0, "trunk": 0.5,
+		"swing": [[0.16, -0.52, 0.31, 110.0], [0.36, -0.30, 0.39, 114.0], [0.56, 0.05, 0.33, 82.0], [0.76, 0.29, 0.22, 42.0], [0.91, 0.36, 0.155, 25.0]],
+	},
+	"Run": {
+		"source": "Sprint_Loop", "source_stands": 0.11, "length": 0.625, "ground": 7.50, "ball_ahead": 0.46, "ball_behind": -0.45, "hips_low": 0.804, "lands_at": 36.0, "leaves_at": 88.0, "trunk": 0.6,
+		"swing": [[0.15, -0.52, 0.36, 116.0], [0.36, -0.31, 0.49, 122.0], [0.56, 0.09, 0.43, 88.0], [0.76, 0.35, 0.29, 46.0], [0.91, 0.37, 0.19, 34.0]],
+	},
+}
+const RUN_KEYS := 48
+const GRAVITY := 9.81
+## The foot's slant when it is flat on the ground: from the ball up to the ankle.
+const FLAT_SLANT := 30.0
+## The two people's legs are a little longer for their hips' height than the pack's own figure's, which lifts a foot whose knee is bent: it is let down so much, in metres.
+const PRESSED := 0.014
+## How much of the clip's twisting of the trunk is kept: who carries a weapon in both hands does not throw the shoulders from side to side.
+const TRUNK_TWISTS := 0.25
+## How fast an ankle comes down as its foot is set down, in metres a swing.
+const LANDS := -1.1
+## How far the hips turn with the legs, in degrees to either side.
+const HIPS_SWING := 5.0
+## How near the middle the feet come down beside where the clip has them.
+const NARROWER := 0.85
 const BODY_SOURCE := "Base Characters/Godot - UE/Superhero_Male_FullBody.gltf"
 const ANIMATION_SOURCE := "Unreal-Godot/UAL1_Standard.glb"
 const ROOT_MOTION_SOURCE := "Unreal-Godot/UAL1_Standard_RM.glb"
@@ -268,6 +299,8 @@ func _write_library(imported_res: String, library_res: String, clips: Array[Stri
 		library.add_animation(pose, _moment(whole, poses[pose][1]))
 	if with_stroll:
 		library.add_animation(STROLL, _stroll(player, _find_skeleton(scene)))
+		for run: String in RUNS:
+			library.add_animation(run, _running(player, _find_skeleton(scene), run, RUNS[run]))
 	scene.free()
 	if failed != OK:
 		return failed
@@ -324,6 +357,164 @@ func _stroll(player: AnimationPlayer, skeleton: Skeleton3D) -> Animation:
 			made.rotation_track_insert_key(tracks[side + "Toes"], at, _local(leg.foot, leg.toes))
 	print("stroll: a leg is drawn out to %.2f %% of its length at the most" % (straightest * 100))
 	return made
+
+
+## A jog or a run (see RUNS), in the skeleton's own space as the calm walk is.
+func _running(player: AnimationPlayer, skeleton: Skeleton3D, name: String, run: Dictionary) -> Animation:
+	var source := player.get_animation(_imported_name(player, run.source))
+	var upright := player.get_animation(_imported_name(player, STROLL_ARMS))
+	var stands: float = (run.ball_ahead - run.ball_behind) / run.ground
+	var flies: float = run.length / 2.0 - stands
+	var made := source.duplicate(true) as Animation
+	made.length = run.length
+	var hips_track := _emptied(made, "Hips", Animation.TYPE_POSITION_3D)
+	var tracks := {}
+	for track in made.get_track_count():
+		if made.track_get_type(track) == Animation.TYPE_ROTATION_3D:
+			var bone := String(made.track_get_path(track).get_concatenated_subnames())
+			tracks[bone] = _emptied(made, bone, Animation.TYPE_ROTATION_3D)
+
+	var trunk := {}
+	for bone: String in ["Hips", "Chest", "UpperChest"]:
+		trunk[bone] = _middle(upright, skeleton, bone).slerp(_middle(source, skeleton, bone), run.trunk)
+	var joint_over := _posed(source, skeleton, "Hips", 0.0) * _posed(source, skeleton, "LeftUpperLeg", 0.0).origin
+	var joint_height: float = joint_over.y - _posed(source, skeleton, "Hips", 0.0).origin.y
+	var flat := {}
+	for side: String in HEEL:
+		# In the walk a foot is flat a little after its heel has come down.
+		flat[side] = _in_whole(upright, skeleton, side + "Toes", (0.2 if side == "Left" else 0.7) * upright.length).basis
+	var looks := _in_whole(upright, skeleton, "Head", 0.0).basis.get_rotation_quaternion()
+	var straightest := 0.0
+	for key in RUN_KEYS + 1:
+		var part := float(key) / RUN_KEYS
+		var at: float = run.length * part
+		# The clip's own standing leg is upright when this one's is.
+		var then := fposmod(part - stands / 2.0 / run.length + run.source_stands, 1.0) * source.length
+		# The side whose leg is ahead goes ahead with it, and the chest does not.
+		var swung := Quaternion(Vector3.UP, -deg_to_rad(HIPS_SWING) * cos(TAU * part))
+		for bone: String in tracks:
+			if bone in ["Neck", "Head"]:
+				continue
+			var own := _posed(source, skeleton, bone, then).basis.get_rotation_quaternion()
+			if trunk.has(bone):
+				own = trunk[bone] * Quaternion.IDENTITY.slerp(_middle(source, skeleton, bone).inverse() * own, TRUNK_TWISTS)
+			made.rotation_track_insert_key(tracks[bone], at, own.normalized())
+
+		var root := _posed(source, skeleton, "Root", then)
+		var was := root * _posed(source, skeleton, "Hips", then)
+		var steady: Basis = root.basis * Basis(made.rotation_track_interpolate(tracks["Hips"], at))
+		var hips := Transform3D(Basis(swung) * steady, was.origin)
+		made.track_remove_key_at_time(tracks["Hips"], at)
+		made.rotation_track_insert_key(tracks["Hips"], at, _local(root.basis, hips.basis))
+		var spine := _posed(source, skeleton, "Spine", then).basis
+		var chest := made.rotation_track_interpolate(tracks["Chest"], at)
+		made.track_remove_key_at_time(tracks["Chest"], at)
+		made.rotation_track_insert_key(tracks["Chest"], at, _local(hips.basis * spine, steady * spine * Basis(chest)))
+		# The head looks where one goes, whatever the chest does.
+		var over: Basis = steady * spine * Basis(chest) * Basis(made.rotation_track_interpolate(tracks["UpperChest"], at))
+		var neck := Basis(over.get_rotation_quaternion().slerp(looks, 0.5))
+		for part_of: Array in [["Neck", over, neck], ["Head", neck, Basis(looks)]]:
+			made.rotation_track_insert_key(tracks[part_of[0]], at, _local(part_of[1], part_of[2]))
+		hips.origin.y = run.hips_low - joint_height + _fallen(fposmod(at, run.length / 2.0), stands, flies)
+		made.position_track_insert_key(hips_track, at, root.affine_inverse() * hips.origin / skeleton.motion_scale)
+		for side: String in HEEL:
+			var upper := was * _posed(source, skeleton, side + "UpperLeg", then)
+			var lower := upper * _posed(source, skeleton, side + "LowerLeg", then)
+			var foot := lower * _posed(source, skeleton, side + "Foot", then)
+			var toes := foot * _posed(source, skeleton, side + "Toes", then)
+			var hip := hips * _posed(source, skeleton, side + "UpperLeg", then).origin
+			var since := fposmod(at - (0.0 if side == "Left" else run.length / 2.0), run.length)
+			var goes := _step_at(run, since, stands, foot.origin.distance_to(toes.origin))
+			var sole := foot.origin - toes.origin
+			var slant := Basis(Vector3.RIGHT, deg_to_rad(goes.slant) - atan2(sole.y, -sole.z))
+			var leg := {
+				"knee_was": lower.origin - upper.origin, "shin_was": foot.origin - lower.origin, "upper": upper.basis, "lower": lower.basis,
+				"thigh": upper.origin.distance_to(lower.origin), "shin": lower.origin.distance_to(foot.origin),
+				"ankle": Vector3(foot.origin.x * NARROWER, goes.high, hip.z + goes.ahead),
+			}
+			straightest = maxf(straightest, hip.distance_to(leg.ankle) / (leg.thigh + leg.shin))
+			var turned := _bent(leg, hip)
+			# The toes lie on the ground while the ball does, and go with the foot when it is up.
+			var up: float = 0.0 if goes.swings <= 0.0 else smoothstep(0.0, 0.25, goes.swings) * (1.0 - smoothstep(0.85, 1.0, goes.swings))
+			var toes_turned := Basis(Vector3.RIGHT, deg_to_rad((goes.slant - FLAT_SLANT) * up)) * flat[side] as Basis
+			var foot_turned := slant * foot.basis
+			made.rotation_track_insert_key(tracks[side + "UpperLeg"], at, _local(hips.basis, turned[0]))
+			made.rotation_track_insert_key(tracks[side + "LowerLeg"], at, _local(turned[0], turned[1]))
+			made.rotation_track_insert_key(tracks[side + "Foot"], at, _local(turned[1], foot_turned))
+			made.rotation_track_insert_key(tracks[side + "Toes"], at, _local(foot_turned, toes_turned))
+	print("%s: %.0f steps a minute of %.2f m, each foot stands %.3f s, %.3f s in the air between; the hips go %.1f cm up and down; a leg is drawn out to %.2f %% of its length at the most" % [
+		name, 120.0 / run.length, run.ground * run.length / 2.0, stands, flies, 100.0 * (_fallen(stands + flies / 2.0, stands, flies) - _fallen(stands / 2.0, stands, flies)), straightest * 100])
+	return made
+
+
+## How high the hips are over their lowest, so long after a foot came down.
+func _fallen(since: float, stands: float, flies: float) -> float:
+	var leaves := GRAVITY * flies / 2.0
+	var depth := leaves * stands / PI
+	if since < stands:
+		return depth * (1.0 - sin(PI * since / stands))
+	var time := since - stands
+	return depth + leaves * time - GRAVITY * time * time / 2.0
+
+
+## Where an ankle is so long after its foot came down: how far ahead of the hips and how high, how the foot slants, and how much of its swing is done.
+func _step_at(run: Dictionary, since: float, stands: float, sole: float) -> Dictionary:
+	if since <= stands:
+		return _standing(run, since, stands, sole)
+	var swings: float = run.length - stands
+	var u := (since - stands) / swings
+	var small := 0.001
+	var leaves := _standing(run, stands, stands, sole)
+	var leaving := _standing(run, stands - small, stands, sole)
+	var lands := _standing(run, 0.0, stands, sole)
+	var landing := _standing(run, small, stands, sole)
+	var points: Array = [[0.0, leaves.ahead, leaves.high, leaves.slant]] + run.swing + [[1.0, lands.ahead, lands.high, lands.slant]]
+	var slopes := []
+	for i in points.size():
+		var slope := []
+		for what in ["ahead", "high", "slant"]:
+			var c := slope.size() + 1
+			if i == 0:
+				slope.append((leaves[what] - leaving[what]) / small * swings)
+			elif i == points.size() - 1:
+				# The foot is set down and does not glide in over the ground.
+				slope.append(LANDS if what == "high" else (landing[what] - lands[what]) / small * swings)
+			else:
+				slope.append((points[i + 1][c] - points[i - 1][c]) / (points[i + 1][0] - points[i - 1][0]))
+		slopes.append(slope)
+	var i := 0
+	while u > points[i + 1][0]:
+		i += 1
+	var wide: float = points[i + 1][0] - points[i][0]
+	var p: float = (u - points[i][0]) / wide
+	var value := func(c: int) -> float:
+		return (points[i][c] * (1 + 2 * p) + slopes[i][c - 1] * wide * p) * (1 - p) * (1 - p) + (points[i + 1][c] * (3 - 2 * p) - slopes[i + 1][c - 1] * wide * (1 - p)) * p * p
+	return {"ahead": value.call(1), "high": value.call(2), "slant": value.call(3), "swings": u}
+
+
+## The same while the foot stands: its ball goes back with the ground, the heel comes down at once and up again in the later half.
+func _standing(run: Dictionary, since: float, stands: float, sole: float) -> Dictionary:
+	var part := since / stands
+	var slant: float = lerpf(run.lands_at, FLAT_SLANT, smoothstep(0.0, 0.2, part)) + (run.leaves_at - FLAT_SLANT) * pow(maxf(0.0, part - 0.4) / 0.6, 1.6)
+	var turned := deg_to_rad(slant)
+	return {"ahead": run.ball_ahead - run.ground * since - sole * cos(turned), "high": FLAT_BALL - PRESSED * smoothstep(0.0, 0.7, part) + sole * sin(turned), "slant": slant, "swings": 0.0}
+
+
+## A bone's turn in the middle of all that it does in a clip.
+func _middle(clip: Animation, skeleton: Skeleton3D, bone: String) -> Quaternion:
+	var sum := Quaternion(0, 0, 0, 0)
+	var first := _posed(clip, skeleton, bone, 0.0).basis.get_rotation_quaternion()
+	for i in 32:
+		var one := _posed(clip, skeleton, bone, clip.length * i / 32.0).basis.get_rotation_quaternion()
+		sum += one if one.dot(first) >= 0 else -one
+	return sum.normalized()
+
+
+## A bone's pose in a clip at a moment, in the skeleton's space.
+func _in_whole(clip: Animation, skeleton: Skeleton3D, bone: String, at: float) -> Transform3D:
+	var pose := _posed(clip, skeleton, bone, at)
+	var parent := skeleton.get_bone_parent(skeleton.find_bone(bone))
+	return pose if parent < 0 else _in_whole(clip, skeleton, skeleton.get_bone_name(parent), at) * pose
 
 
 ## The arms of one clip in place of another's: every bone of them, by the turns they have on the trunk.
