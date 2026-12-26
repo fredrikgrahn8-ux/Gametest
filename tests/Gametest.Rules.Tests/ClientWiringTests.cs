@@ -12,6 +12,8 @@ public partial class ClientWiringTests
 
     private static string Match { get; } = ClientProject.RepoFile("client", "Match.cs");
 
+    private static string OnScreen { get; } = ClientProject.RepoFile("client", "MatchGui.cs").ReplaceLineEndings("\n");
+
     private static string[] MatchFiles { get; } = [Match, .. Beside.Select(f => ClientProject.RepoFile("client", f))];
 
     // A key that is touched between two long frames is known by its event alone, and only the events of these actions are taken.
@@ -74,6 +76,52 @@ public partial class ClientWiringTests
         Assert.Contains("connection?.SendReliable(ThingPick.Take(id));", gui, StringComparison.Ordinal);
     }
 
+    // Before the camera has the motion and before a click takes the mouse, which stays captured with the bag open.
+    [Fact]
+    public void InTheOpenBagTheMouseIsThePointersAndNotTheCameras()
+    {
+        string[] order =
+        [
+            "            case InputEventMouseMotion motion when PointsInBag:\n",
+            "                PointInBag(motion.Relative);\n                break;\n",
+            "            case InputEventMouseButton { ButtonIndex: MouseButton.Left } button when PointsInBag:\n                HandInBag(button.Pressed);\n                break;\n",
+            "            case InputEventMouseMotion motion when Input.MouseMode == Input.MouseModeEnum.Captured:\n                Look(motion.Relative.X",
+            "            case InputEventMouseButton { Pressed: true }:\n                Input.MouseMode = Input.MouseModeEnum.Captured;\n",
+        ];
+        var places = order.Select(o => Match.ReplaceLineEndings("\n").IndexOf(o, StringComparison.Ordinal)).ToArray();
+
+        Assert.All(places, p => Assert.True(p > 0, "client/Match.cs no longer gives the mouse to the open bag the way this test reads it: change the test with it"));
+        Assert.Equal(places.Order(), places);
+        Assert.Contains("private bool PointsInBag => bagOpen && Input.MouseMode == Input.MouseModeEnum.Captured;", OnScreen, StringComparison.Ordinal);
+        Assert.DoesNotContain("Look(", Body("private void PointInBag(Vector2 by)"), StringComparison.Ordinal);
+    }
+
+    // Where a thing lies in the bag is the player's own: the button asks the hand and the slots, and no message goes.
+    [Fact]
+    public void TheButtonInTheOpenBagMovesByTheRulesAndTellsNobody()
+    {
+        var hand = Body("private void HandInBag(bool down)");
+        Assert.Contains("bagHand.Down(SlotPointedAt);", hand, StringComparison.Ordinal);
+        Assert.Contains("bagHand.Up(SlotPointedAt) is { } move && bagSlots.Move(move.From, move.To)", hand, StringComparison.Ordinal);
+        Assert.DoesNotContain("connection", hand, StringComparison.Ordinal);
+        Assert.Contains("screen.SlotAt(at)", OnScreen, StringComparison.Ordinal);
+
+        // What is held stays the chosen one, whatever the pointer goes over.
+        Assert.Contains("Choose(bagHand.Held ?? SlotPointedAt);", Body("private void LookAtScreen(ulong now)"), StringComparison.Ordinal);
+        Assert.Contains("screen.Hold(bagHand.Held is { } held && held == chosenSlot);", Body("private void LookAtScreen(ulong now)"), StringComparison.Ordinal);
+    }
+
+    // Else the button that comes up later, over another square or in a bag opened anew, moves what was held before.
+    [Fact]
+    public void WhatIsHeldInTheBagIsLetGoWhenTheMouseOrTheBagIsGone()
+    {
+        var match = Match.ReplaceLineEndings("\n");
+        Assert.Contains("@event.IsActionPressed(\"hand_over\"):\n                bagHand.LetGo();\n", match, StringComparison.Ordinal);
+        Assert.Contains("@event.IsActionPressed(\"release_mouse\"):\n                bagHand.LetGo();\n", match, StringComparison.Ordinal);
+        Assert.Contains("        hasControls = value;\n        bagHand.LetGo();\n", match, StringComparison.Ordinal);
+        Assert.Matches(@"if \(!bagOpen\)\n        \{[^}]*bagHand\.LetGo\(\);\n            screen\.Point\(null\);\n        \}", Body("private void LookAtScreen(ulong now)"));
+    }
+
     // The frame of one who aims goes by the camera and the players as they stand when the picture is drawn: asked for before them it trails a picture behind.
     [Fact]
     public void TheAimsFrameFollowsWhenTheCameraAndThePlayersHaveTheirPlaces()
@@ -85,6 +133,14 @@ public partial class ClientWiringTests
         Assert.Equal(places.Order(), places);
         Assert.Single(MatchFiles, f => f.Contains("screen.Follow(", StringComparison.Ordinal));
         Assert.Contains("private void FollowTarget()", ClientProject.RepoFile("client", "MatchGui.cs"), StringComparison.Ordinal);
+    }
+
+    // A method of MatchGui.cs, to its last brace.
+    private static string Body(string head)
+    {
+        var from = OnScreen.IndexOf(head, StringComparison.Ordinal);
+        Assert.True(from > 0, $"client/MatchGui.cs no longer has \"{head}\": change the test with it");
+        return OnScreen[from..OnScreen.IndexOf("\n    }\n", from, StringComparison.Ordinal)];
     }
 
     [GeneratedRegex(@"TapActions =\s*\[(.*?)\];", RegexOptions.Singleline)]

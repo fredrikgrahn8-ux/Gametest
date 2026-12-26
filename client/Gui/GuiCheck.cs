@@ -38,6 +38,9 @@ public partial class GuiCheck : Node
     // Half of a screen at 1920 x 1080, as each of a test match's two windows has it: narrow, and the hardest to fit.
     private const string SideBySide = "960x1040";
 
+    // The same without a frame round the window: there the open bag has no room for eight squares in a row, and has four.
+    private const string FourInARow = "960x1080";
+
     // The most of the player's own figure that the card may stand over, in per cent: a hem of the coat, or the few words before the key.
     private const double OverTheFigureAtMostPercent = 4;
 
@@ -91,7 +94,7 @@ public partial class GuiCheck : Node
     private static readonly (string Name, int Moment, GuiState State)[] Crowded =
     [
         ("everything at once", 7, GuiStates.All[7].State with { Notice = From(GuiSide.Right), Target = GuiStates.All[9].State.Target }),
-        ("everything and the bag", 7, GuiStates.All[7].State with { Notice = From(GuiSide.Right), BagOpen = true }),
+        ("everything and the bag", 7, GuiStates.All[7].State with { Notice = From(GuiSide.Right), BagOpen = true, ChosenSlot = 0 }),
         ("at work, heard from behind", 7, GuiStates.All[6].State with { Notice = From(GuiSide.Behind) }),
         ("seen from ahead", 1, GuiStates.All[1].State with { Notice = new(NoticedBy.Player, 2, Channels.Light, GuiSide.Ahead) }),
         ("the longest facts, and the left", 5, new GuiState { Silo = new(0, WorkWay.Fast, Silo.Ore), Notice = From(GuiSide.Left) }),
@@ -100,7 +103,10 @@ public partial class GuiCheck : Node
         ("the bag, heard from its side", 10, GuiStates.All[10].State with { Notice = From(GuiSide.Left) }),
         ("the alarm, with a buoy", 7, AfterTheAlarm with { Notice = From(GuiSide.Right) }),
         ("the alarm alone", 7, AfterTheAlarm),
-        ("a full bag, and the same", 10, new GuiState { BagOpen = true, Carried = [.. Enumerable.Repeat(GuiStates.All[10].State.Carried[2], 12)], ChosenSlot = 8, Notice = From(GuiSide.Left) }),
+        ("a full bag, and the same", 10, BagWith(12, 5, 100) with { ChosenSlot = 12, Notice = From(GuiSide.Left) }),
+        ("eighteen in the bag", 10, BagWith(17, 0, 0) with { ChosenSlot = 17 }),
+        ("only a cassette in the bag", 10, BagWith(0, 0, 0) with { ChosenSlot = 0 }),
+        ("ore is chosen in the bag", 10, BagWith(1, 1, 475) with { ChosenSlot = 4 }),
     ];
 
     private readonly GuiView view = new() { Still = true };
@@ -110,6 +116,19 @@ public partial class GuiCheck : Node
     private GuiLimits limits = null!;
     private string? outFolder;
     private int broken;
+
+    // An open bag with so many breaching tools, whose name is the longest, a cassette, whose own line is, and packs and ore.
+    private static GuiState BagWith(int tools, int packs, int ore) => new()
+    {
+        BagOpen = true,
+        Carried =
+        [
+            .. Enumerable.Repeat(new Carried(GearThings.TestTool, GearPlace.None), tools),
+            GuiStates.All[10].State.Carried[2],
+            .. Enumerable.Repeat(new Carried(CellThings.Pack, GearPlace.None, 500), packs),
+        ],
+        Ore = ore,
+    };
 
     private static Notice From(GuiSide side) => GuiStates.All[2].State.Notice! with { Side = side };
 
@@ -184,6 +203,23 @@ public partial class GuiCheck : Node
                 var scene = GuiStates.InTheMatch[i];
                 await MeasureAll(size, $"{GuiStates.All.Count + Crowded.Length + i + 1:00} {scene.Name}", scene.Still, scene.State);
             }
+        }
+
+        if (asked is null)
+        {
+            await FourInARowIsMeasured();
+        }
+    }
+
+    // Only what stands in the bag's place is laid out in another way there.
+    private async Task FourInARowIsMeasured()
+    {
+        var all = GuiStates.All.Select((s, i) => (s.Name, Still: i, s.State))
+            .Concat(Crowded.Select(c => (c.Name, Still: c.Moment, c.State)))
+            .Concat(GuiStates.InTheMatch.Select(s => (s.Name, s.Still, s.State)));
+        foreach (var (moment, i) in all.Select((m, i) => (m, i)).Where(m => m.m.State.BagOpen))
+        {
+            await MeasureAll(ReadSize(FourInARow), $"{i + 1:00} {moment.Name}", moment.Still, moment.State);
         }
     }
 
@@ -350,6 +386,7 @@ public partial class GuiCheck : Node
         var most = items.Select(i => i.Words).DefaultIfEmpty(0).Max();
         var collides = Collides(size) ?? CollidesAtTheLeft(size);
         var unsaid = Unsaid(items);
+        var struck = OnALine();
         var coveredAtMost = alt ? limits.CoveredWithAltAtMostPercent
             : told == Told.Known ? limits.CoveredKnownAtMostPercent : limits.CoveredFirstTimesAtMostPercent;
         var line = Text(
@@ -364,6 +401,7 @@ public partial class GuiCheck : Node
                 (words.Count == 0 || smallest >= textAtLeast, $"text at least {textAtLeast} px"),
                 (collides is null, $"words on words, or outside the window: {collides}"),
                 (unsaid is null, $"every word is drawn: \"{unsaid}\" is not"),
+                (struck is null, $"no line through the bag's words: \"{struck}\" has one"),
                 (over.Percent <= OverTheFigureAtMostPercent, Text($"the card over the player: {over.Percent:0.0} % of the figure, {over.Camera}")),
                 (least.Contrast >= limits.ContrastAtLeast, Text($"contrast at least {limits.ContrastAtLeast}")),
             ],
@@ -378,6 +416,14 @@ public partial class GuiCheck : Node
         return items.Where(i => i.Kind is GuiKind.Notice or GuiKind.Word or GuiKind.Self)
             .SelectMany(i => i.Facts.Prepend(i.Title))
             .FirstOrDefault(said => !drawn.Exists(w => w.Contains(said, StringComparison.Ordinal)));
+    }
+
+    // The first words in the open bag that a line goes through; null when none are. The squares are made of lines, so a name that is
+    // not whole inside its square is among them.
+    private string? OnALine()
+    {
+        var lines = view.Marks.Where(m => m is LineMark && m.Part == GuiPart.Bag).ToList();
+        return view.Marks.OfType<WordsMark>().FirstOrDefault(w => w.Part == GuiPart.Bag && lines.Exists(l => l.Box.Intersects(w.Box)))?.Words;
     }
 
     // The same with the camera over the left shoulder, where the card stands on the figure's other side.

@@ -580,6 +580,16 @@ public class GuiNowTests
         Assert.Equal([$"take in hand, {GearPlaces.HandSeconds} s", "without this 24.0 kg"], bag[^1].Facts);
     }
 
+    // The square has the corners round it, and no key and no more words: those are the line's.
+    [Fact]
+    public void OneSquareIsTheChosenOne()
+    {
+        Assert.Equal([1], Shown(BesideBothTools).Where(i => i.Chosen).Select(i => i.Slot!.Value));
+        Assert.Equal([11], Shown(BesideBothTools with { ChosenSlot = 11 }).Where(i => i.Chosen).Select(i => i.Slot!.Value));
+        Assert.DoesNotContain(Shown(BesideBothTools with { ChosenSlot = null }), i => i.Chosen);
+        Assert.DoesNotContain(Shown(BesideBothTools with { ChosenSlot = 13 }), i => i.Chosen);
+    }
+
     // It cannot be put down, so nothing is said of the bag without it; the line has all the ore there is, which the squares have not.
     [Fact]
     public void ChosenOreHasItsWeightAndNoKey()

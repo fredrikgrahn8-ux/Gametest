@@ -359,7 +359,7 @@ public static partial class GuiNow
         });
         foreach (var slot in slots)
         {
-            yield return new(new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.InSlot(slot), Said(GuiWords.HowMany(slot)), null, null) { Slot = slot.Index });
+            yield return new(new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.InSlot(slot), Said(GuiWords.HowMany(slot)), null, null) { Slot = slot.Index, Chosen = slot == chosen });
         }
 
         if (chosen is not null)

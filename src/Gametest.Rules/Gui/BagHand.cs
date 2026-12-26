@@ -8,6 +8,9 @@ public sealed class BagHand
 {
     private int? held;
 
+    /// <summary>The slot that the button went down on and is held from, or null; whether anything lies there is not known here.</summary>
+    public int? Held => held;
+
     /// <summary>The button goes down.</summary>
     /// <param name="slot">The slot under the pointer, or null for outside them.</param>
     public void Down(int? slot) => held = slot;

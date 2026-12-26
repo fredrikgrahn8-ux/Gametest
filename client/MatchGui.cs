@@ -12,11 +12,11 @@ namespace Gametest.Client;
 
 /// <summary>
 /// The quiet screen in the match, and its few keys: E does what the card says and is held to work, the wheel chooses the
-/// way while a card has ways and the thing in an open bag, B is the bag, 1 and 2 are the abilities, and Alt brings the
-/// words. The keys from before go on working beside them. F3 takes back the old screen whole, with its keys alone,
-/// and beside it only what it never had lines for, the outpost and the comrade; a drawn timeline has it from the start
-/// and nothing beside it, since the approved frames do. What the client knows is gathered here and
-/// given to <see cref="GuiMatch"/>, and what the keys do is asked of <see cref="GuiKeys"/>; nothing is decided here.
+/// way while a card has ways and the thing in an open bag, where the mouse points and drags, B is the bag, 1 and 2 are the
+/// abilities, and Alt brings the words. The keys from before go on working beside them. F3 takes back the old screen whole,
+/// with its keys alone, and beside it only what it never had lines for, the outpost and the comrade; a drawn timeline has it
+/// from the start and nothing beside it, since the approved frames do. What the client knows is gathered here and given to
+/// <see cref="GuiMatch"/>, and what the keys do is asked of <see cref="GuiKeys"/>; nothing is decided here.
 /// </summary>
 public partial class Match
 {
@@ -34,6 +34,7 @@ public partial class Match
     private bool oldScreen;
     private bool bagOpen;
     private readonly BagSlots bagSlots = new();
+    private readonly BagHand bagHand = new();
     private int chosenSlot;
     private bool faulty;
     private ulong screenAtMs;
@@ -50,6 +51,12 @@ public partial class Match
 
     // What the quiet screen shows, or null while the old one is up and the keys are its own.
     private IReadOnlyList<GuiItem>? Items => oldScreen || screen is null ? null : screen.Items;
+
+    // Whether the mouse is the open bag's. It stays captured, so that nothing about leaving and taking a window is changed by it.
+    private bool PointsInBag => bagOpen && Input.MouseMode == Input.MouseModeEnum.Captured;
+
+    // The slot under the pointer, or null for none; the chosen one until the pointer has been put anywhere.
+    private int? SlotPointedAt => screen?.PointedAt is { } at ? screen.SlotAt(at) : chosenSlot;
 
     private int OwnId => welcome?.PlayerId ?? 0;
 
@@ -84,6 +91,13 @@ public partial class Match
         }
 
         ScreenKeys(now);
+        if (!bagOpen)
+        {
+            // The next time it opens the pointer is on the chosen one.
+            bagHand.LetGo();
+            screen.Point(null);
+        }
+
         says.Look(new Link(connection?.IsUp ?? false, welcome is not null, groundReady, standing, faulty, (long)(now - Math.Min(now, lastWorldAtMs)), Covered: start?.IsSeen == false, XCm: (int)Math.Round(x * 100f), ZCm: (int)Math.Round(z * 100f)), (long)now);
 
         heardSounds.Lies(downed || distress.IsDown, (long)now);
@@ -101,10 +115,11 @@ public partial class Match
             screenAtMs = now;
             LookAhead(now);
             sees = SeesNow(now);
-            chosenSlot = GuiMatch.Choose(sees, null);
+            Choose(bagHand.Held ?? SlotPointedAt);
             screenState = GuiMatch.StateOf(sees);
             var more = hasControls && keys.IsDown("words");
             screen.Show(oldScreen ? GuiMatch.WithoutOldLines(screenState) : screenState, more, TargetAt(), figureSide.Look(FigureAt()), (long)now);
+            screen.Hold(bagHand.Held is { } held && held == chosenSlot);
             ShowNames();
         }
 
@@ -285,14 +300,45 @@ public partial class Match
         GD.Print("match: pick up");
     }
 
+    // A filled square under the pointer is the chosen one, else the choice stays; and what is held is it until it is let go.
+    private void Choose(int? at)
+    {
+        chosenSlot = GuiMatch.Choose(sees, at);
+        sees = sees with { ChosenSlot = chosenSlot };
+    }
+
+    private void PointInBag(Vector2 by)
+    {
+        screen?.MovePointer(by);
+        if (GuiMatch.Choose(sees, bagHand.Held ?? SlotPointedAt) != chosenSlot)
+        {
+            screenAtMs = 0;
+        }
+    }
+
+    // The button down on one square and up on another moves what lies there. Where things lie is the player's own, so nobody is told.
+    private void HandInBag(bool down)
+    {
+        screenAtMs = 0;
+        if (down)
+        {
+            bagHand.Down(SlotPointedAt);
+        }
+        else if (bagHand.Up(SlotPointedAt) is { } move && bagSlots.Move(move.From, move.To))
+        {
+            GD.Print($"match: moved in the bag from slot {move.From} to {move.To}");
+        }
+    }
+
     // The wheel, when it has something to choose: the thing in the bag, or the way. Else it zooms, as it did.
     private bool WheelChooses(bool up)
     {
         var does = Items is { } items ? GuiKeys.Wheel(items) : WheelDo.Zoom;
         if (does == WheelDo.Choose)
         {
-            chosenSlot = GuiMatch.ChooseNext(sees, up);
-            sees = sees with { ChosenSlot = chosenSlot };
+            // The pointer goes along, else what it was on would be chosen again.
+            Choose(GuiMatch.ChooseNext(sees, up));
+            screen?.Point(null);
             screenAtMs = 0;
             return true;
         }

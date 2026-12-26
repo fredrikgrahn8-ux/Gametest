@@ -178,6 +178,9 @@ public sealed record GuiItem(
     /// <summary>The square of the open bag that it stands in, counted from 0; null for what stands in none.</summary>
     public int? Slot { get; init; }
 
+    /// <summary>Whether it is the square whose thing is chosen; the line of its own that says more stands in no square.</summary>
+    public bool Chosen { get; init; }
+
     /// <summary>
     /// Where the line would go to, 0 to 1, without what is chosen in the open bag, or once that has changed places with what is
     /// in the hand; it can be farther on than <see cref="Progress"/> then. Null for nothing to say of it.

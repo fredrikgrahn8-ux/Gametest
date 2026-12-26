@@ -28,6 +28,20 @@ public class BagHandTests
         Assert.Null(hand.Up(up));
     }
 
+    // The square it came from is marked for just so long.
+    [Fact]
+    public void ItSaysWhatItHoldsUntilTheButtonIsUp()
+    {
+        Assert.Null(hand.Held);
+        hand.Down(2);
+        Assert.Equal(2, hand.Held);
+        hand.Up(7);
+        Assert.Null(hand.Held);
+        hand.Down(3);
+        hand.LetGo();
+        Assert.Null(hand.Held);
+    }
+
     // The window lost the keys, or the bag closed, with the button down.
     [Fact]
     public void AfterItWasLetGoNothingMoves()

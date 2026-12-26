@@ -14,6 +14,7 @@ public partial class GuiView : Control
 
     private IReadOnlyList<GuiItem> items = [];
     private Rect2 target;
+    private IReadOnlyList<(int Slot, Rect2 Box)> squares = [];
     private Control veil = null!;
     private BackBufferCopy world = null!;
     private Control shadow = null!;
@@ -78,6 +79,23 @@ public partial class GuiView : Control
         }
     }
 
+    /// <summary>Where the pointer in the open bag was put, inside the squares; null while it stands on the chosen one by itself.</summary>
+    internal Vector2? PointedAt { get; private set; }
+
+    /// <summary>Whether the pointer in the open bag holds the chosen thing.</summary>
+    internal bool Holds
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                Place();
+            }
+        }
+    }
+
     /// <summary>The marks that are on the screen or on their way there.</summary>
     internal IEnumerable<GuiMark> Marks => shown.Values.Where(s => s.Wanted && !hidden.Contains(s.Mark.Part)).Select(s => s.Mark);
 
@@ -121,6 +139,32 @@ public partial class GuiView : Control
         target = targetAt;
         Place();
     }
+
+    /// <summary>Puts the pointer in the open bag somewhere; it stops at the edge of the squares.</summary>
+    /// <param name="at">Where, in the view's pixels, or null for on the chosen square, whichever that is.</param>
+    internal void Point(Vector2? at)
+    {
+        var put = at is { } place && squares.Count > 0 ? GuiLayout.Inside(squares, place) : (Vector2?)null;
+        if (put != PointedAt)
+        {
+            PointedAt = put;
+            Place();
+        }
+    }
+
+    /// <summary>Moves the pointer from where it is seen; without squares there is none.</summary>
+    /// <param name="by">How far, in the view's pixels.</param>
+    internal void MovePointer(Vector2 by)
+    {
+        if ((PointedAt ?? Marks.OfType<ArrowMark>().FirstOrDefault(m => m.Part == GuiPart.Bag)?.Tip) is { } from)
+        {
+            Point(from + by);
+        }
+    }
+
+    /// <summary>The slot whose square is at a place, or null for none.</summary>
+    /// <param name="at">The place, in the view's pixels.</param>
+    internal int? SlotAt(Vector2 at) => squares.Where(s => s.Box.HasPoint(at)).Select(s => (int?)s.Slot).FirstOrDefault();
 
     /// <summary>Shows the start's screen from now on, over all of the window, and no items.</summary>
     /// <param name="now">How far it has come.</param>
@@ -182,7 +226,16 @@ public partial class GuiView : Control
             return;
         }
 
-        var marks = start is { } from ? GuiLayout.OfStart(Size, from) : GuiLayout.Of(items, Size, target, FigureIsRight);
+        IReadOnlyList<GuiMark> marks;
+        if (start is { } from)
+        {
+            (marks, squares) = (GuiLayout.OfStart(Size, from), []);
+        }
+        else
+        {
+            (marks, squares) = GuiLayout.Of(items, Size, target, FigureIsRight, PointedAt, Holds);
+        }
+
         Leave(marks);
         foreach (var mark in marks)
         {
