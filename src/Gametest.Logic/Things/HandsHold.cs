@@ -20,4 +20,7 @@ public enum HandsHold : byte
 
     /// <summary>What is being lifted aboard, together with another.</summary>
     Load = 5,
+
+    /// <summary>The distress signal: it lies there, and has called for help.</summary>
+    Signal = 6,
 }

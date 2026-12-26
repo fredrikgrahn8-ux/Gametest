@@ -89,6 +89,9 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
     /// <summary>The booked deals of each kind, by the start of their keys (<see cref="DealPrefixes"/>); a kind with none is there with 0.</summary>
     public IReadOnlyDictionary<string, int> DealsOfKind { get; init; } = DealPrefixes.ToDictionary(p => p, _ => 0, StringComparer.Ordinal);
 
+    /// <summary>The booked falls, each a backpack left where its owner fell, and the booked emptyings of one.</summary>
+    public (int Falls, int Emptyings) Backpacks { get; init; }
+
     /// <summary>The refused deals, but the Duplicates.</summary>
     public long DealsRefused { get; init; }
 
@@ -270,6 +273,7 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
             Flow = CellFlow.Of(transfers, balances),
             DealsBooked = dealsOfKind.Values.Sum(),
             DealsOfKind = dealsOfKind,
+            Backpacks = (keys.Count(k => k.StartsWith("fall-", StringComparison.Ordinal)), keys.Count(k => k.StartsWith("empty-", StringComparison.Ordinal))),
             ThingsPutDown = thingKeys.Count(k => k.StartsWith(DropPrefix, StringComparison.Ordinal)),
         };
     }

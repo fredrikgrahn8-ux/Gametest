@@ -12,7 +12,13 @@ namespace Gametest.Rules;
 /// <param name="Connected">Whether the connection to the gateway is up.</param>
 /// <param name="Job">The newest job the server told; null before the first.</param>
 public readonly record struct WorkSeen(
-    bool Partner, bool Controls, bool KeyDown, bool Beside, bool Downed, bool Connected, JobNow? Job);
+    bool Partner, bool Controls, bool KeyDown, bool Beside, bool Downed, bool Connected, JobNow? Job)
+{
+    /// <summary>
+    /// Whether a finger is on a key that works, where that is not the same as <see cref="KeyDown"/>: the key E held at the silo begins the player's own work again by itself, and that is no new press. Null where it is the same.
+    /// </summary>
+    public bool? FingerDown { get; init; }
+}
 
 /// <summary>
 /// Whether work is held in this window. With the controls the work key decides. A window of a test match that loses
@@ -102,12 +108,13 @@ public sealed class WorkHold
             return;
         }
 
-        if (seen.KeyDown && !wasDown)
+        var isDown = seen.FingerDown ?? seen.KeyDown;
+        if (isDown && !wasDown)
         {
             Presses++;
         }
 
-        wasDown = seen.KeyDown;
+        wasDown = isDown;
         if (handedAtMs is { } handed)
         {
             HoldsOn = nowMs - handed < LeavesWithinMs && CanGoOn(seen);

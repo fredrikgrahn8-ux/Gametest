@@ -61,6 +61,22 @@ public class WorkHoldTests
         Assert.Equal(2, hold.Presses);
     }
 
+    // The key E held through a step that is done begins the next by itself: the work goes on, and no finger has moved.
+    [Fact]
+    public void WorkThatBeginsAgainByItselfIsNoPress()
+    {
+        var hold = new WorkHold();
+        hold.Look(Working with { FingerDown = true }, 0);
+        hold.Look(Working with { FingerDown = true, KeyDown = false }, 16);
+        hold.Look(Working with { FingerDown = true }, 32);
+        Assert.True(hold.Held);
+        Assert.Equal(1, hold.Presses);
+
+        hold.Look(Working with { FingerDown = false, KeyDown = false }, 48);
+        hold.Look(Working with { FingerDown = true }, 64);
+        Assert.Equal(2, hold.Presses);
+    }
+
     [Fact]
     public void AwayFromTheSiloTheKeyHoldsNothing()
     {

@@ -55,7 +55,7 @@ internal sealed class OutpostWorld
     public IReadOnlyList<(int PlayerId, BackpackNow Message)> Tell(Cell cell, uint asked) => cell.TakeThings(Answer(), asked);
 
     public ThingsReply Answer() => new(
-        [.. Book.Things().Select(t => new ThingOwner(t.Asset, t.Owner, t.XCm, t.ZCm, t.ChargeWh))],
+        [.. Book.Things().Select(t => new ThingOwner(t.Asset, t.Owner, t.XCm, t.ZCm, t.ChargeWh, t.Placed))],
         [.. Book.Holdings().Select(h => new HoldingNow(h.Account, h.Asset, h.Amount))]);
 
     // One press at the counter, booked and answered.

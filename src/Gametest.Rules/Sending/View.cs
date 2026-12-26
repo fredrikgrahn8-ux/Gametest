@@ -153,7 +153,8 @@ public sealed class View(int ownId)
             WorkStep: rarely.WorkStep,
             WorkGoes: rarely.WorkGoes,
             WorkJob: rarely.WorkJob,
-            Hands: rarely.Hands);
+            Hands: rarely.Hands,
+            Strolls: rarely.Strolls);
     }
 
     private bool Shows(int id) => id != ownId && !_departed.Contains(id);

@@ -34,6 +34,24 @@ public class PutBackGlideTests
         Assert.Equal(new GlidePlace(120, 40, Done: true), glide.At(5_000));
     }
 
+    // Who wakes in the outpost was drawn over the land from where they fell, on their own screen.
+    [Fact]
+    public void AJumpIsANewPlaceAndNoGlide()
+    {
+        var glide = new PutBackGlide();
+        Assert.True(glide.Take(Back(10, -186_550, 31_000), -111_400, 400, 1_000));
+        Assert.Equal(new GlidePlace(-186_550, 31_000, Done: true), glide.At(1_000));
+        Assert.Null(glide.Target);
+    }
+
+    [Fact]
+    public void AsFarAsAWayCanBeIsStillAGlide()
+    {
+        var glide = new PutBackGlide();
+        Assert.True(glide.Take(Back(10, Interpolator.NewPlaceCm, 0), 0, 0, 1_000));
+        Assert.Equal(new GlidePlace(Interpolator.NewPlaceCm / 2.0, 0, Done: false), glide.At(1_075));
+    }
+
     [Fact]
     public void AClockBeforeTheStartStaysAtTheStart()
     {

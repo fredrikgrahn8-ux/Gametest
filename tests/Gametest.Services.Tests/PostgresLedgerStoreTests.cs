@@ -59,14 +59,41 @@ public class PostgresLedgerStoreTests
         OutpostBookings.HangUpAgain(1, By, 70),
     ];
 
+    // And four falls in it, the third before the first backpack is empty and the fourth in that one again, each with what the
+    // book answers.
+    private static List<(BookRequest Booking, BookOutcome Outcome)> Falls()
+    {
+        var (first, second) = (Backpacks.IdOf(2, 1), Backpacks.IdOf(2, 2));
+        var fall = BackpackBookings.Leave(first, true, (300, -500), 200, [100_022], By, 80);
+        return
+        [
+            (BackpackBookings.First(1), BookOutcome.Booked),
+            (BackpackBookings.First(2), BookOutcome.Booked),
+            (BackpackBookings.First(2), BookOutcome.Duplicate),
+            (OutpostBookings.TakeFromLocker(100_022, 2, 75), BookOutcome.Booked),
+            (BackpackBookings.Leave(first, true, (300, -500), 199, [100_022], By, 79), BookOutcome.Changed),
+            (fall, BookOutcome.Booked),
+            (fall, BookOutcome.Duplicate),
+            (BackpackBookings.Leave(first, true, (300, -500), 0, [100_022], new BookedBy(2, 11), 81), BookOutcome.Lacking),
+            (OutpostBookings.TakeFromLocker(100_023, 2, 85), BookOutcome.Booked),
+            (BackpackBookings.Leave(second, false, (300, -500), 0, [100_023], By, 90), BookOutcome.Booked),
+            (BackpackBookings.Take(first, 200, [100_022], 1, 100, [100_022], By, 95), BookOutcome.Booked),
+            (BackpackBookings.Take(first, 200, [100_022], 2, 200, [100_022], By, 95), BookOutcome.Changed),
+            (BackpackBookings.Take(first, 100, [], 2, 100, [], By, 96), BookOutcome.Booked),
+            (ThingBookings.Give(first, 2, 1, 97), BookOutcome.Invalid),
+            (BackpackBookings.Leave(first, true, (300, -500), 100, [], By, 97), BookOutcome.Booked),
+            (BackpackBookings.Take(second, 0, [100_023], 2, 0, [100_023], By, 98), BookOutcome.Booked),
+        ];
+    }
+
     [PostgresFact]
     public async Task ItAnswersAWholeEveningAsTheBookInMemoryDoes()
     {
         await using var database = await PostgresDatabase.NewAsync();
         var ledger = await database.LedgerAsync();
         var book = new LedgerBook();
-        HashSet<BookOutcome> met = [];
-        foreach (var booking in Evening())
+        List<BookOutcome> met = [];
+        foreach (var booking in Evening().Concat(Falls().Select(f => f.Booking)))
         {
             var transfer = ToTransfer(booking);
             var expected = book.Book(transfer, 300, -500);
@@ -80,14 +107,15 @@ public class PostgresLedgerStoreTests
             Assert.Equal(
                 book.Things().Where(t => t.Owner == LedgerAccount.Ground).Select(t => t.Asset).Order(StringComparer.Ordinal),
                 (await database.TextsAsync("SELECT asset FROM ledger_places")).Order(StringComparer.Ordinal));
-            foreach (var asset in new[] { LedgerAssets.Cells, LedgerAssets.Ore, LedgerAssets.Crate(100_011), LedgerAssets.Paper(FoundryOrder.Id) })
+            foreach (var asset in new[] { LedgerAssets.Cells, LedgerAssets.Ore, LedgerAssets.Crate(100_011), LedgerAssets.Crate(Backpacks.IdOf(2, 1)), LedgerAssets.Paper(FoundryOrder.Id) })
             {
                 Assert.Equal(book.Sum(asset), await ledger.SumAsync(asset, CancellationToken.None));
             }
         }
 
         // The evening has met them all, and the silo's ore was told of while there was any.
-        Assert.Superset(new HashSet<BookOutcome> { BookOutcome.Booked, BookOutcome.Duplicate, BookOutcome.Lacking, BookOutcome.Changed }, met);
+        Assert.Superset(new HashSet<BookOutcome> { BookOutcome.Booked, BookOutcome.Duplicate, BookOutcome.Lacking, BookOutcome.Changed }, met.ToHashSet());
+        Assert.Equal(Falls().Select(f => f.Outcome), met.TakeLast(Falls().Count));
         Assert.Contains(new LedgerHolding(TheSilo, LedgerAssets.Ore, 50), book.Holdings());
         Assert.Contains(book.Things(), t => t is { Owner: LedgerAccount.Ground, XCm: 300, ZCm: -500 });
     }
@@ -153,6 +181,44 @@ public class PostgresLedgerStoreTests
         var outcomes = await AtOnceAsync([ToTransfer(OutpostBookings.Sell(1, 100, 6_000, 0, By, 40)), ToTransfer(OutpostBookings.Sell(2, 100, 6_000, 0, By, 40))], ledger);
 
         Assert.Equal([BookOutcome.Booked, BookOutcome.Changed], outcomes.Order());
+    }
+
+    // Sixteen stand at one backpack and press at the same moment, each for all of it: one gets it, and nothing is made or lost.
+    [PostgresFact]
+    public async Task OfManyThatEmptyABackpackAtOnceOneGetsIt()
+    {
+        await using var database = await PostgresDatabase.NewAsync();
+        var ledger = await database.LedgerAsync();
+        var backpack = Backpacks.IdOf(1, 1);
+        await BookedAsync(
+            ledger,
+            [ThingBookings.FillSilo(), ThingBookings.TakeOre(1, 500), BackpackBookings.First(1), .. OutpostBookings.StockLocker(1), OutpostBookings.TakeFromLocker(100_012, 1, 5), BackpackBookings.Leave(backpack, true, (1, 2), 500, [100_012], By, 10)]);
+
+        var outcomes = await AtOnceAsync(Enumerable.Range(1, 16).Select(p => ToTransfer(BackpackBookings.Take(backpack, 500, [100_012], p, 500, [100_012], By, 20))), ledger);
+
+        Assert.Equal((1, 15), (outcomes.Count(o => o == BookOutcome.Booked), outcomes.Count(o => o == BookOutcome.Changed)));
+        var things = await ledger.ThingsAsync(CancellationToken.None);
+        Assert.Contains(things, t => t.Asset == LedgerAssets.Crate(backpack) && t.Owner == LedgerAccount.Player(1));
+        Assert.Contains(things, t => t.Asset == LedgerAssets.Crate(100_012) && t.Owner.StartsWith("player:", StringComparison.Ordinal));
+        Assert.Contains(await ledger.HoldingsAsync(CancellationToken.None), h => h.Asset == LedgerAssets.Ore && h.Amount == 500 && h.Account.StartsWith("player:", StringComparison.Ordinal));
+        Assert.Empty(await database.TextsAsync("SELECT asset FROM ledger_places"));
+    }
+
+    // The ledger does not answer, and the fall is sent again and again, by the server that saw it and by the one that took over.
+    [PostgresFact]
+    public async Task AFallSentManyTimesAtOnceIsBookedOnce()
+    {
+        await using var database = await PostgresDatabase.NewAsync();
+        var ledger = await database.LedgerAsync();
+        var backpack = Backpacks.IdOf(1, 1);
+        await BookedAsync(ledger, ThingBookings.FillSilo(), ThingBookings.TakeOre(1, 500), BackpackBookings.First(1));
+        var fall = ToTransfer(BackpackBookings.Leave(backpack, true, (1, 2), 500, [], By, 10));
+        var after = ToTransfer(BackpackBookings.Leave(backpack, true, (1, 2), 500, [], new BookedBy(2, 11), 40));
+
+        var outcomes = await AtOnceAsync(Enumerable.Range(0, 16).Select(i => i % 2 == 0 ? fall : after), ledger);
+
+        Assert.Single(outcomes, BookOutcome.Booked);
+        Assert.Equal([new LedgerHolding(LedgerAccount.Thing(backpack), LedgerAssets.Ore, 500)], (await ledger.HoldingsAsync(CancellationToken.None)).Where(h => h.Asset == LedgerAssets.Ore && h.Account != TheSilo));
     }
 
     // One gives to the other while the other gives to the one: the rows are locked in one order, so none waits for ever.

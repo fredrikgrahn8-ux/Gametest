@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 38;
+    public const int Version = 40;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -63,6 +63,11 @@ public readonly record struct State(
 [UnionTag(typeof(LetInSoon), 35)]
 [UnionTag(typeof(Heard), 36)]
 [UnionTag(typeof(OrderNow), 37)]
+[UnionTag(typeof(CallForHelp), 38)]
+[UnionTag(typeof(EmptyBackpack), 39)]
+[UnionTag(typeof(DistressNow), 40)]
+[UnionTag(typeof(BackpackNear), 41)]
+[UnionTag(typeof(Emptied), 42)]
 public interface IMessage
 {
 }
@@ -73,7 +78,9 @@ public interface IMessage
 /// state stays within 24 bytes: <c>press * 8 + way * 2 + (working ? 1 : 0)</c>, where <see cref="Working"/> is whether
 /// work is held, <see cref="Way"/> is the way the player wants to work, a <c>Gametest.Logic.Work.WorkWay</c> as a byte
 /// (0 safe, 1 quiet, 2 fast), and <see cref="Press"/> which press of the work key it is, so that a let-go and a new press
-/// are known by the server also when every state between them was lost. Build one with <see cref="Of"/>.
+/// are known by the server also when every state between them was lost. <see cref="Strolls"/> adds 128: the player goes at the
+/// calm, upright walk, which no speed tells from a creep. It takes one byte more, and a state without it is as it was before
+/// there was a stroll. Build one with <see cref="Of"/>.
 /// </summary>
 [MessagePackObject]
 public sealed record PlayerState(
@@ -94,12 +101,21 @@ public sealed record PlayerState(
     [IgnoreMember]
     public byte Press => (byte)((Work >> 3) & (Presses - 1));
 
-    /// <summary>How many presses are told apart: the byte stays below 128, one byte on the wire.</summary>
+    /// <summary>
+    /// Whether the player strolls. The server makes of it only what gives off more (<c>Gametest.Logic.Paces.Of</c>), so nobody
+    /// is quieter for saying it untruly. One who does not say it is judged by the speed alone.
+    /// </summary>
+    [IgnoreMember]
+    public bool Strolls => (Work & StrollBit) != 0;
+
+    private const byte StrollBit = 128;
+
+    /// <summary>How many presses are told apart: without <see cref="Strolls"/> the byte stays below 128, one byte on the wire.</summary>
     public const int Presses = 16;
 
-    /// <summary>A state with the hold, the wanted way and the press packed into <see cref="Work"/>.</summary>
-    public static PlayerState Of(uint turn, State state, bool lamp, bool working, byte way, int press = 0) =>
-        new(turn, state, lamp, (byte)(((press & (Presses - 1)) * 8) + (Math.Min(way, (byte)3) * 2) + (working ? 1 : 0)));
+    /// <summary>A state with the hold, the wanted way, the press and the stroll packed into <see cref="Work"/>.</summary>
+    public static PlayerState Of(uint turn, State state, bool lamp, bool working, byte way, int press = 0, bool strolls = false) =>
+        new(turn, state, lamp, (byte)(((press & (Presses - 1)) * 8) + (Math.Min(way, (byte)3) * 2) + (working ? 1 : 0) + (strolls ? StrollBit : 0)));
 }
 
 /// <summary>
@@ -162,7 +178,12 @@ public sealed record Welcome(
 /// it does not); <paramref name="WorkJob"/> the job the step is of (a <c>Gametest.Logic.Work.JobKind</c> as a byte: 0 the
 /// breaching, 1 the lock's repair); and <paramref name="Hands"/> what it has in the hands (a
 /// <c>Gametest.Logic.Things.HandsHold</c> as a byte: 0 not told, 1 nothing, 2 the carbine, 3 the cutting torch, 4 the
-/// breaching tool, 5 a load). Between the servers all four are always told.
+/// breaching tool, 5 a load, 6 the distress signal, of one who lies there and has called for help). Between the servers all four are always told.
+/// </para>
+/// <para>
+/// <paramref name="Strolls"/> (Key 23) is whether this other goes at the calm, upright walk when it goes as slowly as a creep:
+/// its steps tell it to whoever hears it, so it is told of every other. It is told also while the other stands, so that it
+/// does not come late when it goes. False from a sender from before the stroll.
 /// </para>
 /// </summary>
 [MessagePackObject]
@@ -189,7 +210,8 @@ public sealed record Other(
     [property: Key(19)] byte WorkStep = 0,
     [property: Key(20)] bool WorkGoes = false,
     [property: Key(21)] byte WorkJob = 0,
-    [property: Key(22)] byte Hands = 0);
+    [property: Key(22)] byte Hands = 0,
+    [property: Key(23)] bool Strolls = false);
 
 /// <summary>
 /// Server to client, unreliable: where the other players are, and <paramref name="You"/>, the receiver's own
@@ -279,7 +301,8 @@ public sealed record Rarely(
     [property: Key(5)] byte WorkStep = 0,
     [property: Key(6)] bool WorkGoes = false,
     [property: Key(7)] byte WorkJob = 0,
-    [property: Key(8)] byte Hands = 0) : IMessage;
+    [property: Key(8)] byte Hands = 0,
+    [property: Key(9)] bool Strolls = false) : IMessage;
 
 /// <summary>
 /// Server to client, reliable, when one of them changes: the receiver's lock and mark on an other, and that other's
@@ -544,7 +567,7 @@ public sealed record PlaceThing(
 /// from an older sender: the first <paramref name="StepsDone"/> steps); <paramref name="OthersOn"/> the steps another
 /// hand keeps, a bit per step, 0 from an older sender; <paramref name="DisturbanceElsewhere"/> whether a disturbance
 /// counts on a step other than the player's, false from an older sender.
-/// <paramref name="Carried"/> the ore the player holds: 0 until the vessel is aboard (or when the hands took nothing),
+/// <paramref name="Carried"/> the ore the player holds: 0 until the ore tank is aboard (or when the hands took nothing),
 /// the player's share once taken, null from an older sender or a cell that does not take ore;
 /// <paramref name="OneAnchor"/> whether the lift lies on one anchor point, false from an older sender.
 /// <paramref name="Job"/> a <c>Gametest.Logic.Work.JobKind</c> as a byte, 0 (breaching) from an older sender; with 1

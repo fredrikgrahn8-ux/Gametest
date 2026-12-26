@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Threading.Channels;
 using Gametest.Logic;
 using Gametest.Logic.Ledger;
+using Gametest.Logic.Outposts;
 using Gametest.Logic.Work;
 using Gametest.Rules;
 using Gametest.Rules.Ledger;
@@ -29,7 +30,7 @@ namespace Gametest.CellServer;
 /// single-threaded. The turn loop alone also feeds its <see cref="LoadFigures"/>, and every
 /// <see cref="LoadFigures.WindowTurns"/> turns sends each of its players the window's <see cref="ServerFigures"/>.
 /// </summary>
-public sealed class CellHost
+public sealed partial class CellHost
 {
     /// <summary>The NATS header that names the cell server a hand-over comes from.</summary>
     public const string FromServerHeader = "Gametest-From-Server";
@@ -296,6 +297,8 @@ public sealed class CellHost
             toPlayers.Add((playerId, true, message));
         }
 
+        // Who has woken is put back to where it stands now before it is handed over, for the client does not go there by itself.
+        TellTheWoken(toPlayers);
         HandOverLeavers(turn);
         foreach (var playerId in hold.Players)
         {
@@ -305,7 +308,7 @@ public sealed class CellHost
         if (mapTaken)
         {
             mapTaken = false;
-            log.WriteLine($"the map is now version {map.Version}: {partition.Leaves.Count} leaves, {partition.Leaves.Values.Count(o => o == server)} of them mine");
+            await log.WriteLineAsync($"the map is now version {map.Version}: {partition.Leaves.Count} leaves, {partition.Leaves.Values.Count(o => o == server)} of them mine").ConfigureAwait(false);
             foreach (var (playerId, _) in cell.Members)
             {
                 AddTestInfo(playerId, toPlayers);
@@ -350,6 +353,8 @@ public sealed class CellHost
             toPlayers.Add((playerId, true, message));
         }
 
+        TellOfDistress(toPlayers);
+
         SendWorld(turn, toPlayers);
 
         // The report goes out before the hand-overs. A hand-over is sent only after the world module has accepted (and
@@ -363,7 +368,7 @@ public sealed class CellHost
 
         foreach (var playerId in hold.HeldLongerThan(turn, HeldTooLongTurns))
         {
-            log.WriteLine($"cell server {server} holds the hand-over of {playerId}: no accepted report");
+            await log.WriteLineAsync($"cell server {server} holds the hand-over of {playerId}: no accepted report").ConfigureAwait(false);
         }
 
         // The hand-overs the verdicts released go right after the report, and before the turn's shadows, so the taker never
@@ -398,9 +403,9 @@ public sealed class CellHost
 
         foreach (var (playerId, move) in ended)
         {
-            log.WriteLine(move.IsSwap
+            await log.WriteLineAsync(move.IsSwap
                 ? string.Create(CultureInfo.InvariantCulture, $"gear: player {playerId} swapped thing {move.Out} for thing {move.Thing} in place {(byte)move.To}")
-                : string.Create(CultureInfo.InvariantCulture, $"gear: player {playerId} put thing {move.Thing} in place {(byte)move.To}"));
+                : string.Create(CultureInfo.InvariantCulture, $"gear: player {playerId} put thing {move.Thing} in place {(byte)move.To}")).ConfigureAwait(false);
         }
 
         await BookAsync(turn, cancellation).ConfigureAwait(false);
@@ -492,6 +497,7 @@ public sealed class CellHost
                     }
                 }
 
+                thing |= cell.SettleDistress(reply.Key, outcome, turn, resent);
                 if (thing && !oreBooked)
                 {
                     log.WriteLine($"the ledger refused {reply.Key}: {outcome}");
@@ -793,6 +799,12 @@ public sealed class CellHost
             bookings.Add(loss, now);
         }
 
+        // What those who lie down leave when their time is up.
+        foreach (var fall in cell.Falls(new BookedBy(server, fence), turn))
+        {
+            bookings.Add(fall, now);
+        }
+
         // The ore the lifting hands took this turn, after the losses, one booking each.
         foreach (var take in cell.OreTakes(turn))
         {
@@ -1014,7 +1026,7 @@ public sealed class CellHost
                 if (reply.Fenced)
                 {
                     // The saving holds a newer number for this server: it was replaced, sends no save, and stops.
-                    log.WriteLine(FenceBook.StopLine(server, fence, "saving", null));
+                    await log.WriteLineAsync(FenceBook.StopLine(server, fence, "saving", null)).ConfigureAwait(false);
                     Stop();
                     return;
                 }
@@ -1360,7 +1372,7 @@ public sealed class CellHost
             log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"the world's clock goes from {clock.StartAtMs} ms: origin {clock.OriginUnixMs}"));
         }
 
-        var board = Gametest.Logic.Outposts.Outpost.Of(Gametest.Logic.Outposts.OutpostPlace.Board);
+        var board = Outpost.Of(OutpostPlace.Board);
         if (reply is { Verdict: Verdict.Accepted, Here: { } here } && partition.OwnerOf(board.XCm, board.ZCm) == server
             && cell.OrderToHangUpAgain(here, new BookedBy(server, fence), cell.Turn) is { } booking)
         {
@@ -1402,7 +1414,7 @@ public sealed class CellHost
 
                 break;
             case IncomingKind.State:
-                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing, UseAbility, DoSafely, SellOre, TakeOrder, DeliverOre, MoveLocker and AtBank.
+                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing, UseAbility, DoSafely, SellOre, TakeOrder, DeliverOre, MoveLocker, AtBank, CallForHelp and EmptyBackpack.
                 if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeFromClient(envelope.Payload) is { } fromClient)
                 {
                     // The route still leads here: a hand-over kept for the player is not yet known to be adopted.
@@ -1626,6 +1638,16 @@ public sealed class CellHost
             case AtBank bank:
                 Act(playerId, cell.TryBank(playerId, bank.Ask, turn), toPlayers, turn);
                 return true;
+            case CallForHelp:
+                if (cell.CallForHelp(playerId))
+                {
+                    log.WriteLine($"distress: player {playerId} calls for help");
+                }
+
+                return true;
+            case EmptyBackpack empty:
+                Empty(playerId, cell.TryEmpty(playerId, empty.Backpack, by, turn), toPlayers);
+                return true;
             default:
                 return false;
         }
@@ -1676,7 +1698,7 @@ public sealed class CellHost
         try
         {
             cell.SetDay(Clock, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-            welcome = cell.Join(playerId, reply.Place, serverCommit, reply.PlaceNumber, (HelmetKind)reply.Helmet, new Condition(reply.Suit, (BodyState)reply.Body));
+            welcome = cell.Join(playerId, reply.Place, serverCommit, reply.PlaceNumber, (HelmetKind)reply.Helmet, new Condition(reply.Suit, (BodyState)reply.Body), reply.CalledAt);
         }
         catch (InvalidOperationException)
         {
@@ -1695,6 +1717,11 @@ public sealed class CellHost
             {
                 bookings.Add(booking, bookingClock.ElapsedMilliseconds);
             }
+        }
+
+        if (cell.HasDistress && Backpacks.HasOne(playerId))
+        {
+            bookings.Add(BackpackBookings.First(playerId), bookingClock.ElapsedMilliseconds);
         }
 
         if (preset.StartOre > 0)
