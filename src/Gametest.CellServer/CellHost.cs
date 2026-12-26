@@ -527,7 +527,7 @@ public sealed partial class CellHost
             if (Codec.TryDecodeInternal<LoadReply>(data) is { } loaded && loaded.IsValid())
             {
                 loadsPending.Remove(loaded.Server);
-                var players = Saves.OfTakeover(loaded.Players, turn, KeepsWorld);
+                var players = Saves.OfTakeover(loaded.Players, turn, KeepsWorld, cell.HasDistress);
                 cell.TakeSave(players);
                 log.WriteLine(string.Create(
                     CultureInfo.InvariantCulture,

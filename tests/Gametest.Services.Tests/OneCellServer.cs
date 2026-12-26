@@ -175,9 +175,24 @@ internal sealed class OneCellServer : IAsyncDisposable
     /// <returns>Where.</returns>
     public string FirstReplyTo(string subject) => asked.First(a => a.Subject == subject).ReplyTo;
 
-    /// <summary>The ledger's answer to what each holds, as it is now, to the first time it was asked; the server itself asks every two seconds.</summary>
-    /// <returns>When it is given.</returns>
-    public Task TellThingsAgainAsync() => AnswerAsync(Subjects.EconomyThings, Codec.EncodeInternal(new ThingsRequest(true)), FirstReplyTo(Subjects.EconomyThings));
+    /// <summary>
+    /// The ledger's answer to what each holds, as it is now, to the last time it was asked, so that a server that asks every two
+    /// seconds has not to be waited for. A server that asked before a player came takes nothing of the answer for it, so it is given
+    /// again, to the newest question of the time, until what is waited for has come.
+    /// </summary>
+    /// <param name="so">What is waited for.</param>
+    /// <returns>When it has come.</returns>
+    public async Task TellThingsUntilAsync(Func<bool> so)
+    {
+        var until = DateTimeOffset.UtcNow + Patience;
+        while (!so() && DateTimeOffset.UtcNow < until)
+        {
+            await AnswerAsync(Subjects.EconomyThings, Codec.EncodeInternal(new ThingsRequest(true)), asked.Last(a => a.Subject == Subjects.EconomyThings).ReplyTo);
+            await Task.Delay(50);
+        }
+
+        await UntilAsync(so);
+    }
 
     /// <summary>Puts an answer in its inbox by hand.</summary>
     /// <param name="replyTo">Where it was asked to come.</param>

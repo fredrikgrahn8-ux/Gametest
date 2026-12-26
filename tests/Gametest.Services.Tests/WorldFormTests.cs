@@ -1,9 +1,11 @@
+using System.Globalization;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using Gametest.Logic;
 using Gametest.Logic.Work;
+using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Saving;
 using Gametest.Services.Economy;
@@ -26,6 +28,25 @@ public class WorldFormTests
     private const string LedgerTables = "2143CE98D38F90BE805FE2F38B4EDD0EA5DFF74D7E2B43E39AE2D8183DF76D7E";
     private const string SiloRow = "9AC40400010203CD01C2285A0AC30292010292CD012CCCFA92C3C2";
     private const string PlayerRow = "DC00150793CD015E0CD1FF06CD12670702011E02CD125C92031292001C920002C4021100CD01C2CD177005C3CE1298BA18CE1298BA90C3919309CE1298B9B493CD019000D1FED4";
+
+    private const string Casings = "CF2199E639CDB03E3EB13CDBEB565EA6294F9FF3FE3E98533B8F2BC83D245E7B";
+    private const string BookedOnce = """
+        fill-silo-ore: source:world-ore > thing:1000000, 1000 ore at 0 0
+        capital-buyer: source:world-capital > actor:buyer, 20000 cells at 0 0
+        pay-order-1: source:world-capital > order:1, 48000 cells at 0 0
+        hang-order-1: source:world-written > order:1, 1 order-1 at 0 0
+        stock-100011: source:starting-kit > locker:1, 1 crate-100011 at 0 0
+        stock-100012: source:starting-kit > locker:1, 1 crate-100012 at 0 0
+        stock-100013: source:starting-kit > locker:1, 1 crate-100013 at 0 0
+        charge-thing-100013: source:starting-kit > thing:100013, 1000 cells at 0 0
+        stock-100014: source:starting-kit > locker:1, 1 crate-100014 at 0 0
+        stock-200010001: source:starting-kit > player:1, 1 crate-200010001 at 0 0
+        start-ore-1: thing:1000000 > player:1, 300 ore at 0 0
+        take-ore-1000000-1: thing:1000000 > player:1, 450 ore at 0 0
+        lose-ore-1000000-2: thing:1000000 > sink:lost, 90 ore at 0 0
+        place-crate-3: source:world-placed > ground, 1 crate-3 at 120 -340
+        charge-thing-18: source:world-charged > thing:18, 28 cells at 0 0
+        """;
 
     [Fact]
     public void TheFormIsOne() => Assert.Equal("1", File.ReadAllText(Path.Combine(Root(), "cluster", "world-form")).TrimEnd());
@@ -57,6 +78,26 @@ public class WorldFormTests
 
         IsAsWritten(PlayerRow, Assert.Single((await SavedAsync([new SavedPlayer(player, 0, -1, 0)], null)).Players).State);
     }
+
+    // These are sent again at each start, or when one comes in, and are booked once by their key alone. Under a new key a world from
+    // before would book them twice: cells and ore have no index that stops it.
+    [Fact]
+    public void WhatIsBookedOnceHasTheKeysOfTheForm()
+    {
+        BookRequest[] once =
+        [
+            ThingBookings.FillSilo(), .. OutpostBookings.AtStart(), .. OutpostBookings.StockLocker(1), BackpackBookings.First(1), OutpostBookings.StartOre(1, 300),
+            ThingBookings.TakeOre(1, 450), ThingBookings.LoseOre(2, 90), ThingBookings.Place(3, 120, -340), ThingBookings.Charge(18, 28),
+        ];
+
+        // The vault's casings are all alike, so of them only the hash is written here.
+        var asText = once.Select(AsText).ToLookup(b => b.StartsWith("casing-", StringComparison.Ordinal));
+        IsAsWritten(BookedOnce.ReplaceLineEndings("\n"), string.Join('\n', asText[false]));
+        IsAsWritten(Casings, HashOf(string.Join('\n', asText[true])));
+    }
+
+    private static string AsText(BookRequest b) => string.Create(
+        CultureInfo.InvariantCulture, $"{b.Key}: {b.From} > {b.To}, {b.Amount} {b.Asset} at {b.XCm} {b.ZCm}{string.Concat(b.And.Select(l => $"; {l.From} > {l.To}, {l.Amount} {l.Asset}"))}");
 
     // As the saving module gives it to the store.
     private static async Task<(IReadOnlyList<SavedRow> Players, SavedThing? Thing)> SavedAsync(SavedPlayer[] players, SavedSilo? silo)

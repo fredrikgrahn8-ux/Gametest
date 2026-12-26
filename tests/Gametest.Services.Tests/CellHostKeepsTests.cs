@@ -223,8 +223,7 @@ public class CellHostKeepsTests
         await Task.Delay(300);
         Assert.DoesNotContain(server.All<BookRequest>(Subjects.EconomyBook), b => b.And.Any(l => l.Asset == LedgerAssets.Crate(tool)));
         await server.AnswerHeldAsync(Subjects.SavingLoadPlayers);
-        await server.TellThingsAgainAsync();
-        await server.UntilAsync(() => server.Log.Contains("distress: player 1 wakes in the outpost"));
+        await server.TellThingsUntilAsync(() => server.Log.Contains("distress: player 1 wakes in the outpost"));
         var seen = TurnClock.TurnAt(DateTimeOffset.UtcNow);
         await server.UntilAsync(() => server.Saves.Any(s => s.Players.Any(p => p.Player.Body == (byte)BodyState.Healthy)));
 
