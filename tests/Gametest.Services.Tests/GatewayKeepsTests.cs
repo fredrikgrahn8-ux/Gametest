@@ -108,6 +108,38 @@ public class GatewayKeepsTests
         Assert.Equal(1, Assert.Single((await saves.LoadPersonsAsync(CancellationToken.None)).Persons).PlayerId);
     }
 
+    // It is written, and the gateway does not hear so: the same question again finds it kept.
+    [Fact]
+    public async Task OneWhoseAnswerIsLostIsAskedForAgainAndLetIn()
+    {
+        await using var world = new Cluster(saves) { AnswersLost = 1 };
+        await using var window = await world.OpenAsync();
+
+        Assert.Equal(1, (await world.LetInWhoAsync()).PlayerId);
+        Assert.Equal([Subjects.EconomyThings, Subjects.SavingPersons, Subjects.SavingRemember, Subjects.SavingRemember, Subjects.WorldJoin], world.Questions);
+        Assert.Equal(1, Assert.Single((await saves.LoadPersonsAsync(CancellationToken.None)).Persons).PlayerId);
+    }
+
+    // The older is let go while it is being remembered: it never joins, and the newer is the same player.
+    [Fact]
+    public async Task OfTwoWindowsWithOneKeyWhileItIsRememberedOnlyTheNewerJoins()
+    {
+        var written = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var world = new Cluster(saves, beforeSaving: subject => subject == Subjects.SavingRemember ? written.Task : Task.FromResult(true));
+        await using var older = await world.OpenAsync();
+        await Cluster.UntilAsync(() => world.Questions.Contains(Subjects.SavingRemember));
+        await using var newer = await world.OpenAsync();
+        await Cluster.UntilAsync(() => older.Farewell is not null && newer.HasToWait);
+
+        written.SetResult(true);
+
+        Assert.Equal(1, (await world.LetInWhoAsync()).PlayerId);
+        Assert.Equal(AgainText.OlderWindow, older.Farewell);
+        Assert.Null(newer.Farewell);
+        Assert.Equal(1, world.Asked);
+        Assert.Equal(1, Assert.Single((await saves.LoadPersonsAsync(CancellationToken.None)).Persons).PlayerId);
+    }
+
     [Fact]
     public async Task NoLogLineHasTheHash()
     {

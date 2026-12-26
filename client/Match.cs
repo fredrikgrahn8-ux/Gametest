@@ -190,7 +190,7 @@ public partial class Match : Node3D
     private string childLog = "";
     private ulong childStartedAtMs;
     private string? childShown;
-    private HashSet<int>? thereAtWelcome;
+    private SecondWindowJoin? secondJoin;
     private bool childJoined;
 
     private GroundView ground = null!;
@@ -1700,8 +1700,8 @@ public partial class Match : Node3D
         Heading.Normalise((int)Math.Round(headingDegrees * 100.0)));
 
     /// <summary>
-    /// The HUD line about the second window. It counts as joined only when a player newer than any present at this
-    /// window's Welcome appears; the process is watched until it ends, so a later exit is still shown.
+    /// The HUD line about the second window. Whether it has joined is told from the others shown since this window's
+    /// Welcome (<see cref="SecondWindowJoin"/>); the process is watched until it ends, so a later exit is still shown.
     /// </summary>
     private void WatchChild()
     {
@@ -1713,7 +1713,7 @@ public partial class Match : Node3D
         var running = OS.IsProcessRunning(pid);
         var exitCode = running ? -1 : OS.GetProcessExitCode(pid);
         var elapsedMs = (long)(Time.GetTicksMsec() - childStartedAtMs);
-        if (!childJoined && SecondWindow.HasJoined(thereAtWelcome, others.Keys))
+        if (!childJoined && secondJoin?.Look(others.Keys, (long)Time.GetTicksMsec()) == true)
         {
             childJoined = true;
             GD.Print($"test match: the second window (process {pid}) has joined");
@@ -2622,7 +2622,7 @@ public partial class Match : Node3D
         weather = w.Weather;
         roster = new Roster(w.PlayerId);
         view = new View(w.PlayerId);
-        thereAtWelcome = [w.PlayerId, .. others.Keys];
+        secondJoin = new SecondWindowJoin(w.PlayerId);
         welcomedAtMs = Time.GetTicksMsec();
         lastWorldAtMs = welcomedAtMs;
         clientTurns = new ClientTurns(w.Turn, ClientTurns.TicksPerTurnAt(Engine.PhysicsTicksPerSecond, Protocol.ClientTurnsPerSecond));

@@ -35,14 +35,15 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(1);
     private static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(2);
 
-    // A question sent in the first moments after the service host starts can be lost, so a join, and the one before it that a
-    // new player is remembered, is asked this many times, about 6 s in all.
+    // A question sent in the first moments after the service host starts can be lost, so each is asked this many times, about
+    // 6 s in all: the join, and in a world that is kept the one before it that a new player is remembered, so 12 s for the two.
     private const int JoinAttempts = 3;
 
     private readonly Channel<byte[]> toPlayer = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
     private readonly Channel<byte[]> routeChanges = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
     private readonly Channel<byte[]> partitionChanges = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
-    private readonly Channel<(int PlayerId, NetPeer Peer, bool Remembered, JoinReply? Reply)> joinReplies = Channel.CreateUnbounded<(int PlayerId, NetPeer Peer, bool Remembered, JoinReply? Reply)>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly Channel<(int PlayerId, NetPeer Peer, JoinReply? Reply)> joinReplies = Channel.CreateUnbounded<(int PlayerId, NetPeer Peer, JoinReply? Reply)>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly Channel<int> remembered = Channel.CreateUnbounded<int>(new UnboundedChannelOptions { SingleReader = true });
     private readonly Routes routes = new();
     private readonly Dictionary<int, NetPeer> peers = [];
     private readonly Dictionary<NetPeer, int> players = [];
@@ -209,7 +210,6 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
     private async Task AskWhereToJoinAsync(int playerId, NetPeer peer, long waitMs, KnownPerson? toRemember)
     {
         JoinReply? reply = null;
-        var remembered = false;
         try
         {
             await Task.Delay(TimeSpan.FromMilliseconds(waitMs), stopping).ConfigureAwait(false);
@@ -218,16 +218,16 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
                 return;
             }
 
-            remembered = toRemember is not null
-                && await RequestAsync<RememberReply>(Subjects.SavingRemember, Codec.EncodeInternal(toRemember), r => r.Kept && r.PlayerId == playerId).ConfigureAwait(false) is not null;
-            if (toRemember is null || remembered)
+            if (toRemember is null || await RememberAsync(toRemember).ConfigureAwait(false))
             {
+                // It may have taken as long as the questions last.
+                if (peer.ConnectionState != ConnectionState.Connected)
+                {
+                    return;
+                }
+
                 // The world module answers a repeated join with the same place, so asking again after a lost answer is safe.
                 reply = await RequestAsync<JoinReply>(Subjects.WorldJoin, Codec.EncodeInternal(new JoinRequest(playerId)), _ => true).ConfigureAwait(false);
-            }
-            else
-            {
-                await log.WriteLineAsync($"the saving did not keep who client {playerId} is").ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (stopping.IsCancellationRequested)
@@ -239,7 +239,25 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
             await log.WriteLineAsync($"the join of client {playerId} failed: {e.Message}").ConfigureAwait(false);
         }
 
-        joinReplies.Writer.TryWrite((playerId, peer, remembered, reply));
+        joinReplies.Writer.TryWrite((playerId, peer, reply));
+    }
+
+    /// <summary>
+    /// Has the saving service keep who a new player is, and tells the loop when it has. A refusal, that the number or the key is
+    /// another's there, is final until the gateway is started again: it reads who there is only at its start, and gives the key
+    /// the same number each time it comes. That is the safe side. The window stays outside and nothing is lost, while one let in
+    /// would have what it earns booked to a number that is another's the next evening.
+    /// </summary>
+    private async Task<bool> RememberAsync(KnownPerson person)
+    {
+        if (await RequestAsync<RememberReply>(Subjects.SavingRemember, Codec.EncodeInternal(person), r => r.Kept && r.PlayerId == person.PlayerId).ConfigureAwait(false) is null)
+        {
+            await log.WriteLineAsync($"the saving did not keep who client {person.PlayerId} is").ConfigureAwait(false);
+            return false;
+        }
+
+        remembered.Writer.TryWrite(person.PlayerId);
+        return true;
     }
 
     /// <summary>Asks up to <see cref="JoinAttempts"/> times of <see cref="JoinTimeout"/> each, until there is an answer that will do; null for none.</summary>
@@ -281,13 +299,13 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
         {
             manager.PollEvents();
 
+            while (remembered.Reader.TryRead(out var playerId))
+            {
+                persons.Remembered(playerId);
+            }
+
             while (joinReplies.Reader.TryRead(out var joined))
             {
-                if (joined.Remembered)
-                {
-                    persons.Remembered(joined.PlayerId);
-                }
-
                 OnJoinReply(joined.PlayerId, joined.Peer, joined.Reply);
             }
 

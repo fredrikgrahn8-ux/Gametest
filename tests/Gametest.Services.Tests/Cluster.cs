@@ -75,6 +75,9 @@ internal sealed class Cluster : IAsyncDisposable
 
     public Func<string, Task<bool>> BeforeSaving { get; set; }
 
+    /// <summary>Gets or sets how many answers that someone is remembered are lost on their way, after it has been written.</summary>
+    public int AnswersLost { get; set; }
+
     public static async Task UntilAsync(Func<bool> so)
     {
         var until = DateTimeOffset.UtcNow + Patience;
@@ -121,9 +124,13 @@ internal sealed class Cluster : IAsyncDisposable
         questions.Enqueue(subject);
         if (subject.StartsWith("service.saving.", StringComparison.Ordinal))
         {
-            return await BeforeSaving(subject)
-                ? await saving.AnswerSavingAsync(subject, request, stopping.Token) ?? throw new NatsNoReplyException()
-                : Codec.EncodeInternal(new RememberReply(Codec.DecodeInternal<KnownPerson>(request).PlayerId, false));
+            if (!await BeforeSaving(subject))
+            {
+                return Codec.EncodeInternal(new RememberReply(Codec.DecodeInternal<KnownPerson>(request).PlayerId, false));
+            }
+
+            var answer = await saving.AnswerSavingAsync(subject, request, stopping.Token) ?? throw new NatsNoReplyException();
+            return subject == Subjects.SavingRemember && AnswersLost-- > 0 ? throw new NatsNoReplyException() : answer;
         }
 
         if (subject != Subjects.WorldJoin)

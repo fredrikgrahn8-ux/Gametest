@@ -49,19 +49,6 @@ public static class SecondWindow
     }
 
     /// <summary>
-    /// True if a player has appeared that was not there at this window's Welcome. Players already there, such as a window
-    /// started by hand, are not taken for the second window. Its number says nothing: in a world that is kept the second
-    /// window has the one from the evening before, which may be the lower.
-    /// </summary>
-    /// <param name="thereAtWelcome">This window's own number and the others shown when its Welcome came; null before the Welcome.</param>
-    /// <param name="othersPresent">The others shown now.</param>
-    public static bool HasJoined(IReadOnlySet<int>? thereAtWelcome, IEnumerable<int> othersPresent)
-    {
-        ArgumentNullException.ThrowIfNull(othersPresent);
-        return thereAtWelcome is not null && othersPresent.Any(id => !thereAtWelcome.Contains(id));
-    }
-
-    /// <summary>
     /// What the first window shows about the second process <paramref name="pid"/>: its exit code and log once it
     /// has ended (also after it joined); nothing while it runs after joining; its log if it has not joined within
     /// <see cref="JoinLimitMs"/>; else that it is starting. An <paramref name="exitCode"/> of -1 is unknown.
@@ -83,5 +70,40 @@ public static class SecondWindow
         return elapsedMs >= JoinLimitMs
             ? new WatchLine($"The second window has not joined after {JoinLimitMs / 1_000} seconds. Its log: {logFile}", true)
             : new WatchLine($"Second window starting (process {pid.ToString(CultureInfo.InvariantCulture)})…", false);
+    }
+}
+
+/// <summary>
+/// Whether the second window has joined, by what the first window shows of others. It is made at the first window's Welcome and
+/// asked once a frame from then on. Nobody else is shown yet at the Welcome, so those shown within <see cref="ThereWithinMs"/>
+/// are taken for players who were there before, such as a window started by hand. A player counts as the second window when its
+/// number is above this window's own, at any time, for new numbers are given out in turn; or when it was not there. The latter
+/// is for a world that is kept, where the second window has its number from the evening before, which may be the lower.
+/// Two are taken for the wrong thing: a second window with a lower number that is in before that time is over is not seen to have
+/// joined, and one with a lower number who was there but is first seen later, from far away, is taken for the second window.
+/// </summary>
+/// <param name="ownId">This window's own number.</param>
+public sealed class SecondWindowJoin(int ownId)
+{
+    /// <summary>How long after the Welcome one who is shown is taken to have been there before: an other far away is told of only once a second.</summary>
+    public const long ThereWithinMs = 2_000;
+
+    private readonly HashSet<int> there = [];
+    private long? sinceMs;
+
+    /// <summary>Looks at who is shown now.</summary>
+    /// <param name="othersShown">The others this window shows.</param>
+    /// <param name="nowMs">This window's clock. The time is reckoned from the first look, so that a slow loading at the Welcome does not use it up.</param>
+    /// <returns>Whether the second window is among them.</returns>
+    public bool Look(IReadOnlyCollection<int> othersShown, long nowMs)
+    {
+        ArgumentNullException.ThrowIfNull(othersShown);
+        sinceMs ??= nowMs;
+        if (nowMs - sinceMs < ThereWithinMs)
+        {
+            there.UnionWith(othersShown);
+        }
+
+        return othersShown.Any(id => id > ownId || !there.Contains(id));
     }
 }

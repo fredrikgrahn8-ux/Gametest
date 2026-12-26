@@ -84,7 +84,8 @@ public sealed class Persons
                 leftAtMs[id] = nowMs;
             }
 
-            // One who was given by the saving service has not left since this gateway began, and does not wait.
+            // One who was given by the saving service has not left since this gateway began, and does not wait. When the gateway
+            // alone started again the cell server still has the player and passes over its join: its window waits until reopened.
             return (id, true, leftAtMs.TryGetValue(id, out var leftAt) ? Math.Max(0, leftAt + QuietMs - nowMs) : 0, drop);
         }
 
