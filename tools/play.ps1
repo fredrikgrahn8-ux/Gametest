@@ -156,6 +156,7 @@ $subs += Register-ObjectEvent -InputObject $ssh -EventName OutputDataReceived -A
 $subs += Register-ObjectEvent -InputObject $ssh -EventName ErrorDataReceived -Action $onLine -MessageData $lines
 $started = $false
 $stoppedSeen = $false
+$ofWorld = @()  # what cluster.sh says of the kept world, before the servers' own many lines
 $result = ''
 try {
     try {
@@ -178,6 +179,7 @@ try {
             Write-Host $line
             $t = $line.Trim()
             if ($t -eq 'stopped') { $script:stoppedSeen = $true }
+            if ($named -and ($t.StartsWith("`"$worldName`"") -or $t -eq "a new world, `"$worldName`"" -or $t -like '* worlds are put aside, *')) { $script:ofWorld += $t }
             # A 'busy' line wins over anything else seen in the same batch, and nothing replaces it.
             if ($t -like 'busy*') { $seen = $t }
             elseif ($seen -notlike 'busy*' -and ($t -eq 'ready' -or $t -eq 'refused' -or $t -eq 'not ready')) { $seen = $t }
@@ -207,6 +209,7 @@ try {
         Stop-Play 'The connection to the development machine ended before the cluster was ready (is GAMETEST_SERVER right, and the key in place?).'
     }
 
+    $ofWorld | ForEach-Object { Write-Host $_ }
     Start-Process -FilePath $exe -WorkingDirectory $dir @clientArgs -ErrorAction Stop
     $startedAt = Get-Date
     $prefix = $dir.TrimEnd('\') + '\'

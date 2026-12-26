@@ -110,5 +110,16 @@ grep -q -x -F -- "$line" "$work/out"
 check "and that line is shown" $?
 ends_with "not ready, without a world: as before" 'The cluster did not get ready.' 151
 
+# What was said of the world stands last, after everything that the servers say before they are ready.
+old='"fjord" is put aside as fjord-2026-12-26, and a new one begins'
+many='4 worlds are put aside, 190 MB in all; ask to have old ones cleared away'
+answers "$old" "$many" 'postgres-1  | the servers say "fjord" too' ready
+play 151 -World fjord -New
+[[ $rc -eq 0 && "$(grep -A 2 -x ready "$work/out")" == "ready"$'\n'"$old"$'\n'"$many" ]]
+check "the lines about the world are said again after ready" $?
+play 151
+[[ $rc -eq 0 && "$(grep -c -F -- "$old" "$work/out")" -eq 1 ]]
+check "without a world nothing is said twice" $?
+
 echo "ok $passed of $total"
 [[ $passed -eq $total ]]
