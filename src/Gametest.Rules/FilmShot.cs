@@ -17,12 +17,14 @@ public readonly record struct FilmGlide(double From, double To)
 
 /// <summary>
 /// One shot of a film of the evening, as a line of its script has it: <c>name seconds time weather x,z heading</c>, the place in metres and the heading in degrees as the rules have them, and then words, of which each may be
-/// left out: <c>speed=</c> in metres a second; <c>way=</c> how many degrees to the right of where they look they walk, or several with commas between, one after the other for equal parts of the shot; <c>strolls</c>, their slow steps are the calm walk's and not the creep's; <c>aims</c>, the player aims; <c>mate=ahead,aside</c> in metres, one more who walks alike, and a third number for how much more he is turned; <c>pitch=</c>, <c>distance=</c>, <c>aside=</c> and <c>lens=</c>
+/// left out: <c>speed=</c> in metres a second; <c>way=</c> how many degrees to the right of where they look they walk, or several with commas between, one after the other for equal parts of the shot; <c>strolls</c>, their slow steps are the calm walk's and not the creep's; <c>aims</c>, the player aims; <c>round=</c> how many metres ahead of the player the other stands still, whom he keeps his face to whichever way he goes; <c>mate=ahead,aside</c> in metres, one more who walks alike, and a third number for how much more he is turned; <c>pitch=</c>, <c>distance=</c>, <c>aside=</c> and <c>lens=</c>
 /// for the camera behind the player, each a number or <c>from:to</c>; <c>stands=</c> and <c>gaze=</c>, each a part of the shot from 0 to 1: the camera stands where it would be then, and looks at where the player is then; <c>then=weather@second</c>; <c>silo=</c> its state; <c>work=</c> the step that goes on, and after a comma the one that the other is at; <c>load=</c> how many kilograms each has on the back; <c>shot=</c> and <c>heard=</c>, the second when a shot falls and
 /// when the buoys begin to hear; <c>nobody</c>; <c>fade=in</c>, <c>out</c> or <c>both</c>.
 /// </summary>
 public sealed record FilmShot
 {
+    private const double BowSeconds = 1 / 60.0;
+
     /// <summary>What it is called in the log.</summary>
     public required string Name { get; init; }
 
@@ -55,6 +57,9 @@ public sealed record FilmShot
 
     /// <summary>Whether the player aims.</summary>
     public bool Aims { get; init; }
+
+    /// <summary>How far ahead of the player the other stands whom he keeps his face to; null when he looks one way all through.</summary>
+    public double? Round { get; init; }
 
     /// <summary>Where the other is from the player, and how much more he is turned; null for nobody.</summary>
     public (double Ahead, double Aside, double Turned)? Mate { get; init; }
@@ -114,15 +119,44 @@ public sealed record FilmShot
     public (double X, double Z) WalkedAt(double seconds)
     {
         var (x, z) = (0.0, 0.0);
+        if (Round is not null)
+        {
+            // One who keeps his face to a mark goes in a bow, which is so many short straight ways; each by where the mark is from the middle of it.
+            var steps = (int)Math.Ceiling(Math.Max(seconds, 0) / BowSeconds);
+            for (var step = 0; step < steps; step++)
+            {
+                var (from, to) = (step * BowSeconds, Math.Min((step + 1) * BowSeconds, seconds));
+                var half = Along(HeadingFrom(x, z) + WayAt(from), Speed * (to - from) / 2);
+                var whole = Along(HeadingFrom(x + half.X, z + half.Z) + WayAt(from), Speed * (to - from));
+                (x, z) = (x + whole.X, z + whole.Z);
+            }
+
+            return (x, z);
+        }
+
         var each = Seconds / Ways.Count;
         for (var leg = 0; leg <= Leg(seconds); leg++)
         {
-            var metres = Speed * (leg == Ways.Count - 1 ? seconds - (leg * each) : Math.Min(seconds - (leg * each), each));
-            var (sin, cos) = Math.SinCos((Heading + Ways[leg]) * Math.PI / 180);
-            (x, z) = (x + (metres * sin), z - (metres * cos));
+            var gone = Along(Heading + Ways[leg], Speed * (leg == Ways.Count - 1 ? seconds - (leg * each) : Math.Min(seconds - (leg * each), each)));
+            (x, z) = (x + gone.X, z + gone.Z);
         }
 
         return (x, z);
+    }
+
+    /// <summary>Which way the player looks so many seconds into the shot.</summary>
+    public double HeadingAt(double seconds) => Round is null ? Heading : WalkedAt(seconds) is var (x, z) ? HeadingFrom(x, z) : Heading;
+
+    private double HeadingFrom(double x, double z)
+    {
+        var (markX, markZ) = Along(Heading, Round ?? 0);
+        return Bodies.Gait.Bearing(markX - x, markZ - z);
+    }
+
+    private static (double X, double Z) Along(double heading, double metres)
+    {
+        var (sin, cos) = Math.SinCos(heading * Math.PI / 180);
+        return (metres * sin, -metres * cos);
     }
 
     private int Leg(double seconds) => Math.Clamp((int)Math.Floor(seconds / Seconds * Ways.Count), 0, Ways.Count - 1);
@@ -173,6 +207,7 @@ public sealed record FilmShot
             "way" => shot with { Ways = Numbers(value, 1, 16) },
             "strolls" => shot with { Strolls = true },
             "aims" => shot with { Aims = true },
+            "round" => shot with { Round = Number(value) is > 0 and var metres ? metres : throw new FormatException($"'{word}' is not ahead") },
             "mate" => shot with { Mate = Numbers(value, 2, 3) is var m ? (m[0], m[1], m.Length > 2 ? m[2] : 0) : null },
             "pitch" => shot with { Pitch = Glide(value) },
             "distance" => shot with { Distance = Glide(value) },

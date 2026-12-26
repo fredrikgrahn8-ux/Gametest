@@ -101,4 +101,27 @@ public class FilmShotTests
         Assert.False(plain.Strolls || plain.Aims);
         Assert.True(said.Strolls && said.Aims);
     }
+
+    // Straight to the side he goes in a circle about the mark, and looks at it all the way.
+    [Theory]
+    [InlineData(90)]
+    [InlineData(-90)]
+    public void WhoKeepsHisFaceToAMarkGoesRoundIt(int way)
+    {
+        var shot = FilmShot.Read(FormattableString.Invariant($"a 12 12:00 clear 5,5 0 speed=5 way={way} round=10"));
+        for (var seconds = 0.0; seconds <= 12; seconds += 0.5)
+        {
+            var (x, z) = shot.WalkedAt(seconds);
+
+            Assert.Equal(10, Math.Sqrt((x * x) + ((z + 10) * (z + 10))), 0.01);
+            Assert.Equal(0, Math.IEEERemainder(shot.HeadingAt(seconds) - (-way / 90 * seconds * 5 / 10 * 180 / Math.PI), 360), 0.2);
+        }
+    }
+
+    [Fact]
+    public void WithoutAMarkHeLooksOneWay()
+    {
+        Assert.Equal(72, FilmShot.Read("a 4 12:00 clear 0,0 72 speed=5 way=90").HeadingAt(3));
+        Assert.Throws<FormatException>(() => FilmShot.Read("a 4 12:00 clear 0,0 72 round=0"));
+    }
 }
