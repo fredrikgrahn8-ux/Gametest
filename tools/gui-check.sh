@@ -43,7 +43,8 @@ done
 rm -rf "$out/pictures" "$out/stills" "$out/gui-check.log"
 timeout 300 dotnet build "$root/client/Gametest.Client.csproj" >"$out/build.log" 2>&1 \
     || { tail -20 "$out/build.log" >&2; red "the client did not build"; }
-timeout 300 "$godot" --headless --path "$root/client" --import >"$out/import.log" 2>&1 \
+# An import that hangs is given up. A slow runner needs over 300 seconds for one that does not: the graphics card's form (BC7) of all pictures is made in it.
+timeout 900 "$godot" --headless --path "$root/client" --import >"$out/import.log" 2>&1 \
     || { tail -20 "$out/import.log" >&2; red "the import of the client failed"; }
 
 # Godot now and then stays alive after it has said its last line, so the line decides and not the exit code.
