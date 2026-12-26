@@ -65,15 +65,18 @@ Alt: Target AtTarget {22} 72 % (line 72) // Your aim at Player 2. This is the sh
 Alt: Ability BottomRight {12} [1] Controlled Burst, ready // Hits hardest when your aim is at 100 %.
 Alt: Ability BottomRight {13} [2] Covering Fire, ready in 6 s // Keeps them down and spoils their aim.
 == 11. the bag
-new: Bag Bag {19} [B] Backpack, 17.0 of 30 kg, 2 of 16 slots // Mouse wheel: choose. You can only use what you carry.
-new: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
-new: Bag Bag {5} Cassette, 7.00 of 10 kWh
-known: Bag Bag {9} [B] Backpack, 17.0 of 30 kg, 2 of 16 slots (more)
-known: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
-known: Bag Bag {5} Cassette, 7.00 of 10 kWh
-Alt: Bag Bag {19} [B] Backpack, 17.0 of 30 kg, 2 of 16 slots // Mouse wheel: choose. You can only use what you carry.
-Alt: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
-Alt: Bag Bag {5} Cassette, 7.00 of 10 kWh
+new: Bag Bag {22} [B] Backpack, 17.0 of 30 kg, 2 of 16 slots (line 57, 37 without) // Mouse: point, or drag to move. You can only use what you carry.
+new: Bag Bag {2} Cutting torch <slot 0>
+new: Bag Bag {1} Cassette <slot 1>
+new: Bag Bag {11} [E] Cutting torch, take in hand, 4 s, without this 11.0 kg
+known: Bag Bag {9} [B] Backpack, 17.0 of 30 kg, 2 of 16 slots (line 57, 37 without) (more)
+known: Bag Bag {2} Cutting torch <slot 0>
+known: Bag Bag {1} Cassette <slot 1>
+known: Bag Bag {11} [E] Cutting torch, take in hand, 4 s, without this 11.0 kg
+Alt: Bag Bag {22} [B] Backpack, 17.0 of 30 kg, 2 of 16 slots (line 57, 37 without) // Mouse: point, or drag to move. You can only use what you carry.
+Alt: Bag Bag {2} Cutting torch <slot 0>
+Alt: Bag Bag {1} Cassette <slot 1>
+Alt: Bag Bag {11} [E] Cutting torch, take in hand, 4 s, without this 11.0 kg
 == 12. Alt held in combat
 new: Target AtTarget {22} 72 % (line 72) // Your aim at Player 2. This is the share of full damage your shot does, not the chance to hit.
 new: Ability BottomRight {2} [1] Controlled Burst (more)
@@ -770,14 +773,17 @@ Alt: Steps Left {6} The ore tank, your comrade can
 Alt: Steps Left {5} The lift, needs you both
 == the lock counts with E let go, the bag open
 new: Countdown BottomMiddle {28} Alarm in 8 s, heard 1000 m away, paused, the breaching tool is not packed -> [B] Close the backpack: the wheel stops it (line 80) // Quiet work sets off no alarm.
-new: Bag Bag {9} [B] Backpack, 1.0 of 30 kg, 1 of 16 slots (more)
-new: Bag Bag {8} [E] Cell pack, 0.50 of 1 kWh, put down
+new: Bag Bag {9} [B] Backpack, 1.0 of 30 kg, 1 of 16 slots (line 3, 0 without) (more)
+new: Bag Bag {2} Cell pack <slot 0>
+new: Bag Bag {12} [E] Cell pack, 0.50 of 1 kWh, put down, without this 0.0 kg
 known: Countdown BottomMiddle {12} Alarm in 8 s, 1000 m, paused, no tool -> [B] Close the backpack (line 80) (more)
-known: Bag Bag {9} [B] Backpack, 1.0 of 30 kg, 1 of 16 slots (more)
-known: Bag Bag {8} [E] Cell pack, 0.50 of 1 kWh, put down
+known: Bag Bag {9} [B] Backpack, 1.0 of 30 kg, 1 of 16 slots (line 3, 0 without) (more)
+known: Bag Bag {2} Cell pack <slot 0>
+known: Bag Bag {12} [E] Cell pack, 0.50 of 1 kWh, put down, without this 0.0 kg
 Alt: Countdown BottomMiddle {28} Alarm in 8 s, heard 1000 m away, paused, the breaching tool is not packed -> [B] Close the backpack: the wheel stops it (line 80) // Quiet work sets off no alarm.
-Alt: Bag Bag {19} [B] Backpack, 1.0 of 30 kg, 1 of 16 slots // Mouse wheel: choose. You can only use what you carry.
-Alt: Bag Bag {8} [E] Cell pack, 0.50 of 1 kWh, put down
+Alt: Bag Bag {22} [B] Backpack, 1.0 of 30 kg, 1 of 16 slots (line 3, 0 without) // Mouse: point, or drag to move. You can only use what you carry.
+Alt: Bag Bag {2} Cell pack <slot 0>
+Alt: Bag Bag {12} [E] Cell pack, 0.50 of 1 kWh, put down, without this 0.0 kg
 == a thing beside the work under way
 new: Card BottomMiddle {25} hold [E] Free the ore tank, 90 s, heard 150 m away / [Wheel] safe way // It is the tank with the ore. Mouse wheel: faster or quieter.
 new: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
@@ -1500,15 +1506,42 @@ Alt: Card BottomMiddle {21} The buyer has no cells left, you keep your 250 ore /
 Alt: Self BottomLeft {6} 18:20, In town, no shots here
 Alt: Self BottomLeft {9} 6.0 cells on your account, 250 ore, 10.0 kg
 == outpost: a bag with ore
-new: Bag Bag {19} [B] Backpack, 24.0 of 30 kg, 10 of 16 slots // Mouse wheel: choose. You can only use what you carry.
-new: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
-new: Bag Bag {4} 450 ore, 18.0 kg
-known: Bag Bag {9} [B] Backpack, 24.0 of 30 kg, 10 of 16 slots (more)
-known: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
-known: Bag Bag {4} 450 ore, 18.0 kg
-Alt: Bag Bag {19} [B] Backpack, 24.0 of 30 kg, 10 of 16 slots // Mouse wheel: choose. You can only use what you carry.
-Alt: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
-Alt: Bag Bag {4} 450 ore, 18.0 kg
+new: Bag Bag {22} [B] Backpack, 24.0 of 30 kg, 10 of 16 slots (line 80, 60 without) // Mouse: point, or drag to move. You can only use what you carry.
+new: Bag Bag {2} Cutting torch <slot 0>
+new: Bag Bag {2} Ore, 50 <slot 1>
+new: Bag Bag {2} Ore, 50 <slot 2>
+new: Bag Bag {2} Ore, 50 <slot 3>
+new: Bag Bag {2} Ore, 50 <slot 4>
+new: Bag Bag {2} Ore, 50 <slot 5>
+new: Bag Bag {2} Ore, 50 <slot 6>
+new: Bag Bag {2} Ore, 50 <slot 7>
+new: Bag Bag {2} Ore, 50 <slot 8>
+new: Bag Bag {2} Ore, 50 <slot 9>
+new: Bag Bag {11} [E] Cutting torch, take in hand, 4 s, without this 18.0 kg
+known: Bag Bag {9} [B] Backpack, 24.0 of 30 kg, 10 of 16 slots (line 80, 60 without) (more)
+known: Bag Bag {2} Cutting torch <slot 0>
+known: Bag Bag {2} Ore, 50 <slot 1>
+known: Bag Bag {2} Ore, 50 <slot 2>
+known: Bag Bag {2} Ore, 50 <slot 3>
+known: Bag Bag {2} Ore, 50 <slot 4>
+known: Bag Bag {2} Ore, 50 <slot 5>
+known: Bag Bag {2} Ore, 50 <slot 6>
+known: Bag Bag {2} Ore, 50 <slot 7>
+known: Bag Bag {2} Ore, 50 <slot 8>
+known: Bag Bag {2} Ore, 50 <slot 9>
+known: Bag Bag {11} [E] Cutting torch, take in hand, 4 s, without this 18.0 kg
+Alt: Bag Bag {22} [B] Backpack, 24.0 of 30 kg, 10 of 16 slots (line 80, 60 without) // Mouse: point, or drag to move. You can only use what you carry.
+Alt: Bag Bag {2} Cutting torch <slot 0>
+Alt: Bag Bag {2} Ore, 50 <slot 1>
+Alt: Bag Bag {2} Ore, 50 <slot 2>
+Alt: Bag Bag {2} Ore, 50 <slot 3>
+Alt: Bag Bag {2} Ore, 50 <slot 4>
+Alt: Bag Bag {2} Ore, 50 <slot 5>
+Alt: Bag Bag {2} Ore, 50 <slot 6>
+Alt: Bag Bag {2} Ore, 50 <slot 7>
+Alt: Bag Bag {2} Ore, 50 <slot 8>
+Alt: Bag Bag {2} Ore, 50 <slot 9>
+Alt: Bag Bag {11} [E] Cutting torch, take in hand, 4 s, without this 18.0 kg
 == outpost: the bank
 new: Card BottomMiddle {22} [E] Open the bank, 6.0 cells on your account // Hand in a full cell: its charge is on your account, and weighs nothing.
 known: Card BottomMiddle {8} [E] Open the bank, 6.0 cells on your account (more)
@@ -1898,60 +1931,278 @@ new: Dots BottomRight {8} [Alt] 1 // The dots are what you can do: hold [Alt] (m
 known: Dots BottomRight {0} [Alt] 1 (more)
 Alt: Ability BottomRight {12} [1] Free the cut, ready // Frees your cut when the shell jams it.
 == the bag, empty
-new: Bag Bag {12} [B] Backpack, empty // Mouse wheel: choose. You can only use what you carry.
+new: Bag Bag {15} [B] Backpack, empty // Mouse: point, or drag to move. You can only use what you carry.
 known: Bag Bag {2} [B] Backpack, empty (more)
-Alt: Bag Bag {12} [B] Backpack, empty // Mouse wheel: choose. You can only use what you carry.
+Alt: Bag Bag {15} [B] Backpack, empty // Mouse: point, or drag to move. You can only use what you carry.
 == the bag, a cell pack chosen
-new: Bag Bag {19} [B] Backpack, 1.0 of 30 kg, 1 of 16 slots // Mouse wheel: choose. You can only use what you carry.
-new: Bag Bag {8} [E] Cell pack, 0.50 of 1 kWh, put down
-known: Bag Bag {9} [B] Backpack, 1.0 of 30 kg, 1 of 16 slots (more)
-known: Bag Bag {8} [E] Cell pack, 0.50 of 1 kWh, put down
-Alt: Bag Bag {19} [B] Backpack, 1.0 of 30 kg, 1 of 16 slots // Mouse wheel: choose. You can only use what you carry.
-Alt: Bag Bag {8} [E] Cell pack, 0.50 of 1 kWh, put down
+new: Bag Bag {22} [B] Backpack, 1.0 of 30 kg, 1 of 16 slots (line 3, 0 without) // Mouse: point, or drag to move. You can only use what you carry.
+new: Bag Bag {2} Cell pack <slot 0>
+new: Bag Bag {12} [E] Cell pack, 0.50 of 1 kWh, put down, without this 0.0 kg
+known: Bag Bag {9} [B] Backpack, 1.0 of 30 kg, 1 of 16 slots (line 3, 0 without) (more)
+known: Bag Bag {2} Cell pack <slot 0>
+known: Bag Bag {12} [E] Cell pack, 0.50 of 1 kWh, put down, without this 0.0 kg
+Alt: Bag Bag {22} [B] Backpack, 1.0 of 30 kg, 1 of 16 slots (line 3, 0 without) // Mouse: point, or drag to move. You can only use what you carry.
+Alt: Bag Bag {2} Cell pack <slot 0>
+Alt: Bag Bag {12} [E] Cell pack, 0.50 of 1 kWh, put down, without this 0.0 kg
+== the bag, seven cell packs, the full pile chosen
+new: Bag Bag {22} [B] Backpack, 7.0 of 30 kg, 2 of 16 slots (line 23, 20 without) // Mouse: point, or drag to move. You can only use what you carry.
+new: Bag Bag {3} Cell pack, 5 <slot 0>
+new: Bag Bag {3} Cell pack, 2 <slot 1>
+new: Bag Bag {12} [E] Cell pack, 0.50 of 1 kWh, put down, without this 6.0 kg
+known: Bag Bag {9} [B] Backpack, 7.0 of 30 kg, 2 of 16 slots (line 23, 20 without) (more)
+known: Bag Bag {3} Cell pack, 5 <slot 0>
+known: Bag Bag {3} Cell pack, 2 <slot 1>
+known: Bag Bag {12} [E] Cell pack, 0.50 of 1 kWh, put down, without this 6.0 kg
+Alt: Bag Bag {22} [B] Backpack, 7.0 of 30 kg, 2 of 16 slots (line 23, 20 without) // Mouse: point, or drag to move. You can only use what you carry.
+Alt: Bag Bag {3} Cell pack, 5 <slot 0>
+Alt: Bag Bag {3} Cell pack, 2 <slot 1>
+Alt: Bag Bag {12} [E] Cell pack, 0.50 of 1 kWh, put down, without this 6.0 kg
+== the bag, both tools and the ore that fits, the torch chosen
+new: Bag Bag {22} [B] Backpack, 30.0 of 30 kg, 12 of 16 slots (line 100, 80 without) // Mouse: point, or drag to move. You can only use what you carry.
+new: Bag Bag {2} Breaching tool <slot 0>
+new: Bag Bag {2} Cutting torch <slot 1>
+new: Bag Bag {2} Ore, 50 <slot 2>
+new: Bag Bag {2} Ore, 50 <slot 3>
+new: Bag Bag {2} Ore, 50 <slot 4>
+new: Bag Bag {2} Ore, 50 <slot 5>
+new: Bag Bag {2} Ore, 50 <slot 6>
+new: Bag Bag {2} Ore, 50 <slot 7>
+new: Bag Bag {2} Ore, 50 <slot 8>
+new: Bag Bag {2} Ore, 50 <slot 9>
+new: Bag Bag {2} Ore, 50 <slot 10>
+new: Bag Bag {2} Ore, 25 <slot 11>
+new: Bag Bag {11} [E] Cutting torch, take in hand, 3 s, without this 24.0 kg
+known: Bag Bag {9} [B] Backpack, 30.0 of 30 kg, 12 of 16 slots (line 100, 80 without) (more)
+known: Bag Bag {2} Breaching tool <slot 0>
+known: Bag Bag {2} Cutting torch <slot 1>
+known: Bag Bag {2} Ore, 50 <slot 2>
+known: Bag Bag {2} Ore, 50 <slot 3>
+known: Bag Bag {2} Ore, 50 <slot 4>
+known: Bag Bag {2} Ore, 50 <slot 5>
+known: Bag Bag {2} Ore, 50 <slot 6>
+known: Bag Bag {2} Ore, 50 <slot 7>
+known: Bag Bag {2} Ore, 50 <slot 8>
+known: Bag Bag {2} Ore, 50 <slot 9>
+known: Bag Bag {2} Ore, 50 <slot 10>
+known: Bag Bag {2} Ore, 25 <slot 11>
+known: Bag Bag {11} [E] Cutting torch, take in hand, 3 s, without this 24.0 kg
+Alt: Bag Bag {22} [B] Backpack, 30.0 of 30 kg, 12 of 16 slots (line 100, 80 without) // Mouse: point, or drag to move. You can only use what you carry.
+Alt: Bag Bag {2} Breaching tool <slot 0>
+Alt: Bag Bag {2} Cutting torch <slot 1>
+Alt: Bag Bag {2} Ore, 50 <slot 2>
+Alt: Bag Bag {2} Ore, 50 <slot 3>
+Alt: Bag Bag {2} Ore, 50 <slot 4>
+Alt: Bag Bag {2} Ore, 50 <slot 5>
+Alt: Bag Bag {2} Ore, 50 <slot 6>
+Alt: Bag Bag {2} Ore, 50 <slot 7>
+Alt: Bag Bag {2} Ore, 50 <slot 8>
+Alt: Bag Bag {2} Ore, 50 <slot 9>
+Alt: Bag Bag {2} Ore, 50 <slot 10>
+Alt: Bag Bag {2} Ore, 25 <slot 11>
+Alt: Bag Bag {11} [E] Cutting torch, take in hand, 3 s, without this 24.0 kg
+== the bag, both tools and the ore that fits, the ore chosen
+new: Bag Bag {22} [B] Backpack, 30.0 of 30 kg, 12 of 16 slots (line 100) // Mouse: point, or drag to move. You can only use what you carry.
+new: Bag Bag {2} Breaching tool <slot 0>
+new: Bag Bag {2} Cutting torch <slot 1>
+new: Bag Bag {2} Ore, 50 <slot 2>
+new: Bag Bag {2} Ore, 50 <slot 3>
+new: Bag Bag {2} Ore, 50 <slot 4>
+new: Bag Bag {2} Ore, 50 <slot 5>
+new: Bag Bag {2} Ore, 50 <slot 6>
+new: Bag Bag {2} Ore, 50 <slot 7>
+new: Bag Bag {2} Ore, 50 <slot 8>
+new: Bag Bag {2} Ore, 50 <slot 9>
+new: Bag Bag {2} Ore, 50 <slot 10>
+new: Bag Bag {2} Ore, 25 <slot 11>
+new: Bag Bag {4} 475 ore, 19.0 kg
+known: Bag Bag {9} [B] Backpack, 30.0 of 30 kg, 12 of 16 slots (line 100) (more)
+known: Bag Bag {2} Breaching tool <slot 0>
+known: Bag Bag {2} Cutting torch <slot 1>
+known: Bag Bag {2} Ore, 50 <slot 2>
+known: Bag Bag {2} Ore, 50 <slot 3>
+known: Bag Bag {2} Ore, 50 <slot 4>
+known: Bag Bag {2} Ore, 50 <slot 5>
+known: Bag Bag {2} Ore, 50 <slot 6>
+known: Bag Bag {2} Ore, 50 <slot 7>
+known: Bag Bag {2} Ore, 50 <slot 8>
+known: Bag Bag {2} Ore, 50 <slot 9>
+known: Bag Bag {2} Ore, 50 <slot 10>
+known: Bag Bag {2} Ore, 25 <slot 11>
+known: Bag Bag {4} 475 ore, 19.0 kg
+Alt: Bag Bag {22} [B] Backpack, 30.0 of 30 kg, 12 of 16 slots (line 100) // Mouse: point, or drag to move. You can only use what you carry.
+Alt: Bag Bag {2} Breaching tool <slot 0>
+Alt: Bag Bag {2} Cutting torch <slot 1>
+Alt: Bag Bag {2} Ore, 50 <slot 2>
+Alt: Bag Bag {2} Ore, 50 <slot 3>
+Alt: Bag Bag {2} Ore, 50 <slot 4>
+Alt: Bag Bag {2} Ore, 50 <slot 5>
+Alt: Bag Bag {2} Ore, 50 <slot 6>
+Alt: Bag Bag {2} Ore, 50 <slot 7>
+Alt: Bag Bag {2} Ore, 50 <slot 8>
+Alt: Bag Bag {2} Ore, 50 <slot 9>
+Alt: Bag Bag {2} Ore, 50 <slot 10>
+Alt: Bag Bag {2} Ore, 25 <slot 11>
+Alt: Bag Bag {4} 475 ore, 19.0 kg
+== the bag, more in it than there are slots
+new: Bag Bag {22} [B] Backpack, 9.9 of 30 kg, 19 of 16 slots (line 33, 13 without) // Mouse: point, or drag to move. You can only use what you carry.
+new: Bag Bag {2} Cutting torch <slot 0>
+new: Bag Bag {1} Crate <slot 1>
+new: Bag Bag {1} Crate <slot 2>
+new: Bag Bag {1} Crate <slot 3>
+new: Bag Bag {1} Crate <slot 4>
+new: Bag Bag {1} Crate <slot 5>
+new: Bag Bag {1} Crate <slot 6>
+new: Bag Bag {1} Crate <slot 7>
+new: Bag Bag {1} Crate <slot 8>
+new: Bag Bag {1} Crate <slot 9>
+new: Bag Bag {1} Crate <slot 10>
+new: Bag Bag {1} Crate <slot 11>
+new: Bag Bag {1} Crate <slot 12>
+new: Bag Bag {1} Crate <slot 13>
+new: Bag Bag {1} Crate <slot 14>
+new: Bag Bag {1} Crate <slot 15>
+new: Bag Bag {1} Crate <slot 16>
+new: Bag Bag {2} Ore, 50 <slot 17>
+new: Bag Bag {2} Ore, 10 <slot 18>
+new: Bag Bag {11} [E] Cutting torch, take in hand, 3 s, without this 3.9 kg
+known: Bag Bag {9} [B] Backpack, 9.9 of 30 kg, 19 of 16 slots (line 33, 13 without) (more)
+known: Bag Bag {2} Cutting torch <slot 0>
+known: Bag Bag {1} Crate <slot 1>
+known: Bag Bag {1} Crate <slot 2>
+known: Bag Bag {1} Crate <slot 3>
+known: Bag Bag {1} Crate <slot 4>
+known: Bag Bag {1} Crate <slot 5>
+known: Bag Bag {1} Crate <slot 6>
+known: Bag Bag {1} Crate <slot 7>
+known: Bag Bag {1} Crate <slot 8>
+known: Bag Bag {1} Crate <slot 9>
+known: Bag Bag {1} Crate <slot 10>
+known: Bag Bag {1} Crate <slot 11>
+known: Bag Bag {1} Crate <slot 12>
+known: Bag Bag {1} Crate <slot 13>
+known: Bag Bag {1} Crate <slot 14>
+known: Bag Bag {1} Crate <slot 15>
+known: Bag Bag {1} Crate <slot 16>
+known: Bag Bag {2} Ore, 50 <slot 17>
+known: Bag Bag {2} Ore, 10 <slot 18>
+known: Bag Bag {11} [E] Cutting torch, take in hand, 3 s, without this 3.9 kg
+Alt: Bag Bag {22} [B] Backpack, 9.9 of 30 kg, 19 of 16 slots (line 33, 13 without) // Mouse: point, or drag to move. You can only use what you carry.
+Alt: Bag Bag {2} Cutting torch <slot 0>
+Alt: Bag Bag {1} Crate <slot 1>
+Alt: Bag Bag {1} Crate <slot 2>
+Alt: Bag Bag {1} Crate <slot 3>
+Alt: Bag Bag {1} Crate <slot 4>
+Alt: Bag Bag {1} Crate <slot 5>
+Alt: Bag Bag {1} Crate <slot 6>
+Alt: Bag Bag {1} Crate <slot 7>
+Alt: Bag Bag {1} Crate <slot 8>
+Alt: Bag Bag {1} Crate <slot 9>
+Alt: Bag Bag {1} Crate <slot 10>
+Alt: Bag Bag {1} Crate <slot 11>
+Alt: Bag Bag {1} Crate <slot 12>
+Alt: Bag Bag {1} Crate <slot 13>
+Alt: Bag Bag {1} Crate <slot 14>
+Alt: Bag Bag {1} Crate <slot 15>
+Alt: Bag Bag {1} Crate <slot 16>
+Alt: Bag Bag {2} Ore, 50 <slot 17>
+Alt: Bag Bag {2} Ore, 10 <slot 18>
+Alt: Bag Bag {11} [E] Cutting torch, take in hand, 3 s, without this 3.9 kg
 == the bag, a suit chosen
-new: Bag Bag {19} [B] Backpack, 8.3 of 30 kg, 1 of 16 slots // Mouse wheel: choose. You can only use what you carry.
-new: Bag Bag {6} [E] Test suit, put on, 10 s
-known: Bag Bag {9} [B] Backpack, 8.3 of 30 kg, 1 of 16 slots (more)
-known: Bag Bag {6} [E] Test suit, put on, 10 s
-Alt: Bag Bag {19} [B] Backpack, 8.3 of 30 kg, 1 of 16 slots // Mouse wheel: choose. You can only use what you carry.
-Alt: Bag Bag {6} [E] Test suit, put on, 10 s
+new: Bag Bag {22} [B] Backpack, 8.3 of 30 kg, 1 of 16 slots (line 28, 0 without) // Mouse: point, or drag to move. You can only use what you carry.
+new: Bag Bag {2} Test suit <slot 0>
+new: Bag Bag {10} [E] Test suit, put on, 10 s, without this 0.0 kg
+known: Bag Bag {9} [B] Backpack, 8.3 of 30 kg, 1 of 16 slots (line 28, 0 without) (more)
+known: Bag Bag {2} Test suit <slot 0>
+known: Bag Bag {10} [E] Test suit, put on, 10 s, without this 0.0 kg
+Alt: Bag Bag {22} [B] Backpack, 8.3 of 30 kg, 1 of 16 slots (line 28, 0 without) // Mouse: point, or drag to move. You can only use what you carry.
+Alt: Bag Bag {2} Test suit <slot 0>
+Alt: Bag Bag {10} [E] Test suit, put on, 10 s, without this 0.0 kg
 == the bag, a suit chosen and one worn
-new: Bag Bag {19} [B] Backpack, 8.3 of 30 kg, 1 of 16 slots // Mouse wheel: choose. You can only use what you carry.
-new: Bag Bag {6} Test suit, you wear one already
-known: Bag Bag {9} [B] Backpack, 8.3 of 30 kg, 1 of 16 slots (more)
-known: Bag Bag {6} Test suit, you wear one already
-Alt: Bag Bag {19} [B] Backpack, 8.3 of 30 kg, 1 of 16 slots // Mouse wheel: choose. You can only use what you carry.
-Alt: Bag Bag {6} Test suit, you wear one already
+new: Bag Bag {22} [B] Backpack, 8.3 of 30 kg, 1 of 16 slots (line 28, 0 without) // Mouse: point, or drag to move. You can only use what you carry.
+new: Bag Bag {2} Test suit <slot 0>
+new: Bag Bag {10} Test suit, you wear one already, without this 0.0 kg
+known: Bag Bag {9} [B] Backpack, 8.3 of 30 kg, 1 of 16 slots (line 28, 0 without) (more)
+known: Bag Bag {2} Test suit <slot 0>
+known: Bag Bag {10} Test suit, you wear one already, without this 0.0 kg
+Alt: Bag Bag {22} [B] Backpack, 8.3 of 30 kg, 1 of 16 slots (line 28, 0 without) // Mouse: point, or drag to move. You can only use what you carry.
+Alt: Bag Bag {2} Test suit <slot 0>
+Alt: Bag Bag {10} Test suit, you wear one already, without this 0.0 kg
 == the bag, a tool chosen and empty hands
-new: Bag Bag {19} [B] Backpack, 5.0 of 30 kg, 1 of 16 slots // Mouse wheel: choose. You can only use what you carry.
-new: Bag Bag {7} [E] Breaching tool, take in hand, 3 s
-known: Bag Bag {9} [B] Backpack, 5.0 of 30 kg, 1 of 16 slots (more)
-known: Bag Bag {7} [E] Breaching tool, take in hand, 3 s
-Alt: Bag Bag {19} [B] Backpack, 5.0 of 30 kg, 1 of 16 slots // Mouse wheel: choose. You can only use what you carry.
-Alt: Bag Bag {7} [E] Breaching tool, take in hand, 3 s
+new: Bag Bag {22} [B] Backpack, 5.0 of 30 kg, 1 of 16 slots (line 17, 0 without) // Mouse: point, or drag to move. You can only use what you carry.
+new: Bag Bag {2} Breaching tool <slot 0>
+new: Bag Bag {11} [E] Breaching tool, take in hand, 3 s, without this 0.0 kg
+known: Bag Bag {9} [B] Backpack, 5.0 of 30 kg, 1 of 16 slots (line 17, 0 without) (more)
+known: Bag Bag {2} Breaching tool <slot 0>
+known: Bag Bag {11} [E] Breaching tool, take in hand, 3 s, without this 0.0 kg
+Alt: Bag Bag {22} [B] Backpack, 5.0 of 30 kg, 1 of 16 slots (line 17, 0 without) // Mouse: point, or drag to move. You can only use what you carry.
+Alt: Bag Bag {2} Breaching tool <slot 0>
+Alt: Bag Bag {11} [E] Breaching tool, take in hand, 3 s, without this 0.0 kg
 == the bag, too full for a swap
-new: Bag Bag {19} [B] Backpack, 30.0 of 30 kg, 11 of 16 slots // Mouse wheel: choose. You can only use what you carry.
-new: Bag Bag {5} Breaching tool, cannot swap tools
-new: Bag Bag {2} Test suit
-new: Bag Bag {4} 416 ore, 16.6 kg
-known: Bag Bag {9} [B] Backpack, 30.0 of 30 kg, 11 of 16 slots (more)
-known: Bag Bag {5} Breaching tool, cannot swap tools
-known: Bag Bag {2} Test suit
-known: Bag Bag {4} 416 ore, 16.6 kg
-Alt: Bag Bag {19} [B] Backpack, 30.0 of 30 kg, 11 of 16 slots // Mouse wheel: choose. You can only use what you carry.
-Alt: Bag Bag {5} Breaching tool, cannot swap tools
-Alt: Bag Bag {2} Test suit
-Alt: Bag Bag {4} 416 ore, 16.6 kg
+new: Bag Bag {22} [B] Backpack, 30.0 of 30 kg, 11 of 16 slots (line 100, 83 without) // Mouse: point, or drag to move. You can only use what you carry.
+new: Bag Bag {2} Breaching tool <slot 0>
+new: Bag Bag {2} Test suit <slot 1>
+new: Bag Bag {2} Ore, 50 <slot 2>
+new: Bag Bag {2} Ore, 50 <slot 3>
+new: Bag Bag {2} Ore, 50 <slot 4>
+new: Bag Bag {2} Ore, 50 <slot 5>
+new: Bag Bag {2} Ore, 50 <slot 6>
+new: Bag Bag {2} Ore, 50 <slot 7>
+new: Bag Bag {2} Ore, 50 <slot 8>
+new: Bag Bag {2} Ore, 50 <slot 9>
+new: Bag Bag {2} Ore, 16 <slot 10>
+new: Bag Bag {9} Breaching tool, cannot swap tools, without this 25.0 kg
+known: Bag Bag {9} [B] Backpack, 30.0 of 30 kg, 11 of 16 slots (line 100, 83 without) (more)
+known: Bag Bag {2} Breaching tool <slot 0>
+known: Bag Bag {2} Test suit <slot 1>
+known: Bag Bag {2} Ore, 50 <slot 2>
+known: Bag Bag {2} Ore, 50 <slot 3>
+known: Bag Bag {2} Ore, 50 <slot 4>
+known: Bag Bag {2} Ore, 50 <slot 5>
+known: Bag Bag {2} Ore, 50 <slot 6>
+known: Bag Bag {2} Ore, 50 <slot 7>
+known: Bag Bag {2} Ore, 50 <slot 8>
+known: Bag Bag {2} Ore, 50 <slot 9>
+known: Bag Bag {2} Ore, 16 <slot 10>
+known: Bag Bag {9} Breaching tool, cannot swap tools, without this 25.0 kg
+Alt: Bag Bag {22} [B] Backpack, 30.0 of 30 kg, 11 of 16 slots (line 100, 83 without) // Mouse: point, or drag to move. You can only use what you carry.
+Alt: Bag Bag {2} Breaching tool <slot 0>
+Alt: Bag Bag {2} Test suit <slot 1>
+Alt: Bag Bag {2} Ore, 50 <slot 2>
+Alt: Bag Bag {2} Ore, 50 <slot 3>
+Alt: Bag Bag {2} Ore, 50 <slot 4>
+Alt: Bag Bag {2} Ore, 50 <slot 5>
+Alt: Bag Bag {2} Ore, 50 <slot 6>
+Alt: Bag Bag {2} Ore, 50 <slot 7>
+Alt: Bag Bag {2} Ore, 50 <slot 8>
+Alt: Bag Bag {2} Ore, 50 <slot 9>
+Alt: Bag Bag {2} Ore, 16 <slot 10>
+Alt: Bag Bag {9} Breaching tool, cannot swap tools, without this 25.0 kg
 == the bag, a tool on its way
-new: Bag Bag {19} [B] Backpack, 11.0 of 30 kg, 2 of 16 slots // Mouse wheel: choose. You can only use what you carry.
-new: Bag Bag {6} Breaching tool, done in 2 s
-new: Bag Bag {5} Cutting torch, hands are busy
-known: Bag Bag {9} [B] Backpack, 11.0 of 30 kg, 2 of 16 slots (more)
-known: Bag Bag {6} Breaching tool, done in 2 s
-known: Bag Bag {5} Cutting torch, hands are busy
-Alt: Bag Bag {19} [B] Backpack, 11.0 of 30 kg, 2 of 16 slots // Mouse wheel: choose. You can only use what you carry.
-Alt: Bag Bag {6} Breaching tool, done in 2 s
-Alt: Bag Bag {5} Cutting torch, hands are busy
+new: Bag Bag {22} [B] Backpack, 11.0 of 30 kg, 2 of 16 slots (line 37, 20 without) // Mouse: point, or drag to move. You can only use what you carry.
+new: Bag Bag {2} Breaching tool <slot 0>
+new: Bag Bag {2} Cutting torch <slot 1>
+new: Bag Bag {10} Breaching tool, done in 2 s, without this 6.0 kg
+known: Bag Bag {9} [B] Backpack, 11.0 of 30 kg, 2 of 16 slots (line 37, 20 without) (more)
+known: Bag Bag {2} Breaching tool <slot 0>
+known: Bag Bag {2} Cutting torch <slot 1>
+known: Bag Bag {10} Breaching tool, done in 2 s, without this 6.0 kg
+Alt: Bag Bag {22} [B] Backpack, 11.0 of 30 kg, 2 of 16 slots (line 37, 20 without) // Mouse: point, or drag to move. You can only use what you carry.
+Alt: Bag Bag {2} Breaching tool <slot 0>
+Alt: Bag Bag {2} Cutting torch <slot 1>
+Alt: Bag Bag {10} Breaching tool, done in 2 s, without this 6.0 kg
+== the bag, a tool on its way and the other chosen
+new: Bag Bag {22} [B] Backpack, 11.0 of 30 kg, 2 of 16 slots (line 37, 17 without) // Mouse: point, or drag to move. You can only use what you carry.
+new: Bag Bag {2} Breaching tool <slot 0>
+new: Bag Bag {2} Cutting torch <slot 1>
+new: Bag Bag {9} Cutting torch, hands are busy, without this 5.0 kg
+known: Bag Bag {9} [B] Backpack, 11.0 of 30 kg, 2 of 16 slots (line 37, 17 without) (more)
+known: Bag Bag {2} Breaching tool <slot 0>
+known: Bag Bag {2} Cutting torch <slot 1>
+known: Bag Bag {9} Cutting torch, hands are busy, without this 5.0 kg
+Alt: Bag Bag {22} [B] Backpack, 11.0 of 30 kg, 2 of 16 slots (line 37, 17 without) // Mouse: point, or drag to move. You can only use what you carry.
+Alt: Bag Bag {2} Breaching tool <slot 0>
+Alt: Bag Bag {2} Cutting torch <slot 1>
+Alt: Bag Bag {9} Cutting torch, hands are busy, without this 5.0 kg
 == everything at once
 new: Countdown BottomMiddle {23} Alarm in 8 s, heard 1000 m away, fast way -> [1] Stop the countdown (line 80) // It runs while you hold [E]. Let go, and it waits.
 new: Target AtTarget {2} 72 % (line 72) (more)
@@ -1967,32 +2218,38 @@ Alt: Notice Danger {18} The valley buoy hears you, on your right <Right> // Your
 Alt: Ability BottomRight {11} [1] Stop the countdown, ready // Stops the lock's countdown to its alarm.
 == everything at once, the bag open
 new: Countdown BottomMiddle {23} Alarm in 8 s, heard 1000 m away, fast way -> [1] Stop the countdown (line 80) // It runs while you hold [E]. Let go, and it waits.
-new: Bag Bag {9} [B] Backpack, 6.0 of 30 kg, 1 of 16 slots (more)
-new: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
+new: Bag Bag {9} [B] Backpack, 6.0 of 30 kg, 1 of 16 slots (line 20, 0 without) (more)
+new: Bag Bag {2} Cutting torch <slot 0>
+new: Bag Bag {11} [E] Cutting torch, take in hand, 4 s, without this 0.0 kg
 new: Notice Danger {8} The valley buoy hears you, on your right <Right> (more)
 known: Countdown BottomMiddle {10} Alarm in 8 s, 1000 m, fast -> [1] Stop the countdown (line 80) (more)
-known: Bag Bag {9} [B] Backpack, 6.0 of 30 kg, 1 of 16 slots (more)
-known: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
+known: Bag Bag {9} [B] Backpack, 6.0 of 30 kg, 1 of 16 slots (line 20, 0 without) (more)
+known: Bag Bag {2} Cutting torch <slot 0>
+known: Bag Bag {11} [E] Cutting torch, take in hand, 4 s, without this 0.0 kg
 known: Notice Danger {8} The valley buoy hears you, on your right <Right> (more)
 Alt: Countdown BottomMiddle {23} Alarm in 8 s, heard 1000 m away, fast way -> [1] Stop the countdown (line 80) // It runs while you hold [E]. Let go, and it waits.
-Alt: Bag Bag {19} [B] Backpack, 6.0 of 30 kg, 1 of 16 slots // Mouse wheel: choose. You can only use what you carry.
-Alt: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
+Alt: Bag Bag {22} [B] Backpack, 6.0 of 30 kg, 1 of 16 slots (line 20, 0 without) // Mouse: point, or drag to move. You can only use what you carry.
+Alt: Bag Bag {2} Cutting torch <slot 0>
+Alt: Bag Bag {11} [E] Cutting torch, take in hand, 4 s, without this 0.0 kg
 Alt: Notice Danger {18} The valley buoy hears you, on your right <Right> // Your work gives you away. Mouse wheel: slower and quieter.
 Alt: Ability BottomRight {11} [1] Stop the countdown, ready // Stops the lock's countdown to its alarm.
 == everything at once, the bag open and the tool in it
 new: Countdown BottomMiddle {28} Alarm in 8 s, heard 1000 m away, fast way -> [1] Take out the breaching tool, takes 4 s (line 80) // Keep holding [E]. It waits while you swap. Then press [1] again.
-new: Bag Bag {9} [B] Backpack, 11.0 of 30 kg, 2 of 16 slots (more)
-new: Bag Bag {2} Breaching tool
-new: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
+new: Bag Bag {9} [B] Backpack, 11.0 of 30 kg, 2 of 16 slots (line 37, 17 without) (more)
+new: Bag Bag {2} Breaching tool <slot 0>
+new: Bag Bag {2} Cutting torch <slot 1>
+new: Bag Bag {11} [E] Cutting torch, take in hand, 4 s, without this 5.0 kg
 new: Notice Danger {8} The valley buoy hears you, on your right <Right> (more)
 known: Countdown BottomMiddle {12} Alarm in 8 s, 1000 m -> [1] Take out the tool, 4 s (line 80) (more)
-known: Bag Bag {9} [B] Backpack, 11.0 of 30 kg, 2 of 16 slots (more)
-known: Bag Bag {2} Breaching tool
-known: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
+known: Bag Bag {9} [B] Backpack, 11.0 of 30 kg, 2 of 16 slots (line 37, 17 without) (more)
+known: Bag Bag {2} Breaching tool <slot 0>
+known: Bag Bag {2} Cutting torch <slot 1>
+known: Bag Bag {11} [E] Cutting torch, take in hand, 4 s, without this 5.0 kg
 known: Notice Danger {8} The valley buoy hears you, on your right <Right> (more)
 Alt: Countdown BottomMiddle {28} Alarm in 8 s, heard 1000 m away, fast way -> [1] Take out the breaching tool, takes 4 s (line 80) // Keep holding [E]. It waits while you swap. Then press [1] again.
-Alt: Bag Bag {19} [B] Backpack, 11.0 of 30 kg, 2 of 16 slots // Mouse wheel: choose. You can only use what you carry.
-Alt: Bag Bag {2} Breaching tool
-Alt: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
+Alt: Bag Bag {22} [B] Backpack, 11.0 of 30 kg, 2 of 16 slots (line 37, 17 without) // Mouse: point, or drag to move. You can only use what you carry.
+Alt: Bag Bag {2} Breaching tool <slot 0>
+Alt: Bag Bag {2} Cutting torch <slot 1>
+Alt: Bag Bag {11} [E] Cutting torch, take in hand, 4 s, without this 5.0 kg
 Alt: Notice Danger {18} The valley buoy hears you, on your right <Right> // Your work gives you away. Mouse wheel: slower and quieter.
 Alt: Ability BottomRight {11} [1] Stop the countdown, ready // Stops the lock's countdown to its alarm.

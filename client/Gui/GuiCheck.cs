@@ -100,7 +100,7 @@ public partial class GuiCheck : Node
         ("the bag, heard from its side", 10, GuiStates.All[10].State with { Notice = From(GuiSide.Left) }),
         ("the alarm, with a buoy", 7, AfterTheAlarm with { Notice = From(GuiSide.Right) }),
         ("the alarm alone", 7, AfterTheAlarm),
-        ("a full bag, and the same", 10, new GuiState { BagOpen = true, Carried = [.. Enumerable.Range(1, 12).Select(i => GuiStates.All[10].State.Carried[2] with { Chosen = i == 9 })], Notice = From(GuiSide.Left) }),
+        ("a full bag, and the same", 10, new GuiState { BagOpen = true, Carried = [.. Enumerable.Repeat(GuiStates.All[10].State.Carried[2], 12)], ChosenSlot = 8, Notice = From(GuiSide.Left) }),
     ];
 
     private readonly GuiView view = new() { Still = true };

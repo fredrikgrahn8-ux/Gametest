@@ -182,7 +182,7 @@ public class GuiTownTests
     [Fact]
     public void LooseOreWeighsInTheBagAndTakesItsRoom()
     {
-        var bag = Shown(new() { WorldAtMs = null, E = EHeld.No, BagOpen = true, Ore = 450, Carried = [Tool] });
+        var bag = Shown(new() { WorldAtMs = null, E = EHeld.No, BagOpen = true, Ore = 450, Carried = [Tool], ChosenSlot = 1 });
         Assert.Equal(["450 ore"], bag.Where(i => i.Facts.Contains(GuiWords.OreWeight(450))).Select(i => i.Title));
         var light = Shown(new() { WorldAtMs = null, E = EHeld.No, BagOpen = true, Carried = [Tool] });
         Assert.NotEqual(light[0].Facts[0], bag[0].Facts[0]);

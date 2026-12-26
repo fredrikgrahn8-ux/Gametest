@@ -48,7 +48,7 @@ public static partial class GuiStates
         new("the lock counts", AtTheLock with { Silo = AtTheLock.Silo! with { Working = true, SecondsDone = 17 }, Countdown = new(DisturbanceKind.LockCountdown, 8) }),
         new("the lift needs a second hand", AtTheLock with { Silo = new SiloHere(3, WorkWay.Fast, 900) { NeedsTwo = true } }),
         new("combat", Combat),
-        new("the bag", new GuiState { BagOpen = true, Carried = [ToolInHand, TorchInHand with { Place = GearPlace.None, Chosen = true }, Cassette] }),
+        new("the bag", new GuiState { BagOpen = true, Carried = [ToolInHand, TorchInHand with { Place = GearPlace.None }, Cassette], ChosenSlot = 0 }),
         new("Alt held in combat", Combat, true),
     ];
 

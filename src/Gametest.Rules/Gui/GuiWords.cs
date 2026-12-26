@@ -66,8 +66,8 @@ public static partial class GuiWords
     /// <summary>The bag's name.</summary>
     public const string Bag = "Backpack";
 
-    /// <summary>What to pack.</summary>
-    public const string BagWhy = "Mouse wheel: choose. You can only use what you carry.";
+    /// <summary>How one chooses and puts in order there, and what it is to pack.</summary>
+    public const string BagWhy = "Mouse: point, or drag to move. You can only use what you carry.";
 
     /// <summary>What E does with a thing that goes in no place.</summary>
     public const string PutDown = "put down";
@@ -89,6 +89,7 @@ public static partial class GuiWords
     private const int CentimetresPerMetre = 100;
     private const int GramsPerKilogram = 1000;
     private const int GramsPerTenthKilogram = 100;
+    private const int TenthsPerKilogram = 10;
 
     /// <summary>
     /// The abilities of a tool in hand that do something today, always ready. The rules name a second for each tool that has
@@ -416,11 +417,33 @@ public static partial class GuiWords
     /// <summary>A thing's name with a capital: "Cutting torch".</summary>
     public static string Thing(ThingKind kind) => Capital(CrateLook.Name(kind));
 
-    /// <summary>"7.25 of 10 kWh", from the game's own line, or null for a thing that holds no charge.</summary>
-    public static string? Charge(Carried thing)
+    /// <summary>What lies in a slot of the bag: "Cutting torch" or "Ore".</summary>
+    public static string InSlot(BagSlotHere slot)
     {
-        var line = BackpackText.Charges([thing.Recipe], [thing.ChargeWh]);
-        return line.Length == 0 ? null : line[$"cells: {CrateLook.Name(CellThings.KindOf(thing.Recipe))} ".Length..];
+        ArgumentNullException.ThrowIfNull(slot);
+        return slot.Recipe is null ? "Ore" : Thing(CellThings.KindOf(slot.Recipe));
+    }
+
+    /// <summary>How many lie there: "5", or the ore, "50"; null for one thing.</summary>
+    public static string? HowMany(BagSlotHere slot)
+    {
+        ArgumentNullException.ThrowIfNull(slot);
+        return slot.Recipe is null || slot.Count > 1 ? Text($"{slot.Count}") : null;
+    }
+
+    /// <summary>"without this 24.0 kg": what the bag weighs then, rounded as its heading is.</summary>
+    /// <param name="grams">The grams.</param>
+    public static string WithoutThis(long grams)
+    {
+        var tenths = (grams + (GramsPerTenthKilogram / 2)) / GramsPerTenthKilogram;
+        return Text($"without this {tenths / TenthsPerKilogram}.{tenths % TenthsPerKilogram} kg");
+    }
+
+    /// <summary>"7.25 of 10 kWh", from the game's own line, or null for a thing that holds no charge.</summary>
+    public static string? Charge(CrateRecipe recipe, int chargeWh)
+    {
+        var line = BackpackText.Charges([recipe], [chargeWh]);
+        return line.Length == 0 ? null : line[$"cells: {CrateLook.Name(CellThings.KindOf(recipe))} ".Length..];
     }
 
     // What the wheel does, from where it stands.

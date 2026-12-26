@@ -17,6 +17,12 @@ public sealed record GuiState
     /// <summary>Everything carried, in hand and worn too, with the place of each.</summary>
     public IReadOnlyList<Carried> Carried { get; init; } = [];
 
+    /// <summary>What lies in which slot of the bag, in the slots' order. Left out it is as <see cref="BagSlots"/> puts what is carried, in its order.</summary>
+    public IReadOnlyList<BagSlotHere> Slots { get; init; } = [];
+
+    /// <summary>The slot chosen in the open bag, or null for none.</summary>
+    public int? ChosenSlot { get; init; }
+
     /// <summary>The thing on its way to another place, or null.</summary>
     public Coming? Coming { get; init; }
 
@@ -130,8 +136,23 @@ public sealed record AbilityNow(string Name, string Does, int ReadyInSeconds = 0
 /// <param name="Recipe">The thing's recipe.</param>
 /// <param name="Place">Where it is; none for in the bag.</param>
 /// <param name="ChargeWh">Its charge in watt-hours.</param>
-/// <param name="Chosen">Whether it is the one chosen in the open bag.</param>
-public sealed record Carried(CrateRecipe Recipe, GearPlace Place, int ChargeWh = 0, bool Chosen = false);
+public sealed record Carried(CrateRecipe Recipe, GearPlace Place, int ChargeWh = 0);
+
+/// <summary>A filled slot of the bag as the screen needs it.</summary>
+/// <param name="Index">Which slot, counted from 0.</param>
+/// <param name="Recipe">The recipe of the first thing in it, which is the one that a key moves; null for ore.</param>
+/// <param name="Count">How many things lie in it, or how much ore.</param>
+/// <param name="ChargeWh">The charge of the first thing in watt-hours.</param>
+public sealed record BagSlotHere(int Index, CrateRecipe? Recipe, int Count, int ChargeWh)
+{
+    /// <summary>The slots with what is known of the things in them.</summary>
+    /// <param name="slots">What lies where.</param>
+    /// <param name="inBag">The things that lie there.</param>
+    internal static IReadOnlyList<BagSlotHere> Of(IReadOnlyList<BagSlot> slots, IReadOnlyList<ThingCarried> inBag) =>
+        [.. slots.Select(s => s.Kind is null ? new BagSlotHere(s.Index, null, s.Ore, 0) : OfThings(s, inBag.First(t => t.Id == s.Ids[0])))];
+
+    private static BagSlotHere OfThings(BagSlot slot, ThingCarried first) => new(slot.Index, first.Recipe, slot.Ids.Count, first.ChargeWh);
+}
 
 /// <summary>A carried thing on its way to another place, most often a tool to the hand.</summary>
 /// <param name="Tool">The thing.</param>

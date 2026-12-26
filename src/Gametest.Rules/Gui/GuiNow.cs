@@ -344,31 +344,58 @@ public static partial class GuiNow
         HasMore = true,
     };
 
-    // A countdown names B and never E while the bag is open, so the chosen thing has it.
+    // The heading, whose line is what the bag weighs and how far it would sink without what is chosen; what lies in each slot; and
+    // last the chosen one's own line. A countdown names B and never E while the bag is open, so the chosen thing has it.
     private static IEnumerable<Draft> OfBag(GuiState state)
     {
-        yield return new(new(GuiKind.Bag, GuiPlace.Bag, "B", GuiWords.Bag, [GuiWords.Load(Loose(state), state.Ore)], GuiWords.BagWhy, null));
-        var moving = state.Coming is { To: not GearPlace.None } coming ? coming : null;
-        foreach (var thing in state.Carried.Where(c => c.Place == GearPlace.None))
+        var slots = SlotsOf(state);
+        var weighs = Backpack.WeightG([.. Loose(state).Select(Packed.Of)], state.Ore);
+        var chosen = slots.FirstOrDefault(s => s.Index == state.ChosenSlot);
+        var without = chosen?.Recipe is { } recipe ? weighs - Packed.Of(recipe).WeightG : (long?)null;
+        yield return new(new(GuiKind.Bag, GuiPlace.Bag, "B", GuiWords.Bag, [GuiWords.Load(Loose(state), state.Ore)], GuiWords.BagWhy, slots.Count > 0 ? OfAll(weighs) : null)
         {
-            var kind = CellThings.KindOf(thing.Recipe);
-            var (key, fact, does) = (string.Empty, (string?)null, GuiDo.None);
-            if (moving?.Tool == kind)
-            {
-                (fact, moving) = (GuiWords.DoneIn(moving.SecondsLeft), null);
-            }
-            else if (thing.Chosen)
-            {
-                (key, fact, does) = OfChosen(state, kind);
-            }
-
-            yield return new(new(GuiKind.Bag, GuiPlace.Bag, key, GuiWords.Thing(kind), Said(GuiWords.Charge(thing), fact), null, null) { Does = does });
+            Rest = without is { } rest ? OfAll(rest) : null,
+        });
+        foreach (var slot in slots)
+        {
+            yield return new(new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.InSlot(slot), Said(GuiWords.HowMany(slot)), null, null) { Slot = slot.Index });
         }
 
-        if (state.Ore > 0)
+        if (chosen is not null)
         {
-            yield return new(new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.LooseOre(state.Ore), [GuiWords.OreWeight(state.Ore)], null, null));
+            yield return new(OfChosenSlot(state, slots, chosen, without));
         }
+    }
+
+    private static float OfAll(long weightG) => Math.Clamp((float)weightG / Backpack.MaxWeightG, 0f, 1f);
+
+    // Ore cannot be put down, so what the bag weighs without it is nothing to go by: its line has all that is carried.
+    private static GuiItem OfChosenSlot(GuiState state, IReadOnlyList<BagSlotHere> slots, BagSlotHere chosen, long? without)
+    {
+        if (chosen.Recipe is null || without is not { } rest)
+        {
+            return new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.LooseOre(state.Ore), [GuiWords.OreWeight(state.Ore)], null, null);
+        }
+
+        // Of two of a kind it is not told which one moves: the first is taken for it.
+        var kind = CellThings.KindOf(chosen.Recipe);
+        var moves = state.Coming is { To: not GearPlace.None } coming && coming.Tool == kind && slots.First(s => s.Recipe is { } r && CellThings.KindOf(r) == kind) == chosen;
+        var (key, fact, does) = moves ? (string.Empty, GuiWords.DoneIn(state.Coming!.SecondsLeft), GuiDo.None) : OfChosen(state, kind);
+        return InFewWords(
+            new(GuiKind.Bag, GuiPlace.Bag, key, GuiWords.Thing(kind), Said(GuiWords.Charge(chosen.Recipe, chosen.ChargeWh), fact, GuiWords.WithoutThis(rest)), null, null) { Does = does },
+            CardWordsKnownAtMost);
+    }
+
+    // As the client puts them, or in the order that they are carried in.
+    private static IReadOnlyList<BagSlotHere> SlotsOf(GuiState state)
+    {
+        if (state.Slots.Count > 0)
+        {
+            return state.Slots;
+        }
+
+        ThingCarried[] inBag = [.. state.Carried.Where(c => c.Place == GearPlace.None).Select((c, i) => new ThingCarried(i + 1, c.Recipe, c.Place, c.ChargeWh))];
+        return BagSlotHere.Of(new BagSlots().Look(inBag, state.Ore), inBag);
     }
 
     // What E does with the chosen thing, or why it does nothing.

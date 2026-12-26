@@ -33,7 +33,8 @@ public partial class Match
     private MatchScreen? screen;
     private bool oldScreen;
     private bool bagOpen;
-    private int chosenId;
+    private readonly BagSlots bagSlots = new();
+    private int chosenSlot;
     private bool faulty;
     private ulong screenAtMs;
     private ulong lastWorldAtMs;
@@ -100,6 +101,7 @@ public partial class Match
             screenAtMs = now;
             LookAhead(now);
             sees = SeesNow(now);
+            chosenSlot = GuiMatch.Choose(sees, null);
             screenState = GuiMatch.StateOf(sees);
             var more = hasControls && keys.IsDown("words");
             screen.Show(oldScreen ? GuiMatch.WithoutOldLines(screenState) : screenState, more, TargetAt(), figureSide.Look(FigureAt()), (long)now);
@@ -289,8 +291,8 @@ public partial class Match
         var does = Items is { } items ? GuiKeys.Wheel(items) : WheelDo.Zoom;
         if (does == WheelDo.Choose)
         {
-            chosenId = GuiMatch.ChooseNext(sees, up);
-            sees = sees with { ChosenId = chosenId };
+            chosenSlot = GuiMatch.ChooseNext(sees, up);
+            sees = sees with { ChosenSlot = chosenSlot };
             screenAtMs = 0;
             return true;
         }
@@ -404,7 +406,8 @@ public partial class Match
         Clock = dayClock.HasTime ? DayClock.Face(dayClock.Now((long)now)) : null,
         ComradeSays = handoff is null ? null : comrade.Says,
         BagOpen = bagOpen,
-        ChosenId = chosenId,
+        Slots = bagSlots.Look([.. thingsCarried.Where(t => t.Place == GearPlace.None)], oreCarried),
+        ChosenSlot = chosenSlot,
         Things = crates.Seen,
         Others = [.. seenOthers.Where(o => others.ContainsKey(o.PlayerId)).Select(o => new OtherSeen(o.PlayerId, o.Place, o.State.XCm, o.State.ZCm, perceptionShown.Of(o.PlayerId), o.WarnPercent)
         {

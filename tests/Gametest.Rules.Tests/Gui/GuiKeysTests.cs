@@ -295,16 +295,16 @@ public class GuiKeysTests
     public void EDoesWhatTheScreenNamesItFor()
     {
         static GuiDo Does(GuiState state) => GuiNow.EDoes(GuiNow.Of(state, Learned.Nothing, false));
-        Carried torch = new(GearThings.CuttingTorch, GearPlace.None, 0, true);
+        Carried torch = new(GearThings.CuttingTorch, GearPlace.None);
         Carried tool = new(GearThings.TestTool, GearPlace.Tool);
-        var counts = new GuiState { Silo = new(1, WorkWay.Fast, Silo.Ore) { SecondsDone = 16 }, Countdown = new(DisturbanceKind.LockCountdown, 8), Carried = [tool, torch] };
+        var counts = new GuiState { Silo = new(1, WorkWay.Fast, Silo.Ore) { SecondsDone = 16 }, Countdown = new(DisturbanceKind.LockCountdown, 8), Carried = [tool, torch], ChosenSlot = 0 };
         Assert.Equal(GuiDo.Work, Does(counts));
         Assert.Equal(GuiDo.PutOn, Does(counts with { BagOpen = true }));
         Assert.Equal(GuiDo.TakeOut, Does(counts with { Carried = [tool with { Place = GearPlace.None }] }));
         Assert.Equal(GuiDo.None, Does(counts with { Coming = new(ThingKind.Tool, 3), Carried = [], Countdown = null, Silo = null }));
         Assert.Equal(GuiDo.PickUp, Does(new() { Thing = CellThings.Pack }));
         Assert.Equal(GuiDo.Give, Does(new() { Comrade = new(2, ThingKind.Pack) }));
-        Assert.Equal(GuiDo.PutDown, Does(new() { BagOpen = true, Carried = [new(CellThings.Pack, GearPlace.None, 0, true)] }));
+        Assert.Equal(GuiDo.PutDown, Does(new() { BagOpen = true, Carried = [new(CellThings.Pack, GearPlace.None)], ChosenSlot = 0 }));
         Assert.Equal(GuiDo.None, Does(new() { Silo = new(1, WorkWay.Fast, Silo.Ore) { Pause = JobPause.OutOfReach } }));
         Assert.Equal(GuiDo.None, Does(new() { Silo = new(4, WorkWay.Fast, 0) }));
         Assert.Equal(GuiDo.None, Does(new()));
@@ -429,7 +429,7 @@ public class GuiKeysTests
     public void TheWheelDoesWhatTheScreenSays()
     {
         static IReadOnlyList<GuiItem> On(GuiState state) => GuiNow.Of(state, Learned.Nothing, false);
-        var counts = new GuiState { Silo = new(1, WorkWay.Fast, Silo.Ore) { SecondsDone = 17 }, Countdown = new(DisturbanceKind.LockCountdown, 8), Carried = [new(CellThings.Pack, GearPlace.None, 0, true)] };
+        var counts = new GuiState { Silo = new(1, WorkWay.Fast, Silo.Ore) { SecondsDone = 17 }, Countdown = new(DisturbanceKind.LockCountdown, 8), Carried = [new(CellThings.Pack, GearPlace.None)], ChosenSlot = 0 };
         Assert.Equal((WheelDo.Way, "Wheel"), (GuiKeys.Wheel(On(counts)), On(counts)[0].Key));
         var open = On(counts with { BagOpen = true });
         Assert.Equal((WheelDo.Choose, "B", "Close the backpack: the wheel stops it", false), (GuiKeys.Wheel(open), open[0].Key, open[0].Action, open[0].HasWays));

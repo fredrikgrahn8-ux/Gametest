@@ -23,6 +23,8 @@ public class GuiNowTests
         Carried = [Tool with { Place = GearPlace.Tool }],
     };
 
+    private static readonly GuiState BesideBothTools = new() { BagOpen = true, Carried = [Tool, Torch], Ore = 475, ChosenSlot = 1 };
+
     // Everything at once: a countdown, the silo, a thing, a comrade, a notice, a target and something in hand.
     private static readonly GuiState Everything = ToolInHand with
     {
@@ -69,7 +71,8 @@ public class GuiNowTests
             Silo = AtTheLock with { Working = true, SecondsDone = 17 },
             Countdown = new(DisturbanceKind.LockCountdown, 8),
             BagOpen = true,
-            Carried = [worn, worn with { Place = GearPlace.None, Chosen = true }],
+            Carried = [worn, worn with { Place = GearPlace.None }],
+            ChosenSlot = 0,
         };
         Assert.Equal(GuiDo.None, GuiNow.EDoes(Shown(counting)));
         Assert.Equal(GuiDo.PutOn, GuiNow.EDoes(Shown(counting with { Carried = [counting.Carried[1]] })));
@@ -503,7 +506,7 @@ public class GuiNowTests
     [Fact]
     public void WhateverIsTrueAtOnceTheScreenKeepsItsRules()
     {
-        Carried[] full = [Torch with { Chosen = true }, new(GearThings.TestSuit, GearPlace.None)];
+        Carried[] full = [Torch, new(GearThings.TestSuit, GearPlace.None)];
         for (var mix = 0; mix < 4096; mix++)
         {
             bool Has(int bit) => (mix & (1 << bit)) != 0;
@@ -519,6 +522,7 @@ public class GuiNowTests
                 Carried = [.. Has(6) ? ToolInHand.Carried : [], .. Has(10) ? full : []],
                 Coming = Has(11) ? new(ThingKind.Torch, 3) { Swaps = Has(6) } : null,
                 InHandChanged = Has(7),
+                ChosenSlot = 0,
                 BagOpen = Has(8),
             };
             foreach (var (learned, more) in new[] { (Learned.Nothing, false), (Known(state), false), (Known(state), true) })
@@ -549,46 +553,101 @@ public class GuiNowTests
     [Fact]
     public void WhileSomethingCountsEIsStillTheBags()
     {
-        var state = new GuiState { BagOpen = true, Countdown = LockCounts, Carried = [Tool, Torch with { Chosen = true }] };
-        Assert.Equal(["1", "B", "", "E"], Shown(state).Select(i => i.Key));
+        var state = new GuiState { BagOpen = true, Countdown = LockCounts, Carried = [Tool, Torch], ChosenSlot = 1 };
+        Assert.Equal(["1", "B", "", "", "E"], Shown(state).Select(i => i.Key));
         Assert.Equal(GuiDo.PutOn, GuiNow.EDoes(Shown(state)));
-        var inHand = Shown(state with { Carried = [Tool with { Place = GearPlace.Tool }, Torch with { Chosen = true }] });
-        Assert.Equal(["1", "B", "E"], inHand.Select(i => i.Key));
+        var inHand = Shown(state with { Carried = [Tool with { Place = GearPlace.Tool }, Torch], ChosenSlot = 0 });
+        Assert.Equal(["1", "B", "", "E"], inHand.Select(i => i.Key));
+    }
+
+    // Beside both tools 475 fit: the heading with its line, a square for each slot that is filled, and the chosen one's own line.
+    [Fact]
+    public void TheOpenBagSaysWhatLiesWhereAndWhatItWeighsWithoutTheChosen()
+    {
+        var bag = Shown(BesideBothTools);
+        Assert.Equal((GuiKind.Bag, GuiPlace.Bag, "B", "Backpack"), (bag[0].Kind, bag[0].Place, bag[0].Key, bag[0].Title));
+        Assert.Equal(["30.0 of 30 kg, 12 of 16 slots"], bag[0].Facts);
+        Assert.Equal("Mouse: point, or drag to move. You can only use what you carry.", bag[0].Why);
+        Assert.Equal((1f, 0.8f), (bag[0].Progress!.Value, MathF.Round(bag[0].Rest!.Value, 3)));
+
+        var squares = bag.Skip(1).SkipLast(1).ToList();
+        Assert.Equal(Enumerable.Range(0, 12).Select(i => (int?)i), squares.Select(s => s.Slot));
+        Assert.Equal(["Breaching tool", "Cutting torch", .. Enumerable.Repeat("Ore", 10)], squares.Select(s => s.Title));
+        Assert.Equal(["", "", .. Enumerable.Repeat("50", 9), "25"], squares.Select(s => string.Join(' ', s.Facts)));
+        Assert.All(squares, s => Assert.Equal((string.Empty, GuiDo.None, (float?)null), (s.Key, s.Does, s.Progress)));
+
+        Assert.Equal((GuiKind.Bag, "E", "Cutting torch", GuiDo.PutOn, (int?)null), (bag[^1].Kind, bag[^1].Key, bag[^1].Title, bag[^1].Does, bag[^1].Slot));
+        Assert.Equal([$"take in hand, {GearPlaces.HandSeconds} s", "without this 24.0 kg"], bag[^1].Facts);
+    }
+
+    // It cannot be put down, so nothing is said of the bag without it; the line has all the ore there is, which the squares have not.
+    [Fact]
+    public void ChosenOreHasItsWeightAndNoKey()
+    {
+        var bag = Shown(BesideBothTools with { ChosenSlot = 11 });
+        Assert.Equal((string.Empty, "475 ore", GuiDo.None), (bag[^1].Key, bag[^1].Title, bag[^1].Does));
+        Assert.Equal(["19.0 kg"], bag[^1].Facts);
+        Assert.Null(bag[0].Rest);
+        Assert.Equal(1f, bag[0].Progress);
+    }
+
+    // E puts down the first of a pile, so it is that one's charge that is told, and the weight without that one.
+    [Fact]
+    public void APileOfPacksHasItsNumberAndTheLineIsOfTheFirst()
+    {
+        var bag = Shown(new GuiState { BagOpen = true, Carried = [new(CellThings.Pack, GearPlace.None, 250), .. Enumerable.Repeat(new Carried(CellThings.Pack, GearPlace.None, 500), 5)], ChosenSlot = 0 });
+        Assert.Equal([("Cell pack", "5"), ("Cell pack", "")], bag.Skip(1).SkipLast(1).Select(s => (s.Title, string.Join(' ', s.Facts))));
+        Assert.Equal(["0.25 of 1 kWh", "put down", "without this 5.0 kg"], bag[^1].Facts);
+        Assert.Equal(("E", 2 + 4 + 2 + 4), (bag[^1].Key, bag[^1].Words));
+    }
+
+    // Where they were put, by hand, and not in the order that the server tells them in.
+    [Fact]
+    public void ThingsStandInTheSlotsTheyWerePutIn()
+    {
+        var bag = Shown(BesideBothTools with { Ore = 0, Slots = [new(3, GearThings.CuttingTorch, 1, 0), new(15, GearThings.TestTool, 1, 0)], ChosenSlot = 15 });
+        Assert.Equal([(3, "Cutting torch"), (15, "Breaching tool")], bag.Skip(1).SkipLast(1).Select(s => (s.Slot!.Value, s.Title)));
+        Assert.Equal("Breaching tool", bag[^1].Title);
+        Assert.Equal((0.367, 0.2), (Math.Round(bag[0].Progress!.Value, 3), Math.Round(bag[0].Rest!.Value, 3)));
+    }
+
+    // From before the tools were heavier: the line is full, and what lies past the last slot is there too.
+    [Fact]
+    public void AnOverfullBagShowsAllAndItsLineEndsAtTheEnd()
+    {
+        var bag = Shown(new GuiState { BagOpen = true, Carried = [Torch, Tool, .. Enumerable.Repeat(new Carried(GearThings.TestSuit, GearPlace.None), 15)], ChosenSlot = 16 });
+        Assert.Equal(17, bag.Count(i => i.Slot is not null));
+        Assert.Equal((1f, 1f), (bag[0].Progress, bag[0].Rest));
+        Assert.Equal(("E", "Test suit"), (bag[^1].Key, bag[^1].Title));
     }
 
     [Fact]
-    public void TheBagListsWhatIsInItAndWhatECanDo()
+    public void WithNothingChosenThereIsNoLine()
     {
-        var bag = Shown(new GuiState
-        {
-            BagOpen = true,
-            Carried =
-            [
-                Tool with { Place = GearPlace.Tool },
-                Torch with { Chosen = true },
-                new(CellThings.Cassette, GearPlace.None, 7250),
-                new(CellThings.Pack, GearPlace.None, 500),
-            ],
-        });
-        Assert.Equal(["Backpack", "Cutting torch", "Cassette", "Cell pack"], bag.Select(i => i.Title));
-        Assert.Equal(["B", "E", "", ""], bag.Select(i => i.Key));
-        Assert.Equal([$"take in hand, {GearPlaces.SwapSeconds} s"], bag[1].Facts);
-        Assert.Equal(["7.25 of 10 kWh"], bag[2].Facts);
-        Assert.Matches(new Regex("^[0-9.]+ of 30 kg, [0-9]+ of 16 slots$"), Assert.Single(bag[0].Facts));
+        var bag = Shown(BesideBothTools with { ChosenSlot = null });
+        Assert.All(bag.Skip(1), i => Assert.NotNull(i.Slot));
+        Assert.Null(bag[0].Rest);
+        Assert.Equal(GuiDo.None, GuiNow.EDoes(bag));
     }
 
     [Fact]
     public void TheChosenThingSaysWhatEDoesWithIt()
     {
-        string Fact(CrateRecipe recipe) => Shown(new GuiState { BagOpen = true, Carried = [new(recipe, GearPlace.None, 0, true)] })[1].Facts[0];
+        string Fact(CrateRecipe recipe) => Shown(new GuiState { BagOpen = true, Carried = [new(recipe, GearPlace.None)], ChosenSlot = 0 })[^1].Facts[0];
         Assert.Equal($"take in hand, {GearPlaces.HandSeconds} s", Fact(GearThings.CuttingTorch));
         Assert.Equal($"put on, {GearPlaces.WornSeconds} s", Fact(GearThings.TestSuit));
         Assert.Equal("put down", Fact(CrateRecipe.First));
+        var hand = Shown(new GuiState { BagOpen = true, Carried = [Tool with { Place = GearPlace.Tool }, Torch], ChosenSlot = 0 });
+        Assert.Equal($"take in hand, {GearPlaces.SwapSeconds} s", hand[^1].Facts[0]);
     }
 
     [Fact]
-    public void AnEmptyBagSaysSo() =>
-        Assert.Equal(["empty"], Assert.Single(Shown(new GuiState { BagOpen = true })).Facts);
+    public void AnEmptyBagSaysSo()
+    {
+        var bag = Assert.Single(Shown(new GuiState { BagOpen = true, ChosenSlot = 0 }));
+        Assert.Equal(["empty"], bag.Facts);
+        Assert.Equal((null, null), (bag.Progress, bag.Rest));
+    }
 
     [Fact]
     public void ThingsAndComradesAreOnE()
@@ -691,12 +750,12 @@ public class GuiNowTests
     {
         string Now(GuiState state) => string.Join(' ', Shown(state).Where(i => i.Now).Select(i => $"{i.Kind} {i.Key}"));
         var carbine = new GuiState { InHand = GuiWords.Carbine(0, 0) };
-        var bag = new GuiState { BagOpen = true, Carried = [Tool with { Place = GearPlace.Tool }, Torch with { Chosen = true }] };
+        var bag = new GuiState { BagOpen = true, Carried = [Tool with { Place = GearPlace.Tool }, Torch], ChosenSlot = 0 };
         Assert.Equal("Countdown 1", Now(Everything));
         Assert.Equal("Card E", Now(Everything with { Countdown = null }));
         Assert.Equal("Bag E", Now(bag));
         Assert.Equal("Countdown 1", Now(bag with { Countdown = LockCounts }));
-        Assert.Equal("Bag E", Now(bag with { Countdown = LockCounts, Carried = [Torch with { Chosen = true }] }));
+        Assert.Equal("Bag E", Now(bag with { Countdown = LockCounts, Carried = [Torch] }));
         Assert.Equal("Ability 1", Now(carbine with { Target = new(2, 72) }));
         Assert.Equal("Ability 2", Now(new GuiState { InHand = GuiWords.Carbine(6, 0), Target = new(2, 72) }));
         Assert.Empty(Now(new GuiState { InHand = GuiWords.Carbine(6, 6), Target = new(2, 72) }));

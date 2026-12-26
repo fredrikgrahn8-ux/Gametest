@@ -81,18 +81,24 @@ public class GuiTruthTests
     [Fact]
     public void WhileSomethingMovesTheBagDoesNotOfferToMoveMore()
     {
-        var bag = Shown(new() { BagOpen = true, Carried = [Torch with { Chosen = true }, Tool], Coming = new(ThingKind.Tool, 3) });
-        Assert.Equal((string.Empty, "hands are busy"), (bag[1].Key, bag[1].Facts[0]));
-        Assert.Equal((string.Empty, "done in 3 s"), (bag[2].Key, bag[2].Facts[0]));
-        var putDown = Shown(new() { BagOpen = true, Carried = [Cassette with { Chosen = true }, Tool], Coming = new(ThingKind.Tool, 3) });
-        Assert.Equal(("E", "put down"), (putDown[1].Key, putDown[1].Facts[^1]));
+        var state = new GuiState { BagOpen = true, Carried = [Torch, Tool], ChosenSlot = 0, Coming = new(ThingKind.Tool, 3) };
+        Assert.Equal((string.Empty, "hands are busy"), Chosen(state));
+        Assert.Equal((string.Empty, "done in 3 s"), Chosen(state with { ChosenSlot = 1 }));
+        var putDown = Shown(state with { Carried = [Cassette, Tool] })[^1];
+        Assert.Equal(("E", "put down"), (putDown.Key, putDown.Facts[^2]));
+
+        // Of two of a kind it is told of one, and the other waits.
+        var suits = state with { Carried = [Suit, Suit], Coming = new(ThingKind.Suit, 9) { To = GearPlace.ChestPlate } };
+        Assert.Equal(("done in 9 s", "hands are busy"), (Chosen(suits).Fact, Chosen(suits with { ChosenSlot = 1 }).Fact));
+
+        (string Key, string Fact) Chosen(GuiState bag) => Shown(bag)[^1] is var line ? (line.Key, line.Facts[0]) : default;
     }
 
     [Fact]
     public void ASecondSuitIsNotOffered()
     {
-        var bag = Shown(new() { BagOpen = true, Carried = [Suit with { Place = GearPlace.ChestPlate }, Suit with { Chosen = true }] });
-        Assert.Equal((string.Empty, "you wear one already"), (bag[1].Key, bag[1].Facts[0]));
+        var bag = Shown(new() { BagOpen = true, Carried = [Suit with { Place = GearPlace.ChestPlate }, Suit], ChosenSlot = 0 });
+        Assert.Equal((string.Empty, "you wear one already"), (bag[^1].Key, bag[^1].Facts[0]));
     }
 
     // The tool that leaves the hand needs its room in the pack.
@@ -100,10 +106,10 @@ public class GuiTruthTests
     public void ASwapThatHasNoRoomIsNotOffered()
     {
         // The bag is full to its last kilogram, and the torch weighs more than the tool that would leave it.
-        Carried[] full = [TorchInHand, Tool with { Chosen = true }, Suit];
+        Carried[] full = [TorchInHand, Tool, Suit];
         var ore = Backpack.RoomForOre([Packed.Of(Tool.Recipe), Packed.Of(Suit.Recipe)], 0);
-        var bag = Shown(new() { BagOpen = true, Carried = full, Ore = ore });
-        Assert.Equal((string.Empty, "cannot swap tools"), (bag[1].Key, bag[1].Facts[0]));
+        var bag = Shown(new() { BagOpen = true, Carried = full, Ore = ore, ChosenSlot = 0 });
+        Assert.Equal((string.Empty, "cannot swap tools"), (bag[^1].Key, bag[^1].Facts[0]));
         var silo = Shown(new() { Silo = Lock, Carried = full, Ore = ore })[0];
         Assert.Equal(("E", "Bypass the lock"), (silo.Key, silo.Title));
         Assert.Equal("fast way, cannot swap tools", silo.Aside);
