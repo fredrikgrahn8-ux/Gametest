@@ -19,7 +19,6 @@ namespace Gametest.Client;
 /// </summary>
 public partial class Match
 {
-    private const double SiloHeardMetres = 4600;
     internal const double OutpostHeardMetres = 200;
     private const double LandLookedAtEverySeconds = 1;
     private const double LinesLookedAtEverySeconds = 0.5;
@@ -170,57 +169,14 @@ public partial class Match
 
     private SiloHeard? SoundWork(int xCm, int zCm)
     {
-        // Who has a part in the job is told of its alarm with it; everybody else hears it.
-        if (job is null && heardSounds.AlarmNow((long)Time.GetTicksMsec()) is { } alarm)
+        var now = Time.GetTicksMsec();
+        return SiloSounds.Of(new SiloTold
         {
-            return new SiloHeard { Place = SoundRoughly(alarm.BearingCentiDegrees, alarm.DistanceMetres), Alarm = true };
-        }
-
-        var place = SoundPlaceOf(Silo.XCm, Silo.ZCm, xCm, zCm);
-        if (!welcome!.Silo || place.Metres > SiloHeardMetres)
-        {
-            return null;
-        }
-
-        if (job is not { } now)
-        {
-            return new SiloHeard { Place = place };
-        }
-
-        var phase = (DisturbancePhase)now.DisturbancePhase;
-        var counts = phase == DisturbancePhase.Counting && !now.DisturbanceElsewhere;
-        var kind = (DisturbanceKind)now.Disturbance;
-        return new SiloHeard
-        {
-            Place = place,
-            Job = now.Job == 1 ? JobKind.Repair : JobKind.Breaching,
-            Step = JobText.StepOf(now),
-            Way = WorkWays.IsWay(now.Way) ? (WorkWay)now.Way : WorkWay.Safe,
-            Working = now.Working,
-            Done = JobText.DoneOf(now),
-            Others = now.OthersOn,
-            LockSeconds = counts && kind == DisturbanceKind.LockCountdown ? SoundSecondsLeft(now) : null,
-            Binds = counts && kind == DisturbanceKind.CasingBinds,
-            Answered = phase == DisturbancePhase.Answered,
-            Alarm = now.Alarm,
-        };
-    }
-
-    private double SoundSecondsLeft(JobNow now)
-    {
-        const double turnsPerSecond = 1000.0 / TurnClock.TurnMilliseconds;
-        var step = JobText.StepOf(now);
-        var way = WorkWays.IsWay(now.Way) ? (WorkWay)now.Way : WorkWay.Safe;
-        var steps = now.Job == 1 ? LockRepair.Steps : Silo.Steps;
-        var disturbance = now.Job == 1 ? Disturbances.ForLockRepair(step, way) : Disturbances.ForSilo(step, way);
-        if (disturbance is null || step >= steps.Count)
-        {
-            return Disturbances.CountdownSeconds;
-        }
-
-        var end = disturbance.EndTurn(steps[step].In(way).Seconds, (int)turnsPerSecond) / turnsPerSecond;
-        var since = now.Working ? (Time.GetTicksMsec() - Math.Min(Time.GetTicksMsec(), jobAtMs)) / 1000.0 : 0;
-        return Math.Max(0, end - (now.TurnsIntoStep / turnsPerSecond) - since);
+            Place = welcome!.Silo ? SoundPlaceOf(Silo.XCm, Silo.ZCm, xCm, zCm) : null,
+            Job = job,
+            JobAgeMs = (long)(now - Math.Min(now, jobAtMs)),
+            AlarmFrom = heardSounds.AlarmNow((long)now) is { } alarm ? SoundRoughly(alarm.BearingCentiDegrees, alarm.DistanceMetres) : null,
+        });
     }
 
     // Whether the server will let the shot be fired, by the rule itself and what the client knows: a shot that changes nothing is

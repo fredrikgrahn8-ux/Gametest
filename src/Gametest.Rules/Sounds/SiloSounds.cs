@@ -1,0 +1,89 @@
+using Gametest.Logic.Work;
+using Gametest.Rules.Protocol;
+
+namespace Gametest.Rules.Sounds;
+
+/// <summary>What the server has told a window of the silo, and what else bears on what is heard of it.</summary>
+public sealed record SiloTold
+{
+    /// <summary>Where the silo is; null when the world has none.</summary>
+    public SoundPlace? Place { get; init; }
+
+    /// <summary>The newest job the server told, or null.</summary>
+    public JobNow? Job { get; init; }
+
+    /// <summary>How long ago it came, in milliseconds.</summary>
+    public long JobAgeMs { get; init; }
+
+    /// <summary>Roughly where the server says that an alarm is heard from now; null for none.</summary>
+    public SoundPlace? AlarmFrom { get; init; }
+}
+
+/// <summary>What is heard of the silo, from what the server has told of it.</summary>
+public static class SiloSounds
+{
+    /// <summary>No sound of the silo carries farther than this.</summary>
+    public const double HeardMetres = 4600;
+
+    private const double TurnsPerSecond = 1000.0 / TurnClock.TurnMilliseconds;
+
+    /// <summary>What is heard of the silo now.</summary>
+    /// <param name="told">What the server has told.</param>
+    /// <returns>The silo for the ear, or null when nothing of it is heard.</returns>
+    public static SiloHeard? Of(SiloTold told)
+    {
+        ArgumentNullException.ThrowIfNull(told);
+
+        // Who has a part in the job is told of its alarm with it; everybody else hears it.
+        if (told is { Job: null, AlarmFrom: { } from })
+        {
+            return new SiloHeard { Place = from, Alarm = true };
+        }
+
+        if (told.Place is not { Metres: <= HeardMetres } place)
+        {
+            return null;
+        }
+
+        if (told.Job is not { } job)
+        {
+            return new SiloHeard { Place = place };
+        }
+
+        var phase = (DisturbancePhase)job.DisturbancePhase;
+        var counts = phase == DisturbancePhase.Counting && !job.DisturbanceElsewhere;
+        var kind = (DisturbanceKind)job.Disturbance;
+        return new SiloHeard
+        {
+            Place = place,
+            Job = job.Job == 1 ? JobKind.Repair : JobKind.Breaching,
+            Step = JobText.StepOf(job),
+            Way = WayOf(job),
+            Working = job.Working,
+            Done = JobText.DoneOf(job),
+            Others = job.OthersOn,
+            LockSeconds = counts && kind == DisturbanceKind.LockCountdown ? SecondsLeft(job, told.JobAgeMs) : null,
+            Binds = counts && kind == DisturbanceKind.CasingBinds,
+            Answered = phase == DisturbancePhase.Answered,
+            Alarm = job.Alarm,
+        };
+    }
+
+    private static WorkWay WayOf(JobNow job) => WorkWays.IsWay(job.Way) ? (WorkWay)job.Way : WorkWay.Safe;
+
+    private static double SecondsLeft(JobNow job, long ageMs)
+    {
+        var step = JobText.StepOf(job);
+        var way = WayOf(job);
+        var steps = job.Job == 1 ? LockRepair.Steps : Silo.Steps;
+        var disturbance = job.Job == 1 ? Disturbances.ForLockRepair(step, way) : Disturbances.ForSilo(step, way);
+        if (disturbance is null || step >= steps.Count)
+        {
+            return Disturbances.CountdownSeconds;
+        }
+
+        var end = disturbance.EndTurn(steps[step].In(way).Seconds, (int)TurnsPerSecond) / TurnsPerSecond;
+        var since = job.Working ? ageMs / 1000.0 : 0;
+        return Math.Max(0, end - (job.TurnsIntoStep / TurnsPerSecond) - since);
+    }
+}
