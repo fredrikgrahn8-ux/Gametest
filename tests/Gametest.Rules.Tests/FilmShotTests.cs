@@ -91,4 +91,14 @@ public class FilmShotTests
     [InlineData("a one 12:00 clear 0,0 0")]
     public void ALineThatCannotBeUnderstoodIsRefusedWithItsWords(string line) =>
         Assert.Contains(line, Assert.Throws<FormatException>(() => FilmShot.Read(line)).Message, StringComparison.Ordinal);
+
+    [Fact]
+    public void TheySlowlyCreepAndDoNotAimUnlessItSaysSo()
+    {
+        var plain = FilmShot.Read("a 4 12:00 clear 0,0 0 speed=1.7");
+        var said = FilmShot.Read("a 4 12:00 clear 0,0 0 speed=1.7 strolls aims");
+
+        Assert.False(plain.Strolls || plain.Aims);
+        Assert.True(said.Strolls && said.Aims);
+    }
 }

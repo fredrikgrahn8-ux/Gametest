@@ -17,7 +17,7 @@ public readonly record struct FilmGlide(double From, double To)
 
 /// <summary>
 /// One shot of a film of the evening, as a line of its script has it: <c>name seconds time weather x,z heading</c>, the place in metres and the heading in degrees as the rules have them, and then words, of which each may be
-/// left out: <c>speed=</c> in metres a second; <c>way=</c> how many degrees to the right of where they look they walk, or several with commas between, one after the other for equal parts of the shot; <c>mate=ahead,aside</c> in metres, one more who walks alike, and a third number for how much more he is turned; <c>pitch=</c>, <c>distance=</c>, <c>aside=</c> and <c>lens=</c>
+/// left out: <c>speed=</c> in metres a second; <c>way=</c> how many degrees to the right of where they look they walk, or several with commas between, one after the other for equal parts of the shot; <c>strolls</c>, their slow steps are the calm walk's and not the creep's; <c>aims</c>, the player aims; <c>mate=ahead,aside</c> in metres, one more who walks alike, and a third number for how much more he is turned; <c>pitch=</c>, <c>distance=</c>, <c>aside=</c> and <c>lens=</c>
 /// for the camera behind the player, each a number or <c>from:to</c>; <c>stands=</c> and <c>gaze=</c>, each a part of the shot from 0 to 1: the camera stands where it would be then, and looks at where the player is then; <c>then=weather@second</c>; <c>silo=</c> its state; <c>work=</c> the step that goes on, and after a comma the one that the other is at; <c>load=</c> how many kilograms each has on the back; <c>shot=</c> and <c>heard=</c>, the second when a shot falls and
 /// when the buoys begin to hear; <c>nobody</c>; <c>fade=in</c>, <c>out</c> or <c>both</c>.
 /// </summary>
@@ -49,6 +49,12 @@ public sealed record FilmShot
 
     /// <summary>Which ways they walk, one after the other, in degrees to the right of where they look.</summary>
     public IReadOnlyList<double> Ways { get; init; } = [0];
+
+    /// <summary>Whether their slow steps are the calm walk's; else they creep.</summary>
+    public bool Strolls { get; init; }
+
+    /// <summary>Whether the player aims.</summary>
+    public bool Aims { get; init; }
 
     /// <summary>Where the other is from the player, and how much more he is turned; null for nobody.</summary>
     public (double Ahead, double Aside, double Turned)? Mate { get; init; }
@@ -165,6 +171,8 @@ public sealed record FilmShot
         {
             "speed" => shot with { Speed = Number(value) },
             "way" => shot with { Ways = Numbers(value, 1, 16) },
+            "strolls" => shot with { Strolls = true },
+            "aims" => shot with { Aims = true },
             "mate" => shot with { Mate = Numbers(value, 2, 3) is var m ? (m[0], m[1], m.Length > 2 ? m[2] : 0) : null },
             "pitch" => shot with { Pitch = Glide(value) },
             "distance" => shot with { Distance = Glide(value) },

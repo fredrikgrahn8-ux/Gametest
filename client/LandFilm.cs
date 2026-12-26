@@ -217,7 +217,9 @@ internal sealed partial class LandFilm : Node3D
             Deed = step is { } on ? PersonBearing.OfStep(isRepair: false, on) : Deed.None,
             GoesOn = step is not null,
             Share = gone / of.Seconds,
-            Creeps = PersonBearing.SeemsToCreep(people[which].ShownSpeed),
+            Creeps = PersonBearing.SeemsToCreep(people[which].ShownSpeed, of.Strolls),
+            Strolls = of.Strolls,
+            Aims = of.Aims && which == 0,
             Load = PersonBearing.Load((int)(kilograms * 1000)),
         };
 
