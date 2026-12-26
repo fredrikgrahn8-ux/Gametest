@@ -41,20 +41,7 @@ public class SkirtClothTests
     [MemberData(nameof(Gaits))]
     public void NoLegComesThroughIt(float pace, float ahead, float back, float bend)
     {
-        Go(pace, ahead, back, bend, Frame, (cloth, left, right) =>
-        {
-            for (var i = 0; i < cloth.Count; i++)
-            {
-                var at = cloth.At(i);
-                foreach (var place in (Vector3[])[at.Middle, (at.Middle + at.Hem) / 2, at.Hem])
-                {
-                    foreach (var leg in (SkirtLeg[])[left, right])
-                    {
-                        Assert.InRange(Math.Min(Away(place, leg.Hip, leg.Knee), Away(place, leg.Knee, leg.Ankle)), 0.055, 9);
-                    }
-                }
-            }
-        });
+        Go(pace, ahead, back, bend, Frame, (cloth, left, right) => Assert.InRange(Least(cloth, left, right), 0.055, 9));
     }
 
     [Theory]
@@ -111,6 +98,57 @@ public class SkirtClothTests
         var cloth = Hung((Leg(1, 0, 0), Leg(-1, -30, 30)));
 
         Assert.InRange(Vector3.Distance(cloth.At(3).Hem, cloth.At(4).Hem), Vector3.Distance(still.At(3).Hem, still.At(4).Hem) + 0.03, 1);
+    }
+
+    /// <summary>The same gaits of one who goes sideways: his legs are turned farther than his hips, to the left and to the right.</summary>
+    public static TheoryData<float, float, float, float, float> Sideways => new() { { 0.95f, 25, -20, 45, 30 }, { 0.95f, 25, -20, 45, -30 }, { 1.4f, 50, -25, 90, 30 }, { 1.4f, 50, -25, 90, -30 } };
+
+    [Theory]
+    [MemberData(nameof(Sideways))]
+    public void ItsSlitDoesNotGapeForLegsThatGoSlantwise(float pace, float ahead, float back, float bend, float slant)
+    {
+        var still = Vector3.Distance(Strips[3].Hem, Strips[4].Hem);
+
+        Go(pace, ahead, back, bend, Frame, (cloth, _, _) => Assert.InRange(Vector3.Distance(cloth.At(3).Hem, cloth.At(4).Hem), 0, still + 0.09), slant);
+    }
+
+    [Theory]
+    [MemberData(nameof(Sideways))]
+    public void ItStandsOutBeforeLegsThatGoSlantwiseHardlyFartherThanBeforeThoseThatGoStraight(float pace, float ahead, float back, float bend, float slant)
+    {
+        var (straight, slantwise) = (0f, 0f);
+        Go(pace, ahead, back, bend, Frame, (cloth, _, _) => straight = Math.Max(straight, Reach(cloth, 0)));
+        Go(pace, ahead, back, bend, Frame, (cloth, _, _) => slantwise = Math.Max(slantwise, Reach(cloth, slant)), slant);
+
+        // The corner of the front is so much farther out that way even at rest.
+        Assert.InRange(slantwise, 0, straight + Reach(Hung(Standing), slant) - Reach(Hung(Standing), 0) + 0.045);
+
+        static float Reach(SkirtCloth cloth, float slant)
+        {
+            var way = new Vector3(MathF.Sin(float.DegreesToRadians(slant)), 0, MathF.Cos(float.DegreesToRadians(slant)));
+            return Enumerable.Range(0, cloth.Count).Max(i => Vector3.Dot(cloth.At(i).Hem, way));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Sideways))]
+    public void NoLegThatGoesSlantwiseComesThroughIt(float pace, float ahead, float back, float bend, float slant)
+    {
+        Go(pace, ahead, back, bend, Frame, (cloth, left, right) => Assert.InRange(Least(cloth, left, right), 0.055, 9), slant);
+    }
+
+    [Fact]
+    public void ItHangsTheSameWhicheverWayTheHipsAreTurned()
+    {
+        List<Vector3> ahead = [], turned = [];
+        Go(1.4f, 50, -25, 90, Frame, (cloth, _, _) => ahead.AddRange(Enumerable.Range(0, cloth.Count).Select(i => cloth.At(i).Hem)));
+        var hips = Quaternion.CreateFromAxisAngle(Vector3.UnitY, float.DegreesToRadians(100));
+        Go(1.4f, 50, -25, 90, Frame, (cloth, _, _) => turned.AddRange(Enumerable.Range(0, cloth.Count).Select(i => cloth.At(i).Hem)), 0, hips);
+
+        foreach (var (one, other) in ahead.Zip(turned))
+        {
+            Assert.InRange(Vector3.Distance(Vector3.Transform(one, hips), other), 0, 0.005);
+        }
     }
 
     [Fact]
@@ -273,21 +311,36 @@ public class SkirtClothTests
         }
     }
 
-    private static void Go(float pace, float ahead, float back, float bend, float frame, Action<SkirtCloth, SkirtLeg, SkirtLeg> see)
+    /// <summary>Goes for three seconds, with the legs so many degrees to the left of the hips, and all of it turned as the hips are.</summary>
+    private static void Go(float pace, float ahead, float back, float bend, float frame, Action<SkirtCloth, SkirtLeg, SkirtLeg> see, float slant = 0, Quaternion? hips = null)
     {
-        var cloth = Hung((At(1, 0), At(-1, 0)));
+        var hang = hips ?? Quaternion.Identity;
+        Vector3[] held = [.. Held.Select(p => Vector3.Transform(p, hang))];
+        var air = Vector3.Transform(new Vector3(0, 0, -2 * pace), Quaternion.CreateFromAxisAngle(Vector3.UnitY, float.DegreesToRadians(slant)) * hang);
+        var cloth = new SkirtCloth(Strips, Body);
+        cloth.Move(held, At(0) with { Air = Vector3.Zero }, 0, true);
         for (var i = 1; i <= (int)MathF.Round(3 / frame); i++)
         {
-            var legs = (At(1, i * frame), At(-1, i * frame));
-            cloth.Move(Held, Now(legs) with { Air = new Vector3(0, 0, -2 * pace) }, frame, false);
-            see(cloth, legs.Item1, legs.Item2);
+            var now = At(i * frame);
+            cloth.Move(held, now, frame, false);
+            see(cloth, now.Left, now.Right);
         }
 
-        SkirtLeg At(int side, float time)
+        SkirtMoment At(float time) => new(Of(1, time), Of(-1, time), hang, air, 0.02f, float.DegreesToRadians(slant));
+
+        SkirtLeg Of(int side, float time)
         {
             var turn = MathF.Tau * ((pace * time) + (side > 0 ? 0 : 0.5f));
-            return Leg(side, float.Lerp(back, ahead, (MathF.Sin(turn) + 1) / 2), 8 + ((bend - 8) * Math.Max(MathF.Cos(turn), 0)));
+            var leg = Leg(side, float.Lerp(back, ahead, (MathF.Sin(turn) + 1) / 2), 8 + ((bend - 8) * Math.Max(MathF.Cos(turn), 0)), side * slant);
+            return new SkirtLeg(Vector3.Transform(leg.Hip, hang), Vector3.Transform(leg.Knee, hang), Vector3.Transform(leg.Ankle, hang));
         }
+    }
+
+    /// <summary>How near a leg comes to the middle of a strip, its hem, or what is between them.</summary>
+    private static float Least(SkirtCloth cloth, SkirtLeg left, SkirtLeg right)
+    {
+        return Enumerable.Range(0, cloth.Count).Select(cloth.At).SelectMany(at => (Vector3[])[at.Middle, (at.Middle + at.Hem) / 2, at.Hem])
+            .Min(place => ((SkirtLeg[])[left, right]).Min(leg => Math.Min(Away(place, leg.Hip, leg.Knee), Away(place, leg.Knee, leg.Ankle))));
     }
 
     /// <summary>How far to the side it reaches at its hem.</summary>

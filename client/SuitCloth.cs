@@ -36,6 +36,7 @@ public partial class SuitCloth : SkeletonModifier3D
     private Vector3 last;
     private Vector3 speed;
     private bool begun;
+    private LegsTurned? turned;
 
     /// <summary>The wind in the world, in metres a second.</summary>
     public Vector3 Wind { get; set; }
@@ -50,6 +51,7 @@ public partial class SuitCloth : SkeletonModifier3D
     internal void TakeUp(Skeleton3D skeleton, string? coat, string? pack)
     {
         joints.RemoveAll(j => !j.IsThere);
+        turned = skeleton.GetNodeOrNull<LegsTurned>(nameof(LegsTurned));
         hips = skeleton.FindBone("Hips");
         var root = skeleton.GetBoneGlobalRest(hips);
         hipsRest = root.Basis;
@@ -109,7 +111,7 @@ public partial class SuitCloth : SkeletonModifier3D
             legs[side] = new SkirtLeg(At(side * 3), At((side * 3) + 1), At((side * 3) + 2));
         }
 
-        skirt?.Move(skeleton, pose, new SkirtMoment(legs[0], legs[1], new Num.Quaternion(turn.X, turn.Y, turn.Z, turn.W), HandShape.ToNum(air), FloorGap), step, !begun);
+        skirt?.Move(skeleton, pose, new SkirtMoment(legs[0], legs[1], new Num.Quaternion(turn.X, turn.Y, turn.Z, turn.W), HandShape.ToNum(air), FloorGap, turned is null ? 0 : turned.Legs - turned.Hips), step, !begun);
         bag?.Move(skeleton, pose, hang, legs, air, step, begun);
         begun = true;
 
