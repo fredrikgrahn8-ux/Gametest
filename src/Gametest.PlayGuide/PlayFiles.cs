@@ -88,16 +88,26 @@ public sealed partial class PlayFiles
         return test with
         {
             Pull = pull,
-            Starts = [.. test.Starts.Select(s => s with { Steps = [.. Expand(name, s.Steps, shared, PlayLine(pull, s.Preset), 0)] })],
+            Starts = [.. test.Starts.Select(s => s with { Steps = [.. Expand(name, s.Steps, shared, PlayLine(pull, s.Preset, s.World), 0)] })],
         };
     }
 
     /// <summary>The line that starts a preset on the target machine.</summary>
     /// <param name="pull">The pull request.</param>
     /// <param name="preset">The preset; null for a start without the game.</param>
-    /// <returns>"play 126 -Preset silo-kill"; empty without a preset.</returns>
-    public static string PlayLine(int pull, string? preset) =>
-        preset is null ? string.Empty : string.Create(CultureInfo.InvariantCulture, $"play {pull} -Preset {preset}");
+    /// <param name="world">The kept world; null for none. One that is played on knows its preset, which is then not typed.</param>
+    /// <returns>"play 126 -Preset silo-kill", or "play 126 -World fjord"; empty without a preset.</returns>
+    public static string PlayLine(int pull, string? preset, KeptWorld? world = null)
+    {
+        if (preset is null)
+        {
+            return string.Empty;
+        }
+
+        var kept = world is null ? string.Empty : $" -World {world.Name}{(world.New ? " -New" : string.Empty)}";
+        var typed = world is { New: false } ? string.Empty : $" -Preset {preset}";
+        return string.Create(CultureInfo.InvariantCulture, $"play {pull}{kept}{typed}");
+    }
 
     /// <summary>Whether a file is in the repository.</summary>
     /// <param name="path">The path from the root, with "/".</param>

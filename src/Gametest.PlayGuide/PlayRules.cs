@@ -79,7 +79,7 @@ public static partial class PlayRules
         return
         [
             .. HoldRules(test, files),
-            .. test.Starts.SelectMany((s, i) => OneStart(s, $"start {i + 1}", files, map)),
+            .. test.Starts.SelectMany((s, i) => OneStart(s, $"start {i + 1}", PlayFiles.PlayLine(test.Pull, s.Preset, s.World), files, map)),
             .. Walks(test, map),
         ];
     }
@@ -236,7 +236,7 @@ public static partial class PlayRules
     private static IEnumerable<string> HoldRules(PlayTest test, PlayFiles files) =>
         (test.HoldsOn ?? []).Where(h => !files.Exists(h.Rule)).Select(h => $"{h.Rule} is not in the repository: which rule lets a window hold [{h.Key}]?");
 
-    private static IEnumerable<string> OneStart(Start start, string name, PlayFiles files, InputMap map)
+    private static IEnumerable<string> OneStart(Start start, string name, string playLine, PlayFiles files, InputMap map)
     {
         var inGame = start.Steps.Any(s => s.In is { } w && StepWalk.IsGame(w));
         if (start.Preset is not { } preset)
@@ -254,10 +254,10 @@ public static partial class PlayRules
             yield return $"{name}: the preset {preset} is not in cluster/presets";
         }
 
-        var runs = start.Steps.Count(s => s.In == Window.PowerShell && s.Run is { } r && r.EndsWith($" -Preset {preset}", StringComparison.Ordinal));
+        var runs = start.Steps.Count(s => s.In == Window.PowerShell && s.Run == playLine);
         if (runs != 1)
         {
-            yield return $"{name} runs its play line {runs} times in PowerShell, and not once";
+            yield return $"{name} runs its play line, {playLine}, {runs} times in PowerShell, and not once";
         }
 
         if (start.Overview is not { Count: > 0 })

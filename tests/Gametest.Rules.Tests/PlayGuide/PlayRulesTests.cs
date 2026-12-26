@@ -40,7 +40,32 @@ public class PlayRulesTests
 
     [Fact]
     public void AStartRunsItsPlayLineOnceInPowerShell() =>
-        Broken("runs its play line 0 times in PowerShell", changeShared: s => s["way-in"]![0]!.AsObject().Remove("run"));
+        Broken("runs its play line, play 7 -Preset silo-two, 0 times in PowerShell", changeShared: s => s["way-in"]![0]!.AsObject().Remove("run"));
+
+    // The preset of a world that is played on is in the file, for the rules, and is not typed: the world knows it.
+    [Fact]
+    public void AKeptWorldIsInThePlayLine()
+    {
+        Assert.Equal("play 151 -World prov -New -Preset outpost-sell", PlayFiles.PlayLine(151, "outpost-sell", new("prov", true)));
+        Assert.Equal("play 151 -World prov", PlayFiles.PlayLine(151, "outpost-sell", new("prov")));
+        Assert.Equal("play 151 -Preset outpost-sell", PlayFiles.PlayLine(151, "outpost-sell"));
+        Assert.Equal(string.Empty, PlayFiles.PlayLine(151, null));
+    }
+
+    [Theory]
+    [InlineData("""{ "name": "prov" }""", "play 7 -World prov", "play 7 -World prov -Preset silo-two")]
+    [InlineData("""{ "name": "prov", "new": true }""", "play 7 -World prov -New -Preset silo-two", "play 7 -World prov -Preset silo-two")]
+    [InlineData(null, "play 7 -Preset silo-two", "play 7 -World prov -Preset silo-two")]
+    public void AStartWithAWorldRunsJustThatLine(string? world, string line, string typed)
+    {
+        void World(JsonNode test) => test["starts"]![0]!["world"] = world is null ? null : Line(world);
+
+        var test = PlaySample.With(World);
+        Assert.Empty(PlayRules.Check(test, PlaySample.Files));
+        Assert.Contains(line, test.Starts[0].Steps.Select(s => s.Run));
+        Assert.Contains($"### Start 1: `{line}`, Two hands", Section.Markdown(test), StringComparison.Ordinal);
+        Broken($"runs its play line, {line}, 0 times in PowerShell", World, s => s["way-in"]![0]!["run"] = typed);
+    }
 
     [Fact]
     public void EveryKeyIsInTheInputMap()
