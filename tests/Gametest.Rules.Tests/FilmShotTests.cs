@@ -58,6 +58,25 @@ public class FilmShotTests
         Assert.InRange(glide.At(0.1), 10.01, 10.9);
     }
 
+    // Looking toward x all the time: one part ahead, one to the right, which is toward z, and one straight back.
+    [Fact]
+    public void TheyWalkOneWayAfterTheOtherAndLookTheSame()
+    {
+        var shot = FilmShot.Read("a 6 12:00 clear 10,20 90 speed=2 way=0,90,180");
+
+        Assert.Equal([0, 0, 90, 90, 180, 180], new[] { shot.WayAt(-1), shot.WayAt(1.9), shot.WayAt(2.1), shot.WayAt(3.9), shot.WayAt(4.1), shot.WayAt(7) });
+        foreach (var (at, x, z) in new[] { (0.0, 0.0, 0.0), (1, 2, 0), (2, 4, 0), (3, 4, 2), (4, 4, 4), (5, 2, 4), (6, 0, 4), (7, -2, 4) })
+        {
+            var walked = shot.WalkedAt(at);
+            Assert.Equal(x, walked.X, 1e-9);
+            Assert.Equal(z, walked.Z, 1e-9);
+        }
+
+        var ahead = FilmShot.Read("a 6 12:00 clear 10,20 90 speed=2").WalkedAt(5);
+        Assert.Equal(10, ahead.X, 1e-9);
+        Assert.Equal(0, ahead.Z, 1e-9);
+    }
+
     [Fact]
     public void WhatIsForPeopleIsPassedOver() => Assert.Single(FilmShot.ReadAll(["# the evening", "", "  a 1 12:00 clear 0,0 0"]));
 
