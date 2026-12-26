@@ -342,20 +342,30 @@ public class SiloTakeOverTests
     }
 
     // The lift's own save never came: the next server has the silo from before it, and the two lift once more what the
-    // ledger already gave them.
-    [Fact]
-    public void AServerWithTheSiloFromBeforeTheLiftGivesNobodyTwice()
+    // ledger already gave them. It has most often heard the ledger by then: only 25 are to be lifted, by the one with room.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AServerWithTheSiloFromBeforeTheLiftGivesNobodyTwice(bool hearsTheLedgerFirst)
     {
         var world = new OutpostWorld();
         var b = Build();
         CellTakeOreTests.Give(b, (1, GearThings.TestTool), (1, GearThings.CuttingTorch));
         Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(ThingBookings.TakeOre(1, 475))));
         Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(ThingBookings.TakeOre(2, 500))));
+        if (hearsTheLedgerFirst)
+        {
+            world.Tell(b, b.Turn + 1);
+            Assert.Equal((475, 500, 25), (b.OreOf(1), b.OreOf(2), b.SiloOre));
+        }
+
         for (var turn = 1u; turn < 5_000 && b.Taken.Count == 0; turn++)
         {
             Run(b, turn, turn, WorkWay.Safe, WorkWay.Safe);
         }
 
+        // Asked for each turn by the server: until then the cell does not follow the ledger.
+        Assert.Empty(b.OreLosses(b.Turn));
         foreach (var take in b.OreTakes(b.Turn))
         {
             var outcome = world.Book.Book(OutpostWorld.ToTransfer(take));

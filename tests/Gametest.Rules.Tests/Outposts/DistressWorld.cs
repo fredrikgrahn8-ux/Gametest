@@ -18,14 +18,16 @@ internal sealed class DistressWorld
     private static readonly Partition TwoServers = OutpostPresetTests.Load("expedition").Partition;
 
     private readonly bool distress;
+    private readonly bool outpost;
     private readonly OutpostWorld world = new();
     private readonly SortedDictionary<int, Server> servers = [];
     private readonly SortedDictionary<int, Client> clients = [];
     private readonly List<(uint At, Action Do)> onTheWay = [];
 
-    public DistressWorld(bool distress = true)
+    public DistressWorld(bool distress = true, bool outpost = true)
     {
         this.distress = distress;
+        this.outpost = outpost;
         servers[1] = new(NewCell(), 10);
         servers[2] = new(NewCell(), 20);
         Run(25);
@@ -131,12 +133,34 @@ internal sealed class DistressWorld
         }
     }
 
+    // The lift is done, by players 1 and 2: what they took is in the ledger, and the silo's server has it all as another left it.
+    public void OpenSilo(int one = 475, int two = 500)
+    {
+        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(ThingBookings.TakeOre(1, one))));
+        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(ThingBookings.TakeOre(2, two))));
+        var cell = servers[TwoServers.OwnerOf(Silo.XCm, Silo.ZCm)].Cell;
+        Assert.Equal(SiloTake.Taken, cell.TryTakeSiloSave(new([0, 1, 2, 3], Silo.Ore - one - two, 100, 100, 0, false, 0, [1, 2], [one, two], [false, false])));
+        Run(25);
+    }
+
     public void Walk(int player, State to) => clients[player].At = to;
 
     public Emptied? Empty(int player, int backpack)
     {
         var server = servers[ServerOf(player)];
         var (booking, told) = server.Cell.TryEmpty(player, backpack, server.By(ServerOf(player)), Turn);
+        if (booking is not null)
+        {
+            server.Outbox.Add(booking, NowMs);
+        }
+
+        return told;
+    }
+
+    public Emptied? Fetch(int player)
+    {
+        var server = servers[ServerOf(player)];
+        var (booking, told) = server.Cell.TryFetchOre(player, server.By(ServerOf(player)), Turn);
         if (booking is not null)
         {
             server.Outbox.Add(booking, NowMs);
@@ -157,13 +181,19 @@ internal sealed class DistressWorld
         server.Outbox.Add(server.Cell.TryPutDown(player, thing, Turn).Booking!, NowMs);
     }
 
-    // A cell server falls: another starts with its last save and the players' next states.
-    public void Fall(int number)
+    // A cell server falls: another starts with its last save and the players' next states. An older save of the silo, when
+    // the last one never came.
+    public void Fall(int number, SavedSilo? silo = null)
     {
         var fallen = servers[number];
         var players = fallen.Cell.Members.Select(m => m.PlayerId).ToArray();
         var next = servers[number] = new(NewCell(), fallen.Fence + 100);
         next.Cell.TakeSave(fallen.Saved);
+        if ((silo ?? fallen.SavedSilo) is { } saved)
+        {
+            Assert.Equal(SiloTake.Taken, next.Cell.TryTakeSiloSave(saved));
+        }
+
         foreach (var player in players)
         {
             next.Cell.Expect(player);
@@ -200,7 +230,7 @@ internal sealed class DistressWorld
 
     private Cell NewCell()
     {
-        var cell = new Cell(Ground.SmallWorld) { Outpost = true, Silo = true, TakesOre = true, SideBySide = true, TwoHands = true, Distress = distress };
+        var cell = new Cell(Ground.SmallWorld) { Outpost = outpost, Silo = true, TakesOre = true, SideBySide = true, TwoHands = true, Distress = distress };
         cell.Tick(Turn);
         return cell;
     }
@@ -284,7 +314,9 @@ internal sealed class DistressWorld
                 Tell(dealt.PlayerId, dealt.Message);
             }
 
+            server.Cell.SettleOre(answer.Key, answer.Outcome);
             server.Cell.SettleDistress(answer.Key, answer.Outcome, Turn, resent);
+            server.Cell.SettleFetch(answer.Key, answer.Outcome, Turn, resent);
         }
 
         while (server.Things.TryPeek(out var things) && things.Asked + ThingsLate < Turn)
@@ -318,12 +350,12 @@ internal sealed class DistressWorld
         TellAll(cell.OutpostToTell());
         TellAll(cell.LockersToTell());
         TellAll(cell.DistressToTell());
-        TellAll(cell.EmptiedToTell());
+        TellAll(cell.EmptiedToTell().Select(e => (e.PlayerId, e.Message)));
         TellAll(cell.BackpacksToTell());
         TellAll(cell.Tick(Turn));
         TellAll(cell.ThingsToSend(Turn));
         TellAll(cell.FinishMoves(Turn));
-        foreach (var booking in cell.Falls(server.By(number), Turn).Concat(cell.OreTakes(Turn)))
+        foreach (var booking in cell.OreLosses(Turn).Concat(cell.Falls(server.By(number), Turn)).Concat(cell.OreTakes(Turn)))
         {
             server.Outbox.Add(booking, NowMs);
         }
@@ -347,6 +379,8 @@ internal sealed class DistressWorld
         {
             server.Saved = [.. cell.Saves().Select(s => new SavedPlayer(s, 0, 0, 0, Turn, server.Fence))];
         }
+
+        server.SavedSilo = Gametest.Rules.Saving.Saves.SiloFor(cell, TwoServers, number, Turn, cell.Finished.Count > 0 || cell.Taken.Count > 0 || cell.OreFetched) ?? server.SavedSilo;
     }
 
     private void Ask(Server server, BookRequest booking)
@@ -388,6 +422,8 @@ internal sealed class DistressWorld
         public Queue<(uint Asked, ThingsReply Reply)> Things { get; } = [];
 
         public SavedPlayer[] Saved { get; set; } = [];
+
+        public SavedSilo? SavedSilo { get; set; }
 
         public BookedBy By(int number) => new(number, Fence);
     }

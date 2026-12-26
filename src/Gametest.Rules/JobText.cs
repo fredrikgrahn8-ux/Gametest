@@ -475,6 +475,18 @@ public static class JobText
         return string.Create(CultureInfo.InvariantCulture, $"ore: {ore} ore taken from the silo booked");
     }
 
+    /// <summary>The words for what the ledger answered a fetch of what the lift left, for the cell server's log.</summary>
+    /// <param name="playerId">The player.</param>
+    /// <param name="message">What it is told.</param>
+    /// <returns>The line.</returns>
+    public static string FetchLine(int playerId, Emptied message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        return (EmptiedWhat)message.What == EmptiedWhat.Took
+            ? string.Create(CultureInfo.InvariantCulture, $"ore: player {playerId} fetched {message.Ore} ore from the silo, {message.OreLeft} left")
+            : string.Create(CultureInfo.InvariantCulture, $"ore: player {playerId} fetched nothing from the silo: {(EmptiedWhat)message.What}");
+    }
+
     /// <summary>The words for a change of the silo's hand: a takeover, a hand going on after another, or one joining another beside it.</summary>
     /// <param name="change">The change.</param>
     /// <param name="turnsPerSecond">The server's turns per second, at least 1.</param>

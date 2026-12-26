@@ -170,6 +170,21 @@ public class PostgresLedgerStoreTests
         Assert.True((await ledger.SumAsync(LedgerAssets.Ore, CancellationToken.None)).Holds);
     }
 
+    // Ten stand at the open silo and fetch at the same moment, each as much of the 25 as it has room for: one gets it.
+    [PostgresFact]
+    public async Task OfManyThatFetchTheRestAtOnceOneGetsIt()
+    {
+        await using var database = await PostgresDatabase.NewAsync();
+        var ledger = await database.LedgerAsync();
+        await BookedAsync(ledger, ThingBookings.FillSilo(), ThingBookings.TakeOre(1, 475), ThingBookings.TakeOre(2, 500));
+
+        var outcomes = await AtOnceAsync(Enumerable.Range(1, 10).Select(p => ToTransfer(ThingBookings.FetchOre(p, 10, 25, By, 20))), ledger);
+
+        Assert.Equal((1, 9), (outcomes.Count(o => o == BookOutcome.Booked), outcomes.Count(o => o == BookOutcome.Changed)));
+        Assert.Contains(new LedgerHolding(LedgerAccount.Thing(1_000_000), LedgerAssets.Ore, 15), await ledger.HoldingsAsync(CancellationToken.None));
+        Assert.True((await ledger.SumAsync(LedgerAssets.Ore, CancellationToken.None)).Holds);
+    }
+
     // Two sales at one price, reckoned on the same store: one is booked, and the other hears that it has changed.
     [PostgresFact]
     public async Task OfTwoSalesReckonedOnTheSameStoreOnlyOneIsBooked()

@@ -289,8 +289,9 @@ public sealed partial class Cell
 
     /// <summary>
     /// The ore the silo holds in this cell's count: <see cref="Gametest.Logic.Work.Silo.Ore"/> at the start, less the
-    /// price of every step finished fast here (<see cref="JobStep.OreLost"/>) and what the lift took (<see cref="TakesOre"/>),
-    /// never below 0. A refused booking does not give it back (Ruling 8); the ledger's next answer sets the count right.
+    /// price of every step finished fast here (<see cref="JobStep.OreLost"/>), what the lift took (<see cref="TakesOre"/>)
+    /// and what was fetched since (<see cref="TryFetchOre"/>), never below 0. A refused booking does not give it back
+    /// (Ruling 8); once the silo is lifted, the ledger's next answer sets the count right.
     /// </summary>
     public int SiloOre { get; private set; } = Gametest.Logic.Work.Silo.Ore;
 
@@ -1142,8 +1143,8 @@ public sealed partial class Cell
         }
     }
 
-    /// <summary>Whether the cell server asks the ledger where the things are after <paramref name="turn"/>: every <see cref="ThingsAskEveryTurns"/>th turn, when the cell knows of a crate or has the outpost.</summary>
-    public bool AsksThings(uint turn) => (recipes.Count > 0 || Outpost) && turn % ThingsAskEveryTurns == 0;
+    /// <summary>Whether the cell server asks the ledger where the things are after <paramref name="turn"/>: every <see cref="ThingsAskEveryTurns"/>th turn, when the cell knows of a crate, has the outpost, or takes ore, whose count is the ledger's.</summary>
+    public bool AsksThings(uint turn) => (recipes.Count > 0 || AsksHoldings) && turn % ThingsAskEveryTurns == 0;
 
     /// <summary>The ids of the crates a member carries, in the order it took them; none for a player that is not a member.</summary>
     public IReadOnlyList<int> CarriedBy(int playerId) => members.TryGetValue(playerId, out var member) ? [.. member.Carried] : [];
@@ -1155,11 +1156,10 @@ public sealed partial class Cell
 
     /// <summary>
     /// Whether the player acts in, or receives by, a booking on its way to the ledger, or carries a cell with a lump on
-    /// its way (<see cref="Lumps"/>), or has a deal or a take of ore on its way.
+    /// its way (<see cref="Lumps"/>), or has a deal, a take or a fetch of ore on its way.
     /// </summary>
     public bool HasPendingThings(int playerId) =>
-        HoldingsOnTheirWay(playerId)
-        || pending.Values.Any(p => p.Actor == playerId || p.Receiver == playerId)
+        IsBooking(playerId)
         || (members.TryGetValue(playerId, out var member) && member.Carried.Any(id => id >= 1 && cellCharges.InFlightOf(id) > 0));
 
     /// <summary>

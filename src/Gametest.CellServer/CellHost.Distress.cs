@@ -1,4 +1,5 @@
 using System.Globalization;
+using Gametest.Logic.Work;
 using Gametest.Rules;
 using Gametest.Rules.Protocol;
 
@@ -25,9 +26,9 @@ public sealed partial class CellHost
             toPlayers.Add((playerId, true, message));
         }
 
-        foreach (var (playerId, message) in cell.EmptiedToTell())
+        foreach (var (playerId, message, from) in cell.EmptiedToTell())
         {
-            log.WriteLine(EmptiedLine(playerId, message));
+            log.WriteLine(from == Silo.ThingId ? JobText.FetchLine(playerId, message) : EmptiedLine(playerId, message));
             toPlayers.Add((playerId, true, message));
             if (cell.BackpackOf(playerId) is { } backpack)
             {
@@ -41,7 +42,8 @@ public sealed partial class CellHost
         }
     }
 
-    // A press at a backpack: its booking goes into the outbox as a deal's does; what is told instead goes to the player at once.
+    // A press at a backpack, or at the open silo: its booking goes into the outbox as a deal's does; what is told instead goes
+    // to the player at once.
     private void Empty(int playerId, (BookRequest? Booking, Emptied? Told) press, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
         if (press.Booking is { } booking)

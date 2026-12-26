@@ -95,6 +95,16 @@ public class ThingPickTests
         Assert.Throws<ArgumentException>(() => ThingPick.ForHand([4, 5], [Crate], [0, 0], 0));
 
     [Fact]
+    public void ABackpackAndTheOpenSiloAreEmptiedAndAnythingElseIsPickedUp()
+    {
+        var backpack = Gametest.Logic.Outposts.Backpacks.IdOf(1, 1);
+        Assert.Equal(new EmptyBackpack(backpack), ThingPick.Take(backpack));
+        Assert.Equal(new EmptyBackpack(Gametest.Logic.Work.Silo.ThingId), ThingPick.Take(Gametest.Logic.Work.Silo.ThingId));
+        Assert.Equal(new PickUp(7), ThingPick.Take(7));
+        Assert.Equal(new PickUp(0), ThingPick.Take(0));
+    }
+
+    [Fact]
     public void ForWearTakesOffTheFirstWornElsePutsOnInTheChestPlate()
     {
         Assert.Equal((6, (byte)0), ThingPick.ForWear([5, 6], [17, 3]));

@@ -13,8 +13,8 @@ public sealed partial class Cell
     // The emptyings on their way to the ledger, by key.
     private readonly Dictionary<string, Emptying> emptyings = [];
 
-    // What is to be told of emptyings that the ledger has answered.
-    private readonly List<(int PlayerId, Emptied Message)> emptied = [];
+    // What is to be told of emptyings and fetches that the ledger has answered, and of which backpack or silo.
+    private readonly List<(int PlayerId, Emptied Message, int From)> emptied = [];
 
     /// <summary>
     /// A member asks to take what it can carry out of a backpack: the things first, in the order of their ids, each that
@@ -40,7 +40,7 @@ public sealed partial class Cell
             return (null, new((byte)EmptiedWhat.NotHere));
         }
 
-        if (HoldingsOnTheirWay(playerId) || pending.Values.Any(p => p.Actor == playerId || p.Receiver == playerId) || emptyings.Values.Any(e => e.Backpack == backpack))
+        if (IsBooking(playerId) || emptyings.Values.Any(e => e.Backpack == backpack))
         {
             return (null, new((byte)EmptiedWhat.OneAtATime));
         }
@@ -57,9 +57,12 @@ public sealed partial class Cell
         return (booking, null);
     }
 
-    /// <summary>What came of the emptyings that the ledger has answered since the last call, each to who pressed.</summary>
-    /// <returns>Each presser and its answer.</returns>
-    public IReadOnlyList<(int PlayerId, Emptied Message)> EmptiedToTell()
+    /// <summary>
+    /// What came of the emptyings, and of the fetches from the silo (<see cref="TryFetchOre"/>), that the ledger has answered
+    /// since the last call, each to who pressed.
+    /// </summary>
+    /// <returns>Each presser, its answer, and the backpack or the silo it is about, by its thing's id.</returns>
+    public IReadOnlyList<(int PlayerId, Emptied Message, int From)> EmptiedToTell()
     {
         var told = emptied.ToArray();
         emptied.Clear();
@@ -100,10 +103,11 @@ public sealed partial class Cell
         return (things, ore, ore < lying.Ore ? stays | EmptiedStays.Room : stays);
     }
 
-    // What a player's emptying takes out of a backpack while it is on its way to the ledger: it has its room, and its place among
-    // the few that go along, already. There is one at a time.
+    // What a player's emptying takes out of a backpack, or its fetch out of the silo, while it is on its way to the ledger: it
+    // has its room, and its place among the few that go along, already. There is one at a time.
     private (IEnumerable<int> Things, int Ore) OutOfABackpack(int playerId) =>
-        emptyings.Values.FirstOrDefault(e => e.PlayerId == playerId) is { } on ? (on.Things, on.Ore) : ([], 0);
+        emptyings.Values.FirstOrDefault(e => e.PlayerId == playerId) is { } on ? (on.Things, on.Ore)
+        : ([], fetches.Values.FirstOrDefault(f => f.PlayerId == playerId)?.Ore ?? 0);
 
     // Whether a thing is one of the few that go along with a player (Cell.Along.cs).
     private bool CountsAlong(int playerId, Member member, int thingId) =>
@@ -114,7 +118,7 @@ public sealed partial class Cell
     {
         if (!isBooked)
         {
-            emptied.Add((emptying.PlayerId, new((byte)EmptiedWhat.SomebodyWasFirst)));
+            emptied.Add((emptying.PlayerId, new((byte)EmptiedWhat.SomebodyWasFirst), emptying.Backpack));
             return;
         }
 
@@ -125,7 +129,7 @@ public sealed partial class Cell
             changedAt[thing] = turn;
         }
 
-        emptied.Add((emptying.PlayerId, new((byte)EmptiedWhat.Took, emptying.Ore, emptying.Things.Count, left?.Ore ?? 0, left?.Things.Count ?? 0, left is null ? (byte)0 : (byte)emptying.Stays)));
+        emptied.Add((emptying.PlayerId, new((byte)EmptiedWhat.Took, emptying.Ore, emptying.Things.Count, left?.Ore ?? 0, left?.Things.Count ?? 0, left is null ? (byte)0 : (byte)emptying.Stays), emptying.Backpack));
         if (members.TryGetValue(emptying.PlayerId, out var member))
         {
             member.Carried.AddRange(emptying.Things.Except(member.Carried));
