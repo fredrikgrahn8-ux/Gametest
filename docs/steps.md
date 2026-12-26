@@ -66,9 +66,9 @@ The column *Where it stands* exists only for the stages begun (0 and A to F); st
 | P | The world grows | 10 | travel to another planet |
 | Q | Operation | 10 | run it for others |
 
-241 steps. Stages 0 to E are the path to the first expedition, 64 steps. It was played whole on 26 December 2026,
-and the owner then let combat follow. What must be there before F, and what may be built beside it, stands under
-stage E.
+241 steps. Stages 0 to E are 64 steps: the path to the first expedition, and what makes it last more than one evening.
+The expedition itself (E7) was played whole on 26 December 2026, and the owner then let combat follow. What must be
+there before F, and what may be built beside it, stands under stage E.
 
 **Looks, sound and screen, drawn ahead of their steps** (rule 4). None of it counts toward a step.
 
@@ -118,7 +118,7 @@ A character of our own on generated ground, checked by the server.
 | A8 | The world clock and a day of four hours, from the world server | dusk falls at the same moment in both windows | 4.4 | done: played 19 December 2026, #64, #65, sentences/dusk.feature |
 | A9 | The filter by distance: an entity is sent when it is near and taken away when it is not | a player beyond the range is not in my client, and appears whole when near | 16.4, 16.5 | built, not yet played: #52, #54 |
 | A10 | The states at three rates, and others shown 150 ms behind | a distant walker moves smoothly on a line with 100 ms delay and lost packets added | 16.5, 17.10 | built, not yet played: #51, #54 |
-| A11 | Steps in every direction, and a calm walk on a key of its own | I walk sideways and backward and the legs go that way; one key makes me stroll, and I am heard less than at a jog | 3.1, 17.3 characters, movements | partly: the calm walk played 26 December 2026, #143; the directions built, not yet played |
+| A11 | Steps in every direction, also with the weapon aimed, and a calm walk on a key of its own; one jogs backward but does not run | I walk sideways and backward and the legs go that way; one key makes me stroll, and I am heard less than at a jog | 3.1, 17.3 characters, movements | partly: the calm walk played 26 December 2026, #143; the directions approved on film 26 December 2026, not yet played in the game |
 
 ## B. Signature
 
@@ -193,12 +193,12 @@ E9 to E13. The measure stays the owner's: a second person understands what to do
 | E7 | **The expedition**: read, gear up, out, the work, home with the loot, turn it into value | I play all six legs in half an hour with a friend, and the way home is the tense part | 2.1 | played, sentence not on main: played 26 December 2026, #143, sentences/first-expedition.feature (the way home is not tense yet: F28) |
 | E9 | The slotted bag: one thing, one slot, and a line for the weight (after this C3's volume is gone) | I lift with a full bag, get what fits, and see the rest wait until I have made room | 7.3 | — |
 | E10 | A world that is kept between the evenings and knows who I am | I earn cells, close everything, start again another evening, and both windows have what they had | 16.9 | — |
-| E11 | You beside your bag: what you wear, your weapon and what it can do | I see my carbine and its two abilities, and put the suit on from the bag | 7.3 | — |
-| E12 | The tool hangs on the belt and comes out at the job (after this the keys of C9, D5 and D7 are gone) | I hold the work key at the silo, the right tool comes out, and it hangs again when I step away | 3.8, 7.3 | — |
+| E11 | You beside your bag: what you wear, your weapon and what it can do | I see my carbine and what it does, and put the suit on from the bag | 7.3 | — |
+| E12 | The tool hangs on the belt and comes out at the job (after this the keys of C9 and D7 are gone) | I hold the work key at the silo, the right tool comes out, and it hangs again when I step away | 3.8, 7.3 | — |
 | E6 | Logging out: thirty seconds, the button shows the time, and the clocks run | I log out in the valley and come back in the same place, unable to work for thirty seconds | 3.4 | — |
 | E13 | What I own is mine, and no rule says how much I may bring (after this E5's two are gone) | I take every tool I have, and feel it in how much ore I can carry and how far I am heard | 3.4, 7.3 | — |
-| E14 | The money goes round: ore and an order each new day, and a ship that buys every seventh | the second evening there is work and pay again, and after a week I read where the cells went | 8.3, 8.4 | — |
-| E15 | A trader with a shelf: tools bought, worn, mended and sold back | the evening's cells buy the tool I did not have, and the next evening we use both at once | 8.3, 8.7 | — |
+| E14 | The money goes round: ore and an order each new day, and a ship that buys every seventh | the second evening there is ore, an order and pay again, and on the seventh day the ship has bought what the buyer had taken in | 8.3, 8.4 | — |
+| E15 | A trader with a shelf: tools bought, worn, mended and sold back | the evening's cells buy the tool I did not have; when it is worn I have it mended, or sell it back | 8.3, 8.7 | — |
 | E8 | The economy bot: bots with a trade play a week of expeditions in an hour | the ledger's sum holds, and I read where the cells went | 16.14 | — |
 
 **Before F, and beside it.** Every row down to E6 is played before the first fight, and so is A11. The rows after it may
@@ -211,25 +211,25 @@ carries the game*, is still not proven. It is asked again at F28.
 
 ## F. Combat
 
-Rule 7. **An opponent comes first, on real ground, and both move:** no part of a fight is judged on two figures who stand
-still. *Asked first:* what machines feel (3.7 and 12.4 differ), before F15; how far weapons reach (7.3 and 16.3 differ),
-before F17.
+Rule 7. **An opponent comes before anything is judged, on real ground, and both move:** no part of a fight is judged on
+two figures who stand still. *Asked first:* when one is in a fight and what is locked then (3.7 does not say), before
+F25; what machines feel (3.7 and 12.4 differ), before F15; how far weapons reach (7.3 and 16.3 differ), before F17.
 
 | # | Step | The owner plays | Concept | Where it stands |
 |---|---|---|---|---|
 | F1 | Marking is locking: the lock grows from 0 to 100 % by the target's signature and the distance | the lock on a runner fills in seconds, and on a creeper it crawls | 3.7 | partly: first form played 18 December 2026, #34, sentences/sensor-lock.feature; to be faster, by the owner's word, and to follow all that is heard and seen |
-| F23 | **An opponent for one who plays alone:** it moves, takes cover and shoots back, by the same rules, on the valley's own ground | alone in one window I fight someone who does not stand still | 3.7, 16.14 | — |
+| F23 | **An opponent for one who plays alone:** it moves and shoots back, by the same rules, on the valley's own ground; from F6 on it takes cover too | alone in one window I fight someone who does not stand still | 3.7, 16.14 | — |
 | F3 | A shot is a chosen press, never a held key, and an event the target's server decides; the hit picture follows the lock | a shot on a half lock does half the harm | 3.7, 16.3 | partly: first form played 18 December 2026, #36, sentences/aimed-shot.feature; every shot a chosen press is left |
 | F24 | Fighting on the move: quick shots and quick answers at a walk and a jog, heavy ones standing for about a second and seen by the other | I fire while I go round them, and see them stop before the heavy one in time to do something about it | 3.7 | — |
 | F4 | The suit takes the damage first; then damaged, then downed | I see the suit spent before the body is touched | 3.7, 7.6 | partly: first form played 18 December 2026, #36, sentences/aimed-shot.feature; a suit that lasts a whole fight is left |
 | F5 | Whoever is hit loses lock; switching target costs and starts from zero | the one who shot first keeps the upper hand for a while | 3.7 | partly: first form played 18 December 2026, #36, sentences/aimed-shot.feature; switching target is left |
 | F6 | Cover without a keypress, from the direction it faces, with the arc shown | behind the wall I last; flanked, I do not, and the arc told me so | 3.7 | — |
 | F7 | Open ground under a full lock costs, no more for the one who moves than for the one who stands; a shot at one who has not locked back does more | I run from cover to cover under fire and get there; the one who stays in the open does not last | 3.7 | — |
-| F9 | Heat: every ability heats the suit, a quick one least, and heat worsens the hit picture | if I press everything I have it stops paying; if I plan I hardly notice it, and no weapon ever refuses | 3.7 | — |
+| F9 | Heat: every ability but those that cool heats the suit, a quick one least, and heat worsens the hit picture | if I press everything I have it stops paying; if I plan I hardly notice it, and no weapon ever refuses | 3.7 | — |
 | F16 | The suit's two modules: *Smoke* and *Cooling Pulse* | smoke breaks every lock through it, theirs and mine | 3.7, 7.3 | — |
 | F25 | In a fight: clothes and what lies in the bag stay where they are until it is over | I am hit and cannot change my suit, and one press closes the bag and shoots | 3.7 | — |
 | F26 | The sidearm: a pistol always near, with two small abilities of its own | someone comes close, two keys light up, and I use them even while I run | 3.7, 7.3 | — |
-| F27 | **Two ready-made sets of ten abilities:** weapon two, sidearm two, suit two, chips four. One press does one thing, and one sees at once what | I win with one set and then with the other, in two different ways, and want one more fight | 3.7, 7.1 | — |
+| F27 | **Two ready-made sets of ten abilities:** weapon two, sidearm two, suit two, chips four. One press does one thing, and one sees at once what; built one set at a time | I win with one set and then with the other, in two different ways, and want one more fight | 3.7, 7.1 | — |
 | F2 | The signature sets the lock's ceiling | a cool, still target at long range never passes half | 3.7 | partly: first form played 18 December 2026, #34, sentences/sensor-lock.feature; night, fog and distance are left |
 | F8 | Shooting shows: every shot raises the shooter's signature | after my salvo I am locked faster than before it | 3.7 | built, not yet played: #36 |
 | F10 | The helmet's warning: the plain one at about half, saying only that someone locks | the ambusher has a head start, and the ambushed is not dead before knowing | 3.7 | done: played 18 December 2026, #35, sentences/helmet-warning.feature |
@@ -237,13 +237,13 @@ before F17.
 | F11 | The emergency repair of fifteen seconds, and limping home at 70 % | I stop a bleed with the field kit and walk home, slow and useless in a fight | 7.6 | — |
 | F30 | A second pair of hands for one who is alone: a drone or a hired hand, slower than a friend and for a price | alone in one window I open the silo, lift, get home and am paid | 2.4, 3.8 | — |
 | F28 | **The expedition again, with something to fear** and something of one's own to lose | alone, with my second pair of hands, I carry the ore home past what hunts me, and the way home is the tense part | 2.1, 15 | — |
-| F12 | Downed for three minutes; the distress signal | a friend reaches me in time, or does not | 7.6 | partly: the signal played 26 December 2026, #143; a friend who raises me comes with G3 |
-| F13 | Death: the clinic, the backpack left at the place, ten minutes of neural shock, thirty of immunity | I wake in town, and my backpack is where I fell | 7.6, 3.4 | partly: waking and the backpack that stays played 26 December 2026, #143; the clinic, the shock (it waits by the owner's word) and the immunity are left |
+| F12 | Downed for three minutes; the distress signal | a friend reaches me in time, or does not | 7.6 | partly: the signal played 26 December 2026, #143, sentences/distress-signal.feature; a friend who raises me comes with G3 |
+| F13 | Death: the clinic, the backpack left at the place, ten minutes of neural shock, thirty of immunity | I wake in town, and my backpack is where I fell | 7.6, 3.4 | partly: waking and the backpack that stays played 26 December 2026, #143, sentences/distress-signal.feature; the clinic, the shock (it waits by the owner's word) and the immunity are left |
 | F14 | The loss rule in a fight: what is carried can be taken; logging out under threat takes five minutes | I am robbed of my ore and keep my suit; the button said "5 min" | 3.4 | partly: a fallen one's backpack is open to anyone, built, not yet played: #143; the five minutes wait for E6 |
 | F17 | Each weapon owns its range: the pistol and the precision rifle beside the carbine | each of the three wins at its own distance and loses at the others' | 7.3 | — |
 | F20 | Four kinds of damage against four kinds of protection; three weight classes | no suit is best against all four, and the heavy one is heard in the ground | 7.3 | — |
 | F19 | The blade, in the sidearm's place: cramped and quiet, *Silent Takedown*, and the tenth of cutting damage that passes the plate | I take a drone that never noticed me | 3.7, 7.3 | — |
-| F29 | A group: who is in it is seen, and ore and an order's pay are shared as it has agreed | we fill an order together and both are paid | 2.5, 9.1 | — |
+| F29 | A group: who is in it is seen, and ore and an order's pay are shared as it has agreed | two of us fill an order together and both are paid (it takes two) | 2.5, 6.2, 9.1 | — |
 | F18 | Fighting across the border: a target on the neighbour's side, and a party with an anchor | a fight on the server border looks like any other | 16.3 | partly: a shot across the border lands once, by a test only; a whole fight and a party are left |
 | F21 | The clump held back: a group's signature, a shared lock that worsens, an area weapon that hurts everyone | five of us spread out, because standing together was worse | 3.7 | — |
 | F22 | **The fight measured**: bots fight two against three for a night | a fight on foot lasts 30 to 90 seconds; no set wins everywhere (assumptions 15 and 16) | 15 | — |
@@ -459,8 +459,8 @@ Placed late on purpose: the first evening can only be built from what exists.
 | # | Step | The owner plays | Concept |
 |---|---|---|---|
 | O1 | Creation: looks and name, and nothing that can be regretted | I make a face and am in the world | 2.5 |
-| O2 | The apprentice contract: a plain set of one's own for a role, from a faction's actual stock | I never see seventeen slots the first evening | 7.5 |
-| O3 | A master and three expeditions: corridor, charter land, free land in a party | each teaches a few things, and the third needs a friend | 7.5 |
+| O2 | The apprentice contract: a plain set of one's own for a role, from a faction's actual stock; a new contract gives only the new role's plain tool and chips, and the old ones are handed in | I never see seventeen slots the first evening | 7.5 |
+| O3 | A master and three expeditions: corridor, charter land, free land in a party, which a drone or a hired hand fills for one who is alone | each teaches a few things, and I play the third with a hired hand or with a friend | 7.5 |
 | O4 | The plain set is swapped part by part for what is bought, made or earned | I buy one better part and wear it, and keep the rest of the set | 7.5 |
 | O5 | A crew place from the first day; the crew notice with a binding share | I join a stranger's crawler with one click and am paid on delivery | 7.5, 6.2 |
 | O6 | **A stranger's first evening**, watched and not helped | someone who has not read this understands what to do (assumption 10) | 15 |
@@ -505,7 +505,7 @@ is needed to play stages A to N.
 **Decided here, for the owner to confirm or change:**
 
 - Field work was built before combat, so that the first expedition (E) needed no enemy. It showed that the way home
-  does: hence F28.
+  needs one: hence F28.
 - Looks are drawn ahead as drafts and approved kind by kind (A2, G9, H13, J1, N4, N8).
 - The inventory and a world that is kept come before combat, the trader and the day's round beside it.
 - PC comes first. The gamepad must be possible, and is tried when the owner says so.
@@ -522,7 +522,8 @@ after them has one.
 | Before | What |
 |---|---|
 | D | The table of the tools' abilities (3.8): played as a first draft, not yet written into the concept |
-| F | What machines feel (F15); how far weapons reach (F17) |
+| F | When one is in a fight, and what is locked then (F25); what machines feel (F15); how far weapons reach (F17) |
+| G | What each chip does in a fight (7.1), when F27 has been played |
 | H | The first crawler's guideline values |
 | J | Assumption 14 tried again |
 | K | Assumptions 4 and 7 tried again |
