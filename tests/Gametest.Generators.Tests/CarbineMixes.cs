@@ -32,9 +32,18 @@ internal static class CarbineMixes
         ? [.. Enumerable.Range(30, 41).Select(height => new CarbineRecipe(360, 210, 260, 65, 240, 175, 180, height, seed: 1)), .. Inner]
         : [.. Inner, .. Enumerable.Range(0, 16).Select(bits => Ends[bits | (int.PopCount(bits & 11) & 1) << 4])];
 
-    /// <summary>The library's parts for a slot, the retired too, and last the one that only the tests know of.</summary>
+    /// <summary>The library's parts for a slot, the retired too, and last those that only the tests know of.</summary>
     public static CarbinePart[] In(CarbineSlot slot) =>
-        [.. CarbineLibrary.All.Where(p => p.Slot == slot), CarbinePlainParts.All.Single(p => p.Slot == slot)];
+        [.. CarbineLibrary.All.Concat(CarbinePlainParts.All).Concat(CarbinePlainFeeds.Feeds).Concat(CarbinePlainFeeds.Grips).Distinct().Where(p => p.Slot == slot)];
+
+    /// <summary>The standard with a part; and a grip that is one piece with the stock on a stock that it can run on into.</summary>
+    public static CarbineParts With(CarbinePart part) => (part.Shares.Contains(CarbineSlot.Stock) && part.Slot == CarbineSlot.Grip ? CarbineParts.Stored("stock-wooden") : CarbineLibrary.Standard).With(part);
+
+    /// <summary>
+    /// Each part of a slot in the standard, where it can be there; where it cannot, with what it goes with best: the lowest sight and a stock that a grip can run on into.
+    /// </summary>
+    public static IEnumerable<CarbineParts> Each(CarbineFit fit) =>
+        Enum.GetValues<CarbineSlot>().SelectMany(In).SelectMany(part => new[] { CarbineLibrary.Standard, CarbineParts.Stored("stock-wooden") }.Select(with => with.With(part)).Where(p => fit.WhyNot(p) is null).Take(1));
 
     /// <summary>
     /// Choices of parts in which every two parts of different slots come together at least once: about as many as the square
@@ -60,6 +69,13 @@ internal static class CarbineMixes
             return CarbineParts.Of(lists.Select((list, k) => list[(k == 0 ? b : (a + (k - 1) * b) % p) % list.Length]));
         });
     }
+
+    /// <summary>
+    /// The same for a frame in one size, of those that can be: from a choice that cannot be, every two of its parts that can be by themselves are put into the standard.
+    /// </summary>
+    public static IEnumerable<CarbineParts> EveryPairThatFits(CarbineFit fit) => EveryPair().SelectMany(parts => fit.WhyNot(parts) is null
+        ? [parts]
+        : parts.All.SelectMany((one, i) => parts.All.Skip(i + 1).Select(other => CarbineLibrary.Standard.With(one).With(other))).Where(two => fit.WhyNot(two) is null)).DistinctBy(p => string.Join(' ', p.Keys));
 
     /// <summary>
     /// So many choices of parts, taken by a seed. Each slot goes through its parts in turn, from a new order each time round,

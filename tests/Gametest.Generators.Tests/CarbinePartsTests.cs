@@ -18,24 +18,23 @@ public class CarbinePartsTests
 
     /// <summary>
     /// The hardest test, and it is not eased when there are more parts: each is put into the standard carbine and asked for every
-    /// recipe, all the ends, the listed and those from inside.
+    /// recipe, all the ends, the listed and those from inside, in which it can be there; a feed or a grip that shares another slot's room cannot in all.
     /// </summary>
     [Fact]
     public void EveryPartKeepsTheRulesInTheStandardForEveryRecipe() =>
         AssertNoFaults(CarbineMixes.Every.AsParallel().SelectMany(recipe =>
         {
             var rules = new CarbineRules(recipe);
-            return Enum.GetValues<CarbineSlot>().SelectMany(CarbineMixes.In).Select(part => rules.Report(CarbineLibrary.Standard.With(part))).ToArray();
+            return CarbineMixes.Each(new CarbineFit(CarbineTarget.Frame, WeaponSize.Of(recipe))).Select(rules.Report).ToArray();
         }));
 
     [Fact]
     public void EveryTwoPartsKeepTheRulesTogether()
     {
-        var mixes = CarbineMixes.EveryPair().ToArray();
         AssertNoFaults(Few.AsParallel().SelectMany(i =>
         {
             var rules = new CarbineRules(CarbineMixes.Listed[i]);
-            return mixes.Select(rules.Report).ToArray();
+            return CarbineMixes.EveryPairThatFits(new CarbineFit(CarbineTarget.Frame, WeaponSize.Of(CarbineMixes.Listed[i]))).Select(rules.Report).ToArray();
         }));
     }
 
@@ -44,7 +43,8 @@ public class CarbinePartsTests
     {
         // Every part comes to as many recipes as any other in its slot.
         var mixes = CarbineMixes.Sample(CarbineMixes.Every.Length, 20261222);
-        AssertNoFaults(CarbineMixes.Every.Zip(mixes).AsParallel().Select(pair => new CarbineRules(pair.First).Report(pair.Second)));
+        AssertNoFaults(CarbineMixes.Every.Zip(mixes).AsParallel().Where(pair => new CarbineFit(CarbineTarget.Frame, WeaponSize.Of(pair.First)).WhyNot(pair.Second) is null)
+            .Select(pair => new CarbineRules(pair.First).Report(pair.Second)));
     }
 
     [Fact]
@@ -83,6 +83,22 @@ public class CarbinePartsTests
         "handguard-free",
         "sight-telescope",
         "muzzle-chambers",
+        "feed-box",
+        "grip-plain",
+        "feed-short",
+        "feed-side",
+        "feed-drum",
+        "feed-rack",
+        "feed-pair",
+        "feed-tray",
+        "feed-screw",
+        "feed-strips",
+        "feed-rear",
+        "feed-cell",
+        "grip-upright",
+        "grip-cord",
+        "grip-guarded",
+        "grip-thumb",
     ];
 
     [Fact]
@@ -110,7 +126,7 @@ public class CarbinePartsTests
         }
 
         // By key: a carbine that was stored without one of them must not change when the library is put in another order.
-        Assert.Equal(["stock-hook", "handguard-open", "sight-tube", "muzzle-rings"], CarbineParts.Stored().Keys);
+        Assert.Equal(["stock-hook", "handguard-open", "sight-tube", "muzzle-rings", "feed-box", "grip-plain"], CarbineParts.Stored().Keys);
         Assert.Equal(Enum.GetValues<CarbineSlot>().Select(CarbineLibrary.Default), CarbineParts.Stored().All);
         Assert.Throws<ArgumentOutOfRangeException>(() => CarbineLibrary.Default((CarbineSlot)99));
         Assert.Equal(CarbineLibrary.Default(CarbineSlot.Stock), CarbineParts.Stored(CarbineLibrary.In(CarbineSlot.Muzzle)[^1].Key)[CarbineSlot.Stock]);
@@ -180,11 +196,17 @@ public class CarbinePartsTests
             where fault.Length > 0
             select $"{asked.Example.Name}: {fault}: {asked.Size}");
 
-    /// <summary>Else a part changes all at once where a number passes some limit, and is another part there.</summary>
+    /// <summary>
+    /// Else a part changes all at once where a number passes some limit, and is another part there. Cartridges that are seen are counted: a longer magazine has more of them, and each is as the others.
+    /// </summary>
     [Fact]
-    public void APartIsMadeOfAsManyTrianglesWhateverTheRecipe() =>
-        Assert.All(CarbineLibrary.All, part => Assert.Single(CarbineMixes.ShapesOf(part.Slot)
-            .Select(recipe => string.Join(", ", part.Build(new CarbineLayout(recipe)).Select(b => $"{b.Name} {b.Mesh.Indices.Length / 3}"))).Distinct()));
+    public void APartIsMadeOfAsManyTrianglesWhateverTheRecipe()
+    {
+        string[] counted = ["rack cartridges", "rack bullets", "tray cartridges", "tray bullets"];
+        static int Triangles(Mesh mesh) => mesh.Indices.Length / 3;
+        Assert.All(CarbineLibrary.All, part => Assert.Single(CarbineMixes.ShapesOf(part.Slot).Select(recipe => string.Join(", ", part.Build(new CarbineLayout(recipe))
+            .Select(b => $"{b.Name} {(counted.Contains(b.Name) ? string.Join('/', MeshGeometry.Pieces(b.Mesh).Select(Triangles).Distinct()) : Triangles(b.Mesh))}"))).Distinct()));
+    }
 
     [Theory]
     [MemberData(nameof(Slots))]
@@ -200,7 +222,8 @@ public class CarbinePartsTests
             Assert.Same(part, mix[slot]);
             var bodies = CarbineTarget.Build(recipe, mix).ToDictionary(p => p.Name);
             Assert.All(part.Build(layout), p => Assert.True(bodies.ContainsKey(p.Name)));
-            Assert.All(example.Parts[slot].Build(layout), p => Assert.False(bodies.ContainsKey(p.Name)));
+            // What the hand closes on is called the grip in every one.
+            Assert.All(example.Parts[slot].Build(layout).Where(p => p.Name != "grip"), p => Assert.False(bodies.ContainsKey(p.Name)));
 
             // The other slots' parts are what they were, bit for bit, and so is their wear.
             foreach (var other in example.Parts.All.Where(p => p.Slot != slot))
@@ -290,16 +313,25 @@ public class CarbinePartsTests
         foreach (var (frame, size) in CarbineLibrary.AllFrames.SelectMany(frame => WeaponSizes.All(frame).Select(size => (frame, size))))
         {
             var layout = frame.Layout(size);
-            var rooms = Enum.GetValues<CarbineSlot>().Select(slot => CarbineJoint.Of(slot, layout).Room).ToArray();
-            for (var a = 0; a < rooms.Length; a++)
+            foreach (var way in Enum.GetValues<FeedWay>())
             {
-                for (var b = a + 1; b < rooms.Length; b++)
+                var rooms = Enum.GetValues<CarbineSlot>().ToDictionary(slot => slot, slot => CarbineJoint.Of(slot, layout, way).Rooms);
+                foreach (var (a, b) in from a in rooms.Keys from b in rooms.Keys where a < b select (a, b))
                 {
-                    var (one, other) = (rooms[a], rooms[b]);
-                    var apart = Math.Max(one.Back, other.Back) > Math.Min(one.Front, other.Front)
-                        || Math.Max(one.Low, other.Low) > Math.Min(one.High, other.High)
-                        || Math.Max(one.Left, other.Left) > Math.Min(one.Right, other.Right);
-                    Assert.True(apart, $"slots {a} and {b} share room: {size}");
+                    // Only a feed goes into another slot's room, and only where its way says so.
+                    if ((a == CarbineSlot.Feed && CarbineJoint.SharedBy(way).Contains(b)) || (b == CarbineSlot.Feed && CarbineJoint.SharedBy(way).Contains(a)))
+                    {
+                        continue;
+                    }
+
+                    Assert.All(from one in rooms[a] from other in rooms[b] select (one, other), pair =>
+                    {
+                        var (one, other) = pair;
+                        var apart = Math.Max(one.Back, other.Back) > Math.Min(one.Front, other.Front)
+                            || Math.Max(one.Low, other.Low) > Math.Min(one.High, other.High)
+                            || Math.Max(one.Left, other.Left) > Math.Min(one.Right, other.Right);
+                        Assert.True(apart, $"{a} and {b}, {way}, share room: {size}");
+                    });
                 }
             }
         }
@@ -422,6 +454,10 @@ public class CarbinePartsTests
             Assert.Contains(e.Finish, CarbineLibrary.AllFinishes);
         });
         Assert.Same(CarbineLibrary.Standard, CarbineLibrary.Examples.Single(e => e.Name == "standard").Parts);
+        // The first is as it was, and no two others have the same feed, or are the same stock over the same grip.
+        Assert.Equal(["feed-box", "grip-plain"], CarbineLibrary.Standard.Keys.Skip(4));
+        Assert.Distinct(CarbineLibrary.Examples.Select(e => e.Parts[CarbineSlot.Feed].Key));
+        Assert.Distinct(CarbineLibrary.Examples.Select(e => (e.Parts[CarbineSlot.Stock].Key, e.Parts[CarbineSlot.Grip].Key)));
     }
 
     [Fact]
@@ -455,7 +491,7 @@ public class CarbinePartsTests
         var layout = new CarbineLayout(CarbineMixes.Listed[0]);
         Assert.Throws<ArgumentOutOfRangeException>(() => CarbineJoint.Of((CarbineSlot)99, layout));
         Assert.Throws<ArgumentNullException>(() => CarbineJoint.Of(CarbineSlot.Sight, null!));
-        Assert.Throws<ArgumentNullException>(() => CarbineJoint.KeptFree(null!));
+        Assert.Throws<ArgumentNullException>(() => CarbineJoint.KeptFree(null!, CarbineLibrary.Standard));
         Assert.Throws<ArgumentNullException>(() => CarbineTarget.Common(null!, CarbineLibrary.Standard));
         Assert.Throws<ArgumentNullException>(() => CarbineTarget.Common(layout, null!));
     }

@@ -135,6 +135,9 @@ internal sealed class CarbineHold
     /// <summary>The frozen points that the palms hold.</summary>
     public (Num.Vector3 Right, Num.Vector3 Left) Points => (carbine.Grip, carbine.Support);
 
+    /// <summary>Where the library has the arms in this hold, pose by pose.</summary>
+    public IReadOnlyList<Gametest.Generators.ArmPose> Arms => carbine.Handling.Arms;
+
     public WeaponStance this[HoldPose pose] => stances[(int)pose];
 
     /// <summary>Bends the skeleton's fingers, the right forefinger so much on the trigger, from 0 to 1.</summary>
@@ -179,7 +182,7 @@ internal sealed class CarbineHold
     /// </summary>
     private RightHand LayRight()
     {
-        const float turned = 0.1f;
+        var turned = -carbine.Handling.WristOut;
         var raised = carbine.Handling.FingersUp;
         var down = carbine.GripDown;
         var forward = Num.Vector3.Normalize(Num.Vector3.Cross(Num.Vector3.UnitZ, down));
@@ -295,7 +298,7 @@ internal sealed class CarbineHold
             {
                 unwanted.ThrowIfCancellationRequested();
                 var turn = new Quaternion(Vector3.Forward, lean + (0.04f * i));
-                return (turn, bends: right.CloseOne(HandShape.Forefinger, wrist, trigger, turn, [0.05f, 0.25f, 0.85f], [0.3f, 0.65f, 1.5f]));
+                return (turn, bends: right.CloseOne(HandShape.Forefinger, wrist, trigger, turn, [carbine.Handling.TriggerIn, 0.25f, 0.85f], [0.3f, 0.65f, 1.5f]));
             })
             .MaxBy(t => right.FromForm(HandShape.Forefinger, wrist, others, carbine.IsWithin, t.turn, t.bends).Min());
     }
