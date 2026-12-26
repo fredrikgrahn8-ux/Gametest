@@ -315,8 +315,11 @@ meets an unprotected target.
   arc around the character shows which directions the cover applies to, and on a marked target you can see
   whether it is covered from your direction.
 - **One fights on the move.** Moving and firing go together, and crossing the open is no worse than standing in
-  it. Only the heavy shots are made standing, and they are seen coming. Cover protects well but can always be
-  gone round, and whoever wants to get close uses cover, smoke or a flank.
+  it. Only the heavy shots are made standing, and they are seen coming. Whoever wants to get close uses cover,
+  smoke or a flank.
+- **Cover holds, and protects by what it is.** It is not shot to pieces. A thin thing takes some of a shot and a
+  solid one most of it, and that is seen at a glance. Whoever sits still behind it is not safe for that: there
+  are abilities that drive people out.
 - **Each weapon owns its range.** Short weapons do no damage outside their range, and long weapons win by a
   margin at long range.
 - **Melee is cramped and quiet.** It belongs where combat starts at zero distance (tunnels, ruins, aboard
@@ -919,7 +922,8 @@ All new characters start in the Fjord World's megacity, in the town zone of the 
   party. The third needs no other player: a drone or a hired hand fills the party for one who is alone, and a
   friend works as well. Each expedition teaches a few concepts. The apprenticeship ends with the third.
 - **The first set is your own.** It is plain, and comes from the faction's actual depot stock. There is no debt
-  to work off.
+  to work off. Whoever has lost the tool and has none fetches a new plain one free in town, and it cannot be
+  sold.
 - **Your own choices come bit by bit.** Better parts are bought, made or earned, one at a time, when the player
   can afford them and knows what they want.
 - **Crew place.** Anyone who would rather can crew a place in a veteran's large vehicle from the first day.

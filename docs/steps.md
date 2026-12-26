@@ -223,7 +223,7 @@ F25; what machines feel (3.7 and 12.4 differ), before F15; how far weapons reach
 | F24 | Fighting on the move: quick shots and quick answers at a walk and a jog, heavy ones standing for about a second and seen by the other | I fire while I go round them, and see them stop before the heavy one in time to do something about it | 3.7 | — |
 | F4 | The suit takes the damage first; then damaged, then downed | I see the suit spent before the body is touched | 3.7, 7.6 | partly: first form played 18 December 2026, #36, sentences/aimed-shot.feature; a suit that lasts a whole fight is left |
 | F5 | Whoever is hit loses lock; switching target costs and starts from zero | the one who shot first keeps the upper hand for a while | 3.7 | partly: first form played 18 December 2026, #36, sentences/aimed-shot.feature; switching target is left |
-| F6 | Cover without a keypress, from the direction it faces, with the arc shown | behind the wall I last; flanked, I do not, and the arc told me so | 3.7 | — |
+| F6 | Cover without a keypress, from the direction it faces and by what it is, with the arc shown | behind the wall I last, longer than behind a crate; flanked, I do not, and the arc told me so | 3.7 | — |
 | F7 | Open ground under a full lock costs, no more for the one who moves than for the one who stands; a shot at one who has not locked back does more | I run from cover to cover under fire and get there; the one who stays in the open does not last | 3.7 | — |
 | F9 | Heat: every ability but those that cool heats the suit, a quick one least, and heat worsens the hit picture | if I press everything I have it stops paying; if I plan I hardly notice it, and no weapon ever refuses | 3.7 | — |
 | F16 | The suit's two modules: *Smoke* and *Cooling Pulse* | smoke breaks every lock through it, theirs and mine | 3.7, 7.3 | — |
@@ -238,7 +238,7 @@ F25; what machines feel (3.7 and 12.4 differ), before F15; how far weapons reach
 | F30 | A second pair of hands for one who is alone: a drone or a hired hand, slower than a friend and for a price | alone in one window I open the silo, lift, get home and am paid | 2.4, 3.8 | — |
 | F28 | **The expedition again, with something to fear** and something of one's own to lose | alone, with my second pair of hands, I carry the ore home past what hunts me, and the way home is the tense part | 2.1, 15 | — |
 | F12 | Downed for three minutes; the distress signal | a friend reaches me in time, or does not | 7.6 | partly: the signal played 26 December 2026, #143, sentences/distress-signal.feature; a friend who raises me comes with G3 |
-| F13 | Death: the clinic, the backpack left at the place, ten minutes of neural shock, thirty of immunity | I wake in town, and my backpack is where I fell | 7.6, 3.4 | partly: waking and the backpack that stays played 26 December 2026, #143, sentences/distress-signal.feature; the clinic, the shock (it waits by the owner's word) and the immunity are left |
+| F13 | Death: the clinic, the backpack left at the place, ten minutes of neural shock, thirty of immunity; a new plain tool free in town for one who has none | I wake in town, my backpack is where I fell, and I can fetch a plain tool to work with | 7.6, 7.5, 3.4 | partly: waking and the backpack that stays played 26 December 2026, #143, sentences/distress-signal.feature; the clinic, the shock (it waits by the owner's word), the immunity and the plain tool are left |
 | F14 | The loss rule in a fight: what is carried can be taken; logging out under threat takes five minutes | I am robbed of my ore and keep my suit; the button said "5 min" | 3.4 | partly: a fallen one's backpack is open to anyone, built, not yet played: #143; the five minutes wait for E6 |
 | F17 | Each weapon owns its range: the pistol and the precision rifle beside the carbine | each of the three wins at its own distance and loses at the others' | 7.3 | — |
 | F20 | Four kinds of damage against four kinds of protection; three weight classes | no suit is best against all four, and the heavy one is heard in the ground | 7.3 | — |
@@ -523,7 +523,7 @@ after them has one.
 |---|---|
 | D | The table of the tools' abilities (3.8): played as a first draft, not yet written into the concept |
 | F | When one is in a fight, and what is locked then (F25); what machines feel (F15); how far weapons reach (F17) |
-| G | What each chip does in a fight (7.1), when F27 has been played |
+| G | What each chip does in a fight (7.1), when F27 has been played; then also whether *Demolitions* and the power tool still remove a cover, since cover holds (3.7) |
 | H | The first crawler's guideline values |
 | J | Assumption 14 tried again |
 | K | Assumptions 4 and 7 tried again |
