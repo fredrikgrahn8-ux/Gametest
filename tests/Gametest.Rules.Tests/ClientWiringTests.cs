@@ -46,6 +46,16 @@ public partial class ClientWiringTests
         Assert.DoesNotContain("body.ShownSpeed =", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
     }
 
+    // The own body goes the way it really moves, and another's the way its places do, both told from where they face; the figure that has turned to its aim takes that turn out.
+    [Fact]
+    public void TheLegsAreToldWhichWayOneGoes()
+    {
+        Assert.Contains("own.ShownWay = ownShownBearing - headingDegrees;", Match, StringComparison.Ordinal);
+        Assert.Contains("node.ShownWay = gait.Bearing + Mathf.RadToDeg(node.Rotation.Y);", Match, StringComparison.Ordinal);
+        Assert.Contains("Way = player.ShownWay,", ClientProject.RepoFile("client", "LandPeople.cs"), StringComparison.Ordinal);
+        Assert.Contains("(now, around) = (does with { Way = does.Way + Mathf.RadToDeg(turned) }, surroundings);", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
+    }
+
     // A backpack lay there as a plain yellow box for a second, for its form was first asked for when somebody had fallen.
     [Fact]
     public void TheBackpacksFormIsAskedForAtTheStartAndAnAwaitedThingIsShownAsTheRulesSay()
