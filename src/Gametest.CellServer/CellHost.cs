@@ -1648,10 +1648,10 @@ public sealed partial class CellHost
 
                 return true;
             case EmptyBackpack { Backpack: Silo.ThingId }:
-                Empty(playerId, cell.TryFetchOre(playerId, by, turn), toPlayers, turn);
+                Empty(playerId, cell.TryFetchOre(playerId, by, turn), toPlayers);
                 return true;
             case EmptyBackpack empty:
-                Empty(playerId, cell.TryEmpty(playerId, empty.Backpack, by, turn), toPlayers, turn);
+                Empty(playerId, cell.TryEmpty(playerId, empty.Backpack, by, turn), toPlayers);
                 return true;
             default:
                 return false;

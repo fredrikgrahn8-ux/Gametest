@@ -131,6 +131,7 @@ how | The ore tank can be freed while the lock is opened: one person each.
 how | The picture was slow. Press [F#] to have it as it was.
 still " jam" | The shell can jam your cut, and this tool frees it. Quiet work needs no tool: mouse wheel.
 still "the silo is emptied" | The silo # m to the north-east has been emptied.
+still "m to the north-east", gone "how much is left is said at the silo" | The silo # m to the north-east is open, with # ore left in it. Carry it here.
 how | Then press [#] again.
 still "to them" | They took the order, so they are paid. The counter pays you.
 still "or start again" | This is long. It can take ten minutes: wait, or start again.

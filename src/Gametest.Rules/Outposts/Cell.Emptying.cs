@@ -59,6 +59,17 @@ public sealed partial class Cell
     }
 
     /// <summary>
+    /// Forgets an emptying or a fetch (<see cref="TryFetchOre"/>) that never went to the ledger, as if it had not been asked for:
+    /// no answer to it will come.
+    /// </summary>
+    /// <param name="key">The booking's key.</param>
+    public void TakeBack(string key)
+    {
+        emptyings.Remove(key);
+        fetches.Remove(key);
+    }
+
+    /// <summary>
     /// What came of the emptyings, and of the fetches from the silo (<see cref="TryFetchOre"/>), that the ledger has answered
     /// since the last call, each to who pressed.
     /// </summary>

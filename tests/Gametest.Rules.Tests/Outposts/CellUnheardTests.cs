@@ -9,7 +9,7 @@ using Gametest.Rules.Protocol;
 namespace Gametest.Rules.Tests.Outposts;
 
 // Who opens the game with a full backpack has nothing as far as the cell knows, until the ledger has said what it holds. In that
-// time nothing goes into the backpack, by none of the three ways; and nobody waits for longer.
+// time nothing goes into the backpack, by none of the five ways; and nobody waits for longer.
 public class CellUnheardTests
 {
     private const int MostOre = 750;
@@ -77,6 +77,38 @@ public class CellUnheardTests
         Assert.Equal(ThingRefusal.NotFree, world.PickUp(2, Locker.StockOf(1)[1].Id));
         world.Run((int)Cell.ThingsAskEveryTurns + 1);
         Assert.Equal(ThingRefusal.TooHeavy, world.PickUp(2, Locker.StockOf(1)[1].Id));
+        HoldsWhatItCan(world, 2);
+    }
+
+    // Into the locker is no matter of room, and the backpack is not known to hold anything to put there.
+    [Fact]
+    public void ItTakesNothingOutOfItsLocker()
+    {
+        var (world, locker) = (new DistressWorld(), Gametest.Logic.Outposts.Outpost.Of(OutpostPlace.Locker));
+        world.Join(1, new State(locker.XCm, locker.ZCm, 0), MostOre);
+        world.Run((int)Cell.ThingsAskEveryTurns + 1);
+        Again(world, 1);
+
+        var torch = Locker.StockOf(1)[1].Id;
+        Assert.Equal(ThingRefusal.NotFree, world.Cell(1).TryMoveLocker(1, torch, true, world.Turn).Refusal);
+        world.Run((int)Cell.ThingsAskEveryTurns + 1);
+        Assert.Equal(ThingRefusal.TooHeavy, world.Cell(1).TryMoveLocker(1, torch, true, world.Turn).Refusal);
+        HoldsWhatItCan(world, 1);
+    }
+
+    [Fact]
+    public void NobodyGivesItAnything()
+    {
+        var world = new DistressWorld();
+        world.Join(1, DistressWorld.AtSilo, 0, [2]);
+        world.Join(2, DistressWorld.AtSilo with { ZCm = DistressWorld.AtSilo.ZCm + 150 }, MostOre);
+        world.Run((int)Cell.ThingsAskEveryTurns + 1);
+        Again(world, 2);
+
+        var torch = Locker.StockOf(1)[1].Id;
+        Assert.Equal(ThingRefusal.NotFree, world.Cell(1).TryGive(1, torch, 2, world.Turn).Refusal);
+        world.Run((int)Cell.ThingsAskEveryTurns + 1);
+        Assert.Equal(ThingRefusal.TooHeavy, world.Cell(1).TryGive(1, torch, 2, world.Turn).Refusal);
         HoldsWhatItCan(world, 2);
     }
 

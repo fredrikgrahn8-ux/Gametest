@@ -20,6 +20,8 @@ public static partial class GuiNow
     // What the lift left, and whether there is room for it. A server that does not say what one holds gives none away.
     private static bool HasRest(SiloHere silo) => IsLifted(silo) && silo is { Ore: > 0, Holds: not null };
 
+    private static string? RestInside(SiloHere silo) => HasRest(silo) ? GuiWords.OreInside(silo.Ore) : null;
+
     private static int RestThatFits(GuiState state) => state.Silo is { Pause: not JobPause.OutOfReach } silo && HasRest(silo)
         ? Math.Min(silo.Ore, Backpack.RoomForOre([.. Loose(state).Select(Packed.Of)], state.Ore))
         : 0;
@@ -45,7 +47,7 @@ public static partial class GuiNow
     {
         if (silo.Job == JobKind.Repair)
         {
-            return Card(string.Empty, GuiWords.LockMended, silo.Lock is { } mended ? [GuiWords.LockNow(mended)] : [], GuiWords.LockMendedWhy);
+            return Card(string.Empty, GuiWords.LockMended, silo.Lock is { } mended ? [GuiWords.LockNow(mended)] : [], GuiWords.LockMendedWhy) with { AltFact = RestInside(silo) };
         }
 
         if (HasRest(silo))
@@ -70,7 +72,7 @@ public static partial class GuiNow
     private static Draft OfWayHome(GuiState state, SiloHere silo, Goal goal)
     {
         var card = Card(string.Empty, GuiWords.GoalTitle(goal.What), [GuiWords.WhereAndHowFar(goal.Side, goal.Metres)], GuiWords.WayHomeWhy(goal.What));
-        var inside = HasRest(silo) ? GuiWords.OreInside(silo.Ore) : null;
+        var inside = RestInside(silo);
         return silo.Finished || !MayWork(silo) || IsComrades(silo)
             ? card with { AltFact = inside }
             : new(

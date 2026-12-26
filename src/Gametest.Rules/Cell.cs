@@ -1808,8 +1808,8 @@ public sealed partial class Cell
     /// <summary>
     /// A member asks to hand the crate <paramref name="thingId"/> it carries, or with 0 its first free one, to
     /// <paramref name="toPlayer"/>, another member of this cell within <see cref="GiveReachCm"/>. Returns the booking, or
-    /// the refusal: not free, not yours, no one to give to (not a member here, itself, or out of reach), or too heavy
-    /// or no slot for it at the receiver.
+    /// the refusal: not free, not yours, no one to give to (not a member here, itself, or out of reach), not free while
+    /// the ledger has yet to say what a receiver who joined holds, or too heavy or no slot for it at the receiver.
     /// </summary>
     public ThingAction TryGive(int playerId, int thingId, int toPlayer, uint turn)
     {
@@ -1826,6 +1826,11 @@ public sealed partial class Cell
         if (toPlayer == playerId || !members.TryGetValue(toPlayer, out var receiver) || LiesDown(toPlayer, out _) || DistanceCm(member.State, receiver.State) > GiveReachCm)
         {
             return ThingAction.Refused(ThingRefusal.NoOneToGive);
+        }
+
+        if (receiver.IsUnheard)
+        {
+            return ThingAction.Refused(ThingRefusal.NotFree);
         }
 
         var id = thingId > 0 ? thingId : member.Carried.First(c => !pending.ContainsKey(c));

@@ -70,7 +70,7 @@ public class GuiKeysTests
 
         Assert.Equal(GuiDo.None, key.Look(down: true, AtTheRest(), state, 21_000));
         Assert.False(key.Works);
-        Assert.Equal(EHeld.Waits, key.Held);
+        Assert.Equal(EHeld.Over, key.Held);
         Assert.Equal("let go, then", AtTheRest()[0].KeySays);
 
         _ = key.Look(down: false, AtTheRest(), state, 21_100);
@@ -83,6 +83,30 @@ public class GuiKeysTests
         Assert.Equal((false, EHeld.Over), (key.Works, key.Held));
 
         IReadOnlyList<GuiItem> AtTheRest() => GuiNow.Of(state with { E = key.Held }, Learned.Nothing, false);
+    }
+
+    // A comrade fetches the rest while the key is still down: the card is then the lock's repair, which nobody has pressed for.
+    [Fact]
+    public void AHoldStoppedAtTheOreDoesNotWakeForTheRepair()
+    {
+        var state = new GuiState { Silo = new SiloHere(0, WorkWay.Safe, 25) { Job = JobKind.Repair, Lock = new(0, 100), Holds = 475 }, Ore = 475 };
+        var key = new EKey();
+        Look(key, true, GuiDo.Work, nowMs: 1_000);
+        Assert.Equal(GuiDo.FetchOre, GuiNow.EDoes(Screen()));
+        _ = key.Look(down: true, Screen(), state, 21_000);
+        Assert.False(key.Works);
+
+        state = state with { Silo = state.Silo with { Ore = 0 } };
+        Assert.Equal(GuiDo.Work, GuiNow.EDoes(Screen()));
+        _ = key.Look(down: true, Screen(), state, 22_000);
+        Assert.False(key.Works);
+        Assert.Equal("let go, then hold", Screen()[0].KeySays);
+
+        _ = key.Look(down: false, Screen(), state, 22_100);
+        _ = key.Look(down: true, Screen(), state, 22_200);
+        Assert.True(key.Works);
+
+        IReadOnlyList<GuiItem> Screen() => GuiNow.Of(state with { E = key.Held }, Learned.Nothing, false);
     }
 
     // C1: the hold ends at a step that the comrade has or has begun, and only a new press takes that one.

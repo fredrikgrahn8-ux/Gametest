@@ -949,6 +949,11 @@ Alt: Steps Left {3} The springs, later
 Alt: Steps Left {3} The test, later
 Alt: Steps Left {6} [K] Do it all safely, by itself
 Alt: Self BottomLeft {9} 0.0 cells on your account, 475 ore, 19.0 kg
+== some ore is left: no room, the lock mended
+new: Card BottomMiddle {22} The lock is mended, 70 of at most 80 // It was 100 at most when it was new. Fast work leaves less.
+known: Card BottomMiddle {9} The lock is mended, 70 of at most 80 (more)
+Alt: Card BottomMiddle {25} The lock is mended, 70 of at most 80, 25 ore inside // It was 100 at most when it was new. Fast work leaves less.
+Alt: Self BottomLeft {9} 0.0 cells on your account, 475 ore, 19.0 kg
 == the word at the lift: too heavy for the rest
 new: Word Top {18} You took 475 ore, 25 are left: too heavy // Put something down and take it, or come back.
 known: Word Top {9} You took 475 ore, 25 are left: too heavy (more)
@@ -1692,6 +1697,14 @@ Alt: Card BottomMiddle {24} [E] Take the order, 250 ore wanted, for 20.0 cells /
 new: Card BottomMiddle {15} Your order, 250 ore wanted // The silo 790 m to the north-east has been emptied.
 known: Card BottomMiddle {9} Your order, 250 ore wanted, the silo is emptied (more)
 Alt: Card BottomMiddle {15} Your order, 250 ore wanted // The silo 790 m to the north-east has been emptied.
+== outpost: the board, the order yours, and a tank freed fast in the shut silo
+new: Card BottomMiddle {18} Your order, 250 ore wanted // Open the silo 790 m to the north-east, and carry the ore here.
+known: Card BottomMiddle {11} Your order, 250 ore wanted, silo 790 m to the north-east (more)
+Alt: Card BottomMiddle {18} Your order, 250 ore wanted // Open the silo 790 m to the north-east, and carry the ore here.
+== outpost: the board, the order yours, and some ore left in the open silo
+new: Card BottomMiddle {23} Your order, 250 ore wanted // The silo 790 m to the north-east is open, with 25 ore left in it. Carry it here.
+known: Card BottomMiddle {11} Your order, 250 ore wanted, silo 790 m to the north-east (more)
+Alt: Card BottomMiddle {23} Your order, 250 ore wanted // The silo 790 m to the north-east is open, with 25 ore left in it. Carry it here.
 == outpost: the board, the order yours and more ore than is wanted
 new: Card BottomMiddle {24} [E] Deliver 100 ore, for 8.0 cells, 250 ore wanted // At most 100 at a time. The cells go to your account at the bank.
 known: Card BottomMiddle {9} [E] Deliver 100 ore, for 8.0 cells, 250 ore wanted (more)

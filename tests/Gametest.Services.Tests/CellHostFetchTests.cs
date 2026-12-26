@@ -99,7 +99,7 @@ public class CellHostFetchTests
     }
 
     // The ledger answers nothing, and so many bookings wait for it that there is no room for one more. A press is answered all the
-    // same, and so is the next: neither the silo nor the backpack is held by a booking that was never sent.
+    // same, with what is true and what to do, and so is the next: neither the silo nor the backpack is held by a booking that was never sent.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -147,7 +147,7 @@ public class CellHostFetchTests
         await stopping.CancelAsync();
         await running;
 
-        Assert.Equal(Enumerable.Repeat(new Emptied((byte)EmptiedWhat.SomebodyWasFirst), 2), told);
+        Assert.Equal(Enumerable.Repeat(new Emptied((byte)EmptiedWhat.OneAtATime), 2), told);
         Assert.Contains("the booking outbox is full", log.ToString(), StringComparison.Ordinal);
     }
 

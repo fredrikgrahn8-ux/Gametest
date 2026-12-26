@@ -278,6 +278,7 @@ public class GuiTableTests
         yield return ("some ore is left: room for it, the lock broken", room with { Silo = mend, Goal = home });
         yield return ("some ore is left: no room, the lock broken", full with { Silo = mend });
         yield return ("some ore is left: no room, the way home, the lock broken", full with { Silo = mend, Goal = home });
+        yield return ("some ore is left: no room, the lock mended", full with { Silo = Mend(3, WorkWay.Safe) with { Lock = LockRepair.Mended(0), Ore = 25 } });
         yield return ("the word at the lift: too heavy for the rest", full with { Silo = null, Word = new(WordKind.OreTaken, 475) { Left = 25 } });
         yield return ("the word at the lift: no slot for the rest", full with { Silo = null, Ore = 450, Carried = Sixteen[..7], Word = new(WordKind.OreTaken, 450) { Left = 50 } });
         yield return ("the word at the lift: room for the rest", new() { Ore = 500, Word = new(WordKind.OreTaken, 500) { Left = 25 } });
@@ -354,6 +355,8 @@ public class GuiTableTests
         GuiState At(OutpostPlace place, OrderIs order, OutpostNow? now = null) => new() { Town = new(place) { Now = now ?? told, Order = order } };
         yield return ("outpost: the board, the silo emptied", At(OutpostPlace.Board, OrderIs.Free));
         yield return ("outpost: the board, the order yours and no ore", At(OutpostPlace.Board, OrderIs.Yours));
+        yield return ("outpost: the board, the order yours, and a tank freed fast in the shut silo", At(OutpostPlace.Board, OrderIs.Yours, told with { SiloOre = Silo.Ore - Silo.OreLost(WorkWay.Fast) }));
+        yield return ("outpost: the board, the order yours, and some ore left in the open silo", At(OutpostPlace.Board, OrderIs.Yours, told with { SiloOre = 25 }));
         yield return ("outpost: the board, the order yours and more ore than is wanted", At(OutpostPlace.Board, OrderIs.Yours) with { Ore = 100 });
         yield return ("outpost: the board, the order another's who is not seen", At(OutpostPlace.Board, OrderIs.Anothers));
         yield return ("outpost: the board, the order another's, and ore for it", At(OutpostPlace.Board, OrderIs.Anothers) with { Ore = 100 });
