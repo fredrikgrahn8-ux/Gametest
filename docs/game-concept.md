@@ -182,15 +182,16 @@ decisions.
 
 **The screen is quiet.** It shows as little as possible: what you stand at, what you can do there and who notices
 you ("the herd hears you", "the buoy does not see you"), never five gauges. What you sense far away stays as a
-small sign until you see it. More is one keypress away, and a newcomer should understand what to do and why.
+small sign until you see it. More is one keypress away, also each channel of the signature by itself (heat,
+sound, vibration, radio, light), and a newcomer should understand what to do and why.
 
 **Identity is the sixth channel.** Who you claim to be is something you transmit: transponder, waybill, passkey,
 declaration and response code. A check reads identity as a sensor reads heat. The question "may you be here" is
 thus the same question as "what do they see". False papers and borrowed codes are breaching done in advance, and
 they hold until someone reads more carefully than they were made for.
 
-**The signature leaves traces.** What moves or works leaves traces that fade with time and weather, strong or
-faint after pace and ground: heat in the ground, footprints, wheel tracks, logs in a relay mast, a transponder
+**The signature leaves traces.** What moves or works leaves traces that fade with time and weather, stronger or
+fainter by pace and ground: heat in the ground, footprints, wheel tracks, logs in a relay mast, a transponder
 that answered. Anyone can read fresh traces, and chips and tools read older ones. Tracking someone is reading
 signature backward in time.
 
@@ -223,7 +224,7 @@ one they are in.
 
 | Zone | Where | What applies |
 |---|---|---|
-| **Town** | The megacity's starting district, the cores of the hub towns | No open violence. The crimes are theft, forgery and espionage. Safe for new players. |
+| **Town** | The megacity's starting district, the cores of the hub towns, the outposts (14.7) | No open violence. The crimes are theft, forgery and espionage. Safe for new players. |
 | **Corridor** | Maglev, main roads, shipping lanes, customs stations | Patrolled but not fully safe. The patrol comes, but not at once, and a high signature draws attacks here too. Public transport cannot be hijacked. If the robber is caught, the cargo is returned, otherwise the robbed party gets a small share from the customs treasury. |
 | **Charter land** | The protection zone around player towns | The town's own guards and rules. The two-phase protection against conquest applies. |
 | **Free land** | Everything else | No one comes. Here are the richest deposits, the shortest smuggling routes and the ruins. |
@@ -325,11 +326,12 @@ meets an unprotected target.
   ground.
 
 **Shooting shows.** Every shot raises your own signature, and whoever has just fired is easy to lock. **Every
-ability also heats the suit.** The heat is signature, and the hotter the suit, the worse the hit picture. No
-weapon stops working: whoever presses everything at once runs hot, and whoever plans hardly notices. Heavy
-weapons heat the most and heavy suits cool the slowest, so sustained fire has a price in combat. The first salvo
-is therefore worth the most, and it belongs to whoever chose the position and waited for a full lock: **shots at
-a target that has not locked back do extra damage.** Combat is largely decided before the first shot.
+ability but those that cool also heats the suit.** The heat is signature, and the hotter the suit, the worse the
+hit picture. No weapon stops working: whoever presses everything at once runs hot, and whoever plans hardly
+notices. Heavy weapons heat the most and heavy suits cool the slowest, so sustained fire has a price in combat.
+The first salvo is therefore worth the most, and it belongs to whoever chose the position and waited for a full
+lock: **shots at a target that has not locked back do extra damage.** Combat is largely decided before the first
+shot.
 
 **The damage.** A fight on foot usually lasts 30 to 90 seconds. The suit takes the damage first, and it can be
 repaired in the field. When the suit is spent, the body goes through the steps damaged and downed (section 7.6).
@@ -402,7 +404,7 @@ done, how long it takes and what it will be heard as.
   The work then goes on by itself until something disturbs it.
 - **The kind gives the steps, the thing gives the disturbances.** Each kind of thing has its steps. The
   individual thing's own numbers from the recipe (17.1), such as wear, material and age, decide which
-  disturbances come. The chip warns when a disturbance is coming, not which.
+  disturbances come. The chip warns that a disturbance is on its way, but does not say which.
 - **The tools answer the disturbances.** The tool hangs on the belt, comes out at the job and gives two named
   abilities while the work lasts (3.2). Another is fetched from the backpack in a few seconds. Without the right
   one the work can still be done, but there is no answer when something happens. Nothing forbids packing them
@@ -414,9 +416,9 @@ done, how long it takes and what it will be heard as.
 - **Knowledge shortens the job.** The right codes from a stolen data core, an accomplice inside the system or a
   blueprint of the wreck remove steps.
 - **Several hands.** A job has steps that different people can do at the same time, and some that require two:
-  lifting, or holding and cutting. A lone player lets the vehicle's crane, a drone or a companion take the other
-  place, slower than another player. Whoever is not working keeps watch or runs the sensor. More hands shorten
-  the time under exposure, but not to zero.
+  lifting, or holding and cutting. A lone player lets the vehicle's crane, a drone or a hired companion (9.3)
+  take the other place, slower than another player. Whoever is not working keeps watch or runs the sensor. More
+  hands shorten the time under exposure, but not to zero.
 
 **An example: a silo in an abandoned harvester, two people.**
 
@@ -658,7 +660,8 @@ has gray zones of its own, and even someone who never smuggles has something to 
   arrival.
 - **Cargo and vehicles travel as containers**, with the ships of shuttle day (section 8.4) or with a chartered
   freighter. It takes longer and costs, and the cargo may run into customs and hijacking.
-- **No line goes to the outposts.** One travels there with the freighters that players and factions charter.
+- **No line goes to the two undeveloped planets.** One travels there with the freighters that players and
+  factions charter.
 
 ## 7. Progression without levels
 
@@ -741,9 +744,10 @@ best in a group.
 | *Biochemical Synthesis* | Grows and mixes cultures | *Stimulant*: a comrade's cooldowns go faster for a while |
 | *Loadmaster* | Loads, secures and salvages faster, and drags a downed person at full speed | *Spare Plate*: a loose plate on your suit or a comrade's takes the next hit |
 
-The list is a foundation and is meant to grow. The rule for new chips is that the basic function gives something
-to see or to be able to do, never a percentage, and that every ability that hides has an ability that reveals:
-*Douse* meets *Mark*, smoke meets *Sensor Pulse*, *Draw Fire* meets *Jamming*.
+The list is a foundation and is meant to grow. What each chip does in a fight is written anew when ten abilities
+on the move have been played. The rule for new chips is that the basic function gives something to see or to be
+able to do, never a percentage, and that every ability that hides has an ability that reveals: *Douse* meets
+*Mark*, smoke meets *Sensor Pulse*, *Draw Fire* meets *Jamming*.
 
 **Eight play styles as examples:**
 
@@ -754,7 +758,7 @@ to see or to be able to do, never a percentage, and that every ability that hide
 | Bulwark | Heavy, sealed | Machine gun, power tool | Bulwark Doctrine, Adrenal Control, Tactical Link, Field Mechanics |
 | Shadow | Light | Dart gun, blade | Shadow Protocol, Encryption Breaching, Electronic Warfare, Sensor Reading |
 | Jammer | Medium | Pulse weapon, pistol | Electronic Warfare, Drone Control, Sensor Reading, Encryption Breaching |
-| Medic | Medium | Carbine | Field Surgery, Biochemical Synthesis, Storm Reflex, Loadmaster |
+| Medic | Medium | Carbine, pistol | Field Surgery, Biochemical Synthesis, Storm Reflex, Loadmaster |
 | Armor hunter | Medium | Missile weapon, pistol | Ballistic Fire Control, Demolitions, Metallurgical Synthesis, Tactical Link |
 | Prospector in the field | Medium, sealed | Carbine, cutting torch | Seismic Spectral Reading, Metallurgical Synthesis, Loadmaster, Field Mechanics |
 
@@ -809,7 +813,7 @@ and a tool.
 | | Backpack | Cargo: each thing takes one place and has its weight. Or a power pack for energy weapons and a heavy suit. |
 | **Modules** | Suit module 1 and 2 | Each gives one of your ten abilities (section 3.7): *Smoke*, *Cooling Pulse*, *Decoy*, *Grapple*, *Shield Plate* |
 | **Weapons and tool** | Main weapon | Two abilities |
-| | Sidearm | A small weapon: a pistol, a blade. Two abilities that are always near, without changing weapon. |
+| | Sidearm | A small weapon: a pistol, a blade, or a power tool carried as a weapon. Two abilities that are always near, without changing weapon. |
 | | Tool | Drill, cutting torch, breaching kit, surgeon's kit, scanner. Hangs on the belt. Two abilities while you work with it. |
 
 **Four kinds of damage** meet four kinds of protection: *kinetic* (bullets, shrapnel, blows), *thermal* (beam
@@ -875,7 +879,7 @@ main weapon gives two abilities, and the sidearm two of its own.
 
 Players make everything, from materials whose properties decide the result (section 8.6). How an item comes into
 being is in section 7.7. Each faction has its own strength, and its blueprints are worth getting hold of. The
-list says who is best, not who may:
+list says who is best, not who may make it:
 
 | Faction | Best at |
 |---|---|
@@ -907,10 +911,13 @@ All new characters start in the Fjord World's megacity, in the town zone of the 
 
 - **Apprentice contract.** The player chooses an apprentice contract with one of the factions and gets a whole
   plain set for a role: suit, weapon, tool and four chips. It is the player's own and cannot be sold. No one
-  needs to understand seventeen slots the first evening. The role can be changed by changing contract.
+  needs to understand seventeen slots the first evening. The role can be changed by changing contract. A new
+  contract gives only the new role's plain tool and chips; the old plain ones are handed in, and suit and weapons
+  are kept.
 - **A master and three expeditions.** The contract has a named master, an NPC in the faction, who gives the
   first three expeditions in rising difficulty: one in a corridor, one in charter land and one on free land in a
-  party. Each expedition teaches a few concepts. The apprenticeship ends with the third.
+  party. The third needs no other player: a drone or a hired hand fills the party for one who is alone, and a
+  friend works as well. Each expedition teaches a few concepts. The apprenticeship ends with the third.
 - **The first set is your own.** It is plain, and comes from the faction's actual depot stock. There is no debt
   to work off.
 - **Your own choices come bit by bit.** Better parts are bought, made or earned, one at a time, when the player
@@ -1154,7 +1161,7 @@ reactors against minimum density for VTOL, high conductivity for electronics.
 
 Low-grade ore is mined on a large scale and sold as cheap bulk tonnage by weight to the Iron Union's foundries
 for town walls, road building, vehicle chassis, cartridge cases and cell casings. Bulk is the backbone of the
-freight jobs and means that even a beginner with a borrowed crawler is useful.
+freight jobs and means that even a beginner in somebody else's crawler is useful.
 
 ### 8.7 Wear and recycling
 
@@ -1689,7 +1696,7 @@ only what they can. The stance is mostly open or wary.
 
 **The Resin & Forestry Crew (temperate old-growth forest)**
 
-- *Means of power & economy:* Controls timber cabins, sawmills and biochemical distilleries that produce lumber,
+- *Means of power & economy:* Controls timber houses, sawmills and biochemical distilleries that produce lumber,
   medicinal fungus cultures and low-value fuel compounds. Funds its operation through raw materials sold and local
   contracts.
 - *Inner fracture & relations:* Plays the Outland League's free builders against the Iron Union's need for
@@ -2140,7 +2147,7 @@ rights suffice. Seven decisions after the test are entered and not tested again.
 | 13 | The world grows with the population | Partly | [Economy and scale](model/economy-and-scale.md), the conversion |
 | 14 | Procedural cities hang together | Partly | [Towns](paper-tests/towns.md) |
 | 15 | The sensor lock carries the combat | Partly. To be tried again with ten abilities and fighting on the move | [Combat on paper](model/combat-on-paper.md) |
-| 16 | The gear gives choices, not a ladder | Mostly yes, after decisions | [Combat on paper](model/combat-on-paper.md) |
+| 16 | The gear gives choices, not a ladder | Mostly yes, after decisions. Rests on the same fights as no. 15, and is tried again with them | [Combat on paper](model/combat-on-paper.md) |
 | 17 | Money that is fuel holds the price level | Partly: holds in an ordinary year, falls 29–42 % in two weeks when the world burns more than it can charge. Three decisions entered in 8.2: charging rule, stock and full coverage. A double harvest lowers prices all the same, and that is intended. Saving: reactor steps count what is saved (4.5), and reactors can then stand idle when the saving stops | [Money supply](model/money-supply.md) |
 
 The questions and how they were tested:
@@ -2673,7 +2680,7 @@ server for Linux.
 | Resolution and rate | 1920×1080, worked out at a lower resolution and enlarged; 30 frames a second |
 | Light | Sun, sky and one shadow at close range |
 | Forms | Few segments, short view distance for details |
-| Godot's renderer | A single one, chosen by measurement 11 |
+| Godot's renderer | A single one, the full one (18.2, no. 11) |
 
 | Budget | Ceiling |
 |---|---|
