@@ -5,10 +5,13 @@ using System.Text;
 using System.Threading.Channels;
 using Gametest.Gateway;
 using Gametest.Logic;
+using Gametest.Logic.Ledger;
 using Gametest.Rules;
+using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Saving;
 using Gametest.ServiceHost;
+using Gametest.Services.Economy;
 using Gametest.Services.Saving;
 using LiteNetLib;
 using NATS.Client.Core;
@@ -16,7 +19,7 @@ using NATS.Client.Core;
 namespace Gametest.Services.Tests;
 
 /// <summary>
-/// The gateway with real connections, the real world module and the real saving module behind it, and cell server 1 in the test's
+/// The gateway with real connections, the real world module, the real saving module and the real ledger behind it, and cell server 1 in the test's
 /// hand. The messages between them go through <see cref="FakeNats"/>.
 /// </summary>
 internal sealed class Cluster : IAsyncDisposable
@@ -34,6 +37,7 @@ internal sealed class Cluster : IAsyncDisposable
     private readonly WorldHost host;
     private readonly World places;
     private readonly SavingModule saving;
+    private readonly EconomyModule economy;
     private readonly Task<bool> gateway;
     private readonly int port;
     private int asked;
@@ -42,7 +46,8 @@ internal sealed class Cluster : IAsyncDisposable
     /// <param name="saves">The saved world, for a gateway that keeps it; null for one without a name.</param>
     /// <param name="log">What the gateway and the saving module say.</param>
     /// <param name="beforeSaving">What is waited for before the saving module answers, by subject; false for an answer that it is not kept.</param>
-    public Cluster(ISaveStore? saves = null, TextWriter? log = null, Func<string, Task<bool>>? beforeSaving = null)
+    /// <param name="ledger">The ledger; null for an empty one.</param>
+    public Cluster(ISaveStore? saves = null, TextWriter? log = null, Func<string, Task<bool>>? beforeSaving = null, ILedgerStore? ledger = null)
     {
         var preset = Preset.Parse(Json);
         var registry = new Registry(preset.Partition, preset.CellManager);
@@ -51,6 +56,7 @@ internal sealed class Cluster : IAsyncDisposable
         host.Register(1, 1);
         log = TextWriter.Synchronized(log ?? TextWriter.Null);
         saving = new SavingModule(saves ?? new MemorySaveStore(), log);
+        economy = new EconomyModule(ledger ?? new MemoryLedgerStore());
         BeforeSaving = beforeSaving ?? (_ => Task.FromResult(true));
         nats.Answer = AnswerAsync;
         nats.Published = Heard;
@@ -88,15 +94,31 @@ internal sealed class Cluster : IAsyncDisposable
         }
     }
 
-    public async Task<Window> OpenAsync()
+    public async Task<Window> OpenAsync(byte[]? key = null)
     {
-        var window = Knock();
+        var window = Knock(key);
         await UntilAsync(() => window.IsOpen);
         return window;
     }
 
     /// <summary>A window that tries to come in, whether the gateway listens or not.</summary>
-    public Window Knock() => new(port, Admission.ConnectKey(Protocol.Version, Key));
+    /// <param name="key">Its key; null for <see cref="Key"/>.</param>
+    public Window Knock(byte[]? key = null) => new(port, Admission.ConnectKey(Protocol.Version, key ?? Key));
+
+    /// <summary>What the economy answers to a booking, as a cell server sends it.</summary>
+    /// <param name="booking">The booking.</param>
+    /// <returns>What came of it.</returns>
+    public async Task<BookOutcome> BookAsync(BookRequest booking) =>
+        (BookOutcome)Codec.DecodeInternal<BookReply>((await economy.AnswerLedgerAsync(Subjects.EconomyBook, Codec.EncodeInternal(booking), stopping.Token))!).Outcome;
+
+    /// <summary>The cells the economy says that a player has.</summary>
+    /// <param name="player">The player.</param>
+    /// <returns>The Wh.</returns>
+    public async Task<long> CellsOfAsync(int player)
+    {
+        var reply = Codec.DecodeInternal<ThingsReply>((await economy.AnswerLedgerAsync(Subjects.EconomyThings, Codec.EncodeInternal(new ThingsRequest(true)), stopping.Token))!);
+        return reply.Holdings!.Where(h => h.Account == LedgerAccount.Player(player) && h.Asset == LedgerAssets.Cells).Sum(h => h.Amount);
+    }
 
     public async Task<JoinReply> LetInAsync() => (await LetInWhoAsync()).Reply;
 
@@ -135,7 +157,7 @@ internal sealed class Cluster : IAsyncDisposable
 
         if (subject != Subjects.WorldJoin)
         {
-            return Codec.EncodeInternal(new ThingsReply([], []));
+            return await economy.AnswerLedgerAsync(subject, request, stopping.Token) ?? throw new NatsNoReplyException();
         }
 
         JoinReply reply;

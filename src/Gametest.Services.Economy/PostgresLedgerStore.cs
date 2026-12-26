@@ -20,7 +20,8 @@ public sealed class PostgresLedgerStore : ILedgerStore
     /// <summary>How long the service host waits for PostgreSQL at start, trying once a second.</summary>
     public static readonly TimeSpan WaitAtStart = TimeSpan.FromSeconds(30);
 
-    private const string Schema = """
+    /// <summary>The tables, made at start when they are missing. A change here is a change of how a kept world is written: see <c>cluster/world-form</c>.</summary>
+    public const string Schema = """
         CREATE TABLE IF NOT EXISTS ledger_transfers (key text PRIMARY KEY, from_account text, to_account text, amount bigint CHECK (amount > 0), reason text, booked_at timestamptz, asset text NOT NULL DEFAULT 'cells');
         CREATE TABLE IF NOT EXISTS ledger_entries (id bigserial PRIMARY KEY, transfer_key text NOT NULL REFERENCES ledger_transfers (key), account text NOT NULL, amount bigint NOT NULL, asset text NOT NULL DEFAULT 'cells');
         CREATE TABLE IF NOT EXISTS ledger_balances (account text NOT NULL, asset text NOT NULL DEFAULT 'cells', balance bigint NOT NULL, PRIMARY KEY (account, asset));

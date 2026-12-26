@@ -16,7 +16,8 @@ public sealed class PostgresSaveStore : ISaveStore
     /// <summary>How long the service host waits for PostgreSQL at start, trying once a second.</summary>
     public static readonly TimeSpan WaitAtStart = TimeSpan.FromSeconds(30);
 
-    private const string Schema = """
+    /// <summary>The tables, made at start when they are missing. A change here is a change of how a kept world is written: see <c>cluster/world-form</c>.</summary>
+    public const string Schema = """
         CREATE TABLE IF NOT EXISTS saved_players (player int PRIMARY KEY, server int NOT NULL, fence bigint NOT NULL, turn bigint NOT NULL, cell_level int NOT NULL, cell_x int NOT NULL, cell_z int NOT NULL, state bytea NOT NULL, saved_at timestamptz NOT NULL);
         CREATE INDEX IF NOT EXISTS saved_players_server ON saved_players (server);
         CREATE TABLE IF NOT EXISTS saved_things (thing int PRIMARY KEY, server int NOT NULL, fence bigint NOT NULL, turn bigint NOT NULL, state bytea NOT NULL, saved_at timestamptz NOT NULL);
