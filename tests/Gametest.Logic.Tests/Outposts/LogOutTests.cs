@@ -25,6 +25,20 @@ public class LogOutTests
     public void UnderThreatItTakesFiveMinutes(Zone? zone) =>
         Assert.Equal(300, LogOut.SecondsFor(zone, underThreat: true));
 
+    [Fact]
+    public void TheFiguresAreTheOnesTheConceptNames()
+    {
+        Assert.Equal(30, LogOut.Seconds);
+        Assert.Equal(300, LogOut.UnderThreatSeconds);
+        Assert.Equal(30, LogOut.BackSeconds);
+        Assert.Equal(50, LogOut.StillCm);
+        Assert.Equal(1.0, LogOut.HoldSeconds);
+    }
+
+    [Fact]
+    public void FarOppositeCoordinatesAreNotStill() =>
+        Assert.False(LogOut.StandsStill(int.MaxValue, int.MaxValue, int.MinValue, int.MinValue));
+
     [Theory]
     [InlineData(0, 0, true)]
     [InlineData(50, 0, true)]

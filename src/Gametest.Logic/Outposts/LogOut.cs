@@ -45,9 +45,9 @@ public static class LogOut
     /// <returns>True if they have not taken a step.</returns>
     public static bool StandsStill(int fromXCm, int fromZCm, int xCm, int zCm)
     {
-        long dx = xCm - fromXCm;
-        long dz = zCm - fromZCm;
-        return (dx * dx) + (dz * dz) <= (long)StillCm * StillCm;
+        long dx = (long)xCm - fromXCm;
+        long dz = (long)zCm - fromZCm;
+        return Math.Abs(dx) <= StillCm && Math.Abs(dz) <= StillCm && (dx * dx) + (dz * dz) <= (long)StillCm * StillCm;
     }
 
     /// <summary>A threat that arises while the clock runs: the later of the two turns, never the earlier.</summary>
