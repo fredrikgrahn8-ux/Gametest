@@ -246,6 +246,31 @@ public class WearAgainTests
         Assert.Equal([LedgerAssets.Crate(Tool), LedgerAssets.Crate(Suit)], fall.And.Select(l => l.Asset));
     }
 
+    // The window closes before it is known what one wore. The body that stands on is dressed as ever, is saved so, and shows it to
+    // the window that comes back.
+    [Fact]
+    public void ABodyThatStandsWithoutAWindowPutsOnWhatItWore()
+    {
+        cell = new Cell { Outpost = true, LogOut = true };
+        cell.Tick(Evening);
+        cell.Join(1, new State(-90_000, 0, 0), "abc");
+        Fetch(Tool, Suit);
+        cell.AwaitWorn(1, Evening + 1);
+        Assert.True(cell.WindowLeft(1));
+        cell.Tick(Evening + 1);
+        Assert.True(cell.WaitsToWear(1));
+
+        cell.WearAgain(1, Saved((Tool, Hand), (Suit, Chest)));
+        world.Tell(cell, Evening + 2);
+
+        Assert.False(cell.WaitsToWear(1));
+        var saved = cell.SaveOf(1)!;
+        Assert.True(saved.Away && saved.LeavesAt > Evening);
+        Assert.Equal([Hand, Chest], saved.Places);
+        Assert.True(cell.WindowBack(1));
+        Assert.Equal([(Tool, Hand), (Suit, Chest)], Worn(Assert.Single(cell.TakeUpBackpacks()).Message));
+    }
+
     // It lay down when all was closed, and called for help then.
     private void Down()
     {
