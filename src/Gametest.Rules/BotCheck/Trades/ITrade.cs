@@ -43,6 +43,11 @@ public interface ITrade
     /// <param name="feet">How it goes with the way to the last goal it gave.</param>
     /// <param name="now">The time.</param>
     Deed Decide(BotWindow window, Feet feet, DateTimeOffset now);
+
+    /// <summary>Ends the expedition for what the trade itself does not see, such as a lost connection; one that has ended stays as it is.</summary>
+    /// <param name="reason">Why.</param>
+    /// <param name="detail">What there is to say beside that.</param>
+    void Finish(EndReason reason, string detail);
 }
 
 /// <summary>What a trade has its bot do.</summary>

@@ -18,9 +18,13 @@ public sealed class TradeBot(BotWindow window, ITrade trade)
     /// <summary>The longest time it walks in one step, in milliseconds: after a late tick it goes on and does not make up for it.</summary>
     public const int LongestStepMs = 300;
 
+    /// <summary>How long it waits to be let in, in seconds, from its first step.</summary>
+    public const int LetInWithinSeconds = 30;
+
     // Less than this nearer is no headway, as for a comrade who comes along.
     private const double HeadwayCm = 50;
 
+    private DateTimeOffset? began;
     private Welcome? welcome;
     private uint turn;
     private double x;
@@ -49,8 +53,14 @@ public sealed class TradeBot(BotWindow window, ITrade trade)
     /// <param name="now">The time, never less than before.</param>
     public IReadOnlyList<IMessage> Step(DateTimeOffset now)
     {
+        began ??= now;
         if (window.Welcome is not { } let)
         {
+            if (now - began >= TimeSpan.FromSeconds(LetInWithinSeconds))
+            {
+                trade.Finish(EndReason.NotLetIn, $"no welcome in {LetInWithinSeconds} s");
+            }
+
             return [];
         }
 
@@ -72,6 +82,9 @@ public sealed class TradeBot(BotWindow window, ITrade trade)
         Press(deed.Works);
         return [.. deed.Presses, PlayerState.Of(turn, Place, deed.Lamp, works, (byte)deed.Way, presses, deed.Pace == Pace.Stroll)];
     }
+
+    /// <summary>The connection is lost: the trade ends where it is.</summary>
+    public void Lose() => trade.Finish(EndReason.Lost, "the connection was lost");
 
     private uint TurnAt(Welcome let, DateTimeOffset now) =>
         let.Turn + (uint)(Math.Max(0, (long)(now - window.WelcomedAt).TotalMilliseconds) * Protocol.Protocol.ClientTurnsPerSecond / 1000);

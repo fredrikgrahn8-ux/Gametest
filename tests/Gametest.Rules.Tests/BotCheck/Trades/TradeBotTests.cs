@@ -6,6 +6,7 @@ using Gametest.Logic.Work;
 using Gametest.Rules.BotCheck.Trades;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Solids;
 using Gametest.Rules.Tests.Outposts;
 
 namespace Gametest.Rules.Tests.BotCheck.Trades;
@@ -275,6 +276,57 @@ public class TradeBotTests
         Assert.Empty(world.Window(1).Told);
     }
 
+    [Fact]
+    public void ASilentPlayerIsDroppedAfterFiveSecondsAndTheOtherIsToldThatItLeft()
+    {
+        var (quiet, other) = (new Stub(Going(AtBoard, Pace.Walk)), new Stub(Going(AtBoard, Pace.Walk)));
+        var world = new TradeWorld(quiet, other);
+        world.Run(TimeSpan.FromSeconds(5));
+        world.Silent(1);
+
+        world.Run(TimeSpan.FromSeconds(4.8));
+        Assert.Null(quiet.Ended);
+
+        world.Run(TimeSpan.FromSeconds(0.4));
+        Assert.Equal(new Ending(EndReason.Lost, Leg.Town, "the connection was lost"), quiet.Ended);
+        Assert.Null(other.Ended);
+        Assert.False(world.IsIn(1));
+        Assert.True(world.IsIn(2));
+    }
+
+    [Fact]
+    public void OneNotLetInForThirtySecondsEndsAndSaysSo()
+    {
+        var trade = new Stub(Going(AtBoard, Pace.Walk));
+        var bot = new TradeBot(new BotWindow(), trade);
+        bot.Step(T);
+        bot.Step(T + TimeSpan.FromSeconds(29.9));
+        Assert.Null(trade.Ended);
+
+        bot.Step(T + TimeSpan.FromSeconds(30));
+
+        Assert.Equal(new Ending(EndReason.NotLetIn, Leg.Town, "no welcome in 30 s"), trade.Ended);
+        Assert.Null(trade.Feet);
+    }
+
+    [Fact]
+    public void ToAGoalInsideTheSiloThereIsNoWayAndItIsStuckAfterElevenSeconds()
+    {
+        var inside = new State(Silo.XCm, Silo.ZCm, 0);
+        Assert.Null(FootWay.Between(AtBoard, inside));
+        var trade = new Stub(Going(inside, Pace.Run));
+        var bot = Welcomed(trade, out _);
+        for (var ms = 0; ms <= 10_900; ms += 100)
+        {
+            bot.Step(T + TimeSpan.FromMilliseconds(ms));
+            Assert.False(trade.Feet!.Stuck);
+        }
+
+        bot.Step(T + TimeSpan.FromMilliseconds(11_000));
+
+        Assert.Equal(new Feet(AtBoard, There: false, Stuck: true), trade.Feet);
+    }
+
     private static Deed Going(State goal, Pace pace) => new(goal, pace, false, false, WorkWay.Safe, []);
 
     private static TradeBot Welcomed(ITrade trade, out BotWindow window)
@@ -299,7 +351,9 @@ public class TradeBotTests
 
         public Leg Leg => Leg.Town;
 
-        public Ending? Ended => null;
+        public Ending? Ended { get; private set; }
+
+        public void Finish(EndReason reason, string detail) => Ended = new Ending(reason, Leg, detail);
 
         public Deed Decide(BotWindow window, Feet feet, DateTimeOffset now)
         {
@@ -317,11 +371,13 @@ public class TradeBotTests
 
         public Ending? Ended { get; private set; }
 
+        public void Finish(EndReason reason, string detail) => Ended = new Ending(reason, Leg, detail);
+
         public Deed Decide(BotWindow window, Feet feet, DateTimeOffset now)
         {
             if (feet.There && Leg == Leg.Home)
             {
-                Ended = new Ending(EndReason.Paid, Leg, "home again");
+                Finish(EndReason.Paid, "home again");
             }
             else if (feet.There)
             {

@@ -1,6 +1,7 @@
 using Gametest.Logic;
 using Gametest.Logic.Ledger;
 using Gametest.Logic.Things;
+using Gametest.Logic.Work;
 using Gametest.Rules.BotCheck.Trades;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
@@ -12,10 +13,17 @@ namespace Gametest.Rules.Tests.BotCheck.Trades;
 // The server the bots with a trade play on in a test: the preset's two cell servers and one ledger, in steps of a turn. What
 // a bot sends is handled, and what it is sent is made, as CellHost.TurnAsync does it and in the same order, a server at a time.
 // What a server sends another, or a bot sends, waits in the other's queue until its turn, as it does on NATS. The world module
-// is a clock that is let go when someone leaves town. The log, the saves, the reports and the distress signal are left out: the
-// preset has no signal.
+// is a clock that is let go when someone leaves town.
+//
+// What it leaves out, so that no test here says anything of it: the log, the saves, the reports and the distress signal (the
+// preset has none); an order hung up again when its taker has been gone for five minutes (Cell.OrderToHangUpAgain): here it
+// stays the taker's; the network's delay, loss and order, and the codec: every message comes whole in the turn it is sent; and
+// a bot's own clock, which is even unless Uneven is asked for.
 internal sealed class TradeWorld
 {
+    // The gateway's: it sets none of its own, so it is LiteNetLib's (NetManager.DisconnectTimeout, 5000 ms).
+    private static readonly TimeSpan GatewayDrops = TimeSpan.FromSeconds(5);
+
     private static readonly DateTimeOffset Start = new(2026, 12, 26, 17, 0, 0, TimeSpan.Zero);
     private static readonly Preset Preset = OutpostPresetTests.Load("expedition");
 
@@ -25,6 +33,7 @@ internal sealed class TradeWorld
     private WorldClock clock = WorldClock.Start(Preset.Clock, Start.ToUnixTimeMilliseconds());
     private uint turn = TurnClock.TurnAt(Start);
     private uint lateTurns;
+    private Random? unevenly;
 
     public TradeWorld(params ITrade[] trades)
         : this(null, trades)
@@ -53,6 +62,13 @@ internal sealed class TradeWorld
 
     public LedgerBook Book => ledger.Book;
 
+    // As OutpostWorld.Holds, but for the ore that the way of working lost: what came in is what was used up and what is left.
+    public void AssertHolds(int oreLost)
+    {
+        Assert.True(Book.Sum().Holds && Book.Sum(LedgerAssets.Ore).Holds, "the ledger does not add up");
+        Assert.Equal(Silo.Ore - oreLost, Book.Sum(LedgerAssets.Ore).Exists);
+    }
+
     public DateTimeOffset Now => Start + TimeSpan.FromMilliseconds((turn - TurnClock.TurnAt(Start)) * (long)TurnClock.TurnMilliseconds);
 
     public BotWindow Window(int player) => players[player].Window;
@@ -63,8 +79,17 @@ internal sealed class TradeWorld
     // The cell servers the player has been on, in order.
     public IReadOnlyList<int> Servers(int player) => players[player].Servers;
 
-    // The player's messages stop arriving.
-    public void Silent(int player) => players[player].Silent = true;
+    // Whether a cell server has the player.
+    public bool IsIn(int player) => servers.Values.Any(s => s.Cell.Members.Any(m => m.PlayerId == player));
+
+    // How many times a step of the silo's was begun again from nothing: a casing that bound unanswered, or another's hand on it.
+    public int DoneOver { get; private set; }
+
+    // The player's messages stop arriving; after the gateway's timeout it is dropped, leaves the world and has lost its connection.
+    public void Silent(int player) => players[player].SilentSince = Now;
+
+    // From now on about every tenth step of a bot is not taken, and every tenth is two, as with a machine that is late; the same each time.
+    public void Uneven(int seed) => unevenly = new Random(seed);
 
     // The ledger books as before, and each of its answers comes so much later.
     public void LateLedger(TimeSpan late) => lateTurns = (uint)(late.TotalMilliseconds / TurnClock.TurnMilliseconds);
@@ -99,14 +124,21 @@ internal sealed class TradeWorld
         turn++;
         foreach (var (id, player) in players)
         {
-            foreach (var message in player.Bot.Step(Now))
+            var server = servers[player.Servers[^1]];
+            foreach (var message in StepsOf(player))
             {
                 player.Sent.Add(message);
-                if (!player.Silent)
+                if (player.SilentSince is null)
                 {
-                    var server = servers[player.Servers[^1]];
                     server.Come.Enqueue(() => Hear(server, id, message));
                 }
+            }
+
+            if (!player.Dropped && Now - player.SilentSince >= GatewayDrops)
+            {
+                player.Dropped = true;
+                player.Bot.Lose();
+                server.Come.Enqueue(() => Leave(server, id));
             }
         }
 
@@ -117,6 +149,13 @@ internal sealed class TradeWorld
 
         clock = servers.Values.Any(s => s.Cell.SomeoneIsOut) ? clock.LetGo(NowMs) : clock;
     }
+
+    private IReadOnlyList<IMessage> StepsOf(Player player) => (unevenly?.Next(10) ?? 9) switch
+    {
+        0 => [],
+        1 => [.. player.Bot.Step(Now - TimeSpan.FromMilliseconds(TurnClock.TurnMilliseconds / 2)), .. player.Bot.Step(Now)],
+        _ => player.Bot.Step(Now),
+    };
 
     // CellHost.TurnAsync.
     private void RunTurn(Server server)
@@ -132,6 +171,8 @@ internal sealed class TradeWorld
         var released = Release(server);
         var shadows = ShadowsFor(server);
         Tell(cell.Work(turn));
+        DoneOver += cell.HandsChanged.Count(c => c.TurnsDoneOver > 0)
+            + cell.Disturbed.Count(d => d is { Kind: DisturbanceKind.CasingBinds, Change: DisturbanceChange.WentOff });
         Tell(cell.HoldingsToTell());
         Tell(cell.TakersToTell());
         Tell(cell.OutpostToTell());
@@ -195,6 +236,13 @@ internal sealed class TradeWorld
         {
             server.Outbox.Add(booking, NowMs);
         }
+    }
+
+    // CellHost.Handle, of one that has left.
+    private void Leave(Server server, int id)
+    {
+        server.Forwards.Remove(id);
+        Tell(server.Cell.Leave(id));
     }
 
     // CellHost.Handle and TakeAtOutpost, of what a bot may send.
@@ -377,7 +425,14 @@ internal sealed class TradeWorld
         }
     }
 
-    private void Tell(int id, IMessage message) => players[id].Window.Take(message, Now);
+    // The gateway has nowhere to send what is for one it has dropped.
+    private void Tell(int id, IMessage message)
+    {
+        if (!players[id].Dropped)
+        {
+            players[id].Window.Take(message, Now);
+        }
+    }
 
     private sealed class Player(BotWindow window, TradeBot bot, int server)
     {
@@ -389,7 +444,9 @@ internal sealed class TradeWorld
 
         public List<int> Servers { get; } = [server];
 
-        public bool Silent { get; set; }
+        public DateTimeOffset? SilentSince { get; set; }
+
+        public bool Dropped { get; set; }
     }
 
     private sealed class Server(int number, Cell cell)
