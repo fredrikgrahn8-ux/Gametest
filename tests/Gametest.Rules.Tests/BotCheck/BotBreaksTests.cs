@@ -84,6 +84,12 @@ public class BotBreaksTests
         var next = new BotTally(1, WalkPattern.Town, T0, after: departure);
         next.Take(new Welcome(7, 900, Out, "abc"), T0);
         Assert.Equal(Out.XCm, next.Next(T0 + TimeSpan.FromSeconds(5))!.State.XCm);
+
+        // It is shot down after it came back: nobody else calls for it, and it calls once.
+        Assert.Empty(next.Actions(T0 + TimeSpan.FromSeconds(5), 0));
+        next.Take(new DistressNow((byte)DistressState.Down), T0 + TimeSpan.FromSeconds(6));
+        Assert.IsType<CallForHelp>(Assert.Single(next.Actions(T0 + TimeSpan.FromSeconds(6), 0)));
+        Assert.Empty(next.Actions(T0 + TimeSpan.FromSeconds(7), 0));
     }
 
     // It has shot the other down and emptied what it left before its own line breaks, whatever its number.
@@ -104,6 +110,7 @@ public class BotBreaksTests
         var tally = new BotTally(0, WalkPattern.Town, T0);
         tally.Take(new Welcome(7, 100, Out, "abc"), T0);
         tally.Take(new BackpackNow([new ThingSeen(11, 0, 0, CrateRecipeWire.Of(CrateRecipe.First))], 0), T0);
+        tally.Take(new TestInfo(2, []), T0);
         var departure = tally.Break(T0 + BotBreaks.At(0));
         var next = new BotTally(0, WalkPattern.Town, T0 + TimeSpan.FromSeconds(40), after: departure);
         next.Take(new Welcome(7, 900, Out with { XCm = -171_950 }, "abc"), T0 + TimeSpan.FromSeconds(41));
@@ -111,6 +118,7 @@ public class BotBreaksTests
 
         var (first, second) = (tally.Record(T0 + TimeSpan.FromSeconds(60)), next.Record(T0 + TimeSpan.FromSeconds(60)));
 
+        Assert.Equal(2, departure.Server);
         Assert.Equal((true, null), (first.Broke, first.After));
         Assert.Equal((false, departure, -171_950), (second.Broke, second.After, second.CameTo.XCm));
         var read = new[] { first, second }.Select(r => BotTally.ParseLine(BotTally.ToLine(r))).ToList();
@@ -124,10 +132,10 @@ public class BotBreaksTests
 
     private static BotRecord Broke(int player) => new(player, T0, T0 + TimeSpan.FromSeconds(30), 0) { Broke = true };
 
-    private static BotRecord Back(int player, int offCm, bool wasShotAt = false, int before = 0, double at = 30, int zCm = 40_000) =>
+    private static BotRecord Back(int player, int offCm, bool wasShotAt = false, int before = 0, double at = 30, int zCm = 40_000, int server = 1) =>
         new(player, T0 + TimeSpan.FromSeconds(50), T0 + TimeSpan.FromSeconds(90), 0)
         {
-            After = new BotDeparture(before == 0 ? player : before, Out, wasShotAt, T0 + TimeSpan.FromSeconds(at)),
+            After = new BotDeparture(before == 0 ? player : before, Out, wasShotAt, T0 + TimeSpan.FromSeconds(at), server),
             CameTo = new State(Out.XCm + offCm, zCm, 0),
         };
 
@@ -141,7 +149,7 @@ public class BotBreaksTests
 
         Assert.Equal(new BotReturns(2, 2, 0, 2, 100, 0, 0, 0), returns);
         Assert.Empty(returns.Reasons());
-        Assert.Equal("bot check: broken lines: 2 of 2 came back, 2 to where they stood (at most 100 cm off), 0 in the town, where one who is shot down wakes, 0 that went during the freeze (at most 0 cm off)", returns.Line());
+        Assert.Equal("bot check: broken lines: 2 of 2 came back, 2 to where they stood (at most 100 cm off), 0 in the town, where one who is shot down wakes, 0 to where a frozen server had last saved them (at most 0 cm off)", returns.Line());
     }
 
     [Fact]
@@ -157,27 +165,27 @@ public class BotBreaksTests
     public void OneThatFellMayComeInTheTown()
     {
         var (x, z) = DistressSignal.WakesAt(1);
-        Assert.Equal((1, 0), (BotReturns.Of([Broke(1), Back(1, x - Out.XCm, wasShotAt: true, zCm: z)], null)!.InTown, 0));
+        var returns = BotReturns.Of([Broke(1), Back(1, x - Out.XCm, wasShotAt: true, zCm: z)], null)!;
+        Assert.Equal((1, 0), (returns.InTown, returns.InPlace));
+        Assert.Empty(returns.Reasons());
         Assert.NotEmpty(BotReturns.Of([Broke(1), Back(1, x - Out.XCm, zCm: z)], null)!.Reasons());
     }
 
-    // The server that had it was frozen and never heard its last seconds: it comes to where it was saved.
+    // The server that had it was frozen, and its last seconds were lost with it: it comes to where it was saved. It went in the
+    // freeze, or since the last save before it. One that another server had has no such reason.
     [Theory]
-    [InlineData(29.9, 2_000, true)]
-    [InlineData(29.9, 3_001, false)]
-    [InlineData(22.1, 2_000, true)]
-    [InlineData(21.9, 2_000, false)]
-    [InlineData(38.1, 2_000, false)]
-    public void OneThatWentDuringTheFreezeMayComeToWhereItWasSaved(double frozenAt, int offCm, bool isWell)
+    [InlineData(29.9, 2_000, 1, true)]
+    [InlineData(29.9, 3_001, 1, false)]
+    [InlineData(29.9, 2_000, 2, false)]
+    [InlineData(29.9, 2_000, 0, false)]
+    [InlineData(22.1, 2_000, 1, true)]
+    [InlineData(21.9, 2_000, 1, false)]
+    [InlineData(34.9, 2_000, 1, true)]
+    [InlineData(35.1, 2_000, 1, false)]
+    public void OneThatAFrozenServerHadMayComeToWhereItWasSaved(double frozenAt, int offCm, int server, bool isWell)
     {
         var frozen = T0 + TimeSpan.FromSeconds(frozenAt);
-        var returns = BotReturns.Of([Broke(1), Back(1, offCm, at: 30)], frozen)!;
-
-        if (frozenAt > 30)
-        {
-            Assert.NotEmpty(returns.Reasons());
-            return;
-        }
+        var returns = BotReturns.Of([Broke(1), Back(1, offCm, at: 30, server: server)], (1, frozen))!;
 
         Assert.Equal(isWell, returns.Reasons().Count == 0);
         Assert.NotEmpty(BotReturns.Of([Broke(1), Back(1, offCm, at: 30)], null)!.Reasons());

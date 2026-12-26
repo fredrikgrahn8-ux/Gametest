@@ -38,6 +38,12 @@ public sealed class BotFall
         falls = outside && place.HeadingCentiDegrees == West;
     }
 
+    private BotFall() => falls = true;
+
+    /// <summary>One that is shot at and is back in a new window, wherever that is: it may fall yet, or lie there, and calls for help then.</summary>
+    /// <returns>What it does.</returns>
+    public static BotFall Back() => new();
+
     /// <summary>Whether the bot is one of the two, and stands still.</summary>
     public bool Stands => shoots || falls;
 

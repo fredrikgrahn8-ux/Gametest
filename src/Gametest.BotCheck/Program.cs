@@ -172,7 +172,7 @@ var firsts = bots.Where(b => b.After is null).ToList();
 var figures = new Figures(bots.Sum(b => b.HandOvers), cellMoves, firsts.Count(b => b.Player != 0), firsts.Count, history.Count,
     bots.Count(b => b.Cheater), bots.Where(b => b.Cheater).Sum(b => b.PutBacks), bots.Where(b => !b.Cheater).Sum(b => b.PutBacks),
     Figures.CheaterSecondsOf(bots), ThingCounts.Astray(bots, ledger.ThingOwners), bots.Sum(b => b.HandOversCarrying));
-var returns = BotReturns.Of(bots, frozenGiven == 2 ? frozenAt : null);
+var returns = BotReturns.Of(bots, frozenGiven == 2 ? (frozenServer, frozenAt) : null);
 foreach (var line in Verdict.Lines(counts, figures, floors, ledger, saved, six, five, returns))
 {
     Console.WriteLine(line);
