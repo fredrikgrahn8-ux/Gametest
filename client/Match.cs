@@ -2342,6 +2342,7 @@ public partial class Match : Node3D
         }
         workSites.Visible = w.WorkSites;
         silo.Visible = w.Silo;
+        buoys.Raise(w.BuoyLine);
         dayClock.Sample(w.DayMs, w.DayFixed, (long)Time.GetTicksMsec());
         weather = w.Weather;
         roster = new Roster(w.PlayerId);

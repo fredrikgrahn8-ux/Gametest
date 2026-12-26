@@ -6,6 +6,15 @@ namespace Gametest.Rules.Tests;
 public class KeptNamesTests
 {
     [Fact]
+    public void TheDrawnGroundIsAskedForWithoutATextOfItsOwn()
+    {
+        var text = File.ReadAllText(Path.Combine(Client(), "GroundView.cs"));
+        var from = text.IndexOf("DrawnSurface(float xMetres, float zMetres)", StringComparison.Ordinal);
+        Assert.True(from > 0);
+        Assert.DoesNotContain("\"", text[from..text.IndexOf("\n    }", from, StringComparison.Ordinal)], StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheBonesOfABodyAreNamedOnceAndNotForEachPoint() =>
         Assert.DoesNotContain("GetBindName(bones[", File.ReadAllText(Path.Combine(Client(), "PlainDress.cs")), StringComparison.Ordinal);
 

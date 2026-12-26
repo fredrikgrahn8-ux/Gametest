@@ -1,4 +1,5 @@
 using System.Globalization;
+using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 
 namespace Gametest.Rules;
@@ -35,6 +36,12 @@ public static class CrateLook
         ThingKind.Suit => "test suit",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "kind is not a thing kind."),
     };
+
+    /// <summary>The label of what lies on the ground: a backpack is told by its name alone, for what lies in it is told to whoever stands there.</summary>
+    /// <param name="id">The thing's id.</param>
+    /// <param name="recipe">Its recipe.</param>
+    /// <returns>"backpack", or as <see cref="Label(CrateRecipe)"/>.</returns>
+    public static string Label(int id, CrateRecipe recipe) => Backpacks.Is(id) ? "backpack" : Label(recipe);
 
     /// <summary>The label of a thing from its recipe: its name and its weight, as <see cref="Label(CrateMeasures)"/>.</summary>
     /// <param name="recipe">The thing's recipe.</param>
