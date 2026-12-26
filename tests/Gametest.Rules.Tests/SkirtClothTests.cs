@@ -221,7 +221,9 @@ public class SkirtClothTests
             Assert.InRange(place.Y - left.Hip.Y, 0, 0.2);
         }
 
-        // It reaches past the knee, and what is beside it hangs down on either side.
+        // It reaches past the knee, and what is beside it hangs lower on either side: it is not rolled up.
+        Assert.InRange(cloth.At(LeftFront).Hem.Y - cloth.At(1).Hem.Y, -1, 0);
+        Assert.InRange(cloth.At(2).Hem.Y - cloth.At(1).Hem.Y, -1, 0);
         Assert.InRange(Vector3.Dot(cloth.At(1).Hem - left.Hip, way), Vector3.Distance(left.Hip, left.Knee), 1);
         Assert.InRange(Vector3.Dot(cloth.At(LeftFront).Hem - left.Hip, outside), -0.4, -0.05);
         Assert.InRange(Vector3.Dot(cloth.At(2).Hem - left.Hip, outside), 0.05, 0.4);

@@ -44,7 +44,7 @@ public sealed class SkirtCloth
 
     // So much longer than at rest what is between two strips becomes at the most, and so much of what is over is taken back each time.
     private const float Stretch = 1.10f;
-    private const float Draws = 0.8f;
+    private const float Draws = 0.5f;
 
     // The two fronts are shut to somewhat over the middle: so far from each other they come there.
     private const float Latched = 0.02f;
@@ -54,7 +54,7 @@ public sealed class SkirtCloth
     private const float InLower = 0.16f;
     private const float Aside = 0.32f;
 
-    // No half goes higher over where it hangs from than so much of its length. Where its own thigh goes out toward it, it lies along the thigh, and so far up at the most, and does not stand up from it like a tent;
+    // No half goes higher over where it hangs from than so much of its length. Where its own thigh goes out toward it, it lies along the thigh or so much higher, and does not stand up from it like a tent;
     // where the thigh goes another way, what is before it does not draw it up either. The one is so when the thigh goes that far out its way, and the other when it goes none of it.
     private const float OnThigh = 0.12f;
     private const float OffThigh = -0.45f;
@@ -68,11 +68,12 @@ public sealed class SkirtCloth
     private const float Parts = 2f;
     private const float Splayed = 0.5f;
 
-    // But what is right over such a thigh lies on it, and does not slip off it to either side: so much, from where it goes so much the thigh's own way; and more so over one that is lifted so far toward level.
-    private const float Lies = 1f;
+    // What is over a thigh that is lifted is on the upper side of it, and neither slips off it nor hangs down through it: so when it goes that much of the thigh's own way, from none of it to wholly, and when the thigh is so far up toward level.
+    // It is lifted there the more softly the nearer it is to the thigh's edge or its end.
     private const float Over = 0.7f;
-    private const float Raised = 2f;
+    private const float Wholly = 0.92f;
     private const float Level = 0.6f;
+    private const float Fades = 2f;
 
     // And what is on the other leg's side goes aside for it: the skirt opens behind and in front, and lets it through.
     private const float Opens = 1.2f;
@@ -91,6 +92,8 @@ public sealed class SkirtCloth
     private readonly float[] beat;
     private readonly float[] highest;
     private readonly Vector3[] parted;
+    // How much each strip is over its own thigh.
+    private readonly float[] upon;
     // How far to the side its own thigh goes, of its length, where that goes out toward it.
     private readonly float[] reach;
     private readonly Vector3[] held;
@@ -112,6 +115,7 @@ public sealed class SkirtCloth
         count = strips.Count;
         (uppers, lowers, outward, beat, highest) = (new Half[count], new Half[count], new float[count], new float[count], new float[count]);
         parted = new Vector3[count];
+        upon = new float[count];
         reach = new float[count];
         (held, heldBefore, middle, hem) = (new Vector3[count], new Vector3[count], new Vector3[count], new Vector3[count]);
         for (var i = 0; i < count; i++)
@@ -230,11 +234,12 @@ public sealed class SkirtCloth
         for (var i = 0; i < count; i++)
         {
             var (thigh, from) = (i < count / 2 ? goes : otherGoes, uppers[i].Out);
-            highest[i] = float.Lerp(OffThigh, Math.Clamp(Vector3.Dot(thigh, up), OffThigh, OnThigh), Smooth(Vector3.Dot(thigh, from) / Toward));
+            highest[i] = float.Lerp(OffThigh, Math.Clamp(Vector3.Dot(thigh, up) + OnThigh, OffThigh, OnThigh), Smooth(Vector3.Dot(thigh, from) / Toward));
             var flat = Way(thigh - (up * Vector3.Dot(thigh, up)), ahead);
             var splays = Smooth(Math.Abs(Vector3.Dot(thigh, left)) / Splayed);
-            var lies = Math.Max(splays, Raised * Smooth((1 + Vector3.Dot(thigh, up)) / Level)) * Smooth((Vector3.Dot(from, flat) - Over) / (1 - Over));
-            parted[i] = ((from - (flat * Vector3.Dot(from, flat))) * (Parts * splays)) + (up * (Lies * lies));
+            var level = Smooth((1 + Vector3.Dot(thigh, up)) / Level);
+            upon[i] = Smooth((Vector3.Dot(from, flat) - Over) / (Wholly - Over)) * level;
+            parted[i] = (from - (flat * Vector3.Dot(from, flat))) * (Parts * splays * (1 - upon[i]));
             reach[i] = Vector3.Dot(thigh, left) * Smooth(Vector3.Dot(thigh, from) / Toward);
         }
     }
@@ -355,6 +360,7 @@ public sealed class SkirtCloth
     {
         for (var i = 0; i < count; i++)
         {
+            Upon(i);
             Out(i, i, 0);
             if (i < count - 1 && !IsSlit(i))
             {
@@ -371,6 +377,22 @@ public sealed class SkirtCloth
                 Out(i, i - 1, -0.5f);
             }
         }
+    }
+
+    /// <summary>What is over a thigh that is lifted stays on the upper side of it, and does not hang down through it.</summary>
+    private void Upon(int i)
+    {
+        if (upon[i] <= 0)
+        {
+            return;
+        }
+
+        ref readonly var thigh = ref limbs[i < count / 2 ? 0 : 2];
+        middle[i] += thigh.Onto(middle[i], up, upon[i]);
+        var by = thigh.Onto((middle[i] + hem[i]) / 2, up, upon[i]);
+        middle[i] += by;
+        hem[i] += by;
+        hem[i] += thigh.Onto(hem[i], up, upon[i]);
     }
 
     private void Out(int one, int other, float share)
@@ -542,6 +564,20 @@ public sealed class SkirtCloth
         /// <summary>The boot's shaft stands out a third of the way down.</summary>
         public static Limb Shin(in SkirtLeg leg, Vector3 ahead) =>
             new(leg.Knee, leg.Ankle, AtKnee, AtShaft, AtAnkle, Vector3.Dot(Way(leg.Knee - leg.Hip, -Vector3.UnitY), ahead), Vector3.Dot(Way(leg.Ankle - leg.Knee, -Vector3.UnitY), ahead));
+
+        /// <summary>How far up a place must go to be on the upper side of it; nothing where it is beside it or past its end.</summary>
+        public Vector3 Onto(Vector3 at, Vector3 up, float share)
+        {
+            var way = along * MathF.Sqrt(perSquare);
+            var side = Way(Vector3.Cross(up, way), Vector3.UnitX);
+            var above = Vector3.Cross(way, side);
+            var to = at - from;
+            var (far, aside, high) = (Vector3.Dot(to, way), Vector3.Dot(to, side), Vector3.Dot(to, above));
+            var past = Math.Max(far - along.Length(), 0);
+            var wide = end + SkirtCloth.Folds;
+            var top = (wide * wide) - (aside * aside) - (past * past);
+            return far < 0 || top <= 0 || (high > 0 && high * high >= top) ? Vector3.Zero : above * ((MathF.Sqrt(top) - high) * share * Math.Min(top / (Fades * wide * wide), 1));
+        }
 
         /// <summary>How far a place of the cloth must go to be outside, and which way: straight out, but rather the way that is said. False where it is outside.</summary>
         public bool Away(Vector3 at, Vector3 rather, float folds, out Vector3 by)
