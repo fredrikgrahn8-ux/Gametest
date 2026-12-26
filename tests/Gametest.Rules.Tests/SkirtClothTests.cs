@@ -204,6 +204,30 @@ public class SkirtClothTests
     }
 
     [Fact]
+    public void WhoKneelsAtWorkHasItOverTheKnee()
+    {
+        // The man as he kneels in the game: the left thigh is level and points well out to the side. The strip over it lies along it, and does not slip off it and leave the knee bare.
+        var left = new SkirtLeg(new(0.119f, 0.445f, -0.005f), new(0.402f, 0.476f, 0.322f), new(0.224f, 0.123f, 0.086f));
+        var right = new SkirtLeg(new(-0.115f, 0.450f, -0.004f), new(-0.181f, 0.024f, 0.042f), new(-0.193f, 0.053f, -0.418f));
+        var (lean, hips) = (Quaternion.CreateFromAxisAngle(Vector3.UnitX, 0.186f), new Vector3(0, 0.428f, -0.015f));
+        Vector3[] held = [.. Strips.Select(s => hips + Vector3.Transform(s.Held - Body, lean))];
+        var cloth = new SkirtCloth(Strips, Body);
+        cloth.Move(held, new SkirtMoment(left, right, Quaternion.CreateFromAxisAngle(Vector3.UnitX, 0.028f), Vector3.Zero, 0.02f), 0, true);
+        var way = Vector3.Normalize(left.Knee - left.Hip);
+        var outside = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, way));
+
+        foreach (var place in (Vector3[])[cloth.At(1).Middle, cloth.At(1).Hem])
+        {
+            Assert.InRange(place.Y - left.Hip.Y, 0, 0.2);
+        }
+
+        // It reaches past the knee, and what is beside it hangs down on either side.
+        Assert.InRange(Vector3.Dot(cloth.At(1).Hem - left.Hip, way), Vector3.Distance(left.Hip, left.Knee), 1);
+        Assert.InRange(Vector3.Dot(cloth.At(LeftFront).Hem - left.Hip, outside), -0.4, -0.05);
+        Assert.InRange(Vector3.Dot(cloth.At(2).Hem - left.Hip, outside), 0.05, 0.4);
+    }
+
+    [Fact]
     public void AtRestNoStripIsTurnedAndNothingGoesUnderTheGround()
     {
         var cloth = Hung(Standing);

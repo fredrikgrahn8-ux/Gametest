@@ -49,7 +49,7 @@ public sealed class SkirtCloth
     // The two fronts are shut to somewhat over the middle: so far from each other they come there.
     private const float Latched = 0.05f;
 
-    // It does not fall in toward the legs farther than this, in radians, the upper and the lower half; nor does it go farther to the side than so much of its length, but for a leg.
+    // It does not fall in toward the legs farther than this, in radians, the upper and the lower half; nor does it go farther to the side than so much of its length, or than so much beside its own thigh.
     private const float InUpper = 0.10f;
     private const float InLower = 0.16f;
     private const float Aside = 0.32f;
@@ -65,8 +65,12 @@ public sealed class SkirtCloth
     private const float Swung = 0.35f;
 
     // A thigh that goes out to the side, as on who kneels, comes up under the cloth between two strips: what hung behind it stays behind it, and what hung inside it stays there. So much, when it has gone so far to the side.
-    private const float Parts = 1.2f;
+    private const float Parts = 2f;
     private const float Splayed = 0.5f;
+
+    // But what is right over such a thigh lies on it, and does not slip off it to either side: so much, from where it goes so much the thigh's own way.
+    private const float Lies = 1f;
+    private const float Over = 0.7f;
 
     // And what is on the other leg's side goes aside for it: the skirt opens behind and in front, and lets it through.
     private const float Opens = 1.2f;
@@ -85,6 +89,8 @@ public sealed class SkirtCloth
     private readonly float[] beat;
     private readonly float[] highest;
     private readonly Vector3[] parted;
+    // How far to the side its own thigh goes, of its length, where that goes out toward it.
+    private readonly float[] reach;
     private readonly Vector3[] held;
     private readonly Vector3[] heldBefore;
     private readonly Vector3[] middle;
@@ -104,6 +110,7 @@ public sealed class SkirtCloth
         count = strips.Count;
         (uppers, lowers, outward, beat, highest) = (new Half[count], new Half[count], new float[count], new float[count], new float[count]);
         parted = new Vector3[count];
+        reach = new float[count];
         (held, heldBefore, middle, hem) = (new Vector3[count], new Vector3[count], new Vector3[count], new Vector3[count]);
         for (var i = 0; i < count; i++)
         {
@@ -223,7 +230,10 @@ public sealed class SkirtCloth
             var (thigh, from) = (i < count / 2 ? goes : otherGoes, uppers[i].Out);
             highest[i] = float.Lerp(OffThigh, Math.Clamp(Vector3.Dot(thigh, up) + OnThigh, OffThigh, OnThigh), Smooth(Vector3.Dot(thigh, from) / Toward));
             var flat = Way(thigh - (up * Vector3.Dot(thigh, up)), ahead);
-            parted[i] = (from - (flat * Vector3.Dot(from, flat))) * (Parts * Smooth(Math.Abs(Vector3.Dot(thigh, left)) / Splayed));
+            var splays = Smooth(Math.Abs(Vector3.Dot(thigh, left)) / Splayed);
+            var lies = splays * Smooth((Vector3.Dot(from, flat) - Over) / (1 - Over));
+            parted[i] = ((from - (flat * Vector3.Dot(from, flat))) * (Parts * splays)) + (up * (Lies * lies));
+            reach[i] = Vector3.Dot(thigh, left) * Smooth(Vector3.Dot(thigh, from) / Toward);
         }
     }
 
@@ -276,16 +286,16 @@ public sealed class SkirtCloth
     {
         for (var i = 0; i < count; i++)
         {
-            Within(ref middle[i], held[i], uppers[i]);
-            Within(ref hem[i], middle[i], lowers[i]);
+            Within(ref middle[i], held[i], uppers[i], reach[i]);
+            Within(ref hem[i], middle[i], lowers[i], reach[i]);
         }
 
-        void Within(ref Vector3 end, Vector3 start, in Half half)
+        void Within(ref Vector3 end, Vector3 start, in Half half, float reach)
         {
             var way = end - start;
             end += half.Out * Math.Max(half.Least - Vector3.Dot(way, half.Out), 0);
             var aside = Vector3.Dot(way - (half.Long * half.Down), left);
-            end -= left * ((aside - Math.Clamp(aside, -Aside * half.Long, Aside * half.Long)) * 0.5f);
+            end -= left * ((aside - Math.Clamp(aside, (Math.Min(reach, 0) - Aside) * half.Long, (Math.Max(reach, 0) + Aside) * half.Long)) * 0.5f);
         }
     }
 
