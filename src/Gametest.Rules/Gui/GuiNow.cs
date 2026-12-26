@@ -255,7 +255,7 @@ public static partial class GuiNow
             { Backpack: { } lies } => OfBackpack(lies),
             { Comrade: { } comrade } => OfGiving(comrade),
             { Silo: { } silo } => OfSiloDone(silo),
-            { Thing: { } thing } => Card(string.Empty, GuiWords.DoesNotFit(CellThings.KindOf(thing)), [tooMuch!], GuiWords.DoesNotFitWhy(Backpack.Fits(inBag, Packed.Of(thing), state.Ore), inBag.Length == 0)),
+            { Thing: { } thing } => Card(string.Empty, GuiWords.DoesNotFit(CellThings.KindOf(thing)), [tooMuch!], GuiWords.DoesNotFitWhy(inBag, Packed.Of(thing), state.Ore)),
             _ => OfEvening(state),
         };
     }

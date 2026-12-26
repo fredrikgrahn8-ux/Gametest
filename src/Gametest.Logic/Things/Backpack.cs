@@ -50,11 +50,8 @@ public static class Backpack
     /// <param name="thing">The thing that is to go in.</param>
     /// <param name="ore">The ore in the backpack, 0 or more.</param>
     /// <returns>Whether it fits, or what it lacks.</returns>
-    public static BackpackFit Fits(IReadOnlyList<Packed> packed, Packed thing, int ore = 0)
-    {
-        ArgumentNullException.ThrowIfNull(packed);
-        return Holds(WeightG(packed, ore) + thing.WeightG, SlotsUsed([.. packed, thing], ore));
-    }
+    public static BackpackFit Fits(IReadOnlyList<Packed> packed, Packed thing, int ore = 0) =>
+        Holds(WeightG(packed, ore) + thing.WeightG, SlotsUsed([.. packed, thing], ore));
 
     /// <summary>How much more loose ore fits beside what is packed.</summary>
     /// <param name="packed">The things in the backpack.</param>
@@ -71,10 +68,17 @@ public static class Backpack
     /// <param name="packed">The things in the backpack.</param>
     /// <param name="ore">The ore in the backpack, 0 or more.</param>
     /// <returns><see cref="BackpackFit.Fits"/> while one more fits, or what it lacks.</returns>
-    public static BackpackFit WhyNoMoreOre(IReadOnlyList<Packed> packed, int ore)
+    public static BackpackFit WhyNoMoreOre(IReadOnlyList<Packed> packed, int ore) =>
+        Holds(WeightG(packed, ore) + Outposts.Ore.GramsEach, SlotsUsed(packed, ore + 1));
+
+    /// <summary>What things and ore weigh together.</summary>
+    /// <param name="packed">The things.</param>
+    /// <param name="ore">The ore, 0 or more.</param>
+    /// <returns>The grams.</returns>
+    public static long WeightG(IReadOnlyList<Packed> packed, int ore)
     {
         ArgumentNullException.ThrowIfNull(packed);
-        return Holds(WeightG(packed, ore) + Outposts.Ore.GramsEach, SlotsUsed(packed, ore + 1));
+        return packed.Sum(p => (long)p.WeightG) + Outposts.Ore.WeightG(ore);
     }
 
     /// <summary>
@@ -100,8 +104,6 @@ public static class Backpack
 
     private static BackpackFit Holds(long weightG, int slots) =>
         weightG > MaxWeightG ? BackpackFit.TooHeavy : slots > Slots ? BackpackFit.NoSlot : BackpackFit.Fits;
-
-    private static long WeightG(IReadOnlyList<Packed> packed, int ore) => packed.Sum(p => (long)p.WeightG) + Outposts.Ore.WeightG(ore);
 
     private static int Begun(int count, int inOneSlot) => (count + inOneSlot - 1) / inOneSlot;
 }

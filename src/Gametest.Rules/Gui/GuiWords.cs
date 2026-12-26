@@ -283,18 +283,20 @@ public static partial class GuiWords
     /// <summary>"The cassette does not fit".</summary>
     public static string DoesNotFit(ThingKind kind) => $"The {CrateLook.Name(kind)} does not fit";
 
-    /// <summary>What to do about it.</summary>
-    /// <param name="fit">What it lacks.</param>
-    /// <param name="bagIsEmpty">Whether nothing lies in the bag, so that nothing can be put down.</param>
-    public static string DoesNotFitWhy(BackpackFit fit, bool bagIsEmpty) =>
-        bagIsEmpty ? "It is more than your backpack can hold."
-        : fit == BackpackFit.TooHeavy ? "It is too heavy with what you carry. Put something down first."
-        : "It needs more room in your backpack. Put something down first.";
+    /// <summary>Why it does not fit, and what to do about it where something can be done.</summary>
+    /// <param name="inBag">The things in the bag, which can be put down.</param>
+    /// <param name="thing">The thing that does not fit.</param>
+    /// <param name="ore">The ore in the bag, which cannot.</param>
+    public static string DoesNotFitWhy(IReadOnlyList<Packed> inBag, Packed thing, int ore = 0) =>
+        Backpack.Fits([], thing) != BackpackFit.Fits ? "It is more than your backpack can hold."
+        : Join(
+            Backpack.Fits(inBag, thing, ore) == BackpackFit.TooHeavy ? "It is too heavy with what you carry." : "It needs more room in your backpack.",
+            inBag.Count > 0 ? "Put something down first." : string.Empty);
 
     /// <summary>"too heavy, 0.9 kg over", rounded up, or "no room, one slot short", by the rule's own order; null when it fits.</summary>
     public static string? TooMuch(IReadOnlyList<Packed> inBag, Packed thing, int ore = 0)
     {
-        var tenths = Up(inBag.Sum(p => p.WeightG) + Gametest.Logic.Outposts.Ore.WeightG(ore) + thing.WeightG - Backpack.MaxWeightG, GramsPerTenthKilogram);
+        var tenths = Up(Backpack.WeightG(inBag, ore) + thing.WeightG - Backpack.MaxWeightG, GramsPerTenthKilogram);
         var slots = Backpack.SlotsUsed([.. inBag, thing], ore) - Backpack.Slots;
         return Backpack.Fits(inBag, thing, ore) switch
         {
@@ -431,7 +433,7 @@ public static partial class GuiWords
         Perceiving.NearCm,
         Outbox.RangeCm) / CentimetresPerMetre;
 
-    private static int Up(int amount, int unit) => (amount + unit - 1) / unit;
+    private static long Up(long amount, int unit) => (amount + unit - 1) / unit;
 
     private static string Capital(string text) => char.ToUpperInvariant(text[0]) + text[1..];
 

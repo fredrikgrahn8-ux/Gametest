@@ -44,6 +44,7 @@ still "two more hits" | It is spent. Two more hits take you down.
 how | It is the tank with the ore. Mouse wheel: faster and louder.
 how | It is the tank with the ore. Mouse wheel: faster or quieter.
 how | It is the tank with the ore. Mouse wheel: slower and quieter.
+still "too heavy" | It is too heavy with what you carry.
 still "too heavy" | It is too heavy with what you carry. Put something down first.
 still "Cut lost" | It jammed. A comrade with the tool can stop it.
 still "Cut lost" | It jammed. It waits until you work again. Then press [#] again.

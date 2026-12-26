@@ -176,8 +176,12 @@ public class BackpackTests
     }
 
     [Fact]
+    public void TheThingsAndTheOreWeighTogether() => Assert.Equal(1_000 + 96 + 400, Backpack.WeightG([Pack, Small], 10));
+
+    [Fact]
     public void AWeightOfANullListOrEntryThrows()
     {
+        Assert.Throws<ArgumentNullException>("packed", () => Backpack.WeightG(null!, 0));
         Assert.Throws<ArgumentNullException>(() => Backpack.WeightG(null!));
         var e = Assert.Throws<ArgumentException>(() => Backpack.WeightG([CrateMeasures.Of(CrateRecipe.First), null!]));
         Assert.Equal("carried", e.ParamName);

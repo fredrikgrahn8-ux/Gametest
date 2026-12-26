@@ -375,8 +375,8 @@ public class GuiPartyTests
         {
             var isFull = refusal is ThingRefusal.TooHeavy or ThingRefusal.NoSlot;
             var word = Word(new(WordKind.Refused, (int)refusal));
-            Assert.InRange(word.Words, 2, isFull ? 10 : 7);
-            Assert.Equal(isFull ? ["put something down first"] : [], word.Facts);
+            Assert.InRange(word.Words, 2, isFull ? 9 : 7);
+            Assert.Equal(isFull ? ["make room first"] : [], word.Facts);
             Assert.NotEmpty(BackpackText.Refusal((byte)refusal));
         }
 

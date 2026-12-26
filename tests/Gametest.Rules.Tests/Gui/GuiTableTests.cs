@@ -142,7 +142,9 @@ public class GuiTableTests
 
         yield return ("a thing with no slot left in the bag", new() { Thing = CrateRecipe.First, Carried = Sixteen });
         yield return ("a thing too heavy for the bag", new() { Thing = CrateRecipe.Heavy, Carried = [Torch] });
+        yield return ("a thing too heavy beside the ore, and nothing to put down", new() { Thing = CellThings.Cassette, Ore = 500 });
         yield return ("a thing too heavy for an empty bag", new() { Thing = new CrateRecipe(1000, 1000, 1000, 30, 300, 1) });
+        yield return ("a thing too heavy for any bag, and something in it", new() { Thing = new CrateRecipe(1000, 1000, 1000, 30, 300, 1), Carried = [Torch] });
         yield return ("a comrade at the lock without its tool", new() { Comrade = new(2, ThingKind.Tool) });
         yield return ("a comrade at the casing without the torch", new() { Comrade = new(2, ThingKind.Torch), Silo = At(1, WorkWay.Safe) with { Pause = JobPause.OtherHand } });
 

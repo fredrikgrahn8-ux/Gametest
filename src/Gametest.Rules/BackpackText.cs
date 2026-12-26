@@ -28,7 +28,7 @@ public static class BackpackText
         }
 
         Packed[] packed = [.. inBag.Select(Packed.Of)];
-        var grams = packed.Sum(p => (long)p.WeightG) + Gametest.Logic.Outposts.Ore.WeightG(ore);
+        var grams = Backpack.WeightG(packed, ore);
         var tenths = (grams + (GramsPerTenthKilogram / 2)) / GramsPerTenthKilogram;
         return string.Create(
             CultureInfo.InvariantCulture,

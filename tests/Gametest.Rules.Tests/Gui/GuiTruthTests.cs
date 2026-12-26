@@ -45,6 +45,19 @@ public class GuiTruthTests
         Assert.Equal("E", Shown(new() { Thing = CrateRecipe.First, Carried = [.. Sixteen.Skip(1), Suit with { Place = GearPlace.ChestPlate }] })[0].Key);
     }
 
+    // Ore cannot be put down, and what no bag takes is not helped by putting things down.
+    [Fact]
+    public void OnlyWhatCanBePutDownIsAskedFor()
+    {
+        static string? Why(GuiState state) => Assert.Single(Shown(state)).Why;
+
+        Assert.Equal("It is too heavy with what you carry.", Why(new() { Thing = CellThings.Cassette, Ore = 500 }));
+        Assert.Equal("It is too heavy with what you carry. Put something down first.", Why(new() { Thing = CellThings.Cassette, Ore = 500, Carried = [Torch] }));
+        var forNoBag = new CrateRecipe(1000, 1000, 1000, 30, 300, 1);
+        Assert.Equal("It is more than your backpack can hold.", Why(new() { Thing = forNoBag }));
+        Assert.Equal("It is more than your backpack can hold.", Why(new() { Thing = forNoBag, Carried = [Torch], Ore = 10 }));
+    }
+
     // Also of a bag that holds more than the rules let in, as one packed before they changed.
     [Fact]
     public void WhatIsLackingIsCountedInSlotsOrKilograms()

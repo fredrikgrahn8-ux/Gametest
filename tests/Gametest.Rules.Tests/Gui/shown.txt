@@ -435,10 +435,19 @@ Alt: Card BottomMiddle {21} The crate does not fit, no room, one slot short // I
 new: Card BottomMiddle {22} The crate does not fit, too heavy, 0.9 kg over // It is too heavy with what you carry. Put something down first.
 known: Card BottomMiddle {10} The crate does not fit, too heavy, 0.9 kg over (more)
 Alt: Card BottomMiddle {22} The crate does not fit, too heavy, 0.9 kg over // It is too heavy with what you carry. Put something down first.
+== a thing too heavy beside the ore, and nothing to put down
+new: Card BottomMiddle {18} The cassette does not fit, too heavy, 1.0 kg over // It is too heavy with what you carry.
+known: Card BottomMiddle {10} The cassette does not fit, too heavy, 1.0 kg over (more)
+Alt: Card BottomMiddle {18} The cassette does not fit, too heavy, 1.0 kg over // It is too heavy with what you carry.
+Alt: Self BottomLeft {9} 0.0 cells on your account, 500 ore, 20.0 kg
 == a thing too heavy for an empty bag
 new: Card BottomMiddle {18} The crate does not fit, too heavy, 20.9 kg over // It is more than your backpack can hold.
 known: Card BottomMiddle {10} The crate does not fit, too heavy, 20.9 kg over (more)
 Alt: Card BottomMiddle {18} The crate does not fit, too heavy, 20.9 kg over // It is more than your backpack can hold.
+== a thing too heavy for any bag, and something in it
+new: Card BottomMiddle {18} The crate does not fit, too heavy, 24.3 kg over // It is more than your backpack can hold.
+known: Card BottomMiddle {10} The crate does not fit, too heavy, 24.3 kg over (more)
+Alt: Card BottomMiddle {18} The crate does not fit, too heavy, 24.3 kg over // It is more than your backpack can hold.
 == a comrade at the lock without its tool
 new: Card BottomMiddle {20} [E] Give the breaching tool to Player 2 // It stops the countdown in their lock. Then they carry it, not you.
 known: Card BottomMiddle {7} [E] Give the breaching tool to Player 2 (more)
@@ -1086,13 +1095,13 @@ new: Word Top {3} Nothing within reach
 known: Word Top {3} Nothing within reach
 Alt: Word Top {3} Nothing within reach
 == refused: TooHeavy
-new: Word Top {9} Too heavy for the backpack, put something down first
-known: Word Top {9} Too heavy for the backpack, put something down first
-Alt: Word Top {9} Too heavy for the backpack, put something down first
+new: Word Top {8} Too heavy for the backpack, make room first
+known: Word Top {8} Too heavy for the backpack, make room first
+Alt: Word Top {8} Too heavy for the backpack, make room first
 == refused: NoSlot
-new: Word Top {10} No free slot in the backpack, put something down first
-known: Word Top {10} No free slot in the backpack, put something down first
-Alt: Word Top {10} No free slot in the backpack, put something down first
+new: Word Top {9} No free slot in the backpack, make room first
+known: Word Top {9} No free slot in the backpack, make room first
+Alt: Word Top {9} No free slot in the backpack, make room first
 == refused: NotYours
 new: Word Top {5} You do not carry that
 known: Word Top {5} You do not carry that

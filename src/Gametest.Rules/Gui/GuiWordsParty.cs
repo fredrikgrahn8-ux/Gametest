@@ -292,7 +292,7 @@ public static partial class GuiWords
 
     // What to do about it, where the title does not say it.
     private static IReadOnlyList<string> RefusalFacts(ThingRefusal refusal) =>
-        refusal is ThingRefusal.TooHeavy or ThingRefusal.NoSlot ? ["put something down first"] : [];
+        refusal is ThingRefusal.TooHeavy or ThingRefusal.NoSlot ? ["make room first"] : [];
 
     // The player who stopped it, or took over by hand, is told nothing new.
     private static string? WhyNotByItself(Word word) => (SafelyReason)word.Number switch
