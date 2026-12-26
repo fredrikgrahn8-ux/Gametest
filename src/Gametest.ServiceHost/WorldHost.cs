@@ -13,7 +13,7 @@ namespace Gametest.ServiceHost;
 /// registry, the store and the players in transit, and it sends the replies, so all of them stay single-threaded. Once a second, after the check
 /// for silent servers, the registry's cell manager may change the map by load.
 /// </summary>
-public sealed class WorldHost(World world, Registry registry, IRegistryStore store, string presetJson, INatsClient nats, TextWriter log, TimeProvider time)
+public sealed partial class WorldHost(World world, Registry registry, IRegistryStore store, string presetJson, INatsClient nats, TextWriter log, TimeProvider time)
 {
     private static readonly TimeSpan CheckEvery = TimeSpan.FromSeconds(1);
 
@@ -82,7 +82,8 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
     public byte[] MapAnswer() => Codec.EncodeInternal(registry.Map);
 
     /// <summary>
-    /// Empties the registry's store and writes the starting map, then runs until cancelled or until a part fails.
+    /// Empties the registry's store and writes the starting map, reads the players of a world that is kept, then runs until
+    /// cancelled or until a part fails.
     /// Returns false on failure.
     /// </summary>
     public async Task<bool> RunAsync(CancellationToken cancellation)
@@ -91,6 +92,18 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         await store.SaveMapAsync(registry.Map, cancellation).ConfigureAwait(false);
         await log.WriteLineAsync(store is MemoryRegistryStore ? "registry: in memory" : "registry: PostgreSQL").ConfigureAwait(false);
         await log.WriteLineAsync($"world clock: origin {Clock.OriginUnixMs}, {Goes(Clock)} from {Clock.StartAtMs} ms").ConfigureAwait(false);
+        if (KeepsWorld)
+        {
+            try
+            {
+                await ResumeAsync(cancellation).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+            {
+                return true;
+            }
+        }
+
         return await Supervisor.RunAsync("the world module", log, cancellation, ListenAsync, ClockAsync, LoopAsync).ConfigureAwait(false);
     }
 

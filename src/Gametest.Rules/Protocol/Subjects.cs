@@ -73,6 +73,18 @@ public static class Subjects
         return $"{SiloAnswersRoot}.{unique}.>";
     }
 
+    /// <summary>The root the saving service's answers about the players' saved rows come back under; outside <c>_INBOX</c>, as <see cref="ThingsAnswersRoot"/>.</summary>
+    public const string PlayersAnswersRoot = "answers.players";
+
+    /// <summary><c>answers.players.&lt;unique&gt;.&gt;</c>: one listener's wildcard for the answers about the players' saved rows; the turn of the ask is the last token of a reply subject.</summary>
+    /// <param name="unique">The listener's own token.</param>
+    /// <returns>The wildcard.</returns>
+    public static string PlayersAnswers(string unique)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(unique);
+        return $"{PlayersAnswersRoot}.{unique}.>";
+    }
+
     private static readonly string[] CellKinds = ["joined", "left", "state", "handover", "shadows", "taken"];
 
     /// <summary><c>cell.&lt;server&gt;.&lt;kind&gt;</c>, where kind is joined, left, state, handover, shadows or taken.</summary>

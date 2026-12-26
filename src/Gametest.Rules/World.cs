@@ -1,3 +1,4 @@
+using Gametest.Logic;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules;
@@ -68,6 +69,26 @@ public sealed class World(Preset preset, Registry registry)
 
     /// <summary>Where a player that has left was last judged to be, and what it was then, from the cell server that had it.</summary>
     public void Saw(int playerId, LastSeen last) => lastSeen[playerId] = last;
+
+    /// <summary>
+    /// The players that are kept from an evening before, in a world where one who is down wakes in the outpost: those who lay
+    /// down when all was closed are known as they lay, so that when they come in again their time is long up, and what they had
+    /// stays where they fell. The others are left out, and begin at their places, whole.
+    /// </summary>
+    /// <param name="saved">Every saved player.</param>
+    public void Resume(IReadOnlyList<SavedPlayer> saved)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        if (!(preset.Outpost && preset.Distress))
+        {
+            return;
+        }
+
+        foreach (var (player, turn) in saved.Where(s => s.Player.Body == (byte)BodyState.Downed).Select(s => (s.Player, s.Turn)))
+        {
+            Saw(player.PlayerId, new LastSeen(player.State, player.Suit, player.Body, player.CalledAt != 0 ? player.CalledAt : turn));
+        }
+    }
 
     private JoinReply Reply(int playerId, int index)
     {

@@ -155,4 +155,23 @@ public class SavesTests
         Assert.Null(Saves.SiloLost(SiloAtTwo, SiloAtTwo, 2));
         Assert.Null(Saves.SiloLost(SiloAtOne, SiloAtOne, 1));
     }
+
+    // In a kept world the row of the silo is asked for by the silo's own id: another server may have written it last evening.
+    [Fact]
+    public void ItsOwnSiloIsPassedOverOnlyInAKeptWorld()
+    {
+        Assert.False(Saves.TakesSiloOf(1, 1, keepsWorld: true));
+        Assert.True(Saves.TakesSiloOf(1, 1, keepsWorld: false));
+        Assert.True(Saves.TakesSiloOf(2, 1, keepsWorld: true));
+        Assert.True(Saves.TakesSiloOf(2, 1, keepsWorld: false));
+    }
+
+    [Fact]
+    public void TheSiloIsTakenOverOnlyFromAFallenServer()
+    {
+        Assert.True(Saves.SiloTakenOver(SiloAtTwo, SiloAtOne, 1, [new Move(2, 1)]));
+        Assert.False(Saves.SiloTakenOver(SiloAtTwo, SiloAtOne, 1, []));
+        Assert.False(Saves.SiloTakenOver(SiloAtOne, SiloAtOne, 1, [new Move(2, 1)]));
+        Assert.False(Saves.SiloTakenOver(SiloAtTwo, SiloAtOne, 2, [new Move(2, 1)]));
+    }
 }

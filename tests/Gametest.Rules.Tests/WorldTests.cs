@@ -1,5 +1,9 @@
 using Gametest.Logic;
+using Gametest.Logic.Ledger;
+using Gametest.Logic.Outposts;
+using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Tests.Outposts;
 
 namespace Gametest.Rules.Tests;
 
@@ -210,4 +214,80 @@ public class WorldTests
         Assert.Equal(1, second.Server);
         Assert.Equal(500, second.Place.XCm);
     }
+
+    // Everything was closed while it lay there, by the silo with ore. The next evening its time is long up: its goods stay where
+    // it fell, and it stands in the outpost.
+    [Theory]
+    [InlineData(0u)]
+    [InlineData(1_150u)]
+    public void OneSavedLyingDownWakesAtOnceInTown(uint calledAt)
+    {
+        var world = WorldOver(OutpostPresetTests.Load("evening"), out _);
+        world.Resume([Saved(1, BodyState.Downed, calledAt)]);
+
+        var reply = world.Join(1);
+
+        Assert.Equal(new JoinReply(2, Fell, 1, 0, 0, (byte)BodyState.Downed, calledAt == 0 ? SavedAt : calledAt), reply);
+        var evening = new OutpostWorld();
+        evening.Book.Book(OutpostWorld.ToTransfer(OutpostBookings.StartOre(1, 300)));
+        var cell = new Cell { Outpost = true, Distress = true };
+        cell.Tick(900_000);
+        cell.Join(1, reply.Place, "abc", condition: new Condition(reply.Suit, (BodyState)reply.Body), calledAt: reply.CalledAt);
+        evening.Tell(cell, 900_001);
+        var fall = Assert.Single(cell.Falls(OutpostWorld.By(2), 900_001));
+        Assert.Equal((Fell.XCm, Fell.ZCm), (fall.XCm, fall.ZCm));
+        Assert.True(cell.SettleDistress(fall.Key, evening.Book.Book(OutpostWorld.ToTransfer(fall), fall.XCm, fall.ZCm), 900_002));
+
+        var (x, z) = DistressSignal.WakesAt(1);
+        var stands = Assert.Single(cell.Members).State;
+        Assert.Equal((x, z, 0), (stands.XCm, stands.ZCm, cell.OreOf(1)));
+        Assert.Equal((byte)BodyState.Healthy, cell.LastSeenOf(1)!.Body);
+        Assert.Equal((0, 300), (evening.Ore(LedgerAccount.Player(1)), evening.Ore(LedgerAccount.Thing(Backpacks.IdOf(1, 1)))));
+        evening.Holds();
+    }
+
+    [Fact]
+    public void OneSavedStandingFarOutBeginsInTown()
+    {
+        var preset = OutpostPresetTests.Load("evening");
+        var world = WorldOver(preset, out _);
+        world.Resume([Saved(1, BodyState.Healthy), Saved(2, BodyState.Damaged)]);
+
+        Assert.Equal(new JoinReply(1, preset.PlaceFor(0), 1), world.Join(1));
+        Assert.Equal(new JoinReply(1, preset.PlaceFor(1), 2), world.Join(2));
+    }
+
+    [Fact]
+    public void WithoutDistressNooneIsResumed()
+    {
+        var preset = OutpostPresetTests.Load("evening") with { Distress = false };
+        var world = WorldOver(preset, out _);
+        world.Resume([Saved(1, BodyState.Downed)]);
+
+        Assert.Equal(new JoinReply(1, preset.PlaceFor(0), 1), world.Join(1));
+    }
+
+    // Woken and gone to another place before it leaves: the evening before is not told of again.
+    [Fact]
+    public void WhatIsKnownFromTheEveningBeforeHoldsUntilSomethingNewerIsTold()
+    {
+        var preset = OutpostPresetTests.Load("evening");
+        var world = WorldOver(preset, out _);
+        world.Resume([Saved(1, BodyState.Downed)]);
+
+        // The window was closed before it came in.
+        world.Join(1);
+        world.LeaveUnseen(1);
+        Assert.Equal((byte)BodyState.Downed, world.Join(1).Body);
+
+        world.Leave(1);
+        Assert.Equal(new JoinReply(1, preset.PlaceFor(0), 1), world.Join(1));
+    }
+
+    private const uint SavedAt = 1_225;
+
+    private static readonly State Fell = new(-900, 0, 9_000);
+
+    private static SavedPlayer Saved(int player, BodyState body, uint calledAt = 0) =>
+        new(new HandOver(player, Fell, 40, Suit: body == BodyState.Healthy ? (byte)80 : (byte)0, Body: (byte)body, Ore: 300, DownedAt: body == BodyState.Downed ? 1_100u : 0, CalledAt: calledAt), 0, 0, 0, SavedAt, 7);
 }

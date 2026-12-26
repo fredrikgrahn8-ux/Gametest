@@ -45,6 +45,34 @@ public static class Saves
     }
 
     /// <summary>
+    /// Whether the silo in the answer about the saves of cell server <paramref name="from"/> is taken by <paramref name="server"/>.
+    /// Its own is passed over in a world that is kept: the other server may have written the silo last, on another evening, and
+    /// so its owner asks for it by the silo's own id.
+    /// </summary>
+    /// <param name="from">The server whose saves were asked for.</param>
+    /// <param name="server">The server that asked.</param>
+    /// <param name="keepsWorld">Whether the world is kept.</param>
+    /// <returns>Whether it is taken.</returns>
+    public static bool TakesSiloOf(int from, int server, bool keepsWorld) => !(keepsWorld && from == server);
+
+    /// <summary>
+    /// Whether <paramref name="server"/> has got the silo's place from a server that fell: <paramref name="moves"/> has moves,
+    /// and it did not own the place in <paramref name="before"/> and owns it in <paramref name="after"/>.
+    /// </summary>
+    /// <param name="before">The partition before.</param>
+    /// <param name="after">The partition after.</param>
+    /// <param name="server">The server.</param>
+    /// <param name="moves">What moved.</param>
+    /// <returns>Whether it has.</returns>
+    public static bool SiloTakenOver(Partition before, Partition after, int server, IReadOnlyList<Move> moves)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(after);
+        ArgumentNullException.ThrowIfNull(moves);
+        return moves.Count > 0 && !OwnsSilo(before, server) && OwnsSilo(after, server);
+    }
+
+    /// <summary>
     /// The server that owned the silo's place in <paramref name="before"/>, when the place moved to <paramref name="server"/>
     /// in a live move: <paramref name="moves"/> is empty, <paramref name="server"/> did not own it before and owns it
     /// after; else null (a takeover or a restart in place sends moves and loads by server).

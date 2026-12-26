@@ -1,0 +1,253 @@
+using System.Collections.Concurrent;
+using System.Text;
+using Gametest.CellServer;
+using Gametest.Logic;
+using Gametest.Logic.Ledger;
+using Gametest.Logic.Outposts;
+using Gametest.Logic.Things;
+using Gametest.Rules;
+using Gametest.Rules.Ledger;
+using Gametest.Rules.Protocol;
+using Gametest.Rules.Saving;
+using Gametest.Services.Economy;
+using Gametest.Services.Saving;
+
+namespace Gametest.Services.Tests;
+
+/// <summary>
+/// One cell server that runs, with the real saving and the real ledger behind it, and the world module and the gateway in the
+/// test's hand. Another one with the same stores is the next evening, or the server that takes over.
+/// </summary>
+internal sealed class OneCellServer : IAsyncDisposable
+{
+    public static readonly State AtLocker = At(OutpostPlace.Locker);
+    public static readonly State FarOut = new(-900, 0, 9_000);
+
+    // As in the evening's preset.
+    private const int Border = -150_000;
+
+    private const string Json = """{ "name": "one", "silo": true, "outpost": true, "distress": true, "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ] }""";
+
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+
+    private readonly int server;
+    private readonly long fence;
+    private readonly FakeNats nats = new();
+    private readonly SavingModule saving;
+    private readonly EconomyModule economy;
+    private readonly CancellationTokenSource stopping = new();
+    private readonly ConcurrentQueue<(string Subject, byte[] Data)> published = new();
+    private readonly ConcurrentQueue<(string Subject, byte[] Data, string ReplyTo)> held = new();
+    private readonly ConcurrentQueue<(string Subject, string ReplyTo)> asked = new();
+    private readonly Lines log = new();
+    private readonly Task<bool> running;
+    private readonly CellInbox inbox;
+
+    /// <summary>Starts it.</summary>
+    /// <param name="saves">The saved world.</param>
+    /// <param name="ledger">The ledger.</param>
+    /// <param name="server">Its number.</param>
+    /// <param name="owners">Who owns the west of the border, with the town, and the east of it, with the silo; null when it has all.</param>
+    /// <param name="keepsWorld">Whether the world has a name.</param>
+    /// <param name="fence">Its fencing number.</param>
+    /// <param name="cell">Its cell; null for a new one.</param>
+    /// <param name="silentTo">The subjects that nobody answers yet (<see cref="AnswerHeldAsync"/>).</param>
+    public OneCellServer(ISaveStore saves, ILedgerStore ledger, int server = 1, (int West, int East)? owners = null, bool keepsWorld = true, long fence = 10, Cell? cell = null, params string[] silentTo)
+    {
+        this.server = server;
+        this.fence = fence;
+        saving = new SavingModule(saves);
+        economy = new EconomyModule(ledger);
+        Silent = [.. silentTo];
+        nats.Published = (subject, data) => published.Enqueue((subject, data));
+        nats.Asked = Ask;
+        var preset = Preset.Parse(Json);
+        var (west, east) = owners ?? (server, server);
+        Map = Partition.SplitAtX(Border, west, east).ToMap(1, []);
+        Cell = cell ?? new Cell { Outpost = true, Distress = true, Silo = true, TakesOre = true, SideBySide = true, TwoHands = true };
+        inbox = CellInbox.OpenAsync(nats, server, stopping.Token).GetAwaiter().GetResult();
+        var host = new CellHost(Cell, preset, server, fence, Map, "abc", nats, inbox, log) { Clock = default, KeepsWorld = keepsWorld };
+        running = host.RunAsync(stopping.Token);
+    }
+
+    /// <summary>Gets the cell; only for a test that has stopped the server, or that made it.</summary>
+    public Cell Cell { get; }
+
+    public PartitionMap Map { get; private set; }
+
+    /// <summary>Gets the subjects whose questions are not answered; they are held, and can be answered later.</summary>
+    public ConcurrentBag<string> Silent { get; private set; }
+
+    /// <summary>Gets what it has said, a line each.</summary>
+    public IReadOnlyList<string> Log => [.. log.Said];
+
+    /// <summary>Gets every save that was sent, in order.</summary>
+    public IReadOnlyList<SaveRequest> Saves => [.. All<SaveRequest>(Subjects.SavingSave)];
+
+    public static State At(OutpostPlace place) => new(Outpost.Of(place).XCm + 100, Outpost.Of(place).ZCm, 0);
+
+    /// <summary>A turn of an evening before this one.</summary>
+    /// <param name="turnsAgo">How long ago.</param>
+    /// <returns>The turn.</returns>
+    public static uint Ago(uint turnsAgo = 5_000) => TurnClock.TurnAt(DateTimeOffset.UtcNow) - turnsAgo;
+
+    /// <summary>What a player has on it when it comes: its suit and its tool, out of its locker.</summary>
+    /// <param name="ledger">The ledger.</param>
+    /// <param name="player">The player.</param>
+    /// <returns>The suit and the tool.</returns>
+    public static async Task<(int Suit, int Tool)> FetchAsync(ILedgerStore ledger, int player = 1)
+    {
+        var stock = Locker.StockOf(player);
+        var (suit, tool) = (stock.Single(s => s.Recipe == GearThings.TestSuit).Id, stock.Single(s => s.Recipe == GearThings.TestTool).Id);
+        var economy = new EconomyModule(ledger);
+        foreach (var booking in OutpostBookings.StockLocker(player).Concat([OutpostBookings.TakeFromLocker(suit, player, 1), OutpostBookings.TakeFromLocker(tool, player, 1)]))
+        {
+            var reply = Codec.DecodeInternal<BookReply>((await economy.AnswerLedgerAsync(Subjects.EconomyBook, Codec.EncodeInternal(booking), CancellationToken.None))!);
+            Assert.Equal(BookOutcome.Booked, (BookOutcome)reply.Outcome);
+        }
+
+        return (suit, tool);
+    }
+
+    /// <summary>A save as a cell server sent it on an evening before.</summary>
+    /// <param name="saves">The saved world.</param>
+    /// <param name="by">The cell server.</param>
+    /// <param name="player">A player, or null.</param>
+    /// <param name="silo">The silo, or null.</param>
+    /// <param name="turn">The turn; <see cref="Ago"/> for 0.</param>
+    /// <returns>When it is kept.</returns>
+    public static async Task SavedAsync(ISaveStore saves, int by, HandOver? player = null, SavedSilo? silo = null, uint turn = 0)
+    {
+        var request = new SaveRequest(by, 1, turn == 0 ? Ago() : turn, player is null ? [] : [new SavedPlayer(player, 0, 0, 0)], silo);
+        Assert.NotNull(await new SavingModule(saves).AnswerSavingAsync(Subjects.SavingSave, Codec.EncodeInternal(request), CancellationToken.None));
+    }
+
+    public IEnumerable<T> All<T>(string subject)
+        where T : class, IInternalMessage => published.Where(p => p.Subject == subject).Select(p => Codec.DecodeInternal<T>(p.Data));
+
+    /// <summary>What a player was sent, in order.</summary>
+    /// <typeparam name="T">The kind of message.</typeparam>
+    /// <param name="player">The player.</param>
+    /// <returns>The messages.</returns>
+    public IReadOnlyList<T> Told<T>(int player = 1)
+        where T : IMessage => [.. published.Where(p => p.Subject == Subjects.ToPlayer).Select(p => Codec.DecodeEnvelope(p.Data)).Where(e => e.PlayerId == player).Select(e => Codec.Decode(e.Payload)).OfType<T>()];
+
+    public void Join(State at, int player = 1, JoinReply? reply = null) =>
+        Give("joined", player, Codec.EncodeInternal(reply ?? new JoinReply(server, at, 1)));
+
+    public void Leave(int player = 1) => Give("left", player, []);
+
+    public void Send(IMessage message, int player = 1) => Give("state", player, Codec.Encode(message));
+
+    /// <summary>The world module gives another server's cells to this one, or a server that came back its own.</summary>
+    /// <param name="from">The server that had them.</param>
+    public void TakesOverFrom(int from) => GetsAll([new Move(from, server)]);
+
+    /// <summary>The world module moves the other server's cells to this one while both live.</summary>
+    public void IsGivenTheRest() => GetsAll([]);
+
+    /// <summary>Answers what was asked and not answered, as it is now, and all that is asked after it.</summary>
+    /// <param name="subject">The subject.</param>
+    /// <returns>When it is answered.</returns>
+    public async Task AnswerHeldAsync(string subject)
+    {
+        Silent = [.. Silent.Where(s => s != subject)];
+        while (held.TryDequeue(out var ask))
+        {
+            await AnswerAsync(ask.Subject, ask.Data, ask.ReplyTo);
+        }
+    }
+
+    /// <summary>Where the first question on a subject was to be answered.</summary>
+    /// <param name="subject">The subject.</param>
+    /// <returns>Where.</returns>
+    public string FirstReplyTo(string subject) => asked.First(a => a.Subject == subject).ReplyTo;
+
+    /// <summary>Puts an answer in its inbox by hand.</summary>
+    /// <param name="replyTo">Where it was asked to come.</param>
+    /// <param name="data">The answer.</param>
+    public void Give(string replyTo, byte[] data) => nats.Give(replyTo, data);
+
+    public async Task UntilAsync(Func<bool> so)
+    {
+        var until = DateTimeOffset.UtcNow + Patience;
+        while (!so())
+        {
+            Assert.True(DateTimeOffset.UtcNow < until, $"it never came to that; the log: {string.Join(Environment.NewLine, Log)}");
+            await Task.Delay(10);
+        }
+    }
+
+    /// <summary>Waits until a turn in which every player is saved is well past.</summary>
+    /// <returns>When it is.</returns>
+    public Task PastASaveTurnAsync()
+    {
+        var turn = TurnClock.TurnAt(DateTimeOffset.UtcNow);
+        while (!Cell.SavesAt(++turn))
+        {
+        }
+
+        return UntilAsync(() => TurnClock.TurnAt(DateTimeOffset.UtcNow) > turn + 2);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await stopping.CancelAsync();
+        Assert.True(await running, string.Join(Environment.NewLine, Log));
+        await inbox.DisposeAsync();
+        stopping.Dispose();
+    }
+
+    private void GetsAll(Move[] moves)
+    {
+        Map = Partition.SplitAtX(Border, server, server).ToMap(Map.Version + 1, []);
+        nats.Give(Subjects.PartitionChanged, Codec.EncodeInternal(new PartitionChanged(Map, moves)));
+    }
+
+    private void Give(string what, int player, byte[] payload) =>
+        nats.Give(Subjects.Cell(server, what), Codec.EncodeEnvelope(new Envelope(player, true, payload)));
+
+    private void Ask(string subject, byte[] data, string replyTo)
+    {
+        asked.Enqueue((subject, replyTo));
+        if (subject == Subjects.WorldOwned)
+        {
+            nats.Give(replyTo, Codec.EncodeInternal(new OwnedReply(Verdict.Accepted, fence, Map, Codec.DecodeInternal<OwnedReport>(data).Number)));
+            return;
+        }
+
+        if (Silent.Contains(subject))
+        {
+            held.Enqueue((subject, data, replyTo));
+            return;
+        }
+
+        _ = AnswerAsync(subject, data, replyTo);
+    }
+
+    private async Task AnswerAsync(string subject, byte[] data, string replyTo)
+    {
+        var answer = subject.StartsWith("service.saving.", StringComparison.Ordinal)
+            ? await saving.AnswerSavingAsync(subject, data, CancellationToken.None)
+            : await economy.AnswerLedgerAsync(subject, data, CancellationToken.None);
+        if (answer is not null)
+        {
+            nats.Give(replyTo, answer);
+        }
+    }
+
+    private sealed class Lines : TextWriter
+    {
+        public ConcurrentQueue<string> Said { get; } = new();
+
+        public override Encoding Encoding => Encoding.UTF8;
+
+        public override void WriteLine(string? value) => Said.Enqueue(value ?? string.Empty);
+
+        public override Task WriteLineAsync(string? value)
+        {
+            WriteLine(value);
+            return Task.CompletedTask;
+        }
+    }
+}

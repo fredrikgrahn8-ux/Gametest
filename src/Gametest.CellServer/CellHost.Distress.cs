@@ -15,6 +15,7 @@ public sealed partial class CellHost
         foreach (var (playerId, up, place, backpack) in cell.WokenToTell())
         {
             log.WriteLine($"distress: player {playerId} wakes in the outpost");
+            saveNow.Add(playerId);
             toPlayers.Add((playerId, true, up));
             toPlayers.Add((playerId, true, place));
             toPlayers.Add((playerId, true, backpack));

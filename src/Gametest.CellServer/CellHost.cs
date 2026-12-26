@@ -273,6 +273,8 @@ public sealed partial class CellHost
             return;
         }
 
+        TakeSavedPlayers();
+
         // The ledger's answers first, so this turn's actions see what it has booked.
         TakeLedgerReplies(turn, toPlayers);
         if (replaced)
@@ -403,6 +405,7 @@ public sealed partial class CellHost
 
         foreach (var (playerId, move) in ended)
         {
+            saveNow.Add(playerId);
             await log.WriteLineAsync(move.IsSwap
                 ? string.Create(CultureInfo.InvariantCulture, $"gear: player {playerId} swapped thing {move.Out} for thing {move.Thing} in place {(byte)move.To}")
                 : string.Create(CultureInfo.InvariantCulture, $"gear: player {playerId} put thing {move.Thing} in place {(byte)move.To}")).ConfigureAwait(false);
@@ -411,6 +414,7 @@ public sealed partial class CellHost
         await BookAsync(turn, cancellation).ConfigureAwait(false);
         await AskThingsAsync(turn, cancellation).ConfigureAwait(false);
         await AskLoadsAsync(cancellation).ConfigureAwait(false);
+        await AskKeptAsync(turn, cancellation).ConfigureAwait(false);
         await MoveSiloAsync(turn, cancellation).ConfigureAwait(false);
         await SaveAsync(turn, cancellation).ConfigureAwait(false);
         if (replaced)
@@ -527,7 +531,7 @@ public sealed partial class CellHost
                 log.WriteLine(string.Create(
                     CultureInfo.InvariantCulture,
                     $"loads the save of cell server {loaded.Server}: {loaded.Players.Length} players, the newest {NewestAgeSeconds(loaded.Players, turn):0.0} s old"));
-                if (loaded.Silo is { } silo && Saves.OwnsSilo(partition, server))
+                if (loaded.Silo is { } silo && Saves.OwnsSilo(partition, server) && TakesSiloFrom(loaded.Server))
                 {
                     TakeSilo(loaded.Server, silo);
                 }
@@ -537,7 +541,16 @@ public sealed partial class CellHost
         while (inbox.TryReadLoadThingReply(out var askedIn, out var data))
         {
             // A reply that is not a thing load answer, or that answers no ask or an older one, ends no wait: the wait runs out.
-            if (Codec.TryDecodeInternal<LoadThingReply>(data) is { } moved && moved.IsValid() && moved.ThingId == Silo.ThingId && askedIn == siloMoveAskedTurn)
+            if (Codec.TryDecodeInternal<LoadThingReply>(data) is not { } moved || !moved.IsValid() || moved.ThingId != Silo.ThingId)
+            {
+                continue;
+            }
+
+            if (siloWanted.Answered(Silo.ThingId, askedIn))
+            {
+                TakeKeptSilo(moved);
+            }
+            else if (askedIn == siloMoveAskedTurn)
             {
                 siloMoveAskedTurn = null;
                 siloMoveAwaitedUntil = null;
@@ -957,7 +970,8 @@ public sealed partial class CellHost
         var owns = Saves.OwnsSilo(partition, server);
         if (lost is { } loss && !owns)
         {
-            var awaiting = siloMoveAwaitedUntil is not null;
+            var awaiting = siloMoveAwaitedUntil is not null || siloWanted.Any;
+            siloWanted.Forget(Silo.ThingId);
             siloMoveFrom = 0;
             siloMoveAskAt = null;
             siloMoveAwaitedUntil = null;
@@ -1008,6 +1022,12 @@ public sealed partial class CellHost
         if (siloMoveAwaitedUntil is { } until && turn > until)
         {
             siloMoveAwaitedUntil = null;
+            if (KeepsWorld)
+            {
+                // The silo is from an evening before too, so it is not begun anew here: it is asked for until it comes.
+                siloMoveAskedTurn = null;
+                siloWanted.Want(Silo.ThingId);
+            }
         }
     }
 
@@ -1041,16 +1061,16 @@ public sealed partial class CellHost
         var adopted = adoptedThisTurn.ToList();
         adoptedThisTurn.Clear();
         var fresh = DateTimeOffset.UtcNow - verdictAt <= SaveFreshFor;
-        IReadOnlyList<HandOver> players = Cell.SavesAt(turn)
+        var players = PlayersToKeep(Cell.SavesAt(turn)
             ? cell.Saves()
-            : [.. adopted.Distinct().Select(cell.SaveOf).OfType<HandOver>()];
+            : [.. adopted.Distinct().Select(cell.SaveOf).OfType<HandOver>()]);
         var changedThisTurn = cell.Finished.Count > 0 || cell.Taken.Count > 0 || cell.OreFetched;
         foreach (var expired in loadsPending.Where(p => turn > p.Value).Select(p => p.Key).ToList())
         {
             loadsPending.Remove(expired);
         }
 
-        var siloSave = Saves.SiloFor(cell, partition, server, turn, changedThisTurn, loadsPending.Count > 0 || siloMoveAwaitedUntil is not null);
+        var siloSave = Saves.SiloFor(cell, partition, server, turn, changedThisTurn, loadsPending.Count > 0 || siloMoveAwaitedUntil is not null || siloWanted.Any);
         if (fresh && (players.Count > 0 || siloSave is not null))
         {
             try
@@ -1407,6 +1427,7 @@ public sealed partial class CellHost
 
                     forwards.Remove(left.PlayerId);
                     kept.Forget(left.PlayerId);
+                    KeepLeaver(left.PlayerId);
                     foreach (var (playerId, message) in cell.Leave(left.PlayerId))
                     {
                         toPlayers.Add((playerId, true, message));
@@ -1556,6 +1577,11 @@ public sealed partial class CellHost
                             log.WriteLine(cell.SavedAgeOf(envelope.PlayerId) is null
                                 ? $"took up {envelope.PlayerId}"
                                 : $"took up {envelope.PlayerId} from the save");
+                            if (cell.SavedAgeOf(envelope.PlayerId) is null)
+                            {
+                                WantWorn(envelope.PlayerId);
+                            }
+
                             AddTestInfo(envelope.PlayerId, toPlayers);
                             AddJob(envelope.PlayerId, toPlayers);
                         }
@@ -1603,8 +1629,10 @@ public sealed partial class CellHost
             case IncomingKind.PartitionChanged:
                 if (Codec.TryDecodeInternal<PartitionChanged>(item.Data) is { } changed)
                 {
+                    var before = partition;
                     if (Take(changed.Map, changed.Map.Servers.FirstOrDefault(s => s.Server == server)?.Current, changed.Moves))
                     {
+                        WantTakenOverSilo(before, changed.Moves);
                         AskForSaves(changed.Moves, turn);
                         HandOverAgain(changed.Moves, turn, toPlayers, toServers);
                     }
@@ -1713,6 +1741,7 @@ public sealed partial class CellHost
 
         kept.Forget(playerId);
         log.WriteLine($"client joined {playerId}");
+        WantWorn(playerId);
         toPlayers.Add((playerId, true, welcome));
         AddTestInfo(playerId, toPlayers);
         AddBackpack(playerId, toPlayers);
@@ -2112,6 +2141,11 @@ public sealed class CellInbox : IAsyncDisposable
     private readonly INatsSub<byte[]> loadedThingSub;
     private readonly string loadedThingPrefix;
 
+    // The saving service's answers about the players' saved rows, each with the turn its subject names; nothing is asked unless the world is kept.
+    private readonly Channel<(uint Asked, byte[] Data)> loadPlayersReplies = Channel.CreateUnbounded<(uint Asked, byte[] Data)>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly INatsSub<byte[]> loadedPlayersSub;
+    private readonly string loadedPlayersPrefix;
+
     // Outside the inbox prefix: the library takes subjects under it for exact names only (see Subjects.ThingsAnswersRoot).
     private readonly string thingsPrefix;
     private readonly CancellationTokenSource stop = new();
@@ -2123,7 +2157,7 @@ public sealed class CellInbox : IAsyncDisposable
     private readonly string shadowsSubject;
     private readonly string takenSubject;
 
-    private CellInbox(int server, INatsSub<byte[]> cellSub, INatsSub<byte[]> partitionSub, INatsSub<byte[]> verdictSub, INatsSub<byte[]> bookedSub, INatsSub<byte[]> thingsSub, INatsSub<byte[]> savedSub, INatsSub<byte[]> loadedSub, INatsSub<byte[]> loadedThingSub)
+    private CellInbox(int server, INatsSub<byte[]> cellSub, INatsSub<byte[]> partitionSub, INatsSub<byte[]> verdictSub, INatsSub<byte[]> bookedSub, INatsSub<byte[]> thingsSub, INatsSub<byte[]> savedSub, INatsSub<byte[]> loadedSub, INatsSub<byte[]> loadedThingSub, INatsSub<byte[]> loadedPlayersSub)
     {
         this.cellSub = cellSub;
         this.partitionSub = partitionSub;
@@ -2134,6 +2168,8 @@ public sealed class CellInbox : IAsyncDisposable
         this.loadedSub = loadedSub;
         this.loadedThingSub = loadedThingSub;
         loadedThingPrefix = loadedThingSub.Subject[..^1];
+        this.loadedPlayersSub = loadedPlayersSub;
+        loadedPlayersPrefix = loadedPlayersSub.Subject[..^1];
         thingsPrefix = thingsSub.Subject[..^1];
         joinedSubject = Subjects.Cell(server, "joined");
         leftSubject = Subjects.Cell(server, "left");
@@ -2149,7 +2185,8 @@ public sealed class CellInbox : IAsyncDisposable
             Task.Run(PumpThingsRepliesAsync, CancellationToken.None),
             Task.Run(PumpSaveRepliesAsync, CancellationToken.None),
             Task.Run(PumpLoadRepliesAsync, CancellationToken.None),
-            Task.Run(PumpLoadThingRepliesAsync, CancellationToken.None));
+            Task.Run(PumpLoadThingRepliesAsync, CancellationToken.None),
+            Task.Run(PumpLoadPlayersRepliesAsync, CancellationToken.None));
     }
 
     /// <summary>The subject the world module answers this instance's reports on; no other instance listens there.</summary>
@@ -2166,6 +2203,9 @@ public sealed class CellInbox : IAsyncDisposable
 
     /// <summary>The subject the saving service answers the thing load asked in <paramref name="turn"/> on.</summary>
     public string LoadedThingSubject(uint turn) => loadedThingPrefix + turn.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>The subject the saving service answers the question about players' saved rows asked in <paramref name="turn"/> on.</summary>
+    public string LoadedPlayersSubject(uint turn) => loadedPlayersPrefix + turn.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>The subject the economy service answers the things request asked in <paramref name="turn"/> on.</summary>
     public string ThingsSubject(uint turn) => thingsPrefix + turn.ToString(CultureInfo.InvariantCulture);
@@ -2187,7 +2227,8 @@ public sealed class CellInbox : IAsyncDisposable
         var savedSub = await nats.Connection.SubscribeCoreAsync<byte[]>(nats.Connection.NewInbox(), cancellationToken: cancellation).ConfigureAwait(false);
         var loadedSub = await nats.Connection.SubscribeCoreAsync<byte[]>(nats.Connection.NewInbox(), cancellationToken: cancellation).ConfigureAwait(false);
         var loadedThingSub = await nats.Connection.SubscribeCoreAsync<byte[]>(Subjects.SiloAnswers(Guid.NewGuid().ToString("N")), cancellationToken: cancellation).ConfigureAwait(false);
-        var inbox = new CellInbox(server, cellSub, partitionSub, verdictSub, bookedSub, thingsSub, savedSub, loadedSub, loadedThingSub);
+        var loadedPlayersSub = await nats.Connection.SubscribeCoreAsync<byte[]>(Subjects.PlayersAnswers(Guid.NewGuid().ToString("N")), cancellationToken: cancellation).ConfigureAwait(false);
+        var inbox = new CellInbox(server, cellSub, partitionSub, verdictSub, bookedSub, thingsSub, savedSub, loadedSub, loadedThingSub, loadedPlayersSub);
         try
         {
             // The PONG comes after the server has taken the SUBs.
@@ -2216,6 +2257,7 @@ public sealed class CellInbox : IAsyncDisposable
         await savedSub.DisposeAsync().ConfigureAwait(false);
         await loadedSub.DisposeAsync().ConfigureAwait(false);
         await loadedThingSub.DisposeAsync().ConfigureAwait(false);
+        await loadedPlayersSub.DisposeAsync().ConfigureAwait(false);
         try
         {
             await pumps.ConfigureAwait(false);
@@ -2252,6 +2294,13 @@ public sealed class CellInbox : IAsyncDisposable
     internal bool TryReadLoadThingReply(out uint asked, out byte[] data)
     {
         var read = loadThingReplies.Reader.TryRead(out var reply);
+        (asked, data) = reply;
+        return read;
+    }
+
+    internal bool TryReadLoadPlayersReply(out uint asked, out byte[] data)
+    {
+        var read = loadPlayersReplies.Reader.TryRead(out var reply);
         (asked, data) = reply;
         return read;
     }
@@ -2305,6 +2354,20 @@ public sealed class CellInbox : IAsyncDisposable
                 && uint.TryParse(message.Subject.AsSpan(loadedThingPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var asked))
             {
                 loadThingReplies.Writer.TryWrite((asked, message.Data ?? []));
+            }
+        }
+    }
+
+    private async Task PumpLoadPlayersRepliesAsync()
+    {
+        await foreach (var message in loadedPlayersSub.Msgs.ReadAllAsync(stop.Token).ConfigureAwait(false))
+        {
+            // The subject's last token is the turn of the ask; anything else is not an answer of ours. An error reply from the
+            // service has no body this can read; it is asked again.
+            if (message.Subject.StartsWith(loadedPlayersPrefix, StringComparison.Ordinal)
+                && uint.TryParse(message.Subject.AsSpan(loadedPlayersPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var asked))
+            {
+                loadPlayersReplies.Writer.TryWrite((asked, message.Data ?? []));
             }
         }
     }
