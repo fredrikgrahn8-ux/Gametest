@@ -18,6 +18,7 @@ internal sealed record HandsOptions
     private const string ViewOption = "--hands-view=";
     private const string ShoulderView = "shoulder";
     private const string PlayerView = "player";
+    private const string FigureOption = "--hands-figure=";
 
     /// <summary>Where a picture is to be saved, or null.</summary>
     public string? Picture { get; private init; }
@@ -45,6 +46,9 @@ internal sealed record HandsOptions
     public CarbineLine? Line { get; private init; }
 
     public Wear Wear { get; private init; }
+
+    /// <summary>Who holds it.</summary>
+    public Figure Who { get; private init; } = Figure.Today;
 
     /// <summary>Whether the camera starts over the shoulder.</summary>
     public bool OverShoulder { get; private init; }
@@ -91,6 +95,7 @@ internal sealed record HandsOptions
                 Pose = Given(PoseOption) is { } pose ? Enum.Parse<HoldPose>(pose, ignoreCase: true) : plain.Pose,
                 Time = time,
                 Walks = args.Contains(WalkOption),
+                Who = Given(FigureOption) is { } who ? Figure.Of(who) : Figure.Today,
                 View = view,
                 OverShoulder = asked == ShoulderView,
                 AsPlayer = asked == PlayerView,

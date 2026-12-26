@@ -23,6 +23,7 @@ namespace Gametest.Client;
 /// <item><c>--hands-pose=&lt;AtRest, Ready or Aiming&gt;</c>, <c>--hands-time=&lt;HH:MM&gt;</c>, <c>--hands-walk</c>, and
 /// <c>--hands-condition=&lt;0 to 1&gt;</c>: what it starts with.</item>
 /// <item><c>--hands-mix=&lt;a line&gt;</c>: the carbine, as <see cref="Gametest.Generators.CarbineLine.Read"/> takes it, such as <c>heavy</c>.</item>
+/// <item><c>--hands-figure=&lt;today, woman or man&gt;</c>: who holds it. Today's figure is there until another is chosen.</item>
 /// <item><c>--hands-view=&lt;round,up,distance&gt;</c>: where the camera starts, in degrees from behind the figure and
 /// from level, and in metres; or <c>player</c> or <c>shoulder</c>.</item>
 /// <item><c>--hands-album=&lt;folder&gt;</c>, <c>--hands-check</c> and <c>--hands-measure</c>: pictures and figures without anybody at the
@@ -69,6 +70,10 @@ public partial class HandsView : VBoxContainer
     private Label waiting = null!;
     private FrameTime frameTime = null!;
 
+    private Figure who = Figure.Today;
+    private Outfit outfit = Outfit.Undersuit;
+    private WornSuit? worn;
+    private bool stands;
     private bool walks;
     private float speed;
     private Vector3 feet;
@@ -147,6 +152,8 @@ public partial class HandsView : VBoxContainer
         var line = BuildLine();
         AddChild(line);
         BuildView();
+        who = options.Who;
+        FigureChoice.Write(view, who, outfit, Show, Dress);
         try
         {
             BuildFigure();
@@ -200,6 +207,54 @@ public partial class HandsView : VBoxContainer
         {
             settled = Work();
         }
+    }
+
+    /// <summary>Another figure in the place of this one, which stands, walks and holds as it did.</summary>
+    internal void Show(Figure asked)
+    {
+        if (asked == who || hands is null)
+        {
+            return;
+        }
+
+        who = asked;
+        var pose = hands.Pose;
+        body.Free();
+        ready = false;
+        figure.Visible = false;
+        try
+        {
+            MakeBody();
+        }
+        catch (Exception e)
+        {
+            Fail(e, GetTree());
+            return;
+        }
+
+        Hold(pose, atOnce: true);
+        // One that is being worked out goes to these hands when it is done.
+        if (!working && carbine.Held is { } held)
+        {
+            settled = Close(held);
+        }
+    }
+
+    /// <summary>Lets the new hands close on the weapon that is there.</summary>
+    private async Task Close(HeldForm held)
+    {
+        try
+        {
+            await hands!.Take(held);
+        }
+        catch (Exception e)
+        {
+            weaponWrong = Reason(e);
+            Tell();
+            throw;
+        }
+
+        Begun();
     }
 
     /// <summary>Another mix. A new finish alone is only painted on.</summary>
@@ -315,9 +370,11 @@ public partial class HandsView : VBoxContainer
             return;
         }
 
-        feet = place!.Start;
+        // Another figure stands where the one before did.
+        feet = stands ? feet : place!.Start;
+        stands = true;
         figure.Visible = true;
-        body.Ground = place.Ground;
+        body.Ground = place!.Ground;
         ready = true;
     }
 
@@ -625,12 +682,24 @@ public partial class HandsView : VBoxContainer
         place = new HandsPlace(viewport);
         figure = new Node3D { Visible = false };
         viewport.AddChild(figure);
-        body = new PlaceholderBody();
+        weapon = new Node3D { TopLevel = true };
+        MakeBody();
+        figure.AddChild(weapon);
+    }
+
+    private void MakeBody()
+    {
+        body = new PlaceholderBody { Who = who };
         figure.AddChild(body);
         WorkSuit.Dress(body);
-        weapon = new Node3D { TopLevel = true };
-        figure.AddChild(weapon);
+        worn = outfit.PutOn(body, null);
         hands = WeaponHands.AddTo(body, weapon);
+    }
+
+    private void Dress(Outfit asked)
+    {
+        outfit = asked;
+        worn = body is null ? null : asked.PutOn(body, worn);
     }
 
     private void ShowHour(double minutes)

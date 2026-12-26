@@ -69,6 +69,8 @@ internal sealed class WornSurfaces : IDisposable
     private const string PaintShader = "res://materials/worn_paint.gdshader";
     private const string WoodShader = "res://materials/worn_wood.gdshader";
 
+    private static readonly Dictionary<string, Shader> held = [];
+
     private static readonly Shade BareSteel = new("#70706e", 0.7f, 0.6f);
     private static readonly WornSurface Polymer = new(new("#222325", 0f, 0.6f), new("#2f3032", 0f, 0.36f), 0.27f) { Grain = 0.2f };
 
@@ -286,9 +288,23 @@ internal sealed class WornSurfaces : IDisposable
         return material;
     }
 
+    /// <summary>
+    /// A shader, held for as long as the program runs: one that is let go of and loaded again before the collector has done with it leaves the engine an empty handle (godotengine/godot 112067). For the main thread only, as loading is.
+    /// </summary>
+    internal static Shader? Held(string path)
+    {
+        // What somebody has disposed of is read anew.
+        if (held.TryGetValue(path, out var shader) && GodotObject.IsInstanceValid(shader))
+        {
+            return shader;
+        }
+
+        return GD.Load<Shader>(path) is { } read ? held[path] = read : null;
+    }
+
     internal static Shader ShaderAt(string path)
     {
-        var shader = GD.Load<Shader>(path) ?? throw new InvalidOperationException($"the shader {path} could not be loaded");
+        var shader = Held(path) ?? throw new InvalidOperationException($"the shader {path} could not be loaded");
         // Godot only logs a shader that does not compile, and draws it white. One that does has the values below.
         return shader.GetShaderUniformList().Count > 0 ? shader : throw new InvalidOperationException($"the shader {path} does not compile");
     }
