@@ -44,17 +44,17 @@ public sealed class SkirtCloth
 
     // So much longer than at rest what is between two strips becomes at the most, and so much of what is over is taken back each time.
     private const float Stretch = 1.10f;
-    private const float Draws = 0.5f;
+    private const float Draws = 0.8f;
 
     // The two fronts are shut to somewhat over the middle: so far from each other they come there.
-    private const float Latched = 0.05f;
+    private const float Latched = 0.02f;
 
     // It does not fall in toward the legs farther than this, in radians, the upper and the lower half; nor does it go farther to the side than so much of its length, or than so much beside its own thigh.
     private const float InUpper = 0.10f;
     private const float InLower = 0.16f;
     private const float Aside = 0.32f;
 
-    // No half goes higher over where it hangs from than so much of its length. Where its own thigh goes out toward it, it lies along the thigh, or so much higher, and does not stand up from it like a tent;
+    // No half goes higher over where it hangs from than so much of its length. Where its own thigh goes out toward it, it lies along the thigh, and so far up at the most, and does not stand up from it like a tent;
     // where the thigh goes another way, what is before it does not draw it up either. The one is so when the thigh goes that far out its way, and the other when it goes none of it.
     private const float OnThigh = 0.12f;
     private const float OffThigh = -0.45f;
@@ -68,9 +68,11 @@ public sealed class SkirtCloth
     private const float Parts = 2f;
     private const float Splayed = 0.5f;
 
-    // But what is right over such a thigh lies on it, and does not slip off it to either side: so much, from where it goes so much the thigh's own way.
+    // But what is right over such a thigh lies on it, and does not slip off it to either side: so much, from where it goes so much the thigh's own way; and more so over one that is lifted so far toward level.
     private const float Lies = 1f;
     private const float Over = 0.7f;
+    private const float Raised = 2f;
+    private const float Level = 0.6f;
 
     // And what is on the other leg's side goes aside for it: the skirt opens behind and in front, and lets it through.
     private const float Opens = 1.2f;
@@ -228,10 +230,10 @@ public sealed class SkirtCloth
         for (var i = 0; i < count; i++)
         {
             var (thigh, from) = (i < count / 2 ? goes : otherGoes, uppers[i].Out);
-            highest[i] = float.Lerp(OffThigh, Math.Clamp(Vector3.Dot(thigh, up) + OnThigh, OffThigh, OnThigh), Smooth(Vector3.Dot(thigh, from) / Toward));
+            highest[i] = float.Lerp(OffThigh, Math.Clamp(Vector3.Dot(thigh, up), OffThigh, OnThigh), Smooth(Vector3.Dot(thigh, from) / Toward));
             var flat = Way(thigh - (up * Vector3.Dot(thigh, up)), ahead);
             var splays = Smooth(Math.Abs(Vector3.Dot(thigh, left)) / Splayed);
-            var lies = splays * Smooth((Vector3.Dot(from, flat) - Over) / (1 - Over));
+            var lies = Math.Max(splays, Raised * Smooth((1 + Vector3.Dot(thigh, up)) / Level)) * Smooth((Vector3.Dot(from, flat) - Over) / (1 - Over));
             parted[i] = ((from - (flat * Vector3.Dot(from, flat))) * (Parts * splays)) + (up * (Lies * lies));
             reach[i] = Vector3.Dot(thigh, left) * Smooth(Vector3.Dot(thigh, from) / Toward);
         }
