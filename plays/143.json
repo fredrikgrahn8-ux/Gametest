@@ -3,7 +3,7 @@
     "sv": "En hel kväll på höglandet",
     "en": "A whole evening on the highland"
   },
-  "intro": "Du tar ett uppdrag i staden, packar, går ut över höglandet, öppnar en silo, bär hem malmen i skymningen och får betalt. Sedan, i en andra start, blir en av de två skjuten och får hjälp. Det är 12 meningar i två starter, ungefär 50 minuter med förberedelserna. En person räcker: du styr båda.",
+  "intro": "Du tar ett uppdrag i staden, packar, går ut över höglandet, öppnar en silo, bär hem malmen i skymningen och får betalt. Sedan, i en andra start, blir en av de två skjuten och får hjälp. Det är 12 meningar i två starter, ungefär 50 minuter med förberedelserna. En person räcker: du styr båda. AI:n har låtit ett skript trycka på tangenterna genom båda starterna på Linux. Ingen människa har spelat dem än.",
   "unlocks": "Därefter vet vi om kvällen håller från början till slut på din dator, och vad som ska bli bättre först.",
   "english": "*#$PR is the whole evening put together, for playing only: it stays a draft and is never merged.* What holds here is merged later, in smaller pull requests. One person plays both windows. The screen is the new, quiet one.",
   "system": "Windows",
@@ -75,8 +75,7 @@
     "sv": "Vilket land spelade du i, var bilden mjuk nog i fönstret du styrde, och behövde du raden med GAMETEST_DRAW_BOTH? Skriv till exempel: look 3, mjuk, nej. Tryckte du aldrig [F4]: skriv orört i stället för siffran.",
     "en": "The look played in, whether the steered window was smooth enough, and whether GAMETEST_DRAW_BOTH was needed"
   },
-  "draft": true,
-  "ifStuck": "Dör spelet, eller står det {The server is silent} i mer än en halv minut: skriv upp vad klockan är, stäng det som är kvar som i startens sista steg, och kör samma start från början. Det du redan har svarat står kvar. Är ett fönster svart, står det stilla, eller är det hackigt fast du styr det: klicka i det eller tryck [F1]. Hjälper inte det: stäng båda fönstren, skriv `$env:GAMETEST_DRAW_BOTH = \"1\"` i samma PowerShell-fönster och kör startens rad igen. Händer samma fel två gånger på samma ställe: välj *Håller inte*, skriv vad du såg och när, och ta nästa start.",
+  "ifStuck": "Försvinner ett av fönstren, eller båda: det händer ungefär tre gånger av hundra, oftast just när spelet startar, och är inte ditt fel. I det som är kvar kan det stå {Something went wrong}. Skriv upp vad klockan är, stäng det fönster som är kvar som i startens sista steg, vänta tills PowerShell svarar och kör startens rad igen. Starten börjar om från början, men det du redan har svarat står kvar. Gör likadant om det står {The server is silent} i mer än en halv minut. Är ett fönster svart, står det stilla, eller är det hackigt fast du styr det: klicka i det eller tryck [F1]. Hjälper inte det: stäng båda fönstren, skriv `$env:GAMETEST_DRAW_BOTH = \"1\"` i samma PowerShell-fönster och kör startens rad igen. Händer samma fel två gånger på samma ställe: välj *Håller inte*, skriv vad du såg och när, och ta nästa start.",
   "starts": [
     {
       "title": {
@@ -85,6 +84,13 @@
       },
       "minutes": 35,
       "preset": "evening",
+      "tried": [
+        {
+          "system": "Linux",
+          "date": "2026-12-26",
+          "by": "AI, with a script that pressed the keys"
+        }
+      ],
       "overview": [
         {
           "what": "Staden: uppdrag och packning, 5 min",
@@ -142,7 +148,7 @@
         {
           "in": "both",
           "do": "titta. Det står {Getting the highland ready} i båda. Rör inget.",
-          "until": "Vänta tills staden syns i båda. Första gången tar det en halv minut, ibland en och en halv. Har det gått tre minuter: stäng båda fönstren och kör raden igen.",
+          "until": "Vänta tills staden syns i båda. Första gången tar det en halv minut, ibland en och en halv. Har det gått tre minuter, eller försvinner ett av fönstren: stäng det som är kvar, vänta tills PowerShell svarar och kör raden igen.",
           "looksWrong": "ett av fönstren kan bli klart långt före det andra, och bilden kan stå stilla under tiden.",
           "relies": [
             "windows"
@@ -270,7 +276,7 @@
         },
         {
           "in": "first",
-          "do": "håll [E]. Först tar du fram skärbrännaren, sedan börjar arbetet av sig självt. Håll kvar [E] också när du trycker [1].",
+          "do": "håll [E]. Först tar du fram skärbrännaren, sedan börjar arbetet av sig självt. Håll kvar [E] också när du trycker [1]. Rör inte mushjulet vid silon: där byter det arbetssätt, och tiderna här stämmer inte längre.",
           "until": "Håll i ungefär två minuter, tills det står {Bypass the lock}. Släpp då.",
           "up": [
             "E"
@@ -374,8 +380,8 @@
         },
         {
           "in": "first",
-          "do": "fortsätt tills det står {A line of listening buoys ahead}, och sedan tills raden nere till vänster visar ungefär 460 m.",
-          "until": "Framför dig är det en rad små gula ljus tvärs över dalen. Sikta mitt emellan två av dem."
+          "do": "fortsätt tills det står {A line of listening buoys ahead}, och stanna när raden nere till vänster visar ungefär 500 m. Leta efter två mycket små gula ljus vid marken, ett på var sida om stadens ljus. Där står bojarna.",
+          "until": "Gå sedan rakt mot stadens ljus, mitt emellan bojarna, tills raden visar ungefär 460 m. Bojarna hamnar då utanför bilden, åt sidorna."
         },
         {
           "in": "first",
@@ -464,6 +470,13 @@
       },
       "minutes": 10,
       "preset": "outpost-distress",
+      "tried": [
+        {
+          "system": "Linux",
+          "date": "2026-12-26",
+          "by": "AI, with a script that pressed the keys"
+        }
+      ],
       "overview": [
         {
           "what": "Siktet, 20 s",
@@ -496,8 +509,8 @@
         },
         {
           "in": "both",
-          "do": "titta. Vänta tills silon syns i båda.",
-          "until": "Det kan ta lika lång tid som första gången."
+          "do": "titta. Vänta tills landet och de två personerna syns i båda.",
+          "until": "Det kan ta lika lång tid som första gången. Försvinner ett av fönstren: gör som i första starten."
         },
         {
           "in": "both",
@@ -506,9 +519,10 @@
         },
         {
           "in": "first",
-          "do": "vrid med musen tills du ser den andra. Tryck [Tab] och stå stilla. Du behöver inte sikta.",
+          "do": "den andra står rakt framför dig, nästan gömd bakom din egen person. Tryck [Tab] och stå stilla. Du behöver inte sikta.",
           "until": "Vid den andra personen står ett tal i procent. Vänta tills det är 100 %, ungefär 20 s. Skjuter du tidigare behövs många fler skott.",
-          "click": true
+          "click": true,
+          "looksWrong": "nere till vänster står det {An order waits at the board}. Det hör inte till den här starten."
         },
         {
           "in": "first",
@@ -548,7 +562,7 @@
         },
         {
           "in": "second",
-          "do": "gå ut genom porten och till silon igen. Raden {Your backpack} visar vägen. Det tar knappt tre minuter.",
+          "do": "gå ut genom porten och till silon igen. Raden {Your backpack} visar vägen. Det tar ungefär tre minuter.",
           "until": "Gå tills det står {Take what you can carry}. Ta inget ur skåpet där du vaknar.",
           "shows": [
             12
