@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Gametest.Logic.Work;
 
 namespace Gametest.Rules.BotCheck.Trades;
 
@@ -12,6 +13,7 @@ namespace Gametest.Rules.BotCheck.Trades;
 /// <param name="Player">The player it was let in as; 0 for one never let in.</param>
 /// <param name="Trade">The trade's name (<see cref="ITrade.Name"/>).</param>
 /// <param name="Part">Its part of the two.</param>
+/// <param name="Way">The way it works at the silo, by the evening's habit.</param>
 /// <param name="Began">When it was let in, or gave up waiting for that.</param>
 /// <param name="Ended">When its trade ended.</param>
 /// <param name="End">Why.</param>
@@ -30,6 +32,7 @@ public sealed record DiaryLine(
     int Player,
     string Trade,
     Part Part,
+    WorkWay Way,
     DateTimeOffset Began,
     DateTimeOffset? Ended,
     EndReason? End,
@@ -42,6 +45,11 @@ public sealed record DiaryLine(
     long WhAfter,
     int Heard,
     int PutBacks);
+
+/// <summary>What was read of a diary.</summary>
+/// <param name="Lines">Each bot's days, in the order they began: the last line of each.</param>
+/// <param name="Unreadable">The numbers in the file, from 1, of the lines that could not be read: an evening may be missing.</param>
+public sealed record DiaryRead(IReadOnlyList<DiaryLine> Lines, IReadOnlyList<int> Unreadable);
 
 /// <summary>The bots' diary: a file of lines, each a <see cref="DiaryLine"/> as JSON.</summary>
 public static class Diary
@@ -58,32 +66,27 @@ public static class Diary
     public static string Line(DiaryLine line) => JsonSerializer.Serialize(line, Json);
 
     /// <summary>
-    /// What a diary says of each bot's days, in the order they began: the last line of each. A last line that was not written to
-    /// its end is passed over, as the program died while it wrote; the day it is of has its first line.
+    /// What a diary says of each bot's days. A line that cannot be read, as a program that dies while it writes leaves one, is
+    /// told of and the rest is read: with a crash in the middle of a line, the next program's first line stands on the same.
     /// </summary>
     /// <param name="lines">The file's lines; empty ones are nothing.</param>
-    /// <exception cref="FormatException">A line before the last cannot be read: an evening may be missing.</exception>
-    public static IReadOnlyList<DiaryLine> Read(IEnumerable<string> lines)
+    public static DiaryRead Read(IEnumerable<string> lines)
     {
-        string[] written = [.. lines.Where(l => !string.IsNullOrWhiteSpace(l))];
         var days = new OrderedDictionary<(int Day, int Bot), DiaryLine>();
-        for (var i = 0; i < written.Length; i++)
+        List<int> unreadable = [];
+        foreach (var (written, number) in lines.Select((l, i) => (l, i + 1)).Where(l => !string.IsNullOrWhiteSpace(l.l)))
         {
             try
             {
-                var line = JsonSerializer.Deserialize<DiaryLine>(written[i], Json) ?? throw new JsonException("null");
+                var line = JsonSerializer.Deserialize<DiaryLine>(written, Json) ?? throw new JsonException("null");
                 days[(line.Day, line.Bot)] = line;
             }
-            catch (JsonException) when (i == written.Length - 1)
+            catch (JsonException)
             {
-                break;
-            }
-            catch (JsonException broken)
-            {
-                throw new FormatException($"line {i + 1} of the diary cannot be read", broken);
+                unreadable.Add(number);
             }
         }
 
-        return [.. days.Values];
+        return new([.. days.Values], unreadable);
     }
 }

@@ -1,3 +1,4 @@
+using Gametest.Logic.Work;
 using Gametest.Rules.BotCheck.Trades;
 
 namespace Gametest.Rules.Tests.BotCheck.Trades;
@@ -6,7 +7,7 @@ namespace Gametest.Rules.Tests.BotCheck.Trades;
 public class DiaryTests
 {
     private static readonly DateTimeOffset T = new(2026, 12, 26, 19, 42, 7, 123, TimeSpan.Zero);
-    private static readonly DiaryLine Begun = new(3, 2, 7, "the silo's ore", Part.Helper, T, null, null, null, string.Empty, 0, 0, 0, 0, 0, 0, 0);
+    private static readonly DiaryLine Begun = new(3, 2, 7, "the silo's ore", Part.Helper, WorkWay.Fast, T, null, null, null, string.Empty, 0, 0, 0, 0, 0, 0, 0);
 
     private static readonly DiaryLine Done = Begun with
     {
@@ -17,8 +18,8 @@ public class DiaryTests
     [Fact]
     public void ALineIsReadBackAsItWasWritten()
     {
-        Assert.Equal([Begun], Diary.Read([Diary.Line(Begun)]));
-        Assert.Equal([Done], Diary.Read([Diary.Line(Done)]));
+        Assert.Equal([Begun], Diary.Read([Diary.Line(Begun)]).Lines);
+        Assert.Equal([Done], Diary.Read([Diary.Line(Done)]).Lines);
         Assert.DoesNotContain('\n', Diary.Line(Done));
     }
 
@@ -27,7 +28,7 @@ public class DiaryTests
     {
         Assert.StartsWith("{\"day\":3,\"bot\":2,\"player\":7,", Diary.Line(Done), StringComparison.Ordinal);
         Assert.Contains("\"end\":\"Paid\",\"leg\":\"Sell\",", Diary.Line(Done), StringComparison.Ordinal);
-        Assert.Contains("\"part\":\"Helper\"", Diary.Line(Done), StringComparison.Ordinal);
+        Assert.Contains("\"part\":\"Helper\",\"way\":\"Fast\"", Diary.Line(Done), StringComparison.Ordinal);
         Assert.EndsWith("\"putBacks\":1}", Diary.Line(Done), StringComparison.Ordinal);
         Assert.Contains("\"end\":null", Diary.Line(Begun), StringComparison.Ordinal);
     }
@@ -40,29 +41,50 @@ public class DiaryTests
 
         var read = Diary.Read([Diary.Line(Begun), Diary.Line(other), string.Empty, Diary.Line(Done), Diary.Line(nextDay)]);
 
-        Assert.Equal([Done, other, nextDay], read);
+        Assert.Equal([Done, other, nextDay], read.Lines);
+        Assert.Empty(read.Unreadable);
     }
 
-    // The program died while it wrote: what it had begun is still there, without an end.
+    // The program died while it wrote: what it had begun is still there, without an end, and that a line is broken is told of.
     [Theory]
     [InlineData(1)]
     [InlineData(40)]
     [InlineData(200)]
-    public void AHalfWrittenLastLineIsPassedOver(int written) =>
-        Assert.Equal([Begun], Diary.Read([Diary.Line(Begun), Diary.Line(Done)[..written]]));
+    public void AHalfWrittenLastLineLeavesTheFirst(int written)
+    {
+        var read = Diary.Read([Diary.Line(Begun), Diary.Line(Done)[..written]]);
 
-    // Such a line may be an evening's only one, so it is not passed over in silence.
+        Assert.Equal([Begun], read.Lines);
+        Assert.Equal([2], read.Unreadable);
+    }
+
+    // Such a line may be an evening's only one, so it is not passed over in silence; the lines after it are read all the same.
     [Theory]
     [InlineData("{\"day\":1,\"bot\"")]
     [InlineData("{}")]
     [InlineData("null")]
-    public void ALineBeforeTheLastThatCannotBeReadIsToldOf(string broken)
+    public void ALineThatCannotBeReadIsToldOfByItsNumberInTheFile(string broken)
     {
-        var told = Assert.Throws<FormatException>(() => Diary.Read([Diary.Line(Begun), broken, Diary.Line(Done)]));
+        var read = Diary.Read([Diary.Line(Begun), string.Empty, broken, Diary.Line(Done)]);
 
-        Assert.Contains("line 2", told.Message, StringComparison.Ordinal);
+        Assert.Equal([Done], read.Lines);
+        Assert.Equal([3], read.Unreadable);
+    }
+
+    // The next evening's program wrote on after the broken line, on the same one: both are lost, and that is told of.
+    [Fact]
+    public void ALineCutOffByACrashAndTheNextDaysAreOneThatCannotBeRead()
+    {
+        var read = Diary.Read([Diary.Line(Begun), Diary.Line(Done)[..60] + Diary.Line(Begun with { Day = 4 })]);
+
+        Assert.Equal([Begun], read.Lines);
+        Assert.Equal([2], read.Unreadable);
     }
 
     [Fact]
-    public void AnEmptyDiaryHasNoEvenings() => Assert.Empty(Diary.Read([]));
+    public void AnEmptyDiaryHasNoEvenings()
+    {
+        Assert.Empty(Diary.Read([]).Lines);
+        Assert.Empty(Diary.Read([]).Unreadable);
+    }
 }

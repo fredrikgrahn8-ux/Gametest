@@ -4,10 +4,13 @@
 # tools/economy-bots.sh <cluster-dir> [--alone] [--days n] [--out dir]
 #   --alone   one bot, which comes to the lift and finds that it takes two
 #   --days    how many evenings; more than one needs the daily order, which the game does not have yet
-#   --out     where the diary and the servers' log go (<cluster-dir>/economy without it)
+#   --out     where the pages, the diary and the servers' log go (<cluster-dir>/economy without it)
 # It starts the cluster with Docker Compose in a project of its own, with the untouched preset expedition and no trial
 # changes in the ledger, lets the bots play until each has an ending, waits until the ledger has stood still for 3 s (at
-# most 30 s), and prints the bots' diary. An evening takes about 10 minutes. Needs dotnet 10 on the host.
+# most 30 s), and has the page of figures made from the ledger and the bots' diary, before the cluster and its database are
+# gone: page.html for the owner, in Swedish, page.txt, the same in English, which is printed, verdict.txt, and missing.html,
+# the page as it looks when a cell is missing. The page is made also when the bots did not get to the end. An evening takes
+# about 10 minutes. Needs dotnet 10 on the host.
 #
 # It takes its cluster down in every case but its own violent death (SIGKILL), and no other cluster. It does not start while
 # another of the game runs or is on its way up or down (a gateway, a NATS or a PostgreSQL of Compose), while one of the ports
@@ -15,9 +18,12 @@
 # $XDG_RUNTIME_DIR, or in /tmp when the variable is empty, where only runs without the variable see each other's. The owner's own
 # start takes no such lock: for the few seconds between the look here and the start of NATS the two can still meet.
 #
-# Exit code: 0 when the bots wrote every ending, however they ended (nothing judges the evening yet); 1 when the bot program
-# did not; 2 when nothing was played: bad arguments, another cluster, or servers that did not start; 3 when every ending was
-# written, but more went out on the bots' connections than their trades sent.
+# Exit code: 0 when the evening is green: the sum holds, and the expedition came home paid (with --alone: found that the lift
+# takes two); 1 when it is not, when the bots did not write every ending, or when no page could be made; 2 when nothing was
+# played: bad arguments, another cluster, or servers that did not start; 3 when every ending was written, but more went out on
+# the bots' connections than their trades sent, whatever the page says.
+# TAMPER=1 shows that the page finds a fault: 1000 Wh are taken from one stored balance in this script's own database, after
+# the bots and before the page, and the run is to end red. It is refused for any project not named gametest-economy-<number>.
 # The gateway is the published cluster's, unless ECONOMY_GATEWAY says otherwise. ECONOMY_LIMIT is the seconds a bot program that
 # hangs is given (1600), and ECONOMY_GRACE those between asking a program to stop and killing it (15).
 # tools/economy-bots.test.sh tests it.
@@ -53,7 +59,7 @@ if [[ "$days" != 1 ]]; then
     echo "economy bots: a week needs the daily order, which the game does not have yet; one evening is played without --days" >&2
     exit 2
 fi
-for need in compose.yml presets/expedition.json bot/Gametest.Bot.dll; do
+for need in compose.yml presets/expedition.json bot/Gametest.Bot.dll botcheck/Gametest.BotCheck.dll; do
     if [[ ! -f "$dir/$need" ]]; then
         echo "economy bots: $dir has no $need; publish the cluster first with tools/publish-cluster.sh" >&2
         exit 2
@@ -89,9 +95,12 @@ diary="$out/diary.jsonl"
 cd "$dir"
 export COMPOSE_FILE=compose.yml COMPOSE_PROJECT_NAME="gametest-economy-$$" PRESET=expedition
 unset LEDGER_TRIAL SHADOWS
+if [[ "${TAMPER:-}" == 1 && ! "$COMPOSE_PROJECT_NAME" =~ ^gametest-economy-[0-9]+$ ]]; then
+    refuse "TAMPER is for this script's own database, and $COMPOSE_PROJECT_NAME is another's"
+fi
 began=$SECONDS
 # What an evening before left is kept beside the new, under the time it was last written.
-for name in diary.jsonl cluster.log; do
+for name in diary.jsonl cluster.log page.html page.txt verdict.txt missing.html; do
     [[ -e "$out/$name" ]] || continue
     kept="${name%.*}-$(date -u -r "$out/$name" +%Y-%m-%dT%H-%M-%SZ)"
     while [[ -e "$out/$kept.${name##*.}" ]]; do kept+="-again"; done
@@ -189,11 +198,14 @@ case "$status" in
         ;;
 esac
 
+ask() { # one question to this run's own database
+    timeout 10 docker compose exec -T postgres psql -U gametest -d gametest -h 127.0.0.1 -p 55432 -v ON_ERROR_STOP=1 -qAtc "$1"
+}
 # What the bots pressed last may still be on its way: the ledger is read once a second until it has been alike for 3 s.
 ledger_stands_still() {
     local second before="" now still=0
     for (( second = 0; second < 30; second++ )); do
-        now="$(timeout 10 docker compose exec -T postgres psql -U gametest -d gametest -h 127.0.0.1 -p 55432 -Atc 'SELECT count(*) FROM ledger_transfers' 2>/dev/null || true)"
+        now="$(ask 'SELECT count(*) FROM ledger_transfers' 2>/dev/null || true)"
         if [[ -n "$now" && "$now" == "$before" ]]; then
             still=$((still + 1))
         else
@@ -214,5 +226,30 @@ fi
 
 echo "economy bots: the diary ($diary)"
 cat "$diary"
-echo "economy bots: took $((SECONDS - began)) s; nothing judges the evening yet"
+
+# The first player's with a cell, or another's when no player has one, as LedgerRows.WithACellTaken takes it for missing.html.
+if [[ "${TAMPER:-}" == 1 ]]; then
+    robbed="$(ask "UPDATE ledger_balances SET balance = balance - 1000 WHERE asset = 'cells' AND account = (SELECT account FROM ledger_balances WHERE asset = 'cells' AND balance >= 1000 AND account NOT LIKE 'source:%' AND account NOT LIKE 'sink:%' ORDER BY account NOT LIKE 'player:%', account COLLATE \"C\" LIMIT 1) RETURNING account")" || robbed=""
+    if [[ -n "$robbed" ]]; then
+        echo "economy bots: TAMPER=1: 1000 Wh were taken from the stored balance of $robbed"
+    else
+        echo "economy bots: TAMPER=1: nothing could be taken from any stored balance, so the run shows nothing"
+        status=1
+    fi
+fi
+
+# Here, and not after the end: with the cluster goes its database.
+judge=0
+judged=(--registry "Host=127.0.0.1;Port=55432;Username=gametest;Database=gametest;GSS Encryption Mode=Disable" --page "$out" --diary "$diary")
+[[ "$count" == 2 ]] || judged+=(--alone)
+run_within 60 dotnet botcheck/Gametest.BotCheck.dll "${judged[@]}" || judge=$?
+if [[ "$judge" -le 1 && -s "$out/page.html" && -s "$out/page.txt" ]]; then
+    echo "economy bots: the page ($out/page.html), and what it says:"
+    cat "$out/page.txt"
+else
+    echo "economy bots: no page could be made of the evening (the program ended with $judge)"
+    judge=1
+fi
+[[ "$status" != 0 ]] || status="$judge"
+echo "economy bots: took $((SECONDS - began)) s, and is $([[ "$status" == 0 ]] && echo green || echo red)"
 exit "$status"

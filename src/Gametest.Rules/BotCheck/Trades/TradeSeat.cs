@@ -13,6 +13,7 @@ public sealed class TradeSeat
     private readonly int day;
     private readonly int bot;
     private readonly Part part;
+    private readonly Habit habit;
     private readonly BotWindow window = new();
     private readonly SiloTrade trade;
     private readonly TradeBot player;
@@ -35,7 +36,8 @@ public sealed class TradeSeat
         var isAlone = options.Count == 1;
         (this.bot, day, this.wire, this.write, this.say) = (bot, options.Day, wire, write, say);
         part = isAlone || (bot + day) % 2 == 0 ? Part.Taker : Part.Helper;
-        trade = new SiloTrade(part, Habits.Of(day, options.HabitName), isAlone);
+        habit = Habits.Of(day, options.HabitName);
+        trade = new SiloTrade(part, habit, isAlone);
         player = new TradeBot(window, trade);
     }
 
@@ -113,6 +115,7 @@ public sealed class TradeSeat
         window.Welcome?.PlayerId ?? 0,
         trade.Name,
         part,
+        habit.Way,
         began!.Value,
         ended,
         ending?.Reason,

@@ -1,5 +1,6 @@
 using Gametest.Logic;
 using Gametest.Logic.Outposts;
+using Gametest.Logic.Work;
 using Gametest.Rules.BotCheck;
 using Gametest.Rules.BotCheck.Trades;
 using Gametest.Rules.Protocol;
@@ -23,7 +24,7 @@ public class TradeSeatTests
         seat.Seat.Take(new BackpackNow([], 0, CellsWh: 250), T);
         seat.Step(2);
 
-        var begun = new DiaryLine(3, 1, 7, "the silo's ore", Part.Taker, T + TimeSpan.FromSeconds(2), null, null, null, string.Empty, 0, 0, 0, 250, 250, 0, 0);
+        var begun = new DiaryLine(3, 1, 7, "the silo's ore", Part.Taker, WorkWay.Safe, T + TimeSpan.FromSeconds(2), null, null, null, string.Empty, 0, 0, 0, 250, 250, 0, 0);
         Assert.Equal([begun], seat.Written);
         Assert.False(seat.Seat.IsOver);
 

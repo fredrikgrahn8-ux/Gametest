@@ -1,6 +1,8 @@
 using System.Globalization;
 using Gametest.BotCheck;
+using Gametest.Rules;
 using Gametest.Rules.BotCheck;
+using Gametest.Rules.BotCheck.Money;
 using Npgsql;
 
 // dotnet Gametest.BotCheck.dll --registry <connection string> --bots <report path> --cell-moves <n> [--floors <path>] [--deals-of-each-at-least <n>] [--backpacks-at-least <n>]
@@ -10,6 +12,15 @@ using Npgsql;
 // red, and 2 when its inputs could not be read, which is red too. What needs no database is in Verdict and
 // OwnershipCounts, in the rule library, and tested there. --frozen-stopped, a flag with no value, says the frozen
 // server's log showed that it stopped after it was woken (measurement 5).
+//
+// dotnet Gametest.BotCheck.dll --registry <connection string> --page <dir> --diary <path> [--alone]
+//
+// The page of figures of bots with a trade: MakeThePageAsync, last in this file. What it is made of is in BotCheck/Money.
+if (args.Contains("--page", StringComparer.Ordinal))
+{
+    return await MakeThePageAsync(args);
+}
+
 var frozenStopped = args.Contains("--frozen-stopped", StringComparer.Ordinal);
 var paired = args.Where(a => a != "--frozen-stopped").ToArray();
 var options = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -186,4 +197,56 @@ static async Task<int> Usage()
 {
     await Console.Error.WriteLineAsync("usage: Gametest.BotCheck --registry <connection string> --bots <report path> --cell-moves <n> [--floors <path>] [--deals-of-each-at-least <n>] [--backpacks-at-least <n>] [--fault <killed|frozen> --fault-server <n> --fault-at <time>] [--frozen-server <n> --frozen-at <time> [--frozen-stopped]]");
     return 2;
+}
+
+// Reads the ledger and the bots' diary, and writes page.html, page.txt, verdict.txt and missing.html (the page as it looks when a
+// cell is missing) in the folder. A diary that cannot be read is one with no expedition in it, which is red. Exits 0 when there is
+// nothing to say of the evening, 1 when there is, and 2 when the ledger could not be read or the files not be written.
+static async Task<int> MakeThePageAsync(string[] args)
+{
+    var alone = args.Contains("--alone", StringComparer.Ordinal);
+    if (args.Where(a => a != "--alone").ToArray() is not [var first, var one, var second, var two, var third, var three]
+        || new Dictionary<string, string>(StringComparer.Ordinal) { [first] = one, [second] = two, [third] = three } is not { Count: 3 } given
+        || !given.TryGetValue("--registry", out var registry) || !given.TryGetValue("--page", out var folder) || !given.TryGetValue("--diary", out var diaryPath))
+    {
+        await Console.Error.WriteLineAsync("usage: Gametest.BotCheck --registry <connection string> --page <dir> --diary <path> [--alone]");
+        return 2;
+    }
+
+    string[] diary = [];
+    try
+    {
+        diary = await File.ReadAllLinesAsync(diaryPath);
+    }
+    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+    {
+        Console.WriteLine($"the page: the diary could not be read: {e.Message}");
+    }
+
+    try
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var rows = await LedgerReader.RowsAsync(registry, timeout.Token);
+        var report = MoneyReport.Of(rows, diary, alone, BuildInfo.Read(typeof(LedgerReader).Assembly), DateTimeOffset.Now);
+        Directory.CreateDirectory(folder);
+        await File.WriteAllTextAsync(Path.Combine(folder, "page.html"), report.Page);
+        await File.WriteAllTextAsync(Path.Combine(folder, "page.txt"), report.Text);
+        await File.WriteAllTextAsync(Path.Combine(folder, "verdict.txt"), report.Verdict);
+        if (report.Missing is { } missing)
+        {
+            await File.WriteAllTextAsync(Path.Combine(folder, "missing.html"), missing);
+        }
+
+        return report.IsGreen ? 0 : 1;
+    }
+    catch (Exception e) when (e is NpgsqlException or ArgumentException or OperationCanceledException or InvalidCastException)
+    {
+        Console.WriteLine($"the page: could not read the ledger in PostgreSQL: {e.Message}");
+        return 2;
+    }
+    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+    {
+        Console.WriteLine($"the page: could not write in {folder}: {e.Message}");
+        return 2;
+    }
 }

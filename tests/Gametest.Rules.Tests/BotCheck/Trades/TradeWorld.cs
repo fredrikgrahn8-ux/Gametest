@@ -2,10 +2,12 @@ using Gametest.Logic;
 using Gametest.Logic.Ledger;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
+using Gametest.Rules.BotCheck.Money;
 using Gametest.Rules.BotCheck.Trades;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Sending;
+using Gametest.Rules.Tests.BotCheck.Money;
 using Gametest.Rules.Tests.Outposts;
 
 namespace Gametest.Rules.Tests.BotCheck.Trades;
@@ -30,6 +32,9 @@ internal sealed class TradeWorld
     private readonly OutpostWorld ledger = new();
     private readonly SortedDictionary<int, Server> servers = [];
     private readonly SortedDictionary<int, Player> players = [];
+    private readonly List<(BookRequest Booking, DateTimeOffset At)> booked =
+        [(ThingBookings.FillSilo(), Start), .. OutpostBookings.AtStart().Select(b => (b, Start))];
+
     private WorldClock clock = WorldClock.Start(Preset.Clock, Start.ToUnixTimeMilliseconds());
     private uint turn = TurnClock.TurnAt(Start);
     private uint lateTurns;
@@ -61,6 +66,9 @@ internal sealed class TradeWorld
     }
 
     public LedgerBook Book => ledger.Book;
+
+    // What the ledger's tables would hold: the bookings that were booked, from the world's start on.
+    public LedgerRows Rows => MoneyRows.Of(booked);
 
     // As OutpostWorld.Holds, but for the ore that the way of working lost: what came in is what was used up and what is left.
     public void AssertHolds(int oreLost)
@@ -404,7 +412,13 @@ internal sealed class TradeWorld
 
         foreach (var booking in server.Outbox.Due(NowMs))
         {
-            server.Booked.Enqueue((turn + lateTurns, booking.Key, Book.Book(OutpostWorld.ToTransfer(booking), booking.XCm, booking.ZCm)));
+            var outcome = Book.Book(OutpostWorld.ToTransfer(booking), booking.XCm, booking.ZCm);
+            if (outcome == BookOutcome.Booked)
+            {
+                booked.Add((booking, Now));
+            }
+
+            server.Booked.Enqueue((turn + lateTurns, booking.Key, outcome));
         }
     }
 
