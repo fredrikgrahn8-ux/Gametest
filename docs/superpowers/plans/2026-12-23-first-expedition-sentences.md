@@ -95,12 +95,14 @@ Both start 7 m from the board with 450 ore.
 
 | # | Do | See |
 |---|---|---|
-| 1 | Left: W to the box `board`, read | 400 ore at 80 Wh, *because* the furnace takes 400 and the store holds 0: the harvester in the valley fell silent, and its silo still holds 100 (the other 900 is what you two were handed), 790 m to the north-east |
+| 1 | Left: W to the box `board`, read | 600 ore at 80 Wh, *because* the furnace takes 600 and the store holds 0: the harvester in the valley fell silent, and its silo still holds 100 (the other 900 is what you two were handed), 790 m to the north-east |
 | 2 | E | `the order is yours` |
-| 3 | F1; Right: W to the board, read, E | `player 1 has taken it`, and E says `another has taken the order` |
-| 4 | F1; Left: E once | `delivered 100 ore for 8.0 cells: 300 short`; the card says 100 delivered, and the foundry's store holds 100 |
-| 5 | E three times, a second apart | 200 short, 100 short, `the order is filled`; 32.0 cells and 50 ore left |
-| 6 | E again | `the order is filled`: nothing more is taken or paid |
+| 3 | F1; Right: W to the board, read, not E yet | `player 1 has taken it`, and `E: deliver 100 ore: this goes to player 1's order, and 8.0 cells to player 1` |
+| 4 | F1; Left: E once | `delivered 100 ore for 8.0 cells: 500 short`; the card says 100 delivered, and the foundry's store holds 100 |
+| 5 | E four times, a second apart | 400, 300, 200 and then 150 short; 36.0 cells and no ore left |
+| 6 | F1; Right: E twice | `delivered 100 ore to player 1's order: 8.0 cells to player 1, 50 short`, then `the order is filled`; Right has 300 ore left and no cells |
+| 7 | look in Left | `player 2 delivered 50 ore to your order: 4.0 cells to you, the order is filled`; 48.0 cells |
+| 8 | Right: E again | `the order is filled`: nothing more is taken or paid |
 
 ```gherkin
 Feature: The foundry's order
@@ -112,13 +114,18 @@ Feature: The foundry's order
 
   Scenario: Only one can take it
     Given the order taken in the first window
-    When I press E at the board in the second
-    Then it says that another has taken the order
+    When I read the card in the second
+    Then it says that player 1 has taken it, and there is no taking it any more
+
+  Scenario: Another may deliver, and reads first whom it pays
+    Given player 1's order and ore with me in the second window
+    When I read the card and press E
+    Then it said before I pressed that this goes to player 1's order, and player 1 is paid and told so
 
   Scenario: A half delivery is told and paid
     Given my order and 450 ore with me
     When I press E once
-    Then I am paid 8 cells for 100 ore, and it says that 300 are short
+    Then I am paid 8 cells for 100 ore, and it says that 500 are short
 
   Scenario: The because is true
     Given 100 ore delivered
@@ -126,14 +133,14 @@ Feature: The foundry's order
     Then the foundry's store holds 100
 
   Scenario: It is filled once
-    Given 400 ore delivered and 32 cells paid
+    Given 600 ore delivered by the two of us and 48 cells paid
     When I press E again
-    Then it says that the order is filled, and my last 50 ore stay with me
+    Then it says that the order is filled, and my last 300 ore stay with me
 ```
 
 ## E4: the bank (`outpost-bank`, about 3 minutes)
 
-Both start 8 m from the desk. At Left's feet lies a full cassette, at Right's a pack that has lit a lamp.
+Both start 3 m before the bank, facing it. At Left's feet lies a full cassette, at Right's a pack that has lit a lamp.
 
 | # | Do | See |
 |---|---|---|
@@ -223,7 +230,7 @@ you go to its window, so press T again after F1.
 | 3. Out | Left: T, out by the gate and straight for the word `silo`. Right comes along |
 | 4. The work | F1 and a few steps, so that both stand at the silo. Then as in the plays of the silo: the casing in one window, the lock and the vessel in one each, then both hold F for the lift |
 | 5. Home | T in the window you are in. Half way a line of low lights lies across the valley: through a gap or round the end, at a walk (W) or a creep (Ctrl and W) |
-| 6. Value | Left: the board, E four times. Right: the counter, E until she stops |
+| 6. Value | Left: the board, E five times. Right: the board, E once, which pays Left; then the counter, E until she stops |
 
 ```gherkin
 Feature: The first expedition
@@ -250,13 +257,13 @@ Feature: The first expedition
 
   Scenario: I am paid
     Given my ore at the board
-    When I press E until the order is filled
-    Then I have 32 cells
+    When I press E until it is gone, and my comrade once
+    Then the order is filled and I have 48 cells
 
-  Scenario: Not all of it can be sold
-    Given the other window with its 500 ore at the counter
+  Scenario: The rest is sold, all but a little
+    Given the other window with its last 400 ore at the counter
     When I press E until she stops
-    Then she has taken 377 ore for all her cells, and what is left stays with me
+    Then she has taken 377 ore for all her cells, and 23 stay with me
 
   Scenario: What the evening gave
     Given the last deal done
@@ -271,3 +278,51 @@ Feature: The first expedition
 
 **To feel for:** whether the line is tense when nothing follows from being heard; whether half a minute's creep is a price or
 a formality; whether one ever goes round; whether the comrade is ever in the way.
+
+## Solid, seen and heard, and coming back (`expedition`, in the same evening)
+
+| # | Do | See |
+|---|---|---|
+| 1 | Left: walk into a house, and along its wall | one stops at the wall and slides along it, without a jerk |
+| 2 | Left: walk into the silo, from the side and at a corner | the same; F still works from where one stops |
+| 3 | Right stands beside; Left works the casing | in Right, over Left's head: what step Left is at, and that it goes on; it goes when Left lets go of F |
+| 4 | Left: H, and look in Right | the words over Left say what it has in its hands |
+| 5 | Right walks 300 m off, Left lets the lock's counter run out | Right reads `You hear an alarm to the south, less than 400 m away.` for a minute (with the true direction) |
+| 6 | Casing off; Left on the lock, Right on the tank. Right lets go half way; Left holds F on past the end of the lock | Left reads `another hand has begun to release the vessel: let go, then hold F to take it over; it starts over`, and the tank stands where Right left it |
+| 7 | Left lets go of F and holds it again | now Left takes the tank, from the beginning |
+| 8 | Left, half way home: Alt+F4, and start the window again | it says that it waits, for 3 seconds at most, and Left stands half way home, not in town |
+| 9 | the same with Right, who had not taken the order | it says `player 1's order: bring the ore to the board`, how far and which way |
+
+```gherkin
+Feature: Solid, seen and heard, and coming back
+
+  Scenario: A wall is a wall
+    Given a house of the outpost, or the silo
+    When I walk into it
+    Then I stop at it and slide along it, and nothing jerks
+
+  Scenario: I see who works
+    Given my comrade at a step of the silo and me beside
+    When it works, and when it lets go
+    Then I read what it works at, and then no more
+
+  Scenario: The alarm is heard by others than who set it off
+    Given me 300 m from the silo
+    When its alarm goes off
+    Then I read from what direction and roughly how far off I hear it
+
+  Scenario: My comrade's half step is not taken by a key I still hold
+    Given my comrade's step half done and let go of
+    When I finish my own step and hold F on
+    Then theirs stands as it was, and I am told to let go and hold again
+
+  Scenario: A new press takes it over
+    Given that
+    When I let go of F and hold it again
+    Then their step is mine, from the beginning
+
+  Scenario: Closing the window is no way home
+    Given my ore half way home
+    When I close the window and start it again
+    Then I stand where I was
+```

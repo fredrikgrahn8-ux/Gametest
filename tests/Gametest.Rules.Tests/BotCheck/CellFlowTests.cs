@@ -26,14 +26,15 @@ public class CellFlowTests
         OutpostBookings.Withdraw(7, 1000, 1, 20),
         OutpostBookings.Deposit(7, 1000, 1, 30),
         OutpostBookings.TakeOrder(1, By, 40),
-        OutpostBookings.Deliver(1, 100, 32_000, By, 50),
+        OutpostBookings.Deliver(1, 100, FoundryOrder.PayWh, By, 50),
         OutpostBookings.Sell(1, 100, 6000, 0, By, 60),
     ];
 
-    private static LedgerCounts Count(Func<LedgerTransferRow, IEnumerable<LedgerTransferRow>>? legs = null, (string Account, long By)? stored = null)
+    private static LedgerCounts Count(
+        Func<LedgerTransferRow, IEnumerable<LedgerTransferRow>>? legs = null, (string Account, long By)? stored = null, params LedgerTransferRow[] more)
     {
         var said = Evening().SelectMany(b => new[] { new LedgerTransferRow(b.Key, b.From, b.To, b.Amount, b.Asset) }
-            .Concat(b.And.Select(l => new LedgerTransferRow(b.Key, l.From, l.To, l.Amount, l.Asset)))).ToList();
+            .Concat(b.And.Select(l => new LedgerTransferRow(b.Key, l.From, l.To, l.Amount, l.Asset)))).Concat(more).ToList();
         var done = legs is null ? said : [.. said.SelectMany(legs)];
         var entries = done.SelectMany(t => new[] { new LedgerEntryRow(t.Key, t.From, -t.Amount, t.Asset), new LedgerEntryRow(t.Key, t.To, t.Amount, t.Asset) }).ToList();
         var balances = entries.GroupBy(e => (e.Account, e.Asset))
@@ -48,8 +49,9 @@ public class CellFlowTests
         var counts = Count();
 
         Assert.True(counts.BurnHolds);
-        Assert.Equal(new CellFlow(2000, 52_000, 30, 0, 1000, 970, 53_000), counts.Flow);
+        Assert.Equal(new CellFlow(2000, Buyer.TreasuryWh + FoundryOrder.PayWh, 30, 0, 1000, 970, 1000 + Buyer.TreasuryWh + FoundryOrder.PayWh), counts.Flow);
         Assert.Equal(6, counts.DealsBooked);
+        Assert.Equal((1, 2, 1), (counts.DealsOfKind["sell-"], counts.DealsOfKind["deposit-"], counts.DealsOfKind["withdraw-"]));
         Assert.Equal(0, counts.OneSided + counts.BalancesDiffer + counts.OutOfBounds);
     }
 
@@ -74,6 +76,41 @@ public class CellFlowTests
         Assert.False(Count(t => t.Key == key && t.Asset == "cells" ? [t, t] : [t]).BurnHolds);
     }
 
+    // Charge changes sides at the bank and nowhere else: under any other key it is red in every form, also when it goes back
+    // again under one, and when the bank's key is another cell's or the other way's.
+    [Theory]
+    [InlineData("pick-up-8-1-5", "thing:8", "player:1", 900)]
+    [InlineData("pick-up-8-1-5", "player:1", "thing:8", 900)]
+    [InlineData("pick-up-8-1-5", "thing:8", "thing:7", 900)]
+    [InlineData("deposit-7-1-70", "thing:8", "player:1", 900)]
+    [InlineData("deposit-8-1-70", "player:1", "thing:8", 900)]
+    [InlineData("withdraw-8-1-70", "thing:8", "player:1", 900)]
+    [InlineData("deposit-8-1-70", "thing:8", "ground", 900)]
+    public void ChargeThatChangesSidesByAnyOtherBookingIsRed(string key, string from, string to, long wh)
+    {
+        LedgerTransferRow leg = new(key, from, to, wh, "cells");
+        LedgerTransferRow back = new(key + "9", to, from, wh, "cells");
+
+        Assert.False(Count(more: leg).BurnHolds);
+        Assert.False(Count(more: [leg, back]).BurnHolds);
+    }
+
+    [Fact]
+    public void ChargeHandedInAtTheBankUnderItsOwnKeyHolds() =>
+        Assert.True(Count(more: new LedgerTransferRow("deposit-8-1-70", "thing:8", "player:1", 900, "cells")).BurnHolds);
+
+    // The same in every form: with the small's or the full's floors, and with none in town.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ThatIsRedWithTheFloorsAndWithout(bool floors)
+    {
+        var counts = Count(more: new LedgerTransferRow("pick-up-8-1-5", "thing:8", "player:1", 900, "cells"));
+        var figures = new Figures(HandOvers: 40, CellMoves: 3, BotsConnected: 30, BotsStarted: 30, HistoryRows: 500, Cheaters: 1, CheaterPutBacks: 130, HonestPutBacks: 0, CheaterSeconds: 60, HandOversCarrying: 10);
+
+        Assert.Contains(Verdict.Lines(new Counts(0, 0, 0), figures, floors ? new Floors(40, 3) : null, counts), l => l.Contains("burned off", StringComparison.Ordinal));
+    }
+
     // The whole is the same, but a Wh has gone from a thing to an account by no booking.
     [Fact]
     public void AWhThatChangesSidesByNoBookingIsRed()
@@ -90,7 +127,7 @@ public class CellFlowTests
     {
         var lines = Verdict.Lines(new Counts(0, 0, 0), new Figures(HandOvers: 40, CellMoves: 3, BotsConnected: 30, BotsStarted: 30, HistoryRows: 500, Cheaters: 1, CheaterPutBacks: 130, HonestPutBacks: 0, CheaterSeconds: 60, HandOversCarrying: 10), null, Count() with { DealsRefused = 3 });
 
-        Assert.Contains("bot check: burned: 30 Wh in 1 lumps from 1 things, 1 run down; charged 2000 - burned 30 = held 970 Wh; put in 52000, taken out 0, handed in 1000, on accounts 53000, holds", lines);
+        Assert.Contains("bot check: burned: 30 Wh in 1 lumps from 1 things, 1 run down; charged 2000 - burned 30 = held 970 Wh; put in 68000, taken out 0, handed in 1000, on accounts 69000, holds", lines);
         Assert.Contains("bot check: deals: booked 6, refused 3", lines);
     }
 }

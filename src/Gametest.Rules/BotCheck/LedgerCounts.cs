@@ -86,6 +86,9 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
     /// <summary>The booked deals: sales, takes of the order, deliveries, and cells handed in and out at the bank.</summary>
     public int DealsBooked { get; init; }
 
+    /// <summary>The booked deals of each kind, by the start of their keys (<see cref="DealPrefixes"/>); a kind with none is there with 0.</summary>
+    public IReadOnlyDictionary<string, int> DealsOfKind { get; init; } = DealPrefixes.ToDictionary(p => p, _ => 0, StringComparer.Ordinal);
+
     /// <summary>The refused deals, but the Duplicates.</summary>
     public long DealsRefused { get; init; }
 
@@ -239,6 +242,8 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
         var charges = cellsTransfers.Where(t => CellFlow.Charged.Contains(t.From)).ToList();
         var burns = cellsTransfers.Where(t => t.To == BurnedSink).ToList();
         var chargedAccounts = charges.Select(t => t.To).Where(to => to.StartsWith(ThingPrefix, StringComparison.Ordinal)).ToHashSet(StringComparer.Ordinal);
+        var keys = transfers.Select(t => t.Key).Distinct(StringComparer.Ordinal).ToList();
+        var dealsOfKind = DealPrefixes.ToDictionary(p => p, p => keys.Count(k => k.StartsWith(p, StringComparison.Ordinal)), StringComparer.Ordinal);
         var thingKeys = thingTransfers.Select(t => t.Key).Distinct(StringComparer.Ordinal).ToList();
         return new LedgerCounts(new LedgerSum(exists, sourced.GetValueOrDefault(LedgerAssets.Cells), sunk.GetValueOrDefault(LedgerAssets.Cells), booked), oneSided, differ, outOfBounds, duplicates, refused)
         {
@@ -263,7 +268,8 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
             ThingsRunDown = chargedAccounts.Count(account => stored.GetValueOrDefault((account, LedgerAssets.Cells)) == 0),
             HeldWh = heldWh,
             Flow = CellFlow.Of(transfers, balances),
-            DealsBooked = transfers.Select(t => t.Key).Distinct(StringComparer.Ordinal).Count(k => DealPrefixes.Any(p => k.StartsWith(p, StringComparison.Ordinal))),
+            DealsBooked = dealsOfKind.Values.Sum(),
+            DealsOfKind = dealsOfKind,
             ThingsPutDown = thingKeys.Count(k => k.StartsWith(DropPrefix, StringComparison.Ordinal)),
         };
     }

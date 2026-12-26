@@ -329,7 +329,18 @@ public sealed class CellHost
             toPlayers.Add((playerId, true, message));
         }
 
+        // The order's taker is told what others deliver to it, on whichever cell server it is.
+        foreach (var (playerId, message) in cell.TakersToTell())
+        {
+            toPlayers.Add((playerId, true, message));
+        }
+
         foreach (var (playerId, message) in cell.OutpostToTell())
+        {
+            toPlayers.Add((playerId, true, message));
+        }
+
+        foreach (var (playerId, message) in cell.OrderToTell())
         {
             toPlayers.Add((playerId, true, message));
         }
@@ -1087,6 +1098,11 @@ public sealed class CellHost
             toPlayers.Add((playerId, false, coarse));
         }
 
+        foreach (var (playerId, heard) in cell.HeardToSend(turn))
+        {
+            toPlayers.Add((playerId, true, heard));
+        }
+
         foreach (var (playerId, things) in cell.ThingsToSend(turn))
         {
             toPlayers.Add((playerId, false, things));
@@ -1363,7 +1379,7 @@ public sealed class CellHost
             case IncomingKind.Joined:
                 if (TryDecodeEnvelope(item.Data) is { Payload: { } payload } joined && Codec.TryDecodeInternal<JoinReply>(payload) is { } reply)
                 {
-                    Join(joined.PlayerId, reply.Place, reply.PlaceNumber, (HelmetKind)reply.Helmet, toPlayers);
+                    Join(joined.PlayerId, reply, toPlayers);
                 }
 
                 break;
@@ -1371,6 +1387,11 @@ public sealed class CellHost
                 if (TryDecodeEnvelope(item.Data) is { } left)
                 {
                     log.WriteLine($"client left {left.PlayerId}");
+                    if (cell.LastSeenOf(left.PlayerId) is { } last)
+                    {
+                        toServers.Add((Subjects.WorldLeft, Codec.EncodeEnvelope(new Envelope(left.PlayerId, true, Codec.EncodeInternal(last), server, fence)), null));
+                    }
+
                     forwards.Remove(left.PlayerId);
                     kept.Forget(left.PlayerId);
                     foreach (var (playerId, message) in cell.Leave(left.PlayerId))
@@ -1551,6 +1572,7 @@ public sealed class CellHost
                     && copies.FromServer != server
                     && IsCurrent(IncomingKind.Shadows, copies.FromServer, copies.Fence))
                 {
+                    cell.HearFrom(copies.FromServer, copies.Loud, turn);
                     foreach (var shot in cell.SetShadows(copies.FromServer, copies.Players, turn))
                     {
                         LogShot(shot, $"on cell server {copies.FromServer.ToString(CultureInfo.InvariantCulture)} shot");
@@ -1595,8 +1617,8 @@ public sealed class CellHost
             case TakeOrder:
                 Deal(playerId, cell.TryTakeOrder(playerId, by, turn), toPlayers);
                 return true;
-            case DeliverOre:
-                Deal(playerId, cell.TryDeliver(playerId, by, turn), toPlayers);
+            case DeliverOre deliver:
+                Deal(playerId, cell.TryDeliver(playerId, by, turn, deliver.Taker), toPlayers);
                 return true;
             case MoveLocker locker:
                 Act(playerId, cell.TryMoveLocker(playerId, locker.ThingId, locker.Out, turn), toPlayers, turn);
@@ -1648,13 +1670,13 @@ public sealed class CellHost
         log.WriteLine($"{shot.Shooter} {what} {shot.Target}: damage {shot.Damage.ToString(CultureInfo.InvariantCulture)}, {landed}");
     }
 
-    private void Join(int playerId, State place, byte placeNumber, HelmetKind helmet, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
+    private void Join(int playerId, JoinReply reply, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
         Welcome welcome;
         try
         {
             cell.SetDay(Clock, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-            welcome = cell.Join(playerId, place, serverCommit, placeNumber, helmet);
+            welcome = cell.Join(playerId, reply.Place, serverCommit, reply.PlaceNumber, (HelmetKind)reply.Helmet, new Condition(reply.Suit, (BodyState)reply.Body));
         }
         catch (InvalidOperationException)
         {
@@ -1834,6 +1856,7 @@ public sealed class CellHost
     /// </summary>
     private void CastShadows(List<(string Subject, byte[] Data, NatsHeaders? Headers)> toServers, List<(int Neighbour, byte[] Data)> directShadows)
     {
+        LoudSound[]? loud = cell.LoudHere is { Count: > 0 } sounds ? [.. sounds] : null;
         foreach (var neighbour in neighbours)
         {
             Other[] near =
@@ -1841,7 +1864,7 @@ public sealed class CellHost
                 .. cell.CopiesFor(neighbour)
                     .Where(m => partition.NeighboursWithin(server, m.State.XCm, m.State.ZCm, Partition.ShadowRangeCm).Contains(neighbour)),
             ];
-            var data = Codec.EncodeInternal(new ShadowCopies(server, near, fence));
+            var data = Codec.EncodeInternal(new ShadowCopies(server, near, fence, loud));
             if (Direct is not null)
             {
                 directShadows.Add((neighbour, data));

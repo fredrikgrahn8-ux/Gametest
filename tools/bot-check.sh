@@ -139,8 +139,8 @@ if [[ "$form" = "town" ]]; then
     export PRESET=bots-town
     bots=12
     walk=(--walk town)
-    # The floors are of 30 bots at the border; here it is the deals that must be there.
-    floors=(--deals-at-least 6)
+    # The floors are of 30 bots at the border; here it is the deals that must be there, of each kind the bots do.
+    floors=(--deals-of-each-at-least 3)
     echo "bot check: in the outpost"
 fi
 began=$SECONDS

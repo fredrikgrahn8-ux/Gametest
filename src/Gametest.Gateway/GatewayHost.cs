@@ -47,9 +47,53 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
     private readonly Dictionary<NetPeer, byte[]> keys = [];
     private CancellationToken stopping;
 
+    /// <summary>
+    /// The players' numbers begin above the ledger's highest, asked before anyone is let in: a gateway that starts again knows
+    /// no key, and would else give the first who comes another's goods. Asked once a second until it is answered.
+    /// </summary>
+    private async Task NumberPlayersAsync(CancellationToken cancellation)
+    {
+        var request = Codec.EncodeInternal(new ThingsRequest(true));
+        var said = false;
+        while (true)
+        {
+            try
+            {
+                var answer = await nats.RequestAsync<byte[], byte[]>(
+                    Subjects.EconomyThings, request, replyOpts: new NatsSubOpts { Timeout = JoinTimeout }, cancellationToken: cancellation).ConfigureAwait(false);
+                if (answer.Data is { } data && Codec.TryDecodeInternal<ThingsReply>(data) is { } ledger)
+                {
+                    persons.StartAbove(ledger);
+                    return;
+                }
+            }
+            catch (Exception e) when (e is NatsNoReplyException or NatsNoRespondersException)
+            {
+                // Asked again below.
+            }
+
+            if (!said)
+            {
+                said = true;
+                await log.WriteLineAsync("waiting for the ledger to say which players' numbers are taken").ConfigureAwait(false);
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(1), cancellation).ConfigureAwait(false);
+        }
+    }
+
     /// <summary>Runs until cancelled or until the loop or the NATS listener fails. Returns false on failure.</summary>
     public async Task<bool> RunAsync(CancellationToken cancellation)
     {
+        try
+        {
+            await NumberPlayersAsync(cancellation).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            return true;
+        }
+
         var listener = new EventBasedNetListener();
         var manager = new NetManager(listener)
         {
@@ -138,7 +182,8 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
     /// <summary>
     /// Asks the world module where a new player starts, up to <see cref="JoinAttempts"/> times of
     /// <see cref="JoinTimeout"/> each, and queues the answer for the loop. Any failure queues null, so the loop lets
-    /// the client go; no client is left connected without a route. A player that has only just left waits first.
+    /// the client go; no client is left connected without a route. A player that has only just left waits first, and one whose
+    /// window is closed again meanwhile is not asked for.
     /// </summary>
     private async Task AskWhereToJoinAsync(int playerId, NetPeer peer, long waitMs)
     {
@@ -146,6 +191,11 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
         try
         {
             await Task.Delay(TimeSpan.FromMilliseconds(waitMs), stopping).ConfigureAwait(false);
+            if (peer.ConnectionState != ConnectionState.Connected)
+            {
+                return;
+            }
+
             reply = await RequestJoinAsync(playerId).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (stopping.IsCancellationRequested)
@@ -250,7 +300,8 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
             return;
         }
 
-        if (peers.TryGetValue(envelope.PlayerId, out var peer))
+        // One without a route is not in the world yet: what comes is meant for its older window, which has just been let go.
+        if (routes.ServerOf(envelope.PlayerId) is not null && peers.TryGetValue(envelope.PlayerId, out var peer))
         {
             try
             {
@@ -289,7 +340,22 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
     private void OnPeerConnected(NetPeer peer)
     {
         keys.Remove(peer, out var key);
-        var (playerId, again, waitMs) = persons.Come(key, Environment.TickCount64);
+        var (playerId, again, waitMs, drop) = persons.Come(key, Environment.TickCount64);
+        if (drop && peers.Remove(playerId, out var older))
+        {
+            // The same player again while its older window is still here, or was killed and is still held: that one goes, and
+            // the new one waits until every server has heard so.
+            players.Remove(older);
+            log.WriteLine($"client {playerId} comes again; its older connection is let go");
+            older.Disconnect(Encoding.UTF8.GetBytes(AgainText.OlderWindow));
+            TellLeft(playerId);
+        }
+
+        if (waitMs > 0)
+        {
+            peer.Send(Codec.Encode(new LetInSoon((int)waitMs)), DeliveryMethod.ReliableOrdered);
+        }
+
         peers[playerId] = peer;
         players[peer] = playerId;
         log.WriteLine($"client connected {playerId} from {peer}{(again ? ", who has been here before" : "")}");
@@ -311,7 +377,7 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
             // sent again now that the join has been answered; the world module ignores a second one.
             if (reply is not null)
             {
-                publishQueue.Add((Subjects.WorldLeft, Codec.EncodeEnvelope(new Envelope(playerId, true, []))));
+                TellNeverIn(playerId);
             }
 
             return;
@@ -324,7 +390,7 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
             players.Remove(peer);
             persons.Leave(playerId, Environment.TickCount64);
             peer.Disconnect(Encoding.UTF8.GetBytes(NoWorldServer));
-            publishQueue.Add((Subjects.WorldLeft, Codec.EncodeEnvelope(new Envelope(playerId, true, []))));
+            TellNeverIn(playerId);
             return;
         }
 
@@ -417,15 +483,28 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
         peers.Remove(playerId);
         persons.Leave(playerId, Environment.TickCount64);
         log.WriteLine($"client disconnected {playerId}");
-        var left = Codec.EncodeEnvelope(new Envelope(playerId, true, []));
-        if (routes.ServerOf(playerId) is { } server)
+        TellLeft(playerId);
+    }
+
+    // The cell server that has the player, and the world module, hear that it has left; or the world module alone, that a player
+    // without a route left before it came in.
+    private void TellLeft(int playerId)
+    {
+        if (routes.ServerOf(playerId) is not { } server)
         {
-            routes.Remove(playerId);
-            publishQueue.Add((Subjects.Cell(server, "left"), left));
+            TellNeverIn(playerId);
+            return;
         }
 
+        var left = Codec.EncodeEnvelope(new Envelope(playerId, true, []));
+        routes.Remove(playerId);
+        publishQueue.Add((Subjects.Cell(server, "left"), left));
         publishQueue.Add((Subjects.WorldLeft, left));
     }
+
+    // No cell server had the player, so none tells the world module where it was: what the module knows of it still holds.
+    private void TellNeverIn(int playerId) =>
+        publishQueue.Add((Subjects.WorldNeverIn, Codec.EncodeEnvelope(new Envelope(playerId, true, []))));
 
     // Everything a client sends, whatever its type (its states, Mark and ClearMark), goes to its cell server as it is.
     private void OnReceive(NetPeer peer, byte[] bytes)

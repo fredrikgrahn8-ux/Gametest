@@ -5,6 +5,7 @@ using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Tests.Solids;
 
 namespace Gametest.Rules.Tests.Outposts;
 
@@ -57,27 +58,28 @@ public class ExpeditionTests
         Assert.InRange(evening.Minutes - home0, 2.8, 3.6);
         Assert.Equal((1, 1), (evening.ServerOf(1), evening.ServerOf(2)));
 
-        // 6. Value: the order is filled, and the rest goes to the buyer until her cells are gone.
-        for (var i = 0; i < 4; i++)
+        // 6. Value: the taker's share goes to the order and the other fills it, and the rest goes to the buyer until her cells
+        // are gone.
+        for (var i = 0; i < 5; i++)
         {
             Assert.Equal(ToldWhat.Delivered, evening.Press(1, (cell, by, turn) => cell.TryDeliver(1, by, turn)));
         }
 
-        Assert.Equal(ToldWhat.OrderIsFilled, evening.Press(2, (cell, by, turn) => cell.TryTakeOrder(2, by, turn)));
+        Assert.Equal(ToldWhat.DeliveredFor, evening.Press(2, (cell, by, turn) => cell.TryDeliver(2, by, turn, 1)));
         evening.WalkBoth(OutpostWorld.At(OutpostPlace.Counter), loaded);
         for (var i = 0; i < 4; i++)
         {
             Assert.Equal(ToldWhat.Sold, evening.Press(2, (cell, by, turn) => cell.TrySell(2, by, turn)));
         }
 
-        Assert.Equal(ToldWhat.BuyerIsOut, evening.Press(1, (cell, by, turn) => cell.TrySell(1, by, turn)));
+        Assert.Equal(ToldWhat.BuyerIsOut, evening.Press(2, (cell, by, turn) => cell.TrySell(2, by, turn)));
         evening.Run(30);
 
         var book = evening.World.Book;
-        Assert.Equal((32_000L, 19_965L), (book.BalanceOf("player:1"), book.BalanceOf("player:2")));
-        Assert.Equal((100L, 123L), (book.BalanceOf("player:1", "ore"), book.BalanceOf("player:2", "ore")));
-        Assert.Equal((100, 123), (evening.Cell(1).OreOf(1), evening.Cell(2).OreOf(2)));
-        Assert.Equal((400L, 377L), (book.BalanceOf("actor:foundry", "ore"), book.BalanceOf("actor:buyer", "ore")));
+        Assert.Equal((48_000L, 19_965L), (book.BalanceOf("player:1"), book.BalanceOf("player:2")));
+        Assert.Equal((0L, 23L), (book.BalanceOf("player:1", "ore"), book.BalanceOf("player:2", "ore")));
+        Assert.Equal((0, 23), (evening.Cell(1).OreOf(1), evening.Cell(2).OreOf(2)));
+        Assert.Equal((600L, 377L), (book.BalanceOf("actor:foundry", "ore"), book.BalanceOf("actor:buyer", "ore")));
         evening.World.Holds();
         Assert.InRange(evening.Minutes, 12, 30);
     }
@@ -263,15 +265,19 @@ public class ExpeditionTests
             Assert.Contains(thing, Cell(player).CarriedBy(player));
         }
 
-        // Both walk in a straight line to a place; every step of theirs is taken.
+        // Both walk the shortest way to a place, past what is solid; every step of theirs is taken.
         public void WalkBoth(State to, int cmPerSecond, State? other = null)
         {
-            var goal = new Dictionary<int, State> { [1] = to, [2] = other ?? to };
-            while (goal.Any(g => at[g.Key] != g.Value))
+            var ways = new Dictionary<int, Queue<State>> { [1] = new(FootWay.Between(at[1], to)), [2] = new(FootWay.Between(at[2], other ?? to)) };
+            while (ways.Values.Any(w => w.Count > 0))
             {
-                foreach (var (player, target) in goal)
+                foreach (var (player, way) in ways.Where(w => w.Value.Count > 0))
                 {
-                    at[player] = Step(at[player], target, cmPerSecond / 5);
+                    at[player] = Step(at[player], way.Peek(), cmPerSecond / 5);
+                    if (at[player] == way.Peek())
+                    {
+                        way.Dequeue();
+                    }
                 }
 
                 Run(2);

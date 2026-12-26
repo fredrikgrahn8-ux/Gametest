@@ -15,8 +15,12 @@ public sealed class TownTrade(OutpostPlace place)
     /// <summary>When it asks first, counted from the bot's first <c>Welcome</c>: after <see cref="CrateSchedule.PickUpAt"/>, so the sealed cell is in its hands.</summary>
     public static readonly TimeSpan From = TimeSpan.FromSeconds(4);
 
-    /// <summary>When a bot at the bank asks for a pack.</summary>
-    public static readonly TimeSpan PackAt = TimeSpan.FromSeconds(8);
+    /// <summary>
+    /// When a bot at the bank asks for a pack: so late that a trial grant (<see cref="Ledger.TrialBookings.GrantEvery"/>) has come
+    /// since the welcome, and the cell server has heard of it (<see cref="Cell.ThingsAskEveryTurns"/>). Until then the trial's
+    /// upkeep may have taken some of what the bot handed in, and there is no whole pack to take out.
+    /// </summary>
+    public static readonly TimeSpan PackAt = TimeSpan.FromSeconds(13);
 
     /// <summary>When it has asked for the last time and walks off.</summary>
     public static readonly TimeSpan Until = TimeSpan.FromSeconds(14);

@@ -3,7 +3,7 @@ using Gametest.BotCheck;
 using Gametest.Rules.BotCheck;
 using Npgsql;
 
-// dotnet Gametest.BotCheck.dll --registry <connection string> --bots <report path> --cell-moves <n> [--floors <path>] [--deals-at-least <n>]
+// dotnet Gametest.BotCheck.dll --registry <connection string> --bots <report path> --cell-moves <n> [--floors <path>] [--deals-of-each-at-least <n>]
 //     [--fault <killed|frozen> --fault-server <n> --fault-at <time>] [--frozen-server <n> --frozen-at <time> [--frozen-stopped]]
 //
 // Reads the ownership history, the bots' records and the floors, and prints the verdict. Exits 0 when green, 1 when
@@ -26,7 +26,7 @@ if (!options.TryGetValue("--registry", out var registry) || registry.Length == 0
 }
 
 var dealsAtLeast = 0;
-if (options.TryGetValue("--deals-at-least", out var dealsText) && !int.TryParse(dealsText, NumberStyles.None, CultureInfo.InvariantCulture, out dealsAtLeast))
+if (options.TryGetValue("--deals-of-each-at-least", out var dealsText) && !int.TryParse(dealsText, NumberStyles.None, CultureInfo.InvariantCulture, out dealsAtLeast))
 {
     return await Usage();
 }
@@ -79,7 +79,7 @@ try
     floors = Verdict.ParseFloors(floorsPath is not null && File.Exists(floorsPath) ? await File.ReadAllTextAsync(floorsPath) : null);
     if (dealsAtLeast > 0)
     {
-        floors = (floors ?? new Floors(0, 0)) with { DealsAtLeast = dealsAtLeast };
+        floors = (floors ?? new Floors(0, 0)) with { DealsAtLeast = Floors.InTown(dealsAtLeast) };
     }
 }
 catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -173,6 +173,6 @@ static async Task<int> CouldNotRead(string what, Exception e)
 
 static async Task<int> Usage()
 {
-    await Console.Error.WriteLineAsync("usage: Gametest.BotCheck --registry <connection string> --bots <report path> --cell-moves <n> [--floors <path>] [--deals-at-least <n>] [--fault <killed|frozen> --fault-server <n> --fault-at <time>] [--frozen-server <n> --frozen-at <time> [--frozen-stopped]]");
+    await Console.Error.WriteLineAsync("usage: Gametest.BotCheck --registry <connection string> --bots <report path> --cell-moves <n> [--floors <path>] [--deals-of-each-at-least <n>] [--fault <killed|frozen> --fault-server <n> --fault-at <time>] [--frozen-server <n> --frozen-at <time> [--frozen-stopped]]");
     return 2;
 }

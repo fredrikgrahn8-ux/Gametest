@@ -44,10 +44,7 @@ public sealed class LedgerBook
         }
 
         var legs = t.Legs;
-        var balances = legs
-            .SelectMany(l => new[] { (l.From, l.Asset), (l.To, l.Asset) })
-            .Distinct()
-            .ToDictionary(a => a, a => BalanceOf(a.Item1, a.Item2));
+        var balances = t.Touches.ToDictionary(a => a, a => BalanceOf(a.Account, a.Asset));
         var outcome = t.WorkOut(balances);
         if (outcome != BookOutcome.Booked)
         {

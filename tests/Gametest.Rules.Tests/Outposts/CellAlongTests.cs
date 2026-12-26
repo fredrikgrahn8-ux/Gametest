@@ -71,6 +71,25 @@ public class CellAlongTests
         Assert.Equal(ThingRefusal.None, Do(cell, cell.TryPickUp(1, Tool, turn)));
     }
 
+    // One back and one out, pressed faster than the ledger answers.
+    [Fact]
+    public void OneOnItsWayBackMakesRoomBeforeTheLedgerHasAnswered()
+    {
+        var cell = WithPlayer(AtLocker);
+        Assert.Equal(ThingRefusal.None, Do(cell, cell.TryMoveLocker(1, Tool, true, turn)));
+        Assert.Equal(ThingRefusal.None, Do(cell, cell.TryMoveLocker(1, Torch, true, turn)));
+
+        var back = cell.TryMoveLocker(1, Torch, false, turn);
+        var next = cell.TryMoveLocker(1, Pack, true, turn);
+
+        Assert.NotNull(back.Booking);
+        Assert.NotNull(next.Booking);
+        Assert.Equal(ThingRefusal.EnoughAlong, cell.TryMoveLocker(1, Suit, true, turn).Refusal);
+        Assert.Equal(ThingRefusal.None, Do(cell, back));
+        Assert.Equal(ThingRefusal.None, Do(cell, next));
+        Assert.Equal([Tool, Pack], cell.CarriedBy(1));
+    }
+
     [Fact]
     public void NoOneIsGivenAThirdInTown()
     {

@@ -7,7 +7,7 @@ namespace Gametest.Logic.Ledger;
 /// <param name="Asset">What moves.</param>
 public readonly record struct TransferLeg(string From, string To, long Amount, string Asset);
 
-/// <summary>What a transfer was reckoned on: an account it touches holds just this much before it (<see cref="Transfer.Expects"/>).</summary>
+/// <summary>What a transfer was reckoned on: an account, one it touches or another, holds just this much before it (<see cref="Transfer.Expects"/>).</summary>
 /// <param name="Account">The account.</param>
 /// <param name="Asset">The asset.</param>
 /// <param name="Balance">What it must hold.</param>
@@ -42,12 +42,17 @@ public sealed record Transfer(string Key, string From, string To, long Amount, s
 
     /// <summary>
     /// What the sender reckoned on, such as the store a price follows from; none by default. Booked only when every one is
-    /// so, else <see cref="BookOutcome.Changed"/>. Each names an account and asset that a leg touches.
+    /// so, else <see cref="BookOutcome.Changed"/>. Each names an account that may hold the asset, touched by a
+    /// leg or not, such as the player who must have the order's paper.
     /// </summary>
     public IReadOnlyList<ExpectedBalance> Expects { get; init; } = [];
 
     /// <summary>Every leg in order: the transfer's own, then <see cref="And"/>.</summary>
     public IReadOnlyList<TransferLeg> Legs => [new(From, To, Amount, Asset), .. And];
+
+    /// <summary>Every account and asset the transfer is worked out on, each once: those its legs move and those it <see cref="Expects"/>.</summary>
+    public IReadOnlyList<(string Account, string Asset)> Touches =>
+        [.. Legs.SelectMany(l => new[] { (l.From, l.Asset), (l.To, l.Asset) }).Concat(Expects.Select(e => (e.Account, e.Asset))).Distinct()];
 
     /// <summary>
     /// Works the legs out one after another on the balances given, and says what comes of the whole: a balance that is not as
@@ -55,7 +60,7 @@ public sealed record Transfer(string Key, string From, string To, long Amount, s
     /// <see cref="BookOutcome.Lacking"/>, a holder of a thing that would hold two is <see cref="BookOutcome.Invalid"/>. A
     /// missing balance is 0. Only <see cref="BookOutcome.Booked"/> leaves balances that mean anything.
     /// </summary>
-    /// <param name="balances">The balances of the accounts the legs touch, by account and asset; changed in place.</param>
+    /// <param name="balances">The balances of <see cref="Touches"/>, by account and asset; changed in place.</param>
     /// <returns>The outcome of the first leg that fails, or <see cref="BookOutcome.Booked"/>.</returns>
     public BookOutcome WorkOut(IDictionary<(string Account, string Asset), long> balances)
     {
@@ -108,10 +113,11 @@ public sealed record Transfer(string Key, string From, string To, long Amount, s
             }
         }
 
-        return t.Expects is not null && t.Expects.All(e => legs.Any(l => l.Asset == e.Asset && (l.From == e.Account || l.To == e.Account)))
-            ? BookOutcome.Booked
-            : BookOutcome.Invalid;
+        return t.Expects is not null && t.Expects.All(CanHold) ? BookOutcome.Booked : BookOutcome.Invalid;
     }
+
+    private static bool CanHold(ExpectedBalance e) =>
+        LedgerAssets.IsValid(e.Asset) && LedgerAccount.TryParse(e.Account, out var account) && LedgerNames.IsNamed(account) && account.Takes(e.Asset);
 
     private static BookOutcome CheckLeg(TransferLeg leg, bool first)
     {

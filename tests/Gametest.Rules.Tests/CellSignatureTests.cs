@@ -177,7 +177,7 @@ public class CellSignatureTests
 
         Assert.Equal(2, OtherSeenBy(cell, 1, 1, 2).Place);
         Assert.Equal(1, OtherSeenBy(cell, 1, 2, 1).Place);
-        Assert.Equal([new Other(1, Origin, 0, 1), new Other(2, new State(500, 0, 0), 0, 2)], cell.Copies);
+        Assert.Equal([new Other(1, Origin, 0, 1, Hands: 2), new Other(2, new State(500, 0, 0), 0, 2, Hands: 2)], cell.Copies);
     }
 
     [Fact]

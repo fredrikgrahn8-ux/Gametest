@@ -28,10 +28,16 @@ public sealed partial class Cell
     public BookRequest? OrderToHangUpAgain(IReadOnlyCollection<int> here, BookedBy by, uint turn)
     {
         ArgumentNullException.ThrowIfNull(here);
-        if (!Outpost || AtBoard || order is not { } known || known.Now.Taker <= OrderNow.NoOne
+        if (!Outpost || order is not { } known || known.Now.Taker <= OrderNow.NoOne
             || members.ContainsKey(known.Now.Taker) || here.Contains(known.Now.Taker))
         {
             takerGone = null;
+            return null;
+        }
+
+        // Somebody's deal at the board says nothing of the taker: the wait goes on meanwhile.
+        if (AtBoard)
+        {
             return null;
         }
 
