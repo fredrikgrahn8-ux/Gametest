@@ -11,8 +11,8 @@ namespace Gametest.Rules.Bodies;
 /// <remarks>It is only what is drawn: where one is and which way one faces is the rules'.</remarks>
 public sealed class LegsTurn
 {
-    /// <summary>Half way between straight to the side and slantwise back: the keys give the one or the other, and neither is near it.</summary>
-    public const double BackwardFrom = 112.5;
+    /// <summary>Where one steps backward: at the same way as one no longer runs.</summary>
+    public const double BackwardFrom = BackwardWay.From;
 
     /// <summary>
     /// The same to the left for who has the butt in the right shoulder, half way between slantwise ahead and straight to the side: the chest is then turned to the right already, by as much as 44 degrees, and hips turned to the left under it would
@@ -21,7 +21,7 @@ public sealed class LegsTurn
     public const double ShoulderedBackwardFrom = 67.5;
 
     /// <summary>How far past that one goes before the legs change, either way: a direction that hovers there does not have them go to and fro.</summary>
-    public const double Hold = 10;
+    public const double Hold = BackwardWay.Hold;
 
     /// <summary>So much of the legs' turn the hips take, and so much of it at the most; the rest is in the hips' joints.</summary>
     public const double HipsShare = 2.0 / 3;
@@ -54,7 +54,7 @@ public sealed class LegsTurn
         var goes = speedMetresPerSecond >= Gait.IdleBelow;
         var to = Math.IEEERemainder(way, 360);
         var limit = isShouldered && to < 0 ? ShoulderedBackwardFrom : BackwardFrom;
-        IsBackward = goes && Math.Abs(to) >= limit + (IsBackward ? -Hold : Hold);
+        IsBackward = goes && BackwardWay.Is(to, IsBackward, limit);
         var wanted = !goes ? 0 : IsBackward ? Math.IEEERemainder(to + 180, 360) : to;
         Pull(wanted, Math.Max(seconds, 0));
         Along = goes ? Math.Cos((to - Legs) * Math.PI / 180) : 1;

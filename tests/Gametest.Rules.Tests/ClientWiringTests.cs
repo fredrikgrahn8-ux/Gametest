@@ -32,7 +32,7 @@ public partial class ClientWiringTests
     {
         Assert.Contains("connection?.Send(pace.Tell(", Match, StringComparison.Ordinal);
         Assert.All(MatchFiles, f => Assert.DoesNotContain("PlayerState.Of(", f, StringComparison.Ordinal));
-        Assert.Contains("pace.Look(new(Plays, Tapped(\"stroll\"), keys.IsDown(\"creep\"), keys.IsDown(\"run\"), downed), (long)now)", Match, StringComparison.Ordinal);
+        Assert.Contains("pace.Look(new(Plays, Tapped(\"stroll\"), keys.IsDown(\"creep\"), keys.IsDown(\"run\"), downed, WayAsked()), (long)now)", Match, StringComparison.Ordinal);
     }
 
     // The own body, the own steps and the screen; the other players' come with what the server tells of them (PersonDeeds).
