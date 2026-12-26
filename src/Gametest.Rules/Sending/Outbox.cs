@@ -525,7 +525,8 @@ public sealed class Outbox(int receiverId)
         other.WorkGoes,
         other.WorkJob,
         other.Hands,
-        other.Strolls);
+        other.Strolls,
+        other.Leaves ? true : null);
 
     /// <summary>The rare values and the effect last sent of one other, and the call it was last seen in.</summary>
     private sealed class Known(Rarely rarely, Effect effect)

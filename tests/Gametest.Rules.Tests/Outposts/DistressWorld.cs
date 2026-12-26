@@ -10,7 +10,8 @@ namespace Gametest.Rules.Tests.Outposts;
 
 // The outpost's cell server and the silo's, a ledger they reach through their outboxes, and clients that stand where they are
 // put, all turned as the cell server turns them (CellHost.TurnAsync). The ledger can be silent, its answers can be lost, and a
-// server can fall and be replaced from its last save.
+// server can fall and be replaced from its last save. Where one can log out, a body stands on without its window (CloseWindow,
+// OpenWindow), and nothing is told to one who has none.
 internal sealed class DistressWorld
 {
     public static readonly State AtSilo = new(Silo.XCm - 900, Silo.ZCm, 9_000);
@@ -19,15 +20,21 @@ internal sealed class DistressWorld
 
     private readonly bool distress;
     private readonly bool outpost;
+    private readonly bool logOut;
     private readonly OutpostWorld world = new();
     private readonly SortedDictionary<int, Server> servers = [];
     private readonly SortedDictionary<int, Client> clients = [];
     private readonly List<(uint At, Action Do)> onTheWay = [];
 
-    public DistressWorld(bool distress = true, bool outpost = true)
+    // Where those stood whose bodies have gone, as the world module remembers it; and when who opens a window again.
+    private readonly SortedDictionary<int, LastSeen> gone = [];
+    private readonly SortedDictionary<int, uint> opensAt = [];
+
+    public DistressWorld(bool distress = true, bool outpost = true, bool logOut = false)
     {
         this.distress = distress;
         this.outpost = outpost;
+        this.logOut = logOut;
         servers[1] = new(NewCell(), 10);
         servers[2] = new(NewCell(), 20);
         Run(25);
@@ -42,6 +49,9 @@ internal sealed class DistressWorld
 
     // Every booking the ledger was asked for, each time it was sent, with its answer.
     public List<(BookRequest Request, BookOutcome Outcome)> Asked { get; } = [];
+
+    // Every window that was opened again: where its body stands then, and whether it is a new one, since the old had gone.
+    public List<(uint Turn, int Player, State At, bool HadGone)> Opened { get; } = [];
 
     // While it is silent nothing sent to the ledger comes there; while it is deaf all is booked and no answer comes back.
     public bool Silent { get; set; }
@@ -59,6 +69,11 @@ internal sealed class DistressWorld
     public IEnumerable<BookRequest> Booked(string prefix) => Asked.Where(a => a.Outcome == BookOutcome.Booked && a.Request.Key.StartsWith(prefix, StringComparison.Ordinal)).Select(a => a.Request);
 
     public bool Has(int player) => servers.Values.Any(s => s.Cell.Members.Any(m => m.PlayerId == player));
+
+    // On how many cell servers it stands.
+    public int Bodies(int player) => servers.Values.Count(s => s.Cell.Members.Any(m => m.PlayerId == player));
+
+    public bool HasWindow(int player) => clients.ContainsKey(player);
 
     public int ServerOf(int player) => servers.Single(s => s.Value.Cell.Members.Any(m => m.PlayerId == player)).Key;
 
@@ -120,6 +135,31 @@ internal sealed class DistressWorld
     }
 
     public void Open(int player, LastSeen last) => Come(player, servers[TwoServers.OwnerOf(last.Place.XCm, last.Place.ZCm)], last);
+
+    // The window is closed where a body stands on, whatever goes on; it is opened again in a turn, or when that is said (OpenWindow).
+    public void CloseWindow(int player)
+    {
+        clients.Remove(player);
+        foreach (var server in servers.Values)
+        {
+            server.Cell.WindowLeft(player);
+        }
+    }
+
+    public void OpenWindow(int player, uint turn) => opensAt[player] = turn;
+
+    // Something happens to a player that no press of its own makes, with a window or without: it falls, or is somewhere else.
+    public void Change(int player, Func<HandOver, HandOver> to)
+    {
+        var changed = to(Cell(player).Release(player)!);
+        var server = servers[TwoServers.OwnerOf(changed.State.XCm, changed.State.ZCm)];
+        server.Cell.Adopt(changed);
+        Save(server, player);
+        if (clients.TryGetValue(player, out var client))
+        {
+            client.At = changed.State;
+        }
+    }
 
     // One shoots another down, as it is done: a mark, a lock, and shots until it lies there.
     public void ShootDown(int target, int shooter)
@@ -193,6 +233,19 @@ internal sealed class DistressWorld
         server.Outbox.Add(server.Cell.TryPutDown(player, thing, Turn).Booking!, NowMs);
     }
 
+    // A press that may come to nothing: what it books is on its way.
+    public void Press(int player, Func<Cell, BookedBy, BookRequest?> press)
+    {
+        var server = servers[ServerOf(player)];
+        if (press(server.Cell, server.By(ServerOf(player))) is { } booking)
+        {
+            server.Outbox.Add(booking, NowMs);
+        }
+    }
+
+    // The silo is lifted aboard by one player, if this server has not seen it lifted; the take is booked in the coming turn.
+    public void Lift(int player, int ore) => Cell(player).TryTakeSiloSave(new SavedSilo([0, 1, 2, 3], 0, 70, 100, 0, false, 0, [player], [ore], [false]));
+
     // A cell server falls: another starts with its last save and the players' next states. An older save of the silo, when
     // the last one never came.
     public void Fall(int number, SavedSilo? silo = null)
@@ -209,6 +262,10 @@ internal sealed class DistressWorld
         foreach (var player in players)
         {
             next.Cell.Expect(player);
+            if (logOut && !HasWindow(player))
+            {
+                Assert.False(next.Cell.WindowLeft(player));
+            }
         }
     }
 
@@ -242,23 +299,80 @@ internal sealed class DistressWorld
 
     private Cell NewCell()
     {
-        var cell = new Cell(Ground.SmallWorld) { Outpost = outpost, Silo = true, TakesOre = true, SideBySide = true, TwoHands = true, Distress = distress };
+        var cell = new Cell(Ground.SmallWorld) { Outpost = outpost, Silo = true, TakesOre = true, SideBySide = true, TwoHands = true, Distress = distress, LogOut = logOut };
         cell.Tick(Turn);
         return cell;
     }
 
-    private void Come(int player, Server server, LastSeen last)
+    private void Come(int player, Server server, LastSeen last, bool returns = false)
     {
-        Tell(player, server.Cell.Join(player, last.Place, "abc", condition: new Condition(last.Suit, (BodyState)last.Body), calledAt: last.CalledAt, unheard: true));
         clients[player] = new Client { At = last.Place };
+        Tell(player, server.Cell.Join(player, last.Place, "abc", condition: new Condition(last.Suit, (BodyState)last.Body), calledAt: last.CalledAt, unheard: true, returns: returns));
+        Save(server, player);
         if (distress)
         {
             server.Outbox.Add(BackpackBookings.First(player), NowMs);
         }
     }
 
+    // Whoever came to a server is saved in that turn (CellHost), so that no save is older than where it is.
+    private void Save(Server server, int player)
+    {
+        if (logOut)
+        {
+            server.Saved = [.. server.Saved.Where(s => s.Player.PlayerId != player), new SavedPlayer(server.Cell.SaveOf(player)!, 0, 0, 0, Turn, server.Fence)];
+        }
+    }
+
+    // The windows of this turn, as the gateway lets them in: to the body where it stands, and else where the world module saw it
+    // last. One whose body is on its way to a server that has taken over waits.
+    private void OpenWindows()
+    {
+        foreach (var player in opensAt.Where(o => o.Value <= Turn).Select(o => o.Key).ToList())
+        {
+            var hadGone = gone.Remove(player, out var last);
+            if (hadGone)
+            {
+                Come(player, servers[TwoServers.OwnerOf(last!.Place.XCm, last.Place.ZCm)], last, returns: true);
+            }
+            else if (Has(player))
+            {
+                var server = servers[ServerOf(player)];
+                Assert.True(server.Cell.WindowBack(player));
+                clients[player] = new Client { At = Place(player), Since = Turn - 2 };
+                Save(server, player);
+            }
+            else
+            {
+                continue;
+            }
+
+            opensAt.Remove(player);
+            Opened.Add((Turn, player, Place(player), hadGone));
+        }
+    }
+
+    // The bodies whose time is over leave the world, and the world module is told where they stood.
+    private void LetGo()
+    {
+        foreach (var server in servers.Values)
+        {
+            foreach (var player in server.Cell.Leaving(Turn))
+            {
+                gone[player] = server.Cell.LastSeenOf(player)!;
+                clients.Remove(player);
+                server.Cell.Leave(player);
+            }
+        }
+    }
+
     private void Tell(int player, IMessage message)
     {
+        if (logOut && !HasWindow(player))
+        {
+            return;
+        }
+
         Told.Add((Turn, player, message));
         if (message is PutBack back && clients.TryGetValue(player, out var client))
         {
@@ -289,6 +403,7 @@ internal sealed class DistressWorld
             TakeAnswers(server);
         }
 
+        OpenWindows();
         TakeStates();
         servers[1].Cell.SetShadows(2, [.. servers[2].Cell.CopiesFor(1)], Turn);
         servers[2].Cell.SetShadows(1, [.. servers[1].Cell.CopiesFor(2)], Turn);
@@ -304,6 +419,7 @@ internal sealed class DistressWorld
             foreach (var (player, owner) in server.Cell.Leavers(TwoServers, number, Turn).Where(l => !server.Cell.WaitsForThings(l.PlayerId, Turn)))
             {
                 servers[owner].Cell.Adopt(server.Cell.Release(player)!);
+                Save(servers[owner], player);
             }
         }
 
@@ -311,6 +427,8 @@ internal sealed class DistressWorld
         {
             Finish(number, server);
         }
+
+        LetGo();
     }
 
     private void TakeAnswers(Server server)
@@ -343,7 +461,7 @@ internal sealed class DistressWorld
     {
         foreach (var (player, client) in clients.Where(_ => Turn % 2 == 0))
         {
-            var state = PlayerState.Of(Turn * 3 / 2, client.At, false, false, 0);
+            var state = PlayerState.Of((Turn - client.Since) * 3 / 2, client.At, false, false, 0);
             foreach (var server in servers.Values)
             {
                 if (server.Cell.Update(player, state, out var refusal) == UpdateResult.Refused && refusal?.PutBack is { } back)
@@ -419,6 +537,9 @@ internal sealed class DistressWorld
     private sealed class Client
     {
         public State At { get; set; }
+
+        // The turn it began to count in; a window that is opened again counts from the start.
+        public uint Since { get; init; }
     }
 
     private sealed class Server(Cell cell, long fence)

@@ -47,6 +47,7 @@ public static class LogOut
     {
         long dx = (long)xCm - fromXCm;
         long dz = (long)zCm - fromZCm;
+        // The two guards, one on each axis, also keep the squares from overflowing.
         return Math.Abs(dx) <= StillCm && Math.Abs(dz) <= StillCm && (dx * dx) + (dz * dz) <= (long)StillCm * StillCm;
     }
 

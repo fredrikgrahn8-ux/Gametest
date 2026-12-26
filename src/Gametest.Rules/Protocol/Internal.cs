@@ -93,7 +93,7 @@ public sealed record AssignmentReply(
 /// place number (0 when it is not known), its helmet (a <see cref="HelmetKind"/> as a byte), its suit and body
 /// (a <see cref="BodyState"/> as a byte), fresh from before the suit, and the server turn of its last aimed shot,
 /// 0 for none, the ids of the crates it carries, its last press of the work key and whether it has worked under it, for one
-/// who is down the turns it fell and called for help in, whether it strolls, and whom it had in sight.
+/// who is down the turns it fell and called for help in, whether it strolls, whom it had in sight, and how it is with its leaving.
 /// </summary>
 [MessagePackObject]
 public sealed record HandOver(
@@ -117,7 +117,10 @@ public sealed record HandOver(
     uint DownedAt = 0,
     uint CalledAt = 0,
     bool Strolls = false,
-    Sighting[]? Sees = null) : IInternalMessage
+    Sighting[]? Sees = null,
+    uint LeavesAt = 0,
+    bool Away = false,
+    uint ReadyAt = 0) : IInternalMessage
 {
     /// <summary>The ids of the crates the player carries; none from a server from before the things.</summary>
     [Key(9)]
@@ -170,6 +173,18 @@ public sealed record HandOver(
     [Key(20)]
     public Sighting[] Sees { get; init; } = Sees ?? [];
 
+    /// <summary>The server turn the player's body goes in; 0 while it stays, and from an older server.</summary>
+    [Key(21)]
+    public uint LeavesAt { get; init; } = LeavesAt;
+
+    /// <summary>Whether the player's window was gone; false from an older server.</summary>
+    [Key(22)]
+    public bool Away { get; init; } = Away;
+
+    /// <summary>The server turn from which one who came back works and shoots again; 0 for one who did not, and from an older server.</summary>
+    [Key(23)]
+    public uint ReadyAt { get; init; } = ReadyAt;
+
     public bool IsValid() =>
         PlayerId > 0 && HelmetByte.IsValid(Helmet) && ConditionBytes.IsValid(Suit, Body) && Carried is not null
         && ChargesWh is not null && DrawnWh is not null
@@ -204,9 +219,12 @@ public sealed record HandOver(
         && DownedAt == other.DownedAt
         && CalledAt == other.CalledAt
         && Strolls == other.Strolls
-        && Sees.SequenceEqual(other.Sees);
+        && Sees.SequenceEqual(other.Sees)
+        && LeavesAt == other.LeavesAt
+        && Away == other.Away
+        && ReadyAt == other.ReadyAt;
 
-    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length, Ore, CellsWh, (Press, PressSpent, DownedAt, CalledAt, Strolls)));
+    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length, Ore, CellsWh, (Press, PressSpent, DownedAt, CalledAt, Strolls, LeavesAt, Away, ReadyAt)));
 }
 
 /// <summary>

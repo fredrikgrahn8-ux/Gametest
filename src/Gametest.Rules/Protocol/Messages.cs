@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 40;
+    public const int Version = 41;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -68,6 +68,8 @@ public readonly record struct State(
 [UnionTag(typeof(DistressNow), 40)]
 [UnionTag(typeof(BackpackNear), 41)]
 [UnionTag(typeof(Emptied), 42)]
+[UnionTag(typeof(LogOutAsk), 43)]
+[UnionTag(typeof(LeavingNow), 44)]
 public interface IMessage
 {
 }
@@ -185,6 +187,11 @@ public sealed record Welcome(
 /// its steps tell it to whoever hears it, so it is told of every other. It is told also while the other stands, so that it
 /// does not come late when it goes. False from a sender from before the stroll.
 /// </para>
+/// <para>
+/// <paramref name="Leaves"/> (Key 24) is whether this other's body stands only until its time is over: it has asked to log out,
+/// or its window is gone; which of the two is not told. As what it does, it is false to a client that does not see it, and
+/// always told between the servers. False from a sender from before one could log out.
+/// </para>
 /// </summary>
 [MessagePackObject]
 public sealed record Other(
@@ -211,7 +218,8 @@ public sealed record Other(
     [property: Key(20)] bool WorkGoes = false,
     [property: Key(21)] byte WorkJob = 0,
     [property: Key(22)] byte Hands = 0,
-    [property: Key(23)] bool Strolls = false);
+    [property: Key(23)] bool Strolls = false,
+    [property: Key(24)] bool Leaves = false);
 
 /// <summary>
 /// Server to client, unreliable: where the other players are, and <paramref name="You"/>, the receiver's own
@@ -289,7 +297,8 @@ public sealed record Positions(
 
 /// <summary>
 /// Server to client, reliable, when one of them changes: the parts of an <see cref="Other"/> that change rarely, with
-/// the same meaning as there; what the other does and holds is 0 from a server from before it.
+/// the same meaning as there; what the other does and holds is 0 from a server from before it. <paramref name="Leaves"/> is true
+/// for one who is leaving, and else null, as from a server from before it.
 /// </summary>
 [MessagePackObject]
 public sealed record Rarely(
@@ -302,7 +311,8 @@ public sealed record Rarely(
     [property: Key(6)] bool WorkGoes = false,
     [property: Key(7)] byte WorkJob = 0,
     [property: Key(8)] byte Hands = 0,
-    [property: Key(9)] bool Strolls = false) : IMessage;
+    [property: Key(9)] bool Strolls = false,
+    [property: Key(10)] bool? Leaves = null) : IMessage;
 
 /// <summary>
 /// Server to client, reliable, when one of them changes: the receiver's lock and mark on an other, and that other's
@@ -650,6 +660,9 @@ public enum JobPause : byte
 
     /// <summary>What is left is a step another player has begun, and the key has been held since before the player's own last step ended: it takes that step over only when let go and pressed again.</summary>
     PressAgain = 6,
+
+    /// <summary>The player has just come back after its body had gone, and works from <see cref="LeavingNow.ReadyAt"/>.</summary>
+    JustBack = 7,
 }
 
 /// <summary>Why the server refused a <see cref="PickUp"/>, <see cref="PutDown"/>, <see cref="GiveThing"/>, <see cref="PlaceThing"/>, <see cref="UseAbility"/>, <see cref="MoveLocker"/> or <see cref="AtBank"/>, as a byte in <see cref="BackpackNow"/>.</summary>

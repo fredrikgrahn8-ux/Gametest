@@ -53,5 +53,5 @@ public sealed partial class Cell
     private Other AsSeen(Member receiver, Other other, int distanceCm, Other shown) =>
         (Perceives(receiver, other, distanceCm) & (Channels.Heat | Channels.Light)) != Channels.None
             ? shown
-            : shown with { WorkStep = 0, WorkGoes = false, WorkJob = 0, Hands = (byte)HandsHold.NotTold };
+            : shown with { WorkStep = 0, WorkGoes = false, WorkJob = 0, Hands = (byte)HandsHold.NotTold, Leaves = false };
 }

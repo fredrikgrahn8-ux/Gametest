@@ -400,6 +400,7 @@ public sealed partial class Cell
     private bool ActsAtOutpost(int playerId, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Member? member)
     {
         member = null;
+        Stays(playerId);
         return Outpost && members.TryGetValue(playerId, out member) && member.Condition.Body != BodyState.Downed;
     }
 

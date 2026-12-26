@@ -40,6 +40,7 @@ public sealed partial class Cell
     /// <returns>Whether it counts; false for one that is not down, or not a member, and in a world without the signal.</returns>
     public bool CallForHelp(int playerId)
     {
+        Stays(playerId);
         if (!LiesDown(playerId, out var member) || member.CalledAt is not null)
         {
             return false;
