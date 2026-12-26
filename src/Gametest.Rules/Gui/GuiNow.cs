@@ -351,10 +351,11 @@ public static partial class GuiNow
         var slots = SlotsOf(state);
         var weighs = Backpack.WeightG([.. Loose(state).Select(Packed.Of)], state.Ore);
         var chosen = slots.FirstOrDefault(s => s.Index == state.ChosenSlot);
-        var without = chosen?.Recipe is { } recipe ? weighs - Packed.Of(recipe).WeightG : (long?)null;
+        var comesIn = chosen is null ? null : ComesInFor(state, slots, chosen);
+        var then = chosen?.Recipe is { } recipe ? weighs - Packed.Of(recipe).WeightG + (comesIn is null ? 0 : Packed.Of(comesIn).WeightG) : (long?)null;
         yield return new(new(GuiKind.Bag, GuiPlace.Bag, "B", GuiWords.Bag, [GuiWords.Load(Loose(state), state.Ore)], GuiWords.BagWhy, slots.Count > 0 ? OfAll(weighs) : null)
         {
-            Rest = without is { } rest ? OfAll(rest) : null,
+            Rest = then is { } left ? OfAll(left) : null,
         });
         foreach (var slot in slots)
         {
@@ -363,27 +364,44 @@ public static partial class GuiNow
 
         if (chosen is not null)
         {
-            yield return new(OfChosenSlot(state, slots, chosen, without));
+            yield return new(OfChosenSlot(state, slots, chosen, then is not { } grams ? null : comesIn is null ? GuiWords.WithoutThis(grams) : GuiWords.AfterTheSwap(grams)));
         }
     }
 
     private static float OfAll(long weightG) => Math.Clamp((float)weightG / Backpack.MaxWeightG, 0f, 1f);
 
     // Ore cannot be put down, so what the bag weighs without it is nothing to go by: its line has all that is carried.
-    private static GuiItem OfChosenSlot(GuiState state, IReadOnlyList<BagSlotHere> slots, BagSlotHere chosen, long? without)
+    private static GuiItem OfChosenSlot(GuiState state, IReadOnlyList<BagSlotHere> slots, BagSlotHere chosen, string? weighsThen)
     {
-        if (chosen.Recipe is null || without is not { } rest)
+        if (chosen.Recipe is null || weighsThen is null)
         {
             return new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.LooseOre(state.Ore), [GuiWords.OreWeight(state.Ore)], null, null);
         }
 
-        // Of two of a kind it is not told which one moves: the first is taken for it.
         var kind = CellThings.KindOf(chosen.Recipe);
-        var moves = state.Coming is { To: not GearPlace.None } coming && coming.Tool == kind && slots.First(s => s.Recipe is { } r && CellThings.KindOf(r) == kind) == chosen;
-        var (key, fact, does) = moves ? (string.Empty, GuiWords.DoneIn(state.Coming!.SecondsLeft), GuiDo.None) : OfChosen(state, kind);
+        var (key, fact, does) = IsOnItsWay(state, slots, chosen) ? (string.Empty, GuiWords.DoneIn(state.Coming!.SecondsLeft), GuiDo.None) : OfChosen(state, kind);
         return InFewWords(
-            new(GuiKind.Bag, GuiPlace.Bag, key, GuiWords.Thing(kind), Said(GuiWords.Charge(chosen.Recipe, chosen.ChargeWh), fact, GuiWords.WithoutThis(rest)), null, null) { Does = does },
+            new(GuiKind.Bag, GuiPlace.Bag, key, GuiWords.Thing(kind), Said(GuiWords.Charge(chosen.Recipe, chosen.ChargeWh), fact, weighsThen), null, null) { Does = does },
             CardWordsKnownAtMost);
+    }
+
+    // Whether it is on its way out of the bag. Of two of a kind it is not told which one moves: the first is taken for it.
+    private static bool IsOnItsWay(GuiState state, IReadOnlyList<BagSlotHere> slots, BagSlotHere chosen) =>
+        state.Coming is { To: not GearPlace.None } coming && slots.FirstOrDefault(s => s.Recipe is { } r && CellThings.KindOf(r) == coming.Tool) == chosen;
+
+    // What comes into the bag when the chosen thing goes out of it: what is in the hand that E puts it in, or that it is on its
+    // way to. Null when nothing does.
+    private static CrateRecipe? ComesInFor(GuiState state, IReadOnlyList<BagSlotHere> slots, BagSlotHere chosen)
+    {
+        if (chosen.Recipe is null)
+        {
+            return null;
+        }
+
+        var kind = CellThings.KindOf(chosen.Recipe);
+        return IsOnItsWay(state, slots, chosen) || OfChosen(state, kind).Does == GuiDo.PutOn
+            ? state.Carried.FirstOrDefault(c => c.Place != GearPlace.None && GearPlaces.Goes(kind, c.Place))?.Recipe
+            : null;
     }
 
     // As the client puts them, or in the order that they are carried in.

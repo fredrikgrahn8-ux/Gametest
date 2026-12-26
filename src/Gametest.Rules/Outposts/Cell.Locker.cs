@@ -14,10 +14,11 @@ public sealed partial class Cell
 
     /// <summary>
     /// A member asks to move a thing out of its own locker, or one it carries into it. Returns the booking to send, and the
-    /// thing is pending until <see cref="Settle"/>; or the refusal: the locker is out of reach; the thing is not free
-    /// (pending, or out of the locker while the ledger has yet to say what one who joined holds) or not yours; and out of the locker, as many things as go along are carried or on their way
-    /// (<see cref="Locker.MostAlong"/>), or it is too heavy or has no slot. Ignored for a player that is not a member, one that
-    /// is downed, and in a world without the outpost.
+    /// thing is pending until <see cref="Settle"/>; or the refusal: the locker is out of reach, or the thing is not yours or
+    /// not free, because it is pending. Out of the locker it is refused too while the ledger has yet to say what one who
+    /// joined holds, when as many things as go along are carried or on their way (<see cref="Locker.MostAlong"/>), and when
+    /// it is too heavy or has no slot. Ignored for a player that is not a member, one that is downed, and in a world without
+    /// the outpost.
     /// </summary>
     /// <param name="playerId">The player.</param>
     /// <param name="thingId">The thing.</param>

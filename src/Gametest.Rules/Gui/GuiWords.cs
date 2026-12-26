@@ -433,10 +433,16 @@ public static partial class GuiWords
 
     /// <summary>"without this 24.0 kg": what the bag weighs then, rounded as its heading is.</summary>
     /// <param name="grams">The grams.</param>
-    public static string WithoutThis(long grams)
+    public static string WithoutThis(long grams) => "without this " + Rounded(grams);
+
+    /// <summary>"after the swap 23.0 kg": the same when what is in the hand comes into the bag in its place.</summary>
+    /// <param name="grams">The grams.</param>
+    public static string AfterTheSwap(long grams) => "after the swap " + Rounded(grams);
+
+    private static string Rounded(long grams)
     {
         var tenths = (grams + (GramsPerTenthKilogram / 2)) / GramsPerTenthKilogram;
-        return Text($"without this {tenths / TenthsPerKilogram}.{tenths % TenthsPerKilogram} kg");
+        return Text($"{tenths / TenthsPerKilogram}.{tenths % TenthsPerKilogram} kg");
     }
 
     /// <summary>"7.25 of 10 kWh", from the game's own line, or null for a thing that holds no charge.</summary>

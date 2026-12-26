@@ -178,7 +178,10 @@ public sealed record GuiItem(
     /// <summary>The square of the open bag that it stands in, counted from 0; null for what stands in none.</summary>
     public int? Slot { get; init; }
 
-    /// <summary>Where the line would go to, 0 to 1, without what is chosen in the open bag; null for nothing to say of it.</summary>
+    /// <summary>
+    /// Where the line would go to, 0 to 1, without what is chosen in the open bag, or once that has changed places with what is
+    /// in the hand; it can be farther on than <see cref="Progress"/> then. Null for nothing to say of it.
+    /// </summary>
     public float? Rest { get; init; }
 
     /// <summary>Whether it is an ability that can be used at once.</summary>

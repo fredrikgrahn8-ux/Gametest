@@ -641,6 +641,29 @@ public class GuiNowTests
         Assert.Equal($"take in hand, {GearPlaces.SwapSeconds} s", hand[^1].Facts[0]);
     }
 
+    // What is in the hand comes into the bag then: the weight without the chosen one alone would never be there.
+    [Fact]
+    public void WhenESwapsTheLineSaysWhatTheBagWeighsAfterIt()
+    {
+        var torchOut = Shown(new GuiState { BagOpen = true, Carried = [Tool with { Place = GearPlace.Tool }, Torch], Ore = 450, ChosenSlot = 0 });
+        Assert.Equal([$"take in hand, {GearPlaces.SwapSeconds} s", "after the swap 23.0 kg"], torchOut[^1].Facts);
+        Assert.Equal((0.8, 0.767), (Math.Round(torchOut[0].Progress!.Value, 3), Math.Round(torchOut[0].Rest!.Value, 3)));
+        Assert.Equal(12, torchOut[^1].Words);
+
+        // The heavier one comes in, so the line goes on past where it stands.
+        var toolOut = Shown(new GuiState { BagOpen = true, Carried = [Tool, Torch with { Place = GearPlace.Tool }], ChosenSlot = 0 });
+        Assert.Equal("after the swap 6.0 kg", toolOut[^1].Facts[^1]);
+        Assert.True(toolOut[0].Rest > toolOut[0].Progress);
+
+        // The same while it is under way, and when nothing is swapped the old words.
+        var underWay = Shown(new GuiState { BagOpen = true, Carried = [Tool with { Place = GearPlace.Tool }, Torch], Coming = new(ThingKind.Torch, 2) { Swaps = true }, ChosenSlot = 0 });
+        Assert.Equal((string.Empty, "done in 2 s", "after the swap 5.0 kg"), (underWay[^1].Key, underWay[^1].Facts[0], underWay[^1].Facts[1]));
+        var tooFull = Shown(new GuiState { BagOpen = true, Carried = [Torch with { Place = GearPlace.Tool }, Tool], Ore = 625, ChosenSlot = 0 });
+        Assert.Equal(["cannot swap tools", "without this 25.0 kg"], tooFull[^1].Facts);
+        var pack = Shown(new GuiState { BagOpen = true, Carried = [Tool with { Place = GearPlace.Tool }, new(CellThings.Pack, GearPlace.None)], ChosenSlot = 0 });
+        Assert.Equal("without this 0.0 kg", pack[^1].Facts[^1]);
+    }
+
     [Fact]
     public void AnEmptyBagSaysSo()
     {

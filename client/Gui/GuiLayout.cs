@@ -276,7 +276,9 @@ internal sealed partial class GuiLayout
 
         var things = bag.Skip(1).ToList();
         var room = Math.Max(1, (int)((bottom - y - (2 * sizes.LineOf(GuiText.Small))) / step));
-        var chosen = things.FindIndex(t => t.Key.Length > 0);
+
+        // Its line stands in no slot. It has no key when it is ore, and none while something is on its way.
+        var chosen = things.FindIndex(t => t.Slot is null);
         var first = Math.Clamp(chosen - room + 1, 0, Math.Max(0, things.Count - room));
         if (first > 0)
         {
@@ -293,7 +295,7 @@ internal sealed partial class GuiLayout
                 Key(Part, bag[0].Key == "B" ? "key" : "key " + thing.Key, thing.Key, new Vector2(at.X, middle - (keyHeight / 2)), GuiText.Key, thing.Now ? GuiTone.Now : GuiTone.White);
             }
 
-            Words(Part, "thing " + i, thing.Title, at.X + indent, middle, thing.Key.Length > 0 ? GuiText.Title : GuiText.QuietTitle);
+            Words(Part, "thing " + i, thing.Title, at.X + indent, middle, thing.Slot is null ? GuiText.Title : GuiText.QuietTitle);
             FactsToTheRight(thing.Facts, $"thing {i} ", at.X + width, middle);
             y += step;
         }
