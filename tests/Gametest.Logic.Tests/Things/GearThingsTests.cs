@@ -22,8 +22,8 @@ public class GearThingsTests
     [Fact]
     public void TheSuitFitsBesideTheToolInTheBackpack()
     {
-        var tool = CrateMeasures.Of(GearThings.TestTool);
-        var suit = CrateMeasures.Of(GearThings.TestSuit);
+        var tool = Packed.Of(GearThings.TestTool);
+        var suit = Packed.Of(GearThings.TestSuit);
         Assert.Equal(BackpackFit.Fits, Backpack.Fits([tool], suit));
     }
 

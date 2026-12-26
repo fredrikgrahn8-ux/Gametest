@@ -1552,10 +1552,10 @@ public sealed partial class Cell
     /// there. Returns <see cref="ThingRefusal.None"/> when the move started, or the thing is already there; else the
     /// refusal, in this order: a place above 17 does not go there; thing 0 while a move is under way is busy; thing 0
     /// with place 0, or with nothing that goes there, is nothing goes there; a thing not carried is not yours; a pending one is not free; into a backpack it does not
-    /// fit is too heavy or too big; then the move's own refusals (<see cref="Gear.Start"/>). A thing in the backpack
+    /// fit is too heavy or has no slot; then the move's own refusals (<see cref="Gear.Start"/>). A thing in the backpack
     /// asked into a hand place another thing holds swaps with it in one move (<see cref="Gear.StartSwap"/>), so thing 0
     /// into a held tool hand swaps in the first tool in the backpack: the outgoing thing must fit the backpack with the
-    /// incoming one gone (too heavy or too big) and must not be pending (not free). Null for a player that is not a
+    /// incoming one gone (too heavy or no slot) and must not be pending (not free). Null for a player that is not a
     /// member (ignored). Never throws on a client's values.
     /// </summary>
     public ThingRefusal? TryPlace(int playerId, int thingId, byte place, uint turn)
@@ -1716,8 +1716,8 @@ public sealed partial class Cell
     /// A member asks to pick up the crate <paramref name="thingId"/>, or with 0 the nearest free crate, lying within
     /// <see cref="PickUpReachCm"/> of its feet. Returns the booking to send, and the crate is pending until
     /// <see cref="Settle"/>; or the refusal: out of reach, not free (pending, or carried by a member), too many
-    /// already (<see cref="Gametest.Logic.Outposts.Locker.MostAlong"/>), too heavy or too
-    /// big for what it carries and has on its way. A player that is not a member is ignored (no booking, no refusal).
+    /// already (<see cref="Gametest.Logic.Outposts.Locker.MostAlong"/>), too heavy or no
+    /// slot for it beside what it carries and has on its way. A player that is not a member is ignored (no booking, no refusal).
     /// </summary>
     public ThingAction TryPickUp(int playerId, int thingId, uint turn)
     {
@@ -1798,7 +1798,7 @@ public sealed partial class Cell
     /// A member asks to hand the crate <paramref name="thingId"/> it carries, or with 0 its first free one, to
     /// <paramref name="toPlayer"/>, another member of this cell within <see cref="GiveReachCm"/>. Returns the booking, or
     /// the refusal: not free, not yours, no one to give to (not a member here, itself, or out of reach), or too heavy
-    /// or too big for the receiver.
+    /// or no slot for it at the receiver.
     /// </summary>
     public ThingAction TryGive(int playerId, int thingId, int toPlayer, uint turn)
     {
@@ -2001,18 +2001,18 @@ public sealed partial class Cell
         || (member.Gear.Moving is { To: GearPlace.None } into && into.Thing == id)
         || (member.Gear.Moving is { IsSwap: true } swap && swap.Out == id));
 
-    // Too heavy or too big when the crate is added to what the player's backpack holds (InBackpack) and has on its way to
+    // Too heavy or no slot when the crate is added to what the player's backpack holds (InBackpack) and has on its way to
     // it, off the ground, from another's hand or out of a backpack that lies there, but not the thing that is to go in (except); null when it fits.
     private ThingRefusal? FitFor(int playerId, CrateRecipe recipe, int except = 0)
     {
         var incoming = pending.Where(p => p.Value.Gains && p.Value.Receiver == playerId).Select(p => p.Key);
         var inBackpack = members.TryGetValue(playerId, out var member) ? InBackpack(member) : [];
         var emptied = OutOfABackpack(playerId);
-        CrateMeasures[] carried = [.. inBackpack.Concat(incoming).Concat(emptied.Things).Distinct().Where(id => id != except && recipes.ContainsKey(id)).Select(id => CrateMeasures.Of(recipes[id]))];
-        return Backpack.Fits(carried, CrateMeasures.Of(recipe), OreOf(playerId) + emptied.Ore) switch
+        Packed[] packed = [.. inBackpack.Concat(incoming).Concat(emptied.Things).Distinct().Where(id => id != except && recipes.ContainsKey(id)).Select(id => Packed.Of(recipes[id]))];
+        return Backpack.Fits(packed, Packed.Of(recipe), OreOf(playerId) + emptied.Ore) switch
         {
             BackpackFit.TooHeavy => ThingRefusal.TooHeavy,
-            BackpackFit.TooBig => ThingRefusal.TooBig,
+            BackpackFit.NoSlot => ThingRefusal.NoSlot,
             _ => null,
         };
     }

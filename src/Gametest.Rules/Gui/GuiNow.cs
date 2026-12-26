@@ -230,9 +230,9 @@ public static partial class GuiNow
     // What can be done comes before what cannot, and work under way before all but a swap, which makes it wait.
     private static Draft? OfCard(GuiState state)
     {
-        var inBag = Loose(state);
+        Packed[] inBag = [.. Loose(state).Select(Packed.Of)];
         var workFirst = IsUnderWay(state.Silo) && !IsTheToolItLacks(state);
-        var tooMuch = state.Thing is null ? null : GuiWords.TooMuch(inBag, CrateMeasures.Of(state.Thing), state.Ore);
+        var tooMuch = state.Thing is null ? null : GuiWords.TooMuch(inBag, Packed.Of(state.Thing), state.Ore);
         return state switch
         {
             // A server that is silent hears no call.
@@ -255,7 +255,7 @@ public static partial class GuiNow
             { Backpack: { } lies } => OfBackpack(lies),
             { Comrade: { } comrade } => OfGiving(comrade),
             { Silo: { } silo } => OfSiloDone(silo),
-            { Thing: { } thing } => Card(string.Empty, GuiWords.DoesNotFit(CellThings.KindOf(thing)), [tooMuch!], GuiWords.DoesNotFitWhy(inBag.Length == 0)),
+            { Thing: { } thing } => Card(string.Empty, GuiWords.DoesNotFit(CellThings.KindOf(thing)), [tooMuch!], GuiWords.DoesNotFitWhy(Backpack.Fits(inBag, Packed.Of(thing), state.Ore), inBag.Length == 0)),
             _ => OfEvening(state),
         };
     }
@@ -390,8 +390,8 @@ public static partial class GuiNow
         [.. state.Carried.Select(c => (CellThings.KindOf(c.Recipe), c.Place))],
         state.Coming is { To: GearPlace.Tool } coming ? coming.Tool : null);
 
-    private static CrateMeasures[] Loose(GuiState state) =>
-        [.. state.Carried.Where(c => c.Place == GearPlace.None).Select(c => CrateMeasures.Of(c.Recipe))];
+    private static CrateRecipe[] Loose(GuiState state) =>
+        [.. state.Carried.Where(c => c.Place == GearPlace.None).Select(c => c.Recipe)];
 
     // Whether the tool in hand, if there is one, has room in the bag once this one has left it, as the rules ask.
     private static bool CanTakeOut(GuiState state, ThingKind tool)
@@ -401,9 +401,9 @@ public static partial class GuiNow
             return true;
         }
 
-        var left = Loose(state).ToList();
-        left.Remove(CrateMeasures.Of(state.Carried.First(c => c.Place == GearPlace.None && CellThings.KindOf(c.Recipe) == tool).Recipe));
-        return Backpack.Fits(left, CrateMeasures.Of(inHand.Recipe), state.Ore) == BackpackFit.Fits;
+        var left = Loose(state).Select(Packed.Of).ToList();
+        left.RemoveAt(left.FindIndex(p => p.Kind == tool));
+        return Backpack.Fits(left, Packed.Of(inHand.Recipe), state.Ore) == BackpackFit.Fits;
     }
 
     // A hand that holds something makes it a swap.

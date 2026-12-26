@@ -20,10 +20,16 @@ public class GuiTableTests
     private static readonly Carried Suit = new(GearThings.TestSuit, GearPlace.None);
     private static readonly Carried Pack = new(CellThings.Pack, GearPlace.None, 500);
 
-    // Six litres and twenty-four, whatever they hold: what is needed to fill a bag. The cells were once so large.
-    private static readonly Carried SmallCrate = new(new CrateRecipe(200, 200, 150, 30, 900, 3), GearPlace.None);
-    private static readonly CrateRecipe LargeCrate = new(400, 300, 200, 30, 900, 4);
-    private static readonly Carried[] Full = [Torch with { Place = GearPlace.Tool }, Tool with { Chosen = true }, Suit, SmallCrate];
+    // Sixteen crates of 96 g: every slot of a bag is taken.
+    private static readonly Carried[] Sixteen = [.. Enumerable.Repeat(new Carried(new CrateRecipe(100, 100, 100, 6, 300, 1), GearPlace.None), 16)];
+
+    // Full to its last kilogram, so that the torch in hand, which weighs more than the tool, has no room in it.
+    private static readonly GuiState Full = new()
+    {
+        Carried = [Torch with { Place = GearPlace.Tool }, Tool with { Chosen = true }, Suit],
+        Ore = Backpack.RoomForOre([Packed.Of(GearThings.TestTool), Packed.Of(GearThings.TestSuit)], 0),
+    };
+
     private static readonly Carried ToolInHand = Tool with { Place = GearPlace.Tool };
     private static readonly Carried TorchInHand = Torch with { Place = GearPlace.Tool };
 
@@ -71,9 +77,9 @@ public class GuiTableTests
             yield return ($"the {name}, its disturbance gone off", new() { Silo = at with { Phase = DisturbancePhase.WentOff } });
         }
 
-        // Only the torch in hand can want for room: it is the larger tool of the two.
-        yield return ("the lock, its tool in a bag too full for a swap", new() { Silo = At(1, WorkWay.Fast), Carried = Full });
-        yield return ("the lock counts: tool in a bag too full for a swap", new() { Countdown = new(DisturbanceKind.LockCountdown, 8), Carried = Full });
+        // Only the torch in hand can want for room: it is the heavier tool of the two.
+        yield return ("the lock, its tool in a bag too full for a swap", Full with { Silo = At(1, WorkWay.Fast) });
+        yield return ("the lock counts: tool in a bag too full for a swap", Full with { Countdown = new(DisturbanceKind.LockCountdown, 8) });
         var fastLock = At(1, WorkWay.Fast);
         yield return ("the lock that breaks (#120), its tool in hand", new() { Silo = fastLock with { BreaksLock = true }, Carried = [ToolInHand] });
         yield return ("the lock that breaks (#120), its tool not packed", new() { Silo = fastLock with { BreaksLock = true } });
@@ -134,9 +140,9 @@ public class GuiTableTests
             yield return ($"a {CrateLook.Name(CellThings.KindOf(recipe))} on the ground", new() { Thing = recipe });
         }
 
-        yield return ("a thing too big for the bag", new() { Thing = LargeCrate, Carried = [Suit, Torch] });
+        yield return ("a thing with no slot left in the bag", new() { Thing = CrateRecipe.First, Carried = Sixteen });
         yield return ("a thing too heavy for the bag", new() { Thing = CrateRecipe.Heavy, Carried = [Torch] });
-        yield return ("a thing too big for an empty bag", new() { Thing = new CrateRecipe(1000, 1000, 1000, 6, 300, 1) });
+        yield return ("a thing too heavy for an empty bag", new() { Thing = new CrateRecipe(1000, 1000, 1000, 30, 300, 1) });
         yield return ("a comrade at the lock without its tool", new() { Comrade = new(2, ThingKind.Tool) });
         yield return ("a comrade at the casing without the torch", new() { Comrade = new(2, ThingKind.Torch), Silo = At(1, WorkWay.Safe) with { Pause = JobPause.OtherHand } });
 
@@ -176,7 +182,7 @@ public class GuiTableTests
         yield return ("the bag, a suit chosen", new() { BagOpen = true, Carried = [Suit with { Chosen = true }] });
         yield return ("the bag, a suit chosen and one worn", new() { BagOpen = true, Carried = [Suit with { Place = GearPlace.ChestPlate }, Suit with { Chosen = true }] });
         yield return ("the bag, a tool chosen and empty hands", new() { BagOpen = true, Carried = [Tool with { Chosen = true }] });
-        yield return ("the bag, too full for a swap", new() { BagOpen = true, Carried = Full });
+        yield return ("the bag, too full for a swap", Full with { BagOpen = true });
         yield return ("the bag, a tool on its way", new() { BagOpen = true, Carried = [Tool, Torch with { Chosen = true }], Coming = new(ThingKind.Tool, 2) });
 
         var all = new GuiState

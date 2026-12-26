@@ -210,7 +210,7 @@ public static partial class GuiWords
     /// <summary>What the game says for a moment, or null when it has no words for it.</summary>
     public static (string Title, IReadOnlyList<string> Facts, string? Why)? Said(Word word) => word.Kind switch
     {
-        WordKind.Refused => Refusal((ThingRefusal)word.Number) is { } no ? (no, [], null) : null,
+        WordKind.Refused => Refusal((ThingRefusal)word.Number) is { } no ? (no, RefusalFacts((ThingRefusal)word.Number), null) : null,
         WordKind.BagAtWork => ("The backpack stays closed while you work", [], null),
         WordKind.NotByItself => WhyNotByItself(word) is { } reason ? ("It does not go by itself", [reason], word.Number == (int)SafelyReason.PressAgain ? "Press [K] again to take it over: it starts over." : "Press [K] to try again later.") : null,
         WordKind.OreTaken => (Capital(YouHold(word.Number)), [], "Those who lift share the ore."),
@@ -273,7 +273,7 @@ public static partial class GuiWords
     {
         ThingRefusal.OutOfReach => "Nothing within reach",
         ThingRefusal.TooHeavy => "Too heavy for the backpack",
-        ThingRefusal.TooBig => "Too big for the backpack",
+        ThingRefusal.NoSlot => "No free slot in the backpack",
         ThingRefusal.NotYours => "You do not carry that",
         ThingRefusal.NotFree => "It is not free now",
         ThingRefusal.NoOneToGive => "No one near to give it to",
@@ -289,6 +289,10 @@ public static partial class GuiWords
         ThingRefusal.NoCasing => "The vault has no such cell left",
         _ => null,
     };
+
+    // What to do about it, where the title does not say it.
+    private static IReadOnlyList<string> RefusalFacts(ThingRefusal refusal) =>
+        refusal is ThingRefusal.TooHeavy or ThingRefusal.NoSlot ? ["put something down first"] : [];
 
     // The player who stopped it, or took over by hand, is told nothing new.
     private static string? WhyNotByItself(Word word) => (SafelyReason)word.Number switch

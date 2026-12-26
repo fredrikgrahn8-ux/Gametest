@@ -71,13 +71,13 @@ public sealed partial class Cell
     // What a member with nothing on its way takes out of a backpack, and why the rest stays.
     private (IReadOnlyList<int> Things, int Ore, EmptiedStays Stays) WhatFits(int playerId, Member member, LyingBackpack lying)
     {
-        List<CrateMeasures> packed = [.. InBackpack(member).Where(recipes.ContainsKey).Select(id => CrateMeasures.Of(recipes[id]))];
+        List<Packed> packed = [.. InBackpack(member).Where(recipes.ContainsKey).Select(id => Packed.Of(recipes[id]))];
         var along = member.Carried.Count(id => CountsAlong(playerId, member, id));
         List<int> things = [];
         var stays = EmptiedStays.None;
         foreach (var id in lying.Things.Where(Knows))
         {
-            var measures = CrateMeasures.Of(recipes[id]);
+            var thing = Packed.Of(recipes[id]);
             var counts = CountsAlong(playerId, member, id);
             if (counts && along >= Locker.MostAlong)
             {
@@ -85,13 +85,13 @@ public sealed partial class Cell
                 continue;
             }
 
-            if (Backpack.Fits(packed, measures, member.Ore) != BackpackFit.Fits)
+            if (Backpack.Fits(packed, thing, member.Ore) != BackpackFit.Fits)
             {
                 stays |= EmptiedStays.Room;
                 continue;
             }
 
-            packed.Add(measures);
+            packed.Add(thing);
             things.Add(id);
             along += counts ? 1 : 0;
         }

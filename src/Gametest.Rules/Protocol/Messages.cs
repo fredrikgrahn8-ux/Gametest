@@ -664,8 +664,8 @@ public enum ThingRefusal : byte
     /// <summary>The crate would take the backpack past its weight.</summary>
     TooHeavy = 2,
 
-    /// <summary>The crate would take the backpack past its volume.</summary>
-    TooBig = 3,
+    /// <summary>Every slot of the backpack is taken.</summary>
+    NoSlot = 3,
 
     /// <summary>The player does not carry that crate.</summary>
     NotYours = 4,

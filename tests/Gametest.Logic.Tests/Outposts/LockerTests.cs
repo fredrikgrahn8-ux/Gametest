@@ -41,7 +41,7 @@ public class LockerTests
     [Fact]
     public void AnyTwoFitTheBackpackBesideAShareOfTheSilo()
     {
-        var things = Locker.StockOf(1).Select(s => CrateMeasures.Of(s.Recipe)).Where(m => m.WeightG < 8_000).ToList();
+        var things = Locker.StockOf(1).Select(s => Packed.Of(s.Recipe)).Where(m => m.WeightG < 8_000).ToList();
         foreach (var a in things)
         {
             foreach (var b in things)

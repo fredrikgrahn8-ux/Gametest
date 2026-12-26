@@ -2177,7 +2177,7 @@ public partial class Match : Node3D
         var inHandId = 0;
         ThingKind? inHandKind = null;
         var measures = new List<CrateMeasures>();
-        var looseMeasures = new List<CrateMeasures>();
+        var loose = new List<CrateRecipe>();
         var recipes = new List<CrateRecipe>();
         var recipePlaces = new List<byte>();
         var charges = new List<int>();
@@ -2193,7 +2193,7 @@ public partial class Match : Node3D
                 measures.Add(CrateMeasures.Of(recipe));
                 if (place == 0)
                 {
-                    looseMeasures.Add(CrateMeasures.Of(recipe));
+                    loose.Add(recipe);
                 }
 
                 recipes.Add(recipe);
@@ -2218,7 +2218,7 @@ public partial class Match : Node3D
         // The speed counts everything carried, as the server's CarriedG does; the backpack line only what is in it.
         carriedG = Backpack.WeightG(measures) + Gametest.Logic.Outposts.Ore.WeightG(now.Ore);
         outpost.TakeBackpack(now);
-        var text = BackpackText.Line(looseMeasures, now.Ore);
+        var text = BackpackText.Line(loose, now.Ore);
         backpackLine.Text = text;
         backpackLine.Visible = text.Length > 0;
         var chargeText = BackpackText.Charges(recipes, now.ChargesWh is null ? null : charges);

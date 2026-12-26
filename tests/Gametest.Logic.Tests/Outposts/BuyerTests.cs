@@ -48,10 +48,9 @@ public class BuyerTests
     [Fact]
     public void AShareOfTheSiloFitsBesideTwoTools()
     {
-        CrateMeasures[] tools = [CrateMeasures.Of(GearThings.TestTool), CrateMeasures.Of(GearThings.CuttingTorch)];
+        Packed[] tools = [Packed.Of(GearThings.TestTool), Packed.Of(GearThings.CuttingTorch)];
 
         Assert.Equal(20_000, Ore.WeightG(500));
-        Assert.Equal(10_000, Ore.VolumeMl(500));
         Assert.Equal(BackpackFit.Fits, Backpack.Fits([tools[0]], tools[1], 500));
         Assert.Equal(BackpackFit.TooHeavy, Backpack.Fits([tools[0]], tools[1], 604));
         Assert.Equal(BackpackFit.Fits, Backpack.Fits([tools[0]], tools[1], 603));

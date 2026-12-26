@@ -86,7 +86,6 @@ public static partial class GuiWords
     private const int CentimetresPerMetre = 100;
     private const int GramsPerKilogram = 1000;
     private const int GramsPerTenthKilogram = 100;
-    private const int MillilitresPerLitre = 1000;
 
     /// <summary>
     /// The abilities of a tool in hand that do something today, always ready. The rules name a second for each tool that has
@@ -285,20 +284,22 @@ public static partial class GuiWords
     public static string DoesNotFit(ThingKind kind) => $"The {CrateLook.Name(kind)} does not fit";
 
     /// <summary>What to do about it.</summary>
+    /// <param name="fit">What it lacks.</param>
     /// <param name="bagIsEmpty">Whether nothing lies in the bag, so that nothing can be put down.</param>
-    public static string DoesNotFitWhy(bool bagIsEmpty) => bagIsEmpty
-        ? "It is more than your backpack can hold."
+    public static string DoesNotFitWhy(BackpackFit fit, bool bagIsEmpty) =>
+        bagIsEmpty ? "It is more than your backpack can hold."
+        : fit == BackpackFit.TooHeavy ? "It is too heavy with what you carry. Put something down first."
         : "It needs more room in your backpack. Put something down first.";
 
-    /// <summary>"0.9 kg too heavy" or "19 l too big", rounded up, by the rule's own order; null when it fits.</summary>
-    public static string? TooMuch(IReadOnlyList<CrateMeasures> inBag, CrateMeasures thing, int ore = 0)
+    /// <summary>"too heavy, 0.9 kg over", rounded up, or "no room, one slot short", by the rule's own order; null when it fits.</summary>
+    public static string? TooMuch(IReadOnlyList<Packed> inBag, Packed thing, int ore = 0)
     {
-        var tenths = Up(Backpack.WeightG(inBag) + Gametest.Logic.Outposts.Ore.WeightG(ore) + thing.WeightG - Backpack.MaxWeightG, GramsPerTenthKilogram);
-        var litres = Up(inBag.Sum(c => c.VolumeMl) + Gametest.Logic.Outposts.Ore.VolumeMl(ore) + thing.VolumeMl - Backpack.MaxVolumeMl, MillilitresPerLitre);
+        var tenths = Up(inBag.Sum(p => p.WeightG) + Gametest.Logic.Outposts.Ore.WeightG(ore) + thing.WeightG - Backpack.MaxWeightG, GramsPerTenthKilogram);
+        var slots = Backpack.SlotsUsed([.. inBag, thing], ore) - Backpack.Slots;
         return Backpack.Fits(inBag, thing, ore) switch
         {
-            BackpackFit.TooHeavy => Text($"{tenths * GramsPerTenthKilogram / GramsPerKilogram}.{tenths % 10} kg too heavy"),
-            BackpackFit.TooBig => Text($"{litres} l too big"),
+            BackpackFit.TooHeavy => Text($"too heavy, {tenths * GramsPerTenthKilogram / GramsPerKilogram}.{tenths % 10} kg over"),
+            BackpackFit.NoSlot => slots == 1 ? "no room, one slot short" : Text($"no room, {slots} slots short"),
             _ => null,
         };
     }
@@ -387,8 +388,8 @@ public static partial class GuiWords
     /// <summary>What the resting dots are, and what Alt does. It ends with the key, which is the one beside the dots.</summary>
     public const string DotsWhy = "The dots are what you can do: hold [Alt]";
 
-    /// <summary>The weight and volume in the bag, as the game's own line has it: "5.8 of 30 kg, 53 of 65 l", or "empty".</summary>
-    public static string Load(IReadOnlyList<CrateMeasures> inBag, int ore = 0)
+    /// <summary>The weight and the slots taken in the bag, as the game's own line has it: "5.8 of 30 kg, 1 of 16 slots", or "empty".</summary>
+    public static string Load(IReadOnlyList<CrateRecipe> inBag, int ore = 0)
     {
         var line = BackpackText.Line(inBag, ore);
         return line.Length == 0 ? "empty" : line["backpack ".Length..];

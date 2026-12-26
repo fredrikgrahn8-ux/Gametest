@@ -443,7 +443,7 @@ public class GuiNowTests
         Assert.Equal(["B", "E", "", ""], bag.Select(i => i.Key));
         Assert.Equal([$"take in hand, {GearPlaces.SwapSeconds} s"], bag[1].Facts);
         Assert.Equal(["7.25 of 10 kWh"], bag[2].Facts);
-        Assert.Matches(new Regex("^[0-9.]+ of 30 kg, [0-9]+ of 65 l$"), Assert.Single(bag[0].Facts));
+        Assert.Matches(new Regex("^[0-9.]+ of 30 kg, [0-9]+ of 16 slots$"), Assert.Single(bag[0].Facts));
     }
 
     [Fact]
@@ -682,7 +682,8 @@ public class GuiNowTests
         foreach (var kind in Enum.GetValues<ThingKind>())
         {
             Keeps($"thing {kind}", new GuiState { Thing = RecipeOf(kind) });
-            Keeps($"full bag, thing {kind}", new GuiState { Thing = RecipeOf(kind), Carried = [new(GearThings.TestSuit, GearPlace.None), new(SmallCrate, GearPlace.None), new(SmallCrate, GearPlace.None), new(SmallCrate, GearPlace.None)] });
+            Keeps($"full bag, thing {kind}", new GuiState { Thing = RecipeOf(kind), Carried = [.. Enumerable.Repeat(new Carried(CrateRecipe.First, GearPlace.None), 5)] });
+            Keeps($"no slot left, thing {kind}", new GuiState { Thing = RecipeOf(kind), Carried = [.. Enumerable.Repeat(new Carried(Small, GearPlace.None), 16)] });
             Keeps($"give {kind}", new GuiState { Comrade = new(12, kind) });
         }
 
@@ -746,12 +747,12 @@ public class GuiNowTests
             new GuiState { Carried = [other, new(recipe, GearPlace.None)], Coming = new(tool, 4) { Swaps = true } },
             new GuiState { Carried = [new(recipe, GearPlace.None)], Coming = new(tool, 3) },
             new GuiState { Carried = [new(recipe, GearPlace.None)], Coming = new(ThingKind.Suit, 10) { To = GearPlace.ChestPlate } },
-            new GuiState { Carried = [other, new(recipe, GearPlace.None), new(GearThings.TestSuit, GearPlace.None), new(SmallCrate, GearPlace.None)] },
+            new GuiState { Carried = [other, new(recipe, GearPlace.None), new(GearThings.TestSuit, GearPlace.None)], Ore = Backpack.RoomForOre([Packed.Of(recipe), Packed.Of(GearThings.TestSuit)], 0) },
         ];
     }
 
-    // Six litres, to fill a bag with. The cell pack was once so large.
-    private static readonly CrateRecipe SmallCrate = new(200, 200, 150, 30, 900, 3);
+    // 96 g: it takes a slot and hardly weighs.
+    private static readonly CrateRecipe Small = new(100, 100, 100, 6, 300, 1);
 
     private static CrateRecipe RecipeOf(ThingKind kind) => kind switch
     {
