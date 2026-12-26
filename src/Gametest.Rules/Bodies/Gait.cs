@@ -84,9 +84,8 @@ public static class Gait
     /// <summary>
     /// The clip and play rate for a body moving at <paramref name="shownSpeedMetresPerSecond"/>. A longer leg
     /// (<paramref name="legLengthRatio"/> above 1) makes a longer stride, so the clips' natural speeds scale with it.
-    /// <paramref name="sprintStride"/> is how much longer still a body's stride is in the sprint, where it lands on its toes.
     /// </summary>
-    public static GaitPick Pick(double shownSpeedMetresPerSecond, double legLengthRatio = 1.0, double sprintStride = 1.0)
+    public static GaitPick Pick(double shownSpeedMetresPerSecond, double legLengthRatio = 1.0)
     {
         if (!double.IsFinite(legLengthRatio) || legLengthRatio <= 0)
         {
@@ -109,7 +108,7 @@ public static class Gait
             clip = Jog;
         }
 
-        return Play(clip, shownSpeedMetresPerSecond, legLengthRatio, sprintStride);
+        return Play(clip, shownSpeedMetresPerSecond, legLengthRatio);
     }
 
     /// <summary>
@@ -146,14 +145,14 @@ public static class Gait
     /// <paramref name="clip"/> played so that it covers <paramref name="shownSpeedMetresPerSecond"/>: at the shown speed
     /// over its natural speed for the leg-length ratio, the sprint at most <see cref="MaxSprintRate"/>; idle at rate 1.
     /// </summary>
-    public static GaitPick Play(string clip, double shownSpeedMetresPerSecond, double legLengthRatio = 1.0, double sprintStride = 1.0)
+    public static GaitPick Play(string clip, double shownSpeedMetresPerSecond, double legLengthRatio = 1.0)
     {
         if (clip == Idle)
         {
             return new GaitPick(Idle, 1);
         }
 
-        var rate = shownSpeedMetresPerSecond / (legLengthRatio * ClipSpeed(clip) * (clip == Sprint ? sprintStride : 1));
+        var rate = shownSpeedMetresPerSecond / (legLengthRatio * ClipSpeed(clip));
         return new GaitPick(clip, clip == Sprint ? Math.Min(rate, MaxSprintRate) : rate);
     }
 
@@ -232,9 +231,10 @@ public sealed class GaitTracker
 
     /// <summary>
     /// Takes a position seen at <paramref name="timeMs"/>. A time not after the previous sample's, or a position within
-    /// <see cref="MovedMetres"/> of it, is not a sample.
+    /// <see cref="MovedMetres"/> of it, is not a sample. <paramref name="headingDegrees"/> is which way the body faces there: its way is
+    /// kept from where it faces and not from the world's north, so that legs that go straight ahead do so also while the body turns.
     /// </summary>
-    public void Observe(long timeMs, double x, double z)
+    public void Observe(long timeMs, double x, double z, double headingDegrees = 0)
     {
         if (_seen && timeMs <= _lastMs)
         {
@@ -256,7 +256,9 @@ public sealed class GaitTracker
             _shown = isAfresh ? 0 : Gait.ShownSpeed(_shown, distance * 1000.0 / elapsedMs, elapsedMs / 1000.0);
             // Whole centimetres say little of the way of one step, and more of several.
             var kept = isAfresh ? 0 : Math.Exp(-elapsedMs / 1000.0 / Gait.SmoothingSeconds);
-            (_towardX, _towardZ) = isAfresh && distance * 100 > Interpolator.NewPlaceCm ? (0, 0) : ((_towardX * kept) + x - _lastX, (_towardZ * kept) + z - _lastZ);
+            var (sin, cos) = Math.SinCos(headingDegrees * Math.PI / 180);
+            var (movedX, movedZ) = (((x - _lastX) * cos) + ((z - _lastZ) * sin), ((z - _lastZ) * cos) - ((x - _lastX) * sin));
+            (_towardX, _towardZ) = isAfresh && distance * 100 > Interpolator.NewPlaceCm ? (0, 0) : ((_towardX * kept) + movedX, (_towardZ * kept) + movedZ);
         }
 
         _seen = true;
@@ -265,8 +267,8 @@ public sealed class GaitTracker
         _lastZ = z;
     }
 
-    /// <summary>Which way the body goes, as a heading in degrees; the last way it went when it stands.</summary>
-    public double Bearing => Gait.Bearing(_towardX, _towardZ);
+    /// <summary>Which way the body goes, in degrees to the right of where it faces; the last way it went when it stands.</summary>
+    public double Way => Gait.Bearing(_towardX, _towardZ);
 
     /// <summary>
     /// The smoothed, capped speed in metres per second at <paramref name="nowMs"/>; 0 once the body has not moved for

@@ -953,11 +953,11 @@ public partial class Match : Node3D
             {
                 node.Place(OnGround(state.XCm, state.ZCm), state.HeadingCentiDegrees / 100.0);
                 // Every frame: a position held still is how the tracker sees a stop (GaitTracker.StallMs).
-                gait.Observe((long)now, node.Position.X, node.Position.Z);
+                gait.Observe((long)now, node.Position.X, node.Position.Z, state.HeadingCentiDegrees / 100.0);
             }
 
             node.ShownSpeed = gait.Shown((long)now);
-            node.ShownWay = gait.Bearing + Mathf.RadToDeg(node.Rotation.Y);
+            node.ShownWay = gait.Way;
         }
 
         ShowDeeds();

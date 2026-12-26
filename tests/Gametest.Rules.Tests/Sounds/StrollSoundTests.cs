@@ -32,6 +32,26 @@ public class StrollSoundTests
         Assert.InRange(60 * StepSounds.PerSecond(8), 185, 210);
     }
 
+    // In the old look all are the plain figure, which has its own jog and run and no calm walk.
+    [Fact]
+    public void ThePlainFigureIsHeardAsOftenAsItSetsAFootDown()
+    {
+        Assert.Equal(2 * Gait.Pick(5).PlayRate / 0.9333, StepSounds.PerSecond(5, isPlain: true), 1e-9);
+        Assert.Equal(2 * Gait.Pick(8).PlayRate / 0.6667, StepSounds.PerSecond(8, isPlain: true), 1e-9);
+        Assert.Equal(StepSounds.PerSecond(Stroll), StepSounds.PerSecond(Stroll, strolls: true, isPlain: true));
+
+        var (people, plain) = (Heard(false), Heard(true));
+        Assert.InRange(people, 27, 30);
+        Assert.InRange(plain, 17, 19);
+
+        static int Heard(bool isPlain)
+        {
+            var walker = new WalkerSeen(2, new SoundPlace(0, 5), 5, GroundKind.Firm, Underfoot.Gravel);
+            var steps = new StepSounds();
+            return Enumerable.Range(0, 600).Sum(_ => steps.Of(walker, new SoundSeen { ArePlain = isPlain }, 1 / 60.0).Count());
+        }
+    }
+
     [Fact]
     public void TheOwnStepsAreLouderThanACreepsAndQuieterThanAJogs()
     {

@@ -20,6 +20,10 @@ public sealed class StepSounds
     private const double TrotClipSeconds = 0.73;
     private const double RunClipSeconds = 0.625;
 
+    // And of the clips the plain figure jogs and runs by, of UAL1_Standard.
+    private const double JogClipSeconds = 0.9333;
+    private const double SprintClipSeconds = 0.6667;
+
     // The first foot comes down a little after one begins to move.
     private double _phase = 0.6;
     private int _count;
@@ -27,16 +31,19 @@ public sealed class StepSounds
     /// <summary>The steps in a second at a speed: those that the figure takes, so that ear and eye agree.</summary>
     /// <param name="metresPerSecond">The speed shown.</param>
     /// <param name="strolls">Whether it strolls when it goes slowly.</param>
+    /// <param name="isPlain">Whether it is the plain figure, which has no movements of its own.</param>
     /// <returns>Steps in a second; 0 standing still.</returns>
-    public static double PerSecond(double metresPerSecond, bool strolls = false)
+    public static double PerSecond(double metresPerSecond, bool strolls = false, bool isPlain = false)
     {
         var shown = Math.Clamp(metresPerSecond, 0, Gait.MaxShownSpeed);
-        var pick = Gait.AsSaid(Gait.OfPeople(Gait.Pick(shown), shown), strolls, shown);
+        var pick = isPlain ? Gait.Pick(shown) : Gait.AsSaid(Gait.OfPeople(Gait.Pick(shown), shown), strolls, shown);
         return pick.Clip switch
         {
             Gait.Walk or Gait.Stroll => 2 * pick.PlayRate / WalkClipSeconds,
             Gait.Trot => 2 * pick.PlayRate / TrotClipSeconds,
             Gait.Run => 2 * pick.PlayRate / RunClipSeconds,
+            Gait.Jog => 2 * pick.PlayRate / JogClipSeconds,
+            Gait.Sprint => 2 * pick.PlayRate / SprintClipSeconds,
             _ => 0,
         };
     }
@@ -74,7 +81,7 @@ public sealed class StepSounds
     public IEnumerable<SoundLayer> Own(SoundSeen seen, double seconds)
     {
         ArgumentNullException.ThrowIfNull(seen);
-        if (!Falls(seen.SpeedMetresPerSecond, seen.Strolls, seconds))
+        if (!Falls(seen.SpeedMetresPerSecond, seen.Strolls, seen.ArePlain, seconds))
         {
             yield break;
         }
@@ -107,7 +114,7 @@ public sealed class StepSounds
     public IEnumerable<SoundLayer> Of(WalkerSeen walker, SoundSeen seen, double seconds)
     {
         ArgumentNullException.ThrowIfNull(seen);
-        if (!Falls(walker.SpeedMetresPerSecond, walker.Strolls, seconds))
+        if (!Falls(walker.SpeedMetresPerSecond, walker.Strolls, seen.ArePlain, seconds))
         {
             yield break;
         }
@@ -123,9 +130,9 @@ public sealed class StepSounds
     private static Pace PaceOf(double metresPerSecond, bool strolls) => Paces.AsSeen((int)Math.Round(Math.Max(0, metresPerSecond) * 100), strolls);
 
     // Whether a foot comes down in this look. At most one: a hitch does not make a drum roll.
-    private bool Falls(double metresPerSecond, bool strolls, double seconds)
+    private bool Falls(double metresPerSecond, bool strolls, bool isPlain, double seconds)
     {
-        var each = PaceOf(metresPerSecond, strolls) == Pace.Still ? 0 : PerSecond(metresPerSecond, strolls);
+        var each = PaceOf(metresPerSecond, strolls) == Pace.Still ? 0 : PerSecond(metresPerSecond, strolls, isPlain);
         if (each <= 0)
         {
             _phase = 0.6;

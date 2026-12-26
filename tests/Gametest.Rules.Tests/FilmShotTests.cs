@@ -124,4 +124,14 @@ public class FilmShotTests
         Assert.Equal(72, FilmShot.Read("a 4 12:00 clear 0,0 72 speed=5 way=90").HeadingAt(3));
         Assert.Throws<FormatException>(() => FilmShot.Read("a 4 12:00 clear 0,0 72 round=0"));
     }
+
+    // A word that no script has is a word that nobody finds.
+    [Fact]
+    public void TheScriptsOfTheFilmToolCanBeReadAndHaveTheWordsForHowOneGoes()
+    {
+        var shots = (ClientProject.RepoFile("tools", "film", "trial.txt") + "\n" + ClientProject.RepoFile("tools", "film", "ways.txt")).Split('\n').Where(l => l.Trim().Length > 0 && l[0] != '#').Select(FilmShot.Read).ToList();
+
+        Assert.Contains(shots, s => s.Ways.Count > 1 && s.Strolls);
+        Assert.Contains(shots, s => s.Aims && s.Round is not null);
+    }
 }

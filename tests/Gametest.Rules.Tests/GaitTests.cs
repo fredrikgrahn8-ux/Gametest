@@ -123,7 +123,7 @@ public class GaitTests
             tracker.Observe(ms, Math.Round(speed * ms * sin / 10) / 100, Math.Round(-speed * ms * cos / 10) / 100);
             if (i > 20)
             {
-                Assert.InRange(Math.Abs(Math.IEEERemainder(tracker.Bearing - heading, 360)), 0, 5);
+                Assert.InRange(Math.Abs(Math.IEEERemainder(tracker.Way - heading, 360)), 0, 5);
             }
         }
     }
@@ -137,14 +137,52 @@ public class GaitTests
             tracker.Observe(i * 20, i * 0.1, 0);
         }
 
-        Near(90, tracker.Bearing);
+        Near(90, tracker.Way);
         tracker.Observe(1000, 1, 0.1);
-        Near(180, tracker.Bearing);
+        Near(180, tracker.Way);
 
         // Nor is where one has been put a way that one went.
         tracker.Observe(1020, -500, 0.1);
         tracker.Observe(1040, -500, 0);
-        Near(0, tracker.Bearing);
+        Near(0, tracker.Way);
+    }
+
+    // Who turns about while running has the legs straight under the body all the way: read in the world they came after, by 54 degrees in a quick turn.
+    [Theory]
+    [InlineData(360, 0)]
+    [InlineData(-360, 0)]
+    [InlineData(180, 45)]
+    [InlineData(360, -90)]
+    public void WhoTurnsWhileMovingHasTheLegsWithTheBody(double turnsASecond, double way)
+    {
+        var tracker = new GaitTracker();
+        var (x, z) = (0.0, 0.0);
+        for (var i = 0; i < 120; i++)
+        {
+            var facing = Math.Max(0, i - 40) / 60.0 * turnsASecond;
+            var (sin, cos) = Math.SinCos((facing + way) * Math.PI / 180);
+            (x, z) = (x + (5 / 60.0 * sin), z - (5 / 60.0 * cos));
+            tracker.Observe(i * 1000L / 60, Math.Round(x, 2), Math.Round(z, 2), facing);
+            if (i > 20)
+            {
+                Assert.InRange(Math.Abs(Math.IEEERemainder(tracker.Way - way, 360)), 0, 5);
+            }
+        }
+    }
+
+    // One who faces about in a moment and runs back takes no steps backward meanwhile.
+    [Fact]
+    public void AnAboutFaceIsNoStepBackward()
+    {
+        var tracker = new GaitTracker();
+        for (var i = 0; i <= 60; i++)
+        {
+            tracker.Observe(i * 16L, 0, (i <= 30 ? -i : i - 60) * 0.12, i <= 30 ? 0 : 180);
+            if (i > 0)
+            {
+                Near(0, tracker.Way);
+            }
+        }
     }
 
     [Theory]
@@ -461,16 +499,6 @@ public class GaitTests
         }
 
         Assert.InRange(tracker.Shown(6000), 4.99, 5.01);
-    }
-
-    [Fact]
-    public void ALongerSprintStrideSlowsTheSprintAlone()
-    {
-        Assert.Equal(Gait.Pick(5, 1.02), Gait.Pick(5, 1.02, 1.1));
-        var (plain, longer) = (Gait.Pick(9), Gait.Pick(9, 1, 1.1));
-
-        Assert.Equal(Gait.Sprint, longer.Clip);
-        Assert.InRange(longer.PlayRate * 1.1, plain.PlayRate - 1e-9, plain.PlayRate + 1e-9);
     }
 
     [Fact]
