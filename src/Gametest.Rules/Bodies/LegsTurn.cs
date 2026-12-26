@@ -27,16 +27,23 @@ public sealed class LegsTurn
     public const double HipsShare = 2.0 / 3;
     public const double MostHips = 62;
 
+    /// <summary>
+    /// So far from the chest the hips are turned at the most. Who carries a weapon has the chest turned to the right already, by as much as 42 degrees in one of the ways to let it down: with the hips as far to the left as they would
+    /// go, the waist was wrung by 97 degrees and more. The hips' joints take what is over.
+    /// </summary>
+    public const double MostWrung = 75;
+
     /// <summary>How soon they are there: nine tenths of the way in about a quarter of a second, which is less than a step.</summary>
     private const double PullASecond = 16;
 
     private double rate;
+    private double chest;
 
     /// <summary>How far the legs are turned: the way that their steps go, or come from when they go backward.</summary>
     public double Legs { get; private set; }
 
     /// <summary>How far the hips are turned; the back turns as far again the other way.</summary>
-    public double Hips => Math.Sign(Legs) * Math.Min(Math.Abs(Legs) * HipsShare, MostHips);
+    public double Hips => Math.Clamp(Math.Sign(Legs) * Math.Min(Math.Abs(Legs) * HipsShare, MostHips), Math.Min(chest - MostWrung, 0), Math.Max(chest + MostWrung, 0));
 
     /// <summary>Whether the steps are backward ones.</summary>
     public bool IsBackward { get; private set; }
@@ -49,8 +56,10 @@ public sealed class LegsTurn
     /// <param name="way">Which way one goes, in degrees to the right of where one faces; of no account to who stands.</param>
     /// <param name="seconds">The time since the last.</param>
     /// <param name="isShouldered">Whether the weapon's butt is in the right shoulder.</param>
-    public void Go(double speedMetresPerSecond, double way, double seconds, bool isShouldered = false)
+    /// <param name="chestTurned">How far to the right of where the body faces the weapon has the chest turned.</param>
+    public void Go(double speedMetresPerSecond, double way, double seconds, bool isShouldered = false, double chestTurned = 0)
     {
+        chest = chestTurned;
         var goes = speedMetresPerSecond >= Gait.IdleBelow;
         var to = Math.IEEERemainder(way, 360);
         var limit = isShouldered && to < 0 ? ShoulderedBackwardFrom : BackwardFrom;

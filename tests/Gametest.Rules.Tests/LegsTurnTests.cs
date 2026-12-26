@@ -53,6 +53,38 @@ public class LegsTurnTests
         }
     }
 
+    // Who carries a weapon in one of the ways to let it down has the chest turned 38 degrees to the right. The legs go where they went, and the hips not farther from the chest than a waist can be wrung.
+    [Theory]
+    [InlineData(0, 0, 0)]
+    [InlineData(45, 45, 30)]
+    [InlineData(90, 90, 60)]
+    [InlineData(135, -45, -30)]
+    [InlineData(-135, 45, 30)]
+    [InlineData(-90, -90, -37)]
+    [InlineData(-45, -45, -30)]
+    public void TheWaistIsNotWrungUnderAChestThatIsTurned(double way, double legs, double hips)
+    {
+        var turn = new LegsTurn();
+        for (var i = 0; i < 60; i++)
+        {
+            turn.Go(Jog, way, Frame, chestTurned: 38);
+        }
+
+        Assert.Equal(legs, turn.Legs, 1e-3);
+        Assert.Equal(hips, turn.Hips, 1e-3);
+        Assert.InRange(38 - turn.Hips, -LegsTurn.MostWrung, LegsTurn.MostWrung);
+    }
+
+    // A chest that is turned farther than that by itself does not turn the hips.
+    [Fact]
+    public void AChestAloneDoesNotTurnTheHips()
+    {
+        var turn = new LegsTurn();
+        turn.Go(0, 0, Frame, chestTurned: 90);
+
+        Assert.Equal(0, turn.Hips);
+    }
+
     [Fact]
     public void WhoAimsAndGoesFromSideToSideDoesNotSwingTheLegs()
     {

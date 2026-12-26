@@ -17,6 +17,9 @@ public partial class SuitCloth : SkeletonModifier3D
     private const float Upright = 0.85f;
     private const float FloorGap = 0.02f;
 
+    // How soon who stops stands, and who sets off does not: about as soon as the legs have come to where they stand.
+    private const float StandsSeconds = 0.3f;
+
     private static readonly string[] Sides = ["Left", "Right"];
 
     // Along a leg from the hip to the knee and on to the ankle: where the bag feels it, how thick it is there with what is worn on it, and how much thicker before the body.
@@ -36,7 +39,10 @@ public partial class SuitCloth : SkeletonModifier3D
     private Vector3 last;
     private Vector3 speed;
     private bool begun;
-    private LegsTurned? turned;
+    private float stands;
+
+    /// <summary>Whose suit it is.</summary>
+    internal PlaceholderBody? Body { get; init; }
 
     /// <summary>The wind in the world, in metres a second.</summary>
     public Vector3 Wind { get; set; }
@@ -51,7 +57,6 @@ public partial class SuitCloth : SkeletonModifier3D
     internal void TakeUp(Skeleton3D skeleton, string? coat, string? pack)
     {
         joints.RemoveAll(j => !j.IsThere);
-        turned = skeleton.GetNodeOrNull<LegsTurned>(nameof(LegsTurned));
         hips = skeleton.FindBone("Hips");
         var root = skeleton.GetBoneGlobalRest(hips);
         hipsRest = root.Basis;
@@ -111,7 +116,9 @@ public partial class SuitCloth : SkeletonModifier3D
             legs[side] = new SkirtLeg(At(side * 3), At((side * 3) + 1), At((side * 3) + 2));
         }
 
-        skirt?.Move(skeleton, pose, new SkirtMoment(legs[0], legs[1], new Num.Quaternion(turn.X, turn.Y, turn.Z, turn.W), HandShape.ToNum(air), FloorGap, turned is null ? 0 : turned.Legs - turned.Hips), step, !begun);
+        stands = Mathf.MoveToward(stands, Body is { StandsStill: true } ? 1 : 0, begun ? step / StandsSeconds : 1);
+        var slant = Body?.Turned is { } turned ? turned.Legs - turned.Hips : 0;
+        skirt?.Move(skeleton, pose, new SkirtMoment(legs[0], legs[1], new Num.Quaternion(turn.X, turn.Y, turn.Z, turn.W), HandShape.ToNum(air), FloorGap, slant, stands), step, !begun);
         bag?.Move(skeleton, pose, hang, legs, air, step, begun);
         begun = true;
 

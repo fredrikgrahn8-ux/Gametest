@@ -326,6 +326,8 @@ public partial class WeaponHands : SkeletonModifier3D
             face.Aims = now.Sighted > 0.5f;
         }
 
+        body.ChestTurned = -Mathf.RadToDeg(now.Turned.GetEuler().Y) * Influence;
+
         // When the feet stand to the right of the aim, the whole body does; the carbine still points where the figure faces.
         body.Rotation = new Vector3(0, -FeetTurnNow, 0);
     }

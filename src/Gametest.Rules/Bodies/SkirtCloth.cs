@@ -15,7 +15,8 @@ public readonly record struct SkirtLeg(Vector3 Hip, Vector3 Knee, Vector3 Ankle)
 /// <param name="Air">The air it meets, in metres a second.</param>
 /// <param name="Floor">How high the ground is.</param>
 /// <param name="Slant">How far the legs are turned from the hips, in radians: as on who walks sideways, whose hips do not go all the way with them.</param>
-public readonly record struct SkirtMoment(SkirtLeg Left, SkirtLeg Right, Quaternion Hang, Vector3 Air, float Floor, float Slant = 0);
+/// <param name="Stands">How much one stands still, from 0 on who walks or kneels to 1: no leg swings back then, though the one may be behind the other.</param>
+public readonly record struct SkirtMoment(SkirtLeg Left, SkirtLeg Right, Quaternion Hang, Vector3 Air, float Floor, float Slant = 0, float Stands = 0);
 
 /// <summary>
 /// The skirt of a coat: strips round the body from the left of the front on round to the right of it, each of two stiff halves. A half goes whichever way it is pushed and not only straight out: so the cloth over a thigh that is lifted
@@ -51,7 +52,8 @@ public sealed class SkirtCloth
     private const float Latched = 0.02f;
 
     // Legs that go slantwise to the hips would throw the front out before them like a wing, and the slit open so that there is light through it. So wholly slantwise they are when they are turned so far from the hips:
-    // they then take the cloth no farther ahead than they push it, and the slit is drawn together to where it is at rest. It gives way so much more when they are not turned at all, and is then free.
+    // they then take the cloth no farther ahead than they push it, and the slit is drawn together to where it is at rest. It gives way so much more when they are not turned at all, and is then free: it opens for a leg that swings back.
+    // On who stands it is drawn together too, for his feet are apart and one of them is behind, and it would gape up to the seat.
     private const float Slants = 0.25f;
     private const float SlitFree = 1;
 
@@ -116,6 +118,7 @@ public sealed class SkirtCloth
     private Vector3 left;
     private Vector3 up;
     private float slant;
+    private float shut;
 
     /// <summary>A skirt of these strips, in their order round the body, about a body whose middle is there.</summary>
     public SkirtCloth(IReadOnlyList<SkirtStrip> strips, Vector3 body)
@@ -171,6 +174,7 @@ public sealed class SkirtCloth
     {
         (ahead, left, up) = (Vector3.Transform(Vector3.UnitZ, now.Hang), Vector3.Transform(Vector3.UnitX, now.Hang), Vector3.Transform(Vector3.UnitY, now.Hang));
         slant = Smooth(Math.Abs(now.Slant) / Slants);
+        shut = Math.Max(slant, Smooth(now.Stands));
         for (var i = 0; i < count; i++)
         {
             uppers[i].Hang(now.Hang);
@@ -320,7 +324,7 @@ public sealed class SkirtCloth
     /// <summary>What is pushed away draws what is beside it along. In front it is latched to over the middle and open below; behind it is slit.</summary>
     private void Beside()
     {
-        var free = SlitFree * (1 - slant);
+        var free = SlitFree * (1 - shut);
         for (var i = 0; i < count - 1; i++)
         {
             var (most, mostHem) = IsSlit(i) ? (uppers[i].Next + free, lowers[i].Next + free) : (uppers[i].Next * Stretch, lowers[i].Next * Stretch);

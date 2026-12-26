@@ -203,6 +203,9 @@ class Suit(suit_coat.Suit):
             piece = Piece(name, slot, STUFF[stuff], h["p"], h["f"], h["w"], paint=paint, high=(h["p"], h["f"]), count=n[name], two_sided=name == "skirt")
             getattr(self, "told_" + name)(piece, h)
             piece.keys = self.keys.get(name, {})
+            # The roll and the bag go with the hips, and this with the chest: their shade, painted on it, was left behind as a black wedge as soon as the hips turned.
+            if name == "coat":
+                piece.without = ("Backpack",)
             self.add(piece)
         self.front()
         self.yoke()

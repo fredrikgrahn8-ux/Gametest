@@ -22,6 +22,39 @@ public class SkirtClothTests
         Strip(-0.037f, -0.141f, -0.041f, -0.144f, -0.040f, -0.150f), Strip(-0.123f, -0.100f, -0.178f, -0.101f, -0.170f, -0.100f), Strip(-0.180f, 0.041f, -0.215f, 0.056f, -0.233f, 0.030f), Strip(-0.047f, 0.138f, -0.077f, 0.131f, -0.120f, 0.122f),
     ];
 
+    // The man and the woman as they stand in the game with the weapon carried: the feet apart, the right one some 25 centimetres behind the left, and the hips turned 13 degrees after it. The coat as it is made, where it is held, and the legs.
+    private static readonly Stood Man = new(
+        [
+            new(new(0.046f, 1.064f, 0.138f), new(0.077f, 0.851f, 0.131f), new(0.143f, 0.646f, 0.122f)),
+            new(new(0.180f, 1.064f, 0.041f), new(0.215f, 0.853f, 0.056f), new(0.233f, 0.641f, 0.030f)),
+            new(new(0.123f, 1.062f, -0.100f), new(0.178f, 0.826f, -0.101f), new(0.162f, 0.585f, -0.086f)),
+            new(new(0.037f, 1.061f, -0.141f), new(0.041f, 0.818f, -0.140f), new(0.038f, 0.576f, -0.143f)),
+            new(new(-0.036f, 1.061f, -0.139f), new(-0.057f, 0.822f, -0.147f), new(-0.076f, 0.582f, -0.158f)),
+            new(new(-0.122f, 1.062f, -0.099f), new(-0.174f, 0.842f, -0.118f), new(-0.176f, 0.617f, -0.152f)),
+            new(new(-0.178f, 1.064f, 0.041f), new(-0.217f, 0.852f, 0.035f), new(-0.233f, 0.647f, -0.029f)),
+            new(new(-0.047f, 1.063f, 0.144f), new(-0.054f, 0.841f, 0.115f), new(-0.114f, 0.630f, 0.069f)),
+        ],
+        new(0.000f, 0.953f, -0.061f),
+        [new(0.001f, 1.062f, 0.104f), new(0.153f, 1.054f, 0.042f), new(0.131f, 1.040f, -0.108f), new(0.056f, 1.035f, -0.168f), new(-0.015f, 1.035f, -0.182f), new(-0.109f, 1.040f, -0.164f), new(-0.195f, 1.053f, -0.042f), new(-0.092f, 1.061f, 0.089f)],
+        new(new(0.112f, 0.957f, -0.059f), new(0.126f, 0.538f, 0.051f), new(0.143f, 0.078f, 0.030f)),
+        new(new(-0.115f, 0.957f, -0.113f), new(-0.106f, 0.526f, -0.072f), new(-0.095f, 0.089f, -0.218f)));
+
+    private static readonly Stood Woman = new(
+        [
+            new(new(0.043f, 1.015f, 0.130f), new(0.067f, 0.799f, 0.128f), new(0.124f, 0.590f, 0.123f)),
+            new(new(0.175f, 1.014f, 0.050f), new(0.206f, 0.799f, 0.072f), new(0.226f, 0.583f, 0.045f)),
+            new(new(0.124f, 1.013f, -0.089f), new(0.181f, 0.770f, -0.092f), new(0.146f, 0.524f, -0.080f)),
+            new(new(0.037f, 1.012f, -0.132f), new(0.040f, 0.765f, -0.134f), new(0.036f, 0.519f, -0.147f)),
+            new(new(-0.036f, 1.012f, -0.129f), new(-0.055f, 0.769f, -0.135f), new(-0.082f, 0.527f, -0.145f)),
+            new(new(-0.121f, 1.013f, -0.088f), new(-0.172f, 0.781f, -0.105f), new(-0.163f, 0.548f, -0.148f)),
+            new(new(-0.174f, 1.014f, 0.049f), new(-0.199f, 0.794f, 0.049f), new(-0.210f, 0.584f, -0.023f)),
+            new(new(-0.043f, 1.014f, 0.136f), new(-0.037f, 0.792f, 0.110f), new(-0.084f, 0.577f, 0.065f)),
+        ],
+        new(0.000f, 0.904f, -0.038f),
+        [new(-0.029f, 1.010f, 0.078f), new(0.119f, 1.004f, 0.030f), new(0.101f, 0.990f, -0.116f), new(0.027f, 0.985f, -0.177f), new(-0.045f, 0.986f, -0.191f), new(-0.138f, 0.990f, -0.172f), new(-0.221f, 1.004f, -0.051f), new(-0.113f, 1.010f, 0.064f)],
+        new(new(0.065f, 0.908f, -0.057f), new(0.099f, 0.492f, 0.050f), new(0.131f, 0.085f, 0.036f)),
+        new(new(-0.135f, 0.908f, -0.104f), new(-0.111f, 0.478f, -0.083f), new(-0.090f, 0.087f, -0.199f)));
+
     /// <summary>How fast the legs go, and how far ahead, how far back and how much bent: a walk and a jog.</summary>
     public static TheoryData<float, float, float, float> Gaits => new() { { 0.95f, 25, -20, 45 }, { 1.4f, 50, -25, 90 } };
 
@@ -98,6 +131,48 @@ public class SkirtClothTests
         var cloth = Hung((Leg(1, 0, 0), Leg(-1, -30, 30)));
 
         Assert.InRange(Vector3.Distance(cloth.At(3).Hem, cloth.At(4).Hem), Vector3.Distance(still.At(3).Hem, still.At(4).Hem) + 0.03, 1);
+    }
+
+    // With one foot behind the other the slit gaped 23 centimetres on the man, up to the seat, for as long as he stood there.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OnWhoStandsWithTheWeaponCarriedTheSlitIsShut(bool isWoman)
+    {
+        var who = isWoman ? Woman : Man;
+        var cloth = new SkirtCloth(who.Strips, who.Body);
+        cloth.Move(who.Held, Now(1), 0, true);
+        for (var i = 0; i < 120; i++)
+        {
+            cloth.Move(who.Held, Now(1), Frame, false);
+            AssertShut();
+        }
+
+        // Who has walked has it open when he stops, and it comes together as he stands.
+        for (var i = 0; i < 60; i++)
+        {
+            cloth.Move(who.Held, Now(0), Frame, false);
+        }
+
+        Assert.InRange(Opened(strip => strip.Hem), 0.05, 1);
+        for (var i = 0; i < 60; i++)
+        {
+            cloth.Move(who.Held, Now(Math.Min(i / 18f, 1)), Frame, false);
+        }
+
+        AssertShut();
+
+        void AssertShut()
+        {
+            Assert.InRange(Opened(strip => strip.Hem), -1, 0.035);
+            Assert.InRange(Opened(strip => strip.Middle), -1, 0.035);
+            Assert.InRange(Least(cloth, who.Left, who.Right), 0.08, 9);
+        }
+
+        // How much farther from each other the two strips at the slit are than as it is made.
+        float Opened(Func<SkirtStrip, Vector3> place) => Vector3.Distance(place(cloth.At(3)), place(cloth.At(4))) - Vector3.Distance(place(who.Strips[3]), place(who.Strips[4]));
+
+        SkirtMoment Now(float stands) => new(who.Left, who.Right, Quaternion.Normalize(new(-0.006f, -0.116f, -0.001f, 0.993f)), Vector3.Zero, 0.02f, 0, stands);
     }
 
     /// <summary>The same gaits of one who goes sideways: his legs are turned farther than his hips, to the left and to the right.</summary>
@@ -351,4 +426,7 @@ public class SkirtClothTests
         var along = to - from;
         return Vector3.Distance(place, from + (along * Math.Clamp(Vector3.Dot(place - from, along) / along.LengthSquared(), 0, 1)));
     }
+
+    /// <summary>Somebody who stands: the coat as it is made, the body's middle then, where the coat is held now, and the legs.</summary>
+    private sealed record Stood(SkirtStrip[] Strips, Vector3 Body, Vector3[] Held, SkirtLeg Left, SkirtLeg Right);
 }

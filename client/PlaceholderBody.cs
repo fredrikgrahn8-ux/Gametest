@@ -132,6 +132,12 @@ public partial class PlaceholderBody : Node3D
     /// <summary>Whether the weapon's butt is in the shoulder: the legs then choose otherwise to the left (<see cref="LegsTurn.ShoulderedBackwardFrom"/>).</summary>
     internal bool IsShouldered { get; set; }
 
+    /// <summary>How far the weapon has the chest turned, in degrees to the right: the hips are not turned the other way so far that the waist is wrung (<see cref="LegsTurn.MostWrung"/>).</summary>
+    internal double ChestTurned { get; set; }
+
+    /// <summary>Whether it stands still on its feet: it neither walks, nor kneels, nor lies.</summary>
+    internal bool StandsStill => posed is null && Playing.Clip == Gait.Idle;
+
     /// <summary>Tells the legs how to go from the next frame.</summary>
     internal void Go(Going goes) => (ShownSpeed, Strolls, Way, IsShouldered) = (goes.Speed, goes.Strolls, goes.Way, goes.IsShouldered);
 
@@ -158,9 +164,6 @@ public partial class PlaceholderBody : Node3D
     /// <summary>How much longer this body's legs are than the placeholder's; the clips' natural speeds scale with it.</summary>
     public double LegLengthRatio { get; set; } = 1.0;
 
-    /// <summary>How much longer this body's stride is in the sprint, beside what its legs say.</summary>
-    internal double SprintStride { get; set; } = 1.0;
-
     /// <summary>The pick the body plays now.</summary>
     public GaitPick Playing { get; private set; } = Gait.Pick(0);
 
@@ -182,7 +185,7 @@ public partial class PlaceholderBody : Node3D
         if (Who.IsPerson)
         {
             PersonLook.Dress(body, Who);
-            (LegLengthRatio, SprintStride) = (Who.Measures.LegRatio, Who.Measures.SprintStride);
+            LegLengthRatio = Who.Measures.LegRatio;
         }
         else
         {
@@ -342,11 +345,11 @@ public partial class PlaceholderBody : Node3D
             return;
         }
 
-        var pick = hold.Pick(speed, LegLengthRatio, SprintStride);
+        var pick = hold.Pick(speed, LegLengthRatio);
         if (turned is not null)
         {
             pick = Gait.AsSaid(Gait.OfPeople(pick, speed, LegLengthRatio), Strolls, speed, LegLengthRatio);
-            way.Go(posed is null ? speed : 0, Way, delta, IsShouldered);
+            way.Go(posed is null ? speed : 0, Way, delta, IsShouldered, ChestTurned);
             turned.Turn(way.Legs, way.Hips);
             Stance!.LegsTurned = turned.Legs;
             pick = pick with { PlayRate = pick.PlayRate * way.Along };
