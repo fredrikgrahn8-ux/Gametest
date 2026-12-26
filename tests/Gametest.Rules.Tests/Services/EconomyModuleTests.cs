@@ -205,4 +205,31 @@ public class EconomyModuleTests
 
         Assert.Equal(new BookReply("a", (byte)BookOutcome.Booked), await BookAsync(module, Grant("a") with { Server = 1, Fence = 12 }));
     }
+
+    [Fact]
+    public async Task ASaleIsBookedWithBothItsLegsAndTheHoldingsAreToldWhenAskedFor()
+    {
+        var module = new EconomyModule(new MemoryLedgerStore());
+        await BookAsync(module, new BookRequest("fill", "source:world-ore", "player:1", 100, "x", "ore"));
+        await BookAsync(module, Gametest.Rules.Ledger.OutpostBookings.BuyersTreasury());
+        var sale = Gametest.Rules.Ledger.OutpostBookings.Sell(1, 100, 6_000, 0, new BookedBy(1, 7), 90);
+
+        Assert.Equal(new BookReply("sell-1-1-7-90", (byte)BookOutcome.Booked), await BookAsync(module, sale));
+
+        Assert.Null((await ThingsAsync(module)).Holdings);
+        var told = Codec.DecodeInternal<ThingsReply>((await module.AnswerLedgerAsync(Subjects.EconomyThings, Codec.EncodeInternal(new ThingsRequest(true)), CancellationToken.None))!);
+        Assert.Equal([new HoldingNow("actor:buyer", "cells", 14_000), new HoldingNow("actor:buyer", "ore", 100), new HoldingNow("player:1", "cells", 6_000)], told.Holdings!);
+    }
+
+    [Fact]
+    public async Task ASaleReckonedOnAnOldStoreIsNotBooked()
+    {
+        var module = new EconomyModule(new MemoryLedgerStore());
+        await BookAsync(module, new BookRequest("fill", "source:world-ore", "player:1", 100, "x", "ore"));
+        await BookAsync(module, Gametest.Rules.Ledger.OutpostBookings.BuyersTreasury());
+
+        var old = Gametest.Rules.Ledger.OutpostBookings.Sell(1, 100, 6_000, 100, new BookedBy(1, 7), 90);
+
+        Assert.Equal(new BookReply("sell-1-1-7-90", (byte)BookOutcome.Changed), await BookAsync(module, old));
+    }
 }

@@ -1,6 +1,22 @@
 namespace Gametest.Logic.Ledger;
 
-/// <summary>A request to move cells, or one thing, from one account to another, once per key.</summary>
+/// <summary>One movement of an asset from an account to another, inside a <see cref="Transfer"/>.</summary>
+/// <param name="From">Who gives.</param>
+/// <param name="To">Who takes.</param>
+/// <param name="Amount">How much, as in a <see cref="Transfer"/>.</param>
+/// <param name="Asset">What moves.</param>
+public readonly record struct TransferLeg(string From, string To, long Amount, string Asset);
+
+/// <summary>What a transfer was reckoned on: an account it touches holds just this much before it (<see cref="Transfer.Expects"/>).</summary>
+/// <param name="Account">The account.</param>
+/// <param name="Asset">The asset.</param>
+/// <param name="Balance">What it must hold.</param>
+public readonly record struct ExpectedBalance(string Account, string Asset, long Balance);
+
+/// <summary>
+/// A request to move cells, or one thing, from one account to another, once per key. With <see cref="And"/> more than one
+/// thing moves under the key, such as ore one way and cells the other: all of it or none.
+/// </summary>
 /// <param name="Key">1 to 96 characters of a-z, 0-9, '-', ':' and '.'.</param>
 /// <param name="From">A holder, a thing's account or a source.</param>
 /// <param name="To">A holder, a thing's account or a sink.</param>
@@ -18,33 +34,100 @@ public sealed record Transfer(string Key, string From, string To, long Amount, s
     /// <summary>The longest reason.</summary>
     public const int MaxReasonLength = 64;
 
-    /// <summary>Checks a transfer against the rules that need no book.</summary>
+    /// <summary>The most legs one key may move, the first included.</summary>
+    public const int MaxLegs = 4;
+
+    /// <summary>What else moves under the key, after the first; none for a plain transfer. None of it comes from a source.</summary>
+    public IReadOnlyList<TransferLeg> And { get; init; } = [];
+
+    /// <summary>
+    /// What the sender reckoned on, such as the store a price follows from; none by default. Booked only when every one is
+    /// so, else <see cref="BookOutcome.Changed"/>. Each names an account and asset that a leg touches.
+    /// </summary>
+    public IReadOnlyList<ExpectedBalance> Expects { get; init; } = [];
+
+    /// <summary>Every leg in order: the transfer's own, then <see cref="And"/>.</summary>
+    public IReadOnlyList<TransferLeg> Legs => [new(From, To, Amount, Asset), .. And];
+
+    /// <summary>
+    /// Works the legs out one after another on the balances given, and says what comes of the whole: a balance that is not as
+    /// <see cref="Expects"/> says is <see cref="BookOutcome.Changed"/>, a holder below 0 is
+    /// <see cref="BookOutcome.Lacking"/>, a holder of a thing that would hold two is <see cref="BookOutcome.Invalid"/>. A
+    /// missing balance is 0. Only <see cref="BookOutcome.Booked"/> leaves balances that mean anything.
+    /// </summary>
+    /// <param name="balances">The balances of the accounts the legs touch, by account and asset; changed in place.</param>
+    /// <returns>The outcome of the first leg that fails, or <see cref="BookOutcome.Booked"/>.</returns>
+    public BookOutcome WorkOut(IDictionary<(string Account, string Asset), long> balances)
+    {
+        ArgumentNullException.ThrowIfNull(balances);
+        if (Expects.Any(e => (balances.TryGetValue((e.Account, e.Asset), out var holds) ? holds : 0) != e.Balance))
+        {
+            return BookOutcome.Changed;
+        }
+
+        foreach (var leg in Legs)
+        {
+            _ = LedgerAccount.TryParse(leg.From, out var from);
+            _ = LedgerAccount.TryParse(leg.To, out var to);
+            balances.TryGetValue((leg.From, leg.Asset), out var gives);
+            balances.TryGetValue((leg.To, leg.Asset), out var takes);
+            if (from.IsHolder && gives < leg.Amount)
+            {
+                return BookOutcome.Lacking;
+            }
+
+            if (to.IsHolder && LedgerAssets.IsSingle(leg.Asset) && takes >= 1)
+            {
+                return BookOutcome.Invalid;
+            }
+
+            balances[(leg.From, leg.Asset)] = gives - leg.Amount;
+            balances[(leg.To, leg.Asset)] = takes + leg.Amount;
+        }
+
+        return BookOutcome.Booked;
+    }
+
+    /// <summary>Checks a transfer against the rules that need no book: its key and reason, then each leg in order.</summary>
     /// <param name="t">The transfer.</param>
     /// <returns><see cref="BookOutcome.Booked"/> when valid, else <see cref="BookOutcome.Invalid"/> or <see cref="BookOutcome.UnknownAccount"/>.</returns>
     public static BookOutcome Check(Transfer t)
     {
         ArgumentNullException.ThrowIfNull(t);
-        var thing = LedgerAssets.IsThing(t.Asset);
-        if (!ValidKey(t.Key) || t.Amount < 1 || t.Amount > (thing ? 1 : MaxAmount)
-            || t.Reason is null || t.Reason.Length > MaxReasonLength || !LedgerAssets.IsValid(t.Asset))
+        if (!ValidKey(t.Key) || t.Reason is null || t.Reason.Length > MaxReasonLength || t.And is null || t.And.Count >= MaxLegs)
         {
             return BookOutcome.Invalid;
         }
 
-        if (!LedgerAccount.TryParse(t.From, out var from) || !LedgerAccount.TryParse(t.To, out var to)
+        var legs = t.Legs;
+        for (var i = 0; i < legs.Count; i++)
+        {
+            if (CheckLeg(legs[i], first: i == 0) is var check && check != BookOutcome.Booked)
+            {
+                return check;
+            }
+        }
+
+        return t.Expects is not null && t.Expects.All(e => legs.Any(l => l.Asset == e.Asset && (l.From == e.Account || l.To == e.Account)))
+            ? BookOutcome.Booked
+            : BookOutcome.Invalid;
+    }
+
+    private static BookOutcome CheckLeg(TransferLeg leg, bool first)
+    {
+        if (!LedgerAssets.IsValid(leg.Asset) || leg.Amount < 1 || leg.Amount > (LedgerAssets.IsSingle(leg.Asset) ? 1 : MaxAmount))
+        {
+            return BookOutcome.Invalid;
+        }
+
+        if (!LedgerAccount.TryParse(leg.From, out var from) || !LedgerAccount.TryParse(leg.To, out var to)
             || !LedgerNames.IsNamed(from) || !LedgerNames.IsNamed(to))
         {
             return BookOutcome.UnknownAccount;
         }
 
-        if (from == to || from.Kind == AccountKind.Sink || to.Kind == AccountKind.Source
-            || (!thing && (from.Kind == AccountKind.Ground || to.Kind == AccountKind.Ground))
-            || (thing && (from.Kind == AccountKind.Thing || to.Kind == AccountKind.Thing)))
-        {
-            return BookOutcome.Invalid;
-        }
-
-        return BookOutcome.Booked;
+        var oneWay = from != to && from.Kind != AccountKind.Sink && to.Kind != AccountKind.Source && (first || from.Kind != AccountKind.Source);
+        return oneWay && from.Takes(leg.Asset) && to.Takes(leg.Asset) ? BookOutcome.Booked : BookOutcome.Invalid;
     }
 
     private static bool ValidKey(string? key) =>
