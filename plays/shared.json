@@ -3,7 +3,7 @@
     { "in": "powershell", "do": "klistra in raden och tryck [Enter].", "run": "$PLAY", "until": "Vänta tills spelets meny syns." },
     {
       "in": "first", "do": "i menyn, det enda fönstret än så länge: tryck [Enter].", "until": "Vänta tills båda fönstren står bredvid varandra.",
-      "looksWrong": "det står alltid {preset: across-the-border} i menyn. Det är en fast text."
+      "looksWrong": "det står alltid {preset: across-the-border} i menyn, vilken start du än kör. Det är en fast text, och rätt start körs ändå."
     }
   ],
   "way-in": [
@@ -79,7 +79,8 @@
   "close": [
     {
       "in": "both", "do": "stäng dem. Tryck [Esc] så att musen släpps, och klicka på krysset i båda.",
-      "until": "Vänta tills PowerShell svarar igen. Använd inte Ctrl+C där: det avbryter spelen mitt i, och deras loggar blir tomma."
+      "until": "Vänta tills PowerShell svarar igen. Använd inte Ctrl+C där: det avbryter spelen mitt i, och deras loggar blir tomma.",
+      "looksWrong": "när du har stängt det ena kan det stå {Something went wrong} i det andra. Det betyder bara att det första är stängt."
     }
   ]
 }

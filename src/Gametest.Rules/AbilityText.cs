@@ -47,13 +47,6 @@ public static class AbilityText
         return text;
     }
 
-    /// <summary>Whether an ability is pressed: its key, or its pad button while the work button is held (Ruling 7).</summary>
-    /// <param name="keyPressed">The key went down.</param>
-    /// <param name="workHeld">The work button is held.</param>
-    /// <param name="padPressed">The pad button went down.</param>
-    /// <returns>True when pressed.</returns>
-    public static bool Pressed(bool keyPressed, bool workHeld, bool padPressed) => keyPressed || (workHeld && padPressed);
-
     /// <summary>Whether the backpack keys act: not while the work button is held (Ruling 7).</summary>
     /// <param name="workHeld">The work button is held.</param>
     /// <returns>True when they act.</returns>

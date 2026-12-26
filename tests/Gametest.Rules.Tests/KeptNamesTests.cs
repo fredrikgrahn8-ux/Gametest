@@ -15,6 +15,10 @@ public class KeptNamesTests
     }
 
     [Fact]
+    public void AnActionThatIsLookedUpIsAskedForByItsKeptName() =>
+        Assert.DoesNotMatch(@"(IsActionPressed|GetActionStrength)\([a-z]\w*\)", File.ReadAllText(Path.Combine(Client(), "Match.cs")));
+
+    [Fact]
     public void TheBonesOfABodyAreNamedOnceAndNotForEachPoint() =>
         Assert.DoesNotContain("GetBindName(bones[", File.ReadAllText(Path.Combine(Client(), "PlainDress.cs")), StringComparison.Ordinal);
 

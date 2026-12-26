@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Gametest.Logic;
 using Gametest.Logic.Outposts;
 using Gametest.Logic.Work;
@@ -7,7 +8,11 @@ namespace Gametest.Rules.Tests.Outposts;
 // The presets of the outpost, one for each step.
 public class OutpostPresetTests
 {
-    internal static Preset Load(string name)
+    internal static Preset Load(string name) => Preset.Parse(Text(name));
+
+    private static JsonObject Json(string name) => JsonNode.Parse(Text(name))!.AsObject();
+
+    private static string Text(string name)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gametest.slnx")))
@@ -16,7 +21,7 @@ public class OutpostPresetTests
         }
 
         Assert.NotNull(dir);
-        return Preset.Parse(File.ReadAllText(Path.Combine(dir.FullName, "cluster", "presets", name + ".json")));
+        return File.ReadAllText(Path.Combine(dir.FullName, "cluster", "presets", name + ".json"));
     }
 
     [Theory]
@@ -25,6 +30,7 @@ public class OutpostPresetTests
     [InlineData("outpost-order")]
     [InlineData("outpost-locker")]
     [InlineData("expedition")]
+    [InlineData("evening")]
     [InlineData("outpost-bank")]
     public void EachHasTheOutpostOnServerOneAndTheSiloOnServerTwo(string name)
     {
@@ -70,6 +76,23 @@ public class OutpostPresetTests
         Assert.Empty(preset.Crates);
         Assert.Equal(new PresetClock(DayClock.Parse("17:10"), false, Weather.Rain, false, Weather.Clear, DayClock.Parse("17:25"), Waits: true), preset.Clock);
         Assert.All(preset.Places, p => Assert.InRange(Outpost.Of(OutpostPlace.Board).XCm - p.XCm, 300, 1_000));
+    }
+
+    // The evening is the expedition where a fall is no end: whoever is down calls for help.
+    [Fact]
+    public void TheEveningIsTheExpeditionWithTheDistressSignal()
+    {
+        var (evening, expedition) = (Json("evening"), Json("expedition"));
+
+        Assert.True(Load("evening").Distress);
+        Assert.True(evening.Remove("distress"));
+        foreach (var one in new[] { evening, expedition })
+        {
+            one.Remove("name");
+            one.Remove("checkpoints");
+        }
+
+        Assert.Equal(expedition.ToJsonString(), evening.ToJsonString());
     }
 
     [Theory]

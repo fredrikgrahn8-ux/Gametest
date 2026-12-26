@@ -45,17 +45,6 @@ public class AbilityTextTests
     }
 
     [Fact]
-    public void AbilitiesArePressedByKeyOrByThePadWhileWorking()
-    {
-        Assert.True(AbilityText.Pressed(true, false, false));
-        Assert.True(AbilityText.Pressed(true, true, true));
-        Assert.False(AbilityText.Pressed(false, false, true));
-        Assert.True(AbilityText.Pressed(false, true, true));
-        Assert.False(AbilityText.Pressed(false, true, false));
-        Assert.False(AbilityText.Pressed(false, false, false));
-    }
-
-    [Fact]
     public void TheBackpackKeysRestWhileWorking()
     {
         Assert.True(AbilityText.BackpackKeysAct(false));
