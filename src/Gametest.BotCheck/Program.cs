@@ -166,15 +166,19 @@ if (frozenGiven == 2)
 
 var six = faultKind is null ? MeasurementSix.None : MeasurementSix.Of(bots, faultKind, faultServer, faultAt);
 var counts = OwnershipCounts.Count(history, bots);
-var figures = new Figures(bots.Sum(b => b.HandOvers), cellMoves, bots.Count(b => b.Player != 0), bots.Count, history.Count,
+
+// One whose line broke has a record for each of its windows; it is counted once.
+var firsts = bots.Where(b => b.After is null).ToList();
+var figures = new Figures(bots.Sum(b => b.HandOvers), cellMoves, firsts.Count(b => b.Player != 0), firsts.Count, history.Count,
     bots.Count(b => b.Cheater), bots.Where(b => b.Cheater).Sum(b => b.PutBacks), bots.Where(b => !b.Cheater).Sum(b => b.PutBacks),
     Figures.CheaterSecondsOf(bots), ThingCounts.Astray(bots, ledger.ThingOwners), bots.Sum(b => b.HandOversCarrying));
-foreach (var line in Verdict.Lines(counts, figures, floors, ledger, saved, six, five))
+var returns = BotReturns.Of(bots, frozenGiven == 2 ? frozenAt : null);
+foreach (var line in Verdict.Lines(counts, figures, floors, ledger, saved, six, five, returns))
 {
     Console.WriteLine(line);
 }
 
-return Verdict.IsGreen(counts, figures, floors, ledger, saved, six, five) ? 0 : 1;
+return Verdict.IsGreen(counts, figures, floors, ledger, saved, six, five, returns) ? 0 : 1;
 
 static async Task<int> CouldNotRead(string what, Exception e)
 {

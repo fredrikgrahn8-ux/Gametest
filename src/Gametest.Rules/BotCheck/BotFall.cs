@@ -41,6 +41,9 @@ public sealed class BotFall
     /// <summary>Whether the bot is one of the two, and stands still.</summary>
     public bool Stands => shoots || falls;
 
+    /// <summary>Whether it lies down now.</summary>
+    public bool IsDown => told != DistressState.Up;
+
     /// <summary>Whether it has fallen and woken again.</summary>
     public bool Woke { get; private set; }
 

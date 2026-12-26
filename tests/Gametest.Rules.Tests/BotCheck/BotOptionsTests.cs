@@ -61,7 +61,7 @@ public class BotOptionsTests
     [Fact]
     public void TheUsageNamesTheFlags()
     {
-        Assert.Equal("usage: Gametest.Bot [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd|town] [--cheat <n>] [--crates yes|no]", BotOptions.Usage);
+        Assert.Equal("usage: Gametest.Bot [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd|town] [--cheat <n>] [--crates yes|no] [--breaks yes|no]", BotOptions.Usage);
     }
 
     [Fact]
