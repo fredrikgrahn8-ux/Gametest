@@ -9,7 +9,7 @@ namespace Gametest.CellServer;
 
 // A world that is kept (docs/superpowers/specs/2026-12-26-inventory-design.md, "A world that is kept"): what one wore is read
 // when it comes in, and how the silo was left when this server begins. Until that is read nothing is saved over it. In a world
-// without a name nothing here is asked, said or saved.
+// without a name nothing here is asked, said or saved, but for the players where a body outlives its window (CellHost.Leaving.cs).
 public sealed partial class CellHost
 {
     // How often the same thing is asked for, and after how long it is said that no answer has come.
@@ -38,7 +38,7 @@ public sealed partial class CellHost
     // A member of whom this server knows nothing from before: its saved row is wanted. A world with no things has none to wear.
     private void WantWorn(int playerId, uint turn)
     {
-        if (KeepsWorld && (cell.Outpost || preset.Crates.Count > 0))
+        if (KeepsPlayers && (cell.Outpost || preset.Crates.Count > 0))
         {
             cell.AwaitWorn(playerId, turn);
             rowsWanted.Want(playerId);
@@ -52,7 +52,7 @@ public sealed partial class CellHost
     {
         rowsWanted.Forget(playerId);
         toWear.Remove(playerId);
-        if (KeepsWorld && !cell.WaitsToWear(playerId) && cell.SaveOf(playerId) is { } last)
+        if (KeepsPlayers && !cell.WaitsToWear(playerId) && cell.SaveOf(playerId) is { } last)
         {
             leavers.Add(last);
         }
@@ -112,12 +112,12 @@ public sealed partial class CellHost
     // failure: it is asked again.
     private async Task AskKeptAsync(uint turn, CancellationToken cancellation)
     {
-        if (!KeepsWorld)
+        if (!KeepsPlayers)
         {
             return;
         }
 
-        if (!keptBegun)
+        if (KeepsWorld && !keptBegun)
         {
             keptBegun = true;
             if (cell.Silo && Saves.OwnsSilo(partition, server))
@@ -156,11 +156,11 @@ public sealed partial class CellHost
         }
     }
 
-    // The players of this turn's save in a kept world: those that would be saved anyway, those that are saved at once, and those
-    // that have left in it; but nobody whose saved row still says more of it than this cell.
+    // The players of this turn's save in a kept world, or where a body outlives its window: those that would be saved anyway, those
+    // that are saved at once, and those that have left in it; but nobody whose saved row still says more of it than this cell.
     private IReadOnlyList<HandOver> PlayersToKeep(IReadOnlyList<HandOver> players)
     {
-        if (!KeepsWorld)
+        if (!KeepsPlayers)
         {
             saveNow.Clear();
             return players;

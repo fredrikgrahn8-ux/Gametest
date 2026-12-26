@@ -237,4 +237,25 @@ public class KeptHandOversTests
         Assert.Empty(kept.ForgetTaken([26], []));
         Assert.True(kept.Holds(26));
     }
+
+    // Nobody sits at its window, so no state comes: that it is quiet says nothing. It is handed over so, or the window closes after.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OneWithoutAWindowIsNotDroppedForBeingQuiet(bool closedBefore)
+    {
+        var kept = new KeptHandOvers(keepTurns: 100, quietTurns: 10);
+        kept.Keep(2, At(500) with { Away = closedBefore }, 100);
+        if (!closedBefore)
+        {
+            kept.IsAlone(26);
+        }
+
+        kept.IsAlone(27);
+
+        Assert.Empty(kept.Expire(199));
+        Assert.True(kept.Holds(26));
+        Assert.False(kept.Holds(27));
+        Assert.Equal([26], kept.Expire(200));
+    }
 }

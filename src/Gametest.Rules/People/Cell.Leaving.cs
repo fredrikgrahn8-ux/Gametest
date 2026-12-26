@@ -15,8 +15,18 @@ public sealed partial class Cell
 {
     private const uint BackTurns = Gametest.Logic.Outposts.LogOut.BackSeconds * ServerTurnsPerSecond;
 
-    // Those among the expected whose window is gone: no client's state takes them up, so the cell does it itself.
-    private readonly HashSet<int> expectedAway = [];
+    /// <summary>
+    /// How long one that is expected with nobody at its window is waited for, when neither a save nor a shadow says where it is:
+    /// five seconds. The AI's first figure of 26 December 2026; a save is waited for at most <see cref="SaveWaitTurns"/>.
+    /// </summary>
+    public const uint GiveUpTurns = 5 * ServerTurnsPerSecond;
+
+    // Those among the expected whose window is gone, each with the turn it is waited for from: no client's state takes them up, so
+    // the cell does it itself.
+    private readonly Dictionary<int, uint> expectedAway = [];
+
+    // Those that it has taken up so, until the host has asked.
+    private readonly List<int> takenUpAlone = [];
 
     /// <summary>
     /// Whether a body stands on after its player has left; the cell server sets it from the preset's <c>"logOut"</c>. False by
@@ -63,7 +73,7 @@ public sealed partial class Cell
         {
             if (LogOut && expected.Contains(playerId))
             {
-                expectedAway.Add(playerId);
+                expectedAway.TryAdd(playerId, Turn);
             }
 
             return false;
@@ -100,6 +110,45 @@ public sealed partial class Cell
         takeUpBackpacks.Add((playerId, BackpackOf(playerId)!));
         return true;
     }
+
+    /// <summary>What a member's window is told first of all: who it is, where its body stands now, and what world it is in.</summary>
+    /// <param name="playerId">The player.</param>
+    /// <param name="serverCommit">The build of the cell server.</param>
+    /// <returns>The welcome; null when there is no such member here.</returns>
+    public Welcome? WelcomeOf(int playerId, string serverCommit) => members.TryGetValue(playerId, out var member)
+        ? new Welcome(playerId, Turn, member.State, serverCommit, (byte)member.Helmet, DayMs, DayFixed, (byte)Weather, WorkSites, Silo, Outpost, BuoyLine)
+        : null;
+
+    /// <summary>Whether a player is expected here (<see cref="Expect"/>) and not taken up yet.</summary>
+    /// <param name="playerId">The player.</param>
+    /// <returns>False also for a member.</returns>
+    public bool Expects(int playerId) => expected.Contains(playerId);
+
+    /// <summary>Those that the cell has taken up by itself since this was last asked, because nobody sits at their windows.</summary>
+    /// <returns>The players.</returns>
+    public IReadOnlyList<int> TakenUpAlone()
+    {
+        int[] taken = [.. takenUpAlone.Where(members.ContainsKey)];
+        takenUpAlone.Clear();
+        return taken;
+    }
+
+    /// <summary>
+    /// Those that are expected with nobody at their windows, and have been waited for for <see cref="GiveUpTurns"/> while no save
+    /// and no shadow said where they are. The host lets them go (<see cref="Leave"/>): nobody would ever take them up.
+    /// </summary>
+    /// <returns>The players, in order.</returns>
+    public IReadOnlyList<int> GivenUp() => [.. expectedAway.Where(e => expected.Contains(e.Key) && Turn >= e.Value && Turn - e.Value >= GiveUpTurns).Select(e => e.Key).Order()];
+
+    /// <summary>
+    /// A player is on another cell server after all, says the gateway: it is no longer expected here, and if the cell had taken it
+    /// up by itself (<see cref="TakenUpAlone"/>) that body was a second one, and is no more. Nothing else is changed: one that came
+    /// by its client or by a hand-over has its only body here, and the word is older than that.
+    /// </summary>
+    /// <param name="playerId">The player.</param>
+    /// <returns>The leave message for each remaining player, when a body goes.</returns>
+    public IReadOnlyList<(int PlayerId, PlayerLeft Message)> Elsewhere(int playerId) =>
+        expected.Contains(playerId) || (members.TryGetValue(playerId, out var member) && member.IsTakenUpAlone) ? Leave(playerId) : [];
 
     /// <summary>Whether a member's window is gone.</summary>
     /// <param name="playerId">The player.</param>
@@ -232,15 +281,25 @@ public sealed partial class Cell
     // would stand here.
     private void TakeUpTheAway()
     {
-        expectedAway.IntersectWith(expected);
+        foreach (var other in expectedAway.Keys.Where(p => !expected.Contains(p)).ToList())
+        {
+            expectedAway.Remove(other);
+        }
+
         if (expectedAway.Count == 0)
         {
             return;
         }
 
         var elsewhere = shadows.Values.SelectMany(s => s.Players).Select(p => p.PlayerId).ToHashSet();
-        foreach (var playerId in expectedAway.Where(p => !elsewhere.Contains(p)).Order().ToList())
+        foreach (var playerId in expectedAway.Keys.Order().ToList())
         {
+            if (elsewhere.Contains(playerId))
+            {
+                expectedAway[playerId] = Turn;
+                continue;
+            }
+
             var save = KeptSaveOf(playerId);
             var isShown = bridges.TryGetValue(playerId, out var bridge);
             if (save is null && (!isShown || Turn <= awaitSaveUntil))
@@ -253,7 +312,9 @@ public sealed partial class Cell
             var member = isShown
                 ? new Member(bridge.State, null, bridge.Place, bridge.Helmet, bridge.Condition, bridge.ShotTurn, bridge.Credit)
                 : new Member(saved!.State, null, saved.Place, (HelmetKind)saved.Helmet, new Condition(saved.Suit, (BodyState)saved.Body), saved.ShotTurn, new TurnCredit(Turn));
+            member.IsTakenUpAlone = true;
             AddTakenUp(playerId, member, saved);
+            takenUpAlone.Add(playerId);
             if (save is not null)
             {
                 savedAges[playerId] = Turn > save.Turn ? Turn - save.Turn : 0;
@@ -265,7 +326,7 @@ public sealed partial class Cell
     // Without one its lamp stays as it was saved, and nothing that it does ends its clock.
     private void TakeUpLeaving(int playerId, Member member, HandOver? saved)
     {
-        var isAway = expectedAway.Contains(playerId);
+        var isAway = expectedAway.ContainsKey(playerId);
         if (saved is not null)
         {
             member.SetLeaving(isAway || !saved.Away ? saved : saved with { LeavesAt = 0 });
@@ -283,6 +344,9 @@ public sealed partial class Cell
     {
         /// <summary>Whether its window is gone.</summary>
         public bool Away { get; set; }
+
+        /// <summary>Whether the cell took it up by itself, and nobody has had it since.</summary>
+        public bool IsTakenUpAlone { get; set; }
 
         /// <summary>The turn its body goes in; 0 while it stays.</summary>
         public uint LeavesAt { get; set; }

@@ -33,6 +33,7 @@ internal sealed class Cluster : IAsyncDisposable
     private readonly Channel<(int PlayerId, JoinReply Reply)> joined = Channel.CreateUnbounded<(int PlayerId, JoinReply Reply)>();
     private readonly Channel<int> left = Channel.CreateUnbounded<int>();
     private readonly ConcurrentQueue<string> questions = new();
+    private readonly ConcurrentQueue<(string Subject, Envelope Envelope)> sent = new();
     private readonly Lock world = new();
     private readonly WorldHost host;
     private readonly World places;
@@ -124,15 +125,61 @@ internal sealed class Cluster : IAsyncDisposable
 
     public async Task<(int PlayerId, JoinReply Reply)> LetInWhoAsync() => await joined.Reader.ReadAsync().AsTask().WaitAsync(Patience);
 
-    // The cell server hears that the player has left, and says where it was.
-    public async Task LeftAsync(LastSeen last)
+    /// <summary>What the gateway has sent on a subject, in order.</summary>
+    /// <param name="subject">The subject.</param>
+    /// <returns>The envelopes.</returns>
+    public IReadOnlyList<Envelope> Sent(string subject) => [.. sent.Where(s => s.Subject == subject).Select(s => s.Envelope)];
+
+    /// <summary>Waits until the gateway has sent so many on a subject.</summary>
+    /// <param name="subject">The subject.</param>
+    /// <param name="count">How many.</param>
+    /// <returns>The last of them.</returns>
+    public async Task<Envelope> UntilSentAsync(string subject, int count = 1)
     {
-        var playerId = await left.Reader.ReadAsync().AsTask().WaitAsync(Patience);
+        await UntilAsync(() => Sent(subject).Count >= count);
+        return Sent(subject)[count - 1];
+    }
+
+    // The cell server hears that the player has left; the body goes, and it says where it was.
+    public async Task LeftAsync(LastSeen last) => GoesFrom(await left.Reader.ReadAsync().AsTask().WaitAsync(Patience), last);
+
+    /// <summary>A cell server lets a body go: the world hears where it was, and then the gateway that it is gone.</summary>
+    /// <param name="playerId">The player.</param>
+    /// <param name="last">Where it was.</param>
+    public void GoesFrom(int playerId, LastSeen last)
+    {
         lock (world)
         {
             Assert.NotNull(host.Left(Codec.EncodeEnvelope(new Envelope(playerId, true, Codec.EncodeInternal(last), 1, 1))));
         }
+
+        SaysGone(playerId);
     }
+
+    /// <summary>A cell server says to the gateway that a player's body is gone.</summary>
+    /// <param name="playerId">The player.</param>
+    /// <param name="server">The cell server.</param>
+    /// <param name="fence">Its fencing number.</param>
+    /// <param name="window">The window it answers; 0 for none.</param>
+    public void SaysGone(int playerId, int server = 1, long fence = 1, int window = 0) =>
+        Says(Subjects.ToPlayer, Codec.EncodeEnvelope(new Envelope(playerId, true, [], server, fence, window, true)));
+
+    /// <summary>A cell server says something to a player.</summary>
+    /// <param name="playerId">The player.</param>
+    /// <param name="message">What.</param>
+    /// <param name="window">The number of the window it is the welcome of; 0 for anything else.</param>
+    /// <param name="server">The cell server.</param>
+    public void Tells(int playerId, IMessage message, int window = 0, int server = 1) =>
+        Says(Subjects.ToPlayer, Codec.EncodeEnvelope(new Envelope(playerId, true, Codec.Encode(message), server, 1, window)));
+
+    /// <summary>A cell server says that it has taken a player over.</summary>
+    /// <param name="playerId">The player.</param>
+    /// <param name="server">The cell server.</param>
+    public void TakesOver(int playerId, int server) => Says(Subjects.GatewayRoute, Codec.EncodeInternal(new Route(playerId, server, 1)));
+
+    /// <summary>The world module says that the map has changed.</summary>
+    /// <param name="changed">The change.</param>
+    public void Changes(PartitionChanged changed) => Says(Subjects.PartitionChanged, Codec.EncodeInternal(changed));
 
     public async ValueTask DisposeAsync()
     {
@@ -140,6 +187,8 @@ internal sealed class Cluster : IAsyncDisposable
         Assert.True(await gateway);
         stopping.Dispose();
     }
+
+    private void Says(string subject, byte[] data) => nats.Say(subject, subject, data, null);
 
     private async Task<byte[]> AnswerAsync(string subject, byte[] request)
     {
@@ -174,6 +223,7 @@ internal sealed class Cluster : IAsyncDisposable
     private void Heard(string subject, byte[] bytes)
     {
         var envelope = Codec.DecodeEnvelope(bytes);
+        sent.Enqueue((subject, envelope));
         lock (world)
         {
             _ = subject == Subjects.WorldLeft ? host.Left(bytes) : subject == Subjects.WorldNeverIn ? host.NeverIn(bytes) : null;
@@ -197,13 +247,13 @@ internal sealed class Window : IAsyncDisposable
 {
     private readonly NetManager manager;
     private readonly NetPeer peer;
-    private volatile bool hasToWait;
+    private readonly ConcurrentQueue<IMessage> received = new();
     private volatile string? farewell;
 
     public Window(int port, byte[] key)
     {
         var listener = new EventBasedNetListener();
-        listener.NetworkReceiveEvent += (_, reader, _, _) => hasToWait |= Codec.Decode(reader.GetRemainingBytes()) is LetInSoon;
+        listener.NetworkReceiveEvent += (_, reader, _, _) => received.Enqueue(Codec.Decode(reader.GetRemainingBytes()));
         listener.PeerDisconnectedEvent += (_, info) => farewell = Encoding.UTF8.GetString(info.AdditionalData.GetRemainingBytes());
         manager = new(listener) { UnsyncedEvents = true };
         Assert.True(manager.Start());
@@ -212,10 +262,18 @@ internal sealed class Window : IAsyncDisposable
 
     public bool IsOpen => peer.ConnectionState == ConnectionState.Connected;
 
-    public bool HasToWait => hasToWait;
+    public bool HasToWait => received.Any(m => m is LetInSoon);
+
+    /// <summary>Gets what has been said to it, in order.</summary>
+    public IReadOnlyList<IMessage> Received => [.. received];
+
+    /// <summary>Gets the welcomes among it, each by its place.</summary>
+    public IReadOnlyList<int> WelcomedAt => [.. received.OfType<Welcome>().Select(w => w.Place.XCm)];
 
     /// <summary>Gets what the gateway said when it let the window go; null until then.</summary>
     public string? Farewell => farewell;
+
+    public void Send(IMessage message) => peer.Send(Codec.Encode(message), DeliveryMethod.ReliableOrdered);
 
     // As a window that is closed: the gateway hears of it at once.
     public ValueTask DisposeAsync()

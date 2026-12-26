@@ -24,7 +24,8 @@ public sealed record JoinRequest(
 /// World module to gateway: the cell server that owns the player's place, the place, the place's number in the
 /// preset, counted from 1 (0 when it is not known, such as past place 255), and the player's helmet (a
 /// <see cref="HelmetKind"/> as a byte). For a player who has been here before the place is where it was last judged to
-/// be, and <paramref name="Suit"/>, <paramref name="Body"/> and <paramref name="CalledAt"/> what it was then (<see cref="LastSeen"/>).
+/// be, and <paramref name="Suit"/>, <paramref name="Body"/> and <paramref name="CalledAt"/> what it was then (<see cref="LastSeen"/>);
+/// <paramref name="Returns"/> says that it is such a one.
 /// </summary>
 [MessagePackObject]
 public sealed record JoinReply(
@@ -34,9 +35,22 @@ public sealed record JoinReply(
     [property: Key(3)] byte Helmet = 0,
     [property: Key(4)] byte Suit = 100,
     [property: Key(5)] byte Body = 0,
-    [property: Key(6)] uint CalledAt = 0) : IInternalMessage
+    [property: Key(6)] uint CalledAt = 0,
+    [property: Key(7)] bool Returns = false) : IInternalMessage
 {
     public bool IsValid() => Server > 0 && HelmetByte.IsValid(Helmet) && LastSeen.IsCondition(Suit, Body);
+}
+
+/// <summary>
+/// Gateway to cell server, in the envelope of <c>cell.&lt;n&gt;.taken</c>, when nobody sits at the window of the player whose
+/// cells came there from a server that fell: no state will come, and the cell server takes it up by itself. The envelope is empty
+/// when somebody does.
+/// </summary>
+/// <param name="Away">Whether the player has no window, or one that is not welcomed yet.</param>
+[MessagePackObject]
+public sealed record Taken([property: Key(0)] bool Away) : IInternalMessage
+{
+    public bool IsValid() => true;
 }
 
 /// <summary>

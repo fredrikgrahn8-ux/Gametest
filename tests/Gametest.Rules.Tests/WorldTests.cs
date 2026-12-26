@@ -128,7 +128,7 @@ public class WorldTests
 
         var again = world.Join(7);
 
-        Assert.Equal(new JoinReply(2, new State(90_000, 4_000, 1_200), 1, 0, 35, (byte)BodyState.Downed), again);
+        Assert.Equal(new JoinReply(2, new State(90_000, 4_000, 1_200), 1, 0, 35, (byte)BodyState.Downed, Returns: true), again);
         Assert.Equal(again, world.Join(7));
 
         // Only it: a new player starts at the preset's place, whole.
@@ -189,13 +189,42 @@ public class WorldTests
             world.LeaveUnseen(7);
         }
 
-        Assert.Equal(new JoinReply(2, new State(90_000, 4_000, 0), 1, 0, 35, body), world.Join(7));
+        Assert.Equal(new JoinReply(2, new State(90_000, 4_000, 0), 1, 0, 35, body, Returns: true), world.Join(7));
 
         // The place it held is free for others, and a new player that never came in is new when it comes.
         world.LeaveUnseen(7);
         Assert.Equal((-500, (byte)1), (world.Join(8).Place.XCm, world.Join(8).PlaceNumber));
         world.LeaveUnseen(8);
         Assert.Equal((-500, (byte)BodyState.Healthy), (world.Join(8).Place.XCm, world.Join(8).Body));
+    }
+
+    [Fact]
+    public void OneWhoWasHereReturns()
+    {
+        var world = Across();
+        world.Join(7);
+        world.Leave(7);
+        world.Saw(7, new LastSeen(new State(90_000, 4_000, 0)));
+
+        Assert.True(world.Join(7).Returns);
+        Assert.True(world.Join(7).Returns);
+
+        // And so it does when it was gone again before it came in.
+        world.LeaveUnseen(7);
+        Assert.True(world.Join(7).Returns);
+    }
+
+    // Nothing is known of it: it is new, or its server fell and told nothing.
+    [Fact]
+    public void AStrangerDoesNotReturn()
+    {
+        var world = Across();
+        Assert.False(world.Join(7).Returns);
+        Assert.False(world.Join(7).Returns);
+        world.Leave(7);
+
+        Assert.False(world.Join(7).Returns);
+        Assert.False(world.Join(8).Returns);
     }
 
     [Fact]
@@ -227,7 +256,7 @@ public class WorldTests
 
         var reply = world.Join(1);
 
-        Assert.Equal(new JoinReply(2, Fell, 1, 0, 0, (byte)BodyState.Downed, calledAt == 0 ? SavedAt : calledAt), reply);
+        Assert.Equal(new JoinReply(2, Fell, 1, 0, 0, (byte)BodyState.Downed, calledAt == 0 ? SavedAt : calledAt, true), reply);
         var evening = new OutpostWorld();
         evening.Book.Book(OutpostWorld.ToTransfer(OutpostBookings.StartOre(1, 300)));
         var cell = new Cell { Outpost = true, Distress = true };

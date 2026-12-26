@@ -51,8 +51,9 @@ internal sealed class OneCellServer : IAsyncDisposable
     /// <param name="keepsWorld">Whether the world has a name.</param>
     /// <param name="fence">Its fencing number.</param>
     /// <param name="cell">Its cell; null for a new one.</param>
+    /// <param name="logOut">Whether a body stands on when its window is gone.</param>
     /// <param name="silentTo">The subjects that nobody answers yet (<see cref="AnswerHeldAsync"/>).</param>
-    public OneCellServer(ISaveStore saves, ILedgerStore ledger, int server = 1, (int West, int East)? owners = null, bool keepsWorld = true, long fence = 10, Cell? cell = null, params string[] silentTo)
+    public OneCellServer(ISaveStore saves, ILedgerStore ledger, int server = 1, (int West, int East)? owners = null, bool keepsWorld = true, long fence = 10, Cell? cell = null, bool logOut = false, params string[] silentTo)
     {
         this.server = server;
         this.fence = fence;
@@ -64,7 +65,7 @@ internal sealed class OneCellServer : IAsyncDisposable
         var preset = Preset.Parse(Json);
         var (west, east) = owners ?? (server, server);
         Map = Partition.SplitAtX(Border, west, east).ToMap(1, []);
-        Cell = cell ?? new Cell { Outpost = true, Distress = true, Silo = true, TakesOre = true, SideBySide = true, TwoHands = true };
+        Cell = cell ?? new Cell { Outpost = true, Distress = true, Silo = true, TakesOre = true, SideBySide = true, TwoHands = true, LogOut = logOut };
         inbox = CellInbox.OpenAsync(nats, server, stopping.Token).GetAwaiter().GetResult();
         var host = new CellHost(Cell, preset, server, fence, Map, "abc", nats, inbox, log) { Clock = default, KeepsWorld = keepsWorld };
         running = host.RunAsync(stopping.Token);
@@ -130,10 +131,35 @@ internal sealed class OneCellServer : IAsyncDisposable
     /// <param name="player">The player.</param>
     /// <returns>The messages.</returns>
     public IReadOnlyList<T> Told<T>(int player = 1)
-        where T : IMessage => [.. published.Where(p => p.Subject == Subjects.ToPlayer).Select(p => Codec.DecodeEnvelope(p.Data)).Where(e => e.PlayerId == player).Select(e => Codec.Decode(e.Payload)).OfType<T>()];
+        where T : IMessage => [.. ToPlayer(player).Where(e => !e.Gone).Select(e => Codec.Decode(e.Payload)).OfType<T>()];
 
-    public void Join(State at, int player = 1, JoinReply? reply = null) =>
-        Give("joined", player, Codec.EncodeInternal(reply ?? new JoinReply(server, at, 1)));
+    /// <summary>Everything about a player that the gateway was sent, in order.</summary>
+    /// <param name="player">The player.</param>
+    /// <returns>The envelopes.</returns>
+    public IReadOnlyList<Envelope> ToPlayer(int player = 1) =>
+        [.. published.Where(p => p.Subject == Subjects.ToPlayer).Select(p => Codec.DecodeEnvelope(p.Data)).Where(e => e.PlayerId == player)];
+
+    /// <summary>The subjects of all it has published, in order; that a body is gone is "gone".</summary>
+    /// <returns>The subjects.</returns>
+    public IReadOnlyList<string> Order() =>
+        [.. published.Select(p => p.Subject == Subjects.ToPlayer && Codec.DecodeEnvelope(p.Data).Gone ? "gone" : p.Subject)];
+
+    /// <summary>What the world module was told of players that left, in order.</summary>
+    /// <returns>Each player, and where it was; null when that was not known.</returns>
+    public IReadOnlyList<(int PlayerId, LastSeen? Last)> LeftTheWorld() =>
+        [.. published.Where(p => p.Subject == Subjects.WorldLeft).Select(p => Codec.DecodeEnvelope(p.Data)).Select(e => (e.PlayerId, e.Payload.Length == 0 ? null : Codec.DecodeInternal<LastSeen>(e.Payload)))];
+
+    public void Join(State at, int player = 1, JoinReply? reply = null, int window = 1) =>
+        Give("joined", player, Codec.EncodeInternal(reply ?? new JoinReply(server, at, 1)), window);
+
+    /// <summary>The gateway says that a player has a new window, and that the body is here.</summary>
+    /// <param name="window">The window's number.</param>
+    /// <param name="player">The player.</param>
+    public void Back(int window, int player = 1) => Give("back", player, [], window);
+
+    /// <summary>The gateway says that a player's body is on another cell server after all.</summary>
+    /// <param name="player">The player.</param>
+    public void IsElsewhere(int player = 1) => nats.Give(Subjects.Cell(server, "left"), Codec.EncodeEnvelope(new Envelope(player, true, [], Gone: true)));
 
     public void Leave(int player = 1) => Give("left", player, []);
 
@@ -141,7 +167,8 @@ internal sealed class OneCellServer : IAsyncDisposable
 
     /// <summary>The gateway says that a player's cells have come here from a server that fell.</summary>
     /// <param name="player">The player.</param>
-    public void IsGiven(int player = 1) => Give("taken", player, []);
+    /// <param name="away">Whether nobody sits at its window.</param>
+    public void IsGiven(int player = 1, bool away = false) => Give("taken", player, away ? Codec.EncodeInternal(new Taken(true)) : []);
 
     /// <summary>Someone on another cell server shoots a player who is hurt already, and it goes down.</summary>
     /// <param name="player">The player.</param>
@@ -150,6 +177,9 @@ internal sealed class OneCellServer : IAsyncDisposable
         var turn = TurnClock.TurnAt(DateTimeOffset.UtcNow);
         nats.Give(Subjects.Cell(server, "shadows"), Codec.EncodeInternal(new ShadowCopies(server + 1, [new Other(77, FarOut, ShotTurn: turn, ShotTarget: player, ShotDamage: 30)])));
     }
+
+    /// <summary>The other cell server says that it runs, with nobody near the border; one that says nothing gets no player.</summary>
+    public void TheOtherSpeaks() => nats.Give(Subjects.Cell(server, "shadows"), Codec.EncodeInternal(new ShadowCopies(server + 1, [])));
 
     /// <summary>The world module gives another server's cells to this one, or a server that came back its own.</summary>
     /// <param name="from">The server that had them.</param>
@@ -235,8 +265,8 @@ internal sealed class OneCellServer : IAsyncDisposable
         nats.Give(Subjects.PartitionChanged, Codec.EncodeInternal(new PartitionChanged(Map, moves)));
     }
 
-    private void Give(string what, int player, byte[] payload) =>
-        nats.Give(Subjects.Cell(server, what), Codec.EncodeEnvelope(new Envelope(player, true, payload)));
+    private void Give(string what, int player, byte[] payload, int window = 0) =>
+        nats.Give(Subjects.Cell(server, what), Codec.EncodeEnvelope(new Envelope(player, true, payload, Window: window)));
 
     private void Ask(string subject, byte[] data, string replyTo)
     {

@@ -24,7 +24,8 @@ public sealed class World(Preset preset, Registry registry)
     /// The lowest free place, the server that owns it now, and the place's helmet. A player already placed gets the same answer again, so
     /// a join asked twice (the first answer lost) is answered. A player that has been here before and left comes back where
     /// it was last judged to be, and as it was (<see cref="Saw"/>): leaving is not a way home. When nothing is known of it, a
-    /// new player or one whose server fell before it told, it starts at the place.
+    /// new player or one whose server fell before it told, it starts at the place, and does not return
+    /// (<see cref="JoinReply.Returns"/>).
     /// </summary>
     public JoinReply Join(int playerId)
     {
@@ -92,9 +93,10 @@ public sealed class World(Preset preset, Registry registry)
 
     private JoinReply Reply(int playerId, int index)
     {
-        var last = lastSeen.GetValueOrDefault(playerId) ?? new LastSeen(preset.PlaceFor(index));
+        var returns = lastSeen.TryGetValue(playerId, out var seen);
+        var last = seen ?? new LastSeen(preset.PlaceFor(index));
         var place = last.Place;
         var number = index < byte.MaxValue ? (byte)(index + 1) : (byte)0;
-        return new JoinReply(registry.Partition.OwnerOf(place.XCm, place.ZCm), place, number, (byte)preset.HelmetFor(index), last.Suit, last.Body, last.CalledAt);
+        return new JoinReply(registry.Partition.OwnerOf(place.XCm, place.ZCm), place, number, (byte)preset.HelmetFor(index), last.Suit, last.Body, last.CalledAt, returns);
     }
 }

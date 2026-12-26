@@ -622,6 +622,7 @@ public class CodecTests
         Assert.Equal(0, envelope.Server);
         Assert.Equal(0, envelope.Fence);
         Assert.Equal(new byte[] { 1, 2 }, envelope.Payload);
+        Assert.Equal((0, false), (envelope.Window, envelope.Gone));
         var full = Codec.DecodeEnvelope(Codec.EncodeEnvelope(new Envelope(5, true, [], 2, 9)));
         Assert.Equal(2, full.Server);
         Assert.Equal(9, full.Fence);

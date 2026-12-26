@@ -85,9 +85,9 @@ public static class Subjects
         return $"{PlayersAnswersRoot}.{unique}.>";
     }
 
-    private static readonly string[] CellKinds = ["joined", "left", "state", "handover", "shadows", "taken"];
+    private static readonly string[] CellKinds = ["joined", "left", "state", "handover", "shadows", "taken", "back"];
 
-    /// <summary><c>cell.&lt;server&gt;.&lt;kind&gt;</c>, where kind is joined, left, state, handover, shadows or taken.</summary>
+    /// <summary><c>cell.&lt;server&gt;.&lt;kind&gt;</c>, where kind is joined, left, state, handover, shadows, taken or back.</summary>
     public static string Cell(int server, string kind)
     {
         if (!CellKinds.Contains(kind, StringComparer.Ordinal))
@@ -110,11 +110,29 @@ public static class Subjects
     }
 }
 
-/// <summary>What travels on a NATS subject: a player, whether the message is reliable, and the encoded message; Server and Fence are the sending cell server and its fencing number, both 0 when the gateway sends.</summary>
+/// <summary>
+/// What travels on a NATS subject: a player, whether the message is reliable, and the encoded message; Server and Fence are the
+/// sending cell server and its fencing number, both 0 when the gateway sends.
+/// </summary>
+/// <param name="PlayerId">The player.</param>
+/// <param name="Reliable">Whether it must arrive.</param>
+/// <param name="Payload">The encoded message.</param>
+/// <param name="Server">The sending cell server.</param>
+/// <param name="Fence">Its fencing number.</param>
+/// <param name="Window">
+/// The number of the player's window at the gateway: from the gateway with a player that joins or is back, and from the cell server
+/// with that window's welcome, or with the word that there is no body for it. 0 on everything else.
+/// </param>
+/// <param name="Gone">
+/// From a cell server to the gateway: the player's body is gone from there, and there is no payload. From the gateway to a cell
+/// server that was to take the player up: the body is on another one.
+/// </param>
 [MessagePackObject]
 public sealed record Envelope(
     [property: Key(0)] int PlayerId,
     [property: Key(1)] bool Reliable,
     [property: Key(2)] byte[] Payload,
     [property: Key(3)] int Server = 0,
-    [property: Key(4)] long Fence = 0);
+    [property: Key(4)] long Fence = 0,
+    [property: Key(5)] int Window = 0,
+    [property: Key(6)] bool Gone = false);

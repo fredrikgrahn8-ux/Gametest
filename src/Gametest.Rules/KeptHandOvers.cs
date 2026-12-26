@@ -9,7 +9,8 @@ namespace Gametest.Rules;
 /// partition change moves the target's cells (<see cref="TargetsFell"/>), or taken back when that leaf is the giver's.
 /// <para>
 /// It is dropped once the player's states have not come for more than the quiet turns: the gateway has switched the
-/// route away, so the target adopted it, or the client went. And it is dropped after the keep turns in any case.
+/// route away, so the target adopted it. That says nothing of one that nobody sits at (<see cref="IsAlone"/>), whose states
+/// do not come at all. And it is dropped after the keep turns in any case.
 /// </para>
 /// </summary>
 /// <param name="keepTurns">The most turns a hand-over is kept after it was first sent.</param>
@@ -25,7 +26,17 @@ public sealed class KeptHandOvers(uint keepTurns, uint quietTurns)
     public void Keep(int target, HandOver handOver, uint turn)
     {
         ArgumentNullException.ThrowIfNull(handOver);
-        _kept[handOver.PlayerId] = new Kept(target, handOver, turn, turn);
+        _kept[handOver.PlayerId] = new Kept(target, handOver, turn, turn, handOver.Away);
+    }
+
+    /// <summary>Nobody sits at the player's window, or not yet: that no state comes is no sign that the target has it. Players not kept are ignored.</summary>
+    /// <param name="playerId">The player.</param>
+    public void IsAlone(int playerId)
+    {
+        if (_kept.TryGetValue(playerId, out var kept))
+        {
+            _kept[playerId] = kept with { IsAlone = true };
+        }
     }
 
     /// <summary>A state of the player came at <paramref name="turn"/>: the route still leads here. Players not kept are ignored.</summary>
@@ -77,12 +88,12 @@ public sealed class KeptHandOvers(uint keepTurns, uint quietTurns)
 
     /// <summary>
     /// Drops, at <paramref name="turn"/>, each hand-over whose player's states have not come for more than the quiet
-    /// turns, or that was first sent the keep turns ago or more. Returns their players, in order.
+    /// turns though somebody sits there, or that was first sent the keep turns ago or more. Returns their players, in order.
     /// </summary>
     public IReadOnlyList<int> Expire(uint turn)
     {
         List<int> dropped = [.. _kept
-            .Where(p => (turn > p.Value.LastHeard && turn - p.Value.LastHeard > quietTurns) || (turn >= p.Value.Since && turn - p.Value.Since >= keepTurns))
+            .Where(p => (!p.Value.IsAlone && turn > p.Value.LastHeard && turn - p.Value.LastHeard > quietTurns) || (turn >= p.Value.Since && turn - p.Value.Since >= keepTurns))
             .Select(p => p.Key)
             .Order()];
         foreach (var playerId in dropped)
@@ -138,7 +149,7 @@ public sealed class KeptHandOvers(uint keepTurns, uint quietTurns)
         return again;
     }
 
-    private readonly record struct Kept(int Target, HandOver HandOver, uint Since, uint LastHeard);
+    private readonly record struct Kept(int Target, HandOver HandOver, uint Since, uint LastHeard, bool IsAlone);
 }
 
 /// <summary>A kept hand-over whose target fell: sent again to <paramref name="To"/>, or taken back when <paramref name="TakenBack"/>.</summary>

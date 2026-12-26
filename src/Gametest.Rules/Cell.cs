@@ -2223,7 +2223,7 @@ public sealed partial class Cell
         var isBack = LogOut && returns;
         place = isBack ? PlaceOfReturn(playerId, place) : place;
         Add(playerId, new Member(place, null, placeNumber, helmet, condition ?? Condition.Fresh, 0, new TurnCredit(Turn)) { OrderToTell = Outpost, CalledAt = calledAt == 0 ? null : calledAt, IsUnheard = unheard, ReadyAt = isBack ? Turn + BackTurns : 0 });
-        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather, WorkSites, Silo, Outpost, BuoyLine);
+        return WelcomeOf(playerId, serverCommit)!;
     }
 
     /// <summary>
@@ -2267,7 +2267,7 @@ public sealed partial class Cell
         refusal = null;
         if (!members.TryGetValue(playerId, out var member))
         {
-            return expected.Contains(playerId) && !expectedAway.Contains(playerId) ? TakeUp(playerId, message, out refusal) : UpdateResult.Ignored;
+            return expected.Contains(playerId) && !expectedAway.ContainsKey(playerId) ? TakeUp(playerId, message, out refusal) : UpdateResult.Ignored;
         }
 
         if (member.Away || (member.LastTurn is { } last && message.Turn < last) || member.Condition.Body == BodyState.Downed)
@@ -2490,6 +2490,7 @@ public sealed partial class Cell
     public IReadOnlyList<(int PlayerId, PlayerLeft Message)> Leave(int playerId)
     {
         expected.Remove(playerId);
+        expectedAway.Remove(playerId);
         locks.Remove(playerId);
         waitingForThings.Remove(playerId);
         Forget(playerId);

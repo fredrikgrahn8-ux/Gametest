@@ -305,8 +305,9 @@ public sealed partial class WorldHost(World world, Registry registry, IRegistryS
     }
 
     /// <summary>
-    /// A player has left: the gateway says so, and its place is free; and the cell server that had it says where it was last
-    /// judged to be (<see cref="LastSeen"/>), which only a server that runs its cells now is believed in.
+    /// A player's body is gone, says the cell server that had it: its place is free, and it was last judged to be where the server
+    /// says (<see cref="LastSeen"/>); without that it was never found after another server fell, and begins at its place. Only a
+    /// server that runs its cells now is believed.
     /// </summary>
     /// <param name="data">The envelope.</param>
     /// <returns>What to log; null for nothing.</returns>
@@ -317,19 +318,26 @@ public sealed partial class WorldHost(World world, Registry registry, IRegistryS
             return null;
         }
 
-        if (envelope.Payload is not { Length: > 0 })
-        {
-            world.Leave(envelope.PlayerId);
-            return $"player left {envelope.PlayerId}";
-        }
-
-        if (Codec.TryDecodeInternal<LastSeen>(envelope.Payload) is not { } last || !Fencing.IsCurrentInstance(registry.Map, envelope.Server, envelope.Fence))
+        if (!Fencing.IsCurrentInstance(registry.Map, envelope.Server, envelope.Fence))
         {
             return null;
         }
 
+        var said = $"player left {envelope.PlayerId}";
+        if (envelope.Payload is not { Length: > 0 })
+        {
+            world.Leave(envelope.PlayerId);
+            return said;
+        }
+
+        if (Codec.TryDecodeInternal<LastSeen>(envelope.Payload) is not { } last)
+        {
+            return null;
+        }
+
+        world.Leave(envelope.PlayerId);
         world.Saw(envelope.PlayerId, last);
-        return $"player {envelope.PlayerId} was last on cell server {envelope.Server}";
+        return $"{said}{Environment.NewLine}player {envelope.PlayerId} was last on cell server {envelope.Server}";
     }
 
     /// <summary>A player's window was gone before it came in, says the gateway: its place is free, and what is known of it stands.</summary>
@@ -346,7 +354,7 @@ public sealed partial class WorldHost(World world, Registry registry, IRegistryS
         return $"player {envelope.PlayerId} left before it came in";
     }
 
-    // The gateway announces a departure like it does to a cell server: an envelope naming the player.
+    // A departure is announced as it is to a cell server: an envelope naming the player.
     private static Envelope? TryDecodeLeft(byte[] data)
     {
         try

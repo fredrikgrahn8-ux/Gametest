@@ -1018,6 +1018,105 @@ public class CellLeavingTests
         Assert.Equal(saved.Player.LeavesAt, scene.Cell.SaveOf(1)!.LeavesAt);
     }
 
+    // The one taken up without a client is named once for the host, which has its row to ask for and a kept hand-over to forget.
+    [Fact]
+    public void WhoeverTheCellTakesUpByItselfIsNamedOnce()
+    {
+        var (scene, _) = TakenUpAlone();
+
+        Assert.Equal([1], scene.Cell.TakenUpAlone());
+        Assert.Empty(scene.Cell.TakenUpAlone());
+    }
+
+    // No shadow and no save knows it: it would be waited for for ever, and its player with it.
+    [Fact]
+    public void ABodyThatNothingIsKnownOfIsGivenUpAfterFiveSeconds()
+    {
+        var scene = new LeavingScene();
+        scene.Cell.Expect(1);
+        Assert.True(scene.Cell.Expects(1));
+        scene.Run(100);
+        Assert.Empty(scene.Cell.GivenUp());
+        scene.Cell.WindowLeft(1);
+        scene.Run(30);
+        scene.Cell.WindowLeft(1);
+
+        scene.Run(Cell.GiveUpTurns - 31);
+        Assert.Empty(scene.Cell.GivenUp());
+        scene.RunTurn();
+        Assert.Equal([1], scene.Cell.GivenUp());
+
+        scene.Cell.Leave(1);
+        scene.RunTurn();
+        Assert.Empty(scene.Cell.GivenUp());
+        Assert.False(scene.Cell.Expects(1));
+    }
+
+    // A neighbour shows it, so it is somewhere: it is waited for from when that ends.
+    [Fact]
+    public void ABodyThatANeighbourShowsIsNotGivenUp()
+    {
+        var neighbour = LeavingScene.Two();
+        neighbour.RunTurn();
+        var scene = new LeavingScene(turn: neighbour.Turn);
+        scene.Cell.Expect(1);
+        scene.Cell.WindowLeft(1);
+        for (var i = 0; i < Cell.GiveUpTurns + 5; i++)
+        {
+            neighbour.RunTurn();
+            scene.Cell.SetShadows(2, [.. neighbour.Cell.Copies], neighbour.Turn);
+            scene.RunTurn();
+            Assert.Empty(scene.Cell.GivenUp());
+        }
+    }
+
+    // It is known to be on another server after all: the one here that the cell took up by itself was a second body.
+    [Fact]
+    public void ABodyTakenUpAloneIsDroppedWhenItIsElsewhere()
+    {
+        var (scene, _) = TakenUpAlone();
+        scene.Cell.Join(2, LeavingScene.AtSilo, "abc");
+
+        Assert.Equal([2], scene.Cell.Elsewhere(1).Select(l => l.PlayerId));
+        Assert.Equal([2], scene.Cell.Members.Select(m => m.PlayerId));
+
+        // One that is only expected is expected no more.
+        scene.Cell.Expect(3);
+        scene.Cell.Elsewhere(3);
+        Assert.False(scene.Cell.Expects(3));
+    }
+
+    // It has been away and is back by a hand-over since: the word is old, and the body is its only one.
+    [Fact]
+    public void ABodyThatWasHandedOverIsNotDroppedAsElsewhere()
+    {
+        var (scene, _) = TakenUpAlone();
+        scene.Cell.Adopt(scene.Cell.Release(1)!);
+
+        Assert.Empty(scene.Cell.Elsewhere(1));
+        Assert.True(scene.Cell.IsAway(1));
+        scene.Cell.Join(2, LeavingScene.AtSilo, "abc");
+        scene.Cell.Elsewhere(2);
+        Assert.Equal([1, 2], scene.Cell.Members.Select(m => m.PlayerId));
+    }
+
+    // A window that is back on a body is welcomed to it as it stands, not to where it once came in.
+    [Fact]
+    public void ABodyThatStandsHasAWelcome()
+    {
+        var scene = LeavingScene.Two();
+        scene.Run(5);
+        scene.Close(1);
+        scene.Run(5);
+        var saved = scene.Cell.SaveOf(1)!;
+
+        var welcome = scene.Cell.WelcomeOf(1, "abc")!;
+
+        Assert.Equal((1, scene.Turn, saved.State, saved.Helmet, "abc"), (welcome.PlayerId, welcome.Turn, welcome.Place, welcome.Helmet, welcome.ServerCommit));
+        Assert.Null(scene.Cell.WelcomeOf(5, "abc"));
+        Assert.Equal(scene.Cell.Join(5, saved.State, "abc") with { PlayerId = 1, Helmet = saved.Helmet }, welcome);
+    }
+
     // What F14 will ask for, five minutes, needs nothing more than another number.
     [Fact]
     public void FiveMinutesGoTheSameWay()
@@ -1063,6 +1162,22 @@ public class CellLeavingTests
         scene.Close(1);
 
         Assert.Equal([2], scene.Cell.LeavingToTell().Select(t => t.PlayerId));
+    }
+
+    // Player 1, whom this cell took up from the save of a server that fell, with nobody at the window.
+    private static (LeavingScene Scene, SavedPlayer Saved) TakenUpAlone()
+    {
+        var fallen = LeavingScene.Two();
+        fallen.Close(1);
+        fallen.Run(5);
+        var saved = new SavedPlayer(fallen.Cell.SaveOf(1)!, 0, 0, 0, fallen.Turn);
+        var scene = new LeavingScene(turn: fallen.Turn);
+        scene.Cell.TakeSave([saved]);
+        scene.Cell.Expect(1);
+        scene.Cell.WindowLeft(1);
+        scene.RunTurn();
+        Assert.True(scene.Cell.IsAway(1));
+        return (scene, saved);
     }
 
     // Takes what there is to tell, so that only what comes after is left.

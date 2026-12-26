@@ -5,7 +5,8 @@ using NATS.Net;
 
 namespace Gametest.Rules.Tests.Services;
 
-// What the world module hears of a leave: from the gateway that the place is free, and from the cell server where the player was.
+// What the world module hears of a leave: from the cell server that the body is gone, and where it was; from the gateway only of a
+// window that was gone before its player came in.
 public class WorldHostLeftTests
 {
     private const string Json = """{ "name": "one", "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ] }""";
@@ -26,6 +27,9 @@ public class WorldHostLeftTests
     private static byte[] FromServer(long fence, LastSeen last, int server = 1) =>
         Codec.EncodeEnvelope(new Envelope(7, true, Codec.EncodeInternal(last), server, fence));
 
+    // One it had not taken up: it knows only that it is gone.
+    private static byte[] FromServer(long fence) => Codec.EncodeEnvelope(new Envelope(7, true, [], 1, fence));
+
     private static readonly byte[] FromGateway = Codec.EncodeEnvelope(new Envelope(7, true, []));
 
     [Fact]
@@ -34,11 +38,27 @@ public class WorldHostLeftTests
         await using var nats = new NatsClient();
         var (host, world) = Started(nats);
 
-        Assert.Equal("player left 7", host.Left(FromGateway));
-        Assert.Equal("player 7 was last on cell server 1", host.Left(FromServer(1, Last)));
+        Assert.Equal($"player left 7{Environment.NewLine}player 7 was last on cell server 1", host.Left(FromServer(1, Last)));
 
+        // Its place is free, though the gateway says nothing.
+        Assert.Equal(1, world.Join(8).PlaceNumber);
         var again = world.Join(7);
         Assert.Equal((90_000, (byte)35, (byte)BodyState.Downed), (again.Place.XCm, again.Suit, again.Body));
+        Assert.True(again.Returns);
+    }
+
+    // The server that fell had told nothing, and the next one never found the body.
+    [Fact]
+    public async Task OneThatNoServerFoundBeginsAtItsPlace()
+    {
+        await using var nats = new NatsClient();
+        var (host, world) = Started(nats);
+        host.Left(FromServer(1, Last));
+        world.Join(7);
+
+        Assert.Equal("player left 7", host.Left(FromServer(1)));
+
+        Assert.Equal((0, false), (world.Join(7).Place.XCm, world.Join(7).Returns));
     }
 
     // The gateway tells of a window that was gone before its player came in: what the cell server said last still holds.
@@ -47,7 +67,6 @@ public class WorldHostLeftTests
     {
         await using var nats = new NatsClient();
         var (host, world) = Started(nats);
-        host.Left(FromGateway);
         host.Left(FromServer(1, Last));
         world.Join(7);
 
@@ -66,9 +85,11 @@ public class WorldHostLeftTests
         host.Register(1, 2);
 
         Assert.Null(host.Left(FromServer(1, Last)));
-        host.Left(FromGateway);
+        Assert.Null(host.Left(FromServer(1)));
 
-        Assert.Equal(0, world.Join(7).Place.XCm);
+        // Nor is its place given to another.
+        Assert.Equal(2, world.Join(8).PlaceNumber);
+        Assert.Equal((0, false), (world.Join(7).Place.XCm, world.Join(7).Returns));
     }
 
     [Fact]
