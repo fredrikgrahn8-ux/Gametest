@@ -6,7 +6,7 @@
   "outpost": true,
   "distress": true,
   "logOut": true,
-  "startOre": 60,
+  "startOre": 45,
   "places": [
     { "xCm": -185750, "zCm": 34350, "headingCentiDegrees": 18000 },
     { "xCm": -185650, "zCm": 34350, "headingCentiDegrees": 18000 },

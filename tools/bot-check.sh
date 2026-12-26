@@ -24,8 +24,9 @@
 # also red with fewer than 2 backpacks left, or emptied.
 # FORM=logout runs the small cluster with the preset bots-log-out, in which a body outlives its window (step E6): 20 bots in and
 # beside the outpost, each with a key of its own, and one that cheats. Each of the 20 breaks its line once without a word, 20 to
-# 60 s in, and comes back 2 to 50 s later. It is red when one does not come back, or comes elsewhere than where it was. No server
-# is killed, and cellserver-1 is frozen only with FREEZE=1 (30 s in, while lines are breaking).
+# 60 s in, and comes back 2 to 50 s later. It is red when one does not come back, or comes elsewhere than where it was (the two
+# that are shot down may come in the outpost), and with fewer than 2 backpacks left, or emptied. No server is killed, and
+# cellserver-1 is frozen only with FREEZE=1 (30 s in, while lines are breaking).
 # The gateway's address and the registry's connection string are the published cluster's, unless
 # BOT_CHECK_GATEWAY and BOT_CHECK_REGISTRY say otherwise. The floors are read from thresholds/bot-check.json, if there.
 # When a check of this script is red but the bot check program's own verdict is green, the last verdict line is still
@@ -175,7 +176,7 @@ if [[ "$form" = "logout" ]]; then
     seconds=130
     freeze_after=30
     walk=(--walk town --breaks yes)
-    floors=(--deals-of-each-at-least 3 --backpacks-at-least 1)
+    floors=(--deals-of-each-at-least 3 --backpacks-at-least 2)
     echo "bot check: in the outpost, with lines that break"
 fi
 began=$SECONDS

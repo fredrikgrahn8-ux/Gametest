@@ -11,6 +11,9 @@ namespace Gametest.Rules.BotCheck;
 /// </summary>
 public static class BotBreaks
 {
+    /// <summary>When the last lines break, which are those of the bots that shoot another down (<see cref="BotFall"/>): what the other left is emptied then.</summary>
+    public static readonly TimeSpan Latest = TimeSpan.FromSeconds(60);
+
     /// <summary>When the bot's line breaks, counted from its first <c>Welcome</c>: 20 to 60 seconds.</summary>
     /// <param name="index">The bot.</param>
     /// <returns>The time.</returns>
@@ -33,9 +36,9 @@ public static class BotBreaks
 /// <summary>A bot as it was when its line broke.</summary>
 /// <param name="Player">Its player.</param>
 /// <param name="Place">The last place it claimed, or where it was put back to since.</param>
-/// <param name="IsDown">Whether it lay down.</param>
+/// <param name="IsShotAt">Whether another shoots it down, before its line breaks or after: then it lies where it was, or wakes in the town.</param>
 /// <param name="At">When.</param>
-public sealed record BotDeparture(int Player, State Place, bool IsDown, DateTimeOffset At);
+public sealed record BotDeparture(int Player, State Place, bool IsShotAt, DateTimeOffset At);
 
 /// <summary>How many of the bots that broke their lines came back, and to where.</summary>
 /// <param name="Broke">Those whose lines broke.</param>
@@ -43,7 +46,7 @@ public sealed record BotDeparture(int Player, State Place, bool IsDown, DateTime
 /// <param name="Strangers">Those that were welcomed as another player.</param>
 /// <param name="FurthestCm">The furthest that any of <paramref name="InPlace"/> came from where it was.</param>
 /// <param name="InPlace">Those that came to within <see cref="NearCm"/> of where they were.</param>
-/// <param name="InTown">Those that lay down when they went, and came in the town.</param>
+/// <param name="InTown">Those that were shot down, and came in the town.</param>
 /// <param name="InFreeze">Those that went while a cell server was frozen, and came to where that server had last saved or shown them.</param>
 /// <param name="FurthestInFreezeCm">The furthest that any of <paramref name="InFreeze"/> came from where it was.</param>
 public sealed record BotReturns(int Broke, int Back, int Strangers, int InPlace, long FurthestCm, int InTown, int InFreeze, long FurthestInFreezeCm)
@@ -84,7 +87,7 @@ public sealed record BotReturns(int Broke, int Back, int Strangers, int InPlace,
                 inPlace++;
                 furthest = Math.Max(furthest, off);
             }
-            else if (from.IsDown && Outpost.ZoneAt(to.XCm, to.ZCm) == Zone.Town)
+            else if (from.IsShotAt && Outpost.ZoneAt(to.XCm, to.ZCm) == Zone.Town)
             {
                 inTown++;
             }
@@ -102,7 +105,7 @@ public sealed record BotReturns(int Broke, int Back, int Strangers, int InPlace,
     /// <returns>The line.</returns>
     public string Line() => string.Create(
         CultureInfo.InvariantCulture,
-        $"bot check: broken lines: {Back} of {Broke} came back, {InPlace} to where they stood (at most {FurthestCm} cm off), {InTown} in the town after a fall, {InFreeze} that went during the freeze (at most {FurthestInFreezeCm} cm off)");
+        $"bot check: broken lines: {Back} of {Broke} came back, {InPlace} to where they stood (at most {FurthestCm} cm off), {InTown} in the town, where one who is shot down wakes, {InFreeze} that went during the freeze (at most {FurthestInFreezeCm} cm off)");
 
     /// <summary>Why the run is red for it; none when all came back to where they were.</summary>
     /// <returns>The reasons.</returns>

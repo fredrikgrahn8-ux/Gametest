@@ -2,6 +2,7 @@ using Gametest.Logic;
 using Gametest.Logic.Ledger;
 using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
+using Gametest.Logic.Work;
 using Gametest.Rules.BotCheck;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Tests.Outposts;
@@ -15,7 +16,7 @@ public class BotBreaksTests
     private const int Bots = 20;
 
     private static readonly DateTimeOffset T0 = new(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
-    private static readonly State Out = new(-172_000, 40_000, 9_000);
+    private static readonly State Out = new(-172_000, 40_000, 18_000);
 
     [Fact]
     public void TheyBreakAfterTwentyToSixtySecondsAndAreAwayForTwoToFifty()
@@ -69,20 +70,32 @@ public class BotBreaksTests
         Assert.False(tally.IsToBreak(T0 + TimeSpan.FromHours(1)));
     }
 
-    // It lies there still when its window is back, or stands in the town: in neither does it walk before it is put there.
+    // It may be shot down while it is away, and lies there or stands in the town when its window is back: it does not walk, for
+    // nobody has chosen that place so that the way from it is free.
     [Fact]
-    public void OneThatLayDownSaysSo()
+    public void OneThatIsShotAtSaysSoAndStandsAfterwards()
     {
         var tally = new BotTally(1, WalkPattern.Town, T0);
         tally.Take(new Welcome(7, 100, Out with { HeadingCentiDegrees = -9_000 }, "abc"), T0);
-        tally.Take(new DistressNow((byte)DistressState.Down), T0 + TimeSpan.FromSeconds(9));
 
         var departure = tally.Break(T0 + BotBreaks.At(1));
 
-        Assert.True(departure.IsDown);
+        Assert.True(departure.IsShotAt);
         var next = new BotTally(1, WalkPattern.Town, T0, after: departure);
         next.Take(new Welcome(7, 900, Out, "abc"), T0);
         Assert.Equal(Out.XCm, next.Next(T0 + TimeSpan.FromSeconds(5))!.State.XCm);
+    }
+
+    // It has shot the other down and emptied what it left before its own line breaks, whatever its number.
+    [Fact]
+    public void OneThatShootsBreaksLast()
+    {
+        var tally = new BotTally(0, WalkPattern.Town, T0);
+        tally.Take(new Welcome(7, 100, Out with { HeadingCentiDegrees = 9_000 }, "abc"), T0);
+
+        Assert.False(tally.IsToBreak(T0 + BotBreaks.Latest - TimeSpan.FromMilliseconds(1)));
+        Assert.True(tally.IsToBreak(T0 + BotBreaks.Latest));
+        Assert.False(tally.Break(T0 + BotBreaks.Latest).IsShotAt);
     }
 
     [Fact]
@@ -111,10 +124,10 @@ public class BotBreaksTests
 
     private static BotRecord Broke(int player) => new(player, T0, T0 + TimeSpan.FromSeconds(30), 0) { Broke = true };
 
-    private static BotRecord Back(int player, int offCm, bool wasDown = false, int before = 0, double at = 30, int zCm = 40_000) =>
+    private static BotRecord Back(int player, int offCm, bool wasShotAt = false, int before = 0, double at = 30, int zCm = 40_000) =>
         new(player, T0 + TimeSpan.FromSeconds(50), T0 + TimeSpan.FromSeconds(90), 0)
         {
-            After = new BotDeparture(before == 0 ? player : before, Out, wasDown, T0 + TimeSpan.FromSeconds(at)),
+            After = new BotDeparture(before == 0 ? player : before, Out, wasShotAt, T0 + TimeSpan.FromSeconds(at)),
             CameTo = new State(Out.XCm + offCm, zCm, 0),
         };
 
@@ -128,7 +141,7 @@ public class BotBreaksTests
 
         Assert.Equal(new BotReturns(2, 2, 0, 2, 100, 0, 0, 0), returns);
         Assert.Empty(returns.Reasons());
-        Assert.Equal("bot check: broken lines: 2 of 2 came back, 2 to where they stood (at most 100 cm off), 0 in the town after a fall, 0 that went during the freeze (at most 0 cm off)", returns.Line());
+        Assert.Equal("bot check: broken lines: 2 of 2 came back, 2 to where they stood (at most 100 cm off), 0 in the town, where one who is shot down wakes, 0 that went during the freeze (at most 0 cm off)", returns.Line());
     }
 
     [Fact]
@@ -139,12 +152,12 @@ public class BotBreaksTests
         Assert.Equal(["1 came back as another player"], BotReturns.Of([Broke(1), Back(5, 0, before: 1)], null)!.Reasons());
     }
 
-    // One that lay down wakes in the town, whether its window is there or not; nobody else has any business there.
+    // One that is shot down wakes in the town, whether its window is there or not; nobody else has any business there.
     [Fact]
     public void OneThatFellMayComeInTheTown()
     {
         var (x, z) = DistressSignal.WakesAt(1);
-        Assert.Equal((1, 0), (BotReturns.Of([Broke(1), Back(1, x - Out.XCm, wasDown: true, zCm: z)], null)!.InTown, 0));
+        Assert.Equal((1, 0), (BotReturns.Of([Broke(1), Back(1, x - Out.XCm, wasShotAt: true, zCm: z)], null)!.InTown, 0));
         Assert.NotEmpty(BotReturns.Of([Broke(1), Back(1, x - Out.XCm, zCm: z)], null)!.Reasons());
     }
 
@@ -200,7 +213,9 @@ public class BotBreaksTests
         var preset = OutpostPresetTests.Load("bots-log-out");
 
         Assert.True(preset.LogOut && preset.Distress && preset.Outpost && preset.Silo && preset.ShowBorder);
-        Assert.Equal(falls.StartOre, preset.StartOre);
+
+        // There is ore in the silo for all of them, so that whoever falls has something to leave.
+        Assert.InRange(preset.StartOre * preset.Places.Count, preset.Places.Count, Silo.Ore);
         Assert.Equal(Bots + 1, preset.Places.Count);
         Assert.Equal(preset.Places.Count, preset.Places.Distinct().Count());
         Assert.Equal(falls.Partition.OwnerOf(-175_001, 0), preset.Partition.OwnerOf(-175_001, 0));
