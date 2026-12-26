@@ -91,7 +91,7 @@ public class FighterTests
     {
         var he = Him();
         he.ActsFrom = 200;
-        he.Aims = Fire;
+        he.TakeAim(Fire, 100, 106);
         he.Movement = Movement.Running;
         Assert.Equal(FightRefusal.None, he.MayPress(Pulse, 100, F));
     }
@@ -149,6 +149,28 @@ public class FighterTests
         Assert.True(he.Shows(100));
         he.Movement = Movement.Running;
         Assert.True(he.Shows(100));
+    }
+
+    // A body below nothing would be a mistake, but not one that lets him fight on.
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(0, true)]
+    [InlineData(-1, true)]
+    public void HeIsDownWithNoBodyLeft(int body, bool down)
+    {
+        var he = Him();
+        he.BodyTenths = body;
+        Assert.Equal(down, he.IsDown);
+    }
+
+    [Fact]
+    public void AnAimBeginsAndEndsWhole()
+    {
+        var he = Him();
+        he.TakeAim(Fire, 100, 106);
+        Assert.Equal((Fire, 100u, 106u), (he.Aims, he.AimsFrom, he.GoesAt));
+        he.EndAim();
+        Assert.Equal((null, 0u, 0u), (he.Aims, he.AimsFrom, he.GoesAt));
     }
 
     [Fact]
@@ -230,7 +252,7 @@ public class FighterTests
                 he.Heat = 6_000;
                 break;
             case FightRefusal.Aims:
-                he.Aims = Fire;
+                he.TakeAim(Fire, 100, 106);
                 break;
             case FightRefusal.Runs:
                 he.Movement = Movement.Running;

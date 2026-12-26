@@ -40,13 +40,13 @@ public sealed class Fighter
     public int? Marked { get; private set; }
 
     /// <summary>The heavy he takes aim for, or null.</summary>
-    public FightAbility? Aims { get; internal set; }
+    public FightAbility? Aims { get; private set; }
 
-    /// <summary>The turn in which he began to take aim.</summary>
-    public uint AimsFrom { get; internal set; }
+    /// <summary>The turn in which he began to take aim; 0 when he takes none.</summary>
+    public uint AimsFrom { get; private set; }
 
-    /// <summary>The turn in which his aim is done and the shot goes.</summary>
-    public uint GoesAt { get; internal set; }
+    /// <summary>The turn in which his aim is done and the shot goes; 0 when he takes none.</summary>
+    public uint GoesAt { get; private set; }
 
     /// <summary>The turn from which an action goes again.</summary>
     public uint ActsFrom { get; internal set; }
@@ -63,11 +63,14 @@ public sealed class Fighter
     /// <summary>How many events he has caused: the number of the last one.</summary>
     public uint Told { get; internal set; }
 
+    /// <summary>All that heats and cools him in the turn that runs, in hundredths of a point. It is added to his heat when the turn ends.</summary>
+    internal int HeatAdded { get; set; }
+
     /// <summary>How he moves this turn. The caller sets it before each turn.</summary>
     public Movement Movement { get; set; }
 
     /// <summary>Whether he is down: he has no body left.</summary>
-    public bool IsDown => BodyTenths == 0;
+    public bool IsDown => BodyTenths <= 0;
 
     /// <summary>The turn from which an ability is ready.</summary>
     /// <param name="ability">The ability.</param>
@@ -119,6 +122,15 @@ public sealed class Fighter
     /// <param name="ability">The ability.</param>
     /// <param name="turn">The turn.</param>
     internal void SetReady(FightAbility ability, uint turn) => _readyFrom[Known(ability)] = turn;
+
+    /// <summary>He begins to take aim.</summary>
+    /// <param name="heavy">What for.</param>
+    /// <param name="from">The turn he begins in.</param>
+    /// <param name="goesAt">The turn in which the shot goes.</param>
+    internal void TakeAim(FightAbility heavy, uint from, uint goesAt) => (Aims, AimsFrom, GoesAt) = (heavy, from, goesAt);
+
+    /// <summary>He takes aim no more, whether the shot went or not.</summary>
+    internal void EndAim() => (Aims, AimsFrom, GoesAt) = (null, 0, 0);
 
     private static int Known(FightAbility ability) => Enum.IsDefined(ability)
         ? (int)ability
