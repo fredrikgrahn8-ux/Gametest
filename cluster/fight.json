@@ -1,0 +1,28 @@
+{
+  "pauseSeconds": 1.2,
+  "betweenRepliesSeconds": 1.0,
+  "suitPoints": 300,
+  "bodyPoints": 60,
+  "heat": {
+    "coolsPerSecond": 4.5,
+    "costsFrom": 50,
+    "costsPercentAtFull": 50,
+    "overheatedFrom": 75,
+    "heavyHarmPercentWhenOverheated": 130
+  },
+  "lock": {
+    "growsPercentPerSecond": 75,
+    "growsPercentPerSecondOnOneStillAndSilent": 30,
+    "showsSecondsAfterAShot": 5.0,
+    "losesPercentPerPoint": 0.6
+  },
+  "stopped": {
+    "costsPercentOfHeat": 50,
+    "costsPercentOfRecovery": 50
+  },
+  "abilities": {
+    "controlledBurst": { "kind": "action", "harm": 24, "heat": 7, "recoverySeconds": 0 },
+    "coveringFire": { "kind": "heavy", "aimSeconds": 1.2, "harm": 80, "heat": 20, "recoverySeconds": 7 },
+    "coolingPulse": { "kind": "reply", "heat": -30, "recoverySeconds": 16, "goesWhenOverheated": true }
+  }
+}
