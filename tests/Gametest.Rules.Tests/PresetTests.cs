@@ -481,4 +481,19 @@ public class PresetTests
     [InlineData(""" "clock": { "fixed": true }, "weather": { "is": "rain", "until": "17:10", "then": "clear" } """)]
     public void AChangeOfWeatherIsWholeOrRefused(string rest) =>
         Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + "," + rest + "}"));
+
+    [Fact]
+    public void LogOutIsFalseWhenLeftOut() =>
+        Assert.False(Preset.Parse("{" + OnePlace + "}").LogOut);
+
+    [Fact]
+    public void LogOutIsRead() =>
+        Assert.True(Preset.Parse("{" + OnePlace + """, "logOut": true }""").LogOut);
+
+    [Theory]
+    [InlineData(""" "logOut": "yes" """)]
+    [InlineData(""" "logOut": 1 """)]
+    [InlineData(""" "logOut": null """)]
+    public void LogOutThatIsNotTrueOrFalseIsRefused(string rest) =>
+        Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + "," + rest + "}"));
 }
