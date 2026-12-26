@@ -11,6 +11,7 @@ internal static class FightTestFigures
         BetweenRepliesTurns = 8,
         SuitTenths = 2000,
         BodyTenths = 500,
+        HarmVariesPerMille = 0, // so every hit is what it is reckoned to be; the throw has tests of its own
         HeatCools = 30,
         HeatCostsFrom = 4000,
         HeatCostsPerMille = 400,

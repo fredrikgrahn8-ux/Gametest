@@ -2,7 +2,10 @@ using static Gametest.Logic.Fights.FightFigures;
 
 namespace Gametest.Logic.Fights;
 
-/// <summary>What a shot does, in tenths of a point. There is no chance in it: the same shot from the same place always does the same.</summary>
+/// <summary>
+/// What a shot does, in tenths of a point. Nothing is thrown here: the same numbers always give the same. The chance in a hit is
+/// <see cref="FightChance"/>, and the caller multiplies its throw into how much of the shot gets there.
+/// </summary>
 public static class FightHarm
 {
     /// <summary>What a shot takes from the one it hits: by the lock, the heat of the one who shoots, how much of it gets there, and for a heavy whether the one hit is overheated.</summary>
@@ -10,8 +13,9 @@ public static class FightHarm
     /// <param name="lockNow">The lock of the one who shoots, in hundredths of a percent, 0 to 10 000.</param>
     /// <param name="shooterHeat">The heat of the one who shoots, in hundredths of a point, 0 to 10 000.</param>
     /// <param name="targetHeat">The heat of the one hit, in hundredths of a point, 0 to 10 000.</param>
-    /// <param name="gets">How much of the shot gets there. Whatever else shall count is multiplied into it by the caller.</param>
+    /// <param name="gets">How much of the shot gets there. Whatever else shall count, the throw too, is multiplied into it by the caller: there is room for a few factors in thousandths, not for many.</param>
     /// <param name="figures">The figures of the fight.</param>
+    /// <exception cref="OverflowException">So many factors in <paramref name="gets"/> that the exact fraction no longer has room.</exception>
     public static int Of(FightAbilityFigures ability, int lockNow, int shooterHeat, int targetHeat, FightShare gets, FightFigures figures)
     {
         _ = Within(lockNow, 0, FightLock.Full, nameof(lockNow));

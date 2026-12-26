@@ -12,6 +12,7 @@ public class FightFileTests
           "betweenRepliesSeconds": 0.8,
           "suitPoints": 200,
           "bodyPoints": 50,
+          "harmVariesPercent": 20,
           "heat": {
             "coolsPerSecond": 3,
             "costsFrom": 40,
@@ -39,6 +40,7 @@ public class FightFileTests
 
     private const string Pause = "\"pauseSeconds\": 1.0,";
     private const string Body = "\"bodyPoints\": 50";
+    private const string Varies = "\"harmVariesPercent\": 20,";
     private const string Pulse = ",\n    \"coolingPulse\": { \"kind\": \"reply\", \"heat\": -20, \"recoverySeconds\": 9, \"goesWhenOverheated\": true }";
 
     [Fact]
@@ -49,6 +51,7 @@ public class FightFileTests
         Assert.Equal(8, figures.BetweenRepliesTurns);
         Assert.Equal(2000, figures.SuitTenths);
         Assert.Equal(500, figures.BodyTenths);
+        Assert.Equal(200, figures.HarmVariesPerMille);
         Assert.Equal(30, figures.HeatCools);
         Assert.Equal(4000, figures.HeatCostsFrom);
         Assert.Equal(400, figures.HeatCostsPerMille);
@@ -75,6 +78,9 @@ public class FightFileTests
     [InlineData(Body, "\"bodyPoints\": 1e12", "bodyPoints")]
     [InlineData(Body, "\"bodyPoints\": -1e12", "bodyPoints")]
     [InlineData(Body, "\"bodyPoints\": 5e28", "bodyPoints")] // a decimal still, and ten times it is none
+    [InlineData(Varies, "", "harmVariesPercent")]
+    [InlineData(Varies, "\"harmVarysPercent\": 20,", "harmVarysPercent")]
+    [InlineData(Varies, "\"harmVariesPercent\": 101,", "HarmVariesPerMille", "1010")]
     [InlineData("\"heavy\"", "\"heavi\"", "coveringFire", "heavi")]
     [InlineData(Pulse, "", "coolingPulse")]
     [InlineData(Pulse, Pulse + ", \"coolingPuls\": { \"kind\": \"reply\", \"heat\": 0, \"recoverySeconds\": 1 }", "coolingPuls'")]

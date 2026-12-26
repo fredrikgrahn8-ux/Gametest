@@ -42,6 +42,7 @@ public static class FightFile
         BetweenRepliesTurns = Turns(said.BetweenRepliesSeconds, "betweenRepliesSeconds"),
         SuitTenths = Tenths(said.SuitPoints, "suitPoints"),
         BodyTenths = Tenths(said.BodyPoints, "bodyPoints"),
+        HarmVariesPerMille = Thousandths(said.HarmVariesPercent, "harmVariesPercent"),
         HeatCools = HundredthsATurn(said.Heat.CoolsPerSecond, "heat.coolsPerSecond"),
         HeatCostsFrom = Hundredths(said.Heat.CostsFrom, "heat.costsFrom"),
         HeatCostsPerMille = Thousandths(said.Heat.CostsPercentAtFull, "heat.costsPercentAtFull"),
@@ -115,7 +116,8 @@ public static class FightFile
 
     // The form of the file. What has a value of its own here may be left out in it, and nothing else.
     private sealed record Said(
-        decimal PauseSeconds, decimal BetweenRepliesSeconds, decimal SuitPoints, decimal BodyPoints, SaidHeat Heat, SaidLock Lock, SaidStopped Stopped, SaidAbilities Abilities);
+        decimal PauseSeconds, decimal BetweenRepliesSeconds, decimal SuitPoints, decimal BodyPoints, decimal HarmVariesPercent,
+        SaidHeat Heat, SaidLock Lock, SaidStopped Stopped, SaidAbilities Abilities);
 
     private sealed record SaidHeat(decimal CoolsPerSecond, decimal CostsFrom, decimal CostsPercentAtFull, decimal OverheatedFrom, decimal HeavyHarmPercentWhenOverheated);
 

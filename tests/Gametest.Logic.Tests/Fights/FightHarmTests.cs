@@ -26,6 +26,18 @@ public class FightHarmTests
         Assert.Equal(210, FightHarm.Of(Burst, 10_000, 0, 6_000, FightShare.Whole, F));
     }
 
+    // The lock, the heat of the one who shoots, the heat of the one hit and what gets there.
+    [Fact]
+    public void AllFourCountAtOnce() => Assert.Equal(540, FightHarm.Of(Fire, 9_000, 7_000, 6_000, FightShare.Whole.Times(600), F));
+
+    // Rounded once: were the harm rounded before the throw, they would be 123 and 73.
+    [Fact]
+    public void AThrowIsOneMoreFactor()
+    {
+        Assert.Equal(122, FightHarm.Of(Burst, 9_000, 7_000, 0, FightShare.Whole.Times(1350).Times(600), F));   // 122.472
+        Assert.Equal(74, FightHarm.Of(Burst, 9_000, 0, 0, FightShare.Whole.Times(650).Times(600), F));         // 73.71
+    }
+
     [Fact]
     public void AShotThatGetsNowhereDoesNothing()
     {

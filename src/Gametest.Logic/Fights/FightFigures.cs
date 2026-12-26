@@ -31,6 +31,9 @@ public sealed record FightFigures
     /// <summary>What a whole body takes, in tenths of a point, 1 to 100 000.</summary>
     public required int BodyTenths { get; init => field = Within(value, 1, MostTenths); }
 
+    /// <summary>How much more or less a hit may do by chance, in thousandths of an ordinary one, 0 to 1000.</summary>
+    public required int HarmVariesPerMille { get; init => field = Within(value, 0, 1000); }
+
     /// <summary>How much a suit cools in a turn, in hundredths of a point, 0 to 10 000.</summary>
     public required int HeatCools { get; init => field = Within(value, 0, FullHundredths); }
 

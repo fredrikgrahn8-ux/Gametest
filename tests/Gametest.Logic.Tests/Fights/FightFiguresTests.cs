@@ -12,6 +12,7 @@ public class FightFiguresTests
     [InlineData(nameof(FightFigures.BetweenRepliesTurns), 1, 36_000)]
     [InlineData(nameof(FightFigures.SuitTenths), 0, 100_000)]
     [InlineData(nameof(FightFigures.BodyTenths), 1, 100_000)]
+    [InlineData(nameof(FightFigures.HarmVariesPerMille), 0, 1000)]
     [InlineData(nameof(FightFigures.HeatCools), 0, 10_000)]
     [InlineData(nameof(FightFigures.HeatCostsFrom), 0, 9_999)]
     [InlineData(nameof(FightFigures.HeatCostsPerMille), 0, 1000)]
@@ -122,6 +123,7 @@ public class FightFiguresTests
         nameof(FightFigures.BetweenRepliesTurns) => Ours with { BetweenRepliesTurns = value },
         nameof(FightFigures.SuitTenths) => Ours with { SuitTenths = value },
         nameof(FightFigures.BodyTenths) => Ours with { BodyTenths = value },
+        nameof(FightFigures.HarmVariesPerMille) => Ours with { HarmVariesPerMille = value },
         nameof(FightFigures.HeatCools) => Ours with { HeatCools = value },
         nameof(FightFigures.HeatCostsFrom) => Ours with { HeatCostsFrom = value },
         nameof(FightFigures.HeatCostsPerMille) => Ours with { HeatCostsPerMille = value },
