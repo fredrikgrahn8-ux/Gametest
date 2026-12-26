@@ -461,27 +461,26 @@ public class CellSiloRestTests
     // The silo's place went to another server with the fetch on its way, and may come back: the late answer takes nothing from
     // a silo that is not the one it was fetched from, and never more than there was.
     [Theory]
-    [InlineData(0)]
-    [InlineData(25)]
-    public void AnAnswerAfterTheSiloWentToAnotherServerTakesNothingFromANewOne(int comesBackWith)
+    [InlineData(true, 0)]
+    [InlineData(false, 0)]
+    [InlineData(false, 25)]
+    public void AnAnswerAfterTheSiloWentToAnotherServerTakesNothingFromANewOne(bool comesWhileItIsAway, int comesBackWith)
     {
         var world = Opened();
         world.Join(1, At);
         var cell = world.Cell(1);
         var saved = cell.SiloSave()!;
-        BookRequest Asked(uint turn) => cell.TryFetchOre(1, OutpostWorld.By(2), turn).Booking!;
-        var booking = Asked(world.Turn);
+        var booking = cell.TryFetchOre(1, OutpostWorld.By(2), world.Turn).Booking!;
         cell.ForgetSilo();
-        if (comesBackWith == 0)
+        if (comesWhileItIsAway)
         {
             Assert.True(cell.SettleFetch(booking.Key, BookOutcome.Booked, world.Turn));
             Assert.Equal((Silo.Ore, false, 500), (cell.SiloOre, cell.SiloWorthSaving, cell.OreOf(1)));
         }
 
         Assert.Equal(SiloTake.Taken, cell.TryTakeSiloSave(saved with { Ore = comesBackWith }));
-        Assert.Equal(comesBackWith > 0, cell.SettleFetch(booking.Key, BookOutcome.Booked, world.Turn));
-        Assert.Equal(0, cell.SiloOre);
-        Assert.Equal(500, cell.OreOf(1));
+        Assert.Equal(!comesWhileItIsAway, cell.SettleFetch(booking.Key, BookOutcome.Booked, world.Turn));
+        Assert.Equal((0, 500), (cell.SiloOre, cell.OreOf(1)));
     }
 
     [Fact]
