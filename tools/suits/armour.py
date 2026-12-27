@@ -8,7 +8,7 @@ person's left on the trunk and the head, and to the outside on a leg; on an arm 
 import suit_coat
 import suit_hunter
 from suit_hunter import *  # noqa: F401,F403
-from suit_coat import FRONT, STUFF
+from suit_coat import FRONT, SLIT, STUFF
 from plates import *  # noqa: F401,F403
 from heads import Heads
 from armour_paint import Painted
@@ -841,7 +841,10 @@ class Suit(Heads, Painted, suit_hunter.Suit):
             for x in range(3):
                 p[:, i, x] = np.interp(z[:, i], down, h["p"].reshape(nv, nu, 3)[:, k[i], x])
         self.skirt_at = lambda angle, d: h["p"].reshape(nv, nu, 3)[int(round(d * (nv - 1))), int(round((angle - a[0]) / (a[-1] - a[0]) * (nu - 1)))]
+        # It is slit behind where the skirt is: a sheet that went on over the slit would sew its halves together.
         f = grid(len(k), len(j), False)
+        mid = np.tile(a[k], len(j))[f].mean(1) - np.pi / 2
+        f = f[(np.abs(mid) > (a[1] - a[0]) * 0.6) | (z.reshape(-1)[f].mean(1) < SLIT)]
         q = Piece(TAIL, "Cloak", STUFF["wax"], p.reshape(-1, 3), f, h["w"].reshape(nv, nu, -1)[np.ix_(j, k)].reshape(-1, h["w"].shape[1]), high=(p.reshape(-1, 3), f), count=self.spec["triangles"]["tail"], two_sided=True)
         q.carry = dict(angle=np.tile(a[k], len(j)), down=z.reshape(-1))
         q.flap = ease(q.carry["down"], 0.1, 1.0)

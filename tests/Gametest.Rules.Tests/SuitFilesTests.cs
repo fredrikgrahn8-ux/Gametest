@@ -132,16 +132,22 @@ public class SuitFilesTests
     }
 
     [Theory]
-    [InlineData("woman", "ChestPlate")]
-    [InlineData("woman", "ChestPlate1")]
-    [InlineData("woman", "ChestPlate2")]
-    [InlineData("man", "ChestPlate")]
-    [InlineData("man", "ChestPlate1")]
-    [InlineData("man", "ChestPlate2")]
-    public void TheHuntersCoatIsNotSewnTogetherOverItsSlit(string who, string part)
+    [InlineData("woman", "hunter", "ChestPlate")]
+    [InlineData("woman", "hunter", "ChestPlate1")]
+    [InlineData("woman", "hunter", "ChestPlate2")]
+    [InlineData("man", "hunter", "ChestPlate")]
+    [InlineData("man", "hunter", "ChestPlate1")]
+    [InlineData("man", "hunter", "ChestPlate2")]
+    [InlineData("woman", "light", "Cloak")]
+    [InlineData("woman", "light", "Cloak1")]
+    [InlineData("woman", "light", "Cloak2")]
+    [InlineData("man", "light", "Cloak")]
+    [InlineData("man", "light", "Cloak1")]
+    [InlineData("man", "light", "Cloak2")]
+    public void WhatIsSlitBehindIsNotSewnTogetherOverItsSlit(string who, string suit, string part)
     {
         // The slit is between the strips 3 and 4: what hangs on the lower halves of both would hold it shut.
-        var path = $"client/suits/{who}_hunter.glb";
+        var path = $"client/suits/{who}_{suit}.glb";
         var bones = Bones(path).ToArray();
         var (joints, holds) = (Numbers(path, part, "JOINTS_0", (b, i) => (int)b[i]), Numbers(path, part, "WEIGHTS_0", (b, i) => BitConverter.ToSingle(b, i * 4)));
 
