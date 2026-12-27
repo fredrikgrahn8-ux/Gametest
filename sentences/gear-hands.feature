@@ -3,7 +3,7 @@ Feature: The breaching tool, the test suit and the hands
   Scenario: The two boxes are labelled
     Given the preset gear-valley
     When I look at the boxes
-    Then their labels read "breaching tool, 2.5 kg" and "test suit, 8.3 kg"
+    Then their labels read "breaching tool, 5.0 kg" and "test suit, 8.3 kg"
 
   Scenario: A tool picked up lies in the backpack
     Given the preset gear-valley
@@ -28,7 +28,7 @@ Feature: The breaching tool, the test suit and the hands
   Scenario: Two things weigh together
     Given the breaching tool in the backpack
     When I pick up the test suit
-    Then the backpack line says "backpack 10.8 of 30 kg, 57 of 65 l"
+    Then the backpack line says "backpack 13.3 of 30 kg, 2 of 16 slots"
 
   Scenario: What I wear is not in the backpack
     Given both in the backpack
