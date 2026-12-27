@@ -26,6 +26,9 @@ public static partial class GuiWords
     /// <summary>The silo's job is done.</summary>
     public const string SiloOpen = "The silo is open";
 
+    /// <summary>What to do for more of what is left in it.</summary>
+    public const string PutDownFirstWhy = "Put something down first: [G].";
+
     /// <summary>The step starts from its beginning, since someone else has work in it.</summary>
     public const string StartsOver = "starts over";
 
@@ -63,8 +66,8 @@ public static partial class GuiWords
     /// <summary>The bag's name.</summary>
     public const string Bag = "Backpack";
 
-    /// <summary>What to pack.</summary>
-    public const string BagWhy = "Mouse wheel: choose. You can only use what you carry.";
+    /// <summary>How one chooses and puts in order there, and what it is to pack.</summary>
+    public const string BagWhy = "Mouse: point, or drag to move. You can only use what you carry.";
 
     /// <summary>What E does with a thing that goes in no place.</summary>
     public const string PutDown = "put down";
@@ -86,7 +89,7 @@ public static partial class GuiWords
     private const int CentimetresPerMetre = 100;
     private const int GramsPerKilogram = 1000;
     private const int GramsPerTenthKilogram = 100;
-    private const int MillilitresPerLitre = 1000;
+    private const int TenthsPerKilogram = 10;
 
     /// <summary>
     /// The abilities of a tool in hand that do something today, always ready. The rules name a second for each tool that has
@@ -176,6 +179,19 @@ public static partial class GuiWords
 
     /// <summary>"900 ore inside".</summary>
     public static string OreInside(int ore) => Text($"{ore} ore inside");
+
+    /// <summary>"Take 25 ore".</summary>
+    public static string TakeOre(int ore) => Text($"Take {ore} ore");
+
+    /// <summary>Why no more ore goes into the backpack, or null when some does.</summary>
+    public static string? NoMoreOre(BackpackFit why) => TooMuchOre(why) is { } no ? no + " for more" : null;
+
+    private static string? TooMuchOre(BackpackFit why) => why switch
+    {
+        BackpackFit.TooHeavy => "too heavy",
+        BackpackFit.NoSlot => "no slot",
+        _ => null,
+    };
 
     /// <summary>"no cutting torch".</summary>
     public static string No(ThingKind tool) => "no " + CrateLook.Name(tool);
@@ -284,21 +300,25 @@ public static partial class GuiWords
     /// <summary>"The cassette does not fit".</summary>
     public static string DoesNotFit(ThingKind kind) => $"The {CrateLook.Name(kind)} does not fit";
 
-    /// <summary>What to do about it.</summary>
-    /// <param name="bagIsEmpty">Whether nothing lies in the bag, so that nothing can be put down.</param>
-    public static string DoesNotFitWhy(bool bagIsEmpty) => bagIsEmpty
-        ? "It is more than your backpack can hold."
-        : "It needs more room in your backpack. Put something down first.";
+    /// <summary>Why it does not fit, and what to do about it where something can be done.</summary>
+    /// <param name="inBag">The things in the bag, which can be put down.</param>
+    /// <param name="thing">The thing that does not fit.</param>
+    /// <param name="ore">The ore in the bag, which cannot.</param>
+    public static string DoesNotFitWhy(IReadOnlyList<Packed> inBag, Packed thing, int ore = 0) =>
+        Backpack.Fits([], thing) != BackpackFit.Fits ? "It is more than your backpack can hold."
+        : Join(
+            Backpack.Fits(inBag, thing, ore) == BackpackFit.TooHeavy ? "It is too heavy with what you carry." : "It needs more room in your backpack.",
+            inBag.Count > 0 ? "Put something down first." : string.Empty);
 
-    /// <summary>"0.9 kg too heavy" or "19 l too big", rounded up, by the rule's own order; null when it fits.</summary>
-    public static string? TooMuch(IReadOnlyList<CrateMeasures> inBag, CrateMeasures thing, int ore = 0)
+    /// <summary>"too heavy, 0.9 kg over", rounded up, or "no room, one slot short", by the rule's own order; null when it fits.</summary>
+    public static string? TooMuch(IReadOnlyList<Packed> inBag, Packed thing, int ore = 0)
     {
-        var tenths = Up(Backpack.WeightG(inBag) + Gametest.Logic.Outposts.Ore.WeightG(ore) + thing.WeightG - Backpack.MaxWeightG, GramsPerTenthKilogram);
-        var litres = Up(inBag.Sum(c => c.VolumeMl) + Gametest.Logic.Outposts.Ore.VolumeMl(ore) + thing.VolumeMl - Backpack.MaxVolumeMl, MillilitresPerLitre);
+        var tenths = Up(Backpack.WeightG(inBag, ore) + thing.WeightG - Backpack.MaxWeightG, GramsPerTenthKilogram);
+        var slots = Backpack.SlotsUsed([.. inBag, thing], ore) - Backpack.Slots;
         return Backpack.Fits(inBag, thing, ore) switch
         {
-            BackpackFit.TooHeavy => Text($"{tenths * GramsPerTenthKilogram / GramsPerKilogram}.{tenths % 10} kg too heavy"),
-            BackpackFit.TooBig => Text($"{litres} l too big"),
+            BackpackFit.TooHeavy => Text($"too heavy, {tenths * GramsPerTenthKilogram / GramsPerKilogram}.{tenths % 10} kg over"),
+            BackpackFit.NoSlot => slots == 1 ? "no room, one slot short" : Text($"no room, {slots} slots short"),
             _ => null,
         };
     }
@@ -387,8 +407,8 @@ public static partial class GuiWords
     /// <summary>What the resting dots are, and what Alt does. It ends with the key, which is the one beside the dots.</summary>
     public const string DotsWhy = "The dots are what you can do: hold [Alt]";
 
-    /// <summary>The weight and volume in the bag, as the game's own line has it: "5.8 of 30 kg, 53 of 65 l", or "empty".</summary>
-    public static string Load(IReadOnlyList<CrateMeasures> inBag, int ore = 0)
+    /// <summary>The weight and the slots taken in the bag, as the game's own line has it: "5.8 of 30 kg, 1 of 16 slots", or "empty".</summary>
+    public static string Load(IReadOnlyList<CrateRecipe> inBag, int ore = 0)
     {
         var line = BackpackText.Line(inBag, ore);
         return line.Length == 0 ? "empty" : line["backpack ".Length..];
@@ -397,11 +417,39 @@ public static partial class GuiWords
     /// <summary>A thing's name with a capital: "Cutting torch".</summary>
     public static string Thing(ThingKind kind) => Capital(CrateLook.Name(kind));
 
-    /// <summary>"7.25 of 10 kWh", from the game's own line, or null for a thing that holds no charge.</summary>
-    public static string? Charge(Carried thing)
+    /// <summary>What lies in a slot of the bag: "Cutting torch" or "Ore".</summary>
+    public static string InSlot(BagSlotHere slot)
     {
-        var line = BackpackText.Charges([thing.Recipe], [thing.ChargeWh]);
-        return line.Length == 0 ? null : line[$"cells: {CrateLook.Name(CellThings.KindOf(thing.Recipe))} ".Length..];
+        ArgumentNullException.ThrowIfNull(slot);
+        return slot.Recipe is null ? "Ore" : Thing(CellThings.KindOf(slot.Recipe));
+    }
+
+    /// <summary>How many lie there: "5", or the ore, "50"; null for one thing.</summary>
+    public static string? HowMany(BagSlotHere slot)
+    {
+        ArgumentNullException.ThrowIfNull(slot);
+        return slot.Recipe is null || slot.Count > 1 ? Text($"{slot.Count}") : null;
+    }
+
+    /// <summary>"without this 24.0 kg": what the bag weighs then, rounded as its heading is.</summary>
+    /// <param name="grams">The grams.</param>
+    public static string WithoutThis(long grams) => "without this " + Rounded(grams);
+
+    /// <summary>"after the swap 23.0 kg": the same when what is in the hand comes into the bag in its place.</summary>
+    /// <param name="grams">The grams.</param>
+    public static string AfterTheSwap(long grams) => "after the swap " + Rounded(grams);
+
+    private static string Rounded(long grams)
+    {
+        var tenths = (grams + (GramsPerTenthKilogram / 2)) / GramsPerTenthKilogram;
+        return Text($"{tenths / TenthsPerKilogram}.{tenths % TenthsPerKilogram} kg");
+    }
+
+    /// <summary>"7.25 of 10 kWh", from the game's own line, or null for a thing that holds no charge.</summary>
+    public static string? Charge(CrateRecipe recipe, int chargeWh)
+    {
+        var line = BackpackText.Charges([recipe], [chargeWh]);
+        return line.Length == 0 ? null : line[$"cells: {CrateLook.Name(CellThings.KindOf(recipe))} ".Length..];
     }
 
     // What the wheel does, from where it stands.
@@ -430,7 +478,7 @@ public static partial class GuiWords
         Perceiving.NearCm,
         Outbox.RangeCm) / CentimetresPerMetre;
 
-    private static int Up(int amount, int unit) => (amount + unit - 1) / unit;
+    private static long Up(long amount, int unit) => (amount + unit - 1) / unit;
 
     private static string Capital(string text) => char.ToUpperInvariant(text[0]) + text[1..];
 

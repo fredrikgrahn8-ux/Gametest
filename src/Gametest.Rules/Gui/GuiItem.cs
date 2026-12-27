@@ -21,7 +21,7 @@ public enum GuiKind
     /// <summary>The resting row of abilities: a mark, not counted among the things.</summary>
     Dots,
 
-    /// <summary>The open bag: its heading, then one item for each thing in it.</summary>
+    /// <summary>The open bag: its heading, an item for each filled slot, and last the chosen one's own line; or the locker's or the bank's rows.</summary>
     Bag,
 
     /// <summary>What the game says about the player for a moment: hit, refused, taken, or that it waits.</summary>
@@ -67,6 +67,9 @@ public enum GuiDo
     /// <summary>Takes what fits out of a backpack that somebody left.</summary>
     Empty,
 
+    /// <summary>Takes what fits of the ore that the lift left in the open silo.</summary>
+    FetchOre,
+
     /// <summary>Calls for help, once it has been held (<see cref="DistressFacts.Key"/> counts it).</summary>
     Call,
 
@@ -110,7 +113,8 @@ public enum GuiPlace
 /// <param name="Facts">Short facts in the order they are read. For <see cref="GuiKind.Dots"/> the keys of the filled places.</param>
 /// <param name="Why">The words for one who is new, or null. A key in them stands in brackets: "Press [E]."</param>
 /// <param name="Progress">
-/// The line, 0 to 1, or null for none: how far the work has come, the time that is left of a countdown, or the lock.
+/// The line, 0 to 1, or null for none: how far the work has come, the time that is left of a countdown, the lock, or what the
+/// open bag weighs of the most that it holds.
 /// </param>
 public sealed record GuiItem(
     GuiKind Kind, GuiPlace Place, string Key, string Title, IReadOnlyList<string> Facts, string? Why, float? Progress)
@@ -170,6 +174,18 @@ public sealed record GuiItem(
 
     /// <summary>Whether the player's own figure lies on the ground under it: it stands higher then, and not over the body.</summary>
     public bool OverOneWhoLies { get; init; }
+
+    /// <summary>The square of the open bag that it stands in, counted from 0; null for what stands in none.</summary>
+    public int? Slot { get; init; }
+
+    /// <summary>Whether it is the square whose thing is chosen; the line of its own that says more stands in no square.</summary>
+    public bool Chosen { get; init; }
+
+    /// <summary>
+    /// Where the line would go to, 0 to 1, without what is chosen in the open bag, or once that has changed places with what is
+    /// in the hand; it can be farther on than <see cref="Progress"/> then. Null for nothing to say of it.
+    /// </summary>
+    public float? Rest { get; init; }
 
     /// <summary>Whether it is an ability that can be used at once.</summary>
     public bool Ready { get; init; }

@@ -69,11 +69,13 @@ public static partial class GuiMatch
     // What is the player's own wherever they are.
     private static GuiState Own(ClientSees sees)
     {
-        var chosen = ChosenIn(sees)?.Id;
+        var slots = SlotsOf(sees);
         return new GuiState
         {
             InHandChanged = sees.NowMs - sees.InHandChangedAtMs < ChangedForMs,
-            Carried = [.. sees.Carried.Select(c => new Carried(c.Recipe, c.Place, c.ChargeWh, sees.BagOpen && c.Id == chosen))],
+            Carried = [.. sees.Carried.Select(c => new Carried(c.Recipe, c.Place, c.ChargeWh))],
+            Slots = BagSlotHere.Of(slots, [.. InBag(sees)]),
+            ChosenSlot = sees.BagOpen && slots.Count > 0 ? Choose(sees, null) : null,
             Coming = ComingOf(sees),
             BagOpen = sees.BagOpen || TownOf(sees) is { Open: true },
             Ore = sees.Ore,
@@ -134,23 +136,43 @@ public static partial class GuiMatch
         return (tool, other.Hands) is (ThingKind.Tool, HandsHold.Tool) or (ThingKind.Torch, HandsHold.Torch) ? null : tool;
     }
 
-    /// <summary>The thing chosen in the bag: the one asked for, or the first when that one is not there.</summary>
+    /// <summary>
+    /// The thing chosen in the bag, which E moves: the first of the chosen slot, or of the first that is filled when nothing lies
+    /// in that one. Null for an empty bag, and where the slot has ore.
+    /// </summary>
     /// <param name="sees">What the client knows.</param>
     public static ThingCarried? ChosenIn(ClientSees sees)
     {
         ArgumentNullException.ThrowIfNull(sees);
-        return InBag(sees).FirstOrDefault(c => c.Id == sees.ChosenId) ?? InBag(sees).FirstOrDefault();
+        return SlotsOf(sees).FirstOrDefault(s => s.Index == Choose(sees, null)) is { Ids: [var first, ..] } ? InBag(sees).First(c => c.Id == first) : null;
     }
 
-    /// <summary>The thing before or after the chosen one, which the wheel goes to; the ends stay where they are.</summary>
+    /// <summary>
+    /// The slot that is chosen when the pointer is somewhere: the one under it when something lies there, else the choice stays.
+    /// A choice whose slot has been emptied goes to the first that is filled; to be kept there it is asked for again, else what
+    /// comes to lie in the old one takes it back.
+    /// </summary>
+    /// <param name="sees">What the client knows.</param>
+    /// <param name="at">The slot under the pointer, or null for none.</param>
+    /// <returns>The slot; for an empty bag the one before.</returns>
+    public static int Choose(ClientSees sees, int? at)
+    {
+        ArgumentNullException.ThrowIfNull(sees);
+        var filled = SlotsOf(sees).Select(s => s.Index).ToList();
+        return at is { } pointed && filled.Contains(pointed) ? pointed
+            : filled.Count == 0 || filled.Contains(sees.ChosenSlot) ? sees.ChosenSlot
+            : filled[0];
+    }
+
+    /// <summary>The filled slot before or after the chosen one, which the wheel goes to; the ends stay where they are.</summary>
     /// <param name="sees">What the client knows.</param>
     /// <param name="up">Whether the wheel was rolled up.</param>
-    /// <returns>Its id, 0 for an empty bag.</returns>
+    /// <returns>The slot; for an empty bag the one before.</returns>
     public static int ChooseNext(ClientSees sees, bool up)
     {
         ArgumentNullException.ThrowIfNull(sees);
-        var ids = InBag(sees).Select(c => c.Id).ToList();
-        return ids.Count == 0 ? 0 : ids[Math.Clamp(ids.IndexOf(ChosenIn(sees)!.Id) + (up ? -1 : 1), 0, ids.Count - 1)];
+        var filled = SlotsOf(sees).Select(s => s.Index).ToList();
+        return filled.Count == 0 ? sees.ChosenSlot : filled[Math.Clamp(filled.IndexOf(Choose(sees, null)) + (up ? -1 : 1), 0, filled.Count - 1)];
     }
 
     /// <summary>The tool of a kind in the bag, or null.</summary>
@@ -373,6 +395,8 @@ public static partial class GuiMatch
             : cells.Count == 0 ? new(LampIs.NoCell)
             : new(cells.Any(c => c.ChargeWh >= 1) ? LampIs.Lighting : LampIs.Empty);
     }
+
+    private static IReadOnlyList<BagSlot> SlotsOf(ClientSees sees) => sees.Slots.Count > 0 ? sees.Slots : new BagSlots().Look([.. InBag(sees)], sees.Ore);
 
     private static IEnumerable<ThingCarried> InBag(ClientSees sees) => sees.Carried.Where(c => c.Place == GearPlace.None);
 

@@ -219,10 +219,12 @@ public static partial class GuiNow
         }
 
         var item = draft.Item with { Learns = Numbers().Replace(why, "#") };
-        return more || IsNew(item.Learns, learned)
-            ? (draft.Whole ?? item) with { Learns = item.Learns }
+        return more ? WithAltFact((draft.Whole ?? item) with { Learns = item.Learns }, draft.AltFact)
+            : IsNew(item.Learns, learned) ? (draft.Whole ?? item) with { Learns = item.Learns }
             : item with { Why = null, HasMore = true };
     }
+
+    private static GuiItem WithAltFact(GuiItem item, string? fact) => fact is null ? item : item with { Facts = [.. item.Facts, fact] };
 
     // The words at the dots are said twice at most: they stand long, and with nothing to do about it at once.
     private static bool IsNew(string kind, Learned learned) => learned.Times(kind) < (kind == GuiWords.DotsWhy ? DotsTimes : Learned.FirstTimes);
@@ -230,9 +232,10 @@ public static partial class GuiNow
     // What can be done comes before what cannot, and work under way before all but a swap, which makes it wait.
     private static Draft? OfCard(GuiState state)
     {
-        var inBag = Loose(state);
+        Packed[] inBag = [.. Loose(state).Select(Packed.Of)];
         var workFirst = IsUnderWay(state.Silo) && !IsTheToolItLacks(state);
-        var tooMuch = state.Thing is null ? null : GuiWords.TooMuch(inBag, CrateMeasures.Of(state.Thing), state.Ore);
+        var rest = RestThatFits(state);
+        var tooMuch = state.Thing is null ? null : GuiWords.TooMuch(inBag, Packed.Of(state.Thing), state.Ore);
         return state switch
         {
             // A server that is silent hears no call.
@@ -241,12 +244,18 @@ public static partial class GuiNow
             // The place in reach has the key before all else, as it always had.
             { Town: { } town } when OfTown(state, town) is { } card => card,
             { Coming: { Swaps: true } swap } => OfMove(swap),
-            // Not told apart from a press of one's own: a hold that the server carries on from the lift into the repair. No world has both an outpost and a lock that breaks today.
+
+            // Not told apart from a press of one's own: a hold that the server carries on from the lift into the repair. It ends at
+            // what there is room for of the ore that is left. No world has both an outpost and a lock that breaks today.
+            { Silo: { Working: true, ByItself: false } silo, E: not EHeld.No } when rest > 0 => OfRest(silo, rest),
             { Silo: { Working: true } silo } => OfSilo(state, silo),
             { Coming: { } move } => OfMove(move),
 
             // The tools that the work wants may lie in it.
             { Backpack: { Fits: true } lies } => OfBackpack(lies),
+
+            // Before the thing that was put down to make room for it.
+            { Silo: { } silo } when rest > 0 => OfRest(silo, rest),
             { Comrade: { } wants, Silo: { Finished: false } silo } when IsComrades(silo) => OfGiving(wants),
             { Silo: { } silo } when workFirst => OfSilo(state, silo),
             { Thing: { } thing } when tooMuch is null => OfThing(thing),
@@ -254,8 +263,8 @@ public static partial class GuiNow
             { Silo: { Finished: false } silo } => OfSilo(state, silo),
             { Backpack: { } lies } => OfBackpack(lies),
             { Comrade: { } comrade } => OfGiving(comrade),
-            { Silo: { } silo } => OfSiloDone(silo),
-            { Thing: { } thing } => Card(string.Empty, GuiWords.DoesNotFit(CellThings.KindOf(thing)), [tooMuch!], GuiWords.DoesNotFitWhy(inBag.Length == 0)),
+            { Silo: { } silo } => OfSiloDone(state, silo),
+            { Thing: { } thing } => Card(string.Empty, GuiWords.DoesNotFit(CellThings.KindOf(thing)), [tooMuch!], GuiWords.DoesNotFitWhy(inBag, Packed.Of(thing), state.Ore)),
             _ => OfEvening(state),
         };
     }
@@ -335,31 +344,76 @@ public static partial class GuiNow
         HasMore = true,
     };
 
-    // A countdown names B and never E while the bag is open, so the chosen thing has it.
+    // The heading, whose line is what the bag weighs and how far it would sink without what is chosen; what lies in each slot; and
+    // last the chosen one's own line. A countdown names B and never E while the bag is open, so the chosen thing has it.
     private static IEnumerable<Draft> OfBag(GuiState state)
     {
-        yield return new(new(GuiKind.Bag, GuiPlace.Bag, "B", GuiWords.Bag, [GuiWords.Load(Loose(state), state.Ore)], GuiWords.BagWhy, null));
-        var moving = state.Coming is { To: not GearPlace.None } coming ? coming : null;
-        foreach (var thing in state.Carried.Where(c => c.Place == GearPlace.None))
+        var slots = SlotsOf(state);
+        var weighs = Backpack.WeightG([.. Loose(state).Select(Packed.Of)], state.Ore);
+        var chosen = slots.FirstOrDefault(s => s.Index == state.ChosenSlot);
+        var comesIn = chosen is null ? null : ComesInFor(state, slots, chosen);
+        var then = chosen?.Recipe is { } recipe ? weighs - Packed.Of(recipe).WeightG + (comesIn is null ? 0 : Packed.Of(comesIn).WeightG) : (long?)null;
+        yield return new(new(GuiKind.Bag, GuiPlace.Bag, "B", GuiWords.Bag, [GuiWords.Load(Loose(state), state.Ore)], GuiWords.BagWhy, slots.Count > 0 ? OfAll(weighs) : null)
         {
-            var kind = CellThings.KindOf(thing.Recipe);
-            var (key, fact, does) = (string.Empty, (string?)null, GuiDo.None);
-            if (moving?.Tool == kind)
-            {
-                (fact, moving) = (GuiWords.DoneIn(moving.SecondsLeft), null);
-            }
-            else if (thing.Chosen)
-            {
-                (key, fact, does) = OfChosen(state, kind);
-            }
-
-            yield return new(new(GuiKind.Bag, GuiPlace.Bag, key, GuiWords.Thing(kind), Said(GuiWords.Charge(thing), fact), null, null) { Does = does });
+            Rest = then is { } left ? OfAll(left) : null,
+        });
+        foreach (var slot in slots)
+        {
+            yield return new(new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.InSlot(slot), Said(GuiWords.HowMany(slot)), null, null) { Slot = slot.Index, Chosen = slot == chosen });
         }
 
-        if (state.Ore > 0)
+        if (chosen is not null)
         {
-            yield return new(new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.LooseOre(state.Ore), [GuiWords.OreWeight(state.Ore)], null, null));
+            yield return new(OfChosenSlot(state, slots, chosen, then is not { } grams ? null : comesIn is null ? GuiWords.WithoutThis(grams) : GuiWords.AfterTheSwap(grams)));
         }
+    }
+
+    private static float OfAll(long weightG) => Math.Clamp((float)weightG / Backpack.MaxWeightG, 0f, 1f);
+
+    // Ore cannot be put down, so what the bag weighs without it is nothing to go by: its line has all that is carried.
+    private static GuiItem OfChosenSlot(GuiState state, IReadOnlyList<BagSlotHere> slots, BagSlotHere chosen, string? weighsThen)
+    {
+        if (chosen.Recipe is null || weighsThen is null)
+        {
+            return new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.LooseOre(state.Ore), [GuiWords.OreWeight(state.Ore)], null, null);
+        }
+
+        var kind = CellThings.KindOf(chosen.Recipe);
+        var (key, fact, does) = IsOnItsWay(state, slots, chosen) ? (string.Empty, GuiWords.DoneIn(state.Coming!.SecondsLeft), GuiDo.None) : OfChosen(state, kind);
+        return InFewWords(
+            new(GuiKind.Bag, GuiPlace.Bag, key, GuiWords.Thing(kind), Said(GuiWords.Charge(chosen.Recipe, chosen.ChargeWh), fact, weighsThen), null, null) { Does = does },
+            CardWordsKnownAtMost);
+    }
+
+    // Whether it is on its way out of the bag. Of two of a kind it is not told which one moves: the first is taken for it.
+    private static bool IsOnItsWay(GuiState state, IReadOnlyList<BagSlotHere> slots, BagSlotHere chosen) =>
+        state.Coming is { To: not GearPlace.None } coming && slots.FirstOrDefault(s => s.Recipe is { } r && CellThings.KindOf(r) == coming.Tool) == chosen;
+
+    // What comes into the bag when the chosen thing goes out of it: what is in the hand that E puts it in, or that it is on its
+    // way to. Null when nothing does.
+    private static CrateRecipe? ComesInFor(GuiState state, IReadOnlyList<BagSlotHere> slots, BagSlotHere chosen)
+    {
+        if (chosen.Recipe is null)
+        {
+            return null;
+        }
+
+        var kind = CellThings.KindOf(chosen.Recipe);
+        return IsOnItsWay(state, slots, chosen) || OfChosen(state, kind).Does == GuiDo.PutOn
+            ? state.Carried.FirstOrDefault(c => c.Place != GearPlace.None && GearPlaces.Goes(kind, c.Place))?.Recipe
+            : null;
+    }
+
+    // As the client puts them, or in the order that they are carried in.
+    private static IReadOnlyList<BagSlotHere> SlotsOf(GuiState state)
+    {
+        if (state.Slots.Count > 0)
+        {
+            return state.Slots;
+        }
+
+        ThingCarried[] inBag = [.. state.Carried.Where(c => c.Place == GearPlace.None).Select((c, i) => new ThingCarried(i + 1, c.Recipe, c.Place, c.ChargeWh))];
+        return BagSlotHere.Of(new BagSlots().Look(inBag, state.Ore), inBag);
     }
 
     // What E does with the chosen thing, or why it does nothing.
@@ -390,8 +444,8 @@ public static partial class GuiNow
         [.. state.Carried.Select(c => (CellThings.KindOf(c.Recipe), c.Place))],
         state.Coming is { To: GearPlace.Tool } coming ? coming.Tool : null);
 
-    private static CrateMeasures[] Loose(GuiState state) =>
-        [.. state.Carried.Where(c => c.Place == GearPlace.None).Select(c => CrateMeasures.Of(c.Recipe))];
+    private static CrateRecipe[] Loose(GuiState state) =>
+        [.. state.Carried.Where(c => c.Place == GearPlace.None).Select(c => c.Recipe)];
 
     // Whether the tool in hand, if there is one, has room in the bag once this one has left it, as the rules ask.
     private static bool CanTakeOut(GuiState state, ThingKind tool)
@@ -401,9 +455,9 @@ public static partial class GuiNow
             return true;
         }
 
-        var left = Loose(state).ToList();
-        left.Remove(CrateMeasures.Of(state.Carried.First(c => c.Place == GearPlace.None && CellThings.KindOf(c.Recipe) == tool).Recipe));
-        return Backpack.Fits(left, CrateMeasures.Of(inHand.Recipe), state.Ore) == BackpackFit.Fits;
+        var left = Loose(state).Select(Packed.Of).ToList();
+        left.RemoveAt(left.FindIndex(p => p.Kind == tool));
+        return Backpack.Fits(left, Packed.Of(inHand.Recipe), state.Ore) == BackpackFit.Fits;
     }
 
     // A hand that holds something makes it a swap.
@@ -456,6 +510,6 @@ public static partial class GuiNow
 
     // An item before it is known whether its reader is new. The whole one, in more words, is for one who is. What is said
     // always is never learned, and does not wait for a countdown to be over. The item is what is left once the words are
-    // known: where they tell the state or the way, it tells it too, as a fact.
-    private sealed record Draft(GuiItem Item, GuiItem? Whole = null, bool Always = false);
+    // known: where they tell the state or the way, it tells it too, as a fact. One fact more can be for Alt alone.
+    private sealed record Draft(GuiItem Item, GuiItem? Whole = null, bool Always = false, string? AltFact = null);
 }

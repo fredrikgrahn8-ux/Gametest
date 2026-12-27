@@ -6,7 +6,10 @@ namespace Gametest.Rules.Tests.Ledger;
 
 public class ThingBookingsTests
 {
-    private static Transfer ToTransfer(BookRequest r) => new(r.Key, r.From, r.To, r.Amount, r.Reason, r.Asset);
+    private static Transfer ToTransfer(BookRequest r) => new(r.Key, r.From, r.To, r.Amount, r.Reason, r.Asset)
+    {
+        Expects = [.. r.Expects.Select(x => new ExpectedBalance(x.Account, x.Asset, x.Balance))],
+    };
 
     [Fact]
     public void ChargeMovesTheWorldChargedCellsToTheThing()
@@ -132,6 +135,46 @@ public class ThingBookingsTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => ThingBookings.TakeOre(0, 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => ThingBookings.TakeOre(1, 0));
+    }
+
+    [Fact]
+    public void AFetchMovesWhatTheLiftLeftAndExpectsJustThat()
+    {
+        var request = ThingBookings.FetchOre(3, 10, 25, new BookedBy(2, 7), 1234);
+
+        Assert.Equal(
+            ("fetch-ore-1000000-3-2-7-1234", "thing:1000000", "player:3", 10L, LedgerAssets.Ore, "fetched from the silo"),
+            (request.Key, request.From, request.To, request.Amount, request.Asset, request.Reason));
+        Assert.Empty(request.And);
+        Assert.Equal([new BookExpect("thing:1000000", LedgerAssets.Ore, 25)], request.Expects);
+    }
+
+    // Two reckon on the same 25: one is booked whichever comes first, and none when less lies there than was thought.
+    [Fact]
+    public void OfTwoFetchesReckonedOnTheSameOreOneIsBooked()
+    {
+        var book = new LedgerBook();
+        book.Book(ToTransfer(ThingBookings.FillSilo()));
+        book.Book(ToTransfer(ThingBookings.TakeOre(1, 975)));
+        var first = ToTransfer(ThingBookings.FetchOre(1, 10, 25, new BookedBy(1, 1), 50));
+
+        Assert.Equal(BookOutcome.Booked, book.Book(first));
+        Assert.Equal(BookOutcome.Changed, book.Book(ToTransfer(ThingBookings.FetchOre(2, 10, 25, new BookedBy(2, 1), 50))));
+        Assert.Equal(BookOutcome.Duplicate, book.Book(first));
+        Assert.Equal(BookOutcome.Booked, book.Book(ToTransfer(ThingBookings.FetchOre(1, 15, 15, new BookedBy(1, 1), 51))));
+        Assert.Equal((0L, 1000L), (book.BalanceOf("thing:1000000", LedgerAssets.Ore), book.BalanceOf("player:1", LedgerAssets.Ore)));
+    }
+
+    [Fact]
+    public void AFetchOfNothingOrOfMoreThanThereIsThrowsAndTheLongestKeyIsWithinTheLimit()
+    {
+        var by = new BookedBy(1, 1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => ThingBookings.FetchOre(0, 1, 1, by, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ThingBookings.FetchOre(1, 0, 1, by, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ThingBookings.FetchOre(1, 26, 25, by, 1));
+
+        var longest = ThingBookings.FetchOre(int.MaxValue, 1, 1, new BookedBy(int.MaxValue, long.MaxValue), uint.MaxValue);
+        Assert.Equal(BookOutcome.Booked, Transfer.Check(ToTransfer(longest)));
     }
 
     [Fact]

@@ -29,6 +29,10 @@ public enum EHeld
 /// player. Nothing of anybody's is lost by that. It does not while the player's own step counts down, since the countdown
 /// would run again, nor during a safe run, which it would end; and never at a step to take over.
 /// </para>
+/// <para>
+/// When what is chosen in the bag has left it, the choice goes to another thing by itself. A press just after that was meant
+/// for the first one, and does nothing.
+/// </para>
 /// Not thread-safe.
 /// </summary>
 public sealed class EKey
@@ -36,12 +40,20 @@ public sealed class EKey
     /// <summary>From how long the key is no tap, in milliseconds.</summary>
     public const long TapMs = 400;
 
+    /// <summary>For how long after the choice in the bag went on by itself the chosen thing is neither put down nor put on, in milliseconds.</summary>
+    public const long AfterChoiceMs = 500;
+
     private bool wasDown;
     private long downAtMs;
 
     // Whether the press was made for work: on its card, on the tool that it needs, or while a comrade is at the step.
     private bool forWork;
     private bool takesOver;
+
+    // The bag as it was, and when the choice in it last went on by itself.
+    private int? chosen;
+    private IReadOnlyList<BagSlotHere> slots = [];
+    private long choiceWentOnAtMs = long.MinValue / 2;
 
     /// <summary>Whether the key works now.</summary>
     public bool Works { get; private set; }
@@ -64,6 +76,7 @@ public sealed class EKey
         var pressed = down && !wasDown;
         wasDown = down;
         downAtMs = pressed ? nowMs : downAtMs;
+        LookInBag(state, nowMs);
         var does = items is null ? GuiDo.Wait : GuiNow.EDoes(items);
         if (pressed)
         {
@@ -71,7 +84,8 @@ public sealed class EKey
             takesOver = does == GuiDo.TakeOver;
         }
 
-        forWork &= down && items is not null;
+        // A hold is over at the ore that is left in the open silo: a comrade may fetch it, and the card is then the lock's repair.
+        forWork &= down && items is not null && does != GuiDo.FetchOre;
         Works = forWork && WorksAt(does, pressed, state);
         Held = Works ? EHeld.Works
             : !down || nowMs - downAtMs < TapMs ? EHeld.No
@@ -79,7 +93,27 @@ public sealed class EKey
             : EHeld.Over;
         return !pressed || does is GuiDo.Work or GuiDo.TakeOver or GuiDo.Wait ? GuiDo.None
             : does == GuiDo.None && !state.BagOpen ? GuiDo.PickUp
+            : does is GuiDo.PutDown or GuiDo.PutOn && nowMs - choiceWentOnAtMs < AfterChoiceMs ? GuiDo.None
             : does;
+    }
+
+    // Whoever chooses another leaves the old slot filled. Whoever drags the chosen thing to an empty one empties it, but then
+    // the same things lie in the bag as before.
+    private void LookInBag(GuiState state, long nowMs)
+    {
+        if (chosen is { } before && state.ChosenSlot is { } now && now != before)
+        {
+            var isEmptied = state.Slots.All(s => s.Index != before) && !SameThings(slots, state.Slots);
+            choiceWentOnAtMs = isEmptied ? nowMs : long.MinValue / 2;
+        }
+
+        (chosen, slots) = (state.ChosenSlot, state.Slots);
+    }
+
+    private static bool SameThings(IReadOnlyList<BagSlotHere> before, IReadOnlyList<BagSlotHere> now)
+    {
+        var left = before.Select(s => s with { Index = 0 }).ToList();
+        return before.Count == now.Count && now.All(s => left.Remove(s with { Index = 0 }));
     }
 
     private bool WorksAt(GuiDo does, bool pressed, GuiState state)

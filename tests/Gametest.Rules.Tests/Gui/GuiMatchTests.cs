@@ -395,11 +395,46 @@ public class GuiMatchTests
     {
         var sees = Sees with { BagOpen = true, Carried = [Tool, Torch, new(9, CellThings.Pack, GearPlace.Tool)] };
         Assert.Equal(7, GuiMatch.ChosenIn(sees)!.Id);
-        Assert.Equal([true, false, false], GuiMatch.StateOf(sees).Carried.Select(c => c.Chosen));
-        Assert.Equal((8, 7), (GuiMatch.ChooseNext(sees, up: false), GuiMatch.ChooseNext(sees, up: true)));
-        Assert.Equal(8, GuiMatch.ChooseNext(sees with { ChosenId = 8 }, up: false));
+        Assert.Equal(0, GuiMatch.StateOf(sees).ChosenSlot);
+        Assert.Equal((1, 0), (GuiMatch.ChooseNext(sees, up: false), GuiMatch.ChooseNext(sees, up: true)));
+        Assert.Equal(1, GuiMatch.ChooseNext(sees with { ChosenSlot = 1 }, up: false));
         Assert.Equal(0, GuiMatch.ChooseNext(Sees, up: false));
-        Assert.DoesNotContain(GuiMatch.StateOf(sees with { BagOpen = false }).Carried, c => c.Chosen);
+        Assert.Null(GuiMatch.StateOf(sees with { BagOpen = false }).ChosenSlot);
+        Assert.Null(GuiMatch.StateOf(Sees with { BagOpen = true }).ChosenSlot);
+
+        // From filled slot to filled slot, over the empty ones, and over the ore as well.
+        var apart = sees with { Ore = 10, Slots = [new(2, ThingKind.Torch, [8], 0), new(9, null, [], 10), new(15, ThingKind.Tool, [7], 0)], ChosenSlot = 9 };
+        Assert.Equal((15, 2), (GuiMatch.ChooseNext(apart, up: false), GuiMatch.ChooseNext(apart, up: true)));
+        Assert.Null(GuiMatch.ChosenIn(apart));
+        Assert.Equal(7, GuiMatch.ChosenIn(apart with { ChosenSlot = 15 })!.Id);
+    }
+
+    // The mouse on an empty square, or a thing that comes into the bag, moves the choice nowhere. What was chosen and is gone
+    // gives it to the first; and there it stays, whatever comes to lie where it was.
+    [Fact]
+    public void TheChoiceStaysWhereItWas()
+    {
+        BagSlot torch = new(2, ThingKind.Torch, [8], 0), tool = new(5, ThingKind.Tool, [7], 0);
+        var sees = Sees with { BagOpen = true, Carried = [Tool, Torch], Slots = [torch, tool], ChosenSlot = 5 };
+        Assert.Equal((2, 5, 5), (GuiMatch.Choose(sees, 2), GuiMatch.Choose(sees, 3), GuiMatch.Choose(sees, null)));
+        Assert.Equal(5, GuiMatch.Choose(sees with { Carried = [Tool, Torch, new(9, CellThings.Cassette, GearPlace.None)], Slots = [new(0, ThingKind.Cassette, [9], 0), torch, tool] }, null));
+
+        var gone = sees with { Carried = [Torch], Slots = [torch] };
+        Assert.Equal((2, 8), (GuiMatch.Choose(gone, null), GuiMatch.ChosenIn(gone)!.Id));
+        Assert.Equal(2, GuiMatch.StateOf(gone).ChosenSlot);
+        Assert.Equal(5, GuiMatch.Choose(Sees with { ChosenSlot = 5 }, null));
+    }
+
+    [Fact]
+    public void TheScreenIsToldWhatLiesInEachSlot()
+    {
+        ThingCarried[] packs = [new(11, CellThings.Pack, GearPlace.None, 250), new(12, CellThings.Pack, GearPlace.None, 500)];
+        var sees = Sees with { BagOpen = true, Carried = [Tool with { Place = GearPlace.Tool }, .. packs, Torch], Ore = 60 };
+        BagSlotHere[] inOrder = [new(0, CellThings.Pack, 2, 250), new(1, GearThings.CuttingTorch, 1, 0), new(2, null, 50, 0), new(3, null, 10, 0)];
+        Assert.Equal(inOrder, GuiMatch.StateOf(sees).Slots);
+
+        var put = sees with { Ore = 0, Slots = [new(4, ThingKind.Torch, [8], 0), new(6, ThingKind.Pack, [12, 11], 0)] };
+        Assert.Equal([new(4, GearThings.CuttingTorch, 1, 0), new BagSlotHere(6, CellThings.Pack, 2, 500)], GuiMatch.StateOf(put).Slots);
     }
 
     [Fact]

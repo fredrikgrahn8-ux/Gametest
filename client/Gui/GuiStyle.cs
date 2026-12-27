@@ -20,7 +20,9 @@ internal enum GuiTone
     /// <summary>The part of a line that is not reached yet.</summary>
     Unreached,
 
-    /// <summary>The light that goes along the line of the start.</summary>
+    /// <summary>
+    /// Half as strong: the light that goes along the line of the start, and what the chosen thing is of what the bag weighs.
+    /// </summary>
     Light,
 }
 
@@ -400,8 +402,17 @@ internal readonly record struct GuiSizes(Vector2 Window)
     /// <summary>The bag's left edge and top.</summary>
     public Vector2 BagAt => new(Px(173), Px(150));
 
-    /// <summary>The bag's width.</summary>
-    public float BagWidth => Px(690);
+    /// <summary>The backpack's width: eight squares side by side.</summary>
+    public float BagWidth => Px(1024);
+
+    /// <summary>The width of the locker's and the bank's rows, which stand in the bag's place.</summary>
+    public float RowsWidth => Px(690);
+
+    /// <summary>The narrowest that a square of the backpack is: where eight have no room there are four in a row.</summary>
+    public float SlotAtLeast => Px(120);
+
+    /// <summary>How high a square of the backpack is.</summary>
+    public float SlotHigh => Px(104);
 
     /// <summary>The length of the line that shows how much of the suit is left.</summary>
     public float SelfLine => Px(180);

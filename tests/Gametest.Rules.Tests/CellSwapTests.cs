@@ -15,13 +15,16 @@ public class CellSwapTests
     private const int Tool = 5;
     private const int Torch = 7;
     private const int Ballast = 20;
-    private const int Big = 30;
+    private const int Another = 30;
 
-    // 200 by 200 by 150 mm, a 30 mm wall, 900 kg per cubic metre: 3812 g and 6 l. Seven are 26 684 g.
+    // 200 by 200 by 150 mm, a 30 mm wall, 900 kg per cubic metre: 3812 g. Six are 22 872 g.
     private static readonly CrateRecipe Small = new(200, 200, 150, 30, 900, 20);
 
-    // 400 by 400 by 300 mm, a 6 mm wall, 300 kg per cubic metre: 48 l, so it fits beside one tool but not both.
-    private static readonly CrateRecipe Large = new(400, 400, 300, 6, 300, 30);
+    // 100 by 100 by 100 mm, a 6 mm wall, 4700 kg per cubic metre: 1497 g, which with six small ones is 24 369 g.
+    private static readonly CrateRecipe Dense = new(100, 100, 100, 6, 4700, 31);
+
+    // 100 by 100 by 100 mm, a 6 mm wall, 300 kg per cubic metre: 96 g, to take a slot and hardly weigh.
+    private static readonly CrateRecipe Tiny = new(100, 100, 100, 6, 300, 30);
 
     private static readonly (int PlayerId, int Step, WorkWay Way, DisturbanceKind Kind, DisturbanceChange Change) CasingCame =
         (1, 1, WorkWay.Fast, DisturbanceKind.CasingBinds, DisturbanceChange.Came);
@@ -157,9 +160,10 @@ public class CellSwapTests
     [Fact]
     public void ASwapThatDoesNotFitIsRefused()
     {
-        // The torch in hand; the backpack holds the tool and seven small crates, 29 170 g. Without the tool and with the
-        // torch it would hold 30 075 g, more than the 30 000 g a backpack takes.
-        var ballast = Enumerable.Range(Ballast, 7).Select(id => (id, Small)).ToArray();
+        // The torch in hand; the backpack holds the tool and six small crates and a dense one, 29 370 g. Without the tool and
+        // with the torch it would hold 30 368 g, more than the 30 000 g a backpack takes.
+        var ballast = Enumerable.Range(Ballast, 7).Select(id => (id, id == Ballast + 6 ? Dense : Small)).ToArray();
+        Assert.Equal(24_369, ballast.Sum(b => CrateMeasures.Of(b.Item2).WeightG));
         var log = new Log();
         var cell = Disturbing(ballast);
         Step(cell, 1, log);
@@ -198,16 +202,23 @@ public class CellSwapTests
     [Fact]
     public void APickUpDuringASwapCountsBoth()
     {
+        // Fourteen tiny things beside the tools: with both of them the backpack's sixteen slots are taken, with one there is a slot left.
+        var ballast = Enumerable.Range(Ballast + 20, 14).Select(id => (id, Tiny)).ToArray();
         var log = new Log();
-        var cell = Ready(log, 99, (Big, Large));
+        var cell = Ready(log, 99, [(Another, Tiny), .. ballast]);
+        foreach (var (id, _) in ballast)
+        {
+            PickUp(cell, id, 99);
+        }
+
         Assert.Equal(ThingRefusal.None, cell.TryPlace(1, Torch, (byte)GearPlace.Tool, 100));
         Steps(cell, 100, 110, log);
 
-        Assert.Equal(ThingRefusal.TooBig, cell.TryPickUp(1, Big, 110).Refusal);
-        Assert.False(cell.IsPending(Big));
+        Assert.Equal(ThingRefusal.NoSlot, cell.TryPickUp(1, Another, 110).Refusal);
+        Assert.False(cell.IsPending(Another));
 
         Steps(cell, 111, 140, log);
-        Assert.Equal(ThingRefusal.None, cell.TryPickUp(1, Big, 140).Refusal);
+        Assert.Equal(ThingRefusal.None, cell.TryPickUp(1, Another, 140).Refusal);
     }
 
     [Fact]

@@ -46,15 +46,13 @@ public class BuyerTests
     }
 
     [Fact]
-    public void AShareOfTheSiloFitsBesideTwoTools()
+    public void BesideOneToolAShareOfTheSiloFitsAndBesideTwo475()
     {
-        CrateMeasures[] tools = [CrateMeasures.Of(GearThings.TestTool), CrateMeasures.Of(GearThings.CuttingTorch)];
-
+        var (tool, torch, pack) = (Packed.Of(GearThings.TestTool), Packed.Of(GearThings.CuttingTorch), Packed.Of(CellThings.Pack));
+        Assert.Equal((624, 600, 475), (Backpack.RoomForOre([tool], 0), Backpack.RoomForOre([torch], 0), Backpack.RoomForOre([tool, torch], 0)));
+        Assert.Equal(575, Backpack.RoomForOre([torch, pack], 0));
+        Assert.Equal((12, BackpackFit.TooHeavy), (Backpack.SlotsUsed([tool, torch], 475), Backpack.WhyNoMoreOre([tool, torch], 475)));
         Assert.Equal(20_000, Ore.WeightG(500));
-        Assert.Equal(10_000, Ore.VolumeMl(500));
-        Assert.Equal(BackpackFit.Fits, Backpack.Fits([tools[0]], tools[1], 500));
-        Assert.Equal(BackpackFit.TooHeavy, Backpack.Fits([tools[0]], tools[1], 604));
-        Assert.Equal(BackpackFit.Fits, Backpack.Fits([tools[0]], tools[1], 603));
         Assert.Throws<ArgumentOutOfRangeException>(() => Ore.WeightG(-1));
         Assert.Throws<ArgumentOutOfRangeException>(() => Ore.WeightG(Ore.MostCarried + 1));
         Assert.Equal(40_000_000, Ore.WeightG(Ore.MostCarried));

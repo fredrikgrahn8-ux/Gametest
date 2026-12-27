@@ -39,7 +39,7 @@ public static partial class GuiWords
     /// <summary>What E does at a backpack.</summary>
     public const string TakeOutOfBackpack = "Take what you can carry";
 
-    /// <summary>What becomes of the rest.</summary>
+    /// <summary>What becomes of the rest, there and in the open silo.</summary>
     public const string TakeOutOfBackpackWhy = "What does not fit stays here.";
 
     /// <summary>What becomes of what nobody can carry now.</summary>
@@ -86,7 +86,7 @@ public static partial class GuiWords
     private static (string Title, IReadOnlyList<string> Facts, string? Why) Woke(int leftBackpack) =>
         ("You woke in the outpost", leftBackpack > 0 ? ["your backpack lies where you fell"] : [], null);
 
-    // What came of a press at a backpack, or null when it has no words.
+    // What came of a press at a backpack or at the open silo, or null when it has no words.
     private static (string Title, IReadOnlyList<string> Facts, string? Why)? Came(Emptied? told)
     {
         if (told is null)
@@ -103,9 +103,9 @@ public static partial class GuiWords
             EmptiedWhat.Took => (Took(told), [left + " left"], isAlong ? (isRoom ? "You have no room, and " + OnlyTwo : Capital(OnlyTwo)) + "." : "You have no room for the rest."),
             EmptiedWhat.EnoughAlong => (Capital(OnlyTwo), stays, null),
             EmptiedWhat.NoRoom => ("You have no room for it", stays, isAlong ? "And " + OnlyTwo + "." : null),
-            EmptiedWhat.OneAtATime => ("One at a time", ["wait a moment"], null),
+            EmptiedWhat.OneAtATime => ("Wait a moment", ["then press again"], null),
             EmptiedWhat.SomebodyWasFirst => ("Somebody else was at it first", [], null),
-            _ => ("No backpack within reach", [], null),
+            _ => ("Nothing within reach", [], null),
         };
     }
 

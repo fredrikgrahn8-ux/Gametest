@@ -7,7 +7,8 @@ namespace Gametest.Rules.Protocol;
 public sealed record CallForHelp : IMessage;
 
 /// <summary>
-/// Client to server, reliable: take what one can carry out of the backpack <paramref name="Backpack"/>, which must be in reach.
+/// Client to server, reliable: take what one can carry out of the backpack <paramref name="Backpack"/>, which must be in reach;
+/// or, when it is the silo (<see cref="Gametest.Logic.Work.Silo.ThingId"/>), of the ore the lift left there.
 /// The answer is an <see cref="Emptied"/>, once the ledger has booked it or when nothing comes of it.
 /// </summary>
 [MessagePackObject]
@@ -61,7 +62,7 @@ public sealed record BackpackNear(
     [property: Key(2)] int Ore,
     [property: Key(3)] ThingSeen[] Things) : IMessage;
 
-/// <summary>Server to client, reliable, to the presser: what came of an <see cref="EmptyBackpack"/>.</summary>
+/// <summary>Server to client, reliable, to the presser: what came of an <see cref="EmptyBackpack"/>, at a backpack or at the silo, where it is ore alone.</summary>
 /// <param name="What">An <see cref="EmptiedWhat"/> as a byte.</param>
 /// <param name="Ore">The ore that came over.</param>
 /// <param name="Things">How many things came over.</param>
@@ -83,10 +84,10 @@ public enum EmptiedWhat : byte
     /// <summary>It took what the figures say.</summary>
     Took = 1,
 
-    /// <summary>No such backpack lies within reach.</summary>
+    /// <summary>No such backpack lies within reach; or the silo is out of reach, or nothing is left in it.</summary>
     NotHere = 2,
 
-    /// <summary>Something of the player's, or of that backpack, is on its way to the ledger: nothing was done.</summary>
+    /// <summary>Something of the player's, or of that backpack or the silo, is on its way to the ledger: nothing was done.</summary>
     OneAtATime = 3,
 
     /// <summary>Nothing came over, and room is what was wanting, for some of it or for all.</summary>
@@ -99,7 +100,7 @@ public enum EmptiedWhat : byte
     EnoughAlong = 6,
 }
 
-/// <summary>Why something stays in a backpack that was emptied, one reason or both. The values are fixed.</summary>
+/// <summary>Why something stays in a backpack that was emptied, or in the silo, one reason or both. The values are fixed.</summary>
 [Flags]
 public enum EmptiedStays : byte
 {

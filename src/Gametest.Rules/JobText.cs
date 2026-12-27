@@ -274,7 +274,7 @@ public static class JobText
         return (int)Math.Clamp(seconds, 0, stepSeconds);
     }
 
-    /// <summary>What the work line says.</summary>
+    /// <summary>What the work line says. When the lift left ore in the silo the line says how much, and names the ore tank more shortly to have room for it.</summary>
     /// <param name="stepsDone">The player's step, 0 to 4; 4 only when the silo is open.</param>
     /// <param name="secondsDone">Seconds worked into the current step.</param>
     /// <param name="working">Whether work is counting.</param>
@@ -295,9 +295,14 @@ public static class JobText
         {
             if (carried is { } hold)
             {
-                return hold >= 1
-                    ? string.Create(CultureInfo.InvariantCulture, $"the ore tank is aboard: you hold {hold} ore, on {(oneAnchor ? "one anchor point" : "two anchor points")}")
-                    : "the ore tank is aboard: the hands that lifted it hold its ore";
+                var anchors = oneAnchor ? "one anchor point" : "two anchor points";
+                return (hold >= 1, ore >= 1) switch
+                {
+                    (true, true) => string.Create(CultureInfo.InvariantCulture, $"aboard: you hold {hold} ore, on {anchors}, {ore} left in the silo"),
+                    (true, false) => string.Create(CultureInfo.InvariantCulture, $"the ore tank is aboard: you hold {hold} ore, on {anchors}"),
+                    (false, true) => string.Create(CultureInfo.InvariantCulture, $"the ore tank is aboard: {ore} ore left in the silo"),
+                    _ => "the ore tank is aboard: the hands that lifted it hold its ore",
+                };
             }
 
             return string.Create(CultureInfo.InvariantCulture, $"the silo is open: all {steps.Count} steps done, {ore} ore inside");
@@ -468,6 +473,18 @@ public static class JobText
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(ore, 1);
         return string.Create(CultureInfo.InvariantCulture, $"ore: {ore} ore taken from the silo booked");
+    }
+
+    /// <summary>The words for what the ledger answered a fetch of what the lift left, for the cell server's log.</summary>
+    /// <param name="playerId">The player.</param>
+    /// <param name="message">What it is told.</param>
+    /// <returns>The line.</returns>
+    public static string FetchLine(int playerId, Emptied message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        return (EmptiedWhat)message.What == EmptiedWhat.Took
+            ? string.Create(CultureInfo.InvariantCulture, $"ore: player {playerId} fetched {message.Ore} ore from the silo, {message.OreLeft} left")
+            : string.Create(CultureInfo.InvariantCulture, $"ore: player {playerId} fetched nothing from the silo: {(EmptiedWhat)message.What}");
     }
 
     /// <summary>The words for a change of the silo's hand: a takeover, a hand going on after another, or one joining another beside it.</summary>

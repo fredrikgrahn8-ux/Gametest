@@ -543,9 +543,9 @@ public class GuiDistressTests
     [InlineData(EmptiedWhat.EnoughAlong, 0, 0, 0, 2, EmptiedStays.Along, "Only two things go with you / 2 things stay here")]
     [InlineData(EmptiedWhat.NoRoom, 0, 0, 250, 0, EmptiedStays.Room, "You have no room for it / 250 ore stays here")]
     [InlineData(EmptiedWhat.NoRoom, 0, 0, 250, 2, EmptiedStays.Room | EmptiedStays.Along, "You have no room for it / 250 ore, 2 things stay here / And only two things go with you.")]
-    [InlineData(EmptiedWhat.OneAtATime, 0, 0, 0, 0, EmptiedStays.None, "One at a time / wait a moment")]
+    [InlineData(EmptiedWhat.OneAtATime, 0, 0, 0, 0, EmptiedStays.None, "Wait a moment / then press again")]
     [InlineData(EmptiedWhat.SomebodyWasFirst, 0, 0, 0, 0, EmptiedStays.None, "Somebody else was at it first")]
-    [InlineData(EmptiedWhat.NotHere, 0, 0, 0, 0, EmptiedStays.None, "No backpack within reach")]
+    [InlineData(EmptiedWhat.NotHere, 0, 0, 0, 0, EmptiedStays.None, "Nothing within reach")]
     public void WhatCameOfAPressIsSaid(EmptiedWhat what, int ore, int things, int oreLeft, int thingsLeft, EmptiedStays stays, string says)
     {
         var (game, facts) = (new GameSays(), After(Up));

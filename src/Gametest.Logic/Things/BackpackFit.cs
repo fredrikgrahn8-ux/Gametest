@@ -9,6 +9,6 @@ public enum BackpackFit
     /// <summary>It would take the backpack past its weight limit.</summary>
     TooHeavy = 1,
 
-    /// <summary>It would take the backpack past its volume limit.</summary>
-    TooBig = 2,
+    /// <summary>Every slot is taken, and none that is begun has room for it.</summary>
+    NoSlot = 2,
 }

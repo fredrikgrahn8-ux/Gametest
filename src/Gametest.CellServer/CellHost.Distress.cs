@@ -1,5 +1,8 @@
 using System.Globalization;
+using Gametest.Logic.Ledger;
+using Gametest.Logic.Work;
 using Gametest.Rules;
+using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.CellServer;
@@ -25,9 +28,9 @@ public sealed partial class CellHost
             toPlayers.Add((playerId, true, message));
         }
 
-        foreach (var (playerId, message) in cell.EmptiedToTell())
+        foreach (var (playerId, message, from) in cell.EmptiedToTell())
         {
-            log.WriteLine(EmptiedLine(playerId, message));
+            log.WriteLine(from == Silo.ThingId ? JobText.FetchLine(playerId, message) : EmptiedLine(playerId, message));
             toPlayers.Add((playerId, true, message));
             if (cell.BackpackOf(playerId) is { } backpack)
             {
@@ -41,11 +44,21 @@ public sealed partial class CellHost
         }
     }
 
-    // A press at a backpack: its booking goes into the outbox as a deal's does; what is told instead goes to the player at once.
+    // A press at a backpack, or at the open silo: its booking goes into the outbox as a deal's does; what is told instead goes
+    // to the player at once. A booking that the outbox has no room for would never be answered, and is taken back here and now: the
+    // player is told to press again.
     private void Empty(int playerId, (BookRequest? Booking, Emptied? Told) press, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
         if (press.Booking is { } booking)
         {
+            if (bookings.Waiting >= BookingOutbox.MaxWaiting)
+            {
+                log.WriteLine($"the booking outbox is full; {booking.Key} is taken back");
+                cell.TakeBack(booking.Key);
+                toPlayers.Add((playerId, true, new Emptied((byte)EmptiedWhat.OneAtATime)));
+                return;
+            }
+
             bookings.Add(booking, bookingClock.ElapsedMilliseconds);
         }
         else if (press.Told is { } told)

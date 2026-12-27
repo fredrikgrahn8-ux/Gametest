@@ -12,6 +12,8 @@ public partial class ClientWiringTests
 
     private static string Match { get; } = ClientProject.RepoFile("client", "Match.cs");
 
+    private static string OnScreen { get; } = ClientProject.RepoFile("client", "MatchGui.cs").ReplaceLineEndings("\n");
+
     private static string[] MatchFiles { get; } = [Match, .. Beside.Select(f => ClientProject.RepoFile("client", f))];
 
     // A key that is touched between two long frames is known by its event alone, and only the events of these actions are taken.
@@ -86,6 +88,76 @@ public partial class ClientWiringTests
         Assert.Contains("WakesFrom = says.WakesFrom(downed, (long)now),", gui, StringComparison.Ordinal);
     }
 
+    // The key at the open silo asks by the silo's own number, and the hands reach as for a backpack.
+    [Fact]
+    public void WhatIsLeftInTheSiloIsAskedForAsABackpackIs()
+    {
+        var gui = ClientProject.RepoFile("client", "MatchGui.cs").ReplaceLineEndings("\n");
+        Assert.Contains("            case GuiDo.FetchOre:\n                AskFor(Silo.ThingId);\n                stoops.Asked((long)Time.GetTicksMsec());\n", gui, StringComparison.Ordinal);
+        Assert.Contains("connection?.SendReliable(ThingPick.Take(id));", gui, StringComparison.Ordinal);
+    }
+
+    // Before the camera has the motion and before a click takes the mouse, which stays captured with the bag open.
+    [Fact]
+    public void InTheOpenBagTheMouseIsThePointersAndNotTheCameras()
+    {
+        string[] order =
+        [
+            "            case InputEventMouseMotion motion when PointsInBag:\n",
+            "                PointInBag(motion.Relative);\n                break;\n",
+            "            case InputEventMouseButton { ButtonIndex: MouseButton.Left } button when PointsInBag:\n                HandInBag(button.Pressed);\n                break;\n",
+            "            case InputEventMouseMotion motion when Input.MouseMode == Input.MouseModeEnum.Captured:\n                Look(motion.Relative.X",
+            "            case InputEventMouseButton { Pressed: true }:\n                Input.MouseMode = Input.MouseModeEnum.Captured;\n",
+        ];
+        var places = order.Select(o => Match.ReplaceLineEndings("\n").IndexOf(o, StringComparison.Ordinal)).ToArray();
+
+        Assert.All(places, p => Assert.True(p > 0, "client/Match.cs no longer gives the mouse to the open bag the way this test reads it: change the test with it"));
+        Assert.Equal(places.Order(), places);
+        Assert.Contains("private bool PointsInBag => bagOpen && Input.MouseMode == Input.MouseModeEnum.Captured;", OnScreen, StringComparison.Ordinal);
+        Assert.DoesNotContain("Look(", Body("private void PointInBag(Vector2 by)"), StringComparison.Ordinal);
+    }
+
+    // Where a thing lies in the bag is the player's own: the button asks the hand and the slots, and no message goes.
+    [Fact]
+    public void TheButtonInTheOpenBagMovesByTheRulesAndTellsNobody()
+    {
+        var hand = Body("private void HandInBag(bool down)");
+        Assert.Contains("bagHand.Down(SlotPointedAt);", hand, StringComparison.Ordinal);
+        Assert.Contains("bagHand.Up(SlotPointedAt) is { } move && bagSlots.Move(move.From, move.To)", hand, StringComparison.Ordinal);
+        Assert.DoesNotContain("connection", hand, StringComparison.Ordinal);
+
+        // What was moved is still the chosen one, wherever the pointer has gone before the next frame.
+        Assert.Matches(@"bagSlots\.Move\(move\.From, move\.To\)\)\s+\{[^}]*chosenSlot = move\.To;", hand);
+        Assert.Contains("screen.SlotAt(at)", OnScreen, StringComparison.Ordinal);
+
+        // What is held stays the chosen one, whatever the pointer goes over.
+        Assert.Contains("Choose(bagHand.Chooses(under));", Body("private void LookAtScreen(ulong now)"), StringComparison.Ordinal);
+        Assert.Contains("GuiMatch.Choose(sees, bagHand.Chooses(SlotPointedAt))", Body("private void PointInBag(Vector2 by)"), StringComparison.Ordinal);
+        Assert.Contains("screen.Hold(bagHand.Held is { } held && held == chosenSlot);", Body("private void LookAtScreen(ulong now)"), StringComparison.Ordinal);
+    }
+
+    // Else the pointer stands on the empty square and the corners round another; and a wheel turned in a drag would lose the drag.
+    [Fact]
+    public void ThePointerIsWhereTheChoiceIs()
+    {
+        Assert.Matches(@"if \(under == before && chosenSlot != before\)\n +\{[^}]*screen\.Point\(null\);\n +\}", Body("private void LookAtScreen(ulong now)"));
+        Assert.Matches(@"if \(does == WheelDo\.Choose && bagHand\.Held is not null\)\n +\{[^}]*return true;\n +\}", Body("private bool WheelChooses(bool up)"));
+    }
+
+    // Else the button that comes up later, over another square or in a bag opened anew, moves what was held before.
+    [Fact]
+    public void WhatIsHeldInTheBagIsLetGoWhenTheMouseOrTheBagIsGone()
+    {
+        var match = Match.ReplaceLineEndings("\n");
+        Assert.Contains("@event.IsActionPressed(actionNames[\"hand_over\"]):\n                bagHand.LetGo();\n", match, StringComparison.Ordinal);
+        Assert.Contains("@event.IsActionPressed(actionNames[\"release_mouse\"]):\n                bagHand.LetGo();\n", match, StringComparison.Ordinal);
+        Assert.Contains("        hasControls = value;\n        bagHand.LetGo();\n", match, StringComparison.Ordinal);
+
+        // Before the return for the only window.
+        Assert.Matches(@"_Notification\(int what\)\n    \{\n        if \(what == NotificationWMWindowFocusOut\)\n        \{[^}]*bagHand\.LetGo\(\);", match);
+        Assert.Matches(@"if \(!bagOpen\)\n        \{[^}]*bagHand\.LetGo\(\);\n            screen\.Point\(null\);\n        \}", Body("private void LookAtScreen(ulong now)"));
+    }
+
     // The comrade at the silo read of the alarm and heard none, and work went on sounding when the line was lost. What is told is told
     // each frame, and from where the messages are taken: a time that is never set makes all the work silent, for good.
     [Fact]
@@ -140,6 +212,14 @@ public partial class ClientWiringTests
         Assert.Equal(places.Order(), places);
         Assert.Single(MatchFiles, f => f.Contains("screen.Follow(", StringComparison.Ordinal));
         Assert.Contains("private void FollowTarget()", ClientProject.RepoFile("client", "MatchGui.cs"), StringComparison.Ordinal);
+    }
+
+    // A method of MatchGui.cs, to its last brace.
+    private static string Body(string head)
+    {
+        var from = OnScreen.IndexOf(head, StringComparison.Ordinal);
+        Assert.True(from > 0, $"client/MatchGui.cs no longer has \"{head}\": change the test with it");
+        return OnScreen[from..OnScreen.IndexOf("\n    }\n", from, StringComparison.Ordinal)];
     }
 
     // Both with the time beside them, in the same braces and in the same case.

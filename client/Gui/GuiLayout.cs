@@ -17,29 +17,36 @@ internal sealed partial class GuiLayout
     private readonly GuiSizes sizes;
     private readonly Rect2 target;
     private readonly bool figureIsRight;
+    private readonly Vector2? pointer;
+    private readonly bool holds;
 
     // What stands before the key of the card, and where the card begins with it; without a card, the window's end.
     private string keySays = string.Empty;
     private float cardBegins;
 
-    private GuiLayout(Vector2 window, Rect2 target, bool figureIsRight)
+    private GuiLayout(Vector2 window, Rect2 target, bool figureIsRight, Vector2? pointer = null, bool holds = false)
     {
         sizes = new GuiSizes(window);
         cardBegins = window.X;
         this.target = target;
         this.figureIsRight = figureIsRight;
+        this.pointer = pointer;
+        this.holds = holds;
     }
 
-    /// <summary>The marks for the items.</summary>
+    /// <summary>The marks for the items, and the squares of the open bag, or null without any.</summary>
     /// <param name="items">What to show.</param>
     /// <param name="window">The view's size.</param>
     /// <param name="target">Where the target is seen, in the view's pixels.</param>
     /// <param name="figureIsRight">Whether the player's own figure stands in the right half, as it does with the camera over the left shoulder.</param>
-    public static IReadOnlyList<GuiMark> Of(IReadOnlyList<GuiItem> items, Vector2 window, Rect2 target, bool figureIsRight = false)
+    /// <param name="pointer">Where the pointer in the open bag was put, or null for on the chosen square.</param>
+    /// <param name="holds">Whether the pointer holds the chosen thing.</param>
+    public static (IReadOnlyList<GuiMark> Marks, BagSquares? Squares) Of(
+        IReadOnlyList<GuiItem> items, Vector2 window, Rect2 target, bool figureIsRight, Vector2? pointer, bool holds)
     {
-        var layout = new GuiLayout(window, target, figureIsRight);
+        var layout = new GuiLayout(window, target, figureIsRight, pointer, holds);
         layout.Place(items);
-        return layout.marks;
+        return (layout.marks, layout.squares);
     }
 
     private void Place(IReadOnlyList<GuiItem> items)
@@ -132,13 +139,7 @@ internal sealed partial class GuiLayout
     {
         const GuiPart Part = GuiPart.Target;
         var box = target;
-        var arm = box.Size * 0.5f * Math.Clamp(item.Progress ?? 0, GuiStyle.LeastCorner, 1f);
-        foreach (var (name, right, down) in new[] { ("a", false, false), ("b", true, false), ("c", true, true), ("d", false, true) })
-        {
-            var corner = (box.Position + new Vector2(right ? box.Size.X : 0, down ? box.Size.Y : 0)).Round();
-            var (from, to) = ((corner + new Vector2(right ? -arm.X : arm.X, 0)).Round(), (corner + new Vector2(0, down ? -arm.Y : arm.Y)).Round());
-            marks.Add(new CornerMark(Part, "corner " + name, Around(from, corner, to), GuiTone.White, from, corner, to) { Shadow = GuiStyle.ShadowOfMarks });
-        }
+        Corners(Part, box, box.Size * 0.5f * Math.Clamp(item.Progress ?? 0, GuiStyle.LeastCorner, 1f));
 
         var lines = Lines(item.Why).ToList();
         var width = lines.Select(l => LineWidth(l.Line)).Append(Width(item.Title, GuiText.Title)).Max();
@@ -160,6 +161,16 @@ internal sealed partial class GuiLayout
         if (alt)
         {
             RestingAlt(Part, At(RestingAltWidth()), y + title + (sizes.KeyHeight(GuiText.RestingKey) / 2));
+        }
+    }
+
+    private void Corners(GuiPart part, Rect2 box, Vector2 arm)
+    {
+        foreach (var (name, right, down) in new[] { ("a", false, false), ("b", true, false), ("c", true, true), ("d", false, true) })
+        {
+            var corner = (box.Position + new Vector2(right ? box.Size.X : 0, down ? box.Size.Y : 0)).Round();
+            var (from, to) = ((corner + new Vector2(right ? -arm.X : arm.X, 0)).Round(), (corner + new Vector2(0, down ? -arm.Y : arm.Y)).Round());
+            marks.Add(new CornerMark(part, "corner " + name, Around(from, corner, to), GuiTone.White, from, corner, to) { Shadow = GuiStyle.ShadowOfMarks });
         }
     }
 
@@ -254,80 +265,6 @@ internal sealed partial class GuiLayout
             y += Height(item) + sizes.PartGap;
         }
     }
-
-    // The heading, a line for each thing, and why. Where there is no room the list follows the chosen thing, and three
-    // dots under or over the keys say that it goes on.
-    private void Bag(List<GuiItem> bag, float top, bool alt)
-    {
-        const GuiPart Part = GuiPart.Bag;
-        // Under what is said at the top, and over the card where it does not stand beside it.
-        var at = sizes.BagAt with { Y = Math.Max(sizes.BagAt.Y, top) };
-        var width = Math.Min(sizes.BagWidth, sizes.Window.X - (2 * at.X));
-        var under = cardBegins < at.X + width + sizes.ThingGap ? TopOf(GuiPart.Doing, sizes.Window.Y) - sizes.ThingGap : sizes.Window.Y;
-        var bottom = Math.Min(under, sizes.Window.Y - sizes.BagAt.Y);
-        var keyHeight = sizes.KeyHeight(GuiText.Key);
-        var indent = keyHeight + sizes.KeyGap;
-        var step = keyHeight + (2 * sizes.KeyGap);
-        var y = at.Y;
-        Key(Part, "close", bag[0].Key, new Vector2(at.X, y), GuiText.Key, GuiTone.White);
-        Words(Part, "heading", bag[0].Title, at.X + indent, y + (keyHeight / 2), GuiText.Heading);
-        FactsToTheRight(bag[0].Facts, "load ", at.X + width, y + (keyHeight / 2));
-        y += keyHeight + sizes.KeyGap;
-
-        var things = bag.Skip(1).ToList();
-        var room = Math.Max(1, (int)((bottom - y - (2 * sizes.LineOf(GuiText.Small))) / step));
-        var chosen = things.FindIndex(t => t.Key.Length > 0);
-        var first = Math.Clamp(chosen - room + 1, 0, Math.Max(0, things.Count - room));
-        if (first > 0)
-        {
-            GoesOn("before", at.X, keyHeight, y - (sizes.KeyGap / 2));
-        }
-
-        foreach (var (thing, i) in things.Skip(first).Take(room).Select((t, i) => (t, i)))
-        {
-            Hairline("line " + i, at.X, y, width);
-            var middle = y + (step / 2);
-            if (thing.Key.Length > 0)
-            {
-                // The chosen thing has the one key of the bag; the rows of the locker and the bank have a number each.
-                Key(Part, bag[0].Key == "B" ? "key" : "key " + thing.Key, thing.Key, new Vector2(at.X, middle - (keyHeight / 2)), GuiText.Key, thing.Now ? GuiTone.Now : GuiTone.White);
-            }
-
-            Words(Part, "thing " + i, thing.Title, at.X + indent, middle, thing.Key.Length > 0 ? GuiText.Title : GuiText.QuietTitle);
-            FactsToTheRight(thing.Facts, $"thing {i} ", at.X + width, middle);
-            y += step;
-        }
-
-        Hairline("last line", at.X, y, width);
-        if (first + room < things.Count)
-        {
-            GoesOn("after", at.X, keyHeight, y + (sizes.KeyGap / 2));
-        }
-
-        if (bag[0].Why is { } why)
-        {
-            Paragraph(Part, why, at.X + indent, y + sizes.PartGap, width - indent);
-        }
-        else if (alt)
-        {
-            RestingAlt(Part, at.X + indent, y + sizes.KeyGap + (sizes.KeyHeight(GuiText.RestingKey) / 2));
-        }
-    }
-
-    private void GoesOn(string name, float x, float width, float middle)
-    {
-        var dot = MathF.Ceiling(sizes.Dot / 2);
-        for (var i = -1; i <= 1; i++)
-        {
-            Dot(GuiPart.Bag, $"{name} {i}", MathF.Round(x + (width / 2)) + (i * 2 * dot), middle, dot, true);
-        }
-    }
-
-    private void Hairline(string name, float x, float y, float width) =>
-        marks.Add(new LineMark(GuiPart.Bag, name, new Rect2(x, MathF.Round(y), width, sizes.Hairline), GuiTone.Unreached));
-
-    private void FactsToTheRight(IReadOnlyList<string> facts, string name, float right, float middle) =>
-        Facts(GuiPart.Bag, facts, right - FactsWidth(facts, GuiText.Small), middle, name, GuiText.Small, GuiTone.Dimmed);
 
     private static string Why(int line) => "why " + line.ToString(CultureInfo.InvariantCulture);
 

@@ -26,7 +26,7 @@ public static partial class GuiMatch
         }
 
         var (fits, stays) = WhatFits(sees, near);
-        if (ThingNear(sees) is { } nearer && (!fits || GuiWords.TooMuch([.. InBag(sees).Select(c => CrateMeasures.Of(c.Recipe))], CrateMeasures.Of(nearer.Recipe), sees.Ore) is null))
+        if (ThingNear(sees) is { } nearer && (!fits || GuiWords.TooMuch([.. InBag(sees).Select(c => Packed.Of(c.Recipe))], Packed.Of(nearer.Recipe), sees.Ore) is null))
         {
             return null;
         }
@@ -80,7 +80,7 @@ public static partial class GuiMatch
     // As the cell server reckons it (Cell.TryEmpty): the things first, in their order, and then the ore that there is room for.
     private static (bool Fits, EmptiedStays Stays) WhatFits(ClientSees sees, BackpackNear near)
     {
-        List<CrateMeasures> packed = [.. InBag(sees).Select(c => CrateMeasures.Of(c.Recipe))];
+        List<Packed> packed = [.. InBag(sees).Select(c => Packed.Of(c.Recipe))];
         var along = sees.Carried.Count(c => CountsAlong(sees, c.Id));
         var (fits, stays) = (false, EmptiedStays.None);
         foreach (var thing in near.Things)
@@ -90,9 +90,9 @@ public static partial class GuiMatch
             {
                 stays |= EmptiedStays.Along;
             }
-            else if (RecipeOf(thing.Recipe) is { } recipe && Backpack.Fits(packed, CrateMeasures.Of(recipe), sees.Ore) == BackpackFit.Fits)
+            else if (RecipeOf(thing.Recipe) is { } recipe && Backpack.Fits(packed, Packed.Of(recipe), sees.Ore) == BackpackFit.Fits)
             {
-                packed.Add(CrateMeasures.Of(recipe));
+                packed.Add(Packed.Of(recipe));
                 along += counts ? 1 : 0;
                 fits = true;
             }
