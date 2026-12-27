@@ -163,6 +163,18 @@ public class SuitFilesTests
     public void UnderACombatSuitsHelmetNoHairIsDrawn(string who, string suit) =>
         Assert.DoesNotContain(Triangles($"client/suits/{who}_{suit}.glb").Keys, name => name.StartsWith("Hair", StringComparison.Ordinal));
 
+    [Theory]
+    [InlineData("woman", "coat")]
+    [InlineData("man", "coat")]
+    [InlineData("woman", "hunter")]
+    [InlineData("man", "hunter")]
+    public void UnderTheHatOfACoatTheHairIsSeenNearByAndFartherOff(string who, string suit)
+    {
+        var parts = Triangles($"client/suits/{who}_{suit}.glb");
+
+        Assert.InRange(parts.GetValueOrDefault("Hair1"), 1, parts.GetValueOrDefault("Hair") - 1);
+    }
+
     private static bool IsClosed(string who, string suit) => SuitMeasures.Read(File.ReadAllText(RepoFile($"client/suits/{who}_{suit}.json"))).Sealed;
 
     /// <summary>The numbers of one kind that a mesh has, four for each corner, laid close as the tools do.</summary>
