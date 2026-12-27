@@ -103,6 +103,14 @@ public partial class ClientWiringTests
         Assert.Contains("NewSlider(VolumeSlider.SilentDb, VolumeSlider.FullDb, 1, SoundSettings.WindDb)", bench, StringComparison.Ordinal);
     }
 
+    // Whether the Welcome is there in the very first step is up to the clock, and the figures' first steps are not even: a drawing came out in one of two ways.
+    [Fact]
+    public void ADrawnTimelineAsksTheNetworkFromTheSecondStepOn()
+    {
+        Assert.Matches(AsksFromTheSecondStep(), Match);
+        Assert.Single(MatchFiles.SelectMany(f => Polls().Matches(f)));
+    }
+
     // The frame of one who aims goes by the camera and the players as they stand when the picture is drawn: asked for before them it trails a picture behind.
     [Fact]
     public void TheAimsFrameFollowsWhenTheCameraAndThePlayersHaveTheirPlaces()
@@ -122,6 +130,12 @@ public partial class ClientWiringTests
 
     [GeneratedRegex(@"\bjob = jobNow;(?:(?!break;)[\s\S])*?\bjobAtMs = Time\.GetTicksMsec\(\);")]
     private static partial Regex JobIsTaken();
+
+    [GeneratedRegex(@"if \(timeline is null \|\| Engine\.GetProcessFrames\(\) > 0\)\s*\{\s*connection\?\.Poll\(\);\s*\}")]
+    private static partial Regex AsksFromTheSecondStep();
+
+    [GeneratedRegex(@"\bconnection\??\.Poll\(\)")]
+    private static partial Regex Polls();
 
     [GeneratedRegex(@"TapActions =\s*\[(.*?)\];", RegexOptions.Singleline)]
     private static partial Regex TapActions();
