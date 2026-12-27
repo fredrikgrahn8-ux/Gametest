@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Places;
 using Gametest.Logic.Things;
 using Gametest.Rules.Protocol;
 
@@ -508,4 +509,49 @@ public class PresetTests
     [InlineData(""" "logOut": null """)]
     public void LogOutThatIsNotTrueOrFalseIsRefused(string rest) =>
         Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + "," + rest + "}"));
+
+    [Fact]
+    public void FightCarIsATrial() =>
+        Assert.Equal(new TrialRules(60, 100), Load("fight-car").Trial);
+
+    [Fact]
+    public void NoOtherPresetIsATrial()
+    {
+        var trials = Directory.GetFiles(Path.Combine(RepoRoot(), "cluster", "presets"), "*.json")
+            .Where(file => Preset.Parse(File.ReadAllText(file)).Trial is not null)
+            .Select(Path.GetFileNameWithoutExtension);
+
+        Assert.Equal(["fight-car"], trials);
+        Assert.Null(Preset.Parse("{" + OnePlace + "}").Trial);
+    }
+
+    [Theory]
+    [InlineData(1, 2)]
+    [InlineData(59, 60)]
+    public void ATrialIsReadInTurnsFromItsSeconds(int up, int whole) =>
+        Assert.Equal(new TrialRules((uint)up * 10, (uint)whole * 10), Preset.Parse("{" + OnePlace + $$""", "trial": { "upAfterSeconds": {{up}}, "wholeAfterSeconds": {{whole}} } }""").Trial);
+
+    [Theory]
+    [InlineData(""" "outpost": true, "trial": { "upAfterSeconds": 6, "wholeAfterSeconds": 10 } """, "The preset is a trial and has the outpost; in a world with the outpost a fall has its price.")]
+    [InlineData(""" "outpost": true, "distress": true, "trial": { "upAfterSeconds": 6, "wholeAfterSeconds": 10 } """, "The preset is a trial and has the outpost; in a world with the outpost a fall has its price.")]
+    [InlineData(""" "distress": true, "trial": { "upAfterSeconds": 6, "wholeAfterSeconds": 10 } """, "The preset has the distress signal but no outpost; the outpost is where one wakes.")]
+    [InlineData(""" "trial": { "wholeAfterSeconds": 10 } """, "The preset's trial stands up after 0 and is whole after 10 seconds; whole seconds from 1 to 60 are needed, the second the larger.")]
+    [InlineData(""" "trial": { "upAfterSeconds": 6 } """, "The preset's trial stands up after 6 and is whole after 0 seconds; whole seconds from 1 to 60 are needed, the second the larger.")]
+    [InlineData(""" "trial": { "upAfterSeconds": 0, "wholeAfterSeconds": 10 } """, "The preset's trial stands up after 0 and is whole after 10 seconds; whole seconds from 1 to 60 are needed, the second the larger.")]
+    [InlineData(""" "trial": { "upAfterSeconds": -1, "wholeAfterSeconds": 10 } """, "The preset's trial stands up after -1 and is whole after 10 seconds; whole seconds from 1 to 60 are needed, the second the larger.")]
+    [InlineData(""" "trial": { "upAfterSeconds": 6, "wholeAfterSeconds": 61 } """, "The preset's trial stands up after 6 and is whole after 61 seconds; whole seconds from 1 to 60 are needed, the second the larger.")]
+    [InlineData(""" "trial": { "upAfterSeconds": 61, "wholeAfterSeconds": 62 } """, "The preset's trial stands up after 61 and is whole after 62 seconds; whole seconds from 1 to 60 are needed, the second the larger.")]
+    [InlineData(""" "trial": { "upAfterSeconds": 6, "wholeAfterSeconds": 6 } """, "The preset's trial stands up after 6 and is whole after 6 seconds; whole seconds from 1 to 60 are needed, the second the larger.")]
+    [InlineData(""" "trial": { "upAfterSeconds": 10, "wholeAfterSeconds": 6 } """, "The preset's trial stands up after 10 and is whole after 6 seconds; whole seconds from 1 to 60 are needed, the second the larger.")]
+    public void ABadTrialIsRefused(string rest, string says) =>
+        Assert.Equal(says, Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + "," + rest + "}")).Message);
+
+    [Fact]
+    public void ATrialMayHaveABorder()
+    {
+        var preset = Preset.Parse("{" + OnePlace + """, "border": { "xCm": 0, "west": 1, "east": 2 }, "trial": { "upAfterSeconds": 6, "wholeAfterSeconds": 10 } }""");
+
+        Assert.Equal(new TrialRules(60, 100), preset.Trial);
+        Assert.Equal(new HashSet<int> { 1, 2 }, preset.Partition.Servers);
+    }
 }
