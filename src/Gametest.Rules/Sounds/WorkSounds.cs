@@ -35,9 +35,10 @@ public sealed class WorkSounds
             yield break;
         }
 
+        // A voice plays the recording that it was begun with for as long as the key runs on, so each recording has a key of its own.
         if (work.Working && LoopOf(work.Job, work.Step) is { } own && Heard(seen, work, StrengthOf(work.Job, work.Step, work.Way)) is { } heard)
         {
-            yield return At(own, heard, seen, work.Place, PitchOf(work.Way), "work");
+            yield return At(own, heard, seen, work.Place, PitchOf(work.Way), $"work-{own}");
         }
 
         // The other hand's window plays its own work. Which way the other works in is not told, so it is played as the safe one.

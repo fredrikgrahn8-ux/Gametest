@@ -48,15 +48,15 @@ public class GuiDistressTests
 
     private static string Said(GuiItem item) => string.Join(" / ", (string[])[item.Title, .. item.Facts]);
 
-    // Where nobody can call for help the words stay as they were: there is no other way out.
+    // Where nobody can call for help there is no way out: one who starts the game again is still down.
     [Fact]
-    public void WithoutTheSignalOneWhoIsDownIsToldToStartAgain()
+    public void WithoutTheSignalOneWhoIsDownIsToldThatOneStaysDown()
     {
         foreach (var facts in new[] { null, new DistressFacts() })
         {
             var items = Shown(Sees(facts, Lies));
-            Assert.Equal("You cannot move or work. Start the game again.", Word(items).Why);
-            Assert.Equal("You are down / start the game again", Said(Word(Shown(Sees(facts, Lies), true))));
+            Assert.Equal("You cannot move or work. You stay down.", Word(items).Why);
+            Assert.Equal("You are down / you stay down", Said(Word(Shown(Sees(facts, Lies), true))));
             Assert.DoesNotContain(items, i => i.Kind == GuiKind.Card || i.Now);
         }
     }

@@ -9,7 +9,7 @@ uniform sampler2D forms : filter_linear_mipmap_anisotropic, repeat_disable;
 // How high the ground is: see highland.gdshaderinc for how far it goes.
 uniform sampler2D ground_high : filter_linear, repeat_disable;
 #ifdef CLIFF
-// The ground's own pictures of red rock, for what is finer on the cliff than its scan has: see highland_ground.gdshader.
+// The ground's own pictures of red rock, for what is finer on the cliff than its scan has: see highland_ground.gdshaderinc.
 uniform sampler2DArray fine_colours : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray fine_forms : filter_linear_mipmap_anisotropic, repeat_enable;
 #endif

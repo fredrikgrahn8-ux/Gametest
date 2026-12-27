@@ -27,6 +27,13 @@ internal sealed class OutpostTown : IDisposable
     private const float LitAll = 0.9f;
     private const float LateUntil = 0.75f;
 
+    // Kept, for they are told in every picture: a text given instead would make a name each time.
+    private static readonly StringName Lit = "lit";
+    private static readonly StringName LitLate = "lit_late";
+    private static readonly StringName Wet = "wet";
+    private static readonly StringName Raining = "raining";
+    private static readonly StringName Wind = "wind";
+
     private readonly List<ArrayMesh> meshes = [];
     private readonly List<(MeshInstance3D Instance, int Level)> drawn = [];
     private readonly List<MeshInstance3D> shades = [];
@@ -147,11 +154,11 @@ internal sealed class OutpostTown : IDisposable
     public void Tell(float low, float night, float wet, float raining, float wind, float dim = 0)
     {
         var lit = Math.Max(Mathf.SmoothStep(LitFrom, LitAll, low), 0.75f * dim);
-        Give("lit", lit);
-        Give("lit_late", lit * (1 - Mathf.SmoothStep(LateUntil, LateUntil + 0.02f, night)));
-        Give("wet", wet);
-        Give("raining", raining);
-        Give("wind", wind);
+        Give(Lit, lit);
+        Give(LitLate, lit * (1 - Mathf.SmoothStep(LateUntil, LateUntil + 0.02f, night)));
+        Give(Wet, wet);
+        Give(Raining, raining);
+        Give(Wind, wind);
         lights!.Show(lit, Math.Max(raining, 0.6f * dim));
         var tone = new Color(0.66f, 0.68f, 0.7f).Lerp(new Color(0.42f, 0.36f, 0.35f), low).Lerp(new Color(0.05f, 0.06f, 0.085f), night);
         air!.Tell(wind, hasRain ? raining : 0, tone.Darkened(0.35f * dim));
@@ -180,7 +187,7 @@ internal sealed class OutpostTown : IDisposable
     }
 
     // What is near and what is far off are of the same stuff.
-    private void Give(string name, Variant value)
+    private void Give(StringName name, Variant value)
     {
         surface.SetShaderParameter(name, value);
         farther.SetShaderParameter(name, value);

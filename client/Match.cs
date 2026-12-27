@@ -773,7 +773,14 @@ public partial class Match : Node3D
     public override void _Process(double delta)
     {
         taps.NextFrame();
-        connection?.Poll();
+
+        // A drawn timeline asks from its second step on. Whether the Welcome is there in the first is up to the clock, and since the
+        // first steps are not even, the figures would stand a part of a frame further into their movements.
+        if (timeline is null || Engine.GetProcessFrames() > 0)
+        {
+            connection?.Poll();
+        }
+
         if (handoff?.PollTake() == true)
         {
             DisplayServer.WindowMoveToForeground();
@@ -944,8 +951,8 @@ public partial class Match : Node3D
         }
 
         // A tap can be shorter than a frame: then it was pressed in this one and is up already.
-        var shoulderDown = keys.IsDown("shoulder") || Input.IsActionJustPressed("shoulder") || padShoulder;
-        padShoulder &= Input.IsActionPressed("wear");
+        var shoulderDown = keys.IsDown("shoulder") || Input.IsActionJustPressed(actionNames["shoulder"]) || padShoulder;
+        padShoulder &= Input.IsActionPressed(actionNames["wear"]);
         shoulder.Look(Plays ? shoulderDown : null, delta);
         PlaceCamera();
         buoys.Refresh(camera.GlobalPosition, OnGround);
@@ -1420,7 +1427,7 @@ public partial class Match : Node3D
 
         switch (@event)
         {
-            case not null when handoff is not null && @event.IsActionPressed("hand_over"):
+            case not null when handoff is not null && @event.IsActionPressed(actionNames["hand_over"]):
                 bagHand.LetGo();
                 Input.MouseMode = Input.MouseModeEnum.Visible;
                 gamepadPlays = false;
@@ -1433,7 +1440,7 @@ public partial class Match : Node3D
                 (askingUntilMs, askNextAtMs) = (pressedAt + 1_000, pressedAt);
                 AskOtherToTake(pressedAt);
                 break;
-            case not null when @event.IsActionPressed("release_mouse"):
+            case not null when @event.IsActionPressed(actionNames["release_mouse"]):
                 bagHand.LetGo();
 
                 // Escape or Start: the mouse and the gamepad both let go. Behind the screen a click does not take the mouse again, so it comes back by itself.
@@ -1455,35 +1462,35 @@ public partial class Match : Node3D
             case InputEventMouseMotion motion when Input.MouseMode == Input.MouseModeEnum.Captured:
                 Look(motion.Relative.X * CameraSettings.MouseDegreesPerPixel, motion.Relative.Y * CameraSettings.MouseDegreesPerPixel);
                 break;
-            case InputEventMouseButton when @event.IsActionPressed("zoom_in") || @event.IsActionPressed("zoom_out"):
+            case InputEventMouseButton when @event.IsActionPressed(actionNames["zoom_in"]) || @event.IsActionPressed(actionNames["zoom_out"]):
                 // The wheel zooms only while the mouse is captured, and never captures it: a scroll is not a click.
-                if (Input.MouseMode == Input.MouseModeEnum.Captured && !WheelChooses(@event.IsActionPressed("zoom_in")))
+                if (Input.MouseMode == Input.MouseModeEnum.Captured && !WheelChooses(@event.IsActionPressed(actionNames["zoom_in"])))
                 {
-                    Zoom(@event.IsActionPressed("zoom_in"));
+                    Zoom(@event.IsActionPressed(actionNames["zoom_in"]));
                 }
 
                 break;
-            case InputEventJoypadButton when fromGamepad && (@event.IsActionPressed("zoom_in") || @event.IsActionPressed("zoom_out")):
+            case InputEventJoypadButton when fromGamepad && (@event.IsActionPressed(actionNames["zoom_in"]) || @event.IsActionPressed(actionNames["zoom_out"])):
                 // The d-pad zooms, and takes the controls as any other gamepad button does.
                 gamepadPlays = true;
-                Zoom(@event.IsActionPressed("zoom_in"));
+                Zoom(@event.IsActionPressed(actionNames["zoom_in"]));
                 break;
-            case InputEventJoypadButton when fromGamepad && @event.IsActionPressed("run"):
+            case InputEventJoypadButton when fromGamepad && @event.IsActionPressed(actionNames["run"]):
                 // The run stick pressed: with work held it changes the way, read and cleared in _Process.
                 gamepadPlays = true;
                 padRunPressed = true;
                 break;
-            case InputEventJoypadButton when fromGamepad && @event.IsActionPressed("wear") && keys.IsDown("free_look"):
+            case InputEventJoypadButton when fromGamepad && @event.IsActionPressed(actionNames["wear"]) && keys.IsDown("free_look"):
                 // The look stick pressed while one looks round is the key of the other camera, and puts nothing on.
                 gamepadPlays = true;
                 padShoulder = true;
                 break;
-            case InputEventJoypadButton when fromGamepad && (@event.IsActionPressed("put_down") || @event.IsActionPressed("give")):
+            case InputEventJoypadButton when fromGamepad && (@event.IsActionPressed(actionNames["put_down"]) || @event.IsActionPressed(actionNames["give"])):
                 // The D-pad left and right: with work held they press the two abilities, read and cleared in _Process;
                 // without, they put down and give in BackpackKeys.
                 gamepadPlays = true;
-                padAbility1Pressed |= @event.IsActionPressed("put_down");
-                padAbility2Pressed |= @event.IsActionPressed("give");
+                padAbility1Pressed |= @event.IsActionPressed(actionNames["put_down"]);
+                padAbility2Pressed |= @event.IsActionPressed(actionNames["give"]);
                 break;
             case InputEventJoypadButton or InputEventJoypadMotion when fromGamepad:
                 gamepadPlays = true;

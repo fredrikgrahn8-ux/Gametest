@@ -157,13 +157,56 @@ public partial class ClientWiringTests
     public void WhatIsHeldInTheBagIsLetGoWhenTheMouseOrTheBagIsGone()
     {
         var match = Match.ReplaceLineEndings("\n");
-        Assert.Contains("@event.IsActionPressed(\"hand_over\"):\n                bagHand.LetGo();\n", match, StringComparison.Ordinal);
-        Assert.Contains("@event.IsActionPressed(\"release_mouse\"):\n                bagHand.LetGo();\n", match, StringComparison.Ordinal);
+        Assert.Contains("@event.IsActionPressed(actionNames[\"hand_over\"]):\n                bagHand.LetGo();\n", match, StringComparison.Ordinal);
+        Assert.Contains("@event.IsActionPressed(actionNames[\"release_mouse\"]):\n                bagHand.LetGo();\n", match, StringComparison.Ordinal);
         Assert.Contains("        hasControls = value;\n        bagHand.LetGo();\n", match, StringComparison.Ordinal);
 
         // Before the return for the only window.
         Assert.Matches(@"_Notification\(int what\)\n    \{\n        if \(what == NotificationWMWindowFocusOut\)\n        \{[^}]*bagHand\.LetGo\(\);", match);
         Assert.Matches(@"if \(!bagOpen\)\n        \{[^}]*bagHand\.LetGo\(\);\n            screen\.Point\(null\);\n        \}", Body("private void LookAtScreen(ulong now)"));
+    }
+
+    // The comrade at the silo read of the alarm and heard none, and work went on sounding when the line was lost. What is told is told
+    // each frame, and from where the messages are taken: a time that is never set makes all the work silent, for good.
+    [Fact]
+    public void TheEarIsToldOfTheSiloOfTheAlarmThatIsHeardAndOfTheLine()
+    {
+        var sound = ClientProject.RepoFile("client", "Match.Sound.cs");
+        string[] told =
+        [
+            "Work = SoundWork(xCm, zCm),",
+            "return SiloSounds.Of(new SiloTold",
+            "IsUp = connection?.IsUp ?? false,",
+            "SilentMs = (long)(now - Math.Min(now, lastWorldAtMs)),",
+            "Place = welcome!.Silo ? SoundPlaceOf(Silo.XCm, Silo.ZCm, xCm, zCm) : null,",
+            "Job = job,",
+            "JobAgeMs = (long)(now - Math.Min(now, jobAtMs)),",
+            "AlarmFrom = heardSounds.AlarmNow((long)now) is { } alarm ? SoundRoughly(alarm.BearingCentiDegrees, alarm.DistanceMetres) : null,",
+        ];
+
+        Assert.All(told, t => Assert.Contains(t, sound, StringComparison.Ordinal));
+        Assert.Matches(WorldIsHeardOf(), Match);
+        Assert.Matches(JobIsTaken(), Match);
+        Assert.Contains("OnHeard(heard);", Match, StringComparison.Ordinal);
+        Assert.Contains("heardSounds.Take(heard, (long)Time.GetTicksMsec());", ClientProject.RepoFile("client", "Match.Heard.cs"), StringComparison.Ordinal);
+    }
+
+    // The master's volume comes after its limiter: a slider that went to 6 dB took all of it over the ceiling. What is held is held by Volumes.
+    [Fact]
+    public void TheSoundPagesSlidersEndWhereTheVolumesDo()
+    {
+        var bench = ClientProject.RepoFile("client", "Audio", "SoundBench.cs");
+
+        Assert.Contains("NewSlider(VolumeSlider.SilentDb, VolumeSlider.FullDb, 1, SoundSettings.AllDb)", bench, StringComparison.Ordinal);
+        Assert.Contains("NewSlider(VolumeSlider.SilentDb, VolumeSlider.FullDb, 1, SoundSettings.WindDb)", bench, StringComparison.Ordinal);
+    }
+
+    // Whether the Welcome is there in the very first step is up to the clock, and the figures' first steps are not even: a drawing came out in one of two ways.
+    [Fact]
+    public void ADrawnTimelineAsksTheNetworkFromTheSecondStepOn()
+    {
+        Assert.Matches(AsksFromTheSecondStep(), Match);
+        Assert.Single(MatchFiles.SelectMany(f => Polls().Matches(f)));
     }
 
     // The frame of one who aims goes by the camera and the players as they stand when the picture is drawn: asked for before them it trails a picture behind.
@@ -186,6 +229,19 @@ public partial class ClientWiringTests
         Assert.True(from > 0, $"client/MatchGui.cs no longer has \"{head}\": change the test with it");
         return OnScreen[from..OnScreen.IndexOf("\n    }\n", from, StringComparison.Ordinal)];
     }
+
+    // Both with the time beside them, in the same braces and in the same case.
+    [GeneratedRegex(@"if \(message is Positions positions\)\s*\{[^{}]*\blastWorldAtMs = Time\.GetTicksMsec\(\);")]
+    private static partial Regex WorldIsHeardOf();
+
+    [GeneratedRegex(@"\bjob = jobNow;(?:(?!break;)[\s\S])*?\bjobAtMs = Time\.GetTicksMsec\(\);")]
+    private static partial Regex JobIsTaken();
+
+    [GeneratedRegex(@"if \(timeline is null \|\| Engine\.GetProcessFrames\(\) > 0\)\s*\{\s*connection\?\.Poll\(\);\s*\}")]
+    private static partial Regex AsksFromTheSecondStep();
+
+    [GeneratedRegex(@"\bconnection\??\.Poll\(\)")]
+    private static partial Regex Polls();
 
     // One who is stopped by what the client does not know of is put back at something unseen.
     [Fact]

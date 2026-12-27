@@ -73,13 +73,14 @@ public partial class BuoyView : Node3D
         {
             var ofLine = BuoyLine.NumberOf(sensor.Id) > 0;
             var root = new Node3D { Name = $"Buoy{sensor.Id}", Visible = false };
-            root.AddChild(new MeshInstance3D
+            var mast = new MeshInstance3D
             {
                 Name = "Post",
                 Mesh = new CylinderMesh { TopRadius = PostWidthMetres / 2, BottomRadius = PostWidthMetres / 2, Height = PostHeightMetres },
                 MaterialOverride = new StandardMaterial3D { AlbedoColor = PostColour },
                 Position = new Vector3(0, PostHeightMetres / 2, 0),
-            });
+            };
+            root.AddChild(mast);
             var top = new MeshInstance3D
             {
                 Name = "Top",
@@ -94,13 +95,13 @@ public partial class BuoyView : Node3D
             }
 
             AddChild(root);
-            posts[sensor.Id] = new Post(sensor, root, top, light);
+            posts[sensor.Id] = new Post(sensor, root, mast, top, light);
         }
     }
 
     /// <summary>The posts: whoever draws them in another form does it in their places, and hides the post, but not the top, by its layers.</summary>
     internal IEnumerable<(Node3D Root, MeshInstance3D Post, bool IsLit)> Posts =>
-        posts.Values.Select(p => (p.Root, p.Root.GetNode<MeshInstance3D>("Post"), ReferenceEquals(p.Top.MaterialOverride, LitMaterial)));
+        posts.Values.Select(p => (p.Root, p.Mast, ReferenceEquals(p.Top.MaterialOverride, LitMaterial)));
 
     // A point of a few pixels at any distance, in the top's middle: near by the top hides it.
     private static MeshInstance3D FarLight() => new()
@@ -167,5 +168,5 @@ public partial class BuoyView : Node3D
         }
     }
 
-    private sealed record Post(Sensor Sensor, Node3D Root, MeshInstance3D Top, MeshInstance3D? Light);
+    private sealed record Post(Sensor Sensor, Node3D Root, MeshInstance3D Mast, MeshInstance3D Top, MeshInstance3D? Light);
 }
