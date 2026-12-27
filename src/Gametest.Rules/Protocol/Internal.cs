@@ -570,7 +570,7 @@ public sealed record LedgerSumReply(
 
 /// <summary>
 /// Cell server or bot check to economy service, request: who holds each thing, and where those on the ground lie; with
-/// <paramref name="Holdings"/> also what each player, actor and order holds of cells, ore and papers.
+/// <paramref name="Holdings"/> also what each player, actor and order holds of cells, ore and papers, and the ore in each thing.
 /// </summary>
 [MessagePackObject]
 public sealed record ThingsRequest([property: Key(0)] bool Holdings = false) : IInternalMessage
@@ -579,7 +579,7 @@ public sealed record ThingsRequest([property: Key(0)] bool Holdings = false) : I
 }
 
 /// <summary>
-/// One thing and its holder: the ground (with its place), a player, a player's locker or a backpack (XCm and ZCm 0); and for a
+/// One thing and its holder: the ground (with its place), a player, a player's locker, a backpack or the bank's vault (XCm and ZCm 0); and for a
 /// backpack on the ground the order it was left in (<see cref="Gametest.Logic.Ledger.ThingHolding.Placed"/>).
 /// </summary>
 [MessagePackObject]
@@ -599,8 +599,8 @@ public sealed record HoldingNow(
     [property: Key(2)] long Amount);
 
 /// <summary>
-/// Economy service to the asker: every thing a player, a locker or the ground holds now, in asset order, and when asked for what
-/// each player, actor and order holds of cells, ore and papers (an account not listed holds none); null when not asked for.
+/// Economy service to the asker: every thing a player, a locker, a backpack, the vault or the ground holds now, in asset order, and when asked for what
+/// each player, actor and order holds of cells, ore and papers, and the ore in each thing (an account not listed holds none); null when not asked for.
 /// </summary>
 [MessagePackObject]
 public sealed record ThingsReply(

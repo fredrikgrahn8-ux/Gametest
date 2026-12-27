@@ -510,7 +510,7 @@ void fragment() {
 		look.tone = mix(look.tone, vec3(0.13, 0.052, 0.022) * (1.0 + 0.8 * fine.y), rusty);
 		look.metal *= 1.0 - rusty;
 		look.rough = mix(look.rough, 0.85, rusty);
-		// An edge of stone is knocked pale, and one of wood too.
+		// An edge is knocked pale, of all but steel.
 		look.tone *= 1.0 + 0.4 * edge * ramp(-0.2, 0.3, fine.x) * (1.0 - steel);
 		// Earth that drops have thrown up.
 		if (stuff != SLAB) {

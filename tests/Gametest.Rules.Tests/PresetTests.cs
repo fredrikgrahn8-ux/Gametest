@@ -60,6 +60,18 @@ public class PresetTests
     }
 
     [Fact]
+    public void ACarFlagGivesTheCarAndEveryOtherPresetHasNone()
+    {
+        Assert.True(Preset.Parse("{" + OnePlace + """, "car": true }""").Car);
+        Assert.False(Preset.Parse("{" + OnePlace + "}").Car);
+
+        var withCar = Directory.GetFiles(Path.Combine(RepoRoot(), "cluster", "presets"), "*.json")
+            .Where(file => Preset.Parse(File.ReadAllText(file)).Car)
+            .Select(Path.GetFileNameWithoutExtension);
+        Assert.Equal(["fight-car"], withCar);
+    }
+
+    [Fact]
     public void TheRepairNeedsTheSilo()
     {
         Assert.Throws<InvalidDataException>(() => Preset.Parse("{ \"name\": \"x\", \"repair\": true, \"places\": [ { \"xCm\": 0, \"zCm\": 0, \"headingCentiDegrees\": 0 } ] }"));

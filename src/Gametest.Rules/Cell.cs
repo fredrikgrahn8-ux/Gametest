@@ -143,6 +143,12 @@ public sealed partial class Cell
     public bool Silo { get; init; }
 
     /// <summary>
+    /// Whether the world has the fallen lift car (<see cref="Gametest.Logic.Places.TheCar"/>); every <see cref="Welcome"/> says
+    /// so, and its things are solid only then.
+    /// </summary>
+    public bool Car { get; init; }
+
+    /// <summary>
     /// Whether <see cref="Work"/> watches each member's step for its disturbance (<see cref="Disturbances"/>), answers
     /// it (<see cref="TryUseAbility"/>) and sets off the alarm; false by default, so a cell that is not told works as
     /// before (Ruling 10). The cell server sets it with <see cref="Silo"/>.

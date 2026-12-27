@@ -152,7 +152,7 @@ how | You can go on meanwhile.
 how | You can let go: the work waits.
 how | You can wear it. It goes in your backpack: [B].
 how | You cannot move or work.
-still "start the game again" | You cannot move or work. Start the game again.
+still "you stay down" | You cannot move or work. You stay down.
 still "step closer" | You cannot reach it from here.
 gone "the card has no key and says no torch or no tool" | You cannot stop it. Warn your comrade.
 how | You go on working here while you play in the other window. Click here to stop.

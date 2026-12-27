@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 41;
+    public const int Version = 43;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -68,8 +68,8 @@ public readonly record struct State(
 [UnionTag(typeof(DistressNow), 40)]
 [UnionTag(typeof(BackpackNear), 41)]
 [UnionTag(typeof(Emptied), 42)]
-[UnionTag(typeof(LogOutAsk), 43)]
-[UnionTag(typeof(LeavingNow), 44)]
+[UnionTag(typeof(LogOutAsk), 44)]
+[UnionTag(typeof(LeavingNow), 45)]
 public interface IMessage
 {
 }
@@ -125,9 +125,10 @@ public sealed record PlayerState(
 /// <c>Gametest.Logic.HelmetKind</c> as a byte: 0 simple, 1 sensor. <paramref name="DayMs"/> is the time of day, in
 /// milliseconds into the four-hour day (<c>Gametest.Rules.DayClock</c>), and <paramref name="DayFixed"/> whether the
 /// preset pins it, so the client does not run it on. <paramref name="Outpost"/> is whether the world has the outpost and
-/// its zones, and <paramref name="BuoyLine"/> whether the line of buoys stands across the valley.
+/// its zones, <paramref name="BuoyLine"/> whether the line of buoys stands across the valley, and <paramref name="Car"/>
+/// whether the world has the fallen lift car.
 /// <paramref name="Lamp"/> is whether the body stands there with its lamp lit, for one who comes back to it: the client goes on
-/// wanting it. Key 12 is another branch's.
+/// wanting it.
 /// </summary>
 [MessagePackObject]
 public sealed record Welcome(
@@ -143,6 +144,7 @@ public sealed record Welcome(
     [property: Key(9)] bool Silo = false,
     [property: Key(10)] bool Outpost = false,
     [property: Key(11)] bool BuoyLine = false,
+    [property: Key(12)] bool Car = false,
     [property: Key(13)] bool Lamp = false) : IMessage;
 
 /// <summary>

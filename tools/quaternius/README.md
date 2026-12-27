@@ -22,7 +22,11 @@ The output folder must lie inside `client/`. The script exits with 0 when everyt
 
 With `moves` first it writes instead what the two people of `client/people` do beside standing and walking, from the
 animation library alone. The calm walk among it is worked out here, from two of the library's walks: how is said by the comments
-at `STROLL` in the script, and it prints how far a leg is drawn out at the most, which must stay below 100 %:
+at `STROLL` in the script, and it prints how far a leg is drawn out at the most, which must stay below 100 %. The jog and
+the run are worked out too, from the table `RUNS`: the library's own leap high from foot to foot. For each it also prints the
+steps a minute, how long a foot stands, how long both are in the air, and how far the hips go up and down. When their lengths
+or speeds are changed, `Gait.TrotSpeed`, `Gait.RunSpeed` and the times in `StepSounds` follow; the body check
+(`--body-check=man` and `=woman`) says where the feet stand stillest:
 
 ```sh
 godot --headless --path client --script "$PWD/tools/quaternius/extract.gd" -- moves \

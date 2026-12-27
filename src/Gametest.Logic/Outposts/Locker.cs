@@ -7,7 +7,7 @@ namespace Gametest.Logic.Outposts;
 /// AI's first figures of 23 December 2026, not the owner's; the owner changes them by playing.
 /// <list type="table">
 /// <listheader><term>Figure</term><description>Value, and why</description></listheader>
-/// <item><term>What lies in it</term><description>the breaching tool (answers the lock), the cutting torch (answers the casing and the vessel), a cell pack (lights the lamp), a suit</description></item>
+/// <item><term>What lies in it</term><description>the breaching tool (answers the lock), the cutting torch (answers the casing), a cell pack (lights the lamp), a suit</description></item>
 /// <item><term>Things that go along</term><description>2: the silo needs an answer for the lock and one for the cut, and the way home is dark, so two is a choice</description></item>
 /// </list>
 /// The things are made once for each player who joins, each with an id of its own worked out from the player's, so every

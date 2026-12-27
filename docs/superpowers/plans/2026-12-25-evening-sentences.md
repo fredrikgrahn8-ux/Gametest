@@ -1,5 +1,10 @@
 # The Evening of 27 December 2026: Sentence Files for the Owner's Hand
 
+**Done, and not to be followed any more.** The evening was played on 26 December 2026, and its last part with the guide
+`plays/158.json`; `plays/143.json`, which is named here, is not in the repository. `sentences/` has the owner's own texts,
+with three sentences that are not here: no one shoots in town, where the town ends, and the bank. Only the last section
+below is still to be used: which files quote the old screen.
+
 These texts belong to the play guide `plays/143.json`. Only the owner puts files in `sentences/`: open the link, look the
 text over, change what is not in your own words, and save. The words on the screen are the quiet screen's, as they
 stand in the build. They replace the ones in [the drafts of 23 December 2026](2026-12-23-first-expedition-sentences.md),

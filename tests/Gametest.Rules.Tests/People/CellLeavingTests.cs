@@ -552,6 +552,27 @@ public class CellLeavingTests
         Assert.Equal(lit ? [LeavingScene.Pack] : [], scene.Cell.DrawLamps(scene.Turn).Select(l => l.Message.LampThingId));
     }
 
+    // What a window that is back is told of the world is what the first one was told, and the lamp is not taken for the car.
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public void AWindowThatIsBackIsToldOfTheCarAsWellAsOfTheLamp(bool car, bool lit)
+    {
+        var cell = new Cell { Silo = true, Outpost = true, Car = car, LogOut = true };
+        cell.Tick(100);
+        Assert.Equal((car, false), CarAndLamp(cell.Join(1, LeavingScene.AtSilo, "abc")));
+        cell.Update(1, PlayerState.Of(1, LeavingScene.AtSilo, lit, false, 0));
+        cell.Tick(101);
+        cell.WindowLeft(1);
+
+        Assert.True(cell.WindowBack(1));
+
+        Assert.Equal((car, lit), CarAndLamp(cell.WelcomeOf(1, "abc")!));
+
+        static (bool Car, bool Lamp) CarAndLamp(Welcome welcome) => (welcome.Car, welcome.Lamp);
+    }
+
     // As before in a world where one cannot log out: a newer window begins with the lamp out.
     [Fact]
     public void WithoutTheRuleANewWindowsLampIsOut()

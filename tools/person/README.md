@@ -14,7 +14,6 @@ MPFB's code is GPL. The body, the sliders, the skins and the eyes that these scr
 | `skin.py`, with `paint.py` | The pictures: skin with all that weather and years have done to it, hair strand by strand, the eye |
 | `packing.json` | Where head and hands lie in their picture |
 | `fit.py` | What the weapon holds need of a body: palm, fingers, eye, cheek, chest. Writes `client/people/<who>.json` |
-| `cloth.py` | From the trial: hangs a sleeve and a trouser leg on the person, bends the limbs, and keeps the folds as pictures and as a shape key. The next task's |
 
 **The face is only sliders.** `people.json` has them, with colours, lines, spots, brows and hair as numbers; no picture of anybody is read. Do not aim it at anybody.
 

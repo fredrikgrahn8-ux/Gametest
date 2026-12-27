@@ -15,11 +15,21 @@ internal sealed class WornSuit : IPersonDress
     private const float BareBack = 0.105f;
     private const string Far = "Far";
 
+    // Kept: while the weather changes they are told in every picture.
+    private static readonly StringName WearName = "wear";
+    private static readonly StringName WetName = "wet";
+    private static readonly StringName MudName = "mud";
+    private static readonly StringName WindName = "wind";
+    private static readonly StringName LampName = "lamp";
+    private static readonly StringName ChargeName = "charge";
+    private static readonly NodePath ClothAt = nameof(SuitCloth);
+
     private readonly PlaceholderBody body;
     private readonly Skeleton3D skeleton;
     private readonly List<MeshInstance3D> parts = [];
     private readonly Dictionary<Suit, ShaderMaterial> materials = [];
     private readonly List<(MeshInstance3D Part, Mesh Mesh, Skin Skin)> own;
+    private readonly List<MeshInstance3D> bare;
     private readonly Node3D root;
     private BoneAttachment3D? lamp;
     private SuitState state = SuitState.Usual;
@@ -35,7 +45,8 @@ internal sealed class WornSuit : IPersonDress
         }
 
         own = [.. skeleton.GetChildren().OfType<MeshInstance3D>().Select(m => (m, m.Mesh, m.Skin))];
-        skeleton.AddChild(new SuitCloth { Name = nameof(SuitCloth), Wind = state.Wind });
+        bare = [.. own.Select(o => o.Part).Where(p => Kind(p) is "Head" or "Hands" or "Hair")];
+        skeleton.AddChild(new SuitCloth { Name = nameof(SuitCloth), Body = body, Wind = state.Wind });
     }
 
     /// <summary>What is worn in each slot.</summary>
@@ -61,12 +72,9 @@ internal sealed class WornSuit : IPersonDress
             }
 
             // The face and the hair are the person's own surfaces, which others share: how wet they are is told for each form.
-            foreach (var (part, _, _) in own)
+            foreach (var part in bare)
             {
-                if (Kind(part) is "Head" or "Hands" or "Hair")
-                {
-                    part.SetInstanceShaderParameter("wet", value.Wet);
-                }
+                part.SetInstanceShaderParameter(WetName, value.Wet);
             }
         }
     }
@@ -161,7 +169,7 @@ internal sealed class WornSuit : IPersonDress
 
     private static string Kind(MeshInstance3D part) => part.Name.ToString().TrimEnd('1');
 
-    private SuitCloth Cloth => skeleton.GetNode<SuitCloth>(nameof(SuitCloth));
+    private SuitCloth Cloth => skeleton.GetNode<SuitCloth>(ClothAt);
 
     private void Hang(SuitForm form, ShaderMaterial material, SuitMeasures measures)
     {
@@ -245,11 +253,11 @@ internal sealed class WornSuit : IPersonDress
 
     private void Show(ShaderMaterial material)
     {
-        material.SetShaderParameter("wear", state.Wear);
-        material.SetShaderParameter("wet", state.Wet);
-        material.SetShaderParameter("mud", state.Mud);
-        material.SetShaderParameter("wind", state.Wind);
-        material.SetShaderParameter("lamp", state.IsLampLit ? 1f : 0f);
-        material.SetShaderParameter("charge", state.Charge);
+        material.SetShaderParameter(WearName, state.Wear);
+        material.SetShaderParameter(WetName, state.Wet);
+        material.SetShaderParameter(MudName, state.Mud);
+        material.SetShaderParameter(WindName, state.Wind);
+        material.SetShaderParameter(LampName, state.IsLampLit ? 1f : 0f);
+        material.SetShaderParameter(ChargeName, state.Charge);
     }
 }

@@ -9,7 +9,8 @@ namespace Gametest.Rules;
 /// <param name="Creeps">Whether the key of the creep is held.</param>
 /// <param name="Runs">Whether the key of the run is held.</param>
 /// <param name="IsDowned">Whether the player is down, and has no pace to choose.</param>
-public readonly record struct PaceKeys(bool Plays, bool Changes = false, bool Creeps = false, bool Runs = false, bool IsDowned = false);
+/// <param name="Way">Which way the keys ask to go, in degrees to the right of where the player faces; null when they ask for none.</param>
+public readonly record struct PaceKeys(bool Plays, bool Changes = false, bool Creeps = false, bool Runs = false, bool IsDowned = false, double? Way = null);
 
 /// <summary>What the screen needs to know of the choice.</summary>
 /// <param name="Walks">Whether the calm walk is chosen, and not the jog.</param>
@@ -19,13 +20,16 @@ public sealed record PaceShown(bool Walks, long? ChangedAtMs);
 /// <summary>
 /// Which pace a player goes at by the keys: one key goes over between the jog and the calm walk, and stays there until it is
 /// pressed again; whoever begins jogs. The keys of the creep and the run have their way for as long as they are held, the creep
-/// before the run, and then it is what it was before. It also says so in every state that goes to the server
+/// before the run, and then it is what it was before. Nobody runs backward (<see cref="BackwardWay"/>): there the key of the run
+/// gives the jog. It is the keys' way that counts, which goes with the view, so that who turns round while running ahead runs
+/// all the time. It also says so in every state that goes to the server
 /// (<see cref="Tell"/>), since no speed does. Whoever has no keys needs none of this: a pace is a <see cref="Pace"/>, its speed
 /// is <see cref="FootSpeeds.Of"/>, and how it is drawn is said by <see cref="Bodies.PersonSeen"/>. Not thread-safe.
 /// </summary>
 public sealed class PaceChoice
 {
     private PaceKeys held;
+    private bool goesBackward;
 
     /// <summary>What the screen shows of it.</summary>
     public PaceShown Shown { get; private set; } = new(false, null);
@@ -40,7 +44,7 @@ public sealed class PaceChoice
     public Pace Now => held switch
     {
         { Creeps: true } => Pace.Creep,
-        { Runs: true } => Pace.Run,
+        { Runs: true } => goesBackward ? Pace.Walk : Pace.Run,
         _ => Shown.Walks ? Pace.Stroll : Pace.Walk,
     };
 
@@ -51,6 +55,7 @@ public sealed class PaceChoice
     public bool Look(PaceKeys keys, long nowMs)
     {
         held = keys;
+        goesBackward = keys.Way is { } way && BackwardWay.Is(way, goesBackward);
         if (keys is not { Plays: true, Changes: true, IsDowned: false })
         {
             return false;

@@ -8,7 +8,7 @@ namespace Gametest.Rules.Tests;
 /// </summary>
 public partial class ClientWiringTests
 {
-    private static IReadOnlyList<string> Beside => ["MatchGui.cs", "Match.Sound.cs", "Match.Distress.cs", "Match.Heard.cs"];
+    private static IReadOnlyList<string> Beside => ["MatchGui.cs", "Match.Sound.cs", "Match.Distress.cs", "Match.Heard.cs", "Match.Solids.cs"];
 
     private static string Match { get; } = ClientProject.RepoFile("client", "Match.cs");
 
@@ -34,7 +34,7 @@ public partial class ClientWiringTests
     {
         Assert.Contains("connection?.Send(pace.Tell(", Match, StringComparison.Ordinal);
         Assert.All(MatchFiles, f => Assert.DoesNotContain("PlayerState.Of(", f, StringComparison.Ordinal));
-        Assert.Contains("pace.Look(new(Plays, Tapped(\"stroll\"), keys.IsDown(\"creep\"), keys.IsDown(\"run\"), downed), (long)now)", Match, StringComparison.Ordinal);
+        Assert.Contains("pace.Look(new(Plays, Tapped(\"stroll\"), keys.IsDown(\"creep\"), keys.IsDown(\"run\"), downed, WayAsked()), (long)now)", Match, StringComparison.Ordinal);
     }
 
     // Nobody else is shown yet at the Welcome, so who was there is known only by looking on from it.
@@ -54,6 +54,27 @@ public partial class ClientWiringTests
         Assert.Contains("Pace = pace.Shown,", ClientProject.RepoFile("client", "MatchGui.cs"), StringComparison.Ordinal);
         Assert.Contains("body.Go(now.Goes);", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
         Assert.DoesNotContain("body.ShownSpeed =", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
+    }
+
+    // The own body goes the way it really moves, and another's the way its places do, both told from where they face; the figure that has turned to its aim takes that turn out.
+    [Fact]
+    public void TheLegsAreToldWhichWayOneGoes()
+    {
+        Assert.Contains("own.ShownWay = ownShownBearing - headingDegrees;", Match, StringComparison.Ordinal);
+        Assert.Contains("node.ShownWay = gait.Way;", Match, StringComparison.Ordinal);
+        Assert.Contains("gait.Observe((long)now, node.Position.X, node.Position.Z, state.HeadingCentiDegrees / 100.0);", Match, StringComparison.Ordinal);
+        Assert.Contains("Way = player.ShownWay,", ClientProject.RepoFile("client", "LandPeople.cs"), StringComparison.Ordinal);
+        Assert.Contains("(now, around) = (does with { Way = does.Way + Mathf.RadToDeg(turned) }, surroundings);", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
+    }
+
+    // The coat is told that one stands, and the hips how the weapon has the chest turned.
+    [Fact]
+    public void TheCoatAndTheHipsAreToldWhatTheyNeed()
+    {
+        Assert.Contains("Body is { StandsStill: true } ? 1 : 0", ClientProject.RepoFile("client", "SuitCloth.cs"), StringComparison.Ordinal);
+        Assert.Contains("new SuitCloth { Name = nameof(SuitCloth), Body = body,", ClientProject.RepoFile("client", "WornSuit.cs"), StringComparison.Ordinal);
+        Assert.Contains("body.ChestTurned = ", ClientProject.RepoFile("client", "WeaponHands.cs"), StringComparison.Ordinal);
+        Assert.Contains("ArePlain = land is not { IsShown: true },", ClientProject.RepoFile("client", "Match.Sound.cs"), StringComparison.Ordinal);
     }
 
     // A backpack lay there as a plain yellow box for a second, for its form was first asked for when somebody had fallen.
@@ -136,8 +157,8 @@ public partial class ClientWiringTests
     public void WhatIsHeldInTheBagIsLetGoWhenTheMouseOrTheBagIsGone()
     {
         var match = Match.ReplaceLineEndings("\n");
-        Assert.Contains("@event.IsActionPressed(\"hand_over\"):\n                bagHand.LetGo();\n", match, StringComparison.Ordinal);
-        Assert.Contains("@event.IsActionPressed(\"release_mouse\"):\n                bagHand.LetGo();\n", match, StringComparison.Ordinal);
+        Assert.Contains("@event.IsActionPressed(actionNames[\"hand_over\"]):\n                bagHand.LetGo();\n", match, StringComparison.Ordinal);
+        Assert.Contains("@event.IsActionPressed(actionNames[\"release_mouse\"]):\n                bagHand.LetGo();\n", match, StringComparison.Ordinal);
         Assert.Contains("        hasControls = value;\n        bagHand.LetGo();\n", match, StringComparison.Ordinal);
 
         // Before the return for the only window.
@@ -150,6 +171,49 @@ public partial class ClientWiringTests
 
         // And its key does not open it again behind the way back in.
         Assert.Contains("var pressed = Tapped(\"bag\") && hasControls && !oldScreen && lostBecause is null;", Body("private void ScreenKeys(ulong now)"), StringComparison.Ordinal);
+    }
+
+    // The comrade at the silo read of the alarm and heard none, and work went on sounding when the line was lost. What is told is told
+    // each frame, and from where the messages are taken: a time that is never set makes all the work silent, for good.
+    [Fact]
+    public void TheEarIsToldOfTheSiloOfTheAlarmThatIsHeardAndOfTheLine()
+    {
+        var sound = ClientProject.RepoFile("client", "Match.Sound.cs");
+        string[] told =
+        [
+            "Work = SoundWork(xCm, zCm),",
+            "return SiloSounds.Of(new SiloTold",
+            "IsUp = connection?.IsUp ?? false,",
+            "SilentMs = (long)(now - Math.Min(now, lastWorldAtMs)),",
+            "Place = welcome!.Silo ? SoundPlaceOf(Silo.XCm, Silo.ZCm, xCm, zCm) : null,",
+            "Job = job,",
+            "JobAgeMs = (long)(now - Math.Min(now, jobAtMs)),",
+            "AlarmFrom = heardSounds.AlarmNow((long)now) is { } alarm ? SoundRoughly(alarm.BearingCentiDegrees, alarm.DistanceMetres) : null,",
+        ];
+
+        Assert.All(told, t => Assert.Contains(t, sound, StringComparison.Ordinal));
+        Assert.Matches(WorldIsHeardOf(), Match);
+        Assert.Matches(JobIsTaken(), Match);
+        Assert.Contains("OnHeard(heard);", Match, StringComparison.Ordinal);
+        Assert.Contains("heardSounds.Take(heard, (long)Time.GetTicksMsec());", ClientProject.RepoFile("client", "Match.Heard.cs"), StringComparison.Ordinal);
+    }
+
+    // The master's volume comes after its limiter: a slider that went to 6 dB took all of it over the ceiling. What is held is held by Volumes.
+    [Fact]
+    public void TheSoundPagesSlidersEndWhereTheVolumesDo()
+    {
+        var bench = ClientProject.RepoFile("client", "Audio", "SoundBench.cs");
+
+        Assert.Contains("NewSlider(VolumeSlider.SilentDb, VolumeSlider.FullDb, 1, SoundSettings.AllDb)", bench, StringComparison.Ordinal);
+        Assert.Contains("NewSlider(VolumeSlider.SilentDb, VolumeSlider.FullDb, 1, SoundSettings.WindDb)", bench, StringComparison.Ordinal);
+    }
+
+    // Whether the Welcome is there in the very first step is up to the clock, and the figures' first steps are not even: a drawing came out in one of two ways.
+    [Fact]
+    public void ADrawnTimelineAsksTheNetworkFromTheSecondStepOn()
+    {
+        Assert.Matches(AsksFromTheSecondStep(), Match);
+        Assert.Single(MatchFiles.SelectMany(f => Polls().Matches(f)));
     }
 
     // The frame of one who aims goes by the camera and the players as they stand when the picture is drawn: asked for before them it trails a picture behind.
@@ -172,6 +236,48 @@ public partial class ClientWiringTests
         Assert.True(from > 0, $"client/MatchGui.cs no longer has \"{head}\": change the test with it");
         return OnScreen[from..OnScreen.IndexOf("\n    }\n", from, StringComparison.Ordinal)];
     }
+
+    // Both with the time beside them, in the same braces and in the same case.
+    [GeneratedRegex(@"if \(message is Positions positions\)\s*\{[^{}]*\blastWorldAtMs = Time\.GetTicksMsec\(\);")]
+    private static partial Regex WorldIsHeardOf();
+
+    [GeneratedRegex(@"\bjob = jobNow;(?:(?!break;)[\s\S])*?\bjobAtMs = Time\.GetTicksMsec\(\);")]
+    private static partial Regex JobIsTaken();
+
+    [GeneratedRegex(@"if \(timeline is null \|\| Engine\.GetProcessFrames\(\) > 0\)\s*\{\s*connection\?\.Poll\(\);\s*\}")]
+    private static partial Regex AsksFromTheSecondStep();
+
+    [GeneratedRegex(@"\bconnection\??\.Poll\(\)")]
+    private static partial Regex Polls();
+
+    // One who is stopped by what the client does not know of is put back at something unseen.
+    [Fact]
+    public void TheClientAsksTheSameSolidsAsTheServer()
+    {
+        Assert.Contains("SolidWorld.Of(welcome?.Silo ?? false, welcome?.Outpost ?? false, welcome?.Car ?? false)", ClientProject.RepoFile("client", "Match.Solids.cs"), StringComparison.Ordinal);
+        Assert.Contains("land?.Know(w.Outpost ? outpost.View : null, w.Car);", Match, StringComparison.Ordinal);
+        Assert.Contains("car.Place(OnGround);", Match, StringComparison.Ordinal);
+
+        // The camera asks the same boxes.
+        var land = ClientProject.RepoFile("client", "LandView.cs");
+        Assert.Contains("car?.Free(", land, StringComparison.Ordinal);
+        Assert.Contains("car?.IsIn(", land, StringComparison.Ordinal);
+        Assert.Contains("CarSite.On()", land, StringComparison.Ordinal);
+    }
+
+    // Its measures stand in the list alone: here are the two greys, how deep a box is sunk, and what makes metres and halves.
+    [Fact]
+    public void TheCarIsDrawnByTheListAlone()
+    {
+        var view = ClientProject.RepoFile("client", "CarView.cs");
+
+        Assert.Contains("TheCar.Place.Things", view, StringComparison.Ordinal);
+        Assert.Subset(new HashSet<string> { "0.42f", "0.52f", "1f", "100f", "2" }, Figures().Matches(view).Select(m => m.Value).ToHashSet(StringComparer.Ordinal));
+        Assert.DoesNotContain("Label", view, StringComparison.Ordinal);
+    }
+
+    [GeneratedRegex(@"\b\d[\w.]*")]
+    private static partial Regex Figures();
 
     [GeneratedRegex(@"TapActions =\s*\[(.*?)\];", RegexOptions.Singleline)]
     private static partial Regex TapActions();

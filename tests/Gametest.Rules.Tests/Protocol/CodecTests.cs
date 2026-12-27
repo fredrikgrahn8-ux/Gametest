@@ -868,7 +868,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsFortyOne() => Assert.Equal(41, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsFortyThree() => Assert.Equal(43, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()
@@ -964,16 +964,16 @@ public class CodecTests
     }
 
     [Fact]
-    public void TheMessagesOfLoggingOutRoundTripWithTheUnionTagsFortyThreeAndFortyFour()
+    public void TheMessagesOfLoggingOutRoundTripWithTheUnionTagsFortyFourAndFortyFive()
     {
         Assert.Equal(new LogOutAsk(true), MessagePackSerializer.Deserialize<IMessage>(Codec.Encode(new LogOutAsk(true))));
         Assert.Equal(new LogOutAsk(false), MessagePackSerializer.Deserialize<IMessage>(Codec.Encode(new LogOutAsk(false))));
         var now = new LeavingNow(-1, 4_711, 5_000);
         Assert.Equal(now, MessagePackSerializer.Deserialize<IMessage>(Codec.Encode(now)));
 
-        Assert.Equal(43, Convert.ToInt32(((object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(new LogOutAsk(true)))!)[0], CultureInfo.InvariantCulture));
+        Assert.Equal(44, Convert.ToInt32(((object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(new LogOutAsk(true)))!)[0], CultureInfo.InvariantCulture));
         var fields = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(now))!;
-        Assert.Equal(44, Convert.ToInt32(fields[0], CultureInfo.InvariantCulture));
+        Assert.Equal(45, Convert.ToInt32(fields[0], CultureInfo.InvariantCulture));
         Assert.Equal([-1L, 4_711L, 5_000L], ((object[])fields[1]).Select(f => Convert.ToInt64(f, CultureInfo.InvariantCulture)));
     }
 
@@ -1171,6 +1171,22 @@ public class CodecTests
 
         var old = MessagePackSerializer.Serialize(new object[] { 3, 42u, new State(1, 2, 3), "abc", 1, 7u, true, 2, true });
         Assert.False(MessagePackSerializer.Deserialize<Welcome>(old).Silo);
+    }
+
+    [Fact]
+    public void AWelcomeKeepsTheCarUnderKeyTwelveAndAnOlderOneHasNone()
+    {
+        var welcome = new Welcome(3, 42u, new State(1, 2, 3), "abc") with { Car = true };
+        Assert.True(Assert.IsType<Welcome>(Codec.Decode(Codec.Encode(welcome))).Car);
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(welcome))!;
+        Assert.Equal(14, fields.Length);
+        Assert.True((bool)fields[12]);
+        Assert.False((bool)fields[13]);
+
+        var old = MessagePackSerializer.Serialize(new object[] { 3, 42u, new State(1, 2, 3), "abc", 1, 7u, true, 2, true, true, true, true });
+        var older = MessagePackSerializer.Deserialize<Welcome>(old);
+        Assert.True(older.BuoyLine);
+        Assert.False(older.Car);
     }
 
     [Fact]

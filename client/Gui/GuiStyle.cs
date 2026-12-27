@@ -224,6 +224,12 @@ internal static class GuiStyle
     private static readonly StyleBoxFlat KeyBox = new() { AntiAliasing = true };
     private static readonly StyleBoxFlat KeyShape = new() { AntiAliasing = true };
 
+    private static readonly StringName ToneName = "tone";
+    private static readonly StringName LightestName = "lightest";
+    private static readonly StringName BlurName = "blur";
+    private static readonly StringName MarksName = "marks";
+    private static readonly StringName PixelName = "pixel";
+    private static readonly StringName ShadowName = "shadow";
     private static ShaderMaterial? shadowMaterial;
     private static ShaderMaterial? shapeMaterial;
     private static FontVariation? medium;
@@ -258,9 +264,9 @@ internal static class GuiStyle
     public static ShaderMaterial ShadowMaterial(GuiSizes sizes)
     {
         shadowMaterial ??= new ShaderMaterial { Shader = new Shader { Code = ShadowShader } };
-        shadowMaterial.SetShaderParameter("tone", DarkColour);
-        shadowMaterial.SetShaderParameter("lightest", LightestBehindWords);
-        shadowMaterial.SetShaderParameter("blur", sizes.ShadowLooksRound);
+        shadowMaterial.SetShaderParameter(ToneName, DarkColour);
+        shadowMaterial.SetShaderParameter(LightestName, LightestBehindWords);
+        shadowMaterial.SetShaderParameter(BlurName, sizes.ShadowLooksRound);
         return shadowMaterial;
     }
 
@@ -268,9 +274,9 @@ internal static class GuiStyle
     public static ShaderMaterial ShadowShapeMaterial(GuiSizes sizes, Texture2D marks)
     {
         shapeMaterial ??= new ShaderMaterial { Shader = new Shader { Code = ShadowShapeShader } };
-        shapeMaterial.SetShaderParameter("marks", marks);
-        shapeMaterial.SetShaderParameter("pixel", Vector2.One / sizes.Window);
-        shapeMaterial.SetShaderParameter("shadow", sizes.Shadow);
+        shapeMaterial.SetShaderParameter(MarksName, marks);
+        shapeMaterial.SetShaderParameter(PixelName, Vector2.One / sizes.Window);
+        shapeMaterial.SetShaderParameter(ShadowName, sizes.Shadow);
         return shapeMaterial;
     }
 

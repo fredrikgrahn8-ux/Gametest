@@ -17,6 +17,9 @@ public partial class TraceView : Node3D
 
     private static readonly Color DarkColour = new(0.05f, 0.04f, 0.03f);
 
+    // Kept: each mark is told it anew by every message.
+    private static readonly StringName Fresh = "fresh";
+
     private readonly List<(MeshInstance3D Quad, StandardMaterial3D Material)> pool = [];
     private ShaderMaterial? dress;
 
@@ -66,7 +69,7 @@ public partial class TraceView : Node3D
             quad.Position = at + (Vector3.Up * LiftMetres);
             quad.Rotation = new Vector3(0, -Mathf.DegToRad(mark.HeadingCentiDegrees / 100f), 0);
             material.AlbedoColor = new Color(DarkColour, TraceLook.Alpha(mark.FreshPercent));
-            quad.SetInstanceShaderParameter("fresh", TraceLook.Alpha(mark.FreshPercent));
+            quad.SetInstanceShaderParameter(Fresh, TraceLook.Alpha(mark.FreshPercent));
             quad.Visible = true;
         }
     }

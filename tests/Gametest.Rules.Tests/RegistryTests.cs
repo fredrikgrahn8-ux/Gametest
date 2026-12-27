@@ -152,6 +152,42 @@ public class RegistryTests
         }
     }
 
+    // Its new number is told only when the map that has it is saved, and until then it reports under the one it had.
+    [Fact]
+    public void AServerThatHasNotHeardOfItsNewNumberIsAlive()
+    {
+        var registry = new Registry(Partition.SplitAtX(0, 1, 2), new CellManagerSettings());
+        registry.Register(1, 1, T0);
+        registry.Register(2, 2, T0);
+        registry.Register(3, 3, T0);
+        registry.Report(1, 1, T0 + TimeSpan.FromSeconds(3));
+        registry.Report(3, 3, T0 + TimeSpan.FromSeconds(4));
+        Assert.NotNull(registry.ReplaceSilent(T0 + TimeSpan.FromSeconds(4), () => 4));
+        var now = T0 + TimeSpan.FromSeconds(8);
+
+        Assert.Equal(4, Entry(registry.Map, 3).Current);
+        Assert.Equal(Verdict.Stale, registry.Report(3, 3, now));
+        Assert.Equal(Verdict.Accepted, registry.Report(1, 1, now));
+
+        Assert.Null(registry.ReplaceSilent(now + TimeSpan.FromSeconds(1), () => 5));
+    }
+
+    // The number it asked for may be long in coming, and it cannot report before it has it.
+    [Fact]
+    public void AServerIsAliveFromWhenItGotItsNumber()
+    {
+        var registry = Split();
+        registry.Register(1, 1, T0);
+        registry.Register(2, 2, T0);
+        var told = T0 + TimeSpan.FromSeconds(5);
+        registry.Told(1, told);
+        registry.Report(2, 2, told);
+
+        Assert.Null(registry.ReplaceSilent(told + TimeSpan.FromSeconds(3), () => 3));
+        registry.Report(2, 2, told + TimeSpan.FromSeconds(3));
+        Assert.Equal([new Move(1, 2)], registry.ReplaceSilent(told + TimeSpan.FromSeconds(3.1), () => 3)!.Moves);
+    }
+
     [Fact]
     public void ACellsSurvivorIsTheLiveServerWithFewestCells()
     {

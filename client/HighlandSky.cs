@@ -114,14 +114,14 @@ internal sealed class HighlandSky : IDisposable
     {
         var low = Low = Math.Clamp((LowFrom - hour.ElevationDegrees) / (LowFrom - LowTo), 0, 1);
         var night = Night = Math.Clamp(hour.ElevationDegrees / NightAt, 0, 1);
-        Tell("low", low);
-        Tell("night", night);
-        Tell("bright", hour.BackgroundEnergy);
+        Tell(Names.Low, low);
+        Tell(Names.Night, night);
+        Tell(Names.Bright, hour.BackgroundEnergy);
         var shines = hour.SunEnergy * new Vector3(hour.Sun.Red * Star.R, hour.Sun.Green * Star.G, hour.Sun.Blue * Star.B);
-        sky.SetShaderParameter("to_the_sun", toSun);
-        cloud.SetShaderParameter("to_sun", toSun);
-        moon.SetShaderParameter("to_sun", toSun);
-        Tell("sun_light", shines);
+        sky.SetShaderParameter(Names.ToTheSun, toSun);
+        cloud.SetShaderParameter(Names.ToSun, toSun);
+        moon.SetShaderParameter(Names.ToSun, toSun);
+        Tell(Names.SunLight, shines);
         // The eye opens in the dark, or nothing would be seen of what the match lets one see.
         Air.TonemapExposure = Mathf.Lerp(Mathf.Lerp(DayExposure, DuskExposure, low), NightExposure, night);
         (Air.AmbientLightEnergy, Air.AmbientLightSkyContribution, Air.AmbientLightColor) = (hour.AmbientEnergy * (1 + (DuskFills * low * (1 - night))), hour.SkyShare, ambient);
@@ -138,5 +138,16 @@ internal sealed class HighlandSky : IDisposable
         moonForm.Dispose();
         dome.Dispose();
         sky.Dispose();
+    }
+
+    // The shaders' names, kept: a text given instead would make a name each time.
+    private static class Names
+    {
+        public static readonly StringName Low = "low";
+        public static readonly StringName Night = "night";
+        public static readonly StringName Bright = "bright";
+        public static readonly StringName SunLight = "sun_light";
+        public static readonly StringName ToTheSun = "to_the_sun";
+        public static readonly StringName ToSun = "to_sun";
     }
 }

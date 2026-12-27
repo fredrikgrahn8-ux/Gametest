@@ -108,7 +108,7 @@ internal sealed partial class LandFilm : Node3D
         buoys.Refresh(camera.GlobalPosition, OnGround);
         TellDeeds(shot);
         land.Follow(people, delta);
-        player.FacingDegrees = shot.Heading + shot.Aside.At(gone / shot.Seconds);
+        player.FacingDegrees = shot.HeadingAt(gone) + shot.Aside.At(gone / shot.Seconds);
         player.Play(isOn ? ear.Hear(Heard(shot)) : SoundFrame.Silence);
         dark.Color = Colors.Black with { A = isOn ? Dark(shot) : 1 };
     }
@@ -180,8 +180,13 @@ internal sealed partial class LandFilm : Node3D
     {
         var (sin, cos) = Math.SinCos(of.Heading * Math.PI / 180);
         var (x, z) = PlaceOf(of, at);
-        Put(0, x, z, of.Heading, of.IsSeen, isOn ? of.Speed : 0);
-        if (of.Mate is { } mate)
+        Put(0, x, z, of.HeadingAt(at), of.IsSeen, isOn ? of.Speed : 0);
+        if (of.Round is { } metres)
+        {
+            Put(1, of.X + (metres * sin), of.Z - (metres * cos), of.HeadingAt(at) + 180, true, 0);
+            people[0].Marks = people[1];
+        }
+        else if (of.Mate is { } mate)
         {
             var strays = of.Speed > 0 ? StraysMetres : 0;
             var ahead = mate.Ahead + (strays * Math.Sin(StraysRadiansASecond * at));
@@ -191,6 +196,11 @@ internal sealed partial class LandFilm : Node3D
         else if (people.Count > 1)
         {
             people[1].Visible = false;
+        }
+
+        if (of.Round is null)
+        {
+            people[0].Marks = null;
         }
 
         var share = at / of.Seconds;
@@ -205,7 +215,7 @@ internal sealed partial class LandFilm : Node3D
         var (x, z) = PlaceOf(of, share * of.Seconds);
         var feet = OnDrawnGround(x, z);
         return CameraRig.Pose(
-            feet.X, feet.Y, feet.Z, of.Heading, of.Aside.At(share), of.Pitch.At(share), of.Distance.At(share), (px, pz) => ground.DrawnSurface((float)px, (float)pz).Height, CameraSettings.GroundClearanceMetres);
+            feet.X, feet.Y, feet.Z, of.HeadingAt(share * of.Seconds), of.Aside.At(share), of.Pitch.At(share), of.Distance.At(share), (px, pz) => ground.DrawnSurface((float)px, (float)pz).Height, CameraSettings.GroundClearanceMetres);
     }
 
     /// <summary>What the people are drawn doing, as the match would have it who had been told what the script says.</summary>
@@ -217,12 +227,14 @@ internal sealed partial class LandFilm : Node3D
             Deed = step is { } on ? PersonBearing.OfStep(isRepair: false, on) : Deed.None,
             GoesOn = step is not null,
             Share = gone / of.Seconds,
-            Creeps = PersonBearing.SeemsToCreep(people[which].ShownSpeed),
+            Creeps = PersonBearing.SeemsToCreep(people[which].ShownSpeed, of.Strolls),
+            Strolls = of.Strolls,
+            Aims = of.Aims && which == 0,
             Load = PersonBearing.Load((int)(kilograms * 1000)),
         };
 
         people[0].Seen = Seen(0, of.Work, of.LoadKg.Own);
-        if (of.Mate is not null)
+        if (of.Mate is not null || of.Round is not null)
         {
             people[1].Seen = Seen(1, of.MateWork, of.LoadKg.Mate);
         }
@@ -231,8 +243,8 @@ internal sealed partial class LandFilm : Node3D
     /// <summary>Where the player is, in metres, so many seconds into a shot.</summary>
     private static (double X, double Z) PlaceOf(FilmShot of, double at)
     {
-        var (sin, cos) = Math.SinCos(of.Heading * Math.PI / 180);
-        return (of.X + (of.Speed * at * sin), of.Z - (of.Speed * at * cos));
+        var (x, z) = of.WalkedAt(at);
+        return (of.X + x, of.Z + z);
     }
 
     private Vector3 OnDrawnGround(double x, double z)
@@ -256,6 +268,7 @@ internal sealed partial class LandFilm : Node3D
         people[which].Place(OnDrawnGround(x, z), heading);
         people[which].Visible = isSeen;
         people[which].ShownSpeed = speed;
+        people[which].ShownWay = shot?.WayAt(gone) ?? 0;
     }
 
     private Vector3 OnGround(int xCm, int zCm) => ground.Drawn(xCm / 100f, ground.DrawnHeight(xCm, zCm), zCm / 100f);
@@ -277,7 +290,7 @@ internal sealed partial class LandFilm : Node3D
             Surface = Tread(own, kind),
             SpeedMetresPerSecond = of.IsSeen ? of.Speed : 0,
             Work = new SiloHeard { Place = From(Silo.XCm, Silo.ZCm), Step = of.Work ?? 0, Working = of.Work is not null, Done = of.Work is { } step ? (1 << step) - 1 : 0 },
-            Walkers = of.Mate is null ? [] : [Walker(Where(1))],
+            Walkers = of.Mate is null || of.Round is not null ? [] : [Walker(Where(1))],
             Outpost = From(Outpost.XCm, Outpost.ZCm) is { Metres: < Match.OutpostHeardMetres } town ? town : null,
             Buoys = [.. buoys.Sensors.Where(b => From(b.XCm, b.ZCm).Metres < NearBuoyMetres).Select(b => new BuoySeen(b.Id, From(b.XCm, b.ZCm), IsHeard && b.Id == Nearest().Id))],
             Shot = Match.SoundOwnWeapon with { Id = shots + (gone >= of.ShotAt ? 1 : 0) },

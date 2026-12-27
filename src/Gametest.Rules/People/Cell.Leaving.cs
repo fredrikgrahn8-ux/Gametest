@@ -119,7 +119,7 @@ public sealed partial class Cell
     /// <param name="serverCommit">The build of the cell server.</param>
     /// <returns>The welcome; null when there is no such member here.</returns>
     public Welcome? WelcomeOf(int playerId, string serverCommit) => members.TryGetValue(playerId, out var member)
-        ? new Welcome(playerId, Turn, member.State, serverCommit, (byte)member.Helmet, DayMs, DayFixed, (byte)Weather, WorkSites, Silo, Outpost, BuoyLine, LogOut && member.Lamp)
+        ? new Welcome(playerId, Turn, member.State, serverCommit, (byte)member.Helmet, DayMs, DayFixed, (byte)Weather, WorkSites, Silo, Outpost, BuoyLine, Car: Car, Lamp: LogOut && member.Lamp)
         : null;
 
     /// <summary>Whether a player is expected here (<see cref="Expect"/>) and not taken up yet.</summary>

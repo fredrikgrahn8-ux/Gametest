@@ -11,7 +11,7 @@ namespace Gametest.Generators;
 public readonly record struct HighlandCovering(double Grown, double Green, double Granite, double Bright, double Stony, HighlandMark Mark, double Red = 0);
 
 /// <summary>
-/// Which of its surfaces the highland place's ground shows at a point. It is the same arithmetic as in <c>client/materials/highland_ground.gdshader</c>, with the same
+/// Which of its surfaces the highland place's ground shows at a point. It is the same arithmetic as in <c>client/materials/highland_ground.gdshaderinc</c>, with the same
 /// chance, so that what grows never stands on what the shader draws as stone: whoever changes one changes the other.
 /// </summary>
 /// <param name="mesh">The ground as it is drawn.</param>

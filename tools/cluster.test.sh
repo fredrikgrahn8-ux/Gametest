@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests the preset check of tools/cluster.sh against a stub gh and a stub docker. Never runs the real ones.
+# Tests whose pull requests are taken and the preset check of tools/cluster.sh against a stub gh and a stub docker. Never runs the real ones.
 # tools/cluster.test.sh
 set -uo pipefail
 
@@ -13,9 +13,20 @@ dir="$work/home/.cache/gametest/cluster/$sha"
 mkdir -p "$work/bin" "$dir/presets"
 touch "$dir/compose.yml" "$dir/compose.full.yml" "$dir/presets/across-the-border.json" "$dir/presets/silo-kill.json"
 
+# Stub gh: what GitHub says of a pull request is in "pull", and the script's own filter is put to it. Each call is noted.
+from() { # head.repo, as JSON
+    printf '{"head":{"sha":"%s","ref":"fredrikgrahn8-ux/Gametest","label":"fredrikgrahn8-ux:main","repo":%s},"base":{"repo":{"full_name":"fredrikgrahn8-ux/Gametest"}}}\n' "$sha" "$1" >"$work/pull"
+}
+from '{"full_name":"fredrikgrahn8-ux/Gametest"}'
 cat >"$work/bin/gh" <<STUB
 #!/usr/bin/env bash
-[[ "\$1" == "api" ]] && echo "$sha"
+echo "\$1 \$2" >>"$work/gh.log"
+if [[ "\$1" == "api" ]]; then
+    [[ -e "$work/pull" && "\$3" == --jq ]] || exit 1
+    jq -r "\$4" "$work/pull"
+fi
+if [[ "\$1 \$2" == "run list" ]]; then cat "$work/ci-run" 2>/dev/null; fi
+if [[ "\$1 \$2" == "run download" ]]; then touch "\${*: -1}/compose.yml"; echo "downloaded"; fi
 exit 0
 STUB
 cat >"$work/bin/docker" <<STUB
@@ -42,6 +53,35 @@ check() { # name, status of the condition (0 = ok)
         echo "FAIL $1"
     fi
 }
+
+# Only a pull request whose commit is in this repository: anybody can open one from a copy, with a run of CI of their own that
+# succeeds, and what is fetched here is run. Whatever is asked for, and with the build there already, nothing is fetched or run.
+theirs="pull request #5 is not from fredrikgrahn8-ux/Gametest itself: its build is not fetched and not run"
+for other in '{"full_name":"somebody/Gametest"}' '{"full_name":"fredrikgrahn8-ux/Gametest2"}' '{"full_name":null}' '{}' null; do
+    from "$other"
+    for way in "FORM=small" "FORM=full" "WORLD=fjord"; do
+        rm -f "$work/gh.log"
+        out="$(env "$way" "$script" 5 2>&1)"
+        rc=$?
+        [[ $rc -eq 1 && "$out" == "$theirs" && ! -e "$work/docker.log" && ! -e "$KEPT_WORLDS" ]] && ! grep -q "^run " "$work/gh.log"
+        check "refused, with $way: a pull request whose repository is $other" $?
+    done
+done
+mv "$dir" "$dir.kept"
+rm -f "$work/gh.log"
+echo 77 >"$work/ci-run"
+out="$("$script" 5 2>&1)"
+rc=$?
+[[ $rc -eq 1 && "$out" == "$theirs" && ! -e "$dir" ]] && ! grep -q "^run " "$work/gh.log"
+check "and its build is not downloaded when it is not there" $?
+rm -f "$work/ci-run"
+mv "$dir.kept" "$dir"
+rm "$work/pull"
+out="$("$script" 5 2>&1)"
+rc=$?
+[[ $rc -eq 1 && "$out" == "pull request #5 was not found in fredrikgrahn8-ux/Gametest" ]]
+check "one that is not there is said not to be found" $?
+from '{"full_name":"fredrikgrahn8-ux/Gametest"}'
 
 out="$("$script" 5 silo-kil 2>&1)"
 rc=$?
