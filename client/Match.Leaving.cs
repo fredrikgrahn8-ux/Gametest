@@ -63,7 +63,7 @@ public partial class Match
     {
         var button = @event switch
         {
-            InputEventKey { Pressed: true, Echo: false } key => key.PhysicalKeycode.ToString(),
+            InputEventKey { Pressed: true, Echo: false } key => (key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode).ToString(),
             InputEventMouseButton { Pressed: true } mouse => mouse.ButtonIndex.ToString(),
             InputEventJoypadButton { Pressed: true } pad => "Pad" + pad.ButtonIndex,
             _ => null,

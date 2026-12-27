@@ -203,6 +203,9 @@ public partial class ClientWiringTests
     {
         var leaving = ClientProject.RepoFile("client", "Match.Leaving.cs");
         Assert.Contains("leaving.Press(", leaving, StringComparison.Ordinal);
+
+        // The keys that play and stop music have no physical code, and would pass for a key without a name.
+        Assert.Contains("(key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode).ToString()", leaving, StringComparison.Ordinal);
         Assert.Contains("leaving.Escape(hasPlace: !GuiNow.Counts(screenState));", leaving, StringComparison.Ordinal);
         Assert.All(MatchFiles, f => Assert.DoesNotContain("AskToLogOut(", f, StringComparison.Ordinal));
         Assert.All(MatchFiles, f => Assert.DoesNotContain("leaving.Press(", f, StringComparison.Ordinal));

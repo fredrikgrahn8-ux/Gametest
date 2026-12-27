@@ -42,12 +42,14 @@ public sealed class LeavingFacts
     /// <summary>How long an ask that was sent is waited for before it is taken for lost, in milliseconds.</summary>
     public const long AnswerMs = 2_000;
 
-    // The presses that do nothing in the world: they change how one walks, what one sees or which window has the keys. Esc and
-    // Start are Escape's own. The gamepad's are those that stand for the same.
+    // The presses that do nothing in the world: they change how one walks, what one sees or which window has the keys, or are the
+    // machine's own, as the volume and the picture of the screen, which reach the game all the same. Esc and Start are Escape's
+    // own. The gamepad's are those that stand for the same (project.godot): Back is F1, and the shoulders are not among them.
     private static readonly HashSet<string> quiet = new(StringComparer.Ordinal)
     {
         "Shift", "Ctrl", "Alt", "Meta", "Escape", "WheelUp", "WheelDown", "WheelLeft", "WheelRight",
-        "PadStart", "PadLeftStick", "PadB", "PadLeftShoulder", "PadDpadUp", "PadDpadDown",
+        "Volumeup", "Volumedown", "Volumemute", "Mediaplay", "Mediastop", "Mediaprevious", "Medianext", "Mediarecord", "Print", "Sysreq",
+        "PadStart", "PadBack", "PadLeftStick", "PadB", "PadDpadUp", "PadDpadDown",
     };
 
     private LeavingNow? now;
@@ -91,7 +93,7 @@ public sealed class LeavingFacts
 
     /// <summary>
     /// Any press but Esc: once the ask is made it says that the player stays, whatever else it does. Not one that does nothing in
-    /// the world: Shift, Ctrl and Alt, the keys F1 and on, and the wheel.
+    /// the world: Shift, Ctrl and Alt, the keys F1 and on, the wheel, the volume and Print Screen.
     /// </summary>
     /// <param name="button">The key's or the button's name as the engine has it, the gamepad's with "Pad" before it.</param>
     public void Press(string button)

@@ -180,7 +180,7 @@ public class LeavingFactsTests
         Assert.Null(facts.State(Now + 5_000));
     }
 
-    // Whatever one does means that one stays: what only looks, only changes how one walks or only shows something does not. Esc
+    // Whatever one does means that one stays: what only looks, only changes how one walks or only shows something does not, nor what is the machine's and not the game's. Esc
     // has its own way (Escape), and the wheel is no click.
     [Theory]
     [InlineData("W", true)]
@@ -194,6 +194,7 @@ public class LeavingFactsTests
     [InlineData("Right", true)]
     [InlineData("Middle", true)]
     [InlineData("PadX", true)]
+    [InlineData("PadLeftShoulder", true)]
     [InlineData("PadRightStick", true)]
     [InlineData("PadDpadLeft", true)]
     [InlineData("Shift", false)]
@@ -207,10 +208,17 @@ public class LeavingFactsTests
     [InlineData("WheelUp", false)]
     [InlineData("WheelDown", false)]
     [InlineData("Escape", false)]
+    [InlineData("Volumeup", false)]
+    [InlineData("Volumedown", false)]
+    [InlineData("Volumemute", false)]
+    [InlineData("Mediaplay", false)]
+    [InlineData("Medianext", false)]
+    [InlineData("Print", false)]
+    [InlineData("Sysreq", false)]
     [InlineData("PadStart", false)]
     [InlineData("PadLeftStick", false)]
     [InlineData("PadB", false)]
-    [InlineData("PadLeftShoulder", false)]
+    [InlineData("PadBack", false)]
     [InlineData("PadDpadUp", false)]
     public void AnyPressWhileItCountsMeansStay(string button, bool stays)
     {
