@@ -48,8 +48,16 @@ if ! gh auth status >/dev/null 2>&1; then
     exit 1
 fi
 
-if ! sha="$(gh api "repos/$repo/pulls/$pr" --jq .head.sha 2>/dev/null)" || [[ -z "$sha" ]]; then
+# What is fetched here is run, with the owner's files and logins. Anybody can open a pull request from a copy of the repository,
+# so only one whose commit is in this repository is taken: GitHub says so, and nothing in the pull request can. A copy that has
+# been deleted has no repository at all.
+if ! sha="$(gh api "repos/$repo/pulls/$pr" \
+    --jq "if .head.repo.full_name == \"$repo\" then .head.sha else \"elsewhere\" end" 2>/dev/null)" || [[ -z "$sha" ]]; then
     echo "pull request #$pr was not found in $repo" >&2
+    exit 1
+fi
+if [[ "$sha" = "elsewhere" ]]; then
+    echo "pull request #$pr is not from $repo itself: its build is not fetched and not run" >&2
     exit 1
 fi
 
