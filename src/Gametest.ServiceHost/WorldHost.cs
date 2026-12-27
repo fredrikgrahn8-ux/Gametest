@@ -132,7 +132,7 @@ public sealed partial class WorldHost(World world, Registry registry, IRegistryS
             // A map request carries nothing, and an empty payload may arrive as no data at all.
             if (kind is { } known && (message.Data is not null || known == Kind.Map))
             {
-                queue.Writer.TryWrite(new Incoming(known, message.Data ?? [], message.ReplyTo));
+                queue.Writer.TryWrite(new Incoming(known, message.Data ?? [], message.ReplyTo, time.GetUtcNow()));
             }
         }
     }
@@ -143,7 +143,7 @@ public sealed partial class WorldHost(World world, Registry registry, IRegistryS
         using var timer = new PeriodicTimer(CheckEvery, time);
         while (await timer.WaitForNextTickAsync(cancellation).ConfigureAwait(false))
         {
-            queue.Writer.TryWrite(new Incoming(Kind.Check, [], null));
+            queue.Writer.TryWrite(new Incoming(Kind.Check, [], null, time.GetUtcNow()));
         }
     }
 
@@ -151,33 +151,40 @@ public sealed partial class WorldHost(World world, Registry registry, IRegistryS
     {
         await foreach (var item in queue.Reader.ReadAllAsync(cancellation).ConfigureAwait(false))
         {
-            switch (item.Kind)
-            {
-                case Kind.Join:
-                    await HandleJoinAsync(item, cancellation).ConfigureAwait(false);
-                    break;
-                case Kind.Assignment:
-                    await HandleAssignmentAsync(item, cancellation).ConfigureAwait(false);
-                    break;
-                case Kind.Owned:
-                    await HandleOwnedAsync(item, cancellation).ConfigureAwait(false);
-                    break;
-                case Kind.Map:
-                    await ReplyAsync(item, MapAnswer(), cancellation).ConfigureAwait(false);
-                    break;
-                case Kind.Check:
-                    await CheckSilentAsync(cancellation).ConfigureAwait(false);
-                    await ManageAsync(cancellation).ConfigureAwait(false);
-                    break;
-                case Kind.Left:
-                case Kind.NeverIn:
-                    if ((item.Kind == Kind.Left ? Left(item.Data) : NeverIn(item.Data)) is { } said)
-                    {
-                        await log.WriteLineAsync(said).ConfigureAwait(false);
-                    }
+            await TryHandleAsync(item, cancellation).ConfigureAwait(false);
+        }
+    }
 
-                    break;
-            }
+    private async Task HandleAsync(Incoming item, CancellationToken cancellation)
+    {
+        switch (item.Kind)
+        {
+            case Kind.Join:
+                await HandleJoinAsync(item, cancellation).ConfigureAwait(false);
+                break;
+            case Kind.Assignment:
+                await HandleAssignmentAsync(item, cancellation).ConfigureAwait(false);
+                break;
+            case Kind.Owned:
+                await HandleOwnedAsync(item, cancellation).ConfigureAwait(false);
+                break;
+            case Kind.Map:
+                await SettleMapAsync(cancellation).ConfigureAwait(false);
+                await ReplyAsync(item, MapAnswer(), cancellation).ConfigureAwait(false);
+                break;
+            case Kind.Check:
+                await SettleAsync(cancellation).ConfigureAwait(false);
+                await CheckSilentAsync(item.CameAt, cancellation).ConfigureAwait(false);
+                await ManageAsync(item.CameAt, cancellation).ConfigureAwait(false);
+                break;
+            case Kind.Left:
+            case Kind.NeverIn:
+                if ((item.Kind == Kind.Left ? Left(item.Data) : NeverIn(item.Data)) is { } said)
+                {
+                    await log.WriteLineAsync(said).ConfigureAwait(false);
+                }
+
+                break;
         }
     }
 
@@ -188,6 +195,7 @@ public sealed partial class WorldHost(World world, Registry registry, IRegistryS
             return;
         }
 
+        await SettleMapAsync(cancellation).ConfigureAwait(false);
         var reply = world.Join(request.PlayerId);
         await ReplyAsync(item, Codec.EncodeInternal(reply), cancellation).ConfigureAwait(false);
         await log.WriteLineAsync($"player joined {request.PlayerId} on cell server {reply.Server}").ConfigureAwait(false);
@@ -200,12 +208,19 @@ public sealed partial class WorldHost(World world, Registry registry, IRegistryS
             return;
         }
 
-        var fence = spareFences.Count > 0 ? spareFences.Dequeue() : await store.NextFenceAsync(cancellation).ConfigureAwait(false);
+        await SettleAsync(cancellation).ConfigureAwait(false);
+        await KeepSparesAsync(1, cancellation).ConfigureAwait(false);
+        var fence = spareFences.Dequeue();
         var (reply, change) = Register(request.Server, fence);
-        await store.SaveMapAsync(change.Map, cancellation).ConfigureAwait(false);
-        await ReplyAsync(item, Codec.EncodeInternal(reply), cancellation).ConfigureAwait(false);
-        await nats.PublishAsync(Subjects.PartitionChanged, Codec.EncodeInternal(change), cancellationToken: cancellation).ConfigureAwait(false);
-        await log.WriteLineAsync($"cell server {request.Server} registered with fencing number {fence}").ConfigureAwait(false);
+        await SaveMapAsync(change.Map, TellAsync, cancellation).ConfigureAwait(false);
+
+        async Task TellAsync(CancellationToken token)
+        {
+            registry.Told(request.Server, time.GetUtcNow());
+            await ReplyAsync(item, Codec.EncodeInternal(reply), token).ConfigureAwait(false);
+            await nats.PublishAsync(Subjects.PartitionChanged, Codec.EncodeInternal(change), cancellationToken: token).ConfigureAwait(false);
+            await log.WriteLineAsync($"cell server {request.Server} registered with fencing number {fence}").ConfigureAwait(false);
+        }
     }
 
     private async Task HandleOwnedAsync(Incoming item, CancellationToken cancellation)
@@ -215,8 +230,15 @@ public sealed partial class WorldHost(World world, Registry registry, IRegistryS
             return;
         }
 
-        var verdict = registry.Report(report.Server, report.Fence, report.Players.Length, report.Loads, time.GetUtcNow());
-        var reply = await ClaimHandOver.AnswerAsync(report, verdict, registry.Map, transit, store, cancellation).ConfigureAwait(false);
+        // That it came counts, also when it cannot be answered.
+        var verdict = registry.Report(report.Server, report.Fence, report.Players.Length, report.Loads, item.CameAt);
+        await SettleAsync(cancellation).ConfigureAwait(false);
+        await AnswerReportAsync(item, report, verdict, cancellation).ConfigureAwait(false);
+    }
+
+    private async Task AnswerReportAsync(Incoming item, OwnedReport report, Verdict verdict, CancellationToken cancellation)
+    {
+        var reply = await ClaimAsync(report, verdict, token => AnswerReportAsync(item, report, verdict, token), cancellation).ConfigureAwait(false);
         if (verdict == Verdict.Accepted && reply.Verdict != Verdict.Accepted)
         {
             await log.WriteLineAsync($"the registry's store refused cell server {report.Server}'s players under fencing number {report.Fence}; it is told it was replaced").ConfigureAwait(false);
@@ -246,46 +268,54 @@ public sealed partial class WorldHost(World world, Registry registry, IRegistryS
         }
     }
 
-    private async Task CheckSilentAsync(CancellationToken cancellation)
+    private async Task CheckSilentAsync(DateTimeOffset at, CancellationToken cancellation)
     {
         // ReplaceSilent asks for the survivor's number synchronously, so one is taken from the store before the call.
         await KeepSparesAsync(1, cancellation).ConfigureAwait(false);
         var spare = spareFences.Peek();
-        var change = registry.ReplaceSilent(time.GetUtcNow(), spareFences.Dequeue);
+        var change = registry.ReplaceSilent(at, spareFences.Dequeue);
         if (change is null)
         {
             return;
         }
 
-        await store.SaveMapAsync(change.Map, cancellation).ConfigureAwait(false);
-        foreach (var move in change.Moves)
-        {
-            // The replaced server's rows are gone with the map; its transits and completions go with them.
-            transit.Forget(move.From);
-            here.Forget(move.From);
-        }
+        await SaveMapAsync(change.Map, TellAsync, cancellation).ConfigureAwait(false);
 
-        await nats.PublishAsync(Subjects.PartitionChanged, Codec.EncodeInternal(change), cancellationToken: cancellation).ConfigureAwait(false);
-        foreach (var move in change.Moves)
+        async Task TellAsync(CancellationToken token)
         {
-            await log.WriteLineAsync($"cell server {move.From} is silent; its cells go to cell server {move.To} (fencing number {spare})").ConfigureAwait(false);
+            foreach (var move in change.Moves)
+            {
+                // The replaced server's rows are gone with the map; its transits and completions go with them.
+                transit.Forget(move.From);
+                here.Forget(move.From);
+            }
+
+            await nats.PublishAsync(Subjects.PartitionChanged, Codec.EncodeInternal(change), cancellationToken: token).ConfigureAwait(false);
+            foreach (var move in change.Moves)
+            {
+                await log.WriteLineAsync($"cell server {move.From} is silent; its cells go to cell server {move.To} (fencing number {spare})").ConfigureAwait(false);
+            }
         }
     }
 
     /// <summary>Asks the cell manager for one change; a change is saved, published and said in one line.</summary>
-    private async Task ManageAsync(CancellationToken cancellation)
+    private async Task ManageAsync(DateTimeOffset at, CancellationToken cancellation)
     {
         // A move or a drift asks for two numbers synchronously, the giver's first.
         await KeepSparesAsync(2, cancellation).ConfigureAwait(false);
-        var change = registry.Manage(time.GetUtcNow(), spareFences.Dequeue);
+        var change = registry.Manage(at, spareFences.Dequeue);
         if (change is null || registry.LastChange is not { } done)
         {
             return;
         }
 
-        await store.SaveMapAsync(change.Map, cancellation).ConfigureAwait(false);
-        await nats.PublishAsync(Subjects.PartitionChanged, Codec.EncodeInternal(change), cancellationToken: cancellation).ConfigureAwait(false);
-        await log.WriteLineAsync(done.Describe()).ConfigureAwait(false);
+        await SaveMapAsync(change.Map, TellAsync, cancellation).ConfigureAwait(false);
+
+        async Task TellAsync(CancellationToken token)
+        {
+            await nats.PublishAsync(Subjects.PartitionChanged, Codec.EncodeInternal(change), cancellationToken: token).ConfigureAwait(false);
+            await log.WriteLineAsync(done.Describe()).ConfigureAwait(false);
+        }
     }
 
     private async Task KeepSparesAsync(int count, CancellationToken cancellation)
@@ -293,6 +323,7 @@ public sealed partial class WorldHost(World world, Registry registry, IRegistryS
         while (spareFences.Count < count)
         {
             spareFences.Enqueue(await store.NextFenceAsync(cancellation).ConfigureAwait(false));
+            await DatabaseAnsweredAsync().ConfigureAwait(false);
         }
     }
 
@@ -371,5 +402,6 @@ public sealed partial class WorldHost(World world, Registry registry, IRegistryS
         Check,
     }
 
-    private readonly record struct Incoming(Kind Kind, byte[] Data, string? ReplyTo);
+    // CameAt is when it came, not when it is handled: in a wait for the database a report may lie here longer than a server may be silent.
+    private readonly record struct Incoming(Kind Kind, byte[] Data, string? ReplyTo, DateTimeOffset CameAt);
 }

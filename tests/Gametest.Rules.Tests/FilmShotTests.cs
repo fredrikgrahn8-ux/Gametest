@@ -58,6 +58,25 @@ public class FilmShotTests
         Assert.InRange(glide.At(0.1), 10.01, 10.9);
     }
 
+    // Looking toward x all the time: one part ahead, one to the right, which is toward z, and one straight back.
+    [Fact]
+    public void TheyWalkOneWayAfterTheOtherAndLookTheSame()
+    {
+        var shot = FilmShot.Read("a 6 12:00 clear 10,20 90 speed=2 way=0,90,180");
+
+        Assert.Equal([0, 0, 90, 90, 180, 180], new[] { shot.WayAt(-1), shot.WayAt(1.9), shot.WayAt(2.1), shot.WayAt(3.9), shot.WayAt(4.1), shot.WayAt(7) });
+        foreach (var (at, x, z) in new[] { (0.0, 0.0, 0.0), (1, 2, 0), (2, 4, 0), (3, 4, 2), (4, 4, 4), (5, 2, 4), (6, 0, 4), (7, -2, 4) })
+        {
+            var walked = shot.WalkedAt(at);
+            Assert.Equal(x, walked.X, 1e-9);
+            Assert.Equal(z, walked.Z, 1e-9);
+        }
+
+        var ahead = FilmShot.Read("a 6 12:00 clear 10,20 90 speed=2").WalkedAt(5);
+        Assert.Equal(10, ahead.X, 1e-9);
+        Assert.Equal(0, ahead.Z, 1e-9);
+    }
+
     [Fact]
     public void WhatIsForPeopleIsPassedOver() => Assert.Single(FilmShot.ReadAll(["# the evening", "", "  a 1 12:00 clear 0,0 0"]));
 
@@ -72,4 +91,47 @@ public class FilmShotTests
     [InlineData("a one 12:00 clear 0,0 0")]
     public void ALineThatCannotBeUnderstoodIsRefusedWithItsWords(string line) =>
         Assert.Contains(line, Assert.Throws<FormatException>(() => FilmShot.Read(line)).Message, StringComparison.Ordinal);
+
+    [Fact]
+    public void TheySlowlyCreepAndDoNotAimUnlessItSaysSo()
+    {
+        var plain = FilmShot.Read("a 4 12:00 clear 0,0 0 speed=1.7");
+        var said = FilmShot.Read("a 4 12:00 clear 0,0 0 speed=1.7 strolls aims");
+
+        Assert.False(plain.Strolls || plain.Aims);
+        Assert.True(said.Strolls && said.Aims);
+    }
+
+    // Straight to the side he goes in a circle about the mark, and looks at it all the way.
+    [Theory]
+    [InlineData(90)]
+    [InlineData(-90)]
+    public void WhoKeepsHisFaceToAMarkGoesRoundIt(int way)
+    {
+        var shot = FilmShot.Read(FormattableString.Invariant($"a 12 12:00 clear 5,5 0 speed=5 way={way} round=10"));
+        for (var seconds = 0.0; seconds <= 12; seconds += 0.5)
+        {
+            var (x, z) = shot.WalkedAt(seconds);
+
+            Assert.Equal(10, Math.Sqrt((x * x) + ((z + 10) * (z + 10))), 0.01);
+            Assert.Equal(0, Math.IEEERemainder(shot.HeadingAt(seconds) - (-way / 90 * seconds * 5 / 10 * 180 / Math.PI), 360), 0.2);
+        }
+    }
+
+    [Fact]
+    public void WithoutAMarkHeLooksOneWay()
+    {
+        Assert.Equal(72, FilmShot.Read("a 4 12:00 clear 0,0 72 speed=5 way=90").HeadingAt(3));
+        Assert.Throws<FormatException>(() => FilmShot.Read("a 4 12:00 clear 0,0 72 round=0"));
+    }
+
+    // A word that no script has is a word that nobody finds.
+    [Fact]
+    public void TheScriptsOfTheFilmToolCanBeReadAndHaveTheWordsForHowOneGoes()
+    {
+        var shots = (ClientProject.RepoFile("tools", "film", "trial.txt") + "\n" + ClientProject.RepoFile("tools", "film", "ways.txt")).Split('\n').Where(l => l.Trim().Length > 0 && l[0] != '#').Select(FilmShot.Read).ToList();
+
+        Assert.Contains(shots, s => s.Ways.Count > 1 && s.Strolls);
+        Assert.Contains(shots, s => s.Aims && s.Round is not null);
+    }
 }

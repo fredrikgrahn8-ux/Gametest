@@ -21,7 +21,7 @@ mkdir -p "$work/bin" "$work/local/Gametest/$sha"
 cat >"$work/bin/gh" <<STUB
 #!/usr/bin/env bash
 echo "gh \$*" >>"$work/gh.log"
-[[ "\$1" == "api" ]] && echo "$sha"
+[[ "\$1" == "api" ]] && printf '%s\n' fredrikgrahn8-ux/Gametest "$sha"
 exit 0
 STUB
 # Stub ssh: keeps the line that is sent, says what it is told to say, and ends. Its last line comes a moment later, as "ready"

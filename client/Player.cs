@@ -151,6 +151,9 @@ public partial class Player : Node3D
         set => Body.ShownSpeed = value;
     }
 
+    /// <summary>Which way the player goes, in degrees to the right of where it faces. The plain body goes straight ahead whatever this says; the highland's people do not.</summary>
+    internal double ShownWay { get; set; }
+
     /// <summary>The ground the feet stand on (<see cref="PlaceholderBody.Ground"/>).</summary>
     public IDrawnGround? Ground
     {

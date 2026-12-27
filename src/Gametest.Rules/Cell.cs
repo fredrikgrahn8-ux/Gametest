@@ -143,6 +143,12 @@ public sealed partial class Cell
     public bool Silo { get; init; }
 
     /// <summary>
+    /// Whether the world has the fallen lift car (<see cref="Gametest.Logic.Places.TheCar"/>); every <see cref="Welcome"/> says
+    /// so, and its things are solid only then.
+    /// </summary>
+    public bool Car { get; init; }
+
+    /// <summary>
     /// Whether <see cref="Work"/> watches each member's step for its disturbance (<see cref="Disturbances"/>), answers
     /// it (<see cref="TryUseAbility"/>) and sets off the alarm; false by default, so a cell that is not told works as
     /// before (Ruling 10). The cell server sets it with <see cref="Silo"/>.
@@ -2204,7 +2210,7 @@ public sealed partial class Cell
     public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple, Condition? condition = null, uint calledAt = 0, bool unheard = false)
     {
         Add(playerId, new Member(place, null, placeNumber, helmet, condition ?? Condition.Fresh, 0, new TurnCredit(Turn)) { OrderToTell = Outpost, CalledAt = calledAt == 0 ? null : calledAt, IsUnheard = unheard });
-        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather, WorkSites, Silo, Outpost, BuoyLine);
+        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather, WorkSites, Silo, Outpost, BuoyLine, Car);
     }
 
     /// <summary>
