@@ -15,6 +15,7 @@ public sealed partial class CellHost
         foreach (var (playerId, up, place, backpack) in cell.WokenToTell())
         {
             log.WriteLine($"distress: player {playerId} wakes in the outpost");
+            saveNow.Add(playerId);
             toPlayers.Add((playerId, true, up));
             toPlayers.Add((playerId, true, place));
             toPlayers.Add((playerId, true, backpack));
@@ -26,6 +27,11 @@ public sealed partial class CellHost
         foreach (var (playerId, message) in cell.DistressToTell())
         {
             toPlayers.Add((playerId, true, message));
+            if (message.State != (byte)DistressState.Up)
+            {
+                // One who falls, or calls, is saved in this turn: a stop before the next save would else keep it as standing.
+                saveNow.Add(playerId);
+            }
         }
 
         foreach (var (playerId, message, from) in cell.EmptiedToTell())

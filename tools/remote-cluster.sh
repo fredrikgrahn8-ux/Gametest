@@ -2,7 +2,7 @@
 # The SSH forced command of the target machine's play key: starts one cluster, and stops it when its input closes.
 # In authorized_keys: restrict,command="<path>/tools/remote-cluster.sh" ssh-ed25519 ...
 # The line the client sent (SSH_ORIGINAL_COMMAND, or the first argument when testing):
-#   cluster <pull request, 1-6 digits> [small|full [preset of a-z, 0-9 and -]]
+#   cluster <pull request, 1-6 digits> [small|full [preset of a-z, 0-9 and -]] [world <a-z, 0-9 and -, at most 32> [new]]
 # Prints cluster.sh's lines, then "ready" when the gateway listens; then reads its input, where the client writes a
 # line "alive" every 15 seconds. The cluster is stopped ("stopped" is printed) at end of input, when no "alive" has come
 # for 60 seconds (other lines are ignored), on a signal or a closed output, or after 8 hours. Anything else: "refused", exit 1.
@@ -10,20 +10,36 @@ set -uo pipefail
 trap '' PIPE
 
 line="${SSH_ORIGINAL_COMMAND-${1-}}"
-re='^cluster ([0-9]{1,6})( (small|full)( ([a-z0-9][a-z0-9-]*))?)?$'
-if ! [[ "$line" =~ $re ]]; then
+re='^cluster ([0-9]{1,6})( (small|full)( ([a-z0-9][a-z0-9-]*))?)?( world ([a-z0-9][a-z0-9-]{0,31})( new)?)?$'
+# In plain C: elsewhere a letter such as å lies between a and z, and a digit of another script between 0 and 9.
+matches() {
+    local LC_ALL=C
+    [[ "$line" =~ $re ]]
+}
+if ! matches; then
     echo "refused"
     exit 1
 fi
 pr="${BASH_REMATCH[1]}"
 form="${BASH_REMATCH[3]:-small}"
 preset="${BASH_REMATCH[5]:-}"
+# The world to keep is cluster.sh's, in its environment; only the line may name one.
+unset WORLD WORLD_NEW
+if [[ -n "${BASH_REMATCH[7]:-}" ]]; then
+    export WORLD="${BASH_REMATCH[7]}"
+    if [[ -n "${BASH_REMATCH[8]:-}" ]]; then export WORLD_NEW=1; fi
+fi
 
 ready_seconds="${CLUSTER_READY_SECONDS:-180}"
 stop_seconds="${CLUSTER_STOP_SECONDS:-30}"
 limit_seconds="${CLUSTER_LIMIT_SECONDS:-28800}"
 heartbeat_seconds="${CLUSTER_HEARTBEAT_SECONDS:-60}"
 cluster_sh="${CLUSTER_SH:-$HOME/.local/bin/cluster.sh}"
+# A cluster.sh from before worlds could be kept does not know WORLD: it would start a world that is not kept, silently.
+if [[ -n "${WORLD:-}" ]] && ! grep -q -F kept-world.sh "$cluster_sh"; then
+    echo "refused"
+    exit 1
+fi
 if [[ "$form" = "full" ]]; then compose_file="compose.full.yml"; else compose_file="compose.yml"; fi
 
 state="${XDG_RUNTIME_DIR:-/tmp}/gametest-remote"

@@ -34,6 +34,15 @@ public static class Subjects
     /// <summary>A cell server asks here for a thing's saved row by its id, whichever server wrote it.</summary>
     public const string SavingLoadThing = "service.saving.loadthing";
 
+    /// <summary>The gateway of a kept world asks here who has been in it before.</summary>
+    public const string SavingPersons = "service.saving.persons";
+
+    /// <summary>The gateway of a kept world has a new player's number and the hash of its key kept here, before the player is let in.</summary>
+    public const string SavingRemember = "service.saving.remember";
+
+    /// <summary>Asks here for the saved rows of players by their numbers, whichever server wrote them.</summary>
+    public const string SavingLoadPlayers = "service.saving.loadplayers";
+
     /// <summary>Outside <c>world.&gt;</c>, so the world module does not hear its own news.</summary>
     public const string PartitionChanged = "partition.changed";
 
@@ -62,6 +71,18 @@ public static class Subjects
     {
         ArgumentException.ThrowIfNullOrEmpty(unique);
         return $"{SiloAnswersRoot}.{unique}.>";
+    }
+
+    /// <summary>The root the saving service's answers about the players' saved rows come back under; outside <c>_INBOX</c>, as <see cref="ThingsAnswersRoot"/>.</summary>
+    public const string PlayersAnswersRoot = "answers.players";
+
+    /// <summary><c>answers.players.&lt;unique&gt;.&gt;</c>: one listener's wildcard for the answers about the players' saved rows; the turn of the ask is the last token of a reply subject.</summary>
+    /// <param name="unique">The listener's own token.</param>
+    /// <returns>The wildcard.</returns>
+    public static string PlayersAnswers(string unique)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(unique);
+        return $"{PlayersAnswersRoot}.{unique}.>";
     }
 
     private static readonly string[] CellKinds = ["joined", "left", "state", "handover", "shadows", "taken"];

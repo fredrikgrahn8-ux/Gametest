@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Tests;
@@ -55,6 +56,46 @@ public class PersonsTests
         persons.StartAbove(new ThingsReply([], null));
 
         Assert.Equal(1, persons.Come(One, 0).PlayerId);
+    }
+
+    // A gateway of a kept world: the ones of last evening are given to it before anyone comes.
+    [Fact]
+    public void OneKnownFromDiskIsTheSamePlayerAndDoesNotWait()
+    {
+        persons.Know(new PersonsReply([new KnownPerson(SHA256.HashData(Two), 1), new KnownPerson(SHA256.HashData(One), 2)], 4));
+
+        Assert.Equal((2, true, 0L, false), persons.Come(One, 0));
+        Assert.Equal((2, true, Persons.QuietMs, true), persons.Come(One, 10));
+        Assert.Equal((5, false, 0L, false), persons.Come([], 0));
+        Assert.Null(persons.ToRemember(2));
+    }
+
+    [Fact]
+    public void TheHigherOfTheLedgersNumberAndTheSavedOneIsTaken()
+    {
+        persons.StartAbove(new ThingsReply([new ThingOwner("crate-1", "player:9", 0, 0, 0)], null));
+        persons.Know(new PersonsReply([], 4));
+
+        Assert.Equal(10, persons.Come(One, 0).PlayerId);
+    }
+
+    [Fact]
+    public void ANewPersonIsToBeRememberedUntilItIs()
+    {
+        persons.Come(One, 0);
+        persons.Come([], 0);
+        Assert.Equal(SHA256.HashData(One), persons.ToRemember(1)!.KeyHash);
+        Assert.Equal(1, persons.ToRemember(1)!.PlayerId);
+        Assert.Null(persons.ToRemember(2));
+
+        // It could not be kept, and it was let go: the next time it is still to be.
+        persons.Leave(1, 1_000);
+        persons.Come(One, 9_000);
+        Assert.NotNull(persons.ToRemember(1));
+
+        persons.Remembered(1);
+        Assert.Null(persons.ToRemember(1));
+        persons.Remembered(2);
     }
 
     [Theory]

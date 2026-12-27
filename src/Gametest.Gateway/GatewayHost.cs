@@ -19,22 +19,31 @@ namespace Gametest.Gateway;
 /// to the server that got its cells. One loop touches the <see cref="NetManager"/>, the routes, the map and
 /// everything derived from them; the NATS subscriptions and the join requests only queue what they receive for that
 /// loop.
+/// In a world that is kept (<paramref name="keepsWorld"/>) it asks the saving service, before it listens, who has been here
+/// before, and lets no new player with a key in until the saving service has kept who it is: what such a one earned would else
+/// belong to no one the next evening.
 /// </summary>
-public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter log, int port = Protocol.Port)
+/// <param name="stamp">The build, told to a client that looks for a server.</param>
+/// <param name="nats">The way to the other servers.</param>
+/// <param name="log">Where it says what happens. No key and no hash of one is ever written there.</param>
+/// <param name="port">The UDP port it listens on.</param>
+/// <param name="keepsWorld">Whether the world has a name and is kept from one evening to the next.</param>
+public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter log, int port = Protocol.Port, bool keepsWorld = false)
 {
     private const string NoWorldServer = "no world server";
 
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(1);
     private static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(2);
 
-    // A join sent in the first moments after the service host starts can be lost, so it is asked this many times,
-    // about 6 s in all.
+    // A question sent in the first moments after the service host starts can be lost, so each is asked this many times, about
+    // 6 s in all: the join, and in a world that is kept the one before it that a new player is remembered, so 12 s for the two.
     private const int JoinAttempts = 3;
 
     private readonly Channel<byte[]> toPlayer = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
     private readonly Channel<byte[]> routeChanges = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
     private readonly Channel<byte[]> partitionChanges = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
     private readonly Channel<(int PlayerId, NetPeer Peer, JoinReply? Reply)> joinReplies = Channel.CreateUnbounded<(int PlayerId, NetPeer Peer, JoinReply? Reply)>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly Channel<int> remembered = Channel.CreateUnbounded<int>(new UnboundedChannelOptions { SingleReader = true });
     private readonly Routes routes = new();
     private readonly Dictionary<int, NetPeer> peers = [];
     private readonly Dictionary<NetPeer, int> players = [];
@@ -49,22 +58,34 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
 
     /// <summary>
     /// The players' numbers begin above the ledger's highest, asked before anyone is let in: a gateway that starts again knows
-    /// no key, and would else give the first who comes another's goods. Asked once a second until it is answered.
+    /// no key, and would else give the first who comes another's goods. In a world that is kept it then hears from the saving
+    /// service who has been here before, and which numbers have a saved player.
     /// </summary>
     private async Task NumberPlayersAsync(CancellationToken cancellation)
     {
-        var request = Codec.EncodeInternal(new ThingsRequest(true));
+        persons.StartAbove(await AskUntilAnsweredAsync<ThingsReply>(
+            Subjects.EconomyThings, Codec.EncodeInternal(new ThingsRequest(true)), "waiting for the ledger to say which players' numbers are taken", cancellation).ConfigureAwait(false));
+        if (keepsWorld)
+        {
+            persons.Know(await AskUntilAnsweredAsync<PersonsReply>(
+                Subjects.SavingPersons, Codec.EncodeInternal(new PersonsRequest()), "waiting for the saving to say who has been here before", cancellation).ConfigureAwait(false));
+        }
+    }
+
+    /// <summary>Asks once a second until it is answered, and says once that it waits.</summary>
+    private async Task<T> AskUntilAnsweredAsync<T>(string subject, byte[] request, string waiting, CancellationToken cancellation)
+        where T : class, IInternalMessage
+    {
         var said = false;
         while (true)
         {
             try
             {
                 var answer = await nats.RequestAsync<byte[], byte[]>(
-                    Subjects.EconomyThings, request, replyOpts: new NatsSubOpts { Timeout = JoinTimeout }, cancellationToken: cancellation).ConfigureAwait(false);
-                if (answer.Data is { } data && Codec.TryDecodeInternal<ThingsReply>(data) is { } ledger)
+                    subject, request, replyOpts: new NatsSubOpts { Timeout = JoinTimeout }, cancellationToken: cancellation).ConfigureAwait(false);
+                if (answer.Data is { } data && Codec.TryDecodeInternal<T>(data) is { } reply)
                 {
-                    persons.StartAbove(ledger);
-                    return;
+                    return reply;
                 }
             }
             catch (Exception e) when (e is NatsNoReplyException or NatsNoRespondersException)
@@ -75,7 +96,7 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
             if (!said)
             {
                 said = true;
-                await log.WriteLineAsync("waiting for the ledger to say which players' numbers are taken").ConfigureAwait(false);
+                await log.WriteLineAsync(waiting).ConfigureAwait(false);
             }
 
             await Task.Delay(TimeSpan.FromSeconds(1), cancellation).ConfigureAwait(false);
@@ -183,9 +204,10 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
     /// Asks the world module where a new player starts, up to <see cref="JoinAttempts"/> times of
     /// <see cref="JoinTimeout"/> each, and queues the answer for the loop. Any failure queues null, so the loop lets
     /// the client go; no client is left connected without a route. A player that has only just left waits first, and one whose
-    /// window is closed again meanwhile is not asked for.
+    /// window is closed again meanwhile is not asked for. A new player in a world that is kept is first remembered, and not
+    /// asked for if it cannot be.
     /// </summary>
-    private async Task AskWhereToJoinAsync(int playerId, NetPeer peer, long waitMs)
+    private async Task AskWhereToJoinAsync(int playerId, NetPeer peer, long waitMs, KnownPerson? toRemember)
     {
         JoinReply? reply = null;
         try
@@ -196,7 +218,17 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
                 return;
             }
 
-            reply = await RequestJoinAsync(playerId).ConfigureAwait(false);
+            if (toRemember is null || await RememberAsync(toRemember).ConfigureAwait(false))
+            {
+                // It may have taken as long as the questions last.
+                if (peer.ConnectionState != ConnectionState.Connected)
+                {
+                    return;
+                }
+
+                // The world module answers a repeated join with the same place, so asking again after a lost answer is safe.
+                reply = await RequestAsync<JoinReply>(Subjects.WorldJoin, Codec.EncodeInternal(new JoinRequest(playerId)), _ => true).ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException) when (stopping.IsCancellationRequested)
         {
@@ -210,18 +242,36 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
         joinReplies.Writer.TryWrite((playerId, peer, reply));
     }
 
-    // The world module answers a repeated join with the same place, so asking again after a lost answer is safe.
-    private async Task<JoinReply?> RequestJoinAsync(int playerId)
+    /// <summary>
+    /// Has the saving service keep who a new player is, and tells the loop when it has. A refusal, that the number or the key is
+    /// another's there, is final until the gateway is started again: it reads who there is only at its start, and gives the key
+    /// the same number each time it comes. That is the safe side. The window stays outside and nothing is lost, while one let in
+    /// would have what it earns booked to a number that is another's the next evening.
+    /// </summary>
+    private async Task<bool> RememberAsync(KnownPerson person)
     {
-        var request = Codec.EncodeInternal(new JoinRequest(playerId));
+        if (await RequestAsync<RememberReply>(Subjects.SavingRemember, Codec.EncodeInternal(person), r => r.Kept && r.PlayerId == person.PlayerId).ConfigureAwait(false) is null)
+        {
+            await log.WriteLineAsync($"the saving did not keep who client {person.PlayerId} is").ConfigureAwait(false);
+            return false;
+        }
+
+        remembered.Writer.TryWrite(person.PlayerId);
+        return true;
+    }
+
+    /// <summary>Asks up to <see cref="JoinAttempts"/> times of <see cref="JoinTimeout"/> each, until there is an answer that will do; null for none.</summary>
+    private async Task<T?> RequestAsync<T>(string subject, byte[] request, Func<T, bool> willDo)
+        where T : class, IInternalMessage
+    {
         var replyOpts = new NatsSubOpts { Timeout = JoinTimeout };
         for (var attempt = 0; attempt < JoinAttempts; attempt++)
         {
             var asked = DateTimeOffset.UtcNow;
             try
             {
-                var answer = await nats.RequestAsync<byte[], byte[]>(Subjects.WorldJoin, request, replyOpts: replyOpts, cancellationToken: stopping).ConfigureAwait(false);
-                if (answer.Data is { } data && Codec.TryDecodeInternal<JoinReply>(data) is { } reply)
+                var answer = await nats.RequestAsync<byte[], byte[]>(subject, request, replyOpts: replyOpts, cancellationToken: stopping).ConfigureAwait(false);
+                if (answer.Data is { } data && Codec.TryDecodeInternal<T>(data) is { } reply && willDo(reply))
                 {
                     return reply;
                 }
@@ -248,6 +298,11 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
         while (await timer.WaitForNextTickAsync(cancellation).ConfigureAwait(false))
         {
             manager.PollEvents();
+
+            while (remembered.Reader.TryRead(out var playerId))
+            {
+                persons.Remembered(playerId);
+            }
 
             while (joinReplies.Reader.TryRead(out var joined))
             {
@@ -359,7 +414,8 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
         peers[playerId] = peer;
         players[peer] = playerId;
         log.WriteLine($"client connected {playerId} from {peer}{(again ? ", who has been here before" : "")}");
-        _ = Task.Run(() => AskWhereToJoinAsync(playerId, peer, waitMs), CancellationToken.None);
+        var toRemember = keepsWorld ? persons.ToRemember(playerId) : null;
+        _ = Task.Run(() => AskWhereToJoinAsync(playerId, peer, waitMs, toRemember), CancellationToken.None);
     }
 
     /// <summary>Routes the player to the cell server the world module named, or lets it go when there was no answer.</summary>

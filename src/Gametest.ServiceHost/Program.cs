@@ -99,7 +99,7 @@ if (selection.World && preset is not null)
     }
 
     var registry = new Registry(preset.Partition, preset.CellManager);
-    var host = new WorldHost(new World(preset, registry), registry, store, presetJson, nats, Console.Out, TimeProvider.System);
+    var host = new WorldHost(new World(preset, registry), registry, store, presetJson, nats, Console.Out, TimeProvider.System) { KeepsWorld = Environment.GetEnvironmentVariable("WORLD") is { Length: > 0 } };
     loops.Add(async token =>
     {
         if (!await host.RunAsync(token))

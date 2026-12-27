@@ -28,7 +28,7 @@ public static class Section
         for (var i = 0; i < test.Starts.Count; i++)
         {
             var start = test.Starts[i];
-            var line = PlayFiles.PlayLine(test.Pull, start.Preset);
+            var line = PlayFiles.PlayLine(test.Pull, start.Preset, start.World);
             text.Append(CultureInfo.InvariantCulture, $"### Start {i + 1}: {(line.Length == 0 ? string.Empty : $"`{line}`, ")}{start.Title.En}\n\n");
             text.Append(CultureInfo.InvariantCulture, $"About {start.Minutes} min.{(PlayRules.IsRead(start) ? string.Empty : $" {Tried(test, start)}")}\n\n");
             foreach (var n in start.Steps.Where(s => s.Ask is not null).Select(s => s.Ask!.Value))

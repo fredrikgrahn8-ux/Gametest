@@ -122,7 +122,7 @@ done
 export GAMETEST_SERVER=play@test.invalid
 there
 from '{"full_name":"somebody/Gametest"}'
-for line in "play.ps1 5" "play.ps1 5 -Full" "play.ps1 5 -Preset silo-kill"; do
+for line in "play.ps1 5" "play.ps1 5 -Full" "play.ps1 5 -Preset silo-kill" "play.ps1 5 -World fjord -New"; do
     run "$line"
     refuses "$line refuses somebody else's, with a server" "$theirs"
 done

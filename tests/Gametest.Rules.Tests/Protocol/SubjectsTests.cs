@@ -41,6 +41,18 @@ public class SubjectsTests
     }
 
     [Fact]
+    public void ThePlayersAnswersListenOutsideTheInboxPrefixAndApartFromTheOthers()
+    {
+        var wildcard = Subjects.PlayersAnswers("abc123");
+
+        Assert.False(wildcard.StartsWith("_INBOX", StringComparison.Ordinal));
+        Assert.EndsWith(".abc123.>", wildcard);
+        Assert.NotEqual(wildcard, Subjects.SiloAnswers("abc123"));
+        Assert.NotEqual(wildcard, Subjects.ThingsAnswers("abc123"));
+        Assert.Throws<ArgumentException>(() => Subjects.PlayersAnswers(""));
+    }
+
+    [Fact]
     public void ATurnAfterTheThingsPrefixParsesBackToTheTurn()
     {
         var wildcard = Subjects.ThingsAnswers("abc123");
