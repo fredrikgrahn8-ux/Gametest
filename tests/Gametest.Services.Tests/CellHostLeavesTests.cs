@@ -222,7 +222,7 @@ public class CellHostLeavesTests
         Assert.Equal([1], server.All<OwnedReport>(Subjects.WorldOwned).Last().Players);
     }
 
-    // Neither a save nor a shadow knows of it: it is said to be gone, and begins in the town.
+    // Neither a save nor a shadow knows of it: it is said to be gone, and comes in again where it was last known to stand.
     [Fact]
     public async Task ABodyThatNobodyKnowsOfIsGivenUp()
     {
