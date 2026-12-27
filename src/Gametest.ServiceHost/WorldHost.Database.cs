@@ -1,6 +1,7 @@
 using System.Data.Common;
 using Gametest.Rules;
 using Gametest.Rules.Protocol;
+using Npgsql;
 
 namespace Gametest.ServiceHost;
 
@@ -96,6 +97,6 @@ public sealed partial class WorldHost
         }
     }
 
-    // The server said no, and is not one that is being shut down (class 57P), which may have taken the write first.
-    private static bool IsRefusal(DbException e) => e.SqlState is { } state && !state.StartsWith("57P", StringComparison.Ordinal);
+    // The database said no and goes on. What ends the connection is FATAL or PANIC, and it may have taken the write first.
+    private static bool IsRefusal(DbException e) => e is PostgresException { InvariantSeverity: "ERROR" };
 }

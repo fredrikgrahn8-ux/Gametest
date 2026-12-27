@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Gametest.Rules;
 using Gametest.Rules.BotCheck;
 using Gametest.Rules.Protocol;
@@ -182,13 +183,17 @@ public class WorldHostDatabaseTests
     }
 
     // The database took the write and was gone before it had said so. The giver's next report would claim the player again.
-    [Fact]
-    public async Task AClaimThatMayHaveBeenTakenIsSettledBeforeAnyOther()
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("FATAL", "57P01")]
+    [InlineData("PANIC", "58030")]
+    public async Task AClaimThatMayHaveBeenTakenIsSettledBeforeAnyOther(string? severity, string? code)
     {
+        DbException gone = severity is null ? new NpgsqlException("gone") : new PostgresException("ending the connection", severity, severity, code!);
         await using var world = await WorldInHand.WithTwoServersAsync();
         world.Report(1, 1, [], 1, new InTransit(7, 2));
         await world.UntilAsync(() => world.Replies(1).Count == 1);
-        world.Store.After = what => what == "claim" ? throw new NpgsqlException("gone") : Task.CompletedTask;
+        world.Store.After = what => what == "claim" ? throw gone : Task.CompletedTask;
         world.Report(2, 2, [7], 1);
         await world.UntilAsync(() => world.Said(Gone) == 1);
         world.Store.After = null;
