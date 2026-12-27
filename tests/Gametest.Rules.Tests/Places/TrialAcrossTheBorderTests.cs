@@ -280,6 +280,29 @@ public class TrialAcrossTheBorderTests
         Assert.InRange(world.Place(Two).XCm, -126_000 - 2_400, -126_000 - 1_500);
     }
 
+    // For two seconds an answer about what was sent from where it lay is old. A refused step from the start itself is not: it is called back to
+    // that same place at once, and goes on from there.
+    [Theory]
+    [InlineData(40)]
+    [InlineData(300)]
+    public void AStepTooLongJustAfterItStoodUpStillCounts(int delayMs)
+    {
+        var world = Border(two: At(-126_000), delayMs: delayMs);
+        world.Join(Two, At(-127_500), AlmostDown);
+        world.RunTo(F);
+        world.Fell(Two);
+        world.RunTo(F + Up + 8);
+        Assert.Single(world.Client(Two).PutBackAtMs);
+        world.Client(Two).Walks = (0, -60_000);
+        world.RunTo(F + Up + 9);
+        world.Client(Two).Walks = (0, 0);
+        world.RunTo(F + Up + 19);
+
+        var backs = world.Client(Two).PutBackAtMs;
+        Assert.InRange(backs[1] - backs[0], 1, TrialFacts.PlaceMs - 1);
+        Assert.Equal((world.Starts(Two), world.Starts(Two)), (world.Client(Two).Place, world.Place(Two)));
+    }
+
     // It had stood up, was heard, and was put back for a step too long, and walks off; then the server falls, and the one that comes back has a save in
     // which it lies there. A window takes no put-back older than its last, so what it is told now is to be newer than that.
     [Theory]

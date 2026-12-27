@@ -1376,7 +1376,7 @@ public partial class Match : Node3D
         var now = (long)Time.GetTicksMsec();
         if (glide.IsOld(back, now))
         {
-            GD.Print($"match: put-back of turn {back.Turn} ignored, a newer one was taken");
+            GD.Print($"match: put-back of turn {back.Turn} ignored, it is old");
             return;
         }
 

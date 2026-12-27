@@ -239,7 +239,6 @@ public partial class ClientWiringTests
         return OnScreen[from..OnScreen.IndexOf("\n    }\n", from, StringComparison.Ordinal)];
     }
 
-    // Both with the time beside them, in the same braces and in the same case.
     [GeneratedRegex(@"case TrialNow told:\s*TakeTrial\(told\);")]
     private static partial Regex TakesTheWord();
 
@@ -249,6 +248,7 @@ public partial class ClientWiringTests
     [GeneratedRegex(@"if \(!trial\.IsTold \|\| !risen\.IsNewPlace\(other, hasMoved, now\)[^{}]*\)\s*\{\s*return;\s*\}[^{}]*\.StartAnew\(\);")]
     private static partial Regex StartsAnew();
 
+    // Both with the time beside them, in the same braces and in the same case.
     [GeneratedRegex(@"if \(message is Positions positions\)\s*\{[^{}]*\blastWorldAtMs = Time\.GetTicksMsec\(\);")]
     private static partial Regex WorldIsHeardOf();
 
