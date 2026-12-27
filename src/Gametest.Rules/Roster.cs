@@ -1,4 +1,5 @@
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Sending;
 
 namespace Gametest.Rules;
 
@@ -10,12 +11,13 @@ public sealed record RosterChange(IReadOnlyList<Other> Show, IReadOnlyList<int> 
 
 /// <summary>
 /// Keeps the client's picture of the other players straight when unreliable world states and reliable
-/// departures arrive in any order. Player ids are never reused, so a departed id is never shown again.
+/// departures arrive in any order. One who left is not shown again by a world state of the next
+/// <see cref="View.OnItsWayTurns"/> turns, and after that it is: one who comes back has the number one had (step E6).
 /// </summary>
 public sealed class Roster(int ownId)
 {
     private readonly HashSet<int> _present = [];
-    private readonly HashSet<int> _departed = [];
+    private readonly Dictionary<int, uint> _departed = [];
     private uint? _lastTurn;
 
     /// <summary>
@@ -31,7 +33,7 @@ public sealed class Roster(int ownId)
 
         _lastTurn = world.Turn;
         var show = world.Others
-            .Where(o => o.PlayerId != ownId && !_departed.Contains(o.PlayerId))
+            .Where(o => o.PlayerId != ownId && !(_departed.TryGetValue(o.PlayerId, out var until) && world.Turn <= until))
             .ToList();
         var listed = show.Select(o => o.PlayerId).ToHashSet();
         var remove = _present.Where(id => !listed.Contains(id)).ToList();
@@ -43,7 +45,7 @@ public sealed class Roster(int ownId)
     /// <summary>Records a departure; true when the player was shown and so has to be removed.</summary>
     public bool Leave(int playerId)
     {
-        _departed.Add(playerId);
+        _departed[playerId] = (_lastTurn ?? 0) + View.OnItsWayTurns;
         return _present.Remove(playerId);
     }
 }

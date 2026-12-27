@@ -6,8 +6,8 @@ namespace Gametest.Rules.Sending;
 /// Puts the messages an <see cref="Outbox"/> sends back together into a <see cref="WorldState"/> snapshot, in whatever
 /// order they arrive. Per other it keeps the newest position by turn, the last <see cref="Rarely"/> and the last
 /// <see cref="Effect"/>. An other is shown once it has a position, with default rarely-values (place 0, suit 100,
-/// body 0) and no effect until those arrive. An id seen in <see cref="PlayerLeft"/> is never shown again, since player
-/// ids are never reused. An other whose newest position is more than <see cref="StaleAfterTurns"/> turns behind the
+/// body 0) and no effect until those arrive. An id seen in <see cref="PlayerLeft"/> is not shown again by what was on
+/// its way then (<see cref="OnItsWayTurns"/>), and is shown again when it comes back: a player keeps the number (step E6). An other whose newest position is more than <see cref="StaleAfterTurns"/> turns behind the
 /// newest turn seen is no longer shown (its rare values and effects are kept): after a hand-over or a replacement the new
 /// cell server neither sends it nor its leaving. One view is kept per client or bot.
 /// </summary>
@@ -19,13 +19,18 @@ public sealed class View(int ownId)
     /// </summary>
     public const uint StaleAfterTurns = 30;
 
+    /// <summary>
+    /// How long after <see cref="PlayerLeft"/> a position may still be from before it (1 s): it comes unreliably and may be late, and
+    /// the message has no turn of its own. The positions after that are of one who has come back.
+    /// </summary>
+    public const uint OnItsWayTurns = 10;
+
     private readonly Dictionary<int, (uint Turn, State State)> _positions = [];
     private readonly Dictionary<int, Rarely> _rarely = [];
     private readonly Dictionary<int, Effect> _effect = [];
-    private readonly HashSet<int> _departed = [];
 
     /// <summary>
-    /// For an other sent out of range: positions of this turn or older are stale and are not taken, so a late chunk
+    /// For an other sent out of range or gone: positions of this turn or older are stale and are not taken, so a late chunk
     /// does not bring it back.
     /// </summary>
     private readonly Dictionary<int, uint> _outSince = [];
@@ -62,13 +67,13 @@ public sealed class View(int ownId)
             case OutOfRange outOfRange:
                 Forget(outOfRange.PlayerId);
                 // The cell server's turn, so a position sent before it and arriving after it is stale even when this view
-                // has not seen that turn yet.
-                _outSince[outOfRange.PlayerId] = Math.Max(outOfRange.Turn, _newestTurn);
+                // has not seen that turn yet. It comes after PlayerLeft too, and does not shorten that one's time.
+                _outSince[outOfRange.PlayerId] = Math.Max(Math.Max(outOfRange.Turn, _newestTurn), _outSince.GetValueOrDefault(outOfRange.PlayerId));
                 return null;
             case PlayerLeft left:
-                Forget(left.PlayerId);
-                _outSince.Remove(left.PlayerId);
-                _departed.Add(left.PlayerId);
+                // Only the position goes: an OutOfRange follows for one that is no longer sent, and takes the rest.
+                _positions.Remove(left.PlayerId);
+                _outSince[left.PlayerId] = _newestTurn + OnItsWayTurns;
                 return null;
             default:
                 return null;
@@ -158,7 +163,7 @@ public sealed class View(int ownId)
             Leaves: rarely.Leaves == true);
     }
 
-    private bool Shows(int id) => id != ownId && !_departed.Contains(id);
+    private bool Shows(int id) => id != ownId;
 
     private void Forget(int id)
     {
