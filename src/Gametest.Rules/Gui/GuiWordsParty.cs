@@ -224,7 +224,7 @@ public static partial class GuiWords
         WordKind.Emptied => Came(word.Emptied),
         WordKind.Woke => Woke(word.Number),
         WordKind.BackpackGone => ("Somebody has emptied the backpack you left", [], null),
-        WordKind.Down => (YouAreDown, [], "You cannot move or work. Start the game again."),
+        WordKind.Down => (YouAreDown, [], "You cannot move or work. You stay down."),
         WordKind.Plainer => ("The land is drawn plainer now", [], "The picture was slow. Press [F4] to have it as it was."),
         WordKind.Look => Drawn((LandLook)word.Number) is { } drawn ? (drawn, [Text($"look {word.Number + 1} of {LandLooks.Round.Count}")], null) : null,
         WordKind.Trouble => ("Something went wrong", [], "Press [F3] to read what."),
@@ -269,7 +269,10 @@ public static partial class GuiWords
             _ => null,
         },
         WordKind.Silent => word.Number < LongSilenceSeconds ? (word.OverOneWhoLies ? "another takes over" : "stay: another takes over") : "wait, or start again",
-        WordKind.Down or WordKind.Lost => "start the game again",
+        WordKind.Lost => "start the game again",
+
+        // Said only where nobody can call for help, and there one who comes back is still down.
+        WordKind.Down => "you stay down",
         WordKind.NotByItself when word.Number == (int)SafelyReason.PressAgain => "a new press starts it over",
         WordKind.Emptied => WhyNotAll(word.Emptied),
         WordKind.Trouble => "F3 says what",

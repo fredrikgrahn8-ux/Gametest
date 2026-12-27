@@ -104,7 +104,28 @@ public class SoundscapeTests
         Assert.Equal(1, heard.Blows.Count(b => b.Sound == Sound.TorchLight));
         Assert.Equal(1, heard.Blows.Count(b => b.Sound == Sound.TorchOut));
         Assert.DoesNotContain(heard.LastLoops, l => l.Sound == Sound.TorchBurn);
-        Assert.Contains(Play(1.5, t => Working(t, step: 0, t > 1)).LastLoops, l => l is { Sound: Sound.TorchBurn, Key: "work" });
+        Assert.Contains(Play(1.5, t => Working(t, step: 0, t > 1)).LastLoops, l => l is { Sound: Sound.TorchBurn, Key: "work-TorchBurn" });
+    }
+
+    // A voice plays the recording that it was begun with for as long as the loop's key runs on: the torch burned on through the lock.
+    [Fact]
+    public void TheTorchGoesQuietWhenTheLockIsWorkedAndTheToolIsHeard()
+    {
+        var loops = Enumerable.Range(0, Silo.Steps.Count).SelectMany(step => WorkSounds.Loops(Working(1, step, true))).ToList();
+
+        Assert.Equal([Sound.TorchBurn, Sound.BreachTool, Sound.LiftStrain], loops.Select(l => l.Sound));
+        Assert.Equal(loops.Count, loops.Select(l => l.Key).Distinct().Count());
+    }
+
+    // The repair is one recording in all its steps, and does not begin anew between them.
+    [Fact]
+    public void TheRepairIsHeardAsOneWorkThroughItsSteps()
+    {
+        var loops = Enumerable.Range(0, LockRepair.Steps.Count)
+            .SelectMany(step => WorkSounds.Loops(new SoundSeen { Work = new SiloHeard { Place = AtSilo, Job = JobKind.Repair, Step = step, Working = true } })).ToList();
+
+        Assert.Equal(LockRepair.Steps.Count, loops.Count);
+        Assert.Single(loops.Select(l => (l.Sound, l.Key)).Distinct());
     }
 
     [Fact]

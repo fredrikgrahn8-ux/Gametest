@@ -3,8 +3,9 @@
 # tools/gui-check.sh <out-dir>
 #
 # The client's --gui-check draws every moment in every window size that thresholds/gui.json names (the tests' copy until
-# that file is on main), on a software renderer (Mesa's lavapipe under xvfb-run), so that it says the same on every
-# machine and needs no graphics card. It takes ten to twenty minutes. GODOT names the Godot executable (default: godot);
+# that file is on main) and in one of two windows side by side, and what the match brings in three of them. It draws on
+# a software renderer (Mesa's lavapipe under xvfb-run), so that it says the same on every machine and needs no graphics
+# card. It takes ten to twenty minutes. GODOT names the Godot executable (default: godot);
 # GUI_CHECK_TIMEOUT sets the seconds the measuring may take (default 2400).
 # Writes <out-dir>/gui-check.log, <out-dir>/pictures/ with every picture, and <out-dir>/stills/ with the ones the owner
 # approves: the twelve moments at 1280x720 as one who is new sees them, and the last with Alt.

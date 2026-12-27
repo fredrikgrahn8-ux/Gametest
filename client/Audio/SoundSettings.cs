@@ -1,3 +1,4 @@
+using Gametest.Rules.Sounds;
 using Godot;
 
 namespace Gametest.Client.Audio;
@@ -6,20 +7,19 @@ namespace Gametest.Client.Audio;
 /// sliders are kept from one start to the next. A mute is not: a game that starts silent looks broken.</summary>
 internal static class SoundSettings
 {
-    /// <summary>The quietest a slider goes, in dB; there it is silent.</summary>
-    public const double SilentDb = -40;
-
     /// <summary>A window that another program is before is heard half as loud, which is this to the ear.</summary>
     public const double UnfocusedDb = -10;
 
     private const string File = "user://sound.cfg";
     private const string Section = "sound";
 
+    private static Volumes volumes;
+
     /// <summary>The whole, in dB.</summary>
-    public static double AllDb { get; private set; }
+    public static double AllDb => volumes.AllDb;
 
     /// <summary>Wind and rain, in dB on top of the whole.</summary>
-    public static double WindDb { get; private set; }
+    public static double WindDb => volumes.WindDb;
 
     /// <summary>Whether all is muted.</summary>
     public static bool Muted { get; private set; }
@@ -33,14 +33,13 @@ internal static class SoundSettings
             return;
         }
 
-        AllDb = Math.Clamp(kept.GetValue(Section, "all_db", 0.0).AsDouble(), SilentDb, 6);
-        WindDb = Math.Clamp(kept.GetValue(Section, "wind_db", 0.0).AsDouble(), SilentDb, 6);
+        volumes = new(kept.GetValue(Section, "all_db", 0.0).AsDouble(), kept.GetValue(Section, "wind_db", 0.0).AsDouble());
     }
 
     /// <summary>Sets the sliders.</summary>
     public static void Set(double allDb, double windDb)
     {
-        (AllDb, WindDb) = (allDb, windDb);
+        volumes = new(allDb, windDb);
         Save();
     }
 
