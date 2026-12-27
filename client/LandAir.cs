@@ -23,6 +23,13 @@ internal sealed class LandAir : IDisposable
     // The two triangles of a square.
     private static readonly int[] Corners = [0, 1, 2, 1, 3, 2];
 
+    // Kept, for they are told in every picture: a text given instead would make a name each time.
+    private static readonly StringName Raining = "raining";
+    private static readonly StringName LightIn = "light_in";
+    private static readonly StringName Windy = "windy";
+    private static readonly StringName Pixel = "pixel";
+    private static readonly StringName Carried = "carried";
+
     private readonly Node3D node = new() { Name = "Air" };
     private readonly PlaceMaps maps;
     private readonly ArrayMesh drops;
@@ -69,12 +76,12 @@ internal sealed class LandAir : IDisposable
         lying.Visible = misty > 0.02f;
         foreach (var material in new[] { rain, veil, splash })
         {
-            material.SetShaderParameter("raining", weather.Rain);
-            material.SetShaderParameter("light_in", haze);
+            material.SetShaderParameter(Raining, weather.Rain);
+            material.SetShaderParameter(LightIn, haze);
         }
 
         wind = weather.Wind;
-        rain.SetShaderParameter("windy", wind);
+        rain.SetShaderParameter(Windy, wind);
     }
 
     /// <summary>Whether it knows of roofs that it does not rain under.</summary>
@@ -99,9 +106,9 @@ internal sealed class LandAir : IDisposable
         veils.ForEach(v => v.Position = camera + new Vector3(0, 40, 0));
         // By whole cells of the ground's own grid, or the sheet would be seen to crawl over it.
         lying.Position = new Vector3(Mathf.Round(camera.X / MistCell) * MistCell, 0, Mathf.Round(camera.Z / MistCell) * MistCell);
-        rain.SetShaderParameter("pixel", pixelMetres);
-        splash.SetShaderParameter("pixel", pixelMetres);
-        rain.SetShaderParameter("carried", carried);
+        rain.SetShaderParameter(Pixel, pixelMetres);
+        splash.SetShaderParameter(Pixel, pixelMetres);
+        rain.SetShaderParameter(Carried, carried);
     }
 
     public void Dispose()
