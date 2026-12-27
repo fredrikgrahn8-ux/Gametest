@@ -71,6 +71,9 @@ public partial class Match : Node3D
     private WorkSiteView workSites = null!;
     private SiloView silo = null!;
     private OutpostHud outpost = null!;
+
+    // Only where the server has said that the fallen car is there.
+    private CarView? car;
     private TraceView traces = null!;
     private CrateView crates = null!;
     private LandView? land;
@@ -938,6 +941,11 @@ public partial class Match : Node3D
         LookAtDistress();
         workSites.Place(OnGround);
         silo.Place(OnGround);
+        if (groundReady && car is not null)
+        {
+            car.Place(OnGround);
+        }
+
         outpost.Refresh(OnGround, groundReady, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
 
         Hitch(delta);
@@ -2599,7 +2607,13 @@ public partial class Match : Node3D
         workSites.Visible = w.WorkSites;
         silo.Visible = w.Silo;
         outpost.OnWelcome(w);
-        land?.Know(w.Outpost ? outpost.View : null);
+        land?.Know(w.Outpost ? outpost.View : null, w.Car);
+        if (w.Car && car is null)
+        {
+            car = new CarView { Name = "Car", Standing = boxes => land?.StandAmong(boxes) };
+            AddChild(car);
+        }
+
         buoys.Raise(w.BuoyLine);
         dayClock.Sample(w.DayMs, w.DayFixed, (long)Time.GetTicksMsec());
         weather = w.Weather;
