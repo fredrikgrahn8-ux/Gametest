@@ -32,7 +32,7 @@ public partial class ClientWiringTests
     {
         Assert.Contains("connection?.Send(pace.Tell(", Match, StringComparison.Ordinal);
         Assert.All(MatchFiles, f => Assert.DoesNotContain("PlayerState.Of(", f, StringComparison.Ordinal));
-        Assert.Contains("pace.Look(new(Plays, Tapped(\"stroll\"), keys.IsDown(\"creep\"), keys.IsDown(\"run\"), downed), (long)now)", Match, StringComparison.Ordinal);
+        Assert.Contains("pace.Look(new(Plays, Tapped(\"stroll\"), keys.IsDown(\"creep\"), keys.IsDown(\"run\"), downed, WayAsked()), (long)now)", Match, StringComparison.Ordinal);
     }
 
     // The own body, the own steps and the screen; the other players' come with what the server tells of them (PersonDeeds).
@@ -44,6 +44,27 @@ public partial class ClientWiringTests
         Assert.Contains("Pace = pace.Shown,", ClientProject.RepoFile("client", "MatchGui.cs"), StringComparison.Ordinal);
         Assert.Contains("body.Go(now.Goes);", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
         Assert.DoesNotContain("body.ShownSpeed =", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
+    }
+
+    // The own body goes the way it really moves, and another's the way its places do, both told from where they face; the figure that has turned to its aim takes that turn out.
+    [Fact]
+    public void TheLegsAreToldWhichWayOneGoes()
+    {
+        Assert.Contains("own.ShownWay = ownShownBearing - headingDegrees;", Match, StringComparison.Ordinal);
+        Assert.Contains("node.ShownWay = gait.Way;", Match, StringComparison.Ordinal);
+        Assert.Contains("gait.Observe((long)now, node.Position.X, node.Position.Z, state.HeadingCentiDegrees / 100.0);", Match, StringComparison.Ordinal);
+        Assert.Contains("Way = player.ShownWay,", ClientProject.RepoFile("client", "LandPeople.cs"), StringComparison.Ordinal);
+        Assert.Contains("(now, around) = (does with { Way = does.Way + Mathf.RadToDeg(turned) }, surroundings);", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
+    }
+
+    // The coat is told that one stands, and the hips how the weapon has the chest turned.
+    [Fact]
+    public void TheCoatAndTheHipsAreToldWhatTheyNeed()
+    {
+        Assert.Contains("Body is { StandsStill: true } ? 1 : 0", ClientProject.RepoFile("client", "SuitCloth.cs"), StringComparison.Ordinal);
+        Assert.Contains("new SuitCloth { Name = nameof(SuitCloth), Body = body,", ClientProject.RepoFile("client", "WornSuit.cs"), StringComparison.Ordinal);
+        Assert.Contains("body.ChestTurned = ", ClientProject.RepoFile("client", "WeaponHands.cs"), StringComparison.Ordinal);
+        Assert.Contains("ArePlain = land is not { IsShown: true },", ClientProject.RepoFile("client", "Match.Sound.cs"), StringComparison.Ordinal);
     }
 
     // A backpack lay there as a plain yellow box for a second, for its form was first asked for when somebody had fallen.

@@ -1,0 +1,6 @@
+# How the two people go: every way while they look ahead, and with the weapon aimed at a mark they go round. From behind and from the side, in the calm walk and in the jog.
+walks-every-way 16 12:30 clear -1172,22 72 speed=1.7 strolls way=0,45,90,135,180,-135,-90,-45 mate=0,1.6 lens=45
+walks-from-the-side 16 12:30 clear -1172,22 72 speed=1.7 strolls way=0,45,90,135,180,-135,-90,-45 aside=90 pitch=8 lens=48
+jogs-every-way 12 12:30 clear -1172,22 72 speed=5 way=0,45,90,135,180,-135,-90,-45 mate=0,1.6 lens=45
+jogs-from-the-side 12 12:30 clear -1172,22 72 speed=5 way=0,45,90,135,180,-135,-90,-45 aside=90 pitch=8 lens=48
+round-a-mark 16 12:30 clear -1172,22 72 speed=1.7 aims round=7 way=90,90,-90,-90,180,0,135,45,-135,-45 aside=65 pitch=8 lens=45

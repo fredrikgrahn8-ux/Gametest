@@ -203,6 +203,9 @@ class Suit(suit_coat.Suit):
             piece = Piece(name, slot, STUFF[stuff], h["p"], h["f"], h["w"], paint=paint, high=(h["p"], h["f"]), count=n[name], two_sided=name == "skirt")
             getattr(self, "told_" + name)(piece, h)
             piece.keys = self.keys.get(name, {})
+            # The roll and the bag go with the hips, and this with the chest: their shade, painted on it, was left behind as a black wedge as soon as the hips turned.
+            if name == "coat":
+                piece.without = ("Backpack",)
             self.add(piece)
         self.front()
         self.yoke()
@@ -230,6 +233,65 @@ class Suit(suit_coat.Suit):
         k = self.hung["skirt"]
         self.outer_form = dict(p=np.concatenate([p, k["p"]]), f=np.concatenate([h["f"], k["f"] + len(p)]), w=np.concatenate([h["w"], k["w"]]))
         self.outer = tree(self.outer_form["p"], self.outer_form["f"])
+        self.fallen()
+
+    def fallen(self):
+        """The trousers were cut with room for the knee and hung over legs that stand a little bent, and what was over lay in a heap on the boot. Cloth as heavy as this falls straight: from the thigh it goes in an even line down into the
+        shaft, clear of the knee, with a few soft folds where the boot stops it."""
+        h, U = self.hung["trousers"], self.P.under
+        e = edges_of(h["f"])
+        body = tree(U["p"], U["f"])
+        # High up the two legs hang into each other over the middle: which one a point is on is told by the thigh that it goes with, not by its place.
+        left, right = (self.P.share(h["w"], *(f"{b}_{s}" for b in ("thigh", "calf", "foot"))) for s in "lr")
+        side = np.sign(left - right)
+        for s, x in (("l", 1), ("r", -1)):
+            thigh, knee, foot = (self.J[f"{b}_{s}"] for b in ("thigh", "calf", "foot"))
+            K, top = np.linalg.norm(knee - thigh), 0.36 * np.linalg.norm(foot - knee)
+            told = lambda p: self.P.limb(p, [thigh, knee, foot])
+            p = h["p"]
+            down, most, way = told(p)
+            most = self.widest(down - K, np.arctan2(way[:, 0], -way[:, 1]), np.where(side == x, most, 0))
+            on, ironed = ((side == x) * ease(down - K, *reach) for reach in ((-0.17, -0.09), (-0.29, -0.18)))
+            # Farther up it is only ironed: a fold that is drawn in halfway would lie in two layers on the same place.
+            p = p + (drawn(p, e, 40, 0.5) - p) * ironed[:, None]
+            far, r, out = told(p)
+            t, turn = far - K, np.arctan2(out[:, 0], -out[:, 1])
+            around = np.linspace(-np.pi, np.pi, 25)
+
+            def ring(q, at, wide):
+                """How far out it is there, round the leg."""
+                z, far_, way = told(q)
+                k = (np.abs(z - K - at) < wide) & (q[:, 0] * x > 0) & (far_ < 0.16)
+                a = np.arctan2(way[k, 0], -way[k, 1])
+                got = np.array([far_[k][np.abs((a - b + np.pi) % (2 * np.pi) - np.pi) < 0.30].mean() for b in around])
+                return np.interp(turn, around, got)
+            # Straight from the thigh to over the knee, and straight from there into the shaft.
+            high, over, under = ring(U["p"], -0.17, 0.02) + 0.014, ring(U["p"], -0.05, 0.02) + 0.009, ring(U["p"], top, 0.02) + 0.011
+            goal = high + (over - high) * np.clip((t + 0.17) / 0.12, 0, 1) + (under - over) * np.clip((t + 0.05) / (top + 0.05), 0, 1)
+            # The boot stops it: over the edge it stands out a little.
+            goal = goal + 0.004 * np.exp(-((t - top + 0.030) / 0.026) ** 2)
+            fold = 0.0046 * np.sin((t - top) / 0.034 * 2 * np.pi + 2.0 * np.sin(turn + 0.7 * x) + 1.1 * np.sin(2 * turn)) * ease(t, -0.03, top - 0.03) * ease(t, top + 0.03, top)
+            new = goal + 0.15 * (r - goal) + fold
+            # Under the coat it comes not quite as far out as its outermost layer was.
+            new = np.minimum(new, most - 0.008 + 0.05 * ease(t, 0.025, 0.075))
+            p = p + out * ((new - r) * on)[:, None]
+            clear = on * ease(t, 0.015, 0.060)
+            for i in np.nonzero(clear > 0.02)[0]:
+                at, n, _, _ = body.find_nearest(Vector(p[i]))
+                gap = (Vector(p[i]) - at).dot(n)
+                p[i] += np.array(n) * max(0.0075 - gap, 0) * clear[i]
+            h["p"] = p + (drawn(p, e, 3, 0.5) - p) * on[:, None]
+        h["n"] = normals_of(h["p"], h["f"])
+
+    def widest(self, t, turn, r):
+        """How far out the cloth stands round each place, in its outermost layer: what lies folded in under another can come out that far too."""
+        at = np.clip((t + 0.25) / 0.012, 0, 49).astype(int), (turn / (2 * np.pi) % 1 * 24).astype(int) % 24
+        g = np.zeros((50, 24))
+        np.maximum.at(g, at, r)
+        around = lambda: [np.roll(g, (i, j), (0, 1)) for i in (-1, 0, 1) for j in (-1, 0, 1)]
+        g = np.max(around(), 0)
+        g = np.mean(around(), 0)
+        return g[at]
 
     def front_at(self, z):
         """Where the edge of the left front lies: straight down from the throat's right side to where the skirt's slit begins."""
