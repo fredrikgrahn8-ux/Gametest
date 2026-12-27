@@ -94,6 +94,17 @@ public partial class ClientWiringTests
         Assert.Contains("ArePlain = land is not { IsShown: true },", ClientProject.RepoFile("client", "Match.Sound.cs"), StringComparison.Ordinal);
     }
 
+    // A collar that only bent with the neck stood beside the head as an empty funnel when one aimed. It is told after the head, whose way it goes.
+    [Fact]
+    public void TheCollarFollowsTheHeadToTheSight()
+    {
+        var hands = ClientProject.RepoFile("client", "WeaponHands.cs");
+
+        Assert.Contains("body.Throat = (skeleton.FindBone($\"{coat}_{SuitCloth.Collar}\"), skeleton.FindBone($\"{coat}_{SuitCloth.Gaiter}\"));", ClientProject.RepoFile("client", "WornSuit.cs"), StringComparison.Ordinal);
+        Assert.InRange(hands.IndexOf("BendThroat(skeleton);", StringComparison.Ordinal), hands.IndexOf("Turn(skeleton, head, looks);", StringComparison.Ordinal), hands.Length);
+        Assert.Contains("CollarBend.Moves(HandShape.ToNum(gone))", hands, StringComparison.Ordinal);
+    }
+
     // At once upright when he comes to be seen or is put somewhere else, slowly so when he begins to work, and else by how he goes: his own way, and not the one that is told the legs, which has his turn toward the mark in it.
     [Fact]
     public void TheTrunkIsToldOfEveryChange()

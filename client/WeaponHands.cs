@@ -440,6 +440,37 @@ public partial class WeaponHands : SkeletonModifier3D
         Turn(skeleton, neck, onto);
         skeleton.SetBonePosePosition(head, onto.Inverse() * toward);
         Turn(skeleton, head, looks);
+        if (now.Sighted > 0 && (body.Throat.Collar >= 0 || body.Throat.Gaiter >= 0))
+        {
+            BendThroat(skeleton);
+        }
+    }
+
+    /// <summary>A stiff collar and the gaiter in it go with the neck as they are; the nearer the sight is to the eye, the more they stand on the chest instead, pushed along by the head.</summary>
+    private void BendThroat(Skeleton3D skeleton)
+    {
+        var chest = skeleton.GetBoneGlobalPose(spine[^1]) * skeleton.GetBoneGlobalRest(spine[^1]).AffineInverse();
+        var bent = skeleton.GetBoneGlobalPose(neck);
+        // As the chest sees it: how far the head has gone, and how the neck is turned.
+        var gone = (chest.AffineInverse() * skeleton.GetBoneGlobalPose(head).Origin) - skeleton.GetBoneGlobalRest(head).Origin;
+        var turned = (chest.AffineInverse() * bent * skeleton.GetBoneGlobalRest(neck).AffineInverse()).Basis.Orthonormalized().GetRotationQuaternion();
+        Bend(body.Throat.Collar, HandShape.ToGodot(CollarBend.Moves(HandShape.ToNum(gone))), 0);
+        Bend(body.Throat.Gaiter, CollarBend.GaiterFollows * gone, CollarBend.GaiterTurns);
+
+        void Bend(int bone, Vector3 moves, float turns)
+        {
+            if (bone < 0)
+            {
+                return;
+            }
+
+            // The bone begins where the neck does, and is turned there.
+            var rest = skeleton.GetBoneGlobalRest(bone);
+            var pushed = chest * new Transform3D(new Basis(Quaternion.Identity.Slerp(turned, turns)) * rest.Basis, rest.Origin + moves);
+            var stands = bent.AffineInverse() * (bent * skeleton.GetBoneRest(bone)).InterpolateWith(pushed, now.Sighted);
+            skeleton.SetBonePosePosition(bone, stands.Origin);
+            skeleton.SetBonePoseRotation(bone, stands.Basis.Orthonormalized().GetRotationQuaternion());
+        }
     }
 
     /// <summary>The second pass: the hands' turn on the arms that the IK has bent, and the fingers.</summary>

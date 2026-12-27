@@ -86,12 +86,12 @@ public class SuitFilesTests
     [InlineData("man", "coat")]
     [InlineData("woman", "hunter")]
     [InlineData("man", "hunter")]
-    public void ItsOwnBonesAreOfWhatHangsLoose(string who, string suit)
+    public void ItsOwnBonesAreThoseThatTheClientMoves(string who, string suit)
     {
         // Others would hang on nothing: the client takes up these alone.
         var own = Bones($"client/suits/{who}_{suit}.glb").Except(Bones($"client/people/{who}.glb"));
 
-        Assert.All(own, bone => Assert.True(bone == "bag" || bone.StartsWith("skirt_", StringComparison.Ordinal), $"the client does not know the bone '{bone}'"));
+        Assert.All(own, bone => Assert.True(bone is "bag" or "collar" or "gaiter" || bone.StartsWith("skirt_", StringComparison.Ordinal), $"the client does not know the bone '{bone}'"));
     }
 
     [Theory]
@@ -114,6 +114,24 @@ public class SuitFilesTests
         Assert.Contains(corners, c => c.One > 0.9f);
         Assert.Contains(corners, c => c.Other > 0.9f);
         Assert.DoesNotContain(corners, c => Math.Min(c.One, c.Other) > 0.1f);
+    }
+
+    [Theory]
+    [InlineData("woman", "ChestPlate")]
+    [InlineData("woman", "ChestPlate1")]
+    [InlineData("woman", "ChestPlate2")]
+    [InlineData("man", "ChestPlate")]
+    [InlineData("man", "ChestPlate1")]
+    [InlineData("man", "ChestPlate2")]
+    public void TheHuntersCollarHangsOnItsBoneAsTheRuleHasIt(string who, string part)
+    {
+        // The rule sends the bone so much farther than the edge is to go: with other weights the edge would go too far, or not far enough.
+        var path = $"client/suits/{who}_hunter.glb";
+        var collar = Array.IndexOf([.. Bones(path)], "collar");
+        var (joints, holds) = (Numbers(path, part, "JOINTS_0", (b, i) => (int)b[i]), Numbers(path, part, "WEIGHTS_0", (b, i) => BitConverter.ToSingle(b, i * 4)));
+
+        Assert.NotEqual(-1, collar);
+        Assert.Equal(CollarBend.OnBone, joints.Zip(holds).Where(h => h.First == collar).Max(h => h.Second), 0.005f);
     }
 
     /// <summary>The numbers of one kind that a mesh has, four for each corner, laid close as the tools do.</summary>

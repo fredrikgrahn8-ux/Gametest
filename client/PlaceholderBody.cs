@@ -138,6 +138,9 @@ public partial class PlaceholderBody : Node3D
     /// <summary>How far the weapon has the chest turned, in degrees to the right, beside what it follows the legs: the hips are not turned the other way so far that the waist is wrung (<see cref="LegsTurn.MostWrung"/>).</summary>
     internal double ChestTurned { get; set; }
 
+    /// <summary>The bones of their own that a stiff collar and the gaiter in it have on what is worn, or -1: they go with the neck, until the head comes down to a sight (<see cref="CollarBend"/>).</summary>
+    internal (int Collar, int Gaiter) Throat { get; set; } = (-1, -1);
+
     /// <summary>Whether it stands still on its feet: it neither walks, nor kneels, nor lies.</summary>
     internal bool StandsStill => posed is null && Playing.Clip == Gait.Idle;
 
