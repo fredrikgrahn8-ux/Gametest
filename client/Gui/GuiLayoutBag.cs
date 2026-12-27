@@ -1,4 +1,3 @@
-using Gametest.Logic.Things;
 using Gametest.Rules.Gui;
 using Godot;
 
@@ -7,16 +6,16 @@ namespace Gametest.Client.Gui;
 /// <summary>The open bag, or the locker's or the bank's rows in its place, at the top left.</summary>
 internal sealed partial class GuiLayout
 {
-    // Each square of the open bag that can be pointed at, by its slot; none while no bag with anything in it is open.
-    private readonly List<(int Slot, Rect2 Box)> squares = [];
+    // The squares of the open bag, which can be pointed at; null while no bag with anything in it is open.
+    private BagSquares? squares;
 
     /// <summary>The place nearest to one that is inside the squares.</summary>
-    /// <param name="squares">The squares, at least one.</param>
+    /// <param name="squares">The squares.</param>
     /// <param name="at">The place.</param>
-    public static Vector2 Inside(IReadOnlyList<(int Slot, Rect2 Box)> squares, Vector2 at)
+    public static Vector2 Inside(BagSquares squares, Vector2 at)
     {
-        var all = squares.Select(s => s.Box).Aggregate((a, b) => a.Merge(b));
-        return at.Clamp(all.Position, all.End - Vector2.One);
+        var (x, y) = squares.Inside(at.X, at.Y);
+        return new Vector2(x, y);
     }
 
     // The heading, what lies there, and why.
@@ -91,44 +90,35 @@ internal sealed partial class GuiLayout
     {
         Weighs(heading, at, width);
         var filled = things.Where(t => t.Slot is not null).ToList();
-        var count = Math.Max(Backpack.Slots, filled.Max(t => t.Slot!.Value) + 1);
-        var inRow = Backpack.Slots / 2;
-        inRow = inRow * sizes.SlotAtLeast <= width ? inRow : inRow / 2;
-        var top = at.Y + sizes.Line + sizes.KeyGap;
-        float Edge(int column) => at.X + MathF.Round(column * (width - sizes.Hairline) / inRow);
-        for (var slot = 0; slot < count; slot++)
-        {
-            var (left, right) = (Edge(slot % inRow), Edge((slot % inRow) + 1));
-            squares.Add((slot, new Rect2(left, top + (slot / inRow * sizes.SlotHigh), right - left, sizes.SlotHigh)));
-        }
-
-        var rows = (count + inRow - 1) / inRow;
-        for (var row = 0; row <= rows; row++)
+        var inBag = BagSquares.In(
+            at.X, at.Y + sizes.Line + sizes.KeyGap, width, sizes.Hairline, sizes.SlotAtLeast, sizes.SlotHigh, filled.Max(t => t.Slot!.Value));
+        squares = inBag;
+        for (var row = 0; row <= inBag.Rows; row++)
         {
             // As long as the row over it, since only the last can be shorter.
-            var y = top + (row * sizes.SlotHigh);
-            Hairline("row " + row, at.X, y, Edge(Math.Min(inRow, count - (Math.Max(0, row - 1) * inRow))) - at.X + sizes.Hairline);
-            for (var column = 0; row < rows && column <= Math.Min(inRow, count - (row * inRow)); column++)
+            var y = inBag.Top + (row * inBag.High);
+            Hairline("row " + row, at.X, y, inBag.Edge(inBag.CountIn(Math.Max(0, row - 1))) - at.X + sizes.Hairline);
+            for (var column = 0; row < inBag.Rows && column <= inBag.CountIn(row); column++)
             {
                 // Between the lines and not over them, where the two would be seen as a dot.
-                var side = new Rect2(Edge(column), y + sizes.Hairline, sizes.Hairline, sizes.SlotHigh - sizes.Hairline);
+                var side = new Rect2(inBag.Edge(column), y + sizes.Hairline, sizes.Hairline, sizes.SlotHigh - sizes.Hairline);
                 marks.Add(new LineMark(GuiPart.Bag, $"row {row} side {column}", side, GuiTone.Unreached));
             }
         }
 
         foreach (var thing in filled)
         {
-            InSquare(thing, squares[thing.Slot!.Value].Box);
+            InSquare(thing, BoxOf(inBag, thing.Slot!.Value));
         }
 
         if (filled.Find(t => t.Chosen) is { Slot: { } chosen })
         {
-            var box = squares[chosen].Box;
+            var box = BoxOf(inBag, chosen);
             Corners(GuiPart.Bag, box with { Position = box.Position + (Vector2.One * sizes.Hairline / 2) }, Vector2.One * sizes.KeyGap);
-            Pointer(box);
+            Pointer(inBag, box);
         }
 
-        var under = top + (rows * sizes.SlotHigh) + sizes.Hairline;
+        var under = inBag.Top + (inBag.Rows * inBag.High) + sizes.Hairline;
         if (things.Find(t => t.Slot is null) is not { } line)
         {
             return under;
@@ -136,6 +126,12 @@ internal sealed partial class GuiLayout
 
         ThingRow(line, "chosen", "key", at with { Y = under }, width, GuiText.Title);
         return under + RowHigh;
+    }
+
+    private static Rect2 BoxOf(BagSquares inBag, int slot)
+    {
+        var (left, top, right, bottom) = inBag.Of(slot);
+        return new Rect2(left, top, right - left, bottom - top);
     }
 
     // How much of all that it holds: white as far as it would be without the chosen thing, and weaker from there on. A swap can
@@ -167,10 +163,10 @@ internal sealed partial class GuiLayout
 
     // Where it was put, or on the chosen square, beside the name's second word and over the number. A dot goes along with it
     // while it holds something, and the corners stay where that lies.
-    private void Pointer(Rect2 chosen)
+    private void Pointer(BagSquares inBag, Rect2 chosen)
     {
         var beside = new Vector2(chosen.End.X - (2 * sizes.Arrow.X) - (sizes.Arrow.X / 2), chosen.Position.Y + sizes.SmallGap + sizes.LineOf(GuiText.Small) + sizes.Hairline);
-        var tip = (pointer is { } put ? Inside(squares, put) : beside).Round();
+        var tip = (pointer is { } put ? Inside(inBag, put) : beside).Round();
         var (foot, aside) = (tip + new Vector2(0, sizes.Arrow.Y), tip + (Vector2.One * sizes.Arrow.X));
         marks.Add(new ArrowMark(GuiPart.Bag, "pointer", Around(foot, tip, aside), GuiTone.White, foot, tip, aside));
         if (holds)

@@ -53,7 +53,7 @@ public partial class MatchScreen : Control
 
         view.Show(Items, targetAt);
 
-        var says = string.Join(" | ", Items.Where(i => i.Kind is not (GuiKind.Dots or GuiKind.Ability)).Select(Told));
+        var says = string.Join(" | ", Items.Where(i => i.Kind is not (GuiKind.Dots or GuiKind.Ability) && !IsOfTheChosen(i)).Select(Told));
         if (says != told)
         {
             told = says;
@@ -83,6 +83,9 @@ public partial class MatchScreen : Control
     /// <summary>The slot of the open bag whose square is at a place, or null for none.</summary>
     /// <param name="at">The place.</param>
     public int? SlotAt(Vector2 at) => view.SlotAt(at);
+
+    // The chosen one's own line in the bag: the pointer goes over many on its way to one, and what is done with it says so itself.
+    private bool IsOfTheChosen(GuiItem item) => item is { Kind: GuiKind.Bag, Slot: null, Key: not "B" } && Items.Any(i => i.Slot is not null);
 
     // The words with the seconds left out, which count by themselves: a line for each change, and not one each second.
     private static string Told(GuiItem item)

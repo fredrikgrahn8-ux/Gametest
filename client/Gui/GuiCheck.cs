@@ -33,6 +33,10 @@ public partial class GuiCheck : Node
     private const string OutPrefix = "--gui-out=";
     private const string TheBag = "the open bag";
 
+    // The moment where the chosen thing is held over an empty square.
+    private const string HeldInTheBag = "held over another square";
+    private const int HeldOver = 14;
+
     private const string Close = "close over the ";
 
     // Half of a screen at 1920 x 1080, as each of a test match's two windows has it: narrow, and the hardest to fit.
@@ -107,6 +111,7 @@ public partial class GuiCheck : Node
         ("eighteen in the bag", 10, BagWith(17, 0, 0) with { ChosenSlot = 17 }),
         ("only a cassette in the bag", 10, BagWith(0, 0, 0) with { ChosenSlot = 0 }),
         ("ore is chosen in the bag", 10, BagWith(1, 1, 475) with { ChosenSlot = 4 }),
+        (HeldInTheBag, 10, BagWith(1, 1, 475) with { ChosenSlot = 0 }),
     ];
 
     private readonly GuiView view = new() { Still = true };
@@ -179,6 +184,7 @@ public partial class GuiCheck : Node
             [(GuiStyle.ComeAndGoSeconds <= limits.ComeAndGoAtMostSeconds, Text($"at most {limits.ComeAndGoAtMostSeconds} s"))],
             Text($"gui: comes and goes in {GuiStyle.ComeAndGoSeconds} s: "));
         await NoGhosts();
+        await PointerFollows();
         await NamesAreClearOfTheFrame();
         IReadOnlyList<string> windows = asked is null ? [.. limits.Windows, SideBySide] : [asked];
         foreach (var size in windows.Select(ReadSize))
@@ -292,6 +298,41 @@ public partial class GuiCheck : Node
         Ask([(ghosts.Count == 0, $"nothing old through what is new: {string.Join(" | ", ghosts.Distinct().Take(4))}")], Text($"gui: {states.Count * states.Count} changes from one moment to another: "));
     }
 
+    // What is said over the open bag, and Alt, push the squares down: the pointer stays on the one it was on, and so does what is chosen.
+    private async Task PointerFollows()
+    {
+        foreach (var size in new[] { limits.Windows[0], limits.Windows[^1], FourInARow })
+        {
+            viewport.Size = ReadSize(size);
+            await Picture();
+            var bag = BagWith(12, 5, 100) with { ChosenSlot = 12 };
+            var heard = bag with { Notice = From(GuiSide.Left) };
+            view.Show(GuiNow.Of(bag, GuiNow.LearnedOf(heard), false));
+            PointAt(HeldOver);
+            var on = new List<string>();
+            var tops = new HashSet<float>();
+            foreach (var (state, learned, alt) in new[] { (heard, GuiNow.LearnedOf(heard), false), (heard, Learned.Nothing, false), (bag, Learned.Nothing, true), (bag, GuiNow.LearnedOf(heard), false) })
+            {
+                view.Show(GuiNow.Of(state, learned, alt));
+                on.Add(view.PointedAt is { } at && view.SlotAt(at) is { } slot ? Text($"{slot}") : "none");
+                tops.Add(view.Squares?.Top ?? 0);
+            }
+
+            view.Point(null);
+            view.Show([]);
+            Ask(
+                [(tops.Count > 1, "squares that move"), (on.TrueForAll(o => o == Text($"{HeldOver}")), Text($"the pointer on square {HeldOver} all the time"))],
+                Text($"gui: {size}, the bag pushed to {tops.Count} places: the pointer is on {string.Join(", ", on)}: "));
+        }
+    }
+
+    // The middle of a square, as the mouse puts the pointer there.
+    private void PointAt(int slot)
+    {
+        var (left, top, right, bottom) = view.Squares!.Of(slot);
+        view.Point(new Vector2(left + right, top + bottom) / 2);
+    }
+
     private async Task MeasureAll(Vector2I size, string name, int moment, GuiState state)
     {
         // A moment with Alt held is the same for everybody.
@@ -308,6 +349,15 @@ public partial class GuiCheck : Node
         var items = GuiNow.Of(state, told == Told.Known ? GuiNow.LearnedOf(state) : Learned.Nothing, alt);
         backdrop.Show(moment, GuiBehind.Moment);
         view.Show(items, backdrop.TargetAt);
+        view.Holds = name.EndsWith(HeldInTheBag, StringComparison.Ordinal);
+        if (view.Holds)
+        {
+            PointAt(HeldOver);
+        }
+        else
+        {
+            view.Point(null);
+        }
 
         view.LeaveOut([.. limits.CoveredLeavesOut.Select(PartOf)]);
         var covered = await Covered(moment);

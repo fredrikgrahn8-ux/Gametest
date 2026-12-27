@@ -107,8 +107,17 @@ public partial class ClientWiringTests
         Assert.Contains("screen.SlotAt(at)", OnScreen, StringComparison.Ordinal);
 
         // What is held stays the chosen one, whatever the pointer goes over.
-        Assert.Contains("Choose(bagHand.Held ?? SlotPointedAt);", Body("private void LookAtScreen(ulong now)"), StringComparison.Ordinal);
+        Assert.Contains("Choose(bagHand.Chooses(under));", Body("private void LookAtScreen(ulong now)"), StringComparison.Ordinal);
+        Assert.Contains("GuiMatch.Choose(sees, bagHand.Chooses(SlotPointedAt))", Body("private void PointInBag(Vector2 by)"), StringComparison.Ordinal);
         Assert.Contains("screen.Hold(bagHand.Held is { } held && held == chosenSlot);", Body("private void LookAtScreen(ulong now)"), StringComparison.Ordinal);
+    }
+
+    // Else the pointer stands on the empty square and the corners round another; and a wheel turned in a drag would lose the drag.
+    [Fact]
+    public void ThePointerIsWhereTheChoiceIs()
+    {
+        Assert.Matches(@"if \(under == before && chosenSlot != before\)\n +\{[^}]*screen\.Point\(null\);\n +\}", Body("private void LookAtScreen(ulong now)"));
+        Assert.Matches(@"if \(does == WheelDo\.Choose && bagHand\.Held is not null\)\n +\{[^}]*return true;\n +\}", Body("private bool WheelChooses(bool up)"));
     }
 
     // Else the button that comes up later, over another square or in a bag opened anew, moves what was held before.
@@ -119,6 +128,9 @@ public partial class ClientWiringTests
         Assert.Contains("@event.IsActionPressed(\"hand_over\"):\n                bagHand.LetGo();\n", match, StringComparison.Ordinal);
         Assert.Contains("@event.IsActionPressed(\"release_mouse\"):\n                bagHand.LetGo();\n", match, StringComparison.Ordinal);
         Assert.Contains("        hasControls = value;\n        bagHand.LetGo();\n", match, StringComparison.Ordinal);
+
+        // Before the return for the only window.
+        Assert.Matches(@"_Notification\(int what\)\n    \{\n        if \(what == NotificationWMWindowFocusOut\)\n        \{[^}]*bagHand\.LetGo\(\);", match);
         Assert.Matches(@"if \(!bagOpen\)\n        \{[^}]*bagHand\.LetGo\(\);\n            screen\.Point\(null\);\n        \}", Body("private void LookAtScreen(ulong now)"));
     }
 

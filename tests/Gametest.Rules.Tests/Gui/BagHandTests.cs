@@ -42,6 +42,19 @@ public class BagHandTests
         Assert.Null(hand.Held);
     }
 
+    // What is held stays the chosen one, whatever the pointer goes over; else it is the one under the pointer.
+    [Fact]
+    public void WhatIsHeldIsChosenAndNotWhatThePointerGoesOver()
+    {
+        Assert.Equal(7, hand.Chooses(7));
+        Assert.Null(hand.Chooses(null));
+        hand.Down(2);
+        Assert.Equal(2, hand.Chooses(7));
+        Assert.Equal(2, hand.Chooses(null));
+        hand.Up(7);
+        Assert.Equal(7, hand.Chooses(7));
+    }
+
     // The window lost the keys, or the bag closed, with the button down.
     [Fact]
     public void AfterItWasLetGoNothingMoves()

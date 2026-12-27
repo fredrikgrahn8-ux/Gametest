@@ -711,6 +711,12 @@ public partial class Match : Node3D
 
     public override void _Notification(int what)
     {
+        if (what == NotificationWMWindowFocusOut)
+        {
+            // Also in the only window, which keeps the controls: the button may come up in another.
+            bagHand.LetGo();
+        }
+
         if (smoke || slot is null || timeline is not null)
         {
             return;

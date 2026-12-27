@@ -11,6 +11,10 @@ public sealed class BagHand
     /// <summary>The slot that the button went down on and is held from, or null; whether anything lies there is not known here.</summary>
     public int? Held => held;
 
+    /// <summary>The slot that is to be chosen: what is held stays the chosen one, whatever the pointer goes over.</summary>
+    /// <param name="under">The slot under the pointer, or null for outside them.</param>
+    public int? Chooses(int? under) => held ?? under;
+
     /// <summary>The button goes down.</summary>
     /// <param name="slot">The slot under the pointer, or null for outside them.</param>
     public void Down(int? slot) => held = slot;

@@ -34,14 +34,14 @@ internal sealed partial class GuiLayout
         this.holds = holds;
     }
 
-    /// <summary>The marks for the items, and where each square of the open bag is, by its slot.</summary>
+    /// <summary>The marks for the items, and the squares of the open bag, or null without any.</summary>
     /// <param name="items">What to show.</param>
     /// <param name="window">The view's size.</param>
     /// <param name="target">Where the target is seen, in the view's pixels.</param>
     /// <param name="figureIsRight">Whether the player's own figure stands in the right half, as it does with the camera over the left shoulder.</param>
     /// <param name="pointer">Where the pointer in the open bag was put, or null for on the chosen square.</param>
     /// <param name="holds">Whether the pointer holds the chosen thing.</param>
-    public static (IReadOnlyList<GuiMark> Marks, IReadOnlyList<(int Slot, Rect2 Box)> Squares) Of(
+    public static (IReadOnlyList<GuiMark> Marks, BagSquares? Squares) Of(
         IReadOnlyList<GuiItem> items, Vector2 window, Rect2 target, bool figureIsRight, Vector2? pointer, bool holds)
     {
         var layout = new GuiLayout(window, target, figureIsRight, pointer, holds);

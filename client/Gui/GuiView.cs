@@ -14,7 +14,7 @@ public partial class GuiView : Control
 
     private IReadOnlyList<GuiItem> items = [];
     private Rect2 target;
-    private IReadOnlyList<(int Slot, Rect2 Box)> squares = [];
+    private BagSquares? squares;
     private Control veil = null!;
     private BackBufferCopy world = null!;
     private Control shadow = null!;
@@ -78,6 +78,9 @@ public partial class GuiView : Control
             }
         }
     }
+
+    /// <summary>The squares of the open bag, or null without any.</summary>
+    internal BagSquares? Squares => squares;
 
     /// <summary>Where the pointer in the open bag was put, inside the squares; null while it stands on the chosen one by itself.</summary>
     internal Vector2? PointedAt { get; private set; }
@@ -144,7 +147,7 @@ public partial class GuiView : Control
     /// <param name="at">Where, in the view's pixels, or null for on the chosen square, whichever that is.</param>
     internal void Point(Vector2? at)
     {
-        var put = at is { } place && squares.Count > 0 ? GuiLayout.Inside(squares, place) : (Vector2?)null;
+        var put = at is { } place && squares is not null ? GuiLayout.Inside(squares, place) : (Vector2?)null;
         if (put != PointedAt)
         {
             PointedAt = put;
@@ -164,7 +167,7 @@ public partial class GuiView : Control
 
     /// <summary>The slot whose square is at a place, or null for none.</summary>
     /// <param name="at">The place, in the view's pixels.</param>
-    internal int? SlotAt(Vector2 at) => squares.Where(s => s.Box.HasPoint(at)).Select(s => (int?)s.Slot).FirstOrDefault();
+    internal int? SlotAt(Vector2 at) => squares?.SlotAt(at.X, at.Y);
 
     /// <summary>Shows the start's screen from now on, over all of the window, and no items.</summary>
     /// <param name="now">How far it has come.</param>
@@ -226,14 +229,23 @@ public partial class GuiView : Control
             return;
         }
 
+        var before = squares;
         IReadOnlyList<GuiMark> marks;
         if (start is { } from)
         {
-            (marks, squares) = (GuiLayout.OfStart(Size, from), []);
+            (marks, squares) = (GuiLayout.OfStart(Size, from), null);
         }
         else
         {
             (marks, squares) = GuiLayout.Of(items, Size, target, FigureIsRight, PointedAt, Holds);
+        }
+
+        if (PointedAt is { } at && squares != before)
+        {
+            // The pointer goes along with the squares when what is said over them comes or goes, and is gone with them.
+            PointedAt = squares is null || before is null ? null : Followed(squares, before, at);
+            Place();
+            return;
         }
 
         Leave(marks);
@@ -259,6 +271,12 @@ public partial class GuiView : Control
         {
             Redraw();
         }
+    }
+
+    private static Vector2 Followed(BagSquares now, BagSquares before, Vector2 at)
+    {
+        var (x, y) = now.Follow(before, at.X, at.Y);
+        return new Vector2(x, y);
     }
 
     // What is gone fades, but never through what comes in its place: then it is away before that is seen.

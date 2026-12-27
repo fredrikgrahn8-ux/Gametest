@@ -115,7 +115,14 @@ public partial class Match
             screenAtMs = now;
             LookAhead(now);
             sees = SeesNow(now);
-            Choose(bagHand.Held ?? SlotPointedAt);
+            var (before, under) = (chosenSlot, SlotPointedAt);
+            Choose(bagHand.Chooses(under));
+            if (under == before && chosenSlot != before)
+            {
+                // What the pointer was on has left the bag: it goes along to what is chosen now.
+                screen.Point(null);
+            }
+
             screenState = GuiMatch.StateOf(sees);
             var more = hasControls && keys.IsDown("words");
             screen.Show(oldScreen ? GuiMatch.WithoutOldLines(screenState) : screenState, more, TargetAt(), figureSide.Look(FigureAt()), (long)now);
@@ -310,7 +317,7 @@ public partial class Match
     private void PointInBag(Vector2 by)
     {
         screen?.MovePointer(by);
-        if (GuiMatch.Choose(sees, bagHand.Held ?? SlotPointedAt) != chosenSlot)
+        if (GuiMatch.Choose(sees, bagHand.Chooses(SlotPointedAt)) != chosenSlot)
         {
             screenAtMs = 0;
         }
@@ -334,6 +341,12 @@ public partial class Match
     private bool WheelChooses(bool up)
     {
         var does = Items is { } items ? GuiKeys.Wheel(items) : WheelDo.Zoom;
+        if (does == WheelDo.Choose && bagHand.Held is not null)
+        {
+            // Not in the middle of a drag, which would be lost.
+            return true;
+        }
+
         if (does == WheelDo.Choose)
         {
             // The pointer goes along, else what it was on would be chosen again.
