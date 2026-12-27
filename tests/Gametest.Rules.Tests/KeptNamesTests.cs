@@ -1,14 +1,24 @@
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 
 namespace Gametest.Rules.Tests;
 
-/// <summary>What the client asks the engine for in every picture it asks for by a name that it keeps: a text given instead makes a StringName or a NodePath each time, which the finalizer has to let go of (godotengine/godot#125385).</summary>
+/// <summary>
+/// What the client asks the engine for in every picture it asks for by a name that it keeps: a text given instead makes a StringName or a NodePath each time, which the finalizer has to let go of (godotengine/godot#125385).
+/// The files are read as text, so this does not prove that there are none. Not seen: a file that is not in the list below, where only every <c>Land*.cs</c> has to be; a node's <c>.Name</c> that is read, but in <c>PersonLook.IsClad</c>; a text that is
+/// chosen or put together on the spot, comes out of a list or is declared in another file; and any call of the engine that <see cref="Told"/> does not name. A measurement of what the finalizer lets go of does see those.
+/// </summary>
 public class KeptNamesTests
 {
-    // Where the engine takes a name, or what hands one on to it: with a text there, or with one made on the spot.
-    private const string MadeAnew =
-        @"((Set|Get)(Instance)?ShaderParameter|Tell|TellAll|Give|reader|GetNode(OrNull)?(<\w+>)?|(Set|Get)Meta|GetBusIndex|\.Call|\.Set|\.Get)\(\$?""|(GetNode(OrNull)?(<\w+>)?|GetBusIndex)\(nameof|new (StringName|NodePath)\(";
+    // Where the engine takes a name, or what hands one on to it.
+    private const string Told = @"((Set|Get)(Instance)?ShaderParameter|Tell|TellAll|Give|reader|GetNode(OrNull)?(<\w+>)?|(Set|Get)Meta|GetBusIndex|\.Call|\.Set|\.Get)\(";
+
+    // With a text there, or with one made on the spot.
+    private const string MadeAnew = Told + @"\$?""|(GetNode(OrNull)?(<\w+>)?|GetBusIndex)\(nameof|new (StringName|NodePath)\(";
+
+    // What hands a name on, and takes it as a text: the engine turns that into a name of its own each time, though all who call give a kept one.
+    private const string TakesText = @"(Action|Func)<string\b";
 
     [Fact]
     public void TheDrawnGroundIsAskedForWithoutATextOfItsOwn() =>
@@ -37,6 +47,13 @@ public class KeptNamesTests
     [InlineData("LandView.cs", "private async Task Prepare()")]
     [InlineData("LandOutpost.cs")]
     [InlineData("LandPeople.cs")]
+    [InlineData("LandAlbum.cs", "private void Stand(string[] words)")]
+    [InlineData("LandFilm.cs", "public override void _Ready()", "private void Put(int which")]
+    [InlineData("LandQuality.cs")]
+    [InlineData("LandStart.cs")]
+    [InlineData("LandSteps.cs")]
+    [InlineData("LandWork.cs")]
+    [InlineData("LandWreckage.cs")]
     [InlineData("HighlandSky.cs", "public HighlandSky(")]
     [InlineData("PlaceMaps.cs", "public void Take(", "public void TakeScars(", "public void TakePlace(", "public void TellAgain(", "public void ShowMarks(")]
     [InlineData("OutpostAir.cs", "public OutpostAir(")]
@@ -63,7 +80,25 @@ public class KeptNamesTests
             text = text.Replace(Member(text, member), string.Empty, StringComparison.Ordinal);
         }
 
+        // A call that goes on in the next line is read as one line.
+        text = Regex.Replace(text, @"\(\s+", "(");
         Assert.Empty(text.Split('\n').Where(l => Regex.IsMatch(l, MadeAnew) && !l.Contains("??=", StringComparison.Ordinal) && !l.Contains("static readonly", StringComparison.Ordinal)).Select(l => l.Trim()));
+        Assert.DoesNotMatch(TakesText, text);
+        // What this file declares as a string, a const or what a method is given, must not be what the engine is told by.
+        var texts = Regex.Matches(text, @"\bstring\?? (\w+)").Select(m => m.Groups[1].Value).ToHashSet();
+        Assert.Empty(Regex.Matches(text, Told + @"(\w+\.)*(?<given>\w+)\s*[,)]").Where(m => texts.Contains(m.Groups["given"].Value)).Select(m => m.Value));
+    }
+
+    /// <summary>A new file of the land's is read as well: it has to be put in the list above.</summary>
+    [Fact]
+    public void EveryFileOfTheLandIsInTheList()
+    {
+        var list = typeof(KeptNamesTests).GetMethod(nameof(WhatIsToldInEveryPictureIsToldByAKeptName))!.GetCustomAttributesData()
+            .Where(a => a.AttributeType == typeof(InlineDataAttribute))
+            .Select(a => (string)((IReadOnlyList<CustomAttributeTypedArgument>)a.ConstructorArguments[0].Value!)[0].Value!);
+        var files = Directory.GetFiles(Client(), "Land*.cs").Select(f => Path.GetFileName(f)).ToArray();
+        Assert.NotEmpty(files);
+        Assert.Empty(files.Except(list));
     }
 
     /// <summary>Whether somebody has nothing on is asked of every person in every picture, and a node's name is made anew when it is read.</summary>

@@ -15,10 +15,11 @@ internal sealed class LandFeet : IDisposable
     private readonly List<MeshInstance3D> spots = [];
     private readonly BoxMesh box = new() { Size = Reach };
 
-    // The shader's names, for those who stand so near that their dark meets one's own among others; and where nobody is.
-    private static readonly StringName[] Beside = ["beside", "beside_too", "beside_last"];
     private static readonly StringName Share = "share";
     private static readonly StringName Haze = "haze";
+
+    // The shader's names for those who stand so near that their dark meets one's own; and where nobody is.
+    private static readonly StringName[] Beside = ["beside", "beside_too", "beside_last"];
     private static readonly Vector3 Nowhere = Vector3.One * 1e5f;
 
     // Before the mist, which lies over it.

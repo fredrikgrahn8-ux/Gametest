@@ -212,7 +212,7 @@ public partial class SoundPlayer : Node
     /// <summary>One voice: a player and its bus.</summary>
     private sealed class Voice
     {
-        private readonly string bus;
+        private readonly StringName bus;
         private readonly AudioStreamPlayer player;
         private readonly AudioEffectPanner side;
         private readonly AudioEffectLowPassFilter air;
@@ -222,7 +222,7 @@ public partial class SoundPlayer : Node
         private double endAtSeconds = double.PositiveInfinity;
         private bool sounds;
 
-        public Voice(AudioStreamPlayer player, string bus)
+        public Voice(AudioStreamPlayer player, StringName bus)
         {
             (this.player, this.bus) = (player, bus);
             var index = AudioServer.GetBusIndex(bus);
