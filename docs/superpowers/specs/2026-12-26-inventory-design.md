@@ -12,9 +12,13 @@ the owner. Figures marked *(g)* are guideline values, tuned when they are played
 - **Players own their tools.** What keeps one from bringing them all is to be a trade-off, room and weight, "rather than
   a lot of extra rules".
 - **PC comes first.** That ten fit a gamepad in theory is enough for now. The gamepad has no place in the order.
-
-**Proposed, and waiting for the owner's yes:** no limit at all on tools, and heavier ones (part 6); a plain first set
-that is one's own and cannot be turned into cells (part 7).
+- **No limit at all on tools,** and heavier ones (part 6). **A plain first set that is one's own,** without debt, and
+  cannot be turned into cells (part 7).
+- **Weapons stay on one who dies, but wear,** like what is worn. The backpack and the tools are what can be lost (part
+  8).
+- **It is built in the order of part 12,** and the sidearm comes with the first fight, not after the trader.
+- **The game shall always be meaningful alone,** though a few particular things may stay locked behind several players.
+- **In time a group system** where members share, for example, an order's payout.
 
 ## 1. The design on one page
 
@@ -57,7 +61,7 @@ not said in the concept is in *italics*.
 | Suit modules 1 and 2 | two places on the body, lit only with a suit | F16 | a thing can carry abilities |
 | Chips, four | four places apart from the seventeen; never in reach outside a terminal | G1, G2 | places that need a *fixed terminal* to change; loss rule "stays, wears 10 %" |
 | Main weapon | hand place | **pull request 4** | the carbine is no thing in the ledger today and must become one |
-| Sidearm: pistol, blade, power tool | hand place | pistol F17, blade F19 | a mark on the kind: "may be a sidearm" |
+| Sidearm: pistol, blade, power tool | hand place | pistol F26, blade F19 | a mark on the kind: "may be a sidearm" |
 | Tool: breaching, torch, surgeon's kit, scanner, drill; **a mechanic's tool, which 7.3 forgets** | one on the belt, others in the bag | D5, done; scanner I2 | a mark "may be used away from a job", unused |
 | Light, jammer, radiation shielding, planet gear (ice spikes, heating rig, sand filter, flotation) | *a place in the boots, suit, cloak or weapon* | N5, P7, P8 | **no eighteenth place:** worn things have places of their own |
 | Concealed weapon | sidearm's place, or a hidden pocket in clothes | with J6 | *concealed* as a property, read by a check |
@@ -288,8 +292,8 @@ its weight, and all five stand.
 
 ### Heavier tools, and no limit
 
-*Proposed.* Nothing counts how many tools go with you. The two things a trip go, and with them the refusal at the locker
-and the list of what counts. What the bag and the ear say already is enough.
+Nothing counts how many tools go with you. The two things a trip go, and with them the refusal at the locker and the
+list of what counts. What the bag and the ear say already is enough.
 
 | Scanner | Surgeon's kit | Breaching tool | Cutting torch | Mechanic's tool | Drill |
 |---|---|---|---|---|---|
@@ -350,11 +354,12 @@ ledger. No password, no account (Q1).
 | The owner types | and sees |
 |---|---|
 | `play 151` | as today: a new world, thrown away after. Every trial preset stays like that |
-| `play 151 -World fjord` | the first time: *a new world, "fjord"*. Later: *"fjord", day 4, 3 evenings, last played 29 December 2026*. Both windows are who they were, in town, with what they had. The evening begins at 17:10, as always |
+| `play 151 -World fjord` | the first time: *a new world, "fjord"*. Later: *"fjord", day 4, 3 evenings, last played 29 December 2026*. Both windows are who they were, with what they had: **in town until logging out (E6) is in, and from then on where one stood.** The evening begins at 17:10, as always |
 | `play 151 -World fjord -New` | *"fjord" is put aside as fjord-2026-12-30, and a new one begins.* Nothing is erased; the three last put aside are kept |
 | an older build on a newer world | *"fjord" was last played with pull request #160: use that or a later one, or -New.* The world is not touched |
 
-A copy is taken before a build that changes how things are written opens it. **Changed:** `tools/play.ps1`,
+So until E6 one who closes far out has a free way home with the ore; with it the way is still to be walked the next
+evening. A copy is taken before a build that changes how things are written opens it. **Changed:** `tools/play.ps1`,
 `tools/cluster.sh`, `tools/remote-cluster.sh`, an extra Compose file read only with `-World`, `Persons`. The owner's own
 `play.ps1` is fetched anew with the usual line, and the two scripts installed on the development machine are replaced,
 which needs a yes of its own. **Left alone:** `.github`, `.claude`, `sentences` and the rest of the locked paths; CI
@@ -384,9 +389,9 @@ nothing to earn. **Pull request 7 closes the ring, and comes before anything is 
 
 ### The plain set
 
-*Proposed.* **What one begins with is one's own:** a carbine, a plain backpack, a cell pack and **one tool, breaching
-tool or torch, of one's own choice.** It comes from the foundry's forty *(g)*, booked once; the ship fills them up and
-the foundry pays, which the script below leaves out. Two rules, both one mark on the thing:
+**What one begins with is one's own:** a carbine, a plain backpack, a cell pack and **one tool, breaching tool or torch,
+of one's own choice.** It comes from the foundry's forty *(g)*, booked once; the ship fills them up and the foundry
+pays, which the script below leaves out. Two rules, both one mark on the thing:
 
 - **What is plain cannot be turned into cells:** not sold, melted, banked or paid with, the charge in its cell pack
   included. Until there are accounts anyone can be new as often as he likes, and this is what makes that worth nothing.
@@ -438,12 +443,15 @@ purse:
 - **It goes round.** The foundry's purse is back where it began with the ship. The sums hold every day. Without the ship
   the foundry's purse is empty after eight evenings and no order is hung up: two then earn 30 cells an evening together
   instead of 69.
+- **The game's own bots (E8) take over from the script:** one evening now, the week after pull requests 2 and 7.
 - **The prices last a week, not longer.** From about the fifth evening two have bought all there is, and 35 cells each
   come in every evening with nothing to buy. Stage F's things mend that, not dearer ones.
-- **Who takes the order matters more than any price.** Take turns, or share: a full cell pack can be handed over. I have
-  added no rule.
-- **One alone earns nothing,** for the lift needs two. That is today's rule, played. It is the first thing I would ask
-  about if this is to be played by one.
+- **Who takes the order matters more than any price.** The pay to the taker alone stays for now; in time a group shares
+  it. **Pull request 7 keeps the door open:** the pay is written as a list of receivers, with one name in it. It costs
+  nothing extra: a leg for each receiver in the same booking, with room for two today and for more when 3 has raised the
+  four legs.
+- **One alone earns nothing,** for the lift needs two. **A known placeholder,** while the trial is played in two
+  windows: drones, companions or the like are to answer it, and it is not mended in this order of building.
 
 ## 8. The rules
 
@@ -461,7 +469,7 @@ not happened.
 | downed | ask for help | everything; others can take what the rule of loss names, no more |
 | in neural shock | walk, trade, wear | fight, work |
 | riding | the bag, and the hold as far as one reaches; the crane from its seat | driving: nothing timed |
-| logging out, or line lost | — | an armful is set down first. The hold goes with the vehicle, whoever owns what is in it. What is set out stays |
+| logging out, or line lost (E6) | in town: at once. Outside: thirty seconds, and others see "is leaving". One comes back where one stood | an armful is set down first. The hold goes with the vehicle, whoever owns what is in it. What is set out stays |
 
 Times *(g)*: hands three seconds, a tool from the bag four, clothes ten, as today; the belt one; at a locker none.
 **Others see** what you wear, hold and have on your belt, and that your hands are busy. Never what is in the bag. **Two
@@ -483,8 +491,8 @@ One list for downed and dead. The concept says it three ways (3.4, 7.3, 7.6).
   that may have 64 legs, so every death is one booking, with or without a bag.
 - **The backpack stays where it fell** and is for anyone to take. Today it comes home by itself once emptied, which is
   teleporting (rule 11). That ends with pull request 11, when she sells plain ones, and a first one is free.
-- **Weapons that stay touch fixed rule 4,** "You can lose what you carry". 7.3 excepts what is *worn*, not weapons.
-  Hence the question kept for pull request 11.
+- **Weapons stay, decided by the owner,** so that a loss never leaves one unable to go out again. That is an exception
+  to fixed rule 4, "You can lose what you carry", and gets a sentence of its own in part 13.
 
 ### Whose it is
 
@@ -639,7 +647,9 @@ worn; what happens at death. The places *in* a thing come from its blueprint. A 
 | `Locker.MostAlong` | goes with pull request 6 |
 | `StockLocker` | replaced by the plain set, in 8 |
 | `source:starting-kit` | no new sets from it after 8. **It stays open for backpacks until 11:** until then one who falls while his last lies out gets a new one from it, and without it that whole death is refused. The name stays for good |
-| `FoundryOrder.Id`, one order for ever | a number for each, in 7 |
+| The index `ledger_things_minted_once` in `PostgresLedgerStore` | **changed in 7.** It lets every asset but cells come from a source once in a world's life, ore too, and answers the second filling *Duplicate* without a word; `LedgerBook` in memory stops only single things. The index is to do the same, and is made anew in kept worlds, since `IF NOT EXISTS` leaves the old one. One test, a second day's ore, on each store |
+| `FoundryOrder.Id`, one order for ever | a number for each, with the day in it, in 7 |
+| The keys `take-ore-…-<player>` and `lose-ore-…-<step>` | **get the day in them, in 7,** and so do the silo's saved steps. The ledger takes a key once in a world's life: without the day, the second day's ore would be in the backpack and not in the ledger. A later fetch from the open silo has a key of its own from 1 |
 | `EveningFigures` | gets the round's figures in 7 and the prices in 8, all in one place as now |
 | The locker's cards and swaps | the card opens the window, and the choosing is there |
 | `HandOver` | stays; takes the tool on the belt, and what is in the hand |
@@ -657,14 +667,17 @@ that cannot be booked twice. Tried on a copy of a real world: the ledger's sum i
 | 3 | Records, kinds, lots, marks, owner and lender, wear, the backpack as holder, the carbine booked; kept worlds carried over | I open the world from 2, and everything lies where I left it | 1, 2 |
 | **4** | **You beside the bag, with the carbine in its place:** places, drag, the usual thing. Its shot by name; the second place says "comes later" until stage F. U goes | I see my carbine and what it does, and put the suit on with the mouse | 3 |
 | 5 | **The tool on the belt.** H goes | I hold E at the silo, the right tool comes out, and it hangs again when I take a step | 4 |
-| 6 | **My locker** beside the bag, and a fallen one's bag; *take what fits*. **The four things in it are mine, and no limit** | I take everything, walk to the silo and see what it costs me in ore and in noise | 4; the yes to *no limit* |
+| 6 | **My locker** beside the bag, and a fallen one's bag; *take what fits*. **The four things in it are mine, and no limit** | I take everything, walk to the silo and see what it costs me in ore and in noise | 4 |
 | **7** | **The money's round** (part 7): the silo full each day, a new order, the foundry, the ship | the second day the silo is full, a new order hangs there, and she can pay again. After the seventh I read where the cells went | 2 |
-| **8** | **The trader:** her shelf, buying, wear, mending, selling back. The plain set in place of the locker's four in new worlds | the evening's cells buy the tool I did not choose, and next evening we work the lock and the vessel at once | 5, 6, 7; the yes to *the plain set* |
-| 9 | *In a fight*, and the ability key that closes the bag | I am hit and cannot change suit, and one press closes the bag and shoots | the fight: F1 to F5 |
-| **10** | **The sidearm:** its place, the pistol on Z and X, dark out of range | someone comes close, two keys light up, and I use them | 8, 9; the model run with ten |
+| **8** | **The trader:** her shelf, buying, wear, mending, selling back. The plain set in place of the locker's four in new worlds | the evening's cells buy the tool I did not choose, and next evening we work the lock and the vessel at once | 5, 6, 7 |
+| 9 | *In a fight*, and the ability key that closes the bag | I am hit and cannot change suit, and one press closes the bag and shoots | 4; the first shots, F3 |
+| **10** | **The sidearm:** its place, the pistol on Z and X, dark out of range | someone comes close, two keys light up, and I use them | 5, 9; the model run with ten |
 | 11 | Field kit in front on the belt; the rule of loss, pockets, the bag that stays; her backpacks | I stop my bleeding with one key; my bag lies where I fell, for anyone | F11 to F14 |
 | 12 | Blade and *Silent Takedown*; ammunition and harness | I take a drone from behind, and see how many rounds are left | F19 |
 | – | *Later, without a number:* the gamepad | | the owner's word |
+
+**9 and 10 do not wait for 6 to 8,** which are built beside combat's first part: F1, F23, F3, F24, F4 to F7, F9, F16,
+**F25 (9), F26 (10)**, F27. The first pistol lies in F27's ready-made sets; the trader sells one later.
 
 **The first worth having alone is 1:** nothing changes in how a world is saved. **2 is small and leans on nothing,** so
 it may be built beside 1. **7 may be built beside 4 to 6.** 3 is plumbing, the largest of them, and is played together
@@ -672,11 +685,11 @@ with 4. A world keeps what it was started with: in one from before 8 the locker'
 
 **After that come stages,** each with a plan of its own. What they need of the data is there from 3.
 
-**Proposed for `steps.md`:** 1 to 8 as rows in stage E, as the answer to its *Asked first* about the interface; 9 to 12
-at F5, F17, F13 and F19. **E5** says "I choose which two tools go with me and leave the rest": *"I choose what goes with
-me, and what I take is felt on the way home"*. **C3** "weight and volume": *"weight and slots"*. **G1** "the eight
-places are now full: two, two and four", **D5** "The eight places": ten, and "two, two, two and four". The stop after E
-is played in a kept world, once 8 is there.
+**Proposed for `steps.md`:** 1 to 8 as rows in stage E, as the answer to its *Asked first* about the interface; 9 is
+F25, 10 is F26, 11 goes with F11 to F14 and 12 with F19. **E5** says "I choose which two tools go with me and leave the
+rest": *"I choose what goes with me, and what I take is felt on the way home"*. **C3** "weight and volume": *"weight and
+slots"*. **G1** "the eight places are now full: two, two and four", **D5** "The eight places": ten, and "two, two, two
+and four". The stop after E is played in a kept world, once 8 is there.
 
 ### Played sentences on `main` that change
 
@@ -723,19 +736,7 @@ Vehicles, trade and crafting have no detailed design, and may ask for a sort of 
 | How long looting takes. Today one press | proposed at F14: a second for each thing taken from another's bag, so that it is time under exposure (3.2) |
 | Whether *taken* fades, and what customs do | F14, J6; the mark says when and where |
 | Which cell the lamp burns: today any that is carried | with the belt in 11: only what hangs there |
-| Who gets the order's pay when two carry | today its taker. After ten evenings 386 cells against 115, if the same one always takes it (part 7); a share was left out of E3 |
-
-### Questions for the owner
-
-1. **No limit on tools, and the new weights** (part 6). (a) **Yes; recommended.** (b) Keep "two things" until there are
-   more than two tools.
-2. **A plain first set of one's own,** which cannot become cells, one plain tool each (part 7). (a) **Yes;
-   recommended.** (b) Lent by the foundry, with a debt.
-
-*Kept until pull request 11:* **your weapons when you die.** The concept's fixed rule is that you can lose what you
-carry; clothes are excepted. (a) **Weapons stay too, as today; recommended,** so that a loss never leaves you unable to
-go out again. (b) The one in your hand is left. *Since a plain carbine can always be had again, (b) is less hard than it
-was.*
+| Who gets the order's pay when two carry | today its taker. After ten evenings 386 cells against 115, if the same one always takes it (part 7); to be shared by a group in time; 7 keeps the door open |
 
 ### Sentences of the concept that would change
 
@@ -761,7 +762,7 @@ was.*
 | 7.3, Sidearm | "Two abilities while it is in the hand. Swapping takes a couple of seconds." | *"A pistol, a blade or a power tool, never a second main weapon. Two abilities that are always at hand: it comes out, does its thing and goes back."* |
 | 7.3, Tool | "Drill, cutting torch, breaching kit, surgeon's kit, scanner. Two abilities while it is in the hand." | *"Drill, cutting torch, breaching kit, surgeon's kit, mechanic's kit, scanner. Two abilities while one works with it."* |
 | 7.3, Power tool | "First of all a tool." | + *"As a weapon it hangs in the sidearm's place."* |
-| 3.4 first point, 7.3 *Loss and wear*, 7.6 *Death* | three lists | one: *"What you wear and your weapons stay on you, but wear. The backpack with everything in it, what the belt, the harness and the pockets hold, tools and data cores are left and can be taken."* If the weapons stay, rule 4 at the top gets *"but not your weapons"* |
+| 3.4 first point, 7.3 *Loss and wear*, 7.6 *Death* | three lists | one: *"What you wear and your weapons stay on you, but wear. The backpack with everything in it, what the belt, the harness and the pockets hold, tools and data cores are left and can be taken."* Rule 4 at the top gets *"but not your weapons"* |
 | 7.1, examples | Assaulter "Submachine gun, shotgun"; Armor hunter "Missile weapon, carbine" | *"Submachine gun or shotgun, pistol"*; *"Missile weapon, pistol"*. Bulwark and Prospector stand |
 
 **Stand as written:** 2.5's "free camera", until a pad has been tried; 3.8's "What is packed is a choice before the
