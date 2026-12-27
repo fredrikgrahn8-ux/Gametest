@@ -6,8 +6,8 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// The bench's page of the outpost: the small corner of town where the first expedition begins and ends, on the rules' own ground and in the highland's light, at any hour and in rain. A trial and not approved: nothing of
-/// it is in the match. One starts outside the gate as the lamps are lit.
+/// The bench's page of the outpost: the small corner of town where the first expedition begins and ends, on the rules' own ground and in the highland's light, at any hour and in rain. The
+/// match draws the same town (<see cref="LandOutpost"/>). One starts outside the gate as the lamps are lit.
 /// </summary>
 /// <remarks>
 /// Opened by the bench's button Outpost, or by <c>--bench=outpost</c>; for what can be given with it see <see cref="OutpostOptions"/> and <see cref="OutpostAlbum"/>. All is worked out beside the frames that are drawn, and is seen

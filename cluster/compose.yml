@@ -9,6 +9,7 @@ services:
     restart: "no"
 
   # The ownership registry. No volume: every start of the world begins empty.
+  # Its port is under 32768: from there up Linux gives ports to whoever connects out, and one of those could hold it.
   postgres:
     image: postgres:17
     network_mode: host
@@ -17,10 +18,10 @@ services:
       POSTGRES_USER: gametest
       POSTGRES_DB: gametest
       POSTGRES_HOST_AUTH_METHOD: trust
-      PGPORT: "55432"
+      PGPORT: "15432"
     command: ["postgres", "-c", "listen_addresses=127.0.0.1"]
     healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-p", "55432", "-U", "gametest"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-p", "15432", "-U", "gametest"]
       interval: 1s
       timeout: 3s
       retries: 60
@@ -36,7 +37,7 @@ services:
         condition: service_healthy
     environment:
       PRESET: /app/presets/${PRESET:-across-the-border}.json
-      REGISTRY: Host=127.0.0.1;Port=55432;Username=gametest;Database=gametest;GSS Encryption Mode=Disable
+      REGISTRY: Host=127.0.0.1;Port=15432;Username=gametest;Database=gametest;GSS Encryption Mode=Disable
     volumes:
       - ./servicehost:/app:ro
       - ./presets:/app/presets:ro

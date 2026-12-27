@@ -173,10 +173,10 @@ public partial class SoundPlayer : Node
 
     private void SetLoudness()
     {
-        AudioServer.SetBusMute(0, SoundSettings.Muted || SoundSettings.AllDb <= SoundSettings.SilentDb);
+        AudioServer.SetBusMute(0, SoundSettings.Muted || SoundSettings.AllDb <= VolumeSlider.SilentDb);
         AudioServer.SetBusVolumeDb(0, (float)(SoundSettings.AllDb + (Focused ? 0 : SoundSettings.UnfocusedDb)));
         var weather = AudioServer.GetBusIndex(Weather);
-        AudioServer.SetBusMute(weather, SoundSettings.WindDb <= SoundSettings.SilentDb);
+        AudioServer.SetBusMute(weather, SoundSettings.WindDb <= VolumeSlider.SilentDb);
         AudioServer.SetBusVolumeDb(weather, (float)SoundSettings.WindDb);
     }
 

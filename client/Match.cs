@@ -766,7 +766,14 @@ public partial class Match : Node3D
     public override void _Process(double delta)
     {
         taps.NextFrame();
-        connection?.Poll();
+
+        // A drawn timeline asks from its second step on. Whether the Welcome is there in the first is up to the clock, and since the
+        // first steps are not even, the figures would stand a part of a frame further into their movements.
+        if (timeline is null || Engine.GetProcessFrames() > 0)
+        {
+            connection?.Poll();
+        }
+
         if (handoff?.PollTake() == true)
         {
             DisplayServer.WindowMoveToForeground();
