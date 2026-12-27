@@ -145,6 +145,12 @@ if [[ ${#cell_servers[@]} -eq 0 ]]; then
     echo "the cluster's compose.yml has no cell server (no service named cellserver...)" >&2
     exit 1
 fi
+# NATS and the database are on the host's own ports. With one of them taken the cell servers here would join the other cluster.
+taken="$(ss -Hltn | awk '$4 ~ /:(4222|15432)$/ { sub(/.*:/, "", $4); print $4 }' | sort -u | paste -sd' ')"
+if [[ -n "$taken" ]]; then
+    echo "port $taken is taken: another cluster runs on this machine, so none is started" >&2
+    exit 1
+fi
 if ! compose up -d; then
     compose_timeout=30 compose logs --no-color --tail 20 >&2 || true
     echo "the cluster did not start; what its containers logged stands above" >&2

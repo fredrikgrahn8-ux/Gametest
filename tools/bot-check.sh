@@ -26,7 +26,7 @@
 # BOT_CHECK_GATEWAY and BOT_CHECK_REGISTRY say otherwise. The floors are read from thresholds/bot-check.json, if there.
 # When a check of this script is red but the bot check program's own verdict is green, the last verdict line is still
 # red: "bot check: red: the script's checks above failed". tools/bot-check.test.sh tests the two helpers below,
-# and what is said of a cluster that does not start.
+# what is said of a cluster that does not start, and that none is started beside another.
 set -euo pipefail
 
 # Whether cellserver-1's log since $1 (the freeze) says "it stops". Read up to three times, 2 s apart, each read bounded
@@ -105,6 +105,13 @@ for need in "$compose_file" bot/Gametest.Bot.dll botcheck/Gametest.BotCheck.dll;
         exit 1
     fi
 done
+
+# NATS and the database are on the host's own ports. With one of them taken the cell servers here would join the other cluster.
+taken="$(ss -Hltn | awk '$4 ~ /:(4222|15432)$/ { sub(/.*:/, "", $4); print $4 }' | sort -u | paste -sd' ')"
+if [[ -n "$taken" ]]; then
+    echo "bot check: port $taken is taken: another cluster runs on this machine, so none is started" >&2
+    exit 1
+fi
 
 gateway="${BOT_CHECK_GATEWAY:-127.0.0.1}"
 registry="${BOT_CHECK_REGISTRY:-Host=127.0.0.1;Port=15432;Username=gametest;Database=gametest;GSS Encryption Mode=Disable}"

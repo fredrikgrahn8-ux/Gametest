@@ -6,7 +6,11 @@ export DRAW_MIN_FREE_MB=0
 script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/draw-frames.sh"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-mkdir -p "$work/bin" "$work/cluster/presets"
+mkdir -p "$work/bin" "$work/cluster/presets" "$work/ports"
+# Stub ss: nobody listens, whatever runs on this machine, but in the case of a cluster that is up already.
+printf '#!/usr/bin/env bash\nexit 0\n' >"$work/ports/ss"
+chmod +x "$work/ports/ss"
+export PATH="$work/ports:$PATH"
 
 # Stub docker: logs its arguments; "compose config --services" names one cell server; the gateway listens at once.
 # The stub godot (the partner) quits at once, so the script ends early ("partner quit"), and its cleanup runs the
@@ -168,6 +172,19 @@ asked="$(grep -n " logs " "$work/docker4.log" | head -1 | cut -d: -f1)"
 down="$(grep -n " down " "$work/docker4.log" | tail -1 | cut -d: -f1)"
 [[ -n "$asked" && -n "$down" && "$asked" -lt "$down" ]]
 check "it is asked before they are taken down" $?
+
+# Case: a cluster that is up already on this machine: the new one's cell servers would join its NATS. The port of the database is the compose file's.
+base="$(grep -oP 'PGPORT: "\K[0-9]+' "$(dirname "$script")/../cluster/compose.yml")"
+cp -r "$work/bin2" "$work/bin5"
+for port in 4222 "$base"; do
+    printf '#!/usr/bin/env bash\necho "LISTEN 0 4096 127.0.0.1:%s 0.0.0.0:*"\n' "$port" >"$work/bin5/ss"
+    chmod +x "$work/bin5/ss"
+    : >"$work/docker2.log"
+    PATH="$work/bin5:$PATH" GODOT="$work/bin5/godot" DISPLAY=:0 bash "$script" "$work/cluster" "$work/out6" two-close >"$work/out6.txt" 2>&1 </dev/null
+    status=$?
+    [[ $status -eq 1 ]] && grep -qx "port $port is taken: another cluster runs on this machine, so none is started" "$work/out6.txt" && ! grep -q " up " "$work/docker2.log"
+    check "nothing is started when something listens on $port" $?
+done
 
 echo "ok $passed of $total"
 [[ $passed -eq $total ]]

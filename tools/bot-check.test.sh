@@ -104,7 +104,11 @@ done
 # Two runs of the whole script on a stub cluster folder, with a stub docker first on PATH that records the Compose project
 # name of its first call and exits 1 so that the script stops early (its exit trap only reaches the stub too).
 cluster="$work/cluster"
-mkdir -p "$cluster/bot" "$cluster/botcheck" "$work/bin2"
+mkdir -p "$cluster/bot" "$cluster/botcheck" "$work/bin2" "$work/ports"
+# Stub ss: nobody listens, whatever runs on this machine, but in the case of a cluster that is up already.
+printf '#!/usr/bin/env bash\nexit 0\n' >"$work/ports/ss"
+chmod +x "$work/ports/ss"
+export PATH="$work/ports:$PATH"
 touch "$cluster/compose.yml" "$cluster/bot/Gametest.Bot.dll" "$cluster/botcheck/Gametest.BotCheck.dll"
 cat >"$work/bin2/docker" <<STUB
 #!/usr/bin/env bash
@@ -142,6 +146,18 @@ asked="$(grep -n " logs " "$work/docker3.log" | head -1 | cut -d: -f1)"
 down="$(grep -n " down " "$work/docker3.log" | tail -1 | cut -d: -f1)"
 [[ -n "$asked" && -n "$down" && "$asked" -lt "$down" ]]
 check "it is asked before they are taken down" $?
+
+# A cluster that is up already on this machine: the new one's cell servers would join its NATS.
+cp -r "$work/bin3" "$work/bin4"
+for taken in 4222 "$port"; do
+    printf '#!/usr/bin/env bash\necho "LISTEN 0 4096 127.0.0.1:%s 0.0.0.0:*"\n' "$taken" >"$work/bin4/ss"
+    chmod +x "$work/bin4/ss"
+    : >"$work/docker3.log"
+    PATH="$work/bin4:$PATH" bash "$here/bot-check.sh" "$cluster" >"$work/out4" 2>&1
+    status=$?
+    [[ "$status" == 1 && ! -s "$work/docker3.log" ]] && grep -qx "bot check: port $taken is taken: another cluster runs on this machine, so none is started" "$work/out4"
+    check "nothing is started when something listens on $taken" $?
+done
 
 echo "$passed of $total passed"
 [[ "$passed" -eq "$total" ]]
