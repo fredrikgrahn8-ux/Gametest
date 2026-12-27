@@ -72,22 +72,23 @@ public sealed class World(Preset preset, Registry registry)
     public void Saw(int playerId, LastSeen last) => lastSeen[playerId] = last;
 
     /// <summary>
-    /// The players that are kept from an evening before, in a world where one who is down wakes in the outpost: those who lay
-    /// down when all was closed are known as they lay, so that when they come in again their time is long up, and what they had
-    /// stays where they fell. The others are left out, and begin at their places, whole.
+    /// The players that are kept from an evening before. Where a body outlives its window (<see cref="Preset.LogOut"/>) those who
+    /// stood are known where they stood and as they were: a night is no way home. Where one who is down wakes in the outpost, those
+    /// who lay down when all was closed are known as they lay, so that when they come in again their time is long up, and what they
+    /// had stays where they fell. The others are left out, and begin at their places, whole. Whether one was leaving then, or had
+    /// just come back, says nothing now: to come in is a coming back of its own (<see cref="JoinReply.Returns"/>).
     /// </summary>
     /// <param name="saved">Every saved player.</param>
     public void Resume(IReadOnlyList<SavedPlayer> saved)
     {
         ArgumentNullException.ThrowIfNull(saved);
-        if (!(preset.Outpost && preset.Distress))
+        foreach (var (player, turn) in saved.Select(s => (s.Player, s.Turn)))
         {
-            return;
-        }
-
-        foreach (var (player, turn) in saved.Where(s => s.Player.Body == (byte)BodyState.Downed).Select(s => (s.Player, s.Turn)))
-        {
-            Saw(player.PlayerId, new LastSeen(player.State, player.Suit, player.Body, player.CalledAt != 0 ? player.CalledAt : turn));
+            var isDown = player.Body == (byte)BodyState.Downed;
+            if (isDown ? preset.Outpost && preset.Distress : preset.LogOut)
+            {
+                Saw(player.PlayerId, new LastSeen(player.State, player.Suit, player.Body, !isDown ? 0 : player.CalledAt != 0 ? player.CalledAt : turn));
+            }
         }
     }
 

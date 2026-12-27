@@ -1720,7 +1720,7 @@ public sealed partial class CellHost
         try
         {
             cell.SetDay(Clock, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-            welcome = cell.Join(playerId, reply.Place, serverCommit, reply.PlaceNumber, (HelmetKind)reply.Helmet, new Condition(reply.Suit, (BodyState)reply.Body), reply.CalledAt, unheard: true, returns: reply.Returns);
+            welcome = cell.Join(playerId, reply.Place, serverCommit, reply.PlaceNumber, (HelmetKind)reply.Helmet, new Condition(reply.Suit, (BodyState)reply.Body), reply.CalledAt, unheard: true, returns: reply.Returns, turn: turn);
         }
         catch (InvalidOperationException)
         {

@@ -245,13 +245,15 @@ public class WorldTests
     }
 
     // Everything was closed while it lay there, by the silo with ore. The next evening its time is long up: its goods stay where
-    // it fell, and it stands in the outpost.
+    // it fell, and it stands in the outpost, whether or not one who stood would be where it stood.
     [Theory]
-    [InlineData(0u)]
-    [InlineData(1_150u)]
-    public void OneSavedLyingDownWakesAtOnceInTown(uint calledAt)
+    [InlineData(0u, true)]
+    [InlineData(1_150u, true)]
+    [InlineData(0u, false)]
+    [InlineData(1_150u, false)]
+    public void OneSavedLyingDownWakesInTownAsBefore(uint calledAt, bool logOut)
     {
-        var world = WorldOver(OutpostPresetTests.Load("evening"), out _);
+        var world = WorldOver(OutpostPresetTests.Load("evening") with { LogOut = logOut }, out _);
         world.Resume([Saved(1, BodyState.Downed, calledAt)]);
 
         var reply = world.Join(1);
@@ -259,9 +261,9 @@ public class WorldTests
         Assert.Equal(new JoinReply(2, Fell, 1, 0, 0, (byte)BodyState.Downed, calledAt == 0 ? SavedAt : calledAt, true), reply);
         var evening = new OutpostWorld();
         evening.Book.Book(OutpostWorld.ToTransfer(OutpostBookings.StartOre(1, 300)));
-        var cell = new Cell { Outpost = true, Distress = true };
+        var cell = new Cell { Outpost = true, Distress = true, LogOut = logOut };
         cell.Tick(900_000);
-        cell.Join(1, reply.Place, "abc", condition: new Condition(reply.Suit, (BodyState)reply.Body), calledAt: reply.CalledAt);
+        cell.Join(1, reply.Place, "abc", condition: new Condition(reply.Suit, (BodyState)reply.Body), calledAt: reply.CalledAt, returns: reply.Returns);
         evening.Tell(cell, 900_001);
         var fall = Assert.Single(cell.Falls(OutpostWorld.By(2), 900_001));
         Assert.Equal((Fell.XCm, Fell.ZCm), (fall.XCm, fall.ZCm));
@@ -275,10 +277,68 @@ public class WorldTests
         evening.Holds();
     }
 
+    // Closing the windows out there is no way home, and nor is a night: the suit and the body are as they were too.
     [Fact]
-    public void OneSavedStandingFarOutBeginsInTown()
+    public void OneSavedStandingFarOutStandsThereTheNextEvening()
+    {
+        var world = WorldOver(OutpostPresetTests.Load("evening"), out _);
+        world.Resume([Saved(1, BodyState.Healthy), Saved(2, BodyState.Damaged)]);
+
+        Assert.Equal(new JoinReply(2, Fell, 1, 0, 80, (byte)BodyState.Healthy, 0, true), world.Join(1));
+        Assert.Equal(new JoinReply(2, Fell, 2, 0, 0, (byte)BodyState.Damaged, 0, true), world.Join(2));
+
+        // Only they: one that nothing is saved of begins at its place.
+        Assert.False(world.Join(3).Returns);
+    }
+
+    [Fact]
+    public void OneSavedInTownStandsInTown()
     {
         var preset = OutpostPresetTests.Load("evening");
+        var world = WorldOver(preset, out _);
+        var atCounter = OutpostWorld.At(OutpostPlace.Counter);
+        var saved = Saved(1, BodyState.Healthy);
+        world.Resume([saved with { Player = saved.Player with { State = atCounter } }]);
+
+        var reply = world.Join(1);
+
+        Assert.Equal((1, atCounter, true), (reply.Server, reply.Place, reply.Returns));
+        Assert.NotEqual(preset.PlaceFor(0), reply.Place);
+    }
+
+    // All was closed while its body stood there without a window, with a second left; and it had itself just come back. None of it
+    // counts the next evening, which is a coming back of its own, even when the turns are those of the row.
+    [Fact]
+    public void OneSavedWhileLeavingIsNotLeavingTheNextEvening()
+    {
+        var world = WorldOver(OutpostPresetTests.Load("evening"), out _);
+        var row = Saved(1, BodyState.Healthy);
+        row = row with { Player = row.Player with { Away = true, LeavesAt = SavedAt + 10, ReadyAt = SavedAt + 900 } };
+        world.Resume([row]);
+
+        var reply = world.Join(1);
+
+        Assert.Equal((Fell, true), (reply.Place, reply.Returns));
+        var cell = new Cell { Outpost = true, Distress = true, LogOut = true };
+        cell.Tick(SavedAt + 5);
+        cell.Join(1, reply.Place, "abc", condition: new Condition(reply.Suit, (BodyState)reply.Body), calledAt: reply.CalledAt, returns: reply.Returns);
+        cell.WearAgain(1, row.Player);
+        const uint ready = SavedAt + 5 + 300;
+        Assert.Equal(new LeavingNow(30, 0, ready), Assert.Single(cell.LeavingToTell()).Now);
+        for (var turn = SavedAt + 6; turn <= ready; turn++)
+        {
+            Assert.True(cell.IsJustBack(1));
+            cell.Tick(turn);
+            Assert.Empty(cell.Leaving(turn));
+        }
+
+        Assert.False(cell.IsJustBack(1) || cell.IsAway(1));
+    }
+
+    [Fact]
+    public void WithoutLogOutOneSavedStandingFarOutBeginsInTown()
+    {
+        var preset = OutpostPresetTests.Load("evening") with { LogOut = false };
         var world = WorldOver(preset, out _);
         world.Resume([Saved(1, BodyState.Healthy), Saved(2, BodyState.Damaged)]);
 
@@ -286,14 +346,16 @@ public class WorldTests
         Assert.Equal(new JoinReply(1, preset.PlaceFor(1), 2), world.Join(2));
     }
 
+    // Nobody wakes there, so it would lie where it fell for every evening to come. One who stood is where it stood.
     [Fact]
-    public void WithoutDistressNooneIsResumed()
+    public void WithoutDistressOneSavedLyingDownBeginsInTown()
     {
         var preset = OutpostPresetTests.Load("evening") with { Distress = false };
         var world = WorldOver(preset, out _);
-        world.Resume([Saved(1, BodyState.Downed)]);
+        world.Resume([Saved(1, BodyState.Downed), Saved(2, BodyState.Healthy)]);
 
         Assert.Equal(new JoinReply(1, preset.PlaceFor(0), 1), world.Join(1));
+        Assert.Equal((Fell, true), (world.Join(2).Place, world.Join(2).Returns));
     }
 
     // Woken and gone to another place before it leaves: the evening before is not told of again.

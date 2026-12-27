@@ -1,8 +1,12 @@
 using System.Security.Cryptography;
 using Gametest.Logic.Ledger;
+using Gametest.Logic.Work;
+using Gametest.Rules;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Saving;
+using Gametest.Services.Economy;
+using Gametest.Services.Saving;
 
 namespace Gametest.Services.Tests;
 
@@ -90,6 +94,65 @@ public class KeptWorldTests
         Assert.Equal((1, 90_000), (who, await second.CellsOfAsync(who)));
         var sum = await ledger.SumAsync(CancellationToken.None);
         Assert.Equal((true, 90_000), (sum.Holds, sum.Exists));
+    }
+
+    // The last of the first evening is that everything stops while a body without a window stands at the silo with ore.
+    [Fact]
+    public Task ClosedWhileABodyStandsAtTheSilo() => ClosedAtTheSiloAsync(saves, ledger);
+
+    // The same over the stores that a kept world has.
+    [PostgresFact]
+    public async Task ClosedWhileABodyStandsAtTheSiloInPostgres()
+    {
+        await using var database = await PostgresDatabase.NewAsync();
+        await ClosedAtTheSiloAsync(await PostgresSaveStore.ConnectAsync(database.Source, TextWriter.Null, CancellationToken.None), await database.LedgerAsync());
+    }
+
+    // The silo is cell server 2's in the evening that is played.
+    private static async Task ClosedAtTheSiloAsync(ISaveStore saves, ILedgerStore ledger)
+    {
+        var atSilo = new State(Silo.XCm - 200, Silo.ZCm, 9_000);
+        var economy = new EconomyModule(ledger);
+        foreach (var booking in new[] { ThingBookings.FillSilo(), OutpostBookings.StartOre(1, 500) })
+        {
+            var booked = await economy.AnswerLedgerAsync(Subjects.EconomyBook, Codec.EncodeInternal(booking), CancellationToken.None);
+            Assert.Equal(BookOutcome.Booked, (BookOutcome)Codec.DecodeInternal<BookReply>(booked!).Outcome);
+        }
+
+        await using (var first = new OneCellServer(saves, ledger, server: 2, logOut: true))
+        {
+            first.Join(atSilo);
+            await first.UntilAsync(() => first.Told<BackpackNow>().Any(b => b.Ore == 500));
+            first.Leave();
+            await first.UntilAsync(() => first.Saves.Any(s => s.Players.Any(p => p.Player is { Away: true, Ore: 500 })));
+            await Task.Delay(300);
+            Assert.DoesNotContain(first.ToPlayer(), e => e.Gone);
+        }
+
+        var preset = Preset.Parse(await File.ReadAllTextAsync(Path.Combine(WorldFormTests.Root(), "cluster", "presets", "evening.json")));
+        var reply = (await OneCellServer.ResumedAsync(saves, preset)).Join(1);
+        Assert.Equal(new JoinReply(2, atSilo, 1, Returns: true), reply);
+
+        await using var second = new OneCellServer(saves, ledger, server: 2, fence: 20, logOut: true);
+        var came = TurnClock.TurnAt(DateTimeOffset.UtcNow);
+        second.Join(default, reply: reply);
+        await second.UntilAsync(() => second.Told<BackpackNow>().Any(b => b.Ore == 500));
+        await second.UntilAsync(() => second.Told<LeavingNow>().Count > 0);
+        Assert.Equal(atSilo, Assert.Single(second.Told<Welcome>()).Place);
+
+        // Its own thirty seconds, from when it came, and no clock from the evening before.
+        var told = second.Told<LeavingNow>()[0];
+        Assert.Equal((30, 0u), (told.SecondsHere, told.LeavesAt));
+        Assert.InRange(told.ReadyAt, came + 300, came + 330);
+        await second.UntilAsync(() => second.Saves.Any(s => s.Players.Any(p => p.Player.Ore == 500)));
+        Assert.All(second.Saves.SelectMany(s => s.Players), p => Assert.Equal((atSilo, false, 0u), (p.Player.State, p.Player.Away, p.Player.LeavesAt)));
+
+        // What the silo was filled with is all there is, half of it in one's hands.
+        var sum = await ledger.SumAsync(LedgerAssets.Ore, CancellationToken.None);
+        Assert.Equal((true, 1_000), (sum.Holds, sum.Exists));
+        Assert.Equal(
+            [(LedgerAccount.Player(1), 500L), (LedgerAccount.Thing(Silo.ThingId), 500L)],
+            (await ledger.HoldingsAsync(CancellationToken.None)).Where(h => h.Asset == LedgerAssets.Ore && h.Amount > 0).Select(h => (h.Account, h.Amount)).Order());
     }
 
     // The gateway, the world module, the saving and the economy, each new; only what the two stores hold is from before.

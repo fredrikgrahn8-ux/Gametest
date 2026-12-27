@@ -116,6 +116,19 @@ public class CellJustBackTests
         Assert.True(scene.Cell.JobOf(1)!.Working);
     }
 
+    // Whoever knocked before the cell server had begun comes in its first turn, when the cell has not been told the turn yet.
+    [Fact]
+    public void OneWhoComesInBeforeTheFirstTickWaitsAsLong()
+    {
+        var cell = new Cell { Outpost = true, Silo = true, LogOut = true };
+
+        cell.Join(1, LeavingScene.AtSilo, "abc", returns: true, turn: 311_000_000);
+
+        cell.Tick(311_000_000);
+        Assert.Equal(new LeavingNow(30, 0, 311_000_000 + Waits), Assert.Single(cell.LeavingToTell()).Now);
+        Assert.True(cell.IsJustBack(1));
+    }
+
     [Fact]
     public void APlaceInsideAWallBecomesTheOutpost()
     {

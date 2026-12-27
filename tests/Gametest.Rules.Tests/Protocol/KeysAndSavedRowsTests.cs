@@ -2,6 +2,7 @@ using System.Reflection;
 using Gametest.Logic;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Saving;
+using Gametest.Rules.Tests.Outposts;
 using Gametest.Services.Saving;
 using MessagePack;
 
@@ -69,6 +70,12 @@ public class KeysAndSavedRowsTests
                 PressSpent: true, Strolls: true),
             saved);
         Assert.Equal((0u, false, 0u, false), (saved.LeavesAt, saved.Away, saved.ReadyAt, saved.Lamp));
+
+        // And in a world that is kept it stands where that build left it.
+        var preset = OutpostPresetTests.Load("evening");
+        var world = new World(preset, new Registry(preset.Partition, preset.CellManager));
+        world.Resume([new SavedPlayer(saved, 0, -1, 0, 1025, 7)]);
+        Assert.Equal(new JoinReply(2, new State(350, 12, -250), 1, 0, 60, (byte)BodyState.Damaged, 0, true), world.Join(7));
     }
 
     private static async Task<HandOver> ReadAsync(string row)

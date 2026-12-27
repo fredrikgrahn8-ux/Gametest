@@ -354,7 +354,7 @@ ledger. No password, no account (Q1).
 | The owner types | and sees |
 |---|---|
 | `play 151` | as today: a new world, thrown away after. Every trial preset stays like that |
-| `play 151 -World fjord` | the first time: *a new world, "fjord"*. Later: *"fjord", day 4, 3 evenings, last played 29 December 2026*. Both windows are who they were, with what they had: **in town until logging out (E6) is in, and from then on where one stood.** The evening begins at 17:10, as always |
+| `play 151 -World fjord` | the first time: *a new world, "fjord"*. Later: *"fjord", day 4, 3 evenings, last played 29 December 2026*. Both windows are who they were, **where they stood when they closed (step E6; in town for one who lay down)**, with what they had. The evening begins at 17:10, as always |
 | `play 151 -World fjord -New` | *"fjord" is put aside as fjord-2026-12-30, and a new one begins.* Nothing is erased, and nothing put aside is cleared away by itself: from the fourth a line says how many there are and what room they take |
 | an older build on a newer world | *"fjord" was last played with pull request #160: use that or a later one, or -New.* The world is not touched |
 

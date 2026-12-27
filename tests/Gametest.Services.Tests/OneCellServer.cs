@@ -126,6 +126,18 @@ internal sealed class OneCellServer : IAsyncDisposable
         Assert.NotNull(await new SavingModule(saves).AnswerSavingAsync(Subjects.SavingSave, Codec.EncodeInternal(request), CancellationToken.None));
     }
 
+    /// <summary>What the world module knows when it has read the players that are kept.</summary>
+    /// <param name="saves">The saved world.</param>
+    /// <param name="preset">The preset it is played in.</param>
+    /// <returns>The world.</returns>
+    public static async Task<World> ResumedAsync(ISaveStore saves, Preset preset)
+    {
+        var world = new World(preset, new Registry(preset.Partition, preset.CellManager));
+        var reply = await new SavingModule(saves).AnswerSavingAsync(Subjects.SavingLoadPlayers, Codec.EncodeInternal(new LoadPlayersRequest([])), CancellationToken.None);
+        world.Resume(Codec.DecodeInternal<LoadPlayersReply>(reply!).Players);
+        return world;
+    }
+
     public IEnumerable<T> All<T>(string subject)
         where T : class, IInternalMessage => published.Where(p => p.Subject == subject).Select(p => Codec.DecodeInternal<T>(p.Data));
 

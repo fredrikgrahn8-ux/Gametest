@@ -12,7 +12,9 @@ public class OutpostPresetTests
 
     private static JsonObject Json(string name) => JsonNode.Parse(Text(name))!.AsObject();
 
-    private static string Text(string name)
+    private static string Text(string name) => File.ReadAllText(PathOf(name));
+
+    private static string PathOf(string name)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gametest.slnx")))
@@ -21,7 +23,7 @@ public class OutpostPresetTests
         }
 
         Assert.NotNull(dir);
-        return File.ReadAllText(Path.Combine(dir.FullName, "cluster", "presets", name + ".json"));
+        return Path.Combine(dir.FullName, "cluster", "presets", name + ".json");
     }
 
     [Theory]
@@ -93,6 +95,17 @@ public class OutpostPresetTests
         }
 
         Assert.Equal(expedition.ToJsonString(), evening.ToJsonString());
+    }
+
+    // Every other world is as it was: a body goes with its window, and nothing more is saved or asked.
+    [Fact]
+    public void ABodyOutlivesItsWindowOnlyInTheEveningsThatArePlayedAndInItsOwnBotCheck()
+    {
+        var folder = Path.GetDirectoryName(PathOf("evening"))!;
+        var names = Directory.GetFiles(folder, "*.json").Select(f => Path.GetFileNameWithoutExtension(f)!).Order(StringComparer.Ordinal).ToList();
+        Assert.True(names.Count > 30, "the presets were not found");
+
+        Assert.Equal(["bots-log-out", "evening", "expedition"], names.Where(n => Load(n).LogOut));
     }
 
     [Theory]
