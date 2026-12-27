@@ -102,7 +102,7 @@ Feature: The distress signal
 |---|---|---|---|
 | silo-work, 8 | the box labelled "silo" "and I can walk through it" | the silo is solid | `Then a grey box labelled "silo" stands there, and I cannot walk through it` (the owner's own words). Two things to know before it is saved: the silo is now drawn as a painted silo and not as a grey box, and the word "silo" over it shows only after F3 |
 | cassette-charge, 6 | "cassette, 11.3 kg" and "cell pack, 3.8 kg" | the measures were changed when the cells were drawn | `Then two are labelled "cassette, 11.0 kg" and one "cell pack, 1.0 kg"` |
-| gear-hands, 6 (and the words "test tool" in the rest of the file) | "test tool, 2.5 kg" | the tool has its real name | `Then their labels read "breaching tool, 2.5 kg" and "test suit, 8.3 kg"` |
+| gear-hands, 6 (and the words "test tool" in the rest of the file) | "test tool, 2.5 kg" | the tool has its real name, and from the backpack of sixteen slots on it weighs 5.0 kg | `Then their labels read "breaching tool, 5.0 kg" and "test suit, 8.3 kg"` |
 | creeping, 6 | "I creep, clearly slower than walking" | one jogs at 5.0 m/s from the start, and creeps at 1.5: that holds. But X now gives a walk of 1.7 m/s, and against that it does not | kept with "than jogging", or the creep is made slower. The owner's answer to question d decides |
 
 ## Sentences that hold only with the old screen

@@ -504,7 +504,7 @@ Only `sentences/`. No test reads these texts, so nothing but the check "owner pl
 
 | File | Line now | Line then |
 |---|---|---|
-| `sentences/gear-hands.feature`, *The two boxes are labelled*, line 6 | `Then their labels read "test tool, 2.5 kg" and "test suit, 8.3 kg"` | `Then their labels read "breaching tool, 5.0 kg" and "test suit, 8.3 kg"` |
+| `sentences/gear-hands.feature`, *The two boxes are labelled*, line 6 | `Then their labels read "breaching tool, 2.5 kg" and "test suit, 8.3 kg"` | `Then their labels read "breaching tool, 5.0 kg" and "test suit, 8.3 kg"` |
 | the same, *Two things weigh together*, line 31 | `Then the backpack line says "backpack 10.8 of 30 kg, 57 of 65 l"` | `Then the backpack line says "backpack 13.3 of 30 kg, 2 of 16 slots"` |
 | `sentences/silo-together.feature`, *The two that lift share the ore*, line 24 | `Given both lifting` | `Given both lifting, each with one tool` |
 
