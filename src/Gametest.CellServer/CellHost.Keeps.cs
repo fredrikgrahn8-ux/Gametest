@@ -27,6 +27,10 @@ public sealed partial class CellHost
     private readonly HashSet<int> saveNow = [];
     private readonly List<HandOver> leavers = [];
 
+    // The last saves of those who have left, by their turn, until the saving has answered them: they wait for a database that is
+    // gone. Each is sent again as it was and under its own turn, so it replaces nothing newer.
+    private readonly SortedDictionary<uint, SaveRequest> owedSaves = [];
+
     private bool keptBegun;
 
     /// <summary>
@@ -158,7 +162,7 @@ public sealed partial class CellHost
 
     // The players of this turn's save in a kept world, or where a body outlives its window: those that would be saved anyway, those
     // that are saved at once, and those that have left in it; but nobody whose saved row still says more of it than this cell.
-    private IReadOnlyList<HandOver> PlayersToKeep(IReadOnlyList<HandOver> players)
+    private IReadOnlyList<HandOver> PlayersToKeep(IReadOnlyList<HandOver> players, uint turn)
     {
         if (!KeepsPlayers)
         {
@@ -180,9 +184,31 @@ public sealed partial class CellHost
                 .Concat(players.Concat(saveNow.Order().Select(cell.SaveOf).OfType<HandOver>()).Where(p => !cell.WaitsToWear(p.PlayerId)))
                 .DistinctBy(p => p.PlayerId),
         ];
-        leavers.Clear();
+        if (leavers.Count > 0)
+        {
+            owedSaves[turn] = Saves.Request(server, fence, turn, leavers, partition);
+            leavers.Clear();
+        }
+
         saveNow.Clear();
         return kept;
+    }
+
+    // Those of an earlier turn, every second. A failed send is not a failure: it is sent again.
+    private async Task SendOwedSavesAsync(uint turn, CancellationToken cancellation)
+    {
+        try
+        {
+            foreach (var owed in owedSaves.Values.Where(o => turn > o.Turn && (turn - o.Turn) % AskAgainTurns == 0))
+            {
+                await nats.PublishAsync(Subjects.SavingSave, Codec.EncodeInternal(owed with { Fence = fence }), replyTo: inbox.SavedSubject, cancellationToken: cancellation).ConfigureAwait(false);
+                savesSent++;
+            }
+        }
+        catch (NatsException)
+        {
+            // Sent again in a second.
+        }
     }
 
     private void LogWorn(int playerId, HandOver? saved)

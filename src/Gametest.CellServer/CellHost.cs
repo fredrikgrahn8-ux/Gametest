@@ -1049,6 +1049,7 @@ public sealed partial class CellHost
                 }
 
                 lastSaves.Answered(reply.Turn);
+                owedSaves.Remove(reply.Turn);
                 savesAnswered++;
                 playersSaved += reply.Saved;
                 playersKept += reply.Kept;
@@ -1061,7 +1062,7 @@ public sealed partial class CellHost
         var fresh = DateTimeOffset.UtcNow - verdictAt <= SaveFreshFor;
         var players = PlayersToKeep(Cell.SavesAt(turn)
             ? cell.Saves()
-            : [.. adopted.Distinct().Select(cell.SaveOf).OfType<HandOver>()]);
+            : [.. adopted.Distinct().Select(cell.SaveOf).OfType<HandOver>()], turn);
         var changedThisTurn = cell.Finished.Count > 0 || cell.Taken.Count > 0 || cell.OreFetched;
         foreach (var expired in loadsPending.Where(p => turn > p.Value).Select(p => p.Key).ToList())
         {
@@ -1082,6 +1083,11 @@ public sealed partial class CellHost
             {
                 // The next save comes.
             }
+        }
+
+        if (fresh)
+        {
+            await SendOwedSavesAsync(turn, cancellation).ConfigureAwait(false);
         }
 
         var now = bookingClock.ElapsedMilliseconds;

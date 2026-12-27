@@ -1,3 +1,4 @@
+using Gametest.CellServer;
 using Gametest.Logic;
 using Gametest.Logic.Things;
 using Gametest.Rules;
@@ -29,6 +30,23 @@ public class CellHostLeavesTests
 
     private static HandOver Wearing(int suit, int tool) =>
         new(1, OneCellServer.AtLocker, 40, Carried: [tool, suit], Places: [Hand, Chest]);
+
+    private async Task<SavedRow> RowAsync() => Assert.Single(await saves.LoadPlayersAsync([1], CancellationToken.None));
+
+    // Is saved, takes a step when nothing is saved any more, and goes. Gives where it stood then.
+    private static async Task<State> GoesWhileTheDatabaseIsGoneAsync(OneCellServer server)
+    {
+        await ComesInAsync(server, OneCellServer.AtLocker);
+        await server.PastASaveTurnAsync();
+        server.WorldFallsSilent();
+        await Task.Delay(CellHost.SaveFreshFor + TimeSpan.FromSeconds(0.5));
+        var there = OneCellServer.AtLocker with { XCm = OneCellServer.AtLocker.XCm + 40 };
+        server.Send(PlayerState.Of(50, there, false, false, 0));
+        await Task.Delay(300);
+        server.Leave();
+        await server.UntilAsync(() => IsGone(server));
+        return there;
+    }
 
     // Comes in, and is in a save.
     private static async Task ComesInAsync(OneCellServer server, State at, int player = 1)
@@ -80,6 +98,42 @@ public class CellHostLeavesTests
         await server.UntilAsync(() => IsGone(server));
         Assert.Single(server.Log, "left without its last save: player 1");
         Assert.Single(server.LeftTheWorld());
+    }
+
+    // The database is gone, so the world module answers no report and nothing is saved: whoever goes meanwhile is saved as it went
+    // once the database is back.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OneWhoGoesWhileTheDatabaseIsGoneIsSavedAsItWentWhenItIsBack(bool logOut)
+    {
+        await using var server = new OneCellServer(saves, ledger, logOut: logOut);
+        var there = await GoesWhileTheDatabaseIsGoneAsync(server);
+        Assert.Equal(OneCellServer.AtLocker, Codec.DecodeInternal<HandOver>((await RowAsync()).State).State);
+        Assert.Equal(logOut, server.Log.Contains("left without its last save: player 1"));
+
+        server.WorldAnswers();
+
+        await server.UntilAsync(() => server.Saves.SelectMany(s => s.Players).Any(p => p.Player.State == there));
+        await Task.Delay(1_500);
+        var row = Codec.DecodeInternal<HandOver>((await RowAsync()).State);
+        Assert.Equal((there, logOut), (row.State, row.Away));
+        Assert.Single(server.Saves, s => s.Players.Any(p => p.Player.State == there));
+    }
+
+    // It is sent again as it was, in the turn it went in: one who has come in on another cell server since is not put back.
+    [Fact]
+    public async Task ASaveThatComesLateReplacesNothingNewer()
+    {
+        await using var server = new OneCellServer(saves, ledger, logOut: true);
+        var there = await GoesWhileTheDatabaseIsGoneAsync(server);
+        await OneCellServer.SavedAsync(saves, 2, new HandOver(1, OneCellServer.FarOut, 40), turn: OneCellServer.Ago(0) + 5);
+
+        server.WorldAnswers();
+
+        await server.UntilAsync(() => server.Saves.SelectMany(s => s.Players).Any(p => p.Player.State == there));
+        await Task.Delay(500);
+        Assert.Equal((2, OneCellServer.FarOut), ((await RowAsync()).Server, Codec.DecodeInternal<HandOver>((await RowAsync()).State).State));
     }
 
     [Fact]
