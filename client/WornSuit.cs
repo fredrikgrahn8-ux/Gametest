@@ -197,7 +197,7 @@ internal sealed class WornSuit : IPersonDress
         foreach (var (part, mesh, skin) in own)
         {
             var kind = Kind(part);
-            part.Visible = kind switch { "Hands" => !hands, "Undersuit" => !suit, Far => head || !suit || !hands, _ => head };
+            part.Visible = kind switch { "Hands" => !hands, "Undersuit" => !suit, Far => head || !suit || !hands, "Hair" => head && hat?.Body.ContainsKey(part.Name.ToString()) != false, _ => head };
             var left = hat is not null && (kind == "Hair" || (kind == Far && suit && hands)) ? hat.Body.GetValueOrDefault(part.Name.ToString()) : null;
             (part.Mesh, part.Skin) = left is null ? (kind == "Undersuit" && !suit ? SeenOf(mesh, skin) : mesh, skin) : (left.Mesh, left.Skin);
         }

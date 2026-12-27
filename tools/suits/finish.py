@@ -2,7 +2,7 @@
 What is added to a suit's .glb when its parts are made, so that nothing has to be worked out while somebody plays:
 
 - `Whole`, `Whole1`, `Whole2`: all parts of a level as one form, for each form is drawn for itself. Near by, the parts that take a shape at bent joints stay for themselves and are not in it.
-- `Hair`, `Hair1`: the person's hair as it is under this suit's hat: what would be inside the crown is not there, and what is just under its edge lies flat.
+- `Hair`, `Hair1`: the person's hair as it is under this suit's hat: what would be inside the crown is not there, and what is just under its edge lies flat. Not there at all where the suit's measures say that nothing is left of it ("hair": 0): then cloth goes up under the shell all round.
 - `Far`: the person from afar less all that this suit covers. Coarse as a suit is from there, a bare hand or knee would be seen through it.
 
 make_suit.py calls it. Alone: python3 tools/suits/finish.py <suit.glb> <person.glb> <suit.json>, on a file that has not been finished.
@@ -169,7 +169,7 @@ def finish(suit_file, person_file, measures_file):
         joined(suit, level)
     if not told.get("sealed"):
         of, to = person.joints(), suit.joints()
-        for name in ("Hair", "Hair1"):
+        for name in ("Hair", "Hair1") if told.get("hair", LEFT) > 0 else ():
             suit.add(name, on_bones(hair(person.form(name), told["hat"], told.get("hair", LEFT)), of, to), person.likes(name))
         left = far(person.form("Far"), told["hat"], of)
         if told.get("mouthOver"):
