@@ -32,7 +32,7 @@ public enum FightEventKind
 /// <param name="Kind">What happened.</param>
 /// <param name="Ability">The ability it is about, or null for a fall. In a refusal it may be a number nobody knows.</param>
 /// <param name="At">Whom it was fired at, when something with harm went; else null.</param>
-/// <param name="HarmTenths">What the shot was worth, in tenths of a point, also when he had less left.</param>
+/// <param name="HarmTenths">What the shot was worth, in tenths of a point, also when he had less left. It is the server's and never goes to a player, who could reckon the throw of <see cref="FightChance"/> back from it: he is told what the suit has left, and which third the throw was in.</param>
 /// <param name="Until">When he takes aim: the turn in which the shot goes.</param>
 /// <param name="Why">Why a press did not go.</param>
 public readonly record struct FightEvent(
