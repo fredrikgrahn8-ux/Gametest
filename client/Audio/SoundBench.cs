@@ -154,8 +154,8 @@ public partial class SoundBench : Control
         valley = new CheckButton { Text = "in a valley", ButtonPressed = true };
         lines.AddChild(Row(alarm, valley, NewButton("The lock counts", () => countFrom = seconds)));
 
-        var all = NewSlider(SoundSettings.SilentDb, 6, 1, SoundSettings.AllDb);
-        var wind = NewSlider(SoundSettings.SilentDb, 6, 1, SoundSettings.WindDb);
+        var all = NewSlider(VolumeSlider.SilentDb, VolumeSlider.FullDb, 1, SoundSettings.AllDb);
+        var wind = NewSlider(VolumeSlider.SilentDb, VolumeSlider.FullDb, 1, SoundSettings.WindDb);
         all.ValueChanged += v => SoundSettings.Set(v, SoundSettings.WindDb);
         wind.ValueChanged += v => SoundSettings.Set(SoundSettings.AllDb, v);
         muted = new CheckButton { Text = "mute (M)", ButtonPressed = SoundSettings.Muted };

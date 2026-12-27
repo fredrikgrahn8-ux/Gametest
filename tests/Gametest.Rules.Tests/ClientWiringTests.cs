@@ -90,6 +90,19 @@ public partial class ClientWiringTests
         Assert.Contains("heardSounds.Take(heard, (long)Time.GetTicksMsec());", ClientProject.RepoFile("client", "Match.Heard.cs"), StringComparison.Ordinal);
     }
 
+    // The master's volume comes after its limiter: a slider that went to 6 dB took all of it over the ceiling, and was kept into the match.
+    [Fact]
+    public void NoVolumeGoesPastTheLimiter()
+    {
+        var settings = ClientProject.RepoFile("client", "Audio", "SoundSettings.cs");
+        var bench = ClientProject.RepoFile("client", "Audio", "SoundBench.cs");
+
+        Assert.Contains("AllDb = VolumeSlider.Kept(kept.GetValue(Section, \"all_db\", 0.0).AsDouble());", settings, StringComparison.Ordinal);
+        Assert.Contains("WindDb = VolumeSlider.Kept(kept.GetValue(Section, \"wind_db\", 0.0).AsDouble());", settings, StringComparison.Ordinal);
+        Assert.Contains("NewSlider(VolumeSlider.SilentDb, VolumeSlider.FullDb, 1, SoundSettings.AllDb)", bench, StringComparison.Ordinal);
+        Assert.Contains("NewSlider(VolumeSlider.SilentDb, VolumeSlider.FullDb, 1, SoundSettings.WindDb)", bench, StringComparison.Ordinal);
+    }
+
     // The frame of one who aims goes by the camera and the players as they stand when the picture is drawn: asked for before them it trails a picture behind.
     [Fact]
     public void TheAimsFrameFollowsWhenTheCameraAndThePlayersHaveTheirPlaces()

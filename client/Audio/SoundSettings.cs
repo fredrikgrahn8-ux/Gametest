@@ -1,3 +1,4 @@
+using Gametest.Rules.Sounds;
 using Godot;
 
 namespace Gametest.Client.Audio;
@@ -6,9 +7,6 @@ namespace Gametest.Client.Audio;
 /// sliders are kept from one start to the next. A mute is not: a game that starts silent looks broken.</summary>
 internal static class SoundSettings
 {
-    /// <summary>The quietest a slider goes, in dB; there it is silent.</summary>
-    public const double SilentDb = -40;
-
     /// <summary>A window that another program is before is heard half as loud, which is this to the ear.</summary>
     public const double UnfocusedDb = -10;
 
@@ -33,8 +31,8 @@ internal static class SoundSettings
             return;
         }
 
-        AllDb = Math.Clamp(kept.GetValue(Section, "all_db", 0.0).AsDouble(), SilentDb, 6);
-        WindDb = Math.Clamp(kept.GetValue(Section, "wind_db", 0.0).AsDouble(), SilentDb, 6);
+        AllDb = VolumeSlider.Kept(kept.GetValue(Section, "all_db", 0.0).AsDouble());
+        WindDb = VolumeSlider.Kept(kept.GetValue(Section, "wind_db", 0.0).AsDouble());
     }
 
     /// <summary>Sets the sliders.</summary>

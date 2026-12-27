@@ -138,14 +138,14 @@ public class SiloSoundsTests
             var told = Told with { Job = LockCounts with { TurnsIntoStep = 210, OthersOn = 0 }, JobAgeMs = ms, AlarmFrom = Roughly, SilentMs = ms is >= 1_000 and < 3_000 ? GameSays.SilentFromMs : 0 };
             var frame = ear.Hear(new SoundSeen { Seconds = ms / 1000.0, Work = SiloSounds.Of(told) });
             blows.AddRange(frame.Blows.Select(b => (ms / 1000.0, b)));
-            loops.AddRange(frame.Loops.Where(l => l.Key is "work" or "alarm").Select(l => (ms / 1000.0, l.Key)));
+            loops.AddRange(frame.Loops.Where(l => l.Key is "work-BreachTool" or "alarm").Select(l => (ms / 1000.0, l.Key)));
         }
 
         Assert.All(blows, b => Assert.Equal(Sound.LockTick, b.Blow.Sound));
         Assert.DoesNotContain(blows, b => b.At is >= 1 and < 3);
         Assert.True(blows.Count(b => b.At >= 3) > blows.Count(b => b.At < 1));
         Assert.DoesNotContain(loops, l => l.At is >= 1 and < 3);
-        Assert.Equal(["alarm", "work"], loops.Where(l => l.At == 3).Select(l => l.Key).Order());
+        Assert.Equal(["alarm", "work-BreachTool"], loops.Where(l => l.At == 3).Select(l => l.Key).Order());
     }
 
     [Fact]
