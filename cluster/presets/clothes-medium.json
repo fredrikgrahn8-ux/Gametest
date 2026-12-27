@@ -2,7 +2,7 @@
   "name": "clothes-medium",
   "seed": 1,
   "clothes": [ "medium", "heavy" ],
-  "clock": { "startAt": "17:10", "fixed": false, "waits": true },
+  "clock": { "startAt": "17:30", "fixed": false, "waits": true },
   "border": { "xCm": -150000, "west": 1, "east": 2 },
   "silo": true,
   "outpost": true,

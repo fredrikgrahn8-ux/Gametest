@@ -522,4 +522,13 @@ public class PresetTests
         Assert.All(given, p => Assert.Equal(2, p.Clothes.Count));
         Assert.Equal(["heavy", "light", "medium"], given.SelectMany(p => p.Clothes).Distinct().Order(StringComparer.Ordinal));
     }
+
+    [Fact]
+    public void WithTheHeavySuitTheSunSetsFiveMinutesAfterSomebodyHasLeftTown()
+    {
+        var clock = Load("clothes-medium").Clock;
+
+        Assert.True(clock.Waits);
+        Assert.Equal(5 * 60_000u, DayClock.SunsetMs - clock.StartAtMs);
+    }
 }
