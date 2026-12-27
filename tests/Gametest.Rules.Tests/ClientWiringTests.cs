@@ -143,6 +143,10 @@ public partial class ClientWiringTests
         // Before the return for the only window.
         Assert.Matches(@"_Notification\(int what\)\n    \{\n        if \(what == NotificationWMWindowFocusOut\)\n        \{[^}]*bagHand\.LetGo\(\);", match);
         Assert.Matches(@"if \(!bagOpen\)\n        \{[^}]*bagHand\.LetGo\(\);\n            screen\.Point\(null\);\n        \}", Body("private void LookAtScreen(ulong now)"));
+
+        // The bag closes when the line is lost: a click takes the mouse again, and would hold something in a bag that nobody sees.
+        var lost = match.IndexOf("        lostBecause = reason;\n", StringComparison.Ordinal);
+        Assert.InRange(match.IndexOf("        bagOpen = false;\n", lost, StringComparison.Ordinal), lost, match.IndexOf("\n    }\n", lost, StringComparison.Ordinal));
     }
 
     // The frame of one who aims goes by the camera and the players as they stand when the picture is drawn: asked for before them it trails a picture behind.

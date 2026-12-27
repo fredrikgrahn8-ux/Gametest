@@ -17,19 +17,54 @@ public class LeavingEveningTests
     private const int Events = 260;
     private const uint LongestAway = 400;
 
-    private static readonly State AtSilo = DistressWorld.AtSilo;
+    // Within reach of what is left in it, once it is open.
+    private static readonly State AtSilo = new(Silo.XCm - 250, Silo.ZCm, 9_000);
 
     // The third and the fourth lie on either side of the border between the cell servers, and the last is in town.
     private static readonly State[] Spots = [AtSilo, AtSilo with { ZCm = AtSilo.ZCm + 150 }, new(-150_150, 40_000, 0), new(-149_850, 40_000, 0), OutpostWorld.AtCounter];
 
+    // What the lift left is fetched in the first four; in the last two it does not come to that.
     [Theory]
-    [InlineData(1, 0)]
-    [InlineData(2, 0)]
-    [InlineData(3, 6)]
-    [InlineData(4, 15)]
-    [InlineData(5, 15)]
-    [InlineData(6, 30)]
-    public void AnEveningOfClosedWindowsMakesAndLosesNothing(int seed, int slowTurns) => new Evening(seed, slowTurns).Play();
+    [InlineData(1, 0, true)]
+    [InlineData(2, 0, true)]
+    [InlineData(3, 6, true)]
+    [InlineData(4, 15, true)]
+    [InlineData(5, 15, false)]
+    [InlineData(6, 30, false)]
+    public void AnEveningOfClosedWindowsMakesAndLosesNothing(int seed, int slowTurns, bool isFetched) => Assert.Equal(isFetched, new Evening(seed, slowTurns).Play());
+
+    // The lift leaves 25, and both log out where they stand. What was left lies there when they are gone, and in the next evening
+    // one of them takes it, but not before the ledger has said what each has: a press before that is told to wait.
+    [Fact]
+    public void WhatTheLiftLeftLiesThereWhenBothHaveGoneAndComeBack()
+    {
+        var world = new DistressWorld(logOut: true);
+        world.OpenSilo(450, 525);
+        world.Join(1, AtSilo);
+        world.Join(2, AtSilo with { ZCm = AtSilo.ZCm + 150 });
+        foreach (var player in new[] { 1, 2 })
+        {
+            world.Cell(player).AskLogOut(player, true);
+        }
+
+        world.Run((LogOut.Seconds * 1_000 / TurnClock.TurnMilliseconds) + 2);
+        Assert.False(world.Has(1) || world.Has(2));
+        world.Run(300);
+        Assert.Equal(25, world.Ore(LedgerAccount.Thing(Silo.ThingId)));
+
+        world.OpenWindow(1, world.Turn);
+        world.OpenWindow(2, world.Turn);
+        world.Run(1);
+        Assert.All(world.Opened, o => Assert.True(o.HadGone && Silo.InReach(o.At.XCm, o.At.ZCm)));
+        Assert.Equal(new((byte)EmptiedWhat.OneAtATime), world.Fetch(1));
+        world.Run((int)Cell.ThingsAskEveryTurns + 1);
+        Assert.Null(world.Fetch(1));
+        world.Run(60);
+
+        Assert.Equal((475, 525, 0), (world.Cell(1).OreOf(1), world.Cell(2).OreOf(2), world.Cell(1).SiloOre));
+        Assert.Equal((475L, 525L, 0L), (world.Ore(LedgerAccount.Player(1)), world.Ore(LedgerAccount.Player(2)), world.Ore(LedgerAccount.Thing(Silo.ThingId))));
+        world.Holds();
+    }
 
     private sealed class Evening
     {
@@ -49,11 +84,13 @@ public class LeavingEveningTests
             world.Way = slowTurns == 0 ? null : () => Next(slowTurns + 1);
         }
 
-        public void Play()
+        // Whether anybody fetched what the lift left.
+        public bool Play()
         {
             for (var i = 0; i < Events; i++)
             {
                 var player = 1 + Next(3);
+                FetchWhatIsLeft();
                 if (world.HasWindow(player) && world.Has(player))
                 {
                     Something(player);
@@ -72,6 +109,7 @@ public class LeavingEveningTests
             (world.Silent, world.Unanswered) = (false, false);
             Run((int)LongestAway);
             EndWithoutAWindow();
+            return world.Booked("fetch-").Any();
         }
 
         // Every window is closed. One who lies there without having called wakes in three minutes, and goes; and then all come back.
@@ -179,6 +217,15 @@ public class LeavingEveningTests
                 default:
                     WalkOrWait(player);
                     break;
+            }
+        }
+
+        // Whoever stands at the open silo asks for what the lift left there, after every event and by no chance. It says no to most.
+        private void FetchWhatIsLeft()
+        {
+            foreach (var player in Enumerable.Range(1, 3).Where(p => world.Has(p) && world.HasWindow(p) && Silo.InReach(world.Place(p).XCm, world.Place(p).ZCm)))
+            {
+                world.Press(player, (cell, by) => cell.TryFetchOre(player, by, world.Turn).Booking);
             }
         }
 

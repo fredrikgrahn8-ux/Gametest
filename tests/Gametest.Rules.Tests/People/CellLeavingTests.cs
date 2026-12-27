@@ -116,6 +116,7 @@ public class CellLeavingTests
     [InlineData("locker")]
     [InlineData("bank")]
     [InlineData("empty a backpack")]
+    [InlineData("fetch the ore")]
     [InlineData("call for help")]
     public void AShotAndWorkAndAPickUpMeanThatOneStays(string what)
     {
@@ -180,6 +181,9 @@ public class CellLeavingTests
                 break;
             case "empty a backpack":
                 cell.TryEmpty(1, Backpacks.IdOf(2, 1), LeavingScene.By, turn);
+                break;
+            case "fetch the ore":
+                cell.TryFetchOre(1, LeavingScene.By, turn);
                 break;
             default:
                 Assert.False(cell.CallForHelp(1));

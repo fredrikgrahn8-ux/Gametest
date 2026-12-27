@@ -1798,6 +1798,7 @@ public partial class Match : Node3D
         }
 
         lostBecause = reason;
+        bagOpen = false;
         start?.GiveUp();
         mouseIsToComeBack = false;
         status.Text = $"Connection lost: {reason}";
