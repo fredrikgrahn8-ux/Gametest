@@ -11,6 +11,8 @@ namespace Gametest.Rules;
 // The clock is one turn, LeavesAt, the same for a chosen logout and a lost window. A chosen one ends when its player does
 // anything but look, turn the head and mark; a lost one ends only when a window is there again. Both turns and whether the window
 // is gone go with the player to another cell server and into its save, so that the clock goes on whoever has the body.
+//
+// In such a world a town mends whoever stands in it (MendInTown), and out of town a wound follows its player.
 public sealed partial class Cell
 {
     private const uint BackTurns = Gametest.Logic.Outposts.LogOut.BackSeconds * ServerTurnsPerSecond;
@@ -30,7 +32,8 @@ public sealed partial class Cell
 
     /// <summary>
     /// Whether a body stands on after its player has left; the cell server sets it from the preset's <c>"logOut"</c>. False by
-    /// default: then a body goes in the turn its window does, nobody can ask to log out, and one who comes back waits for nothing.
+    /// default: then a body goes in the turn its window does, nobody can ask to log out, one who comes back waits for nothing, and
+    /// no town mends a suit or a body.
     /// </summary>
     public bool LogOut { get; init; }
 
@@ -216,6 +219,18 @@ public sealed partial class Cell
         foreach (var (playerId, member) in members)
         {
             KeepLeaving(playerId, member);
+            MendInTown(member);
+        }
+    }
+
+    // A town mends: suit and body are whole for whoever stands on their feet there, walked in, begun there or come back, before
+    // anybody is shown them in this turn. One who lies there waits for the distress signal. Only where a body outlives its window:
+    // there a wound follows over a logout and over the night, and would else never heal.
+    private void MendInTown(Member member)
+    {
+        if (member.Condition.Body != BodyState.Downed && InTown(member.State))
+        {
+            member.Condition = Condition.Fresh;
         }
     }
 
