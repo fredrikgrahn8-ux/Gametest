@@ -333,6 +333,8 @@ public partial class Match
         }
         else if (bagHand.Up(SlotPointedAt) is { } move && bagSlots.Move(move.From, move.To))
         {
+            // Still the chosen one, also when the pointer has gone on before the next frame.
+            chosenSlot = move.To;
             GD.Print($"match: moved in the bag from slot {move.From} to {move.To}");
         }
     }

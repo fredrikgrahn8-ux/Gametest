@@ -104,6 +104,9 @@ public partial class ClientWiringTests
         Assert.Contains("bagHand.Down(SlotPointedAt);", hand, StringComparison.Ordinal);
         Assert.Contains("bagHand.Up(SlotPointedAt) is { } move && bagSlots.Move(move.From, move.To)", hand, StringComparison.Ordinal);
         Assert.DoesNotContain("connection", hand, StringComparison.Ordinal);
+
+        // What was moved is still the chosen one, wherever the pointer has gone before the next frame.
+        Assert.Matches(@"bagSlots\.Move\(move\.From, move\.To\)\)\s+\{[^}]*chosenSlot = move\.To;", hand);
         Assert.Contains("screen.SlotAt(at)", OnScreen, StringComparison.Ordinal);
 
         // What is held stays the chosen one, whatever the pointer goes over.
