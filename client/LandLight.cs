@@ -214,7 +214,7 @@ internal sealed class LandLight : IDisposable
         var share = SunShare.At(energy, HighlandWeather.Left(maps.Field, looksAt.X, looksAt.Z, gone, take), hills);
         sun.LightEnergy = share.Energy;
         maps.Cloud(new Vector2((float)gone.X, (float)gone.Z), take, share);
-        maps.TellAll("gusts_gone", gusts);
+        maps.TellAll(Names.GustsGone, gusts);
         var part = Math.Clamp(camera.GlobalPosition.DistanceTo(looksAt) + BehindMetres, 2, NextPartMetres - 1) / sun.DirectionalShadowMaxDistance;
         if (!Mathf.IsEqualApprox(part, sun.DirectionalShadowSplit1))
         {
@@ -290,26 +290,44 @@ internal sealed class LandLight : IDisposable
         // In thick fog the sky itself is gone, and what is over the haze is the overcast's own doing; until that is there the fog hides the sky.
         air.FogSkyAffect = now.FogDensity > 0.01f ? 1 - now.Overcast : 0;
         air.FogAerialPerspective = 0.7f * (1 - now.Overcast);
-        sky.Tell("overcast", now.Overcast);
+        sky.Tell(Names.Overcast, now.Overcast);
         // Rain's cloud is so thick that less light comes down through it.
         air.FogLightEnergy *= 1 - (0.42f * now.Rain * (1 - sky.Night));
         air.AmbientLightEnergy *= 1 + (((0.5f * sky.Night) - 0.12f) * now.Rain);
         var haze = air.FogLightColor.SrgbToLinear() * air.FogLightEnergy;
-        sky.Tell("overcast_colour", new Vector3(haze.R, haze.G, haze.B));
-        maps.TellAll("wet", now.Wet);
-        maps.TellAll("raining", now.Rain);
+        sky.Tell(Names.OvercastColour, new Vector3(haze.R, haze.G, haze.B));
+        maps.TellAll(Names.Wet, now.Wet);
+        maps.TellAll(Names.Raining, now.Rain);
         // In the evening some of it comes up out of the valley by itself, and stays for the night.
         Misty = Math.Max(now.Mist, 0.34f * Math.Clamp((2 * sky.Low) - 1, 0, 1));
         Haze = new Vector3(haze.R, haze.G, haze.B);
-        maps.TellAll("haze", new Vector4(haze.R, haze.G, haze.B, now.FogDensity));
-        maps.TellAll("haze_glows", (hour.SunEnergy * air.FogSunScatter * new Vector3(hour.Sun.Red, hour.Sun.Green * HighlandSky.Star.G, hour.Sun.Blue * HighlandSky.Star.B)));
-        maps.TellAll("to_sun", toSun);
-        maps.TellAll("closed_sky", now.Overcast);
-        maps.TellAll("misty", Misty);
+        maps.TellAll(Names.Haze, new Vector4(haze.R, haze.G, haze.B, now.FogDensity));
+        maps.TellAll(Names.HazeGlows, (hour.SunEnergy * air.FogSunScatter * new Vector3(hour.Sun.Red, hour.Sun.Green * HighlandSky.Star.G, hour.Sun.Blue * HighlandSky.Star.B)));
+        maps.TellAll(Names.ToSun, toSun);
+        maps.TellAll(Names.ClosedSky, now.Overcast);
+        maps.TellAll(Names.Misty, Misty);
         // What the evening brings lies in the sheet alone: spread over the far ground it would shine there like water.
-        maps.TellAll("misty_afar", now.Mist);
+        maps.TellAll(Names.MistyAfar, now.Mist);
         // Low down the light is less than up in the air that one looks through.
-        maps.TellAll("mist_colour", Haze * (1 - (0.4f * sky.Low * (1 - now.Overcast))));
-        maps.TellAll("windy", now.Wind);
+        maps.TellAll(Names.MistColour, Haze * (1 - (0.4f * sky.Low * (1 - now.Overcast))));
+        maps.TellAll(Names.Windy, now.Wind);
+    }
+
+    // The shaders' names, kept: a text given instead would make a name each time.
+    private static class Names
+    {
+        public static readonly StringName Overcast = "overcast";
+        public static readonly StringName OvercastColour = "overcast_colour";
+        public static readonly StringName Wet = "wet";
+        public static readonly StringName Raining = "raining";
+        public static readonly StringName Haze = "haze";
+        public static readonly StringName HazeGlows = "haze_glows";
+        public static readonly StringName ToSun = "to_sun";
+        public static readonly StringName ClosedSky = "closed_sky";
+        public static readonly StringName Misty = "misty";
+        public static readonly StringName MistyAfar = "misty_afar";
+        public static readonly StringName MistColour = "mist_colour";
+        public static readonly StringName Windy = "windy";
+        public static readonly StringName GustsGone = "gusts_gone";
     }
 }

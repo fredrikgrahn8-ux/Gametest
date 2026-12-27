@@ -30,6 +30,7 @@ internal sealed class PersonTools : IDisposable
     private const float TubeMetres = 0.0085f;
     private const float BurntMetres = 0.07f;
     private static readonly StringName Tube = "Tube";
+    private static readonly NodePath TubeAt = "Tube";
 
     // Where each hand is, which way its fingers go and which way its palm faces. The torch is carried by its grip and borne up under the bottle; the breaching tool by its handle, and under its fore end.
     private static readonly Dictionary<InHand, (Num.Vector3 At, Num.Vector3 Fingers, Num.Vector3 Palm)[]> Holds = new()
@@ -84,7 +85,7 @@ internal sealed class PersonTools : IDisposable
     /// <param name="metres">How long.</param>
     public void ShowTube(Node3D torch, float metres)
     {
-        var tube = torch.GetNodeOrNull<Node3D>(new NodePath(Tube));
+        var tube = torch.GetNodeOrNull<Node3D>(TubeAt);
         if (metres < 0.01f)
         {
             tube?.Visible = false;

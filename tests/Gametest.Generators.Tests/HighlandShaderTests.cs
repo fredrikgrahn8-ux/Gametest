@@ -185,7 +185,9 @@ public partial class HighlandShaderTests
         Assert.Contains("take, share);", follows, StringComparison.Ordinal);
         var maps = Client("PlaceMaps.cs");
         Assert.Contains("clouds = (gone, take, sun.Told);", maps, StringComparison.Ordinal);
-        Assert.Matches(@"foreach \(var \(name, value\) in clouds\.Sun\)\s*\{\s*reader\(name, value\);\s*\}", maps);
+        // By the names that SunShare has for them, each of them made once.
+        Assert.Contains("SunNames = SunShare.At(1, 1, 1).Told.ToDictionary(t => t.Name, t => new StringName(t.Name));", maps, StringComparison.Ordinal);
+        Assert.Matches(@"foreach \(var \(name, value\) in clouds\.Sun\)\s*\{\s*reader\(SunNames\[name\], value\);\s*\}", maps);
     }
 
     /// <summary>A pale cap of a pixel or two, shining, was a white point far brighter than anything else by day. At fourteen metres it has no gloss left and no lighter tone than dry ground.</summary>

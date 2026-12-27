@@ -12,7 +12,10 @@ internal sealed class OutpostLights : IDisposable
     /// <summary>What draws the lamps' shine.</summary>
     internal const string GlowShader = "res://materials/outpost_glow.gdshader";
 
-    private const string Lit = "lit";
+    // Kept, for they are told in every picture: a text given instead would make a name each time.
+    private static readonly StringName Lit = "lit";
+    private static readonly StringName Misty = "misty";
+    private static readonly StringName Wanted = "wanted";
 
     // From so far off a lamp's light on the ground is no longer worked out: only its shine is left.
     private const float FadesFrom = 95;
@@ -73,7 +76,7 @@ internal sealed class OutpostLights : IDisposable
         RenderingServer.PositionalSoftShadowFilterSetQuality((RenderingServer.ShadowQuality)Math.Min((int)air.Shadows, (int)RenderingServer.ShadowQuality.SoftLow));
         foreach (var (light, lamp) in lights)
         {
-            light.SetMeta("wanted", lamp.Sort == OutpostLampSort.Flood ? air.Contacts : lamp.IsFirst || !isLittle);
+            light.SetMeta(Wanted, lamp.Sort == OutpostLampSort.Flood ? air.Contacts : lamp.IsFirst || !isLittle);
             // Where little is drawn their light ends sooner: from the gate one sees the lamps in the yard, and not what each of them lights.
             var share = (air.Contacts ? 1 : Little) * (lamp.IsFirst ? 1 : Lesser);
             (light.DistanceFadeBegin, light.DistanceFadeLength) = (share * FadesFrom, Math.Max(share, Little) * FadesOver);
@@ -98,11 +101,11 @@ internal sealed class OutpostLights : IDisposable
     public void Show(float share, float misty)
     {
         shine.SetShaderParameter(Lit, share);
-        shine.SetShaderParameter("misty", misty);
+        shine.SetShaderParameter(Misty, misty);
         glow.Visible = share > 0;
         foreach (var (light, lamp) in lights)
         {
-            light.Visible = share > 0 && light.GetMeta("wanted", true).AsBool();
+            light.Visible = share > 0 && light.GetMeta(Wanted, true).AsBool();
             light.LightEnergy = share * lamp.Power * (lamp.Sort switch { OutpostLampSort.Flood => 30f, OutpostLampSort.Room => 1.9f, _ => 5.2f });
         }
     }

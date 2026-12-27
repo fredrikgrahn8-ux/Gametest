@@ -149,8 +149,8 @@ public partial class ClientWiringTests
     public void WhatIsHeldInTheBagIsLetGoWhenTheMouseOrTheBagIsGone()
     {
         var match = Match.ReplaceLineEndings("\n");
-        Assert.Contains("@event.IsActionPressed(\"hand_over\"):\n                bagHand.LetGo();\n", match, StringComparison.Ordinal);
-        Assert.Contains("@event.IsActionPressed(\"release_mouse\"):\n                bagHand.LetGo();\n", match, StringComparison.Ordinal);
+        Assert.Contains("@event.IsActionPressed(actionNames[\"hand_over\"]):\n                bagHand.LetGo();\n", match, StringComparison.Ordinal);
+        Assert.Contains("@event.IsActionPressed(actionNames[\"release_mouse\"]):\n                bagHand.LetGo();\n", match, StringComparison.Ordinal);
         Assert.Contains("        hasControls = value;\n        bagHand.LetGo();\n", match, StringComparison.Ordinal);
 
         // Before the return for the only window.

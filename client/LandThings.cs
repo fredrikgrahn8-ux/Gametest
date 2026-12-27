@@ -27,6 +27,10 @@ internal sealed class LandThings : IDisposable
     private const float TurnsMost = 0.35f;
     private const float SunkMetres = 0.012f;
 
+    // Kept, for they are asked for while one plays: the label in every picture that a thing is waited for.
+    private static readonly NodePath LabelAt = "Label";
+    private static readonly NodePath TopAt = "Top";
+
     private readonly Node3D node = new() { Name = "Things" };
     private readonly SiloView silo;
     private readonly CrateView crates;
@@ -181,7 +185,7 @@ internal sealed class LandThings : IDisposable
         foreach (var (root, post, _) in buoys.Posts)
         {
             post.Layers = Seen;
-            root.GetNode<MeshInstance3D>("Top").Layers = Seen;
+            root.GetNode<MeshInstance3D>(TopAt).Layers = Seen;
             post.GetNodeOrNull("Form")?.Free();
         }
 
@@ -267,7 +271,7 @@ internal sealed class LandThings : IDisposable
     }
 
     // The box and its name.
-    private static void Show(MeshInstance3D box, bool isSeen) => box.Layers = box.GetNode<Label3D>("Label").Layers = isSeen ? Seen : Hidden;
+    private static void Show(MeshInstance3D box, bool isSeen) => box.Layers = box.GetNode<Label3D>(LabelAt).Layers = isSeen ? Seen : Hidden;
 
     private static ShaderMaterial NewGlass(bool isLit)
     {
@@ -292,7 +296,7 @@ internal sealed class LandThings : IDisposable
             buoy.AddTo(form, new Wear(Condition, 5), surface.Gathered);
             post.AddChild(form);
             // The match's ball of colour is a lamp here: glass under a hood, whose light falls round the foot of the mast and nowhere else.
-            root.GetNode<MeshInstance3D>("Top").Layers = Hidden;
+            root.GetNode<MeshInstance3D>(TopAt).Layers = Hidden;
             var glass = new MeshInstance3D { Name = "Glass", Mesh = glassForm, MaterialOverride = darkGlass, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             root.AddChild(glass);
             var light = new SpotLight3D
