@@ -39,6 +39,13 @@ public class LogOutTests
     public void FarOppositeCoordinatesAreNotStill() =>
         Assert.False(LogOut.StandsStill(int.MaxValue, int.MaxValue, int.MinValue, int.MinValue));
 
+    // As far as numbers go along one axis alone: the square of it overflows, so each axis needs its own guard.
+    [Theory]
+    [InlineData(int.MinValue, 0)]
+    [InlineData(0, int.MinValue)]
+    public void FarAlongOneAxisAloneIsNotStill(int xCm, int zCm) =>
+        Assert.False(LogOut.StandsStill(xCm == 0 ? 0 : int.MaxValue, zCm == 0 ? 0 : int.MaxValue, xCm, zCm));
+
     [Theory]
     [InlineData(0, 0, true)]
     [InlineData(50, 0, true)]
