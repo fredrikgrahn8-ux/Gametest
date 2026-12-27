@@ -100,7 +100,8 @@ public sealed partial class Cell
     // last shot, 0 for none, which a lock on it counts as running for a while.
     // Credit is the client turns its steps may still be credited with (see ClockSlackClientTurns). Hands is what it had in
     // them; what it worked at ends with the cell that counted it. Strolls is whether it said that it strolls, Leaves whether it is leaving.
-    private readonly SortedDictionary<int, (State State, uint Turn, uint? LastTurn, State HandedOver, byte Place, Movement Movement, HelmetKind Helmet, Condition Condition, uint ShotTurn, TurnCredit Credit, byte Hands, bool Strolls, bool Leaves)> bridges = [];
+    // Wait is the wait for one who has stood up in a trial (Cell.Trial.cs).
+    private readonly SortedDictionary<int, (State State, uint Turn, uint? LastTurn, State HandedOver, byte Place, Movement Movement, HelmetKind Helmet, Condition Condition, uint ShotTurn, TurnCredit Credit, byte Hands, bool Strolls, bool Leaves, Wait? Wait)> bridges = [];
 
     /// <summary>
     /// Makes a cell. With a <paramref name="ground"/> every member's state is checked as a step from its last good
@@ -2264,7 +2265,8 @@ public sealed partial class Cell
     /// first state is a step from the place it joined at, or the state it was handed over with, over as many client
     /// turns as a step may take, so it is never refused for lack of an earlier state. A state again at the last turn,
     /// at the last place, is a duplicate and is ignored; at another place it is stale and refused. Of one who has stood up
-    /// at its start in a trial (<see cref="Trial"/>) every state is refused until one is at the start, or a step from it.
+    /// at its start in a trial (<see cref="Trial"/>) every state is refused until one is at the start, or a step from it; on a server
+    /// that took it over meanwhile the first a step from it is ignored, for it may be where the player lay.
     /// </summary>
     /// <param name="playerId">The player.</param>
     /// <param name="message">The state it sent.</param>
@@ -2286,15 +2288,21 @@ public sealed partial class Cell
         }
 
         // One who has just stood up at its start is there from its first state near it: a first step from a place, as after a join.
-        var isAwaited = member.IsAwaited && ground is not null;
-        if ((isAwaited && !IsAtItsStart(member, message) ? StepVerdict.TooFast
-            : Judge(member.State, isAwaited ? null : member.LastTurn, message, member.Credit, CarriedG(playerId))) is { } refusedStep)
+        var wait = ground is null ? null : member.Wait;
+        var heard = wait is null ? UpdateResult.Updated : Heard(member.State, wait, message.State);
+        if (heard == UpdateResult.Ignored)
+        {
+            return heard;
+        }
+
+        if ((heard == UpdateResult.Refused ? StepVerdict.TooFast
+            : Judge(member.State, wait is null ? member.LastTurn : null, message, member.Credit, CarriedG(playerId))) is { } refusedStep)
         {
             refusal = member.Refusals.Refuse(refusedStep, Turn, playerId, new PutBack(member.LastTurn ?? 0, member.State));
             return UpdateResult.Refused;
         }
 
-        member.IsAwaited = false;
+        member.Wait = null;
         member.Take(message.State, message.Turn);
         member.Hear(message.Lamp, message.Working, message.Way, message.Strolls, Turn);
         member.HearPress(message.Press);
@@ -2327,7 +2335,14 @@ public sealed partial class Cell
             return UpdateResult.Ignored;
         }
 
-        var verdict = hasBridge ? Judge(bridge.State, bridge.LastTurn, message, bridge.Credit, 0, wentRound: true) : Stands(message.State);
+        // One who has stood up, and whose client may not know it yet, is taken up where it stands, and waited for there.
+        var wait = hasBridge
+            ? WaitFor(bridge.State, bridge.Place, bridge.Condition.Body, FallOf(playerId, save?.Player.DownedAt ?? 0), bridge.LastTurn ?? save?.Player.LastTurn, message.Turn)
+            : null;
+        var waits = wait is not null && Heard(bridge.State, wait, message.State) != UpdateResult.Updated;
+        var verdict = waits ? null
+            : hasBridge ? Judge(bridge.State, bridge.LastTurn, message, bridge.Credit, 0, wentRound: true)
+            : Stands(message.State);
         if (verdict is { } refused)
         {
             refusal = hasBridge
@@ -2337,7 +2352,7 @@ public sealed partial class Cell
         }
 
         var takenUp = hasBridge
-            ? new Member(message.State, message.Turn, bridge.Place, bridge.Helmet, bridge.Condition, bridge.ShotTurn, bridge.Credit)
+            ? new Member(waits ? bridge.State : message.State, message.Turn, bridge.Place, bridge.Helmet, bridge.Condition, bridge.ShotTurn, bridge.Credit) { Wait = waits ? wait : null }
             : new Member(message.State, message.Turn, 0, HelmetKind.Simple, Condition.Fresh, 0, new TurnCredit(Turn));
         takenUp.Hear(message.Lamp, message.Working, message.Way, message.Strolls, Turn);
         takenUp.SetPress(message.Press, spent: true);
@@ -2346,10 +2361,11 @@ public sealed partial class Cell
     }
 
     // The take-up from a save. A state no newer than the saved last turn is ignored. A downed player is taken up where
-    // it fell, at the saved state and last turn. Else the state is a step from the saved state, with the load of the
-    // saved carried things, credited with the client turns since the saved last turn, no more than the server's clock
-    // gave since the save (with the slack of ClockSlackClientTurns), and at most StepCheck.LongestTakeUpClientTurns
-    // (Ruling 8). A refused one puts the player back to the saved state.
+    // it fell, at the saved state and last turn; one who has stood up in a trial and is waited for there (Heard), at the saved
+    // state. Else the state is a step from the saved state, with the load of the saved carried things, credited with the client
+    // turns since the saved last turn, no more than the server's clock gave since the save (with the slack of
+    // ClockSlackClientTurns), and at most StepCheck.LongestTakeUpClientTurns (Ruling 8). A refused one puts the player back to
+    // the saved state.
     private UpdateResult TakeUpFromSave(int playerId, PlayerState message, SavedPlayer save, out StepRefusal? refusal)
     {
         refusal = null;
@@ -2360,8 +2376,10 @@ public sealed partial class Cell
         }
 
         var downed = (BodyState)saved.Body == BodyState.Downed;
+        var wait = WaitFor(saved.State, saved.Place, (BodyState)saved.Body, FallOf(playerId, saved.DownedAt), saved.LastTurn, message.Turn);
+        var waits = wait is not null && Heard(saved.State, wait, message.State) != UpdateResult.Updated;
         var carried = Known(saved.Carried);
-        if (!downed && ground is not null)
+        if (!downed && !waits && ground is not null)
         {
             var elapsed = saved.LastTurn is { } t ? message.Turn - t : StepCheck.MaxStepClientTurns;
             var sinceSave = Turn > save.Turn ? (ulong)(Turn - save.Turn) : 0;
@@ -2388,13 +2406,17 @@ public sealed partial class Cell
         }
 
         var takenUp = new Member(
-            downed ? saved.State : message.State,
+            downed || waits ? saved.State : message.State,
             downed ? saved.LastTurn : message.Turn,
             saved.Place,
             (HelmetKind)saved.Helmet,
-            new Condition(saved.Suit, (BodyState)saved.Body),
+            ConditionOf(save),
             saved.ShotTurn,
-            new TurnCredit(Turn));
+            new TurnCredit(Turn))
+        {
+            Wait = waits ? wait : null,
+            SaysItLiesAt = downed ? message.State : null,
+        };
         takenUp.Hear(!downed && message.Lamp, !downed && message.Working, message.Way, message.Strolls, Turn);
         takenUp.SetPress(message.Press, spent: true);
         var age = Turn > save.Turn ? Turn - save.Turn : 0;
@@ -2420,6 +2442,7 @@ public sealed partial class Cell
             member.SetFall(saved);
         }
 
+        member.DownedAt = FallOf(playerId, member.DownedAt ?? 0) is > 0 and var fell ? fell : null;
         TakeUpLeaving(playerId, member, saved);
         TakeUpLiftedOre(playerId, member);
         Add(playerId, member);
@@ -2578,7 +2601,7 @@ public sealed partial class Cell
         bridgeRefusals[playerId] = member.Refusals;
 
         var hands = Copy(playerId, member).Hands;
-        bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place, HowMoves(member), member.Helmet, member.Condition, member.ShotTurn, member.Credit, hands, member.Strolls, member.LeavesAt != 0);
+        bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place, HowMoves(member), member.Helmet, member.Condition, member.ShotTurn, member.Credit, hands, member.Strolls, member.LeavesAt != 0, member.Wait);
 
         // Each carried cell's charge and its unsent draw go with it; its lumps already sent stay here until answered.
         var released = member.Carried.Select(id => CellThings.IsCell(KindOf(id)) ? cellCharges.Release(id) : (ChargeWh: 0, DrawnWh: 0)).ToList();
@@ -2693,13 +2716,20 @@ public sealed partial class Cell
             return UpdateResult.Ignored;
         }
 
-        if (Judge(bridge.State, bridge.LastTurn, message, bridge.Credit, 0) is { } verdict)
+        var wait = ground is null ? null : bridge.Wait;
+        var heard = wait is null ? UpdateResult.Updated : Heard(bridge.State, wait, message.State);
+        if (heard == UpdateResult.Ignored)
+        {
+            return heard;
+        }
+
+        if ((heard == UpdateResult.Refused ? StepVerdict.TooFast : Judge(bridge.State, wait is null ? bridge.LastTurn : null, message, bridge.Credit, 0)) is { } verdict)
         {
             refusal = Refusals(playerId).Refuse(verdict, Turn, playerId, new PutBack(bridge.LastTurn ?? 0, bridge.State));
             return UpdateResult.Refused;
         }
 
-        bridges[playerId] = bridge with { State = message.State, LastTurn = message.Turn };
+        bridges[playerId] = bridge with { State = message.State, LastTurn = message.Turn, Wait = null };
         return UpdateResult.Updated;
     }
 
@@ -2752,6 +2782,7 @@ public sealed partial class Cell
             HoldingsAt = Turn,
             Strolls = handOver.Strolls,
             Lamp = handOver.Lamp,
+            Wait = WaitFor(handOver.State, handOver.Place, (BodyState)handOver.Body, handOver.DownedAt, null, 0),
         };
         member.SetPress(handOver.Press, handOver.PressSpent);
         member.SetFall(handOver);
@@ -2871,7 +2902,8 @@ public sealed partial class Cell
                 new TurnCredit(Turn),
                 player.Hands,
                 player.Strolls,
-                player.Leaves);
+                player.Leaves,
+                null);
         }
     }
 

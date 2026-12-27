@@ -32,6 +32,9 @@ public sealed partial class Cell
     // The turn from which all are whole again, by the latest of those falls; null when that is over or nobody fell.
     private uint? wholeAt;
 
+    // The last such turn that all here were made whole for; null before the first.
+    private uint? lastWholeAt;
+
     /// <summary>
     /// The trial, when the world is one: whoever falls stands up at its own start and then all are whole. The cell server sets it
     /// from the preset's <c>"trial"</c>; null by default, and then the downed stay down or wait for the distress signal.
@@ -77,6 +80,15 @@ public sealed partial class Cell
         {
             AllAreWhole();
         }
+
+        // With nothing left to wait for nobody has a fall to bring to another server, and nobody lies here any more.
+        if (wholeAt is null)
+        {
+            foreach (var member in members.Values)
+            {
+                member.DownedAt = null;
+            }
+        }
     }
 
     // Who lies there as seen from here, a member or not. One who was up when last looked for, or not to be seen, has fallen now.
@@ -94,10 +106,11 @@ public sealed partial class Cell
         }
     }
 
-    // A fall in a turn. The same again changes nothing, for a member brings its own along in every turn.
+    // A fall in a turn. The same again changes nothing, for a member brings its own along in every turn; nor does one that all have
+    // been made whole after, which somebody brings along who comes here only then.
     private void TakeFall(int playerId, uint at)
     {
-        if (Trial is null || (trialFalls.TryGetValue(playerId, out var known) && known.At == at))
+        if (Trial is null || IsOver(at) || (trialFalls.TryGetValue(playerId, out var known) && known.At == at))
         {
             return;
         }
@@ -110,7 +123,7 @@ public sealed partial class Cell
     // lay there. The turn it fell in stays, until all are whole.
     private void StandUp(int playerId, Member member, TrialWorld trial)
     {
-        member.StandUp(trial.Start(Math.Max(0, member.Place - 1)));
+        member.StandUp(StartOf(trial, member.Place));
         foreach (var marker in locks.Where(l => l.Value.Target == playerId).Select(l => l.Key).ToList())
         {
             locks.Remove(marker);
@@ -120,25 +133,66 @@ public sealed partial class Cell
         Decide(playerId, member);
     }
 
-    // Whether a state is of a client that knows where its body stands since it stood up. Until it is told it goes on sending where it
-    // lay. No credit of turns tells that from a walk, for where it lay may be a few steps from its start: the credit grows again
-    // faster than the word comes there. And where it lay within a first step from the start, that place itself is not taken for one:
-    // it would be there and told to be at the start, and the two would change places without end.
-    private static bool IsAtItsStart(Member member, PlayerState message)
-    {
-        return IsWithin(member.State, FirstStepCm)
-            && (IsWithin(member.State, SamePlaceCm) || !IsWithin(member.LayAt, SamePlaceCm) || DistanceCm(member.State, member.LayAt) <= SamePlaceCm);
+    private bool IsOver(uint fall) => Trial is not null && Trial.Rules.WholeAt(fall) <= lastWholeAt;
 
-        bool IsWithin(State place, int cm) => DistanceCm(place, message.State) <= cm;
+    // The turn that one who is taken up fell in, 0 for none: as its save has it, unless it was seen from here to fall anew since.
+    private uint FallOf(int playerId, uint saved) =>
+        Trial is not null && trialFalls.TryGetValue(playerId, out var seen) && !IsOver(seen.At) && (saved == 0 || Trial.Rules.IsUp(saved, seen.At))
+            ? seen.At
+            : saved;
+
+    // How one is that is taken up from its save: as it was saved, but whole when all were made whole since.
+    private Condition ConditionOf(SavedPlayer save)
+    {
+        var saved = new Condition(save.Player.Suit, (BodyState)save.Player.Body);
+        return save.Turn < lastWholeAt && saved.Body != BodyState.Downed ? Condition.Fresh : saved;
+    }
+
+    // The wait for one that comes here from another server, or is taken up, and stands exactly where it stood up: its window may not
+    // have been heard from there. Neither a hand-over nor a save says so. But a window counts its turns on while it lies there, so one
+    // that was last heard before its fall is that many turns behind now. The limit is half way through the time it lies there.
+    private Wait? WaitFor(State at, byte place, BodyState body, uint downedAt, uint? lastTurn, uint turnNow)
+    {
+        if (Trial is null || ground is null || body == BodyState.Downed || downedAt == 0 || at != StartOf(Trial, place))
+        {
+            return null;
+        }
+
+        var sinceHalfway = ((long)Turn - downedAt - (Trial.Rules.UpAfterTurns / 2)) * Protocol.Protocol.ClientTurnsPerSecond / ServerTurnsPerSecond;
+        return lastTurn is { } last && (long)turnNow - last < sinceHalfway ? null : new Wait();
+    }
+
+    private static State StartOf(TrialWorld trial, byte place) => trial.Start(Math.Max(0, place - 1));
+
+    // What is made of a state while one who has stood up is waited for: Updated when its client knows where its body stands. Until it
+    // is told it goes on sending where it lay. No credit of turns tells that from a walk, for where it lay may be a few steps from its
+    // start: the credit grows again faster than the word comes there. And where it lay within a first step from the start, that place
+    // itself is not taken for one: it would be there and told to be at the start, and the two would change places without end.
+    // A server that took it over meanwhile does not know where it lay. The first state it hears tells it, if it was not yet told where it
+    // stands; near the start that may be a step as well, so it waits for the next (Ignored), which is from the same place or not.
+    private static UpdateResult Heard(State start, Wait wait, State said)
+    {
+        var isNear = DistanceCm(start, said) <= FirstStepCm;
+        if (DistanceCm(start, said) <= SamePlaceCm)
+        {
+            return UpdateResult.Updated;
+        }
+
+        if (wait.LayAt is not { } layAt)
+        {
+            wait.LayAt = said;
+            return isNear ? UpdateResult.Ignored : UpdateResult.Refused;
+        }
+
+        return isNear && (DistanceCm(layAt, said) > SamePlaceCm || DistanceCm(start, layAt) <= SamePlaceCm) ? UpdateResult.Updated : UpdateResult.Refused;
     }
 
     private void AllAreWhole()
     {
-        wholeAt = null;
+        (lastWholeAt, wholeAt) = (wholeAt, null);
         foreach (var member in members.Values)
         {
             member.MakeWhole();
-            member.DownedAt = null;
         }
 
         foreach (var over in trialFalls.Where(f => !f.Value.Lies || members.ContainsKey(f.Key)).Select(f => f.Key).ToList())
@@ -147,10 +201,17 @@ public sealed partial class Cell
         }
     }
 
+    /// <summary>One has stood up at its start, and its client has not yet sent a state from there.</summary>
+    private sealed class Wait
+    {
+        /// <summary>Where it lay before, as its client had it; null while that is not known.</summary>
+        public State? LayAt { get; set; }
+    }
+
     private sealed partial class Member
     {
-        /// <summary>Whether it has stood up at its start, and its client has not yet sent a state from there.</summary>
-        public bool IsAwaited { get; set; }
+        /// <summary>The wait for its client to be at its start, since it stood up there; null when there is none.</summary>
+        public Wait? Wait { get; set; }
 
         /// <summary>
         /// Where its client last said that it is while it lay there, which moves nothing; null before it said so. One who ran as it
@@ -158,18 +219,14 @@ public sealed partial class Cell
         /// </summary>
         public State? SaysItLiesAt { get; set; }
 
-        /// <summary>Where it lay before it stood up, as its client had it; where the server had it, when nothing was heard meanwhile.</summary>
-        public State LayAt { get; private set; } = state;
-
         /// <summary>It stands whole in another place, with all it has, having gone nowhere: the client's turns go on.</summary>
         /// <param name="at">The place, and which way it looks.</param>
         public void StandUp(State at)
         {
-            LayAt = SaysItLiesAt ?? State;
+            Wait = new Wait { LayAt = SaysItLiesAt ?? State };
             SaysItLiesAt = null;
             State = at;
             Previous = null;
-            IsAwaited = true;
             MakeWhole();
             ForgetAll();
         }

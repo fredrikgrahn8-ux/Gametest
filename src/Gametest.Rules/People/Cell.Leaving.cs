@@ -326,7 +326,7 @@ public sealed partial class Cell
             var saved = save?.Player;
             var member = isShown
                 ? new Member(bridge.State, null, bridge.Place, bridge.Helmet, bridge.Condition, bridge.ShotTurn, bridge.Credit)
-                : new Member(saved!.State, null, saved.Place, (HelmetKind)saved.Helmet, new Condition(saved.Suit, (BodyState)saved.Body), saved.ShotTurn, new TurnCredit(Turn));
+                : new Member(saved!.State, null, saved.Place, (HelmetKind)saved.Helmet, ConditionOf(save!), saved.ShotTurn, new TurnCredit(Turn));
             member.IsTakenUpAlone = true;
             AddTakenUp(playerId, member, saved);
             takenUpAlone.Add(playerId);
