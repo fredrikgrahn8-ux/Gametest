@@ -63,6 +63,17 @@ public class FightShareTests
     public void ManyMoreAreRefused() =>
         Assert.Throws<OverflowException>(() => Often(FightShare.Whole, 40, 999_999, 1_000_000));
 
+    // Either number of the fraction can be the one that has no room, and it can be the amount that takes the last of it.
+    [Fact]
+    public void WhatHasNoRoomIsRefusedWhereverItIs()
+    {
+        Assert.Throws<OverflowException>(() => Often(FightShare.Whole, 3, long.MaxValue, 1));
+        Assert.Throws<OverflowException>(() => Often(FightShare.Whole, 3, 1, long.MaxValue));
+        var nearlyAll = FightShare.Whole.Times(long.MaxValue, long.MaxValue - 1).Times(long.MaxValue, long.MaxValue - 2);
+        Assert.Equal(1, nearlyAll.Of(1));
+        Assert.Throws<OverflowException>(() => nearlyAll.Of(1000));
+    }
+
     [Fact]
     public void WhatIsMoreThanANumberHoldsIsRefused() =>
         Assert.Throws<OverflowException>(() => FightShare.Whole.Times(2, 1).Of(int.MaxValue));

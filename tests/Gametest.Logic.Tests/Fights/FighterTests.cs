@@ -193,6 +193,10 @@ public class FighterTests
         Assert.Equal(0, he.Lock);
     }
 
+    // The one after the last is the nearest that nobody knows.
+    [Fact]
+    public void TheNumberAfterTheLastAbilityIsNone() => AnAbilityNobodyKnowsIsNeverReady((int)Enum.GetValues<FightAbility>()[^1] + 1);
+
     [Theory]
     [InlineData(-1)]
     [InlineData(0)]

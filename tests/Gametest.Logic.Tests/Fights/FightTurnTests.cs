@@ -1,4 +1,5 @@
 using Gametest.Logic.Fights;
+using static Gametest.Logic.Tests.ThrowAssert;
 
 namespace Gametest.Logic.Tests.Fights;
 
@@ -475,6 +476,16 @@ public class FightTurnTests
         two.Ground.Gets[(1, 2)] = 1000;
         Assert.Empty(two.Run(102));
         Assert.Equal((2000, 0, 0), (two.One.SuitTenths, two.One.Heat, two.Other.Heat));
+    }
+
+    [Fact]
+    public void ATurnOfNothingIsRefused()
+    {
+        var two = Two();
+        Named("people", Assert.Throws<ArgumentNullException>(() => two.Turn.Run(101, null!, [], two.Ground, [])));
+        Named("ground", Assert.Throws<ArgumentNullException>(() => two.Turn.Run(101, two.People, [], null!, [])));
+        Named("events", Assert.Throws<ArgumentNullException>(() => two.Turn.Run(101, two.People, [], two.Ground, null!)));
+        Assert.Equal(100u, two.One.Reckoned);
     }
 
     // Everything that can happen but a fall, turn after turn. The first two hundred turns are not counted: what is made once is made in them.
