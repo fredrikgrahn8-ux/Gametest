@@ -13,11 +13,13 @@ internal static class SoundSettings
     private const string File = "user://sound.cfg";
     private const string Section = "sound";
 
+    private static Volumes volumes;
+
     /// <summary>The whole, in dB.</summary>
-    public static double AllDb { get; private set; }
+    public static double AllDb => volumes.AllDb;
 
     /// <summary>Wind and rain, in dB on top of the whole.</summary>
-    public static double WindDb { get; private set; }
+    public static double WindDb => volumes.WindDb;
 
     /// <summary>Whether all is muted.</summary>
     public static bool Muted { get; private set; }
@@ -31,14 +33,13 @@ internal static class SoundSettings
             return;
         }
 
-        AllDb = VolumeSlider.Kept(kept.GetValue(Section, "all_db", 0.0).AsDouble());
-        WindDb = VolumeSlider.Kept(kept.GetValue(Section, "wind_db", 0.0).AsDouble());
+        volumes = new(kept.GetValue(Section, "all_db", 0.0).AsDouble(), kept.GetValue(Section, "wind_db", 0.0).AsDouble());
     }
 
     /// <summary>Sets the sliders.</summary>
     public static void Set(double allDb, double windDb)
     {
-        (AllDb, WindDb) = (allDb, windDb);
+        volumes = new(allDb, windDb);
         Save();
     }
 
