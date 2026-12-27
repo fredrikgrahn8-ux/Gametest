@@ -722,6 +722,13 @@ public partial class Match : Node3D
             bagHand.LetGo();
         }
 
+        if (what == NotificationWMCloseRequest)
+        {
+            // Before anything is taken down: the engine can fail at that, and the body's seconds count from the goodbye.
+            connection?.Dispose();
+            connection = null;
+        }
+
         if (smoke || slot is null || timeline is not null)
         {
             return;

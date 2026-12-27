@@ -218,6 +218,18 @@ public partial class ClientWiringTests
         Assert.All(MatchFiles, f => Assert.DoesNotContain("leaving.Press(", f, StringComparison.Ordinal));
     }
 
+    // The thirty seconds count from the cross. What is taken down after it can fail, as the engine did with a lamp that was lit,
+    // and then the servers heard nothing for five seconds more.
+    [Fact]
+    public void TheGoodbyeIsSaidAtTheCrossAndNotAfterTheRestIsTakenDown()
+    {
+        var told = Match.IndexOf("if (what == NotificationWMCloseRequest)", StringComparison.Ordinal);
+        Assert.InRange(told, 1, Match.IndexOf("if (smoke || slot is null || timeline is not null)", told, StringComparison.Ordinal));
+        var block = Match[told..Match.IndexOf('}', told)];
+        Assert.Contains("connection?.Dispose();", block, StringComparison.Ordinal);
+        Assert.Contains("connection = null;", block, StringComparison.Ordinal);
+    }
+
     // Who has just come back is told "ready in" at the silo, and is not drawn at work that the server does not let them do.
     [Fact]
     public void NobodyIsDrawnAtWorkThatIsNotYetTheirs() =>
