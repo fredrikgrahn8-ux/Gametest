@@ -145,7 +145,11 @@ if [[ ${#cell_servers[@]} -eq 0 ]]; then
     echo "the cluster's compose.yml has no cell server (no service named cellserver...)" >&2
     exit 1
 fi
-compose up -d
+if ! compose up -d; then
+    compose_timeout=30 compose logs --no-color --tail 20 >&2 || true
+    echo "the cluster did not start; what its containers logged stands above" >&2
+    exit 1
+fi
 
 start=$(date +%s)
 until gateway_listens; do

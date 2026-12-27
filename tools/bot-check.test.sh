@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Tests the two verdict helpers of tools/bot-check.sh (sourced, so the cluster is never started) against a stub docker
-# and a stub sleep. Needs only bash and coreutils.
+# Tests the two verdict helpers of tools/bot-check.sh (sourced, so the cluster is never started) and what it says of a
+# cluster that does not start, against a stub docker and a stub sleep, and the port of PostgreSQL. Needs only bash and coreutils.
 # tools/bot-check.test.sh
 set -uo pipefail
 
@@ -93,6 +93,14 @@ check "nothing more when the program is red itself" "$([[ -z "$out" ]]; echo $?)
 out="$(script_checks_verdict 1 2)"
 check "nothing more when the program could not read" "$([[ -z "$out" ]]; echo $?)"
 
+# Below 32768, for Linux gives the ports from there to 60999 to whoever connects out, and the cluster is on the host's own network.
+port="$(grep -oP 'BOT_CHECK_REGISTRY:-[^}]*Port=\K[0-9]+' "$here/bot-check.sh")"
+check "PostgreSQL's port is not one that Linux hands out" "$([[ -n "$port" && "$port" -lt 32768 ]]; echo $?)"
+for file in compose.yml compose.full.yml; do
+    ports="$(grep -oP '(PGPORT: "|"-p", "|Port=)\K[0-9]+(?=[";])' "$here/../cluster/$file" | grep -vx 4222 | sort -u)"
+    check "$file has the same port everywhere" "$([[ "$ports" == "$port" ]]; echo $?)"
+done
+
 # Two runs of the whole script on a stub cluster folder, with a stub docker first on PATH that records the Compose project
 # name of its first call and exits 1 so that the script stops early (its exit trap only reaches the stub too).
 cluster="$work/cluster"
@@ -112,6 +120,28 @@ done
 p1="$(cat "$work/project1" 2>/dev/null)"
 p2="$(cat "$work/project2" 2>/dev/null)"
 check "two bot checks get two projects" "$([[ "$p1" == gametest-botcheck-* && "$p2" == gametest-botcheck-* && "$p1" != "$p2" ]]; echo $?)"
+
+# A cluster that does not start says why: what its containers logged, before it is taken down.
+mkdir -p "$work/bin3"
+cat >"$work/bin3/docker" <<STUB
+#!/usr/bin/env bash
+echo "\$*" >>"$work/docker3.log"
+case "\$*" in
+    *" up "*) echo "dependency failed to start: container postgres-1 exited (1)" >&2; exit 1 ;;
+    *" logs "*) echo 'postgres-1  | could not bind IPv4 address "127.0.0.1": Address already in use' ;;
+esac
+exit 0
+STUB
+chmod +x "$work/bin3/docker"
+PATH="$work/bin3:$PATH" bash "$here/bot-check.sh" "$cluster" >"$work/out3" 2>&1
+status=$?
+check "a cluster that does not start is red" "$([[ "$status" == 1 ]] && grep -qx "bot check: red: the cluster did not start" "$work/out3"; echo $?)"
+grep -q "could not bind IPv4 address" "$work/out3"
+check "why it did not start is in what the containers logged" $?
+asked="$(grep -n " logs " "$work/docker3.log" | head -1 | cut -d: -f1)"
+down="$(grep -n " down " "$work/docker3.log" | tail -1 | cut -d: -f1)"
+[[ -n "$asked" && -n "$down" && "$asked" -lt "$down" ]]
+check "it is asked before they are taken down" $?
 
 echo "$passed of $total passed"
 [[ "$passed" -eq "$total" ]]

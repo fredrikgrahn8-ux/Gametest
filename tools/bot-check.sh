@@ -25,7 +25,8 @@
 # The gateway's address and the registry's connection string are the published cluster's, unless
 # BOT_CHECK_GATEWAY and BOT_CHECK_REGISTRY say otherwise. The floors are read from thresholds/bot-check.json, if there.
 # When a check of this script is red but the bot check program's own verdict is green, the last verdict line is still
-# red: "bot check: red: the script's checks above failed". tools/bot-check.test.sh tests the two helpers below.
+# red: "bot check: red: the script's checks above failed". tools/bot-check.test.sh tests the two helpers below,
+# and what is said of a cluster that does not start.
 set -euo pipefail
 
 # Whether cellserver-1's log since $1 (the freeze) says "it stops". Read up to three times, 2 s apart, each read bounded
@@ -106,7 +107,7 @@ for need in "$compose_file" bot/Gametest.Bot.dll botcheck/Gametest.BotCheck.dll;
 done
 
 gateway="${BOT_CHECK_GATEWAY:-127.0.0.1}"
-registry="${BOT_CHECK_REGISTRY:-Host=127.0.0.1;Port=55432;Username=gametest;Database=gametest;GSS Encryption Mode=Disable}"
+registry="${BOT_CHECK_REGISTRY:-Host=127.0.0.1;Port=15432;Username=gametest;Database=gametest;GSS Encryption Mode=Disable}"
 bots=30
 seconds=60
 freeze_after=20
@@ -181,7 +182,11 @@ trap 'exit 143' TERM
 
 # The cell servers book trial changes for their members (passed on by the compose files).
 export LEDGER_TRIAL=1
-docker compose up -d --quiet-pull
+if ! docker compose up -d --quiet-pull; then
+    echo "bot check: red: the cluster did not start"
+    timeout 30 docker compose logs --no-color --tail 20 || true
+    exit 1
+fi
 # As at the smoke run's start: every cell server registered with the world module, and the gateway listening.
 # One bounded read of a service's log; a here-string tests it, so no closed pipe can kill docker and fake a missing line.
 log_of() {

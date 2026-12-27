@@ -145,5 +145,29 @@ run2
 [[ ! -e "$work/out2/.draw-old123" ]]
 check "a leftover drawing folder is removed" $?
 
+# Case: a cluster that does not start says why: what its containers logged, before it is taken down.
+mkdir -p "$work/bin4"
+cp "$work/bin2/dotnet" "$work/bin2/godot" "$work/bin4/"
+cat >"$work/bin4/docker" <<STUB
+#!/usr/bin/env bash
+echo "docker \$*" >>"$work/docker4.log"
+[[ "\$*" == *"config --services"* ]] && printf 'gateway\ncellserver-1\n'
+[[ "\$*" == *" up "* ]] && { echo "dependency failed to start: container gametest-frames-postgres-1 exited (1)" >&2; exit 1; }
+[[ "\$*" == *" logs "* ]] && echo 'postgres-1  | could not bind IPv4 address "127.0.0.1": Address already in use'
+exit 0
+STUB
+chmod +x "$work/bin4/docker"
+: >"$work/docker4.log"
+PATH="$work/bin4:$PATH" GODOT="$work/bin4/godot" bash "$script" "$work/cluster" "$work/out5" two-close >"$work/out5.txt" 2>&1 </dev/null
+status=$?
+[[ $status -eq 1 ]] && grep -q "the cluster did not start" "$work/out5.txt"
+check "a cluster that does not start is said, and is red" $?
+grep -q "could not bind IPv4 address" "$work/out5.txt"
+check "why it did not start is in what the containers logged" $?
+asked="$(grep -n " logs " "$work/docker4.log" | head -1 | cut -d: -f1)"
+down="$(grep -n " down " "$work/docker4.log" | tail -1 | cut -d: -f1)"
+[[ -n "$asked" && -n "$down" && "$asked" -lt "$down" ]]
+check "it is asked before they are taken down" $?
+
 echo "ok $passed of $total"
 [[ $passed -eq $total ]]
