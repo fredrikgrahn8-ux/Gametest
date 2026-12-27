@@ -24,8 +24,8 @@ public sealed class World(Preset preset, Registry registry)
     /// The lowest free place, the server that owns it now, and the place's helmet. A player already placed gets the same answer again, so
     /// a join asked twice (the first answer lost) is answered. A player that has been here before and left comes back where
     /// it was last judged to be, and as it was (<see cref="Saw"/>): leaving is not a way home. When nothing is known of it, a
-    /// new player or one whose server fell before it told, it starts at the place, and does not return
-    /// (<see cref="JoinReply.Returns"/>).
+    /// new player or one that no server found after its own fell (<see cref="LeaveUnfound"/>), it starts at the place, and does not
+    /// return (<see cref="JoinReply.Returns"/>).
     /// </summary>
     public JoinReply Join(int playerId)
     {
@@ -66,6 +66,24 @@ public sealed class World(Preset preset, Registry registry)
     {
         placeIndex.Remove(playerId);
         cameFrom.Remove(playerId);
+    }
+
+    /// <summary>
+    /// Frees the place of a player whose cell server fell and whom the next one never found. Where a body outlives its window
+    /// (<see cref="Preset.LogOut"/>) one that was known to stand is still where that was: it had not been saved since it came in, so
+    /// nothing newer is known, and a server that falls as one comes in is no way home. Else what was seen of it before is forgotten
+    /// (<see cref="Leave"/>), as of one who lay down, whose row the next server reads however old it is.
+    /// </summary>
+    public void LeaveUnfound(int playerId)
+    {
+        if (preset.LogOut && lastSeen.TryGetValue(playerId, out var last) && last.Body != (byte)BodyState.Downed)
+        {
+            LeaveUnseen(playerId);
+        }
+        else
+        {
+            Leave(playerId);
+        }
     }
 
     /// <summary>Where a player that has left was last judged to be, and what it was then, from the cell server that had it.</summary>

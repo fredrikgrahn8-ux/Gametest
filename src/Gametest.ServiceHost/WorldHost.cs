@@ -306,8 +306,8 @@ public sealed partial class WorldHost(World world, Registry registry, IRegistryS
 
     /// <summary>
     /// A player's body is gone, says the cell server that had it: its place is free, and it was last judged to be where the server
-    /// says (<see cref="LastSeen"/>); without that it was never found after another server fell, and begins at its place. Only a
-    /// server that runs its cells now is believed.
+    /// says (<see cref="LastSeen"/>); without that it was never found after another server fell (<see cref="World.LeaveUnfound"/>).
+    /// Only a server that runs its cells now is believed.
     /// </summary>
     /// <param name="data">The envelope.</param>
     /// <returns>What to log; null for nothing.</returns>
@@ -326,7 +326,7 @@ public sealed partial class WorldHost(World world, Registry registry, IRegistryS
         var said = $"player left {envelope.PlayerId}";
         if (envelope.Payload is not { Length: > 0 })
         {
-            world.Leave(envelope.PlayerId);
+            world.LeaveUnfound(envelope.PlayerId);
             return said;
         }
 

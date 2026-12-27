@@ -13,9 +13,9 @@ public class WorldHostLeftTests
 
     private static readonly LastSeen Last = new(new State(90_000, 4_000, 0), 35, (byte)BodyState.Downed);
 
-    private static (WorldHost Host, World World) Started(NatsClient nats)
+    private static (WorldHost Host, World World) Started(NatsClient nats, bool logOut = false)
     {
-        var preset = Preset.Parse(Json);
+        var preset = Preset.Parse(Json) with { LogOut = logOut };
         var registry = new Registry(preset.Partition, preset.CellManager);
         var world = new World(preset, registry);
         var host = new WorldHost(world, registry, new MemoryRegistryStore(), Json, nats, TextWriter.Null, TimeProvider.System);
@@ -59,6 +59,32 @@ public class WorldHostLeftTests
         Assert.Equal("player left 7", host.Left(FromServer(1)));
 
         Assert.Equal((0, false), (world.Join(7).Place.XCm, world.Join(7).Returns));
+    }
+
+    // The server fell as one came in, before it had saved it: where it stood last evening, or when it left this one, is still the
+    // newest that is known, and that is no way home. Of one who lay down the next server reads the row, however old.
+    [Theory]
+    [InlineData(true, true, BodyState.Healthy, true)]
+    [InlineData(true, false, BodyState.Damaged, true)]
+    [InlineData(true, false, BodyState.Downed, false)]
+    [InlineData(false, false, BodyState.Healthy, false)]
+    public async Task OneWhoStoodAndWhomNoServerFoundIsStillWhereItStoodWithTheRule(bool logOut, bool isFromTheEveningBefore, BodyState body, bool keeps)
+    {
+        await using var nats = new NatsClient();
+        var (host, world) = Started(nats, logOut);
+        host.Left(FromServer(1, Last with { Body = (byte)body }));
+        if (isFromTheEveningBefore)
+        {
+            (host, world) = Started(nats, logOut);
+            world.LeaveUnseen(7);
+            world.Resume([new SavedPlayer(new HandOver(7, Last.Place, 40, Suit: Last.Suit, Body: (byte)body), 0, 0, 0, 90)]);
+        }
+
+        world.Join(7);
+
+        Assert.Equal("player left 7", host.Left(FromServer(1)));
+
+        Assert.Equal(keeps ? new JoinReply(1, Last.Place, 1, 0, Last.Suit, (byte)body, 0, true) : new JoinReply(1, new State(0, 0, 0), 1), world.Join(7));
     }
 
     // The gateway tells of a window that was gone before its player came in: what the cell server said last still holds.
