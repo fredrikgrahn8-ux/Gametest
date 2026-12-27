@@ -289,7 +289,10 @@ public partial class WeaponHands : SkeletonModifier3D
     /// <summary>Whether <see cref="Held"/> is kept up to date, which only the album asks for.</summary>
     internal bool Watched { get; set; }
 
-    /// <summary>How well the carbine is held, as last drawn.</summary>
+    /// <summary>How far the carbine is at the eye, as last drawn, from 0 to 1: <see cref="Pose"/> is what is asked for, and this what has come of it.</summary>
+    internal float Sighted => now.Sighted;
+
+    /// <summary>How well the carbine is held, as last drawn. The eye, the settling and how far behind the sight it is are 0 while the carbine is not on its way to the eye or from it.</summary>
     internal WeaponHeld Held { get; private set; }
 
     /// <summary>Where the head and the two hands were last drawn, in the world: the skeleton itself has its animated pose back by then.</summary>
@@ -425,6 +428,10 @@ public partial class WeaponHands : SkeletonModifier3D
             eyeMiss = (fromSight - (fromSight.Dot(ahead) * ahead)).Length();
             settled = moved.Length();
             behindSight = hold.EyeRelief - fromSight.Dot(ahead);
+        }
+        else
+        {
+            (eyeMiss, settled, behindSight) = (0, 0, 0);
         }
 
         // The neck is turned the shortest way onto the head's place, and drawn out to it.

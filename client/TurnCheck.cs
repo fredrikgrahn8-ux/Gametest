@@ -20,6 +20,9 @@ internal sealed partial class TurnCheck : Node
     private const double RowSeconds = 1.5;
     private const double SettlesSeconds = 0.5;
 
+    // How far a weapon is at the eye that is there, but for what is lost in reckoning.
+    private const float AtTheEye = 0.999f;
+
     private const double Creeps = 1.5;
     private const double Strolls = 1.7;
     private const double Jogs = 5;
@@ -182,6 +185,9 @@ internal sealed partial class TurnCheck : Node
         }
 
         yield return new Row("lock", [new Part(1.5, Jogs, 0, Asks.Ready), new Part(1, Jogs, 0, Asks.Aim), new Part(1, Jogs, 0, Asks.Ready)]) { Load = 1 };
+
+        // Who runs has the weapon down, whatever he has locked, and it comes up when he slows down.
+        yield return new Row("run-lock", [new Part(1.5, Runs, 0, Asks.Ready), new Part(1.5, Jogs, 0, Asks.Aim)]);
     }
 
     private static string Word(Asks asks) => asks switch { Asks.Rest => "rest", Asks.Ready => "ready", _ => "aim" };
@@ -236,10 +242,7 @@ internal sealed partial class TurnCheck : Node
         var chest = Turned(person.Chest);
         var barrel = from.Basis * person.Figure.Weapon.At.Basis.X;
         var held = person.Figure.Weapon.Held;
-        if (person.Figure.Weapon.Pose == HoldPose.Aiming)
-        {
-            person.Aimed.Add(picture);
-        }
+        person.Sighted[picture] = person.Figure.Weapon.Sighted;
 
         // The skeleton may be moved more than once in a picture: the last is what is seen.
         person.Pictures[picture] = new TurnSample(
@@ -256,9 +259,9 @@ internal sealed partial class TurnCheck : Node
         {
             var name = string.Create(CultureInfo.InvariantCulture, $"{person.Number} {row.Name} {row.Way:0}");
             var pictures = person.Pictures.OrderBy(p => p.Key).ToList();
-            var aimed = person.Aimed.ToHashSet();
+            var sighted = person.Sighted.ToDictionary();
             person.Pictures.Clear();
-            person.Aimed.Clear();
+            person.Sighted.Clear();
             if (pictures.Count != row.Pictures - row.FirstMeasured + 1)
             {
                 GD.Print($"turn-check: {name}: only {pictures.Count} pictures were measured");
@@ -270,17 +273,18 @@ internal sealed partial class TurnCheck : Node
             var most = TurnMeasure.Of(samples);
             // No arm that holds something is so short: the hands were not measured.
             var isUnheld = row.Hand == InHand.Weapon && samples.Exists(s => s.LeftArm <= 0);
-            // Who aims is read off the figure, which may keep a weapon down that the rule would have up.
-            var isRefused = pictures.Exists(p => row.PartAt(p.Key).Asks == Asks.Aim && !aimed.Contains(p.Key));
-            var isOther = pictures.Exists(p => row.PartAt(p.Key).Aims != aimed.Contains(p.Key));
+            // Who aims is read off the figure as it is drawn, which may keep a weapon down that the rule would have up. While the pose is gone over to it is neither.
+            var settled = pictures.Where(p => row.IsSettled(p.Key)).Select(p => (row.PartAt(p.Key).Asks, row.PartAt(p.Key).Aims, Sighted: sighted[p.Key])).ToList();
+            var isRefused = settled.Exists(p => p.Asks == Asks.Aim && p.Sighted < AtTheEye);
+            var isOther = settled.Exists(p => p.Aims ? p.Sighted < AtTheEye : p.Sighted > 1 - AtTheEye);
             var says = string.Create(
                 CultureInfo.InvariantCulture,
-                $"turn-check: {name}: hips {Middle(samples, s => s.Hips):0;-0;0} chest {Middle(samples, s => s.Chest):0;-0;0}, waist {most.Wrung:0.0}, barrel {most.BarrelSwing:0.00} up {most.BarrelUpSwing:0.00}, palms {most.RightPalmMm:0.0} {most.LeftPalmMm:0.0} mm, arm {most.LeftArm:0.00}, eye {most.EyeMm:0.0} mm, head {most.HeadAside:0.0}, pitch {Middle(samples, s => s.Pitch):0.0} step {most.PitchStep:0.00}, chest step {most.ChestStep:0.00}, neck {most.Neck:0.0}");
+                $"turn-check: {name}: hips {Middle(samples, s => s.Hips):0;-0;0} chest {Middle(samples, s => s.Chest):0;-0;0}, waist {most.Wrung:0.0}, barrel {most.BarrelSwing:0.00} up {most.BarrelUpSwing:0.00}, palms {most.RightPalmMm:0.0} {most.LeftPalmMm:0.0} mm, arm {most.LeftArm:0.00}, eye {most.EyeMm:0.0} mm, head {most.HeadAside:0.0}, pitch {Middle(samples, s => s.Pitch):0.0} step {most.PitchStep:0.00}, chest step {most.ChestStep:0.00}, neck {most.Neck:0.0}, roll step {most.RollStep:0.00}");
             GD.Print(says + (row.IsChange ? Course(row, pictures) : "") + (isRefused ? "; not aimed" : "") + (isOther ? "; the figure aims otherwise than the rule" : "") + (isUnheld ? "; the weapon is not held" : ""));
             judged++;
 
             // While something changes only the hands, the jerks and the waist are asked, as of one who has the weapon let down.
-            if (isUnheld || isRefused || isOther || !(row.IsChange ? (most with { HeadAside = 0 }).Holds(aims: false) : most.Holds(aimed.Count > 0, row.Hand != InHand.Weapon)))
+            if (isUnheld || isRefused || isOther || !(row.IsChange ? (most with { HeadAside = 0 }).Holds(aims: false) : most.Holds(settled.Exists(p => p.Sighted >= AtTheEye), row.Hand != InHand.Weapon)))
             {
                 failed.Add(name);
             }
@@ -368,8 +372,8 @@ internal sealed partial class TurnCheck : Node
 
         public Dictionary<int, TurnSample> Pictures { get; } = [];
 
-        /// <summary>Those of the pictures in which the figure has the weapon at the eye.</summary>
-        public HashSet<int> Aimed { get; } = [];
+        /// <summary>How far the figure has the weapon at the eye in each of them.</summary>
+        public Dictionary<int, float> Sighted { get; } = [];
     }
 
     /// <summary>So long one goes like this.</summary>
@@ -402,10 +406,25 @@ internal sealed partial class TurnCheck : Node
         /// <summary>The first picture that is measured, counted from 1: of a change the last one before it, for that is where a jump is.</summary>
         public int FirstMeasured => IsChange ? InPictures(Parts[0].Seconds) : InPictures(SettlesSeconds) + 1;
 
-        public Part PartAt(int picture)
+        public Part PartAt(int picture) => At(picture).Part;
+
+        /// <summary>Whether the pose is no longer on its way in this picture: it is asked for in the part's first.</summary>
+        public bool IsSettled(int picture) => At(picture).Since > InPictures(SettlesSeconds);
+
+        /// <summary>The part that a picture is in, and which of its pictures it is, counted from 1.</summary>
+        private (Part Part, int Since) At(int picture)
         {
-            var before = 0;
-            return Parts.First(p => picture <= (before += InPictures(p.Seconds)));
+            foreach (var part in Parts)
+            {
+                if (picture <= InPictures(part.Seconds))
+                {
+                    return (part, picture);
+                }
+
+                picture -= InPictures(part.Seconds);
+            }
+
+            throw new ArgumentOutOfRangeException(nameof(picture), "the row is over by then");
         }
     }
 }

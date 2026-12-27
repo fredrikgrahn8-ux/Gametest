@@ -26,11 +26,12 @@ public class TurnMeasureTests
         var most = TurnMeasure.Of([
             Good with { Head = -3, BarrelUp = -0.1, RightPalmMm = 11, EyeMm = 1 },
             Good with { Head = 2, Pitch = 12.5, Chest = -1.5, BarrelUp = 0.2, LeftPalmMm = 4.5, LeftArm = 0.95 },
-            Good with { Pitch = 11.5 }]);
+            Good with { Pitch = 11.5, Roll = -3.5 }]);
 
         Assert.Equal((3, 2.5, 11, 4.5, 0.95, 1), (most.HeadAside, most.PitchStep, most.RightPalmMm, most.LeftPalmMm, most.LeftArm, most.EyeMm));
         Assert.Equal(0.3, most.BarrelUpSwing, 1e-9);
         Assert.Equal(1.5, most.ChestStep, 1e-9);
+        Assert.Equal(3.5, most.RollStep, 1e-9);
     }
 
     [Fact]
@@ -61,6 +62,51 @@ public class TurnMeasureTests
     [Fact]
     public void AJerkDoesNotHold() =>
         Assert.False(TurnMeasure.Of([Good, Good with { Pitch = 10 + TurnMeasure.MostPitchStep + 0.1 }]).Holds(aims: false));
+
+    // To the side as forward, and with a tool too.
+    [Fact]
+    public void AJerkToTheSideDoesNotHoldEither()
+    {
+        var jerks = TurnMeasure.Of([Good, Good with { Roll = TurnMeasure.MostRollStep + 0.1 }]);
+
+        Assert.False(jerks.Holds(aims: false));
+        Assert.False(jerks.Holds(aims: true));
+        Assert.False(jerks.Holds(aims: false, hasTool: true));
+        Assert.True(TurnMeasure.Of([Good, Good with { Roll = -TurnMeasure.MostRollStep }]).Holds(aims: false));
+    }
+
+    // Whoever taps D and A in turn, however fast he taps and goes. As drawn with the weapon let down it is about 1.7 times as large, for each bone of the spine takes some of the lean of the one below it once more, and the steps have the chest go 0.4 to a side beside it.
+    [Fact]
+    public void TheRulesOwnLeanToTheSideIsWithinTheLimit()
+    {
+        var most = 0.0;
+        foreach (var (speed, pictures) in from s in new double[] { 1.5, 5, 8 } from p in Enumerable.Range(1, 90) select (s, p))
+        {
+            var lean = new BodyLean();
+            for (var i = 0; i < 360; i++)
+            {
+                var was = lean.Right;
+                lean.Go(speed, i / pictures % 2 == 0 ? 90 : -90, 0, 1.0 / 60);
+                most = Math.Max(most, Math.Abs(lean.Right - was));
+            }
+        }
+
+        Assert.InRange(most, 2.4, (TurnMeasure.MostRollStep - 0.4) / 1.7);
+        // A trunk that leaned at once would be caught when he only starts to the side.
+        Assert.True(1.7 * BodyLean.Most > 2 * TurnMeasure.MostRollStep);
+    }
+
+    // It is nearly straight when it is all used, and the elbow then snaps. With a tool in the hands nothing is asked of it.
+    [Fact]
+    public void AnArmThatIsStretchedDoesNotHold()
+    {
+        var stretched = TurnMeasure.Of([Good with { LeftArm = TurnMeasure.MostLeftArm + 0.01 }]);
+
+        Assert.False(stretched.Holds(aims: false));
+        Assert.False(stretched.Holds(aims: true));
+        Assert.True(stretched.Holds(aims: false, hasTool: true));
+        Assert.True(TurnMeasure.Of([Good with { LeftArm = 0.96 }]).Holds(aims: true));
+    }
 
     // The chest that turns at once has not followed: neither for who aims nor for who has the weapon let down, nor with a tool.
     [Fact]

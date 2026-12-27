@@ -23,6 +23,7 @@ public readonly record struct TurnSample(
 /// <param name="Wrung">How far the chest is turned from the hips.</param>
 /// <param name="HeadAside">How far the head is turned from straight ahead.</param>
 /// <param name="PitchStep">How much the chest's lean forward changes from one picture to the next.</param>
+/// <param name="RollStep">How much its lean to the side does.</param>
 /// <param name="ChestStep">How much the chest's turn does.</param>
 /// <param name="BarrelSwing">How far the barrel swings sideways, from end to end.</param>
 /// <param name="BarrelUpSwing">How far it swings up and down, from end to end.</param>
@@ -32,7 +33,7 @@ public readonly record struct TurnSample(
 /// <param name="EyeMm">How far the eye comes from the sight's line.</param>
 /// <param name="Neck">How far the chest is turned from the head. It is said, and no limit is set for it.</param>
 public sealed record TurnMeasure(
-    double Wrung, double HeadAside, double PitchStep, double ChestStep, double BarrelSwing, double BarrelUpSwing, double RightPalmMm, double LeftPalmMm, double LeftArm, double EyeMm, double Neck)
+    double Wrung, double HeadAside, double PitchStep, double RollStep, double ChestStep, double BarrelSwing, double BarrelUpSwing, double RightPalmMm, double LeftPalmMm, double LeftArm, double EyeMm, double Neck)
 {
     /// <summary>So far a waist is wrung at the most, as drawn: what the step and the pose add is in it, beside <see cref="LegsTurn.MostWrung"/>.</summary>
     public const double MostWrungDrawn = 70;
@@ -59,14 +60,20 @@ public sealed record TurnMeasure(
     public const double MostPitchStep = 4;
 
     /// <summary>
-    /// The chest turns no more than this from one picture to the next, sixty a second. By the rule (<see cref="LegsTurn.Chest"/>) it is 5.1 at the most, from any way to any other and however the weapon is held, and the steps swing it 1.4 beside that with the weapon in the hands (3.4 without).
-    /// A chest that followed the legs at once would turn 7.06 for who changes from D to A with the weapon let down, before the steps' part, and up to 26 when the weapon comes up.
-    /// <para>
-    /// By that it should be 6.5. It is 7 because of three rows, people 2, 4 and 6 who stop from a jog with the weapon let down (<c>stop-rest</c>), which lie at 6.7 to 6.9 whatever the share is: how the feet stand comes in one picture when the speed is gone,
-    /// and turns the hips and the chest with it. That is a jump and not right. When it glides, this is to be 6.5.
-    /// </para>
+    /// Nor to the side. By the rule (<see cref="BodyLean"/>) it is 2.5 at the most, for who taps D and A in turn, and 1.3 for who has gone one way until then. With the weapon let down it is drawn about 1.7 times as large, and the steps have the chest go 0.4 to a side beside it:
+    /// 4.7 at the most. A trunk that leaned at once would go 12.
     /// </summary>
-    public const double MostChestStep = 7;
+    public const double MostRollStep = 5;
+
+    /// <summary>
+    /// The chest turns no more than this from one picture to the next, sixty a second. By the rule (<see cref="LegsTurn.Chest"/>) it is 5.1 at the most, from any way to any other and however the weapon is held, and the steps swing it 1.4 beside that with the weapon in the hands (3.4 without).
+    /// A chest that followed the legs at once would turn 7.06 for who changes from D to A with the weapon let down, before the steps' part, and up to 26 when the weapon comes up. How the feet stand turns it as well when one stops or starts, and is gone over to for that:
+    /// taken at once it gave 6.9.
+    /// </summary>
+    public const double MostChestStep = 6.5;
+
+    /// <summary>So much of its length the left arm of who has a weapon is used at the most.</summary>
+    public const double MostLeftArm = 0.96;
 
     /// <summary>What these pictures come to. If anything in any of them is not a number, nothing that they come to is, and that does not hold.</summary>
     /// <param name="samples">The pictures, one after the other.</param>
@@ -82,13 +89,14 @@ public sealed record TurnMeasure(
         // The greatest of some numbers passes over one that is none.
         if (!samples.All(s => s.IsRead))
         {
-            return new TurnMeasure(double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN);
+            return new TurnMeasure(double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN);
         }
 
         return new TurnMeasure(
             samples.Max(s => Math.Abs(ShortWay(s.Chest - s.Hips))),
             samples.Max(s => Math.Abs(ShortWay(s.Head))),
             Step(samples, s => s.Pitch),
+            Step(samples, s => s.Roll),
             Step(samples, s => s.Chest),
             Swing(samples.Select(s => s.Barrel)),
             Swing(samples.Select(s => s.BarrelUp)),
@@ -107,9 +115,10 @@ public sealed record TurnMeasure(
     public bool Holds(bool aims, bool hasTool = false) =>
         Wrung <= (aims ? MostWrungAiming : MostWrungDrawn)
         && PitchStep <= MostPitchStep
+        && RollStep <= MostRollStep
         && ChestStep <= MostChestStep
         && (aims || HeadAside <= MostHead)
-        && (hasTool || (RightPalmMm <= MostRightPalmMm && LeftPalmMm <= MostLeftPalmMm))
+        && (hasTool || (RightPalmMm <= MostRightPalmMm && LeftPalmMm <= MostLeftPalmMm && LeftArm <= MostLeftArm))
         && (hasTool || !aims || (BarrelSwing <= MostSwing && EyeMm <= MostEyeMm));
 
     private static double ShortWay(double degrees) => Math.IEEERemainder(degrees, 360);
