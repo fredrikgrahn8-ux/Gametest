@@ -4,7 +4,7 @@
 each weight class, which show whether the style holds and can be repeated; then what of them suits the hunter's coat; then a new
 proposal for the whole bank of suits. All three were shown in clay, and on 26 December 2026 the medium one got its first paint, on the man; the owner found it good, asked
 for more wear and for the light and the heavy, and then all three were painted. On 26 December 2026 the owner also said what they are now: good placeholders, to be finished as they stand, while a plan
-for better clothes is written. So they are finished for the man and the woman, and are seen in a match only with a preset that asks for it (see "In a match"). Figures marked * are the AI's own.
+for better clothes is written. So they are finished for the man and the woman, and are seen in a match only with a preset that asks for it (see "Limits"). Figures marked * are the AI's own.
 
 **What it builds on.** 28 ideas for suits, taken as a general direction and not as exact descriptions.
 They are one kit, not 28 suits: the same cloth, belt, pack and instrument under all, with other parts on. So it is built as parts,
@@ -247,19 +247,20 @@ The next six are followed by all three, as they are painted since 26 December 20
 
 ## Limits
 
-| | Light | Second light | Medium | Heavy | Limit |
-|---|---|---|---|---|---|
-| Triangles in the suit, man | 6 688 | 7 427 | 7 731 | 8 821 | |
-| With head and eyes as worn | 10 562 | 11 301 | 11 605 | 8 821 | 12 000 |
-| Pictures | one set | one set | one set | one set | one set a class |
-| On disk for one person | 6.3 MB | 6.8 MB | 7.4 MB | 8.3 MB | |
+| | Light | Medium | Heavy | Limit |
+|---|---|---|---|---|
+| Triangles in the suit, man / woman | 7 579 / 7 309 | 7 731 / 7 460 | 8 821 / 8 549 | |
+| As worn, with the head | 11 453 / 11 183 | 11 605 / 11 334 | 8 821 / 8 549 | 12 000 |
+| Pictures | one set | one set | one set | one set a class |
+| On disk for one person, man / woman | 6.8 / 6.8 MB | 7.3 / 7.2 MB | 8.3 / 8.2 MB | |
 
-- Counted in the finished files as the rules' test counts them, on 26 December 2026. The woman's have not been made since the cloth was mended; before it hers had about 270 fewer.
-- The head and the eyes are 3 874 triangles. Under the cloth the hair is not drawn; in the closed helmet the head is not either. The
-  heads b and c change this by less than 200 triangles: 10 374 to 11 509 for the light and the medium, 8 709 for the heavy. The second light suit with the medium's head has 11 453. The hunter has 10 743.
-- Megabytes: measured on the man, with pictures of 4096. Three suits on two people are about 44 MB.
+- Counted in the finished files on 27 December 2026, as `SuitFilesTests` counts them. The head and the eyes are 3 874 triangles; in the heavy suit's closed helmet neither is drawn.
+- **Hair is not drawn under any of them,** since cloth goes up under the shell all round. Until 27 December 2026 it was drawn although nobody saw it, 831 triangles for the man and about 1 980 for the woman, and the medium suit was over the limit with it.
+  The hunter's coat has hair that is seen, and is 11 574 for the man and 11 728 for the woman.
+- Megabytes with pictures of 4096. Three suits on two people are 44.6 MB.
 - Three levels of detail: all, 40 % and 13 %, as for the other suits.
-- None of them has a file under `client/suits` yet. They have been looked at in the game's own light in a copy of the game, on the man: day, dusk and rain.
+- **In a match** they are seen only with a preset that has `"clothes"`, such as `clothes-medium` and `clothes-light`: the suit of each player by number. The server tells it in a message of its own after the welcome, and nothing in the rules changes.
+  It goes away when a suit is a thing that is put on.
 - **Looked at in clay, on the man and the woman:** standing, aiming, sitting, two moments of a run, walk, jog, creep, kneeling at work, and lying
   on the back and on the side.
 - **The cloth was mended on 26 December 2026,** for all three: each leg's cloth keeps to its own side and is one even arch where the legs meet, so nothing is drawn like a web between them or lies there in rags; the seat
