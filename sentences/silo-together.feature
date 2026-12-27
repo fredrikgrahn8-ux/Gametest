@@ -21,7 +21,7 @@ Feature: The silo for two, and its lock
     Then it says that a second hand is needed, and the seconds stand still until both hold
 
   Scenario: The two that lift share the ore
-    Given both lifting
+    Given both lifting, each with one tool
     When the lift is done
     Then each holds half of the ore, and it is booked for each
 
