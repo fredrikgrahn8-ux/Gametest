@@ -500,6 +500,92 @@ public class GuiKeysTests
         Assert.Equal(WordKind.Hit, said.Now(0)!.Kind);
     }
 
+    // The first E puts down what is chosen. When the answer has come the choice is on another thing, which nobody chose: a
+    // second press in a hurry does nothing to it, and one that comes later does.
+    [Theory]
+    [InlineData(GuiDo.PutDown, 0, GuiDo.None)]
+    [InlineData(GuiDo.PutDown, EKey.AfterChoiceMs - 1, GuiDo.None)]
+    [InlineData(GuiDo.PutDown, EKey.AfterChoiceMs, GuiDo.PutDown)]
+    [InlineData(GuiDo.PutOn, EKey.AfterChoiceMs - 1, GuiDo.None)]
+    [InlineData(GuiDo.PutOn, EKey.AfterChoiceMs, GuiDo.PutOn)]
+    public void ASecondPressDoesNothingToWhatWasChosenByItself(GuiDo does, long afterMs, GuiDo second)
+    {
+        var e = new EKey();
+        Assert.Equal(GuiDo.PutDown, InBag(e, true, GuiDo.PutDown, 2, ThreeInBag, 1_000));
+        InBag(e, false, GuiDo.PutDown, 2, ThreeInBag, 1_050);
+        InBag(e, false, does, 0, ThreeInBag[..2], 1_100);
+        Assert.Equal(second, InBag(e, true, does, 0, ThreeInBag[..2], 1_100 + afterMs));
+    }
+
+    // In the same frame as the answer, which is the hurry at its worst.
+    [Fact]
+    public void ThePressThatComesWithTheAnswerDoesNothing()
+    {
+        var e = new EKey();
+        InBag(e, false, GuiDo.PutDown, 2, ThreeInBag, 1_000);
+        Assert.Equal(GuiDo.None, InBag(e, true, GuiDo.PutDown, 0, ThreeInBag[..2], 1_010));
+    }
+
+    // The torch goes to the hand and the tool comes in where there is room: as many things as before, and still not the player's choice.
+    [Fact]
+    public void AfterASwapOfToolsItIsTheSame()
+    {
+        var e = new EKey();
+        InBag(e, false, GuiDo.PutOn, 2, ThreeInBag, 1_000);
+        BagSlotHere[] swapped = [.. ThreeInBag[..2], new(5, GearThings.TestTool, 1, 0)];
+        Assert.Equal(GuiDo.None, InBag(e, true, GuiDo.PutDown, 0, swapped, 1_100));
+    }
+
+    // Pointed at or wheeled to, the old one still lies where it lay: that is the player's own choice, and so is one made after it went by itself.
+    [Fact]
+    public void WhatOneHasChosenOneselfIsDoneAtOnce()
+    {
+        var e = new EKey();
+        InBag(e, false, GuiDo.PutDown, 2, ThreeInBag, 1_000);
+        Assert.Equal(GuiDo.PutDown, InBag(e, true, GuiDo.PutDown, 1, ThreeInBag, 1_010));
+
+        InBag(e, false, GuiDo.PutDown, 0, [ThreeInBag[0], ThreeInBag[2]], 1_100);
+        InBag(e, false, GuiDo.PutDown, 2, [ThreeInBag[0], ThreeInBag[2]], 1_200);
+        Assert.Equal(GuiDo.PutDown, InBag(e, true, GuiDo.PutDown, 2, [ThreeInBag[0], ThreeInBag[2]], 1_210));
+    }
+
+    // Dragged to an empty square it is the same thing that is chosen, though its old slot is empty.
+    [Fact]
+    public void WhatOneHasDraggedIsStillOnesChoice()
+    {
+        var e = new EKey();
+        InBag(e, false, GuiDo.PutDown, 2, ThreeInBag, 1_000);
+        BagSlotHere[] dragged = [.. ThreeInBag[..2], ThreeInBag[2] with { Index = 9 }];
+        Assert.Equal(GuiDo.PutDown, InBag(e, true, GuiDo.PutDown, 9, dragged, 1_010));
+    }
+
+    // Nor is anything held back that is not about the chosen thing, or in a bag opened anew.
+    [Fact]
+    public void WhatIsNotAboutTheChosenThingIsNotHeldBack()
+    {
+        var e = new EKey();
+        InBag(e, false, GuiDo.PutDown, 2, ThreeInBag, 1_000);
+        Assert.Equal(GuiDo.PickUp, InBag(e, true, GuiDo.PickUp, 0, ThreeInBag[..2], 1_010));
+
+        e = new EKey();
+        InBag(e, false, GuiDo.PutDown, 2, ThreeInBag, 1_000);
+        InBag(e, false, GuiDo.PutDown, null, [], 1_010);
+        Assert.Equal(GuiDo.PutDown, InBag(e, true, GuiDo.PutDown, 0, ThreeInBag[..2], 1_020));
+    }
+
+    private static readonly BagSlotHere[] ThreeInBag =
+    [
+        new(0, CellThings.Cassette, 1, 7_000),
+        new(1, CellThings.Pack, 1, 500),
+        new(2, GearThings.CuttingTorch, 1, 0),
+    ];
+
+    private static GuiDo InBag(EKey e, bool down, GuiDo does, int? chosen, BagSlotHere[] slots, long nowMs) => e.Look(
+        down,
+        [new(GuiKind.Bag, GuiPlace.Bag, "E", string.Empty, [], null, null) { Does = does }],
+        new() { BagOpen = chosen is not null, Slots = slots, ChosenSlot = chosen },
+        nowMs);
+
     private static readonly GuiItem Counts = new(GuiKind.Countdown, GuiPlace.BottomMiddle, "1", string.Empty, [], null, null);
     private static readonly GuiItem Marked = new(GuiKind.Target, GuiPlace.AtTarget, string.Empty, string.Empty, [], null, null);
 
