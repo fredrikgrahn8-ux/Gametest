@@ -114,7 +114,8 @@ public static class FightFile
 
     private static InvalidDataException Refused(string why, Exception? from = null) => new($"{Name}: {why.ReplaceLineEndings(" ")}", from);
 
-    // The form of the file. What has a value of its own here may be left out in it, and nothing else.
+    // The form of the file. What has a value of its own here may be left out in it, and nothing else:
+    // not the harm, or a weapon without it would go, heat and do nothing.
     private sealed record Said(
         decimal PauseSeconds, decimal BetweenRepliesSeconds, decimal SuitPoints, decimal BodyPoints, decimal HarmVariesPercent,
         SaidHeat Heat, SaidLock Lock, SaidStopped Stopped, SaidAbilities Abilities);
@@ -128,5 +129,5 @@ public static class FightFile
 
     private sealed record SaidAbilities(SaidAbility ControlledBurst, SaidAbility CoveringFire, SaidAbility CoolingPulse);
 
-    private sealed record SaidAbility(string Kind, decimal Heat, decimal RecoverySeconds, decimal AimSeconds = 0, decimal Harm = 0, bool GoesWhenOverheated = false);
+    private sealed record SaidAbility(string Kind, decimal Harm, decimal Heat, decimal RecoverySeconds, decimal AimSeconds = 0, bool GoesWhenOverheated = false);
 }

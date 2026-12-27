@@ -33,7 +33,7 @@ public class FightFileTests
           "abilities": {
             "controlledBurst": { "kind": "action", "harm": 21, "heat": 9, "recoverySeconds": 0 },
             "coveringFire": { "kind": "heavy", "aimSeconds": 0.6, "harm": 100, "heat": 25, "recoverySeconds": 5.5 },
-            "coolingPulse": { "kind": "reply", "heat": -20, "recoverySeconds": 9, "goesWhenOverheated": true }
+            "coolingPulse": { "kind": "reply", "harm": 0, "heat": -20, "recoverySeconds": 9, "goesWhenOverheated": true }
           }
         }
         """;
@@ -41,7 +41,7 @@ public class FightFileTests
     private const string Pause = "\"pauseSeconds\": 1.0,";
     private const string Body = "\"bodyPoints\": 50";
     private const string Varies = "\"harmVariesPercent\": 20,";
-    private const string Pulse = ",\n    \"coolingPulse\": { \"kind\": \"reply\", \"heat\": -20, \"recoverySeconds\": 9, \"goesWhenOverheated\": true }";
+    private const string Pulse = ",\n    \"coolingPulse\": { \"kind\": \"reply\", \"harm\": 0, \"heat\": -20, \"recoverySeconds\": 9, \"goesWhenOverheated\": true }";
 
     [Fact]
     public void AFileBecomesWholeUnits()
@@ -86,6 +86,11 @@ public class FightFileTests
     [InlineData(Pulse, Pulse + ", \"coolingPuls\": { \"kind\": \"reply\", \"heat\": 0, \"recoverySeconds\": 1 }", "coolingPuls'")]
     [InlineData("\"kind\": \"action\"", "\"kind\": \"action\", \"aimSeconds\": 1", "controlledBurst", "AimTurns")]
     [InlineData("\"harm\": 100", "\"harm\": 100.05", "coveringFire", "harm")]
+    [InlineData("\"harm\": 21, ", "", "'harm'")]
+    [InlineData("\"harm\": 100, ", "", "'harm'")]
+    [InlineData("\"harm\": 0, ", "", "'harm'")]
+    [InlineData("\"heat\": 9,", "\"heat\": 9, \"goesWhenOverheated\": true,", "controlledBurst", "GoesWhenOver")]
+    [InlineData("\"heat\": 25,", "\"heat\": 25, \"goesWhenOverheated\": true,", "coveringFire", "GoesWhenOver")]
     [InlineData(Ours, "not json")]
     [InlineData(Ours, "null")]
     public void ABadFileIsRefusedByName(string was, string becomes, params string[] named)

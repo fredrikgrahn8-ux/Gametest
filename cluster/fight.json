@@ -24,6 +24,6 @@
   "abilities": {
     "controlledBurst": { "kind": "action", "harm": 24, "heat": 7, "recoverySeconds": 0 },
     "coveringFire": { "kind": "heavy", "aimSeconds": 1.2, "harm": 80, "heat": 20, "recoverySeconds": 7 },
-    "coolingPulse": { "kind": "reply", "heat": -30, "recoverySeconds": 16, "goesWhenOverheated": true }
+    "coolingPulse": { "kind": "reply", "harm": 0, "heat": -30, "recoverySeconds": 16, "goesWhenOverheated": true }
   }
 }

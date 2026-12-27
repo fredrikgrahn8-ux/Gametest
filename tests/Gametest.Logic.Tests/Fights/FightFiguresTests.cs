@@ -63,6 +63,16 @@ public class FightFiguresTests
         Assert.Equal(-1, new FightAbilityFigures(FightKind.Reply, 0, 0, -1, 0, false).Heat);
     }
 
+    [Theory]
+    [InlineData(FightKind.Action, 0)]
+    [InlineData(FightKind.Heavy, 1)]
+    public void OnlyAReplyIsSaidToGoWhenOverheated(FightKind kind, int aim)
+    {
+        Named("GoesWhenOver", Assert.Throws<ArgumentOutOfRangeException>(() => new FightAbilityFigures(kind, aim, 0, 0, 0, true)));
+        Assert.False(new FightAbilityFigures(kind, aim, 0, 0, 0, false).GoesWhenOver);
+        Assert.True(new FightAbilityFigures(FightKind.Reply, 0, 0, 0, 0, true).GoesWhenOver);
+    }
+
     // A copy with something changed goes by the same limits as a new one.
     [Fact]
     public void ACopyIsCheckedToo()
@@ -72,6 +82,7 @@ public class FightFiguresTests
         Named("HarmTenths", Assert.Throws<ArgumentOutOfRangeException>(() => burst with { HarmTenths = -1 }));
         Named("Heat", Assert.Throws<ArgumentOutOfRangeException>(() => burst with { Heat = -1 }));
         Named("RecoveryTurns", Assert.Throws<ArgumentOutOfRangeException>(() => burst with { RecoveryTurns = -1 }));
+        Named("GoesWhenOver", Assert.Throws<ArgumentOutOfRangeException>(() => burst with { GoesWhenOver = true }));
         Assert.Equal(70, (burst with { HarmTenths = 70 }).HarmTenths);
     }
 
