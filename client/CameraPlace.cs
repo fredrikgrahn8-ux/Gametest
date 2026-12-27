@@ -9,7 +9,7 @@ internal static class CameraPlace
     /// <summary>The point over a player's feet that the camera is always to have in sight.</summary>
     public static System.Numerics.Vector3 Head(Vector3 feet) => new(feet.X, feet.Y + CameraSettings.HeadMetres, feet.Z);
 
-    /// <summary>What the highland's look has that is solid; nothing before it is there, and in the old look.</summary>
+    /// <summary>What the highland's look has that is solid; before it is there, and in the old look, only the fallen car.</summary>
     public static CameraAtWalls.Sight Sight(LandView? land) => (from, to) => land?.Free(new Vector3(from.X, from.Y, from.Z), new Vector3(to.X, to.Y, to.Z)) ?? 1;
 
     /// <summary>Whether a place is inside something of the highland's look, as <see cref="Sight"/>.</summary>

@@ -50,7 +50,8 @@ internal sealed partial class LandView : Node3D
     private LandFeet? feet;
     private LandThings? things;
     private LandWreckage? wreckage;
-    private (OutpostView? Outpost, bool IsKnown) told;
+    private (OutpostView? Outpost, bool HasCar, bool IsKnown) told;
+    private OutpostSight? car;
     private LandOutpost? outpost;
     private LandPeople? crowd;
     private Shader? dress;
@@ -152,17 +153,19 @@ internal sealed partial class LandView : Node3D
     public void Meet(TraceView traces, BorderView border) => lying = (traces, border);
 
     /// <summary>
-    /// The server has said what is built in this world besides the silo: the outpost, or null for nothing. The land is not worked out before, for grass, gravel and stones keep out of what is built, and the ground shows what has happened
+    /// The server has said what is there in this world besides the silo: the outpost, or null for none, and whether the fallen car is. The land is not worked out before, for grass, gravel and stones keep out of what is built, and the ground shows what has happened
     /// round it. What is told first is what is built, for a window stays with its server.
     /// </summary>
-    public void Know(OutpostView? itsOutpost)
+    /// <param name="itsOutpost">The outpost's plain boxes.</param>
+    /// <param name="hasCar">Whether the fallen car is there.</param>
+    public void Know(OutpostView? itsOutpost, bool hasCar = false)
     {
         if (told.IsKnown)
         {
             return;
         }
 
-        told = (itsOutpost, true);
+        told = (itsOutpost, hasCar, true);
         if (Look != LandLook.Old)
         {
             _ = Prepare();
@@ -286,11 +289,19 @@ internal sealed partial class LandView : Node3D
         light?.Hurry();
     }
 
-    /// <summary>How much of the way from a player's head to the camera is free, 0 to 1: a house, a roof or the silo that is seen would hide the player from it.</summary>
-    public float Free(Vector3 head, Vector3 behind) => IsShown ? Math.Min(outpost?.Free(head, behind) ?? 1, things?.Free(head, behind) ?? 1) : 1;
+    /// <summary>The fallen car's boxes stand on the ground: the camera goes by them from now on, in every look, for they are what is seen in all of them.</summary>
+    /// <param name="boxes">The two corners of each, as they are drawn.</param>
+    public void StandAmong(IReadOnlyList<(Vector3 Least, Vector3 Most)> boxes) => car = OutpostSight.Of([.. boxes.Select(b => (Plain(b.Least), Plain(b.Most)))]);
 
-    /// <summary>Whether a drawn place is inside something solid; never in the old look.</summary>
-    public bool IsIn(Vector3 at) => IsShown && (outpost?.IsIn(at) == true || things?.IsIn(at) == true);
+    /// <summary>How much of the way from a player's head to the camera is free, 0 to 1: a house, a roof, the silo or the fallen car that is seen would hide the player from it.</summary>
+    public float Free(Vector3 head, Vector3 behind)
+    {
+        var free = car?.Free(Plain(head), Plain(behind)) ?? 1;
+        return IsShown ? Math.Min(free, Math.Min(outpost?.Free(head, behind) ?? 1, things?.Free(head, behind) ?? 1)) : free;
+    }
+
+    /// <summary>Whether a drawn place is inside something solid; in the old look only the fallen car is asked.</summary>
+    public bool IsIn(Vector3 at) => car?.IsIn(Plain(at)) == true || (IsShown && (outpost?.IsIn(at) == true || things?.IsIn(at) == true));
 
     /// <summary>What is under a foot at a drawn place, as it is seen there; null while the old look is what is seen, which knows no more than the rules.</summary>
     public LandTread? TreadAt(Vector3 at) => IsShown && light is not null ? work!.Feet.At(at.X, at.Z, light.Weather.Wet) : null;
@@ -417,6 +428,8 @@ internal sealed partial class LandView : Node3D
         return may;
     }
 
+    private static System.Numerics.Vector3 Plain(Vector3 at) => new(at.X, at.Y, at.Z);
+
     private void MakeThings()
     {
         if (things is null && surface is not null)
@@ -443,11 +456,12 @@ internal sealed partial class LandView : Node3D
             var (step, west) = (GroundView.MatchSpacingCm / 100.0, ground.Drawn(-HalfWorldMetres, 0, 0).X);
             var bytes = heights;
             (double X, double Z)? middle = told.Outpost is null ? null : LandOutpost.Middle;
+            LandPlace[] beside = told.HasCar ? [CarSite.On()] : [];
             var working = Task.Run(
                 () =>
                 {
                     var field = new HighlandField(LandWork.Seed);
-                    return (field, LandWork.Of(bytes, step, west, field, middle is { } m ? [OutpostSite.On(field, m)] : [], middle, given));
+                    return (field, LandWork.Of(bytes, step, west, field, middle is { } m ? [OutpostSite.On(field, m), .. beside] : beside, middle, given));
                 }, given);
             read = await PlaceRocks.Read(GetTree(), given);
             var (made, all) = await working;

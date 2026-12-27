@@ -34,6 +34,9 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
     /// <summary>Whether the world has the silo (<see cref="Gametest.Logic.Work.Silo"/>); the preset's "silo".</summary>
     public bool Silo { get; init; }
 
+    /// <summary>Whether the world has the fallen lift car (<see cref="Gametest.Logic.Places.TheCar"/>); the preset's "car".</summary>
+    public bool Car { get; init; }
+
     /// <summary>Whether the silo's lock can break and be repaired (<see cref="Cell.Repairs"/>); the preset's "repair". Needs the silo.</summary>
     public bool Repair { get; init; }
 
@@ -131,6 +134,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             Clock = clock,
             WorkSites = file.WorkSites,
             Silo = file.Silo,
+            Car = file.Car,
             Repair = file.Repair,
             Outpost = file.Outpost,
             StartOre = file.StartOre,
@@ -180,7 +184,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
         _ => throw new InvalidDataException($"Place {placeNumber} of the preset has the helmet \"{helmet}\"; it can be simple or sensor."),
     };
 
-    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather, bool WorkSites, bool Silo, List<CrateFile>? Crates, bool Repair, bool Outpost, int StartOre, bool BuoyLine, bool Distress);
+    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather, bool WorkSites, bool Silo, List<CrateFile>? Crates, bool Repair, bool Outpost, int StartOre, bool BuoyLine, bool Distress, bool Car);
 
     // A crate's "recipe": "first" or "heavy", in lower case; a missing one is first, any other value is refused.
     private static CrateRecipe ParseRecipe(string? recipe, int crateNumber) => recipe switch
