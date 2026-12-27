@@ -13,8 +13,10 @@ public sealed class BodyLean
     /// <summary>How long the speed as it was is behind, in seconds: about so long a start lasts.</summary>
     public const double LagSeconds = 0.35;
 
-    /// <summary>How soon the trunk comes there, a second: nine tenths of the way in about a fifth of one.</summary>
-    public const double ComesASecond = 12;
+    /// <summary>
+    /// How hard the trunk is pulled there (<see cref="Spring"/>): nine tenths of the way in about a fifth of a second. It begins softly, for a trunk that stands still is not at full speed in the next picture, and comes to rest without going past, so that what holds the push holds the lean.
+    /// </summary>
+    public const double ComesASecond = 20;
 
     /// <summary>So far one leans at the most, in degrees.</summary>
     public const double Most = 7;
@@ -22,10 +24,17 @@ public sealed class BodyLean
     /// <summary>The same of who aims: the sight stays before the eye.</summary>
     public const double MostAiming = 3;
 
+    /// <summary>
+    /// So long after <see cref="Stand"/> every speed is taken as it is, in seconds. Somebody else is told as standing when he is first seen and after a leap, and his speed is read from his places from then on (<see cref="GaitTracker"/>): it is there in less than this, and he went all the time.
+    /// </summary>
+    public const double PlacedSeconds = 0.6;
+
     // In the world, the east and the north: whoever turns leans the same way as before until the lean has changed.
     private (double East, double North) was;
     private (double East, double North) leans;
+    private (double East, double North) rate;
     private double facesRadians;
+    private double placedFor;
     private bool isNew;
 
     /// <summary>How far one leans the way one faces, in degrees; less than nought is back.</summary>
@@ -45,7 +54,8 @@ public sealed class BodyLean
         var time = Math.Max(seconds, 0);
         var to = bearing * Math.PI / 180;
         var goes = (East: speedMetresPerSecond * Math.Sin(to), North: speedMetresPerSecond * Math.Cos(to));
-        was = isNew ? goes : Toward(was, goes, time / LagSeconds);
+        var part = isNew || placedFor > 0 ? 1 : 1 - Math.Exp(-time / LagSeconds);
+        was = (was.East + ((goes.East - was.East) * part), was.North + ((goes.North - was.North) * part));
         isNew = false;
         facesRadians = faces * Math.PI / 180;
 
@@ -53,19 +63,26 @@ public sealed class BodyLean
         var most = aims ? MostAiming : Most;
         var size = Math.Sqrt((push.East * push.East) + (push.North * push.North));
         // The push is held and not the lean itself, so that nothing snaps when the most becomes another.
-        leans = Toward(leans, size > most ? (push.East * most / size, push.North * most / size) : push, time * ComesASecond);
+        Pull(size > most ? (push.East * most / size, push.North * most / size) : push, time);
     }
 
-    /// <summary>No lean, at once, and the next speed is taken as it is: for who comes to be seen or is put somewhere else, which is no start.</summary>
-    public void Stand() => (leans, isNew) = ((0, 0), true);
+    /// <summary>
+    /// No lean, at once, and the speed is taken as it is, the next and all for <see cref="PlacedSeconds"/>: for who comes to be seen or is put somewhere else, which is no start.
+    /// </summary>
+    public void Stand() => (leans, rate, placedFor, isNew) = ((0, 0), (0, 0), PlacedSeconds, true);
 
     /// <summary>Nothing pushes any more, and what is left of the lean goes away as it came; the next speed is taken as it is. For who does something else than going.</summary>
     /// <param name="seconds">The time since the last.</param>
-    public void Rest(double seconds) => (leans, isNew) = (Toward(leans, (0, 0), Math.Max(seconds, 0) * ComesASecond), true);
-
-    private static (double East, double North) Toward((double East, double North) from, (double East, double North) to, double times)
+    public void Rest(double seconds)
     {
-        var part = 1 - Math.Exp(-times);
-        return (from.East + ((to.East - from.East) * part), from.North + ((to.North - from.North) * part));
+        Pull((0, 0), Math.Max(seconds, 0));
+        isNew = true;
+    }
+
+    private void Pull((double East, double North) to, double seconds)
+    {
+        placedFor = Math.Max(placedFor - seconds, 0);
+        (leans.East, rate.East) = Spring.Toward((leans.East, rate.East), to.East, ComesASecond, seconds);
+        (leans.North, rate.North) = Spring.Toward((leans.North, rate.North), to.North, ComesASecond, seconds);
     }
 }

@@ -85,19 +85,9 @@ public sealed class LegsTurn
         var limit = isShouldered && to < 0 ? ShoulderedBackwardFrom : BackwardFrom;
         IsBackward = goes && BackwardWay.Is(to, IsBackward, limit);
         var wanted = !goes ? 0 : IsBackward ? Math.IEEERemainder(to + 180, 360) : to;
-        Pull(wanted, Math.Max(seconds, 0));
+        (Legs, rate) = Spring.Toward((Legs, rate), wanted, PullASecond, Math.Max(seconds, 0));
         Follow(ChestShare.For(aims, isShouldered), Math.Max(seconds, 0));
         Along = goes ? Math.Cos((to - Legs) * Math.PI / 180) : 1;
-    }
-
-    // A spring that comes to rest without going past, worked out whole, so that it is the same whatever the frames are.
-    private void Pull(double wanted, double seconds)
-    {
-        var off = Legs - wanted;
-        var push = (rate + (PullASecond * off)) * seconds;
-        var left = Math.Exp(-PullASecond * seconds);
-        rate = (rate - (PullASecond * push)) * left;
-        Legs = wanted + ((off + push) * left);
     }
 
     // The chest comes after, whatever changes: the way, how the weapon is held, or how far that has the chest turned.

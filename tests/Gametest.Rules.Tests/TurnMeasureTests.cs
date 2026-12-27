@@ -91,7 +91,7 @@ public class TurnMeasureTests
             }
         }
 
-        Assert.InRange(most, 2.4, (TurnMeasure.MostRollStep - 0.4) / 1.7);
+        Assert.InRange(most, 1.5, (TurnMeasure.MostRollStep - 0.4) / 1.7);
         // A trunk that leaned at once would be caught when he only starts to the side.
         Assert.True(1.7 * BodyLean.Most > 2 * TurnMeasure.MostRollStep);
     }

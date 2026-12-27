@@ -106,6 +106,9 @@ public partial class ClientWiringTests
         // The weapon's hands and what the others do bend the same back, and both are to lean as far.
         Assert.Contains("steadied) + (float)leans.Ahead, (float)leans.Right,", figure, StringComparison.Ordinal);
         Assert.Contains("(now.Deed == Deed.Lies ? 0 : more) + (float)leans.Ahead, (float)leans.Right,", figure, StringComparison.Ordinal);
+        // Nor does he nod to what he leans for his pace and his load, or for the aim, when he comes to be seen or is put somewhere else.
+        Assert.Contains("lean = Mathf.Lerp(lean, wanted, isPlaced ? 1 : 1 - Mathf.Exp(-6 * step));", figure, StringComparison.Ordinal);
+        Assert.Contains("steadied = Mathf.Lerp(steadied, now.Aims ? 1 : 0, isPlaced ? 1 : 1 - Mathf.Exp(-6 * step));", figure, StringComparison.Ordinal);
     }
 
     // The feet stand turned under who holds a weapon and stands, and the hips and the chest with them: the way there and back is gone over, but for who comes to be seen or is put somewhere else.

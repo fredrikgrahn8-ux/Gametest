@@ -56,14 +56,17 @@ public sealed record TurnMeasure(
     /// <summary>The head of who does not aim is turned no farther from straight ahead.</summary>
     public const double MostHead = 6;
 
-    /// <summary>The chest leans no more than this from one picture to the next.</summary>
+    /// <summary>
+    /// The chest leans no more than this forward or back from one picture to the next, sixty a second. Two leans may come and go at once: the one into the change (<see cref="BodyLean"/>), 1.7 at the most by the rule when one taps W and S in turn and 0.9 else, and the one for the pace and
+    /// the load (<see cref="PersonBearing.Lean"/>), 1.4 at the most when who runs loaded stops. Drawn with the weapon let down they are about 1.7 times as large. The most there is of either comes near it: 3.8, in the taps and when one who runs with all that he can carry stops.
+    /// </summary>
     public const double MostPitchStep = 4;
 
     /// <summary>
-    /// Nor to the side. By the rule (<see cref="BodyLean"/>) it is 2.5 at the most, for who taps D and A in turn, and 1.3 for who has gone one way until then. With the weapon let down it is drawn about 1.7 times as large, and the steps have the chest go 0.4 to a side beside it:
-    /// 4.7 at the most. A trunk that leaned at once would go 12.
+    /// Nor to the side. By the rule (<see cref="BodyLean"/>) it is 1.7 at the most, for who taps D and A in turn, and 0.9 for who has gone one way until then. With the weapon let down it is drawn about 1.7 times as large, and the steps have the chest go 0.4 to a side beside it, 1.2 with a tool:
+    /// 4.1 at the most. A trunk that leaned at once would go 12.
     /// </summary>
-    public const double MostRollStep = 5;
+    public const double MostRollStep = 4;
 
     /// <summary>
     /// The chest turns no more than this from one picture to the next, sixty a second. By the rule (<see cref="LegsTurn.Chest"/>) it is 5.1 at the most, from any way to any other and however the weapon is held, and the steps swing it 1.4 beside that with the weapon in the hands (3.4 without).

@@ -19,6 +19,17 @@ public class BodyLeanTests
         Assert.All(leans, l => Assert.Equal(0, l.Right, 1e-9));
     }
 
+    // A trunk that stands still does not go at full speed in the next picture; and it is as soon and as far forward all the same.
+    [Fact]
+    public void TheLeanBeginsSoftlyAndIsNotLateForIt()
+    {
+        var leans = Go(Stood(), 2, _ => (Jog, 0, 0));
+
+        Assert.InRange(leans[0].Ahead, 0.1, 0.5);
+        Assert.True(Until(leans, 0.2).Max(l => l.Ahead) > 6.2);
+        Assert.InRange(MostStep(leans), 0, 0.9);
+    }
+
     [Fact]
     public void WhoStopsLeansBack()
     {
@@ -67,7 +78,8 @@ public class BodyLeanTests
         var leans = Go(Stood(), 3, t => (Jog, (int)((t / 0.15) + 1e-9) % 2 == 0 ? 90 : -90, 0));
 
         Assert.InRange(leans.Max(Size), 1, BodyLean.Most);
-        Assert.InRange(MostStep(leans), 0, 3);
+        // The brief allows 3; from one end to the other and back it is 1.7 at whatever rate he taps.
+        Assert.InRange(MostStep(leans), 0, 1.7);
     }
 
     // As another's are read from whole centimetres.
@@ -92,13 +104,34 @@ public class BodyLeanTests
         Assert.All(Go(lean, 2, _ => (Jog, 130, 40)), l => Assert.InRange(Size(l), 0, 0.5));
     }
 
+    // As the match has it: he is told as standing in the first picture, and his speed is read from his places from then on, over some tenths of a second. He went all the time.
+    [Theory]
+    [InlineData(5)]
+    [InlineData(8)]
+    public void WhoIsFirstSeenWhileHeGoesDoesNotLeanAsIfHeStarted(double speed)
+    {
+        var (lean, tracker) = (new BodyLean(), new GaitTracker());
+        lean.Stand();
+        for (var i = 0; i < 120; i++)
+        {
+            var now = i * 1000L / PicturesASecond;
+            tracker.Observe(now, 0, -Math.Round(speed * now / 10) / 100);
+            lean.Go(tracker.Shown(now), tracker.Way, 0, 1.0 / PicturesASecond);
+            Assert.InRange(Size((lean.Ahead, lean.Right)), 0, 0.5);
+        }
+
+        Assert.Equal(speed, tracker.Shown(120 * 1000L / PicturesASecond), 0.3);
+        // And who stops after that leans back.
+        Assert.True(Go(lean, 0.25, _ => (0, 0, 0)).Min(l => l.Ahead) < -5);
+    }
+
     [Fact]
     public void WhoBeginsToWorkIsNotSnappedUpright()
     {
         var lean = After(3, Jog, 0);
         Go(lean, 0.1, _ => (0, 0, 0));
         var at = (lean.Ahead, lean.Right);
-        Assert.InRange(at.Ahead, -5.5, -4.5);
+        Assert.InRange(at.Ahead, -4.5, -3.9);
 
         var leans = new List<(double Ahead, double Right)> { at };
         for (var i = 0; i < PicturesASecond; i++)

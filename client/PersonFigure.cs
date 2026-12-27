@@ -438,7 +438,7 @@ internal sealed partial class PersonFigure : Node3D
         }
 
         down += 0.36 * stooped;
-        lean = Mathf.Lerp(lean, wanted, 1 - Mathf.Exp(-6 * step));
+        lean = Mathf.Lerp(lean, wanted, isPlaced ? 1 : 1 - Mathf.Exp(-6 * step));
         if (now.Deed == Deed.None)
         {
             // The way in the world is the player's own: the figure's has its turn toward the mark in it.
@@ -449,7 +449,7 @@ internal sealed partial class PersonFigure : Node3D
             leans.Rest(step);
         }
 
-        steadied = Mathf.Lerp(steadied, now.Aims ? 1 : 0, FramesShown == 1 ? 1 : 1 - Mathf.Exp(-6 * step));
+        steadied = Mathf.Lerp(steadied, now.Aims ? 1 : 0, isPlaced ? 1 : 1 - Mathf.Exp(-6 * step));
         body.Stance!.HipsDown = (float)down;
         body.Stance.Leans = (float)PersonBearing.Weight(stoodFor, chance);
 
