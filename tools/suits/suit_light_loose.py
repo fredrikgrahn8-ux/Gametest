@@ -3,7 +3,7 @@ from heads import *  # noqa: F401,F403
 import armour
 
 class Suit(armour.Suit):
-    # What this class is told by: the eyes are seen. In the middle class they are always covered, and in the heavy one the whole face is.
+    # The eyes were seen in this one. The light suit that is worn has a closed face.
     parts = ("neck", "tail", "gloves", "cuffs", "feet", "carrier", "belts", "instrument", "pack", ("shoulder", "l"), ("elbow", "l", True), ("elbow", "r", True), "wrist", ("knee", "l", True), ("knee", "r", True), "holster", "pocket", "pouches", "head", ("hoses", "light"))
 
     # Its one plate has torn and been welded; the trousers have been mended at one knee and behind the other.

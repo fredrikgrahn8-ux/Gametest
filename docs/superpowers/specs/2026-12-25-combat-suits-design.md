@@ -6,7 +6,7 @@ proposal for the whole bank of suits. All three were shown in clay, and on 26 De
 for more wear and for the light and the heavy, and then all three were painted. On 26 December 2026 the owner also said what they are now: good placeholders, to be finished as they stand, while a plan
 for better clothes is written. So they are finished for the man and the woman, and are seen in a match only with a preset that asks for it (see "Limits"). Figures marked * are the AI's own.
 
-**What it builds on.** 28 ideas for suits, taken as a general direction and not as exact descriptions.
+**What it builds on.** 28 ideas for suits.
 They are one kit, not 28 suits: the same cloth, belt, pack and instrument under all, with other parts on. So it is built as parts,
 on the slots of 7.3, and a suit is a list of parts.
 
@@ -108,7 +108,7 @@ Names are those in `tools/suits/armour.py`. The figures are triangles for one, a
 
 ## Which parts make which idea
 
-The 28 ideas that the kit was planned from, in our own words. L, M and H are the class. Every one stands on the common ground: suit, collar, belt,
+The 28 ideas that the kit was planned from. L, M and H are the class. Every one stands on the common ground: suit, collar, belt,
 boots, gloves.
 
 | | The idea | Made of |
@@ -250,13 +250,13 @@ The next six are followed by all three, as they are painted since 26 December 20
 | | Light | Medium | Heavy | Limit |
 |---|---|---|---|---|
 | Triangles in the suit, man / woman | 7 579 / 7 309 | 7 731 / 7 460 | 8 821 / 8 549 | |
-| As worn, with the head | 11 453 / 11 183 | 11 605 / 11 334 | 8 821 / 8 549 | 12 000 |
+| As worn, with the head | 11 452 / 11 183 | 11 604 / 11 334 | 8 821 / 8 549 | 12 000 |
 | Pictures | one set | one set | one set | one set a class |
 | On disk for one person, man / woman | 6.8 / 6.8 MB | 7.3 / 7.2 MB | 8.3 / 8.2 MB | |
 
-- Counted in the finished files on 27 December 2026, as `SuitFilesTests` counts them. The head and the eyes are 3 874 triangles; in the heavy suit's closed helmet neither is drawn.
+- Counted in the finished files on 27 December 2026, as `SuitFilesTests` counts them. The head and the eyes are 3 873 triangles for the man and 3 874 for the woman; in the heavy suit's closed helmet neither is drawn.
 - **Hair is not drawn under any of them,** since cloth goes up under the shell all round. Until 27 December 2026 it was drawn although nobody saw it, 831 triangles for the man and about 1 980 for the woman, and the medium suit was over the limit with it.
-  The hunter's coat has hair that is seen, and is 11 574 for the man and 11 728 for the woman.
+  The hunter's coat has hair that is seen, and is 11 573 for the man and 11 728 for the woman.
 - Megabytes with pictures of 4096. Three suits on two people are 44.6 MB.
 - Three levels of detail: all, 40 % and 13 %, as for the other suits.
 - **In a match** they are seen only with a preset that has `"clothes"`, such as `clothes-medium` and `clothes-light`: the suit of each player by number. The server tells it in a message of its own after the welcome, and nothing in the rules changes.
