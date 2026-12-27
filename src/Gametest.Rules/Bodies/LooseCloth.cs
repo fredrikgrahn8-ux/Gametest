@@ -1,6 +1,6 @@
 namespace Gametest.Rules.Bodies;
 
-/// <summary>What keeps a skirt and a bag from flying: how fast the air can be, how far out it can lift them, what the ground does to them, and which moves are no movement at all. Angles are in radians, out from straight down along the body.</summary>
+/// <summary>What keeps a skirt and a bag from flying: how fast the air can be, how far out it can lift them, and which moves are no movement at all. Angles are in radians, out from straight down along the body.</summary>
 public static class LooseCloth
 {
     /// <summary>
@@ -46,26 +46,6 @@ public static class LooseCloth
     /// <param name="gust">Where in its gust it is, from -1 to 1.</param>
     public static double Lift(double along, double strong, double gust) =>
         Math.Clamp(along * AirLifts * (1 + (Gusts * gust)), -AirMost, AirMost) + (0.004 * Math.Min(strong, MostAir) * Gusts * gust);
-
-    /// <summary>What the ground leaves to a strip of cloth: it hangs no nearer than the first and no farther out than the second.</summary>
-    /// <param name="above">How high over the ground it hangs from, in metres.</param>
-    /// <param name="length">How long it is.</param>
-    /// <param name="outUp">How much of the way out from the body is upward.</param>
-    /// <param name="downUp">How much of the way down along the body is upward: -1 on who stands.</param>
-    public static (double Least, double Most) Ground(double above, double length, double outUp, double downUp)
-    {
-        var steep = Math.Sqrt((outUp * outUp) + (downUp * downUp));
-        if (steep * length <= above || steep < 0.05)
-        {
-            return (double.NegativeInfinity, double.PositiveInfinity);
-        }
-
-        // Straight to the ground is at the first angle, and so much to each side of it the ground is in the way.
-        var straight = Math.Atan2(-outUp, -downUp);
-        var beside = Math.Acos(Math.Clamp(above / (steep * length), -1, 1));
-        // Under who lies it is held in against him, and else it is pushed out.
-        return straight > Math.PI / 4 ? (double.NegativeInfinity, straight - beside) : (straight + beside, double.PositiveInfinity);
-    }
 
     /// <summary>
     /// How far out a strip of cloth must hang to go clear of a place on a leg. It changes little by little as the leg goes, and has no edges: cloth is drawn along by a leg that is a little beside it or a little below it, and does not

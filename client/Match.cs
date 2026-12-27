@@ -27,7 +27,7 @@ namespace Gametest.Client;
 /// put-back state over 150 ms, and the next states are sent from there. With the smoke flag it runs headless, draws
 /// no ground, never moves, and quits. With a timeline, the player of timelines presses the input actions from the
 /// moment the own player first stands, in place of the keys. Shift (the
-/// action <c>run</c>) runs; left Ctrl, or the pad's B button (the action <c>creep</c>), creeps at 1.5 m/s and wins
+/// action <c>run</c>) runs, but not backward; left Ctrl, or the pad's B button (the action <c>creep</c>), creeps at 1.5 m/s and wins
 /// over run; X (the action <c>stroll</c>) goes over between the jog and the calm walk (<see cref="PaceChoice"/>); the line at the top tells how another player takes in this one. Tab (the action
 /// <c>mark</c>) marks the nearest other, or lets go of the mark; the line under it shows the lock and the marked
 /// player's suit, and an orange ring lies at the marked player's feet. 1 (the action <c>fire</c>) fires an aimed shot
@@ -71,6 +71,9 @@ public partial class Match : Node3D
     private WorkSiteView workSites = null!;
     private SiloView silo = null!;
     private OutpostHud outpost = null!;
+
+    // Only where the server has said that the fallen car is there.
+    private CarView? car;
     private TraceView traces = null!;
     private CrateView crates = null!;
     private LandView? land;
@@ -249,6 +252,9 @@ public partial class Match : Node3D
 
     /// <summary>The own body's shown speed in metres per second, not smoothed (<see cref="Gait.OwnShownSpeed"/>).</summary>
     private double ownShownSpeed;
+
+    /// <summary>Which way the own body last went, as a heading in degrees.</summary>
+    private double ownShownBearing;
 
     private float x;
     private float z;
@@ -865,7 +871,7 @@ public partial class Match : Node3D
             ShowAbilities();
         }
 
-        if (pace.Look(new(Plays, Tapped("stroll"), keys.IsDown("creep"), keys.IsDown("run"), downed), (long)now))
+        if (pace.Look(new(Plays, Tapped("stroll"), keys.IsDown("creep"), keys.IsDown("run"), downed, WayAsked()), (long)now))
         {
             screenAtMs = 0;
             GD.Print(pace.Shown.Walks ? "match: walks" : "match: jogs");
@@ -930,6 +936,8 @@ public partial class Match : Node3D
         own.Place(OwnFeet(), headingDegrees);
         ownShownSpeed = Gait.OwnShownSpeed(ownShownSpeed, OwnSpeed(), glide.Target is not null);
         own.ShownSpeed = ownShownSpeed;
+        ownShownBearing = glide.Target is null && BodyInPlay && body.GetRealVelocity() is var goes && new Vector2(goes.X, goes.Z).Length() >= Gait.IdleBelow ? Gait.Bearing(goes.X, goes.Z) : ownShownBearing;
+        own.ShownWay = ownShownBearing - headingDegrees;
         if (!keys.IsDown("free_look"))
         {
             cameraYawOffset = CameraRig.ReturnTowardZero(cameraYawOffset, CameraSettings.FreeLookReturnDegreesPerSecond, delta);
@@ -945,6 +953,11 @@ public partial class Match : Node3D
         LookAtDistress();
         workSites.Place(OnGround);
         silo.Place(OnGround);
+        if (groundReady && car is not null)
+        {
+            car.Place(OnGround);
+        }
+
         outpost.Refresh(OnGround, groundReady, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
 
         Hitch(delta);
@@ -955,10 +968,11 @@ public partial class Match : Node3D
             {
                 node.Place(OnGround(state.XCm, state.ZCm), state.HeadingCentiDegrees / 100.0);
                 // Every frame: a position held still is how the tracker sees a stop (GaitTracker.StallMs).
-                gait.Observe((long)now, node.Position.X, node.Position.Z);
+                gait.Observe((long)now, node.Position.X, node.Position.Z, state.HeadingCentiDegrees / 100.0);
             }
 
             node.ShownSpeed = gait.Shown((long)now);
+            node.ShownWay = gait.Way;
         }
 
         ShowDeeds();
@@ -1622,6 +1636,14 @@ public partial class Match : Node3D
         GD.Print(text.Length > 0 ? $"match: {text}" : "match: no lock line");
     }
 
+    /// <summary>
+    /// What the keys of the movement ask for, to the right and ahead of where the player faces. At the keys, movement waits for the mouse to be captured or the gamepad to play; a timeline presses without either.
+    /// </summary>
+    private Vector2 Asked() => Playing ? new Vector2(Axis("move_left", "move_right"), Axis("move_back", "move_forward")) : Vector2.Zero;
+
+    /// <summary>The same as a way, in degrees to the right; null for none.</summary>
+    private double? WayAsked() => Asked() is var asked && asked == Vector2.Zero ? null : Mathf.RadToDeg(Math.Atan2(asked.X, asked.Y));
+
     /// <summary>The velocity the keys ask for on the ground, x and z in metres a second; zero without input.</summary>
     private Vector2 Wish()
     {
@@ -1632,13 +1654,7 @@ public partial class Match : Node3D
             return new Vector2((float)Math.Sin(facing), (float)-Math.Cos(facing)) * (FootSpeeds.RunCmPerSecond / 100f) * (cheatSpeed ? CheatSpeedFactor : 1f);
         }
 
-        // At the keys, movement waits for the mouse to be captured or the gamepad to play; a timeline presses without either.
-        if (!Playing)
-        {
-            return Vector2.Zero;
-        }
-
-        var input = new Vector2(Axis("move_left", "move_right"), Axis("move_back", "move_forward"));
+        var input = Asked();
         if (input == Vector2.Zero)
         {
             return Vector2.Zero;
@@ -2606,7 +2622,13 @@ public partial class Match : Node3D
         workSites.Visible = w.WorkSites;
         silo.Visible = w.Silo;
         outpost.OnWelcome(w);
-        land?.Know(w.Outpost ? outpost.View : null);
+        land?.Know(w.Outpost ? outpost.View : null, w.Car);
+        if (w.Car && car is null)
+        {
+            car = new CarView { Name = "Car", Standing = boxes => land?.StandAmong(boxes) };
+            AddChild(car);
+        }
+
         buoys.Raise(w.BuoyLine);
         dayClock.Sample(w.DayMs, w.DayFixed, (long)Time.GetTicksMsec());
         weather = w.Weather;

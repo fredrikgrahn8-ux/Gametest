@@ -42,8 +42,8 @@ public class SoundscapeTests
 
     [Theory]
     [InlineData(1.5, 2, 3)]
-    [InlineData(5, 1.5, 2.2)]
-    [InlineData(8, 2.4, 3.2)]
+    [InlineData(5, 2.7, 3.1)]
+    [InlineData(8, 3.1, 3.5)]
     public void TheFeetComeDownAsOftenAsTheFiguresDo(double speed, double least, double most)
     {
         var heard = Play(20, t => new SoundSeen { Seconds = t, SpeedMetresPerSecond = speed, Surface = Underfoot.Rock });

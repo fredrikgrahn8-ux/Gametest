@@ -84,9 +84,6 @@ public sealed record BodyMeasures
     /// <summary>How long the legs are, in today's figure's legs.</summary>
     public double LegRatio { get; init; } = 1;
 
-    /// <summary>How long this body's stride is in the sprint, beside what its legs' length says.</summary>
-    public double SprintStride { get; init; } = 1;
-
     /// <summary>How far the upper lid turns to shut the eye, in radians; 0 where there is no lid.</summary>
     public float LidTurn { get; init; }
 
@@ -137,7 +134,6 @@ public sealed record BodyMeasures
             LeftThumbAhead = said.LeftThumbAhead,
             ArmMetres = said.ArmMetres,
             LegRatio = said.LegRatio,
-            SprintStride = said.SprintStride,
             LidTurn = said.LidTurn,
         };
     }
@@ -156,7 +152,7 @@ public sealed record BodyMeasures
 
     private sealed record Said(
         float[][]? Palm, float[]? RightHolds, float[]? Fingers, float? Glove, float[]? RightEye, float[]? ShoulderSlope, float[][]? Cheek, float[]? TriggerFrom, float[]? TriggerTo, float[]? ThumbBends,
-        SaidTurned? Turned, SaidChest? Chest, SaidAims? Aims, SaidRest[]? Rests, float[]? Spread, double ArmMetres = 0.495, double LegRatio = 1, double SprintStride = 1, float LidTurn = 0, float LeftAcross = 0.95f, float LeftTipped = 0.3f, float LeftThumbAhead = 0);
+        SaidTurned? Turned, SaidChest? Chest, SaidAims? Aims, SaidRest[]? Rests, float[]? Spread, double ArmMetres = 0.495, double LegRatio = 1, float LidTurn = 0, float LeftAcross = 0.95f, float LeftTipped = 0.3f, float LeftThumbAhead = 0);
 
     private sealed record SaidTurned(float[]? RightHolds, float[]? TriggerFrom, float[]? TriggerTo);
 

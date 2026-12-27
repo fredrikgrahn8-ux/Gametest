@@ -39,8 +39,9 @@ public sealed class Registry(Partition start, CellManagerSettings settings)
     public Verdict Report(int server, long fence, DateTimeOffset now) => Report(server, fence, 0, [], now);
 
     /// <summary>
-    /// The verdict on a report under <paramref name="fence"/>; only an accepted report keeps the server alive, and only
-    /// its count of players and its loads per leaf are kept, in place of the server's earlier ones.
+    /// The verdict on a report under <paramref name="fence"/>. An accepted report keeps the server alive, and so does a stale
+    /// one: that is the same instance, not yet told its new number. Only an accepted report's count of players and its loads
+    /// per leaf are kept, in place of the server's earlier ones.
     /// </summary>
     public Verdict Report(int server, long fence, int players, IReadOnlyList<CellLoad> loads, DateTimeOffset now)
     {
@@ -53,13 +54,29 @@ public sealed class Registry(Partition start, CellManagerSettings settings)
         if (Fencing.AcceptsWrite(entry.Fence, fence))
         {
             entry.LastReport = now;
+            entry.AliveAt = now;
             entry.Load = new ServerLoad(
                 players,
                 loads.GroupBy(l => new CellKey(l.Level, l.X, l.Z)).ToDictionary(g => g.Key, g => g.Sum(l => l.Players)));
             return Verdict.Accepted;
         }
 
-        return !entry.Fence.Replaced && fence >= entry.Fence.Registered ? Verdict.Stale : Verdict.Replaced;
+        if (entry.Fence.Replaced || fence < entry.Fence.Registered)
+        {
+            return Verdict.Replaced;
+        }
+
+        entry.AliveAt = now;
+        return Verdict.Stale;
+    }
+
+    /// <summary>A registered server is given its number only now, after a wait: it could not report before, and counts as alive from <paramref name="now"/>.</summary>
+    public void Told(int server, DateTimeOffset now)
+    {
+        if (entries.TryGetValue(server, out var entry))
+        {
+            entry.AliveAt = now;
+        }
     }
 
     /// <summary>
@@ -70,7 +87,7 @@ public sealed class Registry(Partition start, CellManagerSettings settings)
     {
         ArgumentNullException.ThrowIfNull(nextFence);
         var silent = entries.Values.FirstOrDefault(e =>
-            !e.Fence.Replaced && Partition.CellsOf(e.Fence.Server) > 0 && now - e.LastReport > ReplaceAfter);
+            !e.Fence.Replaced && Partition.CellsOf(e.Fence.Server) > 0 && now - e.AliveAt > ReplaceAfter);
         var survivor = entries.Values
             .Where(e => IsLive(e, now))
             .OrderBy(e => Partition.CellsOf(e.Fence.Server))
@@ -141,7 +158,7 @@ public sealed class Registry(Partition start, CellManagerSettings settings)
         return new PartitionChanged(Map, []);
     }
 
-    private static bool IsLive(Entry entry, DateTimeOffset now) => !entry.Fence.Replaced && now - entry.LastReport <= ReplaceAfter;
+    private static bool IsLive(Entry entry, DateTimeOffset now) => !entry.Fence.Replaced && now - entry.AliveAt <= ReplaceAfter;
 
     private void Changed(DateTimeOffset now)
     {
@@ -153,7 +170,11 @@ public sealed class Registry(Partition start, CellManagerSettings settings)
     {
         public ServerFence Fence { get; set; } = fence;
 
+        /// <summary>The latest accepted report, or the registration before the first.</summary>
         public DateTimeOffset LastReport { get; set; } = lastReport;
+
+        /// <summary>The latest sign that the server runs: a report, stale ones too, or that it was given its number.</summary>
+        public DateTimeOffset AliveAt { get; set; } = lastReport;
 
         /// <summary>The players of the latest accepted report, in all and per leaf; none before the first.</summary>
         public ServerLoad Load { get; set; } = new(0, new Dictionary<CellKey, int>());

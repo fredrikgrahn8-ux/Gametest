@@ -854,7 +854,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsForty() => Assert.Equal(40, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsFortyOne() => Assert.Equal(41, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()
@@ -1101,6 +1101,21 @@ public class CodecTests
 
         var old = MessagePackSerializer.Serialize(new object[] { 3, 42u, new State(1, 2, 3), "abc", 1, 7u, true, 2, true });
         Assert.False(MessagePackSerializer.Deserialize<Welcome>(old).Silo);
+    }
+
+    [Fact]
+    public void AWelcomeKeepsTheCarUnderKeyTwelveAndAnOlderOneHasNone()
+    {
+        var welcome = new Welcome(3, 42u, new State(1, 2, 3), "abc") with { Car = true };
+        Assert.True(Assert.IsType<Welcome>(Codec.Decode(Codec.Encode(welcome))).Car);
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(welcome))!;
+        Assert.Equal(13, fields.Length);
+        Assert.True((bool)fields[12]);
+
+        var old = MessagePackSerializer.Serialize(new object[] { 3, 42u, new State(1, 2, 3), "abc", 1, 7u, true, 2, true, true, true, true });
+        var older = MessagePackSerializer.Deserialize<Welcome>(old);
+        Assert.True(older.BuoyLine);
+        Assert.False(older.Car);
     }
 
     [Fact]
