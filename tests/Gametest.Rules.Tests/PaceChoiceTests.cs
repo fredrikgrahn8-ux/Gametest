@@ -46,6 +46,52 @@ public class PaceChoiceTests
         }
     }
 
+    // The eight ways of the keys: W, W+D, D, S+D, S, S+A, A and W+A. With S the key of the run gives the jog, whichever of the two was chosen.
+    [Theory]
+    [InlineData(0, Pace.Run)]
+    [InlineData(45, Pace.Run)]
+    [InlineData(90, Pace.Run)]
+    [InlineData(135, Pace.Walk)]
+    [InlineData(180, Pace.Walk)]
+    [InlineData(-135, Pace.Walk)]
+    [InlineData(-90, Pace.Run)]
+    [InlineData(-45, Pace.Run)]
+    public void NobodyRunsBackward(double way, Pace runs)
+    {
+        foreach (var strolls in new[] { false, true })
+        {
+            foreach (var before in new double?[] { null, 0, 90, 135, 180, -135, -90 })
+            {
+                var choice = new PaceChoice();
+                choice.Look(Nothing with { Changes = strolls, Runs = true, Way = before }, 0);
+
+                choice.Look(Nothing with { Runs = true, Way = way }, 1);
+                Assert.Equal(runs, choice.Now);
+                choice.Look(Nothing with { Runs = true, Creeps = true, Way = way }, 2);
+                Assert.Equal(Pace.Creep, choice.Now);
+                choice.Look(Nothing with { Way = way }, 3);
+                Assert.Equal(strolls ? Pace.Stroll : Pace.Walk, choice.Now);
+            }
+        }
+    }
+
+    // A stick can be held anywhere, and its hand is not still.
+    [Fact]
+    public void AStickThatHoversAtTheLimitDoesNotGoToAndFro()
+    {
+        foreach (var from in new[] { 90.0, 135.0, -90.0, -135.0 })
+        {
+            var choice = new PaceChoice();
+            choice.Look(Nothing with { Runs = true, Way = from }, 0);
+            var pace = choice.Now;
+            for (var i = 0; i < 200; i++)
+            {
+                choice.Look(Nothing with { Runs = true, Way = (Math.Sign(from) * BackwardWay.From) + (9 * Math.Sin(i * 0.7)) }, i);
+                Assert.Equal(pace, choice.Now);
+            }
+        }
+    }
+
     // One who lies there has no pace to choose, and a window without the keys has no key.
     [Fact]
     public void OneWhoIsDownAndAWindowWithoutTheKeysChooseNothing()

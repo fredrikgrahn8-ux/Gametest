@@ -4,7 +4,7 @@ using Gametest.Logic.Outposts;
 namespace Gametest.Generators;
 
 /// <summary>
-/// How far one sees from a place at the outpost, or at the silo, before something is in the way: for the camera, which is to be on the player's side of it. It is worked out once from the houses' plainest form and from the plan, and asked for the few metres
+/// How far one sees from a place at the outpost, at the silo or at the fallen car, before something is in the way: for the camera, which is to be on the player's side of it. It is worked out once from the houses' plainest form and from the plan, and asked for the few metres
 /// between a player and the camera. Only what the plan has as a post is not in the way; all else is, however thin it is.
 /// </summary>
 public sealed class OutpostSight
@@ -71,6 +71,21 @@ public sealed class OutpostSight
         foreach (var wall in walls)
         {
             sight.Add(wall);
+        }
+
+        return sight;
+    }
+
+    /// <summary>Works it out for plain boxes, solid all through.</summary>
+    /// <param name="boxes">The two corners of each, in any one place's metres.</param>
+    public static OutpostSight Of(IReadOnlyList<(Vector3 Least, Vector3 Most)> boxes)
+    {
+        ArgumentNullException.ThrowIfNull(boxes);
+        var sight = new OutpostSight();
+        foreach (var box in boxes)
+        {
+            sight.solids.Add(box);
+            sight.Add(box);
         }
 
         return sight;

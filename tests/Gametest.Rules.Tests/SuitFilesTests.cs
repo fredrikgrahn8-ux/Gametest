@@ -94,6 +94,28 @@ public class SuitFilesTests
         Assert.All(own, bone => Assert.True(bone == "bag" || bone.StartsWith("skirt_", StringComparison.Ordinal), $"the client does not know the bone '{bone}'"));
     }
 
+    [Theory]
+    [InlineData("woman", "ChestPlate")]
+    [InlineData("woman", "ChestPlate1")]
+    [InlineData("woman", "ChestPlate2")]
+    [InlineData("man", "ChestPlate")]
+    [InlineData("man", "ChestPlate1")]
+    [InlineData("man", "ChestPlate2")]
+    public void TheHuntersCoatIsNotSewnTogetherOverItsSlit(string who, string part)
+    {
+        // The slit is between the strips 3 and 4: what hangs on the lower halves of both would hold it shut.
+        var path = $"client/suits/{who}_hunter.glb";
+        var bones = Bones(path).ToArray();
+        var (joints, holds) = (Numbers(path, part, "JOINTS_0", (b, i) => (int)b[i]), Numbers(path, part, "WEIGHTS_0", (b, i) => BitConverter.ToSingle(b, i * 4)));
+
+        float On(int corner, string bone) => Enumerable.Range(corner, 4).Where(i => bones[joints[i]] == bone).Sum(i => holds[i]);
+
+        var corners = Enumerable.Range(0, joints.Length / 4).Select(c => (One: On(c * 4, "skirt_3_1"), Other: On(c * 4, "skirt_4_1"))).ToArray();
+        Assert.Contains(corners, c => c.One > 0.9f);
+        Assert.Contains(corners, c => c.Other > 0.9f);
+        Assert.DoesNotContain(corners, c => Math.Min(c.One, c.Other) > 0.1f);
+    }
+
     /// <summary>The numbers of one kind that a mesh has, four for each corner, laid close as the tools do.</summary>
     private static T[] Numbers<T>(string path, string name, string kind, Func<byte[], int, T> read)
     {

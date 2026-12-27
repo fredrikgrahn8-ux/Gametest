@@ -46,7 +46,7 @@ internal sealed class WornSuit : IPersonDress
 
         own = [.. skeleton.GetChildren().OfType<MeshInstance3D>().Select(m => (m, m.Mesh, m.Skin))];
         bare = [.. own.Select(o => o.Part).Where(p => Kind(p) is "Head" or "Hands" or "Hair")];
-        skeleton.AddChild(new SuitCloth { Name = nameof(SuitCloth), Wind = state.Wind });
+        skeleton.AddChild(new SuitCloth { Name = nameof(SuitCloth), Body = body, Wind = state.Wind });
     }
 
     /// <summary>What is worn in each slot.</summary>

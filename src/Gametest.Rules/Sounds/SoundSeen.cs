@@ -164,6 +164,9 @@ public sealed record SoundSeen
     /// <summary>Whether the player strolls when it goes slowly.</summary>
     public bool Strolls { get; init; }
 
+    /// <summary>Whether all are drawn as the plain figure, whose steps are other than the two people's.</summary>
+    public bool ArePlain { get; init; }
+
     /// <summary>What the player carries, in whole kilograms as the rules count them.</summary>
     public int LoadKg { get; init; }
 

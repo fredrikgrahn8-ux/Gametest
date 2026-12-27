@@ -89,6 +89,7 @@ def coat(P, cut, pose):
 
 SKIRT = (232, 58)
 OVERLAP = 0.17          # how far the left front goes over the right, in radians, on each side of the middle
+SLIT = 0.34             # how far down the slit behind begins, as a part of the skirt's length
 OPEN = 0.24             # and how far from the middle each of them is at the hem: under the last latch the fronts go apart
 
 
@@ -118,7 +119,7 @@ def skirt(P, cut, pose):
     p = np.stack([np.cos(A) * r, cut.trunk.middle(np.full_like(A, cut.belt)) + np.sin(A) * r, z], -1).reshape(-1, 3)
     f = grid(nu, nv, False)
     mid = ((A.reshape(-1)[f].mean(1) - np.pi / 2 + np.pi) % (2 * np.pi)) - np.pi
-    f = f[~((np.abs(mid) < (a[1] - a[0]) * 0.6) & (T.reshape(-1)[f].mean(1) > 0.34))]
+    f = f[~((np.abs(mid) < (a[1] - a[0]) * 0.6) & (T.reshape(-1)[f].mean(1) > SLIT))]
     w = np.zeros((len(p), len(P.names)))
     w[:, P.at["pelvis"]] = 1
     pins = np.where(T.reshape(-1) < 0.04, 1.0, 0.0)
