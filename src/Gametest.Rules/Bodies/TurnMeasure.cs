@@ -23,6 +23,7 @@ public readonly record struct TurnSample(
 /// <param name="Wrung">How far the chest is turned from the hips.</param>
 /// <param name="HeadAside">How far the head is turned from straight ahead.</param>
 /// <param name="PitchStep">How much the chest's lean forward changes from one picture to the next.</param>
+/// <param name="ChestStep">How much the chest's turn does.</param>
 /// <param name="BarrelSwing">How far the barrel swings sideways, from end to end.</param>
 /// <param name="BarrelUpSwing">How far it swings up and down, from end to end.</param>
 /// <param name="RightPalmMm">How far the right palm comes from its point.</param>
@@ -30,13 +31,13 @@ public readonly record struct TurnSample(
 /// <param name="LeftArm">How much of the left arm's length is used.</param>
 /// <param name="EyeMm">How far the eye comes from the sight's line.</param>
 public sealed record TurnMeasure(
-    double Wrung, double HeadAside, double PitchStep, double BarrelSwing, double BarrelUpSwing, double RightPalmMm, double LeftPalmMm, double LeftArm, double EyeMm)
+    double Wrung, double HeadAside, double PitchStep, double ChestStep, double BarrelSwing, double BarrelUpSwing, double RightPalmMm, double LeftPalmMm, double LeftArm, double EyeMm)
 {
     /// <summary>So far a waist is wrung at the most, as drawn: what the step and the pose add is in it, beside <see cref="LegsTurn.MostWrung"/>.</summary>
-    public const double MostWrungDrawn = 95;
+    public const double MostWrungDrawn = 70;
 
     /// <summary>The same of who aims.</summary>
-    public const double MostWrungAiming = 68;
+    public const double MostWrungAiming = 60;
 
     /// <summary>The barrel of who aims swings no farther sideways, from end to end.</summary>
     public const double MostSwing = 0.43;
@@ -56,6 +57,12 @@ public sealed record TurnMeasure(
     /// <summary>The chest leans no more than this from one picture to the next.</summary>
     public const double MostPitchStep = 20;
 
+    /// <summary>
+    /// The chest turns no more than this from one picture to the next, sixty a second. By the rule (<see cref="LegsTurn.Chest"/>) it is 5.1 at the most, from any way to any other and however the weapon is held, and the steps swing it 1.4 beside that.
+    /// A chest that followed the legs at once would turn 7.06 for who changes from D to A with the weapon let down, before the steps' part, and up to 26 when the weapon comes up.
+    /// </summary>
+    public const double MostChestStep = 7;
+
     /// <summary>What these pictures come to. If anything in any of them is not a number, nothing that they come to is, and that does not hold.</summary>
     /// <param name="samples">The pictures, one after the other.</param>
     /// <exception cref="ArgumentException">There is no picture.</exception>
@@ -70,13 +77,14 @@ public sealed record TurnMeasure(
         // The greatest of some numbers passes over one that is none.
         if (!samples.All(s => s.IsRead))
         {
-            return new TurnMeasure(double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN);
+            return new TurnMeasure(double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN);
         }
 
         return new TurnMeasure(
             samples.Max(s => Math.Abs(ShortWay(s.Chest - s.Hips))),
             samples.Max(s => Math.Abs(ShortWay(s.Head))),
-            samples.Zip(samples.Skip(1), (one, next) => Math.Abs(ShortWay(next.Pitch - one.Pitch))).DefaultIfEmpty(0).Max(),
+            Step(samples, s => s.Pitch),
+            Step(samples, s => s.Chest),
             Swing(samples.Select(s => s.Barrel)),
             Swing(samples.Select(s => s.BarrelUp)),
             samples.Max(s => s.RightPalmMm),
@@ -93,11 +101,16 @@ public sealed record TurnMeasure(
     public bool Holds(bool aims, bool hasTool = false) =>
         Wrung <= (aims ? MostWrungAiming : MostWrungDrawn)
         && PitchStep <= MostPitchStep
+        && ChestStep <= MostChestStep
         && (aims || HeadAside <= MostHead)
         && (hasTool || (RightPalmMm <= MostRightPalmMm && LeftPalmMm <= MostLeftPalmMm))
         && (hasTool || !aims || (BarrelSwing <= MostSwing && EyeMm <= MostEyeMm));
 
     private static double ShortWay(double degrees) => Math.IEEERemainder(degrees, 360);
+
+    /// <summary>The most from one picture to the next.</summary>
+    private static double Step(IReadOnlyList<TurnSample> samples, Func<TurnSample, double> of) =>
+        samples.Zip(samples.Skip(1), (one, next) => Math.Abs(ShortWay(of(next) - of(one)))).DefaultIfEmpty(0).Max();
 
     /// <summary>From end to end, each turned the short way from the one before.</summary>
     private static double Swing(IEnumerable<double> degrees)

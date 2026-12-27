@@ -71,6 +71,9 @@ public partial class PlaceholderBody : Node3D
     private readonly GaitClipHold hold = new();
     private readonly LegsTurn way = new();
     private LegsTurned? turned;
+
+    // Whether the weapon is at the eye: the chest then follows the legs least (ChestShare).
+    private bool aims;
     private AnimationTree? tree;
     private Skeleton3D? skeleton;
     private double speed;
@@ -125,21 +128,21 @@ public partial class PlaceholderBody : Node3D
     internal bool Strolls { get; set; }
 
     /// <summary>
-    /// Which way it goes, in degrees to the right of where it faces: hips and legs turn there, and the back turns again (<see cref="LegsTurned"/>). Of the two people alone, as <see cref="Strolls"/> is.
+    /// Which way it goes, in degrees to the right of where it faces: hips and legs turn there, the chest some of the way, and the back turns again (<see cref="LegsTurned"/>). Of the two people alone, as <see cref="Strolls"/> is.
     /// </summary>
     internal double Way { get; set; }
 
     /// <summary>Whether the weapon's butt is in the shoulder: the legs then choose otherwise to the left (<see cref="LegsTurn.ShoulderedBackwardFrom"/>).</summary>
     internal bool IsShouldered { get; set; }
 
-    /// <summary>How far the weapon has the chest turned, in degrees to the right: the hips are not turned the other way so far that the waist is wrung (<see cref="LegsTurn.MostWrung"/>).</summary>
+    /// <summary>How far the weapon has the chest turned, in degrees to the right, beside what it follows the legs: the hips are not turned the other way so far that the waist is wrung (<see cref="LegsTurn.MostWrung"/>).</summary>
     internal double ChestTurned { get; set; }
 
     /// <summary>Whether it stands still on its feet: it neither walks, nor kneels, nor lies.</summary>
     internal bool StandsStill => posed is null && Playing.Clip == Gait.Idle;
 
     /// <summary>Tells the legs how to go from the next frame.</summary>
-    internal void Go(Going goes) => (ShownSpeed, Strolls, Way, IsShouldered) = (goes.Speed, goes.Strolls, goes.Way, goes.IsShouldered);
+    internal void Go(Going goes) => (ShownSpeed, Strolls, Way, IsShouldered, aims) = (goes.Speed, goes.Strolls, goes.Way, goes.IsShouldered, goes.Aims);
 
     /// <summary>How the hips and the legs of one of the two people are turned; null for today's figure.</summary>
     internal LegsTurned? Turned => turned;
@@ -349,8 +352,8 @@ public partial class PlaceholderBody : Node3D
         if (turned is not null)
         {
             pick = Gait.AsSaid(Gait.OfPeople(pick, speed, LegLengthRatio), Strolls, speed, LegLengthRatio);
-            way.Go(posed is null ? speed : 0, Way, delta, IsShouldered, ChestTurned);
-            turned.Turn(way.Legs, way.Hips);
+            way.Go(posed is null ? speed : 0, Way, delta, IsShouldered, ChestTurned, aims);
+            turned.Turn(way.Legs, way.Hips, way.Chest);
             Stance!.LegsTurned = turned.Legs;
             pick = pick with { PlayRate = pick.PlayRate * way.Along };
         }

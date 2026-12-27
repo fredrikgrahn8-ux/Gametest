@@ -355,7 +355,7 @@ public partial class WeaponHands : SkeletonModifier3D
             var animated = skeleton.GetBoneGlobalPose(spine[i]).Basis.GetRotationQuaternion();
             if (body.Turned is { Active: true } legs)
             {
-                // The hips are turned to where one goes, and the back is on the way from there to the aim: the turn is carried up by each joint, and is not the movement's own.
+                // The hips are turned to where one goes, and the back is on the way from there to the aim: the turn is carried up by each joint, up to what the chest follows, and is not the movement's own.
                 var left = new Quaternion(Vector3.Up, legs.Left(i, spine.Length));
                 chest = leans * left * Quaternion.Identity.Slerp(turned, (i + 1f) / spine.Length) * Quaternion.Identity.Slerp((left.Inverse() * animated).Normalized(), now.Lively);
                 Turn(skeleton, spine[i], chest);
@@ -367,7 +367,10 @@ public partial class WeaponHands : SkeletonModifier3D
         }
 
         var chestAt = skeleton.GetBoneGlobalPose(spine[^1]).Origin;
-        var follows = Quaternion.Identity.Slerp((chest * wanted.Inverse()).Normalized(), now.Hangs);
+        // What hangs from the chest goes with it when it follows the legs, and so do the elbows; what is in the shoulder points where the figure faces all the same. A tenth of it hangs there too, and is not turned.
+        var share = body.Turned is { Active: true } follow ? new Quaternion(Vector3.Up, follow.Chest) : Quaternion.Identity;
+        var carried = Quaternion.Identity.Slerp(share, Math.Clamp((now.Hangs - 0.1f) / 0.9f, 0, 1));
+        var follows = Quaternion.Identity.Slerp((chest * (share * wanted).Inverse()).Normalized(), now.Hangs) * carried;
         weaponNow = new Transform3D(new Basis(follows * aim * now.Weapon), chestAt + (chest * now.WeaponAt));
         PlaceHead(skeleton, aim);
         weapon.GlobalTransform = skeleton.GlobalTransform * weaponNow;
@@ -375,8 +378,8 @@ public partial class WeaponHands : SkeletonModifier3D
         var (rightUp, leftUp) = Bearing.Shrug > 0 ? (new Quaternion(Vector3.Forward, Mathf.DegToRad(Bearing.Shrug)), new Quaternion(Vector3.Back, Mathf.DegToRad(Bearing.Shrug))) : (Quaternion.Identity, Quaternion.Identity);
         Turn(skeleton, right.Shoulder, chest * now.RightShoulder * rightUp * Rest(skeleton, right.Shoulder));
         Turn(skeleton, left.Shoulder, chest * now.LeftShoulder * leftUp * Rest(skeleton, left.Shoulder));
-        PlaceArm(skeleton, 0, right, hold!.RightWrist, aim * now.RightElbow);
-        PlaceArm(skeleton, 1, left, hold.LeftWrist, aim * now.LeftElbow);
+        PlaceArm(skeleton, 0, right, hold!.RightWrist, carried * aim * now.RightElbow);
+        PlaceArm(skeleton, 1, left, hold.LeftWrist, carried * aim * now.LeftElbow);
     }
 
     private void PlaceArm(Skeleton3D skeleton, int which, HandShape arm, Limb wrist, Vector3 elbow)

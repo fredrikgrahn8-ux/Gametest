@@ -54,8 +54,10 @@ public readonly record struct PersonSeen
     /// <summary>Whether one goes at the calm walk when one goes slowly; said also of one who stands.</summary>
     public bool Strolls { get; init; }
 
-    /// <summary>What the legs are to do. Who holds a weapon at the eye takes the calm walk's steps, whichever way he goes otherwise: nobody lets it swing. That is in the picture alone; he does not stroll by it.</summary>
-    public Going Goes => new(Speed, Strolls || Aims, Way, Aims || Ready);
+    /// <summary>
+    /// What the legs are to do. Who holds a weapon at the eye takes the calm walk's steps when he goes slowly, though he does not stroll: nobody lets it swing. That is in the picture alone. At a jog he takes the jog's, as everybody does.
+    /// </summary>
+    public Going Goes => new(Speed, Strolls || Aims, Way, Aims || Ready, Aims);
 
     /// <summary>What one does.</summary>
     public Deed Deed { get; init; }

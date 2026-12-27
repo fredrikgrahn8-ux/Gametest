@@ -28,6 +28,90 @@ public class LegsTurnTests
         Assert.Equal(backward ? -1 : 1, turn.Along, 1e-6);
     }
 
+    // The chest goes some of the way after the hips: with the weapon let down two fifths of the legs' turn.
+    [Theory]
+    [InlineData(0, 0, 0, 0)]
+    [InlineData(45, 45, 30, 18)]
+    [InlineData(90, 90, 60, 36)]
+    [InlineData(135, -45, -30, -18)]
+    [InlineData(-135, 45, 30, 18)]
+    [InlineData(-90, -90, -60, -36)]
+    [InlineData(-45, -45, -30, -18)]
+    public void TheChestFollowsSomeOfTheWay(double way, double legs, double hips, double chest)
+    {
+        var turn = After(new LegsTurn(), way, 2);
+
+        Assert.Equal(legs, turn.Legs, 0.01);
+        Assert.Equal(hips, turn.Hips, 0.01);
+        Assert.Equal(chest, turn.Chest, 0.01);
+    }
+
+    // The sight is before the eye and the left arm nearly straight: whoever aims turns the chest little. The weapon has it 29 degrees to the right.
+    [Theory]
+    [InlineData(90, 10, 60)]
+    [InlineData(-45, -5.4, -21.4)]
+    public void WhoAimsTurnsTheChestLittle(double way, double chest, double hips)
+    {
+        var turn = After(new LegsTurn(), way, 2, isShouldered: true, chestTurned: 29, aims: true);
+
+        Assert.Equal(chest, turn.Chest, 0.01);
+        Assert.Equal(hips, turn.Hips, 0.01);
+    }
+
+    [Theory]
+    [InlineData(false, false, 0.4, 36)]
+    [InlineData(false, true, 0.2, 15)]
+    [InlineData(true, true, 0.12, 10)]
+    [InlineData(true, false, 0.12, 10)]
+    public void TheChestFollowsLessTheNearerTheWeaponIsToTheEye(bool aims, bool isShouldered, double of, double most) =>
+        Assert.Equal(new ChestShare(of, most), ChestShare.For(aims, isShouldered));
+
+    [Fact]
+    public void TheHipsLeadAndTheChestComesAfter()
+    {
+        var turn = After(After(new LegsTurn(), 0, 1), 90, 0.1);
+
+        Assert.True(turn.Hips / 60 >= (turn.Chest / 36) + 0.1, $"hips {turn.Hips}, chest {turn.Chest}");
+        After(turn, 90, 0.6);
+        Assert.Equal(60, turn.Hips, 1.0);
+        Assert.Equal(36, turn.Chest, 1.0);
+    }
+
+    // One taps D and A in turn, faster than the body can follow. The farthest there is, from one side where one has gone for long, is held by TurnMeasureTests.
+    [Fact]
+    public void TheChestDoesNotSnapWhenOneGoesToAndFro()
+    {
+        var turn = new LegsTurn();
+        var (chest, most) = (turn.Chest, 0.0);
+        for (var i = 0; i < 180; i++)
+        {
+            turn.Go(Jog, i / 9 % 2 == 0 ? 90 : -90, Frame);
+            most = Math.Max(most, Math.Abs(turn.Chest - chest));
+            chest = turn.Chest;
+            Assert.InRange(chest, -36, 36);
+        }
+
+        // It does move.
+        Assert.InRange(most, 1, 4);
+    }
+
+    // The weapon goes to the eye and away again while one goes to the side: how much the chest follows changes at once, and the chest does not.
+    [Fact]
+    public void TheChestDoesNotSnapWhenTheWeaponComesToTheEye()
+    {
+        var turn = After(new LegsTurn(), 90, 2);
+        var chest = turn.Chest;
+        for (var i = 0; i < 240; i++)
+        {
+            var aims = i < 120;
+            turn.Go(Jog, 90, Frame, isShouldered: aims, aims: aims);
+            Assert.InRange(Math.Abs(turn.Chest - chest), 0, 4);
+            chest = turn.Chest;
+        }
+
+        Assert.Equal(36, chest, 0.01);
+    }
+
     // With the butt in the right shoulder the chest faces to the right: straight to the left the hips are turned under it and the steps go backward, and all other ways are as before.
     [Theory]
     [InlineData(0, 0, false)]
@@ -40,39 +124,37 @@ public class LegsTurnTests
     [InlineData(-45, -45, false)]
     public void WithTheButtInTheShoulderOneStepsBackwardToTheLeft(double way, double legs, bool backward)
     {
-        var turn = After(new LegsTurn(), way, 1, isShouldered: true);
+        var turn = After(new LegsTurn(), way, 2, isShouldered: true, chestTurned: 44);
 
-        Assert.Equal(legs, turn.Legs, 1e-3);
+        Assert.Equal(legs, turn.Legs, 0.01);
         Assert.Equal(backward, turn.IsBackward);
-        // The chest is 44 degrees to the right at the most, and the waist is never wrung past a right angle, nor near it.
-        Assert.InRange(44 - turn.Hips, -20, 75);
+        // The weapon has the chest 44 degrees to the right at the most, and the waist is not wrung farther than it may be.
+        Assert.InRange(44 + turn.Chest - turn.Hips, -20, 45.01);
         for (var i = 0; i < 240; i++)
         {
-            turn.Go(Jog, way + (12 * Math.Sin(i * 0.7)), Frame, isShouldered: true);
+            turn.Go(Jog, way + (12 * Math.Sin(i * 0.7)), Frame, isShouldered: true, chestTurned: 44);
             Assert.Equal(backward, turn.IsBackward);
+            Assert.InRange(44 + turn.Chest - turn.Hips, -20, 45.01);
         }
     }
 
-    // Who carries a weapon in one of the ways to let it down has the chest turned 38 degrees to the right. The legs go where they went, and the hips not farther from the chest than a waist can be wrung.
+    // Who carries a weapon in one of the ways to let it down has the chest turned 38 degrees to the right. The legs go where they went, the chest does not follow them past the hips, and the hips are not farther from it than a waist can be wrung.
     [Theory]
-    [InlineData(0, 0, 0)]
-    [InlineData(45, 45, 30)]
-    [InlineData(90, 90, 60)]
-    [InlineData(135, -45, -30)]
-    [InlineData(-135, 45, 30)]
-    [InlineData(-90, -90, -37)]
-    [InlineData(-45, -45, -30)]
-    public void TheWaistIsNotWrungUnderAChestThatIsTurned(double way, double legs, double hips)
+    [InlineData(0, 0, 0, 0)]
+    [InlineData(45, 45, 30, 0)]
+    [InlineData(90, 90, 60, 22)]
+    [InlineData(135, -45, -25, -18)]
+    [InlineData(-135, 45, 30, 0)]
+    [InlineData(-90, -90, -43, -36)]
+    [InlineData(-45, -45, -25, -18)]
+    public void TheWaistIsNotWrungUnderAChestThatIsTurned(double way, double legs, double hips, double chest)
     {
-        var turn = new LegsTurn();
-        for (var i = 0; i < 60; i++)
-        {
-            turn.Go(Jog, way, Frame, chestTurned: 38);
-        }
+        var turn = After(new LegsTurn(), way, 2, chestTurned: 38);
 
-        Assert.Equal(legs, turn.Legs, 1e-3);
-        Assert.Equal(hips, turn.Hips, 1e-3);
-        Assert.InRange(38 - turn.Hips, -LegsTurn.MostWrung, LegsTurn.MostWrung);
+        Assert.Equal(legs, turn.Legs, 0.01);
+        Assert.Equal(hips, turn.Hips, 0.01);
+        Assert.Equal(chest, turn.Chest, 0.01);
+        Assert.InRange(38 + turn.Chest - turn.Hips, -45.01, 45.01);
     }
 
     // A chest that is turned farther than that by itself does not turn the hips.
@@ -107,7 +189,7 @@ public class LegsTurnTests
     {
         var turn = After(new LegsTurn(), 0, 2);
 
-        Assert.Equal((0, 0, 1), (turn.Legs, turn.Hips, turn.Along));
+        Assert.Equal((0, 0, 0, 1), (turn.Legs, turn.Hips, turn.Chest, turn.Along));
     }
 
     // Somebody else's way is read from whole centimetres: at any of the keys' eight ways it may waver, and the legs do not change.
@@ -129,6 +211,29 @@ public class LegsTurnTests
         }
 
         Assert.InRange(most, 0, 13);
+    }
+
+    // Nor do his shoulders tremble.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(45)]
+    [InlineData(90)]
+    [InlineData(135)]
+    [InlineData(180)]
+    [InlineData(-135)]
+    [InlineData(-90)]
+    [InlineData(-45)]
+    public void AWayThatWaversMovesTheChestLittle(double way)
+    {
+        var turn = After(new LegsTurn(), way, 2);
+        var (chest, most) = (turn.Chest, 0.0);
+        for (var i = 0; i < 240; i++)
+        {
+            turn.Go(Jog, way + (12 * Math.Sin(i * 0.7)), Frame);
+            most = Math.Max(most, Math.Abs(turn.Chest - chest));
+        }
+
+        Assert.InRange(most, 0, 1);
     }
 
     [Theory]
@@ -204,11 +309,11 @@ public class LegsTurnTests
         Assert.Equal((0, -1), (turn.Legs, turn.Along));
     }
 
-    private static LegsTurn After(LegsTurn turn, double way, double seconds, bool isShouldered = false)
+    private static LegsTurn After(LegsTurn turn, double way, double seconds, bool isShouldered = false, double chestTurned = 0, bool aims = false)
     {
         for (var i = 0; i < (int)Math.Round(seconds / Frame); i++)
         {
-            turn.Go(Jog, way, Frame, isShouldered);
+            turn.Go(Jog, way, Frame, isShouldered, chestTurned, aims);
         }
 
         return turn;

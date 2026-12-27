@@ -25,11 +25,12 @@ public class TurnMeasureTests
     {
         var most = TurnMeasure.Of([
             Good with { Head = -3, BarrelUp = -0.1, RightPalmMm = 11, EyeMm = 1 },
-            Good with { Head = 2, Pitch = 12.5, BarrelUp = 0.2, LeftPalmMm = 4.5, LeftArm = 0.95 },
+            Good with { Head = 2, Pitch = 12.5, Chest = -1.5, BarrelUp = 0.2, LeftPalmMm = 4.5, LeftArm = 0.95 },
             Good with { Pitch = 11.5 }]);
 
         Assert.Equal((3, 2.5, 11, 4.5, 0.95, 1), (most.HeadAside, most.PitchStep, most.RightPalmMm, most.LeftPalmMm, most.LeftArm, most.EyeMm));
         Assert.Equal(0.3, most.BarrelUpSwing, 1e-9);
+        Assert.Equal(1.5, most.ChestStep, 1e-9);
     }
 
     [Fact]
@@ -60,6 +61,60 @@ public class TurnMeasureTests
     [Fact]
     public void AJerkDoesNotHold() =>
         Assert.False(TurnMeasure.Of([Good, Good with { Pitch = 10 + TurnMeasure.MostPitchStep + 0.1 }]).Holds(aims: false));
+
+    // The chest that turns at once has not followed: neither for who aims nor for who has the weapon let down, nor with a tool.
+    [Fact]
+    public void AChestThatSnapsDoesNotHold()
+    {
+        var snaps = TurnMeasure.Of([Good, Good with { Chest = TurnMeasure.MostChestStep + 0.1 }]);
+
+        Assert.False(snaps.Holds(aims: false));
+        Assert.False(snaps.Holds(aims: true));
+        Assert.False(snaps.Holds(aims: false, hasTool: true));
+        Assert.True(TurnMeasure.Of([Good, Good with { Chest = TurnMeasure.MostChestStep }]).Holds(aims: false));
+    }
+
+    [Fact]
+    public void TheChestsStepIsMeasuredTheShortWay() =>
+        Assert.Equal(2, TurnMeasure.Of([Good with { Chest = 179 }, Good with { Chest = -179 }]).ChestStep, 1e-9);
+
+    // From any way to any other, with the weapon anywhere: what the rule itself gives is within the limit, with room for the 1.4 degrees that the steps add.
+    [Fact]
+    public void TheRulesOwnChestIsWithinTheLimit()
+    {
+        (bool Aims, bool IsShouldered, double Turned)[] holds = [(false, false, 0), (false, false, 38), (false, true, 44), (true, true, 29)];
+        var ways = Enumerable.Range(-12, 24).Select(i => 15.0 * i).ToList();
+        var most = 0.0;
+        foreach (var (from, to, one, other) in from a in ways from b in ways from c in holds from d in holds select (a, b, c, d))
+        {
+            var turn = new LegsTurn();
+            for (var i = 0; i < 120; i++)
+            {
+                var (way, hold, was) = (i < 60 ? from : to, i < 60 ? one : other, turn.Chest);
+                turn.Go(5, way, 1.0 / 60, hold.IsShouldered, hold.Turned, hold.Aims);
+                most = Math.Max(most, Math.Abs(turn.Chest - was));
+            }
+        }
+
+        Assert.InRange(most, 4, TurnMeasure.MostChestStep - 1.4);
+    }
+
+    // Whoever changes from one side to the other is caught if the chest does not glide.
+    [Fact]
+    public void AChestThatFollowedAtOnceWouldBePastTheLimit()
+    {
+        var turn = new LegsTurn();
+        double Share() => Math.Clamp(turn.Legs * ChestShare.AtRest.Of, -ChestShare.AtRest.Most, ChestShare.AtRest.Most);
+        var most = 0.0;
+        for (var i = 0; i < 120; i++)
+        {
+            var was = Share();
+            turn.Go(5, i < 60 ? 90 : -90, 1.0 / 60);
+            most = Math.Max(most, i < 60 ? 0 : Math.Abs(Share() - was));
+        }
+
+        Assert.True(most > TurnMeasure.MostChestStep, $"{most}");
+    }
 
     [Fact]
     public void WhoAimsMayBeWrungLess()

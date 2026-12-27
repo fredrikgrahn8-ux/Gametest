@@ -57,6 +57,14 @@ public partial class ClientWiringTests
         Assert.Contains("(now, around) = (does with { Way = does.Way + Mathf.RadToDeg(turned) }, surroundings);", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
     }
 
+    // The hips lead, and the chest goes some of the way after them.
+    [Fact]
+    public void TheChestIsTurnedByItsShare()
+    {
+        Assert.Contains("turned.Turn(way.Legs, way.Hips, way.Chest);", ClientProject.RepoFile("client", "PlaceholderBody.cs"), StringComparison.Ordinal);
+        Assert.Contains("way.Go(posed is null ? speed : 0, Way, delta, IsShouldered, ChestTurned, aims);", ClientProject.RepoFile("client", "PlaceholderBody.cs"), StringComparison.Ordinal);
+    }
+
     // What is told keeps nothing between two frames, so the figure keeps that the weapon is down, and the legs are told by it too.
     [Fact]
     public void ARunnersWeaponIsKeptDownByTheFigure()

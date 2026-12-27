@@ -81,6 +81,19 @@ public class PersonBearingTests
         Assert.Equal(6.5, PersonBearing.RunsFrom);
     }
 
+    // At the edges themselves: 6.5 is a run for who is drawn, and who had the weapon down has it up only under 6.0.
+    [Theory]
+    [InlineData(6.5, false, true)]
+    [InlineData(6.49, false, false)]
+    [InlineData(6.0, true, true)]
+    [InlineData(5.99, true, false)]
+    public void TheWeaponGoesDownFromTheRunAndUpUnderAJog(double speed, bool was, bool isDown)
+    {
+        Assert.Equal(6.0, PersonBearing.AimsAgainBelow);
+        Assert.Equal(isDown, PersonBearing.IsDownForARun(speed, was));
+        Assert.Equal(speed < 6.5, PersonBearing.CanAim(speed));
+    }
+
     [Fact]
     public void ARunUphillDoesNotRaiseAndLowerTheWeapon()
     {
