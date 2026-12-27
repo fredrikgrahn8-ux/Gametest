@@ -1,4 +1,5 @@
 using System.Globalization;
+using Gametest.Logic.Things;
 using Gametest.Rules.Bodies;
 using Godot;
 
@@ -27,6 +28,9 @@ internal sealed partial class TurnCheck : Node
     private const double Strolls = 1.7;
     private const double Jogs = 5;
     private const double Runs = 8;
+
+    // Nobody runs faster who carries so much that he is slowed the most.
+    private const double RunsLoaded = Runs * CarriedLoad.SlowestSpeedPermille / 1000;
 
     // For the weapons and the tools, which are worked out beside the pictures: in real time, whatever a picture's is.
     private const ulong MostWaitMs = 300_000;
@@ -172,10 +176,10 @@ internal sealed partial class TurnCheck : Node
     {
         foreach (var asks in new[] { Asks.Rest, Asks.Aim })
         {
-            yield return new Row($"start-{Word(asks)}", [new Part(1, 0, 0, asks), new Part(1.5, Jogs, 0, asks)]);
-            yield return new Row($"stop-{Word(asks)}", [new Part(1.5, Jogs, 0, asks), new Part(1.5, 0, 0, asks)]);
+            yield return new Row($"start-{Word(asks)}", [new Part(1, 0, 0, asks), new Part(1.5, Jogs, 0, asks)]) { Leans = asks == Asks.Rest ? (samples, _) => LeanCourse.IsForward(samples) : null };
+            yield return new Row($"stop-{Word(asks)}", [new Part(1.5, Jogs, 0, asks), new Part(1.5, 0, 0, asks)]) { Leans = asks == Asks.Rest ? (samples, _) => LeanCourse.IsUpright(samples) : null };
             yield return new Row($"side-{Word(asks)}", [new Part(1.5, Jogs, 90, asks), new Part(1.5, Jogs, -90, asks)]);
-            yield return new Row($"curve-{Word(asks)}", [new Part(1, Jogs, 0, asks), new Part(3, Jogs, 0, asks) { TurnsASecond = 90 }]) { SteadySeconds = 1 };
+            yield return new Row($"curve-{Word(asks)}", [new Part(1, Jogs, 0, asks), new Part(3, Jogs, 0, asks) { TurnsASecond = 90 }]) { SteadySeconds = 1, Leans = asks == Asks.Rest ? LeanCourse.IsInward : null };
         }
 
         // The share of the legs' turn that the chest takes is another when the weapon is at the eye.
@@ -185,6 +189,26 @@ internal sealed partial class TurnCheck : Node
         }
 
         yield return new Row("lock", [new Part(1.5, Jogs, 0, Asks.Ready), new Part(1, Jogs, 0, Asks.Aim), new Part(1, Jogs, 0, Asks.Ready)]) { Load = 1 };
+
+        // What one leans for a run and for its load comes and goes together with what one leans into the change.
+        foreach (var (name, runs, load) in new[] { ("", Runs, 0.0), ("-load", RunsLoaded, 1.0) })
+        {
+            yield return new Row($"run-start{name}", [new Part(1.5, 0, 0, Asks.Rest), new Part(1.5, runs, 0, Asks.Rest)]) { Load = load };
+            yield return new Row($"run-stop{name}", [new Part(1.5, runs, 0, Asks.Rest), new Part(1.5, 0, 0, Asks.Rest)]) { Load = load };
+        }
+
+        yield return new Row("run-stop-lock", [new Part(1.5, RunsLoaded, 0, Asks.Ready), new Part(1.5, 0, 0, Asks.Aim)]) { Load = 1 };
+
+        // Forward and backward in turn, so that the lean goes from the one end to the other.
+        foreach (var (name, seconds) in new[] { ("taps", 0.3), ("taps-fast", 0.15) })
+        {
+            yield return new Row(name, [new Part(1.5, Jogs, 0, Asks.Rest), .. Enumerable.Range(1, 20).Select(i => new Part(seconds, Jogs, 180 * (i % 2), Asks.Rest))]);
+        }
+
+        // With a tool in the hands it is PersonReach that bends the back, and not the weapon's hands.
+        yield return new Row("side-torch", [new Part(1.5, Jogs, 90, Asks.Rest), new Part(1.5, Jogs, -90, Asks.Rest)]) { Hand = InHand.Torch, SteadySeconds = 0.5, Leans = LeanCourse.IsToTheLeft };
+
+        yield return new Row("curve-torch", [new Part(1, Jogs, 0, Asks.Rest), new Part(3, Jogs, 0, Asks.Rest) { TurnsASecond = 90 }]) { Hand = InHand.Torch, SteadySeconds = 2, Leans = LeanCourse.IsInwardWithATool };
 
         // Who runs has the weapon down, whatever he has locked, and it comes up when he slows down.
         yield return new Row("run-lock", [new Part(1.5, Runs, 0, Asks.Ready), new Part(1.5, Jogs, 0, Asks.Aim)]);
@@ -277,14 +301,16 @@ internal sealed partial class TurnCheck : Node
             var settled = pictures.Where(p => row.IsSettled(p.Key)).Select(p => (row.PartAt(p.Key).Asks, row.PartAt(p.Key).Aims, Sighted: sighted[p.Key])).ToList();
             var isRefused = settled.Exists(p => p.Asks == Asks.Aim && p.Sighted < AtTheEye);
             var isOther = settled.Exists(p => p.Aims ? p.Sighted < AtTheEye : p.Sighted > 1 - AtTheEye);
+            var isAskew = row.Leans is { } leans && !leans(samples, InPictures(row.SteadySeconds));
             var says = string.Create(
                 CultureInfo.InvariantCulture,
                 $"turn-check: {name}: hips {Middle(samples, s => s.Hips):0;-0;0} chest {Middle(samples, s => s.Chest):0;-0;0}, waist {most.Wrung:0.0}, barrel {most.BarrelSwing:0.00} up {most.BarrelUpSwing:0.00}, palms {most.RightPalmMm:0.0} {most.LeftPalmMm:0.0} mm, arm {most.LeftArm:0.00}, eye {most.EyeMm:0.0} mm, head {most.HeadAside:0.0}, pitch {Middle(samples, s => s.Pitch):0.0} step {most.PitchStep:0.00}, chest step {most.ChestStep:0.00}, neck {most.Neck:0.0}, roll step {most.RollStep:0.00}");
-            GD.Print(says + (row.IsChange ? Course(row, pictures) : "") + (isRefused ? "; not aimed" : "") + (isOther ? "; the figure aims otherwise than the rule" : "") + (isUnheld ? "; the weapon is not held" : ""));
+            GD.Print(says + (row.IsChange ? Course(row, pictures) : "") + (isRefused ? "; not aimed" : "") + (isOther ? "; the figure aims otherwise than the rule" : "") + (isUnheld ? "; the weapon is not held" : "") + (isAskew ? "; leans too little or the wrong way" : ""));
             judged++;
 
+            var hasTool = row.Hand != InHand.Weapon;
             // While something changes only the hands, the jerks and the waist are asked, as of one who has the weapon let down.
-            if (isUnheld || isRefused || isOther || !(row.IsChange ? (most with { HeadAside = 0 }).Holds(aims: false) : most.Holds(settled.Exists(p => p.Sighted >= AtTheEye), row.Hand != InHand.Weapon)))
+            if (isUnheld || isRefused || isOther || isAskew || !(row.IsChange ? (most with { HeadAside = 0 }).Holds(aims: false, hasTool) : most.Holds(settled.Exists(p => p.Sighted >= AtTheEye), hasTool)))
             {
                 failed.Add(name);
             }
@@ -396,6 +422,9 @@ internal sealed partial class TurnCheck : Node
 
         /// <summary>How much of the end is steady again and said by itself; 0 for nothing.</summary>
         public double SteadySeconds { get; init; }
+
+        /// <summary>Whether what was read leans the right way and enough, where that is asked: told the pictures, and how many of the last are steady again (<see cref="LeanCourse"/>).</summary>
+        public Func<IReadOnlyList<TurnSample>, int, bool>? Leans { get; init; }
 
         public double Way => Parts[^1].Way;
 
