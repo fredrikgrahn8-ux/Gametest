@@ -20,7 +20,7 @@ public class PlaceRulesTests
         ("M is thin", nameof(PlaceRules.SomethingSolidInTheMiddle), "in the middle", () => Covering("M", Cover.Thin)),
         ("M is 135 cm high", nameof(PlaceRules.SomethingSolidInTheMiddle), "M is 135 cm high", () => High("M", 135)),
         ("M is 50 cm wide", nameof(PlaceRules.SomethingSolidInTheMiddle), "M is 125 cm high, 5", () => Placed("M", 0, 0, 50, 50)),
-        ("M is 16 m from A", nameof(PlaceRules.SomethingSolidInTheMiddle), "1600 and 1040 cm from A and B", () => Moved("M", 280, 0)),
+        ("M is 15.2 m from A", nameof(PlaceRules.SomethingSolidInTheMiddle), "1520 and 1180 cm from A and B", () => Placed("M", 170, 0, 60, 320)),
         ("M is 4.4 m nearer B", nameof(PlaceRules.SomethingSolidInTheMiddle), "1480 and 1040 cm from A and B", () => Placed("M", 220, 0, 240, 320)),
 
         ("W1 is away", nameof(PlaceRules.ThinAtHand), "A has nothing thin", () => Without("W1")),
@@ -37,7 +37,7 @@ public class PlaceRulesTests
         ("M is 5 m from W1", nameof(PlaceRules.OpenGroundToCross), "M is 500 cm from W1", () => Moved("M", -1_190 + 500 + 60, 0)),
 
         ("B1 is solid", nameof(PlaceRules.ThinOutermost), "B1 is solid", () => Covering("B1", Cover.Solid)),
-        ("NW is away", nameof(PlaceRules.ThinOutermost), "toward -x and +z", () => Without("NW")),
+        ("NW is 12.8 m out", nameof(PlaceRules.ThinOutermost), "toward -x and +z", () => Moved("NW", -1_000, 800)),
 
         ("N1 is on K1", nameof(PlaceRules.NothingOverlaps), "K1 and N1 are 0 cm apart", () => Moved("N1", -500, 1_400)),
         ("N2 is 1 m from K1", nameof(PlaceRules.NothingOverlaps), "K1 and N2 are 100 cm apart", () => Moved("N2", -500, 1_610 + 100 + 60)),
