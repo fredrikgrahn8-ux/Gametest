@@ -63,7 +63,13 @@
       },
       "minutes": 10,
       "preset": "silo-two",
-      "tried": [],
+      "tried": [
+        {
+          "system": "Linux",
+          "date": "2026-12-27",
+          "by": "AI, with a script that pressed the keys"
+        }
+      ],
       "overview": [
         {
           "what": "Bort från silon, 1 min",
@@ -93,19 +99,19 @@
           "what": "Verktygen och höljet, 2 min",
           "first": "hämtar två verktyg och arbetar",
           "second": "står stilla",
-          "you": "håll [E], och [1] efter ungefär 15 s"
+          "you": "håll [E], och [1] efter ungefär 13 s"
         },
         {
           "what": "Låset, en halv minut",
           "first": "arbetar",
           "second": "står stilla",
-          "you": "håll [E], och [1] efter ungefär 20 s"
+          "you": "håll [E], och [1] efter ungefär 18 s"
         },
         {
           "what": "Malmtanken, en halv minut",
           "first": "går ner på knä",
           "second": "står stilla",
-          "you": "håll [E] och titta"
+          "you": "vrid kameran åt sidan, och håll sedan [E]"
         }
       ],
       "steps": [
@@ -131,7 +137,8 @@
         },
         {
           "in": "first",
-          "do": "stanna och tryck [T] igen. Då stannar kvinnan i @Höger där hon är."
+          "do": "stanna och tryck [T] igen. Då stannar kvinnan i @Höger där hon är.",
+          "until": "Nere till vänster ska det stå {Your comrade stays}."
         },
         {
           "in": "first",
@@ -319,17 +326,18 @@
         {
           "in": "first",
           "do": "ställ dig tätt intill silon, vänd mot den. Rulla mushjulet *uppåt* ett hack.",
-          "until": "På kortet vid din person ska arbetssättet bytas från {safe} till {fast}. Då går arbetet mycket fortare."
+          "until": "På kortet vid din person ska det stå {fast way} i stället för {safe way}. Då går arbetet mycket fortare."
         },
         {
           "in": "first",
           "do": "håll [E]. Först tar han fram skärbrännaren, sedan börjar arbetet av sig självt. Håll kvar [E] också när du trycker [1].",
-          "until": "Håll i ungefär en minut, tills det står {Bypass the lock}. Släpp då.",
+          "until": "Håll i ungefär 45 sekunder, tills det står {Bypass the lock}. Släpp då, och vänta tills kortet säger {Take out the breaching tool}.",
+          "looksWrong": "överst står det {The valley buoy hears you}. Det är meningen att det hörs, och ingen kommer.",
           "up": [
             "E"
           ],
           "ready": {
-            "in": 15,
+            "in": 13,
             "as": "ett nytt kort på nedre delen av skärmen, med en nedräkning,",
             "sees": "Cut lost in",
             "press": "1",
@@ -338,13 +346,13 @@
         },
         {
           "in": "first",
-          "do": "håll [E] igen. Han byter till det andra verktyget, och sedan börjar låset.",
-          "until": "Håll tills det står {Free the ore tank}. Släpp då.",
+          "do": "när det står {Take out the breaching tool}: håll [E] igen. Först byter han till det andra verktyget, sedan börjar låset. Håll kvar [E] också när du trycker [1].",
+          "until": "Håll i ungefär en halv minut, tills det står {Free the ore tank}. Släpp då. Står det {Take out the breaching tool} på nedräkningens kort: tryck [1], vänta fyra sekunder och tryck [1] igen.",
           "up": [
             "E"
           ],
           "ready": {
-            "in": 20,
+            "in": 18,
             "as": "ett nytt kort på nedre delen av skärmen, med en nedräkning,",
             "sees": "Alarm in",
             "press": "1",
@@ -353,8 +361,9 @@
         },
         {
           "in": "first",
-          "do": "håll [E] i en halv minut. Han går ner på ett knä. Håll samtidigt *höger musknapp* och dra musen, så att du ser knät och rocken från sidan. Släpp när du har sett det.",
+          "do": "håll *höger musknapp* och dra musen tills du ser honom från sidan. Håll kvar musknappen, och håll sedan [E] också. Han går ner på ett knä och arbetar i en halv minut. Titta på knät och rocken, och släpp allt när du har sett det.",
           "until": "Rocken ska ligga över låret, och inget ben ska sticka igenom.",
+          "looksWrong": "medan du håller [E] står kameran stilla. Vill du se från ett annat håll: släpp [E], vrid, och håll [E] igen. Arbetet väntar så länge.",
           "up": [
             "E"
           ],
@@ -525,7 +534,6 @@
       }
     }
   ],
-  "draft": true,
   "whenAllHold": [
     {
       "in": "github",
