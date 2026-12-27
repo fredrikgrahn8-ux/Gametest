@@ -1,0 +1,60 @@
+"""The heavy combat suit: plates all round, a closed helmet with a neck guard that is one with the armour, shoulders in layers, a frame down the legs that bears the weight, and on the back the power pack that drives it and hums."""
+from heads import *  # noqa: F401,F403
+import armour
+
+BOTH = ("l", "r")
+# At how many degrees round the head the columns of a plate before the whole face are.
+SIDES = (0, 20, 42, 62, 80)
+
+
+class Suit(armour.Suit):
+    swell = 0.016
+    sealed = True
+    parts = ("neck", "gloves", "cuffs", ("feet", True), ("breastplate", True), ("backplate", True), ("neck_guard", 0.138, 0.002, (0.026, 0.050)), ("belly", 3, 50), "belts", ("groin", True), ("pack", "heavy"), ("instrument", (0.150, 0.0)), *(("shoulder", s, 1.15, 3) for s in BOTH), *(("elbow", s) for s in BOTH), *(("forearm", s, True) for s in BOTH),
+             ("wrist", True), *(("thigh", s, True) for s in BOTH), *(("shin", s, True) for s in BOTH), *(("knee", s) for s in BOTH), *(("frame", s) for s in BOTH), "head")
+
+    # It has stood in the way of most, and most of all with its shoulders: a plate and two bands there are off other suits or only primed, and what tore is welded and bolted.
+    mended = {("shoulder plate", -1): ("swapped",), ("shoulder plate", 1): ("weld", ((-0.070, 0.050), (-0.020, 0.082), (0.010, 0.140))), ("shoulder lame", 1): ("primed",), ("shin plate", -1): ("swapped",), ("thigh plate", 1): ("patch", ((0.016, 0.070), (0.040, 0.030), 0.12)),
+              ("breastplate", 0): ("patch", ((-0.090, 0.110), (0.036, 0.028), -0.20)), ("forearm plate", 1): ("weld", ((-0.030, 0.060), (0.006, 0.084), (0.034, 0.088)))}
+    battered = {"": 1.15, "shoulder plate": 1.5, "shoulder lame": 1.45, "brow": 1.25, "face plate": 1.25}
+    patches = ()
+
+    def head(self):
+        """Pressed: a heavy brow, two eyes set deep under it, and a jaw of its own that goes forward and is slotted to breathe through."""
+        self.closed()
+        self.crest(0.060, 0.007, reach=(0.056, -0.010), rivets=0.0)
+        self.face("face", (0, 20, 48, 74), [((0.034,) * 4, 0.118, 0.102, 2.1), ((0.004,) * 4, 0.118, 0.100, 2.0), ((-0.030,) * 4, 0.116, 0.096, 1.6)], "rubber", rim=0.0)
+        brow = (0, 12, 30, 52, 72, 84)
+        self.face("brow", brow, [((0.066, 0.066, 0.064, 0.058, 0.046, 0.034), 0.131, 0.114, 2.35), ((0.044, 0.044, 0.047, 0.046, 0.036, 0.022), 0.146, 0.119, 2.2), ((0.006, 0.006, 0.015, 0.025, 0.017, 0.002), 0.153, 0.121, 2.1), ((0.004, 0.004, 0.014, 0.024, 0.016, 0.001), 0.130, 0.112, 2.2)], rim=0.0)
+        for x in (1, -1):
+            turns = x * np.array([5, 30, 62.0])
+            self.add(pressed(("pane", "Helmet", STUFF["rubber"]), np.array([self.about(turns, z, self.front(turns, 0.129, 0.111, 2.0)) for z in (np.array([0.030, 0.034, 0.038]), np.array([-0.018, -0.016, -0.004]))]), self.head_bone, rim=0.0, out=V(0, -1, 0)))
+        self.jaw()
+        self.fasten("brow", self.studs("brow", [(s * a, 0.036) for s in (1, -1) for a in (10, 34, 58)]))
+        self.covers()
+
+    def jaw(self):
+        """Folded from flat sheet: a keel from the nose down to a small chin, a cheek on each side that falls away from it, upright slots beside the keel, and the filters low and far back."""
+        rows = [((0.010, -0.004, -0.008, 0.003, 0.010, 0.012), 0.134, 0.116, 2.0), ((-0.026, -0.028, -0.034, -0.030, -0.024, -0.018), 0.153, 0.115, 1.56), ((-0.092, -0.092, -0.086, -0.074, -0.064, -0.056), 0.153, 0.096, 1.42), ((-0.124, -0.122, -0.108, -0.092, -0.080, -0.070), 0.135, 0.082, 1.5)]
+        slots = [(((s * (0.030 + 0.0085 * i), 0.056 + 0.003 * i), (s * (0.028 + 0.0078 * i), 0.088 - 0.002 * i)), 0.0044, 0.0048) for s in (1, -1) for i in range(3)]
+        self.face("jaw", (0, 7, 24, 46, 68, 86), rows, rim=0.010, grooves=slots)
+        self.face("keel", (0, 6), [((-0.002, -0.006), 0.142, 0.130, 1.6), ((-0.028, -0.030), 0.160, 0.145, 1.5), ((-0.090, -0.090), 0.160, 0.135, 1.45), ((-0.115, -0.113), 0.146, 0.122, 1.5)], rim=0.010)
+        self.fasten("jaw", self.studs("jaw", [(s * a, z) for s in (1, -1) for a, z in ((74, -0.026), (40, -0.090), (30, -0.022))]))
+        for x in (1, -1):
+            self.filter_on("jaw", x * 62, -0.060)
+
+    def filter_on(self, face, turn, dz, r=0.025):
+        """A round filter that is screwed on a plate before the face."""
+        p, n = self.on_face(face, turn, dz)
+        n = unit(n + V(0, 0, -0.25))
+        self.add(turned(("filter", "Helmet", STUFF["steel"]), [(-0.008, r - 0.003), (0.006, r), (0.018, r), (0.022, r - 0.004), (0.020, r * 0.5), (0.020, 0.001)], p, n, self.head_bone, sides=(10, 44), soft=1, relief=lambda u, v, d: 0.0012 * np.sin(u / 0.0070 * 2 * np.pi) * ease(v, 0.014, 0.017) * ease(v, 0.030, 0.027)))
+
+    def closed(self, rivets=()):
+        """The shell over skull and nape that every face is put before, and the cloth that the neck turns in."""
+        self.skull(CLOSED, grow=0.028, crown=0.027, power=2.3, flare=0.004)
+        self.shell(lambda a, dz, x: -0.0014 * np.exp(-((dz + 0.010) / 0.0018) ** 2) * ease(a, 110, 118) - 0.0014 * np.exp(-((x - 0.058) / 0.0018) ** 2) * ease(dz, 0.060, 0.070), rivets)
+        self.wrap()
+
+    def covers(self, size=(0.076, 0.104, 0.030)):
+        for x in (1, -1):
+            self.cup(x, size, plated=True, dz=-0.012)

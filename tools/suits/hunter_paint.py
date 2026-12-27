@@ -112,15 +112,20 @@ def paint_skirt(self, c, q):
 
 
 def patched(c, turned):
-    """What has been mended: a piece in the lining's colour, cut with a knife, with big stitches that are not in line. A hand's breadth, so many half turns round from the right side."""
+    """What has been mended on the skirt: a hand's breadth, so many half turns round from the right side."""
     u, v = (c.v["angle"] - np.pi * turned) * 0.24, (c.v["down"] - 0.60) * 0.45
-    u, v = u + 0.10 * v, v - 0.08 * u
-    k = np.nonzero((np.abs(u) < 0.070) & (np.abs(v) < 0.064))[0]
+    u = u + 0.10 * v
+    patched_with(c, u, v - 0.08 * u, (0.056, 0.050))
+
+
+def patched_with(c, u, v, half):
+    """A piece in the lining's colour, cut with a knife, with big stitches that are not in line; u and v are from its middle, and half is its half size."""
+    k = np.nonzero((np.abs(u) < half[0] + 0.014) & (np.abs(v) < half[1] + 0.014))[0]
     if not len(k):
         return
     u, v, p = u[k], v[k], c.p[k]
-    e = np.minimum(np.minimum(0.056 + 0.06 * v - np.abs(u), 0.050 - 0.05 * u - np.abs(v)), 0.092 - np.abs(u) - np.abs(v))
-    on, s = ease(e, 0.0, 0.0008), np.where(0.056 - np.abs(u) < 0.050 - np.abs(v), v, u)
+    e = np.minimum(np.minimum(half[0] + 0.06 * v - np.abs(u), half[1] - 0.05 * u - np.abs(v)), half[0] + half[1] - 0.014 - np.abs(u) - np.abs(v))
+    on, s = ease(e, 0.0, 0.0008), np.where(half[0] - np.abs(u) < half[1] - np.abs(v), v, u)
     stitch = np.clip(1 - np.abs(e - 0.0055 - 0.0010 * noise(np.stack([s, s * 0], 1), 0.012, 231)) / 0.0010, 0, 1) * ease(np.abs((s / 0.0085) % 1 - 0.5), 0.38, 0.30)
     cc = c.some(k)
     cc.other = np.maximum(cc.other, 0.70 * on * (1 - stitch))
