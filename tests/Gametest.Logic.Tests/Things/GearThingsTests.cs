@@ -9,7 +9,15 @@ public class GearThingsTests
     public void TheTestToolMeasures()
     {
         var m = CrateMeasures.Of(GearThings.TestTool);
-        Assert.Equal(new CrateMeasures(400, 200, 150, 2486, 12_000, 800), m);
+        Assert.Equal(new CrateMeasures(400, 200, 150, 5_001, 12_000, 800), m);
+    }
+
+    [Fact]
+    public void TheToolWeighsFiveKilogramsAndTheTorchSix()
+    {
+        Assert.Equal(5_001, CrateMeasures.Of(GearThings.TestTool).WeightG);
+        Assert.Equal(5_999, CrateMeasures.Of(GearThings.CuttingTorch).WeightG);
+        Assert.Equal((12_000, 15_000), (CrateMeasures.Of(GearThings.TestTool).VolumeMl, CrateMeasures.Of(GearThings.CuttingTorch).VolumeMl));
     }
 
     [Fact]
@@ -22,8 +30,8 @@ public class GearThingsTests
     [Fact]
     public void TheSuitFitsBesideTheToolInTheBackpack()
     {
-        var tool = CrateMeasures.Of(GearThings.TestTool);
-        var suit = CrateMeasures.Of(GearThings.TestSuit);
+        var tool = Packed.Of(GearThings.TestTool);
+        var suit = Packed.Of(GearThings.TestSuit);
         Assert.Equal(BackpackFit.Fits, Backpack.Fits([tool], suit));
     }
 
@@ -43,7 +51,7 @@ public class GearThingsTests
     public void TheTorchMeasuresAsItsTableSays()
     {
         var m = CrateMeasures.Of(GearThings.CuttingTorch);
-        Assert.Equal(new CrateMeasures(500, 200, 150, 3391, 15_000, 1000), m);
+        Assert.Equal(new CrateMeasures(500, 200, 150, 5_999, 15_000, 1000), m);
     }
 
     [Fact]

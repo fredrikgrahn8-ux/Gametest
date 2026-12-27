@@ -5,8 +5,7 @@ namespace Gametest.Logic.Outposts;
 /// playing.
 /// <list type="table">
 /// <listheader><term>Figure</term><description>Value, and why</description></listheader>
-/// <item><term>Weight of one</term><description>40 g: half a silo, 500, is 20 kg, and two tools beside it stay under the backpack's 30 kg</description></item>
-/// <item><term>Volume of one</term><description>20 ml: two kilograms to the litre, as broken ore</description></item>
+/// <item><term>Weight of one</term><description>40 g: half a silo, 500, is 20 kg; with one tool it stays under the backpack's 30 kg (25 to 26 kg), and with both tools (11 kg) there is room for 475</description></item>
 /// <item><term>One weighing</term><description>100 ore, 4 kg: what a counter or a board takes at one press, so that a deal can be stopped half way</description></item>
 /// </list>
 /// </summary>
@@ -14,9 +13,6 @@ public static class Ore
 {
     /// <summary>The weight of one ore in grams.</summary>
     public const int GramsEach = 40;
-
-    /// <summary>The volume of one ore in millilitres.</summary>
-    public const int MillilitresEach = 20;
 
     /// <summary>The most ore one weighing takes.</summary>
     public const int MostPerWeighing = 100;
@@ -28,11 +24,6 @@ public static class Ore
     /// <param name="ore">The ore, 0 to <see cref="MostCarried"/>.</param>
     /// <returns>The grams.</returns>
     public static int WeightG(int ore) => Checked(ore) * GramsEach;
-
-    /// <summary>The volume of some ore in millilitres.</summary>
-    /// <param name="ore">The ore, 0 to <see cref="MostCarried"/>.</param>
-    /// <returns>The millilitres.</returns>
-    public static int VolumeMl(int ore) => Checked(ore) * MillilitresEach;
 
     private static int Checked(int ore)
     {

@@ -39,15 +39,13 @@ public class LockerTests
     }
 
     [Fact]
-    public void AnyTwoFitTheBackpackBesideAShareOfTheSilo()
+    public void OneToolWithAPackFitsBesideAShareOfTheSiloButTwoToolsDoNot()
     {
-        var things = Locker.StockOf(1).Select(s => CrateMeasures.Of(s.Recipe)).Where(m => m.WeightG < 8_000).ToList();
-        foreach (var a in things)
-        {
-            foreach (var b in things)
-            {
-                Assert.Equal(BackpackFit.Fits, Backpack.Fits([a], b, 500));
-            }
-        }
+        var things = Locker.StockOf(1).Select(s => Packed.Of(s.Recipe)).ToList();
+        var (tool, torch, pack) = (things[0], things[1], things[2]);
+        Assert.Equal(BackpackFit.Fits, Backpack.Fits([tool], pack, 500));
+        Assert.Equal(BackpackFit.Fits, Backpack.Fits([torch], pack, 500));
+        Assert.Equal(BackpackFit.TooHeavy, Backpack.Fits([tool], torch, 500));
+        Assert.Equal(BackpackFit.Fits, Backpack.Fits([tool], torch, 475));
     }
 }

@@ -264,7 +264,7 @@ public class CellEmptyingTests
         world.Open(1, last with { Place = Beside });
         world.Run(25);
         var stock = Locker.StockOf(1);
-        var room = Backpack.RoomForOre([CrateMeasures.Of(stock[0].Recipe), CrateMeasures.Of(stock[2].Recipe)], 400);
+        var room = Backpack.RoomForOre([Packed.Of(stock[0].Recipe), Packed.Of(stock[2].Recipe)], 400);
         Assert.InRange(room, 1, 299);
 
         Assert.Null(world.Empty(1, First));
@@ -398,15 +398,13 @@ public class CellEmptyingTests
         Assert.Equal(0, world.ToldTo<BackpackNear>(2).Last().Backpack);
     }
 
-    private static CrateMeasures Of(int weightG, int volumeMl) => new(100, 100, 100, weightG, volumeMl, 100);
-
     [Fact]
-    public void RoomForOreIsWhatTheWeightOrTheVolumeLeaves()
+    public void RoomForOreIsWhatTheWeightOrTheSlotsLeave()
     {
         Assert.Equal(750, Backpack.RoomForOre([], 0));
         Assert.Equal(250, Backpack.RoomForOre([], 500));
         Assert.Equal(0, Backpack.RoomForOre([], 800));
-        Assert.Equal(500, Backpack.RoomForOre([Of(10_000, 1_000)], 0));
-        Assert.Equal(100, Backpack.RoomForOre([Of(1_000, 61_000)], 100));
+        Assert.Equal(500, Backpack.RoomForOre([new Packed(ThingKind.Crate, 10_000)], 0));
+        Assert.Equal(100, Backpack.RoomForOre([.. Enumerable.Repeat(new Packed(ThingKind.Crate, 100), 12)], 100));
     }
 }

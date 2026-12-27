@@ -717,6 +717,12 @@ public partial class Match : Node3D
 
     public override void _Notification(int what)
     {
+        if (what == NotificationWMWindowFocusOut)
+        {
+            // Also in the only window, which keeps the controls: the button may come up in another.
+            bagHand.LetGo();
+        }
+
         if (smoke || slot is null || timeline is not null)
         {
             return;
@@ -741,6 +747,7 @@ public partial class Match : Node3D
     private void SetControls(bool value)
     {
         hasControls = value;
+        bagHand.LetGo();
         askingUntilMs = 0;
         gamepadPlays = false;
         controlsLine.Visible = !value;
@@ -1421,6 +1428,7 @@ public partial class Match : Node3D
         switch (@event)
         {
             case not null when handoff is not null && @event.IsActionPressed(actionNames["hand_over"]):
+                bagHand.LetGo();
                 Input.MouseMode = Input.MouseModeEnum.Visible;
                 gamepadPlays = false;
                 var pressedAt = Time.GetTicksMsec();
@@ -1433,6 +1441,8 @@ public partial class Match : Node3D
                 AskOtherToTake(pressedAt);
                 break;
             case not null when @event.IsActionPressed(actionNames["release_mouse"]):
+                bagHand.LetGo();
+
                 // Escape or Start: the mouse and the gamepad both let go. Behind the screen a click does not take the mouse again, so it comes back by itself.
                 mouseIsToComeBack |= land?.IsCovered == true && Input.MouseMode == Input.MouseModeEnum.Captured;
                 Input.MouseMode = Input.MouseModeEnum.Visible;
@@ -1441,6 +1451,13 @@ public partial class Match : Node3D
                 break;
             case not null when !Plays:
                 // Nobody sees yet what it would do.
+                break;
+            case InputEventMouseMotion motion when PointsInBag:
+                // The camera stands still meanwhile.
+                PointInBag(motion.Relative);
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left } button when PointsInBag:
+                HandInBag(button.Pressed);
                 break;
             case InputEventMouseMotion motion when Input.MouseMode == Input.MouseModeEnum.Captured:
                 Look(motion.Relative.X * CameraSettings.MouseDegreesPerPixel, motion.Relative.Y * CameraSettings.MouseDegreesPerPixel);
@@ -2200,7 +2217,7 @@ public partial class Match : Node3D
         var inHandId = 0;
         ThingKind? inHandKind = null;
         var measures = new List<CrateMeasures>();
-        var looseMeasures = new List<CrateMeasures>();
+        var loose = new List<CrateRecipe>();
         var recipes = new List<CrateRecipe>();
         var recipePlaces = new List<byte>();
         var charges = new List<int>();
@@ -2216,7 +2233,7 @@ public partial class Match : Node3D
                 measures.Add(CrateMeasures.Of(recipe));
                 if (place == 0)
                 {
-                    looseMeasures.Add(CrateMeasures.Of(recipe));
+                    loose.Add(recipe);
                 }
 
                 recipes.Add(recipe);
@@ -2241,7 +2258,7 @@ public partial class Match : Node3D
         // The speed counts everything carried, as the server's CarriedG does; the backpack line only what is in it.
         carriedG = Backpack.WeightG(measures) + Gametest.Logic.Outposts.Ore.WeightG(now.Ore);
         outpost.TakeBackpack(now);
-        var text = BackpackText.Line(looseMeasures, now.Ore);
+        var text = BackpackText.Line(loose, now.Ore);
         backpackLine.Text = text;
         backpackLine.Visible = text.Length > 0;
         var chargeText = BackpackText.Charges(recipes, now.ChargesWh is null ? null : charges);

@@ -17,7 +17,7 @@ public sealed partial class Cell
     /// A member asks something of the bank (<see cref="BankAsk"/>). Returns the booking to send, and the thing is pending
     /// until <see cref="Settle"/>; or the refusal: the desk is out of reach; a deal of this member is on its way (busy); on
     /// a deposit, no carried pack or cassette has its full charge (one in a lit lamp has not); on a withdrawal, the account has fewer cells than it
-    /// holds, the vault has no such casing, or it is too heavy or too big. Ignored for a player that is not a member, one
+    /// holds, the vault has no such casing, or it is too heavy or has no slot. Ignored for a player that is not a member, one
     /// that is downed, a byte that asks nothing, and a world without the outpost.
     /// </summary>
     /// <param name="playerId">The player.</param>

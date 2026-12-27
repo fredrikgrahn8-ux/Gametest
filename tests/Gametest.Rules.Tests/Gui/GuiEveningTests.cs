@@ -43,6 +43,17 @@ public class GuiEveningTests
         Assert.DoesNotContain(Shown(sees), i => i.Title.StartsWith("Give", StringComparison.Ordinal));
     }
 
+    // What the lift left in the open silo is told by the silo itself, out of town.
+    [Fact]
+    public void ASiloWithOreLeftIsNotEmptied()
+    {
+        var way = AtTheSilo with { XCm = Silo.XCm - 50_000, Job = Lifted with { Ore = 25 } };
+        Assert.Equal(GoalIs.Fetch, GuiMatch.StateOf(way).Goal?.What);
+        Assert.Null(GuiMatch.StateOf(way with { Job = Lifted }).Goal);
+        Assert.Null(GuiMatch.StateOf(way with { Job = Lifted with { Ore = 25, Carried = null } }).Goal);
+        Assert.Equal(GoalIs.Deliver, GuiMatch.StateOf(way with { Ore = 450 }).Goal?.What);
+    }
+
     // The server goes over to the lock's repair in the very turn of the lift. That can wait, and wants a press of its own.
     [Fact]
     public void ABrokenLockDoesNotStandBeforeTheWayHome()

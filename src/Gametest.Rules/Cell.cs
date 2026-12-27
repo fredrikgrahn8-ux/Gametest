@@ -173,10 +173,12 @@ public sealed partial class Cell
     public bool TwoHands { get; init; }
 
     /// <summary>
-    /// Whether the hands that lift the vessel aboard take the ore left in the silo at the lift's finish
-    /// (<see cref="Gametest.Logic.Work.Silo.Split"/>, in ascending id; <see cref="Taken"/>), each kept for its player
-    /// (<see cref="OreCarried"/>) and told in <see cref="JobNow.Carried"/>; false by default, so a cell that is not
-    /// told leaves the ore in the silo, as before. The cell server sets it with <see cref="Silo"/>.
+    /// Whether the hands that lift the vessel aboard take the ore left in the silo at the lift's finish: each its share
+    /// (<see cref="Gametest.Logic.Work.Silo.Split"/>, in ascending id), but no more of it than fits in its backpack
+    /// (<see cref="Backpack.RoomForOre"/>); see <see cref="Taken"/>. What each took is kept for its player
+    /// (<see cref="OreCarried"/>), and what it carries is told in <see cref="JobNow.Carried"/>. What does not fit stays in the open silo
+    /// (<see cref="SiloOre"/>) and is not given to the other. False by default, so a cell that is not
+    /// told leaves all the ore in the silo, as before. The cell server sets it with <see cref="Silo"/>.
     /// </summary>
     public bool TakesOre { get; init; }
 
@@ -293,8 +295,9 @@ public sealed partial class Cell
 
     /// <summary>
     /// The ore the silo holds in this cell's count: <see cref="Gametest.Logic.Work.Silo.Ore"/> at the start, less the
-    /// price of every step finished fast here (<see cref="JobStep.OreLost"/>), never below 0. A refused booking does not
-    /// give it back (Ruling 8).
+    /// price of every step finished fast here (<see cref="JobStep.OreLost"/>), what the lift took (<see cref="TakesOre"/>)
+    /// and what was fetched since (<see cref="TryFetchOre"/>), never below 0. A refused booking does not give it back
+    /// (Ruling 8); once the silo is lifted, the ledger's next answer sets the count right.
     /// </summary>
     public int SiloOre { get; private set; } = Gametest.Logic.Work.Silo.Ore;
 
@@ -309,9 +312,9 @@ public sealed partial class Cell
     private readonly Dictionary<string, int> oreLosses = [];
 
     /// <summary>
-    /// The ore taken from the silo in the last <see cref="Work"/> call, for the log: each lifting hand, in ascending
-    /// id, its share (1 or more) and whether it lies on one anchor point; empty after a call that did not count, as
-    /// <see cref="Finished"/>.
+    /// The ore taken from the silo in the last <see cref="Work"/> call, for the log: each lifting hand that got some, in
+    /// ascending id, what it took of its share (1 or more) and whether it lies on one anchor point; a hand with no room for
+    /// any is not here. Empty after a call that did not count, as <see cref="Finished"/>.
     /// </summary>
     public IReadOnlyList<(int PlayerId, int Ore, bool OneAnchor)> Taken { get; private set; } = [];
 
@@ -528,9 +531,10 @@ public sealed partial class Cell
     /// safely has its reason cleared. A step finished takes its price in the way it was finished in from
     /// <see cref="SiloOre"/>, at most what is left, once, under the keeper's id, is listed in <see cref="Finished"/>, and
     /// its watch starts fresh. With <see cref="TakesOre"/>, a step whose finish leaves the silo done hands the ore left
-    /// in it to the keepers that worked it, in ascending id, split by <see cref="Gametest.Logic.Work.Silo.Split"/> and
+    /// in it to the keepers that worked it, in ascending id, split by <see cref="Gametest.Logic.Work.Silo.Split"/>, each as
+    /// much of its share as fits in its backpack, and
     /// on one anchor point when the step says so in its way (<see cref="JobStep.OneAnchor"/>); <see cref="SiloOre"/>
-    /// becomes 0, and each share of 1 or more is kept for its player and listed in <see cref="Taken"/>. Each available
+    /// falls by what they took, and each that took 1 or more has it kept for it and is listed in <see cref="Taken"/>. Each available
     /// step not worked this turn takes the way its hand wants, when the hand is a
     /// member.
     /// With <see cref="Disturbs"/>, each available step's watch then looks once at the step's disturbance in the step's
@@ -702,19 +706,21 @@ public sealed partial class Cell
                 step.Watch.NextStep();
                 if (TakesOre && breaching && current.Done)
                 {
-                    // The hands that worked the last step take what the silo holds, the lower id first.
+                    // The hands that worked the last step take what the silo holds, the lower id first: each as much of
+                    // its share as fits in its backpack, and the rest stays.
                     List<int> lifters = [.. able.Take(step.Needs).Order()];
                     var shares = Gametest.Logic.Work.Silo.Split(SiloOre, lifters.Count);
                     var oneAnchor = step.Step.OneAnchor(job.Way);
-                    SiloOre = 0;
                     for (var i = 0; i < lifters.Count; i++)
                     {
-                        if (shares[i] >= 1)
+                        var takes = Math.Min(shares[i], RoomForOreOf(lifters[i]));
+                        if (takes >= 1)
                         {
-                            carried[lifters[i]] = (OreCarried(lifters[i]) + shares[i], oneAnchor);
-                            members[lifters[i]].Ore += shares[i];
+                            SiloOre -= takes;
+                            carried[lifters[i]] = (OreCarried(lifters[i]) + takes, oneAnchor);
+                            members[lifters[i]].Ore += takes;
                             members[lifters[i]].HoldingsAt = turn;
-                            taken.Add((lifters[i], shares[i], oneAnchor));
+                            taken.Add((lifters[i], takes, oneAnchor));
                         }
                     }
                 }
@@ -1143,8 +1149,8 @@ public sealed partial class Cell
         }
     }
 
-    /// <summary>Whether the cell server asks the ledger where the things are after <paramref name="turn"/>: every <see cref="ThingsAskEveryTurns"/>th turn, when the cell knows of a crate or has the outpost.</summary>
-    public bool AsksThings(uint turn) => (recipes.Count > 0 || Outpost) && turn % ThingsAskEveryTurns == 0;
+    /// <summary>Whether the cell server asks the ledger where the things are after <paramref name="turn"/>: every <see cref="ThingsAskEveryTurns"/>th turn, when the cell knows of a crate, has the outpost, or takes ore, whose count is the ledger's.</summary>
+    public bool AsksThings(uint turn) => (recipes.Count > 0 || AsksHoldings) && turn % ThingsAskEveryTurns == 0;
 
     /// <summary>The ids of the crates a member carries, in the order it took them; none for a player that is not a member.</summary>
     public IReadOnlyList<int> CarriedBy(int playerId) => members.TryGetValue(playerId, out var member) ? [.. member.Carried] : [];
@@ -1156,11 +1162,10 @@ public sealed partial class Cell
 
     /// <summary>
     /// Whether the player acts in, or receives by, a booking on its way to the ledger, or carries a cell with a lump on
-    /// its way (<see cref="Lumps"/>), or has a deal or a take of ore on its way.
+    /// its way (<see cref="Lumps"/>), or has a deal, a take or a fetch of ore on its way.
     /// </summary>
     public bool HasPendingThings(int playerId) =>
-        HoldingsOnTheirWay(playerId)
-        || pending.Values.Any(p => p.Actor == playerId || p.Receiver == playerId)
+        IsBooking(playerId)
         || (members.TryGetValue(playerId, out var member) && member.Carried.Any(id => id >= 1 && cellCharges.InFlightOf(id) > 0));
 
     /// <summary>
@@ -1558,10 +1563,10 @@ public sealed partial class Cell
     /// there. Returns <see cref="ThingRefusal.None"/> when the move started, or the thing is already there; else the
     /// refusal, in this order: a place above 17 does not go there; thing 0 while a move is under way is busy; thing 0
     /// with place 0, or with nothing that goes there, is nothing goes there; a thing not carried is not yours; a pending one is not free; into a backpack it does not
-    /// fit is too heavy or too big; then the move's own refusals (<see cref="Gear.Start"/>). A thing in the backpack
+    /// fit is too heavy or has no slot; then the move's own refusals (<see cref="Gear.Start"/>). A thing in the backpack
     /// asked into a hand place another thing holds swaps with it in one move (<see cref="Gear.StartSwap"/>), so thing 0
     /// into a held tool hand swaps in the first tool in the backpack: the outgoing thing must fit the backpack with the
-    /// incoming one gone (too heavy or too big) and must not be pending (not free). Null for a player that is not a
+    /// incoming one gone (too heavy or no slot) and must not be pending (not free). Null for a player that is not a
     /// member (ignored). Never throws on a client's values.
     /// </summary>
     public ThingRefusal? TryPlace(int playerId, int thingId, byte place, uint turn)
@@ -1721,9 +1726,10 @@ public sealed partial class Cell
     /// <summary>
     /// A member asks to pick up the crate <paramref name="thingId"/>, or with 0 the nearest free crate, lying within
     /// <see cref="PickUpReachCm"/> of its feet. Returns the booking to send, and the crate is pending until
-    /// <see cref="Settle"/>; or the refusal: out of reach, not free (pending, or carried by a member), too many
-    /// already (<see cref="Gametest.Logic.Outposts.Locker.MostAlong"/>), too heavy or too
-    /// big for what it carries and has on its way. A player that is not a member is ignored (no booking, no refusal).
+    /// <see cref="Settle"/>; or the refusal: out of reach, not free (pending, or carried by a member, or the ledger has yet to
+    /// say what one who joined holds), too many
+    /// already (<see cref="Gametest.Logic.Outposts.Locker.MostAlong"/>), too heavy or no
+    /// slot for it beside what it carries and has on its way. A player that is not a member is ignored (no booking, no refusal).
     /// </summary>
     public ThingAction TryPickUp(int playerId, int thingId, uint turn)
     {
@@ -1767,6 +1773,11 @@ public sealed partial class Cell
             return ThingAction.Refused(elsewhere ? ThingRefusal.NotFree : ThingRefusal.OutOfReach);
         }
 
+        if (member.IsUnheard)
+        {
+            return ThingAction.Refused(ThingRefusal.NotFree);
+        }
+
         var thing = inReach[index];
         if ((TooManyAlong(playerId, thing.Id) ?? FitFor(playerId, thing.Recipe)) is { } full)
         {
@@ -1803,8 +1814,8 @@ public sealed partial class Cell
     /// <summary>
     /// A member asks to hand the crate <paramref name="thingId"/> it carries, or with 0 its first free one, to
     /// <paramref name="toPlayer"/>, another member of this cell within <see cref="GiveReachCm"/>. Returns the booking, or
-    /// the refusal: not free, not yours, no one to give to (not a member here, itself, or out of reach), or too heavy
-    /// or too big for the receiver.
+    /// the refusal: not free, not yours, no one to give to (not a member here, itself, or out of reach), not free while
+    /// the ledger has yet to say what a receiver who joined holds, or too heavy or no slot for it at the receiver.
     /// </summary>
     public ThingAction TryGive(int playerId, int thingId, int toPlayer, uint turn)
     {
@@ -1821,6 +1832,11 @@ public sealed partial class Cell
         if (toPlayer == playerId || !members.TryGetValue(toPlayer, out var receiver) || LiesDown(toPlayer, out _) || DistanceCm(member.State, receiver.State) > GiveReachCm)
         {
             return ThingAction.Refused(ThingRefusal.NoOneToGive);
+        }
+
+        if (receiver.IsUnheard)
+        {
+            return ThingAction.Refused(ThingRefusal.NotFree);
         }
 
         var id = thingId > 0 ? thingId : member.Carried.First(c => !pending.ContainsKey(c));
@@ -1916,6 +1932,7 @@ public sealed partial class Cell
     {
         ArgumentNullException.ThrowIfNull(reply);
         TakeHoldings(reply.Holdings, askedTurn);
+        HearOfThoseWhoJoined(askedTurn);
         TakeBackpacks(reply, askedTurn);
         bool Kept(int id) => pending.ContainsKey(id) || (changedAt.TryGetValue(id, out var at) && at >= askedTurn);
 
@@ -2007,21 +2024,30 @@ public sealed partial class Cell
         || (member.Gear.Moving is { To: GearPlace.None } into && into.Thing == id)
         || (member.Gear.Moving is { IsSwap: true } swap && swap.Out == id));
 
-    // Too heavy or too big when the crate is added to what the player's backpack holds (InBackpack) and has on its way to
-    // it, off the ground, from another's hand or out of a backpack that lies there, but not the thing that is to go in (except); null when it fits.
-    private ThingRefusal? FitFor(int playerId, CrateRecipe recipe, int except = 0)
+    // The things a player's backpack holds (InBackpack) and has on its way to it, off the ground, from another's hand or
+    // out of a backpack that lies there, but not the thing that is to go in (except).
+    private Packed[] PackedOf(int playerId, int except = 0)
     {
         var incoming = pending.Where(p => p.Value.Gains && p.Value.Receiver == playerId).Select(p => p.Key);
         var inBackpack = members.TryGetValue(playerId, out var member) ? InBackpack(member) : [];
-        var emptied = OutOfABackpack(playerId);
-        CrateMeasures[] carried = [.. inBackpack.Concat(incoming).Concat(emptied.Things).Distinct().Where(id => id != except && recipes.ContainsKey(id)).Select(id => CrateMeasures.Of(recipes[id]))];
-        return Backpack.Fits(carried, CrateMeasures.Of(recipe), OreOf(playerId) + emptied.Ore) switch
+        return [.. inBackpack.Concat(incoming).Concat(OutOfABackpack(playerId).Things).Distinct().Where(id => id != except && recipes.ContainsKey(id)).Select(id => Packed.Of(recipes[id]))];
+    }
+
+    // The ore a player's backpack holds, and has on its way to it.
+    private int OrePackedOf(int playerId) => OreOf(playerId) + OutOfABackpack(playerId).Ore;
+
+    // Too heavy or no slot when the crate is added to what the player's backpack holds and has on its way to it (PackedOf);
+    // null when it fits.
+    private ThingRefusal? FitFor(int playerId, CrateRecipe recipe, int except = 0) =>
+        Backpack.Fits(PackedOf(playerId, except), Packed.Of(recipe), OrePackedOf(playerId)) switch
         {
             BackpackFit.TooHeavy => ThingRefusal.TooHeavy,
-            BackpackFit.TooBig => ThingRefusal.TooBig,
+            BackpackFit.NoSlot => ThingRefusal.NoSlot,
             _ => null,
         };
-    }
+
+    // How much more ore fits beside what the player's backpack holds and has on its way to it.
+    private int RoomForOreOf(int playerId) => Backpack.RoomForOre(PackedOf(playerId), OrePackedOf(playerId));
 
     private static int? CrateIdOf(string asset) =>
         LedgerAssets.IsThing(asset) && int.TryParse(asset.AsSpan(asset.IndexOf('-', StringComparison.Ordinal) + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var id)
@@ -2175,11 +2201,12 @@ public sealed partial class Cell
     /// Adds a new player at the place the world module gave it, with the place's number in the preset, counted from 1
     /// (0 when it is not known), and its helmet, which the welcome tells it. One who has been here before comes back with the
     /// <paramref name="condition"/> it left in, and when it left lying down, with the turn it called for help in
-    /// (<paramref name="calledAt"/>, 0 for none); without a condition it is fresh.
+    /// (<paramref name="calledAt"/>, 0 for none); without a condition it is fresh. When it is <paramref name="unheard"/>, the ledger
+    /// is asked what it holds and has not said it yet: until then nothing more goes into its backpack (Cell.Unheard.cs).
     /// </summary>
-    public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple, Condition? condition = null, uint calledAt = 0)
+    public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple, Condition? condition = null, uint calledAt = 0, bool unheard = false)
     {
-        Add(playerId, new Member(place, null, placeNumber, helmet, condition ?? Condition.Fresh, 0, new TurnCredit(Turn)) { OrderToTell = Outpost, CalledAt = calledAt == 0 ? null : calledAt });
+        Add(playerId, new Member(place, null, placeNumber, helmet, condition ?? Condition.Fresh, 0, new TurnCredit(Turn)) { OrderToTell = Outpost, CalledAt = calledAt == 0 ? null : calledAt, IsUnheard = unheard });
         return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather, WorkSites, Silo, Outpost, BuoyLine, Car);
     }
 

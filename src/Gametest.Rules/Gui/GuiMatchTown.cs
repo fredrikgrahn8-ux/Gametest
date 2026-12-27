@@ -104,10 +104,11 @@ public static partial class GuiMatch
         Goal To(GoalIs what, int xCm, int zCm) => new(what, SideOf(sees, xCm, zCm), (int)Math.Round(Math.Sqrt(Squared(sees, xCm, zCm)) / 100));
     }
 
-    // The ledger's word where it is told, in town, and else the silo's own.
-    private static bool IsEmptied(ClientSees sees) => sees.Outpost is { } now ? now.SiloOre <= 0 : IsLifted(sees.Job);
+    // The ledger's word where it is told, in town, and else the silo's own: an open one can have some left.
+    private static bool IsEmptied(ClientSees sees) => sees.Outpost is { } now ? now.SiloOre <= 0 : IsLifted(sees.Job) && !(sees.Job is { Carried: not null, Ore: > 0 });
 
-    private static bool IsLifted(JobNow? job) => job is not null && (job.Job == (byte)JobKind.Repair || JobText.StepOf(job) >= Silo.Steps.Count);
+    // Whether the lift is done, also where a broken lock is left to mend.
+    internal static bool IsLifted(JobNow? job) => job is not null && (job.Job == (byte)JobKind.Repair || JobText.StepOf(job) >= Silo.Steps.Count);
 
     // Two tools out of the locker would keep those in the player's own backpack from going along.
     private static bool NeedsPacking(ClientSees sees) => sees.Distress?.Own is null &&

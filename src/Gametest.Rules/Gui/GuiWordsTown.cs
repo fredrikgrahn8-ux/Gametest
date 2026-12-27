@@ -76,10 +76,16 @@ public static partial class GuiWords
         ? Text($"A silo {ToTheSilo} holds {siloOre} ore.")
         : $"The silo {ToTheSilo} has been emptied.");
 
-    /// <summary>What to do for one's own order.</summary>
-    public static string YourOrderWhy(long siloOre) => siloOre > 0
-        ? $"Open the silo {ToTheSilo}, and carry the ore here."
-        : $"The silo {ToTheSilo} has been emptied.";
+    /// <summary>
+    /// What to do for one's own order. The board is told how much ore the silo has and not whether it is open; but all the work
+    /// done fast loses no more than <see cref="Silo.OreLost"/>, so where more than that is gone the lift has been.
+    /// </summary>
+    public static string YourOrderWhy(long siloOre) => siloOre switch
+    {
+        <= 0 => $"The silo {ToTheSilo} has been emptied.",
+        _ when siloOre < Silo.Ore - Silo.OreLost(WorkWay.Fast) => Text($"The silo {ToTheSilo} is open, with {siloOre} ore left in it. Carry it here."),
+        _ => $"Open the silo {ToTheSilo}, and carry the ore here.",
+    };
 
     /// <summary>The same for one who has read it: where the silo is, or that nothing is left there.</summary>
     public static string SiloIs(long siloOre) => siloOre > 0 ? "silo " + ToTheSilo : "the silo is emptied";

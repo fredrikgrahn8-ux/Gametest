@@ -142,8 +142,11 @@ public sealed record ClientSees
     /// <summary>Whether the bag is open.</summary>
     public bool BagOpen { get; init; }
 
-    /// <summary>The thing chosen in it, 0 for the first.</summary>
-    public int ChosenId { get; init; }
+    /// <summary>What lies in which of its slots (<see cref="BagSlots"/>). Left out it is as they put what is carried, in its order.</summary>
+    public IReadOnlyList<BagSlot> Slots { get; init; } = [];
+
+    /// <summary>The slot chosen in it; one where nothing lies is as the first where something does.</summary>
+    public int ChosenSlot { get; init; }
 
     /// <summary>The things seen on the ground.</summary>
     public IReadOnlyList<ThingSeen> Things { get; init; } = [];

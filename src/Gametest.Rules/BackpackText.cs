@@ -10,37 +10,29 @@ public static class BackpackText
     private const int GramsPerTenthKilogram = 100;
     private const int TenthsPerKilogram = 10;
     private const int GramsPerKilogram = 1000;
-    private const int MillilitresPerLitre = 1000;
     private const int WhPerHundredthKilowattHour = 10;
 
     /// <summary>
-    /// The HUD line "backpack 5.8 of 30 kg, 53 of 65 l": the carried weight in kilograms to one decimal and the
-    /// volume in litres, both rounded half up, against the backpack's limits. Empty when nothing is carried.
+    /// The HUD line "backpack 5.8 of 30 kg, 1 of 16 slots": the weight in kilograms to one decimal, rounded half up, and
+    /// the slots that are taken, against the backpack's limits. Empty when nothing lies in it.
     /// </summary>
-    /// <param name="carried">What the backpack holds, from the newest <see cref="BackpackNow"/>.</param>
-    /// <param name="ore">The ore in it, which weighs and fills with the rest (<see cref="Gametest.Logic.Outposts.Ore"/>).</param>
+    /// <param name="inBag">What lies in the backpack, from the newest <see cref="BackpackNow"/>.</param>
+    /// <param name="ore">The ore in it, which weighs and takes slots with the rest (<see cref="Gametest.Logic.Outposts.Ore"/>).</param>
     /// <returns>The line, or an empty string.</returns>
-    public static string Line(IReadOnlyList<CrateMeasures> carried, int ore = 0)
+    public static string Line(IReadOnlyList<CrateRecipe> inBag, int ore = 0)
     {
-        ArgumentNullException.ThrowIfNull(carried);
-        if (carried.Count == 0 && ore == 0)
+        ArgumentNullException.ThrowIfNull(inBag);
+        if (inBag.Count == 0 && ore == 0)
         {
             return "";
         }
 
-        long grams = Gametest.Logic.Outposts.Ore.WeightG(ore);
-        long millilitres = Gametest.Logic.Outposts.Ore.VolumeMl(ore);
-        foreach (var c in carried)
-        {
-            grams += c.WeightG;
-            millilitres += c.VolumeMl;
-        }
-
+        Packed[] packed = [.. inBag.Select(Packed.Of)];
+        var grams = Backpack.WeightG(packed, ore);
         var tenths = (grams + (GramsPerTenthKilogram / 2)) / GramsPerTenthKilogram;
-        var litres = (millilitres + (MillilitresPerLitre / 2)) / MillilitresPerLitre;
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"backpack {tenths / TenthsPerKilogram}.{tenths % TenthsPerKilogram} of {Backpack.MaxWeightG / GramsPerKilogram} kg, {litres} of {Backpack.MaxVolumeMl / MillilitresPerLitre} l");
+            $"backpack {tenths / TenthsPerKilogram}.{tenths % TenthsPerKilogram} of {Backpack.MaxWeightG / GramsPerKilogram} kg, {Backpack.SlotsUsed(packed, ore)} of {Backpack.Slots} slots");
     }
 
     /// <summary>
@@ -130,9 +122,9 @@ public static class BackpackText
     {
         ThingRefusal.OutOfReach => "out of reach",
         ThingRefusal.TooHeavy => "too heavy",
-        ThingRefusal.TooBig => "too big",
+        ThingRefusal.NoSlot => "no room",
         ThingRefusal.NotYours => "not yours",
-        ThingRefusal.NotFree => "someone else has it",
+        ThingRefusal.NotFree => "not free now",
         ThingRefusal.NoOneToGive => "no one to give to",
         ThingRefusal.DoesNotGoThere => "it does not go there",
         ThingRefusal.PlaceTaken => "that place is taken",

@@ -1,3 +1,4 @@
+using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 using Xunit;
 
@@ -5,26 +6,115 @@ namespace Gametest.Logic.Tests.Things;
 
 public class BackpackTests
 {
-    private static CrateMeasures Thing(int weightG, int volumeMl) => new(100, 100, 100, weightG, volumeMl, 1);
+    private static readonly Packed Small = Packed.Of(new CrateRecipe(100, 100, 100, 6, 300, 1));
+    private static readonly Packed Pack = Packed.Of(CellThings.Pack);
+
+    private static Packed[] Many(Packed thing, int count) => [.. Enumerable.Repeat(thing, count)];
+
+    private static Packed Crate(int weightG) => new(ThingKind.Crate, weightG);
 
     [Fact]
-    public void TheLimitsAreThirtyKilogramsAndSixtyFiveLitres()
+    public void TheLimitsAreThirtyKilogramsAndSixteenSlots()
     {
         Assert.Equal(30_000, Backpack.MaxWeightG);
-        Assert.Equal(65_000, Backpack.MaxVolumeMl);
+        Assert.Equal(16, Backpack.Slots);
+        Assert.Equal(50, Backpack.OreInOneSlot);
     }
 
     [Fact]
-    public void OneFirstCrateFitsAnEmptyBackpack()
+    public void OnlyPacksLieSeveralInASlot() =>
+        Assert.All(Enum.GetValues<ThingKind>(), kind => Assert.Equal(kind == ThingKind.Pack ? 5 : 1, Backpack.InOneSlot(kind)));
+
+    [Fact]
+    public void AThingIsPackedByItsKindAndItsWeight()
     {
-        Assert.Equal(BackpackFit.Fits, Backpack.Fits([], CrateMeasures.Of(CrateRecipe.First)));
+        Assert.Equal(new Packed(ThingKind.Crate, 96), Small);
+        Assert.Equal(new Packed(ThingKind.Pack, 1_000), Pack);
+        Assert.Throws<ArgumentNullException>(() => Packed.Of(null!));
     }
 
     [Fact]
-    public void ASecondFirstCrateIsTooBig()
+    public void SixteenThingsFitAndASeventeenthHasNoSlot()
     {
-        var first = CrateMeasures.Of(CrateRecipe.First);
-        Assert.Equal(BackpackFit.TooBig, Backpack.Fits([first], first));
+        Assert.Equal(BackpackFit.Fits, Backpack.Fits(Many(Small, 15), Small));
+        Assert.Equal(BackpackFit.NoSlot, Backpack.Fits(Many(Small, 16), Small));
+    }
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(5, 1)]
+    [InlineData(6, 2)]
+    [InlineData(30, 6)]
+    public void FivePacksAreOneSlotWhateverTheirCharge(int packs, int slots) =>
+        Assert.Equal(slots, Backpack.SlotsUsed(Many(Pack, packs), 0));
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 1)]
+    [InlineData(50, 1)]
+    [InlineData(51, 2)]
+    [InlineData(750, 15)]
+    public void FiftyOreAreOneSlot(int ore, int slots) => Assert.Equal(slots, Backpack.SlotsUsed([], ore));
+
+    [Fact]
+    public void EachKindIsRoundedUpByItself() =>
+        Assert.Equal(3 + 2 + 1 + 2, Backpack.SlotsUsed([Pack, .. Many(Small, 3), .. Many(Pack, 5), Packed.Of(GearThings.TestSuit)], 60));
+
+    [Fact]
+    public void AFullBagTakesOneMoreInAPileThatIsBegun()
+    {
+        Assert.Equal(BackpackFit.Fits, Backpack.Fits([.. Many(Small, 15), Pack], Pack));
+        Assert.Equal(30, Backpack.RoomForOre(Many(Small, 15), 20));
+        Assert.Equal(BackpackFit.Fits, Backpack.WhyNoMoreOre(Many(Small, 15), 49));
+        Assert.Equal(BackpackFit.NoSlot, Backpack.WhyNoMoreOre(Many(Small, 15), 50));
+    }
+
+    [Fact]
+    public void WhatIsTooHeavyAndHasNoSlotIsTooHeavy()
+    {
+        Assert.Equal(BackpackFit.TooHeavy, Backpack.Fits(Many(Small, 16), new Packed(ThingKind.Tool, 30_000)));
+        Assert.Equal(BackpackFit.TooHeavy, Backpack.WhyNoMoreOre([Crate(29_000), .. Many(Small, 15)], 0));
+    }
+
+    [Fact]
+    public void AnEmptyBagHolds750Ore()
+    {
+        Assert.Equal(750, Backpack.RoomForOre([], 0));
+        Assert.Equal((0, BackpackFit.TooHeavy), (Backpack.RoomForOre([], 750), Backpack.WhyNoMoreOre([], 750)));
+        Assert.Equal(BackpackFit.Fits, Backpack.WhyNoMoreOre([], 749));
+    }
+
+    // One ore more fits exactly when there is room for some, whatever lies in the bag.
+    [Fact]
+    public void TheRoomAndTheReasonAgree()
+    {
+        foreach (var crates in Enumerable.Range(0, 19))
+        {
+            foreach (var ore in new[] { 0, 1, 49, 50, 51, 500, 710, 750, 751, 800 })
+            {
+                Packed[] bag = [Pack, .. Many(Small, crates)];
+                Assert.Equal(Backpack.RoomForOre(bag, ore) > 0, Backpack.WhyNoMoreOre(bag, ore) == BackpackFit.Fits);
+            }
+        }
+    }
+
+    [Fact]
+    public void AnOverfullBagTakesNoMore()
+    {
+        Assert.Equal(0, Backpack.RoomForOre(Many(Small, 18), 0));
+        Assert.Equal(0, Backpack.RoomForOre([new Packed(ThingKind.Tool, 11_000)], 500));
+        Assert.Equal(BackpackFit.NoSlot, Backpack.Fits([.. Many(Small, 17), Pack], Pack));
+    }
+
+    [Fact]
+    public void TheMostOreThatCanBeCarriedIsTooHeavy() =>
+        Assert.Equal((0, BackpackFit.TooHeavy), (Backpack.RoomForOre([], Ore.MostCarried), Backpack.WhyNoMoreOre([], Ore.MostCarried)));
+
+    [Fact]
+    public void LessThanNoOreIsRefused()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => Backpack.SlotsUsed([], -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Backpack.RoomForOre([], -1));
     }
 
     [Fact]
@@ -32,64 +122,48 @@ public class BackpackTests
     {
         Assert.Equal(0, (int)BackpackFit.Fits);
         Assert.Equal(1, (int)BackpackFit.TooHeavy);
-        Assert.Equal(2, (int)BackpackFit.TooBig);
+        Assert.Equal(2, (int)BackpackFit.NoSlot);
     }
 
     [Fact]
     public void ExactlyTheWeightLimitFitsAndOneGramMoreIsTooHeavy()
     {
-        Assert.Equal(BackpackFit.Fits, Backpack.Fits([Thing(10_000, 1)], Thing(20_000, 1)));
-        Assert.Equal(BackpackFit.TooHeavy, Backpack.Fits([Thing(10_000, 1)], Thing(20_001, 1)));
+        Assert.Equal(BackpackFit.Fits, Backpack.Fits([Crate(10_000)], Crate(20_000)));
+        Assert.Equal(BackpackFit.TooHeavy, Backpack.Fits([Crate(10_000)], Crate(20_001)));
     }
 
     [Fact]
-    public void ExactlyTheVolumeLimitFitsAndOneMillilitreMoreIsTooBig()
+    public void ThingsAndOreAlreadyCarriedAllCount()
     {
-        Assert.Equal(BackpackFit.Fits, Backpack.Fits([Thing(1, 30_000)], Thing(1, 35_000)));
-        Assert.Equal(BackpackFit.TooBig, Backpack.Fits([Thing(1, 30_000)], Thing(1, 35_001)));
-    }
-
-    [Fact]
-    public void ThingsAlreadyCarriedAllCount()
-    {
-        var carried = new[] { Thing(10_000, 1), Thing(10_000, 1), Thing(9_000, 1) };
-        Assert.Equal(BackpackFit.Fits, Backpack.Fits(carried, Thing(1_000, 1)));
-        Assert.Equal(BackpackFit.TooHeavy, Backpack.Fits(carried, Thing(1_001, 1)));
-    }
-
-    [Fact]
-    public void AThingBothTooHeavyAndTooBigIsTooHeavy()
-    {
-        Assert.Equal(BackpackFit.TooHeavy, Backpack.Fits([], Thing(30_001, 65_001)));
-    }
-
-    [Fact]
-    public void AThingFarOverTheVolumeIsTooBigNotTooHeavy()
-    {
-        Assert.Equal(BackpackFit.TooBig, Backpack.Fits([], Thing(1, 65_001)));
+        var carried = new[] { Crate(10_000), Crate(10_000), Crate(5_000) };
+        Assert.Equal(BackpackFit.Fits, Backpack.Fits(carried, Crate(1_000), 100));
+        Assert.Equal(BackpackFit.TooHeavy, Backpack.Fits(carried, Crate(1_001), 100));
     }
 
     [Fact]
     public void NothingIsRefused()
     {
-        Assert.Throws<ArgumentNullException>(() => Backpack.Fits(null!, Thing(1, 1)));
-        Assert.Throws<ArgumentNullException>(() => Backpack.Fits([], null!));
-    }
-
-    [Fact]
-    public void ANullAmongTheCarriedIsRefusedByName()
-    {
-        var e = Assert.Throws<ArgumentException>(() => Backpack.Fits([Thing(1, 1), null!], Thing(1, 1)));
-        Assert.Equal("carried", e.ParamName);
+        Assert.Throws<ArgumentNullException>("packed", () => Backpack.Fits(null!, Small));
+        Assert.Throws<ArgumentNullException>("packed", () => Backpack.SlotsUsed(null!, 0));
+        Assert.Throws<ArgumentNullException>("packed", () => Backpack.RoomForOre(null!, 0));
+        Assert.Throws<ArgumentNullException>("packed", () => Backpack.WhyNoMoreOre(null!, 0));
     }
 
     [Fact]
     public void TheHeavyCrateFitsAnEmptyBackpack() =>
-        Assert.Equal(BackpackFit.Fits, Backpack.Fits([], CrateMeasures.Of(CrateRecipe.Heavy)));
+        Assert.Equal(BackpackFit.Fits, Backpack.Fits([], Packed.Of(CrateRecipe.Heavy)));
 
     [Fact]
     public void NothingHeavyFitsBesideTheHeavyCrate() =>
-        Assert.Equal(BackpackFit.TooHeavy, Backpack.Fits([CrateMeasures.Of(CrateRecipe.Heavy)], CrateMeasures.Of(CrateRecipe.First)));
+        Assert.Equal(BackpackFit.TooHeavy, Backpack.Fits([Packed.Of(CrateRecipe.Heavy)], Packed.Of(CrateRecipe.First)));
+
+    [Fact]
+    public void FiveFirstCratesFitAndASixthIsTooHeavy()
+    {
+        var first = Packed.Of(CrateRecipe.First);
+        Assert.Equal(BackpackFit.Fits, Backpack.Fits(Many(first, 4), first));
+        Assert.Equal(BackpackFit.TooHeavy, Backpack.Fits(Many(first, 5), first));
+    }
 
     [Fact]
     public void TheWeightOfNothingIsZero() => Assert.Equal(0, Backpack.WeightG([]));
@@ -102,33 +176,29 @@ public class BackpackTests
     }
 
     [Fact]
+    public void TheThingsAndTheOreWeighTogether() => Assert.Equal(1_000 + 96 + 400, Backpack.WeightG([Pack, Small], 10));
+
+    [Fact]
     public void AWeightOfANullListOrEntryThrows()
     {
+        Assert.Throws<ArgumentNullException>("packed", () => Backpack.WeightG(null!, 0));
         Assert.Throws<ArgumentNullException>(() => Backpack.WeightG(null!));
-        var e = Assert.Throws<ArgumentException>(() => Backpack.WeightG([Thing(1, 1), null!]));
+        var e = Assert.Throws<ArgumentException>(() => Backpack.WeightG([CrateMeasures.Of(CrateRecipe.First), null!]));
         Assert.Equal("carried", e.ParamName);
     }
 
     [Fact]
-    public void ASecondCassetteFits()
+    public void ASecondCassetteFitsAndAThirdIsTooHeavy()
     {
-        var cassette = CrateMeasures.Of(CellThings.Cassette);
+        var cassette = Packed.Of(CellThings.Cassette);
         Assert.Equal(BackpackFit.Fits, Backpack.Fits([cassette], cassette));
-    }
-
-    [Fact]
-    public void ACassetteAndTwoFirstCratesAreTooBigAndOneIsNot()
-    {
-        var (cassette, crate) = (CrateMeasures.Of(CellThings.Cassette), CrateMeasures.Of(CrateRecipe.First));
-        Assert.Equal(BackpackFit.Fits, Backpack.Fits([cassette], crate));
-        Assert.Equal(BackpackFit.TooBig, Backpack.Fits([cassette, crate], crate));
+        Assert.Equal(BackpackFit.TooHeavy, Backpack.Fits([cassette, cassette], cassette));
     }
 
     [Fact]
     public void ThirtyPacksFitAndOneMoreIsTooHeavy()
     {
-        var pack = CrateMeasures.Of(CellThings.Pack);
-        Assert.Equal(BackpackFit.Fits, Backpack.Fits(Enumerable.Repeat(pack, 29).ToArray(), pack));
-        Assert.Equal(BackpackFit.TooHeavy, Backpack.Fits(Enumerable.Repeat(pack, 30).ToArray(), pack));
+        Assert.Equal(BackpackFit.Fits, Backpack.Fits(Many(Pack, 29), Pack));
+        Assert.Equal(BackpackFit.TooHeavy, Backpack.Fits(Many(Pack, 30), Pack));
     }
 }

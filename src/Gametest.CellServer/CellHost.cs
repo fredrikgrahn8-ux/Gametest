@@ -432,8 +432,8 @@ public sealed partial class CellHost
     /// <summary>
     /// The ledger's answers that came since the last turn: each booking reply settles its booking, and the cell applies
     /// the ones for its things (<see cref="Cell.Settle"/>), its lumps (<see cref="Cell.SettleLump"/>), its losses of
-    /// ore (<see cref="Cell.SettleOre"/>) and its takes of ore (<see cref="Cell.SettleTake"/>); each things answer is
-    /// taken with the turn it was asked in (<see cref="Cell.TakeThings"/>). Every member whose backpack changed, or whose
+    /// ore (<see cref="Cell.SettleOre"/>), its takes of ore (<see cref="Cell.SettleTake"/>) and its fetches of it
+    /// (<see cref="Cell.SettleFetch"/>); each things answer is taken with the turn it was asked in (<see cref="Cell.TakeThings"/>). Every member whose backpack changed, or whose
     /// action was refused, is told. Each load answer of the saving service is given to the cell
     /// (<see cref="Cell.TakeSave"/>) and logged.
     /// </summary>
@@ -498,6 +498,7 @@ public sealed partial class CellHost
                 }
 
                 thing |= cell.SettleDistress(reply.Key, outcome, turn, resent);
+                thing |= cell.SettleFetch(reply.Key, outcome, turn, resent);
                 if (thing && !oreBooked)
                 {
                     log.WriteLine($"the ledger refused {reply.Key}: {outcome}");
@@ -913,8 +914,8 @@ public sealed partial class CellHost
     }
 
     /// <summary>
-    /// Every <see cref="Cell.ThingsAskEveryTurns"/> turns, when there are crates, asks the economy service where the
-    /// things are; the answer comes on a subject that names this turn, so the cell knows how old it is. A failed send is
+    /// Every <see cref="Cell.ThingsAskEveryTurns"/> turns, where the cell needs the ledger's word (<see cref="Cell.AsksThings"/>), asks the economy service where
+    /// the things are and what each holds; the answer comes on a subject that names this turn, so the cell knows how old it is. A failed send is
     /// not a failure: the next ask comes in two seconds.
     /// </summary>
     private async Task AskThingsAsync(uint turn, CancellationToken cancellation)
@@ -1043,7 +1044,7 @@ public sealed partial class CellHost
         IReadOnlyList<HandOver> players = Cell.SavesAt(turn)
             ? cell.Saves()
             : [.. adopted.Distinct().Select(cell.SaveOf).OfType<HandOver>()];
-        var changedThisTurn = cell.Finished.Count > 0 || cell.Taken.Count > 0;
+        var changedThisTurn = cell.Finished.Count > 0 || cell.Taken.Count > 0 || cell.OreFetched;
         foreach (var expired in loadsPending.Where(p => turn > p.Value).Select(p => p.Key).ToList())
         {
             loadsPending.Remove(expired);
@@ -1617,7 +1618,8 @@ public sealed partial class CellHost
         }
     }
 
-    // A press at the outpost: the counter, the board, the locker or the bank. False for any other message.
+    // A press at the outpost: the counter, the board, the locker or the bank; or at a backpack, or at the open silo. False for
+    // any other message.
     private bool TakeAtOutpost(int playerId, IMessage fromClient, uint turn, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
         var by = new BookedBy(server, fence);
@@ -1644,6 +1646,9 @@ public sealed partial class CellHost
                     log.WriteLine($"distress: player {playerId} calls for help");
                 }
 
+                return true;
+            case EmptyBackpack { Backpack: Silo.ThingId }:
+                Empty(playerId, cell.TryFetchOre(playerId, by, turn), toPlayers);
                 return true;
             case EmptyBackpack empty:
                 Empty(playerId, cell.TryEmpty(playerId, empty.Backpack, by, turn), toPlayers);
@@ -1698,7 +1703,7 @@ public sealed partial class CellHost
         try
         {
             cell.SetDay(Clock, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-            welcome = cell.Join(playerId, reply.Place, serverCommit, reply.PlaceNumber, (HelmetKind)reply.Helmet, new Condition(reply.Suit, (BodyState)reply.Body), reply.CalledAt);
+            welcome = cell.Join(playerId, reply.Place, serverCommit, reply.PlaceNumber, (HelmetKind)reply.Helmet, new Condition(reply.Suit, (BodyState)reply.Body), reply.CalledAt, unheard: true);
         }
         catch (InvalidOperationException)
         {
