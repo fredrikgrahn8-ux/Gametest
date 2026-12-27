@@ -59,11 +59,11 @@ check() { # name, status of the condition (0 = ok)
 theirs="pull request #5 is not from fredrikgrahn8-ux/Gametest itself: its build is not fetched and not run"
 for other in '{"full_name":"somebody/Gametest"}' '{"full_name":"fredrikgrahn8-ux/Gametest2"}' '{"full_name":null}' '{}' null; do
     from "$other"
-    for way in "FORM=small" "FORM=full"; do
+    for way in "FORM=small" "FORM=full" "WORLD=fjord"; do
         rm -f "$work/gh.log"
         out="$(env "$way" "$script" 5 2>&1)"
         rc=$?
-        [[ $rc -eq 1 && "$out" == "$theirs" && ! -e "$work/docker.log" ]] && ! grep -q "^run " "$work/gh.log"
+        [[ $rc -eq 1 && "$out" == "$theirs" && ! -e "$work/docker.log" && ! -e "$KEPT_WORLDS" ]] && ! grep -q "^run " "$work/gh.log"
         check "refused, with $way: a pull request whose repository is $other" $?
     done
 done
