@@ -336,7 +336,7 @@ public class GuiTableTests
         yield return ("nothing at all, and Alt", new() { Suit = new(100, BodyState.Healthy), OtherKeys = [("B", "Backpack"), ("L", "Lamp on or off")] });
         foreach (var kind in new[] { WordKind.Connecting, WordKind.MakingGround, WordKind.Plainer, WordKind.Trouble, WordKind.Fault, WordKind.Lost })
         {
-            yield return ($"{kind}", new() { Word = new(kind) });
+            yield return ($"{kind}", new() { Word = new(kind), Out = kind == WordKind.Lost ? GuiOut.Lost : null });
         }
 
         foreach (var look in LandLooks.Round)
@@ -359,6 +359,11 @@ public class GuiTableTests
         foreach (var scene in GuiStates.WhereOneFell)
         {
             yield return ($"fallen: {scene.Name}", scene.State);
+        }
+
+        foreach (var scene in GuiStates.OfLeaving)
+        {
+            yield return ($"leaving: {scene.Name}", scene.State);
         }
 
         OutpostNow told = new(Buyer.LowestPriceWh, 200_000, 9_000, new(OrderNow.NoOne, 350, 350), 0);

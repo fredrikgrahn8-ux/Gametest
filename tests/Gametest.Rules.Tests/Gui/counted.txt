@@ -113,13 +113,14 @@ how | She pays in cells.
 still "starts over" | Someone else has begun it. If you take over, it starts over.
 still "starts over", gone "that it starts over comes first, and Alt and the bag have the tool" | Someone else has begun it. If you take over, it starts over. No breaching tool.
 still "starts over", gone "that it starts over comes first, and Alt and the bag have the tool" | Someone else has begun it. If you take over, it starts over. No cutting torch.
+how | Stand still for thirty seconds. You come back here.
 still "stay: another takes over" | Stay: another takes over, most often within # s. You keep what you carry.
 how | The better their aim, the more a hit hurts. Get more than # m away.
 how | The dots are what you can do: hold [Alt]
 how | The foundry's order pays for it.
 gone "the goal and the order itself say the way once it is taken" | The foundry's store is empty. A silo # m to the north-east holds # ore.
 still "the silo is emptied" | The foundry's store is empty. The silo # m to the north-east has been emptied.
-still "start the game again" | The game does not try again. Press [F#] to read why, then start it again.
+how | The game does not try again. Press [F#] to read why.
 still "start the game again" | The game has stopped trying. See that the server is on, then start the game again.
 how | The last step. Mouse wheel: faster and louder.
 gone "the title is a step of the repair, and one who is new has the list" | The lock is broken. Three steps mend it. Mouse wheel: faster and louder.
@@ -163,6 +164,7 @@ still "your backpack stays here" | Your backpack stays here, with your tools and
 still "sell ore at the counter" | Your ore can be sold at the counter.
 how | Your work gives you away. Let go, and it goes silent.
 how | Your work gives you away. Mouse wheel: slower and quieter.
+how | ability Aimed shot
 how | ability Controlled Burst
 how | ability Covering Fire
 how | ability Stop the countdown

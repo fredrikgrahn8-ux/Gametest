@@ -29,6 +29,9 @@ public sealed record OtherSeen(int Id, byte Place, int XCm, int ZCm, Perception?
 
     /// <summary>Whether the player lies there.</summary>
     public bool LiesDown { get; init; }
+
+    /// <summary>Whether the player's body stands there to go: their window is gone, or they log out.</summary>
+    public bool Leaves { get; init; }
 }
 
 /// <summary>
@@ -204,6 +207,12 @@ public sealed record ClientSees
 
     /// <summary>How the player lay there, while it is on its way up and the waking is not said yet; null otherwise (<see cref="GameSays.WakesFrom"/>).</summary>
     public DistressState? WakesFrom { get; init; }
+
+    /// <summary>The way out and how it goes, or null (<see cref="LeavingFacts.State"/>).</summary>
+    public GuiLeaving? Leaving { get; init; }
+
+    /// <summary>Why there is no connection any more, as the gateway says it (<see cref="AgainText"/>) or as the line does; null while there is one.</summary>
+    public string? LostBecause { get; init; }
 
     /// <summary>What the game says for a moment, or null.</summary>
     public Word? Word { get; init; }

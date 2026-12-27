@@ -85,7 +85,8 @@ public sealed class EKey
         }
 
         // A hold is over at the ore that is left in the open silo: a comrade may fetch it, and the card is then the lock's repair.
-        forWork &= down && items is not null && does != GuiDo.FetchOre;
+        // The way out ends one for good too: what comes after it takes a new press.
+        forWork &= down && items is not null && does is not (GuiDo.FetchOre or GuiDo.LogOut or GuiDo.Stay or GuiDo.ComeBack);
         Works = forWork && WorksAt(does, pressed, state);
         Held = Works ? EHeld.Works
             : !down || nowMs - downAtMs < TapMs ? EHeld.No
@@ -232,7 +233,7 @@ public sealed class WordNow
         WordKind.BuoyCalls => 5_000,
         WordKind.BuoysAhead => 12_000,
         WordKind.Trouble or WordKind.Plainer => 10_000,
-        WordKind.BackpackGone or WordKind.Emptied or WordKind.Woke => DistressFacts.NewsMs,
+        WordKind.BackpackGone or WordKind.Emptied or WordKind.Woke or WordKind.BackHere => DistressFacts.NewsMs,
         _ => 0,
     };
 
@@ -253,7 +254,7 @@ public sealed class WordNow
     }
 
     // They stand for so long that somebody goes on with something else meanwhile: a key pressed then is answered.
-    private static bool IsLongNews(WordKind kind) => kind is WordKind.BackpackGone or WordKind.Emptied or WordKind.Woke;
+    private static bool IsLongNews(WordKind kind) => kind is WordKind.BackpackGone or WordKind.Emptied or WordKind.Woke or WordKind.BackHere;
 
     // What another did for the player, and what came of being away, answers no key.
     private static bool IsAnswer(Word word) => word.Kind is WordKind.Look or WordKind.Refused or WordKind.BagAtWork or WordKind.NotByItself

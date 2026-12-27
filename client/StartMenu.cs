@@ -66,6 +66,27 @@ public partial class StartMenu : Control
         Swap(from, menu);
     }
 
+    /// <summary>
+    /// Goes in again from a match that has no connection any more: a new one with the same address, window and key. The old one has
+    /// closed its connection and its way to the other window. The first window's watch of the second goes on.
+    /// </summary>
+    /// <param name="from">The match that is over.</param>
+    /// <param name="address">Its cluster.</param>
+    /// <param name="slot">Its window of a test match, or null.</param>
+    /// <param name="second">The second window's process, its log and whether it has joined, while it runs and this one watches it.</param>
+    public static void ComeBack(Match from, IPAddress address, int? slot, (int Pid, string Log, bool Joined)? second)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+        var match = NewMatch(address, smokeRun: false, slot, from.HandoffPort, ClientOptions.DefaultSmokeSeconds);
+        match.WasIn = true;
+        if (second is { } watched)
+        {
+            match.WatchSecondWindow(watched.Pid, watched.Log, watched.Joined);
+        }
+
+        Swap(from, match);
+    }
+
     public override void _Ready()
     {
         cluster = GetNode<Label>("%Cluster");
@@ -420,7 +441,10 @@ public partial class StartMenu : Control
         return walk;
     }
 
-    private Match NewMatch(IPAddress address, bool smokeRun, int? slot, int smokeSeconds = ClientOptions.DefaultSmokeSeconds)
+    private Match NewMatch(IPAddress address, bool smokeRun, int? slot, int smokeSeconds = ClientOptions.DefaultSmokeSeconds) =>
+        NewMatch(address, smokeRun, slot, handoffPort, smokeSeconds);
+
+    private static Match NewMatch(IPAddress address, bool smokeRun, int? slot, int handoffPort, int smokeSeconds)
     {
         var match = GD.Load<PackedScene>("res://Match.tscn").Instantiate<Match>();
         match.Setup(address, smokeRun, slot, smokeSeconds);

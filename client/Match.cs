@@ -303,10 +303,11 @@ public partial class Match : Node3D
     /// Has the first window of a test match watch the second process <paramref name="pid"/> on its HUD until the
     /// other player appears; called before the node enters the tree.
     /// </summary>
-    public void WatchSecondWindow(int pid, string logFile)
+    public void WatchSecondWindow(int pid, string logFile, bool joined = false)
     {
         childPid = pid;
         childLog = logFile;
+        childJoined = joined;
     }
 
     public override void _Ready()
@@ -674,7 +675,11 @@ public partial class Match : Node3D
 
         if (slot is { } s)
         {
-            TestMatch.PlaceWindow(s);
+            if (!WasIn)
+            {
+                TestMatch.PlaceWindow(s);
+            }
+
             try
             {
                 handoff = new ControlHandoff(s, HandoffPort);
@@ -820,6 +825,7 @@ public partial class Match : Node3D
             GD.Print("match: no hit line");
         }
 
+        LookAtLeaving((long)now);
         LookAtScreen(now);
         if (welcome is null || own is null)
         {
@@ -872,7 +878,7 @@ public partial class Match : Node3D
         }
 
         // A downed player reads no movement: the server holds its place, and no stale input is left to send.
-        wish = Plays && !downed && standing && !workHeld ? Wish() : Vector2.Zero;
+        wish = Plays && !downed && standing && !workHeld && !HasLoggedOut ? Wish() : Vector2.Zero;
         wish += ComeAlong(delta);
         if (!BodyInPlay && glide.At((long)now) is { } back)
         {
@@ -1427,6 +1433,7 @@ public partial class Match : Node3D
                 Input.MouseMode = Input.MouseModeEnum.Visible;
                 gamepadPlays = false;
                 stickGuard.Release();
+                LeavingEscape();
                 break;
             case not null when !Plays:
                 // Nobody sees yet what it would do.
@@ -1476,6 +1483,7 @@ public partial class Match : Node3D
                 break;
             case InputEventMouseButton { Pressed: true }:
                 Input.MouseMode = Input.MouseModeEnum.Captured;
+                CloseWayOut();
                 break;
         }
     }
@@ -1787,6 +1795,7 @@ public partial class Match : Node3D
             return;
         }
 
+        lostBecause = reason;
         start?.GiveUp();
         mouseIsToComeBack = false;
         status.Text = $"Connection lost: {reason}";
@@ -1799,6 +1808,7 @@ public partial class Match : Node3D
         switch (message)
         {
             case Welcome w when welcome is null:
+                serverTurn = w.Turn;
                 OnWelcome(w);
                 break;
             case LetInSoon soon when welcome is null:
@@ -1811,6 +1821,7 @@ public partial class Match : Node3D
                     // Every chunk carries the turn's time of day, so a lost one costs nothing; pinned stays pinned.
                     dayClock.Sample(positions.DayMs, welcome!.DayFixed, (long)Time.GetTicksMsec());
                     lastWorldAtMs = Time.GetTicksMsec();
+                    serverTurn = positions.Turn;
                     weather = positions.Weather;
                 }
 
@@ -1837,6 +1848,9 @@ public partial class Match : Node3D
                 break;
             case DistressNow or BackpackNear or Emptied when welcome is not null:
                 says.Take(message, distress, (long)Time.GetTicksMsec());
+                break;
+            case LeavingNow told when welcome is not null:
+                TakeLeaving(told);
                 break;
             case Heard heard when welcome is not null:
                 OnHeard(heard);

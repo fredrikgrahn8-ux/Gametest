@@ -30,7 +30,7 @@ public static partial class GuiNow
     private static bool IsNoneOfTheirs(GuiState state, Countdown countdown)
     {
         var tool = ToolAbilities.ToolOf(DisturbanceText.Answer(countdown.Kind, Silo.Numbers));
-        return MayWork(state.Silo) && RunOf(state, countdown) == CountdownRun.Left && !CanTakeOver(state.Silo)
+        return MayWork(state.Silo) && RunOf(state, countdown) == CountdownRun.Left && !CanTakeOver(state)
             && (WhereIs(state, tool) == ToolWhere.NotPacked || (WhereIs(state, tool) == ToolWhere.Packed && !CanTakeOut(state, tool)));
     }
 
@@ -84,7 +84,7 @@ public static partial class GuiNow
 
     // A step that is left has words of its own, whether the player has what answers it or not.
     private static string WhyIn(CountdownRun run, GuiState state, bool answered, string why) =>
-        run == CountdownRun.Left ? GuiWords.CountdownLeftWhy(CanTakeOver(state.Silo), answered) : why;
+        run == CountdownRun.Left ? GuiWords.CountdownLeftWhy(CanTakeOver(state), answered) : why;
 
     // The server hears no answer from here. One who could do nothing there either is not sent there.
     private static Draft OfTooFar(GuiState state, Countdown countdown, CountdownRun run, ToolWhere where) =>
@@ -95,7 +95,7 @@ public static partial class GuiNow
     // Nobody works the step and the player has no answer: at hand, it is there to take, with a new press.
     private static Draft OfLeft(GuiState state, Countdown countdown)
     {
-        var mine = CanTakeOver(state.Silo);
+        var mine = CanTakeOver(state);
         return Counts(state, countdown, mine ? new(DoKey, GuiWords.TakeOver, Hold: true) : null, null, GuiWords.CountdownLeftWhy(mine, kept: false));
     }
 
@@ -142,13 +142,13 @@ public static partial class GuiNow
 
     // Under a key that loses nothing: that E takes the step over.
     private static string OrTakeOver(GuiState state, CountdownRun run, bool isTheKey) =>
-        run == CountdownRun.Left && !isTheKey && !state.BagOpen && CanTakeOver(state.Silo) ? GuiWords.OrTakeOver(MustLetGo(state, GuiDo.TakeOver)) : string.Empty;
+        run == CountdownRun.Left && !isTheKey && !state.BagOpen && CanTakeOver(state) ? GuiWords.OrTakeOver(MustLetGo(state, GuiDo.TakeOver)) : string.Empty;
 
     // Whose it is, that it waits, what stands in the way of ending it, and the way chosen: the first of them.
     private static IReadOnlyList<string> FactsOf(GuiState state, Countdown countdown, bool takesOver, string? cause, string? way) => RunOf(state, countdown) switch
     {
         CountdownRun.OtherWorks => AtMost(GuiWords.ComradesStep(countdown.Kind), cause, way),
-        CountdownRun.Left when !CanTakeOver(state.Silo) => AtMost(GuiWords.ComradesStep(countdown.Kind), cause),
+        CountdownRun.Left when !CanTakeOver(state) => AtMost(GuiWords.ComradesStep(countdown.Kind), cause),
         CountdownRun.Left => AtMost(takesOver ? GuiWords.StartsOver : cause, state.Silo?.Party is { InReach: true } ? GuiWords.ComradeLetGo : GuiWords.NobodyIsAtIt),
         CountdownRun.Waits => AtMost(GuiWords.Paused, cause, way),
         _ => AtMost(cause, way),
@@ -198,7 +198,7 @@ public static partial class GuiNow
         ? silo.StepsDone
         : Enumerable.Range(0, Silo.Steps.Count).First(i => Disturbances.ForSilo(i, WorkWay.Fast)?.Kind == kind);
 
-    private static bool CanTakeOver(SiloHere? silo) => DoesHeld(silo) == GuiDo.TakeOver;
+    private static bool CanTakeOver(GuiState state) => DoesHeld(state.Silo) == GuiDo.TakeOver && ReadyIn(state) is null;
 
     private static bool IsOwn(CountdownRun run) => run is not (CountdownRun.OtherWorks or CountdownRun.Left);
 

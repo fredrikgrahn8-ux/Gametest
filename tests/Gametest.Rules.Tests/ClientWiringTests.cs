@@ -174,4 +174,26 @@ public partial class ClientWiringTests
 
     [GeneratedRegex(@"\bTapped\(""(\w+)""\)")]
     private static partial Regex Tapped();
+
+    // Two windows of one player's must never stand at the gateway at once, and the new match opens the same port again.
+    [Fact]
+    public void WhoComesBackHasClosedTheOldLineAndTheOldPortFirst()
+    {
+        var leaving = ClientProject.RepoFile("client", "Match.Leaving.cs");
+        var goes = leaving.IndexOf("StartMenu.ComeBack(this, address, slot,", StringComparison.Ordinal);
+        Assert.InRange(leaving.IndexOf("connection?.Dispose();", StringComparison.Ordinal), 1, goes);
+        Assert.InRange(leaving.IndexOf("handoff?.Dispose();", StringComparison.Ordinal), 1, goes);
+        Assert.Contains("NewMatch(address, smokeRun: false, slot, from.HandoffPort,", ClientProject.RepoFile("client", "StartMenu.cs"), StringComparison.Ordinal);
+    }
+
+    // The way out is looked at before the screen and the work, so that Esc stops the work in the same frame.
+    [Fact]
+    public void TheWayOutIsAskedForBeforeTheScreenIsMade()
+    {
+        Assert.InRange(Match.IndexOf("LookAtLeaving((long)now);", StringComparison.Ordinal), 1, Match.IndexOf("        LookAtScreen(now);", StringComparison.Ordinal));
+        foreach (var call in new[] { "LeavingEscape();", "CloseWayOut();", "TakeLeaving(told);", "lostBecause = reason;", "serverTurn = positions.Turn;" })
+        {
+            Assert.Contains(call, Match, StringComparison.Ordinal);
+        }
+    }
 }

@@ -73,7 +73,7 @@ public static partial class GuiNow
     {
         var card = Card(string.Empty, GuiWords.GoalTitle(goal.What), [GuiWords.WhereAndHowFar(goal.Side, goal.Metres)], GuiWords.WayHomeWhy(goal.What));
         var inside = RestInside(silo);
-        return silo.Finished || !MayWork(silo) || IsComrades(silo)
+        return silo.Finished || !MayWork(silo) || IsComrades(silo) || ReadyIn(state) is not null
             ? card with { AltFact = inside }
             : new(
                 card.Item with { Does = GuiDo.TakeOver, Title = GuiWords.WayHomeShort(goal.What), Aside = GuiWords.OrMendShort(MustLetGo(state, GuiDo.TakeOver)) },
@@ -95,6 +95,12 @@ public static partial class GuiNow
         if (IsComrades(silo))
         {
             return Card(string.Empty, title, [GuiWords.ComradeIsAtIt], GuiWords.ComradeIsAtItWhy(silo), DoesHeld(silo));
+        }
+
+        // One who has just come back holds nothing yet: the seconds stand in place of the key. A hold begins by itself after them.
+        if (ReadyIn(state) is { } seconds)
+        {
+            return Card(string.Empty, title, [GuiWords.ReadyIn(seconds)], null, DoesHeld(silo));
         }
 
         var (happens, tool) = (Happens(silo), ToolFor(silo));
@@ -271,11 +277,11 @@ public static partial class GuiNow
     }
 
     // It always stops a run. It begins none at the lift, at a comrade's step, from too far away or while the player works
-    // by hand, nor while something counts or sounds, or someone would hear it.
+    // by hand, nor while something counts or sounds, someone would hear it, or one has just come back.
     private static bool KDoes(GuiState state, SiloHere silo) =>
         silo.ByItself || (silo.Steps[silo.StepsDone].Hands == 1
             && silo is { Working: false, SomeoneHears: false, ComradeIsHere: false, Pause: not JobPause.OutOfReach }
-            && state is { AlarmSounds: false, Countdown: null });
+            && state is { AlarmSounds: false, Countdown: null } && ReadyIn(state) is null);
 
     private static GuiItem Line(string title, params string[] facts) => new(GuiKind.Steps, GuiPlace.Left, string.Empty, title, facts, null, null);
 

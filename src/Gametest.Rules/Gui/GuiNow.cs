@@ -39,7 +39,7 @@ public static partial class GuiNow
     /// card, what the game says for a moment and that another window has the keys, the target, who aims, a suit that is nearly
     /// spent, which pace was just chosen, a notice, the job's steps, the row of abilities and the suit. The target always has room, since 1 fires at whoever
     /// is marked. The row rests as dots, which are not counted. An open bag takes the place of all but a countdown, a word
-    /// and a notice. While a countdown is shown, only it and the line that says where the keys are give a reason, the row
+    /// and a notice. The card of the way out takes the bag's place too, and the way back in stands alone with its word. While a countdown is shown, only it and the line that says where the keys are give a reason, the row
     /// rests unless 1 is for the target, and who does which step waits. A countdown that a comrade has left, and that the
     /// player can do nothing about, gives way to the player's own work.
     /// Alt unfolds the row beside all of this, with every reason: it has its own limit, in how much it covers.
@@ -86,7 +86,7 @@ public static partial class GuiNow
         return learned;
     }
 
-    // The countdown or the bag, and the card when neither is there.
+    // The countdown or the bag, and the card when neither is there. The way out stands in place of the bag and of every card.
     private static IEnumerable<Draft> OfDoing(GuiState state, Countdown? countdown)
     {
         if (countdown is not null)
@@ -94,7 +94,11 @@ public static partial class GuiNow
             yield return OfCountdown(state, countdown);
         }
 
-        if (state.BagOpen)
+        if (countdown is null && OfLeaving(state) is { } leaves)
+        {
+            yield return leaves;
+        }
+        else if (state.BagOpen)
         {
             foreach (var line in state.Town is { Open: true } town ? OfRows(state, town) : OfBag(state))
             {
@@ -142,6 +146,7 @@ public static partial class GuiNow
     // The server says it too, whichever key it is that is held (JobPause.PressAgain).
     private static bool MustLetGo(GuiState state, GuiDo does) =>
         does == GuiDo.Call ? state is { E: EHeld.Over or EHeld.Waits, Distress: not { HoldShare: > 0 } }
+        : does == GuiDo.LogOut ? state is { E: EHeld.Over or EHeld.Waits, Leaving: not { Held: > 0 } }
         : state.E == EHeld.Over || (state.E == EHeld.Waits && does != GuiDo.Work) || (state.Silo?.Pause == JobPause.PressAgain && does == GuiDo.TakeOver);
 
     // Orange is for one key: what is done here comes first, and an ability only against a target. A window without the
