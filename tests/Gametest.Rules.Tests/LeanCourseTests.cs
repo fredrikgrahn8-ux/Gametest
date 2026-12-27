@@ -5,7 +5,7 @@ namespace Gametest.Rules.Tests;
 /// <summary>Whether the chest, as it is drawn, leans the right way and enough when one starts, stops, changes side or goes in a curve.</summary>
 public class LeanCourseTests
 {
-    private static readonly TurnSample Before = new(0, 0, 0, 10, 2, 0, 0, 9, 4, 0.9, 0);
+    private static readonly TurnSample Before = new(0, 0, 0, 10, 2, 0, 0, 9, 4, 0.9, 0, default, null);
 
     [Theory]
     [InlineData(6.1, true)]

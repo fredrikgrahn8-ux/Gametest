@@ -1,3 +1,4 @@
+using System.Numerics;
 using Gametest.Rules.Bodies;
 
 namespace Gametest.Rules.Tests;
@@ -5,7 +6,7 @@ namespace Gametest.Rules.Tests;
 public class TurnMeasureTests
 {
     // The waist not wrung, the hands on their points and the eye on the sight.
-    private static readonly TurnSample Good = new(0, 0, 0, 10, 0, 0, 0, 9, 4, 0.9, 0);
+    private static readonly TurnSample Good = new(0, 0, 0, 10, 0, 0, 0, 9, 4, 0.9, 0, new Vector3(0, 200, 90), 150);
 
     [Fact]
     public void TheWaistIsMeasuredTheShortWay() =>
@@ -215,6 +216,7 @@ public class TurnMeasureTests
         [
             Good with { Hips = double.NaN }, Good with { Chest = double.NaN }, Good with { Head = double.NaN }, Good with { Pitch = double.NaN }, Good with { Roll = double.NaN }, Good with { Barrel = double.NaN },
             Good with { BarrelUp = double.NaN }, Good with { RightPalmMm = double.NaN }, Good with { LeftPalmMm = double.NaN }, Good with { LeftArm = double.NaN }, Good with { EyeMm = double.PositiveInfinity },
+            Good with { HeadMm = new Vector3(0, float.NaN, 0) }, Good with { BehindSightMm = double.NaN },
         ];
 
         Assert.All(broken, one =>
@@ -225,6 +227,47 @@ public class TurnMeasureTests
             Assert.False(most.Holds(aims: true));
             Assert.False((most with { HeadAside = 0 }).Holds(aims: false, hasTool: true));
         });
+    }
+
+    // Whoever aims or not, and with a tool too: the head has leaped.
+    [Fact]
+    public void AHeadThatLeapsOnTheChestDoesNotHold()
+    {
+        TurnMeasure Goes(double millimetres) => TurnMeasure.Of([Good, Good with { HeadMm = Good.HeadMm + ((float)millimetres * Vector3.Normalize(new Vector3(1, -2, 3))) }]);
+        var leaps = Goes(TurnMeasure.MostHeadStepMm + 0.1);
+
+        Assert.Equal(TurnMeasure.MostHeadStepMm + 0.1, leaps.HeadStepMm, 1e-3);
+        Assert.False(leaps.Holds(aims: true));
+        Assert.False(leaps.Holds(aims: false));
+        Assert.False(leaps.Holds(aims: false, hasTool: true));
+        Assert.True(Goes(TurnMeasure.MostHeadStepMm - 0.1).Holds(aims: true));
+    }
+
+    // While the weapon comes up too, from when it is nearly there.
+    [Fact]
+    public void AnEyeThatLeapsBehindTheSightDoesNotHold()
+    {
+        var leaps = TurnMeasure.Of([Good with { BehindSightMm = null }, Good, Good with { BehindSightMm = 150 - TurnMeasure.MostSightStepMm - 0.1 }]);
+
+        Assert.Equal(TurnMeasure.MostSightStepMm + 0.1, leaps.SightStepMm, 1e-9);
+        Assert.False(leaps.Holds(aims: false));
+        Assert.True(leaps.Holds(aims: false, hasTool: true));
+        // Before that, nothing is known of it, and that is no leap.
+        Assert.Equal((0, 0), (TurnMeasure.Of([Good with { BehindSightMm = null }, Good]).SightStepMm, TurnMeasure.Of([Good with { BehindSightMm = null }]).SightStrokeMm));
+    }
+
+    // A little in each picture, but all the way there and back in a step.
+    [Fact]
+    public void AHeadThatPumpsBehindTheSightDoesNotHoldForWhoAims()
+    {
+        TurnMeasure Pumps(double millimetres) => TurnMeasure.Of([.. Enumerable.Range(0, 60).Select(i => Good with { BehindSightMm = 150 + (millimetres / 2 * Math.Cos(Math.PI * i / 10)) })]);
+        var pumps = Pumps(TurnMeasure.MostSightStrokeMm + 0.1);
+
+        Assert.Equal(TurnMeasure.MostSightStrokeMm + 0.1, pumps.SightStrokeMm, 1e-9);
+        Assert.True(pumps.SightStepMm < 3);
+        Assert.False(pumps.Holds(aims: true));
+        Assert.True(pumps.Holds(aims: false));
+        Assert.True(Pumps(TurnMeasure.MostSightStrokeMm - 0.1).Holds(aims: true));
     }
 
     // A check that measured nothing has not passed.

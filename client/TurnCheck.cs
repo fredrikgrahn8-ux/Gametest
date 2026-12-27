@@ -182,10 +182,13 @@ internal sealed partial class TurnCheck : Node
             yield return new Row($"curve-{Word(asks)}", [new Part(1, Jogs, 0, asks), new Part(3, Jogs, 0, asks) { TurnsASecond = 90 }]) { SteadySeconds = 1, Leans = asks == Asks.Rest ? LeanCourse.IsInward : null };
         }
 
-        // The share of the legs' turn that the chest takes is another when the weapon is at the eye.
-        foreach (var way in new double[] { 90, -90 })
+        // The share of the legs' turn that the chest takes is another when the weapon is at the eye. The head comes down to the sight and goes up again where the neck only just reaches it.
+        foreach (var (name, speed) in new[] { ("side-lock", Jogs), ("creep-side-lock", Creeps) })
         {
-            yield return new Row("side-lock", [new Part(1.5, Jogs, way, Asks.Rest), new Part(1.5, Jogs, way, Asks.Aim), new Part(1.5, Jogs, way, Asks.Rest)]);
+            foreach (var way in new double[] { 90, -90 })
+            {
+                yield return new Row(name, [new Part(1.5, speed, way, Asks.Rest), new Part(1.5, speed, way, Asks.Aim), new Part(1.5, speed, way, Asks.Rest)]);
+            }
         }
 
         yield return new Row("lock", [new Part(1.5, Jogs, 0, Asks.Ready), new Part(1, Jogs, 0, Asks.Aim), new Part(1, Jogs, 0, Asks.Ready)]) { Load = 1 };
@@ -271,7 +274,9 @@ internal sealed partial class TurnCheck : Node
         // The skeleton may be moved more than once in a picture: the last is what is seen.
         person.Pictures[picture] = new TurnSample(
             Turned(person.Hips).Right, chest.Right, Turned(person.Head).Right, chest.Forward, chest.Side, Degrees(barrel.X, -barrel.Z), Degrees(barrel.Y, new Vector2(barrel.X, barrel.Z).Length()),
-            held.Right.FromPointMm, held.Left.FromPointMm, held.Left.ArmUsed, held.EyeMm);
+            held.Right.FromPointMm, held.Left.FromPointMm, held.Left.ArmUsed, held.EyeMm,
+            HandShape.ToNum(1000 * (person.Skeleton.GetBoneGlobalPose(person.Chest).AffineInverse() * person.Skeleton.GetBoneGlobalPose(person.Head).Origin)),
+            person.Figure.Weapon.Sighted >= TurnSample.NearlyAtTheEye ? held.BehindSightMm : null);
     }
 
     private static double Degrees(double y, double x) => Math.Atan2(y, x) * 180 / Math.PI;
@@ -301,16 +306,18 @@ internal sealed partial class TurnCheck : Node
             var settled = pictures.Where(p => row.IsSettled(p.Key)).Select(p => (row.PartAt(p.Key).Asks, row.PartAt(p.Key).Aims, Sighted: sighted[p.Key])).ToList();
             var isRefused = settled.Exists(p => p.Asks == Asks.Aim && p.Sighted < AtTheEye);
             var isOther = settled.Exists(p => p.Aims ? p.Sighted < AtTheEye : p.Sighted > 1 - AtTheEye);
+            // On the way there the barrel and the eye are nowhere in particular. In each part that has settled and is aimed in they are asked as of who does nothing else.
+            var calm = row.IsChange ? pictures.Where(p => row.IsSettled(p.Key) && row.PartAt(p.Key).Aims).GroupBy(p => row.PartAt(p.Key), p => p.Value).Select(p => TurnMeasure.Of([.. p])).ToList() : [];
             var isAskew = row.Leans is { } leans && !leans(samples, InPictures(row.SteadySeconds));
             var says = string.Create(
                 CultureInfo.InvariantCulture,
-                $"turn-check: {name}: hips {Middle(samples, s => s.Hips):0;-0;0} chest {Middle(samples, s => s.Chest):0;-0;0}, waist {most.Wrung:0.0}, barrel {most.BarrelSwing:0.00} up {most.BarrelUpSwing:0.00}, palms {most.RightPalmMm:0.0} {most.LeftPalmMm:0.0} mm, arm {most.LeftArm:0.00}, eye {most.EyeMm:0.0} mm, head {most.HeadAside:0.0}, pitch {Middle(samples, s => s.Pitch):0.0} step {most.PitchStep:0.00}, chest step {most.ChestStep:0.00}, neck {most.Neck:0.0}, roll step {most.RollStep:0.00}");
-            GD.Print(says + (row.IsChange ? Course(row, pictures) : "") + (isRefused ? "; not aimed" : "") + (isOther ? "; the figure aims otherwise than the rule" : "") + (isUnheld ? "; the weapon is not held" : "") + (isAskew ? "; leans too little or the wrong way" : ""));
+                $"turn-check: {name}: hips {Middle(samples, s => s.Hips):0;-0;0} chest {Middle(samples, s => s.Chest):0;-0;0}, waist {most.Wrung:0.0}, barrel {most.BarrelSwing:0.00} up {most.BarrelUpSwing:0.00}, palms {most.RightPalmMm:0.0} {most.LeftPalmMm:0.0} mm, arm {most.LeftArm:0.00}, eye {most.EyeMm:0.0} mm, head {most.HeadAside:0.0}, pitch {Middle(samples, s => s.Pitch):0.0} step {most.PitchStep:0.00}, chest step {most.ChestStep:0.00}, neck {most.Neck:0.0}, roll step {most.RollStep:0.00}, head step {most.HeadStepMm:0.0} mm, behind the sight {Middle(samples):0} mm step {most.SightStepMm:0.0} stroke {most.SightStrokeMm:0.0}");
+            GD.Print(says + (row.IsChange ? Course(row, pictures) + Calm(calm) : "") + (isRefused ? "; not aimed" : "") + (isOther ? "; the figure aims otherwise than the rule" : "") + (isUnheld ? "; the weapon is not held" : "") + (isAskew ? "; leans too little or the wrong way" : ""));
             judged++;
 
             var hasTool = row.Hand != InHand.Weapon;
-            // While something changes only the hands, the jerks and the waist are asked, as of one who has the weapon let down.
-            if (isUnheld || isRefused || isOther || isAskew || !(row.IsChange ? (most with { HeadAside = 0 }).Holds(aims: false, hasTool) : most.Holds(settled.Exists(p => p.Sighted >= AtTheEye), hasTool)))
+            // While something changes only the hands, the jerks, the leaps and the waist are asked, as of one who has the weapon let down.
+            if (isUnheld || isRefused || isOther || isAskew || !calm.TrueForAll(c => c.Holds(aims: true)) || !(row.IsChange ? (most with { HeadAside = 0 }).Holds(aims: false, hasTool) : most.Holds(settled.Exists(p => p.Sighted >= AtTheEye), hasTool)))
             {
                 failed.Add(name);
             }
@@ -338,6 +345,14 @@ internal sealed partial class TurnCheck : Node
 
         return course;
     }
+
+    /// <summary>Of a change, that the barrel and the eye above are not judged, and what they are where they are.</summary>
+    private static string Calm(List<TurnMeasure> calm) =>
+        "; barrel, eye and stroke are not judged on the way" + string.Concat(calm.Select(c => string.Create(
+            CultureInfo.InvariantCulture, $"; settled and judged: barrel {c.BarrelSwing:0.00}, eye {c.EyeMm:0.0} mm, waist {c.Wrung:0.0}, stroke {c.SightStrokeMm:0.0}")));
+
+    /// <summary>How far behind the sight the eye is in the middle; 0 if it is never there.</summary>
+    private static double Middle(List<TurnSample> samples) => samples.Average(s => s.BehindSightMm) ?? 0;
 
     /// <summary>The middle of an angle over some pictures, each counted the short way from the first.</summary>
     private static double Middle(List<TurnSample> samples, Func<TurnSample, double> of)

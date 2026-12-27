@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Gametest.Rules.Bodies;
 
 /// <summary>One picture of a person as it is drawn: angles in degrees to the right of where he faces, or forward, and the hands on what they hold.</summary>
@@ -12,11 +14,16 @@ namespace Gametest.Rules.Bodies;
 /// <param name="LeftPalmMm">The same of the left.</param>
 /// <param name="LeftArm">How much of the left arm's length is used; 1 is a straight arm.</param>
 /// <param name="EyeMm">How far the eye is from the sight's line, in millimetres.</param>
+/// <param name="HeadMm">Where the head's joint is, as the uppermost bone of the spine has it, in millimetres.</param>
+/// <param name="BehindSightMm">How far behind the sight the eye is, along its line. Nothing while the weapon is not at the eye or nearly so: it is then the weapon that comes and goes.</param>
 public readonly record struct TurnSample(
-    double Hips, double Chest, double Head, double Pitch, double Roll, double Barrel, double BarrelUp, double RightPalmMm, double LeftPalmMm, double LeftArm, double EyeMm)
+    double Hips, double Chest, double Head, double Pitch, double Roll, double Barrel, double BarrelUp, double RightPalmMm, double LeftPalmMm, double LeftArm, double EyeMm, Vector3 HeadMm, double? BehindSightMm)
 {
+    /// <summary>So far, 0 to 1, the weapon is at the eye when it is asked how far behind the sight the eye is.</summary>
+    public const float NearlyAtTheEye = 0.7f;
+
     /// <summary>Whether all of it could be read.</summary>
-    public bool IsRead => double.IsFinite(Hips + Chest + Head + Pitch + Roll + Barrel + BarrelUp + RightPalmMm + LeftPalmMm + LeftArm + EyeMm);
+    public bool IsRead => double.IsFinite(Hips + Chest + Head + Pitch + Roll + Barrel + BarrelUp + RightPalmMm + LeftPalmMm + LeftArm + EyeMm + HeadMm.X + HeadMm.Y + HeadMm.Z + (BehindSightMm ?? 0));
 }
 
 /// <summary>How a person bears a turn, a start or a stop, over some pictures that follow each other: of each the most.</summary>
@@ -31,9 +38,12 @@ public readonly record struct TurnSample(
 /// <param name="LeftPalmMm">How far the left palm does.</param>
 /// <param name="LeftArm">How much of the left arm's length is used.</param>
 /// <param name="EyeMm">How far the eye comes from the sight's line.</param>
+/// <param name="HeadStepMm">How far the head goes on the chest from one picture to the next.</param>
+/// <param name="SightStepMm">How much nearer the sight or farther from it the eye comes from one picture to the next.</param>
+/// <param name="SightStrokeMm">How far the eye goes to and fro behind the sight, from end to end.</param>
 /// <param name="Neck">How far the chest is turned from the head. It is said, and no limit is set for it.</param>
 public sealed record TurnMeasure(
-    double Wrung, double HeadAside, double PitchStep, double RollStep, double ChestStep, double BarrelSwing, double BarrelUpSwing, double RightPalmMm, double LeftPalmMm, double LeftArm, double EyeMm, double Neck)
+    double Wrung, double HeadAside, double PitchStep, double RollStep, double ChestStep, double BarrelSwing, double BarrelUpSwing, double RightPalmMm, double LeftPalmMm, double LeftArm, double EyeMm, double HeadStepMm, double SightStepMm, double SightStrokeMm, double Neck)
 {
     /// <summary>So far a waist is wrung at the most, as drawn: what the step and the pose add is in it, beside <see cref="LegsTurn.MostWrung"/>.</summary>
     public const double MostWrungDrawn = 70;
@@ -78,6 +88,17 @@ public sealed record TurnMeasure(
     /// <summary>So much of its length the left arm of who has a weapon is used at the most.</summary>
     public const double MostLeftArm = 0.96;
 
+    /// <summary>
+    /// The head goes no farther on the chest from one picture to the next, sixty a second. When the weapon comes up or down the head goes 12 cm in 0.45 seconds, up to 13 in a picture; one that leaps to where the neck reaches the sight's line, or from there, went 26 to 29.
+    /// </summary>
+    public const double MostHeadStepMm = 18;
+
+    /// <summary>Nor does the eye come nearer the sight or farther from it.</summary>
+    public const double MostSightStepMm = 18;
+
+    /// <summary>The head of who goes on as he did, and aims, goes no farther to and fro along the sight's line with his steps. It went 21 to 28 for the men who went to a side at a jog.</summary>
+    public const double MostSightStrokeMm = 12;
+
     /// <summary>What these pictures come to. If anything in any of them is not a number, nothing that they come to is, and that does not hold.</summary>
     /// <param name="samples">The pictures, one after the other.</param>
     /// <exception cref="ArgumentException">There is no picture.</exception>
@@ -92,7 +113,7 @@ public sealed record TurnMeasure(
         // The greatest of some numbers passes over one that is none.
         if (!samples.All(s => s.IsRead))
         {
-            return new TurnMeasure(double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN);
+            return new TurnMeasure(double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN);
         }
 
         return new TurnMeasure(
@@ -107,11 +128,14 @@ public sealed record TurnMeasure(
             samples.Max(s => s.LeftPalmMm),
             samples.Max(s => s.LeftArm),
             samples.Max(s => s.EyeMm),
+            samples.Zip(samples.Skip(1), (one, next) => (double)Vector3.Distance(one.HeadMm, next.HeadMm)).DefaultIfEmpty(0).Max(),
+            samples.Zip(samples.Skip(1), (one, next) => Math.Abs(next.BehindSightMm - one.BehindSightMm ?? 0)).DefaultIfEmpty(0).Max(),
+            (samples.Max(s => s.BehindSightMm) - samples.Min(s => s.BehindSightMm)) ?? 0,
             samples.Max(s => Math.Abs(ShortWay(s.Chest - s.Head))));
     }
 
     /// <summary>
-    /// Whether it is within what is allowed. The barrel and the eye are asked only of who aims, whose head is at the sight; the head only of who does not. With a tool in the hands the weapon hangs on the back, and nothing is asked of it.
+    /// Whether it is within what is allowed. The barrel and the eye are asked only of who aims, whose head is at the sight, and so is how far to and fro the head goes behind it; the head's turn only of who does not. How far the barrel swings up and down is said and not asked. With a tool in the hands the weapon hangs on the back, and nothing is asked of it.
     /// </summary>
     /// <param name="aims">Whether the weapon is at the eye.</param>
     /// <param name="hasTool">Whether the hands have a tool and not the weapon.</param>
@@ -120,9 +144,11 @@ public sealed record TurnMeasure(
         && PitchStep <= MostPitchStep
         && RollStep <= MostRollStep
         && ChestStep <= MostChestStep
+        && HeadStepMm <= MostHeadStepMm
         && (aims || HeadAside <= MostHead)
         && (hasTool || (RightPalmMm <= MostRightPalmMm && LeftPalmMm <= MostLeftPalmMm && LeftArm <= MostLeftArm))
-        && (hasTool || !aims || (BarrelSwing <= MostSwing && EyeMm <= MostEyeMm));
+        && (hasTool || SightStepMm <= MostSightStepMm)
+        && (hasTool || !aims || (BarrelSwing <= MostSwing && EyeMm <= MostEyeMm && SightStrokeMm <= MostSightStrokeMm));
 
     private static double ShortWay(double degrees) => Math.IEEERemainder(degrees, 360);
 
