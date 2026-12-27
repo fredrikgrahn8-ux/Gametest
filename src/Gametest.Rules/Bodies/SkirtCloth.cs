@@ -357,8 +357,8 @@ public sealed class SkirtCloth
             var was = middle[i];
             middle[i] = held[i] + Goes(middle[i] - held[i], uppers[i], highest[i]);
             // What moves the one half takes the other along.
-            hem[i] += (middle[i] - was) * 0.5f;
-            hem[i] = middle[i] + Goes(hem[i] - middle[i], lowers[i], highest[i]);
+            var along = hem[i] + ((middle[i] - was) * 0.5f);
+            hem[i] = middle[i] + Goes(along - middle[i], lowers[i], highest[i]);
         }
 
         Vector3 Goes(Vector3 way, in Half half, float most)

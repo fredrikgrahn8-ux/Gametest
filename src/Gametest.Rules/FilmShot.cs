@@ -145,7 +145,16 @@ public sealed record FilmShot
     }
 
     /// <summary>Which way the player looks so many seconds into the shot.</summary>
-    public double HeadingAt(double seconds) => Round is null ? Heading : WalkedAt(seconds) is var (x, z) ? HeadingFrom(x, z) : Heading;
+    public double HeadingAt(double seconds)
+    {
+        if (Round is null)
+        {
+            return Heading;
+        }
+
+        var (x, z) = WalkedAt(seconds);
+        return HeadingFrom(x, z);
+    }
 
     private double HeadingFrom(double x, double z)
     {
