@@ -125,13 +125,16 @@ public class SuitFilesTests
     [InlineData("man", "ChestPlate2")]
     public void TheHuntersCollarHangsOnItsBoneAsTheRuleHasIt(string who, string part)
     {
-        // The rule sends the bone so much farther than the edge is to go: with other weights the edge would go too far, or not far enough.
         var path = $"client/suits/{who}_hunter.glb";
-        var collar = Array.IndexOf([.. Bones(path)], "collar");
+        var bones = Bones(path).ToArray();
         var (joints, holds) = (Numbers(path, part, "JOINTS_0", (b, i) => (int)b[i]), Numbers(path, part, "WEIGHTS_0", (b, i) => BitConverter.ToSingle(b, i * 4)));
 
-        Assert.NotEqual(-1, collar);
-        Assert.Equal(CollarBend.OnBone, joints.Zip(holds).Where(h => h.First == collar).Max(h => h.Second), 0.005f);
+        float Most(string bone) => joints.Zip(holds).Where(h => bones[h.First] == bone).Select(h => h.Second).DefaultIfEmpty(0).Max();
+
+        // The rule sends the collar's bone so much farther than the edge is to go: with other weights the edge would go too far, or not far enough.
+        Assert.Equal(CollarBend.OnBone, Most("collar"), 0.005f);
+        // The gaiter goes as its bone does, all of his and nearly all of hers. Without the bone it would stay behind, and nothing would say so.
+        Assert.InRange(Most("gaiter"), 0.7f, 1.001f);
     }
 
     /// <summary>The numbers of one kind that a mesh has, four for each corner, laid close as the tools do.</summary>
