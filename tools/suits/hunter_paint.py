@@ -114,8 +114,7 @@ def paint_skirt(self, c, q):
 def patched(c, turned):
     """What has been mended on the skirt: a hand's breadth, so many half turns round from the right side."""
     u, v = (c.v["angle"] - np.pi * turned) * 0.24, (c.v["down"] - 0.60) * 0.45
-    u = u + 0.10 * v
-    patched_with(c, u, v - 0.08 * u, (0.056, 0.050))
+    patched_with(c, u + 0.10 * v, v - 0.08 * u, (0.056, 0.050))
 
 
 def patched_with(c, u, v, half):
