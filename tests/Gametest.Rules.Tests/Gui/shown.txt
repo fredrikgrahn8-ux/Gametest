@@ -1183,11 +1183,11 @@ new: Self BottomLeft {13} Suit 0 %, you are hurt (line 0) // One more hit and yo
 known: Self BottomLeft {11} Suit 0 %, you are hurt, one more hit downs you (line 0) (more)
 Alt: Self BottomLeft {13} Suit 0 %, you are hurt (line 0) // One more hit and you are down.
 == down
-new: Word Top {12} You are down // You cannot move or work. Start the game again.
+new: Word Top {11} You are down // You cannot move or work. You stay down.
 new: Self BottomLeft {11} Suit 0 %, you are down (line 0) // You cannot move or work.
-known: Word Top {7} You are down, start the game again (more)
+known: Word Top {6} You are down, you stay down (more)
 known: Self BottomLeft {6} Suit 0 %, you are down (line 0) (more)
-Alt: Word Top {12} You are down // You cannot move or work. Start the game again.
+Alt: Word Top {11} You are down // You cannot move or work. You stay down.
 Alt: Self BottomLeft {11} Suit 0 %, you are down (line 0) // You cannot move or work.
 == aimed at, a simple helmet
 new: Notice Danger {19} Someone aims at you // The better their aim, the more a hit hurts. Get more than 100 m away.
