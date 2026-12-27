@@ -20,11 +20,22 @@ public sealed partial class WorldHost
     // The database did not answer the last question it was asked.
     private bool databaseGone;
 
+    // The codes of the refusals that are said.
+    private readonly HashSet<string> refusalsSaid = [];
+
     private async Task TryHandleAsync(Incoming item, CancellationToken cancellation)
     {
         try
         {
             await HandleAsync(item, cancellation).ConfigureAwait(false);
+        }
+        catch (PostgresException e) when (IsRefusal(e))
+        {
+            await DatabaseAnsweredAsync().ConfigureAwait(false);
+            if (refusalsSaid.Add(e.SqlState))
+            {
+                await log.WriteLineAsync($"the database refuses what the world module asks: {e.Message}").ConfigureAwait(false);
+            }
         }
         catch (DbException e)
         {

@@ -15,6 +15,7 @@ public class WorldHostDatabaseTests
 {
     private const string Gone = "the database does not answer";
     private const string Back = "the database answers again";
+    private const string Refuses = "the database refuses what the world module asks";
 
     [Fact]
     public async Task AFailedQuestionDoesNotEndTheWorldAndIsSaidOnce()
@@ -221,5 +222,42 @@ public class WorldHostDatabaseTests
         await world.UntilAsync(() => world.Replies(2).Count == 1);
         Assert.Empty(world.Replies(1));
         Assert.Equal(2, asked);
+    }
+
+    // One server's claim is refused each time and the other's is taken. That the database is gone and back is not said of it.
+    [Fact]
+    public async Task ARefusalIsSaidOnceForItsCodeAndIsNotADatabaseThatIsGone()
+    {
+        await using var world = await WorldInHand.WithTwoServersAsync();
+        var asked = 0;
+        world.Store.Before = what => what == "claim" && Interlocked.Increment(ref asked) % 2 == 1
+            ? throw new PostgresException("no", "ERROR", "ERROR", asked > 6 ? "42P01" : "23505")
+            : Task.CompletedTask;
+        for (var i = 1; i <= 4; i++)
+        {
+            world.Report(1, 1, [7], i);
+            world.Report(2, 2, [8], i);
+        }
+
+        await world.UntilAsync(() => world.Replies(2).Count == 4);
+
+        Assert.Equal((0, 0), (world.Said(Gone), world.Said(Back)));
+        Assert.Equal((1, 1), (world.Said($"{Refuses}: 23505"), world.Said($"{Refuses}: 42P01")));
+        Assert.Equal(2, world.Said(Refuses));
+    }
+
+    [Fact]
+    public async Task ADatabaseThatRefusesIsBack()
+    {
+        await using var world = await WorldInHand.WithTwoServersAsync();
+        world.Store.Before = _ => throw new NpgsqlException("gone");
+        world.Report(1, 1, [7], 1);
+        await world.UntilAsync(() => world.Said(Gone) == 1);
+
+        world.Store.Before = _ => throw new PostgresException("no", "ERROR", "ERROR", "23505");
+        world.Report(1, 1, [7], 2);
+
+        await world.UntilAsync(() => world.Said(Refuses) == 1);
+        Assert.Equal((1, 1), (world.Said(Gone), world.Said(Back)));
     }
 }
