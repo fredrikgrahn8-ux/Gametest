@@ -24,11 +24,14 @@ echo "gh \$*" >>"$work/gh.log"
 [[ "\$1" == "api" ]] && echo "$sha"
 exit 0
 STUB
-# Stub ssh: keeps the line that is sent, says what it is told to say, and ends.
+# Stub ssh: keeps the line that is sent, says what it is told to say, and ends. Its last line comes a moment later, as "ready"
+# does: PowerShell may hand on lines that come at once in another order.
 cat >"$work/bin/ssh-stub" <<STUB
 #!/usr/bin/env bash
 printf '%s\n' "\${*: -1}" >>"$work/sent.log"
-cat "$work/answer"
+head -n -1 "$work/answer"
+sleep 0.5
+tail -n 1 "$work/answer"
 sleep 2
 STUB
 printf '#!/usr/bin/env bash\necho started >>"%s"\n' "$work/client.log" >"$work/local/Gametest/$sha/Gametest.exe"
@@ -115,7 +118,7 @@ old='"fjord" is put aside as fjord-2026-12-26, and a new one begins'
 many='4 worlds are put aside, 190 MB in all; ask to have old ones cleared away'
 answers "$old" "$many" 'postgres-1  | the servers say "fjord" too' ready
 play 151 -World fjord -New
-[[ $rc -eq 0 && "$(grep -A 2 -x ready "$work/out")" == "ready"$'\n'"$old"$'\n'"$many" ]]
+[[ $rc -eq 0 && "$(grep -A 2 -x ready "$work/out" | LC_ALL=C sort)" == "$old"$'\n'"$many"$'\n'ready ]]
 check "the lines about the world are said again after ready" $?
 play 151
 [[ $rc -eq 0 && "$(grep -c -F -- "$old" "$work/out")" -eq 1 ]]
