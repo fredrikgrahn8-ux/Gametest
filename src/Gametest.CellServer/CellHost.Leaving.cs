@@ -207,6 +207,9 @@ public sealed partial class CellHost
         forwards.Remove(playerId);
         kept.Forget(playerId);
         KeepLeaver(playerId);
+
+        // One who is in again before the next turn has a window that was told nothing.
+        outboxes.Remove(playerId);
         foreach (var (other, message) in cell.Leave(playerId))
         {
             toPlayers.Add((other, true, message));

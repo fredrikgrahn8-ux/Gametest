@@ -157,6 +157,26 @@ public class CellHostLeavesTests
         Assert.Single(server.Log, "client back 1");
     }
 
+    // The window opens in the very turn in which its body goes, and the player is in again before the next one: that window starts from
+    // nothing, and what the one before it was told of the others is told anew.
+    [Fact]
+    public async Task OneThatIsInAgainWithinTheSameTurnIsToldOfTheOthersAnew()
+    {
+        await using var server = new OneCellServer(saves, ledger, logOut: true);
+        await ComesInAsync(server, OneCellServer.AtLocker);
+        await ComesInAsync(server, OneCellServer.AtLocker, 2);
+        await server.UntilAsync(() => server.Told<Rarely>().Any(r => r.PlayerId == 2));
+        server.WhenGone = () => server.Join(OneCellServer.AtLocker, window: 2);
+
+        server.Leave();
+
+        await server.UntilAsync(() => server.Told<Welcome>().Count == 2);
+        await Task.Delay(1_500);
+        var anew = server.ToPlayer().SkipWhile(e => !e.Gone).Skip(1).Select(e => Codec.Decode(e.Payload)).ToList();
+        Assert.IsType<Welcome>(anew[0]);
+        Assert.Contains(anew, m => m is Rarely { PlayerId: 2 });
+    }
+
     // The saving is silent, so the body waits for its last save when the window is back: the answers that come then let nobody go.
     [Fact]
     public async Task OneThatIsBackWhileItsLastSaveIsWaitedForStays()

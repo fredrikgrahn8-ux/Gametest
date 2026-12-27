@@ -63,7 +63,14 @@ internal sealed class OneCellServer : IAsyncDisposable
         economy = new EconomyModule(ledger);
         Silent = [.. silentTo];
         log = new Lines(() => published.Count);
-        nats.Published = (subject, data) => published.Enqueue((subject, data));
+        nats.Published = (subject, data) =>
+        {
+            published.Enqueue((subject, data));
+            if (subject == Subjects.ToPlayer && Codec.DecodeEnvelope(data).Gone)
+            {
+                WhenGone?.Invoke();
+            }
+        };
         nats.Asked = Ask;
         var preset = Preset.Parse(Json);
         var (west, east) = owners ?? (server, server);
@@ -81,6 +88,9 @@ internal sealed class OneCellServer : IAsyncDisposable
 
     /// <summary>Gets the subjects whose questions are not answered; they are held, and can be answered later.</summary>
     public ConcurrentBag<string> Silent { get; private set; }
+
+    /// <summary>Gets or sets what is done in the very turn in which the gateway is told that a body is gone, before the next one.</summary>
+    public Action? WhenGone { get; set; }
 
     /// <summary>Gets what it has said, a line each.</summary>
     public IReadOnlyList<string> Log => [.. log.Said.Select(s => s.Line)];
