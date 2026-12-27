@@ -120,6 +120,54 @@ public class PostgresLedgerStoreTests
         Assert.Contains(book.Things(), t => t is { Owner: LedgerAccount.Ground, XCm: 300, ZCm: -500 });
     }
 
+    // The box and what is thrown away, side by side with the book in memory: a cassette with 7 250 Wh, a pack with none, and ore.
+    [PostgresFact]
+    public async Task WhatIsThrownAwayIsListedAsGone()
+    {
+        await using var database = await PostgresDatabase.NewAsync();
+        var ledger = await database.LedgerAsync();
+        var book = new LedgerBook();
+        (BookRequest Booking, BookOutcome Outcome)[] evening =
+        [
+            (ThingBookings.FillSilo(), BookOutcome.Booked),
+            (ThingBookings.TakeOre(1, 500), BookOutcome.Booked),
+            .. Enumerable.Range(16, 3).Select(id => (ThingBookings.Place(id, 0, 0) with { To = LedgerAccount.Player(1) }, BookOutcome.Booked)),
+            (ThingBookings.Charge(17, 10_000), BookOutcome.Booked),
+            (ThingBookings.Burn(17, 2_750, 1, 10, 5), BookOutcome.Booked),
+            (BoxBookings.In(1, 16, By, 10), BookOutcome.Booked),
+            (BoxBookings.In(1, 17, By, 11), BookOutcome.Booked),
+            (BoxBookings.Out(2, 17, By, 12), BookOutcome.Booked),
+            (BoxBookings.Out(1, 17, By, 12), BookOutcome.Lacking),
+            (BoxBookings.OreIn(1, 50, 499, By, 13), BookOutcome.Changed),
+            (BoxBookings.OreIn(1, 50, 500, By, 14), BookOutcome.Booked),
+            (BoxBookings.ThrowAway(2, 17, 7_249, By, 15), BookOutcome.Changed),
+            (BoxBookings.ThrowAway(1, 17, 7_250, By, 16), BookOutcome.Lacking),
+            (BoxBookings.ThrowAway(2, 17, 7_250, By, 17), BookOutcome.Booked),
+            (BoxBookings.ThrowAway(2, 17, 7_250, By, 17), BookOutcome.Duplicate),
+            (BoxBookings.ThrowAway(1, 18, 0, By, 18), BookOutcome.Booked),
+            (BoxBookings.ThrowOreAway(1, 50, By, 19), BookOutcome.Booked),
+        ];
+        foreach (var (booking, outcome) in evening)
+        {
+            var transfer = ToTransfer(booking);
+            Assert.Equal((booking.Key, outcome), (booking.Key, book.Book(transfer)));
+            Assert.Equal((booking.Key, outcome), (booking.Key, await ledger.BookAsync(transfer, 0, 0, By, CancellationToken.None)));
+            Assert.Equal(book.Things(), await ledger.ThingsAsync(CancellationToken.None));
+            Assert.Equal(book.Holdings(), await ledger.HoldingsAsync(CancellationToken.None));
+            foreach (var asset in new[] { LedgerAssets.Cells, LedgerAssets.Ore, LedgerAssets.Crate(17) })
+            {
+                Assert.Equal(book.Sum(asset), await ledger.SumAsync(asset, CancellationToken.None));
+            }
+        }
+
+        // Another sink's is not told of.
+        await BookedAsync(ledger, ThingBookings.PickUp(16, 1, 20) with { From = TheSilo, To = ThingBookings.Lost });
+        Assert.Equal(
+            [new ThingHolding(LedgerAssets.Crate(17), BoxBookings.ThrownAway, 0, 0), new ThingHolding(LedgerAssets.Crate(18), BoxBookings.ThrownAway, 0, 0)],
+            await ledger.ThingsAsync(CancellationToken.None));
+        Assert.Equal(new LedgerSum(0, 10_000, 10_000, 3), await ledger.SumAsync(CancellationToken.None));
+    }
+
     // Ore one way and cells the other: when the buyer cannot pay, the ore stays, and the key may be used when she can.
     [PostgresFact]
     public async Task WhenOneLegFailsNoLegIsBookedAndTheKeyIsFree()

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Gametest.Logic.Ledger;
+using Gametest.Rules.Ledger;
 
 namespace Gametest.Rules.BotCheck;
 
@@ -35,7 +36,7 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
     /// <summary>How many distinct things a booked transfer from a source made.</summary>
     public int ThingsMade { get; init; }
 
-    /// <summary>How many made things no holder holds.</summary>
+    /// <summary>How many made things no holder holds, those thrown away (<see cref="BoxBookings.ThrownAway"/>) left out.</summary>
     public int ThingsNowhere { get; init; }
 
     /// <summary>How many things more than one holder holds.</summary>
@@ -99,10 +100,10 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
     public static IReadOnlyList<string> DealPrefixes { get; } = ["sell-", "take-order-", "deliver-", "deposit-", "withdraw-"];
 
     /// <summary>
-    /// Whether what was charged less what was burned is what the things hold, with what was handed in at the bank, and
+    /// Whether what was charged less what was burned is what the things hold, with what was handed in at the bank and thrown away, and
     /// whether every Wh put into the world and not gone out of it is in a thing or on an account.
     /// </summary>
-    public bool BurnHolds => ChargedWh - BurnedWh - Flow.HandedInWh == HeldWh && Flow.Holds && Flow.ThingsHold;
+    public bool BurnHolds => ChargedWh - BurnedWh - Flow.HandedInWh - Flow.ThrownWh == HeldWh && Flow.Holds && Flow.ThingsHold;
 
     /// <summary>
     /// Counts the ledger. Every figure is per asset: an account's cells and its things are apart. The sum is of cells only:
@@ -258,7 +259,7 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
             ThingHolders = holders,
             ThingOwners = owners.ToDictionary(o => o.Key, o => (IReadOnlyList<string>)[.. o.Value.Order(StringComparer.Ordinal)], StringComparer.Ordinal),
             ThingsMade = made.Count,
-            ThingsNowhere = made.Count(asset => holders.GetValueOrDefault(asset) == 0),
+            ThingsNowhere = made.Count(asset => holders.GetValueOrDefault(asset) == 0 && stored.GetValueOrDefault((BoxBookings.ThrownAway, asset)) <= 0),
             ThingsPickedUp = thingKeys.Count(k => k.StartsWith(PickPrefix, StringComparison.Ordinal)),
             ThingsGiven = thingKeys.Count(k => k.StartsWith(GivePrefix, StringComparison.Ordinal)),
             ThingsCharged = chargedAssets.Count,

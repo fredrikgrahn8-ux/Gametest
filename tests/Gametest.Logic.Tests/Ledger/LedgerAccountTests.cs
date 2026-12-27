@@ -1,4 +1,6 @@
 using Gametest.Logic.Ledger;
+using Gametest.Logic.Outposts;
+using Gametest.Logic.Work;
 
 namespace Gametest.Logic.Tests.Ledger;
 
@@ -130,5 +132,52 @@ public class LedgerAccountTests
     {
         Assert.True(LedgerAccount.TryParse("thing:7", out var account));
         Assert.True(account.IsHolder);
+    }
+
+    private static LedgerAccount Read(string text)
+    {
+        Assert.True(LedgerAccount.TryParse(text, out var account));
+        return account;
+    }
+
+    [Fact]
+    public void TheSiloTakesAThingButNoBackpack()
+    {
+        var silo = Read(LedgerAccount.Thing(Silo.ThingId));
+
+        Assert.True(silo.IsSilo);
+        Assert.False(silo.IsBackpack);
+        Assert.True(silo.Takes(LedgerAssets.Ore));
+        Assert.True(silo.Takes(LedgerAssets.Crate(7)));
+        Assert.False(silo.Takes(LedgerAssets.Crate(Backpacks.IdOf(1, 1))));
+        Assert.False(silo.Takes(LedgerAssets.Paper(1)));
+    }
+
+    // Neither the things beside the silo's own number, nor another kind of account with the same number.
+    [Theory]
+    [InlineData("thing:7", false)]
+    [InlineData("thing:999999", false)]
+    [InlineData("thing:1000001", false)]
+    [InlineData("thing:10000000", false)]
+    [InlineData("order:1000000", false)]
+    [InlineData("player:1000000", true)]
+    [InlineData("locker:1000000", true)]
+    public void AnotherThingStillTakesNone(string text, bool takesAThing)
+    {
+        var account = Read(text);
+
+        Assert.False(account.IsSilo);
+        Assert.Equal(takesAThing, account.Takes(LedgerAssets.Crate(8)));
+    }
+
+    [Fact]
+    public void WhatIsThrownAwayGoesToASinkThatIsNamed()
+    {
+        var gone = Read(LedgerAccount.ThrownAway);
+
+        Assert.Equal((AccountKind.Sink, "thrown-away"), (gone.Kind, gone.Name));
+        Assert.True(LedgerNames.IsNamed(gone));
+        Assert.False(gone.IsHolder);
+        Assert.False(LedgerNames.IsNamed(new LedgerAccount(AccountKind.Source, "thrown-away")));
     }
 }

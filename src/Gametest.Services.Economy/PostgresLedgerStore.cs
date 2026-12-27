@@ -77,12 +77,12 @@ public sealed class PostgresLedgerStore : ILedgerStore
         ORDER BY account COLLATE "C", asset COLLATE "C"
         """;
 
-    // The things are the crates; COLLATE "C" orders as ordinal does.
+    // The things are the crates; those thrown away are told of, with the sink for owner, and no other sink's are. COLLATE "C" orders as ordinal does.
     private const string ThingsQuery = """
         SELECT b.asset, b.account, COALESCE(p.x_cm, 0), COALESCE(p.z_cm, 0), COALESCE(c.balance, 0), COALESCE(p.placed, 0)
         FROM ledger_balances b LEFT JOIN ledger_places p ON p.asset = b.asset AND b.account = 'ground'
         LEFT JOIN ledger_balances c ON c.asset = 'cells' AND c.account = 'thing:' || substring(b.asset from 7)
-        WHERE b.balance = 1 AND b.asset LIKE 'crate-%' AND (b.account LIKE 'player:%' OR b.account LIKE 'locker:%' OR b.account LIKE 'thing:%' OR b.account IN ('ground', 'vault'))
+        WHERE b.balance = 1 AND b.asset LIKE 'crate-%' AND (b.account LIKE 'player:%' OR b.account LIKE 'locker:%' OR b.account LIKE 'thing:%' OR b.account IN ('ground', 'vault', 'sink:thrown-away'))
         ORDER BY b.asset COLLATE "C"
         """;
 

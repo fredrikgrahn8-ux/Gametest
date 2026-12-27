@@ -99,6 +99,45 @@ public class CellFlowTests
     public void ChargeHandedInAtTheBankUnderItsOwnKeyHolds() =>
         Assert.True(Count(more: new LedgerTransferRow("deposit-8-1-70", "thing:8", "player:1", 900, "cells")).BurnHolds);
 
+    private static LedgerTransferRow[] Rows(BookRequest b) =>
+        [new(b.Key, b.From, b.To, b.Amount, b.Asset), .. b.And.Select(l => new LedgerTransferRow(b.Key, l.From, l.To, l.Amount, l.Asset))];
+
+    // A cassette of 10 000 Wh, burned from and thrown away with what was left. What is gone with it is no loss and no spending.
+    [Fact]
+    public void TheSumHoldsWhenACassetteIsGone()
+    {
+        LedgerTransferRow[] cassette =
+        [
+            new("place-9", ThingBookings.WorldPlaced, "player:1", 1, "crate-9"),
+            .. Rows(ThingBookings.Charge(9, 10_000)),
+            .. Rows(ThingBookings.Burn(9, 2_750, 1, 3, 70)),
+        ];
+        var before = Count(more: cassette);
+        var thrown = Rows(BoxBookings.ThrowAway(1, 9, 7_250, By, 80));
+
+        var counts = Count(more: [.. cassette, .. thrown]);
+
+        Assert.True(before.BurnHolds);
+        Assert.Equal(before.Flow with { ThrownWh = 7_250, InThingsWh = before.Flow.InThingsWh - 7_250 }, counts.Flow);
+        Assert.True(counts.Flow.Holds);
+        Assert.True(counts.Flow.ThingsHold);
+        Assert.True(counts.BurnHolds);
+        Assert.Equal((0L, 0), (counts.Flow.TakenOutWh, counts.OneSided + counts.BalancesDiffer + counts.OutOfBounds + counts.ThingsNowhere));
+
+        // The cassette went and its charge did not, or went twice.
+        Assert.False(Count(t => t == thrown[1] ? [] : [t], more: [.. cassette, .. thrown]).BurnHolds);
+        Assert.False(Count(t => t == thrown[1] ? [t, t] : [t], more: [.. cassette, .. thrown]).BurnHolds);
+    }
+
+    // Only what leaves a thing is thrown away with it: money from an account to that sink is spending like any other.
+    [Fact]
+    public void CellsThrownFromAnAccountAreTakenOut()
+    {
+        var flow = Count(more: new LedgerTransferRow("odd", "player:1", BoxBookings.ThrownAway, 5, "cells")).Flow;
+
+        Assert.Equal((0L, 5L, true), (flow.ThrownWh, flow.TakenOutWh, flow.Holds && flow.ThingsHold));
+    }
+
     // The same in every form: with the small's or the full's floors, and with none in town.
     [Theory]
     [InlineData(false)]
