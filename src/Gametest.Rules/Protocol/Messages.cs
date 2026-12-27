@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 44;
+    public const int Version = 45;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -71,6 +71,8 @@ public readonly record struct State(
 [UnionTag(typeof(LogOutAsk), 44)]
 [UnionTag(typeof(LeavingNow), 45)]
 [UnionTag(typeof(TrialNow), 46)]
+[UnionTag(typeof(BesidePress), 47)]
+[UnionTag(typeof(BesideNow), 48)]
 public interface IMessage
 {
 }
@@ -590,7 +592,7 @@ public sealed record PlaceThing(
 /// (the lock's repair) <paramref name="StepsDone"/> and the steps are the repair's three, <paramref name="LockNow"/>
 /// and <paramref name="LockMax"/> the silo lock's durability (null and 0 from an older sender or from a cell without the
 /// repair), <paramref name="LockLowered"/> what the repair's fast steps have lowered its maximum so far, 0 from an
-/// older sender.
+/// older sender. <paramref name="Inside"/> how many things lie in the silo (255 for more), 0 from an older sender.
 /// </summary>
 [MessagePackObject]
 public sealed record JobNow(
@@ -615,7 +617,8 @@ public sealed record JobNow(
     [property: Key(18)] byte Job = 0,
     [property: Key(19)] int? LockNow = null,
     [property: Key(20)] int LockMax = 0,
-    [property: Key(21)] int LockLowered = 0) : IMessage;
+    [property: Key(21)] int LockLowered = 0,
+    [property: Key(22)] byte Inside = 0) : IMessage;
 
 /// <summary>
 /// Client to server, reliable: the player wants to do the silo all safely (<paramref name="On"/>) or to stop. The
@@ -683,7 +686,7 @@ public enum ThingRefusal : byte
     /// <summary>The crate would take the backpack past its weight.</summary>
     TooHeavy = 2,
 
-    /// <summary>Every slot of the backpack is taken.</summary>
+    /// <summary>Every slot of the backpack is taken, or every square of what the thing was to go into.</summary>
     NoSlot = 3,
 
     /// <summary>The player does not carry that crate.</summary>

@@ -404,7 +404,7 @@ public sealed partial class Cell
         return Outpost && members.TryGetValue(playerId, out member) && member.Condition.Body != BodyState.Downed;
     }
 
-    // Whether what a player holds is about to change: a deal of its, or ore it lifted or fetched, on its way to the ledger.
+    // Whether what a player holds is about to change: a deal of its, or ore it lifted, fetched or put back, on its way to the ledger.
     private bool HoldingsOnTheirWay(int playerId) =>
         deals.Values.Any(d => d.PlayerId == playerId)
         || falls.Values.Any(f => f.PlayerId == playerId)

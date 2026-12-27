@@ -339,6 +339,7 @@ public sealed partial class Cell
             Previous = null;
             MakeWhole();
             ForgetAll();
+            ShutBeside();
         }
 
         /// <summary>Everything that a fight takes of it is as it was before: the suit, the body, and the harm it is shown.</summary>

@@ -355,6 +355,11 @@ public sealed partial class CellHost
             toPlayers.Add((playerId, true, message));
         }
 
+        foreach (var (playerId, message) in cell.BesideToTell(turn))
+        {
+            toPlayers.Add((playerId, true, message));
+        }
+
         TellOfDistress(toPlayers);
 
         SendWorld(turn, toPlayers);
@@ -1437,7 +1442,7 @@ public sealed partial class CellHost
 
                 break;
             case IncomingKind.State:
-                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing, UseAbility, DoSafely, SellOre, TakeOrder, DeliverOre, MoveLocker, AtBank, CallForHelp, EmptyBackpack and LogOutAsk.
+                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing, UseAbility, DoSafely, SellOre, TakeOrder, DeliverOre, MoveLocker, AtBank, CallForHelp, EmptyBackpack, BesidePress and LogOutAsk.
                 if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeFromClient(envelope.Payload) is { } fromClient)
                 {
                     // The route still leads here: a hand-over kept for the player is not yet known to be adopted.
@@ -1676,6 +1681,12 @@ public sealed partial class CellHost
                 return true;
             case EmptyBackpack empty:
                 Empty(playerId, cell.TryEmpty(playerId, empty.Backpack, by, turn), toPlayers);
+                return true;
+            case BesidePress { Thing: 0, Do: (byte)BesideDo.Out or (byte)BesideDo.In } ore:
+                Empty(playerId, cell.TryBesideOre(playerId, ore, by, turn), toPlayers);
+                return true;
+            case BesidePress beside:
+                Act(playerId, cell.TryBeside(playerId, beside, by, turn), toPlayers, turn);
                 return true;
             default:
                 return false;

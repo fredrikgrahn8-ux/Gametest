@@ -303,7 +303,7 @@ public sealed partial class Cell
     /// <summary>
     /// The ore the silo holds in this cell's count: <see cref="Gametest.Logic.Work.Silo.Ore"/> at the start, less the
     /// price of every step finished fast here (<see cref="JobStep.OreLost"/>), what the lift took (<see cref="TakesOre"/>)
-    /// and what was fetched since (<see cref="TryFetchOre"/>), never below 0. A refused booking does not give it back
+    /// and what was fetched since (<see cref="TryFetchOre"/>), plus what was put back (<see cref="TryBesideOre"/>), never below 0. A refused booking does not give it back
     /// (Ruling 8); once the silo is lifted, the ledger's next answer sets the count right.
     /// </summary>
     public int SiloOre { get; private set; } = Gametest.Logic.Work.Silo.Ore;
@@ -425,6 +425,7 @@ public sealed partial class Cell
         var didOver = silo.Steps.Concat(repair.Steps).Any(s => s.Progress.TurnsIntoStep > 0);
         silo.Restore(done);
         SiloOre = saved.Ore;
+        siloHeld++;
         if (Repairs)
         {
             repair.Restore(mended);
@@ -475,6 +476,7 @@ public sealed partial class Cell
         SiloLock = LockRepair.Whole;
         SiloLockLowered = 0;
         SiloOre = Gametest.Logic.Work.Silo.Ore;
+        siloHeld++;
         carried.Clear();
         takesToBookAgain.Clear();
         siloTaken = false;
@@ -1088,7 +1090,8 @@ public sealed partial class Cell
             (byte)JobKindOf(cur),
             Repairs ? SiloLock.Now : null,
             Repairs ? SiloLock.Max : 0,
-            Repairs ? SiloLockLowered : 0);
+            Repairs ? SiloLockLowered : 0,
+            (byte)Math.Min(inTheSilo.Count, byte.MaxValue));
     }
 
     /// <summary>Every <see cref="ThingsEveryTurns"/>th turn each member is sent the crates near it.</summary>
@@ -1892,7 +1895,7 @@ public sealed partial class Cell
         List<(int PlayerId, BackpackNow Message)> sent = [];
         if (outcome != BookOutcome.Booked)
         {
-            var refusal = outcome == BookOutcome.Lacking && move.Move != ThingMove.PickUp ? ThingRefusal.NotYours : ThingRefusal.NotFree;
+            var refusal = outcome == BookOutcome.Lacking && move.Move is not (ThingMove.PickUp or ThingMove.FromBox) ? ThingRefusal.NotYours : ThingRefusal.NotFree;
             if (BackpackOf(move.Actor, refusal) is { } refused)
             {
                 sent.Add((move.Actor, refused));
@@ -1904,6 +1907,7 @@ public sealed partial class Cell
         changedAt[thing] = turn;
         SettleLocker(thing, move);
         SettleBank(thing, move);
+        SettleBeside(thing, move);
         if (move.Gives && members.TryGetValue(move.Actor, out var giver))
         {
             giver.Carried.Remove(thing);
@@ -1965,6 +1969,7 @@ public sealed partial class Cell
 
         TakeLockers(ledger);
         TakeVault(ledger);
+        TakeSilo(ledger);
 
         // The charges as each member was last shown them, so a member whose charges change is told.
         var chargesBefore = members.ToDictionary(m => m.Key, m => BackpackOf(m.Key)!.ChargesWh!);
@@ -3821,15 +3826,17 @@ internal enum ThingMove
     FromLocker,
     Deposit,
     Withdraw,
+    ToBox,
+    FromBox,
 }
 
 // A booking on its way: its key, the move, who acts, who gets it (the actor for a pick-up) and where it goes down.
 internal sealed record PendingThing(string Key, ThingMove Move, int Actor, int Receiver, int XCm, int ZCm)
 {
     // Whether the actor gives the thing away, and whether the receiver gets it into its hands.
-    public bool Gives => Move is ThingMove.PutDown or ThingMove.Give or ThingMove.ToLocker or ThingMove.Deposit;
+    public bool Gives => Move is ThingMove.PutDown or ThingMove.Give or ThingMove.ToLocker or ThingMove.Deposit or ThingMove.ToBox;
 
-    public bool Gains => Move is ThingMove.PickUp or ThingMove.Give or ThingMove.FromLocker or ThingMove.Withdraw;
+    public bool Gains => Move is ThingMove.PickUp or ThingMove.Give or ThingMove.FromLocker or ThingMove.Withdraw or ThingMove.FromBox;
 
     // Whether it changes what is on the actor's account too.
     public bool AtBank => Move is ThingMove.Deposit or ThingMove.Withdraw;
