@@ -218,6 +218,11 @@ public partial class ClientWiringTests
         Assert.All(MatchFiles, f => Assert.DoesNotContain("leaving.Press(", f, StringComparison.Ordinal));
     }
 
+    // Who has just come back is told "ready in" at the silo, and is not drawn at work that the server does not let them do.
+    [Fact]
+    public void NobodyIsDrawnAtWorkThatIsNotYetTheirs() =>
+        Assert.Contains("HoldsWork = workHeld && leaving.MayShoot(serverTurn),", Match, StringComparison.Ordinal);
+
     // The shot that is heard, and the wait after it, are for one that the server fires.
     [Fact]
     public void TheShotsSoundAndItsWaitAskTheSameRule()
