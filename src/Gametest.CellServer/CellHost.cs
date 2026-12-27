@@ -1709,6 +1709,11 @@ public sealed partial class CellHost
         kept.Forget(playerId);
         log.WriteLine($"client joined {playerId}");
         toPlayers.Add((playerId, true, welcome));
+        if (preset.Clothes.Count > 0)
+        {
+            toPlayers.Add((playerId, true, new Clothes([.. preset.Clothes])));
+        }
+
         AddTestInfo(playerId, toPlayers);
         AddBackpack(playerId, toPlayers);
         if (cell.Outpost)

@@ -35,14 +35,31 @@ internal static class PersonDress
     // What people of the match wear. The long coat is still in the wardrobe: with Suit.Coat here they have that again.
     private static readonly Suit Worn = Suit.Hunter;
 
+    // What the server has said that each player has on instead, by number: a trial, until a suit is a thing that is put on.
+    private static IReadOnlyList<Suit> given = [];
+
     // What has been said once in the log of a suit that could not be put on.
     private static readonly HashSet<string> told = [];
 
     /// <summary>Begins to read what people of the match will have on; it takes some tenths of a second, and nothing stands still meanwhile.</summary>
-    public static void Ask() => SuitFiles.Ask(Worn);
+    public static void Ask() => All.ForEach(SuitFiles.Ask);
 
     /// <summary>Whether that has come, or will not. Whoever is dressed before it waits for the files.</summary>
-    public static bool HasCome => SuitFiles.HasCome(Worn);
+    public static bool HasCome => All.TrueForAll(SuitFiles.HasCome);
+
+    // The seller has parts of what is worn if nothing is said, so that is read too.
+    private static List<Suit> All => [.. given.Append(Worn).Distinct()];
+
+    /// <summary>What the server says that the players have on, by number, before any of them is dressed: a suit that this client has not got is left out, and that one has what all have.</summary>
+    public static void Wear(IReadOnlyList<string> words)
+    {
+        given = [.. words.Select(word => Suit.All.FirstOrDefault(s => s.Word == word) ?? Worn)];
+        GD.Print($"match: the players wear {string.Join(", ", given.Select(s => s.Word))}");
+        Ask();
+    }
+
+    // If nothing is said both have the same suit, each a cut, colours and marks of their own.
+    private static Suit WornBy(int number) => number >= 1 && number <= given.Count ? given[number - 1] : Worn;
 
     /// <summary>Dresses a person; null for one who has the undersuit alone.</summary>
     /// <param name="body">The body, in the tree.</param>
@@ -50,8 +67,6 @@ internal static class PersonDress
     public static IPersonDress? PutOn(PlaceholderBody body, int number)
     {
         ArgumentNullException.ThrowIfNull(body);
-        // Both have the same suit, each a cut, colours and marks of their own.
-        _ = number;
         if (!body.Who.IsPerson)
         {
             return null;
@@ -59,7 +74,7 @@ internal static class PersonDress
 
         try
         {
-            var worn = WornSuit.PutOn(body, Worn);
+            var worn = WornSuit.PutOn(body, WornBy(number));
             worn.State = SuitState.Untold;
             return worn;
         }

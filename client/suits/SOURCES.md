@@ -12,6 +12,9 @@ Everything in this folder is made by the scripts in `tools/suits` and has no sou
 
 `coat` is the long coat with the half cape; `hunter` is the waxed coat with leather, a cap and goggles, over the same hung cloth.
 
+`light`, `medium` and `heavy` are the three combat suits, put together from one kit of parts (`armour.py`, `heads.py`, `plates.py`, `armour_paint.py`) over trousers of the hunter's hung cloth; `docs/superpowers/specs/2026-12-25-combat-suits-design.md` says what each has and why.
+They are placeholders: their cloth is to be made anew. Nobody wears them but in a match whose preset says so (`"clothes"` in `cluster/presets`).
+
 `woman_counter` is no suit but one garment, the front that the outpost's seller wears; `tools/suits/suit_counter.py` says what it is and why it looks so. It hangs no cloth, and has only one slot.
 
 They are cut on the two people of `client/people`, whose form is CC0 (see the SOURCES.md there), and carry their skeleton.

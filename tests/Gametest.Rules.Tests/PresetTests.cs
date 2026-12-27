@@ -493,4 +493,33 @@ public class PresetTests
     [InlineData(""" "clock": { "fixed": true }, "weather": { "is": "rain", "until": "17:10", "then": "clear" } """)]
     public void AChangeOfWeatherIsWholeOrRefused(string rest) =>
         Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + "," + rest + "}"));
+
+    [Fact]
+    public void APresetMaySayWhatThePlayersWearAndWithoutItNobodyHasBeenGivenAnything()
+    {
+        Assert.Equal(["medium", "heavy"], Preset.Parse("{" + OnePlace + """, "clothes": [ "medium", "heavy" ] }""").Clothes);
+        Assert.Empty(Preset.Parse("{" + OnePlace + "}").Clothes);
+    }
+
+    [Theory]
+    [InlineData("Medium")]
+    [InlineData("counter")]
+    [InlineData("")]
+    public void ASuitThatNobodyHasMadeIsRefused(string suit)
+    {
+        var refusal = Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + $$""", "clothes": [ "{{suit}}" ] }"""));
+
+        Assert.EndsWith("it can be coat, hunter, light, medium, heavy.", refusal.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void OnlyTheTwoPresetsForTheSuitsGiveAnybodyClothesAndTheyShowAllThree()
+    {
+        var given = Directory.GetFiles(Path.Combine(RepoRoot(), "cluster", "presets"), "*.json").Select(Path.GetFileNameWithoutExtension)
+            .Select(name => (Name: name!, Load(name!).Clothes)).Where(p => p.Clothes.Count > 0).OrderBy(p => p.Name, StringComparer.Ordinal).ToArray();
+
+        Assert.Equal(["clothes-light", "clothes-medium"], given.Select(p => p.Name));
+        Assert.All(given, p => Assert.Equal(2, p.Clothes.Count));
+        Assert.Equal(["heavy", "light", "medium"], given.SelectMany(p => p.Clothes).Distinct().Order(StringComparer.Ordinal));
+    }
 }

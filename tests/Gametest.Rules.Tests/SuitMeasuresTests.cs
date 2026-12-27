@@ -110,6 +110,12 @@ public class SuitMeasuresTests
     [InlineData("man", "coat")]
     [InlineData("woman", "hunter")]
     [InlineData("man", "hunter")]
+    [InlineData("woman", "light")]
+    [InlineData("man", "light")]
+    [InlineData("woman", "medium")]
+    [InlineData("man", "medium")]
+    [InlineData("woman", "heavy")]
+    [InlineData("man", "heavy")]
     public void EachSuitIsCutForBoth(string who, string suit)
     {
         var read = SuitMeasures.Read(File.ReadAllText(RepoFile($"client/suits/{who}_{suit}.json")));
@@ -148,9 +154,12 @@ public class SuitMeasuresTests
         var dress = File.ReadAllText(RepoFile("client/PersonDress.cs"));
 
         Assert.Contains("Suit Worn = Suit.Hunter;", dress, StringComparison.Ordinal);
-        Assert.Contains("void Ask() => SuitFiles.Ask(Worn);", dress, StringComparison.Ordinal);
-        Assert.Contains("bool HasCome => SuitFiles.HasCome(Worn);", dress, StringComparison.Ordinal);
-        Assert.Contains("WornSuit.PutOn(body, Worn)", dress, StringComparison.Ordinal);
+        Assert.Contains("void Ask() => All.ForEach(SuitFiles.Ask);", dress, StringComparison.Ordinal);
+        Assert.Contains("bool HasCome => All.TrueForAll(SuitFiles.HasCome);", dress, StringComparison.Ordinal);
+        Assert.Contains("WornSuit.PutOn(body, WornBy(number))", dress, StringComparison.Ordinal);
+        // Who has been given nothing has that.
+        Assert.Contains("private static IReadOnlyList<Suit> given = [];", dress, StringComparison.Ordinal);
+        Assert.Contains("number <= given.Count ? given[number - 1] : Worn;", dress, StringComparison.Ordinal);
         // No other suit is named in what it does; the comments may tell of one. Nor does the seller have one that nobody else has read: that is two more pictures on the card.
         Assert.All(new[] { dress, File.ReadAllText(RepoFile("client/OutpostSeller.cs")) }, text =>
             Assert.DoesNotContain(text.Split('\n'), line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal) && line.Contains("Suit.Coat", StringComparison.Ordinal)));
