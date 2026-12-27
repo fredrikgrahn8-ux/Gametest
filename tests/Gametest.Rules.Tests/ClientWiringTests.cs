@@ -8,7 +8,7 @@ namespace Gametest.Rules.Tests;
 /// </summary>
 public partial class ClientWiringTests
 {
-    private static IReadOnlyList<string> Beside => ["MatchGui.cs", "Match.Sound.cs", "Match.Distress.cs", "Match.Heard.cs"];
+    private static IReadOnlyList<string> Beside => ["MatchGui.cs", "Match.Sound.cs", "Match.Distress.cs", "Match.Heard.cs", "Match.Solids.cs"];
 
     private static string Match { get; } = ClientProject.RepoFile("client", "Match.cs");
 
@@ -98,6 +98,35 @@ public partial class ClientWiringTests
         Assert.Single(MatchFiles, f => f.Contains("screen.Follow(", StringComparison.Ordinal));
         Assert.Contains("private void FollowTarget()", ClientProject.RepoFile("client", "MatchGui.cs"), StringComparison.Ordinal);
     }
+
+    // One who is stopped by what the client does not know of is put back at something unseen.
+    [Fact]
+    public void TheClientAsksTheSameSolidsAsTheServer()
+    {
+        Assert.Contains("SolidWorld.Of(welcome?.Silo ?? false, welcome?.Outpost ?? false, welcome?.Car ?? false)", ClientProject.RepoFile("client", "Match.Solids.cs"), StringComparison.Ordinal);
+        Assert.Contains("land?.Know(w.Outpost ? outpost.View : null, w.Car);", Match, StringComparison.Ordinal);
+        Assert.Contains("car.Place(OnGround);", Match, StringComparison.Ordinal);
+
+        // The camera asks the same boxes.
+        var land = ClientProject.RepoFile("client", "LandView.cs");
+        Assert.Contains("car?.Free(", land, StringComparison.Ordinal);
+        Assert.Contains("car?.IsIn(", land, StringComparison.Ordinal);
+        Assert.Contains("CarSite.On()", land, StringComparison.Ordinal);
+    }
+
+    // Its measures stand in the list alone: here are the two greys, how deep a box is sunk, and what makes metres and halves.
+    [Fact]
+    public void TheCarIsDrawnByTheListAlone()
+    {
+        var view = ClientProject.RepoFile("client", "CarView.cs");
+
+        Assert.Contains("TheCar.Place.Things", view, StringComparison.Ordinal);
+        Assert.Subset(new HashSet<string> { "0.42f", "0.52f", "1f", "100f", "2" }, Figures().Matches(view).Select(m => m.Value).ToHashSet(StringComparer.Ordinal));
+        Assert.DoesNotContain("Label", view, StringComparison.Ordinal);
+    }
+
+    [GeneratedRegex(@"\b\d[\w.]*")]
+    private static partial Regex Figures();
 
     [GeneratedRegex(@"TapActions =\s*\[(.*?)\];", RegexOptions.Singleline)]
     private static partial Regex TapActions();
