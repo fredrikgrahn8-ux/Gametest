@@ -115,6 +115,9 @@ internal sealed partial class PersonFigure : Node3D
     /// <summary>The body, for whoever dresses it or looks at it.</summary>
     public PlaceholderBody Body => body;
 
+    /// <summary>The hands on the weapon, for whoever measures how it is held.</summary>
+    internal WeaponHands Weapon => weapon;
+
     /// <summary>The middle between the eyes, in the world, as last drawn.</summary>
     public Vector3 Eyes => reach.Drawn.Head * (HandShape.ToGodot(body.Who.Measures.RightEye) with { X = 0 });
 

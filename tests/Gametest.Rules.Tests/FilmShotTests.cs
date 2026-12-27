@@ -125,6 +125,61 @@ public class FilmShotTests
         Assert.Throws<FormatException>(() => FilmShot.Read("a 4 12:00 clear 0,0 72 round=0"));
     }
 
+    // Stands, goes and stands: a third of the shot each.
+    [Fact]
+    public void AShotCanStartAndStop()
+    {
+        var shot = FilmShot.Read("a 6 12:00 clear 0,0 90 speed=0,5,0 way=0,0,0");
+
+        Assert.Equal([0, 5, 0], new[] { shot.SpeedAt(1), shot.SpeedAt(3), shot.SpeedAt(5) });
+        Assert.Equal(0, shot.Speed);
+        foreach (var (at, x) in new[] { (2.0, 0.0), (3, 5), (6, 10) })
+        {
+            var walked = shot.WalkedAt(at);
+            Assert.Equal(x, walked.X, 1e-9);
+            Assert.Equal(0, walked.Z, 1e-9);
+        }
+    }
+
+    [Fact]
+    public void WhoGoesRoundAMarkCanStartAndStopToo()
+    {
+        var shot = FilmShot.Read("a 6 12:00 clear 0,0 0 speed=0,5,0 way=90,90,90 round=10");
+
+        Assert.Equal((0.0, 0.0), shot.WalkedAt(1.9));
+        Assert.Equal(-5 * 2 / 10.0 * 180 / Math.PI, shot.HeadingAt(6), 0.2);
+        Assert.Equal(shot.HeadingAt(4.1), shot.HeadingAt(6), 1e-9);
+    }
+
+    [Fact]
+    public void OneSpeedGoesForAllTheWays()
+    {
+        var shot = FilmShot.Read("a 6 12:00 clear 0,0 0 speed=5 way=0,90");
+
+        Assert.Equal([5, 5], new[] { shot.SpeedAt(1), shot.SpeedAt(5) });
+    }
+
+    [Theory]
+    [InlineData("a 6 12:00 clear 0,0 0 speed=5,0 way=0,90,180")]
+    [InlineData("a 6 12:00 clear 0,0 0 way=0,90,180 speed=5,0")]
+    [InlineData("a 6 12:00 clear 0,0 0 speed=5,0")]
+    public void AnyOtherNumberOfSpeedsIsRefused(string line) =>
+        Assert.Contains(line, Assert.Throws<FormatException>(() => FilmShot.Read(line)).Message, StringComparison.Ordinal);
+
+    // The bodies are made once for the whole film.
+    [Fact]
+    public void TheWomanCanBeFirst()
+    {
+        const string her = "a 1 12:00 clear 0,0 0 woman";
+        const string him = "b 1 12:00 clear 0,0 0";
+
+        Assert.True(FilmShot.Read(her).IsWoman);
+        Assert.False(FilmShot.Read(him).IsWoman);
+        Assert.Equal(2, FilmShot.ReadAll([her, her]).Count);
+        Assert.Throws<FormatException>(() => FilmShot.ReadAll([her, him]));
+        Assert.Throws<FormatException>(() => FilmShot.ReadAll([him, her]));
+    }
+
     // A word that no script has is a word that nobody finds.
     [Fact]
     public void TheScriptsOfTheFilmToolCanBeReadAndHaveTheWordsForHowOneGoes()

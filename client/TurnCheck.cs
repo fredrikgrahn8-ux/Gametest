@@ -1,0 +1,355 @@
+using System.Globalization;
+using Gametest.Rules.Bodies;
+using Godot;
+
+namespace Gametest.Client;
+
+/// <summary>
+/// The start option <c>--turn-check</c>, headless and with <c>--fixed-fps 60</c>: how people are drawn who go every way while they face one, who start, stop, change side and go in a curve, and at whom the lock comes and goes.
+/// They are the match's own (<see cref="PersonFigure"/>), are told what a match would tell, and are read as they are drawn, after the skeleton's last modifier. It prints a line for each person and row, in degrees to the right of
+/// where one faces, then <c>turn-check: ok</c> and quits with 0 if every row is within <see cref="TurnMeasure"/>'s limits; or it names those that are not and quits with 1.
+/// </summary>
+internal sealed partial class TurnCheck : Node
+{
+    private const string Option = "--turn-check";
+    private const int PicturesASecond = 60;
+    private const double PictureSeconds = 1.0 / PicturesASecond;
+
+    // A row that stays the same is measured when the step and the pose have been gone over to.
+    private const double RowSeconds = 1.5;
+    private const double SettlesSeconds = 0.5;
+
+    private const double Creeps = 1.5;
+    private const double Strolls = 1.7;
+    private const double Jogs = 5;
+    private const double Runs = 8;
+
+    // For the weapons and the tools, which are worked out beside the pictures: in real time, whatever a picture's is.
+    private const ulong MostWaitMs = 300_000;
+    private const float MetresApart = 4;
+
+    // Both, in all three ways of letting the weapon down.
+    private static readonly int[] Numbers = [1, 2, 3, 4, 5, 6, 8, 11, 14];
+    private static readonly double[] Ways = [0, 45, 90, 135, 180, -135, -90, -45];
+    private static readonly double[] WaysAhead = [0, 45, 90, -90, -45];
+    private static readonly NodePath Torch = nameof(InHand.Torch);
+    private static readonly NodePath Tool = nameof(InHand.Tool);
+
+    private readonly List<Person> people = [];
+    private readonly List<Row> rows = [.. Steady(), .. Changes()];
+    private readonly List<string> failed = [];
+    private PersonArmoury armoury = null!;
+    private PersonTools tools = null!;
+    private int at;
+    private int picture;
+    private double heading;
+    private ulong waitsSince;
+
+    /// <summary>How a row asks for the weapon.</summary>
+    private enum Asks
+    {
+        Rest,
+        Ready,
+        Aim,
+    }
+
+    /// <summary>Whether the command line asks for the check.</summary>
+    public static bool Asked(IReadOnlyList<string> args) => args.Contains(Option);
+
+    public override void _Ready()
+    {
+        armoury = new PersonArmoury();
+        tools = new PersonTools(this, new StandardMaterial3D());
+        var ground = new Flat();
+        foreach (var number in Numbers)
+        {
+            var stands = new Node3D { Position = new Vector3(MetresApart * number, 0, 0) };
+            AddChild(stands);
+            var person = new Person(number, stands, PersonFigure.StandIn(stands, number, ground, armoury, tools));
+            person.Figure.Weapon.Watched = true;
+            person.Skeleton.SkeletonUpdated += () => Take(person);
+            people.Add(person);
+        }
+
+        waitsSince = Time.GetTicksMsec();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (picture == rows[at].Pictures)
+        {
+            Judge(rows[at]);
+            (at, picture, waitsSince) = (at + 1, 0, Time.GetTicksMsec());
+            if (at == rows.Count)
+            {
+                Tell();
+                return;
+            }
+        }
+
+        var row = rows[at];
+        if (picture == 0 && !(people.TrueForAll(p => p.Figure.IsArmed) && HaveInHands(row.Hand)))
+        {
+            if (Time.GetTicksMsec() - waitsSince > MostWaitMs)
+            {
+                GD.PrintErr("turn-check: the weapons or the tools did not come to the hands");
+                End(1);
+                return;
+            }
+
+            Show(row, row.Parts[0]);
+            return;
+        }
+
+        if (Math.Abs(delta - PictureSeconds) > 1e-6)
+        {
+            GD.PrintErr(string.Create(CultureInfo.InvariantCulture, $"turn-check: a picture took {delta:0.0000} s; start it with --fixed-fps {PicturesASecond}"));
+            End(1);
+            return;
+        }
+
+        picture++;
+        Show(row, row.PartAt(picture));
+    }
+
+    private static IEnumerable<Row> Steady()
+    {
+        foreach (var way in Ways)
+        {
+            foreach (var (name, speed, strolls) in new[] { ("creep", Creeps, false), ("stroll", Strolls, true), ("jog", Jogs, false) })
+            {
+                foreach (var asks in Enum.GetValues<Asks>())
+                {
+                    yield return new Row($"{name}-{Word(asks)}", [new Part(RowSeconds, speed, way, asks)]) { Strolls = strolls };
+                }
+            }
+        }
+
+        foreach (var way in WaysAhead)
+        {
+            yield return new Row("run-rest", [new Part(RowSeconds, Runs, way, Asks.Rest)]);
+        }
+
+        foreach (var (name, hand) in new[] { ("jog-torch", InHand.Torch), ("jog-tool", InHand.Tool) })
+        {
+            foreach (var way in new double[] { 0, 90, -90 })
+            {
+                yield return new Row(name, [new Part(RowSeconds, Jogs, way, Asks.Rest)]) { Hand = hand };
+            }
+        }
+    }
+
+    private static IEnumerable<Row> Changes()
+    {
+        foreach (var asks in new[] { Asks.Rest, Asks.Aim })
+        {
+            yield return new Row($"start-{Word(asks)}", [new Part(1, 0, 0, asks), new Part(1.5, Jogs, 0, asks)]);
+            yield return new Row($"stop-{Word(asks)}", [new Part(1.5, Jogs, 0, asks), new Part(1.5, 0, 0, asks)]);
+            yield return new Row($"side-{Word(asks)}", [new Part(1.5, Jogs, 90, asks), new Part(1.5, Jogs, -90, asks)]);
+            yield return new Row($"curve-{Word(asks)}", [new Part(1, Jogs, 0, asks), new Part(3, Jogs, 0, asks) { TurnsASecond = 90 }]) { SteadySeconds = 1 };
+        }
+
+        yield return new Row("lock", [new Part(1.5, Jogs, 0, Asks.Ready), new Part(1, Jogs, 0, Asks.Aim), new Part(1, Jogs, 0, Asks.Ready)]) { Load = 1 };
+    }
+
+    private static string Word(Asks asks) => asks switch { Asks.Rest => "rest", Asks.Ready => "ready", _ => "aim" };
+
+    /// <summary>Whether all have in their hands what the row is about.</summary>
+    private bool HaveInHands(InHand hand) =>
+        hand == InHand.Weapon || people.TrueForAll(p => p.Figure.GetNodeOrNull<Node3D>(hand == InHand.Torch ? Torch : Tool) is { Visible: true });
+
+    /// <summary>One picture more of everybody, as the match would have it.</summary>
+    private void Show(Row row, Part part)
+    {
+        heading += part.TurnsASecond * PictureSeconds;
+        var to = Mathf.DegToRad(heading + part.Way);
+        var step = (float)(part.Speed * PictureSeconds) * new Vector3((float)Math.Sin(to), 0, -(float)Math.Cos(to));
+        var seen = new PersonSeen
+        {
+            Speed = part.Speed,
+            Way = part.Way,
+            Creeps = PersonBearing.SeemsToCreep(part.Speed, row.Strolls),
+            Strolls = row.Strolls,
+            Ready = part.Asks != Asks.Rest,
+            Aims = row.Aims(part),
+            Hand = row.Hand,
+            Load = row.Load,
+        };
+        foreach (var person in people)
+        {
+            person.Stands.Rotation = new Vector3(0, -(float)Mathf.DegToRad(heading), 0);
+            person.Stands.Position += step;
+            person.Figure.Show(seen, default, PictureSeconds);
+        }
+    }
+
+    /// <summary>Reads a person whose last modifier has just moved the bones: the skeleton has its animated pose back when the picture is drawn.</summary>
+    private void Take(Person person)
+    {
+        if (at == rows.Count || picture < rows[at].FirstMeasured)
+        {
+            return;
+        }
+
+        var from = person.Stands.GlobalTransform.AffineInverse();
+        var inBody = from * person.Skeleton.GlobalTransform;
+        (double Right, double Forward, double Side) Turned(int bone)
+        {
+            // The bones' z is ahead and their y up; the player faces -z.
+            var stands = (inBody * person.Skeleton.GetBoneGlobalPose(bone)).Basis.Orthonormalized();
+            var (ahead, up) = (stands.Z, stands.Y);
+            return (Degrees(ahead.X, -ahead.Z), Degrees(-up.Z, up.Y), Degrees(up.X, up.Y));
+        }
+
+        var chest = Turned(person.Chest);
+        var barrel = from.Basis * person.Figure.Weapon.At.Basis.X;
+        var held = person.Figure.Weapon.Held;
+        // The skeleton may be moved more than once in a picture: the last is what is seen.
+        person.Pictures[picture] = new TurnSample(
+            Turned(person.Hips).Right, chest.Right, Turned(person.Head).Right, chest.Forward, chest.Side, Degrees(barrel.X, -barrel.Z), Degrees(barrel.Y, new Vector2(barrel.X, barrel.Z).Length()),
+            held.Right.FromPointMm, held.Left.FromPointMm, held.Left.ArmUsed, held.EyeMm);
+    }
+
+    private static double Degrees(double y, double x) => Math.Atan2(y, x) * 180 / Math.PI;
+
+    /// <summary>What a row came to for each of them, on a line; and whether that is within the limits.</summary>
+    private void Judge(Row row)
+    {
+        foreach (var person in people)
+        {
+            var name = string.Create(CultureInfo.InvariantCulture, $"{person.Number} {row.Name} {row.Way:0}");
+            var pictures = person.Pictures.OrderBy(p => p.Key).ToList();
+            person.Pictures.Clear();
+            if (pictures.Count != row.Pictures - row.FirstMeasured + 1)
+            {
+                GD.Print($"turn-check: {name}: only {pictures.Count} pictures were measured");
+                failed.Add(name);
+                continue;
+            }
+
+            var samples = pictures.ConvertAll(p => p.Value);
+            var most = TurnMeasure.Of(samples);
+            var says = string.Create(
+                CultureInfo.InvariantCulture,
+                $"turn-check: {name}: hips {Middle(samples, s => s.Hips):0;-0;0} chest {Middle(samples, s => s.Chest):0;-0;0}, waist {most.Wrung:0.0}, barrel {most.BarrelSwing:0.00} up {most.BarrelUpSwing:0.00}, palms {most.RightPalmMm:0.0} {most.LeftPalmMm:0.0} mm, arm {most.LeftArm:0.00}, eye {most.EyeMm:0.0} mm, head {most.HeadAside:0.0}, pitch {Middle(samples, s => s.Pitch):0.0} step {most.PitchStep:0.00}");
+            GD.Print(says + (row.IsChange ? Course(row, pictures) : "") + (row.IsRefused ? "; not aimed" : ""));
+
+            // While something changes only the hands, the jerks and the waist are asked, as of one who has the weapon let down.
+            if (!(row.IsChange ? (most with { HeadAside = 0 }).Holds(aims: false) : most.Holds(row.Aims(row.Parts[0]), row.Hand != InHand.Weapon)))
+            {
+                failed.Add(name);
+            }
+        }
+    }
+
+    /// <summary>How far the chest leaned at the most and the least after the change, and how long after it.</summary>
+    private static string Course(Row row, IReadOnlyList<KeyValuePair<int, TurnSample>> pictures)
+    {
+        // The first is from before the change.
+        var after = pictures.Skip(1).ToList();
+        string Ends(string way, Func<TurnSample, double> of)
+        {
+            var (least, most) = (after.MinBy(p => of(p.Value)), after.MaxBy(p => of(p.Value)));
+            double When(int one) => (one - row.FirstMeasured) * PictureSeconds;
+            return string.Create(CultureInfo.InvariantCulture, $"; {way} {of(least.Value):0.0} at {When(least.Key):0.00} s to {of(most.Value):0.0} at {When(most.Key):0.00} s");
+        }
+
+        var course = Ends("forward", s => s.Pitch) + Ends("to the right", s => s.Roll);
+        if (row.SteadySeconds > 0)
+        {
+            var end = after.TakeLast(InPictures(row.SteadySeconds)).Select(p => p.Value).ToList();
+            course += string.Create(CultureInfo.InvariantCulture, $"; steady forward {Middle(end, s => s.Pitch):0.0}, to the right {Middle(end, s => s.Roll):0.0}");
+        }
+
+        return course;
+    }
+
+    /// <summary>The middle of an angle over some pictures, each counted the short way from the first.</summary>
+    private static double Middle(List<TurnSample> samples, Func<TurnSample, double> of)
+    {
+        var first = of(samples[0]);
+        return Math.IEEERemainder(first + samples.Average(s => Math.IEEERemainder(of(s) - first, 360)), 360);
+    }
+
+    private static int InPictures(double seconds) => (int)Math.Round(seconds * PicturesASecond);
+
+    private void Tell()
+    {
+        if (failed.Count == 0)
+        {
+            GD.Print("turn-check: ok");
+        }
+        else
+        {
+            GD.PrintErr($"turn-check: {failed.Count} rows do not hold: {string.Join(", ", failed)}");
+        }
+
+        End(failed.Count == 0 ? 0 : 1);
+    }
+
+    private void End(int code)
+    {
+        SetProcess(false);
+        at = rows.Count;
+        EngineExit.Quit(GetTree(), code, "turn-check");
+    }
+
+    /// <summary>Level ground without an end.</summary>
+    private sealed class Flat : IDrawnGround
+    {
+        public (float Height, Vector3 Up) DrawnSurface(float xMetres, float zMetres) => (0, Vector3.Up);
+    }
+
+    /// <summary>One who is measured: where the player would stand, the figure there, and what was read of it in each picture of the row.</summary>
+    private sealed record Person(int Number, Node3D Stands, PersonFigure Figure)
+    {
+        public Skeleton3D Skeleton { get; } = Figure.Body.Skeleton!;
+
+        public int Hips { get; } = HandShape.Bone(Figure.Body.Skeleton!, "Hips");
+
+        public int Chest { get; } = HandShape.Bone(Figure.Body.Skeleton!, "UpperChest");
+
+        public int Head { get; } = HandShape.Bone(Figure.Body.Skeleton!, "Head");
+
+        public Dictionary<int, TurnSample> Pictures { get; } = [];
+    }
+
+    /// <summary>So long one goes like this.</summary>
+    private readonly record struct Part(double Seconds, double Speed, double Way, Asks Asks)
+    {
+        public double TurnsASecond { get; init; }
+    }
+
+    /// <summary>What is measured at a time: one part, when it has settled; or several, from the first change on.</summary>
+    private sealed record Row(string Name, IReadOnlyList<Part> Parts)
+    {
+        public bool Strolls { get; init; }
+
+        public InHand Hand { get; init; }
+
+        public double Load { get; init; }
+
+        /// <summary>How much of the end is steady again and said by itself; 0 for nothing.</summary>
+        public double SteadySeconds { get; init; }
+
+        public double Way => Parts[^1].Way;
+
+        public bool IsChange => Parts.Count > 1;
+
+        public int Pictures => Parts.Sum(p => InPictures(p.Seconds));
+
+        /// <summary>The first picture that is measured, counted from 1: of a change the last one before it, for that is where a jump is.</summary>
+        public int FirstMeasured => IsChange ? InPictures(Parts[0].Seconds) : InPictures(SettlesSeconds) + 1;
+
+        /// <summary>Whether the weapon is asked to the eye in what is measured, and does not come there.</summary>
+        public bool IsRefused => Parts.Skip(IsChange ? 1 : 0).Any(p => p.Asks == Asks.Aim && !Aims(p));
+
+        public bool Aims(Part part) => part.Asks == Asks.Aim && PersonBearing.CanAim(part.Speed, Strolls);
+
+        public Part PartAt(int picture)
+        {
+            var before = 0;
+            return Parts.First(p => picture <= (before += InPictures(p.Seconds)));
+        }
+    }
+}

@@ -17,7 +17,7 @@ public readonly record struct FilmGlide(double From, double To)
 
 /// <summary>
 /// One shot of a film of the evening, as a line of its script has it: <c>name seconds time weather x,z heading</c>, the place in metres and the heading in degrees as the rules have them, and then words, of which each may be
-/// left out: <c>speed=</c> in metres a second; <c>way=</c> how many degrees to the right of where they look they walk, or several with commas between, one after the other for equal parts of the shot; <c>strolls</c>, their slow steps are the calm walk's and not the creep's; <c>aims</c>, the player aims; <c>round=</c> how many metres ahead of the player the other stands still, whom he keeps his face to whichever way he goes; <c>mate=ahead,aside</c> in metres, one more who walks alike, and a third number for how much more he is turned; <c>pitch=</c>, <c>distance=</c>, <c>aside=</c> and <c>lens=</c>
+/// left out: <c>speed=</c> in metres a second, one or as many as there are ways, so that they can start and stop; <c>way=</c> how many degrees to the right of where they look they walk, or several with commas between, one after the other for equal parts of the shot; <c>strolls</c>, their slow steps are the calm walk's and not the creep's; <c>woman</c>, the first of them is she and not he, in every shot of the script; <c>aims</c>, the player has the weapon up and aims where a match would show it; <c>round=</c> how many metres ahead of the player the other stands still, whom he keeps his face to whichever way he goes; <c>mate=ahead,aside</c> in metres, one more who walks alike, and a third number for how much more he is turned; <c>pitch=</c>, <c>distance=</c>, <c>aside=</c> and <c>lens=</c>
 /// for the camera behind the player, each a number or <c>from:to</c>; <c>stands=</c> and <c>gaze=</c>, each a part of the shot from 0 to 1: the camera stands where it would be then, and looks at where the player is then; <c>then=weather@second</c>; <c>silo=</c> its state; <c>work=</c> the step that goes on, and after a comma the one that the other is at; <c>load=</c> how many kilograms each has on the back; <c>shot=</c> and <c>heard=</c>, the second when a shot falls and
 /// when the buoys begin to hear; <c>nobody</c>; <c>fade=in</c>, <c>out</c> or <c>both</c>.
 /// </summary>
@@ -46,8 +46,11 @@ public sealed record FilmShot
     /// <summary>Which way the player looks and walks.</summary>
     public required double Heading { get; init; }
 
-    /// <summary>How fast the players walk.</summary>
-    public double Speed { get; init; }
+    /// <summary>How fast the players walk: one speed for all the ways, or one for each.</summary>
+    public IReadOnlyList<double> Speeds { get; init; } = [0];
+
+    /// <summary>How fast they walk when it begins.</summary>
+    public double Speed => Speeds[0];
 
     /// <summary>Which ways they walk, one after the other, in degrees to the right of where they look.</summary>
     public IReadOnlyList<double> Ways { get; init; } = [0];
@@ -55,7 +58,10 @@ public sealed record FilmShot
     /// <summary>Whether their slow steps are the calm walk's; else they creep.</summary>
     public bool Strolls { get; init; }
 
-    /// <summary>Whether the player aims.</summary>
+    /// <summary>Whether the player is the woman, and the other the man; else it is the other way about.</summary>
+    public bool IsWoman { get; init; }
+
+    /// <summary>Whether the player has the weapon up and aims, at the speeds at which a match would show it.</summary>
     public bool Aims { get; init; }
 
     /// <summary>How far ahead of the player the other stands whom he keeps his face to; null when he looks one way all through.</summary>
@@ -115,6 +121,9 @@ public sealed record FilmShot
     /// <summary>Which way they walk so many seconds into the shot.</summary>
     public double WayAt(double seconds) => Ways[Leg(seconds)];
 
+    /// <summary>How fast they walk so many seconds into the shot.</summary>
+    public double SpeedAt(double seconds) => SpeedOf(Leg(seconds));
+
     /// <summary>How far they have walked then, in metres along x and z.</summary>
     public (double X, double Z) WalkedAt(double seconds)
     {
@@ -126,8 +135,8 @@ public sealed record FilmShot
             for (var step = 0; step < steps; step++)
             {
                 var (from, to) = (step * BowSeconds, Math.Min((step + 1) * BowSeconds, seconds));
-                var half = Along(HeadingFrom(x, z) + WayAt(from), Speed * (to - from) / 2);
-                var whole = Along(HeadingFrom(x + half.X, z + half.Z) + WayAt(from), Speed * (to - from));
+                var half = Along(HeadingFrom(x, z) + WayAt(from), SpeedAt(from) * (to - from) / 2);
+                var whole = Along(HeadingFrom(x + half.X, z + half.Z) + WayAt(from), SpeedAt(from) * (to - from));
                 (x, z) = (x + whole.X, z + whole.Z);
             }
 
@@ -137,7 +146,7 @@ public sealed record FilmShot
         var each = Seconds / Ways.Count;
         for (var leg = 0; leg <= Leg(seconds); leg++)
         {
-            var gone = Along(Heading + Ways[leg], Speed * (leg == Ways.Count - 1 ? seconds - (leg * each) : Math.Min(seconds - (leg * each), each)));
+            var gone = Along(Heading + Ways[leg], SpeedOf(leg) * (leg == Ways.Count - 1 ? seconds - (leg * each) : Math.Min(seconds - (leg * each), each)));
             (x, z) = (x + gone.X, z + gone.Z);
         }
 
@@ -168,6 +177,8 @@ public sealed record FilmShot
         return (metres * sin, -metres * cos);
     }
 
+    private double SpeedOf(int leg) => Speeds[Speeds.Count == 1 ? 0 : leg];
+
     private int Leg(double seconds) => Math.Clamp((int)Math.Floor(seconds / Seconds * Ways.Count), 0, Ways.Count - 1);
 
     /// <summary>The part of the shot whose camera's place it is when <paramref name="share"/> of it has gone.</summary>
@@ -177,11 +188,13 @@ public sealed record FilmShot
     public double GazesAt(double share) => Gaze ?? share;
 
     /// <summary>The shots of a script: a line each, and those that begin with # are for people.</summary>
-    /// <exception cref="FormatException">Something in a line cannot be understood; the message has the line.</exception>
+    /// <exception cref="FormatException">Something in a line cannot be understood, and the message has the line; or some of the shots have the word <c>woman</c> and others not.</exception>
     public static IReadOnlyList<FilmShot> ReadAll(IEnumerable<string> lines)
     {
         ArgumentNullException.ThrowIfNull(lines);
-        return [.. lines.Select(l => l.Trim()).Where(l => l.Length > 0 && l[0] != '#').Select(Read)];
+        FilmShot[] shots = [.. lines.Select(l => l.Trim()).Where(l => l.Length > 0 && l[0] != '#').Select(Read)];
+        // The bodies are made once, for all of them.
+        return shots.Select(s => s.IsWoman).Distinct().Count() > 1 ? throw new FormatException("some of the shots have the word woman and others not") : shots;
     }
 
     /// <summary>The shot of a line.</summary>
@@ -199,7 +212,8 @@ public sealed record FilmShot
 
             var place = Numbers(words[4], 2, 2);
             var shot = new FilmShot { Name = words[0], Seconds = Number(words[1]), DayMs = DayClock.Parse(words[2]), Weather = WeatherOf(words[3]), X = place[0], Z = place[1], Heading = Number(words[5]) };
-            return words.Skip(6).Aggregate(shot, With);
+            shot = words.Skip(6).Aggregate(shot, With);
+            return shot.Speeds.Count == 1 || shot.Speeds.Count == shot.Ways.Count ? shot : throw new FormatException($"{shot.Speeds.Count} speeds are neither one nor one for each of {shot.Ways.Count} ways");
         }
         catch (Exception e) when (e is FormatException or ArgumentException or OverflowException)
         {
@@ -212,9 +226,10 @@ public sealed record FilmShot
         var (name, value) = word.Split('=', 2) is [var n, var v] ? (n, v) : (word, "");
         return name switch
         {
-            "speed" => shot with { Speed = Number(value) },
+            "speed" => shot with { Speeds = Numbers(value, 1, 16) },
             "way" => shot with { Ways = Numbers(value, 1, 16) },
             "strolls" => shot with { Strolls = true },
+            "woman" => shot with { IsWoman = true },
             "aims" => shot with { Aims = true },
             "round" => shot with { Round = Number(value) is > 0 and var metres ? metres : throw new FormatException($"'{word}' is not ahead") },
             "mate" => shot with { Mate = Numbers(value, 2, 3) is var m ? (m[0], m[1], m.Length > 2 ? m[2] : 0) : null },

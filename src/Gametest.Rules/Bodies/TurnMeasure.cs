@@ -1,0 +1,105 @@
+namespace Gametest.Rules.Bodies;
+
+/// <summary>One picture of a person as it is drawn: angles in degrees to the right of where he faces, or forward, and the hands on what they hold.</summary>
+/// <param name="Hips">How far the hips are turned.</param>
+/// <param name="Chest">How far the uppermost bone of the spine is turned.</param>
+/// <param name="Head">How far the head is turned from straight ahead.</param>
+/// <param name="Pitch">How far the uppermost bone of the spine leans forward.</param>
+/// <param name="Roll">How far it leans to the right.</param>
+/// <param name="Barrel">Where the barrel points, to the right.</param>
+/// <param name="BarrelUp">Where the barrel points, up.</param>
+/// <param name="RightPalmMm">How far the right palm is from its point on the weapon, in millimetres.</param>
+/// <param name="LeftPalmMm">The same of the left.</param>
+/// <param name="LeftArm">How much of the left arm's length is used; 1 is a straight arm.</param>
+/// <param name="EyeMm">How far the eye is from the sight's line, in millimetres.</param>
+public readonly record struct TurnSample(
+    double Hips, double Chest, double Head, double Pitch, double Roll, double Barrel, double BarrelUp, double RightPalmMm, double LeftPalmMm, double LeftArm, double EyeMm);
+
+/// <summary>How a person bears a turn, a start or a stop, over some pictures that follow each other: of each the most.</summary>
+/// <param name="Wrung">How far the chest is turned from the hips.</param>
+/// <param name="HeadAside">How far the head is turned from straight ahead.</param>
+/// <param name="PitchStep">How much the chest's lean forward changes from one picture to the next.</param>
+/// <param name="BarrelSwing">How far the barrel swings sideways, from end to end.</param>
+/// <param name="BarrelUpSwing">How far it swings up and down, from end to end.</param>
+/// <param name="RightPalmMm">How far the right palm comes from its point.</param>
+/// <param name="LeftPalmMm">How far the left palm does.</param>
+/// <param name="LeftArm">How much of the left arm's length is used.</param>
+/// <param name="EyeMm">How far the eye comes from the sight's line.</param>
+public sealed record TurnMeasure(
+    double Wrung, double HeadAside, double PitchStep, double BarrelSwing, double BarrelUpSwing, double RightPalmMm, double LeftPalmMm, double LeftArm, double EyeMm)
+{
+    /// <summary>So far a waist is wrung at the most, as drawn: what the step and the pose add is in it, beside <see cref="LegsTurn.MostWrung"/>.</summary>
+    public const double MostWrungDrawn = 95;
+
+    /// <summary>The same of who aims.</summary>
+    public const double MostWrungAiming = 68;
+
+    /// <summary>The barrel of who aims swings no farther sideways, from end to end.</summary>
+    public const double MostSwing = 0.43;
+
+    /// <summary>The right palm is no farther from its point.</summary>
+    public const double MostRightPalmMm = 12.5;
+
+    /// <summary>The left palm is no farther from its point.</summary>
+    public const double MostLeftPalmMm = 5;
+
+    /// <summary>The eye of who aims is no farther from the sight's line.</summary>
+    public const double MostEyeMm = 2.5;
+
+    /// <summary>The head of who does not aim is turned no farther from straight ahead.</summary>
+    public const double MostHead = 6;
+
+    /// <summary>The chest leans no more than this from one picture to the next.</summary>
+    public const double MostPitchStep = 20;
+
+    /// <summary>What these pictures come to.</summary>
+    /// <param name="samples">The pictures, one after the other.</param>
+    /// <exception cref="ArgumentException">There is no picture.</exception>
+    public static TurnMeasure Of(IReadOnlyList<TurnSample> samples)
+    {
+        ArgumentNullException.ThrowIfNull(samples);
+        if (samples.Count == 0)
+        {
+            throw new ArgumentException("there is no picture to measure", nameof(samples));
+        }
+
+        return new TurnMeasure(
+            samples.Max(s => Math.Abs(ShortWay(s.Chest - s.Hips))),
+            samples.Max(s => Math.Abs(ShortWay(s.Head))),
+            samples.Zip(samples.Skip(1), (one, next) => Math.Abs(ShortWay(next.Pitch - one.Pitch))).DefaultIfEmpty(0).Max(),
+            Swing(samples.Select(s => s.Barrel)),
+            Swing(samples.Select(s => s.BarrelUp)),
+            samples.Max(s => s.RightPalmMm),
+            samples.Max(s => s.LeftPalmMm),
+            samples.Max(s => s.LeftArm),
+            samples.Max(s => s.EyeMm));
+    }
+
+    /// <summary>
+    /// Whether it is within what is allowed. The barrel and the eye are asked only of who aims, whose head is at the sight; the head only of who does not. With a tool in the hands the weapon hangs on the back, and nothing is asked of it.
+    /// </summary>
+    /// <param name="aims">Whether the weapon is at the eye.</param>
+    /// <param name="hasTool">Whether the hands have a tool and not the weapon.</param>
+    public bool Holds(bool aims, bool hasTool = false) =>
+        Wrung <= (aims ? MostWrungAiming : MostWrungDrawn)
+        && PitchStep <= MostPitchStep
+        && (aims || HeadAside <= MostHead)
+        && (hasTool || (RightPalmMm <= MostRightPalmMm && LeftPalmMm <= MostLeftPalmMm))
+        && (hasTool || !aims || (BarrelSwing <= MostSwing && EyeMm <= MostEyeMm));
+
+    private static double ShortWay(double degrees) => Math.IEEERemainder(degrees, 360);
+
+    /// <summary>From end to end, each turned the short way from the one before.</summary>
+    private static double Swing(IEnumerable<double> degrees)
+    {
+        var (at, least, most) = (0.0, 0.0, 0.0);
+        double? before = null;
+        foreach (var now in degrees)
+        {
+            at += before is { } was ? ShortWay(now - was) : 0;
+            (before, least, most) = (now, Math.Min(least, at), Math.Max(most, at));
+        }
+
+        return most - least;
+    }
+}

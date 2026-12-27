@@ -48,6 +48,7 @@ internal sealed partial class LandFilm : Node3D
     private FilmShot? shot;
     private (uint Day, byte Weather) now;
     private bool isOn;
+    private bool isWoman;
     private bool mateWalks;
     private double gone;
     private double seconds;
@@ -131,6 +132,7 @@ internal sealed partial class LandFilm : Node3D
             var heights = await Task.Run(() => GroundView.HeightBytes(GroundView.MatchSpacingCm));
             ground.Import(heights, GroundView.MatchSpacingCm, camera, vertexGrid: false);
             await land.GroundIsThere(heights);
+            isWoman = script.Count > 0 && script[0].IsWoman;
             foreach (var one in script)
             {
                 await Play(tree, one);
@@ -180,7 +182,7 @@ internal sealed partial class LandFilm : Node3D
     {
         var (sin, cos) = Math.SinCos(of.Heading * Math.PI / 180);
         var (x, z) = PlaceOf(of, at);
-        Put(0, x, z, of.HeadingAt(at), of.IsSeen, isOn ? of.Speed : 0);
+        Put(0, x, z, of.HeadingAt(at), of.IsSeen, isOn ? of.SpeedAt(at) : 0);
         if (of.Round is { } metres)
         {
             Put(1, of.X + (metres * sin), of.Z - (metres * cos), of.HeadingAt(at) + 180, true, 0);
@@ -188,9 +190,9 @@ internal sealed partial class LandFilm : Node3D
         }
         else if (of.Mate is { } mate)
         {
-            var strays = of.Speed > 0 ? StraysMetres : 0;
+            var strays = of.SpeedAt(at) > 0 ? StraysMetres : 0;
             var ahead = mate.Ahead + (strays * Math.Sin(StraysRadiansASecond * at));
-            var speed = of.Speed + (strays * StraysRadiansASecond * Math.Cos(StraysRadiansASecond * at));
+            var speed = of.SpeedAt(at) + (strays * StraysRadiansASecond * Math.Cos(StraysRadiansASecond * at));
             Put(1, x + (ahead * sin) + (mate.Aside * cos), z - (ahead * cos) + (mate.Aside * sin), of.Heading + mate.Turned, true, mateWalks ? speed : 0);
         }
         else if (people.Count > 1)
@@ -229,7 +231,8 @@ internal sealed partial class LandFilm : Node3D
             Share = gone / of.Seconds,
             Creeps = PersonBearing.SeemsToCreep(people[which].ShownSpeed, of.Strolls),
             Strolls = of.Strolls,
-            Aims = of.Aims && which == 0,
+            Ready = of.Aims && which == 0,
+            Aims = of.Aims && which == 0 && PersonBearing.CanAim(people[which].ShownSpeed, of.Strolls),
             Load = PersonBearing.Load((int)(kilograms * 1000)),
         };
 
@@ -259,7 +262,8 @@ internal sealed partial class LandFilm : Node3D
         {
             var one = GD.Load<PackedScene>("res://Player.tscn").Instantiate<Player>();
             AddChild(one);
-            one.ShowId(people.Count + 1);
+            // 1 is the man and 2 the woman.
+            one.ShowId(isWoman ? 2 - people.Count : people.Count + 1);
             one.GetNode<Label3D>("Id").Visible = false;
             one.Ground = ground;
             people.Add(one);
@@ -288,7 +292,7 @@ internal sealed partial class LandFilm : Node3D
             Terrain = Soundscape.TerrainOf((dx, dz) => Ground.SmallWorld.HeightCm(GroundView.KeptInside(xCm + (int)(dx * 100)), GroundView.KeptInside(zCm + (int)(dz * 100))) / 100.0),
             Ground = kind,
             Surface = Tread(own, kind),
-            SpeedMetresPerSecond = of.IsSeen ? of.Speed : 0,
+            SpeedMetresPerSecond = of.IsSeen ? of.SpeedAt(gone) : 0,
             Work = new SiloHeard { Place = From(Silo.XCm, Silo.ZCm), Step = of.Work ?? 0, Working = of.Work is not null, Done = of.Work is { } step ? (1 << step) - 1 : 0 },
             Walkers = of.Mate is null || of.Round is not null ? [] : [Walker(Where(1))],
             Outpost = From(Outpost.XCm, Outpost.ZCm) is { Metres: < Match.OutpostHeardMetres } town ? town : null,
@@ -301,7 +305,7 @@ internal sealed partial class LandFilm : Node3D
         WalkerSeen Walker((Vector3 At, int XCm, int ZCm) other)
         {
             var under = Ground.SmallWorld.KindAt(other.XCm, other.ZCm);
-            return new WalkerSeen(2, From(other.XCm, other.ZCm), of.Speed, under, Tread(other.At, under));
+            return new WalkerSeen(2, From(other.XCm, other.ZCm), of.SpeedAt(gone), under, Tread(other.At, under));
         }
     }
 
