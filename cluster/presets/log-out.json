@@ -10,7 +10,7 @@
   "logOut": true,
   "buoyLine": true,
   "startOre": 100,
-  "places": [ { "xCm": -110120, "zCm": 0, "headingCentiDegrees": 9000 }, { "xCm": -109880, "zCm": 0, "headingCentiDegrees": -9000 } ],
+  "places": [ { "xCm": -110120, "zCm": 0, "headingCentiDegrees": 6000 }, { "xCm": -109880, "zCm": 0, "headingCentiDegrees": -6000 } ],
   "crates": [
     { "xCm": -110120, "zCm": 100, "recipe": "torch" },
     { "xCm": -109880, "zCm": 100, "recipe": "torch" }

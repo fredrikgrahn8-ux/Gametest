@@ -12,6 +12,13 @@ public class OutpostPresetTests
 {
     private static double Distance(State from, int xCm, int zCm) => Math.Sqrt(Math.Pow(xCm - from.XCm, 2) + Math.Pow(zCm - from.ZCm, 2));
 
+    // How far to the side of where one looks the other stands, in degrees. A heading h faces (sin h, -cos h).
+    private static double FromAhead(State from, State to)
+    {
+        var bearing = Math.Atan2(to.XCm - from.XCm, from.ZCm - to.ZCm) * 180 / Math.PI;
+        return Math.Abs(Math.IEEERemainder(bearing - (from.HeadingCentiDegrees / 100.0), 360));
+    }
+
     internal static Preset Load(string name) => Preset.Parse(Text(name));
 
     private static JsonObject Json(string name) => JsonNode.Parse(Text(name))!.AsObject();
@@ -132,6 +139,10 @@ public class OutpostPresetTests
         }
 
         Assert.InRange(Distance(preset.Places[0], preset.Places[1].XCm, preset.Places[1].ZCm), 200, 500);
+
+        // Each has the other beside its own body in the picture: straight ahead, one's own back hides the "is leaving" one is to see.
+        Assert.InRange(FromAhead(preset.Places[0], preset.Places[1]), 20, 40);
+        Assert.InRange(FromAhead(preset.Places[1], preset.Places[0]), 20, 40);
         foreach (var name in new[] { "name", "clock", "weather", "startOre", "places", "crates", "checkpoints" })
         {
             evening.Remove(name);
