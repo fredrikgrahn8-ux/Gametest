@@ -3,8 +3,9 @@ namespace Gametest.Logic.Fights;
 /// <summary>
 /// One turn of a fight: everybody and all their presses at once, judged as it stood when the turn began, once its time had passed.
 /// What one does to another, and to one's own heat, is held back until all are judged, so the order of people and presses
-/// means nothing; only each one's own presses are taken in the order they came. One for each cell, and for one thread: it keeps
-/// its working list from turn to turn.
+/// means nothing; only each one's own presses are taken in the order they came. A heavy whose turn was left out goes in the next
+/// one that is run, but the pause after it is counted from when it was to go: after a stall as long as the pause, a quick shot
+/// pressed in that turn goes too. One for each cell, and for one thread: it keeps its working list from turn to turn.
 /// </summary>
 /// <param name="figures">The figures of the fight.</param>
 /// <param name="seed">The server's secret seed: the throws of <see cref="FightChance"/> are reckoned from it.</param>
@@ -38,19 +39,20 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
         Settle(turn, people, events);
     }
 
-    // Step 1: heat and lock for the turns that have passed. A mark on one who has left or is down goes.
+    // Step 1: heat and lock for the turns that have passed. For one who is down they pass, and nothing comes of them. A mark on one
+    // who has left or is down goes.
     private void PassTime(uint turn, Dictionary<int, Fighter> people, IFightGround ground)
     {
         foreach (var (_, he) in people)
         {
             he.HeatAdded = 0;
+            var passed = turn > he.Reckoned ? turn - he.Reckoned : 0;
+            he.Reckoned += passed;
             if (he.IsDown)
             {
                 continue;
             }
 
-            var passed = turn > he.Reckoned ? turn - he.Reckoned : 0;
-            he.Reckoned += passed;
             he.Heat = FightHeat.Cooled(he.Heat, passed, figures);
             if (he.Marked is not { } marked)
             {

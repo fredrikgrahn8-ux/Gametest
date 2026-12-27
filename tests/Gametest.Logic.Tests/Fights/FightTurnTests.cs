@@ -295,6 +295,35 @@ public class FightTurnTests
         Assert.Equal((2_850, 4_000, 105u), (two.One.Heat, two.One.Lock, two.One.Reckoned));
     }
 
+    // His time goes on while he lies, or his first turn on his feet would give the lock all of it at once. His heat stands.
+    [Fact]
+    public void ALockGathersNothingFromTheTimeHeLayDown()
+    {
+        var two = Two();
+        (two.Other.Heat, two.Other.BodyTenths) = (5_000, 0);
+        two.Other.Mark(null);
+        two.Run(101);
+        two.Run(200);
+        Assert.Equal((5_000, 200u), (two.Other.Heat, two.Other.Reckoned));
+
+        two.Other.BodyTenths = 500;
+        two.Other.Mark(1);
+        two.Run(201);
+        Assert.Equal((4_970, 200), (two.Other.Heat, two.Other.Lock));
+    }
+
+    // The pause is counted from when the heavy was to go, not from when it did.
+    [Theory]
+    [InlineData(116, false)]
+    [InlineData(117, true)]
+    public void AfterAStallAsLongAsThePauseAQuickShotGoesWithTheLateHeavy(uint next, bool goes)
+    {
+        var two = Two();
+        two.Run(101, new FightPress(1, Fire));
+        var told = two.Run(next, new FightPress(1, Burst));
+        Assert.Equal([(FightEventKind.Went, Fire), (goes ? FightEventKind.Went : FightEventKind.Refused, Burst)], told.Select(e => (e.Kind, e.Ability!.Value)));
+    }
+
     [Theory]
     [InlineData(105)]
     [InlineData(103)]

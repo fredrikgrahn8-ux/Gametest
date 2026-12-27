@@ -2,8 +2,9 @@ namespace Gametest.Logic.Fights;
 
 /// <summary>
 /// The chance in a hit. It is no row of numbers drawn one after another: each throw is reckoned by itself from a seed and from
-/// what it is thrown for, so it is the same on every server and in whatever order people come. The seed is the server's
-/// secret: whoever has it can reckon every throw in advance.
+/// what it is thrown for, so it is the same on every server and in whatever order people come. The seed is the servers'
+/// secret: whoever has it can reckon every throw in advance. To stay one it takes all 64 bits from a cryptographic source,
+/// one seed for all servers of a match, and no exact throw is ever sent to anybody.
 /// </summary>
 public static class FightChance
 {
@@ -28,7 +29,7 @@ public static class FightChance
         return 1000 - figures.HarmVariesPerMille + (int)Math.BigMul(mixed, span, out _);
     }
 
-    // The finisher of SplitMix64, written out: .NET's own may change from one version or run to the next.
+    // The finisher of SplitMix64, written out: what Random and HashCode answer may change from one version of .NET or one run to the next.
     private static ulong Mixed(ulong bits)
     {
         unchecked

@@ -6,10 +6,12 @@ public class FightTurnOrderTests
 {
     private const int Turns = 200;
     private const int Each = 4;
+    private const int Leaver = 5; // the first that 1 to 4 mark
 
     private static readonly FightFigures Varied = FightTestFigures.Ours with { HarmVariesPerMille = 350 };
 
-    // Two servers may take people and presses in any order; only each one's own presses keep theirs.
+    // Two servers may take people and presses in any order; only each one's own presses keep theirs. Now and then a turn is left out
+    // or comes twice, and one whom others have marked leaves.
     [Fact]
     public void TheOrderChangesNothing()
     {
@@ -17,8 +19,18 @@ public class FightTurnOrderTests
         var people = new Battle(peopleBackwards: true, pressesBackwards: false);
         var presses = new Battle(peopleBackwards: false, pressesBackwards: true);
         var kinds = new HashSet<FightEventKind>();
-        for (var turn = 101u; turn <= 100 + Turns; turn++)
+        var turns = Enumerable.Range(101, Turns).Where(t => t % 23 != 0).SelectMany(t => Enumerable.Repeat((uint)t, t % 19 == 0 ? 2 : 1)).ToArray();
+        Assert.True(turns.Distinct().Count() < Turns && turns.Distinct().Count() < turns.Length);
+        foreach (var turn in turns)
         {
+            if (turn == 120)
+            {
+                Assert.Contains(asItIs.State(), he => he.Marked == Leaver);
+                asItIs.Leave(Leaver);
+                people.Leave(Leaver);
+                presses.Leave(Leaver);
+            }
+
             var told = asItIs.Run(turn);
             Assert.Equal(told, people.Run(turn));
             Assert.Equal(told, presses.Run(turn));
@@ -31,6 +43,7 @@ public class FightTurnOrderTests
         Assert.Equal(Enum.GetValues<FightEventKind>(), kinds.Order());
         Assert.Contains(asItIs.State(), he => he.Body == 0);
         Assert.Contains(asItIs.State(), he => he.Body != 0);
+        Assert.DoesNotContain(asItIs.State(), he => he.Id == Leaver);
     }
 
     private sealed record Standing(
@@ -63,6 +76,8 @@ public class FightTurnOrderTests
             }
         }
 
+        public void Leave(int id) => Assert.True(_people.Remove(id));
+
         public List<FightEvent> Run(uint turn)
         {
             _turn = turn;
@@ -70,15 +85,18 @@ public class FightTurnOrderTests
             for (var i = 1; i <= 2 * Each; i++)
             {
                 var id = _pressesBackwards ? (2 * Each) + 1 - i : i;
-                var he = _people[id];
                 var row = (turn * 7) + ((uint)id * 13);
-                he.Movement = row % 11 == 0 ? Movement.Walking : Movement.Still;
-                if (!he.IsDown && he.Marked is null)
+                if (_people.TryGetValue(id, out var he))
                 {
-                    he.Mark(Opponent(id));
+                    he.Movement = row % 11 == 0 ? Movement.Walking : Movement.Still;
+                    if (!he.IsDown && he.Marked is null)
+                    {
+                        he.Mark(Opponent(id));
+                    }
                 }
 
-                // Two tables, so that he sometimes presses twice. By the second alone a burst is always in the way of the heavy.
+                // Two tables, so that he sometimes presses twice. By the second alone a burst is nearly always in the way of the heavy,
+                // and none is ever stopped. One who has left goes on pressing.
                 Press(presses, id, ((turn * 3) + ((uint)id * 5)) % 7);
                 Press(presses, id, row % 5);
             }
@@ -138,7 +156,7 @@ public class FightTurnOrderTests
             var first = id <= Each ? Each + 1 : 1;
             for (var other = first; other < first + Each; other++)
             {
-                if (!_people[other].IsDown)
+                if (_people.TryGetValue(other, out var he) && !he.IsDown)
                 {
                     return other;
                 }
