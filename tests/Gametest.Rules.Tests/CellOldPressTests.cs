@@ -197,4 +197,18 @@ public class CellOldPressTests
         hands.AddRange(cell.HandsChanged);
         cell.Tick(turn);
     }
+
+    // A key that acts when it is pressed and never by being held: one act for each time it goes down, however long it stays there.
+    private sealed class KeyPress
+    {
+        private bool wasDown;
+
+        // Looked at once a turn; true in the one it went down in.
+        public bool Pressed(bool down)
+        {
+            var pressed = down && !wasDown;
+            wasDown = down;
+            return pressed;
+        }
+    }
 }

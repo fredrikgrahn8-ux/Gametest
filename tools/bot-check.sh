@@ -19,9 +19,9 @@
 # FORM=town runs the small cluster with the preset bots-town instead: 12 bots in the outpost, most at the counter or the
 # bank, which sell ore, hand cells in and take them out before they walk over the border beside it. It is red with
 # fewer than 6 deals booked, and has none of the floors in thresholds/.
-# FORM=distress is FORM=town with the preset bots-distress and four bots more, out in the free land: two shoot the other two
-# down, which call for help and wake in the outpost while their cell server is killed, and empty the backpacks they left. It is
-# also red with fewer than 2 backpacks left, or emptied.
+# FORM=distress is FORM=town with the preset bots-distress and four bots more, out in the free land: two of them shoot the
+# other two down. Those who are down call for help and wake in the outpost, while their cell server is killed; the two who
+# shot empty the backpacks that lie there. It is also red with fewer than 2 backpacks left, or emptied.
 # The gateway's address and the registry's connection string are the published cluster's, unless
 # BOT_CHECK_GATEWAY and BOT_CHECK_REGISTRY say otherwise. The floors are read from thresholds/bot-check.json, if there.
 # When a check of this script is red but the bot check program's own verdict is green, the last verdict line is still

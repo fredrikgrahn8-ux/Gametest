@@ -58,8 +58,8 @@ public sealed class PostgresLedgerStore : ILedgerStore
 
     private const string DeletePlace = "DELETE FROM ledger_places WHERE asset = $1";
 
-    // The holders are the players, the ground, the things' accounts and the actors, as LedgerAccount.IsHolder says. No leg
-    // after the first comes from a source (Transfer.Check).
+    // Every account but a source and a sink is a holder, as LedgerAccount.IsHolder says. No leg after the first comes from a
+    // source (Transfer.Check).
     private const string SumQuery = """
         SELECT
           (SELECT COALESCE(SUM(balance), 0)::bigint FROM ledger_balances WHERE asset = $1 AND NOT (account LIKE 'source:%' OR account LIKE 'sink:%')),

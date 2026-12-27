@@ -19,8 +19,8 @@ used, with its checksum. The recordings themselves are not in the repository.
 | R | RAIN07072014BCN (a field recording of rain in Barcelona) | _blank (null66913.net) | archive.org/details/rain-bcn-07-07-2014 | CC0: the item's own licence field |
 | A | Arithmetic | the AI, `tools/sound/make.py` | | none needed |
 
-**Two copies, said openly.** The sites of Kenney and OpenGameArt ask machines like this one to stay away (`robots.txt`), and so
-nothing was downloaded there; K1, K2 and F come from public copies, which CC0 allows. Kenney's licence text lies in each pack. The
+**Copies, said openly.** The sites of Kenney and OpenGameArt ask machines like this one to stay away (`robots.txt`), and so
+nothing was downloaded there; K1, K2, B1 to B3 and F come from public copies, which CC0 allows. Kenney's licence text lies in each pack. The
 firearm library's was read on its OpenGameArt page, before that site's wish was known.
 
 **Looked at and left:** Freesound (asks machines to stay away), BigSoundBank (its licence is "CC0-like", and its file folder is closed to
@@ -30,7 +30,8 @@ Freesound recordings on archive.org, whose licence could not be read at the sour
 ## Each sound
 
 **Sure** means that a real recording of the thing itself is the main part. **Likely** means a recording of something near, or
-arithmetic that has the right build on the picture. **Guess** means that only an ear can tell. Nobody has listened to any of it yet.
+arithmetic that has the right build on the picture. **Guess** means that only an ear can tell. The marks are from
+before anybody had listened. The owner did on 26 December 2026: the sounds come at the right times, and stand in for better ones.
 
 | Sound | From | What was done | How sure |
 |---|---|---|---|
@@ -58,7 +59,7 @@ arithmetic that has the right build on the picture. **Guess** means that only an
 | `torch-bind` | K2, K1, A | `creak2` at 0.42 of its speed, sparks, a plate | guess |
 | `torch-out` | A, B2 | a short puff and the click | likely |
 | `breach-tool` | A, B1 | four strokes of a small motor with the teeth of `Ratchet Muted 4` | guess |
-| `lock-tick` | B1 | `Click Button 1`, with a thin ring | sure |
+| `lock-tick` | B1, A | `Click Button 1`, with a thin ring | sure |
 | `lock-answer` | B1, B2 | a click, a spring (`Spring Loaded Blade 5`), `Good Thunk` | likely |
 | `alarm` | A | a two-note horn that rises, twice in 4 s | guess |
 | `bolt` (3) | B1 | `Ratchet Muted 1` and `2`, `Ratchet Harsh 1` | sure |

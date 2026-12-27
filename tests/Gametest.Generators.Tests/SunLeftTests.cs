@@ -5,7 +5,7 @@ public class SunLeftTests
 {
     private static readonly LandHorizon Horizon = new(LandGroundTests.World);
 
-    /// <summary>A place south-west of the outpost where the horizon's own answer is another by a third, half a metre farther on: found by looking for it, as the reviewer did.</summary>
+    /// <summary>A place south-west of the outpost where the horizon's own answer is another by a third, half a metre farther on: found by looking for it.</summary>
     private static readonly (double X, double Z, double Degrees) Edge = FindEdge();
 
     [Fact]
