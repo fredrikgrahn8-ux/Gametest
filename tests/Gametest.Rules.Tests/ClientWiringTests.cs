@@ -147,6 +147,9 @@ public partial class ClientWiringTests
         // The bag closes when the line is lost: a click takes the mouse again, and would hold something in a bag that nobody sees.
         var lost = match.IndexOf("        lostBecause = reason;\n", StringComparison.Ordinal);
         Assert.InRange(match.IndexOf("        bagOpen = false;\n", lost, StringComparison.Ordinal), lost, match.IndexOf("\n    }\n", lost, StringComparison.Ordinal));
+
+        // And its key does not open it again behind the way back in.
+        Assert.Contains("var pressed = Tapped(\"bag\") && hasControls && !oldScreen && lostBecause is null;", Body("private void ScreenKeys(ulong now)"), StringComparison.Ordinal);
     }
 
     // The frame of one who aims goes by the camera and the players as they stand when the picture is drawn: asked for before them it trails a picture behind.

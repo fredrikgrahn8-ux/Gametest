@@ -199,7 +199,7 @@ public partial class Match
             GD.Print(oldScreen ? "match: the old screen" : "match: the quiet screen");
         }
 
-        var pressed = Tapped("bag") && hasControls && !oldScreen;
+        var pressed = Tapped("bag") && hasControls && !oldScreen && lostBecause is null;
         if (pressed && !workHeld && outpost.CloseRows())
         {
             // An open locker or bank stands in the bag's place, and the bag's key closes it.
