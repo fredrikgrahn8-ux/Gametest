@@ -21,6 +21,11 @@ internal sealed class LandPlants : IDisposable
     // And so much of a frame may go to putting them in.
     public const double PutsInMs = 1.6;
 
+    // Kept, for they are told in every picture: a text given instead would make a name each time.
+    private static readonly StringName Low = "low";
+    private static readonly StringName Standing = "standing";
+    private static readonly StringName Pixel = "pixel";
+
     private readonly Node3D node = new() { Name = "Plants" };
     private readonly LandGrowth growth;
     private readonly LandQuality quality;
@@ -115,15 +120,15 @@ internal sealed class LandPlants : IDisposable
     /// <summary>The sun is so low, 0 to 1.</summary>
     public void ShowLow(float low)
     {
-        stones.SetShaderParameter("low", low);
-        pebbles.SetShaderParameter("low", low);
+        stones.SetShaderParameter(Low, low);
+        pebbles.SetShaderParameter(Low, low);
     }
 
     /// <summary>Who stands in the grass: see <see cref="LandSurface.Shade"/>.</summary>
     public void Part(Vector4[] standing)
     {
-        shortGrass.SetShaderParameter("standing", standing);
-        tallGrass.SetShaderParameter("standing", standing);
+        shortGrass.SetShaderParameter(Standing, standing);
+        tallGrass.SetShaderParameter(Standing, standing);
     }
 
     /// <summary>One frame more: asks for what has come within reach, puts in what is done, and draws of each cell what is worth it from here.</summary>
@@ -139,8 +144,8 @@ internal sealed class LandPlants : IDisposable
         }
 
         PutIn(mostMs);
-        shortGrass.SetShaderParameter("pixel", pixelMetres);
-        tallGrass.SetShaderParameter("pixel", pixelMetres);
+        shortGrass.SetShaderParameter(Pixel, pixelMetres);
+        tallGrass.SetShaderParameter(Pixel, pixelMetres);
         foreach (var bulk in there.Values.SelectMany(b => b))
         {
             bulk.LookFrom(camera);

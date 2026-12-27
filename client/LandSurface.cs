@@ -18,6 +18,13 @@ internal sealed class LandSurface : IDisposable
     // The fjord comes in from the south-west; a sheet over all of that quarter, for the ground hides it where it is dry.
     private static readonly Rect2 Sea = new(-9_000, -9_000, 8_600, 8_800);
 
+    // Kept, for they are told in every picture: a text given instead would make a name each time.
+    private static readonly StringName Standing = "standing";
+    private static readonly StringName SiloAt = "silo";
+    private static readonly StringName SiloShades = "silo_shades";
+    private static readonly StringName SteadThere = "stead_there";
+    private static readonly StringName BurntHere = "burnt_here";
+
     private readonly GroundView ground;
     private readonly PlaceMaps maps;
     private readonly ImageTexture traits;
@@ -30,7 +37,7 @@ internal sealed class LandSurface : IDisposable
 
     private readonly Shader dress;
     private readonly Vector4[] shades = new Vector4[MostStanding];
-    private Action<string, Variant>? told;
+    private Action<StringName, Variant>? told;
     private (float Share, bool IsCut)? silo;
 
     /// <summary>The shader has room for so many that stand on the ground.</summary>
@@ -100,7 +107,7 @@ internal sealed class LandSurface : IDisposable
         Tell("forms", PlaceGround.Loaded(PlaceGround.FormsPath));
         Tell("land_traits", traits);
         Tell("land_slopes", slopes);
-        Tell("standing", shades);
+        Tell(Standing, shades);
         silo = null;
     }
 
@@ -120,7 +127,7 @@ internal sealed class LandSurface : IDisposable
             shades[i] = new Vector4(one.At.X, one.At.Z, one.Metres, one.Share);
         }
 
-        Tell("standing", shades);
+        Tell(Standing, shades);
         return shades;
     }
 
@@ -133,10 +140,10 @@ internal sealed class LandSurface : IDisposable
         }
 
         silo = (share, isCut);
-        Tell("silo", new Vector4(at.X, at.Z, 1, 0));
-        Tell("silo_shades", share);
-        maps.TellAll("stead_there", share);
-        maps.TellAll("burnt_here", isCut ? 1f : 0f);
+        Tell(SiloAt, new Vector4(at.X, at.Z, 1, 0));
+        Tell(SiloShades, share);
+        maps.TellAll(SteadThere, share);
+        maps.TellAll(BurntHere, isCut ? 1f : 0f);
     }
 
     public void Dispose()
@@ -159,7 +166,7 @@ internal sealed class LandSurface : IDisposable
     }
 
     /// <summary>Tells the ground and what is beyond it, which are drawn by the same shader.</summary>
-    private void Tell(string name, Variant value)
+    private void Tell(StringName name, Variant value)
     {
         told?.Invoke(name, value);
         beyond.SetShaderParameter(name, value);

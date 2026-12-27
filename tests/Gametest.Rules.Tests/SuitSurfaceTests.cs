@@ -13,7 +13,7 @@ public partial class SuitSurfaceTests
     public void TheClientSetsWhatTheSurfaceAsksForAndNothingElse()
     {
         var asked = Uniform().Matches(Client("materials/suit.gdshader")).Select(m => m.Groups[1].Value).ToArray();
-        var set = Setting().Matches(Client("WornSuit.cs") + Client("SuitColours.cs")).Select(m => m.Groups[1].Value).ToArray();
+        var set = Setting().Matches(Spelt(Client("WornSuit.cs")) + Client("SuitColours.cs")).Select(m => m.Groups[1].Value).ToArray();
 
         Assert.NotEmpty(asked);
         Assert.Equal(asked.Except(NotSet).Order(StringComparer.Ordinal), set.Order(StringComparer.Ordinal));
@@ -56,6 +56,13 @@ public partial class SuitSurfaceTests
 
     [GeneratedRegex(@"^uniform\s+\w+\s+(\w+)", RegexOptions.Multiline)]
     private static partial Regex Uniform();
+
+    // A name that the client keeps (KeptNamesTests), written out again where it is told.
+    private static string Spelt(string source) =>
+        KeptName().Matches(source).Aggregate(source, (text, kept) => text.Replace($"({kept.Groups[1].Value},", $"(\"{kept.Groups[2].Value}\",", StringComparison.Ordinal));
+
+    [GeneratedRegex(@"StringName (\w+) = ""(\w+)"";")]
+    private static partial Regex KeptName();
 
     [GeneratedRegex(@"SetShaderParameter\(""(\w+)""")]
     private static partial Regex Setting();

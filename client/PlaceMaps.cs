@@ -9,8 +9,13 @@ namespace Gametest.Client;
 /// </summary>
 internal sealed class PlaceMaps : IDisposable
 {
-    private readonly List<(object Owner, Action<string, Variant> Reader)> readers = [];
-    private readonly Dictionary<string, Variant> more = [];
+    // Kept, for they are told in every picture: a text given instead would make a name each time.
+    private static readonly StringName CloudsGone = "clouds_gone";
+    private static readonly StringName CloudsTake = "clouds_take";
+    private static readonly Dictionary<string, StringName> SunNames = SunShare.At(1, 1, 1).Told.ToDictionary(t => t.Name, t => new StringName(t.Name));
+
+    private readonly List<(object Owner, Action<StringName, Variant> Reader)> readers = [];
+    private readonly Dictionary<StringName, Variant> more = [];
     private readonly ImageTexture chance;
     private readonly ImageTexture sunlit;
     private ImageTexture? marks;
@@ -102,7 +107,7 @@ internal sealed class PlaceMaps : IDisposable
     /// <summary>The same for one that is told in a way of its own, as Terrain3D's is.</summary>
     /// <param name="owner">Whose it is, for <see cref="Forget"/>.</param>
     /// <param name="reader">How it is told.</param>
-    public void GiveTo(object owner, Action<string, Variant> reader)
+    public void GiveTo(object owner, Action<StringName, Variant> reader)
     {
         readers.Add((owner, reader));
         TellAgain(reader);
@@ -112,7 +117,7 @@ internal sealed class PlaceMaps : IDisposable
     public void Forget(object owner) => readers.RemoveAll(r => ReferenceEquals(r.Owner, owner));
 
     /// <summary>Tells one all of it once more, as when it has been away.</summary>
-    public void TellAgain(Action<string, Variant> reader)
+    public void TellAgain(Action<StringName, Variant> reader)
     {
         reader("chance", chance);
         reader("sunlit", sunlit);
@@ -133,7 +138,7 @@ internal sealed class PlaceMaps : IDisposable
     }
 
     /// <summary>Tells all who read the maps something more; those that come later are told it too.</summary>
-    public void TellAll(string name, Variant value)
+    public void TellAll(StringName name, Variant value)
     {
         more[name] = value;
         readers.ForEach(r => r.Reader(name, value));
@@ -172,13 +177,13 @@ internal sealed class PlaceMaps : IDisposable
         high?.Dispose();
     }
 
-    private void Tell(Action<string, Variant> reader)
+    private void Tell(Action<StringName, Variant> reader)
     {
-        reader("clouds_gone", clouds.Gone);
-        reader("clouds_take", clouds.Take);
+        reader(CloudsGone, clouds.Gone);
+        reader(CloudsTake, clouds.Take);
         foreach (var (name, value) in clouds.Sun)
         {
-            reader(name, value);
+            reader(SunNames[name], value);
         }
     }
 

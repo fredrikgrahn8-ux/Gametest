@@ -10,6 +10,12 @@ internal sealed class OutpostAir : IDisposable
     private const int Drops = 2600;
     private const string SmokeShader = "res://materials/outpost_smoke.gdshader";
     private const string RainShader = "res://materials/outpost_rain.gdshader";
+
+    // Kept, for they are told in every picture: a text given instead would make a name each time.
+    private static readonly StringName Wind = "wind";
+    private static readonly StringName Tone = "tone";
+    private static readonly StringName Raining = "raining";
+
     private readonly ArrayMesh smokeForm;
     private readonly ShaderMaterial smoke;
     private readonly ArrayMesh? rainForm;
@@ -53,15 +59,15 @@ internal sealed class OutpostAir : IDisposable
     /// <summary>The wind is so strong and it rains so hard; and what floats in the air has this colour at this hour.</summary>
     public void Tell(float wind, float raining, Color tone)
     {
-        smoke.SetShaderParameter("wind", wind);
-        smoke.SetShaderParameter("tone", tone);
+        smoke.SetShaderParameter(Wind, wind);
+        smoke.SetShaderParameter(Tone, tone);
         if (rain is null || rains is null)
         {
             return;
         }
 
-        rain.SetShaderParameter("raining", raining);
-        rain.SetShaderParameter("tone", tone.Lightened(0.25f));
+        rain.SetShaderParameter(Raining, raining);
+        rain.SetShaderParameter(Tone, tone.Lightened(0.25f));
         rains.Visible = raining > 0;
     }
 
