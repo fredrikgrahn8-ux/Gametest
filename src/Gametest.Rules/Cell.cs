@@ -2883,12 +2883,14 @@ public sealed partial class Cell
     /// Each own player is sent only the others it perceives (<see cref="Perceiving.Perceives"/>): by its verdict at the
     /// last decision turn (every <see cref="Buoy.DecideEveryTurns"/> turns, and when a player is added), held by its
     /// memory of each other (<see cref="SenseMemory"/>), or within <see cref="Perceiving.NearCm"/> now; and always the
-    /// other it holds a mark on and an other whose lock on it warns it. In a world with the distress signal whoever it was
-    /// sent as they went down is sent for <see cref="Gametest.Logic.Outposts.DistressSignal.SeenToFallSeconds"/> more,
-    /// and nobody's sight of one who wakes goes along to the place it wakes in.
+    /// other it holds a mark on and an other whose lock on it warns it. Where one who is down gets up again, by the distress
+    /// signal (<see cref="HasDistress"/>) or in a trial (<see cref="Trial"/>), whoever it was sent as they went down is sent
+    /// for <see cref="Gametest.Logic.Outposts.DistressSignal.SeenToFallSeconds"/> more, and nobody's sight of one who gets up
+    /// goes along to the place it stands in then.
     /// </para>
-    /// A lock whose target is gone or beyond <see cref="SensorLock.MarkRangeCm"/> is dropped for good; in a world with the
-    /// distress signal (<see cref="HasDistress"/>) also one whose target is down, on whichever cell server it fell.
+    /// A lock whose target is gone or beyond <see cref="SensorLock.MarkRangeCm"/> is dropped for good; where one who is
+    /// down gets up again also one whose target is down, on whichever cell server it fell. In a trial those who have lain their
+    /// time stand up before anything is sent, and when the last fall is long enough ago all are whole.
     /// </summary>
     public IReadOnlyList<(int PlayerId, WorldState Message)> Tick(uint turn)
     {
@@ -2917,6 +2919,7 @@ public sealed partial class Cell
         }
 
         takenShots.RemoveWhere(s => (long)s.ShotTurn + ShadowLifetimeTurns <= turn);
+        KeepTrial();
         ForgetTheWoken();
 
         if (turn % Buoy.DecideEveryTurns == 0)
@@ -2970,8 +2973,8 @@ public sealed partial class Cell
     /// </para>
     /// A shot at a target behind something solid is fired and hits that: its damage is 0.
     /// In a world with the outpost no shot is fired by, or at, anyone in town (<see cref="BarredFromShooting"/>), and in
-    /// one with the distress signal (<see cref="HasDistress"/>) none at anyone who is down. Nor by one who has just come back
-    /// (<see cref="IsJustBack(int)"/>).
+    /// one with the distress signal (<see cref="HasDistress"/>) or a trial (<see cref="Trial"/>) none at anyone who
+    /// is down. Nor by one who has just come back (<see cref="IsJustBack(int)"/>).
     /// </summary>
     public Shot? Fire(int shooterId)
     {
@@ -3034,6 +3037,12 @@ public sealed partial class Cell
         if (target.Condition.Body == BodyState.Downed)
         {
             locks.Remove(targetId);
+            if (Trial is not null)
+            {
+                // It fell now, whatever fall it has stood up from since all were last whole.
+                target.DownedAt = Turn;
+                TakeFall(targetId, Turn);
+            }
         }
 
         return target.Condition;
@@ -3108,7 +3117,7 @@ public sealed partial class Cell
     /// a shadow, the lowest id when two are as near, and starts a lock on it at 0. Returns the target's id; null, and
     /// nothing changes, for a member that already has a lock or is downed, a player that is not a member, or no one
     /// within range that the marker perceives (without a signature there is nothing to mark). In a world with the distress
-    /// signal (<see cref="HasDistress"/>) whoever is down is passed over.
+    /// signal (<see cref="HasDistress"/>), and in a trial (<see cref="Trial"/>), whoever is down is passed over.
     /// </summary>
     public int? Mark(int markerId)
     {

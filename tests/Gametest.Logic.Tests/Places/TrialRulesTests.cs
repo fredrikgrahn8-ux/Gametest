@@ -19,8 +19,12 @@ public class TrialRulesTests
     public void ATurnFromBeforeTheFallIsNotUp()
     {
         Assert.False(Rules.IsUp(100, 90));
-        Assert.Equal(17, TrialRules.TurnsLeft(100 + Rules.UpAfterTurns, 90));
+        Assert.Equal(17, TrialRules.TurnsLeft(Rules.UpAt(100), 90));
     }
+
+    [Fact]
+    public void OneStandsUpSevenTurnsAfterItsFall() =>
+        Assert.Equal(107u, Rules.UpAt(100));
 
     [Fact]
     public void AllAreWholeElevenTurnsAfterTheLastFall() =>
@@ -39,7 +43,9 @@ public class TrialRulesTests
     {
         const uint Fell = uint.MaxValue - 3;
 
-        Assert.False(Rules.IsUp(Fell, uint.MaxValue));
+        Assert.Equal(uint.MaxValue, Rules.UpAt(Fell));
+        Assert.False(Rules.IsUp(Fell, uint.MaxValue - 1));
+        Assert.True(Rules.IsUp(Fell, uint.MaxValue));
         Assert.Equal(uint.MaxValue, Rules.WholeAt(Fell));
         Assert.Equal(3, TrialRules.TurnsLeft(Rules.WholeAt(Fell), Fell));
         Assert.Equal(int.MaxValue, TrialRules.TurnsLeft(uint.MaxValue, 0));

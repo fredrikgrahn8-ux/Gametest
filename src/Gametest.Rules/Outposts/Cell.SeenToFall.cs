@@ -10,7 +10,8 @@ namespace Gametest.Rules;
 // lies: a lock is let go in the turn of the fall (IsOutOfAim), and with it went the sight of everybody who was seen by the lock
 // alone. It is sight and nothing else, it is given to nobody new, and what stands or rises between hides the fallen.
 //
-// Who wakes does so in another place, and is somebody new there: no sight from before (SenseMemory) shows anyone the way to it.
+// Who gets up, by the distress signal or in a trial, does so in another place, and is somebody new there: no sight from before
+// (SenseMemory) shows anyone the way to it.
 // Every cell server knows it by itself, for how a body is and where goes with every copy, bridge and hand-over.
 public sealed partial class Cell
 {
@@ -22,8 +23,8 @@ public sealed partial class Cell
     // Who was seen to lie down in the last turns, a member or not, and the last turn of it.
     private readonly Dictionary<int, uint> lying = [];
 
-    // Before anything is sent: whoever lay there and is up has woken in another place. Nobody's sight of it goes along; whoever
-    // is there is judged anew, at once.
+    // Before anything is sent: whoever lay there and is up has woken, or stood up in a trial, in another place. Nobody's
+    // sight of it goes along; whoever is there is judged anew, at once.
     private void ForgetTheWoken()
     {
         if (lying.Count == 0)
@@ -89,7 +90,7 @@ public sealed partial class Cell
     // Whom each member was sent in this turn that is up: whoever of them is down in the next was seen to fall.
     private void RememberWhoIsUp(IReadOnlyList<(int PlayerId, WorldState Message)> states)
     {
-        if (!HasDistress)
+        if (!GetsUpHere)
         {
             return;
         }
