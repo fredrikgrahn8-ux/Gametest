@@ -1,0 +1,522 @@
+{
+  "title": {
+    "sv": "En värld som sparas",
+    "en": "A world that is kept"
+  },
+  "intro": "Du spelar tre korta starter i samma värld. I den första säljer du lite malm och tar med dig två saker. I den andra ska allt finnas kvar. I den tredje börjar du om, och den gamla världen läggs undan. Det är 5 meningar, ungefär en kvart. En person räcker: du styr båda fönstren.",
+  "unlocks": "Därefter kan den här delen mergas, och sedan kan ni spela vidare i samma värld från en kväll till nästa.",
+  "english": "*A world gets a name, and is then there the next evening.* Three short starts in the world {prov}: earn a little and take two things along, find it all again, begin anew. One person plays both windows.",
+  "system": "Windows",
+  "machine": "Windows (Ryzen 5 5600G)",
+  "who": "a world that is kept (#$PR)",
+  "sentenceFiles": [
+    "sentences/kept-world.feature"
+  ],
+  "feel": "a whether it is easy to see in PowerShell which world it is / b whether starting in the town the next evening feels right; 1 to 5 each, or some words",
+  "untried": [
+    {
+      "id": "world",
+      "what": {
+        "sv": "att starta en värld med namn",
+        "en": "starting a world with a name"
+      }
+    }
+  ],
+  "before": {
+    "minutes": 4,
+    "note": "Det första fönstret heter @Vänster och det andra @Höger. [F1] byter vilket du styr. Gå med [W] [A] [S] [D] och vrid med musen. [E] gör det som står på kortet vid din person. [Alt], nere, visar vad du har på kontot. Ha papper och penna till hands: du ska skriva upp två tal. Raderna som startar spelet är *olika* i de tre starterna, så kör just den rad som står. *Stäng alltid* med [Esc] och krysset, aldrig med Ctrl+C.",
+    "steps": [
+      {
+        "in": "page",
+        "do": "stäng webbläsaren och andra tunga program på datorn, och ha den här sidan på telefonen om du kan.",
+        "until": "De två spelfönstren tar ungefär 7 GB minne tillsammans."
+      },
+      {
+        "in": "powershell",
+        "do": "hämta det nya startskriptet. Det behövs en gång: det gamla känner inte till världar med namn.",
+        "until": "Raden svarar inget när det går bra. Kommer det text: kör raden en gång till. Kommer det text igen: kopiera den till mig i chatten innan du går vidare.",
+        "run": "gh api \"repos/fredrikgrahn8-ux/Gametest/contents/tools/play.ps1?ref=inventory/pr2-kept-world\" -H \"Accept: application/vnd.github.raw\" | Set-Content -Encoding utf8 $HOME\\play.ps1"
+      },
+      {
+        "in": "powershell",
+        "do": "öppna ett *nytt* fönster och kör raden.",
+        "until": "Svaret ska börja med {fredrik@}. Är det tomt: säg till mig i chatten innan du går vidare.",
+        "run": "$env:GAMETEST_SERVER"
+      }
+    ]
+  },
+  "starts": [
+    {
+      "title": {
+        "sv": "sälj lite och ta med dig två saker",
+        "en": "earn a little and take two things along"
+      },
+      "minutes": 4,
+      "preset": "outpost-sell",
+      "world": {
+        "name": "prov",
+        "new": true
+      },
+      "tried": [
+        {
+          "system": "Linux",
+          "date": "2026-12-27",
+          "by": "AI, with a script that pressed the keys"
+        }
+      ],
+      "overview": [
+        {
+          "what": "Sälj och läs kontot, 1 min",
+          "first": "säljer 100 malm",
+          "second": "väntar",
+          "you": "[E] en gång vid disken, sedan [Alt]"
+        },
+        {
+          "what": "Verktyget och dräkten, 1,5 min",
+          "first": "tar båda ur skåpet och klär på sig dräkten",
+          "second": "väntar",
+          "you": "[E] vid skåpen, sedan [U], [F3] och [B]"
+        },
+        {
+          "what": "Den andra säljer, 30 s",
+          "first": "väntar",
+          "second": "säljer 100 malm och läser kontot",
+          "you": "[F1], [E] en gång vid disken, sedan [Alt]"
+        }
+      ],
+      "steps": [
+        {
+          "in": "powershell",
+          "do": "klistra in raden och tryck [Enter].",
+          "until": "Vänta tills spelets meny syns. Rör den inte än. Kommer ingen meny, och det står {matches parameter name 'World'} i PowerShell: då är det gamla startskriptet kvar. Hämta det nya, som i förberedelserna, och kör raden igen.",
+          "run": "$PLAY"
+        },
+        {
+          "in": "powershell",
+          "do": "ta fram PowerShell med Alt+Tab, och läs det som står under {ready}, allra längst ner.",
+          "until": "Där ska det stå {a new world, \"prov\"}. Har du kört den här starten förut står det i stället {is put aside as prov-}. Det är lika rätt. Står det varken eller har du kört en annan rad: stäng menyn med krysset, vänta tills PowerShell svarar och kör startens rad.",
+          "relies": [
+            "world"
+          ],
+          "looksWrong": "har fler än tre världar lagts undan står det en rad till där, {worlds are put aside}. Bry dig inte om den."
+        },
+        {
+          "in": "first",
+          "do": "i menyn, det enda fönstret än så länge: klicka på en tom yta i den, inte på en knapp, och tryck [Enter].",
+          "until": "Vänta tills båda fönstren står bredvid varandra.",
+          "looksWrong": "det står alltid {preset: across-the-border} i menyn, vilken start du än kör. Det är en fast text, och rätt start körs ändå."
+        },
+        {
+          "in": "both",
+          "do": "titta. Det står {Getting the highland ready} i båda. Rör inget.",
+          "until": "Vänta tills staden syns i båda. Det kan ta en och en halv minut. Försvinner ett av fönstren: stäng det som är kvar, vänta tills PowerShell svarar och kör startens rad igen."
+        },
+        {
+          "in": "both",
+          "do": "titta överst. Står det {This window has no keys} i @Vänster: tryck [F1]. Nu styr du @Vänster.",
+          "until": "Meningen ska stå i @Höger.",
+          "to": "first"
+        },
+        {
+          "in": "first",
+          "do": "gå fram till köparens disk. Den är rakt framför dig.",
+          "until": "Gå tills det står {Sell 100 ore}.",
+          "click": true,
+          "looksWrong": "nere till vänster står det {An order waits at the board}. Uppdraget hör inte till det här testet: låt det hänga."
+        },
+        {
+          "in": "first",
+          "do": "tryck [E] *en gång*.",
+          "until": "Det ska stå {Sold 100 ore}. Kom du åt [E] två eller tre gånger gör det inget. Blev det fyra har köparen inga celler kvar åt @Höger: stäng då båda fönstren som i startens sista steg, och kör startens rad igen."
+        },
+        {
+          "in": "first",
+          "do": "håll [Alt] och läs. Släpp sedan.",
+          "until": "Nere till vänster ska det stå {cells on your account}, med ett tal före. Det är {6.0} om du tryckte en gång. *Skriv upp talet* och skriv @Vänster bredvid.",
+          "up": [
+            "Alt"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "vänd dig om och gå till skåpen. De är ungefär 35 m bort, snett till vänster: det höga huset med ett tak på stolpar längs sidan. Skåpen sitter i väggen under taket.",
+          "until": "Gå tills det står {Open your locker}."
+        },
+        {
+          "in": "first",
+          "do": "tryck [E], och sedan siffrorna *1* och *4*. Läs, och tryck [E] igen.",
+          "until": "Innan du stänger ska raderna {Breaching tool} och {Test suit} säga {with you}, och de två andra {in the locker}. Blev en rad fel: tryck dess siffra en gång till, så ändras den. Syns ingen lista: tryck [E]."
+        },
+        {
+          "in": "first",
+          "do": "tryck [U] *en gång*, och sedan [F3]. Den gamla skärmen kommer fram. Stå stilla och läs.",
+          "until": "Överst räknar {putting on the test suit} ner från tio sekunder. Sedan ska det nere till vänster stå {worn: chest plate test suit}. Står det {taking off the test suit}, eller finns inget {worn} när det har räknat klart, har du tryckt [U] för många gånger: tryck då [U] en gång till när inget räknar ner, och läs igen. När det stämmer: tryck [F3], så är allt som förut.",
+          "looksWrong": "din person ser likadan ut med dräkten som utan. Och den gamla skärmen skriver {player 1} och {player 2} med stora bokstäver mitt i bilden."
+        },
+        {
+          "in": "first",
+          "do": "tryck [B]. Ryggsäcken öppnas. Läs, och tryck [B] igen, så stängs den.",
+          "until": "{Breaching tool} ska ligga i en av rutorna. Saknas verktyget har du kommit åt [G], och då ligger det på marken: stäng båda fönstren som i startens sista steg, och kör startens rad igen."
+        },
+        {
+          "in": "first",
+          "do": "tryck [F1]. Nu styr du @Höger.",
+          "until": "Meningen {This window has no keys} ska nu stå i @Vänster.",
+          "to": "second"
+        },
+        {
+          "in": "second",
+          "do": "gå fram till disken och tryck [E] *en gång*.",
+          "until": "Det ska stå {Sold 100 ore}. Sålde @Vänster tre gånger står det {Sold 77 ore}, och det duger. Säger kortet {The buyer has no cells left} redan innan du trycker har @Vänster sålt för mycket: stäng båda fönstren som i startens sista steg, och kör startens rad igen."
+        },
+        {
+          "in": "second",
+          "do": "håll [Alt] och läs. Släpp sedan.",
+          "until": "Nere till vänster ska det stå {cells on your account}, med ett tal före. Det är {5.5} om du tryckte en gång i båda. *Skriv upp talet* och skriv @Höger bredvid.",
+          "up": [
+            "Alt"
+          ]
+        },
+        {
+          "use": "close"
+        }
+      ]
+    },
+    {
+      "title": {
+        "sv": "samma värld igen",
+        "en": "the same world again"
+      },
+      "minutes": 3,
+      "preset": "outpost-sell",
+      "world": {
+        "name": "prov"
+      },
+      "tried": [
+        {
+          "system": "Linux",
+          "date": "2026-12-27",
+          "by": "AI, with a script that pressed the keys"
+        }
+      ],
+      "overview": [
+        {
+          "what": "PowerShell säger vilken värld det är",
+          "first": "väntar",
+          "second": "väntar",
+          "you": "läs det som står om {prov} under {ready}, innan du trycker i menyn"
+        },
+        {
+          "what": "Dräkten, verktyget och kontot, 1 min",
+          "first": "står stilla och läser",
+          "second": "står stilla och läser",
+          "you": "[F3], [B] och [Alt], sedan [F1] och [Alt]"
+        }
+      ],
+      "steps": [
+        {
+          "in": "powershell",
+          "do": "klistra in raden och tryck [Enter].",
+          "until": "Vänta tills spelets meny syns. Rör den inte än.",
+          "run": "$PLAY"
+        },
+        {
+          "in": "powershell",
+          "do": "ta fram PowerShell med Alt+Tab, och läs det som står under {ready}, allra längst ner.",
+          "until": "Där ska det stå {\"prov\", day 1, 1 evening, last played} och dagens datum, på engelska. Spelade du första starten en annan dag är det dagen som är en annan. Står det i stället {is put aside as prov-} har du kört raden från start 1, och världen har börjat om: stäng menyn med krysset, vänta tills PowerShell svarar och gör start 1 en gång till, innan du svarar här. Står det inget alls om {prov}: stäng menyn med krysset, vänta tills PowerShell svarar och kör den här startens rad.",
+          "shows": [
+            1
+          ],
+          "looksWrong": "mellan midnatt och klockan ett på natten står det gårdagens datum: servern går efter en annan klocka. Och har fler än tre världar lagts undan står det en rad till där, {worlds are put aside}. Bry dig inte om den."
+        },
+        {
+          "ask": 1
+        },
+        {
+          "in": "first",
+          "do": "i menyn, det enda fönstret än så länge: klicka på en tom yta i den, inte på en knapp, och tryck [Enter].",
+          "until": "Vänta tills båda fönstren står bredvid varandra.",
+          "looksWrong": "det står alltid {preset: across-the-border} i menyn, vilken start du än kör. Det är en fast text, och rätt start körs ändå."
+        },
+        {
+          "in": "both",
+          "do": "titta. Det står {Getting the highland ready} i båda. Rör inget.",
+          "until": "Vänta tills staden syns i båda. Det kan ta en och en halv minut. Försvinner ett av fönstren: stäng det som är kvar, vänta tills PowerShell svarar och kör startens rad igen."
+        },
+        {
+          "in": "both",
+          "do": "titta överst. Står det {This window has no keys} i @Vänster: tryck [F1]. Nu styr du @Vänster.",
+          "until": "Meningen ska stå i @Höger.",
+          "to": "first"
+        },
+        {
+          "in": "first",
+          "do": "tryck [F3]. Den gamla skärmen kommer fram. Läs, och tryck [F3] igen.",
+          "until": "Nere till vänster ska det stå {worn: chest plate test suit}, utan att du har rört någonting. Syns inga sådana rader alls: tryck [F3] en gång till.",
+          "click": true,
+          "shows": [
+            2
+          ],
+          "looksWrong": "du står mitt i staden, inte där du stängde. Det är meningen."
+        },
+        {
+          "ask": 2
+        },
+        {
+          "in": "first",
+          "do": "tryck [B] och läs. Tryck sedan [B] igen.",
+          "until": "{Breaching tool} ska ligga i en av rutorna. Öppnas ingen ryggsäck är den gamla skärmen kvar: tryck [F3], och sedan [B].",
+          "shows": [
+            3
+          ],
+          "looksWrong": "verktyget kan ligga i en annan ruta än när du stängde. Det är vad du bär som sparas. I vilken ruta det ligger sparas först i en senare del."
+        },
+        {
+          "ask": 3
+        },
+        {
+          "in": "first",
+          "do": "håll [Alt] och läs. Släpp sedan.",
+          "until": "Nere till vänster ska det stå {cells on your account}, med ett tal före. Jämför med talet du skrev upp för @Vänster.",
+          "shows": [
+            4
+          ],
+          "up": [
+            "Alt"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "tryck [F1]. Nu styr du @Höger.",
+          "until": "Meningen {This window has no keys} ska nu stå i @Vänster.",
+          "to": "second"
+        },
+        {
+          "in": "second",
+          "do": "håll [Alt] och läs. Släpp sedan.",
+          "until": "Nere till vänster ska det stå {cells on your account}, med ett tal före. Jämför med talet du skrev upp för @Höger.",
+          "shows": [
+            4
+          ],
+          "up": [
+            "Alt"
+          ]
+        },
+        {
+          "ask": 4
+        },
+        {
+          "use": "close"
+        }
+      ]
+    },
+    {
+      "title": {
+        "sv": "börja om i samma värld",
+        "en": "begin the same world anew"
+      },
+      "minutes": 3,
+      "preset": "outpost-sell",
+      "world": {
+        "name": "prov",
+        "new": true
+      },
+      "tried": [
+        {
+          "system": "Linux",
+          "date": "2026-12-27",
+          "by": "AI, with a script that pressed the keys"
+        }
+      ],
+      "overview": [
+        {
+          "what": "Den gamla läggs undan och en ny börjar, 2 min",
+          "first": "läser ryggsäcken",
+          "second": "läser ryggsäcken",
+          "you": "läs det som står om {prov} under {ready} i PowerShell, och tryck [B] i båda"
+        }
+      ],
+      "steps": [
+        {
+          "in": "powershell",
+          "do": "klistra in raden och tryck [Enter].",
+          "until": "Vänta tills spelets meny syns. Rör den inte än.",
+          "run": "$PLAY"
+        },
+        {
+          "in": "powershell",
+          "do": "ta fram PowerShell med Alt+Tab, och läs det som står under {ready}, allra längst ner.",
+          "until": "Där ska det stå {\"prov\" is put aside as prov-}, dagens datum, och {a new one begins}. Står det i stället {\"prov\", day} har du kört raden från start 2: stäng menyn med krysset, vänta tills PowerShell svarar och kör den här startens rad. Inget är förlorat.",
+          "shows": [
+            5
+          ],
+          "looksWrong": "slutar namnet på {-2} eller högre har en värld lagts undan samma dag förut. Mellan midnatt och klockan ett på natten står det gårdagens datum. Och har fler än tre världar lagts undan står det en rad till där, {worlds are put aside}. Bry dig inte om den."
+        },
+        {
+          "in": "first",
+          "do": "i menyn, det enda fönstret än så länge: klicka på en tom yta i den, inte på en knapp, och tryck [Enter].",
+          "until": "Vänta tills båda fönstren står bredvid varandra.",
+          "looksWrong": "det står alltid {preset: across-the-border} i menyn, vilken start du än kör. Det är en fast text, och rätt start körs ändå."
+        },
+        {
+          "in": "both",
+          "do": "titta. Det står {Getting the highland ready} i båda. Rör inget.",
+          "until": "Vänta tills staden syns i båda. Det kan ta en och en halv minut. Försvinner ett av fönstren: stäng det som är kvar, vänta tills PowerShell svarar och kör startens rad igen."
+        },
+        {
+          "in": "both",
+          "do": "titta överst. Står det {This window has no keys} i @Vänster: tryck [F1]. Nu styr du @Vänster.",
+          "until": "Meningen ska stå i @Höger.",
+          "to": "first"
+        },
+        {
+          "in": "first",
+          "do": "tryck [B] och läs. Tryck sedan [B] igen.",
+          "until": "Det ska ligga malm i nio rutor och inget annat, och under rutorna ska det stå {450 ore}: allt är som första gången, och verktyget är borta. Öppnas ingen ryggsäck: tryck [B] en gång till.",
+          "click": true,
+          "shows": [
+            5
+          ]
+        },
+        {
+          "in": "first",
+          "do": "tryck [F1]. Nu styr du @Höger.",
+          "until": "Meningen {This window has no keys} ska nu stå i @Vänster.",
+          "to": "second"
+        },
+        {
+          "in": "second",
+          "do": "tryck [B] här också. Tryck sedan [B] igen.",
+          "until": "Nio rutor med malm, och {450 ore} under dem.",
+          "shows": [
+            5
+          ]
+        },
+        {
+          "ask": 5
+        },
+        {
+          "use": "close"
+        },
+        {
+          "in": "page",
+          "do": "skriv två korta svar i rutan {Hur känns tiderna och siffrorna?} längst ner. Skriv 1 till 5 för varje, där 5 är bäst, eller några ord. *a*: är det lätt att se i PowerShell vilken värld det är? *b*: känns det rätt att börja i staden nästa kväll?",
+          "until": "Skriv till exempel: a 4, b 3."
+        }
+      ]
+    }
+  ],
+  "sentences": [
+    {
+      "title": {
+        "sv": "Världen säger vilken den är",
+        "en": "The world says which one it is"
+      },
+      "given": {
+        "sv": "jag har spelat världen {prov} förut",
+        "en": "I have played the world {prov} before"
+      },
+      "when": {
+        "sv": "jag startar den igen",
+        "en": "I start it again"
+      },
+      "then": {
+        "sv": "PowerShell säger vad den heter, vilken dag det är i den, hur många kvällar den har spelats och när det var sist: {day 1, 1 evening, last played}",
+        "en": "PowerShell says its name, its day, its evenings and when it was last played: {day 1, 1 evening, last played}"
+      }
+    },
+    {
+      "title": {
+        "sv": "Det jag hade på mig har jag på mig",
+        "en": "What I wore I wear again"
+      },
+      "given": {
+        "sv": "jag hade dräkten på mig när jag stängde",
+        "en": "I wore the suit when I closed"
+      },
+      "when": {
+        "sv": "jag startar samma värld igen",
+        "en": "I start the same world again"
+      },
+      "then": {
+        "sv": "jag står i staden med dräkten på",
+        "en": "I stand in the town with the suit on"
+      }
+    },
+    {
+      "title": {
+        "sv": "Det jag bar med mig bär jag med mig",
+        "en": "What I carried I carry again"
+      },
+      "given": {
+        "sv": "jag hade ett verktyg i ryggsäcken när jag stängde",
+        "en": "I had a tool in my backpack when I closed"
+      },
+      "when": {
+        "sv": "jag startar samma värld igen",
+        "en": "I start the same world again"
+      },
+      "then": {
+        "sv": "verktyget ligger i ryggsäcken",
+        "en": "the tool lies in my backpack"
+      }
+    },
+    {
+      "title": {
+        "sv": "Det vi tjänade finns kvar nästa gång",
+        "en": "What we earned is there the next time"
+      },
+      "given": {
+        "sv": "båda fönstren har sålt malm i världen {prov}, och jag vet hur många celler de har",
+        "en": "both windows have sold ore in the world {prov} and I know their cells"
+      },
+      "when": {
+        "sv": "jag stänger allt och startar samma värld igen",
+        "en": "I close everything and start the same world again"
+      },
+      "then": {
+        "sv": "vart och ett har lika många celler som det hade",
+        "en": "each window has the cells it had"
+      }
+    },
+    {
+      "title": {
+        "sv": "Jag kan börja om utan att förlora den gamla",
+        "en": "I can begin anew without losing the old one"
+      },
+      "given": {
+        "sv": "världen {prov} finns",
+        "en": "the world {prov} is there"
+      },
+      "when": {
+        "sv": "jag startar den med {-New}",
+        "en": "I start it with {-New}"
+      },
+      "then": {
+        "sv": "PowerShell säger vad den gamla läggs undan som, {is put aside as prov-}, och båda fönstren börjar om från början",
+        "en": "PowerShell says what the old one is put aside as, {is put aside as prov-}, and both windows begin anew"
+      }
+    }
+  ],
+  "ifStuck": "Försvinner ett av fönstren: stäng det som är kvar, vänta tills PowerShell svarar och kör *samma starts rad* igen. I den andra starten gör det inget: världen finns kvar. I den första och tredje börjar världen om. Står det {busy} i PowerShell: vänta en minut och kör raden igen. Står det {not ready} eller {refused}: kopiera hela PowerShell-fönstret till mig i chatten. Inget som är sparat försvinner av det.",
+  "whenAllHold": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som en kommentar i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR)."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*. Jag läser svaret och säger till när det går att godkänna och merga."
+    }
+  ],
+  "whenOneDoesNot": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som det är i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR). *Merga inte*."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*. Kör inte om någon start: världen står då kvar som den var, och jag kan titta i den."
+    }
+  ]
+}
