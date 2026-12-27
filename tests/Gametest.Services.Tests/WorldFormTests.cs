@@ -51,6 +51,14 @@ public class WorldFormTests
     [Fact]
     public void TheFormIsOne() => Assert.Equal("1", File.ReadAllText(Path.Combine(Root(), "cluster", "world-form")).TrimEnd());
 
+    // PostgreSQL opens only the files of its own major number, and a world lies in the order of text it was made with.
+    [Fact]
+    public void TheDatabaseIsThatOfTheForm()
+    {
+        Assert.True(Lines("compose.yml").Contains("image: postgres:17"), $"{Changed} The database is another");
+        Assert.True(Lines("compose.world.yml").Contains("POSTGRES_INITDB_ARGS: \"--locale=C --encoding=UTF8\""), $"{Changed} The order of text is another");
+    }
+
     // The registry's tables are not of the form: it makes them anew at each start.
     [Fact]
     public void TheTablesAreThoseOfTheForm()
@@ -117,6 +125,8 @@ public class WorldFormTests
         p => Assert.False(p.GetValue(row) is null or 0 or 0L or 0u or (byte)0 or false or Array { Length: 0 }, $"{p.Name} is to be set here too"));
 
     private static string HashOf(string schema) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(schema.ReplaceLineEndings("\n"))));
+
+    private static IEnumerable<string> Lines(string file) => File.ReadLines(Path.Combine(Root(), "cluster", file)).Select(l => l.Trim());
 
     private static string Root([CallerFilePath] string here = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));
 }
