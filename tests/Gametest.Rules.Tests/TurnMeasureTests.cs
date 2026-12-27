@@ -78,7 +78,18 @@ public class TurnMeasureTests
     public void TheChestsStepIsMeasuredTheShortWay() =>
         Assert.Equal(2, TurnMeasure.Of([Good with { Chest = 179 }, Good with { Chest = -179 }]).ChestStep, 1e-9);
 
-    // From any way to any other, with the weapon anywhere: what the rule itself gives is within the limit, with room for the 1.4 degrees that the steps add.
+    // Of all the pictures the most, the short way; it is said and not judged.
+    [Fact]
+    public void TheNeckIsMeasuredFromTheChestToTheHead()
+    {
+        var most = TurnMeasure.Of([Good with { Chest = 40, Head = -2 }, Good with { Chest = 41, Head = 5 }]);
+
+        Assert.Equal(42, most.Neck, 1e-9);
+        Assert.Equal(10, TurnMeasure.Of([Good with { Chest = 175, Head = -175 }]).Neck, 1e-9);
+        Assert.True((most with { Neck = 170 }).Holds(aims: false));
+    }
+
+    // From any way to any other, with the weapon anywhere: what the rule itself gives is within the limit, with room for the 1.4 degrees that the steps add while the weapon is in the hands.
     [Fact]
     public void TheRulesOwnChestIsWithinTheLimit()
     {
@@ -163,6 +174,7 @@ public class TurnMeasureTests
         Assert.All(broken, one =>
         {
             var most = TurnMeasure.Of([Good, one, Good]);
+            Assert.True(double.IsNaN(most.Neck));
             Assert.False(most.Holds(aims: false));
             Assert.False(most.Holds(aims: true));
             Assert.False((most with { HeadAside = 0 }).Holds(aims: false, hasTool: true));

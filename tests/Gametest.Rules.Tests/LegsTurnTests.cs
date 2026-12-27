@@ -142,7 +142,7 @@ public class LegsTurnTests
     [Theory]
     [InlineData(0, 0, 0, 0)]
     [InlineData(45, 45, 30, 0)]
-    [InlineData(90, 90, 60, 22)]
+    [InlineData(90, 90, 60, 12)]
     [InlineData(135, -45, -25, -18)]
     [InlineData(-135, 45, 30, 0)]
     [InlineData(-90, -90, -43, -36)]
@@ -155,6 +155,37 @@ public class LegsTurnTests
         Assert.Equal(hips, turn.Hips, 0.01);
         Assert.Equal(chest, turn.Chest, 0.01);
         Assert.InRange(38 + turn.Chest - turn.Hips, -45.01, 45.01);
+    }
+
+    // The neck turns back again all that the chest is turned: the share takes it no farther than 50 degrees from ahead, to either side. What the weapon alone has turned farther is left as it is, and never turned back.
+    [Theory]
+    [InlineData(38, 90, 12)]
+    [InlineData(-38, -90, -12)]
+    [InlineData(55, 90, 0)]
+    [InlineData(-55, -90, 0)]
+    [InlineData(55, -90, -36)]
+    [InlineData(-55, 90, 36)]
+    [InlineData(10, 90, 36)]
+    public void TheChestIsNotTakenFartherThanTheNeckTurnsBack(double turned, double way, double chest)
+    {
+        var turn = After(new LegsTurn(), way, 2, chestTurned: turned);
+
+        Assert.Equal(50, LegsTurn.MostFromAhead);
+        Assert.Equal(chest, turn.Chest, 0.01);
+    }
+
+    [Fact]
+    public void WithTheButtInTheShoulderTheNeckIsSparedToo() =>
+        Assert.Equal(6, After(new LegsTurn(), 90, 2, isShouldered: true, chestTurned: 44).Chest, 0.01);
+
+    // Nor to the left is the chest taken past the hips. No weapon turns it there today.
+    [Fact]
+    public void AChestThatIsTurnedToTheLeftDoesNotGoPastTheHipsEither()
+    {
+        var turn = After(new LegsTurn(), -45, 2, chestTurned: -20);
+
+        Assert.Equal(-10, turn.Chest, 0.01);
+        Assert.Equal(-30, turn.Hips, 0.01);
     }
 
     // A chest that is turned farther than that by itself does not turn the hips.

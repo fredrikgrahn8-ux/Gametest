@@ -30,8 +30,9 @@ public readonly record struct TurnSample(
 /// <param name="LeftPalmMm">How far the left palm does.</param>
 /// <param name="LeftArm">How much of the left arm's length is used.</param>
 /// <param name="EyeMm">How far the eye comes from the sight's line.</param>
+/// <param name="Neck">How far the chest is turned from the head. It is said, and no limit is set for it.</param>
 public sealed record TurnMeasure(
-    double Wrung, double HeadAside, double PitchStep, double ChestStep, double BarrelSwing, double BarrelUpSwing, double RightPalmMm, double LeftPalmMm, double LeftArm, double EyeMm)
+    double Wrung, double HeadAside, double PitchStep, double ChestStep, double BarrelSwing, double BarrelUpSwing, double RightPalmMm, double LeftPalmMm, double LeftArm, double EyeMm, double Neck)
 {
     /// <summary>So far a waist is wrung at the most, as drawn: what the step and the pose add is in it, beside <see cref="LegsTurn.MostWrung"/>.</summary>
     public const double MostWrungDrawn = 70;
@@ -58,8 +59,12 @@ public sealed record TurnMeasure(
     public const double MostPitchStep = 20;
 
     /// <summary>
-    /// The chest turns no more than this from one picture to the next, sixty a second. By the rule (<see cref="LegsTurn.Chest"/>) it is 5.1 at the most, from any way to any other and however the weapon is held, and the steps swing it 1.4 beside that.
+    /// The chest turns no more than this from one picture to the next, sixty a second. By the rule (<see cref="LegsTurn.Chest"/>) it is 5.1 at the most, from any way to any other and however the weapon is held, and the steps swing it 1.4 beside that with the weapon in the hands (3.4 without).
     /// A chest that followed the legs at once would turn 7.06 for who changes from D to A with the weapon let down, before the steps' part, and up to 26 when the weapon comes up.
+    /// <para>
+    /// By that it should be 6.5. It is 7 because of three rows, people 2, 4 and 6 who stop from a jog with the weapon let down (<c>stop-rest</c>), which lie at 6.7 to 6.9 whatever the share is: how the feet stand comes in one picture when the speed is gone,
+    /// and turns the hips and the chest with it. That is a jump and not right. When it glides, this is to be 6.5.
+    /// </para>
     /// </summary>
     public const double MostChestStep = 7;
 
@@ -77,7 +82,7 @@ public sealed record TurnMeasure(
         // The greatest of some numbers passes over one that is none.
         if (!samples.All(s => s.IsRead))
         {
-            return new TurnMeasure(double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN);
+            return new TurnMeasure(double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN);
         }
 
         return new TurnMeasure(
@@ -90,7 +95,8 @@ public sealed record TurnMeasure(
             samples.Max(s => s.RightPalmMm),
             samples.Max(s => s.LeftPalmMm),
             samples.Max(s => s.LeftArm),
-            samples.Max(s => s.EyeMm));
+            samples.Max(s => s.EyeMm),
+            samples.Max(s => Math.Abs(ShortWay(s.Chest - s.Head))));
     }
 
     /// <summary>

@@ -175,6 +175,12 @@ internal sealed partial class TurnCheck : Node
             yield return new Row($"curve-{Word(asks)}", [new Part(1, Jogs, 0, asks), new Part(3, Jogs, 0, asks) { TurnsASecond = 90 }]) { SteadySeconds = 1 };
         }
 
+        // The share of the legs' turn that the chest takes is another when the weapon is at the eye.
+        foreach (var way in new double[] { 90, -90 })
+        {
+            yield return new Row("side-lock", [new Part(1.5, Jogs, way, Asks.Rest), new Part(1.5, Jogs, way, Asks.Aim), new Part(1.5, Jogs, way, Asks.Rest)]);
+        }
+
         yield return new Row("lock", [new Part(1.5, Jogs, 0, Asks.Ready), new Part(1, Jogs, 0, Asks.Aim), new Part(1, Jogs, 0, Asks.Ready)]) { Load = 1 };
     }
 
@@ -269,7 +275,7 @@ internal sealed partial class TurnCheck : Node
             var isOther = pictures.Exists(p => row.PartAt(p.Key).Aims != aimed.Contains(p.Key));
             var says = string.Create(
                 CultureInfo.InvariantCulture,
-                $"turn-check: {name}: hips {Middle(samples, s => s.Hips):0;-0;0} chest {Middle(samples, s => s.Chest):0;-0;0}, waist {most.Wrung:0.0}, barrel {most.BarrelSwing:0.00} up {most.BarrelUpSwing:0.00}, palms {most.RightPalmMm:0.0} {most.LeftPalmMm:0.0} mm, arm {most.LeftArm:0.00}, eye {most.EyeMm:0.0} mm, head {most.HeadAside:0.0}, pitch {Middle(samples, s => s.Pitch):0.0} step {most.PitchStep:0.00}, chest step {most.ChestStep:0.00}");
+                $"turn-check: {name}: hips {Middle(samples, s => s.Hips):0;-0;0} chest {Middle(samples, s => s.Chest):0;-0;0}, waist {most.Wrung:0.0}, barrel {most.BarrelSwing:0.00} up {most.BarrelUpSwing:0.00}, palms {most.RightPalmMm:0.0} {most.LeftPalmMm:0.0} mm, arm {most.LeftArm:0.00}, eye {most.EyeMm:0.0} mm, head {most.HeadAside:0.0}, pitch {Middle(samples, s => s.Pitch):0.0} step {most.PitchStep:0.00}, chest step {most.ChestStep:0.00}, neck {most.Neck:0.0}");
             GD.Print(says + (row.IsChange ? Course(row, pictures) : "") + (isRefused ? "; not aimed" : "") + (isOther ? "; the figure aims otherwise than the rule" : "") + (isUnheld ? "; the weapon is not held" : ""));
             judged++;
 

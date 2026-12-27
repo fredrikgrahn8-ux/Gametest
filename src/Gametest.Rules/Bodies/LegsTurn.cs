@@ -33,6 +33,12 @@ public sealed class LegsTurn
     /// </summary>
     public const double MostWrung = 45;
 
+    /// <summary>
+    /// So far from straight ahead the chest's share takes it at the most, with what the weapon has it turned counted in. The head looks ahead, so the neck turns back again all that the chest is turned. A chest that the weapon alone has turned farther gets no
+    /// share that way, and is left as it is.
+    /// </summary>
+    public const double MostFromAhead = 50;
+
     /// <summary>How soon they are there: nine tenths of the way in about a quarter of a second, which is less than a step.</summary>
     private const double PullASecond = 16;
 
@@ -51,7 +57,7 @@ public sealed class LegsTurn
     public double Hips => Math.Clamp(HipsAlone, Math.Min(turnedAlready + Chest - MostWrung, 0), Math.Max(turnedAlready + Chest + MostWrung, 0));
 
     /// <summary>
-    /// How far the chest is turned after the legs by its share (<see cref="ChestShare"/>), beyond what the weapon has it turned. It is never turned past the hips by it: whoever has it turned that way by the weapon already gets less.
+    /// How far the chest is turned after the legs by its share (<see cref="ChestShare"/>), beyond what the weapon has it turned. It is not turned past the hips by it, nor farther than <see cref="MostFromAhead"/>: whoever has it turned that way by the weapon already gets less.
     /// </summary>
     public double Chest { get; private set; }
 
@@ -99,7 +105,9 @@ public sealed class LegsTurn
     {
         var wanted = Math.Clamp(Legs * share.Of, -share.Most, share.Most);
         var toHips = HipsAlone - turnedAlready;
-        wanted = wanted > 0 ? Math.Min(wanted, Math.Max(toHips, 0)) : Math.Max(wanted, Math.Min(toHips, 0));
+        wanted = wanted > 0
+            ? Math.Min(wanted, Math.Max(Math.Min(toHips, MostFromAhead - turnedAlready), 0))
+            : Math.Max(wanted, Math.Min(Math.Max(toHips, -MostFromAhead - turnedAlready), 0));
         Chest += (wanted - Chest) * (1 - Math.Exp(-ChestPullASecond * seconds));
     }
 }

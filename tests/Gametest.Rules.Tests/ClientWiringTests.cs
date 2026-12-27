@@ -63,6 +63,11 @@ public partial class ClientWiringTests
     {
         Assert.Contains("turned.Turn(way.Legs, way.Hips, way.Chest);", ClientProject.RepoFile("client", "PlaceholderBody.cs"), StringComparison.Ordinal);
         Assert.Contains("way.Go(posed is null ? speed : 0, Way, delta, IsShouldered, ChestTurned, aims);", ClientProject.RepoFile("client", "PlaceholderBody.cs"), StringComparison.Ordinal);
+        var hands = ClientProject.RepoFile("client", "WeaponHands.cs");
+        // In this order: the other way round a hand comes off the weapon. And the elbows go with what hangs, which no measure of the hands tells.
+        Assert.Contains("var follows = Quaternion.Identity.Slerp((chest * (share * wanted).Inverse()).Normalized(), now.Hangs) * carried;", hands, StringComparison.Ordinal);
+        Assert.Contains("PlaceArm(skeleton, 0, right, hold!.RightWrist, carried * aim * now.RightElbow);", hands, StringComparison.Ordinal);
+        Assert.Contains("PlaceArm(skeleton, 1, left, hold.LeftWrist, carried * aim * now.LeftElbow);", hands, StringComparison.Ordinal);
     }
 
     // What is told keeps nothing between two frames, so the figure keeps that the weapon is down, and the legs are told by it too.
