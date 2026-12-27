@@ -89,6 +89,7 @@ public partial class WeaponHands : SkeletonModifier3D
     private float eyeMiss;
     private float settled;
     private float behindSight;
+    private readonly HeadAlongSight headAlong = new();
 
     /// <summary>How the figure holds the carbine; another is gone to over a moment.</summary>
     internal HoldPose Pose
@@ -311,7 +312,7 @@ public partial class WeaponHands : SkeletonModifier3D
         if (lead is null)
         {
             Pass(delta);
-            Stand(skeleton);
+            Stand(skeleton, delta);
         }
         else
         {
@@ -338,7 +339,7 @@ public partial class WeaponHands : SkeletonModifier3D
     private float FeetTurnNow => now.FeetTurn * (1 - Walking);
 
     /// <summary>The first pass: the upper body, the carbine, and where the arms go.</summary>
-    private void Stand(Skeleton3D skeleton)
+    private void Stand(Skeleton3D skeleton, double seconds)
     {
         // From the aim's directions to the skeleton's, whose feet stand turned.
         var aim = new Quaternion(Vector3.Up, FeetTurnNow);
@@ -376,7 +377,7 @@ public partial class WeaponHands : SkeletonModifier3D
         var carried = Quaternion.Identity.Slerp(share, Math.Clamp((now.Hangs - 0.1f) / 0.9f, 0, 1));
         var follows = Quaternion.Identity.Slerp((chest * (share * wanted).Inverse()).Normalized(), now.Hangs) * carried;
         weaponNow = new Transform3D(new Basis(follows * aim * now.Weapon), chestAt + (chest * now.WeaponAt));
-        PlaceHead(skeleton, aim);
+        PlaceHead(skeleton, aim, seconds);
         weapon.GlobalTransform = skeleton.GlobalTransform * weaponNow;
 
         var (rightUp, leftUp) = Bearing.Shrug > 0 ? (new Quaternion(Vector3.Forward, Mathf.DegToRad(Bearing.Shrug)), new Quaternion(Vector3.Back, Mathf.DegToRad(Bearing.Shrug))) : (Quaternion.Identity, Quaternion.Identity);
@@ -395,7 +396,7 @@ public partial class WeaponHands : SkeletonModifier3D
     }
 
     /// <summary>The head looks where the carbine is to point; aiming, it comes down to the sight with the neck.</summary>
-    private void PlaceHead(Skeleton3D skeleton, Quaternion aim)
+    private void PlaceHead(Skeleton3D skeleton, Quaternion aim, double seconds)
     {
         var looks = aim * now.Head;
         if (Bearing.Left != 0 || Bearing.Up != 0)
@@ -416,8 +417,9 @@ public partial class WeaponHands : SkeletonModifier3D
         {
             var line = weaponNow * hold!.EyeAt;
             var ahead = weaponNow.Basis.X;
-            var sighted = HandShape.ToGodot(WeaponHold.HeadBehindSight(
-                HandShape.ToNum(root), upright.Length(), upright.Length() * hold.NeckStretch, HandShape.ToNum(line), HandShape.ToNum(ahead), HandShape.ToNum(eye)));
+            var asked = WeaponHold.HeadBehindSight(
+                HandShape.ToNum(root), upright.Length(), upright.Length() * hold.NeckStretch, HandShape.ToNum(line), HandShape.ToNum(ahead), HandShape.ToNum(eye));
+            var sighted = HandShape.ToGodot(headAlong.Go(asked, HandShape.ToNum(line - eye), HandShape.ToNum(ahead), seconds));
             at = at.Lerp(sighted, now.Sighted);
             var off = at + eye - line;
             var beside = off - (off.Dot(ahead) * ahead);
@@ -431,6 +433,7 @@ public partial class WeaponHands : SkeletonModifier3D
         }
         else
         {
+            headAlong.LetGo();
             (eyeMiss, settled, behindSight) = (0, 0, 0);
         }
 

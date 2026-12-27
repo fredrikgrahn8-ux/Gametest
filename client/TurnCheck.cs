@@ -21,6 +21,9 @@ internal sealed partial class TurnCheck : Node
     private const double RowSeconds = 1.5;
     private const double SettlesSeconds = 0.5;
 
+    // After a change the chest is a little later than that, and brings the head to its place behind the sight: a way that is gone once, and no stroke.
+    private const double HeadSettlesSeconds = 0.75;
+
     // How far a weapon is at the eye that is there, but for what is lost in reckoning.
     private const float AtTheEye = 0.999f;
 
@@ -307,7 +310,8 @@ internal sealed partial class TurnCheck : Node
             var isRefused = settled.Exists(p => p.Asks == Asks.Aim && p.Sighted < AtTheEye);
             var isOther = settled.Exists(p => p.Aims ? p.Sighted < AtTheEye : p.Sighted > 1 - AtTheEye);
             // On the way there the barrel and the eye are nowhere in particular. In each part that has settled and is aimed in they are asked as of who does nothing else.
-            var calm = row.IsChange ? pictures.Where(p => row.IsSettled(p.Key) && row.PartAt(p.Key).Aims).GroupBy(p => row.PartAt(p.Key), p => p.Value).Select(p => TurnMeasure.Of([.. p])).ToList() : [];
+            var calm = row.IsChange ? pictures.Where(p => row.IsSettled(p.Key) && row.PartAt(p.Key).Aims).GroupBy(p => row.PartAt(p.Key), p => row.IsSettled(p.Key, HeadSettlesSeconds) ? p.Value : p.Value with { BehindSightMm = null })
+                .Select(p => TurnMeasure.Of([.. p])).ToList() : [];
             var isAskew = row.Leans is { } leans && !leans(samples, InPictures(row.SteadySeconds));
             var says = string.Create(
                 CultureInfo.InvariantCulture,
@@ -453,7 +457,7 @@ internal sealed partial class TurnCheck : Node
         public Part PartAt(int picture) => At(picture).Part;
 
         /// <summary>Whether the pose is no longer on its way in this picture: it is asked for in the part's first.</summary>
-        public bool IsSettled(int picture) => At(picture).Since > InPictures(SettlesSeconds);
+        public bool IsSettled(int picture, double seconds = SettlesSeconds) => At(picture).Since > InPictures(seconds);
 
         /// <summary>The part that a picture is in, and which of its pictures it is, counted from 1.</summary>
         private (Part Part, int Since) At(int picture)

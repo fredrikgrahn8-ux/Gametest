@@ -105,6 +105,19 @@ public partial class ClientWiringTests
         Assert.Contains("CollarBend.Moves(HandShape.ToNum(gone))", hands, StringComparison.Ordinal);
     }
 
+    // Where the neck would have it is not where it is drawn: it glides there. And who has had the weapon down begins anew.
+    [Fact]
+    public void TheHeadGlidesAlongTheSightsLine()
+    {
+        var hands = ClientProject.RepoFile("client", "WeaponHands.cs");
+
+        Assert.Contains("var asked = WeaponHold.HeadBehindSight(", hands, StringComparison.Ordinal);
+        Assert.Contains("var sighted = HandShape.ToGodot(headAlong.Go(asked, HandShape.ToNum(line - eye), HandShape.ToNum(ahead), seconds));", hands, StringComparison.Ordinal);
+        Assert.Contains("at = at.Lerp(sighted, now.Sighted);", hands, StringComparison.Ordinal);
+        Assert.Contains("headAlong.LetGo();", hands, StringComparison.Ordinal);
+        Assert.Contains("Stand(skeleton, delta);", hands, StringComparison.Ordinal);
+    }
+
     // At once upright when he comes to be seen or is put somewhere else, slowly so when he begins to work, and else by how he goes: his own way, and not the one that is told the legs, which has his turn toward the mark in it.
     [Fact]
     public void TheTrunkIsToldOfEveryChange()

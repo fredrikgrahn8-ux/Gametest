@@ -89,7 +89,7 @@ public sealed record TurnMeasure(
     public const double MostLeftArm = 0.96;
 
     /// <summary>
-    /// The head goes no farther on the chest from one picture to the next, sixty a second. When the weapon comes up or down the head goes 12 cm in 0.45 seconds, up to 13 in a picture; one that leaps to where the neck reaches the sight's line, or from there, went 26 to 29.
+    /// The head goes no farther on the chest from one picture to the next, sixty a second. When the weapon comes up or down the head goes 12 cm in 0.45 seconds, up to 15 mm in a picture; one that leaps to where the neck reaches the sight's line, or from there, went 26 to 35.
     /// </summary>
     public const double MostHeadStepMm = 18;
 
