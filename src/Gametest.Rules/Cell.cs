@@ -2281,6 +2281,7 @@ public sealed partial class Cell
 
         if (member.Away || (member.LastTurn is { } last && message.Turn < last) || member.Condition.Body == BodyState.Downed)
         {
+            member.SaysItLiesAt = member.Condition.Body == BodyState.Downed ? message.State : null;
             return UpdateResult.Ignored;
         }
 

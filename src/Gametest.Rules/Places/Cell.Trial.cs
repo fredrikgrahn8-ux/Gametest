@@ -22,6 +22,9 @@ public sealed partial class Cell
     // that is lost on the way does no harm.
     private const int FirstStepCm = StepCheck.LimitCmPerSecond * 2 / Protocol.Protocol.ClientTurnsPerSecond;
 
+    // So near each other two places are one.
+    private const int SamePlaceCm = 10;
+
     // The falls since all were last whole, by player: the turn, and whether the player still lies there. One who has left counts on.
     // One that is not here and lies there still when all are whole is kept, so that the same fall is not taken for a new one.
     private readonly Dictionary<int, (uint At, bool Lies)> trialFalls = [];
@@ -119,8 +122,15 @@ public sealed partial class Cell
 
     // Whether a state is of a client that knows where its body stands since it stood up. Until it is told it goes on sending where it
     // lay. No credit of turns tells that from a walk, for where it lay may be a few steps from its start: the credit grows again
-    // faster than the word comes there.
-    private static bool IsAtItsStart(Member member, PlayerState message) => DistanceCm(member.State, message.State) <= FirstStepCm;
+    // faster than the word comes there. And where it lay within a first step from the start, that place itself is not taken for one:
+    // it would be there and told to be at the start, and the two would change places without end.
+    private static bool IsAtItsStart(Member member, PlayerState message)
+    {
+        return IsWithin(member.State, FirstStepCm)
+            && (IsWithin(member.State, SamePlaceCm) || !IsWithin(member.LayAt, SamePlaceCm) || DistanceCm(member.State, member.LayAt) <= SamePlaceCm);
+
+        bool IsWithin(State place, int cm) => DistanceCm(place, message.State) <= cm;
+    }
 
     private void AllAreWhole()
     {
@@ -142,10 +152,21 @@ public sealed partial class Cell
         /// <summary>Whether it has stood up at its start, and its client has not yet sent a state from there.</summary>
         public bool IsAwaited { get; set; }
 
+        /// <summary>
+        /// Where its client last said that it is while it lay there, which moves nothing; null before it said so. One who ran as it
+        /// fell ran on until it was told, and lies up to some metres from where the server has it.
+        /// </summary>
+        public State? SaysItLiesAt { get; set; }
+
+        /// <summary>Where it lay before it stood up, as its client had it; where the server had it, when nothing was heard meanwhile.</summary>
+        public State LayAt { get; private set; } = state;
+
         /// <summary>It stands whole in another place, with all it has, having gone nowhere: the client's turns go on.</summary>
         /// <param name="at">The place, and which way it looks.</param>
         public void StandUp(State at)
         {
+            LayAt = SaysItLiesAt ?? State;
+            SaysItLiesAt = null;
             State = at;
             Previous = null;
             IsAwaited = true;

@@ -12,6 +12,22 @@ namespace Gametest.Rules.Tests.Places;
 // and nobody moves but where a test says so.
 public class CellTrialTests
 {
+    /// <summary>What a player does as it falls, and when it stands up.</summary>
+    public enum PlayerIs
+    {
+        /// <summary>Stands still all the time.</summary>
+        Still,
+
+        /// <summary>Stands still, and walks off when it is told that it is up.</summary>
+        WalkingOff,
+
+        /// <summary>Runs as it falls, on until it is told; and stands still after.</summary>
+        Running,
+
+        /// <summary>The same, with the keys held all along; and it hears that it is up a turn before it hears where.</summary>
+        RunningOn,
+    }
+
     private const int One = 1;
     private const int Two = 2;
     private const int FromAfar = 9;
@@ -433,6 +449,32 @@ public class CellTrialTests
         Assert.Equal(UpdateResult.Updated, cell.Update(Two, new PlayerState(client + 10, start with { XCm = start.XCm - (40 * 53) })));
     }
 
+    /// <summary>How far from its start one falls, how long a message is on its way, and what the player does.</summary>
+    public static TheoryData<int, int, PlayerIs> NearFalls()
+    {
+        var falls = new TheoryData<int, int, PlayerIs>();
+        foreach (var player in Enum.GetValues<PlayerIs>())
+        {
+            foreach (var cm in new[] { 5, 70, 100, 130, 200, 220 })
+            {
+                falls.Add(cm, 40, player);
+                falls.Add(cm, 100, player);
+                falls.Add(cm, 200, player);
+            }
+        }
+
+        return falls;
+    }
+
+    // The server and a window with some way between them: from where it fell, however near its start, the two agree within two seconds
+    // that it is at the start, or has walked on from there, and then it is let be. It is told where it stands as it stands up.
+    [Theory]
+    [MemberData(nameof(NearFalls))]
+    public void TheWindowAndTheServerAgreeSoonAfterItStoodUp(int cm, int delayMs, PlayerIs player)
+    {
+        Assert.Equal(string.Empty, StandsUpAndIsLetBe(cm, delayMs, player));
+    }
+
     // It runs off at once, and the first that is heard of it is a step from the start. Further off it is not believed to have been there.
     [Theory]
     [InlineData(107, UpdateResult.Updated)]
@@ -735,6 +777,63 @@ public class CellTrialTests
 
         Assert.Equal([(AtOne, HurtTo60), (AtTwo, Down)], Both(cell));
         Assert.All(cell.Saves(), s => Assert.Equal(0u, s.DownedAt));
+    }
+
+    // What is wrong two seconds after one who fell this far from its start stood up, or in the two seconds after; nothing when all is well.
+    private static string StandsUpAndIsLetBe(int cm, int delayMs, PlayerIs player)
+    {
+        var start = FightCar.PlaceFor(1);
+        var runs = player is PlayerIs.Running or PlayerIs.RunningOn;
+        var cell = Pair(at: start with { ZCm = start.ZCm + cm + (runs ? 800 : 0) });
+        var client = new SimulatedClient(PlaceOf(cell, Two), delayMs) { Walks = runs ? (0, -800) : (0, 0) };
+        long? upAt = null;
+        for (var look = 0; ; look++)
+        {
+            var now = look * 1000L / SimulatedClient.LooksPerSecond;
+            if (now > upAt + 4_000)
+            {
+                return client.PutBackAtMs.Any(p => p > upAt + 2_000) ? $"put back {client.PutBackAtMs.Count} times" : string.Empty;
+            }
+
+            // A turn of the server: what has come, the tick, and what is told. Whoever stands up is told where, before all else.
+            if (now % TurnClock.TurnMilliseconds == 0)
+            {
+                foreach (var state in client.Arrived(now))
+                {
+                    cell.Update(Two, state, out var refusal);
+                    if (refusal?.PutBack is { } back)
+                    {
+                        client.Tell(back, now);
+                    }
+                }
+
+                var you = cell.Tick(cell.Turn + 1).Single(t => t.PlayerId == Two).Message;
+                if (upAt is null && Of(cell, Two) == Condition.Fresh)
+                {
+                    upAt = now;
+                    client.Walks = player == PlayerIs.WalkingOff ? (-600, 0) : player == PlayerIs.RunningOn ? client.Walks : (0, 0);
+                }
+
+                if (now == upAt + (player == PlayerIs.RunningOn ? TurnClock.TurnMilliseconds : 0))
+                {
+                    client.Tell(new PutBack(cell.SaveOf(Two)!.LastTurn!.Value, start), now);
+                }
+
+                client.Tell(you, now);
+                if (Of(cell, Two) == AlmostDown && cell.Turn >= 5 && PlaceOf(cell, Two).ZCm <= start.ZCm + cm)
+                {
+                    Falls(cell, Two, cell.Turn);
+                }
+
+                var (has, sent) = (PlaceOf(cell, Two), cell.SaveOf(Two)!.LastTurn is { } last ? client.Sent[last] : default);
+                if (now >= upAt + 2_000 && (has != sent || (player is PlayerIs.Still or PlayerIs.Running && has != start) || (player == PlayerIs.WalkingOff && has.ZCm != start.ZCm)))
+                {
+                    return $"{now - upAt} ms after it stood up the server has it at {has}, and it was at {sent}";
+                }
+            }
+
+            client.Look(now);
+        }
     }
 
     private static Cell New(bool logOut = false) => new(Ground.SmallWorld) { Car = true, LogOut = logOut, Trial = new TrialWorld(FightCar.Trial!, FightCar.PlaceFor) };
