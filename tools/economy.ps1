@@ -1,7 +1,7 @@
 # Has two bots play an evening on the development machine, and opens the page that says where every cell went:
 # economy.ps1 <pull-request> [-Alone] [-Days <1-28>]
-# -Alone sends one bot, which comes to the lift and finds that it takes two. -Days plays so many evenings after each other,
-# when the game has an order each day. An evening takes about eleven minutes, and nobody can play meanwhile.
+# -Alone sends one bot, which comes to the lift and finds that it takes two. -Days plays so many evenings after each other;
+# more than one is refused until the game has an order each day. An evening takes about eleven minutes, and nobody can play meanwhile.
 # It asks the development machine over SSH, as play.ps1 does ($env:GAMETEST_SERVER, such as fredrik@192.168.50.55, and the
 # key $HOME\.ssh\gametest_play), prints what it says as it comes, and saves the two pages, page.html and missing.html, in
 # $HOME\gametest-economy\<pull request>-<date and time>. Ctrl+C, or a closed window, stops the bots and their servers.
@@ -52,16 +52,30 @@ $ssh.StartInfo = $psi
 
 $pages = @{}     # name: the page's bytes
 $verdict = @()   # what there is to say of the evening
-$reason = ''     # the line that says best why no page came
+$isBroken = $false  # whether the page came, but not whole
+$ours = ''       # the first line of the bots' own script or the forced command that can be why no page came
+$last = ''       # the last line of anybody else
+$sshSays = ''    # the last line on ssh's error stream
+$isStopped = $false  # whether the development machine said that it stopped the bots
+$isReached = $false  # whether the development machine has said anything at all
 $inPage = ''     # the page that is being read
 $base64 = $null
 
-function Read-Line([string]$Text) {
+# How far the evening has come, which is never why it ended.
+$progress = '^economy bots: (the servers are up|the ledger stands still|the diary \(|the page \(|the earlier |took |XDG_RUNTIME_DIR|TAMPER=1: 1000 )'
+
+function Read-Line([string]$Text, [bool]$IsError) {
     $t = $Text.Trim()
+    if ($IsError) {
+        Write-Host $Text
+        if ($t -ne '') { $script:sshSays = $t; $script:last = $t }
+        return
+    }
+    $script:isReached = $true
     if ($script:inPage -ne '') {
         if ($t -ne "$($script:inPage)-end") { [void]$script:base64.Append($t); return }
         try { $script:pages[$script:inPage] = [Convert]::FromBase64String($script:base64.ToString()) }
-        catch { $script:reason = "the $($script:inPage) came broken" }
+        catch { if ($script:inPage -eq 'page') { $script:isBroken = $true } }
         $script:inPage = ''
     }
     elseif ($t -eq 'page-begin' -or $t -eq 'missing-begin') {
@@ -71,19 +85,17 @@ function Read-Line([string]$Text) {
     elseif ($t.StartsWith('verdict: ')) { $script:verdict += $t.Substring('verdict: '.Length) }
     else {
         Write-Host $Text
-        # What the bots' own script and the forced command say comes before what the servers and ssh say.
-        $isOurs = $t -like 'economy bots: *' -or $t -like 'busy: *' -or $t -eq 'refused'
-        if ($t -ne '' -and $t -ne 'stopped' -and ($isOurs -or -not $script:reasonIsOurs)) {
-            $script:reason = $t
-            $script:reasonIsOurs = $isOurs
+        if ($t -eq 'stopped') { $script:isStopped = $true }
+        elseif ($t -like 'economy bots: *' -or $t -like 'busy: *' -or $t -eq 'refused') {
+            if ($script:ours -eq '' -and $t -notmatch $progress) { $script:ours = $t }
         }
+        elseif ($t -ne '') { $script:last = $t }
     }
 }
-$reasonIsOurs = $false
 
 $started = $false
 $isOver = $false
-$exitCode = 1
+$exitCode = $null  # what the run ended with; 255 is ssh's own, for a connection that broke
 try {
     try {
         [void]$ssh.Start()
@@ -99,7 +111,7 @@ try {
     $began = Get-Date
     $nextBeat = $began
     $told = 0
-    $streams = @($ssh.StandardOutput, $ssh.StandardError) | ForEach-Object { @{ Reader = $_; Next = $_.ReadLineAsync() } }
+    $streams = @($ssh.StandardOutput, $ssh.StandardError) | ForEach-Object { @{ Reader = $_; Next = $_.ReadLineAsync(); IsError = $_ -eq $ssh.StandardError } }
     while ($streams.Count -gt 0) {
         if ((Get-Date) -ge $nextBeat) {
             try { $writer.WriteLine('alive') } catch { }
@@ -117,7 +129,7 @@ try {
                 try { $line = $stream.Next.Result } catch { }
                 if ($null -eq $line) { $stream.Next = $null }
                 else {
-                    Read-Line $line
+                    Read-Line $line $stream.IsError
                     $stream.Next = $stream.Reader.ReadLineAsync()
                 }
             }
@@ -131,17 +143,26 @@ finally {
     if ($started) {
         try { $ssh.StandardInput.Close() } catch { }
         if (-not $isOver) {
-            Write-Host 'stopping the bots and their servers on the development machine (up to a minute)...'
+            Write-Host 'stopping the bots and their servers on the development machine; it may take up to five minutes there, and this window waits for one...'
             if (-not $ssh.WaitForExit(60000)) { try { $ssh.Kill() } catch { } }
         }
     }
 }
 
+$isCut = $null -eq $exitCode -or $exitCode -eq 255
 if (-not $pages.ContainsKey('page')) {
     if ($inPage -ne '') { Stop-Economy 'No page came: the connection ended in the middle of it.' }
-    if ($reason -eq 'refused') { Stop-Economy 'No page came: the development machine refused the command. Its scripts may be from before the economy bots. Ask the AI.' }
-    if ($reason -eq '') { Stop-Economy 'No page came, and the development machine said nothing. Is GAMETEST_SERVER right, and the key in place?' }
-    Stop-Economy "No page came: $reason"
+    if ($isBroken) { Stop-Economy 'No page came: the page came broken' }
+    if ($ours -eq 'refused') { Stop-Economy 'No page came: the development machine refused the command. Its scripts may be from before the economy bots. Ask the AI.' }
+    if ($ours -ne '') { Stop-Economy "No page came: $ours" }
+    if ($isStopped -or ($isCut -and $isReached)) {
+        $words = 'No page came: the connection was broken, or the development machine stopped the bots, before the evening was over'
+        if ($sshSays -ne '') { $words += " ($sshSays)" }
+        Stop-Economy $words
+    }
+    if ($last -ne '') { Stop-Economy "No page came: $last" }
+    if ($isReached) { Stop-Economy "No page came, and the run did not say why. It ended with $exitCode." }
+    Stop-Economy 'No page came, and the development machine said nothing. Is GAMETEST_SERVER right, and the key in place?'
 }
 
 $dir = Join-Path (Join-Path $HOME 'gametest-economy') ("$PullRequest-" + (Get-Date).ToString('yyyy-MM-dd-HHmm', [Globalization.CultureInfo]::InvariantCulture))
@@ -153,10 +174,15 @@ $page = Join-Path $dir 'page.html'
 Write-Host ''
 Write-Host "the page: $page"
 if ($pages.ContainsKey('missing')) { Write-Host "and how it looks when a cell is missing: $(Join-Path $dir 'missing.html')" }
+else { Write-Host 'the page of how it looks when a cell is missing did not come' }
 if ($env:GAMETEST_OPEN) { & $env:GAMETEST_OPEN $page }  # for tests only: a stub in place of the browser
 else { Invoke-Item -LiteralPath $page }
 Write-Host ''
 $verdict | ForEach-Object { Write-Host $_ }
+if ($isCut) {
+    Write-Host 'The connection broke before the run said how it ended: read the page.'
+    exit 1
+}
 if ($exitCode -ne 0) {
     Write-Host 'The evening is red.'
     exit 1

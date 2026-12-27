@@ -91,6 +91,19 @@ economy 151
 [[ $rc -eq 1 && "$(cat "$work/opened")" == "$(saved page)" && "$(tail -n 3 "$work/out")" == "THE SUM DOES NOT HOLD."$'\n'"1.000 cell is missing, at player 1."$'\n'"The evening is red." ]]
 check "a red evening's page is opened too, and it is called red" $?
 
+answers 255 "${green[@]}"
+economy 151
+[[ $rc -eq 1 && "$(cat "$work/opened")" == "$(saved page)" && "$(tail -n 2 "$work/out")" == "THE SUM HOLDS."$'\n'"The connection broke before the run said how it ended: read the page." ]]
+check "a connection that breaks after the page is not called a red evening" $?
+answers 0 "${green[@]:0:5}"
+economy 151
+[[ $rc -eq 0 && -s "$work/opened" ]] && grep -qx "the page of how it looks when a cell is missing did not come" "$work/out"
+check "it is said when the page of the trial did not come" $?
+answers 0 "${green[@]:0:5}" missing-begin "<p>not base64</p>" missing-end
+economy 151
+[[ $rc -eq 0 && -s "$work/opened" ]] && grep -qx "the page of how it looks when a cell is missing did not come" "$work/out"
+check "and when it came broken" $?
+
 # No page: it says so and why, and opens nothing.
 no_page() { # name, words, economy.ps1's arguments
     local name="$1" words="$2"
@@ -107,8 +120,27 @@ answers 1 refused
 no_page "refused" "No page came: the development machine refused the command. Its scripts may be from before the economy bots. Ask the AI." 151
 answers 1 "economy bots: the servers are up after 12 s; 2 at the outpost" "${green[@]:2:1}" "$(base64 "$work/page.html" | head -n 20)"
 no_page "a connection that ends in the middle of the page" "No page came: the connection ended in the middle of it." 151
+answers 2 "pull request #151 is not from fredrikgrahn8-ux/Gametest itself: its build is not fetched and not run"
+no_page "a pull request from outside" "No page came: $(cat "$work/answer")" 151
 answers 1 page-begin "<p>not base64</p>" page-end
 no_page "a page that came broken" "No page came: the page came broken" 151
+
+# What ended the evening is the reason, and not how far it had come.
+up="economy bots: the servers are up after 12 s; 2 at the outpost"
+broken="No page came: the connection was broken, or the development machine stopped the bots, before the evening was over"
+echo "client_loop: send disconnect: Connection reset" >"$work/complaint"
+answers 255 "$up" "bots: 2 with the trade silo, evening 1"
+no_page "a connection that breaks while the bots play" "$broken (client_loop: send disconnect: Connection reset)" 151
+answers 255 "economy bots: the earlier diary.jsonl is kept as x" "$up" "economy bots: the ledger stands still at 41 transfers" "economy bots: the diary (x)"
+no_page "and one that breaks when they have played" "$broken (client_loop: send disconnect: Connection reset)" 151
+rm "$work/complaint"
+answers 1 "$up" stopped
+no_page "bots that the development machine stopped" "$broken" 151
+answers 1 "$up" "economy bots: the diary (x)" "economy bots: no page could be made of the evening (the program ended with 2)" "economy bots: took 612 s, and is red"
+no_page "a page that could not be made" "No page came: economy bots: no page could be made of the evening (the program ended with 2)" 151
+answers 2 "economy bots: the servers did not start" "gateway-1  | a line" "economy bots: the cluster could not be taken down (attempt 1)"
+no_page "servers that did not start and were not taken down either" "No page came: economy bots: the servers did not start" 151
+
 : >"$work/answer"
 echo "ssh: connect to host test.invalid port 22: Connection timed out" >"$work/complaint"
 echo 255 >"$work/code"
