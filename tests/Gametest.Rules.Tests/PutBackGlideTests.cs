@@ -52,6 +52,62 @@ public class PutBackGlideTests
         Assert.Equal(new GlidePlace(Interpolator.NewPlaceCm / 2.0, 0, Done: false), glide.At(1_075));
     }
 
+    // Whoever stands up where one practises may do so a few steps from where it lay.
+    [Theory]
+    [InlineData(4_800)]
+    [InlineData(200)]
+    public void StandingUpIsANewPlaceHoweverNear(int cm)
+    {
+        var glide = new PutBackGlide();
+        Assert.True(glide.Take(Back(10, cm, 0), 0, 0, 1_000, isNewPlace: true));
+        Assert.Equal(new GlidePlace(cm, 0, Done: true), glide.At(1_000));
+        Assert.Null(glide.Target);
+
+        // The next is a step taken back again.
+        Assert.True(glide.Take(Back(11, 0, 0), cm, 0, 1_100));
+        Assert.Equal(new GlidePlace(cm, 0, Done: false), glide.At(1_100));
+    }
+
+    // Two that come between two looks: the body is still where it lay when the second is taken, and does not glide from there.
+    [Fact]
+    public void ANewPlaceStaysOneUntilTheBodyIsThere()
+    {
+        var glide = new PutBackGlide();
+        glide.Take(Back(10, 4_800, 0), 0, 0, 1_000, isNewPlace: true);
+        Assert.True(glide.Take(Back(11, 4_800, 0), 0, 0, 1_010));
+        Assert.Equal(new GlidePlace(4_800, 0, Done: true), glide.At(1_010));
+
+        Assert.True(glide.Take(Back(12, 4_800, 0), 4_700, 0, 1_100));
+        Assert.Equal(new GlidePlace(4_700, 0, Done: false), glide.At(1_100));
+    }
+
+    // Asked before a put-back is taken, by whoever has to know that first.
+    [Fact]
+    public void AnOldPutBackIsKnownBeforeItIsTaken()
+    {
+        var glide = new PutBackGlide();
+        Assert.False(glide.IsOld(Back(20, 0, 0), 0));
+        glide.Take(Back(20, 500, 0), 0, 0, 0);
+        Assert.Equal((true, false, false), (glide.IsOld(Back(19, 0, 0), 9), glide.IsOld(Back(20, 0, 0), 9), glide.IsOld(Back(21, 0, 0), 9)));
+        Assert.Throws<ArgumentNullException>(() => glide.IsOld(null!, 0));
+    }
+
+    // Whoever stands up is answered for each state from where it lay that was on its way. It has been in its place since, and may have
+    // walked off. What is said of a later state counts, and of another place, and after a while everything does.
+    [Fact]
+    public void AnAnswerToWhatWasSentBeforeTheNewPlaceIsOld()
+    {
+        var glide = new PutBackGlide();
+        Assert.True(glide.Take(Back(10, 4_800, 0), 0, 0, 1_000, isNewPlace: true, nextTurn: 15));
+        glide.At(1_000);
+
+        Assert.False(glide.Take(Back(14, 4_800, 0), 4_900, 0, 1_100));
+        Assert.Null(glide.Target);
+        Assert.Equal((true, false), (glide.IsOld(Back(14, 4_800, 0), 3_000), glide.IsOld(Back(14, 4_800, 0), 3_001)));
+        Assert.False(glide.IsOld(Back(14, 4_700, 0), 1_100));
+        Assert.False(glide.IsOld(Back(15, 4_800, 0), 1_100));
+    }
+
     [Fact]
     public void AClockBeforeTheStartStaysAtTheStart()
     {

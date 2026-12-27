@@ -8,11 +8,13 @@ namespace Gametest.Rules.Tests;
 /// </summary>
 public partial class ClientWiringTests
 {
-    private static IReadOnlyList<string> Beside => ["MatchGui.cs", "Match.Sound.cs", "Match.Distress.cs", "Match.Heard.cs", "Match.Solids.cs"];
+    private static IReadOnlyList<string> Beside => ["MatchGui.cs", "Match.Sound.cs", "Match.Distress.cs", "Match.Heard.cs", "Match.Solids.cs", "Match.Trial.cs"];
 
     private static string Match { get; } = ClientProject.RepoFile("client", "Match.cs");
 
     private static string OnScreen { get; } = ClientProject.RepoFile("client", "MatchGui.cs").ReplaceLineEndings("\n");
+
+    private static string Trial { get; } = ClientProject.RepoFile("client", "Match.Trial.cs");
 
     private static string[] MatchFiles { get; } = [Match, .. Beside.Select(f => ClientProject.RepoFile("client", f))];
 
@@ -238,6 +240,15 @@ public partial class ClientWiringTests
     }
 
     // Both with the time beside them, in the same braces and in the same case.
+    [GeneratedRegex(@"case TrialNow told:\s*TakeTrial\(told\);")]
+    private static partial Regex TakesTheWord();
+
+    [GeneratedRegex(@"if \(glide\.IsOld\(back, now\)\)\s*\{[^;]*;\s*return;\s*\}[\s\S]*var isNewPlace = StandsUpBy\(back, now\);\s*glide\.Take\(back, x \* 100\.0, z \* 100\.0, now, isNewPlace, clientTurns\?\.Next \?\? 0\);\s*fetched \|= isNewPlace \|\| IsFar\(back\.State\);")]
+    private static partial Regex TakesWhatIsNew();
+
+    [GeneratedRegex(@"if \(!trial\.IsTold \|\| !risen\.IsNewPlace\(other, hasMoved, now\)[^{}]*\)\s*\{\s*return;\s*\}[^{}]*\.StartAnew\(\);")]
+    private static partial Regex StartsAnew();
+
     [GeneratedRegex(@"if \(message is Positions positions\)\s*\{[^{}]*\blastWorldAtMs = Time\.GetTicksMsec\(\);")]
     private static partial Regex WorldIsHeardOf();
 
@@ -359,6 +370,32 @@ public partial class ClientWiringTests
         var menu = ClientProject.RepoFile("client", "StartMenu.cs");
         Assert.Contains("Swap(from, match, oldFirst: true);", menu, StringComparison.Ordinal);
         Assert.InRange(menu.IndexOf("tree.Root.RemoveChild(from);", StringComparison.Ordinal), 1, menu.IndexOf("tree.Root.AddChild(to);", StringComparison.Ordinal));
+    }
+
+    // Asking uses the answer up, so it is asked once, and only for a put-back that is taken.
+    [Fact]
+    public void TheClientAsksTheTrialForANewPlace()
+    {
+        Assert.Equal(1, MatchFiles.Sum(f => f.Split("TakesNewPlace(").Length - 1));
+        Assert.Equal(1, MatchFiles.Sum(f => f.Split("= StandsUpBy(").Length - 1));
+        var taken = Match[Match.IndexOf("private void TakePutBack(", StringComparison.Ordinal)..];
+        Assert.Matches(TakesWhatIsNew(), taken[..taken.IndexOf("\n    }", StringComparison.Ordinal)].ReplaceLineEndings("\n"));
+        Assert.Contains("headingDegrees = back.State.HeadingCentiDegrees / 100.0;", Trial, StringComparison.Ordinal);
+        Assert.Contains("clientTurns?.SendNext();", Trial, StringComparison.Ordinal);
+        Assert.Matches(TakesTheWord(), Match);
+        Assert.Contains("downed = trial.Lies(you.Body == (byte)Gametest.Logic.BodyState.Downed);", Match, StringComparison.Ordinal);
+        Assert.Contains("downed = trial.Lies(lastYou?.Body == (byte)Gametest.Logic.BodyState.Downed);", Trial, StringComparison.Ordinal);
+    }
+
+    // No other world draws anybody otherwise than before.
+    [Fact]
+    public void OnlyWhereOnePractisesDoesAnotherStartAnew()
+    {
+        Assert.Matches(StartsAnew(), Trial);
+        Assert.Single(MatchFiles, f => f.Contains("StartAnew()", StringComparison.Ordinal));
+        var (anew, added) = (Match.IndexOf("StandsAnew(other, moved.Contains(other.PlayerId), now);", StringComparison.Ordinal), Match.IndexOf("entry.Interpolator.Add(now, other.State);", StringComparison.Ordinal));
+        Assert.InRange(anew, 1, added);
+        Assert.Contains("risen.Forget(playerId);", Match, StringComparison.Ordinal);
     }
 
     [Fact]

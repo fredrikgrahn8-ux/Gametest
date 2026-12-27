@@ -6,7 +6,7 @@ namespace Gametest.Rules;
 /// Shows another player's states a delay behind, blending linearly between them. The delay follows how often the
 /// states arrive: the median of the last three gaps plus a margin, never below the constructor's minimum. The delay
 /// in use glides toward that target, so the shown time never runs backwards. A jump farther than <see cref="NewPlaceCm"/>
-/// is not blended.
+/// is not blended, nor is what comes after <see cref="StartAnew"/> with what came before.
 /// </summary>
 public sealed class Interpolator(int delayMs = Interpolator.MinDelayMs)
 {
@@ -63,6 +63,12 @@ public sealed class Interpolator(int delayMs = Interpolator.MinDelayMs)
             return Math.Clamp(estimate + MarginMs, min, MaxDelayMs);
         }
     }
+
+    /// <summary>
+    /// The next state is in a new place, however near: the body stands there at once, and nothing of the way between is shown. Until it
+    /// is added there is nothing to show.
+    /// </summary>
+    public void StartAnew() => _samples.Clear();
 
     public void Add(long receivedAtMs, State state)
     {

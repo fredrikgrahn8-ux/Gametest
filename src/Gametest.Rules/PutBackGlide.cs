@@ -9,7 +9,8 @@ namespace Gametest.Rules;
 /// ignored (two servers may each send one during a hand-over), and one of the same turn is taken again, because the
 /// server repeats it when the first step from the put-back state is refused too. Farther than
 /// <see cref="Interpolator.NewPlaceCm"/> is a new place, as when one wakes in the outpost, and no glide: the body is
-/// there at the next look. Not thread-safe.
+/// there at the next look. So is a nearer one when whoever takes the put-back says so, as when one stands up where one practises.
+/// Not thread-safe.
 /// </summary>
 public sealed class PutBackGlide
 {
@@ -20,22 +21,42 @@ public sealed class PutBackGlide
     private long startedAtMs;
     private double fromXCm;
     private double fromZCm;
+    private bool isNew;
+    private (State Place, uint FromTurn, long UntilMs)? stood;
 
     /// <summary>The state glided to; null when no glide is under way.</summary>
     public State? Target { get; private set; }
 
     /// <summary>
-    /// Takes <paramref name="back"/> at <paramref name="nowMs"/>, with the body at (<paramref name="xCm"/>,
-    /// <paramref name="zCm"/>): true when the glide starts, false when the put-back is older than one already taken.
+    /// Whether <paramref name="back"/> is older than one already taken, so that <see cref="Take"/> would ignore it. So is, for
+    /// <see cref="TrialFacts.PlaceMs"/> after a new place was taken, one to that place for a state that was sent before it: the server
+    /// answers each of those that was on its way, and the body has been there since.
     /// </summary>
-    public bool Take(PutBack back, double xCm, double zCm, long nowMs)
+    /// <param name="back">The put-back.</param>
+    /// <param name="nowMs">The time, in milliseconds.</param>
+    public bool IsOld(PutBack back, long nowMs)
     {
         ArgumentNullException.ThrowIfNull(back);
-        if (takenTurn is { } taken && back.Turn < taken)
+        return (takenTurn is { } taken && back.Turn < taken)
+            || (stood is { } there && back.State == there.Place && back.Turn < there.FromTurn && nowMs <= there.UntilMs);
+    }
+
+    /// <summary>
+    /// Takes <paramref name="back"/> at <paramref name="nowMs"/>, with the body at (<paramref name="xCm"/>,
+    /// <paramref name="zCm"/>): true when the glide starts, false when the put-back is older than one already taken. With
+    /// <paramref name="isNewPlace"/> there is no glide, however near it is; nor is there one for a put-back that comes before the body is
+    /// in that place, for it would be from where the body was. <paramref name="nextTurn"/> is the client turn of the next state sent,
+    /// the first from a new place (<see cref="IsOld"/>).
+    /// </summary>
+    public bool Take(PutBack back, double xCm, double zCm, long nowMs, bool isNewPlace = false, uint nextTurn = 0)
+    {
+        if (IsOld(back, nowMs))
         {
             return false;
         }
 
+        stood = isNewPlace ? (back.State, nextTurn, nowMs + TrialFacts.PlaceMs) : stood;
+        isNew = isNewPlace || (isNew && Target is not null);
         takenTurn = back.Turn;
         Target = back.State;
         startedAtMs = nowMs;
@@ -56,7 +77,7 @@ public sealed class PutBackGlide
         }
 
         var share = Math.Clamp((nowMs - startedAtMs) / (double)GlideMs, 0.0, 1.0);
-        if (nowMs - startedAtMs >= GlideMs || Cell.DistanceCm(new State((int)fromXCm, (int)fromZCm, 0), target) > Interpolator.NewPlaceCm)
+        if (isNew || nowMs - startedAtMs >= GlideMs || Cell.DistanceCm(new State((int)fromXCm, (int)fromZCm, 0), target) > Interpolator.NewPlaceCm)
         {
             Target = null;
             return new GlidePlace(target.XCm, target.ZCm, Done: true);

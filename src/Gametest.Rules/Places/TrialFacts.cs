@@ -15,6 +15,9 @@ public sealed class TrialFacts
     private long nowAtMs;
     private long? upAtMs;
 
+    // It has been told that it is up, and nothing has said since that its body is.
+    private bool isBodyBehind;
+
     /// <summary>Whether the server has told of it at all: only a world where one practises does.</summary>
     public bool IsTold => now is not null;
 
@@ -46,17 +49,30 @@ public sealed class TrialFacts
             // Told so again it is the same fall, and another cell server than the one it fell on does not know what the first one said.
             // Of a new fall nothing is known yet: nothing is said of a shot to one who is up.
             told = told with { What = told.What == 0 ? (byte)What : told.What, By = told.By == 0 ? By : told.By };
-            upAtMs = null;
+            (upAtMs, isBodyBehind) = (null, false);
         }
         else if (lay)
         {
-            upAtMs = nowMs;
+            (upAtMs, isBodyBehind) = (nowMs, true);
         }
 
         WholeAtMs = told.State != (byte)TrialState.Whole ? null
             : State != TrialState.Whole ? nowMs
             : WholeAtMs;
         (now, nowAtMs) = (told, nowMs);
+    }
+
+    /// <summary>
+    /// Whether the player lies there. How its body is comes with the positions, which may be lost or late, and before or after the word
+    /// that it is up; its new place comes with that word. So it lies until it is told, and then no longer, whatever a condition from
+    /// before says. It falls by whichever says so first. Before anything is told the body is gone by alone.
+    /// </summary>
+    /// <param name="bodyIsDown">Whether the newest condition is that of one who is down.</param>
+    /// <returns>Whether it lies there.</returns>
+    public bool Lies(bool bodyIsDown)
+    {
+        isBodyBehind &= bodyIsDown;
+        return State == TrialState.Down || (bodyIsDown && !isBodyBehind);
     }
 
     /// <summary>The seconds left until the player stands up, or until all are whole, rounded up.</summary>
@@ -67,7 +83,7 @@ public sealed class TrialFacts
 
     /// <summary>
     /// Whether a put-back that comes now is the new place of one who has just stood up, and no step taken back. True once after it
-    /// lay there, and for <see cref="PlaceMs"/> at most.
+    /// lay there, and for <see cref="PlaceMs"/> at most: to be asked once for each put-back that is taken, and for no other.
     /// </summary>
     /// <param name="nowMs">The time, in milliseconds.</param>
     /// <returns>True once.</returns>

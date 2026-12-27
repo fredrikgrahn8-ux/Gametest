@@ -89,6 +89,38 @@ public class TrialFactsTests
         Assert.False(Told((Down(1), -6_000), (Waits, 0), (Down(0), 100)).TakesNewPlace(200));
     }
 
+    // How the body is comes with the positions, which may be lost or late; how it stands with the fall is not lost. So the older word
+    // is not gone by, whichever of the two comes first. One who falls lies there from the first of them on.
+    [Fact]
+    public void ItLiesUntilItIsToldThatItIsUpAndNoLonger()
+    {
+        var facts = Told((WholeNow, 0));
+        Assert.Equal((false, true), (facts.Lies(false), facts.Lies(true)));
+        facts.Take(Down(1), 100);
+        Assert.Equal((true, true), (facts.Lies(false), facts.Lies(true)));
+
+        // The body first: it lies on until it is told, and its place with that.
+        Assert.True(facts.Lies(false));
+        facts.Take(Waits, 6_000);
+        Assert.False(facts.Lies(false));
+
+        // Again, and the body last.
+        facts.Take(Down(1), 7_000);
+        Assert.True(facts.Lies(true));
+        facts.Take(Waits, 13_000);
+        Assert.Equal((false, false, false), (facts.Lies(true), facts.Lies(true), facts.Lies(false)));
+
+        // From then on it is a new fall.
+        Assert.True(facts.Lies(true));
+    }
+
+    [Fact]
+    public void WhereNothingIsToldTheBodyIsGoneBy()
+    {
+        var facts = new TrialFacts();
+        Assert.Equal((true, false, true), (facts.Lies(true), facts.Lies(false), facts.Lies(true)));
+    }
+
     private static TrialNow Down(byte by) => new((byte)TrialState.Down, 60, (byte)TrialHit.AimedShot, by);
 
     private static TrialFacts Told(params (TrialNow Message, long AtMs)[] told)

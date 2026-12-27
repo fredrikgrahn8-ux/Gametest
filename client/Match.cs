@@ -1373,13 +1373,16 @@ public partial class Match : Node3D
     /// <summary>Takes a put-back: the newest by turn starts a glide back from where the own player is now.</summary>
     private void TakePutBack(PutBack back)
     {
-        if (!glide.Take(back, x * 100.0, z * 100.0, (long)Time.GetTicksMsec()))
+        var now = (long)Time.GetTicksMsec();
+        if (glide.IsOld(back, now))
         {
             GD.Print($"match: put-back of turn {back.Turn} ignored, a newer one was taken");
             return;
         }
 
-        fetched |= IsFar(back.State);
+        var isNewPlace = StandsUpBy(back, now);
+        glide.Take(back, x * 100.0, z * 100.0, now, isNewPlace, clientTurns?.Next ?? 0);
+        fetched |= isNewPlace || IsFar(back.State);
 
         // The server's last good state is the put-back state: the next steps are judged, and predicted, from there.
         lastSent = back.State;
@@ -1894,6 +1897,9 @@ public partial class Match : Node3D
             case TestInfo info:
                 ShowTestInfo(info);
                 break;
+            case TrialNow told:
+                TakeTrial(told);
+                break;
             case PutBack back when welcome is not null:
                 TakePutBack(back);
                 break;
@@ -1979,6 +1985,7 @@ public partial class Match : Node3D
 
             // In the highland's look the people are drawn doing it, and nothing has to be said over them.
             entry.Node.ShowDoing(land?.IsShown ?? false ? "" : DoingText.Of(other));
+            StandsAnew(other, moved.Contains(other.PlayerId), now);
             if (shownNow || moved.Contains(other.PlayerId))
             {
                 entry.Interpolator.Add(now, other.State);
@@ -2106,7 +2113,7 @@ public partial class Match : Node3D
     /// </summary>
     private void ShowYou(You you)
     {
-        downed = you.Body == (byte)Gametest.Logic.BodyState.Downed;
+        downed = trial.Lies(you.Body == (byte)Gametest.Logic.BodyState.Downed);
         lastYou = you;
         if (channelsPanel.Visible)
         {
@@ -2614,6 +2621,7 @@ public partial class Match : Node3D
     private void RemoveOther(int playerId)
     {
         othersTold.Remove(playerId);
+        risen.Forget(playerId);
         if (others.Remove(playerId, out var gone))
         {
             gone.Node.QueueFree();

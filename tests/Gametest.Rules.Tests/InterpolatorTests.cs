@@ -35,6 +35,28 @@ public class InterpolatorTests
         Assert.InRange(interpolator.Sample(1_000)!.Value.XCm, 6_000, 6_100);
     }
 
+    // The same for a place nearer than that, when somebody says so.
+    [Fact]
+    public void AStartAnewShowsNothingOfTheWayBetween()
+    {
+        var interpolator = new Interpolator();
+        interpolator.Add(0, new State(0, 0, 0));
+        interpolator.Add(100, new State(0, 0, 0));
+        Assert.Equal(0, interpolator.Sample(190)!.Value.XCm);
+
+        interpolator.StartAnew();
+        interpolator.Add(200, new State(3_000, 0, 9_000));
+        for (var now = 200; now < 1_000; now += 16)
+        {
+            Assert.Equal(new State(3_000, 0, 9_000), interpolator.Sample(now));
+        }
+
+        // From there on a way is a way.
+        interpolator.Add(1_000, new State(3_000, 0, 9_000));
+        interpolator.Add(1_100, new State(3_080, 0, 9_000));
+        Assert.InRange(Enumerable.Range(1_100, 250).Select(now => interpolator.Sample(now)!.Value.XCm).First(x => x > 3_000), 3_001, 3_010);
+    }
+
     // Who runs and is sent seldom has come some way between two states, and is still walked there.
     [Fact]
     public void ALongWayOfARunnerIsStillAWay()

@@ -256,6 +256,30 @@ public class TrialAcrossTheBorderTests
         LetBe(world, F + 80, walks);
     }
 
+    // With its keys held it runs off over where it lay as soon as it stands there, and is put there once: not again for each state from where it lay that was
+    // on its way then, however long the way is.
+    [Theory]
+    [InlineData(40, 1_500)]
+    [InlineData(100, 1_500)]
+    [InlineData(200, 1_500)]
+    [InlineData(300, 1_500)]
+    [InlineData(100, 18)]
+    [InlineData(300, 18)]
+    [InlineData(300, 25)]
+    public void WhoRunsOffAtOnceIsPutThereOnce(int delayMs, int cm)
+    {
+        var world = Border(two: At(-126_000), delayMs: delayMs);
+        world.Join(Two, At(-126_000 - cm), AlmostDown);
+        world.RunTo(F);
+        world.Fell(Two);
+        world.RunTo(F + Up - 1);
+        world.Client(Two).Walks = (-800, 0);
+        world.RunTo(F + Up + 30);
+
+        Assert.Single(world.Client(Two).PutBackAtMs);
+        Assert.InRange(world.Place(Two).XCm, -126_000 - 2_400, -126_000 - 1_500);
+    }
+
     // It had stood up, was heard, and was put back for a step too long, and walks off; then the server falls, and the one that comes back has a save in
     // which it lies there. A window takes no put-back older than its last, so what it is told now is to be newer than that.
     [Theory]
