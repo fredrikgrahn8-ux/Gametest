@@ -1,0 +1,21 @@
+namespace Gametest.Rules.Tests.Fights;
+
+/// <summary>
+/// A measurement of time, which says something only on a machine that does nothing else. Without <see cref="Variable"/> it is
+/// skipped, by name and with the reason, so that no one takes a run without it for a run with it.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class FightLoadFactAttribute : FactAttribute
+{
+    /// <summary>The environment variable that asks for the measurement, whatever it says.</summary>
+    public const string Variable = "GAMETEST_FIGHT_LOAD";
+
+    /// <summary>Skips the measurement where nobody has asked for it.</summary>
+    public FightLoadFactAttribute()
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(Variable)))
+        {
+            Skip = $"DID NOT RUN: {Variable} is not set, so no time is measured here";
+        }
+    }
+}

@@ -47,11 +47,18 @@ if ($LASTEXITCODE -ne 0) {
     Stop-Bots 'gh is not logged in. Log in with the read-only token, as the pull request description says (gh auth login).'
 }
 
-$sha = & gh api "repos/$repo/pulls/$PullRequest" --jq .head.sha 2>$null
-if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($sha)) {
+# What is fetched here is run, with the owner's files and logins. Anybody can open a pull request from a copy of the
+# repository, so only one whose commit is in this repository is taken: GitHub says so, and nothing in the pull request can.
+# A copy that has been deleted has no repository at all, and its line is empty. Two lines come back, the repository and the
+# commit; there is no " in the filter, because Windows PowerShell 5.1 drops it on the way to gh.
+$head = @(& gh api "repos/$repo/pulls/$PullRequest" --jq '.head.repo.full_name, .head.sha' 2>$null)
+if ($LASTEXITCODE -ne 0 -or $head.Count -ne 2 -or [string]::IsNullOrWhiteSpace($head[1])) {
     Stop-Bots "Pull request #$PullRequest was not found in $repo, or it cannot be read with this login."
 }
-$sha = ([string]$sha).Trim()
+if (([string]$head[0]).Trim() -cne $repo) {
+    Stop-Bots "Pull request #$PullRequest is not from $repo itself: its build is not fetched and not run."
+}
+$sha = ([string]$head[1]).Trim()
 $short = $sha.Substring(0, 7)
 
 $cache = Join-Path $env:LOCALAPPDATA 'Gametest'
