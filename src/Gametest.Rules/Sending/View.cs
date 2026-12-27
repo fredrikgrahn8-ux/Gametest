@@ -7,9 +7,10 @@ namespace Gametest.Rules.Sending;
 /// order they arrive. Per other it keeps the newest position by turn, the last <see cref="Rarely"/> and the last
 /// <see cref="Effect"/>. An other is shown once it has a position, with default rarely-values (place 0, suit 100,
 /// body 0) and no effect until those arrive. An id seen in <see cref="PlayerLeft"/> is not shown again by what was on
-/// its way then (<see cref="OnItsWayTurns"/>), and is shown again when it comes back: a player keeps the number (step E6). An other whose newest position is more than <see cref="StaleAfterTurns"/> turns behind the
-/// newest turn seen is no longer shown (its rare values and effects are kept): after a hand-over or a replacement the new
-/// cell server neither sends it nor its leaving. One view is kept per client or bot.
+/// its way then (<see cref="OnItsWayTurns"/>), and is shown again when it comes back: a player keeps the number (step
+/// E6). An other whose newest position is more than <see cref="StaleAfterTurns"/> turns behind the newest turn seen is
+/// no longer shown (its rare values and effects are kept): after a hand-over or a replacement the new cell server
+/// neither sends it nor its leaving. One view is kept per client or bot.
 /// </summary>
 public sealed class View(int ownId)
 {

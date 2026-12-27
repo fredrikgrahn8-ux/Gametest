@@ -454,15 +454,15 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
     public BotRecord Record(DateTimeOffset now) => (welcome is { } w
         ? new BotRecord(w.PlayerId, welcomedAt, leftAt ?? now, handOvers, PutBacks, cheats) { HandOversCarrying = handOversCarrying }
         : new BotRecord(0, startedAt, leftAt ?? now, 0, 0, cheats)) with
-        {
-            Carried = carried,
-            CarriedRecorded = !broke,
-            Crates = new CrateCounts(PickUps, Gives, PutDowns, Refusals),
-            Falls = falls.Falls(now),
-            Broke = broke,
-            After = after,
-            CameTo = after is null || welcome is null ? default : welcome.Place,
-        };
+    {
+        Carried = carried,
+        CarriedRecorded = !broke,
+        Crates = new CrateCounts(PickUps, Gives, PutDowns, Refusals),
+        Falls = falls.Falls(now),
+        Broke = broke,
+        After = after,
+        CameTo = after is null || welcome is null ? default : welcome.Place,
+    };
 
     /// <summary>
     /// A record as one JSON line: <c>{"player":…,"welcomedAt":"…Z","leftAt":"…Z","handOvers":…,"putBacks":…,

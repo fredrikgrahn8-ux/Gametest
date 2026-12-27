@@ -81,7 +81,12 @@ public class GuiNowLeavingTests
     {
         var all = new GuiState
         {
-            Leaving = Here, BagOpen = true, Thing = CellThings.Pack, Silo = new(0, WorkWay.Fast, Silo.Ore), Town = new(OutpostPlace.Bank), Coming = new(ThingKind.Tool, 2) { Swaps = true },
+            Leaving = Here,
+            BagOpen = true,
+            Thing = CellThings.Pack,
+            Silo = new(0, WorkWay.Fast, Silo.Ore),
+            Town = new(OutpostPlace.Bank),
+            Coming = new(ThingKind.Tool, 2) { Swaps = true },
             Word = new(WordKind.Woke, 1),
         };
         foreach (var leaving in new[] { Here, Here with { SecondsLeft = 12 } })
@@ -136,7 +141,10 @@ public class GuiNowLeavingTests
         SiloHere silo = new(1, WorkWay.Fast, Silo.Ore) { SecondsDone = 17, BegunByOther = true, Party = new(0b001, 0, false) };
         var state = new GuiState
         {
-            Leaving = Here with { SecondsLeft = 12 }, Silo = silo, Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true }, Carried = [new(GearThings.TestTool, GearPlace.Tool)],
+            Leaving = Here with { SecondsLeft = 12 },
+            Silo = silo,
+            Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true },
+            Carried = [new(GearThings.TestTool, GearPlace.Tool)],
         };
         var items = Shown(state);
         Assert.Contains("[E]", items[1].Aside, StringComparison.Ordinal);
