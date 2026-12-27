@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Ledger;
 using Gametest.Logic.Places;
 using Gametest.Logic.Things;
 using Gametest.Rules.Ledger;
@@ -300,6 +301,43 @@ public class CellTrialTests
         Assert.Equal(UpdateResult.Ignored, cell.Update(Two, PlayerState.Of(50, AtTwo, lamp: false, working: true, way: 0)));
         Assert.False(cell.CallForHelp(Two));
         Assert.Equal(0u, cell.SaveOf(Two)!.CalledAt);
+    }
+
+    // A tool in its hands, and another beside it with a crate. What each does is answered until it falls, and again when it is up.
+    [Fact]
+    public void OneWhoLiesThereHandlesNothing()
+    {
+        const int Tool = 6;
+        const int Crate = 7;
+        var beside = AtTwo with { XCm = AtTwo.XCm + 100 };
+        var cell = new Cell
+        {
+            Trial = new TrialWorld(FightCar.Trial!, FightCar.PlaceFor),
+            GroundThings = [(Tool, AtTwo.XCm, AtTwo.ZCm, GearThings.TestTool), (Crate, beside.XCm, beside.ZCm, CrateRecipe.First)],
+        };
+        cell.Join(Two, AtTwo, "abc", 2, condition: AlmostDown);
+        cell.Join(3, beside, "abc", 3);
+        Run(cell, 1, F - 1);
+        Takes(Two, Tool);
+        Takes(3, Crate);
+        Assert.Equal(ThingRefusal.None, cell.TryPlace(Two, Tool, (byte)GearPlace.Tool, F - 100));
+        cell.FinishMoves(F - 1);
+        Assert.Equal(GearPlace.Tool, cell.PlaceOf(Two, Tool));
+        Assert.Equal(ThingRefusal.None, cell.TryUseAbility(Two, Tool, 1)?.Refusal);
+        Falls(cell, Two, F);
+        Run(cell, F + 1, F + 31);
+
+        Assert.Null(cell.TryUseAbility(Two, Tool, 1));
+        Assert.Null(cell.TryPlace(Two, Tool, (byte)GearPlace.None, F + 31));
+        Assert.Equal(ThingAction.Ignored, cell.TryPutDown(Two, Tool, F + 31));
+        Assert.Equal(ThingAction.Ignored, cell.TryGive(Two, Tool, 3, F + 31));
+        Assert.Equal(ThingAction.Refused(ThingRefusal.NoOneToGive), cell.TryGive(3, Crate, Two, F + 31));
+
+        Run(cell, F + 32, F + Up);
+        Assert.Equal(ThingRefusal.None, cell.TryUseAbility(Two, Tool, 1)?.Refusal);
+        Assert.NotNull(cell.TryPutDown(Two, Tool, F + Up).Booking);
+
+        void Takes(int player, int thing) => cell.Settle(cell.TryPickUp(player, thing, F - 100).Booking!.Key, BookOutcome.Booked, F - 100);
     }
 
     // Whoever saw it fall sees it lie there; where it stands up it is somebody new, and nothing it saw before is seen on.

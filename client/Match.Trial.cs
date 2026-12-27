@@ -15,7 +15,7 @@ public partial class Match
     private readonly TrialFacts trial = new();
     private readonly RisenOthers risen = new();
 
-    // The server minds the body for the steps, the mark and the shot, and for none of the other keys.
+    // The server answers nobody who lies there, whatever is pressed: so nothing is asked of it meanwhile.
     private bool LiesInTrial => trial.IsTold && downed;
 
     // The own body follows at once, and does not wait for the next word of how it is.
