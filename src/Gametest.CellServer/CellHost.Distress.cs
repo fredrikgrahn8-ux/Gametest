@@ -34,9 +34,18 @@ public sealed partial class CellHost
             }
         }
 
+        foreach (var moved in cell.OreMoves())
+        {
+            log.WriteLine(JobText.OreLine(moved));
+        }
+
         foreach (var (playerId, message, from) in cell.EmptiedToTell())
         {
-            log.WriteLine(from == Silo.ThingId ? JobText.FetchLine(playerId, message) : EmptiedLine(playerId, message));
+            if (from != Silo.ThingId)
+            {
+                log.WriteLine(EmptiedLine(playerId, message));
+            }
+
             toPlayers.Add((playerId, true, message));
             if (cell.BackpackOf(playerId) is { } backpack)
             {

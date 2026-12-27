@@ -579,6 +579,85 @@ public class CellBesideTests
         Assert.Equal([Tool(1)], world.Cell(1).CarriedBy(1));
     }
 
+    // It has the silo from its save before the ledger has said what lies there: that nothing does is not told.
+    [Fact]
+    public void NothingIsToldBeforeTheLedgerHasSaidWhatLiesThere()
+    {
+        var cell = new Cell { Outpost = true, Silo = true, TakesOre = true };
+        cell.Tick(1);
+        Assert.Equal(SiloTake.Taken, cell.TryTakeSiloSave(OpenWith25));
+        cell.Join(1, At, "abc");
+        cell.TryBeside(1, Press(BesideDo.Open), OutpostWorld.By(), 1);
+        Assert.Empty(cell.BesideToTell(1));
+        Assert.Empty(cell.BesideToTell(12));
+
+        cell.TakeThings(new([new(LedgerAssets.Crate(Tool(1)), InTheSilo, 0, 0)], [new(InTheSilo, LedgerAssets.Ore, 25)]), 2);
+        Assert.Equal([Tool(1)], Assert.Single(cell.BesideToTell(13)).Message.Things.Select(t => t.Id));
+    }
+
+    // It is the same for all who have it open, and is put together once.
+    [Fact]
+    public void AllWhoHaveItOpenAreToldTheSame()
+    {
+        var room = new Room([1, 21], one: [], two: []);
+        room.Cell.TryBeside(1, Press(BesideDo.Open), OutpostWorld.By(), room.Cell.Turn);
+        room.Cell.TryBeside(2, Press(BesideDo.Open), OutpostWorld.By(), room.Cell.Turn);
+
+        var told = room.Cell.BesideToTell(room.Cell.Turn);
+        Assert.Equal([1, 2], told.Select(t => t.PlayerId));
+        Assert.Same(told[0].Message, told[1].Message);
+    }
+
+    // Brought along from another server, and this one knows nothing of what it is.
+    [Fact]
+    public void AThingNobodyKnowsDoesNotGoIn()
+    {
+        var cell = AloneAtIt(new() { Silo = true, TakesOre = true });
+        cell.Adopt(new HandOver(2, Beside, 1, Carried: [99]));
+        Assert.Equal([99], cell.CarriedBy(2));
+
+        Assert.Equal(ThingRefusal.NotFree, cell.TryBeside(2, Press(BesideDo.In, 99), OutpostWorld.By(), 2).Refusal);
+    }
+
+    // The bag had less than was thought: nobody was at it first, and it is asked again.
+    [Fact]
+    public void OreOneDoesNotHaveIsNotSomebodyElses()
+    {
+        var world = Opened();
+        world.Join(1, At);
+        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(BoxBookings.ThrowOreAway(1, 460, new(7, 7), 1))));
+
+        Assert.Null(world.Beside(1, BesideDo.In, ore: 50).Told);
+        world.Run(3);
+        Assert.Equal(BookOutcome.Lacking, world.Asked.Single(a => a.Request.Key.StartsWith("stow-ore-", StringComparison.Ordinal)).Outcome);
+        Assert.Equal(Waits, Assert.Single(world.ToldTo<Emptied>(1)));
+    }
+
+    // For the log: every ore that moved, or did not, and which way.
+    [Fact]
+    public void WhatCameOfTheOreIsKeptForTheLog()
+    {
+        var world = new OutpostWorld();
+        var cell = world.Cell();
+        world.Join(cell, 1, 60, At);
+        Assert.Equal(SiloTake.Taken, cell.TryTakeSiloSave(OpenWith25));
+        void Answers(BesideDo what, BookOutcome outcome) =>
+            cell.SettleFetch(cell.TryBesideOre(1, Press(what, ore: 50), OutpostWorld.By(), 102).Booking!.Key, outcome, 103);
+
+        Answers(BesideDo.In, BookOutcome.Booked);
+        Answers(BesideDo.In, BookOutcome.Changed);
+        Answers(BesideDo.Out, BookOutcome.Booked);
+
+        Assert.Equal(
+            [
+                new(1, OreGoes.ToSilo, new((byte)EmptiedWhat.Took, 50, OreLeft: 75)),
+                new(1, OreGoes.ToSilo, new((byte)EmptiedWhat.SomebodyWasFirst)),
+                new(1, OreGoes.FromSilo, new((byte)EmptiedWhat.Took, 75)),
+            ],
+            cell.OreMoves());
+        Assert.Empty(cell.OreMoves());
+    }
+
     [Fact]
     public void WhatIsWornDoesNotGoIn()
     {
@@ -875,12 +954,13 @@ public class CellBesideTests
         Assert.All(booked, count => Assert.InRange(count, 25, int.MaxValue));
     }
 
-    // A cell in its first turn, with player 1 at the open silo.
+    // A cell in its first turn, with player 1 at the open silo, that has heard of the ledger.
     private static Cell AloneAtIt(Cell cell)
     {
         cell.Tick(1);
         Assert.Equal(SiloTake.Taken, cell.TryTakeSiloSave(OpenWith25));
         cell.Join(1, At, "abc");
+        cell.TakeThings(new([], [new(InTheSilo, LedgerAssets.Ore, 25)]), 1);
         return cell;
     }
 

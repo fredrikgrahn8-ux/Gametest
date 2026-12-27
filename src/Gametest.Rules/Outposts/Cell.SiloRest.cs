@@ -14,6 +14,9 @@ public sealed partial class Cell
     // The fetches and what is put back, on their way to the ledger, by key.
     private readonly Dictionary<string, Fetch> fetches = [];
 
+    // What came of those the ledger has answered, until it is asked for.
+    private readonly List<OreMoved> oreMoved = [];
+
     // The turn one was last booked in.
     private uint? fetchedAt;
 
@@ -99,7 +102,9 @@ public sealed partial class Cell
 
         if (outcome != BookOutcome.Booked && !(outcome == BookOutcome.Duplicate && resent))
         {
-            emptied.Add((fetch.PlayerId, new((byte)EmptiedWhat.SomebodyWasFirst), Gametest.Logic.Work.Silo.ThingId));
+            // Lacking is said of who gives. When that is the player, the bag had less than was thought, and nobody was first.
+            var why = outcome == BookOutcome.Lacking && fetch.Goes == OreGoes.ToSilo ? EmptiedWhat.OneAtATime : EmptiedWhat.SomebodyWasFirst;
+            emptied.Add((fetch.PlayerId, Came(fetch, new((byte)why)), Gametest.Logic.Work.Silo.ThingId));
             return true;
         }
 
@@ -113,6 +118,7 @@ public sealed partial class Cell
         fetchedAt = turn;
         if (fetch.Goes == OreGoes.ToSilo)
         {
+            Came(fetch, new((byte)EmptiedWhat.Took, fetch.Ore, OreLeft: fetch.Left));
             if (member is not null)
             {
                 member.Ore = Math.Max(0, member.Ore - fetch.Ore);
@@ -121,7 +127,8 @@ public sealed partial class Cell
             return true;
         }
 
-        emptied.Add((fetch.PlayerId, new((byte)EmptiedWhat.Took, fetch.Ore, OreLeft: fetch.Left, ThingsLeft: inTheSilo.Count, Stays: fetch.Left > 0 ? (byte)EmptiedStays.Room : (byte)0), Gametest.Logic.Work.Silo.ThingId));
+        var took = new Emptied((byte)EmptiedWhat.Took, fetch.Ore, OreLeft: fetch.Left, ThingsLeft: inTheSilo.Count, Stays: fetch.Left > 0 ? (byte)EmptiedStays.Room : (byte)0);
+        emptied.Add((fetch.PlayerId, Came(fetch, took), Gametest.Logic.Work.Silo.ThingId));
         if (member is not null)
         {
             member.Ore += fetch.Ore;
@@ -130,13 +137,38 @@ public sealed partial class Cell
         return true;
     }
 
-    // Where ore on its way goes.
-    private enum OreGoes
+    /// <summary>What came of the ore the ledger has answered for since the last call, in order, for the log.</summary>
+    /// <returns>Each booking's.</returns>
+    public IReadOnlyList<OreMoved> OreMoves()
     {
-        FromSilo,
-        ToSilo,
+        var moved = oreMoved.ToArray();
+        oreMoved.Clear();
+        return moved;
+    }
+
+    // What came of one, for the log, and as it is told.
+    private Emptied Came(Fetch fetch, Emptied message)
+    {
+        oreMoved.Add(new(fetch.PlayerId, fetch.Goes, message));
+        return message;
     }
 
     // Ore on its way: whose and how much, what lies in the silo when it is booked, where it goes, and which silo that was (siloHeld).
     private sealed record Fetch(int PlayerId, int Ore, int Left, OreGoes Goes, int Silo);
 }
+
+/// <summary>Where ore that is booked by itself goes.</summary>
+public enum OreGoes
+{
+    /// <summary>Out of the open silo, into a bag.</summary>
+    FromSilo,
+
+    /// <summary>Out of a bag, back into the open silo.</summary>
+    ToSilo,
+}
+
+/// <summary>What came of one booking of ore.</summary>
+/// <param name="PlayerId">Whose bag it is.</param>
+/// <param name="Goes">Which way.</param>
+/// <param name="Message">What moved and what is left in the silo, or why nothing did; not always told to the player.</param>
+public sealed record OreMoved(int PlayerId, OreGoes Goes, Emptied Message);

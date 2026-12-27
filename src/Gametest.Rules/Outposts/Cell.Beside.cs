@@ -130,13 +130,14 @@ public sealed partial class Cell
     /// <summary>
     /// What lies beside the bag of each member that has opened it: when it opened it, when that has changed, and once a second. It
     /// shuts by itself for one who is downed or out of reach, and when the silo is open no more; who has it shut, by itself or by
-    /// a press, is told so once.
+    /// a press, is told so once. What lies there is told of no sooner than the ledger has said it.
     /// </summary>
     /// <param name="turn">The turn.</param>
     /// <returns>Each such member's message.</returns>
     public IReadOnlyList<(int PlayerId, BesideNow Message)> BesideToTell(uint turn)
     {
         List<(int PlayerId, BesideNow Message)> told = [];
+        BesideNow? there = null;
         foreach (var (playerId, member) in members)
         {
             if (!SiloIsOpen || member.Condition.Body == BodyState.Downed || !Gametest.Logic.Work.Silo.InReach(member.State.XCm, member.State.ZCm))
@@ -155,7 +156,12 @@ public sealed partial class Cell
                 continue;
             }
 
-            var now = SiloNow();
+            if (!thingsTaken)
+            {
+                continue;
+            }
+
+            var now = there ??= SiloNow();
             if (member.BesideAsked || turn - member.BesideToldAt >= ServerTurnsPerSecond || !IsSame(now, member.BesideTold))
             {
                 told.Add((playerId, now));
@@ -201,6 +207,11 @@ public sealed partial class Cell
         if ((thingId < 1 ? ThingRefusal.NotYours : CarriedOne(member, thingId)) is { } refusal)
         {
             return refusal;
+        }
+
+        if (!recipes.ContainsKey(thingId))
+        {
+            return ThingRefusal.NotFree;
         }
 
         if (member.Gear.Moving is { } moving && (moving.Thing == thingId || moving.Out == thingId))

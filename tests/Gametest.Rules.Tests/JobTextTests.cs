@@ -486,6 +486,15 @@ public class JobTextTests
         Assert.Equal("ore: player 3 fetched nothing from the silo: SomebodyWasFirst", JobText.FetchLine(3, new((byte)EmptiedWhat.SomebodyWasFirst)));
     }
 
+    // Read in a row the lines add up, also when somebody has put ore back in between.
+    [Fact]
+    public void OrePutBackIsLogged()
+    {
+        Assert.Equal("ore: player 1 fetched 25 ore from the silo, 0 left", JobText.OreLine(new(1, OreGoes.FromSilo, new((byte)EmptiedWhat.Took, 25))));
+        Assert.Equal("ore: player 2 put 50 ore back in the silo, 75 there", JobText.OreLine(new(2, OreGoes.ToSilo, new((byte)EmptiedWhat.Took, 50, OreLeft: 75))));
+        Assert.Equal("ore: player 3 put nothing back in the silo: SomebodyWasFirst", JobText.OreLine(new(3, OreGoes.ToSilo, new((byte)EmptiedWhat.SomebodyWasFirst))));
+    }
+
     [Fact]
     public void TheVesselAboardSaysWhatIsLeftInTheSilo()
     {
