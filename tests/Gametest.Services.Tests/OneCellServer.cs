@@ -169,6 +169,13 @@ internal sealed class OneCellServer : IAsyncDisposable
     public IReadOnlyList<string> Order() =>
         [.. published.Select(p => p.Subject == Subjects.ToPlayer && Codec.DecodeEnvelope(p.Data).Gone ? "gone" : p.Subject)];
 
+    /// <summary>Where in all that it has published something comes.</summary>
+    /// <param name="so">What it is, by its subject and its bytes.</param>
+    /// <param name="skip">How many of them come before it.</param>
+    /// <returns>Its place, from 0; <see cref="int.MaxValue"/> when it does not come.</returns>
+    public int IndexOf(Func<string, byte[], bool> so, int skip = 0) =>
+        published.Select((p, i) => (p.Subject, p.Data, At: i)).Where(p => so(p.Subject, p.Data)).Skip(skip).Select(p => p.At).FirstOrDefault(int.MaxValue);
+
     /// <summary>How much it had published when it said a line for the first time: from there on <see cref="Order"/> is what came after.</summary>
     /// <param name="line">The line.</param>
     /// <returns>How many.</returns>

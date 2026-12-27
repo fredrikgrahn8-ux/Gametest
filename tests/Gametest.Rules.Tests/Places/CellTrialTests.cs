@@ -24,7 +24,7 @@ public class CellTrialTests
         /// <summary>Runs as it falls, on until it is told; and stands still after.</summary>
         Running,
 
-        /// <summary>The same, with the keys held all along; and it hears that it is up a turn before it hears where.</summary>
+        /// <summary>The same, with the keys held all along.</summary>
         RunningOn,
     }
 
@@ -422,6 +422,7 @@ public class CellTrialTests
         for (var turn = F + Up; turn < F + Up + 10; turn++)
         {
             cell.Tick(turn);
+            Assert.Equal(turn == F + Up ? 1 : 0, cell.RisenToTell().Count);
             for (var state = 0; state < 1 + (turn % 2); state++)
             {
                 Assert.Equal(UpdateResult.Refused, cell.Update(Two, new PlayerState(client++, fell), out var refusal));
@@ -777,6 +778,161 @@ public class CellTrialTests
 
         Assert.Equal([(AtOne, HurtTo60), (AtTwo, Down)], Both(cell));
         Assert.All(cell.Saves(), s => Assert.Equal(0u, s.DownedAt));
+        Assert.Empty(cell.RisenToTell());
+        Assert.Empty(cell.TrialToTell());
+        Assert.Empty(cell.HeardFromTheirStart());
+    }
+
+    [Fact]
+    public void TheFallenIsToldWhatHitAndByWhom()
+    {
+        var cell = Pair();
+        ShootsDown(cell, One, Two);
+
+        Assert.Equal([(One, new TrialNow((byte)TrialState.Waits, 100)), (Two, new TrialNow((byte)TrialState.Down, 60, (byte)TrialHit.AimedShot, 1))], cell.TrialToTell());
+        Assert.Empty(cell.TrialToTell());
+    }
+
+    // Somebody far off, on another cell server, whom the fallen has neither seen nor heard. A lock that its helmet warns of (from half
+    // on) is what makes it aware.
+    [Theory]
+    [InlineData(400, 0)]
+    [InlineData(600, 3)]
+    public void WhoShotUnawaresIsNotTold(int lockQuality, byte by)
+    {
+        var cell = Pair();
+        Run(cell, 1, F - 1);
+        var far = new Other(FromAfar, new State(-120_000, -30_000, 0), Place: 3, LockTarget: Two, LockQuality: lockQuality);
+        cell.SetShadows(2, [far], F);
+        Assert.Equal(by != 0, Others(cell.Tick(F), Two).Any(o => o.PlayerId == FromAfar));
+
+        cell.SetShadows(2, [far with { ShotTarget = Two, ShotDamage = 40, ShotTurn = F }], F);
+
+        Assert.Equal(Down, Of(cell, Two));
+        Assert.Contains((Two, new TrialNow((byte)TrialState.Down, 60, (byte)TrialHit.AimedShot, by)), cell.TrialToTell());
+    }
+
+    [Fact]
+    public void EachIsToldAsItComesAndWhenItChanges()
+    {
+        var cell = Pair();
+        List<(uint Turn, int Player, TrialNow Message)> told = [];
+        for (var turn = 1u; turn <= F + 300; turn++)
+        {
+            cell.Tick(turn);
+            told.AddRange(cell.RisenToTell().Select(r => (turn, r.PlayerId, r.Now)));
+            told.AddRange(cell.TrialToTell().Select(t => (turn, t.PlayerId, t.Message)));
+            if (turn == F)
+            {
+                Falls(cell, Two, F);
+            }
+            else if (turn == F + 70)
+            {
+                cell.Join(3, new State(-136_000, -38_900, 0), "abc", 3);
+            }
+        }
+
+        Assert.Equal(
+        [
+            (1, One, new TrialNow(0, 0)),
+            (1, Two, new TrialNow(0, 0)),
+            (F + 1, One, new TrialNow(2, 99)),
+            (F + 1, Two, new TrialNow(1, 59, 1)),
+            (F + Up, Two, new TrialNow(2, 40)),
+            (F + 71, 3, new TrialNow(2, 29)),
+            (F + Whole, One, new TrialNow(0, 0)),
+            (F + Whole, Two, new TrialNow(0, 0)),
+            (F + Whole, 3, new TrialNow(0, 0)),
+        ], told);
+    }
+
+    [Fact]
+    public void StandingUpIsToldBeforeThePlace()
+    {
+        var cell = Pair();
+        cell.Update(Two, new PlayerState(10, AtTwo));
+        Run(cell, 1, F);
+        Falls(cell, Two, F);
+        Run(cell, F + 1, F + Up - 1);
+        Assert.Empty(cell.RisenToTell());
+
+        cell.Tick(F + Up);
+
+        Assert.Equal([(Two, new TrialNow((byte)TrialState.Waits, 40), new PutBack(10, FightCar.PlaceFor(1)))], cell.RisenToTell());
+        Assert.Empty(cell.RisenToTell());
+        Assert.DoesNotContain(cell.TrialToTell(), t => t.PlayerId == Two);
+    }
+
+    // A window takes no put-back older than one it has taken. While it was waited for it was put back with the turns of its own refused
+    // states; then it is shot down again, unheard. What it is told as it stands up is newer than all of them.
+    [Fact]
+    public void WhereItStandsIsNeverToldWithAnOldTurn()
+    {
+        var cell = Pair();
+        cell.Update(Two, new PlayerState(10, AtTwo));
+        Run(cell, 1, F);
+        Falls(cell, Two, F);
+        Run(cell, F + 1, F + Up);
+        var window = new PutBackGlide();
+        Assert.True(window.Take(Assert.Single(cell.RisenToTell()).Place, 0, 0, 0));
+        Assert.Equal(UpdateResult.Refused, cell.Update(Two, new PlayerState(100, AtTwo), out var refusal));
+        Assert.True(window.Take(refusal!.PutBack!, 0, 0, 0));
+
+        Falls(cell, Two, F + Up);
+        Assert.Equal(UpdateResult.Ignored, cell.Update(Two, new PlayerState(101, AtTwo)));
+        Assert.Equal(UpdateResult.Ignored, cell.Update(Two, new PlayerState(103, AtTwo)));
+        Assert.Equal(UpdateResult.Ignored, cell.Update(Two, new PlayerState(102, AtTwo)));
+        Run(cell, F + Up + 1, F + Up + Up);
+
+        var place = Assert.Single(cell.RisenToTell()).Place;
+        Assert.Equal(new PutBack(103, FightCar.PlaceFor(1)), place);
+        Assert.True(window.Take(place, 0, 0, 0));
+    }
+
+    // A window that comes back counts its turns from the beginning: with one of the old window's it would take no put-back again. It is
+    // told anew how it stands.
+    [Fact]
+    public void ANewWindowIsToldAnewAndByItsOwnTurns()
+    {
+        var cell = Pair(logOut: true);
+        cell.Update(Two, new PlayerState(4_000, AtTwo));
+        Run(cell, 1, F);
+        Falls(cell, Two, F);
+        cell.Update(Two, new PlayerState(5_000, AtTwo));
+        Run(cell, F + 1, F + 20);
+        Assert.Contains((Two, new TrialNow((byte)TrialState.Down, 40, (byte)TrialHit.AimedShot)), cell.TrialToTell());
+
+        cell.WindowLeft(Two);
+        cell.Tick(F + 21);
+        Assert.True(cell.WindowBack(Two));
+        cell.Update(Two, new PlayerState(3, AtTwo));
+        cell.Tick(F + 22);
+        Assert.Contains((Two, new TrialNow((byte)TrialState.Down, 38, (byte)TrialHit.AimedShot)), cell.TrialToTell());
+        Run(cell, F + 23, F + Up);
+
+        Assert.Equal(new PutBack(3, FightCar.PlaceFor(1)), Assert.Single(cell.RisenToTell()).Place);
+    }
+
+    // The host saves it in the turn its window is first heard from there, and once.
+    [Fact]
+    public void WhoIsHeardFromItsStartIsSaidOnce()
+    {
+        var start = FightCar.PlaceFor(1);
+        var cell = Pair();
+        Run(cell, 1, F);
+        cell.Update(Two, new PlayerState(10, AtTwo));
+        Falls(cell, Two, F);
+        Run(cell, F + 1, F + Up);
+        cell.RisenToTell();
+        cell.Update(Two, new PlayerState(100, AtTwo));
+        Assert.Empty(cell.HeardFromTheirStart());
+
+        cell.Update(Two, new PlayerState(101, start));
+        cell.Update(Two, new PlayerState(102, start));
+
+        Assert.Equal([Two], cell.HeardFromTheirStart());
+        cell.Update(Two, new PlayerState(103, start));
+        Assert.Empty(cell.HeardFromTheirStart());
     }
 
     // What is wrong two seconds after one who fell this far from its start stood up, or in the two seconds after; nothing when all is well.
@@ -808,15 +964,27 @@ public class CellTrialTests
                 }
 
                 var you = cell.Tick(cell.Turn + 1).Single(t => t.PlayerId == Two).Message;
+                var risen = cell.RisenToTell().Where(r => r.PlayerId == Two).ToList();
                 if (upAt is null && Of(cell, Two) == Condition.Fresh)
                 {
                     upAt = now;
                     client.Walks = player == PlayerIs.WalkingOff ? (-600, 0) : player == PlayerIs.RunningOn ? client.Walks : (0, 0);
                 }
 
-                if (now == upAt + (player == PlayerIs.RunningOn ? TurnClock.TurnMilliseconds : 0))
+                if ((now == upAt) != (risen.Count == 1))
                 {
-                    client.Tell(new PutBack(cell.SaveOf(Two)!.LastTurn!.Value, start), now);
+                    return $"told {risen.Count} times where it stands, {now - upAt} ms after it stood up";
+                }
+
+                foreach (var (_, up, place) in risen)
+                {
+                    client.Tell(up, now);
+                    client.Tell(place, now);
+                }
+
+                foreach (var (_, trial) in cell.TrialToTell().Where(t => t.PlayerId == Two))
+                {
+                    client.Tell(trial, now);
                 }
 
                 client.Tell(you, now);

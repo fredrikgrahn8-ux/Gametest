@@ -35,11 +35,17 @@ public sealed partial class Cell
     // The last such turn that all here were made whole for; null before the first.
     private uint? lastWholeAt;
 
+    // Whose window has been heard from its start since that was last asked, so that nothing is waited for any more.
+    private readonly List<int> heardFromStart = [];
+
     /// <summary>
     /// The trial, when the world is one: whoever falls stands up at its own start and then all are whole. The cell server sets it
     /// from the preset's <c>"trial"</c>; null by default, and then the downed stay down or wait for the distress signal.
     /// </summary>
     public TrialWorld? Trial { get; init; }
+
+    /// <summary>Whether somebody has fallen in a trial and not all are whole yet.</summary>
+    public bool IsTrialOn => wholeAt is not null;
 
     // Whether one who is down gets up again in this world: by the distress signal in the outpost, or in a trial at its start. Until
     // then it lies there, left alone.
@@ -58,6 +64,7 @@ public sealed partial class Cell
         lastWholeAt = lastWholeAt > Turn ? null : lastWholeAt;
         foreach (var (playerId, member) in members)
         {
+            member.HitAt = member.HitAt > Turn ? null : member.HitAt;
             if (member.DownedAt > Turn || (member.DownedAt is null && member.Condition.Body == BodyState.Downed))
             {
                 member.DownedAt = Turn;
@@ -208,17 +215,110 @@ public sealed partial class Cell
         }
     }
 
+    /// <summary>
+    /// Whoever stands at its start and is waited for there, and has not been told so here, each once, with what it is told in this
+    /// order: that it is up, and the put-back to where it stands. Not only who has stood up in this turn: also one that was
+    /// handed over, or taken up from a save, before its window was heard from there. It is asked straight after the tick; until then
+    /// a refused state of such a one gives no put-back, which would come before the word that it is up. The put-back has the newest
+    /// turn that its window is known to have come to, for a window takes none older than its last.
+    /// </summary>
+    /// <returns>Each player's two messages.</returns>
+    public IReadOnlyList<(int PlayerId, TrialNow Now, PutBack Place)> RisenToTell()
+    {
+        List<(int PlayerId, TrialNow Now, PutBack Place)> told = [];
+        foreach (var (playerId, member) in members)
+        {
+            if (member.Wait is { IsTold: false } wait)
+            {
+                wait.IsTold = true;
+                var now = member.TrialTold = TrialOf(member);
+                told.Add((playerId, now, new PutBack(Math.Max(member.LastTurn ?? 0, member.HeardTurn ?? 0), member.State)));
+            }
+        }
+
+        return told;
+    }
+
+    /// <summary>
+    /// How it stands with a fall, to each member itself, when it came here and when anything but the turns changed. One that
+    /// <see cref="RisenToTell"/> has told is not told again, so that is asked first. None in a world that is no trial.
+    /// </summary>
+    /// <returns>Each such member's message.</returns>
+    public IReadOnlyList<(int PlayerId, TrialNow Message)> TrialToTell()
+    {
+        List<(int PlayerId, TrialNow Message)> told = [];
+        if (Trial is null)
+        {
+            return told;
+        }
+
+        foreach (var (playerId, member) in members)
+        {
+            var now = TrialOf(member);
+            if (member.TrialTold is not { } last || last with { TurnsLeft = now.TurnsLeft } != now)
+            {
+                member.TrialTold = now;
+                told.Add((playerId, now));
+            }
+        }
+
+        return told;
+    }
+
+    /// <summary>
+    /// Who has been heard from its start since the last call, after it stood up there. Each is to be saved in this turn: a save from
+    /// before does not say so, and a server that began with it would call back one who has walked off.
+    /// </summary>
+    /// <returns>The players, each once.</returns>
+    public IReadOnlyList<int> HeardFromTheirStart()
+    {
+        int[] heard = [.. heardFromStart.Distinct().Where(members.ContainsKey)];
+        heardFromStart.Clear();
+        return heard;
+    }
+
+    private TrialNow TrialOf(Member member) =>
+        member.Condition.Body == BodyState.Downed
+            ? new TrialNow((byte)TrialState.Down, TrialRules.TurnsLeft(Trial!.Rules.UpAt(member.DownedAt ?? Turn), Turn), (byte)member.FellBy.What, member.FellBy.By)
+            : wholeAt is { } at
+                ? new TrialNow((byte)TrialState.Waits, TrialRules.TurnsLeft(at, Turn))
+                : new TrialNow((byte)TrialState.Whole, 0);
+
+    // It fell now, by a shot, whatever fall it has stood up from since all were last whole. Who shot is told it only if it was aware of
+    // them: if they were among those that it was sent in the last turn. Nor is it waited for at its start, if it was: it lies there.
+    private void FallsInTrial(int playerId, Member member, int shooterId)
+    {
+        var by = member.SawUp.Contains(shooterId) ? Seen().FirstOrDefault(o => o.PlayerId == shooterId)?.Place ?? 0 : (byte)0;
+        (member.DownedAt, member.FellBy, member.Wait) = (Turn, (TrialHit.AimedShot, by), null);
+        TakeFall(playerId, Turn);
+    }
+
     /// <summary>One has stood up at its start, and its client has not yet sent a state from there.</summary>
     private sealed class Wait
     {
         /// <summary>Where it lay before, as its client had it; null while that is not known.</summary>
         public State? LayAt { get; set; }
+
+        /// <summary>Whether its client has been told that it is up and where, by this cell.</summary>
+        public bool IsTold { get; set; }
     }
 
     private sealed partial class Member
     {
         /// <summary>The wait for its client to be at its start, since it stood up there; null when there is none.</summary>
         public Wait? Wait { get; set; }
+
+        /// <summary>
+        /// The newest client turn that has come from its window, whatever was made of that state, also while it lay there; null when
+        /// there is none since it came here, or since it has that window.
+        /// </summary>
+        public uint? HeardTurn { get; set; }
+
+        /// <summary>What it was last told of the trial; null before the first here.</summary>
+        public TrialNow? TrialTold { get; set; }
+
+        /// <summary>What it last fell by here, and the place number of who shot it, 0 when it was not aware of them.</summary>
+        public (TrialHit What, byte By) FellBy { get; set; }
 
         /// <summary>The turn it was last hurt in here; null before that.</summary>
         public uint? HitAt { get; set; }

@@ -389,7 +389,7 @@ public sealed partial class Cell
         public void LetGo()
         {
             (Away, AskedAt) = (true, null);
-            (LastTurn, Previous) = (null, null);
+            (LastTurn, HeardTurn, Previous) = (null, null, null);
             Working = false;
             Gear.Cancel();
         }
@@ -399,7 +399,7 @@ public sealed partial class Cell
         {
             Away = false;
             Stay();
-            (LastTurn, Previous) = (null, null);
+            (LastTurn, HeardTurn, Previous) = (null, null, null);
             Working = false;
             HeardAt = turn;
             SetPress(0, spent: false);
@@ -412,6 +412,7 @@ public sealed partial class Cell
             DistressTold = null;
             IsToldOfBackpacks = false;
             LeavingTold = null;
+            TrialTold = null;
         }
     }
 }

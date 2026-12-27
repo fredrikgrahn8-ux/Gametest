@@ -296,6 +296,7 @@ public class TrialAcrossTheBorderTests
         cell.Tick(F);
         cell.Adopt(new HandOver(Two, At(-124_500), 20, Place: 2, Suit: 0, Body: (byte)BodyState.Downed, DownedAt: F - Up));
         cell.Tick(F + 1);
+        Assert.Single(cell.RisenToTell());
 
         Assert.Equal(UpdateResult.Refused, cell.Update(Two, new PlayerState(300, At(-124_500)), out var refusal));
         Assert.Equal(new PutBack(300, StartTwo), refusal!.PutBack);
@@ -344,6 +345,137 @@ public class TrialAcrossTheBorderTests
 
         Assert.InRange(world.Place(Two).XCm, -127_600, -127_000);
         Assert.Equal(backs, world.Client(Two).PutBackAtMs.Count);
+    }
+
+    // Whoever is waited for where a server takes it over is told of its place by that server too, also when it did not stand up there: one
+    // that was handed over, and one that is taken up from a save. Nothing is said of where it stands before that, however many of its
+    // states come first in the turn it is taken over in.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhoIsTakenOverAtItsStartIsToldWhereItStands(bool saved)
+    {
+        var cell = OneCell();
+        cell.Tick(F + 70);
+        var up = new HandOver(Two, StartTwo, 20, Place: 2, DownedAt: F);
+        if (saved)
+        {
+            cell.Expect(Two);
+            cell.TakeSave([new SavedPlayer(up, 0, 0, 0, F + 60)]);
+            Assert.Equal(UpdateResult.TakenUp, cell.Update(Two, new PlayerState(140, At(-124_500))));
+        }
+        else
+        {
+            cell.Adopt(up);
+        }
+
+        for (var turn = 141u; turn < 144; turn++)
+        {
+            Assert.Equal(UpdateResult.Refused, cell.Update(Two, new PlayerState(turn, At(-124_500)), out var early));
+            Assert.Null(early!.PutBack);
+        }
+
+        cell.Tick(F + 71);
+
+        Assert.Equal([(Two, new TrialNow((byte)TrialState.Waits, 29), new PutBack(143, StartTwo))], cell.RisenToTell());
+        Assert.Empty(cell.TrialToTell());
+        Assert.Equal(UpdateResult.Refused, cell.Update(Two, new PlayerState(144, At(-124_500)), out var refusal));
+        Assert.Equal(new PutBack(144, StartTwo), refusal!.PutBack);
+        cell.Tick(F + 72);
+        Assert.Empty(cell.RisenToTell());
+    }
+
+    // Heard from its start before the turn is told, it needs no telling; and one that has been shot down there meanwhile is told that.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhoIsNoLongerWaitedForIsNotToldWhereItStands(bool shot)
+    {
+        var cell = OneCell();
+        cell.Tick(F + 70);
+        cell.Adopt(new HandOver(Two, StartTwo, 20, Place: 2, Suit: 0, Body: (byte)BodyState.Damaged, DownedAt: F));
+        if (shot)
+        {
+            cell.SetShadows(3, [new Other(99, At(-120_000), ShotTarget: Two, ShotDamage: 100, ShotTurn: F + 70)], F + 70);
+        }
+        else
+        {
+            Assert.Equal(UpdateResult.Updated, cell.Update(Two, new PlayerState(140, StartTwo)));
+        }
+
+        cell.Tick(F + 71);
+
+        Assert.Empty(cell.RisenToTell());
+        Assert.Equal((Two, shot ? new TrialNow(1, 59, 1) : new TrialNow(2, 29)), Assert.Single(cell.TrialToTell()));
+    }
+
+    // Handed on again before it was told, it is refused by the bridge without a word: the next server says it.
+    [Fact]
+    public void ABridgeOfOneWhoIsNotToldSaysNothing()
+    {
+        var cell = OneCell();
+        cell.Tick(F + 70);
+        cell.Adopt(new HandOver(Two, StartTwo, 20, Place: 2, DownedAt: F));
+        cell.Release(Two);
+
+        Assert.Equal(UpdateResult.Refused, cell.UpdateBridge(Two, new PlayerState(140, At(-124_500)), out var refusal));
+        Assert.Null(refusal!.PutBack);
+    }
+
+    // The save from the turn one stood up in cannot tell whether its window has been heard since. The one from the turn it is heard in can.
+    [Fact]
+    public void WhoHasWalkedOffSinceItStoodUpIsNotCalledBack()
+    {
+        var world = Border(two: At(-126_000));
+        world.SavesAtOnce = true;
+        world.Join(Two, At(-127_500), AlmostDown);
+        world.RunTo(F);
+        world.Fell(Two);
+        world.RunTo(F + Up);
+        world.Save(1);
+        world.Client(Two).Walks = (-600, 0);
+        world.RunTo(F + 100);
+        world.Falls(1);
+        world.RunTo(F + 120);
+        var backs = world.Client(Two).PutBackAtMs.Count;
+        world.Back(1);
+        world.RunTo(F + 130);
+
+        Assert.InRange(world.Place(Two).XCm, -130_300, -129_000);
+        Assert.Equal(backs, world.Client(Two).PutBackAtMs.Count);
+    }
+
+    // Taken up at its start, and heard from there in that very state: the save it was taken up from does not know that.
+    [Fact]
+    public void WhoIsTakenUpFromItsStartIsSavedAsHeard()
+    {
+        var cell = OneCell();
+        cell.Tick(F + 70);
+        cell.Expect(Two);
+        cell.TakeSave([new SavedPlayer(new HandOver(Two, StartTwo, 20, Place: 2, DownedAt: F), 0, 0, 0, F + 60)]);
+        Assert.Equal(UpdateResult.TakenUp, cell.Update(Two, new PlayerState(140, StartTwo)));
+
+        Assert.Equal([Two], cell.HeardFromTheirStart());
+    }
+
+    // The window knows how it stands also after its server has changed, and what the first one said of the shot.
+    [Fact]
+    public void TheWindowKnowsOfItsFallAcrossTheBorder()
+    {
+        var world = Border();
+        world.Join(One, At(-126_000, 9_000));
+        world.Join(Two, At(-125_100), AlmostDown);
+        world.RunTo(F);
+        world.Fell(Two);
+        world.RunTo(F + 28);
+        Assert.Equal((TrialState.Down, TrialHit.AimedShot, TrialState.Waits), (world.Client(Two).Trial.State, world.Client(Two).Trial.What, world.Client(One).Trial.State));
+        world.HandOver(Two);
+        world.RunTo(F + 40);
+        Assert.Equal((2, TrialState.Down, TrialHit.AimedShot), (world.ServerOf(Two), world.Client(Two).Trial.State, world.Client(Two).Trial.What));
+        world.RunTo(F + Up + 2);
+        Assert.Equal(TrialState.Waits, world.Client(Two).Trial.State);
+        world.RunTo(F + Whole + 4);
+        Assert.All([One, Two], p => Assert.InRange(world.Client(p).Trial.WholeAtMs ?? 0, (F + Whole) * TurnClock.TurnMilliseconds, (F + Whole + 3) * TurnClock.TurnMilliseconds));
     }
 
     // The neighbour takes the cells over while one lies there. It has seen it lie since the turn after it fell, and goes by that
@@ -528,6 +660,29 @@ public class TrialAcrossTheBorderTests
         }
 
         Assert.Equal((byte)100, cell.SaveOf(Two)!.Suit);
+    }
+
+    // Nor does it keep a wound from before that for good: it heals after the next fall, as any other.
+    [Fact]
+    public void AWoundFromBeforeTheClockWasSetBackHeals()
+    {
+        var cell = OneCell();
+        cell.Join(One, At(-126_000, 9_000), "abc", 1);
+        cell.Tick(F);
+        cell.SetShadows(3, [new Other(99, At(-120_000), ShotTarget: One, ShotDamage: 40, ShotTurn: F)], F);
+        cell.SetShadows(3, [], F);
+        Assert.Equal((byte)60, cell.SaveOf(One)!.Suit);
+
+        const uint Back = F - 300;
+        cell.Tick(Back);
+        cell.Join(Two, At(-124_500), "abc", 2, condition: Down);
+        for (var turn = Back + 1; turn <= Back + 1 + Whole; turn++)
+        {
+            Assert.Equal((byte)60, cell.SaveOf(One)!.Suit);
+            cell.Tick(turn);
+        }
+
+        Assert.Equal((byte)100, cell.SaveOf(One)!.Suit);
     }
 
     // It lay on a server that froze, was still shown lying there when all here were whole, and comes here only then. It stands up; it

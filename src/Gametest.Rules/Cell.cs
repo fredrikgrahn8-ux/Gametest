@@ -2265,7 +2265,8 @@ public sealed partial class Cell
     /// first state is a step from the place it joined at, or the state it was handed over with, over as many client
     /// turns as a step may take, so it is never refused for lack of an earlier state. A state again at the last turn,
     /// at the last place, is a duplicate and is ignored; at another place it is stale and refused. Of one who has stood up
-    /// at its start in a trial (<see cref="Trial"/>) every state is refused until one is at the start, or a step from it; on a server
+    /// at its start in a trial (<see cref="Trial"/>) every state is refused until one is at the start, or a step from it, and with no
+    /// put-back until it is told that it is up (<see cref="RisenToTell"/>); on a server
     /// that took it over meanwhile the first a step from it is ignored, for it may be where the player lay.
     /// </summary>
     /// <param name="playerId">The player.</param>
@@ -2279,6 +2280,11 @@ public sealed partial class Cell
         if (!members.TryGetValue(playerId, out var member))
         {
             return expected.Contains(playerId) && !expectedAway.ContainsKey(playerId) ? TakeUp(playerId, message, out refusal) : UpdateResult.Ignored;
+        }
+
+        if (!member.Away)
+        {
+            member.HeardTurn = Math.Max(member.HeardTurn ?? 0, message.Turn);
         }
 
         if (member.Away || (member.LastTurn is { } last && message.Turn < last) || member.Condition.Body == BodyState.Downed)
@@ -2298,11 +2304,16 @@ public sealed partial class Cell
         if ((heard == UpdateResult.Refused ? StepVerdict.TooFast
             : Judge(member.State, wait is null ? member.LastTurn : null, message, member.Credit, CarriedG(playerId))) is { } refusedStep)
         {
-            refusal = member.Refusals.Refuse(refusedStep, Turn, playerId, new PutBack(wait is null ? member.LastTurn ?? 0 : message.Turn, member.State));
+            refusal = member.Refusals.Refuse(refusedStep, Turn, playerId, BackTo(member.State, member.LastTurn, wait, message.Turn));
             return UpdateResult.Refused;
         }
 
-        member.Wait = null;
+        if (member.Wait is not null)
+        {
+            member.Wait = null;
+            heardFromStart.Add(playerId);
+        }
+
         member.Take(message.State, message.Turn);
         member.Hear(message.Lamp, message.Working, message.Way, message.Strolls, Turn);
         member.HearPress(message.Press);
@@ -2357,7 +2368,22 @@ public sealed partial class Cell
         takenUp.Hear(message.Lamp, message.Working, message.Way, message.Strolls, Turn);
         takenUp.SetPress(message.Press, spent: true);
         AddTakenUp(playerId, takenUp, save?.Player);
+        SaysIfHeard(playerId, wait, waits);
         return UpdateResult.TakenUp;
+    }
+
+    // Where a refused state is put back to. One who is waited for at its start is not put back before it is told that it stands there
+    // (RisenToTell), and after that by the turn of the state it sent: its last good one is from before its fall.
+    private static PutBack? BackTo(State state, uint? lastTurn, Wait? wait, uint turn) =>
+        wait is null ? new PutBack(lastTurn ?? 0, state) : wait.IsTold ? new PutBack(turn, state) : null;
+
+    // Taken up from its start by the very state that shows it there: the save before that does not know it (HeardFromTheirStart).
+    private void SaysIfHeard(int playerId, Wait? wait, bool waits)
+    {
+        if (wait is not null && !waits)
+        {
+            heardFromStart.Add(playerId);
+        }
     }
 
     // The take-up from a save. A state no newer than the saved last turn is ignored. A downed player is taken up where
@@ -2421,6 +2447,7 @@ public sealed partial class Cell
         takenUp.SetPress(message.Press, spent: true);
         var age = Turn > save.Turn ? Turn - save.Turn : 0;
         AddTakenUp(playerId, takenUp, saved);
+        SaysIfHeard(playerId, wait, waits);
         savedAges[playerId] = age;
         return UpdateResult.TakenUp;
     }
@@ -2725,7 +2752,7 @@ public sealed partial class Cell
 
         if ((heard == UpdateResult.Refused ? StepVerdict.TooFast : Judge(bridge.State, wait is null ? bridge.LastTurn : null, message, bridge.Credit, 0)) is { } verdict)
         {
-            refusal = Refusals(playerId).Refuse(verdict, Turn, playerId, new PutBack(wait is null ? bridge.LastTurn ?? 0 : message.Turn, bridge.State));
+            refusal = Refusals(playerId).Refuse(verdict, Turn, playerId, BackTo(bridge.State, bridge.LastTurn, wait, message.Turn));
             return UpdateResult.Refused;
         }
 
@@ -3078,9 +3105,7 @@ public sealed partial class Cell
             locks.Remove(targetId);
             if (Trial is not null)
             {
-                // It fell now, whatever fall it has stood up from since all were last whole.
-                target.DownedAt = Turn;
-                TakeFall(targetId, Turn);
+                FallsInTrial(targetId, target, shooterId);
             }
         }
 

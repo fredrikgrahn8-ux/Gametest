@@ -166,8 +166,10 @@ public sealed partial class CellHost
     {
         if (!KeepsPlayers)
         {
+            // Where one practises the fall and the standing up are saved at once also in a world without a name (CellHost.Trial.cs).
+            IReadOnlyList<HandOver> all = cell.Trial is null ? players : [.. players.Concat(saveNow.Order().Select(cell.SaveOf).OfType<HandOver>()).DistinctBy(p => p.PlayerId)];
             saveNow.Clear();
-            return players;
+            return all;
         }
 
         foreach (var playerId in toWear.Keys.Where(id => !cell.WaitsToWear(id)).ToList())

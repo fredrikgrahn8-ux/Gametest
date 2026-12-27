@@ -29,7 +29,6 @@ internal sealed class TrialOnTwoServers
     private readonly SortedDictionary<int, Seat> seats = [];
     private readonly List<OnTheWay> handedOver = [];
     private readonly List<(uint At, int Server, int Player, PlayerState State)> forwarded = [];
-    private readonly Dictionary<int, int> isUpOn = [];
     private Partition sides = Partition.SplitAtX(BorderXCm, 1, 2);
     private uint shots;
     private long look;
@@ -46,13 +45,16 @@ internal sealed class TrialOnTwoServers
     public uint Turn { get; private set; } = 1_000;
 
     /// <summary>
-    /// Whether whoever stands up, or stands at its start as a server takes it up, is told where in that turn; without it only a
-    /// refused state says so.
+    /// Whether what a cell tells of a fall comes to anybody: that one is down, that one stands up and where. Without it only a
+    /// refused state says where one stands.
     /// </summary>
     public bool TellsWhere { get; set; } = true;
 
     /// <summary>Whether what is told now never comes to anybody: the server falls with it.</summary>
     public bool LosesWords { get; set; }
+
+    /// <summary>Whether whoever is heard from its start is saved in that turn, as the cell server does; without it that save is lost.</summary>
+    public bool SavesAtOnce { get; set; }
 
     /// <summary>The players in the order they were handed over.</summary>
     public List<(uint Turn, int Player, int To)> HandOvers { get; } = [];
@@ -113,7 +115,6 @@ internal sealed class TrialOnTwoServers
     public void Back(int server, params int[] later)
     {
         var next = cells[server] = NewCell();
-        isUpOn.Clear();
         foreach (var (player, _) in seats.Where(s => s.Value.Server == server && !later.Contains(s.Key)))
         {
             next.Expect(player);
@@ -192,26 +193,11 @@ internal sealed class TrialOnTwoServers
             }
         }
 
-        var stood = seats.Keys.Where(p => ServerOf(p) != 0 && !Lies(p) && isUpOn.GetValueOrDefault(p) == ServerOf(p)).ToHashSet();
         Shadow(1, 2);
         Shadow(2, 1);
-        foreach (var cell in cells.OfType<Cell>())
+        foreach (var server in Enumerable.Range(1, 2).Where(s => cells[s] is not null))
         {
-            var told = cell.Tick(Turn);
-            foreach (var one in cell.Saves().Where(p => TellsWhere && !stood.Contains(p.PlayerId) && p.State == Starts(p.PlayerId)))
-            {
-                Tell(one.PlayerId, new PutBack(one.LastTurn ?? 0, one.State));
-            }
-
-            foreach (var (player, state) in told)
-            {
-                Tell(player, state);
-            }
-        }
-
-        foreach (var player in seats.Keys.Where(p => ServerOf(p) != 0))
-        {
-            isUpOn[player] = Lies(player) ? 0 : ServerOf(player);
+            TurnOf(server, cells[server]!);
         }
 
         for (; look * 1000 / SimulatedClient.LooksPerSecond < NowMs + TurnClock.TurnMilliseconds; look++)
@@ -220,6 +206,32 @@ internal sealed class TrialOnTwoServers
             {
                 seat.Client.Look(look * 1000 / SimulatedClient.LooksPerSecond);
             }
+        }
+    }
+
+    // The tick, and straight after it what is told of a fall, as in CellHost.SendWorld.
+    private void TurnOf(int server, Cell cell)
+    {
+        var told = cell.Tick(Turn);
+        foreach (var (player, now, place) in cell.RisenToTell())
+        {
+            Tell(player, TellsWhere ? now : null);
+            Tell(player, TellsWhere ? place : null);
+        }
+
+        foreach (var (player, now) in cell.TrialToTell())
+        {
+            Tell(player, TellsWhere ? now : null);
+        }
+
+        foreach (var player in cell.HeardFromTheirStart().Where(p => SavesAtOnce && cell.SaveOf(p) is not null))
+        {
+            saved[server] = [.. saved[server].Where(s => s.Player.PlayerId != player), Saves.Of(cell.SaveOf(player)!, sides) with { Turn = Turn }];
+        }
+
+        foreach (var (player, state) in told)
+        {
+            Tell(player, state);
         }
     }
 

@@ -32,6 +32,9 @@ internal sealed class SimulatedClient(State at, long delayMs)
     /// <summary>What it has sent, by its turns.</summary>
     public Dictionary<uint, State> Sent { get; } = [];
 
+    /// <summary>What it knows of a fall where one practises.</summary>
+    public TrialFacts Trial { get; } = new();
+
     /// <summary>When it was put back.</summary>
     public List<long> PutBackAtMs { get; } = [];
 
@@ -74,6 +77,7 @@ internal sealed class SimulatedClient(State at, long delayMs)
 
     private void Take(IMessage message, long nowMs)
     {
+        Trial.Take(message, nowMs);
         if (message is WorldState { You: { } you })
         {
             isDown = you.Body == (byte)BodyState.Downed;

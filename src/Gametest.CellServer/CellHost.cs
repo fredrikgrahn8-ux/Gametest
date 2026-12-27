@@ -1114,6 +1114,7 @@ public sealed partial class CellHost
         var states = cell.Members.ToDictionary(m => m.PlayerId, m => m.State);
         cell.SetDay(Clock, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         var ticks = cell.Tick(turn);
+        TellOfTrial(toPlayers);
         foreach (var (playerId, call) in cell.CallsToTell())
         {
             toPlayers.Add((playerId, true, call));
