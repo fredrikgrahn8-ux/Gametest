@@ -75,6 +75,12 @@ internal sealed class WorldInHand : IAsyncDisposable
     public void Report(int server, long fence, int[] players, long number, params InTransit[] transit) =>
         Ask(Subjects.WorldOwned, new OwnedReport(server, fence, players, [], number, transit), $"verdict {server}");
 
+    /// <summary>A report with all the players in one 2 km cell, for the cell manager.</summary>
+    public void ReportIn(CellKey cell, int server, long fence, int[] players, long number) =>
+        Ask(Subjects.WorldOwned, new OwnedReport(server, fence, players, [new CellLoad(cell.Level, cell.X, cell.Z, players.Length)], number), $"verdict {server}");
+
+    public void AskForTheMap(string replyTo) => nats.Say("world.>", Subjects.WorldMap, [], replyTo);
+
     public IReadOnlyList<OwnedReply> Replies(int server) => [.. Heard($"verdict {server}").Select(Codec.DecodeInternal<OwnedReply>)];
 
     public IReadOnlyList<byte[]> Heard(string subject)

@@ -42,6 +42,38 @@ public class WorldHostDatabaseTests
         Assert.Equal((1, 1), (world.Said(Gone), world.Said(Back)));
     }
 
+    // The database is gone for longer than a server may be silent. Both report all the while, so both live when it is back, also the
+    // one whose next report comes after the check.
+    [Fact]
+    public async Task AnOutageOfMoreThanThreeSecondsThrowsOutNoServerThatReportedMeanwhile()
+    {
+        await using var world = await WorldInHand.WithTwoServersAsync();
+        world.Store.Before = _ => throw new NpgsqlException("gone");
+        for (var second = 1; second <= 5; second++)
+        {
+            world.Clock.Pass(1);
+            world.Report(1, 1, [7], second);
+            world.Report(2, 2, [8], second);
+            await WorldInHand.QueuedAsync();
+            world.Clock.Tick();
+            await WorldInHand.QueuedAsync();
+        }
+
+        await world.UntilHandledAsync();
+        world.Store.Before = null;
+        world.Report(2, 2, [8], 6);
+        await WorldInHand.QueuedAsync();
+        world.Clock.Tick();
+        await WorldInHand.QueuedAsync();
+        world.Report(1, 1, [7], 6);
+        await world.UntilHandledAsync();
+
+        Assert.Empty(world.Changes);
+        Assert.Equal(Verdict.Accepted, world.Replies(1).Single(r => r.Number == 6).Verdict);
+        Assert.Equal(Verdict.Accepted, world.Replies(2).Single(r => r.Number == 6).Verdict);
+        Assert.Equal((1, 1), (world.Said(Gone), world.Said(Back)));
+    }
+
     // Without the database nobody is owed anything that a newcomer needs, so it comes in.
     [Fact]
     public async Task WhoComesWhileTheDatabaseIsGoneIsLetIn()
@@ -90,6 +122,41 @@ public class WorldHostDatabaseTests
         Assert.Equal((1, 1), (world.Said(Gone), world.Said(Back)));
     }
 
+    // The cell manager's change goes the same way, and until it is saved a question for the map has no answer either.
+    [Fact]
+    public async Task ASplitThatIsNotSavedIsToldOfOnceWhenTheDatabaseIsBack()
+    {
+        await using var world = await WorldInHand.WithTwoServersAsync();
+        world.AskForTheMap("before");
+        await world.UntilAsync(() => world.Heard("before").Count == 1);
+        world.Store.Before = what => what == "map" ? throw new NpgsqlException("gone") : Task.CompletedTask;
+        world.Clock.Pass(1);
+        world.Report(1, 1, [], 1);
+        world.ReportIn(new CellKey(0, 0, 0), 2, 2, [11, 12, 13, 14, 15, 16, 17, 18, 19], 1);
+        await world.UntilAsync(() => world.Replies(2).Count == 1);
+        world.Clock.Tick();
+        await world.UntilAsync(() => world.Said(Gone) == 1);
+        world.AskForTheMap("while owed");
+        await world.UntilHandledAsync();
+        Assert.Empty(world.Changes);
+        Assert.Empty(world.Heard("while owed"));
+
+        world.Store.Before = null;
+        world.AskForTheMap("after");
+        await world.UntilAsync(() => world.Heard("after").Count == 1);
+        await world.UntilHandledAsync();
+
+        var change = Assert.Single(world.Changes);
+        Assert.Empty(change.Moves);
+        Assert.Equal(Map("before").Version + 1, change.Map.Version);
+        Assert.Equal(Map("before").Cells.Length + 3, change.Map.Cells.Length);
+        Assert.Equal(change.Map.Version, Map("after").Version);
+        Assert.Equal(1, world.Said("split cell 0/0/0"));
+
+        PartitionMap Map(string asked) => Codec.DecodeInternal<PartitionMap>(world.Heard(asked)[0]);
+    }
+
+    // A question for a number that failed is asked again by the server; a number that was given, and then not saved, is still its own.
     [Theory]
     [InlineData("fence")]
     [InlineData("map")]
@@ -105,6 +172,7 @@ public class WorldHostDatabaseTests
         world.Ask(Subjects.WorldAssignment, new AssignmentRequest(3), "third again");
         await world.UntilAsync(() => world.Heard("third again").Count == 1);
 
+        Assert.Equal(failing == "map" ? 1 : 0, world.Heard("third").Count);
         var given = Codec.DecodeInternal<AssignmentReply>(world.Heard("third again")[0]);
         world.Report(3, given.Fence, [], 1);
         await world.UntilAsync(() => world.Replies(3).Count == 1);

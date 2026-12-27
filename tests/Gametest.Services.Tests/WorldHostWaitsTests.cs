@@ -60,6 +60,28 @@ public class WorldHostWaitsTests
         Assert.Equal([new Move(1, 2)], world.Changes[0].Moves);
     }
 
+    // Its last report lies in the queue behind the other's write. It is no sign that the server lives when it is handled.
+    [Fact]
+    public async Task AReportThatHasLainInTheQueueDoesNotCountFromWhenItIsHandled()
+    {
+        await using var world = await WorldInHand.WithTwoServersAsync();
+        var wait = world.Store.Hold("claim");
+        world.Report(2, 2, [8], 1);
+        await WorldInHand.QueuedAsync();
+        world.Report(1, 1, [7], 1);
+        await WorldInHand.QueuedAsync();
+        world.Clock.Pass(4);
+        world.Report(2, 2, [8], 2);
+        await WorldInHand.QueuedAsync();
+        world.Clock.Tick();
+        await WorldInHand.QueuedAsync();
+
+        wait.SetResult();
+        await world.UntilHandledAsync();
+
+        Assert.Equal([new Move(1, 2)], Assert.Single(world.Changes).Moves);
+    }
+
     [Fact]
     public async Task WithAQuickDatabaseASilentServerIsThrownOutAfterThreeSecondsAsBefore()
     {
