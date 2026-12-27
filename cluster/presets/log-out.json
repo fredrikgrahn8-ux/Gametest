@@ -1,0 +1,21 @@
+{
+  "name": "log-out",
+  "seed": 1,
+  "clock": { "startAt": "17:30", "fixed": true },
+  "weather": { "is": "clear", "turns": false },
+  "border": { "xCm": -150000, "west": 1, "east": 2 },
+  "silo": true,
+  "outpost": true,
+  "distress": true,
+  "logOut": true,
+  "buoyLine": true,
+  "startOre": 100,
+  "places": [ { "xCm": -110120, "zCm": 0, "headingCentiDegrees": 9000 }, { "xCm": -109880, "zCm": 0, "headingCentiDegrees": -9000 } ],
+  "crates": [
+    { "xCm": -110120, "zCm": 100, "recipe": "torch" },
+    { "xCm": -109880, "zCm": 100, "recipe": "torch" }
+  ],
+  "checkpoints": [
+    { "frame": 120, "name": "log-out" }
+  ]
+}

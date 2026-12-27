@@ -1,13 +1,17 @@
 using System.Text.Json.Nodes;
 using Gametest.Logic;
 using Gametest.Logic.Outposts;
+using Gametest.Logic.Things;
 using Gametest.Logic.Work;
+using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Tests.Outposts;
 
 // The presets of the outpost, one for each step.
 public class OutpostPresetTests
 {
+    private static double Distance(State from, int xCm, int zCm) => Math.Sqrt(Math.Pow(xCm - from.XCm, 2) + Math.Pow(zCm - from.ZCm, 2));
+
     internal static Preset Load(string name) => Preset.Parse(Text(name));
 
     private static JsonObject Json(string name) => JsonNode.Parse(Text(name))!.AsObject();
@@ -99,13 +103,42 @@ public class OutpostPresetTests
 
     // Every other world is as it was: a body goes with its window, and nothing more is saved or asked.
     [Fact]
-    public void ABodyOutlivesItsWindowOnlyInTheEveningsThatArePlayedAndInItsOwnBotCheck()
+    public void ABodyOutlivesItsWindowOnlyInTheEveningsThatArePlayedInItsOwnTestAndInItsOwnBotCheck()
     {
         var folder = Path.GetDirectoryName(PathOf("evening"))!;
         var names = Directory.GetFiles(folder, "*.json").Select(f => Path.GetFileNameWithoutExtension(f)!).Order(StringComparer.Ordinal).ToList();
         Assert.True(names.Count > 30, "the presets were not found");
 
-        Assert.Equal(["bots-log-out", "evening", "expedition"], names.Where(n => Load(n).LogOut));
+        Assert.Equal(["bots-log-out", "evening", "expedition", "log-out"], names.Where(n => Load(n).LogOut));
+    }
+
+    // The evening at half past five on a clear day that stands still, with both at the silo and a torch each: one goes on with the
+    // step that the other left, and that takes the torch.
+    [Fact]
+    public void TheLogOutPresetBeginsAtTheSilo()
+    {
+        var (preset, evening, logOut) = (Load("log-out"), Json("evening"), Json("log-out"));
+
+        Assert.Equal("log-out", preset.Name);
+        Assert.Equal(new PresetClock(DayClock.Parse("17:30"), true), preset.Clock);
+        Assert.Equal(100, preset.StartOre);
+        Assert.Equal(2, preset.Places.Count);
+        foreach (var place in preset.Places)
+        {
+            Assert.True(Silo.InReach(place.XCm, place.ZCm));
+            Assert.True(Ground.SmallWorld.Passable(place.XCm, place.ZCm));
+            Assert.Equal(Zone.FreeLand, Outpost.ZoneAt(place.XCm, place.ZCm));
+            Assert.Equal(GearThings.CuttingTorch, Assert.Single(preset.Crates, c => Distance(place, c.XCm, c.ZCm) <= Cell.PickUpReachCm).Recipe);
+        }
+
+        Assert.InRange(Distance(preset.Places[0], preset.Places[1].XCm, preset.Places[1].ZCm), 200, 500);
+        foreach (var name in new[] { "name", "clock", "weather", "startOre", "places", "crates", "checkpoints" })
+        {
+            evening.Remove(name);
+            logOut.Remove(name);
+        }
+
+        Assert.Equal(evening.ToJsonString(), logOut.ToJsonString());
     }
 
     [Theory]
