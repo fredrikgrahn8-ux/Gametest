@@ -81,6 +81,7 @@ internal sealed partial class PersonFigure : Node3D
     private float tube;
     private float failedFor;
     private bool isUnarmed;
+    private bool isDown;
     private Dictionary<GeometryInstance3D, (GeometryInstance3D.ShadowCastingSetting Casts, uint Layers)>? unseen;
 
     /// <summary>For Godot, which wants every node to have a constructor without parameters; it is made with <see cref="StandIn"/>.</summary>
@@ -193,6 +194,8 @@ internal sealed partial class PersonFigure : Node3D
         var (step, before) = ((float)delta, now);
         // The figure turns to what it aims at, and goes where the player goes all the same.
         (now, around) = (does with { Way = does.Way + Mathf.RadToDeg(turned) }, surroundings);
+        isDown = PersonBearing.IsDownForARun(does.Speed, isDown);
+        now = now with { Aims = now.Aims && !isDown };
         body.Go(now.Goes);
         stoodFor = now.Speed < Gait.IdleBelow && now.Deed == Deed.None && !now.Ready && !now.Aims ? stoodFor + step : 0;
         var strains = Math.Max((float)PersonBearing.Strain(now.Speed, now.Strolls), now.Deed == Deed.Lifts && now.GoesOn ? 1 : 0.35f * (float)now.Load);

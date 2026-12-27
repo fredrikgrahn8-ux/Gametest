@@ -8,7 +8,7 @@ namespace Gametest.Client;
 /// The start option <c>--turn-check</c>, headless and with <c>--fixed-fps 60</c>: how people are drawn who go every way while they face one, who start, stop, change side and go in a curve, and at whom the lock comes and goes.
 /// They are the match's own (<see cref="PersonFigure"/>), are told what a match would tell, and are read as they are drawn, after the skeleton's last modifier. It prints a line for each person and row, in degrees to the right of
 /// where one faces, then <c>turn-check: ok</c> and quits with 0 if every row is within <see cref="TurnMeasure"/>'s limits; or it names those that are not and quits with 1.
-/// Nor is it ok when somebody could not be made, has no weapon, or was not measured in every row: the engine logs what a node throws and goes on, so that is asked for here.
+/// Nor is it ok when somebody could not be made, has no weapon, was not measured in every row, or does not aim who is asked to: the engine logs what a node throws and goes on, so that is asked for here.
 /// </summary>
 internal sealed partial class TurnCheck : Node
 {
@@ -197,7 +197,7 @@ internal sealed partial class TurnCheck : Node
             Creeps = PersonBearing.SeemsToCreep(part.Speed, row.Strolls),
             Strolls = row.Strolls,
             Ready = part.Asks != Asks.Rest,
-            Aims = row.Aims(part),
+            Aims = part.Aims,
             Hand = row.Hand,
             Load = row.Load,
         };
@@ -230,6 +230,11 @@ internal sealed partial class TurnCheck : Node
         var chest = Turned(person.Chest);
         var barrel = from.Basis * person.Figure.Weapon.At.Basis.X;
         var held = person.Figure.Weapon.Held;
+        if (person.Figure.Weapon.Pose == HoldPose.Aiming)
+        {
+            person.Aimed.Add(picture);
+        }
+
         // The skeleton may be moved more than once in a picture: the last is what is seen.
         person.Pictures[picture] = new TurnSample(
             Turned(person.Hips).Right, chest.Right, Turned(person.Head).Right, chest.Forward, chest.Side, Degrees(barrel.X, -barrel.Z), Degrees(barrel.Y, new Vector2(barrel.X, barrel.Z).Length()),
@@ -245,7 +250,9 @@ internal sealed partial class TurnCheck : Node
         {
             var name = string.Create(CultureInfo.InvariantCulture, $"{person.Number} {row.Name} {row.Way:0}");
             var pictures = person.Pictures.OrderBy(p => p.Key).ToList();
+            var aimed = person.Aimed.ToHashSet();
             person.Pictures.Clear();
+            person.Aimed.Clear();
             if (pictures.Count != row.Pictures - row.FirstMeasured + 1)
             {
                 GD.Print($"turn-check: {name}: only {pictures.Count} pictures were measured");
@@ -257,14 +264,17 @@ internal sealed partial class TurnCheck : Node
             var most = TurnMeasure.Of(samples);
             // No arm that holds something is so short: the hands were not measured.
             var isUnheld = row.Hand == InHand.Weapon && samples.Exists(s => s.LeftArm <= 0);
+            // Who aims is read off the figure, which may keep a weapon down that the rule would have up.
+            var isRefused = pictures.Exists(p => row.PartAt(p.Key).Asks == Asks.Aim && !aimed.Contains(p.Key));
+            var isOther = pictures.Exists(p => row.PartAt(p.Key).Aims != aimed.Contains(p.Key));
             var says = string.Create(
                 CultureInfo.InvariantCulture,
                 $"turn-check: {name}: hips {Middle(samples, s => s.Hips):0;-0;0} chest {Middle(samples, s => s.Chest):0;-0;0}, waist {most.Wrung:0.0}, barrel {most.BarrelSwing:0.00} up {most.BarrelUpSwing:0.00}, palms {most.RightPalmMm:0.0} {most.LeftPalmMm:0.0} mm, arm {most.LeftArm:0.00}, eye {most.EyeMm:0.0} mm, head {most.HeadAside:0.0}, pitch {Middle(samples, s => s.Pitch):0.0} step {most.PitchStep:0.00}");
-            GD.Print(says + (row.IsChange ? Course(row, pictures) : "") + (row.IsRefused ? "; not aimed" : "") + (isUnheld ? "; the weapon is not held" : ""));
+            GD.Print(says + (row.IsChange ? Course(row, pictures) : "") + (isRefused ? "; not aimed" : "") + (isOther ? "; the figure aims otherwise than the rule" : "") + (isUnheld ? "; the weapon is not held" : ""));
             judged++;
 
             // While something changes only the hands, the jerks and the waist are asked, as of one who has the weapon let down.
-            if (isUnheld || !(row.IsChange ? (most with { HeadAside = 0 }).Holds(aims: false) : most.Holds(row.Aims(row.Parts[0]), row.Hand != InHand.Weapon)))
+            if (isUnheld || isRefused || isOther || !(row.IsChange ? (most with { HeadAside = 0 }).Holds(aims: false) : most.Holds(aimed.Count > 0, row.Hand != InHand.Weapon)))
             {
                 failed.Add(name);
             }
@@ -351,12 +361,18 @@ internal sealed partial class TurnCheck : Node
         public int Head { get; } = HandShape.Bone(Figure.Body.Skeleton!, "Head");
 
         public Dictionary<int, TurnSample> Pictures { get; } = [];
+
+        /// <summary>Those of the pictures in which the figure has the weapon at the eye.</summary>
+        public HashSet<int> Aimed { get; } = [];
     }
 
     /// <summary>So long one goes like this.</summary>
     private readonly record struct Part(double Seconds, double Speed, double Way, Asks Asks)
     {
         public double TurnsASecond { get; init; }
+
+        /// <summary>Whether the rule has the weapon at the eye.</summary>
+        public bool Aims => Asks == Asks.Aim && PersonBearing.CanAim(Speed);
     }
 
     /// <summary>What is measured at a time: one part, when it has settled; or several, from the first change on.</summary>
@@ -379,11 +395,6 @@ internal sealed partial class TurnCheck : Node
 
         /// <summary>The first picture that is measured, counted from 1: of a change the last one before it, for that is where a jump is.</summary>
         public int FirstMeasured => IsChange ? InPictures(Parts[0].Seconds) : InPictures(SettlesSeconds) + 1;
-
-        /// <summary>Whether the weapon is asked to the eye in what is measured, and does not come there.</summary>
-        public bool IsRefused => Parts.Skip(IsChange ? 1 : 0).Any(p => p.Asks == Asks.Aim && !Aims(p));
-
-        public bool Aims(Part part) => part.Asks == Asks.Aim && PersonBearing.CanAim(part.Speed, Strolls);
 
         public Part PartAt(int picture)
         {

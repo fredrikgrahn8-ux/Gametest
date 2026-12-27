@@ -232,7 +232,7 @@ internal sealed partial class LandFilm : Node3D
             Creeps = PersonBearing.SeemsToCreep(people[which].ShownSpeed, of.Strolls),
             Strolls = of.Strolls,
             Ready = of.Aims && which == 0,
-            Aims = of.Aims && which == 0 && PersonBearing.CanAim(people[which].ShownSpeed, of.Strolls),
+            Aims = of.Aims && which == 0 && PersonBearing.CanAim(people[which].ShownSpeed),
             Load = PersonBearing.Load((int)(kilograms * 1000)),
         };
 

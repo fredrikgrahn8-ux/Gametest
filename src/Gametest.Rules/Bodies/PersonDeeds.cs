@@ -121,7 +121,7 @@ public static class PersonDeeds
             Creeps = PersonBearing.SeemsToCreep(own.Speed, own.Strolls) || own.Creeps,
             Strolls = own.Strolls,
             Ready = own.Marks,
-            Aims = own.Marks && own.Locks && PersonBearing.CanAim(own.Speed, own.Strolls),
+            Aims = own.Marks && own.Locks && PersonBearing.CanAim(own.Speed),
             Load = PersonBearing.Load(own.CarriedG),
             Hand = own.Hand,
             IsLampLit = own.IsLampLit,
@@ -163,7 +163,7 @@ public static class PersonDeeds
             Creeps = PersonBearing.SeemsToCreep(other.Speed, other.Strolls),
             Strolls = other.Strolls,
             Ready = other.LocksOnYou,
-            Aims = other.LocksOnYou && PersonBearing.CanAim(other.Speed, other.Strolls),
+            Aims = other.LocksOnYou && PersonBearing.CanAim(other.Speed),
             Hand = other.Hand,
         };
     }

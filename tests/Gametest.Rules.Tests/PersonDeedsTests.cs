@@ -238,13 +238,15 @@ public class PersonDeedsTests
     }
 
     [Fact]
-    public void WhoMarksIsReadyAndAimsOnlyWithALockAndStandingNearlyStill()
+    public void WhoMarksIsReadyAndAimsOnlyWithALockAndNotAtARun()
     {
         var own = First((JobNow?)null) with { Marks = true };
         Assert.Equal((true, false), (PersonDeeds.OfOwn(own).Ready, PersonDeeds.OfOwn(own).Aims));
         Assert.True(PersonDeeds.OfOwn(own with { Locks = true }).Aims);
-        Assert.False(PersonDeeds.OfOwn(own with { Locks = true, Speed = 5 }).Aims);
+        Assert.True(PersonDeeds.OfOwn(own with { Locks = true, Speed = 5 }).Aims);
+        Assert.Equal((true, false), (PersonDeeds.OfOwn(own with { Locks = true, Speed = 8 }).Ready, PersonDeeds.OfOwn(own with { Locks = true, Speed = 8 }).Aims));
         Assert.Equal((true, true), PersonDeeds.OfOthers(own, [new() { LocksOnYou = true }]).Select(s => (s.Ready, s.Aims)).Single());
+        Assert.Equal([(true, true), (true, false)], PersonDeeds.OfOthers(own, [new() { LocksOnYou = true, Speed = 5 }, new() { LocksOnYou = true, Speed = 8 }]).Select(s => (s.Ready, s.Aims)));
         Assert.False(PersonDeeds.OfOthers(own, [default]).Single().Ready);
     }
 
@@ -272,11 +274,11 @@ public class PersonDeedsTests
     {
         var own = First((JobNow?)null) with { Speed = 1.7, Marks = true, Locks = true };
         Assert.Equal((true, false, true), Shown(PersonDeeds.OfOwn(own)));
-        Assert.Equal((false, true, false), Shown(PersonDeeds.OfOwn(own with { Strolls = true })));
+        Assert.Equal((false, true, true), Shown(PersonDeeds.OfOwn(own with { Strolls = true })));
 
         var told = new Other(2, default, WarnPercent: 80);
         Assert.Equal((true, false, true), Shown(PersonDeeds.OfOthers(own, [OtherKnown.Of(told, 1.7)]).Single()));
-        Assert.Equal((false, true, false), Shown(PersonDeeds.OfOthers(own, [OtherKnown.Of(told with { Strolls = true }, 1.7)]).Single()));
+        Assert.Equal((false, true, true), Shown(PersonDeeds.OfOthers(own, [OtherKnown.Of(told with { Strolls = true }, 1.7)]).Single()));
 
         static (bool Creeps, bool Strolls, bool Aims) Shown(PersonSeen seen) => (seen.Creeps, seen.Strolls, seen.Aims);
     }

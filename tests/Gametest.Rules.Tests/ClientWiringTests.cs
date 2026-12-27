@@ -57,6 +57,20 @@ public partial class ClientWiringTests
         Assert.Contains("(now, around) = (does with { Way = does.Way + Mathf.RadToDeg(turned) }, surroundings);", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
     }
 
+    // What is told keeps nothing between two frames, so the figure keeps that the weapon is down, and the legs are told by it too.
+    [Fact]
+    public void ARunnersWeaponIsKeptDownByTheFigure()
+    {
+        var figure = ClientProject.RepoFile("client", "PersonFigure.cs");
+        var told = figure.IndexOf("(now, around) = (does with", StringComparison.Ordinal);
+        var kept = figure.IndexOf("isDown = PersonBearing.IsDownForARun(does.Speed, isDown);", StringComparison.Ordinal);
+        var taken = figure.IndexOf("now = now with { Aims = now.Aims && !isDown };", StringComparison.Ordinal);
+
+        Assert.InRange(told, 0, kept);
+        Assert.InRange(kept, told, taken);
+        Assert.InRange(taken, kept, figure.IndexOf("body.Go(now.Goes);", StringComparison.Ordinal));
+    }
+
     // The coat is told that one stands, and the hips how the weapon has the chest turned.
     [Fact]
     public void TheCoatAndTheHipsAreToldWhatTheyNeed()

@@ -1,3 +1,4 @@
+using Gametest.Logic;
 using Gametest.Logic.Things;
 using Gametest.Rules.Bodies;
 
@@ -63,12 +64,40 @@ public class PersonBearingTests
     }
 
     [Theory]
-    [InlineData(0, true, true)]
-    [InlineData(1.5, false, true)]
-    [InlineData(1.7, true, false)]
-    [InlineData(5, false, false)]
-    public void OneAimsStandingOrCreepingAndAStrollIsNoBetterThanAJog(double speed, bool strolls, bool aims) =>
-        Assert.Equal(aims, PersonBearing.CanAim(speed, strolls));
+    [InlineData(0, true)]
+    [InlineData(1.7, true)]
+    [InlineData(5, true)]
+    [InlineData(6.4, true)]
+    [InlineData(6.8, false)]
+    [InlineData(8, false)]
+    public void OneAimsAtEveryPaceButTheRun(double speed, bool aims) => Assert.Equal(aims, PersonBearing.CanAim(speed));
+
+    // The server and the picture mean the same by a run.
+    [Fact]
+    public void ARunBeginsWhereTheRulesHaveIt()
+    {
+        Assert.NotEqual(Pace.Run, Paces.FromSpeed(650));
+        Assert.Equal(Pace.Run, Paces.FromSpeed(651));
+        Assert.Equal(6.5, PersonBearing.RunsFrom);
+    }
+
+    [Fact]
+    public void ARunUphillDoesNotRaiseAndLowerTheWeapon()
+    {
+        var (isDown, changes) = (false, 0);
+        foreach (var speed in Enumerable.Range(0, 40).Select(i => i % 2 == 0 ? 6.3 : 6.7))
+        {
+            var was = isDown;
+            isDown = PersonBearing.IsDownForARun(speed, was);
+            changes += isDown == was ? 0 : 1;
+        }
+
+        Assert.True(isDown);
+        Assert.InRange(changes, 0, 1);
+        Assert.False(PersonBearing.IsDownForARun(5.9, isDown));
+        // Who has not run aims at the same speed.
+        Assert.False(PersonBearing.IsDownForARun(6.3, was: false));
+    }
 
     [Fact]
     public void TheFullLoadIsWhereTheRulesSlowOneNoMore()

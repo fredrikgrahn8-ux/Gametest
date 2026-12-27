@@ -101,6 +101,12 @@ public static class PersonBearing
     /// <summary>The fastest creep, in metres a second: whoever goes slower goes low.</summary>
     public const double CreepsBelow = 2.5;
 
+    /// <summary>The slowest run, in metres a second: what the rules call a run (<see cref="Gametest.Logic.Paces.FromSpeed"/>).</summary>
+    public const double RunsFrom = 6.5;
+
+    /// <summary>Who has had the weapon down for a run has it up again only when he goes slower than this, in metres a second: uphill the speed goes to and fro over <see cref="RunsFrom"/>.</summary>
+    public const double AimsAgainBelow = 6.0;
+
     // How far the hips are let down, in metres.
     private const double LowMetres = 0.14;
     private const double LoadedMetres = 0.045;
@@ -145,9 +151,14 @@ public static class PersonBearing
     public static bool SeemsToCreep(double speed, bool strolls = false) => !strolls && GoesSlowly(speed);
 
     /// <summary>
-    /// Whether one is drawn aiming who has the weapon up and a lock: standing or creeping. A stroll is no better for it than a jog.
+    /// Whether one is drawn aiming who has the weapon up and a lock: at every pace but the run. Who runs is drawn with the weapon ready, for at a run nobody holds a sight still before the eye.
     /// </summary>
-    public static bool CanAim(double speed, bool strolls) => speed < CreepsBelow && !(strolls && GoesSlowly(speed));
+    public static bool CanAim(double speed) => speed < RunsFrom;
+
+    /// <summary>Whether who goes this fast has the weapon down for a run: from <see cref="RunsFrom"/>, and whoever had it down until he is slower than <see cref="AimsAgainBelow"/>.</summary>
+    /// <param name="speed">The speed shown, in metres a second.</param>
+    /// <param name="was">Whether he had it down for a run until now.</param>
+    public static bool IsDownForARun(double speed, bool was) => speed >= (was ? AimsAgainBelow : RunsFrom);
 
     /// <summary>
     /// What the speed asks of the breath, from 0 to 1: nothing of a creep, and all at a run. A stroll is upright and asks a little less than a jog.
