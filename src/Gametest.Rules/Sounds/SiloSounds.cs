@@ -4,26 +4,29 @@ using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Sounds;
 
-/// <summary>What the server has told a window of the silo, and what else bears on what is heard of it.</summary>
+/// <summary>
+/// What the server has told a window of the silo, and what else bears on what is heard of it. All of it must be told: what is left out
+/// is not missed by anyone but the player, who hears nothing.
+/// </summary>
 public sealed record SiloTold
 {
-    /// <summary>Whether there is a line to the server. It must be told: without it the work sounds on when the line is lost.</summary>
+    /// <summary>Whether there is a line to the server.</summary>
     public required bool IsUp { get; init; }
 
     /// <summary>How long ago the world was last heard of, in milliseconds.</summary>
     public required long SilentMs { get; init; }
 
     /// <summary>Where the silo is; null when the world has none.</summary>
-    public SoundPlace? Place { get; init; }
+    public required SoundPlace? Place { get; init; }
 
     /// <summary>The newest job the server told, or null.</summary>
-    public JobNow? Job { get; init; }
+    public required JobNow? Job { get; init; }
 
     /// <summary>How long ago it came, in milliseconds.</summary>
-    public long JobAgeMs { get; init; }
+    public required long JobAgeMs { get; init; }
 
     /// <summary>Roughly where the server says that an alarm is heard from now; null for none.</summary>
-    public SoundPlace? AlarmFrom { get; init; }
+    public required SoundPlace? AlarmFrom { get; init; }
 }
 
 /// <summary>What is heard of the silo, from what the server has told of it.</summary>

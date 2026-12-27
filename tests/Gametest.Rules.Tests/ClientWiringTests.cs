@@ -65,17 +65,29 @@ public partial class ClientWiringTests
         Assert.Contains("WakesFrom = says.WakesFrom(downed, (long)now),", gui, StringComparison.Ordinal);
     }
 
-    // The comrade at the silo read of the alarm and heard none, and work went on sounding when the line was lost.
+    // The comrade at the silo read of the alarm and heard none, and work went on sounding when the line was lost. What is told is told
+    // each frame, and from where the messages are taken: a time that is never set makes all the work silent, for good.
     [Fact]
-    public void TheEarIsToldOfTheJobOfTheAlarmThatIsHeardAndOfTheLine()
+    public void TheEarIsToldOfTheSiloOfTheAlarmThatIsHeardAndOfTheLine()
     {
         var sound = ClientProject.RepoFile("client", "Match.Sound.cs");
+        string[] told =
+        [
+            "Work = SoundWork(xCm, zCm),",
+            "return SiloSounds.Of(new SiloTold",
+            "IsUp = connection?.IsUp ?? false,",
+            "SilentMs = (long)(now - Math.Min(now, lastWorldAtMs)),",
+            "Place = welcome!.Silo ? SoundPlaceOf(Silo.XCm, Silo.ZCm, xCm, zCm) : null,",
+            "Job = job,",
+            "JobAgeMs = (long)(now - Math.Min(now, jobAtMs)),",
+            "AlarmFrom = heardSounds.AlarmNow((long)now) is { } alarm ? SoundRoughly(alarm.BearingCentiDegrees, alarm.DistanceMetres) : null,",
+        ];
 
-        Assert.Contains("SiloSounds.Of(new SiloTold", sound, StringComparison.Ordinal);
-        Assert.Contains("Job = job,", sound, StringComparison.Ordinal);
-        Assert.Contains("AlarmFrom = heardSounds.AlarmNow(", sound, StringComparison.Ordinal);
-        Assert.Contains("IsUp = connection?.IsUp ?? false,", sound, StringComparison.Ordinal);
-        Assert.Contains("SilentMs = (long)(now - Math.Min(now, lastWorldAtMs)),", sound, StringComparison.Ordinal);
+        Assert.All(told, t => Assert.Contains(t, sound, StringComparison.Ordinal));
+        Assert.Matches(WorldIsHeardOf(), Match);
+        Assert.Matches(JobIsTaken(), Match);
+        Assert.Contains("OnHeard(heard);", Match, StringComparison.Ordinal);
+        Assert.Contains("heardSounds.Take(heard, (long)Time.GetTicksMsec());", ClientProject.RepoFile("client", "Match.Heard.cs"), StringComparison.Ordinal);
     }
 
     // The frame of one who aims goes by the camera and the players as they stand when the picture is drawn: asked for before them it trails a picture behind.
@@ -90,6 +102,13 @@ public partial class ClientWiringTests
         Assert.Single(MatchFiles, f => f.Contains("screen.Follow(", StringComparison.Ordinal));
         Assert.Contains("private void FollowTarget()", ClientProject.RepoFile("client", "MatchGui.cs"), StringComparison.Ordinal);
     }
+
+    // Both with the time beside them, in the same braces and in the same case.
+    [GeneratedRegex(@"if \(message is Positions positions\)\s*\{[^{}]*\blastWorldAtMs = Time\.GetTicksMsec\(\);")]
+    private static partial Regex WorldIsHeardOf();
+
+    [GeneratedRegex(@"\bjob = jobNow;(?:(?!break;)[\s\S])*?\bjobAtMs = Time\.GetTicksMsec\(\);")]
+    private static partial Regex JobIsTaken();
 
     [GeneratedRegex(@"TapActions =\s*\[(.*?)\];", RegexOptions.Singleline)]
     private static partial Regex TapActions();

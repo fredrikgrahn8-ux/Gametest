@@ -20,7 +20,7 @@ public class SiloSoundsTests
     private static readonly JobNow LockCounts = new(
         1, 160, true, 0, (byte)WorkWay.Fast, Disturbance: (byte)DisturbanceKind.LockCountdown, DisturbancePhase: (byte)DisturbancePhase.Counting, OthersOn: 4, Step: 1, DoneSteps: 1);
 
-    private static readonly SiloTold Told = new() { IsUp = true, SilentMs = 0, Place = AtSilo, Job = Untouched };
+    private static readonly SiloTold Told = new() { IsUp = true, SilentMs = 0, Place = AtSilo, Job = Untouched, JobAgeMs = 0, AlarmFrom = null };
 
     [Fact]
     public void WhoWorksHearsTheWorkTheLockAndTheAlarmFromTheSilo()
