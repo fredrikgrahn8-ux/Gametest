@@ -119,7 +119,7 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
             // A map request carries nothing, and an empty payload may arrive as no data at all.
             if (kind is { } known && (message.Data is not null || known == Kind.Map))
             {
-                queue.Writer.TryWrite(new Incoming(known, message.Data ?? [], message.ReplyTo));
+                queue.Writer.TryWrite(new Incoming(known, message.Data ?? [], message.ReplyTo, time.GetUtcNow()));
             }
         }
     }
@@ -130,7 +130,7 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         using var timer = new PeriodicTimer(CheckEvery, time);
         while (await timer.WaitForNextTickAsync(cancellation).ConfigureAwait(false))
         {
-            queue.Writer.TryWrite(new Incoming(Kind.Check, [], null));
+            queue.Writer.TryWrite(new Incoming(Kind.Check, [], null, time.GetUtcNow()));
         }
     }
 
@@ -153,8 +153,8 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
                     await ReplyAsync(item, MapAnswer(), cancellation).ConfigureAwait(false);
                     break;
                 case Kind.Check:
-                    await CheckSilentAsync(cancellation).ConfigureAwait(false);
-                    await ManageAsync(cancellation).ConfigureAwait(false);
+                    await CheckSilentAsync(item.CameAt, cancellation).ConfigureAwait(false);
+                    await ManageAsync(item.CameAt, cancellation).ConfigureAwait(false);
                     break;
                 case Kind.Left:
                 case Kind.NeverIn:
@@ -190,6 +190,7 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         var fence = spareFences.Count > 0 ? spareFences.Dequeue() : await store.NextFenceAsync(cancellation).ConfigureAwait(false);
         var (reply, change) = Register(request.Server, fence);
         await store.SaveMapAsync(change.Map, cancellation).ConfigureAwait(false);
+        registry.Told(request.Server, time.GetUtcNow());
         await ReplyAsync(item, Codec.EncodeInternal(reply), cancellation).ConfigureAwait(false);
         await nats.PublishAsync(Subjects.PartitionChanged, Codec.EncodeInternal(change), cancellationToken: cancellation).ConfigureAwait(false);
         await log.WriteLineAsync($"cell server {request.Server} registered with fencing number {fence}").ConfigureAwait(false);
@@ -202,7 +203,7 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
             return;
         }
 
-        var verdict = registry.Report(report.Server, report.Fence, report.Players.Length, report.Loads, time.GetUtcNow());
+        var verdict = registry.Report(report.Server, report.Fence, report.Players.Length, report.Loads, item.CameAt);
         var reply = await ClaimHandOver.AnswerAsync(report, verdict, registry.Map, transit, store, cancellation).ConfigureAwait(false);
         if (verdict == Verdict.Accepted && reply.Verdict != Verdict.Accepted)
         {
@@ -233,12 +234,12 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         }
     }
 
-    private async Task CheckSilentAsync(CancellationToken cancellation)
+    private async Task CheckSilentAsync(DateTimeOffset at, CancellationToken cancellation)
     {
         // ReplaceSilent asks for the survivor's number synchronously, so one is taken from the store before the call.
         await KeepSparesAsync(1, cancellation).ConfigureAwait(false);
         var spare = spareFences.Peek();
-        var change = registry.ReplaceSilent(time.GetUtcNow(), spareFences.Dequeue);
+        var change = registry.ReplaceSilent(at, spareFences.Dequeue);
         if (change is null)
         {
             return;
@@ -260,11 +261,11 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
     }
 
     /// <summary>Asks the cell manager for one change; a change is saved, published and said in one line.</summary>
-    private async Task ManageAsync(CancellationToken cancellation)
+    private async Task ManageAsync(DateTimeOffset at, CancellationToken cancellation)
     {
         // A move or a drift asks for two numbers synchronously, the giver's first.
         await KeepSparesAsync(2, cancellation).ConfigureAwait(false);
-        var change = registry.Manage(time.GetUtcNow(), spareFences.Dequeue);
+        var change = registry.Manage(at, spareFences.Dequeue);
         if (change is null || registry.LastChange is not { } done)
         {
             return;
@@ -358,5 +359,6 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         Check,
     }
 
-    private readonly record struct Incoming(Kind Kind, byte[] Data, string? ReplyTo);
+    // CameAt is when it came, not when it is handled: in a wait for the database a report may lie here longer than a server may be silent.
+    private readonly record struct Incoming(Kind Kind, byte[] Data, string? ReplyTo, DateTimeOffset CameAt);
 }

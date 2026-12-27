@@ -12,32 +12,52 @@ namespace Gametest.Services.Tests;
 /// </summary>
 internal sealed class FakeNats : INatsClient
 {
-    private readonly ConcurrentDictionary<string, Channel<byte[]>> subscribed = new();
+    private readonly ConcurrentDictionary<string, Channel<(string Subject, byte[] Data, string? ReplyTo)>> subscribed = new();
 
     /// <summary>Gets or sets what hears of everything published: the subject and the bytes.</summary>
     public Action<string, byte[]> Published { get; set; } = (_, _) => { };
 
+    /// <summary>Gets or sets what hears of everything published that wants an answer on a subject of its own: the subject, the bytes and that subject.</summary>
+    public Action<string, byte[], string> Asked { get; set; } = (_, _, _) => { };
+
     /// <summary>Gets or sets who answers a request: the subject and the bytes.</summary>
     public Func<string, byte[], Task<byte[]>> Answer { get; set; } = (_, _) => throw new NatsNoRespondersException();
 
-    /// <summary>Gets a connection that a cell server can open its inbox on: nothing ever comes there.</summary>
+    /// <summary>Gets a connection that a cell server can open its inbox on: nothing comes there but what a test gives it (<see cref="Give"/>).</summary>
     public INatsConnection Connection { get; } = DispatchProxy.Create<INatsConnection, SilentConnection>();
 
     public ValueTask PublishAsync<T>(
         string subject, T data, NatsHeaders? headers = null, string? replyTo = null, INatsSerialize<T>? serializer = null, NatsPubOpts? opts = null, CancellationToken cancellationToken = default)
     {
         var bytes = (byte[])(object)data!;
-        subscribed.GetOrAdd(subject, _ => Channel.CreateUnbounded<byte[]>()).Writer.TryWrite(bytes);
+        Say(subject, subject, bytes, null);
         Published(subject, bytes);
+        if (replyTo is not null)
+        {
+            Asked(subject, bytes, replyTo);
+        }
+
         return ValueTask.CompletedTask;
     }
+
+    /// <summary>Puts a message by hand in the inbox that a cell server has opened on <see cref="Connection"/>.</summary>
+    /// <param name="subject">Where it comes.</param>
+    /// <param name="bytes">The message.</param>
+    public void Give(string subject, byte[] bytes) => ((SilentConnection)(object)Connection).Give(subject, bytes);
+
+    /// <summary>Says something to whoever subscribes, now or later, to a wildcard.</summary>
+    /// <param name="wildcard">What is subscribed to.</param>
+    /// <param name="subject">The subject.</param>
+    /// <param name="bytes">The message.</param>
+    /// <param name="replyTo">Where an answer goes; null when none is wanted.</param>
+    public void Say(string wildcard, string subject, byte[] bytes, string? replyTo) => Heard(wildcard).Writer.TryWrite((subject, bytes, replyTo));
 
     public async IAsyncEnumerable<NatsMsg<T>> SubscribeAsync<T>(
         string subject, string? queueGroup = null, INatsDeserialize<T>? serializer = null, NatsSubOpts? opts = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        await foreach (var bytes in subscribed.GetOrAdd(subject, _ => Channel.CreateUnbounded<byte[]>()).Reader.ReadAllAsync(cancellationToken))
+        await foreach (var (said, bytes, replyTo) in Heard(subject).Reader.ReadAllAsync(cancellationToken))
         {
-            yield return Message<T>(subject, bytes);
+            yield return Message<T>(said, bytes) with { ReplyTo = replyTo };
         }
     }
 
@@ -58,6 +78,9 @@ internal sealed class FakeNats : INatsClient
     public ValueTask<TimeSpan> PingAsync(CancellationToken cancellationToken = default) => ValueTask.FromResult(TimeSpan.Zero);
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+    private Channel<(string Subject, byte[] Data, string? ReplyTo)> Heard(string subject) =>
+        subscribed.GetOrAdd(subject, _ => Channel.CreateUnbounded<(string Subject, byte[] Data, string? ReplyTo)>());
 
     private static NatsMsg<T> Message<T>(string subject, byte[] bytes) =>
         new() { Subject = subject, Data = (T)(object)bytes };
