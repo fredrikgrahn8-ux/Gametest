@@ -2298,7 +2298,7 @@ public sealed partial class Cell
         if ((heard == UpdateResult.Refused ? StepVerdict.TooFast
             : Judge(member.State, wait is null ? member.LastTurn : null, message, member.Credit, CarriedG(playerId))) is { } refusedStep)
         {
-            refusal = member.Refusals.Refuse(refusedStep, Turn, playerId, new PutBack(member.LastTurn ?? 0, member.State));
+            refusal = member.Refusals.Refuse(refusedStep, Turn, playerId, new PutBack(wait is null ? member.LastTurn ?? 0 : message.Turn, member.State));
             return UpdateResult.Refused;
         }
 
@@ -2361,11 +2361,11 @@ public sealed partial class Cell
     }
 
     // The take-up from a save. A state no newer than the saved last turn is ignored. A downed player is taken up where
-    // it fell, at the saved state and last turn; one who has stood up in a trial and is waited for there (Heard), at the saved
-    // state. Else the state is a step from the saved state, with the load of the saved carried things, credited with the client
-    // turns since the saved last turn, no more than the server's clock gave since the save (with the slack of
-    // ClockSlackClientTurns), and at most StepCheck.LongestTakeUpClientTurns (Ruling 8). A refused one puts the player back to
-    // the saved state.
+    // it fell, at the saved state and last turn; in a trial at this turn, so that no put-back it is told as it stands up is older
+    // than one its client took since the save. So is one who has stood up there and is waited for (Heard). Else the state is a
+    // step from the saved state, with the load of the saved carried things, credited with the client turns since the saved last
+    // turn, no more than the server's clock gave since the save (with the slack of ClockSlackClientTurns), and at most
+    // StepCheck.LongestTakeUpClientTurns (Ruling 8). A refused one puts the player back to the saved state.
     private UpdateResult TakeUpFromSave(int playerId, PlayerState message, SavedPlayer save, out StepRefusal? refusal)
     {
         refusal = null;
@@ -2407,7 +2407,7 @@ public sealed partial class Cell
 
         var takenUp = new Member(
             downed || waits ? saved.State : message.State,
-            downed ? saved.LastTurn : message.Turn,
+            downed && Trial is null ? saved.LastTurn : message.Turn,
             saved.Place,
             (HelmetKind)saved.Helmet,
             ConditionOf(save),
@@ -2725,7 +2725,7 @@ public sealed partial class Cell
 
         if ((heard == UpdateResult.Refused ? StepVerdict.TooFast : Judge(bridge.State, wait is null ? bridge.LastTurn : null, message, bridge.Credit, 0)) is { } verdict)
         {
-            refusal = Refusals(playerId).Refuse(verdict, Turn, playerId, new PutBack(bridge.LastTurn ?? 0, bridge.State));
+            refusal = Refusals(playerId).Refuse(verdict, Turn, playerId, new PutBack(wait is null ? bridge.LastTurn ?? 0 : message.Turn, bridge.State));
             return UpdateResult.Refused;
         }
 
@@ -2782,7 +2782,7 @@ public sealed partial class Cell
             HoldingsAt = Turn,
             Strolls = handOver.Strolls,
             Lamp = handOver.Lamp,
-            Wait = WaitFor(handOver.State, handOver.Place, (BodyState)handOver.Body, handOver.DownedAt, null, 0),
+            Wait = StandsAtItsStart(handOver.State, handOver.Place, (BodyState)handOver.Body) ? new Wait() : null,
         };
         member.SetPress(handOver.Press, handOver.PressSpent);
         member.SetFall(handOver);
@@ -3066,6 +3066,7 @@ public sealed partial class Cell
 
         target.Condition = target.Condition.Hit(damage);
         target.HitDamage += damage;
+        target.HitAt = Turn;
         if (locks.TryGetValue(targetId, out var held) && held.Target == shooterId)
         {
             locks[targetId] = held with { Quality = AimedShot.LockAfterHit(held.Quality) };

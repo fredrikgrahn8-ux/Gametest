@@ -54,6 +54,8 @@ public sealed partial class Cell
             return;
         }
 
+        // The clock was set back: what is over by it is not known any more.
+        lastWholeAt = lastWholeAt > Turn ? null : lastWholeAt;
         foreach (var (playerId, member) in members)
         {
             if (member.DownedAt > Turn || (member.DownedAt is null && member.Condition.Body == BodyState.Downed))
@@ -148,12 +150,16 @@ public sealed partial class Cell
         return save.Turn < lastWholeAt && saved.Body != BodyState.Downed ? Condition.Fresh : saved;
     }
 
-    // The wait for one that comes here from another server, or is taken up, and stands exactly where it stood up: its window may not
-    // have been heard from there. Neither a hand-over nor a save says so. But a window counts its turns on while it lies there, so one
-    // that was last heard before its fall is that many turns behind now. The limit is half way through the time it lies there.
+    // Who comes here from another server exactly where it stands up may just have done so, and its window not have been heard from there.
+    // No hand-over says so. So it is waited for, whether anything is left of its fall or not: who has been heard is there, and let in.
+    private bool StandsAtItsStart(State at, byte place, BodyState body) => Trial is not null && ground is not null && body != BodyState.Downed && at == StartOf(Trial, place);
+
+    // The same for one that is taken up. But a save can be old, and its player have been heard and gone since. A window counts its turns
+    // on while it lies there, so one that was last heard before its fall is that many turns behind now. The limit is half way through the
+    // time it lies there. A save from before it was heard, whose player went after it, is taken for the first: it is called back once.
     private Wait? WaitFor(State at, byte place, BodyState body, uint downedAt, uint? lastTurn, uint turnNow)
     {
-        if (Trial is null || ground is null || body == BodyState.Downed || downedAt == 0 || at != StartOf(Trial, place))
+        if (Trial is null || downedAt == 0 || !StandsAtItsStart(at, place, body))
         {
             return null;
         }
@@ -189,8 +195,9 @@ public sealed partial class Cell
 
     private void AllAreWhole()
     {
+        // Not whoever was hurt after that: the word of the fall may come here late, with its player.
         (lastWholeAt, wholeAt) = (wholeAt, null);
-        foreach (var member in members.Values)
+        foreach (var member in members.Values.Where(m => !(m.HitAt >= lastWholeAt)))
         {
             member.MakeWhole();
         }
@@ -212,6 +219,9 @@ public sealed partial class Cell
     {
         /// <summary>The wait for its client to be at its start, since it stood up there; null when there is none.</summary>
         public Wait? Wait { get; set; }
+
+        /// <summary>The turn it was last hurt in here; null before that.</summary>
+        public uint? HitAt { get; set; }
 
         /// <summary>
         /// Where its client last said that it is while it lay there, which moves nothing; null before it said so. One who ran as it

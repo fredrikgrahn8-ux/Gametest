@@ -206,6 +206,23 @@ public class TrialAcrossTheBorderTests
         Assert.Equal([(F + Up + 1, Two, 2)], world.HandOvers);
     }
 
+    // The same when the server was away for so long that all are whole in the turn one stands up in: then nothing is left of the fall.
+    [Theory]
+    [MemberData(nameof(Falls))]
+    public void AcrossTheBorderNobodyIsTakenBackHoweverLateItStandsUp(int cm, int delayMs, bool toldAtOnce, bool walks)
+    {
+        var world = Border(two: At(TrialOnTwoServers.BorderXCm + 290), delayMs: delayMs);
+        world.TellsWhere = toldAtOnce;
+        world.Join(Two, At(TrialOnTwoServers.BorderXCm + 290 - cm), AlmostDown, server: 1);
+        world.RunTo(F);
+        world.Fell(Two);
+        Replaced(world, 1, F + 5, F + 150);
+
+        LetBe(world, F + 150, walks);
+
+        Assert.Equal([(F + 152, Two, 2)], world.HandOvers);
+    }
+
     // The same when the server is replaced in the second after one stood up, before its window was told or heard.
     [Theory]
     [MemberData(nameof(Falls))]
@@ -237,6 +254,55 @@ public class TrialAcrossTheBorderTests
         Replaced(world, 1, F + 5, F + 80);
 
         LetBe(world, F + 80, walks);
+    }
+
+    // It had stood up, was heard, and was put back for a step too long, and walks off; then the server falls, and the one that comes back has a save in
+    // which it lies there. A window takes no put-back older than its last, so what it is told now is to be newer than that.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhoWasPutBackSinceTheSaveIsNotHeldAtItsStart(bool toldAtOnce)
+    {
+        var world = Border(two: At(-126_000));
+        world.Join(Two, At(-127_500), AlmostDown);
+        world.RunTo(F);
+        world.Fell(Two);
+        world.RunTo(F + 55);
+        world.Save(1);
+        world.RunTo(F + 70);
+        var backs = world.Client(Two).PutBackAtMs.Count;
+        world.Client(Two).Walks = (0, -60_000);
+        world.RunTo(F + 71);
+        world.Client(Two).Walks = (-600, 0);
+        world.RunTo(F + 80);
+        Assert.True(world.Client(Two).PutBackAtMs.Count > backs);
+        world.Falls(1);
+        world.RunTo(F + 90);
+        world.TellsWhere = toldAtOnce;
+        world.Back(1);
+
+        // Told in the turn it stands up in, it goes by that, and need not wait for a refused step.
+        world.RunTo(F + 110);
+        Assert.Equal(toldAtOnce, world.Client(Two).PutBackAtMs.Any(at => at is >= (F + 91) * TurnClock.TurnMilliseconds and < (F + 92) * TurnClock.TurnMilliseconds));
+        world.RunTo(F + 150, () => Assert.Equal(world.Client(Two).Sent[world.Of(Two).LastTurn!.Value], world.Place(Two)));
+        Assert.True(world.Place(Two).XCm < -128_000, $"it is at {world.Place(Two)}");
+    }
+
+    // Every put-back out of the wait is of the state it answers, also from the server that has handed one over.
+    [Fact]
+    public void APutBackOutOfTheWaitIsOfTheStateItAnswers()
+    {
+        var cell = OneCell();
+        cell.Tick(F);
+        cell.Adopt(new HandOver(Two, At(-124_500), 20, Place: 2, Suit: 0, Body: (byte)BodyState.Downed, DownedAt: F - Up));
+        cell.Tick(F + 1);
+
+        Assert.Equal(UpdateResult.Refused, cell.Update(Two, new PlayerState(300, At(-124_500)), out var refusal));
+        Assert.Equal(new PutBack(300, StartTwo), refusal!.PutBack);
+        cell.Release(Two);
+        cell.Tick(F + 4);
+        Assert.Equal(UpdateResult.Refused, cell.UpdateBridge(Two, new PlayerState(305, At(-124_500)), out refusal));
+        Assert.Equal(new PutBack(305, StartTwo), refusal!.PutBack);
     }
 
     // Whoever ran as it fell ran on until it was told, and its window has it elsewhere than the save does. It is what the window says that
@@ -413,6 +479,57 @@ public class TrialAcrossTheBorderTests
         Assert.Equal(HurtTo60, world.Condition(One));
     }
 
+    // Also when the fallen comes back only after that, and with it the word that there was a fall.
+    [Fact]
+    public void AWoundFromBeforeTheFallenComesBackStays()
+    {
+        var world = Border();
+        world.Join(One, At(-126_000, 9_000));
+        world.Join(Two, At(-125_500), AlmostDown);
+        world.RunTo(F);
+        world.Fell(Two);
+        world.RunTo(F + 5);
+        world.Save(1);
+        world.Falls(1);
+        world.RunTo(F + 200);
+        world.Back(1, later: Two);
+        world.RunTo(F + 215);
+        world.Hit(One, 40);
+        world.RunTo(F + 230);
+        world.CellOf(1).Expect(Two);
+        world.RunTo(F + 240);
+
+        Assert.Equal((HurtTo60, Condition.Fresh), (world.Condition(One), world.Condition(Two)));
+    }
+
+    // A clock that is set back does not make a new fall one from before all were whole.
+    [Fact]
+    public void AClockThatIsSetBackKeepsNobodyDown()
+    {
+        var cell = OneCell();
+        cell.Join(Two, At(-124_500), "abc", 2, condition: Down);
+        for (var turn = F; turn <= F + Whole; turn++)
+        {
+            cell.Tick(turn);
+        }
+
+        const uint Back = F - 200;
+        cell.Tick(Back);
+        for (var shooter = 90; shooter < 95; shooter++)
+        {
+            cell.SetShadows(3, [new Other(shooter, At(-120_000), ShotTarget: Two, ShotDamage: 100, ShotTurn: Back)], Back);
+        }
+
+        cell.SetShadows(3, [], Back);
+        for (var turn = Back + 1; turn <= Back + Up; turn++)
+        {
+            Assert.Equal((byte)BodyState.Downed, cell.SaveOf(Two)!.Body);
+            cell.Tick(turn);
+        }
+
+        Assert.Equal((byte)100, cell.SaveOf(Two)!.Suit);
+    }
+
     // It lay on a server that froze, was still shown lying there when all here were whole, and comes here only then. It stands up; it
     // is the fall they were made whole after, so nobody is made whole again, and it keeps nothing of it for the next server. It fell in
     // the turn it was first seen to lie here, or in the one before.
@@ -421,7 +538,7 @@ public class TrialAcrossTheBorderTests
     [InlineData(F - 1)]
     public void AFallThatIsOverIsOverForWhoeverComesWithIt(uint fell)
     {
-        var cell = new Cell(Ground.SmallWorld) { Trial = new TrialWorld(new(Up, Whole), place => place == 0 ? StartOne : StartTwo) };
+        var cell = OneCell();
         cell.Join(One, At(-126_000, 9_000), "abc", 1);
         var lies = new Other(Two, At(-124_500), Suit: 0, Body: (byte)BodyState.Downed, Place: 2);
         for (var turn = F; turn <= F + Whole + 5; turn++)
@@ -495,6 +612,8 @@ public class TrialAcrossTheBorderTests
         world.RunTo(back);
         world.Back(server);
     }
+
+    private static Cell OneCell() => new(Ground.SmallWorld) { Trial = new TrialWorld(new(Up, Whole), place => place == 0 ? StartOne : StartTwo) };
 
     private static TrialOnTwoServers Border(State? two = null, int delayMs = 40) => new([StartOne, two ?? StartTwo], delayMs);
 
