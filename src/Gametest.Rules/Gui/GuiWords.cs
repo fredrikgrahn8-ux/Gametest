@@ -27,7 +27,7 @@ public static partial class GuiWords
     public const string SiloOpen = "The silo is open";
 
     /// <summary>What to do for more of what is left in it.</summary>
-    public const string PutDownFirstWhy = "Put something down first: [B].";
+    public const string PutDownFirstWhy = "Put something down first: [G].";
 
     /// <summary>The step starts from its beginning, since someone else has work in it.</summary>
     public const string StartsOver = "starts over";

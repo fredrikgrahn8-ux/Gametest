@@ -370,13 +370,13 @@ public class GuiNowTests
     public void WithNoRoomForMoreTheOpenSiloSaysWhyAndWhatHelps()
     {
         var heavy = Shown(AtTheRest)[0];
-        Assert.Equal((string.Empty, "The silo is open", "Put something down first: [B].", GuiDo.None), (heavy.Key, heavy.Title, heavy.Why, heavy.Does));
+        Assert.Equal((string.Empty, "The silo is open", "Put something down first: [G].", GuiDo.None), (heavy.Key, heavy.Title, heavy.Why, heavy.Does));
         Assert.Equal(["25 ore inside", "too heavy for more"], heavy.Facts);
         Assert.Equal(["25 ore inside", "too heavy for more"], OnceKnown(AtTheRest)[0].Facts);
 
         var full = AtTheRest with { Ore = 450, Carried = [.. Enumerable.Repeat(new Carried(Small, GearPlace.None), 7)] };
         Assert.Equal(["25 ore inside", "no slot for more"], Shown(full)[0].Facts);
-        Assert.Equal(("Put something down first: [B].", GuiDo.None), (Shown(full)[0].Why, Shown(full)[0].Does));
+        Assert.Equal(("Put something down first: [G].", GuiDo.None), (Shown(full)[0].Why, Shown(full)[0].Does));
 
         // Ore cannot be put down.
         var ore = Shown(AtTheRest with { Ore = 750, Carried = [Tool with { Place = GearPlace.Tool }] })[0];

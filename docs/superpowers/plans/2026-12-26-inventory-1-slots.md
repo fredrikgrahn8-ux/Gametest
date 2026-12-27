@@ -339,7 +339,7 @@ public void WhoHasRoomTakesTheRestAndTheLedgerHasIt()
 |---|---|---|
 | room (one tool put down, and lying there) | "Take 25 ore", `25 ore inside` | `FetchOre`; **not** "Pick up the cutting torch" |
 | room for 10 | "Take 10 ore", `25 ore inside`, "What does not fit stays here." | `FetchOre` |
-| no room, no goal | "The silo is open", `25 ore inside`, `too heavy for more`; "Put something down first: [B]." | none |
+| no room, no goal | "The silo is open", `25 ore inside`, `too heavy for more`; "Put something down first: [G]." | none |
 | no slot | the same with `no slot for more` | none |
 | no room, a goal | the way home, as today; Alt adds `25 ore inside` | none |
 | room, and the lock to mend | "Take 25 ore" | `FetchOre` |
@@ -489,7 +489,7 @@ public void ItNeverUsesMoreSlotsThanTheLaw()
 | 3 | [H]: the torch back in the bag | [H]: the tool back in the bag, then [R] gives it to Left |
 | 4 | [B]: two squares, points at the torch, drags it to the last square | |
 | 5 | both lift, fast: "You took 475 ore", "25 are left: too heavy" | "You took 500 ore"; does **not** press E |
-| 6 | [B], puts the breaching tool down, closes; "Take 25 ore", [E]: "You took 25 ore", "nothing is left" | |
+| 6 | [G] puts down the first thing carried, the torch; "Take 25 ore", [E]: "You took 25 ore", "nothing is left" | |
 
   In the log: `take` 475 and 500 booked, `ore: player 1 fetched 25 ore from the silo, 0 left`. The film's stills are looked at, not only the log.
 - [ ] **Step 3: The take-over.** The same start; after the lift the silo's cell server is stopped, and Left fetches from the next. Expected: 500 on player 1 and 0 in the silo in the ledger, and no line said twice.

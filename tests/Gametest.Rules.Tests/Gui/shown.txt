@@ -901,14 +901,14 @@ known: Card BottomMiddle {6} [E] Take 10 ore, 25 ore inside (more)
 Alt: Card BottomMiddle {12} [E] Take 10 ore, 25 ore inside // What does not fit stays here.
 Alt: Self BottomLeft {9} 0.0 cells on your account, 465 ore, 18.6 kg
 == some ore is left: too heavy
-new: Card BottomMiddle {15} The silo is open, 25 ore inside, too heavy for more // Put something down first: [B].
+new: Card BottomMiddle {15} The silo is open, 25 ore inside, too heavy for more // Put something down first: [G].
 known: Card BottomMiddle {11} The silo is open, 25 ore inside, too heavy for more (more)
-Alt: Card BottomMiddle {15} The silo is open, 25 ore inside, too heavy for more // Put something down first: [B].
+Alt: Card BottomMiddle {15} The silo is open, 25 ore inside, too heavy for more // Put something down first: [G].
 Alt: Self BottomLeft {9} 0.0 cells on your account, 475 ore, 19.0 kg
 == some ore is left: no slot
-new: Card BottomMiddle {15} The silo is open, 25 ore inside, no slot for more // Put something down first: [B].
+new: Card BottomMiddle {15} The silo is open, 25 ore inside, no slot for more // Put something down first: [G].
 known: Card BottomMiddle {11} The silo is open, 25 ore inside, no slot for more (more)
-Alt: Card BottomMiddle {15} The silo is open, 25 ore inside, no slot for more // Put something down first: [B].
+Alt: Card BottomMiddle {15} The silo is open, 25 ore inside, no slot for more // Put something down first: [G].
 Alt: Self BottomLeft {9} 0.0 cells on your account, 450 ore, 18.0 kg
 == some ore is left: no room, and nothing to put down
 new: Card BottomMiddle {11} The silo is open, 25 ore inside, too heavy for more

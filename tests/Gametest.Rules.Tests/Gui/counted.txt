@@ -106,7 +106,7 @@ still "starts it over" | Press [K] again to take it over: it starts over.
 how | Press [K] to try again later.
 how | Press a number. [E] closes it.
 still "are left" | Put something down and take it, or come back.
-still "for more" | Put something down first: [B].
+still "for more" | Put something down first: [G].
 how | Quiet work sets off no alarm.
 how | She buys ore for cells. Come back when you carry some.
 how | She pays in cells.

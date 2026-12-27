@@ -188,7 +188,7 @@ public sealed class GameSays
         }
 
         // Once, when the lift is done: what is fetched after it has a word of its own. Who comes to a silo that is open is told
-        // what they hold.
+        // what they hold, when it is known by then. A window that joins again hears of no ore first, and is told nothing.
         if (GuiMatch.IsLifted(told) && !GuiMatch.IsLifted(before) && told.Carried is { } carried && carried > (before?.Carried ?? 0))
         {
             Say(before is not null && told.Ore > 0 ? new Word(WordKind.OreTaken, carried - (before.Carried ?? 0)) { Left = told.Ore } : new Word(WordKind.OreTaken, carried), nowMs);
