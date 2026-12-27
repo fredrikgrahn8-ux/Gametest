@@ -40,7 +40,7 @@ and answered "ja". It had been described as: nothing to play, only what comes ou
 - **Whole numbers, no `double`, `float`, `Math.Sqrt` or `sin`.** The units, written in every name or comment where they stand: time in turns (ten a second); suit, body and harm in **tenths of a point**; heat in **hundredths of a point**, 0 to 10 000; lock in **hundredths of a percent**, 0 to 10 000; shares in thousandths.
 - **One rounding.** Everything that makes a hit more or less is multiplied exactly, as a fraction, and rounded once at the end: to the nearest tenth of a point, a half upwards. So the order of the factors can never matter.
 - A state is kept as "from turn N" or "until turn N", never as a countdown: turn numbers may skip or repeat (`CellHost.cs:255`).
-- **No figure of the fight in C#.** The tests of the rules use figures of their own, all unlike the file's, so that one written into a rule is caught and a turned one breaks no test. No test names a value of `cluster/fight.json`.
+- **No figure of the fight in C#.** The tests of the rules use figures of their own, all unlike the file's, so that one written into a rule is caught and a turned one breaks no test. No test names a value of `cluster/fight.json`. One test file alone holds figures of the tried page, `FightKnownFightsTests`: a record of what the owner tried, which is not turned when the file is.
 - What runs each turn allocates nothing: no LINQ, no boxing, no closures; `for` over arrays and lists, `foreach` over the concrete `Dictionary`.
 - A test asserts counts and allocations, **never milliseconds**.
 - Never edited: `.github/`, `.claude/`, any `CLAUDE.md`, `docs/ai-handover.md`, `docs/first-day.md`, `sentences/`, `recipes/`, `look/`, `proportions/`, `thresholds/`, `baselines/`, `measures/`, `bank/`, `Directory.Build.*`, `.editorconfig`, `*.globalconfig`.
@@ -112,7 +112,7 @@ public sealed record FightAbilityFigures(
     int HarmTenths,         // 0 to 100 000
     int Heat,               // hundredths, 0 to 10 000; a reply may go down to -10 000
     int RecoveryTurns,      // from the press, 0 to 36 000
-    bool GoesWhenOver);     // a reply that goes also when he is overheated
+    bool GoesWhenOver);     // a reply that goes also when he is overheated; refused for the others
 
 public sealed record FightFigures      // each an init property that refuses what is outside its limits
 {
@@ -152,7 +152,7 @@ StoppedHeatPerMille = 300, StoppedRecoveryPerMille = 600,
 ```
 
 - [ ] **Step 2: Write the failing tests.**
-  - `FightFiguresTests`: `AFigureOutsideItsLimitsIsRefused`, a theory with one row for each property at one below its least and one above its most (`Ours with { … }`), by `ThrowAssert.Named(<property>, …)`; `AHeavyHasAnAimAndNoOtherHas` (heavy with 0, action and reply with 1: refused); `OnlyAReplyCools` (action and heavy with heat -1: refused); `EveryAbilityHasItsFigures` (a dictionary without one, and one with `(FightAbility)99`: refused naming `Abilities`); `Of((FightAbility)99)` and `Of(0)` are null, `Of(CoveringFire)!.AimTurns` is 6; a change to the dictionary handed in changes nothing afterwards.
+  - `FightFiguresTests`: `AFigureOutsideItsLimitsIsRefused`, a theory with one row for each property at one below its least and one above its most (`Ours with { … }`), by `ThrowAssert.Named(<property>, …)`; `AHeavyHasAnAimAndNoOtherHas` (heavy with 0, action and reply with 1: refused); `OnlyAReplyCools` (action and heavy with heat -1: refused); `OnlyAReplyIsSaidToGoWhenOverheated` (action and heavy with true: refused); `EveryAbilityHasItsFigures` (a dictionary without one, and one with `(FightAbility)99`: refused naming `Abilities`); `Of((FightAbility)99)` and `Of(0)` are null, `Of(CoveringFire)!.AimTurns` is 6; a change to the dictionary handed in changes nothing afterwards.
   - `FightFileTests` with a JSON text of its own in the form of Step 4 and the values of `Ours` said in seconds, points and percent (pause 1.0, cools 3 a second, lock loses 0.5 a point, stopped 30 and 60 %, …): `AFileBecomesWholeUnits` asserts every property and every row; `ABadFileIsRefusedByName`, a theory that changes one thing and asserts that the message holds the name:
 
 | Changed to | The message holds |
@@ -168,6 +168,8 @@ StoppedHeatPerMille = 300, StoppedRecoveryPerMille = 600,
 | `coolingPulse` left out | `coolingPulse` |
 | a row `"coolingPuls"` | `coolingPuls` |
 | `aimSeconds` on `controlledBurst` | `AimTurns` |
+| `harm` left out of any of the three | `'harm'` |
+| `goesWhenOverheated` true on `controlledBurst` or `coveringFire` | its name and `GoesWhenOver` |
 | `not json` | `fight.json` |
 
   - `TheGamesOwnFileIsWhole`: `cluster/fight.json`, found from `Gametest.slnx` as `PresetPlacesTests` finds the presets, parses. **It asserts no value.**
@@ -201,12 +203,12 @@ StoppedHeatPerMille = 300, StoppedRecoveryPerMille = 600,
   "abilities": {
     "controlledBurst": { "kind": "action", "harm": 24, "heat": 7, "recoverySeconds": 0 },
     "coveringFire": { "kind": "heavy", "aimSeconds": 1.2, "harm": 80, "heat": 20, "recoverySeconds": 7 },
-    "coolingPulse": { "kind": "reply", "heat": -30, "recoverySeconds": 16, "goesWhenOverheated": true }
+    "coolingPulse": { "kind": "reply", "harm": 0, "heat": -30, "recoverySeconds": 16, "goesWhenOverheated": true }
   }
 }
 ```
 
-- [ ] **Step 5: Implement.** The limits sit in the init accessors (`init => field = Within(value, least, most)`), `SiloNumbers` is the pattern for the wording. `FightFile` reads into private records of `decimal` with `new JsonSerializerOptions(JsonSerializerOptions.Strict) { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, ReadCommentHandling = JsonCommentHandling.Skip }`, which already refuses unknown, missing and doubled names; `aimSeconds`, `harm` and `goesWhenOverheated` alone may be left out and are 0, 0 and false. Every figure goes through one function that multiplies by what makes it whole and refuses what is not: seconds × 10, points × 10, heat × 100, `coolsPerSecond` × 10, `growsPercent…` × 10, `losesPercentPerPoint` × 10, percent × 10 to thousandths. An `ArgumentOutOfRangeException` from the records and a `JsonException` become an `InvalidDataException` whose sentence begins with `fight.json`.
+- [ ] **Step 5: Implement.** The limits sit in the init accessors (`init => field = Within(value, least, most)`), `SiloNumbers` is the pattern for the wording. `FightFile` reads into private records of `decimal` with `new JsonSerializerOptions(JsonSerializerOptions.Strict) { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, ReadCommentHandling = JsonCommentHandling.Skip }`, which already refuses unknown, missing and doubled names; `aimSeconds` and `goesWhenOverheated` alone may be left out and are 0 and false. `harm` is always written out, also where it is 0: a weapon without it would fire and do nothing. Every figure goes through one function that multiplies by what makes it whole and refuses what is not: seconds × 10, points × 10, heat × 100, `coolsPerSecond` × 10, `growsPercent…` × 10, `losesPercentPerPoint` × 10, percent × 10 to thousandths. An `ArgumentOutOfRangeException` from the records and a `JsonException` become an `InvalidDataException` whose sentence begins with `fight.json`.
 - [ ] **Step 6: Run** the two commands again. Expected: PASS. Then lay the file beside `KEYS`, `LASTS` and `step` of the page (`burst`, `cover`, `cool`; `0.45`, `7.5`, `3`, `0.6`, `1.3`) by eye; every figure agrees.
 - [ ] **Step 7: Commit** `The figures of the fight in one file, and a check that refuses a bad one`
 
@@ -396,14 +398,14 @@ public sealed class FightTurn(FightFigures figures, ulong seed)     // the seed 
 }
 ```
 
-`HarmTenths` is what the shot was worth, also when he had less left.
+`HarmTenths` is what the shot was worth, also when he had less left. It is the server's: whoever is told it can reckon the throw back from it. A player is told what the suit has left, and which third the throw was in.
 
 **The turn, in this order.** Steps 1 to 4 read others only as they stood after step 1, and whatever one does to somebody else, and to one's own heat, waits for step 5. That is all that makes the order of people and presses mean nothing.
 
 1. **Time.** For each who is not down: the turns passed since `Reckoned` (none if the turn is the same or older) cool his heat. His mark goes if the marked one is not among `people` or is down; else his lock goes by `Sight`, the marked one's `Shows(turn)` and the turns passed. `Reckoned` becomes the turn, never an older one.
-2. **Aims.** One who aims and moves, in a turn after `AimsFrom`: *Broke*. Half the heat (`StoppedHeatPerMille`) is added, `ActsFrom` = `AimsFrom` + pause, ready from this turn + half the recovery (`StoppedRecoveryPerMille`). One who aims and whose `GoesAt` is reached: it goes off (step 4).
+2. **Aims.** One who aims and moves, in a turn after `AimsFrom` and no later than `GoesAt`: *Broke*. (If the turn `GoesAt` was left out, the shot goes in the next one that is run, whether he moves by then or not: he has stood his time out.) Half the heat (`StoppedHeatPerMille`) is added, `ActsFrom` = `AimsFrom` + pause, ready from this turn + half the recovery (`StoppedRecoveryPerMille`). One who aims and whose `GoesAt` is reached: it goes off (step 4).
 3. **Presses,** in the order given; one whose `Who` is not among `people` is passed over without a word. `MayPress` refuses: *Refused*. Else the recovery counts from now, and his own clocks move at once, so that his next press in the same turn is judged by them. A reply: `RepliesFrom` = turn + `BetweenRepliesTurns`, goes off now. An action: `ActsFrom` = turn + pause, goes off now. A heavy: `AimsFrom`, `GoesAt` = turn + aim, `ActsFrom` = turn + aim + pause: *Began*.
-4. **Going off.** Its heat is added. With harm: he shows until turn + `ShowsTurns`; `GetsThere` is asked, and the harm reckoned from it times the throw (`FightChance.Of`, Task 6), his lock, his heat and the other's heat as they stood after step 1. A heavy with nobody marked or 0 there: *Stopped*, and only half the heat, ready from this turn + half the recovery. All else: *Went*, an action also with 0.
+4. **Going off.** Its heat is added. With harm: he shows until turn + `ShowsTurns`; `GetsThere` is asked, and the harm reckoned from it times the throw (`FightChance.Of`, Task 6), his lock and the other's heat as they stood after step 1, and his own heat as it stood then **with the heat of this shot added**, held at `Full`: as on the page the owner tried, a shot feels the heat it makes itself. It never feels that of another press in the same turn, so the order still means nothing. A heavy with nobody marked or 0 there: *Stopped*, and only half the heat, ready from this turn + half the recovery. All else: *Went*, an action also with 0.
 5. **What was done.** Each hit is taken from suit and body, and costs the one who is hit lock if the shooter is the one he has marked. Whoever has no body left and had before: *Fell*, his aim and his mark gone. Then everybody's heat: all that was added in the turn as one sum, held within 0 and `Full` once.
 
 An event gets its number (`++Told`) when it is made. The sum of heat of the turn may lie in an internal field of `Fighter`.
@@ -412,10 +414,13 @@ An event gets its number (`++Told`) when it is made. The sum of heat of the turn
   - `TwoWhoPressInTheSameTurnBothHit`: suits 0, bodies 200; both press `ControlledBurst`: both are down, two *Went* with 210 and two *Fell*. The same with the presses the other way round.
   - `APressEachPauseAndNotSooner`: 1 presses the burst each turn 101 to 130: it goes at 101, 111 and 121, and 27 are refused with `Pause`.
   - `OneActionAndOneReplyATurn`: presses burst, burst, pulse, pulse: *Went*, *Refused* `Pause`, *Went*, *Refused* `Pause`.
-  - `ShotAndPulseInOneTurnAreOneSum`: heat 7030: the harm is that of 7000 (168), the heat after is 7000 + 900 − 2000 = 5900. In both orders. And heat 130: after is 0, not 900.
+  - `ShotAndPulseInOneTurnAreOneSum`: heat 7030: the harm is that of 7000 and the shot's own 900 (155.4, so 155), the heat after is 7000 + 900 − 2000 = 5900. In both orders. And heat 130: after is 0, not 900.
+  - `AShotFeelsTheHeatItMakes`: a burst that ends at the limit 4000 does 210, one from 4600 does 189, one at full heat 126; a heavy that goes at 3500 is taken to 6000 by its own heat and does 867.
+  - `FightKnownFightsTests.HeFallsWhenThePageSaysSo`: with the page's figures and no chance, one who shoots without waiting fells one who does not answer 156, 240 and 516 turns after his first press, with 11, 17 and 36 shots, when 1000, 600 and 370 thousandths get there: the combat plan's known fights.
+  - `FightLimitsTests`: a fight with every figure at its most and one with every figure at its least keep within what one can have, and the largest hit there can be, 200 000 points, has room.
   - `AHeavyGoesWhenItsAimIsDone`: pressed at 101: *Began* until 107, and heat stays 0; at 107 *Went* with 1000 and heat 2500; `ActsFrom` 117; ready from 156.
   - `AReplyDoesNotDisturbTheAim`: a pulse at 103: the shot still goes at 107.
-  - `AStepBreaksTheAim`: walks at 104: *Broke*, heat 750, `ActsFrom` 111, ready from 104 + 33 = 137, nothing at 107. Walking in turn 101 itself breaks nothing.
+  - `AStepBreaksTheAim`: walks at 104: *Broke*, heat 750, `ActsFrom` 111, ready from 104 + 33 = 137, nothing at 107. Walking in turn 101 itself breaks nothing. `AStepAfterTheTurnTheAimWasDoneInBreaksNothing`: turn 106 is run, 107 is not, and he walks in 108: *Went*.
   - `AHeavyThatGetsNowhereCostsHalf`: 0 gets there at 107: *Stopped*, heat 750, ready from 140, `ActsFrom` 117. The same when the marked one is gone at 107.
   - `AQuickShotThatGetsNowhereCostsAll`: *Went* with 0, heat 900.
   - `AHitCostsLockOnTheShooterAlone`: 1 hits 2, whose lock on 1 is full: 10 000 − 210 × 5 = 8950. With 2 marking a third, that lock stays 10 000.

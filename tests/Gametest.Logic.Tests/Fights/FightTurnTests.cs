@@ -101,10 +101,11 @@ public class FightTurnTests
         Assert.Equal((101u, 191u), (two.One.ReadyFrom(Burst), two.One.ReadyFrom(Pulse)));
     }
 
-    // It cools by 30 first. The shot is worth what the heat before both makes it, and the two are added before anything is held within 0 and full.
+    // It cools by 30 first. The shot is worth what the heat before both and its own make it, 7900 in the first two rows, and never
+    // what the pulse makes it. The two are added before anything is held within 0 and full.
     [Theory]
-    [InlineData(7030, Burst, Pulse, 168, 5900)]
-    [InlineData(7030, Pulse, Burst, 168, 5900)]
+    [InlineData(7030, Burst, Pulse, 155, 5900)] // 155.4
+    [InlineData(7030, Pulse, Burst, 155, 5900)]
     [InlineData(130, Burst, Pulse, 210, 0)]
     [InlineData(130, Pulse, Burst, 210, 0)]
     public void ShotAndPulseInOneTurnAreOneSum(int heat, FightAbility first, FightAbility second, int harm, int after)
@@ -113,6 +114,26 @@ public class FightTurnTests
         two.One.Heat = heat;
         var told = two.Run(101, new(1, first), new(1, second));
         Assert.Equal(harm, Assert.Single(told, e => e.Ability == Burst).HarmTenths);
+        Assert.Equal(after, two.One.Heat);
+    }
+
+    // As on the page the owner tried: the heat of the shot comes first, and then its harm. It cools by 30 a turn before that.
+    [Theory]
+    [InlineData(Burst, 3_130, 210, 4_000)]   // its own heat takes it to the limit and not over
+    [InlineData(Burst, 4_630, 189, 5_500)]   // it would be 201.6 at the 4600 he had before it
+    [InlineData(Burst, 10_000, 126, 10_000)] // no hotter than full
+    [InlineData(Fire, 3_710, 867, 6_000)]    // it goes at 3500, under the limit: 866.67
+    public void AShotFeelsTheHeatItMakes(FightAbility ability, int heat, int harm, int after)
+    {
+        var two = Two();
+        two.One.Heat = heat;
+        var told = two.Run(101, new FightPress(1, ability));
+        if (ability == Fire)
+        {
+            told = two.Run(107);
+        }
+
+        Assert.Equal((FightEventKind.Went, harm), (told[^1].Kind, told[^1].HarmTenths));
         Assert.Equal(after, two.One.Heat);
     }
 
@@ -173,6 +194,21 @@ public class FightTurnTests
         two.One.Movement = Movement.Walking;
         Assert.Equal([new FightEvent(107, 1, 2, FightEventKind.Broke, Fire)], two.Run(107));
         Assert.Equal((2000, 111u, 140u), (two.Other.SuitTenths, two.One.ActsFrom, two.One.ReadyFrom(Fire)));
+    }
+
+    // He has stood his time out. That the server left out the turn in which the shot was to go is no fault of his.
+    [Theory]
+    [InlineData(Movement.Walking)]
+    [InlineData(Movement.Running)]
+    public void AStepAfterTheTurnTheAimWasDoneInBreaksNothing(Movement goesOn)
+    {
+        var two = Two();
+        two.Run(101, new FightPress(1, Fire));
+        Assert.Empty(two.Run(106));
+        two.One.Movement = goesOn;
+        Assert.Equal([new FightEvent(108, 1, 2, FightEventKind.Went, Fire, At: 2, HarmTenths: 1000)], two.Run(108));
+        Assert.Equal((2500, 117u, 156u), (two.One.Heat, two.One.ActsFrom, two.One.ReadyFrom(Fire)));
+        Assert.Null(two.One.Aims);
     }
 
     [Theory]

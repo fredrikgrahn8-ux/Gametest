@@ -3,9 +3,10 @@ namespace Gametest.Logic.Fights;
 /// <summary>
 /// One turn of a fight: everybody and all their presses at once, judged as it stood when the turn began, once its time had passed.
 /// What one does to another, and to one's own heat, is held back until all are judged, so the order of people and presses
-/// means nothing; only each one's own presses are taken in the order they came. A heavy whose turn was left out goes in the next
-/// one that is run, but the pause after it is counted from when it was to go: after a stall as long as the pause, a quick shot
-/// pressed in that turn goes too. One for each cell, and for one thread: it keeps its working list from turn to turn.
+/// means nothing; only each one's own presses are taken in the order they came. A shot feels the heat it makes itself, never that
+/// of another press in the same turn. A heavy whose turn was left out goes in the next one that is run, also when he has begun to
+/// move by then: he has stood his time out. But the pause after it is counted from when it was to go: after a stall as long as the
+/// pause, a quick shot pressed in that turn goes too. One for each cell, and for one thread: it keeps its working list from turn to turn.
 /// </summary>
 /// <param name="figures">The figures of the fight.</param>
 /// <param name="seed">The server's secret seed: the throws of <see cref="FightChance"/> are reckoned from it.</param>
@@ -69,7 +70,7 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
         }
     }
 
-    // Step 2: a step breaks an aim, but not the step he pressed it in. An aim that is done goes off.
+    // Step 2: a step breaks an aim, but neither the step he pressed it in nor one after the turn it was done in. An aim that is done goes off.
     private void SeeToAims(uint turn, Dictionary<int, Fighter> people, IFightGround ground, List<FightEvent> events)
     {
         foreach (var (_, he) in people)
@@ -79,7 +80,7 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
                 continue;
             }
 
-            if (he.Movement != Movement.Still && turn > he.AimsFrom)
+            if (he.Movement != Movement.Still && turn > he.AimsFrom && turn <= he.GoesAt)
             {
                 he.ActsFrom = he.AimsFrom + (uint)figures.PauseTurns;
                 he.EndAim();
@@ -149,7 +150,7 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
         if (target is not null)
         {
             var share = FightShare.Whole.Times(gets).Times(FightChance.Of(seed, turn, he.Id, ability, figures));
-            harm = FightHarm.Of(fired, he.Lock, he.Heat, target.Heat, share, figures);
+            harm = FightHarm.Of(fired, he.Lock, FightHeat.With(he.Heat, fired.Heat), target.Heat, share, figures);
             _hits.Add(new(he.Id, target, harm));
         }
 

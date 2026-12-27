@@ -11,7 +11,7 @@ public static class FightHarm
     /// <summary>What a shot takes from the one it hits: by the lock, the heat of the one who shoots, how much of it gets there, and for a heavy whether the one hit is overheated.</summary>
     /// <param name="ability">The figures of what is fired.</param>
     /// <param name="lockNow">The lock of the one who shoots, in hundredths of a percent, 0 to 10 000.</param>
-    /// <param name="shooterHeat">The heat of the one who shoots, in hundredths of a point, 0 to 10 000.</param>
+    /// <param name="shooterHeat">The heat of the one who shoots, with what this very shot heats him, in hundredths of a point, 0 to 10 000.</param>
     /// <param name="targetHeat">The heat of the one hit, in hundredths of a point, 0 to 10 000.</param>
     /// <param name="gets">How much of the shot gets there. Whatever else shall count, the throw too, is multiplied into it by the caller: there is room for a few factors in thousandths, not for many.</param>
     /// <param name="figures">The figures of the fight.</param>
