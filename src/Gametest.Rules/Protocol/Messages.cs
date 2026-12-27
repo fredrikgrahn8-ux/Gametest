@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 40;
+    public const int Version = 41;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -123,7 +123,8 @@ public sealed record PlayerState(
 /// <c>Gametest.Logic.HelmetKind</c> as a byte: 0 simple, 1 sensor. <paramref name="DayMs"/> is the time of day, in
 /// milliseconds into the four-hour day (<c>Gametest.Rules.DayClock</c>), and <paramref name="DayFixed"/> whether the
 /// preset pins it, so the client does not run it on. <paramref name="Outpost"/> is whether the world has the outpost and
-/// its zones, and <paramref name="BuoyLine"/> whether the line of buoys stands across the valley.
+/// its zones, <paramref name="BuoyLine"/> whether the line of buoys stands across the valley, and <paramref name="Car"/>
+/// whether the world has the fallen lift car.
 /// </summary>
 [MessagePackObject]
 public sealed record Welcome(
@@ -138,7 +139,8 @@ public sealed record Welcome(
     [property: Key(8)] bool WorkSites = false,
     [property: Key(9)] bool Silo = false,
     [property: Key(10)] bool Outpost = false,
-    [property: Key(11)] bool BuoyLine = false) : IMessage;
+    [property: Key(11)] bool BuoyLine = false,
+    [property: Key(12)] bool Car = false) : IMessage;
 
 /// <summary>
 /// One other player's state in a <see cref="WorldState"/>: <paramref name="NoticesYou"/> is how this other takes in

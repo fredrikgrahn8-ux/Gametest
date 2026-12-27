@@ -262,7 +262,7 @@ public class PersonDeedsTests
     {
         var seen = new PersonSeen { Speed = 1.4, Strolls = strolls, Aims = aims };
 
-        Assert.Equal(new Going(1.4, calm), seen.Goes);
+        Assert.Equal(new Going(1.4, calm, IsShouldered: aims), seen.Goes);
         Assert.Equal(strolls, seen.Strolls);
     }
 

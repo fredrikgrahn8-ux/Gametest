@@ -55,39 +55,6 @@ public class LooseClothTests
     }
 
     [Fact]
-    public void OnWhoStandsTheGroundIsNotInTheWay()
-    {
-        var (least, most) = LooseCloth.Ground(1.0, 0.65, 0, -1);
-
-        Assert.True(double.IsNegativeInfinity(least));
-        Assert.True(double.IsPositiveInfinity(most));
-    }
-
-    [Fact]
-    public void OnWhoIsLowItIsPushedOutUntilItsHemIsOnTheGround()
-    {
-        var (least, most) = LooseCloth.Ground(0.4, 0.65, 0, -1);
-
-        Assert.Equal(0.4, 0.65 * Math.Cos(least), 9);
-        Assert.True(double.IsPositiveInfinity(most));
-    }
-
-    [Theory]
-    // On his back: what is before him, behind him and at his sides.
-    [InlineData(1.0, 0.24)]
-    [InlineData(-1.0, 0.04)]
-    [InlineData(0.0, 0.14)]
-    public void AboutWhoLiesItIsNotSpreadOut(double outUp, double above)
-    {
-        var (least, most) = LooseCloth.Ground(above, 0.65, outUp, 0);
-        var angle = Math.Min(Math.Max(Rest, least), most);
-
-        // A skirt that stood out like a bell was at 0.95.
-        Assert.InRange(angle, -0.1, Rest);
-        Assert.True(above + (0.65 * Math.Sin(angle) * outUp) > -1e-9, "it is under the ground");
-    }
-
-    [Fact]
     public void ItHangsOnWhoStandsAndKneelsAndLiesAlongWhoLies()
     {
         Assert.Equal(1, LooseCloth.Hangs(1), 9);

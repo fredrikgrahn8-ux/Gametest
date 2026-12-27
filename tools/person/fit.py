@@ -3,7 +3,7 @@
   blender ... -P fit.py -- people.json <who> <folder of make_person.py> <today's body.gltf> <out.json>
 
 Today's figure is measured too, because the places on its chest where a butt lies are found again on the new body. What is tried out and not measured, how a
-finger and a thumb may bend, how the body stands when it aims and when it lets the weapon down, and how long the stride is in the sprint, is under "hold" in people.json.
+finger and a thumb may bend, how the body stands when it aims and when it lets the weapon down, is under "hold" in people.json.
 """
 import bpy, json, os, sys
 import numpy as np
@@ -126,7 +126,7 @@ out = {
     **({"turned": tried["turned"]} if "turned" in tried else {}),
     **{k: tried[k] for k in ("leftAcross", "leftTipped", "leftThumbAhead", "aims", "rests", "spread") if k in tried},
     "chest": {"aside": round(aside, 4), "up": round(shoulder.z - t_shoulder.z, 4), "forward": [[y, round(a - b, 4)] for (y, a), (_, b) in zip(front, t_front)]},
-    "armMetres": round(m["upper arm"] + m["forearm"], 4), "legRatio": round((m["thigh"] + m["shin"]) / 0.8876, 4), "sprintStride": tried.get("sprintStride", 1), "lidTurn": round(made["lid"]["r"], 3),
+    "armMetres": round(m["upper arm"] + m["forearm"], 4), "legRatio": round((m["thigh"] + m["shin"]) / 0.8876, 4), "lidTurn": round(made["lid"]["r"], 3),
 }
 with open(allowed(A[4]), "w") as f:
     f.write("{\n" + ",\n".join(f"  {json.dumps(k)}: {json.dumps(v)}" for k, v in out.items()) + "\n}\n")

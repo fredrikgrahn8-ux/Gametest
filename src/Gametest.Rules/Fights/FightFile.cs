@@ -1,0 +1,133 @@
+using System.Globalization;
+using System.Text.Json;
+using Gametest.Logic.Fights;
+
+namespace Gametest.Rules.Fights;
+
+/// <summary>
+/// The file cluster/fight.json, where every figure of a fight stands: in seconds, points and percent, as one speaks of them,
+/// and from there to the whole units of <see cref="FightFigures"/>. A name that is misspelt, missing or there twice is refused,
+/// and so is a figure that does not come out whole.
+/// </summary>
+public static class FightFile
+{
+    private const string Name = "fight.json";
+
+    private static readonly JsonSerializerOptions Options = new(JsonSerializerOptions.Strict)
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+    };
+
+    /// <summary>Reads the figures from the file's text.</summary>
+    /// <param name="json">The file's text.</param>
+    /// <returns>The figures.</returns>
+    /// <exception cref="InvalidDataException">The text is not in the form, or a figure is outside its limits; the message says which.</exception>
+    public static FightFigures Parse(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        try
+        {
+            return Figures(JsonSerializer.Deserialize<Said>(json, Options) ?? throw new InvalidDataException($"{Name} says nothing"));
+        }
+        catch (Exception e) when (e is JsonException or ArgumentOutOfRangeException)
+        {
+            throw Refused(e.Message, e);
+        }
+    }
+
+    private static FightFigures Figures(Said said) => new()
+    {
+        PauseTurns = Turns(said.PauseSeconds, "pauseSeconds"),
+        BetweenRepliesTurns = Turns(said.BetweenRepliesSeconds, "betweenRepliesSeconds"),
+        SuitTenths = Tenths(said.SuitPoints, "suitPoints"),
+        BodyTenths = Tenths(said.BodyPoints, "bodyPoints"),
+        HarmVariesPerMille = Thousandths(said.HarmVariesPercent, "harmVariesPercent"),
+        HeatCools = HundredthsATurn(said.Heat.CoolsPerSecond, "heat.coolsPerSecond"),
+        HeatCostsFrom = Hundredths(said.Heat.CostsFrom, "heat.costsFrom"),
+        HeatCostsPerMille = Thousandths(said.Heat.CostsPercentAtFull, "heat.costsPercentAtFull"),
+        HeatOverFrom = Hundredths(said.Heat.OverheatedFrom, "heat.overheatedFrom"),
+        OverHarmPerMille = Thousandths(said.Heat.HeavyHarmPercentWhenOverheated, "heat.heavyHarmPercentWhenOverheated"),
+        LockGrows = HundredthsATurn(said.Lock.GrowsPercentPerSecond, "lock.growsPercentPerSecond"),
+        LockGrowsSlow = HundredthsATurn(said.Lock.GrowsPercentPerSecondOnOneStillAndSilent, "lock.growsPercentPerSecondOnOneStillAndSilent"),
+        ShowsTurns = Turns(said.Lock.ShowsSecondsAfterAShot, "lock.showsSecondsAfterAShot"),
+        LockLostPerTenth = Whole(said.Lock.LosesPercentPerPoint, 10, "hundredths of a percent for each tenth of a point", "lock.losesPercentPerPoint"),
+        StoppedHeatPerMille = Thousandths(said.Stopped.CostsPercentOfHeat, "stopped.costsPercentOfHeat"),
+        StoppedRecoveryPerMille = Thousandths(said.Stopped.CostsPercentOfRecovery, "stopped.costsPercentOfRecovery"),
+        Abilities = new Dictionary<FightAbility, FightAbilityFigures>
+        {
+            [FightAbility.ControlledBurst] = Ability(said.Abilities.ControlledBurst, "controlledBurst"),
+            [FightAbility.CoveringFire] = Ability(said.Abilities.CoveringFire, "coveringFire"),
+            [FightAbility.CoolingPulse] = Ability(said.Abilities.CoolingPulse, "coolingPulse"),
+        },
+    };
+
+    private static FightAbilityFigures Ability(SaidAbility said, string name)
+    {
+        var kind = said.Kind switch
+        {
+            "action" => FightKind.Action,
+            "heavy" => FightKind.Heavy,
+            "reply" => FightKind.Reply,
+            _ => throw Refused($"{name}.kind is \"{said.Kind}\", and there are only action, heavy and reply"),
+        };
+        try
+        {
+            return new FightAbilityFigures(
+                kind,
+                Turns(said.AimSeconds, $"{name}.aimSeconds"),
+                Tenths(said.Harm, $"{name}.harm"),
+                Hundredths(said.Heat, $"{name}.heat"),
+                Turns(said.RecoverySeconds, $"{name}.recoverySeconds"),
+                said.GoesWhenOverheated);
+        }
+        catch (ArgumentOutOfRangeException e)
+        {
+            throw Refused($"{name}: {e.Message}", e);
+        }
+    }
+
+    private static int Turns(decimal seconds, string name) => Whole(seconds, 10, "turns, ten a second", name);
+
+    private static int Tenths(decimal points, string name) => Whole(points, 10, "tenths of a point", name);
+
+    private static int Hundredths(decimal points, string name) => Whole(points, 100, "hundredths of a point", name);
+
+    // One a second is a hundred hundredths in ten turns: ten a turn.
+    private static int HundredthsATurn(decimal perSecond, string name) => Whole(perSecond, 10, "hundredths a turn", name);
+
+    private static int Thousandths(decimal percent, string name) => Whole(percent, 10, "thousandths", name);
+
+    // The one way from what is said to a whole number: nothing is rounded.
+    private static int Whole(decimal said, int times, string units, string name)
+    {
+        if (Math.Abs(said) > int.MaxValue / times)
+        {
+            throw Refused(string.Create(CultureInfo.InvariantCulture, $"{name} is {said}, which is far outside what it can be"));
+        }
+
+        var whole = said * times;
+        return decimal.IsInteger(whole)
+            ? (int)whole
+            : throw Refused(string.Create(CultureInfo.InvariantCulture, $"{name} is {said}, which is no whole number of {units}"));
+    }
+
+    private static InvalidDataException Refused(string why, Exception? from = null) => new($"{Name}: {why.ReplaceLineEndings(" ")}", from);
+
+    // The form of the file. What has a value of its own here may be left out in it, and nothing else:
+    // not the harm, or a weapon without it would go, heat and do nothing.
+    private sealed record Said(
+        decimal PauseSeconds, decimal BetweenRepliesSeconds, decimal SuitPoints, decimal BodyPoints, decimal HarmVariesPercent,
+        SaidHeat Heat, SaidLock Lock, SaidStopped Stopped, SaidAbilities Abilities);
+
+    private sealed record SaidHeat(decimal CoolsPerSecond, decimal CostsFrom, decimal CostsPercentAtFull, decimal OverheatedFrom, decimal HeavyHarmPercentWhenOverheated);
+
+    private sealed record SaidLock(
+        decimal GrowsPercentPerSecond, decimal GrowsPercentPerSecondOnOneStillAndSilent, decimal ShowsSecondsAfterAShot, decimal LosesPercentPerPoint);
+
+    private sealed record SaidStopped(decimal CostsPercentOfHeat, decimal CostsPercentOfRecovery);
+
+    private sealed record SaidAbilities(SaidAbility ControlledBurst, SaidAbility CoveringFire, SaidAbility CoolingPulse);
+
+    private sealed record SaidAbility(string Kind, decimal Harm, decimal Heat, decimal RecoverySeconds, decimal AimSeconds = 0, bool GoesWhenOverheated = false);
+}
