@@ -192,7 +192,7 @@ public class SavingCodecTests
     }
 
     [Fact]
-    public void TheProtocolVersionIsFortyOne() => Assert.Equal(41, WireProtocol.Version);
+    public void TheProtocolVersionIsFortyTwo() => Assert.Equal(42, WireProtocol.Version);
 
     [Fact]
     public void AnInvalidSiloKeepsTheRepliesPlayersAndDoesNotFit()
