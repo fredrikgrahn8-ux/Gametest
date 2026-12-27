@@ -101,7 +101,7 @@ Names are those in `tools/suits/armour.py`. The figures are triangles for one, a
 | Backpack | Bag, air drier, or power pack with fan and ducts | bag | drier | power pack | 18 / 38 / 422 |
 | | Bottles of air | 1 | 2 | | 126 each |
 | | Pad between the pack and the back | yes | yes | yes | 18 |
-| Cloak | Short split tail behind | yes | | | 259 |
+| Cloak | Short split tail behind | yes | | | 260 |
 | With each plate | The straps that hold it | yes | yes | yes | 48 each |
 
 **Loose parts,** which go on any class and are built in the second round: ragged cape over the left shoulder, sealed hood, scarf, net.
@@ -249,15 +249,15 @@ The next six are followed by all three, as they are painted since 26 December 20
 
 | | Light | Medium | Heavy | Limit |
 |---|---|---|---|---|
-| Triangles in the suit, man / woman | 7 579 / 7 309 | 7 731 / 7 460 | 8 821 / 8 549 | |
-| As worn, with the head | 11 452 / 11 183 | 11 604 / 11 334 | 8 821 / 8 549 | 12 000 |
+| Triangles in the suit, man / woman | 7 580 / 7 309 | 7 731 / 7 460 | 8 821 / 8 549 | |
+| As worn, with the head | 11 453 / 11 183 | 11 604 / 11 334 | 8 821 / 8 549 | 12 000 |
 | Pictures | one set | one set | one set | one set a class |
-| On disk for one person, man / woman | 6.8 / 6.8 MB | 7.3 / 7.2 MB | 8.3 / 8.2 MB | |
+| On disk for one person, man / woman | 6.8 / 6.7 MB | 7.3 / 7.2 MB | 8.3 / 8.2 MB | |
 
 - Counted in the finished files on 27 December 2026, as `SuitFilesTests` counts them. The head and the eyes are 3 873 triangles for the man and 3 874 for the woman; in the heavy suit's closed helmet neither is drawn.
 - **Hair is not drawn under any of them,** since cloth goes up under the shell all round. Until 27 December 2026 it was drawn although nobody saw it, 831 triangles for the man and about 1 980 for the woman, and the medium suit was over the limit with it.
   The hunter's coat has hair that is seen, and is 11 573 for the man and 11 728 for the woman.
-- Megabytes with pictures of 4096. Three suits on two people are 44.6 MB.
+- Megabytes with pictures of 4096. Three suits on two people are 44.5 MB.
 - Three levels of detail: all, 40 % and 13 %, as for the other suits.
 - **In a match** they are seen only with a preset that has `"clothes"`, such as `clothes-medium` and `clothes-light`: the suit of each player by number. The server tells it in a message of its own after the welcome, and nothing in the rules changes.
   It goes away when a suit is a thing that is put on.
