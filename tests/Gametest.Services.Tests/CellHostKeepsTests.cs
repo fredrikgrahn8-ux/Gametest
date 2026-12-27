@@ -324,6 +324,8 @@ public class CellHostKeepsTests
         // The other server's cells; or this one came back in time, and has its own again.
         server.TakesOverFrom(fallen);
 
+        // A save turn can pass while the silo is still asked for; it is saved in the next.
+        await server.UntilAsync(() => server.Saves.Any(s => s.Silo is not null));
         await server.PastASaveTurnAsync();
         Assert.Equal([$"loads the silo of cell server {fallen}: 2 of 4 steps done, 900 ore"], server.Log.Where(l => l.Contains("the silo of cell server", StringComparison.Ordinal)));
         Assert.Equal([0, 1], server.Saves.First(s => s.Silo is not null).Silo!.Done);
