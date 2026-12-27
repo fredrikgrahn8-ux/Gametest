@@ -61,6 +61,12 @@ public class FightLoadTests(ITestOutputHelper output)
         {
             crowd.Step(turn);
             events.Clear();
+            if (turn % 10 == 0)
+            {
+                // What .NET keeps only until the next collection, such as the names of an enum, is then built anew and counted.
+                GC.Collect();
+            }
+
             var before = GC.GetAllocatedBytesForCurrentThread();
             fight.Run(turn, crowd.People, crowd.Presses, crowd, events);
             var after = GC.GetAllocatedBytesForCurrentThread();

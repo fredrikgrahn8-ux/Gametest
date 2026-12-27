@@ -474,6 +474,11 @@ public class FightTurnTests
                 two.Other.Movement = turn % 80 == 0 ? Movement.Walking : Movement.Still;
                 two.Ground.Gets[(2, 1)] = turn % 200 < 100 ? 0 : 700;
                 events.Clear();
+                if (turn % 10 == 0)
+                {
+                    GC.Collect(); // what .NET keeps only until the next collection is then built anew, and counted
+                }
+
                 two.Turn.Run(turn, two.People, presses, two.Ground, events);
                 foreach (var told in events)
                 {

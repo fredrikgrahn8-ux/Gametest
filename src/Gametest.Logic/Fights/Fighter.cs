@@ -132,7 +132,8 @@ public sealed class Fighter
     /// <summary>He takes aim no more, whether the shot went or not.</summary>
     internal void EndAim() => (Aims, AimsFrom, GoesAt) = (null, 0, 0);
 
-    private static int Known(FightAbility ability) => Enum.IsDefined(ability)
+    // The numbers run from 1 without a gap. Enum.IsDefined would allocate anew after each garbage collection.
+    private int Known(FightAbility ability) => (int)ability >= 1 && (int)ability < _readyFrom.Length
         ? (int)ability
         : throw new ArgumentOutOfRangeException(nameof(ability), ability, "no such ability");
 

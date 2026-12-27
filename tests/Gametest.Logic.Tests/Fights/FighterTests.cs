@@ -203,6 +203,14 @@ public class FighterTests
         Named("ability", Assert.Throws<ArgumentOutOfRangeException>(() => Him().SetReady((FightAbility)ability, 1)));
     }
 
+    // Whether there is such an ability is told by its number alone: a gap would let an unknown one through.
+    [Fact]
+    public void TheNumbersOfTheAbilitiesHaveNoGap()
+    {
+        var numbers = Enum.GetValues<FightAbility>().Select(ability => (int)ability).ToArray();
+        Assert.Equal(Enumerable.Range(1, numbers.Length), numbers);
+    }
+
     // Asked for everybody in every turn. The first round is not counted: what is made once is made in it.
     [Fact]
     public void AskingAllocatesNothing()
@@ -213,6 +221,11 @@ public class FighterTests
         var goes = 0;
         for (var i = 0; i < 1000; i++)
         {
+            if (i % 100 == 0)
+            {
+                GC.Collect(); // what .NET keeps only until the next collection is then built anew, and counted
+            }
+
             goes += AskAll(he);
         }
 
