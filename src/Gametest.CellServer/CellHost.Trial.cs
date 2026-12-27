@@ -42,9 +42,9 @@ public sealed partial class CellHost
         wasTrialOn = cell.IsTrialOn;
     }
 
-    // Who shot is named by their place, as they are to the one who fell.
+    // Who shot is named by their place, as they are to the one who fell. That is another number than a player's own.
     private static string ByWhat(TrialNow now) =>
         now.What != (byte)TrialHit.AimedShot ? string.Empty
         : now.By == 0 ? ", an aimed shot"
-        : string.Create(CultureInfo.InvariantCulture, $", an aimed shot by player {now.By}");
+        : string.Create(CultureInfo.InvariantCulture, $", an aimed shot by place {now.By}");
 }

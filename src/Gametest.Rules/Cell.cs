@@ -2809,7 +2809,7 @@ public sealed partial class Cell
             HoldingsAt = Turn,
             Strolls = handOver.Strolls,
             Lamp = handOver.Lamp,
-            Wait = StandsAtItsStart(handOver.State, handOver.Place, (BodyState)handOver.Body) ? new Wait() : null,
+            Wait = StandsAtItsStart(handOver.State, handOver.Place, (BodyState)handOver.Body) ? new Wait { StoodUp = handOver.DownedAt != 0 } : null,
         };
         member.SetPress(handOver.Press, handOver.PressSpent);
         member.SetFall(handOver);

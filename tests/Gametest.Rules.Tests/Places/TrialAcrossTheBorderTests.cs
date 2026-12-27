@@ -385,6 +385,24 @@ public class TrialAcrossTheBorderTests
         Assert.Empty(cell.RisenToTell());
     }
 
+    // Nobody can see from a hand-over whether one who stands exactly at its start has stood up there. But with nothing left of a fall it
+    // is not said that it stands up, nor is it put back: it is told how it stands, as anybody who comes here is. Only what it says from
+    // elsewhere is refused, and then it is put back.
+    [Fact]
+    public void WhoNeverFellIsNotToldThatItStandsUp()
+    {
+        var cell = OneCell();
+        cell.Tick(F + 70);
+        cell.Adopt(new HandOver(Two, StartTwo, 20, Place: 2));
+
+        cell.Tick(F + 71);
+
+        Assert.Empty(cell.RisenToTell());
+        Assert.Equal([(Two, new TrialNow((byte)TrialState.Whole, 0))], cell.TrialToTell());
+        Assert.Equal(UpdateResult.Refused, cell.Update(Two, new PlayerState(144, At(-124_500)), out var refusal));
+        Assert.Equal(new PutBack(144, StartTwo), refusal!.PutBack);
+    }
+
     // Heard from its start before the turn is told, it needs no telling; and one that has been shot down there meanwhile is told that.
     [Theory]
     [InlineData(false)]

@@ -846,6 +846,34 @@ public class CellTrialTests
         ], told);
     }
 
+    // Another fall puts off when all are whole, and whoever waits for that is told so: the seconds go by it, and are never out before.
+    [Fact]
+    public void ASecondFallIsToldToWhoeverWaits()
+    {
+        var cell = Pair();
+        cell.Join(3, new State(-136_000, -38_900, 0), "abc", 3, condition: AlmostDown);
+        var facts = new TrialFacts();
+        List<(uint Turn, TrialNow Message)> told = [];
+        for (var turn = 1u; turn <= F + 30 + Whole; turn++)
+        {
+            cell.Tick(turn);
+            foreach (var (_, message) in cell.TrialToTell().Where(t => t.PlayerId == One))
+            {
+                facts.Take(message, turn * TurnClock.TurnMilliseconds);
+                told.Add((turn, message));
+            }
+
+            if (turn is F or F + 30)
+            {
+                Falls(cell, turn == F ? Two : 3, turn);
+            }
+
+            Assert.Equal(facts.State == TrialState.Waits, facts.SecondsLeft(turn * TurnClock.TurnMilliseconds) > 0);
+        }
+
+        Assert.Equal([(1, new TrialNow(0, 0)), (F + 1, new TrialNow(2, 99)), (F + 31, new TrialNow(2, 99)), (F + 30 + Whole, new TrialNow(0, 0))], told);
+    }
+
     [Fact]
     public void StandingUpIsToldBeforeThePlace()
     {
