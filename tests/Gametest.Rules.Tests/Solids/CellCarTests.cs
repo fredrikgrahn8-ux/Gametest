@@ -13,7 +13,7 @@ public class CellCarTests
 
     private static readonly FightPlace Car = TheCar.Place;
     private static readonly SolidWorld WithCar = SolidWorld.Of(false, false, true);
-    private static readonly Preset FightCar = LoadFightCar();
+    private static readonly Preset FightCar = Preset.Parse(ClientProject.RepoFile("cluster", "presets", "fight-car.json"));
 
     [Fact]
     public void OneIsSeenOverTheBrakeShoeAndNotThroughAHalf()
@@ -30,7 +30,7 @@ public class CellCarTests
         var half = Named("K1");
         var behind = Beyond(a, half, Cell.DistanceCm(a, b));
         var turn = Walk(cell, 2, 60, b, b with { ZCm = half.MaxZCm + 400 }, behind);
-        cell.Update(2, new PlayerState(turn, behind));
+        Assert.Equal(UpdateResult.Updated, cell.Update(2, new PlayerState(turn * 3 / 4, behind)));
         TickThrough(cell, turn, turn + 60);
         Assert.Empty(OthersOf(cell, 1, turn + 61));
         Assert.Empty(OthersOf(cell, 2, turn + 61));
@@ -86,7 +86,7 @@ public class CellCarTests
                     for (var i = 0; i < steps + 20; i++)
                     {
                         var (nextX, nextZ) = SolidGuard.Keep(WithCar.Obstacles, x, z, x + dx, z + dz);
-                        var says = $"{thing.Name}, side {side}, at ({nextX:0.0}, {nextZ:0.0}) from the middle";
+                        var says = $"{thing.Name}, side {side}, at ({nextX - Car.XCm:0.0}, {nextZ - Car.ZCm:0.0}) from the middle";
                         Assert.False(IsInWay(nextX, nextZ), $"{says}: inside");
                         Assert.True(IsAllowed(x, z, nextX, nextZ), $"{says}: the server refuses it");
                         stopped += nextX == x && nextZ == z ? 1 : 0;
@@ -149,14 +149,15 @@ public class CellCarTests
     [Fact]
     public void WhoRunsAtTheStartIsHeardAndNotHit()
     {
-        var (marked, most, hits) = RunAtTheStarts(true);
-        Assert.True(marked);
-        Assert.Equal(0, most);
-        Assert.NotEmpty(hits);
-        Assert.All(hits, damage => Assert.Equal(0, damage));
+        Assert.All(RunAtTheStarts(true), side =>
+        {
+            Assert.True(side.Marked);
+            Assert.Equal(0, side.MostLock);
+            Assert.NotEmpty(side.Hits);
+            Assert.All(side.Hits, damage => Assert.Equal(0, damage));
+        });
 
-        var open = RunAtTheStarts(false);
-        Assert.True(open.Marked && open.MostLock > 0 && open.Hits.Exists(damage => damage > 0));
+        Assert.All(RunAtTheStarts(false), side => Assert.True(side.Marked && side.MostLock > 0 && side.Hits.Exists(damage => damage > 0)));
     }
 
     [Fact]
@@ -207,14 +208,19 @@ public class CellCarTests
     [Fact]
     public void TheWelcomeSaysThatTheCarIsThere() => Assert.True(new Cell { Car = true }.Join(1, At(0, 0), "abc").Car);
 
-    // A hundred turns of the server, with three states sent in four of them, as a client does. Whether 1 got a mark on 2, how good its
-    // lock on it ever was, and what each of its shots did.
-    private static (bool Marked, int MostLock, List<int> Hits) RunAtTheStarts(bool car)
+    // No other test sees it: without this line the preset says that the car is there, and the world has none.
+    [Fact]
+    public void TheCellServerGivesItsCellThePresetsCar() =>
+        Assert.Contains("Car = preset.Car,", ClientProject.RepoFile("src", "Gametest.CellServer", "Program.cs"), StringComparison.Ordinal);
+
+    // A hundred turns of the server, with three states sent in four of them, as a client does. For each of the two: whether it got a
+    // mark on the other, how good its lock on it ever was, and what each of its shots did.
+    private static (bool Marked, int MostLock, List<int> Hits)[] RunAtTheStarts(bool car)
     {
         State[] starts = [FightCar.PlaceFor(0), FightCar.PlaceFor(1)];
         var cell = World(car, starts);
-        var (marked, most, sent) = (false, 0, 0u);
-        List<int> hits = [];
+        var sent = 0u;
+        (bool Marked, int MostLock, List<int> Hits)[] sides = [(false, 0, []), (false, 0, [])];
         for (var turn = 1u; turn <= 100; turn++)
         {
             if (turn * 3 / 4 is var now && now != sent)
@@ -229,15 +235,18 @@ public class CellCarTests
             }
 
             cell.Tick(turn);
-            marked |= cell.Mark(1) == 2;
-            most = Math.Max(most, LockOf(cell, 1));
-            if (cell.Fire(1) is { } shot)
+            for (var i = 0; i < 2; i++)
             {
-                hits.Add(shot.Damage);
+                sides[i].Marked |= cell.Mark(i + 1) == 2 - i;
+                sides[i].MostLock = Math.Max(sides[i].MostLock, LockOf(cell, i + 1));
+                if (cell.Fire(i + 1) is { } shot)
+                {
+                    sides[i].Hits.Add(shot.Damage);
+                }
             }
         }
 
-        return (marked, most, hits);
+        return sides;
     }
 
     private static State At(int xCm, int zCm) => new(xCm, zCm, 0);
@@ -304,16 +313,5 @@ public class CellCarTests
         }
 
         return turn;
-    }
-
-    private static Preset LoadFightCar()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(dir!.FullName, "Gametest.slnx")))
-        {
-            dir = dir.Parent;
-        }
-
-        return Preset.Parse(File.ReadAllText(Path.Combine(dir.FullName, "cluster", "presets", "fight-car.json")));
     }
 }
