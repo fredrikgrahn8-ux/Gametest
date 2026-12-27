@@ -99,6 +99,8 @@ public class CellFlowTests
     public void ChargeHandedInAtTheBankUnderItsOwnKeyHolds() =>
         Assert.True(Count(more: new LedgerTransferRow("deposit-8-1-70", "thing:8", "player:1", 900, "cells")).BurnHolds);
 
+    private static Figures Figures => new(HandOvers: 40, CellMoves: 3, BotsConnected: 30, BotsStarted: 30, HistoryRows: 500, Cheaters: 1, CheaterPutBacks: 130, HonestPutBacks: 0, CheaterSeconds: 60, HandOversCarrying: 10);
+
     private static LedgerTransferRow[] Rows(BookRequest b) =>
         [new(b.Key, b.From, b.To, b.Amount, b.Asset), .. b.And.Select(l => new LedgerTransferRow(b.Key, l.From, l.To, l.Amount, l.Asset))];
 
@@ -122,6 +124,9 @@ public class CellFlowTests
         Assert.True(counts.Flow.Holds);
         Assert.True(counts.Flow.ThingsHold);
         Assert.True(counts.BurnHolds);
+        Assert.Equal((before.ThingsRunDown, 1), (counts.ThingsRunDown, counts.ThingsThrownAway));
+        Assert.Contains(Verdict.Lines(new Counts(0, 0, 0), Figures, null, before), l => l.Contains("charged 12000 - burned 2780 = held 8220 Wh", StringComparison.Ordinal));
+        Assert.Contains(Verdict.Lines(new Counts(0, 0, 0), Figures, null, counts), l => l.Contains("charged 12000 - burned 2780 - thrown away 7250 = held 970 Wh", StringComparison.Ordinal));
         Assert.Equal((0L, 0), (counts.Flow.TakenOutWh, counts.OneSided + counts.BalancesDiffer + counts.OutOfBounds + counts.ThingsNowhere));
 
         // The cassette went and its charge did not, or went twice.
@@ -145,9 +150,8 @@ public class CellFlowTests
     public void ThatIsRedWithTheFloorsAndWithout(bool floors)
     {
         var counts = Count(more: new LedgerTransferRow("pick-up-8-1-5", "thing:8", "player:1", 900, "cells"));
-        var figures = new Figures(HandOvers: 40, CellMoves: 3, BotsConnected: 30, BotsStarted: 30, HistoryRows: 500, Cheaters: 1, CheaterPutBacks: 130, HonestPutBacks: 0, CheaterSeconds: 60, HandOversCarrying: 10);
 
-        Assert.Contains(Verdict.Lines(new Counts(0, 0, 0), figures, floors ? new Floors(40, 3) : null, counts), l => l.Contains("burned off", StringComparison.Ordinal));
+        Assert.Contains(Verdict.Lines(new Counts(0, 0, 0), Figures, floors ? new Floors(40, 3) : null, counts), l => l.Contains("burned off", StringComparison.Ordinal));
     }
 
     // The whole is the same, but a Wh has gone from a thing to an account by no booking.
@@ -164,7 +168,7 @@ public class CellFlowTests
     [Fact]
     public void TheLinesSayWhatTheAccountsHoldAndTheDeals()
     {
-        var lines = Verdict.Lines(new Counts(0, 0, 0), new Figures(HandOvers: 40, CellMoves: 3, BotsConnected: 30, BotsStarted: 30, HistoryRows: 500, Cheaters: 1, CheaterPutBacks: 130, HonestPutBacks: 0, CheaterSeconds: 60, HandOversCarrying: 10), null, Count() with { DealsRefused = 3 });
+        var lines = Verdict.Lines(new Counts(0, 0, 0), Figures, null, Count() with { DealsRefused = 3 });
 
         Assert.Contains("bot check: burned: 30 Wh in 1 lumps from 1 things, 1 run down; charged 2000 - burned 30 = held 970 Wh; put in 68000, taken out 0, handed in 1000, on accounts 69000, holds", lines);
         Assert.Contains("bot check: deals: booked 6, refused 3", lines);

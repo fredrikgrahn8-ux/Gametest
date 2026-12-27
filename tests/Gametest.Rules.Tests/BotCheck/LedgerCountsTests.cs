@@ -330,7 +330,8 @@ public class LedgerCountsTests
         LedgerBalanceRow[] here = [B("source:world-placed", -1, "crate-1"), B("player:1", 0, "crate-1"), B("sink:thrown-away", 1, "crate-1"), B("source:world-placed", -1, "crate-2")];
 
         var counts = LedgerCounts.Count([], transfers, [.. here, B("player:1", 1, "crate-2")], 0, 0);
-        Assert.Equal((2, 0, 0), (counts.ThingsMade, counts.ThingsNowhere, counts.ThingsInTwoPlaces));
+        Assert.Equal((2, 0, 0, 1), (counts.ThingsMade, counts.ThingsNowhere, counts.ThingsInTwoPlaces, counts.ThingsThrownAway));
+        Assert.Equal((0, 1), (counts.ThingHolders["crate-1"], counts.ThingHolders["crate-2"]));
         Assert.Empty(counts.ThingOwners["crate-1"]);
 
         Assert.Equal(1, LedgerCounts.Count([], transfers, [.. here, B("player:1", 0, "crate-2"), B("sink:lost", 1, "crate-2")], 0, 0).ThingsNowhere);
