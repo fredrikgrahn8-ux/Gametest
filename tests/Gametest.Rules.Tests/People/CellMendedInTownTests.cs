@@ -151,8 +151,13 @@ public class CellMendedInTownTests
         var scene = new LeavingScene(distress: true);
         scene.Come(1, Inside, condition: new(0, BodyState.Damaged));
         scene.Come(2, JustOutside with { XCm = JustOutside.XCm + 500 });
+        scene.RunTurn();
+        Assert.Equal(Condition.Fresh, Of(scene, 1));
+
         scene[1].At = JustOutside;
         scene.Run(20);
+        Assert.Equal(JustOutside, scene.Place(1));
+        Assert.Equal(Condition.Fresh, Of(scene, 1));
         Assert.Equal(2, scene.Cell.Mark(1));
         Assert.Equal(1, scene.Cell.Mark(2));
         for (var i = 0; i < 400 && Of(scene, 1) == Condition.Fresh; i++)
