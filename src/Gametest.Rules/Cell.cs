@@ -2263,7 +2263,8 @@ public sealed partial class Cell
     /// <see cref="PutBackEveryTurns"/> turns), and whether to log it. A refused state is never applied. A member's
     /// first state is a step from the place it joined at, or the state it was handed over with, over as many client
     /// turns as a step may take, so it is never refused for lack of an earlier state. A state again at the last turn,
-    /// at the last place, is a duplicate and is ignored; at another place it is stale and refused.
+    /// at the last place, is a duplicate and is ignored; at another place it is stale and refused. Of one who has stood up
+    /// at its start in a trial (<see cref="Trial"/>) every state is refused until one is at the start, or a step from it.
     /// </summary>
     /// <param name="playerId">The player.</param>
     /// <param name="message">The state it sent.</param>
@@ -2283,12 +2284,16 @@ public sealed partial class Cell
             return UpdateResult.Ignored;
         }
 
-        if (Judge(member.State, member.LastTurn, message, member.Credit, CarriedG(playerId)) is { } refusedStep)
+        // One who has just stood up at its start is there from its first state near it: a first step from a place, as after a join.
+        var isAwaited = member.IsAwaited && ground is not null;
+        if ((isAwaited && !IsAtItsStart(member, message) ? StepVerdict.TooFast
+            : Judge(member.State, isAwaited ? null : member.LastTurn, message, member.Credit, CarriedG(playerId))) is { } refusedStep)
         {
             refusal = member.Refusals.Refuse(refusedStep, Turn, playerId, new PutBack(member.LastTurn ?? 0, member.State));
             return UpdateResult.Refused;
         }
 
+        member.IsAwaited = false;
         member.Take(message.State, message.Turn);
         member.Hear(message.Lamp, message.Working, message.Way, message.Strolls, Turn);
         member.HearPress(message.Press);

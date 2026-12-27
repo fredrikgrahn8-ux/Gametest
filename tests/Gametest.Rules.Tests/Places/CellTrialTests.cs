@@ -8,7 +8,8 @@ using Gametest.Rules.Saving;
 namespace Gametest.Rules.Tests.Places;
 
 // Who falls where one practises lies for six seconds and stands up, whole, at its own start; ten seconds after the last fall all
-// are whole. The places and the figures are those of fight-car. The two stand 5 m apart, and nobody moves.
+// are whole. The places, the figures, the ground and what stands on it are those of fight-car. The two stand 5 m apart in the open,
+// and nobody moves but where a test says so.
 public class CellTrialTests
 {
     private const int One = 1;
@@ -22,8 +23,8 @@ public class CellTrialTests
     private const uint F = 500;
 
     private static readonly Preset FightCar = Load();
-    private static readonly State AtOne = new(-136_900, -38_900, 1_100);
-    private static readonly State AtTwo = new(-136_400, -38_900, 2_200);
+    private static readonly State AtOne = new(-136_900, -36_900, 1_100);
+    private static readonly State AtTwo = new(-136_400, -36_900, 2_200);
     private static readonly BookedBy By = new(1, 1);
 
     // One shot from its fall, with the suit gone.
@@ -117,6 +118,19 @@ public class CellTrialTests
 
         Assert.Equal((AtTwo, Down), (PlaceOf(cell, Two), Of(cell, Two)));
         Assert.Empty(cell.WokenToTell());
+    }
+
+    // Nor does asking start the clock of one who came in lying there: that is from the first turn it is seen.
+    [Fact]
+    public void AskingForTheFallsStartsNoClock()
+    {
+        var cell = New();
+        cell.Join(Two, AtTwo, "abc", 2, condition: Down);
+
+        Assert.Empty(cell.Falls(By, F - 10));
+        cell.Tick(F);
+
+        Assert.Equal(F, cell.SaveOf(Two)!.DownedAt);
     }
 
     [Fact]
@@ -304,8 +318,18 @@ public class CellTrialTests
         var cell = Pair();
         cell.Tick(1);
         Assert.Equal(Two, cell.Mark(One));
-        cell.Update(Two, new PlayerState(1, AtOne with { XCm = AtOne.XCm + 8_700 }));
-        Run(cell, 2, 200);
+        var client = 0u;
+        for (var turn = 2u; turn <= 200; turn++)
+        {
+            // It walks there, at 6 m/s, heard every other turn.
+            if (turn <= 160 && turn % 2 == 0)
+            {
+                Assert.Equal(UpdateResult.Updated, cell.Update(Two, new PlayerState(client += 3, AtTwo with { XCm = Math.Min(AtOne.XCm + 8_700, AtTwo.XCm + ((int)turn * 60)) })));
+            }
+
+            cell.Tick(turn);
+        }
+
         Assert.Equal(Down, cell.Fire(One)!.Condition);
 
         for (var turn = 201u; turn <= 250; turn++)
@@ -360,7 +384,74 @@ public class CellTrialTests
         Assert.Equal((start, Condition.Fresh), (PlaceOf(cell, Two), Of(cell, Two)));
     }
 
-    // It is judged from where it stands now, and its client's turns go on. It fell a step from its start, and has not walked there.
+    // Its client sends where it lies until it is told that it is up: no such state is a step from the start, however near that is. It
+    // is put back, and from its first state at the start it walks as anybody does, also when its states come three at a time.
+    [Theory]
+    [InlineData(200)]
+    [InlineData(1_500)]
+    [InlineData(3_000)]
+    public void WhoStandsUpNearIsNotTakenBackToWhereItFell(int cm)
+    {
+        var start = FightCar.PlaceFor(1);
+        var fell = start with { ZCm = start.ZCm + cm };
+        var cell = Pair(at: fell);
+        cell.Tick(1);
+        Assert.Equal(UpdateResult.Updated, cell.Update(Two, new PlayerState(10, fell)));
+        Run(cell, 2, F);
+        Falls(cell, Two, F);
+        Run(cell, F + 1, F + Up);
+
+        var client = 100u;
+        var putBacks = 0;
+        for (var turn = F + Up; turn < F + Up + 10; turn++)
+        {
+            cell.Tick(turn);
+            for (var state = 0; state < 1 + (turn % 2); state++)
+            {
+                Assert.Equal(UpdateResult.Refused, cell.Update(Two, new PlayerState(client++, fell), out var refusal));
+                putBacks += refusal!.PutBack is null ? 0 : 1;
+                Assert.Equal(start, refusal.PutBack?.State ?? start);
+                Assert.Equal(start, PlaceOf(cell, Two));
+            }
+        }
+
+        Assert.Equal(5, putBacks);
+        for (var step = 0; step < 30; step++)
+        {
+            if (step % 3 == 0)
+            {
+                cell.Tick(F + Up + 10 + (uint)(step * 2 / 3));
+            }
+
+            Assert.Equal(UpdateResult.Updated, cell.Update(Two, new PlayerState(client++, start with { XCm = start.XCm - (step * 53) })));
+        }
+
+        Assert.Equal(start.XCm - (29 * 53), PlaceOf(cell, Two).XCm);
+
+        // From then on it is anybody: ten of its states lost on the way cost it nothing.
+        cell.Tick(F + Up + 40);
+        Assert.Equal(UpdateResult.Updated, cell.Update(Two, new PlayerState(client + 10, start with { XCm = start.XCm - (40 * 53) })));
+    }
+
+    // It runs off at once, and the first that is heard of it is a step from the start. Further off it is not believed to have been there.
+    [Theory]
+    [InlineData(107, UpdateResult.Updated)]
+    [InlineData(150, UpdateResult.Refused)]
+    public void TheFirstStateIsFromTheStartOrAStepFromIt(int cm, UpdateResult result)
+    {
+        var start = FightCar.PlaceFor(1);
+        var cell = Pair(at: start with { ZCm = start.ZCm + 3_000 });
+        Run(cell, 1, F);
+        Falls(cell, Two, F);
+        Run(cell, F + 1, F + Up + 5);
+
+        Assert.Equal(result, cell.Update(Two, new PlayerState(100, start with { XCm = start.XCm - cm })));
+
+        // Refused or not, it is let in from the start itself.
+        Assert.Equal(UpdateResult.Updated, cell.Update(Two, new PlayerState(101, start with { XCm = start.XCm - 60 })));
+    }
+
+    // Its client's turns go on, and it has not walked from where it fell, half a step from its start.
     [Fact]
     public void OneWhoStoodUpWalksOnFromThere()
     {
@@ -377,6 +468,9 @@ public class CellTrialTests
         Assert.Equal(UpdateResult.Ignored, cell.Update(Two, new PlayerState(10, start)));
         Assert.Equal(UpdateResult.Updated, cell.Update(Two, new PlayerState(12, start with { XCm = start.XCm - 20 })));
         Assert.Equal(start.XCm - 20, PlaceOf(cell, Two).XCm);
+
+        // Judged from there: 100 m further on it cannot be.
+        Assert.Equal(UpdateResult.Refused, cell.Update(Two, new PlayerState(13, start with { XCm = start.XCm - 10_000 })));
     }
 
     [Fact]
@@ -581,13 +675,31 @@ public class CellTrialTests
         after.Expect(One);
         after.Expect(Two);
         after.Tick(Back - 1);
-        after.TakeSave(Saves.OfTakeover(rows, Back, keepsWorld: true, wakes: after.HasDistress));
+        after.TakeSave(Saves.OfTakeover(rows, Back, keepsWorld: true, wakes: after.HasDistress || after.Trial is not null));
         Assert.Equal(UpdateResult.TakenUp, after.Update(Two, new PlayerState(900, AtTwo)));
         Assert.Equal(F, after.SaveOf(Two)!.DownedAt);
 
         Run(after, Back, F + Up - 1);
         Assert.Equal((AtTwo, Down), (PlaceOf(after, Two), Of(after, Two)));
         after.Tick(F + Up);
+        Assert.Equal((FightCar.PlaceFor(1), Condition.Fresh), (PlaceOf(after, Two), Of(after, Two)));
+    }
+
+    // It left lying there, came back a while later and was not saved again before the server fell: its fall is long past, and it stands
+    // up in its first turn, at its own start.
+    [Fact]
+    public void OneWhoseOnlySaveIsOldStandsUpAtOnce()
+    {
+        var row = Saves.Of(new HandOver(Two, AtTwo, 20, Place: 2, Suit: 0, Body: (byte)BodyState.Downed, DownedAt: F), FightCar.Partition) with { Turn = F + 1 };
+        const uint Back = F + 5_000;
+        var after = New();
+        after.Expect(Two);
+        after.Tick(Back - 1);
+        after.TakeSave(Saves.OfTakeover([row], Back, keepsWorld: true, wakes: after.HasDistress || after.Trial is not null));
+
+        Assert.Equal(UpdateResult.TakenUp, after.Update(Two, new PlayerState(900, AtTwo)));
+        after.Tick(Back);
+
         Assert.Equal((FightCar.PlaceFor(1), Condition.Fresh), (PlaceOf(after, Two), Of(after, Two)));
     }
 
@@ -625,7 +737,7 @@ public class CellTrialTests
         Assert.All(cell.Saves(), s => Assert.Equal(0u, s.DownedAt));
     }
 
-    private static Cell New(bool logOut = false) => new() { LogOut = logOut, Trial = new TrialWorld(FightCar.Trial!, FightCar.PlaceFor) };
+    private static Cell New(bool logOut = false) => new(Ground.SmallWorld) { Car = true, LogOut = logOut, Trial = new TrialWorld(FightCar.Trial!, FightCar.PlaceFor) };
 
     // Player 1, and 5 m from it player 2, one shot from its fall.
     private static Cell Pair(State? at = null, bool logOut = false)

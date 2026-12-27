@@ -65,13 +65,14 @@ public static class Saves
     /// <summary>
     /// Those of a fallen server's saved players that its players are taken up from. In a world that is kept a row may be of an
     /// evening before, when its player came in again only a moment before the server fell: then it says where one stood that evening,
-    /// and is passed over. One who lay down then and has not been saved since has not woken, and lies there still; but only where one
-    /// wakes at all, for elsewhere whoever lay down begins the next evening whole (<see cref="World.Resume"/>).
+    /// and is passed over. One who lay down then and has not been saved since has not got up, and lies there still; but only where one
+    /// gets up at all, for elsewhere whoever lay down begins the next evening whole (<see cref="World.Resume"/>). In a trial its
+    /// time is long up, and it stands up at its start in its first turn.
     /// </summary>
     /// <param name="saved">The server's saved players.</param>
     /// <param name="turn">The turn.</param>
     /// <param name="keepsWorld">Whether the world is kept.</param>
-    /// <param name="wakes">Whether whoever lies down wakes in the outpost: the cell has the distress signal (<see cref="Cell.HasDistress"/>).</param>
+    /// <param name="wakes">Whether whoever lies down gets up again: the cell has the distress signal (<see cref="Cell.HasDistress"/>), or is a trial (<see cref="Cell.Trial"/>).</param>
     /// <returns>Those that count; all of them in a world that is not kept.</returns>
     public static IReadOnlyList<SavedPlayer> OfTakeover(IReadOnlyList<SavedPlayer> saved, uint turn, bool keepsWorld, bool wakes)
     {

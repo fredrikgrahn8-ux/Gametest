@@ -18,6 +18,10 @@ public sealed record TrialWorld(TrialRules Rules, Func<int, State> Start);
 // lie on other servers the cell knows only the first turn that it sees them lie there.
 public sealed partial class Cell
 {
+    // How far from its start the first state may be of one who has stood up there: what two client turns take at a run, so that one
+    // that is lost on the way does no harm.
+    private const int FirstStepCm = StepCheck.LimitCmPerSecond * 2 / Protocol.Protocol.ClientTurnsPerSecond;
+
     // The falls since all were last whole, by player: the turn, and whether the player still lies there. One who has left counts on.
     // One that is not here and lies there still when all are whole is kept, so that the same fall is not taken for a new one.
     private readonly Dictionary<int, (uint At, bool Lies)> trialFalls = [];
@@ -113,6 +117,11 @@ public sealed partial class Cell
         Decide(playerId, member);
     }
 
+    // Whether a state is of a client that knows where its body stands since it stood up. Until it is told it goes on sending where it
+    // lay. No credit of turns tells that from a walk, for where it lay may be a few steps from its start: the credit grows again
+    // faster than the word comes there.
+    private static bool IsAtItsStart(Member member, PlayerState message) => DistanceCm(member.State, message.State) <= FirstStepCm;
+
     private void AllAreWhole()
     {
         wholeAt = null;
@@ -130,12 +139,16 @@ public sealed partial class Cell
 
     private sealed partial class Member
     {
+        /// <summary>Whether it has stood up at its start, and its client has not yet sent a state from there.</summary>
+        public bool IsAwaited { get; set; }
+
         /// <summary>It stands whole in another place, with all it has, having gone nowhere: the client's turns go on.</summary>
         /// <param name="at">The place, and which way it looks.</param>
         public void StandUp(State at)
         {
             State = at;
             Previous = null;
+            IsAwaited = true;
             MakeWhole();
             ForgetAll();
         }
