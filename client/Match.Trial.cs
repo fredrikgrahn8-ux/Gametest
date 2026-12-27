@@ -7,7 +7,7 @@ namespace Gametest.Client;
 
 /// <summary>
 /// What follows a fall where one practises, in the match: whoever stands up is in its new place at once, however near that is, the own
-/// player and the others. What is known is <see cref="TrialFacts"/>' and <see cref="RisenOthers"/>'. In any other world nothing is told
+/// player and the others; and whoever lies there has nothing to press. What is known is <see cref="TrialFacts"/>' and <see cref="RisenOthers"/>'. In any other world nothing is told
 /// of it, and nothing here does anything.
 /// </summary>
 public partial class Match
@@ -15,12 +15,16 @@ public partial class Match
     private readonly TrialFacts trial = new();
     private readonly RisenOthers risen = new();
 
+    // The server minds the body for the steps, the mark and the shot, and for none of the other keys.
+    private bool LiesInTrial => trial.IsTold && downed;
+
     // The own body follows at once, and does not wait for the next word of how it is.
     private void TakeTrial(TrialNow told)
     {
-        trial.Take(told, (long)Time.GetTicksMsec());
+        says.Take(told, trial, (long)Time.GetTicksMsec());
         downed = trial.Lies(lastYou?.Body == (byte)Gametest.Logic.BodyState.Downed);
         GD.Print($"match: trial: {trial.State}, {told.TurnsLeft} turns left");
+        screenAtMs = 0;
     }
 
     // Asked once for each put-back that is taken: the answer is used up by it. Who stands up looks the way it is put there, and not the way

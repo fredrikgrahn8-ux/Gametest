@@ -119,6 +119,26 @@ public sealed class GameSays
         }
     }
 
+    /// <summary>What is told of a fall where one practises: that all are whole again.</summary>
+    /// <param name="told">What the server tells.</param>
+    /// <param name="facts">What was known; it takes the message.</param>
+    /// <param name="nowMs">The time.</param>
+    public void Take(TrialNow told, TrialFacts facts, long nowMs)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        var before = facts.WholeAtMs;
+        facts.Take(told, nowMs);
+        if (facts.WholeAtMs is null)
+        {
+            // Somebody has fallen since: it stands for longer than one lies there.
+            words.TakeBack(WordKind.WholeAgain);
+        }
+        else if (facts.WholeAtMs != before)
+        {
+            Say(new Word(WordKind.WholeAgain), nowMs);
+        }
+    }
+
     /// <summary>
     /// What the server tells of the way out: that the player has come back where they were. It is said once for each coming back, and
     /// not in a town, where nobody minds the place; the server tells of it again for as long as the player is there.

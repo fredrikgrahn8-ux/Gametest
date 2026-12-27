@@ -387,6 +387,22 @@ public partial class ClientWiringTests
         Assert.Contains("downed = trial.Lies(lastYou?.Body == (byte)Gametest.Logic.BodyState.Downed);", Trial, StringComparison.Ordinal);
     }
 
+    // Whoever lies there has nothing to press; the keys are followed all the same, so that a hold is no press once it is up. Only in this world.
+    [Fact]
+    public void TheScreenIsToldOfTheTrialAndTheKeysDoNothingMeanwhile()
+    {
+        Assert.Contains("Trial = trial,", OnScreen, StringComparison.Ordinal);
+        Assert.Matches(new Regex(@"says\.Take\(told, trial, \(long\)Time\.GetTicksMsec\(\)\);[\s\S]*screenAtMs = 0;"), Trial);
+        Assert.Contains("private bool LiesInTrial => trial.IsTold && downed;", Trial, StringComparison.Ordinal);
+        Assert.Contains("if (does == GuiDo.ComeBack || (does != GuiDo.None && !LiesInTrial))", Body("private void KeyE("), StringComparison.Ordinal);
+        Assert.Contains("if (LiesInTrial || distress.IsDown || leaving.IsUp || PressTown())", Body("private void PickUpNearest("), StringComparison.Ordinal);
+        Assert.Contains("GuiKeys.Bag(pressed, bagOpen, workHeld, distress.IsDown || LiesInTrial)", OnScreen, StringComparison.Ordinal);
+        Assert.Contains("if (Plays && !outpost.RowsOpen && !LiesInTrial)", Body("private void NumberKeys("), StringComparison.Ordinal);
+        Assert.Contains("AbilityText.BackpackKeysAct(workHeld) && !LiesInTrial;", Match, StringComparison.Ordinal);
+        Assert.Contains("if (Tapped(\"hand\") && !LiesInTrial)", Match, StringComparison.Ordinal);
+        Assert.Contains("if (Tapped(\"wear\") && !padShoulder && !LiesInTrial)", Match, StringComparison.Ordinal);
+    }
+
     // No other world draws anybody otherwise than before.
     [Fact]
     public void OnlyWhereOnePractisesDoesAnotherStartAnew()

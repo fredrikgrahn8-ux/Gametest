@@ -2163,9 +2163,9 @@ public partial class Match : Node3D
 
         var (putDownPressed, givePressed) = (Tapped("put_down"), Tapped("give"));
 
-        // While work is held the D-pad left and right are the abilities, and put down and give do nothing (Ruling 7);
+        // While work is held the D-pad left and right are the abilities, and put down and give do nothing (Ruling 7), nor while one lies there in a trial;
         // the keys are still followed, so letting go of work does not fire a press made while working.
-        var backpackKeysAct = AbilityText.BackpackKeysAct(workHeld);
+        var backpackKeysAct = AbilityText.BackpackKeysAct(workHeld) && !LiesInTrial;
         if (backpackKeysAct && putDownPressed)
         {
             connection?.SendReliable(new PutDown(carried.Length > 0 ? carried[0].Id : 0));
@@ -2185,14 +2185,14 @@ public partial class Match : Node3D
             ShowLamp();
         }
 
-        if (Tapped("hand"))
+        if (Tapped("hand") && !LiesInTrial)
         {
             var (thingId, place) = ThingPick.ForHand([.. carried.Select(c => c.Id)], [.. carried.Select(c => c.Recipe.ToRecipe())], places, lastHeld);
             connection?.SendReliable(new PlaceThing(thingId, place));
             GD.Print("match: hand");
         }
 
-        if (Tapped("wear") && !padShoulder)
+        if (Tapped("wear") && !padShoulder && !LiesInTrial)
         {
             var (thingId, place) = ThingPick.ForWear([.. carried.Select(c => c.Id)], places);
             connection?.SendReliable(new PlaceThing(thingId, place));

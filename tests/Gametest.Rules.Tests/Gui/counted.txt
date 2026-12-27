@@ -168,3 +168,4 @@ how | ability Aimed shot
 how | ability Controlled Burst
 how | ability Covering Fire
 how | ability Stop the countdown
+still "an aimed shot from Player 1", gone "the seconds go on counting, and what they count to is known: the owner's number is twelve words" | you stand up in # s

@@ -5,7 +5,7 @@ using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Gui;
 
-/// <summary>What the client knows of the call for help and of the backpacks that somebody left, made into what the screen needs.</summary>
+/// <summary>What the client knows of the call for help and of the backpacks that somebody left, made into what the screen needs; and how it is with one who fell where one practises.</summary>
 public static partial class GuiMatch
 {
     // Nearer than this one sees it, as the old line has it.
@@ -40,9 +40,11 @@ public static partial class GuiMatch
         };
     }
 
-    // The signal's own word is trusted for whether one lies there, since the condition comes in another message. Null where the
-    // world has no signal, or none has been told of.
-    private static bool? LiesDown(ClientSees sees) => sees.Distress is { IsTold: true } facts ? facts.IsDown || sees.WakesFrom is not null : null;
+    // The signal's own word is trusted for whether one lies there, since the condition comes in another message; and so is what is told
+    // of a fall where one practises. Null where the world has neither, or none has been told of.
+    private static bool? LiesDown(ClientSees sees) => sees.Distress is { IsTold: true } facts ? facts.IsDown || sees.WakesFrom is not null
+        : sees.Trial is { IsTold: true } trial ? trial.Lies(sees.Suit?.Body == BodyState.Downed)
+        : null;
 
     // One who is down can do nothing here but call; what lasts, such as a silent server, is said before that.
     private static GuiState Lying(ClientSees sees, GuiState own) => LiesDown(sees) is not true
@@ -52,11 +54,17 @@ public static partial class GuiMatch
             BagOpen = false,
             AlarmSounds = false,
             Word = sees.Word is { Kind: > WordKind.Down } ? sees.Word : new Word(WordKind.Down),
-            Distress = DistressOf(sees, sees.Distress!),
+            Distress = sees.Distress is { IsTold: true } facts ? DistressOf(sees, facts) : null,
+            Trial = sees.Trial is { IsTold: true } trial ? TrialOf(sees, trial) : null,
         };
 
+    // The condition can come a moment before the word of the fall, and then nothing is known yet but that one lies there.
+    private static TrialHere TrialOf(ClientSees sees, TrialFacts facts) =>
+        facts.State == TrialState.Down ? new(facts.SecondsLeft(sees.NowMs), facts.What, facts.By) : new(0, TrialHit.Unknown, 0);
+
     // The words of the waking come with the place, and the condition can come after it: it is the one that the player lay there with.
-    private static GuiState JustUp(ClientSees sees, GuiState own) => sees.Word?.Kind == WordKind.Woke ? own with { Suit = null } : own;
+    // So it is with one who is told that it stands up where one practises.
+    private static GuiState JustUp(ClientSees sees, GuiState own) => sees.Word?.Kind == WordKind.Woke || sees.Trial is { IsTold: true } ? own with { Suit = null } : own;
 
     private static DistressHere DistressOf(ClientSees sees, DistressFacts facts)
     {
