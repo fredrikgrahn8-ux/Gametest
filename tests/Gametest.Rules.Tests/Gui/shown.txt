@@ -1344,11 +1344,11 @@ known: Word Top {8} The game cannot go on, F3 says why (more)
 Alt: Word Top {9} The game cannot go on // Press [F3] to read why.
 == Lost
 new: Card BottomMiddle {2} [E] Come back
-new: Word Top {14} The connection is lost // The game does not try again. Press [F3] to read why.
+new: Word Top {16} The connection is lost // The game does not try again by itself. Press [F3] to read why.
 known: Card BottomMiddle {2} [E] Come back
 known: Word Top {4} The connection is lost (more)
 Alt: Card BottomMiddle {2} [E] Come back
-Alt: Word Top {14} The connection is lost // The game does not try again. Press [F3] to read why.
+Alt: Word Top {16} The connection is lost // The game does not try again by itself. Press [F3] to read why.
 == F4: Rich
 new: Word Top {10} The land is drawn in full, look 1 of 3
 known: Word Top {10} The land is drawn in full, look 1 of 3
@@ -1767,11 +1767,11 @@ Alt: Card BottomMiddle {2} [E] Come back
 Alt: Word Top {4} You have logged out
 == leaving: the line is lost
 new: Card BottomMiddle {2} [E] Come back
-new: Word Top {14} The connection is lost // The game does not try again. Press [F3] to read why.
+new: Word Top {16} The connection is lost // The game does not try again by itself. Press [F3] to read why.
 known: Card BottomMiddle {2} [E] Come back
 known: Word Top {4} The connection is lost (more)
 Alt: Card BottomMiddle {2} [E] Come back
-Alt: Word Top {14} The connection is lost // The game does not try again. Press [F3] to read why.
+Alt: Word Top {16} The connection is lost // The game does not try again by itself. Press [F3] to read why.
 == leaving: in again in another window
 new: Word Top {8} You have come in again in another window
 known: Word Top {8} You have come in again in another window
@@ -1799,6 +1799,34 @@ known: Target AtTarget {2} 72 % (line 72) (more)
 known: Ability BottomRight {4} [1] ready in 12 s (more)
 Alt: Target AtTarget {22} 72 % (line 72) // Your aim at Player 2. This is the share of full damage your shot does, not the chance to hit.
 Alt: Ability BottomRight {15} [1] Aimed shot, ready in 12 s // Hits hardest when your aim is at 100 %.
+== leaving: logging out while your comrade's lock counts
+new: Card BottomMiddle {10} Logging out, 12 s / [Esc] stay // A step, and you stay
+new: Countdown BottomMiddle {18} Alarm soon, heard 1000 m away, your comrade's lock -> [1] Stop the countdown // You can do it from here.
+new: Dots BottomRight {0} [Alt] 1 (more)
+known: Card BottomMiddle {10} Logging out, 12 s / [Esc] stay // A step, and you stay
+known: Countdown BottomMiddle {10} Alarm soon, 1000 m, your comrade's lock -> [1] Stop the countdown (more)
+known: Dots BottomRight {0} [Alt] 1 (more)
+Alt: Card BottomMiddle {10} Logging out, 12 s / [Esc] stay // A step, and you stay
+Alt: Countdown BottomMiddle {18} Alarm soon, heard 1000 m away, your comrade's lock -> [1] Stop the countdown // You can do it from here.
+Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
+Alt: Steps Left {4} The lock, your comrade
+Alt: Steps Left {6} The ore tank, your comrade can
+Alt: Steps Left {5} The lift, needs you both
+Alt: Ability BottomRight {11} [1] Stop the countdown, ready // Stops the lock's countdown to its alarm.
+== leaving: logging out beside a lock that is left counting
+new: Card BottomMiddle {10} Logging out, 12 s / [Esc] stay // A step, and you stay
+new: Countdown BottomMiddle {17} Alarm paused, nobody is at it -> [1] Stop the countdown / or hold [E]: starts over // With [1] nothing is lost.
+new: Dots BottomRight {0} [Alt] 1 (more)
+known: Card BottomMiddle {10} Logging out, 12 s / [Esc] stay // A step, and you stay
+known: Countdown BottomMiddle {9} Alarm paused -> [1] Stop the countdown / or hold [E]: starts over (more)
+known: Dots BottomRight {0} [Alt] 1 (more)
+Alt: Card BottomMiddle {10} Logging out, 12 s / [Esc] stay // A step, and you stay
+Alt: Countdown BottomMiddle {17} Alarm paused, nobody is at it -> [1] Stop the countdown / or hold [E]: starts over // With [1] nothing is lost.
+Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
+Alt: Steps Left {3} The lock, you
+Alt: Steps Left {6} The ore tank, your comrade can
+Alt: Steps Left {5} The lift, needs you both
+Alt: Ability BottomRight {11} [1] Stop the countdown, ready // Stops the lock's countdown to its alarm.
 == outpost: the board, the silo emptied
 new: Card BottomMiddle {24} [E] Take the order, 250 ore wanted, for 20.0 cells // The foundry's store is empty. The silo 790 m to the north-east has been emptied.
 known: Card BottomMiddle {12} [E] Take the order, 250 ore for 20.0 cells, the silo is emptied (more)

@@ -43,7 +43,8 @@ public partial class Match
             return;
         }
 
-        leaving.Escape();
+        // Where a lock or a casing counts the card has no place, and then Esc leaves the work alone too, by F as by E.
+        leaving.Escape(hasPlace: !GuiNow.Counts(screenState));
         screenAtMs = 0;
         if (!leaving.IsUp)
         {
@@ -54,6 +55,23 @@ public partial class Match
         bagOpen = false;
         outpost.CloseRows();
         GD.Print("match: the way out is shown");
+    }
+
+    // The one place where a press means that one stays; what else it does it does as always. Which do is the rules' to say. A key
+    // that is held on is no press.
+    private void LeavingPress(InputEvent @event)
+    {
+        var button = @event switch
+        {
+            InputEventKey { Pressed: true, Echo: false } key => key.PhysicalKeycode.ToString(),
+            InputEventMouseButton { Pressed: true } mouse => mouse.ButtonIndex.ToString(),
+            InputEventJoypadButton { Pressed: true } pad => "Pad" + pad.ButtonIndex,
+            _ => null,
+        };
+        if (button is not null)
+        {
+            leaving.Press(button);
+        }
     }
 
     private void CloseWayOut()
@@ -80,14 +98,9 @@ public partial class Match
 
         walked = walks;
 
-        // To open the bag is a press like any other: the card goes, and what counts is broken off.
         if (bagOpen && !hadBag)
         {
             CloseWayOut();
-            if (leaving.State(serverTurn)?.SecondsLeft is not null)
-            {
-                leaving.Escape();
-            }
         }
 
         hadBag = bagOpen;

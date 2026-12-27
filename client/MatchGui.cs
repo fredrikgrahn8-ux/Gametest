@@ -229,7 +229,7 @@ public partial class Match
                 PressTown();
                 break;
             case GuiDo.Stay:
-                AskToLogOut(false);
+                // The press has said so already, as every press does (LeavingPress).
                 break;
             case GuiDo.ComeBack:
                 ComeBack();
@@ -429,16 +429,19 @@ public partial class Match
         GD.Print("match: fire");
 
         // The server does not say that a shot was fired; the rule says when it is, and so for how long the next must wait.
-        if (markHeld.Target is { } target
-            && AimedShot.CanFire(
-                true,
-                (int)Math.Round(new Vector2(target.State.XCm - (x * 100f), target.State.ZCm - (z * 100f)).Length()),
-                (int)Math.Min(int.MaxValue, ((long)now - shotAtMs) / TurnClock.TurnMilliseconds),
-                downed ? BodyState.Downed : BodyState.Healthy))
+        if (markHeld.Target is { } target && ShotIsFired(target, (long)now - shotAtMs))
         {
             shotAtMs = (long)now;
         }
     }
+
+    // Whether the server fires at the marked player, by its own rules: asked for the wait after the shot and for its sound alike.
+    private bool ShotIsFired(Other target, double msSinceTheLast) =>
+        leaving.MayShoot(serverTurn) && AimedShot.CanFire(
+            true,
+            (int)Math.Round(new Vector2(target.State.XCm - (x * 100f), target.State.ZCm - (z * 100f)).Length()),
+            (int)Math.Min(int.MaxValue, msSinceTheLast / TurnClock.TurnMilliseconds),
+            downed ? BodyState.Downed : BodyState.Healthy);
 
     private ClientSees SeesNow(ulong now) => new()
     {

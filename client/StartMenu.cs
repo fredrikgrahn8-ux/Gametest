@@ -84,7 +84,7 @@ public partial class StartMenu : Control
             match.WatchSecondWindow(watched.Pid, watched.Log, watched.Joined);
         }
 
-        Swap(from, match);
+        Swap(from, match, oldFirst: true);
     }
 
     public override void _Ready()
@@ -266,9 +266,16 @@ public partial class StartMenu : Control
             : $"test match slot {slot}: no usable address (given: {given ?? "none"}); showing the start menu");
     }
 
-    private static void Swap(Node from, Node to) => Callable.From(() =>
+    // One match after another: the old one goes out first, since its land gives the engine's settings back when it does (LightSettings),
+    // and the new one says what it wants of them as soon as it is in.
+    private static void Swap(Node from, Node to, bool oldFirst = false) => Callable.From(() =>
     {
         var tree = from.GetTree();
+        if (oldFirst)
+        {
+            tree.Root.RemoveChild(from);
+        }
+
         tree.Root.AddChild(to);
         tree.CurrentScene = to;
         from.QueueFree();

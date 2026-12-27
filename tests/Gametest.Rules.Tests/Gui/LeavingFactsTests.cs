@@ -172,11 +172,96 @@ public class LeavingFactsTests
     public void HowLongOneWhoCameBackMustWaitIsCounted()
     {
         var facts = Told(Outside with { ReadyAt = Now + 115 });
-        Assert.Equal(new GuiLeaving(GuiLeaving.NoCard, null, 0, 12), facts.State(Now));
+        Assert.Equal(new GuiLeaving(null, null, 0, 12), facts.State(Now));
         facts.Escape();
         Assert.Equal(new GuiLeaving(LogOut.Seconds, null, 0, 2), facts.State(Now + 100));
         facts.Escape();
         Assert.Null(facts.State(Now + 115));
         Assert.Null(facts.State(Now + 5_000));
+    }
+
+    // Whatever one does means that one stays: what only looks, only changes how one walks or only shows something does not. Esc
+    // has its own way (Escape), and the wheel is no click.
+    [Theory]
+    [InlineData("W", true)]
+    [InlineData("E", true)]
+    [InlineData("L", true)]
+    [InlineData("Tab", true)]
+    [InlineData("Key1", true)]
+    [InlineData("Space", true)]
+    [InlineData("F", true)]
+    [InlineData("Left", true)]
+    [InlineData("Right", true)]
+    [InlineData("Middle", true)]
+    [InlineData("PadX", true)]
+    [InlineData("PadRightStick", true)]
+    [InlineData("PadDpadLeft", true)]
+    [InlineData("Shift", false)]
+    [InlineData("Ctrl", false)]
+    [InlineData("Alt", false)]
+    [InlineData("Meta", false)]
+    [InlineData("F1", false)]
+    [InlineData("F3", false)]
+    [InlineData("F4", false)]
+    [InlineData("F12", false)]
+    [InlineData("WheelUp", false)]
+    [InlineData("WheelDown", false)]
+    [InlineData("Escape", false)]
+    [InlineData("PadStart", false)]
+    [InlineData("PadLeftStick", false)]
+    [InlineData("PadB", false)]
+    [InlineData("PadLeftShoulder", false)]
+    [InlineData("PadDpadUp", false)]
+    public void AnyPressWhileItCountsMeansStay(string button, bool stays)
+    {
+        var facts = Told(Outside with { LeavesAt = Now + 200 });
+        facts.Press(button);
+        Assert.Equal(stays ? LeavingDoes.Stay : LeavingDoes.Nothing, facts.Key(false, 0));
+        Assert.Equal(LeavingDoes.Nothing, facts.Key(false, 10));
+
+        // Between the ask and its answer too, or the clock would begin under one who does something else already.
+        facts = WithTheCard();
+        facts.Key(true, 0);
+        Assert.Equal(LeavingDoes.Ask, facts.Key(true, HoldMs));
+        facts.Press(button);
+        Assert.Equal(stays ? LeavingDoes.Stay : LeavingDoes.Nothing, facts.Key(true, HoldMs + 10));
+    }
+
+    // With nothing asked for there is nothing to stay from, and E on the card is the ask itself.
+    [Fact]
+    public void APressWhileNothingCountsSaysNothing()
+    {
+        var facts = WithTheCard();
+        facts.Press("E");
+        Assert.Equal(LeavingDoes.Nothing, facts.Key(true, 0));
+        Assert.True(facts.IsUp);
+        Assert.Equal(LeavingDoes.Ask, facts.Key(true, HoldMs));
+
+        facts = Told(Outside);
+        facts.Press("L");
+        Assert.Equal((LeavingDoes.Nothing, false), (facts.Key(false, 0), facts.IsUp));
+        new LeavingFacts().Press("L");
+    }
+
+    // At a lock that counts Esc does nothing, whichever key works; but what counts for the player is broken off there as anywhere.
+    [Fact]
+    public void WhereTheCardHasNoPlaceEscShowsNothingButStillMeansStay()
+    {
+        var facts = Told(Outside);
+        facts.Escape(hasPlace: false);
+        Assert.Equal((false, LeavingDoes.Nothing), (facts.IsUp, facts.Key(false, 0)));
+        facts.Take(Outside with { LeavesAt = Now + 200 });
+        facts.Escape(hasPlace: false);
+        Assert.Equal(LeavingDoes.Stay, facts.Key(false, 0));
+    }
+
+    // As the server asks (Cell.Fire): a shot is of the coming turn.
+    [Fact]
+    public void OneWhoIsJustBackDoesNotShoot()
+    {
+        Assert.True(new LeavingFacts().MayShoot(Now));
+        Assert.True(Told(Outside).MayShoot(Now));
+        var facts = Told(Outside with { ReadyAt = Now + 300 });
+        Assert.Equal((false, false, true, true), (facts.MayShoot(Now), facts.MayShoot(Now + 298), facts.MayShoot(Now + 299), facts.MayShoot(Now + 5_000)));
     }
 }

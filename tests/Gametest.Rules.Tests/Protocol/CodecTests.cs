@@ -31,6 +31,7 @@ public class CodecTests
         new ThingsNear(90, [new ThingSeen(1, -110_300, 0, CrateRecipeWire.Of(CrateRecipe.First)), new ThingSeen(int.MaxValue, int.MinValue, int.MaxValue, new CrateRecipeWire(1200, 200, 150, 30, 900, int.MaxValue))]),
         new ThingsNear(100, []),
         new Welcome(3, 42, new State(1, 2, 3), "abc", 1, 7_200_000, true, 2, true),
+        new Welcome(3, 42, new State(1, 2, 3), "abc", Lamp: true),
         new PickUp(3),
         new PickUp(0),
         new PutDown(int.MaxValue),
@@ -230,6 +231,17 @@ public class CodecTests
 
         var old = MessagePackSerializer.Serialize(new object[] { 3, 42, new State(1, 2, 3), "abc" });
         Assert.Equal(0, MessagePackSerializer.Deserialize<Welcome>(old).Helmet);
+    }
+
+    [Fact]
+    public void AWelcomeKeepsTheLampUnderKeyThirteenAndAnOldOneIsOut()
+    {
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(
+            MessagePackSerializer.Serialize(new Welcome(3, 42, new State(1, 2, 3), "abc", Lamp: true)))!;
+        Assert.True((bool)fields[13]);
+
+        var old = MessagePackSerializer.Serialize(new object[] { 3, 42, new State(1, 2, 3), "abc" });
+        Assert.False(MessagePackSerializer.Deserialize<Welcome>(old).Lamp);
     }
 
     [Fact]

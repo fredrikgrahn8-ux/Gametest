@@ -5,7 +5,7 @@ public static partial class GuiNow
 {
     private const string EscapeKey = "Esc";
 
-    /// <summary>Whether something counts down on the screen, at the lock or at the casing: it stands over the card of the way out.</summary>
+    /// <summary>Whether something counts down on the screen, at the lock or at the casing: the card of the way out has no place there.</summary>
     /// <param name="state">What the client knows.</param>
     public static bool Counts(GuiState state)
     {
@@ -19,15 +19,15 @@ public static partial class GuiNow
         { Out: not null } => Card(DoKey, GuiWords.ComeBack, [], null, GuiDo.ComeBack),
         { Distress: not null } => null,
         { Leaving.SecondsLeft: { } left } => new(Staying(Card(string.Empty, GuiWords.LoggingOut, [GuiWords.Seconds(left)], GuiWords.AStepAndYouStay, GuiDo.Stay)), Always: true),
-        { Leaving: { SecondsHere: >= 0 } here } => OfWayOut(here),
+        { Leaving: { SecondsHere: { } seconds, Held: var held } } => OfWayOut(seconds, held),
         _ => null,
     };
 
     // The sentence tells of thirty seconds of standing still, and is for where that is so.
-    private static Draft OfWayOut(GuiLeaving here)
+    private static Draft OfWayOut(int seconds, double held)
     {
-        var why = here.SecondsHere == Gametest.Logic.Outposts.LogOut.Seconds ? GuiWords.LogOutWhy : null;
-        return Held(new(Staying(Card(DoKey, GuiWords.LogOut, [GuiWords.LogOutTakes(here.SecondsHere)], why, GuiDo.LogOut))), here.Held > 0 ? (float)here.Held : null);
+        var why = seconds == Gametest.Logic.Outposts.LogOut.Seconds ? GuiWords.LogOutWhy : null;
+        return Held(new(Staying(Card(DoKey, GuiWords.LogOut, [GuiWords.LogOutTakes(seconds)], why, GuiDo.LogOut))), held > 0 ? (float)held : null);
     }
 
     private static GuiItem Staying(Draft card) => card.Item with { AsideKey = EscapeKey, Aside = GuiWords.Stay };

@@ -27,15 +27,11 @@ public enum GuiOut
 }
 
 /// <summary>The way out as it stands (<see cref="LeavingFacts"/>).</summary>
-/// <param name="SecondsHere">The seconds that it takes where the player stands, 0 for at once; <see cref="NoCard"/> while no card is up.</param>
+/// <param name="SecondsHere">The seconds that it takes where the player stands, 0 for at once; null while no card is up, for one who has only just come back.</param>
 /// <param name="SecondsLeft">The seconds until the player is gone, or null while nothing counts.</param>
 /// <param name="Held">How far the key has been held, 0 to 1.</param>
 /// <param name="ReadyInSeconds">The seconds until one who has just come back works and shoots again, 0 for everybody else.</param>
-public sealed record GuiLeaving(int SecondsHere, int? SecondsLeft, double Held, int ReadyInSeconds)
-{
-    /// <summary>The <see cref="SecondsHere"/> of one who has only just come back, and has not asked for the way out.</summary>
-    public const int NoCard = -1;
-}
+public sealed record GuiLeaving(int? SecondsHere, int? SecondsLeft, double Held, int ReadyInSeconds);
 
 /// <summary>
 /// What a client knows of its way out: what the server said last, whether the card is up, and how far the key has been held. In a
@@ -45,6 +41,14 @@ public sealed class LeavingFacts
 {
     /// <summary>How long an ask that was sent is waited for before it is taken for lost, in milliseconds.</summary>
     public const long AnswerMs = 2_000;
+
+    // The presses that do nothing in the world: they change how one walks, what one sees or which window has the keys. Esc and
+    // Start are Escape's own. The gamepad's are those that stand for the same.
+    private static readonly HashSet<string> quiet = new(StringComparer.Ordinal)
+    {
+        "Shift", "Ctrl", "Alt", "Meta", "Escape", "WheelUp", "WheelDown", "WheelLeft", "WheelRight",
+        "PadStart", "PadLeftStick", "PadB", "PadLeftShoulder", "PadDpadUp", "PadDpadDown",
+    };
 
     private LeavingNow? now;
     private bool stays;
@@ -71,7 +75,8 @@ public sealed class LeavingFacts
     }
 
     /// <summary>The key Esc: it shows the card and takes it away, and once the ask is made it says that the player stays.</summary>
-    public void Escape()
+    /// <param name="hasPlace">Whether the screen has a place for the card; without one it is not shown.</param>
+    public void Escape(bool hasPlace = true)
     {
         if (now is not { SecondsHere: >= 0 })
         {
@@ -79,10 +84,32 @@ public sealed class LeavingFacts
         }
 
         stays = Counts || askedAtMs is not null;
-        var shows = !stays && !IsUp;
+        var shows = !stays && !IsUp && hasPlace;
         Close();
         IsUp = shows;
     }
+
+    /// <summary>
+    /// Any press but Esc: once the ask is made it says that the player stays, whatever else it does. Not one that does nothing in
+    /// the world: Shift, Ctrl and Alt, the keys F1 and on, and the wheel.
+    /// </summary>
+    /// <param name="button">The key's or the button's name as the engine has it, the gamepad's with "Pad" before it.</param>
+    public void Press(string button)
+    {
+        ArgumentNullException.ThrowIfNull(button);
+        if ((Counts || askedAtMs is not null) && !quiet.Contains(button) && !(button is ['F', _, ..] && button.Skip(1).All(char.IsAsciiDigit)))
+        {
+            Close();
+            stays = true;
+        }
+    }
+
+    /// <summary>
+    /// Whether the server lets one who has come back shoot yet, as it asks itself (<c>Cell.Fire</c>): a shot is of the coming turn.
+    /// </summary>
+    /// <param name="turn">The server's turn.</param>
+    /// <returns>True for one who has not come back.</returns>
+    public bool MayShoot(uint turn) => now is null || turn + 1 >= now.ReadyAt;
 
     /// <summary>The card goes: a click, a step, or the player is down. What counts goes on counting.</summary>
     public void Close() => (IsUp, heldSinceMs, askedAtMs) = (false, null, null);
@@ -132,7 +159,7 @@ public sealed class LeavingFacts
         var ready = SecondsTo(now.ReadyAt, turn);
         return Counts ? new(now.SecondsHere, SecondsTo(now.LeavesAt, turn), 0, ready)
             : IsUp ? new(now.SecondsHere, null, Held, ready)
-            : ready > 0 ? new(GuiLeaving.NoCard, null, 0, ready)
+            : ready > 0 ? new(null, null, 0, ready)
             : null;
     }
 

@@ -38,8 +38,8 @@ public static partial class GuiNow
     /// The items, the most important first. When more is true than there is room for, the last wait: a countdown, the
     /// card, what the game says for a moment and that another window has the keys, the target, who aims, a suit that is nearly
     /// spent, which pace was just chosen, a notice, the job's steps, the row of abilities and the suit. The target always has room, since 1 fires at whoever
-    /// is marked. The row rests as dots, which are not counted. An open bag takes the place of all but a countdown, a word
-    /// and a notice. The card of the way out takes the bag's place too, and the way back in stands alone with its word. While a countdown is shown, only it and the line that says where the keys are give a reason, the row
+    /// is marked, except where one is on the way out beside a countdown and something is said: then it waits, and 1 is no shot. The row rests as dots, which are not counted. An open bag takes the place of all but a countdown, a word
+    /// and a notice. The card of the way out takes the bag's place too, and the way back in stands alone with its word. A logout that counts comes before all, a countdown with it. While a countdown is shown, only it and the line that says where the keys are give a reason, the row
     /// rests unless 1 is for the target, and who does which step waits. A countdown that a comrade has left, and that the
     /// player can do nothing about, gives way to the player's own work.
     /// Alt unfolds the row beside all of this, with every reason: it has its own limit, in how much it covers.
@@ -86,19 +86,27 @@ public static partial class GuiNow
         return learned;
     }
 
-    // The countdown or the bag, and the card when neither is there. The way out stands in place of the bag and of every card.
+    // The countdown or the bag, and the card when neither is there. The way out stands in place of the bag and of every card. One
+    // that is only asked for waits for a countdown; one that counts is never hidden by it.
     private static IEnumerable<Draft> OfDoing(GuiState state, Countdown? countdown)
     {
+        var leaves = countdown is null || state.Leaving?.SecondsLeft is not null ? OfLeaving(state) : null;
+        if (leaves is not null)
+        {
+            yield return leaves;
+        }
+
         if (countdown is not null)
         {
             yield return OfCountdown(state, countdown);
         }
 
-        if (countdown is null && OfLeaving(state) is { } leaves)
+        if (leaves is not null)
         {
-            yield return leaves;
+            yield break;
         }
-        else if (state.BagOpen)
+
+        if (state.BagOpen)
         {
             foreach (var line in state.Town is { Open: true } town ? OfRows(state, town) : OfBag(state))
             {
@@ -191,12 +199,13 @@ public static partial class GuiNow
 
     /// <summary>
     /// What E does with the items: what the one that names the key says, else what the first does without naming it. With
-    /// the bag open only what is named counts, so that a press meant for the bag does not begin to work.
+    /// the bag open only what is named counts, so that a press meant for the bag does not begin to work. Every press says that one
+    /// stays, so beside a logout that counts E does what else is offered.
     /// </summary>
     /// <param name="items">The items.</param>
     /// <returns>What it does; none when nothing on the screen is for E.</returns>
     public static GuiDo EDoes(IReadOnlyList<GuiItem> items) =>
-        (items.FirstOrDefault(i => i.Key == DoKey) ?? (items.Any(i => i.Kind == GuiKind.Bag) ? null : items.FirstOrDefault(i => i.Does != GuiDo.None)))?.Does
+        (items.FirstOrDefault(i => i.Key == DoKey) ?? (items.Any(i => i.Kind == GuiKind.Bag) ? null : items.FirstOrDefault(i => i.Does is not (GuiDo.None or GuiDo.Stay)) ?? items.FirstOrDefault(i => i.Does != GuiDo.None)))?.Does
         ?? GuiDo.None;
 
     /// <summary>What the first ability's key does instead of using it: takes out the tool that has it, or nothing.</summary>

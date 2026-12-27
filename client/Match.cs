@@ -1410,6 +1410,8 @@ public partial class Match : Node3D
             TakeTaps(@event);
         }
 
+        LeavingPress(@event);
+
         switch (@event)
         {
             case not null when handoff is not null && @event.IsActionPressed("hand_over"):
@@ -2595,7 +2597,7 @@ public partial class Match : Node3D
         backpackLine.Visible = false;
         chargeLine.Visible = false;
         lampLine.Visible = false;
-        lampWanted = false;
+        lampWanted = w.Lamp;
         wayWanted = WorkWay.Safe;
         lampThingId = 0;
         lampCarried = [];

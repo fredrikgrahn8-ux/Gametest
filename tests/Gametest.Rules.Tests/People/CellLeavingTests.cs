@@ -539,10 +539,23 @@ public class CellLeavingTests
         Assert.Equal(lit ? LeavingScene.Pack : 0, scene.Cell.LampOf(1));
         Assert.Equal(lit ? 30 - (10 * Lamp.WhPerSecond) : 30, scene.Cell.ChargeOf(LeavingScene.Pack));
 
+        // Its new window begins with it as it stands, and does not put it out with its first word.
+        Assert.Equal(lit, scene.Cell.WelcomeOf(1, "abc")!.Lamp);
+
         // Whoever is back is told of it anew, and it does not blink before the new window has spoken.
         Assert.Empty(scene.Cell.DrawLamps(scene.Turn));
         scene.Cell.WindowBack(1);
         Assert.Equal(lit ? [LeavingScene.Pack] : [], scene.Cell.DrawLamps(scene.Turn).Select(l => l.Message.LampThingId));
+    }
+
+    // As before in a world where one cannot log out: a newer window begins with the lamp out.
+    [Fact]
+    public void WithoutTheRuleANewWindowsLampIsOut()
+    {
+        var scene = LeavingScene.Two(logOut: false);
+        scene[1].Lamp = true;
+        scene.RunTurn();
+        Assert.False(scene.Cell.WelcomeOf(1, "abc")!.Lamp);
     }
 
     [Fact]

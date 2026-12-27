@@ -126,6 +126,8 @@ public sealed record PlayerState(
 /// milliseconds into the four-hour day (<c>Gametest.Rules.DayClock</c>), and <paramref name="DayFixed"/> whether the
 /// preset pins it, so the client does not run it on. <paramref name="Outpost"/> is whether the world has the outpost and
 /// its zones, and <paramref name="BuoyLine"/> whether the line of buoys stands across the valley.
+/// <paramref name="Lamp"/> is whether the body stands there with its lamp lit, for one who comes back to it: the client goes on
+/// wanting it. Key 12 is another branch's.
 /// </summary>
 [MessagePackObject]
 public sealed record Welcome(
@@ -140,7 +142,8 @@ public sealed record Welcome(
     [property: Key(8)] bool WorkSites = false,
     [property: Key(9)] bool Silo = false,
     [property: Key(10)] bool Outpost = false,
-    [property: Key(11)] bool BuoyLine = false) : IMessage;
+    [property: Key(11)] bool BuoyLine = false,
+    [property: Key(13)] bool Lamp = false) : IMessage;
 
 /// <summary>
 /// One other player's state in a <see cref="WorldState"/>: <paramref name="NoticesYou"/> is how this other takes in

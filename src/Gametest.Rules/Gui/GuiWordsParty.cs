@@ -237,7 +237,7 @@ public static partial class GuiWords
             : "This is long. It can take ten minutes: wait, or start again."),
         _ when word.Number == NeverAnswered => ("No server answers", [], "The game has stopped trying. See that the server is on, then start the game again."),
         _ when word.Number == InAnotherWindow => (Capital(AgainText.OlderWindow), [], null),
-        _ => ("The connection is lost", [], "The game does not try again. Press [F3] to read why."),
+        _ => ("The connection is lost", [], "The game does not try again by itself. Press [F3] to read why."),
     };
 
     private static (string Title, IReadOnlyList<string> Facts, string? Why) TookAtTheLift(Word word, string? why) => (

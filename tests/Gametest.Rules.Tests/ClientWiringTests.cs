@@ -191,9 +191,43 @@ public partial class ClientWiringTests
     public void TheWayOutIsAskedForBeforeTheScreenIsMade()
     {
         Assert.InRange(Match.IndexOf("LookAtLeaving((long)now);", StringComparison.Ordinal), 1, Match.IndexOf("        LookAtScreen(now);", StringComparison.Ordinal));
-        foreach (var call in new[] { "LeavingEscape();", "CloseWayOut();", "TakeLeaving(told);", "lostBecause = reason;", "serverTurn = positions.Turn;" })
+        foreach (var call in new[] { "LeavingEscape();", "LeavingPress(@event);", "CloseWayOut();", "TakeLeaving(told);", "lostBecause = reason;", "serverTurn = positions.Turn;" })
         {
             Assert.Contains(call, Match, StringComparison.Ordinal);
         }
     }
+
+    // A press is judged in one place, whatever else it does; what E does on the screen while it counts is that same press, and is not sent twice.
+    [Fact]
+    public void ThatOneStaysIsSaidInOnePlace()
+    {
+        var leaving = ClientProject.RepoFile("client", "Match.Leaving.cs");
+        Assert.Contains("leaving.Press(", leaving, StringComparison.Ordinal);
+        Assert.Contains("leaving.Escape(hasPlace: !GuiNow.Counts(screenState));", leaving, StringComparison.Ordinal);
+        Assert.All(MatchFiles, f => Assert.DoesNotContain("AskToLogOut(", f, StringComparison.Ordinal));
+        Assert.All(MatchFiles, f => Assert.DoesNotContain("leaving.Press(", f, StringComparison.Ordinal));
+    }
+
+    // The shot that is heard, and the wait after it, are for one that the server fires.
+    [Fact]
+    public void TheShotsSoundAndItsWaitAskTheSameRule()
+    {
+        var (gui, sound) = (ClientProject.RepoFile("client", "MatchGui.cs"), ClientProject.RepoFile("client", "Match.Sound.cs"));
+        Assert.Contains("leaving.MayShoot(serverTurn) && AimedShot.CanFire(", gui, StringComparison.Ordinal);
+        Assert.Contains("target && ShotIsFired(target, ", gui, StringComparison.Ordinal);
+        Assert.Contains("return ShotIsFired(target, ", sound, StringComparison.Ordinal);
+        Assert.Single(MatchFiles, f => f.Contains("AimedShot.CanFire(", StringComparison.Ordinal));
+    }
+
+    // The old land gives the engine's settings back when it goes: after the new one has said what it wants, all would be made once more.
+    [Fact]
+    public void TheOldMatchIsGoneBeforeTheOneThatComesBackIsMadeReady()
+    {
+        var menu = ClientProject.RepoFile("client", "StartMenu.cs");
+        Assert.Contains("Swap(from, match, oldFirst: true);", menu, StringComparison.Ordinal);
+        Assert.InRange(menu.IndexOf("tree.Root.RemoveChild(from);", StringComparison.Ordinal), 1, menu.IndexOf("tree.Root.AddChild(to);", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheLampIsAsTheBodyHasIt() => Assert.Contains("lampWanted = w.Lamp;", Match, StringComparison.Ordinal);
 }

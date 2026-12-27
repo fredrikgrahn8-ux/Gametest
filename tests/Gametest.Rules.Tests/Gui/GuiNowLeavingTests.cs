@@ -98,6 +98,59 @@ public class GuiNowLeavingTests
         Assert.Equal((true, false), (GuiNow.Counts(counts), GuiNow.Counts(all)));
     }
 
+    // One may not be taken out of the world unseen: a comrade's lock counts at the same silo, or stands still there, and both are told of.
+    [Fact]
+    public void WhatCountsForThePlayerIsNeverHiddenByALockThatCounts()
+    {
+        Carried tester = new(GearThings.TestTool, GearPlace.Tool);
+        SiloHere silo = new(1, WorkWay.Fast, Silo.Ore) { SecondsDone = 17, BegunByOther = true };
+        Countdown lockCounts = new(DisturbanceKind.LockCountdown, null) { Comrades = true };
+        foreach (var (at, counts) in new[]
+        {
+            (silo with { Party = new(0b001, 0b010, true) }, lockCounts),
+            (silo with { Party = new(0b001, 0, false) }, lockCounts),
+            (silo with { BegunByOther = false, Working = true }, new(DisturbanceKind.LockCountdown, 8)),
+            (silo with { StepsDone = 0, Party = new(0, 0b001, true) }, new(DisturbanceKind.CasingBinds, null) { Comrades = true }),
+        })
+        {
+            foreach (var known in new[] { false, true })
+            {
+                var state = new GuiState { Leaving = Here with { SecondsLeft = 12 }, Silo = at, Countdown = counts, Carried = [tester] };
+                var items = Shown(state, known);
+                Assert.Equal([GuiKind.Card, GuiKind.Countdown], items.Take(2).Select(i => i.Kind));
+                Assert.Equal(("Logging out / 12 s", "Esc", "stay"), (Said(items[0]), items[0].AsideKey, items[0].Aside));
+                Assert.Equal(Shown(state with { Leaving = null }, known).First(i => i.Kind == GuiKind.Countdown).Title, items[1].Title);
+
+                // Where more is true than there is room for, the way out is what stays; and 1 fires at nobody who is not shown.
+                var crowded = Shown(state with { Word = new(WordKind.Hit, 26), Target = new(2, 72), InHand = [GuiWords.AimedShot(0)], Suit = new(20, BodyState.Damaged), AimedAt = new(50, null) }, known);
+                Assert.Equal([GuiKind.Card, GuiKind.Countdown, GuiKind.Word], crowded.Where(i => i.Kind != GuiKind.Dots).Select(i => i.Kind));
+                Assert.False(new NumberKeys().Look(true, false, false, true, crowded, 10_000).Fires);
+            }
+        }
+    }
+
+    // "or hold [E]: starts over" is true there also for one who is on the way out; but not by the hold that asked for it.
+    [Fact]
+    public void EDoesWhatTheLockSaysWhileItCountsForThePlayer()
+    {
+        SiloHere silo = new(1, WorkWay.Fast, Silo.Ore) { SecondsDone = 17, BegunByOther = true, Party = new(0b001, 0, false) };
+        var state = new GuiState
+        {
+            Leaving = Here with { SecondsLeft = 12 }, Silo = silo, Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true }, Carried = [new(GearThings.TestTool, GearPlace.Tool)],
+        };
+        var items = Shown(state);
+        Assert.Contains("[E]", items[1].Aside, StringComparison.Ordinal);
+        Assert.Equal(GuiDo.TakeOver, GuiNow.EDoes(items));
+        var e = new EKey();
+        var asks = new GuiState { Leaving = Here };
+        Assert.Equal(GuiDo.LogOut, e.Look(true, Shown(asks), asks, 0));
+        e.Look(true, items, state, 1_100);
+        Assert.False(e.Works);
+        e.Look(false, items, state, 1_200);
+        e.Look(true, items, state, 1_300);
+        Assert.True(e.Works);
+    }
+
     // Two messages tell of a fall, and the one of the logout can come last.
     [Fact]
     public void OneWhoIsDownHasNoWayOut()
@@ -138,7 +191,7 @@ public class GuiNowLeavingTests
 
     [Theory]
     [InlineData(AgainText.LoggedOut, "You have logged out", null)]
-    [InlineData("the server closed the connection", "The connection is lost", "The game does not try again. Press [F3] to read why.")]
+    [InlineData("the server closed the connection", "The connection is lost", "The game does not try again by itself. Press [F3] to read why.")]
     public void WithoutAConnectionThereIsAWayBack(string reason, string says, string? why)
     {
         var sees = AtTheSilo with { Leaving = Here, Word = new(WordKind.Lost), LostBecause = reason };
@@ -184,7 +237,7 @@ public class GuiNowLeavingTests
     [Fact]
     public void JustBackAtTheSiloTheSecondsStandInPlaceOfTheKey()
     {
-        var back = new GuiLeaving(GuiLeaving.NoCard, null, 0, 12);
+        var back = new GuiLeaving(null, null, 0, 12);
         foreach (var carried in new Carried[][] { [], [new(GearThings.CuttingTorch, GearPlace.None)] })
         {
             var state = new GuiState { Silo = new(0, WorkWay.Fast, Silo.Ore) { Party = new(0, 0, false) }, Carried = carried, Leaving = back };
@@ -213,12 +266,12 @@ public class GuiNowLeavingTests
         var sees = new ClientSees { WorldAtMs = null, E = EHeld.No, NowMs = 100_000, Others = [new(2, 2, 1_000, 0)], TargetId = 2, AimPercent = 72 };
         AbilityNow Shot(ClientSees by) => Assert.Single(GuiMatch.StateOf(by).InHand);
         Assert.Equal(0, Shot(sees).ReadyInSeconds);
-        var back = sees with { Leaving = new(GuiLeaving.NoCard, null, 0, 12) };
+        var back = sees with { Leaving = new(null, null, 0, 12) };
         Assert.Equal(12, Shot(back).ReadyInSeconds);
         Assert.Contains(Shown(back), i => i.Kind == GuiKind.Ability && i.Facts.Contains("ready in 12 s") && !i.Now);
 
         // The later of the two that it waits for.
-        Assert.InRange(Shot(back with { ShotAtMs = 100_000, Leaving = new(GuiLeaving.NoCard, null, 0, 1) }).ReadyInSeconds, 2, 100);
+        Assert.InRange(Shot(back with { ShotAtMs = 100_000, Leaving = new(null, null, 0, 1) }).ReadyInSeconds, 2, 100);
     }
 
     // As of one who is down, at arm's length too.
