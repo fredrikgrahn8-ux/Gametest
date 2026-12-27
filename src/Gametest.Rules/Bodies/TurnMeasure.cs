@@ -56,7 +56,7 @@ public sealed record TurnMeasure(
     public const double MostHead = 6;
 
     /// <summary>The chest leans no more than this from one picture to the next.</summary>
-    public const double MostPitchStep = 20;
+    public const double MostPitchStep = 4;
 
     /// <summary>
     /// The chest turns no more than this from one picture to the next, sixty a second. By the rule (<see cref="LegsTurn.Chest"/>) it is 5.1 at the most, from any way to any other and however the weapon is held, and the steps swing it 1.4 beside that with the weapon in the hands (3.4 without).

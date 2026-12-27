@@ -94,6 +94,26 @@ public partial class ClientWiringTests
         Assert.Contains("ArePlain = land is not { IsShown: true },", ClientProject.RepoFile("client", "Match.Sound.cs"), StringComparison.Ordinal);
     }
 
+    // At once upright when he comes to be seen or is put somewhere else, slowly so when he begins to work, and else by how he goes: his own way, and not the one that is told the legs, which has his turn toward the mark in it.
+    [Fact]
+    public void TheTrunkIsToldOfEveryChange()
+    {
+        var figure = ClientProject.RepoFile("client", "PersonFigure.cs");
+
+        Assert.Contains("leans.Stand();", figure, StringComparison.Ordinal);
+        Assert.Contains("leans.Rest(step);", figure, StringComparison.Ordinal);
+        Assert.Contains("leans.Go(now.Speed, goesTo - Mathf.RadToDeg(GetParent<Node3D>().GlobalRotation.Y), -Mathf.RadToDeg(GlobalRotation.Y), step, now.Aims);", figure, StringComparison.Ordinal);
+        // The weapon's hands and what the others do bend the same back, and both are to lean as far.
+        Assert.Contains("steadied) + (float)leans.Ahead, (float)leans.Right,", figure, StringComparison.Ordinal);
+        Assert.Contains("(now.Deed == Deed.Lies ? 0 : more) + (float)leans.Ahead, (float)leans.Right,", figure, StringComparison.Ordinal);
+    }
+
+    // The feet stand turned under who holds a weapon and stands, and the hips and the chest with them: the way there and back is gone over, but for who comes to be seen or is put somewhere else.
+    [Fact]
+    public void HowTheFeetStandIsGoneOverTo() =>
+        Assert.Contains(
+            "weapon.Walking = Mathf.Lerp(weapon.Walking, (float)Math.Clamp(now.Speed / 1.5, 0, 1), isPlaced ? 1 : 1 - Mathf.Exp(-9 * step));", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
+
     // A backpack lay there as a plain yellow box for a second, for its form was first asked for when somebody had fallen.
     [Fact]
     public void TheBackpacksFormIsAskedForAtTheStartAndAnAwaitedThingIsShownAsTheRulesSay()

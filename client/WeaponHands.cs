@@ -111,8 +111,8 @@ public partial class WeaponHands : SkeletonModifier3D
     /// <summary>How much the figure walks, 0 to 1: its feet then point where it goes.</summary>
     internal float Walking { get; set; }
 
-    /// <summary>What a person's bearing adds to the pose: how far the back leans more, the head's turn to the left and up, and how far the shoulders are drawn up; in degrees. Nothing for today's figure.</summary>
-    internal (float Lean, float Left, float Up, float Shrug) Bearing { get; set; }
+    /// <summary>What a person's bearing adds to the pose: how far the back leans more forward and to the right, the head's turn to the left and up, and how far the shoulders are drawn up; in degrees. Nothing for today's figure.</summary>
+    internal (float Lean, float Right, float Left, float Up, float Shrug) Bearing { get; set; }
 
     /// <summary>How far the carbine is on the way to hanging on the back, from 0 in the hands to 1. Whoever changes it lets the arms go as well, with the modifiers' own influence, and calls <see cref="Sling"/>.</summary>
     internal float Slung { get; set; }
@@ -341,9 +341,10 @@ public partial class WeaponHands : SkeletonModifier3D
         var aim = new Quaternion(Vector3.Up, FeetTurnNow);
         var wanted = (aim * now.Chest).Normalized();
         var leans = aim * now.Lean * aim.Inverse();
-        if (Bearing.Lean != 0)
+        if (Bearing.Lean != 0 || Bearing.Right != 0)
         {
-            leans = new Quaternion(Vector3.Right, Mathf.DegToRad(Bearing.Lean)) * leans;
+            // The body faces +z: a turn about it, seen from behind, goes to the right.
+            leans = (new Quaternion(Vector3.Back, Mathf.DegToRad(Bearing.Right)) * new Quaternion(Vector3.Right, Mathf.DegToRad(Bearing.Lean)) * leans).Normalized();
         }
 
         var turned = (aim * now.Turned).Normalized();
