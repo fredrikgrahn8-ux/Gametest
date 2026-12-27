@@ -105,7 +105,7 @@ internal sealed record MoneySheet
             WithoutName =
             [
                 .. new[] { (Round: cells, Asset: LedgerAssets.Cells), (Round: ore, Asset: LedgerAssets.Ore) }.SelectMany(r => r.Round.WithoutName.Where(l => l.Way.Length > 0)
-                    .Select(l => new SheetRow($"{Say("”", "\"")}{l.Way}{Say("”", "\"")}, {Say("till", "to")} {MoneyWords.Name(l.Account, language)}", MoneyWords.Amount(l.Amount, r.Asset, language)))),
+                    .Select(l => new SheetRow(AstrayName(l), MoneyWords.Amount(l.Amount, r.Asset, language)))),
             ],
             Paid = PaidOf(cells, ore, names, language),
             Ore = OreOf(ore, language),
@@ -120,7 +120,15 @@ internal sealed record MoneySheet
         };
 
         SheetRow Show((string Label, long Amount) row) => new(row.Label, Cells(row.Amount));
-        string WayName(MoneyLine line) => MoneyWords.Way(line.Way, language) ?? Say($"”{line.Way}”, som sidan inte har ord för", $"\"{line.Way}\", which this page has no words for");
+        string WayName(MoneyLine line) => line.Astray switch
+        {
+            var (from, to) => $"{MoneyWords.Quoted(line.Way, language)}, "
+                + (from == line.Account ? $"{Say("men till", "but to")} {MoneyWords.Whence(to, language)}" : $"{Say("men från", "but from")} {MoneyWords.Whence(from, language)}"),
+            _ => MoneyWords.Way(line.Way, language) ?? $"{MoneyWords.Quoted(line.Way, language)}, {Say("som sidan inte har ord för", "which this page has no words for")}",
+        };
+        string AstrayName(MoneyLine line) => line.Astray is var (from, to)
+            ? $"{MoneyWords.Quoted(line.Way, language)}, {Say("från", "from")} {MoneyWords.Whence(from, language)} {Say("till", "to")} {MoneyWords.Whence(to, language)}"
+            : $"{MoneyWords.Quoted(line.Way, language)}, {Say("till", "to")} {MoneyWords.Name(line.Account, language)}";
     }
 
     // One row for all that is called the same, such as the two's cell packs, in the order they come.

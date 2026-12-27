@@ -62,6 +62,11 @@ public sealed record MoneyReport(string Page, string Text, string? Missing, stri
             PapersAstray = PapersAstray(rows),
             ThingBookingsOff = rest.OneSided,
             ThingsOffTheirPlaces = rest.BalancesDiffer + rest.OutOfBounds > 0,
+
+            // LedgerCounts.BurnHolds asks three things. That the whole holds is asked of the round, and that nothing but things is
+            // charged and burned from is asked of the ways (MoneyGates): each is said there, with who it is. What the things hold is
+            // left for here, and it is not said when the round is off, which names the one who misses it.
+            ChargeOff = counts.ChargeInNothing > 0 || (cells.Holds && !counts.Flow.ThingsHold),
         };
         return (cells, ore, MoneyVerdict.Reasons(cells, ore, counts.ThingsInTwoPlaces + counts.ThingsNowhere, diary.Lines, run.IsAlone, notes, language));
     }

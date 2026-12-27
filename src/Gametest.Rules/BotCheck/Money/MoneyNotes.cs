@@ -20,4 +20,7 @@ public sealed record MoneyNotes
 
     /// <summary>Whether a stored figure of a thing or a paper is not what was booked, or is below 0. How many is not told: one place can be both.</summary>
     public bool ThingsOffTheirPlaces { get; init; }
+
+    /// <summary>Whether what the things hold is not what was charged into them less what was burned and handed in, or a thing that was never made holds some.</summary>
+    public bool ChargeOff { get; init; }
 }

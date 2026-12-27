@@ -61,6 +61,7 @@ public class MoneyPageTests
             foreach (var leg in booking.And.Prepend(new BookLeg(booking.From, booking.To, booking.Amount, booking.Asset)).Where(l => l.Asset is LedgerAssets.Cells or LedgerAssets.Ore))
             {
                 Assert.False(string.IsNullOrWhiteSpace(MoneyWords.Way(booking.Reason, language)), $"\"{booking.Reason}\" has no words");
+                Assert.True(MoneyGates.IsRight(leg.Asset, booking.Reason, leg.From, leg.To), $"\"{booking.Reason}\" from {leg.From} to {leg.To} is not among the ways in and out");
                 foreach (var account in new[] { leg.From, leg.To }.Where(a => LedgerAccount.TryParse(a, out var parsed) && parsed.IsHolder))
                 {
                     Assert.False(string.IsNullOrWhiteSpace(MoneyWords.Holds(account, leg.Asset, language)), $"{account} has no words for {leg.Asset}");

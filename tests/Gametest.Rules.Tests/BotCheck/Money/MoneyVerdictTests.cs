@@ -10,7 +10,7 @@ public class MoneyVerdictTests
 {
     private static readonly DiaryLine Taker = MoneyRows.Diary[0];
     private static readonly DiaryLine Helper = MoneyRows.Diary[1];
-    private static readonly DiaryLine NoHand = Taker with { End = EndReason.NoSecondHand, Leg = Leg.Work, Detail = "it waited 120 s at the lift, and no one lifted with it", OreLifted = 0, OreDelivered = 0 };
+    private static readonly DiaryLine NoHand = Taker with { End = EndReason.NoSecondHand, Leg = Leg.Work, Detail = "it waited 120 s at the lift, and no one lifted with it", OreLifted = 0, OreDelivered = 0, WhAfter = 0 };
 
     // The ledger when nothing was sold or delivered.
     private static readonly LedgerRows Unpaid = MoneyRows.Evening.Without(IsPay);
@@ -63,10 +63,13 @@ public class MoneyVerdictTests
 
         var reasons = ReasonsOf(rows, MoneyRows.Diary);
 
-        Assert.Equal(2, reasons.Count);
+        Assert.Equal(3, reasons.Count);
         Assert.StartsWith("The sum does not hold: ", reasons[0], StringComparison.Ordinal);
         Assert.EndsWith(" missing, and no account shows where.", reasons[0], StringComparison.Ordinal);
         Assert.Equal($"1 booking does not balance: {lost.Key}.", reasons[1]);
+
+        // Its own window was told of that pay.
+        Assert.StartsWith("Player 2's window showed 19.965 cells at the end, but the ledger has ", reasons[2], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -218,8 +221,18 @@ public class MoneyVerdictTests
     {
         var rows = MoneyRows.Evening.Booked(new BookRequest("x-1", "player:1", "source:gifts", 5_000, "starting kit"));
 
-        Assert.Equal(["source:gifts has got back more than it gave: 5.000 cells."], ReasonsOf(rows, MoneyRows.Diary));
-        Assert.Equal(["source:gifts har fått tillbaka mer än den gav: 5,000 celler."], ReasonsOf(rows, MoneyRows.Diary, "sv"));
+        Assert.Equal(
+            [
+                "Something is booked as \"The bots' cell packs\" but went another way: 5.000 cells from player 1 to nowhere (source:gifts).",
+                "source:gifts has got back more than it gave: 5.000 cells.",
+            ],
+            ReasonsOf(rows, MoneyRows.Diary));
+        Assert.Equal(
+            [
+                "Något är bokfört som ”Bottarnas cellpack” men gick en annan väg: 5,000 celler från spelare 1 till ingenstans (source:gifts).",
+                "source:gifts har fått tillbaka mer än den gav: 5,000 celler.",
+            ],
+            ReasonsOf(rows, MoneyRows.Diary, "sv"));
     }
 
     // The bot was told that it sold, and the ledger has no such sale, though the other's pay is there.
@@ -228,8 +241,12 @@ public class MoneyVerdictTests
     {
         var rows = MoneyRows.Evening.Without(k => k.StartsWith("sell-2-", StringComparison.Ordinal));
 
-        Assert.Equal(["Player 2 was told of 377 ore sold to the buyer, but the ledger has 0."], ReasonsOf(rows, MoneyRows.Diary));
-        Assert.Equal(["Spelare 2 fick besked om 377 malm såld till köparen, men kassaboken har 0."], ReasonsOf(rows, MoneyRows.Diary, "sv"));
+        Assert.Equal(
+            ["Player 2 was told of 377 ore sold to the buyer, but the ledger has 0.", "Player 2's window showed 19.965 cells at the end, but the ledger has 0.000."],
+            ReasonsOf(rows, MoneyRows.Diary));
+        Assert.Equal(
+            ["Spelare 2 fick besked om 377 malm såld till köparen, men kassaboken har 0.", "Spelare 2:s fönster visade 19,965 celler när kvällen var slut, men kassaboken har 0,000."],
+            ReasonsOf(rows, MoneyRows.Diary, "sv"));
         Assert.Contains(ReasonsOf(rows, [Taker, Helper with { End = EndReason.Lost }]), r => r.Contains("377", StringComparison.Ordinal));
     }
 
@@ -253,6 +270,29 @@ public class MoneyVerdictTests
         {
             Assert.DoesNotContain(ReasonsOf(MoneyRows.Evening, [Taker, Helper with { OreSold = 300, End = end, Leg = null }]), r => r.Contains("was told of", StringComparison.Ordinal));
         }
+    }
+
+    // What the window was told, against what is booked. Less is no fault: the other may deliver after this one is done.
+    [Fact]
+    public void AWindowThatShowedMoreCellsThanTheLedgerHasIsAReason()
+    {
+        Assert.Equal(
+            ["Player 1's window showed 60.000 cells at the end, but the ledger has 48.000."],
+            ReasonsOf(MoneyRows.Evening, [Taker with { WhAfter = 60_000 }, Helper]));
+        Assert.Equal(
+            ["Spelare 1:s fönster visade 60,000 celler när kvällen var slut, men kassaboken har 48,000."],
+            ReasonsOf(MoneyRows.Evening, [Taker with { WhAfter = 60_000 }, Helper], "sv"));
+        Assert.Empty(ReasonsOf(MoneyRows.Evening, [Taker with { WhAfter = 48_000 }, Helper]));
+    }
+
+    // Each evening's window is an evening's: what counts is the last it saw. And a cell taken from the balance is told of once.
+    [Fact]
+    public void TheLastWindowIsHeldAgainstWhatWasBooked()
+    {
+        IReadOnlyList<DiaryLine> diary = [Taker with { WhAfter = 60_000 }, Helper, Taker with { Day = 2, OreDelivered = 0, WhAfter = 48_000 }, Helper with { Day = 2, OreDelivered = 0, OreSold = 0 }];
+
+        Assert.Empty(ReasonsOf(MoneyRows.Evening, diary));
+        Assert.Single(ReasonsOf(MoneyRows.Evening.Stored("player:1", -1_000), [Taker with { WhAfter = 48_000 }, Helper]));
     }
 
     [Theory]

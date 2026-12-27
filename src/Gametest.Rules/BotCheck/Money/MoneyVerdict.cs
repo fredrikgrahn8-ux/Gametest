@@ -36,6 +36,7 @@ public static class MoneyVerdict
         notes ??= new();
         List<string> reasons = [.. OfTheSum(cells, LedgerAssets.Cells, language), .. OfTheSum(ore, LedgerAssets.Ore, language)];
         reasons.AddRange(BelowZero(cells, LedgerAssets.Cells, language).Concat(BelowZero(ore, LedgerAssets.Ore, language)));
+        reasons.AddRange(OfTheSameAgain(cells, LedgerAssets.Cells, language).Concat(OfTheSameAgain(ore, LedgerAssets.Ore, language)));
         if (cells.CameIn.Sum(l => l.Amount) == 0)
         {
             reasons.Add(Say(language, "Inga celler kom in: kassaboken är tom, eller så började världen aldrig.", "No cells came in: the ledger is empty, or the world never started."));
@@ -57,7 +58,7 @@ public static class MoneyVerdict
             language,
             Text($"Kväll {d} står mer än en gång i bottarnas dagbok: bara den första visas."),
             Text($"Evening {d} is more than once in the bots' diary: only the first is shown."))));
-        return [.. reasons, .. OfTheOreTheBotsTellOf(ore, diary, language), .. OfTheEvenings(MoneyEvening.Of(diary, cells), alone, language)];
+        return [.. reasons, .. OfTheOreTheBotsTellOf(ore, diary, language), .. OfTheCellsTheWindowsShowed(cells, diary, language), .. OfTheEvenings(MoneyEvening.Of(diary, cells), alone, language)];
     }
 
     private static IEnumerable<string> OfTheSum(MoneyRound round, string asset, string language)
@@ -76,6 +77,16 @@ public static class MoneyVerdict
         foreach (var line in round.WithoutName)
         {
             var amount = MoneyWords.Amount(line.Amount, asset, language);
+            if (line.Astray is var (from, to))
+            {
+                var (words, whence, where) = (MoneyWords.Quoted(line.Way, language), MoneyWords.Whence(from, language), MoneyWords.Whence(to, language));
+                yield return Say(
+                    language,
+                    $"Något är bokfört som {words} men gick en annan väg: {amount} från {whence} till {where}.",
+                    $"Something is booked as {words} but went another way: {amount} from {whence} to {where}.");
+                continue;
+            }
+
             yield return line.Way.Length == 0 && MoneyWords.Holds(line.Account, asset, language) is null
                 ? Say(language, $"Något ligger där sidan inte har ord för det: {line.Account}, {amount}.", $"Something lies where this page has no words for: {line.Account}, {amount}.")
                 : Say(
@@ -84,6 +95,16 @@ public static class MoneyVerdict
                     $"Something went a way that this page has no words for: {line.Way}, {amount} to {MoneyWords.Name(line.Account, language)}.");
         }
     }
+
+    // The world gives each its start once: the same again, under a key of its own, is new cells that nobody should have.
+    private static IEnumerable<string> OfTheSameAgain(MoneyRound round, string asset, string language) => round.Again.Select(a =>
+    {
+        var (words, whom, much) = (MoneyWords.Quoted(a.Way, language), MoneyWords.Name(a.To, language), MoneyWords.Amount(a.Amount, asset, language));
+        return Say(
+            language,
+            Text($"{words} är bokfört {a.Times} gånger till {whom}, {much} tillsammans: det ska ske en gång."),
+            Text($"{words} is booked {a.Times} times to {whom}, {much} in all: it should be once."));
+    });
 
     // With one account off by just what the whole is off, that is where it is; else each account is named with its own.
     private static string SumOf(MoneyRound round, string asset, string language)
@@ -142,6 +163,11 @@ public static class MoneyVerdict
         {
             yield return Say(language, "Saker ligger inte där bokningarna säger.", "Things are not where the bookings say.");
         }
+
+        if (notes.ChargeOff)
+        {
+            yield return Say(language, "Laddningen i sakerna går inte ihop.", "The charge in the things does not add up.");
+        }
     }
 
     private static string WordsOf(MoneyFault fault, string language) => fault switch
@@ -178,6 +204,25 @@ public static class MoneyVerdict
             else if (booked < told || (booked > told && wrote[player].All(l => l.End is not (null or EndReason.Lost))))
             {
                 yield return Text($"{char.ToUpperInvariant(name[0])}{name[1..]} {Say(language, "fick besked om", "was told of")} {told} {given}, {Say(language, "men kassaboken har", "but the ledger has")} {booked}.");
+            }
+        }
+    }
+
+    // What each player's window showed when its last evening ended, against what is booked. Less is no fault: another may deliver
+    // for it afterwards. It is held against the bookings and not the stored balance: where those two differ is told already.
+    private static IEnumerable<string> OfTheCellsTheWindowsShowed(MoneyRound cells, IReadOnlyList<DiaryLine> diary, string language)
+    {
+        foreach (var last in diary.Where(l => l.Player > 0 && l.End is not null).GroupBy(l => l.Player).OrderBy(g => g.Key).Select(g => g.MaxBy(l => l.Day)!))
+        {
+            var account = LedgerAccount.Player(last.Player);
+            var booked = cells.At.FirstOrDefault(m => m.Account == account)?.Entries ?? cells.Left.FirstOrDefault(l => l.Account == account)?.Amount ?? 0;
+            if (last.WhAfter > booked)
+            {
+                var (name, showed, has) = (MoneyWords.Name(account, language), MoneyWords.Amount(last.WhAfter, LedgerAssets.Cells, language), MoneyWords.Cells(booked, language));
+                yield return Say(
+                    language,
+                    $"{char.ToUpperInvariant(name[0])}{name[1..]}:s fönster visade {showed} när kvällen var slut, men kassaboken har {has}.",
+                    $"{char.ToUpperInvariant(name[0])}{name[1..]}'s window showed {showed} at the end, but the ledger has {has}.");
             }
         }
     }

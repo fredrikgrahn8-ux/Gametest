@@ -118,6 +118,13 @@ public static class MoneyWords
         return $"{char.ToUpperInvariant(words[0])}{words[1..]}";
     }
 
+    /// <summary>What an account is called where something went astray: what comes out of a source or into a sink is from or to nowhere, with the ledger's own name for it.</summary>
+    internal static string Whence(string account, string language) =>
+        MoneyGates.IsSource(account) || MoneyGates.IsSink(account) ? $"{Say(language, "ingenstans", "nowhere")} ({account})" : Name(account, language);
+
+    /// <summary>A way's words in quotation marks.</summary>
+    internal static string Quoted(string way, string language) => Say(language, $"”{Way(way, language) ?? way}”", $"\"{Way(way, language) ?? way}\"");
+
     /// <summary>How a bot's evening ended, as what is said after its name.</summary>
     /// <param name="reason">The ending. <see cref="EndReason.Paid"/> says nothing of pay: that is read from the ledger.</param>
     /// <param name="language">The language.</param>

@@ -1,6 +1,8 @@
+using Gametest.Logic.Ledger;
 using Gametest.Rules.BotCheck;
 using Gametest.Rules.BotCheck.Money;
 using Gametest.Rules.BotCheck.Trades;
+using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Tests.BotCheck.Trades;
 
@@ -205,6 +207,80 @@ public class MoneyReportTests
         rows = MoneyRows.Evening;
         rows = rows with { Balances = [.. rows.Balances.Where(b => b.Asset != "order-1")] };
         Assert.Contains("1 paper of an order is in two places or nowhere.", Of(rows, Written).Verdict, StringComparison.Ordinal);
+    }
+
+    // The ledger takes each of these, both its sides are there and the sum holds: only who gave and who got it is wrong.
+    [Theory]
+    [InlineData(
+        "source:world-capital", "player:1", 48_000, "delivered on the order", LedgerAssets.Cells,
+        "Something is booked as \"Delivered on the order\" but went another way: 48.000 cells from nowhere (source:world-capital) to player 1.",
+        "Något är bokfört som ”Lämnat på uppdraget” men gick en annan väg: 48,000 celler från ingenstans (source:world-capital) till spelare 1.",
+        "<td>”Lämnat på uppdraget”, men till spelare 1</td><td>48,000</td>")]
+    [InlineData(
+        "player:1", "sink:burned", 1_000, "burned", LedgerAssets.Cells,
+        "Something is booked as \"The lamps on the way home\" but went another way: 1.000 cell from player 1 to nowhere (sink:burned).",
+        "Något är bokfört som ”Lamporna på vägen hem” men gick en annan väg: 1,000 cell från spelare 1 till ingenstans (sink:burned).",
+        "<td>”Lamporna på vägen hem”, men från spelare 1</td><td>1,000</td>")]
+    [InlineData(
+        "player:1", "sink:lost", 2_000, "handed in at the bank", LedgerAssets.Cells,
+        "Something is booked as \"Handed in at the bank\" but went another way: 2.000 cells from player 1 to nowhere (sink:lost).",
+        "Något är bokfört som ”Inlämnat på banken” men gick en annan väg: 2,000 celler från spelare 1 till ingenstans (sink:lost).",
+        "<td>”Inlämnat på banken”, men från spelare 1</td><td>2,000</td>")]
+    [InlineData(
+        "source:world-ore", "player:1", 5, "world filled", LedgerAssets.Ore,
+        "Something is booked as \"Filled into the silo at the world's start\" but went another way: 5 ore from nowhere (source:world-ore) to player 1.",
+        "Något är bokfört som ”Fyllt i silon när världen började” men gick en annan väg: 5 malm från ingenstans (source:world-ore) till spelare 1.",
+        "<td>”Fyllt i silon när världen började”, från ingenstans (source:world-ore) till spelare 1</td><td>5 malm</td>")]
+    public void AKnownReasonBetweenTheWrongTwoIsRed(string from, string to, long amount, string reason, string asset, string english, string swedish, string row)
+    {
+        var report = Of(MoneyRows.Evening.Booked(new BookRequest("astray-1", from, to, amount, reason, asset)), Written);
+
+        Assert.False(report.IsGreen);
+        Assert.Equal($"THE SUM HOLDS, BUT THE EVENING IS NOT RIGHT.\n{english}\n", report.Verdict);
+        Assert.Contains($"<li>{swedish}</li>", report.Page, StringComparison.Ordinal);
+        Assert.Contains(row, report.Page, StringComparison.Ordinal);
+    }
+
+    // The same money once more, under a key of its own.
+    [Fact]
+    public void WhatComesInOnceAndIsBookedTwiceIsRed()
+    {
+        var report = Of(MoneyRows.Evening.Booked(OutpostBookings.BuyersTreasury() with { Key = "capital-buyer-2" }), Written);
+
+        Assert.False(report.IsGreen);
+        Assert.Equal("THE SUM HOLDS, BUT THE EVENING IS NOT RIGHT.\n\"The buyer's purse\" is booked 2 times to the buyer, 40.000 cells in all: it should be once.\n", report.Verdict);
+        Assert.Contains("<li>”Köparens kassa” är bokfört 2 gånger till köparen, 40,000 celler tillsammans: det ska ske en gång.</li>", report.Page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ChargeInAThingThatWasNeverMadeIsRed()
+    {
+        var report = Of(MoneyRows.Evening.Booked(ThingBookings.Charge(4_242, 1_000)), Written);
+
+        Assert.False(report.IsGreen);
+        Assert.Equal("THE SUM HOLDS, BUT THE EVENING IS NOT RIGHT.\nThe charge in the things does not add up.\n", report.Verdict);
+        Assert.Contains("<li>Laddningen i sakerna går inte ihop.</li>", report.Page, StringComparison.Ordinal);
+    }
+
+    // It moves what a thing holds by a booking that moves no charge.
+    [Fact]
+    public void ChargeThatLeavesAThingByNoWayOfItsOwnIsRed()
+    {
+        var thing = MoneyRows.Evening.Balances.First(b => b is { Asset: LedgerAssets.Cells, Balance: >= 100 } && b.Account.StartsWith("thing:", StringComparison.Ordinal)).Account;
+
+        var report = Of(MoneyRows.Evening.Booked(new BookRequest("astray-1", thing, "player:1", 100, "sold at the counter")), Written);
+
+        Assert.False(report.IsGreen);
+        Assert.Equal("THE SUM HOLDS, BUT THE EVENING IS NOT RIGHT.\nThe charge in the things does not add up.\n", report.Verdict);
+    }
+
+    // A missing cell is told of once, and at the one who misses it, also when that is a thing.
+    [Fact]
+    public void ACellMissingInAThingIsNotToldOfTwice()
+    {
+        var thing = MoneyRows.Evening.Balances.First(b => b is { Asset: LedgerAssets.Cells, Balance: >= 100 } && b.Account.StartsWith("thing:", StringComparison.Ordinal)).Account;
+
+        Assert.Equal(2, Of(MoneyRows.Evening.Stored(thing, -100), Written).Verdict.Trim().Split('\n').Length);
     }
 
     private static MoneyReport Of(LedgerRows rows, IEnumerable<string> diary, MoneyRun? run = null) =>
