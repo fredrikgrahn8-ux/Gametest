@@ -58,7 +58,7 @@ public sealed record TurnMeasure(
 
     /// <summary>
     /// The chest leans no more than this forward or back from one picture to the next, sixty a second. Two leans may come and go at once: the one into the change (<see cref="BodyLean"/>), 1.7 at the most by the rule when one taps W and S in turn and 0.9 else, and the one for the pace and
-    /// the load (<see cref="PersonBearing.Lean"/>), 1.4 at the most when who runs loaded stops. Drawn with the weapon let down they are about 1.7 times as large. The most there is of either comes near it: 3.8, in the taps and when one who runs with all that he can carry stops.
+    /// the load (<see cref="PersonBearing.Lean"/>), 1.4 at the most when who runs loaded stops. Drawn with the weapon let down they are about 1.7 times as large. The most there is in <c>--turn-check</c>'s rows comes near it: 3.8, in the taps and when one who runs with all that he can carry stops. A run that is let go of after a third of a second goes past it, to about 4.4 by the rule's reckoning: it has no row, and was looked at in a film.
     /// </summary>
     public const double MostPitchStep = 4;
 
