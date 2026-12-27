@@ -1,0 +1,549 @@
+{
+  "title": {
+    "sv": "Stegen åt alla håll, och rocken",
+    "en": "The steps all ways, and the coat"
+  },
+  "intro": "Du tittar på hur de två personerna rör sig, åt alla håll, och på rocken de har på sig. Inget annat i spelet är nytt. Det är åtta meningar i en start, ungefär tio minuter. En person räcker: du styr båda.",
+  "unlocks": "Därefter kan du merga stegen och rocken.",
+  "english": "*It is about how the two people move, and nothing else.* It mends what was said after the evening on 26 December 2026: a person who walks sideways moved the legs as if forwards. One person plays both windows.",
+  "system": "Windows",
+  "machine": "Windows (Ryzen 5 5600G)",
+  "who": "the steps and the coat (#$PR)",
+  "sentenceFiles": [
+    "sentences/steps-all-ways.feature"
+  ],
+  "feel": "a the jog / b sideways and on the slant / c backward / d the coat; 1 to 5 each, or some words",
+  "untried": [
+    {
+      "id": "steps",
+      "what": {
+        "sv": "de nya stegen",
+        "en": "the new steps"
+      }
+    },
+    {
+      "id": "coat",
+      "what": {
+        "sv": "rocken som följer benen",
+        "en": "the coat that goes with the legs"
+      }
+    }
+  ],
+  "before": {
+    "minutes": 2,
+    "note": "Det första fönstret heter @Vänster, och där är din person en man. Det andra heter @Höger, och där är det en kvinna. [F1] byter vilket du styr, och bara det du styr tar emot tangenter. Gå med [W] [A] [S] [D] och vrid med musen. Du joggar från början. Håll *höger musknapp* och dra musen, så går kameran runt din person medan den går. Släpper du går kameran tillbaka. Fönstret du inte styr ritar med flit bara tio bilder i sekunden, så döm rörelserna i det du styr. *Stäng alltid* med [Esc] och krysset, aldrig med Ctrl+C.",
+    "steps": [
+      {
+        "in": "page",
+        "do": "öppna den här sidan på telefonen om du kan, och stäng sedan webbläsaren och andra tunga program på datorn. Raden som startar spelet är kort och går att skriva av.",
+        "until": "De två spelfönstren tar ungefär 7 GB minne tillsammans. Är minnet slut kan spelet dö mitt i."
+      },
+      {
+        "in": "powershell",
+        "do": "öppna ett *nytt* fönster på Windows."
+      },
+      {
+        "in": "powershell",
+        "do": "kör raden.",
+        "until": "Svaret ska börja med {fredrik@}. Är det tomt: säg till mig i chatten innan du går vidare.",
+        "run": "$env:GAMETEST_SERVER"
+      }
+    ]
+  },
+  "also": {
+    "sv": "Hur många gånger startade du spelet, och hur många gånger försvann ett fönster av sig självt? Skriv till exempel: 1 start, 0 försvann.",
+    "en": "How many starts were made, and how many windows went away by themselves"
+  },
+  "ifStuck": "Försvinner ett av fönstren, eller båda: det är inte ditt fel, och jag vill veta det. I det som är kvar kan det stå {Something went wrong}. Skriv upp vad klockan är, stäng det fönster som är kvar som i startens sista steg, vänta tills PowerShell svarar och kör startens rad igen. Starten börjar om från början, men det du redan har svarat står kvar. Gör likadant om det står {The server is silent} i mer än en halv minut. Är ett fönster svart, står det stilla, eller är det hackigt fast du styr det: klicka i det eller tryck [F1]. Händer samma fel två gånger på samma ställe: välj *Håller inte*, skriv vad du såg och när, och gå vidare.",
+  "starts": [
+    {
+      "title": {
+        "sv": "två personer på öppen mark i dagsljus, och silon",
+        "en": "two people on open ground in daylight, and the silo"
+      },
+      "minutes": 10,
+      "preset": "silo-two",
+      "tried": [],
+      "overview": [
+        {
+          "what": "Bort från silon, 1 min",
+          "first": "går",
+          "second": "följer efter och stannar",
+          "you": "[T], gå, och [T] igen"
+        },
+        {
+          "what": "Åt sidan, på snedden och bakåt, 2 min",
+          "first": "joggar åt alla håll",
+          "second": "står stilla",
+          "you": "[W] [A] [S] [D], och [Shift]"
+        },
+        {
+          "what": "Rocken bakifrån, 2 min",
+          "first": "joggar och stannar",
+          "second": "gör likadant efteråt",
+          "you": "[W] och [A], och [F1] emellan"
+        },
+        {
+          "what": "Sikta och gå, 1 min",
+          "first": "siktar och kryper",
+          "second": "står stilla",
+          "you": "[Tab], sedan håller du [Ctrl]"
+        },
+        {
+          "what": "Verktygen och höljet, 2 min",
+          "first": "hämtar två verktyg och arbetar",
+          "second": "står stilla",
+          "you": "håll [E], och [1] efter ungefär 15 s"
+        },
+        {
+          "what": "Låset, en halv minut",
+          "first": "arbetar",
+          "second": "står stilla",
+          "you": "håll [E], och [1] efter ungefär 20 s"
+        },
+        {
+          "what": "Malmtanken, en halv minut",
+          "first": "går ner på knä",
+          "second": "står stilla",
+          "you": "håll [E] och titta"
+        }
+      ],
+      "steps": [
+        {
+          "use": "menu"
+        },
+        {
+          "in": "both",
+          "do": "titta. Rör inget.",
+          "until": "Vänta tills landet och silon syns i båda. Första gången tar det en halv minut, ibland en och en halv. Har det gått tre minuter, eller försvinner ett av fönstren: stäng det som är kvar, vänta tills PowerShell svarar och kör raden igen."
+        },
+        {
+          "in": "both",
+          "do": "titta överst. Står det {This window has no keys} i @Vänster: tryck [F1]. Nu styr du @Vänster.",
+          "until": "Meningen ska stå i @Höger.",
+          "to": "first"
+        },
+        {
+          "in": "first",
+          "do": "tryck [T]. Vänd dig om med musen, så att du har silon i ryggen, och gå ungefär tjugo meter rakt bort från den.",
+          "until": "Titta i @Höger: kvinnan ska gå efter av sig själv.",
+          "click": true
+        },
+        {
+          "in": "first",
+          "do": "stanna och tryck [T] igen. Då stannar kvinnan i @Höger där hon är."
+        },
+        {
+          "in": "first",
+          "do": "rulla mushjulet tills din person fyller ungefär halva fönstrets höjd. Dra musen så att du ser honom bakifrån och lite uppifrån.",
+          "until": "Du ska se hela benen och fötterna."
+        },
+        {
+          "in": "first",
+          "do": "håll [D] i några sekunder och släpp. Håll sedan [A] lika länge och släpp. Titta på höfterna och benen.",
+          "until": "De ska vara vända dit han går, medan bröstet och vapnet är kvar framåt.",
+          "up": [
+            "D",
+            "A"
+          ],
+          "shows": [
+            1
+          ],
+          "relies": [
+            "steps"
+          ],
+          "looksWrong": "just när han sätter av åt sidan flyger rocken ut i en halv sekund, och när du byter håll glider fötterna i ungefär en kvarts sekund. Det vet jag om. Döm det som kommer efter."
+        },
+        {
+          "ask": 1
+        },
+        {
+          "in": "first",
+          "do": "håll [W] och [D] tillsammans i några sekunder. Byt sedan till [W] och [A] utan att stanna. Släpp.",
+          "until": "Titta på benen, och på bytet.",
+          "up": [
+            "W",
+            "D",
+            "A"
+          ],
+          "shows": [
+            2
+          ],
+          "relies": [
+            "steps"
+          ]
+        },
+        {
+          "ask": 2
+        },
+        {
+          "in": "first",
+          "do": "håll [S] i några sekunder. Håll sedan [S] och [D], och sist [S] och [A]. Släpp.",
+          "until": "Benen ska gå baklänges alla tre gångerna.",
+          "up": [
+            "S",
+            "D",
+            "A"
+          ],
+          "shows": [
+            3
+          ],
+          "relies": [
+            "steps"
+          ]
+        },
+        {
+          "ask": 3
+        },
+        {
+          "in": "first",
+          "do": "håll [S] och [Shift] i några sekunder och släpp. Håll sedan [W] och [Shift] lika länge och släpp.",
+          "until": "Bakåt ska han bara jogga. Framåt ska han springa.",
+          "up": [
+            "S",
+            "W",
+            "Shift"
+          ],
+          "shows": [
+            4
+          ],
+          "relies": [
+            "steps"
+          ]
+        },
+        {
+          "ask": 4
+        },
+        {
+          "in": "first",
+          "do": "jogga med [W] i några sekunder och släpp. Stå stilla i två sekunder och titta på rocken bakifrån.",
+          "until": "Slitsen baktill ska falla ihop tills bara en smal springa är kvar.",
+          "up": [
+            "W"
+          ],
+          "shows": [
+            5
+          ],
+          "relies": [
+            "coat"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "jogga åt vänster med [A] och titta på midjan bakifrån, mellan jackans rygg och den rullade filten.",
+          "until": "Där ska det vara tyg hela vägen, och ingen svart kil. Släpp.",
+          "up": [
+            "A"
+          ],
+          "shows": [
+            6
+          ],
+          "relies": [
+            "coat"
+          ],
+          "looksWrong": "till vänster om filten är det mörkt vid bältet. Det är bältet och dess skugga, inget hål."
+        },
+        {
+          "in": "first",
+          "do": "tryck [F1]. Nu styr du @Höger, alltså kvinnan.",
+          "to": "second"
+        },
+        {
+          "in": "second",
+          "do": "gör samma sak med henne. Jogga med [W], släpp och stå stilla i två sekunder. Jogga sedan åt vänster med [A] och släpp.",
+          "until": "Titta på slitsen när hon har stannat, och på midjan när hon joggar åt vänster. Är något annorlunda än hos mannen: skriv det i svaret här nedanför.",
+          "up": [
+            "W",
+            "A"
+          ],
+          "shows": [
+            5,
+            6
+          ],
+          "relies": [
+            "coat"
+          ]
+        },
+        {
+          "in": "second",
+          "do": "tryck [F1]. Nu styr du @Vänster.",
+          "to": "first"
+        },
+        {
+          "ask": 5
+        },
+        {
+          "ask": 6
+        },
+        {
+          "in": "first",
+          "do": "vänd dig mot kvinnan och tryck [Tab]. Stå stilla.",
+          "until": "Vid henne ska det stå ett tal i procent. Vänta tills det är mer än noll. Tryck inte på *1*: då skjuter du."
+        },
+        {
+          "in": "first",
+          "do": "håll [Ctrl] nere hela tiden, så att han kryper. Gå samtidigt med [D], [A], [W] och [S], några sekunder var. Släpp sedan allt.",
+          "until": "Vapnet ska ligga kvar mot axeln och peka framåt, och benen ska gå dit han går.",
+          "up": [
+            "Ctrl",
+            "D",
+            "A",
+            "W",
+            "S"
+          ],
+          "shows": [
+            7
+          ],
+          "relies": [
+            "steps"
+          ],
+          "looksWrong": "släpper du [Ctrl] och joggar tar han ner vapnet från axeln. Så var det förut också: man siktar bara när man står eller kryper."
+        },
+        {
+          "ask": 7
+        },
+        {
+          "in": "first",
+          "do": "tryck [Tab] igen, så att siktet släpper."
+        },
+        {
+          "in": "first",
+          "do": "gå tillbaka till silon. På marken vid den ligger två verktyg, ett på var sida. Gå till det närmaste och tryck [E].",
+          "until": "Det står {Pick up the cutting torch} när du är nära nog. Härifrån är det bara mening 8 kvar. Blir den för krånglig: välj *Inte spelad* på den, de andra sju är viktigare."
+        },
+        {
+          "in": "first",
+          "do": "gå runt silon till det andra verktyget och tryck [E].",
+          "until": "Det står {Pick up the breaching tool} när du är nära nog."
+        },
+        {
+          "in": "first",
+          "do": "ställ dig tätt intill silon, vänd mot den. Rulla mushjulet *uppåt* ett hack.",
+          "until": "På kortet vid din person ska arbetssättet bytas från {safe} till {fast}. Då går arbetet mycket fortare."
+        },
+        {
+          "in": "first",
+          "do": "håll [E]. Först tar han fram skärbrännaren, sedan börjar arbetet av sig självt. Håll kvar [E] också när du trycker [1].",
+          "until": "Håll i ungefär en minut, tills det står {Bypass the lock}. Släpp då.",
+          "up": [
+            "E"
+          ],
+          "ready": {
+            "in": 15,
+            "as": "ett nytt kort på nedre delen av skärmen, med en nedräkning,",
+            "sees": "Cut lost in",
+            "press": "1",
+            "missed": "steget börjar om från början. Håll kvar [E] och tryck [1] nästa gång."
+          }
+        },
+        {
+          "in": "first",
+          "do": "håll [E] igen. Han byter till det andra verktyget, och sedan börjar låset.",
+          "until": "Håll tills det står {Free the ore tank}. Släpp då.",
+          "up": [
+            "E"
+          ],
+          "ready": {
+            "in": 20,
+            "as": "ett nytt kort på nedre delen av skärmen, med en nedräkning,",
+            "sees": "Alarm in",
+            "press": "1",
+            "missed": "ett larm ljuder i ungefär en minut. Ingen kommer, och arbetet går vidare ändå, så fortsätt."
+          }
+        },
+        {
+          "in": "first",
+          "do": "håll [E] i en halv minut. Han går ner på ett knä. Håll samtidigt *höger musknapp* och dra musen, så att du ser knät och rocken från sidan. Släpp när du har sett det.",
+          "until": "Rocken ska ligga över låret, och inget ben ska sticka igenom.",
+          "up": [
+            "E"
+          ],
+          "shows": [
+            8
+          ],
+          "relies": [
+            "coat"
+          ]
+        },
+        {
+          "ask": 8
+        },
+        {
+          "use": "close"
+        },
+        {
+          "in": "page",
+          "do": "skriv fyra korta svar i rutan {Hur känns tiderna och siffrorna?} längst ner. Skriv 1 till 5 för varje, där 5 är bäst, eller några ord. *a*: joggen. *b*: åt sidan och på snedden. *c*: bakåt. *d*: rocken.",
+          "until": "Skriv till exempel: a 4, b 3, c 4, d rocken fladdrar för mycket."
+        }
+      ]
+    }
+  ],
+  "sentences": [
+    {
+      "title": {
+        "sv": "Benen går åt sidan",
+        "en": "The legs go sideways"
+      },
+      "given": {
+        "sv": "en person som joggar, sedd bakifrån",
+        "en": "a person at the jog, seen from behind"
+      },
+      "when": {
+        "sv": "jag håller [D], och sedan [A]",
+        "en": "I hold [D], and then [A]"
+      },
+      "then": {
+        "sv": "höfter och ben är vända dit han går och fötterna kliver åt det hållet, medan bröst och vapen är kvar framåt",
+        "en": "hips and legs are turned to where he goes and the feet step that way, while chest and weapon stay ahead"
+      }
+    },
+    {
+      "title": {
+        "sv": "Benen går på snedden",
+        "en": "The legs go on the slant"
+      },
+      "given": {
+        "sv": "samma person",
+        "en": "the same person"
+      },
+      "when": {
+        "sv": "jag håller [W] och [D], och sedan [W] och [A]",
+        "en": "I hold [W] and [D], and then [W] and [A]"
+      },
+      "then": {
+        "sv": "benen går på snedden de också, och inget hugger till när jag byter från det ena till det andra",
+        "en": "the legs go on the slant as well, and nothing snaps when I change from one to the other"
+      }
+    },
+    {
+      "title": {
+        "sv": "Benen går bakåt",
+        "en": "The legs go backward"
+      },
+      "given": {
+        "sv": "samma person",
+        "en": "the same person"
+      },
+      "when": {
+        "sv": "jag håller [S], sedan [S] och [D], sedan [S] och [A]",
+        "en": "I hold [S], then [S] and [D], then [S] and [A]"
+      },
+      "then": {
+        "sv": "han kliver baklänges, och joggar inte framåt medan han glider bakåt",
+        "en": "he steps backward, and does not jog ahead while he slides back"
+      }
+    },
+    {
+      "title": {
+        "sv": "Ingen springer baklänges",
+        "en": "No one runs backward"
+      },
+      "given": {
+        "sv": "samma person",
+        "en": "the same person"
+      },
+      "when": {
+        "sv": "jag håller [S] och [Shift], och sedan [W] och [Shift]",
+        "en": "I hold [S] and [Shift], and then [W] and [Shift]"
+      },
+      "then": {
+        "sv": "han bara joggar bakåt, och springer framåt",
+        "en": "he only jogs backward, and runs ahead"
+      }
+    },
+    {
+      "title": {
+        "sv": "Rocken faller ihop när jag stannar",
+        "en": "The coat closes when I stop"
+      },
+      "given": {
+        "sv": "en person som har joggat, sedd bakifrån",
+        "en": "a person who has jogged, seen from behind"
+      },
+      "when": {
+        "sv": "jag släpper tangenten och väntar två sekunder",
+        "en": "I let go of the key and wait two seconds"
+      },
+      "then": {
+        "sv": "rockens slits går ihop, och bara en smal springa är kvar av den",
+        "en": "the slit of the coat comes together, and a narrow slit is all that is left of it"
+      }
+    },
+    {
+      "title": {
+        "sv": "Ryggen är hel vid midjan",
+        "en": "The back is whole at the waist"
+      },
+      "given": {
+        "sv": "en person sedd bakifrån",
+        "en": "a person seen from behind"
+      },
+      "when": {
+        "sv": "jag joggar åt vänster med [A]",
+        "en": "I jog to the left with [A]"
+      },
+      "then": {
+        "sv": "det är tyg mellan jackans rygg och den rullade filten, och ingen svart kil",
+        "en": "there is cloth between the back of the jacket and the bedroll, and no black wedge"
+      }
+    },
+    {
+      "title": {
+        "sv": "Jag siktar medan jag går",
+        "en": "I aim while I move"
+      },
+      "given": {
+        "sv": "mitt sikte är på den andra, och [Ctrl] är nere",
+        "en": "my mark on the other, and [Ctrl] held"
+      },
+      "when": {
+        "sv": "jag kryper med [D], [A], [W] och [S]",
+        "en": "I creep with [D], [A], [W] and [S]"
+      },
+      "then": {
+        "sv": "vapnet ligger kvar mot axeln och pekar framåt, och benen kliver dit jag går",
+        "en": "the weapon stays at the shoulder and points ahead, and the legs step the way I go"
+      }
+    },
+    {
+      "title": {
+        "sv": "Den som är på knä har rocken över knät",
+        "en": "Who kneels has the coat over the knee"
+      },
+      "given": {
+        "sv": "silons hölje och lås är klara",
+        "en": "the silo's shell and lock done"
+      },
+      "when": {
+        "sv": "jag håller [E] vid malmtanken",
+        "en": "I hold [E] at the ore tank"
+      },
+      "then": {
+        "sv": "han går ner på ett knä, och rocken ligger över låret utan att något ben sticker igenom",
+        "en": "he goes down on one knee, and the coat lies over the thigh with no leg through it"
+      }
+    }
+  ],
+  "draft": true,
+  "whenAllHold": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som en kommentar i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR)."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*. Jag läser svaret och säger till när det går att godkänna och merga #$PR."
+    }
+  ],
+  "whenOneDoesNot": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som det är i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR). *Merga inte*."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*, och skriv upp klockslaget om spelet dog. Jag lagar det som inte höll, och du spelar om bara det."
+    }
+  ]
+}
