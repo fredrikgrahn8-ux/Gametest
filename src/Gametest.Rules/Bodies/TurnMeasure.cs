@@ -13,7 +13,11 @@ namespace Gametest.Rules.Bodies;
 /// <param name="LeftArm">How much of the left arm's length is used; 1 is a straight arm.</param>
 /// <param name="EyeMm">How far the eye is from the sight's line, in millimetres.</param>
 public readonly record struct TurnSample(
-    double Hips, double Chest, double Head, double Pitch, double Roll, double Barrel, double BarrelUp, double RightPalmMm, double LeftPalmMm, double LeftArm, double EyeMm);
+    double Hips, double Chest, double Head, double Pitch, double Roll, double Barrel, double BarrelUp, double RightPalmMm, double LeftPalmMm, double LeftArm, double EyeMm)
+{
+    /// <summary>Whether all of it could be read.</summary>
+    public bool IsRead => double.IsFinite(Hips + Chest + Head + Pitch + Roll + Barrel + BarrelUp + RightPalmMm + LeftPalmMm + LeftArm + EyeMm);
+}
 
 /// <summary>How a person bears a turn, a start or a stop, over some pictures that follow each other: of each the most.</summary>
 /// <param name="Wrung">How far the chest is turned from the hips.</param>
@@ -52,7 +56,7 @@ public sealed record TurnMeasure(
     /// <summary>The chest leans no more than this from one picture to the next.</summary>
     public const double MostPitchStep = 20;
 
-    /// <summary>What these pictures come to.</summary>
+    /// <summary>What these pictures come to. If anything in any of them is not a number, nothing that they come to is, and that does not hold.</summary>
     /// <param name="samples">The pictures, one after the other.</param>
     /// <exception cref="ArgumentException">There is no picture.</exception>
     public static TurnMeasure Of(IReadOnlyList<TurnSample> samples)
@@ -61,6 +65,12 @@ public sealed record TurnMeasure(
         if (samples.Count == 0)
         {
             throw new ArgumentException("there is no picture to measure", nameof(samples));
+        }
+
+        // The greatest of some numbers passes over one that is none.
+        if (!samples.All(s => s.IsRead))
+        {
+            return new TurnMeasure(double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN);
         }
 
         return new TurnMeasure(

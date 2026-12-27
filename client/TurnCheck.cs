@@ -8,6 +8,7 @@ namespace Gametest.Client;
 /// The start option <c>--turn-check</c>, headless and with <c>--fixed-fps 60</c>: how people are drawn who go every way while they face one, who start, stop, change side and go in a curve, and at whom the lock comes and goes.
 /// They are the match's own (<see cref="PersonFigure"/>), are told what a match would tell, and are read as they are drawn, after the skeleton's last modifier. It prints a line for each person and row, in degrees to the right of
 /// where one faces, then <c>turn-check: ok</c> and quits with 0 if every row is within <see cref="TurnMeasure"/>'s limits; or it names those that are not and quits with 1.
+/// Nor is it ok when somebody could not be made, has no weapon, or was not measured in every row: the engine logs what a node throws and goes on, so that is asked for here.
 /// </summary>
 internal sealed partial class TurnCheck : Node
 {
@@ -40,6 +41,7 @@ internal sealed partial class TurnCheck : Node
     private readonly List<string> failed = [];
     private PersonArmoury armoury = null!;
     private PersonTools tools = null!;
+    private int judged;
     private int at;
     private int picture;
     private double heading;
@@ -76,6 +78,25 @@ internal sealed partial class TurnCheck : Node
 
     public override void _Process(double delta)
     {
+        try
+        {
+            GoOn(delta);
+        }
+        catch (Exception e)
+        {
+            // Those who come after the one that failed have not been told what to do.
+            Stop($"it stopped: {e.GetType().Name}: {e.Message}");
+        }
+    }
+
+    private void GoOn(double delta)
+    {
+        if (people.Count != Numbers.Length)
+        {
+            Stop($"these people could not be made: {string.Join(", ", Numbers.Except(people.Select(p => p.Number)))}");
+            return;
+        }
+
         if (picture == rows[at].Pictures)
         {
             Judge(rows[at]);
@@ -92,8 +113,7 @@ internal sealed partial class TurnCheck : Node
         {
             if (Time.GetTicksMsec() - waitsSince > MostWaitMs)
             {
-                GD.PrintErr("turn-check: the weapons or the tools did not come to the hands");
-                End(1);
+                Stop("the weapons or the tools did not come to the hands");
                 return;
             }
 
@@ -101,10 +121,16 @@ internal sealed partial class TurnCheck : Node
             return;
         }
 
+        // Who could not be given a weapon counts as armed, with empty hands.
+        if (people.Where(p => p.Figure.Weapon.Hold is null).Select(p => p.Number).ToList() is { Count: > 0 } unarmed)
+        {
+            Stop($"these people have no weapon in the hands: {string.Join(", ", unarmed)}");
+            return;
+        }
+
         if (Math.Abs(delta - PictureSeconds) > 1e-6)
         {
-            GD.PrintErr(string.Create(CultureInfo.InvariantCulture, $"turn-check: a picture took {delta:0.0000} s; start it with --fixed-fps {PicturesASecond}"));
-            End(1);
+            Stop(string.Create(CultureInfo.InvariantCulture, $"a picture took {delta:0.0000} s; start it with --fixed-fps {PicturesASecond}"));
             return;
         }
 
@@ -229,13 +255,16 @@ internal sealed partial class TurnCheck : Node
 
             var samples = pictures.ConvertAll(p => p.Value);
             var most = TurnMeasure.Of(samples);
+            // No arm that holds something is so short: the hands were not measured.
+            var isUnheld = row.Hand == InHand.Weapon && samples.Exists(s => s.LeftArm <= 0);
             var says = string.Create(
                 CultureInfo.InvariantCulture,
                 $"turn-check: {name}: hips {Middle(samples, s => s.Hips):0;-0;0} chest {Middle(samples, s => s.Chest):0;-0;0}, waist {most.Wrung:0.0}, barrel {most.BarrelSwing:0.00} up {most.BarrelUpSwing:0.00}, palms {most.RightPalmMm:0.0} {most.LeftPalmMm:0.0} mm, arm {most.LeftArm:0.00}, eye {most.EyeMm:0.0} mm, head {most.HeadAside:0.0}, pitch {Middle(samples, s => s.Pitch):0.0} step {most.PitchStep:0.00}");
-            GD.Print(says + (row.IsChange ? Course(row, pictures) : "") + (row.IsRefused ? "; not aimed" : ""));
+            GD.Print(says + (row.IsChange ? Course(row, pictures) : "") + (row.IsRefused ? "; not aimed" : "") + (isUnheld ? "; the weapon is not held" : ""));
+            judged++;
 
             // While something changes only the hands, the jerks and the waist are asked, as of one who has the weapon let down.
-            if (!(row.IsChange ? (most with { HeadAside = 0 }).Holds(aims: false) : most.Holds(row.Aims(row.Parts[0]), row.Hand != InHand.Weapon)))
+            if (isUnheld || !(row.IsChange ? (most with { HeadAside = 0 }).Holds(aims: false) : most.Holds(row.Aims(row.Parts[0]), row.Hand != InHand.Weapon)))
             {
                 failed.Add(name);
             }
@@ -275,16 +304,26 @@ internal sealed partial class TurnCheck : Node
 
     private void Tell()
     {
-        if (failed.Count == 0)
+        var asked = rows.Count * Numbers.Length;
+        if (failed.Count > 0)
         {
-            GD.Print("turn-check: ok");
+            Stop($"{failed.Count} rows do not hold: {string.Join(", ", failed)}");
+        }
+        else if (judged != asked)
+        {
+            Stop($"{judged} rows were judged of {asked}");
         }
         else
         {
-            GD.PrintErr($"turn-check: {failed.Count} rows do not hold: {string.Join(", ", failed)}");
+            GD.Print("turn-check: ok");
+            End(0);
         }
+    }
 
-        End(failed.Count == 0 ? 0 : 1);
+    private void Stop(string why)
+    {
+        GD.PrintErr($"turn-check: {why}");
+        End(1);
     }
 
     private void End(int code)

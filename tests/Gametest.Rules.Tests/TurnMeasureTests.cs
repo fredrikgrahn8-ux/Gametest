@@ -71,6 +71,49 @@ public class TurnMeasureTests
         Assert.False(TurnMeasure.Of([Good with { Chest = TurnMeasure.MostWrungDrawn + 0.1 }]).Holds(aims: false));
     }
 
+    [Fact]
+    public void OnlyTheBarrelOfWhoAimsMustBeStill()
+    {
+        var swings = TurnMeasure.Of([Good, Good with { Barrel = TurnMeasure.MostSwing + 0.01 }]);
+
+        Assert.False(swings.Holds(aims: true));
+        Assert.True(swings.Holds(aims: false));
+        Assert.True(TurnMeasure.Of([Good, Good with { Barrel = TurnMeasure.MostSwing }]).Holds(aims: true));
+    }
+
+    [Fact]
+    public void TheRightHandMayNotSlipEither() =>
+        Assert.False(TurnMeasure.Of([Good with { RightPalmMm = TurnMeasure.MostRightPalmMm + 0.1 }]).Holds(aims: false));
+
+    // He has it at the sight.
+    [Fact]
+    public void TheHeadOfWhoAimsIsNotAsked()
+    {
+        var bent = TurnMeasure.Of([Good with { Head = 16 }]);
+
+        Assert.True(bent.Holds(aims: true));
+        Assert.False(bent.Holds(aims: false));
+    }
+
+    // One broken picture among whole ones, whatever is broken in it and whether that is asked or not.
+    [Fact]
+    public void AReadingThatIsNoNumberDoesNotHold()
+    {
+        TurnSample[] broken =
+        [
+            Good with { Hips = double.NaN }, Good with { Chest = double.NaN }, Good with { Head = double.NaN }, Good with { Pitch = double.NaN }, Good with { Roll = double.NaN }, Good with { Barrel = double.NaN },
+            Good with { BarrelUp = double.NaN }, Good with { RightPalmMm = double.NaN }, Good with { LeftPalmMm = double.NaN }, Good with { LeftArm = double.NaN }, Good with { EyeMm = double.PositiveInfinity },
+        ];
+
+        Assert.All(broken, one =>
+        {
+            var most = TurnMeasure.Of([Good, one, Good]);
+            Assert.False(most.Holds(aims: false));
+            Assert.False(most.Holds(aims: true));
+            Assert.False((most with { HeadAside = 0 }).Holds(aims: false, hasTool: true));
+        });
+    }
+
     // A check that measured nothing has not passed.
     [Fact]
     public void NoPictureIsNoMeasure() => Assert.Throws<ArgumentException>(() => TurnMeasure.Of([]));
