@@ -355,11 +355,15 @@ ledger. No password, no account (Q1).
 |---|---|
 | `play 151` | as today: a new world, thrown away after. Every trial preset stays like that |
 | `play 151 -World fjord` | the first time: *a new world, "fjord"*. Later: *"fjord", day 4, 3 evenings, last played 29 December 2026*. Both windows are who they were, with what they had: **in town until logging out (E6) is in, and from then on where one stood.** The evening begins at 17:10, as always |
-| `play 151 -World fjord -New` | *"fjord" is put aside as fjord-2026-12-30, and a new one begins.* Nothing is erased; the three last put aside are kept |
+| `play 151 -World fjord -New` | *"fjord" is put aside as fjord-2026-12-30, and a new one begins.* Nothing is erased, and nothing put aside is cleared away by itself: from the fourth a line says how many there are and what room they take |
 | an older build on a newer world | *"fjord" was last played with pull request #160: use that or a later one, or -New.* The world is not touched |
 
-So until E6 one who closes far out has a free way home with the ore; with it the way is still to be walked the next
-evening. A copy is taken before a build that changes how things are written opens it. **Changed:** `tools/play.ps1`,
+A new world has the preset `evening` when no other is typed, and keeps the one it was begun with. **One who lay down when
+everything was closed wakes in town,** and the backpack lies where one fell: to close the game is then not a way home
+with the ore. One who closes standing far out has a free way home with it until E6; with E6 the way is still to be
+walked the next evening.
+
+A copy is taken before a build that changes how things are written opens it. **Changed:** `tools/play.ps1`,
 `tools/cluster.sh`, `tools/remote-cluster.sh`, an extra Compose file read only with `-World`, `Persons`. The owner's own
 `play.ps1` is fetched anew with the usual line, and the two scripts installed on the development machine are replaced,
 which needs a yes of its own. **Left alone:** `.github`, `.claude`, `sentences` and the rest of the locked paths; CI
