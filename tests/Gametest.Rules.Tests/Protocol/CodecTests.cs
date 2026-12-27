@@ -858,7 +858,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsFortyOne() => Assert.Equal(41, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsFortyTwo() => Assert.Equal(42, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()
