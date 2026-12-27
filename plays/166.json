@@ -1,0 +1,247 @@
+{
+  "title": {
+    "sv": "Ekonomibottarna: vart tog cellerna vägen?",
+    "en": "The economy bots: where did the cells go?"
+  },
+  "intro": "Två bottar spelar en hel kväll åt dig genom de riktiga servrarna, från uppdraget på tavlan till betalningen. Du spelar ingenting: du kör en rad, väntar ungefär elva minuter och läser en sida med siffror. Det är 4 meningar i två starter, ungefär en halvtimme varav det mesta är väntan. Ingen kan spela på servern under tiden.",
+  "unlocks": "Därefter kan bottarna spela en kväll för varje ändring av spelet: det blir några rader som du lägger in i en låst fil. En hel vecka i rad kommer när världen sparas mellan kvällarna och uppdraget är nytt varje dag.",
+  "english": "*Read, not played*: two bots play the evening, and the owner starts them from the target machine and reads the page that opens. It is one evening, and not the week that step E8 asks for: that is part two, when there is an order each day. While the bots play nobody else can.",
+  "system": "Windows",
+  "machine": "Windows (Ryzen 5 5600G)",
+  "who": "the economy bots, part one (#$PR)",
+  "sentenceFiles": [
+    "sentences/economy-bots.feature"
+  ],
+  "untried": [
+    {
+      "id": "windows",
+      "what": {
+        "sv": "kommandot `economy` och att sidan öppnas av sig själv",
+        "en": "the command `economy`, and that the page opens by itself"
+      }
+    }
+  ],
+  "before": {
+    "minutes": 6,
+    "note": "Allt körs på Windows, i PowerShell. Du behöver inte öppna spelet.",
+    "steps": [
+      {
+        "in": "github",
+        "file": {
+          "name": "sentences/economy-bots.feature",
+          "text": "Feature: The economy bots\n\n  Scenario: Two bots play an evening, and the sum holds\n    Given nobody playing\n    When I write economy and the pull request's number, and wait about eleven minutes\n    Then a page opens that says \"Summan stämmer\", and what came in is as much as what is left and used up\n\n  Scenario: The page tells when a cell is missing\n    Given the page of the trial beside it\n    When I read its first lines\n    Then it says \"Summan stämmer inte\", that 1.000 cell is missing, and at whom\n\n  Scenario: I see where the cells went\n    Given the page of the evening\n    When I read it for a minute\n    Then I can say who got the most, what was used up, and what is left in the buyer's purse\n\n  Scenario: One alone does not come home paid, and it is said\n    Given nobody playing\n    When I write economy, the number and -Alone\n    Then it says that 0 of 1 came home paid and that the lift takes two, and the sum holds\n"
+        }
+      },
+      {
+        "in": "chat",
+        "waits": true,
+        "until": "Skriv också *ja* om jag får byta två skript på Linuxdatorn, `cluster.sh` och `remote-cluster.sh`. Utan det svarar den {refused}, och då går ingen av starterna att köra. Vad de får göra står i #$PR under {What the play key may now run}. Vänta tills jag har sagt att de är bytta och att ingen annan server är igång. Det tar ungefär en kvart."
+      },
+      {
+        "in": "powershell",
+        "do": "hämta kommandot. Du gör det bara den här gången.",
+        "run": "gh api \"repos/fredrikgrahn8-ux/Gametest/contents/tools/economy.ps1?ref=refs/pull/$PR/head\" -H \"Accept: application/vnd.github.raw\" | Set-Content -Encoding utf8 $HOME\\economy.ps1"
+      },
+      {
+        "in": "powershell",
+        "do": "lägg till det bredvid {play}. Kör raden *en* gång.",
+        "run": "Add-Content ${PROFILE} 'function economy { & \"$HOME\\economy.ps1\" @args }'"
+      },
+      {
+        "in": "powershell",
+        "do": "stäng fönstret och öppna ett *nytt*. Kör raden.",
+        "run": "$env:GAMETEST_SERVER",
+        "until": "Svaret ska börja med {fredrik@}. Är det tomt: säg till mig i chatten innan du går vidare."
+      }
+    ]
+  },
+  "ifStuck": "Kommer ingen sida: läs raden som börjar med {No page came}, och kör samma rad en gång till. Står det {busy} är servern upptagen: vänta några minuter. Händer det två gånger: välj *Håller inte*, klistra in raden, och ta nästa start. Vill du avbryta: tryck Ctrl+C i PowerShell, så stängs allt av.",
+  "starts": [
+    {
+      "title": {
+        "sv": "två bottar spelar en kväll",
+        "en": "two bots play an evening: `economy $PR`"
+      },
+      "minutes": 14,
+      "tried": [
+        {
+          "system": "Linux",
+          "date": "2026-12-27",
+          "by": "AI"
+        }
+      ],
+      "steps": [
+        {
+          "in": "powershell",
+          "do": "kör raden.",
+          "run": "economy $PR",
+          "relies": [
+            "windows"
+          ],
+          "shows": [
+            1
+          ],
+          "until": "Vänta ungefär elva minuter, tills en sida öppnas i webbläsaren. Under tiden kommer en rad i minuten.",
+          "looksWrong": "det kommer många rader på engelska, och bland dem hela sidan som text. Det är som det ska: du behöver inte läsa dem."
+        },
+        {
+          "in": "powershell",
+          "do": "gå till sidan som öppnades i webbläsaren. Läs överst, och jämför raden {Kom in} med raden {Kvar och förbrukat}.",
+          "shows": [
+            1
+          ]
+        },
+        {
+          "ask": 1
+        },
+        {
+          "in": "powershell",
+          "do": "läs resten av samma sida i ungefär en minut.",
+          "shows": [
+            2
+          ]
+        },
+        {
+          "ask": 2
+        },
+        {
+          "in": "powershell",
+          "do": "kör raden. Den öppnar provet: samma kväll, men med en cell borttagen.",
+          "run": "Invoke-Item (Get-ChildItem $HOME\\gametest-economy\\$PR-*\\missing.html | Sort-Object LastWriteTime | Select-Object -Last 1)",
+          "shows": [
+            3
+          ],
+          "until": "Läs de första raderna på sidan som öppnas."
+        },
+        {
+          "ask": 3
+        }
+      ]
+    },
+    {
+      "title": {
+        "sv": "en bott går ensam",
+        "en": "one bot goes alone: `economy $PR -Alone`"
+      },
+      "minutes": 14,
+      "tried": [
+        {
+          "system": "Linux",
+          "date": "2026-12-27",
+          "by": "AI"
+        }
+      ],
+      "steps": [
+        {
+          "in": "powershell",
+          "do": "kör raden.",
+          "run": "economy $PR -Alone",
+          "relies": [
+            "windows"
+          ],
+          "shows": [
+            4
+          ],
+          "until": "Vänta ungefär tolv minuter, tills en sida öppnas i webbläsaren. Läs den."
+        },
+        {
+          "ask": 4
+        }
+      ]
+    }
+  ],
+  "sentences": [
+    {
+      "title": {
+        "sv": "Två bottar spelar en kväll, och summan stämmer",
+        "en": "Two bots play an evening, and the sum holds"
+      },
+      "given": {
+        "sv": "ingen spelar",
+        "en": "nobody playing"
+      },
+      "when": {
+        "sv": "jag kör `economy $PR` och väntar ungefär elva minuter",
+        "en": "I run `economy $PR`, and wait about eleven minutes"
+      },
+      "then": {
+        "sv": "en sida öppnas där det står {Summan stämmer}, och det som kom in är lika mycket som det som är kvar och förbrukat",
+        "en": "a page opens that says {Summan stämmer}, and what came in is as much as what is left and used up"
+      }
+    },
+    {
+      "title": {
+        "sv": "Jag ser vart cellerna tog vägen",
+        "en": "I see where the cells went"
+      },
+      "given": {
+        "sv": "sidan om kvällen",
+        "en": "the page of the evening"
+      },
+      "when": {
+        "sv": "jag läser den i en minut",
+        "en": "I read it for a minute"
+      },
+      "then": {
+        "sv": "jag kan säga vem som fick mest, vad som gick åt, och vad köparen har kvar i sin kassa",
+        "en": "I can say who got the most, what was used up, and what is left in the buyer's purse"
+      }
+    },
+    {
+      "title": {
+        "sv": "Sidan säger till när en cell saknas",
+        "en": "The page tells when a cell is missing"
+      },
+      "given": {
+        "sv": "sidan med provet, bredvid den andra",
+        "en": "the page of the trial, beside the other"
+      },
+      "when": {
+        "sv": "jag läser dess första rader",
+        "en": "I read its first lines"
+      },
+      "then": {
+        "sv": "det står {Summan stämmer inte}, att 1,000 cell saknas, och hos vem",
+        "en": "it says {Summan stämmer inte}, that 1.000 cell is missing, and at whom"
+      }
+    },
+    {
+      "title": {
+        "sv": "En ensam kommer inte hem med betalt, och det sägs",
+        "en": "One alone does not come home paid, and it is said"
+      },
+      "given": {
+        "sv": "ingen spelar",
+        "en": "nobody playing"
+      },
+      "when": {
+        "sv": "jag kör `economy $PR -Alone`",
+        "en": "I run `economy $PR -Alone`"
+      },
+      "then": {
+        "sv": "det står att 0 av 1 kom hem med betalt och att lyftet kräver två, och summan stämmer",
+        "en": "it says that 0 of 1 came home paid and that the lift takes two, and the sum holds"
+      }
+    }
+  ],
+  "whenAllHold": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som en kommentar i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR), och godkänn den."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*. Jag säger när den kan mergas."
+    }
+  ],
+  "whenOneDoesNot": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som det är i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR), och merga inte."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*. Jag läser svaret och lagar det som inte höll. Sedan kör du om bara den starten."
+    }
+  ]
+}
