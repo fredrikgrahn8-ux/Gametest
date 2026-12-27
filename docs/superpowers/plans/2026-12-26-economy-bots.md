@@ -75,7 +75,8 @@ fit a week in an hour; `--habit quiet` plays it when somebody asks.
 | Each booking balances | prices and what was sold |
 | Ore: the same three | minutes per evening |
 | No thing in two places or nowhere | how many times the buoys heard them |
-| Every way cells took has a name on the page | |
+| Every way cells took has a name on the page, and what came in or went out did so once, between the two that its reason belongs to | |
+| No window showed more cells than the ledger has | |
 | Every expedition begun came home paid, or it is a run with one bot alone | |
 
 The first column has no number that can be tuned, so it needs no file in `thresholds/`. No run started by the AI or by
@@ -465,7 +466,8 @@ A line for one that failed: `Evening 4: did not come home. Stood at the lift, an
 
 **Files:**
 - Create: `tools/economy.ps1`, `plays/<number>.json` (the pull request's number)
-- Modify: `tools/remote-cluster.sh`, `tools/cluster.sh`, their two test scripts, `docs/steps.md` (E8's row: "part one: #<number>")
+- Modify: `tools/remote-cluster.sh`, `tools/cluster.sh`, their two test scripts, `docs/steps.md` (E8's row, the column *Where it stands*:
+  "built, not yet played: #<number>, one evening; the week is left, after E10 and E14")
 
 **Interfaces:**
 - Consumes: `economy-bots.sh` out of the published build.
@@ -553,14 +555,15 @@ the page shows it without a change.
 Nothing here is edited by the AI. The pull request can be played without it; it is what makes the run repeat itself.
 
 **1. `.github/workflows/ci.yml`,** a job after `botcheck`. It runs beside the others, and CI as a whole takes about 15
-minutes already, so it is not reckoned to become longer.
+minutes already, so it is not reckoned to become longer. A good evening takes 10 minutes. The limit is for one that goes wrong: the
+script stops the bots after 1600 seconds and then makes its page, which must not be cut off.
 
 ```yaml
   economy:
     name: economy
     needs: [cluster]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -611,10 +614,10 @@ Feature: The economy bots
     When I read it for a minute
     Then I can say who got the most, what was used up, and what is left in the buyer's purse
 
-  Scenario: One alone does not come home, and it is said
+  Scenario: One alone does not come home paid, and it is said
     Given nobody playing
     When I write economy, the number and -Alone
-    Then it says that 0 of 1 came home and that the lift needs two, and the sum holds
+    Then it says that 0 of 1 came home paid and that the lift takes two, and the sum holds
 ```
 
 With part two:
