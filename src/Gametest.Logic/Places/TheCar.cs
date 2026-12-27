@@ -6,8 +6,8 @@ namespace Gametest.Logic.Places;
 /// </summary>
 public static class TheCar
 {
-    // The middle is frozen. It was reckoned on 27 December 2026, for every metre from 30 m before to 30 m past a first
-    // middle along the lift's line: here the rules' coarse ground and the eye's fine one agree in 98.7 % of the lines over a low thing.
+    // The middle is frozen. It was chosen on 27 December 2026 along the lift's line, from 30 m before a first middle to 30 m past
+    // it: of the places compared, here the rules' coarse ground and the eye's fine one agree best on who is seen over a low thing.
     private const int MiddleXCm = -136_707;
     private const int MiddleZCm = -40_336;
     private const int EdgeCm = 3_600;
