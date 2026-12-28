@@ -2,6 +2,7 @@ using Gametest.Logic;
 using Gametest.Logic.Fights;
 using Gametest.Rules.Fights;
 using Gametest.Rules.Gui;
+using Gametest.Rules.Solids;
 using Godot;
 
 namespace Gametest.Client;
@@ -9,7 +10,8 @@ namespace Gametest.Client;
 /// <summary>
 /// The own presses in a world with a fight, in the match. What is shown and taken back is <see cref="FightKeys"/>', and what is said of it
 /// is <see cref="GameSays"/>'; here are only what the client can see for itself, the message and the sound's count. In every other world
-/// there is none of it, and 1 fires as before.
+/// there is none of it, and 1 fires as before. And everybody's shots: what of them is shown is <see cref="ShotsShown"/>', and how it looks
+/// <see cref="ShotView"/>'; here is where those stand that they are about.
 /// </summary>
 public partial class Match
 {
@@ -18,12 +20,23 @@ public partial class Match
     // How many of the own shots have been shown. The sound follows it (SoundTally.TakeShot).
     private int shotsShown;
 
+    // The own shots and those that the server tells of, for the eye and for whoever else is to know of them.
+    private readonly ShotsShown shots = new();
+    private ShotView? shotView;
+    private ShotStage? shotStage;
+
     // The figures come with the Welcome. Without them nobody can tell what kind of world it is, so the match does not begin.
     private bool TakesFight(string? json)
     {
         try
         {
             fight = json is null ? null : new FightKeys(FightFile.Parse(json));
+            if (fight is not null)
+            {
+                AddChild(shotView = new ShotView { Name = "Shots" });
+                shotStage = new ShotStage(id => NodeOf(id)?.MuzzleNow, id => NodeOf(id)?.ChestNow, ShareOfWay, IsSpent);
+            }
+
             return true;
         }
         catch (InvalidDataException e)
@@ -70,9 +83,38 @@ public partial class Match
         foreach (var shown in fight.Take(now))
         {
             shotsShown += shown.Went ? 1 : 0;
+            shots.Own(shown, OwnId, markHeld.Target?.PlayerId ?? 0, now);
             says.Take(shown, now);
             screenAtMs = 0;
             GD.Print($"match: {shown.Ability}, number {shown.Number}: {(shown.Went ? "goes" : $"does not go ({(shown.Why == FightRefusal.None ? "no answer" : shown.Why)})")}");
         }
+    }
+
+    // Once a picture, when all stand where they are to be drawn. Where the one who fires is not at hand, nothing of it is.
+    private void ShowShots(long now)
+    {
+        if (shotView is not null)
+        {
+            shotView.Show([.. shots.Now(now).Where(s => !s.Fires || NodeOf(s.Shooter) is not null)], now, shotStage!);
+        }
+    }
+
+    private Player? NodeOf(int playerId) => playerId == OwnId ? own : others.TryGetValue(playerId, out var other) ? other.Node : null;
+
+    private bool IsSpent(int playerId) => (playerId == OwnId ? lastYou?.Suit : othersTold.GetValueOrDefault(playerId)?.Suit) == 0;
+
+    // What did harm got there. Of all else nothing is told, and it is judged here as the server does: from where the one stands to where the other does.
+    private double ShareOfWay(ShotSeenNow shot, Vector3 muzzle, Vector3 chest)
+    {
+        if (shot.Heft is not null || NodeOf(shot.Shooter) is not { } shooter || NodeOf(shot.Target) is not { } target)
+        {
+            return 1;
+        }
+
+        var (from, to) = (Cm(shooter.Position), Cm(target.Position));
+        var stops = SolidWorld.Of(welcome!.Silo, welcome.Outpost, welcome.Car).StopsAt(Ground.SmallWorld, from.X, from.Z, to.X, to.Z);
+        return ShotWay.Share(stops, from, to, Cm(muzzle), Cm(chest));
+
+        (int X, int Z) Cm(Vector3 at) => (ground.WorldCm(at.X), ground.WorldCm(at.Z));
     }
 }

@@ -65,7 +65,7 @@ internal sealed class LandPeople : IDisposable
         {
             if (!people.TryGetValue(player, out var person))
             {
-                people[player] = person = PersonFigure.StandIn(player, player.Number, player.Ground, armoury, tools);
+                people[player] = player.Person = person = PersonFigure.StandIn(player, player.Number, player.Ground, armoury, tools);
                 // The plain body has nothing on, and is not what is seen while the person gets ready.
                 (person.Visible, player.IsPlain) = (false, false);
                 // What was done before there was anybody to show it is over.
@@ -113,6 +113,7 @@ internal sealed class LandPeople : IDisposable
         foreach (var (player, person) in people.Where(p => GodotObject.IsInstanceValid(p.Key)))
         {
             person.Free();
+            player.Person = null;
             player.IsPlain = true;
         }
 

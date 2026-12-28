@@ -1,0 +1,395 @@
+using Gametest.Logic.Fights;
+using Gametest.Rules.Fights;
+using Godot;
+
+namespace Gametest.Client;
+
+/// <summary>What the shots' picture asks of those who stand there; it is asked anew for each round, since they go on moving.</summary>
+/// <param name="Muzzle">Where a player's muzzle is, in the world; null for one with no weapon in the hands.</param>
+/// <param name="Chest">Where a player's chest is, in the world; null for one who is not there.</param>
+/// <param name="Share">How much of the way from the muzzle to the chest a shot goes, 0 to 1: less than all when something solid stands between.</param>
+/// <param name="IsSpent">Whether a player's suit is spent.</param>
+internal sealed record ShotStage(Func<int, Vector3?> Muzzle, Func<int, Vector3?> Chest, Func<ShotSeenNow, Vector3, Vector3, double> Share, Func<int, bool> IsSpent);
+
+/// <summary>
+/// How a shot of a fight looks, the same whoever fires it: a flash at the muzzle for each round, a thin pale line that crosses to the
+/// target, and what comes of it there. It draws and decides nothing: <see cref="ShotsShown"/> says what and when. All of it is made at
+/// the start and used again, and is what it is by the time alone, so nothing is made and nothing is remembered of a shot but where it went.
+/// </summary>
+internal sealed partial class ShotView : Node3D
+{
+    // The tracer, in metres; and nothing is thinner than so many points of the picture, or it would be gone at a distance.
+    private const float TracerMetres = 2.5f;
+    private const float TracerThick = 0.01f;
+    private const float TracerPoints = 1.6f;
+    private const float SparkPoints = 1.2f;
+    private const float ChipPoints = 3;
+
+    // The light of a flash reaches so far, and is so strong.
+    private const float LightMetres = 4;
+    private const float LightEnergy = 1.1f;
+    private const float FlashMetres = 0.34f;
+
+    // From the middle of the chest to its front.
+    private const float ChestMetres = 0.17f;
+
+    // And to where a graze goes past it: outside the arm, so that the shooter sees it too.
+    private const float PastMetres = 0.27f;
+
+    private const int BackSparks = 7;
+    private const int GrazeSparks = 4;
+    private const int Chips = 6;
+    private const int Puffs = 3;
+    private const int StreaksEach = (2 * ShotsShown.Rounds) + BackSparks;
+
+    // As they are to be on the screen, with the eye's opening taken away (Light): over 1 is brighter than white paper.
+    private static readonly Color Pale = new(2.6f, 2.75f, 2.9f);
+    private static readonly Color Warm = new(3.2f, 1.9f, 0.9f);
+    private static readonly Color Sparking = new(4f, 2.3f, 0.9f);
+    private static readonly Color Dull = new(0.17f, 0.17f, 0.18f);
+    private static readonly Color Dark = new(0.03f, 0.03f, 0.032f);
+    private static readonly Vector3 Falls = 9.8f * Vector3.Down;
+
+    private readonly Dictionary<long, Place> places = [];
+    private readonly Stack<Place> free = new();
+    private Bulk streaks = null!;
+    private Bulk flashes = null!;
+    private Bulk chips = null!;
+    private Bulk puffs = null!;
+    private Camera3D? camera;
+    private float point;
+    private float eye = 1;
+
+    public override void _Ready()
+    {
+        var glow = Round(new Gradient { Offsets = [0, 0.12f, 0.3f, 0.6f, 1], Colors = [Colors.White, new Color(1, 1, 1, 0.3f), new Color(1, 1, 1, 0.06f), new Color(1, 1, 1, 0.01f), new Color(1, 1, 1, 0)] });
+        var smoke = Round(new Gradient { Offsets = [0, 0.4f, 1], Colors = [Colors.White, new Color(1, 1, 1, 0.6f), new Color(1, 1, 1, 0)] });
+        var box = new BoxMesh { Size = Vector3.One };
+        streaks = Bulk.In(this, "Streaks", box, new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = true, DisableFog = true }, StreaksEach);
+        chips = Bulk.In(this, "Chips", box, new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = 0.8f }, Chips);
+        flashes = Bulk.In(this, "Flashes", new QuadMesh(), Soft(glow, BaseMaterial3D.BlendModeEnum.Add), 1);
+        puffs = Bulk.In(this, "Puffs", new QuadMesh(), Soft(smoke, BaseMaterial3D.BlendModeEnum.Mix), Puffs);
+        for (var i = 0; i < ShotsShown.MostAtATime; i++)
+        {
+            var light = new OmniLight3D { Name = $"Light{i}", LightColor = new Color(1f, 0.72f, 0.42f), OmniRange = LightMetres, OmniAttenuation = 1.4f, LightSpecular = 0.3f, ShadowEnabled = false, Visible = false };
+            AddChild(light);
+            free.Push(new Place(light));
+        }
+
+        static GradientTexture2D Round(Gradient fades) => new()
+        {
+            Gradient = fades, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(0.5f, 0.5f), FillTo = new Vector2(1, 0.5f), Width = 64, Height = 64,
+        };
+
+        static StandardMaterial3D Soft(Texture2D form, BaseMaterial3D.BlendModeEnum blends) => new()
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = true, AlbedoTexture = form, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = blends,
+            BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled, BillboardKeepScale = true, DisableFog = true,
+        };
+    }
+
+    /// <summary>One picture more, after all have been placed.</summary>
+    /// <param name="shots">What is shown now.</param>
+    /// <param name="nowMs">The time, in milliseconds.</param>
+    /// <param name="stage">Those who stand there.</param>
+    public void Show(IReadOnlyList<ShotSeenNow> shots, long nowMs, ShotStage stage)
+    {
+        if (shots.Count == 0 && places.Count == 0)
+        {
+            return;
+        }
+
+        var view = GetViewport();
+        camera = view.GetCamera3D();
+        if (camera is null)
+        {
+            return;
+        }
+
+        point = 2 * Mathf.Tan(Mathf.DegToRad(camera.Fov) / 2) / view.GetVisibleRect().Size.Y;
+
+        // The eye opens at night, and what shines by itself is not to shine more for it.
+        eye = GetWorld3D().Environment?.TonemapExposure ?? 1;
+        if (shots.Count > ShotsShown.MostAtATime)
+        {
+            shots = ShotsShown.Nearest(shots, s => (stage.Chest(s.Target) ?? stage.Muzzle(s.Shooter)) is { } at ? at.DistanceTo(camera.GlobalPosition) : double.MaxValue);
+        }
+
+        foreach (var (number, place) in places.Where(p => !shots.Any(s => s.Number == p.Key)).ToArray())
+        {
+            places.Remove(number);
+            place.Clear();
+            free.Push(place);
+        }
+
+        foreach (var shot in shots)
+        {
+            if (!places.TryGetValue(shot.Number, out var place))
+            {
+                places[shot.Number] = place = free.Pop();
+            }
+
+            Show(shot, place, nowMs - shot.AtMs, stage);
+        }
+
+        streaks.Write();
+        flashes.Write();
+        chips.Write();
+        puffs.Write();
+    }
+
+    private void Show(ShotSeenNow shot, Place place, long ageMs, ShotStage stage)
+    {
+        place.Light.Visible = false;
+        for (var round = 0; shot.Fires && round < ShotsShown.Rounds; round++)
+        {
+            var since = ageMs - (round * ShotsShown.RoundMs);
+            if (since < 0)
+            {
+                break;
+            }
+
+            if (!place.Ways[round].IsKnown)
+            {
+                place.Ways[round] = WayOf(shot, stage, round);
+            }
+
+            if (place.Ways[round] is { From: { } from } way)
+            {
+                Flash(stage.Muzzle(shot.Shooter) ?? from, way.To, place.Light, since);
+                Fly(from, way.To, since);
+            }
+        }
+
+        var landed = ageMs - (shot.Fires ? ShotsShown.LandsMs : 0);
+        if (shot.Heft is not { } heft || landed < 0)
+        {
+            return;
+        }
+
+        if (place.Struck is null && stage.Chest(shot.Target) is { } chest)
+        {
+            // Of one whom nobody sees it is not said from where he fired either: then it flies up, and not away from him.
+            var from = shot.Shooter == 0 ? null : place.Ways[^1].From ?? stage.Muzzle(shot.Shooter);
+            Vector3? ahead = from is { } muzzle && !muzzle.IsEqualApprox(chest) ? muzzle.DirectionTo(chest) : null;
+            place.Struck = (chest - (ChestMetres * (ahead ?? camera!.GlobalPosition.DirectionTo(chest))), ahead, stage.IsSpent(shot.Target));
+        }
+
+        if (place.Struck is { } struck)
+        {
+            Strike(struck.At, struck.Ahead, heft, struck.IsSpent, shot.Number, landed / 1_000f);
+        }
+    }
+
+    private static Way WayOf(ShotSeenNow shot, ShotStage stage, int round)
+    {
+        if (stage.Muzzle(shot.Shooter) is not { } from || stage.Chest(shot.Target) is not { } chest)
+        {
+            return new(true, null, default);
+        }
+
+        // No two rounds go through the same hole.
+        var to = chest + (0.07f * new Vector3(Chance(shot.Number, round) - 0.5f, Chance(shot.Number, round + 7) - 0.5f, Chance(shot.Number, round + 13) - 0.5f));
+        return new(true, from, from.Lerp(to, (float)stage.Share(shot, from, to)));
+    }
+
+    private void Flash(Vector3 muzzle, Vector3 to, OmniLight3D light, long sinceMs)
+    {
+        if (sinceMs >= ShotsShown.FlashMs)
+        {
+            return;
+        }
+
+        var left = 1 - (sinceMs / (float)ShotsShown.FlashMs);
+        var ahead = muzzle.IsEqualApprox(to) ? Vector3.Up : muzzle.DirectionTo(to);
+        flashes.Add(new Transform3D(Basis.FromScale(FlashMetres * (0.6f + (0.4f * left)) * Vector3.One), muzzle + (0.05f * ahead)), Light(Warm, left));
+        Streak(muzzle, muzzle + (0.2f * ahead), 0.018f, SparkPoints, Light(Warm, left));
+        (light.Visible, light.Position, light.LightEnergy) = (true, muzzle + (0.12f * ahead), LightEnergy * left / eye);
+    }
+
+    // The line is as long as its way lets it: it comes out of the muzzle and goes in where it ends.
+    private void Fly(Vector3 from, Vector3 to, long sinceMs)
+    {
+        var length = from.DistanceTo(to);
+        var tip = length * sinceMs / ShotsShown.FlightMs;
+        if (sinceMs <= 0 || tip - TracerMetres >= length || sinceMs >= ShotsShown.FlightMs)
+        {
+            return;
+        }
+
+        var ahead = from.DirectionTo(to);
+        Streak(from + (Math.Max(tip - TracerMetres, 0) * ahead), from + (tip * ahead), TracerThick, TracerPoints, Light(Pale));
+    }
+
+    /// <summary>What comes of it at the target.</summary>
+    /// <param name="at">The chest, on the side that was struck.</param>
+    /// <param name="ahead">Which way the shot went; null when nobody sees from where.</param>
+    /// <param name="heft">Whether it was a graze, a hit or a bite.</param>
+    /// <param name="isSpent">Whether there is no suit left to spark.</param>
+    /// <param name="number">Which shot it is: no two spark quite alike.</param>
+    /// <param name="t">For how long, in seconds.</param>
+    private void Strike(Vector3 at, Vector3? ahead, FightHeft heft, bool isSpent, long number, float t)
+    {
+        if (isSpent)
+        {
+            Puff(at, ahead is { } to ? -to : Vector3.Up, number, t);
+            return;
+        }
+
+        if (heft == FightHeft.Graze)
+        {
+            // Past him, over the shoulder's side: long and thin.
+            var past = ahead ?? Vector3.Up;
+            var side = Side(past) * (Chance(number, 1) < 0.5f ? 1 : -1);
+            for (var i = 0; i < GrazeSparks; i++)
+            {
+                var way = (past + (0.34f * (Chance(number, 20 + i) + 0.3f) * side) + (0.3f * (Chance(number, 30 + i) - 0.35f) * Side(past, side))).Normalized();
+                Spark(at + (PastMetres * side), way * (9 + (4 * Chance(number, 40 + i))), 0.34f, 0.0045f, t, 0.2f);
+            }
+
+            return;
+        }
+
+        var back = ahead is { } went ? -went : Vector3.Up;
+        for (var i = 0; i < BackSparks; i++)
+        {
+            Spark(at, Round(back, 0.55f, number, 50 + (3 * i)) * (3 + (3 * Chance(number, 90 + i))), 0.13f, 0.006f, t, 0.13f);
+        }
+
+        if (heft == FightHeft.Bite)
+        {
+            for (var i = 0; i < Chips; i++)
+            {
+                Chip(at, (Round(back, 1.6f, number, 120 + (3 * i)) * (1.5f + (1.3f * Chance(number, 150 + i)))) + (1.2f * Vector3.Up), number + i, t);
+            }
+        }
+    }
+
+    // A line that a spark has just gone, shorter and paler until it is out.
+    private void Spark(Vector3 from, Vector3 speed, float length, float thick, float t, float lasts)
+    {
+        if (t >= lasts)
+        {
+            return;
+        }
+
+        var tip = Gone(from, speed, t);
+        var left = 1 - (t / lasts);
+        Streak(tip - (Math.Min(length * (0.4f + (0.6f * left)), from.DistanceTo(tip)) * speed.Normalized()), tip, thick, SparkPoints, Light(Sparking, 0.35f + (0.65f * left)));
+    }
+
+    private void Chip(Vector3 from, Vector3 speed, long number, float t)
+    {
+        const float lasts = 0.6f;
+        if (t >= lasts)
+        {
+            return;
+        }
+
+        var at = Gone(from, speed, t);
+        var size = Math.Max(0.035f + (0.035f * Chance(number, 3)), ChipPoints * point * at.DistanceTo(camera!.GlobalPosition)) * new Vector3(1, 0.35f, 0.7f) * Math.Min(1, 6 * (1 - (t / lasts)));
+        var turned = new Basis(new Vector3(Chance(number, 4), Chance(number, 5) + 0.1f, Chance(number, 6)).Normalized(), t * (12 + (14 * Chance(number, 8))));
+        chips.Add(new Transform3D(turned.ScaledLocal(size), at), Dull);
+    }
+
+    private void Puff(Vector3 at, Vector3 back, long number, float t)
+    {
+        const float lasts = 0.36f;
+        if (t >= lasts)
+        {
+            return;
+        }
+
+        var part = t / lasts;
+        for (var i = 0; i < Puffs; i++)
+        {
+            var goes = Round(back, 0.7f, number, 170 + (3 * i)) * (0.42f * Mathf.Sqrt(part) * (0.5f + (0.5f * Chance(number, 180 + i))));
+            puffs.Add(new Transform3D(Basis.FromScale((0.3f + (0.55f * Mathf.Sqrt(part))) * Vector3.One), at + goes), Dark with { A = 0.9f * (1 - part) });
+        }
+    }
+
+    private static Vector3 Gone(Vector3 from, Vector3 speed, float t) => from + (t * speed) + (0.5f * t * t * Falls);
+
+    private void Streak(Vector3 from, Vector3 to, float thick, float points, Color colour)
+    {
+        var (middle, along) = (from.Lerp(to, 0.5f), to - from);
+        var length = along.Length();
+        if (length < 1e-3f)
+        {
+            return;
+        }
+
+        var wide = Math.Max(thick, points * point * middle.DistanceTo(camera!.GlobalPosition));
+        var (z, x) = (along / length, Side(along));
+        streaks.Add(new Transform3D(new Basis(wide * x, wide * z.Cross(x), length * z), middle), colour);
+    }
+
+    private Color Light(Color colour, float share = 1) => new(colour.R * share / eye, colour.G * share / eye, colour.B * share / eye);
+
+    // Straight out to the side of a way; and what is square to both.
+    private static Vector3 Side(Vector3 way) => way.Cross(Math.Abs(way.Normalized().Y) > 0.95f ? Vector3.Right : Vector3.Up).Normalized();
+
+    private static Vector3 Side(Vector3 way, Vector3 side) => way.Cross(side).Normalized();
+
+    // Somewhere round a way, within so much of it.
+    private static Vector3 Round(Vector3 way, float within, long number, int which)
+    {
+        var side = Side(way);
+        var (turned, out_) = (Mathf.Tau * Chance(number, which), within * Mathf.Sqrt(Chance(number, which + 1)));
+        return (way + (out_ * ((Mathf.Cos(turned) * side) + (Mathf.Sin(turned) * Side(way, side))))).Normalized();
+    }
+
+    // The same number for the same shot in every picture, 0 to 1.
+    private static float Chance(long number, int which) => (float)(((number * 0.6180339887) + (which * 0.7548776662) + (which * number * 0.3819660113)) % 1);
+
+    // Where a round goes; without a muzzle it is not drawn.
+    private readonly record struct Way(bool IsKnown, Vector3? From, Vector3 To);
+
+    /// <summary>What is remembered of one shot while it is drawn.</summary>
+    private sealed class Place(OmniLight3D light)
+    {
+        public OmniLight3D Light => light;
+
+        public Way[] Ways { get; } = new Way[ShotsShown.Rounds];
+
+        public (Vector3 At, Vector3? Ahead, bool IsSpent)? Struck { get; set; }
+
+        public void Clear()
+        {
+            Light.Visible = false;
+            Array.Clear(Ways);
+            Struck = null;
+        }
+    }
+
+    /// <summary>Many of one form, drawn at once: as many as are added in a picture.</summary>
+    private sealed class Bulk(MultiMesh many)
+    {
+        // It is anywhere, so it is never left out for where its form is.
+        private static readonly Aabb Anywhere = new(-10_000 * Vector3.One, 20_000 * Vector3.One);
+
+        private int count;
+
+        public static Bulk In(Node parent, string name, Mesh form, Material material, int each)
+        {
+            var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = form, InstanceCount = each * ShotsShown.MostAtATime, VisibleInstanceCount = 0 };
+            parent.AddChild(new MultiMeshInstance3D { Name = name, Multimesh = many, MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, GIMode = GeometryInstance3D.GIModeEnum.Disabled, CustomAabb = Anywhere });
+            return new Bulk(many);
+        }
+
+        public void Add(Transform3D at, Color colour)
+        {
+            if (count < many.InstanceCount)
+            {
+                many.SetInstanceTransform(count, at);
+                many.SetInstanceColor(count++, colour);
+            }
+        }
+
+        public void Write()
+        {
+            many.VisibleInstanceCount = count;
+            count = 0;
+        }
+    }
+}

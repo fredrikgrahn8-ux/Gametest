@@ -25,11 +25,14 @@ public sealed class SolidWorld
 
     // What hides, by where it stands.
     private readonly SolidGrid[] stands;
+    private readonly Solid[] hides;
 
     private SolidWorld(params Solid[][] places)
     {
         Obstacles = [.. places.SelectMany(p => p).Select(s => s.On)];
-        stands = [.. places.Select(p => p.Where(s => Hides(s, p)).ToArray()).Where(p => p.Length > 0).Select(p => new SolidGrid(p))];
+        Solid[][] hiding = [.. places.Select(p => p.Where(s => Hides(s, p)).ToArray()).Where(p => p.Length > 0)];
+        stands = [.. hiding.Select(p => new SolidGrid(p))];
+        hides = [.. hiding.SelectMany(p => p)];
     }
 
     /// <summary>The ground each of them takes.</summary>
@@ -60,6 +63,18 @@ public sealed class SolidWorld
 
         return false;
     }
+
+    /// <summary>Where the first of what <see cref="Between"/> finds begins: that is where a shot along the line ends.</summary>
+    /// <param name="ground">The ground, or null for level ground.</param>
+    /// <param name="fromXCm">The first place's x, in centimetres.</param>
+    /// <param name="fromZCm">The first place's z, in centimetres.</param>
+    /// <param name="toXCm">The other's x, in centimetres.</param>
+    /// <param name="toZCm">The other's z, in centimetres.</param>
+    /// <returns>The share of the line from the first place, 0 to 1; null when nothing stands between.</returns>
+    public double? StopsAt(Ground? ground, int fromXCm, int fromZCm, int toXCm, int toZCm) =>
+        !Between(ground, fromXCm, fromZCm, toXCm, toZCm)
+            ? null
+            : hides.Where(s => !Sightline.Passes(ground, fromXCm, fromZCm, toXCm, toZCm, s.On, s.HeightCm)).Min(s => s.On.Crossed(fromXCm, fromZCm, toXCm, toZCm)?.Enter);
 
     /// <summary>Whether it hides what is behind it: it is as wide as a body, or a piece of something that is.</summary>
     /// <param name="solid">What stands there.</param>

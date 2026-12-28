@@ -172,6 +172,12 @@ public partial class PlaceholderBody : Node3D
     /// <summary>The body's skeleton, once the body is ready.</summary>
     internal Skeleton3D? Skeleton => skeleton;
 
+    /// <summary>The middle of the chest, in the world, as the movement has it.</summary>
+    internal Vector3 Chest => skeleton is null ? GlobalPosition : skeleton.GlobalTransform * ChestOf(skeleton, HandShape.Bone(skeleton, "UpperChest"));
+
+    /// <summary>The same in the skeleton's own space, as its bones stand now: a little over the joint of the uppermost bone of the chest.</summary>
+    internal static Vector3 ChestOf(Skeleton3D skeleton, int upperChest) => skeleton.GetBoneGlobalPose(upperChest) * new Vector3(0, 0.08f, 0);
+
     public override void _Ready()
     {
         if (!scenes.TryGetValue(Who.Body, out var scene) || !IsInstanceValid(scene))

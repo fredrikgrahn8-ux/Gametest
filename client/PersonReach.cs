@@ -65,7 +65,7 @@ public partial class PersonReach : SkeletonModifier3D
     internal (PalmAt At, float Weight, float Bent)[] Palms { get; } = new (PalmAt, float, float)[2];
 
     /// <summary>Where the head and the hands were last drawn, in the world: the skeleton itself has its animated pose back by then.</summary>
-    internal (Transform3D Head, Transform3D Right, Transform3D Left) Drawn { get; private set; }
+    internal (Transform3D Head, Transform3D Right, Transform3D Left, Vector3 Chest) Drawn { get; private set; }
 
     /// <summary>The body's hands.</summary>
     internal (HandShape Right, HandShape Left) Hands => (hands[0], hands[1]);
@@ -273,7 +273,7 @@ public partial class PersonReach : SkeletonModifier3D
 
         weapon.Sling(skeleton);
         var world = skeleton.GlobalTransform;
-        Drawn = (world * skeleton.GetBoneGlobalPose(head), world * skeleton.GetBoneGlobalPose(hands[0].Hand), world * skeleton.GetBoneGlobalPose(hands[1].Hand));
+        Drawn = (world * skeleton.GetBoneGlobalPose(head), world * skeleton.GetBoneGlobalPose(hands[0].Hand), world * skeleton.GetBoneGlobalPose(hands[1].Hand), world * PlaceholderBody.ChestOf(skeleton, spine[^1]));
     }
 
     private static Transform3D Placed(in Limb limb) => new(new Basis(HandShape.ToGodot(limb.X), HandShape.ToGodot(limb.Y), HandShape.ToGodot(limb.Z)), HandShape.ToGodot(limb.At));

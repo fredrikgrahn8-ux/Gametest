@@ -135,6 +135,13 @@ public partial class WeaponHands : SkeletonModifier3D
     /// <summary>Where the carbine was last put, in the world.</summary>
     internal Transform3D At => weapon.GlobalTransform;
 
+    // A weapon is no longer in the hands when it is half on the back, or a part of the way to the ground: whoever is hit as he fires has still fired.
+    private bool IsInHand => hold is not null && Slung < 0.5f && Dropped is not { Part: > 0.1f };
+
+    /// <summary>Where the muzzle is, in the world, however the carbine is held; null while there is none in the hands.</summary>
+    internal Vector3? MuzzleNow => !IsInHand || carbine is null || GetSkeleton() is not { } skeleton ? null
+        : (Slung > 0 || Dropped is not null ? weapon.GlobalTransform : skeleton.GlobalTransform * weaponNow) * new Vector3(carbine.Muzzle, 0, 0);
+
     /// <summary>What hands need to know of the carbine; null before one is taken.</summary>
     internal HeldForm? Taken => carbine;
 

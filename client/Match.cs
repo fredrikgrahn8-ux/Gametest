@@ -996,6 +996,7 @@ public partial class Match : Node3D
 
         ShowDeeds();
         land?.Follow([own, .. others.Values.Select(o => o.Node)], delta);
+        ShowShots((long)now);
         FollowTarget();
         if (land?.Drawn(delta, DisplayServer.WindowIsFocused()) == true)
         {
@@ -1939,6 +1940,9 @@ public partial class Match : Node3D
                 break;
             case PressAnswer answer:
                 fight?.Answer(answer, (long)Time.GetTicksMsec());
+                break;
+            case ShotsTold told when welcome is not null:
+                shots.Take(told, OwnId, (long)Time.GetTicksMsec());
                 break;
             case AbilityUsed used when welcome is not null:
                 ShowAbilityUsed(used);

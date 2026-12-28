@@ -47,6 +47,40 @@ public partial class ClientWiringTests
         Assert.Contains("secondJoin?.Look(others.Keys, (long)Time.GetTicksMsec()) == true", Match, StringComparison.Ordinal);
     }
 
+    // A shot goes from where the drawn carbine has its muzzle, however it is held, and only while one is in hand.
+    [Fact]
+    public void TheClientDrawsFromTheMuzzleItHolds()
+    {
+        var (hands, fight, view) = (Client("WeaponHands.cs"), Client("Match.Fight.cs"), Client("ShotView.cs"));
+        Assert.Contains("* new Vector3(carbine.Muzzle, 0, 0)", MemberOf(hands, "internal Vector3? MuzzleNow"), StringComparison.Ordinal);
+        Assert.Contains("internal Vector3? MuzzleNow => Person?.MuzzleNow;", Client("Player.cs"), StringComparison.Ordinal);
+        Assert.Contains("public Vector3? MuzzleNow => weapon.MuzzleNow;", Client("PersonFigure.cs"), StringComparison.Ordinal);
+        Assert.Contains("new ShotStage(id => NodeOf(id)?.MuzzleNow, id => NodeOf(id)?.ChestNow, ShareOfWay, IsSpent)", fight, StringComparison.Ordinal);
+        Assert.Contains("stage.Muzzle(shot.Shooter) is not { } from", view, StringComparison.Ordinal);
+        Assert.DoesNotContain("Vector3.Up", fight, StringComparison.Ordinal);
+        Assert.DoesNotContain("Player", view, StringComparison.Ordinal);
+    }
+
+    // The press and what is told come to the same list, which is looked at once a picture when all stand where they are to be drawn.
+    [Fact]
+    public void TheShotsAreShownFromOneList()
+    {
+        var fight = Client("Match.Fight.cs");
+        Assert.Contains("shots.Own(shown, OwnId, markHeld.Target?.PlayerId ?? 0, now);", fight, StringComparison.Ordinal);
+        Assert.Contains("case ShotsTold told when welcome is not null:\n                shots.Take(told, OwnId, (long)Time.GetTicksMsec());", Client("Match.cs"), StringComparison.Ordinal);
+        Assert.Contains("land?.Follow([own, .. others.Values.Select(o => o.Node)], delta);\n        ShowShots((long)now);", Client("Match.cs"), StringComparison.Ordinal);
+    }
+
+    private static string Client(string file) => ClientProject.RepoFile("client", file).ReplaceLineEndings("\n");
+
+    // From its head to the blank line after it.
+    private static string MemberOf(string file, string head)
+    {
+        var at = file.IndexOf(head, StringComparison.Ordinal);
+        Assert.True(at >= 0, $"there is no {head}");
+        return file[at..file.IndexOf("\n\n", at, StringComparison.Ordinal)];
+    }
+
     // The own body, the own steps and the screen; the other players' come with what the server tells of them (PersonDeeds).
     [Fact]
     public void TheEyeTheEarAndTheScreenAreToldOfTheWalk()
