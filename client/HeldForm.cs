@@ -97,6 +97,23 @@ internal sealed class HeldForm
         return [.. found.Values];
     }
 
+    /// <summary>The triangles that have a corner behind <paramref name="ahead"/> on the bore, three corners each and counter-clockwise from outside, and which of the weapon's bodies each is of.</summary>
+    public (IReadOnlyList<Num.Vector3> Corners, IReadOnlyList<int> Bodies) TrianglesBehind(float ahead)
+    {
+        var (corners, bodies) = (new List<Num.Vector3>(), new List<int>());
+        for (var body = 0; body < parts.Count; body++)
+        {
+            var mesh = parts[body].Mesh;
+            foreach (var three in mesh.Indices.Select(i => new Num.Vector3(mesh.Positions[i * 3], mesh.Positions[(i * 3) + 1], mesh.Positions[(i * 3) + 2])).Chunk(3).Where(t => t.Any(c => c.X < ahead)))
+            {
+                corners.AddRange(three);
+                bodies.Add(body);
+            }
+        }
+
+        return (corners, bodies);
+    }
+
     /// <summary>Whether a point is within one of the parts.</summary>
     public bool IsWithin(Num.Vector3 point)
     {

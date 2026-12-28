@@ -159,7 +159,7 @@ class Suit(Heads, Painted, suit_hunter.Suit):
 
     def bones(self):
         """Only a tail hangs loose; nothing swings at the hip."""
-        return super().bones()[:-1] if any(q.name == TAIL for q in self.pieces) else []
+        return [b for b in super().bones() if b[0].startswith("skirt")] if any(q.name == TAIL for q in self.pieces) else []
 
     def weights(self, form, names):
         if form.piece.name == TAIL:
@@ -517,8 +517,8 @@ class Suit(Heads, Painted, suit_hunter.Suit):
             r = (flat(0.045, a) + gap) * np.sqrt(max(1 - u * u, 0.0))
             return limb.a + t * limb.d + r * limb.way(a), unit(limb.way(a) * np.sqrt(max(1 - u * u, 0.04)) - limb.d * u)
         w = self.bone(**{f"upperarm_{s}": 0.8, f"clavicle_{s}": 0.2})
-        # Where the stock goes there is less of it.
-        front = 1.0 if s == "l" else 0.62
+        # Where the stock goes there is less of it, and least of what stands far out.
+        front = 1.0 if s == "l" else 0.44 if big else 0.62
         turn = 92 if big else 82
         columns = (-1, -0.62, -0.24, 0.24, 0.62, 1)
         n = np.linspace(0, 1, 5)

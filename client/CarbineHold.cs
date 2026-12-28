@@ -35,10 +35,8 @@ internal sealed class CarbineHold
     private const float ButtPressedMetres = 0.01f;
     private const float ButtOnShoulderMetres = 0.022f;
 
-    // A butt that is no farther ahead than this is held beside the chest and not before it. It goes ahead with so much of what is worn; and a suit thicker than a stock is pressed in has a breastplate, whose right corner it has to go
-    // round, so it goes as much aside as is left.
+    // A butt that is no farther ahead than this is held beside the chest and not before it, along the forearm. Over a coat there is room for it; in a suit with plates the forearm is where the stock would be, wherever the elbow goes.
     private const float BesideChestMetres = 0.03f;
-    private const float AheadBeside = 0.7f;
 
     // The cheek gives so much where it lies on the stock. The head gives way to its own left and a little up, and no farther than this.
     private const float CheekPressedMetres = 0.005f;
@@ -150,6 +148,10 @@ internal sealed class CarbineHold
 
     /// <summary>How many ways the body has of letting the weapon down.</summary>
     public int Ways => Math.Max(rests.Length, 1);
+
+    /// <summary>How far out the weapon goes halfway between two poses, from the chest, for the butt to go past what is worn there; nothing where it hardly turns.</summary>
+    public Vector3 OnTheWay(in WeaponStance from, in WeaponStance to) =>
+        (float)body.Room.Carried * Math.Min(from.Weapon.AngleTo(to.Weapon), 1) * Vector3.Back;
 
     /// <summary>How the body stands in a pose; <paramref name="way"/> says which of its ways it is where a body has more than one of letting the weapon down.</summary>
     public WeaponStance this[HoldPose pose, int way = 0] => pose == HoldPose.AtRest && rests.Length > 0 ? rests[way % rests.Length] : stances[(int)pose];
@@ -330,14 +332,13 @@ internal sealed class CarbineHold
 
     private (WeaponStance[] Poses, WeaponStance[] Rests) Stances() => (
         [.. Enum.GetValues<HoldPose>().Select(pose => WorkOut(PoseWish.Of(pose).With(carbine.Handling).For(body.Measures, carbine.Handling)))],
-        [.. body.Measures.Rests.Select(rest => WorkOut(PoseWish.Of(rest, carbine.Handling)))]);
+        [.. body.Measures.Rests.Select(rest => WorkOut(PoseWish.Of(body.Room.Carried > 0 && rest.Butt.Z < BesideChestMetres ? body.Measures.Rests[0] : rest, carbine.Handling)))]);
 
     /// <summary>A pose for this carbine: the chest turned until the left hand reaches, and the carbine against it.</summary>
     private WeaponStance WorkOut(PoseWish wish)
     {
         var chestAt = body.Chest;
-        var besideChest = wish.Place.Z < BesideChestMetres;
-        var aimed = WeaponStance.Turn(wish.Weapon.Left - (wish.IsLetDown && !besideChest ? (float)body.Room.Turned : 0), wish.Weapon.Up, wish.Weapon.Roll) * Level;
+        var aimed = WeaponStance.Turn(wish.Weapon.Left - (wish.IsLetDown ? (float)body.Room.Turned : 0), wish.Weapon.Up, wish.Weapon.Roll) * Level;
         var headTurn = WeaponStance.Turn(wish.Head.Left, wish.Head.Up, wish.Head.Roll);
         var shoulders = (
             Left: new Basis(Vector3.Up, -Mathf.DegToRad(wish.ShouldersForward.Left)) * new Basis(Vector3.Back, Mathf.DegToRad(wish.ShouldersUp.Left)),
@@ -373,13 +374,7 @@ internal sealed class CarbineHold
 
         Vector3 OverWhatIsWorn(Basis turned, Vector3 slope)
         {
-            if (!wish.IsLetDown)
-            {
-                return ((float)body.Room.Raised * slope) + (turned * new Vector3((float)body.Room.Inward, 0, 0));
-            }
-
-            var room = (float)body.Room.Carried;
-            return besideChest ? turned * new Vector3(-Math.Max(room - ButtPressedMetres, 0), 0, AheadBeside * room) : room * slope;
+            return wish.IsLetDown ? (float)body.Room.Carried * slope : ((float)body.Room.Raised * slope) + (turned * new Vector3((float)body.Room.Inward, 0, 0));
         }
 
         Vector3 ShoulderAt(Basis turned, Basis drawn, HandShape arm) => turned * (arm.ShoulderAt - chestAt + (drawn * arm.FromShoulder));

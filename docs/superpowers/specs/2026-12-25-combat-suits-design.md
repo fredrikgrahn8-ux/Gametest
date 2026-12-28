@@ -28,7 +28,7 @@ on the slots of 7.3, and a suit is a list of parts.
 | | Light | Medium | Heavy |
 |---|---|---|---|
 | **In one line** | Cloth carries it; one plate on the left shoulder | The same cloth with a plate on every limb | Plates all round, and a frame that carries them |
-| **Head** | The medium's, with a filter in the right cheek plate's place and a hose from it to the instrument | A longer shell down over the nape with plates riveted on it, covers over the ears, goggles worn down, plate at the jaw | Closed: a brow, eyes that slant in toward the nose and a narrow jaw of folded plate, in a shell with a crest; a guard round the neck that belongs to the breastplate |
+| **Head** | The medium's, with a filter on the left cheek and a hose from it to the instrument | A longer shell down over the nape with plates riveted on it, covers over the ears, goggles worn down, plate at the jaw | Closed: a brow, eyes that slant in toward the nose and a narrow jaw of folded plate, in a shell with a crest; a guard round the neck that belongs to the breastplate |
 | **Trunk** | Padded front and back of dark canvas | Breastplate, two bands over the belly, groin plate | The same thicker, three bands, a wider groin plate |
 | **Limbs** | Tape over the long seams, sheet rings that lock the right upper arm and both calves, soft pads on knees and the left elbow, a cap and a plate on the right arm | Plates on shoulder, upper arm, elbow, forearm, thigh, knee, shin, instep | Three layers on the shoulder, thicker plates all round, and a motor at hip, knee and ankle |
 | **Back** | Hard pack with a rim, and one bottle of air | Air drier and two bottles | Power pack with a fan and a duct on each side |
@@ -45,8 +45,8 @@ Made of the same parts (`tools/suits/heads.py`). The first in each row is what t
 | | First | Others |
 |---|---|---|
 | **Light** | `suit_light.py`: the medium's first head with a filter | `suit_light_b.py`: an open face, with goggles pushed up on the brow, rails, cups, chin strap and microphone, and the filter beside the mouth |
-| **Medium** | `suit_medium.py`: riveted, with a brow plate resting on the goggles, a strap over the crown where the shell's halves meet, and plates on the cheeks | `suit_medium_b.py`: half mask of plate from ear to ear with slots, goggles down |
-| **Heavy** | `suit_heavy.py`: folded, with a heavy brow, eye slits that slant in, a keel down to a small chin, upright slots, and a filter low on each side | `suit_heavy_b.py`: riveted, a face of plate with a keel, one framed slit, holes to breathe through, hinges at the ears |
+| **Medium** | `suit_medium.py`: riveted, with a brow plate resting on the goggles, a strap over the crown where the shell's halves meet, and a plate on the left cheek | `suit_medium_b.py`: half mask of plate from ear to ear with slots, goggles down |
+| **Heavy** | `suit_heavy.py`: folded, with a heavy brow, eye slits that slant in, a keel down to a small chin, upright slots and a filter low on the left; on the right, where a stock lies, the face is open under a strip below the eye, over a ribbed pad | `suit_heavy_b.py`: riveted, a face of plate with a keel, one framed slit, holes to breathe through, hinges at the ears |
 
 The light suit began as `suit_light_loose.py`, without tape, rings and filter and with a soft bag, and with two more heads: a lamp and an aerial (`_b`), and an old steel bowl mended with rivets (`_c`). With any
 of the three it looked like a soldier of today near at hand. It is kept as what the light suit is built on, and nobody wears it.
@@ -73,9 +73,9 @@ Names are those in `tools/suits/armour.py`. The figures are triangles for one, a
 | | Cups or covers over the ears | cups | covers | covers | 38 x 2 |
 | | Chin strap and nape straps, microphone | yes | | | 72 + 18 x 2, 60 |
 | | Rails | yes | | | 24 x 2 |
-| | Crest; brow plate; cheek plates | | yes | crest | 48; 56; 24 x 2 |
+| | Crest; brow plate; cheek plates | | yes | crest | 48; 56; 24 |
 | | Half mask of plate | | b | | 112 |
-| | Brow, jaw, keel, face behind them, panes, filters | | | yes | 60 + 112 + 32 + 24 + 4 x 2 + 100 x 2 |
+| | Brow, half jaw, keel, strip, lip, pad, face behind them, panes, filter | | | yes | 60 + 62 + 32 + 28 + 22 + 70 + 24 + 4 x 2 + 100 |
 | | Face plate with its slit, two hinges | | | b | 112 + 36 + 12, 120 x 2 |
 | | Lamp; aerial | loose b | | | 162; 58 |
 | Shoulder guards | Shoulder plate | left | both | both, larger | 76 each |

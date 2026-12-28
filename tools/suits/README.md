@@ -36,8 +36,13 @@ last one. `coat` is still made, and `Worn` in `client/PersonDress.cs` says which
 The combat suits (`suit_light.py`, `suit_medium.py`, `suit_heavy.py`) are put together from the kit in `armour.py` over the same hung trousers; how, and in what style, is in `docs/superpowers/specs/2026-12-25-combat-suits-design.md`.
 
 How far out a weapon's butt is held over a suit is its `stock`: millimetres beyond the coat with the weapon up, and let down, and after them, for a suit with a deep chest, how many degrees less a weapon that is let down is turned in
-across it, and how many millimetres nearer to the neck one that is up is held, past the plates on the arm. After a change to what is on a chest, `godot --headless --fixed-fps 60 --path client -- --stock-check` says how deep each stock is
-in each suit. It fails where a stock is more than 5 mm behind a plate, and where it is deeper in what is soft than in the hunter's coat; `--stock-check=medium` asks one suit.
+across it, and how many millimetres nearer to the neck one that is up is held, past the plates on the arm. With a suit's room the butt is never let
+down beside the chest, for the forearm has nowhere to go there but into the stock; and while the weapon goes up or down it is carried that much ahead of what is worn. After a change to what is on a chest, a forearm or a head,
+`godot --headless --fixed-fps 60 --path client -- --stock-check` says how deep each stock is in each suit, standing, walking, aiming and on the way up and down. It measures in two ways. On the trunk it asks how deep the stock is behind
+what is worn, and how long the shortest way out is. On the trunk, the forearms and the head it also asks how far an edge of the stock goes on behind the surface that it cuts, and an edge of what is worn in the stock; there no rim and
+no open sleeve is a way out. It fails where either is more than 5 mm in what is stiff, and where a stock is deeper in what is soft than in the hunter's coat, or than 10 mm where the coat gives less. On the cheek, which is meant to be
+pressed on the stock, only how deep the cloth is in the stock is asked. `--stock-check=medium` asks one suit.
+A stock lies on the right cheek of whoever aims: nothing stiff may be there from 20 to 95 mm under the eye, which is why the faces of the suits are not the same on both sides.
 
 A new suit is a new `suit_<name>.py` with a class `Suit`: `make()`, `bones()`, `weights()`, `measures()`, its colours in `dyes.py`, and a line in `client/Suit.cs`. Its parts are named by their slots, its own bones `skirt_<i>_<0 or 1>` and
 `bag`, and if what is on its head is closed all round its measures say `"sealed": true`.

@@ -6,7 +6,7 @@ BOTH = ("l", "r")
 
 
 class Suit(armour.Suit):
-    stock = {"man": [43.0, 52.0], "woman": [49.0, 62.0]}
+    stock = {"man": [48.0, 58.0], "woman": [49.0, 66.0]}
     parts = ("neck", "gloves", "cuffs", ("feet", True), "breastplate", "backplate", "neck_guard", "belly", "belts", "groin", "instrument", ("pack", "medium"), *(("shoulder", s) for s in BOTH), *(("upper_arm", s) for s in BOTH), *(("elbow", s) for s in BOTH), *(("forearm", s, False, 1) for s in BOTH), ("wrist", True),
              ("thigh", "l"), ("thigh", "r", False, ()), *(("shin", s) for s in BOTH), *(("knee", s) for s in BOTH), "holster", ("pouches", ((-48, 0.082, 0.120, 0.048), (46, 0.074, 0.105, 0.042), (72, 0.090, 0.128, 0.050), (152, 0.104, 0.100, 0.044), (-152, 0.104, 0.100, 0.044))), "head", ("hoses", "medium"))
 
@@ -16,7 +16,7 @@ class Suit(armour.Suit):
     patches = (("l", 0.300, -58, (0.050, 0.042)),)
 
     def head(self):
-        """Riveted: a brow of plate, a strap over the crown and covers over the ears, all put on a shell that goes down over the neck; goggles before the eyes, and plates on the cheeks over the cloth."""
+        """Riveted: a brow of plate, a strap over the crown and covers over the ears, all put on a shell that goes down over the neck; goggles before the eyes, and a plate on the left cheek over the cloth. The right one is free for a stock."""
         self.long_shell([(s * a, z, 0.0044) for s in (1, -1) for a, z in ((96, 0.052), (118, 0.050), (140, 0.046), (128, -0.020), (156, -0.048), (156, 0.004))])
         self.on_shell("brow plate", (0, 12, 25, 39, 53, 66), (0.028, 0.027, 0.025, 0.022, 0.018, 0.012), (0.076, 0.075, 0.073, 0.068, 0.061, 0.050), 0.006)
         self.fasten("brow plate", [disc(*self.skull_at(s * a, z, 0.007), 0.0046, 0.0032, 12, False) for s in (1, -1) for a, z in ((18, 0.064), (40, 0.060), (58, 0.049))])
@@ -32,10 +32,10 @@ class Suit(armour.Suit):
     def ears_and_cloth(self):
         self.wrap()
         for x in (1, -1):
-            self.cup(x, (0.078, 0.104, 0.024), plated=True, dz=-0.008)
+            self.cup(x, (0.078, 0.084, 0.024), plated=True, dz=0.012)
 
-    def cheeks(self, sides=(1, -1)):
-        """A plate on each cheek, hung in the ear's cover."""
+    def cheeks(self, sides=(1,)):
+        """A plate on the cheek, hung in the ear's cover."""
         for x in sides:
             turns = x * np.array([44, 62, 84.0])
             rows = np.array([self.about(turns, z, self.cloth_r(turns, z) + d) for z, d in ((np.array([-0.054, -0.044, -0.036]), 0.010), (np.array([-0.074, -0.070, -0.062]), 0.013), (np.array([-0.090, -0.098, -0.088]), 0.008))])

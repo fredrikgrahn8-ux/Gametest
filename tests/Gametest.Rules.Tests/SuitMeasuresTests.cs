@@ -56,12 +56,12 @@ public class SuitMeasuresTests
     [InlineData("woman_coat", 0, 0, 0, 0)]
     [InlineData("man_hunter", 0, 0, 0, 0)]
     [InlineData("woman_hunter", 0, 0, 0, 0)]
-    [InlineData("man_light", 36, 42, 0, 0)]
-    [InlineData("woman_light", 40, 48, 0, 0)]
-    [InlineData("man_medium", 43, 52, 0, 0)]
-    [InlineData("woman_medium", 49, 62, 0, 0)]
-    [InlineData("man_heavy", 62, 70, 13, 0)]
-    [InlineData("woman_heavy", 72, 84, 18, 16)]
+    [InlineData("man_light", 41, 48, 0, 0)]
+    [InlineData("woman_light", 46, 56, 0, 0)]
+    [InlineData("man_medium", 48, 58, 0, 0)]
+    [InlineData("woman_medium", 49, 66, 0, 0)]
+    [InlineData("man_heavy", 62, 73, 13, 0)]
+    [InlineData("woman_heavy", 80, 84, 18, 8)]
     public void TheButtIsHeldAsFarOutAsTheStockNeedsToLieOnTheSuit(string suit, double raised, double carried, double turned, double inward)
     {
         // Found in the game with --stock-check, which says how deep each stock is in each suit. Whoever changes a suit's chest asks it again.

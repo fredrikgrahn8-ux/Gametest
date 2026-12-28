@@ -6,10 +6,10 @@ from plates import *  # noqa: F401,F403
 from suit_coat import STUFF
 from surface import many
 
-# A helmet's lower edge round the head: at so many degrees, so high over the eyes.
+# A helmet's lower edge round the head: at so many degrees, so high over the eyes. A stock lies on the right cheek when its owner aims, from 20 to 95 mm under the eye: nothing that is stiff may be there, and the edge is over it to behind the ears.
 HIGH_CUT = ((0, 30, 56, 72, 104, 136, 180), (0.036, 0.036, 0.032, 0.028, 0.026, -0.040, -0.044))
-LONG = ((0, 25, 42, 54, 66, 80, 112, 150, 180), (0.027, 0.024, 0.020, 0.016, 0.008, -0.046, -0.054, -0.076, -0.080))        # its brow rests on the goggles
-CLOSED = ((0, 60, 76, 90, 120, 150, 180), (0.030, 0.026, -0.030, -0.052, -0.064, -0.088, -0.092))
+LONG = ((0, 25, 42, 54, 66, 80, 118, 136, 154, 180), (0.027, 0.024, 0.020, 0.016, 0.008, -0.026, -0.028, -0.036, -0.076, -0.080))        # its brow rests on the goggles
+CLOSED = ((0, 60, 76, 90, 118, 136, 154, 180), (0.030, 0.026, -0.022, -0.025, -0.027, -0.036, -0.088, -0.092))
 # The upper edge of the cloth over nose and mouth.
 CLOTH = ((0, 13, 40, 57, 70, 110, 180), (-0.023, -0.031, -0.041, -0.037, 0.034, 0.048, 0.048))
 # The same where goggles are worn before the eyes: it goes in under their frame, and no skin is seen.
@@ -190,7 +190,7 @@ class Heads:
     def goggles(self, up=False, dz=0.0, half=50):
         """Goggles as anybody has them: a soft frame with one glass, on a strap that goes round the helmet. Up on the brow, or before the eyes."""
         w, deep = self.head_bone, 0.026 if not up else 0.024
-        low0, high0 = (-0.031, 0.027) if not up else (-0.026, 0.026)
+        low0, high0 = (-0.023, 0.027) if not up else (-0.026, 0.026)
         own = (lambda t, z: self.skull_r(t, z) + 0.001) if up else (lambda t, z: np.maximum(self.head_r(t, z, 0.003), 0.105 - 0.010 * (aside(t) / half) ** 2))
 
         def edges(s):
@@ -298,14 +298,22 @@ class Heads:
         t = np.radians(turns)
         return 1 / ((np.abs(np.sin(t)) / side) ** square + (np.abs(np.cos(t)) / reach) ** square) ** (1 / square)
 
-    def face(self, name, half, rows, stuff="shell", **more):
-        """A plate before the face, the same on both sides: at each of its columns the height, and for each row how far ahead and aside it is and how square."""
+    def face(self, name, half, rows, stuff="shell", side=0, **more):
+        """A plate before the face, the same on both sides, on the left (1) or the right (-1) alone, or from the first of its columns on the right to the last on the left: at each of its columns the height, and for each row how far ahead and aside it is and how square."""
         half = np.asarray(half, float)
-        turns = np.concatenate([-half[::-1], half[1 if half[0] == 0 else 0:]])
-        g = np.array([self.about(turns, np.interp(np.abs(turns), half, dz), self.front(turns, *how)) for dz, *how in rows])
+        if half[0] < 0:
+            turns = told = half
+        else:
+            turns = np.concatenate([-half[::-1], half[1 if half[0] == 0 else 0:]]) if side == 0 else np.sort(side * half)
+            told = np.abs(turns)
+        g = np.array([self.about(turns, np.interp(told, half, dz), self.front(turns, *how)) for dz, *how in rows])
         if "grooves" in more:
             # Slots are narrower than the points of a plain plate stand apart.
             more["fine"] = folded(g, 0.0010, 6)
+            if side:
+                # They are told from the face's middle line, and lie on the plate from its own middle.
+                off = side * told_in_metres(g, False)[0].max()
+                more["grooves"] = [(tuple((u - off, v) for u, v in line), *how) for line, *how in more["grooves"]]
         self.faces = getattr(self, "faces", {}) | {name: (half, rows)}
         return self.add(pressed((name, "Helmet", STUFF[stuff]), g, self.head_bone, out=V(0, -1, 0), **more))
 

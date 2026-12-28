@@ -9,7 +9,7 @@ SIDES = (0, 20, 42, 62, 80)
 
 class Suit(armour.Suit):
     swell = 0.016
-    stock = {"man": [62.0, 70.0, 13.0], "woman": [72.0, 84.0, 18.0, 16.0]}
+    stock = {"man": [62.0, 73.0, 13.0], "woman": [80.0, 84.0, 18.0, 8.0]}
     sealed = True
     parts = ("neck", "gloves", "cuffs", ("feet", True), ("breastplate", True), ("backplate", True), ("neck_guard", 0.138, 0.002, (0.026, 0.050)), ("belly", 3, 50), "belts", ("groin", True), ("pack", "heavy"), ("instrument", (0.150, 0.0)), *(("shoulder", s, 1.15, 3) for s in BOTH), *(("elbow", s) for s in BOTH), *(("forearm", s, True) for s in BOTH),
              ("wrist", True), *(("thigh", s, True) for s in BOTH), *(("shin", s, True) for s in BOTH), *(("knee", s) for s in BOTH), *(("frame", s) for s in BOTH), "head")
@@ -35,14 +35,28 @@ class Suit(armour.Suit):
         self.covers()
 
     def jaw(self):
-        """Folded from flat sheet: a keel from the nose down to a small chin, a cheek on each side that falls away from it, upright slots beside the keel, and the filters low and far back."""
+        """Folded from flat sheet: a keel from the nose down to a small chin, a cheek on each side that falls away from it, upright slots beside the keel, and a filter low and far back. That is the left side: on the right it is cut out for a stock, under a strip below the eye and to a lip at the chin, no farther than where the stock comes up, and what the stock lies on is a pad."""
         rows = [((0.010, -0.004, -0.008, 0.003, 0.010, 0.012), 0.134, 0.116, 2.0), ((-0.026, -0.028, -0.034, -0.030, -0.024, -0.018), 0.153, 0.115, 1.56), ((-0.092, -0.092, -0.086, -0.074, -0.064, -0.056), 0.153, 0.096, 1.42), ((-0.124, -0.122, -0.108, -0.092, -0.080, -0.070), 0.135, 0.082, 1.5)]
-        slots = [(((s * (0.030 + 0.0085 * i), 0.056 + 0.003 * i), (s * (0.028 + 0.0078 * i), 0.088 - 0.002 * i)), 0.0044, 0.0048) for s in (1, -1) for i in range(3)]
-        self.face("jaw", (0, 7, 24, 46, 68, 86), rows, rim=0.010, grooves=slots)
-        self.face("keel", (0, 6), [((-0.002, -0.006), 0.142, 0.130, 1.6), ((-0.028, -0.030), 0.160, 0.145, 1.5), ((-0.090, -0.090), 0.160, 0.135, 1.45), ((-0.115, -0.113), 0.146, 0.122, 1.5)], rim=0.010)
-        self.fasten("jaw", self.studs("jaw", [(s * a, z) for s in (1, -1) for a, z in ((74, -0.026), (40, -0.090), (30, -0.022))]))
-        for x in (1, -1):
-            self.filter_on("jaw", x * 62, -0.060)
+        slots = [(((s * (0.030 + 0.0085 * i), 0.056 + 0.003 * i), (s * (0.028 + 0.0078 * i), 0.088 - 0.002 * i)), 0.0044, 0.0048) for s in (1,) for i in range(3)]
+        self.face("jaw", (0, 7, 24, 46, 68, 86), rows, rim=0.010, grooves=slots, side=1)
+        self.face("keel", (-1, 0, 6), [((-0.002, -0.002, -0.006), 0.142, 0.130, 1.6), ((-0.028, -0.028, -0.030), 0.156, 0.141, 1.5), ((-0.090, -0.090, -0.090), 0.156, 0.131, 1.45), ((-0.115, -0.115, -0.113), 0.143, 0.119, 1.5)], rim=0.008)
+        self.fasten("jaw", self.studs("jaw", [(74, -0.026), (40, -0.090), (30, -0.022)]))
+        self.filter_on("jaw", 62, -0.060)
+        self.face("cheek strip", (2, 24, 46, 66, 78), [((0.001, -0.004, 0.006, 0.011, 0.012), 0.134, 0.116, 2.0), ((-0.018, -0.017, -0.015, -0.013, -0.008), 0.144, 0.114, 1.8)], side=-1, rim=0.008)
+        self.face("chin strip", (2, 11, 21), [((-0.096, -0.099, -0.107), 0.150, 0.095, 1.42), ((-0.124, -0.121, -0.117), 0.138, 0.085, 1.5)], side=-1, rim=0.008)
+        self.fasten("chin strip", self.studs("chin strip", [(-12, -0.110)]))
+        self.pad()
+
+    def pad(self):
+        """What a stock lies on: thick rubber over the right cheek, in ribs, from the keel to the ear and in under the strip and the lip."""
+        turns = -np.array([88, 76, 64, 52, 41, 31, 22, 14, 7, 1.0])
+        rows = np.array([self.about(turns, z, super(Suit, self).cloth_r(turns, z) + 0.001) for z in (-0.004, -0.026, -0.048, -0.068, -0.090, -0.114)])
+        self.add(pressed(("cheek pad", "Helmet", STUFF["rubber"]), rows, self.head_bone, rim=0.0, out=V(-1, -0.6, 0), grooves=[(((-0.060, v), (0.060, v)), 0.0032, 0.0022) for v in (0.026, 0.040, 0.054, 0.068, 0.082)]))
+
+    def cloth_r(self, turns, dz):
+        """The cloth is drawn in under the pad, or its folds would come through."""
+        turns = (np.asarray(turns, float) + 180) % 360 - 180
+        return super().cloth_r(turns, dz) - 0.008 * ease(turns, 4, -2) * ease(turns, -92, -84) * ease(np.asarray(dz, float), -0.120, -0.112)
 
     def filter_on(self, face, turn, dz, r=0.025):
         """A round filter that is screwed on a plate before the face."""
@@ -56,6 +70,6 @@ class Suit(armour.Suit):
         self.shell(lambda a, dz, x: -0.0014 * np.exp(-((dz + 0.010) / 0.0018) ** 2) * ease(a, 110, 118) - 0.0014 * np.exp(-((x - 0.058) / 0.0018) ** 2) * ease(dz, 0.060, 0.070), rivets)
         self.wrap()
 
-    def covers(self, size=(0.076, 0.104, 0.030)):
+    def covers(self, size=(0.076, 0.084, 0.030)):
         for x in (1, -1):
-            self.cup(x, size, plated=True, dz=-0.012)
+            self.cup(x, size, plated=True, dz=0.013)

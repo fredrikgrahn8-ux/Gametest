@@ -568,14 +568,14 @@ def paint_fan(self, c, q):
     c.wear += 0.35 * many(c.p, 0.020, 1451, 3) * (1 - hollow)
 
 
-PLATES = ("breastplate", "backplate", "throat plate", "nape guard", "belly", "groin plate", "shoulder plate", "upper arm plate", "elbow cap", "forearm plate", "thigh plate", "shin plate", "knee cap", "instep plate", "brow plate", "crest", "cheek plate", "jaw",
+PLATES = ("breastplate", "backplate", "throat plate", "nape guard", "belly", "groin plate", "shoulder plate", "upper arm plate", "elbow cap", "forearm plate", "thigh plate", "shin plate", "knee cap", "instep plate", "brow plate", "crest", "cheek plate", "jaw", "cheek strip", "chin strip",
           "brow", "keel", "face plate", "slit frame", "patch plate", "rail", "shoulder lame", "thigh side", "shin side", "hip plate")
 STRAPS = ("side strap", "shoulder strap", "shoulder band", "arm band", "wrist strap", "thigh strap", "shin strap", "holster strap", "holster hanger", "bottle band", "goggle strap", "chin strap", "nape strap", "boot strap", "elbow strap", "knee strap")
 PAINTS = {
     **dict.fromkeys(PLATES, paint_plate), **dict.fromkeys(STRAPS, paint_webbing), **dict.fromkeys(("strap latch", "ear cover", "ear cup", "sidearm", "strap clip", "lamp clamp", "aerial foot", "frame bar", "pack duct"), paint_case),
     **dict.fromkeys(("bottle", "cuff ring", "hose coupling", "lamp", "filter", "motor", "hinge", "lock ring"), paint_turned), **dict.fromkeys(("air hose", "filter hose", "antenna", "whip", "microphone", "microphone arm"), paint_ribbed), "coat": paint_padded_coat, "trousers": paint_padded_trousers, "collar": paint_collar, "neck cloth": paint_neck_cloth,
     "helmet": paint_helmet, "goggles": paint_goggle_frame, "goggle glass": paint_goggle_glass, "pack": paint_pack, "clasp": paint_clasp, "pack pad": paint_pouch, "pouch": paint_pouch, "holster": paint_sheath,
-    **dict.fromkeys(("carrier front", "carrier back"), paint_carrier), **dict.fromkeys(("elbow pad", "knee pad"), paint_pad), **dict.fromkeys(("lens", "pane"), paint_dark_pane), "skirt tail": paint_tail, "face": paint_behind, "fan": paint_fan, "thigh pocket": paint_pouch,
+    **dict.fromkeys(("carrier front", "carrier back"), paint_carrier), **dict.fromkeys(("elbow pad", "knee pad", "cheek pad"), paint_pad), **dict.fromkeys(("lens", "pane"), paint_dark_pane), "skirt tail": paint_tail, "face": paint_behind, "fan": paint_fan, "thigh pocket": paint_pouch,
     "instrument": paint_pane((-0.020, 0.006), (0.028, 0.015), 0.42), "screen": paint_pane((0.0, 0.012), (0.020, 0.026), 0.42),
 }
 # What is of blue-grey sheet, whatever it was made as: it came from somewhere else, or it is what glass sits in.

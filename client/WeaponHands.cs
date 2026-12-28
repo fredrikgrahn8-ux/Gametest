@@ -323,7 +323,9 @@ public partial class WeaponHands : SkeletonModifier3D
     private void Pass(double delta)
     {
         changed = Math.Min(changed + (delta / ChangeSeconds), 1);
-        now = WeaponStance.Between(from, hold![pose, Way], (float)Mathf.SmoothStep(0, 1, changed));
+        var (to, part) = (hold![pose, Way], (float)Mathf.SmoothStep(0, 1, changed));
+        now = WeaponStance.Between(from, to, part);
+        now = now with { WeaponAt = now.WeaponAt + (Mathf.Sin(Mathf.Pi * part) * hold.OnTheWay(from, to)) };
         if (body.Face is { } face)
         {
             face.Aims = now.Sighted > 0.5f;
