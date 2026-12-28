@@ -1,0 +1,746 @@
+{
+  "title": {
+    "sv": "Logga ut och kom tillbaka",
+    "en": "Log out and come back"
+  },
+  "intro": "Du loggar ut vid silon och kommer tillbaka till samma plats, på fyra sätt: med kortet, med krysset, med krysset och en snabb start, och nästa kväll. Det är 9 meningar, ungefär 20 minuter. De två sista är en promenad till staden, och kan lämnas. En person räcker: du styr båda fönstren.",
+  "unlocks": "Därefter kan den här delen mergas, och sedan slutar en kväll där ni står, i stället för i staden.",
+  "english": "*Log out where you stand, and come back there.* Two starts in the world {ut}: out by the card and by the cross, back at once and the next evening. One person plays both windows.",
+  "played": {
+    "date": "2026-12-28",
+    "says": "alla 9 meningar håller; alla tider känns lagom."
+  },
+  "system": "Windows",
+  "machine": "Windows (Ryzen 5 5600G)",
+  "who": "log out and come back (#$PR)",
+  "sentenceFiles": [
+    "sentences/log-out.feature"
+  ],
+  "feel": "a whether thirty seconds to leave is right / b whether thirty seconds without work after coming back is right / c whether you understood what the card said; 1 to 5 each, or some words",
+  "untried": [
+    {
+      "id": "cross",
+      "what": {
+        "sv": "att stänga ett fönster med krysset mitt i ett arbete",
+        "en": "closing one window with the cross in the middle of work"
+      }
+    },
+    {
+      "id": "again",
+      "what": {
+        "sv": "raden som startar det högra fönstret igen",
+        "en": "the line that starts the right window again"
+      }
+    }
+  ],
+  "before": {
+    "minutes": 4,
+    "note": "Det första fönstret heter @Vänster och det andra @Höger. [F1] byter vilket du styr. Gå med [W] [A] [S] [D] och vrid med musen. [E] gör det som står på kortet vid din person. Stå kvar där du börjar: silon nås därifrån. Kortet är det som står nere till höger om din person. Raderna som startar spelet är *olika* i de två starterna, så kör just den rad som står. Stäng aldrig med Ctrl+C, i inget av PowerShell-fönstren.",
+    "steps": [
+      {
+        "in": "page",
+        "do": "stäng webbläsaren och andra tunga program på datorn, och ha den här sidan på telefonen om du kan.",
+        "until": "De två spelfönstren tar ungefär 7 GB minne tillsammans."
+      },
+      {
+        "in": "powershell",
+        "do": "öppna *två* nya PowerShell-fönster från startmenyn. Det ena är för spelet. Det andra behövs mitt i den första starten: kör raden i det, och låt det stå öppet.",
+        "until": "Svaret ska börja med {fredrik@}. Är det tomt: säg till mig i chatten innan du går vidare.",
+        "run": "$env:GAMETEST_SERVER"
+      }
+    ]
+  },
+  "starts": [
+    {
+      "title": {
+        "sv": "logga ut vid silon, och kom tillbaka",
+        "en": "log out at the silo, and come back"
+      },
+      "minutes": 12,
+      "preset": "log-out",
+      "world": {
+        "name": "ut",
+        "new": true
+      },
+      "tried": [
+        {
+          "system": "Linux",
+          "date": "2026-12-28",
+          "by": "AI, with a script that pressed the keys"
+        }
+      ],
+      "overview": [
+        {
+          "what": "Kortet, 4 min",
+          "first": "loggar ut och kommer tillbaka",
+          "second": "ser på",
+          "you": "[Esc], och håll [E]"
+        },
+        {
+          "what": "Krysset, 3 min",
+          "first": "går vidare med arbetet",
+          "second": "stängs mitt i arbetet",
+          "you": "krysset, och [E] i det andra"
+        },
+        {
+          "what": "Snabbt tillbaka, 3 min",
+          "first": "ser på",
+          "second": "startas igen med en rad i PowerShell",
+          "you": "klistra in en rad i det andra PowerShell-fönstret, två gånger"
+        },
+        {
+          "what": "Båda loggar ut, 1 min",
+          "first": "loggar ut",
+          "second": "loggar ut",
+          "you": "[Esc] och [E] i båda"
+        }
+      ],
+      "steps": [
+        {
+          "in": "powershell",
+          "do": "klistra in raden och tryck [Enter].",
+          "until": "Vänta tills spelets meny syns. Rör den inte än. Står det {Wait for CI to pass}: säg till mig i chatten.",
+          "run": "$PLAY"
+        },
+        {
+          "in": "powershell",
+          "do": "ta fram PowerShell med Alt+Tab, och läs det som står under {ready}, allra längst ner.",
+          "until": "Där ska det stå {a new world, \"ut\"}. Har du kört den här starten förut står det i stället {\"ut\" is put aside as ut-}. Det är lika rätt. Står det varken eller har du kört en annan rad: stäng menyn med krysset, vänta tills PowerShell svarar och kör startens rad.",
+          "looksWrong": "har fler än tre världar lagts undan står det en rad till där, {worlds are put aside}. Bry dig inte om den."
+        },
+        {
+          "in": "first",
+          "do": "i menyn, det enda fönstret än så länge: klicka på en tom yta i den, inte på en knapp, och tryck [Enter].",
+          "until": "Vänta tills båda fönstren står bredvid varandra.",
+          "looksWrong": "det står alltid {preset: across-the-border} i menyn, vilken start du än kör. Det är en fast text, och rätt start körs ändå."
+        },
+        {
+          "in": "both",
+          "do": "titta. Det står {Getting the highland ready} i båda. Rör inget.",
+          "until": "Vänta tills du ser silon i båda. Det kan ta en och en halv minut. Försvinner ett av fönstren: stäng det som är kvar, vänta tills PowerShell svarar och kör startens rad igen."
+        },
+        {
+          "in": "both",
+          "do": "titta överst. Står det {This window has no keys} i @Vänster: tryck [F1]. Nu styr du @Vänster.",
+          "until": "Meningen ska stå i @Höger.",
+          "to": "first"
+        },
+        {
+          "in": "first",
+          "do": "tryck [E] en gång.",
+          "until": "Innan du trycker står det {Pick up the cutting torch}. Efteråt står det {Take out the cutting torch} på kortet. Gör det inte det: tryck [E] en gång till.",
+          "click": true
+        },
+        {
+          "in": "first",
+          "do": "tryck [H] *en* gång och vänta fyra sekunder.",
+          "until": "Skärbrännaren är i handen, och på kortet står det {Break the casing}. Står det {Take out the cutting torch} igen har den åkt tillbaka i ryggsäcken: tryck [H] en gång till."
+        },
+        {
+          "in": "first",
+          "do": "tryck [F1]. Nu styr du @Höger.",
+          "until": "Meningen {This window has no keys} ska nu stå i @Vänster. Gör den inte det: klicka en gång i @Höger.",
+          "to": "second"
+        },
+        {
+          "in": "second",
+          "do": "tryck [E] en gång.",
+          "until": "Innan du trycker står det {Pick up the cutting torch}. Efteråt står det {Take out the cutting torch} på kortet. Gör det inte det: tryck [E] en gång till.",
+          "click": false
+        },
+        {
+          "in": "second",
+          "do": "tryck [H] *en* gång och vänta fyra sekunder.",
+          "until": "Skärbrännaren är i handen, och på kortet står det {Break the casing}. Står det {Take out the cutting torch} igen har den åkt tillbaka i ryggsäcken: tryck [H] en gång till."
+        },
+        {
+          "in": "second",
+          "do": "se efter att du ser *hela* den andra personen. Skymmer silon den: vrid med musen tills den syns.",
+          "until": "Du behöver se den i mening 2. Rör inte musen i @Höger mer efter det."
+        },
+        {
+          "in": "second",
+          "do": "tryck [F1]. Nu styr du @Vänster.",
+          "until": "Meningen {This window has no keys} ska nu stå i @Höger. Gör den inte det: klicka en gång i @Vänster.",
+          "to": "first"
+        },
+        {
+          "in": "first",
+          "do": "tryck [Esc].",
+          "until": "Ett kort kommer: {Log out}, {30 s}, och {stay}. Syns kortet inte: tryck [Esc] en gång till.",
+          "shows": [
+            1
+          ]
+        },
+        {
+          "in": "first",
+          "do": "håll [E] i drygt en sekund, och släpp.",
+          "until": "Det ska stå {Logging out}, och sekunder som går neråt. Står {Log out} kvar släppte du för tidigt: håll [E] igen.",
+          "up": [
+            "E"
+          ],
+          "shows": [
+            1
+          ]
+        },
+        {
+          "in": "first",
+          "do": "ta ett steg: tryck kort på [W].",
+          "until": "Nedräkningen ska försvinna, och din person står kvar. Hann det bli {You have logged out}: tryck [E], vänta tills du ser silon, och gör de tre stegen igen.",
+          "up": [
+            "W"
+          ],
+          "shows": [
+            1
+          ]
+        },
+        {
+          "ask": 1
+        },
+        {
+          "in": "first",
+          "do": "tryck [Esc], håll [E] i drygt en sekund, och släpp. Rör sedan ingenting: varken tangenter eller musknappar.",
+          "until": "Titta i @Höger, på den andra personen. Över den ska det stå {is leaving}. Efter 30 s är den borta, och i @Vänster står det {You have logged out}. Försvann {Logging out} innan dess kom du åt något: gör steget en gång till.",
+          "up": [
+            "E"
+          ],
+          "shows": [
+            2
+          ]
+        },
+        {
+          "ask": 2
+        },
+        {
+          "in": "first",
+          "do": "läs det här först, för det går fort. Tryck sedan [E] en gång, och titta i @Vänster tills du ser silon.",
+          "until": "Innan du trycker står det {Come back} på kortet. Landet byggs upp på 10 till 20 sekunder. När det kommer fram ska det överst i fönstret stå {You are back where you were} i några sekunder, och på kortet {ready in} och sekunder i stället för en tangent.",
+          "shows": [
+            3
+          ],
+          "looksWrong": "kommer landet fram sent hinner meningen försvinna innan du ser den. Då räcker det att {ready in} stod på kortet, eller att du står vid silon."
+        },
+        {
+          "in": "first",
+          "do": "vänta tills {ready in} har räknat klart. Titta i @Höger också.",
+          "until": "I @Höger står din person på samma plats som förut. När det har räknat klart står det {Break the casing} med [E] på kortet i @Vänster igen.",
+          "shows": [
+            3
+          ]
+        },
+        {
+          "ask": 3
+        },
+        {
+          "in": "first",
+          "do": "vrid med musen tills du ser *hela* den andra personen. Den kan stå halvt gömd bakom silon, till vänster i bilden.",
+          "until": "Du behöver se den i de två nästa meningarna. Rör inte musen i @Vänster mer efter det."
+        },
+        {
+          "in": "first",
+          "do": "tryck [F1]. Nu styr du @Höger.",
+          "until": "Meningen {This window has no keys} ska nu stå i @Vänster. Gör den inte det: klicka en gång i @Höger.",
+          "to": "second"
+        },
+        {
+          "in": "second",
+          "do": "håll [E] vid silon i ungefär sju sekunder, och släpp.",
+          "until": "Strecket under kortet ska ha börjat fyllas, och det stannar när du släpper. Höll du mycket längre kan det stå {Cut lost in 10 s}: tryck siffran *1* en gång, vänta tills {Break the casing} står där igen, och håll [E] i sju sekunder till.",
+          "up": [
+            "E"
+          ],
+          "shows": [
+            4
+          ]
+        },
+        {
+          "in": "second",
+          "do": "tryck [Esc] och klicka på krysset, så att @Höger stängs. Låt @Vänster vara. Gör nästa steg direkt.",
+          "until": "I @Vänster står den andra personen kvar, och över den står det {is leaving}. Stängde du fel fönster: stäng det andra också, vänta tills PowerShell svarar och kör startens rad igen.",
+          "shows": [
+            4,
+            5
+          ],
+          "relies": [
+            "cross"
+          ],
+          "looksWrong": "det kan stå {Something went wrong} i det andra fönstret. Det betyder bara att det första är stängt."
+        },
+        {
+          "in": "first",
+          "do": "klicka en gång i fönstret. Håll sedan [E] vid silon i ungefär fyra sekunder, och släpp.",
+          "until": "Innan du håller står det {starts over} på kortet: ett steg som byter händer börjar om. När du håller ska strecket börja fyllas från början, och sekunderna gå neråt.",
+          "click": true,
+          "up": [
+            "E"
+          ],
+          "shows": [
+            4
+          ]
+        },
+        {
+          "ask": 4
+        },
+        {
+          "in": "first",
+          "do": "titta på den andra personen, utan att trycka på något. Syns den inte: vrid med musen.",
+          "until": "Den ska stå kvar i 30 s från det att du klickade på krysset, och sedan vara borta.",
+          "shows": [
+            5
+          ]
+        },
+        {
+          "ask": 5
+        },
+        {
+          "in": "powershell",
+          "do": "nu ska @Höger startas igen, från *det andra* PowerShell-fönstret: det som du öppnade i förberedelserna. Klistra in raden där och tryck [Enter].",
+          "until": "Inom en halv minut kommer @Höger tillbaka, utan meny, på sin gamla plats. Det är tecknet på att det gick bra. Vänta tills du ser silon i det. Står det {Cannot find a process with the name} är inget spelfönster igång: då är även @Vänster stängt, och du får köra startens rad igen i det första PowerShell-fönstret. Står det {null-valued expression}: skriv {$env:GAMETEST_SERVER} i samma fönster, och kopiera svaret till mig. Kommer det inget fönster på en minut: kopiera texten till mig i chatten, svara *ej spelad* på mening 6, och hoppa till steget där @Vänster loggar ut. @Höger är redan utloggad av krysset.",
+          "run": "Start-Process (Get-Process Gametest | Select-Object -First 1).Path -ArgumentList '--log-file', \"`\"$env:APPDATA\\Godot\\app_userdata\\Gametest\\logs\\test-match-slot-2.log`\"\", '--', '--test-match-slot=2', \"--address=$($env:GAMETEST_SERVER.Split('@')[-1])\"",
+          "relies": [
+            "again"
+          ],
+          "looksWrong": "spelets egna rader kan komma i det PowerShell-fönstret, som {Godot Engine} och {test match slot 2}, och även {ERROR}. Bry dig inte om dem när @Höger kommer."
+        },
+        {
+          "in": "second",
+          "do": "klicka en gång i fönstret. Vänta tills kortet inte längre säger {ready in}.",
+          "until": "Du var borta, så därför får du vänta. Har det redan räknat klart är det lika rätt. Står det {You have come in again in another window} har raden körts två gånger: stäng det fönstret med krysset, och gå vidare med det andra.",
+          "click": true
+        },
+        {
+          "in": "page",
+          "do": "läs de två nästa stegen nu. De ska göras inom en halv minut. Raden som startar @Höger finns kvar i det andra PowerShell-fönstret: pil upp tar fram den."
+        },
+        {
+          "in": "second",
+          "do": "klicka en gång i fönstret. Tryck sedan [Esc] och klicka på krysset, så att @Höger stängs. Låt @Vänster vara.",
+          "until": "Ligger det ett fönster till under det, med {You have come in again in another window}: stäng det också. Raden har då körts två gånger.",
+          "click": true,
+          "shows": [
+            6
+          ]
+        },
+        {
+          "in": "powershell",
+          "do": "gå *direkt* till det andra PowerShell-fönstret. Tryck pil upp, så att raden kommer tillbaka, och tryck [Enter]. Kommer den inte: klistra in den igen, från steget där du körde den först.",
+          "until": "@Höger öppnas igen. Titta i @Vänster under tiden: den andra personen ska inte försvinna, och {is leaving} ska slockna. Försvann den ändå tog det mer än 30 s: vänta tills du ser silon i @Höger, och gör de två stegen en gång till.",
+          "shows": [
+            6
+          ],
+          "relies": [
+            "again"
+          ]
+        },
+        {
+          "in": "second",
+          "do": "vänta tills du ser silon. Klicka en gång i fönstret. Tryck [B].",
+          "until": "I ryggsäcken ska det finnas två rutor med {Ore} och 50 i varje, och under rutorna {100 ore}. Tryck [B] igen, så stängs den.",
+          "click": true,
+          "shows": [
+            6
+          ]
+        },
+        {
+          "in": "second",
+          "do": "håll [E] vid silon i två sekunder, och släpp.",
+          "until": "Strecket ska börja fyllas direkt. Det ska inte stå {ready in}. Står det {ready in} var du borta för länge: vänta tills det har räknat klart, och gör om från krysset.",
+          "up": [
+            "E"
+          ],
+          "shows": [
+            6
+          ],
+          "looksWrong": "det kan stå {starts over} på kortet innan du håller. Det är för att den andra arbetade sist."
+        },
+        {
+          "ask": 6
+        },
+        {
+          "in": "second",
+          "do": "tryck [Esc], håll [E] i drygt en sekund, och släpp.",
+          "until": "Det ska stå {Logging out}. Står {Log out} kvar: håll [E] igen.",
+          "up": [
+            "E"
+          ]
+        },
+        {
+          "in": "second",
+          "do": "tryck [F1]. Nu styr du @Vänster.",
+          "until": "Meningen {This window has no keys} ska nu stå i @Höger. Gör den inte det: klicka en gång i @Vänster.",
+          "to": "first"
+        },
+        {
+          "in": "first",
+          "do": "tryck [Esc], håll [E] i drygt en sekund, och släpp. Rör sedan ingenting.",
+          "until": "Vänta tills det står {You have logged out} i båda. Försvann {Logging out} i något av dem, eller är du inne igen: byt till det fönstret, på samma sätt som i steget innan, och gör om från [Esc].",
+          "up": [
+            "E"
+          ],
+          "looksWrong": "bilden bakom orden *står still*: den är den sista som fönstret fick. Därför kan @Höger visa en person som {is leaving} fast den redan är borta."
+        },
+        {
+          "use": "close"
+        }
+      ]
+    },
+    {
+      "title": {
+        "sv": "samma värld nästa kväll",
+        "en": "the same world the next evening"
+      },
+      "minutes": 8,
+      "preset": "log-out",
+      "world": {
+        "name": "ut"
+      },
+      "tried": [
+        {
+          "system": "Linux",
+          "date": "2026-12-28",
+          "by": "AI, with a script that pressed the keys"
+        }
+      ],
+      "overview": [
+        {
+          "what": "Där ni stod, 2 min",
+          "first": "läser ryggsäcken",
+          "second": "läser ryggsäcken",
+          "you": "[B] i båda"
+        },
+        {
+          "what": "Till staden, 6 min (kan lämnas)",
+          "first": "blir träffad, går hem och loggar ut",
+          "second": "skjuter en gång",
+          "you": "ett skott, en promenad, [Esc] och [E]"
+        }
+      ],
+      "steps": [
+        {
+          "in": "powershell",
+          "do": "klistra in raden och tryck [Enter].",
+          "until": "Vänta tills spelets meny syns. Rör den inte än. Står det {Wait for CI to pass}: säg till mig i chatten.",
+          "run": "$PLAY"
+        },
+        {
+          "in": "powershell",
+          "do": "ta fram PowerShell med Alt+Tab, och läs det som står under {ready}, allra längst ner.",
+          "until": "Där ska det stå {\"ut\", day 1, 1 evening, last played} och dagens datum, på engelska. Spelade du första starten en annan dag är det dagen som är en annan. Står det i stället {is put aside as ut-} har du kört raden från start 1, och världen har börjat om: stäng menyn med krysset, vänta tills PowerShell svarar, kör *den här* startens rad, logga ut båda vid silon på samma sätt som i slutet av start 1, vänta tills det står {You have logged out} i båda, stäng dem, och börja sedan den här starten från början.",
+          "looksWrong": "har du kört den här starten förut står det {2 evenings} eller fler. Mellan midnatt och klockan ett på natten står det gårdagens datum: servern går efter en annan klocka. Och har fler än tre världar lagts undan står det en rad till där, {worlds are put aside}. Bry dig inte om den."
+        },
+        {
+          "in": "first",
+          "do": "i menyn, det enda fönstret än så länge: klicka på en tom yta i den, inte på en knapp, och tryck [Enter].",
+          "until": "Vänta tills båda fönstren står bredvid varandra.",
+          "looksWrong": "det står alltid {preset: across-the-border} i menyn, vilken start du än kör. Det är en fast text, och rätt start körs ändå."
+        },
+        {
+          "in": "both",
+          "do": "titta. Det står {Getting the highland ready} i båda. Rör inget.",
+          "until": "Vänta tills du ser silon i båda. Det kan ta en och en halv minut. Försvinner ett av fönstren: stäng det som är kvar, vänta tills PowerShell svarar och kör startens rad igen."
+        },
+        {
+          "in": "both",
+          "do": "titta överst. Står det {This window has no keys} i @Vänster: tryck [F1]. Nu styr du @Vänster.",
+          "until": "Meningen ska stå i @Höger.",
+          "to": "first"
+        },
+        {
+          "in": "both",
+          "do": "titta i dem.",
+          "until": "Båda personerna ska stå vid silon, där de stod, och inte i staden.",
+          "shows": [
+            7
+          ]
+        },
+        {
+          "in": "first",
+          "do": "tryck [B].",
+          "until": "Två rutor med {Ore} och 50 i varje, och under rutorna {100 ore}. Tryck [B] igen, så stängs den.",
+          "click": true,
+          "shows": [
+            7
+          ]
+        },
+        {
+          "in": "first",
+          "do": "tryck [F1]. Nu styr du @Höger.",
+          "until": "Meningen {This window has no keys} ska nu stå i @Vänster. Gör den inte det: klicka en gång i @Höger.",
+          "to": "second"
+        },
+        {
+          "in": "second",
+          "do": "tryck [B] här också.",
+          "until": "Samma sak här: två rutor med 50, och {100 ore}. Tryck [B] igen.",
+          "shows": [
+            7
+          ]
+        },
+        {
+          "ask": 7
+        },
+        {
+          "in": "page",
+          "do": "resten är en promenad till staden, ungefär sex minuter med det som hör till. Vill du inte: stäng båda med krysset, och svara *ej spelad* på mening 8 och 9."
+        },
+        {
+          "in": "second",
+          "do": "vänta tills det inte står {ready in} på kortet. Vänd dig mot den andra personen med musen, tryck [Tab] och stå stilla i fyra sekunder.",
+          "until": "Vid den andra personen ska det stå procent som stiger: du siktar på den. Syns inga procent: vänd dig så att den andra är mitt i bilden, och tryck [Tab] igen.",
+          "click": true
+        },
+        {
+          "in": "second",
+          "do": "tryck siffran *1* en gång.",
+          "until": "I @Vänster ska det stå {You are hit}, och {suit} med ett tal under. Står det inte: vänta tre sekunder och tryck en gång till. Blev det två eller tre skott gör det inget.",
+          "shows": [
+            8
+          ]
+        },
+        {
+          "in": "second",
+          "do": "tryck [F1]. Nu styr du @Vänster.",
+          "until": "Meningen {This window has no keys} ska nu stå i @Höger. Gör den inte det: klicka en gång i @Vänster.",
+          "to": "first"
+        },
+        {
+          "in": "first",
+          "do": "vrid med musen och håll [W], så att du går rakt mot den stora ringen vid horisonten.",
+          "until": "När du har kommit några steg från silon ska det nere till vänster stå {Suit} och ett tal under hundra. Raden {An order waits at the board} säger hur långt det är kvar till staden, och {ahead of you} när du går åt rätt håll. Det tar ungefär fyra minuter. Att det först står {Someone aims at you} gör inget. Gå in genom porten med den stora skylten: det är en mur runt gården.",
+          "up": [
+            "W"
+          ],
+          "shows": [
+            8
+          ]
+        },
+        {
+          "in": "first",
+          "do": "gå över den vita linjen på marken, den är stadens gräns, och stanna några steg innanför porten. Titta nere till vänster.",
+          "until": "Raden {Suit} ska vara borta: den står bara där när dräkten inte är hel. Inget annat säger att du är lagad. Står den kvar: gå några steg till, inåt staden.",
+          "shows": [
+            8
+          ]
+        },
+        {
+          "ask": 8
+        },
+        {
+          "in": "first",
+          "do": "tryck [Esc].",
+          "until": "På kortet ska det nu stå {now} i stället för {30 s}. Står det {30 s} är du inte inne i staden än: tryck [Esc], gå några steg till och försök igen. Syns kortet inte: tryck [Esc] en gång till.",
+          "shows": [
+            9
+          ]
+        },
+        {
+          "in": "first",
+          "do": "håll [E] i drygt en sekund, och släpp.",
+          "until": "Det ska direkt stå {You have logged out}.",
+          "up": [
+            "E"
+          ],
+          "shows": [
+            9
+          ]
+        },
+        {
+          "ask": 9
+        },
+        {
+          "use": "close"
+        },
+        {
+          "in": "page",
+          "do": "skriv tre korta svar i rutan {Hur känns tiderna och siffrorna?} längst ner, också om du lämnade promenaden. Skriv 1 till 5 för varje, där 5 är bäst, eller några ord. *a*: är 30 sekunder lagom för att lämna? *b*: är 30 sekunder utan arbete lagom när man kommer tillbaka? *c*: förstod du vad kortet sade?",
+          "until": "Skriv till exempel: a 4, b 3, c 5."
+        }
+      ]
+    }
+  ],
+  "sentences": [
+    {
+      "title": {
+        "sv": "Ett steg och jag stannar",
+        "en": "A step and I stay"
+      },
+      "given": {
+        "sv": "min utloggning räknar ner",
+        "en": "my logout counts down"
+      },
+      "when": {
+        "sv": "jag tar ett steg",
+        "en": "I take a step"
+      },
+      "then": {
+        "sv": "nedräkningen försvinner och jag är kvar",
+        "en": "the countdown goes away and I am still there"
+      }
+    },
+    {
+      "title": {
+        "sv": "Jag loggar ut i dalen",
+        "en": "I log out in the valley"
+      },
+      "given": {
+        "sv": "jag står vid silon",
+        "en": "I stand at the silo"
+      },
+      "when": {
+        "sv": "jag trycker [Esc], håller [E] på {Log out} och står stilla",
+        "en": "I press [Esc], hold [E] on {Log out} and stand still"
+      },
+      "then": {
+        "sv": "sekunderna räknar ner, det andra fönstret ser {is leaving} över mig, och sedan är jag borta",
+        "en": "the seconds count down, the other window sees {is leaving} over me, and then I am gone"
+      }
+    },
+    {
+      "title": {
+        "sv": "Jag kommer tillbaka på samma plats",
+        "en": "I come back in the same place"
+      },
+      "given": {
+        "sv": "jag har loggat ut vid silon",
+        "en": "I have logged out at the silo"
+      },
+      "when": {
+        "sv": "jag trycker [E] på {Come back}",
+        "en": "I press [E] on {Come back}"
+      },
+      "then": {
+        "sv": "jag står där jag stod, med det jag hade, och kan inte arbeta på trettio sekunder",
+        "en": "I stand where I stood, with what I had, and cannot work for thirty seconds"
+      }
+    },
+    {
+      "title": {
+        "sv": "Steget jag lämnade finns där för den andra",
+        "en": "The step I left is there for the other"
+      },
+      "given": {
+        "sv": "jag stängde fönstret mitt i ett steg vid silon",
+        "en": "I closed the window in the middle of a step at the silo"
+      },
+      "when": {
+        "sv": "den andra håller [E] vid silon",
+        "en": "the other holds [E] at the silo"
+      },
+      "then": {
+        "sv": "den andra tar över steget, och det börjar om från början",
+        "en": "the other takes over that step, and it starts over"
+      }
+    },
+    {
+      "title": {
+        "sv": "Att stänga fönstret är ingen snabbare väg ut",
+        "en": "Closing the window is no faster way out"
+      },
+      "given": {
+        "sv": "jag har malm och står vid silon",
+        "en": "I hold ore at the silo"
+      },
+      "when": {
+        "sv": "jag stänger fönstret med krysset",
+        "en": "I close the window with the cross"
+      },
+      "then": {
+        "sv": "det andra fönstret ser mig stå kvar i trettio sekunder innan jag är borta",
+        "en": "the other window sees me stand there for thirty seconds before I am gone"
+      }
+    },
+    {
+      "title": {
+        "sv": "Jag startar igen innan jag är borta",
+        "en": "I start again before I am gone"
+      },
+      "given": {
+        "sv": "jag stängde fönstret för mindre än trettio sekunder sedan",
+        "en": "I closed the window less than thirty seconds ago"
+      },
+      "when": {
+        "sv": "jag startar det igen",
+        "en": "I start it again"
+      },
+      "then": {
+        "sv": "jag har samma kropp, med min malm, och kan arbeta direkt",
+        "en": "I have the same body, with my ore, and can work at once"
+      }
+    },
+    {
+      "title": {
+        "sv": "Nästa kväll står jag där jag stod",
+        "en": "The next evening I stand where I stood"
+      },
+      "given": {
+        "sv": "båda loggade ut vid silon med malm i världen {ut}",
+        "en": "both logged out at the silo with ore in the world {ut}"
+      },
+      "when": {
+        "sv": "jag stänger allt och startar samma värld igen",
+        "en": "I close everything and start the same world again"
+      },
+      "then": {
+        "sv": "båda står vid silon med sin malm",
+        "en": "both stand at the silo with their ore"
+      }
+    },
+    {
+      "title": {
+        "sv": "En stad lagar mig",
+        "en": "A town mends me"
+      },
+      "given": {
+        "sv": "jag blev träffad utanför staden, och dräkten är inte hel",
+        "en": "I was hit outside the town, and my suit is not whole"
+      },
+      "when": {
+        "sv": "jag går in i staden",
+        "en": "I walk into the town"
+      },
+      "then": {
+        "sv": "dräkten är hel igen",
+        "en": "my suit is whole again"
+      }
+    },
+    {
+      "title": {
+        "sv": "I staden tar det ingen tid",
+        "en": "In the town it takes no time"
+      },
+      "given": {
+        "sv": "jag står i staden",
+        "en": "I stand in the town"
+      },
+      "when": {
+        "sv": "jag trycker [Esc] och håller [E] på {Log out}, där det står {now}",
+        "en": "I press [Esc] and hold [E] on {Log out}, where it says {now}"
+      },
+      "then": {
+        "sv": "jag är borta direkt",
+        "en": "I am gone at once"
+      }
+    }
+  ],
+  "ifStuck": "Försvinner ett av fönstren när det inte skulle: stäng det som är kvar, vänta tills PowerShell svarar och kör *samma starts rad* igen. I den andra starten gör det inget: världen finns kvar. I den första börjar världen om. Står det {busy} i PowerShell: vänta en minut och kör raden igen. Står det {not ready} eller {refused}: kopiera hela PowerShell-fönstret till mig i chatten.",
+  "whenAllHold": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som en kommentar i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR)."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*. Jag läser svaret och säger till när det går att godkänna och merga."
+    }
+  ],
+  "whenOneDoesNot": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som det är i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR). *Merga inte*."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*. Kör inte om någon start: världen står då kvar som den var, och jag kan titta i den."
+    }
+  ]
+}

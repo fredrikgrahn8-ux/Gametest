@@ -6,6 +6,16 @@ namespace Gametest.Services.Tests;
 /// <summary>A new, empty database for one test, dropped after it.</summary>
 internal sealed class PostgresDatabase : IAsyncDisposable
 {
+    /// <summary>
+    /// The most connections a test takes at once; what more it asks for waits for one of them. A PostgreSQL as it is delivered
+    /// takes 100 in all, and the driver would give each test that many. The classes with a database run side by side, and four
+    /// of them take all they get: 64 together, with room for the others.
+    /// </summary>
+    private const int MostConnections = 16;
+
+    /// <summary>Seconds that one waits for a connection: long enough for bookings that lock each other to be told of as just that.</summary>
+    private const int MostWaited = 60;
+
     private readonly string name = $"ledger_test_{Guid.NewGuid():N}";
 
     private PostgresDatabase()
@@ -23,7 +33,7 @@ internal sealed class PostgresDatabase : IAsyncDisposable
     }
 
     /// <summary>Connections of its own to it, as the programs of another evening have.</summary>
-    public NpgsqlDataSource OpenAnew() => NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(PostgresFactAttribute.ConnectionString) { Database = name, Pooling = true });
+    public NpgsqlDataSource OpenAnew() => NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(PostgresFactAttribute.ConnectionString) { Database = name, Pooling = true, MaxPoolSize = MostConnections, Timeout = MostWaited });
 
     /// <summary>The ledger in it, as the service host opens it at start.</summary>
     public Task<PostgresLedgerStore> LedgerAsync() => PostgresLedgerStore.ConnectAsync(Source, TextWriter.Null, CancellationToken.None);

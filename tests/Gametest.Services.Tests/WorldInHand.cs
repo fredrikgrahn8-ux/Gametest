@@ -48,6 +48,19 @@ internal sealed class WorldInHand : IAsyncDisposable
 
     public Task<bool> Running { get; }
 
+    // The world module writes in the log while the test looks at it. The writer holds this same lock: read without it, the text may
+    // grow while it is copied, and that throws.
+    private string Log
+    {
+        get
+        {
+            lock (log)
+            {
+                return written.ToString();
+            }
+        }
+    }
+
     /// <summary>The world module when it runs: cell server 1 has the number 1 and cell server 2 the number 2.</summary>
     public static async Task<WorldInHand> WithTwoServersAsync(ToldStore? store = null)
     {
@@ -91,13 +104,7 @@ internal sealed class WorldInHand : IAsyncDisposable
         }
     }
 
-    public int Said(string what)
-    {
-        lock (log)
-        {
-            return written.ToString().Split(Environment.NewLine).Count(l => l.Contains(what, StringComparison.Ordinal));
-        }
-    }
+    public int Said(string what) => Log.Split(Environment.NewLine).Count(l => l.Contains(what, StringComparison.Ordinal));
 
     // What was sent just now has come in; the subscription and the clock put things in the world's queue by themselves.
     public static Task QueuedAsync() => Task.Delay(50);
@@ -115,8 +122,8 @@ internal sealed class WorldInHand : IAsyncDisposable
         var until = DateTimeOffset.UtcNow + Patience;
         while (!so())
         {
-            Assert.False(Running.IsCompleted, $"the world module has stopped:{Environment.NewLine}{written}");
-            Assert.True(DateTimeOffset.UtcNow < until, $"it never came to that:{Environment.NewLine}{written}");
+            Assert.False(Running.IsCompleted, $"the world module has stopped:{Environment.NewLine}{Log}");
+            Assert.True(DateTimeOffset.UtcNow < until, $"it never came to that:{Environment.NewLine}{Log}");
             await Task.Delay(5);
         }
     }
