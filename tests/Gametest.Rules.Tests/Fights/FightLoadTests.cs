@@ -210,17 +210,28 @@ public class FightLoadTests(ITestOutputHelper output)
         var crowds = Counts.SelectMany(count => Enum.GetValues<FightSpread>().Select(spread => (Count: count, Spread: spread)))
             .Where(c => asked == "1" || asked == $"{c.Count}" || asked == $"{c.Count} {c.Spread}").ToList();
         Assert.True(crowds.Count > 0, $"{FightLoadFactAttribute.Variable} is \"{asked}\", and no crowd is called so");
+        var first = Environment.GetEnvironmentVariable(FightLoadFactAttribute.First) ?? "today";
+        Assert.True(first is "today" or "fight", $"{FightLoadFactAttribute.First} is \"{first}\", and is to be today or fight");
+
+        // Thrown away: .NET builds what is run often anew in the first seconds, and the first crowd would pay for it.
+        foreach (var how in Enum.GetValues<Shooting>())
+        {
+            Measured(new FightCrowd(Counts[0], FightSpread.OneHeap, figures), withServer: true, how == Shooting.InTheCell ? figures : null, how);
+        }
+
         foreach (var (count, spread) in crowds)
         {
+            // The same server first and last: when the two are not alike, something else was going on meanwhile, and nothing here can be compared.
             var today = Measured(new FightCrowd(count, spread, figures), withServer: true);
-            var beside = Measured(new FightCrowd(count, spread, figures), withServer: true, figures);
-            var lookedUp = Measured(new FightCrowd(count, spread, figures), withServer: true, figures, Shooting.LookedUp);
+            var lookedUp = Measured(new FightCrowd(count, spread, figures), withServer: true, how: Shooting.LookedUp);
+            var inTheCell = first == "fight" ? Measured(new FightCrowd(count, spread, figures), withServer: true, figures, Shooting.InTheCell) : default;
             var fired = Measured(new FightCrowd(count, spread, figures), withServer: true, how: Shooting.Today);
-            var inTheCell = Measured(new FightCrowd(count, spread, figures), withServer: true, figures, Shooting.InTheCell);
+            inTheCell = first == "fight" ? inTheCell : Measured(new FightCrowd(count, spread, figures), withServer: true, figures, Shooting.InTheCell);
             var alone = Measured(new FightCrowd(count, spread, figures), withServer: false, figures);
-            output.WriteLine($"{count} people in {(spread == FightSpread.OneHeap ? "one heap" : "groups of four")}, {MeasuredTurns} turns. A turn has {TurnClock.TurnMilliseconds} ms.");
+            var again = Measured(new FightCrowd(count, spread, figures), withServer: true);
+            output.WriteLine($"{count} people in {(spread == FightSpread.OneHeap ? "one heap" : "groups of four")}, {MeasuredTurns} turns. A turn has {TurnClock.TurnMilliseconds} ms. Of the two that are compared, {(first == "fight" ? "the fight" : "today's shots")} came first.");
             output.WriteLine($"  the server as it is today:              {today.Said}");
-            output.WriteLine($"  and the new rules beside it:            {beside.Said}");
+            output.WriteLine($"  the same again, last of all:            {again.Said}");
             output.WriteLine($"  and everybody looked up at each press:  {lookedUp.Said}      (as each of today's shots does)");
             output.WriteLine($"  today's shots, when their pause is over: {fired.Said}; {fired.Presses} presses and {fired.Shots} shots a turn");
             output.WriteLine($"  the fight in the cell:                  {inTheCell.Said}; {inTheCell.Presses} presses and {inTheCell.Shots} shots a turn");
