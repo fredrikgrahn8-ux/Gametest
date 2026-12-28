@@ -56,7 +56,8 @@ internal sealed class FightServer
 
     /// <summary>
     /// How long the fight of the last turn took: taking the presses, the fight itself and the answers (<see cref="Fight"/>), and after
-    /// <see cref="Turn"/> also who is told of its shots. Nothing else.
+    /// <see cref="Turn"/> also who is told of its shots, and how many bytes that is. Not in it, for it is done one by one inside the tick
+    /// and cannot be timed apart: to note who sees those that the shots are about. Nor what is heard of them. Both are in the whole turn.
     /// </summary>
     public TimeSpan FightTook { get; private set; }
 
@@ -180,7 +181,7 @@ internal sealed class FightServer
     }
 
     private void MakeWhole(int id) =>
-        _cell.Adopt(_cell.Release(id)! with { Suit = (byte)Condition.Fresh.Suit, Body = (byte)Condition.Fresh.Body, DownedAt = 0, CalledAt = 0, Fight = null });
+        _cell.Adopt(_cell.Release(id)! with { Suit = (byte)Condition.Fresh.Suit, Body = (byte)Condition.Fresh.Body, DownedAt = 0, CalledAt = 0, Fight = null, Shots = null });
 
     // Of one who has marked somebody it changes nothing.
     private void MarkAgain()
@@ -227,12 +228,14 @@ internal sealed class FightServer
         }
 
         var from = Stopwatch.GetTimestamp();
-        var told = _cell.ShotsToTell();
-        FightTook += Stopwatch.GetElapsedTime(from);
-        foreach (var (playerId, shots) in told)
+        var ofShots = new Dictionary<int, int>();
+        foreach (var (playerId, shots) in _cell.ShotsToTell())
         {
             toPlayers.Add((playerId, true, shots));
+            ofShots[playerId] = Codec.Encode(shots).Length;
         }
+
+        FightTook += Stopwatch.GetElapsedTime(from);
 
         foreach (var (playerId, things) in _cell.ThingsToSend(turn))
         {
@@ -249,7 +252,7 @@ internal sealed class FightServer
                 _outboxes[playerId] = outbox;
             }
 
-            foreach (var (reliable, message) in outbox.Next(full, states.GetValueOrDefault(playerId), _grid))
+            foreach (var (reliable, message) in outbox.Next(full, states.GetValueOrDefault(playerId), _grid, ofShots.GetValueOrDefault(playerId)))
             {
                 toPlayers.Add((playerId, reliable, message));
             }

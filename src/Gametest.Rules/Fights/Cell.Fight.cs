@@ -42,6 +42,7 @@ public sealed partial class Cell
             return [];
         }
 
+        ranIn = turn;
         stands.Clear();
         shotsToTell.Clear();
         inShots.Clear();
@@ -80,6 +81,9 @@ public sealed partial class Cell
                 Tells(told);
             }
         }
+
+        RememberShots(turn);
+        TellWhatWasBrought(turn);
 
         foreach (var (playerId, member) in members)
         {

@@ -67,7 +67,7 @@ public sealed partial class Cell
         shotsToHear.RemoveAll(s => !Waits(s));
         shotsHere.RemoveAll(s => s.Turn + ShotGoesAlongTurns <= turn);
         shotsTaken.RemoveWhere(s => s.Turn + ShotIsNewsForTurns <= turn);
-        if (sounds.Count == 0)
+        if (sounds.Count == 0 && shotsBrought.Count == 0)
         {
             return [];
         }
@@ -77,7 +77,7 @@ public sealed partial class Cell
         return
         [
             .. members
-                .Select(m => (m.Key, Message: new Heard(turn, [.. sounds.Where((s, i) => s.PlayerId != m.Key && !m.Value.SeesInShot(by[i]) && Hears(m.Value.State, s, conditions)).Select(s => HeardAt(m.Value.State, s))])))
+                .Select(m => (m.Key, Message: new Heard(turn, [.. sounds.Where((s, i) => s.PlayerId != m.Key && !m.Value.SeesInShot(by[i]) && !m.Value.Brought(s)).Concat(SoundsBrought(m.Key, m.Value)).Where(s => Hears(m.Value.State, s, conditions)).Select(s => HeardAt(m.Value.State, s))])))
                 .Where(m => m.Message.Sounds.Length > 0),
         ];
     }
@@ -106,6 +106,11 @@ public sealed partial class Cell
         var shot = new LoudSound((byte)LoudKind.Shot, from.XCm, from.ZCm, shotTurn, shooterId);
         shotsHere.Add(shot);
         shotsToHear.Add(shot);
+        if (Fight is not null)
+        {
+            // For whoever is handed over here before it is old (SoundsBrought).
+            shotsTaken.Add(shot);
+        }
     }
 
     private void SiloAlarmGoesOff(uint turn, uint until) =>

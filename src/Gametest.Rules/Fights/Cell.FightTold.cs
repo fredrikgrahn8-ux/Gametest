@@ -9,7 +9,8 @@ namespace Gametest.Rules;
 //
 // Nobody is told of harm that was not taken. Of one who stands here it was taken in the run. Of one on another server only that
 // server knows: it sends the shot back without its harm when it has taken it. Until then the shot waits, and is neither told nor
-// heard; after two turns, which is there and back, it is told as one that did nothing. So it is told once and in one way.
+// heard; after two turns, which is there and back, it is told as one that did nothing. So it is told once and in one way. Whoever is
+// handed over meanwhile has it with him (Cell.FightBrought.cs).
 public sealed partial class Cell
 {
     // How long after a shot the word of the target's server is waited for.
@@ -38,24 +39,37 @@ public sealed partial class Cell
     /// <returns>A message for each member that is told of any, until the next <see cref="RunFight"/>.</returns>
     public IReadOnlyList<(int PlayerId, ShotsTold Message)> ShotsToTell()
     {
-        if (shotsToTell.Count == 0)
+        if (shotsToTell.Count == 0 && shotsBrought.Count == 0)
         {
             return [];
         }
 
-        (ToldShot Shot, int Who, int At)[] shots =
-        [
-            .. shotsToTell.Select(s => (
-                new ToldShot(s.Who, s.At, s.Ability, s.Heft, (byte)Math.Min(TurnsSince(s.Turn, Turn), byte.MaxValue)),
-                PlaceInShots(s.Who),
-                PlaceInShots(s.At))),
-        ];
+        (ToldShot Shot, ShotKey Key, int Who, int At)[] shots = [.. shotsToTell.Select(ToTell)];
         var messages = new List<(int, ShotsTold)>(members.Count);
         var told = new List<ToldShot>(shots.Length);
         foreach (var (playerId, member) in members)
         {
             told.Clear();
-            foreach (var (shot, who, at) in shots)
+            foreach (var (shot, key, who, at) in shots)
+            {
+                if (!member.Brought(key))
+                {
+                    Tell(shot, who, at);
+                }
+            }
+
+            foreach (var brought in member.BroughtToTell)
+            {
+                var (shot, _, who, at) = ToTell(brought);
+                Tell(shot, who, at);
+            }
+
+            if (told.Count > 0)
+            {
+                messages.Add((playerId, new(Turn, [.. told])));
+            }
+
+            void Tell(ToldShot shot, int who, int at)
             {
                 if (playerId == shot.Shooter || member.SeesInShot(who))
                 {
@@ -66,14 +80,15 @@ public sealed partial class Cell
                     told.Add(shot with { Shooter = 0 });
                 }
             }
-
-            if (told.Count > 0)
-            {
-                messages.Add((playerId, new(Turn, [.. told])));
-            }
         }
 
         return messages;
+
+        (ToldShot Shot, ShotKey Key, int Who, int At) ToTell(FightShot s) => (
+            new ToldShot(s.Who, s.At, s.Ability, s.Heft, (byte)Math.Min(TurnsSince(s.Turn, Turn), byte.MaxValue)),
+            KeyOf(s),
+            PlaceInShots(s.Who),
+            PlaceInShots(s.At));
     }
 
     // A shot of the run: told now, or when the server of the one it was fired at has said what came of it. It goes to every neighbour
@@ -142,12 +157,12 @@ public sealed partial class Cell
     // what is seen, each with its place in the member's row. Null when nothing is told in this turn.
     private int[]? AskWhoIsSeen(Other[] seen)
     {
-        if (shotsToTell.Count == 0)
+        if (shotsToTell.Count == 0 && shotsBrought.Count == 0)
         {
             return null;
         }
 
-        foreach (var shot in shotsToTell)
+        foreach (var shot in shotsToTell.Concat(shotsBrought))
         {
             inShots.TryAdd(shot.Who, inShots.Count);
             inShots.TryAdd(shot.At, inShots.Count);

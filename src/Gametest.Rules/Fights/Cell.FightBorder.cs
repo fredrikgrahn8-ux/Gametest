@@ -82,7 +82,7 @@ public sealed partial class Cell
 
     /// <summary>
     /// The shots fired on other servers at somebody who was no longer here, or stood in town, in the last <see cref="RunFight"/>: they
-    /// are lost, and nobody else tells of it, for the one who fired has been told that they went.
+    /// are lost. Those who see them are told of them as of shots that did nothing (<see cref="ShotsToTell"/>); that they were lost is known here alone.
     /// </summary>
     /// <returns>The shots, each once, until the next run.</returns>
     public IReadOnlyList<FightShot> ShotsNotTaken() => shotsNotTaken;
@@ -226,8 +226,8 @@ public sealed partial class Cell
     private bool IsOnHisWay(int? playerId) => playerId is { } id && across.TryGetValue(id, out var he) && he.Server == 0;
 
     // The rules pass over a hit on one who is not here without a word, so it is asked first. What is not taken now is not taken later.
-    // Whoever may see it is told by the servers near it that it was taken, the one that sent it among them. From one who lay there before
-    // the turn nothing is taken.
+    // Whoever may see it, or the one who fired it, is told by the servers near them that it was taken, the one that sent it among them.
+    // Where it was fired from is in the sound of it, which comes in the same list. From one who lay there before the turn nothing is taken.
     private void TakeWhatCame(uint turn)
     {
         shotsFelt.Clear();
@@ -244,7 +244,7 @@ public sealed partial class Cell
                 shotsFelt.Add(shot);
                 var seen = shot with { HarmTenths = 0, Heft = stands[shot.At].Left > 0 ? shot.Heft : (byte)0 };
                 shotsToTell.Add(seen);
-                GoesPast(seen, member.State, member.State);
+                GoesPast(seen, SoundOf(KeyOf(seen)) is { } sound ? new(sound.XCm, sound.ZCm, 0) : member.State, member.State);
             }
             else
             {

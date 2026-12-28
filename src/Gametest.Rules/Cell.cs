@@ -2632,7 +2632,8 @@ public sealed partial class Cell
     /// dropped: a lock does not go with a hand-over. So is a shot it fired since the last tick at a player on another
     /// cell: that hit is lost, never doubled. Its condition, its last shot and the crates it carries go with it. In a
     /// <see cref="Fight"/> its mark and its lock go too, with all else of the fighter (<see cref="HandOver.Fight"/>), and a hit it
-    /// made on another cell is not lost: it goes along from here as before (<see cref="ShotsFor"/>).
+    /// made on another cell is not lost: it goes along from here as before (<see cref="ShotsFor"/>). What it has been told of the last
+    /// turns' shots goes with it too (<see cref="HandOver.Shots"/>).
     /// </summary>
     public HandOver? Release(int playerId)
     {
@@ -2677,7 +2678,8 @@ public sealed partial class Cell
             Away: member.Away,
             ReadyAt: member.ReadyAt,
             Lamp: member.Lamp,
-            Fight: fight);
+            Fight: fight,
+            Shots: ShotsThatGoWith(member));
     }
 
     // Each carried thing's place, in carried order; a move under way is not carried, so the thing is where it was (Ruling 8).
@@ -2812,7 +2814,8 @@ public sealed partial class Cell
 
     /// <summary>
     /// Takes over a player from another cell server, with the state, last turn, place number, helmet, condition, last
-    /// shot and carried crates it had there, and in a <see cref="Fight"/> as the same fighter.
+    /// shot and carried crates it had there, and in a <see cref="Fight"/> as the same fighter, who is told here of the last turns' shots
+    /// that it has not been told of there.
     /// </summary>
     /// <param name="handOver">The player.</param>
     /// <param name="again">Whether it was sent again, or is taken back, because the server it went to fell, or was held too long before it was sent. Nobody saw the turns between, so whom it had marked it has marked still, and its lock begins anew in the next run.</param>
@@ -2854,6 +2857,7 @@ public sealed partial class Cell
         }
 
         SetPlaces(member, handOver);
+        TakeUpShots(member, handOver.Shots);
 
         // Each carried cell's charge, and its draw not yet booked, which this server books (none from an older sender).
         if (handOver.ChargesWh.Length == handOver.Carried.Length && handOver.DrawnWh.Length == handOver.Carried.Length)

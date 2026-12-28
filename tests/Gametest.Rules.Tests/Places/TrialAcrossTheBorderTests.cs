@@ -184,9 +184,10 @@ public class TrialAcrossTheBorderTests
         Assert.Equal((HurtTo60, 0u), (world.Condition(Two), world.Of(Two).DownedAt));
     }
 
-    // The one more since then is the fighter, from the pull request of the branch combat/4a-burst.
+    // The two more since then are the fighter, from the pull request of the branch combat/4a-burst, and what he has been told of the last
+    // shots, from that of combat/4b-seen, which no save has anything in.
     [Fact]
-    public void NothingNewIsSaved() => Assert.Equal(25 + 1, typeof(HandOver).GetProperties().Count(p => p.CanWrite));
+    public void NothingNewIsSaved() => Assert.Equal(25 + 2, typeof(HandOver).GetProperties().Count(p => p.CanWrite));
 
     // Who has stood up is waited for at its start by the server that takes it over too: its old states do not take it back to where
     // it lay, whether the old server's bridge judges them or the new server, and its window is not thrown to and fro.

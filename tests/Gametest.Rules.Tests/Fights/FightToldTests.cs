@@ -9,7 +9,7 @@ namespace Gametest.Rules.Tests.Fights;
 // Who is told of a shot, and how: whoever sees the one who fires is told who it was, whoever only hears it hears it as roughly as in
 // every other world, and nobody is told of harm before the server of the one it was fired at has taken it. The figures are the tests'
 // own: a suit of 100, a body of 30, a pause of 0.7 s, 31 a burst with no chance in it.
-public class FightToldTests
+public partial class FightToldTests
 {
     private const byte Burst = (byte)FightAbility.ControlledBurst;
     private const byte Hit = (byte)FightHeft.Hit;

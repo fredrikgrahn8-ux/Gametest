@@ -44,7 +44,7 @@ public sealed record ShotsTold(
 /// target and the turn it was fired in are one shot, so whoever changes server and is told by both knows it again; one without a
 /// shooter is not known by them, for two unseen can hit the same target in a turn.
 /// </summary>
-/// <param name="Shooter">The player who fired it, when the receiver sees that one or fired it itself; else 0, and then it is also in a <see cref="Heard"/>.</param>
+/// <param name="Shooter">The player who fired it, when the receiver sees that one or fired it itself; else 0, and then the receiver has a <see cref="Heard"/> of it too, if it is near enough to hear it.</param>
 /// <param name="Target">The player it was fired at.</param>
 /// <param name="Ability">What was fired, a <see cref="FightAbility"/> as a byte.</param>
 /// <param name="Heft">
@@ -61,7 +61,7 @@ public readonly record struct ToldShot(
     [property: Key(4)] byte Ago);
 
 /// <summary>
-/// A shot, for another cell server: with its harm for the one where the player it hit stands, which takes it from that player, and
+/// A shot, for another cell server: with its harm for the one where the player it hits stands, which takes it from that player, and
 /// without for every other whose players may see it (<see cref="ToldShot"/>). It goes there with the copies
 /// (<see cref="ShadowCopies.Shots"/>) for some turns, since a list may be lost on its way, and is taken once: <paramref name="Who"/>,
 /// <paramref name="Number"/> and <paramref name="Turn"/> together are one shot. The turn is among them because a server that starts
@@ -70,7 +70,7 @@ public readonly record struct ToldShot(
 /// <param name="Who">The player who fired it.</param>
 /// <param name="Number">Which of the player's events it is (<see cref="FightEvent.Number"/>).</param>
 /// <param name="Turn">The server turn it was fired in.</param>
-/// <param name="At">The player it hit.</param>
+/// <param name="At">The player it was fired at, whether it got there or not.</param>
 /// <param name="HarmTenths">What it was worth, in tenths of a point; 0 when the receiver has none to take.</param>
 /// <param name="Ability">What was fired, a <see cref="FightAbility"/> as a byte.</param>
 /// <param name="Heft">
@@ -91,6 +91,47 @@ public readonly record struct FightShot(
     /// <returns>Whether it can.</returns>
     public bool IsValid() =>
         Who > 0 && At > 0 && HarmTenths is >= 0 and <= FightFigures.MostTenths && Enum.IsDefined((FightAbility)Ability) && Enum.IsDefined((FightHeft)Heft);
+}
+
+/// <summary>One shot, as two servers know that they speak of the same: nobody fires twice in a turn.</summary>
+/// <param name="Who">The player who fired it.</param>
+/// <param name="Turn">The server turn it was fired in.</param>
+[MessagePackObject]
+public readonly record struct ShotKey(
+    [property: Key(0)] int Who,
+    [property: Key(1)] uint Turn);
+
+/// <summary>
+/// What a player who is handed over has been told of the last turns' shots (<see cref="HandOver.Shots"/>), so that between them the two
+/// servers tell him of each once. It never goes to a client. Two of them are equal when all in them is, the lists too.
+/// </summary>
+/// <param name="Since">
+/// The server turn from which each shot is in one of the lists if his old server knew of it. One that is in neither, and was told on the
+/// new server before he came there, he has missed.
+/// </param>
+/// <param name="NotTold">Those that he was not told of yet, without harm: with their heft, or 0 when it was none or was not known.</param>
+/// <param name="Told">Those that are done with, whether he saw them, heard them or was too far away.</param>
+[MessagePackObject]
+public sealed record ShotsBrought(
+    [property: Key(0)] uint Since,
+    [property: Key(1)] FightShot[] NotTold,
+    [property: Key(2)] ShotKey[] Told) : IInternalMessage
+{
+    // More than all on two servers can fire in the turns it is about.
+    private const int Most = 10_000;
+
+    /// <inheritdoc/>
+    public bool IsValid() =>
+        NotTold is { Length: <= Most } && NotTold.All(s => s.HarmTenths == 0 && s.IsValid()) && Told is { Length: <= Most } && Told.All(k => k.Who > 0);
+
+    /// <summary>Equal when the turn is and both lists are, in the same order.</summary>
+    /// <param name="other">The other.</param>
+    /// <returns>Whether they are equal.</returns>
+    public bool Equals(ShotsBrought? other) =>
+        other is not null && Since == other.Since && NotTold.AsSpan().SequenceEqual(other.NotTold) && Told.AsSpan().SequenceEqual(other.Told);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(Since, NotTold?.Length, Told?.Length);
 }
 
 /// <summary>

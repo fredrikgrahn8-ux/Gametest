@@ -119,7 +119,7 @@ public sealed record AssignmentReply(
 /// (a <see cref="BodyState"/> as a byte), fresh from before the suit, and the server turn of its last aimed shot,
 /// 0 for none, the ids of the crates it carries, its last press of the work key and whether it has worked under it, for one
 /// who is down the turns it fell and called for help in, whether it strolls, whom it had in sight, how it is with its leaving,
-/// whether its lamp is wanted on, and in a fight all of the fighter.
+/// whether its lamp is wanted on, and in a fight all of the fighter and what it has been told of the last shots.
 /// </summary>
 [MessagePackObject]
 public sealed record HandOver(
@@ -148,7 +148,8 @@ public sealed record HandOver(
     bool Away = false,
     uint ReadyAt = 0,
     bool Lamp = false,
-    SavedFight? Fight = null) : IInternalMessage
+    SavedFight? Fight = null,
+    ShotsBrought? Shots = null) : IInternalMessage
 {
     /// <summary>The ids of the crates the player carries; none from a server from before the things.</summary>
     [Key(9)]
@@ -224,6 +225,13 @@ public sealed record HandOver(
     [Key(25)]
     public SavedFight? Fight { get; init; } = Fight;
 
+    /// <summary>
+    /// What the player has been told of the last turns' shots, and what not yet, in a world with a fight; null in every other world, in a
+    /// save and from an older server.
+    /// </summary>
+    [Key(26)]
+    public ShotsBrought? Shots { get; init; } = Shots;
+
     public bool IsValid() =>
         PlayerId > 0 && HelmetByte.IsValid(Helmet) && ConditionBytes.IsValid(Suit, Body) && Carried is not null
         && ChargesWh is not null && DrawnWh is not null
@@ -234,7 +242,8 @@ public sealed record HandOver(
         && Places.All(p => p <= Gametest.Logic.Things.GearPlaces.Count) && Places.Where(p => p != 0).Distinct().Count() == Places.Count(p => p != 0)
         && Ore is >= 0 and <= Gametest.Logic.Outposts.Ore.MostCarried && CellsWh >= 0
         && Sees is not null && Sees.All(s => s.PlayerId > 0)
-        && (Fight is null || Fight.IsValid());
+        && (Fight is null || Fight.IsValid())
+        && (Shots is null || Shots.IsValid());
 
     /// <summary>Equal when every field is, the carried ids in the same order.</summary>
     public bool Equals(HandOver? other) =>
@@ -264,9 +273,10 @@ public sealed record HandOver(
         && Away == other.Away
         && ReadyAt == other.ReadyAt
         && Lamp == other.Lamp
-        && Fight == other.Fight;
+        && Fight == other.Fight
+        && Shots == other.Shots;
 
-    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length, Ore, CellsWh, (Press, PressSpent, DownedAt, CalledAt, Strolls, LeavesAt, Away, (ReadyAt, Lamp, Fight))));
+    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length, Ore, CellsWh, (Press, PressSpent, DownedAt, CalledAt, Strolls, LeavesAt, Away, (ReadyAt, Lamp, Fight, Shots))));
 }
 
 /// <summary>
