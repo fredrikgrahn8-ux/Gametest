@@ -19,6 +19,7 @@ public class CodecTests
         new PlayerLeft(2),
         new LetInSoon(3_000),
         new Mark(),
+        new Mark(7),
         new ClearMark(),
         new Fire(),
         new WorldState(9, [new Other(1, new State(1, 2, 3), Suit: 60, Body: 1)], new You(60, 1, 40)),
@@ -181,6 +182,22 @@ public class CodecTests
 
         Assert.Equal(5, Convert.ToInt32(mark[0], CultureInfo.InvariantCulture));
         Assert.Equal(6, Convert.ToInt32(clear[0], CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void AMarkFromAnOlderWindowIsTheNearest()
+    {
+        var old = MessagePackSerializer.Serialize(new object[] { 5, Array.Empty<object>() });
+
+        Assert.Equal(0, Assert.IsType<Mark>(Codec.Decode(old)).PlayerId);
+    }
+
+    [Fact]
+    public void AMarkKeepsWhomItIsForUnderKeyZero()
+    {
+        var named = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(new Mark(7)))!;
+
+        Assert.Equal(7, Convert.ToInt32(Assert.Single((object[])named[1]), CultureInfo.InvariantCulture));
     }
 
     [Fact]
@@ -868,7 +885,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsFortyFive() => Assert.Equal(45, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsFortySix() => Assert.Equal(46, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()

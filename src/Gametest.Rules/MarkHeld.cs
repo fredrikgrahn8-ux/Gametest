@@ -4,24 +4,25 @@ namespace Gametest.Rules;
 
 /// <summary>
 /// Whether the own player holds a mark, as the client sees it: a mark is held while the newest world state has an
-/// other with <see cref="Other.Marked"/>, and pending from Tab until a world state shows it, for at most
-/// <see cref="PendingForMs"/>. After a ClearMark, world states that still show the mark (sent before the server
-/// cleared it) are ignored until one does not, for at most as long. Not thread-safe.
+/// other with <see cref="Other.Marked"/>, and pending from Tab or a click until a world state shows it, for at most
+/// <see cref="PendingForMs"/>. A click on another while one is held leaves the old one shown until then.
+/// After a ClearMark, world states that still show the mark (sent before the server cleared it) are ignored until one
+/// does not, for at most as long. Not thread-safe.
 /// </summary>
 public sealed class MarkHeld
 {
     /// <summary>A Mark or ClearMark no world state has answered for this many milliseconds is given up.</summary>
     public const long PendingForMs = 1000;
 
-    private long? markSentAtMs;
+    // The Mark no world state has answered yet: when it was sent, and for whom; 0 for the nearest, as Tab asks.
+    private (long AtMs, int Whom)? sentMark;
     private long? clearSentAtMs;
 
     /// <summary>The marked other in the newest world state, with its lock; null when there is none.</summary>
     public Other? Target { get; private set; }
 
     /// <summary>True while a mark is held or pending at <paramref name="nowMs"/>.</summary>
-    public bool Holds(long nowMs) =>
-        Target is not null || (markSentAtMs is { } sent && nowMs - sent < PendingForMs);
+    public bool Holds(long nowMs) => Target is not null || IsPending(nowMs);
 
     /// <summary>Tab at <paramref name="nowMs"/>: the message to send, ClearMark when a mark is held or pending, else Mark.</summary>
     public IMessage Press(long nowMs)
@@ -29,14 +30,32 @@ public sealed class MarkHeld
         if (Holds(nowMs))
         {
             Target = null;
-            markSentAtMs = null;
+            sentMark = null;
             clearSentAtMs = nowMs;
             return new ClearMark();
         }
 
         clearSentAtMs = null;
-        markSentAtMs = nowMs;
+        sentMark = (nowMs, 0);
         return new Mark();
+    }
+
+    /// <summary>
+    /// A click on another player at <paramref name="nowMs"/>: the message that marks that one, also when another is held;
+    /// null for the one that is held, or was asked for last within <see cref="PendingForMs"/>.
+    /// </summary>
+    public Mark? Click(int playerId, long nowMs)
+    {
+        // While an ask is pending, the one asked for is the one that will be held.
+        var newest = IsPending(nowMs) ? sentMark?.Whom : Target?.PlayerId;
+        if (newest == playerId)
+        {
+            return null;
+        }
+
+        clearSentAtMs = null;
+        sentMark = (nowMs, playerId);
+        return new Mark(playerId);
     }
 
     /// <summary>Takes the others of a world state newer than any before, received at <paramref name="atMs"/>.</summary>
@@ -51,9 +70,13 @@ public sealed class MarkHeld
 
         clearSentAtMs = null;
         Target = marked;
-        if (marked is not null)
+
+        // A world state that shows another than the one clicked was sent before the server had the click: no answer to it.
+        if (marked is not null && sentMark is { } sent && (sent.Whom == 0 || sent.Whom == marked.PlayerId))
         {
-            markSentAtMs = null;
+            sentMark = null;
         }
     }
+
+    private bool IsPending(long nowMs) => sentMark is { } sent && nowMs - sent.AtMs < PendingForMs;
 }

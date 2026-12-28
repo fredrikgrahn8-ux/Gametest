@@ -105,4 +105,112 @@ public class MarkHeldTests
         held.Take([At(7, marked: true, yourLock: 20)], 100);
         Assert.Equal((byte)20, held.Target?.YourLock);
     }
+
+    [Fact]
+    public void AClickSendsWhom()
+    {
+        var held = new MarkHeld();
+        Assert.Equal(new Mark(7), held.Click(7, 0));
+        Assert.True(held.Holds(10));
+        Assert.Null(held.Target);
+    }
+
+    [Fact]
+    public void TheSameOneTwiceIsAskedOnce()
+    {
+        var held = new MarkHeld();
+        held.Click(7, 0);
+        Assert.Null(held.Click(7, 0));
+        Assert.Null(held.Click(7, 999));
+        Assert.Equal(new Mark(7), held.Click(7, 1000));
+    }
+
+    [Fact]
+    public void TheOneThatIsHeldIsNotAskedForAgain()
+    {
+        var held = new MarkHeld();
+        held.Press(0);
+        held.Take([At(7, marked: true)], 50);
+        Assert.Null(held.Click(7, 100));
+        Assert.Null(held.Click(7, 5000));
+        Assert.Equal(7, held.Target?.PlayerId);
+    }
+
+    [Fact]
+    public void AClickOnAnotherAsksWithOneHeld()
+    {
+        var held = new MarkHeld();
+        held.Press(0);
+        held.Take([At(7, marked: true, yourLock: 30)], 50);
+
+        Assert.Equal(new Mark(8), held.Click(8, 100));
+        Assert.Equal(7, held.Target?.PlayerId);
+
+        held.Take([At(7), At(8, marked: true)], 200);
+        Assert.Equal(8, held.Target?.PlayerId);
+    }
+
+    // World states sent before the server had the click still show the old mark: they are no answer to it.
+    [Fact]
+    public void TheOldMarkSeenAfterAClickIsNoAnswerToIt()
+    {
+        var held = new MarkHeld();
+        held.Click(7, 0);
+        held.Take([At(7, marked: true), At(8)], 50);
+        held.Click(8, 100);
+
+        held.Take([At(7, marked: true), At(8)], 120);
+
+        Assert.Equal(7, held.Target?.PlayerId);
+        Assert.Null(held.Click(8, 150));
+    }
+
+    // The last click is the one that counts, also when it is for the one the world state still shows.
+    [Fact]
+    public void AClickBackOnTheOldOneIsAskedForWhileAnotherIsPending()
+    {
+        var held = new MarkHeld();
+        held.Click(7, 0);
+        held.Take([At(7, marked: true), At(8)], 50);
+        held.Click(8, 100);
+
+        Assert.Equal(new Mark(7), held.Click(7, 150));
+    }
+
+    [Fact]
+    public void AClickThatWasRefusedLeavesTheOldOneHeld()
+    {
+        var held = new MarkHeld();
+        held.Click(7, 0);
+        held.Take([At(7, marked: true), At(8)], 50);
+        held.Click(8, 100);
+        held.Take([At(7, marked: true), At(8)], 1090);
+
+        Assert.Null(held.Click(7, 1100));
+        Assert.Equal(7, held.Target?.PlayerId);
+    }
+
+    [Fact]
+    public void AClickRightAfterAClearIsShownAtOnce()
+    {
+        var held = new MarkHeld();
+        held.Click(7, 0);
+        held.Take([At(7, marked: true), At(8)], 50);
+        held.Press(100);
+
+        Assert.Equal(new Mark(8), held.Click(8, 150));
+        held.Take([At(7), At(8, marked: true)], 200);
+
+        Assert.Equal(8, held.Target?.PlayerId);
+    }
+
+    [Fact]
+    public void TabAfterAClickLetsGo()
+    {
+        var held = new MarkHeld();
+        held.Click(7, 0);
+        Assert.IsType<ClearMark>(held.Press(10));
+        Assert.False(held.Holds(10));
+        Assert.Equal(new Mark(7), held.Click(7, 20));
+    }
 }

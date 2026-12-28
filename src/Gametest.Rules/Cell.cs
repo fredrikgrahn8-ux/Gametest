@@ -3237,16 +3237,27 @@ public sealed partial class Cell
     /// nothing changes, for a member that already has a lock or is downed, a player that is not a member, or no one
     /// within range that the marker perceives (without a signature there is nothing to mark). In a world with the distress
     /// signal (<see cref="HasDistress"/>), and in a trial (<see cref="Trial"/>), whoever is down is passed over.
+    /// With <paramref name="whom"/> it is that player or nobody, under the same conditions; it takes the place of another
+    /// that the member has a lock on, and the one it has a lock on already keeps it.
     /// </summary>
-    public int? Mark(int markerId)
+    /// <param name="markerId">Who marks.</param>
+    /// <param name="whom">Whom; 0 for the nearest.</param>
+    /// <returns>The target's id, or null when nothing changed.</returns>
+    public int? Mark(int markerId, int whom = 0)
     {
-        if (!members.TryGetValue(markerId, out var marker) || locks.ContainsKey(markerId) || marker.Condition.Body == BodyState.Downed)
+        if (!members.TryGetValue(markerId, out var marker) || marker.Condition.Body == BodyState.Downed)
+        {
+            return null;
+        }
+
+        if (locks.TryGetValue(markerId, out var held) && (whom == 0 || whom == held.Target))
         {
             return null;
         }
 
         var inRange = Seen()
             .Where(o => o.PlayerId != markerId && !IsOutOfAim(o))
+            .Where(o => whom == 0 || o.PlayerId == whom)
             .Select(o => (o.PlayerId, o.State, Distance: DistanceCm(marker.State, o.State)))
             .Where(o => SensorLock.InMarkRange(o.Distance))
             .Where(o => IsNear(marker.State, o.State) || marker.Perceives(o.PlayerId))

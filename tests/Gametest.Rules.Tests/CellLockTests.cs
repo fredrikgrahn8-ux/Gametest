@@ -406,4 +406,96 @@ public class CellLockTests
         cell.Join(2, new State(6000, 0, 0), "abc");
         Assert.False(MarkedSeenBy(cell.Tick(5), 1, 2));
     }
+
+    [Fact]
+    public void AClickMarksTheOneThatIsNamedAndNotTheNearest()
+    {
+        var cell = TwoPlayers(500);
+        cell.Join(3, new State(0, 2000, 0), "abc");
+
+        Assert.Equal(3, cell.Mark(1, 3));
+
+        var tick = cell.Tick(1);
+        Assert.True(MarkedSeenBy(tick, 1, 3));
+        Assert.Equal(0, LockSeenBy(tick, 1, 3));
+        Assert.False(MarkedSeenBy(tick, 1, 2));
+    }
+
+    [Fact]
+    public void AnotherNamedTakesTheMarkOver()
+    {
+        var cell = TwoPlayers(6000);
+        cell.Join(3, new State(0, 7000, 0), "abc");
+        Assert.Equal(2, cell.Mark(1, 2));
+        Assert.Equal(40, LockSeenBy(TickThrough(cell, 1, 80), 1, 2));
+
+        Assert.Equal(3, cell.Mark(1, 3));
+
+        var tick = cell.Tick(81);
+        Assert.True(MarkedSeenBy(tick, 1, 3));
+        Assert.Equal(0, LockSeenBy(tick, 1, 3));
+        Assert.False(MarkedSeenBy(tick, 1, 2));
+        Assert.Equal(0, LockSeenBy(tick, 1, 2));
+    }
+
+    [Fact]
+    public void TheSameOneNamedKeepsItsLock()
+    {
+        var cell = TwoPlayers(6000);
+        cell.Mark(1);
+        TickThrough(cell, 1, 80);
+
+        Assert.Null(cell.Mark(1, 2));
+
+        Assert.Equal(40, LockSeenBy(cell.Tick(81), 1, 2));
+    }
+
+    // Player 1 has marked player 2. The others are each out of it for one reason alone: player 3 is perceived but 1 cm too far
+    // away, player 4 is in range but too still to be perceived, and player 5 is near but down where one gets up again.
+    [Theory]
+    [InlineData(1, 3)]
+    [InlineData(1, 4)]
+    [InlineData(1, 5)]
+    [InlineData(1, 1)]
+    [InlineData(1, 99)]
+    [InlineData(1, -2)]
+    [InlineData(5, 2)]
+    public void OneWhoMayNotBeMarkedIsRefusedAndTheOldMarkStays(int marker, int whom)
+    {
+        var cell = new Cell { Distress = true, Outpost = true };
+        cell.Join(1, Origin, "abc");
+        cell.Join(2, new State(2000, 0, 0), "abc");
+        cell.Join(3, new State(0, 9921, 0), "abc");
+        cell.Join(4, new State(-9000, 0, 0), "abc");
+        cell.Join(5, new State(500, 0, 0), "abc", condition: new Condition(0, BodyState.Downed));
+        cell.Update(3, new PlayerState(1, new State(0, 9921, 0)));
+        cell.Update(3, new PlayerState(2, new State(0, 10001, 0)));
+        Assert.Equal(2, cell.Mark(1, 2));
+        var others = TickThrough(cell, 1, 20).Single(t => t.PlayerId == 1).Message.Others.Select(o => o.PlayerId).ToList();
+        Assert.Contains(3, others);
+        Assert.DoesNotContain(4, others);
+        Assert.Contains(5, others);
+        var held = cell.Copies.Select(c => (c.PlayerId, c.LockTarget, c.LockQuality)).ToList();
+        Assert.Contains(held, h => h is { PlayerId: 1, LockTarget: 2, LockQuality: > 0 });
+
+        Assert.Null(cell.Mark(marker, whom));
+
+        Assert.Equal(held, cell.Copies.Select(c => (c.PlayerId, c.LockTarget, c.LockQuality)));
+        Assert.True(MarkedSeenBy(cell.Tick(21), 1, 2));
+    }
+
+    [Fact]
+    public void TheNearestIsStillRefusedWithAMarkHeld()
+    {
+        var cell = TwoPlayers(6000);
+        cell.Mark(1);
+        TickThrough(cell, 1, 20);
+        cell.Join(3, new State(0, 500, 0), "abc");
+
+        Assert.Null(cell.Mark(1, 0));
+
+        var tick = cell.Tick(21);
+        Assert.Equal(10, LockSeenBy(tick, 1, 2));
+        Assert.False(MarkedSeenBy(tick, 1, 3));
+    }
 }
