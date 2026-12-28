@@ -743,6 +743,8 @@ public class CellFightTests
             }
         }
 
+        // Nor once a turn, whether anybody fires or not.
+        Assert.True(least[0] <= 2_048, $"a turn with no burst takes {least[0]} bytes");
         Assert.True(least[20] - least[0] <= 4_096, $"a turn with no burst takes {least[0]} bytes, and one with twenty {least[20]}");
     }
 
