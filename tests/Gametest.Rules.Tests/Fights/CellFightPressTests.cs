@@ -203,9 +203,54 @@ public class CellFightPressTests
         Run(cell, turn, Pause - Kept);
         cell.Press(One, Burst, 3, turn + Pause - Kept + 1);
         cell.Press(One, 200, 4, turn + Pause - Kept + 1);
-        Assert.Equal([(One, No(4, FightRefusal.Pause))], Turn(cell, turn + Pause - Kept + 1));
+        Assert.Equal([(One, No(4, FightRefusal.NoSuchAbility))], Turn(cell, turn + Pause - Kept + 1));
         Assert.Equal([(One, No(5, FightRefusal.Pause, Kept - 2))], Presses(cell, turn + Pause - Kept + 2, One, 5));
         Assert.Equal([(One, Went(3))], Run(cell, turn + Pause - Kept + 2, Kept - 2));
+    }
+
+    // An ability that is not in the game never stands in the way of one that is, however many times it is pressed, and nothing that
+    // waits stands in the way of its answer.
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(1, false)]
+    [InlineData(1_000, true)]
+    [InlineData(1_000, false)]
+    public void AnAbilityThatIsNotOpenTakesNoPlace(int times, bool first)
+    {
+        var (cell, turn) = Locked();
+        turn++;
+        if (!first)
+        {
+            cell.Press(One, Burst, 7, turn);
+        }
+
+        for (var press = 0; press < times; press++)
+        {
+            cell.Press(One, (byte)FightAbility.CoveringFire, 1, turn);
+        }
+
+        if (first)
+        {
+            cell.Press(One, Burst, 7, turn);
+        }
+
+        var answers = Turn(cell, turn);
+        Assert.Equal((One, Went(7)), Assert.Single(answers, a => a.Answer.Number == 7));
+        Assert.Equal(Math.Min(times, 3), answers.Count(a => a == (One, No(1, FightRefusal.NoSuchAbility))));
+        Assert.Equal(Math.Min(times, 3) + 1, answers.Count);
+        Assert.Equal(turn, ShotTurnOf(cell, One));
+        Assert.Empty(Run(cell, turn, Pause + 1));
+    }
+
+    // It is no shot, so the town has nothing to say of it.
+    [Fact]
+    public void AnAbilityThatIsNotOpenIsToldSoInTownToo()
+    {
+        var (cell, turn) = AtTheEdge();
+        Assert.Equal(UpdateResult.Updated, cell.Update(One, new PlayerState(1, Inside)));
+        cell.Press(One, (byte)FightAbility.CoveringFire, 1, turn + 1);
+        Assert.Equal([(One, No(1, FightRefusal.NoSuchAbility))], Turn(cell, turn + 1));
+        Assert.Empty(cell.StoppedByTown());
     }
 
     // The mark is still there when he presses, and goes first of all in the rules' own turn.

@@ -11,13 +11,14 @@ namespace Gametest.Rules;
 // asked of the fighter before that may not hold any more.
 public sealed partial class Cell
 {
-    // The most answers a person is sent in a turn: to what he had waiting, and to what he pressed beside it.
+    // The most answers a person is sent in a turn: one to what he had waiting, and the rest to what never waits.
     private const int FewAnswers = 4;
 
     // The press that each has waiting, by who it is, so that they are judged in the same order everywhere.
     private readonly SortedDictionary<int, KeptPress> kept = [];
 
-    // What was pressed beside one that waits, since the last run, and how many of each person's are among them.
+    // What was pressed since the last run and never waits, since another does or the ability is not open, and how many of each
+    // person's are among them.
     private readonly List<(int PlayerId, KeptPress Press)> besides = [];
     private readonly Dictionary<int, int> besidesOf = [];
 
@@ -30,8 +31,9 @@ public sealed partial class Cell
     /// <summary>
     /// A member presses an ability: it is judged in the next <see cref="RunFight"/>. One that comes too early, but no more than the
     /// file's time for it (<see cref="FightFigures.PressKeptTurns"/>), waits there until it can go; whatever else is pressed
-    /// meanwhile is refused and forgotten. A logout that was asked for is broken off, whatever comes of the press. Ignored without
-    /// <see cref="Fight"/> and for one who is not a member.
+    /// meanwhile is refused and forgotten. An ability that is not open is refused as such and never stands in the way of another. A
+    /// logout that was asked for is broken off, whatever comes of the press. Ignored without <see cref="Fight"/> and for one who is
+    /// not a member.
     /// </summary>
     /// <param name="playerId">The player.</param>
     /// <param name="ability">A <see cref="FightAbility"/> as a byte; it may be a number nobody knows.</param>
@@ -46,7 +48,7 @@ public sealed partial class Cell
 
         Stays(playerId);
         var press = new KeptPress((FightAbility)ability, number, turn);
-        if (kept.TryAdd(playerId, press))
+        if (IsOpen(press.Ability) && kept.TryAdd(playerId, press))
         {
             return;
         }
@@ -84,7 +86,7 @@ public sealed partial class Cell
         decided.Clear();
         foreach (var (playerId, press) in besides)
         {
-            decided.Add((playerId, press, FightRefusal.Pause));
+            decided.Add((playerId, press, IsOpen(press.Ability) ? FightRefusal.Pause : FightRefusal.NoSuchAbility));
         }
 
         besides.Clear();
@@ -119,11 +121,6 @@ public sealed partial class Cell
         if (stoppedByTown.Contains(playerId))
         {
             return FightRefusal.NobodyMarked;
-        }
-
-        if (!IsOpen(press.Ability))
-        {
-            return FightRefusal.NoSuchAbility;
         }
 
         var figures = Fight!.Figures;
