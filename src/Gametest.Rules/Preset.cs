@@ -35,6 +35,9 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
     /// <summary>Whether the world has the silo (<see cref="Gametest.Logic.Work.Silo"/>); the preset's "silo".</summary>
     public bool Silo { get; init; }
 
+    /// <summary>How many of the silo's steps are done when the world begins (<see cref="Cell.BeginSiloAt"/>), 0 to 3, for a play test of what comes after them; the preset's "siloSteps", 0 without. Needs the silo.</summary>
+    public int SiloSteps { get; init; }
+
     /// <summary>Whether the world has the fallen lift car (<see cref="Gametest.Logic.Places.TheCar"/>); the preset's "car".</summary>
     public bool Car { get; init; }
 
@@ -103,6 +106,11 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             throw new InvalidDataException("The preset has the repair but no silo; the repair needs the silo.");
         }
 
+        if (file.SiloSteps < 0 || file.SiloSteps >= Gametest.Logic.Work.Silo.Steps.Count || (file.SiloSteps > 0 && !file.Silo))
+        {
+            throw new InvalidDataException($"The preset begins with {file.SiloSteps} of the silo's steps done; it can be 0 to {Gametest.Logic.Work.Silo.Steps.Count - 1}, and needs the silo they are of.");
+        }
+
         if (file.StartOre is < 0 or > Gametest.Logic.Work.Silo.Ore || (file.StartOre > 0 && !file.Silo))
         {
             throw new InvalidDataException($"The preset hands out {file.StartOre} ore at the start; it can be 0 to {Gametest.Logic.Work.Silo.Ore}, and needs the silo it comes from.");
@@ -149,6 +157,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             Clock = clock,
             WorkSites = file.WorkSites,
             Silo = file.Silo,
+            SiloSteps = file.SiloSteps,
             Car = file.Car,
             Repair = file.Repair,
             Outpost = file.Outpost,
@@ -202,7 +211,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
         _ => throw new InvalidDataException($"Place {placeNumber} of the preset has the helmet \"{helmet}\"; it can be simple or sensor."),
     };
 
-    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather, bool WorkSites, bool Silo, List<CrateFile>? Crates, bool Repair, bool Outpost, int StartOre, bool BuoyLine, bool Distress, bool LogOut, bool Car, TrialFile? Trial, bool HandToHand);
+    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather, bool WorkSites, bool Silo, List<CrateFile>? Crates, bool Repair, bool Outpost, int StartOre, bool BuoyLine, bool Distress, bool LogOut, bool Car, TrialFile? Trial, bool HandToHand, int SiloSteps);
 
     // A crate's "recipe": "first" or "heavy", in lower case; a missing one is first, any other value is refused.
     private static CrateRecipe ParseRecipe(string? recipe, int crateNumber) => recipe switch

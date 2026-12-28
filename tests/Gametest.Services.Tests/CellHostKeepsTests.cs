@@ -329,6 +329,52 @@ public class CellHostKeepsTests
         Assert.Equal([0, 1], server.Saves.First(s => s.Silo is not null).Silo!.Done);
     }
 
+    // The world is started again with a preset that begins the silo with its first steps done: what is kept of it stands, though less is done in it.
+    [Fact]
+    public async Task AKeptSiloIsTakenOverThePresetsStartAndNeverOverwritten()
+    {
+        await OneCellServer.SavedAsync(saves, 2, silo: HalfDone);
+        await using var server = new OneCellServer(saves, ledger, cell: WithTheLiftLeft(), silentTo: Subjects.SavingLoadThing);
+        await server.PastASaveTurnAsync();
+        Assert.DoesNotContain(server.Saves, s => s.Silo is not null);
+
+        await server.AnswerHeldAsync(Subjects.SavingLoadThing);
+
+        await server.UntilAsync(() => server.Saves.Any(s => s.Silo is not null));
+        Assert.All(server.Saves.Where(s => s.Silo is not null), s => Assert.Equal((2, 900), (s.Silo!.Done.Length, s.Silo.Ore)));
+        Assert.Equal(["loads the silo of cell server 2: 2 of 4 steps done, 900 ore"], server.Log.Where(l => l.Contains("load", StringComparison.Ordinal)));
+    }
+
+    // Nothing is kept of it, or it moved here and has no row: it begins as the preset says, and that is nobody's work to save.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ThePresetsStartOfTheSiloIsNotSaved(bool keepsWorld)
+    {
+        var cell = WithTheLiftLeft();
+        await using (var server = new OneCellServer(saves, ledger, owners: keepsWorld ? null : (1, 2), keepsWorld: keepsWorld, cell: cell))
+        {
+            if (!keepsWorld)
+            {
+                await server.UntilAsync(() => server.All<OwnedReport>(Subjects.WorldOwned).Any());
+                server.IsGivenTheRest();
+            }
+
+            await server.UntilAsync(() => server.Log.Contains(keepsWorld ? "no silo is kept: it is as at the start" : "the silo moved here has no save; it starts fresh"));
+            await server.PastASaveTurnAsync();
+            Assert.DoesNotContain(server.Saves, s => s.Silo is not null);
+        }
+
+        Assert.Equal([0, 1, 2], cell.SiloSave()!.Done);
+    }
+
+    private static Cell WithTheLiftLeft()
+    {
+        var cell = new Cell { Outpost = true, Silo = true, TakesOre = true, SideBySide = true, TwoHands = true };
+        cell.BeginSiloAt(3);
+        return cell;
+    }
+
     private static HandOver Wearing(int suit, int tool) => new(1, OneCellServer.AtLocker, 40, Carried: [suit, tool], Places: [Chest, Hand]);
 
     private static async Task TwoEveningsAsync(ISaveStore saves, ILedgerStore ledger)

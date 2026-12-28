@@ -221,7 +221,15 @@ public sealed partial class Cell
     // use, after the init properties are set.
     private SiloJob? siloJob;
 
-    private SiloJob silo => siloJob ??= new SiloJob(Gametest.Logic.Work.Silo.Steps, SideBySide ? Gametest.Logic.Work.Silo.Before : null, TwoHands);
+    private SiloJob silo => siloJob ??= NewSiloJob();
+
+    private SiloJob NewSiloJob() => new(Gametest.Logic.Work.Silo.Steps, SideBySide ? Gametest.Logic.Work.Silo.Before : null, TwoHands);
+
+    // How many of the silo's steps it begins with (BeginSiloAt), done by nobody.
+    private int siloBegunAt;
+
+    // Whether no more of the silo is done than it began with, and it was not taken up from a save: then nothing was done here.
+    private bool SiloIsAsBegun => !siloTaken && (siloJob?.StepsDone ?? 0) <= siloBegunAt;
 
     // The lock's repair, a second job of three steps in order with one hand; made on first use. It opens once the lock
     // has broken (lockBroke, also once mended) and the silo is done; the lock's state is SiloLock.
@@ -349,11 +357,10 @@ public sealed partial class Cell
 
     /// <summary>
     /// Whether the silo holds anything a save must keep: a step of the silo or of the repair finished, the lock or the ore changed, a hand holding ore, or a saved silo taken up. A pristine silo carries nothing, so
-    /// sending it could only overwrite a better row.
+    /// sending it could only overwrite a better row; and one that is as the preset began it (<see cref="BeginSiloAt"/>) is pristine.
     /// </summary>
     public bool SiloWorthSaving => Silo
-        && (siloTaken
-            || siloJob?.StepsDone > 0 || repairJob?.StepsDone > 0
+        && (!SiloIsAsBegun || repairJob?.StepsDone > 0
             || SiloLock != LockRepair.Whole || SiloLockLowered > 0 || lockBroke || SiloOre != Gametest.Logic.Work.Silo.Ore
             || carried.Values.Any(c => c.Ore >= 1));
 
@@ -397,7 +404,8 @@ public sealed partial class Cell
     /// <summary>
     /// <see cref="TakeSiloSave"/> with its reason: <see cref="SiloTake.DoesNotFit"/> for no <see cref="Silo"/>, a silo
     /// that is not valid or whose step order does not fit this cell, and <see cref="SiloTake.WorkedHere"/> when a step
-    /// of the silo or of the repair is finished here. A half step here does not refuse it: the save is taken and the
+    /// of the silo or of the repair is finished here. The steps the silo began with (<see cref="BeginSiloAt"/>) nobody has
+    /// finished: a save is taken over them, also one with fewer done. A half step here does not refuse it: the save is taken and the
     /// half step is done over (<see cref="SiloTakeDidOver"/>).
     /// </summary>
     /// <param name="saved">The saved silo.</param>
@@ -412,17 +420,25 @@ public sealed partial class Cell
 
         List<int> done = [.. saved.Done.Select(d => (int)d)];
         List<int> mended = [.. Enumerable.Range(0, saved.RepairDone)];
-        if (siloJob?.StepsDone > 0 || repairJob?.StepsDone > 0)
+        if ((siloJob?.StepsDone > 0 && !SiloIsAsBegun) || repairJob?.StepsDone > 0)
         {
             return SiloTake.WorkedHere;
         }
 
-        if (!silo.CanRestore(done) || !repair.CanRestore(mended))
+        // The steps it began with are not kept: the save goes on a silo with none done.
+        var fresh = silo.StepsDone > 0 ? NewSiloJob() : silo;
+        if (!fresh.CanRestore(done) || !repair.CanRestore(mended))
         {
             return SiloTake.DoesNotFit;
         }
 
         var didOver = silo.Steps.Concat(repair.Steps).Any(s => s.Progress.TurnsIntoStep > 0);
+        if (ReferenceEquals(safelyOn, siloJob))
+        {
+            safelyOn = fresh;
+        }
+
+        siloJob = fresh;
         silo.Restore(done);
         SiloOre = saved.Ore;
         siloHeld++;
@@ -458,7 +474,40 @@ public sealed partial class Cell
     public const uint SiloMoveWaitTurns = 5;
 
     /// <summary>
-    /// Forgets the silo and the lock's repair: every piece of their state goes back to a new cell's (the jobs, the ore,
+    /// Begins the silo with its first steps done, by nobody and with nothing lost: the preset's
+    /// (<see cref="Preset.SiloSteps"/>), for a play test of what comes after them. The silo is then as untouched as one with
+    /// none: it is not saved (<see cref="SiloWorthSaving"/>), a save is taken over it (<see cref="TryTakeSiloSave"/>), and a
+    /// silo that is forgotten begins so again (<see cref="ForgetSilo"/>). Called before anybody works it; half a step is done over.
+    /// </summary>
+    /// <param name="steps">How many, 0 to one less than there are: the lift is always left.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="steps"/> is below 0 or all of them.</exception>
+    /// <exception cref="InvalidOperationException">There are steps but no <see cref="Silo"/>, or something is done in it already (<see cref="SiloWorthSaving"/>).</exception>
+    public void BeginSiloAt(int steps)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(steps);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(steps, Gametest.Logic.Work.Silo.Steps.Count);
+        if ((steps > 0 && !Silo) || SiloWorthSaving)
+        {
+            throw new InvalidOperationException("a silo begins with steps done only where there is one, and before anything is done in it");
+        }
+
+        siloBegunAt = steps;
+        BeginSilo();
+    }
+
+    // The silo's job as it begins: none is made while there is nothing to mark in it.
+    private void BeginSilo()
+    {
+        siloJob = null;
+        if (siloBegunAt > 0)
+        {
+            silo.Restore([.. Enumerable.Range(0, siloBegunAt)]);
+        }
+    }
+
+    /// <summary>
+    /// Forgets the silo and the lock's repair: every piece of their state goes back to a new cell's (the jobs, with the steps
+    /// it began with done, <see cref="BeginSiloAt"/>, the ore,
     /// the lock, the ore the hands hold, a saved silo taken, the safe run, the watches and the alarms). The members
     /// stay, but those working the silo lose their hands. The booked ore ledgers are not touched. What each member was
     /// last sent is kept, so the next counting <see cref="Work"/> tells a member still here the fresh silo. The lists of
@@ -467,7 +516,7 @@ public sealed partial class Cell
     /// </summary>
     public void ForgetSilo()
     {
-        siloJob = null;
+        BeginSilo();
         repairJob = null;
         safelyOn = null;
         safelyHand = 0;
