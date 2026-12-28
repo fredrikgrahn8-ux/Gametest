@@ -14,7 +14,7 @@ public sealed record FightFigures
     internal const int MostTurns = 36_000;
 
     /// <summary>The most tenths of a point a suit, a body or a hit may have.</summary>
-    internal const int MostTenths = 100_000;
+    public const int MostTenths = 100_000;
 
     /// <summary>All of a heat or a lock: 100, in hundredths.</summary>
     internal const int FullHundredths = 10_000;

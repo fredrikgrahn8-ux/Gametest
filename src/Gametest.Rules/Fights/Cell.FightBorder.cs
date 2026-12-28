@@ -5,13 +5,14 @@ using Gametest.Rules.Protocol;
 namespace Gametest.Rules;
 
 // A fighter on his way: what goes along when a player is handed over or saved, and what he is made from where he is taken up. All
-// of a hand-over is taken as it is, but for the lock of one that goes again since the server it went to fell. A save is some turns
-// old: its heat and its waits are cooled for the time since, and its lock is let go, for nobody saw those turns. What a neighbour
-// showed of him is newer than the save, so where the two say different things of his suit and body, the neighbour is believed.
+// of a hand-over is taken as it is, but for the lock of one that goes again since the server it went to fell, or that was held too
+// long. A save is some turns old: its heat and its waits are cooled for the time since, and its lock is let go, for nobody saw those
+// turns. What a neighbour showed of him is newer than the save, so where the two say different things of his suit and body, the
+// neighbour is believed.
 public sealed partial class Cell
 {
-    // Those taken up from a save, or from a hand-over that went again, since the last run with somebody marked. Their
-    // locks begin in the next one.
+    // Those taken up from a save, or from a hand-over that went again, since the last run, whether they have marked somebody or not.
+    // The lock of one who has begins in the next run.
     private readonly HashSet<int> locksBeginAnew = [];
 
     // All of a member's fighter that goes along; null without a fight.

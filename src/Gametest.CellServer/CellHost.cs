@@ -35,7 +35,10 @@ public sealed partial class CellHost
     /// <summary>The NATS header that names the cell server a hand-over comes from.</summary>
     public const string FromServerHeader = "Gametest-From-Server";
 
-    /// <summary>The NATS header, with any value, of a hand-over that is sent again because the cell server it went to fell.</summary>
+    /// <summary>
+    /// The NATS header, with any value, of a hand-over that is sent again because the cell server it went to fell, or for the first time
+    /// after it was held too long: nobody saw the turns between.
+    /// </summary>
     public const string AgainHeader = "Gametest-Again";
 
     /// <summary>
@@ -64,7 +67,7 @@ public sealed partial class CellHost
     /// </summary>
     public static readonly TimeSpan SaveFreshFor = TimeSpan.FromSeconds(2);
 
-    // A hand-over held longer than this is said once.
+    // A hand-over held longer than this is said once, and goes as one that is sent again (AgainHeader).
     private const uint HeldTooLongTurns = 10;
 
     // The kinds of garbage collection read every turn, in this order.
@@ -269,7 +272,7 @@ public sealed partial class CellHost
 
         // Verdicts that came since the last turn first: a late accepted one sends its hand-overs in this turn, after
         // this turn's report.
-        var released = new List<(int Target, HandOver HandOver)>();
+        var released = new List<ReleasedHandOver>();
         TakeWaitingVerdicts(released);
         if (replaced)
         {
@@ -1223,7 +1226,7 @@ public sealed partial class CellHost
     /// reported once more under the new number; a verdict that comes later is read at the start of a later turn.
     /// Adds the hand-overs an accepted report released to <paramref name="released"/>.
     /// </summary>
-    private async Task ReportAsync(List<(int Target, HandOver HandOver)> released, CancellationToken cancellation)
+    private async Task ReportAsync(List<ReleasedHandOver> released, CancellationToken cancellation)
     {
         var now = DateTimeOffset.UtcNow;
         int[] players = [.. cell.Members.Select(m => m.PlayerId).Order()];
@@ -1295,7 +1298,7 @@ public sealed partial class CellHost
     /// the current number and map, with this instance's verdict subject to answer on. Returns false when NATS refused
     /// it, for example while it reconnects: what is held stays held, and the turn goes on.
     /// </summary>
-    private async Task<bool> PublishReportAsync(int[] players, List<(int Target, HandOver HandOver)> released, CancellationToken cancellation)
+    private async Task<bool> PublishReportAsync(int[] players, List<ReleasedHandOver> released, CancellationToken cancellation)
     {
         reportNumber++;
         var loads = partition.LoadsOf(server, cell.Members.Select(m => (m.State.XCm, m.State.ZCm)));
@@ -1334,7 +1337,7 @@ public sealed partial class CellHost
     /// The players this server is handing over, each with its target: those held, those released this turn but not yet
     /// sent, and those kept after sending, none of them a member. The giver claims them until their targets do.
     /// </summary>
-    private IReadOnlyList<InTransit> TransitNow(int[] players, List<(int Target, HandOver HandOver)> released) =>
+    private IReadOnlyList<InTransit> TransitNow(int[] players, List<ReleasedHandOver> released) =>
         TransitList.Of([.. hold.Targets], [.. released.Select(r => new InTransit(r.HandOver.PlayerId, r.Target))], kept.InTransit(), players);
 
     /// <summary>Waits at most <paramref name="left"/> for a verdict to arrive; false when none did.</summary>
@@ -1353,7 +1356,7 @@ public sealed partial class CellHost
     }
 
     /// <summary>Reads every verdict waiting, and adds what they release to <paramref name="released"/>.</summary>
-    private void TakeWaitingVerdicts(List<(int Target, HandOver HandOver)> released)
+    private void TakeWaitingVerdicts(List<ReleasedHandOver> released)
     {
         while (!replaced && inbox.TryReadVerdict(out var data))
         {
@@ -1365,7 +1368,7 @@ public sealed partial class CellHost
     /// Takes one verdict through <see cref="TakeVerdict"/>, and forgets the kept hand-overs of the players it says
     /// their targets have taken, where the target is still the one its report listed; null when it is not valid.
     /// </summary>
-    private OwnedReply? TakeReply(byte[] data, List<(int Target, HandOver HandOver)> released)
+    private OwnedReply? TakeReply(byte[] data, List<ReleasedHandOver> released)
     {
         verdictAt = DateTimeOffset.UtcNow;
         silentSaid = false;
@@ -1866,16 +1869,23 @@ public sealed partial class CellHost
     /// <summary>
     /// Sends released hand-overs under the current fencing number, with the latest state the player's bridge had
     /// while it was held, and from now on sends the player's states that
-    /// still arrive here on to the new owner, until the gateway has switched the route.
+    /// still arrive here on to the new owner, until the gateway has switched the route. The lock of one that was held too long
+    /// begins anew there, as when it goes again (<see cref="HandOverAgain"/>).
     /// </summary>
     private void SendHandOvers(
-        IReadOnlyList<(int Target, HandOver HandOver)> released,
+        IReadOnlyList<ReleasedHandOver> released,
         uint turn,
         List<(string Subject, byte[] Data, NatsHeaders? Headers)> toServers)
     {
-        foreach (var (target, handOver) in released)
+        foreach (var one in released)
         {
+            var (target, handOver, _) = one;
             var headers = new NatsHeaders { [FromServerHeader] = server.ToString(CultureInfo.InvariantCulture) };
+            if (one.IsHeldLongerThan(turn, HeldTooLongTurns))
+            {
+                headers[AgainHeader] = "1";
+            }
+
             var latest = cell.Latest(handOver) with { Fence = fence };
             toServers.Add((Subjects.Cell(target, "handover"), Codec.EncodeInternal(latest), headers));
             forwards[handOver.PlayerId] = (target, turn + ForwardTurns);
@@ -1987,7 +1997,7 @@ public sealed partial class CellHost
     /// Stale: the reply's number and map are taken. Replaced: the server stops (<see cref="Stop"/>).
     /// Accepted: the hand-overs held for this report or an earlier one are released, and returned to be sent.
     /// </summary>
-    private IReadOnlyList<(int Target, HandOver HandOver)> TakeVerdict(OwnedReply reply)
+    private IReadOnlyList<ReleasedHandOver> TakeVerdict(OwnedReply reply)
     {
         switch (reply.Verdict)
         {

@@ -25,7 +25,7 @@ public sealed class HandOverHold
     /// The verdict on report <paramref name="report"/>. Accepted releases every hand-over held at that number or earlier,
     /// Stale releases nothing, Replaced drops everything (the server stops).
     /// </summary>
-    public IReadOnlyList<(int Target, HandOver HandOver)> Release(long report, Verdict verdict)
+    public IReadOnlyList<ReleasedHandOver> Release(long report, Verdict verdict)
     {
         if (verdict == Verdict.Replaced)
         {
@@ -44,7 +44,7 @@ public sealed class HandOverHold
             _held.Remove(p.Key);
         }
 
-        return released.Select(p => (p.Value.Target, p.Value.HandOver)).ToList();
+        return released.Select(p => new ReleasedHandOver(p.Value.Target, p.Value.HandOver, p.Value.Since)).ToList();
     }
 
     public void Drop() => _held.Clear();
@@ -85,4 +85,17 @@ public sealed class HandOverHold
     }
 
     private readonly record struct Held(int Target, HandOver HandOver, long Report, uint Since, bool Named);
+}
+
+/// <summary>A hand-over that may be sent now.</summary>
+/// <param name="Target">The cell server it goes to.</param>
+/// <param name="HandOver">The hand-over, as it was when it was held.</param>
+/// <param name="Since">The turn it was held in.</param>
+public readonly record struct ReleasedHandOver(int Target, HandOver HandOver, uint Since)
+{
+    /// <summary>Whether it has been held for more than so many turns.</summary>
+    /// <param name="turn">The turn it is sent in.</param>
+    /// <param name="turns">How many.</param>
+    /// <returns>Whether it has.</returns>
+    public bool IsHeldLongerThan(uint turn, uint turns) => turn > Since && turn - Since > turns;
 }

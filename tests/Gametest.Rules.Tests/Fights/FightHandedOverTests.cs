@@ -480,7 +480,9 @@ public class FightHandedOverTests
         ];
         Assert.All(wrong, w => Assert.False((one with { Fight = w }).IsValid(), $"{w}"));
 
-        // The last of them cannot even be written.
+        // The last of them cannot even be written, and is compared all the same.
+        Assert.Equal(wrong[^1].GetHashCode(), (fight with { ReadyFrom = null! }).GetHashCode());
+        Assert.NotEqual(wrong[^1].GetHashCode(), fight.GetHashCode());
         Assert.All(wrong[..^1], w => Assert.Null(Codec.TryDecodeInternal<HandOver>(Codec.EncodeInternal(one with { Fight = w }))));
 
         static HandOver WithAFight() => new(3, new State(1, 2, 3), 4, Fight: new(1, 2, 3, 4, 5, 6, 7, 8, [9, 10, 11], 12, 13));

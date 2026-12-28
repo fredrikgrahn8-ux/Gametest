@@ -206,15 +206,36 @@ public class CellHostFightTests
         }
     }
 
-    // Player 1 locks on player 2, who stands by the border, and walks over it.
-    private static async Task<SavedFight> GoesOverAsync(OneCellServer server)
+    // The world module is silent for more than a second, and so long the hand-over waits: those turns nobody saw either.
+    [Fact]
+    public async Task WhoWasHeldTooLongHasHisLockBegunAnew()
+    {
+        await using var server = New(outpost: false, owners: (1, 2));
+        await GoesOverAsync(server, isHeld: true);
+        await using var next = New(outpost: false, owners: (1, 2), server: 2);
+        next.HandOver(new HandOver(2, new(-149_000, 0, 0), 5));
+        next.HearsWhatWasSentBy(server);
+
+        var row = await FirstRowAsync(next, 0);
+        Assert.Contains("adopted 1 from 1", next.Log);
+        Assert.Equal((2, 0), (row.Marked, row.Lock));
+    }
+
+    // Player 1 locks on player 2, who stands by the border, and walks over it. The hand-over goes at once, or is held for more than a
+    // second first.
+    private static async Task<SavedFight> GoesOverAsync(OneCellServer server, bool isHeld = false)
     {
         var at = new State(-150_300, 0, 0);
         server.Join(at);
         server.Join(at with { XCm = -150_500 }, 2);
         server.Send(new Mark());
         await server.UntilAsync(() => server.Told<Effect>().Any(e => e is { PlayerId: 2, YourLock: 100 }));
-        for (uint turn = 1; !server.Log.Contains("handed over 1 to 2"); turn++)
+        if (isHeld)
+        {
+            server.WorldFallsSilent();
+        }
+
+        for (uint turn = 1; !server.Log.Contains(isHeld ? "cell server 1 holds the hand-over of 1: no accepted report" : "handed over 1 to 2"); turn++)
         {
             Assert.True(turn < 200, "he never gets over");
             server.TheOtherSpeaks();
@@ -222,6 +243,7 @@ public class CellHostFightTests
             await Task.Delay(100);
         }
 
+        server.WorldAnswers();
         await server.UntilAsync(() => server.All<HandOver>(Subjects.Cell(2, "handover")).Any());
         var fight = server.All<HandOver>(Subjects.Cell(2, "handover")).Single().Fight!;
         Assert.True(fight is { Marked: 2, Lock: > 0 }, "he has no lock to take along");

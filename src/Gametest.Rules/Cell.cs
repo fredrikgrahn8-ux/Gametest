@@ -2814,7 +2814,7 @@ public sealed partial class Cell
     /// shot and carried crates it had there, and in a <see cref="Fight"/> as the same fighter.
     /// </summary>
     /// <param name="handOver">The player.</param>
-    /// <param name="again">Whether it was sent again, or is taken back, because the server it went to fell. Nobody saw the turns between, so whom it had marked it has marked still, and its lock begins anew in the next run.</param>
+    /// <param name="again">Whether it was sent again, or is taken back, because the server it went to fell, or was held too long before it was sent. Nobody saw the turns between, so whom it had marked it has marked still, and its lock begins anew in the next run.</param>
     public void Adopt(HandOver handOver, bool again = false)
     {
         ArgumentNullException.ThrowIfNull(handOver);

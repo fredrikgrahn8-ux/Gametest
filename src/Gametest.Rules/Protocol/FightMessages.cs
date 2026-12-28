@@ -58,9 +58,6 @@ public sealed record SavedFight(
     [property: Key(9)] int Marked,
     [property: Key(10)] int Lock) : IInternalMessage
 {
-    // The most tenths of a point the figures of a fight can give a suit or a body.
-    private const int MostTenths = 100_000;
-
     private static readonly int Abilities = Enum.GetValues<FightAbility>().Length;
 
     /// <summary>What goes along of a fighter.</summary>
@@ -79,11 +76,11 @@ public sealed record SavedFight(
     /// <summary>Whether a number can be what a body has left, in tenths of a point.</summary>
     /// <param name="tenths">The number; null, for not known, can be too.</param>
     /// <returns>Whether it can.</returns>
-    public static bool IsBody(int? tenths) => tenths is null or (>= 0 and <= MostTenths);
+    public static bool IsBody(int? tenths) => tenths is null or (>= 0 and <= FightFigures.MostTenths);
 
     /// <inheritdoc/>
     public bool IsValid() =>
-        SuitTenths is >= 0 and <= MostTenths && IsBody(BodyTenths) && Heat is >= 0 and <= FightHeat.Full && Lock is >= 0 and <= FightLock.Full
+        SuitTenths is >= 0 and <= FightFigures.MostTenths && IsBody(BodyTenths) && Heat is >= 0 and <= FightHeat.Full && Lock is >= 0 and <= FightLock.Full
         && Marked >= 0 && ReadyFrom is not null && ReadyFrom.Length <= Abilities;
 
     /// <summary>Equal when every field is, the turns of the abilities in the same order.</summary>
@@ -99,7 +96,7 @@ public sealed record SavedFight(
     public override int GetHashCode()
     {
         var hash = new HashCode();
-        foreach (var turn in ReadyFrom)
+        foreach (var turn in ReadyFrom ?? [])
         {
             hash.Add(turn);
         }
