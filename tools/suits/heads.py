@@ -109,7 +109,10 @@ class Heads:
         rise = 0.0020 * ease(edge, 0.0090, 0.0075)
         if relief is not None:
             rise = rise + relief(aside(turns)[None].repeat(len(fine), 0), dz, np.abs(fine[..., 0]))
-        self.add(pressed(("helmet", "Helmet", STUFF["shell"]), dome(round_(cut[0]), cut[1]), self.head_bone, fine=fine + n * rise[..., None], closed=True, rim=0.010, extras=[disc(*self.skull_at(a, z), r, 0.0030, 12, False) for a, z, r in rivets]))
+        helmet = pressed(("helmet", "Helmet", STUFF["shell"]), dome(round_(cut[0]), cut[1]), self.head_bone, fine=fine + n * rise[..., None], closed=True, rim=0.010, extras=[disc(*self.skull_at(a, z), r, 0.0030, 12, False) for a, z, r in rivets])
+        # One sees in under the edge behind the ears, and there its lining shows and not the dark.
+        helmet.two_sided = True
+        self.add(helmet)
 
     def crest(self, wide=0.046, high=0.0042, reach=(0.066, 0.010), rivets=0.0042):
         """A strap of plate from the brow over the crown to the nape, where the two halves of the shell meet. Its sides slope: an upright one would be a black line."""
@@ -392,4 +395,7 @@ class Heads:
                 rows[2] = [self.trunk_at(up - 0.006 + 0.012 * (abs(q) > 40), q * (0.46 if abs(q) < 40 else 0.40), 0.034 + (r > 0.13) * 0.006, True)[0] for q in turns]
                 rows[1] = (rows[0] + rows[2]) / 2 + way * 0.004
             u = np.linalg.norm(np.diff(rows[1], axis=0), axis=1).sum() / 2 - 0.016
-            self.add(pressed((name, "ChestPlate", STUFF["shell"]), rows, w, rim=0.012, flange=0.007, out=way[None].repeat(3, 0), grooves=[(((-0.030, 0.020), (0.030, 0.020)), 0.0030, 0.0018)] if name == "throat plate" else (), bolts=[(x * k, 0.026, 0.0055) for x in (1, -1) for k in ((u,) if name == "throat plate" else (u, u * 0.45))]))
+            plate = pressed((name, "ChestPlate", STUFF["shell"]), rows, w, rim=0.012, flange=0.007, out=way[None].repeat(3, 0), grooves=[(((-0.030, 0.020), (0.030, 0.020)), 0.0030, 0.0018)] if name == "throat plate" else (), bolts=[(x * k, 0.026, 0.0055) for x in (1, -1) for k in ((u,) if name == "throat plate" else (u, u * 0.45))])
+            # Its other side is seen past the cheeks.
+            plate.two_sided = True
+            self.add(plate)

@@ -1,6 +1,7 @@
 """The heavy combat suit: plates all round, a closed helmet with a neck guard that is one with the armour, shoulders in layers, a frame down the legs that bears the weight, and on the back the power pack that drives it and hums."""
 from heads import *  # noqa: F401,F403
 import armour
+from armour_paint import PAD_RIBS
 
 BOTH = ("l", "r")
 # At how many degrees round the head the columns of a plate before the whole face are.
@@ -24,7 +25,7 @@ class Suit(armour.Suit):
         """Pressed: a heavy brow, two eyes set deep under it, and a jaw of its own that goes forward and is slotted to breathe through."""
         self.closed()
         self.crest(0.060, 0.007, reach=(0.056, -0.010), rivets=0.0)
-        self.face("face", (0, 20, 48, 74), [((0.034,) * 4, 0.118, 0.102, 2.1), ((0.004,) * 4, 0.118, 0.100, 2.0), ((-0.030,) * 4, 0.116, 0.096, 1.6)], "rubber", rim=0.0)
+        self.face("face", (0, 20, 48, 74), [((0.034,) * 4, 0.118, 0.102, 2.1), ((0.004,) * 4, 0.118, 0.100, 2.0), ((-0.030,) * 4, 0.116, 0.096, 1.6)], "wool", rim=0.0)
         brow = (0, 12, 30, 52, 72, 84)
         self.face("brow", brow, [((0.066, 0.066, 0.064, 0.058, 0.046, 0.034), 0.131, 0.114, 2.35), ((0.044, 0.044, 0.047, 0.046, 0.036, 0.022), 0.146, 0.119, 2.2), ((0.006, 0.006, 0.015, 0.025, 0.017, 0.002), 0.153, 0.121, 2.1), ((0.004, 0.004, 0.014, 0.024, 0.016, 0.001), 0.130, 0.112, 2.2)], rim=0.0)
         for x in (1, -1):
@@ -48,10 +49,10 @@ class Suit(armour.Suit):
         self.pad()
 
     def pad(self):
-        """What a stock lies on: thick rubber over the right cheek, in ribs, from the keel to the ear and in under the strip and the lip."""
+        """What a stock lies on: the coat's cloth, quilted over the right cheek, in ribs, from the keel to the ear and in under the strip and the lip."""
         turns = -np.array([88, 76, 64, 52, 41, 31, 22, 14, 7, 1.0])
         rows = np.array([self.about(turns, z, super(Suit, self).cloth_r(turns, z) + 0.001) for z in (-0.004, -0.026, -0.048, -0.068, -0.090, -0.114)])
-        self.add(pressed(("cheek pad", "Helmet", STUFF["rubber"]), rows, self.head_bone, rim=0.0, out=V(-1, -0.6, 0), grooves=[(((-0.060, v), (0.060, v)), 0.0032, 0.0022) for v in (0.026, 0.040, 0.054, 0.068, 0.082)]))
+        self.add(pressed(("cheek pad", "Helmet", STUFF["wool"]), rows, self.head_bone, rim=0.0, out=V(-1, -0.6, 0), grooves=[(((-PAD_RIBS[0], v), (PAD_RIBS[0], v)), 0.0032, 0.0022) for v in PAD_RIBS[1]]))
 
     def cloth_r(self, turns, dz):
         """The cloth is drawn in under the pad, or its folds would come through."""

@@ -9,9 +9,9 @@ namespace Gametest.Client;
 /// The start option <c>--stock-check</c>, headless and with <c>--fixed-fps 60</c>: how deep the weapon's stock is in what each of the two people has on, in every suit that is worn in a match, with each weapon that the match hands
 /// out, and in each of the ways that they let it down. They are the match's own (<see cref="PersonFigure"/>), and are read as they are drawn, after the skeleton's last modifier; what they wear is bent by the bones as the graphics
 /// card bends it. What is stiff and what is soft are measured by themselves: a stock may be pressed into cloth, and into a plate it may not. On the trunk it is asked how deep the stock is (<see cref="PlateDepth"/>,
-/// <see cref="StockDepth"/>); and of the plates, the forearms and the head, which the stock has beside it and not before it, how far the one goes on behind what it cuts of the other (<see cref="StockCut"/>). It prints a line for each, then
-/// <c>stock-check: ok</c> and quits with 0 if nothing is farther in a plate than <see cref="MostInPlate"/> and nothing deeper in what is soft than in the hunter's coat, the measure that was approved by eye; or it says which are and quits
-/// with 1.
+/// <see cref="StockDepth"/>); and of the plates, the forearms and the head, which the stock has beside it and not before it, how far the one goes on behind what it cuts of the other (<see cref="StockCut"/>). A cheek is meant to lie on the
+/// stock: there it is asked how deep its cloth is in it, and whether it comes out on the stock's right side; how the cheek looks is for the eye. It prints a line for each, then <c>stock-check: ok</c> and quits with 0 if nothing is deeper in
+/// than <see cref="StockLimits"/> has it; or it says which are and quits with 1.
 /// <para><c>--stock-check=medium</c> asks that suit alone, beside the coat.</para>
 /// </summary>
 internal sealed partial class StockCheck : Node
@@ -30,12 +30,6 @@ internal sealed partial class StockCheck : Node
 
     // Points on the stock are so far apart.
     private const float Apart = 0.008f;
-
-    // So much of a stock may be behind a plate: two forms of so few triangles do not lie closer to each other.
-    private const float MostInPlate = 0.005f;
-
-    // What is no deeper in cloth than a butt is meant to be pressed in is right in any suit.
-    private const float PressedMetres = 0.01f;
 
     // The stuffs that do not give way: steel, brass and shell, in the order that client/materials/suit.gdshader has them.
     private static readonly int[] Stiff = [8, 9, 14];
@@ -60,8 +54,14 @@ internal sealed partial class StockCheck : Node
     private static readonly string[] UpperArm = ["UpperArm"];
     private static readonly string[] Head = ["Head", "Neck", "Eye", "Lid", "Jaw"];
 
-    // What is measured of each, in the order that it is found in; and which of it is stiff.
-    private static readonly (string Name, bool IsStiff)[] Parts = [("plate", true), ("soft", false), ("plate's cut", true), ("forearm's plate", true), ("forearm", false), ("head's plate", true), ("head", false)];
+    // What is measured of each, in the order that it is found in.
+    private static readonly (StockPart Part, string Name)[] Parts =
+    [
+        (StockPart.Plate, "plate"), (StockPart.Soft, "soft"), (StockPart.PlatesCut, "plate's cut"), (StockPart.ForearmsPlate, "forearm's plate"), (StockPart.Forearm, "forearm"), (StockPart.HeadsPlate, "head's plate"),
+        (StockPart.Cheek, "cheek"), (StockPart.CheekOver, "cheek beyond"),
+    ];
+
+    private static readonly int Cheek = Array.FindIndex(Parts, p => p.Part == StockPart.Cheek);
 
     private readonly List<Person> people = [];
     private readonly Dictionary<Key, Found> found = [];
@@ -206,6 +206,8 @@ internal sealed partial class StockCheck : Node
         var ahead = HandShape.ToNum((chest.Basis * Vector3.Back).Normalized());
         var aside = HandShape.ToNum((chest.Basis * Vector3.Left).Normalized());
         var atRest = worn.Bones.Distinct().ToDictionary(b => b, b => skeleton.GetBoneGlobalRest(skeleton.FindBone(b)) * skeleton.GetBoneGlobalPose(skeleton.FindBone(b)).AffineInverse());
+        var right = HandShape.ToNum(weapon.Basis.Z.Normalized());
+        var farSide = person.Stock.FarSide.Select(Now).ToList();
         var (corners, lines) = (person.Stock.Corners.Select(Now).ToList(), person.Stock.Lines.Select(l => (Now(l.From), Now(l.To))).ToList());
         var (muzzle, held) = (person.Stands.GlobalTransform.AffineInverse() * person.Figure.Weapon.At * new Vector3(taken.Muzzle, 0, 0), person.Figure.Weapon.Held);
         asked.Add((new(person.Suit, person.Figure.Body.Who.Word, person.Weapon, person.Way, Rows[at].Name), Task.Run(() => new Found(Measure(), muzzle, held))));
@@ -215,6 +217,7 @@ internal sealed partial class StockCheck : Node
             var trunk = worn.Of(b => !IsOf(b, Forearm) && !IsOf(b, Head));
             var (onTrunk, onArm, soft) = (trunk.Of(b => !IsOf(b, UpperArm), stiff: true), trunk.Of(b => IsOf(b, UpperArm), stiff: true), trunk.Of(_ => true, stiff: false));
             Deep Cut(Worn part) => CutBy(corners, bodies, lines, part);
+            var face = worn.Of(b => IsOf(b, Head), stiff: false);
             Deep[] parts =
             [
                 // An arm that is raised holds its plates out before the chest and before whatever is in the shoulder: that is in them only when it cannot be seen from the arm's side either, and no deeper than it is far from their edges.
@@ -226,8 +229,8 @@ internal sealed partial class StockCheck : Node
                 Cut(worn.Of(b => IsOf(b, Forearm), stiff: true)), Cut(worn.Of(b => IsOf(b, Forearm), stiff: false)),
                 Cut(worn.Of(b => IsOf(b, Head), stiff: true)),
 
-                // A cheek is pressed on the stock: there it is only asked how deep it is in it.
-                Into(corners, bodies, worn.Of(b => IsOf(b, Head), stiff: false)),
+                // A cheek is pressed on the stock, and is in it by no more than half of what the cheek piece is high though it had swallowed it: then it comes out on the right.
+                Into(corners, bodies, face), Deepest(farSide, new PlateDepth(face.Corners, [right], turned: -1).Of, face),
             ];
             return Array.ConvertAll(parts, p => p with { At = p.Bone is { } bone ? HandShape.ToNum(atRest[bone] * HandShape.ToGodot(p.At)) : default });
         }
@@ -298,14 +301,14 @@ internal sealed partial class StockCheck : Node
         var wrong = new List<string>();
         foreach (var (key, was) in found.OrderBy(f => (f.Key.Suit, f.Key.Who, f.Key.Weapon, f.Key.Way, f.Key.Row)))
         {
-            // On the head it is the deeper of the two coats': he has his collar up at the cheek, and she has hers down.
+            // At the cheek it is the deeper of the two coats': he has his collar up at the cheek, and she has hers down.
             var coat = found[key with { Suit = Suit.Hunter.Word }].Parts.ToArray();
-            coat[^1] = found.Where(f => f.Key.Suit == Suit.Hunter.Word && f.Key with { Who = key.Who } == key with { Suit = Suit.Hunter.Word }).Select(f => f.Value.Parts[^1]).Aggregate(Deeper);
+            coat[Cheek] = found.Where(f => f.Key.Suit == Suit.Hunter.Word && f.Key with { Who = key.Who } == key with { Suit = Suit.Hunter.Word }).Select(f => f.Value.Parts[Cheek]).Aggregate(Deeper);
             var name = $"{key.Suit} {key.Who} {key.Weapon} {key.Way} {key.Row}";
             GD.Print(string.Create(
                 CultureInfo.InvariantCulture,
-                $"stock-check: {name}: {string.Join("; ", Parts.Select((p, i) => p.IsStiff ? $"{p.Name} {Said(was.Parts[i])}" : string.Create(CultureInfo.InvariantCulture, $"{p.Name} {Said(was.Parts[i])} coat {coat[i].Metres * 1000:0.0} mm")))}; muzzle {was.Muzzle.X:0.000} {was.Muzzle.Y:0.000} {was.Muzzle.Z:0.000}; palms {was.Held.Right.FromPointMm:0} {was.Held.Left.FromPointMm:0} mm, arms {was.Held.Right.ArmUsed:0.00} {was.Held.Left.ArmUsed:0.00}, wrists {was.Held.Right.WristDegrees:0} {was.Held.Left.WristDegrees:0}, eye {was.Held.EyeMm:0} mm"));
-            if (key.Suit != Suit.Hunter.Word && Array.IndexOf(Weapons, key.Weapon) < Judged && Parts.Where((p, i) => was.Parts[i].Metres > (p.IsStiff ? MostInPlate : Math.Max(coat[i].Metres, PressedMetres))).Any())
+                $"stock-check: {name}: {string.Join("; ", Parts.Select((p, i) => p.Part is not (StockPart.Soft or StockPart.Cheek) ? $"{p.Name} {Said(was.Parts[i])}" : string.Create(CultureInfo.InvariantCulture, $"{p.Name} {Said(was.Parts[i])} coat {coat[i].Metres * 1000:0.0} mm")))}; muzzle {was.Muzzle.X:0.000} {was.Muzzle.Y:0.000} {was.Muzzle.Z:0.000}; palms {was.Held.Right.FromPointMm:0} {was.Held.Left.FromPointMm:0} mm, arms {was.Held.Right.ArmUsed:0.00} {was.Held.Left.ArmUsed:0.00}, wrists {was.Held.Right.WristDegrees:0} {was.Held.Left.WristDegrees:0}, eye {was.Held.EyeMm:0} mm"));
+            if (key.Suit != Suit.Hunter.Word && Array.IndexOf(Weapons, key.Weapon) < Judged && Parts.Where((p, i) => was.Parts[i].Metres > StockLimits.MostOf(p.Part, coat[i].Metres)).Any())
             {
                 wrong.Add(name);
             }
@@ -353,10 +356,14 @@ internal sealed partial class StockCheck : Node
         {
             Points = weapon.PointsBehind(weapon.Grip.X, Apart);
             (Corners, Bodies) = weapon.TrianglesBehind(weapon.Grip.X);
+            FarSide = StockLimits.FarSide(Points, Corners, Num.Vector3.UnitZ);
             Lines = [.. Enumerable.Range(0, Corners.Count).Select(i => (From: Corners[i], To: Corners[i % 3 == 2 ? i - 2 : i + 1])).DistinctBy(l => (l.From + l.To, Num.Vector3.Min(l.From, l.To)))];
         }
 
         public IReadOnlyList<Num.Vector3> Points { get; }
+
+        /// <summary>The points on its right side, where the cheek is not: in the weapon's own measures right is along z.</summary>
+        public IReadOnlyList<Num.Vector3> FarSide { get; }
 
         public IReadOnlyList<Num.Vector3> Corners { get; }
 

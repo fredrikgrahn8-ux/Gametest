@@ -533,6 +533,26 @@ def paint_pad(self, c, q):
         dusty(self, c, 0.6, 0.45)
 
 
+# What the heavy suit's cheek is quilted with is the coat's own cloth, rubbed by stocks: so much paler than it is woven, and so much of it bare.
+CHEEK = 1.20, 0.38
+
+
+def paint_cheek_pad(self, c, q):
+    """Quilted cloth, rubbed pale by stocks. The brow and the stock always shade it, so its ribs are told by the dirt in their seams and by the thread along them, and not by light alone."""
+    u, v = c.uv.T
+    pale, bare = CHEEK
+    c.tone *= pale * (0.86 + 0.28 * many(c.p, 0.030, 1441, 3))
+    c.wear += bare + 0.40 * many(c.p, 0.018, 1443, 4)
+    half, seams = PAD_RIBS
+    off = v[:, None] - np.array(seams)
+    near = np.take_along_axis(off, np.abs(off).argmin(1)[:, None], 1)[:, 0]
+    on = ease(np.abs(u), half + 0.002, half - 0.002)
+    c.tone *= 1 - 0.65 * on * np.exp(-(near / 0.0025) ** 2)
+    c.wear += 0.35 * on * np.exp(-((np.abs(near) - 0.0070) / 0.0025) ** 2) * many(c.p, 0.010, 1445, 3)
+    stitched(c, np.where(on > 0.5, np.abs(near), 1), u, 0.0040)
+    c.weather(self.floor)
+
+
 def paint_tail(self, c, q):
     """Waxed cloth that is sat on: creased across, pale on its folds and splashed from below."""
     hunter_paint.waxed(self, c, 1.2)
@@ -555,8 +575,11 @@ def paint_dark_pane(self, c, q):
 
 
 def paint_behind(self, c, q):
-    """What is behind a face of plate: dull and dark."""
-    c.tone *= 0.55
+    """What is behind a face of plate: dull and dark. Where it shows under the strip on the right it goes on as the cheek's pad does, or it would be a black hole over it."""
+    pale, bare = CHEEK
+    shows = ease(c.p[:, 0], 0.004, -0.004) * ease(c.p[:, 2] - self.eye[2], -0.006, -0.012)
+    c.tone *= 0.40 + (pale - 0.40) * shows
+    c.wear += (bare + 0.2) * shows
     c.weather(self.floor)
 
 
@@ -568,6 +591,8 @@ def paint_fan(self, c, q):
     c.wear += 0.35 * many(c.p, 0.020, 1451, 3) * (1 - hollow)
 
 
+# The heavy helmet's cheek pad: how far to each side its ribs go, and how far down the seams between them are.
+PAD_RIBS = 0.060, (0.026, 0.040, 0.054, 0.068, 0.082)
 PLATES = ("breastplate", "backplate", "throat plate", "nape guard", "belly", "groin plate", "shoulder plate", "upper arm plate", "elbow cap", "forearm plate", "thigh plate", "shin plate", "knee cap", "instep plate", "brow plate", "crest", "cheek plate", "jaw", "cheek strip", "chin strip",
           "brow", "keel", "face plate", "slit frame", "patch plate", "rail", "shoulder lame", "thigh side", "shin side", "hip plate")
 STRAPS = ("side strap", "shoulder strap", "shoulder band", "arm band", "wrist strap", "thigh strap", "shin strap", "holster strap", "holster hanger", "bottle band", "goggle strap", "chin strap", "nape strap", "boot strap", "elbow strap", "knee strap")
@@ -575,7 +600,7 @@ PAINTS = {
     **dict.fromkeys(PLATES, paint_plate), **dict.fromkeys(STRAPS, paint_webbing), **dict.fromkeys(("strap latch", "ear cover", "ear cup", "sidearm", "strap clip", "lamp clamp", "aerial foot", "frame bar", "pack duct"), paint_case),
     **dict.fromkeys(("bottle", "cuff ring", "hose coupling", "lamp", "filter", "motor", "hinge", "lock ring"), paint_turned), **dict.fromkeys(("air hose", "filter hose", "antenna", "whip", "microphone", "microphone arm"), paint_ribbed), "coat": paint_padded_coat, "trousers": paint_padded_trousers, "collar": paint_collar, "neck cloth": paint_neck_cloth,
     "helmet": paint_helmet, "goggles": paint_goggle_frame, "goggle glass": paint_goggle_glass, "pack": paint_pack, "clasp": paint_clasp, "pack pad": paint_pouch, "pouch": paint_pouch, "holster": paint_sheath,
-    **dict.fromkeys(("carrier front", "carrier back"), paint_carrier), **dict.fromkeys(("elbow pad", "knee pad", "cheek pad"), paint_pad), **dict.fromkeys(("lens", "pane"), paint_dark_pane), "skirt tail": paint_tail, "face": paint_behind, "fan": paint_fan, "thigh pocket": paint_pouch,
+    **dict.fromkeys(("carrier front", "carrier back"), paint_carrier), **dict.fromkeys(("elbow pad", "knee pad"), paint_pad), "cheek pad": paint_cheek_pad, **dict.fromkeys(("lens", "pane"), paint_dark_pane), "skirt tail": paint_tail, "face": paint_behind, "fan": paint_fan, "thigh pocket": paint_pouch,
     "instrument": paint_pane((-0.020, 0.006), (0.028, 0.015), 0.42), "screen": paint_pane((0.0, 0.012), (0.020, 0.026), 0.42),
 }
 # What is of blue-grey sheet, whatever it was made as: it came from somewhere else, or it is what glass sits in.
