@@ -55,7 +55,8 @@ public class KnownStillSaysTests
         {
             var state = new GuiState { BagOpen = true, Carried = [new(recipe, GearPlace.None, 500), new(GearThings.CuttingTorch, GearPlace.None)], ChosenSlot = 0 };
             var line = GuiNow.Of(state, GuiNow.LearnedOf(state), false)[^1];
-            Assert.Equal(("E", "without this 6.0 kg"), (line.Key, line.Facts[^1]));
+            var goesOn = GearPlaces.PlacesFor(CellThings.KindOf(recipe)).Count > 0;
+            Assert.Equal((goesOn ? "E" : string.Empty, "without this 6.0 kg"), (line.Key, line.Facts[^1]));
             Assert.InRange(line.Words, 1, GuiNow.CardWordsKnownAtMost);
         }
     }

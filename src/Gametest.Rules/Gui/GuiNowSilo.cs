@@ -28,31 +28,35 @@ public static partial class GuiNow
 
     private static BackpackFit NoMoreOre(GuiState state) => Backpack.WhyNoMoreOre([.. Loose(state).Select(Packed.Of)], state.Ore);
 
-    private static Draft OfRest(SiloHere silo, int fits) =>
-        Card(DoKey, GuiWords.TakeOre(fits), [GuiWords.OreInside(silo.Ore)], fits < silo.Ore ? GuiWords.TakeOutOfBackpackWhy : null, GuiDo.FetchOre);
+    // Whether something can be had out of it here, by one who has room for it or not.
+    private static bool HasAnything(SiloHere silo) => silo.Pause != JobPause.OutOfReach && (HasRest(silo) || HasThings(silo));
 
-    // Some is left, and it cannot be had from here, or not with what is in the bag. Ore cannot be put down, so without a thing
-    // to put down nothing is asked for.
-    private static Draft OfRestThatStays(GuiState state, SiloHere silo)
-    {
-        var why = GuiWords.NoMoreOre(NoMoreOre(state));
-        return Card(
-            string.Empty,
-            GuiWords.SiloOpen,
-            [GuiWords.OreInside(silo.Ore), why ?? GuiWords.StepCloser],
-            why is null ? GuiWords.StepCloserWhy : Loose(state).Length > 0 ? GuiWords.PutDownFirstWhy : null);
-    }
+    private static bool HasThings(SiloHere silo) => IsLifted(silo) && silo is { Inside: > 0, Holds: not null };
+
+    // It is opened and nothing is taken. That there is no room is said of the ore alone: what a thing weighs is seen in there.
+    private static Draft OfOpening(GuiState state, SiloHere silo) => Card(
+        DoKey,
+        GuiWords.OpenSilo,
+        Said(GuiWords.LiesInside(silo.Ore, silo.Inside), HasRest(silo) && RestThatFits(state) < 1 ? GuiWords.WhyNoRoom(NoMoreOre(state)) : null),
+        null,
+        GuiDo.OpenBeside);
 
     private static Draft OfSiloDone(GuiState state, SiloHere silo)
     {
+        if (HasAnything(silo))
+        {
+            return OfOpening(state, silo);
+        }
+
         if (silo.Job == JobKind.Repair)
         {
             return Card(string.Empty, GuiWords.LockMended, silo.Lock is { } mended ? [GuiWords.LockNow(mended)] : [], GuiWords.LockMendedWhy) with { AltFact = RestInside(silo) };
         }
 
-        if (HasRest(silo))
+        // From too far away.
+        if (HasRest(silo) || HasThings(silo))
         {
-            return OfRestThatStays(state, silo);
+            return Card(string.Empty, GuiWords.SiloOpen, [silo.Inside > 0 ? GuiWords.LiesInside(silo.Ore, silo.Inside) : GuiWords.OreInside(silo.Ore), GuiWords.StepCloser], GuiWords.StepCloserWhy);
         }
 
         IReadOnlyList<string> facts = silo.Holds switch

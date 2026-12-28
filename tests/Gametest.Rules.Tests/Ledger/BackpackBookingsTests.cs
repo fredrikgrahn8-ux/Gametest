@@ -198,13 +198,14 @@ public class BackpackBookingsTests
         Assert.Equal(BookOutcome.Invalid, Transfer.Check(new("k", from, to, 1, "x", LedgerAssets.Crate(First))));
 
     [Fact]
-    public void ThingsLieInABackpackAndInNothingElse()
+    public void ThingsLieInABackpackAndInTheSiloAndInNothingElse()
     {
         static BookOutcome Into(int thing, int account) => Transfer.Check(new("k", "player:1", LedgerAccount.Thing(account), 1, "x", LedgerAssets.Crate(thing)));
 
         Assert.Equal(BookOutcome.Booked, Into(Torch, First));
         Assert.Equal(BookOutcome.Invalid, Into(Torch, Pack));
-        Assert.Equal(BookOutcome.Invalid, Into(Torch, Silo.ThingId));
+        Assert.Equal(BookOutcome.Booked, Into(Torch, Silo.ThingId));
+        Assert.Equal(BookOutcome.Invalid, Into(Backpacks.IdOf(1, 2), Silo.ThingId));
         Assert.Equal(BookOutcome.Invalid, Into(Backpacks.IdOf(1, 2), First));
         Assert.Equal(BookOutcome.Invalid, Transfer.Check(new("k", "player:1", Inside, 1, "x", LedgerAssets.Paper(1))));
     }

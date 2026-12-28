@@ -381,6 +381,7 @@ public class GuiPartyTests
         }
 
         Assert.Equal("No free slot in the backpack", Word(new(WordKind.Refused, (int)ThingRefusal.NoSlot)).Title);
+        Assert.Equal("No free slot in the silo", Word(new(WordKind.Refused, (int)ThingRefusal.NoSlotBeside)).Title);
 
         Assert.Empty(Shown(new() { Word = new(WordKind.Refused, 0) }));
         Assert.Empty(Shown(new() { Word = new(WordKind.Refused, 99) }));

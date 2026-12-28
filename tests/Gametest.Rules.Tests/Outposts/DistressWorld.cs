@@ -209,6 +209,22 @@ internal sealed class DistressWorld
         return told;
     }
 
+    // A press at the silo as the cell server takes it: ore one way, a thing and the box itself the other.
+    public (Emptied? Told, ThingRefusal Refusal) Beside(int player, BesideDo what, int thing = 0, int ore = 0)
+    {
+        var server = servers[ServerOf(player)];
+        var press = new BesidePress((byte)what, (byte)BesideKind.Silo, Thing: thing, Ore: ore);
+        var (byOre, by) = (thing == 0 && what is (BesideDo.In or BesideDo.Out), server.By(ServerOf(player)));
+        var (booking, told) = byOre ? server.Cell.TryBesideOre(player, press, by, Turn) : (null, null);
+        var action = byOre ? ThingAction.Ignored : server.Cell.TryBeside(player, press, by, Turn);
+        if ((booking ?? action.Booking) is { } sent)
+        {
+            server.Outbox.Add(sent, NowMs);
+        }
+
+        return (told, action.Refusal);
+    }
+
     public ThingRefusal PickUp(int player, int thing)
     {
         var server = servers[ServerOf(player)];
@@ -479,6 +495,7 @@ internal sealed class DistressWorld
         TellAll(cell.HoldingsToTell());
         TellAll(cell.OutpostToTell());
         TellAll(cell.LockersToTell());
+        TellAll(cell.BesideToTell(Turn));
         TellAll(cell.DistressToTell());
         TellAll(cell.EmptiedToTell().Select(e => (e.PlayerId, e.Message)));
         TellAll(cell.BackpacksToTell());

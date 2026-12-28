@@ -108,5 +108,6 @@ public partial class GuiBench : Control
         view.Show(
             GuiNow.Of(scene.State, known.ButtonPressed ? GuiNow.LearnedOf(scene.State) : Learned.Nothing, scene.More || altIsDown || holdAlt.ButtonPressed),
             backdrop.TargetAt);
+        view.Holds = scene.State.HeldSlot is not null;
     }
 }

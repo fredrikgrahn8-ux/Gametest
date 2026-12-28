@@ -119,6 +119,16 @@ public class OutpostPresetTests
         Assert.Equal(["bots-log-out", "evening", "expedition", "log-out"], names.Where(n => Load(n).LogOut));
     }
 
+    // What a player does not want goes into the silo or away. Only the bots put things on the ground, for the ledger's sake.
+    [Fact]
+    public void TheFiveBotPresetsMay()
+    {
+        var folder = Path.GetDirectoryName(PathOf("evening"))!;
+        var names = Directory.GetFiles(folder, "*.json").Select(f => Path.GetFileNameWithoutExtension(f)!).Order(StringComparer.Ordinal);
+
+        Assert.Equal(["bots-crates", "bots-crates-corner", "bots-distress", "bots-log-out", "bots-town"], names.Where(n => Load(n).HandToHand));
+    }
+
     // The evening at half past five on a clear day that stands still, with both at the silo and a torch each: one goes on with the
     // step that the other left, and that takes the torch.
     [Fact]

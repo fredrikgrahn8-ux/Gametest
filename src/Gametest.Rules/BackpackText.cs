@@ -136,6 +136,7 @@ public static class BackpackText
         ThingRefusal.NothingSealed => "you carry no sealed cell: only a full one is taken",
         ThingRefusal.TooFewCells => "not that many cells on your account",
         ThingRefusal.NoCasing => "the vault has no such cell left",
+        ThingRefusal.NoSlotBeside => "no room in the silo",
         _ => "",
     };
 }

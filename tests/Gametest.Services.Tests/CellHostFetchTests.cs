@@ -106,10 +106,91 @@ public class CellHostFetchTests
     public async Task APressIsAnsweredAlsoWhenTheOutboxIsFull(bool atTheSilo)
     {
         var backpack = Backpacks.IdOf(2, 1);
+        var press = new EmptyBackpack(atTheSilo ? Silo.ThingId : backpack);
+        var (told, log) = await WithAFullOutbox(atTheSilo ? OneAtTheOpenSilo() : OneAtABackpack(backpack), async (sends, told) =>
+        {
+            for (var presses = 1; presses <= 2; presses++)
+            {
+                sends(1, press);
+                await Until(() => told.Count(t => t.Message is Emptied) >= presses);
+            }
+        });
+
+        Assert.Equal(Enumerable.Repeat(new Emptied((byte)EmptiedWhat.OneAtATime), 2), told.Select(t => t.Message).OfType<Emptied>());
+        Assert.Contains("the booking outbox is full", log, StringComparison.Ordinal);
+    }
+
+    // The same with ore that goes in: no booking of it stays, so the next that comes to the silo is not told to wait for it, and
+    // neither is a thing. What was asked for is told too: what lies there, and that a thing does not.
+    [Fact]
+    public async Task AFullOutboxLeavesTheSiloOpenToOthers()
+    {
+        var cell = OneAtTheOpenSilo();
+        cell.Join(2, new State(Silo.XCm - 250, Silo.ZCm + 100, 9_000), "abc");
+        cell.TakeThings(new([], [new(LedgerAccount.Player(1), LedgerAssets.Ore, 60), new(LedgerAccount.Thing(Silo.ThingId), LedgerAssets.Ore, 25)]), cell.Turn + 1);
+        static BesidePress Press(BesideDo what, int thing = 0, int ore = 0) => new((byte)what, (byte)BesideKind.Silo, Thing: thing, Ore: ore);
+
+        var (told, log) = await WithAFullOutbox(cell, async (sends, told) =>
+        {
+            sends(1, Press(BesideDo.In, ore: 50));
+            await Until(() => told.Any(t => t is (1, Emptied)));
+            sends(2, Press(BesideDo.Out));
+            await Until(() => told.Any(t => t is (2, Emptied)));
+            sends(2, Press(BesideDo.Open));
+            await Until(() => told.Any(t => t is (2, BesideNow)));
+            sends(2, Press(BesideDo.Out, thing: 77));
+            await Until(() => told.Any(t => t is (2, BackpackNow { Refusal: not 0 })));
+        });
+
+        Assert.Equal(
+            [(1, new Emptied((byte)EmptiedWhat.OneAtATime)), (2, new Emptied((byte)EmptiedWhat.OneAtATime))],
+            told.Where(t => t.Message is Emptied).Select(t => (t.PlayerId, (Emptied)t.Message)));
+        var takenBack = log.Split(Environment.NewLine).Where(l => l.EndsWith(" is taken back", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, takenBack.Count);
+        Assert.Contains("; stow-ore-1000000-1-1-10-", takenBack[0], StringComparison.Ordinal);
+        Assert.Contains("; fetch-ore-1000000-2-1-10-", takenBack[1], StringComparison.Ordinal);
+        Assert.All(told.Where(t => t.Message is BesideNow), t => Assert.Equal((2, (byte)BesideKind.Silo, 25), (t.PlayerId, ((BesideNow)t.Message).Kind, ((BesideNow)t.Message).Ore)));
+        Assert.Equal((byte)ThingRefusal.NotFree, told.Select(t => t.Message).OfType<BackpackNow>().First(b => b.Refusal != 0).Refusal);
+    }
+
+    // Nor does ore that was to be thrown away stay on its way: the next press is as the first, and the player has all it had.
+    [Fact]
+    public async Task AFullOutboxHoldsNoThrownOre()
+    {
+        var cell = OneAtTheOpenSilo();
+        cell.TakeThings(new([], [new(LedgerAccount.Player(1), LedgerAssets.Ore, 60), new(LedgerAccount.Thing(Silo.ThingId), LedgerAssets.Ore, 25)]), cell.Turn + 1);
+        var (told, log) = await WithAFullOutbox(cell, async (sends, told) =>
+        {
+            for (var presses = 1; presses <= 2; presses++)
+            {
+                sends(1, new ThrowAway(0, 50));
+                await Until(() => told.Count(t => t.Message is Emptied) >= presses);
+            }
+        });
+
+        Assert.Equal(Enumerable.Repeat(new Emptied((byte)EmptiedWhat.OneAtATime), 2), told.Select(t => t.Message).OfType<Emptied>());
+        Assert.Equal(2, log.Split(Environment.NewLine).Count(l => l.Contains("; throw-ore-1-1-10-", StringComparison.Ordinal) && l.EndsWith(" is taken back", StringComparison.Ordinal)));
+        Assert.Equal(60, cell.OreOf(1));
+        Assert.False(cell.HasPendingThings(1));
+    }
+
+    private static async Task Until(Func<bool> done)
+    {
+        for (var i = 0; i < 100 && !done(); i++)
+        {
+            await Task.Delay(50);
+        }
+    }
+
+    // A cell server whose ledger answers nothing, with as many bookings waiting for it as there is room for: what the players are
+    // told of what they press there, and the log.
+    private static async Task<(IReadOnlyList<(int PlayerId, IMessage Message)> Told, string Log)> WithAFullOutbox(
+        Cell cell, Func<Action<int, IMessage>, ConcurrentQueue<(int PlayerId, IMessage Message)>, Task> presses)
+    {
         var crates = string.Join(',', Enumerable.Repeat("{ \"xCm\": 90000, \"zCm\": 0 }", BookingOutbox.MaxWaiting));
         var preset = Preset.Parse($"{Json[..^1]}, \"crates\": [{crates}] }}");
         var map = preset.Partition.ToMap(1, []);
-        var told = new ConcurrentQueue<Emptied>();
+        var told = new ConcurrentQueue<(int PlayerId, IMessage Message)>();
         var full = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var nats = DispatchProxy.Create<INatsConnection, HearingConnection>();
         var wire = (HearingConnection)nats;
@@ -123,32 +204,23 @@ public class CellHostFetchTests
             {
                 full.TrySetResult();
             }
-            else if (subject == Subjects.ToPlayer && Codec.Decode(Codec.DecodeEnvelope(bytes).Payload) is Emptied emptied)
+            else if (subject == Subjects.ToPlayer && Codec.DecodeEnvelope(bytes) is var envelope)
             {
-                told.Enqueue(emptied);
+                told.Enqueue((envelope.PlayerId, Codec.Decode(envelope.Payload)));
             }
         };
         using var stopping = new CancellationTokenSource();
         await using var inbox = await CellInbox.OpenAsync(nats, 1, stopping.Token);
         using var log = new StringWriter();
-        var host = new CellHost(atTheSilo ? OneAtTheOpenSilo() : OneAtABackpack(backpack), preset, 1, 10, map, "abc", nats, inbox, log) { Clock = default };
+        var host = new CellHost(cell, preset, 1, 10, map, "abc", nats, inbox, log) { Clock = default };
         var running = host.RunAsync(stopping.Token);
         await full.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
-        for (var press = 1; press <= 2; press++)
-        {
-            wire.Deliver(Subjects.Cell(1, "state"), Codec.EncodeEnvelope(new Envelope(1, true, Codec.Encode(new EmptyBackpack(atTheSilo ? Silo.ThingId : backpack)))));
-            for (var i = 0; i < 100 && told.Count < press; i++)
-            {
-                await Task.Delay(50);
-            }
-        }
+        await presses((playerId, message) => wire.Deliver(Subjects.Cell(1, "state"), Codec.EncodeEnvelope(new Envelope(playerId, true, Codec.Encode(message)))), told);
 
         await stopping.CancelAsync();
         await running;
-
-        Assert.Equal(Enumerable.Repeat(new Emptied((byte)EmptiedWhat.OneAtATime), 2), told);
-        Assert.Contains("the booking outbox is full", log.ToString(), StringComparison.Ordinal);
+        return ([.. told], log.ToString());
     }
 
     private static Transfer ToTransfer(BookRequest b) => new(b.Key, b.From, b.To, b.Amount, b.Reason, b.Asset)

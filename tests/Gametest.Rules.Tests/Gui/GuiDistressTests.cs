@@ -539,6 +539,7 @@ public class GuiDistressTests
     [InlineData(EmptiedWhat.Took, 250, 0, 200, 2, EmptiedStays.Room, "You took 250 ore / 200 ore, 2 things left / You have no room for the rest.")]
     [InlineData(EmptiedWhat.Took, 450, 0, 0, 2, EmptiedStays.Along, "You took 450 ore / 2 things left / Only two things go with you.")]
     [InlineData(EmptiedWhat.Took, 250, 1, 200, 1, EmptiedStays.Room | EmptiedStays.Along, "You took 250 ore and 1 thing / 200 ore, 1 thing left / You have no room, and only two things go with you.")]
+    [InlineData(EmptiedWhat.Took, 25, 0, 0, 1, EmptiedStays.None, "You took 25 ore / 1 thing left")]
     [InlineData(EmptiedWhat.EnoughAlong, 0, 0, 0, 1, EmptiedStays.Along, "Only two things go with you / 1 thing stays here")]
     [InlineData(EmptiedWhat.EnoughAlong, 0, 0, 0, 2, EmptiedStays.Along, "Only two things go with you / 2 things stay here")]
     [InlineData(EmptiedWhat.NoRoom, 0, 0, 250, 0, EmptiedStays.Room, "You have no room for it / 250 ore stays here")]
@@ -668,6 +669,7 @@ public class GuiDistressTests
     [Theory]
     [InlineData(103, 2, 397, 0, EmptiedStays.Room, "You took 103 ore and 2 things / no room for the rest")]
     [InlineData(450, 1, 0, 1, EmptiedStays.Along, "You took 450 ore and 1 thing / only two go along")]
+    [InlineData(25, 0, 0, 1, EmptiedStays.None, "You took 25 ore / 1 thing left")]
     [InlineData(250, 1, 200, 1, EmptiedStays.Room | EmptiedStays.Along, "You took 250 ore and 1 thing / no room for the rest")]
     public void WhyTheRestStaysIsSaidToOneWhoKnows(int ore, int things, int oreLeft, int thingsLeft, EmptiedStays stays, string says)
     {

@@ -35,6 +35,7 @@ public partial class Match
     private bool bagOpen;
     private readonly BagSlots bagSlots = new();
     private readonly BagHand bagHand = new();
+    private readonly BesideOpen besideOpen = new();
     private int chosenSlot;
     private bool faulty;
     private ulong screenAtMs;
@@ -56,7 +57,7 @@ public partial class Match
     // Whether the mouse is the open bag's. It stays captured, so that nothing about leaving and taking a window is changed by it.
     private bool PointsInBag => bagOpen && Input.MouseMode == Input.MouseModeEnum.Captured;
 
-    // The slot under the pointer, or null for none; the chosen one until the pointer has been put anywhere.
+    // What is under the pointer, by Spots, or null for nothing; the chosen one until the pointer has been put anywhere.
     private int? SlotPointedAt => screen?.PointedAt is { } at ? screen.SlotAt(at) : chosenSlot;
 
     private int OwnId => welcome?.PlayerId ?? 0;
@@ -97,6 +98,10 @@ public partial class Match
             // The next time it opens the pointer is on the chosen one.
             bagHand.LetGo();
             screen.Point(null);
+            if (besideOpen.Shuts() is { } press)
+            {
+                connection?.SendReliable(press);
+            }
         }
 
         says.Look(new Link(connection?.IsUp ?? false, welcome is not null, groundReady, standing, faulty, (long)(now - Math.Min(now, lastWorldAtMs)), Covered: start?.IsSeen == false, XCm: (int)Math.Round(x * 100f), ZCm: (int)Math.Round(z * 100f)) { WasIn = WasIn }, (long)now);
@@ -116,6 +121,13 @@ public partial class Match
             screenAtMs = now;
             LookAhead(now);
             sees = SeesNow(now);
+            bagHand.Look(sees);
+            if (besideOpen.HasTurned(sees))
+            {
+                chosenSlot = GuiMatch.FirstBeside(sees) ?? chosenSlot;
+                screen.Point(null);
+            }
+
             var (before, under) = (chosenSlot, SlotPointedAt);
             Choose(bagHand.Chooses(under));
             if (under == before && chosenSlot != before)
@@ -124,6 +136,7 @@ public partial class Match
                 screen.Point(null);
             }
 
+            sees = sees with { HeldSpot = bagHand.Held, AskedSpot = bagHand.Asked };
             screenState = GuiMatch.StateOf(sees);
             var more = hasControls && keys.IsDown("words");
             screen.Show(oldScreen ? GuiMatch.WithoutOldLines(screenState) : screenState, more, TargetAt(), figureSide.Look(FigureAt()), (long)now);
@@ -213,12 +226,48 @@ public partial class Match
             says.Say(new Word(kind), (long)now);
         }
 
-        if (open != bagOpen)
+        if (open == bagOpen)
         {
-            bagOpen = open;
-            screenAtMs = 0;
-            GD.Print(bagOpen ? "match: the bag is open" : "match: the bag is closed");
+            return;
         }
+
+        if (open)
+        {
+            OpenBag(now);
+            return;
+        }
+
+        (bagOpen, screenAtMs) = (false, 0);
+        GD.Print("match: the bag is closed");
+    }
+
+    // With what stands within reach open beside it. However it is shut, LookAtScreen shuts that too.
+    private void OpenBag(ulong now)
+    {
+        bagOpen = true;
+        screenAtMs = 0;
+        GD.Print("match: the bag is open");
+        if (besideOpen.Opens(sees, (long)now) is { } press)
+        {
+            connection?.SendReliable(press);
+        }
+    }
+
+    // All that lies in a square, over to the other side of what is open beside the bag.
+    private void Cross(int spot)
+    {
+        if (GuiMatch.ToCross(sees, spot) is not { Count: > 0 } presses)
+        {
+            return;
+        }
+
+        foreach (var press in presses)
+        {
+            connection?.SendReliable(press);
+        }
+
+        stoops.Asked((long)Time.GetTicksMsec());
+        GD.Print($"match: over from slot {spot}");
     }
 
     private void Do(GuiDo does)
@@ -244,10 +293,20 @@ public partial class Match
                 stoops.Asked((long)Time.GetTicksMsec());
                 GD.Print("match: empty the backpack");
                 break;
-            case GuiDo.FetchOre:
-                AskFor(Silo.ThingId);
-                stoops.Asked((long)Time.GetTicksMsec());
-                GD.Print("match: fetch the ore");
+            case GuiDo.OpenBeside when !bagOpen:
+                OpenBag(Time.GetTicksMsec());
+                break;
+            case GuiDo.Cross:
+                Cross(sees.ChosenSlot);
+                break;
+            case GuiDo.ThrowAway when bagHand.Asked is { } asked:
+                foreach (var gone in GuiMatch.ToThrow(sees, asked))
+                {
+                    connection?.SendReliable(gone);
+                }
+
+                bagHand.LetGo();
+                GD.Print($"match: thrown away from slot {asked}");
                 break;
             case GuiDo.PickUp:
                 // Nothing on the screen is for E: the outpost or the server says why, as it always has.
@@ -262,11 +321,6 @@ public partial class Match
                 break;
             case GuiDo.PutOn when GuiMatch.ChosenIn(sees) is { } chosen:
                 Place(chosen.Id, GearPlaces.PlacesFor(CellThings.KindOf(chosen.Recipe))[0]);
-                break;
-            case GuiDo.PutDown when GuiMatch.ChosenIn(sees) is { } chosen:
-                connection?.SendReliable(new PutDown(chosen.Id));
-                stoops.Asked((long)Time.GetTicksMsec());
-                GD.Print("match: put down");
                 break;
         }
     }
@@ -330,26 +384,51 @@ public partial class Match
         }
     }
 
-    // The button down on one square and up on another moves what lies there. Where things lie is the player's own, so nobody is told.
+    // The button down on one square and up on another moves what lies there, sends it over to the other side, or asks whether it is to be
+    // thrown away. Where things lie in the bag is the player's own, so nobody is told.
     private void HandInBag(bool down)
     {
         screenAtMs = 0;
         if (down)
         {
             bagHand.Down(SlotPointedAt);
+            return;
         }
-        else if (bagHand.Up(SlotPointedAt) is { } move && bagSlots.Move(move.From, move.To))
+
+        if (bagHand.Up(SlotPointedAt) is not { } move)
         {
-            // Still the chosen one, also when the pointer has gone on before the next frame.
-            chosenSlot = move.To;
-            GD.Print($"match: moved in the bag from slot {move.From} to {move.To}");
+            return;
+        }
+
+        switch (BagDrop.Of(sees, move.From, move.To).Does)
+        {
+            case DropDoes.MovesInBag when bagSlots.Move(move.From, move.To):
+                // Still the chosen one, also when the pointer has gone on before the next frame.
+                chosenSlot = move.To;
+                GD.Print($"match: moved in the bag from slot {move.From} to {move.To}");
+                break;
+            case DropDoes.Crosses:
+                Cross(move.From);
+                break;
+            case DropDoes.AsksToThrow:
+                bagHand.Asks(move.From, sees);
+                screen?.Point(null);
+                GD.Print($"match: asks whether to throw away from slot {move.From}");
+                break;
         }
     }
 
-    // The wheel, when it has something to choose: the thing in the bag, or the way. Else it zooms, as it did.
+    // The wheel, when it has something to choose: the thing in the bag, or the way. A question it answers with no. Else it zooms, as it did.
     private bool WheelChooses(bool up)
     {
         var does = Items is { } items ? GuiKeys.Wheel(items) : WheelDo.Zoom;
+        if (does == WheelDo.Keep)
+        {
+            bagHand.LetGo();
+            screenAtMs = 0;
+            return true;
+        }
+
         if (does == WheelDo.Choose && bagHand.Held is not null)
         {
             // Not in the middle of a drag, which would be lost.
@@ -476,7 +555,10 @@ public partial class Match
         Evening = outpost.Evening,
         Clock = dayClock.HasTime ? DayClock.Face(dayClock.Now((long)now)) : null,
         ComradeSays = handoff is null ? null : comrade.Says,
-        BagOpen = bagOpen,
+        BagOpen = bagOpen && !besideOpen.Waits((long)now),
+        Beside = besideOpen.Told,
+        BesideAtMs = besideOpen.ToldAtMs,
+        BesideSlots = besideOpen.Slots,
         Slots = bagSlots.Look([.. thingsCarried.Where(t => t.Place == GearPlace.None)], oreCarried),
         ChosenSlot = chosenSlot,
         Things = crates.Seen,

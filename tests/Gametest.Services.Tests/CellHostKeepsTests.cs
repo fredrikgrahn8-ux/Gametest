@@ -27,6 +27,8 @@ public class CellHostKeepsTests
     // As it is filled, but for some ore: worth saving, and with no step done.
     private static readonly SavedSilo HardlyTouched = new([], 990, 70, 100, 0, false, 0, [], [], []);
 
+    private static readonly State AtSilo = new(Silo.XCm - 250, Silo.ZCm, 9_000);
+
     private readonly MemorySaveStore saves = new();
     private readonly MemoryLedgerStore ledger = new();
 
@@ -329,6 +331,97 @@ public class CellHostKeepsTests
         await server.PastASaveTurnAsync();
         Assert.Equal([$"loads the silo of cell server {fallen}: 2 of 4 steps done, 900 ore"], server.Log.Where(l => l.Contains("the silo of cell server", StringComparison.Ordinal)));
         Assert.Equal([0, 1], server.Saves.First(s => s.Silo is not null).Silo!.Done);
+    }
+
+    // The world is started again with a preset that begins the silo with its first steps done: what is kept of it stands, though less is done in it.
+    [Fact]
+    public async Task AKeptSiloIsTakenOverThePresetsStartAndNeverOverwritten()
+    {
+        await OneCellServer.SavedAsync(saves, 2, silo: HalfDone);
+        await using var server = new OneCellServer(saves, ledger, cell: WithTheLiftLeft(), silentTo: Subjects.SavingLoadThing);
+        await server.PastASaveTurnAsync();
+        Assert.DoesNotContain(server.Saves, s => s.Silo is not null);
+
+        await server.AnswerHeldAsync(Subjects.SavingLoadThing);
+
+        await server.UntilAsync(() => server.Saves.Any(s => s.Silo is not null));
+        Assert.All(server.Saves.Where(s => s.Silo is not null), s => Assert.Equal((2, 900), (s.Silo!.Done.Length, s.Silo.Ore)));
+        Assert.Equal(["loads the silo of cell server 2: 2 of 4 steps done, 900 ore"], server.Log.Where(l => l.Contains("load", StringComparison.Ordinal)));
+    }
+
+    // One puts its tool and some ore in the open silo and logs out, and all is closed. The next evening one begins in town, with the tool
+    // neither in its bag nor in its locker; and another, at the silo, sees both there and takes the tool. The preset is one that would begin
+    // the silo with the lift left.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhatWasPutInTheSiloLiesThereTheNextEvening(bool byAnotherServer)
+    {
+        var (_, tool) = await OneCellServer.FetchAsync(ledger);
+        foreach (var booking in new[] { ThingBookings.FillSilo(), ThingBookings.TakeOre(1, 475), ThingBookings.TakeOre(2, 500) })
+        {
+            await BookAsync(booking);
+        }
+
+        await OneCellServer.SavedAsync(saves, 1, silo: new SavedSilo([0, 1, 2, 3], 25, 100, 100, 0, false, 0, [], [], []));
+        await using (var first = new OneCellServer(saves, ledger, logOut: true))
+        {
+            await first.UntilAsync(() => first.Log.Contains("loads the silo of cell server 1: 4 of 4 steps done, 25 ore"));
+            first.Join(AtSilo);
+            await first.UntilAsync(() => first.Told<BackpackNow>().Any(b => b.Carried.Length == 2 && b.Ore == 475));
+            first.Send(new BesidePress((byte)BesideDo.In, (byte)BesideKind.Silo, Thing: tool));
+            await first.UntilAsync(() => first.Told<BackpackNow>()[^1].Carried.Length == 1);
+            first.Send(new BesidePress((byte)BesideDo.In, (byte)BesideKind.Silo, Ore: 50));
+            await first.UntilAsync(() => first.Told<BackpackNow>()[^1].Ore == 425);
+            await first.UntilAsync(() => first.Saves.Any(s => s.Silo is { Ore: 75 }));
+        }
+
+        await using var next = new OneCellServer(saves, ledger, server: byAnotherServer ? 2 : 1, fence: 20, cell: WithTheLiftLeft());
+        await next.UntilAsync(() => next.Log.Contains("loads the silo of cell server 1: 4 of 4 steps done, 75 ore"));
+        next.Join(OneCellServer.AtLocker);
+        next.Join(AtSilo, player: 2);
+        await next.UntilAsync(() => next.Told<BackpackNow>().Any(b => b.Ore == 425) && next.Told<LockerNow>().Any() && next.Told<BackpackNow>(2).Any(b => b.Ore == 500));
+        Assert.All(next.Told<BackpackNow>(), b => Assert.DoesNotContain(b.Carried, t => t.Id == tool));
+        Assert.All(next.Told<LockerNow>(), l => Assert.DoesNotContain(l.Things, t => t.Id == tool));
+
+        next.Send(new BesidePress((byte)BesideDo.Open, (byte)BesideKind.Silo), player: 2);
+        await next.UntilAsync(() => next.Told<BesideNow>(2).Any());
+        var there = next.Told<BesideNow>(2)[0];
+        Assert.Equal((75, tool), (there.Ore, Assert.Single(there.Things).Id));
+
+        next.Send(new BesidePress((byte)BesideDo.Out, (byte)BesideKind.Silo, Thing: tool), player: 2);
+        await next.UntilAsync(() => next.Told<BackpackNow>(2)[^1].Carried.Any(t => t.Id == tool) && next.Told<BesideNow>(2)[^1].Things.Length == 0);
+        Assert.Equal(LedgerAccount.Player(2), Assert.Single(await ledger.ThingsAsync(CancellationToken.None), t => t.Asset == LedgerAssets.Crate(tool)).Owner);
+    }
+
+    // Nothing is kept of it, or it moved here and has no row: it begins as the preset says, and that is nobody's work to save.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ThePresetsStartOfTheSiloIsNotSaved(bool keepsWorld)
+    {
+        var cell = WithTheLiftLeft();
+        await using (var server = new OneCellServer(saves, ledger, owners: keepsWorld ? null : (1, 2), keepsWorld: keepsWorld, cell: cell))
+        {
+            if (!keepsWorld)
+            {
+                await server.UntilAsync(() => server.All<OwnedReport>(Subjects.WorldOwned).Any());
+                server.IsGivenTheRest();
+            }
+
+            await server.UntilAsync(() => server.Log.Contains(keepsWorld ? "no silo is kept: it is as at the start" : "the silo moved here has no save; it starts fresh"));
+            await server.PastASaveTurnAsync();
+            Assert.DoesNotContain(server.Saves, s => s.Silo is not null);
+        }
+
+        Assert.Equal([0, 1, 2], cell.SiloSave()!.Done);
+    }
+
+    private static Cell WithTheLiftLeft()
+    {
+        var cell = new Cell { Outpost = true, Silo = true, TakesOre = true, SideBySide = true, TwoHands = true };
+        cell.BeginSiloAt(3);
+        return cell;
     }
 
     private static HandOver Wearing(int suit, int tool) => new(1, OneCellServer.AtLocker, 40, Carried: [suit, tool], Places: [Chest, Hand]);

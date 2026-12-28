@@ -59,7 +59,7 @@ public sealed partial class Cell
     }
 
     /// <summary>
-    /// Forgets an emptying or a fetch (<see cref="TryFetchOre"/>) that never went to the ledger, as if it had not been asked for:
+    /// Forgets an emptying, a fetch (<see cref="TryFetchOre"/>) or ore put back (<see cref="TryBesideOre"/>) or thrown away (<see cref="TryThrowOreAway"/>) that never went to the ledger, as if it had not been asked for:
     /// no answer to it will come.
     /// </summary>
     /// <param name="key">The booking's key.</param>
@@ -73,7 +73,7 @@ public sealed partial class Cell
     /// What came of the emptyings, and of the fetches from the silo (<see cref="TryFetchOre"/>), that the ledger has answered
     /// since the last call, each to who pressed.
     /// </summary>
-    /// <returns>Each presser, its answer, and the backpack or the silo it is about, by its thing's id.</returns>
+    /// <returns>Each presser, its answer, and the backpack or the silo it is about, by its thing's id; 0 for ore that was to be thrown away and was not.</returns>
     public IReadOnlyList<(int PlayerId, Emptied Message, int From)> EmptiedToTell()
     {
         var told = emptied.ToArray();
@@ -116,10 +116,11 @@ public sealed partial class Cell
     }
 
     // What a player's emptying takes out of a backpack, or its fetch out of the silo, while it is on its way to the ledger: it
-    // has its room, and its place among the few that go along, already. There is one at a time.
+    // has its room, and its place among the few that go along, already. There is one at a time. Ore that goes the other way is in
+    // its bag until it is booked.
     private (IEnumerable<int> Things, int Ore) OutOfABackpack(int playerId) =>
         emptyings.Values.FirstOrDefault(e => e.PlayerId == playerId) is { } on ? (on.Things, on.Ore)
-        : ([], fetches.Values.FirstOrDefault(f => f.PlayerId == playerId)?.Ore ?? 0);
+        : ([], fetches.Values.FirstOrDefault(f => f.PlayerId == playerId && f.Goes == OreGoes.FromSilo)?.Ore ?? 0);
 
     // Whether a thing is one of the few that go along with a player (Cell.Along.cs).
     private bool CountsAlong(int playerId, Member member, int thingId) =>

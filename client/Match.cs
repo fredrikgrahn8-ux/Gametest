@@ -170,7 +170,7 @@ public partial class Match : Node3D
     private readonly StoopsForThings stoops = new();
     private static readonly string[] TapActions =
     [
-        "way", "safely", "mark", "channels", "pick_up", "put_down", "give", "lamp", "hand", "wear", "old_screen", "bag", "fire", "ability_1", "ability_2",
+        "way", "safely", "mark", "channels", "pick_up", "give", "lamp", "hand", "wear", "old_screen", "bag", "fire", "ability_1", "ability_2",
         "come_along", "stroll",
     ];
 
@@ -1504,11 +1504,11 @@ public partial class Match : Node3D
                 gamepadPlays = true;
                 padShoulder = true;
                 break;
-            case InputEventJoypadButton when fromGamepad && (@event.IsActionPressed(actionNames["put_down"]) || @event.IsActionPressed(actionNames["give"])):
+            case InputEventJoypadButton when fromGamepad && (@event.IsActionPressed(actionNames["pad_ability_1"]) || @event.IsActionPressed(actionNames["give"])):
                 // The D-pad left and right: with work held they press the two abilities, read and cleared in _Process;
-                // without, they put down and give in BackpackKeys.
+                // without, the right one gives in BackpackKeys, and the left one does nothing.
                 gamepadPlays = true;
-                padAbility1Pressed |= @event.IsActionPressed(actionNames["put_down"]);
+                padAbility1Pressed |= @event.IsActionPressed(actionNames["pad_ability_1"]);
                 padAbility2Pressed |= @event.IsActionPressed(actionNames["give"]);
                 break;
             case InputEventJoypadButton or InputEventJoypadMotion when fromGamepad:
@@ -1882,6 +1882,10 @@ public partial class Match : Node3D
             case BackpackNow now when welcome is not null:
                 ShowBackpack(now);
                 break;
+            case BesideNow told when welcome is not null:
+                besideOpen.Take(told, (long)Time.GetTicksMsec());
+                screenAtMs = 0;
+                break;
             case DistressNow or BackpackNear or Emptied when welcome is not null:
                 says.Take(message, distress, (long)Time.GetTicksMsec());
                 break;
@@ -2149,9 +2153,9 @@ public partial class Match : Node3D
     }
 
     /// <summary>
-    /// The press edges of E, G, R, L, H and U: pick up the nearest crate the client sees within reach (0 when it sees none, the
-    /// server may know better), put down the first carried crate, give it to the nearest player within reach; H takes the
-    /// next tool after the one last held (Ruling 8).
+    /// The press edges of E, R, L, H and U: pick up the nearest crate the client sees within reach (0 when it sees none, the
+    /// server may know better), give the first carried crate to the nearest player within reach; H takes the next tool after the
+    /// one last held (Ruling 8). Nothing is put on the ground: what leaves the bag goes to what is open beside it, or is gone.
     /// </summary>
     private void BackpackKeys()
     {
@@ -2161,19 +2165,10 @@ public partial class Match : Node3D
             PickUpNearest();
         }
 
-        var (putDownPressed, givePressed) = (Tapped("put_down"), Tapped("give"));
-
-        // While work is held the D-pad left and right are the abilities, and put down and give do nothing (Ruling 7), nor while one lies there in a trial;
-        // the keys are still followed, so letting go of work does not fire a press made while working.
-        var backpackKeysAct = AbilityText.BackpackKeysAct(workHeld) && !LiesInTrial;
-        if (backpackKeysAct && putDownPressed)
-        {
-            connection?.SendReliable(new PutDown(carried.Length > 0 ? carried[0].Id : 0));
-            stoops.Asked((long)Time.GetTicksMsec());
-            GD.Print("match: put down");
-        }
-
-        if (backpackKeysAct && givePressed)
+        // While work is held the D-pad right is an ability, and gives nothing (Ruling 7), nor while one lies there in a trial; the key is still
+        // followed, so letting go of work does not fire a press made while working.
+        var givePressed = Tapped("give");
+        if (AbilityText.BackpackKeysAct(workHeld) && !LiesInTrial && givePressed)
         {
             Give();
         }
