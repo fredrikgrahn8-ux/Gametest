@@ -3,6 +3,14 @@ namespace Gametest.Rules.Fights;
 /// <summary>How much of its way a tracer goes, when something solid stands between the two.</summary>
 public static class ShotWay
 {
+    /// <summary>What is seen of one round on its way: the flash is where the muzzle is, whomever it is fired at, and only the tracer needs somewhere to go.</summary>
+    /// <param name="sinceMs">For how long it has been fired, in milliseconds.</param>
+    /// <param name="hasMuzzle">Whether there is a muzzle to fire it from.</param>
+    /// <param name="hasTarget">Whether the target is there.</param>
+    /// <returns>Whether the flash is seen, and whether the tracer is.</returns>
+    public static (bool Flash, bool Tracer) Round(long sinceMs, bool hasMuzzle, bool hasTarget) =>
+        (hasMuzzle && sinceMs is >= 0 and < ShotsShown.FlashMs, hasMuzzle && hasTarget && sinceMs is > 0 and < ShotsShown.FlightMs);
+
     /// <summary>
     /// What is between is judged from the one player's place to the other's, as the server judges it, and the tracer goes from the
     /// muzzle to the chest. So it ends as far along as the solid begins.

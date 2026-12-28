@@ -37,6 +37,21 @@ public sealed class ShotsShown
     /// <summary>For how long a shot is one of those that are shown, in milliseconds: nothing of it is seen longer.</summary>
     public const int ShownMs = 1_000;
 
+    /// <summary>For how long what came of an own shot waits for the shot itself to be shown, in milliseconds. They come in the same turn, and in either order.</summary>
+    public const int WaitMs = 100;
+
+    /// <summary>How long the sparks of a graze are seen, in milliseconds.</summary>
+    public const int GrazeMs = 200;
+
+    /// <summary>How long those of a hit are, in milliseconds.</summary>
+    public const int HitMs = 130;
+
+    /// <summary>How long the chips of a bite are, in milliseconds.</summary>
+    public const int BiteMs = 600;
+
+    /// <summary>How long the puff on a spent suit is, in milliseconds.</summary>
+    public const int PuffMs = 420;
+
     /// <summary>At most so many are drawn at a time.</summary>
     public const int MostAtATime = 24;
 
@@ -47,6 +62,9 @@ public sealed class ShotsShown
     private readonly Dictionary<(int Shooter, int Target, uint Turn), long> known = [];
     private long numbers;
 
+    // What is told of an own shot that has not been shown to go yet.
+    private (int Shooter, int Target, FightHeft? Heft, long AtMs)? early;
+
     /// <summary>What became of a press of the player's own: one that goes is fired, and one that is taken back before anybody has looked never was.</summary>
     /// <param name="shown">What is shown of the press.</param>
     /// <param name="ownId">The player's own number.</param>
@@ -56,11 +74,24 @@ public sealed class ShotsShown
     {
         if (shown.Went)
         {
-            Add(ownId, target, nowMs, fires: true, null, shown.Number);
+            var its = early;
+            early = null;
+            Add(ownId, target == 0 && its is { } told ? told.Target : target, nowMs, fires: true, null, shown.Number);
+            shots[^1].IsTold = its is not null;
+            if (its is { Heft: { } heft })
+            {
+                Add(ownId, its.Value.Target, nowMs + LandsMs, fires: false, heft);
+            }
         }
         else
         {
             shots.RemoveAll(s => s.Press == shown.Number && !s.IsSeen);
+
+            // It was not fired, so nothing will be told of it.
+            foreach (var shot in shots.Where(s => s.Press == shown.Number))
+            {
+                shot.IsTold = true;
+            }
         }
     }
 
@@ -84,10 +115,13 @@ public sealed class ShotsShown
             }
 
             FightHeft? heft = (FightHeft)shot.Heft is var it and (FightHeft.Graze or FightHeft.Hit or FightHeft.Bite) ? it : null;
-            var fires = shot.Shooter != 0 && shot.Shooter != ownId;
-            if (fires || heft is not null)
+            if (shot.Shooter == ownId)
             {
-                Add(shot.Shooter, shot.Target, shot.Shooter == ownId ? Landed(ownId, shot.Target, nowMs) : nowMs, fires, heft);
+                TakeOwn(ownId, shot.Target, heft, nowMs);
+            }
+            else if (shot.Shooter != 0 || heft is not null)
+            {
+                Add(shot.Shooter, shot.Target, nowMs, fires: shot.Shooter != 0, heft);
             }
         }
     }
@@ -97,6 +131,12 @@ public sealed class ShotsShown
     /// <returns>Each that has begun and is not over, in the order that they came.</returns>
     public IReadOnlyList<ShotSeenNow> Now(long nowMs)
     {
+        if (early is { } told && nowMs - told.AtMs >= WaitMs)
+        {
+            early = null;
+            AddHeft(told.Shooter, told.Target, told.AtMs + WaitMs, told.Heft);
+        }
+
         shots.RemoveAll(s => nowMs - s.Shot.AtMs >= ShownMs);
         if (shots.Count == 0)
         {
@@ -120,9 +160,64 @@ public sealed class ShotsShown
     public static IReadOnlyList<ShotSeenNow> Nearest(IReadOnlyList<ShotSeenNow> shots, Func<ShotSeenNow, double> metres) =>
         [.. shots.OrderBy(metres).Take(MostAtATime)];
 
-    // The own rounds may still be on their way when the server has said what came of them.
-    private long Landed(int ownId, int target, long nowMs) =>
-        shots.FindLast(s => s.Shot.Fires && s.Shot.Shooter == ownId) is { } last && last.Shot.Target == target ? Math.Max(nowMs, last.Shot.AtMs + LandsMs) : nowMs;
+    /// <summary>Those of the shots that are drawn: none that has nothing left to be seen, the player's own first, and then the nearest, by the end of its way that is the nearer.</summary>
+    /// <param name="shots">The shots.</param>
+    /// <param name="nowMs">The time, in milliseconds.</param>
+    /// <param name="ownId">The player's own number.</param>
+    /// <param name="muzzle">How far off a player's muzzle is; null for one who is not there or has none.</param>
+    /// <param name="chest">How far off a player's chest is; null for one who is not there.</param>
+    /// <param name="isSpent">Whether what is seen of a shot is the puff on a spent suit.</param>
+    /// <returns>At most <see cref="MostAtATime"/>.</returns>
+    public static IReadOnlyList<ShotSeenNow> Drawn(IReadOnlyList<ShotSeenNow> shots, long nowMs, int ownId, Func<int, double?> muzzle, Func<int, double?> chest, Func<ShotSeenNow, bool> isSpent) =>
+        Nearest(
+            [.. shots.Where(s => nowMs - s.AtMs < Lasts(s, isSpent))],
+            s => s.Shooter == ownId ? -1 : Math.Min(muzzle(s.Shooter) ?? double.MaxValue, chest(s.Target) ?? double.MaxValue));
+
+    // From when it is shown to when nothing is left of it, in milliseconds.
+    private static int Lasts(ShotSeenNow shot, Func<ShotSeenNow, bool> isSpent) => (shot.Fires ? LandsMs : 0) + shot.Heft switch
+    {
+        null => 0,
+        _ when isSpent(shot) => PuffMs,
+        FightHeft.Graze => GrazeMs,
+        FightHeft.Bite => BiteMs,
+        _ => HitMs,
+    };
+
+    // Of an own shot only what came of it is new, and at whom it was, if that was not known when it was fired.
+    private void TakeOwn(int ownId, int target, FightHeft? heft, long nowMs)
+    {
+        var last = shots.FindLast(s => s.Press is not null && s.Shot.Fires);
+        if (last is { IsTold: false })
+        {
+            last.IsTold = true;
+            last.Shot = last.Shot.Target == 0 ? last.Shot with { Target = target } : last.Shot;
+
+            // The rounds may still be on their way when the server has said what came of them.
+            AddHeft(ownId, target, Math.Max(nowMs, last.Shot.AtMs + LandsMs), heft);
+        }
+        else if (last is not null && nowMs < last.Shot.AtMs + LandsMs)
+        {
+            // While one is on its way no other can be about to go.
+            AddHeft(ownId, target, nowMs, heft);
+        }
+        else
+        {
+            if (early is { } before)
+            {
+                AddHeft(ownId, before.Target, nowMs, before.Heft);
+            }
+
+            early = (ownId, target, heft, nowMs);
+        }
+    }
+
+    private void AddHeft(int shooter, int target, long atMs, FightHeft? heft)
+    {
+        if (heft is not null)
+        {
+            Add(shooter, target, atMs, fires: false, heft);
+        }
+    }
 
     private void Add(int shooter, int target, long atMs, bool fires, FightHeft? heft, byte? press = null) =>
         shots.Add(new(new(shooter, target, atMs, fires, heft, ++numbers), press));
@@ -130,10 +225,13 @@ public sealed class ShotsShown
     // The press is null for all that the player has not pressed.
     private sealed class Shown(ShotSeenNow shot, byte? press)
     {
-        public ShotSeenNow Shot => shot;
+        public ShotSeenNow Shot { get; set; } = shot;
 
         public byte? Press => press;
 
         public bool IsSeen { get; set; }
+
+        // Whether what came of an own one has been told, or never will be.
+        public bool IsTold { get; set; }
     }
 }

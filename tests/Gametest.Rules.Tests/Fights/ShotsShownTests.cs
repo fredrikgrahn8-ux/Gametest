@@ -178,6 +178,130 @@ public class ShotsShownTests
         Assert.Equal([3, 2, 1], ShotsShown.Nearest([new(1, 9, 0, true, null, 1), new(2, 9, 0, true, null, 2), new(3, 9, 0, true, null, 3)], s => 10 - s.Shooter).Select(s => s.Shooter));
     }
 
+    // A press that came a little early is answered in the turn that the shot is told in: then what came of it is heard of before it has been shown to go.
+    [Fact]
+    public void AHeftToldBeforeTheShotWaitsForIt()
+    {
+        var shots = new ShotsShown();
+        shots.Take(Told(5, Shot(Me, Him, FightHeft.Bite)), Me, 1_000);
+        Assert.Empty(shots.Now(1_000));
+        shots.Own(Went(1), Me, Him, 1_016);
+        Assert.Equal([(Me, Him, 1_016, true, null)], Seen(shots, 1_016 + ShotsShown.LandsMs - 1));
+        Assert.Equal([(Me, Him, 1_016, true, null), (Me, Him, 1_016 + ShotsShown.LandsMs, false, FightHeft.Bite)], Seen(shots, 1_016 + ShotsShown.LandsMs));
+
+        // The next one has a heft of its own to wait for.
+        shots.Own(Went(2), Me, Him, 2_300);
+        Assert.Equal([(Me, Him, 2_300, true, null)], Seen(shots, 2_900));
+
+        // If it is never shown to go, the heft is shown all the same, once.
+        shots.Take(Told(40, Shot(Me, Him, FightHeft.Hit)), Me, 2_900);
+        shots.Take(Told(60, Shot(Me, Him, FightHeft.Graze)), Me, 5_000);
+        Assert.Empty(shots.Now(5_000 + ShotsShown.WaitMs - 1));
+        Assert.Equal([(Me, Him, 5_000 + ShotsShown.WaitMs, false, FightHeft.Graze)], Seen(shots, 5_000 + ShotsShown.WaitMs));
+        shots.Own(Went(3), Me, Him, 5_200);
+        Assert.Single(shots.Now(5_900), s => s.Heft is not null);
+
+        // And one that did nothing is not waited for, and leaves nothing behind.
+        shots.Take(Told(90, Shot(Me, Him, FightHeft.None)), Me, 8_000);
+        Assert.Empty(shots.Now(8_500));
+
+        // One whose heft was told before it is not waiting for another: the next is of the next.
+        shots.Take(Told(100, Shot(Me, Him, FightHeft.None)), Me, 9_000);
+        shots.Own(Went(4), Me, Him, 9_000);
+        shots.Take(Told(109, Shot(Me, Him)), Me, 9_900);
+        shots.Own(Went(5), Me, Him, 9_916);
+        Assert.DoesNotContain(shots.Now(9_916 + ShotsShown.LandsMs - 1), s => s.Heft is not null);
+        Assert.Contains((Me, Him, 9_916 + ShotsShown.LandsMs, false, FightHeft.Hit), Seen(shots, 9_916 + ShotsShown.LandsMs));
+    }
+
+    // One that was refused when it had been seen is not the one that is told of next.
+    [Fact]
+    public void AHeftIsNotOfAShotThatWasRefused()
+    {
+        var shots = new ShotsShown();
+        shots.Own(Went(1), Me, Him, 1_000);
+        Assert.Single(shots.Now(1_000));
+        shots.Own(No(1), Me, Him, 1_100);
+        shots.Take(Told(9, Shot(Me, Him)), Me, 1_500);
+        shots.Own(Went(2), Me, Him, 1_510);
+        Assert.Contains((Me, Him, 1_510 + ShotsShown.LandsMs, false, FightHeft.Hit), Seen(shots, 1_510 + ShotsShown.LandsMs));
+        Assert.DoesNotContain(Seen(shots, 1_510 + ShotsShown.LandsMs - 1), s => s.Heft is not null);
+    }
+
+    // Whoever marks somebody and fires at once does not know whom before the server has said it.
+    [Fact]
+    public void AnOwnShotGetsItsTargetFromWhatIsTold()
+    {
+        var shots = new ShotsShown();
+        shots.Own(Went(1), Me, 0, 1_000);
+        Assert.Equal([(Me, 0, 1_000, true, null)], Seen(shots, 1_000));
+        var number = shots.Now(1_000)[0].Number;
+        shots.Take(Told(9, Shot(Me, Him, FightHeft.None)), Me, 1_050);
+        Assert.Equal([(Me, Him, 1_000, true, null)], Seen(shots, 1_050));
+        Assert.Equal(number, shots.Now(1_050)[0].Number);
+
+        // The mark can be gone when the one that felled him is shown.
+        shots.Take(Told(30, Shot(Me, Him)), Me, 3_000);
+        shots.Own(Went(2), Me, 0, 3_000);
+        Assert.Equal([(Me, Him, 3_000, true, null)], Seen(shots, 3_000));
+    }
+
+    // The flash is where the muzzle is, whomever it is fired at; only the line needs somewhere to go.
+    [Theory]
+    [InlineData(0, true, true, true, false)]
+    [InlineData(20, true, true, true, true)]
+    [InlineData(20, true, false, true, false)]
+    [InlineData(50, true, true, false, true)]
+    [InlineData(80, true, true, false, false)]
+    [InlineData(20, false, true, false, false)]
+    [InlineData(-1, true, true, false, false)]
+    public void AFlashNeedsNoTarget(long sinceMs, bool muzzle, bool target, bool flash, bool tracer) =>
+        Assert.Equal((flash, tracer), ShotWay.Round(sinceMs, muzzle, target));
+
+    [Fact]
+    public void TheOwnShotIsDrawnAndTheNearestToEitherEnd()
+    {
+        // Mine at one far off, 30 shots at people some way off, and one fired beside me at one who is far off.
+        ShotSeenNow[] all = [.. Enumerable.Range(10, 30).Select(i => Fired(i, 100 + i)), Fired(5, 200), Fired(Me, 201)];
+        double Metres(int id) => id switch { Me => 80, 5 => 2, >= 200 => 90, >= 100 => id - 90, _ => 95 };
+        var drawn = Drawn(all, 100, Metres);
+        Assert.Equal(ShotsShown.MostAtATime, drawn.Count);
+        Assert.Equal([Me, 5, 10, 11], drawn.Take(4).Select(s => s.Shooter));
+
+        // What is not there is no nearer for it.
+        Assert.Equal([11, 10], ShotsShown.Drawn([Fired(10, 0), Fired(11, 12)], 0, Me, _ => null, id => id == 0 ? null : 50, _ => false).Select(s => s.Shooter));
+    }
+
+    [Fact]
+    public void WhatIsOverTakesNoPlace()
+    {
+        // Thirty near that did nothing, and one farther off that has just begun.
+        ShotSeenNow[] all = [.. Enumerable.Range(10, 30).Select(i => Fired(i, 100)), new(50, 51, 300, true, null, 99)];
+        Assert.DoesNotContain(Drawn(all, ShotsShown.LandsMs - 1, id => id), s => s.Shooter == 50);
+        Assert.Equal([50], Drawn(all, 300, id => id).Select(s => s.Shooter));
+
+        // What came of it is seen for so long after it has landed, or from the start of one that is not seen fired.
+        foreach (var (heft, spent, lasts) in new[]
+                 {
+                     (FightHeft.Graze, false, ShotsShown.GrazeMs), (FightHeft.Hit, false, ShotsShown.HitMs), (FightHeft.Bite, false, ShotsShown.BiteMs),
+                     (FightHeft.Graze, true, ShotsShown.PuffMs), (FightHeft.Bite, true, ShotsShown.PuffMs),
+                 })
+        {
+            foreach (var fires in new[] { true, false })
+            {
+                var ends = lasts + (fires ? ShotsShown.LandsMs : 0);
+                Assert.True(ends < ShotsShown.ShownMs);
+                Assert.Single(ShotsShown.Drawn([new(Him, 3, 0, fires, heft, 1)], ends - 1, Me, _ => 1, _ => 1, _ => spent));
+                Assert.Empty(ShotsShown.Drawn([new(Him, 3, 0, fires, heft, 1)], ends, Me, _ => 1, _ => 1, _ => spent));
+            }
+        }
+    }
+
+    private static ShotSeenNow Fired(int shooter, int target) => new(shooter, target, 0, true, null, shooter);
+
+    private static IReadOnlyList<ShotSeenNow> Drawn(ShotSeenNow[] all, long nowMs, Func<int, double> metres) =>
+        ShotsShown.Drawn(all, nowMs, Me, id => metres(id), id => metres(id), _ => false);
+
     [Fact]
     public void ABurstIsThreeRounds()
     {

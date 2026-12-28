@@ -95,7 +95,7 @@ public partial class Match
     {
         if (shotView is not null)
         {
-            shotView.Show([.. shots.Now(now).Where(s => !s.Fires || NodeOf(s.Shooter) is not null)], now, shotStage!);
+            shotView.Show([.. shots.Now(now).Where(s => !s.Fires || NodeOf(s.Shooter) is not null)], now, shotStage!, OwnId);
         }
     }
 

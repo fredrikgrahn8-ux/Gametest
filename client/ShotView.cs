@@ -47,7 +47,7 @@ internal sealed partial class ShotView : Node3D
     private static readonly Color Warm = new(3.2f, 1.9f, 0.9f);
     private static readonly Color Sparking = new(4f, 2.3f, 0.9f);
     private static readonly Color Dull = new(0.17f, 0.17f, 0.18f);
-    private static readonly Color Dark = new(0.03f, 0.03f, 0.032f);
+    private static readonly Color Dark = new(0.012f, 0.012f, 0.013f);
     private static readonly Vector3 Falls = 9.8f * Vector3.Down;
 
     private readonly Dictionary<long, Place> places = [];
@@ -92,7 +92,8 @@ internal sealed partial class ShotView : Node3D
     /// <param name="shots">What is shown now.</param>
     /// <param name="nowMs">The time, in milliseconds.</param>
     /// <param name="stage">Those who stand there.</param>
-    public void Show(IReadOnlyList<ShotSeenNow> shots, long nowMs, ShotStage stage)
+    /// <param name="ownId">The player's own number: the own shots are drawn however many there are.</param>
+    public void Show(IReadOnlyList<ShotSeenNow> shots, long nowMs, ShotStage stage, int ownId)
     {
         if (shots.Count == 0 && places.Count == 0)
         {
@@ -110,10 +111,9 @@ internal sealed partial class ShotView : Node3D
 
         // The eye opens at night, and what shines by itself is not to shine more for it.
         eye = GetWorld3D().Environment?.TonemapExposure ?? 1;
-        if (shots.Count > ShotsShown.MostAtATime)
-        {
-            shots = ShotsShown.Nearest(shots, s => (stage.Chest(s.Target) ?? stage.Muzzle(s.Shooter)) is { } at ? at.DistanceTo(camera.GlobalPosition) : double.MaxValue);
-        }
+        shots = ShotsShown.Drawn(
+            shots, nowMs, ownId, id => stage.Muzzle(id)?.DistanceTo(camera.GlobalPosition), id => stage.Chest(id)?.DistanceTo(camera.GlobalPosition),
+            s => places.TryGetValue(s.Number, out var place) && place.Struck is { IsSpent: true });
 
         foreach (var (number, place) in places.Where(p => !shots.Any(s => s.Number == p.Key)).ToArray())
         {
@@ -154,10 +154,16 @@ internal sealed partial class ShotView : Node3D
                 place.Ways[round] = WayOf(shot, stage, round);
             }
 
-            if (place.Ways[round] is { From: { } from } way)
+            var way = place.Ways[round];
+            var (flash, tracer) = ShotWay.Round(since, way.From is not null, way.To is not null);
+            if (flash)
             {
-                Flash(stage.Muzzle(shot.Shooter) ?? from, way.To, place.Light, since);
-                Fly(from, way.To, since);
+                Flash(stage.Muzzle(shot.Shooter) ?? way.From!.Value, way.To, place.Light, since);
+            }
+
+            if (tracer)
+            {
+                Fly(way.From!.Value, way.To!.Value, since);
             }
         }
 
@@ -183,9 +189,14 @@ internal sealed partial class ShotView : Node3D
 
     private static Way WayOf(ShotSeenNow shot, ShotStage stage, int round)
     {
-        if (stage.Muzzle(shot.Shooter) is not { } from || stage.Chest(shot.Target) is not { } chest)
+        if (stage.Muzzle(shot.Shooter) is not { } from)
         {
-            return new(true, null, default);
+            return new(true, null, null);
+        }
+
+        if (stage.Chest(shot.Target) is not { } chest)
+        {
+            return new(true, from, null);
         }
 
         // No two rounds go through the same hole.
@@ -193,15 +204,11 @@ internal sealed partial class ShotView : Node3D
         return new(true, from, from.Lerp(to, (float)stage.Share(shot, from, to)));
     }
 
-    private void Flash(Vector3 muzzle, Vector3 to, OmniLight3D light, long sinceMs)
+    // Where it is not known which way it goes, the flash is only round the muzzle.
+    private void Flash(Vector3 muzzle, Vector3? to, OmniLight3D light, long sinceMs)
     {
-        if (sinceMs >= ShotsShown.FlashMs)
-        {
-            return;
-        }
-
         var left = 1 - (sinceMs / (float)ShotsShown.FlashMs);
-        var ahead = muzzle.IsEqualApprox(to) ? Vector3.Up : muzzle.DirectionTo(to);
+        var ahead = to is { } there ? muzzle.DirectionTo(there) : Vector3.Zero;
         flashes.Add(new Transform3D(Basis.FromScale(FlashMetres * (0.6f + (0.4f * left)) * Vector3.One), muzzle + (0.05f * ahead)), Light(Warm, left));
         Streak(muzzle, muzzle + (0.2f * ahead), 0.018f, SparkPoints, Light(Warm, left));
         (light.Visible, light.Position, light.LightEnergy) = (true, muzzle + (0.12f * ahead), LightEnergy * left / eye);
@@ -212,7 +219,7 @@ internal sealed partial class ShotView : Node3D
     {
         var length = from.DistanceTo(to);
         var tip = length * sinceMs / ShotsShown.FlightMs;
-        if (sinceMs <= 0 || tip - TracerMetres >= length || sinceMs >= ShotsShown.FlightMs)
+        if (tip - TracerMetres >= length)
         {
             return;
         }
@@ -232,7 +239,7 @@ internal sealed partial class ShotView : Node3D
     {
         if (isSpent)
         {
-            Puff(at, ahead is { } to ? -to : Vector3.Up, number, t);
+            Puff(at, ahead ?? camera!.GlobalPosition.DirectionTo(at), number, t);
             return;
         }
 
@@ -244,7 +251,7 @@ internal sealed partial class ShotView : Node3D
             for (var i = 0; i < GrazeSparks; i++)
             {
                 var way = (past + (0.34f * (Chance(number, 20 + i) + 0.3f) * side) + (0.3f * (Chance(number, 30 + i) - 0.35f) * Side(past, side))).Normalized();
-                Spark(at + (PastMetres * side), way * (9 + (4 * Chance(number, 40 + i))), 0.34f, 0.0045f, t, 0.2f);
+                Spark(at + (PastMetres * side), way * (9 + (4 * Chance(number, 40 + i))), 0.34f, 0.0045f, t, ShotsShown.GrazeMs / 1_000f);
             }
 
             return;
@@ -253,7 +260,7 @@ internal sealed partial class ShotView : Node3D
         var back = ahead is { } went ? -went : Vector3.Up;
         for (var i = 0; i < BackSparks; i++)
         {
-            Spark(at, Round(back, 0.55f, number, 50 + (3 * i)) * (3 + (3 * Chance(number, 90 + i))), 0.13f, 0.006f, t, 0.13f);
+            Spark(at, Round(back, 0.55f, number, 50 + (3 * i)) * (3 + (3 * Chance(number, 90 + i))), 0.13f, 0.006f, t, ShotsShown.HitMs / 1_000f);
         }
 
         if (heft == FightHeft.Bite)
@@ -280,7 +287,7 @@ internal sealed partial class ShotView : Node3D
 
     private void Chip(Vector3 from, Vector3 speed, long number, float t)
     {
-        const float lasts = 0.6f;
+        const float lasts = ShotsShown.BiteMs / 1_000f;
         if (t >= lasts)
         {
             return;
@@ -292,19 +299,21 @@ internal sealed partial class ShotView : Node3D
         chips.Add(new Transform3D(turned.ScaledLocal(size), at), Dull);
     }
 
-    private void Puff(Vector3 at, Vector3 back, long number, float t)
+    // It comes out beside the arm and rises past the shoulder: before dark clothes nobody would see it.
+    private void Puff(Vector3 at, Vector3 ahead, long number, float t)
     {
-        const float lasts = 0.36f;
+        const float lasts = ShotsShown.PuffMs / 1_000f;
         if (t >= lasts)
         {
             return;
         }
 
         var part = t / lasts;
+        var side = Side(ahead) * (Chance(number, 1) < 0.5f ? 1 : -1);
         for (var i = 0; i < Puffs; i++)
         {
-            var goes = Round(back, 0.7f, number, 170 + (3 * i)) * (0.42f * Mathf.Sqrt(part) * (0.5f + (0.5f * Chance(number, 180 + i))));
-            puffs.Add(new Transform3D(Basis.FromScale((0.3f + (0.55f * Mathf.Sqrt(part))) * Vector3.One), at + goes), Dark with { A = 0.9f * (1 - part) });
+            var goes = ((PastMetres + (0.25f * Mathf.Sqrt(part) * (0.4f + Chance(number, 170 + i)))) * side) + (((0.17f * i) + (0.6f * Mathf.Sqrt(part)) - 0.05f) * Vector3.Up);
+            puffs.Add(new Transform3D(Basis.FromScale((0.36f + (0.5f * Mathf.Sqrt(part))) * Vector3.One), at + goes), Light(Dark) with { A = 0.95f * (1 - (part * part)) });
         }
     }
 
@@ -342,8 +351,8 @@ internal sealed partial class ShotView : Node3D
     // The same number for the same shot in every picture, 0 to 1.
     private static float Chance(long number, int which) => (float)(((number * 0.6180339887) + (which * 0.7548776662) + (which * number * 0.3819660113)) % 1);
 
-    // Where a round goes; without a muzzle it is not drawn.
-    private readonly record struct Way(bool IsKnown, Vector3? From, Vector3 To);
+    // Where a round goes; without a muzzle it is not drawn, and without a target only its flash is.
+    private readonly record struct Way(bool IsKnown, Vector3? From, Vector3? To);
 
     /// <summary>What is remembered of one shot while it is drawn.</summary>
     private sealed class Place(OmniLight3D light)
