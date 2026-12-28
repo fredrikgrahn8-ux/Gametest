@@ -65,8 +65,8 @@ public sealed partial class Cell
     /// The player's window is gone. From this turn on the body stands with its hands at rest: its work and a safe run of its
     /// stop, a thing on its way onto it stays where it was, its mark and its lock are dropped, and its lamp stays as it was. The
     /// clock starts, unless a logout counts already. For one who is down in a world with the distress signal it is the call for
-    /// help, and the clock waits until it stands. Of one that is expected here (<see cref="Expect"/>) the cell remembers it, and
-    /// takes it up without a client.
+    /// help; there, and in a trial, the clock waits until it stands. Of one that is expected here (<see cref="Expect"/>) the cell
+    /// remembers it, and takes it up without a client.
     /// </summary>
     /// <param name="playerId">The player.</param>
     /// <returns>False when there is no such member here.</returns>
@@ -166,7 +166,7 @@ public sealed partial class Cell
     /// <summary>
     /// The members whose bodies go in a turn, for the host to take away (<see cref="Leave"/>): the clock is over, and nothing of
     /// theirs is on its way to the ledger, or it has been waited for <see cref="ThingsWaitTurns"/>. Nobody who is down in a world
-    /// with the distress signal. Without <see cref="LogOut"/> everyone whose window is gone, at once. It changes nothing.
+    /// with the distress signal, or in a trial. Without <see cref="LogOut"/> everyone whose window is gone, at once. It changes nothing.
     /// </summary>
     /// <param name="turn">The turn.</param>
     /// <returns>The players, in the order of their ids.</returns>
@@ -234,15 +234,15 @@ public sealed partial class Cell
         }
     }
 
-    // One who is down does not leave: with the distress signal it wakes first, and is called for when nobody sits there to call;
-    // without it a logout that was asked for ends, and only a body whose window is gone goes as it lies. A body on its feet with no
-    // window has a clock, which is over at once in a town and only grows longer under threat.
+    // One who is down does not leave: with the distress signal it wakes first, and is called for when nobody sits there to call; in a
+    // trial it stands up first; without either a logout that was asked for ends, and only a body whose window is gone goes as it
+    // lies. A body on its feet with no window has a clock, which is over at once in a town and only grows longer under threat.
     private void KeepLeaving(int playerId, Member member)
     {
-        if (member.Condition.Body == BodyState.Downed && (HasDistress || !member.Away))
+        if (member.Condition.Body == BodyState.Downed && (GetsUpHere || !member.Away))
         {
             member.Stay();
-            member.CalledAt ??= member.Away ? Turn : null;
+            member.CalledAt ??= HasDistress && member.Away ? Turn : null;
         }
         else if (member.Away && member.LeavesAt == 0)
         {
@@ -326,7 +326,7 @@ public sealed partial class Cell
             var saved = save?.Player;
             var member = isShown
                 ? new Member(bridge.State, null, bridge.Place, bridge.Helmet, bridge.Condition, bridge.ShotTurn, bridge.Credit)
-                : new Member(saved!.State, null, saved.Place, (HelmetKind)saved.Helmet, new Condition(saved.Suit, (BodyState)saved.Body), saved.ShotTurn, new TurnCredit(Turn));
+                : new Member(saved!.State, null, saved.Place, (HelmetKind)saved.Helmet, ConditionOf(save!), saved.ShotTurn, new TurnCredit(Turn));
             member.IsTakenUpAlone = true;
             AddTakenUp(playerId, member, saved);
             takenUpAlone.Add(playerId);
@@ -389,7 +389,7 @@ public sealed partial class Cell
         public void LetGo()
         {
             (Away, AskedAt) = (true, null);
-            (LastTurn, Previous) = (null, null);
+            (LastTurn, HeardTurn, Previous) = (null, null, null);
             Working = false;
             Gear.Cancel();
         }
@@ -399,7 +399,7 @@ public sealed partial class Cell
         {
             Away = false;
             Stay();
-            (LastTurn, Previous) = (null, null);
+            (LastTurn, HeardTurn, Previous, SaysItLiesAt) = (null, null, null, null);
             Working = false;
             HeardAt = turn;
             SetPress(0, spent: false);
@@ -412,6 +412,7 @@ public sealed partial class Cell
             DistressTold = null;
             IsToldOfBackpacks = false;
             LeavingTold = null;
+            TrialTold = null;
         }
     }
 }

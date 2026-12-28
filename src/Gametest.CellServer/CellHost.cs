@@ -522,7 +522,7 @@ public sealed partial class CellHost
             if (Codec.TryDecodeInternal<LoadReply>(data) is { } loaded && loaded.IsValid())
             {
                 loadsPending.Remove(loaded.Server);
-                var players = Saves.OfTakeover(loaded.Players, turn, KeepsWorld, cell.HasDistress);
+                var players = Saves.OfTakeover(loaded.Players, turn, KeepsWorld, cell.HasDistress || cell.Trial is not null);
                 cell.TakeSave(players);
                 log.WriteLine(string.Create(
                     CultureInfo.InvariantCulture,
@@ -1114,6 +1114,7 @@ public sealed partial class CellHost
         var states = cell.Members.ToDictionary(m => m.PlayerId, m => m.State);
         cell.SetDay(Clock, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         var ticks = cell.Tick(turn);
+        TellOfTrial(toPlayers);
         foreach (var (playerId, call) in cell.CallsToTell())
         {
             toPlayers.Add((playerId, true, call));

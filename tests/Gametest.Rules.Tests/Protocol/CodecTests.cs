@@ -868,7 +868,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsFortyThree() => Assert.Equal(43, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsFortyFour() => Assert.Equal(44, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()
@@ -975,6 +975,17 @@ public class CodecTests
         var fields = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(now))!;
         Assert.Equal(45, Convert.ToInt32(fields[0], CultureInfo.InvariantCulture));
         Assert.Equal([-1L, 4_711L, 5_000L], ((object[])fields[1]).Select(f => Convert.ToInt64(f, CultureInfo.InvariantCulture)));
+    }
+
+    [Fact]
+    public void TheMessageOfATrialRoundTripsWithTheUnionTagFortySix()
+    {
+        var now = new TrialNow((byte)TrialState.Down, 60, (byte)TrialHit.AimedShot, 2);
+        Assert.Equal(now, MessagePackSerializer.Deserialize<IMessage>(Codec.Encode(now)));
+
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(now))!;
+        Assert.Equal(46, Convert.ToInt32(fields[0], CultureInfo.InvariantCulture));
+        Assert.Equal([1L, 60L, 1L, 2L], ((object[])fields[1]).Select(f => Convert.ToInt64(f, CultureInfo.InvariantCulture)));
     }
 
     [Fact]

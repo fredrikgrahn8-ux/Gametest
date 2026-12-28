@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Gametest.Logic;
+using Gametest.Logic.Places;
 using Gametest.Logic.Things;
 using Gametest.Rules.Protocol;
 
@@ -51,6 +52,9 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
 
     /// <summary>Whether a body outlives its window and stands for <see cref="Gametest.Logic.Outposts.LogOut"/> seconds; the preset's "logOut". Without it a closed window's body goes in the same turn.</summary>
     public bool LogOut { get; init; }
+
+    /// <summary>When one who fell stands up and when all are whole, in a world where a fall costs nothing; the preset's "trial", null without. Never with the outpost.</summary>
+    public TrialRules? Trial { get; init; }
 
     /// <summary>The ore each player who joins is handed out of the silo, for a trial of one step; the preset's "startOre", 0 without. Needs the silo.</summary>
     public int StartOre { get; init; }
@@ -111,6 +115,11 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             throw new InvalidDataException("The preset has the distress signal but no outpost; the outpost is where one wakes.");
         }
 
+        if (file.Trial is not null && file.Outpost)
+        {
+            throw new InvalidDataException("The preset is a trial and has the outpost; in a world with the outpost a fall has its price.");
+        }
+
         if (file.Clock is { Waits: true } && (!file.Outpost || file.Clock.Fixed))
         {
             throw new InvalidDataException("The preset's clock waits for the first to leave town: that needs the outpost and a clock that is not fixed.");
@@ -144,6 +153,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             BuoyLine = file.BuoyLine,
             Distress = file.Distress,
             LogOut = file.LogOut,
+            Trial = file.Trial?.ToRules(),
             Crates = [.. (file.Crates ?? []).Select((c, i) => (i + 1, c.XCm, c.ZCm, ParseRecipe(c.Recipe, i + 1)))],
             Charges = [.. (file.Crates ?? []).Select((c, i) => (Id: i + 1, ChargeWh: ParseCharge(c, i + 1))).Where(c => c.ChargeWh >= 0)],
         };
@@ -188,7 +198,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
         _ => throw new InvalidDataException($"Place {placeNumber} of the preset has the helmet \"{helmet}\"; it can be simple or sensor."),
     };
 
-    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather, bool WorkSites, bool Silo, List<CrateFile>? Crates, bool Repair, bool Outpost, int StartOre, bool BuoyLine, bool Distress, bool LogOut, bool Car);
+    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather, bool WorkSites, bool Silo, List<CrateFile>? Crates, bool Repair, bool Outpost, int StartOre, bool BuoyLine, bool Distress, bool LogOut, bool Car, TrialFile? Trial);
 
     // A crate's "recipe": "first" or "heavy", in lower case; a missing one is first, any other value is refused.
     private static CrateRecipe ParseRecipe(string? recipe, int crateNumber) => recipe switch
@@ -221,6 +231,19 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
     }
 
     private sealed record CrateFile(int XCm, int ZCm, string? Recipe, int? ChargeWh);
+
+    // A "trial": both figures in whole seconds; one left out reads as 0 and is refused with the rest.
+    private sealed record TrialFile(int UpAfterSeconds, int WholeAfterSeconds)
+    {
+        private const int MostSeconds = 60;
+
+        public TrialRules ToRules() =>
+            UpAfterSeconds >= 1 && WholeAfterSeconds > UpAfterSeconds && WholeAfterSeconds <= MostSeconds
+                ? new TrialRules(Turns(UpAfterSeconds), Turns(WholeAfterSeconds))
+                : throw new InvalidDataException($"The preset's trial stands up after {UpAfterSeconds} and is whole after {WholeAfterSeconds} seconds; whole seconds from 1 to {MostSeconds} are needed, the second the larger.");
+
+        private static uint Turns(int seconds) => (uint)(seconds * 1000 / TurnClock.TurnMilliseconds);
+    }
 
     private sealed record ClockFile(string? StartAt, bool Fixed, bool Waits)
     {

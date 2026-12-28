@@ -9,7 +9,8 @@ namespace Gametest.CellServer;
 
 // A world that is kept (docs/superpowers/specs/2026-12-26-inventory-design.md, "A world that is kept"): what one wore is read
 // when it comes in, and how the silo was left when this server begins. Until that is read nothing is saved over it. In a world
-// without a name nothing here is asked, said or saved, but for the players where a body outlives its window (CellHost.Leaving.cs).
+// without a name nothing here is asked, said or saved, but for the players where a body outlives its window (CellHost.Leaving.cs), and
+// where one practises for whoever falls, stands up or is heard from its start, which is saved at once (CellHost.Trial.cs).
 public sealed partial class CellHost
 {
     // How often the same thing is asked for, and after how long it is said that no answer has come.
@@ -166,8 +167,10 @@ public sealed partial class CellHost
     {
         if (!KeepsPlayers)
         {
+            // Where one practises the fall and the standing up are saved at once also in a world without a name (CellHost.Trial.cs).
+            IReadOnlyList<HandOver> all = cell.Trial is null ? players : [.. players.Concat(saveNow.Order().Select(cell.SaveOf).OfType<HandOver>()).DistinctBy(p => p.PlayerId)];
             saveNow.Clear();
-            return players;
+            return all;
         }
 
         foreach (var playerId in toWear.Keys.Where(id => !cell.WaitsToWear(id)).ToList())

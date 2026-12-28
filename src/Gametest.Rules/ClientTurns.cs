@@ -41,6 +41,12 @@ public sealed class ClientTurns
         return ticksPerSecond / turnsPerSecond;
     }
 
+    /// <summary>
+    /// The next tick that is not held completes a turn, however few have gone since the last. So the first that is heard of a body in a
+    /// new place is that it is there, and not a step it has already taken from it.
+    /// </summary>
+    public void SendNext() => ticks = TicksPerTurn - 1;
+
     /// <summary>One physics tick: the turn to send a state with when this tick completes a turn, else null. Held, nothing counts.</summary>
     public uint? Tick(bool held)
     {

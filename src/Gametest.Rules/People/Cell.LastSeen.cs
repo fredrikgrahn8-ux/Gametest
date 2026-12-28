@@ -12,6 +12,6 @@ public sealed partial class Cell
     /// <param name="playerId">The player.</param>
     public LastSeen? LastSeenOf(int playerId) =>
         members.TryGetValue(playerId, out var member)
-            ? new LastSeen(member.State, (byte)member.Condition.Suit, (byte)member.Condition.Body, LiesDown(playerId, out _) ? member.CalledAt ?? Turn : 0)
+            ? new LastSeen(member.State, (byte)member.Condition.Suit, (byte)member.Condition.Body, HasDistress && LiesDown(playerId, out _) ? member.CalledAt ?? Turn : 0)
             : null;
 }

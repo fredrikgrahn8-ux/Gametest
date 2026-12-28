@@ -531,6 +531,8 @@ public class CellDistressTests
         Assert.Equal(ThingAction.Refused(ThingRefusal.NoOneToGive), cell.TryGive(2, others, 1, world.Turn));
         Assert.NotNull(cell.TryGive(2, others, 3, world.Turn).Booking);
         Assert.Null(cell.TryPlace(1, mine, (byte)Gametest.Logic.Things.GearPlace.Tool, world.Turn));
+        Assert.Null(cell.TryUseAbility(1, mine, 1));
+        Assert.NotNull(world.Cell(2).TryUseAbility(2, others, 1));
         Assert.Equal(default, cell.TryEmpty(1, First, OutpostWorld.By(2), world.Turn));
         world.Run(20);
         Assert.Equal([Row(1, 2), Row(1, 3)], world.Owned(LedgerAccount.Player(1)));

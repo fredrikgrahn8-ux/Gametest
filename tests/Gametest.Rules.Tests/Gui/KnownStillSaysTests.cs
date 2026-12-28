@@ -35,6 +35,13 @@ public class KnownStillSaysTests
     public void ThatOneMoreHitTakesOneDownIsADanger() =>
         Assert.Equal("Suit 0 % / you are hurt / one more hit downs you", Known(new() { Suit = new(0, BodyState.Damaged) }, GuiKind.Self));
 
+    // Where one practises, what hit and when one stands up are told in every fall, however many there have been.
+    [Theory]
+    [InlineData(1, "You are down / an aimed shot from Player 1 / 6 s")]
+    [InlineData(0, "You are down / an aimed shot / you stand up in 6 s")]
+    public void WhatHitAndTheSecondsAreTheState(byte by, string says) =>
+        Assert.Equal(says, Known(new() { Word = new(WordKind.Down), Trial = new(6, TrialHit.AimedShot, by), Suit = new(0, BodyState.Downed) }, GuiKind.Word));
+
     [Theory]
     [InlineData(WordKind.Fault, "The game cannot go on / F3 says why")]
     [InlineData(WordKind.Trouble, "Something went wrong / F3 says what")]

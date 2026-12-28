@@ -4,7 +4,7 @@ using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Gui;
 
-/// <summary>The moments of one who falls, calls for help, wakes and walks back to the backpack, for the tests and the bench.</summary>
+/// <summary>The moments of one who falls, calls for help, wakes and walks back to the backpack, and of one who falls where one practises, for the tests and the bench.</summary>
 public static partial class GuiStates
 {
     /// <summary>Each of them, in their own order.</summary>
@@ -19,6 +19,10 @@ public static partial class GuiStates
         new("help is on its way", Fallen(new(14) { LeavesBackpack = true, Called = true })) { Still = 9 },
         new("you wake soon", Fallen(new(0) { LeavesBackpack = true })) { Still = 9 },
         new("down, and the server is silent", Fallen(new(14) { LeavesBackpack = true, Called = true }) with { Word = new(WordKind.Silent, 5) }) { Still = 9 },
+        new("down in a trial, and who shot was seen", FallenInATrial(new(6, TrialHit.AimedShot, 1))) { Still = 9 },
+        new("down in a trial, and nobody was seen", FallenInATrial(new(3, TrialHit.AimedShot, 0))) { Still = 9 },
+        new("you stand up soon", FallenInATrial(new(0, TrialHit.AimedShot, 0))) { Still = 9 },
+        new("whole again after a fall", new GuiState { Word = new(WordKind.WholeAgain), Suit = new(100, BodyState.Healthy) }) { Still = 0 },
         new("awake in the outpost", InTownNow with { Word = new(WordKind.Woke, 1), OwnBackpack = new(GuiSide.Right, 822), Goal = new(GoalIs.Fetch, GuiSide.Right, 820) }) { Still = 0 },
         new("the way to your backpack", new GuiState { Zone = (byte)Zone.FreeLand, OwnBackpack = new(GuiSide.Ahead, 340) }) { Still = 0 },
         new("your backpack lies by the silo", new GuiState { Silo = Two(1, 0b001, 0b010), OwnBackpack = new(GuiSide.Left, 7) }) { Still = 4 },
@@ -40,6 +44,8 @@ public static partial class GuiStates
 
     private static Word Came(EmptiedWhat what, int ore = 0, int things = 0, int oreLeft = 0, int thingsLeft = 0, EmptiedStays stays = EmptiedStays.None) =>
         new(WordKind.Emptied) { Emptied = new((byte)what, ore, things, oreLeft, thingsLeft, (byte)stays) };
+
+    private static GuiState FallenInATrial(TrialHere lies) => new() { Word = new(WordKind.Down), Trial = lies, Suit = new(0, BodyState.Downed) };
 
     private static GuiState Fallen(DistressHere lies) => new() { Word = new(WordKind.Down), Distress = lies, Suit = new(0, BodyState.Downed), Zone = (byte)Zone.FreeLand };
 }

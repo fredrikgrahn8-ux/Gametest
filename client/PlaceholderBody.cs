@@ -110,6 +110,8 @@ public partial class PlaceholderBody : Node3D
         // The first asks for the clip, the second goes past its end, where it stays.
         tree?.Advance(0);
         tree?.Advance(PosedSeconds);
+        // Only now is the clip it came from forgotten: otherwise the next step blends far past the end of the change, and throws the body away for one picture.
+        tree?.Advance(0);
     }
 
     /// <summary>The speed shown, in metres per second; the movement and its pace follow it from the next frame.</summary>

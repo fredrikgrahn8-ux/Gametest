@@ -224,7 +224,8 @@ public static partial class GuiNow
     {
         if (draft.Item.Why is not { } why || draft.Always)
         {
-            return draft.Item;
+            // Without a reason to give, a longer form of the same words can still be learned.
+            return draft.Whole is { } full && (more || IsNew(draft.Item.Learns, learned)) ? full with { Learns = draft.Item.Learns } : draft.Item;
         }
 
         if (waits && !more)
@@ -254,6 +255,9 @@ public static partial class GuiNow
         {
             // A server that is silent hears no call.
             { Distress: { } lies } => state.Word?.Kind == WordKind.Down ? OfCall(lies) : null,
+
+            // Who lies there where one practises stands up without any key.
+            { Trial: not null } => null,
 
             // The place in reach has the key before all else, as it always had.
             { Town: { } town } when OfTown(state, town) is { } card => card,

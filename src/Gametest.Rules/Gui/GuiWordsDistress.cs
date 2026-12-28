@@ -3,7 +3,7 @@ using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Gui;
 
-/// <summary>The words of the call for help and of the backpacks, after the owner's yes of 24 December 2026.</summary>
+/// <summary>The words of the call for help and of the backpacks, after the owner's yes of 24 December 2026, and of a fall where one practises.</summary>
 public static partial class GuiWords
 {
     /// <summary>The player is down.</summary>
@@ -59,6 +59,18 @@ public static partial class GuiWords
 
     /// <summary>The same for one who knows where that is.</summary>
     public static string WakesSoon(int seconds) => seconds > 0 ? "you wake in " + Seconds(seconds) : "you wake soon";
+
+    /// <summary>When one who is down stands up where one practises.</summary>
+    public static string StandsUpIn(int seconds) => seconds > 0 ? "you stand up in " + Seconds(seconds) : "you stand up soon";
+
+    /// <summary>The same for one who knows what the seconds are to, where there is no room for all of it.</summary>
+    public static string UpIn(int seconds) => seconds > 0 ? Seconds(seconds) : "soon";
+
+    /// <summary>What one fell by, and by whom when that is known; null when the server does not know.</summary>
+    public static string? HitBy(TrialHit what, byte by) => what == TrialHit.AimedShot ? "an aimed shot" + (by == 0 ? string.Empty : " from " + NameOf(by)) : null;
+
+    /// <summary>All are whole after a fall where one practises.</summary>
+    public const string WholeAgain = "Whole again";
 
     /// <summary>How long the key is still to be held.</summary>
     public static string KeepHolding(int seconds) => "keep holding, " + Seconds(seconds);
