@@ -427,7 +427,6 @@ public class CellThrowingAwayTests
     [InlineData(BookOutcome.Invalid)]
     public void AFrozenServersThrowIsRefused(BookOutcome outcome)
     {
-        var world = new OutpostWorld();
         var bag = new Bag((Cassette, CellThings.Cassette, 10_000)) { Ore = 60 };
         var thing = bag.Throws(Cassette).Booking!;
         var told = Assert.Single(bag.Cell.Settle(thing.Key, outcome, bag.Cell.Turn)).Message;
@@ -439,7 +438,7 @@ public class CellThrowingAwayTests
         Assert.Equal(60, bag.Cell.OreOf(1));
         Assert.Equal((1, Waits), bag.Cell.EmptiedToTell().Select(e => (e.PlayerId, e.Message)).Single());
         Assert.False(bag.Cell.HasPendingThings(1));
-        world.Holds();
+        bag.World.Holds();
     }
 
     // Another's by the ledger: it is not said to be busy but not one's own.
