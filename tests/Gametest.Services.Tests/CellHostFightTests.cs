@@ -16,7 +16,7 @@ namespace Gametest.Services.Tests;
 /// What the cell server makes of a press in a fight, on the real clock (<see cref="OneCellServer"/>): it runs the fight in the turn
 /// the press comes, and answers in it. The pause is 3 turns here, a lock takes 2 seconds, and a burst is 90 points of the 250 there are.
 /// </summary>
-public class CellHostFightTests
+public partial class CellHostFightTests
 {
     private const byte Burst = (byte)FightAbility.ControlledBurst;
 
@@ -24,6 +24,9 @@ public class CellHostFightTests
         .Replace("\"pauseSeconds\": 1.0", "\"pauseSeconds\": 0.3", StringComparison.Ordinal)
         .Replace("\"growsPercentPerSecondOnOneStillAndSilent\": 20", "\"growsPercentPerSecondOnOneStillAndSilent\": 50", StringComparison.Ordinal)
         .Replace("\"harm\": 21", "\"harm\": 90", StringComparison.Ordinal);
+
+    [GeneratedRegex(@"\((?:graze|hit|bite)\)")]
+    private static partial Regex HowItHit();
 
     [Fact]
     public async Task TheHostAnswersInTheSameTurnAsItFires()
@@ -56,7 +59,7 @@ public class CellHostFightTests
         // The log has the shot, to the tenth.
         var he = server.Cell.FighterOf(2)!;
         var shot = Assert.Single(server.Log, l => l.StartsWith("fight:", StringComparison.Ordinal));
-        Assert.Matches(new Regex(string.Create(CultureInfo.InvariantCulture, $"^fight: player 1 at player 2, Controlled Burst, {(2_000 - he.SuitTenths) / 10m:0.#} \\((graze|hit|bite)\\), suit {he.SuitTenths / 10m:0.#}, body 50$")), shot);
+        Assert.Equal(string.Create(CultureInfo.InvariantCulture, $"fight: player 1 at player 2, Controlled Burst, {(2_000 - he.SuitTenths) / 10m:0.#} (how), suit {he.SuitTenths / 10m:0.#}, body 50"), HowItHit().Replace(shot, "(how)"));
 
         int Shown(int player, int time) => server.IndexOf((subject, data) => Said(subject, data, player) is Positions, time);
     }
