@@ -209,6 +209,9 @@ Another suit can be built from these. Each is measured on the three as they are 
 14. **What we never do.** Letters, badges, names. Muscles in metal. A T or a skull before the face. Spikes. Plate that shines. A
     part with no use. Skin: under everything there is always the suit.
 
+**What the coming clothes have to do otherwise.** The owner, after playing the three on 28 December 2026: the heavy one looks thick. The same base suit for all; weight is shown by more and heavier plates. These three are
+placeholders and stay as they are: the heavy one's cloth is still 16 mm thicker than the others'.
+
 The next six are followed by all three, as they are painted since 26 December 2026.
 
 15. **Its colours.** One paint for all plate, a grey green like stone with moss on it, and dark grey cloth beside it. Nothing is white or cream, and nothing is
