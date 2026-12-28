@@ -7,6 +7,7 @@
   "silo": true,
   "outpost": true,
   "distress": true,
+  "logOut": true,
   "buoyLine": true,
   "places": [ { "xCm": -182700, "zCm": 31500, "headingCentiDegrees": 9000 }, { "xCm": -182700, "zCm": 31800, "headingCentiDegrees": 9000 } ],
   "checkpoints": [

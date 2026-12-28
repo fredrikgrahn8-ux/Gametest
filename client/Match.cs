@@ -309,10 +309,11 @@ public partial class Match : Node3D
     /// Has the first window of a test match watch the second process <paramref name="pid"/> on its HUD until the
     /// other player appears; called before the node enters the tree.
     /// </summary>
-    public void WatchSecondWindow(int pid, string logFile)
+    public void WatchSecondWindow(int pid, string logFile, bool joined = false)
     {
         childPid = pid;
         childLog = logFile;
+        childJoined = joined;
     }
 
     public override void _Ready()
@@ -680,7 +681,11 @@ public partial class Match : Node3D
 
         if (slot is { } s)
         {
-            TestMatch.PlaceWindow(s);
+            if (!WasIn)
+            {
+                TestMatch.PlaceWindow(s);
+            }
+
             try
             {
                 handoff = new ControlHandoff(s, HandoffPort);
@@ -721,6 +726,13 @@ public partial class Match : Node3D
         {
             // Also in the only window, which keeps the controls: the button may come up in another.
             bagHand.LetGo();
+        }
+
+        if (what == NotificationWMCloseRequest)
+        {
+            // Before anything is taken down: the engine can fail at that, and the body's seconds count from the goodbye.
+            connection?.Dispose();
+            connection = null;
         }
 
         if (smoke || slot is null || timeline is not null)
@@ -833,6 +845,7 @@ public partial class Match : Node3D
             GD.Print("match: no hit line");
         }
 
+        LookAtLeaving((long)now);
         LookAtScreen(now);
         if (welcome is null || own is null)
         {
@@ -885,7 +898,7 @@ public partial class Match : Node3D
         }
 
         // A downed player reads no movement: the server holds its place, and no stale input is left to send.
-        wish = Plays && !downed && standing && !workHeld ? Wish() : Vector2.Zero;
+        wish = Plays && !downed && standing && !workHeld && !HasLoggedOut ? Wish() : Vector2.Zero;
         wish += ComeAlong(delta);
         if (!BodyInPlay && glide.At((long)now) is { } back)
         {
@@ -1023,7 +1036,7 @@ public partial class Match : Node3D
         var marked = target is not null && others.TryGetValue(target.PlayerId, out var one) ? one.Node : null;
         var known = new OwnKnown
         {
-            Job = job, IsConnected = connection?.IsUp ?? false, HasSilo = welcome!.Silo, HoldsWork = workHeld, IsDowned = downed,
+            Job = job, IsConnected = connection?.IsUp ?? false, HasSilo = welcome!.Silo, HoldsWork = workHeld && leaving.MayShoot(serverTurn), IsDowned = downed,
             XCm = (int)Math.Round(x * 100f), ZCm = (int)Math.Round(z * 100f), Way = wayWanted, SinceToldMs = (long)Time.GetTicksMsec() - (long)jobAtMs,
             Speed = ownShownSpeed, Creeps = Plays && keys.IsDown("creep"), Strolls = pace.Strolls, CarriedG = carriedG,
             Hand = toolKind switch { ThingKind.Torch => InHand.Torch, ThingKind.Tool => InHand.Tool, _ => InHand.Weapon },
@@ -1360,13 +1373,16 @@ public partial class Match : Node3D
     /// <summary>Takes a put-back: the newest by turn starts a glide back from where the own player is now.</summary>
     private void TakePutBack(PutBack back)
     {
-        if (!glide.Take(back, x * 100.0, z * 100.0, (long)Time.GetTicksMsec()))
+        var now = (long)Time.GetTicksMsec();
+        if (glide.IsOld(back, now))
         {
-            GD.Print($"match: put-back of turn {back.Turn} ignored, a newer one was taken");
+            GD.Print($"match: put-back of turn {back.Turn} ignored, it is old");
             return;
         }
 
-        fetched |= IsFar(back.State);
+        var isNewPlace = StandsUpBy(back, now);
+        glide.Take(back, x * 100.0, z * 100.0, now, isNewPlace, clientTurns?.Next ?? 0);
+        fetched |= isNewPlace || IsFar(back.State);
 
         // The server's last good state is the put-back state: the next steps are judged, and predicted, from there.
         lastSent = back.State;
@@ -1425,6 +1441,8 @@ public partial class Match : Node3D
             TakeTaps(@event);
         }
 
+        LeavingPress(@event);
+
         switch (@event)
         {
             case not null when handoff is not null && @event.IsActionPressed(actionNames["hand_over"]):
@@ -1448,6 +1466,7 @@ public partial class Match : Node3D
                 Input.MouseMode = Input.MouseModeEnum.Visible;
                 gamepadPlays = false;
                 stickGuard.Release();
+                LeavingEscape();
                 break;
             case not null when !Plays:
                 // Nobody sees yet what it would do.
@@ -1497,6 +1516,7 @@ public partial class Match : Node3D
                 break;
             case InputEventMouseButton { Pressed: true }:
                 Input.MouseMode = Input.MouseModeEnum.Captured;
+                CloseWayOut();
                 break;
         }
     }
@@ -1810,6 +1830,8 @@ public partial class Match : Node3D
             return;
         }
 
+        lostBecause = reason;
+        bagOpen = false;
         start?.GiveUp();
         mouseIsToComeBack = false;
         status.Text = $"Connection lost: {reason}";
@@ -1822,6 +1844,7 @@ public partial class Match : Node3D
         switch (message)
         {
             case Welcome w when welcome is null:
+                serverTurn = w.Turn;
                 OnWelcome(w);
                 break;
             case LetInSoon soon when welcome is null:
@@ -1834,6 +1857,7 @@ public partial class Match : Node3D
                     // Every chunk carries the turn's time of day, so a lost one costs nothing; pinned stays pinned.
                     dayClock.Sample(positions.DayMs, welcome!.DayFixed, (long)Time.GetTicksMsec());
                     lastWorldAtMs = Time.GetTicksMsec();
+                    serverTurn = positions.Turn;
                     weather = positions.Weather;
                 }
 
@@ -1861,6 +1885,9 @@ public partial class Match : Node3D
             case DistressNow or BackpackNear or Emptied when welcome is not null:
                 says.Take(message, distress, (long)Time.GetTicksMsec());
                 break;
+            case LeavingNow told when welcome is not null:
+                TakeLeaving(told);
+                break;
             case Heard heard when welcome is not null:
                 OnHeard(heard);
                 break;
@@ -1872,6 +1899,9 @@ public partial class Match : Node3D
                 break;
             case TestInfo info:
                 ShowTestInfo(info);
+                break;
+            case TrialNow told:
+                TakeTrial(told);
                 break;
             case PutBack back when welcome is not null:
                 TakePutBack(back);
@@ -1958,6 +1988,7 @@ public partial class Match : Node3D
 
             // In the highland's look the people are drawn doing it, and nothing has to be said over them.
             entry.Node.ShowDoing(land?.IsShown ?? false ? "" : DoingText.Of(other));
+            StandsAnew(other, moved.Contains(other.PlayerId), now);
             if (shownNow || moved.Contains(other.PlayerId))
             {
                 entry.Interpolator.Add(now, other.State);
@@ -2085,7 +2116,7 @@ public partial class Match : Node3D
     /// </summary>
     private void ShowYou(You you)
     {
-        downed = you.Body == (byte)Gametest.Logic.BodyState.Downed;
+        downed = trial.Lies(you.Body == (byte)Gametest.Logic.BodyState.Downed);
         lastYou = you;
         if (channelsPanel.Visible)
         {
@@ -2135,9 +2166,9 @@ public partial class Match : Node3D
 
         var (putDownPressed, givePressed) = (Tapped("put_down"), Tapped("give"));
 
-        // While work is held the D-pad left and right are the abilities, and put down and give do nothing (Ruling 7);
+        // While work is held the D-pad left and right are the abilities, and put down and give do nothing (Ruling 7), nor while one lies there in a trial;
         // the keys are still followed, so letting go of work does not fire a press made while working.
-        var backpackKeysAct = AbilityText.BackpackKeysAct(workHeld);
+        var backpackKeysAct = AbilityText.BackpackKeysAct(workHeld) && !LiesInTrial;
         if (backpackKeysAct && putDownPressed)
         {
             connection?.SendReliable(new PutDown(carried.Length > 0 ? carried[0].Id : 0));
@@ -2157,14 +2188,14 @@ public partial class Match : Node3D
             ShowLamp();
         }
 
-        if (Tapped("hand"))
+        if (Tapped("hand") && !LiesInTrial)
         {
             var (thingId, place) = ThingPick.ForHand([.. carried.Select(c => c.Id)], [.. carried.Select(c => c.Recipe.ToRecipe())], places, lastHeld);
             connection?.SendReliable(new PlaceThing(thingId, place));
             GD.Print("match: hand");
         }
 
-        if (Tapped("wear") && !padShoulder)
+        if (Tapped("wear") && !padShoulder && !LiesInTrial)
         {
             var (thingId, place) = ThingPick.ForWear([.. carried.Select(c => c.Id)], places);
             connection?.SendReliable(new PlaceThing(thingId, place));
@@ -2593,6 +2624,7 @@ public partial class Match : Node3D
     private void RemoveOther(int playerId)
     {
         othersTold.Remove(playerId);
+        risen.Forget(playerId);
         if (others.Remove(playerId, out var gone))
         {
             gone.Node.QueueFree();
@@ -2607,7 +2639,7 @@ public partial class Match : Node3D
         backpackLine.Visible = false;
         chargeLine.Visible = false;
         lampLine.Visible = false;
-        lampWanted = false;
+        lampWanted = w.Lamp;
         wayWanted = WorkWay.Safe;
         lampThingId = 0;
         lampCarried = [];

@@ -50,7 +50,8 @@ public partial class Match
     private GuiState screenState = new();
 
     // What the quiet screen shows, or null while the old one is up and the keys are its own.
-    private IReadOnlyList<GuiItem>? Items => oldScreen || screen is null ? null : screen.Items;
+    // The way back in is the new screen's also beside the old one, which has no key for it.
+    private IReadOnlyList<GuiItem>? Items => screen is null || (oldScreen && screenState.Out is null) ? null : screen.Items;
 
     // Whether the mouse is the open bag's. It stays captured, so that nothing about leaving and taking a window is changed by it.
     private bool PointsInBag => bagOpen && Input.MouseMode == Input.MouseModeEnum.Captured;
@@ -60,8 +61,8 @@ public partial class Match
 
     private int OwnId => welcome?.PlayerId ?? 0;
 
-    // Whether the work key is down: F, or E on the card of the work.
-    private bool WorkKeyDown => keys.IsDown("work") || eKey.Works;
+    // Whether the work key is down: F, unless Esc has spent it (Match.Leaving.cs), or E on the card of the work.
+    private bool WorkKeyDown => (keys.IsDown("work") && !workKeyIsSpent) || eKey.Works;
 
     // The old lines have a parent of their own, so that they come and go together, and each is as it was.
     private Control MakeScreen(Node hud)
@@ -98,7 +99,7 @@ public partial class Match
             screen.Point(null);
         }
 
-        says.Look(new Link(connection?.IsUp ?? false, welcome is not null, groundReady, standing, faulty, (long)(now - Math.Min(now, lastWorldAtMs)), Covered: start?.IsSeen == false, XCm: (int)Math.Round(x * 100f), ZCm: (int)Math.Round(z * 100f)), (long)now);
+        says.Look(new Link(connection?.IsUp ?? false, welcome is not null, groundReady, standing, faulty, (long)(now - Math.Min(now, lastWorldAtMs)), Covered: start?.IsSeen == false, XCm: (int)Math.Round(x * 100f), ZCm: (int)Math.Round(z * 100f)) { WasIn = WasIn }, (long)now);
 
         heardSounds.Lies(downed || distress.IsDown, (long)now);
 
@@ -179,8 +180,8 @@ public partial class Match
     private void KeyE(ulong now)
     {
         // The old screen has the key for itself; it is followed all the same, so that a hold of it is no press here later.
-        var does = eKey.Look(hasControls && welcome is not null && taps.IsDown("pick_up", keys.IsDown("pick_up")), Items, screenState, (long)now);
-        if (does != GuiDo.None)
+        var does = eKey.Look(hasControls && (welcome is not null || screenState.Out is not null) && taps.IsDown("pick_up", keys.IsDown("pick_up")), Items, screenState, (long)now);
+        if (does == GuiDo.ComeBack || (does != GuiDo.None && !LiesInTrial))
         {
             Do(does);
             screenAtMs = 0;
@@ -198,7 +199,7 @@ public partial class Match
             GD.Print(oldScreen ? "match: the old screen" : "match: the quiet screen");
         }
 
-        var pressed = Tapped("bag") && hasControls && !oldScreen;
+        var pressed = Tapped("bag") && hasControls && !oldScreen && lostBecause is null;
         if (pressed && !workHeld && outpost.CloseRows())
         {
             // An open locker or bank stands in the bag's place, and the bag's key closes it.
@@ -206,7 +207,7 @@ public partial class Match
             return;
         }
 
-        var (open, word) = GuiKeys.Bag(pressed, bagOpen, workHeld, distress.IsDown);
+        var (open, word) = GuiKeys.Bag(pressed, bagOpen, workHeld, distress.IsDown || LiesInTrial);
         if (word is { } kind)
         {
             says.Say(new Word(kind), (long)now);
@@ -226,6 +227,12 @@ public partial class Match
         {
             case GuiDo.Town:
                 PressTown();
+                break;
+            case GuiDo.Stay:
+                // The press has said so already, as every press does (LeavingPress).
+                break;
+            case GuiDo.ComeBack:
+                ComeBack();
                 break;
             case GuiDo.PickUp when Items is { } items && GuiNow.EDoes(items) == GuiDo.PickUp && GuiMatch.ThingNear(sees) is { } thing:
                 connection?.SendReliable(new PickUp(thing.Id));
@@ -296,8 +303,8 @@ public partial class Match
 
     private void PickUpNearest()
     {
-        // While the player is down the key is the distress signal's (Match.Distress.cs).
-        if (distress.IsDown || PressTown())
+        // While the player is down the key is the distress signal's (Match.Distress.cs), and with the card of the way out up it is that one's. In a trial it is nobody's.
+        if (LiesInTrial || distress.IsDown || leaving.IsUp || PressTown())
         {
             return;
         }
@@ -379,7 +386,7 @@ public partial class Match
     private void NumberKeys(ulong now)
     {
         var (one, two, three) = (Tapped("fire"), Tapped("ability_1"), Tapped("ability_2"));
-        if (Plays && !outpost.RowsOpen)
+        if (Plays && !outpost.RowsOpen && !LiesInTrial)
         {
             var pressed = numberKeys.Look(one, two, three, toolInHand != 0, Items, (long)now);
             var slotPressed = pressed.Slot != 0 || toolInHand == 0 ? pressed.Slot : PadSlot;
@@ -422,16 +429,19 @@ public partial class Match
         GD.Print("match: fire");
 
         // The server does not say that a shot was fired; the rule says when it is, and so for how long the next must wait.
-        if (markHeld.Target is { } target
-            && AimedShot.CanFire(
-                true,
-                (int)Math.Round(new Vector2(target.State.XCm - (x * 100f), target.State.ZCm - (z * 100f)).Length()),
-                (int)Math.Min(int.MaxValue, ((long)now - shotAtMs) / TurnClock.TurnMilliseconds),
-                downed ? BodyState.Downed : BodyState.Healthy))
+        if (markHeld.Target is { } target && ShotIsFired(target, (long)now - shotAtMs))
         {
             shotAtMs = (long)now;
         }
     }
+
+    // Whether the server fires at the marked player, by its own rules: asked for the wait after the shot and for its sound alike.
+    private bool ShotIsFired(Other target, double msSinceTheLast) =>
+        leaving.MayShoot(serverTurn) && AimedShot.CanFire(
+            true,
+            (int)Math.Round(new Vector2(target.State.XCm - (x * 100f), target.State.ZCm - (z * 100f)).Length()),
+            (int)Math.Min(int.MaxValue, msSinceTheLast / TurnClock.TurnMilliseconds),
+            downed ? BodyState.Downed : BodyState.Healthy);
 
     private ClientSees SeesNow(ulong now) => new()
     {
@@ -475,6 +485,7 @@ public partial class Match
             AtStep = o.WorkStep > 0 ? o.WorkStep - 1 : null,
             Hands = (HandsHold)o.Hands,
             LiesDown = o.Body == (byte)BodyState.Downed,
+            Leaves = o.Leaves,
         })],
         Places = placesTold,
         Buoys = lastYou?.Sensors,
@@ -492,6 +503,9 @@ public partial class Match
         LampThingId = lampThingId,
         Pace = pace.Shown,
         Distress = distress,
+        Trial = trial,
+        Leaving = leaving.State(serverTurn),
+        LostBecause = lostBecause,
         WakesFrom = says.WakesFrom(downed, (long)now),
         Word = says.Now((long)now),
     };

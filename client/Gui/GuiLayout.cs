@@ -68,11 +68,15 @@ internal sealed partial class GuiLayout
             top = Says(item.Kind == GuiKind.Notice ? GuiPart.Notice : GuiPart.Word, item, top, item == alone, NamesOf(item.Title));
         }
 
-        if (items.FirstOrDefault(i => i.Kind is GuiKind.Card or GuiKind.Countdown) is { } doing)
+        if (items.LastOrDefault(i => i.Kind is GuiKind.Card or GuiKind.Countdown) is { } doing)
         {
             keySays = doing.KeySays;
             Doing(doing, doing == alone);
             KeepOff(GuiPart.Doing, GuiPart.Abilities);
+            if (items.First(i => i.Kind is GuiKind.Card or GuiKind.Countdown) is var first && first != doing)
+            {
+                Over(first);
+            }
         }
 
         if (Of(GuiKind.Target).FirstOrDefault() is { } marked)

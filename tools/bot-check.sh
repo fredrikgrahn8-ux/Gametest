@@ -22,6 +22,11 @@
 # FORM=distress is FORM=town with the preset bots-distress and four bots more, out in the free land: two of them shoot the
 # other two down. Those who are down call for help and wake in the outpost, while their cell server is killed; the two who
 # shot empty the backpacks that lie there. It is also red with fewer than 2 backpacks left, or emptied.
+# FORM=logout runs the small cluster with the preset bots-log-out, in which a body outlives its window (step E6): 20 bots in and
+# beside the outpost, each with a key of its own, and one that cheats. Each of the 20 breaks its line once without a word, 20 to
+# 60 s in, and comes back 2 to 50 s later. It is red when one does not come back, or comes elsewhere than where it was (the two
+# that are shot down may come in the outpost), and with fewer than 2 backpacks left, or emptied. No server is killed, and
+# cellserver-1 is frozen only with FREEZE=1 (30 s in, while lines are breaking).
 # The gateway's address and the registry's connection string are the published cluster's, unless
 # BOT_CHECK_GATEWAY and BOT_CHECK_REGISTRY say otherwise. The floors are read from thresholds/bot-check.json, if there.
 # When a check of this script is red but the bot check program's own verdict is green, the last verdict line is still
@@ -82,8 +87,8 @@ fi
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 dir="$(cd "$1" && pwd)"
 form="${FORM:-small}"
-if [[ "$form" != "small" ]] && [[ "$form" != "full" ]] && [[ "$form" != "town" ]] && [[ "$form" != "distress" ]]; then
-    echo "FORM must be small, full, town or distress, but it is '$form'" >&2
+if [[ "$form" != "small" ]] && [[ "$form" != "full" ]] && [[ "$form" != "town" ]] && [[ "$form" != "distress" ]] && [[ "$form" != "logout" ]]; then
+    echo "FORM must be small, full, town, distress or logout, but it is '$form'" >&2
     exit 1
 fi
 restart_economy="${RESTART_ECONOMY:-0}"
@@ -93,6 +98,17 @@ if [[ "$restart_economy" != 0 ]] && [[ "$restart_economy" != 1 ]]; then
 fi
 if [[ "$restart_economy" = 1 ]] && [[ "$form" != "full" ]]; then
     echo "RESTART_ECONOMY needs FORM=full" >&2
+    exit 1
+fi
+# Whether cellserver-1 is frozen and whether cellserver-2 is killed: both, in every form but logout.
+freezes=1
+kills=1
+if [[ "$form" = "logout" ]]; then
+    freezes="${FREEZE:-0}"
+    kills=0
+fi
+if [[ "$freezes" != 0 ]] && [[ "$freezes" != 1 ]]; then
+    echo "FREEZE must be 0 or 1, but it is '$freezes'" >&2
     exit 1
 fi
 compose_file="compose.yml"
@@ -160,6 +176,16 @@ if [[ "$form" = "distress" ]]; then
     walk=(--walk town)
     floors=(--deals-of-each-at-least 3 --backpacks-at-least 2)
     echo "bot check: in the outpost, with two that fall"
+fi
+if [[ "$form" = "logout" ]]; then
+    export PRESET=bots-log-out
+    bots=21
+    # The last line breaks after 60 s, and that bot is back within 50.
+    seconds=130
+    freeze_after=30
+    walk=(--walk town --breaks yes)
+    floors=(--deals-of-each-at-least 3 --backpacks-at-least 2)
+    echo "bot check: in the outpost, with lines that break"
 fi
 began=$SECONDS
 records="$(mktemp)"
@@ -254,59 +280,63 @@ timeout --signal=INT $((seconds + 60)) dotnet "$dir/bot/Gametest.Bot.dll" \
 bot=$!
 launched=$SECONDS
 
-if [[ "$restart_economy" = 1 ]]; then
-    sleep "$restart_economy_after"
-    echo "bot check: restarting module-economy"
-    docker compose restart module-economy >/dev/null
-    rest=$((freeze_after - (SECONDS - launched)))
-    if (( rest > 0 )); then
-        sleep "$rest"
+if [[ "$freezes" = 1 ]]; then
+    if [[ "$restart_economy" = 1 ]]; then
+        sleep "$restart_economy_after"
+        echo "bot check: restarting module-economy"
+        docker compose restart module-economy >/dev/null
+        rest=$((freeze_after - (SECONDS - launched)))
+        if (( rest > 0 )); then
+            sleep "$rest"
+        fi
+    else
+        sleep "$freeze_after"
     fi
-else
-    sleep "$freeze_after"
+    echo "bot check: freezing cellserver-1 for $freeze_for s"
+    frozen_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
+    docker compose pause cellserver-1 >/dev/null
+    paused=1
+    sleep "$freeze_for"
+    docker compose unpause cellserver-1 >/dev/null
+    paused=0
 fi
-echo "bot check: freezing cellserver-1 for $freeze_for s"
-frozen_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
-docker compose pause cellserver-1 >/dev/null
-paused=1
-sleep "$freeze_for"
-docker compose unpause cellserver-1 >/dev/null
-paused=0
 
-# Wait for cellserver-1 to register again after its freeze and for the kill's time; past the latest, nothing is killed.
-again=0
-while true; do
-    if (( $(registrations_of_one) >= 2 )); then
-        again=1
-        if (( SECONDS - launched >= kill_after )); then
+if [[ "$kills" = 1 ]]; then
+    # Wait for cellserver-1 to register again after its freeze and for the kill's time; past the latest, nothing is killed.
+    again=0
+    while true; do
+        if (( $(registrations_of_one) >= 2 )); then
+            again=1
+            if (( SECONDS - launched >= kill_after )); then
+                break
+            fi
+        elif (( SECONDS - launched >= kill_latest )); then
             break
         fi
-    elif (( SECONDS - launched >= kill_latest )); then
-        break
-    fi
-    sleep 0.5
-done
-if [[ "$again" != 1 ]]; then
-    echo "bot check: red: cellserver-1 did not register again after its freeze, so nothing was killed"
-    status=1
-elif cell2="$(container_of cellserver-2)"; then
-    # The restart policy is no while it is down, so that only this script starts it again.
-    docker update --restart no "$cell2" >/dev/null
-    killed_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
-    echo "bot check: killing cellserver-2"
-    killed=1
-    docker compose kill -s KILL cellserver-2 >/dev/null
-    sleep "$kill_for"
-    echo "bot check: starting cellserver-2 again"
-    docker compose start cellserver-2 >/dev/null
-    killed=0
-    if cell2="$(container_of cellserver-2)"; then
-        docker update --restart on-failure "$cell2" >/dev/null
+        sleep 0.5
+    done
+    if [[ "$again" != 1 ]]; then
+        echo "bot check: red: cellserver-1 did not register again after its freeze, so nothing was killed"
+        status=1
+    elif cell2="$(container_of cellserver-2)"; then
+        # The restart policy is no while it is down, so that only this script starts it again.
+        docker update --restart no "$cell2" >/dev/null
+        killed_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
+        echo "bot check: killing cellserver-2"
+        killed=1
+        docker compose kill -s KILL cellserver-2 >/dev/null
+        sleep "$kill_for"
+        echo "bot check: starting cellserver-2 again"
+        docker compose start cellserver-2 >/dev/null
+        killed=0
+        if cell2="$(container_of cellserver-2)"; then
+            docker update --restart on-failure "$cell2" >/dev/null
+        else
+            status=1
+        fi
     else
         status=1
     fi
-else
-    status=1
 fi
 
 bot_status=0
@@ -317,7 +347,7 @@ if [[ "$bot_status" != 0 ]]; then
     echo "bot check: red: the bots' run ended with $bot_status"
     status=1
 fi
-if ! docker compose logs "$world_service" | grep "cell server 1 is silent" >/dev/null; then
+if [[ "$freezes" = 1 ]] && ! docker compose logs "$world_service" | grep "cell server 1 is silent" >/dev/null; then
     echo "bot check: red: cellserver-1 was not replaced while it was frozen"
     status=1
 fi
@@ -326,11 +356,14 @@ fi
 # the stop line was stamped 0.3 s before the unpause time this script had taken, and a read from the unpause missed
 # it (why the stamp came first is not known). A frozen server writes nothing, and a server that has not been replaced
 # never says "it stops", so reading from the freeze finds the same line and nothing else.
-frozen_stopped_args=()
-if woken_server_stopped "$frozen_at"; then
-    frozen_stopped_args=(--frozen-stopped)
-else
-    status=1
+frozen_args=()
+if [[ "$freezes" = 1 ]]; then
+    frozen_args=(--frozen-server 1 --frozen-at "$frozen_at")
+    if woken_server_stopped "$frozen_at"; then
+        frozen_args+=(--frozen-stopped)
+    else
+        status=1
+    fi
 fi
 if [[ -n "${killed_at:-}" ]]; then
     if ! docker compose logs "$world_service" | grep "cell server 2 is silent" >/dev/null; then
@@ -378,7 +411,7 @@ if [[ -n "${killed_at:-}" ]]; then
     fault_args=(--fault killed --fault-server 2 --fault-at "$killed_at")
 fi
 dotnet "$dir/botcheck/Gametest.BotCheck.dll" --registry "$registry" --bots "$records" --cell-moves "$moves" \
-    "${floors[@]}" "${fault_args[@]}" --frozen-server 1 --frozen-at "$frozen_at" "${frozen_stopped_args[@]}" || check_status=$?
+    "${floors[@]}" "${fault_args[@]}" "${frozen_args[@]}" || check_status=$?
 script_checks_verdict "$status" "$check_status"
 if [[ "$check_status" != 0 ]]; then
     status=1

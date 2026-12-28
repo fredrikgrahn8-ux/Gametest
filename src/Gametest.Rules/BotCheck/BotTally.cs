@@ -15,8 +15,11 @@ namespace Gametest.Rules.BotCheck;
 /// With <paramref name="crates"/> the bot also acts on crates by <see cref="CrateSchedule"/> (<see cref="Actions"/>) and
 /// stands still until <see cref="CrateSchedule.WalkFrom"/>; one welcomed at the outpost's counter or bank trades there
 /// first (<see cref="TownTrade"/>), and one welcomed in the free land beside it tries the distress signal (<see cref="BotFall"/>).
+/// A bot whose line broke has another account for the window it came back in, with how it was when the line broke
+/// (<paramref name="after"/>): that one only walks on from where it is welcomed; or, if another shoots it down, only stands there
+/// and calls for help when it is down.
 /// </summary>
-public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset startedAt, BotMeasures? measures = null, bool cheats = false, bool crates = false)
+public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset startedAt, BotMeasures? measures = null, bool cheats = false, bool crates = false, BotDeparture? after = null)
 {
     /// <summary>How many times faster than the client's pace a cheating bot walks; the server's limit is 1.25 times 8 m/s, and 5 m/s times this is 15 m/s.</summary>
     public const int CheatSpeedFactor = 3;
@@ -52,6 +55,8 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
     private TownTrade town = new(Gametest.Logic.Outposts.OutpostPlace.None);
     private BotFall? fall;
     private DateTimeOffset? wokeAt;
+    private State place;
+    private bool broke;
     private bool pickUpDecided;
     private bool giveDecided;
     private bool putDownDecided;
@@ -87,6 +92,22 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
     /// <summary>Whether this bot claims <see cref="CheatSpeedFactor"/> times its pace, so the server must put it back.</summary>
     public bool Cheats => cheats;
 
+    /// <summary>Whether the line is to break now: when it is time (<see cref="BotBreaks.At"/>), and only the first window's.</summary>
+    /// <param name="now">The time.</param>
+    /// <returns>False also before the <c>Welcome</c>, and for one that cheats: nobody can say where that one was.</returns>
+    public bool IsToBreak(DateTimeOffset now) => after is null && !cheats && welcome is not null && leftAt is null && now - welcomedAt >= (fall?.Shoots == true ? BotBreaks.Latest : BotBreaks.At(index));
+
+    /// <summary>The bot's line breaks.</summary>
+    /// <param name="now">The time.</param>
+    /// <returns>How it was then, for the account of its next window.</returns>
+    public BotDeparture Break(DateTimeOffset now)
+    {
+        broke = true;
+        measures?.Lost(Player);
+        Leave(now);
+        return new BotDeparture(Player, place, fall?.IsShotAt == true, now, cellServer ?? 0);
+    }
+
     /// <summary>Whether the bot has left: refused, lost, or said goodbye.</summary>
     public bool Left => leftAt is not null;
 
@@ -120,10 +141,10 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
             case Welcome w when welcome is null:
                 welcome = w;
                 welcomedAt = at;
-                walkFrom = w.Place;
+                walkFrom = place = w.Place;
                 walkFromAt = at;
-                town = new TownTrade(Gametest.Logic.Outposts.Outpost.Nearest(w.Place.XCm, w.Place.ZCm));
-                fall = pattern == WalkPattern.Town && !cheats ? new BotFall(w.Place) : null;
+                town = new TownTrade(after is null ? Gametest.Logic.Outposts.Outpost.Nearest(w.Place.XCm, w.Place.ZCm) : Gametest.Logic.Outposts.OutpostPlace.None);
+                fall = after?.IsShotAt == true ? BotFall.Back() : pattern == WalkPattern.Town && !cheats && after is null ? new BotFall(w.Place) : null;
                 view = new View(w.PlayerId);
                 break;
             case Positions or Rarely or Effect or OutOfRange or PlayerLeft when view is not null:
@@ -154,7 +175,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                 // The server refused a step: the bot stands where it says and walks on from there. One who fell is put back in the outpost.
                 wokeAt = lastSent is { } own && Cell.DistanceCm(own, back.State) > WokenFromCm ? at : wokeAt;
                 PutBacks += at - wokeAt < WakingTakes ? 0 : 1;
-                walkFrom = back.State;
+                walkFrom = place = back.State;
                 walkFromAt = at;
                 break;
             case TracesNear:
@@ -245,6 +266,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
         var lamp = lampBot && now - welcomedAt >= CrateSchedule.LampFrom;
         var next = new PlayerState(turn, BotWalk.At(pattern, index, walkFrom, walked * (cheats ? CheatSpeedFactor : 1)), lamp);
         lastSent = next.State;
+        place = next.State;
         measures?.Sent(w.PlayerId, next.State, now);
         return next;
     }
@@ -259,12 +281,22 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
     /// </summary>
     public IReadOnlyList<IMessage> Actions(DateTimeOffset now, int next)
     {
-        if (!crates || welcome is null || leftAt is not null)
+        if (welcome is null || leftAt is not null)
         {
             return [];
         }
 
         var since = now - welcomedAt;
+        if (after is not null)
+        {
+            return fall?.Ask(since) is { } call ? [call] : [];
+        }
+
+        if (!crates)
+        {
+            return [];
+        }
+
         var due = new List<IMessage>();
         if (!pickUpDecided && since >= CrateSchedule.PickUpAt && (thingsSeen || since >= CrateSchedule.WalkFrom))
         {
@@ -422,17 +454,21 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
     public BotRecord Record(DateTimeOffset now) => (welcome is { } w
         ? new BotRecord(w.PlayerId, welcomedAt, leftAt ?? now, handOvers, PutBacks, cheats) { HandOversCarrying = handOversCarrying }
         : new BotRecord(0, startedAt, leftAt ?? now, 0, 0, cheats)) with
-        {
-            Carried = carried,
-            CarriedRecorded = true,
-            Crates = new CrateCounts(PickUps, Gives, PutDowns, Refusals),
-            Falls = falls.Falls(now),
-        };
+    {
+        Carried = carried,
+        CarriedRecorded = !broke,
+        Crates = new CrateCounts(PickUps, Gives, PutDowns, Refusals),
+        Falls = falls.Falls(now),
+        Broke = broke,
+        After = after,
+        CameTo = after is null || welcome is null ? default : welcome.Place,
+    };
 
     /// <summary>
     /// A record as one JSON line: <c>{"player":…,"welcomedAt":"…Z","leftAt":"…Z","handOvers":…,"putBacks":…,
     /// "cheater":…,"carried":"3,11","pickUps":…,"gives":…,"putDowns":…,"refusals":…,"falls":[{"from":"…Z","ms":…,"server":…,"before":"3","after":"3","told":true}]}</c>, times in UTC ISO-8601, the
-    /// carried crate ids comma-separated, or "-" for none.
+    /// carried crate ids comma-separated, or "-" for none. A window whose line broke says so and not what the bot carried, for it
+    /// carries it still; the window it came back in says how the bot was, and where it came.
     /// </summary>
     public static string ToLine(BotRecord record)
     {
@@ -441,8 +477,27 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
         var counts = record.Crates;
         return string.Create(
             CultureInfo.InvariantCulture,
-            $$"""{"player":{{record.Player}},"welcomedAt":"{{Utc(record.WelcomedAt)}}","leftAt":"{{Utc(record.LeftAt)}}","handOvers":{{record.HandOvers}},"handOversCarrying":{{record.HandOversCarrying}},"putBacks":{{record.PutBacks}},"cheater":{{(record.Cheater ? "true" : "false")}},"carried":"{{carriedIds}}","pickUps":{{counts.PickUps}},"gives":{{counts.Gives}},"putDowns":{{counts.PutDowns}},"refusals":{{counts.Refusals}},"falls":[{{FallsJson(record.Falls)}}]}""");
+            $$"""{"player":{{record.Player}},"welcomedAt":"{{Utc(record.WelcomedAt)}}","leftAt":"{{Utc(record.LeftAt)}}","handOvers":{{record.HandOvers}},"handOversCarrying":{{record.HandOversCarrying}},"putBacks":{{record.PutBacks}},"cheater":{{(record.Cheater ? "true" : "false")}},{{(record.Broke ? string.Empty : $"\"carried\":\"{carriedIds}\",")}}"pickUps":{{counts.PickUps}},"gives":{{counts.Gives}},"putDowns":{{counts.PutDowns}},"refusals":{{counts.Refusals}},"falls":[{{FallsJson(record.Falls)}}]{{BreakJson(record)}}}""");
     }
+
+    private static string BreakJson(BotRecord record) =>
+        (record.Broke ? ",\"broke\":true" : string.Empty)
+        + (record.After is { } after
+            ? string.Create(CultureInfo.InvariantCulture, $",\"after\":{{\"player\":{after.Player},\"place\":\"{Placed(after.Place)}\",\"shotAt\":{(after.IsShotAt ? "true" : "false")},\"at\":\"{Utc(after.At)}\",\"server\":{after.Server}}},\"cameTo\":\"{Placed(record.CameTo)}\"")
+            : string.Empty);
+
+    private static string Placed(State place) => string.Create(CultureInfo.InvariantCulture, $"{place.XCm},{place.ZCm},{place.HeadingCentiDegrees}");
+
+    private static State PlaceOf(string? text) =>
+        text?.Split(',') is [var x, var z, var heading]
+        && int.TryParse(x, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var xCm)
+        && int.TryParse(z, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var zCm)
+        && short.TryParse(heading, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var centiDegrees)
+            ? new State(xCm, zCm, centiDegrees)
+            : throw new FormatException($"not a place: {text}");
+
+    private static BotDeparture DepartureOf(JsonElement after) => new(
+        after.GetProperty("player").GetInt32(), PlaceOf(after.GetProperty("place").GetString()), after.GetProperty("shotAt").GetBoolean(), Time(after.GetProperty("at")), after.GetProperty("server").GetInt32());
 
     /// <summary>
     /// Reads a line <see cref="ToLine"/> wrote; an older line without the putBacks, cheater, carried or crate counts has
@@ -468,6 +523,9 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                 CarriedRecorded = root.TryGetProperty("carried", out _),
                 Crates = new CrateCounts(Count(root, "pickUps"), Count(root, "gives"), Count(root, "putDowns"), Count(root, "refusals")),
                 Falls = root.TryGetProperty("falls", out var fallList) ? [.. fallList.EnumerateArray().Select(FallOf)] : [],
+                Broke = root.TryGetProperty("broke", out var brokeNow) && brokeNow.GetBoolean(),
+                After = root.TryGetProperty("after", out var departure) ? DepartureOf(departure) : null,
+                CameTo = root.TryGetProperty("cameTo", out var cameTo) ? PlaceOf(cameTo.GetString()) : default,
             };
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException)

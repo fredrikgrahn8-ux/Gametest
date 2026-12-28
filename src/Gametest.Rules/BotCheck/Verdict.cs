@@ -54,7 +54,8 @@ public sealed record Figures(
 /// or a figure is under its floor; without floors no figure is red for want of one. It is also red if no bot cheated,
 /// if the cheating bots were put back fewer than <see cref="CheaterPutBacksPerSecondAtLeast"/> times a second of their
 /// connected time (never at all: the server let a cheater walk), or if the honest bots were put back more than
-/// <see cref="HonestPutBacksAtMost"/> times together. Of the crates, it is red when one is in two places, nowhere or
+/// <see cref="HonestPutBacksAtMost"/> times together; and if a bot whose line broke is not back where it was
+/// (<see cref="BotReturns"/>). Of the crates, it is red when one is in two places, nowhere or
 /// astray, and, once anything is booked, when no crate was made or none picked up.
 /// </summary>
 public static class Verdict
@@ -108,14 +109,14 @@ public static class Verdict
 
     /// <summary>
     /// The lines the bot check prints: the three counts, the figures (with <c>no floors yet</c> when there are none),
-    /// the two ledger lines, the ore line (when any ore was booked), the things line, the cells line, the burned line, the saved line (when the saves were read), and <c>bot check: green</c> or <c>bot check: red: </c> with the reasons, joined by semicolons.
+    /// the two ledger lines, the ore line (when any ore was booked), the things line, the cells line, the burned line, the saved line (when the saves were read), the line of those that came back (when any line broke), and <c>bot check: green</c> or <c>bot check: red: </c> with the reasons, joined by semicolons.
     /// </summary>
-    public static IReadOnlyList<string> Lines(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger, SavedCounts? saved = null, MeasurementSix? six = null, MeasurementFive? five = null)
+    public static IReadOnlyList<string> Lines(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger, SavedCounts? saved = null, MeasurementSix? six = null, MeasurementFive? five = null, BotReturns? returns = null)
     {
         ArgumentNullException.ThrowIfNull(counts);
         ArgumentNullException.ThrowIfNull(figures);
         ArgumentNullException.ThrowIfNull(ledger);
-        var reasons = Reasons(counts, figures, floors, ledger, saved, six, five);
+        var reasons = Reasons(counts, figures, floors, ledger, saved, six, five, returns);
         var lines = new List<string>
         {
             Invariant($"bot check: twice {counts.Twice}, nowhere {counts.Nowhere}, stale writes {counts.StaleWrites}"),
@@ -158,6 +159,11 @@ public static class Verdict
             }
 
             lines.Add(Invariant($"bot check: measurement 4: {figures.HandOversCarrying} of {figures.HandOvers} hand-overs carried crates"));
+            if (returns is not null)
+            {
+                lines.Add(returns.Line());
+            }
+
             if (five is not null)
             {
                 lines.Add(StoppedFirst(five)
@@ -171,17 +177,17 @@ public static class Verdict
     }
 
     /// <summary>Whether the run is green: no reason to be red.</summary>
-    public static bool IsGreen(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger, SavedCounts? saved = null, MeasurementSix? six = null, MeasurementFive? five = null)
+    public static bool IsGreen(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger, SavedCounts? saved = null, MeasurementSix? six = null, MeasurementFive? five = null, BotReturns? returns = null)
     {
         ArgumentNullException.ThrowIfNull(counts);
         ArgumentNullException.ThrowIfNull(figures);
         ArgumentNullException.ThrowIfNull(ledger);
-        return Reasons(counts, figures, floors, ledger, saved, six, five).Count == 0;
+        return Reasons(counts, figures, floors, ledger, saved, six, five, returns).Count == 0;
     }
 
-    private static List<string> Reasons(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger, SavedCounts? saved, MeasurementSix? six, MeasurementFive? five)
+    private static List<string> Reasons(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger, SavedCounts? saved, MeasurementSix? six, MeasurementFive? five, BotReturns? returns)
     {
-        var reasons = new List<string>();
+        var reasons = new List<string>(returns?.Reasons() ?? []);
         if (counts.Twice != 0)
         {
             reasons.Add(Invariant($"twice {counts.Twice}"));

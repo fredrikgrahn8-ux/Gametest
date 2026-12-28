@@ -28,6 +28,7 @@ public sealed partial class Cell
     /// <returns>True when it is to be told now.</returns>
     public bool TellsBarred(int playerId)
     {
+        Stays(playerId);
         if (!members.TryGetValue(playerId, out var member) || (member.BarredToldAt is { } last && Turn - last < ServerTurnsPerSecond))
         {
             return false;

@@ -5,7 +5,8 @@ using NATS.Client.Core;
 namespace Gametest.ServiceHost;
 
 // A world that is kept (docs/superpowers/specs/2026-12-26-inventory-design.md, "A world that is kept"): who lay down when all was
-// closed is known before anyone is answered, or lying down and closing the window would be a way home with what one carried.
+// closed, and where one stood in a world where a body outlives its window, is known before anyone is answered, or closing the
+// window would be a way home with what one carried.
 public sealed partial class WorldHost
 {
     private static readonly TimeSpan KeptAnswerIn = TimeSpan.FromSeconds(2);

@@ -1,3 +1,4 @@
+using Gametest.Logic.Outposts;
 using Gametest.Logic.Work;
 using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
@@ -37,6 +38,52 @@ public class GameSaysTests
         game.Look(default, 0);
         Assert.Equal(new Word(WordKind.Lost, GuiWords.NeverAnswered), game.Now(0));
         game.Look(Plays with { Up = false }, 0);
+        Assert.Equal(new Word(WordKind.Lost), game.Now(0));
+    }
+
+    // The server tells of the coming back again and again: when one walks, from every cell, and once the time is over.
+    [Fact]
+    public void BackHereIsSaidOnceAndNotInTown()
+    {
+        var game = new GameSays();
+        var back = new LeavingNow(LogOut.Seconds, 0, 1_300);
+        game.Take(back, 1_000);
+        game.Look(Plays with { GroundReady = false }, 0);
+        Assert.Equal(WordKind.MakingGround, game.Now(0)!.Kind);
+        game.Look(Plays, 20_000);
+        Assert.Equal(new Word(WordKind.BackHere), game.Now(20_000));
+        Assert.Equal("You are back where you were", GuiWords.Said(game.Now(20_000)!)!.Value.Title);
+        game.Look(Plays, 40_000);
+        Assert.Null(game.Now(40_000));
+        game.Take(back with { LeavesAt = 1_400 }, 1_100);
+        game.Look(Plays, 40_010);
+        Assert.Null(game.Now(40_010));
+
+        // Not to one who came in again in the town, also when they have walked out of it; nor to one who never left, whose time
+        // is over, or who lies there.
+        foreach (var (first, then) in new[]
+        {
+            (back with { SecondsHere = 0 }, back),
+            (back with { ReadyAt = 0 }, back with { ReadyAt = 0 }),
+            (back with { ReadyAt = 1_000 }, back with { ReadyAt = 1_000 }),
+            (back with { SecondsHere = -1 }, back),
+        })
+        {
+            game = new GameSays();
+            game.Take(first, 1_000);
+            game.Look(Plays, 0);
+            game.Take(then, 1_010);
+            game.Look(Plays, 10);
+            Assert.Null(game.Now(10));
+        }
+    }
+
+    // A window that has been in and gets no answer has lost its line: it can try again, and need not be started anew.
+    [Fact]
+    public void AWindowThatComesBackAndGetsNoAnswerHasLostItsConnection()
+    {
+        var game = new GameSays();
+        game.Look(new Link(false, false, false, false, false, 0) { WasIn = true }, 0);
         Assert.Equal(new Word(WordKind.Lost), game.Now(0));
     }
 

@@ -73,6 +73,15 @@ public enum GuiDo
     /// <summary>Calls for help, once it has been held (<see cref="DistressFacts.Key"/> counts it).</summary>
     Call,
 
+    /// <summary>Logs out, once it has been held (<see cref="LeavingFacts.Key"/> counts it).</summary>
+    LogOut,
+
+    /// <summary>Stays, while a logout counts: every press says so.</summary>
+    Stay,
+
+    /// <summary>Goes in again, from a window that has no connection.</summary>
+    ComeBack,
+
     /// <summary>What the place at the outpost is for: takes the order, delivers, sells, or opens and closes the locker and the bank.</summary>
     Town,
 }

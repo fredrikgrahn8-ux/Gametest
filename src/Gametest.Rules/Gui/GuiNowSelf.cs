@@ -6,6 +6,8 @@ namespace Gametest.Rules.Gui;
 public static partial class GuiNow
 {
     private static Draft[] OfWord(GuiState state) => state is { Word.Kind: WordKind.Down, Distress: { } lies } ? [OfLying(lies)]
+        : state is { Word.Kind: WordKind.Down, Trial: { } fell } ? [OfLying(fell)]
+        : state.Out == GuiOut.LoggedOut ? [new(new(GuiKind.Word, GuiPlace.Top, string.Empty, GuiWords.LoggedOut, [], null, null))]
         : SaidOver(state) is { } word && SaidOf(state, word) is { } said
         ? [StillSays(new(new(GuiKind.Word, GuiPlace.Top, string.Empty, said.Title, said.Facts, said.Why, null)), [.. GuiWords.FactsOnceKnown(word, said.Facts)])]
         : [];
@@ -16,7 +18,7 @@ public static partial class GuiNow
         : GuiWords.Said(word, NoMoreOre(state)) is { } said ? said with { Why = Loose(state).Length > 0 ? said.Why : null } : null;
 
     // One who lies there cannot leave, and what it carried stays where it fell: neither is said over it.
-    private static Word? SaidOver(GuiState state) => state is { Word: { Kind: WordKind.Silent } silent } && (state.Distress is not null || state.Suit?.Body == BodyState.Downed)
+    private static Word? SaidOver(GuiState state) => state is { Word: { Kind: WordKind.Silent } silent } && (state.Distress is not null || state.Trial is not null || state.Suit?.Body == BodyState.Downed)
         ? silent with { OverOneWhoLies = true }
         : state.Word;
 
@@ -33,10 +35,10 @@ public static partial class GuiNow
         : [];
 
     // A whole suit is worth a word only while someone is marked, and with Alt. "You are down" says all there is to say of the suit
-    // of one who lies there and will wake.
+    // of one who lies there and gets up again.
     private static IEnumerable<Draft> OfSuit(GuiState state, bool more)
     {
-        if (state.Suit is { } suit && state is not { Word.Kind: WordKind.Down, Distress: not null } && (more || suit.Suit < Condition.Fresh.Suit || suit.Body != BodyState.Healthy))
+        if (state.Suit is { } suit && !(state is { Word.Kind: WordKind.Down } and ({ Distress: not null } or { Trial: not null })) && (more || suit.Suit < Condition.Fresh.Suit || suit.Body != BodyState.Healthy))
         {
             var line = OfSelf(
                 string.Empty, GuiWords.Suit(suit.Suit), GuiWords.Body(suit.Body) is { } body ? [body] : [], GuiWords.SuitWhy(suit), Math.Clamp(suit.Suit / (float)Condition.Fresh.Suit, 0f, 1f));

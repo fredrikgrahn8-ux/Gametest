@@ -358,6 +358,7 @@ public sealed partial class CellHost
         TellOfDistress(toPlayers);
 
         SendWorld(turn, toPlayers);
+        TendTheLeaving(turn, toPlayers, toServers);
 
         // The report goes out before the hand-overs. A hand-over is sent only after the world module has accepted (and
         // written) a report without the player, so the taker's claim cannot be counted before the giver's release,
@@ -416,7 +417,7 @@ public sealed partial class CellHost
         await AskLoadsAsync(cancellation).ConfigureAwait(false);
         await AskKeptAsync(turn, cancellation).ConfigureAwait(false);
         await MoveSiloAsync(turn, cancellation).ConfigureAwait(false);
-        await SaveAsync(turn, cancellation).ConfigureAwait(false);
+        await SaveAsync(turn, toPlayers, cancellation).ConfigureAwait(false);
         if (replaced)
         {
             // The saving refused this server's number: nothing more is sent under it.
@@ -424,13 +425,7 @@ public sealed partial class CellHost
         }
 
         AddFiguresAtWindowEnd(toPlayers);
-        foreach (var (playerId, reliable, message) in toPlayers)
-        {
-            var payload = Codec.Encode(message);
-            load.Sent(playerId, payload.Length);
-            var envelope = new Envelope(playerId, reliable, payload, server, fence);
-            await nats.PublishAsync(Subjects.ToPlayer, Codec.EncodeEnvelope(envelope), cancellationToken: cancellation).ConfigureAwait(false);
-        }
+        await TellPlayersAsync(toPlayers, cancellation).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -527,7 +522,7 @@ public sealed partial class CellHost
             if (Codec.TryDecodeInternal<LoadReply>(data) is { } loaded && loaded.IsValid())
             {
                 loadsPending.Remove(loaded.Server);
-                var players = Saves.OfTakeover(loaded.Players, turn, KeepsWorld, cell.HasDistress);
+                var players = Saves.OfTakeover(loaded.Players, turn, KeepsWorld, cell.HasDistress || cell.Trial is not null);
                 cell.TakeSave(players);
                 log.WriteLine(string.Create(
                     CultureInfo.InvariantCulture,
@@ -1034,11 +1029,11 @@ public sealed partial class CellHost
 
     /// <summary>
     /// The saving service's answers that came since the last turn are counted; then, on a save turn
-    /// (<see cref="Cell.SavesAt"/>) every member, and otherwise the players adopted this turn, are sent to the saving
+    /// (<see cref="Cell.SavesAt"/>) every member, and otherwise the players adopted this turn and those that are to go, are sent to the saving
     /// service, but only while the world module has answered a report within <see cref="SaveFreshFor"/>. A failed send
     /// is not a failure: the next save comes. Every 10 s, once a save was answered, the saving is logged.
     /// </summary>
-    private async Task SaveAsync(uint turn, CancellationToken cancellation)
+    private async Task SaveAsync(uint turn, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers, CancellationToken cancellation)
     {
         while (inbox.TryReadSaveReply(out var data))
         {
@@ -1053,18 +1048,21 @@ public sealed partial class CellHost
                     return;
                 }
 
+                lastSaves.Answered(reply.Turn);
+                owedSaves.Remove(reply.Turn);
                 savesAnswered++;
                 playersSaved += reply.Saved;
                 playersKept += reply.Kept;
             }
         }
 
+        await LetGoAsync(turn, toPlayers, cancellation).ConfigureAwait(false);
         var adopted = adoptedThisTurn.ToList();
         adoptedThisTurn.Clear();
         var fresh = DateTimeOffset.UtcNow - verdictAt <= SaveFreshFor;
         var players = PlayersToKeep(Cell.SavesAt(turn)
             ? cell.Saves()
-            : [.. adopted.Distinct().Select(cell.SaveOf).OfType<HandOver>()]);
+            : [.. adopted.Distinct().Select(cell.SaveOf).OfType<HandOver>()], turn);
         var changedThisTurn = cell.Finished.Count > 0 || cell.Taken.Count > 0 || cell.OreFetched;
         foreach (var expired in loadsPending.Where(p => turn > p.Value).Select(p => p.Key).ToList())
         {
@@ -1079,11 +1077,17 @@ public sealed partial class CellHost
                 var request = Saves.Request(server, fence, turn, players, partition, siloSave);
                 await nats.PublishAsync(Subjects.SavingSave, Codec.EncodeInternal(request), replyTo: inbox.SavedSubject, cancellationToken: cancellation).ConfigureAwait(false);
                 savesSent++;
+                lastSaves.Sent(turn, players.Select(p => p.PlayerId));
             }
             catch (NatsException)
             {
                 // The next save comes.
             }
+        }
+
+        if (fresh)
+        {
+            await SendOwedSavesAsync(turn, cancellation).ConfigureAwait(false);
         }
 
         var now = bookingClock.ElapsedMilliseconds;
@@ -1110,6 +1114,7 @@ public sealed partial class CellHost
         var states = cell.Members.ToDictionary(m => m.PlayerId, m => m.State);
         cell.SetDay(Clock, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         var ticks = cell.Tick(turn);
+        TellOfTrial(toPlayers);
         foreach (var (playerId, call) in cell.CallsToTell())
         {
             toPlayers.Add((playerId, true, call));
@@ -1413,31 +1418,26 @@ public sealed partial class CellHost
             case IncomingKind.Joined:
                 if (TryDecodeEnvelope(item.Data) is { Payload: { } payload } joined && Codec.TryDecodeInternal<JoinReply>(payload) is { } reply)
                 {
-                    Join(joined.PlayerId, reply, turn, toPlayers);
+                    Join(joined.PlayerId, reply, joined.Window, turn, toPlayers);
                 }
 
                 break;
             case IncomingKind.Left:
                 if (TryDecodeEnvelope(item.Data) is { } left)
                 {
-                    log.WriteLine($"client left {left.PlayerId}");
-                    if (cell.LastSeenOf(left.PlayerId) is { } last)
-                    {
-                        toServers.Add((Subjects.WorldLeft, Codec.EncodeEnvelope(new Envelope(left.PlayerId, true, Codec.EncodeInternal(last), server, fence)), null));
-                    }
+                    Left(left, turn, toPlayers, toServers);
+                }
 
-                    forwards.Remove(left.PlayerId);
-                    kept.Forget(left.PlayerId);
-                    KeepLeaver(left.PlayerId);
-                    foreach (var (playerId, message) in cell.Leave(left.PlayerId))
-                    {
-                        toPlayers.Add((playerId, true, message));
-                    }
+                break;
+            case IncomingKind.Back:
+                if (TryDecodeEnvelope(item.Data) is { PlayerId: > 0 } back)
+                {
+                    Back(back, turn, toPlayers, toServers);
                 }
 
                 break;
             case IncomingKind.State:
-                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing, UseAbility, DoSafely, SellOre, TakeOrder, DeliverOre, MoveLocker, AtBank, CallForHelp and EmptyBackpack.
+                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing, UseAbility, DoSafely, SellOre, TakeOrder, DeliverOre, MoveLocker, AtBank, CallForHelp, EmptyBackpack and LogOutAsk.
                 if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeFromClient(envelope.Payload) is { } fromClient)
                 {
                     // The route still leads here: a hand-over kept for the player is not yet known to be adopted.
@@ -1563,6 +1563,11 @@ public sealed partial class CellHost
                             LogShot(shot, "shot");
                         }
                     }
+                    else if (fromClient is LogOutAsk logOut)
+                    {
+                        // The cell counts from here, and says so when that is new (Cell.LeavingToTell).
+                        cell.AskLogOut(envelope.PlayerId, logOut.On);
+                    }
                     else if (fromClient is PlayerState state)
                     {
                         var result = cell.Update(envelope.PlayerId, state, out var refusal);
@@ -1572,17 +1577,7 @@ public sealed partial class CellHost
                         }
                         else if (result == UpdateResult.TakenUp)
                         {
-                            // A member here again: no kept hand-over of it may go anywhere.
-                            kept.Forget(envelope.PlayerId);
-                            // Only a take-up judged from the save says so; one a shadow bridge won keeps the plain line.
-                            log.WriteLine(cell.SavedAgeOf(envelope.PlayerId) is null
-                                ? $"took up {envelope.PlayerId}"
-                                : $"took up {envelope.PlayerId} from the save");
-                            if (cell.SavedAgeOf(envelope.PlayerId) is null)
-                            {
-                                WantWorn(envelope.PlayerId, turn);
-                            }
-
+                            TookUp(envelope.PlayerId, turn);
                             AddTestInfo(envelope.PlayerId, toPlayers);
                             AddJob(envelope.PlayerId, toPlayers);
                         }
@@ -1623,7 +1618,7 @@ public sealed partial class CellHost
             case IncomingKind.Taken:
                 if (TryDecodeEnvelope(item.Data) is { PlayerId: > 0 } taken)
                 {
-                    cell.Expect(taken.PlayerId);
+                    TakenOver(taken, turn, toPlayers, toServers);
                 }
 
                 break;
@@ -1726,23 +1721,37 @@ public sealed partial class CellHost
         log.WriteLine($"{shot.Shooter} {what} {shot.Target}: damage {shot.Damage.ToString(CultureInfo.InvariantCulture)}, {landed}");
     }
 
-    private void Join(int playerId, JoinReply reply, uint turn, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
+    private void Join(int playerId, JoinReply reply, int window, uint turn, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
         Welcome welcome;
         try
         {
             cell.SetDay(Clock, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-            welcome = cell.Join(playerId, reply.Place, serverCommit, reply.PlaceNumber, (HelmetKind)reply.Helmet, new Condition(reply.Suit, (BodyState)reply.Body), reply.CalledAt, unheard: true);
+            welcome = cell.Join(playerId, reply.Place, serverCommit, reply.PlaceNumber, (HelmetKind)reply.Helmet, new Condition(reply.Suit, (BodyState)reply.Body), reply.CalledAt, unheard: true, returns: reply.Returns, turn: turn);
         }
         catch (InvalidOperationException)
         {
-            log.WriteLine($"client {playerId} joined twice; the second join is ignored");
+            // Its body stands here, and the gateway did not know, as when that has begun again: the window has that body.
+            if (!cell.LogOut || !TakeBack(playerId, window, toPlayers))
+            {
+                log.WriteLine($"client {playerId} joined twice; the second join is ignored");
+            }
+
             return;
         }
 
+        forwards.Remove(playerId);
         kept.Forget(playerId);
+        backs.Forget(playerId);
+        backs.Comes(playerId);
+        gone.Remove(playerId);
+        windows[playerId] = window;
         log.WriteLine($"client joined {playerId}");
-        WantWorn(playerId, turn);
+        if (KeepsWorld || reply.Returns)
+        {
+            WantWorn(playerId, turn);
+        }
+
         toPlayers.Add((playerId, true, welcome));
         if (preset.Clothes.Count > 0)
         {
@@ -1779,6 +1788,7 @@ public sealed partial class CellHost
         try
         {
             cell.Adopt(handOver);
+            backs.Comes(handOver.PlayerId);
             forwards.Remove(handOver.PlayerId);
             kept.Forget(handOver.PlayerId);
             adoptedThisTurn.Add(handOver.PlayerId);
@@ -2162,6 +2172,7 @@ public sealed class CellInbox : IAsyncDisposable
     private readonly string handOverSubject;
     private readonly string shadowsSubject;
     private readonly string takenSubject;
+    private readonly string backSubject;
 
     private CellInbox(int server, INatsSub<byte[]> cellSub, INatsSub<byte[]> partitionSub, INatsSub<byte[]> verdictSub, INatsSub<byte[]> bookedSub, INatsSub<byte[]> thingsSub, INatsSub<byte[]> savedSub, INatsSub<byte[]> loadedSub, INatsSub<byte[]> loadedThingSub, INatsSub<byte[]> loadedPlayersSub)
     {
@@ -2183,6 +2194,7 @@ public sealed class CellInbox : IAsyncDisposable
         handOverSubject = Subjects.Cell(server, "handover");
         shadowsSubject = Subjects.Cell(server, "shadows");
         takenSubject = Subjects.Cell(server, "taken");
+        backSubject = Subjects.Cell(server, "back");
         pumps = Task.WhenAll(
             Task.Run(() => PumpAsync(cellSub, KindOf), CancellationToken.None),
             Task.Run(() => PumpAsync(partitionSub, _ => IncomingKind.PartitionChanged), CancellationToken.None),
@@ -2417,6 +2429,7 @@ public sealed class CellInbox : IAsyncDisposable
         var s when s == handOverSubject => IncomingKind.HandOver,
         var s when s == shadowsSubject => IncomingKind.Shadows,
         var s when s == takenSubject => IncomingKind.Taken,
+        var s when s == backSubject => IncomingKind.Back,
         _ => null,
     };
 
@@ -2437,6 +2450,7 @@ internal enum IncomingKind
     HandOver,
     Shadows,
     Taken,
+    Back,
     PartitionChanged,
 }
 

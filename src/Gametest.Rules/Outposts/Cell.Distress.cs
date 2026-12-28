@@ -40,7 +40,8 @@ public sealed partial class Cell
     /// <returns>Whether it counts; false for one that is not down, or not a member, and in a world without the signal.</returns>
     public bool CallForHelp(int playerId)
     {
-        if (!LiesDown(playerId, out var member) || member.CalledAt is not null)
+        Stays(playerId);
+        if (!HasDistress || !LiesDown(playerId, out var member) || member.CalledAt is not null)
         {
             return false;
         }
@@ -53,6 +54,7 @@ public sealed partial class Cell
     /// The falls of a turn: the clock of each member that is down, and for each whose time is up the booking of its backpack, on
     /// its way until <see cref="SettleDistress"/>. It is reckoned on what the ledger has said since the player came to this cell,
     /// and waits while anything of the player's is on its way there, or it is not known yet what it wore. One with nothing on it wakes at once, and leaves nothing.
+    /// None in a world without the signal.
     /// </summary>
     /// <param name="by">This cell server and its fencing number.</param>
     /// <param name="turn">The turn.</param>
@@ -60,6 +62,11 @@ public sealed partial class Cell
     public IReadOnlyList<BookRequest> Falls(BookedBy by, uint turn)
     {
         List<BookRequest> booked = [];
+        if (!HasDistress)
+        {
+            return booked;
+        }
+
         foreach (var playerId in members.Keys.Where(id => LiesDown(id, out _)).ToList())
         {
             var member = members[playerId];
@@ -191,15 +198,15 @@ public sealed partial class Cell
     private uint WakesAt(Member member) =>
         Math.Min((member.DownedAt ?? Turn) + AloneTurns, member.CalledAt is { } called ? called + HelpTurns : uint.MaxValue);
 
-    // Whoever is down waits for its waking and cannot be harmed: nobody marks it, keeps a lock on it or shoots at it, so that it
-    // is not in the way of those who can. A member, a bridge and a shadow all say how their body is.
-    private bool IsOutOfAim(Other other) => HasDistress && (BodyState)other.Body == BodyState.Downed;
+    // Whoever is down where one gets up again waits for that and cannot be harmed: nobody marks it, keeps a lock on it or shoots
+    // at it, so that it is not in the way of those who can. A member, a bridge and a shadow all say how their body is.
+    private bool IsOutOfAim(Other other) => GetsUpHere && (BodyState)other.Body == BodyState.Downed;
 
-    // Whether a player is a member that is down, in a world with the signal: it does nothing but wait.
+    // Whether a player is a member that is down, in a world where one gets up again: it does nothing but wait.
     private bool LiesDown(int playerId, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Member? member)
     {
         member = null;
-        return HasDistress && members.TryGetValue(playerId, out member) && member.Condition.Body == BodyState.Downed;
+        return GetsUpHere && members.TryGetValue(playerId, out member) && member.Condition.Body == BodyState.Downed;
     }
 
     // Whether a thing is worn on the body: it stays on one who falls. What is in the hands does not.
@@ -226,7 +233,7 @@ public sealed partial class Cell
 
     private sealed partial class Member
     {
-        /// <summary>The turn it was first seen down in; null while it is up.</summary>
+        /// <summary>The turn it was first seen down in; null while it is up, but in a trial it stays until all are whole.</summary>
         public uint? DownedAt { get; set; }
 
         /// <summary>The turn it called for help in; null when it has not.</summary>

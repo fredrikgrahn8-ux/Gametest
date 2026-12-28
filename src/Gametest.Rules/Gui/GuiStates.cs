@@ -98,6 +98,7 @@ public static partial class GuiStates
         new("the server is silent for long", new GuiState { Word = new(WordKind.Silent, 95) }) { Still = 0 },
         .. InTown,
         .. WhereOneFell,
+        .. OfLeaving,
     ];
 
     private static Goal Home => new(GoalIs.Deliver, GuiSide.Behind, 1_480);

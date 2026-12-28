@@ -68,6 +68,23 @@ public sealed class WorldHostKeepsTests : IDisposable
         Assert.All(after.Index(), a => Assert.True(a.Item >= 10 * (a.Index + 1), $"line {a.Index + 1} says {a.Item} s"));
     }
 
+    // The place is that of the row also for one who stood, where a body outlives its window; else it begins at the preset's.
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task OneWhoStoodStandsThereTheNextEveningOnlyWithTheRuleAndANamedWorld(bool logOut, bool keepsWorld)
+    {
+        var saves = new MemorySaveStore();
+        await OneCellServer.SavedAsync(saves, 1, new HandOver(1, Fell, 40, Suit: 60, Away: true, LeavesAt: 90));
+        var saving = new SavingModule(saves);
+        nats.Answer = async (subject, data) => (await saving.AnswerSavingAsync(subject, data, CancellationToken.None))!;
+
+        var reply = await JoinAsync(keepsWorld, TimeProvider.System, logOut ? Json.Replace("\"distress\"", "\"logOut\": true, \"distress\"", StringComparison.Ordinal) : Json);
+
+        Assert.Equal(logOut && keepsWorld ? new JoinReply(1, Fell, 1, Suit: 60, Returns: true) : new JoinReply(1, new State(0, 0, 0), 1), reply);
+    }
+
     [Fact]
     public async Task ItStopsWhileItWaits()
     {
@@ -83,7 +100,7 @@ public sealed class WorldHostKeepsTests : IDisposable
     }
 
     // Runs the world module, and asks for player 1 to come in from the beginning.
-    private async Task<JoinReply> JoinAsync(bool keepsWorld, TimeProvider time)
+    private async Task<JoinReply> JoinAsync(bool keepsWorld, TimeProvider time, string json = Json)
     {
         var answer = new TaskCompletionSource<JoinReply>(TaskCreationOptions.RunContinuationsAsynchronously);
         nats.Published = (subject, data) =>
@@ -94,7 +111,7 @@ public sealed class WorldHostKeepsTests : IDisposable
             }
         };
         using var stopping = new CancellationTokenSource();
-        var running = Host(keepsWorld, time).RunAsync(stopping.Token);
+        var running = Host(keepsWorld, time, json).RunAsync(stopping.Token);
         nats.Say("world.>", Subjects.WorldJoin, Codec.EncodeInternal(new JoinRequest(1)), "reply");
         var reply = await answer.Task.WaitAsync(TimeSpan.FromSeconds(20));
         await stopping.CancelAsync();
@@ -102,11 +119,11 @@ public sealed class WorldHostKeepsTests : IDisposable
         return reply;
     }
 
-    private WorldHost Host(bool keepsWorld, TimeProvider time)
+    private WorldHost Host(bool keepsWorld, TimeProvider time, string json = Json)
     {
-        var preset = Preset.Parse(Json);
+        var preset = Preset.Parse(json);
         var registry = new Registry(preset.Partition, preset.CellManager);
-        return new WorldHost(new World(preset, registry), registry, new MemoryRegistryStore(), Json, nats, TextWriter.Synchronized(log), time) { KeepsWorld = keepsWorld };
+        return new WorldHost(new World(preset, registry), registry, new MemoryRegistryStore(), json, nats, TextWriter.Synchronized(log), time) { KeepsWorld = keepsWorld };
     }
 
     // A clock that goes so many times faster.

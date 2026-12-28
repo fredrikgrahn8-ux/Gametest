@@ -16,7 +16,8 @@ public partial class Match
     private readonly DistressFacts distress = new();
     private string distressLogged = "";
 
-    // Put back far away, and not set down there yet. The steps that were on their way then are put back too, from nearby.
+    // Put back far away, or to where one stands up in a trial (Match.Trial.cs), and not set down there yet. Far away the steps that were
+    // on their way then are put back too, from nearby.
     private bool fetched;
 
     private void LookAtDistress()
@@ -55,6 +56,6 @@ public partial class Match
 
         fetched = false;
         PlaceBody();
-        GD.Print("match: woken in another place");
+        GD.Print(trial.IsTold ? "match: set down in another place" : "match: woken in another place");
     }
 }

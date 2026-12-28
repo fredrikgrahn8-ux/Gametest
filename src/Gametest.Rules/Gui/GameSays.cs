@@ -14,7 +14,11 @@ namespace Gametest.Rules.Gui;
 /// <param name="Covered">Whether nothing on the screen can be read: the screen that a match begins with covers it, or the picture stands still behind it.</param>
 /// <param name="XCm">Where the player is, in centimetres.</param>
 /// <param name="ZCm">See <paramref name="XCm"/>.</param>
-public readonly record struct Link(bool Up, bool Welcomed, bool GroundReady, bool Standing, bool Faulty, long SilentMs, bool Covered = false, int XCm = 0, int ZCm = 0);
+public readonly record struct Link(bool Up, bool Welcomed, bool GroundReady, bool Standing, bool Faulty, long SilentMs, bool Covered = false, int XCm = 0, int ZCm = 0)
+{
+    /// <summary>Whether this window was in the world before, and comes back: where nobody answers now, its line is lost.</summary>
+    public bool WasIn { get; init; }
+}
 
 /// <summary>Which moments of the match are words on the quiet screen, and when. Not thread-safe.</summary>
 public sealed class GameSays
@@ -46,6 +50,10 @@ public sealed class GameSays
     // The backpacks that this player's own hand has been at. The answer can be lost with its server, and then nobody says whose hand emptied it.
     private readonly HashSet<int> handled = [];
     private long? askedAtMs;
+
+    // The turn that the last coming back was told with, and whether that is still to be said.
+    private uint backUntil;
+    private bool isBack;
     private JobNow? job;
 
     /// <summary>The word that stands now, or null.</summary>
@@ -111,6 +119,41 @@ public sealed class GameSays
         }
     }
 
+    /// <summary>What is told of a fall where one practises: that all are whole again.</summary>
+    /// <param name="told">What the server tells.</param>
+    /// <param name="facts">What was known; it takes the message.</param>
+    /// <param name="nowMs">The time.</param>
+    public void Take(TrialNow told, TrialFacts facts, long nowMs)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        var before = facts.WholeAtMs;
+        facts.Take(told, nowMs);
+        if (facts.WholeAtMs is null)
+        {
+            // Somebody has fallen since: it stands for longer than one lies there.
+            words.TakeBack(WordKind.WholeAgain);
+        }
+        else if (facts.WholeAtMs != before)
+        {
+            Say(new Word(WordKind.WholeAgain), nowMs);
+        }
+    }
+
+    /// <summary>
+    /// What the server tells of the way out: that the player has come back where they were. It is said once for each coming back, and
+    /// not in a town, where nobody minds the place; the server tells of it again for as long as the player is there.
+    /// </summary>
+    /// <param name="told">What it tells.</param>
+    /// <param name="turn">The server's turn.</param>
+    public void Take(LeavingNow told, uint turn)
+    {
+        ArgumentNullException.ThrowIfNull(told);
+        if (told.ReadyAt != backUntil)
+        {
+            (backUntil, isBack) = (told.ReadyAt, told.SecondsHere > 0 && turn < told.ReadyAt);
+        }
+    }
+
     /// <summary>
     /// How the player lay there, for as long as it is on its way up: that one is up, the new condition and the new place come in
     /// messages of their own, and what one lay there with stands until the words of the waking take its place. Null otherwise.
@@ -134,7 +177,7 @@ public sealed class GameSays
 
         // Nothing connects again by itself, so without a connection the game does not look for a server.
         var silent = link is { Up: true, Welcomed: true, Standing: true } && link.SilentMs >= SilentFromMs;
-        Lasts(WordKind.Lost, link is { Up: false, Faulty: false }, link.Welcomed ? 0 : GuiWords.NeverAnswered);
+        Lasts(WordKind.Lost, link is { Up: false, Faulty: false }, link.Welcomed || link.WasIn ? 0 : GuiWords.NeverAnswered);
         Lasts(WordKind.Connecting, link is { Up: true, Welcomed: false });
         Lasts(WordKind.MakingGround, link is { Welcomed: true, GroundReady: false, Faulty: false });
         Lasts(WordKind.Silent, silent, (int)(link.SilentMs / 1_000));
@@ -148,6 +191,13 @@ public sealed class GameSays
         if (link is { GroundReady: true, Standing: true } && waking.Look(link.XCm, link.ZCm, stands: true, nowMs) == UpIs.Woken)
         {
             Say(new Word(WordKind.Woke, leftBackpack), nowMs);
+        }
+
+        // As with the waking: the word of the ground would hide it.
+        if (isBack && link is { GroundReady: true, Standing: true })
+        {
+            isBack = false;
+            Say(new Word(WordKind.BackHere), nowMs);
         }
 
         if (askedAtMs is { } asked && nowMs - asked >= AnswersWithinMs)

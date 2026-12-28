@@ -33,15 +33,20 @@ public static partial class GuiMatch
         ArgumentNullException.ThrowIfNull(sees);
         if (sees.Word is { Kind: WordKind.Connecting or WordKind.MakingGround or WordKind.Lost } waits)
         {
-            // The player is not in the world, and nothing there can be done.
-            return new GuiState { Word = waits };
+            return Outside(sees, waits);
         }
 
         // A server that is silent tells of no one: who saw or aimed a while ago may not any longer. One who is down can do
         // nothing here.
         var lies = LiesDown(sees) ?? sees.Suit?.Body == BodyState.Downed;
         var state = lies ? Lying(sees, Own(sees)) : sees.Suit?.Body == BodyState.Downed ? JustUp(sees, Own(sees)) : WithWhatToDo(sees, Own(sees));
-        if (state.Distress is not null)
+        if (lies)
+        {
+            // The server tells of the fall and of the logout in messages of their own.
+            state = state with { Leaving = null };
+        }
+
+        if (state.Distress is not null || state.Trial is not null)
         {
             // Nobody who lies there can follow an advice, and nothing more can happen to them: what notices or aims at them, and
             // what they have in the hands, is not told. What they hear is.
@@ -91,6 +96,7 @@ public static partial class GuiMatch
             E = sees.E,
             CanHandOver = sees.CanHandOver,
             Suit = sees.Suit,
+            Leaving = sees.Leaving,
             Lamp = LampOf(sees),
             Walks = sees.Pace?.Walks,
             PaceChanged = sees.NowMs - sees.Pace?.ChangedAtMs < ChangedForMs,
@@ -225,6 +231,7 @@ public static partial class GuiMatch
         {
             var turns = (sees.NowMs - sees.ShotAtMs) / TurnClock.TurnMilliseconds;
             var cools = GearText.SecondsLeft((int)Math.Max(0, AimedShot.CooldownTurns - Math.Min(turns, AimedShot.CooldownTurns)), 0);
+            cools = Math.Max(cools, sees.Leaving?.ReadyInSeconds ?? 0);
             return [GuiWords.AimedShot(sees.NowMs - sees.OneSpentAtMs < NumberKeys.AfterCountdownMs ? Math.Max(1, cools) : cools)];
         }
 
