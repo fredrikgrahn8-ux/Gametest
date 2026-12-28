@@ -114,6 +114,29 @@ public class FightAcrossTheBorderTests
         Assert.Equal((600, 300), Left(world[East], Two));
     }
 
+    // The two servers' turns are the same clock's, so one that lies ahead comes of a fault. A little ahead it is a shot like any other,
+    // and once. From where it would not be forgotten again in as many turns as an old one, it is none.
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(49, 1)]
+    [InlineData(50, 0)]
+    [InlineData(4_000_000_000, 0)]
+    [InlineData(-49, 1)]
+    [InlineData(-50, 0)]
+    public void AShotFromAnotherTimeIsNone(long ahead, int hits)
+    {
+        var world = Locked();
+        var shot = new FightShot(9, 7, (uint)(world.Turn + 1 + ahead), Two, 100, Burst, (byte)FightHeft.Graze);
+        for (var time = 0; time < 3; time++)
+        {
+            world[East].TakeShots([shot], world.Turn + 1);
+        }
+
+        world.Run(3);
+        Assert.Equal(hits, world.Felt.Count);
+        Assert.Equal((1000 - (hits * 100), 300), Left(world[East], Two));
+    }
+
     [Theory]
     [InlineData(2, 1)]
     [InlineData(4, 1)]
@@ -388,7 +411,7 @@ public class FightAcrossTheBorderTests
     }
 
     // Two fight where one server ends and the next begins, and one of them goes over. Both keep whom they had marked, and each lock is
-    // what it would be if they had stayed on one server.
+    // what it would be if they had stayed on one server. The one row that is not here is told below: he comes towards the other, and late.
     [Theory]
     [InlineData(West, 0, West, East)]
     [InlineData(West, 0, East, West)]
@@ -431,6 +454,35 @@ public class FightAcrossTheBorderTests
         Assert.Equal(((690, 300), (690, 300)), (Left(world[West], One), Left(world[3 - from], Two)));
     }
 
+    // He comes towards the one who has marked him, and the world module answers a turn late. In the turns between, his old server shows
+    // him no more and the new one does not have him yet: nobody says where he is, and the mark on him goes with its lock. He himself
+    // keeps his. He can be marked again as soon as he is there, and that lock begins at nothing.
+    [Theory]
+    [InlineData(1, West, East)]
+    [InlineData(1, East, West)]
+    [InlineData(3, West, East)]
+    [InlineData(3, East, West)]
+    public void WhoComesTowardsYouLateIsMarkedNoMore(uint heldFor, int first, int then)
+    {
+        var world = new TwoServers(Ours) { Order = [first, then], HeldFor = heldFor };
+        world[West].Join(One, AtOne, "abc");
+        world[East].Join(Two, AtTwo, "abc");
+        world.Run(Seen);
+        Assert.Equal((Two, One), (world[West].Mark(One, world.Turn), world[East].Mark(Two, world.Turn)));
+        world.Run(10);
+        world.HandsOver(Two);
+        world.Run((int)heldFor + 2);
+
+        Assert.Equal(West, world.ServerOf(Two));
+        Assert.Equal((null, 0), (world[West].FighterOf(One)!.Marked, world[West].FighterOf(One)!.Lock));
+        Assert.Equal((0, 0), LockOf(world[West], One));
+        Assert.Equal((One, true), (world[West].FighterOf(Two)!.Marked, world[West].FighterOf(Two)!.Lock > 10 * Slow));
+
+        Assert.Equal(Two, world[West].Mark(One, world.Turn));
+        world.Run(1);
+        Assert.Equal((Two, Slow), (world[West].FighterOf(One)!.Marked, world[West].FighterOf(One)!.Lock));
+    }
+
     // Take on a stand-in does nothing and says nothing. So a hit is given only to one who stands here, and never to one who is
     // marked here and stands elsewhere.
     [Fact]
@@ -438,9 +490,10 @@ public class FightAcrossTheBorderTests
     {
         var world = Locked();
         var shot = new FightShot(9, 1, world.Turn, Two, 100, Burst, (byte)FightHeft.Graze);
-        world[West].TakeShots([shot, shot with { At = 77 }], world.Turn + 1);
+        world[West].TakeShots([shot, shot with { At = 77, Number = 3 }], world.Turn + 1);
         world.Run(1);
         Assert.Empty(world.Felt);
+        Assert.Equal([shot, shot with { At = 77, Number = 3 }], world[West].ShotsNotTaken());
 
         // It is decided when it comes: he is not hit half a second later, when he has come here and the copies still say it.
         world.HandsOver(Two);
@@ -528,10 +581,12 @@ public class FightAcrossTheBorderTests
         world.Order = [West, East];
         world.Run(1);
         Assert.Equal((310, 0), (Assert.Single(world.Told).Shot.HarmTenths, world.Felt.Count));
+        Assert.Equal([world.Told[0].Shot], world[East].ShotsNotTaken());
 
-        // He is in town, and a press at him is told of it.
+        // He is in town, and a press at him is told of it. The shot comes four times more and is lost once.
         world[West].Press(One, Burst, 2, world.Turn + 1);
         world.Run(1);
+        Assert.Empty(world[East].ShotsNotTaken());
         Assert.Equal([One], world[West].StoppedByTown());
         Assert.Null(world[West].FighterOf(One)!.Marked);
 

@@ -20,6 +20,11 @@ public sealed partial class CellHost
             LogShot(shot.Who, " across the border", shot.At, (FightAbility)shot.Ability, shot.HarmTenths, (FightHeft)shot.Heft);
         }
 
+        foreach (var shot in cell.ShotsNotTaken())
+        {
+            log.WriteLine($"fight: player {shot.Who} across the border at player {shot.At}, {NameOf((FightAbility)shot.Ability)}, {Points(shot.HarmTenths)}: not taken, {(cell.FighterOf(shot.At) is null ? "not here" : "in town")}");
+        }
+
         foreach (var told in events)
         {
             LogFight(told);

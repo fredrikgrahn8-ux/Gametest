@@ -28,10 +28,11 @@ public sealed partial class Cell
     private readonly List<(int Server, FightShot Shot)> shotsAcross = [];
 
     // Those that have come from the neighbours since the last run, those that are known again if they come once more, and those that
-    // hit somebody in the last run.
+    // hit somebody in the last run, or would have if the one they were fired at had been here.
     private readonly List<FightShot> shotsThatCame = [];
     private readonly HashSet<(int Who, uint Number, uint Turn)> shotsKnown = [];
     private readonly List<FightShot> shotsFelt = [];
+    private readonly List<FightShot> shotsNotTaken = [];
 
     /// <summary>
     /// The shots of the last turns that did harm to players of a neighbour, to go to it with the copies: to the one that showed the
@@ -44,8 +45,8 @@ public sealed partial class Cell
 
     /// <summary>
     /// Takes the shots that came with a neighbour's copies. Each hits once, in the next <see cref="RunFight"/>, however often it comes,
-    /// and not at all when the one it was fired at is not here in that turn or stands in town. One that is too old to be known again is
-    /// not taken. Ignored without <see cref="Fight"/>.
+    /// and not at all when the one it was fired at is not here in that turn or stands in town (<see cref="ShotsNotTaken"/>). One that is
+    /// too old to be known again is not taken, nor one from a turn as far ahead. Ignored without <see cref="Fight"/>.
     /// </summary>
     /// <param name="shots">The shots; null for none.</param>
     /// <param name="turn">The turn they came in.</param>
@@ -58,7 +59,7 @@ public sealed partial class Cell
 
         foreach (var shot in shots ?? [])
         {
-            if (shot.Turn + ShotIsNewsForTurns > turn && shotsKnown.Add((shot.Who, shot.Number, shot.Turn)))
+            if (Math.Abs((long)shot.Turn - turn) < ShotIsNewsForTurns && shotsKnown.Add((shot.Who, shot.Number, shot.Turn)))
             {
                 shotsThatCame.Add(shot);
             }
@@ -68,6 +69,13 @@ public sealed partial class Cell
     /// <summary>The shots fired on other servers that hit somebody here in the last <see cref="RunFight"/>.</summary>
     /// <returns>The shots, until the next run.</returns>
     public IReadOnlyList<FightShot> ShotsFelt() => shotsFelt;
+
+    /// <summary>
+    /// The shots fired on other servers at somebody who was no longer here, or stood in town, in the last <see cref="RunFight"/>: they
+    /// are lost, and nobody else tells of it, for the one who fired has been told that they went.
+    /// </summary>
+    /// <returns>The shots, each once, until the next run.</returns>
+    public IReadOnlyList<FightShot> ShotsNotTaken() => shotsNotTaken;
 
     // All of a member's fighter that goes along; null without a fight.
     private SavedFight? FightOf(int playerId) => fighters.TryGetValue(playerId, out var he) ? SavedFight.Of(he.Save()) : null;
@@ -220,12 +228,17 @@ public sealed partial class Cell
     private void TakeWhatCame(uint turn)
     {
         shotsFelt.Clear();
+        shotsNotTaken.Clear();
         foreach (var shot in shotsThatCame)
         {
             if (members.TryGetValue(shot.At, out var member) && !InTown(member.State))
             {
                 fightTurn!.Take(turn, fighters[shot.At], shot.Who, shot.HarmTenths, fightEvents);
                 shotsFelt.Add(shot);
+            }
+            else
+            {
+                shotsNotTaken.Add(shot);
             }
         }
 

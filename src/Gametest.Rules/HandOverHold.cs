@@ -44,7 +44,7 @@ public sealed class HandOverHold
             _held.Remove(p.Key);
         }
 
-        return released.Select(p => new ReleasedHandOver(p.Value.Target, p.Value.HandOver, p.Value.Since)).ToList();
+        return released.Select(p => p.Value.Released).ToList();
     }
 
     public void Drop() => _held.Clear();
@@ -74,7 +74,7 @@ public sealed class HandOverHold
         foreach (var key in _held.Keys.Order().ToList())
         {
             var h = _held[key];
-            if (!h.Named && turn > h.Since && turn - h.Since > turns)
+            if (!h.Named && h.Released.IsHeldLongerThan(turn, turns))
             {
                 _held[key] = h with { Named = true };
                 names.Add(key);
@@ -84,7 +84,10 @@ public sealed class HandOverHold
         return names;
     }
 
-    private readonly record struct Held(int Target, HandOver HandOver, long Report, uint Since, bool Named);
+    private readonly record struct Held(int Target, HandOver HandOver, long Report, uint Since, bool Named)
+    {
+        public ReleasedHandOver Released => new(Target, HandOver, Since);
+    }
 }
 
 /// <summary>A hand-over that may be sent now.</summary>

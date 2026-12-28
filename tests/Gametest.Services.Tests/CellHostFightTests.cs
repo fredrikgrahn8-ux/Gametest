@@ -282,6 +282,30 @@ public class CellHostFightTests
         void Comes(FightShot one) => server.Give(Subjects.Cell(1, "shadows"), Codec.EncodeInternal(new ShadowCopies(2, [], Shots: [one])));
     }
 
+    // The hit was on its way when the one it was fired at left, or walked into town. The server that fired it has said that it went; that
+    // it is lost only this one knows, so it says so, once.
+    [Fact]
+    public async Task AHitThatNobodyTakesIsSaidOnce()
+    {
+        await using var server = New(outpost: true);
+        server.Join(new(Outpost.XCm, Outpost.ZCm + 1_500, 0));
+        await server.UntilAsync(() => server.Told<Positions>().Count > 0);
+        var shot = new FightShot(7, 3, OneCellServer.Ago(1), 1, 900, Burst, (byte)FightHeft.Hit);
+        for (var time = 0; time < 3; time++)
+        {
+            server.Give(Subjects.Cell(1, "shadows"), Codec.EncodeInternal(new ShadowCopies(2, [], Shots: [shot, shot with { At = 2, Number = 4 }])));
+            await Task.Delay(100);
+        }
+
+        await server.UntilAsync(() => server.Log.Count(l => l.StartsWith("fight:", StringComparison.Ordinal)) >= 2);
+        Assert.Equal(
+            [
+                "fight: player 7 across the border at player 1, Controlled Burst, 90: not taken, in town",
+                "fight: player 7 across the border at player 2, Controlled Burst, 90: not taken, not here",
+            ],
+            server.Log.Where(l => l.StartsWith("fight:", StringComparison.Ordinal)));
+    }
+
     // Player 1 locks on player 2, who stands by the border, and walks over it. The hand-over goes at once, or is held for more than a
     // second first.
     private static async Task<SavedFight> GoesOverAsync(OneCellServer server, bool isHeld = false)
