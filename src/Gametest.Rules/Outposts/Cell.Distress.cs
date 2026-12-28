@@ -189,6 +189,7 @@ public sealed partial class Cell
     private void Wake(int playerId, Member member)
     {
         member.Wake(DistressSignal.WakesAt(playerId));
+        Mend(playerId, member);
         woken.Add(playerId);
         Decide(playerId, member);
     }
@@ -261,12 +262,11 @@ public sealed partial class Cell
             HoldingsAt = turn;
         }
 
-        /// <summary>It stands whole in another place, having gone nowhere: the client's turns go on.</summary>
+        /// <summary>It stands in another place, having gone nowhere: the client's turns go on.</summary>
         public void Wake((int XCm, int ZCm) at)
         {
             State = new State(at.XCm, at.ZCm, DistressSignal.HeadingCentiDegrees);
             Previous = null;
-            Condition = Condition.Fresh;
             (DownedAt, CalledAt) = (null, null);
             ForgetAll();
         }

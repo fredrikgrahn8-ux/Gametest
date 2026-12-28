@@ -80,7 +80,8 @@ public sealed partial class Cell
     // How each shadowed player moves, by id, from the shadows' states as they came.
     private readonly Dictionary<int, ShadowTrack> tracks = [];
 
-    // Each marking member's lock, by the marker's id: the target's id and the quality in tenths of a percent.
+    // Each marking member's lock, by the marker's id: the target's id and the quality in tenths of a percent. In a world with a fight a
+    // copy of what the fighters say, which Mirror alone writes (Cell.Fight.cs).
     private readonly SortedDictionary<int, (int Target, int Quality)> locks = [];
 
     // Markers whose lock a hit cut since the last tick: it is shown as cut, so it is not stepped in that tick.
@@ -2562,7 +2563,7 @@ public sealed partial class Cell
     {
         expected.Remove(playerId);
         expectedAway.Remove(playerId);
-        locks.Remove(playerId);
+        EndsFighting(playerId);
         waitingForThings.Remove(playerId);
         Forget(playerId);
         if (!members.Remove(playerId))
@@ -2629,7 +2630,7 @@ public sealed partial class Cell
             return null;
         }
 
-        locks.Remove(playerId);
+        EndsFighting(playerId);
         waitingForThings.Remove(playerId);
         Forget(playerId);
         bridgeRefusals[playerId] = member.Refusals;
@@ -2867,7 +2868,8 @@ public sealed partial class Cell
     /// in the same turn is not.
     /// <para>
     /// A shadow that carries a shot at one of this cell's own players hits it (see <see cref="Fire"/>), once: the same
-    /// shot again, or a shot from <see cref="ShadowLifetimeTurns"/> or more turns before the last tick, is not taken.
+    /// shot again, or a shot from <see cref="ShadowLifetimeTurns"/> or more turns before the last tick, is not taken; nor
+    /// any in a world with a <see cref="Fight"/>.
     /// Returns the shots taken.
     /// </para>
     /// </summary>
@@ -2878,7 +2880,8 @@ public sealed partial class Cell
         var taken = new List<Shot>();
         foreach (var player in players)
         {
-            if (player is { ShotTarget: > 0, ShotDamage: > 0, ShotTurn: > 0 }
+            if (Fight is null
+                && player is { ShotTarget: > 0, ShotDamage: > 0, ShotTurn: > 0 }
                 && members.TryGetValue(player.ShotTarget, out var hit)
                 && (long)Turn < (long)player.ShotTurn + ShadowLifetimeTurns
                 && !InTown(hit.State)
@@ -3046,10 +3049,16 @@ public sealed partial class Cell
     /// A shot at a target behind something solid is fired and hits that: its damage is 0.
     /// In a world with the outpost no shot is fired by, or at, anyone in town (<see cref="BarredFromShooting"/>), and in
     /// one with the distress signal (<see cref="HasDistress"/>) or a trial (<see cref="Trial"/>) none at anyone who
-    /// is down. Nor by one who has just come back (<see cref="IsJustBack(int)"/>).
+    /// is down. Nor by one who has just come back (<see cref="IsJustBack(int)"/>). In a world with a <see cref="Fight"/> none at
+    /// all: there one presses (<see cref="Press"/>).
     /// </summary>
     public Shot? Fire(int shooterId)
     {
+        if (Fight is not null)
+        {
+            return null;
+        }
+
         Stays(shooterId);
         if (BarredFromShooting(shooterId))
         {
@@ -3112,7 +3121,9 @@ public sealed partial class Cell
             locks.Remove(targetId);
             if (Trial is not null)
             {
-                FallsInTrial(targetId, target, shooterId);
+                // Who shot is told only if they were among those that it was sent in the last turn.
+                var by = target.SawUp.Contains(shooterId) ? Seen().FirstOrDefault(o => o.PlayerId == shooterId)?.Place ?? 0 : (byte)0;
+                FallsInTrial(targetId, target, Turn, TrialHit.AimedShot, by);
             }
         }
 
@@ -3188,7 +3199,8 @@ public sealed partial class Cell
     /// a shadow, the lowest id when two are as near, and starts a lock on it at 0. Returns the target's id; null, and
     /// nothing changes, for a member that already has a lock or is downed, a player that is not a member, or no one
     /// within range that the marker perceives (without a signature there is nothing to mark). In a world with the distress
-    /// signal (<see cref="HasDistress"/>), and in a trial (<see cref="Trial"/>), whoever is down is passed over.
+    /// signal (<see cref="HasDistress"/>), and in a trial (<see cref="Trial"/>), whoever is down is passed over; in one with a
+    /// <see cref="Fight"/> whoever is down or in town.
     /// </summary>
     public int? Mark(int markerId)
     {
@@ -3198,7 +3210,7 @@ public sealed partial class Cell
         }
 
         var inRange = Seen()
-            .Where(o => o.PlayerId != markerId && !IsOutOfAim(o))
+            .Where(o => o.PlayerId != markerId && !IsOutOfAim(o) && !IsOutOfTheFight(o))
             .Select(o => (o.PlayerId, o.State, Distance: DistanceCm(marker.State, o.State)))
             .Where(o => SensorLock.InMarkRange(o.Distance))
             .Where(o => IsNear(marker.State, o.State) || marker.Perceives(o.PlayerId))
@@ -3209,12 +3221,21 @@ public sealed partial class Cell
         }
 
         var target = inRange.MinBy(o => (o.Distance, o.PlayerId)).PlayerId;
-        locks[markerId] = (target, 0);
+        if (fighters.TryGetValue(markerId, out var he))
+        {
+            he.Mark(target);
+            Mirror(markerId, marker);
+        }
+        else
+        {
+            locks[markerId] = (target, 0);
+        }
+
         return target;
     }
 
     /// <summary>Lets go of a player's mark: its lock is gone at once. Returns whether there was one.</summary>
-    public bool ClearMark(int markerId) => locks.Remove(markerId);
+    public bool ClearMark(int markerId) => Unmark(markerId);
 
     /// <summary>
     /// How a member moves, from its speed between its last two states: a member with one state is still, and so is
@@ -3428,9 +3449,14 @@ public sealed partial class Cell
     }
 
     // Steps each lock once against its target as seen now; drops one whose target is gone, out of range or out of the aim. Every
-    // marker is a member: a lock goes when its marker leaves or is released.
+    // marker is a member: a lock goes when its marker leaves or is released. In a fight the locks are the fighters', and grow there.
     private void StepLocks(Other[] seen)
     {
+        if (Fight is not null)
+        {
+            return;
+        }
+
         var byId = seen.ToDictionary(o => o.PlayerId);
         foreach (var (markerId, (targetId, quality)) in locks.ToList())
         {
@@ -3473,6 +3499,7 @@ public sealed partial class Cell
 
         // What was asked in the turn before it came may be from before its fall was booked, by the server it came from.
         member.LedgerFrom = Turn + 1;
+        BeginsToFight(playerId, member);
         Decide(playerId, member);
         bridges.Remove(playerId);
         bridgeRefusals.Remove(playerId);
@@ -3592,7 +3619,7 @@ public sealed partial class Cell
         /// <summary>The client turns this member's steps may still be credited with.</summary>
         public TurnCredit Credit { get; } = credit;
 
-        /// <summary>The suit and the body.</summary>
+        /// <summary>The suit and the body. In a world with a fight a copy of what its fighter says, which <see cref="Mirror"/> alone writes.</summary>
         public Condition Condition { get; set; } = condition;
 
         /// <summary>The server turn of the last shot fired, 0 for none.</summary>

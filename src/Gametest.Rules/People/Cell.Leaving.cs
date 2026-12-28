@@ -89,7 +89,7 @@ public sealed partial class Cell
         }
 
         member.LetGo();
-        locks.Remove(playerId);
+        Unmark(playerId);
         safelyAsks[playerId] = false;
         KeepLeaving(playerId, member);
         return true;
@@ -219,18 +219,18 @@ public sealed partial class Cell
         foreach (var (playerId, member) in members)
         {
             KeepLeaving(playerId, member);
-            MendInTown(member);
+            MendInTown(playerId, member);
         }
     }
 
     // A town mends: suit and body are whole for whoever stands on their feet there, walked in, begun there or come back, before
     // anybody is shown them in this turn. One who lies there waits for the distress signal. Only where a body outlives its window:
-    // there a wound follows over a logout and over the night, and would else never heal.
-    private void MendInTown(Member member)
+    // there a wound follows over a logout and over the night, and would else never heal. In a fight the heat stays.
+    private void MendInTown(int playerId, Member member)
     {
         if (member.Condition.Body != BodyState.Downed && InTown(member.State))
         {
-            member.Condition = Condition.Fresh;
+            Mend(playerId, member);
         }
     }
 

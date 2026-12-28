@@ -133,9 +133,11 @@ public sealed partial class Cell
     private void StandUp(int playerId, Member member, TrialWorld trial)
     {
         member.StandUp(StartOf(trial, member.Place));
+        Mend(playerId, member);
+        member.HitDamage = 0;
         foreach (var marker in locks.Where(l => l.Value.Target == playerId).Select(l => l.Key).ToList())
         {
-            locks.Remove(marker);
+            Unmark(marker);
         }
 
         lying[playerId] = Turn;
@@ -204,9 +206,9 @@ public sealed partial class Cell
     {
         // Not whoever was hurt after that: the word of the fall may come here late, with its player.
         (lastWholeAt, wholeAt) = (wholeAt, null);
-        foreach (var member in members.Values.Where(m => !(m.HitAt >= lastWholeAt)))
+        foreach (var (playerId, member) in members.Where(m => !(m.Value.HitAt >= lastWholeAt)))
         {
-            member.MakeWhole();
+            MakeWhole(playerId, member);
         }
 
         foreach (var over in trialFalls.Where(f => !f.Value.Lies || members.ContainsKey(f.Key)).Select(f => f.Key).ToList())
@@ -301,13 +303,12 @@ public sealed partial class Cell
                 ? new TrialNow((byte)TrialState.Waits, TrialRules.TurnsLeft(at, Turn))
                 : new TrialNow((byte)TrialState.Whole, 0);
 
-    // It fell now, by a shot, whatever fall it has stood up from since all were last whole. Who shot is told it only if it was aware of
-    // them: if they were among those that it was sent in the last turn. Nor is it waited for at its start, if it was: it lies there.
-    private void FallsInTrial(int playerId, Member member, int shooterId)
+    // It fell in this turn, by a shot from this place, whatever fall it has stood up from since all were last whole. It is not waited for
+    // at its start, if it was: it lies there.
+    private void FallsInTrial(int playerId, Member member, uint turn, TrialHit what, byte by)
     {
-        var by = member.SawUp.Contains(shooterId) ? Seen().FirstOrDefault(o => o.PlayerId == shooterId)?.Place ?? 0 : (byte)0;
-        (member.DownedAt, member.FellBy, member.Wait) = (Turn, (TrialHit.AimedShot, by), null);
-        TakeFall(playerId, Turn);
+        (member.DownedAt, member.FellBy, member.Wait) = (turn, (what, by), null);
+        TakeFall(playerId, turn);
     }
 
     /// <summary>One has stood up at its start, and its client has not yet sent a state from there.</summary>
@@ -352,7 +353,7 @@ public sealed partial class Cell
         /// </summary>
         public State? SaysItLiesAt { get; set; }
 
-        /// <summary>It stands whole in another place, with all it has, having gone nowhere: the client's turns go on.</summary>
+        /// <summary>It stands in another place, with all it has, having gone nowhere: the client's turns go on.</summary>
         /// <param name="at">The place, and which way it looks.</param>
         public void StandUp(State at)
         {
@@ -360,15 +361,7 @@ public sealed partial class Cell
             SaysItLiesAt = null;
             State = at;
             Previous = null;
-            MakeWhole();
             ForgetAll();
-        }
-
-        /// <summary>Everything that a fight takes of it is as it was before: the suit, the body, and the harm it is shown.</summary>
-        public void MakeWhole()
-        {
-            Condition = Condition.Fresh;
-            HitDamage = 0;
         }
     }
 }
