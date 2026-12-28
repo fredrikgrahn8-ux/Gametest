@@ -77,9 +77,6 @@ public enum GuiDo
     /// <summary>Takes what fits out of a backpack that somebody left.</summary>
     Empty,
 
-    /// <summary>Takes what fits of the ore that the lift left in the open silo, with nothing opened. Only the old screen does it; the quiet one opens (<see cref="OpenBeside"/>).</summary>
-    FetchOre,
-
     /// <summary>Calls for help, once it has been held (<see cref="DistressFacts.Key"/> counts it).</summary>
     Call,
 

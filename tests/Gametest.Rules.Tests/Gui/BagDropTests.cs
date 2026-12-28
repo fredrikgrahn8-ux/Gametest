@@ -334,6 +334,89 @@ public class BagDropTests
         Assert.Empty(GuiMatch.ToThrow(Open, 8));
     }
 
+    // The server does not throw away the cell that the lamp draws from: of a pile the question is of the others, and only they are sent. Over to
+    // the silo it goes as before.
+    [Fact]
+    public void TheLampsCellIsNotAmongWhatIsAskedAboutAndSent()
+    {
+        ClientSees sees = FivePacks with { LampThingId = 33 };
+        var window = new Window(sees);
+        window.Press(1);
+        Assert.Contains(window.Shown, i => i.Slot == Spots.Throw);
+        window.Up(Spots.Throw);
+        Assert.Equal(["4 cell packs, 1.20 kWh"], window.Shown[^1].Facts);
+        var left = Backpack.WeightG([Packed.Of(GearThings.TestTool), Packed.Of(CellThings.Pack)], sees.Ore);
+        Assert.Equal((float)left / Backpack.MaxWeightG, window.Shown.Single(i => i.Key == "B").Rest!.Value, 0.0001f);
+        window.Wait(1_000);
+        window.Tap();
+        Assert.Equal([new ThrowAway(31), new(32), new(34), new(35)], window.Threw);
+
+        Assert.Equal(["5 cell packs, 1.50 kWh"], Asked(FivePacks).Shown[^1].Facts);
+        Assert.Equal(5, GuiMatch.ToCross(sees, 1).Count);
+    }
+
+    [Fact]
+    public void TheLampsCellAloneIsNotOfferedToThrowAway()
+    {
+        var lit = Open with { LampThingId = Cassette };
+        var window = new Window(lit);
+        window.Press(1);
+        Assert.DoesNotContain(window.Shown, i => i.Slot == Spots.Throw);
+        window.Up(Spots.Throw);
+        Assert.Equal(DropDoes.Nothing, window.Dropped.Does);
+        Assert.Null(window.Hand.Asked);
+        Assert.Empty(GuiMatch.ToThrow(lit, 1));
+        Assert.Equal(DropDoes.Crosses, BagDrop.Of(lit, 1, InBox).Does);
+        Assert.Equal(DropDoes.AsksToThrow, BagDrop.Of(lit, 0, Spots.Throw).Does);
+        Assert.Equal(DropDoes.AsksToThrow, BagDrop.Of(Open, 1, Spots.Throw).Does);
+    }
+
+    // The yes is for just what the question named: a lamp that is lit, put out or goes over to another cell makes another question of it. That
+    // the lamp draws, and that it goes over between cells elsewhere, does not.
+    [Fact]
+    public void WhenTheLampTakesAnotherCellNothingIsAskedAnyMore()
+    {
+        var lit = FivePacks with { LampThingId = 33 };
+        foreach (var (before, after) in new[] { (FivePacks, lit), (lit, FivePacks), (lit, lit with { LampThingId = 34 }) })
+        {
+            var window = Asked(before);
+            Assert.Equal(1, window.Hand.Asked);
+            window.News(after);
+            Assert.Null(window.Hand.Asked);
+        }
+
+        var alone = new Window(Open);
+        alone.Drag(1, Spots.Throw);
+        alone.News(Open with { LampThingId = Cassette });
+        Assert.Null(alone.Hand.Asked);
+
+        var draws = Asked(lit);
+        draws.News(lit with { Carried = [.. lit.Carried.Select(c => c.Id == 33 ? c with { ChargeWh = 299 } : c)] });
+        Assert.Equal(1, draws.Hand.Asked);
+        Assert.Equal(["4 cell packs, 1.20 kWh"], draws.Shown[^1].Facts);
+
+        var elsewhere = new Window(Open with { LampThingId = Cassette });
+        elsewhere.Drag(2, Spots.Throw);
+        elsewhere.News(Open with { LampThingId = 0 });
+        Assert.Equal(2, elsewhere.Hand.Asked);
+
+        // What is held is held on: it may be on its way somewhere else.
+        var held = new Window(Open);
+        held.Press(1);
+        held.News(Open with { LampThingId = Cassette });
+        Assert.Equal(1, held.Hand.Held);
+    }
+
+    // The tool in 0 and a pile of five packs of 300 Wh in 1.
+    private static ClientSees FivePacks => Open with { Carried = [Open.Carried[0], .. Enumerable.Range(31, 5).Select(id => new ThingCarried(id, CellThings.Pack, GearPlace.None, 300))], Beside = Told(25) };
+
+    private static Window Asked(ClientSees sees)
+    {
+        var window = new Window(sees);
+        window.Drag(1, Spots.Throw);
+        return window;
+    }
+
     internal static BesideNow Told(int ore, params (int Id, CrateRecipe Recipe, int Wh)[] things) =>
         new((byte)BesideKind.Silo, 0, [.. things.Select(t => new ThingSeen(t.Id, 0, 0, CrateRecipeWire.Of(t.Recipe)))], ore, [.. things.Select(t => t.Wh)]);
 

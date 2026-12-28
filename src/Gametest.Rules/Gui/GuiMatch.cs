@@ -76,7 +76,8 @@ public static partial class GuiMatch
     {
         var slots = SlotsOf(sees);
         var isEmpty = slots.Count == 0 && BoxOf(sees).Count == 0;
-        var inBag = BagSlotHere.Of(slots, [.. InBag(sees)]);
+        ThingCarried[] things = [.. InBag(sees)];
+        var inBag = BagSlotHere.Of(slots, things, sees.LampThingId);
         return new GuiState
         {
             InHandChanged = sees.NowMs - sees.InHandChangedAtMs < ChangedForMs,
@@ -85,7 +86,7 @@ public static partial class GuiMatch
             ChosenSlot = sees.BagOpen && !isEmpty ? Choose(sees, null) : null,
             Beside = BesideOf(sees),
             HeldSlot = sees.BagOpen && sees.HeldSpot is { } held && LiesAt(sees, held) is not null ? held : null,
-            ThrowsAway = sees.BagOpen ? inBag.FirstOrDefault(s => s.Index == sees.AskedSpot) : null,
+            ThrowsAway = sees.BagOpen && sees.AskedSpot is { } asked && GoesAway(sees, asked) is { } goes ? BagSlotHere.Of([goes], things)[0] : null,
             Coming = ComingOf(sees),
             BagOpen = sees.BagOpen || TownOf(sees) is { Open: true },
             Ore = sees.Ore,

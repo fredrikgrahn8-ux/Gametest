@@ -256,7 +256,12 @@ public partial class Match
     // All that lies in a square, over to the other side of what is open beside the bag.
     private void Cross(int spot)
     {
-        foreach (var press in GuiMatch.ToCross(sees, spot))
+        if (GuiMatch.ToCross(sees, spot) is not { Count: > 0 } presses)
+        {
+            return;
+        }
+
+        foreach (var press in presses)
         {
             connection?.SendReliable(press);
         }
@@ -287,11 +292,6 @@ public partial class Match
                 AskFor(backpack.Id);
                 stoops.Asked((long)Time.GetTicksMsec());
                 GD.Print("match: empty the backpack");
-                break;
-            case GuiDo.FetchOre:
-                AskFor(Silo.ThingId);
-                stoops.Asked((long)Time.GetTicksMsec());
-                GD.Print("match: fetch the ore");
                 break;
             case GuiDo.OpenBeside when !bagOpen:
                 OpenBag(Time.GetTicksMsec());

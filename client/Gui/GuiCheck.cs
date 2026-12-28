@@ -524,9 +524,8 @@ public partial class GuiCheck : Node
             line);
     }
 
-    // The first title or fact, of what is said at the top and at the left, or the bag's reasons where nothing else has their place, that is
-    // not on the screen; null when all are. Two things
-    // whose marks have the same names lose the first of them.
+    // The first title or fact, of what is said at the top and at the left, or the bag's reasons where nothing else has their place,
+    // that is not on the screen; null when all are. Two things whose marks have the same names lose the first of them.
     private string? Unsaid(IReadOnlyList<GuiItem> items)
     {
         var drawn = view.Marks.OfType<WordsMark>().Select(w => w.Words).ToList();
@@ -541,8 +540,8 @@ public partial class GuiCheck : Node
             .FirstOrDefault(said => !drawn.Exists(w => w.Contains(said, StringComparison.Ordinal)));
     }
 
-    // The first words in the open bag, or of what counts beside it, that a line of the bag goes through; null when none are. The squares are made of lines, so a name that is
-    // not whole inside its square is among them.
+    // The first words in the open bag, or of what counts beside it, that a line of the bag goes through; null when none are. The
+    // squares are made of lines, so a name that is not whole inside its square is among them.
     private string? OnALine()
     {
         var lines = view.Marks.Where(m => m is LineMark && m.Part == GuiPart.Bag).ToList();

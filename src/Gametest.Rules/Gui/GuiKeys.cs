@@ -92,7 +92,7 @@ public sealed class EKey
 
         // A hold is over at the open silo that E would open: a comrade may empty it, and the card is then the lock's repair.
         // The way out ends one for good too: what comes after it takes a new press.
-        forWork &= down && items is not null && does is not (GuiDo.OpenBeside or GuiDo.FetchOre or GuiDo.LogOut or GuiDo.Stay or GuiDo.ComeBack);
+        forWork &= down && items is not null && does is not (GuiDo.OpenBeside or GuiDo.LogOut or GuiDo.Stay or GuiDo.ComeBack);
         Works = forWork && WorksAt(does, pressed, state);
         Held = Works ? EHeld.Works
             : !down || nowMs - downAtMs < TapMs ? EHeld.No

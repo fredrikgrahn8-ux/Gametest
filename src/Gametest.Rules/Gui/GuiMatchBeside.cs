@@ -68,16 +68,37 @@ public static partial class GuiMatch
             : [.. lies.Ids.Select(id => new BesidePress(way, open.Kind, open.Holder, id))];
     }
 
-    /// <summary>What is sent when a square of the bag is thrown away, once the player has said yes: a message for each thing of a pile, or one for ore.</summary>
+    /// <summary>
+    /// What is sent when a square of the bag is thrown away, once the player has said yes: a message for each thing of a pile, or one for
+    /// ore. The cell that the lamp draws from stays (<see cref="GoesAway"/>).
+    /// </summary>
     /// <param name="sees">What the client knows.</param>
     /// <param name="spot">The square, by <see cref="Spots"/>.</param>
-    /// <returns>The messages; none for a square where nothing lies, and for one that is not the bag's.</returns>
+    /// <returns>The messages; none for a square where nothing lies that can be thrown away, and for one that is not the bag's.</returns>
     public static IReadOnlyList<ThrowAway> ToThrow(ClientSees sees, int spot)
     {
         ArgumentNullException.ThrowIfNull(sees);
-        return !Spots.IsInBag(spot) || LiesAt(sees, spot) is not { } lies ? []
-            : lies.Kind is null ? [new(0, lies.Ore)]
-            : [.. lies.Ids.Select(id => new ThrowAway(id))];
+        return GoesAway(sees, spot) is not { } goes ? []
+            : goes.Kind is null ? [new(0, goes.Ore)]
+            : [.. goes.Ids.Select(id => new ThrowAway(id))];
+    }
+
+    /// <summary>
+    /// What of a square of the bag can be thrown away, which is what the question names: all that lies there but the cell that the lamp
+    /// draws from, which the server would refuse. Null when that is nothing. What the client knows of the lamp can be a moment old; the
+    /// server decides.
+    /// </summary>
+    /// <param name="sees">What the client knows.</param>
+    /// <param name="spot">The square, by <see cref="Spots"/>.</param>
+    internal static BagSlot? GoesAway(ClientSees sees, int spot)
+    {
+        if (!Spots.IsInBag(spot) || LiesAt(sees, spot) is not { } lies)
+        {
+            return null;
+        }
+
+        var goes = lies with { Ids = [.. lies.Ids.Where(id => id != sees.LampThingId)] };
+        return goes.Kind is null || goes.Ids.Count > 0 ? goes : null;
     }
 
     /// <summary>What lies in a square of the bag or beside it, or null.</summary>

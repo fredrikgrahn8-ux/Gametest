@@ -18,10 +18,13 @@ public static partial class GuiNow
     internal static bool MayCross(GuiState state, BagSlotHere slot) =>
         state.Beside is { } beside && !IsOnItsWay(state, SlotsOf(state), slot) && CrossingOf(state, beside, slot).Goes > 0;
 
-    /// <summary>Whether a square can be thrown away: it is the bag's own, and not on its way to the hand or on.</summary>
+    /// <summary>
+    /// Whether a square can be thrown away: it is the bag's own, not on its way to the hand or on, and more lies there than the cell that
+    /// the lamp draws from.
+    /// </summary>
     /// <param name="state">What the client knows.</param>
     /// <param name="slot">The square.</param>
-    internal static bool MayThrow(GuiState state, BagSlotHere slot) => Spots.IsInBag(slot.Index) && !IsOnItsWay(state, SlotsOf(state), slot);
+    internal static bool MayThrow(GuiState state, BagSlotHere slot) => Spots.IsInBag(slot.Index) && !(slot is { FeedsLamp: true, Count: 1 }) && !IsOnItsWay(state, SlotsOf(state), slot);
 
     // The heading, which has no key: B shuts both. An item for each filled square, as in the bag.
     private static IEnumerable<GuiItem> OfBox(BesideHere beside, BagSlotHere? chosen) =>

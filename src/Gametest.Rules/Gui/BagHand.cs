@@ -10,7 +10,7 @@ public sealed class BagHand
 {
     private int? held;
 
-    // What lay in the square that is held or asked about when that was first seen; null until then.
+    // What lay in the square that is held, or what can be thrown away of the one asked about, when that was first seen; null until then.
     private BagSlot? was;
 
     /// <summary>The square that the button went down on and is held from, or null; whether anything lies there is not known before <see cref="Look"/>.</summary>
@@ -30,11 +30,11 @@ public sealed class BagHand
     /// <summary>It is asked whether what lies in a square of the bag is to be thrown away for good (<see cref="DropDoes.AsksToThrow"/>).</summary>
     /// <param name="spot">The square.</param>
     /// <param name="sees">What the client knows, as it was when it was let go.</param>
-    public void Asks(int spot, ClientSees sees) => (held, Asked, was) = (null, spot, GuiMatch.LiesAt(sees, spot));
+    public void Asks(int spot, ClientSees sees) => (held, Asked, was) = (null, spot, GuiMatch.GoesAway(sees, spot));
 
     /// <summary>
     /// What the client knows now: what is held is let go when it is gone from its square, and nothing is asked any more when what
-    /// was asked about is not just what lay there, so that no yes is for something else.
+    /// was asked about is not just what it was, so that no yes is for something else: also when the lamp takes another cell of it.
     /// </summary>
     /// <param name="sees">What the client knows.</param>
     public void Look(ClientSees sees)
@@ -44,7 +44,7 @@ public sealed class BagHand
             return;
         }
 
-        var lies = GuiMatch.LiesAt(sees, at);
+        var lies = Asked is null ? GuiMatch.LiesAt(sees, at) : GuiMatch.GoesAway(sees, at);
         was ??= lies;
         if (lies is null || was is null || !(Asked is null ? IsSomeOf(was, lies) : IsAllOf(was, lies)))
         {

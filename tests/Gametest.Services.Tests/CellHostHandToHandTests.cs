@@ -13,7 +13,7 @@ public class CellHostHandToHandTests
 {
     private static readonly State Near = OneCellServer.AtLocker with { ZCm = OneCellServer.AtLocker.ZCm + 100 };
 
-    // G is still on the keyboard, and is told that it does nothing. To give goes on everywhere, until the trade is there.
+    // No key puts down any more; whoever still sends it is told that it does nothing. To give goes on everywhere, until the trade is there.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

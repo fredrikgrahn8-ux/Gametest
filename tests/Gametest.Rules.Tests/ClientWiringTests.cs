@@ -96,12 +96,12 @@ public partial class ClientWiringTests
         Assert.Contains("WakesFrom = says.WakesFrom(downed, (long)now),", gui, StringComparison.Ordinal);
     }
 
-    // The key at the open silo asks by the silo's own number, and the hands reach as for a backpack.
+    // The key at a backpack that somebody left asks by its own number, and the hands reach for it.
     [Fact]
-    public void WhatIsLeftInTheSiloIsAskedForAsABackpackIs()
+    public void ABackpackIsAskedForByItsNumber()
     {
         var gui = ClientProject.RepoFile("client", "MatchGui.cs").ReplaceLineEndings("\n");
-        Assert.Contains("            case GuiDo.FetchOre:\n                AskFor(Silo.ThingId);\n                stoops.Asked((long)Time.GetTicksMsec());\n", gui, StringComparison.Ordinal);
+        Assert.Contains("                AskFor(backpack.Id);\n                stoops.Asked((long)Time.GetTicksMsec());\n", gui, StringComparison.Ordinal);
         Assert.Contains("connection?.SendReliable(ThingPick.Take(id));", gui, StringComparison.Ordinal);
     }
 
@@ -188,11 +188,20 @@ public partial class ClientWiringTests
     public void OnlyTheYesThrowsAway()
     {
         Assert.Matches(@"case GuiDo\.ThrowAway when bagHand\.Asked is \{ \} asked:\s+foreach \(var gone in GuiMatch\.ToThrow\(sees, asked\)\)\s+\{\s+connection\?\.SendReliable\(gone\);\s+\}\s+bagHand\.LetGo\(\);", Body("private void Do(GuiDo does)"));
-        Assert.Single(MatchFiles.SelectMany(f => f.Split("GuiMatch.ToThrow(").Skip(1)));
-        Assert.All(MatchFiles, f => Assert.DoesNotContain("new ThrowAway(", f, StringComparison.Ordinal));
+        Assert.Single(ClientProject.Code().SelectMany(f => f.Text.Split("GuiMatch.ToThrow(").Skip(1)));
+        Assert.All(ClientProject.Code(), f => Assert.DoesNotContain("new ThrowAway(", f.Text, StringComparison.Ordinal));
         Assert.Single(MatchFiles.SelectMany(f => f.Split("GuiDo.ThrowAway").Skip(1)));
         Assert.Contains("case GuiDo.Cross:\n                Cross(sees.ChosenSlot);\n                break;", Body("private void Do(GuiDo does)"), StringComparison.Ordinal);
-        Assert.Contains("foreach (var press in GuiMatch.ToCross(sees, spot))\n        {\n            connection?.SendReliable(press);", Body("private void Cross(int spot)"), StringComparison.Ordinal);
+    }
+
+    // Where nothing is sent the body does not stoop, and the log does not say that something went over.
+    [Fact]
+    public void WhatDoesNotGoOverIsNeitherLoggedNorReachedFor()
+    {
+        var cross = Body("private void Cross(int spot)");
+        Assert.Matches(@"Cross\(int spot\)\s+\{\s+if \(GuiMatch\.ToCross\(sees, spot\) is not \{ Count: > 0 \} presses\)\s+\{\s+return;\s+\}\s+foreach \(var press in presses\)\s+\{\s+connection\?\.SendReliable\(press\);\s+\}", cross);
+        Assert.Contains("stoops.Asked(", cross, StringComparison.Ordinal);
+        Assert.Contains("match: over from slot", cross, StringComparison.Ordinal);
     }
 
     // The wheel says no to the question; it neither chooses another thing nor changes the way of the work behind it.

@@ -163,11 +163,15 @@ public sealed record BagSlotHere(int Index, CrateRecipe? Recipe, int Count, int 
     /// <summary>The charge of all that lies in it in watt-hours.</summary>
     public long AllWh { get; init; } = ChargeWh;
 
+    /// <summary>Whether the cell that the lamp draws from is among them, which cannot be thrown away.</summary>
+    public bool FeedsLamp { get; init; }
+
     /// <summary>The slots with what is known of the things in them.</summary>
     /// <param name="slots">What lies where.</param>
     /// <param name="inBag">The things that lie there.</param>
-    internal static IReadOnlyList<BagSlotHere> Of(IReadOnlyList<BagSlot> slots, IReadOnlyList<ThingCarried> inBag) =>
-        [.. slots.Select(s => s.Kind is null ? new BagSlotHere(s.Index, null, s.Ore, 0) : OfThings(s, inBag.First(t => t.Id == s.Ids[0]), inBag))];
+    /// <param name="lampsCell">The id of the cell that the lamp draws from, 0 for none.</param>
+    internal static IReadOnlyList<BagSlotHere> Of(IReadOnlyList<BagSlot> slots, IReadOnlyList<ThingCarried> inBag, int lampsCell = 0) =>
+        [.. slots.Select(s => s.Kind is null ? new BagSlotHere(s.Index, null, s.Ore, 0) : OfThings(s, inBag.First(t => t.Id == s.Ids[0]), inBag) with { FeedsLamp = s.Ids.Contains(lampsCell) })];
 
     private static BagSlotHere OfThings(BagSlot slot, ThingCarried first, IReadOnlyList<ThingCarried> inBag) =>
         new(slot.Index, first.Recipe, slot.Ids.Count, first.ChargeWh) { AllWh = inBag.Where(t => slot.Ids.Contains(t.Id)).Sum(t => (long)t.ChargeWh) };
