@@ -557,7 +557,7 @@ public class CellSiloSaveTests
         Assert.Equal(SiloTake.Taken, fresh.TryTakeSiloSave(saved));
         Assert.Equal(Codec.Encode(fresh.JobOf(1)! with { Way = 0 }), Codec.Encode(cell.JobOf(1)! with { Way = 0, Working = false }));
 
-        // It is not the preset's start any more, however much of it is done: no other save is taken over it.
+        // It is not the preset's start any more, and there is a step done in it: no other save is taken over it.
         Assert.Equal(SiloTake.WorkedHere, cell.TryTakeSiloSave(saved));
         Assert.Equal(SiloTake.WorkedHere, cell.TryTakeSiloSave(Build().SiloSave()!));
     }
