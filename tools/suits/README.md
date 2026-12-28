@@ -35,5 +35,9 @@ last one. `coat` is still made, and `Worn` in `client/PersonDress.cs` says which
 
 The combat suits (`suit_light.py`, `suit_medium.py`, `suit_heavy.py`) are put together from the kit in `armour.py` over the same hung trousers; how, and in what style, is in `docs/superpowers/specs/2026-12-25-combat-suits-design.md`.
 
+How far out a weapon's butt is held over a suit is its `stock`: millimetres beyond the coat with the weapon up, and let down, and after them, for a suit with a deep chest, how many degrees less a weapon that is let down is turned in
+across it, and how many millimetres nearer to the neck one that is up is held, past the plates on the arm. After a change to what is on a chest, `godot --headless --fixed-fps 60 --path client -- --stock-check` says how deep each stock is
+in each suit. It fails where a stock is more than 5 mm behind a plate, and where it is deeper in what is soft than in the hunter's coat; `--stock-check=medium` asks one suit.
+
 A new suit is a new `suit_<name>.py` with a class `Suit`: `make()`, `bones()`, `weights()`, `measures()`, its colours in `dyes.py`, and a line in `client/Suit.cs`. Its parts are named by their slots, its own bones `skirt_<i>_<0 or 1>` and
 `bag`, and if what is on its head is closed all round its measures say `"sealed": true`.

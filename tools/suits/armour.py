@@ -121,6 +121,8 @@ class Limb:
 class Suit(Heads, Painted, suit_hunter.Suit):
     turned_down = False
     swell = 0.0         # how much thicker the filled cloth is than on the others
+    # How many millimetres farther out than on the coat each body holds a weapon's butt, with the weapon up and let down; then, where the chest is deep, how many degrees less a weapon that is let down is turned in across it, and how many millimetres nearer to the neck one that is up is held, past the plates on the arm. Measured in the game with --stock-check.
+    stock = {"man": [0.0, 0.0], "woman": [0.0, 0.0]}
     CHANNEL = CHANNEL
     parts = ()          # what the suit is made of: the names of the methods below, in the order that they are put on
 
@@ -147,7 +149,7 @@ class Suit(Heads, Painted, suit_hunter.Suit):
 
     def measures(self, forms):
         """What the client has to know. All hair is in the helmet. The breath comes through what is before the mouth: the cloth there, or a jaw of plate; an aerial is not something to keep a weapon clear of."""
-        told = suit_coat.Suit.measures(self, [m for m in forms if m.piece.name != "antenna"]) | {"hair": 0.0}
+        told = suit_coat.Suit.measures(self, [m for m in forms if m.piece.name != "antenna"]) | {"hair": 0.0, "stock": self.stock[self.P.who]}
         if getattr(self, "sealed", False):
             return told | {"sealed": True}
         lips = self.eye[2] - 0.068

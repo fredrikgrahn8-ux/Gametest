@@ -1,3 +1,4 @@
+using Gametest.Rules.Bodies;
 using Godot;
 
 namespace Gametest.Client;
@@ -10,6 +11,9 @@ internal interface IPersonDress
 
     /// <summary>How far before the lips the front of what covers nose and mouth is, in metres; 0 where the mouth is bare. The breath comes out through it.</summary>
     float MouthMetres { get; }
+
+    /// <summary>How much farther out than on the hunter's coat a weapon's butt is held: a plate does not give way as cloth does.</summary>
+    StockRoom Stock { get; }
 
     /// <summary>The weather it is in now: how wet it is, from 0 to 1, and the wind in metres a second. It is told when it has changed.</summary>
     void Feel(float wet, Vector3 wind);

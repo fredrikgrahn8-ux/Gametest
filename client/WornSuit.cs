@@ -85,6 +85,9 @@ internal sealed class WornSuit : IPersonDress
     /// <summary>How far before the lips the front of what covers nose and mouth is, in metres; 0 where the mouth is bare.</summary>
     public float MouthMetres { get; private set; }
 
+    /// <summary>How much farther out than on the hunter's coat a weapon's butt is held.</summary>
+    public StockRoom Stock => Slots.TryGetValue(GearSlot.ChestPlate, out var chest) ? chest.MeasuresFor(body.Who.Size).Stock : default;
+
     /// <summary>The triangles that are drawn near by.</summary>
     public int Triangles => skeleton.GetChildren().OfType<MeshInstance3D>().Where(m => m.Visible && m.VisibilityRangeBegin <= 0).Sum(m => m.Mesh.GetFaces().Length / 3);
 

@@ -9,6 +9,7 @@ SIDES = (0, 20, 42, 62, 80)
 
 class Suit(armour.Suit):
     swell = 0.016
+    stock = {"man": [62.0, 70.0, 13.0], "woman": [72.0, 84.0, 18.0, 16.0]}
     sealed = True
     parts = ("neck", "gloves", "cuffs", ("feet", True), ("breastplate", True), ("backplate", True), ("neck_guard", 0.138, 0.002, (0.026, 0.050)), ("belly", 3, 50), "belts", ("groin", True), ("pack", "heavy"), ("instrument", (0.150, 0.0)), *(("shoulder", s, 1.15, 3) for s in BOTH), *(("elbow", s) for s in BOTH), *(("forearm", s, True) for s in BOTH),
              ("wrist", True), *(("thigh", s, True) for s in BOTH), *(("shin", s, True) for s in BOTH), *(("knee", s) for s in BOTH), *(("frame", s) for s in BOTH), "head")

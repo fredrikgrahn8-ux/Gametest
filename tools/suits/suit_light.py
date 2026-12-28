@@ -7,6 +7,7 @@ MIDDLE = suit_medium.Suit
 
 
 class Suit(suit_light_b.Suit):
+    stock = {"man": [36.0, 42.0], "woman": [40.0, 48.0]}
     cloth_edge = MIDDLE.cloth_edge
     head, long_shell, ears_and_cloth = MIDDLE.head, MIDDLE.long_shell, MIDDLE.ears_and_cloth
 

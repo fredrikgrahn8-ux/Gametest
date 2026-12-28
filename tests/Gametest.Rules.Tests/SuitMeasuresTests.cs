@@ -35,6 +35,45 @@ public class SuitMeasuresTests
     }
 
     [Fact]
+    public void WhatIsUnderTheStockIsToldInMillimetres()
+    {
+        var read = SuitMeasures.Read("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17], "stock": [17, 40]}""").Stock;
+        Assert.Equal(0.017, read.Raised, 6);
+        Assert.Equal(0.040, read.Carried, 6);
+        Assert.Equal((0, 0), (read.Turned, read.Inward));
+        var deep = SuitMeasures.Read("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17], "stock": [17, 40, 12, 9]}""").Stock;
+        Assert.Equal(12, deep.Turned, 6);
+        Assert.Equal(0.009, deep.Inward, 6);
+        Assert.Equal(default, SuitMeasures.Read("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17]}""").Stock);
+        Assert.Throws<FormatException>(() => SuitMeasures.Read("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17], "stock": [17, 40, 31]}"""));
+        Assert.Throws<FormatException>(() => SuitMeasures.Read("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17], "stock": [17, 40, 12, 31]}"""));
+        Assert.Throws<FormatException>(() => SuitMeasures.Read("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17], "stock": [17, 170]}"""));
+        Assert.Throws<FormatException>(() => SuitMeasures.Read("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17], "stock": [-1, 40]}"""));
+    }
+
+    [Theory]
+    [InlineData("man_coat", 0, 0, 0, 0)]
+    [InlineData("woman_coat", 0, 0, 0, 0)]
+    [InlineData("man_hunter", 0, 0, 0, 0)]
+    [InlineData("woman_hunter", 0, 0, 0, 0)]
+    [InlineData("man_light", 36, 42, 0, 0)]
+    [InlineData("woman_light", 40, 48, 0, 0)]
+    [InlineData("man_medium", 43, 52, 0, 0)]
+    [InlineData("woman_medium", 49, 62, 0, 0)]
+    [InlineData("man_heavy", 62, 70, 13, 0)]
+    [InlineData("woman_heavy", 72, 84, 18, 16)]
+    public void TheButtIsHeldAsFarOutAsTheStockNeedsToLieOnTheSuit(string suit, double raised, double carried, double turned, double inward)
+    {
+        // Found in the game with --stock-check, which says how deep each stock is in each suit. Whoever changes a suit's chest asks it again.
+        var read = SuitMeasures.Read(File.ReadAllText(RepoFile($"client/suits/{suit}.json"))).Stock;
+
+        Assert.Equal(raised / 1000, read.Raised, 6);
+        Assert.Equal(carried / 1000, read.Carried, 6);
+        Assert.Equal(turned, read.Turned, 6);
+        Assert.Equal(inward / 1000, read.Inward, 6);
+    }
+
+    [Fact]
     public void TheLampHasAPlaceAndAWay()
     {
         var read = SuitMeasures.Read("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17], "lamp": [0.1, 1.3, 0.2, 0, -0.5, 0.9]}""");

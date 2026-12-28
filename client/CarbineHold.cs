@@ -9,9 +9,10 @@ namespace Gametest.Client;
 internal readonly record struct FingerFit(string Name, float[] Bends, float[] FromForm);
 
 /// <summary>
-/// What a hold needs of a body beside its hands: at rest, where the upper chest's and the neck's joints are, and how long the neck is; and where its skin is.
+/// What a hold needs of a body beside its hands: at rest, where the upper chest's and the neck's joints are, and how long the neck is; where its skin is; and how much
+/// farther out a butt is held than on the coat that the holds were made with (<see cref="IPersonDress.Stock"/>).
 /// </summary>
-internal readonly record struct BodyAtRest(Vector3 Chest, Vector3 Neck, float NeckLength, BodyMeasures Measures)
+internal readonly record struct BodyAtRest(Vector3 Chest, Vector3 Neck, float NeckLength, BodyMeasures Measures, StockRoom Room = default)
 {
     /// <summary>Reads it off a skeleton.</summary>
     public static BodyAtRest Of(Skeleton3D skeleton, BodyMeasures measures) => new(
@@ -33,6 +34,11 @@ internal sealed class CarbineHold
     // Skin and cloth give way under the butt; and at least so much of it lies against the shoulder.
     private const float ButtPressedMetres = 0.01f;
     private const float ButtOnShoulderMetres = 0.022f;
+
+    // A butt that is no farther ahead than this is held beside the chest and not before it. It goes ahead with so much of what is worn; and a suit thicker than a stock is pressed in has a breastplate, whose right corner it has to go
+    // round, so it goes as much aside as is left.
+    private const float BesideChestMetres = 0.03f;
+    private const float AheadBeside = 0.7f;
 
     // The cheek gives so much where it lies on the stock. The head gives way to its own left and a little up, and no farther than this.
     private const float CheekPressedMetres = 0.005f;
@@ -330,7 +336,8 @@ internal sealed class CarbineHold
     private WeaponStance WorkOut(PoseWish wish)
     {
         var chestAt = body.Chest;
-        var aimed = WeaponStance.Turn(wish.Weapon.Left, wish.Weapon.Up, wish.Weapon.Roll) * Level;
+        var besideChest = wish.Place.Z < BesideChestMetres;
+        var aimed = WeaponStance.Turn(wish.Weapon.Left - (wish.IsLetDown && !besideChest ? (float)body.Room.Turned : 0), wish.Weapon.Up, wish.Weapon.Roll) * Level;
         var headTurn = WeaponStance.Turn(wish.Head.Left, wish.Head.Up, wish.Head.Roll);
         var shoulders = (
             Left: new Basis(Vector3.Up, -Mathf.DegToRad(wish.ShouldersForward.Left)) * new Basis(Vector3.Back, Mathf.DegToRad(wish.ShouldersUp.Left)),
@@ -361,7 +368,18 @@ internal sealed class CarbineHold
             var slope = turned * ShoulderSlope;
             // Only what lies against the shoulder and not what stands over it.
             var into = new[] { lower, plate }.Max(end => (place - (at + (aimed * new Vector3(carbine.Butt.X, end, 0)))).Dot(slope));
-            return at + ((into - ButtPressedMetres) * slope);
+            return at + ((into - ButtPressedMetres) * slope) + OverWhatIsWorn(turned, slope);
+        }
+
+        Vector3 OverWhatIsWorn(Basis turned, Vector3 slope)
+        {
+            if (!wish.IsLetDown)
+            {
+                return ((float)body.Room.Raised * slope) + (turned * new Vector3((float)body.Room.Inward, 0, 0));
+            }
+
+            var room = (float)body.Room.Carried;
+            return besideChest ? turned * new Vector3(-Math.Max(room - ButtPressedMetres, 0), 0, AheadBeside * room) : room * slope;
         }
 
         Vector3 ShoulderAt(Basis turned, Basis drawn, HandShape arm) => turned * (arm.ShoulderAt - chestAt + (drawn * arm.FromShoulder));

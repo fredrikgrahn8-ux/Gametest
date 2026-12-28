@@ -6,6 +6,7 @@ BOTH = ("l", "r")
 
 
 class Suit(armour.Suit):
+    stock = {"man": [43.0, 52.0], "woman": [49.0, 62.0]}
     parts = ("neck", "gloves", "cuffs", ("feet", True), "breastplate", "backplate", "neck_guard", "belly", "belts", "groin", "instrument", ("pack", "medium"), *(("shoulder", s) for s in BOTH), *(("upper_arm", s) for s in BOTH), *(("elbow", s) for s in BOTH), *(("forearm", s, False, 1) for s in BOTH), ("wrist", True),
              ("thigh", "l"), ("thigh", "r", False, ()), *(("shin", s) for s in BOTH), *(("knee", s) for s in BOTH), "holster", ("pouches", ((-48, 0.082, 0.120, 0.048), (46, 0.074, 0.105, 0.042), (72, 0.090, 0.128, 0.050), (152, 0.104, 0.100, 0.044), (-152, 0.104, 0.100, 0.044))), "head", ("hoses", "medium"))
 
