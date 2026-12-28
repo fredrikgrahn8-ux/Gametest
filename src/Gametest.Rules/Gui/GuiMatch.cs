@@ -46,7 +46,7 @@ public static partial class GuiMatch
             state = state with { Leaving = null, Beside = null, HeldSlot = null, ThrowsAway = null };
         }
 
-        if (state.Distress is not null)
+        if (state.Distress is not null || state.Trial is not null)
         {
             // Nobody who lies there can follow an advice, and nothing more can happen to them: what notices or aims at them, and
             // what they have in the hands, is not told. What they hear is.

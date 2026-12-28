@@ -219,7 +219,7 @@ public static class GuiKeys
     /// <param name="pressed">Whether it was pressed.</param>
     /// <param name="open">Whether the bag is open.</param>
     /// <param name="works">Whether work is held.</param>
-    /// <param name="lies">Whether the player lies there in a world where one can call for help.</param>
+    /// <param name="lies">Whether the player lies there in a world where one gets up again.</param>
     /// <returns>Whether the bag is open now, and what is said about a press that did nothing.</returns>
     public static (bool Open, WordKind? Says) Bag(bool pressed, bool open, bool works, bool lies = false) =>
         lies ? (false, null) : works ? (false, pressed ? WordKind.BagAtWork : null) : (open != pressed, null);
@@ -246,7 +246,7 @@ public sealed class WordNow
         WordKind.BuoyCalls => 5_000,
         WordKind.BuoysAhead => 12_000,
         WordKind.Trouble or WordKind.Plainer => 10_000,
-        WordKind.BackpackGone or WordKind.Emptied or WordKind.Woke or WordKind.BackHere => DistressFacts.NewsMs,
+        WordKind.BackpackGone or WordKind.Emptied or WordKind.Woke or WordKind.WholeAgain or WordKind.BackHere => DistressFacts.NewsMs,
         _ => 0,
     };
 
@@ -258,7 +258,7 @@ public sealed class WordNow
         ArgumentNullException.ThrowIfNull(word);
         if (StandsForMs(word.Kind) is var stands and > 0)
         {
-            passing = Now(nowMs) is { } now && StandsForMs(now.Kind) > 0 && now.Kind > word.Kind && !(IsLongNews(now.Kind) && IsAnswer(word)) ? passing : (word, nowMs + stands);
+            passing = Now(nowMs) is { } now && StandsForMs(now.Kind) > 0 && now.Kind > word.Kind && !(IsLongNews(now.Kind) && IsAnswer(word)) && !Mends(word, now) ? passing : (word, nowMs + stands);
         }
         else
         {
@@ -267,7 +267,10 @@ public sealed class WordNow
     }
 
     // They stand for so long that somebody goes on with something else meanwhile: a key pressed then is answered.
-    private static bool IsLongNews(WordKind kind) => kind is WordKind.BackpackGone or WordKind.Emptied or WordKind.Woke or WordKind.BackHere;
+    private static bool IsLongNews(WordKind kind) => kind is WordKind.BackpackGone or WordKind.Emptied or WordKind.Woke or WordKind.WholeAgain or WordKind.BackHere;
+
+    // What the hit took is given back.
+    private static bool Mends(Word word, Word now) => (word.Kind, now.Kind) == (WordKind.WholeAgain, WordKind.Hit);
 
     // What another did for the player, and what came of being away, answers no key.
     private static bool IsAnswer(Word word) => word.Kind is WordKind.Look or WordKind.Refused or WordKind.BagAtWork or WordKind.NotByItself
@@ -277,9 +280,13 @@ public sealed class WordNow
     /// <param name="nowMs">The time.</param>
     public void Wait(long nowMs) => passing = passing is { } p ? (p.Word, nowMs + StandsForMs(p.Word.Kind)) : null;
 
-    /// <summary>Takes back a word that lasts.</summary>
+    /// <summary>Takes back a word that lasts, or one that passes and is no longer so.</summary>
     /// <param name="kind">Its kind.</param>
-    public void TakeBack(WordKind kind) => lasting.Remove(kind);
+    public void TakeBack(WordKind kind)
+    {
+        lasting.Remove(kind);
+        passing = passing?.Word.Kind == kind ? null : passing;
+    }
 
     /// <summary>The word that stands now, or null: what lasts comes before what passes.</summary>
     /// <param name="nowMs">The time.</param>

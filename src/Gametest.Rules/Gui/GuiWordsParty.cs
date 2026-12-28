@@ -223,6 +223,7 @@ public static partial class GuiWords
         WordKind.Hit => ("You are hit", [Text($"suit −{word.Number} %")], Text($"No shot reaches farther than {Gametest.Logic.AimedShot.RangeCm / CentimetresPerMetre} m: get away.")),
         WordKind.Emptied => Came(word.Emptied),
         WordKind.Woke => Woke(word.Number),
+        WordKind.WholeAgain => (WholeAgain, [], null),
         WordKind.BackHere => (BackHere, [], null),
         WordKind.BackpackGone => ("Somebody has emptied the backpack you left", [], null),
         WordKind.Down => (YouAreDown, [], "You cannot move or work. You stay down."),
@@ -273,7 +274,7 @@ public static partial class GuiWords
         WordKind.Silent => word.Number < LongSilenceSeconds ? (word.OverOneWhoLies ? "another takes over" : "stay: another takes over") : "wait, or start again",
         WordKind.Lost when word.Number == NeverAnswered => "start the game again",
 
-        // Said only where nobody can call for help, and there one who comes back is still down.
+        // Said only where nobody can call for help or stands up by themselves, and there one who comes back is still down.
         WordKind.Down => "you stay down",
         WordKind.NotByItself when word.Number == (int)SafelyReason.PressAgain => "a new press starts it over",
         WordKind.Emptied => WhyNotAll(word.Emptied),

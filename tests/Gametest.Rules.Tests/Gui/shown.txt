@@ -1698,6 +1698,23 @@ known: Word Top {9} The server is silent, 5 s, another takes over (more)
 known: Self BottomLeft {6} Suit 0 %, you are down (line 0) (more)
 Alt: Word Top {14} The server is silent, 5 s // Another takes over, most often within 30 s.
 Alt: Self BottomLeft {11} Suit 0 %, you are down (line 0) // You cannot move or work.
+== fallen: down in a trial, and who shot was seen
+new: Word Top {15} You are down, an aimed shot from Player 1, you stand up in 6 s
+known: Word Top {11} You are down, an aimed shot from Player 1, 6 s
+Alt: Word Top {15} You are down, an aimed shot from Player 1, you stand up in 6 s
+== fallen: down in a trial, and nobody was seen
+new: Word Top {12} You are down, an aimed shot, you stand up in 3 s
+known: Word Top {12} You are down, an aimed shot, you stand up in 3 s
+Alt: Word Top {12} You are down, an aimed shot, you stand up in 3 s
+== fallen: you stand up soon
+new: Word Top {10} You are down, an aimed shot, you stand up soon
+known: Word Top {10} You are down, an aimed shot, you stand up soon
+Alt: Word Top {10} You are down, an aimed shot, you stand up soon
+== fallen: whole again after a fall
+new: Word Top {2} Whole again
+known: Word Top {2} Whole again
+Alt: Word Top {2} Whole again
+Alt: Self BottomLeft {16} Suit 100 % (line 100) // It takes the hits. When it is spent, two more take you down.
 == fallen: awake in the outpost
 new: Word Top {11} You woke in the outpost, your backpack lies where you fell
 new: Steps Left {7} Your backpack, on your right, 822 m

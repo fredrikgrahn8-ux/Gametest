@@ -5,7 +5,8 @@ namespace Gametest.Rules.Protocol;
 /// <summary>
 /// Server to client, reliable, to the player itself and never to another: how it stands with a fall where one practises (the
 /// preset's "trial"). It comes when a player enters such a world, and then when anything but the turns changes: to one who falls
-/// in the turn it falls in, and to one who stands up before the <see cref="PutBack"/> to where it stands.
+/// in the turn it falls in, and to one who stands up before the <see cref="PutBack"/> to where it stands. It comes also when another fall
+/// puts off what is waited for.
 /// </summary>
 /// <param name="State">A <see cref="TrialState"/> as a byte.</param>
 /// <param name="TurnsLeft">Server turns until that is over: until one stands up, or until all are whole; 0 when nothing goes on.</param>

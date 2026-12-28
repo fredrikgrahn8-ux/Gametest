@@ -46,4 +46,16 @@ public class ClientTurnsTests
         Assert.Throws<ArgumentOutOfRangeException>(() => ClientTurns.TicksPerTurnAt(60, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => new ClientTurns(0, 0));
     }
+
+    // Whoever stands in a new place says so before it has taken a step, and counts as before from there.
+    [Fact]
+    public void TheNextTickSendsWhenItIsAskedTo()
+    {
+        var turns = new ClientTurns(7, 4);
+        Assert.Null(turns.Tick(held: false));
+        turns.SendNext();
+        Assert.Null(turns.Tick(held: true));
+        Assert.Equal(7u, turns.Tick(held: false));
+        Assert.Equal([null, null, null, 8u], Enumerable.Range(0, 4).Select(_ => turns.Tick(held: false)));
+    }
 }

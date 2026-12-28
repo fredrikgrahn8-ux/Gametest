@@ -194,7 +194,7 @@ public partial class Match
     {
         // The old screen has the key for itself; it is followed all the same, so that a hold of it is no press here later.
         var does = eKey.Look(hasControls && (welcome is not null || screenState.Out is not null) && taps.IsDown("pick_up", keys.IsDown("pick_up")), Items, screenState, (long)now);
-        if (does != GuiDo.None)
+        if (does == GuiDo.ComeBack || (does != GuiDo.None && !LiesInTrial))
         {
             Do(does);
             screenAtMs = 0;
@@ -220,7 +220,7 @@ public partial class Match
             return;
         }
 
-        var (open, word) = GuiKeys.Bag(pressed, bagOpen, workHeld, distress.IsDown);
+        var (open, word) = GuiKeys.Bag(pressed, bagOpen, workHeld, distress.IsDown || LiesInTrial);
         if (word is { } kind)
         {
             says.Say(new Word(kind), (long)now);
@@ -357,8 +357,8 @@ public partial class Match
 
     private void PickUpNearest()
     {
-        // While the player is down the key is the distress signal's (Match.Distress.cs), and with the card of the way out up it is that one's.
-        if (distress.IsDown || leaving.IsUp || PressTown())
+        // While the player is down the key is the distress signal's (Match.Distress.cs), and with the card of the way out up it is that one's. In a trial it is nobody's.
+        if (LiesInTrial || distress.IsDown || leaving.IsUp || PressTown())
         {
             return;
         }
@@ -465,7 +465,7 @@ public partial class Match
     private void NumberKeys(ulong now)
     {
         var (one, two, three) = (Tapped("fire"), Tapped("ability_1"), Tapped("ability_2"));
-        if (Plays && !outpost.RowsOpen)
+        if (Plays && !outpost.RowsOpen && !LiesInTrial)
         {
             var pressed = numberKeys.Look(one, two, three, toolInHand != 0, Items, (long)now);
             var slotPressed = pressed.Slot != 0 || toolInHand == 0 ? pressed.Slot : PadSlot;
@@ -585,6 +585,7 @@ public partial class Match
         LampThingId = lampThingId,
         Pace = pace.Shown,
         Distress = distress,
+        Trial = trial,
         Leaving = leaving.State(serverTurn),
         LostBecause = lostBecause,
         WakesFrom = says.WakesFrom(downed, (long)now),

@@ -172,7 +172,7 @@ public sealed partial class Cell
         }
 
         var sinceHalfway = ((long)Turn - downedAt - (Trial.Rules.UpAfterTurns / 2)) * Protocol.Protocol.ClientTurnsPerSecond / ServerTurnsPerSecond;
-        return lastTurn is { } last && (long)turnNow - last < sinceHalfway ? null : new Wait();
+        return lastTurn is { } last && (long)turnNow - last < sinceHalfway ? null : new Wait { StoodUp = true };
     }
 
     private static State StartOf(TrialWorld trial, byte place) => trial.Start(Math.Max(0, place - 1));
@@ -216,11 +216,12 @@ public sealed partial class Cell
     }
 
     /// <summary>
-    /// Whoever stands at its start and is waited for there, and has not been told so here, each once, with what it is told in this
-    /// order: that it is up, and the put-back to where it stands. Not only who has stood up in this turn: also one that was
+    /// Whoever has stood up, is waited for at its start and has not been told so here, each once, with what it is told in this order:
+    /// that it is up, and the put-back to where it stands. Not only who has stood up in this turn: also one that was
     /// handed over, or taken up from a save, before its window was heard from there. It is asked straight after the tick; until then
     /// a refused state of such a one gives no put-back, which would come before the word that it is up. The put-back has the newest
-    /// turn that its window is known to have come to, for a window takes none older than its last.
+    /// turn that its window is known to have come to, for a window takes none older than its last. One that was handed over with nothing
+    /// left of a fall is not among them: most likely it never fell, and else it was told where it was before (<see cref="TrialToTell"/>).
     /// </summary>
     /// <returns>Each player's two messages.</returns>
     public IReadOnlyList<(int PlayerId, TrialNow Now, PutBack Place)> RisenToTell()
@@ -228,10 +229,10 @@ public sealed partial class Cell
         List<(int PlayerId, TrialNow Now, PutBack Place)> told = [];
         foreach (var (playerId, member) in members)
         {
-            if (member.Wait is { IsTold: false } wait)
+            if (member.Wait is { StoodUp: true, IsTold: false } wait)
             {
                 wait.IsTold = true;
-                var now = member.TrialTold = TrialOf(member);
+                var now = Tells(member);
                 told.Add((playerId, now, new PutBack(Math.Max(member.LastTurn ?? 0, member.HeardTurn ?? 0), member.State)));
             }
         }
@@ -240,7 +241,8 @@ public sealed partial class Cell
     }
 
     /// <summary>
-    /// How it stands with a fall, to each member itself, when it came here and when anything but the turns changed. One that
+    /// How it stands with a fall, to each member itself, when it came here, when anything but the turns changed, and when another fall
+    /// put off what it waits for: the turns are told once and counted down by whoever is told. One that
     /// <see cref="RisenToTell"/> has told is not told again, so that is asked first. None in a world that is no trial.
     /// </summary>
     /// <returns>Each such member's message.</returns>
@@ -254,11 +256,16 @@ public sealed partial class Cell
 
         foreach (var (playerId, member) in members)
         {
-            var now = TrialOf(member);
-            if (member.TrialTold is not { } last || last with { TurnsLeft = now.TurnsLeft } != now)
+            var (now, over) = (TrialOf(member), OverAt(member));
+            if (member.TrialTold is not { } last || last.Now with { TurnsLeft = now.TurnsLeft } != now || last.OverAt != over)
             {
-                member.TrialTold = now;
-                told.Add((playerId, now));
+                told.Add((playerId, Tells(member)));
+
+                // Waited for though nothing is left of a fall: from now on a refused state of it gives a put-back.
+                if (member.Wait is { } wait)
+                {
+                    wait.IsTold = true;
+                }
             }
         }
 
@@ -276,6 +283,16 @@ public sealed partial class Cell
         heardFromStart.Clear();
         return heard;
     }
+
+    private TrialNow Tells(Member member)
+    {
+        var now = TrialOf(member);
+        member.TrialTold = (now, OverAt(member));
+        return now;
+    }
+
+    // The turn in which what TrialOf says of it is over; null when nothing goes on.
+    private uint? OverAt(Member member) => member.Condition.Body == BodyState.Downed ? Trial!.Rules.UpAt(member.DownedAt ?? Turn) : wholeAt;
 
     private TrialNow TrialOf(Member member) =>
         member.Condition.Body == BodyState.Downed
@@ -299,7 +316,13 @@ public sealed partial class Cell
         /// <summary>Where it lay before, as its client had it; null while that is not known.</summary>
         public State? LayAt { get; set; }
 
-        /// <summary>Whether its client has been told that it is up and where, by this cell.</summary>
+        /// <summary>
+        /// Whether it is known to have stood up there: here, or before it came here with a fall that not all were whole after. Without it, it
+        /// was handed over exactly at its start and may never have fallen.
+        /// </summary>
+        public bool StoodUp { get; init; }
+
+        /// <summary>Whether its client has been told how it stands, and where when it is known to have stood up, by this cell.</summary>
         public bool IsTold { get; set; }
     }
 
@@ -314,8 +337,8 @@ public sealed partial class Cell
         /// </summary>
         public uint? HeardTurn { get; set; }
 
-        /// <summary>What it was last told of the trial; null before the first here.</summary>
-        public TrialNow? TrialTold { get; set; }
+        /// <summary>What it was last told of the trial, and the turn in which that is over; null before the first here.</summary>
+        public (TrialNow Now, uint? OverAt)? TrialTold { get; set; }
 
         /// <summary>What it last fell by here, and the place number of who shot it, 0 when it was not aware of them.</summary>
         public (TrialHit What, byte By) FellBy { get; set; }
@@ -333,7 +356,7 @@ public sealed partial class Cell
         /// <param name="at">The place, and which way it looks.</param>
         public void StandUp(State at)
         {
-            Wait = new Wait { LayAt = SaysItLiesAt ?? State };
+            Wait = new Wait { LayAt = SaysItLiesAt ?? State, StoodUp = true };
             SaysItLiesAt = null;
             State = at;
             Previous = null;

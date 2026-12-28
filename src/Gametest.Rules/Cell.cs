@@ -1721,15 +1721,15 @@ public sealed partial class Cell
     /// <see cref="ThingRefusal.None"/>; else the refusal, in this order: a slot not 1 or 2 is no such ability; a thing
     /// not carried is not yours; a pending one is not free; one not in the tool hand (as <see cref="PlaceOf"/>: a thing
     /// moving out of the hand is still in it, one moving in is not yet) is not in hand. Null for a player that is not a
-    /// member. A heard press while a step's disturbance is counting answers, when the member, whoever works the step,
-    /// stands within the silo's reach, the lowest counting step that the ability answers
+    /// member, or lies down where one gets up again. A heard press while a step's disturbance is counting answers, when the
+    /// member, whoever works the step, stands within the silo's reach, the lowest counting step that the ability answers
     /// (<see cref="DisturbanceWatch.Answer"/>, which then ends it), and names that kind in
     /// <see cref="AbilityPress.Counting"/>; else it names the lowest counting step's kind. A refused press never answers. Never throws on a client's values.
     /// </summary>
     public AbilityPress? TryUseAbility(int playerId, int thingId, byte slot)
     {
         Stays(playerId);
-        if (!members.TryGetValue(playerId, out var member))
+        if (!members.TryGetValue(playerId, out var member) || LiesDown(playerId, out _))
         {
             return null;
         }
@@ -2864,7 +2864,7 @@ public sealed partial class Cell
             HoldingsAt = Turn,
             Strolls = handOver.Strolls,
             Lamp = handOver.Lamp,
-            Wait = StandsAtItsStart(handOver.State, handOver.Place, (BodyState)handOver.Body) ? new Wait() : null,
+            Wait = StandsAtItsStart(handOver.State, handOver.Place, (BodyState)handOver.Body) ? new Wait { StoodUp = handOver.DownedAt != 0 } : null,
         };
         member.SetPress(handOver.Press, handOver.PressSpent);
         member.SetFall(handOver);

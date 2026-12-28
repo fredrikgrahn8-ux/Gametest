@@ -6,7 +6,7 @@ namespace Gametest.Rules.Tests;
 /// <summary>
 /// A player's window, as far as the server's judgement of its steps goes: it walks, sends where it is each client turn, glides to
 /// where a put-back says, with no turn counted meanwhile, and stands still from when it is told that it is down until it is told
-/// that it is not. What it sends and what it is told is on its way for the same time. Also used by Gametest.Services.Tests.
+/// that it is not. Whoever stands up in a trial is there at once and faces as it is told, as in client/Match.Trial.cs. What it sends and what it is told is on its way for the same time. Also used by Gametest.Services.Tests.
 /// </summary>
 /// <param name="at">Where it stands to begin with.</param>
 /// <param name="delayMs">How long a message is on its way, either way.</param>
@@ -21,13 +21,15 @@ internal sealed class SimulatedClient(State at, long delayMs)
     private readonly PutBackGlide glide = new();
     private double xCm = at.XCm;
     private double zCm = at.ZCm;
+    private short heading = at.HeadingCentiDegrees;
+    private bool bodyIsDown;
     private bool isDown;
 
     /// <summary>Which way and how fast its player walks, in centimetres a second; it does so whenever it can.</summary>
     public (int XCm, int ZCm) Walks { get; set; }
 
     /// <summary>Where it is.</summary>
-    public State Place => new((int)Math.Round(xCm), (int)Math.Round(zCm), at.HeadingCentiDegrees);
+    public State Place => new((int)Math.Round(xCm), (int)Math.Round(zCm), heading);
 
     /// <summary>What it has sent, by its turns.</summary>
     public Dictionary<uint, State> Sent { get; } = [];
@@ -80,11 +82,21 @@ internal sealed class SimulatedClient(State at, long delayMs)
         Trial.Take(message, nowMs);
         if (message is WorldState { You: { } you })
         {
-            isDown = you.Body == (byte)BodyState.Downed;
+            bodyIsDown = you.Body == (byte)BodyState.Downed;
         }
-        else if (message is PutBack back && glide.Take(back, xCm, zCm, nowMs))
+        else if (message is PutBack back && !glide.IsOld(back, nowMs))
         {
+            var isNewPlace = Trial.TakesNewPlace(nowMs);
+            glide.Take(back, xCm, zCm, nowMs, isNewPlace, turns.Next);
+            if (isNewPlace)
+            {
+                heading = back.State.HeadingCentiDegrees;
+                turns.SendNext();
+            }
+
             PutBackAtMs.Add(nowMs);
         }
+
+        isDown = Trial.Lies(bodyIsDown);
     }
 }

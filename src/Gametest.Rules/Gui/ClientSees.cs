@@ -223,6 +223,9 @@ public sealed record ClientSees
     /// <summary>How the player lay there, while it is on its way up and the waking is not said yet; null otherwise (<see cref="GameSays.WakesFrom"/>).</summary>
     public DistressState? WakesFrom { get; init; }
 
+    /// <summary>What is known of a fall where one practises, or null.</summary>
+    public TrialFacts? Trial { get; init; }
+
     /// <summary>The way out and how it goes, or null (<see cref="LeavingFacts.State"/>).</summary>
     public GuiLeaving? Leaving { get; init; }
 

@@ -29,13 +29,17 @@ public static partial class GuiMatch
             ComradeSays = state.ComradeSays,
             KeysElsewhere = state.KeysElsewhere,
             Distress = state.Distress,
+            Trial = state.Trial,
             Leaving = state.Leaving,
             Out = state.Out,
             Backpack = state.Backpack,
             OwnBackpack = state.OwnBackpack,
-            Word = state.Word is { Kind: WordKind.Deal or WordKind.BuoyCalls or WordKind.BuoysAhead or WordKind.BackpackGone or WordKind.Emptied or WordKind.Woke or WordKind.BackHere } || state is { Word.Kind: WordKind.Down, Distress: not null } ? state.Word : null,
+            Word = state.Word is { Kind: WordKind.Deal or WordKind.BuoyCalls or WordKind.BuoysAhead or WordKind.BackpackGone or WordKind.Emptied or WordKind.Woke or WordKind.WholeAgain or WordKind.BackHere } || (state.Word?.Kind == WordKind.Down && WakesOrStandsUp(state)) ? state.Word : null,
         };
     }
+
+    // Whether one who lies there gets up again: by the distress signal, or where one practises.
+    private static bool WakesOrStandsUp(GuiState state) => state.Distress is not null || state.Trial is not null;
 
     private static TownHere? TownOf(ClientSees sees)
     {

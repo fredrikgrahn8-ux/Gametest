@@ -50,6 +50,9 @@ public sealed record GuiState
     /// <summary>How it is with the call for help while the player is down; null for one who is up, and where nobody can call.</summary>
     public DistressHere? Distress { get; init; }
 
+    /// <summary>What the player fell by and when it stands up, while it is down where one practises; null for one who is up, and in any other world.</summary>
+    public TrialHere? Trial { get; init; }
+
     /// <summary>The way out and how it goes, and how long one who has just come back must wait; null when there is nothing of it to say.</summary>
     public GuiLeaving? Leaving { get; init; }
 
@@ -412,6 +415,9 @@ public enum WordKind
 
     /// <summary>The player woke in the outpost; the number is 1 when a backpack lies where they fell.</summary>
     Woke,
+
+    /// <summary>All are whole again after a fall where one practises.</summary>
+    WholeAgain,
 
     /// <summary>The player has come back where they logged out, or where their body was left.</summary>
     BackHere,

@@ -11,8 +11,8 @@ namespace Gametest.Services.Tests;
 
 /// <summary>
 /// What the cell server sends, saves and logs of a fall where one practises (<see cref="OneCellServer"/>), as in fight-car: the world
-/// has no name, and a body goes with its window. One stands up after half a second here, and all are whole after nine tenths of one,
-/// for the server goes by the real clock.
+/// has no name, and a body goes with its window. One stands up after a second here, and all are whole four tenths of one later, for
+/// the server goes by the real clock: a machine that stands still for less than a second skips nothing of it.
 /// </summary>
 public class CellHostTrialTests
 {
@@ -68,7 +68,7 @@ public class CellHostTrialTests
         Assert.Equal([typeof(TrialNow), typeof(TrialNow), typeof(TrialNow), typeof(PutBack)], told.Take(4).Select(m => m.GetType()));
         Assert.Equal((byte)TrialState.Whole, ((TrialNow)told[0]).State);
         Assert.Equal(((byte)TrialState.Down, (byte)TrialHit.AimedShot, (byte)1), (((TrialNow)told[1]).State, ((TrialNow)told[1]).What, ((TrialNow)told[1]).By));
-        Assert.InRange(((TrialNow)told[1]).TurnsLeft, 1, 5);
+        Assert.InRange(((TrialNow)told[1]).TurnsLeft, 1, 10);
         Assert.Equal((byte)TrialState.Waits, ((TrialNow)told[2]).State);
         Assert.Equal(Starts[1], ((PutBack)told[3]).State);
         Assert.Equal(new TrialNow((byte)TrialState.Whole, 0), told[^1]);
@@ -82,7 +82,7 @@ public class CellHostTrialTests
         Assert.True(server.IndexOf(IsSave, skip: 1) < server.IndexOf(IsTold(TrialState.Waits)));
 
         Assert.Empty(server.All<BookRequest>(Subjects.EconomyBook));
-        Assert.Equal(["trial: player 2 is down, an aimed shot by player 1", "trial: player 2 stands up", "trial: all are whole"], server.Log.Where(l => l.StartsWith("trial:", StringComparison.Ordinal)));
+        Assert.Equal(["trial: player 2 is down, an aimed shot by place 1", "trial: player 2 stands up", "trial: all are whole"], server.Log.Where(l => l.StartsWith("trial:", StringComparison.Ordinal)));
 
         bool IsSave(string subject, byte[] data) => subject == Subjects.SavingSave && Codec.DecodeInternal<SaveRequest>(data).Players is [{ Player: { PlayerId: 2, DownedAt: > 0 } }];
     }
@@ -120,7 +120,7 @@ public class CellHostTrialTests
     // Player 1 has had player 2, one shot from its fall and 5 m away, in its lock for half a minute.
     private static Cell OneAboutToShootTheOther()
     {
-        var cell = new Cell(Ground.SmallWorld) { Car = true, Trial = new TrialWorld(new TrialRules(5, 9), place => Starts[place]) };
+        var cell = new Cell(Ground.SmallWorld) { Car = true, Trial = new TrialWorld(new TrialRules(10, 14), place => Starts[place]) };
         var turn = OneCellServer.Ago(310);
         cell.Tick(turn);
         cell.Join(1, AtOne, "abc", 1);
