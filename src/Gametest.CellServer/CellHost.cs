@@ -1151,9 +1151,12 @@ public sealed partial class CellHost
             toPlayers.Add((playerId, true, heard));
         }
 
+        // What is told of shots counts under the turn's ceiling, so that the positions give way for it.
+        var shotBytes = new Dictionary<int, int>();
         foreach (var (playerId, shots) in cell.ShotsToTell())
         {
             toPlayers.Add((playerId, true, shots));
+            shotBytes[playerId] = Codec.Encode(shots).Length;
         }
 
         foreach (var (playerId, things) in cell.ThingsToSend(turn))
@@ -1171,7 +1174,7 @@ public sealed partial class CellHost
                 outboxes[playerId] = outbox;
             }
 
-            foreach (var (reliable, message) in outbox.Next(full, states.GetValueOrDefault(playerId), grid))
+            foreach (var (reliable, message) in outbox.Next(full, states.GetValueOrDefault(playerId), grid, shotBytes.GetValueOrDefault(playerId)))
             {
                 toPlayers.Add((playerId, reliable, message));
             }

@@ -8,6 +8,7 @@ using Gametest.Rules.Fights;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Saving;
+using Gametest.Rules.Sending;
 using Gametest.Rules.Tests.Fights;
 
 namespace Gametest.Services.Tests;
@@ -85,6 +86,42 @@ public partial class CellHostFightTests
         }
 
         Assert.All(server.ToPlayer().Where(e => !e.Gone && Codec.Decode(e.Payload) is ShotsTold), e => Assert.True(e.Reliable));
+    }
+
+    // So many stand close by that their positions fill the turn to the ceiling: what is told of twenty shots a turn is taken from them.
+    [Fact]
+    public async Task WhatTheHostTellsOfShotsIsWithinTheTurnsBytes()
+    {
+        const int people = 300;
+        await using var server = New(outpost: false);
+        server.Join(default);
+        Other[] crowd = [.. Enumerable.Range(100, people).Select(id => new Other(id, new((id % 20) * 100, (id / 20) * 100, 0)))];
+        var (last, turns, number) = (0u, 0, 0u);
+        await server.UntilAsync(() => Comes() >= 40);
+
+        // The turns in which many shots were told, and of the last nothing may be missing. In the first ones all three hundred were new.
+        var positions = Bytes<Positions>(p => p.Turn);
+        var full = Bytes<ShotsTold>(s => s.Turn).Where(t => t.Value > 100 && t.Key < last - 2 && t.Key > last - 20).Select(t => t.Value + positions[t.Key]).ToList();
+        Assert.True(full.Count >= 5, $"hardly tried: {full.Count} turns");
+        Assert.All(full, bytes => Assert.InRange(bytes, 0, Outbox.MaxDownBytesPerTurn));
+        Assert.True(full.Max() > 2_900, $"at most {full.Max()} bytes, so there was room for all");
+
+        Dictionary<uint, int> Bytes<T>(Func<T, uint> turnOf)
+            where T : IMessage => server.Told<T>().GroupBy(turnOf).ToDictionary(g => g.Key, g => g.Sum(m => Codec.Encode(m).Length));
+
+        // Once a turn the other server shows them, and twenty of them have fired.
+        int Comes()
+        {
+            var turn = OneCellServer.Ago(0);
+            if (turn != last)
+            {
+                (last, turns) = (turn, turns + 1);
+                FightShot[] shots = [.. crowd.Take(20).Select(o => new FightShot(o.PlayerId, ++number, turn, o.PlayerId + 20, 0, Burst, (byte)FightHeft.Hit))];
+                server.Give(Subjects.Cell(1, "shadows"), Codec.EncodeInternal(new ShadowCopies(2, crowd, Shots: shots)));
+            }
+
+            return turns;
+        }
     }
 
     // Two of one server shoot by the border: whoever stands on the other side may see it, and is told by its own server.
