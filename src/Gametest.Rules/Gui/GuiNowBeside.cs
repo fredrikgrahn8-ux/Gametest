@@ -44,15 +44,16 @@ public static partial class GuiNow
         new(GuiKind.Bag, GuiPlace.Bag, DoKey, GuiWords.ThrowAwayAsks, [GuiWords.WhatIsLost(slot)], null, null) { Action = GuiWords.Yes, Does = GuiDo.ThrowAway },
         weighsG - WeighsG(slot, slot.Count));
 
-    // With something beside the bag E carries over, and puts nothing in the hand or on. A pile and a square of ore go whole. What
-    // the bag weighs then is said of what goes, and not of what stays.
+    // With something beside the bag E carries over, and puts nothing in the hand or on. A pile and a square of ore go whole. The
+    // charge stands with the name, so that there are two facts and no more. What the bag weighs then is said of what goes, and not of
+    // what stays.
     private static (GuiItem Item, long? ThenG) OfCrossing(GuiState state, BesideHere beside, BagSlotHere slot, long weighsG)
     {
         var (goes, fact) = CrossingOf(state, beside, slot);
         var isOut = Spots.IsInBag(slot.Index);
         var then = goes < 1 ? (long?)null : weighsG + (isOut ? -WeighsG(slot, goes) : WeighsG(slot, goes));
         var weight = then is not { } grams ? null : isOut ? GuiWords.WithoutThis(grams) : GuiWords.WithThis(grams);
-        return (new(GuiKind.Bag, GuiPlace.Bag, goes < 1 ? string.Empty : DoKey, GuiWords.AllInSlot(slot), Said(GuiWords.ChargeOfAll(slot), fact, weight), null, null) { Does = goes < 1 ? GuiDo.None : GuiDo.Cross }, then);
+        return (new(GuiKind.Bag, GuiPlace.Bag, goes < 1 ? string.Empty : DoKey, GuiWords.AllWithCharge(slot), Said(fact, weight), null, null) { Does = goes < 1 ? GuiDo.None : GuiDo.Cross }, then);
     }
 
     private static long WeighsG(BagSlotHere slot, int count) => slot.Recipe is { } recipe ? count * (long)Packed.Of(recipe).WeightG : Backpack.WeightG([], count);
@@ -68,7 +69,7 @@ public static partial class GuiNow
             var goesIn = slot.Recipe is { } thing
                 ? HowMany(there, Packed.Of(thing), slot.Count, all => Backpack.SlotsUsed(all, 0) < Silo.Squares)
                 : Math.Clamp(Silo.Ore - ore, 0, slot.Count);
-            return (goesIn, goesIn > 0 ? GuiWords.PutInSilo : GuiWords.NoFreeSquare);
+            return (goesIn, goesIn > 0 ? GuiWords.PutInSilo : GuiWords.NoFreeSlot);
         }
 
         List<Packed> inBag = [.. Loose(state).Select(Packed.Of)];

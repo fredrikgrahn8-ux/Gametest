@@ -210,7 +210,7 @@ public sealed partial class Cell
         }
 
         var there = inTheSilo.Union(pending.Where(p => p.Value.Move == ThingMove.ToBox).Select(p => p.Key)).Append(thingId);
-        return Backpack.SlotsUsed([.. there.Select(id => Packed.Of(recipes[id]))], 0) > Gametest.Logic.Work.Silo.Squares - 1 ? ThingRefusal.NoSlot : null;
+        return Backpack.SlotsUsed([.. there.Select(id => Packed.Of(recipes[id]))], 0) > Gametest.Logic.Work.Silo.Squares - 1 ? ThingRefusal.NoSlotBeside : null;
     }
 
     // Why a thing does not leave the bag, for the silo or for good; null when it may: it is not carried, it is on its way or of no

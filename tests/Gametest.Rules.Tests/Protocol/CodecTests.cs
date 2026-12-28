@@ -893,6 +893,13 @@ public class CodecTests
     }
 
     [Fact]
+    public void TheFullBackpackIsThreeAndWhatIsFullBesideItIsSeventeen()
+    {
+        Assert.Equal(3, (byte)ThingRefusal.NoSlot);
+        Assert.Equal(17, (byte)ThingRefusal.NoSlotBeside);
+    }
+
+    [Fact]
     public void TheAbilityRefusalsAreElevenAndTwelve()
     {
         Assert.Equal(11, (byte)ThingRefusal.NotInHand);

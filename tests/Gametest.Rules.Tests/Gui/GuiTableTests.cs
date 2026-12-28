@@ -230,11 +230,11 @@ public class GuiTableTests
         yield return ("the box: ore that fits in part", full with { Ore = 315 });
         yield return ("the box: a thing in it chosen", open with { ChosenSlot = Spots.BoxFirst - 1 });
         yield return ("the box: a thing in it that is too heavy", full with { ChosenSlot = Spots.BoxFirst - 1 });
-        yield return ("the box: a thing in it, and no free square in the bag", open with { Carried = Sixteen, Ore = 0, ChosenSlot = Spots.BoxFirst - 1 });
+        yield return ("the box: a thing in it, and no free slot in the bag", open with { Carried = Sixteen, Ore = 0, ChosenSlot = Spots.BoxFirst - 1 });
         yield return ("the box: the pile of packs in it chosen", open with { ChosenSlot = Spots.BoxFirst - 2 });
         yield return ("the box: ore in the bag chosen", open with { ChosenSlot = 2 });
         yield return ("the box: a pile of packs in the bag chosen", open with { Carried = [.. Enumerable.Repeat(Pack, 5)], Ore = 0, ChosenSlot = 0 });
-        yield return ("the box: no free square in it for the tool", open with { Carried = [Tool], Ore = 0, ChosenSlot = 0, Beside = new(BesideKind.Silo, [.. Enumerable.Range(1, 15).Select(i => new BagSlotHere(Spots.BoxFirst - i, GearThings.CuttingTorch, 1, 0))]) });
+        yield return ("the box: no free slot in it for the tool", open with { Carried = [Tool], Ore = 0, ChosenSlot = 0, Beside = new(BesideKind.Silo, [.. Enumerable.Range(1, 15).Select(i => new BagSlotHere(Spots.BoxFirst - i, GearThings.CuttingTorch, 1, 0))]) });
         yield return ("the box: a tool on its way to the hand", open with { Carried = [Tool], ChosenSlot = 0, Coming = new(ThingKind.Tool, 2) });
         yield return ("the box: a thing in it held", open with { HeldSlot = Spots.BoxFirst });
         yield return ("a thing held, the silo shut", new() { BagOpen = true, Carried = [Tool], ChosenSlot = 0, HeldSlot = 0 });
@@ -358,8 +358,6 @@ public class GuiTableTests
         {
             yield return ($"refused: {refusal}", new() { Word = new(WordKind.Refused, (int)refusal) });
         }
-
-        yield return ("refused: NoSlot, in the silo", new() { Word = new(WordKind.Refused, (int)ThingRefusal.NoSlot) { IntoBox = true } });
 
         foreach (var reason in new[] { SafelyReason.NotAtSilo, SafelyReason.OtherHand, SafelyReason.Clock, SafelyReason.Heard, SafelyReason.Disturbance, SafelyReason.NeedsTwo, SafelyReason.PressAgain })
         {

@@ -688,7 +688,7 @@ public enum ThingRefusal : byte
     /// <summary>The crate would take the backpack past its weight.</summary>
     TooHeavy = 2,
 
-    /// <summary>Every slot of the backpack is taken, or every square of what the thing was to go into.</summary>
+    /// <summary>Every slot of the backpack is taken.</summary>
     NoSlot = 3,
 
     /// <summary>The player does not carry that crate.</summary>
@@ -729,6 +729,9 @@ public enum ThingRefusal : byte
 
     /// <summary>The vault has no such casing left.</summary>
     NoCasing = 16,
+
+    /// <summary>Every slot of what stands open beside the backpack, and that the thing was to go into, is taken.</summary>
+    NoSlotBeside = 17,
 }
 
 /// <summary>

@@ -375,7 +375,7 @@ public class GuiNowTests
         Assert.Equal(["25 ore", "too heavy"], OnceKnown(AtTheRest)[0].Facts);
 
         var full = AtTheRest with { Ore = 450, Carried = [.. Enumerable.Repeat(new Carried(Small, GearPlace.None), 7)] };
-        Assert.Equal(["25 ore", "no free square"], Shown(full)[0].Facts);
+        Assert.Equal(["25 ore", "no free slot"], Shown(full)[0].Facts);
         Assert.Equal(GuiDo.OpenBeside, Shown(full)[0].Does);
         var ore = Shown(AtTheRest with { Ore = 750, Carried = [Tool with { Place = GearPlace.Tool }] })[0];
         Assert.Equal(["25 ore", "too heavy"], ore.Facts);
@@ -467,8 +467,7 @@ public class GuiNowTests
 
     private static IEnumerable<string> Says(IReadOnlyList<GuiItem> items) => items.Select(i => string.Join('|', (string?[])[i.Key, i.Title, .. i.Facts, i.Aside, i.Why, i.Does.ToString()]));
 
-    // Two facts under a title, and no more: four were too many to read. The chosen thing's line in the bag has three where it holds a
-    // charge: that, what E does and what the bag weighs then, in twelve words at most.
+    // Two facts under a title, and no more: four were too many to read.
     [Fact]
     public void NoItemHasMoreThanTwoFacts()
     {
@@ -476,7 +475,7 @@ public class GuiNowTests
         {
             foreach (var more in new[] { false, true })
             {
-                Assert.All(GuiNow.Of(scene.State, Learned.Nothing, more).Where(i => i.Kind != GuiKind.Dots), i => Assert.True(i.Facts.Count <= (i is { Kind: GuiKind.Bag, Slot: null } && i.Words <= GuiNow.CardWordsKnownAtMost ? 3 : 2), $"{scene.Name}: {i.Title}"));
+                Assert.All(GuiNow.Of(scene.State, Learned.Nothing, more).Where(i => i.Kind != GuiKind.Dots), i => Assert.True(i.Facts.Count <= 2, $"{scene.Name}: {i.Title}"));
             }
         }
     }

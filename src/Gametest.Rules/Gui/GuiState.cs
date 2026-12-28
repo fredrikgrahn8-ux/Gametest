@@ -455,9 +455,6 @@ public sealed record Word(WordKind Kind, int Number = 0, JobStep? Step = null)
     /// <summary>Whether it is read by one who lies there: the word of a silent server is another then.</summary>
     public bool OverOneWhoLies { get; init; }
 
-    /// <summary>Whether what was refused was on its way out of the bag and into what stands beside it (<see cref="GameSays.Refused"/>): it is that one then that has no room.</summary>
-    public bool IntoBox { get; init; }
-
     /// <summary>The ore that was left in the silo when the lift was done, for <see cref="WordKind.OreTaken"/>; 0 when none was.</summary>
     public int Left { get; init; }
 }

@@ -161,7 +161,8 @@ public class BagDropTests
         Assert.Equal([GuiDo.ThrowAway], window.Did);
     }
 
-    // Moving the mouse says nothing. The wheel, B, a press of the button wherever it is, and F1 say no, and then E carries over as before.
+    // Moving the mouse says nothing. The wheel, B, a press of the button wherever it is, and F1 say no. After the 500 ms E then
+    // carries over as before, and with the bag shut by B it opens the silo as before.
     [Fact]
     public void AnythingElseKeepsIt()
     {
@@ -186,6 +187,12 @@ public class BagDropTests
             no(window);
             Assert.Null(GuiMatch.StateOf(window.Sees).ThrowsAway);
             window.Tap();
+            GuiDo[] atOnce = window.Sees.BagOpen ? [] : [GuiDo.OpenBeside];
+            Assert.Equal(atOnce, window.Did);
+            window.Wait(EKey.AfterChoiceMs);
+            window.Did.Clear();
+            window.Tap();
+            Assert.Equal([window.Sees.BagOpen ? GuiDo.Cross : GuiDo.OpenBeside], window.Did);
             Assert.Empty(window.Threw);
         }
     }

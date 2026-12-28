@@ -212,7 +212,6 @@ public static partial class GuiWords
     /// <param name="noMore">Why no more ore goes into the backpack, for what is left at the lift.</param>
     public static (string Title, IReadOnlyList<string> Facts, string? Why)? Said(Word word, BackpackFit noMore = BackpackFit.Fits) => word.Kind switch
     {
-        WordKind.Refused when word.IntoBox && RefusedByBox((ThingRefusal)word.Number) is { } full => full,
         WordKind.Refused => Refusal((ThingRefusal)word.Number) is { } no ? (no, RefusalFacts((ThingRefusal)word.Number), null) : null,
         WordKind.BagAtWork => ("The backpack stays closed while you work", [], null),
         WordKind.NotByItself => WhyNotByItself(word) is { } reason ? ("It does not go by itself", [reason], word.Number == (int)SafelyReason.PressAgain ? "Press [K] again to take it over: it starts over." : "Press [K] to try again later.") : null,
@@ -301,6 +300,7 @@ public static partial class GuiWords
         ThingRefusal.NothingSealed => "Only a full, sealed cell is taken",
         ThingRefusal.TooFewCells => "Too few cells on your account",
         ThingRefusal.NoCasing => "The vault has no such cell left",
+        ThingRefusal.NoSlotBeside => "No free slot in the silo",
         _ => null,
     };
 

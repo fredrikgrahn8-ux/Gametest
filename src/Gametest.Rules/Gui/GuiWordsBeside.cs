@@ -20,8 +20,8 @@ public static partial class GuiWords
     /// <summary>What E does with a thing in the silo.</summary>
     public const string ToTheBag = "to the bag";
 
-    /// <summary>Why it does not go over: there is no square for it on the other side.</summary>
-    public const string NoFreeSquare = "no free square";
+    /// <summary>Why it does not go over: there is no slot for it on the other side.</summary>
+    public const string NoFreeSlot = "no free slot";
 
     /// <summary>The line under the bag where one lets go of what one does not want.</summary>
     public const string ThrowAway = "throw away";
@@ -40,7 +40,7 @@ public static partial class GuiWords
 
     /// <summary>Why something does not go into the bag.</summary>
     /// <param name="why">What it lacks.</param>
-    public static string WhyNoRoom(BackpackFit why) => why == BackpackFit.TooHeavy ? "too heavy" : NoFreeSquare;
+    public static string WhyNoRoom(BackpackFit why) => why == BackpackFit.TooHeavy ? "too heavy" : NoFreeSlot;
 
     /// <summary>All that lies in a square, which goes together: "Cassette", "Cell packs" for a pile, "50 ore".</summary>
     public static string AllInSlot(BagSlotHere slot)
@@ -57,18 +57,17 @@ public static partial class GuiWords
         return slot.Recipe is { } recipe && CellThings.IsCell(CellThings.KindOf(recipe)) ? Text($"{hundredths / 100}.{hundredths % 100:D2} kWh") : null;
     }
 
+    /// <summary>All that lies in a square with its charge, as the title of its line: "Cassette, 7.00 kWh", "Cell packs, 2.50 kWh", "50 ore".</summary>
+    public static string AllWithCharge(BagSlotHere slot) => ChargeOfAll(slot) is { } charge ? AllInSlot(slot) + ", " + charge : AllInSlot(slot);
+
     /// <summary>What is gone for good when a square is thrown away: "cassette, 10.00 kWh", "5 cell packs, 2.50 kWh", "50 ore".</summary>
     public static string WhatIsLost(BagSlotHere slot)
     {
         ArgumentNullException.ThrowIfNull(slot);
-        return string.Join(", ", ((string?[])[(slot is { Recipe: not null, Count: > 1 } ? Text($"{slot.Count} ") : string.Empty) + Lower(AllInSlot(slot)), ChargeOfAll(slot)]).OfType<string>());
+        return (slot is { Recipe: not null, Count: > 1 } ? Text($"{slot.Count} ") : string.Empty) + Lower(AllWithCharge(slot));
     }
 
     /// <summary>"with this 26.0 kg": what the bag weighs once it is in it, rounded as its heading is.</summary>
     /// <param name="grams">The grams.</param>
     public static string WithThis(long grams) => "with this " + Rounded(grams);
-
-    // The silo has no room for one more: the words for the bag would send one to the wrong place.
-    private static (string Title, IReadOnlyList<string> Facts, string? Why)? RefusedByBox(ThingRefusal refusal) =>
-        refusal == ThingRefusal.NoSlot ? ("No free square in the silo", [], null) : null;
 }

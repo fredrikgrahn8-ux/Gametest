@@ -207,17 +207,17 @@ public class BesideTests
         var torch = Box(new BagSlotHere(InBox, GearThings.CuttingTorch, 1, 0));
         Assert.Equal(["too heavy"], Line(Bag with { Carried = [Tool], Ore = 600, Beside = torch, ChosenSlot = InBox }).Facts);
         var small = new Carried(new(100, 100, 100, 6, 300, 1), GearPlace.None);
-        Assert.Equal(["no free square"], Line(Bag with { Carried = [.. Enumerable.Repeat(small, Backpack.Slots)], Beside = torch, ChosenSlot = InBox }).Facts);
+        Assert.Equal(["no free slot"], Line(Bag with { Carried = [.. Enumerable.Repeat(small, Backpack.Slots)], Beside = torch, ChosenSlot = InBox }).Facts);
 
         // The silo weighs nothing: its squares are what can be full, fifteen for things and one for ore.
         BesideHere Of(int things) => Box([.. Enumerable.Range(1, things).Select(i => new BagSlotHere(Spots.BoxFirst - i, GearThings.TestSuit, 1, 0))]);
         Assert.Equal(GuiDo.Cross, Line(Bag with { Beside = Of(Silo.Squares - 2) }).Does);
         var full = Line(Bag with { Beside = Of(Silo.Squares - 1) });
         Assert.Equal((string.Empty, GuiDo.None), (full.Key, full.Does));
-        Assert.Equal(["no free square"], full.Facts);
+        Assert.Equal(["no free slot"], full.Facts);
         var ore = Bag with { Carried = [], Ore = 50 };
         Assert.Equal(GuiDo.Cross, Line(ore with { Beside = Of(Silo.Squares - 1) }).Does);
-        Assert.Equal(["no free square"], Line(ore with { Beside = Box(new BagSlotHere(Spots.BoxFirst, null, Silo.Ore, 0)) }).Facts);
+        Assert.Equal(["no free slot"], Line(ore with { Beside = Box(new BagSlotHere(Spots.BoxFirst, null, Silo.Ore, 0)) }).Facts);
         Assert.Equal(["put in the silo", "without this 0.8 kg"], Line(ore with { Beside = Box(new BagSlotHere(Spots.BoxFirst, null, Silo.Ore - 30, 0)) }).Facts);
     }
 
@@ -227,11 +227,12 @@ public class BesideTests
     {
         var packs = Box(new BagSlotHere(InBox, CellThings.Pack, 3, 500) { AllWh = 1_250 });
         var all = Line(Bag with { Carried = [Tool], Beside = packs, ChosenSlot = InBox });
-        Assert.Equal(("Cell packs", GuiDo.Cross), (all.Title, all.Does));
-        Assert.Equal(["1.25 kWh", "to the bag", "with this 8.0 kg"], all.Facts);
+        Assert.Equal(("Cell packs, 1.25 kWh", GuiDo.Cross), (all.Title, all.Does));
+        Assert.Equal(["to the bag", "with this 8.0 kg"], all.Facts);
         Assert.Equal("with this 30.0 kg", Line(Bag with { Carried = [Tool], Ore = 574, Beside = packs, ChosenSlot = InBox }).Facts[^1]);
         var own = Line(Bag with { Carried = [Pack, Pack, Tool], Slots = [new(0, CellThings.Pack, 2, 500) { AllWh = 1_000 }, new(1, GearThings.TestTool, 1, 0)], Beside = Box() });
-        Assert.Equal(["1.00 kWh", "put in the silo", "without this 5.0 kg"], own.Facts);
+        Assert.Equal("Cell packs, 1.00 kWh", own.Title);
+        Assert.Equal(["put in the silo", "without this 5.0 kg"], own.Facts);
         Assert.InRange(own.Words, 1, GuiNow.CardWordsKnownAtMost);
     }
 
@@ -289,33 +290,13 @@ public class BesideTests
         Assert.Equal((null, null, null), (lies.Beside, lies.HeldSlot, lies.ThrowsAway));
     }
 
-    // The server refuses for want of room in the same way whichever was full.
+    // The scenes that the older test goes through are five of these.
     [Fact]
-    public void ARefusalIsSaidOfTheOneThatIsFull()
+    public void NoLineBesideTheBagHasMoreThanTwoFacts()
     {
-        const byte NoSlot = (byte)ThingRefusal.NoSlot;
-        static string Says(GameSays says, long ms) => Shown(new() { Word = says.Now(ms) })[0].Title;
-        static BesidePress Press(BesideDo way) => new((byte)way, (byte)BesideKind.Silo, 0, 7);
-
-        var says = new GameSays();
-        says.Asks(Press(BesideDo.In), 0);
-        says.Refused(NoSlot, 100);
-        Assert.Equal("No free square in the silo", Says(says, 100));
-
-        says.Asks(Press(BesideDo.Out), 10_000);
-        says.Refused(NoSlot, 10_100);
-        Assert.Equal("No free slot in the backpack", Says(says, 10_100));
-
-        // Long after it, or with nothing asked, it is another press that is answered. And only for want of room does the holder matter.
-        says.Asks(Press(BesideDo.In), 20_000);
-        says.Refused(NoSlot, 20_000 + GameSays.RefusedWithinMs);
-        Assert.Equal("No free slot in the backpack", Says(says, 20_000 + GameSays.RefusedWithinMs));
-        says.Asks(Press(BesideDo.In), 30_000);
-        says.Refused((byte)ThingRefusal.Busy, 30_100);
-        Assert.Equal(Shown(new() { Word = new(WordKind.Refused, (int)ThingRefusal.Busy) })[0].Title, Says(says, 30_100));
-        var untold = new GameSays();
-        untold.Refused(NoSlot, 0);
-        Assert.Equal("No free slot in the backpack", Says(untold, 0));
+        var states = GuiTableTests.Cases().Select(c => c.State).Where(s => s.Beside is not null || s.ThrowsAway is not null).ToList();
+        Assert.NotEmpty(states);
+        Assert.All(states.SelectMany(Shown), i => Assert.InRange(i.Facts.Count, 0, 2));
     }
 
     [Fact]

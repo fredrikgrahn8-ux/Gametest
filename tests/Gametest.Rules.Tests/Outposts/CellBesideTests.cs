@@ -4,6 +4,7 @@ using Gametest.Logic.Outposts;
 using Gametest.Logic.Places;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
+using Gametest.Rules.Gui;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
 
@@ -20,6 +21,9 @@ public class CellBesideTests
     private static readonly Emptied Waits = new((byte)EmptiedWhat.OneAtATime);
     private static readonly Emptied NotHere = new((byte)EmptiedWhat.NotHere);
     private static readonly SavedSilo OpenWith25 = new([0, 1, 2, 3], 25, 100, 100, 0, false, 0, [], [], []);
+
+    // A tenth of a kilogram, so that it is slots that run out.
+    private static readonly CrateRecipe Small = new(100, 100, 100, 6, 300, 1);
 
     private static DistressWorld Opened(int one = 475, int two = 500)
     {
@@ -212,15 +216,15 @@ public class CellBesideTests
     {
         var room = new Room([.. Enumerable.Range(1, 14), 21, 22, 23, 24], one: [25, 26, 31], two: []);
 
-        Assert.Equal(ThingRefusal.NoSlot, room.Moves(1, BesideDo.In, 31));
+        Assert.Equal(ThingRefusal.NoSlotBeside, room.Moves(1, BesideDo.In, 31));
         Assert.Equal(ThingRefusal.None, room.Moves(1, BesideDo.In, 25));
-        Assert.Equal(ThingRefusal.NoSlot, room.Moves(1, BesideDo.In, 26));
+        Assert.Equal(ThingRefusal.NoSlotBeside, room.Moves(1, BesideDo.In, 26));
         Assert.Equal([26, 31], room.Cell.CarriedBy(1));
 
         // One that goes out leaves its square, and the ore takes none of theirs.
         Assert.Equal(ThingRefusal.None, room.Moves(1, BesideDo.Out, 3));
         Assert.Equal(ThingRefusal.None, room.Moves(1, BesideDo.In, 31));
-        Assert.Equal(ThingRefusal.NoSlot, room.Moves(1, BesideDo.In, 3));
+        Assert.Equal(ThingRefusal.NoSlotBeside, room.Moves(1, BesideDo.In, 3));
         Assert.Equal(19, room.Cell.JobOf(1)!.Inside);
         Assert.Equal(16, Silo.Squares);
     }
@@ -231,10 +235,35 @@ public class CellBesideTests
         var room = new Room([.. Enumerable.Range(1, 14)], one: [31], two: [32]);
 
         var booking = room.Asks(1, BesideDo.In, 31).Booking!;
-        Assert.Equal(ThingRefusal.NoSlot, room.Asks(2, BesideDo.In, 32).Refusal);
+        Assert.Equal(ThingRefusal.NoSlotBeside, room.Asks(2, BesideDo.In, 32).Refusal);
         room.Cell.Settle(booking.Key, BookOutcome.Booked, room.Cell.Turn);
-        Assert.Equal(ThingRefusal.NoSlot, room.Asks(2, BesideDo.In, 32).Refusal);
+        Assert.Equal(ThingRefusal.NoSlotBeside, room.Asks(2, BesideDo.In, 32).Refusal);
         Assert.Equal([32], room.Cell.CarriedBy(2));
+    }
+
+    // The answer names the one that is full, whatever is pressed before it is read: the silo though the bag is shut at once, and the
+    // bag though something was put in the silo just before.
+    [Fact]
+    public void TheRefusalNamesTheOneThatIsFull()
+    {
+        static string Says(ThingRefusal refusal)
+        {
+            var says = new GameSays();
+            says.Say(new Word(WordKind.Refused, (int)refusal), 0);
+            return GuiNow.Of(new() { Word = says.Now(100) }, Learned.Nothing, false)[0].Title;
+        }
+
+        var room = new Room([.. Enumerable.Range(1, 15)], one: [31], two: []);
+        var refused = room.Asks(1, BesideDo.In, 31).Refusal;
+        Assert.Equal(ThingRefusal.None, room.Asks(1, BesideDo.Close, 0).Refusal);
+        Assert.Equal("No free slot in the silo", Says(refused));
+
+        // Seventeen in the bag, one of them put in the silo: there are sixteen, and what lies on the ground does not fit.
+        room = new Room([], one: [.. Enumerable.Range(41, 17)], two: []);
+        Assert.Equal(ThingRefusal.None, room.Moves(1, BesideDo.In, 41));
+        Assert.Equal(16, room.Cell.CarriedBy(1).Count);
+        room.Cell.GroundThings = [(58, At.XCm, At.ZCm, Small)];
+        Assert.Equal("No free slot in the backpack", Says(room.Cell.TryPickUp(1, 58, room.Cell.Turn).Refusal));
     }
 
     // The square of one whose booking the ledger refused is free again.
@@ -972,7 +1001,7 @@ public class CellBesideTests
         public Room(int[] inside, int[] one, int[] two)
         {
             int[] all = [.. inside, .. one, .. two];
-            Cell = new Cell { Silo = true, TakesOre = true, GroundThings = [.. all.Select(id => (id, At.XCm, At.ZCm, id is > 20 and < 30 ? CellThings.Pack : CrateRecipe.First))] };
+            Cell = new Cell { Silo = true, TakesOre = true, GroundThings = [.. all.Select(id => (id, At.XCm, At.ZCm, id is > 20 and < 30 ? CellThings.Pack : id > 40 ? Small : CrateRecipe.First))] };
             foreach (var id in all)
             {
                 Books(ThingBookings.Place(id, At.XCm, At.ZCm));
