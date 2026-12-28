@@ -20,7 +20,14 @@ public class GuiFightTests
     // Player 2 stands ten metres off, and is marked unless it is said otherwise.
     private static ClientSees Sees(FightKeys? fight, long nowMs = 10_000) => new()
     {
-        NowMs = nowMs, WorldAtMs = nowMs, E = EHeld.No, Fight = fight, Suit = Whole, TargetId = 7, AimPercent = 72, Others = [new(7, 2, 1_000, 0)],
+        NowMs = nowMs,
+        WorldAtMs = nowMs,
+        E = EHeld.No,
+        Fight = fight,
+        Suit = Whole,
+        TargetId = 7,
+        AimPercent = 72,
+        Others = [new(7, 2, 1_000, 0)],
     };
 
     private static FightKeys Shot(long atMs)
@@ -92,7 +99,11 @@ public class GuiFightTests
     {
         var sees = Sees(new(Ours)) with
         {
-            HasSilo = true, XCm = Silo.XCm - 100, ZCm = Silo.ZCm, Others = [new(7, 2, Silo.XCm, -90_000)], Carried = [new(1, GearThings.TestTool, GearPlace.Tool)],
+            HasSilo = true,
+            XCm = Silo.XCm - 100,
+            ZCm = Silo.ZCm,
+            Others = [new(7, 2, Silo.XCm, -90_000)],
+            Carried = [new(1, GearThings.TestTool, GearPlace.Tool)],
             Job = new JobNow(1, 170, true, 0, (byte)WorkWay.Fast, Disturbance: (byte)DisturbanceKind.LockCountdown, DisturbancePhase: (byte)DisturbancePhase.Counting, Step: 1, DoneSteps: 1),
         };
         var state = GuiMatch.StateOf(sees);
