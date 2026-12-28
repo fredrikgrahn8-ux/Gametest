@@ -76,7 +76,7 @@ public class SeenToFallTests
             var fallen = Of(cell.Tick(turn), Aims)!;
             Assert.False(fallen.Marked);
             Assert.Equal(0, fallen.YourLock);
-            Assert.Null(cell.Mark(Aims));
+            Assert.Null(cell.Mark(Aims, cell.Turn));
             Assert.Null(cell.Fire(Aims));
         }
     }
@@ -121,7 +121,7 @@ public class SeenToFallTests
         Join(west, Aims, 0);
         Join(east, Falls, 500, AlmostDown);
         Both(west, east, 1);
-        Assert.Equal(Falls, west.Mark(Aims));
+        Assert.Equal(Falls, west.Mark(Aims, west.Turn));
         Move(east, Falls, FarCm);
         for (uint turn = 2; turn <= 200; turn++)
         {
@@ -152,7 +152,7 @@ public class SeenToFallTests
         Join(west, Falls, 500, AlmostDown);
         west.Tick(1);
         Move(west, Falls, FarCm);
-        Assert.Equal(Falls, west.Mark(Aims));
+        Assert.Equal(Falls, west.Mark(Aims, west.Turn));
         for (uint turn = 2; turn <= 200; turn++)
         {
             west.Tick(turn);
@@ -226,7 +226,7 @@ public class SeenToFallTests
         Join(cell, Aims, 0);
         Join(cell, Falls, 500, AlmostDown);
         cell.Tick(1);
-        Assert.Equal(Falls, cell.Mark(Aims));
+        Assert.Equal(Falls, cell.Mark(Aims, cell.Turn));
         Move(cell, Falls, FarCm);
         for (uint turn = 2; turn <= 200; turn++)
         {

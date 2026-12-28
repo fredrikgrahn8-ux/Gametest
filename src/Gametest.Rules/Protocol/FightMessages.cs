@@ -5,7 +5,8 @@ namespace Gametest.Rules.Protocol;
 
 /// <summary>
 /// Client to server, reliable, in a world with a fight: the player presses an ability, once. What it is fired at is whom the player
-/// has marked. Each press is answered with a <see cref="PressAnswer"/>, but for a flood of them. In every other world it is ignored.
+/// has marked. Each press is answered with a <see cref="PressAnswer"/>, but for a flood of them, and for one that is lost since the
+/// player goes to another cell server while it waits or is on its way: that one never went. In every other world it is ignored.
 /// </summary>
 /// <param name="Ability">A <see cref="FightAbility"/> as a byte; a number nobody knows is refused.</param>
 /// <param name="Number">The player's own number of the press, which comes back in the answer. It may go round.</param>

@@ -93,7 +93,7 @@ public class CellBurnTests
     {
         var cell = Carrying(1000);
         cell.Join(2, new State(2000, 0, 0), "abc");
-        Assert.Equal(1, cell.Mark(2));
+        Assert.Equal(1, cell.Mark(2, cell.Turn));
         uint turn = 1;
         var x = 0;
         for (; turn <= 200; turn++)

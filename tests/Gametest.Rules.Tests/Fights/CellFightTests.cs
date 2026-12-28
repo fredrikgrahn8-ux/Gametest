@@ -123,7 +123,7 @@ public class CellFightTests
     public void TheLockGrowsByTheFileAndHasNoCeiling()
     {
         var cell = New(two: new(6_000, 0, 0));
-        Assert.Equal(Two, cell.Mark(One));
+        Assert.Equal(Two, cell.Mark(One, cell.Turn));
         for (uint turn = 1; turn <= FullOnStill + 5; turn++)
         {
             var (_, states) = Turn(cell, turn);
@@ -133,7 +133,7 @@ public class CellFightTests
         // And faster on one who walks.
         cell = New(two: new(6_000, 0, 0));
         cell.Update(Two, new PlayerState(1, new(6_000, 0, 0)));
-        Assert.Equal(Two, cell.Mark(One));
+        Assert.Equal(Two, cell.Mark(One, cell.Turn));
         for (uint turn = 1; turn <= FullOnShown + 3; turn++)
         {
             cell.Update(Two, new PlayerState(1 + (2 * turn), new(6_000, (int)turn * 40, 0)));
@@ -149,7 +149,7 @@ public class CellFightTests
         var cell = new Cell { Fight = World(Ours), Car = true };
         cell.Join(One, shoe with { XCm = shoe.XCm - 1_000 }, "abc");
         cell.Join(Two, shoe with { XCm = shoe.XCm + 1_000 }, "abc");
-        Assert.Equal(Two, cell.Mark(One));
+        Assert.Equal(Two, cell.Mark(One, cell.Turn));
         var turn = Run(cell, 0, 10);
         Assert.Equal(10 * 250, cell.FighterOf(One)!.Lock);
 
@@ -178,7 +178,7 @@ public class CellFightTests
     public void AMarkIsLostBeyondAHundredMetres()
     {
         var cell = New();
-        Assert.Equal(Two, cell.Mark(One));
+        Assert.Equal(Two, cell.Mark(One, cell.Turn));
         Moves(cell, Two, 1, new(10_000, 0, 0));
         var turn = Run(cell, 0, 10);
         Assert.Equal((Two, 10 * 250), (cell.FighterOf(One)!.Marked, cell.FighterOf(One)!.Lock));
@@ -216,7 +216,7 @@ public class CellFightTests
         // Two in the same turn are felt as one, as great as both.
         cell = New();
         cell.Join(Three, new(2_500, 0, 0), "abc");
-        Assert.Equal((Two, Two), (cell.Mark(One), cell.Mark(Three)));
+        Assert.Equal((Two, Two), (cell.Mark(One, cell.Turn), cell.Mark(Three, cell.Turn)));
         turn = Run(cell, 0, FullOnStill);
         cell.Press(One, Burst, 1, turn + 1);
         cell.Press(Three, Burst, 1, turn + 1);
@@ -249,7 +249,7 @@ public class CellFightTests
     public void TwoWhoFireInTheSameTurnMayBothFall()
     {
         var cell = New(figures: Ours with { Abilities = Abilities(1_300) });
-        Assert.Equal((Two, One), (cell.Mark(One), cell.Mark(Two)));
+        Assert.Equal((Two, One), (cell.Mark(One, cell.Turn), cell.Mark(Two, cell.Turn)));
         var turn = Run(cell, 0, FullOnStill);
         cell.Press(One, Burst, 1, turn + 1);
         cell.Press(Two, Burst, 1, turn + 1);
@@ -261,7 +261,7 @@ public class CellFightTests
 
         // Nobody marks one who lies there, also where nobody gets up again.
         cell.Join(Three, new(1_000, 0, 0), "abc");
-        Assert.Null(cell.Mark(Three));
+        Assert.Null(cell.Mark(Three, cell.Turn));
     }
 
     // What everybody is shown is asked straight after everything that may change it: every message, the fight and the tick. In one world
@@ -317,7 +317,7 @@ public class CellFightTests
                 if (random.Next(3) == 0)
                 {
                     var (had, held) = (before.Marked, before.Lock);
-                    var marked = cell.Mark(id);
+                    var marked = cell.Mark(id, cell.Turn);
                     Assert.Equal((marked ?? had, marked is null ? held : 0), (before.Marked, before.Lock));
                     Assert.True(marked is null || (had is null && !before.IsDown), "he had one marked already, or lies there");
                     Did(marked is null ? "marked nobody" : "marked");
@@ -409,7 +409,7 @@ public class CellFightTests
     public void WhoLetsGoMayMarkAgainInTheSameInbox()
     {
         var (cell, turn) = Locked();
-        Assert.Null(cell.Mark(One));
+        Assert.Null(cell.Mark(One, cell.Turn));
         Assert.Equal((Two, 1000), LockOf(cell, One));
 
         Assert.True(cell.ClearMark(One));
@@ -417,7 +417,7 @@ public class CellFightTests
         Assert.Equal((0, 0), LockOf(cell, One));
         Assert.False(cell.ClearMark(One));
 
-        Assert.Equal(Two, cell.Mark(One));
+        Assert.Equal(Two, cell.Mark(One, cell.Turn));
         Assert.Equal((Two, 0), (cell.FighterOf(One)!.Marked, cell.FighterOf(One)!.Lock));
         Assert.Equal((Two, 0), LockOf(cell, One));
 
@@ -466,7 +466,7 @@ public class CellFightTests
         var cell = new Cell { Fight = World(Ours), Outpost = true };
         cell.Join(One, Beyond, "abc");
         cell.Join(Two, Outside, "abc");
-        Assert.Equal(Two, cell.Mark(One));
+        Assert.Equal(Two, cell.Mark(One, cell.Turn));
         var turn = Run(cell, 0, FullOnStill);
         Assert.Equal((Two, 1000), LockOf(cell, One));
 
@@ -478,10 +478,10 @@ public class CellFightTests
         Assert.Equal((null, (0, 0)), (cell.FighterOf(One)!.Marked, LockOf(cell, One)));
 
         // Nor is he marked anew there; one who stands outside is, though farther away.
-        Assert.Null(cell.Mark(One));
+        Assert.Null(cell.Mark(One, cell.Turn));
         cell.Join(Three, Outside with { ZCm = Outside.ZCm + 3_000 }, "abc");
         Moves(cell, One, 1, Outside);
-        Assert.Equal(Three, cell.Mark(One));
+        Assert.Equal(Three, cell.Mark(One, cell.Turn));
     }
 
     [Fact]
@@ -554,7 +554,7 @@ public class CellFightTests
     {
         var (cell, fell) = FallsInATrial();
         Run(cell, fell, 60);
-        Assert.Equal(One, cell.Mark(Two));
+        Assert.Equal(One, cell.Mark(Two, cell.Turn));
         Run(cell, fell + 60, 39);
         Assert.Equal((690, 300), Left(cell, One));
 
@@ -579,9 +579,9 @@ public class CellFightTests
             var cell = new Cell { Fight = World(Ours), Car = true, Trial = new(new TrialRules(60, 100), _ => at) };
             cell.Join(Two, at, "abc", 2);
             cell.Join(One, at with { XCm = at.XCm + 500 }, "abc", 1);
-            Assert.Equal(Two, cell.Mark(One));
+            Assert.Equal(Two, cell.Mark(One, cell.Turn));
             cell.Join(Three, at with { XCm = at.XCm - 400 }, "abc", 3);
-            Assert.Equal(Two, cell.Mark(Three));
+            Assert.Equal(Two, cell.Mark(Three, cell.Turn));
             var turn = Run(cell, 0, FullOnStill);
             Harms(cell, ++turn, Two, second == One ? 1_300 - 310 : 1_300 - 311);
 
@@ -610,7 +610,7 @@ public class CellFightTests
         }
 
         Harms(cell, ++turn, Two, 1_299);
-        Assert.Equal(Two, cell.Mark(One));
+        Assert.Equal(Two, cell.Mark(One, cell.Turn));
         turn = Run(cell, turn, 2);
         Assert.DoesNotContain(Turn(cell, ++turn).States.Single(s => s.PlayerId == Two).Message.Others, o => o.PlayerId == One);
         Shoots(cell, ++turn, One);
@@ -629,7 +629,7 @@ public class CellFightTests
             var cell = new Cell { Fight = World(Ours), Car = true, Trial = new(new TrialRules(60, 100), _ => at) };
             cell.Join(One, at, "abc", 1);
             cell.Join(Two, at with { XCm = at.XCm + 500 }, "abc", 2);
-            Assert.Equal(Two, cell.Mark(One));
+            Assert.Equal(Two, cell.Mark(One, cell.Turn));
             Run(cell, 0, hitAt - 1);
             Shoots(cell, hitAt, One);
             Run(cell, hitAt, 5);
@@ -657,7 +657,7 @@ public class CellFightTests
         cell.Leave(One);
         Assert.Null(cell.FighterOf(One));
         cell.Join(One, default, "abc");
-        Assert.Equal(Two, cell.Mark(One));
+        Assert.Equal(Two, cell.Mark(One, cell.Turn));
         Assert.Empty(Turn(cell, ++turn).Events);
         Assert.Empty(cell.AnswersToTell());
 
@@ -703,7 +703,7 @@ public class CellFightTests
         var cell = new Cell();
         cell.Join(One, default, "abc");
         cell.Join(Two, new(2_000, 0, 0), "abc");
-        Assert.Equal(Two, cell.Mark(One));
+        Assert.Equal(Two, cell.Mark(One, cell.Turn));
         for (uint turn = 1; turn <= 200; turn++)
         {
             cell.Press(One, Burst, 1, turn);
@@ -729,7 +729,7 @@ public class CellFightTests
 
         for (var id = 1; id <= 100; id++)
         {
-            Assert.NotNull(cell.Mark(id));
+            Assert.NotNull(cell.Mark(id, cell.Turn));
         }
 
         var least = new Dictionary<int, long> { [0] = long.MaxValue, [20] = long.MaxValue };
@@ -782,7 +782,7 @@ public class CellFightTests
     private static (Cell Cell, uint Turn) Locked(FightFigures? figures = null)
     {
         var cell = New(figures: figures ?? Ours);
-        Assert.Equal(Two, cell.Mark(One));
+        Assert.Equal(Two, cell.Mark(One, cell.Turn));
         return (cell, Run(cell, 0, FullOnStill));
     }
 
@@ -792,7 +792,7 @@ public class CellFightTests
         var cell = new Cell { Fight = World(Ours), Outpost = true, LogOut = logOut };
         cell.Join(One, Beyond, "abc");
         cell.Join(Two, Outside, "abc");
-        Assert.Equal((Two, One), (cell.Mark(One), cell.Mark(Two)));
+        Assert.Equal((Two, One), (cell.Mark(One, cell.Turn), cell.Mark(Two, cell.Turn)));
         return (cell, Run(cell, 0, FullOnStill));
     }
 
@@ -803,7 +803,7 @@ public class CellFightTests
         var cell = new Cell(Ground.SmallWorld) { Fight = World(Ours), Car = true, Trial = new(new TrialRules(60, 100), StartOf) };
         cell.Join(One, at, "abc", 1);
         cell.Join(Two, at with { XCm = at.XCm + 500 }, "abc", 2);
-        Assert.Equal((Two, One), (cell.Mark(One), cell.Mark(Two)));
+        Assert.Equal((Two, One), (cell.Mark(One, cell.Turn), cell.Mark(Two, cell.Turn)));
         var turn = Run(cell, 0, FullOnStill);
         Shoots(cell, ++turn, Two);
 

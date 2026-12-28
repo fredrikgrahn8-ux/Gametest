@@ -177,7 +177,7 @@ public class CellStrollTests
         static int LockAfter(int cmATurn, bool strolls)
         {
             var cell = Going(cmATurn, strolls);
-            Assert.Equal(1, cell.Mark(2));
+            Assert.Equal(1, cell.Mark(2, cell.Turn));
             cell.Tick(1);
             return SeenByTwo(cell, 2).YourLock;
         }

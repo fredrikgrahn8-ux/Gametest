@@ -38,7 +38,8 @@ public sealed partial class Cell
     public bool LogOut { get; init; }
 
     /// <summary>
-    /// A member asks to log out, or to stay. The clock starts at the ask; asked again while it counts, it goes on as it was.
+    /// A member asks to log out, or to stay. The clock starts at the ask, and what it pressed in a fight and waits is refused
+    /// (<see cref="Press"/>); asked again while it counts, it goes on as it was.
     /// Ignored without <see cref="LogOut"/>, for one who is down or whose window is gone, and for one who is not a member.
     /// </summary>
     /// <param name="playerId">The player.</param>
@@ -58,6 +59,7 @@ public sealed partial class Cell
         {
             member.LeavesAt = ClockFrom(playerId, member);
             member.AskedAt = member.State;
+            DropsPress(playerId);
         }
     }
 

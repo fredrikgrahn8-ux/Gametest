@@ -17,8 +17,8 @@ public sealed partial class Cell
     // The press that each has waiting, by who it is, so that they are judged in the same order everywhere.
     private readonly SortedDictionary<int, KeptPress> kept = [];
 
-    // What was pressed since the last run and never waits, since another does or the ability is not open, and how many of each
-    // person's are among them.
+    // What was pressed since the last run and never waits, since another does, the ability is not open or its player asked to log out,
+    // and how many of each person's are among them.
     private readonly List<(int PlayerId, KeptPress Press)> besides = [];
     private readonly Dictionary<int, int> besidesOf = [];
 
@@ -48,16 +48,9 @@ public sealed partial class Cell
 
         Stays(playerId);
         var press = new KeptPress((FightAbility)ability, number, turn);
-        if (IsOpen(press.Ability) && kept.TryAdd(playerId, press))
+        if (!IsOpen(press.Ability) || !kept.TryAdd(playerId, press))
         {
-            return;
-        }
-
-        var before = besidesOf.GetValueOrDefault(playerId);
-        if (before < FewAnswers - 1)
-        {
-            besidesOf[playerId] = before + 1;
-            besides.Add((playerId, press));
+            NeverWaits(playerId, press);
         }
     }
 
@@ -72,11 +65,32 @@ public sealed partial class Cell
     // Which abilities one may press. The others are not in the game yet.
     private static bool IsOpen(FightAbility ability) => ability == FightAbility.ControlledBurst;
 
-    // Before anybody lets go of a mark in the turn: whoever fired at one who has just walked into town is told of the town.
-    private void AskTheTown()
+    // Refused in the next run, and forgotten. More of them than are answered in a turn are forgotten at once.
+    private void NeverWaits(int playerId, KeptPress press)
+    {
+        var before = besidesOf.GetValueOrDefault(playerId);
+        if (before < FewAnswers - 1)
+        {
+            besidesOf[playerId] = before + 1;
+            besides.Add((playerId, press));
+        }
+    }
+
+    // One who asks to log out has let go of what he pressed: it is told the pause, and nothing goes off while the clock counts.
+    private void DropsPress(int playerId)
+    {
+        if (kept.Remove(playerId, out var press))
+        {
+            NeverWaits(playerId, press);
+        }
+    }
+
+    // Before anybody lets go of a mark in the turn: whoever fired at one who has just walked into town is told of the town. One who
+    // has just come back is told that he waits, there too.
+    private void AskTheTown(uint turn)
     {
         stoppedByTown.Clear();
-        stoppedByTown.AddRange(kept.Keys.Where(BarredFromShooting));
+        stoppedByTown.AddRange(kept.Keys.Where(p => !IsJustBack(members[p], turn) && BarredFromShooting(p)));
     }
 
     // Every press that waits: handed over, refused, or left to wait.
@@ -115,9 +129,14 @@ public sealed partial class Cell
         }
     }
 
-    // None for one that is handed over, and null for one that waits.
+    // None for one that is handed over, and null for one that waits. That he has just come back is said before all else.
     private FightRefusal? WhyNot(int playerId, KeptPress press, uint turn)
     {
+        if (IsJustBack(members[playerId], turn))
+        {
+            return FightRefusal.Pause;
+        }
+
         if (stoppedByTown.Contains(playerId))
         {
             return FightRefusal.NobodyMarked;
@@ -132,7 +151,7 @@ public sealed partial class Cell
 
         // After a stall nothing goes off that was pressed long ago: the one who pressed has given it up.
         var until = press.Turn + (uint)figures.PressKeptTurns;
-        if (IsJustBack(members[playerId], turn) || turn > until)
+        if (turn > until)
         {
             return FightRefusal.Pause;
         }

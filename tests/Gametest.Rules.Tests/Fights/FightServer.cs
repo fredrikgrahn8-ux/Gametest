@@ -74,7 +74,7 @@ internal sealed class FightServer
     public void LookUp(int id)
     {
         _cell.ClearMark(id);
-        if (_cell.Mark(id) is null)
+        if (_cell.Mark(id, _cell.Turn) is null)
         {
             throw new InvalidOperationException($"{id} perceives nobody to mark, so this crowd is no fight");
         }

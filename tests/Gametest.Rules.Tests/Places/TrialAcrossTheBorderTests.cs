@@ -31,7 +31,7 @@ public class TrialAcrossTheBorderTests
         world.Join(One, At(-125_300, 9_000), AlmostDown);
         world.Join(Two, At(-124_700), AlmostDown);
         world.RunTo(1_002);
-        Assert.Equal((Two, One), (world.CellOf(1).Mark(One), world.CellOf(2).Mark(Two)));
+        Assert.Equal((Two, One), (world.CellOf(1).Mark(One, world.CellOf(1).Turn), world.CellOf(2).Mark(Two, world.CellOf(2).Turn)));
         world.RunTo(1_200);
 
         Assert.NotNull(world.CellOf(1).Fire(One));

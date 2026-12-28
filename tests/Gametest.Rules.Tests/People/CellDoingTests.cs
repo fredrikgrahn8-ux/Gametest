@@ -176,7 +176,7 @@ public class CellDoingTests
         var cell = World(1);
         cell.Join(2, At(-200, 200), "abc");
         cell.Tick(1);
-        Assert.Equal(2, cell.Mark(1));
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
         cell.Tick(30);
         Assert.Equal(UpdateResult.Updated, cell.Update(2, new PlayerState(30, At(200, 200))));
         cell.Tick(60);
@@ -200,7 +200,7 @@ public class CellDoingTests
         Assert.Equal((0, false, 0, HandsHold.Tool), Doing(tick, 1, 3));
         Assert.Equal(StandsBy, Doing(tick, 1, 4));
 
-        Assert.NotNull(cell.Mark(3));
+        Assert.NotNull(cell.Mark(3, cell.Turn));
         Assert.NotNull(cell.Fire(3));
         Assert.Equal(HandsHold.Carbine, (HandsHold)Seen(cell.Tick(4), 1, 3).Hands);
         Turns(cell, 5, 4 + AimedShot.ShowsForTurns);

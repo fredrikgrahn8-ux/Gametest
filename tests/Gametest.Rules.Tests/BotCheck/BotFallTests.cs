@@ -127,7 +127,7 @@ public class BotFallTests
         switch (asked)
         {
             case Mark:
-                world.Cell(player).Mark(player);
+                world.Cell(player).Mark(player, world.Cell(player).Turn);
                 break;
             case Fire:
                 world.Cell(player).Fire(player);

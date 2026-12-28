@@ -56,8 +56,8 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
         Strike(turn, target, shooter, harmTenths, events);
     }
 
-    // Step 1: heat and lock for the turns that have passed, and the lock for none from before the mark was made. For one who is down they pass, and nothing comes of them. A mark on one
-    // who has left or is down goes.
+    // Step 1: heat and lock for the turns that have passed, and the lock for none from before the mark was made. For one who is down
+    // they pass, and nothing comes of them. A mark on one who has left or is down goes.
     private void PassTime(uint turn, Dictionary<int, Fighter> people, IFightGround ground)
     {
         foreach (var (_, he) in people)

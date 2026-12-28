@@ -156,7 +156,7 @@ public class CellFightPressTests
     {
         const uint pause = 30;
         var (cell, turn) = Locked(Ours with { PauseTurns = (int)pause });
-        Assert.Equal(One, cell.Mark(Two));
+        Assert.Equal(One, cell.Mark(Two, cell.Turn));
         var end = turn + 20;
         var answers = new List<(int PlayerId, PressAnswer Answer)>();
         var others = new List<PressAnswer>();
@@ -259,7 +259,7 @@ public class CellFightPressTests
     {
         var (cell, turn) = Locked(Ours with { Abilities = Abilities(burst => burst with { HarmTenths = 9_000 }) });
         cell.Join(Three, new(2_500, 0, 0), "abc");
-        Assert.Equal(Two, cell.Mark(Three));
+        Assert.Equal(Two, cell.Mark(Three, cell.Turn));
         turn = Run(cell, turn, FullOnStill, out _);
 
         Presses(cell, ++turn, One, 1);
@@ -278,7 +278,7 @@ public class CellFightPressTests
         var cell = new Cell { Fight = World(Ours), Car = true, Trial = new(new TrialRules(10, 200), _ => at) };
         cell.Join(One, at, "abc", 1);
         cell.Join(Two, at with { XCm = at.XCm + 500 }, "abc", 2);
-        Assert.Equal((Two, One), (cell.Mark(One), cell.Mark(Two)));
+        Assert.Equal((Two, One), (cell.Mark(One, cell.Turn), cell.Mark(Two, cell.Turn)));
         var turn = Run(cell, 0, FullOnStill, out _);
         Presses(cell, ++turn, Two, 1);
         Run(cell, turn, Pause - Kept - 1);
@@ -298,17 +298,12 @@ public class CellFightPressTests
     [InlineData("goes")]
     [InlineData("is refused")]
     [InlineData("is no ability")]
-    [InlineData("comes beside one that waits")]
     public void APressBreaksAnAskedLogOut(string press)
     {
         var (cell, turn) = Locked(logOut: true);
         if (press == "is refused")
         {
             Assert.True(cell.ClearMark(One));
-        }
-        else if (press == "comes beside one that waits")
-        {
-            cell.Press(One, Burst, 1, turn + 1);
         }
 
         cell.AskLogOut(One, on: true);
@@ -320,13 +315,58 @@ public class CellFightPressTests
         Assert.Contains(Turn(cell, turn + 1), a => a.Answer.Number == 2 && (a.Answer.Why == 0) == (press == "goes"));
     }
 
+    // Whoever asks to log out has let go of what he pressed before: nothing goes off while the clock counts.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AskingToLogOutDropsAPressThatWaits(bool inTheSameTurn)
+    {
+        var (cell, turn) = Locked(logOut: true);
+        var fired = turn + 1;
+        Presses(cell, fired, One, 1);
+        turn = Run(cell, fired, Pause - Kept, out _);
+        cell.Press(One, Burst, 2, turn + 1);
+        if (!inTheSameTurn)
+        {
+            Assert.Empty(Turn(cell, ++turn));
+        }
+
+        cell.AskLogOut(One, on: true);
+        Assert.Equal([One], cell.Leaving(LeavesAt(cell)));
+
+        Assert.Equal([(One, No(2, FightRefusal.Pause, fired + Pause - turn - 1))], Turn(cell, turn + 1));
+        Assert.Empty(Run(cell, turn + 1, Pause));
+        Assert.Equal(fired, ShotTurnOf(cell, One));
+
+        // One that asks for nothing new drops nothing: to stay, or to log out while the clock counts.
+        cell.AskLogOut(One, on: false);
+        cell.Press(One, Burst, 3, turn + Pause + 2);
+        cell.AskLogOut(One, on: false);
+        Assert.Equal([(One, Went(3))], Turn(cell, turn + Pause + 2));
+    }
+
+    // However often he asks and presses in one turn, he is answered as few times as for any other flood.
+    [Fact]
+    public void AskingAndPressingInTurnIsAFloodToo()
+    {
+        var (cell, turn) = Locked(logOut: true);
+        for (byte press = 1; press <= 100; press++)
+        {
+            cell.Press(One, Burst, press, turn + 1);
+            cell.AskLogOut(One, on: true);
+        }
+
+        Assert.Equal([1, 2, 3], Turn(cell, turn + 1).Select(a => (int)a.Answer.Number));
+        Assert.Equal(0u, ShotTurnOf(cell, One));
+    }
+
     [Fact]
     public void APressInAnotherWorldIsIgnored()
     {
         var cell = new Cell { LogOut = true };
         cell.Join(One, default, "abc");
         cell.Join(Two, new(2_000, 0, 0), "abc");
-        Assert.Equal(Two, cell.Mark(One));
+        Assert.Equal(Two, cell.Mark(One, cell.Turn));
         var turn = Run(cell, 0, FullOnStill, out _);
         cell.AskLogOut(One, on: true);
         var leaves = LeavesAt(cell);
@@ -346,7 +386,7 @@ public class CellFightPressTests
     {
         var (cell, turn) = Locked(logOut: true);
         cell.Join(Three, new(1_000, 0, 0), "abc", returns: true, turn: turn);
-        Assert.Equal(One, cell.Mark(Three));
+        Assert.Equal(One, cell.Mark(Three, cell.Turn));
         var back = turn + (LogOut.BackSeconds * 10);
 
         Assert.Equal([(Three, No(1, FightRefusal.Pause, back - turn - 1))], Presses(cell, turn + 1, Three, 1));
@@ -357,6 +397,27 @@ public class CellFightPressTests
         Assert.Equal([(Three, No(3, FightRefusal.Pause, 1))], Presses(cell, turn + 1, Three, 3));
         Assert.Equal([(Three, Went(4))], Presses(cell, turn + 2, Three, 4));
         Assert.Equal(back, turn + 2);
+    }
+
+    // It is the first thing that stands in his way, whatever else does.
+    [Theory]
+    [InlineData("has marked nobody")]
+    [InlineData("runs")]
+    [InlineData("lies there")]
+    [InlineData("stands in town")]
+    public void WhoHasJustComeBackIsToldSoBeforeAnythingElse(string he)
+    {
+        var cell = new Cell { Fight = World(Ours), LogOut = true, Outpost = he == "stands in town" };
+        cell.Join(One, he == "stands in town" ? Inside : default, "abc", condition: he == "lies there" ? new(0, BodyState.Downed) : null, returns: true);
+        if (he == "runs")
+        {
+            Assert.Equal(UpdateResult.Updated, cell.Update(One, new PlayerState(1, default)));
+            Assert.Equal(UpdateResult.Updated, cell.Update(One, new PlayerState(3, new(0, 100, 0))));
+        }
+
+        cell.Press(One, Burst, 1, 1);
+        Assert.Equal([(One, No(1, FightRefusal.Pause, (LogOut.BackSeconds * 10) - 1))], Turn(cell, 1));
+        Assert.Empty(cell.StoppedByTown());
     }
 
     // The one who presses in town, the one whose press waits as he walks in, and the one whose target walks in just then.
@@ -439,7 +500,7 @@ public class CellFightPressTests
         var cell = new Cell { Fight = World(Ours) };
         cell.Join(One, default, "abc");
         cell.Join(Two, new(2_000, 0, 0), "abc");
-        Assert.Equal(One, cell.Mark(Two));
+        Assert.Equal(One, cell.Mark(Two, cell.Turn));
         Run(cell, 0, 5);
 
         Assert.Equal(Two, cell.Mark(One, 17));
@@ -464,7 +525,7 @@ public class CellFightPressTests
         var cell = new Cell { Fight = World(figures ?? Ours), LogOut = logOut };
         cell.Join(One, default, "abc");
         cell.Join(Two, new(2_000, 0, 0), "abc");
-        Assert.Equal(Two, cell.Mark(One));
+        Assert.Equal(Two, cell.Mark(One, cell.Turn));
         return (cell, Run(cell, 0, FullOnStill, out _));
     }
 
@@ -474,7 +535,7 @@ public class CellFightPressTests
         var cell = new Cell { Fight = World(Ours), Outpost = true };
         cell.Join(One, Outside, "abc");
         cell.Join(Two, Outside with { ZCm = Outside.ZCm + 500 }, "abc");
-        Assert.Equal(Two, cell.Mark(One));
+        Assert.Equal(Two, cell.Mark(One, cell.Turn));
         return (cell, Run(cell, 0, FullOnStill, out _));
     }
 

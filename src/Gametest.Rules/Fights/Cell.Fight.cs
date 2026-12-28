@@ -48,7 +48,7 @@ public sealed partial class Cell
             stands[playerId] = (member.State, he.SuitTenths + he.BodyTenths);
         }
 
-        AskTheTown();
+        AskTheTown(turn);
         foreach (var (playerId, he) in fighters)
         {
             if (he.Marked is { } marked && !StaysMarked(playerId, marked))

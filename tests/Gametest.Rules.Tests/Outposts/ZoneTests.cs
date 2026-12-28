@@ -17,7 +17,7 @@ public class ZoneTests
         var cell = new Cell { Outpost = true };
         cell.Join(1, shooter, "abc");
         cell.Join(2, target, "abc");
-        Assert.Equal(2, cell.Mark(1));
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
         for (var turn = 1u; turn <= 60; turn++)
         {
             cell.Tick(turn);
