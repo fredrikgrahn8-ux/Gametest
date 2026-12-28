@@ -215,13 +215,14 @@ public class FighterTests
         Assert.Equal(Enumerable.Range(1, numbers.Length), numbers);
     }
 
-    // Asked for everybody in every turn. The first round is not counted: what is made once is made in it.
+    // Asked for everybody in every turn. The first round is not counted: what is made once is made in it. The collections themselves are
+    // not counted either: when .NET has collected in the background meanwhile, it adds the room this thread had left to what it has used.
     [Fact]
     public void AskingAllocatesNothing()
     {
         var he = Him();
         _ = AskAll(he);
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        long bytes = 0;
         var goes = 0;
         for (var i = 0; i < 1000; i++)
         {
@@ -230,10 +231,12 @@ public class FighterTests
                 GC.Collect(); // what .NET keeps only until the next collection is then built anew, and counted
             }
 
+            var before = GC.GetAllocatedBytesForCurrentThread();
             goes += AskAll(he);
+            bytes += GC.GetAllocatedBytesForCurrentThread() - before;
         }
 
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, bytes);
         Assert.Equal(3000, goes);
     }
 
