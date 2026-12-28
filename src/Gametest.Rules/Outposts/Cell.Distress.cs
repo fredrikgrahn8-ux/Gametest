@@ -52,7 +52,7 @@ public sealed partial class Cell
     /// <summary>
     /// The falls of a turn: the clock of each member that is down, and for each whose time is up the booking of its backpack, on
     /// its way until <see cref="SettleDistress"/>. It is reckoned on what the ledger has said since the player came to this cell,
-    /// and waits while anything of the player's is on its way there. One with nothing on it wakes at once, and leaves nothing.
+    /// and waits while anything of the player's is on its way there, or it is not known yet what it wore. One with nothing on it wakes at once, and leaves nothing.
     /// </summary>
     /// <param name="by">This cell server and its fencing number.</param>
     /// <param name="turn">The turn.</param>
@@ -64,7 +64,7 @@ public sealed partial class Cell
         {
             var member = members[playerId];
             member.DownedAt ??= turn;
-            if (turn < WakesAt(member) || !(member.LedgerAt >= member.LedgerFrom) || HasPendingThings(playerId))
+            if (turn < WakesAt(member) || !(member.LedgerAt >= member.LedgerFrom) || HasPendingThings(playerId) || member.IsHeldToWear(turn))
             {
                 continue;
             }

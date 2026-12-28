@@ -37,6 +37,14 @@ public partial class ClientWiringTests
         Assert.Contains("pace.Look(new(Plays, Tapped(\"stroll\"), keys.IsDown(\"creep\"), keys.IsDown(\"run\"), downed, WayAsked()), (long)now)", Match, StringComparison.Ordinal);
     }
 
+    // Nobody else is shown yet at the Welcome, so who was there is known only by looking on from it.
+    [Fact]
+    public void TheFirstWindowLooksForTheSecondFromItsWelcomeOn()
+    {
+        Assert.Contains("secondJoin = new SecondWindowJoin(w.PlayerId);", Match, StringComparison.Ordinal);
+        Assert.Contains("secondJoin?.Look(others.Keys, (long)Time.GetTicksMsec()) == true", Match, StringComparison.Ordinal);
+    }
+
     // The own body, the own steps and the screen; the other players' come with what the server tells of them (PersonDeeds).
     [Fact]
     public void TheEyeTheEarAndTheScreenAreToldOfTheWalk()

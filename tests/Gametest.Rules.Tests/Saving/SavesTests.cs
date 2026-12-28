@@ -155,4 +155,50 @@ public class SavesTests
         Assert.Null(Saves.SiloLost(SiloAtTwo, SiloAtTwo, 2));
         Assert.Null(Saves.SiloLost(SiloAtOne, SiloAtOne, 1));
     }
+
+    // In a kept world the row of the silo is asked for by the silo's own id: another server may have written it last evening.
+    [Fact]
+    public void ItsOwnSiloIsPassedOverOnlyInAKeptWorld()
+    {
+        Assert.False(Saves.TakesSiloOf(1, 1, keepsWorld: true));
+        Assert.True(Saves.TakesSiloOf(1, 1, keepsWorld: false));
+        Assert.True(Saves.TakesSiloOf(2, 1, keepsWorld: true));
+        Assert.True(Saves.TakesSiloOf(2, 1, keepsWorld: false));
+    }
+
+    // Whoever was in when a server fell was saved by it a few seconds before. A row from last evening says where one stood then, and
+    // is of nobody that is in now; but one who lay down and has not woken since lies there still.
+    [Fact]
+    public void ARowOfLastEveningIsNotATakeoversButOfOneWhoStillLiesDown()
+    {
+        const uint now = 100_000;
+        SavedPlayer Row(int id, uint age, BodyState body = BodyState.Healthy) => new(Player(id, 0, 0) with { Body = (byte)body }, 0, 0, 0, now - age);
+        SavedPlayer ahead = Row(5, 0) with { Turn = now + 3 };
+        SavedPlayer[] rows = [Row(1, 50), Row(2, Saves.TakeoverRowTurns), Row(3, Saves.TakeoverRowTurns + 1), Row(4, 30_000, BodyState.Downed), ahead, Row(6, 30_000, BodyState.Damaged)];
+
+        Assert.Equal([1, 2, 4, 5], Saves.OfTakeover(rows, now, keepsWorld: true, wakes: true).Select(p => p.Player.PlayerId));
+        Assert.Equal(rows, Saves.OfTakeover(rows, now, keepsWorld: false, wakes: true));
+        Assert.Equal([1, 4, 6], Saves.OfTakeover([Row(1, 50), Row(4, 60, BodyState.Downed), Row(6, 7)], 40, keepsWorld: true, wakes: true).Select(p => p.Player.PlayerId));
+    }
+
+    // Where nobody wakes, whoever lay down last evening begins this one whole, and is not to be put down again for good.
+    [Fact]
+    public void WhereNobodyWakesOneWhoLayDownLastEveningIsNotTakenUpLyingDown()
+    {
+        const uint now = 100_000;
+        SavedPlayer Down(int id, uint age) => new(Player(id, 0, 0) with { Body = (byte)BodyState.Downed }, 0, 0, 0, now - age);
+        SavedPlayer[] rows = [Down(1, 50), Down(2, Saves.TakeoverRowTurns + 1), Down(3, 30_000)];
+
+        Assert.Equal([1], Saves.OfTakeover(rows, now, keepsWorld: true, wakes: false).Select(p => p.Player.PlayerId));
+        Assert.Equal(rows, Saves.OfTakeover(rows, now, keepsWorld: false, wakes: false));
+    }
+
+    [Fact]
+    public void TheSiloIsTakenOverOnlyFromAFallenServer()
+    {
+        Assert.True(Saves.SiloTakenOver(SiloAtTwo, SiloAtOne, 1, [new Move(2, 1)]));
+        Assert.False(Saves.SiloTakenOver(SiloAtTwo, SiloAtOne, 1, []));
+        Assert.False(Saves.SiloTakenOver(SiloAtOne, SiloAtOne, 1, [new Move(2, 1)]));
+        Assert.False(Saves.SiloTakenOver(SiloAtTwo, SiloAtOne, 2, [new Move(2, 1)]));
+    }
 }

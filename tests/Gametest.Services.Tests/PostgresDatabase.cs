@@ -10,7 +10,7 @@ internal sealed class PostgresDatabase : IAsyncDisposable
 
     private PostgresDatabase()
     {
-        Source = NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(PostgresFactAttribute.ConnectionString) { Database = name, Pooling = true });
+        Source = OpenAnew();
     }
 
     public NpgsqlDataSource Source { get; }
@@ -21,6 +21,9 @@ internal sealed class PostgresDatabase : IAsyncDisposable
         await AdministerAsync($"CREATE DATABASE {database.name}");
         return database;
     }
+
+    /// <summary>Connections of its own to it, as the programs of another evening have.</summary>
+    public NpgsqlDataSource OpenAnew() => NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(PostgresFactAttribute.ConnectionString) { Database = name, Pooling = true });
 
     /// <summary>The ledger in it, as the service host opens it at start.</summary>
     public Task<PostgresLedgerStore> LedgerAsync() => PostgresLedgerStore.ConnectAsync(Source, TextWriter.Null, CancellationToken.None);

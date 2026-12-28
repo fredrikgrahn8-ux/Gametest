@@ -3,6 +3,8 @@
 # tools/cluster.sh <pull-request> [preset]
 # FORM=full tools/cluster.sh <pull-request> starts the full form (three cell servers, every module a program of its own).
 # SHADOWS=direct tools/cluster.sh <pull-request> sends the cell servers' shadows direct over UDP, for measurement 7.
+# WORLD=fjord tools/cluster.sh <pull-request> [preset] starts the kept world "fjord", or makes it (tools/kept-world.sh);
+# WORLD_NEW=1 beside it puts the old one aside and begins a new one. Without a name every start is a new world.
 set -euo pipefail
 
 repo="fredrikgrahn8-ux/Gametest"
@@ -18,6 +20,31 @@ if [[ "$form" != "small" ]] && [[ "$form" != "full" ]]; then
     echo "FORM must be small or full, but it is '$form'" >&2
     exit 1
 fi
+
+world="${WORLD:-}"
+world_new="${WORLD_NEW:-0}"
+if [[ "$world_new" != "0" ]] && [[ "$world_new" != "1" ]]; then
+    echo "WORLD_NEW must be 0 or 1, but it is '$world_new'" >&2
+    exit 1
+fi
+if [[ -n "$world" ]]; then
+    here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    if [[ ! -f "$here/kept-world.sh" ]]; then
+        echo "kept-world.sh is not beside cluster.sh; install it too" >&2
+        exit 1
+    fi
+    # shellcheck source=tools/kept-world.sh
+    source "$here/kept-world.sh"
+    kept_check_name "$world"
+    if [[ "$form" = "full" ]]; then
+        echo "a kept world runs only in the small form" >&2
+        exit 1
+    fi
+elif [[ "$world_new" = "1" ]]; then
+    echo "WORLD_NEW needs WORLD" >&2
+    exit 1
+fi
+
 if [[ "$form" = "full" ]]; then
     preset="${2:-three-corner}"
     compose_file="compose.full.yml"
@@ -82,23 +109,44 @@ if [[ ! -f "$dir/$compose_file" ]]; then
     exit 1
 fi
 
-if [[ -z "$preset" ]] || [[ "$preset" == */* ]] || [[ "$preset" == *..* ]] || [[ ! -f "$dir/presets/$preset.json" ]]; then
-    names=""
-    for f in "$dir"/presets/*.json; do
-        [[ -f "$f" ]] || continue
-        f="${f##*/}"
-        names+="${names:+, }${f%.json}"
-    done
-    echo "there is no preset '$preset'; the presets are: $names" >&2
-    exit 1
-fi
+check_preset() {
+    local names f
+    if [[ -z "$preset" ]] || [[ "$preset" == */* ]] || [[ "$preset" == *..* ]] || [[ ! -f "$dir/presets/$preset.json" ]]; then
+        names=""
+        for f in "$dir"/presets/*.json; do
+            [[ -f "$f" ]] || continue
+            f="${f##*/}"
+            names+="${names:+, }${f%.json}"
+        done
+        echo "there is no preset '$preset'; the presets are: $names" >&2
+        exit 1
+    fi
+}
 
 # Any running cluster (a gateway container of any Compose project) stops a second one from starting.
-projects="$(timeout 10 docker ps --filter label=com.docker.compose.service=gateway \
-    --format '{{.Label "com.docker.compose.project"}}' 2>/dev/null | sort -u | paste -sd, - | sed 's/,/, /g' || true)"
-if [[ -n "$projects" ]]; then
-    echo "busy: a cluster is already running on this machine (project $projects); wait until it has stopped, then start again"
-    exit 1
+check_busy() {
+    local projects
+    projects="$(timeout 10 docker ps --filter label=com.docker.compose.service=gateway \
+        --format '{{.Label "com.docker.compose.project"}}' 2>/dev/null | sort -u | paste -sd, - | sed 's/,/, /g' || true)"
+    if [[ -n "$projects" ]]; then
+        echo "busy: a cluster is already running on this machine (project $projects); wait until it has stopped, then start again"
+        exit 1
+    fi
+}
+
+compose_files=(-f "$compose_file")
+if [[ -n "$world" ]]; then
+    # The lock comes first: only the one who holds it may read the world, whose file knows its preset.
+    kept_check_build "$dir" "$pr"
+    kept_lock
+    check_busy
+    kept_open "$dir" "$pr" "$sha" "${2:-}" "$world_new"
+    preset="$kept_preset"
+    check_preset
+    compose_files+=(-f compose.world.yml)
+else
+    check_preset
+    check_busy
 fi
 
 address="$(hostname -I | awk '{print $1}')"
@@ -106,14 +154,20 @@ echo "cluster of pull request #$pr, commit ${sha:0:7}, on $address:7777"
 echo "shadows travel through $shadows"
 
 cd "$dir"
+if [[ -n "$world" ]]; then
+    kept_ready
+fi
 status=0
 # Without --abort-on-container-exit: a replaced cell server exits by design, and Compose brings it back.
 # Ctrl+C still stops everything.
 # Every start of a cluster is a new world: the last run's containers and volumes (its database, with its saves and its
-# ledger) are taken down first.
-SHADOWS="$shadows" PRESET="$preset" docker compose -f "$compose_file" down -v
-SHADOWS="$shadows" PRESET="$preset" docker compose -f "$compose_file" up --remove-orphans || status=$?
+# ledger) are taken down first. A kept world's database is no volume but a folder, which "down -v" leaves alone.
+SHADOWS="$shadows" PRESET="$preset" docker compose "${compose_files[@]}" down -v
+SHADOWS="$shadows" PRESET="$preset" docker compose "${compose_files[@]}" up --remove-orphans || status=$?
 again="tools/cluster.sh $pr $preset"
+if [[ -n "$world" ]]; then
+    again="WORLD=$world $again"
+fi
 if [[ "$shadows" = "direct" ]]; then
     again="SHADOWS=direct $again"
 fi

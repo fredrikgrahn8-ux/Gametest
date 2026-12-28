@@ -1173,11 +1173,12 @@ public sealed partial class Cell
     /// its way (<see cref="HasPendingThings"/>): so the hand-over carries what the ledger booked. It waits at most
     /// <see cref="ThingsWaitTurns"/> turns from the first turn it was kept; then, or once nothing is pending, it leaves.
     /// A member taken up from a save carrying something also waits until it has been told its backpack with a things
-    /// answer (Ruling 11), for at most <see cref="TellWaitTurns"/> turns from its take-up.
+    /// answer (Ruling 11), for at most <see cref="TellWaitTurns"/> turns from its take-up; and one whose saved row has been
+    /// asked for until it has on it what it wore, for at most <see cref="WearWaitTurns"/>.
     /// </summary>
     public bool WaitsForThings(int playerId, uint turn)
     {
-        if (WaitsToBeTold(playerId, turn))
+        if (WaitsToBeTold(playerId, turn) || (members.TryGetValue(playerId, out var member) && member.IsHeldToWear(turn)))
         {
             return true;
         }
@@ -1926,7 +1927,8 @@ public sealed partial class Cell
     /// a player who is not a member here holds is neither on this ground nor carried here. A thing this cell changed in
     /// or after that turn, or has pending, keeps this cell's state, as does a thing the ledger does not list (not yet
     /// placed); one without a known recipe is skipped. Returns a <see cref="BackpackNow"/> for each member whose
-    /// carried crates or charges changed, and for each member taken up since the last answer, changed or not (Ruling 11).
+    /// carried crates or charges changed, for each member taken up since the last answer, changed or not (Ruling 11), and for
+    /// each that has on it again what it wore (<see cref="WearAgain(int, HandOver?)"/>).
     /// </summary>
     public IReadOnlyList<(int PlayerId, BackpackNow Message)> TakeThings(ThingsReply reply, uint askedTurn)
     {
@@ -1990,9 +1992,10 @@ public sealed partial class Cell
                 member.Carried.AddRange(now);
             }
 
+            var worn = WearAgain(member, askedTurn);
             var backpack = BackpackOf(playerId)!;
             var toldNow = toldWithNextAnswer.Remove(playerId);
-            if (toldNow || carriedChanged || !backpack.ChargesWh!.SequenceEqual(chargesBefore[playerId]))
+            if (toldNow || carriedChanged || worn || !backpack.ChargesWh!.SequenceEqual(chargesBefore[playerId]))
             {
                 sent.Add((playerId, backpack));
             }
