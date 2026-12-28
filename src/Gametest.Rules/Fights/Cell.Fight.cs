@@ -21,33 +21,18 @@ public sealed partial class Cell
     // Where each member stands in the turn that is run, and what suit and body had left before it, in tenths of a point.
     private readonly Dictionary<int, (State At, int Left)> stands = [];
 
-    // One press of each that has pressed since the last run, by who it is, so that they are judged in the same order everywhere.
-    private readonly SortedDictionary<int, FightPress> pressed = [];
-    private readonly List<FightPress> presses = [];
     private readonly List<FightEvent> fightEvents = [];
     private FightTurn? fightTurn;
     private FightGround? fightGround;
 
-    /// <summary>A member presses an ability. It is judged in the next <see cref="RunFight"/>; of several before that the first counts. Ignored without <see cref="Fight"/> and for one who is not a member.</summary>
-    /// <param name="playerId">The player.</param>
-    /// <param name="ability">A <see cref="FightAbility"/> as a byte; it may be a number nobody knows.</param>
-    /// <param name="number">The player's own number of the press, for the answer.</param>
-    /// <param name="turn">The turn it came in.</param>
-    public void Press(int playerId, byte ability, byte number, uint turn)
-    {
-        if (fighters.ContainsKey(playerId))
-        {
-            pressed.TryAdd(playerId, new FightPress(playerId, (FightAbility)ability));
-        }
-    }
-
     /// <summary>
-    /// One turn of the fight: all that was pressed since the last, judged at once. It is run after the turn's messages and before
-    /// anybody is handed over, copied to a neighbour or shown the turn (<see cref="Tick"/>). First whoever is farther than
-    /// <see cref="AimedShot.RangeCm"/> away, gone, down or in town is no longer marked by anybody.
+    /// One turn of the fight: all that was pressed (<see cref="Press"/>) and can go now, judged at once. It is run after the turn's
+    /// messages and before anybody is handed over, copied to a neighbour or shown the turn (<see cref="Tick"/>). First whoever is
+    /// farther than <see cref="AimedShot.RangeCm"/> away, gone, down or in town is no longer marked by anybody. What each is to be
+    /// answered is in <see cref="AnswersToTell"/>.
     /// </summary>
     /// <param name="turn">The turn.</param>
-    /// <returns>What happened, until the next run; nothing without <see cref="Fight"/>.</returns>
+    /// <returns>What happened, until the next run; nothing without <see cref="Fight"/>. A press that the cell refused itself is not in it.</returns>
     public IReadOnlyList<FightEvent> RunFight(uint turn)
     {
         if (Fight is null)
@@ -63,6 +48,7 @@ public sealed partial class Cell
             stands[playerId] = (member.State, he.SuitTenths + he.BodyTenths);
         }
 
+        AskTheTown();
         foreach (var (playerId, he) in fighters)
         {
             if (he.Marked is { } marked && !StaysMarked(playerId, marked))
@@ -71,11 +57,10 @@ public sealed partial class Cell
             }
         }
 
-        presses.Clear();
-        presses.AddRange(pressed.Values);
-        pressed.Clear();
+        JudgePresses(turn);
         fightEvents.Clear();
         (fightTurn ??= new(Fight.Figures, Fight.Seed)).Run(turn, fighters, CollectionsMarshal.AsSpan(presses), fightGround ??= new(this), fightEvents);
+        AnswerPresses(turn);
         foreach (var told in fightEvents)
         {
             // Fired at somebody, whether it got there or not.
@@ -146,7 +131,7 @@ public sealed partial class Cell
     private void EndsFighting(int playerId)
     {
         fighters.Remove(playerId);
-        pressed.Remove(playerId);
+        ForgetPresses(playerId);
         Unmark(playerId);
     }
 

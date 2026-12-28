@@ -71,6 +71,8 @@ public readonly record struct State(
 [UnionTag(typeof(LogOutAsk), 44)]
 [UnionTag(typeof(LeavingNow), 45)]
 [UnionTag(typeof(TrialNow), 46)]
+[UnionTag(typeof(PressAbility), 50)]
+[UnionTag(typeof(PressAnswer), 51)]
 public interface IMessage
 {
 }

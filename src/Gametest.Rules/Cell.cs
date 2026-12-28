@@ -3202,7 +3202,12 @@ public sealed partial class Cell
     /// signal (<see cref="HasDistress"/>), and in a trial (<see cref="Trial"/>), whoever is down is passed over; in one with a
     /// <see cref="Fight"/> whoever is down or in town.
     /// </summary>
-    public int? Mark(int markerId)
+    /// <param name="markerId">Who marks.</param>
+    /// <param name="turn">
+    /// The turn it is asked in. In a fight the lock is 0 in that turn and grows from the next, however long ago the last turn was;
+    /// left out, it grows for every turn since the last one that was run.
+    /// </param>
+    public int? Mark(int markerId, uint turn = 0)
     {
         if (!members.TryGetValue(markerId, out var marker) || locks.ContainsKey(markerId) || marker.Condition.Body == BodyState.Downed)
         {
@@ -3223,7 +3228,7 @@ public sealed partial class Cell
         var target = inRange.MinBy(o => (o.Distance, o.PlayerId)).PlayerId;
         if (fighters.TryGetValue(markerId, out var he))
         {
-            he.Mark(target);
+            he.Mark(target, turn);
             Mirror(markerId, marker);
         }
         else

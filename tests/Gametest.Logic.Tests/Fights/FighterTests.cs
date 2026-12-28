@@ -193,6 +193,26 @@ public class FighterTests
         Assert.Equal(0, he.Lock);
     }
 
+    // A lock is earned by time on the one marked. Marked in the turn that is run, or after turns that nobody ran, he has none yet.
+    [Theory]
+    [InlineData(103, 103, 0)]
+    [InlineData(103, 105, 2)]
+    [InlineData(99, 105, 5)]
+    [InlineData(0, 105, 5)]
+    public void ANewMarkCountsNoTurnFromBeforeIt(uint marked, uint run, int turns)
+    {
+        var he = new Fighter(1, F, 100);
+        he.Mark(2, marked);
+        var people = new Dictionary<int, Fighter> { [1] = he, [2] = new(2, F, 100) };
+        new FightTurn(F, 1).Run(run, people, [], new Bare(), []);
+        Assert.Equal(turns * F.LockGrowsSlow, he.Lock);
+
+        // The same one marked again keeps his, and every turn after that counts.
+        he.Mark(2, run + 1);
+        new FightTurn(F, 1).Run(run + 4, people, [], new Bare(), []);
+        Assert.Equal((turns + 4) * F.LockGrowsSlow, he.Lock);
+    }
+
     // He may have been down. His mark, his lock and all he waits for are as before.
     [Fact]
     public void MendedIsStillHot()

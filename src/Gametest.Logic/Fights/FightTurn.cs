@@ -56,7 +56,7 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
         Strike(turn, target, shooter, harmTenths, events);
     }
 
-    // Step 1: heat and lock for the turns that have passed. For one who is down they pass, and nothing comes of them. A mark on one
+    // Step 1: heat and lock for the turns that have passed, and the lock for none from before the mark was made. For one who is down they pass, and nothing comes of them. A mark on one
     // who has left or is down goes.
     private void PassTime(uint turn, Dictionary<int, Fighter> people, IFightGround ground)
     {
@@ -82,7 +82,8 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
                 continue;
             }
 
-            he.Lock = FightLock.Grown(he.Lock, ground.Sight(he.Id, marked), target.Shows(turn), passed, figures);
+            var held = turn > he.MarkedIn ? Math.Min(passed, turn - he.MarkedIn) : 0;
+            he.Lock = FightLock.Grown(he.Lock, ground.Sight(he.Id, marked), target.Shows(turn), held, figures);
         }
     }
 

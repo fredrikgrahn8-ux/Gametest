@@ -244,7 +244,7 @@ public sealed partial class CellHost
     }
 
     /// <summary>
-    /// One turn: what has arrived, then the release of players now in a neighbour's cells, then the shadows for
+    /// One turn: what has arrived, then the fight, then the release of players now in a neighbour's cells, then the shadows for
     /// each neighbour, then the tick, all on the one clock every server shares. The report of the players owned after
     /// the turn goes out before anything else the turn sends, on the same connection. A released player's hand-over
     /// is held until a report without it is accepted, so the world module has written the giver's claim without the
@@ -292,6 +292,8 @@ public sealed partial class CellHost
                 return;
             }
         }
+
+        RunFight(turn, toPlayers);
 
         // Players taken up in a cell that knows no thing are told their backpack at once (Ruling 11).
         foreach (var (playerId, message) in cell.TakeUpBackpacks())
@@ -1437,7 +1439,7 @@ public sealed partial class CellHost
 
                 break;
             case IncomingKind.State:
-                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing, UseAbility, DoSafely, SellOre, TakeOrder, DeliverOre, MoveLocker, AtBank, CallForHelp, EmptyBackpack and LogOutAsk.
+                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PressAbility, PickUp, PutDown, GiveThing, PlaceThing, UseAbility, DoSafely, SellOre, TakeOrder, DeliverOre, MoveLocker, AtBank, CallForHelp, EmptyBackpack and LogOutAsk.
                 if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeFromClient(envelope.Payload) is { } fromClient)
                 {
                     // The route still leads here: a hand-over kept for the player is not yet known to be adopted.
@@ -1467,7 +1469,7 @@ public sealed partial class CellHost
                     }
                     else if (fromClient is Mark)
                     {
-                        if (cell.Mark(envelope.PlayerId) is { } target)
+                        if (cell.Mark(envelope.PlayerId, turn) is { } target)
                         {
                             log.WriteLine($"{envelope.PlayerId} marked {target}");
                         }
@@ -1551,17 +1553,17 @@ public sealed partial class CellHost
                     {
                         if (cell.BarredFromShooting(envelope.PlayerId))
                         {
-                            // Its own window says so before it asks; one that asks anyway is told once a second.
-                            if (cell.TellsBarred(envelope.PlayerId))
-                            {
-                                log.WriteLine($"{envelope.PlayerId} did not shoot: town");
-                                toPlayers.Add((envelope.PlayerId, true, new Told((byte)ToldWhat.NoShotsInTown)));
-                            }
+                            TellBarred(envelope.PlayerId, toPlayers);
                         }
                         else if (cell.Fire(envelope.PlayerId) is { } shot)
                         {
                             LogShot(shot, "shot");
                         }
+                    }
+                    else if (fromClient is PressAbility press)
+                    {
+                        // Judged with all that is pressed in the turn (RunFight); a world without a fight ignores it.
+                        cell.Press(envelope.PlayerId, press.Ability, press.Number, turn);
                     }
                     else if (fromClient is LogOutAsk logOut)
                     {

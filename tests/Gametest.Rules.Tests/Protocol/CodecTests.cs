@@ -21,6 +21,10 @@ public class CodecTests
         new Mark(),
         new ClearMark(),
         new Fire(),
+        new PressAbility(1, 7),
+        new PressAbility(byte.MaxValue, byte.MaxValue),
+        new PressAnswer(7, 0, 12),
+        new PressAnswer(byte.MaxValue, 8, ushort.MaxValue),
         new WorldState(9, [new Other(1, new State(1, 2, 3), Suit: 60, Body: 1)], new You(60, 1, 40)),
         new Welcome(3, 42, new State(350, 0, -250), "0123456789abcdef", 1, 14_399_999, true),
         new WorldState(9, [new Other(1, new State(1, 2, 3))], new You(60, 1, 40), 10_800_000),
@@ -724,6 +728,20 @@ public class CodecTests
         var fire = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(new Fire()))!;
 
         Assert.Equal(7, Convert.ToInt32(fire[0], CultureInfo.InvariantCulture));
+    }
+
+    // A turned number or key would be read as another message, or as another press.
+    [Fact]
+    public void APressAndItsAnswerHaveTagsFiftyAndFiftyOne()
+    {
+        Assert.Equal([50, 2, 7], NumbersOf(new PressAbility(2, 7)));
+        Assert.Equal([51, 7, 6, 300], NumbersOf(new PressAnswer(7, 6, 300)));
+
+        static int[] NumbersOf(IMessage message)
+        {
+            var whole = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(message))!;
+            return [.. ((object[])whole[1]).Prepend(whole[0]).Select(n => Convert.ToInt32(n, CultureInfo.InvariantCulture))];
+        }
     }
 
     [Fact]

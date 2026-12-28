@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.Reflection;
 using System.Text;
+using Gametest.Logic.Fights;
 using Gametest.Rules;
 using Gametest.Rules.Fights;
 using Gametest.Rules.Ledger;
@@ -201,15 +202,18 @@ public sealed class FightSourceTests : IDisposable
         Assert.Contains("the fight's file is read: a suit of 200, a body of 50, a pause of 1 s", written.ToString().Split(Environment.NewLine));
         SaysNoSeed(written.ToString());
 
-        // A cell server with it, and two who come in and shoot.
+        // A cell server with it, and two who come in; one presses, and it hits: the throw of that hit is made from the seed.
         var cell = new Cell { Fight = FightWorld.Of(Preset.Parse(WithAFight), answers[0]) };
         await using var cellServer = new OneCellServer(new MemorySaveStore(), new MemoryLedgerStore(), keepsWorld: false, cell: cell);
         cellServer.Join(default);
         cellServer.Join(new State(500, 0, 0), 2);
         cellServer.Send(new PlayerState(1, new State(0, 0, 9_000)));
         cellServer.Send(new Mark());
-        cellServer.Send(new Fire());
+        await cellServer.UntilAsync(() => cellServer.Told<Effect>().Any(e => e.YourLock >= 40));
+        cellServer.Send(new PressAbility((byte)FightAbility.ControlledBurst, 1));
+        await cellServer.UntilAsync(() => cellServer.Told<Positions>(2).Any(p => p.You?.Suit < 100));
         await cellServer.UntilAsync(() => cellServer.Told<Welcome>().Count == 1 && cellServer.Told<Welcome>(2).Count == 1 && cellServer.ToPlayer().Count > 20);
+        Assert.Equal(new PressAnswer(1, 0, 10), Assert.Single(cellServer.Told<PressAnswer>()));
         Assert.Equal(OurFight.Json, cellServer.Told<Welcome>()[0].Fight);
         SaysNoSeed(string.Join('\n', cellServer.Log));
         Assert.All([.. cellServer.ToPlayer(), .. cellServer.ToPlayer(2)], e => Assert.False(HasTheSeed(e.Payload), "a window was sent the seed"));

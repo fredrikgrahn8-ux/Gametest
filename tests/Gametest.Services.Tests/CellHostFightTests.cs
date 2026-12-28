@@ -1,0 +1,148 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Gametest.Logic.Fights;
+using Gametest.Logic.Outposts;
+using Gametest.Rules;
+using Gametest.Rules.Fights;
+using Gametest.Rules.Ledger;
+using Gametest.Rules.Protocol;
+using Gametest.Rules.Saving;
+using Gametest.Rules.Tests.Fights;
+
+namespace Gametest.Services.Tests;
+
+/// <summary>
+/// What the cell server makes of a press in a fight, on the real clock (<see cref="OneCellServer"/>): it runs the fight in the turn
+/// the press comes, and answers in it. The pause is 3 turns here, a lock takes 2 seconds, and a burst is 90 points of the 250 there are.
+/// </summary>
+public class CellHostFightTests
+{
+    private const byte Burst = (byte)FightAbility.ControlledBurst;
+
+    private static readonly string Json = OurFight.Json
+        .Replace("\"pauseSeconds\": 1.0", "\"pauseSeconds\": 0.3", StringComparison.Ordinal)
+        .Replace("\"growsPercentPerSecondOnOneStillAndSilent\": 20", "\"growsPercentPerSecondOnOneStillAndSilent\": 50", StringComparison.Ordinal)
+        .Replace("\"harm\": 21", "\"harm\": 90", StringComparison.Ordinal);
+
+    [Fact]
+    public async Task TheHostAnswersInTheSameTurnAsItFires()
+    {
+        var server = New(outpost: false);
+        await using (server)
+        {
+            await LocksAsync(server);
+            server.Send(new PressAbility(Burst, 9));
+            await server.UntilAsync(() => server.Told<Positions>(2).Any(p => p.You?.Suit < 100));
+            await server.UntilAsync(() => server.Told<PressAnswer>().Count == 1);
+        }
+
+        Assert.Equal(new PressAnswer(9, 0, 3), server.Told<PressAnswer>().Single());
+        var turn = server.Cell.Copies.Single(c => c.PlayerId == 1).ShotTurn;
+        var hit = server.Told<Positions>(2).First(p => p.You?.Suit < 100);
+        Assert.Equal(turn, hit.Turn);
+
+        // It is sent so that it cannot be lost: the key stays dark by it.
+        Assert.True(server.ToPlayer().Single(e => !e.Gone && Codec.Decode(e.Payload) is PressAnswer).Reliable);
+
+        // The answer comes after all that was said in the turn before, and before what each is shown of this one.
+        var answered = server.IndexOf((subject, data) => Said(subject, data, 1) is PressAnswer);
+        Assert.InRange(answered, Shown(2, turn - 1), Math.Min(Shown(1, turn), Shown(2, turn)));
+
+        // The log has the shot, to the tenth.
+        var he = server.Cell.FighterOf(2)!;
+        var shot = Assert.Single(server.Log, l => l.StartsWith("fight:", StringComparison.Ordinal));
+        Assert.Matches(new Regex(string.Create(CultureInfo.InvariantCulture, $"^fight: player 1 at player 2, Controlled Burst, {(2_000 - he.SuitTenths) / 10m:0.#} \\((graze|hit|bite)\\), suit {he.SuitTenths / 10m:0.#}, body 50$")), shot);
+
+        int Shown(int player, uint at) => server.IndexOf((subject, data) => Said(subject, data, player) is Positions p && p.Turn == at);
+    }
+
+    [Fact]
+    public async Task TheHostSaysWhoFalls()
+    {
+        await using var server = New(outpost: false);
+        await LocksAsync(server);
+
+        byte number = 0;
+        while (!server.Told<Positions>(2).Any(p => p.You is { Body: 2 }))
+        {
+            Assert.True(number < 100, "he never falls");
+            server.Send(new PressAbility(Burst, number++));
+            await Task.Delay(100);
+        }
+
+        await server.UntilAsync(() => server.Log.Contains("fight: player 2 falls"));
+        var said = server.Log.Where(l => l.StartsWith("fight:", StringComparison.Ordinal)).ToList();
+        Assert.Equal("fight: player 2 falls", said[^1]);
+        Assert.EndsWith(", suit 0, body 0", said[^2], StringComparison.Ordinal);
+        Assert.InRange(said.Count, 4, 8);
+        await server.UntilAsync(() => server.Told<PressAnswer>().Count(a => a.Why == 0) == said.Count - 1);
+    }
+
+    [Fact]
+    public async Task InTownTheHostSaysTheOldWordsAndTakesThePressBack()
+    {
+        await using var server = New(outpost: true);
+        server.Join(OneCellServer.AtLocker);
+        await server.UntilAsync(() => server.Told<Welcome>().Count == 1);
+
+        server.Send(new PressAbility(Burst, 1));
+        await server.UntilAsync(() => server.Told<PressAnswer>().Count == 1);
+        server.Send(new PressAbility(Burst, 2));
+        await server.UntilAsync(() => server.Told<PressAnswer>().Count == 2);
+
+        Assert.Equal([new PressAnswer(1, (byte)FightRefusal.NobodyMarked, 0), new PressAnswer(2, (byte)FightRefusal.NobodyMarked, 0)], server.Told<PressAnswer>());
+
+        // Once a second, however often he presses.
+        Assert.Equal((byte)ToldWhat.NoShotsInTown, Assert.Single(server.Told<Told>()).What);
+        Assert.Single(server.Log, "1 did not shoot: town");
+        Assert.DoesNotContain(server.Log, l => l.StartsWith("fight:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task InAnotherWorldTheHostSaysNothingToAPress()
+    {
+        await using var server = new OneCellServer(new MemorySaveStore(), new MemoryLedgerStore(), keepsWorld: false, cell: new Cell { Outpost = true });
+        server.Join(OneCellServer.AtLocker);
+        await server.UntilAsync(() => server.Told<Positions>().Count > 0);
+
+        server.Send(new PressAbility(Burst, 1));
+        var before = server.Told<Positions>().Count;
+        await server.UntilAsync(() => server.Told<Positions>().Count > before + 5);
+        Assert.Empty(server.Told<PressAnswer>());
+        Assert.Empty(server.Told<Told>());
+
+        // Today's shot is told as before.
+        server.Send(new Fire());
+        await server.UntilAsync(() => server.Told<Told>().Count == 1);
+        Assert.Single(server.Log, "1 did not shoot: town");
+    }
+
+    // All in the first messages that a new server gets, when it has no turn behind it.
+    [Fact]
+    public async Task TheFirstMarkOfAServerIsShownAtNought()
+    {
+        await using var server = New(outpost: false);
+        server.Join(default);
+        server.Join(new(500, 0, 0), 2);
+        server.Send(new Mark());
+
+        await server.UntilAsync(() => server.Told<Effect>().Any(e => e.YourLock > 20));
+        var first = server.Told<Effect>().First(e => e.Marked);
+        Assert.Equal((2, 0), (first.PlayerId, first.YourLock));
+    }
+
+    private static OneCellServer New(bool outpost) =>
+        new(new MemorySaveStore(), new MemoryLedgerStore(), keepsWorld: false, cell: new Cell { Fight = new(FightFile.Parse(Json), 20_261_228, Json), Outpost = outpost });
+
+    // Player 1, 5 m from player 2, with a full lock on them.
+    private static async Task LocksAsync(OneCellServer server)
+    {
+        server.Join(default);
+        server.Join(new(500, 0, 0), 2);
+        server.Send(new Mark());
+        await server.UntilAsync(() => server.Told<Effect>().Any(e => e is { PlayerId: 2, YourLock: 100 }));
+    }
+
+    private static IMessage? Said(string subject, byte[] data, int player) =>
+        subject == Subjects.ToPlayer && Codec.DecodeEnvelope(data) is { Gone: false } to && to.PlayerId == player ? Codec.Decode(to.Payload) : null;
+}

@@ -40,6 +40,9 @@ public sealed class Fighter
     /// <summary>The one he has marked, or null. What he fires goes at him.</summary>
     public int? Marked { get; private set; }
 
+    /// <summary>The turn he marked that one in, if it was said: no turn from before it is time for his lock. It need not be saved: once a turn is run it says nothing.</summary>
+    internal uint MarkedIn { get; private set; }
+
     /// <summary>The heavy he takes aim for, or null.</summary>
     public FightAbility? Aims { get; private set; }
 
@@ -172,8 +175,12 @@ public sealed class Fighter
 
     /// <summary>Marks somebody, or nobody. The lock on another than before starts at nothing; the same one again changes nothing.</summary>
     /// <param name="whom">The number of the one to mark, or null for nobody.</param>
+    /// <param name="turn">
+    /// The turn he marks in: the lock grows for the turns after it, and for none from before it, also when his lock was last reckoned
+    /// long ago. Left out, it grows for every turn since that.
+    /// </param>
     /// <exception cref="ArgumentException">It is himself.</exception>
-    public void Mark(int? whom)
+    public void Mark(int? whom, uint turn = 0)
     {
         if (whom == Id)
         {
@@ -184,6 +191,7 @@ public sealed class Fighter
         {
             Marked = whom;
             Lock = 0;
+            MarkedIn = turn;
         }
     }
 

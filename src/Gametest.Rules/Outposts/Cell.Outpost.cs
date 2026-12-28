@@ -69,11 +69,14 @@ public sealed partial class Cell
             return false;
         }
 
+        // In a fight nobody is looked up for a press: where everybody stands was put down when the turn was run.
         return InTown(member.State)
-            || (locks.TryGetValue(playerId, out var held)
-                && Seen().FirstOrDefault(o => o.PlayerId == held.Target) is { } target
-                && InTown(target.State));
+            || (fighters.TryGetValue(playerId, out var he)
+                ? he.Marked is { } marked && stands.TryGetValue(marked, out var stood) && InTown(stood.At)
+                : locks.TryGetValue(playerId, out var held) && IsSeenInTown(held.Target));
     }
+
+    private bool IsSeenInTown(int playerId) => Seen().FirstOrDefault(o => o.PlayerId == playerId) is { } he && InTown(he.State);
 
     /// <summary>
     /// A member asks to sell ore at the counter (<see cref="Buyer.Buys"/>). Returns the booking to send, on its way until

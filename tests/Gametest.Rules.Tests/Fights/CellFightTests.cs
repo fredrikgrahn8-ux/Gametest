@@ -185,7 +185,8 @@ public class CellFightTests
 
         Moves(cell, Two, 2, new(10_001, 0, 0));
         var (events, _) = Shoots(cell, ++turn, One);
-        Assert.Equal((FightEventKind.Refused, FightRefusal.NobodyMarked), (Assert.Single(events).Kind, events[0].Why));
+        Assert.Empty(events);
+        Assert.Equal((byte)FightRefusal.NobodyMarked, Assert.Single(cell.AnswersToTell()).Answer.Why);
         Assert.Null(cell.FighterOf(One)!.Marked);
         Assert.Equal((0, 0), LockOf(cell, One));
 
@@ -223,9 +224,9 @@ public class CellFightTests
     }
 
     [Theory]
-    [InlineData(86, FightEventKind.Went, FightRefusal.None)] // 645 cm a second: a jog
-    [InlineData(87, FightEventKind.Refused, FightRefusal.Runs)] // 652.5: a run
-    public void OneFiresAtAJogAndNotAtARun(int stepCm, FightEventKind kind, FightRefusal why)
+    [InlineData(86, FightRefusal.None)] // 645 cm a second: a jog
+    [InlineData(87, FightRefusal.Runs)] // 652.5: a run
+    public void OneFiresAtAJogAndNotAtARun(int stepCm, FightRefusal why)
     {
         var (cell, turn) = Locked();
         for (uint step = 1; step <= 5; step++)
@@ -237,9 +238,11 @@ public class CellFightTests
         Moves(cell, One, 12, new(0, 6 * stepCm, 0));
         var (events, states) = Shoots(cell, ++turn, One);
 
-        Assert.Equal((kind, why), (Assert.Single(events).Kind, events[0].Why));
-        Assert.Equal(kind == FightEventKind.Went ? new You(69, 0, 31) : new You(100, 0, 0), YouOf(states, Two));
-        Assert.Equal(kind == FightEventKind.Went ? turn : 0, CopyOf(cell, One).ShotTurn);
+        var goes = why == FightRefusal.None;
+        Assert.Equal((byte)why, Assert.Single(cell.AnswersToTell()).Answer.Why);
+        Assert.Equal(goes ? 1 : 0, events.Count(e => e.Kind == FightEventKind.Went));
+        Assert.Equal(goes ? new You(69, 0, 31) : new You(100, 0, 0), YouOf(states, Two));
+        Assert.Equal(goes ? turn : 0, CopyOf(cell, One).ShotTurn);
     }
 
     [Fact]
@@ -349,9 +352,14 @@ public class CellFightTests
             }
 
             var events = cell.RunFight(turn);
-            foreach (var told in events)
+            foreach (var fell in events.Where(e => e.Kind == FightEventKind.Fell))
             {
-                Did(told.Kind == FightEventKind.Refused ? $"{told.Why}" : $"{told.Kind}");
+                Did($"{fell.Kind}");
+            }
+
+            foreach (var (_, answer) in cell.AnswersToTell())
+            {
+                Did(answer.Why == 0 ? "Went" : $"{(FightRefusal)answer.Why}");
             }
 
             IsMirrored(cell);
@@ -464,7 +472,8 @@ public class CellFightTests
 
         Moves(cell, Two, 1, Inside);
         var (events, states) = Shoots(cell, ++turn, One);
-        Assert.Equal((FightEventKind.Refused, FightRefusal.NobodyMarked), (Assert.Single(events).Kind, events[0].Why));
+        Assert.Empty(events);
+        Assert.Equal((byte)FightRefusal.NobodyMarked, Assert.Single(cell.AnswersToTell()).Answer.Why);
         Assert.Equal(new You(100, 0, 0), YouOf(states, Two));
         Assert.Equal((null, (0, 0)), (cell.FighterOf(One)!.Marked, LockOf(cell, One)));
 
@@ -644,11 +653,13 @@ public class CellFightTests
         turn = Run(cell, turn, Pause);
 
         cell.Press(One, Burst, 3, turn + 1);
+        cell.Press(One, Burst, 4, turn + 1);
         cell.Leave(One);
         Assert.Null(cell.FighterOf(One));
         cell.Join(One, default, "abc");
         Assert.Equal(Two, cell.Mark(One));
         Assert.Empty(Turn(cell, ++turn).Events);
+        Assert.Empty(cell.AnswersToTell());
 
         cell.Press(One, Burst, 4, turn + 1);
         Assert.NotNull(cell.Release(One));
@@ -656,6 +667,7 @@ public class CellFightTests
         cell.Press(One, Burst, 5, turn + 1);
         cell.Join(One, default, "abc");
         Assert.Empty(Turn(cell, turn + 1).Events);
+        Assert.Empty(cell.AnswersToTell());
     }
 
     [Fact]
@@ -709,7 +721,7 @@ public class CellFightTests
     [Fact]
     public void NobodyIsLookedUpForAShot()
     {
-        var cell = new Cell { Fight = World(Ours) };
+        var cell = new Cell { Fight = World(Ours), Outpost = true };
         for (var id = 1; id <= 100; id++)
         {
             cell.Join(id, new State(id * 100, 0, 0), "abc");
