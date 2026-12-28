@@ -248,6 +248,9 @@ public partial class ClientWiringTests
     [GeneratedRegex(@"if \(!trial\.IsTold \|\| !risen\.IsNewPlace\(other, hasMoved, now\)[^{}]*\)\s*\{\s*return;\s*\}[^{}]*\.StartAnew\(\);")]
     private static partial Regex StartsAnew();
 
+    [GeneratedRegex(@"says\.Take\(told, trial, \(long\)Time\.GetTicksMsec\(\)\);[\s\S]*screenAtMs = 0;")]
+    private static partial Regex TellsTheScreen();
+
     // Both with the time beside them, in the same braces and in the same case.
     [GeneratedRegex(@"if \(message is Positions positions\)\s*\{[^{}]*\blastWorldAtMs = Time\.GetTicksMsec\(\);")]
     private static partial Regex WorldIsHeardOf();
@@ -392,7 +395,7 @@ public partial class ClientWiringTests
     public void TheScreenIsToldOfTheTrialAndTheKeysDoNothingMeanwhile()
     {
         Assert.Contains("Trial = trial,", OnScreen, StringComparison.Ordinal);
-        Assert.Matches(new Regex(@"says\.Take\(told, trial, \(long\)Time\.GetTicksMsec\(\)\);[\s\S]*screenAtMs = 0;"), Trial);
+        Assert.Matches(TellsTheScreen(), Trial);
         Assert.Contains("private bool LiesInTrial => trial.IsTold && downed;", Trial, StringComparison.Ordinal);
         Assert.Contains("if (does == GuiDo.ComeBack || (does != GuiDo.None && !LiesInTrial))", Body("private void KeyE("), StringComparison.Ordinal);
         Assert.Contains("if (LiesInTrial || distress.IsDown || leaving.IsUp || PressTown())", Body("private void PickUpNearest("), StringComparison.Ordinal);
