@@ -328,7 +328,7 @@ public class PostgresLedgerStoreTests
         }
     }
 
-    // All started before any is waited for, each on a connection of its own.
+    // All started before any is waited for. Sixteen are booked at once, each on a connection of its own, and the others follow.
     private static async Task<BookOutcome[]> AtOnceAsync(IEnumerable<Transfer> transfers, PostgresLedgerStore ledger)
     {
         var begin = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
