@@ -3,6 +3,7 @@ using System.Reflection;
 using Gametest.CellServer;
 using Gametest.Logic;
 using Gametest.Rules;
+using Gametest.Rules.Fights;
 using Gametest.Rules.Protocol;
 using NATS.Client.Core;
 using NATS.Net;
@@ -141,6 +142,17 @@ catch (InvalidDataException e)
     return 1;
 }
 
+FightWorld? fight;
+try
+{
+    fight = FightWorld.Of(preset, assignment);
+}
+catch (InvalidDataException e)
+{
+    await Console.Error.WriteLineAsync($"The fight's file the world module gave could not be used: {e.Message}");
+    return 1;
+}
+
 Console.WriteLine($"cell server {server} {stamp.Display}, preset {preset.Name}, fencing number {assignment.Fence}");
 Console.WriteLine($"cell server {server} keeps the world's clock: origin {assignment.Clock.OriginUnixMs}, {(assignment.Clock.Fixed ? "pinned" : "running")}, time of day now {assignment.Clock.At(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())} ms");
 if (!Partition.FromMap(assignment.Map).Servers.Contains(server))
@@ -156,6 +168,6 @@ Console.WriteLine(direct is null
 
 // The ground bakes in a few seconds the first time: do it now, not inside a turn.
 var ground = Ground.SmallWorld;
-var host = new CellHost(new Cell(ground) { WorkSites = preset.WorkSites, Silo = preset.Silo, Car = preset.Car, Disturbs = preset.Silo, SideBySide = preset.Silo, TwoHands = preset.Silo, TakesOre = preset.Silo, Repairs = preset.Repair, Outpost = preset.Outpost, BuoyLine = preset.BuoyLine, Distress = preset.Distress, LogOut = preset.LogOut, Trial = preset.Trial is { } trial ? new TrialWorld(trial, preset.PlaceFor) : null, GroundThings = preset.Crates, Charges = preset.Charges }, preset, server, assignment.Fence, assignment.Map, stamp.Commit, nats, inbox, Console.Out) { Direct = direct, Clock = assignment.Clock, LedgerTrial = ledgerTrial, KeepsWorld = Environment.GetEnvironmentVariable("WORLD") is { Length: > 0 } };
+var host = new CellHost(new Cell(ground) { WorkSites = preset.WorkSites, Silo = preset.Silo, Car = preset.Car, Disturbs = preset.Silo, SideBySide = preset.Silo, TwoHands = preset.Silo, TakesOre = preset.Silo, Repairs = preset.Repair, Outpost = preset.Outpost, BuoyLine = preset.BuoyLine, Distress = preset.Distress, LogOut = preset.LogOut, Trial = preset.Trial is { } trial ? new TrialWorld(trial, preset.PlaceFor) : null, Fight = fight, GroundThings = preset.Crates, Charges = preset.Charges }, preset, server, assignment.Fence, assignment.Map, stamp.Commit, nats, inbox, Console.Out) { Direct = direct, Clock = assignment.Clock, LedgerTrial = ledgerTrial, KeepsWorld = Environment.GetEnvironmentVariable("WORLD") is { Length: > 0 } };
 var clean = await host.RunAsync(stop.Token);
 return clean ? 0 : 1;

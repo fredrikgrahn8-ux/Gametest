@@ -554,4 +554,35 @@ public class PresetTests
         Assert.Equal(new TrialRules(60, 100), preset.Trial);
         Assert.Equal(new HashSet<int> { 1, 2 }, preset.Partition.Servers);
     }
+
+    [Fact]
+    public void OnlyFightCarIsAFight()
+    {
+        var files = Directory.GetFiles(Path.Combine(RepoRoot(), "cluster", "presets"), "*.json");
+        var fights = files.Where(file => Preset.Parse(File.ReadAllText(file)).Fight).Select(Path.GetFileNameWithoutExtension);
+
+        Assert.True(files.Length > 40, $"only {files.Length} presets were read");
+        Assert.Equal(["fight-car"], fights);
+        Assert.False(Preset.Parse("{" + OnePlace + "}").Fight);
+        Assert.False(Preset.Parse("{" + OnePlace + """, "fight": false }""").Fight);
+    }
+
+    [Theory]
+    [InlineData(""" "border": { "xCm": 0, "west": 1, "east": 2 }, "trial": { "upAfterSeconds": 6, "wholeAfterSeconds": 10 } """, true, false)]
+    [InlineData(""" "border": { "xCm": 0, "west": 1, "east": 2 }, "outpost": true, "distress": true, "logOut": true """, false, true)]
+    public void AFightMayHaveABorderATrialAndTheOutpost(string rest, bool trial, bool outpost)
+    {
+        var preset = Preset.Parse("{" + OnePlace + ", \"fight\": true," + rest + "}");
+
+        Assert.True(preset.Fight);
+        Assert.Equal(new HashSet<int> { 1, 2 }, preset.Partition.Servers);
+        Assert.Equal((trial, outpost), (preset.Trial is not null, preset.Outpost));
+    }
+
+    [Theory]
+    [InlineData(""" "fight": "yes" """)]
+    [InlineData(""" "fight": 1 """)]
+    [InlineData(""" "fight": null """)]
+    public void AFightThatIsNotTrueOrFalseIsRefused(string rest) =>
+        Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + "," + rest + "}"));
 }

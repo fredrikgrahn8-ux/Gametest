@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <Compile Include="..\Gametest.Rules.Tests\SimulatedClient.cs" />
+    <Compile Include="..\Gametest.Rules.Tests\Fights\OurFight.cs" />
   </ItemGroup>
 
   <ItemGroup>

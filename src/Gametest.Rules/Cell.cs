@@ -3,6 +3,7 @@ using Gametest.Logic;
 using Gametest.Logic.Ledger;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
+using Gametest.Rules.Fights;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Sending;
@@ -148,6 +149,12 @@ public sealed partial class Cell
     /// so, and its things are solid only then.
     /// </summary>
     public bool Car { get; init; }
+
+    /// <summary>
+    /// What the fight of this world is reckoned with, where the preset has the key "fight"; null in every other world. Every
+    /// <see cref="Welcome"/> has the text of its file, and nothing but this holds its seed.
+    /// </summary>
+    public FightWorld? Fight { get; init; }
 
     /// <summary>
     /// Whether <see cref="Work"/> watches each member's step for its disturbance (<see cref="Disturbances"/>), answers

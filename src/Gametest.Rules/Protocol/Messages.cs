@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 44;
+    public const int Version = 46;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -130,6 +130,8 @@ public sealed record PlayerState(
 /// whether the world has the fallen lift car.
 /// <paramref name="Lamp"/> is whether the body stands there with its lamp lit, for one who comes back to it: the client goes on
 /// wanting it.
+/// <paramref name="Fight"/> is the text of cluster/fight.json (<c>Gametest.Rules.Fights.FightFile</c> reads it) where one fights
+/// by its rules, and null in every other world.
 /// </summary>
 [MessagePackObject]
 public sealed record Welcome(
@@ -146,7 +148,8 @@ public sealed record Welcome(
     [property: Key(10)] bool Outpost = false,
     [property: Key(11)] bool BuoyLine = false,
     [property: Key(12)] bool Car = false,
-    [property: Key(13)] bool Lamp = false) : IMessage;
+    [property: Key(13)] bool Lamp = false,
+    [property: Key(14)] string? Fight = null) : IMessage;
 
 /// <summary>
 /// One other player's state in a <see cref="WorldState"/>: <paramref name="NoticesYou"/> is how this other takes in

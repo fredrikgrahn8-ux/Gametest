@@ -91,15 +91,23 @@ public sealed record AssignmentRequest(
 /// World module to cell server: the preset as JSON, so every server parses the same one, the server's fencing number,
 /// the map, and the world's <see cref="WorldClock"/>: the origin the world module picked at its start, and the preset's
 /// start time and pin. A reply from before the clock decodes with the default clock, origin 0 at midnight, running.
+/// <paramref name="FightJson"/> is the text of cluster/fight.json, null where the preset has no fight, and
+/// <paramref name="FightSeed"/> what every throw of the fight is made from, 0 without one: for the servers only, and never said.
 /// </summary>
 [MessagePackObject]
 public sealed record AssignmentReply(
     [property: Key(0)] string PresetJson,
     [property: Key(1)] long Fence,
     [property: Key(2)] PartitionMap Map,
-    [property: Key(3)] WorldClock Clock = default) : IInternalMessage
+    [property: Key(3)] WorldClock Clock = default,
+    [property: Key(4)] string? FightJson = null,
+    [property: Key(5)] ulong FightSeed = 0) : IInternalMessage
 {
-    public bool IsValid() => PresetJson is not null && Map is not null && Map.IsValid() && Clock.IsValid;
+    /// <summary>Whether it can be used: a fight has both its file and a seed, and a world without one has neither.</summary>
+    public bool IsValid() => PresetJson is not null && Map is not null && Map.IsValid() && Clock.IsValid && FightJson is null == (FightSeed == 0);
+
+    /// <summary>What it says of itself, without the seed: whoever writes this down gives nothing away.</summary>
+    public override string ToString() => $"{nameof(AssignmentReply)} {{ Fence = {Fence}, Map = {Map}, Clock = {Clock}, Fight = {FightJson is not null} }}";
 }
 
 /// <summary>

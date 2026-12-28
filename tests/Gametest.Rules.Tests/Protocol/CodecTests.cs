@@ -32,6 +32,7 @@ public class CodecTests
         new ThingsNear(100, []),
         new Welcome(3, 42, new State(1, 2, 3), "abc", 1, 7_200_000, true, 2, true),
         new Welcome(3, 42, new State(1, 2, 3), "abc", Lamp: true),
+        new Welcome(3, 42, new State(1, 2, 3), "abc", Fight: "{}"),
         new PickUp(3),
         new PickUp(0),
         new PutDown(int.MaxValue),
@@ -243,6 +244,37 @@ public class CodecTests
         var old = MessagePackSerializer.Serialize(new object[] { 3, 42, new State(1, 2, 3), "abc" });
         Assert.False(MessagePackSerializer.Deserialize<Welcome>(old).Lamp);
     }
+
+    [Fact]
+    public void AWelcomeKeepsTheFightsFileUnderKeyFourteenAndAnOldOneHasNone()
+    {
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(
+            MessagePackSerializer.Serialize(new Welcome(3, 42, new State(1, 2, 3), "abc", Fight: "{ }")))!;
+        Assert.Equal("{ }", fields[14]);
+
+        var old = MessagePackSerializer.Serialize(new object[] { 3, 42, new State(1, 2, 3), "abc" });
+        Assert.Null(MessagePackSerializer.Deserialize<Welcome>(old).Fight);
+    }
+
+    [Fact]
+    public void AnAssignmentKeepsTheFightUnderKeysFourAndFiveAndAnOldOneHasNone()
+    {
+        var assignment = new AssignmentReply("{}", 1, SampleMap(), default, "{ }", ulong.MaxValue);
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(assignment))!;
+        Assert.Equal(("{ }", ulong.MaxValue), (fields[4], fields[5]));
+        var back = Codec.DecodeInternal<AssignmentReply>(Codec.EncodeInternal(assignment));
+        Assert.Equal(("{ }", ulong.MaxValue), (back.FightJson, back.FightSeed));
+
+        var old = MessagePackSerializer.Deserialize<AssignmentReply>(MessagePackSerializer.Serialize(new object[] { "{}", 1, SampleMap() }));
+        Assert.Equal((null, 0ul), (old.FightJson, old.FightSeed));
+        Assert.True(old.IsValid());
+    }
+
+    [Theory]
+    [InlineData("{ }", 0ul)]
+    [InlineData(null, 7ul)]
+    public void AnAssignmentWithHalfAFightIsRefused(string? json, ulong seed) =>
+        Assert.Null(Codec.TryDecodeInternal<AssignmentReply>(Codec.EncodeInternal(new AssignmentReply("{}", 1, SampleMap(), default, json, seed))));
 
     [Fact]
     public void AWelcomeKeepsTheDayUnderKeysFiveAndSixAndAnOldOneHasMidnightRunning()
@@ -868,7 +900,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsFortyFour() => Assert.Equal(44, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsFortySix() => Assert.Equal(46, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()
@@ -1190,7 +1222,7 @@ public class CodecTests
         var welcome = new Welcome(3, 42u, new State(1, 2, 3), "abc") with { Car = true };
         Assert.True(Assert.IsType<Welcome>(Codec.Decode(Codec.Encode(welcome))).Car);
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(welcome))!;
-        Assert.Equal(14, fields.Length);
+        Assert.Equal(15, fields.Length);
         Assert.True((bool)fields[12]);
         Assert.False((bool)fields[13]);
 
