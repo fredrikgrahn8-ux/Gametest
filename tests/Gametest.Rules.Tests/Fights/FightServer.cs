@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using Gametest.Logic;
+using Gametest.Logic.Fights;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Sending;
 
@@ -6,7 +8,9 @@ namespace Gametest.Rules.Tests.Fights;
 
 /// <summary>
 /// A cell server's turn without its network: what <c>CellHost.SendWorld</c> does, on today's <see cref="Cell"/>, and the encoding
-/// after it. The world is the evening's.
+/// after it. The world is the evening's. With figures the fight is in the cell, and what the crowd presses goes to it as
+/// <c>CellHost</c> gives it what the windows press; the crowd's own fighters are then not asked. The crowd's walls are not in the
+/// cell, so every shot hits: more work than a fight with cover.
 /// </summary>
 internal sealed class FightServer
 {
@@ -14,10 +18,11 @@ internal sealed class FightServer
     private readonly Cell _cell;
     private readonly WorldClock _clock;
     private readonly Dictionary<int, Outbox> _outboxes = [];
+    private readonly List<(int PlayerId, bool Reliable, IMessage Message)> _toPlayers = [];
     private Neighbourhood? _grid;
 
-    /// <summary>A server where everybody in the crowd has joined and marked somebody.</summary>
-    public FightServer(FightCrowd crowd)
+    /// <summary>A server where everybody in the crowd has joined and marked somebody, with today's shots or, with figures, with the fight.</summary>
+    public FightServer(FightCrowd crowd, FightFigures? fight = null)
     {
         _crowd = crowd;
         var preset = Preset.Parse(ClientProject.RepoFile("cluster", "presets", "evening.json"));
@@ -33,6 +38,7 @@ internal sealed class FightServer
             Outpost = preset.Outpost,
             BuoyLine = preset.BuoyLine,
             Distress = preset.Distress,
+            Fight = fight is null ? null : new(fight, 0x9E37_79B9_7F4A_7C15, "{}"),
         };
         _clock = WorldClock.Start(preset.Clock, 0);
         _cell.SetDay(_clock, 0);
@@ -47,17 +53,69 @@ internal sealed class FightServer
         }
     }
 
+    /// <summary>How long the last <see cref="Fight"/> took: taking the presses, the fight itself and the answers, and nothing else.</summary>
+    public TimeSpan FightTook { get; private set; }
+
+    /// <summary>How many lie there; none after <see cref="StandUpAgain"/>.</summary>
+    public int Lying => _cell.Members.Count(m => IsDown(m.PlayerId));
+
     /// <summary>Takes his state of a turn, as his client sends it.</summary>
     public UpdateResult Step(uint turn, int id) => _cell.Update(id, new PlayerState(FightCrowd.ClientTurn(turn), _crowd.At(id)));
 
     /// <summary>How the server sees him move.</summary>
     public Movement MovementOf(int id) => _cell.MovementOf(id);
 
+    /// <summary>What the crowd presses in a turn, judged in it as the host has it done: after the states, and before the tick.</summary>
+    /// <returns>What happened, until the next turn.</returns>
+    public IReadOnlyList<FightEvent> Fight(uint turn)
+    {
+        var from = Stopwatch.GetTimestamp();
+        foreach (var press in _crowd.Presses)
+        {
+            _cell.Press(press.Who, (byte)press.Ability, (byte)((turn % byte.MaxValue) + 1), turn);
+        }
+
+        var events = _cell.RunFight(turn);
+        foreach (var (playerId, answer) in _cell.AnswersToTell())
+        {
+            _toPlayers.Add((playerId, true, answer));
+        }
+
+        FightTook = Stopwatch.GetElapsedTime(from);
+        return events;
+    }
+
+    /// <summary>
+    /// Whoever fell stands again, whole and cold, and everybody who has nobody marked marks. To be called after each turn, outside
+    /// the clock and the count of memory: so as many fight in every turn, and each one's state of the next is taken.
+    /// </summary>
+    public void StandUpAgain()
+    {
+        foreach (var id in _crowd.People.Keys)
+        {
+            if (IsDown(id))
+            {
+                _cell.Adopt(_cell.Release(id)! with { Suit = (byte)Condition.Fresh.Suit, Body = (byte)Condition.Fresh.Body, DownedAt = 0, CalledAt = 0, Fight = null });
+            }
+        }
+
+        // Of one who has marked somebody it changes nothing.
+        foreach (var id in _crowd.People.Keys)
+        {
+            _cell.Mark(id, _cell.Turn);
+        }
+    }
+
+    /// <summary>He presses the key of today's shot. Everybody is looked up for it, whether it goes or not; and it hits, for the crowd's walls are not here.</summary>
+    /// <returns>Whether it went.</returns>
+    public bool Fire(int id) => _cell.Fire(id) is not null;
+
     /// <summary>The tick, what each is to be sent of it, and all of that encoded, in its envelope too.</summary>
     /// <returns>How many bytes the messages are, without their envelopes.</returns>
     public long Turn(uint turn)
     {
-        var toPlayers = new List<(int PlayerId, bool Reliable, IMessage Message)>();
+        List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers = [.. _toPlayers];
+        _toPlayers.Clear();
         SendWorld(turn, toPlayers);
         long bytes = 0;
         foreach (var (playerId, reliable, message) in toPlayers)
@@ -79,6 +137,8 @@ internal sealed class FightServer
             throw new InvalidOperationException($"{id} perceives nobody to mark, so this crowd is no fight");
         }
     }
+
+    private bool IsDown(int id) => _cell.LastSeenOf(id)!.Body == (byte)BodyState.Downed;
 
     // Line for line as CellHost.SendWorld, but for the clock, which is the turn's.
     private void SendWorld(uint turn, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
