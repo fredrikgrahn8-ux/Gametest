@@ -8,7 +8,7 @@ and details marked * are the AI's own.
 wake. Who sends nothing wakes when the three minutes of 7.6 are over. Until the medic comes, waiting gives nothing.
 
 **Waking.** In the outpost, by the lockers*, whole and with a full suit*: today nothing mends a suit or a body, so one who
-woke hurt would stay hurt. No fee yet: one with no cells could not pay, and would lie there. Wear on the chips and the
+woke hurt would stay hurt. (Since step E6 a town mends whoever stands in it, in worlds with `"logOut": true`.) No fee yet: one with no cells could not pay, and would lie there. Wear on the chips and the
 30 minutes of immunity wait for the chips. The drone is words only.
 
 **What lies left** (7.6, 3.4). The backpack, as one thing: all your ore, and every tool, cell pack and cassette you carry,

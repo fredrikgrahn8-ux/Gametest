@@ -8,7 +8,7 @@ namespace Gametest.Rules.Gui;
 /// <summary>What the client knows of the outpost, made into what the screen needs: the place in reach, and what there is to do next.</summary>
 public static partial class GuiMatch
 {
-    /// <summary>What the old screen has no lines for, to be shown beside it: the outpost, the comrade who comes along, and the call for help with the backpacks.</summary>
+    /// <summary>What the old screen has no lines for, to be shown beside it: the outpost, the comrade who comes along, the call for help with the backpacks, and the way out and back in.</summary>
     /// <param name="state">The whole state.</param>
     /// <returns>That part of it.</returns>
     public static GuiState WithoutOldLines(GuiState state)
@@ -29,9 +29,11 @@ public static partial class GuiMatch
             ComradeSays = state.ComradeSays,
             KeysElsewhere = state.KeysElsewhere,
             Distress = state.Distress,
+            Leaving = state.Leaving,
+            Out = state.Out,
             Backpack = state.Backpack,
             OwnBackpack = state.OwnBackpack,
-            Word = state.Word is { Kind: WordKind.Deal or WordKind.BuoyCalls or WordKind.BuoysAhead or WordKind.BackpackGone or WordKind.Emptied or WordKind.Woke } || state is { Word.Kind: WordKind.Down, Distress: not null } ? state.Word : null,
+            Word = state.Word is { Kind: WordKind.Deal or WordKind.BuoyCalls or WordKind.BuoysAhead or WordKind.BackpackGone or WordKind.Emptied or WordKind.Woke or WordKind.BackHere } || state is { Word.Kind: WordKind.Down, Distress: not null } ? state.Word : null,
         };
     }
 

@@ -51,6 +51,21 @@ internal sealed partial class GuiLayout
         }
     }
 
+    // The card over the countdown, where both are to be seen: the countdown stands where it always does. Its marks have names of
+    // their own, since both are of the same part.
+    private void Over(GuiItem card)
+    {
+        var (count, begins, roof) = (marks.Count, cardBegins, TopOf(GuiPart.Doing, sizes.CardTop));
+        keySays = card.KeySays;
+        Doing(card, false);
+        cardBegins = Math.Min(begins, cardBegins);
+        var up = MathF.Ceiling(marks.Skip(count).Max(m => m.Box.End.Y) + sizes.ThingGap - roof);
+        for (var i = count; i < marks.Count; i++)
+        {
+            marks[i] = marks[i] with { Name = "over " + marks[i].Name, Box = marks[i].Box with { Position = marks[i].Box.Position - new Vector2(0, up) } };
+        }
+    }
+
     // It always begins in the same place, so that the key is found there, with Alt held too. Only a title that is too long can
     // move it. With the camera over the left shoulder it stands on the figure's other side: the figure has no room beside it
     // at the right when a wall presses the camera close. The word before the key is never outside.

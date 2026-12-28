@@ -10,6 +10,7 @@ public class SubjectsTests
     [InlineData(1, "state", "cell.1.state")]
     [InlineData(2, "handover", "cell.2.handover")]
     [InlineData(1, "shadows", "cell.1.shadows")]
+    [InlineData(2, "back", "cell.2.back")]
     public void ACellSubjectNamesTheServerAndTheKind(int server, string kind, string expected) =>
         Assert.Equal(expected, Subjects.Cell(server, kind));
 
@@ -101,6 +102,16 @@ public class SubjectsTests
         Assert.Equal(playerId, decoded.PlayerId);
         Assert.Equal(reliable, decoded.Reliable);
         Assert.Equal(payload, decoded.Payload);
+    }
+
+    // Which window it is for, and that the body is gone.
+    [Fact]
+    public void AnEnvelopeCarriesTheWindowAndThatTheBodyIsGone()
+    {
+        var decoded = Codec.DecodeEnvelope(Codec.EncodeEnvelope(new Envelope(5, true, [], 2, 9, 3, true)));
+
+        Assert.Equal((3, true), (decoded.Window, decoded.Gone));
+        Assert.Equal((0, false), (new Envelope(5, true, []).Window, new Envelope(5, true, []).Gone));
     }
 
     [Fact]

@@ -27,7 +27,7 @@ public class WorldFormTests
     private const string SaveTables = "FEB0E9B220909A9A5B27842D5EF9319373CEC602B6204486A22E2A418B2519D5";
     private const string LedgerTables = "2143CE98D38F90BE805FE2F38B4EDD0EA5DFF74D7E2B43E39AE2D8183DF76D7E";
     private const string SiloRow = "9AC40400010203CD01C2285A0AC30292010292CD012CCCFA92C3C2";
-    private const string PlayerRow = "DC00150793CD015E0CD1FF06CD12670702011E02CD125C92031292001C920002C4021100CD01C2CD177005C3CE1298BA18CE1298BA90C3919309CE1298B9B493CD019000D1FED4";
+    private const string PlayerRow = "DC00190793CD015E0CD1FF06CD12670702011E02CD125C92031292001C920002C4021100CD01C2CD177005C3CE1298BA18CE1298BA90C3919309CE1298B9B493CD019000D1FED4CE1298BBBCC3CE1298BAC2C3";
 
     private const string Casings = "CF2199E639CDB03E3EB13CDBEB565EA6294F9FF3FE3E98533B8F2BC83D245E7B";
     private const string BookedOnce = """
@@ -47,6 +47,14 @@ public class WorldFormTests
         place-crate-3: source:world-placed > ground, 1 crate-3 at 120 -340
         charge-thing-18: source:world-charged > thing:18, 28 cells at 0 0
         """;
+
+    // The same player as an earlier build of the form wrote it, before one could log out (e937a2f8): without its last four fields.
+    private const string OldPlayerRow = "DC00150793CD015E0CD1FF06CD12670702011E02CD125C92031292001C920002C4021100CD01C2CD177005C3CE1298BA18CE1298BA90C3919309CE1298B9B493CD019000D1FED4";
+
+    private static HandOver Whole { get; } = new(
+        7, new State(350, 12, -250), 4_711, Fence: 7, Place: 2, Helmet: 1, Suit: 30, Body: (byte)BodyState.Downed, ShotTurn: 4_700, Carried: [3, 18], ChargesWh: [0, 28], DrawnWh: [0, 2], Places: [17, 0], Ore: 450,
+        CellsWh: 6_000, Press: 5, PressSpent: true, DownedAt: 311_999_000, CalledAt: 311_999_120, Strolls: true, Sees: [new Sighting(9, 311_998_900, new State(400, 0, -300))],
+        LeavesAt: 311_999_420, Away: true, ReadyAt: 311_999_170, Lamp: true);
 
     [Fact]
     public void TheFormIsOne() => Assert.Equal("1", File.ReadAllText(Path.Combine(Root(), "cluster", "world-form")).TrimEnd());
@@ -79,9 +87,7 @@ public class WorldFormTests
     [Fact]
     public async Task ASavedPlayerIsWrittenAsTheForm()
     {
-        var player = new HandOver(
-            7, new State(350, 12, -250), 4_711, Fence: 7, Place: 2, Helmet: 1, Suit: 30, Body: (byte)BodyState.Downed, ShotTurn: 4_700, Carried: [3, 18], ChargesWh: [0, 28], DrawnWh: [0, 2], Places: [17, 0], Ore: 450,
-            CellsWh: 6_000, Press: 5, PressSpent: true, DownedAt: 311_999_000, CalledAt: 311_999_120, Strolls: true, Sees: [new Sighting(9, 311_998_900, new State(400, 0, -300))]);
+        var player = Whole;
         EveryFieldIsSet(player);
 
         IsAsWritten(PlayerRow, Assert.Single((await SavedAsync([new SavedPlayer(player, 0, -1, 0)], null)).Players).State);
@@ -107,6 +113,20 @@ public class WorldFormTests
     private static string AsText(BookRequest b) => string.Create(
         CultureInfo.InvariantCulture, $"{b.Key}: {b.From} > {b.To}, {b.Amount} {b.Asset} at {b.XCm} {b.ZCm}{string.Concat(b.And.Select(l => $"; {l.From} > {l.To}, {l.Amount} {l.Asset}"))}");
 
+    // The form is still one: a world from before is opened as it is, and nobody in it is leaving or has just come back.
+    [Fact]
+    public async Task ASavedPlayerFromBeforeOneCouldLogOutIsRead()
+    {
+        var saves = new MemorySaveStore();
+        await saves.SaveAsync([new SavedRow(7, 1, 7, 4_720, 0, -1, 0, Convert.FromHexString(OldPlayerRow))], CancellationToken.None);
+
+        var reply = Codec.DecodeInternal<LoadPlayersReply>((await new SavingModule(saves).AnswerSavingAsync(Subjects.SavingLoadPlayers, Codec.EncodeInternal(new LoadPlayersRequest([])), CancellationToken.None))!);
+
+        var read = Assert.Single(reply.Players);
+        Assert.Equal(Whole with { LeavesAt = 0, Away = false, ReadyAt = 0, Lamp = false }, read.Player);
+        Assert.Equal(4_720u, read.Turn);
+    }
+
     // As the saving module gives it to the store.
     private static async Task<(IReadOnlyList<SavedRow> Players, SavedThing? Thing)> SavedAsync(SavedPlayer[] players, SavedSilo? silo)
     {
@@ -128,5 +148,5 @@ public class WorldFormTests
 
     private static IEnumerable<string> Lines(string file) => File.ReadLines(Path.Combine(Root(), "cluster", file)).Select(l => l.Trim());
 
-    private static string Root([CallerFilePath] string here = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));
+    internal static string Root([CallerFilePath] string here = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));
 }

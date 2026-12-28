@@ -6,6 +6,7 @@ namespace Gametest.Rules.Gui;
 public static partial class GuiNow
 {
     private static Draft[] OfWord(GuiState state) => state is { Word.Kind: WordKind.Down, Distress: { } lies } ? [OfLying(lies)]
+        : state.Out == GuiOut.LoggedOut ? [new(new(GuiKind.Word, GuiPlace.Top, string.Empty, GuiWords.LoggedOut, [], null, null))]
         : SaidOver(state) is { } word && SaidOf(state, word) is { } said
         ? [StillSays(new(new(GuiKind.Word, GuiPlace.Top, string.Empty, said.Title, said.Facts, said.Why, null)), [.. GuiWords.FactsOnceKnown(word, said.Facts)])]
         : [];

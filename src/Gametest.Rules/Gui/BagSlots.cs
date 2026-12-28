@@ -12,8 +12,9 @@ public sealed record BagSlot(int Index, ThingKind? Kind, IReadOnlyList<int> Ids,
 /// <summary>
 /// Where each thing lies in the player's own backpack. How many slots are taken is the law's (<see cref="Backpack"/>), and this
 /// takes just as many; which ones is the player's, and nobody else is told: it is neither sent nor saved, and is kept while the
-/// game runs. A thing keeps its slot for as long as it is in the backpack. A new one goes on a begun pile of its kind, else in
-/// the first free slot. A pile grows and shrinks at the last of its slots, wherever that one has been put. Not thread-safe.
+/// match runs, so one who logs out and comes back finds the backpack packed anew. A thing keeps its slot for as long as it is in
+/// the backpack. A new one goes on a begun pile of its kind, else in the first free slot. A pile grows and shrinks at the last of
+/// its slots, wherever that one has been put. Not thread-safe.
 /// </summary>
 public sealed class BagSlots
 {

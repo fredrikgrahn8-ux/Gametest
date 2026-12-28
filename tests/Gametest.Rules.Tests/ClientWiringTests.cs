@@ -164,6 +164,13 @@ public partial class ClientWiringTests
         // Before the return for the only window.
         Assert.Matches(@"_Notification\(int what\)\n    \{\n        if \(what == NotificationWMWindowFocusOut\)\n        \{[^}]*bagHand\.LetGo\(\);", match);
         Assert.Matches(@"if \(!bagOpen\)\n        \{[^}]*bagHand\.LetGo\(\);\n            screen\.Point\(null\);\n        \}", Body("private void LookAtScreen(ulong now)"));
+
+        // The bag closes when the line is lost: a click takes the mouse again, and would hold something in a bag that nobody sees.
+        var lost = match.IndexOf("        lostBecause = reason;\n", StringComparison.Ordinal);
+        Assert.InRange(match.IndexOf("        bagOpen = false;\n", lost, StringComparison.Ordinal), lost, match.IndexOf("\n    }\n", lost, StringComparison.Ordinal));
+
+        // And its key does not open it again behind the way back in.
+        Assert.Contains("var pressed = Tapped(\"bag\") && hasControls && !oldScreen && lostBecause is null;", Body("private void ScreenKeys(ulong now)"), StringComparison.Ordinal);
     }
 
     // The comrade at the silo read of the alarm and heard none, and work went on sounding when the line was lost. What is told is told
@@ -280,4 +287,80 @@ public partial class ClientWiringTests
 
     [GeneratedRegex(@"\bTapped\(""(\w+)""\)")]
     private static partial Regex Tapped();
+
+    // Two windows of one player's must never stand at the gateway at once, and the new match opens the same port again.
+    [Fact]
+    public void WhoComesBackHasClosedTheOldLineAndTheOldPortFirst()
+    {
+        var leaving = ClientProject.RepoFile("client", "Match.Leaving.cs");
+        var goes = leaving.IndexOf("StartMenu.ComeBack(this, address, slot,", StringComparison.Ordinal);
+        Assert.InRange(leaving.IndexOf("connection?.Dispose();", StringComparison.Ordinal), 1, goes);
+        Assert.InRange(leaving.IndexOf("handoff?.Dispose();", StringComparison.Ordinal), 1, goes);
+        Assert.Contains("NewMatch(address, smokeRun: false, slot, from.HandoffPort,", ClientProject.RepoFile("client", "StartMenu.cs"), StringComparison.Ordinal);
+    }
+
+    // The way out is looked at before the screen and the work, so that Esc stops the work in the same frame.
+    [Fact]
+    public void TheWayOutIsAskedForBeforeTheScreenIsMade()
+    {
+        Assert.InRange(Match.IndexOf("LookAtLeaving((long)now);", StringComparison.Ordinal), 1, Match.IndexOf("        LookAtScreen(now);", StringComparison.Ordinal));
+        foreach (var call in new[] { "LeavingEscape();", "LeavingPress(@event);", "CloseWayOut();", "TakeLeaving(told);", "lostBecause = reason;", "serverTurn = positions.Turn;" })
+        {
+            Assert.Contains(call, Match, StringComparison.Ordinal);
+        }
+    }
+
+    // A press is judged in one place, whatever else it does; what E does on the screen while it counts is that same press, and is not sent twice.
+    [Fact]
+    public void ThatOneStaysIsSaidInOnePlace()
+    {
+        var leaving = ClientProject.RepoFile("client", "Match.Leaving.cs");
+        Assert.Contains("leaving.Press(", leaving, StringComparison.Ordinal);
+
+        // The keys that play and stop music have no physical code, and would pass for a key without a name.
+        Assert.Contains("(key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode).ToString()", leaving, StringComparison.Ordinal);
+        Assert.Contains("leaving.Escape(hasPlace: !GuiNow.Counts(screenState));", leaving, StringComparison.Ordinal);
+        Assert.All(MatchFiles, f => Assert.DoesNotContain("AskToLogOut(", f, StringComparison.Ordinal));
+        Assert.All(MatchFiles, f => Assert.DoesNotContain("leaving.Press(", f, StringComparison.Ordinal));
+    }
+
+    // The thirty seconds count from the cross. What is taken down after it can fail, as the engine did with a lamp that was lit,
+    // and then the servers heard nothing for five seconds more.
+    [Fact]
+    public void TheGoodbyeIsSaidAtTheCrossAndNotAfterTheRestIsTakenDown()
+    {
+        var told = Match.IndexOf("if (what == NotificationWMCloseRequest)", StringComparison.Ordinal);
+        Assert.InRange(told, 1, Match.IndexOf("if (smoke || slot is null || timeline is not null)", told, StringComparison.Ordinal));
+        var block = Match[told..Match.IndexOf('}', told)];
+        Assert.Contains("connection?.Dispose();", block, StringComparison.Ordinal);
+        Assert.Contains("connection = null;", block, StringComparison.Ordinal);
+    }
+
+    // Who has just come back is told "ready in" at the silo, and is not drawn at work that the server does not let them do.
+    [Fact]
+    public void NobodyIsDrawnAtWorkThatIsNotYetTheirs() =>
+        Assert.Contains("HoldsWork = workHeld && leaving.MayShoot(serverTurn),", Match, StringComparison.Ordinal);
+
+    // The shot that is heard, and the wait after it, are for one that the server fires.
+    [Fact]
+    public void TheShotsSoundAndItsWaitAskTheSameRule()
+    {
+        var (gui, sound) = (ClientProject.RepoFile("client", "MatchGui.cs"), ClientProject.RepoFile("client", "Match.Sound.cs"));
+        Assert.Contains("leaving.MayShoot(serverTurn) && AimedShot.CanFire(", gui, StringComparison.Ordinal);
+        Assert.Contains("target && ShotIsFired(target, ", gui, StringComparison.Ordinal);
+        Assert.Contains("return ShotIsFired(target, ", sound, StringComparison.Ordinal);
+        Assert.Single(MatchFiles, f => f.Contains("AimedShot.CanFire(", StringComparison.Ordinal));
+    }
+
+    // The old land gives the engine's settings back when it goes: after the new one has said what it wants, all would be made once more.
+    [Fact]
+    public void TheOldMatchIsGoneBeforeTheOneThatComesBackIsMadeReady()
+    {
+        var menu = ClientProject.RepoFile("client", "StartMenu.cs");
+        Assert.Contains("Swap(from, match, oldFirst: true);", menu, StringComparison.Ordinal);
+        Assert.InRange(menu.IndexOf("tree.Root.RemoveChild(from);", StringComparison.Ordinal), 1, menu.IndexOf("tree.Root.AddChild(to);", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheLampIsAsTheBodyHasIt() => Assert.Contains("lampWanted = w.Lamp;", Match, StringComparison.Ordinal);
 }

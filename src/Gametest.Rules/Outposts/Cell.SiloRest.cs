@@ -36,6 +36,7 @@ public sealed partial class Cell
     /// <returns>The booking or the answer; neither when the press is ignored.</returns>
     public (BookRequest? Booking, Emptied? Told) TryFetchOre(int playerId, BookedBy by, uint turn)
     {
+        Stays(playerId);
         if (!TakesOre || !silo.Done || !members.TryGetValue(playerId, out var member) || member.Condition.Body == BodyState.Downed)
         {
             return default;

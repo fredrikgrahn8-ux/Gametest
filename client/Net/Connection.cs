@@ -60,6 +60,9 @@ public sealed class Connection : IDisposable
     /// <summary>Sends a <see cref="Mark"/> or a <see cref="ClearMark"/>, reliably and in order.</summary>
     public void SendReliable(IMessage message) => SendPayload(Codec.Encode(message), DeliveryMethod.ReliableOrdered);
 
+    /// <summary>Closes the socket without a goodbye, as when the line breaks: the gateway finds out by itself.</summary>
+    public void Break() => manager.Stop(false);
+
     /// <summary>Says goodbye to the gateway and closes the socket.</summary>
     public void Dispose() => manager.Stop(true);
 

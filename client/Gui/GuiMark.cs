@@ -5,7 +5,7 @@ namespace Gametest.Client.Gui;
 /// <summary>The part of the screen a mark belongs to.</summary>
 internal enum GuiPart
 {
-    /// <summary>The card or the countdown.</summary>
+    /// <summary>The card or the countdown, or the card over it.</summary>
     Doing,
 
     /// <summary>Someone notices the player.</summary>

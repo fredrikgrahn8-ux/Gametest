@@ -211,7 +211,7 @@ public class CellHostKeepsTests
         await BookAsync(ThingBookings.FillSilo());
         await BookAsync(OutpostBookings.StartOre(1, 300));
         await OneCellServer.SavedAsync(saves, 2, Wearing(suit, tool) with { State = OneCellServer.FarOut, Body = (byte)BodyState.Downed, Suit = 0, Ore = 300, DownedAt = OneCellServer.Ago(5_010) });
-        var world = await ResumedAsync();
+        var world = await OneCellServer.ResumedAsync(saves, Preset.Parse("""{ "name": "one", "outpost": true, "distress": true, "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ] }"""));
         var reply = world.Join(1);
         Assert.Equal((OneCellServer.FarOut, (byte)BodyState.Downed), (reply.Place, reply.Body));
 
@@ -360,16 +360,6 @@ public class CellHostKeepsTests
         Assert.Single(told.Places, p => p != 0);
         await next.UntilAsync(() => next.Saves.Any(s => s.Players.Length > 0));
         Assert.Contains(Hand, next.Saves.First(s => s.Players.Length > 0).Players[0].Player.Places);
-    }
-
-    // What the world module knows when it has read the players that are kept.
-    private async Task<World> ResumedAsync()
-    {
-        var preset = Preset.Parse("""{ "name": "one", "outpost": true, "distress": true, "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ] }""");
-        var world = new World(preset, new Registry(preset.Partition, preset.CellManager));
-        var reply = await new SavingModule(saves).AnswerSavingAsync(Subjects.SavingLoadPlayers, Codec.EncodeInternal(new LoadPlayersRequest([])), CancellationToken.None);
-        world.Resume(Codec.DecodeInternal<LoadPlayersReply>(reply!).Players);
-        return world;
     }
 
     private async Task BookAsync(BookRequest booking) =>

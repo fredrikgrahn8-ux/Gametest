@@ -85,7 +85,8 @@ public sealed class Persons
             }
 
             // One who was given by the saving service has not left since this gateway began, and does not wait. When the gateway
-            // alone started again the cell server still has the player and passes over its join: its window waits until reopened.
+            // alone started again the cell server still has the player: where a body outlives its window the window is welcomed to
+            // it, and else the join is passed over and the window waits until reopened.
             return (id, true, leftAtMs.TryGetValue(id, out var leftAt) ? Math.Max(0, leftAt + QuietMs - nowMs) : 0, drop);
         }
 

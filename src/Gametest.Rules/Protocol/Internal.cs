@@ -24,7 +24,8 @@ public sealed record JoinRequest(
 /// World module to gateway: the cell server that owns the player's place, the place, the place's number in the
 /// preset, counted from 1 (0 when it is not known, such as past place 255), and the player's helmet (a
 /// <see cref="HelmetKind"/> as a byte). For a player who has been here before the place is where it was last judged to
-/// be, and <paramref name="Suit"/>, <paramref name="Body"/> and <paramref name="CalledAt"/> what it was then (<see cref="LastSeen"/>).
+/// be, and <paramref name="Suit"/>, <paramref name="Body"/> and <paramref name="CalledAt"/> what it was then (<see cref="LastSeen"/>);
+/// <paramref name="Returns"/> says that it is such a one.
 /// </summary>
 [MessagePackObject]
 public sealed record JoinReply(
@@ -34,9 +35,22 @@ public sealed record JoinReply(
     [property: Key(3)] byte Helmet = 0,
     [property: Key(4)] byte Suit = 100,
     [property: Key(5)] byte Body = 0,
-    [property: Key(6)] uint CalledAt = 0) : IInternalMessage
+    [property: Key(6)] uint CalledAt = 0,
+    [property: Key(7)] bool Returns = false) : IInternalMessage
 {
     public bool IsValid() => Server > 0 && HelmetByte.IsValid(Helmet) && LastSeen.IsCondition(Suit, Body);
+}
+
+/// <summary>
+/// Gateway to cell server, in the envelope of <c>cell.&lt;n&gt;.taken</c>, when nobody sits at the window of the player whose
+/// cells came there from a server that fell: no state will come, and the cell server takes it up by itself. The envelope is empty
+/// when somebody does.
+/// </summary>
+/// <param name="Away">Whether the player has no window, or one that is not welcomed yet.</param>
+[MessagePackObject]
+public sealed record Taken([property: Key(0)] bool Away) : IInternalMessage
+{
+    public bool IsValid() => true;
 }
 
 /// <summary>
@@ -93,7 +107,8 @@ public sealed record AssignmentReply(
 /// place number (0 when it is not known), its helmet (a <see cref="HelmetKind"/> as a byte), its suit and body
 /// (a <see cref="BodyState"/> as a byte), fresh from before the suit, and the server turn of its last aimed shot,
 /// 0 for none, the ids of the crates it carries, its last press of the work key and whether it has worked under it, for one
-/// who is down the turns it fell and called for help in, whether it strolls, and whom it had in sight.
+/// who is down the turns it fell and called for help in, whether it strolls, whom it had in sight, how it is with its leaving,
+/// and whether its lamp is wanted on.
 /// </summary>
 [MessagePackObject]
 public sealed record HandOver(
@@ -117,7 +132,11 @@ public sealed record HandOver(
     uint DownedAt = 0,
     uint CalledAt = 0,
     bool Strolls = false,
-    Sighting[]? Sees = null) : IInternalMessage
+    Sighting[]? Sees = null,
+    uint LeavesAt = 0,
+    bool Away = false,
+    uint ReadyAt = 0,
+    bool Lamp = false) : IInternalMessage
 {
     /// <summary>The ids of the crates the player carries; none from a server from before the things.</summary>
     [Key(9)]
@@ -170,6 +189,22 @@ public sealed record HandOver(
     [Key(20)]
     public Sighting[] Sees { get; init; } = Sees ?? [];
 
+    /// <summary>The server turn the player's body goes in; 0 while it stays, and from an older server.</summary>
+    [Key(21)]
+    public uint LeavesAt { get; init; } = LeavesAt;
+
+    /// <summary>Whether the player's window was gone; false from an older server.</summary>
+    [Key(22)]
+    public bool Away { get; init; } = Away;
+
+    /// <summary>The server turn from which one who came back works and shoots again; 0 for one who did not, and from an older server.</summary>
+    [Key(23)]
+    public uint ReadyAt { get; init; } = ReadyAt;
+
+    /// <summary>Whether the player's last state wanted the lamp on, so that the lamp of one whose window is gone stays as it was; false from an older server.</summary>
+    [Key(24)]
+    public bool Lamp { get; init; } = Lamp;
+
     public bool IsValid() =>
         PlayerId > 0 && HelmetByte.IsValid(Helmet) && ConditionBytes.IsValid(Suit, Body) && Carried is not null
         && ChargesWh is not null && DrawnWh is not null
@@ -204,9 +239,13 @@ public sealed record HandOver(
         && DownedAt == other.DownedAt
         && CalledAt == other.CalledAt
         && Strolls == other.Strolls
-        && Sees.SequenceEqual(other.Sees);
+        && Sees.SequenceEqual(other.Sees)
+        && LeavesAt == other.LeavesAt
+        && Away == other.Away
+        && ReadyAt == other.ReadyAt
+        && Lamp == other.Lamp;
 
-    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length, Ore, CellsWh, (Press, PressSpent, DownedAt, CalledAt, Strolls)));
+    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length, Ore, CellsWh, (Press, PressSpent, DownedAt, CalledAt, Strolls, LeavesAt, Away, (ReadyAt, Lamp))));
 }
 
 /// <summary>

@@ -43,8 +43,8 @@
 
 | Not kept | What one sees |
 |---|---|
-| Where one stood | in town, as the spec says, also for one who stood far out with ore |
-| The wear of the suit and the body | whole again |
+| Where one stood | in town, as the spec says, also for one who stood far out with ore. **Changed by step E6** (`2026-12-26-log-out.md`): with `"logOut": true`, as in `evening`, one stands where one stood |
+| The wear of the suit and the body | whole again; with `"logOut": true` as they were for one who closed out of town, and whole for one in town: a town mends (the owner, 27 December 2026) |
 | One who lay down | awake in town at once; the backpack lies where one fell |
 | A half-done step | begins over; done steps stay done |
 | Alarms, the safe run, footprints, who had seen whom | gone |

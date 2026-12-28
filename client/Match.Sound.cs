@@ -192,9 +192,7 @@ public partial class Match
             return false;
         }
 
-        var turns = (int)Math.Min(secondsSince * 1000 / TurnClock.TurnMilliseconds, int.MaxValue);
-        var metres = new Vector2((target.State.XCm / 100f) - x, (target.State.ZCm / 100f) - z).Length();
-        return AimedShot.CanFire(true, (int)(metres * 100), turns, downed ? BodyState.Downed : BodyState.Healthy);
+        return ShotIsFired(target, secondsSince * 1000);
     }
 
     /// <summary>Counts what has happened, by looking at what the match shows from one frame to the next.</summary>
