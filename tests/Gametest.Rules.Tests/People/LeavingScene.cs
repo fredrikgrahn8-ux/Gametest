@@ -132,7 +132,7 @@ internal sealed class LeavingScene
         while (Turn < turn - 1)
         {
             RunTurn();
-            Assert.True(!Cell.Leaving(Turn).Contains(player), $"player {player} goes at turn {Turn} already, not at {turn}");
+            Assert.False(Cell.Leaving(Turn).Contains(player), $"player {player} goes at turn {Turn} already, not at {turn}");
         }
 
         RunTurn();
