@@ -561,6 +561,66 @@ public class CellBesideTests
     }
 
     // It fell and stands up again at its start, which is at the silo, and nobody was told anything in between.
+    // The window is closed with the cross while a thing or ore is between the bag and the silo. The body does not go before the ledger has
+    // answered, and what was on its way has then gone over, once; whoever comes back opens the box anew and sees it as it is.
+    [Theory]
+    [InlineData(BesideDo.In, true, false)]
+    [InlineData(BesideDo.In, false, false)]
+    [InlineData(BesideDo.Out, true, false)]
+    [InlineData(BesideDo.Out, false, false)]
+    [InlineData(BesideDo.In, true, true)]
+    [InlineData(BesideDo.In, false, true)]
+    [InlineData(BesideDo.Out, true, true)]
+    [InlineData(BesideDo.Out, false, true)]
+    public void AWindowClosedWhileSomethingGoesOverLosesNothing(BesideDo way, bool isThing, bool isBackBefore)
+    {
+        var world = new DistressWorld(logOut: true);
+        world.OpenSilo(425, 500);
+        world.Join(1, At, rows: [1]);
+        if (way == BesideDo.Out && isThing)
+        {
+            world.Beside(1, BesideDo.In, Tool(1));
+            world.Run(3);
+        }
+
+        world.Beside(1, BesideDo.Open);
+        world.Run(1);
+        world.Unanswered = true;
+        Assert.Equal((null, ThingRefusal.None), world.Beside(1, way, isThing ? Tool(1) : 0, 50));
+        world.CloseWindow(1);
+        world.Run((LogOut.Seconds * 1_000 / TurnClock.TurnMilliseconds) + 20);
+        Assert.True(world.Has(1), "it went with something on its way");
+        if (isBackBefore)
+        {
+            world.OpenWindow(1, world.Turn);
+            world.Run(2);
+        }
+
+        world.Unanswered = false;
+        world.Run(60);
+        if (!isBackBefore)
+        {
+            Assert.False(world.Has(1));
+            world.OpenWindow(1, world.Turn);
+        }
+
+        world.Run(60);
+        Assert.Equal(!isBackBefore, world.Opened[^1].HadGone);
+        var (ore, left) = isThing ? (425, 75) : way == BesideDo.In ? (375, 125) : (500, 0);
+        BothHave(world, 1, ore, left);
+        var isInside = isThing && way == BesideDo.In;
+        Assert.Equal(isInside ? [] : [Tool(1)], world.Cell(1).CarriedBy(1));
+        Assert.Equal(isInside ? InTheSilo : LedgerAccount.Player(1), world.Holder(Tool(1)));
+
+        Assert.Equal((byte)BesideKind.Silo, Told(world, 1).Kind);
+        var shown = world.ToldTo<BesideNow>(1).Count();
+        world.Run(30);
+        Assert.Equal(shown, world.ToldTo<BesideNow>(1).Count());
+        world.Beside(1, BesideDo.Open);
+        world.Run(1);
+        Assert.Equal((left, isInside ? 1 : 0), (Told(world, 1).Ore, Inside(world, 1).Length));
+    }
+
     [Fact]
     public void WhoStandsUpAtItsStartHasItShut()
     {
