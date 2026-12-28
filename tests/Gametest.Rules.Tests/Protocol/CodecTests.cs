@@ -1006,6 +1006,18 @@ public class CodecTests
     }
 
     [Fact]
+    public void AThrowAwayRoundTripsWithTheUnionTagFortyNine()
+    {
+        foreach (var press in new[] { new ThrowAway(7), new ThrowAway(0, 50) })
+        {
+            Assert.Equal(press, MessagePackSerializer.Deserialize<IMessage>(Codec.Encode(press)));
+            var fields = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(press))!;
+            Assert.Equal(49, Convert.ToInt32(fields[0], CultureInfo.InvariantCulture));
+            Assert.Equal([(long)press.Thing, press.Ore], ((object[])fields[1]).Select(f => Convert.ToInt64(f, CultureInfo.InvariantCulture)));
+        }
+    }
+
+    [Fact]
     public void AJobSaysHowManyThingsLieInTheSiloAndAnOldOneNone()
     {
         var sent = (JobNow)MessagePackSerializer.Deserialize<IMessage>(Codec.Encode(new JobNow(4, 0, false, 0, Inside: 3)))!;

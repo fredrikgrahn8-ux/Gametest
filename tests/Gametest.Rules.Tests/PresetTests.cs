@@ -372,7 +372,7 @@ public class PresetTests
 
         Assert.Equal(name, preset.Name);
         Assert.Equal(original.Places, preset.Places);
-        Assert.Equal(WithoutNameAndCrates(from), WithoutNameAndCrates(name));
+        Assert.Equal(WithoutWhatIsTheBots(from), WithoutWhatIsTheBots(name));
         Assert.Equal((bots / 2) + 4, preset.Crates.Count);
         Assert.All(preset.Crates.Take(bots / 2), c => Assert.Equal(CrateRecipe.First, c.Recipe));
         Assert.Equal(CellThings.Pack, preset.Crates[15].Recipe);
@@ -432,11 +432,12 @@ public class PresetTests
     }
 
     // A preset file as JSON text without its "name" and "crates": the rest must be the same as the preset it copies.
-    private static string WithoutNameAndCrates(string name)
+    private static string WithoutWhatIsTheBots(string name)
     {
         var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(RepoRoot(), "cluster", "presets", $"{name}.json")))!.AsObject();
         node.Remove("name");
         node.Remove("crates");
+        node.Remove("handToHand");
         return node.ToJsonString();
     }
 

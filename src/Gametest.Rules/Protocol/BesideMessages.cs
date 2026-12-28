@@ -38,6 +38,18 @@ public sealed record BesideNow(
     [property: Key(3)] int Ore,
     [property: Key(4)] int[] ChargesWh) : IMessage;
 
+/// <summary>
+/// Client to server, reliable: one thing out of the bag, or ore out of it, is thrown away for good, wherever the player stands.
+/// The client has asked before it sends this. It is answered by a <see cref="BackpackNow"/>, once the ledger has booked it or when
+/// it is refused; when nothing comes of ore, by an <see cref="Emptied"/>.
+/// </summary>
+/// <param name="Thing">The thing, or 0 for ore.</param>
+/// <param name="Ore">The ore, at most a slot's of the bag.</param>
+[MessagePackObject]
+public sealed record ThrowAway(
+    [property: Key(0)] int Thing,
+    [property: Key(1)] int Ore = 0) : IMessage;
+
 /// <summary>What can stand open beside the bag. The values are fixed; 1 to 3 are kept for the locker, a backpack that lies there and a trader's shelf.</summary>
 public enum BesideKind : byte
 {

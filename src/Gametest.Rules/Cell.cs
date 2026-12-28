@@ -1402,8 +1402,8 @@ public sealed partial class Cell
     /// <summary>
     /// The carried cell a member's lamp draws from now (<see cref="Lamp.DrawFrom"/>): when its last taken state wanted
     /// the lamp, it was heard within <see cref="LampHeardTurns"/> of <see cref="Turn"/> or its window is known to be gone
-    /// (<see cref="WindowLeft"/>), and it is not downed. 0 when
-    /// the lamp is off or out, and for a player that is not a member.
+    /// (<see cref="WindowLeft"/>), and it is not downed. What is on its way out of the bag is passed over, so
+    /// that its charge stands still. 0 when the lamp is off or out, and for a player that is not a member.
     /// </summary>
     public int LampOf(int playerId) => members.TryGetValue(playerId, out var member) ? LampOf(member) : 0;
 
@@ -1416,7 +1416,7 @@ public sealed partial class Cell
             return 0;
         }
 
-        return Lamp.DrawFrom([.. member.Carried.Where(id => !IsAtDesk(id)).Select(id => (id, KindOf(id), ChargeOf(id)))]);
+        return Lamp.DrawFrom([.. member.Carried.Where(id => !IsOnItsWayOut(id)).Select(id => (id, KindOf(id), ChargeOf(id)))]);
     }
 
     // A thing's kind by its recipe; a crate when the recipe is not known.
@@ -1872,7 +1872,7 @@ public sealed partial class Cell
 
     /// <summary>
     /// The ledger's answer to the booking with <paramref name="key"/>, in <paramref name="turn"/>. Booked applies it:
-    /// ground to backpack, backpack to ground at the place, or backpack to backpack; a member no longer here is left
+    /// ground to backpack, backpack to ground at the place, backpack to backpack, or out of the world; a member no longer here is left
     /// out. Any other answer changes nothing: Lacking on a put-down or a hand-over is not yours, the rest not free. The
     /// thing is no longer pending either way. A Duplicate for a key that was <paramref name="resent"/> is its own
     /// earlier send, booked with its reply lost, and is applied as Booked. Returns a <see cref="BackpackNow"/> for each
@@ -1908,6 +1908,7 @@ public sealed partial class Cell
         SettleLocker(thing, move);
         SettleBank(thing, move);
         SettleBeside(thing, move);
+        SettleAway(thing, move);
         if (move.Gives && members.TryGetValue(move.Actor, out var giver))
         {
             giver.Carried.Remove(thing);
@@ -3828,13 +3829,14 @@ internal enum ThingMove
     Withdraw,
     ToBox,
     FromBox,
+    Away,
 }
 
 // A booking on its way: its key, the move, who acts, who gets it (the actor for a pick-up) and where it goes down.
 internal sealed record PendingThing(string Key, ThingMove Move, int Actor, int Receiver, int XCm, int ZCm)
 {
     // Whether the actor gives the thing away, and whether the receiver gets it into its hands.
-    public bool Gives => Move is ThingMove.PutDown or ThingMove.Give or ThingMove.ToLocker or ThingMove.Deposit or ThingMove.ToBox;
+    public bool Gives => Move is ThingMove.PutDown or ThingMove.Give or ThingMove.ToLocker or ThingMove.Deposit or ThingMove.ToBox or ThingMove.Away;
 
     public bool Gains => Move is ThingMove.PickUp or ThingMove.Give or ThingMove.FromLocker or ThingMove.Withdraw or ThingMove.FromBox;
 

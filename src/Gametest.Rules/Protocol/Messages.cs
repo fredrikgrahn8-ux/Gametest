@@ -73,6 +73,7 @@ public readonly record struct State(
 [UnionTag(typeof(TrialNow), 46)]
 [UnionTag(typeof(BesidePress), 47)]
 [UnionTag(typeof(BesideNow), 48)]
+[UnionTag(typeof(ThrowAway), 49)]
 public interface IMessage
 {
 }
@@ -540,7 +541,8 @@ public sealed record PickUp([property: Key(0)] int ThingId) : IMessage;
 
 /// <summary>
 /// Client to server, reliable: put the carried crate <paramref name="ThingId"/> down at the player's feet; 0 for the
-/// first crate carried. The answer is a <see cref="BackpackNow"/>.
+/// first crate carried. The answer is a <see cref="BackpackNow"/>. Only a bots' world does it (<see cref="Preset.HandToHand"/>);
+/// in any other the answer is that it is not free.
 /// </summary>
 [MessagePackObject]
 public sealed record PutDown([property: Key(0)] int ThingId) : IMessage;

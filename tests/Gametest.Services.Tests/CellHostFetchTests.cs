@@ -153,6 +153,27 @@ public class CellHostFetchTests
         Assert.Equal((byte)ThingRefusal.NotFree, told.Select(t => t.Message).OfType<BackpackNow>().First(b => b.Refusal != 0).Refusal);
     }
 
+    // Nor does ore that was to be thrown away stay on its way: the next press is as the first, and the player has all it had.
+    [Fact]
+    public async Task AFullOutboxHoldsNoThrownOre()
+    {
+        var cell = OneAtTheOpenSilo();
+        cell.TakeThings(new([], [new(LedgerAccount.Player(1), LedgerAssets.Ore, 60), new(LedgerAccount.Thing(Silo.ThingId), LedgerAssets.Ore, 25)]), cell.Turn + 1);
+        var (told, log) = await WithAFullOutbox(cell, async (sends, told) =>
+        {
+            for (var presses = 1; presses <= 2; presses++)
+            {
+                sends(1, new ThrowAway(0, 50));
+                await Until(() => told.Count(t => t.Message is Emptied) >= presses);
+            }
+        });
+
+        Assert.Equal(Enumerable.Repeat(new Emptied((byte)EmptiedWhat.OneAtATime), 2), told.Select(t => t.Message).OfType<Emptied>());
+        Assert.Equal(2, log.Split(Environment.NewLine).Count(l => l.Contains("; throw-ore-1-1-10-", StringComparison.Ordinal) && l.EndsWith(" is taken back", StringComparison.Ordinal)));
+        Assert.Equal(60, cell.OreOf(1));
+        Assert.False(cell.HasPendingThings(1));
+    }
+
     private static async Task Until(Func<bool> done)
     {
         for (var i = 0; i < 100 && !done(); i++)

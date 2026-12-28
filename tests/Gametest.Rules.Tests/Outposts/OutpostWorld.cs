@@ -67,10 +67,11 @@ internal sealed class OutpostWorld
 
     public long Ore(string account) => Book.BalanceOf(account, LedgerAssets.Ore);
 
+    // Nothing is made or lost: all the ore the silo held is somewhere, but for what was thrown away, and that is counted too.
     public void Holds()
     {
         Assert.True(Book.Sum().Holds);
         Assert.True(Book.Sum(LedgerAssets.Ore).Holds);
-        Assert.Equal(Silo.Ore, Book.Sum(LedgerAssets.Ore).Exists);
+        Assert.Equal(Silo.Ore, Book.Sum(LedgerAssets.Ore).Exists + Ore(BoxBookings.ThrownAway));
     }
 }

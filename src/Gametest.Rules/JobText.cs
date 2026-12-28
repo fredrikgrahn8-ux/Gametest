@@ -494,10 +494,14 @@ public static class JobText
     {
         ArgumentNullException.ThrowIfNull(moved);
         var (player, message) = (moved.PlayerId, moved.Message);
-        return moved.Goes == OreGoes.FromSilo ? FetchLine(player, message)
-            : (EmptiedWhat)message.What == EmptiedWhat.Took
-                ? string.Create(CultureInfo.InvariantCulture, $"ore: player {player} put {message.Ore} ore back in the silo, {message.OreLeft} there")
-                : string.Create(CultureInfo.InvariantCulture, $"ore: player {player} put nothing back in the silo: {(EmptiedWhat)message.What}");
+        return (moved.Goes, (EmptiedWhat)message.What) switch
+        {
+            (OreGoes.FromSilo, _) => FetchLine(player, message),
+            (OreGoes.ToSilo, EmptiedWhat.Took) => string.Create(CultureInfo.InvariantCulture, $"ore: player {player} put {message.Ore} ore back in the silo, {message.OreLeft} there"),
+            (OreGoes.ToSilo, _) => string.Create(CultureInfo.InvariantCulture, $"ore: player {player} put nothing back in the silo: {(EmptiedWhat)message.What}"),
+            (_, EmptiedWhat.Took) => string.Create(CultureInfo.InvariantCulture, $"ore: player {player} threw {message.Ore} ore away for good"),
+            _ => string.Create(CultureInfo.InvariantCulture, $"ore: player {player} threw nothing away: {(EmptiedWhat)message.What}"),
+        };
     }
 
     /// <summary>The words for a change of the silo's hand: a takeover, a hand going on after another, or one joining another beside it.</summary>

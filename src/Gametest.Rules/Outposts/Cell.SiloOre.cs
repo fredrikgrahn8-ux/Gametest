@@ -11,7 +11,7 @@ public sealed partial class Cell
 
     // Whether a loss, a take or a fetch of the silo's ore, or ore put back, is on its way to the ledger, or is still to be sent there.
     private bool SiloOreIsOnItsWay =>
-        oreLosses.Count > 0 || oreTakes.Count > 0 || fetches.Count > 0 || unbookedLosses is not null || unbookedTakes is not null || takesToBookAgain.Count > 0;
+        oreLosses.Count > 0 || oreTakes.Count > 0 || fetches.Values.Any(f => f.Goes != OreGoes.Away) || unbookedLosses is not null || unbookedTakes is not null || takesToBookAgain.Count > 0;
 
     // The copy by the ledger's figure of a turn. Not while any of it is on its way, nor by an answer from before the last
     // one was settled. A shut silo: never more than the figure, and up to it when this cell took off a loss that was off already;

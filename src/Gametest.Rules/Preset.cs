@@ -53,6 +53,9 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
     /// <summary>Whether a body outlives its window and stands for <see cref="Gametest.Logic.Outposts.LogOut"/> seconds; the preset's "logOut". Without it a closed window's body goes in the same turn.</summary>
     public bool LogOut { get; init; }
 
+    /// <summary>Whether a player puts a thing on the ground (<see cref="Gametest.Rules.Protocol.PutDown"/>); the preset's "handToHand", which only the bots' presets have.</summary>
+    public bool HandToHand { get; init; }
+
     /// <summary>When one who fell stands up and when all are whole, in a world where a fall costs nothing; the preset's "trial", null without. Never with the outpost.</summary>
     public TrialRules? Trial { get; init; }
 
@@ -153,6 +156,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             BuoyLine = file.BuoyLine,
             Distress = file.Distress,
             LogOut = file.LogOut,
+            HandToHand = file.HandToHand,
             Trial = file.Trial?.ToRules(),
             Crates = [.. (file.Crates ?? []).Select((c, i) => (i + 1, c.XCm, c.ZCm, ParseRecipe(c.Recipe, i + 1)))],
             Charges = [.. (file.Crates ?? []).Select((c, i) => (Id: i + 1, ChargeWh: ParseCharge(c, i + 1))).Where(c => c.ChargeWh >= 0)],
@@ -198,7 +202,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
         _ => throw new InvalidDataException($"Place {placeNumber} of the preset has the helmet \"{helmet}\"; it can be simple or sensor."),
     };
 
-    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather, bool WorkSites, bool Silo, List<CrateFile>? Crates, bool Repair, bool Outpost, int StartOre, bool BuoyLine, bool Distress, bool LogOut, bool Car, TrialFile? Trial);
+    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather, bool WorkSites, bool Silo, List<CrateFile>? Crates, bool Repair, bool Outpost, int StartOre, bool BuoyLine, bool Distress, bool LogOut, bool Car, TrialFile? Trial, bool HandToHand);
 
     // A crate's "recipe": "first" or "heavy", in lower case; a missing one is first, any other value is refused.
     private static CrateRecipe ParseRecipe(string? recipe, int crateNumber) => recipe switch

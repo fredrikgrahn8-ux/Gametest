@@ -204,6 +204,19 @@ public sealed partial class Cell
             return ThingRefusal.DoesNotGoThere;
         }
 
+        if (WhyNotOutOfTheBag(member, thingId) is { } refusal)
+        {
+            return refusal;
+        }
+
+        var there = inTheSilo.Union(pending.Where(p => p.Value.Move == ThingMove.ToBox).Select(p => p.Key)).Append(thingId);
+        return Backpack.SlotsUsed([.. there.Select(id => Packed.Of(recipes[id]))], 0) > Gametest.Logic.Work.Silo.Squares - 1 ? ThingRefusal.NoSlot : null;
+    }
+
+    // Why a thing does not leave the bag, for the silo or for good; null when it may: it is not carried, it is on its way or of no
+    // known kind, it is being put on or taken off, or it is worn or in a hand.
+    private ThingRefusal? WhyNotOutOfTheBag(Member member, int thingId)
+    {
         if ((thingId < 1 ? ThingRefusal.NotYours : CarriedOne(member, thingId)) is { } refusal)
         {
             return refusal;
@@ -214,18 +227,9 @@ public sealed partial class Cell
             return ThingRefusal.NotFree;
         }
 
-        if (member.Gear.Moving is { } moving && (moving.Thing == thingId || moving.Out == thingId))
-        {
-            return ThingRefusal.Busy;
-        }
-
-        if (PlaceIn(member.Gear, thingId) != GearPlace.None)
-        {
-            return ThingRefusal.DoesNotGoThere;
-        }
-
-        var there = inTheSilo.Union(pending.Where(p => p.Value.Move == ThingMove.ToBox).Select(p => p.Key)).Append(thingId);
-        return Backpack.SlotsUsed([.. there.Select(id => Packed.Of(recipes[id]))], 0) > Gametest.Logic.Work.Silo.Squares - 1 ? ThingRefusal.NoSlot : null;
+        return member.Gear.Moving is { } moving && (moving.Thing == thingId || moving.Out == thingId) ? ThingRefusal.Busy
+            : PlaceIn(member.Gear, thingId) != GearPlace.None ? ThingRefusal.DoesNotGoThere
+            : null;
     }
 
     // The ledger's answer to where the things are: each it names lies in the silo, or does not.

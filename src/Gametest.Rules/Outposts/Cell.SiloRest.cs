@@ -11,7 +11,7 @@ namespace Gametest.Rules;
 // the ledger books either only while just what this cell thought lies there: one of two, on whichever cell servers they are.
 public sealed partial class Cell
 {
-    // The fetches and what is put back, on their way to the ledger, by key.
+    // The fetches, what is put back and what is thrown away, on their way to the ledger, by key.
     private readonly Dictionary<string, Fetch> fetches = [];
 
     // What came of those the ledger has answered, until it is asked for.
@@ -75,10 +75,11 @@ public sealed partial class Cell
     }
 
     /// <summary>
-    /// The ledger's answer to a fetch, or to ore put back (<see cref="TryBesideOre"/>). Booked, or a Duplicate of a
+    /// The ledger's answer to a fetch, to ore put back (<see cref="TryBesideOre"/>), or to ore thrown away
+    /// (<see cref="TryThrowOreAway"/>), which is nothing to the silo. Booked, or a Duplicate of a
     /// <paramref name="resent"/> key, puts the ore on the player, if it is here, and takes it out of the silo, or the other way.
     /// Anything else moves nothing, and the ledger's next answer to what each holds says what lies there. The player is told
-    /// (<see cref="EmptiedToTell"/>), but not of ore it put back: its bag and the silo show that.
+    /// (<see cref="EmptiedToTell"/>), but not of ore it put back or threw away: its bag and the silo show that.
     /// </summary>
     /// <param name="key">The booking's key.</param>
     /// <param name="outcome">The ledger's answer.</param>
@@ -93,7 +94,12 @@ public sealed partial class Cell
             return false;
         }
 
-        siloOreAt = turn;
+        var isTheSilos = fetch.Goes != OreGoes.Away;
+        if (isTheSilos)
+        {
+            siloOreAt = turn;
+        }
+
         members.TryGetValue(fetch.PlayerId, out var member);
         if (member is not null)
         {
@@ -102,9 +108,17 @@ public sealed partial class Cell
 
         if (outcome != BookOutcome.Booked && !(outcome == BookOutcome.Duplicate && resent))
         {
-            // Lacking is said of who gives. When that is the player, the bag had less than was thought, and nobody was first.
-            var why = outcome == BookOutcome.Lacking && fetch.Goes == OreGoes.ToSilo ? EmptiedWhat.OneAtATime : EmptiedWhat.SomebodyWasFirst;
-            emptied.Add((fetch.PlayerId, Came(fetch, new((byte)why)), Gametest.Logic.Work.Silo.ThingId));
+            // Nobody is first at what is in one's own bag: it had less than was thought, which Lacking says of who gives.
+            var isOwn = !isTheSilos || (outcome == BookOutcome.Lacking && fetch.Goes == OreGoes.ToSilo);
+            var why = isOwn ? EmptiedWhat.OneAtATime : EmptiedWhat.SomebodyWasFirst;
+            emptied.Add((fetch.PlayerId, Came(fetch, new((byte)why)), isTheSilos ? Gametest.Logic.Work.Silo.ThingId : 0));
+            return true;
+        }
+
+        if (!isTheSilos)
+        {
+            Came(fetch, new((byte)EmptiedWhat.Took, fetch.Ore));
+            Loses(member, fetch.Ore);
             return true;
         }
 
@@ -119,11 +133,7 @@ public sealed partial class Cell
         if (fetch.Goes == OreGoes.ToSilo)
         {
             Came(fetch, new((byte)EmptiedWhat.Took, fetch.Ore, OreLeft: fetch.Left));
-            if (member is not null)
-            {
-                member.Ore = Math.Max(0, member.Ore - fetch.Ore);
-            }
-
+            Loses(member, fetch.Ore);
             return true;
         }
 
@@ -146,6 +156,14 @@ public sealed partial class Cell
         return moved;
     }
 
+    private static void Loses(Member? member, int ore)
+    {
+        if (member is not null)
+        {
+            member.Ore = Math.Max(0, member.Ore - ore);
+        }
+    }
+
     // What came of one, for the log, and as it is told.
     private Emptied Came(Fetch fetch, Emptied message)
     {
@@ -153,7 +171,7 @@ public sealed partial class Cell
         return message;
     }
 
-    // Ore on its way: whose and how much, what lies in the silo when it is booked, where it goes, and which silo that was (siloHeld).
+    // Ore on its way: whose and how much, what lies in the silo when it is booked (0 when it is thrown away), where it goes, and which silo that was (siloHeld).
     private sealed record Fetch(int PlayerId, int Ore, int Left, OreGoes Goes, int Silo);
 }
 
@@ -165,6 +183,9 @@ public enum OreGoes
 
     /// <summary>Out of a bag, back into the open silo.</summary>
     ToSilo,
+
+    /// <summary>Out of a bag, away for good.</summary>
+    Away,
 }
 
 /// <summary>What came of one booking of ore.</summary>

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Gametest.Logic.Ledger;
+using Gametest.Logic.Outposts;
 using Gametest.Logic.Work;
 using Gametest.Rules;
 using Gametest.Rules.Ledger;
@@ -41,7 +42,7 @@ public sealed partial class CellHost
 
         foreach (var (playerId, message, from) in cell.EmptiedToTell())
         {
-            if (from != Silo.ThingId)
+            if (Backpacks.Is(from))
             {
                 log.WriteLine(EmptiedLine(playerId, message));
             }
@@ -59,8 +60,8 @@ public sealed partial class CellHost
         }
     }
 
-    // A press at a backpack, or at the open silo: its booking goes into the outbox as a deal's does; what is told instead goes
-    // to the player at once. A booking that the outbox has no room for would never be answered, and is taken back here and now: the
+    // A press at a backpack, at the open silo, or to throw ore away: its booking goes into the outbox as a deal's does; what is
+    // told instead goes to the player at once. A booking that the outbox has no room for would never be answered, and is taken back here and now: the
     // player is told to press again.
     private void Empty(int playerId, (BookRequest? Booking, Emptied? Told) press, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
