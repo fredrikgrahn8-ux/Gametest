@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Fights;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Protocol;
@@ -99,7 +100,19 @@ public static partial class GuiStates
         .. InTown,
         .. WhereOneFell,
         .. OfLeaving,
+        .. InAFight,
     ];
+
+    /// <summary>The moments of a world with a fight, in their own order.</summary>
+    public static IReadOnlyList<GuiScene> InAFight =>
+    [
+        new("in a fight, ready", Fight) { Still = 9 },
+        new("in a fight, in the pause", Fight with { InHand = [GuiWords.ControlledBurst(2)] }) { Still = 9 },
+        new("in a fight, the suit is spent", Fight with { Suit = new(0, BodyState.Damaged), Word = new(WordKind.Hit, 1) }) { Still = 9 },
+        new("in a fight, refused at a run", Fight with { Suit = new(74, BodyState.Healthy), Word = new(WordKind.NotFired, (int)FightRefusal.Runs) }) { Still = 9 },
+    ];
+
+    private static GuiState Fight => new() { InFight = true, OneIsBurst = true, InHand = [GuiWords.ControlledBurst(0)], Target = new(2, 72), Suit = new(100, BodyState.Healthy) };
 
     private static Goal Home => new(GoalIs.Deliver, GuiSide.Behind, 1_480);
 

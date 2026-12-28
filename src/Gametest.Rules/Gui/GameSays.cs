@@ -1,5 +1,7 @@
+using Gametest.Logic.Fights;
 using Gametest.Logic.Outposts;
 using Gametest.Logic.Work;
+using Gametest.Rules.Fights;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Gui;
@@ -64,6 +66,32 @@ public sealed class GameSays
     /// <param name="word">The word.</param>
     /// <param name="nowMs">The time.</param>
     public void Say(Word word, long nowMs) => words.Say(word, nowMs);
+
+    /// <summary>What is shown of a press in a fight: why it did not go, where there is something to do about it. One that goes takes that back.</summary>
+    /// <param name="shown">What is shown.</param>
+    /// <param name="nowMs">The time.</param>
+    public void Take(PressShown shown, long nowMs)
+    {
+        if (shown.Went)
+        {
+            words.TakeBack(WordKind.NotFired);
+        }
+        else if (GuiWords.NotFired(shown.Why) is not null)
+        {
+            Say(new Word(WordKind.NotFired, (int)shown.Why), nowMs);
+        }
+    }
+
+    /// <summary>Whether somebody is marked, once a picture: that nobody is goes with it.</summary>
+    /// <param name="isMarked">Whether somebody is.</param>
+    /// <param name="nowMs">The time.</param>
+    public void LookAtMark(bool isMarked, long nowMs)
+    {
+        if (isMarked && Now(nowMs) is { Kind: WordKind.NotFired, Number: (int)FightRefusal.NobodyMarked })
+        {
+            words.TakeBack(WordKind.NotFired);
+        }
+    }
 
     /// <summary>What the outpost tells: what came of a press, and a buoy's call. The player's own noticing stands in its own place.</summary>
     /// <param name="message">The message.</param>

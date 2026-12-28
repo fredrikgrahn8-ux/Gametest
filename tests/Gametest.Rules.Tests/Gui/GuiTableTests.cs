@@ -209,6 +209,11 @@ public class GuiTableTests
         yield return ("everything at once", all);
         yield return ("everything at once, the bag open", all with { BagOpen = true });
         yield return ("everything at once, the bag open and the tool in it", all with { BagOpen = true, Carried = [TorchInHand, Tool, Torch], ChosenSlot = 1 });
+
+        foreach (var scene in GuiStates.InAFight)
+        {
+            yield return (scene.Name, scene.State);
+        }
     }
 
     // As the match gives them: who does which step is told there, and in what is above it is not.

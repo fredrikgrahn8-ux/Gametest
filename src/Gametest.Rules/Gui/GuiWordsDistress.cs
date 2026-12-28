@@ -67,7 +67,12 @@ public static partial class GuiWords
     public static string UpIn(int seconds) => seconds > 0 ? Seconds(seconds) : "soon";
 
     /// <summary>What one fell by, and by whom when that is known; null when the server does not know.</summary>
-    public static string? HitBy(TrialHit what, byte by) => what == TrialHit.AimedShot ? "an aimed shot" + (by == 0 ? string.Empty : " from " + NameOf(by)) : null;
+    public static string? HitBy(TrialHit what, byte by) => what switch
+    {
+        TrialHit.AimedShot => "an aimed shot" + From(by),
+        TrialHit.ControlledBurst => "a controlled burst" + From(by),
+        _ => null,
+    };
 
     /// <summary>All are whole after a fall where one practises.</summary>
     public const string WholeAgain = "Whole again";
@@ -94,6 +99,8 @@ public static partial class GuiWords
 
     /// <summary>Why nothing of it can be taken. Where both are so there is ore in it, and it is the room that is wanting for that.</summary>
     public static string WhyItStays(EmptiedStays stays) => stays == EmptiedStays.Along ? OnlyTwo : "you have no room";
+
+    private static string From(byte by) => by == 0 ? string.Empty : " from " + NameOf(by);
 
     private static (string Title, IReadOnlyList<string> Facts, string? Why) Woke(int leftBackpack) =>
         ("You woke in the outpost", leftBackpack > 0 ? ["your backpack lies where you fell"] : [], null);

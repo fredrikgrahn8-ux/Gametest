@@ -673,9 +673,7 @@ public partial class Match : Node3D
         {
             GD.PrintErr("match: the Terrain3D class is not registered, the extension did not load");
             start?.GiveUp();
-            status.Text = "Terrain3D did not load: the ground cannot be drawn.";
-            status.Modulate = Colors.Red;
-            faulty = true;
+            SayFault("Terrain3D did not load: the ground cannot be drawn.");
             QuitTimeline("Terrain3D did not load");
         }
 
@@ -885,6 +883,7 @@ public partial class Match : Node3D
         }
 
         NumberKeys(now);
+        LookAtFight((long)now);
         if (usedSlot != 0 && now >= usedAtMs + (ulong)AbilityText.UsedMs)
         {
             usedSlot = 0;
@@ -1218,6 +1217,14 @@ public partial class Match : Node3D
         System.Threading.Thread.Sleep(HitchMs);
     }
 
+    /// <summary>The game cannot go on: the old screen says why, and the quiet one that it is so.</summary>
+    private void SayFault(string why)
+    {
+        status.Text = why;
+        status.Modulate = Colors.Red;
+        faulty = true;
+    }
+
     /// <summary>In a frames run (a timeline), the ground failing means no frame can be drawn: say why and quit with 1.</summary>
     private void QuitTimeline(string why)
     {
@@ -1266,7 +1273,7 @@ public partial class Match : Node3D
 
             groundReady = true;
             _ = land?.GroundIsThere(bytes);
-            status.Text = welcome is null ? letInSoon ?? $"Connecting to {address}…" : $"Player {welcome.PlayerId}";
+            status.Text = faulty ? status.Text : welcome is null ? letInSoon ?? $"Connecting to {address}…" : $"Player {welcome.PlayerId}";
             ShowBorders();
             if (welcome is not null)
             {
@@ -1279,9 +1286,7 @@ public partial class Match : Node3D
             if (IsInstanceValid(this))
             {
                 start?.GiveUp();
-                status.Text = $"The ground could not be made: {e.Message}";
-                status.Modulate = Colors.Red;
-                faulty = true;
+                SayFault($"The ground could not be made: {e.Message}");
                 QuitTimeline("the ground could not be made");
             }
         }
@@ -1349,9 +1354,7 @@ public partial class Match : Node3D
         if (++falls == FallsBeforeWarning)
         {
             GD.PrintErr($"match: the ground did not hold the body: it fell through {FallsBeforeWarning} times");
-            status.Text = "The ground did not hold the body.";
-            status.Modulate = Colors.Red;
-            faulty = true;
+            SayFault("The ground did not hold the body.");
         }
     }
 
@@ -1845,7 +1848,11 @@ public partial class Match : Node3D
         {
             case Welcome w when welcome is null:
                 serverTurn = w.Turn;
-                OnWelcome(w);
+                if (TakesFight(w.Fight))
+                {
+                    OnWelcome(w);
+                }
+
                 break;
             case LetInSoon soon when welcome is null:
                 status.Text = letInSoon = AgainText.Waiting(soon.Ms);
@@ -1929,6 +1936,9 @@ public partial class Match : Node3D
                 job = jobNow;
                 land?.ShowSilo(SiloState.Of(jobNow.Job == 1 ? AllStepsDone : JobText.DoneOf(jobNow), jobNow.LockNow));
                 jobAtMs = Time.GetTicksMsec();
+                break;
+            case PressAnswer answer:
+                fight?.Answer(answer, (long)Time.GetTicksMsec());
                 break;
             case AbilityUsed used when welcome is not null:
                 ShowAbilityUsed(used);
@@ -2131,7 +2141,7 @@ public partial class Match : Node3D
             GD.Print($"match: {text}");
         }
 
-        if (PerceptionText.HitLine(you.HitDamage) is { Length: > 0 } hit)
+        if (PerceptionText.HitLine(you.HitDamage, fight is not null) is { Length: > 0 } hit)
         {
             hitLine.Text = hit;
             hitLine.Visible = true;

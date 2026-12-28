@@ -13,7 +13,10 @@ public static partial class GuiNow
         : [];
 
     // What is left at the lift takes room, and where nothing in the bag can be put down nobody is asked to.
-    private static (string Title, IReadOnlyList<string> Facts, string? Why)? SaidOf(GuiState state, Word word) => word is not { Kind: WordKind.OreTaken, Left: > 0 }
+    // In a fight nobody can say how much of the suit a hit took, and that it hit is all that is said.
+    private static (string Title, IReadOnlyList<string> Facts, string? Why)? SaidOf(GuiState state, Word word) => word.Kind == WordKind.Hit && state.InFight
+        ? (GuiWords.YouAreHit, [], null)
+        : word is not { Kind: WordKind.OreTaken, Left: > 0 }
         ? GuiWords.Said(word)
         : GuiWords.Said(word, NoMoreOre(state)) is { } said ? said with { Why = Loose(state).Length > 0 ? said.Why : null } : null;
 
@@ -41,9 +44,11 @@ public static partial class GuiNow
         if (state.Suit is { } suit && !(state is { Word.Kind: WordKind.Down } and ({ Distress: not null } or { Trial: not null })) && (more || suit.Suit < Condition.Fresh.Suit || suit.Body != BodyState.Healthy))
         {
             var line = OfSelf(
-                string.Empty, GuiWords.Suit(suit.Suit), GuiWords.Body(suit.Body) is { } body ? [body] : [], GuiWords.SuitWhy(suit), Math.Clamp(suit.Suit / (float)Condition.Fresh.Suit, 0f, 1f));
+                string.Empty, GuiWords.Suit(suit.Suit), GuiWords.Body(suit.Body, state.InFight) is { } body ? [body] : [], GuiWords.SuitWhy(suit, state.InFight), Math.Clamp(suit.Suit / (float)Condition.Fresh.Suit, 0f, 1f));
             yield return suit switch
             {
+                // How many hits one still stands nobody can count in a fight.
+                _ when state.InFight => line,
                 { Body: BodyState.Damaged } => StillSays(line, [.. line.Item.Facts, GuiWords.OneMoreHit]),
                 { Body: BodyState.Healthy, Suit: <= 0 } => StillSays(line, [GuiWords.TwoMoreHits]),
                 _ => line,

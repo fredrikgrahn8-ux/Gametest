@@ -40,6 +40,7 @@ still "Cut lost" | It is jammed: at # the step starts over. It waits until you w
 still "Cut lost" | It is jammed: at # the step starts over. It waits, unless your comrade takes your step.
 still "Cut lost" | It is jammed: at # the step starts over. Keep holding [E], or you can lose the step.
 how | It is more than your backpack can hold.
+still "damaged" | It is spent. The body takes the hits.
 still "two more hits" | It is spent. Two more hits take you down.
 how | It is the tank with the ore. Mouse wheel: faster and louder.
 how | It is the tank with the ore. Mouse wheel: faster or quieter.
@@ -60,6 +61,7 @@ how | It needs more room in your backpack. Put something down first.
 how | It runs while you hold [E]. Let go, and it waits.
 how | It runs: this window works on for you.
 how | It stops the countdown in their lock. Then they carry it, not you.
+how | It takes the hits. When it is spent, the body takes them.
 how | It takes the hits. When it is spent, two more take you down.
 how | It waits until someone works there again.
 how | It waits until you work again.

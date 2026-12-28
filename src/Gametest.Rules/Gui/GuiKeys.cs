@@ -158,7 +158,8 @@ public sealed class NumberKeys
     /// <param name="tool">Whether a tool is in hand.</param>
     /// <param name="items">What the quiet screen shows, or null when the old one is up.</param>
     /// <param name="nowMs">The time.</param>
-    public NumbersPressed Look(bool one, bool two, bool three, bool tool, IReadOnlyList<GuiItem>? items, long nowMs)
+    /// <param name="burst">Whether 1 is <i>Controlled Burst</i> also where the screen shows nobody marked (<see cref="GuiState.OneIsBurst"/>); in the open bag it is not.</param>
+    public NumbersPressed Look(bool one, bool two, bool three, bool tool, IReadOnlyList<GuiItem>? items, long nowMs, bool burst = false)
     {
         if (items is null)
         {
@@ -173,7 +174,7 @@ public sealed class NumberKeys
         }
 
         // For whoever is marked it is a shot, and no ability.
-        var shoots = one && !counts && items.Any(i => i.Kind == GuiKind.Target);
+        var shoots = one && !counts && (items.Any(i => i.Kind == GuiKind.Target) || (burst && !items.Any(i => i.Kind == GuiKind.Bag)));
         var first = counts ? answers : one && !shoots;
         return new(tool ? Slots(first, two || three) : 0, shoots && nowMs - SpentAtMs >= AfterCountdownMs);
     }
@@ -226,7 +227,7 @@ public sealed class WordNow
     public static long StandsForMs(WordKind kind) => kind switch
     {
         WordKind.Hit => 2_000,
-        WordKind.Refused or WordKind.BagAtWork => 3_000,
+        WordKind.Refused or WordKind.NotFired or WordKind.BagAtWork => 3_000,
         WordKind.NotByItself => 6_000,
         WordKind.OreTaken => 8_000,
         WordKind.Deal or WordKind.Look => 5_000,
@@ -260,7 +261,7 @@ public sealed class WordNow
     private static bool Mends(Word word, Word now) => (word.Kind, now.Kind) == (WordKind.WholeAgain, WordKind.Hit);
 
     // What another did for the player, and what came of being away, answers no key.
-    private static bool IsAnswer(Word word) => word.Kind is WordKind.Look or WordKind.Refused or WordKind.BagAtWork or WordKind.NotByItself
+    private static bool IsAnswer(Word word) => word.Kind is WordKind.Look or WordKind.Refused or WordKind.NotFired or WordKind.BagAtWork or WordKind.NotByItself
         || (word is { Kind: WordKind.Deal, Told.What: var what } && (ToldWhat)what is not (ToldWhat.DeliveredForYou or ToldWhat.OrderIsBack));
 
     /// <summary>Nobody can read a word now: the time of the one that passes begins anew.</summary>
