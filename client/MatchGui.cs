@@ -263,11 +263,6 @@ public partial class Match
             case GuiDo.PutOn when GuiMatch.ChosenIn(sees) is { } chosen:
                 Place(chosen.Id, GearPlaces.PlacesFor(CellThings.KindOf(chosen.Recipe))[0]);
                 break;
-            case GuiDo.PutDown when GuiMatch.ChosenIn(sees) is { } chosen:
-                connection?.SendReliable(new PutDown(chosen.Id));
-                stoops.Asked((long)Time.GetTicksMsec());
-                GD.Print("match: put down");
-                break;
         }
     }
 

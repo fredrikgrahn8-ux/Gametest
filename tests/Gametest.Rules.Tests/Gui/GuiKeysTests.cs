@@ -50,7 +50,7 @@ public class GuiKeysTests
     [Fact]
     public void HeldOverAnythingElseItNeverWorks()
     {
-        foreach (var does in new[] { GuiDo.PickUp, GuiDo.Give, GuiDo.PutOn, GuiDo.PutDown, GuiDo.None })
+        foreach (var does in new[] { GuiDo.PickUp, GuiDo.Give, GuiDo.PutOn, GuiDo.Cross, GuiDo.ThrowAway, GuiDo.None })
         {
             var e = new EKey();
             Look(e, true, does);
@@ -74,7 +74,7 @@ public class GuiKeysTests
         Assert.Equal("let go, then", AtTheRest()[0].KeySays);
 
         _ = key.Look(down: false, AtTheRest(), state, 21_100);
-        Assert.Equal(GuiDo.FetchOre, key.Look(down: true, AtTheRest(), state, 21_200));
+        Assert.Equal(GuiDo.OpenBeside, key.Look(down: true, AtTheRest(), state, 21_200));
 
         // And held on from there it neither takes again nor begins on the lock.
         Assert.Equal(GuiDo.None, key.Look(down: true, AtTheRest(), state, 22_000));
@@ -92,7 +92,7 @@ public class GuiKeysTests
         var state = new GuiState { Silo = new SiloHere(0, WorkWay.Safe, 25) { Job = JobKind.Repair, Lock = new(0, 100), Holds = 475 }, Ore = 475 };
         var key = new EKey();
         Look(key, true, GuiDo.Work, nowMs: 1_000);
-        Assert.Equal(GuiDo.FetchOre, GuiNow.EDoes(Screen()));
+        Assert.Equal(GuiDo.OpenBeside, GuiNow.EDoes(Screen()));
         _ = key.Look(down: true, Screen(), state, 21_000);
         Assert.False(key.Works);
 
@@ -304,7 +304,11 @@ public class GuiKeysTests
         Assert.Equal(GuiDo.None, Does(counts with { Coming = new(ThingKind.Tool, 3), Carried = [], Countdown = null, Silo = null }));
         Assert.Equal(GuiDo.PickUp, Does(new() { Thing = CellThings.Pack }));
         Assert.Equal(GuiDo.Give, Does(new() { Comrade = new(2, ThingKind.Pack) }));
-        Assert.Equal(GuiDo.PutDown, Does(new() { BagOpen = true, Carried = [new(CellThings.Pack, GearPlace.None)], ChosenSlot = 0 }));
+        var pack = new GuiState { BagOpen = true, Carried = [new(CellThings.Pack, GearPlace.None)], ChosenSlot = 0 };
+        Assert.Equal(GuiDo.None, Does(pack));
+        Assert.Equal(GuiDo.Cross, Does(pack with { Beside = new(BesideKind.Silo, []) }));
+        Assert.Equal(GuiDo.ThrowAway, Does(pack with { ThrowsAway = new(0, CellThings.Pack, 1, 0) }));
+        Assert.Equal(GuiDo.OpenBeside, Does(new() { Silo = new(4, WorkWay.Fast, 0) { Holds = 0, Inside = 1 } }));
         Assert.Equal(GuiDo.None, Does(new() { Silo = new(1, WorkWay.Fast, Silo.Ore) { Pause = JobPause.OutOfReach } }));
         Assert.Equal(GuiDo.None, Does(new() { Silo = new(4, WorkWay.Fast, 0) }));
         Assert.Equal(GuiDo.None, Does(new()));
@@ -500,19 +504,19 @@ public class GuiKeysTests
         Assert.Equal(WordKind.Hit, said.Now(0)!.Kind);
     }
 
-    // The first E puts down what is chosen. When the answer has come the choice is on another thing, which nobody chose: a
+    // The first E carries over what is chosen. When the answer has come the choice is on another thing, which nobody chose: a
     // second press in a hurry does nothing to it, and one that comes later does.
     [Theory]
-    [InlineData(GuiDo.PutDown, 0, GuiDo.None)]
-    [InlineData(GuiDo.PutDown, EKey.AfterChoiceMs - 1, GuiDo.None)]
-    [InlineData(GuiDo.PutDown, EKey.AfterChoiceMs, GuiDo.PutDown)]
+    [InlineData(GuiDo.Cross, 0, GuiDo.None)]
+    [InlineData(GuiDo.Cross, EKey.AfterChoiceMs - 1, GuiDo.None)]
+    [InlineData(GuiDo.Cross, EKey.AfterChoiceMs, GuiDo.Cross)]
     [InlineData(GuiDo.PutOn, EKey.AfterChoiceMs - 1, GuiDo.None)]
     [InlineData(GuiDo.PutOn, EKey.AfterChoiceMs, GuiDo.PutOn)]
     public void ASecondPressDoesNothingToWhatWasChosenByItself(GuiDo does, long afterMs, GuiDo second)
     {
         var e = new EKey();
-        Assert.Equal(GuiDo.PutDown, InBag(e, true, GuiDo.PutDown, 2, ThreeInBag, 1_000));
-        InBag(e, false, GuiDo.PutDown, 2, ThreeInBag, 1_050);
+        Assert.Equal(GuiDo.Cross, InBag(e, true, GuiDo.Cross, 2, ThreeInBag, 1_000));
+        InBag(e, false, GuiDo.Cross, 2, ThreeInBag, 1_050);
         InBag(e, false, does, 0, ThreeInBag[..2], 1_100);
         Assert.Equal(second, InBag(e, true, does, 0, ThreeInBag[..2], 1_100 + afterMs));
     }
@@ -522,8 +526,8 @@ public class GuiKeysTests
     public void ThePressThatComesWithTheAnswerDoesNothing()
     {
         var e = new EKey();
-        InBag(e, false, GuiDo.PutDown, 2, ThreeInBag, 1_000);
-        Assert.Equal(GuiDo.None, InBag(e, true, GuiDo.PutDown, 0, ThreeInBag[..2], 1_010));
+        InBag(e, false, GuiDo.Cross, 2, ThreeInBag, 1_000);
+        Assert.Equal(GuiDo.None, InBag(e, true, GuiDo.Cross, 0, ThreeInBag[..2], 1_010));
     }
 
     // The torch goes to the hand and the tool comes in where there is room: as many things as before, and still not the player's choice.
@@ -533,7 +537,7 @@ public class GuiKeysTests
         var e = new EKey();
         InBag(e, false, GuiDo.PutOn, 2, ThreeInBag, 1_000);
         BagSlotHere[] swapped = [.. ThreeInBag[..2], new(5, GearThings.TestTool, 1, 0)];
-        Assert.Equal(GuiDo.None, InBag(e, true, GuiDo.PutDown, 0, swapped, 1_100));
+        Assert.Equal(GuiDo.None, InBag(e, true, GuiDo.Cross, 0, swapped, 1_100));
     }
 
     // Pointed at or wheeled to, the old one still lies where it lay: that is the player's own choice, and so is one made after it went by itself.
@@ -541,12 +545,12 @@ public class GuiKeysTests
     public void WhatOneHasChosenOneselfIsDoneAtOnce()
     {
         var e = new EKey();
-        InBag(e, false, GuiDo.PutDown, 2, ThreeInBag, 1_000);
-        Assert.Equal(GuiDo.PutDown, InBag(e, true, GuiDo.PutDown, 1, ThreeInBag, 1_010));
+        InBag(e, false, GuiDo.Cross, 2, ThreeInBag, 1_000);
+        Assert.Equal(GuiDo.Cross, InBag(e, true, GuiDo.Cross, 1, ThreeInBag, 1_010));
 
-        InBag(e, false, GuiDo.PutDown, 0, [ThreeInBag[0], ThreeInBag[2]], 1_100);
-        InBag(e, false, GuiDo.PutDown, 2, [ThreeInBag[0], ThreeInBag[2]], 1_200);
-        Assert.Equal(GuiDo.PutDown, InBag(e, true, GuiDo.PutDown, 2, [ThreeInBag[0], ThreeInBag[2]], 1_210));
+        InBag(e, false, GuiDo.Cross, 0, [ThreeInBag[0], ThreeInBag[2]], 1_100);
+        InBag(e, false, GuiDo.Cross, 2, [ThreeInBag[0], ThreeInBag[2]], 1_200);
+        Assert.Equal(GuiDo.Cross, InBag(e, true, GuiDo.Cross, 2, [ThreeInBag[0], ThreeInBag[2]], 1_210));
     }
 
     // Dragged to an empty square it is the same thing that is chosen, though its old slot is empty.
@@ -554,9 +558,9 @@ public class GuiKeysTests
     public void WhatOneHasDraggedIsStillOnesChoice()
     {
         var e = new EKey();
-        InBag(e, false, GuiDo.PutDown, 2, ThreeInBag, 1_000);
+        InBag(e, false, GuiDo.Cross, 2, ThreeInBag, 1_000);
         BagSlotHere[] dragged = [.. ThreeInBag[..2], ThreeInBag[2] with { Index = 9 }];
-        Assert.Equal(GuiDo.PutDown, InBag(e, true, GuiDo.PutDown, 9, dragged, 1_010));
+        Assert.Equal(GuiDo.Cross, InBag(e, true, GuiDo.Cross, 9, dragged, 1_010));
     }
 
     // Nor is anything held back that is not about the chosen thing, or in a bag opened anew.
@@ -564,13 +568,13 @@ public class GuiKeysTests
     public void WhatIsNotAboutTheChosenThingIsNotHeldBack()
     {
         var e = new EKey();
-        InBag(e, false, GuiDo.PutDown, 2, ThreeInBag, 1_000);
+        InBag(e, false, GuiDo.Cross, 2, ThreeInBag, 1_000);
         Assert.Equal(GuiDo.PickUp, InBag(e, true, GuiDo.PickUp, 0, ThreeInBag[..2], 1_010));
 
         e = new EKey();
-        InBag(e, false, GuiDo.PutDown, 2, ThreeInBag, 1_000);
-        InBag(e, false, GuiDo.PutDown, null, [], 1_010);
-        Assert.Equal(GuiDo.PutDown, InBag(e, true, GuiDo.PutDown, 0, ThreeInBag[..2], 1_020));
+        InBag(e, false, GuiDo.Cross, 2, ThreeInBag, 1_000);
+        InBag(e, false, GuiDo.Cross, null, [], 1_010);
+        Assert.Equal(GuiDo.Cross, InBag(e, true, GuiDo.Cross, 0, ThreeInBag[..2], 1_020));
     }
 
     private static readonly BagSlotHere[] ThreeInBag =

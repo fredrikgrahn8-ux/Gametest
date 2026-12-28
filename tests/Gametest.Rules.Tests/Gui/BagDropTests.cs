@@ -1,0 +1,395 @@
+using Gametest.Logic;
+using Gametest.Logic.Things;
+using Gametest.Logic.Work;
+using Gametest.Rules.Gui;
+using Gametest.Rules.Protocol;
+
+namespace Gametest.Rules.Tests.Gui;
+
+// What it does to let go of something: in the bag, over to the box and back, and on the line that throws away. Nothing is lost by a slip.
+public class BagDropTests
+{
+    private const int Tool = 7, Cassette = 9, PackA = 11, PackB = 12, Lying = 21, LyingPackA = 31, LyingPackB = 32;
+    private const int InBox = Spots.BoxFirst - 1, PacksInBox = Spots.BoxFirst - 2;
+
+    // The tool in 0, the cassette in 1, a pile of two packs in 2 and 60 ore in 3 and 4. In the silo 25 ore, a torch and a pile of two packs.
+    private static readonly ClientSees Open = new()
+    {
+        WorldAtMs = null,
+        E = EHeld.No,
+        NowMs = 10_000,
+        HasSilo = true,
+        XCm = Silo.XCm - 200,
+        ZCm = Silo.ZCm,
+        Job = new(4, 0, false, 0, Ore: 25, Carried: 60, Inside: 3),
+        BagOpen = true,
+        Carried = [new(Tool, GearThings.TestTool, GearPlace.None), new(Cassette, CellThings.Cassette, GearPlace.None, 7_000), new(PackA, CellThings.Pack, GearPlace.None, 500), new(PackB, CellThings.Pack, GearPlace.None, 250)],
+        Ore = 60,
+        Beside = Told(25, (Lying, GearThings.CuttingTorch, 0), (LyingPackA, CellThings.Pack, 500), (LyingPackB, CellThings.Pack, 1_000)),
+        BesideAtMs = 10_000,
+    };
+
+    private static readonly ClientSees Shut = Open with { Beside = null };
+
+    [Fact]
+    public void TheSquaresAreInOneCount()
+    {
+        Assert.Equal((-201, -224, -300), (Spots.BoxFirst, Spots.BoxLast, Spots.Throw));
+        Assert.Equal([0, 1, 2, 3, 4], GuiMatch.StateOf(Open).Slots.Select(s => s.Index));
+        Assert.Equal([Spots.BoxFirst, InBox, PacksInBox], GuiMatch.StateOf(Open).Beside!.Slots.Select(s => s.Index));
+
+        // With no ore there the things stay where they were.
+        Assert.Equal([InBox, PacksInBox], GuiMatch.StateOf(Open with { Beside = Open.Beside! with { Ore = 0 } }).Beside!.Slots.Select(s => s.Index));
+    }
+
+    [Theory]
+    [InlineData(0, 9, DropDoes.MovesInBag)]
+    [InlineData(0, 1, DropDoes.MovesInBag)]
+    [InlineData(3, 9, DropDoes.MovesInBag)]
+    [InlineData(0, 0, DropDoes.Nothing)]
+    [InlineData(8, 9, DropDoes.Nothing)]
+    [InlineData(0, Backpack.Slots, DropDoes.Nothing)]
+    [InlineData(0, Spots.BoxFirst, DropDoes.Crosses)]
+    [InlineData(1, Spots.BoxLast, DropDoes.Crosses)]
+    [InlineData(3, InBox, DropDoes.Crosses)]
+    [InlineData(0, Spots.BoxLast - 1, DropDoes.Nothing)]
+    [InlineData(Spots.BoxFirst, 9, DropDoes.Crosses)]
+    [InlineData(InBox, 0, DropDoes.Crosses)]
+    [InlineData(InBox, Spots.BoxFirst, DropDoes.Nothing)]
+    [InlineData(Spots.BoxLast, 9, DropDoes.Nothing)]
+    [InlineData(InBox, Spots.Throw, DropDoes.Nothing)]
+    [InlineData(8, Spots.Throw, DropDoes.Nothing)]
+    public void WhatADropDoes(int from, int to, DropDoes does) => Assert.Equal(new(does, from, to), BagDrop.Of(Open, from, to));
+
+    [Fact]
+    public void WithTheBoxShutNothingCrosses()
+    {
+        Assert.Equal(DropDoes.Nothing, BagDrop.Of(Shut, 0, Spots.BoxFirst).Does);
+        Assert.Equal(DropDoes.Nothing, BagDrop.Of(Shut, Spots.BoxFirst, 0).Does);
+        Assert.Equal(DropDoes.MovesInBag, BagDrop.Of(Shut, 0, 9).Does);
+        Assert.Equal(DropDoes.AsksToThrow, BagDrop.Of(Shut, 0, Spots.Throw).Does);
+        Assert.Equal(DropDoes.Nothing, BagDrop.Of(Shut with { BagOpen = false }, 0, Spots.Throw).Does);
+    }
+
+    // What E does not carry over a drag does not either: there is no room, or it is on its way to the hand.
+    [Fact]
+    public void WhatHasNoRoomStaysWhereItLay()
+    {
+        var full = Open with { Ore = 600 };
+        Assert.All([Spots.BoxFirst, InBox, PacksInBox], s => Assert.Equal(DropDoes.Nothing, BagDrop.Of(full, s, 0).Does));
+        Assert.Equal(DropDoes.Crosses, BagDrop.Of(full, 0, InBox).Does);
+
+        var moving = Open with { MovingId = Tool, MovingTo = GearPlace.Tool, MovingTurnsLeft = 20 };
+        Assert.Equal(DropDoes.Nothing, BagDrop.Of(moving, 0, InBox).Does);
+        Assert.Equal(DropDoes.Nothing, BagDrop.Of(moving, 0, Spots.Throw).Does);
+        Assert.Equal(DropDoes.Crosses, BagDrop.Of(moving, 1, InBox).Does);
+    }
+
+    // Let go there it is asked about, and nothing is sent: no drop is a yes.
+    [Theory]
+    [InlineData(0, "breaching tool")]
+    [InlineData(1, "cassette, 7.00 kWh")]
+    [InlineData(2, "2 cell packs, 0.75 kWh")]
+    [InlineData(3, "50 ore")]
+    [InlineData(4, "10 ore")]
+    public void ADropOnTheTargetAsks(int from, string lost)
+    {
+        foreach (var sees in new[] { Open, Shut })
+        {
+            var window = new Window(sees);
+            window.Drag(from, Spots.Throw);
+            Assert.Equal(new(DropDoes.AsksToThrow, from, Spots.Throw), window.Dropped);
+            var asks = window.Shown[^1];
+            Assert.Equal(("E", "Throw it away for good?", "yes", GuiDo.ThrowAway), (asks.Key, asks.Title, asks.Action, asks.Does));
+            Assert.Equal([lost], asks.Facts);
+            Assert.Null(asks.Slot);
+            Assert.Empty(window.Did);
+        }
+    }
+
+    // The line stands under the bag for as long as something is held that can go there.
+    [Fact]
+    public void WhereToThrowIsShownWhileSomethingIsHeld()
+    {
+        static bool IsThere(ClientSees sees) => GuiNow.Of(GuiMatch.StateOf(sees), Learned.Nothing, false).Any(i => i is { Slot: Spots.Throw, Title: "throw away" });
+        Assert.False(IsThere(Open));
+        Assert.True(IsThere(Open with { HeldSpot = 0 }));
+        Assert.True(IsThere(Shut with { HeldSpot = 0 }));
+        Assert.False(IsThere(Open with { HeldSpot = 8 }));
+        Assert.False(IsThere(Open with { HeldSpot = InBox }));
+        Assert.False(IsThere(Open with { HeldSpot = 0, MovingId = Tool, MovingTo = GearPlace.Tool, MovingTurnsLeft = 20 }));
+    }
+
+    // E pressed twice, or once just as the button was let go: the first can carry over, and none of them is a yes.
+    [Fact]
+    public void TheSecondEIsNotAYes()
+    {
+        var window = new Window(Open);
+        window.Drag(1, Spots.Throw);
+        window.Tap();
+        Assert.Empty(window.Did);
+        window.Wait(EKey.AfterChoiceMs - 150);
+        window.Tap();
+        Assert.Empty(window.Did);
+        window.Wait(EKey.AfterChoiceMs);
+        window.Tap();
+        Assert.Equal([GuiDo.ThrowAway], window.Did);
+        Assert.Equal([new ThrowAway(Cassette)], window.Threw);
+
+        // The yes is said once: what is chosen after it is neither thrown nor carried over by the next press in the hurry.
+        window.Tap();
+        Assert.Equal([GuiDo.ThrowAway], window.Did);
+        Assert.Null(GuiMatch.StateOf(window.Sees).ThrowsAway);
+    }
+
+    [Fact]
+    public void AHeldEIsNotAYes()
+    {
+        var window = new Window(Open);
+        window.Key(true);
+        window.Did.Clear();
+        window.Drag(1, Spots.Throw);
+        for (var i = 0; i < 50; i++)
+        {
+            window.Wait(100);
+        }
+
+        Assert.NotNull(GuiMatch.StateOf(window.Sees).ThrowsAway);
+        Assert.Empty(window.Did);
+        window.Key(false);
+        window.Tap();
+        Assert.Equal([GuiDo.ThrowAway], window.Did);
+    }
+
+    // Moving the mouse says nothing. The wheel, B, a press of the button wherever it is, and F1 say no, and then E carries over as before.
+    [Fact]
+    public void AnythingElseKeepsIt()
+    {
+        Window Asked()
+        {
+            var window = new Window(Open);
+            window.Drag(1, Spots.Throw);
+            window.Wait(1_000);
+            Assert.NotNull(GuiMatch.StateOf(window.Sees).ThrowsAway);
+            return window;
+        }
+
+        var moved = Asked();
+        moved.Point(0);
+        moved.Point(null);
+        Assert.Equal((1, 1), (GuiMatch.StateOf(moved.Sees).ThrowsAway!.Index, moved.Sees.ChosenSlot));
+
+        Action<Window>[] ways = [w => w.Wheel(), w => w.B(), w => w.Press(0), w => w.Press(1), w => w.Press(null), w => w.Press(Spots.Throw), w => w.F1()];
+        foreach (var no in ways)
+        {
+            var window = Asked();
+            no(window);
+            Assert.Null(GuiMatch.StateOf(window.Sees).ThrowsAway);
+            window.Tap();
+            Assert.Empty(window.Threw);
+        }
+    }
+
+    // With the question up the wheel says no and does nothing else, and does as before after it.
+    [Fact]
+    public void TheWheelSaysNoAndChoosesNothing()
+    {
+        Assert.Equal(WheelDo.Keep, GuiKeys.Wheel(GuiNow.Of(GuiMatch.StateOf(Open with { AskedSpot = 1 }), Learned.Nothing, false)));
+        Assert.Equal(WheelDo.Choose, GuiKeys.Wheel(GuiNow.Of(GuiMatch.StateOf(Open), Learned.Nothing, false)));
+    }
+
+    // The server's news take away what is held or asked about: another thing that comes to lie there is not what was meant.
+    [Fact]
+    public void WhatIsGoneIsLetGo()
+    {
+        ClientSees Without(int id) => Open with { Carried = [.. Open.Carried.Where(c => c.Id != id)] };
+        var held = new Window(Open);
+        held.Press(1);
+        Assert.Equal(1, held.Hand.Held);
+        held.News(Without(Tool) with { Slots = [new(1, ThingKind.Cassette, [Cassette], 0)] });
+        Assert.Equal(1, held.Hand.Held);
+        held.News(Without(Cassette));
+        Assert.Null(held.Hand.Held);
+
+        // A pile that is held may shrink, and one asked about may not: the yes was for all of it.
+        var pile = new Window(Open);
+        pile.Press(2);
+        pile.News(Without(PackA));
+        Assert.Equal(2, pile.Hand.Held);
+        foreach (var news in new[] { Without(PackA), Without(PackB), Without(PackA) with { Carried = [Open.Carried[0], Open.Carried[1]] } })
+        {
+            var asked = new Window(Open);
+            asked.Drag(2, Spots.Throw);
+            asked.News(news);
+            Assert.Null(asked.Hand.Asked);
+            asked.Wait(1_000);
+            asked.Tap();
+            Assert.Empty(asked.Threw);
+        }
+
+        var ore = new Window(Open);
+        ore.Drag(4, Spots.Throw);
+        ore.News(Open);
+        Assert.Equal(4, ore.Hand.Asked);
+        ore.News(Open with { Ore = 55 });
+        Assert.Null(ore.Hand.Asked);
+
+        // What is held in the box is let go when it shuts or another takes it.
+        foreach (var news in new[] { Shut, Open with { Beside = Told(25) } })
+        {
+            var box = new Window(Open);
+            box.Press(InBox);
+            Assert.Equal(InBox, box.Hand.Held);
+            box.News(news);
+            Assert.Null(box.Hand.Held);
+        }
+    }
+
+    // A thing by its id; a pile whole, each by its own; ore out of the bag by its square, and out of the silo as much as fits.
+    [Fact]
+    public void WhatIsSentWhenItCrosses()
+    {
+        static BesidePress In(int thing = 0, int ore = 0) => new((byte)BesideDo.In, (byte)BesideKind.Silo, 0, thing, ore);
+        static BesidePress Out(int thing = 0) => new((byte)BesideDo.Out, (byte)BesideKind.Silo, 0, thing);
+        Assert.Equal([In(Tool)], GuiMatch.ToCross(Open, 0));
+        Assert.Equal([In(PackA), In(PackB)], GuiMatch.ToCross(Open, 2));
+        Assert.Equal([In(ore: 50)], GuiMatch.ToCross(Open, 3));
+        Assert.Equal([In(ore: 10)], GuiMatch.ToCross(Open, 4));
+        Assert.Equal([Out()], GuiMatch.ToCross(Open, Spots.BoxFirst));
+        Assert.Equal([Out(Lying)], GuiMatch.ToCross(Open, InBox));
+        Assert.Equal([Out(LyingPackA), Out(LyingPackB)], GuiMatch.ToCross(Open, PacksInBox));
+        Assert.Empty(GuiMatch.ToCross(Open, 8));
+        Assert.Empty(GuiMatch.ToCross(Shut, 0));
+    }
+
+    [Fact]
+    public void WhatIsSentWhenItIsThrownAway()
+    {
+        Assert.Equal([new ThrowAway(Tool)], GuiMatch.ToThrow(Shut, 0));
+        Assert.Equal([new ThrowAway(PackA), new(PackB)], GuiMatch.ToThrow(Open, 2));
+        Assert.Equal([new ThrowAway(0, 50)], GuiMatch.ToThrow(Open, 3));
+        Assert.Empty(GuiMatch.ToThrow(Open, InBox));
+        Assert.Empty(GuiMatch.ToThrow(Open, Spots.BoxFirst));
+        Assert.Empty(GuiMatch.ToThrow(Open, 8));
+    }
+
+    internal static BesideNow Told(int ore, params (int Id, CrateRecipe Recipe, int Wh)[] things) =>
+        new((byte)BesideKind.Silo, 0, [.. things.Select(t => new ThingSeen(t.Id, 0, 0, CrateRecipeWire.Of(t.Recipe)))], ore, [.. things.Select(t => t.Wh)]);
+
+    // The mouse and the keys against the screen, as a window has them: once a frame what is known, what is shown, what E does.
+    private sealed class Window
+    {
+        private readonly EKey e = new();
+        private bool isDown;
+
+        public Window(ClientSees sees)
+        {
+            Sees = sees;
+            Frame();
+        }
+
+        public BagHand Hand { get; } = new();
+
+        public ClientSees Sees { get; private set; }
+
+        public IReadOnlyList<GuiItem> Shown { get; private set; } = [];
+
+        public BagDrop Dropped { get; private set; }
+
+        public List<GuiDo> Did { get; } = [];
+
+        public List<ThrowAway> Threw { get; } = [];
+
+        public void News(ClientSees sees)
+        {
+            Sees = sees with { NowMs = Sees.NowMs, BesideAtMs = Sees.NowMs, ChosenSlot = Sees.ChosenSlot };
+            Frame();
+        }
+
+        public void Point(int? at)
+        {
+            Sees = Sees with { ChosenSlot = GuiMatch.Choose(Sees, Hand.Chooses(at)) };
+            Frame();
+        }
+
+        public void Press(int? at)
+        {
+            Hand.Down(at);
+            Point(at);
+        }
+
+        public void Drag(int from, int to)
+        {
+            Press(from);
+            Wait(100);
+            var drag = Hand.Up(to)!.Value;
+            Dropped = BagDrop.Of(Sees, drag.From, drag.To);
+            if (Dropped.Does == DropDoes.AsksToThrow)
+            {
+                Hand.Asks(drag.From, Sees);
+            }
+
+            Frame();
+        }
+
+        public void Wheel()
+        {
+            if (GuiKeys.Wheel(Shown) == WheelDo.Keep)
+            {
+                Hand.LetGo();
+            }
+
+            Frame();
+        }
+
+        public void B()
+        {
+            Sees = Sees with { BagOpen = GuiKeys.Bag(true, Sees.BagOpen, false).Open };
+            Hand.LetGo();
+            Frame();
+        }
+
+        public void F1()
+        {
+            Hand.LetGo();
+            Frame();
+        }
+
+        public void Wait(long ms)
+        {
+            Sees = Sees with { NowMs = Sees.NowMs + ms, BesideAtMs = Sees.NowMs + ms };
+            Frame();
+        }
+
+        public void Tap()
+        {
+            Key(true);
+            Wait(50);
+            Key(false);
+        }
+
+        public void Key(bool down)
+        {
+            isDown = down;
+            Frame();
+        }
+
+        private void Frame()
+        {
+            Hand.Look(Sees);
+            Sees = Sees with { HeldSpot = Hand.Held, AskedSpot = Hand.Asked };
+            var state = GuiMatch.StateOf(Sees);
+            Shown = GuiNow.Of(state, Learned.Nothing, false);
+            if (e.Look(isDown, Shown, state, Sees.NowMs) is var does and not GuiDo.None)
+            {
+                Did.Add(does);
+                if (does == GuiDo.ThrowAway)
+                {
+                    Threw.AddRange(GuiMatch.ToThrow(Sees, state.ThrowsAway!.Index));
+                    Hand.LetGo();
+                    Sees = Sees with { AskedSpot = null };
+                }
+            }
+        }
+    }
+}

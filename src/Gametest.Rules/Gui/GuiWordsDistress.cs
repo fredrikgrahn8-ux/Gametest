@@ -109,7 +109,7 @@ public static partial class GuiWords
         };
     }
 
-    // Why a part stays, once the whole sentence is known. Things in the silo stay for no reason: only ore is taken there.
+    // Why a part stays, once the whole sentence is known. Things in the silo stay for no reason: what tells this there is a press for ore alone.
     private static string? WhyNotAll(Emptied? told) =>
         told is not { What: (byte)EmptiedWhat.Took } || told.OreLeft + told.ThingsLeft == 0 ? null
         : Stays(told, EmptiedStays.Room) ? "no room for the rest" : Stays(told, EmptiedStays.Along) ? "only two go along" : null;

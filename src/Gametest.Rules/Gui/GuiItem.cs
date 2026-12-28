@@ -21,7 +21,11 @@ public enum GuiKind
     /// <summary>The resting row of abilities: a mark, not counted among the things.</summary>
     Dots,
 
-    /// <summary>The open bag: its heading, an item for each filled slot, and last the chosen one's own line; or the locker's or the bank's rows.</summary>
+    /// <summary>
+    /// The open bag: its heading, an item for each filled slot, the same for what stands beside it (<see cref="GuiItem.IsBeside"/>), the
+    /// line that throws away while something is held, and last the chosen one's own line or the question in its place. Or the
+    /// locker's or the bank's rows.
+    /// </summary>
     Bag,
 
     /// <summary>What the game says about the player for a moment: hit, refused, taken, or that it waits.</summary>
@@ -61,13 +65,19 @@ public enum GuiDo
     /// <summary>Puts the chosen thing in its place: the tool in hand, the suit on.</summary>
     PutOn,
 
-    /// <summary>Puts the chosen thing down.</summary>
-    PutDown,
+    /// <summary>Opens the bag with what stands beside it.</summary>
+    OpenBeside,
+
+    /// <summary>The chosen square goes over to the other side, bag or box.</summary>
+    Cross,
+
+    /// <summary>Yes: what is asked about is thrown away for good.</summary>
+    ThrowAway,
 
     /// <summary>Takes what fits out of a backpack that somebody left.</summary>
     Empty,
 
-    /// <summary>Takes what fits of the ore that the lift left in the open silo.</summary>
+    /// <summary>Takes what fits of the ore that the lift left in the open silo, with nothing opened. Only the old screen does it; the quiet one opens (<see cref="OpenBeside"/>).</summary>
     FetchOre,
 
     /// <summary>Calls for help, once it has been held (<see cref="DistressFacts.Key"/> counts it).</summary>
@@ -133,7 +143,7 @@ public sealed record GuiItem(
     /// <summary>What stands over the facts at the far end: how far off the danger of a countdown is heard; empty for nothing.</summary>
     public string Reach { get; init; } = string.Empty;
 
-    /// <summary>What <see cref="Key"/> does, on a countdown: its title is the danger and not the way out. Empty for others.</summary>
+    /// <summary>What <see cref="Key"/> does, on a countdown and a question: the title is the danger, or what is asked, and not the way out. Empty for others.</summary>
     public string Action { get; init; } = string.Empty;
 
     /// <summary>What the key of <see cref="Action"/> does when it takes the tool out first; none when it answers.</summary>
@@ -184,8 +194,11 @@ public sealed record GuiItem(
     /// <summary>Whether the player's own figure lies on the ground under it: it stands higher then, and not over the body.</summary>
     public bool OverOneWhoLies { get; init; }
 
-    /// <summary>The square of the open bag that it stands in, counted from 0; null for what stands in none.</summary>
+    /// <summary>The square that it stands in, by <see cref="Spots"/>; null for what stands in none.</summary>
     public int? Slot { get; init; }
+
+    /// <summary>Whether it is of what stands beside the bag: its heading, which has no square, or one of its squares.</summary>
+    public bool IsBeside { get; init; }
 
     /// <summary>Whether it is the square whose thing is chosen; the line of its own that says more stands in no square.</summary>
     public bool Chosen { get; init; }

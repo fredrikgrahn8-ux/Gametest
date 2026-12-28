@@ -38,7 +38,16 @@ public sealed class GameSays
     /// </summary>
     public const long PlaceIsNearMs = 500;
 
+    /// <summary>
+    /// For how long after a press between the bag and what stands beside it a refusal is taken for the answer to it, in milliseconds:
+    /// the server does not say what it refuses, but it answers in the turn that it hears a press in.
+    /// </summary>
+    public const long RefusedWithinMs = 1_000;
+
     private readonly WordNow words = new();
+
+    // When something was last asked to go into what stands beside the bag, unless something was asked out of it since.
+    private long? intoBoxAtMs;
     private bool troubled;
 
     // One wakes far from where one lay, and the ground there may have to be made first: that word would hide this one.
@@ -82,6 +91,21 @@ public sealed class GameSays
             Say(new Word(WordKind.BuoyCalls) { Calls = call }, nowMs);
         }
     }
+
+    /// <summary>The player has something carried over between the bag and what stands beside it, which <see cref="Refused"/> goes by.</summary>
+    /// <param name="press">What is sent.</param>
+    /// <param name="nowMs">The time.</param>
+    public void Asks(BesidePress press, long nowMs)
+    {
+        ArgumentNullException.ThrowIfNull(press);
+        intoBoxAtMs = press.Do == (byte)BesideDo.In ? nowMs : null;
+    }
+
+    /// <summary>The server refuses something. That there is no room is said of the bag, or of what stands beside it when that was where it was to go.</summary>
+    /// <param name="refusal">Why, a <see cref="ThingRefusal"/> as a byte.</param>
+    /// <param name="nowMs">The time.</param>
+    public void Refused(byte refusal, long nowMs) =>
+        Say(new Word(WordKind.Refused, refusal) { IntoBox = intoBoxAtMs is { } at && nowMs - at < RefusedWithinMs }, nowMs);
 
     /// <summary>The player asks for what lies in a backpack, or for a thing.</summary>
     /// <param name="id">Its id.</param>

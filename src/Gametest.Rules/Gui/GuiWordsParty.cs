@@ -212,6 +212,7 @@ public static partial class GuiWords
     /// <param name="noMore">Why no more ore goes into the backpack, for what is left at the lift.</param>
     public static (string Title, IReadOnlyList<string> Facts, string? Why)? Said(Word word, BackpackFit noMore = BackpackFit.Fits) => word.Kind switch
     {
+        WordKind.Refused when word.IntoBox && RefusedByBox((ThingRefusal)word.Number) is { } full => full,
         WordKind.Refused => Refusal((ThingRefusal)word.Number) is { } no ? (no, RefusalFacts((ThingRefusal)word.Number), null) : null,
         WordKind.BagAtWork => ("The backpack stays closed while you work", [], null),
         WordKind.NotByItself => WhyNotByItself(word) is { } reason ? ("It does not go by itself", [reason], word.Number == (int)SafelyReason.PressAgain ? "Press [K] again to take it over: it starts over." : "Press [K] to try again later.") : null,
@@ -243,7 +244,7 @@ public static partial class GuiWords
     private static (string Title, IReadOnlyList<string> Facts, string? Why) TookAtTheLift(Word word, string? why) => (
         Text($"You took {word.Number} ore"),
         [Text($"{word.Left} {(word.Left == 1 ? "is" : "are")} left{(why is null ? string.Empty : ": " + why)}")],
-        why is null ? null : "Put something down and take it, or come back.");
+        why is null ? null : "Make room and take it, or come back.");
 
     // The key never goes to the old look: that is only what is left when the highland cannot be drawn, and the log says why.
     private static string? Drawn(LandLook look) => look switch

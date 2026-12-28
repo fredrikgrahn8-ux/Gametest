@@ -45,7 +45,7 @@ how | It is the tank with the ore. Mouse wheel: faster and louder.
 how | It is the tank with the ore. Mouse wheel: faster or quieter.
 how | It is the tank with the ore. Mouse wheel: slower and quieter.
 still "too heavy" | It is too heavy with what you carry.
-still "too heavy" | It is too heavy with what you carry. Put something down first.
+still "too heavy" | It is too heavy with what you carry. [B] make room.
 still "Cut lost" | It jammed. A comrade with the tool can stop it.
 still "Cut lost" | It jammed. It waits until you work again. Then press [#] again.
 still "Cut lost" | It jammed. It waits, unless your comrade takes your step. Then press [#] again.
@@ -56,7 +56,7 @@ how | It jammed. Keep holding [E]. Then press [#] again.
 how | It jammed. Keep holding [E]. Then press [#].
 how | It jammed. Keep holding [E]. Your hands are free after that.
 how | It jammed. Quiet work never jams.
-how | It needs more room in your backpack. Put something down first.
+how | It needs more room in your backpack. [B] make room.
 how | It runs while you hold [E]. Let go, and it waits.
 how | It runs: this window works on for you.
 how | It stops the countdown in their lock. Then they carry it, not you.
@@ -82,6 +82,7 @@ how | Lifts the ore tank. You both hold [E]. Mouse wheel: faster and louder.
 how | Lifts the ore tank. You both hold [E]. Mouse wheel: faster or quieter.
 how | Lifts the ore tank. You both hold [E]. Mouse wheel: slower and quieter.
 how | Look around: it goes on alone, the safe way, until something happens. [K] stops it.
+still "are left" | Make room and take it, or come back.
 how | Mended, it is never as good as new. Mouse wheel: faster and louder.
 how | Mended, it is never as good as new. Mouse wheel: faster or quieter.
 how | Mended, it is never as good as new. Mouse wheel: slower and quieter.
@@ -105,8 +106,6 @@ still "F3 says why" | Press [F#] to read why.
 still "starts it over" | Press [K] again to take it over: it starts over.
 how | Press [K] to try again later.
 how | Press a number. [E] closes it.
-still "are left" | Put something down and take it, or come back.
-still "for more" | Put something down first: [G].
 how | Quiet work sets off no alarm.
 how | She buys ore for cells. Come back when you carry some.
 how | She pays in cells.

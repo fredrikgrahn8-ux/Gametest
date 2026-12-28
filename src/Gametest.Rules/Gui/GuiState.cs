@@ -20,8 +20,17 @@ public sealed record GuiState
     /// <summary>What lies in which slot of the bag, in the slots' order. Left out it is as <see cref="BagSlots"/> puts what is carried, in its order.</summary>
     public IReadOnlyList<BagSlotHere> Slots { get; init; } = [];
 
-    /// <summary>The slot chosen in the open bag, or null for none.</summary>
+    /// <summary>The square chosen in the open bag or beside it, by <see cref="Spots"/>, or null for none.</summary>
     public int? ChosenSlot { get; init; }
+
+    /// <summary>What stands open beside the bag, or null when it is shut.</summary>
+    public BesideHere? Beside { get; init; }
+
+    /// <summary>The square of the bag or beside it that is held, or null.</summary>
+    public int? HeldSlot { get; init; }
+
+    /// <summary>What the question is about, whether it is to be thrown away for good, or null when nothing is asked.</summary>
+    public BagSlotHere? ThrowsAway { get; init; }
 
     /// <summary>The thing on its way to another place, or null.</summary>
     public Coming? Coming { get; init; }
@@ -145,20 +154,29 @@ public sealed record AbilityNow(string Name, string Does, int ReadyInSeconds = 0
 public sealed record Carried(CrateRecipe Recipe, GearPlace Place, int ChargeWh = 0);
 
 /// <summary>A filled slot of the bag as the screen needs it.</summary>
-/// <param name="Index">Which slot, counted from 0.</param>
+/// <param name="Index">Which slot, counted from 0; of what stands beside the bag by <see cref="Spots"/>.</param>
 /// <param name="Recipe">The recipe of the first thing in it, which is the one that a key moves; null for ore.</param>
 /// <param name="Count">How many things lie in it, or how much ore.</param>
 /// <param name="ChargeWh">The charge of the first thing in watt-hours.</param>
 public sealed record BagSlotHere(int Index, CrateRecipe? Recipe, int Count, int ChargeWh)
 {
+    /// <summary>The charge of all that lies in it in watt-hours.</summary>
+    public long AllWh { get; init; } = ChargeWh;
+
     /// <summary>The slots with what is known of the things in them.</summary>
     /// <param name="slots">What lies where.</param>
     /// <param name="inBag">The things that lie there.</param>
     internal static IReadOnlyList<BagSlotHere> Of(IReadOnlyList<BagSlot> slots, IReadOnlyList<ThingCarried> inBag) =>
-        [.. slots.Select(s => s.Kind is null ? new BagSlotHere(s.Index, null, s.Ore, 0) : OfThings(s, inBag.First(t => t.Id == s.Ids[0])))];
+        [.. slots.Select(s => s.Kind is null ? new BagSlotHere(s.Index, null, s.Ore, 0) : OfThings(s, inBag.First(t => t.Id == s.Ids[0]), inBag))];
 
-    private static BagSlotHere OfThings(BagSlot slot, ThingCarried first) => new(slot.Index, first.Recipe, slot.Ids.Count, first.ChargeWh);
+    private static BagSlotHere OfThings(BagSlot slot, ThingCarried first, IReadOnlyList<ThingCarried> inBag) =>
+        new(slot.Index, first.Recipe, slot.Ids.Count, first.ChargeWh) { AllWh = inBag.Where(t => slot.Ids.Contains(t.Id)).Sum(t => (long)t.ChargeWh) };
 }
+
+/// <summary>What stands open beside the bag.</summary>
+/// <param name="Kind">What it is.</param>
+/// <param name="Slots">What lies in which of its squares, by <see cref="Spots"/>: all the ore in the first, and the things after it.</param>
+public sealed record BesideHere(BesideKind Kind, IReadOnlyList<BagSlotHere> Slots);
 
 /// <summary>A carried thing on its way to another place, most often a tool to the hand.</summary>
 /// <param name="Tool">The thing.</param>
@@ -219,6 +237,9 @@ public sealed record SiloHere(int StepsDone, WorkWay Way, int Ore)
 
     /// <summary>Whether the window goes on holding for the player who went to the other one.</summary>
     public bool HeldForYou { get; init; }
+
+    /// <summary>How many things lie in it.</summary>
+    public int Inside { get; init; }
 
     /// <summary>The ore the player holds: 0 for none, null when it is not told.</summary>
     public int? Holds { get; init; }
@@ -433,6 +454,9 @@ public sealed record Word(WordKind Kind, int Number = 0, JobStep? Step = null)
 
     /// <summary>Whether it is read by one who lies there: the word of a silent server is another then.</summary>
     public bool OverOneWhoLies { get; init; }
+
+    /// <summary>Whether what was refused was on its way out of the bag and into what stands beside it (<see cref="GameSays.Refused"/>): it is that one then that has no room.</summary>
+    public bool IntoBox { get; init; }
 
     /// <summary>The ore that was left in the silo when the lift was done, for <see cref="WordKind.OreTaken"/>; 0 when none was.</summary>
     public int Left { get; init; }
