@@ -6,6 +6,10 @@
   "intro": "Du loggar ut vid silon och kommer tillbaka till samma plats, på fyra sätt: med kortet, med krysset, med krysset och en snabb start, och nästa kväll. Det är 9 meningar, ungefär 20 minuter. De två sista är en promenad till staden, och kan lämnas. En person räcker: du styr båda fönstren.",
   "unlocks": "Därefter kan den här delen mergas, och sedan slutar en kväll där ni står, i stället för i staden.",
   "english": "*Log out where you stand, and come back there.* Two starts in the world {ut}: out by the card and by the cross, back at once and the next evening. One person plays both windows.",
+  "played": {
+    "date": "2026-12-28",
+    "says": "alla 9 meningar håller; alla tider känns lagom."
+  },
   "system": "Windows",
   "machine": "Windows (Ryzen 5 5600G)",
   "who": "log out and come back (#$PR)",
