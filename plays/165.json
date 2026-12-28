@@ -6,6 +6,7 @@
   "intro": "Ryggsäcken har fått sexton rutor, och du flyttar saker i den med musen. Verktygen är tyngre, så den som bär på båda får inte med sig all malm från lyftet. Resten ligger kvar i silon och går att hämta. Det är fyra meningar i en start, ungefär nio minuter. En person räcker: du styr båda.",
   "unlocks": "Därefter kan du merga ryggsäcken.",
   "english": "*It is about the backpack, and about what the lift gives one who carries much.* One person plays both windows. The ore tank is freed the safe way and both tools go in one bag, since 25 ore are left only then.",
+  "played": { "date": "2026-12-27", "says": "mening 1 och 2 håller. Mening 3 och 4 gick inte att få fram: båda fick 450 ore och ingen malm blev kvar." },
   "system": "Windows",
   "machine": "Windows (Ryzen 5 5600G)",
   "who": "the backpack of sixteen slots (#$PR)",

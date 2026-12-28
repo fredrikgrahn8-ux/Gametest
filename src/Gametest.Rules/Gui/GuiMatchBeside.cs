@@ -22,6 +22,14 @@ public static partial class GuiMatch
         return sees is { HasSilo: true, Job.Carried: not null } && IsLifted(sees.Job) && Silo.InReach(sees.XCm, sees.ZCm) ? BesideKind.Silo : BesideKind.None;
     }
 
+    /// <summary>Whether something is open beside the bag: only with the bag, and for as long as the server tells of it.</summary>
+    /// <param name="sees">What the client knows.</param>
+    public static bool IsBesideOpen(ClientSees sees)
+    {
+        ArgumentNullException.ThrowIfNull(sees);
+        return OpenBeside(sees) is not null;
+    }
+
     /// <summary>The first filled square beside the bag, which the pointer is to stand on when it opens; null when nothing lies there, or it is shut.</summary>
     /// <param name="sees">What the client knows.</param>
     public static int? FirstBeside(ClientSees sees)

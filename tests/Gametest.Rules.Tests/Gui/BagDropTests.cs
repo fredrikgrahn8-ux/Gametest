@@ -107,6 +107,60 @@ public class BagDropTests
         }
     }
 
+    // One thing is one press, whichever way it goes, and it is sent when the button comes up over the other side and not before.
+    [Theory]
+    [InlineData(0, Spots.BoxFirst - 9, BesideDo.In, Tool)]
+    [InlineData(1, InBox, BesideDo.In, Cassette)]
+    [InlineData(InBox, 9, BesideDo.Out, Lying)]
+    public void ADragAcrossSendsOnePress(int from, int to, BesideDo way, int thing)
+    {
+        var window = new Window(Open);
+        window.Press(from);
+        window.Wait(1_000);
+        window.Point(to);
+        Assert.Empty(window.Sent);
+        window.Up(to);
+        window.Up(to);
+        Assert.Equal([new((byte)way, (byte)BesideKind.Silo, 0, thing)], window.Sent);
+        Assert.Empty(window.Did);
+        Assert.Empty(window.Threw);
+    }
+
+    // The keys went to the other window, or B shut the bag, with the button down: what it comes up over then is nothing's.
+    [Fact]
+    public void ADragLetGoByF1SendsNothing()
+    {
+        foreach (var lets in new Action<Window>[] { w => w.F1(), w => w.B() })
+        {
+            foreach (var to in new[] { InBox, Spots.Throw, 9 })
+            {
+                var window = new Window(Open);
+                window.Press(1);
+                window.Point(to);
+                lets(window);
+                window.Up(to);
+                Assert.Equal(default, window.Dropped);
+                Assert.Empty(window.Sent);
+                Assert.Null(window.Hand.Asked);
+            }
+        }
+    }
+
+    // Of a pile that goes over in part each that stays is refused by itself, and they are told of one after the other: it is said once.
+    [Fact]
+    public void APileThatGoesInPartIsRefusedOnce()
+    {
+        var says = new GameSays();
+        for (var i = 0; i < 4; i++)
+        {
+            says.Say(new Word(WordKind.Refused, (int)ThingRefusal.NoSlotBeside), 1_000 + (i * 30));
+            Assert.Single(GuiNow.Of(GuiMatch.StateOf(Open with { NowMs = 1_000 + (i * 30), Word = says.Now(1_000 + (i * 30)) }), Learned.Nothing, false), item => item.Kind == GuiKind.Word);
+        }
+
+        Assert.NotNull(says.Now(1_090 + WordNow.StandsForMs(WordKind.Refused) - 1));
+        Assert.Null(says.Now(1_090 + WordNow.StandsForMs(WordKind.Refused)));
+    }
+
     // The line stands under the bag for as long as something is held that can go there.
     [Fact]
     public void WhereToThrowIsShownWhileSomethingIsHeld()
@@ -307,6 +361,8 @@ public class BagDropTests
 
         public List<ThrowAway> Threw { get; } = [];
 
+        public List<BesidePress> Sent { get; } = [];
+
         public void News(ClientSees sees)
         {
             Sees = sees with { NowMs = Sees.NowMs, BesideAtMs = Sees.NowMs, ChosenSlot = Sees.ChosenSlot };
@@ -329,11 +385,22 @@ public class BagDropTests
         {
             Press(from);
             Wait(100);
-            var drag = Hand.Up(to)!.Value;
-            Dropped = BagDrop.Of(Sees, drag.From, drag.To);
-            if (Dropped.Does == DropDoes.AsksToThrow)
+            Up(to);
+        }
+
+        public void Up(int? to)
+        {
+            if (Hand.Up(to) is { } drag)
             {
-                Hand.Asks(drag.From, Sees);
+                Dropped = BagDrop.Of(Sees, drag.From, drag.To);
+                if (Dropped.Does == DropDoes.AsksToThrow)
+                {
+                    Hand.Asks(drag.From, Sees);
+                }
+                else if (Dropped.Does == DropDoes.Crosses)
+                {
+                    Sent.AddRange(GuiMatch.ToCross(Sees, drag.From));
+                }
             }
 
             Frame();
