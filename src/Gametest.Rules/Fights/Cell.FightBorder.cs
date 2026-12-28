@@ -4,13 +4,14 @@ using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules;
 
-// A fighter on his way: what goes along when a player is handed over or saved, and what he is made from where he is taken up. All of
-// a hand-over is taken as it is. A save is some turns old: its heat and its waits are cooled for the time since, and its lock is let
-// go, for nobody saw those turns. What a neighbour showed of him is newer than the save, so where the two say different things of his
-// suit and body, the neighbour is believed.
+// A fighter on his way: what goes along when a player is handed over or saved, and what he is made from where he is taken up. All
+// of a hand-over is taken as it is, but for the lock of one that goes again since the server it went to fell. A save is some turns
+// old: its heat and its waits are cooled for the time since, and its lock is let go, for nobody saw those turns. What a neighbour
+// showed of him is newer than the save, so where the two say different things of his suit and body, the neighbour is believed.
 public sealed partial class Cell
 {
-    // Those taken up from a save since the last run with somebody marked. Their locks begin in the next one.
+    // Those taken up from a save, or from a hand-over that went again, since the last run with somebody marked. Their
+    // locks begin in the next one.
     private readonly HashSet<int> locksBeginAnew = [];
 
     // All of a member's fighter that goes along; null without a fight.
@@ -66,8 +67,8 @@ public sealed partial class Cell
         return member.Away || he.BodyTenths == 0 ? he with { Marked = 0 } : he;
     }
 
-    // Whom one had marked when he was saved he has marked still, and from the turn that is run the lock grows from nothing. Whether
-    // that one is here, and can be marked, the run asks next.
+    // Whom one had marked when he was saved or handed over he has marked still, and from the turn that is run the lock grows
+    // from nothing. Whether that one is here, and can be marked, the run asks next.
     private void BeginLocksAnew(uint turn)
     {
         foreach (var playerId in locksBeginAnew)

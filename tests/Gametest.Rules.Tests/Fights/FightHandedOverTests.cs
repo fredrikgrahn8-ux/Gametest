@@ -85,7 +85,7 @@ public class FightHandedOverTests
 
         Run(alone, turn, turnsBetween - 1);
         turn += turnsBetween;
-        Array.ForEach(sent, to.Adopt);
+        Array.ForEach(sent, s => to.Adopt(s));
         IsMirrored(to);
         Turn(alone, turn);
         Turn(to, turn);
@@ -196,6 +196,37 @@ public class FightHandedOverTests
 
         // The heat has cooled for all of them.
         Assert.Equal(fallen.FighterOf(Two)!.Heat - (41 * (int)Cools), cell.FighterOf(Two)!.Heat);
+    }
+
+    // A hand-over goes again when the server it went to fell, and then nobody saw the turns between. Else one has the lock he had.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void OnlyWhoIsHandedOverAgainHasHisLockBegunAnew(bool again, bool isNew)
+    {
+        var (from, turn) = Fighting();
+        turn = Run(from, turn, 60);
+        var heat = from.FighterOf(Two)!.Heat;
+        HandOver[] sent = [Travels(from.Release(One)!), Travels(from.Release(Two)!)];
+        Assert.All(sent, s => Assert.Equal(FightLock.Full, s.Fight!.Lock));
+
+        var cell = New(empty: true);
+        if (!isNew)
+        {
+            cell.Tick(turn + 39);
+        }
+
+        Array.ForEach(sent, s => cell.Adopt(s, again));
+        IsMirrored(cell);
+        var (first, next) = again ? (0, 25) : (1_000, 1_000);
+        Assert.Equal(((Two, first), (One, first)), (LockOf(cell, One), LockOf(cell, Two)));
+        Turn(cell, turn + 40);
+        Assert.Equal(((Two, first), (One, first)), (LockOf(cell, One), LockOf(cell, Two)));
+        Turn(cell, turn + 41);
+        Assert.Equal(((Two, next), (One, next)), (LockOf(cell, One), LockOf(cell, Two)));
+        Assert.Equal(heat - (41 * (int)Cools), cell.FighterOf(Two)!.Heat);
     }
 
     // He closed his window after the save, which still says whom he had marked.

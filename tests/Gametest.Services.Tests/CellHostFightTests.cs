@@ -161,8 +161,84 @@ public class CellHostFightTests
         Assert.Equal(6_000 - ((row.Turn - reckoned) * FightFile.Parse(Json).HeatCools), saved.Heat);
     }
 
-    private static OneCellServer New(bool outpost) =>
-        new(new MemorySaveStore(), new MemoryLedgerStore(), keepsWorld: false, cell: new Cell { Fight = new(FightFile.Parse(Json), 20_261_228, Json), Outpost = outpost });
+    // The next cell server fell before anybody knew whether it had taken him up, and he comes back here. Nobody saw the turns between.
+    [Fact]
+    public async Task WhoIsTakenBackKeepsHisMarkAndTheLockBeginsAnew()
+    {
+        await using var server = New(outpost: false, owners: (1, 2));
+        await GoesOverAsync(server);
+        var before = server.Saves.Count;
+        server.TakesOverFrom(2);
+
+        var row = await FirstRowAsync(server, before);
+        Assert.Contains("took back 1: cell server 2 fell", server.Log);
+        Assert.Equal((2, 0), (row.Marked, row.Lock));
+    }
+
+    // Or he goes on to a third server, which must be told that he was sent again. The one he was sent to first gives him the lock he had.
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task OnlyWhoIsSentAgainHasHisLockBegunAnew(int to)
+    {
+        await using var server = New(outpost: false, owners: (1, 2));
+        var had = await GoesOverAsync(server);
+        if (to != 2)
+        {
+            server.TheEastGoes(2, to);
+            await server.UntilAsync(() => server.Log.Contains("handed over 1 to 3 again: cell server 2 fell"));
+        }
+
+        await using var next = New(outpost: false, owners: (1, to), server: to);
+        next.HandOver(new HandOver(2, new(-149_000, 0, 0), 5));
+        next.HearsWhatWasSentBy(server);
+
+        var row = await FirstRowAsync(next, 0);
+        Assert.Contains("adopted 1 from 1", next.Log);
+        Assert.Equal(2, row.Marked);
+        if (to == 2)
+        {
+            Assert.InRange(row.Lock, had.Lock, FightLock.Full);
+        }
+        else
+        {
+            Assert.Equal(0, row.Lock);
+        }
+    }
+
+    // Player 1 locks on player 2, who stands by the border, and walks over it.
+    private static async Task<SavedFight> GoesOverAsync(OneCellServer server)
+    {
+        var at = new State(-150_300, 0, 0);
+        server.Join(at);
+        server.Join(at with { XCm = -150_500 }, 2);
+        server.Send(new Mark());
+        await server.UntilAsync(() => server.Told<Effect>().Any(e => e is { PlayerId: 2, YourLock: 100 }));
+        for (uint turn = 1; !server.Log.Contains("handed over 1 to 2"); turn++)
+        {
+            Assert.True(turn < 200, "he never gets over");
+            server.TheOtherSpeaks();
+            server.Send(PlayerState.Of(turn, at with { XCm = Math.Min(at.XCm + (40 * (int)turn), -149_000) }, false, false, 0));
+            await Task.Delay(100);
+        }
+
+        await server.UntilAsync(() => server.All<HandOver>(Subjects.Cell(2, "handover")).Any());
+        var fight = server.All<HandOver>(Subjects.Cell(2, "handover")).Single().Fight!;
+        Assert.True(fight is { Marked: 2, Lock: > 0 }, "he has no lock to take along");
+        return fight;
+    }
+
+    // Player 1 as the first save has him after so many: he is saved in the turn he comes.
+    private static async Task<SavedFight> FirstRowAsync(OneCellServer server, int after)
+    {
+        await server.UntilAsync(() => Rows().Any());
+        return Rows().First().Fight!;
+
+        IEnumerable<HandOver> Rows() => server.Saves.Skip(after).SelectMany(s => s.Players).Select(p => p.Player).Where(p => p.PlayerId == 1);
+    }
+
+    private static OneCellServer New(bool outpost, (int West, int East)? owners = null, int server = 1) =>
+        new(new MemorySaveStore(), new MemoryLedgerStore(), server, owners, keepsWorld: false, cell: new Cell { Fight = new(FightFile.Parse(Json), 20_261_228, Json), Outpost = outpost });
 
     // Player 1, 5 m from player 2, with a full lock on them.
     private static async Task LocksAsync(OneCellServer server)

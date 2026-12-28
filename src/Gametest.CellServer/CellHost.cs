@@ -35,6 +35,9 @@ public sealed partial class CellHost
     /// <summary>The NATS header that names the cell server a hand-over comes from.</summary>
     public const string FromServerHeader = "Gametest-From-Server";
 
+    /// <summary>The NATS header, with any value, of a hand-over that is sent again because the cell server it went to fell.</summary>
+    public const string AgainHeader = "Gametest-Again";
+
     /// <summary>
     /// For this many turns after a hand-over, the player's states that still arrive here are sent on to the new
     /// owner, until the gateway has switched the route.
@@ -1600,7 +1603,7 @@ public sealed partial class CellHost
                 if (Codec.TryDecodeInternal<HandOver>(item.Data) is { } handOver
                     && (item.FromServer is not { } sender || IsCurrent(IncomingKind.HandOver, sender, handOver.Fence)))
                 {
-                    Adopt(handOver, item.FromServer, toPlayers, toServers);
+                    Adopt(handOver, item.FromServer, item.Again, toPlayers, toServers);
                 }
 
                 break;
@@ -1779,12 +1782,13 @@ public sealed partial class CellHost
     private void Adopt(
         HandOver handOver,
         int? fromServer,
+        bool again,
         List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers,
         List<(string Subject, byte[] Data, NatsHeaders? Headers)> toServers)
     {
         try
         {
-            cell.Adopt(handOver);
+            cell.Adopt(handOver, again);
             backs.Comes(handOver.PlayerId);
             forwards.Remove(handOver.PlayerId);
             kept.Forget(handOver.PlayerId);
@@ -1885,6 +1889,7 @@ public sealed partial class CellHost
     /// player. The hand-over goes again, with the bridge's latest state, under the current fencing number, to the server
     /// that now owns the player's leaf, and the player's states are sent on there; a server that already has the player
     /// ignores it. When the leaf is this server's own, the player is taken back as a member and the gateway is told.
+    /// Either way the lock of its fight begins anew (<see cref="Cell.Adopt"/>).
     /// </summary>
     private void HandOverAgain(
         IReadOnlyList<Move> moves,
@@ -1897,7 +1902,7 @@ public sealed partial class CellHost
             var playerId = again.PlayerId;
             if (!again.TakenBack)
             {
-                var headers = new NatsHeaders { [FromServerHeader] = server.ToString(CultureInfo.InvariantCulture) };
+                var headers = new NatsHeaders { [FromServerHeader] = server.ToString(CultureInfo.InvariantCulture), [AgainHeader] = "1" };
                 toServers.Add((Subjects.Cell(again.To, "handover"), Codec.EncodeInternal(again.HandOver with { Fence = fence }), headers));
                 forwards[playerId] = (again.To, turn + ForwardTurns);
                 log.WriteLine($"handed over {playerId} to {again.To} again: cell server {again.Fallen} fell");
@@ -1906,7 +1911,7 @@ public sealed partial class CellHost
 
             try
             {
-                cell.Adopt(again.HandOver);
+                cell.Adopt(again.HandOver, again: true);
             }
             catch (InvalidOperationException)
             {
@@ -2413,7 +2418,7 @@ public sealed class CellInbox : IAsyncDisposable
         {
             if (kindOf(message.Subject) is { } kind && message.Data is { } data)
             {
-                Post(new Incoming(kind, data, FromServer(message.Headers)));
+                Post(new Incoming(kind, data, FromServer(message.Headers), message.Headers?.ContainsKey(CellHost.AgainHeader) == true));
             }
         }
     }
@@ -2451,4 +2456,4 @@ internal enum IncomingKind
     PartitionChanged,
 }
 
-internal readonly record struct Incoming(IncomingKind Kind, byte[] Data, int? FromServer);
+internal readonly record struct Incoming(IncomingKind Kind, byte[] Data, int? FromServer, bool Again = false);

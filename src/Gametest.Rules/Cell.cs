@@ -2813,7 +2813,9 @@ public sealed partial class Cell
     /// Takes over a player from another cell server, with the state, last turn, place number, helmet, condition, last
     /// shot and carried crates it had there, and in a <see cref="Fight"/> as the same fighter.
     /// </summary>
-    public void Adopt(HandOver handOver)
+    /// <param name="handOver">The player.</param>
+    /// <param name="again">Whether it was sent again, or is taken back, because the server it went to fell. Nobody saw the turns between, so whom it had marked it has marked still, and its lock begins anew in the next run.</param>
+    public void Adopt(HandOver handOver, bool again = false)
     {
         ArgumentNullException.ThrowIfNull(handOver);
         var member = new Member(
@@ -2836,7 +2838,12 @@ public sealed partial class Cell
         member.SetFall(handOver);
         member.TakeSees(handOver.Sees);
         member.SetLeaving(handOver);
-        Add(handOver.PlayerId, member, handOver.Fight?.ToFighterSaved());
+        var he = handOver.Fight?.ToFighterSaved();
+        Add(handOver.PlayerId, member, again && he is not null ? he with { Lock = 0 } : he);
+        if (again && he is not null)
+        {
+            locksBeginAnew.Add(handOver.PlayerId);
+        }
 
         // The crates it carries are its own here at once, and off this ground: an older things answer does not undo it.
         member.Carried.AddRange(handOver.Carried.Distinct());
