@@ -100,7 +100,7 @@ public sealed partial class Cell
     /// <summary>
     /// The player has a window again, or a newer one than it had. The body is the same as it stands now, with all it has: a logout
     /// that counts is broken off, and all that it was told is told again. The new window counts its turns and its presses from
-    /// the start.
+    /// the start, and what was pressed in a fight at the one before (<see cref="Press"/>) and waits is forgotten.
     /// </summary>
     /// <param name="playerId">The player.</param>
     /// <returns>False when there is no such member here; also for one that is expected and not taken up yet.</returns>
@@ -112,6 +112,7 @@ public sealed partial class Cell
         }
 
         member.Return(Turn, Outpost);
+        ForgetPresses(playerId);
         takeUpBackpacks.Add((playerId, BackpackOf(playerId)!));
         return true;
     }
