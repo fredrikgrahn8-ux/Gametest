@@ -19,6 +19,7 @@ public sealed partial class Cell
     private readonly Dictionary<int, Fighter> fighters = [];
 
     // Where each member stands in the turn that is run, and what suit and body had left before it, in tenths of a point.
+    // And where those on other servers stand whom somebody here has marked (SeeAcross).
     private readonly Dictionary<int, (State At, int Left)> stands = [];
 
     private readonly List<FightEvent> fightEvents = [];
@@ -28,8 +29,9 @@ public sealed partial class Cell
     /// <summary>
     /// One turn of the fight: all that was pressed (<see cref="Press"/>) and can go now, judged at once. It is run after the turn's
     /// messages and before anybody is handed over, copied to a neighbour or shown the turn (<see cref="Tick"/>). First whoever is
-    /// farther than <see cref="AimedShot.RangeCm"/> away, gone, down or in town is no longer marked by anybody. What each is to be
-    /// answered is in <see cref="AnswersToTell"/>.
+    /// farther than <see cref="AimedShot.RangeCm"/> away, gone, down or in town is no longer marked by anybody. Last come the hits of
+    /// those who fired on another server (<see cref="TakeShots"/>), so that two who fire at each other in the same turn both hit. What
+    /// each is to be answered is in <see cref="AnswersToTell"/>.
     /// </summary>
     /// <param name="turn">The turn.</param>
     /// <returns>What happened, until the next run; nothing without <see cref="Fight"/>. A press that the cell refused itself is not in it.</returns>
@@ -48,6 +50,7 @@ public sealed partial class Cell
             stands[playerId] = (member.State, he.SuitTenths + he.BodyTenths);
         }
 
+        SeeAcross();
         BeginLocksAnew(turn);
         AskTheTown(turn);
         foreach (var (playerId, he) in fighters)
@@ -60,7 +63,10 @@ public sealed partial class Cell
 
         JudgePresses(turn);
         fightEvents.Clear();
+        LetIn();
         (fightTurn ??= new(Fight.Figures, Fight.Seed)).Run(turn, fighters, CollectionsMarshal.AsSpan(presses), fightGround ??= new(this), fightEvents);
+        LetOut();
+        TakeWhatCame(turn);
         AnswerPresses(turn);
         foreach (var told in fightEvents)
         {
@@ -69,6 +75,7 @@ public sealed partial class Cell
             {
                 members[told.Who].ShotTurn = turn;
                 ShotIsLoud(told.Who, members[told.Who].State, turn);
+                SendAcross(told);
             }
         }
 
@@ -196,15 +203,24 @@ public sealed partial class Cell
         }
     }
 
-    // The shots of a turn hit in the order they are told in.
-    private FightEvent ShotThatFelled(int playerId, int left)
+    // The shots of a turn hit in the order they are told in, and after them those from other servers.
+    private (int Who, FightAbility? Ability) ShotThatFelled(int playerId, int left)
     {
         foreach (var told in fightEvents)
         {
             left -= told.At == playerId ? told.HarmTenths : 0;
             if (left <= 0)
             {
-                return told;
+                return (told.Who, told.Ability);
+            }
+        }
+
+        foreach (var shot in shotsFelt)
+        {
+            left -= shot.At == playerId ? shot.HarmTenths : 0;
+            if (left <= 0)
+            {
+                return (shot.Who, (FightAbility)shot.Ability);
             }
         }
 
@@ -212,16 +228,16 @@ public sealed partial class Cell
     }
 
     // He is down since this turn. His mark went with the fall. Whose shot it was he is told only if he was aware of them.
-    private void Falls(int playerId, Member member, uint turn, FightEvent shot)
+    private void Falls(int playerId, Member member, uint turn, (int Who, FightAbility? Ability) shot)
     {
         if (Trial is not null)
         {
-            var by = member.SawUp.Contains(shot.Who) && members.TryGetValue(shot.Who, out var shooter) ? shooter.Place : (byte)0;
+            var by = member.SawUp.Contains(shot.Who) ? PlaceOf(shot.Who) : (byte)0;
             FallsInTrial(playerId, member, turn, shot.Ability == FightAbility.ControlledBurst ? TrialHit.ControlledBurst : TrialHit.Unknown, by);
         }
     }
 
-    // What stands between two members in the turn that is run. All or nothing, until cover has degrees.
+    // What stands between two in the turn that is run. All or nothing, until cover has degrees.
     private sealed class FightGround(Cell cell) : IFightGround
     {
         public FightSight Sight(int from, int at) => IsBehind(from, at) ? FightSight.Still : FightSight.Clear;

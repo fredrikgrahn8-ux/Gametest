@@ -301,18 +301,25 @@ public sealed record Route(
 
 /// <summary>
 /// Cell server to its neighbour: read copies of its players near the border, each with its helmet, the lock it
-/// holds, its condition, its last shot, and its pace and ground (<see cref="Other"/>), and what is loud there. Not named Shadows, a reserved word in Visual Basic (CA1716).
+/// holds, its condition, its last shot, and its pace and ground (<see cref="Other"/>), what is loud there, and in a world with a
+/// fight the shots that hit the neighbour's players in the last turns; null for none, and from an older server. Not named Shadows, a
+/// reserved word in Visual Basic (CA1716).
 /// </summary>
 [MessagePackObject]
 public sealed record ShadowCopies(
     [property: Key(0)] int FromServer,
     [property: Key(1)] Other[] Players,
     [property: Key(2)] long Fence = 0,
-    [property: Key(3)] LoudSound[]? Loud = null) : IInternalMessage
+    [property: Key(3)] LoudSound[]? Loud = null,
+    [property: Key(4)] FightShot[]? Shots = null) : IInternalMessage
 {
+    // More than a server's players can fire in the turns a shot goes along.
+    private const int MostShots = 2_000;
+
     public bool IsValid() =>
         FromServer > 0 && Players is not null
         && (Loud is null || Loud.All(l => l is { Kind: (byte)LoudKind.Alarm or (byte)LoudKind.Shot, PlayerId: >= 0 }))
+        && (Shots is null || (Shots.Length <= MostShots && Shots.All(s => s.IsValid())))
         && Players.All(p =>
             p is { PlayerId: > 0, LockTarget: >= 0, LockQuality: >= 0 and <= SensorLock.Full, ShotTarget: >= 0, ShotDamage: >= 0 and <= AimedShot.MaxDamage, Pace: <= (byte)Logic.Pace.Stroll, Ground: <= (byte)GroundKind.Water }
             && HelmetByte.IsValid(p.Helmet)

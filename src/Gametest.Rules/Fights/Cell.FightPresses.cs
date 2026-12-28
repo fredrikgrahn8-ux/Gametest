@@ -30,10 +30,10 @@ public sealed partial class Cell
 
     /// <summary>
     /// A member presses an ability: it is judged in the next <see cref="RunFight"/>. One that comes too early, but no more than the
-    /// file's time for it (<see cref="FightFigures.PressKeptTurns"/>), waits there until it can go; whatever else is pressed
-    /// meanwhile is refused and forgotten. An ability that is not open is refused as such and never stands in the way of another. A
-    /// logout that was asked for is broken off, whatever comes of the press. Ignored without <see cref="Fight"/> and for one who is
-    /// not a member.
+    /// file's time for it (<see cref="FightFigures.PressKeptTurns"/>), waits there until it can go, and so does one at somebody who is
+    /// on his way between two servers; whatever else is pressed meanwhile is refused and forgotten. An ability that is not open is
+    /// refused as such and never stands in the way of another. A logout that was asked for is broken off, whatever comes of the press.
+    /// Ignored without <see cref="Fight"/> and for one who is not a member.
     /// </summary>
     /// <param name="playerId">The player.</param>
     /// <param name="ability">A <see cref="FightAbility"/> as a byte; it may be a number nobody knows.</param>
@@ -156,7 +156,9 @@ public sealed partial class Cell
             return FightRefusal.Pause;
         }
 
-        return why == FightRefusal.None || GoesFrom(playerId, press.Ability) > until ? why : null;
+        // Nor does anything go at one who is between two servers, for there is nobody to hit: it waits for him as for a pause.
+        var waits = why == FightRefusal.None ? IsOnHisWay(fighters[playerId].Marked) : GoesFrom(playerId, press.Ability) <= until;
+        return waits ? null : why;
     }
 
     // After the run: what came of those that were handed over, and how long each now has to wait.

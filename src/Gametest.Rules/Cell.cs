@@ -2631,7 +2631,8 @@ public sealed partial class Cell
     /// neighbour's shadows list it, or for <see cref="BridgeLifetimeTurns"/> turns. Its lock, if it had one, is
     /// dropped: a lock does not go with a hand-over. So is a shot it fired since the last tick at a player on another
     /// cell: that hit is lost, never doubled. Its condition, its last shot and the crates it carries go with it. In a
-    /// <see cref="Fight"/> its mark and its lock go too, with all else of the fighter (<see cref="HandOver.Fight"/>).
+    /// <see cref="Fight"/> its mark and its lock go too, with all else of the fighter (<see cref="HandOver.Fight"/>), and a hit it
+    /// made on another cell is not lost: it goes along from here as before (<see cref="ShotsFor"/>).
     /// </summary>
     public HandOver? Release(int playerId)
     {
@@ -2889,7 +2890,7 @@ public sealed partial class Cell
     /// <para>
     /// A shadow that carries a shot at one of this cell's own players hits it (see <see cref="Fire"/>), once: the same
     /// shot again, or a shot from <see cref="ShadowLifetimeTurns"/> or more turns before the last tick, is not taken; nor
-    /// any in a world with a <see cref="Fight"/>.
+    /// any in a world with a <see cref="Fight"/>: there they come by <see cref="TakeShots"/>.
     /// Returns the shots taken.
     /// </para>
     /// </summary>

@@ -213,6 +213,33 @@ public class CodecTests
         Assert.Null(Codec.TryDecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [], 2, [new LoudSound(2, 0, 0, 1, -1)]))));
     }
 
+    // The shots that hit across a border. An older server, and every other world, says nothing of them.
+    [Fact]
+    public void TheShotsAtANeighboursPlayersSurviveARoundTripAndAreRefusedWhenTheyCannotBe()
+    {
+        var shot = new FightShot(1, 2, 3, 4, 5, 1, 3);
+        FightShot[] shots = [shot, new(int.MaxValue, uint.MaxValue, uint.MaxValue, 4, 100_000, 2, 1)];
+        Assert.Equal(shots, Sent(shots)!.Shots);
+        var bytes = Codec.EncodeInternal(new ShadowCopies(1, [], 2, [], shots));
+        Assert.Equal([1, 2, 3, 4, 5, 1, 3], ((object[])((object[])((object[])MessagePackSerializer.Deserialize<object>(bytes)!)[4])[0]).Select(Convert.ToInt32));
+
+        Assert.Null(Sent(null)!.Shots);
+        var old = (object[])MessagePackSerializer.Deserialize<object>(bytes)!;
+        Assert.Null(Codec.DecodeInternal<ShadowCopies>(MessagePackSerializer.Serialize<object>(old[..4])).Shots);
+
+        FightShot[] wrong =
+        [
+            shot with { Who = 0 }, shot with { Who = -1 }, shot with { At = 0 }, shot with { At = -1 }, shot with { HarmTenths = 0 }, shot with { HarmTenths = -1 }, shot with { HarmTenths = 100_001 },
+            shot with { Ability = 0 }, shot with { Ability = 4 }, shot with { Heft = 4 },
+        ];
+        Assert.All(wrong, w => Assert.Null(Sent([shot, w])));
+
+        Assert.Equal(2_000, Sent([.. Enumerable.Repeat(shot, 2_000)])!.Shots!.Length);
+        Assert.Null(Sent([.. Enumerable.Repeat(shot, 2_001)]));
+
+        static ShadowCopies? Sent(FightShot[]? shots) => Codec.TryDecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [], Shots: shots)));
+    }
+
     [Fact]
     public void AJoinReplyAndALastSeenKeepTheSuitAndTheBodyAndRefuseWhatIsNone()
     {

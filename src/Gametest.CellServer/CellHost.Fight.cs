@@ -12,7 +12,15 @@ public sealed partial class CellHost
     // what the shot did leave in the turn it came in.
     private void RunFight(uint turn, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
-        foreach (var told in cell.RunFight(turn))
+        var events = cell.RunFight(turn);
+
+        // Those from the neighbours first, since a fall is the last that happened.
+        foreach (var shot in cell.ShotsFelt())
+        {
+            LogShot(shot.Who, " across the border", shot.At, (FightAbility)shot.Ability, shot.HarmTenths, (FightHeft)shot.Heft);
+        }
+
+        foreach (var told in events)
         {
             LogFight(told);
         }
@@ -38,8 +46,6 @@ public sealed partial class CellHost
         }
     }
 
-    // What the suit and the body have left is said as it is when the turn is over: of two who hit the same one in it both lines say
-    // the same.
     private void LogFight(FightEvent told)
     {
         if (told.Kind == FightEventKind.Fell)
@@ -48,11 +54,18 @@ public sealed partial class CellHost
         }
         else if (told is { Kind: FightEventKind.Went, At: { } at })
         {
-            var left = cell.FighterOf(at) is { } he
-                ? $", suit {Points(he.SuitTenths)}, body {Points(he.BodyTenths)}"
-                : string.Empty;
-            log.WriteLine($"fight: player {told.Who} at player {at}, {NameOf(told.Ability)}, {Points(told.HarmTenths)} ({NameOf(told.Heft)}){left}");
+            LogShot(told.Who, string.Empty, at, told.Ability, told.HarmTenths, told.Heft);
         }
+    }
+
+    // What the suit and the body have left is said as it is when the turn is over: of two who hit the same one in it both lines say
+    // the same. Of one on another server it is not known here, and that one's own log says it when the shot has come.
+    private void LogShot(int who, string where, int at, FightAbility? ability, int harmTenths, FightHeft heft)
+    {
+        var left = cell.FighterOf(at) is { } he
+            ? $", suit {Points(he.SuitTenths)}, body {Points(he.BodyTenths)}"
+            : string.Empty;
+        log.WriteLine($"fight: player {who}{where} at player {at}, {NameOf(ability)}, {Points(harmTenths)} ({NameOf(heft)}){left}");
     }
 
     private static string Points(int tenths) => (tenths / 10m).ToString("0.#", CultureInfo.InvariantCulture);

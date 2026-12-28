@@ -1616,6 +1616,7 @@ public sealed partial class CellHost
                     && IsCurrent(IncomingKind.Shadows, copies.FromServer, copies.Fence))
                 {
                     cell.HearFrom(copies.FromServer, copies.Loud, turn);
+                    cell.TakeShots(copies.Shots, turn);
                     foreach (var shot in cell.SetShadows(copies.FromServer, copies.Players, turn))
                     {
                         LogShot(shot, $"on cell server {copies.FromServer.ToString(CultureInfo.InvariantCulture)} shot");
@@ -1953,7 +1954,8 @@ public sealed partial class CellHost
                 .. cell.CopiesFor(neighbour)
                     .Where(m => partition.NeighboursWithin(server, m.State.XCm, m.State.ZCm, Partition.ShadowRangeCm).Contains(neighbour)),
             ];
-            var data = Codec.EncodeInternal(new ShadowCopies(server, near, fence, loud));
+            FightShot[]? shots = cell.ShotsFor(neighbour) is { Count: > 0 } hits ? [.. hits] : null;
+            var data = Codec.EncodeInternal(new ShadowCopies(server, near, fence, loud, shots));
             if (Direct is not null)
             {
                 directShadows.Add((neighbour, data));

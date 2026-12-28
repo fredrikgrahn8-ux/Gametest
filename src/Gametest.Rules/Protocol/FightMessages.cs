@@ -29,6 +29,35 @@ public sealed record PressAnswer(
     [property: Key(2)] ushort TurnsLeft) : IMessage;
 
 /// <summary>
+/// A shot that did harm to a player on another cell server. It goes there with the copies (<see cref="ShadowCopies.Shots"/>) for some
+/// turns, since a list may be lost on its way, and is taken once: <paramref name="Who"/>, <paramref name="Number"/> and
+/// <paramref name="Turn"/> together are one shot. The turn is among them because a server that starts from a save gives the numbers of
+/// the last seconds again. It never goes to a client.
+/// </summary>
+/// <param name="Who">The player who fired it.</param>
+/// <param name="Number">Which of the player's events it is (<see cref="FightEvent.Number"/>).</param>
+/// <param name="Turn">The server turn it was fired in.</param>
+/// <param name="At">The player it hit.</param>
+/// <param name="HarmTenths">What it was worth, in tenths of a point.</param>
+/// <param name="Ability">What was fired, a <see cref="FightAbility"/> as a byte.</param>
+/// <param name="Heft">Whether it was a graze, a hit or a bite, a <see cref="FightHeft"/> as a byte.</param>
+[MessagePackObject]
+public readonly record struct FightShot(
+    [property: Key(0)] int Who,
+    [property: Key(1)] uint Number,
+    [property: Key(2)] uint Turn,
+    [property: Key(3)] int At,
+    [property: Key(4)] int HarmTenths,
+    [property: Key(5)] byte Ability,
+    [property: Key(6)] byte Heft)
+{
+    /// <summary>Whether it can be a shot that did harm: players, harm, ability and heft are such as there are.</summary>
+    /// <returns>Whether it can.</returns>
+    public bool IsValid() =>
+        Who > 0 && At > 0 && HarmTenths is >= 1 and <= FightFigures.MostTenths && Enum.IsDefined((FightAbility)Ability) && Enum.IsDefined((FightHeft)Heft);
+}
+
+/// <summary>
 /// All of a <see cref="Fighter"/> as it travels between the cell servers and lies in a save (<see cref="HandOver.Fight"/>): a
 /// <see cref="FighterSaved"/>. It never goes to a client, for it says how hot a player is and what is left of it to the tenth.
 /// Two of them are equal when all in them is, the list too.

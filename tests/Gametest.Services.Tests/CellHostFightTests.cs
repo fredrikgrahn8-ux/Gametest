@@ -221,6 +221,63 @@ public class CellHostFightTests
         Assert.Equal((2, 0), (row.Marked, row.Lock));
     }
 
+    // He is fired at across the border: his server is told of it with the copies, some turns over, and the log has no suit to say. That
+    // it is five turns is shown where the turns are counted by hand: on the clock a number can be passed over, or come twice.
+    [Fact]
+    public async Task TheHostSendsAHitToTheServerOfWhoWasHit()
+    {
+        await using var server = New(outpost: false, owners: (1, 2));
+        server.Join(new(-150_300, 0, 0));
+        Shows();
+        server.Send(new Mark());
+        await server.UntilAsync(() => Shows() && server.Told<Effect>().Any(e => e is { PlayerId: 7, YourLock: 100 }));
+        server.Send(new PressAbility(Burst, 1));
+        await server.UntilAsync(() => Shows() && Lists().SkipWhile(l => l.Shots is null).Any(l => l.Shots is null));
+
+        var told = Lists().Where(l => l.Shots is not null).Select(l => Assert.Single(l.Shots!)).ToList();
+        Assert.InRange(told.Count, 2, 10);
+        var shot = Assert.Single(told.Distinct());
+        Assert.Equal((1, 7, Burst, server.Cell.Copies.Single().ShotTurn), (shot.Who, shot.At, shot.Ability, shot.Turn));
+        Assert.InRange(shot.HarmTenths, 700, 1_100);
+        Assert.Equal(string.Create(CultureInfo.InvariantCulture, $"fight: player 1 at player 7, Controlled Burst, {shot.HarmTenths / 10m:0.#} ({$"{(FightHeft)shot.Heft}".ToLowerInvariant()})"), Assert.Single(server.Log, l => l.StartsWith("fight:", StringComparison.Ordinal)));
+
+        IEnumerable<ShadowCopies> Lists() => server.All<ShadowCopies>(Subjects.Cell(2, "shadows"));
+
+        // The other server says each time that he is there.
+        bool Shows()
+        {
+            server.Give(Subjects.Cell(1, "shadows"), Codec.EncodeInternal(new ShadowCopies(2, [new Other(7, new(-149_500, 0, 0))])));
+            return true;
+        }
+    }
+
+    [Fact]
+    public async Task TheHostTakesAHitFromTheNeighbourOnceAndSaysSo()
+    {
+        await using var server = New(outpost: false);
+        server.Join(default);
+        await server.UntilAsync(() => server.Told<Positions>().Count > 0);
+        var shot = new FightShot(7, 3, OneCellServer.Ago(1), 1, 900, Burst, (byte)FightHeft.Hit);
+        for (var time = 0; time < 5; time++)
+        {
+            Comes(shot);
+            await Task.Delay(100);
+        }
+
+        await server.UntilAsync(() => server.Told<Positions>().Any(p => p.You?.Suit == 55));
+        Comes(shot with { Number = 4, HarmTenths = 2_000, Heft = (byte)FightHeft.Bite });
+        await server.UntilAsync(() => server.Told<Positions>().Any(p => p.You?.Body == (byte)BodyState.Downed));
+        Assert.Equal(
+            [
+                "fight: player 7 across the border at player 1, Controlled Burst, 90 (hit), suit 110, body 50",
+                "fight: player 7 across the border at player 1, Controlled Burst, 200 (bite), suit 0, body 0",
+                "fight: player 1 falls",
+            ],
+            server.Log.Where(l => l.StartsWith("fight:", StringComparison.Ordinal)));
+
+        void Comes(FightShot one) => server.Give(Subjects.Cell(1, "shadows"), Codec.EncodeInternal(new ShadowCopies(2, [], Shots: [one])));
+    }
+
     // Player 1 locks on player 2, who stands by the border, and walks over it. The hand-over goes at once, or is held for more than a
     // second first.
     private static async Task<SavedFight> GoesOverAsync(OneCellServer server, bool isHeld = false)
