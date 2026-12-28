@@ -5,10 +5,10 @@
   "weather": { "is": "clear", "turns": false },
   "silo": true,
   "siloSteps": 3,
-  "places": [ { "xCm": -110200, "zCm": -300, "headingCentiDegrees": 9000 }, { "xCm": -109800, "zCm": -300, "headingCentiDegrees": -9000 } ],
+  "places": [ { "xCm": -110450, "zCm": -300, "headingCentiDegrees": 9000 }, { "xCm": -109800, "zCm": -300, "headingCentiDegrees": -9000 } ],
   "crates": [
-    { "xCm": -110200, "zCm": -200, "recipe": "torch" },
-    { "xCm": -110200, "zCm": -400, "recipe": "tool" }
+    { "xCm": -110450, "zCm": -200, "recipe": "torch" },
+    { "xCm": -110450, "zCm": -400, "recipe": "tool" }
   ],
   "checkpoints": [
     { "frame": 120, "name": "silo-freed" }

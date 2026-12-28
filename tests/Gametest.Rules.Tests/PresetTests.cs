@@ -82,7 +82,8 @@ public class PresetTests
             $"The preset begins with {steps} of the silo's steps done; it can be 0 to 3, and needs the silo they are of.",
             Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + "," + rest + "}")).Message);
 
-    // The places of silo-two, two metres to each side of the silo's centre, and both tools at the first window's side.
+    // The second's place is that of silo-two, two metres from the silo's centre. The first begins a step outside the silo's reach, with both
+    // tools at its side: within reach the key is the lift's, and nothing could be picked up before it.
     [Fact]
     public void SiloFreedIsSiloTwoWithTheLiftLeftAndBothToolsAtTheFirst()
     {
@@ -90,10 +91,12 @@ public class PresetTests
         var freed = Load("silo-freed");
 
         Assert.Equal(("silo-freed", true, 3), (freed.Name, freed.Silo, freed.SiloSteps));
-        Assert.Equal(two.Places, freed.Places);
+        Assert.Equal(two.PlaceFor(1), freed.PlaceFor(1));
+        Assert.Equal(two.PlaceFor(0) with { XCm = two.PlaceFor(0).XCm - 250 }, freed.PlaceFor(0));
         Assert.Equal((two.Clock, two.Repair, two.Outpost, two.StartOre), (freed.Clock, freed.Repair, freed.Outpost, freed.StartOre));
-        Assert.All(freed.Places, p => Assert.True(Gametest.Logic.Work.Silo.InReach(p.XCm, p.ZCm)));
-        Assert.Equal(400, Distance(freed.PlaceFor(0), freed.PlaceFor(1).XCm, freed.PlaceFor(1).ZCm));
+        Assert.False(Gametest.Logic.Work.Silo.InReach(freed.PlaceFor(0).XCm, freed.PlaceFor(0).ZCm));
+        Assert.True(Gametest.Logic.Work.Silo.InReach(freed.PlaceFor(0).XCm + 150, freed.PlaceFor(0).ZCm));
+        Assert.True(Gametest.Logic.Work.Silo.InReach(freed.PlaceFor(1).XCm, freed.PlaceFor(1).ZCm));
         Assert.Equal([GearThings.CuttingTorch, GearThings.TestTool], freed.Crates.Select(c => c.Recipe));
         Assert.All(freed.Crates, c => Assert.True(Distance(freed.PlaceFor(0), c.XCm, c.ZCm) <= Cell.PickUpReachCm));
         Assert.All(freed.Crates, c => Assert.True(Distance(freed.PlaceFor(1), c.XCm, c.ZCm) > Cell.PickUpReachCm));

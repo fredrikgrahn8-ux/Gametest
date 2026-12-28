@@ -711,7 +711,7 @@ public class CellSiloSaveTests
         Assert.Contains("cell.BeginSiloAt(preset.SiloSteps);", ClientProject.RepoFile("src", "Gametest.CellServer", "Program.cs"), StringComparison.Ordinal);
 
     // The preset silo-freed as a cell server begins it, with a ledger: two have joined at its places, and the first has
-    // picked up both tools.
+    // picked up both tools and gone the steps to the silo.
     private static (Cell Cell, OutpostWorld World) Freed()
     {
         var preset = Preset.Parse(ClientProject.RepoFile("cluster", "presets", "silo-freed.json"));
@@ -736,6 +736,7 @@ public class CellSiloSaveTests
         }
 
         Assert.Equal(preset.Crates.Select(c => c.Id), cell.CarriedBy(1).Order());
+        cell.Adopt(cell.Release(1)! with { State = preset.PlaceFor(0) with { XCm = Silo.XCm - 200 } });
         return (cell, world);
     }
 
