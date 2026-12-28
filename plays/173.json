@@ -10,7 +10,8 @@
   "machine": "Windows (Ryzen 5 5600G)",
   "who": "the silo as a box (#$PR)",
   "sentenceFiles": [
-    "sentences/inventory-slots.feature"
+    "sentences/inventory-slots.feature",
+    "sentences/cassette-charge.feature"
   ],
   "feel": "a whether one sees at once which is the backpack and which is the silo / b dragging things between them / c the question before something is thrown away; 1 to 5 each, or some words",
   "untried": [
@@ -127,7 +128,7 @@
         {
           "in": "first",
           "do": "tryck [E] en gång till.",
-          "until": "Nu försvinner kortet: båda verktygen är i ryggsäcken. Står det {Pick up} kvar på kortet: tryck [E] igen.",
+          "until": "Nu står det {Lift aboard together} och {step closer} på kortet i stället: båda verktygen är i ryggsäcken. Står det {Pick up} kvar: tryck [E] igen.",
           "looksWrong": "har du redan gått fram till silon går det inte att ta upp verktygen, för där gör [E] något annat. Backa då med [S] tills det står {Pick up} på kortet igen."
         },
         {
@@ -152,7 +153,7 @@
         {
           "in": "first",
           "do": "håll [E].",
-          "until": "Det ska stå {waits for your comrade}.",
+          "until": "Det ska stå {waits for your comrade}. Gör det inte det: släpp, gå lite närmare silon och håll [E] igen.",
           "holds": [
             "E"
           ],
@@ -174,12 +175,13 @@
         },
         {
           "in": "second",
-          "do": "rulla mushjulet *uppåt* ett hack, till {fast}. Läs sedan nästa steg innan du går vidare."
+          "do": "rulla mushjulet *uppåt* ett hack, till {fast}. Läs sedan nästa steg innan du går vidare.",
+          "until": "På kortet ska det stå {fast}. Står det något annat: rulla ett hack till, tills det gör det."
         },
         {
           "in": "second",
           "do": "håll [E] tills lyftet är klart, ungefär tjugo sekunder, och släpp. Läs överst i @Vänster *direkt*: raden står kvar i åtta sekunder.",
-          "until": "I @Vänster ska det stå {You took 475 ore} och {25 are left: too heavy}, och i @Höger {You took 500 ore}. Hann du inte: på kortet i @Vänster ska det stå {25 ore}, och då håller meningen.",
+          "until": "I @Vänster ska det stå {You took 475 ore} och {25 are left: too heavy}, och i @Höger {You took 500 ore}. Hann du inte: på kortet i @Vänster ska det stå {25 ore}, och då håller meningen. Släppte du [E] för tidigt: håll igen. Fick @Vänster ett annat tal än 475 låg inte båda verktygen i ryggsäcken: stäng båda fönstren och kör startens rad en gång till.",
           "up": [
             "E"
           ],
@@ -249,7 +251,7 @@
         {
           "in": "second",
           "do": "tryck [E] en gång.",
-          "until": "Innan du trycker står det {Open the silo} och {1 thing}. Efteråt ligger @Vänsters skärbrännare i silon, också här. Vem som helst som står vid silon kan ta den. Låt den ligga.",
+          "until": "Innan du trycker står det {Open the silo} och {1 thing}. Efteråt ligger @Vänsters skärbrännare i silon, också här. Vem som helst som står vid silon kan ta den. Låt den ligga. Finns inte kortet: gå lite närmare silon, och tryck [E] när det står {Open the silo}.",
           "click": false
         },
         {
@@ -311,7 +313,7 @@
         {
           "in": "first",
           "do": "dra verktyget till {throw away} en gång till, och släpp.",
-          "until": "Frågan kommer igen.",
+          "until": "Frågan kommer igen. *Klicka inte och rulla inte* medan den står där: det räknas som ett nej. Kom den inte släppte du bredvid: gör om. Hamnade verktyget i silon: dra tillbaka det till ryggsäcken och gör om.",
           "shows": [
             3
           ],
@@ -322,7 +324,7 @@
         {
           "in": "first",
           "do": "tryck [E]. Det är ett ja.",
-          "until": "Verktyget är borta ur ryggsäcken. Hände inget tryckte du för snabbt: tryck [E] en gång till.",
+          "until": "Verktyget är borta ur ryggsäcken, *och i silon ligger bara skärbrännaren*. Står frågan kvar tryckte du för snabbt: tryck [E] en gång till. Ligger verktyget i silon hade frågan redan stängts: dra tillbaka det till ryggsäcken, och gör om från steget där du drar det till {throw away}.",
           "shows": [
             3
           ],
@@ -418,7 +420,7 @@
         {
           "in": "first",
           "do": "tryck [B], så att den stängs. Tryck sedan [R] en gång.",
-          "until": "Du ger bort en kassett. Står det {No one near to give it to}: gå närmare den andra personen och tryck [R] igen.",
+          "until": "Nästa steg visar om det gick. Står det {No one near to give it to}: gå närmare den andra personen och tryck [R] igen.",
           "shows": [
             4
           ]
@@ -426,7 +428,7 @@
         {
           "in": "first",
           "do": "tryck [B], och peka på kassetten som är kvar.",
-          "until": "En kassett är kvar, i samma ruta som förut. Kom ihåg dess tal.",
+          "until": "En kassett är kvar, i samma ruta som förut. Kom ihåg dess tal. Är det fortfarande två: stäng med [B], tryck [R] igen och titta en gång till.",
           "shows": [
             4
           ]
@@ -434,7 +436,7 @@
         {
           "in": "first",
           "do": "dra den till {throw away}, och släpp. Läs frågan.",
-          "until": "Det ska stå {cassette} och samma tal som du just läste, för laddningen försvinner också.",
+          "until": "Det ska stå {cassette} och samma tal som du just läste, för laddningen försvinner också. Kom frågan inte släppte du bredvid: gör om. *Klicka inte* medan frågan står där, för det är ett nej.",
           "shows": [
             4
           ]
@@ -442,7 +444,7 @@
         {
           "in": "first",
           "do": "tryck [E].",
-          "until": "Kassetten är borta ur ryggsäcken.",
+          "until": "Kassetten är borta ur ryggsäcken. Står frågan kvar tryckte du för snabbt: tryck [E] en gång till. Är frågan borta men kassetten kvar: dra den till {throw away} igen.",
           "shows": [
             4
           ]
@@ -459,7 +461,7 @@
         {
           "in": "second",
           "do": "tryck [B], och peka på kassetten.",
-          "until": "Den du gav bort ligger här, med det *andra* talet.",
+          "until": "Den du gav bort ligger här, med det *andra* talet. Är ryggsäcken tom: då kom kassetten aldrig fram. Svara att meningen inte håller, och skriv vad du såg.",
           "shows": [
             4
           ]

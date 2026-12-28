@@ -560,7 +560,6 @@ public class CellBesideTests
         Assert.Equal(0u, cell.SaveOf(1)!.LeavesAt);
     }
 
-    // It fell and stands up again at its start, which is at the silo, and nobody was told anything in between.
     // The window is closed with the cross while a thing or ore is between the bag and the silo. The body does not go before the ledger has
     // answered, and what was on its way has then gone over, once; whoever comes back opens the box anew and sees it as it is.
     [Theory]
@@ -621,6 +620,7 @@ public class CellBesideTests
         Assert.Equal((left, isInside ? 1 : 0), (Told(world, 1).Ore, Inside(world, 1).Length));
     }
 
+    // It fell and stands up again at its start, which is at the silo, and nobody was told anything in between.
     [Fact]
     public void WhoStandsUpAtItsStartHasItShut()
     {
