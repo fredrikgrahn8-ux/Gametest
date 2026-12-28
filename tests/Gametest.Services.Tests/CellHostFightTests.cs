@@ -64,6 +64,48 @@ public partial class CellHostFightTests
         int Shown(int player, int time) => server.IndexOf((subject, data) => Said(subject, data, player) is Positions, time);
     }
 
+    // In the turn it is fired in, so that it cannot be lost, and not also as a sound.
+    [Fact]
+    public async Task TheHostTellsOfAShotToWhoSeesIt()
+    {
+        await using var server = New(outpost: false);
+        await LocksAsync(server);
+        server.Send(new PressAbility(Burst, 1));
+        await server.UntilAsync(() => server.Told<ShotsTold>(1).Count == 1 && server.Told<ShotsTold>(2).Count == 1);
+        var after = server.Told<Positions>(2).Count + 5;
+        await server.UntilAsync(() => server.Told<Positions>(2).Count > after);
+
+        var turn = server.Cell.Copies.Single(c => c.PlayerId == 1).ShotTurn;
+        var heft = Enum.Parse<FightHeft>(HowItHit().Match(Assert.Single(server.Log, l => l.StartsWith("fight:", StringComparison.Ordinal))).Value.Trim('(', ')'), ignoreCase: true);
+        foreach (var player in (int[])[1, 2])
+        {
+            var told = Assert.Single(server.Told<ShotsTold>(player));
+            Assert.Equal((turn, new ToldShot(1, 2, Burst, (byte)heft, 0)), (told.Turn, Assert.Single(told.Shots)));
+            Assert.Empty(server.Told<Heard>(player));
+        }
+
+        Assert.All(server.ToPlayer().Where(e => !e.Gone && Codec.Decode(e.Payload) is ShotsTold), e => Assert.True(e.Reliable));
+    }
+
+    // Two of one server shoot by the border: whoever stands on the other side may see it, and is told by its own server.
+    [Fact]
+    public async Task TheHostSendsAShotToTheNeighbourWhosePlayersMaySeeIt()
+    {
+        await using var server = New(outpost: false, owners: (1, 2));
+        server.Join(new(-150_300, 0, 0));
+        server.Join(new(-150_800, 0, 0), 2);
+        server.Send(new Mark());
+        await server.UntilAsync(() => server.Told<Effect>().Any(e => e is { PlayerId: 2, YourLock: 100 }));
+        server.Send(new PressAbility(Burst, 1));
+        await server.UntilAsync(() => Shots().Any());
+
+        var shot = Assert.Single(Shots().Distinct());
+        Assert.Equal((1, 2, 0, server.Cell.Copies.Single(c => c.PlayerId == 1).ShotTurn), (shot.Who, shot.At, shot.HarmTenths, shot.Turn));
+        Assert.NotEqual(0, shot.Heft);
+
+        IEnumerable<FightShot> Shots() => server.All<ShadowCopies>(Subjects.Cell(2, "shadows")).SelectMany(l => l.Shots ?? []);
+    }
+
     [Fact]
     public async Task TheHostSaysWhoFalls()
     {

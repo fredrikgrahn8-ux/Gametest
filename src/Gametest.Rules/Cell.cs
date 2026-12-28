@@ -3038,8 +3038,9 @@ public sealed partial class Cell
 
         // Seen again after the step, so an own locker's lock on a receiver is the one just stepped.
         var seen = Seen();
+        var inShot = AskWhoIsSeen(seen);
         IReadOnlyList<(int PlayerId, WorldState Message)> states =
-            [.. members.Select(m => (m.Key, new WorldState(turn, [.. Perceived(m.Key, m.Value, seen)], YouOf(m.Value), DayMs, (byte)Weather)))];
+            [.. members.Select(m => (m.Key, new WorldState(turn, [.. Perceived(m.Key, m.Value, seen, inShot)], YouOf(m.Value), DayMs, (byte)Weather)))];
         RememberWhoIsUp(states);
         RememberWhoLies(seen);
         locksCutByHit.Clear();
@@ -3316,13 +3317,20 @@ public sealed partial class Cell
 
     // The others the receiver perceives, as it is to be told of them: by the last verdict, or within
     // Perceiving.NearCm now; always the other it holds a mark on and an other whose lock on it warns it; and one it saw go
-    // down a moment ago.
-    private IEnumerable<Other> Perceived(int playerId, Member receiver, Other[] seen)
+    // down a moment ago. Of those that a shot is about (AskWhoIsSeen) it is noted whether it sees them, and does not only hear them or
+    // have them marked.
+    private IEnumerable<Other> Perceived(int playerId, Member receiver, Other[] seen, int[]? inShot)
     {
         var movement = AimedShot.Shown(HowMoves(receiver), TurnsSince(receiver.ShotTurn, Turn));
         var held = locks.TryGetValue(playerId, out var mark) ? mark : ((int Target, int Quality)?)null;
-        foreach (var o in seen.Where(o => o.PlayerId != playerId))
+        for (var i = 0; i < seen.Length; i++)
         {
+            var o = seen[i];
+            if (o.PlayerId == playerId)
+            {
+                continue;
+            }
+
             var distanceCm = DistanceCm(receiver.State, o.State);
             var shown = o with
             {
@@ -3341,14 +3349,23 @@ public sealed partial class Cell
                 LoadKg = 0,
                 HeardBy = 0,
             };
-            if (SeesFallen(receiver, o))
+            var isSeen = SeesFallen(receiver, o);
+            if (!isSeen)
             {
-                yield return shown;
+                if (!shown.Marked && shown.WarnPercent == 0 && !IsNear(receiver.State, o.State) && !receiver.Perceives(o.PlayerId))
+                {
+                    continue;
+                }
+
+                isSeen = IsInSight(receiver, o, distanceCm);
             }
-            else if (shown.Marked || shown.WarnPercent > 0 || IsNear(receiver.State, o.State) || receiver.Perceives(o.PlayerId))
+
+            if (isSeen && inShot is not null && inShot[i] >= 0)
             {
-                yield return AsSeen(receiver, o, distanceCm, shown);
+                receiver.SeesOneInShot(inShot[i]);
             }
+
+            yield return isSeen ? shown : NotSeen(shown);
         }
     }
 

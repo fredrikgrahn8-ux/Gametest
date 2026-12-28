@@ -56,14 +56,15 @@ public sealed partial class Cell
 
     /// <summary>
     /// What each member hears after the <see cref="Tick"/> of a turn: a shot once, and an alarm when it goes off and every
-    /// <see cref="CoarseMarker.EveryTurns"/>th turn after that while it sounds. To be sent reliably. No one is told of its own shot.
+    /// <see cref="CoarseMarker.EveryTurns"/>th turn after that while it sounds. To be sent reliably. No one is told of its own shot, nor
+    /// of one it is told of as seen (<see cref="ShotsToTell"/>); and one that waits to be told is not heard before either.
     /// </summary>
     /// <param name="turn">The turn just ticked.</param>
     /// <returns>A message for each member that hears anything.</returns>
     public IReadOnlyList<(int PlayerId, Heard Message)> HeardToSend(uint turn)
     {
-        List<LoudSound> sounds = [.. shotsToHear, .. AlarmsToTell(turn)];
-        shotsToHear.Clear();
+        List<LoudSound> sounds = [.. shotsToHear.Where(s => !Waits(s)), .. AlarmsToTell(turn)];
+        shotsToHear.RemoveAll(s => !Waits(s));
         shotsHere.RemoveAll(s => s.Turn + ShotGoesAlongTurns <= turn);
         shotsTaken.RemoveWhere(s => s.Turn + ShotIsNewsForTurns <= turn);
         if (sounds.Count == 0)
@@ -72,10 +73,11 @@ public sealed partial class Cell
         }
 
         var conditions = CurrentConditions();
+        int[] by = [.. sounds.Select(ToldWithShooter)];
         return
         [
             .. members
-                .Select(m => (m.Key, Message: new Heard(turn, [.. sounds.Where(s => s.PlayerId != m.Key && Hears(m.Value.State, s, conditions)).Select(s => HeardAt(m.Value.State, s))])))
+                .Select(m => (m.Key, Message: new Heard(turn, [.. sounds.Where((s, i) => s.PlayerId != m.Key && !m.Value.SeesInShot(by[i]) && Hears(m.Value.State, s, conditions)).Select(s => HeardAt(m.Value.State, s))])))
                 .Where(m => m.Message.Sounds.Length > 0),
         ];
     }

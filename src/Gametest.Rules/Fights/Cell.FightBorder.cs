@@ -24,7 +24,7 @@ public sealed partial class Cell
     private readonly HashSet<int> markedElsewhere = [];
     private readonly Dictionary<int, (Fighter He, int Server)> across = [];
 
-    // The shots of the last turns that did harm on another server, each with that server.
+    // The shots of the last turns that go to another server, each with that server: with its harm, or only to be seen there.
     private readonly List<(int Server, FightShot Shot)> shotsAcross = [];
 
     // Those that have come from the neighbours since the last run, those that are known again if they come once more, and those that
@@ -35,18 +35,19 @@ public sealed partial class Cell
     private readonly List<FightShot> shotsNotTaken = [];
 
     /// <summary>
-    /// The shots of the last turns that did harm to players of a neighbour, to go to it with the copies: to the one that showed the
-    /// player hit when the shot was fired, and to no other, so that it cannot be taken twice. It is asked for once a turn, after
-    /// <see cref="RunFight"/>.
+    /// The shots of the last turns that go to a neighbour with the copies. The harm goes to the one that showed the player hit when the
+    /// shot was fired, and to no other, so that it cannot be taken twice; without harm it goes to all that are near enough
+    /// (<see cref="NeighboursNear"/>), to be seen there. It is asked for once a turn, after <see cref="RunFight"/>.
     /// </summary>
     /// <param name="server">The neighbour.</param>
-    /// <returns>The shots, in the order they were fired.</returns>
+    /// <returns>The shots.</returns>
     public IReadOnlyList<FightShot> ShotsFor(int server) => [.. shotsAcross.Where(s => s.Server == server).Select(s => s.Shot)];
 
     /// <summary>
-    /// Takes the shots that came with a neighbour's copies. Each hits once, in the next <see cref="RunFight"/>, however often it comes,
-    /// and not at all when the one it was fired at is not here in that turn or stands in town (<see cref="ShotsNotTaken"/>). One that is
-    /// too old to be known again is not taken, nor one from a turn as far ahead. Ignored without <see cref="Fight"/>.
+    /// Takes the shots that came with a neighbour's copies. One without harm is only told of (<see cref="ShotsToTell"/>). Any other hits
+    /// once, in the next <see cref="RunFight"/>, however often it comes, and not at all when the one it was fired at is not here in that
+    /// turn or stands in town (<see cref="ShotsNotTaken"/>). One that is too old to be known again is not taken, nor one from a turn as
+    /// far ahead. Ignored without <see cref="Fight"/>.
     /// </summary>
     /// <param name="shots">The shots; null for none.</param>
     /// <param name="turn">The turn they came in.</param>
@@ -59,9 +60,18 @@ public sealed partial class Cell
 
         foreach (var shot in shots ?? [])
         {
-            if (Math.Abs((long)shot.Turn - turn) < ShotIsNewsForTurns && shotsKnown.Add((shot.Who, shot.Number, shot.Turn)))
+            if (Math.Abs((long)shot.Turn - turn) >= ShotIsNewsForTurns)
+            {
+                continue;
+            }
+
+            if (shotsKnown.Add((shot.Who, shot.Number, shot.Turn)))
             {
                 shotsThatCame.Add(shot);
+            }
+            else if (shot is { HarmTenths: 0, Heft: not 0 })
+            {
+                wordsThatCame.Add(shot);
             }
         }
     }
@@ -215,34 +225,36 @@ public sealed partial class Cell
 
     private bool IsOnHisWay(int? playerId) => playerId is { } id && across.TryGetValue(id, out var he) && he.Server == 0;
 
-    // A shot that did nothing is not sent.
-    private void SendAcross(FightEvent told)
-    {
-        if (told is { At: { } at, Ability: { } ability, HarmTenths: > 0 } && across.TryGetValue(at, out var he))
-        {
-            shotsAcross.Add((he.Server, new(told.Who, told.Number, told.Turn, at, told.HarmTenths, (byte)ability, (byte)told.Heft)));
-        }
-    }
-
     // The rules pass over a hit on one who is not here without a word, so it is asked first. What is not taken now is not taken later.
+    // Whoever may see it is told by the servers near it that it was taken, the one that sent it among them. From one who lay there before
+    // the turn nothing is taken.
     private void TakeWhatCame(uint turn)
     {
         shotsFelt.Clear();
         shotsNotTaken.Clear();
         foreach (var shot in shotsThatCame)
         {
-            if (members.TryGetValue(shot.At, out var member) && !InTown(member.State))
+            if (shot.HarmTenths == 0)
+            {
+                SeesGoPast(shot);
+            }
+            else if (members.TryGetValue(shot.At, out var member) && !InTown(member.State))
             {
                 fightTurn!.Take(turn, fighters[shot.At], shot.Who, shot.HarmTenths, fightEvents);
                 shotsFelt.Add(shot);
+                var seen = shot with { HarmTenths = 0, Heft = stands[shot.At].Left > 0 ? shot.Heft : (byte)0 };
+                shotsToTell.Add(seen);
+                GoesPast(seen, member.State, member.State);
             }
             else
             {
                 shotsNotTaken.Add(shot);
+                shotsToTell.Add(shot with { HarmTenths = 0, Heft = 0 });
             }
         }
 
         shotsThatCame.Clear();
+        TellWhatWaited(turn);
         shotsKnown.RemoveWhere(s => s.Turn + ShotIsNewsForTurns <= turn);
         shotsAcross.RemoveAll(s => s.Shot.Turn + ShotGoesAlongTurns <= turn);
     }

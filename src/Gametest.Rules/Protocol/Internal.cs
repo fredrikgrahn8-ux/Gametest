@@ -302,8 +302,8 @@ public sealed record Route(
 /// <summary>
 /// Cell server to its neighbour: read copies of its players near the border, each with its helmet, the lock it
 /// holds, its condition, its last shot, and its pace and ground (<see cref="Other"/>), what is loud there, and in a world with a
-/// fight the shots that hit the neighbour's players in the last turns; null for none, and from an older server. Not named Shadows, a
-/// reserved word in Visual Basic (CA1716).
+/// fight the shots of the last turns that hit the neighbour's players or that its players may see; null for none, and from an older
+/// server. Not named Shadows, a reserved word in Visual Basic (CA1716).
 /// </summary>
 [MessagePackObject]
 public sealed record ShadowCopies(

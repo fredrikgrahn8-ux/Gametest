@@ -48,10 +48,11 @@ public sealed partial class Cell
             : HandsHold.Carbine;
     }
 
-    // The other as it is told to a receiver: with what it does when it is seen, by its heat or its light in a clear line,
-    // and without when it is only heard, only marked or behind something.
-    private Other AsSeen(Member receiver, Other other, int distanceCm, Other shown) =>
-        (Perceives(receiver, other, distanceCm) & (Channels.Heat | Channels.Light)) != Channels.None
-            ? shown
-            : shown with { WorkStep = 0, WorkGoes = false, WorkJob = 0, Hands = (byte)HandsHold.NotTold, Leaves = false };
+    // Whether the receiver sees the other now, by its heat or its light in a clear line.
+    private bool IsInSight(Member receiver, Other other, int distanceCm) =>
+        (Perceives(receiver, other, distanceCm) & (Channels.Heat | Channels.Light)) != Channels.None;
+
+    // The other as it is told to one who does not see it, but only hears it, has it marked or is warned of it: without what it does.
+    private static Other NotSeen(Other shown) =>
+        shown with { WorkStep = 0, WorkGoes = false, WorkJob = 0, Hands = (byte)HandsHold.NotTold, Leaves = false };
 }

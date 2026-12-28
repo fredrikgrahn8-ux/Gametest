@@ -242,7 +242,7 @@ public class FightLoadTests(ITestOutputHelper output)
             output.WriteLine(string.Empty);
         }
 
-        output.WriteLine("Not counted: the network, encryption, other programs on the machine, telling people what happened (no message carries it yet) but for the answers in the cell's own fight, and bots that really fight.");
+        output.WriteLine("Not counted: the network, encryption, other programs on the machine, and bots that really fight. The fight in the cell is with its answers and with who is told of its shots; by itself too, but for what is heard of them.");
         output.WriteLine("In the cell every shot hits, today's too, for the crowd's walls are not there: more work than a fight with cover. Every sixth of the crowd's presses is a heavy shot that is not open yet, so in the cell it fires two shots of three that are possible. Nobody falls: whoever's suit is spent is whole in the next turn, for the turn after somebody gets up costs one more verdict of everybody on everybody, and the two ways of shooting do not fell equally many. The first three lines have nobody fire on the server, so that nobody shows by it and nothing is told of it.");
         output.WriteLine("This is the AI's own run on its own machine. It is a warning if it is bad, and no evidence if it is good.");
     }
@@ -257,6 +257,7 @@ public class FightLoadTests(ITestOutputHelper output)
         var load = new LoadFigures(1);
         var byItself = new LoadFigures(1);
         long bytes = 0;
+        var (sent, sentOfShots) = (0L, 0L);
         var presses = 0;
         var shots = 0;
         var updates = 0;
@@ -273,12 +274,15 @@ public class FightLoadTests(ITestOutputHelper output)
             fight?.Run(turn, crowd.People, crowd.Presses, crowd, events);
             var ownFrom = Stopwatch.GetTimestamp();
             var (pressed, fired) = server is null ? (crowd.Presses.Length, 0) : Shoot(how, crowd, server, turn);
-            var ownTook = how == Shooting.InTheCell ? server!.FightTook : Stopwatch.GetElapsedTime(ownFrom);
-            server?.Turn(turn);
+            var ownTook = Stopwatch.GetElapsedTime(ownFrom);
+            var turnBytes = server?.Turn(turn) ?? 0;
             var took = Stopwatch.GetElapsedTime(from);
             var after = GC.GetAllocatedBytesForCurrentThread();
             if (turn > WarmUpTurns)
             {
+                ownTook = how == Shooting.InTheCell ? server!.FightTook : ownTook; // with who is told of it, which comes after the tick
+                sent += turnBytes;
+                sentOfShots += server?.ShotBytes ?? 0;
                 collections += GC.CollectionCount(0) - collected;
                 load.Turn(took, ids);
                 byItself.Turn(ownTook, ids);
@@ -297,10 +301,12 @@ public class FightLoadTests(ITestOutputHelper output)
         Assert.Equal(MeasuredTurns, window.Turns);
         var said = string.Create(
             CultureInfo.InvariantCulture,
-            $"half within {window.MedianTurnMicros / 1000.0:0.00} ms, 99 of 100 within {window.P99TurnMicros / 1000.0:0.00}, the longest {window.LongestTurnMicros / 1000.0:0.0}; {bytes / 1024 / MeasuredTurns} kB of new memory, {ATurn(collections)} collections and {ATurn(server?.Falls ?? 0)} falls a turn");
+            $"half within {window.MedianTurnMicros / 1000.0:0.00} ms, 99 of 100 within {window.P99TurnMicros / 1000.0:0.00}, the longest {window.LongestTurnMicros / 1000.0:0.0}; {bytes / 1024 / MeasuredTurns} kB of new memory, {ATurn(collections)} collections and {ATurn(server?.Falls ?? 0)} falls a turn; {ToEach(sent)} bytes a turn to each, {ToEach(sentOfShots)} of them of shots");
         var own = byItself.TakeWindow()!;
         var ownSaid = string.Create(CultureInfo.InvariantCulture, $"half within {own.MedianTurnMicros / 1000.0:0.00} ms, 99 of 100 within {own.P99TurnMicros / 1000.0:0.00}");
         return (said, ownSaid, ATurn(presses), ATurn(shots));
+
+        string ToEach(long all) => (all / (double)MeasuredTurns / ids.Length).ToString("0", CultureInfo.InvariantCulture);
     }
 
     // Everybody's state of a turn; how many of them were taken.

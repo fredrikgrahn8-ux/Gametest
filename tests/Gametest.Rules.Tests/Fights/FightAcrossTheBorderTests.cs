@@ -544,10 +544,10 @@ public class FightAcrossTheBorderTests
 
     // The car stands on the border, and each of its halves hides a person.
     [Fact]
-    public void AShotThatStopsBehindSomethingIsNotSent()
+    public void AShotThatStopsBehindSomethingIsNotSentAsAHit()
     {
         var (half, shoe) = (Middle("K1"), Middle("M"));
-        var world = new TwoServers(Ours, () => new Cell { Fight = new(Ours, Seed, "{}"), Car = true });
+        var world = new TwoServers(Ours, () => new Cell { Fight = new(Ours, Seed, "{}"), Car = true }) { AllAreNear = true };
         world[West].Join(One, shoe with { XCm = shoe.XCm - 1_000 }, "abc");
         world[East].Join(Two, shoe with { XCm = shoe.XCm + 1_000 }, "abc");
         world.Run(Seen);
@@ -570,7 +570,7 @@ public class FightAcrossTheBorderTests
     public void WhoHasWalkedIntoTownAcrossTheBorderIsNotHit()
     {
         var outside = new State(Outpost.XCm + Outpost.RadiusCm + 50, Outpost.ZCm, 0);
-        var world = new TwoServers(Ours, () => new Cell { Fight = new(Ours, Seed, "{}"), Outpost = true });
+        var world = new TwoServers(Ours, () => new Cell { Fight = new(Ours, Seed, "{}"), Outpost = true }) { AllAreNear = true };
         world[West].Join(One, outside with { XCm = outside.XCm + 2_000 }, "abc");
         world[East].Join(Two, outside, "abc");
         world.Run(Seen);
@@ -604,7 +604,7 @@ public class FightAcrossTheBorderTests
     public void WhoFellToOneAcrossTheBorderIsToldWhose(int apart, byte by)
     {
         var at = Middle("M") with { ZCm = Middle("M").ZCm + 1_000 };
-        var world = new TwoServers(Ours, () => new Cell { Fight = new(Ours, Seed, "{}"), Trial = new(new TrialRules(60, 100), _ => at) });
+        var world = new TwoServers(Ours, () => new Cell { Fight = new(Ours, Seed, "{}"), Trial = new(new TrialRules(60, 100), _ => at) }) { AllAreNear = true };
         world[West].Join(One, at with { ZCm = at.ZCm + apart }, "abc", 7);
         world[East].Join(Two, at, "abc", 2);
         world.Run(3);

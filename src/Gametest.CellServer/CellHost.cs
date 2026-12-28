@@ -191,6 +191,7 @@ public sealed partial class CellHost
         this.map = map;
         partition = Partition.FromMap(map);
         neighbours = NeighboursIn(partition);
+        cell.NeighboursNear = NearTo;
         load = new LoadFigures(server);
     }
 
@@ -1150,6 +1151,11 @@ public sealed partial class CellHost
             toPlayers.Add((playerId, true, heard));
         }
 
+        foreach (var (playerId, shots) in cell.ShotsToTell())
+        {
+            toPlayers.Add((playerId, true, shots));
+        }
+
         foreach (var (playerId, things) in cell.ThingsToSend(turn))
         {
             toPlayers.Add((playerId, false, things));
@@ -1952,7 +1958,7 @@ public sealed partial class CellHost
             Other[] near =
             [
                 .. cell.CopiesFor(neighbour)
-                    .Where(m => partition.NeighboursWithin(server, m.State.XCm, m.State.ZCm, Partition.ShadowRangeCm).Contains(neighbour)),
+                    .Where(m => NearTo(m.State).Contains(neighbour)),
             ];
             FightShot[]? shots = cell.ShotsFor(neighbour) is { Count: > 0 } hits ? [.. hits] : null;
             var data = Codec.EncodeInternal(new ShadowCopies(server, near, fence, loud, shots));
@@ -1966,6 +1972,9 @@ public sealed partial class CellHost
             }
         }
     }
+
+    // The neighbours that are shown whoever stands at a place, by the map of this turn.
+    private IReadOnlySet<int> NearTo(State at) => partition.NeighboursWithin(server, at.XCm, at.ZCm, Partition.ShadowRangeCm);
 
     private void AddTestInfo(int playerId, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {

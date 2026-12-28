@@ -29,18 +29,54 @@ public sealed record PressAnswer(
     [property: Key(2)] ushort TurnsLeft) : IMessage;
 
 /// <summary>
-/// A shot that did harm to a player on another cell server. It goes there with the copies (<see cref="ShadowCopies.Shots"/>) for some
-/// turns, since a list may be lost on its way, and is taken once: <paramref name="Who"/>, <paramref name="Number"/> and
-/// <paramref name="Turn"/> together are one shot. The turn is among them because a server that starts from a save gives the numbers of
-/// the last seconds again. It never goes to a client.
+/// Server to client, reliable, in a world with a fight: the shots that the receiver sees fired, or sees hit somebody, each once. What it
+/// only hears of a shot is a <see cref="Heard"/>, as in every other world.
+/// </summary>
+/// <param name="Turn">The server turn it is told in.</param>
+/// <param name="Shots">The shots.</param>
+[MessagePackObject]
+public sealed record ShotsTold(
+    [property: Key(0)] uint Turn,
+    [property: Key(1)] ToldShot[] Shots) : IMessage;
+
+/// <summary>
+/// One shot as a client is told of it: what can be seen of it, and neither what it was worth nor what it was thrown from. Shooter,
+/// target and the turn it was fired in are one shot, so whoever changes server and is told by both knows it again; one without a
+/// shooter is not known by them, for two unseen can hit the same target in a turn.
+/// </summary>
+/// <param name="Shooter">The player who fired it, when the receiver sees that one or fired it itself; else 0, and then it is also in a <see cref="Heard"/>.</param>
+/// <param name="Target">The player it was fired at.</param>
+/// <param name="Ability">What was fired, a <see cref="FightAbility"/> as a byte.</param>
+/// <param name="Heft">
+/// Whether it was a graze, a hit or a bite, a <see cref="FightHeft"/> as a byte. It is said only of harm that the target's own server
+/// has taken from the target. 0 is all else: it struck something solid, or nobody took it, or its server has not said so in time.
+/// </param>
+/// <param name="Ago">How many turns before <see cref="ShotsTold.Turn"/> it was fired.</param>
+[MessagePackObject]
+public readonly record struct ToldShot(
+    [property: Key(0)] int Shooter,
+    [property: Key(1)] int Target,
+    [property: Key(2)] byte Ability,
+    [property: Key(3)] byte Heft,
+    [property: Key(4)] byte Ago);
+
+/// <summary>
+/// A shot, for another cell server: with its harm for the one where the player it hit stands, which takes it from that player, and
+/// without for every other whose players may see it (<see cref="ToldShot"/>). It goes there with the copies
+/// (<see cref="ShadowCopies.Shots"/>) for some turns, since a list may be lost on its way, and is taken once: <paramref name="Who"/>,
+/// <paramref name="Number"/> and <paramref name="Turn"/> together are one shot. The turn is among them because a server that starts
+/// from a save gives the numbers of the last seconds again. It never goes to a client.
 /// </summary>
 /// <param name="Who">The player who fired it.</param>
 /// <param name="Number">Which of the player's events it is (<see cref="FightEvent.Number"/>).</param>
 /// <param name="Turn">The server turn it was fired in.</param>
 /// <param name="At">The player it hit.</param>
-/// <param name="HarmTenths">What it was worth, in tenths of a point.</param>
+/// <param name="HarmTenths">What it was worth, in tenths of a point; 0 when the receiver has none to take.</param>
 /// <param name="Ability">What was fired, a <see cref="FightAbility"/> as a byte.</param>
-/// <param name="Heft">Whether it was a graze, a hit or a bite, a <see cref="FightHeft"/> as a byte.</param>
+/// <param name="Heft">
+/// Whether it was a graze, a hit or a bite, a <see cref="FightHeft"/> as a byte. Without harm it says that the harm has been taken, and
+/// 0 that there was none, or that the sender does not know whether it will be.
+/// </param>
 [MessagePackObject]
 public readonly record struct FightShot(
     [property: Key(0)] int Who,
@@ -51,10 +87,10 @@ public readonly record struct FightShot(
     [property: Key(5)] byte Ability,
     [property: Key(6)] byte Heft)
 {
-    /// <summary>Whether it can be a shot that did harm: players, harm, ability and heft are such as there are.</summary>
+    /// <summary>Whether it can be a shot: players, harm, ability and heft are such as there are.</summary>
     /// <returns>Whether it can.</returns>
     public bool IsValid() =>
-        Who > 0 && At > 0 && HarmTenths is >= 1 and <= FightFigures.MostTenths && Enum.IsDefined((FightAbility)Ability) && Enum.IsDefined((FightHeft)Heft);
+        Who > 0 && At > 0 && HarmTenths is >= 0 and <= FightFigures.MostTenths && Enum.IsDefined((FightAbility)Ability) && Enum.IsDefined((FightHeft)Heft);
 }
 
 /// <summary>

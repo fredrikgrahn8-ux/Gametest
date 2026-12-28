@@ -25,6 +25,8 @@ public class CodecTests
         new PressAbility(byte.MaxValue, byte.MaxValue),
         new PressAnswer(7, 0, 12),
         new PressAnswer(byte.MaxValue, 8, ushort.MaxValue),
+        new ShotsTold(9, [new ToldShot(1, 2, 1, 3, 0), new ToldShot(0, int.MaxValue, byte.MaxValue, 0, byte.MaxValue)]),
+        new ShotsTold(uint.MaxValue, []),
         new WorldState(9, [new Other(1, new State(1, 2, 3), Suit: 60, Body: 1)], new You(60, 1, 40)),
         new Welcome(3, 42, new State(350, 0, -250), "0123456789abcdef", 1, 14_399_999, true),
         new WorldState(9, [new Other(1, new State(1, 2, 3))], new You(60, 1, 40), 10_800_000),
@@ -69,6 +71,12 @@ public class CodecTests
             var actual = Assert.IsType<CoarseMarks>(decoded);
             Assert.Equal(coarse.Turn, actual.Turn);
             Assert.Equal(coarse.Marks, actual.Marks);
+        }
+        else if (message is ShotsTold told)
+        {
+            var actual = Assert.IsType<ShotsTold>(decoded);
+            Assert.Equal(told.Turn, actual.Turn);
+            Assert.Equal(told.Shots, actual.Shots);
         }
         else if (message is ThingsNear things)
         {
@@ -213,12 +221,12 @@ public class CodecTests
         Assert.Null(Codec.TryDecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [], 2, [new LoudSound(2, 0, 0, 1, -1)]))));
     }
 
-    // The shots that hit across a border. An older server, and every other world, says nothing of them.
+    // The shots that hit across a border, and those that are only seen there, with no harm. An older server, and every other world, says nothing of them.
     [Fact]
     public void TheShotsAtANeighboursPlayersSurviveARoundTripAndAreRefusedWhenTheyCannotBe()
     {
         var shot = new FightShot(1, 2, 3, 4, 5, 1, 3);
-        FightShot[] shots = [shot, new(int.MaxValue, uint.MaxValue, uint.MaxValue, 4, 100_000, 2, 1)];
+        FightShot[] shots = [shot, new(int.MaxValue, uint.MaxValue, uint.MaxValue, 4, 100_000, 2, 1), shot with { HarmTenths = 0 }, shot with { HarmTenths = 0, Heft = 0 }];
         Assert.Equal(shots, Sent(shots)!.Shots);
         var bytes = Codec.EncodeInternal(new ShadowCopies(1, [], 2, [], shots));
         Assert.Equal([1, 2, 3, 4, 5, 1, 3], ((object[])((object[])((object[])MessagePackSerializer.Deserialize<object>(bytes)!)[4])[0]).Select(Convert.ToInt32));
@@ -229,7 +237,7 @@ public class CodecTests
 
         FightShot[] wrong =
         [
-            shot with { Who = 0 }, shot with { Who = -1 }, shot with { At = 0 }, shot with { At = -1 }, shot with { HarmTenths = 0 }, shot with { HarmTenths = -1 }, shot with { HarmTenths = 100_001 },
+            shot with { Who = 0 }, shot with { Who = -1 }, shot with { At = 0 }, shot with { At = -1 }, shot with { HarmTenths = -1 }, shot with { HarmTenths = 100_001 },
             shot with { Ability = 0 }, shot with { Ability = 4 }, shot with { Heft = 4 },
         ];
         Assert.All(wrong, w => Assert.Null(Sent([shot, w])));
@@ -784,10 +792,15 @@ public class CodecTests
 
     // A turned number or key would be read as another message, or as another press.
     [Fact]
-    public void APressAndItsAnswerHaveTagsFiftyAndFiftyOne()
+    public void APressItsAnswerAndTheShotsToldHaveTagsFiftyToFiftyTwo()
     {
         Assert.Equal([50, 2, 7], NumbersOf(new PressAbility(2, 7)));
         Assert.Equal([51, 7, 6, 300], NumbersOf(new PressAnswer(7, 6, 300)));
+
+        var told = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(new ShotsTold(900, [new ToldShot(5, 6, 1, 3, 2)])))!;
+        var (turn, shots) = (((object[])told[1])[0], (object[])((object[])told[1])[1]);
+        Assert.Equal([52, 900], new[] { told[0], turn }.Select(n => Convert.ToInt32(n, CultureInfo.InvariantCulture)));
+        Assert.Equal([5, 6, 1, 3, 2], ((object[])Assert.Single(shots)).Select(n => Convert.ToInt32(n, CultureInfo.InvariantCulture)));
 
         static int[] NumbersOf(IMessage message)
         {
@@ -970,7 +983,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsFortySix() => Assert.Equal(46, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsFortySeven() => Assert.Equal(47, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()

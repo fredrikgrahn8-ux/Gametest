@@ -16,6 +16,7 @@ internal sealed class TwoServers
     public const ulong Seed = 0x9E37_79B9_7F4A_7C15;
 
     private readonly Partition sides = Partition.SplitAtX(0, West, East);
+    private readonly int suitTenths;
     private readonly Cell[] cells;
     private readonly List<(uint Comes, byte[] Data)>[] inboxes = [[], []];
     private readonly List<(int From, HandOver HandOver, uint SentIn)> held = [];
@@ -24,9 +25,14 @@ internal sealed class TwoServers
 
     public TwoServers(FightFigures figures, Func<Cell>? make = null)
     {
+        suitTenths = figures.SuitTenths;
         make ??= () => new Cell { Fight = new(figures, Seed, "{}") };
         cells = [make(), make()];
-        Array.ForEach(cells, c => c.Tick(Start));
+        foreach (var server in new[] { West, East })
+        {
+            this[server].NeighboursNear = at => Near(server, at);
+            this[server].Tick(Start);
+        }
     }
 
     public uint Turn { get; private set; } = Start;
@@ -36,6 +42,9 @@ internal sealed class TwoServers
 
     /// <summary>How many turns a hand-over is held before it is sent.</summary>
     public uint HeldFor { get; set; }
+
+    /// <summary>Whether everybody is near enough to the other server to be sent to it, wherever the place that is tried lies in the world.</summary>
+    public bool AllAreNear { get; init; }
 
     /// <summary>Whether whoever is over the line is handed over.</summary>
     public bool Walks { get; init; }
@@ -63,8 +72,14 @@ internal sealed class TwoServers
     /// <summary>Every shot from the other server that was felt on one.</summary>
     public List<(int Server, FightShot Shot)> Felt { get; } = [];
 
-    /// <summary>Every shot in every list of copies.</summary>
+    /// <summary>Every shot that does harm, in every list of copies. The others go along only to be seen.</summary>
     public List<(uint Turn, int From, FightShot Shot)> Sent { get; } = [];
+
+    /// <summary>Every shot that a player is told of as one it sees, with the turn it was fired in.</summary>
+    public List<(uint Turn, int Player, ToldShot Shot, uint FiredIn)> SeenBy { get; } = [];
+
+    /// <summary>Every sound that a player is told of.</summary>
+    public List<(uint Turn, int Player, HeardSound Sound)> HeardBy { get; } = [];
 
     public List<int> Fell { get; } = [];
 
@@ -107,6 +122,7 @@ internal sealed class TwoServers
             {
                 var copies = Codec.DecodeInternal<ShadowCopies>(data);
                 cell.SetShadows(copies.FromServer, copies.Players, Turn);
+                cell.HearFrom(copies.FromServer, copies.Loud, Turn);
                 cell.TakeShots(copies.Shots, Turn);
             }
         }
@@ -155,23 +171,27 @@ internal sealed class TwoServers
 
         FightShot[] shots = [.. cell.ShotsFor(other)];
         Assert.Empty(cell.ShotsFor(server).Concat(cell.ShotsFor(3)));
-        Sent.AddRange(shots.Select(s => (Turn, server, s)));
+        Sent.AddRange(shots.Where(s => s.HarmTenths > 0).Select(s => (Turn, server, s)));
         if (Arrives(server))
         {
-            inboxes[other - 1].Add((comes, Codec.EncodeInternal(new ShadowCopies(server, [.. cell.CopiesFor(other)], Shots: shots.Length == 0 ? null : shots))));
+            inboxes[other - 1].Add((comes, Codec.EncodeInternal(new ShadowCopies(server, [.. cell.CopiesFor(other).Where(p => Near(server, p.State).Contains(other))], Loud: [.. cell.LoudHere], Shots: shots.Length == 0 ? null : shots))));
         }
 
         states[server - 1] = cell.Tick(Turn);
         IsMirrored(cell);
+        HeardBy.AddRange(cell.HeardToSend(Turn).SelectMany(h => h.Message.Sounds.Select(s => (Turn, h.PlayerId, s))));
+        SeenBy.AddRange(cell.ShotsToTell().SelectMany(t => t.Message.Shots.Select(s => (Turn, t.PlayerId, s, t.Message.Turn - s.Ago))));
     }
 
-    private static void IsMirrored(Cell cell)
+    private IReadOnlySet<int> Near(int server, State at) => AllAreNear ? new HashSet<int> { 3 - server } : sides.NeighboursWithin(server, at.XCm, at.ZCm, Partition.ShadowRangeCm);
+
+    private void IsMirrored(Cell cell)
     {
         foreach (var copy in cell.Copies)
         {
             var he = cell.FighterOf(copy.PlayerId)!;
             Assert.Equal((he.Marked ?? 0, he.Lock / 10), (copy.LockTarget, copy.LockQuality));
-            Assert.Equal((int)Math.Ceiling(he.SuitTenths / 10m), copy.Suit);
+            Assert.Equal((int)Math.Ceiling(100m * he.SuitTenths / suitTenths), copy.Suit);
         }
     }
 }

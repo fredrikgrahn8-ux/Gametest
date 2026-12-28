@@ -54,8 +54,14 @@ internal sealed class FightServer
         }
     }
 
-    /// <summary>How long the last <see cref="Fight"/> took: taking the presses, the fight itself and the answers, and nothing else.</summary>
+    /// <summary>
+    /// How long the fight of the last turn took: taking the presses, the fight itself and the answers (<see cref="Fight"/>), and after
+    /// <see cref="Turn"/> also who is told of its shots. Nothing else.
+    /// </summary>
     public TimeSpan FightTook { get; private set; }
+
+    /// <summary>How many bytes the shots of the last <see cref="Turn"/> took, seen and heard, of all that it sent.</summary>
+    public long ShotBytes { get; private set; }
 
     /// <summary>How many have fallen so far, counted as they are made whole.</summary>
     public int Falls { get; private set; }
@@ -150,14 +156,16 @@ internal sealed class FightServer
         List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers = [.. _toPlayers];
         _toPlayers.Clear();
         SendWorld(turn, toPlayers);
-        long bytes = 0;
+        var (bytes, shotBytes) = (0L, 0L);
         foreach (var (playerId, reliable, message) in toPlayers)
         {
             var payload = Codec.Encode(message);
             _ = Codec.EncodeEnvelope(new Envelope(playerId, reliable, payload, 1, 1));
             bytes += payload.Length;
+            shotBytes += message is ShotsTold or Heard ? payload.Length : 0;
         }
 
+        ShotBytes = shotBytes;
         return bytes;
     }
 
@@ -216,6 +224,14 @@ internal sealed class FightServer
         foreach (var (playerId, heard) in _cell.HeardToSend(turn))
         {
             toPlayers.Add((playerId, true, heard));
+        }
+
+        var from = Stopwatch.GetTimestamp();
+        var told = _cell.ShotsToTell();
+        FightTook += Stopwatch.GetElapsedTime(from);
+        foreach (var (playerId, shots) in told)
+        {
+            toPlayers.Add((playerId, true, shots));
         }
 
         foreach (var (playerId, things) in _cell.ThingsToSend(turn))
