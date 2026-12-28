@@ -34,19 +34,19 @@ internal sealed partial class GuiLayout
         this.holds = holds;
     }
 
-    /// <summary>The marks for the items, and the squares of the open bag, or null without any.</summary>
+    /// <summary>The marks for the items, and all that can be pointed at in the open bag, or null for nothing.</summary>
     /// <param name="items">What to show.</param>
     /// <param name="window">The view's size.</param>
     /// <param name="target">Where the target is seen, in the view's pixels.</param>
     /// <param name="figureIsRight">Whether the player's own figure stands in the right half, as it does with the camera over the left shoulder.</param>
     /// <param name="pointer">Where the pointer in the open bag was put, or null for on the chosen square.</param>
     /// <param name="holds">Whether the pointer holds the chosen thing.</param>
-    public static (IReadOnlyList<GuiMark> Marks, BagSquares? Squares) Of(
+    public static (IReadOnlyList<GuiMark> Marks, BagPlaces? Places) Of(
         IReadOnlyList<GuiItem> items, Vector2 window, Rect2 target, bool figureIsRight, Vector2? pointer, bool holds)
     {
         var layout = new GuiLayout(window, target, figureIsRight, pointer, holds);
         layout.Place(items);
-        return (layout.marks, layout.squares);
+        return (layout.marks, layout.places);
     }
 
     private void Place(IReadOnlyList<GuiItem> items)
@@ -168,13 +168,13 @@ internal sealed partial class GuiLayout
         }
     }
 
-    private void Corners(GuiPart part, Rect2 box, Vector2 arm)
+    private void Corners(GuiPart part, Rect2 box, Vector2 arm, string named = "corner ")
     {
         foreach (var (name, right, down) in new[] { ("a", false, false), ("b", true, false), ("c", true, true), ("d", false, true) })
         {
             var corner = (box.Position + new Vector2(right ? box.Size.X : 0, down ? box.Size.Y : 0)).Round();
             var (from, to) = ((corner + new Vector2(right ? -arm.X : arm.X, 0)).Round(), (corner + new Vector2(0, down ? -arm.Y : arm.Y)).Round());
-            marks.Add(new CornerMark(part, "corner " + name, Around(from, corner, to), GuiTone.White, from, corner, to) { Shadow = GuiStyle.ShadowOfMarks });
+            marks.Add(new CornerMark(part, named + name, Around(from, corner, to), GuiTone.White, from, corner, to) { Shadow = GuiStyle.ShadowOfMarks });
         }
     }
 

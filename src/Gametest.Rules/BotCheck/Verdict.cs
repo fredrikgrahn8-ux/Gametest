@@ -136,7 +136,7 @@ public static class Verdict
             lines.Add(Invariant($"bot check: things: crates {ledger.ThingsMade}, picked up {ledger.ThingsPickedUp}, given {ledger.ThingsGiven}, put down {ledger.ThingsPutDown}"));
             lines.Add(Invariant($"bot check: cells: things charged {ledger.ThingsCharged}, holding {ledger.ChargeWh} Wh, in things never made {ledger.ChargeInNothing}"));
             lines.Add(Invariant(
-                $"bot check: burned: {ledger.BurnedWh} Wh in {ledger.BurnLumps} lumps from {ledger.ThingsBurned} things, {ledger.ThingsRunDown} run down; charged {ledger.ChargedWh} - burned {ledger.BurnedWh} = held {ledger.HeldWh} Wh{Accounts(ledger.Flow)}, ")
+                $"bot check: burned: {ledger.BurnedWh} Wh in {ledger.BurnLumps} lumps from {ledger.ThingsBurned} things, {ledger.ThingsRunDown} run down; charged {ledger.ChargedWh} - burned {ledger.BurnedWh}{Thrown(ledger.Flow)} = held {ledger.HeldWh} Wh{Accounts(ledger.Flow)}, ")
                 + (ledger.BurnHolds ? "holds" : "off"));
             if (ledger.DealsBooked + ledger.DealsRefused > 0)
             {
@@ -317,6 +317,12 @@ public static class Verdict
             reasons.Add(Invariant($"things nowhere {ledger.ThingsNowhere}"));
         }
 
+        // No bot throws anything away, and what lies there is neither nowhere nor astray.
+        if (ledger.ThingsThrownAway != 0)
+        {
+            reasons.Add(Invariant($"things thrown away {ledger.ThingsThrownAway}"));
+        }
+
         if (figures.ThingsAstray != 0)
         {
             reasons.Add(Invariant($"things astray {figures.ThingsAstray}"));
@@ -431,6 +437,8 @@ public static class Verdict
             : throw new InvalidDataException($"The floors have no {name} that is a whole number of at least {least}.");
 
     private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
+
+    private static string Thrown(CellFlow flow) => flow.ThrownWh == 0 ? string.Empty : Invariant($" - thrown away {flow.ThrownWh}");
 
     // What the accounts hold, and what was put into them, once there is any.
     private static string Accounts(CellFlow flow) =>

@@ -244,7 +244,7 @@ public static partial class GuiWords
     private static (string Title, IReadOnlyList<string> Facts, string? Why) TookAtTheLift(Word word, string? why) => (
         Text($"You took {word.Number} ore"),
         [Text($"{word.Left} {(word.Left == 1 ? "is" : "are")} left{(why is null ? string.Empty : ": " + why)}")],
-        why is null ? null : "Put something down and take it, or come back.");
+        why is null ? null : "Make room and take it, or come back.");
 
     // The key never goes to the old look: that is only what is left when the highland cannot be drawn, and the log says why.
     private static string? Drawn(LandLook look) => look switch
@@ -301,6 +301,7 @@ public static partial class GuiWords
         ThingRefusal.NothingSealed => "Only a full, sealed cell is taken",
         ThingRefusal.TooFewCells => "Too few cells on your account",
         ThingRefusal.NoCasing => "The vault has no such cell left",
+        ThingRefusal.NoSlotBeside => "No free slot in the silo",
         _ => null,
     };
 

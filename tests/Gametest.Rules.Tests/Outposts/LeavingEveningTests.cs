@@ -33,6 +33,26 @@ public class LeavingEveningTests
     [InlineData(6, 30, false)]
     public void AnEveningOfClosedWindowsMakesAndLosesNothing(int seed, int slowTurns, bool isFetched) => Assert.Equal(isFetched, new Evening(seed, slowTurns).Play());
 
+    // The same with the box: ore and things are put in the open silo, taken out of it and thrown away at any moment, and half of the
+    // windows are closed right after such a press. What came of it is the ledger's to say, and in the end all agree with that.
+    [Fact]
+    public void EveningsAtTheBoxWithClosedWindowsMakeAndLoseNothing()
+    {
+        string[] ways = ["box-in-", "box-out-", "stow-ore-", "fetch-ore-", "throw-"];
+        var booked = new int[ways.Length];
+        foreach (var (seed, slowTurns) in new[] { (7, 0), (8, 0), (9, 6), (10, 6), (11, 15), (12, 15), (13, 30), (14, 30) })
+        {
+            var evening = new Evening(seed, slowTurns, hasBox: true);
+            evening.Play();
+            for (var way = 0; way < ways.Length; way++)
+            {
+                booked[way] += evening.Booked(ways[way]);
+            }
+        }
+
+        Assert.All(booked, count => Assert.InRange(count, 8, int.MaxValue));
+    }
+
     // The lift leaves 25, and both log out where they stand. What was left lies there when they are gone, and in the next evening
     // one of them takes it, but not before the ledger has said what each has: a press before that is told to wait.
     [Fact]
@@ -75,11 +95,20 @@ public class LeavingEveningTests
         private uint chance;
         private int opened;
 
-        public Evening(int seed, int slowTurns)
+        // Whether the open silo is used as a box as well.
+        private readonly bool hasBox;
+
+        public Evening(int seed, int slowTurns, bool hasBox = false)
         {
             chance = (uint)seed;
-            world.Join(1, Spots[0], 200, [1, 2]);
-            world.Join(2, Spots[1], 100, [2]);
+            this.hasBox = hasBox;
+            if (hasBox)
+            {
+                world.OpenSilo(300, 200);
+            }
+
+            world.Join(1, Spots[0], hasBox ? 0 : 200, [1, 2]);
+            world.Join(2, Spots[1], hasBox ? 0 : 100, [2]);
             world.Join(3, Spots[2], 50, [3]);
             world.Way = slowTurns == 0 ? null : () => Next(slowTurns + 1);
         }
@@ -112,6 +141,8 @@ public class LeavingEveningTests
             return world.Booked("fetch-").Any();
         }
 
+        public int Booked(string way) => world.Booked(way).Count();
+
         // Every window is closed. One who lies there without having called wakes in three minutes, and goes; and then all come back.
         private void EndWithoutAWindow()
         {
@@ -136,9 +167,16 @@ public class LeavingEveningTests
                 AssertAgrees(player);
             }
 
-            // On the players, sold, still in the silo, or in a backpack that lies where its owner fell: there is no more, and no less.
+            if (hasBox)
+            {
+                var silo = LedgerAccount.Thing(Silo.ThingId);
+                Assert.Equal(world.Ore(silo), world.CellOf(2).SiloOre);
+                Assert.All(Enumerable.Range(1, 3), p => Assert.Equal(world.Owned(silo).Length, world.Cell(p).JobOf(p)!.Inside));
+            }
+
+            // On the players, sold, still in the silo, thrown away, or in a backpack that lies where its owner fell: there is no more, and no less.
             Assert.Equal(Silo.Ore, Enumerable.Range(1, 3).Sum(p => world.Ore(LedgerAccount.Player(p)))
-                + world.Ore(LedgerAccount.Actor(Buyer.Name)) + world.Ore(LedgerAccount.Thing(Silo.ThingId))
+                + world.Ore(LedgerAccount.Actor(Buyer.Name)) + world.Ore(LedgerAccount.Thing(Silo.ThingId)) + world.Ore(BoxBookings.ThrownAway)
                 + world.Book.Things().Where(t => t.Owner == LedgerAccount.Ground).Sum(t => world.Ore("thing:" + t.Asset["crate-".Length..])));
         }
 
@@ -225,6 +263,12 @@ public class LeavingEveningTests
         {
             foreach (var player in Enumerable.Range(1, 3).Where(p => world.Has(p) && world.HasWindow(p) && Silo.InReach(world.Place(p).XCm, world.Place(p).ZCm)))
             {
+                if (hasBox)
+                {
+                    AtTheBox(player);
+                    continue;
+                }
+
                 world.Press(player, (cell, by) => cell.TryFetchOre(player, by, world.Turn).Booking);
             }
         }
@@ -233,6 +277,11 @@ public class LeavingEveningTests
         private void Press(int player)
         {
             var other = 1 + (player % 3);
+            if (hasBox && AtTheBox(player))
+            {
+                return;
+            }
+
             switch (Next(6))
             {
                 case 0:
@@ -254,6 +303,38 @@ public class LeavingEveningTests
                     world.Lift(player, 100);
                     break;
             }
+        }
+
+        // One thing or a square of ore over, or away for good; not where there is no open silo.
+        private bool AtTheBox(int player)
+        {
+            if (!world.HasWindow(player) || !Silo.InReach(world.Place(player).XCm, world.Place(player).ZCm))
+            {
+                return false;
+            }
+
+            world.Beside(player, BesideDo.Open);
+            var what = Next(5);
+            string[] there = [.. world.Owned(what < 3 ? LedgerAccount.Player(player) : LedgerAccount.Thing(Silo.ThingId)).Order(StringComparer.Ordinal)];
+
+            // Mostly what is there to be moved; now and then any thing at all, and else ore.
+            var thing = Next(5) == 0 ? Locker.StockOf(1 + Next(3))[Next(4)].Id
+                : Next(3) == 0 || there.Length == 0 ? 0
+                : int.Parse(there[Next(there.Length)]["crate-".Length..], System.Globalization.CultureInfo.InvariantCulture);
+            switch (what)
+            {
+                case 0:
+                    world.Press(player, (cell, by) => thing == 0 ? cell.TryThrowOreAway(player, 50, by, world.Turn).Booking : cell.TryThrowAway(player, thing, by, world.Turn).Booking);
+                    break;
+                case < 3:
+                    world.Beside(player, BesideDo.In, thing, 50);
+                    break;
+                default:
+                    world.Beside(player, BesideDo.Out, thing);
+                    break;
+            }
+
+            return true;
         }
 
         // At any moment, half of them right after a press that the ledger has not answered. A quarter are back in the turn

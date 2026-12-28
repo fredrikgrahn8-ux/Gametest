@@ -112,7 +112,7 @@ public static partial class GuiWords
         return (EmptiedWhat)told.What switch
         {
             EmptiedWhat.Took when told.OreLeft + told.ThingsLeft == 0 => (Took(told), ["nothing is left"], null),
-            EmptiedWhat.Took => (Took(told), [left + " left"], isAlong ? (isRoom ? "You have no room, and " + OnlyTwo : Capital(OnlyTwo)) + "." : "You have no room for the rest."),
+            EmptiedWhat.Took => (Took(told), [left + " left"], isAlong ? (isRoom ? "You have no room, and " + OnlyTwo : Capital(OnlyTwo)) + "." : isRoom ? "You have no room for the rest." : null),
             EmptiedWhat.EnoughAlong => (Capital(OnlyTwo), stays, null),
             EmptiedWhat.NoRoom => ("You have no room for it", stays, isAlong ? "And " + OnlyTwo + "." : null),
             EmptiedWhat.OneAtATime => ("Wait a moment", ["then press again"], null),
@@ -121,10 +121,10 @@ public static partial class GuiWords
         };
     }
 
-    // Why a part stays, once the whole sentence is known.
+    // Why a part stays, once the whole sentence is known. Things in the silo stay for no reason: what tells this there is a press for ore alone.
     private static string? WhyNotAll(Emptied? told) =>
         told is not { What: (byte)EmptiedWhat.Took } || told.OreLeft + told.ThingsLeft == 0 ? null
-        : Stays(told, EmptiedStays.Room) ? "no room for the rest" : "only two go along";
+        : Stays(told, EmptiedStays.Room) ? "no room for the rest" : Stays(told, EmptiedStays.Along) ? "only two go along" : null;
 
     private static string Took(Emptied told) => "You took " + Counted(told.Ore, told.Things, " and ");
 

@@ -68,7 +68,7 @@ public partial class MatchScreen : Control
     /// <summary>Where the pointer in the open bag was put; null while it stands on the chosen square by itself.</summary>
     public Vector2? PointedAt => view.PointedAt;
 
-    /// <summary>Puts the pointer in the open bag somewhere; it stops at the edge of the squares.</summary>
+    /// <summary>Puts the pointer in the open bag somewhere; it stops at the edge of what can be pointed at.</summary>
     /// <param name="at">Where, or null for on the chosen square, whichever that is.</param>
     public void Point(Vector2? at) => view.Point(at);
 
@@ -80,12 +80,13 @@ public partial class MatchScreen : Control
     /// <param name="holds">Whether it does.</param>
     public void Hold(bool holds) => view.Holds = holds;
 
-    /// <summary>The slot of the open bag whose square is at a place, or null for none.</summary>
+    /// <summary>What is at a place in the open bag, by <see cref="Spots"/>, or null for nothing.</summary>
     /// <param name="at">The place.</param>
     public int? SlotAt(Vector2 at) => view.SlotAt(at);
 
     // The chosen one's own line in the bag: the pointer goes over many on its way to one, and what is done with it says so itself.
-    private bool IsOfTheChosen(GuiItem item) => item is { Kind: GuiKind.Bag, Slot: null, Key: not "B" } && Items.Any(i => i.Slot is not null);
+    // The question whether it is to be thrown away is another matter.
+    private bool IsOfTheChosen(GuiItem item) => item is { Kind: GuiKind.Bag, Slot: null, IsBeside: false, Key: not "B", Does: not GuiDo.ThrowAway } && Items.Any(i => i.Slot is not null);
 
     // The words with the seconds left out, which count by themselves: a line for each change, and not one each second.
     private static string Told(GuiItem item)

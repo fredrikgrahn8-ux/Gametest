@@ -61,6 +61,48 @@ public class PresetTests
     }
 
     [Fact]
+    public void ThePresetSaysHowManyOfTheSilosStepsAreDone()
+    {
+        Assert.Equal(2, Preset.Parse("{" + OnePlace + """, "silo": true, "siloSteps": 2 }""").SiloSteps);
+        Assert.Equal(0, Preset.Parse("{" + OnePlace + """, "silo": true }""").SiloSteps);
+
+        var begun = Directory.GetFiles(Path.Combine(RepoRoot(), "cluster", "presets"), "*.json")
+            .Where(file => Preset.Parse(File.ReadAllText(file)).SiloSteps != 0)
+            .Select(Path.GetFileNameWithoutExtension);
+        Assert.Equal(["silo-freed"], begun);
+    }
+
+    [Theory]
+    [InlineData(""" "siloSteps": 1 """, 1)]
+    [InlineData(""" "silo": false, "siloSteps": 3 """, 3)]
+    [InlineData(""" "silo": true, "siloSteps": 4 """, 4)]
+    [InlineData(""" "silo": true, "siloSteps": -1 """, -1)]
+    public void StepsWithoutASiloIsRefused(string rest, int steps) =>
+        Assert.Equal(
+            $"The preset begins with {steps} of the silo's steps done; it can be 0 to 3, and needs the silo they are of.",
+            Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + "," + rest + "}")).Message);
+
+    // The second's place is that of silo-two, two metres from the silo's centre. The first begins a step outside the silo's reach, with both
+    // tools at its side: within reach the key is the lift's, and nothing could be picked up before it.
+    [Fact]
+    public void SiloFreedIsSiloTwoWithTheLiftLeftAndBothToolsAtTheFirst()
+    {
+        var two = Load("silo-two");
+        var freed = Load("silo-freed");
+
+        Assert.Equal(("silo-freed", true, 3), (freed.Name, freed.Silo, freed.SiloSteps));
+        Assert.Equal(two.PlaceFor(1), freed.PlaceFor(1));
+        Assert.Equal(two.PlaceFor(0) with { XCm = two.PlaceFor(0).XCm - 250 }, freed.PlaceFor(0));
+        Assert.Equal((two.Clock, two.Repair, two.Outpost, two.StartOre), (freed.Clock, freed.Repair, freed.Outpost, freed.StartOre));
+        Assert.False(Gametest.Logic.Work.Silo.InReach(freed.PlaceFor(0).XCm, freed.PlaceFor(0).ZCm));
+        Assert.True(Gametest.Logic.Work.Silo.InReach(freed.PlaceFor(0).XCm + 150, freed.PlaceFor(0).ZCm));
+        Assert.True(Gametest.Logic.Work.Silo.InReach(freed.PlaceFor(1).XCm, freed.PlaceFor(1).ZCm));
+        Assert.Equal([GearThings.CuttingTorch, GearThings.TestTool], freed.Crates.Select(c => c.Recipe));
+        Assert.All(freed.Crates, c => Assert.True(Distance(freed.PlaceFor(0), c.XCm, c.ZCm) <= Cell.PickUpReachCm));
+        Assert.All(freed.Crates, c => Assert.True(Distance(freed.PlaceFor(1), c.XCm, c.ZCm) > Cell.PickUpReachCm));
+    }
+
+    [Fact]
     public void ACarFlagGivesTheCarAndEveryOtherPresetHasNone()
     {
         Assert.True(Preset.Parse("{" + OnePlace + """, "car": true }""").Car);
@@ -372,7 +414,7 @@ public class PresetTests
 
         Assert.Equal(name, preset.Name);
         Assert.Equal(original.Places, preset.Places);
-        Assert.Equal(WithoutNameAndCrates(from), WithoutNameAndCrates(name));
+        Assert.Equal(WithoutWhatIsTheBots(from), WithoutWhatIsTheBots(name));
         Assert.Equal((bots / 2) + 4, preset.Crates.Count);
         Assert.All(preset.Crates.Take(bots / 2), c => Assert.Equal(CrateRecipe.First, c.Recipe));
         Assert.Equal(CellThings.Pack, preset.Crates[15].Recipe);
@@ -432,11 +474,12 @@ public class PresetTests
     }
 
     // A preset file as JSON text without its "name" and "crates": the rest must be the same as the preset it copies.
-    private static string WithoutNameAndCrates(string name)
+    private static string WithoutWhatIsTheBots(string name)
     {
         var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(RepoRoot(), "cluster", "presets", $"{name}.json")))!.AsObject();
         node.Remove("name");
         node.Remove("crates");
+        node.Remove("handToHand");
         return node.ToJsonString();
     }
 

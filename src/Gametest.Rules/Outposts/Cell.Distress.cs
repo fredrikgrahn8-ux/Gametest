@@ -269,6 +269,7 @@ public sealed partial class Cell
             Condition = Condition.Fresh;
             (DownedAt, CalledAt) = (null, null);
             ForgetAll();
+            ShutBeside();
         }
     }
 }

@@ -30,8 +30,9 @@ public enum EHeld
 /// would run again, nor during a safe run, which it would end; and never at a step to take over.
 /// </para>
 /// <para>
-/// When what is chosen in the bag has left it, the choice goes to another thing by itself. A press just after that was meant
-/// for the first one, and does nothing.
+/// When what is chosen in the bag or beside it has left its side, the choice goes to another thing by itself. A press just after that
+/// was meant for the first one, and does nothing. Nor does one just after something has opened or shut beside the bag, or a question
+/// has come or gone: it was meant for what the key did before.
 /// </para>
 /// Not thread-safe.
 /// </summary>
@@ -40,7 +41,7 @@ public sealed class EKey
     /// <summary>From how long the key is no tap, in milliseconds.</summary>
     public const long TapMs = 400;
 
-    /// <summary>For how long after the choice in the bag went on by itself the chosen thing is neither put down nor put on, in milliseconds.</summary>
+    /// <summary>For how long after the choice in the bag went on by itself the chosen thing is neither carried over nor put on, and nothing thrown away, in milliseconds.</summary>
     public const long AfterChoiceMs = 500;
 
     private bool wasDown;
@@ -53,7 +54,12 @@ public sealed class EKey
     // The bag as it was, and when the choice in it last went on by itself.
     private int? chosen;
     private IReadOnlyList<BagSlotHere> slots = [];
+    private IReadOnlyList<BagSlotHere> beside = [];
     private long choiceWentOnAtMs = long.MinValue / 2;
+
+    // Whether something was open beside the bag, what was asked about, and when either last changed.
+    private (bool IsOpen, int? Asked) stood;
+    private long stoodAtMs = long.MinValue / 2;
 
     /// <summary>Whether the key works now.</summary>
     public bool Works { get; private set; }
@@ -84,9 +90,9 @@ public sealed class EKey
             takesOver = does == GuiDo.TakeOver;
         }
 
-        // A hold is over at the ore that is left in the open silo: a comrade may fetch it, and the card is then the lock's repair.
+        // A hold is over at the open silo that E would open: a comrade may empty it, and the card is then the lock's repair.
         // The way out ends one for good too: what comes after it takes a new press.
-        forWork &= down && items is not null && does is not (GuiDo.FetchOre or GuiDo.LogOut or GuiDo.Stay or GuiDo.ComeBack);
+        forWork &= down && items is not null && does is not (GuiDo.OpenBeside or GuiDo.LogOut or GuiDo.Stay or GuiDo.ComeBack);
         Works = forWork && WorksAt(does, pressed, state);
         Held = Works ? EHeld.Works
             : !down || nowMs - downAtMs < TapMs ? EHeld.No
@@ -94,21 +100,25 @@ public sealed class EKey
             : EHeld.Over;
         return !pressed || does is GuiDo.Work or GuiDo.TakeOver or GuiDo.Wait ? GuiDo.None
             : does == GuiDo.None && !state.BagOpen ? GuiDo.PickUp
-            : does is GuiDo.PutDown or GuiDo.PutOn && nowMs - choiceWentOnAtMs < AfterChoiceMs ? GuiDo.None
+            : does is GuiDo.Cross or GuiDo.ThrowAway or GuiDo.PutOn && nowMs - Math.Max(choiceWentOnAtMs, stoodAtMs) < AfterChoiceMs ? GuiDo.None
             : does;
     }
 
     // Whoever chooses another leaves the old slot filled. Whoever drags the chosen thing to an empty one empties it, but then
-    // the same things lie in the bag as before.
+    // the same things lie on that side as before.
     private void LookInBag(GuiState state, long nowMs)
     {
+        var there = state.Beside?.Slots ?? [];
         if (chosen is { } before && state.ChosenSlot is { } now && now != before)
         {
-            var isEmptied = state.Slots.All(s => s.Index != before) && !SameThings(slots, state.Slots);
+            var (then, side) = Spots.IsInBag(before) ? (slots, state.Slots) : (beside, there);
+            var isEmptied = side.All(s => s.Index != before) && !SameThings(then, side);
             choiceWentOnAtMs = isEmptied ? nowMs : long.MinValue / 2;
         }
 
-        (chosen, slots) = (state.ChosenSlot, state.Slots);
+        (chosen, slots, beside) = (state.ChosenSlot, state.Slots, there);
+        var stands = (state.Beside is not null, state.ThrowsAway?.Index);
+        (stood, stoodAtMs) = (stands, stands == stood ? stoodAtMs : nowMs);
     }
 
     private static bool SameThings(IReadOnlyList<BagSlotHere> before, IReadOnlyList<BagSlotHere> now)
@@ -187,8 +197,11 @@ public enum WheelDo
     /// <summary>Moves the camera, as it always has.</summary>
     Zoom,
 
-    /// <summary>Chooses in the open bag.</summary>
+    /// <summary>Chooses in the open bag and beside it.</summary>
     Choose,
+
+    /// <summary>Says no to the question whether something is to be thrown away, and does nothing more.</summary>
+    Keep,
 
     /// <summary>Chooses the way of the work.</summary>
     Way,
@@ -200,7 +213,7 @@ public static class GuiKeys
     /// <summary>What the wheel does with what the quiet screen shows.</summary>
     /// <param name="items">The items.</param>
     public static WheelDo Wheel(IReadOnlyList<GuiItem> items) =>
-        items.Any(i => i.Kind == GuiKind.Bag) ? WheelDo.Choose : items.Any(i => i.HasWays) ? WheelDo.Way : WheelDo.Zoom;
+        items.Any(i => i.Does == GuiDo.ThrowAway) ? WheelDo.Keep : items.Any(i => i.Kind == GuiKind.Bag) ? WheelDo.Choose : items.Any(i => i.HasWays) ? WheelDo.Way : WheelDo.Zoom;
 
     /// <summary>The key B: it opens the bag and closes it, but not while the hands work, and not for one who lies there: the bag closes then.</summary>
     /// <param name="pressed">Whether it was pressed.</param>

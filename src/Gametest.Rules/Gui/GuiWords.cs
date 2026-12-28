@@ -26,9 +26,6 @@ public static partial class GuiWords
     /// <summary>The silo's job is done.</summary>
     public const string SiloOpen = "The silo is open";
 
-    /// <summary>What to do for more of what is left in it.</summary>
-    public const string PutDownFirstWhy = "Put something down first: [G].";
-
     /// <summary>The step starts from its beginning, since someone else has work in it.</summary>
     public const string StartsOver = "starts over";
 
@@ -68,9 +65,6 @@ public static partial class GuiWords
 
     /// <summary>How one chooses and puts in order there, and what it is to pack.</summary>
     public const string BagWhy = "Mouse: point, or drag to move. You can only use what you carry.";
-
-    /// <summary>What E does with a thing that goes in no place.</summary>
-    public const string PutDown = "put down";
 
     /// <summary>An ability that can be used now.</summary>
     public const string Ready = "ready";
@@ -179,12 +173,6 @@ public static partial class GuiWords
 
     /// <summary>"900 ore inside".</summary>
     public static string OreInside(int ore) => Text($"{ore} ore inside");
-
-    /// <summary>"Take 25 ore".</summary>
-    public static string TakeOre(int ore) => Text($"Take {ore} ore");
-
-    /// <summary>Why no more ore goes into the backpack, or null when some does.</summary>
-    public static string? NoMoreOre(BackpackFit why) => TooMuchOre(why) is { } no ? no + " for more" : null;
 
     private static string? TooMuchOre(BackpackFit why) => why switch
     {
@@ -301,14 +289,14 @@ public static partial class GuiWords
     public static string DoesNotFit(ThingKind kind) => $"The {CrateLook.Name(kind)} does not fit";
 
     /// <summary>Why it does not fit, and what to do about it where something can be done.</summary>
-    /// <param name="inBag">The things in the bag, which can be put down.</param>
+    /// <param name="inBag">The things in the bag, which can make room.</param>
     /// <param name="thing">The thing that does not fit.</param>
-    /// <param name="ore">The ore in the bag, which cannot.</param>
+    /// <param name="ore">The ore in the bag, which nobody is asked to give up.</param>
     public static string DoesNotFitWhy(IReadOnlyList<Packed> inBag, Packed thing, int ore = 0) =>
         Backpack.Fits([], thing) != BackpackFit.Fits ? "It is more than your backpack can hold."
         : Join(
             Backpack.Fits(inBag, thing, ore) == BackpackFit.TooHeavy ? "It is too heavy with what you carry." : "It needs more room in your backpack.",
-            inBag.Count > 0 ? "Put something down first." : string.Empty);
+            inBag.Count > 0 ? "[B] make room." : string.Empty);
 
     /// <summary>"too heavy, 0.9 kg over", rounded up, or "no room, one slot short", by the rule's own order; null when it fits.</summary>
     public static string? TooMuch(IReadOnlyList<Packed> inBag, Packed thing, int ore = 0)

@@ -579,7 +579,7 @@ public sealed record ThingsRequest([property: Key(0)] bool Holdings = false) : I
 }
 
 /// <summary>
-/// One thing and its holder: the ground (with its place), a player, a player's locker, a backpack or the bank's vault (XCm and ZCm 0); and for a
+/// One thing and its holder: the ground (with its place), a player, a player's locker, a backpack, the silo, the bank's vault or, for one thrown away, its sink (XCm and ZCm 0); and for a
 /// backpack on the ground the order it was left in (<see cref="Gametest.Logic.Ledger.ThingHolding.Placed"/>).
 /// </summary>
 [MessagePackObject]
@@ -599,7 +599,7 @@ public sealed record HoldingNow(
     [property: Key(2)] long Amount);
 
 /// <summary>
-/// Economy service to the asker: every thing a player, a locker, a backpack, the vault or the ground holds now, in asset order, and when asked for what
+/// Economy service to the asker: every thing a player, a locker, a backpack, the silo, the vault or the ground holds now and those thrown away, in asset order, and when asked for what
 /// each player, actor and order holds of cells, ore and papers, and the ore in each thing (an account not listed holds none); null when not asked for.
 /// </summary>
 [MessagePackObject]

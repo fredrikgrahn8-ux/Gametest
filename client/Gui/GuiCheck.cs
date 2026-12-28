@@ -33,9 +33,15 @@ public partial class GuiCheck : Node
     private const string OutPrefix = "--gui-out=";
     private const string TheBag = "the open bag";
 
-    // The moment where the chosen thing is held over an empty square.
-    private const string HeldInTheBag = "held over another square";
+    // Empty squares that what is held is held over, in the bag and beside it.
     private const int HeldOver = 14;
+    private const int HeldBeside = Spots.BoxFirst - 9;
+
+    // So many movements of the mouse from one square to another.
+    private const int StepsAcross = 60;
+
+    // The end of the names of the moments where it is held over the line that throws away.
+    private const string AndOver = ", under the pointer";
 
     private const string Close = "close over the ";
 
@@ -94,6 +100,15 @@ public partial class GuiCheck : Node
         Carried = [GuiStates.All[7].State.Carried[0] with { Place = GearPlace.None }],
     };
 
+    // The silo open beside the bag, with 25 ore, a torch and a pile of cell packs in it, and the cassette chosen in the bag.
+    private static readonly GuiState WithTheSilo = GuiStates.BesideTheBag[1].State;
+
+    // All sixteen squares of it filled, with the longest name there is.
+    private static readonly BesideHere FullSilo = WithTheSilo.Beside! with
+    {
+        Slots = [new(Spots.BoxFirst, null, Silo.Ore, 0), .. Enumerable.Range(1, Silo.Squares - 1).Select(i => i % 2 == 0 ? new BagSlotHere(Spots.BoxFirst - i, CellThings.Pack, 10, 500) { AllWh = 5_000 } : new BagSlotHere(Spots.BoxFirst - i, GearThings.TestTool, 1, 0))],
+    };
+
     // What can meet on the screen beside the twelve, and the longest words there are; each on the still of a moment.
     private static readonly (string Name, int Moment, GuiState State)[] Crowded =
     [
@@ -111,7 +126,16 @@ public partial class GuiCheck : Node
         ("eighteen in the bag", 10, BagWith(17, 0, 0) with { ChosenSlot = 17 }),
         ("only a cassette in the bag", 10, BagWith(0, 0, 0) with { ChosenSlot = 0 }),
         ("ore is chosen in the bag", 10, BagWith(1, 1, 475) with { ChosenSlot = 4 }),
-        (HeldInTheBag, 10, BagWith(1, 1, 475) with { ChosenSlot = 0 }),
+        ("held over another square", 10, BagWith(1, 1, 475) with { ChosenSlot = 0, HeldSlot = 0 }),
+        ("the silo open, heard from its side", 10, WithTheSilo with { Notice = From(GuiSide.Left) }),
+        ("the silo and the bag are full", 10, BagWith(12, 5, 100) with { Beside = FullSilo, ChosenSlot = 12, Notice = From(GuiSide.Left) }),
+        ("held, and both are full", 10, BagWith(12, 5, 100) with { Beside = FullSilo, ChosenSlot = 12, HeldSlot = 12, Notice = From(GuiSide.Left) }),
+        ("the silo open, a comrade's lock counts", 10, WithTheSilo with { Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true } }),
+        ("the silo open, a comrade's lock counts, and heard", 10, WithTheSilo with { Notice = From(GuiSide.Left), Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true } }),
+        ("held, a comrade's lock counts", 10, WithTheSilo with { HeldSlot = 1, Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true } }),
+        ("asked in a full bag", 10, BagWith(12, 5, 100) with { Beside = FullSilo, ChosenSlot = 0, ThrowsAway = new(0, GearThings.TestTool, 1, 0) }),
+        ("throw away" + AndOver, 10, WithTheSilo with { HeldSlot = 1 }),
+        ("throw away with no silo" + AndOver, 10, BagWith(12, 5, 100) with { ChosenSlot = 12, HeldSlot = 12, Notice = From(GuiSide.Left) }),
     ];
 
     private readonly GuiView view = new() { Still = true };
@@ -185,6 +209,7 @@ public partial class GuiCheck : Node
             Text($"gui: comes and goes in {GuiStyle.ComeAndGoSeconds} s: "));
         await NoGhosts();
         await PointerFollows();
+        await PointerReachesAll();
         await NamesAreClearOfTheFrame();
         IReadOnlyList<string> windows = asked is null ? [.. limits.Windows, SideBySide] : [asked];
         foreach (var size in windows.Select(ReadSize))
@@ -315,7 +340,7 @@ public partial class GuiCheck : Node
             {
                 view.Show(GuiNow.Of(state, learned, alt));
                 on.Add(view.PointedAt is { } at && view.SlotAt(at) is { } slot ? Text($"{slot}") : "none");
-                tops.Add(view.Squares?.Top ?? 0);
+                tops.Add(view.Places?.Bag.Top ?? 0);
             }
 
             view.Point(null);
@@ -326,10 +351,51 @@ public partial class GuiCheck : Node
         }
     }
 
-    // The middle of a square, as the mouse puts the pointer there.
-    private void PointAt(int slot)
+    // The mouse a little at a time, as a hand moves it: from the bag to every square beside it and to the line that throws away, and back.
+    // Nothing is there but while something is held, and what opens or shuts puts the pointer back on what is chosen.
+    private async Task PointerReachesAll()
     {
-        var (left, top, right, bottom) = view.Squares!.Of(slot);
+        foreach (var size in new[] { limits.Windows[0], limits.Windows[^1], SideBySide, FourInARow })
+        {
+            viewport.Size = ReadSize(size);
+            await Picture();
+            view.Point(null);
+            view.Show(GuiNow.Of(WithTheSilo with { HeldSlot = 1 }, Learned.Nothing, false));
+            var missed = new List<int>();
+            foreach (var spot in Enumerable.Range(0, Backpack.Slots).Concat(Enumerable.Range(0, Silo.Squares).Select(i => Spots.BoxFirst - i)).Append(Spots.Throw))
+            {
+                PointAt(1);
+                var (left, top, right, bottom) = view.Places!.Of(spot);
+                var by = ((new Vector2(left + right, top + bottom) / 2) - view.PointedAt!.Value) / StepsAcross;
+                for (var i = 0; i < StepsAcross; i++)
+                {
+                    view.MovePointer(by);
+                }
+
+                if (view.SlotAt(view.PointedAt!.Value) != spot)
+                {
+                    missed.Add(spot);
+                }
+            }
+
+            var isThere = view.Places!.Throw is not null;
+            PointAt(HeldBeside);
+            view.Show(GuiNow.Of(WithTheSilo, Learned.Nothing, false));
+            var isGone = view.Places!.Throw is null;
+            var stays = view.PointedAt is { } at && view.SlotAt(at) == HeldBeside;
+            view.Show(GuiNow.Of(WithTheSilo with { Beside = null }, Learned.Nothing, false));
+            var isPutBack = view.PointedAt is null;
+            view.Show([]);
+            Ask(
+                [(missed.Count == 0, $"every square reached: not {string.Join(", ", missed)}"), (isThere && isGone, "where to throw only while something is held"), (stays, "the pointer where it was let go"), (isPutBack, "no pointer left where the silo was")],
+                Text($"gui: {size}, from the bag to {Backpack.Slots + Silo.Squares + 1} places in {StepsAcross} steps each: "));
+        }
+    }
+
+    // The middle of a square, or of the line that throws away, as the mouse puts the pointer there.
+    private void PointAt(int spot)
+    {
+        var (left, top, right, bottom) = view.Places!.Of(spot);
         view.Point(new Vector2(left + right, top + bottom) / 2);
     }
 
@@ -349,10 +415,10 @@ public partial class GuiCheck : Node
         var items = GuiNow.Of(state, told == Told.Known ? GuiNow.LearnedOf(state) : Learned.Nothing, alt);
         backdrop.Show(moment, GuiBehind.Moment);
         view.Show(items, backdrop.TargetAt);
-        view.Holds = name.EndsWith(HeldInTheBag, StringComparison.Ordinal);
+        view.Holds = state.HeldSlot is not null;
         if (view.Holds)
         {
-            PointAt(HeldOver);
+            PointAt(name.EndsWith(AndOver, StringComparison.Ordinal) ? Spots.Throw : state.Beside is null ? HeldOver : HeldBeside);
         }
         else
         {
@@ -436,7 +502,7 @@ public partial class GuiCheck : Node
         var most = items.Select(i => i.Words).DefaultIfEmpty(0).Max();
         var collides = Collides(size) ?? CollidesAtTheLeft(size);
         var unsaid = Unsaid(items);
-        var struck = OnALine();
+        var struck = OnALine() ?? OnALineAtTheLeft();
         var coveredAtMost = alt ? limits.CoveredWithAltAtMostPercent
             : told == Told.Known ? limits.CoveredKnownAtMostPercent : limits.CoveredFirstTimesAtMostPercent;
         var line = Text(
@@ -451,29 +517,43 @@ public partial class GuiCheck : Node
                 (words.Count == 0 || smallest >= textAtLeast, $"text at least {textAtLeast} px"),
                 (collides is null, $"words on words, or outside the window: {collides}"),
                 (unsaid is null, $"every word is drawn: \"{unsaid}\" is not"),
-                (struck is null, $"no line through the bag's words: \"{struck}\" has one"),
+                (struck is null, $"no line of the bag through words: \"{struck}\" has one"),
                 (over.Percent <= OverTheFigureAtMostPercent, Text($"the card over the player: {over.Percent:0.0} % of the figure, {over.Camera}")),
                 (least.Contrast >= limits.ContrastAtLeast, Text($"contrast at least {limits.ContrastAtLeast}")),
             ],
             line);
     }
 
-    // The first title or fact, of what is said at the top and at the left, that is not on the screen; null when all are. Two things
-    // whose marks have the same names lose the first of them.
+    // The first title or fact, of what is said at the top and at the left, or the bag's reasons where nothing else has their place,
+    // that is not on the screen; null when all are. Two things whose marks have the same names lose the first of them.
     private string? Unsaid(IReadOnlyList<GuiItem> items)
     {
         var drawn = view.Marks.OfType<WordsMark>().Select(w => w.Words).ToList();
+        if (items.FirstOrDefault(i => i.Kind == GuiKind.Bag)?.Why is { } why && !items.Any(i => i.Kind == GuiKind.Countdown || i.Slot == Spots.Throw)
+            && !view.Marks.Any(m => m.Part == GuiPart.Bag && m.Name == "why 0"))
+        {
+            return why;
+        }
+
         return items.Where(i => i.Kind is GuiKind.Notice or GuiKind.Word or GuiKind.Self)
             .SelectMany(i => i.Facts.Prepend(i.Title))
             .FirstOrDefault(said => !drawn.Exists(w => w.Contains(said, StringComparison.Ordinal)));
     }
 
-    // The first words in the open bag that a line goes through; null when none are. The squares are made of lines, so a name that is
-    // not whole inside its square is among them.
+    // The first words in the open bag, or of what counts beside it, that a line of the bag goes through; null when none are. The
+    // squares are made of lines, so a name that is not whole inside its square is among them.
     private string? OnALine()
     {
         var lines = view.Marks.Where(m => m is LineMark && m.Part == GuiPart.Bag).ToList();
-        return view.Marks.OfType<WordsMark>().FirstOrDefault(w => w.Part == GuiPart.Bag && lines.Exists(l => l.Box.Intersects(w.Box)))?.Words;
+        return view.Marks.OfType<WordsMark>().FirstOrDefault(w => w.Part is GuiPart.Bag or GuiPart.Doing && lines.Exists(l => l.Box.Intersects(w.Box)))?.Words;
+    }
+
+    private string? OnALineAtTheLeft()
+    {
+        view.FigureIsRight = true;
+        var struck = OnALine();
+        view.FigureIsRight = false;
+        return struck is null ? null : struck + ", over the left shoulder";
     }
 
     // The same with the camera over the left shoulder, where the card stands on the figure's other side.
