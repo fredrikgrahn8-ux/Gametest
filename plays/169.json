@@ -6,6 +6,10 @@
   "intro": "Du spelar tre korta starter i samma värld. I den första säljer du lite malm och tar med dig två saker. I den andra ska allt finnas kvar. I den tredje börjar du om, och den gamla världen läggs undan. Det är 5 meningar, ungefär en kvart. En person räcker: du styr båda fönstren.",
   "unlocks": "Därefter kan den här delen mergas, och sedan kan ni spela vidare i samma värld från en kväll till nästa.",
   "english": "*A world gets a name, and is then there the next evening.* Three short starts in the world {prov}: earn a little and take two things along, find it all again, begin anew. One person plays both windows.",
+  "played": {
+    "date": "2026-12-28",
+    "says": "alla 5 meningar håller."
+  },
   "system": "Windows",
   "machine": "Windows (Ryzen 5 5600G)",
   "who": "a world that is kept (#$PR)",
