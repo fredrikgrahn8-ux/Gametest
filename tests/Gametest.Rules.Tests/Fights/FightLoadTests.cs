@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Reflection;
 using Gametest.Logic;
 using Gametest.Logic.Fights;
 using Gametest.Rules.Fights;
@@ -121,9 +122,10 @@ public class FightLoadTests(ITestOutputHelper output)
         Assert.Equal([Movement.Still, Movement.Walking], seen.Order());
     }
 
-    // The same crowd presses the same keys on today's server and in the fight. Today every press has the server build anew what
-    // everybody can perceive; the fight puts down once a turn where everybody stands. That whoever fires shows, and that suits and locks
-    // are told to all, is in both counts: the fight tells of three shots where today's goes once, for its pause is shorter.
+    // The same crowd on today's server, where a press is a shot when today's pause is over, and in the fight. Today every shot has the
+    // server build anew what everybody can perceive, three times; the fight puts down once a turn where everybody stands. That whoever
+    // fires shows, and that suits and locks are told to all, is in both counts: the fight tells of two shots where today's goes once,
+    // for its pause is shorter. Nobody falls in either.
     [Theory]
     [InlineData(FightSpread.OneHeap)]
     [InlineData(FightSpread.GroupsOfFour)]
@@ -132,7 +134,7 @@ public class FightLoadTests(ITestOutputHelper output)
         const uint turns = 300;
         var (today, todayByItself) = BytesOf(Shooting.Today);
         var (fight, fightByItself) = BytesOf(Shooting.InTheCell);
-        output.WriteLine($"{spread}: today's shots take {today / turns} bytes of new memory a turn, {todayByItself / turns} of them by themselves; the fight in the cell {fight / turns}, and {fightByItself / turns}");
+        output.WriteLine($"{spread}, {(typeof(Cell).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()?.Configuration)}: today's shots take {today / turns} bytes of new memory a turn, {todayByItself / turns} of them by themselves; the fight in the cell {fight / turns}, and {fightByItself / turns}");
         Assert.True(fight <= today, $"the fight in the cell takes {fight / turns} bytes a turn, and today's shots {today / turns}");
         Assert.True(10 * fightByItself <= todayByItself, $"the fight by itself takes {fightByItself / turns} bytes a turn, and today's shots {todayByItself / turns}");
 
@@ -140,15 +142,17 @@ public class FightLoadTests(ITestOutputHelper output)
         {
             var crowd = new FightCrowd(40, spread, Ours);
             var server = new FightServer(crowd, how == Shooting.InTheCell ? Ours : null);
-            var (all, byItself) = (0L, 0L);
+            var (all, byItself, pressed, went) = (0L, 0L, 0, 0);
             for (uint turn = 1; turn <= WarmUpTurns + turns; turn++)
             {
                 crowd.Step(turn);
                 var before = GC.GetAllocatedBytesForCurrentThread();
                 StepAll(crowd, server, turn);
                 var from = GC.GetAllocatedBytesForCurrentThread();
-                Shoot(how, crowd, server, turn);
+                var (presses, shots) = Shoot(how, crowd, server, turn);
                 var to = GC.GetAllocatedBytesForCurrentThread();
+                pressed += presses;
+                went += shots;
                 server.Turn(turn);
                 if (turn > WarmUpTurns)
                 {
@@ -156,9 +160,12 @@ public class FightLoadTests(ITestOutputHelper output)
                     byItself += to - from;
                 }
 
-                server.StandUpAgain();
+                server.KeepStanding();
             }
 
+            // Nobody fell, and today's server was asked for nothing but shots that went.
+            Assert.Equal(0, server.Falls);
+            Assert.True(how != Shooting.Today || (went > 0 && pressed == went), $"{went} shots went of {pressed} presses");
             return (all, byItself);
         }
     }
@@ -215,8 +222,8 @@ public class FightLoadTests(ITestOutputHelper output)
             output.WriteLine($"  the server as it is today:              {today.Said}");
             output.WriteLine($"  and the new rules beside it:            {beside.Said}");
             output.WriteLine($"  and everybody looked up at each press:  {lookedUp.Said}      (as each of today's shots does)");
-            output.WriteLine($"  today's shots, fired at each press:     {fired.Said}; {fired.Shots} shots a turn");
-            output.WriteLine($"  the fight in the cell:                  {inTheCell.Said}; {inTheCell.Shots} shots a turn");
+            output.WriteLine($"  today's shots, when their pause is over: {fired.Said}; {fired.Presses} presses and {fired.Shots} shots a turn");
+            output.WriteLine($"  the fight in the cell:                  {inTheCell.Said}; {inTheCell.Presses} presses and {inTheCell.Shots} shots a turn");
             output.WriteLine($"    by itself:                            {inTheCell.ByItself}");
             output.WriteLine($"    today's look-ups by themselves:       {lookedUp.ByItself}");
             output.WriteLine($"    today's shots by themselves:          {fired.ByItself}");
@@ -225,7 +232,7 @@ public class FightLoadTests(ITestOutputHelper output)
         }
 
         output.WriteLine("Not counted: the network, encryption, other programs on the machine, telling people what happened (no message carries it yet) but for the answers in the cell's own fight, and bots that really fight.");
-        output.WriteLine("In the cell every shot hits, today's too, for the crowd's walls are not there: more work than a fight with cover. Whoever falls is up again in the next turn. The first three lines have nobody fire on the server, so that nobody shows by it and nothing is told of it.");
+        output.WriteLine("In the cell every shot hits, today's too, for the crowd's walls are not there: more work than a fight with cover. Every sixth of the crowd's presses is a heavy shot that is not open yet, so in the cell it fires two shots of three that are possible. Nobody falls: whoever's suit is spent is whole in the next turn, for the turn after somebody gets up costs one more verdict of everybody on everybody, and the two ways of shooting do not fell equally many. The first three lines have nobody fire on the server, so that nobody shows by it and nothing is told of it.");
         output.WriteLine("This is the AI's own run on its own machine. It is a warning if it is bad, and no evidence if it is good.");
     }
 
@@ -242,39 +249,44 @@ public class FightLoadTests(ITestOutputHelper output)
         var presses = 0;
         var shots = 0;
         var updates = 0;
+        var collections = 0;
         GC.Collect();
         for (uint turn = 1; turn <= WarmUpTurns + MeasuredTurns; turn++)
         {
             crowd.Step(turn);
             events.Clear();
+            var collected = GC.CollectionCount(0);
             var before = GC.GetAllocatedBytesForCurrentThread();
             var from = Stopwatch.GetTimestamp();
             updates += server is null ? 0 : StepAll(crowd, server, turn);
             fight?.Run(turn, crowd.People, crowd.Presses, crowd, events);
             var ownFrom = Stopwatch.GetTimestamp();
-            var fired = server is null ? 0 : Shoot(how, crowd, server, turn);
+            var (pressed, fired) = server is null ? (crowd.Presses.Length, 0) : Shoot(how, crowd, server, turn);
             var ownTook = how == Shooting.InTheCell ? server!.FightTook : Stopwatch.GetElapsedTime(ownFrom);
             server?.Turn(turn);
             var took = Stopwatch.GetElapsedTime(from);
             var after = GC.GetAllocatedBytesForCurrentThread();
-            server?.StandUpAgain();
             if (turn > WarmUpTurns)
             {
+                collections += GC.CollectionCount(0) - collected;
                 load.Turn(took, ids);
                 byItself.Turn(ownTook, ids);
                 bytes += after - before;
-                presses += crowd.Presses.Length;
+                presses += pressed;
                 shots += fired + events.Count(e => e is { Kind: FightEventKind.Went, At: not null });
             }
+
+            server?.KeepStanding();
         }
 
+        Assert.Equal(0, server?.Falls ?? 0);
         Assert.Equal(withServer ? ids.Length * (WarmUpTurns + MeasuredTurns) : 0, updates);
         var window = load.TakeWindow();
         Assert.NotNull(window);
         Assert.Equal(MeasuredTurns, window.Turns);
         var said = string.Create(
             CultureInfo.InvariantCulture,
-            $"half within {window.MedianTurnMicros / 1000.0:0.0} ms, 99 of 100 within {window.P99TurnMicros / 1000.0:0.0}, the longest {window.LongestTurnMicros / 1000.0:0.0}; {bytes / 1024 / MeasuredTurns} kB of new memory a turn");
+            $"half within {window.MedianTurnMicros / 1000.0:0.00} ms, 99 of 100 within {window.P99TurnMicros / 1000.0:0.00}, the longest {window.LongestTurnMicros / 1000.0:0.0}; {bytes / 1024 / MeasuredTurns} kB of new memory, {ATurn(collections)} collections and {ATurn(server?.Falls ?? 0)} falls a turn");
         var own = byItself.TakeWindow()!;
         var ownSaid = string.Create(CultureInfo.InvariantCulture, $"half within {own.MedianTurnMicros / 1000.0:0.00} ms, 99 of 100 within {own.P99TurnMicros / 1000.0:0.00}");
         return (said, ownSaid, ATurn(presses), ATurn(shots));
@@ -292,10 +304,10 @@ public class FightLoadTests(ITestOutputHelper output)
         return updated;
     }
 
-    // All that the crowd presses in a turn; how many shots went.
-    private static int Shoot(Shooting how, FightCrowd crowd, FightServer server, uint turn)
+    // All that the crowd presses in a turn: how many presses the server got, and how many shots went.
+    private static (int Presses, int Shots) Shoot(Shooting how, FightCrowd crowd, FightServer server, uint turn)
     {
-        var went = 0;
+        var (pressed, went) = (crowd.Presses.Length, 0);
         switch (how)
         {
             case Shooting.LookedUp:
@@ -306,9 +318,14 @@ public class FightLoadTests(ITestOutputHelper output)
 
                 break;
             case Shooting.Today:
+                pressed = 0;
                 foreach (var press in crowd.Presses)
                 {
-                    went += server.Fire(press.Who) ? 1 : 0;
+                    if (server.CanFire(press.Who, turn))
+                    {
+                        pressed++;
+                        went += server.Fire(press.Who, turn) ? 1 : 0;
+                    }
                 }
 
                 break;
@@ -321,7 +338,7 @@ public class FightLoadTests(ITestOutputHelper output)
                 break;
         }
 
-        return went;
+        return (pressed, went);
     }
 
     private static string ATurn(int count) => (count / (double)MeasuredTurns).ToString("0.0", CultureInfo.InvariantCulture);

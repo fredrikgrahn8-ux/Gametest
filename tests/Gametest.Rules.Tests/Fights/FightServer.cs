@@ -19,6 +19,7 @@ internal sealed class FightServer
     private readonly WorldClock _clock;
     private readonly Dictionary<int, Outbox> _outboxes = [];
     private readonly List<(int PlayerId, bool Reliable, IMessage Message)> _toPlayers = [];
+    private readonly Dictionary<int, uint> _firedIn = []; // the turn of each one's last shot of today's that went
     private Neighbourhood? _grid;
 
     /// <summary>A server where everybody in the crowd has joined and marked somebody, with today's shots or, with figures, with the fight.</summary>
@@ -55,6 +56,9 @@ internal sealed class FightServer
 
     /// <summary>How long the last <see cref="Fight"/> took: taking the presses, the fight itself and the answers, and nothing else.</summary>
     public TimeSpan FightTook { get; private set; }
+
+    /// <summary>How many have fallen so far, counted as they are made whole.</summary>
+    public int Falls { get; private set; }
 
     /// <summary>How many lie there; none after <see cref="StandUpAgain"/>.</summary>
     public int Lying => _cell.Members.Count(m => IsDown(m.PlayerId));
@@ -95,20 +99,49 @@ internal sealed class FightServer
         {
             if (IsDown(id))
             {
-                _cell.Adopt(_cell.Release(id)! with { Suit = (byte)Condition.Fresh.Suit, Body = (byte)Condition.Fresh.Body, DownedAt = 0, CalledAt = 0, Fight = null });
+                Falls++;
+                MakeWhole(id);
             }
         }
 
-        // Of one who has marked somebody it changes nothing.
-        foreach (var id in _crowd.People.Keys)
-        {
-            _cell.Mark(id, _cell.Turn);
-        }
+        MarkAgain();
     }
 
-    /// <summary>He presses the key of today's shot. Everybody is looked up for it, whether it goes or not; and it hits, for the crowd's walls are not here.</summary>
+    /// <summary>
+    /// Whoever's suit is spent is whole and cold again, so that nobody falls. To be called after each turn, instead of
+    /// <see cref="StandUpAgain"/>. In the turn after somebody got up the cell judges anew what everybody perceives of everybody
+    /// (<c>Cell.ForgetTheWoken</c>), which at a hundred people makes that turn half as dear again. Two ways of shooting that do not fell
+    /// equally many can be compared only where nobody falls.
+    /// </summary>
+    public void KeepStanding()
+    {
+        foreach (var id in _crowd.People.Keys)
+        {
+            if (_cell.LastSeenOf(id)!.Suit == 0)
+            {
+                Falls += IsDown(id) ? 1 : 0;
+                MakeWhole(id);
+            }
+        }
+
+        MarkAgain();
+    }
+
+    /// <summary>Whether the pause after his last of today's shots is over. A press before that is none: his key counts down.</summary>
+    public bool CanFire(int id, uint turn) => !_firedIn.TryGetValue(id, out var last) || turn - last >= AimedShot.CooldownTurns;
+
+    /// <summary>He presses the key of today's shot, and it is done as the host does it. It hits, for the crowd's walls are not here.</summary>
     /// <returns>Whether it went.</returns>
-    public bool Fire(int id) => _cell.Fire(id) is not null;
+    public bool Fire(int id, uint turn)
+    {
+        if (_cell.BarredFromShooting(id) || _cell.Fire(id) is null)
+        {
+            return false;
+        }
+
+        _firedIn[id] = turn;
+        return true;
+    }
 
     /// <summary>The tick, what each is to be sent of it, and all of that encoded, in its envelope too.</summary>
     /// <returns>How many bytes the messages are, without their envelopes.</returns>
@@ -135,6 +168,18 @@ internal sealed class FightServer
         if (_cell.Mark(id, _cell.Turn) is null)
         {
             throw new InvalidOperationException($"{id} perceives nobody to mark, so this crowd is no fight");
+        }
+    }
+
+    private void MakeWhole(int id) =>
+        _cell.Adopt(_cell.Release(id)! with { Suit = (byte)Condition.Fresh.Suit, Body = (byte)Condition.Fresh.Body, DownedAt = 0, CalledAt = 0, Fight = null });
+
+    // Of one who has marked somebody it changes nothing.
+    private void MarkAgain()
+    {
+        foreach (var id in _crowd.People.Keys)
+        {
+            _cell.Mark(id, _cell.Turn);
         }
     }
 
