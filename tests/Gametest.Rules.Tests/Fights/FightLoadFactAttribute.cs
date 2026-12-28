@@ -7,7 +7,10 @@ namespace Gametest.Rules.Tests.Fights;
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class FightLoadFactAttribute : FactAttribute
 {
-    /// <summary>The environment variable that asks for the measurement, whatever it says.</summary>
+    /// <summary>
+    /// The environment variable that asks for the measurement: 1 for all of it, which takes more than a quarter of an hour, "100" for the
+    /// crowds of a hundred, or "300 OneHeap" for one crowd.
+    /// </summary>
     public const string Variable = "GAMETEST_FIGHT_LOAD";
 
     /// <summary>Skips the measurement where nobody has asked for it.</summary>

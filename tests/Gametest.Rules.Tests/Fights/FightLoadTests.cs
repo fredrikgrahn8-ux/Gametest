@@ -15,6 +15,7 @@ public class FightLoadTests(ITestOutputHelper output)
     private const ulong Seed = 0x9E3779B97F4A7C15;
     private const int WarmUpTurns = 100;
     private const int MeasuredTurns = 600;
+    private static readonly int[] Counts = [40, 100, 300];
 
     // What a press does on the server that is measured.
     private enum Shooting
@@ -198,28 +199,29 @@ public class FightLoadTests(ITestOutputHelper output)
     public void HowMuchFightingTheServerBears()
     {
         var figures = FightFile.Parse(ClientProject.RepoFile("cluster", "fight.json"));
-        foreach (var count in new[] { 40, 100, 300 })
+        var asked = Environment.GetEnvironmentVariable(FightLoadFactAttribute.Variable);
+        var crowds = Counts.SelectMany(count => Enum.GetValues<FightSpread>().Select(spread => (Count: count, Spread: spread)))
+            .Where(c => asked == "1" || asked == $"{c.Count}" || asked == $"{c.Count} {c.Spread}").ToList();
+        Assert.True(crowds.Count > 0, $"{FightLoadFactAttribute.Variable} is \"{asked}\", and no crowd is called so");
+        foreach (var (count, spread) in crowds)
         {
-            foreach (var spread in Enum.GetValues<FightSpread>())
-            {
-                var today = Measured(new FightCrowd(count, spread, figures), withServer: true);
-                var beside = Measured(new FightCrowd(count, spread, figures), withServer: true, figures);
-                var lookedUp = Measured(new FightCrowd(count, spread, figures), withServer: true, figures, Shooting.LookedUp);
-                var fired = Measured(new FightCrowd(count, spread, figures), withServer: true, how: Shooting.Today);
-                var inTheCell = Measured(new FightCrowd(count, spread, figures), withServer: true, figures, Shooting.InTheCell);
-                var alone = Measured(new FightCrowd(count, spread, figures), withServer: false, figures);
-                output.WriteLine($"{count} people in {(spread == FightSpread.OneHeap ? "one heap" : "groups of four")}, {MeasuredTurns} turns. A turn has {TurnClock.TurnMilliseconds} ms.");
-                output.WriteLine($"  the server as it is today:              {today.Said}");
-                output.WriteLine($"  and the new rules beside it:            {beside.Said}");
-                output.WriteLine($"  and everybody looked up at each press:  {lookedUp.Said}      (as each of today's shots does)");
-                output.WriteLine($"  today's shots, fired at each press:     {fired.Said}; {fired.Shots} shots a turn");
-                output.WriteLine($"  the fight in the cell:                  {inTheCell.Said}; {inTheCell.Shots} shots a turn");
-                output.WriteLine($"    by itself:                            {inTheCell.ByItself}");
-                output.WriteLine($"    today's look-ups by themselves:       {lookedUp.ByItself}");
-                output.WriteLine($"    today's shots by themselves:          {fired.ByItself}");
-                output.WriteLine($"  the new rules alone:                    {alone.Said}; {alone.Presses} presses and {alone.Shots} shots a turn");
-                output.WriteLine(string.Empty);
-            }
+            var today = Measured(new FightCrowd(count, spread, figures), withServer: true);
+            var beside = Measured(new FightCrowd(count, spread, figures), withServer: true, figures);
+            var lookedUp = Measured(new FightCrowd(count, spread, figures), withServer: true, figures, Shooting.LookedUp);
+            var fired = Measured(new FightCrowd(count, spread, figures), withServer: true, how: Shooting.Today);
+            var inTheCell = Measured(new FightCrowd(count, spread, figures), withServer: true, figures, Shooting.InTheCell);
+            var alone = Measured(new FightCrowd(count, spread, figures), withServer: false, figures);
+            output.WriteLine($"{count} people in {(spread == FightSpread.OneHeap ? "one heap" : "groups of four")}, {MeasuredTurns} turns. A turn has {TurnClock.TurnMilliseconds} ms.");
+            output.WriteLine($"  the server as it is today:              {today.Said}");
+            output.WriteLine($"  and the new rules beside it:            {beside.Said}");
+            output.WriteLine($"  and everybody looked up at each press:  {lookedUp.Said}      (as each of today's shots does)");
+            output.WriteLine($"  today's shots, fired at each press:     {fired.Said}; {fired.Shots} shots a turn");
+            output.WriteLine($"  the fight in the cell:                  {inTheCell.Said}; {inTheCell.Shots} shots a turn");
+            output.WriteLine($"    by itself:                            {inTheCell.ByItself}");
+            output.WriteLine($"    today's look-ups by themselves:       {lookedUp.ByItself}");
+            output.WriteLine($"    today's shots by themselves:          {fired.ByItself}");
+            output.WriteLine($"  the new rules alone:                    {alone.Said}; {alone.Presses} presses and {alone.Shots} shots a turn");
+            output.WriteLine(string.Empty);
         }
 
         output.WriteLine("Not counted: the network, encryption, other programs on the machine, telling people what happened (no message carries it yet) but for the answers in the cell's own fight, and bots that really fight.");
