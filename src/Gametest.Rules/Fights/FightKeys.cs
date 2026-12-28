@@ -28,11 +28,14 @@ public sealed class FightKeys(FightFigures figures)
     // Those that are not answered, the oldest first. The last alone can still wait to be shown.
     private readonly List<Pressed> pressed = [];
     private readonly List<PressShown> toShow = [];
-    private readonly Dictionary<FightAbility, long> goesFrom = [];
 
-    // What each number was last sent with, since an answer names no ability; 0 for a number that was never sent.
-    private readonly FightAbility[] sentWith = new FightAbility[byte.MaxValue + 1];
-    private byte number;
+    // From when each ability goes, and the press that it was last said of or shown for.
+    private readonly Dictionary<FightAbility, (long AtMs, long Press)> goesFrom = [];
+
+    // What each number was last sent for, since an answer names no more than that. A press is known here by which in order it is, from 1,
+    // for the numbers go round.
+    private readonly (FightAbility Ability, long Press)[] sent = new (FightAbility, long)[byte.MaxValue + 1];
+    private long presses;
 
     /// <summary>The player presses the key of an ability, once.</summary>
     /// <param name="ability">The ability.</param>
@@ -47,15 +50,15 @@ public sealed class FightKeys(FightFigures figures)
             return null;
         }
 
-        var goesAt = Math.Max(nowMs, goesFrom.GetValueOrDefault(ability, nowMs));
+        var goesAt = Math.Max(nowMs, GoesFrom(ability, nowMs));
         if (goesAt - nowMs > Ms(figures.PressKeptTurns) || pressed.Exists(p => !p.IsShown))
         {
             return null;
         }
 
-        number = number == byte.MaxValue ? (byte)1 : (byte)(number + 1);
-        sentWith[number] = ability;
-        pressed.Add(new(number, ability, goesAt, IsShown: false));
+        var number = (byte)((presses++ % byte.MaxValue) + 1);
+        sent[number] = (ability, presses);
+        pressed.Add(new(presses, number, ability, goesAt, IsShown: false));
         return new PressAbility((byte)ability, number);
     }
 
@@ -65,13 +68,13 @@ public sealed class FightKeys(FightFigures figures)
     public void Answer(PressAnswer answer, long nowMs)
     {
         ArgumentNullException.ThrowIfNull(answer);
-        var ability = sentWith[answer.Number];
-        if (ability == default)
+        var (ability, press) = sent[answer.Number];
+        if (press == 0)
         {
             return;
         }
 
-        var at = pressed.FindIndex(p => p.Number == answer.Number);
+        var at = pressed.FindIndex(p => p.Press == press);
         if (at >= 0)
         {
             var (wasShown, why) = (pressed[at].IsShown, (FightRefusal)answer.Why);
@@ -82,10 +85,10 @@ public sealed class FightKeys(FightFigures figures)
             }
         }
 
-        // What it says of the wait was so before any later press.
-        if (!Waits(ability))
+        // What it says of the pause was so before any later press, and holds whatever becomes of an older one.
+        if (IsLast(ability, press))
         {
-            goesFrom[ability] = nowMs + Ms(answer.TurnsLeft);
+            goesFrom[ability] = (nowMs + Ms(answer.TurnsLeft), press);
         }
     }
 
@@ -100,16 +103,18 @@ public sealed class FightKeys(FightFigures figures)
             if (!press.IsShown && nowMs >= press.GoesAtMs)
             {
                 pressed[i] = press with { IsShown = true };
-                goesFrom[press.Ability] = press.GoesAtMs + PauseMs(press.Ability);
+                goesFrom[press.Ability] = (press.GoesAtMs + PauseMs(press.Ability), press.Press);
                 toShow.Add(new(press.Number, press.Ability, true, FightRefusal.None));
             }
             else if (press.IsShown && nowMs - press.GoesAtMs >= AnswerMs)
             {
                 pressed.RemoveAt(i--);
                 toShow.Add(new(press.Number, press.Ability, false, FightRefusal.None));
-                if (!Waits(press.Ability))
+
+                // It takes its own pause with it, and no other's.
+                if (IsLast(press.Ability, press.Press))
                 {
-                    goesFrom[press.Ability] = Math.Min(goesFrom[press.Ability], nowMs);
+                    goesFrom[press.Ability] = (Math.Min(GoesFrom(press.Ability, nowMs), nowMs), press.Press);
                 }
             }
         }
@@ -128,11 +133,15 @@ public sealed class FightKeys(FightFigures figures)
     /// <param name="ability">The ability.</param>
     /// <param name="nowMs">The time, in milliseconds.</param>
     /// <returns>The seconds, 0 when it can go.</returns>
-    public double SecondsLeft(FightAbility ability, long nowMs) => Math.Max(0, goesFrom.GetValueOrDefault(ability, nowMs) - nowMs) / 1_000.0;
+    public double SecondsLeft(FightAbility ability, long nowMs) => Math.Max(0, GoesFrom(ability, nowMs) - nowMs) / 1_000.0;
 
     private static long Ms(int turns) => (long)turns * TurnClock.TurnMilliseconds;
 
-    private bool Waits(FightAbility ability) => pressed.Exists(p => p.Ability == ability);
+    private long GoesFrom(FightAbility ability, long nowMs) => goesFrom.TryGetValue(ability, out var from) ? from.AtMs : nowMs;
+
+    // Whether no later press of the ability waits, and none has said how long the key is dark.
+    private bool IsLast(FightAbility ability, long press) =>
+        !pressed.Exists(p => p.Ability == ability && p.Press > press) && goesFrom.GetValueOrDefault(ability).Press <= press;
 
     private long PauseMs(FightAbility ability)
     {
@@ -140,5 +149,5 @@ public sealed class FightKeys(FightFigures figures)
         return Ms(Math.Max(its.RecoveryTurns, its.Kind == FightKind.Reply ? figures.BetweenRepliesTurns : figures.PauseTurns));
     }
 
-    private readonly record struct Pressed(byte Number, FightAbility Ability, long GoesAtMs, bool IsShown);
+    private readonly record struct Pressed(long Press, byte Number, FightAbility Ability, long GoesAtMs, bool IsShown);
 }

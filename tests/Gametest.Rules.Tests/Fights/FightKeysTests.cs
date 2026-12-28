@@ -303,7 +303,6 @@ public class FightKeysTests
         Press(keys, lit);
     }
 
-    // A number that was never sent, and one that the server made up.
     // The answer to the first comes when the next is pressed already: what it says of the pause is not of the one that waits.
     [Fact]
     public void AnAnswerFromBeforeTheOneThatWaitsMovesNoPause()
@@ -318,6 +317,83 @@ public class FightKeysTests
         Assert.Equal([Went(next)], keys.Take(1_000));
     }
 
+    // The first is lost, and the server, which knows of no pause, lets the next go at once. What it says of that one's pause holds, both
+    // before and after the first is taken back, and a touch in the middle of it is not sent.
+    [Theory]
+    [InlineData(850)]
+    [InlineData(950)]
+    [InlineData(1_050)] // the first is taken back already
+    public void ALostPressDoesNotLightTheKeyOfTheNext(long answered)
+    {
+        var keys = new FightKeys(Ours with { PauseTurns = 12, PressKeptTurns = 5 });
+        var first = Press(keys, 0);
+        keys.Take(0);
+        var next = Press(keys, 700);
+        var (lit, shown) = (answered + 1_200, new List<PressShown>());
+        for (var ms = 700L; ms <= lit; ms += 10)
+        {
+            if (ms == answered)
+            {
+                keys.Answer(new(next, 0, 12), ms);
+            }
+
+            shown.AddRange(keys.Take(ms));
+
+            // While the next one waits, the key is dark to where it goes: also as the first is taken back.
+            Assert.Equal((ms < answered ? 1_200 - ms : lit - ms) / 1_000.0, keys.SecondsLeft(Burst, ms), 9);
+            if (ms >= answered && ms < lit - 500)
+            {
+                Assert.Null(keys.Press(Burst, FightRefusal.None, ms));
+            }
+        }
+
+        Assert.Equal(answered < 1_000 ? [Went(next), No(first)] : [No(first), Went(next)], shown);
+        Press(keys, lit);
+    }
+
+    // The answers come in the wrong order: what is said of the older one moves nothing, whether it went or not, and whether it is taken back by then.
+    [Theory]
+    [InlineData(FightRefusal.None, 900)]
+    [InlineData(FightRefusal.None, 1_300)]
+    [InlineData(FightRefusal.Runs, 900)]
+    [InlineData(FightRefusal.Runs, 1_300)]
+    public void AnAnswerThatComesAfterTheNextOnesMovesNoPause(FightRefusal why, long late)
+    {
+        foreach (byte turnsLeft in new byte[] { 0, 30 })
+        {
+            var keys = new FightKeys(Ours with { PauseTurns = 12, PressKeptTurns = 5 });
+            var first = Press(keys, 0);
+            keys.Take(0);
+            var next = Press(keys, 700);
+            keys.Answer(new(next, 0, 12), 850);
+            Assert.Equal([Went(next)], keys.Take(850));
+            Assert.Equal(late > 1_000 ? [No(first)] : [], keys.Take(late - 10));
+            keys.Answer(new(first, (byte)why, turnsLeft), late);
+            Assert.Equal((2_050 - late) / 1_000.0, keys.SecondsLeft(Burst, late), 9);
+            Assert.Equal(why != FightRefusal.None && late < 1_000 ? [No(first, why)] : [], keys.Take(late));
+            Assert.Empty(keys.Take(1_500));
+            Assert.Equal(0.55, keys.SecondsLeft(Burst, 1_500), 9);
+        }
+    }
+
+    // The next is refused while the first is still not answered: the key is dark as that answer says, and stays so when the first is taken back.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(9)]
+    public void ARefusedPressSetsThePauseThoughAnOlderIsNotAnswered(byte turnsLeft)
+    {
+        var keys = new FightKeys(Ours with { PauseTurns = 12, PressKeptTurns = 5 });
+        var first = Press(keys, 0);
+        keys.Take(0);
+        var next = Press(keys, 700);
+        keys.Answer(new(next, (byte)FightRefusal.NobodyMarked, turnsLeft), 800);
+        Assert.Equal([No(next, FightRefusal.NobodyMarked)], keys.Take(800));
+        Assert.Equal(turnsLeft / 10.0, keys.SecondsLeft(Burst, 800), 9);
+        Assert.Equal([No(first)], keys.Take(1_000));
+        Assert.Equal(Math.Max(0, turnsLeft - 2) / 10.0, keys.SecondsLeft(Burst, 1_000), 9);
+    }
+
+    // A number that was never sent, and one that the server made up.
     [Fact]
     public void AnAnswerToNothingChangesNothing()
     {

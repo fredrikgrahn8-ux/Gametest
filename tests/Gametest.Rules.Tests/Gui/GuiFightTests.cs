@@ -229,19 +229,18 @@ public class GuiFightTests
     public void EachShownPressSoundsOnce()
     {
         var keys = new FightKeys(Ours with { PauseTurns = 12 });
-        var (shots, counted) = (0, 0);
+        var (sent, sounded) = (new List<byte>(), new List<byte>());
         foreach (var at in new[] { 0, 1_200 })
         {
-            keys.Press(Burst, FightRefusal.None, at);
+            sent.Add(Assert.IsType<PressAbility>(keys.Press(Burst, FightRefusal.None, at)).Number);
             for (var ms = at; ms < at + 1_000; ms += 100)
             {
-                counted += keys.Take(ms).Count(s => s.Went);
+                sounded.AddRange(keys.Take(ms).Where(s => s.Went).Select(s => s.Number));
             }
-
-            shots++;
         }
 
-        Assert.Equal((2, 2), (shots, counted));
+        Assert.Equal([1, 2], sent);
+        Assert.Equal(sent, sounded);
 
         var (fight, gui, sound) = (Client("Match.Fight.cs"), Client("MatchGui.cs"), Client("Match.Sound.cs"));
         Assert.Contains("foreach (var shown in fight.Take(now))", fight, StringComparison.Ordinal);
