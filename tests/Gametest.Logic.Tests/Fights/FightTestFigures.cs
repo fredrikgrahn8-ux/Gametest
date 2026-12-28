@@ -9,6 +9,7 @@ internal static class FightTestFigures
     {
         PauseTurns = 10,
         BetweenRepliesTurns = 8,
+        PressKeptTurns = 4,
         SuitTenths = 2000,
         BodyTenths = 500,
         HarmVariesPerMille = 0, // so every hit is what it is reckoned to be; the throw has tests of its own

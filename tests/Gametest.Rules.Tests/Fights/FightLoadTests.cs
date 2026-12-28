@@ -21,6 +21,7 @@ public class FightLoadTests(ITestOutputHelper output)
     {
         PauseTurns = 10,
         BetweenRepliesTurns = 8,
+        PressKeptTurns = 0,
         SuitTenths = 1000,
         BodyTenths = 300,
         HarmVariesPerMille = 200,

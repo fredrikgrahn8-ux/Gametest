@@ -17,6 +17,7 @@ public class FightKnownFightsTests
     {
         PauseTurns = 12,
         BetweenRepliesTurns = 10,
+        PressKeptTurns = 0,
         SuitTenths = 3000,
         BodyTenths = 600,
         HarmVariesPerMille = 0,

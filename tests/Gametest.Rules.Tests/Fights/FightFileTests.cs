@@ -10,6 +10,7 @@ public class FightFileTests
         {
           "pauseSeconds": 1.0, // a comment may stand in the file
           "betweenRepliesSeconds": 0.8,
+          "pressKeptSeconds": 0.4,
           "suitPoints": 200,
           "bodyPoints": 50,
           "harmVariesPercent": 20,
@@ -39,6 +40,7 @@ public class FightFileTests
         """;
 
     private const string Pause = "\"pauseSeconds\": 1.0,";
+    private const string Kept = "\"pressKeptSeconds\": 0.4,";
     private const string Body = "\"bodyPoints\": 50";
     private const string Varies = "\"harmVariesPercent\": 20,";
     private const string Pulse = ",\n    \"coolingPulse\": { \"kind\": \"reply\", \"harm\": 0, \"heat\": -20, \"recoverySeconds\": 9, \"goesWhenOverheated\": true }";
@@ -49,6 +51,7 @@ public class FightFileTests
         var figures = FightFile.Parse(Ours);
         Assert.Equal(10, figures.PauseTurns);
         Assert.Equal(8, figures.BetweenRepliesTurns);
+        Assert.Equal(4, figures.PressKeptTurns);
         Assert.Equal(2000, figures.SuitTenths);
         Assert.Equal(500, figures.BodyTenths);
         Assert.Equal(200, figures.HarmVariesPerMille);
@@ -74,6 +77,9 @@ public class FightFileTests
     [InlineData(Pause, "", "pauseSeconds")]
     [InlineData(Pause, Pause + "\"pausSeconds\": 1.2,", "pausSeconds")]
     [InlineData(Pause, Pause + Pause, "pauseSeconds")]
+    [InlineData(Kept, "", "pressKeptSeconds")]
+    [InlineData(Kept, "\"pressKeptSeconds\": 0.45,", "pressKeptSeconds", "turn")]
+    [InlineData(Kept, "\"pressKeptSeconds\": 5.1,", "PressKeptTurns")]
     [InlineData(Body, "\"bodyPoints\": 0", "BodyTenths")]
     [InlineData(Body, "\"bodyPoints\": 1e12", "bodyPoints")]
     [InlineData(Body, "\"bodyPoints\": -1e12", "bodyPoints")]

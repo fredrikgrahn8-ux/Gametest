@@ -78,6 +78,18 @@ public class FightChanceTests
         Assert.InRange(above, 1, Throws);
     }
 
+    // A graze is under a third of the span below 1000 and a bite over a third above it. With no span there is only the hit.
+    [Fact]
+    public void AThirdOfTheThrowsGrazesAndAThirdBites()
+    {
+        (int Throw, FightHeft Heft)[] edges = [(650, FightHeft.Graze), (883, FightHeft.Graze), (884, FightHeft.Hit), (1116, FightHeft.Hit), (1117, FightHeft.Bite), (1350, FightHeft.Bite)];
+        Assert.All(edges, edge => Assert.Equal(edge.Heft, FightChance.HeftOf(edge.Throw, Much)));
+        Assert.Equal(FightHeft.Hit, FightChance.HeftOf(1000, None));
+
+        var hefts = Enumerable.Range(650, 701).CountBy(thrown => FightChance.HeftOf(thrown, Much)).ToDictionary();
+        Assert.Equal((234, 233, 234), (hefts[FightHeft.Graze], hefts[FightHeft.Hit], hefts[FightHeft.Bite]));
+    }
+
     [Fact]
     public void NothingVariesWithNoSpan()
     {

@@ -40,6 +40,7 @@ public static class FightFile
     {
         PauseTurns = Turns(said.PauseSeconds, "pauseSeconds"),
         BetweenRepliesTurns = Turns(said.BetweenRepliesSeconds, "betweenRepliesSeconds"),
+        PressKeptTurns = Turns(said.PressKeptSeconds, "pressKeptSeconds"),
         SuitTenths = Tenths(said.SuitPoints, "suitPoints"),
         BodyTenths = Tenths(said.BodyPoints, "bodyPoints"),
         HarmVariesPerMille = Thousandths(said.HarmVariesPercent, "harmVariesPercent"),
@@ -117,7 +118,7 @@ public static class FightFile
     // The form of the file. What has a value of its own here may be left out in it, and nothing else:
     // not the harm, or a weapon without it would go, heat and do nothing.
     private sealed record Said(
-        decimal PauseSeconds, decimal BetweenRepliesSeconds, decimal SuitPoints, decimal BodyPoints, decimal HarmVariesPercent,
+        decimal PauseSeconds, decimal BetweenRepliesSeconds, decimal PressKeptSeconds, decimal SuitPoints, decimal BodyPoints, decimal HarmVariesPercent,
         SaidHeat Heat, SaidLock Lock, SaidStopped Stopped, SaidAbilities Abilities);
 
     private sealed record SaidHeat(decimal CoolsPerSecond, decimal CostsFrom, decimal CostsPercentAtFull, decimal OverheatedFrom, decimal HeavyHarmPercentWhenOverheated);
