@@ -209,6 +209,10 @@ internal sealed class OneCellServer : IAsyncDisposable
 
     public void Send(IMessage message, int player = 1) => Give("state", player, Codec.Encode(message));
 
+    /// <summary>The other cell server hands a player over.</summary>
+    /// <param name="handOver">The player.</param>
+    public void HandOver(HandOver handOver) => nats.Give(Subjects.Cell(server, "handover"), Codec.EncodeInternal(handOver));
+
     /// <summary>The gateway says that a player's cells have come here from a server that fell.</summary>
     /// <param name="player">The player.</param>
     /// <param name="away">Whether nobody sits at its window.</param>

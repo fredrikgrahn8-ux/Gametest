@@ -227,6 +227,31 @@ public class CodecTests
         Assert.Null(Codec.TryDecodeInternal<JoinReply>(Codec.EncodeInternal(reply with { Body = 9 })));
     }
 
+    // In a fight what the body has left goes along to the tenth. An older server, and every other world, says nothing of it.
+    [Fact]
+    public void AJoinReplyAndALastSeenKeepWhatTheBodyHasLeft()
+    {
+        var reply = new JoinReply(2, new State(500, 0, -9000), 2, 1, 0, 1, 77, true, 140);
+        var last = new LastSeen(new State(500, 0, -9000), 0, 1, 77, 140);
+        Assert.Equal(140, Convert.ToInt32(((object[])MessagePackSerializer.Deserialize<object>(Codec.EncodeInternal(reply))!)[8], CultureInfo.InvariantCulture));
+        Assert.Equal(140, Convert.ToInt32(((object[])MessagePackSerializer.Deserialize<object>(Codec.EncodeInternal(last))!)[4], CultureInfo.InvariantCulture));
+
+        foreach (var tenths in new int?[] { null, 0, 140, 100_000 })
+        {
+            Assert.Equal(reply with { BodyTenths = tenths }, Codec.DecodeInternal<JoinReply>(Codec.EncodeInternal(reply with { BodyTenths = tenths })));
+            Assert.Equal(last with { BodyTenths = tenths }, Codec.DecodeInternal<LastSeen>(Codec.EncodeInternal(last with { BodyTenths = tenths })));
+        }
+
+        foreach (var tenths in new[] { -1, 100_001 })
+        {
+            Assert.Null(Codec.TryDecodeInternal<JoinReply>(Codec.EncodeInternal(reply with { BodyTenths = tenths })));
+            Assert.Null(Codec.TryDecodeInternal<LastSeen>(Codec.EncodeInternal(last with { BodyTenths = tenths })));
+        }
+
+        Assert.Equal(last with { BodyTenths = null }, Codec.DecodeInternal<LastSeen>(MessagePackSerializer.Serialize(new object[] { last.Place, (byte)0, (byte)1, 77u })));
+        Assert.Null(Codec.DecodeInternal<JoinReply>(MessagePackSerializer.Serialize(new object[] { 2, reply.Place, (byte)2, (byte)1, (byte)0, (byte)1, 77u, true })).BodyTenths);
+    }
+
     [Fact]
     public void AWelcomeKeepsTheHelmetUnderKeyFourAndAnOldOneIsSimple()
     {

@@ -37,7 +37,7 @@ public class KeysAndSavedRowsTests
     [Fact]
     public void TheFieldsOfASavedPlayerKeepTheirKeys() =>
         Assert.Equal(
-            ["PlayerId", "State", "LastTurn", "Fence", "Place", "Helmet", "Suit", "Body", "ShotTurn", "Carried", "ChargesWh", "DrawnWh", "Places", "Ore", "CellsWh", "Press", "PressSpent", "DownedAt", "CalledAt", "Strolls", "Sees", "LeavesAt", "Away", "ReadyAt", "Lamp"],
+            ["PlayerId", "State", "LastTurn", "Fence", "Place", "Helmet", "Suit", "Body", "ShotTurn", "Carried", "ChargesWh", "DrawnWh", "Places", "Ore", "CellsWh", "Press", "PressSpent", "DownedAt", "CalledAt", "Strolls", "Sees", "LeavesAt", "Away", "ReadyAt", "Lamp", "Fight"],
             KeysOf(typeof(HandOver)).OrderBy(k => k.Key).Select(k => k.Name));
 
     // SavingModule leaves out a row that it cannot read, and says nothing: the player would have lost everything.
@@ -77,6 +77,13 @@ public class KeysAndSavedRowsTests
         world.Resume([new SavedPlayer(saved, 0, -1, 0, 1025, 7)]);
         Assert.Equal(new JoinReply(2, new State(350, 12, -250), 1, 0, 60, (byte)BodyState.Damaged, 0, true), world.Join(7));
     }
+
+    // What a fight has made of a player is in its row by number too.
+    [Fact]
+    public void TheFieldsOfASavedFightKeepTheirKeys() =>
+        Assert.Equal(
+            ["SuitTenths", "BodyTenths", "Heat", "Reckoned", "ActsFrom", "RepliesFrom", "ShowsUntil", "Told", "ReadyFrom", "Marked", "Lock"],
+            KeysOf(typeof(SavedFight)).OrderBy(k => k.Key).Select(k => k.Name));
 
     private static async Task<HandOver> ReadAsync(string row)
     {

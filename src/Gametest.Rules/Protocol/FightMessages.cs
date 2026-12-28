@@ -27,3 +27,85 @@ public sealed record PressAnswer(
     [property: Key(0)] byte Number,
     [property: Key(1)] byte Why,
     [property: Key(2)] ushort TurnsLeft) : IMessage;
+
+/// <summary>
+/// All of a <see cref="Fighter"/> as it travels between the cell servers and lies in a save (<see cref="HandOver.Fight"/>): a
+/// <see cref="FighterSaved"/>. It never goes to a client, for it says how hot a player is and what is left of it to the tenth.
+/// Two of them are equal when all in them is, the list too.
+/// </summary>
+/// <param name="SuitTenths">What the suit has left, in tenths of a point.</param>
+/// <param name="BodyTenths">What the body has left, in tenths of a point.</param>
+/// <param name="Heat">The heat, in hundredths of a point.</param>
+/// <param name="Reckoned">The server turn the heat and the lock are reckoned to.</param>
+/// <param name="ActsFrom">The server turn from which an action goes again.</param>
+/// <param name="RepliesFrom">The server turn from which a reply goes again.</param>
+/// <param name="ShowsUntil">A shot shows the player before this server turn.</param>
+/// <param name="Told">The number of the last event the player has caused.</param>
+/// <param name="ReadyFrom">The server turn from which each ability is ready, the first for ability 1; fewer than there are from before a new one.</param>
+/// <param name="Marked">The player it has marked, or 0 for nobody.</param>
+/// <param name="Lock">The lock on that one, in hundredths of a percent.</param>
+[MessagePackObject]
+public sealed record SavedFight(
+    [property: Key(0)] int SuitTenths,
+    [property: Key(1)] int BodyTenths,
+    [property: Key(2)] int Heat,
+    [property: Key(3)] uint Reckoned,
+    [property: Key(4)] uint ActsFrom,
+    [property: Key(5)] uint RepliesFrom,
+    [property: Key(6)] uint ShowsUntil,
+    [property: Key(7)] uint Told,
+    [property: Key(8)] uint[] ReadyFrom,
+    [property: Key(9)] int Marked,
+    [property: Key(10)] int Lock) : IInternalMessage
+{
+    // The most tenths of a point the figures of a fight can give a suit or a body.
+    private const int MostTenths = 100_000;
+
+    private static readonly int Abilities = Enum.GetValues<FightAbility>().Length;
+
+    /// <summary>What goes along of a fighter.</summary>
+    /// <param name="saved">All of the fighter, from <see cref="Fighter.Save"/>.</param>
+    /// <returns>The same, as it travels.</returns>
+    public static SavedFight Of(FighterSaved saved)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        return new(saved.SuitTenths, saved.BodyTenths, saved.Heat, saved.Reckoned, saved.ActsFrom, saved.RepliesFrom, saved.ShowsUntil, saved.Told, [.. saved.ReadyFrom], saved.Marked, saved.Lock);
+    }
+
+    /// <summary>What <see cref="Fighter.From"/> makes the fighter from.</summary>
+    /// <returns>The same, as the rules have it.</returns>
+    public FighterSaved ToFighterSaved() => new(SuitTenths, BodyTenths, Heat, Reckoned, ActsFrom, RepliesFrom, ShowsUntil, Told, ReadyFrom, Marked, Lock);
+
+    /// <summary>Whether a number can be what a body has left, in tenths of a point.</summary>
+    /// <param name="tenths">The number; null, for not known, can be too.</param>
+    /// <returns>Whether it can.</returns>
+    public static bool IsBody(int? tenths) => tenths is null or (>= 0 and <= MostTenths);
+
+    /// <inheritdoc/>
+    public bool IsValid() =>
+        SuitTenths is >= 0 and <= MostTenths && IsBody(BodyTenths) && Heat is >= 0 and <= FightHeat.Full && Lock is >= 0 and <= FightLock.Full
+        && Marked >= 0 && ReadyFrom is not null && ReadyFrom.Length <= Abilities;
+
+    /// <summary>Equal when every field is, the turns of the abilities in the same order.</summary>
+    /// <param name="other">The other.</param>
+    /// <returns>Whether they are equal.</returns>
+    public bool Equals(SavedFight? other) =>
+        other is not null
+        && (SuitTenths, BodyTenths, Heat, Reckoned, ActsFrom, RepliesFrom) == (other.SuitTenths, other.BodyTenths, other.Heat, other.Reckoned, other.ActsFrom, other.RepliesFrom)
+        && (ShowsUntil, Told, Marked, Lock) == (other.ShowsUntil, other.Told, other.Marked, other.Lock)
+        && ReadyFrom.AsSpan().SequenceEqual(other.ReadyFrom);
+
+    /// <inheritdoc/>
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        foreach (var turn in ReadyFrom)
+        {
+            hash.Add(turn);
+        }
+
+        hash.Add((SuitTenths, BodyTenths, Heat, Reckoned, ActsFrom, RepliesFrom));
+        hash.Add((ShowsUntil, Told, Marked, Lock));
+        return hash.ToHashCode();
+    }
+}

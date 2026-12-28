@@ -27,7 +27,7 @@ public class WorldFormTests
     private const string SaveTables = "FEB0E9B220909A9A5B27842D5EF9319373CEC602B6204486A22E2A418B2519D5";
     private const string LedgerTables = "2143CE98D38F90BE805FE2F38B4EDD0EA5DFF74D7E2B43E39AE2D8183DF76D7E";
     private const string SiloRow = "9AC40400010203CD01C2285A0AC30292010292CD012CCCFA92C3C2";
-    private const string PlayerRow = "DC00190793CD015E0CD1FF06CD12670702011E02CD125C92031292001C920002C4021100CD01C2CD177005C3CE1298BA18CE1298BA90C3919309CE1298B9B493CD019000D1FED4CE1298BBBCC3CE1298BAC2C3";
+    private const string PlayerRow = "DC001A0793CD015E0CD1FF06CD12670702011E02CD125C92031292001C920002C4021100CD01C2CD177005C3CE1298BA18CE1298BA90C3919309CE1298B9B493CD019000D1FED4CE1298BBBCC3CE1298BAC2C39BCD095BCC8CCD1400CE1298BA18CE1298BA22CE1298BA2CCE1298BA404D93CE1298BA23CE1298BA54CE1298BB4409CD1C52";
 
     private const string Casings = "CF2199E639CDB03E3EB13CDBEB565EA6294F9FF3FE3E98533B8F2BC83D245E7B";
     private const string BookedOnce = """
@@ -49,12 +49,16 @@ public class WorldFormTests
         """;
 
     // The same player as an earlier build of the form wrote it, before one could log out (e937a2f8): without its last four fields.
-    private const string OldPlayerRow = "DC00150793CD015E0CD1FF06CD12670702011E02CD125C92031292001C920002C4021100CD01C2CD177005C3CE1298BA18CE1298BA90C3919309CE1298B9B493CD019000D1FED4";
+    private const string BeforeLogOutRow = "DC00150793CD015E0CD1FF06CD12670702011E02CD125C92031292001C920002C4021100CD01C2CD177005C3CE1298BA18CE1298BA90C3919309CE1298B9B493CD019000D1FED4";
+
+    // And as the build before the fight wrote it (fb4a6b8f): without the last field.
+    private const string BeforeTheFightRow = "DC00190793CD015E0CD1FF06CD12670702011E02CD125C92031292001C920002C4021100CD01C2CD177005C3CE1298BA18CE1298BA90C3919309CE1298B9B493CD019000D1FED4CE1298BBBCC3CE1298BAC2C3";
 
     private static HandOver Whole { get; } = new(
         7, new State(350, 12, -250), 4_711, Fence: 7, Place: 2, Helmet: 1, Suit: 30, Body: (byte)BodyState.Downed, ShotTurn: 4_700, Carried: [3, 18], ChargesWh: [0, 28], DrawnWh: [0, 2], Places: [17, 0], Ore: 450,
         CellsWh: 6_000, Press: 5, PressSpent: true, DownedAt: 311_999_000, CalledAt: 311_999_120, Strolls: true, Sees: [new Sighting(9, 311_998_900, new State(400, 0, -300))],
-        LeavesAt: 311_999_420, Away: true, ReadyAt: 311_999_170, Lamp: true);
+        LeavesAt: 311_999_420, Away: true, ReadyAt: 311_999_170, Lamp: true,
+        Fight: new(2_395, 140, 5_120, 311_999_000, 311_999_010, 311_999_020, 311_999_040, 77, [311_999_011, 311_999_060, 311_999_300], 9, 7_250));
 
     [Fact]
     public void TheFormIsOne() => Assert.Equal("1", File.ReadAllText(Path.Combine(Root(), "cluster", "world-form")).TrimEnd());
@@ -89,6 +93,7 @@ public class WorldFormTests
     {
         var player = Whole;
         EveryFieldIsSet(player);
+        EveryFieldIsSet(player.Fight!);
 
         IsAsWritten(PlayerRow, Assert.Single((await SavedAsync([new SavedPlayer(player, 0, -1, 0)], null)).Players).State);
     }
@@ -113,17 +118,20 @@ public class WorldFormTests
     private static string AsText(BookRequest b) => string.Create(
         CultureInfo.InvariantCulture, $"{b.Key}: {b.From} > {b.To}, {b.Amount} {b.Asset} at {b.XCm} {b.ZCm}{string.Concat(b.And.Select(l => $"; {l.From} > {l.To}, {l.Amount} {l.Asset}"))}");
 
-    // The form is still one: a world from before is opened as it is, and nobody in it is leaving or has just come back.
-    [Fact]
-    public async Task ASavedPlayerFromBeforeOneCouldLogOutIsRead()
+    // The form is still one: a world from before is opened as it is, and nobody in it has been in a fight. From before one could log
+    // out nobody in it is leaving or has just come back either.
+    [Theory]
+    [InlineData(BeforeLogOutRow, false)]
+    [InlineData(BeforeTheFightRow, true)]
+    public async Task ASavedPlayerOfAnEarlierBuildIsRead(string row, bool knowsOfLogOut)
     {
         var saves = new MemorySaveStore();
-        await saves.SaveAsync([new SavedRow(7, 1, 7, 4_720, 0, -1, 0, Convert.FromHexString(OldPlayerRow))], CancellationToken.None);
+        await saves.SaveAsync([new SavedRow(7, 1, 7, 4_720, 0, -1, 0, Convert.FromHexString(row))], CancellationToken.None);
 
         var reply = Codec.DecodeInternal<LoadPlayersReply>((await new SavingModule(saves).AnswerSavingAsync(Subjects.SavingLoadPlayers, Codec.EncodeInternal(new LoadPlayersRequest([])), CancellationToken.None))!);
 
         var read = Assert.Single(reply.Players);
-        Assert.Equal(Whole with { LeavesAt = 0, Away = false, ReadyAt = 0, Lamp = false }, read.Player);
+        Assert.Equal(knowsOfLogOut ? Whole with { Fight = null } : Whole with { Fight = null, LeavesAt = 0, Away = false, ReadyAt = 0, Lamp = false }, read.Player);
         Assert.Equal(4_720u, read.Turn);
     }
 

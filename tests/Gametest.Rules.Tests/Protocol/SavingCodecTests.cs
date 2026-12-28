@@ -40,6 +40,20 @@ public class SavingCodecTests
     }
 
     [Fact]
+    public void ASaveRequestAndALoadReplyKeepTheFight()
+    {
+        var player = new SavedPlayer(Hand(7) with { Fight = new(2_395, 140, 5_000, 1_020, 1_025, 1_026, 1_060, 9, [1_030, 1_070, 1_500], 8, 7_500) }, 0, -1, 0);
+
+        Assert.Equal(player, Assert.Single(Codec.DecodeInternal<SaveRequest>(Codec.EncodeInternal(new SaveRequest(1, 7, 1025, [player]))).Players));
+        Assert.Equal(player, Assert.Single(Codec.DecodeInternal<LoadReply>(Codec.EncodeInternal(new LoadReply(1, [player]))).Players));
+
+        // One that is none is refused before it is kept: a row that cannot be read would be the player's last.
+        var wrong = player with { Player = player.Player with { Fight = player.Player.Fight! with { Heat = 10_001 } } };
+        Assert.False(new SaveRequest(1, 7, 1025, [wrong]).IsValid());
+        Assert.False(new LoadReply(1, [wrong]).IsValid());
+    }
+
+    [Fact]
     public void ASaveRequestWithServerZeroIsNotValid() =>
         Assert.False(new SaveRequest(0, 7, 1, [Player(1)]).IsValid());
 

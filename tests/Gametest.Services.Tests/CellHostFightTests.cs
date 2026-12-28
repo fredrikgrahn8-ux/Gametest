@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Gametest.Logic;
 using Gametest.Logic.Fights;
 using Gametest.Logic.Outposts;
 using Gametest.Rules;
@@ -129,6 +130,35 @@ public class CellHostFightTests
         await server.UntilAsync(() => server.Told<Effect>().Any(e => e.YourLock > 20));
         var first = server.Told<Effect>().First(e => e.Marked);
         Assert.Equal((2, 0), (first.PlayerId, first.YourLock));
+    }
+
+    // What the world module says of his body reaches the fight, and what he has left when he goes reaches the world module.
+    [Fact]
+    public async Task ABodyIsAsHurtAfterTheHostHasTakenItInAndLetItGo()
+    {
+        await using var server = New(outpost: false);
+        server.Join(default, reply: new JoinReply(1, default, 1, Suit: 0, Body: (byte)BodyState.Damaged, Returns: true, BodyTenths: 140));
+        await server.UntilAsync(() => server.Told<Positions>().Count > 0);
+        server.Leave();
+        await server.UntilAsync(() => server.LeftTheWorld().Count > 0);
+
+        Assert.Equal((1, new LastSeen(default, 0, (byte)BodyState.Damaged, BodyTenths: 140)), Assert.Single(server.LeftTheWorld()));
+    }
+
+    // It is saved in the turn it comes, and nothing of it is lost on the way: only the heat has cooled.
+    [Fact]
+    public async Task TheHostTakesAFighterOverWithAllHeHas()
+    {
+        var reckoned = OneCellServer.Ago(3);
+        var fight = new SavedFight(1_235, 500, 6_000, reckoned, reckoned + 3, 0, 0, 9, [0, 0, reckoned + 80], 0, 0);
+        await using var server = New(outpost: false);
+        server.HandOver(new HandOver(1, default, 5, Suit: 62, Fight: fight));
+        await server.UntilAsync(() => server.Saves.Any(s => s.Players.Length > 0));
+
+        var row = server.Saves.First(s => s.Players.Length > 0);
+        var saved = row.Players.Single().Player.Fight!;
+        Assert.Equal(fight with { Heat = saved.Heat, Reckoned = row.Turn }, saved);
+        Assert.Equal(6_000 - ((row.Turn - reckoned) * FightFile.Parse(Json).HeatCools), saved.Heat);
     }
 
     private static OneCellServer New(bool outpost) =>

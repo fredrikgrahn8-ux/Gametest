@@ -1,5 +1,6 @@
 using System.Globalization;
 using Gametest.Logic;
+using Gametest.Logic.Fights;
 using Gametest.Logic.Ledger;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
@@ -2233,13 +2234,14 @@ public sealed partial class Cell
     /// <see cref="LogOut"/> one that <paramref name="returns"/> after its body went is just back (<see cref="IsJustBack(int)"/>) for
     /// <see cref="Gametest.Logic.Outposts.LogOut.BackSeconds"/>, and stands in the outpost if nobody can stand at the place any more.
     /// That time counts from <paramref name="turn"/>, the turn it comes in, which the cell's own is not before its first
-    /// <see cref="Tick"/>; 0 for the cell's own.
+    /// <see cref="Tick"/>; 0 for the cell's own. In a <see cref="Fight"/> it is cold, and <paramref name="bodyTenths"/> is what its body
+    /// had left when it left (<see cref="LastSeen.BodyTenths"/>); null when only the condition is known.
     /// </summary>
-    public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple, Condition? condition = null, uint calledAt = 0, bool unheard = false, bool returns = false, uint turn = 0)
+    public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple, Condition? condition = null, uint calledAt = 0, bool unheard = false, bool returns = false, uint turn = 0, int? bodyTenths = null)
     {
         var isBack = LogOut && returns;
         place = isBack ? PlaceOfReturn(playerId, place) : place;
-        Add(playerId, new Member(place, null, placeNumber, helmet, condition ?? Condition.Fresh, 0, new TurnCredit(Turn)) { OrderToTell = Outpost, CalledAt = calledAt == 0 ? null : calledAt, IsUnheard = unheard, ReadyAt = isBack ? Math.Max(Turn, turn) + BackTurns : 0 });
+        Add(playerId, new Member(place, null, placeNumber, helmet, condition ?? Condition.Fresh, 0, new TurnCredit(Turn)) { OrderToTell = Outpost, CalledAt = calledAt == 0 ? null : calledAt, IsUnheard = unheard, ReadyAt = isBack ? Math.Max(Turn, turn) + BackTurns : 0 }, Cold(condition ?? Condition.Fresh, bodyTenths));
         return WelcomeOf(playerId, serverCommit)!;
     }
 
@@ -2375,7 +2377,7 @@ public sealed partial class Cell
             : new Member(message.State, message.Turn, 0, HelmetKind.Simple, Condition.Fresh, 0, new TurnCredit(Turn));
         takenUp.Hear(message.Lamp, message.Working, message.Way, message.Strolls, Turn);
         takenUp.SetPress(message.Press, spent: true);
-        AddTakenUp(playerId, takenUp, save?.Player);
+        AddTakenUp(playerId, takenUp, save, isShown: hasBridge);
         SaysIfHeard(playerId, wait, waits);
         return UpdateResult.TakenUp;
     }
@@ -2454,7 +2456,7 @@ public sealed partial class Cell
         takenUp.Hear(!downed && message.Lamp, !downed && message.Working, message.Way, message.Strolls, Turn);
         takenUp.SetPress(message.Press, spent: true);
         var age = Turn > save.Turn ? Turn - save.Turn : 0;
-        AddTakenUp(playerId, takenUp, saved);
+        AddTakenUp(playerId, takenUp, save, isShown: false);
         SaysIfHeard(playerId, wait, waits);
         savedAges[playerId] = age;
         return UpdateResult.TakenUp;
@@ -2465,9 +2467,10 @@ public sealed partial class Cell
 
     // Makes a taken-up player a member carrying the saved copy of its things, in their saved places with no move under
     // way (Ruling 8), taken off this ground but not marked as changed here, so the ledger's next things answer corrects them; it is told its backpack with that answer, or at
-    // once in a cell that knows no thing (Ruling 11).
-    private void AddTakenUp(int playerId, Member member, HandOver? saved)
+    // once in a cell that knows no thing (Ruling 11). When it isShown, its condition is what a bridge had, and newer than the save.
+    private void AddTakenUp(int playerId, Member member, SavedPlayer? save, bool isShown)
     {
+        var saved = save?.Player;
         if (saved is not null)
         {
             member.Carried.AddRange(Known(saved.Carried));
@@ -2480,7 +2483,13 @@ public sealed partial class Cell
         member.DownedAt = FallOf(playerId, member.DownedAt ?? 0) is > 0 and var fell ? fell : null;
         TakeUpLeaving(playerId, member, saved);
         TakeUpLiftedOre(playerId, member);
-        Add(playerId, member);
+        var he = FighterIn(save, member, isShown);
+        Add(playerId, member, he);
+        if (he is not null)
+        {
+            locksBeginAnew.Add(playerId);
+        }
+
         var before = groundThings.Count;
         groundThings = [.. groundThings.Where(t => !member.Carried.Contains(t.Id))];
         groundChanged |= groundThings.Count != before;
@@ -2621,7 +2630,8 @@ public sealed partial class Cell
     /// whole state; null for an unknown player. The others keep seeing it at its last state (a bridge) until a
     /// neighbour's shadows list it, or for <see cref="BridgeLifetimeTurns"/> turns. Its lock, if it had one, is
     /// dropped: a lock does not go with a hand-over. So is a shot it fired since the last tick at a player on another
-    /// cell: that hit is lost, never doubled. Its condition, its last shot and the crates it carries go with it.
+    /// cell: that hit is lost, never doubled. Its condition, its last shot and the crates it carries go with it. In a
+    /// <see cref="Fight"/> its mark and its lock go too, with all else of the fighter (<see cref="HandOver.Fight"/>).
     /// </summary>
     public HandOver? Release(int playerId)
     {
@@ -2630,6 +2640,7 @@ public sealed partial class Cell
             return null;
         }
 
+        var fight = FightOf(playerId);
         EndsFighting(playerId);
         waitingForThings.Remove(playerId);
         Forget(playerId);
@@ -2664,7 +2675,8 @@ public sealed partial class Cell
             LeavesAt: member.LeavesAt,
             Away: member.Away,
             ReadyAt: member.ReadyAt,
-            Lamp: member.Lamp);
+            Lamp: member.Lamp,
+            Fight: fight);
     }
 
     // Each carried thing's place, in carried order; a move under way is not carried, so the thing is where it was (Ruling 8).
@@ -2701,7 +2713,7 @@ public sealed partial class Cell
     /// <summary>One member as <see cref="Saves"/> has it; null for a player that is not a member.</summary>
     public HandOver? SaveOf(int playerId) => members.TryGetValue(playerId, out var member) ? SaveOf(playerId, member) : null;
 
-    private static HandOver SaveOf(int playerId, Member member) =>
+    private HandOver SaveOf(int playerId, Member member) =>
         new(
             playerId,
             member.State,
@@ -2723,7 +2735,8 @@ public sealed partial class Cell
             LeavesAt: member.LeavesAt,
             Away: member.Away,
             ReadyAt: member.ReadyAt,
-            Lamp: member.Lamp);
+            Lamp: member.Lamp,
+            Fight: FightOf(playerId));
 
     /// <summary>
     /// Moves a released player's bridge to a state its client sent after the release, which the cell server also
@@ -2798,7 +2811,7 @@ public sealed partial class Cell
 
     /// <summary>
     /// Takes over a player from another cell server, with the state, last turn, place number, helmet, condition, last
-    /// shot and carried crates it had there.
+    /// shot and carried crates it had there, and in a <see cref="Fight"/> as the same fighter.
     /// </summary>
     public void Adopt(HandOver handOver)
     {
@@ -2823,7 +2836,7 @@ public sealed partial class Cell
         member.SetFall(handOver);
         member.TakeSees(handOver.Sees);
         member.SetLeaving(handOver);
-        Add(handOver.PlayerId, member);
+        Add(handOver.PlayerId, member, handOver.Fight?.ToFighterSaved());
 
         // The crates it carries are its own here at once, and off this ground: an older things answer does not undo it.
         member.Carried.AddRange(handOver.Carried.Distinct());
@@ -3492,7 +3505,8 @@ public sealed partial class Cell
         : bridges.TryGetValue(playerId, out var bridge) ? bridge.Movement
         : tracks[playerId].Movement;
 
-    private void Add(int playerId, Member member)
+    // In a fight he is the fighter that is said, else one who is cold and as hurt as his condition says.
+    private void Add(int playerId, Member member, FighterSaved? he = null)
     {
         if (!members.TryAdd(playerId, member))
         {
@@ -3501,7 +3515,7 @@ public sealed partial class Cell
 
         // What was asked in the turn before it came may be from before its fall was booked, by the server it came from.
         member.LedgerFrom = Turn + 1;
-        BeginsToFight(playerId, member);
+        BeginsToFight(playerId, member, he ?? Cold(member.Condition));
         Decide(playerId, member);
         bridges.Remove(playerId);
         bridgeRefusals.Remove(playerId);

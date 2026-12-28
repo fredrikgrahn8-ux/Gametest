@@ -48,6 +48,7 @@ public sealed partial class Cell
             stands[playerId] = (member.State, he.SuitTenths + he.BodyTenths);
         }
 
+        BeginLocksAnew(turn);
         AskTheTown(turn);
         foreach (var (playerId, he) in fighters)
         {
@@ -107,23 +108,15 @@ public sealed partial class Cell
         }
     }
 
-    // One who comes here, by what is known of how hurt he is: a percent of the suit, and a word for the body, which is never whole for
-    // one who is hurt.
-    private void BeginsToFight(int playerId, Member member)
+    // One who comes here. He may have been reckoned to a later turn than this cell has run: those turns he has had already.
+    private void BeginsToFight(int playerId, Member member, FighterSaved? saved)
     {
-        if (Fight is null)
+        if (Fight is null || saved is null)
         {
             return;
         }
 
-        var figures = Fight.Figures;
-        var body = member.Condition.Body switch
-        {
-            BodyState.Downed => 0,
-            BodyState.Damaged => figures.BodyTenths - 1,
-            _ => figures.BodyTenths,
-        };
-        fighters[playerId] = Fighter.From(playerId, new((int)((long)figures.SuitTenths * member.Condition.Suit / 100), body, 0, Turn, 0, 0, 0, 0, [], 0, 0), figures, Turn);
+        fighters[playerId] = Fighter.From(playerId, saved, Fight.Figures, Math.Max(Turn, saved.Reckoned));
         Mirror(playerId, member);
     }
 
@@ -131,6 +124,7 @@ public sealed partial class Cell
     private void EndsFighting(int playerId)
     {
         fighters.Remove(playerId);
+        locksBeginAnew.Remove(playerId);
         ForgetPresses(playerId);
         Unmark(playerId);
     }

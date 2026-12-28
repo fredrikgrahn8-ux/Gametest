@@ -25,7 +25,7 @@ public sealed record JoinRequest(
 /// preset, counted from 1 (0 when it is not known, such as past place 255), and the player's helmet (a
 /// <see cref="HelmetKind"/> as a byte). For a player who has been here before the place is where it was last judged to
 /// be, and <paramref name="Suit"/>, <paramref name="Body"/> and <paramref name="CalledAt"/> what it was then (<see cref="LastSeen"/>);
-/// <paramref name="Returns"/> says that it is such a one.
+/// <paramref name="Returns"/> says that it is such a one. <paramref name="BodyTenths"/> is the <see cref="LastSeen.BodyTenths"/> of then.
 /// </summary>
 [MessagePackObject]
 public sealed record JoinReply(
@@ -36,9 +36,10 @@ public sealed record JoinReply(
     [property: Key(4)] byte Suit = 100,
     [property: Key(5)] byte Body = 0,
     [property: Key(6)] uint CalledAt = 0,
-    [property: Key(7)] bool Returns = false) : IInternalMessage
+    [property: Key(7)] bool Returns = false,
+    [property: Key(8)] int? BodyTenths = null) : IInternalMessage
 {
-    public bool IsValid() => Server > 0 && HelmetByte.IsValid(Helmet) && LastSeen.IsCondition(Suit, Body);
+    public bool IsValid() => Server > 0 && HelmetByte.IsValid(Helmet) && LastSeen.IsCondition(Suit, Body) && SavedFight.IsBody(BodyTenths);
 }
 
 /// <summary>
@@ -57,16 +58,18 @@ public sealed record Taken([property: Key(0)] bool Away) : IInternalMessage
 /// Cell server to world module, in the envelope of <c>world.left</c>: where a player that has left was last judged to be, and
 /// what was left of its suit and body (a <c>Gametest.Logic.BodyState</c> as a byte), so that it comes back there and as it
 /// was. It is what the server judged, never what the client claimed. <paramref name="CalledAt"/> is the server turn in which one
-/// who left lying down called for help, 0 for none (<c>Gametest.Rules.Cell.Distress</c>).
+/// who left lying down called for help, 0 for none (<c>Gametest.Rules.Cell.Distress</c>). In a fight
+/// <paramref name="BodyTenths"/> is what the body had left, in tenths of a point; null outside one, and from an older server.
 /// </summary>
 [MessagePackObject]
 public sealed record LastSeen(
     [property: Key(0)] State Place,
     [property: Key(1)] byte Suit = 100,
     [property: Key(2)] byte Body = 0,
-    [property: Key(3)] uint CalledAt = 0) : IInternalMessage
+    [property: Key(3)] uint CalledAt = 0,
+    [property: Key(4)] int? BodyTenths = null) : IInternalMessage
 {
-    public bool IsValid() => IsCondition(Suit, Body);
+    public bool IsValid() => IsCondition(Suit, Body) && SavedFight.IsBody(BodyTenths);
 
     /// <summary>Whether the two bytes are a suit and a body.</summary>
     public static bool IsCondition(byte suit, byte body) => suit <= 100 && Enum.IsDefined((Gametest.Logic.BodyState)body);
@@ -116,7 +119,7 @@ public sealed record AssignmentReply(
 /// (a <see cref="BodyState"/> as a byte), fresh from before the suit, and the server turn of its last aimed shot,
 /// 0 for none, the ids of the crates it carries, its last press of the work key and whether it has worked under it, for one
 /// who is down the turns it fell and called for help in, whether it strolls, whom it had in sight, how it is with its leaving,
-/// and whether its lamp is wanted on.
+/// whether its lamp is wanted on, and in a fight all of the fighter.
 /// </summary>
 [MessagePackObject]
 public sealed record HandOver(
@@ -144,7 +147,8 @@ public sealed record HandOver(
     uint LeavesAt = 0,
     bool Away = false,
     uint ReadyAt = 0,
-    bool Lamp = false) : IInternalMessage
+    bool Lamp = false,
+    SavedFight? Fight = null) : IInternalMessage
 {
     /// <summary>The ids of the crates the player carries; none from a server from before the things.</summary>
     [Key(9)]
@@ -213,6 +217,13 @@ public sealed record HandOver(
     [Key(24)]
     public bool Lamp { get; init; } = Lamp;
 
+    /// <summary>
+    /// All of the player's fighter in a world with a fight, in a save too; null in every other world, from an older server and in a row
+    /// from before the fight. <see cref="Suit"/> and <see cref="Body"/> say the same of it in percent and in a word.
+    /// </summary>
+    [Key(25)]
+    public SavedFight? Fight { get; init; } = Fight;
+
     public bool IsValid() =>
         PlayerId > 0 && HelmetByte.IsValid(Helmet) && ConditionBytes.IsValid(Suit, Body) && Carried is not null
         && ChargesWh is not null && DrawnWh is not null
@@ -222,7 +233,8 @@ public sealed record HandOver(
         && Places is not null && (Places.Length == 0 || Places.Length == Carried.Length)
         && Places.All(p => p <= Gametest.Logic.Things.GearPlaces.Count) && Places.Where(p => p != 0).Distinct().Count() == Places.Count(p => p != 0)
         && Ore is >= 0 and <= Gametest.Logic.Outposts.Ore.MostCarried && CellsWh >= 0
-        && Sees is not null && Sees.All(s => s.PlayerId > 0);
+        && Sees is not null && Sees.All(s => s.PlayerId > 0)
+        && (Fight is null || Fight.IsValid());
 
     /// <summary>Equal when every field is, the carried ids in the same order.</summary>
     public bool Equals(HandOver? other) =>
@@ -251,9 +263,10 @@ public sealed record HandOver(
         && LeavesAt == other.LeavesAt
         && Away == other.Away
         && ReadyAt == other.ReadyAt
-        && Lamp == other.Lamp;
+        && Lamp == other.Lamp
+        && Fight == other.Fight;
 
-    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length, Ore, CellsWh, (Press, PressSpent, DownedAt, CalledAt, Strolls, LeavesAt, Away, (ReadyAt, Lamp))));
+    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length, Ore, CellsWh, (Press, PressSpent, DownedAt, CalledAt, Strolls, LeavesAt, Away, (ReadyAt, Lamp, Fight))));
 }
 
 /// <summary>
