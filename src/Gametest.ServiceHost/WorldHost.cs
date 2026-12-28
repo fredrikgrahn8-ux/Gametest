@@ -45,7 +45,7 @@ public sealed partial class WorldHost(World world, Registry registry, IRegistryS
     /// The text of the fight's file and the seed of its throws, as <see cref="FightSource"/> read and drew them when the world
     /// module started; null and 0 in a world without a fight. Every cell server is given the same.
     /// </summary>
-    public (string? Json, ulong Seed) Fight { get; init; }
+    public FightGiven Fight { get; init; }
 
     /// <summary>
     /// Registers cell server <paramref name="server"/> under <paramref name="fence"/>: its assignment, with the preset,

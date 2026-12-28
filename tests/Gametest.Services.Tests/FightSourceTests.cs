@@ -58,6 +58,19 @@ public sealed class FightSourceTests : IDisposable
         Assert.Equal(7ul, FightSource.Drawn(next.Dequeue));
     }
 
+    // One careless line in the log would else have told it.
+    [Fact]
+    public async Task WhatTheWorldModuleHoldsSaysNoSeedWhenItIsWrittenOut()
+    {
+        await using var nats = new FakeNats();
+        var host = Host(WithAFight, nats, TextWriter.Null, new(OurFight.Json, Seed));
+
+        var said = $"{host.Fight}";
+
+        Assert.Contains(OurFight.Json, said, StringComparison.Ordinal);
+        SaysNoSeed(said);
+    }
+
     [Fact]
     public async Task AWorldWithoutAFightGetsNeither()
     {
@@ -95,13 +108,13 @@ public sealed class FightSourceTests : IDisposable
     public void ABadOrMissingFileStopsNoOtherWorld()
     {
         var plain = Preset.Parse(WithoutOne);
-        Assert.Equal((null, 0ul), FightSource.Read(plain, Path.Combine(folder.FullName, "none.json")));
-        Assert.Equal((null, 0ul), FightSource.Read(plain, Written("not json")));
+        Assert.Equal(default, FightSource.Read(plain, Path.Combine(folder.FullName, "none.json")));
+        Assert.Equal(default, FightSource.Read(plain, Written("not json")));
 
         var held = Written(OurFight.Json);
         using var hold = new FileStream(held, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         Assert.Throws<InvalidDataException>(() => FightSource.Read(Preset.Parse(WithAFight), held));
-        Assert.Equal((null, 0ul), FightSource.Read(plain, held));
+        Assert.Equal(default, FightSource.Read(plain, held));
     }
 
     // Here the build's own folder is the tests': the file comes there with the service host's project, as the presets do.
@@ -169,7 +182,7 @@ public sealed class FightSourceTests : IDisposable
             }
         };
         using var stopping = new CancellationTokenSource();
-        var running = Host(WithAFight, nats, TextWriter.Synchronized(written), (OurFight.Json, Seed)).RunAsync(stopping.Token);
+        var running = Host(WithAFight, nats, TextWriter.Synchronized(written), new(OurFight.Json, Seed)).RunAsync(stopping.Token);
         foreach (var server in new[] { 1, 2, 1 })
         {
             nats.Say("world.>", Subjects.WorldAssignment, Codec.EncodeInternal(new AssignmentRequest(server)), "reply");
@@ -249,7 +262,7 @@ public sealed class FightSourceTests : IDisposable
         Assert.All(Forms(Seed), form => Assert.DoesNotContain(form, said, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static WorldHost Host(string json, FakeNats nats, TextWriter log, (string? Json, ulong Seed) fight)
+    private static WorldHost Host(string json, FakeNats nats, TextWriter log, FightGiven fight)
     {
         var preset = Preset.Parse(json);
         var registry = new Registry(preset.Partition, preset.CellManager);

@@ -104,7 +104,7 @@ public sealed record AssignmentReply(
     [property: Key(5)] ulong FightSeed = 0) : IInternalMessage
 {
     /// <summary>Whether it can be used: a fight has both its file and a seed, and a world without one has neither.</summary>
-    public bool IsValid() => PresetJson is not null && Map is not null && Map.IsValid() && Clock.IsValid && FightJson is null == (FightSeed == 0);
+    public bool IsValid() => PresetJson is not null && Map is not null && Map.IsValid() && Clock.IsValid && (FightJson is null) == (FightSeed == 0);
 
     /// <summary>What it says of itself, without the seed: whoever writes this down gives nothing away.</summary>
     public override string ToString() => $"{nameof(AssignmentReply)} {{ Fence = {Fence}, Map = {Map}, Clock = {Clock}, Fight = {FightJson is not null} }}";

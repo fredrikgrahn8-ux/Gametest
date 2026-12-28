@@ -20,7 +20,7 @@ if (selection is null)
 
 string presetJson = "";
 Preset? preset = null;
-(string? Json, ulong Seed) fight = default;
+FightGiven fight = default;
 if (selection.World)
 {
     var presetSetting = Environment.GetEnvironmentVariable("PRESET") is { Length: > 0 } p ? p : "presets/across-the-border.json";

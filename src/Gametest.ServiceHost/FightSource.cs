@@ -22,19 +22,19 @@ public static class FightSource
     /// <param name="path">Where the file lies.</param>
     /// <returns>The file's text and the seed, which is never 0; null and 0 when the preset has no fight.</returns>
     /// <exception cref="InvalidDataException">The file is not there, cannot be read or is not in the form; the message says which.</exception>
-    public static (string? Json, ulong Seed) Read(Preset preset, string path)
+    public static FightGiven Read(Preset preset, string path)
     {
         ArgumentNullException.ThrowIfNull(preset);
         if (!preset.Fight)
         {
-            return (null, 0);
+            return default;
         }
 
         try
         {
             var json = File.ReadAllText(path);
             FightFile.Parse(json);
-            return (json, Drawn(() => BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(sizeof(ulong)))));
+            return new(json, Drawn(() => BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(sizeof(ulong)))));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
         {
