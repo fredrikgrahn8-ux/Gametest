@@ -784,6 +784,91 @@ public class CellTrialTests
         Assert.Equal((FightCar.PlaceFor(1), Condition.Fresh), (PlaceOf(after, Two), Of(after, Two)));
     }
 
+    // The window is closed as it lies there, and then its server falls. The next one takes it up by itself: it stands up at its own
+    // start by the turn it fell in, or at once when that is long past, and goes as anybody else whose window is gone.
+    [Theory]
+    [InlineData(40u, F + Up)]
+    [InlineData(5_000u, F + 5_000)]
+    public void OneWhoLiesThereWithNoWindowStandsUpOnTheNextServerToo(uint later, uint up)
+    {
+        const uint LogOutTurns = Gametest.Logic.Outposts.LogOut.Seconds * 10;
+        var before = Pair(logOut: true);
+        Run(before, 1, F);
+        Falls(before, Two, F);
+        before.Tick(F + 1);
+        Assert.True(before.WindowLeft(Two));
+        before.Tick(F + 2);
+        var row = Saves.Of(before.SaveOf(Two)!, FightCar.Partition) with { Turn = F + 2 };
+        Assert.Equal((true, 0u, F), (row.Player.Away, row.Player.LeavesAt, row.Player.DownedAt));
+
+        var after = New(logOut: true);
+        after.Expect(Two);
+        after.Tick(F + later - 1);
+        after.WindowLeft(Two);
+        after.TakeSave(Saves.OfTakeover([row], F + later, keepsWorld: true, wakes: after.HasDistress || after.Trial is not null));
+        for (var turn = F + later; turn < up; turn++)
+        {
+            after.Tick(turn);
+            Assert.Equal((AtTwo, Down), (PlaceOf(after, Two), Of(after, Two)));
+            Assert.Empty(after.Leaving(turn));
+        }
+
+        after.Tick(up);
+        Assert.Equal((FightCar.PlaceFor(1), Condition.Fresh, true), (PlaceOf(after, Two), Of(after, Two), after.IsAway(Two)));
+        StaysTo(after, up + 1, up + LogOutTurns - 1);
+        Run(after, up + LogOutTurns, up + LogOutTurns + 1);
+        Assert.Equal([Two], after.Leaving(up + LogOutTurns + 1));
+    }
+
+    // All was closed as it lay there, in a world that is kept. The next evening it does not lie there, and its fall of the evening
+    // before is nobody's: it begins at its own start, whole. One who stood is where it stood, when a body outlives its window.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OneKeptLyingThereBeginsWholeAtItsStart(bool logOut)
+    {
+        var preset = FightCar with { LogOut = logOut };
+        var world = new World(preset, new Registry(preset.Partition, preset.CellManager));
+        var lies = new HandOver(Two, AtTwo, 20, Place: 2, Suit: 0, Body: (byte)BodyState.Downed, DownedAt: F);
+        world.Resume([new SavedPlayer(new HandOver(One, AtOne, 20, Place: 1), 0, 0, 0, F + 1), new SavedPlayer(lies, 0, 0, 0, F + 1)]);
+        Assert.Equal(logOut ? AtOne : FightCar.PlaceFor(0), world.Join(One).Place);
+        var reply = world.Join(Two);
+        Assert.Equal((FightCar.PlaceFor(1), Condition.Fresh, 0u, false), (reply.Place, new Condition(reply.Suit, (BodyState)reply.Body), reply.CalledAt, reply.Returns));
+
+        var cell = New(logOut);
+        cell.Tick(F + 900_000);
+        cell.Join(Two, reply.Place, "abc", reply.PlaceNumber, condition: new Condition(reply.Suit, (BodyState)reply.Body), calledAt: reply.CalledAt, returns: reply.Returns);
+        cell.WearAgain(Two, lies);
+        cell.Tick(F + 900_001);
+
+        Assert.Equal((FightCar.PlaceFor(1), Condition.Fresh, 0u, false), (PlaceOf(cell, Two), Of(cell, Two), cell.SaveOf(Two)!.DownedAt, cell.IsTrialOn));
+        Assert.Equal(new TrialNow((byte)TrialState.Whole, 0), Assert.Single(cell.TrialToTell()).Message);
+        Assert.Empty(cell.RisenToTell());
+    }
+
+    // It ran as it fell, so its window had it 3 m on. That window is closed, and the new one has it where it lies, a small step from
+    // its start: what that one says before it is told is where it lay, and no step from the start.
+    [Fact]
+    public void ANewWindowHasItWhereItLiesAndNotWhereTheOldOneHadIt()
+    {
+        var start = FightCar.PlaceFor(1);
+        var lies = start with { ZCm = start.ZCm + 40 };
+        var cell = Pair(at: lies, logOut: true);
+        Run(cell, 1, F);
+        Falls(cell, Two, F);
+        cell.Update(Two, new PlayerState(5_000, lies with { ZCm = lies.ZCm + 300 }));
+        Run(cell, F + 1, F + Up - 2);
+        cell.WindowLeft(Two);
+        cell.Tick(F + Up - 1);
+        Assert.True(cell.WindowBack(Two));
+        Assert.Equal(lies, cell.WelcomeOf(Two, "abc")!.Place);
+        cell.Tick(F + Up);
+
+        Assert.Equal(UpdateResult.Refused, cell.Update(Two, new PlayerState(1, lies)));
+        Assert.Equal(start, PlaceOf(cell, Two));
+        Assert.Equal(UpdateResult.Updated, cell.Update(Two, new PlayerState(2, start)));
+    }
+
     [Fact]
     public void NobodyWaitsForAnything()
     {
