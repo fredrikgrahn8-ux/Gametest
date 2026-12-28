@@ -45,16 +45,20 @@ public class CellHostFightTests
         // It is sent so that it cannot be lost: the key stays dark by it.
         Assert.True(server.ToPlayer().Single(e => !e.Gone && Codec.Decode(e.Payload) is PressAnswer).Reliable);
 
-        // The answer comes after all that was said in the turn before, and before what each is shown of this one.
+        // The answer comes after all that was said in the turn before, and before what each is shown of this one. The turns are not told
+        // apart by their numbers: on the clock two can have the same, and one can be passed over.
         var answered = server.IndexOf((subject, data) => Said(subject, data, 1) is PressAnswer);
-        Assert.InRange(answered, Shown(2, turn - 1), Math.Min(Shown(1, turn), Shown(2, turn)));
+        var struck = server.Told<Positions>(2).TakeWhile(p => !(p.You?.Suit < 100)).Count();
+        Assert.InRange(answered, Shown(2, struck - 1), Shown(2, struck));
+        var before = server.Told<Positions>(1).TakeWhile((_, i) => Shown(1, i) < answered).Count();
+        Assert.Equal(turn, server.Told<Positions>(1)[before].Turn);
 
         // The log has the shot, to the tenth.
         var he = server.Cell.FighterOf(2)!;
         var shot = Assert.Single(server.Log, l => l.StartsWith("fight:", StringComparison.Ordinal));
         Assert.Matches(new Regex(string.Create(CultureInfo.InvariantCulture, $"^fight: player 1 at player 2, Controlled Burst, {(2_000 - he.SuitTenths) / 10m:0.#} \\((graze|hit|bite)\\), suit {he.SuitTenths / 10m:0.#}, body 50$")), shot);
 
-        int Shown(int player, uint at) => server.IndexOf((subject, data) => Said(subject, data, player) is Positions p && p.Turn == at);
+        int Shown(int player, int time) => server.IndexOf((subject, data) => Said(subject, data, player) is Positions, time);
     }
 
     [Fact]
