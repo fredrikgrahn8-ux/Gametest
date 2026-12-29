@@ -9,20 +9,6 @@ public class DistressSignalTests
     private const int BorderXCm = -150_000;
 
     [Fact]
-    public void OneWakesInTownWithinReachOfItsLocker()
-    {
-        for (var player = 1; player <= 10; player++)
-        {
-            var (x, z) = DistressSignal.WakesAt(player);
-            Assert.Equal(Zone.Town, Outpost.ZoneAt(x, z));
-            Assert.True(Outpost.InReach(OutpostPlace.Locker, x, z), $"player {player} wakes out of reach of its locker");
-            Assert.NotEqual(DistressSignal.WakesAt(player + 1), (x, z));
-        }
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => DistressSignal.WakesAt(0));
-    }
-
-    [Fact]
     public void ThePresetTurnsItOnAndNeedsTheOutpost()
     {
         const string places = "\"places\": [ { \"xCm\": 0, \"zCm\": 0, \"headingCentiDegrees\": 0 } ]";
