@@ -199,12 +199,10 @@ internal sealed partial class GuiLayout
 
         var arm = (box.Size * 0.5f * GuiStyle.LeastCorner).Max(Vector2.One * sizes.SmallGap).Round();
         var read = marks.Where(m => m is WordsMark or KeyMark && !IsOnWindow(places, marks, m.Box.GetCenter())).Select(m => m.Box.Grow(sizes.SmallGap)).ToList();
-        var beside = CornersRound(box).Where(IsBesideWindows).ToList();
-        if (beside.Exists(c => !IsClearOfWords(c)) && beside.Count(IsClearOfWords) < 2)
-        {
-            box = PastWords();
-        }
-
+        var frame = MarkedFrame.PastWords(
+            (box.Position.X, box.Position.Y, box.Size.X, box.Size.Y), (arm.X, arm.Y), sizes.SmallGap, (sizes.Window.X, sizes.Window.Y),
+            [.. read.Select(r => (r.Position.X, r.Position.Y, r.Size.X, r.Size.Y))], (x, y) => IsOnWindow(places, marks, new Vector2(x, y)));
+        box = new Rect2(frame.Left, frame.Top, frame.Right - frame.Left, frame.Bottom - frame.Top);
         marks.AddRange([.. CornersRound(box).Where(c => IsBesideWindows(c) && IsClearOfWords(c))]);
 
         IEnumerable<CornerMark> CornersRound(Rect2 round) => Corners(GuiPart.Marked, round, arm, isPerson ? "person's corner " : "thing's corner ", isPerson ? GuiTone.White : GuiTone.Dimmed);
@@ -212,19 +210,6 @@ internal sealed partial class GuiLayout
         bool IsBesideWindows(CornerMark corner) => !new[] { corner.From, corner.Corner, corner.To }.Any(at => IsOnWindow(places, marks, at));
 
         bool IsClearOfWords(CornerMark corner) => !read.Exists(r => r.Intersects(corner.Box));
-
-        // One side goes out, the one with the shortest way, to where two corners are well clear of all that is read.
-        Rect2 PastWords() => read
-            .SelectMany(r => new[]
-            {
-                box.GrowSide(Side.Left, box.Position.X - MathF.Floor(r.Position.X - arm.X - sizes.SmallGap)),
-                box.GrowSide(Side.Top, box.Position.Y - MathF.Floor(r.Position.Y - arm.Y - sizes.SmallGap)),
-                box.GrowSide(Side.Right, MathF.Ceiling(r.End.X + arm.X + sizes.SmallGap) - box.End.X),
-                box.GrowSide(Side.Bottom, MathF.Ceiling(r.End.Y + arm.Y + sizes.SmallGap) - box.End.Y),
-            })
-            .Where(b => b.Encloses(box) && new Rect2(Vector2.Zero, sizes.Window).Encloses(b) && CornersRound(b).Count(c => IsBesideWindows(c) && IsClearOfWords(c)) >= 2)
-            .OrderBy(b => b.Size.X + b.Size.Y)
-            .FirstOrDefault(box);
     }
 
     private static IEnumerable<CornerMark> Corners(GuiPart part, Rect2 box, Vector2 arm, string named = "corner ", GuiTone tone = GuiTone.White)

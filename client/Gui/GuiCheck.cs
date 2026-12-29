@@ -612,7 +612,7 @@ public partial class GuiCheck : Node
         }
     }
 
-    // Wherever a marked thing is seen, small or middling, beside and behind the words of the card it has two corners at least, and none of them on what is read. The place with
+    // Wherever a marked thing is seen, small or middling, beside and behind the words of the card it has two corners at least, and none of them on what is read; at places between the pixels too. The place with
     // the most of its own four corners on the words is drawn.
     private async Task TheCardLeavesTwoCorners()
     {
@@ -628,7 +628,7 @@ public partial class GuiCheck : Node
             {
                 foreach (var i in Enumerable.Range(0, Across * Down))
                 {
-                    var at = new Rect2(((window - frame) * new Vector2((i % Across) / (Across - 1f), (i / Across) / (Down - 1f))).Round(), frame);
+                    var at = new Rect2((window - frame) * new Vector2((i % Across) / (Across - 1f), (i / Across) / (Down - 1f)), frame);
                     view.Show(card, default, at);
                     var read = view.Marks.Where(m => m is WordsMark or KeyMark).Select(m => m.Box).ToList();
                     var corners = view.Marks.OfType<CornerMark>().Where(m => m.Part == GuiPart.Marked).ToList();
