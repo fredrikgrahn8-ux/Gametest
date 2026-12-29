@@ -524,7 +524,7 @@ public class FightTurnTests
         }
     }
 
-    // Neither one that is stopped on its way nor one that is worth less than half a tenth.
+    // Neither one that is stopped on its way nor one that is worth less than half a tenth. The least that is worth one has.
     [Fact]
     public void NothingThatGotThereHasNoHeft()
     {
@@ -535,6 +535,13 @@ public class FightTurnTests
         two = Two();
         two.Ground.Sees[(1, 2)] = FightSight.Gone;
         Assert.Equal([new FightEvent(101, 1, 1, FightEventKind.Went, Burst, At: 2, HarmTenths: 0, Heft: FightHeft.None)], two.Run(101, new FightPress(1, Burst)));
+
+        foreach (var (lockThen, harm, heft) in new[] { (23, 0, FightHeft.None), (24, 1, FightHeft.Hit) })
+        {
+            two = Two(F with { LockGrowsSlow = 0 });
+            two.One.Lock = lockThen;
+            Assert.Equal([new FightEvent(101, 1, 1, FightEventKind.Went, Burst, At: 2, HarmTenths: harm, Heft: heft)], two.Run(101, new FightPress(1, Burst)));
+        }
     }
 
     // His own server takes it from him. Here one is told what the shot was worth, and no more.
@@ -608,7 +615,7 @@ public class FightTurnTests
     }
 
     [Fact]
-    public void AHitOfNothingIsRefused()
+    public void AHitOnNobodyOrBelowNoughtIsRefusedAndOneOnSomebodyElsewhereDoesNothing()
     {
         var two = Two();
         var stand = Fighter.Elsewhere(3, F);
