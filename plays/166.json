@@ -4,7 +4,7 @@
     "en": "The economy bots: where did the cells go?"
   },
   "intro": "Två bottar spelar en hel kväll åt dig genom de riktiga servrarna, från uppdraget på tavlan till betalningen. Du spelar ingenting: du kör en rad, väntar ungefär elva minuter och läser en sida med siffror. Det är 4 meningar i två starter, ungefär en halvtimme varav det mesta är väntan. Ingen kan spela på servern under tiden.",
-  "unlocks": "Därefter kan bottarna spela en kväll för varje ändring av spelet: det blir några rader som du lägger in i en låst fil. En hel vecka i rad kommer när världen sparas mellan kvällarna och uppdraget är nytt varje dag.",
+  "unlocks": "Därefter kan bottarna spela en kväll för varje ändring av spelet: det blir några rader som du lägger in i en låst fil. Världen sparas nu mellan kvällarna, så en hel vecka i rad väntar bara på ett uppdrag som är nytt varje dag.",
   "english": "*Read, not played*: two bots play the evening, and the owner starts them from the target machine and reads the page that opens. It is one evening, and not the week that step E8 asks for: that is part two, when there is an order each day. While the bots play nobody else can.",
   "system": "Windows",
   "machine": "Windows (Ryzen 5 5600G)",
@@ -66,7 +66,7 @@
       "tried": [
         {
           "system": "Linux",
-          "date": "2026-12-27",
+          "date": "2026-12-29",
           "by": "AI"
         }
       ],
@@ -127,7 +127,7 @@
       "tried": [
         {
           "system": "Linux",
-          "date": "2026-12-27",
+          "date": "2026-12-29",
           "by": "AI"
         }
       ],
