@@ -11,13 +11,13 @@ namespace Gametest.Rules.Tests.Fights;
 // burst with no chance in it, and a press is kept for 4 turns.
 public class FightAcrossTheBorderTests
 {
-    private const ulong Seed = 0x9E37_79B9_7F4A_7C15;
+    private const ulong Seed = TwoServers.Seed;
     private const byte Burst = (byte)FightAbility.ControlledBurst;
     private const int One = 1;
     private const int Two = 2;
-    private const int West = 1;
-    private const int East = 2;
-    private const uint Start = 1_000;
+    private const int West = TwoServers.West;
+    private const int East = TwoServers.East;
+    private const uint Start = TwoServers.Start;
     private const int Kept = 4;
 
     // What a lock grows in a turn on one who stands still and has not fired, and on one who shows; and after how many turns it is full.
@@ -565,10 +565,10 @@ public class FightAcrossTheBorderTests
 
     // The car stands on the border, and each of its halves hides a person.
     [Fact]
-    public void AShotThatStopsBehindSomethingIsNotSent()
+    public void AShotThatStopsBehindSomethingIsNotSentAsAHit()
     {
         var (half, shoe) = (Middle("K1"), Middle("M"));
-        var world = new TwoServers(Ours, () => new Cell { Fight = new(Ours, Seed, "{}"), Car = true });
+        var world = new TwoServers(Ours, () => new Cell { Fight = new(Ours, Seed, "{}"), Car = true }) { AllAreNear = true };
         world[West].Join(One, shoe with { XCm = shoe.XCm - 1_000 }, "abc");
         world[East].Join(Two, shoe with { XCm = shoe.XCm + 1_000 }, "abc");
         world.Run(Seen);
@@ -591,7 +591,7 @@ public class FightAcrossTheBorderTests
     public void WhoHasWalkedIntoTownAcrossTheBorderIsNotHit()
     {
         var outside = new State(Outpost.XCm + Outpost.RadiusCm + 50, Outpost.ZCm, 0);
-        var world = new TwoServers(Ours, () => new Cell { Fight = new(Ours, Seed, "{}"), Outpost = true });
+        var world = new TwoServers(Ours, () => new Cell { Fight = new(Ours, Seed, "{}"), Outpost = true }) { AllAreNear = true };
         world[West].Join(One, outside with { XCm = outside.XCm + 2_000 }, "abc");
         world[East].Join(Two, outside, "abc");
         world.Run(Seen);
@@ -625,7 +625,7 @@ public class FightAcrossTheBorderTests
     public void WhoFellToOneAcrossTheBorderIsToldWhose(int apart, byte by)
     {
         var at = Middle("M") with { ZCm = Middle("M").ZCm + 1_000 };
-        var world = new TwoServers(Ours, () => new Cell { Fight = new(Ours, Seed, "{}"), Trial = new(new TrialRules(60, 100), _ => at) });
+        var world = new TwoServers(Ours, () => new Cell { Fight = new(Ours, Seed, "{}"), Trial = new(new TrialRules(60, 100), _ => at) }) { AllAreNear = true };
         world[West].Join(One, at with { ZCm = at.ZCm + apart }, "abc", 7);
         world[East].Join(Two, at, "abc", 2);
         world.Run(3);
@@ -792,172 +792,5 @@ public class FightAcrossTheBorderTests
     {
         var on = TheCar.Place.Things.Single(t => t.Name == thing).Solid.On;
         return new((on.MinXCm + on.MaxXCm) / 2, (on.MinZCm + on.MaxZCm) / 2, 0);
-    }
-
-    /// <summary>
-    /// Two cell servers that are turned as the host turns them: what has come from the other, what the windows do, the fight, the
-    /// hand-overs, the copies, the tick. What one sends reaches the other in its next turn, which is this one when it is turned later.
-    /// </summary>
-    private sealed class TwoServers
-    {
-        private readonly Partition sides = Partition.SplitAtX(0, West, East);
-        private readonly Cell[] cells;
-        private readonly List<(uint Comes, byte[] Data)>[] inboxes = [[], []];
-        private readonly List<(int From, HandOver HandOver, uint SentIn)> held = [];
-        private readonly HashSet<int> going = [];
-        private readonly IReadOnlyList<(int PlayerId, WorldState Message)>[] states = [[], []];
-
-        public TwoServers(FightFigures figures, Func<Cell>? make = null)
-        {
-            make ??= () => new Cell { Fight = new(figures, Seed, "{}") };
-            cells = [make(), make()];
-            Array.ForEach(cells, c => c.Tick(Start));
-        }
-
-        public uint Turn { get; private set; } = Start;
-
-        /// <summary>The servers in the order they are turned. One that is not named stands still.</summary>
-        public int[] Order { get; set; } = [West, East];
-
-        /// <summary>How many turns a hand-over is held before it is sent.</summary>
-        public uint HeldFor { get; set; }
-
-        /// <summary>Whether whoever is over the line is handed over.</summary>
-        public bool Walks { get; init; }
-
-        public bool LosesHandOvers { get; set; }
-
-        /// <summary>Whether the copies that a server sends now arrive.</summary>
-        public Func<int, bool> Arrives { get; set; } = _ => true;
-
-        /// <summary>Whether what a server sends now is too late for this turn also when the other is turned later, as when both run at once.</summary>
-        public Func<int, bool> IsLate { get; set; } = _ => false;
-
-        /// <summary>Whether a player is handed over in this turn.</summary>
-        public Func<int, bool> Goes { get; set; } = _ => false;
-
-        /// <summary>What comes from the windows in a server's turn.</summary>
-        public Action<int>? Acts { get; set; }
-
-        /// <summary>Every shot that went, by the server it was fired on.</summary>
-        public List<(int Server, FightShot Shot)> Told { get; } = [];
-
-        /// <summary>Those of them whose target stood on the same server.</summary>
-        public HashSet<FightShot> OwnTargets { get; } = [];
-
-        /// <summary>Every shot from the other server that was felt on one.</summary>
-        public List<(int Server, FightShot Shot)> Felt { get; } = [];
-
-        /// <summary>Every shot in every list of copies.</summary>
-        public List<(uint Turn, int From, FightShot Shot)> Sent { get; } = [];
-
-        public List<int> Fell { get; } = [];
-
-        public List<(uint Turn, int Player)> HandOvers { get; } = [];
-
-        public Cell this[int server] => cells[server - 1];
-
-        public int ServerOf(int player) => new[] { West, East }.SingleOrDefault(s => this[s].SaveOf(player) is not null);
-
-        public IEnumerable<FightShot> TakenBy(int player) => OwnTargets.Concat(Felt.Select(f => f.Shot)).Where(s => s.At == player);
-
-        public WorldState StateOf(int player) => states[ServerOf(player) - 1].Single(s => s.PlayerId == player).Message;
-
-        /// <summary>Whom a player is shown to have marked, and how full the lock is; 0 for nobody.</summary>
-        public (int Whom, int Percent) ShownMarked(int player) =>
-            StateOf(player).Others.Where(o => o.Marked).Select(o => (o.PlayerId, (int)o.YourLock)).SingleOrDefault();
-
-        /// <summary>The player is handed over in the turn that is run next, after the fight.</summary>
-        public void HandsOver(int player) => going.Add(player);
-
-        public void Run(int turns)
-        {
-            for (var turn = 0; turn < turns; turn++)
-            {
-                Turn++;
-                Array.ForEach(Order, RunOne);
-            }
-        }
-
-        private void RunOne(int server)
-        {
-            var (cell, other) = (this[server], 3 - server);
-            foreach (var (_, data) in inboxes[server - 1].Where(m => m.Comes <= Turn))
-            {
-                if (Codec.TryDecodeInternal<HandOver>(data) is { } handOver)
-                {
-                    cell.Adopt(handOver);
-                }
-                else
-                {
-                    var copies = Codec.DecodeInternal<ShadowCopies>(data);
-                    cell.SetShadows(copies.FromServer, copies.Players, Turn);
-                    cell.TakeShots(copies.Shots, Turn);
-                }
-            }
-
-            inboxes[server - 1].RemoveAll(m => m.Comes <= Turn);
-            Acts?.Invoke(server);
-            foreach (var e in cell.RunFight(Turn))
-            {
-                if (e.Kind == FightEventKind.Fell)
-                {
-                    Fell.Add(e.Who);
-                }
-                else if (e is { Kind: FightEventKind.Went, At: { } at })
-                {
-                    var shot = new FightShot(e.Who, e.Number, e.Turn, at, e.HarmTenths, (byte)e.Ability!, (byte)e.Heft);
-                    Told.Add((server, shot));
-                    if (cell.SaveOf(at) is not null && e.HarmTenths > 0)
-                    {
-                        OwnTargets.Add(shot);
-                    }
-                }
-            }
-
-            Felt.AddRange(cell.ShotsFelt().Select(s => (server, s)));
-            IsMirrored(cell);
-            var leavers = Walks ? cell.Leavers(sides, server, Turn).Select(l => l.PlayerId) : cell.Members.Select(m => m.PlayerId).Where(id => going.Remove(id) || (Goes(id) && !HandOvers.Contains((Turn, id))));
-            foreach (var id in leavers.ToList())
-            {
-                held.Add((server, cell.Release(id)!, Turn + HeldFor));
-                HandOvers.Add((Turn, id));
-            }
-
-            var comes = IsLate(server) ? Turn + 1 : Turn;
-            foreach (var one in held.Where(h => h.From == server).ToList())
-            {
-                cell.KeepBridge(one.HandOver.PlayerId, Turn);
-                if (one.SentIn <= Turn)
-                {
-                    held.Remove(one);
-                    if (!LosesHandOvers)
-                    {
-                        inboxes[other - 1].Add((comes, Codec.EncodeInternal(cell.Latest(one.HandOver))));
-                    }
-                }
-            }
-
-            FightShot[] shots = [.. cell.ShotsFor(other)];
-            Assert.Empty(cell.ShotsFor(server).Concat(cell.ShotsFor(3)));
-            Sent.AddRange(shots.Select(s => (Turn, server, s)));
-            if (Arrives(server))
-            {
-                inboxes[other - 1].Add((comes, Codec.EncodeInternal(new ShadowCopies(server, [.. cell.CopiesFor(other)], Shots: shots.Length == 0 ? null : shots))));
-            }
-
-            states[server - 1] = cell.Tick(Turn);
-            IsMirrored(cell);
-        }
-
-        private static void IsMirrored(Cell cell)
-        {
-            foreach (var copy in cell.Copies)
-            {
-                var he = cell.FighterOf(copy.PlayerId)!;
-                Assert.Equal((he.Marked ?? 0, he.Lock / 10), (copy.LockTarget, copy.LockQuality));
-                Assert.Equal((int)Math.Ceiling(he.SuitTenths / 10m), copy.Suit);
-            }
-        }
     }
 }

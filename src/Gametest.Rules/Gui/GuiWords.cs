@@ -106,8 +106,9 @@ public static partial class GuiWords
 
     /// <summary>What 1 is in a world with a fight, which today needs no weapon in hand.</summary>
     /// <param name="readyIn">The seconds until it is ready.</param>
+    /// <param name="harm">What a hit takes (<see cref="HarmOf(FightAbilityFigures, FightFigures)"/>), or null where there is nothing to say of it.</param>
     /// <returns>It.</returns>
-    public static AbilityNow ControlledBurst(int readyIn) => new("Controlled Burst", "Hits hardest when your aim is at 100 %.", readyIn);
+    public static AbilityNow ControlledBurst(int readyIn, string? harm = null) => new("Controlled Burst", "Hits hardest when your aim is at 100 %.", readyIn) { Harm = harm };
 
     /// <summary>The shot at the one who is marked, which today needs no weapon in hand.</summary>
     /// <param name="readyIn">The seconds until it is ready.</param>

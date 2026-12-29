@@ -274,8 +274,8 @@ public static class GuiKeys
 }
 
 /// <summary>
-/// What the game says for a moment, and for how long. A new word takes the place of one that matters no more than it, and
-/// one that lasts stands until it is taken back. Not thread-safe.
+/// What the game says for a moment, and for how long. A new word takes the place of one that matters no more than it, and one that lasts stands until it is
+/// taken back. Not thread-safe.
 /// </summary>
 public sealed class WordNow
 {
@@ -306,13 +306,15 @@ public sealed class WordNow
         ArgumentNullException.ThrowIfNull(word);
         if (StandsForMs(word.Kind) is var stands and > 0)
         {
-            passing = Now(nowMs) is { } now && StandsForMs(now.Kind) > 0 && now.Kind > word.Kind && !(IsLongNews(now.Kind) && IsAnswer(word)) && !Mends(word, now) ? passing : (word, nowMs + stands);
+            passing = Now(nowMs) is { } now && StandsForMs(now.Kind) > 0 && Stays(now, word) ? passing : (word, nowMs + stands);
         }
         else
         {
             lasting[word.Kind] = word;
         }
     }
+
+    private static bool Stays(Word now, Word word) => now.Kind > word.Kind && !(IsLongNews(now.Kind) && IsAnswer(word)) && !Mends(word, now);
 
     // They stand for so long that somebody goes on with something else meanwhile: a key pressed then is answered.
     private static bool IsLongNews(WordKind kind) => kind is WordKind.BackpackGone or WordKind.Emptied or WordKind.Woke or WordKind.WholeAgain or WordKind.BackHere;

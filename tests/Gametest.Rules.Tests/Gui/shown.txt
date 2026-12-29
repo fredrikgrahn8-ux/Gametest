@@ -3087,44 +3087,81 @@ Alt: Ability BottomRight {11} [1] Stop the countdown, ready // Stops the lock's 
 Alt: Marked AtTarget {0} corners round: Player
 == in a fight, ready
 new: Target AtTarget {22} 72 % (line 72) // Your aim at Player 2. This is the share of full damage your shot does, not the chance to hit.
+new: Self BottomLeft {15} Suit 100 % (line 100) // It takes the hits. When it is spent, the body takes them.
 new: Ability BottomRight {2} [1] Controlled Burst (more)
 known: Target AtTarget {2} 72 % (line 72) (more)
+known: Self BottomLeft {3} Suit 100 % (line 100) (more)
 known: Ability BottomRight {0} [1]  (more)
 Alt: Target AtTarget {22} 72 % (line 72) // Your aim at Player 2. This is the share of full damage your shot does, not the chance to hit.
-Alt: Ability BottomRight {12} [1] Controlled Burst, ready // Hits hardest when your aim is at 100 %.
 Alt: Self BottomLeft {15} Suit 100 % (line 100) // It takes the hits. When it is spent, the body takes them.
+Alt: Ability BottomRight {20} [1] Controlled Burst, ready, 21, a third more or less by chance // Hits hardest when your aim is at 100 %.
 == in a fight, in the pause
 new: Target AtTarget {22} 72 % (line 72) // Your aim at Player 2. This is the share of full damage your shot does, not the chance to hit.
+new: Self BottomLeft {15} Suit 100 % (line 100) // It takes the hits. When it is spent, the body takes them.
 new: Ability BottomRight {6} [1] Controlled Burst, ready in 2 s (more)
 known: Target AtTarget {2} 72 % (line 72) (more)
+known: Self BottomLeft {3} Suit 100 % (line 100) (more)
 known: Ability BottomRight {4} [1] ready in 2 s (more)
 Alt: Target AtTarget {22} 72 % (line 72) // Your aim at Player 2. This is the share of full damage your shot does, not the chance to hit.
-Alt: Ability BottomRight {15} [1] Controlled Burst, ready in 2 s // Hits hardest when your aim is at 100 %.
 Alt: Self BottomLeft {15} Suit 100 % (line 100) // It takes the hits. When it is spent, the body takes them.
+Alt: Ability BottomRight {23} [1] Controlled Burst, ready in 2 s, 21, a third more or less by chance // Hits hardest when your aim is at 100 %.
 == in a fight, the suit is spent
-new: Word Top {3} You are hit
 new: Target AtTarget {22} 72 % (line 72) // Your aim at Player 2. This is the share of full damage your shot does, not the chance to hit.
 new: Self BottomLeft {12} Suit 0 %, damaged (line 0) // It is spent. The body takes the hits.
-new: Dots BottomRight {0} [Alt] 1 (more)
-known: Word Top {3} You are hit
+new: Ability BottomRight {2} [1] Controlled Burst (more)
 known: Target AtTarget {2} 72 % (line 72) (more)
 known: Self BottomLeft {4} Suit 0 %, damaged (line 0) (more)
-known: Dots BottomRight {0} [Alt] 1 (more)
-Alt: Word Top {3} You are hit
+known: Ability BottomRight {0} [1]  (more)
 Alt: Target AtTarget {22} 72 % (line 72) // Your aim at Player 2. This is the share of full damage your shot does, not the chance to hit.
 Alt: Self BottomLeft {12} Suit 0 %, damaged (line 0) // It is spent. The body takes the hits.
-Alt: Ability BottomRight {12} [1] Controlled Burst, ready // Hits hardest when your aim is at 100 %.
+Alt: Ability BottomRight {20} [1] Controlled Burst, ready, 21, a third more or less by chance // Hits hardest when your aim is at 100 %.
 == in a fight, refused at a run
 new: Word Top {4} Not while you run
 new: Target AtTarget {22} 72 % (line 72) // Your aim at Player 2. This is the share of full damage your shot does, not the chance to hit.
-new: Ability BottomRight {2} [1] Controlled Burst (more)
+new: Self BottomLeft {15} Suit 74 % (line 74) // It takes the hits. When it is spent, the body takes them.
+new: Dots BottomRight {0} [Alt] 1 (more)
 known: Word Top {4} Not while you run
 known: Target AtTarget {2} 72 % (line 72) (more)
-known: Ability BottomRight {0} [1]  (more)
+known: Self BottomLeft {3} Suit 74 % (line 74) (more)
+known: Dots BottomRight {0} [Alt] 1 (more)
 Alt: Word Top {4} Not while you run
 Alt: Target AtTarget {22} 72 % (line 72) // Your aim at Player 2. This is the share of full damage your shot does, not the chance to hit.
-Alt: Ability BottomRight {12} [1] Controlled Burst, ready // Hits hardest when your aim is at 100 %.
 Alt: Self BottomLeft {15} Suit 74 % (line 74) // It takes the hits. When it is spent, the body takes them.
+Alt: Ability BottomRight {20} [1] Controlled Burst, ready, 21, a third more or less by chance // Hits hardest when your aim is at 100 %.
+== in a fight, a hit has just taken of the suit
+new: Target AtTarget {22} 72 % (line 72) // Your aim at Player 2. This is the share of full damage your shot does, not the chance to hit.
+new: Self BottomLeft {15} Suit 66 % (line 66, pale to 74) // It takes the hits. When it is spent, the body takes them.
+new: Ability BottomRight {2} [1] Controlled Burst (more)
+known: Target AtTarget {2} 72 % (line 72) (more)
+known: Self BottomLeft {3} Suit 66 % (line 66, pale to 74) (more)
+known: Ability BottomRight {0} [1]  (more)
+Alt: Target AtTarget {22} 72 % (line 72) // Your aim at Player 2. This is the share of full damage your shot does, not the chance to hit.
+Alt: Self BottomLeft {15} Suit 66 % (line 66, pale to 74) // It takes the hits. When it is spent, the body takes them.
+Alt: Ability BottomRight {20} [1] Controlled Burst, ready, 21, a third more or less by chance // Hits hardest when your aim is at 100 %.
+== in a fight, someone begins to aim
+new: Target AtTarget {22} 72 % (line 72) // Your aim at Player 2. This is the share of full damage your shot does, not the chance to hit.
+new: Self BottomLeft {15} Suit 100 % (line 100) // It takes the hits. When it is spent, the body takes them.
+new: Notice Danger {19} Someone aims at you // The better their aim, the more a hit hurts. Get more than 100 m away.
+new: Dots BottomRight {0} [Alt] 1 (more)
+known: Target AtTarget {2} 72 % (line 72) (more)
+known: Self BottomLeft {3} Suit 100 % (line 100) (more)
+known: Notice Danger {4} Someone aims at you (more)
+known: Dots BottomRight {0} [Alt] 1 (more)
+Alt: Target AtTarget {22} 72 % (line 72) // Your aim at Player 2. This is the share of full damage your shot does, not the chance to hit.
+Alt: Self BottomLeft {15} Suit 100 % (line 100) // It takes the hits. When it is spent, the body takes them.
+Alt: Notice Danger {19} Someone aims at you // The better their aim, the more a hit hurts. Get more than 100 m away.
+Alt: Ability BottomRight {20} [1] Controlled Burst, ready, 21, a third more or less by chance // Hits hardest when your aim is at 100 %.
+== in a fight, they still aim
+new: Target AtTarget {22} 72 % (line 72) // Your aim at Player 2. This is the share of full damage your shot does, not the chance to hit.
+new: Self BottomLeft {15} Suit 100 % (line 100) // It takes the hits. When it is spent, the body takes them.
+new: Ability BottomRight {2} [1] Controlled Burst (more)
+known: Target AtTarget {2} 72 % (line 72) (more)
+known: Self BottomLeft {3} Suit 100 % (line 100) (more)
+known: Ability BottomRight {0} [1]  (more)
+Alt: Target AtTarget {22} 72 % (line 72) // Your aim at Player 2. This is the share of full damage your shot does, not the chance to hit.
+Alt: Self BottomLeft {15} Suit 100 % (line 100) // It takes the hits. When it is spent, the body takes them.
+Alt: Notice Danger {19} Someone aims at you // The better their aim, the more a hit hurts. Get more than 100 m away.
+Alt: Ability BottomRight {20} [1] Controlled Burst, ready, 21, a third more or less by chance // Hits hardest when your aim is at 100 %.
 == a thing is marked, out of reach
 new: Marked AtTarget {0} corners round: Thing
 known: Marked AtTarget {0} corners round: Thing

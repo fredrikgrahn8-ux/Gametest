@@ -24,6 +24,13 @@ public sealed class MarkHeld
     /// <summary>True while a mark is held or pending at <paramref name="nowMs"/>.</summary>
     public bool Holds(long nowMs) => Target is not null || IsPending(nowMs);
 
+    /// <summary>
+    /// Whom a shot that goes at <paramref name="nowMs"/> is fired at; 0 when nobody is marked, and while a mark is asked for and not answered. The server
+    /// has a click before the shot that comes after it, so whoever is still shown as marked is then most likely not the one, and it tells itself who was.
+    /// </summary>
+    /// <param name="nowMs">The time.</param>
+    public int FiredAt(long nowMs) => IsPending(nowMs) ? 0 : Target?.PlayerId ?? 0;
+
     /// <summary>Tab at <paramref name="nowMs"/>: the message to send, ClearMark when a mark is held or pending, else Mark.</summary>
     public IMessage Press(long nowMs)
     {

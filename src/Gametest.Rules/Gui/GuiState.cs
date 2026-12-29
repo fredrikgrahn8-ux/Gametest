@@ -14,7 +14,7 @@ public sealed record GuiState
     /// <summary>Whether 1 is <i>Controlled Burst</i> now, somebody marked or not: in a world with a fight, where it is nothing else's.</summary>
     public bool OneIsBurst { get; init; }
 
-    /// <summary>Whether the world has a fight: how much a hit took is not said there, nor how many more there is room for.</summary>
+    /// <summary>Whether the world has a fight: how much a hit took is shown by the suit's line there and not said, nor how many more there is room for.</summary>
     public bool InFight { get; init; }
 
     /// <summary>Whether the abilities in hand changed in the last two seconds.</summary>
@@ -131,6 +131,12 @@ public sealed record GuiState
     /// <summary>Whether it is so near that E can be for it (<see cref="GuiMatch.IsInReach"/>).</summary>
     public bool MarkedIsInReach { get; init; }
 
+    /// <summary>
+    /// Whether the player is in a fight now: one is marked, one aims at the player, whether that is still said or not, or the suit or the body is not
+    /// whole. It is so only where the world has a fight.
+    /// </summary>
+    public bool FightIsOn => InFight && (Target is not null || AimedAt is not null || (Suit is { } suit && (suit.Suit < Condition.Fresh.Suit || suit.Body != BodyState.Healthy)));
+
     /// <summary>What the game says for a moment, or null.</summary>
     public Word? Word { get; init; }
 
@@ -160,7 +166,11 @@ public sealed record GuiState
 /// <param name="Name">Its name.</param>
 /// <param name="Does">What it does, in one sentence.</param>
 /// <param name="ReadyInSeconds">The seconds until it is ready, 0 when it is.</param>
-public sealed record AbilityNow(string Name, string Does, int ReadyInSeconds = 0);
+public sealed record AbilityNow(string Name, string Does, int ReadyInSeconds = 0)
+{
+    /// <summary>What a hit with it takes, in a world with a fight, or null; said with Alt.</summary>
+    public string? Harm { get; init; }
+}
 
 /// <summary>A carried thing.</summary>
 /// <param name="Recipe">The thing's recipe.</param>
@@ -358,12 +368,23 @@ public sealed record Target(byte Place, int LockPercent);
 /// <summary>Someone aims at the player.</summary>
 /// <param name="Percent">How far the aim has come.</param>
 /// <param name="From">From which side and how many metres away, or null for a helmet that does not tell.</param>
-public sealed record AimedAt(int Percent, (GuiSide Side, int Metres)? From);
+public sealed record AimedAt(int Percent, (GuiSide Side, int Metres)? From)
+{
+    /// <summary>Whether it has been said for as long as it is said in a fight (<see cref="AimWarnings"/>), although they still aim. No other world reads it.</summary>
+    public bool Rests { get; init; }
+}
 
 /// <summary>The suit and the body behind it.</summary>
 /// <param name="Suit">What is left of the suit, 100 to 0.</param>
 /// <param name="Body">The body.</param>
-public sealed record SuitNow(int Suit, BodyState Body);
+public sealed record SuitNow(int Suit, BodyState Body)
+{
+    /// <summary>What was left before what has just gone of it (<see cref="SuitLine"/>), or null when nothing has. It is shown in a world with a fight.</summary>
+    public int? Stood { get; init; }
+
+    /// <summary>How far the piece that has gone still reaches, between the two; null for all of it.</summary>
+    public double? Reaches { get; init; }
+}
 
 /// <summary>What the lamp does.</summary>
 public enum LampIs

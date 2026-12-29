@@ -185,6 +185,9 @@ public sealed record ClientSees
     /// <summary>The shot that was heard a moment ago, or null.</summary>
     public HeardSound? ShotHeard { get; init; }
 
+    /// <summary>Whether it is still said that somebody aims (<see cref="AimWarnings"/>), when somebody does.</summary>
+    public bool AimWarningStands { get; init; } = true;
+
     /// <summary>The marked player's id, 0 for none.</summary>
     public int TargetId { get; init; }
 

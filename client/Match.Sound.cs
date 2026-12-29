@@ -1,11 +1,11 @@
 using Gametest.Client.Audio;
-using Gametest.Generators;
 using Gametest.Logic;
 using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules;
 using Gametest.Rules.Bodies;
+using Gametest.Rules.Fights;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Sending;
 using Gametest.Rules.Sounds;
@@ -23,10 +23,8 @@ public partial class Match
     private const double LandLookedAtEverySeconds = 1;
     private const double LinesLookedAtEverySeconds = 0.5;
 
-    // The rules have a shot and no weapon that it comes from: it is heard as the carbine's first example, of which it is known how long the barrel is and what sits on it.
-    internal static readonly ShotSeen SoundOwnWeapon = SoundOf(CarbineMix.Of(CarbineLibrary.Examples[0]));
-
     private readonly SoundTally soundTally = new();
+    private readonly FightHeard fightHeard = new();
     private readonly Dictionary<int, (bool Clear, double AtSeconds)> soundLines = [];
     private double soundLandAt = double.NegativeInfinity;
     private Terrain soundTerrain;
@@ -51,7 +49,7 @@ public partial class Match
         SoundLand(seconds, xCm, zCm);
         soundTally.Take(this, seconds);
         var kind = Ground.SmallWorld.KindAt(xCm, zCm);
-        return new SoundSeen
+        var seen = new SoundSeen
         {
             Seconds = seconds,
             Weather = Enum.IsDefined((Weather)weather) ? (Weather)weather : Weather.Clear,
@@ -71,8 +69,8 @@ public partial class Match
             Walkers = [.. others.Select(o => SoundWalker(o.Key, o.Value.Node, seconds, xCm, zCm))],
             Buoys = [.. SoundBuoys(xCm, zCm)],
             Sites = [.. SoundSites(xCm, zCm)],
-            Shot = SoundOwnWeapon with { Id = soundTally.Shots, Place = soundTally.ShotFrom is { } from ? SoundRoughly(from.BearingCentiDegrees, from.DistanceMetres) : null },
-            Hits = soundTally.Hits,
+            Shot = ShotSounds.Weapon with { Id = soundTally.Shots, Place = soundTally.ShotFrom is { } from ? SoundRoughly(from.BearingCentiDegrees, from.DistanceMetres) : null, Rounds = fight is not null && soundTally.ShotFrom is null ? ShotsShown.Rounds : 1 },
+            Hits = soundTally.Hits > 0 ? [HitSeen.Own(soundTally.Hits)] : [],
             Refusals = soundTally.Refusals,
             Uses = soundTally.Uses,
             Changes = soundTally.Changes,
@@ -80,12 +78,30 @@ public partial class Match
             Shares = slot is not null,
             Controls = hasControls,
         };
+        return fight is null ? seen : SoundFight(seen, xCm, zCm);
     }
 
-    private static ShotSeen SoundOf(CarbineMix weapon)
+    // In a fight each shot is told of by itself, with where it was fired and what came of it: the own hits too.
+    private SoundSeen SoundFight(SoundSeen seen, int xCm, int zCm)
     {
-        var voice = WeaponVoice.Of(weapon, CarbineBench.Middle());
-        return new ShotSeen(0, voice.IsRifle ? ShotWeapon.Rifle : ShotWeapon.Carbine, voice.BarrelMm, voice.Muzzle == MuzzleVoice.Brake ? ShotMuzzle.Brake : ShotMuzzle.Slim);
+        var now = (long)Time.GetTicksMsec();
+        return fightHeard.Look(seen, shots.Now(now), [.. SoundBodies(xCm, zCm)], OwnId, ShotSounds.Weapon, now);
+    }
+
+    private IEnumerable<BodySeen> SoundBodies(int xCm, int zCm)
+    {
+        if (lastYou is { } you)
+        {
+            yield return new BodySeen(OwnId, downed ? BodyState.Downed : (BodyState)you.Body);
+        }
+
+        foreach (var (id, other) in others)
+        {
+            if (othersTold.TryGetValue(id, out var told))
+            {
+                yield return new BodySeen(id, (BodyState)told.Body, SoundPlaceOf(ground.WorldCm(other.Node.Position.X), ground.WorldCm(other.Node.Position.Z), xCm, zCm));
+            }
+        }
     }
 
     // Only where the world has an outpost, as the server has said, and only within what any of its sounds carries.
@@ -230,8 +246,11 @@ public partial class Match
             Refusals += Moved(ref refusedAt, match.refusalAtMs);
             Uses += Moved(ref usedAt, match.usedAtMs);
             Changes += Moved(ref way, match.wayWanted);
+            var before = Shots;
             TakeShot(match, seconds);
-            if (match.heardSounds.LastShot is { } last && Moved(ref heardShot, last.Id) > 0)
+
+            // There is one place for the newest. In a fight many fire, so another's waits a picture where the own takes it.
+            if ((match.fight is null || Shots == before) && match.heardSounds.LastShot is { } last && Moved(ref heardShot, last.Id) > 0)
             {
                 Shots++;
                 ShotFrom = last.Sound;

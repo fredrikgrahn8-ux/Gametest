@@ -48,6 +48,7 @@ public sealed class Soundscape
             .. _work.Blows(before, seen, seconds),
             .. HandSounds.Blows(before, seen),
             .. OwnShot(before, seen),
+            .. FightSounds.Of(before, seen),
         ];
         if (!seen.OwnOnly)
         {

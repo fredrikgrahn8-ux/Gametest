@@ -25,6 +25,9 @@ public sealed class FightKeys(FightFigures figures)
     /// <summary>How long an answer is waited for from when the press could go, in milliseconds.</summary>
     public const long AnswerMs = 1_000;
 
+    /// <summary>The figures of the fight.</summary>
+    public FightFigures Figures => figures;
+
     // Those that are not answered, the oldest first. The last alone can still wait to be shown.
     private readonly List<Pressed> pressed = [];
     private readonly List<PressShown> toShow = [];

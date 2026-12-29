@@ -2,7 +2,7 @@ using Gametest.Logic.Things;
 
 namespace Gametest.Rules.Sounds;
 
-/// <summary>What the player's own hands do, what lands on its suit, and the interface: dry, short and nearly nothing.</summary>
+/// <summary>What the player's own hands do, and the interface: dry, short and nearly nothing. What lands on its suit is <see cref="FightSounds"/>'.</summary>
 public static class HandSounds
 {
     private const double HandLufs = -33;
@@ -21,7 +21,6 @@ public static class HandSounds
             .. Moved(before.Things, now.Things, up: true),
             .. Moved(now.Things, before.Things, up: false),
             .. When(now.Lamp != before.Lamp, Sound.Lamp, HandLufs - 6),
-            .. When(now.Hits > before.Hits, Sound.SuitHit, -19),
             .. When(now.Refusals > before.Refusals, Sound.UiNo, InterfaceLufs + 2),
             .. When(now.Uses > before.Uses, Sound.UiYes, InterfaceLufs),
             .. When(now.Changes > before.Changes, Sound.UiTick, InterfaceLufs - 2),

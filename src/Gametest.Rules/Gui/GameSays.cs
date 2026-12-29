@@ -67,6 +67,24 @@ public sealed class GameSays
     /// <param name="nowMs">The time.</param>
     public void Say(Word word, long nowMs) => words.Say(word, nowMs);
 
+    /// <summary>
+    /// The player is hit. In a fight the suit's own line tells it, and it is not said: what is said meanwhile stands, but for that one is whole.
+    /// </summary>
+    /// <param name="took">What the hit took of the suit.</param>
+    /// <param name="inFight">Whether the world has a fight.</param>
+    /// <param name="nowMs">The time.</param>
+    public void TakeHit(int took, bool inFight, long nowMs)
+    {
+        if (inFight)
+        {
+            words.TakeBack(WordKind.WholeAgain);
+        }
+        else
+        {
+            Say(new Word(WordKind.Hit, took), nowMs);
+        }
+    }
+
     /// <summary>What is shown of a press in a fight: why it did not go, where there is something to do about it. One that goes takes that back.</summary>
     /// <param name="shown">What is shown.</param>
     /// <param name="nowMs">The time.</param>

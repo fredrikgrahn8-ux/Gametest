@@ -121,6 +121,12 @@ internal sealed partial class PersonFigure : Node3D
     /// <summary>The middle between the eyes, in the world, as last drawn.</summary>
     public Vector3 Eyes => reach.Drawn.Head * (HandShape.ToGodot(body.Who.Measures.RightEye) with { X = 0 });
 
+    /// <summary>The middle of the chest, in the world, as last drawn.</summary>
+    public Vector3 Chest => reach.Drawn.Chest;
+
+    /// <summary>Where the weapon's muzzle is, in the world; null while the hands do not have it.</summary>
+    public Vector3? MuzzleNow => weapon.MuzzleNow;
+
     /// <summary>Whether the weapon has come to the hands, or never will.</summary>
     public bool IsArmed => isUnarmed || weapon.Hold is not null && reach.Hands.Right is not null;
 

@@ -1,0 +1,178 @@
+using Gametest.Logic;
+using Gametest.Logic.Fights;
+
+namespace Gametest.Rules.Sounds;
+
+/// <summary>
+/// A fight, for the ear, made of what is there: the shots of others from where they stand, what lands on somebody, and what comes
+/// of it. A graze, a hit and a bite are one recording at three pitches and three levels, as the plate gives; a body has none of the
+/// plate in it. In a world with no fight only a hit on the own suit is told of, and it is the one in the middle.
+/// </summary>
+public static class FightSounds
+{
+    /// <summary>The loudness of a hit on the own suit. On another it is no louder, and as much weaker as a shot is from there.</summary>
+    public const double HitLufs = -19;
+
+    /// <summary>
+    /// With no more shots of others than this in a second each is heard as if it were alone, wherever they stand, and so is what they do:
+    /// three rounds, its tail and its mechanics. That is a fight of four, and more. With each one above it all of them give way by a step, and those that
+    /// have others nearer than themselves by one more for each of these: so nothing is heard to change from one to the next.
+    /// </summary>
+    public const int MostWhole = 6;
+
+    /// <summary>So loud, in one second, may be what lands on this player or comes of its own shots: as three hits on the own suit, and no more than a little over. Then a new one is made weaker by what the rest add to it.</summary>
+    public const double OwnLufs = HitLufs + 5;
+
+    // One that is so much weaker than another takes nothing from it, and is not one of those that it gives way for.
+    private const double HidesDb = 10;
+
+    // By so much a step gives way the bang, which is what tells of a shot; and all that comes after it, and the hits. With twenty a second it is then no louder than twenty of the shots outside a fight.
+    private const double BangStepDb = 0.2;
+    private const double RestStepDb = 1;
+
+    // What has given way by so much is no longer heard under the bangs, and takes no voice.
+    private const double GoneDb = 12;
+
+    // An own bite has given way when it is made weaker by as much as this: then its chips are gone.
+    private const double CrowdFromDb = 1;
+
+    private const double GrazeDb = -6;
+    private const double GrazePitch = 1.45;
+    private const double BiteDb = 2;
+    private const double BitePitch = 0.8;
+
+    // The chips of plate, under the bite.
+    private const double ChipsDb = -6;
+
+    // Low, and with none of what rattles on after it.
+    private const double BodyPitch = 0.85;
+    private const double BodyHz = 900;
+
+    // The plate gives way over the hit: just after its beginning, or the one would hide the other.
+    private const double SpentDb = -2;
+    private const double SpentAfterMs = 60;
+
+    /// <summary>What begins now.</summary>
+    /// <param name="before">The last look.</param>
+    /// <param name="now">What the client knows now.</param>
+    /// <returns>What begins now. A window that plays only what is its own has what lands on this player.</returns>
+    public static IReadOnlyList<SoundLayer> Of(SoundSeen before, SoundSeen now)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(now);
+        if (now is { Fires.Count: 0, Hits.Count: 0, Bodies.Count: 0 })
+        {
+            return [];
+        }
+
+        List<SoundLayer> blows = [];
+        foreach (var shot in now.Fires.Where(s => !now.OwnOnly && !before.Fires.Any(b => b.Id == s.Id)))
+        {
+            blows.AddRange(Fired([.. ShotSounds.Of(shot, now)], shot, now));
+        }
+
+        foreach (var hit in now.Hits.Where(h => (h.OnOwn || !now.OwnOnly) && !before.Hits.Any(b => b.Id == h.Id)))
+        {
+            blows.AddRange(Struck([.. Lands(hit, now)], hit, now));
+        }
+
+        // Of one who was not there at the last look it is not known when it came to that.
+        var were = before.Bodies.ToDictionary(b => b.Id, b => b.Body);
+        foreach (var body in now.Bodies.Where(b => b.Place is null || !now.OwnOnly))
+        {
+            if (were.TryGetValue(body.Id, out var was))
+            {
+                blows.AddRange(GivesWay(was, body, now));
+            }
+        }
+
+        return blows;
+    }
+
+    private static IEnumerable<SoundLayer> Fired(List<SoundLayer> layers, ShotSeen shot, SoundSeen now)
+    {
+        if (layers.Count == 0)
+        {
+            return layers;
+        }
+
+        var steps = Steps(layers[0].Lufs, Bangs(now), now.Fires.Count(s => (Metres(s.Place), s.Id).CompareTo((Metres(shot.Place), shot.Id)) < 0));
+        return Weaker(layers.Take(1), steps * BangStepDb).Concat(Weaker(layers.Skip(1), steps * RestStepDb));
+    }
+
+    // By how loud hits are and not by how they strike, so that a graze, a hit and a bite are as far from each other in a crowd as they are alone.
+    private static IEnumerable<SoundLayer> Struck(List<SoundLayer> layers, HitSeen hit, SoundSeen now)
+    {
+        if (At(hit.Place, 0, now) is not { } at)
+        {
+            return [];
+        }
+
+        var like = now.Hits.Where(h => IsOwn(h) == IsOwn(hit)).ToList();
+        var levels = like.Select(h => At(h.Place, 0, now)?.Lufs).OfType<double>().ToList();
+        if (IsOwn(hit))
+        {
+            var over = Math.Max(0, (10 * Math.Log10(levels.Sum(l => Math.Pow(10, l / 10)))) - Math.Max(OwnLufs, at.Lufs));
+            return Weaker(layers.Where((_, i) => i == 0 || over < CrowdFromDb), over);
+        }
+
+        var nearer = like.Count(h => (Metres(h.Place), h.Id).CompareTo((Metres(hit.Place), hit.Id)) < 0);
+        return Weaker(layers, RestStepDb * Math.Max(Steps(at.Lufs, levels, nearer), Steps(at.Lufs, Bangs(now), nearer)));
+    }
+
+    private static IEnumerable<double> Bangs(SoundSeen now) => now.Fires.SelectMany(s => ShotSounds.Of(s, now).Take(1)).Select(l => l.Lufs);
+
+    private static int Steps(double lufs, IEnumerable<double> all, int nearer)
+    {
+        var over = Math.Max(0, all.Count(l => l > lufs - HidesDb) - MostWhole);
+        return over + Math.Min(over, nearer);
+    }
+
+    private static IEnumerable<SoundLayer> Weaker(IEnumerable<SoundLayer> layers, double byDb) =>
+        byDb < GoneDb ? layers.Select(l => l with { Lufs = l.Lufs - byDb }) : [];
+
+    private static bool IsOwn(HitSeen hit) => hit.OnOwn || hit.ByOwn;
+
+    private static double Metres(SoundPlace? place) => place?.Metres ?? 0;
+
+    private static IEnumerable<SoundLayer> Lands(HitSeen hit, SoundSeen seen)
+    {
+        if (hit.Heft == FightHeft.None || At(hit.Place, hit.LateMs, seen) is not { } at)
+        {
+            return [];
+        }
+
+        return (hit.OnBody, hit.Heft) switch
+        {
+            (true, _) => [at with { Sound = Sound.SetDown, Pitch = BodyPitch, CutoffHz = Math.Min(at.CutoffHz, BodyHz) }],
+            (_, FightHeft.Graze) => [at with { Lufs = at.Lufs + GrazeDb, Pitch = GrazePitch }],
+            (_, FightHeft.Bite) => [at with { Lufs = at.Lufs + BiteDb, Pitch = BitePitch }, at with { Sound = Sound.GearHeavy, Lufs = at.Lufs + BiteDb + ChipsDb, Pitch = BitePitch }],
+            _ => [at],
+        };
+    }
+
+    private static IEnumerable<SoundLayer> GivesWay(BodyState was, BodySeen body, SoundSeen seen)
+    {
+        if (was == body.Body || body.Body == BodyState.Healthy || was == BodyState.Downed || At(body.Place, body.LateMs, seen) is not { } at)
+        {
+            return [];
+        }
+
+        return body.Body == BodyState.Downed
+            ? [at with { Sound = Sound.CrateDown }]
+            : [at with { Sound = Sound.ToolDown, Lufs = at.Lufs + SpentDb, DelayMs = at.DelayMs + SpentAfterMs }];
+    }
+
+    // The hit in the middle, at a place; null where not even the shot is heard.
+    private static SoundLayer? At(SoundPlace? place, double lateMs, SoundSeen seen)
+    {
+        if (place is not { Metres: var metres })
+        {
+            return new SoundLayer(Sound.SuitHit, HitLufs, DelayMs: Math.Max(0, lateMs));
+        }
+
+        return Loudness.At(Loudness.ReachMetres(Loud.ShotSound, seen.Conditions), metres) is { } heard
+            ? new SoundLayer(Sound.SuitHit, Math.Min(HitLufs, heard), place, 1, Air.CutoffHz(metres, seen.Weather), Math.Max(0, lateMs + Air.DelayMs(metres)))
+            : null;
+    }
+}

@@ -25,6 +25,9 @@ internal enum GuiTone
     /// Half as strong: the light that goes along the line of the start, and what the chosen thing is of what the bag weighs.
     /// </summary>
     Light,
+
+    /// <summary>The piece of a line that has just gone: between what is left and what was not there.</summary>
+    Gone,
 }
 
 /// <summary>The sizes of text; there are no others.</summary>
@@ -247,6 +250,7 @@ internal static class GuiStyle
         GuiTone.Now => OrangeColour with { A = alpha },
         GuiTone.OnNow => DarkColour with { A = alpha },
         GuiTone.Light => DimmedColour with { A = 0.5f * alpha },
+        GuiTone.Gone => DimmedColour with { A = 0.8f * alpha },
         _ => WhiteColour with { A = 0.35f * alpha },
     };
 

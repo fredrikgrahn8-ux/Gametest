@@ -1002,6 +1002,7 @@ public partial class Match : Node3D
 
         ShowDeeds();
         land?.Follow([own, .. others.Values.Select(o => o.Node)], delta);
+        ShowShots((long)now);
         FollowTarget();
         LookAtPointed((long)now);
 
@@ -1922,6 +1923,9 @@ public partial class Match : Node3D
             case PressAnswer answer:
                 fight?.Answer(answer, (long)Time.GetTicksMsec());
                 break;
+            case ShotsTold told when welcome is not null:
+                shots.Take(told, OwnId, (long)Time.GetTicksMsec());
+                break;
             case AbilityUsed used when welcome is not null:
                 ShowAbilityUsed(used);
                 break;
@@ -2107,6 +2111,7 @@ public partial class Match : Node3D
     {
         downed = trial.Lies(you.Body == (byte)Gametest.Logic.BodyState.Downed);
         lastYou = you;
+        ownSuit.Take(new SuitNow(you.Suit, (BodyState)you.Body), (long)Time.GetTicksMsec());
         if (channelsPanel.Visible)
         {
             ShowChannels();
@@ -2129,7 +2134,7 @@ public partial class Match : Node3D
             hitLine.Visible = true;
             hitLineAtMs = Time.GetTicksMsec();
             own?.Does(PersonAct.Flinch);
-            says.Say(new Word(WordKind.Hit, you.HitDamage), (long)hitLineAtMs);
+            says.TakeHit(you.HitDamage, fight is not null, (long)hitLineAtMs);
             GD.Print($"match: {hit}");
         }
 

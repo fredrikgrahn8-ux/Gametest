@@ -186,6 +186,33 @@ public class MarkHeldTests
         Assert.Equal(new Mark(7), held.Click(7, 150));
     }
 
+    // The click is at the server before the shot: a tracer at the one who is still shown would go past the one who is hit.
+    [Fact]
+    public void AShotRightAfterAClickIsNotSaidToBeAtTheOldOne()
+    {
+        var held = new MarkHeld();
+        Assert.Equal(0, held.FiredAt(0));
+        held.Press(0);
+        Assert.Equal(0, held.FiredAt(10));
+        held.Take([At(7, marked: true), At(8)], 50);
+        Assert.Equal(7, held.FiredAt(50));
+
+        held.Click(8, 100);
+        Assert.Equal(7, held.Target?.PlayerId);
+        Assert.Equal(0, held.FiredAt(100));
+        held.Take([At(7, marked: true), At(8)], 120);
+        Assert.Equal(0, held.FiredAt(120));
+        held.Take([At(7), At(8, marked: true)], 150);
+        Assert.Equal(8, held.FiredAt(150));
+
+        // Refused: whoever was marked is marked still.
+        held.Click(7, 200);
+        Assert.Equal(0, held.FiredAt(200 + MarkHeld.PendingForMs - 1));
+        Assert.Equal(8, held.FiredAt(200 + MarkHeld.PendingForMs));
+        held.LetGo(1_300);
+        Assert.Equal(0, held.FiredAt(1_300));
+    }
+
     [Fact]
     public void AClickThatWasRefusedLeavesTheOldOneHeld()
     {
