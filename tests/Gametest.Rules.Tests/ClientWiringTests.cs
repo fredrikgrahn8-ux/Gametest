@@ -129,6 +129,33 @@ public partial class ClientWiringTests
         Assert.Contains("(now, around) = (does with { Way = does.Way + Mathf.RadToDeg(turned) }, surroundings);", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
     }
 
+    // The hips lead, and the chest goes some of the way after them.
+    [Fact]
+    public void TheChestIsTurnedByItsShare()
+    {
+        Assert.Contains("turned.Turn(way.Legs, way.Hips, way.Chest);", ClientProject.RepoFile("client", "PlaceholderBody.cs"), StringComparison.Ordinal);
+        Assert.Contains("way.Go(posed is null ? speed : 0, Way, delta, IsShouldered, ChestTurned, aims);", ClientProject.RepoFile("client", "PlaceholderBody.cs"), StringComparison.Ordinal);
+        var hands = ClientProject.RepoFile("client", "WeaponHands.cs");
+        // In this order: the other way round a hand comes off the weapon. And the elbows go with what hangs, which no measure of the hands tells.
+        Assert.Contains("var follows = Quaternion.Identity.Slerp((chest * (share * wanted).Inverse()).Normalized(), now.Hangs) * carried;", hands, StringComparison.Ordinal);
+        Assert.Contains("PlaceArm(skeleton, 0, right, hold!.RightWrist, carried * aim * now.RightElbow);", hands, StringComparison.Ordinal);
+        Assert.Contains("PlaceArm(skeleton, 1, left, hold.LeftWrist, carried * aim * now.LeftElbow);", hands, StringComparison.Ordinal);
+    }
+
+    // What is told keeps nothing between two frames, so the figure keeps that the weapon is down, and the legs are told by it too.
+    [Fact]
+    public void ARunnersWeaponIsKeptDownByTheFigure()
+    {
+        var figure = ClientProject.RepoFile("client", "PersonFigure.cs");
+        var told = figure.IndexOf("(now, around) = (does with", StringComparison.Ordinal);
+        var kept = figure.IndexOf("isDown = PersonBearing.IsDownForARun(does.Speed, isDown);", StringComparison.Ordinal);
+        var taken = figure.IndexOf("now = now with { Aims = now.Aims && !isDown };", StringComparison.Ordinal);
+
+        Assert.InRange(told, 0, kept);
+        Assert.InRange(kept, told, taken);
+        Assert.InRange(taken, kept, figure.IndexOf("body.Go(now.Goes);", StringComparison.Ordinal));
+    }
+
     // The coat is told that one stands, and the hips how the weapon has the chest turned.
     [Fact]
     public void TheCoatAndTheHipsAreToldWhatTheyNeed()
@@ -138,6 +165,53 @@ public partial class ClientWiringTests
         Assert.Contains("body.ChestTurned = ", ClientProject.RepoFile("client", "WeaponHands.cs"), StringComparison.Ordinal);
         Assert.Contains("ArePlain = land is not { IsShown: true },", ClientProject.RepoFile("client", "Match.Sound.cs"), StringComparison.Ordinal);
     }
+
+    // A collar that only bent with the neck stood beside the head as an empty funnel when one aimed. It is told after the head, whose way it goes.
+    [Fact]
+    public void TheCollarFollowsTheHeadToTheSight()
+    {
+        var hands = ClientProject.RepoFile("client", "WeaponHands.cs");
+
+        Assert.Contains("body.Throat = (skeleton.FindBone($\"{coat}_{SuitCloth.Collar}\"), skeleton.FindBone($\"{coat}_{SuitCloth.Gaiter}\"));", ClientProject.RepoFile("client", "WornSuit.cs"), StringComparison.Ordinal);
+        Assert.InRange(hands.IndexOf("BendThroat(skeleton);", StringComparison.Ordinal), hands.IndexOf("Turn(skeleton, head, looks);", StringComparison.Ordinal), hands.Length);
+        Assert.Contains("CollarBend.Moves(HandShape.ToNum(gone))", hands, StringComparison.Ordinal);
+    }
+
+    // Where the neck would have it is not where it is drawn: it glides there. And who has had the weapon down begins anew.
+    [Fact]
+    public void TheHeadGlidesAlongTheSightsLine()
+    {
+        var hands = ClientProject.RepoFile("client", "WeaponHands.cs");
+
+        Assert.Contains("var asked = WeaponHold.HeadBehindSight(", hands, StringComparison.Ordinal);
+        Assert.Contains("var sighted = HandShape.ToGodot(headAlong.Go(asked, HandShape.ToNum(line - eye), HandShape.ToNum(ahead), seconds));", hands, StringComparison.Ordinal);
+        Assert.Contains("at = at.Lerp(sighted, now.Sighted);", hands, StringComparison.Ordinal);
+        Assert.Contains("headAlong.LetGo();", hands, StringComparison.Ordinal);
+        Assert.Contains("Stand(skeleton, delta);", hands, StringComparison.Ordinal);
+    }
+
+    // At once upright when he comes to be seen or is put somewhere else, slowly so when he begins to work, and else by how he goes: his own way, and not the one that is told the legs, which has his turn toward the mark in it.
+    [Fact]
+    public void TheTrunkIsToldOfEveryChange()
+    {
+        var figure = ClientProject.RepoFile("client", "PersonFigure.cs");
+
+        Assert.Contains("leans.Stand();", figure, StringComparison.Ordinal);
+        Assert.Contains("leans.Rest(step);", figure, StringComparison.Ordinal);
+        Assert.Contains("leans.Go(now.Speed, goesTo - Mathf.RadToDeg(GetParent<Node3D>().GlobalRotation.Y), -Mathf.RadToDeg(GlobalRotation.Y), step, now.Aims);", figure, StringComparison.Ordinal);
+        // The weapon's hands and what the others do bend the same back, and both are to lean as far.
+        Assert.Contains("steadied) + (float)leans.Ahead, (float)leans.Right,", figure, StringComparison.Ordinal);
+        Assert.Contains("(now.Deed == Deed.Lies ? 0 : more) + (float)leans.Ahead, (float)leans.Right,", figure, StringComparison.Ordinal);
+        // Nor does he nod to what he leans for his pace and his load, or for the aim, when he comes to be seen or is put somewhere else.
+        Assert.Contains("lean = Mathf.Lerp(lean, wanted, isPlaced ? 1 : 1 - Mathf.Exp(-6 * step));", figure, StringComparison.Ordinal);
+        Assert.Contains("steadied = Mathf.Lerp(steadied, now.Aims ? 1 : 0, isPlaced ? 1 : 1 - Mathf.Exp(-6 * step));", figure, StringComparison.Ordinal);
+    }
+
+    // The feet stand turned under who holds a weapon and stands, and the hips and the chest with them: the way there and back is gone over, but for who comes to be seen or is put somewhere else.
+    [Fact]
+    public void HowTheFeetStandIsGoneOverTo() =>
+        Assert.Contains(
+            "weapon.Walking = Mathf.Lerp(weapon.Walking, (float)Math.Clamp(now.Speed / 1.5, 0, 1), isPlaced ? 1 : 1 - Mathf.Exp(-9 * step));", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
 
     // A backpack lay there as a plain yellow box for a second, for its form was first asked for when somebody had fallen.
     [Fact]

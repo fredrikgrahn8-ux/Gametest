@@ -43,8 +43,8 @@ public partial class PersonReach : SkeletonModifier3D
     private readonly float[] strength = new float[2];
     private Transform3D toolAt;
 
-    /// <summary>How far the back is bent forward from upright, how far the chest is turned to the left, and how much of the clip's own back is left out; degrees, and 0 to 1.</summary>
-    internal (float Lean, float Left, float Own) Back { get; set; }
+    /// <summary>How far the back is bent forward from upright and how far to the right, how far the chest is turned to the left, and how much of the clip's own back is left out; degrees, and 0 to 1.</summary>
+    internal (float Lean, float Right, float Left, float Own) Back { get; set; }
 
     /// <summary>How far the shoulders are drawn up, in degrees.</summary>
     internal float Shrug { get; set; }
@@ -132,7 +132,7 @@ public partial class PersonReach : SkeletonModifier3D
     private void Bend(Skeleton3D skeleton)
     {
         var level = WeaponHands.Global(skeleton, head);
-        var leans = new Quaternion(Vector3.Right, Mathf.DegToRad(Back.Lean));
+        var leans = new Quaternion(Vector3.Back, Mathf.DegToRad(Back.Right)) * new Quaternion(Vector3.Right, Mathf.DegToRad(Back.Lean));
         for (var i = 0; i < spine.Length; i++)
         {
             // The spine's bones are not turned at rest.

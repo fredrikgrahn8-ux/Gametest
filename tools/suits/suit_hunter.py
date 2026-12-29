@@ -761,8 +761,17 @@ class Suit(suit_coat.Suit):
         self.add(ribbon(spline([top + up * 0.020 - out * 0.026, top + out * 0.012 - up * 0.012, (top + low) / 2 + out * 0.0355, low + out * 0.0350 + up * 0.012, low - up * 0.004 + out * 0.012], 14),
                         spline([out + up, out + up * 0.6, out, out - up * 0.2, out - up], 14), 0.022, 0.0028, "flask strap", "Belt", STUFF["leather"], w, self.paint_strap))
 
+    def bones(self):
+        """The coat's, and those of the collar and the gaiter: they go with the neck, and stand on the chest when the head comes down to a weapon's sight and pushes them along (CollarBend in the rules)."""
+        c = self.J["neck_01"]
+        return super().bones() + [(n, "neck_01", c, c + V(0, 0, 0.1)) for n in ("collar", "gaiter")]
+
     def weights(self, form, names):
         super().weights(form, names)
+        own = {"collar": "collar", "lapel": "collar", "collar tab": "collar", "gaiter": "gaiter"}.get(form.piece.name)
+        if own:
+            own, neck = names.index(own), names.index("neck_01")
+            form.w[:, own], form.w[:, neck] = form.w[:, neck].copy(), 0
         if form.piece.name in ("flask", "flask strap"):
             form.w[:] = 0
             form.w[:, names.index("bag")] = 1
