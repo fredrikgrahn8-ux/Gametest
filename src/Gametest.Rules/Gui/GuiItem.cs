@@ -209,6 +209,9 @@ public sealed record GuiItem(
     /// <summary>Where the line stood, 0 to 1, before what has just gone of it: that piece is pale for a moment. Null when nothing has.</summary>
     public float? Pale { get; init; }
 
+    /// <summary>How far that piece reaches now, 0 to 1: it runs out towards <see cref="Progress"/>. Null when there is none.</summary>
+    public float? PaleNow { get; init; }
+
     /// <summary>Whether it is an ability that can be used at once.</summary>
     public bool Ready { get; init; }
 

@@ -461,9 +461,6 @@ internal readonly record struct GuiSizes(Vector2 Window)
     /// <summary>The thickness of the line of progress.</summary>
     public float Line => Math.Max(2, Px(5));
 
-    /// <summary>The least length of the piece of it that has just gone: a graze takes less than two pixels in a small window.</summary>
-    public float GoneAtLeast => Line;
-
     /// <summary>The thickness of a hairline.</summary>
     public float Hairline => Math.Max(1, Px(2));
 

@@ -275,13 +275,12 @@ internal sealed partial class GuiLayout
     // White as far as it has come, pale where it stood just now, and weak from there on. The pale piece stands out of the line to both sides, or
     // nobody would see it: it is a few pixels long, on sand that is as light. It is always there, without a size when nothing has gone: a mark that
     // is new comes by degrees, and half of its time would be over before it was seen.
-    private void Progress(GuiPart part, Rect2 box, float share, float? pale = null)
+    private void Progress(GuiPart part, Rect2 box, float share, float? pale = null, float? paleNow = null)
     {
-        var reached = MathF.Round(box.Size.X * share);
-        var stood = pale > share ? MathF.Round(Math.Min(box.Size.X, Math.Max(reached + sizes.GoneAtLeast, box.Size.X * pale.Value))) : reached;
+        var (reached, stood, over) = SuitLine.PieceOf(box.Size.X, box.Size.Y, share, pale, paleNow);
         var gone = new Rect2(box.Position.X + reached, box.Position.Y, stood - reached, box.Size.Y);
         marks.Add(new LineMark(part, "progress", box with { Size = new Vector2(reached, box.Size.Y) }, GuiTone.White) { Shadow = GuiStyle.ShadowOfMarks });
-        marks.Add(new LineMark(part, "progress gone", stood > reached ? gone.GrowIndividual(0, box.Size.Y, 0, box.Size.Y) : gone, GuiTone.Gone) { Shadow = GuiStyle.ShadowOfMarks });
+        marks.Add(new LineMark(part, "progress gone", gone.GrowIndividual(0, over, 0, over), GuiTone.Gone) { Shadow = GuiStyle.ShadowOfMarks });
         marks.Add(new LineMark(
             part, "progress left", new Rect2(box.Position.X + stood, box.Position.Y, box.Size.X - stood, box.Size.Y), GuiTone.Unreached)
         {

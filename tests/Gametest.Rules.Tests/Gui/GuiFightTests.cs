@@ -336,6 +336,72 @@ public class GuiFightTests
         Assert.Equal((0f, null), At(5_000));
     }
 
+    // It runs out towards what is left, in its half second.
+    [Fact]
+    public void ThePalePieceDrawsTogether()
+    {
+        var line = new SuitLine();
+        SuitNow now = new(0, BodyState.Healthy);
+        void Told(int suit, long nowMs) => line.Take(now = new(suit, BodyState.Healthy), nowMs);
+        float? At(long nowMs) => SuitOf(now with { Stood = line.Stood(nowMs), Reaches = line.Reaches(nowMs) })?.PaleNow;
+
+        Told(74, 0);
+        Assert.Null(At(0));
+        Told(66, 1_000);
+        Assert.Equal(0.74f, At(1_000)!.Value, 4);
+        Assert.Equal(0.70f, At(1_250)!.Value, 4);
+        Assert.InRange(At(1_499)!.Value, 0.66f, 0.6602f);
+        Assert.Null(At(1_500));
+
+        // Another meanwhile: the one that reaches farthest is what is seen, and it does not jump when the first is over.
+        Told(58, 2_000);
+        Told(50, 2_300);
+        Assert.Equal(0.58f, At(2_300)!.Value, 4);
+        Assert.Equal(0.5f + (0.08f * 0.602f), At(2_499)!.Value, 4);
+        Assert.Equal(0.5f + (0.08f * 0.6f), At(2_500)!.Value, 4);
+        Assert.Null(At(2_800));
+
+        // The bench has a moment alone, and shows it whole. No other world has any of it.
+        Assert.Equal(0.74f, SuitOf(Whole with { Suit = 66, Stood = 74 })!.PaleNow);
+        Assert.Null(SuitOf(Whole with { Suit = 66, Stood = 74, Reaches = 70 }, inFight: false)!.PaleNow);
+    }
+
+    // How it is drawn, on a line of 200 points that is 5 thick: where it begins and ends, and how much higher than the line it is on each side.
+    [Theory]
+    [InlineData(0, 132, 148)]
+    [InlineData(250, 132, 140)]
+    [InlineData(499, 132, 132)]
+    public void ThePalePieceIsNoHandle(long sinceMs, float from, float to)
+    {
+        var line = new SuitLine();
+        line.Take(new(74, BodyState.Healthy), 0);
+        line.Take(new(66, BodyState.Healthy), 1_000);
+        var now = 1_000 + sinceMs;
+        var item = SuitOf(Whole with { Suit = 66, Stood = line.Stood(now), Reaches = line.Reaches(now) })!;
+        var piece = SuitLine.PieceOf(200, 5, item.Progress!.Value, item.Pale, item.PaleNow);
+        Assert.Equal((from, to), (piece.From, piece.To));
+        Assert.InRange((5 + (2 * piece.Over)) / 5, 1, 1.5f);
+        Assert.Equal(to > from, piece.Over > 0);
+    }
+
+    [Fact]
+    public void AGrazeInASmallWindowHasALeastLengthThatRunsOutToo()
+    {
+        // One percent of 100 points is one point: it begins at the line's own thickness.
+        Assert.Equal((50, 54, 1), SuitLine.PieceOf(100, 4, 0.5f, 0.51f, 0.51f));
+        Assert.Equal((50, 52, 1), SuitLine.PieceOf(100, 4, 0.5f, 0.51f, 0.505f));
+
+        // Never out of the line, nor beside it when nothing went, and a thin line has it no higher than itself.
+        Assert.Equal((99, 100, 1), SuitLine.PieceOf(100, 4, 0.99f, 1, 1));
+        Assert.Equal((50, 50, 0), SuitLine.PieceOf(100, 4, 0.5f, null, null));
+        Assert.Equal((50, 60, 0), SuitLine.PieceOf(100, 2, 0.5f, 0.6f, 0.6f));
+
+        // Wiring: the client draws it as is said here, and tells the screen how far it reaches.
+        Assert.Contains("SuitLine.PieceOf(box.Size.X, box.Size.Y, share, pale, paleNow)", Client("Gui/GuiLayout.cs"), StringComparison.Ordinal);
+        Assert.Contains("left, item.Pale, item.PaleNow);", Client("Gui/GuiLayoutParty.cs"), StringComparison.Ordinal);
+        Assert.Contains("Stood = ownSuit.Stood((long)now), Reaches = ownSuit.Reaches((long)now)", Client("MatchGui.cs"), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void AMendedSuitAndANewLifeShowNothingPale()
     {
@@ -448,7 +514,7 @@ public class GuiFightTests
     {
         var takes = Body(Client("Match.cs"), "private void ShowYou(You you)");
         Assert.Contains("ownSuit.Take(new SuitNow(you.Suit, (BodyState)you.Body), (long)Time.GetTicksMsec());", takes, StringComparison.Ordinal);
-        Assert.Contains("new SuitNow(you.Suit, (BodyState)you.Body) { Stood = ownSuit.Stood((long)now) }", Client("MatchGui.cs"), StringComparison.Ordinal);
+        Assert.Contains("new SuitNow(you.Suit, (BodyState)you.Body) { Stood = ownSuit.Stood((long)now), Reaches = ownSuit.Reaches((long)now) }", Client("MatchGui.cs"), StringComparison.Ordinal);
     }
 
     // He whom I have marked stands thirty metres off, sees me and aims at me too: a duel.

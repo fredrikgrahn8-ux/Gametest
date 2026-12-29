@@ -92,7 +92,7 @@ internal sealed partial class GuiLayout
 
             if (item.Progress is { } left)
             {
-                Progress(Part, new Rect2(sizes.EdgeX, y + row, sizes.SelfLine, sizes.Line), left, item.Pale);
+                Progress(Part, new Rect2(sizes.EdgeX, y + row, sizes.SelfLine, sizes.Line), left, item.Pale, item.PaleNow);
             }
 
             foreach (var (line, at) in why)

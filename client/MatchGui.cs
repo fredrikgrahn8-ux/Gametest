@@ -590,7 +590,7 @@ public partial class Match
         Night = dayClock.HasTime && DayClock.IsNight(dayClock.Now((long)now)),
         Weather = (Weather)weather,
         Helmet = (HelmetKind)(welcome?.Helmet ?? 0),
-        Suit = lastYou is { } you ? new SuitNow(you.Suit, (BodyState)you.Body) { Stood = ownSuit.Stood((long)now) } : null,
+        Suit = lastYou is { } you ? new SuitNow(you.Suit, (BodyState)you.Body) { Stood = ownSuit.Stood((long)now), Reaches = ownSuit.Reaches((long)now) } : null,
         LampWanted = lampWanted,
         LampThingId = lampThingId,
         Pace = pace.Shown,

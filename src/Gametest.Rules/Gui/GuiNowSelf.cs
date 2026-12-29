@@ -45,7 +45,7 @@ public static partial class GuiNow
         {
             var line = OfSelf(
                 string.Empty, GuiWords.Suit(suit.Suit), GuiWords.Body(suit.Body, state.InFight) is { } body ? [body] : [], GuiWords.SuitWhy(suit, state.InFight), OfWhole(suit.Suit));
-            line = state.InFight && suit.Stood > suit.Suit ? line with { Item = line.Item with { Pale = OfWhole(suit.Stood.Value) } } : line;
+            line = state.InFight && suit.Stood > suit.Suit ? line with { Item = line.Item with { Pale = OfWhole(suit.Stood.Value), PaleNow = OfWhole(suit.Reaches ?? suit.Stood.Value) } } : line;
             yield return suit switch
             {
                 // How many hits one still stands nobody can count in a fight.
@@ -72,7 +72,7 @@ public static partial class GuiNow
         }
     }
 
-    private static float OfWhole(int suit) => Math.Clamp(suit / (float)Condition.Fresh.Suit, 0f, 1f);
+    private static float OfWhole(double suit) => (float)Math.Clamp(suit / Condition.Fresh.Suit, 0, 1);
 
     private static Draft OfSelf(string key, string title, IReadOnlyList<string> facts, string? why, float? progress) =>
         new(new(GuiKind.Self, GuiPlace.BottomLeft, key, title, facts, why, progress));

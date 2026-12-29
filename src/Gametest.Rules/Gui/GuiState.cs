@@ -375,6 +375,9 @@ public sealed record SuitNow(int Suit, BodyState Body)
 {
     /// <summary>What was left before what has just gone of it (<see cref="SuitLine"/>), or null when nothing has. It is shown in a world with a fight.</summary>
     public int? Stood { get; init; }
+
+    /// <summary>How far the piece that has gone still reaches, between the two; null for all of it.</summary>
+    public double? Reaches { get; init; }
 }
 
 /// <summary>What the lamp does.</summary>
