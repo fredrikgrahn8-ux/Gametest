@@ -111,7 +111,7 @@ public partial class ClientWiringTests
     [Fact]
     public void TheEyeTheEarAndTheScreenAreToldOfTheWalk()
     {
-        Assert.Contains("Strolls = pace.Strolls, CarriedG = carriedG", Match, StringComparison.Ordinal);
+        Assert.Contains("Strolls = pace.Strolls,\n            CarriedG = carriedG,", Match.ReplaceLineEndings("\n"), StringComparison.Ordinal);
         Assert.Contains("Strolls = pace.Strolls,", ClientProject.RepoFile("client", "Match.Sound.cs"), StringComparison.Ordinal);
         Assert.Contains("Pace = pace.Shown,", ClientProject.RepoFile("client", "MatchGui.cs"), StringComparison.Ordinal);
         Assert.Contains("body.Go(now.Goes);", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
@@ -513,6 +513,9 @@ public partial class ClientWiringTests
         Assert.Contains("public void Send(PlayerState state, bool mustArrive = false) => SendPayload(Codec.Encode(state), mustArrive ? DeliveryMethod.ReliableOrdered : DeliveryMethod.Unreliable);", line, StringComparison.Ordinal);
         Assert.Contains("public void SendReliable(IMessage message) => SendPayload(Codec.Encode(message), DeliveryMethod.ReliableOrdered);", line, StringComparison.Ordinal);
         InOrder(Whole(Client("Match.cs"), "private void LookAtWork(ulong now)"), "workHeld = workHold.Held;", "says.LookAtHands(HandsAreBusy, (long)now);");
+
+        // And the one who is drawn has let the weapon down by the same question.
+        Assert.Contains("HandsBusy = HandsAreBusy,", Whole(Client("Match.cs"), "private void ShowDeeds()"), StringComparison.Ordinal);
 
         static string Whole(string file, string head) => file.IndexOf(head, StringComparison.Ordinal) is var at and > 0 ? file[at..file.IndexOf("\n    }\n", at, StringComparison.Ordinal)] : string.Empty;
 

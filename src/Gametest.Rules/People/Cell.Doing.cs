@@ -32,7 +32,7 @@ public sealed partial class Cell
     }
 
     // The load of a lift that goes on; the carbine while a shot shows; the tool in the tool hand; and else the carbine, but
-    // nothing for one who works a step without its tool.
+    // nothing for one who works a step without its tool, or has the silo open.
     private HandsHold InHandsOf(Member member, bool works, bool lifts)
     {
         if (lifts)
@@ -44,7 +44,7 @@ public sealed partial class Cell
         return TurnsSince(member.ShotTurn, Turn) < AimedShot.ShowsForTurns ? HandsHold.Carbine
             : tool >= 1 && KindOf(tool) == ThingKind.Torch ? HandsHold.Torch
             : tool >= 1 ? HandsHold.Tool
-            : works ? HandsHold.Nothing
+            : works || member.Beside != BesideKind.None ? HandsHold.Nothing
             : HandsHold.Carbine;
     }
 

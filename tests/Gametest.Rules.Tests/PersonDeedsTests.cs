@@ -248,6 +248,38 @@ public class PersonDeedsTests
         Assert.False(PersonDeeds.OfOthers(own, [default]).Single().Ready);
     }
 
+    // The mark stands and the lock grows, but nothing is fired from hands at work: so no weapon is drawn at the eye, of oneself or of another. What they work at is drawn as before.
+    [Fact]
+    public void AtWorkTheWeaponIsNotAtTheEye()
+    {
+        static (bool Ready, bool Aims, Deed Deed) Drawn(PersonSeen seen) => (seen.Ready, seen.Aims, seen.Deed);
+
+        var own = First(new JobNow(0, 0, true, 0)) with { Marks = true, Locks = true };
+        Assert.Equal((true, true, Deed.None), Drawn(PersonDeeds.OfOwn(own)));
+        Assert.Equal((false, false, Deed.None), Drawn(PersonDeeds.OfOwn(own with { HandsBusy = true })));
+        Assert.Equal((false, false, Deed.Cuts), Drawn(PersonDeeds.OfOwn(own with { HandsBusy = true, HoldsWork = true })));
+
+        (bool, bool, Deed) Other(OtherKnown other, bool isConnected = true) => Drawn(Assert.Single(PersonDeeds.OfOthers(own with { IsConnected = isConnected }, [other])));
+        var locks = new OtherKnown { LocksOnYou = true };
+        Assert.Equal((true, true, Deed.None), Other(locks));
+        Assert.Equal((false, false, Deed.Cuts), Other(locks with { Step = 0, StepGoes = true }));
+        Assert.Equal((false, false, Deed.Cuts), Other(locks with { Step = 0 }));
+        Assert.Equal((false, false, Deed.None), Other(locks with { HandsFull = true }));
+
+        // Whoever was at work when the server went does not raise a weapon because of it.
+        Assert.Equal((false, false, Deed.None), Other(locks with { Step = 0, StepGoes = true }, isConnected: false));
+    }
+
+    [Theory]
+    [InlineData(HandsHold.NotTold, false)]
+    [InlineData(HandsHold.Nothing, true)]
+    [InlineData(HandsHold.Carbine, false)]
+    [InlineData(HandsHold.Torch, false)]
+    [InlineData(HandsHold.Tool, false)]
+    [InlineData(HandsHold.Load, true)]
+    public void HandsWithoutAWeaponAreEmptyOrHaveTheLoad(HandsHold told, bool full) =>
+        Assert.Equal(full, OtherKnown.Of(new Other(2, default, Hands: (byte)told), 0).HandsFull);
+
     // The legs get both at once, so that they cannot be told the one without the other.
     [Fact]
     public void TheLegsAreToldTheSpeedAndTheWalkTogether() =>

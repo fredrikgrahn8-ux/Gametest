@@ -492,6 +492,38 @@ public class CellBesideTests
         Assert.False(cell.HandsAreBusy(1));
     }
 
+    // The others are told what they would see: whoever stands with his hands in the silo has let the carbine down. A tool that is in the hand is seen there all the time.
+    [Fact]
+    public void WhoHasTheSiloOpenIsSeenWithEmptyHands()
+    {
+        var world = Opened();
+        world.Join(1, At, rows: [2]);
+        world.Join(2, Beside);
+        Assert.Equal([HandsHold.Carbine, HandsHold.Nothing, HandsHold.Nothing, HandsHold.Carbine], Seen());
+
+        Assert.Equal(ThingRefusal.None, world.Cell(1).TryPlace(1, Locker.StockOf(1)[1].Id, (byte)GearPlace.Tool, world.Turn));
+        world.Run(45);
+        Assert.Equal([HandsHold.Torch, HandsHold.Torch, HandsHold.Torch, HandsHold.Torch], Seen());
+
+        // Before it is opened, in the turn after, a while later, and when it is shut.
+        HandsHold[] Seen()
+        {
+            var before = Hands();
+            world.Beside(1, BesideDo.Open);
+            var open = Hands();
+            world.Run(20);
+            var still = Hands();
+            world.Beside(1, BesideDo.Close);
+            return [before, open, still, Hands()];
+        }
+
+        HandsHold Hands()
+        {
+            world.Run(1);
+            return (HandsHold)world.ToldTo<WorldState>(2).Last().Others.Single(o => o.PlayerId == 1).Hands;
+        }
+    }
+
     // One who is down closes it also in a world where nobody gets up again.
     [Fact]
     public void OneWhoIsDownForGoodClosesIt()

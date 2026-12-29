@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Protocol;
 
@@ -37,6 +38,16 @@ public class CellHandsBusyTests
         var sees = cell.Tick(turn).Single(t => t.PlayerId == 1).Message.Others.Single(o => o.PlayerId == 2);
         cell.FinishMoves(turn);
         return sees.YourLock;
+    }
+
+    // What player 2 is told of player 1 after a turn in which he does not hold: the step, counted from 1, and what he has in the hands.
+    private static (int Step, HandsHold Hands) SeenBy2(Cell cell, uint turn)
+    {
+        Says(cell, turn, holds: false);
+        cell.Work(turn);
+        var one = cell.Tick(turn).Single(t => t.PlayerId == 2).Message.Others.Single(o => o.PlayerId == 1);
+        cell.FinishMoves(turn);
+        return (one.WorkStep, (HandsHold)one.Hands);
     }
 
     // From one turn to another, both included.
@@ -127,8 +138,11 @@ public class CellHandsBusyTests
         Assert.False(cell.HandsAreBusy(2));
         Assert.Null(cell.Fire(1));
 
+        // He is seen at it as one who holds it is: with nothing in his hands.
+        Assert.Equal((2, HandsHold.Nothing), SeenBy2(cell, 403));
+
         Assert.True(cell.AskSafely(1, false));
-        Turn(cell, 403, holds: false);
+        Turn(cell, 404, holds: false);
         Assert.False(cell.HandsAreBusy(1));
         Assert.NotNull(cell.Fire(1));
     }

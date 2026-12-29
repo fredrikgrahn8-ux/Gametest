@@ -1036,12 +1036,25 @@ public partial class Match : Node3D
         var marked = target is not null && others.TryGetValue(target.PlayerId, out var one) ? one.Node : null;
         var known = new OwnKnown
         {
-            Job = job, IsConnected = connection?.IsUp ?? false, HasSilo = welcome!.Silo, HoldsWork = workHeld && leaving.MayShoot(serverTurn), IsDowned = downed,
-            XCm = (int)Math.Round(x * 100f), ZCm = (int)Math.Round(z * 100f), Way = wayWanted, SinceToldMs = (long)Time.GetTicksMsec() - (long)jobAtMs,
-            Speed = ownShownSpeed, Creeps = Plays && keys.IsDown("creep"), Strolls = pace.Strolls, CarriedG = carriedG,
+            Job = job,
+            IsConnected = connection?.IsUp ?? false,
+            HasSilo = welcome!.Silo,
+            HoldsWork = workHeld && leaving.MayShoot(serverTurn),
+            IsDowned = downed,
+            XCm = (int)Math.Round(x * 100f),
+            ZCm = (int)Math.Round(z * 100f),
+            Way = wayWanted,
+            SinceToldMs = (long)Time.GetTicksMsec() - (long)jobAtMs,
+            Speed = ownShownSpeed,
+            Creeps = Plays && keys.IsDown("creep"),
+            Strolls = pace.Strolls,
+            CarriedG = carriedG,
             Hand = toolKind switch { ThingKind.Torch => InHand.Torch, ThingKind.Tool => InHand.Tool, _ => InHand.Weapon },
-            Marks = marked is not null, Locks = target?.YourLock > 0,
-            IsLampLit = lampWanted && lampThingId != 0 && lampCarried.Any(c => c.Id == lampThingId), Charge = PersonDeeds.ChargeLeft([.. lampCarried.Select(c => c.Recipe)], lampCharges),
+            HandsBusy = HandsAreBusy,
+            Marks = marked is not null,
+            Locks = target?.YourLock > 0,
+            IsLampLit = lampWanted && lampThingId != 0 && lampCarried.Any(c => c.Id == lampThingId),
+            Charge = PersonDeeds.ChargeLeft([.. lampCarried.Select(c => c.Recipe)], lampCharges),
         };
         own!.Marks = marked;
         own.Seen = PersonDeeds.OfOwn(known);
