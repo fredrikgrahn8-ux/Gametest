@@ -106,7 +106,7 @@ public partial class Match : Node3D
     /// </summary>
     private bool gamepadPlays;
 
-    /// <summary>Keeps a stick still held after <c>release_mouse</c> from retaking the controls at once.</summary>
+    /// <summary>Keeps the pointer in sight after <c>release_mouse</c>: a stick that was held through it goes on moving and turning, and hides the pointer only once it has been let go.</summary>
     private readonly StickGuard stickGuard = new();
 
     /// <summary>Whether the right stick looked last frame; only for the log line where it starts and stops.</summary>

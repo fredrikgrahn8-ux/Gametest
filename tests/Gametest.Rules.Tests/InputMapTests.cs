@@ -174,8 +174,12 @@ public partial class InputMapTests
         var actions = ClientProject.InputActions();
         Assert.Equal(["button 10"], GamepadControls(actions["free_look"]));
         Assert.Single(Regex.Matches(actions["free_look"], @"Object\("));
-        Assert.All(actions.Values, a => Assert.DoesNotMatch(@"InputEventMouseButton,[^)]*\)[^)]*""button_index"":[123],", a));
     }
+
+    // Every drag would do it too. The number is the mouse button's own one, and not that of a gamepad's button after it in the list.
+    [Fact]
+    public void NoActionHasOneOfTheThreeMouseButtons() =>
+        Assert.All(ClientProject.InputActions(), a => Assert.DoesNotMatch(@"InputEventMouseButton,(?:(?!Object\().)*""button_index"":[123],", a.Value));
 
     [Fact]
     public void ThePadsAbilityIsStillThere()
