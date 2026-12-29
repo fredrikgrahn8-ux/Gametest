@@ -118,6 +118,9 @@ public class FightSoundsTests
         Assert.InRange(others[1].Lufs, OwnHitLufs - 12, OwnHitLufs - 4);
         Assert.Equal(OwnHitLufs, Heard(new HitSeen(1, FightHeft.Hit, false, false, new SoundPlace(0.5, 0)))[0].Lufs);
 
+        // Where not even the shot is heard, neither is what it does.
+        Assert.Empty(Heard(new HitSeen(1, FightHeft.Hit, false, false, new SoundPlace(1_501, 0))));
+
         // It lands with the last round, however far the rounds are heard before.
         var fight = new Fight();
         fight.Shots.Take(Told(50, Shot(Him, Me, FightHeft.Bite)), Me, 1_000);
@@ -191,6 +194,11 @@ public class FightSoundsTests
 
         fight.Shots.Take(Told(50, Shot(0, 10)), Me, 1_032);
         Assert.Equal([Sound.SetDown], fight.Hear(1_032).Select(l => l.Sound));
+
+        // A town mends without a sound.
+        fight.Be(Me, BodyState.Healthy);
+        fight.Be(10, BodyState.Healthy);
+        Assert.Empty(fight.Hear(1_048));
     }
 
     // Of the two windows of a test match on one machine only the one with the controls plays the others.
