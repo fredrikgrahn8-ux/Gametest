@@ -81,7 +81,7 @@ internal sealed record LineMark(GuiPart Part, string Name, Rect2 Box, GuiTone To
 /// <param name="Filled">Whether it is filled.</param>
 internal sealed record DotMark(GuiPart Part, string Name, Rect2 Box, GuiTone Tone, bool Filled) : GuiMark(Part, Name, Box, Tone);
 
-/// <summary>An arrow: beside a word the side something comes from, and in the open bag the pointer.</summary>
+/// <summary>An arrow beside a word: the side something comes from.</summary>
 /// <param name="Part">Its part of the screen.</param>
 /// <param name="Name">Its name within the part.</param>
 /// <param name="Box">Where it is.</param>

@@ -12,15 +12,6 @@ internal sealed partial class GuiLayout
     // All that can be pointed at in the open bag; null while there is nothing to point at.
     private BagPlaces? places;
 
-    /// <summary>The place nearest to one that the pointer in the open bag can be at.</summary>
-    /// <param name="places">All that can be pointed at.</param>
-    /// <param name="at">The place.</param>
-    public static Vector2 Reachable(BagPlaces places, Vector2 at)
-    {
-        var (x, y) = places.Reachable(at.X, at.Y);
-        return new Vector2(x, y);
-    }
-
     // The bag, and beside it what is open there: each a heading and squares, and under both what is chosen and what comes of it. What the
     // law would not let in has squares of its own after the last. While something is held the line that throws away stands where the
     // reasons do else, so that nothing moves for it.
@@ -51,13 +42,12 @@ internal sealed partial class GuiLayout
 
         if (throws is not null && all.Throw is not null)
         {
-            Throwing(throws, BoxOf(all, Spots.Throw), all);
+            Throwing(throws, BoxOf(all, Spots.Throw));
         }
 
         if (filled.Find(t => t.Chosen) is { Slot: { } chosen })
         {
             CornersOf("corner ", BoxOf(all, chosen));
-            Pointer(all, BoxOf(all, chosen));
         }
 
         var under = all.Under;
@@ -141,7 +131,7 @@ internal sealed partial class GuiLayout
     }
 
     // A square of its own as wide as the bag, with corners round it while the pointer is on it: what is let go there is asked about.
-    private void Throwing(GuiItem item, Rect2 box, BagPlaces all)
+    private void Throwing(GuiItem item, Rect2 box)
     {
         Hairline("throw top", box.Position.X, box.Position.Y, box.Size.X + sizes.Hairline);
         Hairline("throw bottom", box.Position.X, box.End.Y - sizes.Hairline, box.Size.X + sizes.Hairline);
@@ -151,7 +141,7 @@ internal sealed partial class GuiLayout
                 GuiPart.Bag, side > box.Position.X ? "throw right" : "throw left", new Rect2(side, box.Position.Y + sizes.Hairline, sizes.Hairline, box.Size.Y - (2 * sizes.Hairline)), GuiTone.Unreached));
         }
 
-        var isOn = pointer is { } put && Reachable(all, put) is var tip && all.SpotAt(tip.X, tip.Y) == Spots.Throw;
+        var isOn = pointsAt == Spots.Throw;
         var x = box.Position.X + sizes.KeyHeight(GuiText.Key) + sizes.KeyGap;
         Words(GuiPart.Bag, "throw", item.Title, x, box.GetCenter().Y, GuiText.Small, isOn ? GuiTone.White : GuiTone.Dimmed);
         if (isOn)
@@ -187,18 +177,4 @@ internal sealed partial class GuiLayout
 
     private void CornersOf(string name, Rect2 box) =>
         Corners(GuiPart.Bag, box with { Position = box.Position + (Vector2.One * sizes.Hairline / 2) }, Vector2.One * sizes.KeyGap, name);
-
-    // Where it was put, or on the chosen square, beside the name's second word and over the number. A dot goes along with it
-    // while it holds something, and the corners stay where that lies.
-    private void Pointer(BagPlaces all, Rect2 chosen)
-    {
-        var beside = new Vector2(chosen.End.X - (2 * sizes.Arrow.X) - (sizes.Arrow.X / 2), chosen.Position.Y + sizes.SmallGap + sizes.LineOf(GuiText.Small) + sizes.Hairline);
-        var tip = (pointer is { } put ? Reachable(all, put) : beside).Round();
-        var (foot, aside) = (tip + new Vector2(0, sizes.Arrow.Y), tip + (Vector2.One * sizes.Arrow.X));
-        marks.Add(new ArrowMark(GuiPart.Bag, "pointer", Around(foot, tip, aside), GuiTone.White, foot, tip, aside));
-        if (holds)
-        {
-            Dot(GuiPart.Bag, "held", aside.X + (sizes.Dot / 2), foot.Y, sizes.Dot, true);
-        }
-    }
 }

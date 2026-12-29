@@ -23,8 +23,6 @@ public partial class Match
     // How much of the camera's turn beside the heading the gamepad's own button for looking round has made, in degrees: that much it gives back.
     private double padsOffset;
 
-    // Whether the pointer is beside the squares of the open bag. The drawn one stops at their edge.
-    private bool pointsAtNothing;
     private string mouseSaid = "rests";
 
     private bool Drags => mouseHand.Does is MouseDoes.Looks or MouseDoes.Turns;
@@ -81,8 +79,7 @@ public partial class Match
             PressOnWindow();
             if (bagOpen)
             {
-                PointInBag(at);
-                HandInBag(true);
+                HandInBag(true, at);
             }
         }
 
@@ -96,8 +93,7 @@ public partial class Match
         HearTurn();
         if (bagOpen && side == MouseSide.Left && mouseHand.Does == MouseDoes.OnWindow)
         {
-            PointInBag(at);
-            HandInBag(false);
+            HandInBag(false, at);
         }
 
         mouseHand.Up(side, now);
@@ -119,8 +115,9 @@ public partial class Match
             padsOffset = 0;
             Look(mouseHand.TurnsBy.X * CameraSettings.MouseDegreesPerPixel, mouseHand.TurnsBy.Y * CameraSettings.MouseDegreesPerPixel);
         }
-        else if (PointsInBag)
+        else if (PointsInBag && (dx, dy) != (0, 0))
         {
+            // Its own way back after a drag is no move of the hand.
             PointInBag(motion.Position);
         }
     }

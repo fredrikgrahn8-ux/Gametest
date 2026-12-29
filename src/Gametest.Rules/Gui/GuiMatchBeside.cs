@@ -30,7 +30,7 @@ public static partial class GuiMatch
         return OpenBeside(sees) is not null;
     }
 
-    /// <summary>The first filled square beside the bag, which the pointer is to stand on when it opens; null when nothing lies there, or it is shut.</summary>
+    /// <summary>The first filled square beside the bag, which is chosen when it opens; null when nothing lies there, or it is shut.</summary>
     /// <param name="sees">What the client knows.</param>
     public static int? FirstBeside(ClientSees sees)
     {

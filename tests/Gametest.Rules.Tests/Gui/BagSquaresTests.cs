@@ -2,7 +2,7 @@ using Gametest.Rules.Gui;
 
 namespace Gametest.Rules.Tests.Gui;
 
-// Where the squares of the open bag are: what the mouse points at, and where the pointer is when they move under it.
+// Where the squares of the open bag are: what the mouse points at, and when they have moved under it.
 public class BagSquaresTests
 {
     // As at 1920 x 1080: eight in a row, 1022 wide with the last line beside them.
@@ -45,56 +45,15 @@ public class BagSquaresTests
         Assert.Null(squares.SlotAt(squares.Left, squares.Top + (squares.Rows * squares.High)));
     }
 
-    [Theory]
-    [InlineData(-5_000, -5_000, 0)]
-    [InlineData(5_000, -5_000, 7)]
-    [InlineData(-5_000, 5_000, 8)]
-    [InlineData(5_000, 5_000, 15)]
-    public void ThePointerStopsAtTheOutermostSquares(float x, float y, int slot)
-    {
-        var (atX, atY) = Eight.Inside(x, y);
-        Assert.Equal(slot, Eight.SlotAt(atX, atY));
-        Assert.Equal((atX, atY), Eight.Inside(atX, atY));
-    }
-
     // Beside the two that are too many there is nothing to point at.
     [Fact]
     public void BesideAShortLastRowThereIsNoSquare()
     {
         var squares = Of(1024, last: 17);
-        var (x, y) = squares.Inside(5_000, 5_000);
-        Assert.Null(squares.SlotAt(x, y));
+        var y = squares.Bottom - 1;
+        Assert.Null(squares.SlotAt(squares.Edge(2), y));
+        Assert.Null(squares.SlotAt(squares.Edge(squares.InRow) - 1, y));
         Assert.Equal(17, squares.SlotAt(squares.Edge(2) - 1, y));
-    }
-
-    // A notice with its explanation pushes the squares 66 pixels down, most of a square, and lets them up again when it goes.
-    [Theory]
-    [InlineData(66)]
-    [InlineData(-66)]
-    [InlineData(250)]
-    public void ThePointerGoesAlongWhenTheSquaresMove(float down)
-    {
-        var moved = Eight with { Top = Eight.Top + down };
-        for (var slot = 0; slot < Eight.Count; slot++)
-        {
-            var (left, top, right, bottom) = Eight.Of(slot);
-            foreach (var (x, y) in new[] { (left, top), ((left + right) / 2, (top + bottom) / 2), (right - 1, bottom - 1) })
-            {
-                var (atX, atY) = moved.Follow(Eight, x, y);
-                Assert.Equal((x, y + down), (atX, atY));
-                Assert.Equal(slot, moved.SlotAt(atX, atY));
-            }
-        }
-    }
-
-    // The row with the ones too many goes away while the pointer is on it: it is then on the last row there is.
-    [Fact]
-    public void ThePointerIsNeverLeftOutsideTheSquares()
-    {
-        var more = Of(1024, last: 17);
-        var (left, top, _, _) = more.Of(17);
-        var (x, y) = Eight.Follow(more, left, top);
-        Assert.Equal(9, Eight.SlotAt(x, y));
     }
 
     // With the silo open: every heading, line and square in a place of its own, inside the window, also when what is said at the top
@@ -210,10 +169,11 @@ public class BagSquaresTests
 
     private static BagPlaces OpenIn(BagRoom room, bool withSilo, bool throws) => withSilo ? BagPlaces.WithBox(room, 3, 2, throws) : BagPlaces.Alone(room, 3, throws);
 
+    // The pointer goes where the hand puts it, and every place is where it is drawn: the squares of both sides, and the line that throws away.
     [Theory]
     [InlineData(1152, 648)]
     [InlineData(960, 1080)]
-    public void ThePointerReachesTheBoxAndTheTarget(int wide, int high)
+    public void EveryPlaceIsPointedAtWhereItIs(int wide, int high)
     {
         var held = BagPlaces.WithBox(RoomIn(wide, high, 0), 3, 2, throws: true);
         foreach (var spot in Enumerable.Range(0, 16).Concat(Enumerable.Range(0, 16).Select(i => Spots.BoxFirst - i)).Append(Spots.Throw))
@@ -221,27 +181,22 @@ public class BagSquaresTests
             var (left, top, right, bottom) = held.Of(spot);
             foreach (var (x, y) in new[] { (left, top), ((left + right) / 2, (top + bottom) / 2), (right - 1, bottom - 1) })
             {
-                Assert.Equal((x, y), held.Reachable(x, y));
                 Assert.Equal(spot, held.SpotAt(x, y));
             }
         }
+    }
 
-        // From the tool in the bag to the silo and on to the line, three pixels at a time: what lies between holds nobody back.
-        var (atX, atY) = Middle(held, 0);
-        foreach (var to in new[] { Spots.BoxFirst - 5, Spots.Throw, 0 })
-        {
-            var (toX, toY) = Middle(held, to);
-            for (var i = 0; i < 2_000 && held.SpotAt(atX, atY) != to; i++)
-            {
-                (atX, atY) = held.Reachable(atX + Math.Clamp(toX - atX, -3, 3), atY + Math.Clamp(toY - atY, -3, 3));
-            }
-
-            Assert.Equal(to, held.SpotAt(atX, atY));
-        }
-
-        // And never out of it all.
-        Assert.Equal((held.Bag.Left, Math.Min(held.Bag.Top, held.Box!.Top)), held.Reachable(-5_000, -5_000));
-        Assert.Equal(held.Throw!.Top + held.Throw.High - 1, held.Reachable(5_000, 5_000).Y);
+    // Outside all of it nothing is pointed at, however near: what is let go there stays where it lay.
+    [Theory]
+    [InlineData(1152, 648)]
+    [InlineData(960, 1080)]
+    public void OutsideTheWindowsNothingIsPointedAt(int wide, int high)
+    {
+        var held = BagPlaces.WithBox(RoomIn(wide, high, 0), 3, 2, throws: true);
+        var (_, throwY) = Middle(held, Spots.Throw);
+        (float X, float Y)[] all = [(held.Bag.Left - 1, held.Bag.Top + 5), (held.Right, held.Box!.Top + 5), (held.Bag.Left - 1, throwY), (held.Bag.Left + 5, held.Throw!.Top + held.Throw.High), (-5_000, -5_000), (5_000, 5_000)];
+        Assert.All(all, p => Assert.Null(held.SpotAt(p.X, p.Y)));
+        Assert.All(all, p => Assert.False(held.Covers(p.X, p.Y)));
     }
 
     [Theory]
@@ -260,34 +215,25 @@ public class BagSquaresTests
         Assert.Null(free.SpotAt(x, y));
         Assert.Throws<ArgumentOutOfRangeException>(() => free.Of(Spots.Throw));
 
-        // Nothing else moves for it, and the pointer that was on it is let in again.
+        // Nothing else moves for it: a drag that has begun is on what it was on.
         Assert.Equal(held with { Throw = null }, free);
-        var after = free.Follow(held, x, y)!.Value;
-        Assert.True(after.Y < free.Under);
-        Assert.Equal(after, free.Reachable(after.X, after.Y));
+        Assert.False(BagPlaces.HaveMoved(free, held));
+        Assert.False(BagPlaces.HaveMoved(held, free));
     }
 
-    // What is said at the top takes some of a low window's height: the squares go down and are lower, and the pointer is on the one it was on.
+    // What is said at the top pushes the squares down, and in a low window they are lower too: another may be under a pointer that stood still.
     [Theory]
     [InlineData(1152, 648, 95, false)]
     [InlineData(960, 1040, 95, true)]
     [InlineData(1920, 1080, 66, false)]
-    public void ThePointerGoesAlongOnBothSides(int wide, int high, float news, bool lower)
+    public void WhatIsSaidAtTheTopMovesTheSquares(int wide, int high, float news, bool lower)
     {
         var (before, after) = (BagPlaces.WithBox(RoomIn(wide, high, 0), 3, 2, true), BagPlaces.WithBox(RoomIn(wide, high, news), 3, 2, true));
         Assert.NotEqual(before.Box!.Top, after.Box!.Top);
         Assert.Equal(lower, after.Bag.High < before.Bag.High);
-        foreach (var spot in Enumerable.Range(0, 16).SelectMany(i => new[] { i, Spots.BoxFirst - i }).Append(Spots.Throw))
-        {
-            var ((x, y), bottom) = (Middle(before, spot), before.Of(spot).Bottom);
-            foreach (var at in new[] { y, bottom - 2 })
-            {
-                var there = after.Follow(before, x, at)!.Value;
-                Assert.Equal(spot, after.SpotAt(there.X, there.Y));
-                var back = before.Follow(after, there.X, there.Y)!.Value;
-                Assert.Equal(spot, before.SpotAt(back.X, back.Y));
-            }
-        }
+        Assert.True(BagPlaces.HaveMoved(before, after));
+        Assert.True(BagPlaces.HaveMoved(after, before));
+        Assert.False(BagPlaces.HaveMoved(before, before with { }));
     }
 
     // A countdown stands under the bag with the camera over the left shoulder: it matters more, and the squares give way before the line does.
@@ -303,15 +249,21 @@ public class BagSquaresTests
         Assert.Null(BagPlaces.Alone(room with { Bottom = alone.Throw.Top + alone.Throw.High - 1 }, 3, throws: true).Throw);
     }
 
-    // When the silo opens or shuts the squares are others, and the pointer goes to what is chosen.
+    // The bag opens or shuts, the silo beside it does, or one more lies there than the law lets in: the squares are others.
     [Fact]
-    public void ThePointerDoesNotGoAlongWhenTheSiloOpensOrShuts()
+    public void WhatOpensOrShutsMovesTheSquares()
     {
         var room = RoomIn(960, 1080, 0);
         var (open, shut) = (BagPlaces.WithBox(room, 3, 2, false), BagPlaces.Alone(room, 3, false));
-        Assert.Null(open.Follow(shut, room.Left + 5, shut.Bag.Top + 5));
-        Assert.Null(shut.Follow(open, room.Left + 5, open.Bag.Top + 5));
-        Assert.NotNull(shut.Follow(shut, room.Left + 5, shut.Bag.Top + 5));
+        Assert.True(BagPlaces.HaveMoved(null, shut));
+        Assert.True(BagPlaces.HaveMoved(shut, null));
+        Assert.True(BagPlaces.HaveMoved(shut, open));
+        Assert.True(BagPlaces.HaveMoved(open, shut));
+        Assert.True(BagPlaces.HaveMoved(shut, BagPlaces.Alone(room, 16, false)));
+
+        // What lies there and how much is not their place.
+        Assert.False(BagPlaces.HaveMoved(shut, BagPlaces.Alone(room, 9, false)));
+        Assert.False(BagPlaces.HaveMoved(null, null));
     }
 
     private static (float X, float Y) Middle(BagPlaces places, int spot)

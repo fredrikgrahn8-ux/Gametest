@@ -17,21 +17,19 @@ internal sealed partial class GuiLayout
     private readonly GuiSizes sizes;
     private readonly Rect2 target;
     private readonly bool figureIsRight;
-    private readonly Vector2? pointer;
-    private readonly bool holds;
+    private readonly int? pointsAt;
 
     // What stands before the key of the card, and where the card begins with it; without a card, the window's end.
     private string keySays = string.Empty;
     private float cardBegins;
 
-    private GuiLayout(Vector2 window, Rect2 target, bool figureIsRight, Vector2? pointer = null, bool holds = false)
+    private GuiLayout(Vector2 window, Rect2 target, bool figureIsRight, int? pointsAt = null)
     {
         sizes = new GuiSizes(window);
         cardBegins = window.X;
         this.target = target;
         this.figureIsRight = figureIsRight;
-        this.pointer = pointer;
-        this.holds = holds;
+        this.pointsAt = pointsAt;
     }
 
     /// <summary>The marks for the items, and all that can be pointed at in the open bag, or null for nothing.</summary>
@@ -39,12 +37,11 @@ internal sealed partial class GuiLayout
     /// <param name="window">The view's size.</param>
     /// <param name="target">Where the target is seen, in the view's pixels.</param>
     /// <param name="figureIsRight">Whether the player's own figure stands in the right half, as it does with the camera over the left shoulder.</param>
-    /// <param name="pointer">Where the pointer in the open bag was put, or null for on the chosen square.</param>
-    /// <param name="holds">Whether the pointer holds the chosen thing.</param>
+    /// <param name="pointsAt">What the pointer in the open bag is on, by <see cref="Spots"/>, or null for none of its places.</param>
     public static (IReadOnlyList<GuiMark> Marks, BagPlaces? Places) Of(
-        IReadOnlyList<GuiItem> items, Vector2 window, Rect2 target, bool figureIsRight, Vector2? pointer, bool holds)
+        IReadOnlyList<GuiItem> items, Vector2 window, Rect2 target, bool figureIsRight, int? pointsAt)
     {
-        var layout = new GuiLayout(window, target, figureIsRight, pointer, holds);
+        var layout = new GuiLayout(window, target, figureIsRight, pointsAt);
         layout.Place(items);
         return (layout.marks, layout.places);
     }

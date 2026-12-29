@@ -116,22 +116,81 @@ public partial class ClientWiringTests
         Assert.Contains("mouseHand.Down(side, screen?.IsOnWindow(at) == true, now) == MouseDoes.OnWindow", InMouse("private void GoesDown("), StringComparison.Ordinal);
         Assert.Contains("private bool PointsInBag => bagOpen && !Drags;", Mouse, StringComparison.Ordinal);
         Assert.Contains("private bool Drags => mouseHand.Does is MouseDoes.Looks or MouseDoes.Turns;", Mouse, StringComparison.Ordinal);
-        Assert.Matches(@"else if \(PointsInBag\)\n +\{\n +PointInBag\(motion\.Position\);\n", InMouse("private void Moves("));
 
-        // Beside the squares nothing is under the pointer, though the drawn arrow stops at their edge.
+        // Where the hand moves it is where it is, and not the way back after a drag.
+        Assert.Matches(@"else if \(PointsInBag && \(dx, dy\) != \(0, 0\)\)\n +\{\n +//[^\n]*\n +PointInBag\(motion\.Position\);\n", InMouse("private void Moves("));
         var points = Body("private void PointInBag(Vector2 at)");
-        Assert.Contains("screen.Point(at);\n        pointsAtNothing = screen.SlotAt(at) is null;", points, StringComparison.Ordinal);
+        Assert.Contains("pointerRests.Moved(at.X, at.Y);", points, StringComparison.Ordinal);
         Assert.DoesNotMatch(@"\bLook\(", points);
-        Assert.Contains("screen?.PointedAt is not { } at ? chosenSlot : pointsAtNothing ? null : screen.SlotAt(at);", OnScreen, StringComparison.Ordinal);
     }
 
     [Fact]
     public void OnlyTheLeftButtonReachesTheBag()
     {
-        const string AtTheBag = @"\n +PointInBag\(at\);\n +HandInBag\({0}\);";
+        const string AtTheBag = @"\n +HandInBag\({0}, at\);";
         Assert.Matches(@"== MouseDoes\.OnWindow && side == MouseSide\.Left\)\n +\{\n +PressOnWindow\(\);\n +if \(bagOpen\)\n +\{" + AtTheBag.Replace("{0}", "true", StringComparison.Ordinal), InMouse("private void GoesDown("));
         Assert.Matches(@"if \(bagOpen && side == MouseSide\.Left && mouseHand\.Does == MouseDoes\.OnWindow\)\n +\{" + AtTheBag.Replace("{0}", "false", StringComparison.Ordinal), InMouse("private void GoesUp("));
         Assert.Equal(2, MatchFiles.Sum(f => f.Split(" HandInBag(").Length - 1) - 1);
+    }
+
+    // For E and the wheel a pointer that has not moved leaves the choice as it is. For the button it is on nothing: a press there that lifted
+    // the chosen thing could end on the line that throws away.
+    [Fact]
+    public void WhereTheButtonIsIsNeverTheChosenOne()
+    {
+        var hand = Body("private void HandInBag(bool down, Vector2 at)");
+        var asks = hand.IndexOf("BagDrop.Of(", StringComparison.Ordinal);
+        Assert.True(asks > 0, "client/MatchGui.cs no longer asks what a drag does the way this test reads it: change the test with it");
+        Assert.DoesNotContain("chosenSlot", hand[..asks], StringComparison.Ordinal);
+        Assert.DoesNotContain("SlotPointedAt", hand, StringComparison.Ordinal);
+        InOrder(hand, ["bagHand.Down(SlotUnderPointer);", "bagHand.Up(SlotUnderPointer)"]);
+        Assert.Contains("private int? SlotUnderPointer => pointerRests.At is var (x, y) ? screen?.SlotAt(new Vector2(x, y)) : null;", OnScreen, StringComparison.Ordinal);
+        Assert.Contains("private int? SlotPointedAt => pointerRests.At is null ? chosenSlot : SlotUnderPointer;", OnScreen, StringComparison.Ordinal);
+
+        // The press is where it is told to be, and is no move of its own.
+        Assert.Matches(@"if \(pointerRests\.At is not null\)\n +\{\n +pointerRests\.Moved\(at\.X, at\.Y\);\n +\}[\s\S]*bagHand\.Down\(", hand);
+        Assert.Equal(2, MatchFiles.Sum(f => f.Split("pointerRests.Moved(").Length - 1));
+    }
+
+    // Opened, shut, pushed down by what is said, a thing gone over, or chosen with the wheel: what is under the pointer then was not pointed at.
+    [Fact]
+    public void ThePointerShiftsWithTheSquares()
+    {
+        Assert.Contains("screen.SquaresMove += pointerRests.Shifted;", Body("private Control MakeScreen(Node hud)"), StringComparison.Ordinal);
+        Assert.Matches(@"if \(BagPlaces\.HaveMoved\(before, places\)\)\n +\{\n +SquaresMove\?\.Invoke\(\);\n", ClientProject.RepoFile("client", "Gui", "GuiView.cs").ReplaceLineEndings("\n"));
+        Assert.Contains("view.SquaresMove += () => SquaresMove?.Invoke();", ClientProject.RepoFile("client", "Gui", "MatchScreen.cs"), StringComparison.Ordinal);
+
+        Assert.Matches(@"if \(besideOpen\.HasTurned\(sees\)\)\n +\{[^}]*pointerRests\.Shifted\(\);\n +\}", Body("private void LookAtScreen(ulong now)"));
+        Assert.Contains("Choose(GuiMatch.ChooseNext(sees, up));\n            pointerRests.Shifted();\n", Body("private bool WheelChooses(bool up)"), StringComparison.Ordinal);
+        InOrder(Body("private void Cross(int spot)"), ["connection?.SendReliable(press);", "pointerRests.Shifted();"]);
+        Assert.Contains("bagHand.Asks(move.From, sees);\n                pointerRests.Shifted();\n", Body("private void HandInBag(bool down, Vector2 at)"), StringComparison.Ordinal);
+
+        // What is under it is looked at anew when the squares are drawn: the line that throws away is there only then.
+        InOrder(Body("private void LookAtScreen(ulong now)"), ["screen.Show(", "screen.Point(SlotUnderPointer);"]);
+    }
+
+    // The machine's own pointer has the game's shape, so there is one, and it does not come after the hand.
+    [Fact]
+    public void TheBagDrawsNoArrow()
+    {
+        foreach (var file in new[] { "GuiLayoutBeside.cs", "GuiLayoutBag.cs" })
+        {
+            Assert.DoesNotContain("ArrowMark", ClientProject.RepoFile("client", "Gui", file), StringComparison.Ordinal);
+        }
+
+        Assert.Equal(["GuiPointer.cs"], ClientProject.Code().Where(f => f.Text.Contains("SetCustomMouseCursor(", StringComparison.Ordinal)).Select(f => Path.GetFileName(f.File)));
+        Assert.Contains("Resized += () => GuiPointer.Shape(Size);", ClientProject.RepoFile("client", "Gui", "MatchScreen.cs"), StringComparison.Ordinal);
+        Assert.Contains("        GuiPointer.Shape(Size);\n", ClientProject.RepoFile("client", "Gui", "MatchScreen.cs").ReplaceLineEndings("\n"), StringComparison.Ordinal);
+    }
+
+    // Nothing brings the place back to the nearest square: outside them it is on none, and what is let go there stays where it lay (BagHandTests, BagSquaresTests).
+    [Fact]
+    public void ADragOutOfTheWindowsPutsNothingAnywhere()
+    {
+        Assert.Contains("internal int? SlotAt(Vector2 at) => places?.SpotAt(at.X, at.Y);", ClientProject.RepoFile("client", "Gui", "GuiView.cs"), StringComparison.Ordinal);
+        Assert.Contains("public int? SlotAt(Vector2 at) => view.SlotAt(at);", ClientProject.RepoFile("client", "Gui", "MatchScreen.cs"), StringComparison.Ordinal);
+        Assert.Matches(@"if \(bagHand\.Up\(SlotUnderPointer\) is not \{ \} move\)\n +\{\n +return;\n +\}", Body("private void HandInBag(bool down, Vector2 at)"));
+        Assert.All(ClientProject.Code(), f => Assert.DoesNotContain("places.Reachable(", f.Text, StringComparison.Ordinal));
     }
 
     // It is hidden and held in a drag that turns the view, and at no other time.
@@ -314,9 +373,9 @@ public partial class ClientWiringTests
     [Fact]
     public void TheButtonInTheOpenBagDoesWhatTheRulesSayOfADrag()
     {
-        var hand = Body("private void HandInBag(bool down)");
-        Assert.Contains("bagHand.Down(SlotPointedAt);", hand, StringComparison.Ordinal);
-        Assert.Contains("if (bagHand.Up(SlotPointedAt) is not { } move)", hand, StringComparison.Ordinal);
+        var hand = Body("private void HandInBag(bool down, Vector2 at)");
+        Assert.Contains("bagHand.Down(SlotUnderPointer);", hand, StringComparison.Ordinal);
+        Assert.Contains("if (bagHand.Up(SlotUnderPointer) is not { } move)", hand, StringComparison.Ordinal);
         Assert.Contains("switch (BagDrop.Of(sees, move.From, move.To).Does)", hand, StringComparison.Ordinal);
         Assert.Contains("case DropDoes.Crosses:\n                Cross(move.From);\n                break;", hand, StringComparison.Ordinal);
         Assert.Contains("case DropDoes.AsksToThrow:\n                bagHand.Asks(move.From, sees);\n", hand, StringComparison.Ordinal);
@@ -325,12 +384,10 @@ public partial class ClientWiringTests
 
         // What was moved is still the chosen one, wherever the pointer has gone before the next frame.
         Assert.Matches(@"case DropDoes\.MovesInBag when bagSlots\.Move\(move\.From, move\.To\):\s+//[^\n]*\s+chosenSlot = move\.To;", hand);
-        Assert.Contains("screen.SlotAt(at)", OnScreen, StringComparison.Ordinal);
-
         // What is held stays the chosen one, whatever the pointer goes over.
         Assert.Contains("Choose(bagHand.Chooses(under));", Body("private void LookAtScreen(ulong now)"), StringComparison.Ordinal);
         Assert.Contains("GuiMatch.Choose(sees, bagHand.Chooses(SlotPointedAt))", Body("private void PointInBag(Vector2 at)"), StringComparison.Ordinal);
-        Assert.Contains("screen.Hold(bagHand.Held is { } held && held == chosenSlot);", Body("private void LookAtScreen(ulong now)"), StringComparison.Ordinal);
+        Assert.Contains("GuiPointer.Held(bagHand.Held is { } held && held == chosenSlot);", Body("private void LookAtScreen(ulong now)"), StringComparison.Ordinal);
     }
 
     // The silo is asked to open with every opening of the bag, by its own key and by E, and to shut however the bag is shut; what is told of it
@@ -345,7 +402,7 @@ public partial class ClientWiringTests
         Assert.Matches(@"if \(open\)\s+\{\s+OpenBag\(now\);", Body("private void ScreenKeys(ulong now)"));
         Assert.Contains("case GuiDo.OpenBeside when !bagOpen:\n                OpenBag(Time.GetTicksMsec());\n                break;", Body("private void Do(GuiDo does)"), StringComparison.Ordinal);
 
-        Assert.Matches(@"if \(!bagOpen\)\n        \{[^}]*screen\.Point\(null\);\n            if \(besideOpen\.Shuts\(\) is \{ \} press\)\n            \{\n                connection\?\.SendReliable\(press\);", Body("private void LookAtScreen(ulong now)"));
+        Assert.Matches(@"if \(!bagOpen\)\n        \{[^}]*pointerRests\.Shifted\(\);\n            if \(besideOpen\.Shuts\(\) is \{ \} press\)\n            \{\n                connection\?\.SendReliable\(press\);", Body("private void LookAtScreen(ulong now)"));
         Assert.Contains("case BesideNow told when welcome is not null:\n                besideOpen.Take(told, (long)Time.GetTicksMsec());\n                screenAtMs = 0;\n", Match.ReplaceLineEndings("\n"), StringComparison.Ordinal);
         Assert.Contains("BagOpen = bagOpen && !besideOpen.Waits((long)now),", OnScreen, StringComparison.Ordinal);
         Assert.Contains("Beside = besideOpen.Told,\n        BesideAtMs = besideOpen.ToldAtMs,\n        BesideSlots = besideOpen.Slots,\n", OnScreen, StringComparison.Ordinal);
@@ -358,7 +415,7 @@ public partial class ClientWiringTests
         var look = Body("private void LookAtScreen(ulong now)");
         string[] order =
         [
-            "sees = SeesNow(now);", "bagHand.Look(sees);", "if (besideOpen.HasTurned(sees))", "chosenSlot = GuiMatch.FirstBeside(sees) ?? chosenSlot;\n                screen.Point(null);",
+            "sees = SeesNow(now);", "bagHand.Look(sees);", "if (besideOpen.HasTurned(sees))", "chosenSlot = GuiMatch.FirstBeside(sees) ?? chosenSlot;\n                pointerRests.Shifted();",
             "Choose(bagHand.Chooses(under));", "sees = sees with { HeldSpot = bagHand.Held, AskedSpot = bagHand.Asked };", "screenState = GuiMatch.StateOf(sees);",
         ];
         var places = order.Select(o => look.IndexOf(o, StringComparison.Ordinal)).ToArray();
@@ -397,7 +454,7 @@ public partial class ClientWiringTests
     [Fact]
     public void ThePointerIsWhereTheChoiceIs()
     {
-        Assert.Matches(@"if \(under == before && chosenSlot != before\)\n +\{[^}]*screen\.Point\(null\);\n +\}", Body("private void LookAtScreen(ulong now)"));
+        Assert.Matches(@"if \(under == before && chosenSlot != before\)\n +\{[^}]*pointerRests\.Shifted\(\);\n +\}", Body("private void LookAtScreen(ulong now)"));
         Assert.Matches(@"if \(does == WheelDo\.Choose && bagHand\.Held is not null\)\n +\{[^}]*return true;\n +\}", Body("private bool WheelChooses(bool up)"));
     }
 
@@ -413,7 +470,7 @@ public partial class ClientWiringTests
 
         // Before the return for the only window.
         Assert.Matches(@"_Notification\(int what\)\n    \{\n        if \(what == NotificationWMWindowFocusOut\)\n        \{[^}]*MouseIsLetGo\(putBack: false\);", match);
-        Assert.Matches(@"if \(!bagOpen\)\n        \{[^}]*bagHand\.LetGo\(\);\n            screen\.Point\(null\);\n", Body("private void LookAtScreen(ulong now)"));
+        Assert.Matches(@"if \(!bagOpen\)\n        \{[^}]*bagHand\.LetGo\(\);\n            pointerRests\.Shifted\(\);\n", Body("private void LookAtScreen(ulong now)"));
 
         // The bag closes when the line is lost: a press would hold something in a bag that nobody sees.
         var lost = match.IndexOf("        lostBecause = reason;\n", StringComparison.Ordinal);

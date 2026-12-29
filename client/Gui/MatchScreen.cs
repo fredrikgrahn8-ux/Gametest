@@ -17,6 +17,9 @@ public partial class MatchScreen : Control
     private string told = "";
     private bool still;
 
+    /// <summary>The squares of the open bag have come, gone or moved, whatever moved them: a pointer that stood still can be on another.</summary>
+    public event Action? SquaresMove;
+
     /// <summary>What is on the screen now.</summary>
     public IReadOnlyList<GuiItem> Items => shown.Items;
 
@@ -33,6 +36,9 @@ public partial class MatchScreen : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
         AddChild(view);
+        view.SquaresMove += () => SquaresMove?.Invoke();
+        Resized += () => GuiPointer.Shape(Size);
+        GuiPointer.Shape(Size);
         still = view.Still;
         shown = ScreenShown.For(Learned.Read(Godot.FileAccess.FileExists(file) ? Godot.FileAccess.GetFileAsString(file) : null));
     }
@@ -65,20 +71,9 @@ public partial class MatchScreen : Control
     /// <param name="targetAt">Where the target is seen.</param>
     public void Follow(Rect2 targetAt) => view.Show(Items, targetAt);
 
-    /// <summary>Where the pointer in the open bag was put; null while it stands on the chosen square by itself.</summary>
-    public Vector2? PointedAt => view.PointedAt;
-
-    /// <summary>Puts the pointer in the open bag somewhere; it stops at the edge of what can be pointed at.</summary>
-    /// <param name="at">Where, or null for on the chosen square, whichever that is.</param>
-    public void Point(Vector2? at) => view.Point(at);
-
-    /// <summary>Moves the pointer from where it is seen.</summary>
-    /// <param name="by">How far.</param>
-    public void MovePointer(Vector2 by) => view.MovePointer(by);
-
-    /// <summary>Shows whether the pointer in the open bag holds the chosen thing.</summary>
-    /// <param name="holds">Whether it does.</param>
-    public void Hold(bool holds) => view.Holds = holds;
+    /// <summary>Says what the pointer in the open bag is on: the line that throws away shows it.</summary>
+    /// <param name="spot">The place, by <see cref="Spots"/>, or null for none of them.</param>
+    public void Point(int? spot) => view.PointsAt = spot;
 
     /// <summary>What is at a place in the open bag, by <see cref="Spots"/>, or null for nothing.</summary>
     /// <param name="at">The place.</param>

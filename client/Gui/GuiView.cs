@@ -79,14 +79,14 @@ public partial class GuiView : Control
         }
     }
 
+    /// <summary>The squares of the open bag have come, gone or moved.</summary>
+    internal event Action? SquaresMove;
+
     /// <summary>All that can be pointed at in the open bag, or null for nothing.</summary>
     internal BagPlaces? Places => places;
 
-    /// <summary>Where the pointer in the open bag was put, as near as it can be; null while it stands on the chosen one by itself.</summary>
-    internal Vector2? PointedAt { get; private set; }
-
-    /// <summary>Whether the pointer in the open bag holds the chosen thing.</summary>
-    internal bool Holds
+    /// <summary>What the pointer in the open bag is on, by <see cref="Spots"/>, or null for none of its places.</summary>
+    internal int? PointsAt
     {
         get;
         set
@@ -141,28 +141,6 @@ public partial class GuiView : Control
         items = now;
         target = targetAt;
         Place();
-    }
-
-    /// <summary>Puts the pointer in the open bag somewhere; it stops at the edge of what can be pointed at.</summary>
-    /// <param name="at">Where, in the view's pixels, or null for on the chosen square, whichever that is.</param>
-    internal void Point(Vector2? at)
-    {
-        var put = at is { } place && places is not null ? GuiLayout.Reachable(places, place) : (Vector2?)null;
-        if (put != PointedAt)
-        {
-            PointedAt = put;
-            Place();
-        }
-    }
-
-    /// <summary>Moves the pointer from where it is seen; without squares there is none.</summary>
-    /// <param name="by">How far, in the view's pixels.</param>
-    internal void MovePointer(Vector2 by)
-    {
-        if ((PointedAt ?? Marks.OfType<ArrowMark>().FirstOrDefault(m => m.Part == GuiPart.Bag)?.Tip) is { } from)
-        {
-            Point(from + by);
-        }
     }
 
     /// <summary>What is at a place, by <see cref="Spots"/>, or null for nothing that can be pointed at.</summary>
@@ -250,16 +228,12 @@ public partial class GuiView : Control
         }
         else
         {
-            (marks, places) = GuiLayout.Of(items, Size, target, FigureIsRight, PointedAt, Holds);
+            (marks, places) = GuiLayout.Of(items, Size, target, FigureIsRight, PointsAt);
         }
 
-        if (PointedAt is { } at && places != before)
+        if (BagPlaces.HaveMoved(before, places))
         {
-            // The pointer goes along with the squares when what is said over them comes or goes, and is gone with them, and when what
-            // is open beside the bag opens or shuts: then every square is another.
-            PointedAt = places is null || before is null ? null : Followed(places, before, at);
-            Place();
-            return;
+            SquaresMove?.Invoke();
         }
 
         Leave(marks);
@@ -286,8 +260,6 @@ public partial class GuiView : Control
             Redraw();
         }
     }
-
-    private static Vector2? Followed(BagPlaces now, BagPlaces before, Vector2 at) => now.Follow(before, at.X, at.Y) is var (x, y) ? new Vector2(x, y) : null;
 
     // What is gone fades, but never through what comes in its place: then it is away before that is seen.
     private void Leave(IReadOnlyList<GuiMark> marks)

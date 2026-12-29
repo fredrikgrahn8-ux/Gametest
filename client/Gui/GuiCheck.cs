@@ -37,8 +37,9 @@ public partial class GuiCheck : Node
     private const int HeldOver = 14;
     private const int HeldBeside = Spots.BoxFirst - 9;
 
-    // So many movements of the mouse from one square to another.
-    private const int StepsAcross = 60;
+    // The widest and highest picture that Godot gives a machine's pointer, and how far outside the tip its edge may begin.
+    private const int PointerAtMost = 256;
+    private const int PointerEdgeAtMost = 4;
 
     // The end of the names of the moments where it is held over the line that throws away.
     private const string AndOver = ", under the pointer";
@@ -208,8 +209,9 @@ public partial class GuiCheck : Node
             [(GuiStyle.ComeAndGoSeconds <= limits.ComeAndGoAtMostSeconds, Text($"at most {limits.ComeAndGoAtMostSeconds} s"))],
             Text($"gui: comes and goes in {GuiStyle.ComeAndGoSeconds} s: "));
         await NoGhosts();
-        await PointerFollows();
+        await WhatIsHeldKeepsItsSquare();
         await PointerReachesAll();
+        PointerHasItsShape();
         await NamesAreClearOfTheFrame();
         IReadOnlyList<string> windows = asked is null ? [.. limits.Windows, SideBySide] : [asked];
         foreach (var size in windows.Select(ReadSize))
@@ -323,80 +325,96 @@ public partial class GuiCheck : Node
         Ask([(ghosts.Count == 0, $"nothing old through what is new: {string.Join(" | ", ghosts.Distinct().Take(4))}")], Text($"gui: {states.Count * states.Count} changes from one moment to another: "));
     }
 
-    // What is said over the open bag, and Alt, push the squares down: the pointer stays on the one it was on, and so does what is chosen.
-    private async Task PointerFollows()
+    // What is said over the open bag, and Alt, push the squares down: a pointer put on one of them is on that one wherever it is, and the
+    // corners stay round what is held. That the squares moved is told each time, so that a pointer that stood still is on nothing.
+    private async Task WhatIsHeldKeepsItsSquare()
     {
+        const int Held = 12;
         foreach (var size in new[] { limits.Windows[0], limits.Windows[^1], FourInARow })
         {
             viewport.Size = ReadSize(size);
             await Picture();
-            var bag = BagWith(12, 5, 100) with { ChosenSlot = 12 };
+            var bag = BagWith(12, 5, 100) with { ChosenSlot = Held, HeldSlot = Held };
             var heard = bag with { Notice = From(GuiSide.Left) };
             view.Show(GuiNow.Of(bag, GuiNow.LearnedOf(heard), false));
-            PointAt(HeldOver);
-            var on = new List<string>();
-            var tops = new HashSet<float>();
+            var (on, round, tops, told, moves) = (new List<string>(), new List<string>(), new HashSet<float>(), 0, 0);
+            void Tell() => told++;
+            view.SquaresMove += Tell;
             foreach (var (state, learned, alt) in new[] { (heard, GuiNow.LearnedOf(heard), false), (heard, Learned.Nothing, false), (bag, Learned.Nothing, true), (bag, GuiNow.LearnedOf(heard), false) })
             {
+                var before = view.Places!.Bag.Top;
                 view.Show(GuiNow.Of(state, learned, alt));
-                on.Add(view.PointedAt is { } at && view.SlotAt(at) is { } slot ? Text($"{slot}") : "none");
-                tops.Add(view.Places?.Bag.Top ?? 0);
+                moves += view.Places!.Bag.Top == before ? 0 : 1;
+                on.Add(Text($"{view.SlotAt(MiddleOf(HeldOver))}"));
+                round.AddRange(view.Marks.OfType<CornerMark>().Where(m => m.Part == GuiPart.Bag).Select(m => Text($"{view.SlotAt(m.Box.GetCenter())}")));
+                tops.Add(view.Places!.Bag.Top);
             }
 
-            view.Point(null);
+            view.SquaresMove -= Tell;
             view.Show([]);
             Ask(
-                [(tops.Count > 1, "squares that move"), (on.TrueForAll(o => o == Text($"{HeldOver}")), Text($"the pointer on square {HeldOver} all the time"))],
+                [(tops.Count > 1, "squares that move"), (on.TrueForAll(o => o == Text($"{HeldOver}")), Text($"the pointer on square {HeldOver} all the time")), (round.Count == 4 * on.Count && round.TrueForAll(o => o == Text($"{Held}")), "four corners round the held one all the time"), (told == moves && moves > 0, Text($"told of {moves} moves and not {told}"))],
                 Text($"gui: {size}, the bag pushed to {tops.Count} places: the pointer is on {string.Join(", ", on)}: "));
         }
     }
 
-    // The mouse a little at a time, as a hand moves it: from the bag to every square beside it and to the line that throws away, and back.
-    // Nothing is there but while something is held, and what opens or shuts puts the pointer back on what is chosen.
+    // A pointer put on every square of both sides and on the line that throws away, as the hand puts it there. That line is there only while
+    // something is held, and nothing moves for it; what opens or shuts moves the squares.
     private async Task PointerReachesAll()
     {
         foreach (var size in new[] { limits.Windows[0], limits.Windows[^1], SideBySide, FourInARow })
         {
             viewport.Size = ReadSize(size);
             await Picture();
-            view.Point(null);
             view.Show(GuiNow.Of(WithTheSilo with { HeldSlot = 1 }, Learned.Nothing, false));
-            var missed = new List<int>();
-            foreach (var spot in Enumerable.Range(0, Backpack.Slots).Concat(Enumerable.Range(0, Silo.Squares).Select(i => Spots.BoxFirst - i)).Append(Spots.Throw))
-            {
-                PointAt(1);
-                var (left, top, right, bottom) = view.Places!.Of(spot);
-                var by = ((new Vector2(left + right, top + bottom) / 2) - view.PointedAt!.Value) / StepsAcross;
-                for (var i = 0; i < StepsAcross; i++)
-                {
-                    view.MovePointer(by);
-                }
-
-                if (view.SlotAt(view.PointedAt!.Value) != spot)
-                {
-                    missed.Add(spot);
-                }
-            }
-
+            var all = Enumerable.Range(0, Backpack.Slots).Concat(Enumerable.Range(0, Silo.Squares).Select(i => Spots.BoxFirst - i)).Append(Spots.Throw).ToList();
+            var missed = all.Where(s => MiddleOf(s) is var at && (view.SlotAt(at) != s || !view.IsOnWindow(at) || !new Rect2(Vector2.Zero, viewport.Size).HasPoint(at))).ToList();
             var isThere = view.Places!.Throw is not null;
-            PointAt(HeldBeside);
+            var (moved, letGoAt) = (0, MiddleOf(HeldBeside));
+            void Tell() => moved++;
+            view.SquaresMove += Tell;
             view.Show(GuiNow.Of(WithTheSilo, Learned.Nothing, false));
             var isGone = view.Places!.Throw is null;
-            var stays = view.PointedAt is { } at && view.SlotAt(at) == HeldBeside;
+            var stays = view.SlotAt(letGoAt) == HeldBeside && moved == 0;
             view.Show(GuiNow.Of(WithTheSilo with { Beside = null }, Learned.Nothing, false));
-            var isPutBack = view.PointedAt is null;
+            var isTold = moved == 1;
+            view.SquaresMove -= Tell;
             view.Show([]);
             Ask(
-                [(missed.Count == 0, $"every square reached: not {string.Join(", ", missed)}"), (isThere && isGone, "where to throw only while something is held"), (stays, "the pointer where it was let go"), (isPutBack, "no pointer left where the silo was")],
-                Text($"gui: {size}, from the bag to {Backpack.Slots + Silo.Squares + 1} places in {StepsAcross} steps each: "));
+                [(missed.Count == 0, $"every place reached: not {string.Join(", ", missed)}"), (isThere && isGone, "where to throw only while something is held"), (stays, "all where it was when it was let go"), (isTold, "told that the silo has shut")],
+                Text($"gui: {size}, the pointer on each of {all.Count} places: "));
         }
     }
 
-    // The middle of a square, or of the line that throws away, as the mouse puts the pointer there.
-    private void PointAt(int spot)
+    // The pointer is the machine's, and no picture of the window holds it: its two shapes are drawn and kept here. The tip is what points.
+    private void PointerHasItsShape()
+    {
+        foreach (var size in new[] { limits.Windows[0], limits.Windows[^1], SideBySide })
+        {
+            Vector2 window = ReadSize(size);
+            var (free, held, tip) = (GuiPointer.Picture(window, false), GuiPointer.Picture(window, true), (Vector2I)GuiPointer.Tip(window));
+            var (first, right) = (free.GetUsedRect(), held.GetUsedRect());
+            Ask(
+                [
+                    (free.GetSize() == held.GetSize() && free.GetWidth() <= PointerAtMost && free.GetHeight() <= PointerAtMost, "both of one size that a machine takes"),
+                    (free.GetPixelv(tip).A > 0.5f && tip.X - first.Position.X <= PointerEdgeAtMost && tip.Y - first.Position.Y <= PointerEdgeAtMost, "the tip where it points"),
+                    (right.Size.X > first.Size.X, "a dot beside it while something is held"),
+                ],
+                Text($"gui: {size}, the pointer is {first.Size.X} x {first.Size.Y}, and {right.Size.X} x {right.Size.Y} with something held: "));
+            if (outFolder is not null)
+            {
+                DirAccess.MakeDirRecursiveAbsolute(outFolder);
+                free.SavePng($"{outFolder}/{size}-pointer.png");
+                held.SavePng($"{outFolder}/{size}-pointer-holds.png");
+            }
+        }
+    }
+
+    // The middle of a square, or of the line that throws away.
+    private Vector2 MiddleOf(int spot)
     {
         var (left, top, right, bottom) = view.Places!.Of(spot);
-        view.Point(new Vector2(left + right, top + bottom) / 2);
+        return new Vector2(left + right, top + bottom) / 2;
     }
 
     private async Task MeasureAll(Vector2I size, string name, int moment, GuiState state)
@@ -415,15 +433,7 @@ public partial class GuiCheck : Node
         var items = GuiNow.Of(state, told == Told.Known ? GuiNow.LearnedOf(state) : Learned.Nothing, alt);
         backdrop.Show(moment, GuiBehind.Moment);
         view.Show(items, backdrop.TargetAt);
-        view.Holds = state.HeldSlot is not null;
-        if (view.Holds)
-        {
-            PointAt(name.EndsWith(AndOver, StringComparison.Ordinal) ? Spots.Throw : state.Beside is null ? HeldOver : HeldBeside);
-        }
-        else
-        {
-            view.Point(null);
-        }
+        view.PointsAt = state.HeldSlot is null ? null : name.EndsWith(AndOver, StringComparison.Ordinal) ? Spots.Throw : state.Beside is null ? HeldOver : HeldBeside;
 
         view.LeaveOut([.. limits.CoveredLeavesOut.Select(PartOf)]);
         var covered = await Covered(moment);

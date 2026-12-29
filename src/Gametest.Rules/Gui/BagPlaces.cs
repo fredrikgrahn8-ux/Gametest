@@ -141,36 +141,13 @@ public sealed record BagPlaces(BagSquares Bag, BagSquares? Box, BagLine? Throw)
         : throw new ArgumentOutOfRangeException(nameof(spot), spot, "there is no such place now");
 
     /// <summary>
-    /// The place nearest to one that the pointer can be at. It goes over what lies between the places too, on nothing there: held
-    /// inside them it would never come from one side to the other with a mouse that moves slowly.
+    /// Whether the squares are elsewhere than they were, or others: a pointer that stood still can then be on another. The line that throws
+    /// away comes and goes without moving anything, and is none of them.
     /// </summary>
-    /// <param name="x">From the left.</param>
-    /// <param name="y">From the top.</param>
-    public (float X, float Y) Reachable(float x, float y)
-    {
-        var (left, top) = (Math.Min(Bag.Left, Box?.Left ?? Bag.Left), Math.Min(Bag.Top, Box?.Top ?? Bag.Top));
-        var right = Math.Max(Bag.Edge(Bag.InRow), Box?.Edge(Box.InRow) ?? 0);
-        var bottom = Math.Max(Math.Max(Bag.Bottom, Box?.Bottom ?? 0), Throw is { } line ? line.Top + line.High : 0);
-        return (Math.Clamp(x, left, right - 1), Math.Clamp(y, top, bottom - 1));
-    }
-
-    /// <summary>Where a place is when all has moved (<see cref="BagSquares.Follow"/>): on the same square of the same side.</summary>
-    /// <param name="before">The places as they were.</param>
-    /// <param name="x">Where it was, from the left.</param>
-    /// <param name="y">Where it was, from the top.</param>
-    /// <returns>The place; null when something has opened or shut beside the bag, for then the squares are others.</returns>
-    public (float X, float Y)? Follow(BagPlaces before, float x, float y)
-    {
-        ArgumentNullException.ThrowIfNull(before);
-        if (Box is null != before.Box is null || Bag.InRow != before.Bag.InRow)
-        {
-            return null;
-        }
-
-        return before.SpotAt(x, y) is { } spot && Spots.IsBeside(spot) ? Box!.Follow(before.Box!, x, y)
-            : before.SpotAt(x, y) is { } slot && Spots.IsInBag(slot) ? Bag.Follow(before.Bag, x, y)
-            : Reachable(x + Bag.Left - before.Bag.Left, y + Under - before.Under);
-    }
+    /// <param name="before">The places as they were, or null for none.</param>
+    /// <param name="now">The places as they are, or null for none.</param>
+    public static bool HaveMoved(BagPlaces? before, BagPlaces? now) =>
+        (before is null ? null : before with { Throw = null }) != (now is null ? null : now with { Throw = null });
 
     // Under the line of what is chosen; not where it would stand on what is under the bag, since a countdown there matters more.
     private static BagLine? ThrowUnder(BagRoom room, float under, float width)

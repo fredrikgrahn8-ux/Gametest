@@ -35,6 +35,7 @@ public partial class Match
     private bool bagOpen;
     private readonly BagSlots bagSlots = new();
     private readonly BagHand bagHand = new();
+    private readonly PointerRests pointerRests = new();
     private readonly BesideOpen besideOpen = new();
     private int chosenSlot;
     private bool faulty;
@@ -54,8 +55,11 @@ public partial class Match
     // The way back in is the new screen's also beside the old one, which has no key for it.
     private IReadOnlyList<GuiItem>? Items => screen is null || (oldScreen && screenState.Out is null) ? null : screen.Items;
 
-    // What is under the pointer, by Spots, or null for nothing; the chosen one until the pointer has been put anywhere.
-    private int? SlotPointedAt => screen?.PointedAt is not { } at ? chosenSlot : pointsAtNothing ? null : screen.SlotAt(at);
+    // What is under the pointer, by Spots, or null for nothing, and for a pointer that has not moved since the squares did: what the button is on.
+    private int? SlotUnderPointer => pointerRests.At is var (x, y) ? screen?.SlotAt(new Vector2(x, y)) : null;
+
+    // The same for what is chosen, and so for E and the wheel: there a pointer that has not moved says nothing against the chosen one.
+    private int? SlotPointedAt => pointerRests.At is null ? chosenSlot : SlotUnderPointer;
 
     private int OwnId => welcome?.PlayerId ?? 0;
 
@@ -75,6 +79,7 @@ public partial class Match
         {
             screen = MatchScreen.For(slot);
             screen.Visible = timeline is null;
+            screen.SquaresMove += pointerRests.Shifted;
             hud.AddChild(screen);
         }
 
@@ -92,9 +97,9 @@ public partial class Match
         ScreenKeys(now);
         if (!bagOpen)
         {
-            // The next time it opens the pointer is on the chosen one.
+            // The next time it opens the pointer is on nothing before it moves.
             bagHand.LetGo();
-            screen.Point(null);
+            pointerRests.Shifted();
             if (besideOpen.Shuts() is { } press)
             {
                 connection?.SendReliable(press);
@@ -122,22 +127,23 @@ public partial class Match
             if (besideOpen.HasTurned(sees))
             {
                 chosenSlot = GuiMatch.FirstBeside(sees) ?? chosenSlot;
-                screen.Point(null);
+                pointerRests.Shifted();
             }
 
             var (before, under) = (chosenSlot, SlotPointedAt);
             Choose(bagHand.Chooses(under));
             if (under == before && chosenSlot != before)
             {
-                // What the pointer was on has left the bag: it goes along to what is chosen now.
-                screen.Point(null);
+                // What the pointer was on has left the bag, and another is chosen: that is so until the pointer moves.
+                pointerRests.Shifted();
             }
 
             sees = sees with { HeldSpot = bagHand.Held, AskedSpot = bagHand.Asked };
             screenState = GuiMatch.StateOf(sees);
             var more = hasControls && keys.IsDown("words");
             screen.Show(oldScreen ? GuiMatch.WithoutOldLines(screenState) : screenState, more, TargetAt(), figureSide.Look(FigureAt()), (long)now);
-            screen.Hold(bagHand.Held is { } held && held == chosenSlot);
+            screen.Point(SlotUnderPointer);
+            GuiPointer.Held(bagHand.Held is { } held && held == chosenSlot);
             ShowNames();
         }
 
@@ -263,6 +269,8 @@ public partial class Match
             connection?.SendReliable(press);
         }
 
+        // It may land under a pointer that stands still.
+        pointerRests.Shifted();
         stoops.Asked((long)Time.GetTicksMsec());
         GD.Print($"match: over from slot {spot}");
     }
@@ -379,8 +387,8 @@ public partial class Match
             return;
         }
 
-        screen.Point(at);
-        pointsAtNothing = screen.SlotAt(at) is null;
+        pointerRests.Moved(at.X, at.Y);
+        screen.Point(SlotUnderPointer);
         if (GuiMatch.Choose(sees, bagHand.Chooses(SlotPointedAt)) != chosenSlot)
         {
             screenAtMs = 0;
@@ -389,16 +397,21 @@ public partial class Match
 
     // The button down on one square and up on another moves what lies there, sends it over to the other side, or asks whether it is to be
     // thrown away. Where things lie in the bag is the player's own, so nobody is told.
-    private void HandInBag(bool down)
+    private void HandInBag(bool down, Vector2 at)
     {
         screenAtMs = 0;
+        if (pointerRests.At is not null)
+        {
+            pointerRests.Moved(at.X, at.Y);
+        }
+
         if (down)
         {
-            bagHand.Down(SlotPointedAt);
+            bagHand.Down(SlotUnderPointer);
             return;
         }
 
-        if (bagHand.Up(SlotPointedAt) is not { } move)
+        if (bagHand.Up(SlotUnderPointer) is not { } move)
         {
             return;
         }
@@ -415,7 +428,7 @@ public partial class Match
                 break;
             case DropDoes.AsksToThrow:
                 bagHand.Asks(move.From, sees);
-                screen?.Point(null);
+                pointerRests.Shifted();
                 GD.Print($"match: asks whether to throw away from slot {move.From}");
                 break;
         }
@@ -440,9 +453,9 @@ public partial class Match
 
         if (does == WheelDo.Choose)
         {
-            // The pointer goes along, else what it was on would be chosen again.
+            // Else what the pointer stands on would be chosen again.
             Choose(GuiMatch.ChooseNext(sees, up));
-            screen?.Point(null);
+            pointerRests.Shifted();
             screenAtMs = 0;
             return true;
         }
