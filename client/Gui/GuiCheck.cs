@@ -215,6 +215,7 @@ public partial class GuiCheck : Node
         await WhatIsHeldKeepsItsSquare();
         await PointerReachesAll();
         await NoButtonLiesWhereTheDragEnded();
+        await WhatIsBesideTheQuestionIsStillRead();
         PointerHasItsShape();
         await NamesAreClearOfTheFrame();
         IReadOnlyList<string> windows = asked is null ? [.. limits.Windows, SideBySide] : [asked];
@@ -398,9 +399,7 @@ public partial class GuiCheck : Node
     // that stood still is on nothing.
     private async Task NoButtonLiesWhereTheDragEnded()
     {
-        var (full, tool, cassette) = (BagWith(12, 5, 100) with { ChosenSlot = 1 }, new BagSlotHere(1, GearThings.TestTool, 1, 0), new BagSlotHere(1, CellThings.Cassette, 1, 7_000));
-        var asks = new[] { (WithTheSilo, cassette), (WithTheSilo with { Beside = null }, cassette), (full with { Beside = FullSilo }, tool), (full, tool) };
-        foreach (var (size, (state, thing)) in from size in new[] { limits.Windows[0], limits.Windows[^1], SideBySide, FourInARow } from ask in asks select (size, ask))
+        foreach (var (size, (state, thing)) in from size in new[] { limits.Windows[0], limits.Windows[^1], SideBySide, FourInARow } from ask in Questions() select (size, ask))
         {
             viewport.Size = ReadSize(size);
             await Picture();
@@ -420,6 +419,50 @@ public partial class GuiCheck : Node
             Ask(
                 [(ended.HasArea(), "where to throw it"), (near == 0, "no button where the thing was let go"), (apart, "both buttons reached"), (behind.Count == 0, $"nothing behind the question: {string.Join(", ", behind)}"), (told == 1, "told that the question has come")],
                 Text($"gui: {size}, the question {(state.Beside is null ? "over the bag" : "over the bag and the silo")}, {Math.Abs(ended.Position.Y - confirm.End.Y):0} px from where the thing was let go: "));
+        }
+    }
+
+    // With things in all the squares and with few, over the bag alone and over the silo too.
+    private static (GuiState State, BagSlotHere Thing)[] Questions()
+    {
+        var (full, tool, cassette) = (BagWith(12, 5, 100) with { ChosenSlot = 1 }, new BagSlotHere(1, GearThings.TestTool, 1, 0), new BagSlotHere(1, CellThings.Cassette, 1, 7_000));
+        return [(WithTheSilo, cassette), (WithTheSilo with { Beside = null }, cassette), (full with { Beside = FullSilo }, tool), (full, tool)];
+    }
+
+    // A square that the question only touches does not look empty: every word that is clear of it is read as before. And the corners round the
+    // square of what the question is about are whole or not there, whichever square it is: beside the question as they are without it.
+    private async Task WhatIsBesideTheQuestionIsStillRead()
+    {
+        foreach (var (size, (state, thing)) in from size in new[] { limits.Windows[0], limits.Windows[^1], SideBySide, FourInARow } from ask in Questions() select (size, ask))
+        {
+            viewport.Size = ReadSize(size);
+            await Picture();
+            List<WordsMark> InSquares() => [.. view.Marks.OfType<WordsMark>().Where(m => m.Part == GuiPart.Bag && m.Name.Contains("slot ", StringComparison.Ordinal))];
+            view.Show(GuiNow.Of(state, Learned.Nothing, false));
+            var before = InSquares();
+            int Corners() => view.Marks.Count(m => m is CornerMark && m.Part == GuiPart.Bag);
+            var (lost, loose, clear, round) = (new List<string>(), new List<int>(), 0, 0);
+            for (var chosen = 0; chosen < Backpack.Slots; chosen++)
+            {
+                view.Show(GuiNow.Of(state with { ChosenSlot = chosen }, Learned.Nothing, false));
+                var alone = Corners();
+                view.Show(GuiNow.Of(state with { ThrowsAway = thing with { Index = chosen }, ChosenSlot = chosen }, Learned.Nothing, false));
+                var ground = view.Marks.OfType<VeilMark>().Single().Box;
+                var (now, corners) = (InSquares(), Corners());
+                clear = before.Count(m => !m.Box.Intersects(ground));
+                lost = [.. before.Where(m => !m.Box.Intersects(ground) && !now.Exists(n => n.Name == m.Name && n.Box == m.Box)).Select(m => m.Words)];
+                if (corners != (EdgesOf(chosen).Intersects(ground) ? 0 : alone))
+                {
+                    loose.Add(chosen);
+                }
+
+                round += corners == 4 ? 1 : 0;
+            }
+
+            view.Show([]);
+            Ask(
+                [(lost.Count == 0, $"every word clear of the question: {string.Join(" | ", lost)}"), (loose.Count == 0, $"the corners whole beside it, and none by a square under it: {string.Join(", ", loose)}")],
+                Text($"gui: {size}, beside the question {clear} of the squares' {before.Count} words are clear of it, and {round} squares have their corners: "));
         }
     }
 

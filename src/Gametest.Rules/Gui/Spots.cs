@@ -32,7 +32,7 @@ public static class Spots
     /// <summary>The button that says no.</summary>
     public const int Decline = -302;
 
-    /// <summary>What a click answers a question. This is the only place that says yes to what cannot be taken back.</summary>
+    /// <summary>What a click answers the question whether something is thrown away: the only way to a yes to it.</summary>
     /// <param name="clicked">The button that was clicked (<see cref="BagHand.Clicked"/>), or null for none.</param>
     /// <returns>The answer; null for what is none of the question's two buttons.</returns>
     public static BoxAnswer? AnswerOf(int? clicked) => clicked switch

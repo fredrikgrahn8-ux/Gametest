@@ -38,10 +38,15 @@ public partial class Match
 
     // Esc, or Start: one press closes one thing, and with none left it lets go of who is marked. Which is asked before the mouse and the gamepad
     // let go of what they hold, since that answers a question too. What is marked is let go as Tab does it, also for a mark that the server has
-    // not answered yet: Holds is true for it.
+    // not answered yet: Holds is true for it. A Tab of the same picture that came before it is heard before it.
     private void Escape()
     {
         var now = (long)Time.GetTicksMsec();
+        if (Plays && taps.Takes("mark"))
+        {
+            PressMark(now);
+        }
+
         var isBesideOpen = bagOpen && besideOpen.Told is not null && GuiMatch.IsBesideOpen(sees);
         var does = GuiKeys.Esc(leaving.TakesEscape, Drags || bagHand.Held is not null, bagHand.Asked is not null, isBesideOpen, outpost.RowsOpen, bagOpen, markHeld.Holds(now));
         if (bagHand.Asked is not null && does != EscDoes.Declines)
@@ -91,14 +96,9 @@ public partial class Match
         }
     }
 
-    // The way out's own part of it. With the card up the work stops too, and F as well as E takes a new press.
+    // The way out's own part of it, asked for by Escape alone. With the card up the work stops too, and F as well as E takes a new press.
     private void LeavingEscape()
     {
-        if (!Plays || timeline is not null || lostBecause is not null)
-        {
-            return;
-        }
-
         // Where a lock or a casing counts the card has no place, and then Esc leaves the work alone too, by F as by E.
         leaving.Escape(hasPlace: !GuiNow.Counts(screenState));
         screenAtMs = 0;
@@ -144,7 +144,7 @@ public partial class Match
     private void LookAtLeaving(long now)
     {
         // Work would shut the bag, and the question with it: pressed while that stands F does nothing, and takes a new press after it.
-        workKeyIsSpent = keys.IsDown("work") && (workKeyIsSpent || bagHand.Asked is not null);
+        workKeyIsSpent = keys.IsDown("work") && (workKeyIsSpent || !bagHand.Hears("work"));
 
         // A step is one that begins with the card up: who runs when they press Esc is shown it. Where something counts down on the
         // screen the card has no place, and what cannot be seen must not be pressed. The other window's keys are not for this one.

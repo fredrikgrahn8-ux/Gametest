@@ -1,3 +1,4 @@
+using System.Globalization;
 using Gametest.Logic;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
@@ -540,6 +541,7 @@ public class BagDropTests
 
         public void Press(int? at)
         {
+            Hand.Shows(at);
             Hand.Down(at, Sees.NowMs);
             Point(at);
         }
@@ -618,9 +620,15 @@ public class BagDropTests
             Frame();
         }
 
+        // 1, 2 and 3 are the shot's and the abilities', and with the tool in hand each of them would do something. All eight are the rows' of
+        // an open locker, and each would move a thing there: it is not open with the bag, and nothing that is shown has a number for its key.
         public void Number(int number)
         {
-            Assert.Equal(default, new NumberKeys().Look(number == 1, number == 2, number == 3, false, Shown, Sees.NowMs));
+            var (one, two, three) = (number == 1, number == 2, number == 3);
+            Assert.Equal(number <= 3, new NumberKeys().Look(one, two, three, true, Shown, Sees.NowMs) != default);
+            Assert.NotNull(OutpostText.LockerPress([.. Enumerable.Range(1, 8).Select(id => new LockerRow(id, ThingKind.Pack, false))], number));
+            Assert.False(Sees.RowsOpen);
+            Assert.DoesNotContain(Shown, i => i.Key == number.ToString(CultureInfo.InvariantCulture));
             Frame();
         }
 

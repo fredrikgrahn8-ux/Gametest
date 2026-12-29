@@ -523,7 +523,8 @@ public partial class Match
                 Fire(now);
             }
 
-            if (pressed.TakesOut)
+            // A question stands until it is answered, also when it is about the tool.
+            if (pressed.TakesOut && bagHand.Asked is null)
             {
                 Do(GuiDo.TakeOut);
             }

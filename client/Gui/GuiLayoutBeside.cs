@@ -37,14 +37,18 @@ internal sealed partial class GuiLayout
             Grid(beside, "box ");
         }
 
+        var first = marks.Count;
         foreach (var thing in filled)
         {
-            var before = marks.Count;
             InSquare(thing, BoxOf(all, thing.Slot!.Value), thing.IsBeside ? "box " : string.Empty);
-            if (all.Asks is { } over && marks.Skip(before).Any(m => m.Box.Intersects(BoxOf(over.Box))))
+        }
+
+        // Words that go in under the question are left out, and those clear of it stay: a square in sight does not look empty.
+        for (var i = marks.Count - 1; i >= first; i--)
+        {
+            if (IsUnder(all, marks[i].Box))
             {
-                // Half a name beside the question, or a whole one through it, would only be in its way.
-                marks.RemoveRange(before, marks.Count - before);
+                marks.RemoveAt(i);
             }
         }
 
@@ -53,7 +57,8 @@ internal sealed partial class GuiLayout
             Throwing(throws, BoxOf(all, Spots.Throw));
         }
 
-        if (filled.Find(t => t.Chosen) is { Slot: { } chosen })
+        // Round a square that the question lies on a part of, the corners would be loose pieces beside it.
+        if (filled.Find(t => t.Chosen) is { Slot: { } chosen } && !IsUnder(all, BoxOf(all, chosen)))
         {
             CornersOf("corner ", BoxOf(all, chosen));
         }
@@ -204,6 +209,8 @@ internal sealed partial class GuiLayout
                 GuiPart.Bag, name + (side > box.Position.X ? "right" : "left"), new Rect2(side, box.Position.Y + sizes.Hairline, sizes.Hairline, box.Size.Y - (2 * sizes.Hairline)), GuiTone.Unreached));
         }
     }
+
+    private static bool IsUnder(BagPlaces all, Rect2 box) => all.Asks is { } asks && BoxOf(asks.Box).Intersects(box);
 
     private static Rect2 BoxOf(BagLine line) => new(line.Left, line.Top, line.Width, line.High);
 

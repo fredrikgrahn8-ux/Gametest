@@ -907,7 +907,7 @@ public partial class Match : Node3D
         {
             if (Tapped("mark"))
             {
-                connection?.SendReliable(markHeld.Press((long)now));
+                PressMark((long)now);
             }
 
             if (outpost.RowKeys(taps) is { } moved)
@@ -996,6 +996,9 @@ public partial class Match : Node3D
         ShowDeeds();
         land?.Follow([own, .. others.Values.Select(o => o.Node)], delta);
         FollowTarget();
+
+        // The squares and the pointer stand now as this picture has them.
+        bagHand.Shows(Input.MouseMode == Input.MouseModeEnum.Visible ? SlotUnderPointer : null);
         if (land?.Drawn(delta, DisplayServer.WindowIsFocused()) == true)
         {
             says.Say(new Word(WordKind.Plainer), (long)Time.GetTicksMsec());
@@ -1520,8 +1523,10 @@ public partial class Match : Node3D
     }
 
     // Whether an action's key was pressed since the last frame. A timeline's press comes from a child, processed after this
-    // node, so the engine's own just-pressed would already be over when this node next looks.
-    private bool Tapped(string action) => taps.Pressed(action, keys.IsDown(action));
+    // node, so the engine's own just-pressed would already be over when this node next looks. A key that waits for an answer is spent all the same.
+    private bool Tapped(string action) => taps.Pressed(action, keys.IsDown(action)) && bagHand.Hears(action);
+
+    private void PressMark(long now) => connection?.SendReliable(markHeld.Press(now));
 
     /// <summary>Whether what is pressed in this window does anything: not without the controls, and not before anything of the match is seen. Escape and F1 are read all the same.</summary>
     private bool Plays => !smoke && hasControls && land?.IsCovered != true;

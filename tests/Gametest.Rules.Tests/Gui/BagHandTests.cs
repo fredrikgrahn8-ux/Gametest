@@ -114,7 +114,7 @@ public class BagHandTests
     public void APressBeforeTheHalfSecondIsNoAnswerHoweverLateItIsLetGo()
     {
         Asks();
-        hand.Down(Spots.Confirm, AskedAtMs + 450);
+        Press(Spots.Confirm, AskedAtMs + 450);
         hand.Look(BagDropTests.AtTheSilo with { NowMs = AskedAtMs + 5_000 });
         Assert.Null(hand.Clicked(Spots.Confirm));
         Assert.Equal(1, hand.Asked);
@@ -148,15 +148,15 @@ public class BagHandTests
     [Fact]
     public void AfterAChangeTheButtonWaitsAnew()
     {
-        hand.Down(Spots.Confirm, 0);
+        Press(Spots.Confirm, 0);
         Assert.Equal(Spots.Confirm, hand.Clicked(Spots.Confirm));
 
-        hand.Down(Spots.Confirm, 1_000);
+        Press(Spots.Confirm, 1_000);
         hand.Changed(1_100);
         Assert.Null(hand.Clicked(Spots.Confirm));
-        hand.Down(Spots.Confirm, 1_599);
+        Press(Spots.Confirm, 1_599);
         Assert.Null(hand.Clicked(Spots.Confirm));
-        hand.Down(Spots.Confirm, 1_600);
+        Press(Spots.Confirm, 1_600);
         Assert.Equal(Spots.Confirm, hand.Clicked(Spots.Confirm));
     }
 
@@ -178,6 +178,7 @@ public class BagHandTests
         }
 
         Asks();
+        hand.Shows(Spots.Confirm);
         mouse.Focused(AskedAtMs + 2_000);
         Assert.Null(Press(AskedAtMs + 2_010));
         Assert.Equal(1, hand.Asked);
@@ -189,18 +190,89 @@ public class BagHandTests
     public void WhatChangedIsAskedNoMore()
     {
         Asks();
-        hand.Down(Spots.Confirm, AskedAtMs + 1_000);
+        Press(Spots.Confirm, AskedAtMs + 1_000);
         hand.Look(BagDropTests.AtTheSilo with { Carried = [BagDropTests.AtTheSilo.Carried[0]] });
         Assert.Null(hand.Asked);
         Assert.Null(hand.Clicked(Spots.Confirm));
     }
 
+    // The picture stood still while the hand went to Confirm and pressed, or the hidden pointer was nudged and pressed within one picture: all of it
+    // is read at once, long after the half second, and nobody saw the pointer there. The next press, after a picture, counts.
+    [Theory]
+    [InlineData(null)]
+    [InlineData(Spots.Throw)]
+    [InlineData(Spots.Decline)]
+    [InlineData(1)]
+    public void APressCountsOnlyWhereAPictureHasShownThePointer(int? shown)
+    {
+        Asks();
+        hand.Shows(shown);
+        hand.Down(Spots.Confirm, AskedAtMs + 5_000);
+        Assert.Null(hand.Clicked(Spots.Confirm));
+        Assert.Equal(1, hand.Asked);
+
+        hand.Shows(Spots.Confirm);
+        hand.Down(Spots.Confirm, AskedAtMs + 5_100);
+        Assert.Equal(BoxAnswer.Confirm, Spots.AnswerOf(hand.Clicked(Spots.Confirm)));
+    }
+
+    // It was seen on the button of an earlier question, or before what the button is for was another: that is another button.
+    [Fact]
+    public void WhatWasShownBeforeAChangeDoesNotCount()
+    {
+        hand.Shows(Spots.Confirm);
+        Asks();
+        hand.Down(Spots.Confirm, AskedAtMs + 5_000);
+        Assert.Null(hand.Clicked(Spots.Confirm));
+        hand.Shows(Spots.Confirm);
+        hand.Changed(AskedAtMs + 6_000);
+        hand.Down(Spots.Confirm, AskedAtMs + 9_000);
+        Assert.Null(hand.Clicked(Spots.Confirm));
+    }
+
+    // A square is lifted at once, as before: nothing is lost by it.
+    [Fact]
+    public void ASquareNeedsNoPicture()
+    {
+        hand.Down(2, 0);
+        Assert.Equal((2, 7), hand.Up(7));
+    }
+
+    // Each of these would take the thing out of its square, or another part of it, and the question with it. It stands until it is answered.
+    [Fact]
+    public void TheKeysThatWouldTakeTheQuestionAwayWait()
+    {
+        Assert.Equal(["give", "hand", "lamp", "wear", "work"], BagHand.WaitForTheAnswer.Order(StringComparer.Ordinal));
+        foreach (var action in BagHand.WaitForTheAnswer)
+        {
+            Assert.True(hand.Hears(action));
+            Asks();
+            Assert.False(hand.Hears(action), action);
+            hand.LetGo();
+            Assert.True(hand.Hears(action));
+        }
+
+        // B, Esc and F1 say no, and the old screen is another screen. The rest touches nothing in the bag.
+        Asks();
+        foreach (var action in new[] { "bag", "release_mouse", "hand_over", "old_screen", "mark", "channels", "stroll", "way", "safely", "come_along", "fire", "ability_1", "ability_2" })
+        {
+            Assert.True(hand.Hears(action), action);
+        }
+    }
+
     // The cassette in square 1.
     private void Asks() => hand.Asks(1, BagDropTests.AtTheSilo, AskedAtMs);
 
+    // The pointer has been seen where it is pressed, as it is for everybody who aims.
+    private void Press(int? at, long nowMs)
+    {
+        hand.Shows(at);
+        hand.Down(at, nowMs);
+    }
+
     private BoxAnswer? Answer(int? down, int? up, long afterMs)
     {
-        hand.Down(down, AskedAtMs + afterMs);
+        Press(down, AskedAtMs + afterMs);
         return Spots.AnswerOf(hand.Clicked(up));
     }
 }

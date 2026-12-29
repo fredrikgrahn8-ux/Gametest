@@ -13,10 +13,27 @@ public sealed class BagHand
 
     // The button that the mouse button went down on, and when what the buttons are for last changed.
     private int? pressed;
+
+    // What the pointer was seen on in the last picture, since what the buttons are for last changed.
+    private int? shown;
     private long changedAtMs = long.MinValue / 2;
 
     // What lay in the square that is held, or what can be thrown away of the one asked about, when that was first seen; null until then.
     private BagSlot? was;
+
+    /// <summary>
+    /// The keys that would take what is asked about out of its square, or another part of it, and the question with it: F shuts the bag to
+    /// work, H and U take a thing out, R gives one away, and the lamp takes a cell. They wait, and each takes a new press after the answer.
+    /// </summary>
+    public static IReadOnlyList<string> WaitForTheAnswer { get; } = ["work", "hand", "wear", "give", "lamp"];
+
+    /// <summary>Whether a key does what it does: all of them do but <see cref="WaitForTheAnswer"/> while something is asked, which stands until it is answered.</summary>
+    /// <param name="action">The key's action.</param>
+    public bool Hears(string action) => Asked is null || !WaitForTheAnswer.Contains(action);
+
+    /// <summary>A picture is made. Only a button that the pointer was seen on can be pressed: what is read in one go after a picture that stood still, or while the pointer was hidden, was aimed at nothing.</summary>
+    /// <param name="at">The place under the pointer in it, or null for none, and for a pointer that is not seen.</param>
+    public void Shows(int? at) => shown = at;
 
     /// <summary>The square that the button went down on and is held from, or null; whether anything lies there is not known before <see cref="Look"/>.</summary>
     public int? Held => held;
@@ -34,7 +51,7 @@ public sealed class BagHand
     public void Down(int? slot, long nowMs)
     {
         var isButton = slot is { } at && Spots.IsButton(at);
-        pressed = isButton && nowMs - changedAtMs >= EKey.AfterChoiceMs ? slot : null;
+        pressed = isButton && slot == shown && nowMs - changedAtMs >= EKey.AfterChoiceMs ? slot : null;
         if (Asked is null)
         {
             (held, was) = (isButton ? null : slot, null);
@@ -53,10 +70,10 @@ public sealed class BagHand
 
     /// <summary>
     /// What the buttons are for is new, or another: a press from before it is no click any more, and neither is one within
-    /// <see cref="EKey.AfterChoiceMs"/> of it, since nobody has read it then.
+    /// <see cref="EKey.AfterChoiceMs"/> of it, since nobody has read it then; and the pointer has to be seen on it anew (<see cref="Shows"/>).
     /// </summary>
     /// <param name="nowMs">The time.</param>
-    public void Changed(long nowMs) => (pressed, changedAtMs) = (null, nowMs);
+    public void Changed(long nowMs) => (pressed, shown, changedAtMs) = (null, null, nowMs);
 
     /// <summary>The button goes up. This is asked before <see cref="Up"/>.</summary>
     /// <param name="upOn">The place under the pointer, or null for none.</param>

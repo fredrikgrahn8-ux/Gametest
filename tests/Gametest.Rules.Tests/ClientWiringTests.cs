@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Gametest.Rules.Camera;
+using Gametest.Rules.Gui;
 
 namespace Gametest.Rules.Tests;
 
@@ -497,8 +498,52 @@ public partial class ClientWiringTests
     [Fact]
     public void TheWorkKeyDoesNotAnswerTheQuestion()
     {
-        InOrder(In(Leaving, "private void LookAtLeaving(long now)"), ["workKeyIsSpent = keys.IsDown(\"work\") && (workKeyIsSpent || bagHand.Asked is not null);", "wish != Vector2.Zero"]);
+        InOrder(In(Leaving, "private void LookAtLeaving(long now)"), ["workKeyIsSpent = keys.IsDown(\"work\") && (workKeyIsSpent || !bagHand.Hears(\"work\"));", "wish != Vector2.Zero"]);
         Assert.Contains("private bool WorkKeyDown => (keys.IsDown(\"work\") && !workKeyIsSpent) || eKey.Works;", OnScreen, StringComparison.Ordinal);
+    }
+
+    // Those that are touched and not held wait where they are read, all in one place: the press is followed and spent, so that none does its work
+    // when the answer has come. Which they are is BagHand's to say (BagHandTests). 1 takes the tool out of the bag where a countdown asks for it.
+    [Fact]
+    public void TheKeysThatWouldTakeTheQuestionAwayAreSpentWhileItStands()
+    {
+        Assert.Contains("private bool Tapped(string action) => taps.Pressed(action, keys.IsDown(action)) && bagHand.Hears(action);", Match, StringComparison.Ordinal);
+        var keys = Match[Match.IndexOf("private void BackpackKeys()", StringComparison.Ordinal)..];
+        foreach (var action in BagHand.WaitForTheAnswer.Where(a => a != "work"))
+        {
+            Assert.Contains($"Tapped(\"{action}\")", keys, StringComparison.Ordinal);
+            Assert.All(MatchFiles, f => Assert.DoesNotContain($"taps.Pressed(\"{action}\"", f, StringComparison.Ordinal));
+        }
+
+        Assert.Contains("if (pressed.TakesOut && bagHand.Asked is null)", OnScreen, StringComparison.Ordinal);
+    }
+
+    // What the pointer is on is told to the hand when all of a picture is made, and only while it is seen: not hidden by the gamepad or a drag.
+    [Fact]
+    public void AButtonIsPressedOnlyWhereThePointerWasSeen()
+    {
+        var process = In(Match, "public override void _Process(double delta)");
+        InOrder(process, ["        LookAtScreen(now);\n", "        LookAtMouse(delta);\n", "        FollowTarget();\n", "        bagHand.Shows(Input.MouseMode == Input.MouseModeEnum.Visible ? SlotUnderPointer : null);\n"]);
+        Assert.Single(ClientProject.Code().SelectMany(f => f.Text.Split("bagHand.Shows(").Skip(1)));
+    }
+
+    // Both within one picture: Esc is heard at its event and Tab when the picture is made, so a Tab that came first is done first.
+    [Fact]
+    public void TabAndEscComeInTheOrderTheyWerePressed()
+    {
+        InOrder(In(Leaving, "private void Escape()"), ["if (Plays && taps.Takes(\"mark\"))\n        {\n            PressMark(now);\n        }", "GuiKeys.Esc("]);
+        Assert.Contains("if (Tapped(\"mark\"))\n            {\n                PressMark((long)now);\n            }", Match.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Contains("private void PressMark(long now) => connection?.SendReliable(markHeld.Press(now));", Match, StringComparison.Ordinal);
+    }
+
+    // What of a square is clear of the question is read, and the corners round one that it covers a part of would be loose pieces beside it.
+    [Fact]
+    public void WhatTheQuestionOnlyTouchesIsStillRead()
+    {
+        var holders = ClientProject.RepoFile("client", "Gui", "GuiLayoutBeside.cs").ReplaceLineEndings("\n");
+        Assert.Contains("if (IsUnder(all, marks[i].Box))\n            {\n                marks.RemoveAt(i);\n            }", holders, StringComparison.Ordinal);
+        Assert.Contains("{ Slot: { } chosen } && !IsUnder(all, BoxOf(all, chosen)))\n        {\n            CornersOf(\"corner \"", holders, StringComparison.Ordinal);
+        Assert.Contains("all.Asks is { } asks && BoxOf(asks.Box).Intersects(box);", holders, StringComparison.Ordinal);
     }
 
     // One press does one thing: in a drag that turns the view beside the question it ends the drag, and the question stands.
@@ -526,7 +571,7 @@ public partial class ClientWiringTests
             "case EscDoes.Unmarks when markHeld.LetGo(now) is { } clear:\n                connection?.SendReliable(clear);",
             "case EscDoes.WayOut:\n                LeavingEscape();",
         ]);
-        Assert.Contains("connection?.SendReliable(markHeld.Press((long)now));", Match, StringComparison.Ordinal);
+        Assert.Contains("connection?.SendReliable(markHeld.Press(now));", Match, StringComparison.Ordinal);
         Assert.Single(ClientProject.Code().SelectMany(f => f.Text.Split("markHeld.LetGo(").Skip(1)));
         Assert.Contains("bagOpen && besideOpen.Told is not null && GuiMatch.IsBesideOpen(sees)", escape, StringComparison.Ordinal);
     }
