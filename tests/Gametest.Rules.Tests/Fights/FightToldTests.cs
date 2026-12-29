@@ -355,7 +355,7 @@ public partial class FightToldTests
     public void EveryNeighbourNearEnoughIsSentTheShot()
     {
         var cell = New(default, new(2_000, 0, 0));
-        cell.NeighboursNear = at => at.XCm == 0 ? new HashSet<int> { 2, 3 } : new HashSet<int> { 3, 4 };
+        cell.NeighboursNear = at => at.XCm == 0 ? (HashSet<int>)[2, 3] : [3, 4];
         var turn = Locks(cell, 0);
         Shoots(cell, ++turn);
         var taken = new FightShot(One, 1, turn, Two, 0, Burst, Hit);

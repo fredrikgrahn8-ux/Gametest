@@ -52,33 +52,24 @@ public sealed partial class Cell
             told.Clear();
             foreach (var (shot, key, who, at) in shots)
             {
-                if (!member.Brought(key))
+                if (!member.Brought(key) && ToldTo(playerId, member, shot, who, at) is { } one)
                 {
-                    Tell(shot, who, at);
+                    told.Add(one);
                 }
             }
 
             foreach (var brought in member.BroughtToTell)
             {
                 var (shot, _, who, at) = ToTell(brought);
-                Tell(shot, who, at);
+                if (ToldTo(playerId, member, shot, who, at) is { } one)
+                {
+                    told.Add(one);
+                }
             }
 
             if (told.Count > 0)
             {
                 messages.Add((playerId, new(Turn, [.. told])));
-            }
-
-            void Tell(ToldShot shot, int who, int at)
-            {
-                if (playerId == shot.Shooter || member.SeesInShot(who))
-                {
-                    told.Add(shot);
-                }
-                else if (shot.Heft != 0 && (playerId == shot.Target || member.SeesInShot(at)))
-                {
-                    told.Add(shot with { Shooter = 0 });
-                }
             }
         }
 
@@ -89,6 +80,18 @@ public sealed partial class Cell
             KeyOf(s),
             PlaceInShots(s.Who),
             PlaceInShots(s.At));
+    }
+
+    // What one member is told of one shot, whose two are at these places in its row: all of it when it fired or sees who did, it without
+    // the shooter when it did something and the member is hit or sees who is, and else nothing.
+    private static ToldShot? ToldTo(int playerId, Member member, ToldShot shot, int who, int at)
+    {
+        if (playerId == shot.Shooter || member.SeesInShot(who))
+        {
+            return shot;
+        }
+
+        return shot.Heft != 0 && (playerId == shot.Target || member.SeesInShot(at)) ? shot with { Shooter = 0 } : null;
     }
 
     // A shot of the run: told now, or when the server of the one it was fired at has said what came of it. It goes to every neighbour
