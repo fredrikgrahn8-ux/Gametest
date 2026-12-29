@@ -20,6 +20,14 @@ public static class GuiPointed
     /// </summary>
     public const float NamedWithinMetres = 30;
 
+    /// <summary>So high over the top of a thing the name over it stands, in metres: over all that grows, also where that hides the thing itself.</summary>
+    public const float NameOverMetres = 0.4f;
+
+    // The highland's silo (Gametest.Generators.SiloForm, in metres): its casing's lowest beam, and the middle and the width of a leg.
+    private const float SiloLegsMetres = 0.76f;
+    private const float SiloLegAtMetres = 1.37f;
+    private const float SiloLegWideMetres = 0.2f;
+
     // How far behind the feet the middle of one who lies there is, along the body, in metres (FallenBody).
     private const double LyingBehindMetres = 0.63;
 
@@ -68,6 +76,19 @@ public static class GuiPointed
     {
         var measures = CrateMeasures.Of(recipe);
         return new(new(PointedKind.Thing, id), foot, measures.WidthMm / 1_000f, measures.HeightMm / 1_000f, measures.DepthMm / 1_000f, turnDegrees);
+    }
+
+    /// <summary>The boxes round the silo: one as the rules have it, or where it is drawn on its legs one round the casing and one round each leg, so that one points between them at what is seen there.</summary>
+    /// <param name="foot">The middle of the ground under it.</param>
+    /// <param name="hasLegs">Whether it is drawn on its legs, as in the highland; else it is a plain box to the ground.</param>
+    public static IReadOnlyList<PointedBox> Silo(Vector3 foot, bool hasLegs)
+    {
+        const float Wide = Logic.Work.Silo.WidthCm / 100f, High = Logic.Work.Silo.HeightCm / 100f, Deep = Logic.Work.Silo.DepthCm / 100f;
+        var what = new Pointed(PointedKind.Silo);
+        PointedBox Leg(int x, int z) => new(what, foot + new Vector3(x * SiloLegAtMetres, 0, z * SiloLegAtMetres), SiloLegWideMetres, SiloLegsMetres, SiloLegWideMetres);
+        return hasLegs
+            ? [new(what, foot + (SiloLegsMetres * Vector3.UnitY), Wide, High - SiloLegsMetres, Deep), Leg(1, 1), Leg(-1, 1), Leg(-1, -1), Leg(1, -1)]
+            : [new(what, foot, Wide, High, Deep)];
     }
 
     private static string? NameOf(OutpostPlace place) => place switch

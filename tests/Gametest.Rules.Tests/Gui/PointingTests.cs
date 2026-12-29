@@ -153,13 +153,31 @@ public class PointingTests
         Assert.Equal(default, At(Camera, new(0, 1.5f, -10), both, sees: b => b.What == Another));
         Assert.Equal(Somebody, At(Camera, new(0, 1.5f, -10), both, sees: b => b.What == Somebody));
 
-        // Nor when what hides the nearer one is lower than the line to the other: a thing far off, small as it looks, is asked for where it lies.
-        var small = new PointedBox(new(PointedKind.Thing, 5), new(0, 0, -60), 0.3f, 0.3f, 0.3f);
+        // Nor when it is a thing far off that the line itself meets.
+        var small = Small(-60);
+        var low = Walls((new(-1, 0, -59), new(1, 0.35f, -58.9f)));
+        Vector3 on = new(0, 0.15f, -60);
+        Assert.Equal(small.What, At(Camera, on, [small, Person(Another, 0, -62)]));
+        Assert.Equal(default, At(Camera, on, [small, Person(Another, 0, -62)], free: low));
+        Assert.Equal(Another, At(Camera, on, [Person(Another, 0, -62)]));
+    }
+
+    // Beside what is small there is help to hit it, and none where the pointer is on somebody: a crate behind a wall would silence whoever stands in full sight behind it.
+    [Fact]
+    public void WhatTheLineMeetsGoesBeforeWhatOnlyTheHelpMeets()
+    {
+        var small = Small(-60);
         var low = Walls((new(-1, 0, -59), new(1, 0.35f, -58.9f)));
         Vector3 over = new(0, 0.5f, -60);
-        Assert.Equal(small.What, At(Camera, over, [small, Person(Another, 0, -70)]));
-        Assert.Equal(default, At(Camera, over, [small, Person(Another, 0, -70)], free: low));
-        Assert.Equal(Another, At(Camera, over, [Person(Another, 0, -70)], free: low));
+        PointedBox[] both = [small, Person(Another, 0, -70)];
+        Assert.Equal(Another, At(Camera, over, both));
+        Assert.Equal(Another, At(Camera, over, [both[1], both[0]]));
+        Assert.Equal(Another, At(Camera, over, both, free: low));
+
+        // With nobody there the help finds it, and of two such the nearer one; hidden it is nothing.
+        Assert.Equal(small.What, At(Camera, over, [small]));
+        Assert.Equal(small.What, At(Camera, over, [Small(-62) with { What = Another }, small]));
+        Assert.Equal(default, At(Camera, over, [small, Small(-62) with { What = Another }], free: low));
     }
 
     [Theory]
@@ -202,6 +220,10 @@ public class PointingTests
         Assert.True(Sees(eyes, Person(Somebody, 0, -10), Level, low));
         Assert.False(Sees(eyes, new(Somebody, new(0, 0, -10), 0.7f, 0.5f, 1.9f), (_, z) => z is < -7 and > -9 ? 1 : 0, NoWalls));
         Assert.True(Sees(eyes, Person(Somebody, 0, 0), Level, NoWalls));
+
+        // Under something that hides all but the legs one is seen, and behind what goes down to the ground not.
+        Assert.True(Sees(eyes, Person(Somebody, 0, -20), Level, Walls((new(-5, 0.76f, -19), new(5, 6, -16)))));
+        Assert.False(Sees(eyes, Person(Somebody, 0, -20), Level, Walls((new(-5, 0, -19), new(5, 6, -16)))));
     }
 
     // What is made of several boxes is seen when one of them is, and no other's box counts for it.
@@ -235,6 +257,8 @@ public class PointingTests
         Assert.False(Pointing.IsInSight(solids, Ground.SmallWorld, (CoarseMap.HalfSizeCm, 0), (CoarseMap.HalfSizeCm + 1, 0)));
         Assert.True(Pointing.IsInSight(solids, Ground.SmallWorld, (CoarseMap.HalfSizeCm, 0), (CoarseMap.HalfSizeCm - 300, 0)));
     }
+
+    private static PointedBox Small(float z) => new(new(PointedKind.Thing, 5), new(0, 0, z), 0.3f, 0.3f, 0.3f);
 
     private static PointedBox Person(Pointed who, float x, float z) => GuiPointed.Standing(who.Id, new(x, 0, z));
 

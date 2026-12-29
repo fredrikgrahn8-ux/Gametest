@@ -286,7 +286,7 @@ public partial class ClientWiringTests
     public void PointingIsAskedAtMostEveryFiftyMilliseconds()
     {
         Assert.Equal(50, Pointing.EveryMs);
-        InOrder(InMouse("private void LookAtPointed(long now)"), ["else if (now - pointedAtMs >= Pointing.EveryMs)\n        {\n            pointedAtMs = now;\n", "IsUnder(pointerAt!.Value);", "GuiPointed.Says(sees, on);", "pointed = pointedSays is null ? default : on;"]);
+        InOrder(InMouse("private void LookAtPointed(long now)"), ["else if (now - pointedAtMs >= Pointing.EveryMs)\n        {\n            pointedAtMs = now;\n", "IsUnder(pointerAt!.Value);", "GuiPointed.Says(sees, on);", "asked = pointedSays is null ? default : on;"]);
         Assert.Single(ClientProject.Code().SelectMany(f => f.Text.Split("Pointing.At(").Skip(1)));
         Assert.Single(MatchFiles.SelectMany(f => f.Split(" IsUnder(pointerAt").Skip(1)));
         Assert.Equal(2, MatchFiles.Sum(f => f.Split("pointedAtMs = ").Length - 1));
@@ -301,6 +301,7 @@ public partial class ClientWiringTests
     {
         var crates = ClientProject.Code().Single(f => f.File.EndsWith("CrateView.cs", StringComparison.Ordinal)).Text;
         Assert.Contains("VisibilityRangeEnd = GuiPointed.NamedWithinMetres,", crates, StringComparison.Ordinal);
+        Assert.Contains("(size.Y / 2) + GuiPointed.NameOverMetres,", crates, StringComparison.Ordinal);
         Assert.Contains("box.Position.DistanceTo(near) <= GuiPointed.NamedWithinMetres &&", crates, StringComparison.Ordinal);
         Assert.Contains("crates.BoxesNear(from)", InMouse("private Pointed IsUnder("), StringComparison.Ordinal);
         Assert.Contains("var (from, way) = (camera.ProjectRayOrigin(at), ", InMouse("private Pointed IsUnder("), StringComparison.Ordinal);
@@ -319,7 +320,7 @@ public partial class ClientWiringTests
 
         Assert.DoesNotContain("||", points, StringComparison.Ordinal);
         Assert.Contains("private bool Plays => !smoke && hasControls && land?.IsCovered != true;", Match, StringComparison.Ordinal);
-        Assert.Contains("if (!PointsAtTheWorld)\n        {\n            (pointed, pointedSays) = (default, null);\n        }", InMouse("private void LookAtPointed(long now)"), StringComparison.Ordinal);
+        Assert.Contains("if (!PointsAtTheWorld)\n        {\n            (asked, pointedSays) = (default, null);\n        }", InMouse("private void LookAtPointed(long now)"), StringComparison.Ordinal);
 
         // Out of the window, also of one that has not the controls, and until it moves in one that gets them.
         var told = In(Match, "public override void _Notification(int what)");
@@ -340,10 +341,25 @@ public partial class ClientWiringTests
     [Fact]
     public void WhoIsPointedAtHasNoNameOverTheHeadToo()
     {
-        Assert.Contains("other.Node.IsPointedAt = isShown && !oldScreen && pointed == new Pointed(PointedKind.Player, id);", InMouse("private void LookAtPointed(long now)"), StringComparison.Ordinal);
+        Assert.Contains("other.Node.IsPointedAt = !oldScreen && pointed == new Pointed(PointedKind.Player, id);", InMouse("private void LookAtPointed(long now)"), StringComparison.Ordinal);
         var player = ClientProject.RepoFile("client", "Player.cs");
         Assert.Contains("Label.Visible = shows && !isPointedAt;", player, StringComparison.Ordinal);
         Assert.Contains("Label.Visible = isWorthAName && !value;", player, StringComparison.Ordinal);
+    }
+
+    // Where the words have no room the pointer is on nothing: a click must not mark one whose name was not seen.
+    [Fact]
+    public void WhatIsNotShownIsNotPointedAt() =>
+        InOrder(InMouse("private void LookAtPointed(long now)"), ["asked = pointedSays is null ? default : on;", "pointed = screen?.Points(pointedSays, pointerAt ?? Vector2.Zero) == true ? asked : default;", "foreach (var (id, other) in others)"]);
+
+    // Between the legs of the silo as the highland has it one sees whoever stands behind it, where the server's line meets a solid.
+    [Fact]
+    public void WhoIsSeenBetweenTheSilosLegsIsPointedAt()
+    {
+        var silo = ClientProject.RepoFile("client", "SiloView.cs");
+        Assert.Contains("internal bool HasLegs => box.Layers == 0;", silo, StringComparison.Ordinal);
+        Assert.Contains("GuiPointed.Silo(new(foot.X, foot.Y, foot.Z), HasLegs)", silo, StringComparison.Ordinal);
+        Assert.Contains("SolidWorld.Of((welcome?.Silo ?? false) && !(silo.HasLegs && box.What.Kind == PointedKind.Player), ", InMouse("private Pointed IsUnder("), StringComparison.Ordinal);
     }
 
     // The camera sees over walls and round corners: the character's own line is the server's, and past what is drawn. One's own figure has no box, and so the pointer goes through it.
@@ -351,7 +367,7 @@ public partial class ClientWiringTests
     public void WhatIsPointedAtIsSeenByTheCharacterToo()
     {
         var under = InMouse("private Pointed IsUnder(Vector2 at)");
-        InOrder(under, ["Pointing.At(Plain(from), Plain(way), pixelAtOne, boxes, GroundAt, Free, CharacterSees);", "Math.Min((float)walls(one, other), outpost.View.Free(one, other));", "SolidWorld.Of(welcome?.Silo ?? false, welcome?.Outpost ?? false, welcome?.Car ?? false)", "return Pointing.IsInSight(solids, Ground.SmallWorld, stands, Pointing.SeenAt(box.What, (", "&& Pointing.IsSeenFrom(Plain(eyes), box.What, boxes, GroundAt, Free);"]);
+        InOrder(under, ["Pointing.At(Plain(from), Plain(way), pixelAtOne, boxes, GroundAt, Free, CharacterSees);", "Math.Min((float)walls(one, other), outpost.View.Free(one, other));", "SolidWorld.Of((welcome?.Silo ?? false) ", ", welcome?.Outpost ?? false, welcome?.Car ?? false)", "return Pointing.IsInSight(solids, Ground.SmallWorld, stands, Pointing.SeenAt(box.What, (", "&& Pointing.IsSeenFrom(Plain(eyes), box.What, boxes, GroundAt, Free);"]);
         Assert.DoesNotContain("own.", under, StringComparison.Ordinal);
         Assert.DoesNotContain("car", under.Replace("welcome?.Car", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
     }
@@ -367,7 +383,11 @@ public partial class ClientWiringTests
     [Fact]
     public void WhoWorksOrLiesThereTurnsOnlyTheCamera()
     {
-        Assert.Contains("private bool StaysPut => workHeld || downed || distress.IsDown || LiesInTrial;", Mouse, StringComparison.Ordinal);
+        Assert.Contains("private bool StaysPut => workHeld || LiesThere;", Mouse, StringComparison.Ordinal);
+
+        // Whoever fell in a trial is downed too (TheScreenIsToldOfTheTrialAndTheKeysDoNothingMeanwhile). It is asked in one place, for the eyes too.
+        Assert.Contains("private bool LiesThere => downed || distress.IsDown;", Mouse, StringComparison.Ordinal);
+        Assert.Contains("(LiesThere ? LyingEyesMetres : EyesMetres)", InMouse("private Pointed IsUnder("), StringComparison.Ordinal);
         Assert.Contains("comesRound = TurnAbout.IsComingRound(comesRound, does, StaysPut, cameraYawOffset);", InMouse("private void ComeRound(MouseDoes does, double delta)"), StringComparison.Ordinal);
         Assert.Equal(1, MatchFiles.Sum(f => f.Split("TurnAbout.IsComingRound(").Length - 1));
         Assert.Equal(1, MatchFiles.Sum(f => f.Split("TurnAbout.ComesRound(").Length - 1));
@@ -590,7 +610,15 @@ public partial class ClientWiringTests
             Assert.All(MatchFiles, f => Assert.DoesNotContain($"taps.Pressed(\"{action}\"", f, StringComparison.Ordinal));
         }
 
-        Assert.Contains("if (pressed.TakesOut && bagHand.Asked is null)", OnScreen, StringComparison.Ordinal);
+    }
+
+    // 1, 2 and 3 are the abilities of a tool in hand, a shot, or take a tool out: none of it while something is asked. The press is read first, and so spent.
+    [Fact]
+    public void TheNumberKeysAreSilentWhileTheQuestionStands()
+    {
+        var keys = Body("private void NumberKeys(ulong now)");
+        InOrder(keys, ["(Tapped(\"fire\"), Tapped(\"ability_1\"), Tapped(\"ability_2\"))", "var pressed = bagHand.Asked is not null ? default : numberKeys.Look(", "PressAbility(", "Fire(now);", "Do(GuiDo.TakeOut);"]);
+        Assert.Single(MatchFiles.SelectMany(f => f.Split("numberKeys.Look(").Skip(1)));
     }
 
     // What the pointer is on is told to the hand when all of a picture is made, and only while it is seen: not hidden by the gamepad or a drag.

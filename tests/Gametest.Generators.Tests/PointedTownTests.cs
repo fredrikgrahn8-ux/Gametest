@@ -1,5 +1,6 @@
 using System.Numerics;
 using Gametest.Logic.Outposts;
+using Gametest.Logic.Things;
 using Gametest.Rules.Gui;
 using Xunit;
 
@@ -56,7 +57,7 @@ public class PointedTownTests
     }
 
     // The pointer's line knows the ground and the walls, and nothing of what grows or lies about, for the rules know nothing of it either. So nothing of that may be high enough to hide a
-    // body, not even one who lies there, nor the name that stands over it: the pointer would say what the screen does not show.
+    // body, not even one who lies there, nor the name that stands over it: the pointer would say what the screen does not show. This one is of persons.
     [Fact]
     public void NothingThatStandsOnTheOpenGroundHidesABody()
     {
@@ -64,6 +65,17 @@ public class PointedTownTests
         Assert.InRange(LandGrowth.HighestMetres, 0, lying.HighMetres - 0.1);
         Assert.InRange(LandWrecks.FlatMetres, 0, lying.HighMetres - 0.1);
         Assert.InRange(LandWrecks.StakeMetres, 0, lying.WideMetres / 10);
+    }
+
+    // Things are lower than what grows, and it can hide all of one. What it cannot hide is the name over it, and no farther off than that is drawn is the thing pointed at (ClientWiringTests).
+    [Fact]
+    public void NothingThatStandsOnTheOpenGroundHidesTheNameOverAThing()
+    {
+        // The lowest that a recipe can be.
+        var low = GuiPointed.Thing(41, new CrateRecipe(100, 100, 80, 6, 300, 1), Vector3.Zero);
+        Assert.True(low.HighMetres < LandGrowth.HighestMetres);
+        Assert.InRange(LandGrowth.HighestMetres, 0, low.HighMetres + GuiPointed.NameOverMetres - 0.05);
+        Assert.InRange(LandWrecks.FlatMetres, 0, low.HighMetres + GuiPointed.NameOverMetres - 0.05);
     }
 
     // In the form's own metres, from the town's middle.

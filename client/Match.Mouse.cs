@@ -35,9 +35,11 @@ public partial class Match
     // Where the pointer is in this window, in its pixels: null before it has moved there, and when it has gone out of it.
     private Vector2? pointerAt;
 
-    // What it is on in the world, with the words for it, as it was last asked, and when that was. What is not said it is not on.
-    private Pointed pointed;
+    // What it is on in the world, with the words for it, as it was last asked, and when that was; and of that what is on the screen: what has no words, or no
+    // room for them, it is not on.
+    private Pointed asked;
     private string? pointedSays;
+    private Pointed pointed;
     private long pointedAtMs = long.MinValue / 2;
 
     private bool Drags => mouseHand.Does is MouseDoes.Looks or MouseDoes.Turns;
@@ -50,7 +52,9 @@ public partial class Match
     private bool PointsInBag => bagOpen && !Drags;
 
     // Who works, or lies there, is not turned: the camera alone goes round them, for the buttons and for the stick.
-    private bool StaysPut => workHeld || downed || distress.IsDown || LiesInTrial;
+    private bool StaysPut => workHeld || LiesThere;
+
+    private bool LiesThere => downed || distress.IsDown;
 
     // The stick does as the right button, but while the gamepad's button for looking round is down.
     private bool StickTurns => Plays && Playing && StickLooks && !keys.IsDown("free_look");
@@ -222,20 +226,20 @@ public partial class Match
     {
         if (!PointsAtTheWorld)
         {
-            (pointed, pointedSays) = (default, null);
+            (asked, pointedSays) = (default, null);
         }
         else if (now - pointedAtMs >= Pointing.EveryMs)
         {
             pointedAtMs = now;
             var on = IsUnder(pointerAt!.Value);
             pointedSays = GuiPointed.Says(sees, on);
-            pointed = pointedSays is null ? default : on;
+            asked = pointedSays is null ? default : on;
         }
 
-        var isShown = screen?.Points(pointedSays, pointerAt ?? Vector2.Zero) == true;
+        pointed = screen?.Points(pointedSays, pointerAt ?? Vector2.Zero) == true ? asked : default;
         foreach (var (id, other) in others)
         {
-            other.Node.IsPointedAt = isShown && !oldScreen && pointed == new Pointed(PointedKind.Player, id);
+            other.Node.IsPointedAt = !oldScreen && pointed == new Pointed(PointedKind.Player, id);
         }
     }
 
@@ -245,23 +249,19 @@ public partial class Match
 
         // At the window's edge the way goes farther to the same depth.
         var pixelAtOne = 2 * MathF.Tan(Mathf.DegToRad(camera.Fov) / 2) / GetViewport().GetVisibleRect().Size.Y * way.Dot(-camera.GlobalBasis.Z);
-        List<PointedBox> boxes = [.. crates.BoxesNear(from), .. buoys.Pointed, .. outpost.View.Pointed(OnGround), .. others.Values.Where(o => o.Node.Visible).Select(o => o.Node.Pointed(GroundAt))];
-        if (silo.Pointed is { } itself)
-        {
-            boxes.Add(itself);
-        }
-
+        List<PointedBox> boxes = [.. crates.BoxesNear(from), .. silo.Pointed, .. buoys.Pointed, .. outpost.View.Pointed(OnGround), .. others.Values.Where(o => o.Node.Visible).Select(o => o.Node.Pointed(GroundAt))];
         var walls = CameraPlace.Sight(land);
         return Pointing.At(Plain(from), Plain(way), pixelAtOne, boxes, GroundAt, Free, CharacterSees);
 
         float Free(System.Numerics.Vector3 one, System.Numerics.Vector3 other) => Math.Min((float)walls(one, other), outpost.View.Free(one, other));
 
         // As the server judges it, and past the ground and the walls as they are drawn: the camera is high behind the character, and sees over what hides from it.
+        // To the server the silo is solid down to the ground. Whoever it tells of all the same is seen between the legs, and there what is drawn alone is asked.
         bool CharacterSees(PointedBox box)
         {
-            var solids = SolidWorld.Of(welcome?.Silo ?? false, welcome?.Outpost ?? false, welcome?.Car ?? false);
+            var solids = SolidWorld.Of((welcome?.Silo ?? false) && !(silo.HasLegs && box.What.Kind == PointedKind.Player), welcome?.Outpost ?? false, welcome?.Car ?? false);
             var stands = ((int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
-            var eyes = OwnFeet() + ((downed || LiesInTrial ? LyingEyesMetres : EyesMetres) * Vector3.Up);
+            var eyes = OwnFeet() + ((LiesThere ? LyingEyesMetres : EyesMetres) * Vector3.Up);
             return Pointing.IsInSight(solids, Ground.SmallWorld, stands, Pointing.SeenAt(box.What, (ground.WorldCm(box.Foot.X), ground.WorldCm(box.Foot.Z))))
                 && Pointing.IsSeenFrom(Plain(eyes), box.What, boxes, GroundAt, Free);
         }

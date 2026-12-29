@@ -49,7 +49,8 @@ public sealed record PointedBox(Pointed What, Vector3 Foot, float WideMetres, fl
 }
 
 /// <summary>
-/// What the pointer is on: the nearest box on the line from the camera through it. It is asked about nothing else: when that one is behind a hill or a wall, or where the
+/// What the pointer is on: the nearest box on the line from the camera through it, and where the line meets none the nearest that is so small and so close to it that the pointer has help to it
+/// (<see cref="LeastPixels"/>). It is asked about nothing else: when that one is behind a hill or a wall, or where the
 /// character does not see it, the pointer is on nothing, and what stands farther off is not said either. So it never tells more than is seen.
 /// </summary>
 public static class Pointing
@@ -70,8 +71,9 @@ public static class Pointing
     private const float ShortMetres = 0.02f;
     private const float ShortOfSolidMetres = 0.4f;
 
-    // So high up on something its upper part is: a head over a wall.
+    // So high up on something its upper part is, a head over a wall, and its lower: legs under the silo's casing.
     private const float UpperPart = 0.9f;
+    private const float LowerPart = 0.15f;
 
     /// <summary>What the pointer is on.</summary>
     /// <param name="from">The camera.</param>
@@ -96,12 +98,12 @@ public static class Pointing
         ArgumentNullException.ThrowIfNull(free);
         ArgumentNullException.ThrowIfNull(characterSees);
         way = Vector3.Normalize(way);
-        (PointedBox Box, float Metres, Vector3 Aim)? nearest = null;
+        (PointedBox Box, float Metres, Vector3 Aim, bool ByHelp)? nearest = null;
         foreach (var box in boxes)
         {
-            if (Meets(from, way, pixelMetresAtOne, box) is { } met && !(met.Metres >= nearest?.Metres))
+            if (Meets(from, way, pixelMetresAtOne, box) is { } met && (nearest is not { } before || (met.ByHelp, met.Metres).CompareTo((before.ByHelp, before.Metres)) < 0))
             {
-                nearest = (box, met.Metres, met.Aim);
+                nearest = (box, met.Metres, met.Aim, met.ByHelp);
             }
         }
 
@@ -172,19 +174,19 @@ public static class Pointing
             && !solids.Between(ground, own.XCm, own.ZCm, other.XCm, other.ZCm);
     }
 
-    /// <summary>Whether something is seen from a character's eyes, past the ground and the walls as they are drawn: the upper part or the middle of a box round it.</summary>
+    /// <summary>Whether something is seen from a character's eyes, past the ground and the walls as they are drawn: the upper part, the middle or the lower part of a box round it.</summary>
     /// <param name="eyes">Where the eyes are.</param>
     /// <param name="what">What it is.</param>
     /// <param name="boxes">All that can be pointed at.</param>
     /// <param name="groundAt">The height of the ground, by x and z.</param>
     /// <param name="free">How much of the way between two places is free of walls, from 0 to 1.</param>
     public static bool IsSeenFrom(Vector3 eyes, Pointed what, IReadOnlyList<PointedBox> boxes, Func<float, float, float> groundAt, Func<Vector3, Vector3, float> free) =>
-        boxes.Where(b => b.What == what).Any(box => new[] { UpperPart, 0.5f }.Any(share => box.Foot + (share * box.HighMetres * Vector3.UnitY) is var to
+        boxes.Where(b => b.What == what).Any(box => new[] { UpperPart, 0.5f, LowerPart }.Any(share => box.Foot + (share * box.HighMetres * Vector3.UnitY) is var to
             && (Meets(eyes, Vector3.Normalize(to - eyes), 0, box) is not { } met || IsClear(eyes, met.Aim, box.IsSolid, groundAt, free))));
 
-    // How far along the way the box is met, and where: on its side, or for one that looks smaller than the pointer's reach in the middle of what is so small.
+    // How far along the way the box is met, and where: on its side, or for one that looks smaller than the pointer's reach, by that help, in the middle of what is so small.
     // A box that the camera is inside is not looked at.
-    private static (float Metres, Vector3 Aim)? Meets(Vector3 from, Vector3 way, float pixelMetresAtOne, PointedBox box)
+    private static (float Metres, Vector3 Aim, bool ByHelp)? Meets(Vector3 from, Vector3 way, float pixelMetresAtOne, PointedBox box)
     {
         var (sin, cos) = MathF.SinCos(box.TurnDegrees * MathF.PI / 180);
         Vector3[] sides = [new(cos, 0, sin), Vector3.UnitY, new(-sin, 0, cos)];
@@ -202,7 +204,7 @@ public static class Pointing
 
         if (enters <= leaves && leaves >= 0)
         {
-            return enters < 0 ? null : (enters, from + (enters * way));
+            return enters < 0 ? null : (enters, from + (enters * way), false);
         }
 
         var metres = Vector3.Dot(to, way);
@@ -217,7 +219,7 @@ public static class Pointing
 
         var (across, over) = (-Vector3.Dot(to, right), -Vector3.Dot(to, up));
         return Math.Abs(across) <= Math.Max(wide, reach) && Math.Abs(over) <= Math.Max(high, reach)
-            ? (metres, box.Middle + ((wide < reach ? 0 : across) * right) + ((high < reach ? 0 : over) * up))
+            ? (metres, box.Middle + ((wide < reach ? 0 : across) * right) + ((high < reach ? 0 : over) * up), true)
             : null;
     }
 }

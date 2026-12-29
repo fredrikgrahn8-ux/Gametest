@@ -511,7 +511,8 @@ public partial class Match
         var (one, two, three) = (Tapped("fire"), Tapped("ability_1"), Tapped("ability_2"));
         if (Plays && !outpost.RowsOpen && !LiesInTrial)
         {
-            var pressed = numberKeys.Look(one, two, three, toolInHand != 0, Items, (long)now, screenState.OneIsBurst);
+            // A question stands until it is answered, and by a click: nothing else is done beneath it.
+            var pressed = bagHand.Asked is not null ? default : numberKeys.Look(one, two, three, toolInHand != 0, Items, (long)now, screenState.OneIsBurst);
             var slotPressed = pressed.Slot != 0 || toolInHand == 0 ? pressed.Slot : PadSlot;
             if (slotPressed != 0)
             {
@@ -523,8 +524,7 @@ public partial class Match
                 Fire(now);
             }
 
-            // A question stands until it is answered, also when it is about the tool.
-            if (pressed.TakesOut && bagHand.Asked is null)
+            if (pressed.TakesOut)
             {
                 Do(GuiDo.TakeOut);
             }

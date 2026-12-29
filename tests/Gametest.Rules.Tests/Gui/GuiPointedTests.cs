@@ -179,6 +179,27 @@ public class GuiPointedTests
         Assert.Equal(new PointedBox(new(PointedKind.Thing, 41), new(1, 2, 3), 0.9f, 0.18f, 0.4f, 10), box);
     }
 
+    // The highland's silo stands on four legs, and the plain one is a box to the ground. Both are the silo, and as large.
+    [Fact]
+    public void TheSiloHasLegsWhereItIsDrawnWithThem()
+    {
+        var foot = new Vector3(10, 2, 30);
+        var plain = Assert.Single(GuiPointed.Silo(foot, hasLegs: false));
+        Assert.Equal(new PointedBox(new(PointedKind.Silo), foot, 3, 6, 3), plain);
+
+        var legged = GuiPointed.Silo(foot, hasLegs: true);
+        Assert.Equal(5, legged.Count);
+        Assert.All(legged, b => Assert.Equal(PointedKind.Silo, b.What.Kind));
+        Assert.Equal((3f, 3f, 8f), legged.MaxBy(b => b.HighMetres) is { } casing ? (casing.WideMetres, casing.DeepMetres, casing.Foot.Y + casing.HighMetres) : default);
+
+        // Whoever stands beside it sees all of it, as the server has it.
+        var solids = SolidWorld.Of(true, true, true);
+        foreach (var box in GuiPointed.Silo(new(Silo.XCm / 100f, 0, Silo.ZCm / 100f), hasLegs: true))
+        {
+            Assert.True(Pointing.IsInSight(solids, null, (Silo.XCm + 700, Silo.ZCm + 500), Pointing.SeenAt(box.What, ((int)(box.Foot.X * 100), (int)(box.Foot.Z * 100)))));
+        }
+    }
+
     // Whoever stands where a place is used sees it: no wall of the rules is in the way of what one points at.
     [Fact]
     public void EachPlaceIsSeenFromWhereItIsUsed()
