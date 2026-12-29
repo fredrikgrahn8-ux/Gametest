@@ -43,7 +43,10 @@ public static class ShotSounds
         var pitch = 1 + (0.2 * shorter);
         var heard = edge + BlowDb + (4 * shorter) + (rifle ? 1.5 : 0) + (shot.Muzzle == ShotMuzzle.Brake ? 1.5 : shot.Muzzle == ShotMuzzle.Slim ? -4 : 0);
         var cutoff = Math.Min(Air.CutoffHz(metres, seen.Weather), shot.Muzzle == ShotMuzzle.Slim ? 6500 : Air.OpenHz);
-        var late = Air.DelayMs(metres);
+
+        // From the first round that is not over: most often the first, and it is on its way through the air.
+        var first = Enumerable.Range(0, shot.Rounds).First(r => r == shot.Rounds - 1 || HeardInMs(r) >= -ShotsShown.FlashMs);
+        var late = Math.Max(0, HeardInMs(first));
         if (metres < FarFromMetres)
         {
             yield return new SoundLayer(rifle ? Sound.RifleNear : Sound.CarbineNear, heard, shot.Place, pitch, cutoff, late);
@@ -52,9 +55,9 @@ public static class ShotSounds
         // The far recording is the shot from a way off, and close by what the ground around gives back.
         yield return new SoundLayer(rifle ? Sound.RifleFar : Sound.CarbineFar, metres < FarFromMetres ? heard - 9 : heard, shot.Place, pitch, cutoff, late + (metres < FarFromMetres ? 15 : 0));
 
-        for (var round = 1; round < shot.Rounds; round++)
+        for (var round = first + 1; round < shot.Rounds; round++)
         {
-            yield return new SoundLayer(Bang(rifle, metres), heard - (round * RepeatDb), shot.Place, pitch, cutoff, late + (round * ShotsShown.RoundMs));
+            yield return new SoundLayer(Bang(rifle, metres), heard - ((round - first) * RepeatDb), shot.Place, pitch, cutoff, Math.Max(0, HeardInMs(round)));
         }
 
         var valley = seen.Terrain == Terrain.Valley;
@@ -71,6 +74,8 @@ public static class ShotSounds
         }
 
         yield return new SoundLayer(Sound.Casing, heard - 21, shot.Place, 1, cutoff, late + (rifle ? 1250 : 430));
+
+        double HeardInMs(int round) => (round * ShotsShown.RoundMs) + Air.DelayMs(metres) - shot.SinceMs;
     }
 
     private static Sound Bang(bool rifle, double metres) => (rifle, metres < FarFromMetres) switch

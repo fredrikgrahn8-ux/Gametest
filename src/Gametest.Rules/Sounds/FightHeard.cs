@@ -6,22 +6,26 @@ namespace Gametest.Rules.Sounds;
 
 /// <summary>
 /// What the ear is told of a fight, from what is shown of it (<see cref="ShotsShown"/>) and how those who stand there are. Each shot
-/// is taken as it is when it is first looked at: where it was fired, where it lands and whether the suit was spent before it. It
-/// makes no sound itself (<see cref="FightSounds"/>), and reads no clock. Not thread-safe.
+/// is taken as it is when it is first seen, as the eye does: that the one who fired is there, and the one it lands on. Where it is
+/// fired, where it lands and whether the suit was spent before it are then settled. It makes no sound itself
+/// (<see cref="FightSounds"/>), and reads no clock. Not thread-safe.
 /// </summary>
 public sealed class FightHeard
 {
     /// <summary>
-    /// A suit that was spent no longer ago than this, in milliseconds, was spent by the hit itself. How one is and what hit one come
-    /// in messages of their own, up to two turns from each other at a border, and an own hit waits besides until its last round has
-    /// landed. Whoever fires cannot fire again so soon.
+    /// A hit that is told of no later than this after a suit was spent, in milliseconds, can be the one that spent it. How one is and
+    /// what hit one come in messages of their own, up to two turns from each other at a border, and an own hit waits besides until its
+    /// last round has landed.
     /// </summary>
-    public const long BySameHitMs = 500;
+    public const long SpentBeforeMs = 500;
 
-    private readonly Dictionary<long, (ShotSeen? Fires, HitSeen? Hits)> known = [];
+    /// <summary>And one that was told of no longer than this before it, in milliseconds: how one is comes in the same turn, or in the next when it is lost.</summary>
+    public const long SpentAfterMs = 250;
 
-    // Everybody who was there at the last look: since when the suit is spent; null while it is not.
-    private readonly Dictionary<int, long?> spentAtMs = [];
+    private readonly Dictionary<long, Taken> known = [];
+
+    // Everybody who was there at the last look.
+    private readonly Dictionary<int, Suit> suits = [];
 
     /// <summary>One look.</summary>
     /// <param name="seen">What the client knows of all else.</param>
@@ -36,15 +40,30 @@ public sealed class FightHeard
         ArgumentNullException.ThrowIfNull(seen);
         ArgumentNullException.ThrowIfNull(shots);
         ArgumentNullException.ThrowIfNull(bodies);
-        LookAtSuits(bodies, nowMs);
         foreach (var gone in known.Keys.Except(shots.Select(s => s.Number)).ToArray())
         {
             known.Remove(gone);
         }
 
-        foreach (var shot in shots.Where(s => !known.ContainsKey(s.Number)))
+        LookAtSuits(bodies, nowMs);
+
+        // In the order that they land: of two at one suit the first is the one that spent it.
+        foreach (var shot in shots.OrderBy(LandsAtMs))
         {
-            known[shot.Number] = Heard(shot, bodies, ownId, weapon, nowMs);
+            if (!known.TryGetValue(shot.Number, out var taken))
+            {
+                known[shot.Number] = taken = new Taken(shot, ownId);
+            }
+
+            TakeShot(taken, shot, bodies, weapon, nowMs);
+            TakeHit(taken, shot, bodies, ownId, nowMs);
+            taken.IsNew = false;
+        }
+
+        // One that was told of just before, when nothing newer can have, spent the suit.
+        foreach (var suit in suits.Values.Where(s => s is { IsSpentByOne: false } && s.SpentAtMs - s.HitAtMs <= SpentAfterMs))
+        {
+            suit.IsSpentByOne = true;
         }
 
         return seen with
@@ -58,39 +77,101 @@ public sealed class FightHeard
     // How one who was not there at the last look came by it is not known: then it was before.
     private void LookAtSuits(IReadOnlyList<BodySeen> bodies, long nowMs)
     {
-        foreach (var gone in spentAtMs.Keys.Except(bodies.Select(b => b.Id)).ToArray())
+        foreach (var gone in suits.Keys.Except(bodies.Select(b => b.Id)).ToArray())
         {
-            spentAtMs.Remove(gone);
+            suits.Remove(gone);
         }
 
         foreach (var body in bodies)
         {
-            var since = spentAtMs.TryGetValue(body.Id, out var known) ? known ?? nowMs : nowMs - BySameHitMs;
-            spentAtMs[body.Id] = body.Body == BodyState.Healthy ? null : since;
+            var isSpent = body.Body != BodyState.Healthy;
+            if (!suits.TryGetValue(body.Id, out var suit))
+            {
+                suits[body.Id] = new Suit { SpentAtMs = isSpent ? nowMs : null, IsSpentByOne = isSpent };
+            }
+            else if (!isSpent)
+            {
+                (suit.SpentAtMs, suit.IsSpentByOne) = (null, false);
+            }
+            else
+            {
+                suit.SpentAtMs ??= nowMs;
+            }
         }
     }
 
-    // What lands on this player is heard whoever fired it; of all else nothing is where the one who fired is not at hand, as nothing is drawn of it.
-    private (ShotSeen? Fires, HitSeen? Hits) Heard(ShotSeenNow shot, IReadOnlyList<BodySeen> bodies, int ownId, ShotSeen weapon, long nowMs)
+    // Where the one who fired is not at hand it is asked again, for as long as any round of it is on its way.
+    private static void TakeShot(Taken taken, ShotSeenNow shot, IReadOnlyList<BodySeen> bodies, ShotSeen weapon, long nowMs)
     {
-        var by = Find(shot.Shooter);
-        if (shot.Fires && by is null && shot.Target != ownId)
+        var since = nowMs - shot.AtMs;
+        if (taken.IsShotSettled || (!taken.IsNew && since >= ShotsShown.LandsMs))
         {
-            return default;
+            taken.IsShotSettled = true;
+        }
+        else if (Find(bodies, shot.Shooter) is { } by)
+        {
+            (taken.Fires, taken.IsShotSettled) = (weapon with { Id = (int)shot.Number, Place = by.Place, Rounds = ShotsShown.Rounds, SinceMs = since }, true);
+        }
+    }
+
+    // And of a hit where the one it lands on is not, for as long as its spark is seen. What lands on this player is heard whoever fired
+    // it; of all else nothing is while the one who fired is not at hand, as nothing is drawn of it.
+    private void TakeHit(Taken taken, ShotSeenNow shot, IReadOnlyList<BodySeen> bodies, int ownId, long nowMs)
+    {
+        if (taken.IsHitSettled || (!taken.IsNew && nowMs - shot.AtMs >= ShotsShown.Lasts(shot, _ => false)))
+        {
+            taken.IsHitSettled = true;
+        }
+        else if (Find(bodies, shot.Target) is { } target && (!shot.Fires || target.Id == ownId || Find(bodies, shot.Shooter) is not null))
+        {
+            taken.Hits = new HitSeen((int)shot.Number, shot.Heft!.Value, IsOnBody(suits[target.Id], nowMs), target.Id == ownId, target.Place, LandsAtMs(shot) - nowMs, shot.Shooter == ownId);
+            taken.IsHitSettled = true;
+        }
+    }
+
+    // One hit spends a suit, and is on the suit; every other after that is on the body.
+    private static bool IsOnBody(Suit suit, long nowMs)
+    {
+        if (suit.SpentAtMs is not { } spent)
+        {
+            suit.HitAtMs = nowMs;
+            return false;
         }
 
-        ShotSeen? fires = shot.Fires && shot.Shooter != ownId && by is { } he ? weapon with { Id = (int)shot.Number, Place = he.Place, Rounds = ShotsShown.Rounds } : null;
-        HitSeen? hits = shot.Heft is { } heft and not FightHeft.None && Find(shot.Target) is { } target
-            ? new HitSeen((int)shot.Number, heft, nowMs - spentAtMs[target.Id] >= BySameHitMs, target.Id == ownId, target.Place, Math.Max(0, LandsAtMs(shot) - nowMs), shot.Shooter == ownId)
-            : null;
-        return (fires, hits);
-
-        BodySeen? Find(int id) => bodies.Where(b => b.Id == id).Select(b => (BodySeen?)b).FirstOrDefault();
+        var isOnBody = suit.IsSpentByOne || nowMs - spent >= SpentBeforeMs;
+        suit.IsSpentByOne = true;
+        return isOnBody;
     }
+
+    private static BodySeen? Find(IReadOnlyList<BodySeen> bodies, int id) => bodies.Where(b => b.Id == id).Select(b => (BodySeen?)b).FirstOrDefault();
 
     // The newest that is shown at that one, or, where none is yet, one that is told of in a moment.
     private static double LandsInMs(IReadOnlyList<ShotSeenNow> shots, int id, long nowMs) =>
         Math.Max(0, shots.Where(s => s.Target == id).Select(s => (long?)LandsAtMs(s)).Max() - nowMs ?? ShotsShown.LandsMs);
 
     private static long LandsAtMs(ShotSeenNow shot) => shot.AtMs + (shot.Fires ? ShotsShown.LandsMs : 0);
+
+    // What the ear has been told of a shot, and whether there is more to come.
+    private sealed class Taken(ShotSeenNow shot, int ownId)
+    {
+        public ShotSeen? Fires { get; set; }
+
+        public HitSeen? Hits { get; set; }
+
+        public bool IsNew { get; set; } = true;
+
+        public bool IsShotSettled { get; set; } = !shot.Fires || shot.Shooter == ownId;
+
+        public bool IsHitSettled { get; set; } = shot.Heft is null or FightHeft.None;
+    }
+
+    // Somebody's suit: since when it is spent, null while it is not; when it was last hit while it was whole; and whether the hit that spent it has been told of.
+    private sealed class Suit
+    {
+        public long? SpentAtMs { get; set; }
+
+        public long? HitAtMs { get; set; }
+
+        public bool IsSpentByOne { get; set; }
+    }
 }

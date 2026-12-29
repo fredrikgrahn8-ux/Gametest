@@ -14,10 +14,25 @@ public static class FightSounds
     public const double HitLufs = -19;
 
     /// <summary>
-    /// So many shots, or hits, in a second are as loud as they are. When they are more each new one is only its bang or its blow, and
-    /// the weaker the more they are, so that a crowd is about as loud as these; and there are voices left for the rest.
+    /// So many hits in a second are as loud as they are. When they are more each new one is only its blow, and the weaker the more
+    /// they are, so that a crowd is about as loud as these; and there are voices left for the rest.
     /// </summary>
     public const int Together = 2;
+
+    /// <summary>The bursts of so many are heard round by round: of the shots of one second those that are nearest. Of one farther off only the first bang is.</summary>
+    public const int Bursts = 3;
+
+    /// <summary>With more shots than this in a second no burst is told from the next, and of each only the first bang is heard: ten people and more who fire as fast as they can.</summary>
+    public const int MostWithBursts = 8;
+
+    /// <summary>
+    /// So loud the first bangs of one second may be together: as a hit on the own suit. What they are over it a new one is made weaker by, but never by
+    /// more than what the others are to it: so nobody far away makes one close by weaker, and one by itself is what it is.
+    /// </summary>
+    public const double ShotsLufs = HitLufs;
+
+    // It is a crowd when a shot is made weaker by as much as this.
+    private const double CrowdFromDb = 1;
 
     private const double GrazeDb = -6;
     private const double GrazePitch = 1.45;
@@ -51,7 +66,7 @@ public static class FightSounds
         List<SoundLayer> blows = [];
         foreach (var shot in now.Fires.Where(s => !now.OwnOnly && !before.Fires.Any(b => b.Id == s.Id)))
         {
-            blows.AddRange(Fired(shot, now));
+            blows.AddRange(Fired([.. ShotSounds.Of(shot, now)], shot, now));
         }
 
         foreach (var hit in now.Hits.Where(h => (h.OnOwn || !now.OwnOnly) && !before.Hits.Any(b => b.Id == h.Id)))
@@ -60,7 +75,7 @@ public static class FightSounds
             var like = now.Hits.Where(h => IsOwn(h) == IsOwn(hit)).ToList();
             if (IsOwn(hit) || like.Count(h => (Metres(h.Place), h.Id).CompareTo((Metres(hit.Place), hit.Id)) < 0) < Together)
             {
-                blows.AddRange(like.Count <= Together ? Lands(hit, now) : Weaker(like.Count, Lands(hit, now).Take(1)));
+                blows.AddRange(like.Count <= Together ? Lands(hit, now) : Lands(hit, now).Take(1).Select(l => l with { Lufs = l.Lufs - (10 * Math.Log10(like.Count / (double)Together)) }));
             }
         }
 
@@ -77,20 +92,22 @@ public static class FightSounds
         return blows;
     }
 
-    // One by itself is heard whole. Of the second only its rounds are: what the land gives back is there already.
-    private static IEnumerable<SoundLayer> Fired(ShotSeen shot, SoundSeen now)
+    // The nearest is heard whole, but in a crowd, and the next ones round by round: what the land gives back is there already.
+    private static IEnumerable<SoundLayer> Fired(List<SoundLayer> layers, ShotSeen shot, SoundSeen now)
     {
-        var layers = ShotSounds.Of(shot, now).ToList();
-        return now.Fires.Count switch
+        if (layers.Count == 0)
         {
-            1 => layers,
-            <= Together => layers.Where(l => l.Sound == layers[0].Sound),
-            var count => Weaker(count, layers.Take(1)),
-        };
+            return layers;
+        }
+
+        var nearer = now.Fires.Count(s => (Metres(s.Place), s.Id).CompareTo((Metres(shot.Place), shot.Id)) < 0);
+        var over = Math.Max(0, Sum(now) - Math.Max(ShotsLufs, layers[0].Lufs));
+        return layers.Where((l, i) => i == 0 || (nearer == 0 && over < CrowdFromDb) || (nearer < Bursts && now.Fires.Count <= MostWithBursts && l.Sound == layers[0].Sound)).Select(l => l with { Lufs = l.Lufs - over });
     }
 
-    private static IEnumerable<SoundLayer> Weaker(int count, IEnumerable<SoundLayer> layers) =>
-        layers.Select(l => l with { Lufs = l.Lufs - (10 * Math.Log10(count / (double)Together)) });
+    // How loud the first bangs of the last second are together.
+    private static double Sum(SoundSeen now) =>
+        10 * Math.Log10(now.Fires.Sum(s => ShotSounds.Of(s, now).Take(1).Sum(l => Math.Pow(10, l.Lufs / 10))));
 
     private static bool IsOwn(HitSeen hit) => hit.OnOwn || hit.ByOwn;
 
@@ -129,11 +146,11 @@ public static class FightSounds
     {
         if (place is not { Metres: var metres })
         {
-            return new SoundLayer(Sound.SuitHit, HitLufs, DelayMs: lateMs);
+            return new SoundLayer(Sound.SuitHit, HitLufs, DelayMs: Math.Max(0, lateMs));
         }
 
         return Loudness.At(Loudness.ReachMetres(Loud.ShotSound, seen.Conditions), metres) is { } heard
-            ? new SoundLayer(Sound.SuitHit, Math.Min(HitLufs, heard), place, 1, Air.CutoffHz(metres, seen.Weather), lateMs + Air.DelayMs(metres))
+            ? new SoundLayer(Sound.SuitHit, Math.Min(HitLufs, heard), place, 1, Air.CutoffHz(metres, seen.Weather), Math.Max(0, lateMs + Air.DelayMs(metres)))
             : null;
     }
 }

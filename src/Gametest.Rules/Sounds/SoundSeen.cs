@@ -67,7 +67,8 @@ public enum ShotMuzzle
 /// <param name="Muzzle">What sits on it.</param>
 /// <param name="Place">Where; null for the own weapon.</param>
 /// <param name="Rounds">How many rounds it is: one sound, with a quieter repeat for each round after the first.</param>
-public readonly record struct ShotSeen(int Id, ShotWeapon Weapon, int BarrelMm, ShotMuzzle Muzzle, SoundPlace? Place = null, int Rounds = 1);
+/// <param name="SinceMs">For how long it has been fired when it is first told of, in milliseconds: rounds that would have been heard before that are not heard.</param>
+public readonly record struct ShotSeen(int Id, ShotWeapon Weapon, int BarrelMm, ShotMuzzle Muzzle, SoundPlace? Place = null, int Rounds = 1, double SinceMs = 0);
 
 /// <summary>A shot that did harm, where it lands.</summary>
 /// <param name="Id">Its number; a number is heard once.</param>
@@ -75,7 +76,7 @@ public readonly record struct ShotSeen(int Id, ShotWeapon Weapon, int BarrelMm, 
 /// <param name="OnBody">Whether it lands on the body, since the suit was spent before it.</param>
 /// <param name="OnOwn">Whether it lands on this player.</param>
 /// <param name="Place">Where the one it lands on is; null for this player.</param>
-/// <param name="LateMs">In how long it lands, in milliseconds.</param>
+/// <param name="LateMs">In how long it lands, in milliseconds; below 0 when it already has.</param>
 /// <param name="ByOwn">Whether this player fired it.</param>
 public readonly record struct HitSeen(int Id, FightHeft Heft, bool OnBody, bool OnOwn, SoundPlace? Place = null, double LateMs = 0, bool ByOwn = false)
 {

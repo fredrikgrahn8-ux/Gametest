@@ -173,8 +173,11 @@ public sealed class ShotsShown
             [.. shots.Where(s => nowMs - s.AtMs < Lasts(s, isSpent))],
             s => s.Shooter == ownId ? -1 : Math.Min(muzzle(s.Shooter) ?? double.MaxValue, chest(s.Target) ?? double.MaxValue));
 
-    // From when it is shown to when nothing is left of it, in milliseconds.
-    private static int Lasts(ShotSeenNow shot, Func<ShotSeenNow, bool> isSpent) => (shot.Fires ? LandsMs : 0) + shot.Heft switch
+    /// <summary>From when a shot is shown to when nothing is left of it to be seen.</summary>
+    /// <param name="shot">The shot.</param>
+    /// <param name="isSpent">Whether what is seen of it is the puff on a spent suit.</param>
+    /// <returns>How long that is, in milliseconds.</returns>
+    public static int Lasts(ShotSeenNow shot, Func<ShotSeenNow, bool> isSpent) => (shot.Fires ? LandsMs : 0) + shot.Heft switch
     {
         null => 0,
         _ when isSpent(shot) => PuffMs,
