@@ -74,7 +74,11 @@ internal sealed class OneCellServer : IAsyncDisposable
                 WhenGone?.Invoke();
             }
         };
-        nats.Headed = (subject, data, headers) => headed.Enqueue((subject, data, headers));
+        nats.Headed = (subject, data, headers) =>
+        {
+            headed.Enqueue((subject, data, headers));
+            WhenHandedOver?.Invoke();
+        };
         nats.Asked = Ask;
         var preset = Preset.Parse(handToHand ? Json.Replace("\"handToHand\": false", "\"handToHand\": true", StringComparison.Ordinal) : Json);
         var (west, east) = owners ?? (server, server);
@@ -95,6 +99,9 @@ internal sealed class OneCellServer : IAsyncDisposable
 
     /// <summary>Gets or sets what is done in the very turn in which the gateway is told that a body is gone, before the next one.</summary>
     public Action? WhenGone { get; set; }
+
+    /// <summary>Gets or sets what is done in the very turn in which it hands a player over, each time, before the next one.</summary>
+    public Action? WhenHandedOver { get; set; }
 
     /// <summary>Gets what it has said, a line each.</summary>
     public IReadOnlyList<string> Log => [.. log.Said.Select(s => s.Line)];
@@ -179,6 +186,14 @@ internal sealed class OneCellServer : IAsyncDisposable
     /// <returns>Its place, from 0; <see cref="int.MaxValue"/> when it does not come.</returns>
     public int IndexOf(Func<string, byte[], bool> so, int skip = 0) =>
         published.Select((p, i) => (p.Subject, p.Data, At: i)).Where(p => so(p.Subject, p.Data)).Skip(skip).Select(p => p.At).FirstOrDefault(int.MaxValue);
+
+    /// <summary>The turns a player is shown from some place in all that it has published.</summary>
+    /// <param name="at">The place (<see cref="IndexOf"/>).</param>
+    /// <param name="player">The player.</param>
+    /// <returns>The turns, in order.</returns>
+    public IEnumerable<uint> TurnsShownFrom(int at, int player = 1) => published.Skip(at)
+        .Where(p => p.Subject == Subjects.ToPlayer).Select(p => Codec.DecodeEnvelope(p.Data)).Where(e => e.PlayerId == player && !e.Gone)
+        .Select(e => Codec.Decode(e.Payload)).OfType<Positions>().Select(p => p.Turn);
 
     /// <summary>How much it had published when it said a line for the first time: from there on <see cref="Order"/> is what came after.</summary>
     /// <param name="line">The line.</param>

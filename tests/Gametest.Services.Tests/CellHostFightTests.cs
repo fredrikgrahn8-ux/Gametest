@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Gametest.CellServer;
 using Gametest.Logic;
 using Gametest.Logic.Fights;
 using Gametest.Logic.Outposts;
@@ -86,24 +87,37 @@ public partial class CellHostFightTests
         await server.UntilAsync(() => server.Told<PressAnswer>().Count(a => a.Why == 0) == said.Count - 1);
     }
 
+    // Once a second, however often he presses, and again after it: he presses anew as soon as he is answered, until he has been told
+    // twice. The second is counted in the turns he pressed in, so a slow machine gives fewer presses and the same rule. The first is
+    // among the first messages the server gets.
     [Fact]
     public async Task InTownTheHostSaysTheOldWordsAndTakesThePressBack()
     {
         await using var server = New(outpost: true);
         server.Join(OneCellServer.AtLocker);
-        await server.UntilAsync(() => server.Told<Welcome>().Count == 1);
+        byte pressed = 0;
+        while (server.Told<Told>().Count < 2)
+        {
+            Assert.True(pressed < 100, "he is never told again");
+            server.Send(new PressAbility(Burst, ++pressed));
+            await server.UntilAsync(() => server.Told<PressAnswer>().Count == pressed);
+        }
 
-        server.Send(new PressAbility(Burst, 1));
-        await server.UntilAsync(() => server.Told<PressAnswer>().Count == 1);
-        server.Send(new PressAbility(Burst, 2));
-        await server.UntilAsync(() => server.Told<PressAnswer>().Count == 2);
+        Assert.Equal(Enumerable.Range(1, pressed).Select(n => new PressAnswer((byte)n, (byte)FightRefusal.NobodyMarked, 0)), server.Told<PressAnswer>());
 
-        Assert.Equal([new PressAnswer(1, (byte)FightRefusal.NobodyMarked, 0), new PressAnswer(2, (byte)FightRefusal.NobodyMarked, 0)], server.Told<PressAnswer>());
+        var asked = new List<uint>();
+        for (var n = 0; n < pressed; n++)
+        {
+            asked.Add(await TurnOfAsync(server, server.IndexOf((subject, data) => Said(subject, data, 1) is PressAnswer, n)));
+        }
 
-        // Once a second, however often he presses.
-        Assert.Equal((byte)ToldWhat.NoShotsInTown, Assert.Single(server.Told<Told>()).What);
-        Assert.Single(server.Log, "1 did not shoot: town");
+        uint[] told = [await TurnOfAsync(server, Words(0)), await TurnOfAsync(server, Words(1))];
+        Assert.Equal([asked[0], asked.First(turn => turn >= asked[0] + 10)], told);
+        Assert.All(server.Told<Told>(), t => Assert.Equal((byte)ToldWhat.NoShotsInTown, t.What));
+        Assert.Equal(2, server.Log.Count(l => l == "1 did not shoot: town"));
         Assert.DoesNotContain(server.Log, l => l.StartsWith("fight:", StringComparison.Ordinal));
+
+        int Words(int time) => server.IndexOf((subject, data) => Said(subject, data, 1) is Told, time);
     }
 
     [Fact]
@@ -172,10 +186,12 @@ public partial class CellHostFightTests
     [Fact]
     public async Task WhoIsTakenBackKeepsHisMarkAndTheLockBeginsAnew()
     {
-        await using var server = New(outpost: false, owners: (1, 2));
-        await GoesOverAsync(server);
-        var before = server.Saves.Count;
-        server.TakesOverFrom(2);
+        var before = 0;
+        await using var server = await FallsAsHeGoesAsync(s =>
+        {
+            before = s.Saves.Count;
+            s.TakesOverFrom(2);
+        });
 
         var row = await FirstRowAsync(server, before);
         Assert.Contains("took back 1: cell server 2 fell", server.Log);
@@ -188,11 +204,10 @@ public partial class CellHostFightTests
     [InlineData(3)]
     public async Task OnlyWhoIsSentAgainHasHisLockBegunAnew(int to)
     {
-        await using var server = New(outpost: false, owners: (1, 2));
-        var had = await GoesOverAsync(server);
+        await using var server = to == 2 ? New(outpost: false, owners: (1, 2)) : await FallsAsHeGoesAsync(s => s.TheEastGoes(2, to));
+        var had = to == 2 ? await GoesOverAsync(server) : null;
         if (to != 2)
         {
-            server.TheEastGoes(2, to);
             await server.UntilAsync(() => server.Log.Contains("handed over 1 to 3 again: cell server 2 fell"));
         }
 
@@ -203,7 +218,9 @@ public partial class CellHostFightTests
         var row = await FirstRowAsync(next, 0);
         Assert.Contains("adopted 1 from 1", next.Log);
         Assert.Equal(2, row.Marked);
-        if (to == 2)
+
+        // On a machine so slow that he was held for more than a second it is as when he is sent again (WhoWasHeldTooLong).
+        if (had is not null && await TurnOfAsync(server, Sent(server), 2) - had.Reckoned <= 10)
         {
             Assert.InRange(row.Lock, had.Lock, FightLock.Full);
         }
@@ -228,8 +245,8 @@ public partial class CellHostFightTests
         Assert.Equal((2, 0), (row.Marked, row.Lock));
     }
 
-    // He is fired at across the border: his server is told of it with the copies, some turns over, and the log has no suit to say. That
-    // it is five turns is shown where the turns are counted by hand: on the clock a number can be passed over, or come twice.
+    // He is fired at across the border: his server is told of it with the copies of five turns, and the log has no suit to say. On the
+    // clock a turn's number can be passed over, or come twice, so it is asked of each list by its turn, and not how many they are.
     [Fact]
     public async Task TheHostSendsAHitToTheServerOfWhoWasHit()
     {
@@ -241,9 +258,16 @@ public partial class CellHostFightTests
         server.Send(new PressAbility(Burst, 1));
         await server.UntilAsync(() => Shows() && Lists().SkipWhile(l => l.Shots is null).Any(l => l.Shots is null));
 
-        var told = Lists().Where(l => l.Shots is not null).Select(l => Assert.Single(l.Shots!)).ToList();
-        Assert.InRange(told.Count, 2, 10);
-        var shot = Assert.Single(told.Distinct());
+        var shot = Assert.Single(Lists().SelectMany(l => l.Shots ?? []).Distinct());
+        var lists = Lists().SkipWhile(l => l.Shots is null).ToList();
+        var before = Lists().TakeWhile(l => l.Shots is null).Count();
+        for (var i = 0; i < lists.Count; i++)
+        {
+            var turn = await TurnOfAsync(server, server.IndexOf((subject, _) => subject == Subjects.Cell(2, "shadows"), before + i));
+            Assert.True(i > 0 || turn == shot.Turn, "it is not told of in the turn it is fired");
+            Assert.Equal(turn < shot.Turn + 5 ? [shot] : null, lists[i].Shots);
+        }
+
         Assert.Equal((1, 7, Burst, server.Cell.Copies.Single().ShotTurn), (shot.Who, shot.At, shot.Ability, shot.Turn));
         Assert.InRange(shot.HarmTenths, 700, 1_100);
         Assert.Equal(string.Create(CultureInfo.InvariantCulture, $"fight: player 1 at player 7, Controlled Burst, {shot.HarmTenths / 10m:0.#} ({$"{(FightHeft)shot.Heft}".ToLowerInvariant()})"), Assert.Single(server.Log, l => l.StartsWith("fight:", StringComparison.Ordinal)));
@@ -272,7 +296,7 @@ public partial class CellHostFightTests
         }
 
         await server.UntilAsync(() => server.Told<Positions>().Any(p => p.You?.Suit == 55));
-        Comes(shot with { Number = 4, HarmTenths = 2_000, Heft = (byte)FightHeft.Bite });
+        Comes(shot with { Number = 4, Turn = OneCellServer.Ago(1), HarmTenths = 2_000, Heft = (byte)FightHeft.Bite });
         await server.UntilAsync(() => server.Told<Positions>().Any(p => p.You?.Body == (byte)BodyState.Downed));
         Assert.Equal(
             [
@@ -336,6 +360,42 @@ public partial class CellHostFightTests
         var fight = server.All<HandOver>(Subjects.Cell(2, "handover")).Single().Fight!;
         Assert.True(fight is { Marked: 2, Lock: > 0 }, "he has no lock to take along");
         return fight;
+    }
+
+    // And in the very turn he is sent, the server he goes to falls. The one that sent him keeps him for a second after it last heard of
+    // him. If it stands still for so long just then it has let him go, which is another story: then all of it is begun anew.
+    private static async Task<OneCellServer> FallsAsHeGoesAsync(Action<OneCellServer> falls)
+    {
+        for (var time = 0; time < 20; time++)
+        {
+            var server = New(outpost: false, owners: (1, 2));
+            server.WhenHandedOver = () =>
+            {
+                server.WhenHandedOver = null;
+                falls(server);
+            };
+            await GoesOverAsync(server);
+            await server.UntilAsync(() => server.TurnsShownFrom(Sent(server), 2).Skip(1).Any());
+            var turns = server.TurnsShownFrom(Sent(server), 2).Take(2).ToList();
+            if (turns[1] - turns[0] <= CellHost.ForwardTurns)
+            {
+                return server;
+            }
+
+            await server.DisposeAsync();
+        }
+
+        throw new InvalidOperationException("the server stood still for a second each time");
+    }
+
+    // Where in all that it published the first hand-over to the other server comes.
+    private static int Sent(OneCellServer server) => server.IndexOf((subject, _) => subject == Subjects.Cell(2, "handover"));
+
+    // The turn in which it published something: a player is shown each turn last of all.
+    private static async Task<uint> TurnOfAsync(OneCellServer server, int at, int player = 1)
+    {
+        await server.UntilAsync(() => server.TurnsShownFrom(at, player).Any());
+        return server.TurnsShownFrom(at, player).First();
     }
 
     // Player 1 as the first save has him after so many: he is saved in the turn he comes.
