@@ -85,6 +85,20 @@ public class GuiKeysTests
         IReadOnlyList<GuiItem> AtTheRest() => GuiNow.Of(state with { E = key.Held }, Learned.Nothing, false);
     }
 
+    // A question ends a hold for good: neither under it nor when it is answered does the key work on.
+    [Fact]
+    public void AHoldEndsAtAQuestion()
+    {
+        var state = new GuiState { BagOpen = true, Ore = 75, ChosenSlot = 0, ThrowsAway = new(0, null, 50, 0) };
+        var key = new EKey();
+        Look(key, true, GuiDo.Work, nowMs: 1_000);
+        Assert.True(key.Works);
+        Assert.Equal(GuiDo.None, key.Look(down: true, GuiNow.Of(state, Learned.Nothing, false), state, 2_000));
+        Assert.Equal((false, EHeld.Over), (key.Works, key.Held));
+        Look(key, true, GuiDo.Work, nowMs: 3_000);
+        Assert.False(key.Works);
+    }
+
     // A comrade fetches the rest while the key is still down: the card is then the lock's repair, which nobody has pressed for.
     [Fact]
     public void AHoldStoppedAtTheOreDoesNotWakeForTheRepair()

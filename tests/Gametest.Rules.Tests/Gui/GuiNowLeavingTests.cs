@@ -37,6 +37,12 @@ public class GuiNowLeavingTests
         Assert.True(leaving.TakesEscape);
         leaving.Escape();
         Assert.False(leaving.TakesEscape);
+
+        // Asked and not answered yet.
+        leaving.Escape();
+        leaving.Key(true, 0);
+        Assert.Equal(LeavingDoes.Ask, leaving.Key(true, (long)(LogOut.HoldSeconds * 1_000)));
+        Assert.True(leaving.TakesEscape);
         leaving.Take(new(LogOut.Seconds, 700, 0));
         Assert.True(leaving.TakesEscape);
         leaving.Take(new(LogOut.Seconds, 0, 0));

@@ -63,8 +63,8 @@ public sealed class LeavingFacts
     /// <summary>Whether the card is up and nothing counts yet.</summary>
     public bool IsUp { get; private set; }
 
-    /// <summary>Whether Esc is the way out's own now: the card is up, it counts, or the ask is made and not answered.</summary>
-    public bool TakesEscape => IsUp || Counts || askedAtMs is not null;
+    /// <summary>Whether Esc is the way out's own now: the card is up, as it also is while an ask waits for its answer, or it counts.</summary>
+    public bool TakesEscape => IsUp || Counts;
 
     private bool Counts => now is { SecondsHere: >= 0, LeavesAt: > 0 };
 
