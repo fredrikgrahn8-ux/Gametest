@@ -1,3 +1,5 @@
+using Gametest.Rules.Protocol;
+
 namespace Gametest.Rules.BotCheck;
 
 /// <summary>
@@ -35,6 +37,15 @@ public sealed record BotRecord(int Player, DateTimeOffset WelcomedAt, DateTimeOf
     /// <summary>The falls the bot logged, in order: gaps of more than a second between its world states; none by default.</summary>
     public IReadOnlyList<Fall> Falls { get; init; } = [];
 
+    /// <summary>Whether the bot's line broke, by its own doing (<see cref="BotBreaks"/>): its next window has a record of its own.</summary>
+    public bool Broke { get; init; }
+
+    /// <summary>How the bot was when its line broke, in the record of the window that it came back in; null in every other.</summary>
+    public BotDeparture? After { get; init; }
+
+    /// <summary>The place of its <c>Welcome</c>, in the record of a window that it came back in.</summary>
+    public State CameTo { get; init; }
+
     public bool Equals(BotRecord? other) =>
         other is not null
         && Player == other.Player
@@ -46,7 +57,10 @@ public sealed record BotRecord(int Player, DateTimeOffset WelcomedAt, DateTimeOf
         && Cheater == other.Cheater
         && Carried.SequenceEqual(other.Carried)
         && Crates == other.Crates
-        && Falls.SequenceEqual(other.Falls);
+        && Falls.SequenceEqual(other.Falls)
+        && Broke == other.Broke
+        && After == other.After
+        && CameTo == other.CameTo;
 
     public override int GetHashCode() => HashCode.Combine(Player, WelcomedAt, LeftAt, HandOvers, PutBacks, Cheater, Crates, Falls.Count);
 }

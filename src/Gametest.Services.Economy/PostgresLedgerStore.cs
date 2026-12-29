@@ -20,7 +20,8 @@ public sealed class PostgresLedgerStore : ILedgerStore
     /// <summary>How long the service host waits for PostgreSQL at start, trying once a second.</summary>
     public static readonly TimeSpan WaitAtStart = TimeSpan.FromSeconds(30);
 
-    private const string Schema = """
+    /// <summary>The tables, made at start when they are missing. A change here is a change of how a kept world is written: see <c>cluster/world-form</c>.</summary>
+    public const string Schema = """
         CREATE TABLE IF NOT EXISTS ledger_transfers (key text PRIMARY KEY, from_account text, to_account text, amount bigint CHECK (amount > 0), reason text, booked_at timestamptz, asset text NOT NULL DEFAULT 'cells');
         CREATE TABLE IF NOT EXISTS ledger_entries (id bigserial PRIMARY KEY, transfer_key text NOT NULL REFERENCES ledger_transfers (key), account text NOT NULL, amount bigint NOT NULL, asset text NOT NULL DEFAULT 'cells');
         CREATE TABLE IF NOT EXISTS ledger_balances (account text NOT NULL, asset text NOT NULL DEFAULT 'cells', balance bigint NOT NULL, PRIMARY KEY (account, asset));
@@ -58,8 +59,8 @@ public sealed class PostgresLedgerStore : ILedgerStore
 
     private const string DeletePlace = "DELETE FROM ledger_places WHERE asset = $1";
 
-    // The holders are the players, the ground, the things' accounts and the actors, as LedgerAccount.IsHolder says. No leg
-    // after the first comes from a source (Transfer.Check).
+    // Every account but a source and a sink is a holder, as LedgerAccount.IsHolder says. No leg after the first comes from a
+    // source (Transfer.Check).
     private const string SumQuery = """
         SELECT
           (SELECT COALESCE(SUM(balance), 0)::bigint FROM ledger_balances WHERE asset = $1 AND NOT (account LIKE 'source:%' OR account LIKE 'sink:%')),
@@ -76,12 +77,12 @@ public sealed class PostgresLedgerStore : ILedgerStore
         ORDER BY account COLLATE "C", asset COLLATE "C"
         """;
 
-    // The things are the crates; COLLATE "C" orders as ordinal does.
+    // The things are the crates; those thrown away are told of, with the sink for owner, and no other sink's are. COLLATE "C" orders as ordinal does.
     private const string ThingsQuery = """
         SELECT b.asset, b.account, COALESCE(p.x_cm, 0), COALESCE(p.z_cm, 0), COALESCE(c.balance, 0), COALESCE(p.placed, 0)
         FROM ledger_balances b LEFT JOIN ledger_places p ON p.asset = b.asset AND b.account = 'ground'
         LEFT JOIN ledger_balances c ON c.asset = 'cells' AND c.account = 'thing:' || substring(b.asset from 7)
-        WHERE b.balance = 1 AND b.asset LIKE 'crate-%' AND (b.account LIKE 'player:%' OR b.account LIKE 'locker:%' OR b.account LIKE 'thing:%' OR b.account IN ('ground', 'vault'))
+        WHERE b.balance = 1 AND b.asset LIKE 'crate-%' AND (b.account LIKE 'player:%' OR b.account LIKE 'locker:%' OR b.account LIKE 'thing:%' OR b.account IN ('ground', 'vault', 'sink:thrown-away'))
         ORDER BY b.asset COLLATE "C"
         """;
 

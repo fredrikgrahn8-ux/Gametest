@@ -15,6 +15,9 @@ internal sealed class LandFeet : IDisposable
     private readonly List<MeshInstance3D> spots = [];
     private readonly BoxMesh box = new() { Size = Reach };
 
+    private static readonly StringName Share = "share";
+    private static readonly StringName Haze = "haze";
+
     // The shader's names for those who stand so near that their dark meets one's own; and where nobody is.
     private static readonly StringName[] Beside = ["beside", "beside_too", "beside_last"];
     private static readonly Vector3 Nowhere = Vector3.One * 1e5f;
@@ -33,8 +36,8 @@ internal sealed class LandFeet : IDisposable
     public void Follow(IReadOnlyList<Node3D> people, Func<float, float, Vector3> ground, float share, float haze)
     {
         node.Visible = true;
-        dark.SetShaderParameter("share", share);
-        dark.SetShaderParameter("haze", haze);
+        dark.SetShaderParameter(Share, share);
+        dark.SetShaderParameter(Haze, haze);
         while (spots.Count < people.Count)
         {
             var one = new MeshInstance3D { Mesh = box, MaterialOverride = dark, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };

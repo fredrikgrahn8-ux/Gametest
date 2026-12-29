@@ -108,6 +108,18 @@ public class HandOverHoldTests
         Assert.Empty(hold.HeldLongerThan(90, 10));
     }
 
+    [Theory]
+    [InlineData(90, false)]
+    [InlineData(100, false)]
+    [InlineData(110, false)]
+    [InlineData(111, true)]
+    public void AReleasedHandOverKnowsWhetherItWasHeldTooLong(uint sent, bool tooLong)
+    {
+        var hold = new HandOverHold();
+        hold.Hold(2, For(4), 3, 100);
+        Assert.Equal(tooLong, Assert.Single(hold.Release(3, Verdict.Accepted)).IsHeldLongerThan(sent, 10));
+    }
+
     [Fact]
     public void TheHandOverHeldForAPlayerCanBeRead()
     {

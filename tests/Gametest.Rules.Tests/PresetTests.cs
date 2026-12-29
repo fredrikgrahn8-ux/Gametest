@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Places;
 using Gametest.Logic.Things;
 using Gametest.Rules.Protocol;
 
@@ -57,6 +58,60 @@ public class PresetTests
     {
         Assert.True(Preset.Parse("{ \"name\": \"x\", \"silo\": true, \"places\": [ { \"xCm\": 0, \"zCm\": 0, \"headingCentiDegrees\": 0 } ] }").Silo);
         Assert.False(Preset.Parse("{ \"name\": \"x\", \"places\": [ { \"xCm\": 0, \"zCm\": 0, \"headingCentiDegrees\": 0 } ] }").Silo);
+    }
+
+    [Fact]
+    public void ThePresetSaysHowManyOfTheSilosStepsAreDone()
+    {
+        Assert.Equal(2, Preset.Parse("{" + OnePlace + """, "silo": true, "siloSteps": 2 }""").SiloSteps);
+        Assert.Equal(0, Preset.Parse("{" + OnePlace + """, "silo": true }""").SiloSteps);
+
+        var begun = Directory.GetFiles(Path.Combine(RepoRoot(), "cluster", "presets"), "*.json")
+            .Where(file => Preset.Parse(File.ReadAllText(file)).SiloSteps != 0)
+            .Select(Path.GetFileNameWithoutExtension);
+        Assert.Equal(["silo-freed"], begun);
+    }
+
+    [Theory]
+    [InlineData(""" "siloSteps": 1 """, 1)]
+    [InlineData(""" "silo": false, "siloSteps": 3 """, 3)]
+    [InlineData(""" "silo": true, "siloSteps": 4 """, 4)]
+    [InlineData(""" "silo": true, "siloSteps": -1 """, -1)]
+    public void StepsWithoutASiloIsRefused(string rest, int steps) =>
+        Assert.Equal(
+            $"The preset begins with {steps} of the silo's steps done; it can be 0 to 3, and needs the silo they are of.",
+            Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + "," + rest + "}")).Message);
+
+    // The second's place is that of silo-two, two metres from the silo's centre. The first begins a step outside the silo's reach, with both
+    // tools at its side: within reach the key is the lift's, and nothing could be picked up before it.
+    [Fact]
+    public void SiloFreedIsSiloTwoWithTheLiftLeftAndBothToolsAtTheFirst()
+    {
+        var two = Load("silo-two");
+        var freed = Load("silo-freed");
+
+        Assert.Equal(("silo-freed", true, 3), (freed.Name, freed.Silo, freed.SiloSteps));
+        Assert.Equal(two.PlaceFor(1), freed.PlaceFor(1));
+        Assert.Equal(two.PlaceFor(0) with { XCm = two.PlaceFor(0).XCm - 250 }, freed.PlaceFor(0));
+        Assert.Equal((two.Clock, two.Repair, two.Outpost, two.StartOre), (freed.Clock, freed.Repair, freed.Outpost, freed.StartOre));
+        Assert.False(Gametest.Logic.Work.Silo.InReach(freed.PlaceFor(0).XCm, freed.PlaceFor(0).ZCm));
+        Assert.True(Gametest.Logic.Work.Silo.InReach(freed.PlaceFor(0).XCm + 150, freed.PlaceFor(0).ZCm));
+        Assert.True(Gametest.Logic.Work.Silo.InReach(freed.PlaceFor(1).XCm, freed.PlaceFor(1).ZCm));
+        Assert.Equal([GearThings.CuttingTorch, GearThings.TestTool], freed.Crates.Select(c => c.Recipe));
+        Assert.All(freed.Crates, c => Assert.True(Distance(freed.PlaceFor(0), c.XCm, c.ZCm) <= Cell.PickUpReachCm));
+        Assert.All(freed.Crates, c => Assert.True(Distance(freed.PlaceFor(1), c.XCm, c.ZCm) > Cell.PickUpReachCm));
+    }
+
+    [Fact]
+    public void ACarFlagGivesTheCarAndEveryOtherPresetHasNone()
+    {
+        Assert.True(Preset.Parse("{" + OnePlace + """, "car": true }""").Car);
+        Assert.False(Preset.Parse("{" + OnePlace + "}").Car);
+
+        var withCar = Directory.GetFiles(Path.Combine(RepoRoot(), "cluster", "presets"), "*.json")
+            .Where(file => Preset.Parse(File.ReadAllText(file)).Car)
+            .Select(Path.GetFileNameWithoutExtension);
+        Assert.Equal(["fight-car"], withCar);
     }
 
     [Fact]
@@ -359,7 +414,7 @@ public class PresetTests
 
         Assert.Equal(name, preset.Name);
         Assert.Equal(original.Places, preset.Places);
-        Assert.Equal(WithoutNameAndCrates(from), WithoutNameAndCrates(name));
+        Assert.Equal(WithoutWhatIsTheBots(from), WithoutWhatIsTheBots(name));
         Assert.Equal((bots / 2) + 4, preset.Crates.Count);
         Assert.All(preset.Crates.Take(bots / 2), c => Assert.Equal(CrateRecipe.First, c.Recipe));
         Assert.Equal(CellThings.Pack, preset.Crates[15].Recipe);
@@ -419,11 +474,12 @@ public class PresetTests
     }
 
     // A preset file as JSON text without its "name" and "crates": the rest must be the same as the preset it copies.
-    private static string WithoutNameAndCrates(string name)
+    private static string WithoutWhatIsTheBots(string name)
     {
         var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(RepoRoot(), "cluster", "presets", $"{name}.json")))!.AsObject();
         node.Remove("name");
         node.Remove("crates");
+        node.Remove("handToHand");
         return node.ToJsonString();
     }
 
@@ -480,5 +536,134 @@ public class PresetTests
     [InlineData(""" "weather": { "is": "rain", "turns": true, "until": "17:10", "then": "clear" } """)]
     [InlineData(""" "clock": { "fixed": true }, "weather": { "is": "rain", "until": "17:10", "then": "clear" } """)]
     public void AChangeOfWeatherIsWholeOrRefused(string rest) =>
+        Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + "," + rest + "}"));
+
+    [Fact]
+    public void APresetMaySayWhatThePlayersWearAndWithoutItNobodyHasBeenGivenAnything()
+    {
+        Assert.Equal(["medium", "heavy"], Preset.Parse("{" + OnePlace + """, "clothes": [ "medium", "heavy" ] }""").Clothes);
+        Assert.Empty(Preset.Parse("{" + OnePlace + "}").Clothes);
+    }
+
+    [Theory]
+    [InlineData("Medium")]
+    [InlineData("counter")]
+    [InlineData("")]
+    public void ASuitThatNobodyHasMadeIsRefused(string suit)
+    {
+        var refusal = Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + $$""", "clothes": [ "{{suit}}" ] }"""));
+
+        Assert.EndsWith("it can be coat, hunter, light, medium, heavy.", refusal.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void OnlyTheTwoPresetsForTheSuitsGiveAnybodyClothesAndTheyShowAllThree()
+    {
+        var given = Directory.GetFiles(Path.Combine(RepoRoot(), "cluster", "presets"), "*.json").Select(Path.GetFileNameWithoutExtension)
+            .Select(name => (Name: name!, Load(name!).Clothes)).Where(p => p.Clothes.Count > 0).OrderBy(p => p.Name, StringComparer.Ordinal).ToArray();
+
+        Assert.Equal(["clothes-light", "clothes-medium"], given.Select(p => p.Name));
+        Assert.All(given, p => Assert.Equal(2, p.Clothes.Count));
+        Assert.Equal(["heavy", "light", "medium"], given.SelectMany(p => p.Clothes).Distinct().Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void WithTheHeavySuitTheSunSetsFiveMinutesAfterSomebodyHasLeftTown()
+    {
+        var clock = Load("clothes-medium").Clock;
+
+        Assert.True(clock.Waits);
+        Assert.Equal(5 * 60_000u, DayClock.SunsetMs - clock.StartAtMs);
+    }
+
+    [Fact]
+    public void LogOutIsFalseWhenLeftOut() =>
+        Assert.False(Preset.Parse("{" + OnePlace + "}").LogOut);
+
+    [Fact]
+    public void LogOutIsRead() =>
+        Assert.True(Preset.Parse("{" + OnePlace + """, "logOut": true }""").LogOut);
+
+    [Theory]
+    [InlineData(""" "logOut": "yes" """)]
+    [InlineData(""" "logOut": 1 """)]
+    [InlineData(""" "logOut": null """)]
+    public void LogOutThatIsNotTrueOrFalseIsRefused(string rest) =>
+        Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + "," + rest + "}"));
+
+    [Fact]
+    public void FightCarIsATrial() =>
+        Assert.Equal(new TrialRules(60, 100), Load("fight-car").Trial);
+
+    [Fact]
+    public void NoOtherPresetIsATrial()
+    {
+        var trials = Directory.GetFiles(Path.Combine(RepoRoot(), "cluster", "presets"), "*.json")
+            .Where(file => Preset.Parse(File.ReadAllText(file)).Trial is not null)
+            .Select(Path.GetFileNameWithoutExtension);
+
+        Assert.Equal(["fight-car"], trials);
+        Assert.Null(Preset.Parse("{" + OnePlace + "}").Trial);
+    }
+
+    [Theory]
+    [InlineData(1, 2)]
+    [InlineData(59, 60)]
+    public void ATrialIsReadInTurnsFromItsSeconds(int up, int whole) =>
+        Assert.Equal(new TrialRules((uint)up * 10, (uint)whole * 10), Preset.Parse("{" + OnePlace + $$""", "trial": { "upAfterSeconds": {{up}}, "wholeAfterSeconds": {{whole}} } }""").Trial);
+
+    [Theory]
+    [InlineData(""" "outpost": true, "trial": { "upAfterSeconds": 6, "wholeAfterSeconds": 10 } """, "The preset is a trial and has the outpost; in a world with the outpost a fall has its price.")]
+    [InlineData(""" "outpost": true, "distress": true, "trial": { "upAfterSeconds": 6, "wholeAfterSeconds": 10 } """, "The preset is a trial and has the outpost; in a world with the outpost a fall has its price.")]
+    [InlineData(""" "distress": true, "trial": { "upAfterSeconds": 6, "wholeAfterSeconds": 10 } """, "The preset has the distress signal but no outpost; the outpost is where one wakes.")]
+    [InlineData(""" "trial": { "wholeAfterSeconds": 10 } """, "The preset's trial stands up after 0 and is whole after 10 seconds; whole seconds from 1 to 60 are needed, the second the larger.")]
+    [InlineData(""" "trial": { "upAfterSeconds": 6 } """, "The preset's trial stands up after 6 and is whole after 0 seconds; whole seconds from 1 to 60 are needed, the second the larger.")]
+    [InlineData(""" "trial": { "upAfterSeconds": 0, "wholeAfterSeconds": 10 } """, "The preset's trial stands up after 0 and is whole after 10 seconds; whole seconds from 1 to 60 are needed, the second the larger.")]
+    [InlineData(""" "trial": { "upAfterSeconds": -1, "wholeAfterSeconds": 10 } """, "The preset's trial stands up after -1 and is whole after 10 seconds; whole seconds from 1 to 60 are needed, the second the larger.")]
+    [InlineData(""" "trial": { "upAfterSeconds": 6, "wholeAfterSeconds": 61 } """, "The preset's trial stands up after 6 and is whole after 61 seconds; whole seconds from 1 to 60 are needed, the second the larger.")]
+    [InlineData(""" "trial": { "upAfterSeconds": 61, "wholeAfterSeconds": 62 } """, "The preset's trial stands up after 61 and is whole after 62 seconds; whole seconds from 1 to 60 are needed, the second the larger.")]
+    [InlineData(""" "trial": { "upAfterSeconds": 6, "wholeAfterSeconds": 6 } """, "The preset's trial stands up after 6 and is whole after 6 seconds; whole seconds from 1 to 60 are needed, the second the larger.")]
+    [InlineData(""" "trial": { "upAfterSeconds": 10, "wholeAfterSeconds": 6 } """, "The preset's trial stands up after 10 and is whole after 6 seconds; whole seconds from 1 to 60 are needed, the second the larger.")]
+    public void ABadTrialIsRefused(string rest, string says) =>
+        Assert.Equal(says, Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + "," + rest + "}")).Message);
+
+    [Fact]
+    public void ATrialMayHaveABorder()
+    {
+        var preset = Preset.Parse("{" + OnePlace + """, "border": { "xCm": 0, "west": 1, "east": 2 }, "trial": { "upAfterSeconds": 6, "wholeAfterSeconds": 10 } }""");
+
+        Assert.Equal(new TrialRules(60, 100), preset.Trial);
+        Assert.Equal(new HashSet<int> { 1, 2 }, preset.Partition.Servers);
+    }
+
+    [Fact]
+    public void OnlyFightCarIsAFight()
+    {
+        var files = Directory.GetFiles(Path.Combine(RepoRoot(), "cluster", "presets"), "*.json");
+        var fights = files.Where(file => Preset.Parse(File.ReadAllText(file)).Fight).Select(Path.GetFileNameWithoutExtension);
+
+        Assert.True(files.Length > 40, $"only {files.Length} presets were read");
+        Assert.Equal(["fight-car"], fights);
+        Assert.False(Preset.Parse("{" + OnePlace + "}").Fight);
+        Assert.False(Preset.Parse("{" + OnePlace + """, "fight": false }""").Fight);
+    }
+
+    [Theory]
+    [InlineData(""" "border": { "xCm": 0, "west": 1, "east": 2 }, "trial": { "upAfterSeconds": 6, "wholeAfterSeconds": 10 } """, true, false)]
+    [InlineData(""" "border": { "xCm": 0, "west": 1, "east": 2 }, "outpost": true, "distress": true, "logOut": true """, false, true)]
+    public void AFightMayHaveABorderATrialAndTheOutpost(string rest, bool trial, bool outpost)
+    {
+        var preset = Preset.Parse("{" + OnePlace + ", \"fight\": true," + rest + "}");
+
+        Assert.True(preset.Fight);
+        Assert.Equal(new HashSet<int> { 1, 2 }, preset.Partition.Servers);
+        Assert.Equal((trial, outpost), (preset.Trial is not null, preset.Outpost));
+    }
+
+    [Theory]
+    [InlineData(""" "fight": "yes" """)]
+    [InlineData(""" "fight": 1 """)]
+    [InlineData(""" "fight": null """)]
+    public void AFightThatIsNotTrueOrFalseIsRefused(string rest) =>
         Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + "," + rest + "}"));
 }

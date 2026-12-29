@@ -2,6 +2,7 @@ using System.Reflection;
 using Gametest.Logic;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Saving;
+using Gametest.Rules.Tests.Outposts;
 using Gametest.Services.Saving;
 using MessagePack;
 
@@ -15,6 +16,9 @@ public class KeysAndSavedRowsTests
 {
     // A player who was down and had called for help, as the build with the distress signal and without the calm walk (c3d2228, protocol 39) wrote it.
     private const string DistressRow = "DC00130793CD015E0CD1FF06CD12670702010002CD125C92031292001C920002C4021100CD01C2CD177005C3CE1298BA18CE1298BA90";
+
+    // A player who walked with ore, as the build before one could log out (82f9e6b, protocol 40) wrote it on 26 December 2026.
+    private const string WalkingRow = "DC00150793CD015E0CD1FF06CD12670702013C01CD125C9203129090C4021100CD01C2CD177005C30000C390";
 
     [Fact]
     public void NoTwoFieldsOfAMessageShareAKey()
@@ -33,7 +37,7 @@ public class KeysAndSavedRowsTests
     [Fact]
     public void TheFieldsOfASavedPlayerKeepTheirKeys() =>
         Assert.Equal(
-            ["PlayerId", "State", "LastTurn", "Fence", "Place", "Helmet", "Suit", "Body", "ShotTurn", "Carried", "ChargesWh", "DrawnWh", "Places", "Ore", "CellsWh", "Press", "PressSpent", "DownedAt", "CalledAt", "Strolls", "Sees"],
+            ["PlayerId", "State", "LastTurn", "Fence", "Place", "Helmet", "Suit", "Body", "ShotTurn", "Carried", "ChargesWh", "DrawnWh", "Places", "Ore", "CellsWh", "Press", "PressSpent", "DownedAt", "CalledAt", "Strolls", "Sees", "LeavesAt", "Away", "ReadyAt", "Lamp", "Fight"],
             KeysOf(typeof(HandOver)).OrderBy(k => k.Key).Select(k => k.Name));
 
     // SavingModule leaves out a row that it cannot read, and says nothing: the player would have lost everything.
@@ -53,6 +57,40 @@ public class KeysAndSavedRowsTests
             saved);
         Assert.False(saved.Strolls);
         Assert.Empty(saved.Sees);
+    }
+
+    [Fact]
+    public async Task ARowFromBeforeOneCouldLogOutIsOneWhoIsHereAndMayWork()
+    {
+        var saved = await ReadAsync(WalkingRow);
+
+        Assert.Equal(
+            new HandOver(
+                7, new State(350, 12, -250), 4711, Fence: 7, Place: 2, Helmet: 1, Suit: 60, Body: (byte)BodyState.Damaged, ShotTurn: 4700, Carried: [3, 18], Places: [17, 0], Ore: 450, CellsWh: 6000, Press: 5,
+                PressSpent: true, Strolls: true),
+            saved);
+        Assert.Equal((0u, false, 0u, false), (saved.LeavesAt, saved.Away, saved.ReadyAt, saved.Lamp));
+
+        // And in a world that is kept it stands where that build left it.
+        var preset = OutpostPresetTests.Load("evening");
+        var world = new World(preset, new Registry(preset.Partition, preset.CellManager));
+        world.Resume([new SavedPlayer(saved, 0, -1, 0, 1025, 7)]);
+        Assert.Equal(new JoinReply(2, new State(350, 12, -250), 1, 0, 60, (byte)BodyState.Damaged, 0, true), world.Join(7));
+    }
+
+    // What a fight has made of a player is in its row by number too.
+    [Fact]
+    public void TheFieldsOfASavedFightKeepTheirKeys() =>
+        Assert.Equal(
+            ["SuitTenths", "BodyTenths", "Heat", "Reckoned", "ActsFrom", "RepliesFrom", "ShowsUntil", "Told", "ReadyFrom", "Marked", "Lock"],
+            KeysOf(typeof(SavedFight)).OrderBy(k => k.Key).Select(k => k.Name));
+
+    private static async Task<HandOver> ReadAsync(string row)
+    {
+        var store = new MemorySaveStore();
+        await store.SaveAsync([new SavedRow(7, 1, 7, 1025, 0, -1, 0, Convert.FromHexString(row))], null, CancellationToken.None);
+        var reply = Codec.DecodeInternal<LoadReply>((await new SavingModule(store).AnswerSavingAsync(Subjects.SavingLoad, Codec.EncodeInternal(new LoadRequest(1)), CancellationToken.None))!);
+        return Assert.Single(reply.Players).Player;
     }
 
     private static IEnumerable<(int Key, string Name)> KeysOf(Type message) =>

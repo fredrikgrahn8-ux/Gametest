@@ -18,6 +18,12 @@ public class SuitFilesTests
     [InlineData("man", "coat")]
     [InlineData("woman", "hunter")]
     [InlineData("man", "hunter")]
+    [InlineData("woman", "light")]
+    [InlineData("man", "light")]
+    [InlineData("woman", "medium")]
+    [InlineData("man", "medium")]
+    [InlineData("woman", "heavy")]
+    [InlineData("man", "heavy")]
     public void EveryPartIsInASlotAndHasThreeLevels(string who, string suit)
     {
         var parts = Triangles($"client/suits/{who}_{suit}.glb");
@@ -34,11 +40,17 @@ public class SuitFilesTests
     [InlineData("man", "coat")]
     [InlineData("woman", "hunter")]
     [InlineData("man", "hunter")]
+    [InlineData("woman", "light")]
+    [InlineData("man", "light")]
+    [InlineData("woman", "medium")]
+    [InlineData("man", "medium")]
+    [InlineData("woman", "heavy")]
+    [InlineData("man", "heavy")]
     public void ThePersonAndTheSuitTogetherAreNotTooMuchToDraw(string who, string suit)
     {
-        // The undersuit and the hands are not drawn under a whole suit, nor the hair that is inside the hat.
+        // The undersuit and the hands are not drawn under a whole suit, nor the hair that is inside the hat, nor a head that is closed in all round.
         var suited = Triangles($"client/suits/{who}_{suit}.glb");
-        var person = Triangles($"client/people/{who}.glb").Where(p => p.Key is "Head" or "Eyes").Sum(p => p.Value) + suited.GetValueOrDefault("Hair");
+        var person = IsClosed(who, suit) ? 0 : Triangles($"client/people/{who}.glb").Where(p => p.Key is "Head" or "Eyes").Sum(p => p.Value) + suited.GetValueOrDefault("Hair");
         var worn = suited.Where(p => Enum.TryParse<GearSlot>(p.Key, out _)).Sum(p => p.Value);
 
         Assert.InRange(person + worn, 1, MostTriangles);
@@ -49,6 +61,12 @@ public class SuitFilesTests
     [InlineData("man", "coat")]
     [InlineData("woman", "hunter")]
     [InlineData("man", "hunter")]
+    [InlineData("woman", "light")]
+    [InlineData("man", "light")]
+    [InlineData("woman", "medium")]
+    [InlineData("man", "medium")]
+    [InlineData("woman", "heavy")]
+    [InlineData("man", "heavy")]
     public void AWholeSuitIsOneFormFarOffAndNothingIsMissingInIt(string who, string suit)
     {
         var parts = Triangles($"client/suits/{who}_{suit}.glb");
@@ -66,9 +84,22 @@ public class SuitFilesTests
     [InlineData("man", "coat")]
     [InlineData("woman", "hunter")]
     [InlineData("man", "hunter")]
+    [InlineData("woman", "light")]
+    [InlineData("man", "light")]
+    [InlineData("woman", "medium")]
+    [InlineData("man", "medium")]
+    [InlineData("woman", "heavy")]
+    [InlineData("man", "heavy")]
     public void FarOffNothingIsLeftOfTheBodyButWhatTheSuitLeavesOpen(string who, string suit)
     {
         var path = $"client/suits/{who}_{suit}.glb";
+        if (IsClosed(who, suit))
+        {
+            // Then nothing of the body is drawn, near by or far off.
+            Assert.DoesNotContain(Triangles(path).Keys, name => name is "Far" or "Hair");
+            return;
+        }
+
         var bones = Bones(path).ToArray();
         var (joints, holds) = (Numbers(path, "Far", "JOINTS_0", (b, i) => (int)b[i]), Numbers(path, "Far", "WEIGHTS_0", (b, i) => BitConverter.ToSingle(b, i * 4)));
 
@@ -86,6 +117,12 @@ public class SuitFilesTests
     [InlineData("man", "coat")]
     [InlineData("woman", "hunter")]
     [InlineData("man", "hunter")]
+    [InlineData("woman", "light")]
+    [InlineData("man", "light")]
+    [InlineData("woman", "medium")]
+    [InlineData("man", "medium")]
+    [InlineData("woman", "heavy")]
+    [InlineData("man", "heavy")]
     public void ItsOwnBonesAreOfWhatHangsLoose(string who, string suit)
     {
         // Others would hang on nothing: the client takes up these alone.
@@ -93,6 +130,58 @@ public class SuitFilesTests
 
         Assert.All(own, bone => Assert.True(bone == "bag" || bone.StartsWith("skirt_", StringComparison.Ordinal), $"the client does not know the bone '{bone}'"));
     }
+
+    [Theory]
+    [InlineData("woman", "hunter", "ChestPlate")]
+    [InlineData("woman", "hunter", "ChestPlate1")]
+    [InlineData("woman", "hunter", "ChestPlate2")]
+    [InlineData("man", "hunter", "ChestPlate")]
+    [InlineData("man", "hunter", "ChestPlate1")]
+    [InlineData("man", "hunter", "ChestPlate2")]
+    [InlineData("woman", "light", "Cloak")]
+    [InlineData("woman", "light", "Cloak1")]
+    [InlineData("woman", "light", "Cloak2")]
+    [InlineData("man", "light", "Cloak")]
+    [InlineData("man", "light", "Cloak1")]
+    [InlineData("man", "light", "Cloak2")]
+    public void WhatIsSlitBehindIsNotSewnTogetherOverItsSlit(string who, string suit, string part)
+    {
+        // The slit is between the strips 3 and 4: what hangs on the lower halves of both would hold it shut.
+        var path = $"client/suits/{who}_{suit}.glb";
+        var bones = Bones(path).ToArray();
+        var (joints, holds) = (Numbers(path, part, "JOINTS_0", (b, i) => (int)b[i]), Numbers(path, part, "WEIGHTS_0", (b, i) => BitConverter.ToSingle(b, i * 4)));
+
+        float On(int corner, string bone) => Enumerable.Range(corner, 4).Where(i => bones[joints[i]] == bone).Sum(i => holds[i]);
+
+        var corners = Enumerable.Range(0, joints.Length / 4).Select(c => (One: On(c * 4, "skirt_3_1"), Other: On(c * 4, "skirt_4_1"))).ToArray();
+        Assert.Contains(corners, c => c.One > 0.9f);
+        Assert.Contains(corners, c => c.Other > 0.9f);
+        Assert.DoesNotContain(corners, c => Math.Min(c.One, c.Other) > 0.1f);
+    }
+
+    [Theory]
+    [InlineData("woman", "light")]
+    [InlineData("man", "light")]
+    [InlineData("woman", "medium")]
+    [InlineData("man", "medium")]
+    [InlineData("woman", "heavy")]
+    [InlineData("man", "heavy")]
+    public void UnderACombatSuitsHelmetNoHairIsDrawn(string who, string suit) =>
+        Assert.DoesNotContain(Triangles($"client/suits/{who}_{suit}.glb").Keys, name => name.StartsWith("Hair", StringComparison.Ordinal));
+
+    [Theory]
+    [InlineData("woman", "coat")]
+    [InlineData("man", "coat")]
+    [InlineData("woman", "hunter")]
+    [InlineData("man", "hunter")]
+    public void UnderTheHatOfACoatTheHairIsSeenNearByAndFartherOff(string who, string suit)
+    {
+        var parts = Triangles($"client/suits/{who}_{suit}.glb");
+
+        Assert.InRange(parts.GetValueOrDefault("Hair1"), 1, parts.GetValueOrDefault("Hair") - 1);
+    }
+
+    private static bool IsClosed(string who, string suit) => SuitMeasures.Read(File.ReadAllText(RepoFile($"client/suits/{who}_{suit}.json"))).Sealed;
 
     /// <summary>The numbers of one kind that a mesh has, four for each corner, laid close as the tools do.</summary>
     private static T[] Numbers<T>(string path, string name, string kind, Func<byte[], int, T> read)

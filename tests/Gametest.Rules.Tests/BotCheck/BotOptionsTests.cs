@@ -62,7 +62,7 @@ public class BotOptionsTests
     public void TheUsageNamesTheFlags()
     {
         Assert.Equal(
-            "usage: Gametest.Bot [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd|town] [--cheat <n>] [--crates yes|no]\n"
+            "usage: Gametest.Bot [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd|town] [--cheat <n>] [--crates yes|no] [--breaks yes|no]\n"
             + "       Gametest.Bot [--address <ip>] --trade silo --count 1|2 [--seconds <s>] [--diary <path>] [--day 1..28] [--habit safe|fast|quiet] [--keys <path>]",
             BotOptions.Usage);
     }
@@ -88,6 +88,7 @@ public class BotOptionsTests
     [InlineData("--trade silo --count 2 --walk town")]
     [InlineData("--trade silo --count 2 --crates yes")]
     [InlineData("--trade silo --count 2 --cheat 1")]
+    [InlineData("--trade silo --count 2 --breaks yes")]
     [InlineData("--trade silo --count 2 --report r")]
     [InlineData("--trade smith --count 2")]
     [InlineData("--trade silo --count 2 --day 0")]

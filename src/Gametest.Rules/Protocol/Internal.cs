@@ -24,7 +24,8 @@ public sealed record JoinRequest(
 /// World module to gateway: the cell server that owns the player's place, the place, the place's number in the
 /// preset, counted from 1 (0 when it is not known, such as past place 255), and the player's helmet (a
 /// <see cref="HelmetKind"/> as a byte). For a player who has been here before the place is where it was last judged to
-/// be, and <paramref name="Suit"/>, <paramref name="Body"/> and <paramref name="CalledAt"/> what it was then (<see cref="LastSeen"/>).
+/// be, and <paramref name="Suit"/>, <paramref name="Body"/> and <paramref name="CalledAt"/> what it was then (<see cref="LastSeen"/>);
+/// <paramref name="Returns"/> says that it is such a one. <paramref name="BodyTenths"/> is the <see cref="LastSeen.BodyTenths"/> of then.
 /// </summary>
 [MessagePackObject]
 public sealed record JoinReply(
@@ -34,25 +35,41 @@ public sealed record JoinReply(
     [property: Key(3)] byte Helmet = 0,
     [property: Key(4)] byte Suit = 100,
     [property: Key(5)] byte Body = 0,
-    [property: Key(6)] uint CalledAt = 0) : IInternalMessage
+    [property: Key(6)] uint CalledAt = 0,
+    [property: Key(7)] bool Returns = false,
+    [property: Key(8)] int? BodyTenths = null) : IInternalMessage
 {
-    public bool IsValid() => Server > 0 && HelmetByte.IsValid(Helmet) && LastSeen.IsCondition(Suit, Body);
+    public bool IsValid() => Server > 0 && HelmetByte.IsValid(Helmet) && LastSeen.IsCondition(Suit, Body) && SavedFight.IsBody(BodyTenths);
+}
+
+/// <summary>
+/// Gateway to cell server, in the envelope of <c>cell.&lt;n&gt;.taken</c>, when nobody sits at the window of the player whose
+/// cells came there from a server that fell: no state will come, and the cell server takes it up by itself. The envelope is empty
+/// when somebody does.
+/// </summary>
+/// <param name="Away">Whether the player has no window, or one that is not welcomed yet.</param>
+[MessagePackObject]
+public sealed record Taken([property: Key(0)] bool Away) : IInternalMessage
+{
+    public bool IsValid() => true;
 }
 
 /// <summary>
 /// Cell server to world module, in the envelope of <c>world.left</c>: where a player that has left was last judged to be, and
 /// what was left of its suit and body (a <c>Gametest.Logic.BodyState</c> as a byte), so that it comes back there and as it
 /// was. It is what the server judged, never what the client claimed. <paramref name="CalledAt"/> is the server turn in which one
-/// who left lying down called for help, 0 for none (<c>Gametest.Rules.Cell.Distress</c>).
+/// who left lying down called for help, 0 for none (<c>Gametest.Rules.Cell.Distress</c>). In a fight
+/// <paramref name="BodyTenths"/> is what the body had left, in tenths of a point; null outside one, and from an older server.
 /// </summary>
 [MessagePackObject]
 public sealed record LastSeen(
     [property: Key(0)] State Place,
     [property: Key(1)] byte Suit = 100,
     [property: Key(2)] byte Body = 0,
-    [property: Key(3)] uint CalledAt = 0) : IInternalMessage
+    [property: Key(3)] uint CalledAt = 0,
+    [property: Key(4)] int? BodyTenths = null) : IInternalMessage
 {
-    public bool IsValid() => IsCondition(Suit, Body);
+    public bool IsValid() => IsCondition(Suit, Body) && SavedFight.IsBody(BodyTenths);
 
     /// <summary>Whether the two bytes are a suit and a body.</summary>
     public static bool IsCondition(byte suit, byte body) => suit <= 100 && Enum.IsDefined((Gametest.Logic.BodyState)body);
@@ -77,15 +94,23 @@ public sealed record AssignmentRequest(
 /// World module to cell server: the preset as JSON, so every server parses the same one, the server's fencing number,
 /// the map, and the world's <see cref="WorldClock"/>: the origin the world module picked at its start, and the preset's
 /// start time and pin. A reply from before the clock decodes with the default clock, origin 0 at midnight, running.
+/// <paramref name="FightJson"/> is the text of cluster/fight.json, null where the preset has no fight, and
+/// <paramref name="FightSeed"/> what every throw of the fight is made from, 0 without one: for the servers only, and never said.
 /// </summary>
 [MessagePackObject]
 public sealed record AssignmentReply(
     [property: Key(0)] string PresetJson,
     [property: Key(1)] long Fence,
     [property: Key(2)] PartitionMap Map,
-    [property: Key(3)] WorldClock Clock = default) : IInternalMessage
+    [property: Key(3)] WorldClock Clock = default,
+    [property: Key(4)] string? FightJson = null,
+    [property: Key(5)] ulong FightSeed = 0) : IInternalMessage
 {
-    public bool IsValid() => PresetJson is not null && Map is not null && Map.IsValid() && Clock.IsValid;
+    /// <summary>Whether it can be used: a fight has both its file and a seed, and a world without one has neither.</summary>
+    public bool IsValid() => PresetJson is not null && Map is not null && Map.IsValid() && Clock.IsValid && (FightJson is null) == (FightSeed == 0);
+
+    /// <summary>What it says of itself, without the seed: whoever writes this down gives nothing away.</summary>
+    public override string ToString() => $"{nameof(AssignmentReply)} {{ Fence = {Fence}, Map = {Map}, Clock = {Clock}, Fight = {FightJson is not null} }}";
 }
 
 /// <summary>
@@ -93,7 +118,8 @@ public sealed record AssignmentReply(
 /// place number (0 when it is not known), its helmet (a <see cref="HelmetKind"/> as a byte), its suit and body
 /// (a <see cref="BodyState"/> as a byte), fresh from before the suit, and the server turn of its last aimed shot,
 /// 0 for none, the ids of the crates it carries, its last press of the work key and whether it has worked under it, for one
-/// who is down the turns it fell and called for help in, whether it strolls, and whom it had in sight.
+/// who is down the turns it fell and called for help in, whether it strolls, whom it had in sight, how it is with its leaving,
+/// whether its lamp is wanted on, and in a fight all of the fighter.
 /// </summary>
 [MessagePackObject]
 public sealed record HandOver(
@@ -117,7 +143,12 @@ public sealed record HandOver(
     uint DownedAt = 0,
     uint CalledAt = 0,
     bool Strolls = false,
-    Sighting[]? Sees = null) : IInternalMessage
+    Sighting[]? Sees = null,
+    uint LeavesAt = 0,
+    bool Away = false,
+    uint ReadyAt = 0,
+    bool Lamp = false,
+    SavedFight? Fight = null) : IInternalMessage
 {
     /// <summary>The ids of the crates the player carries; none from a server from before the things.</summary>
     [Key(9)]
@@ -170,6 +201,29 @@ public sealed record HandOver(
     [Key(20)]
     public Sighting[] Sees { get; init; } = Sees ?? [];
 
+    /// <summary>The server turn the player's body goes in; 0 while it stays, and from an older server.</summary>
+    [Key(21)]
+    public uint LeavesAt { get; init; } = LeavesAt;
+
+    /// <summary>Whether the player's window was gone; false from an older server.</summary>
+    [Key(22)]
+    public bool Away { get; init; } = Away;
+
+    /// <summary>The server turn from which one who came back works and shoots again; 0 for one who did not, and from an older server.</summary>
+    [Key(23)]
+    public uint ReadyAt { get; init; } = ReadyAt;
+
+    /// <summary>Whether the player's last state wanted the lamp on, so that the lamp of one whose window is gone stays as it was; false from an older server.</summary>
+    [Key(24)]
+    public bool Lamp { get; init; } = Lamp;
+
+    /// <summary>
+    /// All of the player's fighter in a world with a fight, in a save too; null in every other world, from an older server and in a row
+    /// from before the fight. <see cref="Suit"/> and <see cref="Body"/> say the same of it in percent and in a word.
+    /// </summary>
+    [Key(25)]
+    public SavedFight? Fight { get; init; } = Fight;
+
     public bool IsValid() =>
         PlayerId > 0 && HelmetByte.IsValid(Helmet) && ConditionBytes.IsValid(Suit, Body) && Carried is not null
         && ChargesWh is not null && DrawnWh is not null
@@ -179,7 +233,8 @@ public sealed record HandOver(
         && Places is not null && (Places.Length == 0 || Places.Length == Carried.Length)
         && Places.All(p => p <= Gametest.Logic.Things.GearPlaces.Count) && Places.Where(p => p != 0).Distinct().Count() == Places.Count(p => p != 0)
         && Ore is >= 0 and <= Gametest.Logic.Outposts.Ore.MostCarried && CellsWh >= 0
-        && Sees is not null && Sees.All(s => s.PlayerId > 0);
+        && Sees is not null && Sees.All(s => s.PlayerId > 0)
+        && (Fight is null || Fight.IsValid());
 
     /// <summary>Equal when every field is, the carried ids in the same order.</summary>
     public bool Equals(HandOver? other) =>
@@ -204,9 +259,14 @@ public sealed record HandOver(
         && DownedAt == other.DownedAt
         && CalledAt == other.CalledAt
         && Strolls == other.Strolls
-        && Sees.SequenceEqual(other.Sees);
+        && Sees.SequenceEqual(other.Sees)
+        && LeavesAt == other.LeavesAt
+        && Away == other.Away
+        && ReadyAt == other.ReadyAt
+        && Lamp == other.Lamp
+        && Fight == other.Fight;
 
-    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length, Ore, CellsWh, (Press, PressSpent, DownedAt, CalledAt, Strolls)));
+    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length, Ore, CellsWh, (Press, PressSpent, DownedAt, CalledAt, Strolls, LeavesAt, Away, (ReadyAt, Lamp, Fight))));
 }
 
 /// <summary>
@@ -241,18 +301,25 @@ public sealed record Route(
 
 /// <summary>
 /// Cell server to its neighbour: read copies of its players near the border, each with its helmet, the lock it
-/// holds, its condition, its last shot, and its pace and ground (<see cref="Other"/>), and what is loud there. Not named Shadows, a reserved word in Visual Basic (CA1716).
+/// holds, its condition, its last shot, and its pace and ground (<see cref="Other"/>), what is loud there, and in a world with a
+/// fight the shots that hit the neighbour's players in the last turns; null for none, and from an older server. Not named Shadows, a
+/// reserved word in Visual Basic (CA1716).
 /// </summary>
 [MessagePackObject]
 public sealed record ShadowCopies(
     [property: Key(0)] int FromServer,
     [property: Key(1)] Other[] Players,
     [property: Key(2)] long Fence = 0,
-    [property: Key(3)] LoudSound[]? Loud = null) : IInternalMessage
+    [property: Key(3)] LoudSound[]? Loud = null,
+    [property: Key(4)] FightShot[]? Shots = null) : IInternalMessage
 {
+    // More than a server's players can fire in the turns a shot goes along.
+    private const int MostShots = 2_000;
+
     public bool IsValid() =>
         FromServer > 0 && Players is not null
         && (Loud is null || Loud.All(l => l is { Kind: (byte)LoudKind.Alarm or (byte)LoudKind.Shot, PlayerId: >= 0 }))
+        && (Shots is null || (Shots.Length <= MostShots && Shots.All(s => s.IsValid())))
         && Players.All(p =>
             p is { PlayerId: > 0, LockTarget: >= 0, LockQuality: >= 0 and <= SensorLock.Full, ShotTarget: >= 0, ShotDamage: >= 0 and <= AimedShot.MaxDamage, Pace: <= (byte)Logic.Pace.Stroll, Ground: <= (byte)GroundKind.Water }
             && HelmetByte.IsValid(p.Helmet)
@@ -531,7 +598,7 @@ public sealed record LedgerSumReply(
 
 /// <summary>
 /// Cell server or bot check to economy service, request: who holds each thing, and where those on the ground lie; with
-/// <paramref name="Holdings"/> also what each player, actor and order holds of cells, ore and papers.
+/// <paramref name="Holdings"/> also what each player, actor and order holds of cells, ore and papers, and the ore in each thing.
 /// </summary>
 [MessagePackObject]
 public sealed record ThingsRequest([property: Key(0)] bool Holdings = false) : IInternalMessage
@@ -540,7 +607,7 @@ public sealed record ThingsRequest([property: Key(0)] bool Holdings = false) : I
 }
 
 /// <summary>
-/// One thing and its holder: the ground (with its place), a player, a player's locker or a backpack (XCm and ZCm 0); and for a
+/// One thing and its holder: the ground (with its place), a player, a player's locker, a backpack, the silo, the bank's vault or, for one thrown away, its sink (XCm and ZCm 0); and for a
 /// backpack on the ground the order it was left in (<see cref="Gametest.Logic.Ledger.ThingHolding.Placed"/>).
 /// </summary>
 [MessagePackObject]
@@ -560,8 +627,8 @@ public sealed record HoldingNow(
     [property: Key(2)] long Amount);
 
 /// <summary>
-/// Economy service to the asker: every thing a player, a locker or the ground holds now, in asset order, and when asked for what
-/// each player, actor and order holds of cells, ore and papers (an account not listed holds none); null when not asked for.
+/// Economy service to the asker: every thing a player, a locker, a backpack, the silo, the vault or the ground holds now and those thrown away, in asset order, and when asked for what
+/// each player, actor and order holds of cells, ore and papers, and the ore in each thing (an account not listed holds none); null when not asked for.
 /// </summary>
 [MessagePackObject]
 public sealed record ThingsReply(

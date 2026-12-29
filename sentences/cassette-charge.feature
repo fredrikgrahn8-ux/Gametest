@@ -22,5 +22,5 @@ Feature: A cassette and its charge
 
   Scenario: The charge goes with the cassette
     Given the first window carrying both cassettes beside the second
-    When I give one to the other player and put the other down
-    Then the given one's charge moves to the other window, and the one put down lies on the ground
+    When I give one to the other player and throw the other away
+    Then the given one's charge moves to the other window, and the one thrown away is gone from mine

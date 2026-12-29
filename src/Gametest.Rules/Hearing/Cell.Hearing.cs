@@ -9,7 +9,7 @@ namespace Gametest.Rules;
 // neighbour's cell hears it by the same rule, from the list that goes with the shadows.
 public sealed partial class Cell
 {
-    // How long a shot goes along to the neighbours, in turns: the shadows may be lost on their way.
+    // How long a shot goes along to the neighbours, in turns, to be heard and in a fight to hit: the shadows may be lost on their way.
     private const uint ShotGoesAlongTurns = 5;
 
     // A shot from a neighbour older than this is not taken, and one is known again for as long.

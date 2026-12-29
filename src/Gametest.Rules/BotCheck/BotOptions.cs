@@ -6,7 +6,8 @@ namespace Gametest.Rules.BotCheck;
 /// <summary>
 /// The arguments of a run of bots. <see cref="Address"/> is the gateway's address, or null to find the cluster on the
 /// home network; <see cref="Report"/> is where the bots' records go, or null for none; <see cref="Crates"/> whether the
-/// bots act on crates by <see cref="CrateSchedule"/>. With a <see cref="Trade"/> the one or two bots live by it
+/// bots act on crates by <see cref="CrateSchedule"/>; <see cref="Breaks"/> whether each has a key of its own, loses its line
+/// once and comes back (<see cref="BotBreaks"/>). With a <see cref="Trade"/> the one or two bots live by it
 /// (<c>Trades.SiloTrade</c>) and <see cref="Seconds"/> is only a ceiling: <see cref="Diary"/> is where their diary goes, or
 /// null for none; <see cref="Day"/> which evening it is; <see cref="Keys"/> where the keys that make them the same players
 /// each evening are kept, or null for new players; <see cref="HabitName"/> how the evening is played, or null for the day's own way.
@@ -19,6 +20,7 @@ public sealed record BotOptions(
     Walk Walk = Walk.Border,
     int Cheaters = 0,
     bool Crates = false,
+    bool Breaks = false,
     string? Trade = null,
     string? Diary = null,
     int Day = 1,
@@ -26,7 +28,7 @@ public sealed record BotOptions(
     string? HabitName = null)
 {
     /// <summary>The lines printed when the arguments are refused.</summary>
-    public const string Usage = "usage: Gametest.Bot [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd|town] [--cheat <n>] [--crates yes|no]\n"
+    public const string Usage = "usage: Gametest.Bot [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd|town] [--cheat <n>] [--crates yes|no] [--breaks yes|no]\n"
         + "       Gametest.Bot [--address <ip>] --trade silo --count 1|2 [--seconds <s>] [--diary <path>] [--day 1..28] [--habit safe|fast|quiet] [--keys <path>]";
 
     /// <summary>The most bots one run may send.</summary>
@@ -37,14 +39,14 @@ public sealed record BotOptions(
 
     // What only a run with a trade takes, and what only a run of walking bots takes.
     private static readonly string[] OfATrade = ["--trade", "--diary", "--day", "--keys", "--habit"];
-    private static readonly string[] OfAWalk = ["--report", "--walk", "--cheat", "--crates"];
+    private static readonly string[] OfAWalk = ["--report", "--walk", "--cheat", "--crates", "--breaks"];
 
     /// <summary>
-    /// Reads the flags <c>--address</c>, <c>--count</c>, <c>--seconds</c>, <c>--report</c> and <c>--walk</c> (border, corner, crowd or town) and <c>--cheat</c> (how many of the last bots claim 3 times their pace, 0 to the count) and <c>--crates</c> (yes or no), each with a value. Null for an
+    /// Reads the flags <c>--address</c>, <c>--count</c>, <c>--seconds</c>, <c>--report</c> and <c>--walk</c> (border, corner, crowd or town) and <c>--cheat</c> (how many of the last bots claim 3 times their pace, 0 to the count) and <c>--crates</c> and <c>--breaks</c> (yes or no), each with a value. Null for an
     /// odd number of arguments, an unknown or repeated flag, a bad address, a count outside 1 to 300, seconds that are
     /// not a positive whole number, or an empty path; <c>--count</c> and <c>--seconds</c> are required. With <c>--trade</c>
     /// (silo) come <c>--diary</c>, <c>--day</c> (1 to 28), <c>--keys</c> and <c>--habit</c> (safe, fast or quiet), and none of
-    /// <c>--report</c>, <c>--walk</c>, <c>--cheat</c> and <c>--crates</c>; the count is 1 or 2, and the seconds are 1500 unless given.
+    /// <c>--report</c>, <c>--walk</c>, <c>--cheat</c>, <c>--crates</c> and <c>--breaks</c>; the count is 1 or 2, and the seconds are 1500 unless given.
     /// </summary>
     public static BotOptions? Parse(IReadOnlyList<string> args)
     {
@@ -120,19 +122,13 @@ public sealed record BotOptions(
             return null;
         }
 
-        var crates = false;
-        if (values.TryGetValue("--crates", out var cratesText))
+        if (YesOrNo(values, "--crates") is not { } crates || YesOrNo(values, "--breaks") is not { } breaks)
         {
-            if (cratesText is not ("yes" or "no"))
-            {
-                return null;
-            }
-
-            crates = cratesText == "yes";
+            return null;
         }
 
         values.TryGetValue("--report", out var report);
-        return report is { Length: 0 } ? null : new BotOptions(address, count, seconds, report, walk, cheaters, crates);
+        return report is { Length: 0 } ? null : new BotOptions(address, count, seconds, report, walk, cheaters, crates, breaks);
     }
 
     private static BotOptions? TradeOf(Dictionary<string, string> values, BotOptions options)
@@ -157,4 +153,12 @@ public sealed record BotOptions(
             HabitName = values.GetValueOrDefault("--habit"),
         };
     }
+
+    // No when it is not given; null for anything else than yes or no.
+    private static bool? YesOrNo(Dictionary<string, string> values, string flag) => values.GetValueOrDefault(flag, "no") switch
+    {
+        "yes" => true,
+        "no" => false,
+        _ => null,
+    };
 }

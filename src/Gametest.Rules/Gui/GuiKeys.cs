@@ -29,6 +29,11 @@ public enum EHeld
 /// player. Nothing of anybody's is lost by that. It does not while the player's own step counts down, since the countdown
 /// would run again, nor during a safe run, which it would end; and never at a step to take over.
 /// </para>
+/// <para>
+/// When what is chosen in the bag or beside it has left its side, the choice goes to another thing by itself. A press just after that
+/// was meant for the first one, and does nothing. Nor does one just after something has opened or shut beside the bag, or a question
+/// has come or gone: it was meant for what the key did before.
+/// </para>
 /// Not thread-safe.
 /// </summary>
 public sealed class EKey
@@ -36,12 +41,25 @@ public sealed class EKey
     /// <summary>From how long the key is no tap, in milliseconds.</summary>
     public const long TapMs = 400;
 
+    /// <summary>For how long after the choice in the bag went on by itself the chosen thing is neither carried over nor put on, and nothing thrown away, in milliseconds.</summary>
+    public const long AfterChoiceMs = 500;
+
     private bool wasDown;
     private long downAtMs;
 
     // Whether the press was made for work: on its card, on the tool that it needs, or while a comrade is at the step.
     private bool forWork;
     private bool takesOver;
+
+    // The bag as it was, and when the choice in it last went on by itself.
+    private int? chosen;
+    private IReadOnlyList<BagSlotHere> slots = [];
+    private IReadOnlyList<BagSlotHere> beside = [];
+    private long choiceWentOnAtMs = long.MinValue / 2;
+
+    // Whether something was open beside the bag, what was asked about, and when either last changed.
+    private (bool IsOpen, int? Asked) stood;
+    private long stoodAtMs = long.MinValue / 2;
 
     /// <summary>Whether the key works now.</summary>
     public bool Works { get; private set; }
@@ -64,6 +82,7 @@ public sealed class EKey
         var pressed = down && !wasDown;
         wasDown = down;
         downAtMs = pressed ? nowMs : downAtMs;
+        LookInBag(state, nowMs);
         var does = items is null ? GuiDo.Wait : GuiNow.EDoes(items);
         if (pressed)
         {
@@ -71,7 +90,9 @@ public sealed class EKey
             takesOver = does == GuiDo.TakeOver;
         }
 
-        forWork &= down && items is not null;
+        // A hold is over at the open silo that E would open: a comrade may empty it, and the card is then the lock's repair.
+        // The way out ends one for good too: what comes after it takes a new press.
+        forWork &= down && items is not null && does is not (GuiDo.OpenBeside or GuiDo.LogOut or GuiDo.Stay or GuiDo.ComeBack);
         Works = forWork && WorksAt(does, pressed, state);
         Held = Works ? EHeld.Works
             : !down || nowMs - downAtMs < TapMs ? EHeld.No
@@ -79,7 +100,31 @@ public sealed class EKey
             : EHeld.Over;
         return !pressed || does is GuiDo.Work or GuiDo.TakeOver or GuiDo.Wait ? GuiDo.None
             : does == GuiDo.None && !state.BagOpen ? GuiDo.PickUp
+            : does is GuiDo.Cross or GuiDo.ThrowAway or GuiDo.PutOn && nowMs - Math.Max(choiceWentOnAtMs, stoodAtMs) < AfterChoiceMs ? GuiDo.None
             : does;
+    }
+
+    // Whoever chooses another leaves the old slot filled. Whoever drags the chosen thing to an empty one empties it, but then
+    // the same things lie on that side as before.
+    private void LookInBag(GuiState state, long nowMs)
+    {
+        var there = state.Beside?.Slots ?? [];
+        if (chosen is { } before && state.ChosenSlot is { } now && now != before)
+        {
+            var (then, side) = Spots.IsInBag(before) ? (slots, state.Slots) : (beside, there);
+            var isEmptied = side.All(s => s.Index != before) && !SameThings(then, side);
+            choiceWentOnAtMs = isEmptied ? nowMs : long.MinValue / 2;
+        }
+
+        (chosen, slots, beside) = (state.ChosenSlot, state.Slots, there);
+        var stands = (state.Beside is not null, state.ThrowsAway?.Index);
+        (stood, stoodAtMs) = (stands, stands == stood ? stoodAtMs : nowMs);
+    }
+
+    private static bool SameThings(IReadOnlyList<BagSlotHere> before, IReadOnlyList<BagSlotHere> now)
+    {
+        var left = before.Select(s => s with { Index = 0 }).ToList();
+        return before.Count == now.Count && now.All(s => left.Remove(s with { Index = 0 }));
     }
 
     private bool WorksAt(GuiDo does, bool pressed, GuiState state)
@@ -123,7 +168,8 @@ public sealed class NumberKeys
     /// <param name="tool">Whether a tool is in hand.</param>
     /// <param name="items">What the quiet screen shows, or null when the old one is up.</param>
     /// <param name="nowMs">The time.</param>
-    public NumbersPressed Look(bool one, bool two, bool three, bool tool, IReadOnlyList<GuiItem>? items, long nowMs)
+    /// <param name="burst">Whether 1 is <i>Controlled Burst</i> also where the screen shows nobody marked (<see cref="GuiState.OneIsBurst"/>); in the open bag it is not.</param>
+    public NumbersPressed Look(bool one, bool two, bool three, bool tool, IReadOnlyList<GuiItem>? items, long nowMs, bool burst = false)
     {
         if (items is null)
         {
@@ -138,7 +184,7 @@ public sealed class NumberKeys
         }
 
         // For whoever is marked it is a shot, and no ability.
-        var shoots = one && !counts && items.Any(i => i.Kind == GuiKind.Target);
+        var shoots = one && !counts && (items.Any(i => i.Kind == GuiKind.Target) || (burst && !items.Any(i => i.Kind == GuiKind.Bag)));
         var first = counts ? answers : one && !shoots;
         return new(tool ? Slots(first, two || three) : 0, shoots && nowMs - SpentAtMs >= AfterCountdownMs);
     }
@@ -152,8 +198,11 @@ public enum WheelDo
     /// <summary>Moves the camera, as it always has.</summary>
     Zoom,
 
-    /// <summary>Chooses in the open bag.</summary>
+    /// <summary>Chooses in the open bag and beside it.</summary>
     Choose,
+
+    /// <summary>Says no to the question whether something is to be thrown away, and does nothing more.</summary>
+    Keep,
 
     /// <summary>Chooses the way of the work.</summary>
     Way,
@@ -165,13 +214,13 @@ public static class GuiKeys
     /// <summary>What the wheel does with what the quiet screen shows.</summary>
     /// <param name="items">The items.</param>
     public static WheelDo Wheel(IReadOnlyList<GuiItem> items) =>
-        items.Any(i => i.Kind == GuiKind.Bag) ? WheelDo.Choose : items.Any(i => i.HasWays) ? WheelDo.Way : WheelDo.Zoom;
+        items.Any(i => i.Does == GuiDo.ThrowAway) ? WheelDo.Keep : items.Any(i => i.Kind == GuiKind.Bag) ? WheelDo.Choose : items.Any(i => i.HasWays) ? WheelDo.Way : WheelDo.Zoom;
 
     /// <summary>The key B: it opens the bag and closes it, but not while the hands work, and not for one who lies there: the bag closes then.</summary>
     /// <param name="pressed">Whether it was pressed.</param>
     /// <param name="open">Whether the bag is open.</param>
     /// <param name="works">Whether work is held.</param>
-    /// <param name="lies">Whether the player lies there in a world where one can call for help.</param>
+    /// <param name="lies">Whether the player lies there in a world where one gets up again.</param>
     /// <returns>Whether the bag is open now, and what is said about a press that did nothing.</returns>
     public static (bool Open, WordKind? Says) Bag(bool pressed, bool open, bool works, bool lies = false) =>
         lies ? (false, null) : works ? (false, pressed ? WordKind.BagAtWork : null) : (open != pressed, null);
@@ -191,14 +240,14 @@ public sealed class WordNow
     public static long StandsForMs(WordKind kind) => kind switch
     {
         WordKind.Hit => 2_000,
-        WordKind.Refused or WordKind.BagAtWork => 3_000,
+        WordKind.Refused or WordKind.NotFired or WordKind.BagAtWork => 3_000,
         WordKind.NotByItself => 6_000,
         WordKind.OreTaken => 8_000,
         WordKind.Deal or WordKind.Look => 5_000,
         WordKind.BuoyCalls => 5_000,
         WordKind.BuoysAhead => 12_000,
         WordKind.Trouble or WordKind.Plainer => 10_000,
-        WordKind.BackpackGone or WordKind.Emptied or WordKind.Woke => DistressFacts.NewsMs,
+        WordKind.BackpackGone or WordKind.Emptied or WordKind.Woke or WordKind.WholeAgain or WordKind.BackHere => DistressFacts.NewsMs,
         _ => 0,
     };
 
@@ -210,7 +259,7 @@ public sealed class WordNow
         ArgumentNullException.ThrowIfNull(word);
         if (StandsForMs(word.Kind) is var stands and > 0)
         {
-            passing = Now(nowMs) is { } now && StandsForMs(now.Kind) > 0 && now.Kind > word.Kind && !(IsLongNews(now.Kind) && IsAnswer(word)) ? passing : (word, nowMs + stands);
+            passing = Now(nowMs) is { } now && StandsForMs(now.Kind) > 0 && now.Kind > word.Kind && !(IsLongNews(now.Kind) && IsAnswer(word)) && !Mends(word, now) ? passing : (word, nowMs + stands);
         }
         else
         {
@@ -219,19 +268,26 @@ public sealed class WordNow
     }
 
     // They stand for so long that somebody goes on with something else meanwhile: a key pressed then is answered.
-    private static bool IsLongNews(WordKind kind) => kind is WordKind.BackpackGone or WordKind.Emptied or WordKind.Woke;
+    private static bool IsLongNews(WordKind kind) => kind is WordKind.BackpackGone or WordKind.Emptied or WordKind.Woke or WordKind.WholeAgain or WordKind.BackHere;
+
+    // What the hit took is given back.
+    private static bool Mends(Word word, Word now) => (word.Kind, now.Kind) == (WordKind.WholeAgain, WordKind.Hit);
 
     // What another did for the player, and what came of being away, answers no key.
-    private static bool IsAnswer(Word word) => word.Kind is WordKind.Look or WordKind.Refused or WordKind.BagAtWork or WordKind.NotByItself
+    private static bool IsAnswer(Word word) => word.Kind is WordKind.Look or WordKind.Refused or WordKind.NotFired or WordKind.BagAtWork or WordKind.NotByItself
         || (word is { Kind: WordKind.Deal, Told.What: var what } && (ToldWhat)what is not (ToldWhat.DeliveredForYou or ToldWhat.OrderIsBack));
 
     /// <summary>Nobody can read a word now: the time of the one that passes begins anew.</summary>
     /// <param name="nowMs">The time.</param>
     public void Wait(long nowMs) => passing = passing is { } p ? (p.Word, nowMs + StandsForMs(p.Word.Kind)) : null;
 
-    /// <summary>Takes back a word that lasts.</summary>
+    /// <summary>Takes back a word that lasts, or one that passes and is no longer so.</summary>
     /// <param name="kind">Its kind.</param>
-    public void TakeBack(WordKind kind) => lasting.Remove(kind);
+    public void TakeBack(WordKind kind)
+    {
+        lasting.Remove(kind);
+        passing = passing?.Word.Kind == kind ? null : passing;
+    }
 
     /// <summary>The word that stands now, or null: what lasts comes before what passes.</summary>
     /// <param name="nowMs">The time.</param>

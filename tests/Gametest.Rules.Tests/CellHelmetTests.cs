@@ -22,7 +22,7 @@ public class CellHelmetTests
         cell.Join(2, new State(6000, 0, 0), "abc", 2, helmet);
         cell.Update(2, new PlayerState(1, new State(6000, 0, 0)));
         cell.Update(2, new PlayerState(2, new State(6080, 0, 0)));
-        Assert.Equal(2, cell.Mark(1));
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
         return cell;
     }
 
@@ -127,9 +127,9 @@ public class CellHelmetTests
         cell.Join(1, Origin, "abc");
         cell.Join(2, new State(2000, 0, 0), "abc", 2, HelmetKind.Sensor);
         cell.Join(3, new State(4000, 0, 0), "abc");
-        Assert.Equal(2, cell.Mark(1));
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
         Ticks(cell, 1, 20);
-        Assert.Equal(2, cell.Mark(3));
+        Assert.Equal(2, cell.Mark(3, cell.Turn));
 
         // 1 has had 60 turns, 3 has had 40: 420 and 280 tenths.
         var tick = Ticks(cell, 21, 60)[^1];
@@ -172,7 +172,7 @@ public class CellHelmetTests
         cell.Join(1, Origin, "abc", 1, HelmetKind.Sensor);
         cell.Join(2, new State(2000, 0, 0), "abc", 2, HelmetKind.Sensor);
         cell.SetShadows(5, [new Other(7, new State(-6000, 0, 0), Helmet: 1, LockTarget: 2, LockQuality: 900)], 1);
-        cell.Mark(1);
+        cell.Mark(1, cell.Turn);
 
         var others = Ticks(cell, 1, 5).SelectMany(t => t).SelectMany(t => t.Message.Others).ToList();
 
@@ -204,7 +204,7 @@ public class CellHelmetTests
         east.Join(2, new State(1000, 0, 0), "abc", 2, HelmetKind.Sensor);
         east.SetShadows(1, [.. west.Copies], 0);
         west.SetShadows(2, [.. east.Copies], 0);
-        Assert.Equal(2, west.Mark(1));
+        Assert.Equal(2, west.Mark(1, west.Turn));
 
         IReadOnlyList<(int PlayerId, WorldState Message)> westTick = [], eastTick = [];
         var westLocks = new List<byte>();
@@ -257,7 +257,7 @@ public class CellHelmetTests
 
         // The bridge is locked at the sensor rate: still, within close range, 7 tenths a turn; 35 after its 5 turns,
         // where a simple helmet would be at 25.
-        Assert.Equal(2, cell.Mark(1));
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
         Assert.Equal(3, Entry(Ticks(cell, 1, 5)[^1], 1, 2).YourLock);
 
         var other = new Cell();
@@ -291,7 +291,7 @@ public class CellHelmetTests
         cell.DropShadowsOf(5);
         cell.Tick(0);
 
-        Assert.Equal(7, cell.Mark(1));
+        Assert.Equal(7, cell.Mark(1, cell.Turn));
 
         // 7 tenths a turn: 35 after the bridge's 5 turns, where a simple helmet would be at 25.
         Assert.Equal(3, Entry(Ticks(cell, 1, 5)[^1], 1, 7).YourLock);

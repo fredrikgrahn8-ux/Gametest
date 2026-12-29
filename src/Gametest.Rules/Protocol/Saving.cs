@@ -130,3 +130,60 @@ public sealed record LoadThingReply(
     // The silo is not judged here: a bad silo does not fit (Cell.TryTakeSiloSave).
     public bool IsValid() => ThingId >= 1 && Server >= 0;
 }
+
+/// <summary>
+/// Who a window is, as the saving service keeps it from one evening to the next: the SHA-256 of its key, never the key, and the
+/// player's number. Also the gateway's request to have it kept (<see cref="Subjects.SavingRemember"/>). Its hash is in no log line.
+/// </summary>
+[MessagePackObject]
+public sealed record KnownPerson(
+    [property: Key(0)] byte[] KeyHash,
+    [property: Key(1)] int PlayerId) : IInternalMessage
+{
+    public bool IsValid() => KeyHash is { Length: 32 } && PlayerId >= 1;
+}
+
+/// <summary>The gateway to the saving service, request: everyone who has been in this world.</summary>
+[MessagePackObject]
+public sealed record PersonsRequest : IInternalMessage
+{
+    public bool IsValid() => true;
+}
+
+/// <summary>
+/// The saving service's answer to who has been here: the persons, and the highest number of any person or saved player, 0 for
+/// none. A window without a key has a saved row and is no person, and its number is not to be given to another.
+/// </summary>
+[MessagePackObject]
+public sealed record PersonsReply(
+    [property: Key(0)] KnownPerson[] Persons,
+    [property: Key(1)] int HighestPlayer) : IInternalMessage
+{
+    public bool IsValid() => HighestPlayer >= 0 && Persons is not null && Persons.All(p => p is not null && p.IsValid() && p.PlayerId <= HighestPlayer);
+}
+
+/// <summary>The saving service's answer to a <see cref="KnownPerson"/>: whether it is kept, now or since before. It is not when the number or the key is another's.</summary>
+[MessagePackObject]
+public sealed record RememberReply(
+    [property: Key(0)] int PlayerId,
+    [property: Key(1)] bool Kept) : IInternalMessage
+{
+    public bool IsValid() => PlayerId >= 1;
+}
+
+/// <summary>To the saving service, request: the saved rows of these players, whichever server wrote them; no numbers for all there are.</summary>
+[MessagePackObject]
+public sealed record LoadPlayersRequest(
+    [property: Key(0)] int[] PlayerIds) : IInternalMessage
+{
+    public bool IsValid() => PlayerIds is not null && PlayerIds.All(id => id >= 1);
+}
+
+/// <summary>The saving service's answer to a load of players: the numbers that were asked for, and those of them that have a row.</summary>
+[MessagePackObject]
+public sealed record LoadPlayersReply(
+    [property: Key(0)] int[] Asked,
+    [property: Key(1)] SavedPlayer[] Players) : IInternalMessage
+{
+    public bool IsValid() => Asked is not null && Players is not null && Players.All(p => p is not null && p.IsValid());
+}

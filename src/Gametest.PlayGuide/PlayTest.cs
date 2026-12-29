@@ -142,6 +142,11 @@ public sealed record Row(string What, string You, string? First = null, string? 
 /// <param name="By">"AI" or "owner".</param>
 public sealed record Trial(string System, DateOnly Date, string By);
 
+/// <summary>A world that is kept from one start to the next, on the development machine.</summary>
+/// <param name="Name">Its name, as it is typed after -World.</param>
+/// <param name="New">Whether the start begins it anew, and puts one of that name aside.</param>
+public sealed record KeptWorld(string Name, bool New = false);
+
 /// <summary>A start: what is played from one play line to closed windows, or a thing that is read.</summary>
 /// <param name="Title">What it is about.</param>
 /// <param name="Minutes">About how long it takes.</param>
@@ -149,9 +154,10 @@ public sealed record Trial(string System, DateOnly Date, string By);
 /// <param name="Preset">The preset in cluster/presets; null for a start without the game.</param>
 /// <param name="Overview">What happens, in which window, and when to press.</param>
 /// <param name="Tried">Where it has been tried. A start that is only read on GitHub needs none.</param>
+/// <param name="World">The kept world it is played in; null for one that is thrown away afterwards.</param>
 public sealed record Start(
     Both Title, int Minutes, IReadOnlyList<PlayStep> Steps, string? Preset = null, IReadOnlyList<Row>? Overview = null,
-    IReadOnlyList<Trial>? Tried = null);
+    IReadOnlyList<Trial>? Tried = null, KeptWorld? World = null);
 
 /// <summary>A sentence, in both languages. Its number is its place in the list, from 1.</summary>
 /// <param name="Title">The sentence in one line.</param>

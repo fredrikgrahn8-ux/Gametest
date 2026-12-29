@@ -32,6 +32,11 @@ public sealed class SaveBook
     public IReadOnlyList<SavedRow> Load(int server) =>
         [.. rows.Values.Where(r => r.Server == server).OrderBy(r => r.PlayerId)];
 
+    /// <summary>The rows of these players whichever server wrote them, by number; of all players when none is given.</summary>
+    /// <param name="playerIds">The players' numbers, or none for all.</param>
+    public IReadOnlyList<SavedRow> LoadPlayers(IReadOnlyList<int> playerIds) =>
+        [.. rows.Values.Where(r => playerIds.Count == 0 || playerIds.Contains(r.PlayerId)).OrderBy(r => r.PlayerId)];
+
     /// <summary>Keeps a thing's row when its turn is the stored one's or newer.</summary>
     /// <param name="row">The row.</param>
     /// <returns>True when written, false when kept as older.</returns>

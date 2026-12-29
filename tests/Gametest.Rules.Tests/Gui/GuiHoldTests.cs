@@ -123,18 +123,18 @@ public class GuiHoldTests
     [Fact]
     public void BesideTheOpenBagNothingIsSaidOfTakingOver()
     {
-        var left = new GuiState { Silo = Theirs, Countdown = TheirCounts, Carried = [ToolInHand, new(CellThings.Pack, GearPlace.None, 0, true)] };
+        var left = new GuiState { Silo = Theirs, Countdown = TheirCounts, Carried = [ToolInHand, new(CellThings.Pack, GearPlace.None)], ChosenSlot = 0 };
         Assert.Equal("or hold [E]: starts over", Shown(left)[0].Aside);
         var open = Shown(left with { BagOpen = true });
         Assert.Equal((GuiKind.Countdown, string.Empty), (open[0].Kind, open[0].Aside));
-        Assert.Equal(GuiDo.PutDown, GuiNow.EDoes(open));
+        Assert.Equal(GuiDo.None, GuiNow.EDoes(open));
     }
 
     // A key that is spent does nothing in the bag either, so it is not the orange one until it is let go.
     [Fact]
     public void ASpentKeyIsNotOrangeInTheBag()
     {
-        var bag = new GuiState { BagOpen = true, Carried = [new(CellThings.Pack, GearPlace.None, 0, true)] };
+        var bag = new GuiState { BagOpen = true, Carried = [new(GearThings.CuttingTorch, GearPlace.None)], ChosenSlot = 0 };
         Assert.Contains(Shown(bag), i => i is { Key: "E", Now: true });
         Assert.DoesNotContain(Shown(bag with { E = EHeld.Over }), i => i.Now);
     }
@@ -298,7 +298,7 @@ public class GuiHoldTests
     {
         foreach (var one in States())
         {
-            foreach (var state in new[] { one, one with { KeysElsewhere = true }, one with { BagOpen = true, Carried = [.. one.Carried, new(CellThings.Pack, GearPlace.None, 0, true)] } })
+            foreach (var state in new[] { one, one with { KeysElsewhere = true }, one with { BagOpen = true, Carried = [.. one.Carried, new(CellThings.Pack, GearPlace.None)], ChosenSlot = one.Carried.Count(c => c.Place == GearPlace.None) } })
             {
                 var known = GuiNow.LearnedOf(state);
                 foreach (var (learned, more, most) in new[] { (Learned.Nothing, false, Limits.CardWordsFirstTimesAtMost), (known, false, Limits.CardWordsKnownAtMost), (known, true, Limits.CardWordsFirstTimesAtMost) })
@@ -307,7 +307,9 @@ public class GuiHoldTests
                     Assert.True(more || GuiNow.Things(items) <= Limits.ThingsAtMost);
                     Assert.All(items, i => Assert.True(i.Words <= most, $"{i.Words} of {most}: {i.KeySays} {i.Title} | {string.Join(", ", i.Facts)} | {i.Action} | {i.Aside} | {i.Why}"));
                     Assert.True(items.Count(i => i.Key == "E") <= 1);
-                    Assert.All(items.Where(i => i.Kind != GuiKind.Dots), i => Assert.True(i.Facts.Count <= 2));
+
+                    // The chosen thing's own line in the bag is as wide as the bag: a cell's charge, what E does, and the weight.
+                    Assert.All(items.Where(i => i.Kind != GuiKind.Dots), i => Assert.True(i.Facts.Count <= (i.Kind == GuiKind.Bag ? 3 : 2)));
                 }
             }
         }

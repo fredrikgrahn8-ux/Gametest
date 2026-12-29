@@ -1,0 +1,421 @@
+{
+  "title": {
+    "sv": "Stridsdräkterna i en match: lätt, medeltung och tung",
+    "en": "The combat suits in a match: light, medium and heavy"
+  },
+  "intro": "Du tittar på tre nya dräkter, på mannen och på kvinnan. Det är bara utseendet som provas: de skyddar inte, väger inget och låter inte annorlunda än rocken. De är platshållare och tyget görs om senare, så svara inte på vecken, bara på det som stör när du spelar. En sak vet jag redan: på några stegs håll i dagsljus ligger den lätta och den medeltunga nära en soldat av i dag. Mening 5 frågar om det, och där räknas det du själv ser. Det är 5 meningar i två starter, ungefär tolv minuter och tre till för förberedelserna. Efter det första steget väntar du dessutom ungefär tio minuter på mig. En person räcker: du styr båda.",
+  "unlocks": "Därefter kan du merga dräkterna som platshållare. Bara de två nya starterna har dem: i alla andra är rocken kvar.",
+  "english": "*#$PR puts three combat suits, light, medium and heavy, on two players in a match, as placeholders.* It is about how they look, and nothing else. One person plays both windows. In the first start the clock stands at 17:30 until somebody leaves town, and the sun sets five minutes after that. Known before the play: in daylight, from a few steps away, the light and the medium suit are near a soldier of today, which is what the last sentence asks about. The script on Linux went through both starts before #167 was on main; it did not see a suit from behind after sunset, and did not hold [Alt] in the gate.",
+  "system": "Windows",
+  "machine": "Windows (Ryzen 5 5600G)",
+  "who": "the combat suits (#$PR)",
+  "sentenceFiles": [
+    "sentences/combat-suits.feature"
+  ],
+  "feel": "a the heavy suit / b the medium suit / c the light suit; 1 to 5 each, or some words",
+  "untried": [
+    {
+      "id": "suits",
+      "what": {
+        "sv": "de två starterna med dräkterna på",
+        "en": "the two starts with the suits on"
+      }
+    }
+  ],
+  "before": {
+    "minutes": 3,
+    "note": "Det första fönstret heter @Vänster, och där är din person en man. Det andra heter @Höger, och där är det en kvinna. [F1] byter vilket du styr, och bara det du styr tar emot tangenter. Gå med [W] [A] [S] [D] och vrid med musen. Du joggar från början. Håll *höger musknapp* och dra musen, så går kameran runt din person. Mushjulet flyttar kameran närmare och längre bort. Fönstret du inte styr ritar med flit bara tio bilder i sekunden, så döm det du styr. *Stäng alltid* med [Esc] och krysset, aldrig med Ctrl+C.",
+    "steps": [
+      {
+        "in": "github",
+        "file": {
+          "name": "sentences/combat-suits.feature",
+          "text": "Feature: The combat suits as placeholders\n\n  Scenario: The heavy one is told at once\n    Given the other a few steps away in the town\n    When I walk round them\n    Then I see at once which of us has the heavy suit\n\n  Scenario: The suits follow in walk and jog\n    Given the other walking with me\n    When we walk and jog out of the town\n    Then no hole opens, and no plate hangs loose or goes into the body so that it disturbs\n\n  Scenario: The weapon lies right\n    Given me outside the gate\n    When I press Tab at the other, so that the weapon comes up\n    Then weapon and hands lie right, though the suit is thicker than the coat\n\n  Scenario: They hold in the dusk\n    Given the sun gone down\n    When I look at the other from a few steps away\n    Then the suits look like used equipment, and not like black figures\n\n  Scenario: The light one is not a soldier of today\n    Given the light and the medium suit a few steps away\n    When I look at both\n    Then the light one does not look like a soldier of today\n"
+        }
+      },
+      {
+        "in": "chat",
+        "waits": true,
+        "until": "Skriv det när filen ligger där. Det tar ungefär tio minuter, och du behöver inte sitta kvar."
+      },
+      {
+        "in": "page",
+        "do": "öppna den här sidan på telefonen om du kan, och stäng sedan webbläsaren och andra tunga program på datorn. Raden som startar spelet är kort och går att skriva av.",
+        "until": "De två spelfönstren tar ungefär 7 GB minne tillsammans. Är minnet slut kan spelet dö mitt i."
+      },
+      {
+        "in": "powershell",
+        "do": "öppna ett *nytt* fönster på Windows."
+      },
+      {
+        "in": "powershell",
+        "do": "kör raden.",
+        "until": "Svaret ska börja med {fredrik@}. Är det tomt: säg till mig i chatten innan du går vidare.",
+        "run": "$env:GAMETEST_SERVER"
+      }
+    ]
+  },
+  "also": {
+    "sv": "Hur många gånger startade du spelet, och hur många gånger försvann ett fönster av sig självt? Skriv till exempel: 1 start, 0 försvann.",
+    "en": "How many starts were made, and how many windows went away by themselves"
+  },
+  "ifStuck": "Försvinner ett av fönstren, eller båda: det är inte ditt fel, och jag vill veta det. I det som är kvar kan det stå {Something went wrong}. Skriv upp vad klockan är, stäng det fönster som är kvar som i startens sista steg, vänta tills PowerShell svarar och kör startens rad igen. Starten börjar om från början, men det du redan har svarat står kvar. Gör likadant om det står {The server is silent} i mer än en halv minut. Är ett fönster svart, står det stilla, eller är det hackigt fast du styr det: klicka i det eller tryck [F1]. Händer samma fel två gånger på samma ställe: välj *Håller inte*, skriv vad du såg och när, och gå vidare.",
+  "starts": [
+    {
+      "title": {
+        "sv": "medeltung och tung, från sen eftermiddag till skymning",
+        "en": "medium and heavy, from late afternoon into dusk"
+      },
+      "minutes": 9,
+      "preset": "clothes-medium",
+      "tried": [
+        {
+          "system": "Linux",
+          "date": "2026-12-27",
+          "by": "AI, with a script that pressed the keys"
+        }
+      ],
+      "overview": [
+        {
+          "what": "Runt den andra i staden, 1,5 min",
+          "first": "går runt",
+          "second": "står stilla",
+          "you": "[W] [A] [S] [D] och musen"
+        },
+        {
+          "what": "Ut genom porten, 1,5 min",
+          "first": "joggar och går",
+          "second": "följer efter",
+          "you": "[T] en gång, [Alt] i porten, [X] för lugn gång"
+        },
+        {
+          "what": "Siktet, 1 min",
+          "first": "siktar",
+          "second": "står stilla",
+          "you": "[T] och [Tab]"
+        },
+        {
+          "what": "Vänta på skymningen, 4 min",
+          "first": "väntar",
+          "second": "väntar",
+          "you": "inget: solen går ner fem minuter efter porten"
+        },
+        {
+          "what": "Titta i skymningen, 1 min",
+          "first": "går runt",
+          "second": "står stilla",
+          "you": "[W] [A] [S] [D] och musen"
+        }
+      ],
+      "steps": [
+        {
+          "use": "menu"
+        },
+        {
+          "in": "both",
+          "do": "titta. Rör inget.",
+          "until": "Vänta tills staden och de två personerna syns i båda. Första gången tar det en halv minut, ibland en och en halv. Har det gått tre minuter, eller försvinner ett av fönstren: stäng det som är kvar, vänta tills PowerShell svarar och kör raden igen."
+        },
+        {
+          "in": "both",
+          "do": "titta överst. Står det {This window has no keys} i @Vänster: tryck [F1]. Nu styr du @Vänster.",
+          "until": "Meningen ska stå i @Höger.",
+          "to": "first"
+        },
+        {
+          "in": "first",
+          "do": "gå runt den andra personen på några stegs håll. Titta på henne framifrån, från sidan och bakifrån, och jämför med din egen.",
+          "until": "Du är mannen i den medeltunga dräkten. Hon har den tunga.",
+          "click": true,
+          "shows": [
+            1
+          ],
+          "relies": [
+            "suits"
+          ]
+        },
+        {
+          "ask": 1
+        },
+        {
+          "in": "first",
+          "do": "tryck [T], så att hon följer med. Jogga sedan mot porten: den är till vänster bortom ordertavlan. Gå förbi tavlan på *vänster* sida.",
+          "until": "Stanna strax innan du går igenom porten. Titta på dräkterna under tiden, hennes och din.",
+          "shows": [
+            2
+          ],
+          "relies": [
+            "suits"
+          ],
+          "looksWrong": "fastnar du vid tavlan har du gått mot en av dess stolpar: gå bakåt och runt. Står det {Your comrade cannot get to you} har hon fastnat: gå tillbaka mot henne."
+        },
+        {
+          "in": "first",
+          "do": "håll [Alt] och gå ut genom porten och några steg till. Släpp sedan [Alt]. Ställ *fem minuter* på telefonens klocka nu.",
+          "until": "Nere till vänster ska raden bytas från {In town, no shots here} till {Free land}. Då börjar tiden gå, och solen går ner fem minuter senare.",
+          "up": [
+            "Alt"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "tryck [X] och gå en bit i lugn gång. Håll *höger musknapp* och dra, så att du ser din egen person från sidan medan du går. Tryck [X] igen och jogga en bit, också åt sidan och bakåt.",
+          "until": "Titta efter hål, och efter plattor som hänger löst eller går in i kroppen.",
+          "shows": [
+            2
+          ],
+          "relies": [
+            "suits"
+          ],
+          "looksWrong": "kängor och plattor får röra sig lite mot tyget. Det är bara det som stör som räknas."
+        },
+        {
+          "ask": 2
+        },
+        {
+          "in": "first",
+          "do": "stanna och tryck [T] igen. Då stannar hon där hon är.",
+          "until": "Nere till vänster ska det stå {Your comrade stays}."
+        },
+        {
+          "in": "first",
+          "do": "ställ dig några steg från henne, vänd dig mot henne och tryck [Tab]. Stå stilla. Tryck inte på *1*: då skjuter du.",
+          "until": "Vapnet höjs, och vid henne står ett tal i procent. Dra kameran runt dig med *höger musknapp* och titta på axeln, armarna, händerna och hjälmen.",
+          "shows": [
+            3
+          ],
+          "relies": [
+            "suits"
+          ],
+          "looksWrong": "när armarna är uppe ligger remmarna lite ovanför tyget, och tyget skär in i stålkragen i några små mörka springor. Det vet jag om. Stör det, så skriv det."
+        },
+        {
+          "in": "first",
+          "do": "tryck [Tab] igen, så att siktet släpper."
+        },
+        {
+          "ask": 3
+        },
+        {
+          "in": "first",
+          "do": "stå kvar ute hos henne och vänta tills telefonen ringer.",
+          "until": "Solen ska vara nere. Det blir skymning, inte natt."
+        },
+        {
+          "in": "first",
+          "do": "gå runt henne på några stegs håll en gång till. Titta framifrån och bakifrån, och på din egen person också.",
+          "until": "Metall, tyg och slitage ska gå att se.",
+          "shows": [
+            4
+          ],
+          "relies": [
+            "suits"
+          ]
+        },
+        {
+          "ask": 4
+        },
+        {
+          "use": "close"
+        }
+      ]
+    },
+    {
+      "title": {
+        "sv": "lätt och medeltung i dagsljus",
+        "en": "light and medium in daylight"
+      },
+      "minutes": 3,
+      "preset": "clothes-light",
+      "tried": [
+        {
+          "system": "Linux",
+          "date": "2026-12-27",
+          "by": "AI, with a script that pressed the keys"
+        }
+      ],
+      "overview": [
+        {
+          "what": "Den medeltunga, 1 min",
+          "first": "går runt",
+          "second": "står stilla",
+          "you": "[W] [A] [S] [D] och musen"
+        },
+        {
+          "what": "Den lätta, 1 min",
+          "first": "står stilla",
+          "second": "går runt",
+          "you": "[F1], sedan [W] [A] [S] [D] och musen"
+        }
+      ],
+      "steps": [
+        {
+          "use": "menu"
+        },
+        {
+          "in": "both",
+          "do": "titta. Rör inget.",
+          "until": "Vänta tills staden och de två personerna syns i båda. Första gången tar det en halv minut, ibland en och en halv. Har det gått tre minuter, eller försvinner ett av fönstren: stäng det som är kvar, vänta tills PowerShell svarar och kör raden igen."
+        },
+        {
+          "in": "both",
+          "do": "titta överst. Står det {This window has no keys} i @Vänster: tryck [F1]. Nu styr du @Vänster.",
+          "until": "Meningen ska stå i @Höger.",
+          "to": "first"
+        },
+        {
+          "in": "first",
+          "do": "gå runt den andra personen på några stegs håll. Nu har hon den medeltunga dräkten, och du är mannen i den lätta.",
+          "until": "Titta på båda.",
+          "click": true,
+          "shows": [
+            5
+          ],
+          "relies": [
+            "suits"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "tryck [F1]. Nu styr du @Höger, alltså kvinnan.",
+          "to": "second"
+        },
+        {
+          "in": "second",
+          "do": "gå runt mannen i den lätta dräkten på några stegs håll. Titta framifrån, från sidan och bakifrån.",
+          "until": "Fråga dig: skulle han kunna stå på jorden i dag?",
+          "shows": [
+            5
+          ],
+          "relies": [
+            "suits"
+          ],
+          "looksWrong": "den lätta dräktens korta skört baktill hänger stelt. Det vet jag om."
+        },
+        {
+          "ask": 5
+        },
+        {
+          "use": "close"
+        },
+        {
+          "in": "page",
+          "do": "skriv tre korta svar i rutan {Hur känns tiderna och siffrorna?} längst ner. Skriv 1 till 5 för varje, där 5 är bäst, eller några ord. *a*: den tunga. *b*: den medeltunga. *c*: den lätta.",
+          "until": "Skriv till exempel: a 4, b 3, c hjälmen stör."
+        }
+      ]
+    }
+  ],
+  "sentences": [
+    {
+      "title": {
+        "sv": "Den tunga syns direkt",
+        "en": "The heavy one is told at once."
+      },
+      "given": {
+        "sv": "den andra står några steg bort i staden",
+        "en": "the other a few steps away in the town"
+      },
+      "when": {
+        "sv": "jag går runt den andra",
+        "en": "I walk round them"
+      },
+      "then": {
+        "sv": "ser jag direkt vem av oss som har den tunga dräkten",
+        "en": "I see at once which of us has the heavy suit"
+      }
+    },
+    {
+      "title": {
+        "sv": "Dräkterna följer med i gång och jogg",
+        "en": "The suits follow in walk and jog."
+      },
+      "given": {
+        "sv": "den andra går med mig",
+        "en": "the other walking with me"
+      },
+      "when": {
+        "sv": "vi går och joggar ut ur staden",
+        "en": "we walk and jog out of the town"
+      },
+      "then": {
+        "sv": "öppnas inget hål, och ingen platta hänger löst eller går in i kroppen så att det stör",
+        "en": "no hole opens, and no plate hangs loose or goes into the body so that it disturbs"
+      }
+    },
+    {
+      "title": {
+        "sv": "Vapnet ligger rätt",
+        "en": "The weapon lies right."
+      },
+      "given": {
+        "sv": "jag är utanför porten",
+        "en": "me outside the gate"
+      },
+      "when": {
+        "sv": "jag trycker [Tab] mot den andra, så att vapnet höjs",
+        "en": "I press [Tab] at the other, so that the weapon comes up"
+      },
+      "then": {
+        "sv": "ligger vapnet och händerna rätt, fast dräkten är tjockare än rocken",
+        "en": "weapon and hands lie right, though the suit is thicker than the coat"
+      }
+    },
+    {
+      "title": {
+        "sv": "De håller i skymningen",
+        "en": "They hold in the dusk."
+      },
+      "given": {
+        "sv": "solen är nere",
+        "en": "the sun gone down"
+      },
+      "when": {
+        "sv": "jag tittar på den andra på några stegs håll",
+        "en": "I look at the other from a few steps away"
+      },
+      "then": {
+        "sv": "ser dräkterna ut som använd utrustning, och inte som svarta figurer",
+        "en": "the suits look like used equipment, and not like black figures"
+      }
+    },
+    {
+      "title": {
+        "sv": "Den lätta är ingen soldat av i dag",
+        "en": "The light one is not a soldier of today."
+      },
+      "given": {
+        "sv": "den lätta och den medeltunga dräkten är några steg bort",
+        "en": "the light and the medium suit a few steps away"
+      },
+      "when": {
+        "sv": "jag tittar på båda",
+        "en": "I look at both"
+      },
+      "then": {
+        "sv": "ser den lätta inte ut som en soldat av i dag",
+        "en": "the light one does not look like a soldier of today"
+      }
+    }
+  ],
+  "whenAllHold": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som en kommentar i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR)."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*. Jag läser svaret och säger till när det går att godkänna och merga #$PR."
+    }
+  ],
+  "whenOneDoesNot": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som det är i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR). *Merga inte*."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*, och skriv upp klockslaget om spelet dog. Jag lagar det som inte höll, och du spelar om bara det."
+    }
+  ]
+}

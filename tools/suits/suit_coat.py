@@ -2,7 +2,7 @@
 The coat: every part of it on one person, and what is painted on each. What hangs loose comes from hang_coat.py; the rest is laid here on what is under it.
 """
 from parts import *  # noqa: F401,F403
-from hang_coat import Cut, HOLD, OVERLAP, POSES, SKIRT, CAPE
+from hang_coat import Cut, HOLD, OVERLAP, POSES, SKIRT, SLIT, CAPE
 from surface import many, noise, creased
 
 STUFF = {k: i for i, k in enumerate(("wax", "lining", "cord", "wool", "blanket", "leather", "canvas", "felt", "steel", "brass", "rubber", "glove", "knit", "cape", "shell", "patch"))}
@@ -425,6 +425,9 @@ class Suit:
         if form.piece.name.startswith("skirt"):
             a, t = form.v["angle"], form.v["down"]
             k = np.clip((a - (FRONT - OVERLAP)) / (2 * np.pi + 2 * OVERLAP) * CHAINS - 0.5, 0, CHAINS - 1)
+            # Where the skirt is slit, each edge goes with its own half: shared between the two, the edges would be sewn together and the slit could never open.
+            half = self.halves(form.f, a - FRONT - np.pi, t)
+            k += (np.where(half < 0, np.minimum(k, CHAINS // 2 - 1), np.maximum(k, CHAINS // 2)) - k) * ease(t, SLIT, SLIT + 0.12)
             i = np.minimum(k.astype(int), CHAINS - 2)
             u = ease(k - i, 0, 1)
             top, low = 1 - ease(t, 0.0, 0.16), ease(t, 0.36, 0.64)
@@ -443,6 +446,16 @@ class Suit:
         elif form.piece.name in ("bag", "lid", "bag latch"):
             form.w[:] = 0
             form.w[:, at["bag"]] = 1
+
+    def halves(self, f, off, down):
+        """Which side of the slit behind each point is on, -1 or 1. The edges hang over each other there, so close to it a point's place does not tell: it is asked of the cloth that it is sewn to."""
+        e = edges_of(np.asarray(f))
+        e = e[(down[e] > SLIT).all(1)]
+        half = np.where(np.abs(off) > 0.15, np.sign(off), 0)
+        for _ in range(40):
+            told = np.bincount(e[:, 0], half[e[:, 1]], len(off)) + np.bincount(e[:, 1], half[e[:, 0]], len(off))
+            half = np.where(half == 0, np.sign(told), half)
+        return np.where(half == 0, np.where(off < 0, -1, 1), half)
 
     def neck_at(self, z, angles):
         """How far out the bare neck is all round at a height, and how far back its middle is there: it goes forward the higher up."""

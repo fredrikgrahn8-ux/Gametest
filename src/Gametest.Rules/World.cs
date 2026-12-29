@@ -1,3 +1,4 @@
+using Gametest.Logic;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules;
@@ -23,7 +24,8 @@ public sealed class World(Preset preset, Registry registry)
     /// The lowest free place, the server that owns it now, and the place's helmet. A player already placed gets the same answer again, so
     /// a join asked twice (the first answer lost) is answered. A player that has been here before and left comes back where
     /// it was last judged to be, and as it was (<see cref="Saw"/>): leaving is not a way home. When nothing is known of it, a
-    /// new player or one whose server fell before it told, it starts at the place.
+    /// new player or one that no server found after its own fell (<see cref="LeaveUnfound"/>), it starts at the place, and does not
+    /// return (<see cref="JoinReply.Returns"/>).
     /// </summary>
     public JoinReply Join(int playerId)
     {
@@ -66,14 +68,54 @@ public sealed class World(Preset preset, Registry registry)
         cameFrom.Remove(playerId);
     }
 
+    /// <summary>
+    /// Frees the place of a player whose cell server fell and whom the next one never found. Where a body outlives its window
+    /// (<see cref="Preset.LogOut"/>) one that was known to stand is still where that was: it had not been saved since it came in, so
+    /// nothing newer is known, and a server that falls as one comes in is no way home. Else what was seen of it before is forgotten
+    /// (<see cref="Leave"/>), as of one who lay down, whose row the next server reads however old it is.
+    /// </summary>
+    public void LeaveUnfound(int playerId)
+    {
+        if (preset.LogOut && lastSeen.TryGetValue(playerId, out var last) && last.Body != (byte)BodyState.Downed)
+        {
+            LeaveUnseen(playerId);
+        }
+        else
+        {
+            Leave(playerId);
+        }
+    }
+
     /// <summary>Where a player that has left was last judged to be, and what it was then, from the cell server that had it.</summary>
     public void Saw(int playerId, LastSeen last) => lastSeen[playerId] = last;
 
+    /// <summary>
+    /// The players that are kept from an evening before. Where a body outlives its window (<see cref="Preset.LogOut"/>) those who
+    /// stood are known where they stood and as they were: a night is no way home. Where one who is down wakes in the outpost, those
+    /// who lay down when all was closed are known as they lay, so that when they come in again their time is long up, and what they
+    /// had stays where they fell. The others are left out, and begin at their places, whole. Whether one was leaving then, or had
+    /// just come back, says nothing now: to come in is a coming back of its own (<see cref="JoinReply.Returns"/>).
+    /// </summary>
+    /// <param name="saved">Every saved player.</param>
+    public void Resume(IReadOnlyList<SavedPlayer> saved)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        foreach (var (player, turn) in saved.Select(s => (s.Player, s.Turn)))
+        {
+            var isDown = player.Body == (byte)BodyState.Downed;
+            if (isDown ? preset.Outpost && preset.Distress : preset.LogOut)
+            {
+                Saw(player.PlayerId, new LastSeen(player.State, player.Suit, player.Body, !isDown ? 0 : player.CalledAt != 0 ? player.CalledAt : turn, player.Fight?.BodyTenths));
+            }
+        }
+    }
+
     private JoinReply Reply(int playerId, int index)
     {
-        var last = lastSeen.GetValueOrDefault(playerId) ?? new LastSeen(preset.PlaceFor(index));
+        var returns = lastSeen.TryGetValue(playerId, out var seen);
+        var last = seen ?? new LastSeen(preset.PlaceFor(index));
         var place = last.Place;
         var number = index < byte.MaxValue ? (byte)(index + 1) : (byte)0;
-        return new JoinReply(registry.Partition.OwnerOf(place.XCm, place.ZCm), place, number, (byte)preset.HelmetFor(index), last.Suit, last.Body, last.CalledAt);
+        return new JoinReply(registry.Partition.OwnerOf(place.XCm, place.ZCm), place, number, (byte)preset.HelmetFor(index), last.Suit, last.Body, last.CalledAt, returns, last.BodyTenths);
     }
 }

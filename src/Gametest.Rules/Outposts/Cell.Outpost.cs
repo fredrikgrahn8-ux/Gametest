@@ -69,11 +69,14 @@ public sealed partial class Cell
             return false;
         }
 
+        // In a fight nobody is looked up for a press: where everybody stands was put down when the turn was run.
         return InTown(member.State)
-            || (locks.TryGetValue(playerId, out var held)
-                && Seen().FirstOrDefault(o => o.PlayerId == held.Target) is { } target
-                && InTown(target.State));
+            || (fighters.TryGetValue(playerId, out var he)
+                ? he.Marked is { } marked && stands.TryGetValue(marked, out var stood) && InTown(stood.At)
+                : locks.TryGetValue(playerId, out var held) && IsSeenInTown(held.Target));
     }
+
+    private bool IsSeenInTown(int playerId) => Seen().FirstOrDefault(o => o.PlayerId == playerId) is { } he && InTown(he.State);
 
     /// <summary>
     /// A member asks to sell ore at the counter (<see cref="Buyer.Buys"/>). Returns the booking to send, on its way until
@@ -400,17 +403,23 @@ public sealed partial class Cell
     private bool ActsAtOutpost(int playerId, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Member? member)
     {
         member = null;
+        Stays(playerId);
         return Outpost && members.TryGetValue(playerId, out member) && member.Condition.Body != BodyState.Downed;
     }
 
-    // Whether what a player holds is about to change: a deal of its, or ore it lifted, on its way to the ledger.
+    // Whether what a player holds is about to change: a deal of its, or ore it lifted, fetched, put back or throws away, on its way to the ledger.
     private bool HoldingsOnTheirWay(int playerId) =>
         deals.Values.Any(d => d.PlayerId == playerId)
         || falls.Values.Any(f => f.PlayerId == playerId)
         || emptyings.Values.Any(e => e.PlayerId == playerId)
+        || fetches.Values.Any(f => f.PlayerId == playerId)
         || pending.Values.Any(p => p.AtBank && p.Actor == playerId)
         || oreTakes.Values.Any(t => t.PlayerId == playerId)
         || takesToBookAgain.Any(t => t.PlayerId == playerId);
+
+    // The same, or a thing that it moves or is to have.
+    private bool IsBooking(int playerId) =>
+        HoldingsOnTheirWay(playerId) || pending.Values.Any(p => p.Actor == playerId || p.Receiver == playerId);
 
     // Ore a save says a player lifted here, until the ledger has said what each holds.
     private void TakeUpLiftedOre(int playerId, Member member)
@@ -435,7 +444,7 @@ public sealed partial class Cell
         long Of(string account, string asset) => held.GetValueOrDefault((account, asset));
         foreach (var (playerId, member) in members)
         {
-            if (HoldingsOnTheirWay(playerId) || deals.Values.Any(d => d.Paid == playerId) || member.HoldingsAt >= askedTurn)
+            if (HoldingsAreOwn(playerId, member, askedTurn))
             {
                 continue;
             }

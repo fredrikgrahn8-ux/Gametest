@@ -27,6 +27,22 @@ public class CellGearTests
         return cell;
     }
 
+    // Small crates of 96 g: with fourteen beside two things all sixteen slots are taken.
+    private static readonly (int Id, CrateRecipe Recipe)[] Fourteen =
+        [.. Enumerable.Range(20, 14).Select(id => (id, new CrateRecipe(100, 100, 100, 6, 300, 1)))];
+
+    // As Carrying, with the fourteen in the backpack too, and a first crate on the ground.
+    private static Cell CarryingSixteen()
+    {
+        var cell = Carrying([(2, CrateRecipe.First), .. Fourteen]);
+        foreach (var (id, _) in Fourteen)
+        {
+            PickUp(cell, 1, id, 2);
+        }
+
+        return cell;
+    }
+
     // A cell that knows the things and has no member, to take one over.
     private static Cell Taker(params (int Id, CrateRecipe Recipe)[] others) => new()
     {
@@ -244,34 +260,34 @@ public class CellGearTests
     [Fact]
     public void AWornSuitLeavesTheBackpackButStillWeighs()
     {
-        var worn = Carrying((2, CrateRecipe.First));
+        var worn = CarryingSixteen();
         var next = Place(worn, 6, GearPlace.ChestPlate, 3);
 
-        Assert.Equal(2486 + 8342, worn.CarriedG(1));
+        Assert.Equal(5001 + 8342 + (14 * 96), worn.CarriedG(1));
         var pickUp = worn.TryPickUp(1, 2, next);
         Assert.Equal(ThingRefusal.None, pickUp.Refusal);
         Assert.NotNull(pickUp.Booking);
 
-        var packed = Carrying((2, CrateRecipe.First));
-        Assert.Equal(10_828, packed.CarriedG(1));
-        Assert.Equal(ThingRefusal.TooBig, packed.TryPickUp(1, 2, 3).Refusal);
+        var packed = CarryingSixteen();
+        Assert.Equal(worn.CarriedG(1), packed.CarriedG(1));
+        Assert.Equal(ThingRefusal.NoSlot, packed.TryPickUp(1, 2, 3).Refusal);
     }
 
     [Fact]
     public void PuttingBackIntoAFullBackpackIsRefused()
     {
-        var full = Carrying((2, CrateRecipe.First));
+        var full = CarryingSixteen();
         var next = Place(full, 6, GearPlace.ChestPlate, 3);
         PickUp(full, 1, 2, next);
 
-        Assert.Equal(ThingRefusal.TooBig, full.TryPlace(1, 6, 0, next));
+        Assert.Equal(ThingRefusal.NoSlot, full.TryPlace(1, 6, 0, next));
         Assert.Equal(GearPlace.ChestPlate, full.PlaceOf(1, 6));
         Assert.Equal(0, full.BackpackOf(1)!.MovingThingId);
 
-        var returning = Carrying((2, CrateRecipe.First));
+        var returning = CarryingSixteen();
         var after = Place(returning, 6, GearPlace.ChestPlate, 3);
         Assert.Equal(ThingRefusal.None, returning.TryPlace(1, 6, 0, after));
-        Assert.Equal(ThingRefusal.TooBig, returning.TryPickUp(1, 2, after).Refusal);
+        Assert.Equal(ThingRefusal.NoSlot, returning.TryPickUp(1, 2, after).Refusal);
     }
 
     [Fact]

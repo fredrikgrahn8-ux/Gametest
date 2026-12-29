@@ -1,5 +1,6 @@
 using Gametest.Logic;
 using Gametest.Logic.Outposts;
+using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
@@ -34,10 +35,31 @@ public class KnownStillSaysTests
     public void ThatOneMoreHitTakesOneDownIsADanger() =>
         Assert.Equal("Suit 0 % / you are hurt / one more hit downs you", Known(new() { Suit = new(0, BodyState.Damaged) }, GuiKind.Self));
 
+    // Where one practises, what hit and when one stands up are told in every fall, however many there have been.
+    [Theory]
+    [InlineData(1, "You are down / an aimed shot from Player 1 / 6 s")]
+    [InlineData(0, "You are down / an aimed shot / you stand up in 6 s")]
+    public void WhatHitAndTheSecondsAreTheState(byte by, string says) =>
+        Assert.Equal(says, Known(new() { Word = new(WordKind.Down), Trial = new(6, TrialHit.AimedShot, by), Suit = new(0, BodyState.Downed) }, GuiKind.Word));
+
     [Theory]
     [InlineData(WordKind.Fault, "The game cannot go on / F3 says why")]
     [InlineData(WordKind.Trouble, "Something went wrong / F3 says what")]
     public void WhereTheReasonStandsIsTheWayOn(WordKind kind, string says) => Assert.Equal(says, Known(new() { Word = new(kind) }, GuiKind.Word));
+
+    // Whatever is chosen in the bag, what E does and what the bag weighs without it are never counted away, nor crowded out.
+    [Fact]
+    public void WhatTheBagWeighsWithoutTheChosenIsAlwaysSaid()
+    {
+        foreach (var recipe in new[] { CrateRecipe.First, CellThings.Pack, CellThings.Cassette, GearThings.TestTool, GearThings.CuttingTorch, GearThings.TestSuit })
+        {
+            var state = new GuiState { BagOpen = true, Carried = [new(recipe, GearPlace.None, 500), new(GearThings.CuttingTorch, GearPlace.None)], ChosenSlot = 0 };
+            var line = GuiNow.Of(state, GuiNow.LearnedOf(state), false)[^1];
+            var goesOn = GearPlaces.PlacesFor(CellThings.KindOf(recipe)).Count > 0;
+            Assert.Equal((goesOn ? "E" : string.Empty, "without this 6.0 kg"), (line.Key, line.Facts[^1]));
+            Assert.InRange(line.Words, 1, GuiNow.CardWordsKnownAtMost);
+        }
+    }
 
     // At the lock's repair one is told who does which step, though the ore on the back has a way home.
     [Fact]

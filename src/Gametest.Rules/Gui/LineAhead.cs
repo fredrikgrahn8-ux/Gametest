@@ -12,7 +12,7 @@ public sealed class LineAhead
 {
     /// <summary>
     /// From how far off it is said, in centimetres: some twenty seconds at a walk before the farthest that a buoy hears a walk with half a silo
-    /// on the back, 54 m after sunset. The AI's first figure of 24 December 2026.
+    /// and both tools, 58.5 m after sunset. The AI's first figure of 24 December 2026.
     /// </summary>
     public const int SaysWithinCm = 14_000;
 

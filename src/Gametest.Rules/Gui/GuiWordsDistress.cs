@@ -3,7 +3,7 @@ using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Gui;
 
-/// <summary>The words of the call for help and of the backpacks, after the owner's yes of 24 December 2026.</summary>
+/// <summary>The words of the call for help and of the backpacks, after the owner's yes of 24 December 2026, and of a fall where one practises.</summary>
 public static partial class GuiWords
 {
     /// <summary>The player is down.</summary>
@@ -39,7 +39,7 @@ public static partial class GuiWords
     /// <summary>What E does at a backpack.</summary>
     public const string TakeOutOfBackpack = "Take what you can carry";
 
-    /// <summary>What becomes of the rest.</summary>
+    /// <summary>What becomes of the rest, there and in the open silo.</summary>
     public const string TakeOutOfBackpackWhy = "What does not fit stays here.";
 
     /// <summary>What becomes of what nobody can carry now.</summary>
@@ -59,6 +59,23 @@ public static partial class GuiWords
 
     /// <summary>The same for one who knows where that is.</summary>
     public static string WakesSoon(int seconds) => seconds > 0 ? "you wake in " + Seconds(seconds) : "you wake soon";
+
+    /// <summary>When one who is down stands up where one practises.</summary>
+    public static string StandsUpIn(int seconds) => seconds > 0 ? "you stand up in " + Seconds(seconds) : "you stand up soon";
+
+    /// <summary>The same for one who knows what the seconds are to, where there is no room for all of it.</summary>
+    public static string UpIn(int seconds) => seconds > 0 ? Seconds(seconds) : "soon";
+
+    /// <summary>What one fell by, and by whom when that is known; null when the server does not know.</summary>
+    public static string? HitBy(TrialHit what, byte by) => what switch
+    {
+        TrialHit.AimedShot => "an aimed shot" + From(by),
+        TrialHit.ControlledBurst => "a controlled burst" + From(by),
+        _ => null,
+    };
+
+    /// <summary>All are whole after a fall where one practises.</summary>
+    public const string WholeAgain = "Whole again";
 
     /// <summary>How long the key is still to be held.</summary>
     public static string KeepHolding(int seconds) => "keep holding, " + Seconds(seconds);
@@ -83,10 +100,12 @@ public static partial class GuiWords
     /// <summary>Why nothing of it can be taken. Where both are so there is ore in it, and it is the room that is wanting for that.</summary>
     public static string WhyItStays(EmptiedStays stays) => stays == EmptiedStays.Along ? OnlyTwo : "you have no room";
 
+    private static string From(byte by) => by == 0 ? string.Empty : " from " + NameOf(by);
+
     private static (string Title, IReadOnlyList<string> Facts, string? Why) Woke(int leftBackpack) =>
         ("You woke in the outpost", leftBackpack > 0 ? ["your backpack lies where you fell"] : [], null);
 
-    // What came of a press at a backpack, or null when it has no words.
+    // What came of a press at a backpack or at the open silo, or null when it has no words.
     private static (string Title, IReadOnlyList<string> Facts, string? Why)? Came(Emptied? told)
     {
         if (told is null)
@@ -100,19 +119,19 @@ public static partial class GuiWords
         return (EmptiedWhat)told.What switch
         {
             EmptiedWhat.Took when told.OreLeft + told.ThingsLeft == 0 => (Took(told), ["nothing is left"], null),
-            EmptiedWhat.Took => (Took(told), [left + " left"], isAlong ? (isRoom ? "You have no room, and " + OnlyTwo : Capital(OnlyTwo)) + "." : "You have no room for the rest."),
+            EmptiedWhat.Took => (Took(told), [left + " left"], isAlong ? (isRoom ? "You have no room, and " + OnlyTwo : Capital(OnlyTwo)) + "." : isRoom ? "You have no room for the rest." : null),
             EmptiedWhat.EnoughAlong => (Capital(OnlyTwo), stays, null),
             EmptiedWhat.NoRoom => ("You have no room for it", stays, isAlong ? "And " + OnlyTwo + "." : null),
-            EmptiedWhat.OneAtATime => ("One at a time", ["wait a moment"], null),
+            EmptiedWhat.OneAtATime => ("Wait a moment", ["then press again"], null),
             EmptiedWhat.SomebodyWasFirst => ("Somebody else was at it first", [], null),
-            _ => ("No backpack within reach", [], null),
+            _ => ("Nothing within reach", [], null),
         };
     }
 
-    // Why a part stays, once the whole sentence is known.
+    // Why a part stays, once the whole sentence is known. Things in the silo stay for no reason: what tells this there is a press for ore alone.
     private static string? WhyNotAll(Emptied? told) =>
         told is not { What: (byte)EmptiedWhat.Took } || told.OreLeft + told.ThingsLeft == 0 ? null
-        : Stays(told, EmptiedStays.Room) ? "no room for the rest" : "only two go along";
+        : Stays(told, EmptiedStays.Room) ? "no room for the rest" : Stays(told, EmptiedStays.Along) ? "only two go along" : null;
 
     private static string Took(Emptied told) => "You took " + Counted(told.Ore, told.Things, " and ");
 

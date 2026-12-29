@@ -67,7 +67,7 @@ public class CrateLookTests
     [Fact]
     public void ATestToolAndATestSuitAreLabelledByTheirNamesAndWeights()
     {
-        Assert.Equal("breaching tool, 2.5 kg", CrateLook.Label(GearThings.TestTool));
+        Assert.Equal("breaching tool, 5.0 kg", CrateLook.Label(GearThings.TestTool));
         Assert.Equal("test suit, 8.3 kg", CrateLook.Label(GearThings.TestSuit));
     }
 
@@ -76,7 +76,7 @@ public class CrateLookTests
     {
         Assert.Equal("breaching tool", CrateLook.Name(ThingKind.Tool));
         Assert.Equal("cutting torch", CrateLook.Name(ThingKind.Torch));
-        Assert.Equal("breaching tool, 2.5 kg", CrateLook.Label(GearThings.TestTool));
-        Assert.Equal("cutting torch, 3.4 kg", CrateLook.Label(GearThings.CuttingTorch));
+        Assert.Equal("breaching tool, 5.0 kg", CrateLook.Label(GearThings.TestTool));
+        Assert.Equal("cutting torch, 6.0 kg", CrateLook.Label(GearThings.CuttingTorch));
     }
 }

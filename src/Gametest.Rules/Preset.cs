@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Gametest.Logic;
+using Gametest.Logic.Places;
 using Gametest.Logic.Things;
+using Gametest.Rules.Bodies;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules;
@@ -34,6 +36,12 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
     /// <summary>Whether the world has the silo (<see cref="Gametest.Logic.Work.Silo"/>); the preset's "silo".</summary>
     public bool Silo { get; init; }
 
+    /// <summary>How many of the silo's steps are done when the world begins (<see cref="Cell.BeginSiloAt"/>), 0 to 3, for a play test of what comes after them; the preset's "siloSteps", 0 without. Needs the silo.</summary>
+    public int SiloSteps { get; init; }
+
+    /// <summary>Whether the world has the fallen lift car (<see cref="Gametest.Logic.Places.TheCar"/>); the preset's "car".</summary>
+    public bool Car { get; init; }
+
     /// <summary>Whether the silo's lock can break and be repaired (<see cref="Cell.Repairs"/>); the preset's "repair". Needs the silo.</summary>
     public bool Repair { get; init; }
 
@@ -46,8 +54,29 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
     /// <summary>Whether one who is down calls for help and wakes in the outpost (<see cref="Cell.Distress"/>); the preset's "distress". Needs the outpost.</summary>
     public bool Distress { get; init; }
 
+    /// <summary>Whether a body outlives its window and stands for <see cref="Gametest.Logic.Outposts.LogOut"/> seconds; the preset's "logOut". Without it a closed window's body goes in the same turn.</summary>
+    public bool LogOut { get; init; }
+
+    /// <summary>Whether a player puts a thing on the ground (<see cref="Gametest.Rules.Protocol.PutDown"/>); the preset's "handToHand", which only the bots' presets have.</summary>
+    public bool HandToHand { get; init; }
+
+    /// <summary>When one who fell stands up and when all are whole, in a world where a fall costs nothing; the preset's "trial", null without. Never with the outpost.</summary>
+    public TrialRules? Trial { get; init; }
+
+    /// <summary>
+    /// Whether one fights by the rules of <see cref="Gametest.Logic.Fights"/>, with the figures of cluster/fight.json; the preset's
+    /// "fight". Without it the aimed shot goes as before.
+    /// </summary>
+    public bool Fight { get; init; }
+
     /// <summary>The ore each player who joins is handed out of the silo, for a trial of one step; the preset's "startOre", 0 without. Needs the silo.</summary>
     public int StartOre { get; init; }
+
+    /// <summary>
+    /// The suit that each player wears, by the player's number, as <see cref="Wardrobe.Words"/> names them; whoever has a higher number has today's coat. The preset's "clothes".
+    /// It is a trial of how suits look in a match, and nothing else: no suit protects, weighs or sounds for it. It goes away, with the message that tells it, when a suit is a thing that is put on.
+    /// </summary>
+    public IReadOnlyList<string> Clothes { get; init; } = [];
 
     /// <summary>
     /// The crates lying on the ground at the start, each the recipe its "recipe" names ("first", the default, or "heavy"), ids 1, 2, ... in the order of
@@ -90,6 +119,11 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             throw new InvalidDataException("The preset has the repair but no silo; the repair needs the silo.");
         }
 
+        if (file.SiloSteps < 0 || file.SiloSteps >= Gametest.Logic.Work.Silo.Steps.Count || (file.SiloSteps > 0 && !file.Silo))
+        {
+            throw new InvalidDataException($"The preset begins with {file.SiloSteps} of the silo's steps done; it can be 0 to {Gametest.Logic.Work.Silo.Steps.Count - 1}, and needs the silo they are of.");
+        }
+
         if (file.StartOre is < 0 or > Gametest.Logic.Work.Silo.Ore || (file.StartOre > 0 && !file.Silo))
         {
             throw new InvalidDataException($"The preset hands out {file.StartOre} ore at the start; it can be 0 to {Gametest.Logic.Work.Silo.Ore}, and needs the silo it comes from.");
@@ -103,6 +137,11 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
         if (file.Distress && !file.Outpost)
         {
             throw new InvalidDataException("The preset has the distress signal but no outpost; the outpost is where one wakes.");
+        }
+
+        if (file.Trial is not null && file.Outpost)
+        {
+            throw new InvalidDataException("The preset is a trial and has the outpost; in a world with the outpost a fall has its price.");
         }
 
         if (file.Clock is { Waits: true } && (!file.Outpost || file.Clock.Fixed))
@@ -131,11 +170,18 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             Clock = clock,
             WorkSites = file.WorkSites,
             Silo = file.Silo,
+            SiloSteps = file.SiloSteps,
+            Car = file.Car,
             Repair = file.Repair,
             Outpost = file.Outpost,
             StartOre = file.StartOre,
             BuoyLine = file.BuoyLine,
             Distress = file.Distress,
+            LogOut = file.LogOut,
+            HandToHand = file.HandToHand,
+            Trial = file.Trial?.ToRules(),
+            Fight = file.Fight,
+            Clothes = [.. (file.Clothes ?? []).Select(ParseSuit)],
             Crates = [.. (file.Crates ?? []).Select((c, i) => (i + 1, c.XCm, c.ZCm, ParseRecipe(c.Recipe, i + 1)))],
             Charges = [.. (file.Crates ?? []).Select((c, i) => (Id: i + 1, ChargeWh: ParseCharge(c, i + 1))).Where(c => c.ChargeWh >= 0)],
         };
@@ -180,7 +226,12 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
         _ => throw new InvalidDataException($"Place {placeNumber} of the preset has the helmet \"{helmet}\"; it can be simple or sensor."),
     };
 
-    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather, bool WorkSites, bool Silo, List<CrateFile>? Crates, bool Repair, bool Outpost, int StartOre, bool BuoyLine, bool Distress);
+    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather, bool WorkSites, bool Silo, List<CrateFile>? Crates, bool Repair, bool Outpost, int StartOre, bool BuoyLine, bool Distress, bool LogOut, bool Car, TrialFile? Trial, bool Fight, bool HandToHand, int SiloSteps, List<string>? Clothes);
+
+    // One of the preset's "clothes", in lower case; a suit that nobody has made is refused.
+    private static string ParseSuit(string suit) => Wardrobe.Words.Contains(suit)
+        ? suit
+        : throw new InvalidDataException($"The preset has the suit \"{suit}\" in its clothes; it can be {string.Join(", ", Wardrobe.Words)}.");
 
     // A crate's "recipe": "first" or "heavy", in lower case; a missing one is first, any other value is refused.
     private static CrateRecipe ParseRecipe(string? recipe, int crateNumber) => recipe switch
@@ -213,6 +264,19 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
     }
 
     private sealed record CrateFile(int XCm, int ZCm, string? Recipe, int? ChargeWh);
+
+    // A "trial": both figures in whole seconds; one left out reads as 0 and is refused with the rest.
+    private sealed record TrialFile(int UpAfterSeconds, int WholeAfterSeconds)
+    {
+        private const int MostSeconds = 60;
+
+        public TrialRules ToRules() =>
+            UpAfterSeconds >= 1 && WholeAfterSeconds > UpAfterSeconds && WholeAfterSeconds <= MostSeconds
+                ? new TrialRules(Turns(UpAfterSeconds), Turns(WholeAfterSeconds))
+                : throw new InvalidDataException($"The preset's trial stands up after {UpAfterSeconds} and is whole after {WholeAfterSeconds} seconds; whole seconds from 1 to {MostSeconds} are needed, the second the larger.");
+
+        private static uint Turns(int seconds) => (uint)(seconds * 1000 / TurnClock.TurnMilliseconds);
+    }
 
     private sealed record ClockFile(string? StartAt, bool Fixed, bool Waits)
     {

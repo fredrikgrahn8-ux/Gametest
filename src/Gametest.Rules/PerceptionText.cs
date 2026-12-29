@@ -45,8 +45,10 @@ public static class PerceptionText
         _ => $"Suit {suit}",
     };
 
-    /// <summary>"Hit: -40", the flash for a hit on the own player of this damage; an empty string for no damage.</summary>
-    public static string HitLine(byte damage) => damage == 0 ? "" : $"Hit: -{damage}";
+    /// <summary>"Hit: -40", the flash for a hit on the own player of this damage, and in a fight "Hit"; an empty string for no damage.</summary>
+    /// <param name="damage">What it took of the suit.</param>
+    /// <param name="inFight">Whether the world has a fight, where no figure of a hit is shown.</param>
+    public static string HitLine(byte damage, bool inFight = false) => damage == 0 ? "" : inFight ? "Hit" : $"Hit: -{damage}";
 
     /// <summary>
     /// The helmet's warning of a lock on the own player: "Someone is locking you" for a simple helmet (byte 0), and

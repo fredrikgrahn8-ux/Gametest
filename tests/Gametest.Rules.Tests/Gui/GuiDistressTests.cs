@@ -48,15 +48,15 @@ public class GuiDistressTests
 
     private static string Said(GuiItem item) => string.Join(" / ", (string[])[item.Title, .. item.Facts]);
 
-    // Where nobody can call for help the words stay as they were: there is no other way out.
+    // Where nobody can call for help there is no way out: one who starts the game again is still down.
     [Fact]
-    public void WithoutTheSignalOneWhoIsDownIsToldToStartAgain()
+    public void WithoutTheSignalOneWhoIsDownIsToldThatOneStaysDown()
     {
         foreach (var facts in new[] { null, new DistressFacts() })
         {
             var items = Shown(Sees(facts, Lies));
-            Assert.Equal("You cannot move or work. Start the game again.", Word(items).Why);
-            Assert.Equal("You are down / start the game again", Said(Word(Shown(Sees(facts, Lies), true))));
+            Assert.Equal("You cannot move or work. You stay down.", Word(items).Why);
+            Assert.Equal("You are down / you stay down", Said(Word(Shown(Sees(facts, Lies), true))));
             Assert.DoesNotContain(items, i => i.Kind == GuiKind.Card || i.Now);
         }
     }
@@ -539,13 +539,14 @@ public class GuiDistressTests
     [InlineData(EmptiedWhat.Took, 250, 0, 200, 2, EmptiedStays.Room, "You took 250 ore / 200 ore, 2 things left / You have no room for the rest.")]
     [InlineData(EmptiedWhat.Took, 450, 0, 0, 2, EmptiedStays.Along, "You took 450 ore / 2 things left / Only two things go with you.")]
     [InlineData(EmptiedWhat.Took, 250, 1, 200, 1, EmptiedStays.Room | EmptiedStays.Along, "You took 250 ore and 1 thing / 200 ore, 1 thing left / You have no room, and only two things go with you.")]
+    [InlineData(EmptiedWhat.Took, 25, 0, 0, 1, EmptiedStays.None, "You took 25 ore / 1 thing left")]
     [InlineData(EmptiedWhat.EnoughAlong, 0, 0, 0, 1, EmptiedStays.Along, "Only two things go with you / 1 thing stays here")]
     [InlineData(EmptiedWhat.EnoughAlong, 0, 0, 0, 2, EmptiedStays.Along, "Only two things go with you / 2 things stay here")]
     [InlineData(EmptiedWhat.NoRoom, 0, 0, 250, 0, EmptiedStays.Room, "You have no room for it / 250 ore stays here")]
     [InlineData(EmptiedWhat.NoRoom, 0, 0, 250, 2, EmptiedStays.Room | EmptiedStays.Along, "You have no room for it / 250 ore, 2 things stay here / And only two things go with you.")]
-    [InlineData(EmptiedWhat.OneAtATime, 0, 0, 0, 0, EmptiedStays.None, "One at a time / wait a moment")]
+    [InlineData(EmptiedWhat.OneAtATime, 0, 0, 0, 0, EmptiedStays.None, "Wait a moment / then press again")]
     [InlineData(EmptiedWhat.SomebodyWasFirst, 0, 0, 0, 0, EmptiedStays.None, "Somebody else was at it first")]
-    [InlineData(EmptiedWhat.NotHere, 0, 0, 0, 0, EmptiedStays.None, "No backpack within reach")]
+    [InlineData(EmptiedWhat.NotHere, 0, 0, 0, 0, EmptiedStays.None, "Nothing within reach")]
     public void WhatCameOfAPressIsSaid(EmptiedWhat what, int ore, int things, int oreLeft, int thingsLeft, EmptiedStays stays, string says)
     {
         var (game, facts) = (new GameSays(), After(Up));
@@ -668,6 +669,7 @@ public class GuiDistressTests
     [Theory]
     [InlineData(103, 2, 397, 0, EmptiedStays.Room, "You took 103 ore and 2 things / no room for the rest")]
     [InlineData(450, 1, 0, 1, EmptiedStays.Along, "You took 450 ore and 1 thing / only two go along")]
+    [InlineData(25, 0, 0, 1, EmptiedStays.None, "You took 25 ore / 1 thing left")]
     [InlineData(250, 1, 200, 1, EmptiedStays.Room | EmptiedStays.Along, "You took 250 ore and 1 thing / no room for the rest")]
     public void WhyTheRestStaysIsSaidToOneWhoKnows(int ore, int things, int oreLeft, int thingsLeft, EmptiedStays stays, string says)
     {

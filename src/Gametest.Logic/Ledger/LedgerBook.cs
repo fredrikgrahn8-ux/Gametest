@@ -122,14 +122,18 @@ public sealed class LedgerBook
         return new LedgerSum(exists, sourced, sunk, transfers);
     }
 
-    /// <summary>Every thing a player, a locker, a backpack or the ground holds now, in asset order, with its place when it lies on the ground.</summary>
+    /// <summary>
+    /// Every thing a player, a locker, a backpack, the silo, the vault or the ground holds now, in asset order, with its place when it lies on the
+    /// ground; and those thrown away, held by <see cref="LedgerAccount.ThrownAway"/>, so that a cell server that comes back with an older save
+    /// hears that they are gone. What went to any other sink is left out.
+    /// </summary>
     /// <returns>The holdings.</returns>
     public IReadOnlyList<ThingHolding> Things()
     {
         List<ThingHolding> things = [];
         foreach (var ((account, asset), balance) in _balances)
         {
-            if (balance == 1 && LedgerAssets.IsThing(asset) && LedgerAccount.TryParse(account, out var parsed) && parsed.IsHolder)
+            if (balance == 1 && LedgerAssets.IsThing(asset) && LedgerAccount.TryParse(account, out var parsed) && (parsed.IsHolder || account == LedgerAccount.ThrownAway))
             {
                 var (x, z, placed) = parsed.Kind == AccountKind.Ground ? _places.GetValueOrDefault(asset) : default;
                 things.Add(new ThingHolding(asset, account, x, z, BalanceOf($"thing:{asset["crate-".Length..]}"), LedgerAssets.BackpackOwner(asset) == 0 ? 0 : placed));

@@ -1,3 +1,4 @@
+using Gametest.Logic;
 using Gametest.Logic.Work;
 using Gametest.Rules.Protocol;
 
@@ -42,6 +43,60 @@ public static class Saves
         return !loadPending && cell.SiloWorthSaving && OwnsSilo(partition, server) && (Cell.SavesAt(turn) || changedThisTurn)
             ? cell.SiloSave()
             : null;
+    }
+
+    /// <summary>
+    /// Whether the silo in the answer about the saves of cell server <paramref name="from"/> is taken by <paramref name="server"/>.
+    /// Its own is passed over in a world that is kept: the other server may have written the silo last, on another evening, and
+    /// so its owner asks for it by the silo's own id.
+    /// </summary>
+    /// <param name="from">The server whose saves were asked for.</param>
+    /// <param name="server">The server that asked.</param>
+    /// <param name="keepsWorld">Whether the world is kept.</param>
+    /// <returns>Whether it is taken.</returns>
+    public static bool TakesSiloOf(int from, int server, bool keepsWorld) => !(keepsWorld && from == server);
+
+    /// <summary>
+    /// How old a saved row may be and still be of someone who was in when its server fell: one minute. Whoever is in is saved every
+    /// <see cref="Cell.SaveEveryTurns"/> turns, five seconds.
+    /// </summary>
+    public const uint TakeoverRowTurns = 60 * 1000 / TurnClock.TurnMilliseconds;
+
+    /// <summary>
+    /// Those of a fallen server's saved players that its players are taken up from. In a world that is kept a row may be of an
+    /// evening before, when its player came in again only a moment before the server fell: then it says where one stood that evening,
+    /// and is passed over. One who lay down then and has not been saved since has not got up, and lies there still; but only where one
+    /// gets up at all, for elsewhere whoever lay down begins the next evening whole (<see cref="World.Resume"/>). In a trial its
+    /// time is long up, and it stands up at its start in its first turn.
+    /// </summary>
+    /// <param name="saved">The server's saved players.</param>
+    /// <param name="turn">The turn.</param>
+    /// <param name="keepsWorld">Whether the world is kept.</param>
+    /// <param name="wakes">Whether whoever lies down gets up again: the cell has the distress signal (<see cref="Cell.HasDistress"/>), or is a trial (<see cref="Cell.Trial"/>).</param>
+    /// <returns>Those that count; all of them in a world that is not kept.</returns>
+    public static IReadOnlyList<SavedPlayer> OfTakeover(IReadOnlyList<SavedPlayer> saved, uint turn, bool keepsWorld, bool wakes)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        return keepsWorld
+            ? [.. saved.Where(p => turn <= p.Turn || turn - p.Turn <= TakeoverRowTurns || (wakes && p.Player.Body == (byte)BodyState.Downed))]
+            : saved;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="server"/> has got the silo's place from a server that fell: <paramref name="moves"/> has moves,
+    /// and it did not own the place in <paramref name="before"/> and owns it in <paramref name="after"/>.
+    /// </summary>
+    /// <param name="before">The partition before.</param>
+    /// <param name="after">The partition after.</param>
+    /// <param name="server">The server.</param>
+    /// <param name="moves">What moved.</param>
+    /// <returns>Whether it has.</returns>
+    public static bool SiloTakenOver(Partition before, Partition after, int server, IReadOnlyList<Move> moves)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(after);
+        ArgumentNullException.ThrowIfNull(moves);
+        return moves.Count > 0 && !OwnsSilo(before, server) && OwnsSilo(after, server);
     }
 
     /// <summary>

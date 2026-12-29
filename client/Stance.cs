@@ -26,6 +26,9 @@ internal sealed class Stance
     /// <summary>Whether one stands and does not walk.</summary>
     public bool Stands { get; set; } = true;
 
+    /// <summary>How far the legs are turned from where the body faces, in radians to the left: so do the feet stand that the movement has set down.</summary>
+    public float LegsTurned { get; set; }
+
     /// <summary>How far the hips are to be let down, in metres; it is gone to over a moment.</summary>
     public float HipsDown { get; set; }
 
@@ -47,7 +50,7 @@ internal sealed class Stance
         leans = Mathf.Lerp(leans, Leans, 1 - Mathf.Exp(-5 * (float)delta));
         down = Mathf.Lerp(down, HipsDown, 1 - Mathf.Exp(-7 * (float)delta));
         var ahead = world.Basis.Z;
-        var heading = Mathf.Atan2(ahead.X, ahead.Z);
+        var heading = Mathf.Atan2(ahead.X, ahead.Z) + LegsTurned;
         var middle = ((at[0] + at[1]) / 2).Lerp(over + (BeforeHips * ahead.Normalized()), UnderHips);
         Span<FootAt> wanted = stackalloc FootAt[2];
         Span<float> tall = stackalloc float[2];

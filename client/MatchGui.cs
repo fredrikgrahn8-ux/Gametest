@@ -12,11 +12,11 @@ namespace Gametest.Client;
 
 /// <summary>
 /// The quiet screen in the match, and its few keys: E does what the card says and is held to work, the wheel chooses the
-/// way while a card has ways and the thing in an open bag, B is the bag, 1 and 2 are the abilities, and Alt brings the
-/// words. The keys from before go on working beside them. F3 takes back the old screen whole, with its keys alone,
-/// and beside it only what it never had lines for, the outpost and the comrade; a drawn timeline has it from the start
-/// and nothing beside it, since the approved frames do. What the client knows is gathered here and
-/// given to <see cref="GuiMatch"/>, and what the keys do is asked of <see cref="GuiKeys"/>; nothing is decided here.
+/// way while a card has ways and the thing in an open bag, where the mouse points and drags, B is the bag, 1 and 2 are the
+/// abilities, and Alt brings the words. The keys from before go on working beside them. F3 takes back the old screen whole,
+/// with its keys alone, and beside it only what it never had lines for, the outpost and the comrade; a drawn timeline has it
+/// from the start and nothing beside it, since the approved frames do. What the client knows is gathered here and given to
+/// <see cref="GuiMatch"/>, and what the keys do is asked of <see cref="GuiKeys"/>; nothing is decided here.
 /// </summary>
 public partial class Match
 {
@@ -33,7 +33,10 @@ public partial class Match
     private MatchScreen? screen;
     private bool oldScreen;
     private bool bagOpen;
-    private int chosenId;
+    private readonly BagSlots bagSlots = new();
+    private readonly BagHand bagHand = new();
+    private readonly BesideOpen besideOpen = new();
+    private int chosenSlot;
     private bool faulty;
     private ulong screenAtMs;
     private ulong lastWorldAtMs;
@@ -48,12 +51,19 @@ public partial class Match
     private GuiState screenState = new();
 
     // What the quiet screen shows, or null while the old one is up and the keys are its own.
-    private IReadOnlyList<GuiItem>? Items => oldScreen || screen is null ? null : screen.Items;
+    // The way back in is the new screen's also beside the old one, which has no key for it.
+    private IReadOnlyList<GuiItem>? Items => screen is null || (oldScreen && screenState.Out is null) ? null : screen.Items;
+
+    // Whether the mouse is the open bag's. It stays captured, so that nothing about leaving and taking a window is changed by it.
+    private bool PointsInBag => bagOpen && Input.MouseMode == Input.MouseModeEnum.Captured;
+
+    // What is under the pointer, by Spots, or null for nothing; the chosen one until the pointer has been put anywhere.
+    private int? SlotPointedAt => screen?.PointedAt is { } at ? screen.SlotAt(at) : chosenSlot;
 
     private int OwnId => welcome?.PlayerId ?? 0;
 
-    // Whether the work key is down: F, or E on the card of the work.
-    private bool WorkKeyDown => keys.IsDown("work") || eKey.Works;
+    // Whether the work key is down: F, unless Esc has spent it (Match.Leaving.cs), or E on the card of the work.
+    private bool WorkKeyDown => (keys.IsDown("work") && !workKeyIsSpent) || eKey.Works;
 
     // The old lines have a parent of their own, so that they come and go together, and each is as it was.
     private Control MakeScreen(Node hud)
@@ -83,7 +93,18 @@ public partial class Match
         }
 
         ScreenKeys(now);
-        says.Look(new Link(connection?.IsUp ?? false, welcome is not null, groundReady, standing, faulty, (long)(now - Math.Min(now, lastWorldAtMs)), Covered: start?.IsSeen == false, XCm: (int)Math.Round(x * 100f), ZCm: (int)Math.Round(z * 100f)), (long)now);
+        if (!bagOpen)
+        {
+            // The next time it opens the pointer is on the chosen one.
+            bagHand.LetGo();
+            screen.Point(null);
+            if (besideOpen.Shuts() is { } press)
+            {
+                connection?.SendReliable(press);
+            }
+        }
+
+        says.Look(new Link(connection?.IsUp ?? false, welcome is not null, groundReady, standing, faulty, (long)(now - Math.Min(now, lastWorldAtMs)), Covered: start?.IsSeen == false, XCm: (int)Math.Round(x * 100f), ZCm: (int)Math.Round(z * 100f)) { WasIn = WasIn }, (long)now);
 
         heardSounds.Lies(downed || distress.IsDown, (long)now);
 
@@ -100,9 +121,26 @@ public partial class Match
             screenAtMs = now;
             LookAhead(now);
             sees = SeesNow(now);
+            bagHand.Look(sees);
+            if (besideOpen.HasTurned(sees))
+            {
+                chosenSlot = GuiMatch.FirstBeside(sees) ?? chosenSlot;
+                screen.Point(null);
+            }
+
+            var (before, under) = (chosenSlot, SlotPointedAt);
+            Choose(bagHand.Chooses(under));
+            if (under == before && chosenSlot != before)
+            {
+                // What the pointer was on has left the bag: it goes along to what is chosen now.
+                screen.Point(null);
+            }
+
+            sees = sees with { HeldSpot = bagHand.Held, AskedSpot = bagHand.Asked };
             screenState = GuiMatch.StateOf(sees);
             var more = hasControls && keys.IsDown("words");
             screen.Show(oldScreen ? GuiMatch.WithoutOldLines(screenState) : screenState, more, TargetAt(), figureSide.Look(FigureAt()), (long)now);
+            screen.Hold(bagHand.Held is { } held && held == chosenSlot);
             ShowNames();
         }
 
@@ -155,8 +193,8 @@ public partial class Match
     private void KeyE(ulong now)
     {
         // The old screen has the key for itself; it is followed all the same, so that a hold of it is no press here later.
-        var does = eKey.Look(hasControls && welcome is not null && taps.IsDown("pick_up", keys.IsDown("pick_up")), Items, screenState, (long)now);
-        if (does != GuiDo.None)
+        var does = eKey.Look(hasControls && (welcome is not null || screenState.Out is not null) && taps.IsDown("pick_up", keys.IsDown("pick_up")), Items, screenState, (long)now);
+        if (does == GuiDo.ComeBack || (does != GuiDo.None && !LiesInTrial))
         {
             Do(does);
             screenAtMs = 0;
@@ -174,7 +212,7 @@ public partial class Match
             GD.Print(oldScreen ? "match: the old screen" : "match: the quiet screen");
         }
 
-        var pressed = Tapped("bag") && hasControls && !oldScreen;
+        var pressed = Tapped("bag") && hasControls && !oldScreen && lostBecause is null;
         if (pressed && !workHeld && outpost.CloseRows())
         {
             // An open locker or bank stands in the bag's place, and the bag's key closes it.
@@ -182,18 +220,54 @@ public partial class Match
             return;
         }
 
-        var (open, word) = GuiKeys.Bag(pressed, bagOpen, workHeld, distress.IsDown);
+        var (open, word) = GuiKeys.Bag(pressed, bagOpen, workHeld, distress.IsDown || LiesInTrial);
         if (word is { } kind)
         {
             says.Say(new Word(kind), (long)now);
         }
 
-        if (open != bagOpen)
+        if (open == bagOpen)
         {
-            bagOpen = open;
-            screenAtMs = 0;
-            GD.Print(bagOpen ? "match: the bag is open" : "match: the bag is closed");
+            return;
         }
+
+        if (open)
+        {
+            OpenBag(now);
+            return;
+        }
+
+        (bagOpen, screenAtMs) = (false, 0);
+        GD.Print("match: the bag is closed");
+    }
+
+    // With what stands within reach open beside it. However it is shut, LookAtScreen shuts that too.
+    private void OpenBag(ulong now)
+    {
+        bagOpen = true;
+        screenAtMs = 0;
+        GD.Print("match: the bag is open");
+        if (besideOpen.Opens(sees, (long)now) is { } press)
+        {
+            connection?.SendReliable(press);
+        }
+    }
+
+    // All that lies in a square, over to the other side of what is open beside the bag.
+    private void Cross(int spot)
+    {
+        if (GuiMatch.ToCross(sees, spot) is not { Count: > 0 } presses)
+        {
+            return;
+        }
+
+        foreach (var press in presses)
+        {
+            connection?.SendReliable(press);
+        }
+
+        stoops.Asked((long)Time.GetTicksMsec());
+        GD.Print($"match: over from slot {spot}");
     }
 
     private void Do(GuiDo does)
@@ -202,6 +276,12 @@ public partial class Match
         {
             case GuiDo.Town:
                 PressTown();
+                break;
+            case GuiDo.Stay:
+                // The press has said so already, as every press does (LeavingPress).
+                break;
+            case GuiDo.ComeBack:
+                ComeBack();
                 break;
             case GuiDo.PickUp when Items is { } items && GuiNow.EDoes(items) == GuiDo.PickUp && GuiMatch.ThingNear(sees) is { } thing:
                 connection?.SendReliable(new PickUp(thing.Id));
@@ -212,6 +292,21 @@ public partial class Match
                 AskFor(backpack.Id);
                 stoops.Asked((long)Time.GetTicksMsec());
                 GD.Print("match: empty the backpack");
+                break;
+            case GuiDo.OpenBeside when !bagOpen:
+                OpenBag(Time.GetTicksMsec());
+                break;
+            case GuiDo.Cross:
+                Cross(sees.ChosenSlot);
+                break;
+            case GuiDo.ThrowAway when bagHand.Asked is { } asked:
+                foreach (var gone in GuiMatch.ToThrow(sees, asked))
+                {
+                    connection?.SendReliable(gone);
+                }
+
+                bagHand.LetGo();
+                GD.Print($"match: thrown away from slot {asked}");
                 break;
             case GuiDo.PickUp:
                 // Nothing on the screen is for E: the outpost or the server says why, as it always has.
@@ -226,11 +321,6 @@ public partial class Match
                 break;
             case GuiDo.PutOn when GuiMatch.ChosenIn(sees) is { } chosen:
                 Place(chosen.Id, GearPlaces.PlacesFor(CellThings.KindOf(chosen.Recipe))[0]);
-                break;
-            case GuiDo.PutDown when GuiMatch.ChosenIn(sees) is { } chosen:
-                connection?.SendReliable(new PutDown(chosen.Id));
-                stoops.Asked((long)Time.GetTicksMsec());
-                GD.Print("match: put down");
                 break;
         }
     }
@@ -267,8 +357,8 @@ public partial class Match
 
     private void PickUpNearest()
     {
-        // While the player is down the key is the distress signal's (Match.Distress.cs).
-        if (distress.IsDown || PressTown())
+        // While the player is down the key is the distress signal's (Match.Distress.cs), and with the card of the way out up it is that one's. In a trial it is nobody's.
+        if (LiesInTrial || distress.IsDown || leaving.IsUp || PressTown())
         {
             return;
         }
@@ -278,14 +368,78 @@ public partial class Match
         GD.Print("match: pick up");
     }
 
-    // The wheel, when it has something to choose: the thing in the bag, or the way. Else it zooms, as it did.
+    // A filled square under the pointer is the chosen one, else the choice stays; and what is held is it until it is let go.
+    private void Choose(int? at)
+    {
+        chosenSlot = GuiMatch.Choose(sees, at);
+        sees = sees with { ChosenSlot = chosenSlot };
+    }
+
+    private void PointInBag(Vector2 by)
+    {
+        screen?.MovePointer(by);
+        if (GuiMatch.Choose(sees, bagHand.Chooses(SlotPointedAt)) != chosenSlot)
+        {
+            screenAtMs = 0;
+        }
+    }
+
+    // The button down on one square and up on another moves what lies there, sends it over to the other side, or asks whether it is to be
+    // thrown away. Where things lie in the bag is the player's own, so nobody is told.
+    private void HandInBag(bool down)
+    {
+        screenAtMs = 0;
+        if (down)
+        {
+            bagHand.Down(SlotPointedAt);
+            return;
+        }
+
+        if (bagHand.Up(SlotPointedAt) is not { } move)
+        {
+            return;
+        }
+
+        switch (BagDrop.Of(sees, move.From, move.To).Does)
+        {
+            case DropDoes.MovesInBag when bagSlots.Move(move.From, move.To):
+                // Still the chosen one, also when the pointer has gone on before the next frame.
+                chosenSlot = move.To;
+                GD.Print($"match: moved in the bag from slot {move.From} to {move.To}");
+                break;
+            case DropDoes.Crosses:
+                Cross(move.From);
+                break;
+            case DropDoes.AsksToThrow:
+                bagHand.Asks(move.From, sees);
+                screen?.Point(null);
+                GD.Print($"match: asks whether to throw away from slot {move.From}");
+                break;
+        }
+    }
+
+    // The wheel, when it has something to choose: the thing in the bag, or the way. A question it answers with no. Else it zooms, as it did.
     private bool WheelChooses(bool up)
     {
         var does = Items is { } items ? GuiKeys.Wheel(items) : WheelDo.Zoom;
+        if (does == WheelDo.Keep)
+        {
+            bagHand.LetGo();
+            screenAtMs = 0;
+            return true;
+        }
+
+        if (does == WheelDo.Choose && bagHand.Held is not null)
+        {
+            // Not in the middle of a drag, which would be lost.
+            return true;
+        }
+
         if (does == WheelDo.Choose)
         {
-            chosenId = GuiMatch.ChooseNext(sees, up);
-            sees = sees with { ChosenId = chosenId };
+            // The pointer goes along, else what it was on would be chosen again.
+            Choose(GuiMatch.ChooseNext(sees, up));
+            screen?.Point(null);
             screenAtMs = 0;
             return true;
         }
@@ -311,9 +465,9 @@ public partial class Match
     private void NumberKeys(ulong now)
     {
         var (one, two, three) = (Tapped("fire"), Tapped("ability_1"), Tapped("ability_2"));
-        if (Plays && !outpost.RowsOpen)
+        if (Plays && !outpost.RowsOpen && !LiesInTrial)
         {
-            var pressed = numberKeys.Look(one, two, three, toolInHand != 0, Items, (long)now);
+            var pressed = numberKeys.Look(one, two, three, toolInHand != 0, Items, (long)now, screenState.OneIsBurst);
             var slotPressed = pressed.Slot != 0 || toolInHand == 0 ? pressed.Slot : PadSlot;
             if (slotPressed != 0)
             {
@@ -349,21 +503,30 @@ public partial class Match
             return;
         }
 
+        if (fight is not null)
+        {
+            PressBurst((long)now);
+            return;
+        }
+
         shotsAsked++;
         connection?.SendReliable(new Fire());
         GD.Print("match: fire");
 
         // The server does not say that a shot was fired; the rule says when it is, and so for how long the next must wait.
-        if (markHeld.Target is { } target
-            && AimedShot.CanFire(
-                true,
-                (int)Math.Round(new Vector2(target.State.XCm - (x * 100f), target.State.ZCm - (z * 100f)).Length()),
-                (int)Math.Min(int.MaxValue, ((long)now - shotAtMs) / TurnClock.TurnMilliseconds),
-                downed ? BodyState.Downed : BodyState.Healthy))
+        if (markHeld.Target is { } target && ShotIsFired(target, (long)now - shotAtMs))
         {
             shotAtMs = (long)now;
         }
     }
+
+    // Whether the server fires at the marked player, by its own rules: asked for the wait after the shot and for its sound alike.
+    private bool ShotIsFired(Other target, double msSinceTheLast) =>
+        leaving.MayShoot(serverTurn) && AimedShot.CanFire(
+            true,
+            (int)Math.Round(new Vector2(target.State.XCm - (x * 100f), target.State.ZCm - (z * 100f)).Length()),
+            (int)Math.Min(int.MaxValue, msSinceTheLast / TurnClock.TurnMilliseconds),
+            downed ? BodyState.Downed : BodyState.Healthy);
 
     private ClientSees SeesNow(ulong now) => new()
     {
@@ -398,14 +561,19 @@ public partial class Match
         Evening = outpost.Evening,
         Clock = dayClock.HasTime ? DayClock.Face(dayClock.Now((long)now)) : null,
         ComradeSays = handoff is null ? null : comrade.Says,
-        BagOpen = bagOpen,
-        ChosenId = chosenId,
+        BagOpen = bagOpen && !besideOpen.Waits((long)now),
+        Beside = besideOpen.Told,
+        BesideAtMs = besideOpen.ToldAtMs,
+        BesideSlots = besideOpen.Slots,
+        Slots = bagSlots.Look([.. thingsCarried.Where(t => t.Place == GearPlace.None)], oreCarried),
+        ChosenSlot = chosenSlot,
         Things = crates.Seen,
         Others = [.. seenOthers.Where(o => others.ContainsKey(o.PlayerId)).Select(o => new OtherSeen(o.PlayerId, o.Place, o.State.XCm, o.State.ZCm, perceptionShown.Of(o.PlayerId), o.WarnPercent)
         {
             AtStep = o.WorkStep > 0 ? o.WorkStep - 1 : null,
             Hands = (HandsHold)o.Hands,
             LiesDown = o.Body == (byte)BodyState.Downed,
+            Leaves = o.Leaves,
         })],
         Places = placesTold,
         Buoys = lastYou?.Sensors,
@@ -415,6 +583,7 @@ public partial class Match
         TargetId = markHeld.Holds((long)now) && markHeld.Target is { } target && OnScreen(target.PlayerId) ? target.PlayerId : 0,
         AimPercent = markHeld.Target?.YourLock ?? 0,
         ShotAtMs = shotAtMs,
+        Fight = fight,
         Night = dayClock.HasTime && DayClock.IsNight(dayClock.Now((long)now)),
         Weather = (Weather)weather,
         Helmet = (HelmetKind)(welcome?.Helmet ?? 0),
@@ -423,6 +592,9 @@ public partial class Match
         LampThingId = lampThingId,
         Pace = pace.Shown,
         Distress = distress,
+        Trial = trial,
+        Leaving = leaving.State(serverTurn),
+        LostBecause = lostBecause,
         WakesFrom = says.WakesFrom(downed, (long)now),
         Word = says.Now((long)now),
     };

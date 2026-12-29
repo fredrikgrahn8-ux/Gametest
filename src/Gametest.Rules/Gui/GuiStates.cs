@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Fights;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Protocol;
@@ -48,7 +49,7 @@ public static partial class GuiStates
         new("the lock counts", AtTheLock with { Silo = AtTheLock.Silo! with { Working = true, SecondsDone = 17 }, Countdown = new(DisturbanceKind.LockCountdown, 8) }),
         new("the lift needs a second hand", AtTheLock with { Silo = new SiloHere(3, WorkWay.Fast, 900) { NeedsTwo = true } }),
         new("combat", Combat),
-        new("the bag", new GuiState { BagOpen = true, Carried = [ToolInHand, TorchInHand with { Place = GearPlace.None, Chosen = true }, Cassette] }),
+        new("the bag", new GuiState { BagOpen = true, Carried = [ToolInHand, TorchInHand with { Place = GearPlace.None }, Cassette], ChosenSlot = 0 }),
         new("Alt held in combat", Combat, true),
     ];
 
@@ -76,7 +77,9 @@ public static partial class GuiStates
         new("the lift, together", new GuiState { Silo = Lift(0b1000) with { NeedsTwo = false, Working = true, SecondsDone = 5 } }) { Still = 8 },
         new("your comrade is at the lock without its tool", new GuiState { Carried = [ToolInBag], Silo = Two(1, 0b001, 0b010) with { Pause = JobPause.OtherHand }, Comrade = new(2, ThingKind.Tool) }) { Still = 5 },
         new("the server asks for a new press", new GuiState { Silo = Two(2, 0b001, 0) with { BegunByOther = true, SecondsDone = 9, Pause = JobPause.PressAgain } }) { Still = 4 },
-        new("the ore is yours", new GuiState { Silo = Two(4, 0b1111, 0) with { Holds = 450 }, Ore = 450, Word = new(WordKind.OreTaken, 450), Goal = Home }) { Still = 8 },
+        new("the ore is yours", new GuiState { Silo = Two(4, 0b1111, 0) with { Holds = 450, Ore = 0 }, Ore = 450, Word = new(WordKind.OreTaken, 450), Goal = Home }) { Still = 8 },
+        new("the ore is yours, and some is left", new GuiState { Silo = Two(4, 0b1111, 0) with { Holds = 475, Ore = 25 }, Ore = 475, Carried = [ToolInBag, TorchInHand with { Place = GearPlace.None }], Word = new(WordKind.OreTaken, 475) { Left = 25 } }) { Still = 8 },
+        new("room for what is left", new GuiState { Silo = Two(4, 0b1111, 0) with { Holds = 475, Ore = 25 }, Ore = 475, Carried = [ToolInBag], Thing = GearThings.CuttingTorch, Goal = Home }) { Still = 8 },
         new("the ore is yours, and the lock is broken", new GuiState { Silo = Mend(0, WorkWay.Fast), Ore = 450, Carried = [ToolInHand], Goal = Home }) { Still = 8 },
         new("held for you", new GuiState { Silo = Two(1, 0b001, 0) with { Working = true, SecondsDone = 9, HeldForYou = true }, KeysElsewhere = true }) { Still = 6 },
         new("the other window has the keys", new GuiState { Silo = Two(0, 0, 0), KeysElsewhere = true, Carried = [TorchInHand] }) { Still = 5 },
@@ -94,9 +97,44 @@ public static partial class GuiStates
         new("the lamp and the keys", new GuiState { InHand = GuiWords.AbilitiesOf(ThingKind.Tool), Lamp = new(LampIs.On, 28), Suit = new(100, BodyState.Healthy), Walks = false, OtherKeys = GuiMatch.OtherKeys }) { Still = 2 },
         new("the server is silent", new GuiState { Word = new(WordKind.Silent, 12) }) { Still = 0 },
         new("the server is silent for long", new GuiState { Word = new(WordKind.Silent, 95) }) { Still = 0 },
+        .. BesideTheBag,
         .. InTown,
         .. WhereOneFell,
+        .. OfLeaving,
+        .. InAFight,
     ];
+
+    /// <summary>The moments with the silo open beside the bag, and with something that is thrown away.</summary>
+    public static IReadOnlyList<GuiScene> BesideTheBag =>
+    [
+        new("the silo open", BesideTheSilo) { Still = 10 },
+        new("the silo open, a thing in the bag chosen", BesideTheSilo with { ChosenSlot = 1 }) { Still = 10 },
+        new("the silo open, and nothing in it", BesideTheSilo with { Beside = new(BesideKind.Silo, []), ChosenSlot = 0 }) { Still = 10 },
+        new("a thing held", BesideTheSilo with { ChosenSlot = 1, HeldSlot = 1 }) { Still = 10 },
+        new("throw it away", BesideTheSilo with { ChosenSlot = 1, ThrowsAway = new(1, CellThings.Cassette, 1, 7_000) }) { Still = 10 },
+    ];
+
+    // After the lift: 25 ore left, a torch that somebody put there, and a pile of cell packs.
+    private static GuiState BesideTheSilo => new()
+    {
+        BagOpen = true,
+        Silo = Two(4, 0b1111, 0) with { Holds = 100, Ore = 25, Inside = 4 },
+        Carried = [ToolInHand, TorchInHand with { Place = GearPlace.None }, Cassette],
+        Ore = 100,
+        Beside = new(BesideKind.Silo, [new(Spots.BoxFirst, null, 25, 0), new(Spots.BoxFirst - 1, GearThings.CuttingTorch, 1, 0), new(Spots.BoxFirst - 2, CellThings.Pack, 3, 500) { AllWh = 1_500 }]),
+        ChosenSlot = Spots.BoxFirst,
+    };
+
+    /// <summary>The moments of a world with a fight, in their own order.</summary>
+    public static IReadOnlyList<GuiScene> InAFight =>
+    [
+        new("in a fight, ready", Fight) { Still = 9 },
+        new("in a fight, in the pause", Fight with { InHand = [GuiWords.ControlledBurst(2)] }) { Still = 9 },
+        new("in a fight, the suit is spent", Fight with { Suit = new(0, BodyState.Damaged), Word = new(WordKind.Hit, 1) }) { Still = 9 },
+        new("in a fight, refused at a run", Fight with { Suit = new(74, BodyState.Healthy), Word = new(WordKind.NotFired, (int)FightRefusal.Runs) }) { Still = 9 },
+    ];
+
+    private static GuiState Fight => new() { InFight = true, OneIsBurst = true, InHand = [GuiWords.ControlledBurst(0)], Target = new(2, 72), Suit = new(100, BodyState.Healthy) };
 
     private static Goal Home => new(GoalIs.Deliver, GuiSide.Behind, 1_480);
 

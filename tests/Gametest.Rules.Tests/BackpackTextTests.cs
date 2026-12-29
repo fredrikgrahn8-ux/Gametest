@@ -5,36 +5,43 @@ namespace Gametest.Rules.Tests;
 // The backpack line and the refusal words.
 public class BackpackTextTests
 {
-    private static CrateMeasures Of(int weightG, int volumeMl) => new(500, 350, 300, weightG, volumeMl, 1750);
+    // 100 by 100 by 100 mm with a 6 mm wall: a density more is a third of a gram.
+    private static CrateRecipe Crate(int weightG, int densityKgM3)
+    {
+        var crate = new CrateRecipe(100, 100, 100, 6, densityKgM3, 1);
+        Assert.Equal(weightG, CrateMeasures.Of(crate).WeightG);
+        return crate;
+    }
 
     [Fact]
     public void TheFirstCrateReadsFivePointEightOfThirtyKilograms() =>
-        Assert.Equal("backpack 5.8 of 30 kg, 53 of 65 l", BackpackText.Line([CrateMeasures.Of(CrateRecipe.First)]));
+        Assert.Equal("backpack 5.8 of 30 kg, 1 of 16 slots", BackpackText.Line([CrateRecipe.First]));
+
+    [Fact]
+    public void AToolAndASuitAreTwoSlots() =>
+        Assert.Equal("backpack 13.3 of 30 kg, 2 of 16 slots", BackpackText.Line([GearThings.TestTool, GearThings.TestSuit]));
 
     [Fact]
     public void NothingCarriedIsAnEmptyLine() =>
         Assert.Equal("", BackpackText.Line([]));
 
     [Theory]
-    [InlineData(5849, 52_499, "backpack 5.8 of 30 kg, 52 of 65 l")]
-    [InlineData(5850, 52_500, "backpack 5.9 of 30 kg, 53 of 65 l")]
-    [InlineData(49, 499, "backpack 0.0 of 30 kg, 0 of 65 l")]
-    [InlineData(50, 500, "backpack 0.1 of 30 kg, 1 of 65 l")]
-    [InlineData(30_000, 65_000, "backpack 30.0 of 30 kg, 65 of 65 l")]
-    public void TheRoundingIsHalfUp(int weightG, int volumeMl, string expected) =>
-        Assert.Equal(expected, BackpackText.Line([Of(weightG, volumeMl)]));
+    [InlineData(949, 2979, "backpack 0.9 of 30 kg, 1 of 16 slots")]
+    [InlineData(950, 2982, "backpack 1.0 of 30 kg, 1 of 16 slots")]
+    public void TheRoundingIsHalfUp(int weightG, int densityKgM3, string expected) =>
+        Assert.Equal(expected, BackpackText.Line([Crate(weightG, densityKgM3)]));
 
     [Fact]
     public void SeveralCratesAreSummedBeforeRounding() =>
-        Assert.Equal("backpack 0.1 of 30 kg, 1 of 65 l", BackpackText.Line([Of(30, 300), Of(30, 300)]));
+        Assert.Equal("backpack 0.3 of 30 kg, 2 of 16 slots", BackpackText.Line([Crate(125, 392), Crate(125, 392)]));
 
     [Theory]
     [InlineData(0, "")]
     [InlineData(1, "out of reach")]
     [InlineData(2, "too heavy")]
-    [InlineData(3, "too big")]
+    [InlineData(3, "no room")]
     [InlineData(4, "not yours")]
-    [InlineData(5, "someone else has it")]
+    [InlineData(5, "not free now")]
     [InlineData(6, "no one to give to")]
     [InlineData(7, "it does not go there")]
     [InlineData(8, "that place is taken")]
@@ -46,7 +53,8 @@ public class BackpackTextTests
     [InlineData(14, "you carry no sealed cell: only a full one is taken")]
     [InlineData(15, "not that many cells on your account")]
     [InlineData(16, "the vault has no such cell left")]
-    [InlineData(17, "")]
+    [InlineData(17, "no room in the silo")]
+    [InlineData(18, "")]
     [InlineData(255, "")]
     public void EachRefusalHasItsWords(byte code, string expected) =>
         Assert.Equal(expected, BackpackText.Refusal(code));
@@ -150,7 +158,8 @@ public class BackpackTextTests
     [Fact]
     public void TheOreIsInTheBackpackWithTheRest()
     {
-        Assert.Equal("backpack 20.0 of 30 kg, 10 of 65 l", BackpackText.Line([], 500));
-        Assert.Equal("backpack 23.4 of 30 kg, 25 of 65 l", BackpackText.Line([CrateMeasures.Of(GearThings.CuttingTorch)], 500));
+        Assert.Equal("backpack 20.0 of 30 kg, 10 of 16 slots", BackpackText.Line([], 500));
+        Assert.Equal("backpack 26.0 of 30 kg, 11 of 16 slots", BackpackText.Line([GearThings.CuttingTorch], 500));
+        Assert.Equal("backpack 30.0 of 30 kg, 15 of 16 slots", BackpackText.Line([], 750));
     }
 }

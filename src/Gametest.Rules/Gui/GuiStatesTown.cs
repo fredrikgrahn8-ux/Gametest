@@ -36,7 +36,7 @@ public static partial class GuiStates
         new("your order is delivered to", InTownNow with { Word = new(WordKind.Deal) { Told = new((byte)ToldWhat.DeliveredForYou, 100, 8_000, 500, 2), Place = 2 } }) { Still = 3 },
         new("the counter, no cells left, the order open", Dry(OrderIs.Yours, new(7, 500, 500))) { Still = 3 },
         new("the counter, no cells left, the order filled", Dry(OrderIs.Filled, new(OrderNow.Filled, 600, 600))) { Still = 3 },
-        new("a bag with ore", new GuiState { BagOpen = true, Ore = 450, Carried = [ToolInHand, TorchInHand with { Place = GearPlace.None, Chosen = true }] }) { Still = 10 },
+        new("a bag with ore", new GuiState { BagOpen = true, Ore = 450, Carried = [ToolInHand, TorchInHand with { Place = GearPlace.None }], ChosenSlot = 0 }) { Still = 10 },
         new("the bank", At(OutpostPlace.Bank, OrderIs.Filled)) { Still = 3 },
         new("the bank is open", Opened(OutpostPlace.Bank)) { Still = 10 },
         new("the evening so far", InTownNow with { CellsWh = 29_000, Evening = new(450, 35_000, 2, $"18:04: {SensorText.Name(LineBuoy)} heard you, 40 m to the south of it, with 450 ore.") }) { Still = 0 },

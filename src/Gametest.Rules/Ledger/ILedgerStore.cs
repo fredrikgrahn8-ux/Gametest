@@ -26,10 +26,10 @@ public interface ILedgerStore
     /// <summary>The totals of one asset.</summary>
     Task<LedgerSum> SumAsync(string asset, CancellationToken cancellationToken);
 
-    /// <summary>Every thing a player, a locker or the ground holds now, in asset order.</summary>
+    /// <summary>Every thing a player, a locker, a backpack, the silo, the vault or the ground holds now, and those thrown away, in asset order, as <see cref="LedgerBook.Things"/>.</summary>
     Task<IReadOnlyList<ThingHolding>> ThingsAsync(CancellationToken cancellationToken);
 
-    /// <summary>What each player, actor and order holds of cells, of ore and of papers, 0 left out, as <see cref="LedgerBook.Holdings"/>.</summary>
+    /// <summary>What each player, actor and order holds of cells, of ore and of papers, and the ore in each thing, 0 left out, as <see cref="LedgerBook.Holdings"/>.</summary>
     Task<IReadOnlyList<LedgerHolding>> HoldingsAsync(CancellationToken cancellationToken);
 }
 

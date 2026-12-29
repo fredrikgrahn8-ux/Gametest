@@ -27,7 +27,7 @@ namespace Gametest.Client;
 /// put-back state over 150 ms, and the next states are sent from there. With the smoke flag it runs headless, draws
 /// no ground, never moves, and quits. With a timeline, the player of timelines presses the input actions from the
 /// moment the own player first stands, in place of the keys. Shift (the
-/// action <c>run</c>) runs; left Ctrl, or the pad's B button (the action <c>creep</c>), creeps at 1.5 m/s and wins
+/// action <c>run</c>) runs, but not backward; left Ctrl, or the pad's B button (the action <c>creep</c>), creeps at 1.5 m/s and wins
 /// over run; X (the action <c>stroll</c>) goes over between the jog and the calm walk (<see cref="PaceChoice"/>); the line at the top tells how another player takes in this one. Tab (the action
 /// <c>mark</c>) marks the nearest other, or lets go of the mark; the line under it shows the lock and the marked
 /// player's suit, and an orange ring lies at the marked player's feet. 1 (the action <c>fire</c>) fires an aimed shot
@@ -71,6 +71,9 @@ public partial class Match : Node3D
     private WorkSiteView workSites = null!;
     private SiloView silo = null!;
     private OutpostHud outpost = null!;
+
+    // Only where the server has said that the fallen car is there.
+    private CarView? car;
     private TraceView traces = null!;
     private CrateView crates = null!;
     private LandView? land;
@@ -167,7 +170,7 @@ public partial class Match : Node3D
     private readonly StoopsForThings stoops = new();
     private static readonly string[] TapActions =
     [
-        "way", "safely", "mark", "channels", "pick_up", "put_down", "give", "lamp", "hand", "wear", "old_screen", "bag", "fire", "ability_1", "ability_2",
+        "way", "safely", "mark", "channels", "pick_up", "give", "lamp", "hand", "wear", "old_screen", "bag", "fire", "ability_1", "ability_2",
         "come_along", "stroll",
     ];
 
@@ -190,7 +193,7 @@ public partial class Match : Node3D
     private string childLog = "";
     private ulong childStartedAtMs;
     private string? childShown;
-    private int? highestAtWelcome;
+    private SecondWindowJoin? secondJoin;
     private bool childJoined;
 
     private GroundView ground = null!;
@@ -250,6 +253,9 @@ public partial class Match : Node3D
     /// <summary>The own body's shown speed in metres per second, not smoothed (<see cref="Gait.OwnShownSpeed"/>).</summary>
     private double ownShownSpeed;
 
+    /// <summary>Which way the own body last went, as a heading in degrees.</summary>
+    private double ownShownBearing;
+
     private float x;
     private float z;
     private double headingDegrees;
@@ -303,10 +309,11 @@ public partial class Match : Node3D
     /// Has the first window of a test match watch the second process <paramref name="pid"/> on its HUD until the
     /// other player appears; called before the node enters the tree.
     /// </summary>
-    public void WatchSecondWindow(int pid, string logFile)
+    public void WatchSecondWindow(int pid, string logFile, bool joined = false)
     {
         childPid = pid;
         childLog = logFile;
+        childJoined = joined;
     }
 
     public override void _Ready()
@@ -666,15 +673,17 @@ public partial class Match : Node3D
         {
             GD.PrintErr("match: the Terrain3D class is not registered, the extension did not load");
             start?.GiveUp();
-            status.Text = "Terrain3D did not load: the ground cannot be drawn.";
-            status.Modulate = Colors.Red;
-            faulty = true;
+            SayFault("Terrain3D did not load: the ground cannot be drawn.");
             QuitTimeline("Terrain3D did not load");
         }
 
         if (slot is { } s)
         {
-            TestMatch.PlaceWindow(s);
+            if (!WasIn)
+            {
+                TestMatch.PlaceWindow(s);
+            }
+
             try
             {
                 handoff = new ControlHandoff(s, HandoffPort);
@@ -711,6 +720,19 @@ public partial class Match : Node3D
 
     public override void _Notification(int what)
     {
+        if (what == NotificationWMWindowFocusOut)
+        {
+            // Also in the only window, which keeps the controls: the button may come up in another.
+            bagHand.LetGo();
+        }
+
+        if (what == NotificationWMCloseRequest)
+        {
+            // Before anything is taken down: the engine can fail at that, and the body's seconds count from the goodbye.
+            connection?.Dispose();
+            connection = null;
+        }
+
         if (smoke || slot is null || timeline is not null)
         {
             return;
@@ -735,6 +757,7 @@ public partial class Match : Node3D
     private void SetControls(bool value)
     {
         hasControls = value;
+        bagHand.LetGo();
         askingUntilMs = 0;
         gamepadPlays = false;
         controlsLine.Visible = !value;
@@ -760,7 +783,14 @@ public partial class Match : Node3D
     public override void _Process(double delta)
     {
         taps.NextFrame();
-        connection?.Poll();
+
+        // A drawn timeline asks from its second step on. Whether the Welcome is there in the first is up to the clock, and since the
+        // first steps are not even, the figures would stand a part of a frame further into their movements.
+        if (timeline is null || Engine.GetProcessFrames() > 0)
+        {
+            connection?.Poll();
+        }
+
         if (handoff?.PollTake() == true)
         {
             DisplayServer.WindowMoveToForeground();
@@ -813,6 +843,7 @@ public partial class Match : Node3D
             GD.Print("match: no hit line");
         }
 
+        LookAtLeaving((long)now);
         LookAtScreen(now);
         if (welcome is null || own is null)
         {
@@ -852,20 +883,21 @@ public partial class Match : Node3D
         }
 
         NumberKeys(now);
+        LookAtFight((long)now);
         if (usedSlot != 0 && now >= usedAtMs + (ulong)AbilityText.UsedMs)
         {
             usedSlot = 0;
             ShowAbilities();
         }
 
-        if (pace.Look(new(Plays, Tapped("stroll"), keys.IsDown("creep"), keys.IsDown("run"), downed), (long)now))
+        if (pace.Look(new(Plays, Tapped("stroll"), keys.IsDown("creep"), keys.IsDown("run"), downed, WayAsked()), (long)now))
         {
             screenAtMs = 0;
             GD.Print(pace.Shown.Walks ? "match: walks" : "match: jogs");
         }
 
         // A downed player reads no movement: the server holds its place, and no stale input is left to send.
-        wish = Plays && !downed && standing && !workHeld ? Wish() : Vector2.Zero;
+        wish = Plays && !downed && standing && !workHeld && !HasLoggedOut ? Wish() : Vector2.Zero;
         wish += ComeAlong(delta);
         if (!BodyInPlay && glide.At((long)now) is { } back)
         {
@@ -923,14 +955,16 @@ public partial class Match : Node3D
         own.Place(OwnFeet(), headingDegrees);
         ownShownSpeed = Gait.OwnShownSpeed(ownShownSpeed, OwnSpeed(), glide.Target is not null);
         own.ShownSpeed = ownShownSpeed;
+        ownShownBearing = glide.Target is null && BodyInPlay && body.GetRealVelocity() is var goes && new Vector2(goes.X, goes.Z).Length() >= Gait.IdleBelow ? Gait.Bearing(goes.X, goes.Z) : ownShownBearing;
+        own.ShownWay = ownShownBearing - headingDegrees;
         if (!keys.IsDown("free_look"))
         {
             cameraYawOffset = CameraRig.ReturnTowardZero(cameraYawOffset, CameraSettings.FreeLookReturnDegreesPerSecond, delta);
         }
 
         // A tap can be shorter than a frame: then it was pressed in this one and is up already.
-        var shoulderDown = keys.IsDown("shoulder") || Input.IsActionJustPressed("shoulder") || padShoulder;
-        padShoulder &= Input.IsActionPressed("wear");
+        var shoulderDown = keys.IsDown("shoulder") || Input.IsActionJustPressed(actionNames["shoulder"]) || padShoulder;
+        padShoulder &= Input.IsActionPressed(actionNames["wear"]);
         shoulder.Look(Plays ? shoulderDown : null, delta);
         PlaceCamera();
         buoys.Refresh(camera.GlobalPosition, OnGround);
@@ -938,6 +972,11 @@ public partial class Match : Node3D
         LookAtDistress();
         workSites.Place(OnGround);
         silo.Place(OnGround);
+        if (groundReady && car is not null)
+        {
+            car.Place(OnGround);
+        }
+
         outpost.Refresh(OnGround, groundReady, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
 
         Hitch(delta);
@@ -948,10 +987,11 @@ public partial class Match : Node3D
             {
                 node.Place(OnGround(state.XCm, state.ZCm), state.HeadingCentiDegrees / 100.0);
                 // Every frame: a position held still is how the tracker sees a stop (GaitTracker.StallMs).
-                gait.Observe((long)now, node.Position.X, node.Position.Z);
+                gait.Observe((long)now, node.Position.X, node.Position.Z, state.HeadingCentiDegrees / 100.0);
             }
 
             node.ShownSpeed = gait.Shown((long)now);
+            node.ShownWay = gait.Way;
         }
 
         ShowDeeds();
@@ -995,7 +1035,7 @@ public partial class Match : Node3D
         var marked = target is not null && others.TryGetValue(target.PlayerId, out var one) ? one.Node : null;
         var known = new OwnKnown
         {
-            Job = job, IsConnected = connection?.IsUp ?? false, HasSilo = welcome!.Silo, HoldsWork = workHeld, IsDowned = downed,
+            Job = job, IsConnected = connection?.IsUp ?? false, HasSilo = welcome!.Silo, HoldsWork = workHeld && leaving.MayShoot(serverTurn), IsDowned = downed,
             XCm = (int)Math.Round(x * 100f), ZCm = (int)Math.Round(z * 100f), Way = wayWanted, SinceToldMs = (long)Time.GetTicksMsec() - (long)jobAtMs,
             Speed = ownShownSpeed, Creeps = Plays && keys.IsDown("creep"), Strolls = pace.Strolls, CarriedG = carriedG,
             Hand = toolKind switch { ThingKind.Torch => InHand.Torch, ThingKind.Tool => InHand.Tool, _ => InHand.Weapon },
@@ -1177,6 +1217,14 @@ public partial class Match : Node3D
         System.Threading.Thread.Sleep(HitchMs);
     }
 
+    /// <summary>The game cannot go on: the old screen says why, and the quiet one that it is so.</summary>
+    private void SayFault(string why)
+    {
+        status.Text = why;
+        status.Modulate = Colors.Red;
+        faulty = true;
+    }
+
     /// <summary>In a frames run (a timeline), the ground failing means no frame can be drawn: say why and quit with 1.</summary>
     private void QuitTimeline(string why)
     {
@@ -1225,7 +1273,7 @@ public partial class Match : Node3D
 
             groundReady = true;
             _ = land?.GroundIsThere(bytes);
-            status.Text = welcome is null ? letInSoon ?? $"Connecting to {address}…" : $"Player {welcome.PlayerId}";
+            status.Text = faulty ? status.Text : welcome is null ? letInSoon ?? $"Connecting to {address}…" : $"Player {welcome.PlayerId}";
             ShowBorders();
             if (welcome is not null)
             {
@@ -1238,9 +1286,7 @@ public partial class Match : Node3D
             if (IsInstanceValid(this))
             {
                 start?.GiveUp();
-                status.Text = $"The ground could not be made: {e.Message}";
-                status.Modulate = Colors.Red;
-                faulty = true;
+                SayFault($"The ground could not be made: {e.Message}");
                 QuitTimeline("the ground could not be made");
             }
         }
@@ -1308,9 +1354,7 @@ public partial class Match : Node3D
         if (++falls == FallsBeforeWarning)
         {
             GD.PrintErr($"match: the ground did not hold the body: it fell through {FallsBeforeWarning} times");
-            status.Text = "The ground did not hold the body.";
-            status.Modulate = Colors.Red;
-            faulty = true;
+            SayFault("The ground did not hold the body.");
         }
     }
 
@@ -1332,13 +1376,16 @@ public partial class Match : Node3D
     /// <summary>Takes a put-back: the newest by turn starts a glide back from where the own player is now.</summary>
     private void TakePutBack(PutBack back)
     {
-        if (!glide.Take(back, x * 100.0, z * 100.0, (long)Time.GetTicksMsec()))
+        var now = (long)Time.GetTicksMsec();
+        if (glide.IsOld(back, now))
         {
-            GD.Print($"match: put-back of turn {back.Turn} ignored, a newer one was taken");
+            GD.Print($"match: put-back of turn {back.Turn} ignored, it is old");
             return;
         }
 
-        fetched |= IsFar(back.State);
+        var isNewPlace = StandsUpBy(back, now);
+        glide.Take(back, x * 100.0, z * 100.0, now, isNewPlace, clientTurns?.Next ?? 0);
+        fetched |= isNewPlace || IsFar(back.State);
 
         // The server's last good state is the put-back state: the next steps are judged, and predicted, from there.
         lastSent = back.State;
@@ -1397,9 +1444,12 @@ public partial class Match : Node3D
             TakeTaps(@event);
         }
 
+        LeavingPress(@event);
+
         switch (@event)
         {
-            case not null when handoff is not null && @event.IsActionPressed("hand_over"):
+            case not null when handoff is not null && @event.IsActionPressed(actionNames["hand_over"]):
+                bagHand.LetGo();
                 Input.MouseMode = Input.MouseModeEnum.Visible;
                 gamepadPlays = false;
                 var pressedAt = Time.GetTicksMsec();
@@ -1411,54 +1461,65 @@ public partial class Match : Node3D
                 (askingUntilMs, askNextAtMs) = (pressedAt + 1_000, pressedAt);
                 AskOtherToTake(pressedAt);
                 break;
-            case not null when @event.IsActionPressed("release_mouse"):
+            case not null when @event.IsActionPressed(actionNames["release_mouse"]):
+                bagHand.LetGo();
+
                 // Escape or Start: the mouse and the gamepad both let go. Behind the screen a click does not take the mouse again, so it comes back by itself.
                 mouseIsToComeBack |= land?.IsCovered == true && Input.MouseMode == Input.MouseModeEnum.Captured;
                 Input.MouseMode = Input.MouseModeEnum.Visible;
                 gamepadPlays = false;
                 stickGuard.Release();
+                LeavingEscape();
                 break;
             case not null when !Plays:
                 // Nobody sees yet what it would do.
                 break;
+            case InputEventMouseMotion motion when PointsInBag:
+                // The camera stands still meanwhile.
+                PointInBag(motion.Relative);
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left } button when PointsInBag:
+                HandInBag(button.Pressed);
+                break;
             case InputEventMouseMotion motion when Input.MouseMode == Input.MouseModeEnum.Captured:
                 Look(motion.Relative.X * CameraSettings.MouseDegreesPerPixel, motion.Relative.Y * CameraSettings.MouseDegreesPerPixel);
                 break;
-            case InputEventMouseButton when @event.IsActionPressed("zoom_in") || @event.IsActionPressed("zoom_out"):
+            case InputEventMouseButton when @event.IsActionPressed(actionNames["zoom_in"]) || @event.IsActionPressed(actionNames["zoom_out"]):
                 // The wheel zooms only while the mouse is captured, and never captures it: a scroll is not a click.
-                if (Input.MouseMode == Input.MouseModeEnum.Captured && !WheelChooses(@event.IsActionPressed("zoom_in")))
+                if (Input.MouseMode == Input.MouseModeEnum.Captured && !WheelChooses(@event.IsActionPressed(actionNames["zoom_in"])))
                 {
-                    Zoom(@event.IsActionPressed("zoom_in"));
+                    Zoom(@event.IsActionPressed(actionNames["zoom_in"]));
                 }
 
                 break;
-            case InputEventJoypadButton when fromGamepad && (@event.IsActionPressed("zoom_in") || @event.IsActionPressed("zoom_out")):
+            case InputEventJoypadButton when fromGamepad && (@event.IsActionPressed(actionNames["zoom_in"]) || @event.IsActionPressed(actionNames["zoom_out"])):
                 // The d-pad zooms, and takes the controls as any other gamepad button does.
                 gamepadPlays = true;
-                Zoom(@event.IsActionPressed("zoom_in"));
+                Zoom(@event.IsActionPressed(actionNames["zoom_in"]));
                 break;
-            case InputEventJoypadButton when fromGamepad && @event.IsActionPressed("run"):
+            case InputEventJoypadButton when fromGamepad && @event.IsActionPressed(actionNames["run"]):
                 // The run stick pressed: with work held it changes the way, read and cleared in _Process.
                 gamepadPlays = true;
                 padRunPressed = true;
                 break;
-            case InputEventJoypadButton when fromGamepad && @event.IsActionPressed("wear") && keys.IsDown("free_look"):
+            case InputEventJoypadButton when fromGamepad && @event.IsActionPressed(actionNames["wear"]) && keys.IsDown("free_look"):
                 // The look stick pressed while one looks round is the key of the other camera, and puts nothing on.
                 gamepadPlays = true;
                 padShoulder = true;
                 break;
-            case InputEventJoypadButton when fromGamepad && (@event.IsActionPressed("put_down") || @event.IsActionPressed("give")):
+            case InputEventJoypadButton when fromGamepad && (@event.IsActionPressed(actionNames["pad_ability_1"]) || @event.IsActionPressed(actionNames["give"])):
                 // The D-pad left and right: with work held they press the two abilities, read and cleared in _Process;
-                // without, they put down and give in BackpackKeys.
+                // without, the right one gives in BackpackKeys, and the left one does nothing.
                 gamepadPlays = true;
-                padAbility1Pressed |= @event.IsActionPressed("put_down");
-                padAbility2Pressed |= @event.IsActionPressed("give");
+                padAbility1Pressed |= @event.IsActionPressed(actionNames["pad_ability_1"]);
+                padAbility2Pressed |= @event.IsActionPressed(actionNames["give"]);
                 break;
             case InputEventJoypadButton or InputEventJoypadMotion when fromGamepad:
                 gamepadPlays = true;
                 break;
             case InputEventMouseButton { Pressed: true }:
                 Input.MouseMode = Input.MouseModeEnum.Captured;
+                CloseWayOut();
                 break;
         }
     }
@@ -1615,6 +1676,14 @@ public partial class Match : Node3D
         GD.Print(text.Length > 0 ? $"match: {text}" : "match: no lock line");
     }
 
+    /// <summary>
+    /// What the keys of the movement ask for, to the right and ahead of where the player faces. At the keys, movement waits for the mouse to be captured or the gamepad to play; a timeline presses without either.
+    /// </summary>
+    private Vector2 Asked() => Playing ? new Vector2(Axis("move_left", "move_right"), Axis("move_back", "move_forward")) : Vector2.Zero;
+
+    /// <summary>The same as a way, in degrees to the right; null for none.</summary>
+    private double? WayAsked() => Asked() is var asked && asked == Vector2.Zero ? null : Mathf.RadToDeg(Math.Atan2(asked.X, asked.Y));
+
     /// <summary>The velocity the keys ask for on the ground, x and z in metres a second; zero without input.</summary>
     private Vector2 Wish()
     {
@@ -1625,13 +1694,7 @@ public partial class Match : Node3D
             return new Vector2((float)Math.Sin(facing), (float)-Math.Cos(facing)) * (FootSpeeds.RunCmPerSecond / 100f) * (cheatSpeed ? CheatSpeedFactor : 1f);
         }
 
-        // At the keys, movement waits for the mouse to be captured or the gamepad to play; a timeline presses without either.
-        if (!Playing)
-        {
-            return Vector2.Zero;
-        }
-
-        var input = new Vector2(Axis("move_left", "move_right"), Axis("move_back", "move_forward"));
+        var input = Asked();
         if (input == Vector2.Zero)
         {
             return Vector2.Zero;
@@ -1683,8 +1746,8 @@ public partial class Match : Node3D
         Heading.Normalise((int)Math.Round(headingDegrees * 100.0)));
 
     /// <summary>
-    /// The HUD line about the second window. It counts as joined only when a player newer than any present at this
-    /// window's Welcome appears; the process is watched until it ends, so a later exit is still shown.
+    /// The HUD line about the second window. Whether it has joined is told from the others shown since this window's
+    /// Welcome (<see cref="SecondWindowJoin"/>); the process is watched until it ends, so a later exit is still shown.
     /// </summary>
     private void WatchChild()
     {
@@ -1696,7 +1759,7 @@ public partial class Match : Node3D
         var running = OS.IsProcessRunning(pid);
         var exitCode = running ? -1 : OS.GetProcessExitCode(pid);
         var elapsedMs = (long)(Time.GetTicksMsec() - childStartedAtMs);
-        if (!childJoined && SecondWindow.HasJoined(highestAtWelcome, others.Keys))
+        if (!childJoined && secondJoin?.Look(others.Keys, (long)Time.GetTicksMsec()) == true)
         {
             childJoined = true;
             GD.Print($"test match: the second window (process {pid}) has joined");
@@ -1770,6 +1833,8 @@ public partial class Match : Node3D
             return;
         }
 
+        lostBecause = reason;
+        bagOpen = false;
         start?.GiveUp();
         mouseIsToComeBack = false;
         status.Text = $"Connection lost: {reason}";
@@ -1782,7 +1847,12 @@ public partial class Match : Node3D
         switch (message)
         {
             case Welcome w when welcome is null:
-                OnWelcome(w);
+                serverTurn = w.Turn;
+                if (TakesFight(w.Fight))
+                {
+                    OnWelcome(w);
+                }
+
                 break;
             case LetInSoon soon when welcome is null:
                 status.Text = letInSoon = AgainText.Waiting(soon.Ms);
@@ -1794,6 +1864,7 @@ public partial class Match : Node3D
                     // Every chunk carries the turn's time of day, so a lost one costs nothing; pinned stays pinned.
                     dayClock.Sample(positions.DayMs, welcome!.DayFixed, (long)Time.GetTicksMsec());
                     lastWorldAtMs = Time.GetTicksMsec();
+                    serverTurn = positions.Turn;
                     weather = positions.Weather;
                 }
 
@@ -1818,8 +1889,15 @@ public partial class Match : Node3D
             case BackpackNow now when welcome is not null:
                 ShowBackpack(now);
                 break;
+            case BesideNow told when welcome is not null:
+                besideOpen.Take(told, (long)Time.GetTicksMsec());
+                screenAtMs = 0;
+                break;
             case DistressNow or BackpackNear or Emptied when welcome is not null:
                 says.Take(message, distress, (long)Time.GetTicksMsec());
+                break;
+            case LeavingNow told when welcome is not null:
+                TakeLeaving(told);
                 break;
             case Heard heard when welcome is not null:
                 OnHeard(heard);
@@ -1827,8 +1905,14 @@ public partial class Match : Node3D
             case CoarseMarks marks when welcome is not null:
                 coarse.ShowMarks(marks);
                 break;
+            case Clothes clothes when welcome is not null:
+                PersonDress.Wear(clothes.Worn);
+                break;
             case TestInfo info:
                 ShowTestInfo(info);
+                break;
+            case TrialNow told:
+                TakeTrial(told);
                 break;
             case PutBack back when welcome is not null:
                 TakePutBack(back);
@@ -1859,6 +1943,9 @@ public partial class Match : Node3D
                 job = jobNow;
                 land?.ShowSilo(SiloState.Of(jobNow.Job == 1 ? AllStepsDone : JobText.DoneOf(jobNow), jobNow.LockNow));
                 jobAtMs = Time.GetTicksMsec();
+                break;
+            case PressAnswer answer:
+                fight?.Answer(answer, (long)Time.GetTicksMsec());
                 break;
             case AbilityUsed used when welcome is not null:
                 ShowAbilityUsed(used);
@@ -1915,6 +2002,7 @@ public partial class Match : Node3D
 
             // In the highland's look the people are drawn doing it, and nothing has to be said over them.
             entry.Node.ShowDoing(land?.IsShown ?? false ? "" : DoingText.Of(other));
+            StandsAnew(other, moved.Contains(other.PlayerId), now);
             if (shownNow || moved.Contains(other.PlayerId))
             {
                 entry.Interpolator.Add(now, other.State);
@@ -2042,7 +2130,7 @@ public partial class Match : Node3D
     /// </summary>
     private void ShowYou(You you)
     {
-        downed = you.Body == (byte)Gametest.Logic.BodyState.Downed;
+        downed = trial.Lies(you.Body == (byte)Gametest.Logic.BodyState.Downed);
         lastYou = you;
         if (channelsPanel.Visible)
         {
@@ -2060,7 +2148,7 @@ public partial class Match : Node3D
             GD.Print($"match: {text}");
         }
 
-        if (PerceptionText.HitLine(you.HitDamage) is { Length: > 0 } hit)
+        if (PerceptionText.HitLine(you.HitDamage, fight is not null) is { Length: > 0 } hit)
         {
             hitLine.Text = hit;
             hitLine.Visible = true;
@@ -2078,9 +2166,9 @@ public partial class Match : Node3D
     }
 
     /// <summary>
-    /// The press edges of E, G, R, L, H and U: pick up the nearest crate the client sees within reach (0 when it sees none, the
-    /// server may know better), put down the first carried crate, give it to the nearest player within reach; H takes the
-    /// next tool after the one last held (Ruling 8).
+    /// The press edges of E, R, L, H and U: pick up the nearest crate the client sees within reach (0 when it sees none, the
+    /// server may know better), give the first carried crate to the nearest player within reach; H takes the next tool after the
+    /// one last held (Ruling 8). Nothing is put on the ground: what leaves the bag goes to what is open beside it, or is gone.
     /// </summary>
     private void BackpackKeys()
     {
@@ -2090,19 +2178,10 @@ public partial class Match : Node3D
             PickUpNearest();
         }
 
-        var (putDownPressed, givePressed) = (Tapped("put_down"), Tapped("give"));
-
-        // While work is held the D-pad left and right are the abilities, and put down and give do nothing (Ruling 7);
-        // the keys are still followed, so letting go of work does not fire a press made while working.
-        var backpackKeysAct = AbilityText.BackpackKeysAct(workHeld);
-        if (backpackKeysAct && putDownPressed)
-        {
-            connection?.SendReliable(new PutDown(carried.Length > 0 ? carried[0].Id : 0));
-            stoops.Asked((long)Time.GetTicksMsec());
-            GD.Print("match: put down");
-        }
-
-        if (backpackKeysAct && givePressed)
+        // While work is held the D-pad right is an ability, and gives nothing (Ruling 7), nor while one lies there in a trial; the key is still
+        // followed, so letting go of work does not fire a press made while working.
+        var givePressed = Tapped("give");
+        if (AbilityText.BackpackKeysAct(workHeld) && !LiesInTrial && givePressed)
         {
             Give();
         }
@@ -2114,14 +2193,14 @@ public partial class Match : Node3D
             ShowLamp();
         }
 
-        if (Tapped("hand"))
+        if (Tapped("hand") && !LiesInTrial)
         {
             var (thingId, place) = ThingPick.ForHand([.. carried.Select(c => c.Id)], [.. carried.Select(c => c.Recipe.ToRecipe())], places, lastHeld);
             connection?.SendReliable(new PlaceThing(thingId, place));
             GD.Print("match: hand");
         }
 
-        if (Tapped("wear") && !padShoulder)
+        if (Tapped("wear") && !padShoulder && !LiesInTrial)
         {
             var (thingId, place) = ThingPick.ForWear([.. carried.Select(c => c.Id)], places);
             connection?.SendReliable(new PlaceThing(thingId, place));
@@ -2177,7 +2256,7 @@ public partial class Match : Node3D
         var inHandId = 0;
         ThingKind? inHandKind = null;
         var measures = new List<CrateMeasures>();
-        var looseMeasures = new List<CrateMeasures>();
+        var loose = new List<CrateRecipe>();
         var recipes = new List<CrateRecipe>();
         var recipePlaces = new List<byte>();
         var charges = new List<int>();
@@ -2193,7 +2272,7 @@ public partial class Match : Node3D
                 measures.Add(CrateMeasures.Of(recipe));
                 if (place == 0)
                 {
-                    looseMeasures.Add(CrateMeasures.Of(recipe));
+                    loose.Add(recipe);
                 }
 
                 recipes.Add(recipe);
@@ -2218,7 +2297,7 @@ public partial class Match : Node3D
         // The speed counts everything carried, as the server's CarriedG does; the backpack line only what is in it.
         carriedG = Backpack.WeightG(measures) + Gametest.Logic.Outposts.Ore.WeightG(now.Ore);
         outpost.TakeBackpack(now);
-        var text = BackpackText.Line(looseMeasures, now.Ore);
+        var text = BackpackText.Line(loose, now.Ore);
         backpackLine.Text = text;
         backpackLine.Visible = text.Length > 0;
         var chargeText = BackpackText.Charges(recipes, now.ChargesWh is null ? null : charges);
@@ -2550,6 +2629,7 @@ public partial class Match : Node3D
     private void RemoveOther(int playerId)
     {
         othersTold.Remove(playerId);
+        risen.Forget(playerId);
         if (others.Remove(playerId, out var gone))
         {
             gone.Node.QueueFree();
@@ -2564,7 +2644,7 @@ public partial class Match : Node3D
         backpackLine.Visible = false;
         chargeLine.Visible = false;
         lampLine.Visible = false;
-        lampWanted = false;
+        lampWanted = w.Lamp;
         wayWanted = WorkWay.Safe;
         lampThingId = 0;
         lampCarried = [];
@@ -2599,13 +2679,19 @@ public partial class Match : Node3D
         workSites.Visible = w.WorkSites;
         silo.Visible = w.Silo;
         outpost.OnWelcome(w);
-        land?.Know(w.Outpost ? outpost.View : null);
+        land?.Know(w.Outpost ? outpost.View : null, w.Car);
+        if (w.Car && car is null)
+        {
+            car = new CarView { Name = "Car", Standing = boxes => land?.StandAmong(boxes) };
+            AddChild(car);
+        }
+
         buoys.Raise(w.BuoyLine);
         dayClock.Sample(w.DayMs, w.DayFixed, (long)Time.GetTicksMsec());
         weather = w.Weather;
         roster = new Roster(w.PlayerId);
         view = new View(w.PlayerId);
-        highestAtWelcome = SecondWindow.HighestAtWelcome(w.PlayerId, others.Keys);
+        secondJoin = new SecondWindowJoin(w.PlayerId);
         welcomedAtMs = Time.GetTicksMsec();
         lastWorldAtMs = welcomedAtMs;
         clientTurns = new ClientTurns(w.Turn, ClientTurns.TicksPerTurnAt(Engine.PhysicsTicksPerSecond, Protocol.ClientTurnsPerSecond));

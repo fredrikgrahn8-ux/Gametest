@@ -1,12 +1,13 @@
 using System.Diagnostics;
 using System.Net;
+using System.Security.Cryptography;
 using Gametest.Client.Net;
 using Gametest.Rules;
 using Gametest.Rules.BotCheck;
 using Gametest.Rules.BotCheck.Trades;
 using Gametest.Rules.Protocol;
 
-// dotnet Gametest.Bot.dll [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd|town] [--cheat <n>] [--crates yes|no]
+// dotnet Gametest.Bot.dll [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd|town] [--cheat <n>] [--crates yes|no] [--breaks yes|no]
 //
 // A run of bots in one process: each bot is a player with its own Connection to the gateway, the client's own. Without
 // an address the cluster is found on the home network by the client's own Discovery. One loop polls every bot each
@@ -14,7 +15,9 @@ using Gametest.Rules.Protocol;
 // one thread, so BotMeasures needs no lock. Each bot keeps the cell servers' latest ServerFigures and, at the end, its
 // connection's own payload bytes down and up. At the end each bot says goodbye, measurements 4, 6 and 7 are printed and,
 // if asked for, the records are written. With --crates yes each bot also sends its crate actions (BotTally.Actions,
-// by CrateSchedule) reliably, right after its state; bot i gives to bot i + 1's player. What needs no socket is in BotOptions, BotTally and BotMeasures, in the rule
+// by CrateSchedule) reliably, right after its state; bot i gives to bot i + 1's player. With --breaks yes each bot has a key
+// of its own, as a client does, and its line breaks once without a goodbye; it comes back with the same key a while later
+// (BotBreaks), as a new window with an account and a record of its own. What needs no socket is in BotOptions, BotTally and BotMeasures, in the rule
 // library, and tested there.
 //
 // dotnet Gametest.Bot.dll [--address <ip>] --trade silo --count 1|2 [--seconds <s>] [--diary <path>] [--day 1..28] [--habit safe|fast|quiet] [--keys <path>]
@@ -111,11 +114,22 @@ var length = TimeSpan.FromSeconds(options.Seconds);
 var started = DateTimeOffset.UtcNow;
 var measures = new BotMeasures();
 var bots = new List<(BotTally Tally, Connection Connection)>();
+
+// A key for each bot that is to come back; none is ever printed.
+var keys = Enumerable.Range(0, count).Select(_ => options.Breaks ? RandomNumberGenerator.GetBytes(Admission.PersonKeyLength) : []).ToList();
+
+// Those whose lines are broken: the accounts of the windows they had, and when each comes back.
+var broken = new List<BotTally>();
+var comingBack = new Dictionary<int, (DateTimeOffset At, BotDeparture After)>();
 for (var i = 0; i < count; i++)
 {
-    var index = i;
-    var tally = new BotTally(index, BotWalk.PatternOf(index, count, options.Walk), started, measures, cheats: index >= count - options.Cheaters, crates: options.Crates);
-    var connection = new Connection(address, []);
+    bots.Add(Window(i, started, null));
+}
+
+(BotTally Tally, Connection Connection) Window(int index, DateTimeOffset at, BotDeparture? after)
+{
+    var tally = new BotTally(index, BotWalk.PatternOf(index, count, options.Walk), at, measures, cheats: index >= count - options.Cheaters, crates: options.Crates && after is null, after: after);
+    var connection = new Connection(address, keys[index]);
     connection.Received += message => tally.Take(message, DateTimeOffset.UtcNow);
     connection.Refused += reason =>
     {
@@ -127,7 +141,7 @@ for (var i = 0; i < count; i++)
         Console.WriteLine($"bot {index} lost its connection: {reason}");
         tally.Lose(DateTimeOffset.UtcNow);
     };
-    bots.Add((tally, connection));
+    return (tally, connection);
 }
 
 var end = DateTimeOffset.UtcNow;
@@ -168,6 +182,11 @@ try
             var now = DateTimeOffset.UtcNow;
             for (var i = 0; i < bots.Count; i++)
             {
+                if (options.Breaks)
+                {
+                    BreakOrComeBack(i, now);
+                }
+
                 var (tally, connection) = bots[i];
                 if (tally.Next(now) is { } state)
                 {
@@ -200,13 +219,20 @@ finally
     }
 }
 
-var records = bots.Select(b => b.Tally.Record(DateTimeOffset.UtcNow)).ToList();
+if (options.Breaks)
+{
+    Console.WriteLine($"bots: {broken.Count} lines broken, {bots.Count(b => b.Tally.Player != 0 && !broken.Contains(b.Tally))} welcomed at the end");
+}
+
+// Those that never came back are among both.
+var tallies = broken.Union(bots.Select(b => b.Tally)).ToList();
+var records = tallies.Select(t => t.Record(DateTimeOffset.UtcNow)).ToList();
 if (options.Report is { } report)
 {
     await File.WriteAllLinesAsync(report, records.Select(BotTally.ToLine));
 }
 
-Console.WriteLine($"bots: {bots.Sum(b => b.Tally.PutBacks)} put-backs, {bots.Count(b => b.Tally.PutBacks > 0)} of {count} bots put back");
+Console.WriteLine($"bots: {tallies.Sum(t => t.PutBacks)} put-backs, {tallies.Count(t => t.PutBacks > 0)} of {count} bots put back");
 if (options.Cheaters > 0)
 {
     Console.WriteLine($"bots: {options.Cheaters} cheating, {bots.Where(b => b.Tally.Cheats).Sum(b => b.Tally.PutBacks)} put-backs of them");
@@ -218,7 +244,7 @@ if (options.Crates)
         + $"{records.Sum(r => r.Crates.PutDowns)} put down, {records.Sum(r => r.Crates.Refusals)} refusals, {records.Sum(r => r.Carried.Count)} carried at the end");
 }
 
-Console.WriteLine($"bots: {records.Count(r => r.Player != 0)}/{count} welcomed, {records.Sum(r => r.HandOvers)} hand-overs"
+Console.WriteLine($"bots: {records.Count(r => r.Player != 0 && r.After is null)}/{count} welcomed, {records.Sum(r => r.HandOvers)} hand-overs"
     + (options.Report is { } written ? $"; records in {written}" : string.Empty));
 measures.Finish(end);
 if (options.Walk == Walk.Crowd)
@@ -260,13 +286,33 @@ if (!measures.KnowsServers && records.Any(r => r.Player != 0))
     Console.WriteLine("bots: the cluster's preset does not show the border, so measurements 4 and 7 have no server to go by");
 }
 
-if (BotTally.FailureOf([.. bots.Select(b => b.Tally)]) is { } failure)
+if (BotTally.FailureOf(tallies) is { } failure)
 {
     Console.WriteLine(failure);
     return 1;
 }
 
 return 0;
+
+// The bot's line breaks when it is time, and it comes back when that is.
+void BreakOrComeBack(int index, DateTimeOffset now)
+{
+    var (tally, connection) = bots[index];
+    if (tally.IsToBreak(now))
+    {
+        comingBack[index] = (now + BotBreaks.AwayFor(index), tally.Break(now));
+        broken.Add(tally);
+        connection.Break();
+    }
+    else if (comingBack.TryGetValue(index, out var back) && now >= back.At)
+    {
+        comingBack.Remove(index);
+        tally.CountBytes(connection.BytesReceived, connection.BytesSent);
+        connection.Dispose();
+        bots[index] = Window(index, now, back.After);
+        bots[index].Connection.Connect();
+    }
+}
 
 // The first seven characters of a commit, or "local" for a local build, which has none.
 static string Short(string commit) => commit.Length == 0 ? "local" : commit[..Math.Min(7, commit.Length)];

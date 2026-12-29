@@ -41,18 +41,24 @@ STUB
 # Stub cluster.sh: prints cluster.sh's lines, then sleeps; SIGINT stops it, as Compose's up does.
 cat >"$work/cluster-stub.sh" <<STUB
 #!/usr/bin/env bash
+# Knows worlds, as a cluster.sh that names kept-world.sh does.
 trap 'echo "the cluster has stopped"; echo "interrupted \$*" >>"$work/interrupted.log"; exit 0' INT
 echo "\$FORM \$*" >>"$work/started.log"
+echo "world=\${WORLD-} new=\${WORLD_NEW-}" >"$work/world"
 echo "cluster of pull request #\$1, commit abc1234, on 10.0.0.1:7777"
 echo "shadows travel through nats"
-if [[ -e "$work/flood" ]]; then sleep 1; yes flood-line | head -n 20000; fi
+if [[ -n "\${WORLD-}" ]]; then echo "a new world, \"\$WORLD\""; fi
+if [[ -e "$work/flood" ]]; then
+    while [[ ! -e "$work/ready-was-read" ]]; do sleep 0.1; done
+    yes flood-line | head -n 20000
+fi
 while true; do sleep 0.2; done
 STUB
 chmod +x "$work/bin/docker" "$work/cluster-stub.sh"
 
 export PATH="$work/bin:$PATH" HOME="$work/home" CLUSTER_SH="$work/cluster-stub.sh" XDG_RUNTIME_DIR="$work/run"
 unset SSH_ORIGINAL_COMMAND
-export CLUSTER_READY_SECONDS=4 CLUSTER_STOP_SECONDS=5 CLUSTER_HEARTBEAT_SECONDS=60
+export CLUSTER_READY_SECONDS=15 CLUSTER_STOP_SECONDS=5 CLUSTER_HEARTBEAT_SECONDS=60
 
 total=0
 passed=0
@@ -83,6 +89,17 @@ refused=(
     ' cluster 28'
     'cluster 28 '$'\t'
     'cluster 28 three-corner'
+    'cluster 28 world'
+    'cluster 28 world '
+    'cluster 28 world Fjord'
+    'cluster 28 world -a'
+    'cluster 28 world a/b'
+    'cluster 28 world fjord;id'
+    $'cluster 28 world fjord\nid'
+    'cluster 28 world fjord old'
+    'cluster 28 world fjord new new'
+    'cluster 28 world fjord small'
+    "cluster 28 world $(printf 'a%.0s' {1..33})"
     ''
 )
 for line in "${refused[@]}"; do
@@ -94,6 +111,13 @@ done
 out="$(SSH_ORIGINAL_COMMAND='cluster $(id)' "$script" </dev/null 2>&1)"
 [[ "$out" == "refused" ]]
 check "refused through SSH_ORIGINAL_COMMAND" $?
+# In a locale where a letter such as å lies between a and z. On a machine without it these pass as plain C does.
+for line in 'cluster 28 world å' 'cluster 28 small å' 'cluster ٣'; do
+    out="$(LC_ALL=en_US.UTF-8 "$script" "$line" </dev/null 2>&1)"
+    rc=$?
+    [[ "${out##*$'\n'}" == "refused" && $rc -eq 1 && ! -e "$work/started.log" ]]
+    check "refused in en_US.UTF-8: $line" $?
+done
 
 # A good line: ready, then closed input: stopped, down recorded for that directory only.
 fifo="$work/in1"
@@ -103,7 +127,7 @@ set -m
 set +m
 pid1=$!
 exec 7>"$fifo"
-for _ in $(seq 40); do grep -qx ready "$work/out1" 2>/dev/null && break; sleep 0.2; done
+for _ in $(seq 75); do grep -qx ready "$work/out1" 2>/dev/null && break; sleep 0.2; done
 grep -qx ready "$work/out1"
 check "good line prints ready" $?
 grep -q "commit abc1234" "$work/out1"
@@ -140,7 +164,7 @@ touch "$work/never-ready"
 fifo3="$work/in3"
 mkfifo "$fifo3"
 exec 6<>"$fifo3"
-out="$("$script" "cluster 30" <"$fifo3" 2>&1)"
+out="$(CLUSTER_READY_SECONDS=4 "$script" "cluster 30" <"$fifo3" 2>&1)"
 rc=$?
 exec 6>&-
 [[ $rc -eq 1 && "$out" == *"not ready"* && "$out" != *$'\nready'* ]]
@@ -163,7 +187,7 @@ set -m
 set +m
 pid2=$!
 exec 8>"$fifo2"
-for _ in $(seq 40); do grep -qx ready "$work/out2" 2>/dev/null && break; sleep 0.2; done
+for _ in $(seq 75); do grep -qx ready "$work/out2" 2>/dev/null && break; sleep 0.2; done
 grep -qx ready "$work/out2"
 check "a new cluster starts after the old one stopped" $?
 exec 8>&-
@@ -178,7 +202,7 @@ set -m
 pid4=$!
 set +m
 exec 5>"$fifo4"
-for _ in $(seq 40); do grep -qx ready "$work/out4" 2>/dev/null && break; sleep 0.2; done
+for _ in $(seq 75); do grep -qx ready "$work/out4" 2>/dev/null && break; sleep 0.2; done
 for _ in 1 2 3 4 5; do echo alive >&5; sleep 1; done
 left_running
 check "heartbeat: alive lines keep the cluster up past the timeout" $?
@@ -197,7 +221,7 @@ set -m
 pid8=$!
 set +m
 exec 7>"$fifo8"
-for _ in $(seq 40); do grep -qx ready "$work/out8" 2>/dev/null && break; sleep 0.2; done
+for _ in $(seq 75); do grep -qx ready "$work/out8" 2>/dev/null && break; sleep 0.2; done
 for _ in 1 2 3 4 5; do printf 'alive\r\n' >&7; sleep 1; done
 left_running
 check "heartbeat: alive with a CR keeps the cluster up past the timeout" $?
@@ -261,7 +285,7 @@ set -m
 pid9=$!
 set +m
 exec 3>"$fifo9"
-for _ in $(seq 40); do grep -qx ready "$work/out9" 2>/dev/null && break; sleep 0.2; done
+for _ in $(seq 75); do grep -qx ready "$work/out9" 2>/dev/null && break; sleep 0.2; done
 grep -qx ready "$work/out9"
 check "other Compose projects do not make it busy" $?
 exec 3>&-
@@ -503,6 +527,68 @@ rc=$?
 check "an unknown preset ends in exit 1 with the cluster's message" $?
 flock -n "$work/run/gametest-remote/lock" true
 check "the lock is free after an unknown preset" $?
+
+# A world to keep: cluster.sh hears of it in its environment, and what it says of it comes before "ready".
+rm -f "$work/started.log"
+to_ready() { # line, name of the output file: started, seen ready and stopped again
+    rm -f "$work/in-world"
+    mkfifo "$work/in-world"
+    set -m
+    "$script" "$1" <"$work/in-world" >"$work/$2" 2>&1 &
+    set +m
+    exec 3>"$work/in-world"
+    for _ in $(seq 75); do grep -qx ready "$work/$2" 2>/dev/null && break; sleep 0.2; done
+    exec 3>&-
+    wait "$!"
+    grep -qx ready "$work/$2"
+}
+to_ready "cluster 43 world fjord" out-world && [[ "$(cat "$work/world")" == "world=fjord new=" && "$(tail -n 1 "$work/started.log")" == "small 43" ]]
+check "a world is passed on" $?
+[[ "$(grep -n -x 'a new world, "fjord"' "$work/out-world" | cut -d: -f1)" -lt "$(grep -n -x ready "$work/out-world" | cut -d: -f1)" ]] &&
+    grep -q -x 'a new world, "fjord"' "$work/out-world"
+check "what the world says is shown before ready" $?
+longest="$(printf 'a%.0s' {1..32})"
+to_ready "cluster 44 small three-corner world $longest new" out-world && [[ "$(cat "$work/world")" == "world=$longest new=1" && "$(tail -n 1 "$work/started.log")" == "small 44 three-corner" ]]
+check "a new world is passed on" $?
+WORLD=other WORLD_NEW=1 to_ready "cluster 45 small three-corner" out-world && [[ "$(cat "$work/world")" == "world= new=" && "$(tail -n 1 "$work/started.log")" == "small 45 three-corner" ]]
+check "a line without a world passes none on" $?
+WORLD=other WORLD_NEW=1 to_ready "cluster 46 world fjord" out-world && [[ "$(cat "$work/world")" == "world=fjord new=" ]]
+check "a world that is not to be new passes only its name on" $?
+
+cat >"$work/cluster-world-refuse.sh" <<'STUB'
+#!/usr/bin/env bash
+# Names kept-world.sh.
+echo "\"$WORLD\" was last played with pull request #160: use that or a later one, or -New" >&2
+exit 1
+STUB
+chmod +x "$work/cluster-world-refuse.sh"
+rm -f "$work/in-world"
+mkfifo "$work/in-world"
+exec 6<>"$work/in-world"
+out="$(CLUSTER_SH="$work/cluster-world-refuse.sh" "$script" "cluster 47 world fjord" <"$work/in-world" 2>&1)"
+rc=$?
+exec 6>&-
+[[ $rc -eq 1 && "$out" == '"fjord" was last played with pull request #160: use that or a later one, or -New
+not ready
+stopped' ]]
+check "a refusal of the world ends with not ready, and its line is shown" $?
+
+# A cluster.sh from before worlds could be kept: refused before anything is started, since it would keep nothing.
+cat >"$work/cluster-old.sh" <<STUB
+#!/usr/bin/env bash
+echo "\$FORM \$*" >>"$work/started.log"
+STUB
+chmod +x "$work/cluster-old.sh"
+rm -f "$work/started.log"
+out="$(CLUSTER_SH="$work/cluster-old.sh" "$script" "cluster 48 world fjord" </dev/null 2>&1)"
+rc=$?
+[[ $rc -eq 1 && "$out" == "refused" && ! -e "$work/started.log" ]]
+check "a world with a cluster.sh that knows none: refused, nothing started" $?
+exec 6<>"$work/in-world"
+CLUSTER_SH="$work/cluster-old.sh" "$script" "cluster 49" <"$work/in-world" >/dev/null 2>&1
+exec 6>&-
+[[ "$(cat "$work/started.log" 2>/dev/null)" == "small 49" ]]
+check "without a world such a cluster.sh is started as before" $?
 
 echo "ok $passed of $total"
 [[ $passed -eq $total ]]

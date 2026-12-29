@@ -1,4 +1,5 @@
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Sending;
 
 namespace Gametest.Rules.Tests;
 
@@ -54,6 +55,17 @@ public class RosterTests
         var change = roster.Apply(new WorldState(6, [Someone(2)]));
         Assert.Empty(change.Show);
         Assert.Empty(change.Remove);
+    }
+
+    [Fact]
+    public void OneWhoLeftIsShownAgainWhenItComesBackWithTheSameNumber()
+    {
+        var roster = new Roster(ownId: 1);
+        roster.Apply(new WorldState(5, [Someone(2)]));
+        roster.Leave(2);
+        Assert.Empty(roster.Apply(new WorldState(5 + View.OnItsWayTurns, [Someone(2)])).Show);
+        Assert.Equal([2], roster.Apply(new WorldState(6 + View.OnItsWayTurns, [Someone(2)])).Show.Select(o => o.PlayerId));
+        Assert.Equal([2], roster.Apply(new WorldState(7 + View.OnItsWayTurns, [])).Remove);
     }
 
     [Fact]

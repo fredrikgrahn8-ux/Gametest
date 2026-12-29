@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using Gametest.Rules;
+using Gametest.Rules.Fights;
 using Gametest.Rules.Protocol;
 using MessagePack;
 using NATS.Client.Core;
@@ -13,7 +14,7 @@ namespace Gametest.ServiceHost;
 /// registry, the store and the players in transit, and it sends the replies, so all of them stay single-threaded. Once a second, after the check
 /// for silent servers, the registry's cell manager may change the map by load.
 /// </summary>
-public sealed class WorldHost(World world, Registry registry, IRegistryStore store, string presetJson, INatsClient nats, TextWriter log, TimeProvider time)
+public sealed partial class WorldHost(World world, Registry registry, IRegistryStore store, string presetJson, INatsClient nats, TextWriter log, TimeProvider time)
 {
     private static readonly TimeSpan CheckEvery = TimeSpan.FromSeconds(1);
 
@@ -41,13 +42,19 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
     public WorldClock Clock { get; private set; } = WorldClock.Start(world.Preset.Clock, time.GetUtcNow().ToUnixTimeMilliseconds());
 
     /// <summary>
+    /// The text of the fight's file and the seed of its throws, as <see cref="FightSource"/> read and drew them when the world
+    /// module started; null and 0 in a world without a fight. Every cell server is given the same.
+    /// </summary>
+    public FightGiven Fight { get; init; }
+
+    /// <summary>
     /// Registers cell server <paramref name="server"/> under <paramref name="fence"/>: its assignment, with the preset,
-    /// the map and the world's <see cref="Clock"/>, and the partition change to publish.
+    /// the map, the world's <see cref="Clock"/> and its <see cref="Fight"/>, and the partition change to publish.
     /// </summary>
     public (AssignmentReply Reply, PartitionChanged Change) Register(int server, long fence)
     {
         var change = registry.Register(server, fence, time.GetUtcNow());
-        return (new AssignmentReply(presetJson, fence, change.Map, Clock), change);
+        return (new AssignmentReply(presetJson, fence, change.Map, Clock, Fight.Json, Fight.Seed), change);
     }
 
     /// <summary>
@@ -82,7 +89,8 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
     public byte[] MapAnswer() => Codec.EncodeInternal(registry.Map);
 
     /// <summary>
-    /// Empties the registry's store and writes the starting map, then runs until cancelled or until a part fails.
+    /// Empties the registry's store and writes the starting map, reads the players of a world that is kept, then runs until
+    /// cancelled or until a part fails.
     /// Returns false on failure.
     /// </summary>
     public async Task<bool> RunAsync(CancellationToken cancellation)
@@ -91,6 +99,23 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         await store.SaveMapAsync(registry.Map, cancellation).ConfigureAwait(false);
         await log.WriteLineAsync(store is MemoryRegistryStore ? "registry: in memory" : "registry: PostgreSQL").ConfigureAwait(false);
         await log.WriteLineAsync($"world clock: origin {Clock.OriginUnixMs}, {Goes(Clock)} from {Clock.StartAtMs} ms").ConfigureAwait(false);
+        if (Fight.Json is { } json)
+        {
+            await log.WriteLineAsync(FightSource.Says(FightFile.Parse(json))).ConfigureAwait(false);
+        }
+
+        if (KeepsWorld)
+        {
+            try
+            {
+                await ResumeAsync(cancellation).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+            {
+                return true;
+            }
+        }
+
         return await Supervisor.RunAsync("the world module", log, cancellation, ListenAsync, ClockAsync, LoopAsync).ConfigureAwait(false);
     }
 
@@ -119,7 +144,7 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
             // A map request carries nothing, and an empty payload may arrive as no data at all.
             if (kind is { } known && (message.Data is not null || known == Kind.Map))
             {
-                queue.Writer.TryWrite(new Incoming(known, message.Data ?? [], message.ReplyTo));
+                queue.Writer.TryWrite(new Incoming(known, message.Data ?? [], message.ReplyTo, time.GetUtcNow()));
             }
         }
     }
@@ -130,7 +155,7 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         using var timer = new PeriodicTimer(CheckEvery, time);
         while (await timer.WaitForNextTickAsync(cancellation).ConfigureAwait(false))
         {
-            queue.Writer.TryWrite(new Incoming(Kind.Check, [], null));
+            queue.Writer.TryWrite(new Incoming(Kind.Check, [], null, time.GetUtcNow()));
         }
     }
 
@@ -138,33 +163,40 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
     {
         await foreach (var item in queue.Reader.ReadAllAsync(cancellation).ConfigureAwait(false))
         {
-            switch (item.Kind)
-            {
-                case Kind.Join:
-                    await HandleJoinAsync(item, cancellation).ConfigureAwait(false);
-                    break;
-                case Kind.Assignment:
-                    await HandleAssignmentAsync(item, cancellation).ConfigureAwait(false);
-                    break;
-                case Kind.Owned:
-                    await HandleOwnedAsync(item, cancellation).ConfigureAwait(false);
-                    break;
-                case Kind.Map:
-                    await ReplyAsync(item, MapAnswer(), cancellation).ConfigureAwait(false);
-                    break;
-                case Kind.Check:
-                    await CheckSilentAsync(cancellation).ConfigureAwait(false);
-                    await ManageAsync(cancellation).ConfigureAwait(false);
-                    break;
-                case Kind.Left:
-                case Kind.NeverIn:
-                    if ((item.Kind == Kind.Left ? Left(item.Data) : NeverIn(item.Data)) is { } said)
-                    {
-                        await log.WriteLineAsync(said).ConfigureAwait(false);
-                    }
+            await TryHandleAsync(item, cancellation).ConfigureAwait(false);
+        }
+    }
 
-                    break;
-            }
+    private async Task HandleAsync(Incoming item, CancellationToken cancellation)
+    {
+        switch (item.Kind)
+        {
+            case Kind.Join:
+                await HandleJoinAsync(item, cancellation).ConfigureAwait(false);
+                break;
+            case Kind.Assignment:
+                await HandleAssignmentAsync(item, cancellation).ConfigureAwait(false);
+                break;
+            case Kind.Owned:
+                await HandleOwnedAsync(item, cancellation).ConfigureAwait(false);
+                break;
+            case Kind.Map:
+                await SettleMapAsync(cancellation).ConfigureAwait(false);
+                await ReplyAsync(item, MapAnswer(), cancellation).ConfigureAwait(false);
+                break;
+            case Kind.Check:
+                await SettleAsync(cancellation).ConfigureAwait(false);
+                await CheckSilentAsync(item.CameAt, cancellation).ConfigureAwait(false);
+                await ManageAsync(item.CameAt, cancellation).ConfigureAwait(false);
+                break;
+            case Kind.Left:
+            case Kind.NeverIn:
+                if ((item.Kind == Kind.Left ? Left(item.Data) : NeverIn(item.Data)) is { } said)
+                {
+                    await log.WriteLineAsync(said).ConfigureAwait(false);
+                }
+
+                break;
         }
     }
 
@@ -175,6 +207,7 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
             return;
         }
 
+        await SettleMapAsync(cancellation).ConfigureAwait(false);
         var reply = world.Join(request.PlayerId);
         await ReplyAsync(item, Codec.EncodeInternal(reply), cancellation).ConfigureAwait(false);
         await log.WriteLineAsync($"player joined {request.PlayerId} on cell server {reply.Server}").ConfigureAwait(false);
@@ -187,12 +220,19 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
             return;
         }
 
-        var fence = spareFences.Count > 0 ? spareFences.Dequeue() : await store.NextFenceAsync(cancellation).ConfigureAwait(false);
+        await SettleAsync(cancellation).ConfigureAwait(false);
+        await KeepSparesAsync(1, cancellation).ConfigureAwait(false);
+        var fence = spareFences.Dequeue();
         var (reply, change) = Register(request.Server, fence);
-        await store.SaveMapAsync(change.Map, cancellation).ConfigureAwait(false);
-        await ReplyAsync(item, Codec.EncodeInternal(reply), cancellation).ConfigureAwait(false);
-        await nats.PublishAsync(Subjects.PartitionChanged, Codec.EncodeInternal(change), cancellationToken: cancellation).ConfigureAwait(false);
-        await log.WriteLineAsync($"cell server {request.Server} registered with fencing number {fence}").ConfigureAwait(false);
+        await SaveMapAsync(change.Map, TellAsync, cancellation).ConfigureAwait(false);
+
+        async Task TellAsync(CancellationToken token)
+        {
+            registry.Told(request.Server, time.GetUtcNow());
+            await ReplyAsync(item, Codec.EncodeInternal(reply), token).ConfigureAwait(false);
+            await nats.PublishAsync(Subjects.PartitionChanged, Codec.EncodeInternal(change), cancellationToken: token).ConfigureAwait(false);
+            await log.WriteLineAsync($"cell server {request.Server} registered with fencing number {fence}").ConfigureAwait(false);
+        }
     }
 
     private async Task HandleOwnedAsync(Incoming item, CancellationToken cancellation)
@@ -202,8 +242,15 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
             return;
         }
 
-        var verdict = registry.Report(report.Server, report.Fence, report.Players.Length, report.Loads, time.GetUtcNow());
-        var reply = await ClaimHandOver.AnswerAsync(report, verdict, registry.Map, transit, store, cancellation).ConfigureAwait(false);
+        // That it came counts, also when it cannot be answered.
+        var verdict = registry.Report(report.Server, report.Fence, report.Players.Length, report.Loads, item.CameAt);
+        await SettleAsync(cancellation).ConfigureAwait(false);
+        await AnswerReportAsync(item, report, verdict, cancellation).ConfigureAwait(false);
+    }
+
+    private async Task AnswerReportAsync(Incoming item, OwnedReport report, Verdict verdict, CancellationToken cancellation)
+    {
+        var reply = await ClaimAsync(report, verdict, token => AnswerReportAsync(item, report, verdict, token), cancellation).ConfigureAwait(false);
         if (verdict == Verdict.Accepted && reply.Verdict != Verdict.Accepted)
         {
             await log.WriteLineAsync($"the registry's store refused cell server {report.Server}'s players under fencing number {report.Fence}; it is told it was replaced").ConfigureAwait(false);
@@ -233,46 +280,54 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         }
     }
 
-    private async Task CheckSilentAsync(CancellationToken cancellation)
+    private async Task CheckSilentAsync(DateTimeOffset at, CancellationToken cancellation)
     {
         // ReplaceSilent asks for the survivor's number synchronously, so one is taken from the store before the call.
         await KeepSparesAsync(1, cancellation).ConfigureAwait(false);
         var spare = spareFences.Peek();
-        var change = registry.ReplaceSilent(time.GetUtcNow(), spareFences.Dequeue);
+        var change = registry.ReplaceSilent(at, spareFences.Dequeue);
         if (change is null)
         {
             return;
         }
 
-        await store.SaveMapAsync(change.Map, cancellation).ConfigureAwait(false);
-        foreach (var move in change.Moves)
-        {
-            // The replaced server's rows are gone with the map; its transits and completions go with them.
-            transit.Forget(move.From);
-            here.Forget(move.From);
-        }
+        await SaveMapAsync(change.Map, TellAsync, cancellation).ConfigureAwait(false);
 
-        await nats.PublishAsync(Subjects.PartitionChanged, Codec.EncodeInternal(change), cancellationToken: cancellation).ConfigureAwait(false);
-        foreach (var move in change.Moves)
+        async Task TellAsync(CancellationToken token)
         {
-            await log.WriteLineAsync($"cell server {move.From} is silent; its cells go to cell server {move.To} (fencing number {spare})").ConfigureAwait(false);
+            foreach (var move in change.Moves)
+            {
+                // The replaced server's rows are gone with the map; its transits and completions go with them.
+                transit.Forget(move.From);
+                here.Forget(move.From);
+            }
+
+            await nats.PublishAsync(Subjects.PartitionChanged, Codec.EncodeInternal(change), cancellationToken: token).ConfigureAwait(false);
+            foreach (var move in change.Moves)
+            {
+                await log.WriteLineAsync($"cell server {move.From} is silent; its cells go to cell server {move.To} (fencing number {spare})").ConfigureAwait(false);
+            }
         }
     }
 
     /// <summary>Asks the cell manager for one change; a change is saved, published and said in one line.</summary>
-    private async Task ManageAsync(CancellationToken cancellation)
+    private async Task ManageAsync(DateTimeOffset at, CancellationToken cancellation)
     {
         // A move or a drift asks for two numbers synchronously, the giver's first.
         await KeepSparesAsync(2, cancellation).ConfigureAwait(false);
-        var change = registry.Manage(time.GetUtcNow(), spareFences.Dequeue);
+        var change = registry.Manage(at, spareFences.Dequeue);
         if (change is null || registry.LastChange is not { } done)
         {
             return;
         }
 
-        await store.SaveMapAsync(change.Map, cancellation).ConfigureAwait(false);
-        await nats.PublishAsync(Subjects.PartitionChanged, Codec.EncodeInternal(change), cancellationToken: cancellation).ConfigureAwait(false);
-        await log.WriteLineAsync(done.Describe()).ConfigureAwait(false);
+        await SaveMapAsync(change.Map, TellAsync, cancellation).ConfigureAwait(false);
+
+        async Task TellAsync(CancellationToken token)
+        {
+            await nats.PublishAsync(Subjects.PartitionChanged, Codec.EncodeInternal(change), cancellationToken: token).ConfigureAwait(false);
+            await log.WriteLineAsync(done.Describe()).ConfigureAwait(false);
+        }
     }
 
     private async Task KeepSparesAsync(int count, CancellationToken cancellation)
@@ -280,6 +335,7 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         while (spareFences.Count < count)
         {
             spareFences.Enqueue(await store.NextFenceAsync(cancellation).ConfigureAwait(false));
+            await DatabaseAnsweredAsync().ConfigureAwait(false);
         }
     }
 
@@ -292,8 +348,9 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
     }
 
     /// <summary>
-    /// A player has left: the gateway says so, and its place is free; and the cell server that had it says where it was last
-    /// judged to be (<see cref="LastSeen"/>), which only a server that runs its cells now is believed in.
+    /// A player's body is gone, says the cell server that had it: its place is free, and it was last judged to be where the server
+    /// says (<see cref="LastSeen"/>); without that it was never found after another server fell (<see cref="World.LeaveUnfound"/>).
+    /// Only a server that runs its cells now is believed.
     /// </summary>
     /// <param name="data">The envelope.</param>
     /// <returns>What to log; null for nothing.</returns>
@@ -304,19 +361,26 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
             return null;
         }
 
-        if (envelope.Payload is not { Length: > 0 })
-        {
-            world.Leave(envelope.PlayerId);
-            return $"player left {envelope.PlayerId}";
-        }
-
-        if (Codec.TryDecodeInternal<LastSeen>(envelope.Payload) is not { } last || !Fencing.IsCurrentInstance(registry.Map, envelope.Server, envelope.Fence))
+        if (!Fencing.IsCurrentInstance(registry.Map, envelope.Server, envelope.Fence))
         {
             return null;
         }
 
+        var said = $"player left {envelope.PlayerId}";
+        if (envelope.Payload is not { Length: > 0 })
+        {
+            world.LeaveUnfound(envelope.PlayerId);
+            return said;
+        }
+
+        if (Codec.TryDecodeInternal<LastSeen>(envelope.Payload) is not { } last)
+        {
+            return null;
+        }
+
+        world.Leave(envelope.PlayerId);
         world.Saw(envelope.PlayerId, last);
-        return $"player {envelope.PlayerId} was last on cell server {envelope.Server}";
+        return $"{said}{Environment.NewLine}player {envelope.PlayerId} was last on cell server {envelope.Server}";
     }
 
     /// <summary>A player's window was gone before it came in, says the gateway: its place is free, and what is known of it stands.</summary>
@@ -333,7 +397,7 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         return $"player {envelope.PlayerId} left before it came in";
     }
 
-    // The gateway announces a departure like it does to a cell server: an envelope naming the player.
+    // A departure is announced as it is to a cell server: an envelope naming the player.
     private static Envelope? TryDecodeLeft(byte[] data)
     {
         try
@@ -358,5 +422,6 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         Check,
     }
 
-    private readonly record struct Incoming(Kind Kind, byte[] Data, string? ReplyTo);
+    // CameAt is when it came, not when it is handled: in a wait for the database a report may lie here longer than a server may be silent.
+    private readonly record struct Incoming(Kind Kind, byte[] Data, string? ReplyTo, DateTimeOffset CameAt);
 }

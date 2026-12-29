@@ -1,6 +1,7 @@
 using Gametest.Logic;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
+using Gametest.Rules.Fights;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Gui;
@@ -29,6 +30,9 @@ public sealed record OtherSeen(int Id, byte Place, int XCm, int ZCm, Perception?
 
     /// <summary>Whether the player lies there.</summary>
     public bool LiesDown { get; init; }
+
+    /// <summary>Whether the player's body stands there to go: their window is gone, or they log out.</summary>
+    public bool Leaves { get; init; }
 }
 
 /// <summary>
@@ -142,8 +146,26 @@ public sealed record ClientSees
     /// <summary>Whether the bag is open.</summary>
     public bool BagOpen { get; init; }
 
-    /// <summary>The thing chosen in it, 0 for the first.</summary>
-    public int ChosenId { get; init; }
+    /// <summary>What lies in which of its slots (<see cref="BagSlots"/>). Left out it is as they put what is carried, in its order.</summary>
+    public IReadOnlyList<BagSlot> Slots { get; init; } = [];
+
+    /// <summary>What the server last told of what stands open beside the bag, or that it is shut; null before anything is told. It counts for <see cref="GuiMatch.BesideSilentMs"/>, and with the bag open.</summary>
+    public BesideNow? Beside { get; init; }
+
+    /// <summary>When that was told.</summary>
+    public long BesideAtMs { get; init; }
+
+    /// <summary>What lies in which of the things' own squares there, counted from 0 (<see cref="BagSlots"/>, of <see cref="GuiMatch.ThingsBeside"/>). Left out it is as they put it, in the server's order.</summary>
+    public IReadOnlyList<BagSlot> BesideSlots { get; init; } = [];
+
+    /// <summary>The square that is held (<see cref="BagHand.Held"/>), or null.</summary>
+    public int? HeldSpot { get; init; }
+
+    /// <summary>The square that is asked about, whether it is to be thrown away (<see cref="BagHand.Asked"/>), or null.</summary>
+    public int? AskedSpot { get; init; }
+
+    /// <summary>The square chosen in the bag or beside it, by <see cref="Spots"/>; one where nothing lies is as the first where something does.</summary>
+    public int ChosenSlot { get; init; }
 
     /// <summary>The things seen on the ground.</summary>
     public IReadOnlyList<ThingSeen> Things { get; init; } = [];
@@ -171,6 +193,9 @@ public sealed record ClientSees
 
     /// <summary>When the own player last fired a shot that the rules allow.</summary>
     public long ShotAtMs { get; init; } = long.MinValue / 2;
+
+    /// <summary>The own presses in a world with a fight, or null in every other.</summary>
+    public FightKeys? Fight { get; init; }
 
     /// <summary>When 1 was last pressed for a countdown (<see cref="NumberKeys.SpentAtMs"/>): just after it fires no shot.</summary>
     public long OneSpentAtMs { get; init; } = long.MinValue / 2;
@@ -201,6 +226,15 @@ public sealed record ClientSees
 
     /// <summary>How the player lay there, while it is on its way up and the waking is not said yet; null otherwise (<see cref="GameSays.WakesFrom"/>).</summary>
     public DistressState? WakesFrom { get; init; }
+
+    /// <summary>What is known of a fall where one practises, or null.</summary>
+    public TrialFacts? Trial { get; init; }
+
+    /// <summary>The way out and how it goes, or null (<see cref="LeavingFacts.State"/>).</summary>
+    public GuiLeaving? Leaving { get; init; }
+
+    /// <summary>Why there is no connection any more, as the gateway says it (<see cref="AgainText"/>) or as the line does; null while there is one.</summary>
+    public string? LostBecause { get; init; }
 
     /// <summary>What the game says for a moment, or null.</summary>
     public Word? Word { get; init; }

@@ -373,9 +373,15 @@ public class GuiPartyTests
     {
         foreach (var refusal in Enum.GetValues<ThingRefusal>().Where(r => r != ThingRefusal.None))
         {
-            Assert.InRange(Word(new(WordKind.Refused, (int)refusal)).Words, 2, 7);
+            var isFull = refusal is ThingRefusal.TooHeavy or ThingRefusal.NoSlot;
+            var word = Word(new(WordKind.Refused, (int)refusal));
+            Assert.InRange(word.Words, 2, isFull ? 9 : 7);
+            Assert.Equal(isFull ? ["make room first"] : [], word.Facts);
             Assert.NotEmpty(BackpackText.Refusal((byte)refusal));
         }
+
+        Assert.Equal("No free slot in the backpack", Word(new(WordKind.Refused, (int)ThingRefusal.NoSlot)).Title);
+        Assert.Equal("No free slot in the silo", Word(new(WordKind.Refused, (int)ThingRefusal.NoSlotBeside)).Title);
 
         Assert.Empty(Shown(new() { Word = new(WordKind.Refused, 0) }));
         Assert.Empty(Shown(new() { Word = new(WordKind.Refused, 99) }));

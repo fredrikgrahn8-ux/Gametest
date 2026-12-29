@@ -188,7 +188,7 @@ public class CellWorkTests
         var cell = new Cell { Silo = true };
         cell.Join(1, new State(AtX, 0, 0), "abc");
         cell.Join(2, new State(AtX + 2000, 0, 0), "abc");
-        Assert.Equal(1, cell.Mark(2));
+        Assert.Equal(1, cell.Mark(2, cell.Turn));
         uint turn = 1;
         var x = AtX;
         for (; turn <= 200; turn++)

@@ -479,6 +479,45 @@ public class JobTextTests
     }
 
     [Fact]
+    public void AFetchOfTheRestIsLogged()
+    {
+        Assert.Equal("ore: player 1 fetched 25 ore from the silo, 0 left", JobText.FetchLine(1, new((byte)EmptiedWhat.Took, 25)));
+        Assert.Equal("ore: player 2 fetched 10 ore from the silo, 15 left", JobText.FetchLine(2, new((byte)EmptiedWhat.Took, 10, OreLeft: 15, Stays: (byte)EmptiedStays.Room)));
+        Assert.Equal("ore: player 3 fetched nothing from the silo: SomebodyWasFirst", JobText.FetchLine(3, new((byte)EmptiedWhat.SomebodyWasFirst)));
+    }
+
+    [Fact]
+    public void ThrownOreIsLogged()
+    {
+        Assert.Equal("ore: player 1 threw 50 ore away for good", JobText.OreLine(new(1, OreGoes.Away, new((byte)EmptiedWhat.Took, 50))));
+        Assert.Equal("ore: player 2 threw nothing away: OneAtATime", JobText.OreLine(new(2, OreGoes.Away, new((byte)EmptiedWhat.OneAtATime))));
+    }
+
+    // Read in a row the lines add up, also when somebody has put ore back in between.
+    [Fact]
+    public void OrePutBackIsLogged()
+    {
+        Assert.Equal("ore: player 1 fetched 25 ore from the silo, 0 left", JobText.OreLine(new(1, OreGoes.FromSilo, new((byte)EmptiedWhat.Took, 25))));
+        Assert.Equal("ore: player 2 put 50 ore back in the silo, 75 there", JobText.OreLine(new(2, OreGoes.ToSilo, new((byte)EmptiedWhat.Took, 50, OreLeft: 75))));
+        Assert.Equal("ore: player 3 put nothing back in the silo: SomebodyWasFirst", JobText.OreLine(new(3, OreGoes.ToSilo, new((byte)EmptiedWhat.SomebodyWasFirst))));
+    }
+
+    [Fact]
+    public void TheVesselAboardSaysWhatIsLeftInTheSilo()
+    {
+        static string Line(int left, int hold, bool oneAnchor = true) =>
+            JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, left, carried: hold, oneAnchor: oneAnchor);
+
+        Assert.Equal("aboard: you hold 475 ore, on one anchor point, 25 left in the silo", Line(25, 475));
+        Assert.Equal("the ore tank is aboard: 25 ore left in the silo", Line(25, 0));
+        Assert.Equal("the ore tank is aboard: you hold 475 ore, on one anchor point", Line(0, 475));
+        foreach (var line in new[] { Line(1000, 1000, false), Line(1000, 0) })
+        {
+            Assert.True(line.Length <= 72, $"{line.Length}: {line}");
+        }
+    }
+
+    [Fact]
     public void AJobIsDoneWithItsLastStep()
     {
         Assert.False(JobText.Done(null));

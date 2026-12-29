@@ -11,11 +11,32 @@ public sealed record GuiState
     /// <summary>The two abilities of what is in hand, keys 1 and 2; empty for empty hands.</summary>
     public IReadOnlyList<AbilityNow> InHand { get; init; } = [];
 
+    /// <summary>Whether 1 is <i>Controlled Burst</i> now, somebody marked or not: in a world with a fight, where it is nothing else's.</summary>
+    public bool OneIsBurst { get; init; }
+
+    /// <summary>Whether the world has a fight: how much a hit took is not said there, nor how many more there is room for.</summary>
+    public bool InFight { get; init; }
+
     /// <summary>Whether the abilities in hand changed in the last two seconds.</summary>
     public bool InHandChanged { get; init; }
 
     /// <summary>Everything carried, in hand and worn too, with the place of each.</summary>
     public IReadOnlyList<Carried> Carried { get; init; } = [];
+
+    /// <summary>What lies in which slot of the bag, in the slots' order. Left out it is as <see cref="BagSlots"/> puts what is carried, in its order.</summary>
+    public IReadOnlyList<BagSlotHere> Slots { get; init; } = [];
+
+    /// <summary>The square chosen in the open bag or beside it, by <see cref="Spots"/>, or null for none.</summary>
+    public int? ChosenSlot { get; init; }
+
+    /// <summary>What stands open beside the bag, or null when it is shut.</summary>
+    public BesideHere? Beside { get; init; }
+
+    /// <summary>The square of the bag or beside it that is held, or null.</summary>
+    public int? HeldSlot { get; init; }
+
+    /// <summary>What the question is about, whether it is to be thrown away for good, or null when nothing is asked.</summary>
+    public BagSlotHere? ThrowsAway { get; init; }
 
     /// <summary>The thing on its way to another place, or null.</summary>
     public Coming? Coming { get; init; }
@@ -34,6 +55,15 @@ public sealed record GuiState
 
     /// <summary>How it is with the call for help while the player is down; null for one who is up, and where nobody can call.</summary>
     public DistressHere? Distress { get; init; }
+
+    /// <summary>What the player fell by and when it stands up, while it is down where one practises; null for one who is up, and in any other world.</summary>
+    public TrialHere? Trial { get; init; }
+
+    /// <summary>The way out and how it goes, and how long one who has just come back must wait; null when there is nothing of it to say.</summary>
+    public GuiLeaving? Leaving { get; init; }
+
+    /// <summary>Whether the window has no connection and offers the way back in, and how it came to be; null when it does not.</summary>
+    public GuiOut? Out { get; init; }
 
     /// <summary>The backpack that somebody left within reach, or null.</summary>
     public BackpackHere? Backpack { get; init; }
@@ -130,8 +160,36 @@ public sealed record AbilityNow(string Name, string Does, int ReadyInSeconds = 0
 /// <param name="Recipe">The thing's recipe.</param>
 /// <param name="Place">Where it is; none for in the bag.</param>
 /// <param name="ChargeWh">Its charge in watt-hours.</param>
-/// <param name="Chosen">Whether it is the one chosen in the open bag.</param>
-public sealed record Carried(CrateRecipe Recipe, GearPlace Place, int ChargeWh = 0, bool Chosen = false);
+public sealed record Carried(CrateRecipe Recipe, GearPlace Place, int ChargeWh = 0);
+
+/// <summary>A filled slot of the bag as the screen needs it.</summary>
+/// <param name="Index">Which slot, counted from 0; of what stands beside the bag by <see cref="Spots"/>.</param>
+/// <param name="Recipe">The recipe of the first thing in it, which is the one that a key moves; null for ore.</param>
+/// <param name="Count">How many things lie in it, or how much ore.</param>
+/// <param name="ChargeWh">The charge of the first thing in watt-hours.</param>
+public sealed record BagSlotHere(int Index, CrateRecipe? Recipe, int Count, int ChargeWh)
+{
+    /// <summary>The charge of all that lies in it in watt-hours.</summary>
+    public long AllWh { get; init; } = ChargeWh;
+
+    /// <summary>Whether the cell that the lamp draws from is among them, which cannot be thrown away.</summary>
+    public bool FeedsLamp { get; init; }
+
+    /// <summary>The slots with what is known of the things in them.</summary>
+    /// <param name="slots">What lies where.</param>
+    /// <param name="inBag">The things that lie there.</param>
+    /// <param name="lampsCell">The id of the cell that the lamp draws from, 0 for none.</param>
+    internal static IReadOnlyList<BagSlotHere> Of(IReadOnlyList<BagSlot> slots, IReadOnlyList<ThingCarried> inBag, int lampsCell = 0) =>
+        [.. slots.Select(s => s.Kind is null ? new BagSlotHere(s.Index, null, s.Ore, 0) : OfThings(s, inBag.First(t => t.Id == s.Ids[0]), inBag) with { FeedsLamp = s.Ids.Contains(lampsCell) })];
+
+    private static BagSlotHere OfThings(BagSlot slot, ThingCarried first, IReadOnlyList<ThingCarried> inBag) =>
+        new(slot.Index, first.Recipe, slot.Ids.Count, first.ChargeWh) { AllWh = inBag.Where(t => slot.Ids.Contains(t.Id)).Sum(t => (long)t.ChargeWh) };
+}
+
+/// <summary>What stands open beside the bag.</summary>
+/// <param name="Kind">What it is.</param>
+/// <param name="Slots">What lies in which of its squares, by <see cref="Spots"/>: all the ore in the first, and the things after it.</param>
+public sealed record BesideHere(BesideKind Kind, IReadOnlyList<BagSlotHere> Slots);
 
 /// <summary>A carried thing on its way to another place, most often a tool to the hand.</summary>
 /// <param name="Tool">The thing.</param>
@@ -192,6 +250,9 @@ public sealed record SiloHere(int StepsDone, WorkWay Way, int Ore)
 
     /// <summary>Whether the window goes on holding for the player who went to the other one.</summary>
     public bool HeldForYou { get; init; }
+
+    /// <summary>How many things lie in it.</summary>
+    public int Inside { get; init; }
 
     /// <summary>The ore the player holds: 0 for none, null when it is not told.</summary>
     public int? Holds { get; init; }
@@ -337,6 +398,9 @@ public enum WordKind
     /// <summary>An action was refused; the number is the <see cref="ThingRefusal"/>.</summary>
     Refused,
 
+    /// <summary>A shot did not go; the number is the <see cref="Logic.Fights.FightRefusal"/>.</summary>
+    NotFired,
+
     /// <summary>The work does not go on by itself; the number is the <see cref="SafelyReason"/>.</summary>
     NotByItself,
 
@@ -361,6 +425,12 @@ public enum WordKind
     /// <summary>The player woke in the outpost; the number is 1 when a backpack lies where they fell.</summary>
     Woke,
 
+    /// <summary>All are whole again after a fall where one practises.</summary>
+    WholeAgain,
+
+    /// <summary>The player has come back where they logged out, or where their body was left.</summary>
+    BackHere,
+
     /// <summary>A hit; the number is what it took of the suit.</summary>
     Hit,
 
@@ -379,7 +449,7 @@ public enum WordKind
     /// <summary>The server has said nothing for a while; the number is the seconds.</summary>
     Silent,
 
-    /// <summary>There is no connection, and nothing tries for one; the number is 1 when there never was one.</summary>
+    /// <summary>There is no connection, and nothing tries for one; the number is 1 when there never was one, and 2 when a newer window has the player.</summary>
     Lost,
 }
 
@@ -403,6 +473,9 @@ public sealed record Word(WordKind Kind, int Number = 0, JobStep? Step = null)
 
     /// <summary>Whether it is read by one who lies there: the word of a silent server is another then.</summary>
     public bool OverOneWhoLies { get; init; }
+
+    /// <summary>The ore that was left in the silo when the lift was done, for <see cref="WordKind.OreTaken"/>; 0 when none was.</summary>
+    public int Left { get; init; }
 }
 
 /// <summary>What is said of the comrade who is asked to come along (<see cref="ComradeTalk"/>).</summary>

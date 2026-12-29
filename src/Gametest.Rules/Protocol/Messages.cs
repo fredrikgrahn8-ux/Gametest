@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 40;
+    public const int Version = 47;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -68,6 +68,15 @@ public readonly record struct State(
 [UnionTag(typeof(DistressNow), 40)]
 [UnionTag(typeof(BackpackNear), 41)]
 [UnionTag(typeof(Emptied), 42)]
+[UnionTag(typeof(Clothes), 43)]
+[UnionTag(typeof(LogOutAsk), 44)]
+[UnionTag(typeof(LeavingNow), 45)]
+[UnionTag(typeof(TrialNow), 46)]
+[UnionTag(typeof(BesidePress), 47)]
+[UnionTag(typeof(BesideNow), 48)]
+[UnionTag(typeof(ThrowAway), 49)]
+[UnionTag(typeof(PressAbility), 50)]
+[UnionTag(typeof(PressAnswer), 51)]
 public interface IMessage
 {
 }
@@ -123,7 +132,12 @@ public sealed record PlayerState(
 /// <c>Gametest.Logic.HelmetKind</c> as a byte: 0 simple, 1 sensor. <paramref name="DayMs"/> is the time of day, in
 /// milliseconds into the four-hour day (<c>Gametest.Rules.DayClock</c>), and <paramref name="DayFixed"/> whether the
 /// preset pins it, so the client does not run it on. <paramref name="Outpost"/> is whether the world has the outpost and
-/// its zones, and <paramref name="BuoyLine"/> whether the line of buoys stands across the valley.
+/// its zones, <paramref name="BuoyLine"/> whether the line of buoys stands across the valley, and <paramref name="Car"/>
+/// whether the world has the fallen lift car.
+/// <paramref name="Lamp"/> is whether the body stands there with its lamp lit, for one who comes back to it: the client goes on
+/// wanting it.
+/// <paramref name="Fight"/> is the text of cluster/fight.json (<c>Gametest.Rules.Fights.FightFile</c> reads it) where one fights
+/// by its rules, and null in every other world.
 /// </summary>
 [MessagePackObject]
 public sealed record Welcome(
@@ -138,7 +152,10 @@ public sealed record Welcome(
     [property: Key(8)] bool WorkSites = false,
     [property: Key(9)] bool Silo = false,
     [property: Key(10)] bool Outpost = false,
-    [property: Key(11)] bool BuoyLine = false) : IMessage;
+    [property: Key(11)] bool BuoyLine = false,
+    [property: Key(12)] bool Car = false,
+    [property: Key(13)] bool Lamp = false,
+    [property: Key(14)] string? Fight = null) : IMessage;
 
 /// <summary>
 /// One other player's state in a <see cref="WorldState"/>: <paramref name="NoticesYou"/> is how this other takes in
@@ -185,6 +202,11 @@ public sealed record Welcome(
 /// its steps tell it to whoever hears it, so it is told of every other. It is told also while the other stands, so that it
 /// does not come late when it goes. False from a sender from before the stroll.
 /// </para>
+/// <para>
+/// <paramref name="Leaves"/> (Key 24) is whether this other's body stands only until its time is over: it has asked to log out,
+/// or its window is gone; which of the two is not told. As what it does, it is false to a client that does not see it, and
+/// always told between the servers. False from a sender from before one could log out.
+/// </para>
 /// </summary>
 [MessagePackObject]
 public sealed record Other(
@@ -211,7 +233,8 @@ public sealed record Other(
     [property: Key(20)] bool WorkGoes = false,
     [property: Key(21)] byte WorkJob = 0,
     [property: Key(22)] byte Hands = 0,
-    [property: Key(23)] bool Strolls = false);
+    [property: Key(23)] bool Strolls = false,
+    [property: Key(24)] bool Leaves = false);
 
 /// <summary>
 /// Server to client, unreliable: where the other players are, and <paramref name="You"/>, the receiver's own
@@ -289,7 +312,8 @@ public sealed record Positions(
 
 /// <summary>
 /// Server to client, reliable, when one of them changes: the parts of an <see cref="Other"/> that change rarely, with
-/// the same meaning as there; what the other does and holds is 0 from a server from before it.
+/// the same meaning as there; what the other does and holds is 0 from a server from before it. <paramref name="Leaves"/> is true
+/// for one who is leaving, and else null, as from a server from before it.
 /// </summary>
 [MessagePackObject]
 public sealed record Rarely(
@@ -302,7 +326,8 @@ public sealed record Rarely(
     [property: Key(6)] bool WorkGoes = false,
     [property: Key(7)] byte WorkJob = 0,
     [property: Key(8)] byte Hands = 0,
-    [property: Key(9)] bool Strolls = false) : IMessage;
+    [property: Key(9)] bool Strolls = false,
+    [property: Key(10)] bool? Leaves = null) : IMessage;
 
 /// <summary>
 /// Server to client, reliable, when one of them changes: the receiver's lock and mark on an other, and that other's
@@ -355,6 +380,14 @@ public sealed record PlayerLeft(
 public sealed record TestInfo(
     [property: Key(0)] int CellServer,
     [property: Key(1)] BorderSegment[] Borders) : IMessage;
+
+/// <summary>
+/// Server to client, reliable, right after the <see cref="Welcome"/> and only when the preset has "clothes": the suit of each player by number, as
+/// <see cref="Gametest.Rules.Bodies.Wardrobe.Words"/> names them. It is a trial of how suits look and changes nothing in the rules; it goes away when a suit is a thing that is put on.
+/// </summary>
+[MessagePackObject]
+public sealed record Clothes(
+    [property: Key(0)] string[] Worn) : IMessage;
 
 /// <summary>
 /// Client to server, reliable: mark the nearest other player within range and start a lock on it. A client that
@@ -522,7 +555,8 @@ public sealed record PickUp([property: Key(0)] int ThingId) : IMessage;
 
 /// <summary>
 /// Client to server, reliable: put the carried crate <paramref name="ThingId"/> down at the player's feet; 0 for the
-/// first crate carried. The answer is a <see cref="BackpackNow"/>.
+/// first crate carried. The answer is a <see cref="BackpackNow"/>. Only a bots' world does it (<see cref="Preset.HandToHand"/>);
+/// in any other the answer is that it is not free.
 /// </summary>
 [MessagePackObject]
 public sealed record PutDown([property: Key(0)] int ThingId) : IMessage;
@@ -553,7 +587,7 @@ public sealed record PlaceThing(
 /// current step done, 0 when all four are done; <paramref name="Working"/> whether work counted on the last turn;
 /// <paramref name="Pause"/> a <see cref="JobPause"/> as a byte; <paramref name="Way"/> the way the server counts the
 /// work in, a <c>Gametest.Logic.Work.WorkWay</c> as a byte (0 safe, 1 quiet, 2 fast), 0 from an older sender;
-/// <paramref name="Ore"/> the silo's ore as the cell server counts it, -1 from an older sender (the client then shows
+/// <paramref name="Ore"/> the silo's ore as the cell server counts it, after the lift what is left in it, -1 from an older sender (the client then shows
 /// the full silo); <paramref name="Disturbance"/> the disturbance of the current step that is counting, answered or
 /// went off, a <c>Gametest.Logic.Work.DisturbanceKind</c> as a byte (0 none); <paramref name="DisturbancePhase"/> where
 /// the player stands to it, a <c>Gametest.Logic.Work.DisturbancePhase</c> as a byte (0 ahead, 1 counting, 2 answered,
@@ -574,7 +608,7 @@ public sealed record PlaceThing(
 /// (the lock's repair) <paramref name="StepsDone"/> and the steps are the repair's three, <paramref name="LockNow"/>
 /// and <paramref name="LockMax"/> the silo lock's durability (null and 0 from an older sender or from a cell without the
 /// repair), <paramref name="LockLowered"/> what the repair's fast steps have lowered its maximum so far, 0 from an
-/// older sender.
+/// older sender. <paramref name="Inside"/> how many things lie in the silo (255 for more), 0 from an older sender.
 /// </summary>
 [MessagePackObject]
 public sealed record JobNow(
@@ -599,7 +633,8 @@ public sealed record JobNow(
     [property: Key(18)] byte Job = 0,
     [property: Key(19)] int? LockNow = null,
     [property: Key(20)] int LockMax = 0,
-    [property: Key(21)] int LockLowered = 0) : IMessage;
+    [property: Key(21)] int LockLowered = 0,
+    [property: Key(22)] byte Inside = 0) : IMessage;
 
 /// <summary>
 /// Client to server, reliable: the player wants to do the silo all safely (<paramref name="On"/>) or to stop. The
@@ -650,6 +685,9 @@ public enum JobPause : byte
 
     /// <summary>What is left is a step another player has begun, and the key has been held since before the player's own last step ended: it takes that step over only when let go and pressed again.</summary>
     PressAgain = 6,
+
+    /// <summary>The player has just come back after its body had gone, and works from <see cref="LeavingNow.ReadyAt"/>.</summary>
+    JustBack = 7,
 }
 
 /// <summary>Why the server refused a <see cref="PickUp"/>, <see cref="PutDown"/>, <see cref="GiveThing"/>, <see cref="PlaceThing"/>, <see cref="UseAbility"/>, <see cref="MoveLocker"/> or <see cref="AtBank"/>, as a byte in <see cref="BackpackNow"/>.</summary>
@@ -664,8 +702,8 @@ public enum ThingRefusal : byte
     /// <summary>The crate would take the backpack past its weight.</summary>
     TooHeavy = 2,
 
-    /// <summary>The crate would take the backpack past its volume.</summary>
-    TooBig = 3,
+    /// <summary>Every slot of the backpack is taken.</summary>
+    NoSlot = 3,
 
     /// <summary>The player does not carry that crate.</summary>
     NotYours = 4,
@@ -705,6 +743,9 @@ public enum ThingRefusal : byte
 
     /// <summary>The vault has no such casing left.</summary>
     NoCasing = 16,
+
+    /// <summary>Every slot of what stands open beside the backpack, and that the thing was to go into, is taken.</summary>
+    NoSlotBeside = 17,
 }
 
 /// <summary>

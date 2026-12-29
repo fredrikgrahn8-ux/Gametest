@@ -92,6 +92,9 @@ internal sealed class ThingSurfaces : IDisposable
         [ThingTreatment.Shade] = new(new(new("#060606", 0f, 1f), new("#060606", 0f, 1f), 1f) { Shine = 0.05f, Wears = Vector4.Zero }) { Uneven = 0f },
     };
 
+    // Kept: all there is of things is told it over and over while the weather changes.
+    private static readonly StringName RainedOn = "rained_on";
+
     private readonly ThingForm form;
     private readonly ImageTexture3D? surroundings;
     private readonly ImageTexture3D? wornPlaces;
@@ -150,7 +153,7 @@ internal sealed class ThingSurfaces : IDisposable
     }
 
     /// <summary>How wet it is just now, 0 to 1.</summary>
-    public void ShowWet(float wet) => bodies.ForEach(b => b.Material.SetShaderParameter("rained_on", wet));
+    public void ShowWet(float wet) => bodies.ForEach(b => b.Material.SetShaderParameter(RainedOn, wet));
 
     /// <summary>Shows a body as used as this. Nothing is built again.</summary>
     public void Show(GeometryInstance3D instance, Wear wear)

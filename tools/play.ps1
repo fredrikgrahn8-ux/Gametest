@@ -1,15 +1,19 @@
 # Starts the Windows client of a pull request from CI's build:
-# play.ps1 <pull-request> [-Full] [-Preset <name>] [-Cheat]
+# play.ps1 <pull-request> [-Full] [-Preset <name>] [-World <name> [-New]] [-Cheat]
 # With $env:GAMETEST_SERVER (e.g. fredrik@192.168.50.55) it also starts the pull request's cluster on the development
 # machine over SSH (key $HOME\.ssh\gametest_play), and stops it when the client is closed. -Preset starts that cluster
-# with a preset from cluster/presets (such as two-apart) in place of the cluster's own. -Cheat is for testing the server's
-# step check: the client starts its second window with --cheat-speed, so that window claims 3 times run speed and is put back.
+# with a preset from cluster/presets (such as two-apart) in place of the cluster's own. -World starts it on the world that
+# is kept there under that name (such as fjord), or makes it; with -New the old one is put aside and a new one begins.
+# -Cheat is for testing the server's step check: the client starts its second window with --cheat-speed, so that window
+# claims 3 times run speed and is put back.
 # Works in Windows PowerShell 5.1 and in PowerShell 7.
 param(
     [Parameter(Mandatory = $true, Position = 0)]
     [int]$PullRequest,
     [switch]$Full,
     [string]$Preset = '',
+    [string]$World = '',
+    [switch]$New,
     [switch]$Cheat
 )
 
@@ -40,6 +44,25 @@ if ($Preset -ne '') {
     }
 }
 
+$named = $PSBoundParameters.ContainsKey('World')
+if ($New -and -not $named) {
+    Stop-Play '-New needs -World: it puts that world aside and begins a new one.'
+}
+$worldName = ''
+if ($named) {
+    if ([string]::IsNullOrWhiteSpace($server)) {
+        Stop-Play '-World needs GAMETEST_SERVER: the world is kept on the development machine.'
+    }
+    if ($Full) {
+        Stop-Play '-World cannot be used with -Full.'
+    }
+    # The same words the development machine's forced command accepts, once in lower case.
+    $worldName = $World.ToLowerInvariant()
+    if ($worldName -cnotmatch '^[a-z0-9][a-z0-9-]{0,31}\z') {
+        Stop-Play "-World '$World' is not a name for a world: a-z, 0-9 and -, at most 32 signs, such as fjord."
+    }
+}
+
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
     Stop-Play 'The GitHub command line tool (gh) is not installed. Install it with: winget install GitHub.cli'
 }
@@ -49,11 +72,18 @@ if ($LASTEXITCODE -ne 0) {
     Stop-Play 'gh is not logged in. Log in with the read-only token, as the pull request description says (gh auth login).'
 }
 
-$sha = & gh api "repos/$repo/pulls/$PullRequest" --jq .head.sha 2>$null
-if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($sha)) {
+# What is fetched here is run, with the owner's files and logins. Anybody can open a pull request from a copy of the
+# repository, so only one whose commit is in this repository is taken: GitHub says so, and nothing in the pull request can.
+# A copy that has been deleted has no repository at all, and its line is empty. Two lines come back, the repository and the
+# commit; there is no " in the filter, because Windows PowerShell 5.1 drops it on the way to gh.
+$head = @(& gh api "repos/$repo/pulls/$PullRequest" --jq '.head.repo.full_name, .head.sha' 2>$null)
+if ($LASTEXITCODE -ne 0 -or $head.Count -ne 2 -or [string]::IsNullOrWhiteSpace($head[1])) {
     Stop-Play "Pull request #$PullRequest was not found in $repo, or it cannot be read with this login."
 }
-$sha = ([string]$sha).Trim()
+if (([string]$head[0]).Trim() -cne $repo) {
+    Stop-Play "Pull request #$PullRequest is not from $repo itself: its build is not fetched and not run."
+}
+$sha = ([string]$head[1]).Trim()
 $short = $sha.Substring(0, 7)
 
 $cache = Join-Path $env:LOCALAPPDATA 'Gametest'
@@ -111,6 +141,8 @@ $command = "cluster $PullRequest"
 if ($Full) { $command += ' full' }
 elseif ($Preset -ne '') { $command += ' small' }
 if ($Preset -ne '') { $command += " $Preset" }
+if ($named) { $command += " world $worldName" }
+if ($New) { $command += ' new' }
 $psi = New-Object System.Diagnostics.ProcessStartInfo
 $psi.FileName = 'ssh'
 if ($env:GAMETEST_SSH) { $psi.FileName = $env:GAMETEST_SSH }  # for tests only: a stub in place of ssh
@@ -131,6 +163,7 @@ $subs += Register-ObjectEvent -InputObject $ssh -EventName OutputDataReceived -A
 $subs += Register-ObjectEvent -InputObject $ssh -EventName ErrorDataReceived -Action $onLine -MessageData $lines
 $started = $false
 $stoppedSeen = $false
+$ofWorld = @()  # what cluster.sh says of the kept world, before the servers' own many lines
 $result = ''
 try {
     try {
@@ -153,6 +186,7 @@ try {
             Write-Host $line
             $t = $line.Trim()
             if ($t -eq 'stopped') { $script:stoppedSeen = $true }
+            if ($named -and ($t.StartsWith("`"$worldName`"") -or $t -eq "a new world, `"$worldName`"" -or $t -like '* worlds are put aside, *')) { $script:ofWorld += $t }
             # A 'busy' line wins over anything else seen in the same batch, and nothing replaces it.
             if ($t -like 'busy*') { $seen = $t }
             elseif ($seen -notlike 'busy*' -and ($t -eq 'ready' -or $t -eq 'refused' -or $t -eq 'not ready')) { $seen = $t }
@@ -174,12 +208,15 @@ try {
     if ($result -eq '') { $result = 'timeout' }
     if ($result -ne 'ready') {
         if ($result -like 'busy*') { Stop-Play 'The cluster is busy: another cluster is running on the development machine (see the line above). Wait a few minutes and start again; if it stays busy, ask the AI to stop it.' }
+        if ($result -eq 'refused' -and $named) { Stop-Play 'The development machine refused the command: its scripts may be from before worlds could be kept. Ask the AI.' }
+        if ($result -eq 'not ready' -and $named) { Stop-Play 'The cluster did not get ready: see the line above.' }
         if ($result -eq 'refused') { Stop-Play 'The development machine refused the command.' }
         if ($result -eq 'not ready') { Stop-Play 'The cluster did not get ready.' }
         if ($result -eq 'timeout') { Stop-Play 'The cluster was not ready within 200 seconds.' }
         Stop-Play 'The connection to the development machine ended before the cluster was ready (is GAMETEST_SERVER right, and the key in place?).'
     }
 
+    $ofWorld | ForEach-Object { Write-Host $_ }
     Start-Process -FilePath $exe -WorkingDirectory $dir @clientArgs -ErrorAction Stop
     $startedAt = Get-Date
     $prefix = $dir.TrimEnd('\') + '\'

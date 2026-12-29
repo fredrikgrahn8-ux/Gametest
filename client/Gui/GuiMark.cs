@@ -5,7 +5,7 @@ namespace Gametest.Client.Gui;
 /// <summary>The part of the screen a mark belongs to.</summary>
 internal enum GuiPart
 {
-    /// <summary>The card or the countdown.</summary>
+    /// <summary>The card or the countdown, or the card over it.</summary>
     Doing,
 
     /// <summary>Someone notices the player.</summary>
@@ -81,7 +81,7 @@ internal sealed record LineMark(GuiPart Part, string Name, Rect2 Box, GuiTone To
 /// <param name="Filled">Whether it is filled.</param>
 internal sealed record DotMark(GuiPart Part, string Name, Rect2 Box, GuiTone Tone, bool Filled) : GuiMark(Part, Name, Box, Tone);
 
-/// <summary>An arrow beside a word: the side something comes from.</summary>
+/// <summary>An arrow: beside a word the side something comes from, and in the open bag the pointer.</summary>
 /// <param name="Part">Its part of the screen.</param>
 /// <param name="Name">Its name within the part.</param>
 /// <param name="Box">Where it is.</param>
@@ -92,7 +92,7 @@ internal sealed record DotMark(GuiPart Part, string Name, Rect2 Box, GuiTone Ton
 internal sealed record ArrowMark(GuiPart Part, string Name, Rect2 Box, GuiTone Tone, Vector2 From, Vector2 Tip, Vector2 To)
     : GuiMark(Part, Name, Box, Tone);
 
-/// <summary>Two lines that meet: a corner round the target.</summary>
+/// <summary>Two lines that meet: a corner round the target, or round the chosen square of the open bag.</summary>
 /// <param name="Part">Its part of the screen.</param>
 /// <param name="Name">Its name within the part.</param>
 /// <param name="Box">Where it is.</param>

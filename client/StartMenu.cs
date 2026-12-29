@@ -66,6 +66,27 @@ public partial class StartMenu : Control
         Swap(from, menu);
     }
 
+    /// <summary>
+    /// Goes in again from a match that has no connection any more: a new one with the same address, window and key. The old one has
+    /// closed its connection and its way to the other window. The first window's watch of the second goes on.
+    /// </summary>
+    /// <param name="from">The match that is over.</param>
+    /// <param name="address">Its cluster.</param>
+    /// <param name="slot">Its window of a test match, or null.</param>
+    /// <param name="second">The second window's process, its log and whether it has joined, while it runs and this one watches it.</param>
+    public static void ComeBack(Match from, IPAddress address, int? slot, (int Pid, string Log, bool Joined)? second)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+        var match = NewMatch(address, smokeRun: false, slot, from.HandoffPort, ClientOptions.DefaultSmokeSeconds);
+        match.WasIn = true;
+        if (second is { } watched)
+        {
+            match.WatchSecondWindow(watched.Pid, watched.Log, watched.Joined);
+        }
+
+        Swap(from, match, oldFirst: true);
+    }
+
     public override void _Ready()
     {
         cluster = GetNode<Label>("%Cluster");
@@ -114,6 +135,12 @@ public partial class StartMenu : Control
         if (BodyCheck.Asked(OS.GetCmdlineUserArgs()))
         {
             Swap(this, new BodyCheck());
+            return;
+        }
+
+        if (StockCheck.Asked(OS.GetCmdlineUserArgs()))
+        {
+            Swap(this, new StockCheck());
             return;
         }
 
@@ -245,9 +272,16 @@ public partial class StartMenu : Control
             : $"test match slot {slot}: no usable address (given: {given ?? "none"}); showing the start menu");
     }
 
-    private static void Swap(Node from, Node to) => Callable.From(() =>
+    // One match after another: the old one goes out first, since its land gives the engine's settings back when it does (LightSettings),
+    // and the new one says what it wants of them as soon as it is in.
+    private static void Swap(Node from, Node to, bool oldFirst = false) => Callable.From(() =>
     {
         var tree = from.GetTree();
+        if (oldFirst)
+        {
+            tree.Root.RemoveChild(from);
+        }
+
         tree.Root.AddChild(to);
         tree.CurrentScene = to;
         from.QueueFree();
@@ -420,7 +454,10 @@ public partial class StartMenu : Control
         return walk;
     }
 
-    private Match NewMatch(IPAddress address, bool smokeRun, int? slot, int smokeSeconds = ClientOptions.DefaultSmokeSeconds)
+    private Match NewMatch(IPAddress address, bool smokeRun, int? slot, int smokeSeconds = ClientOptions.DefaultSmokeSeconds) =>
+        NewMatch(address, smokeRun, slot, handoffPort, smokeSeconds);
+
+    private static Match NewMatch(IPAddress address, bool smokeRun, int? slot, int handoffPort, int smokeSeconds)
     {
         var match = GD.Load<PackedScene>("res://Match.tscn").Instantiate<Match>();
         match.Setup(address, smokeRun, slot, smokeSeconds);

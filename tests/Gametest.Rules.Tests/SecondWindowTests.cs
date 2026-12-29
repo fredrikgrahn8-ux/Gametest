@@ -70,23 +70,65 @@ public class SecondWindowWatchTests
         Assert.Equal(
             new WatchLine($"The second window closed (exit code 0). Its log: {Log}", true),
             SecondWindow.Watch(4242, Log, joined: true, running: false, exitCode: 0, elapsedMs: 90_000));
+}
+
+/// <summary>As the first window looks: once a frame from its Welcome on, when nobody else is shown yet.</summary>
+public class SecondWindowJoinTests
+{
+    private const long WelcomeMs = 40_000;
+
+    private const long Later = WelcomeMs + SecondWindowJoin.ThereWithinMs;
 
     [Fact]
-    public void BeforeThisWindowIsWelcomedNobodyHasJoined() =>
-        Assert.False(SecondWindow.HasJoined(null, [5, 6]));
-
-    [Fact]
-    public void PlayersPresentAtTheWelcomeAreNotTheSecondWindow() =>
-        Assert.False(SecondWindow.HasJoined(7, [3, 7]));
-
-    [Fact]
-    public void APlayerWithAHigherIdThanAnySeenAtTheWelcomeHasJoined() =>
-        Assert.True(SecondWindow.HasJoined(7, [3, 8]));
-
-    [Fact]
-    public void TheHighestIdAtTheWelcomeCountsTheOwnIdAndTheOthers()
+    public void OneShownRightAfterTheWelcomeWasThereAndIsNotTheSecondWindow()
     {
-        Assert.Equal(7, SecondWindow.HighestAtWelcome(7, [3, 5]));
-        Assert.Equal(9, SecondWindow.HighestAtWelcome(2, [9, 4]));
+        var join = new SecondWindowJoin(7);
+
+        Assert.False(join.Look([], WelcomeMs));
+        Assert.False(join.Look([3], WelcomeMs + 1_100));
+        Assert.False(join.Look([3], Later + 5_000));
+        Assert.True(join.Look([3, 8], Later + 6_000));
+    }
+
+    // As in a world without a name, where the numbers are given out in turn.
+    [Fact]
+    public void OneWithAHigherNumberHasJoinedWheneverItComes()
+    {
+        Assert.True(new SecondWindowJoin(1).Look([2], WelcomeMs));
+
+        var join = new SecondWindowJoin(1);
+        Assert.False(join.Look([], WelcomeMs));
+        Assert.True(join.Look([2], Later + 1));
+    }
+
+    // In a world that is kept each window has its number from the evening before, whichever comes first.
+    [Fact]
+    public void ASecondWindowWithALowerNumberHasJoined()
+    {
+        var join = new SecondWindowJoin(2);
+
+        Assert.False(join.Look([], WelcomeMs));
+        Assert.False(join.Look([], Later));
+        Assert.True(join.Look([1], Later + 4_000));
+    }
+
+    [Fact]
+    public void TheTimeIsReckonedFromTheFirstLook()
+    {
+        var join = new SecondWindowJoin(2);
+
+        Assert.False(join.Look([1], WelcomeMs + 9_000));
+        Assert.False(join.Look([1], WelcomeMs + 60_000));
+    }
+
+    // The case that is not told apart: it was in before the first window could know who was there.
+    [Fact]
+    public void ALowerNumberThatIsInAtOnceIsTakenForOneThatWasThere()
+    {
+        var join = new SecondWindowJoin(2);
+
+        Assert.False(join.Look([], WelcomeMs));
+        Assert.False(join.Look([1], Later - 1));
+        Assert.False(join.Look([1], Later + 20_000));
     }
 }

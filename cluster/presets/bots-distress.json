@@ -1,5 +1,6 @@
 {
   "name": "bots-distress",
+  "handToHand": true,
   "border": { "xCm": -175000, "west": 1, "east": 2 },
   "showBorder": true,
   "silo": true,

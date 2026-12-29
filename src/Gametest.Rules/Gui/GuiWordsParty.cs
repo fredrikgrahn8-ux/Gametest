@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Fights;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Protocol;
@@ -155,8 +156,12 @@ public static partial class GuiWords
     public static string Suit(int left) => Text($"Suit {Math.Clamp(left, 0, Condition.Fresh.Suit)} %");
 
     /// <summary>The body when it is not whole, or null.</summary>
-    public static string? Body(BodyState body) => body switch
+    /// <param name="body">The body.</param>
+    /// <param name="inFight">Whether the world has a fight.</param>
+    public static string? Body(BodyState body, bool inFight = false) => body switch
     {
+        BodyState.Damaged when inFight => "damaged",
+        BodyState.Downed when inFight => "downed",
         BodyState.Damaged => "you are hurt",
         BodyState.Downed => "you are down",
         _ => null,
@@ -168,10 +173,26 @@ public static partial class GuiWords
     /// <summary>The same once the suit is spent and the body is whole.</summary>
     public const string TwoMoreHits = "two more hits down you";
 
-    /// <summary>What the suit does. A hit that finds it spent takes the body one step down.</summary>
-    public static string SuitWhy(SuitNow suit) => suit switch
+    /// <summary>A hit on the player; in a fight there is no more to it.</summary>
+    public const string YouAreHit = "You are hit";
+
+    /// <summary>Why a shot did not go, where the player can do something about it; null for the rest, which the dark key tells.</summary>
+    /// <param name="why">Why.</param>
+    public static string? NotFired(FightRefusal why) => why switch
+    {
+        FightRefusal.Runs => "Not while you run",
+        FightRefusal.NobodyMarked => "Nobody is marked",
+        _ => null,
+    };
+
+    /// <summary>What the suit does. A hit that finds it spent takes the body one step down; in a fight the body takes what the suit cannot.</summary>
+    /// <param name="suit">The suit and the body.</param>
+    /// <param name="inFight">Whether the world has a fight.</param>
+    public static string SuitWhy(SuitNow suit, bool inFight = false) => suit switch
     {
         { Body: BodyState.Downed } => "You cannot move or work.",
+        { Suit: <= 0 } when inFight => "It is spent. The body takes the hits.",
+        _ when inFight => "It takes the hits. When it is spent, the body takes them.",
         { Body: BodyState.Damaged } => "One more hit and you are down.",
         { Suit: <= 0 } => "It is spent. Two more hits take you down.",
         _ => "It takes the hits. When it is spent, two more take you down.",
@@ -208,20 +229,26 @@ public static partial class GuiWords
     public static string About(int metres) => metres <= Hearing.HeardSounds.NearestMetres ? "less than 400 m away" : Text($"about {metres} m away");
 
     /// <summary>What the game says for a moment, or null when it has no words for it.</summary>
-    public static (string Title, IReadOnlyList<string> Facts, string? Why)? Said(Word word) => word.Kind switch
+    /// <param name="word">The word.</param>
+    /// <param name="noMore">Why no more ore goes into the backpack, for what is left at the lift.</param>
+    public static (string Title, IReadOnlyList<string> Facts, string? Why)? Said(Word word, BackpackFit noMore = BackpackFit.Fits) => word.Kind switch
     {
-        WordKind.Refused => Refusal((ThingRefusal)word.Number) is { } no ? (no, [], null) : null,
+        WordKind.Refused => Refusal((ThingRefusal)word.Number) is { } no ? (no, RefusalFacts((ThingRefusal)word.Number), null) : null,
         WordKind.BagAtWork => ("The backpack stays closed while you work", [], null),
         WordKind.NotByItself => WhyNotByItself(word) is { } reason ? ("It does not go by itself", [reason], word.Number == (int)SafelyReason.PressAgain ? "Press [K] again to take it over: it starts over." : "Press [K] to try again later.") : null,
+        WordKind.OreTaken when word.Left > 0 => TookAtTheLift(word, TooMuchOre(noMore)),
         WordKind.OreTaken => (Capital(YouHold(word.Number)), [], "Those who lift share the ore."),
         WordKind.Deal => Deal(word.Told, word.Place),
         WordKind.BuoyCalls => Calls(word.Calls),
         WordKind.BuoysAhead => BuoysAhead,
-        WordKind.Hit => ("You are hit", [Text($"suit −{word.Number} %")], Text($"No shot reaches farther than {Gametest.Logic.AimedShot.RangeCm / CentimetresPerMetre} m: get away.")),
+        WordKind.NotFired => NotFired((FightRefusal)word.Number) is { } why ? (why, [], null) : null,
+        WordKind.Hit => (YouAreHit, [Text($"suit −{word.Number} %")], Text($"No shot reaches farther than {Gametest.Logic.AimedShot.RangeCm / CentimetresPerMetre} m: get away.")),
         WordKind.Emptied => Came(word.Emptied),
         WordKind.Woke => Woke(word.Number),
+        WordKind.WholeAgain => (WholeAgain, [], null),
+        WordKind.BackHere => (BackHere, [], null),
         WordKind.BackpackGone => ("Somebody has emptied the backpack you left", [], null),
-        WordKind.Down => (YouAreDown, [], "You cannot move or work. Start the game again."),
+        WordKind.Down => (YouAreDown, [], "You cannot move or work. You stay down."),
         WordKind.Plainer => ("The land is drawn plainer now", [], "The picture was slow. Press [F4] to have it as it was."),
         WordKind.Look => Drawn((LandLook)word.Number) is { } drawn ? (drawn, [Text($"look {word.Number + 1} of {LandLooks.Round.Count}")], null) : null,
         WordKind.Trouble => ("Something went wrong", [], "Press [F3] to read what."),
@@ -232,8 +259,14 @@ public static partial class GuiWords
             ? Text($"{(word.OverOneWhoLies ? "Another" : "Stay: another")} takes over, most often within {LongSilenceSeconds} s.{(word.OverOneWhoLies ? string.Empty : " You keep what you carry.")}")
             : "This is long. It can take ten minutes: wait, or start again."),
         _ when word.Number == NeverAnswered => ("No server answers", [], "The game has stopped trying. See that the server is on, then start the game again."),
-        _ => ("The connection is lost", [], "The game does not try again. Press [F3] to read why, then start it again."),
+        _ when word.Number == InAnotherWindow => (Capital(AgainText.OlderWindow), [], null),
+        _ => ("The connection is lost", [], "The game does not try again by itself. Press [F3] to read why."),
     };
+
+    private static (string Title, IReadOnlyList<string> Facts, string? Why) TookAtTheLift(Word word, string? why) => (
+        Text($"You took {word.Number} ore"),
+        [Text($"{word.Left} {(word.Left == 1 ? "is" : "are")} left{(why is null ? string.Empty : ": " + why)}")],
+        why is null ? null : "Make room and take it, or come back.");
 
     // The key never goes to the old look: that is only what is left when the highland cannot be drawn, and the log says why.
     private static string? Drawn(LandLook look) => look switch
@@ -261,7 +294,10 @@ public static partial class GuiWords
             _ => null,
         },
         WordKind.Silent => word.Number < LongSilenceSeconds ? (word.OverOneWhoLies ? "another takes over" : "stay: another takes over") : "wait, or start again",
-        WordKind.Down or WordKind.Lost => "start the game again",
+        WordKind.Lost when word.Number == NeverAnswered => "start the game again",
+
+        // Said only where nobody can call for help or stands up by themselves, and there one who comes back is still down.
+        WordKind.Down => "you stay down",
         WordKind.NotByItself when word.Number == (int)SafelyReason.PressAgain => "a new press starts it over",
         WordKind.Emptied => WhyNotAll(word.Emptied),
         WordKind.Trouble => "F3 says what",
@@ -273,7 +309,7 @@ public static partial class GuiWords
     {
         ThingRefusal.OutOfReach => "Nothing within reach",
         ThingRefusal.TooHeavy => "Too heavy for the backpack",
-        ThingRefusal.TooBig => "Too big for the backpack",
+        ThingRefusal.NoSlot => "No free slot in the backpack",
         ThingRefusal.NotYours => "You do not carry that",
         ThingRefusal.NotFree => "It is not free now",
         ThingRefusal.NoOneToGive => "No one near to give it to",
@@ -287,8 +323,13 @@ public static partial class GuiWords
         ThingRefusal.NothingSealed => "Only a full, sealed cell is taken",
         ThingRefusal.TooFewCells => "Too few cells on your account",
         ThingRefusal.NoCasing => "The vault has no such cell left",
+        ThingRefusal.NoSlotBeside => "No free slot in the silo",
         _ => null,
     };
+
+    // What to do about it, where the title does not say it.
+    private static IReadOnlyList<string> RefusalFacts(ThingRefusal refusal) =>
+        refusal is ThingRefusal.TooHeavy or ThingRefusal.NoSlot ? ["make room first"] : [];
 
     // The player who stopped it, or took over by hand, is told nothing new.
     private static string? WhyNotByItself(Word word) => (SafelyReason)word.Number switch

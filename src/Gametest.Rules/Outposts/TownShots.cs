@@ -25,15 +25,17 @@ public sealed partial class Cell
     /// once a second, however fast it asks. True counts as told.
     /// </summary>
     /// <param name="playerId">The player.</param>
+    /// <param name="turn">The turn it asks in. It is not yet the cell's own (<see cref="Turn"/>), which is a second behind and more when the server has stood still.</param>
     /// <returns>True when it is to be told now.</returns>
-    public bool TellsBarred(int playerId)
+    public bool TellsBarred(int playerId, uint turn)
     {
-        if (!members.TryGetValue(playerId, out var member) || (member.BarredToldAt is { } last && Turn - last < ServerTurnsPerSecond))
+        Stays(playerId);
+        if (!members.TryGetValue(playerId, out var member) || (member.BarredToldAt is { } last && turn - last < ServerTurnsPerSecond))
         {
             return false;
         }
 
-        member.BarredToldAt = Turn;
+        member.BarredToldAt = turn;
         return true;
     }
 }

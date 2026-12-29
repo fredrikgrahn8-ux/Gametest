@@ -81,7 +81,7 @@ public class ViewTests
     }
 
     [Fact]
-    public void PlayerLeftIsNeverShownAgainEvenAfterALateRarely()
+    public void OneWhoLeftIsNotShownAgainByWhatWasOnItsWay()
     {
         var view = new View(1);
         view.Take(At(5, (2, 500), (3, 300)));
@@ -93,6 +93,73 @@ public class ViewTests
         Assert.NotNull(result);
         Assert.Equal([3], result.Value.Snapshot.Others.Select(o => o.PlayerId));
         Assert.Equal([3], result.Value.Moved);
+    }
+
+    [Fact]
+    public void OneWhoLeftIsShownAgainWhenItComesBackWithTheSameNumber()
+    {
+        // Step E6: one who logs out and comes back has the number one had, and the windows that stayed must see it.
+        var view = new View(1);
+        view.Take(At(5, (2, 500), (3, 300)));
+        view.Take(new PlayerLeft(2));
+        view.Take(new OutOfRange(2, 6));
+        Assert.Equal([3], view.Take(At(6, (3, 300)))!.Value.Snapshot.Others.Select(o => o.PlayerId));
+
+        view.Take(new Rarely(2, 3, 1, 70, 0));
+        view.Take(new Effect(2, 40, true, 60));
+
+        // What was sent before it left is not taken for a coming back, however late it is.
+        Assert.Equal([3], view.Take(At(5 + View.OnItsWayTurns, (2, 500), (3, 300)))!.Value.Snapshot.Others.Select(o => o.PlayerId));
+
+        var back = view.Take(At(6 + View.OnItsWayTurns, (2, 900), (3, 300)))!.Value;
+        var shown = back.Snapshot.Others.Single(o => o.PlayerId == 2);
+        Assert.Equal((new State(900, 0, 0), (byte)3, (byte)70, true), (shown.State, shown.Place, shown.Suit, shown.Marked));
+        Assert.Contains(2, back.Moved);
+    }
+
+    [Fact]
+    public void ASecondBodyThatGoesTakesNothingOfTheFirstWithIt()
+    {
+        // The server drops a body that it took up beside another server's (Cell.Elsewhere), and still sends the other's: its
+        // rare values are not told again, so they are kept.
+        var view = new View(1);
+        view.Take(new Rarely(2, 3, 1, 70, 0));
+        view.Take(new Effect(2, 40, true, 60));
+        view.Take(At(5, (2, 500)));
+        view.Take(new PlayerLeft(2));
+
+        var shown = Assert.Single(view.Take(At(6 + View.OnItsWayTurns, (2, 900)))!.Value.Snapshot.Others);
+        Assert.Equal(((byte)3, (byte)70, (byte)40), (shown.Place, shown.Suit, shown.YourLock));
+    }
+
+    [Fact]
+    public void AComradeWhoLogsOutAndComesBackIsSeenByTheOneWhoStayed()
+    {
+        var (outbox, view, roster) = (new Outbox(1), new View(1), new Roster(1));
+        var comrade = new Other(2, new State(200, 0, 0), Place: 2);
+        IReadOnlyList<int> Turn(uint turn, params Other[] others)
+        {
+            IReadOnlyList<int> shown = [];
+            foreach (var (_, message) in outbox.Next(new WorldState(turn, others, new You(100, 0, 0)), new State(0, 0, 0)))
+            {
+                if (view.Take(message) is { } taken)
+                {
+                    shown = [.. roster.Apply(taken.Snapshot).Show.Select(o => o.PlayerId)];
+                }
+            }
+
+            return shown;
+        }
+
+        Assert.Equal([2], Turn(5, comrade));
+        view.Take(new PlayerLeft(2));
+        Assert.True(roster.Leave(2));
+        for (var turn = 6u; turn < 40; turn++)
+        {
+            Assert.Empty(Turn(turn));
+        }
+
+        Assert.Equal([2], Turn(40, comrade));
     }
 
     [Fact]

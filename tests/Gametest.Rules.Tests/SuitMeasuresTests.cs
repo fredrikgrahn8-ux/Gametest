@@ -35,6 +35,45 @@ public class SuitMeasuresTests
     }
 
     [Fact]
+    public void WhatIsUnderTheStockIsToldInMillimetres()
+    {
+        var read = SuitMeasures.Read("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17], "stock": [17, 40]}""").Stock;
+        Assert.Equal(0.017, read.Raised, 6);
+        Assert.Equal(0.040, read.Carried, 6);
+        Assert.Equal((0, 0), (read.Turned, read.Inward));
+        var deep = SuitMeasures.Read("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17], "stock": [17, 40, 12, 9]}""").Stock;
+        Assert.Equal(12, deep.Turned, 6);
+        Assert.Equal(0.009, deep.Inward, 6);
+        Assert.Equal(default, SuitMeasures.Read("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17]}""").Stock);
+        Assert.Throws<FormatException>(() => SuitMeasures.Read("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17], "stock": [17, 40, 31]}"""));
+        Assert.Throws<FormatException>(() => SuitMeasures.Read("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17], "stock": [17, 40, 12, 31]}"""));
+        Assert.Throws<FormatException>(() => SuitMeasures.Read("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17], "stock": [17, 170]}"""));
+        Assert.Throws<FormatException>(() => SuitMeasures.Read("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17], "stock": [-1, 40]}"""));
+    }
+
+    [Theory]
+    [InlineData("man_coat", 0, 0, 0, 0)]
+    [InlineData("woman_coat", 0, 0, 0, 0)]
+    [InlineData("man_hunter", 0, 0, 0, 0)]
+    [InlineData("woman_hunter", 0, 0, 0, 0)]
+    [InlineData("man_light", 41, 48, 0, 0)]
+    [InlineData("woman_light", 46, 56, 0, 0)]
+    [InlineData("man_medium", 48, 58, 0, 0)]
+    [InlineData("woman_medium", 49, 66, 0, 0)]
+    [InlineData("man_heavy", 62, 73, 13, 0)]
+    [InlineData("woman_heavy", 80, 84, 18, 8)]
+    public void TheButtIsHeldAsFarOutAsTheStockNeedsToLieOnTheSuit(string suit, double raised, double carried, double turned, double inward)
+    {
+        // Found in the game with --stock-check, which says how deep each stock is in each suit. Whoever changes a suit's chest asks it again.
+        var read = SuitMeasures.Read(File.ReadAllText(RepoFile($"client/suits/{suit}.json"))).Stock;
+
+        Assert.Equal(raised / 1000, read.Raised, 6);
+        Assert.Equal(carried / 1000, read.Carried, 6);
+        Assert.Equal(turned, read.Turned, 6);
+        Assert.Equal(inward / 1000, read.Inward, 6);
+    }
+
+    [Fact]
     public void TheLampHasAPlaceAndAWay()
     {
         var read = SuitMeasures.Read("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17], "lamp": [0.1, 1.3, 0.2, 0, -0.5, 0.9]}""");
@@ -110,6 +149,12 @@ public class SuitMeasuresTests
     [InlineData("man", "coat")]
     [InlineData("woman", "hunter")]
     [InlineData("man", "hunter")]
+    [InlineData("woman", "light")]
+    [InlineData("man", "light")]
+    [InlineData("woman", "medium")]
+    [InlineData("man", "medium")]
+    [InlineData("woman", "heavy")]
+    [InlineData("man", "heavy")]
     public void EachSuitIsCutForBoth(string who, string suit)
     {
         var read = SuitMeasures.Read(File.ReadAllText(RepoFile($"client/suits/{who}_{suit}.json")));
@@ -148,9 +193,12 @@ public class SuitMeasuresTests
         var dress = File.ReadAllText(RepoFile("client/PersonDress.cs"));
 
         Assert.Contains("Suit Worn = Suit.Hunter;", dress, StringComparison.Ordinal);
-        Assert.Contains("void Ask() => SuitFiles.Ask(Worn);", dress, StringComparison.Ordinal);
-        Assert.Contains("bool HasCome => SuitFiles.HasCome(Worn);", dress, StringComparison.Ordinal);
-        Assert.Contains("WornSuit.PutOn(body, Worn)", dress, StringComparison.Ordinal);
+        Assert.Contains("void Ask() => All.ForEach(SuitFiles.Ask);", dress, StringComparison.Ordinal);
+        Assert.Contains("bool HasCome => All.TrueForAll(SuitFiles.HasCome);", dress, StringComparison.Ordinal);
+        Assert.Contains("WornSuit.PutOn(body, WornBy(number))", dress, StringComparison.Ordinal);
+        // Who has been given nothing has that.
+        Assert.Contains("private static IReadOnlyList<Suit> given = [];", dress, StringComparison.Ordinal);
+        Assert.Contains("number <= given.Count ? given[number - 1] : Worn;", dress, StringComparison.Ordinal);
         // No other suit is named in what it does; the comments may tell of one. Nor does the seller have one that nobody else has read: that is two more pictures on the card.
         Assert.All(new[] { dress, File.ReadAllText(RepoFile("client/OutpostSeller.cs")) }, text =>
             Assert.DoesNotContain(text.Split('\n'), line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal) && line.Contains("Suit.Coat", StringComparison.Ordinal)));

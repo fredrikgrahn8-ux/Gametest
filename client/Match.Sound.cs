@@ -19,7 +19,6 @@ namespace Gametest.Client;
 /// </summary>
 public partial class Match
 {
-    private const double SiloHeardMetres = 4600;
     internal const double OutpostHeardMetres = 200;
     private const double LandLookedAtEverySeconds = 1;
     private const double LinesLookedAtEverySeconds = 0.5;
@@ -63,6 +62,7 @@ public partial class Match
             Surface = LandSteps.On(land, ground.Drawn(x, 0, z), kind, (Weather)weather),
             SpeedMetresPerSecond = ownShownSpeed,
             Strolls = pace.Strolls,
+            ArePlain = land is not { IsShown: true },
             LoadKg = CarriedLoad.Kilograms(Math.Max(0, carriedG)),
             Things = soundTally.Things,
             Lamp = lampWanted,
@@ -170,57 +170,16 @@ public partial class Match
 
     private SiloHeard? SoundWork(int xCm, int zCm)
     {
-        // Who has a part in the job is told of its alarm with it; everybody else hears it.
-        if (job is null && heardSounds.AlarmNow((long)Time.GetTicksMsec()) is { } alarm)
+        var now = Time.GetTicksMsec();
+        return SiloSounds.Of(new SiloTold
         {
-            return new SiloHeard { Place = SoundRoughly(alarm.BearingCentiDegrees, alarm.DistanceMetres), Alarm = true };
-        }
-
-        var place = SoundPlaceOf(Silo.XCm, Silo.ZCm, xCm, zCm);
-        if (!welcome!.Silo || place.Metres > SiloHeardMetres)
-        {
-            return null;
-        }
-
-        if (job is not { } now)
-        {
-            return new SiloHeard { Place = place };
-        }
-
-        var phase = (DisturbancePhase)now.DisturbancePhase;
-        var counts = phase == DisturbancePhase.Counting && !now.DisturbanceElsewhere;
-        var kind = (DisturbanceKind)now.Disturbance;
-        return new SiloHeard
-        {
-            Place = place,
-            Job = now.Job == 1 ? JobKind.Repair : JobKind.Breaching,
-            Step = JobText.StepOf(now),
-            Way = WorkWays.IsWay(now.Way) ? (WorkWay)now.Way : WorkWay.Safe,
-            Working = now.Working,
-            Done = JobText.DoneOf(now),
-            Others = now.OthersOn,
-            LockSeconds = counts && kind == DisturbanceKind.LockCountdown ? SoundSecondsLeft(now) : null,
-            Binds = counts && kind == DisturbanceKind.CasingBinds,
-            Answered = phase == DisturbancePhase.Answered,
-            Alarm = now.Alarm,
-        };
-    }
-
-    private double SoundSecondsLeft(JobNow now)
-    {
-        const double turnsPerSecond = 1000.0 / TurnClock.TurnMilliseconds;
-        var step = JobText.StepOf(now);
-        var way = WorkWays.IsWay(now.Way) ? (WorkWay)now.Way : WorkWay.Safe;
-        var steps = now.Job == 1 ? LockRepair.Steps : Silo.Steps;
-        var disturbance = now.Job == 1 ? Disturbances.ForLockRepair(step, way) : Disturbances.ForSilo(step, way);
-        if (disturbance is null || step >= steps.Count)
-        {
-            return Disturbances.CountdownSeconds;
-        }
-
-        var end = disturbance.EndTurn(steps[step].In(way).Seconds, (int)turnsPerSecond) / turnsPerSecond;
-        var since = now.Working ? (Time.GetTicksMsec() - Math.Min(Time.GetTicksMsec(), jobAtMs)) / 1000.0 : 0;
-        return Math.Max(0, end - (now.TurnsIntoStep / turnsPerSecond) - since);
+            IsUp = connection?.IsUp ?? false,
+            SilentMs = (long)(now - Math.Min(now, lastWorldAtMs)),
+            Place = welcome!.Silo ? SoundPlaceOf(Silo.XCm, Silo.ZCm, xCm, zCm) : null,
+            Job = job,
+            JobAgeMs = (long)(now - Math.Min(now, jobAtMs)),
+            AlarmFrom = heardSounds.AlarmNow((long)now) is { } alarm ? SoundRoughly(alarm.BearingCentiDegrees, alarm.DistanceMetres) : null,
+        });
     }
 
     // Whether the server will let the shot be fired, by the rule itself and what the client knows: a shot that changes nothing is
@@ -233,9 +192,7 @@ public partial class Match
             return false;
         }
 
-        var turns = (int)Math.Min(secondsSince * 1000 / TurnClock.TurnMilliseconds, int.MaxValue);
-        var metres = new Vector2((target.State.XCm / 100f) - x, (target.State.ZCm / 100f) - z).Length();
-        return AimedShot.CanFire(true, (int)(metres * 100), turns, downed ? BodyState.Downed : BodyState.Healthy);
+        return ShotIsFired(target, secondsSince * 1000);
     }
 
     /// <summary>Counts what has happened, by looking at what the match shows from one frame to the next.</summary>
@@ -243,6 +200,7 @@ public partial class Match
     {
         private bool looked;
         private int asked;
+        private int shown;
         private int heardShot;
         private double shotAt = double.NegativeInfinity;
         private ulong hitAt;
@@ -290,6 +248,13 @@ public partial class Match
 
         private void TakeShot(Match match, double seconds)
         {
+            // In a fight the shot is heard as it is shown, and what is not shown is not heard: its own pause is not today's.
+            if (Moved(ref shown, match.shotsShown) > 0)
+            {
+                Shots++;
+                ShotFrom = null;
+            }
+
             // Only a press that asked for a shot: the same key is an ability with a tool in hand, and a row in the open locker.
             if (Moved(ref asked, match.shotsAsked) == 0)
             {

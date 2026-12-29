@@ -164,14 +164,17 @@ public partial class WeaponHands : SkeletonModifier3D
         weapon.GlobalTransform = skeleton.GlobalTransform * way;
     }
 
-    /// <summary>Puts the modifiers on the body's skeleton; the carbine is a child of <paramref name="weapon"/>, which is moved.</summary>
-    internal static WeaponHands AddTo(PlaceholderBody body, Node3D weapon)
+    /// <summary>
+    /// Puts the modifiers on the body's skeleton; the carbine is a child of <paramref name="weapon"/>, which is moved. The butt is held as much farther out as <paramref name="room"/> says for what the body has on, and
+    /// the hands, the elbows and the head go with it.
+    /// </summary>
+    internal static WeaponHands AddTo(PlaceholderBody body, Node3D weapon, StockRoom room = default)
     {
         var skeleton = body.Skeleton ?? throw new InvalidOperationException("the body is not ready");
         // The bones first: where one is not there, no node has been made.
         int Bone(string name) => HandShape.Bone(skeleton, name);
         var (right, left) = (new HandShape(skeleton, "Right", body.Who.Measures), new HandShape(skeleton, "Left", body.Who.Measures));
-        var (rest, neck, head) = (BodyAtRest.Of(skeleton, body.Who.Measures), Bone("Neck"), Bone("Head"));
+        var (rest, neck, head) = (BodyAtRest.Of(skeleton, body.Who.Measures) with { Room = room }, Bone("Neck"), Bone("Head"));
         int[] spine = [.. SpineNames.Select(Bone)];
         (int, int, float)[] rodBones = [.. Rods.Select(rod => (Bone(rod.From), Bone(rod.To), rod.Metres))];
         var hands = new WeaponHands
@@ -246,14 +249,14 @@ public partial class WeaponHands : SkeletonModifier3D
         }
     }
 
-    // For every body and carbine that many have; what one no longer wants the next does.
-    private static readonly Dictionary<(string Who, string Carbine), Task<CarbineHold>> holds = [];
+    // For every body, what is worn under the butt, and carbine that many have; what one no longer wants the next does.
+    private static readonly Dictionary<(string Who, StockRoom Room, string Carbine), Task<CarbineHold>> holds = [];
 
     private Task<CarbineHold> Shared(string name, HeldForm taken)
     {
-        if (!holds.TryGetValue((body.Who.Word, name), out var known))
+        if (!holds.TryGetValue((body.Who.Word, rest.Room, name), out var known))
         {
-            holds[(body.Who.Word, name)] = known = WorkOut(name, taken);
+            holds[(body.Who.Word, rest.Room, name)] = known = WorkOut(name, taken);
         }
 
         return known;
@@ -268,7 +271,7 @@ public partial class WeaponHands : SkeletonModifier3D
         }
         catch
         {
-            holds.Remove((body.Who.Word, name));
+            holds.Remove((body.Who.Word, rest.Room, name));
             throw;
         }
     }
@@ -320,11 +323,15 @@ public partial class WeaponHands : SkeletonModifier3D
     private void Pass(double delta)
     {
         changed = Math.Min(changed + (delta / ChangeSeconds), 1);
-        now = WeaponStance.Between(from, hold![pose, Way], (float)Mathf.SmoothStep(0, 1, changed));
+        var (to, part) = (hold![pose, Way], (float)Mathf.SmoothStep(0, 1, changed));
+        now = WeaponStance.Between(from, to, part);
+        now = now with { WeaponAt = now.WeaponAt + (Mathf.Sin(Mathf.Pi * part) * hold.OnTheWay(from, to)) };
         if (body.Face is { } face)
         {
             face.Aims = now.Sighted > 0.5f;
         }
+
+        body.ChestTurned = -Mathf.RadToDeg(now.Turned.GetEuler().Y) * Influence;
 
         // When the feet stand to the right of the aim, the whole body does; the carbine still points where the figure faces.
         body.Rotation = new Vector3(0, -FeetTurnNow, 0);
@@ -351,6 +358,15 @@ public partial class WeaponHands : SkeletonModifier3D
             // The spine's bones are not turned at rest. The lowest, at the hip, takes all of the lean, so that the back is straight; each turns a
             // part more to the side than the one under it.
             var animated = skeleton.GetBoneGlobalPose(spine[i]).Basis.GetRotationQuaternion();
+            if (body.Turned is { Active: true } legs)
+            {
+                // The hips are turned to where one goes, and the back is on the way from there to the aim: the turn is carried up by each joint, and is not the movement's own.
+                var left = new Quaternion(Vector3.Up, legs.Left(i, spine.Length));
+                chest = leans * left * Quaternion.Identity.Slerp(turned, (i + 1f) / spine.Length) * Quaternion.Identity.Slerp((left.Inverse() * animated).Normalized(), now.Lively);
+                Turn(skeleton, spine[i], chest);
+                continue;
+            }
+
             chest = leans * Quaternion.Identity.Slerp(turned, (i + 1f) / spine.Length) * Quaternion.Identity.Slerp(animated.Normalized(), now.Lively);
             Turn(skeleton, spine[i], chest);
         }

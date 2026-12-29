@@ -1,5 +1,9 @@
 using System.Globalization;
+using Gametest.Logic.Ledger;
+using Gametest.Logic.Outposts;
+using Gametest.Logic.Work;
 using Gametest.Rules;
+using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.CellServer;
@@ -12,6 +16,7 @@ public sealed partial class CellHost
         foreach (var (playerId, up, place, backpack) in cell.WokenToTell())
         {
             log.WriteLine($"distress: player {playerId} wakes in the outpost");
+            saveNow.Add(playerId);
             toPlayers.Add((playerId, true, up));
             toPlayers.Add((playerId, true, place));
             toPlayers.Add((playerId, true, backpack));
@@ -23,11 +28,25 @@ public sealed partial class CellHost
         foreach (var (playerId, message) in cell.DistressToTell())
         {
             toPlayers.Add((playerId, true, message));
+            if (message.State != (byte)DistressState.Up)
+            {
+                // One who falls, or calls, is saved in this turn: a stop before the next save would else keep it as standing.
+                saveNow.Add(playerId);
+            }
         }
 
-        foreach (var (playerId, message) in cell.EmptiedToTell())
+        foreach (var moved in cell.OreMoves())
         {
-            log.WriteLine(EmptiedLine(playerId, message));
+            log.WriteLine(JobText.OreLine(moved));
+        }
+
+        foreach (var (playerId, message, from) in cell.EmptiedToTell())
+        {
+            if (Backpacks.Is(from))
+            {
+                log.WriteLine(EmptiedLine(playerId, message));
+            }
+
             toPlayers.Add((playerId, true, message));
             if (cell.BackpackOf(playerId) is { } backpack)
             {
@@ -41,11 +60,21 @@ public sealed partial class CellHost
         }
     }
 
-    // A press at a backpack: its booking goes into the outbox as a deal's does; what is told instead goes to the player at once.
+    // A press at a backpack, at the open silo, or to throw ore away: its booking goes into the outbox as a deal's does; what is
+    // told instead goes to the player at once. A booking that the outbox has no room for would never be answered, and is taken back here and now: the
+    // player is told to press again.
     private void Empty(int playerId, (BookRequest? Booking, Emptied? Told) press, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
         if (press.Booking is { } booking)
         {
+            if (bookings.Waiting >= BookingOutbox.MaxWaiting)
+            {
+                log.WriteLine($"the booking outbox is full; {booking.Key} is taken back");
+                cell.TakeBack(booking.Key);
+                toPlayers.Add((playerId, true, new Emptied((byte)EmptiedWhat.OneAtATime)));
+                return;
+            }
+
             bookings.Add(booking, bookingClock.ElapsedMilliseconds);
         }
         else if (press.Told is { } told)

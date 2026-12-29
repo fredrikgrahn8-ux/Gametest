@@ -39,7 +39,8 @@ echo "docker \$*" >>"$work/docker.log"
 exit 0
 STUB
 chmod +x "$work/bin/gh" "$work/bin/docker"
-export PATH="$work/bin:$PATH" HOME="$work/home"
+export PATH="$work/bin:$PATH" HOME="$work/home" KEPT_WORLDS="$work/worlds" KEPT_FREE_MB=5000
+unset WORLD WORLD_NEW FORM SHADOWS
 
 total=0
 passed=0
@@ -58,11 +59,11 @@ check() { # name, status of the condition (0 = ok)
 theirs="pull request #5 is not from fredrikgrahn8-ux/Gametest itself: its build is not fetched and not run"
 for other in '{"full_name":"somebody/Gametest"}' '{"full_name":"fredrikgrahn8-ux/Gametest2"}' '{"full_name":null}' '{}' null; do
     from "$other"
-    for way in "FETCH_ONLY=1" "FORM=small" "FORM=full"; do
+    for way in "FETCH_ONLY=1" "FORM=small" "FORM=full" "WORLD=fjord"; do
         rm -f "$work/gh.log"
         out="$(env "$way" "$script" 5 2>&1)"
         rc=$?
-        [[ $rc -eq 1 && "$out" == "$theirs" && ! -e "$work/docker.log" ]] && ! grep -q "^run " "$work/gh.log"
+        [[ $rc -eq 1 && "$out" == "$theirs" && ! -e "$work/docker.log" && ! -e "$KEPT_WORLDS" ]] && ! grep -q "^run " "$work/gh.log"
         check "refused, with $way: a pull request whose repository is $other" $?
     done
 done
@@ -145,6 +146,48 @@ rm -f "$work/docker.log"
 out="$("$script" 5 silo-kill 2>&1)"
 grep -q "docker compose -f compose.yml up --remove-orphans" "$work/docker.log" 2>/dev/null
 check "the start removes the other form's containers" $?
+
+# A named world (tools/kept-world.sh, tested in kept-world.test.sh) changes nothing for a start without a name.
+rm -f "$work/docker.log"
+out="$("$script" 5 2>&1)"
+rc=$?
+[[ $rc -eq 0 && ! -e "$KEPT_WORLDS" && "$(cat "$work/docker.log")" == "docker compose -f compose.yml down -v
+docker compose -f compose.yml up --remove-orphans" ]]
+check "without a name the calls to docker are as before" $?
+
+# The database that the stub docker is asked to make.
+touch "$dir/compose.world.yml"
+echo 1 >"$dir/world-form"
+cat >"$work/bin/docker.world" <<STUB
+#!/usr/bin/env bash
+[[ "\$*" == *docker-ensure-initdb.sh* ]] && echo 17 >"\$WORLD_DATA/PG_VERSION"
+exec "$work/bin/docker.plain" "\$@"
+STUB
+chmod +x "$work/bin/docker.world"
+mv "$work/bin/docker" "$work/bin/docker.plain"
+mv "$work/bin/docker.world" "$work/bin/docker"
+rm -f "$work/docker.log"
+out="$(WORLD=fjord WORLD_NEW=1 "$script" 5 silo-kill 2>&1)"
+rc=$?
+files="-f compose.yml -f compose.world.yml"
+[[ $rc -eq 0 && "$(grep -v "docker ps" "$work/docker.log")" == "docker compose $files config --images postgres
+docker compose $files run --rm --no-deps --entrypoint docker-ensure-initdb.sh postgres
+docker compose $files down -v
+docker compose $files up --remove-orphans" ]]
+check "with a name both files are read" $?
+[[ "$(tail -n 1 <<<"$out")" == "the cluster has stopped; start it again with: WORLD=fjord tools/cluster.sh 5 silo-kill" ]]
+check "the line that says how to start again names the world, without WORLD_NEW" $?
+
+mkdir -p "$work/installed"
+cp "$script" "$work/installed/cluster.sh"
+rm -f "$work/docker.log"
+out="$(WORLD=fjord "$work/installed/cluster.sh" 5 2>&1)"
+rc=$?
+[[ $rc -eq 1 && "$out" == "kept-world.sh is not beside cluster.sh; install it too" && ! -e "$work/docker.log" ]]
+check "without kept-world.sh beside it, a named world is refused" $?
+"$work/installed/cluster.sh" 5 >/dev/null 2>&1
+grep -q "docker compose -f compose.yml up" "$work/docker.log" 2>/dev/null
+check "without kept-world.sh beside it, a start without a name is as before" $?
 
 echo "ok $passed of $total"
 [[ $passed -eq $total ]]

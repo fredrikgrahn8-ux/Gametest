@@ -96,6 +96,24 @@ public class CellThingsTests
         return cell;
     }
 
+    // Small crates of 96 g, numbered from 1, that a member takes a slot with and hardly feels.
+    private static Cell NearSmall(int count)
+    {
+        var small = new CrateRecipe(100, 100, 100, 6, 300, 1);
+        var cell = new Cell { GroundThings = [.. Enumerable.Range(1, count).Select(id => (id, 100, 0, small))] };
+        cell.Join(1, new State(0, 0, 0), "abc");
+        cell.Join(2, new State(200, 0, 0), "abc");
+        return cell;
+    }
+
+    private static void PickUpAll(Cell cell, int player, IEnumerable<int> things)
+    {
+        foreach (var id in things)
+        {
+            cell.Settle(cell.TryPickUp(player, id, 1).Booking!.Key, BookOutcome.Booked, 2);
+        }
+    }
+
     private static Cell Carrying(int player, int thing, params (int Id, int XCm, int ZCm)[] crates)
     {
         var cell = Near(crates);
@@ -168,16 +186,31 @@ public class CellThingsTests
     }
 
     [Fact]
-    public void ASecondFirstCrateIsTooBigAndNothingIsBooked()
+    public void ASixthFirstCrateIsTooHeavyAndNothingIsBooked()
     {
-        var cell = Carrying(1, 1, (1, 100, 0), (2, -100, 0));
+        var cell = Near([.. Enumerable.Range(1, 6).Select(id => (id, 100, 0))]);
+        PickUpAll(cell, 1, Enumerable.Range(1, 5));
 
-        var action = cell.TryPickUp(1, 2, 9);
+        var action = cell.TryPickUp(1, 6, 9);
 
         Assert.Null(action.Booking);
-        Assert.Equal(ThingRefusal.TooBig, action.Refusal);
-        Assert.False(cell.IsPending(2));
-        Assert.Equal([2], cell.GroundThings.Select(t => t.Id));
+        Assert.Equal(ThingRefusal.TooHeavy, action.Refusal);
+        Assert.False(cell.IsPending(6));
+        Assert.Equal([6], cell.GroundThings.Select(t => t.Id));
+    }
+
+    [Fact]
+    public void ASeventeenthThingHasNoSlotAndNothingIsBooked()
+    {
+        var cell = NearSmall(17);
+        PickUpAll(cell, 1, Enumerable.Range(1, 16));
+
+        var action = cell.TryPickUp(1, 17, 9);
+
+        Assert.Null(action.Booking);
+        Assert.Equal(ThingRefusal.NoSlot, action.Refusal);
+        Assert.False(cell.IsPending(17));
+        Assert.Equal([17], cell.GroundThings.Select(t => t.Id));
     }
 
     [Fact]
@@ -192,10 +225,11 @@ public class CellThingsTests
     [Fact]
     public void ACratePendingForTheSameMemberCountsInItsBackpack()
     {
-        var cell = Near((1, 100, 0), (2, -100, 0));
+        var cell = NearSmall(17);
+        PickUpAll(cell, 1, Enumerable.Range(1, 15));
 
-        Assert.NotNull(cell.TryPickUp(1, 1, 3).Booking);
-        Assert.Equal(ThingRefusal.TooBig, cell.TryPickUp(1, 2, 4).Refusal);
+        Assert.NotNull(cell.TryPickUp(1, 16, 3).Booking);
+        Assert.Equal(ThingRefusal.NoSlot, cell.TryPickUp(1, 17, 4).Refusal);
     }
 
     [Fact]
@@ -356,13 +390,13 @@ public class CellThingsTests
     }
 
     [Fact]
-    public void AHandOverToAFullBackpackIsTooBig()
+    public void AHandOverToAFullBackpackHasNoSlot()
     {
-        var cell = Near((1, 100, 0), (2, 150, 0));
-        cell.Settle(cell.TryPickUp(1, 1, 1).Booking!.Key, BookOutcome.Booked, 2);
-        cell.Settle(cell.TryPickUp(2, 2, 1).Booking!.Key, BookOutcome.Booked, 2);
+        var cell = NearSmall(17);
+        PickUpAll(cell, 1, [1]);
+        PickUpAll(cell, 2, Enumerable.Range(2, 16));
 
-        Assert.Equal(new ThingAction(null, ThingRefusal.TooBig), cell.TryGive(1, 1, 2, 9));
+        Assert.Equal(new ThingAction(null, ThingRefusal.NoSlot), cell.TryGive(1, 1, 2, 9));
     }
 
     [Fact]

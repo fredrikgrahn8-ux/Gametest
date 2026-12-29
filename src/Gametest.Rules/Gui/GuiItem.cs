@@ -21,7 +21,11 @@ public enum GuiKind
     /// <summary>The resting row of abilities: a mark, not counted among the things.</summary>
     Dots,
 
-    /// <summary>The open bag: its heading, then one item for each thing in it.</summary>
+    /// <summary>
+    /// The open bag: its heading, an item for each filled slot, the same for what stands beside it (<see cref="GuiItem.IsBeside"/>), the
+    /// line that throws away while something is held, and last the chosen one's own line or the question in its place. Or the
+    /// locker's or the bank's rows.
+    /// </summary>
     Bag,
 
     /// <summary>What the game says about the player for a moment: hit, refused, taken, or that it waits.</summary>
@@ -61,14 +65,29 @@ public enum GuiDo
     /// <summary>Puts the chosen thing in its place: the tool in hand, the suit on.</summary>
     PutOn,
 
-    /// <summary>Puts the chosen thing down.</summary>
-    PutDown,
+    /// <summary>Opens the bag with what stands beside it.</summary>
+    OpenBeside,
+
+    /// <summary>The chosen square goes over to the other side, bag or box.</summary>
+    Cross,
+
+    /// <summary>Yes: what is asked about is thrown away for good.</summary>
+    ThrowAway,
 
     /// <summary>Takes what fits out of a backpack that somebody left.</summary>
     Empty,
 
     /// <summary>Calls for help, once it has been held (<see cref="DistressFacts.Key"/> counts it).</summary>
     Call,
+
+    /// <summary>Logs out, once it has been held (<see cref="LeavingFacts.Key"/> counts it).</summary>
+    LogOut,
+
+    /// <summary>Stays, while a logout counts: every press says so.</summary>
+    Stay,
+
+    /// <summary>Goes in again, from a window that has no connection.</summary>
+    ComeBack,
 
     /// <summary>What the place at the outpost is for: takes the order, delivers, sells, or opens and closes the locker and the bank.</summary>
     Town,
@@ -110,7 +129,8 @@ public enum GuiPlace
 /// <param name="Facts">Short facts in the order they are read. For <see cref="GuiKind.Dots"/> the keys of the filled places.</param>
 /// <param name="Why">The words for one who is new, or null. A key in them stands in brackets: "Press [E]."</param>
 /// <param name="Progress">
-/// The line, 0 to 1, or null for none: how far the work has come, the time that is left of a countdown, or the lock.
+/// The line, 0 to 1, or null for none: how far the work has come, the time that is left of a countdown, the lock, or what the
+/// open bag weighs of the most that it holds.
 /// </param>
 public sealed record GuiItem(
     GuiKind Kind, GuiPlace Place, string Key, string Title, IReadOnlyList<string> Facts, string? Why, float? Progress)
@@ -120,7 +140,7 @@ public sealed record GuiItem(
     /// <summary>What stands over the facts at the far end: how far off the danger of a countdown is heard; empty for nothing.</summary>
     public string Reach { get; init; } = string.Empty;
 
-    /// <summary>What <see cref="Key"/> does, on a countdown: its title is the danger and not the way out. Empty for others.</summary>
+    /// <summary>What <see cref="Key"/> does, on a countdown and a question: the title is the danger, or what is asked, and not the way out. Empty for others.</summary>
     public string Action { get; init; } = string.Empty;
 
     /// <summary>What the key of <see cref="Action"/> does when it takes the tool out first; none when it answers.</summary>
@@ -170,6 +190,21 @@ public sealed record GuiItem(
 
     /// <summary>Whether the player's own figure lies on the ground under it: it stands higher then, and not over the body.</summary>
     public bool OverOneWhoLies { get; init; }
+
+    /// <summary>The square that it stands in, by <see cref="Spots"/>; null for what stands in none.</summary>
+    public int? Slot { get; init; }
+
+    /// <summary>Whether it is of what stands beside the bag: its heading, which has no square, or one of its squares.</summary>
+    public bool IsBeside { get; init; }
+
+    /// <summary>Whether it is the square whose thing is chosen; the line of its own that says more stands in no square.</summary>
+    public bool Chosen { get; init; }
+
+    /// <summary>
+    /// Where the line would go to, 0 to 1, without what is chosen in the open bag, or once that has changed places with what is
+    /// in the hand; it can be farther on than <see cref="Progress"/> then. Null for nothing to say of it.
+    /// </summary>
+    public float? Rest { get; init; }
 
     /// <summary>Whether it is an ability that can be used at once.</summary>
     public bool Ready { get; init; }

@@ -1,3 +1,4 @@
+using Gametest.Rules.Gui;
 using Godot;
 
 namespace Gametest.Client.Gui;
@@ -20,7 +21,9 @@ internal enum GuiTone
     /// <summary>The part of a line that is not reached yet.</summary>
     Unreached,
 
-    /// <summary>The light that goes along the line of the start.</summary>
+    /// <summary>
+    /// Half as strong: the light that goes along the line of the start, and what the chosen thing is of what the bag weighs.
+    /// </summary>
     Light,
 }
 
@@ -222,6 +225,12 @@ internal static class GuiStyle
     private static readonly StyleBoxFlat KeyBox = new() { AntiAliasing = true };
     private static readonly StyleBoxFlat KeyShape = new() { AntiAliasing = true };
 
+    private static readonly StringName ToneName = "tone";
+    private static readonly StringName LightestName = "lightest";
+    private static readonly StringName BlurName = "blur";
+    private static readonly StringName MarksName = "marks";
+    private static readonly StringName PixelName = "pixel";
+    private static readonly StringName ShadowName = "shadow";
     private static ShaderMaterial? shadowMaterial;
     private static ShaderMaterial? shapeMaterial;
     private static FontVariation? medium;
@@ -256,9 +265,9 @@ internal static class GuiStyle
     public static ShaderMaterial ShadowMaterial(GuiSizes sizes)
     {
         shadowMaterial ??= new ShaderMaterial { Shader = new Shader { Code = ShadowShader } };
-        shadowMaterial.SetShaderParameter("tone", DarkColour);
-        shadowMaterial.SetShaderParameter("lightest", LightestBehindWords);
-        shadowMaterial.SetShaderParameter("blur", sizes.ShadowLooksRound);
+        shadowMaterial.SetShaderParameter(ToneName, DarkColour);
+        shadowMaterial.SetShaderParameter(LightestName, LightestBehindWords);
+        shadowMaterial.SetShaderParameter(BlurName, sizes.ShadowLooksRound);
         return shadowMaterial;
     }
 
@@ -266,9 +275,9 @@ internal static class GuiStyle
     public static ShaderMaterial ShadowShapeMaterial(GuiSizes sizes, Texture2D marks)
     {
         shapeMaterial ??= new ShaderMaterial { Shader = new Shader { Code = ShadowShapeShader } };
-        shapeMaterial.SetShaderParameter("marks", marks);
-        shapeMaterial.SetShaderParameter("pixel", Vector2.One / sizes.Window);
-        shapeMaterial.SetShaderParameter("shadow", sizes.Shadow);
+        shapeMaterial.SetShaderParameter(MarksName, marks);
+        shapeMaterial.SetShaderParameter(PixelName, Vector2.One / sizes.Window);
+        shapeMaterial.SetShaderParameter(ShadowName, sizes.Shadow);
         return shapeMaterial;
     }
 
@@ -394,8 +403,20 @@ internal readonly record struct GuiSizes(Vector2 Window)
     /// <summary>The bag's left edge and top.</summary>
     public Vector2 BagAt => new(Px(173), Px(150));
 
-    /// <summary>The bag's width.</summary>
-    public float BagWidth => Px(690);
+    /// <summary>The backpack's width: eight squares side by side.</summary>
+    public float BagWidth => Px(1024);
+
+    /// <summary>The width of the locker's and the bank's rows, which stand in the bag's place.</summary>
+    public float RowsWidth => Px(690);
+
+    /// <summary>The narrowest that a square of the backpack is: where eight have no room there are four in a row.</summary>
+    public float SlotAtLeast => Px(120);
+
+    /// <summary>How high a square of the backpack is.</summary>
+    public float SlotHigh => Px(104);
+
+    /// <summary>The lowest that a square is with something open beside the bag, in a low window: a name of two words is read in it.</summary>
+    public float SlotLowest => (2 * LineOf(GuiText.Small)) + (2 * SmallGap);
 
     /// <summary>The length of the line that shows how much of the suit is left.</summary>
     public float SelfLine => Px(180);
@@ -484,6 +505,23 @@ internal readonly record struct GuiSizes(Vector2 Window)
 
     /// <summary>A key's height, which is also its width when its name is one letter.</summary>
     public float KeyHeight(GuiText text) => MathF.Round(Of(text) * 1.68f);
+
+    /// <summary>What the open bag has of the window, and what it is made of there.</summary>
+    /// <param name="at">Where it begins.</param>
+    /// <param name="width">How wide it is.</param>
+    /// <param name="bottom">Where all of it must end.</param>
+    public BagRoom BagRoom(Vector2 at, float width, float bottom) => new(at.X, at.Y, width, bottom)
+    {
+        Gap = ThingGap,
+        Heading = KeyHeight(GuiText.Key) + KeyGap,
+        Weighs = Line + KeyGap,
+        Row = KeyHeight(GuiText.Key) + (2 * KeyGap),
+        Air = SmallGap,
+        Line = Hairline,
+        WideAtLeast = SlotAtLeast,
+        HighAtLeast = SlotLowest,
+        High = SlotHigh,
+    };
 
     private float Px(float atDesignHeight) => MathF.Round(atDesignHeight * Scale);
 }

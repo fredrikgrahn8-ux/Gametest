@@ -1,0 +1,370 @@
+{
+  "title": {
+    "sv": "Fyra lagningar vid silon: larmet, tystnaden, brännaren och den som ligger nere",
+    "en": "Four mends at the silo: the alarm, the silence, the torch, and the one who is down"
+  },
+  "intro": "Fyra fel är lagade. Kamraten bredvid silon hörde inte larmet. Arbetet fortsatte att låta när servern var borta. Skärbrännaren brann vidare när låset arbetades. Och den som låg nere utan nödsignal fick rådet att starta spelet igen, fast det inte hjälpte. Ljuden själva är desamma som förut. Det är 4 meningar i en start, ungefär nio minuter med förberedelserna. Efter de två första stegen väntar du dessutom ungefär tio minuter på mig. En person räcker: du styr båda.",
+  "unlocks": "Därefter hör två som är ute tillsammans samma larm, och det som hörs och står på skärmen stämmer med det som händer.",
+  "english": "*#$PR mends what was heard and read wrongly at the silo.* The comrade now hears the alarm, the work goes silent while the server is gone, the torch goes quiet when the lock is worked, and one who is down for good is told so. One person plays both windows, and needs a window logged in on the development machine (the server).",
+  "system": "Windows",
+  "machine": "Windows (Ryzen 5 5600G)",
+  "who": "four mends at the silo (#$PR)",
+  "sentenceFiles": [
+    "sentences/alarm-heard.feature",
+    "sentences/silo-told-true.feature"
+  ],
+  "feel": "a how loud the alarm is beside the silo / b whether the silence is understood / c whether the words for the one who is down are clear: 1 to 5 each, or some words",
+  "untried": [
+    {
+      "id": "ear",
+      "what": {
+        "sv": "att lyssna: inget av det här har någon hört, bara mätt",
+        "en": "listening: nobody has heard any of this, only measured it"
+      }
+    }
+  ],
+  "holdsOn": [
+    {
+      "key": "E",
+      "rule": "src/Gametest.Rules/WorkHold.cs"
+    }
+  ],
+  "before": {
+    "minutes": 3,
+    "note": "Det första fönstret heter @Vänster och det andra @Höger. [F1] byter vilket du styr. Fönstret du *inte* styr låter med flit svagare, så lyssna alltid på det du styr. Använd gärna hörlurar. *Stäng alltid* med [Esc] och krysset, aldrig med Ctrl+C i PowerShell.",
+    "steps": [
+      {
+        "in": "github",
+        "file": {
+          "name": "sentences/alarm-heard.feature",
+          "text": "Feature: The alarm is heard by all at the silo, and no work is heard without a server\n\n  Scenario: The work goes silent while the server is gone\n    Given one of us working at the casing\n    When the server falls, and another takes over\n    Then the work breaks off when the screen says that the server is silent, and is heard again after\n\n  Scenario: I hear the alarm that my comrade sets off\n    Given my comrade working the lock, and me beside the silo with my hands free\n    When the lock counts to its end\n    Then I read that I hear an alarm, I hear it from the silo, and it is clearly weaker after my first steps away\n"
+        }
+      },
+      {
+        "in": "github",
+        "file": {
+          "name": "sentences/silo-told-true.feature",
+          "text": "Feature: What is heard and read at the silo is what happens there\n\n  Scenario: The torch goes quiet when the lock is worked\n    Given me holding E at the casing, and the torch heard\n    When the casing is open and the work goes on to the lock\n    Then the torch goes quiet, and I hear the tool for the lock\n\n  Scenario: One who is down without the distress signal is told that they stay down\n    Given a world without the distress signal, and my comrade hit until they fall\n    When I read the top of their window\n    Then it says \"You are down\" and \"You stay down\", and nothing of starting the game again\n"
+        }
+      },
+      {
+        "in": "chat",
+        "waits": true,
+        "until": "Skriv *en* gång, när båda filerna ligger där. Det tar ungefär tio minuter, och du behöver inte sitta kvar."
+      },
+      {
+        "in": "powershell",
+        "do": "öppna ett *nytt* fönster på Windows, eller ta det du redan spelar i."
+      },
+      {
+        "in": "powershell",
+        "do": "kör raden.",
+        "run": "$env:GAMETEST_SERVER",
+        "until": "Svaret ska börja med {fredrik@}. Är det tomt: säg till mig i chatten innan du går vidare."
+      },
+      {
+        "in": "server",
+        "do": "öppna ett andra fönster där du är inloggad på Linuxdatorn. Det kallas servern här nedanför."
+      }
+    ]
+  },
+  "ifStuck": "Hamnar du fel: stäng båda fönstren som i startens sista steg, vänta tills PowerShell svarar och kör startens rad från början. Det du redan har svarat står kvar. Händer det två gånger på samma ställe: välj *Håller inte* och skriv vad du såg och hörde.",
+  "starts": [
+    {
+      "title": {
+        "sv": "servern som faller, låset, larmet och skotten",
+        "en": "the server that falls, the lock, the alarm and the shots"
+      },
+      "minutes": 6,
+      "preset": "silo-kill",
+      "tried": [
+        {
+          "system": "Linux",
+          "date": "2026-12-27",
+          "by": "AI"
+        }
+      ],
+      "overview": [
+        {
+          "what": "Servern faller, 1 min",
+          "first": "arbetar med höljet",
+          "second": "väntar",
+          "you": "raden på servern, och håll [E]"
+        },
+        {
+          "what": "Höljet klart, 40 s",
+          "first": "arbetar snabbt",
+          "second": "väntar",
+          "you": "håll [E], och [1] när det räknar"
+        },
+        {
+          "what": "Låset och larmet, 25 s",
+          "first": "arbetar av sig självt",
+          "second": "lyssnar",
+          "you": "inget: larmet ska gå"
+        },
+        {
+          "what": "Den ene faller, 1,5 min",
+          "first": "arbetar av sig självt, och faller",
+          "second": "går fram och skjuter",
+          "you": "[Tab], och skjut fem eller sex gånger"
+        }
+      ],
+      "steps": [
+        {
+          "in": "server",
+          "do": "klistra in raden, men tryck *inte* Enter än. Den väntar 15 sekunder och slår sedan ut den server som silon ligger på.",
+          "run": "sleep 15; kill-cell-server.sh $PR 1"
+        },
+        {
+          "use": "menu"
+        },
+        {
+          "in": "both",
+          "do": "vänta tills landet och de två personerna syns i båda. Titta sedan överst. Står det {This window has no keys} i @Vänster: tryck [F1]. Nu styr du @Vänster.",
+          "to": "first",
+          "until": "Meningen ska stå i @Höger."
+        },
+        {
+          "in": "first",
+          "click": true,
+          "do": "tryck [E] när det står {Pick up the cutting torch}.",
+          "until": "Det ska stå {Take out the cutting torch} vid din person. Tryck sedan [Esc], så att musen släpps."
+        },
+        {
+          "in": "server",
+          "do": "tryck [Enter], och gå *direkt* tillbaka till @Vänster."
+        },
+        {
+          "in": "first",
+          "click": true,
+          "do": "håll [E]. Först tar du fram skärbrännaren, sedan hörs den skära. Håll kvar och lyssna.",
+          "up": [
+            "E"
+          ],
+          "shows": [
+            1
+          ],
+          "relies": [
+            "ear"
+          ],
+          "until": "Efter ungefär tio sekunder står det {The server is silent}. Då ska skärandet avbrytas en kort stund, ungefär en sekund, ibland mindre, och sedan börja igen. Brännaren hörs slockna och tändas. Brann det på utan avbrott håller det inte. Håll kvar [E] i fem sekunder till, och släpp.",
+          "looksWrong": "avbrottet är kort, för en annan server tar över. Stod det aldrig {The server is silent} gick bytet för fort: gör om steget. Gör om det också om du inte hann lyssna. Då trycker du först [Esc], väntar på raden {seen:} på servern och kör samma rad där en gång till."
+        },
+        {
+          "in": "first",
+          "do": "tryck [Esc], så att musen släpps."
+        },
+        {
+          "ask": 1
+        },
+        {
+          "in": "server",
+          "do": "titta. Rör inget.",
+          "until": "Vänta på raden som börjar med {seen:}."
+        },
+        {
+          "in": "first",
+          "click": true,
+          "do": "rulla mushjulet *ett* steg uppåt.",
+          "until": "På kortet ska det stå {fast}."
+        },
+        {
+          "in": "first",
+          "do": "håll [E].",
+          "holds": [
+            "E"
+          ],
+          "ready": {
+            "in": 10,
+            "at": "efter ungefär 10 s",
+            "sees": "Cut lost in",
+            "press": "1",
+            "missed": "höljet börjar om. Håll kvar [E] och svara när det räknar igen."
+          },
+          "until": "Håll kvar [E] tills det står {Bypass the lock}, ungefär 30 s senare, och släpp inte då heller. *Lyssna just då*: skärbrännarens väsande ska tystna, och du ska höra ett annat verktyg i stället. Läs nästa steg under tiden.",
+          "shows": [
+            2
+          ],
+          "relies": [
+            "ear"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "vänta tills det står {Alarm in}, efter ungefär 15 s. *Svara inte*: larmet ska gå. Håll kvar [E], tryck kort på [F1] och släpp sedan [E]. Nu styr du @Höger.",
+          "holds": [
+            "E"
+          ],
+          "to": "second",
+          "until": "I @Vänster ska det räkna vidare. Du har 10 sekunder på dig, men det gör inget om larmet hinner gå först."
+        },
+        {
+          "in": "second",
+          "do": "stå still och lyssna.",
+          "until": "När det har räknat klart ska det stå {You hear an alarm} i @Höger, och larmet ska höras högt, från silon rakt framför dig.",
+          "shows": [
+            3
+          ],
+          "looksWrong": "i @Vänster kan det nu stå {goes on for you}. Det betyder att den andra arbetar vidare. Larmet ljuder i ungefär en minut."
+        },
+        {
+          "in": "second",
+          "do": "vrid dig med musen tills silon är rakt bakom dig, och gå rakt fram i ungefär fem sekunder med [W].",
+          "up": [
+            "W"
+          ],
+          "until": "Larmet ska bli tydligt svagare under de första stegen. Sedan ligger ett svagt larm kvar: det är @Vänster du hör, och det blir inte svagare.",
+          "shows": [
+            3
+          ]
+        },
+        {
+          "in": "second",
+          "do": "tryck [Esc], så att musen släpps."
+        },
+        {
+          "ask": 2
+        },
+        {
+          "ask": 3
+        },
+        {
+          "in": "second",
+          "click": true,
+          "do": "vrid dig om mot silon igen och gå tillbaka med [W], men sikta en bit *bredvid* den. Fortsätt förbi hörnet, tills silon inte längre är mellan er.",
+          "up": [
+            "W"
+          ],
+          "until": "Stanna när du ser den andra personen, som arbetar på andra sidan silon, utan något av silon framför."
+        },
+        {
+          "in": "second",
+          "do": "vrid dig så att den andra är rakt framför dig. Den är då nästan gömd bakom din egen person. Tryck [Tab] och stå stilla.",
+          "until": "Vid den andra står ett tal i procent. Vänta tills det är 100 %, ungefär 20 s. Skjuter du tidigare behövs fler skott.",
+          "looksWrong": "kommer inget tal är silon i vägen: gå några steg till förbi hörnet och tryck [Tab] igen."
+        },
+        {
+          "in": "second",
+          "do": "tryck [1], vänta tre sekunder, och tryck igen.",
+          "numbers": "shots",
+          "until": "Fortsätt tills det står {You are down} i @Vänster. Det blir fem eller sex skott.",
+          "looksWrong": "faller den andra inte efter åtta skott står silon emellan: den stoppar skott. Gå några steg till förbi hörnet."
+        },
+        {
+          "in": "both",
+          "do": "läs överst i @Vänster, i texten mitt på. Du behöver inte byta fönster.",
+          "shows": [
+            4
+          ],
+          "until": "Under {You are down} ska det stå {You cannot move or work. You stay down.} Där ska *inte* stå att du ska starta spelet igen.",
+          "looksWrong": "nere till vänster står det också {you are down}. Det är dräktens rad och är som förut."
+        },
+        {
+          "in": "second",
+          "do": "tryck [Esc], så att musen släpps."
+        },
+        {
+          "ask": 4
+        },
+        {
+          "use": "close"
+        }
+      ]
+    }
+  ],
+  "sentences": [
+    {
+      "title": {
+        "sv": "Arbetet tystnar medan servern är borta",
+        "en": "The work goes silent while the server is gone."
+      },
+      "given": {
+        "sv": "jag arbetar med höljet i @Vänster, och hör det",
+        "en": "I work at the casing in the first window, and hear it"
+      },
+      "when": {
+        "sv": "servern slås ut, och en annan tar över",
+        "en": "the server is killed, and another takes over"
+      },
+      "then": {
+        "sv": "arbetet avbryts när det står {The server is silent}, och hörs igen efteråt",
+        "en": "the work breaks off when it says {The server is silent}, and is heard again after"
+      }
+    },
+    {
+      "title": {
+        "sv": "Brännaren tystnar när låset arbetas",
+        "en": "The torch goes quiet when the lock is worked."
+      },
+      "given": {
+        "sv": "jag håller [E] vid höljet i @Vänster, och hör skärbrännaren",
+        "en": "I hold [E] at the casing in the first window, and hear the torch"
+      },
+      "when": {
+        "sv": "höljet är öppet och arbetet går över till låset, utan att jag släpper",
+        "en": "the casing is open and the work goes on to the lock, without my letting go"
+      },
+      "then": {
+        "sv": "tystnar brännaren, och jag hör verktyget för låset",
+        "en": "the torch goes quiet, and I hear the tool for the lock"
+      }
+    },
+    {
+      "title": {
+        "sv": "Kamraten hör larmet från silon",
+        "en": "The comrade hears the alarm from the silo."
+      },
+      "given": {
+        "sv": "den ena arbetar med låset i @Vänster, och jag står vid silon i @Höger med tomma händer",
+        "en": "one works at the lock in the first window, and I stand at the silo in the second with my hands free"
+      },
+      "when": {
+        "sv": "låset räknar klart utan svar, och jag sedan går därifrån",
+        "en": "the lock counts to its end unanswered, and I then walk away"
+      },
+      "then": {
+        "sv": "i @Höger står det {You hear an alarm}, larmet hörs från silon, och det blir tydligt svagare under de första stegen",
+        "en": "the second window says {You hear an alarm}, the alarm is heard from the silo, and it is clearly weaker after the first steps"
+      }
+    },
+    {
+      "title": {
+        "sv": "Den som ligger nere utan nödsignal får veta att den ligger kvar",
+        "en": "One who is down without the distress signal is told that they stay down."
+      },
+      "given": {
+        "sv": "en värld utan nödsignal, och @Höger siktar på den andra",
+        "en": "a world without the distress signal, and the second window aims at the other"
+      },
+      "when": {
+        "sv": "den andra har träffats tills den faller",
+        "en": "the other has been hit until they fall"
+      },
+      "then": {
+        "sv": "står det {You are down} och {You stay down} i @Vänster, och inget om att starta spelet igen",
+        "en": "the first window says {You are down} and {You stay down}, and nothing of starting the game again"
+      }
+    }
+  ],
+  "whenAllHold": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som en kommentar i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR)."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*. Jag läser svaret och säger till när det går att godkänna och merga."
+    }
+  ],
+  "whenOneDoesNot": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som det är i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR). *Merga inte*."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*. Jag lagar det som inte höll, och du spelar om starten."
+    }
+  ]
+}

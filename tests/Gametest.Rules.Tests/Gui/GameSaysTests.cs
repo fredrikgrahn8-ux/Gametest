@@ -1,3 +1,4 @@
+using Gametest.Logic.Outposts;
 using Gametest.Logic.Work;
 using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
@@ -37,6 +38,52 @@ public class GameSaysTests
         game.Look(default, 0);
         Assert.Equal(new Word(WordKind.Lost, GuiWords.NeverAnswered), game.Now(0));
         game.Look(Plays with { Up = false }, 0);
+        Assert.Equal(new Word(WordKind.Lost), game.Now(0));
+    }
+
+    // The server tells of the coming back again and again: when one walks, from every cell, and once the time is over.
+    [Fact]
+    public void BackHereIsSaidOnceAndNotInTown()
+    {
+        var game = new GameSays();
+        var back = new LeavingNow(LogOut.Seconds, 0, 1_300);
+        game.Take(back, 1_000);
+        game.Look(Plays with { GroundReady = false }, 0);
+        Assert.Equal(WordKind.MakingGround, game.Now(0)!.Kind);
+        game.Look(Plays, 20_000);
+        Assert.Equal(new Word(WordKind.BackHere), game.Now(20_000));
+        Assert.Equal("You are back where you were", GuiWords.Said(game.Now(20_000)!)!.Value.Title);
+        game.Look(Plays, 40_000);
+        Assert.Null(game.Now(40_000));
+        game.Take(back with { LeavesAt = 1_400 }, 1_100);
+        game.Look(Plays, 40_010);
+        Assert.Null(game.Now(40_010));
+
+        // Not to one who came in again in the town, also when they have walked out of it; nor to one who never left, whose time
+        // is over, or who lies there.
+        foreach (var (first, then) in new[]
+        {
+            (back with { SecondsHere = 0 }, back),
+            (back with { ReadyAt = 0 }, back with { ReadyAt = 0 }),
+            (back with { ReadyAt = 1_000 }, back with { ReadyAt = 1_000 }),
+            (back with { SecondsHere = -1 }, back),
+        })
+        {
+            game = new GameSays();
+            game.Take(first, 1_000);
+            game.Look(Plays, 0);
+            game.Take(then, 1_010);
+            game.Look(Plays, 10);
+            Assert.Null(game.Now(10));
+        }
+    }
+
+    // A window that has been in and gets no answer has lost its line: it can try again, and need not be started anew.
+    [Fact]
+    public void AWindowThatComesBackAndGetsNoAnswerHasLostItsConnection()
+    {
+        var game = new GameSays();
+        game.Look(new Link(false, false, false, false, false, 0) { WasIn = true }, 0);
         Assert.Equal(new Word(WordKind.Lost), game.Now(0));
     }
 
@@ -125,5 +172,42 @@ public class GameSaysTests
         game.ForgetJob();
         game.Told(done, 40_000);
         Assert.NotNull(game.Now(40_000));
+    }
+
+    // What one holds grows by a fetch too, and that has a word of its own (Emptied).
+    [Fact]
+    public void AFetchIsSaidOnce()
+    {
+        var game = new GameSays();
+        var lifts = new JobNow(3, 0, true, 0, Ore: 25, Step: 3, DoneSteps: 7) { Carried = 0 };
+        var done = new JobNow(4, 0, false, 0, Ore: 25, Step: 4, DoneSteps: 15) { Carried = 475 };
+        game.Told(lifts, 0);
+        game.Told(done, 100);
+        Assert.Equal(new Word(WordKind.OreTaken, 475) { Left = 25 }, game.Now(100));
+        game.Told(done with { Carried = 500, Ore = 0 }, 20_000);
+        Assert.Null(game.Now(20_000));
+    }
+
+    // The repair of a broken lock begins in the very turn of the lift. And what was carried before it is not counted as taken.
+    [Fact]
+    public void WhatTheLiftGaveIsSaidAlsoWhereTheLockIsLeftToMend()
+    {
+        var game = new GameSays();
+        var lifts = new JobNow(3, 0, true, 0, Ore: 1_000, Step: 3, DoneSteps: 7) { Carried = 100 };
+        var mend = new JobNow(0, 0, false, 0, Ore: 25, Step: 0, DoneSteps: 0) { Job = (byte)JobKind.Repair, Carried = 475 };
+        game.Told(lifts, 0);
+        game.Told(mend, 100);
+        Assert.Equal(new Word(WordKind.OreTaken, 375) { Left = 25 }, game.Now(100));
+
+        game.ForgetJob();
+        game.Told(lifts, 20_000);
+        game.Told(mend with { Ore = 0 }, 20_100);
+        Assert.Equal(new Word(WordKind.OreTaken, 475), game.Now(20_100));
+
+        // Who had room for none of it is told by the card.
+        game.ForgetJob();
+        game.Told(lifts, 40_000);
+        game.Told(mend with { Carried = 100 }, 40_100);
+        Assert.Null(game.Now(40_100));
     }
 }

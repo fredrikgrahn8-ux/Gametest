@@ -17,7 +17,7 @@ public sealed partial class Cell
     /// A member asks something of the bank (<see cref="BankAsk"/>). Returns the booking to send, and the thing is pending
     /// until <see cref="Settle"/>; or the refusal: the desk is out of reach; a deal of this member is on its way (busy); on
     /// a deposit, no carried pack or cassette has its full charge (one in a lit lamp has not); on a withdrawal, the account has fewer cells than it
-    /// holds, the vault has no such casing, or it is too heavy or too big. Ignored for a player that is not a member, one
+    /// holds, the vault has no such casing, or it is too heavy or has no slot. Ignored for a player that is not a member, one
     /// that is downed, a byte that asks nothing, and a world without the outpost.
     /// </summary>
     /// <param name="playerId">The player.</param>
@@ -88,8 +88,8 @@ public sealed partial class Cell
         thingId >= 1 && !pending.ContainsKey(thingId) && CellThings.IsCell(KindOf(thingId))
         && ChargeOf(thingId) == CellThings.CapacityWh(KindOf(thingId)) && LampOf(member) != thingId;
 
-    // Whether a thing is on its way over the bank's desk: no lamp draws from it then.
-    private bool IsAtDesk(int thingId) => pending.TryGetValue(thingId, out var move) && move.AtBank;
+    // Whether a carried thing is on its way out of the bag, over the bank's desk or anywhere else: no lamp draws from it then.
+    private bool IsOnItsWayOut(int thingId) => pending.TryGetValue(thingId, out var move) && move.Gives;
 
     // The ledger's answer to where the things are: each it names lies in the vault or does not.
     private void TakeVault(SortedDictionary<int, ThingOwner> ledger)

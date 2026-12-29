@@ -1,0 +1,39 @@
+namespace Gametest.Rules.Tests.Fights;
+
+/// <summary>A file in the form of cluster/fight.json with figures of the tests' own, all unlike those of the game's: a turned figure in the game breaks no test.</summary>
+internal static class OurFight
+{
+    /// <summary>The file's text: a suit of 200, a body of 50 and a pause of a second.</summary>
+    public const string Json = """
+        {
+          "pauseSeconds": 1.0, // a comment may stand in the file
+          "betweenRepliesSeconds": 0.8,
+          "pressKeptSeconds": 0.4,
+          "suitPoints": 200,
+          "bodyPoints": 50,
+          "harmVariesPercent": 20,
+          "heat": {
+            "coolsPerSecond": 3,
+            "costsFrom": 40,
+            "costsPercentAtFull": 40,
+            "overheatedFrom": 60,
+            "heavyHarmPercentWhenOverheated": 125
+          },
+          "lock": {
+            "growsPercentPerSecond": 80,
+            "growsPercentPerSecondOnOneStillAndSilent": 20,
+            "showsSecondsAfterAShot": 4.0,
+            "losesPercentPerPoint": 0.5
+          },
+          "stopped": {
+            "costsPercentOfHeat": 30,
+            "costsPercentOfRecovery": 60
+          },
+          "abilities": {
+            "controlledBurst": { "kind": "action", "harm": 21, "heat": 9, "recoverySeconds": 0 },
+            "coveringFire": { "kind": "heavy", "aimSeconds": 0.6, "harm": 100, "heat": 25, "recoverySeconds": 5.5 },
+            "coolingPulse": { "kind": "reply", "harm": 0, "heat": -20, "recoverySeconds": 9, "goesWhenOverheated": true }
+          }
+        }
+        """;
+}

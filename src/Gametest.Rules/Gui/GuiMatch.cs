@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Fights;
 using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
@@ -33,15 +34,20 @@ public static partial class GuiMatch
         ArgumentNullException.ThrowIfNull(sees);
         if (sees.Word is { Kind: WordKind.Connecting or WordKind.MakingGround or WordKind.Lost } waits)
         {
-            // The player is not in the world, and nothing there can be done.
-            return new GuiState { Word = waits };
+            return Outside(sees, waits);
         }
 
         // A server that is silent tells of no one: who saw or aimed a while ago may not any longer. One who is down can do
         // nothing here.
         var lies = LiesDown(sees) ?? sees.Suit?.Body == BodyState.Downed;
         var state = lies ? Lying(sees, Own(sees)) : sees.Suit?.Body == BodyState.Downed ? JustUp(sees, Own(sees)) : WithWhatToDo(sees, Own(sees));
-        if (state.Distress is not null)
+        if (lies)
+        {
+            // The server tells of the fall, of the logout and of the box that it shuts in messages of their own.
+            state = state with { Leaving = null, Beside = null, HeldSlot = null, ThrowsAway = null };
+        }
+
+        if (state.Distress is not null || state.Trial is not null)
         {
             // Nobody who lies there can follow an advice, and nothing more can happen to them: what notices or aims at them, and
             // what they have in the hands, is not told. What they hear is.
@@ -49,7 +55,9 @@ public static partial class GuiMatch
         }
 
         state = sees.Word?.Kind == WordKind.Silent ? state : state with { Notice = NoticeOf(sees), Heard = HeardOf(sees), Unnoticed = UnnoticedOf(sees), AimedAt = AimedAtOf(sees), Target = TargetOf(sees) };
-        return state with { InHand = InHandOf(sees, GuiNow.OneAnswers(state) ? null : state.Target) };
+        var answers = GuiNow.OneAnswers(state);
+        state = state with { OneIsBurst = !lies && !answers && IsBurst(sees, state.Target) };
+        return state with { InHand = InHandOf(sees, state.OneIsBurst, answers ? null : state.Target) };
     }
 
     // What the player can do where they stand, and what counts down there.
@@ -69,11 +77,19 @@ public static partial class GuiMatch
     // What is the player's own wherever they are.
     private static GuiState Own(ClientSees sees)
     {
-        var chosen = ChosenIn(sees)?.Id;
+        var slots = SlotsOf(sees);
+        var isEmpty = slots.Count == 0 && BoxOf(sees).Count == 0;
+        ThingCarried[] things = [.. InBag(sees)];
+        var inBag = BagSlotHere.Of(slots, things, sees.LampThingId);
         return new GuiState
         {
             InHandChanged = sees.NowMs - sees.InHandChangedAtMs < ChangedForMs,
-            Carried = [.. sees.Carried.Select(c => new Carried(c.Recipe, c.Place, c.ChargeWh, sees.BagOpen && c.Id == chosen))],
+            Carried = [.. sees.Carried.Select(c => new Carried(c.Recipe, c.Place, c.ChargeWh))],
+            Slots = inBag,
+            ChosenSlot = sees.BagOpen && !isEmpty ? Choose(sees, null) : null,
+            Beside = BesideOf(sees),
+            HeldSlot = sees.BagOpen && sees.HeldSpot is { } held && LiesAt(sees, held) is not null ? held : null,
+            ThrowsAway = sees.BagOpen && sees.AskedSpot is { } asked && GoesAway(sees, asked) is { } goes ? BagSlotHere.Of([goes], things)[0] : null,
             Coming = ComingOf(sees),
             BagOpen = sees.BagOpen || TownOf(sees) is { Open: true },
             Ore = sees.Ore,
@@ -89,6 +105,8 @@ public static partial class GuiMatch
             E = sees.E,
             CanHandOver = sees.CanHandOver,
             Suit = sees.Suit,
+            InFight = sees.Fight is not null,
+            Leaving = sees.Leaving,
             Lamp = LampOf(sees),
             Walks = sees.Pace?.Walks,
             PaceChanged = sees.NowMs - sees.Pace?.ChangedAtMs < ChangedForMs,
@@ -134,23 +152,43 @@ public static partial class GuiMatch
         return (tool, other.Hands) is (ThingKind.Tool, HandsHold.Tool) or (ThingKind.Torch, HandsHold.Torch) ? null : tool;
     }
 
-    /// <summary>The thing chosen in the bag: the one asked for, or the first when that one is not there.</summary>
+    /// <summary>
+    /// The thing chosen in the bag, which E puts in the hand or on: the first of the chosen slot, or of the first that is filled when nothing lies
+    /// in that one. Null for an empty bag, where the slot has ore, and when what is chosen lies beside the bag.
+    /// </summary>
     /// <param name="sees">What the client knows.</param>
     public static ThingCarried? ChosenIn(ClientSees sees)
     {
         ArgumentNullException.ThrowIfNull(sees);
-        return InBag(sees).FirstOrDefault(c => c.Id == sees.ChosenId) ?? InBag(sees).FirstOrDefault();
+        return SlotsOf(sees).FirstOrDefault(s => s.Index == Choose(sees, null)) is { Ids: [var first, ..] } ? InBag(sees).First(c => c.Id == first) : null;
     }
 
-    /// <summary>The thing before or after the chosen one, which the wheel goes to; the ends stay where they are.</summary>
+    /// <summary>
+    /// The square that is chosen when the pointer is somewhere, in the bag or beside it: the one under it when something lies there,
+    /// else the choice stays. A choice whose square has been emptied goes to the first that is filled on the same side, and to the
+    /// other side when none is; to be kept there it is asked for again, else what comes to lie in the old one takes it back.
+    /// </summary>
+    /// <param name="sees">What the client knows.</param>
+    /// <param name="at">The square under the pointer, or null for none.</param>
+    /// <returns>The square; where nothing lies the one before.</returns>
+    public static int Choose(ClientSees sees, int? at)
+    {
+        ArgumentNullException.ThrowIfNull(sees);
+        var filled = FilledOf(sees);
+        return at is { } pointed && filled.Contains(pointed) ? pointed
+            : filled.Count == 0 || filled.Contains(sees.ChosenSlot) ? sees.ChosenSlot
+            : filled.Where(f => Spots.IsInBag(f) == Spots.IsInBag(sees.ChosenSlot)).Append(filled[0]).First();
+    }
+
+    /// <summary>The filled square before or after the chosen one, which the wheel goes to: the bag's and then those beside it. The ends stay where they are.</summary>
     /// <param name="sees">What the client knows.</param>
     /// <param name="up">Whether the wheel was rolled up.</param>
-    /// <returns>Its id, 0 for an empty bag.</returns>
+    /// <returns>The slot; for an empty bag the one before.</returns>
     public static int ChooseNext(ClientSees sees, bool up)
     {
         ArgumentNullException.ThrowIfNull(sees);
-        var ids = InBag(sees).Select(c => c.Id).ToList();
-        return ids.Count == 0 ? 0 : ids[Math.Clamp(ids.IndexOf(ChosenIn(sees)!.Id) + (up ? -1 : 1), 0, ids.Count - 1)];
+        var filled = FilledOf(sees);
+        return filled.Count == 0 ? sees.ChosenSlot : filled[Math.Clamp(filled.IndexOf(Choose(sees, null)) + (up ? -1 : 1), 0, filled.Count - 1)];
     }
 
     /// <summary>The tool of a kind in the bag, or null.</summary>
@@ -196,17 +234,34 @@ public static partial class GuiMatch
         return Math.Abs(ahead) >= Math.Abs(right) ? (ahead >= 0 ? GuiSide.Ahead : GuiSide.Behind) : right > 0 ? GuiSide.Right : GuiSide.Left;
     }
 
-    // The tool's own, or the aimed shot while someone is marked and 1 answers nothing: today it needs no weapon.
-    private static IReadOnlyList<AbilityNow> InHandOf(ClientSees sees, Target? target)
+    // In a fight the weapon is there also while nobody is marked, so that the key can say so; but a tool in hand has 1 then, and
+    // a server that is silent hears of no shot.
+    private static bool IsBurst(ClientSees sees, Target? target) =>
+        sees.Fight is not null && sees.Word?.Kind != WordKind.Silent && (target is not null || sees.Carried.All(c => c.Place != GearPlace.Tool));
+
+    // The tool's own, or the shot: in a fight the burst, else the aimed shot while someone is marked and 1 answers nothing. Today neither needs a weapon.
+    private static IReadOnlyList<AbilityNow> InHandOf(ClientSees sees, bool burst, Target? target)
     {
-        if (target is not null)
+        if (burst)
+        {
+            return [GuiWords.ControlledBurst(NotBefore(sees, (int)Math.Ceiling(sees.Fight!.SecondsLeft(FightAbility.ControlledBurst, sees.NowMs))))];
+        }
+
+        if (target is not null && sees.Fight is null)
         {
             var turns = (sees.NowMs - sees.ShotAtMs) / TurnClock.TurnMilliseconds;
             var cools = GearText.SecondsLeft((int)Math.Max(0, AimedShot.CooldownTurns - Math.Min(turns, AimedShot.CooldownTurns)), 0);
-            return [GuiWords.AimedShot(sees.NowMs - sees.OneSpentAtMs < NumberKeys.AfterCountdownMs ? Math.Max(1, cools) : cools)];
+            return [GuiWords.AimedShot(NotBefore(sees, cools))];
         }
 
         return sees.Carried.FirstOrDefault(c => c.Place == GearPlace.Tool) is { } tool ? GuiWords.AbilitiesOf(CellThings.KindOf(tool.Recipe)) : [];
+    }
+
+    // Nor before one who has just come back may shoot, nor just after 1 was pressed for a countdown.
+    private static int NotBefore(ClientSees sees, int cools)
+    {
+        cools = Math.Max(cools, sees.Leaving?.ReadyInSeconds ?? 0);
+        return sees.NowMs - sees.OneSpentAtMs < NumberKeys.AfterCountdownMs ? Math.Max(1, cools) : cools;
     }
 
     private static Target? TargetOf(ClientSees sees) =>
@@ -270,6 +325,7 @@ public static partial class GuiMatch
         ByItself = job.Safely,
         HeldForYou = sees.HoldsOn,
         Holds = job.Carried,
+        Inside = job.Inside,
         Lock = job.LockNow is { } now && job.LockMax >= 1 ? new Durability(Math.Clamp(now, 0, job.LockMax), job.LockMax) : null,
     };
 
@@ -373,6 +429,11 @@ public static partial class GuiMatch
             : cells.Count == 0 ? new(LampIs.NoCell)
             : new(cells.Any(c => c.ChargeWh >= 1) ? LampIs.Lighting : LampIs.Empty);
     }
+
+    private static IReadOnlyList<BagSlot> SlotsOf(ClientSees sees) => sees.Slots.Count > 0 ? sees.Slots : new BagSlots().Look([.. InBag(sees)], sees.Ore);
+
+    // Every filled square, the bag's first and then those beside it.
+    private static List<int> FilledOf(ClientSees sees) => [.. SlotsOf(sees).Concat(BoxOf(sees)).Select(s => s.Index)];
 
     private static IEnumerable<ThingCarried> InBag(ClientSees sees) => sees.Carried.Where(c => c.Place == GearPlace.None);
 

@@ -1,0 +1,29 @@
+# Read only when a world is named (tools/cluster.sh with WORLD): the database lies in a folder that is kept.
+services:
+  postgres:
+    user: ${WORLD_USER:?}
+    # The order of text is plain C, laid down when a world is made: the system's own order may change with a later image,
+    # and the text indexes, the ledger's keys among them, would then be wrong.
+    environment:
+      POSTGRES_INITDB_ARGS: "--locale=C --encoding=UTF8"
+    # A clean stop took 0.3 s; the time is for a slow disk.
+    stop_grace_period: 60s
+    volumes:
+      - type: bind
+        source: ${WORLD_DATA:?}
+        target: /var/lib/postgresql/data
+        bind:
+          create_host_path: false
+    command: ["postgres", "-c", "listen_addresses=127.0.0.1", "-c", "max_wal_size=128MB", "-c", "min_wal_size=32MB"]
+  servicehost:
+    environment:
+      WORLD: ${WORLD:?}
+  gateway:
+    environment:
+      WORLD: ${WORLD:?}
+  cellserver-1:
+    environment:
+      WORLD: ${WORLD:?}
+  cellserver-2:
+    environment:
+      WORLD: ${WORLD:?}

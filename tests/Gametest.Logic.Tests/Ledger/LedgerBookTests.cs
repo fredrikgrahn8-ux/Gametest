@@ -313,6 +313,24 @@ public class LedgerBookTests
             book.Things());
     }
 
+    // Else a cell server that comes back with an older save would give it to who had it: what no answer names stays as it was.
+    [Fact]
+    public void WhatIsThrownAwayIsListedAsGone()
+    {
+        var book = new LedgerBook();
+        book.Book(Move("place-crate-1", "source:world-placed", "player:4", "crate-1"));
+        book.Book(Move("place-crate-2", "source:world-placed", "player:4", "crate-2"));
+        book.Book(Move("place-crate-3", "source:world-placed", "player:4", "crate-3"));
+
+        Assert.Equal(BookOutcome.Booked, book.Book(Move("throw-1", "player:4", "sink:thrown-away", "crate-1"), 5, 6));
+        Assert.Equal(BookOutcome.Booked, book.Book(Move("lose-2", "player:4", "sink:lost", "crate-2")));
+
+        Assert.Equal([new ThingHolding("crate-1", "sink:thrown-away", 0, 0), new ThingHolding("crate-3", "player:4", 0, 0)], book.Things());
+        Assert.Equal(new LedgerSum(0, 1, 1, 2), book.Sum("crate-1"));
+        Assert.Equal(BookOutcome.Lacking, book.Book(Move("again", "player:4", "player:5", "crate-1")));
+        Assert.Equal(BookOutcome.Invalid, book.Book(Move("back", "sink:thrown-away", "player:4", "crate-1")));
+    }
+
     [Fact]
     public void APlaceIsKeptOnlyForTheGround()
     {

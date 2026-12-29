@@ -95,6 +95,26 @@ public class OutpostSightTests
     }
 
     [Fact]
+    public void APlainBoxIsInTheWayFromEverySideAndSolidAllThrough()
+    {
+        var sight = OutpostSight.Of([(new Vector3(10, -1, 20), new Vector3(18, 3, 24)), (new Vector3(30, 0, 20), new Vector3(31, 1, 21))]);
+        var middle = new Vector3(14, 1, 22);
+
+        Assert.Equal(0.5f, sight.Free(middle - (8 * Vector3.UnitX), middle), 3);
+        Assert.Equal(0.5f, sight.Free(middle + (8 * Vector3.UnitX), middle), 3);
+        Assert.Equal(0.5f, sight.Free(middle - (4 * Vector3.UnitZ), middle), 3);
+        Assert.Equal(0.5f, sight.Free(middle + (4 * Vector3.UnitZ), middle), 3);
+        Assert.Equal(0.5f, sight.Free(middle + (4 * Vector3.UnitY), middle), 3);
+        Assert.True(sight.IsIn(middle));
+        Assert.True(sight.IsIn(new Vector3(30.5f, 0.5f, 20.5f)));
+
+        // Over it, beside it and between the two there is nothing.
+        Assert.Equal(1f, sight.Free(new Vector3(5, 3.1f, 22), new Vector3(25, 3.1f, 22)), 3);
+        Assert.Equal(1f, sight.Free(new Vector3(24, 0.5f, 10), new Vector3(24, 0.5f, 30)), 3);
+        Assert.False(sight.IsIn(new Vector3(24, 0.5f, 20.5f)));
+    }
+
+    [Fact]
     public void InTheOpenYardNothingIsInTheWay()
     {
         var head = new Vector3(4, (float)OutpostSlope.Height(4, 2) + 1.5f, 2);

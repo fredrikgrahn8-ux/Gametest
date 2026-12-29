@@ -17,11 +17,46 @@ public static partial class GuiNow
         : silo!.BegunByOther ? GuiDo.TakeOver
         : GuiDo.Work;
 
-    private static Draft OfSiloDone(SiloHere silo)
+    // What the lift left, and whether there is room for it. A server that does not say what one holds gives none away.
+    private static bool HasRest(SiloHere silo) => IsLifted(silo) && silo is { Ore: > 0, Holds: not null };
+
+    private static string? RestInside(SiloHere silo) => HasRest(silo) ? GuiWords.OreInside(silo.Ore) : null;
+
+    private static int RestThatFits(GuiState state) => state.Silo is { Pause: not JobPause.OutOfReach } silo && HasRest(silo)
+        ? Math.Min(silo.Ore, Backpack.RoomForOre([.. Loose(state).Select(Packed.Of)], state.Ore))
+        : 0;
+
+    private static BackpackFit NoMoreOre(GuiState state) => Backpack.WhyNoMoreOre([.. Loose(state).Select(Packed.Of)], state.Ore);
+
+    // Whether something can be had out of it here, by one who has room for it or not.
+    private static bool HasAnything(SiloHere silo) => silo.Pause != JobPause.OutOfReach && (HasRest(silo) || HasThings(silo));
+
+    private static bool HasThings(SiloHere silo) => IsLifted(silo) && silo is { Inside: > 0, Holds: not null };
+
+    // It is opened and nothing is taken. That there is no room is said of the ore alone: what a thing weighs is seen in there.
+    private static Draft OfOpening(GuiState state, SiloHere silo) => Card(
+        DoKey,
+        GuiWords.OpenSilo,
+        Said(GuiWords.LiesInside(silo.Ore, silo.Inside), HasRest(silo) && RestThatFits(state) < 1 ? GuiWords.WhyNoRoom(NoMoreOre(state)) : null),
+        null,
+        GuiDo.OpenBeside);
+
+    private static Draft OfSiloDone(GuiState state, SiloHere silo)
     {
+        if (HasAnything(silo))
+        {
+            return OfOpening(state, silo);
+        }
+
         if (silo.Job == JobKind.Repair)
         {
-            return Card(string.Empty, GuiWords.LockMended, silo.Lock is { } mended ? [GuiWords.LockNow(mended)] : [], GuiWords.LockMendedWhy);
+            return Card(string.Empty, GuiWords.LockMended, silo.Lock is { } mended ? [GuiWords.LockNow(mended)] : [], GuiWords.LockMendedWhy) with { AltFact = RestInside(silo) };
+        }
+
+        // From too far away.
+        if (HasRest(silo) || HasThings(silo))
+        {
+            return Card(string.Empty, GuiWords.SiloOpen, [silo.Inside > 0 ? GuiWords.LiesInside(silo.Ore, silo.Inside) : GuiWords.OreInside(silo.Ore), GuiWords.StepCloser], GuiWords.StepCloserWhy);
         }
 
         IReadOnlyList<string> facts = silo.Holds switch
@@ -41,11 +76,13 @@ public static partial class GuiNow
     private static Draft OfWayHome(GuiState state, SiloHere silo, Goal goal)
     {
         var card = Card(string.Empty, GuiWords.GoalTitle(goal.What), [GuiWords.WhereAndHowFar(goal.Side, goal.Metres)], GuiWords.WayHomeWhy(goal.What));
-        return silo.Finished || !MayWork(silo) || IsComrades(silo)
-            ? card
+        var inside = RestInside(silo);
+        return silo.Finished || !MayWork(silo) || IsComrades(silo) || ReadyIn(state) is not null
+            ? card with { AltFact = inside }
             : new(
                 card.Item with { Does = GuiDo.TakeOver, Title = GuiWords.WayHomeShort(goal.What), Aside = GuiWords.OrMendShort(MustLetGo(state, GuiDo.TakeOver)) },
-                card.Item with { Does = GuiDo.TakeOver, Aside = GuiWords.OrMend(MustLetGo(state, GuiDo.TakeOver)) });
+                card.Item with { Does = GuiDo.TakeOver, Aside = GuiWords.OrMend(MustLetGo(state, GuiDo.TakeOver)) },
+                AltFact: inside);
     }
 
     // First whose the step is, then what stands in the way of it, then the work itself.
@@ -62,6 +99,12 @@ public static partial class GuiNow
         if (IsComrades(silo))
         {
             return Card(string.Empty, title, [GuiWords.ComradeIsAtIt], GuiWords.ComradeIsAtItWhy(silo), DoesHeld(silo));
+        }
+
+        // One who has just come back holds nothing yet: the seconds stand in place of the key. A hold begins by itself after them.
+        if (ReadyIn(state) is { } seconds)
+        {
+            return Card(string.Empty, title, [GuiWords.ReadyIn(seconds)], null, DoesHeld(silo));
         }
 
         var (happens, tool) = (Happens(silo), ToolFor(silo));
@@ -210,8 +253,8 @@ public static partial class GuiNow
             return [];
         }
 
-        // Beside the way home the lock's steps would say something else than the card, unless a comrade is at them.
-        if (!screen.More && !silo.Working && state.Goal is not null && IsLifted(silo) && !IsComrades(silo))
+        // Beside the way home, or the ore that is left, the lock's steps would say something else than the card, unless a comrade is at them.
+        if (!screen.More && !silo.Working && (state.Goal is not null || RestThatFits(state) > 0) && IsLifted(silo) && !IsComrades(silo))
         {
             return [];
         }
@@ -238,11 +281,11 @@ public static partial class GuiNow
     }
 
     // It always stops a run. It begins none at the lift, at a comrade's step, from too far away or while the player works
-    // by hand, nor while something counts or sounds, or someone would hear it.
+    // by hand, nor while something counts or sounds, someone would hear it, or one has just come back.
     private static bool KDoes(GuiState state, SiloHere silo) =>
         silo.ByItself || (silo.Steps[silo.StepsDone].Hands == 1
             && silo is { Working: false, SomeoneHears: false, ComradeIsHere: false, Pause: not JobPause.OutOfReach }
-            && state is { AlarmSounds: false, Countdown: null });
+            && state is { AlarmSounds: false, Countdown: null } && ReadyIn(state) is null);
 
     private static GuiItem Line(string title, params string[] facts) => new(GuiKind.Steps, GuiPlace.Left, string.Empty, title, facts, null, null);
 

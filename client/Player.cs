@@ -29,9 +29,11 @@ public partial class Player : Node3D
 
     private PersonAct acts;
     private Action? undress;
+    private Label3D? label;
     private NameLook? look;
     private string doing = "";
     private string? named;
+    private (string? Named, string Doing, int Number)? said;
 
     public void ShowId(int playerId)
     {
@@ -52,9 +54,8 @@ public partial class Player : Node3D
     /// <param name="seenBy">The camera.</param>
     internal void ShowName(string? name, bool shows, Camera3D seenBy)
     {
-        var label = GetNode<Label3D>("Id");
-        (look ??= new NameLook(label)).Be(name is not null, seenBy);
-        label.Visible = shows;
+        (look ??= new NameLook(Label)).Be(name is not null, seenBy);
+        Label.Visible = shows;
         named = name;
         SayName();
         KeepNameClear(seenBy, false);
@@ -68,14 +69,26 @@ public partial class Player : Node3D
     /// <param name="isFramed">Whether the frame stands round this player.</param>
     internal void KeepNameClear(Camera3D seenBy, bool isFramed)
     {
-        var label = GetNode<Label3D>("Id");
-        label.Offset = look is null || named is null ? Vector2.Zero
-            : named.Contains('\n') ? look.Above(Math.Max(0, AimFrame.Lift(seenBy, GlobalPosition, label.GlobalPosition)), 2)
-            : isFramed ? look.Above(AimFrame.Lift(seenBy, GlobalPosition, label.GlobalPosition), 1).Max(Vector2.Zero)
+        Label.Offset = look is null || named is null ? Vector2.Zero
+            : named.Contains('\n') ? look.Above(Math.Max(0, AimFrame.Lift(seenBy, GlobalPosition, Label.GlobalPosition)), 2)
+            : isFramed ? look.Above(AimFrame.Lift(seenBy, GlobalPosition, Label.GlobalPosition), 1).Max(Vector2.Zero)
             : Vector2.Zero;
     }
 
-    private void SayName() => GetNode<Label3D>("Id").Text = named ?? (doing.Length == 0 ? $"player {Number}" : $"player {Number}\n{doing}");
+    // It is asked in every picture, and written only when it says something else than it did.
+    private void SayName()
+    {
+        if (said == (named, doing, Number))
+        {
+            return;
+        }
+
+        said = (named, doing, Number);
+        Label.Text = named ?? (doing.Length == 0 ? $"player {Number}" : $"player {Number}\n{doing}");
+    }
+
+    // Found once: it is asked for in every picture.
+    private Label3D Label => label ??= GetNode<Label3D>("Id");
 
     /// <summary>The player's number.</summary>
     internal int Number { get; private set; }
@@ -141,7 +154,7 @@ public partial class Player : Node3D
     /// <summary>Whether the name stands over the head: the own one says nothing with the quiet screen.</summary>
     public bool ShowsName
     {
-        set => GetNode<Label3D>("Id").Visible = value;
+        set => Label.Visible = value;
     }
 
     /// <summary>The speed the body is shown at, in metres per second: its movement and pace follow it.</summary>
@@ -150,6 +163,9 @@ public partial class Player : Node3D
         get => Body.ShownSpeed;
         set => Body.ShownSpeed = value;
     }
+
+    /// <summary>Which way the player goes, in degrees to the right of where it faces. The plain body goes straight ahead whatever this says; the highland's people do not.</summary>
+    internal double ShownWay { get; set; }
 
     /// <summary>The ground the feet stand on (<see cref="PlaceholderBody.Ground"/>).</summary>
     public IDrawnGround? Ground
