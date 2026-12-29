@@ -18,6 +18,9 @@ public class CellFightPressTests
     private const uint Pause = 10;
     private const uint Kept = 4;
 
+    // So many turns one who presses at a run has, to be seen to run no more.
+    private const uint Stops = 3;
+
     // A lock on one who stands still and has not fired is full after so many turns.
     private const uint FullOnStill = 50;
 
@@ -116,8 +119,7 @@ public class CellFightPressTests
         turn++;
         if (he == "runs")
         {
-            Assert.Equal(UpdateResult.Updated, cell.Update(One, new PlayerState(1, default)));
-            Assert.Equal(UpdateResult.Updated, cell.Update(One, new PlayerState(3, new(0, 100, 0))));
+            Runs(cell);
         }
         else if (he == "nobody marked")
         {
@@ -130,11 +132,130 @@ public class CellFightPressTests
         }
 
         cell.Press(One, ability, 9, turn);
+        for (var stop = he == "runs" ? turn + Stops : turn; turn < stop; turn++)
+        {
+            Assert.Empty(Turn(cell, turn)); // he may be about to stop
+        }
+
         Assert.Empty(cell.RunFight(turn));
         Assert.Equal([(One, No(9, why))], cell.AnswersToTell());
 
         cell.Tick(turn);
         Assert.Empty(Run(cell, turn, Kept + 1));
+        Assert.Equal(0u, ShotTurnOf(cell, One));
+    }
+
+    // He stops running and fires in the same movement. What the server was sent last is older than the press and shows a run still, so
+    // the press waits for the states that show him as he is.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(Stops)]
+    public void APressAsOneStopsRunningGoesInTheFirstTurnThatShowsIt(uint shown)
+    {
+        var (cell, turn) = Locked();
+        Runs(cell);
+        cell.Press(One, Burst, 7, turn + 1);
+        Assert.Empty(Run(cell, turn, shown));
+
+        StopsRunning(cell);
+        turn += shown + 1;
+        Assert.Equal([(One, Went(7))], Turn(cell, turn));
+        Assert.Equal((turn, turn + Pause), (ShotTurnOf(cell, One), cell.FighterOf(One)!.ActsFrom));
+
+        // Once, and of what is pressed beside it nothing is left either.
+        Assert.Empty(Run(cell, turn, 2 * Pause));
+        Assert.Equal(turn, ShotTurnOf(cell, One));
+    }
+
+    // It is no other wait than the one for the pause: it has one place, ends when that ends, and is over at once where nothing is kept.
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(2, 2)]
+    [InlineData(20, 3)]
+    public void WhoRunsOnWaitsNoLongerThanAPressIsKept(int kept, uint waits)
+    {
+        var (cell, turn) = Locked(Ours with { PressKeptTurns = kept });
+        Runs(cell);
+        cell.Press(One, Burst, 1, ++turn);
+        cell.Press(One, Burst, 2, turn);
+        var answers = Turn(cell, turn).OrderBy(a => a.Answer.Number).ToList();
+        Assert.Equal((One, No(2, FightRefusal.Pause)), answers[^1]);
+        answers.RemoveAt(answers.Count - 1);
+        for (var turns = 0u; turns < waits; turns++)
+        {
+            Assert.Empty(answers);
+            answers = Turn(cell, ++turn);
+        }
+
+        Assert.Equal([(One, No(1, FightRefusal.Runs))], answers);
+        StopsRunning(cell);
+        Assert.Empty(Run(cell, turn, 25));
+        Assert.Equal(0u, ShotTurnOf(cell, One));
+    }
+
+    // The run is over and the pause is not: both are waited for, and together no longer than the pause alone. A press that could not go in
+    // that time however soon he stops waits for nothing, and leaves its place.
+    [Fact]
+    public void TheRunAndThePauseAreWaitedForTogether()
+    {
+        var (cell, turn) = Locked();
+        var fired = turn + 1;
+        Presses(cell, fired, One, 1);
+        Runs(cell);
+        Run(cell, fired, Pause - Kept - 2);
+        Assert.Equal([(One, No(2, FightRefusal.Runs, Kept + 1))], Presses(cell, fired + Pause - Kept - 1, One, 2));
+
+        Assert.Empty(Presses(cell, fired + Pause - Kept, One, 3));
+        StopsRunning(cell);
+        Assert.Empty(Run(cell, fired + Pause - Kept, Kept - 1));
+        Assert.Equal([(One, Went(3))], Turn(cell, fired + Pause));
+    }
+
+    // What ends a press that waits for the pause ends this one too, and nothing of it goes off when he is seen to have stopped.
+    [Theory]
+    [InlineData("asks to log out", FightRefusal.Pause)]
+    [InlineData("is shot down", FightRefusal.Down)]
+    [InlineData("closes the window", FightRefusal.NobodyMarked)]
+    [InlineData("opens a new window", null)]
+    [InlineData("goes to another server and back", null)]
+    [InlineData("leaves, and another comes in", null)]
+    public void APressThatWaitsForOneToStopEndsAsAnyOther(string he, FightRefusal? told)
+    {
+        var (cell, turn) = Locked(logOut: true);
+        Runs(cell);
+        Assert.Empty(Presses(cell, ++turn, One, 7));
+        switch (he)
+        {
+            case "asks to log out":
+                cell.AskLogOut(One, on: true);
+                break;
+            case "is shot down":
+                new FightTurn(Ours, 1).Take(turn, cell.FighterOf(One)!, 99, 90_000, []);
+                break;
+            case "closes the window":
+                Assert.True(cell.WindowLeft(One));
+                break;
+            case "opens a new window":
+                Assert.True(cell.WindowBack(One));
+                break;
+            case "goes to another server and back":
+                cell.Adopt(cell.Release(One)!);
+                break;
+            default:
+                cell.Leave(One);
+                cell.Join(One, default, "abc");
+                Assert.Equal(Two, cell.Mark(One, turn));
+                break;
+        }
+
+        Assert.Equal(told is { } why ? [(One, No(7, why))] : [], Turn(cell, ++turn));
+        if (he is "asks to log out")
+        {
+            StopsRunning(cell);
+        }
+
+        Assert.Empty(Run(cell, turn, Pause));
         Assert.Equal(0u, ShotTurnOf(cell, One));
     }
 
@@ -411,8 +532,7 @@ public class CellFightPressTests
         cell.Join(One, he == "stands in town" ? Inside : default, "abc", condition: he == "lies there" ? new(0, BodyState.Downed) : null, returns: true);
         if (he == "runs")
         {
-            Assert.Equal(UpdateResult.Updated, cell.Update(One, new PlayerState(1, default)));
-            Assert.Equal(UpdateResult.Updated, cell.Update(One, new PlayerState(3, new(0, 100, 0))));
+            Runs(cell);
         }
 
         cell.Press(One, Burst, 1, 1);
@@ -585,6 +705,20 @@ public class CellFightPressTests
         cell.RunFight(turn);
         cell.Tick(turn);
         Assert.True(cell.FighterOf(whom)!.IsDown);
+    }
+
+    // Its last two states are a metre apart in two of its turns, 7.5 m a second; and then less than that, a jog, which counts as a walk.
+    private static void Runs(Cell cell)
+    {
+        Assert.Equal(UpdateResult.Updated, cell.Update(One, new PlayerState(1, default)));
+        Assert.Equal(UpdateResult.Updated, cell.Update(One, new PlayerState(3, new(0, 100, 0))));
+        Assert.Equal(Movement.Running, cell.MovementOf(One));
+    }
+
+    private static void StopsRunning(Cell cell)
+    {
+        Assert.Equal(UpdateResult.Updated, cell.Update(One, new PlayerState(5, new(0, 180, 0))));
+        Assert.Equal(Movement.Walking, cell.MovementOf(One));
     }
 
     private static uint ShotTurnOf(Cell cell, int who) => cell.Copies.Single(c => c.PlayerId == who).ShotTurn;

@@ -239,6 +239,15 @@ public class CellFightTests
         var (events, states) = Shoots(cell, ++turn, One);
 
         var goes = why == FightRefusal.None;
+        for (var step = 7; !goes && step <= 9; step++)
+        {
+            // One who runs is told so three turns later, for he may be about to stop. This one runs on.
+            Assert.Empty(cell.AnswersToTell());
+            Assert.Empty(events);
+            Moves(cell, One, 2 * (uint)step, new(0, step * stepCm, 0));
+            (events, states) = Turn(cell, ++turn);
+        }
+
         Assert.Equal((byte)why, Assert.Single(cell.AnswersToTell()).Answer.Why);
         Assert.Equal(goes ? 1 : 0, events.Count(e => e.Kind == FightEventKind.Went));
         Assert.Equal(goes ? new You(69, 0, 31) : new You(100, 0, 0), YouOf(states, Two));

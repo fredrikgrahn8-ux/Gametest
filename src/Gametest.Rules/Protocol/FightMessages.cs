@@ -17,7 +17,7 @@ public sealed record PressAbility(
 
 /// <summary>
 /// Server to client, reliable, to the presser only: whether a press went. It comes in the turn that is decided in: at once, or, for a
-/// press that came a little too early and is kept, when it goes.
+/// press that is kept since it came a little too early or since its player was still seen to run, when it goes or is given up.
 /// </summary>
 /// <param name="Number">The number of the press.</param>
 /// <param name="Why">Why it did not go, a <see cref="FightRefusal"/> as a byte; 0 when it went.</param>
