@@ -7,12 +7,44 @@ public class ShotWaitsTests
     public void AShotWaitsForTheStateThatSaysTheWorkIsLetGo()
     {
         var shot = new ShotWaits();
-        Assert.True(shot.Asks(0)); // no work has been told
+        Assert.False(shot.Told(works: false, 0));
+        Assert.True(shot.Asks(5)); // the last that was told is no work
         Assert.False(shot.Told(works: true, 10));
         Assert.False(shot.Asks(20));
         Assert.True(shot.Told(works: false, 60)); // now, and once
         Assert.False(shot.Told(works: false, 120));
         Assert.True(shot.Asks(130));
+    }
+
+    // It shares the way of the shot then, and comes before it. What is sent the other way keeps no order with the shot, and may be lost.
+    [Fact]
+    public void TheFirstStateWithFreeHandsAfterWorkMustArrive()
+    {
+        var shot = new ShotWaits();
+        shot.Told(works: false, 0);
+        foreach (var (works, mustArrive) in new[] { (false, false), (true, false), (true, false), (false, true), (false, false), (true, false), (false, true) })
+        {
+            Assert.Equal(mustArrive, shot.MustArrive(works));
+            Assert.Equal(mustArrive, shot.MustArrive(works)); // asking changes nothing
+            shot.Told(works, 0);
+        }
+    }
+
+    // A server that has just let one in has heard no state: the shot goes after the first, and does not wait for ever.
+    [Fact]
+    public void OnANewConnectionTheShotGoesAfterTheFirstState()
+    {
+        var shot = new ShotWaits();
+        Assert.False(shot.Asks(0));
+        Assert.True(shot.MustArrive(works: false));
+        Assert.True(shot.Told(works: false, 60));
+        Assert.False(shot.MustArrive(works: false));
+        Assert.True(shot.Asks(70));
+
+        var late = new ShotWaits();
+        Assert.False(late.Asks(0));
+        Assert.False(late.Told(works: false, ShotWaits.AtMostMs + 1));
+        Assert.True(late.Asks(600));
     }
 
     // However often the key is pressed while it waits, it is one shot.

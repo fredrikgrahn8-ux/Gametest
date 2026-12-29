@@ -1117,11 +1117,12 @@ public partial class Match : Node3D
         if (clientTurns.Tick(heldNow) is { } at)
         {
             lastSent = OwnState();
-            connection?.Send(pace.Tell(at, lastSent, lampWanted, workHeld, (byte)wayWanted, workHold.Presses));
+            var busy = HandsAreBusy;
+            connection?.Send(pace.Tell(at, lastSent, lampWanted, workHeld, (byte)wayWanted, workHold.Presses), shotWaits.MustArrive(busy));
 
-            // What that state said of the hands: a shot that waited for them goes after it.
+            // A shot that waited for free hands goes now: the state that says so went the same way as it, so the server has it first.
             var now = (long)Time.GetTicksMsec();
-            if (shotWaits.Told(HandsAreBusy, now))
+            if (shotWaits.Told(busy, now))
             {
                 SendShot(now);
             }

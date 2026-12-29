@@ -66,6 +66,19 @@ public class CellHandsBusyTests
         Assert.NotNull(cell.Fire(1));
     }
 
+    // The state that lets go is sent another way than the rest, and can come before one that was sent earlier and says work.
+    [Fact]
+    public void AnOlderStateThatComesLateDoesNotPutTheHandsBackToWork()
+    {
+        var cell = World();
+        Turns(cell, 1, 200, holds: false);
+        Turn(cell, 201, holds: true);
+        Says(cell, 203, holds: false);
+        Assert.Equal(UpdateResult.Ignored, cell.Update(1, PlayerState.Of(202, AtIt, false, true, (byte)WorkWay.Fast)));
+        Assert.False(cell.HandsAreBusy(1));
+        Assert.NotNull(cell.Fire(1));
+    }
+
     // It is held a step too far away, where the card says to step closer.
     [Fact]
     public void HeldOutOfReachIsNoWork()

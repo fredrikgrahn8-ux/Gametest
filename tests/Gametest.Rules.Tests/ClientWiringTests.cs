@@ -506,7 +506,12 @@ public partial class ClientWiringTests
         // Without a fight: refused by the window with the word, or held until the state that lets go is sent.
         InOrder(Body("private void Fire(ulong now)"), "outpost.RefusesShot(", "PressBurst(", "if (HandsAreBusy)", "(int)FightRefusal.HandsBusy", "return;", "if (shotWaits.Asks(", "SendShot((long)now);");
         InOrder(Body("private void SendShot(long now)"), "shotsAsked++;", "new Fire()", "shotAtMs = now;");
-        InOrder(Whole(Client("Match.cs"), "private void SendTick()"), "connection?.Send(pace.Tell(", "if (shotWaits.Told(HandsAreBusy, now))", "SendShot(now);");
+        InOrder(Whole(Client("Match.cs"), "private void SendTick()"), "var busy = HandsAreBusy;", "connection?.Send(pace.Tell(", "workHold.Presses), shotWaits.MustArrive(busy));", "if (shotWaits.Told(busy, now))", "SendShot(now);");
+
+        // The state that lets go takes the shot's own way, which alone keeps the order of the two.
+        var line = Client("Net/Connection.cs");
+        Assert.Contains("public void Send(PlayerState state, bool mustArrive = false) => SendPayload(Codec.Encode(state), mustArrive ? DeliveryMethod.ReliableOrdered : DeliveryMethod.Unreliable);", line, StringComparison.Ordinal);
+        Assert.Contains("public void SendReliable(IMessage message) => SendPayload(Codec.Encode(message), DeliveryMethod.ReliableOrdered);", line, StringComparison.Ordinal);
         InOrder(Whole(Client("Match.cs"), "private void LookAtWork(ulong now)"), "workHeld = workHold.Held;", "says.LookAtHands(HandsAreBusy, (long)now);");
 
         static string Whole(string file, string head) => file.IndexOf(head, StringComparison.Ordinal) is var at and > 0 ? file[at..file.IndexOf("\n    }\n", at, StringComparison.Ordinal)] : string.Empty;
