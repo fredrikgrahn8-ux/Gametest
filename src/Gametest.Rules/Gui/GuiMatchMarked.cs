@@ -18,7 +18,7 @@ public static partial class GuiMatch
             PointedKind.Thing => sees.Things.Any(t => t.Id == what.Id) && sees.Carried.All(c => c.Id != what.Id),
             PointedKind.Silo => sees.HasSilo,
             PointedKind.Place => sees.HasOutpost,
-            PointedKind.Buoy => sees.HasOutpost && BuoyLine.WithWorld.Any(b => b.Id == what.Id),
+            PointedKind.Buoy => BuoyLine.WithWorld.Any(b => b.Id == what.Id),
             _ => false,
         };
     }

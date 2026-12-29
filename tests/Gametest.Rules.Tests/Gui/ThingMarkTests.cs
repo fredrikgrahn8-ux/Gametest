@@ -66,9 +66,20 @@ public class ThingMarkTests
         Assert.Equal(default, After(Tool, Sees with { Things = [Sees.Things[1]] }));
         Assert.Equal(default, After(TheSilo, Sees with { HasSilo = false }));
         Assert.Equal(default, After(TheBoard, Sees with { HasOutpost = false }));
-        Assert.Equal(default, After(new(PointedKind.Buoy, 1), Sees with { HasOutpost = false }));
         Assert.Equal(default, After(new(PointedKind.Buoy, 99), Sees));
         Assert.Equal((Tool, Torch, TheSilo, TheBoard, new(PointedKind.Buoy, 1)), (After(Tool, Sees), After(Torch, Sees), After(TheSilo, Sees), After(TheBoard, Sees), After(new(PointedKind.Buoy, 1), Sees)));
+    }
+
+    // No click marks in silence: a buoy stands in every world, also in one without the town.
+    [Fact]
+    public void WhateverHasItsNameSaidIsThereToMark()
+    {
+        foreach (var sees in new[] { Sees, Sees with { HasOutpost = false }, Sees with { HasSilo = false }, Sees with { HasOutpost = false, HasSilo = false, Things = [] } })
+        {
+            var all = new[] { Tool, Torch, TheSilo, TheBoard }.Concat(BuoyLine.WithWorld.Select(b => new Pointed(PointedKind.Buoy, b.Id))).ToList();
+            Assert.Contains(all, what => GuiPointed.Says(sees, what) is not null);
+            Assert.All(all.Where(what => GuiPointed.Says(sees, what) is not null), what => Assert.Equal(what, After(what, sees)));
+        }
     }
 
     [Theory]
