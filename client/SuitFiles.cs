@@ -55,7 +55,7 @@ internal sealed class SuitFiles
     /// <summary>The slots that it has something in.</summary>
     public IReadOnlySet<GearSlot> Slots { get; private set; } = new HashSet<GearSlot>();
 
-    /// <summary>What is seen of the person's own parts with this on, by the parts' names: the hair under its hat, and from afar only what the whole suit leaves open.</summary>
+    /// <summary>What is seen of the person's own parts with this on, by the parts' names: the hair under its hat, if any is seen, and from afar only what the whole suit leaves open.</summary>
     public IReadOnlyDictionary<string, SuitForm> Body => body;
 
     /// <summary>Begins to read a suit's files for both people beside the frames, so that nothing stands still when the first of them comes.</summary>
@@ -140,7 +140,7 @@ internal sealed class SuitFiles
         }
 
         Slots = parts.Select(p => p.Slot).ToHashSet();
-        if (whole.Count != 3 || (!Measures.Sealed && !(body.ContainsKey("Far") && body.ContainsKey("Hair") && body.ContainsKey("Hair1"))))
+        if (whole.Count != 3 || (!Measures.Sealed && !(body.ContainsKey("Far") && body.ContainsKey("Hair") == body.ContainsKey("Hair1"))))
         {
             throw new FormatException($"the suit '{Suit.Word}' was not finished by tools/suits/finish.py");
         }

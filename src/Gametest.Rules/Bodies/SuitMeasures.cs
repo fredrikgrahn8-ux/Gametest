@@ -16,6 +16,15 @@ public sealed record SuitMeasures(double Sole, double Back, double HatHeight, do
     // Whatever is so far out is over something else than a mouth.
     private const double MostOverMouth = 0.08;
 
+    // With more than this under the butt the arms are not long enough.
+    private const double MostUnderStock = 0.12;
+
+    // Turned out by more than this the weapon no longer lies across the chest.
+    private const double MostTurned = 30;
+
+    // Farther in is the throat.
+    private const double MostInward = 0.03;
+
     /// <summary>The shapes that come when its wearer's joints are bent; none in a suit that is stiff there.</summary>
     public IReadOnlyList<SuitBend> Bends { get; init; } = [];
 
@@ -31,6 +40,9 @@ public sealed record SuitMeasures(double Sole, double Back, double HatHeight, do
     /// <summary>How far before the lips the front of what covers nose and mouth is, in metres; 0 where the mouth is bare.</summary>
     public double MouthOver { get; init; }
 
+    /// <summary>How much farther out than on the hunter's coat the butt of a weapon is held, in metres, for the stock to lie on what is worn and not in it; nothing where that is as thin as the coat.</summary>
+    public StockRoom Stock { get; init; }
+
     /// <summary>Reads the file.</summary>
     /// <exception cref="FormatException">It is not such a file, or says something that no suit has.</exception>
     public static SuitMeasures Read(string json)
@@ -44,10 +56,16 @@ public sealed record SuitMeasures(double Sole, double Back, double HatHeight, do
             {
                 Bends = BendsIn(root), Lamp = LampIn(root), Dyes = root.TryGetProperty("dyes", out var dyes) ? SuitDyes.In(dyes) : SuitDyes.Plain,
                 Sealed = root.TryGetProperty("sealed", out var closed) && closed.GetBoolean(), MouthOver = root.TryGetProperty("mouthOver", out var over) ? over.GetDouble() / 1000 : 0,
+                Stock = root.TryGetProperty("stock", out var stock) ? new StockRoom(stock[0].GetDouble() / 1000, stock[1].GetDouble() / 1000, At(stock, 2), At(stock, 3) / 1000) : default,
             };
             if (found.MouthOver is not (>= 0 and < MostOverMouth))
             {
                 throw new FormatException($"nobody has a cloth {found.MouthOver} m before the lips");
+            }
+
+            if (found.Stock is not { Raised: >= 0 and <= MostUnderStock, Carried: >= 0 and <= MostUnderStock, Turned: >= 0 and <= MostTurned, Inward: >= 0 and <= MostInward })
+            {
+                throw new FormatException($"nobody holds a weapon with {found.Stock.Raised} m under the stock, or carries it with {found.Stock.Carried} m and {found.Stock.Turned} degrees less across, or raises it {found.Stock.Inward} m nearer to the neck");
             }
 
             return found.Sole is >= 0 and < 0.06 && found.Back is > 0.05 and < 0.6 && hat.Length == 3
@@ -59,6 +77,9 @@ public sealed record SuitMeasures(double Sole, double Back, double HatHeight, do
             throw new FormatException("these are no measures of a suit", e);
         }
     }
+
+    // What a row says in this place, or nothing where it ends before.
+    private static double At(JsonElement row, int place) => place < row.GetArrayLength() ? row[place].GetDouble() : 0;
 
     private static double[] LampIn(JsonElement root)
     {
@@ -74,3 +95,10 @@ public sealed record SuitMeasures(double Sole, double Back, double HatHeight, do
             return Math.Abs(bend.To - bend.From) >= LeastBend ? bend : throw new FormatException($"the shape '{b.Name}' comes at once");
         })];
 }
+
+/// <summary>How much room a suit takes between the body and a weapon's stock, beyond what the hunter's coat takes, in metres.</summary>
+/// <param name="Raised">With the weapon up: the butt is still against the shoulder.</param>
+/// <param name="Carried">With the weapon let down: the stock lies along the chest, over whatever plate is there.</param>
+/// <param name="Turned">How many degrees less a weapon that is let down is turned in across the chest, so that it goes past what stands out in the middle of it.</param>
+/// <param name="Inward">How much nearer to the neck, in metres, the butt of a weapon that is up is held, so that it goes past the plates on the arm.</param>
+public readonly record struct StockRoom(double Raised, double Carried, double Turned = 0, double Inward = 0);

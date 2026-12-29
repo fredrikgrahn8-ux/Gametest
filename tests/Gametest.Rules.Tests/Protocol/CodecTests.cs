@@ -513,6 +513,10 @@ public class CodecTests
         Assert.Equal(borders, decoded.Borders);
     }
 
+    [Fact]
+    public void ClothesRoundTrip() =>
+        Assert.Equal(["medium", "heavy"], Assert.IsType<Clothes>(Codec.Decode(Codec.Encode(new Clothes(["medium", "heavy"])))).Worn);
+
     [Theory]
     [InlineData(5u)]
     [InlineData(null)]
@@ -970,7 +974,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsFortySix() => Assert.Equal(46, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsFortySeven() => Assert.Equal(47, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()
