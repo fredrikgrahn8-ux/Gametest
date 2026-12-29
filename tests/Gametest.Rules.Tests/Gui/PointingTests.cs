@@ -145,6 +145,23 @@ public class PointingTests
         static (int, int) InWorld(Vector3 at) => (Silo.XCm + (int)(at.X * 100), Silo.ZCm + (int)(at.Z * 100));
     }
 
+    // Two in one line, the nearer one hidden from the character alone: that the pointer goes on to the other would tell that there is nobody before it.
+    [Fact]
+    public void BehindOneWhoIsNotSeenNobodyIsSaid()
+    {
+        PointedBox[] both = [Person(Somebody, 0, -10), Person(Another, 0, -20)];
+        Assert.Equal(default, At(Camera, new(0, 1.5f, -10), both, sees: b => b.What == Another));
+        Assert.Equal(Somebody, At(Camera, new(0, 1.5f, -10), both, sees: b => b.What == Somebody));
+
+        // Nor when what hides the nearer one is lower than the line to the other: a thing far off, small as it looks, is asked for where it lies.
+        var small = new PointedBox(new(PointedKind.Thing, 5), new(0, 0, -60), 0.3f, 0.3f, 0.3f);
+        var low = Walls((new(-1, 0, -59), new(1, 0.35f, -58.9f)));
+        Vector3 over = new(0, 0.5f, -60);
+        Assert.Equal(small.What, At(Camera, over, [small, Person(Another, 0, -70)]));
+        Assert.Equal(default, At(Camera, over, [small, Person(Another, 0, -70)], free: low));
+        Assert.Equal(Another, At(Camera, over, [Person(Another, 0, -70)], free: low));
+    }
+
     [Theory]
     [InlineData(100, true)]
     [InlineData(100.1f, false)]

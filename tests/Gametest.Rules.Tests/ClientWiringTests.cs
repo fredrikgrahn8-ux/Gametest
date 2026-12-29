@@ -301,7 +301,7 @@ public partial class ClientWiringTests
     {
         var points = Mouse[Mouse.IndexOf("private bool PointsAtTheWorld => ", StringComparison.Ordinal)..].ReplaceLineEndings("\n");
         points = points[..points.IndexOf(";\n", StringComparison.Ordinal)];
-        foreach (var when in new[] { "Plays", "start?.IsSeen != false", "timeline is null", "lostBecause is null", "!finished", "!gamepadPlays", "!mouseHand.IsDown", "pointerAt is { } at" })
+        foreach (var when in new[] { "=> Plays && ", "start?.IsSeen != false", "timeline is null", "lostBecause is null", "!finished", "!gamepadPlays", "!mouseHand.IsDown", "pointerAt is { } at" })
         {
             Assert.Contains(when, points, StringComparison.Ordinal);
         }
