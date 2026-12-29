@@ -147,6 +147,69 @@ public class BagSquaresTests
         Assert.Equal(room.HighAtLeast, BagPlaces.WithBox(room, 15, 15, throws: false).Bag.High);
     }
 
+    // A press there is the window's: it lifts nothing, and turns nothing either.
+    [Theory]
+    [InlineData(1152, 648, false)]
+    [InlineData(1152, 648, true)]
+    [InlineData(960, 1080, false)]
+    [InlineData(960, 1080, true)]
+    public void AWindowCoversItsHeadingsAndTheAirBetween(int wide, int high, bool withSilo)
+    {
+        var room = RoomIn(wide, high, 0);
+        var places = OpenIn(room, withSilo, throws: true);
+        var (bag, line) = (places.Bag, places.Throw!);
+        List<(string What, float X, float Y)> all =
+        [
+            ("the bag's heading", bag.Left, places.BagHead), ("what it weighs", bag.Left + (bag.Width / 2), places.BagHead + room.Heading), ("the first square", bag.Left, bag.Top),
+            ("the last line of the last row", bag.Left + bag.Width, bag.Bottom), ("the chosen one", room.Left, places.Under), ("its end", room.Left + (room.Width / 2), places.Under + room.Row - 1),
+            ("the air over the line that throws away", line.Left, line.Top - 1), ("that line", line.Left, line.Top), ("its end", line.Left + line.Width - 1, line.Top + line.High - 1),
+        ];
+        if (places.Box is { } box)
+        {
+            all.AddRange([("the silo's heading", box.Left, places.BoxHead), ("the silo", box.Left, box.Top), ("its last square", box.Edge(4) - 1, box.Bottom - 1)]);
+            all.Add(box.Left > bag.Left ? ("the air between the two", bag.Edge(4) + (room.Gap / 2), bag.Top + bag.High) : ("the air between the two", bag.Left + 5, places.BagHead - (room.Gap / 2)));
+        }
+
+        Assert.All(all, p => Assert.True(places.Covers(p.X, p.Y), $"{p} is the world's"));
+
+        // While nothing is held its line is not there, and what is under the chosen one is the world.
+        var free = OpenIn(room, withSilo, throws: false);
+        Assert.True(free.Covers(room.Left, free.Under + room.Row - 1));
+        Assert.False(free.Covers(line.Left, line.Top));
+    }
+
+    [Theory]
+    [InlineData(1152, 648, false)]
+    [InlineData(1152, 648, true)]
+    [InlineData(960, 1080, false)]
+    [InlineData(960, 1080, true)]
+    public void BesideAWindowIsTheWorld(int wide, int high, bool withSilo)
+    {
+        var room = RoomIn(wide, high, 0);
+        foreach (var places in new[] { OpenIn(room, withSilo, throws: false), OpenIn(room, withSilo, throws: true) })
+        {
+            var right = places.Box is { } box ? Math.Max(places.Bag.Left + places.Bag.Width, box.Left + box.Width) + room.Line : places.Bag.Left + places.Bag.Width + room.Line;
+            var (top, bottom) = (room.Top, places.Throw is { } line ? line.Top + line.High : places.Under + room.Row);
+            foreach (var y in new[] { top, (top + bottom) / 2, bottom - 1 })
+            {
+                Assert.True(places.Covers(room.Left, y));
+                Assert.False(places.Covers(room.Left - 1, y));
+                Assert.True(places.Covers(right - 1, y));
+                Assert.False(places.Covers(right, y));
+            }
+
+            foreach (var x in new[] { room.Left, (room.Left + right) / 2, right - 1 })
+            {
+                Assert.True(places.Covers(x, top));
+                Assert.False(places.Covers(x, top - 1));
+                Assert.True(places.Covers(x, bottom - 1));
+                Assert.False(places.Covers(x, bottom));
+            }
+        }
+    }
+
+    private static BagPlaces OpenIn(BagRoom room, bool withSilo, bool throws) => withSilo ? BagPlaces.WithBox(room, 3, 2, throws) : BagPlaces.Alone(room, 3, throws);
+
     [Theory]
     [InlineData(1152, 648)]
     [InlineData(960, 1080)]

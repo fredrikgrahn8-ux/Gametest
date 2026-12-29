@@ -5,7 +5,7 @@ namespace Gametest.Client.Gui;
 
 /// <summary>
 /// Draws what <see cref="GuiNow"/> says is on the screen, and nothing else. What is new comes and what is gone goes in
-/// less than a fifth of a second; what only changes its words changes at once. It takes no clicks and no keys.
+/// less than a fifth of a second; what only changes its words changes at once. It takes no clicks and no keys, and says only what is where.
 /// </summary>
 public partial class GuiView : Control
 {
@@ -168,6 +168,19 @@ public partial class GuiView : Control
     /// <summary>What is at a place, by <see cref="Spots"/>, or null for nothing that can be pointed at.</summary>
     /// <param name="at">The place, in the view's pixels.</param>
     internal int? SlotAt(Vector2 at) => places?.SpotAt(at.X, at.Y);
+
+    /// <summary>Whether a place is on the open bag, on what is open beside it, or on the rows in its place.</summary>
+    /// <param name="at">The place, in the view's pixels.</param>
+    internal bool IsOnWindow(Vector2 at)
+    {
+        if (places is not null)
+        {
+            return places.Covers(at.X, at.Y);
+        }
+
+        var rows = Marks.Where(m => m.Part == GuiPart.Bag).Select(m => m.Box).ToList();
+        return rows.Count > 0 && rows.Aggregate((a, b) => a.Merge(b)).HasPoint(at);
+    }
 
     /// <summary>Shows the start's screen from now on, over all of the window, and no items.</summary>
     /// <param name="now">How far it has come.</param>

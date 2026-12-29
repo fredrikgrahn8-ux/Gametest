@@ -8,11 +8,13 @@ namespace Gametest.Rules.Tests;
 /// </summary>
 public partial class ClientWiringTests
 {
-    private static IReadOnlyList<string> Beside => ["MatchGui.cs", "Match.Sound.cs", "Match.Distress.cs", "Match.Heard.cs", "Match.Solids.cs", "Match.Trial.cs"];
+    private static IReadOnlyList<string> Beside => ["MatchGui.cs", "Match.Sound.cs", "Match.Distress.cs", "Match.Heard.cs", "Match.Solids.cs", "Match.Trial.cs", "Match.Mouse.cs"];
 
     private static string Match { get; } = ClientProject.RepoFile("client", "Match.cs");
 
     private static string OnScreen { get; } = ClientProject.RepoFile("client", "MatchGui.cs").ReplaceLineEndings("\n");
+
+    private static string Mouse { get; } = ClientProject.RepoFile("client", "Match.Mouse.cs").ReplaceLineEndings("\n");
 
     private static string Trial { get; } = ClientProject.RepoFile("client", "Match.Trial.cs");
 
@@ -107,24 +109,194 @@ public partial class ClientWiringTests
         Assert.Contains("connection?.SendReliable(ThingPick.Take(id));", gui, StringComparison.Ordinal);
     }
 
-    // Before the camera has the motion and before a click takes the mouse, which stays captured with the bag open.
+    // The pointer is free with the bag open too: on a window a button is the window's, at the event's own place, and beside it the world's.
     [Fact]
-    public void InTheOpenBagTheMouseIsThePointersAndNotTheCameras()
+    public void OnTheBagTheMouseIsTheBagsAndBesideItTheWorlds()
     {
-        string[] order =
-        [
-            "            case InputEventMouseMotion motion when PointsInBag:\n",
-            "                PointInBag(motion.Relative);\n                break;\n",
-            "            case InputEventMouseButton { ButtonIndex: MouseButton.Left } button when PointsInBag:\n                HandInBag(button.Pressed);\n                break;\n",
-            "            case InputEventMouseMotion motion when Input.MouseMode == Input.MouseModeEnum.Captured:\n                Look(motion.Relative.X",
-            "            case InputEventMouseButton { Pressed: true }:\n                Input.MouseMode = Input.MouseModeEnum.Captured;\n",
-        ];
-        var places = order.Select(o => Match.ReplaceLineEndings("\n").IndexOf(o, StringComparison.Ordinal)).ToArray();
+        Assert.Contains("mouseHand.Down(side, screen?.IsOnWindow(at) == true, now) == MouseDoes.OnWindow", InMouse("private void GoesDown("), StringComparison.Ordinal);
+        Assert.Contains("private bool PointsInBag => bagOpen && !Drags;", Mouse, StringComparison.Ordinal);
+        Assert.Contains("private bool Drags => mouseHand.Does is MouseDoes.Looks or MouseDoes.Turns;", Mouse, StringComparison.Ordinal);
+        Assert.Matches(@"else if \(PointsInBag\)\n +\{\n +PointInBag\(motion\.Position\);\n", InMouse("private void Moves("));
 
-        Assert.All(places, p => Assert.True(p > 0, "client/Match.cs no longer gives the mouse to the open bag the way this test reads it: change the test with it"));
-        Assert.Equal(places.Order(), places);
-        Assert.Contains("private bool PointsInBag => bagOpen && Input.MouseMode == Input.MouseModeEnum.Captured;", OnScreen, StringComparison.Ordinal);
-        Assert.DoesNotContain("Look(", Body("private void PointInBag(Vector2 by)"), StringComparison.Ordinal);
+        // Beside the squares nothing is under the pointer, though the drawn arrow stops at their edge.
+        var points = Body("private void PointInBag(Vector2 at)");
+        Assert.Contains("screen.Point(at);\n        pointsAtNothing = screen.SlotAt(at) is null;", points, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"\bLook\(", points);
+        Assert.Contains("screen?.PointedAt is not { } at ? chosenSlot : pointsAtNothing ? null : screen.SlotAt(at);", OnScreen, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void OnlyTheLeftButtonReachesTheBag()
+    {
+        const string AtTheBag = @"\n +PointInBag\(at\);\n +HandInBag\({0}\);";
+        Assert.Matches(@"== MouseDoes\.OnWindow && side == MouseSide\.Left\)\n +\{\n +PressOnWindow\(\);\n +if \(bagOpen\)\n +\{" + AtTheBag.Replace("{0}", "true", StringComparison.Ordinal), InMouse("private void GoesDown("));
+        Assert.Matches(@"if \(bagOpen && side == MouseSide\.Left && mouseHand\.Does == MouseDoes\.OnWindow\)\n +\{" + AtTheBag.Replace("{0}", "false", StringComparison.Ordinal), InMouse("private void GoesUp("));
+        Assert.Equal(2, MatchFiles.Sum(f => f.Split(" HandInBag(").Length - 1) - 1);
+    }
+
+    // It is hidden and held in a drag that turns the view, and at no other time.
+    [Fact]
+    public void ThePointerIsFreeButInADrag()
+    {
+        Assert.Matches(@"if \(Drags\)\n +\{\n +Input\.MouseMode = Input\.MouseModeEnum\.Captured;\n", InMouse("private void HoldPointer()"));
+        var sets = ClientProject.Code().Where(f => f.File != "WalkGround.cs").SelectMany(f => SetsTheMouse().Matches(f.Text).Select(m => (f.File, As: m.Groups[1].Value))).ToArray();
+        Assert.Equal([("Match.Mouse.cs", "Captured")], sets.Where(s => s.As == "Captured"));
+        Assert.Equal(["Match.Mouse.cs", "Match.cs"], sets.Select(s => s.File).Distinct().Order(StringComparer.Ordinal));
+        Assert.Equal([("Match.cs", "Visible")], sets.Where(s => s.File == "Match.cs"));
+        Assert.Contains("Input.MouseMode = Input.MouseModeEnum.Visible;", In(Match, "private void SetControls(bool value)"), StringComparison.Ordinal);
+    }
+
+    // The events of a picture have turned the camera already: the step, the figure and the camera of it have the same heading. The stick's turn comes after the step, as it did.
+    [Fact]
+    public void TheTurnIsTakenBeforeTheStepAndTheFigure()
+    {
+        var process = In(Match, "public override void _Process(double delta)");
+        string[] order = ["        LookAtWork(now);\n", "        LookAtMouse(delta);\n", "        wish = Plays", "            Look(turn, ", "            StickTurned(turn, delta);\n", "        own.Place(OwnFeet(), headingDegrees);\n"];
+        InOrder(process, order);
+        Assert.Contains("ComeRound(MouseDoes.Turns, delta);", InMouse("private void StickTurned("), StringComparison.Ordinal);
+
+        // One of the two brings it round in a picture, not both: it would go twice as fast.
+        Assert.Matches(@"if \(!StickTurns\)\n +\{\n +ComeRound\(mouseHand\.Does, delta\);\n", InMouse("private void LookAtMouse("));
+    }
+
+    // The focus gone, F1, Esc, the line lost, refused, the match over, and whatever covers it: the release is heard in none of them.
+    [Fact]
+    public void WhatEndsADragFreesThePointer()
+    {
+        var match = Match.ReplaceLineEndings("\n");
+        InOrder(InMouse("private void MouseIsLetGo(bool putBack = true)"), ["mouseHand.LetGo();", "bagHand.LetGo();", "gamepadPlays = false;", "FreePointer(putBack);"]);
+        Assert.Contains("@event.IsActionPressed(actionNames[\"hand_over\"]):\n                MouseIsLetGo();\n", match, StringComparison.Ordinal);
+        Assert.Contains("@event.IsActionPressed(actionNames[\"release_mouse\"]):\n                MouseIsLetGo();\n", match, StringComparison.Ordinal);
+        foreach (var place in new[] { "private void OnRefused(string reason)", "private void OnLost(string reason)", "public override void _ExitTree()" })
+        {
+            Assert.Contains("        MouseIsLetGo();\n", In(Match, place), StringComparison.Ordinal);
+        }
+
+        // One who has logged out is one whose line is lost.
+        Assert.Contains("lostBecause == AgainText.LoggedOut", ClientProject.RepoFile("client", "Match.Leaving.cs"), StringComparison.Ordinal);
+        Assert.Single(MatchFiles, f => f.Contains("lostBecause = ", StringComparison.Ordinal));
+
+        // The land is covered, or the window has not the controls.
+        Assert.Matches(@"if \(Plays\)\n +\{\n +mouseHand\.Look\(\(long\)Time\.GetTicksMsec\(\)\);\n +HoldPointer\(\);\n +\}\n +else\n +\{\n +MouseIsLetGo\(\);\n +\}", InMouse("private void LookAtMouse("));
+        Assert.Matches(@"case not null when !Plays:\n[^:]*break;\n +case not null when Mouse\(@event\):", In(Match, "public override void _UnhandledInput(InputEvent @event)"));
+    }
+
+    // It would be pulled out of the window that one has gone to. Also in the only window, and before the return for it.
+    [Fact]
+    public void TheFocusGoneDoesNotPullThePointerBack()
+    {
+        var told = In(Match, "public override void _Notification(int what)");
+        var alone = told.IndexOf("if (smoke || slot is null || timeline is not null)", StringComparison.Ordinal);
+        Assert.InRange(told.IndexOf("if (what == NotificationWMWindowFocusOut)\n        {\n            // Also in the only window, which keeps the controls: the button may come up in another.\n            MouseIsLetGo(putBack: false);\n", StringComparison.Ordinal), 1, alone);
+        Assert.InRange(told.IndexOf("if (what == NotificationWMWindowFocusIn)\n        {\n            mouseHand.Focused((long)Time.GetTicksMsec());\n", StringComparison.Ordinal), 1, alone);
+    }
+
+    // A warp while it is held moves nothing, and one that is seen is a jump.
+    [Fact]
+    public void ThePointerComesBackWhereItWas()
+    {
+        var frees = InMouse("private void FreePointer(bool putBack)");
+        Assert.Matches(@"if \(putBack && Input\.MouseMode == Input\.MouseModeEnum\.Captured\)\n +\{", frees);
+        InOrder(frees, ["Input.MouseMode = Input.MouseModeEnum.Hidden;", "Input.WarpMouse(wentDownAt);", "Input.MouseModeEnum.Visible"]);
+
+        // In a drag the engine says that the other button is at the middle of the window.
+        Assert.Matches(@"if \(Input\.MouseMode != Input\.MouseModeEnum\.Captured\)\n +\{\n +wentDownAt = at;\n", InMouse("private void GoesDown("));
+    }
+
+    [Fact]
+    public void NobodyWalksInAWorldThatIsGone()
+    {
+        Assert.Contains("private bool Playing => timeline is not null || ((hasControls || gamepadPlays) && lostBecause is null);", Match, StringComparison.Ordinal);
+        Assert.Contains("private Vector2 Asked() => Playing ? ", Match, StringComparison.Ordinal);
+    }
+
+    // Who works, or lies there, looks round with either button and with the stick, and stays as it was.
+    [Fact]
+    public void WhoWorksOrLiesThereTurnsOnlyTheCamera()
+    {
+        Assert.Contains("private bool StaysPut => workHeld || downed || distress.IsDown || LiesInTrial;", Mouse, StringComparison.Ordinal);
+        Assert.Contains("comesRound = TurnAbout.IsComingRound(comesRound, does, StaysPut, cameraYawOffset);", InMouse("private void ComeRound(MouseDoes does, double delta)"), StringComparison.Ordinal);
+        Assert.Equal(1, MatchFiles.Sum(f => f.Split("TurnAbout.IsComingRound(").Length - 1));
+        Assert.Equal(1, MatchFiles.Sum(f => f.Split("TurnAbout.ComesRound(").Length - 1));
+
+        var match = Match.ReplaceLineEndings("\n");
+        Assert.DoesNotContain("workHeld", In(Match, "private void Look(double turn, double tilt)"), StringComparison.Ordinal);
+        var stick = match.IndexOf("private bool StickLooks =>", StringComparison.Ordinal);
+        Assert.DoesNotContain("workHeld", match[stick..match.IndexOf(';', stick)], StringComparison.Ordinal);
+
+        // The picture in which the work begins turns nobody.
+        InOrder(match, ["        LookAtWork(now);\n", "        LookAtMouse(delta);\n"]);
+    }
+
+    // A drag can begin and end between two pictures, and the character comes all the way round after it all the same.
+    [Fact]
+    public void AFlickWithinOnePictureBringsTheCharacterRound()
+    {
+        Assert.Contains("private void HearTurn() => comesRound = mouseHand.Does == MouseDoes.Turns || (comesRound && mouseHand.Does != MouseDoes.Looks);", Mouse, StringComparison.Ordinal);
+        InOrder(InMouse("private void GoesUp("), ["mouseHand.Look(now);\n", "HearTurn();\n", "mouseHand.Up(side, now)"]);
+        Assert.Contains("HearTurn();", InMouse("private void GoesDown("), StringComparison.Ordinal);
+        InOrder(InMouse("private void Moves("), ["mouseHand.Move(", "HearTurn();"]);
+    }
+
+    // What the hand gives of a move turns the view, and not all of it: the first pixels of a drag turn nothing.
+    [Fact]
+    public void ADragTurnsByWhatTheHandGivesOfIt() =>
+        Assert.Contains("Look(mouseHand.TurnsBy.X * CameraSettings.MouseDegreesPerPixel, mouseHand.TurnsBy.Y * CameraSettings.MouseDegreesPerPixel);", InMouse("private void Moves("), StringComparison.Ordinal);
+
+    [Fact]
+    public void ANewPlaceHasTheCameraBehind()
+    {
+        Assert.Contains("(cameraYawOffset, padsOffset, comesRound) = (0, 0, false);", Mouse, StringComparison.Ordinal);
+        InOrder(In(Match, "private void OnWelcome(Welcome w)"), ["headingDegrees = w.Place.HeadingCentiDegrees / 100.0;\n        StandsBehind();\n", "PlaceCamera();"]);
+        Assert.Contains("fetched = false;\n        StandsBehind();\n", ClientProject.RepoFile("client", "Match.Distress.cs").ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Contains("headingDegrees = back.State.HeadingCentiDegrees / 100.0;\n        StandsBehind();\n", Trial.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+    }
+
+    // The camera stays where the mouse has put it. Only the gamepad's own button gives back what it took, and no more than that.
+    [Fact]
+    public void TheOffsetReturnsForTheGamepadAlone()
+    {
+        Assert.Equal(1, MatchFiles.Sum(f => f.Split("CameraRig.ReturnTowardZero(").Length - 1));
+        var process = In(Match, "public override void _Process(double delta)");
+        Assert.Matches(@"if \(padsOffset != 0 && !keys\.IsDown\(""free_look""\)\)\n +\{\n +var left = CameraRig\.ReturnTowardZero\(padsOffset, CameraSettings\.FreeLookReturnDegreesPerSecond, delta\);\n +\(cameraYawOffset, padsOffset\) = \(Wrap\(cameraYawOffset - padsOffset \+ left\), left\);", process);
+        Assert.Equal(1, MatchFiles.Sum(f => f.Split("padsOffset = Wrap(padsOffset + turn);").Length - 1));
+        Assert.Matches(@"if \(StickTurns\)\n +\{\n +ComeRound\(MouseDoes\.Turns, delta\);\n +return;\n +\}\n\n +comesRound = false;\n +padsOffset = Wrap\(padsOffset \+ turn\);", InMouse("private void StickTurned("));
+        Assert.Contains("private bool StickTurns => Plays && Playing && StickLooks && !keys.IsDown(\"free_look\");", Mouse, StringComparison.Ordinal);
+    }
+
+    // What the owner chose on 28 December 2026: the camera at the side changes nothing of where W, A and D go.
+    [Fact]
+    public void WGoesTheWayTheCharacterFacesAndAAndDStepAside()
+    {
+        var wish = In(Match, "private Vector2 Wish()");
+        Assert.Contains("var h = Mathf.DegToRad(headingDegrees);", wish, StringComparison.Ordinal);
+        Assert.DoesNotContain("CameraYawDegrees", wish, StringComparison.Ordinal);
+        Assert.DoesNotContain("cameraYawOffset", wish, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HeldWorkStillStandsStill() =>
+        Assert.Contains("wish = Plays && !downed && standing && !workHeld && !HasLoggedOut ? Wish() : Vector2.Zero;", Match, StringComparison.Ordinal);
+
+    [Fact]
+    public void OnlyTheWindowWithTheControlsHearsTheMouse() =>
+        Assert.Matches(@"if \(!hasControls\)\n +\{\n[^}]*return;\n +\}[\s\S]*switch \(@event\)", In(Match, "public override void _UnhandledInput(InputEvent @event)"));
+
+    // To turn the view while the seconds count, or with the card up, is not to stay: only what comes of a click is.
+    [Fact]
+    public void AMousePressIsToldOfOnlyWhereItIsOnAWindow()
+    {
+        var leaving = ClientProject.RepoFile("client", "Match.Leaving.cs");
+        Assert.DoesNotContain("InputEventMouse", leaving, StringComparison.Ordinal);
+        Assert.Contains("private void PressOnWindow() => leaving.Press(MouseDoes.OnWindow);", leaving, StringComparison.Ordinal);
+        Assert.DoesNotContain("CloseWayOut();", In(Match, "public override void _UnhandledInput(InputEvent @event)"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheWheelDoesNotAskForAHeldMouse()
+    {
+        Assert.Contains("if (!WheelChooses(@event.IsActionPressed(actionNames[\"zoom_in\"])))", Match, StringComparison.Ordinal);
+        Assert.All(MatchFiles, f => Assert.DoesNotContain("mouseIsToComeBack", f, StringComparison.Ordinal));
     }
 
     // Where a thing lies in the bag is the player's own: the button asks the hand and the slots, and no message goes. What goes over to the
@@ -147,7 +319,7 @@ public partial class ClientWiringTests
 
         // What is held stays the chosen one, whatever the pointer goes over.
         Assert.Contains("Choose(bagHand.Chooses(under));", Body("private void LookAtScreen(ulong now)"), StringComparison.Ordinal);
-        Assert.Contains("GuiMatch.Choose(sees, bagHand.Chooses(SlotPointedAt))", Body("private void PointInBag(Vector2 by)"), StringComparison.Ordinal);
+        Assert.Contains("GuiMatch.Choose(sees, bagHand.Chooses(SlotPointedAt))", Body("private void PointInBag(Vector2 at)"), StringComparison.Ordinal);
         Assert.Contains("screen.Hold(bagHand.Held is { } held && held == chosenSlot);", Body("private void LookAtScreen(ulong now)"), StringComparison.Ordinal);
     }
 
@@ -224,15 +396,16 @@ public partial class ClientWiringTests
     public void WhatIsHeldInTheBagIsLetGoWhenTheMouseOrTheBagIsGone()
     {
         var match = Match.ReplaceLineEndings("\n");
-        Assert.Contains("@event.IsActionPressed(actionNames[\"hand_over\"]):\n                bagHand.LetGo();\n", match, StringComparison.Ordinal);
-        Assert.Contains("@event.IsActionPressed(actionNames[\"release_mouse\"]):\n                bagHand.LetGo();\n", match, StringComparison.Ordinal);
+        Assert.Contains("@event.IsActionPressed(actionNames[\"hand_over\"]):\n                MouseIsLetGo();\n", match, StringComparison.Ordinal);
+        Assert.Contains("@event.IsActionPressed(actionNames[\"release_mouse\"]):\n                MouseIsLetGo();\n", match, StringComparison.Ordinal);
+        Assert.Contains("        bagHand.LetGo();\n", InMouse("private void MouseIsLetGo(bool putBack = true)"), StringComparison.Ordinal);
         Assert.Contains("        hasControls = value;\n        bagHand.LetGo();\n", match, StringComparison.Ordinal);
 
         // Before the return for the only window.
-        Assert.Matches(@"_Notification\(int what\)\n    \{\n        if \(what == NotificationWMWindowFocusOut\)\n        \{[^}]*bagHand\.LetGo\(\);", match);
+        Assert.Matches(@"_Notification\(int what\)\n    \{\n        if \(what == NotificationWMWindowFocusOut\)\n        \{[^}]*MouseIsLetGo\(putBack: false\);", match);
         Assert.Matches(@"if \(!bagOpen\)\n        \{[^}]*bagHand\.LetGo\(\);\n            screen\.Point\(null\);\n", Body("private void LookAtScreen(ulong now)"));
 
-        // The bag closes when the line is lost: a click takes the mouse again, and would hold something in a bag that nobody sees.
+        // The bag closes when the line is lost: a press would hold something in a bag that nobody sees.
         var lost = match.IndexOf("        lostBecause = reason;\n", StringComparison.Ordinal);
         Assert.InRange(match.IndexOf("        bagOpen = false;\n", lost, StringComparison.Ordinal), lost, match.IndexOf("\n    }\n", lost, StringComparison.Ordinal));
 
@@ -297,12 +470,32 @@ public partial class ClientWiringTests
     }
 
     // A method of MatchGui.cs, to its last brace.
-    private static string Body(string head)
+    private static string Body(string head) => In(OnScreen, head);
+
+    // One of Match.Mouse.cs.
+    private static string InMouse(string head) => In(Mouse, head);
+
+    private static string In(string file, string head)
     {
-        var from = OnScreen.IndexOf(head, StringComparison.Ordinal);
-        Assert.True(from > 0, $"client/MatchGui.cs no longer has \"{head}\": change the test with it");
-        return OnScreen[from..OnScreen.IndexOf("\n    }\n", from, StringComparison.Ordinal)];
+        var text = file.ReplaceLineEndings("\n");
+        var from = text.IndexOf(head, StringComparison.Ordinal);
+        Assert.True(from > 0, $"the client's match no longer has \"{head}\": change the test with it");
+        return text[from..(text.IndexOf("\n    }\n", from, StringComparison.Ordinal) + 1)];
     }
+
+    private static void InOrder(string text, string[] order)
+    {
+        var at = -1;
+        foreach (var next in order)
+        {
+            var place = text.IndexOf(next, StringComparison.Ordinal);
+            Assert.True(place > at, $"\"{next}\" is not where this test reads it: {(place < 0 ? "it is not there" : "it comes too early")}");
+            at = place;
+        }
+    }
+
+    [GeneratedRegex(@"Input\.MouseMode = [^;]*?Input\.MouseModeEnum\.(\w+);")]
+    private static partial Regex SetsTheMouse();
 
     [GeneratedRegex(@"case TrialNow told:\s*TakeTrial\(told\);")]
     private static partial Regex TakesTheWord();
@@ -383,7 +576,7 @@ public partial class ClientWiringTests
     public void TheWayOutIsAskedForBeforeTheScreenIsMade()
     {
         Assert.InRange(Match.IndexOf("LookAtLeaving((long)now);", StringComparison.Ordinal), 1, Match.IndexOf("        LookAtScreen(now);", StringComparison.Ordinal));
-        foreach (var call in new[] { "LeavingEscape();", "LeavingPress(@event);", "CloseWayOut();", "TakeLeaving(told);", "lostBecause = reason;", "serverTurn = positions.Turn;" })
+        foreach (var call in new[] { "LeavingEscape();", "LeavingPress(@event);", "TakeLeaving(told);", "lostBecause = reason;", "serverTurn = positions.Turn;" })
         {
             Assert.Contains(call, Match, StringComparison.Ordinal);
         }

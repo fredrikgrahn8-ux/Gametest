@@ -49,6 +49,41 @@ public class MouseHandTests
         Assert.Equal(MouseDoes.Looks, hand.Does);
     }
 
+    // The engine gives all that the mouse went since the last picture in one move: a quick one is not lost, but for its first pixels.
+    [Fact]
+    public void TheFirstFivePixelsTurnNothingAndWhatIsBeyondThemDoes()
+    {
+        var hand = Pressed(MouseSide.Right);
+        hand.Move(0, 4, T + 1);
+        Assert.Equal((0f, 0f), hand.TurnsBy);
+        hand.Move(30, 36, T + 2);
+        Assert.Equal(27, hand.TurnsBy.X, 3);
+        Assert.Equal(36, hand.TurnsBy.Y, 3);
+        hand.Move(-3, 1, T + 3);
+        Assert.Equal((-3f, 1f), hand.TurnsBy);
+
+        // Nothing without a button, or on a window, and what trembles on the spot has gone nowhere.
+        hand.Up(MouseSide.Right, T + 4);
+        hand.Move(50, 0, T + 5);
+        Assert.Equal((0f, 0f), hand.TurnsBy);
+        hand = Pressed(MouseSide.Left, onWindow: true);
+        hand.Move(50, 0, T + 5);
+        Assert.Equal((0f, 0f), hand.TurnsBy);
+        hand = Pressed(MouseSide.Left);
+        hand.Move(5, 0, T + 5);
+        Assert.Equal((MouseDoes.Looks, (0f, 0f)), (hand.Does, hand.TurnsBy));
+    }
+
+    // A button that has been down long is a drag before it moves: then all of it turns.
+    [Fact]
+    public void AHeldButtonTurnsFromItsFirstPixel()
+    {
+        var hand = Pressed(MouseSide.Left);
+        hand.Look(T + 250);
+        hand.Move(1, 0, T + 251);
+        Assert.Equal((1f, 0f), hand.TurnsBy);
+    }
+
     [Fact]
     public void AHeldButtonBecomesADragByItself()
     {

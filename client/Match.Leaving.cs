@@ -1,4 +1,5 @@
 using Gametest.Rules;
+using Gametest.Rules.Camera;
 using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
 using Godot;
@@ -35,7 +36,7 @@ public partial class Match
         GD.Print($"match: leaving: {told.SecondsHere} s here, goes in turn {told.LeavesAt}, ready in turn {told.ReadyAt}, now turn {serverTurn}");
     }
 
-    // Esc, or Start. The mouse is free already; with the card up the work stops too, and F as well as E takes a new press.
+    // Esc, or Start. With the card up the work stops too, and F as well as E takes a new press.
     private void LeavingEscape()
     {
         if (!Plays || timeline is not null || lostBecause is not null)
@@ -58,13 +59,12 @@ public partial class Match
     }
 
     // The one place where a press means that one stays; what else it does it does as always. Which do is the rules' to say. A key
-    // that is held on is no press.
+    // that is held on is no press, and a button of the mouse is one only where something comes of it (PressOnWindow): to turn the view is not to stay.
     private void LeavingPress(InputEvent @event)
     {
         var button = @event switch
         {
             InputEventKey { Pressed: true, Echo: false } key => (key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode).ToString(),
-            InputEventMouseButton { Pressed: true } mouse => mouse.ButtonIndex.ToString(),
             InputEventJoypadButton { Pressed: true } pad => "Pad" + pad.ButtonIndex,
             _ => null,
         };
@@ -73,6 +73,8 @@ public partial class Match
             leaving.Press(button);
         }
     }
+
+    private void PressOnWindow() => leaving.Press(MouseDoes.OnWindow);
 
     private void CloseWayOut()
     {

@@ -54,11 +54,8 @@ public partial class Match
     // The way back in is the new screen's also beside the old one, which has no key for it.
     private IReadOnlyList<GuiItem>? Items => screen is null || (oldScreen && screenState.Out is null) ? null : screen.Items;
 
-    // Whether the mouse is the open bag's. It stays captured, so that nothing about leaving and taking a window is changed by it.
-    private bool PointsInBag => bagOpen && Input.MouseMode == Input.MouseModeEnum.Captured;
-
     // What is under the pointer, by Spots, or null for nothing; the chosen one until the pointer has been put anywhere.
-    private int? SlotPointedAt => screen?.PointedAt is { } at ? screen.SlotAt(at) : chosenSlot;
+    private int? SlotPointedAt => screen?.PointedAt is not { } at ? chosenSlot : pointsAtNothing ? null : screen.SlotAt(at);
 
     private int OwnId => welcome?.PlayerId ?? 0;
 
@@ -375,9 +372,15 @@ public partial class Match
         sees = sees with { ChosenSlot = chosenSlot };
     }
 
-    private void PointInBag(Vector2 by)
+    private void PointInBag(Vector2 at)
     {
-        screen?.MovePointer(by);
+        if (screen is null)
+        {
+            return;
+        }
+
+        screen.Point(at);
+        pointsAtNothing = screen.SlotAt(at) is null;
         if (GuiMatch.Choose(sees, bagHand.Chooses(SlotPointedAt)) != chosenSlot)
         {
             screenAtMs = 0;

@@ -84,6 +84,10 @@ public partial class MatchScreen : Control
     /// <param name="at">The place.</param>
     public int? SlotAt(Vector2 at) => view.SlotAt(at);
 
+    /// <summary>Whether a place is on a window that is open: the bag, the silo beside it, or the rows of the locker or the bank. Beside them it is the world's.</summary>
+    /// <param name="at">The place.</param>
+    public bool IsOnWindow(Vector2 at) => Visible && view.IsOnWindow(at);
+
     // The chosen one's own line in the bag: the pointer goes over many on its way to one, and what is done with it says so itself.
     // The question whether it is to be thrown away is another matter.
     private bool IsOfTheChosen(GuiItem item) => item is { Kind: GuiKind.Bag, Slot: null, IsBeside: false, Key: not "B", Does: not GuiDo.ThrowAway } && Items.Any(i => i.Slot is not null);

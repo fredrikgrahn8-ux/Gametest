@@ -1,4 +1,5 @@
 using Gametest.Logic.Outposts;
+using Gametest.Rules.Camera;
 using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
 
@@ -232,6 +233,29 @@ public class LeavingFactsTests
         facts.Key(true, 0);
         Assert.Equal(LeavingDoes.Ask, facts.Key(true, HoldMs));
         facts.Press(button);
+        Assert.Equal(stays ? LeavingDoes.Stay : LeavingDoes.Nothing, facts.Key(true, HoldMs + 10));
+    }
+
+    // One looks who comes while the seconds count: a button of the mouse says that one stays only where it is on a window.
+    [Theory]
+    [InlineData(MouseDoes.Nothing, false)]
+    [InlineData(MouseDoes.Looks, false)]
+    [InlineData(MouseDoes.Turns, false)]
+    [InlineData(MouseDoes.OnWindow, true)]
+    public void TurningTheViewKeepsTheCountdown(MouseDoes does, bool stays)
+    {
+        var facts = Told(Outside with { LeavesAt = Now + 200 });
+        facts.Press(does);
+        Assert.Equal(stays ? LeavingDoes.Stay : LeavingDoes.Nothing, facts.Key(false, 0));
+        Assert.Equal(20, facts.State(Now)!.SecondsLeft);
+
+        // And the card stays up, with what E has been held.
+        facts = WithTheCard();
+        facts.Key(true, 0);
+        facts.Press(does);
+        Assert.True(facts.IsUp);
+        Assert.Equal(LeavingDoes.Ask, facts.Key(true, HoldMs));
+        facts.Press(does);
         Assert.Equal(stays ? LeavingDoes.Stay : LeavingDoes.Nothing, facts.Key(true, HoldMs + 10));
     }
 

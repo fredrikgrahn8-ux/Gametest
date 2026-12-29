@@ -56,6 +56,11 @@ public sealed class MouseHand
     /// <summary>What the buttons do now. With <see cref="MouseDoes.Looks"/> and <see cref="MouseDoes.Turns"/> the pointer is hidden and held.</summary>
     public MouseDoes Does => isOnWindow ? MouseDoes.OnWindow : !isDrag ? MouseDoes.Nothing : rightDown ? MouseDoes.Turns : MouseDoes.Looks;
 
+    /// <summary>
+    /// How much of the last move turns the view, in pixels: nothing where no drag does, and of the move that begins one only what lies beyond <see cref="ClickPixels"/>, so that a click never moves the view.
+    /// </summary>
+    public (float X, float Y) TurnsBy { get; private set; }
+
     /// <summary>The window got the focus.</summary>
     public void Focused(long nowMs) => focusedAt = nowMs;
 
@@ -99,10 +104,14 @@ public sealed class MouseHand
     /// <returns>What the buttons do now.</returns>
     public MouseDoes Move(float dx, float dy, long nowMs)
     {
+        var wasDrag = isDrag;
         x += dx;
         y += dy;
-        isDrag |= (leftDown || rightDown) && MathF.Sqrt((x * x) + (y * y)) >= ClickPixels;
-        return Look(nowMs);
+        var away = MathF.Sqrt((x * x) + (y * y));
+        isDrag |= (leftDown || rightDown) && away >= ClickPixels;
+        var beyond = Math.Max(0, 1 - (ClickPixels / away));
+        TurnsBy = Look(nowMs) is not (MouseDoes.Looks or MouseDoes.Turns) ? (0, 0) : wasDrag ? (dx, dy) : (x * beyond, y * beyond);
+        return Does;
     }
 
     /// <summary>Asked once a frame: a button that stands still becomes a drag after <see cref="ClickMs"/>.</summary>

@@ -68,6 +68,12 @@ public sealed record BagPlaces(BagSquares Bag, BagSquares? Box, BagLine? Throw)
     /// <summary>Where the line of what is chosen begins, under all the squares.</summary>
     public float Under { get; init; }
 
+    /// <summary>Where that line ends.</summary>
+    public float UnderEnds { get; init; }
+
+    /// <summary>Where all of it ends to the right.</summary>
+    public float Right { get; init; }
+
     /// <summary>
     /// The bag alone: its squares in two rows, or in four where so many beside each other have no room (<see cref="BagSquares.In"/>).
     /// </summary>
@@ -79,7 +85,7 @@ public sealed record BagPlaces(BagSquares Bag, BagSquares? Box, BagLine? Throw)
         ArgumentNullException.ThrowIfNull(room);
         var bag = BagSquares.In(room.Left, room.Top + room.Heading + room.Weighs, room.Width, room.Line, room.WideAtLeast, room.High, last);
         var under = bag.Bottom + room.Line;
-        return new(bag, null, throws ? ThrowUnder(room, under, bag.Width) : null) { BagHead = room.Top, Under = under };
+        return new(bag, null, throws ? ThrowUnder(room, under, bag.Width) : null) { BagHead = room.Top, Under = under, UnderEnds = under + room.Row, Right = bag.Left + bag.Width + room.Line };
     }
 
     /// <summary>
@@ -106,7 +112,8 @@ public sealed record BagPlaces(BagSquares Bag, BagSquares? Box, BagLine? Throw)
         var bag = Of(room.Left, bagHead + room.Heading + room.Weighs, high, last);
         var box = isBeside ? Of(room.Left + each + room.Gap, bag.Top, high, boxLast) : Of(room.Left, room.Top + room.Heading, high, boxLast);
         var under = Math.Max(bag.Bottom, box.Bottom) + room.Line;
-        return new(bag, box, throws ? ThrowUnder(room, under, bag.Width) : null) { BagHead = bagHead, BoxHead = room.Top, Under = under };
+        var right = (isBeside ? box.Left : bag.Left) + bag.Width + room.Line;
+        return new(bag, box, throws ? ThrowUnder(room, under, bag.Width) : null) { BagHead = bagHead, BoxHead = room.Top, Under = under, UnderEnds = under + room.Row, Right = right };
     }
 
     /// <summary>What is at a place, by <see cref="Spots"/>, or null for nothing that can be pointed at.</summary>
@@ -114,6 +121,16 @@ public sealed record BagPlaces(BagSquares Bag, BagSquares? Box, BagLine? Throw)
     /// <param name="y">From the top.</param>
     public int? SpotAt(float x, float y) =>
         Bag.SlotAt(x, y) ?? (Box?.SlotAt(x, y) is { } slot ? Spots.BoxFirst - slot : Throw?.Has(x, y) == true ? Spots.Throw : null);
+
+    /// <summary>Whether a place is on the windows that are open: their headings, their squares, the lines under them and the air between all of it. Beside them is the world.</summary>
+    /// <param name="x">From the left.</param>
+    /// <param name="y">From the top.</param>
+    public bool Covers(float x, float y)
+    {
+        var top = Box is null ? BagHead : Math.Min(BagHead, BoxHead);
+        var bottom = Throw is { } line ? line.Top + line.High : UnderEnds;
+        return x >= Bag.Left && x < Right && y >= top && y < bottom;
+    }
 
     /// <summary>The edges of a place.</summary>
     /// <param name="spot">The place, by <see cref="Spots"/>; one that is there.</param>

@@ -1622,6 +1622,7 @@ known: nothing
 Alt: Self BottomLeft {16} Suit 100 % (line 100) // It takes the hits. When it is spent, two more take you down.
 Alt: Self BottomLeft {6} 18:20, In town, no shots here
 Alt: Self BottomLeft {9} 29.0 cells on your account, 100 ore, 4.0 kg
+Alt: Self BottomLeft {5} [Mouse] Left: look round. Right: turn
 Alt: Self BottomLeft {1} [B] Backpack
 Alt: Self BottomLeft {4} [L] Lamp on or off
 Alt: Self BottomLeft {4} [Tab] Aim at the nearest
@@ -2077,6 +2078,7 @@ Alt: Word Top {1} Jog
 == the walk is chosen, and Alt
 new: nothing
 known: nothing
+Alt: Self BottomLeft {5} [Mouse] Left: look round. Right: turn
 Alt: Self BottomLeft {1} [B] Backpack
 Alt: Self BottomLeft {4} [L] Lamp on or off
 Alt: Self BottomLeft {4} [Tab] Aim at the nearest

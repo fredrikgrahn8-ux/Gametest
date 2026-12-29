@@ -101,8 +101,8 @@ public partial class Match : Node3D
     private ulong askNextAtMs;
 
     /// <summary>
-    /// Whether the gamepad plays this window: set by a gamepad button or a stick beyond the dead zone, as a click
-    /// captures the mouse; cleared by <c>release_mouse</c>, a hand-over or the controls leaving the window.
+    /// Whether the gamepad plays this window, and the pointer is hidden: set by a gamepad button or a stick beyond the dead zone;
+    /// cleared by the mouse, by <c>release_mouse</c>, a hand-over or the controls leaving the window.
     /// </summary>
     private bool gamepadPlays;
 
@@ -187,7 +187,6 @@ public partial class Match : Node3D
     private int carriedG;
     private readonly HitShown hitShown = new(HitShownMs);
     private ulong hitLineAtMs;
-    private bool mouseIsToComeBack;
     private bool downed;
     private int? childPid;
     private string childLog = "";
@@ -260,7 +259,7 @@ public partial class Match : Node3D
     private float z;
     private double headingDegrees;
 
-    /// <summary>The camera's turn around the character, beside the heading, while <c>free_look</c> is held; in degrees.</summary>
+    /// <summary>The camera's turn around the character, beside the heading: where it was put, or on its way back; in degrees.</summary>
     private double cameraYawOffset;
 
     /// <summary>All of the camera's turn beside the heading: <see cref="cameraYawOffset"/>, and what it goes round one who lies with a wall behind.</summary>
@@ -714,6 +713,7 @@ public partial class Match : Node3D
 
     public override void _ExitTree()
     {
+        MouseIsLetGo();
         connection?.Dispose();
         connection = null;
         handoff?.Dispose();
@@ -725,7 +725,12 @@ public partial class Match : Node3D
         if (what == NotificationWMWindowFocusOut)
         {
             // Also in the only window, which keeps the controls: the button may come up in another.
-            bagHand.LetGo();
+            MouseIsLetGo(putBack: false);
+        }
+
+        if (what == NotificationWMWindowFocusIn)
+        {
+            mouseHand.Focused((long)Time.GetTicksMsec());
         }
 
         if (what == NotificationWMCloseRequest)
@@ -763,7 +768,7 @@ public partial class Match : Node3D
         askingUntilMs = 0;
         gamepadPlays = false;
         controlsLine.Visible = !value;
-        Input.MouseMode = value ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
+        Input.MouseMode = Input.MouseModeEnum.Visible;
     }
 
     /// <summary>
@@ -804,16 +809,6 @@ public partial class Match : Node3D
         if (finished)
         {
             return;
-        }
-
-        if (mouseIsToComeBack && land?.IsCovered != true)
-        {
-            // Unless one has gone to another window meanwhile.
-            mouseIsToComeBack = false;
-            if (hasControls && !gamepadPlays && GetWindow().HasFocus())
-            {
-                Input.MouseMode = Input.MouseModeEnum.Captured;
-            }
         }
 
         ShowDayLight();
@@ -897,6 +892,8 @@ public partial class Match : Node3D
             GD.Print(pace.Shown.Walks ? "match: walks" : "match: jogs");
         }
 
+        LookAtMouse(delta);
+
         // A downed player reads no movement: the server holds its place, and no stale input is left to send.
         wish = Plays && !downed && standing && !workHeld && !HasLoggedOut ? Wish() : Vector2.Zero;
         wish += ComeAlong(delta);
@@ -948,9 +945,9 @@ public partial class Match : Node3D
         {
             // The right stick, read each frame with the actions' dead zone. A stick resting inside it is not pressed,
             // and leaves the heading and the camera exactly as they were.
-            Look(
-                Gamepad.StickDegrees(Axis("look_left", "look_right"), CameraSettings.StickDegreesPerSecond, delta),
-                Gamepad.StickDegrees(Axis("look_up", "look_down"), CameraSettings.StickDegreesPerSecond, delta));
+            var turn = Gamepad.StickDegrees(Axis("look_left", "look_right"), CameraSettings.StickDegreesPerSecond, delta);
+            Look(turn, Gamepad.StickDegrees(Axis("look_up", "look_down"), CameraSettings.StickDegreesPerSecond, delta));
+            StickTurned(turn, delta);
         }
 
         own.Place(OwnFeet(), headingDegrees);
@@ -958,9 +955,10 @@ public partial class Match : Node3D
         own.ShownSpeed = ownShownSpeed;
         ownShownBearing = glide.Target is null && BodyInPlay && body.GetRealVelocity() is var goes && new Vector2(goes.X, goes.Z).Length() >= Gait.IdleBelow ? Gait.Bearing(goes.X, goes.Z) : ownShownBearing;
         own.ShownWay = ownShownBearing - headingDegrees;
-        if (!keys.IsDown("free_look"))
+        if (padsOffset != 0 && !keys.IsDown("free_look"))
         {
-            cameraYawOffset = CameraRig.ReturnTowardZero(cameraYawOffset, CameraSettings.FreeLookReturnDegreesPerSecond, delta);
+            var left = CameraRig.ReturnTowardZero(padsOffset, CameraSettings.FreeLookReturnDegreesPerSecond, delta);
+            (cameraYawOffset, padsOffset) = (Wrap(cameraYawOffset - padsOffset + left), left);
         }
 
         // A tap can be shorter than a frame: then it was pressed in this one and is up already.
@@ -1057,8 +1055,8 @@ public partial class Match : Node3D
     }
 
     /// <summary>
-    /// Whether work is held, asked every frame. Held, it stands the player still and holds the camera (Ruling 6); letting
-    /// go gives both back. It holds only where the steps are shown, beside the silo: elsewhere it neither stops the player
+    /// Whether work is held, asked every frame. Held, it stands the player still (Ruling 6), facing the work: the view can be turned
+    /// meanwhile, and only the camera goes round. It holds only where the steps are shown, beside the silo: elsewhere it neither stops the player
     /// nor works. A window of a test match left with the key held goes on holding it, and says so (<see cref="WorkHold"/>).
     /// </summary>
     private void LookAtWork(ulong now)
@@ -1433,7 +1431,7 @@ public partial class Match : Node3D
             return;
         }
 
-        // A gamepad button, or a stick beyond the dead zone, takes the controls as a click does. Only the focused
+        // A gamepad button, or a stick beyond the dead zone, takes the controls. Only the focused
         // window hears the gamepad (project.godot), and only the window holding the controls gets this far.
         var fromGamepad = GamepadTakes(@event);
         if (land?.IsCovered != true)
@@ -1446,9 +1444,7 @@ public partial class Match : Node3D
         switch (@event)
         {
             case not null when handoff is not null && @event.IsActionPressed(actionNames["hand_over"]):
-                bagHand.LetGo();
-                Input.MouseMode = Input.MouseModeEnum.Visible;
-                gamepadPlays = false;
+                MouseIsLetGo();
                 var pressedAt = Time.GetTicksMsec();
                 if (WorkKeyDown)
                 {
@@ -1459,31 +1455,19 @@ public partial class Match : Node3D
                 AskOtherToTake(pressedAt);
                 break;
             case not null when @event.IsActionPressed(actionNames["release_mouse"]):
-                bagHand.LetGo();
+                MouseIsLetGo();
 
-                // Escape or Start: the mouse and the gamepad both let go. Behind the screen a click does not take the mouse again, so it comes back by itself.
-                mouseIsToComeBack |= land?.IsCovered == true && Input.MouseMode == Input.MouseModeEnum.Captured;
-                Input.MouseMode = Input.MouseModeEnum.Visible;
-                gamepadPlays = false;
+                // Escape or Start: the mouse and the gamepad both let go.
                 stickGuard.Release();
                 LeavingEscape();
                 break;
             case not null when !Plays:
                 // Nobody sees yet what it would do.
                 break;
-            case InputEventMouseMotion motion when PointsInBag:
-                // The camera stands still meanwhile.
-                PointInBag(motion.Relative);
-                break;
-            case InputEventMouseButton { ButtonIndex: MouseButton.Left } button when PointsInBag:
-                HandInBag(button.Pressed);
-                break;
-            case InputEventMouseMotion motion when Input.MouseMode == Input.MouseModeEnum.Captured:
-                Look(motion.Relative.X * CameraSettings.MouseDegreesPerPixel, motion.Relative.Y * CameraSettings.MouseDegreesPerPixel);
+            case not null when Mouse(@event):
                 break;
             case InputEventMouseButton when @event.IsActionPressed(actionNames["zoom_in"]) || @event.IsActionPressed(actionNames["zoom_out"]):
-                // The wheel zooms only while the mouse is captured, and never captures it: a scroll is not a click.
-                if (Input.MouseMode == Input.MouseModeEnum.Captured && !WheelChooses(@event.IsActionPressed(actionNames["zoom_in"])))
+                if (!WheelChooses(@event.IsActionPressed(actionNames["zoom_in"])))
                 {
                     Zoom(@event.IsActionPressed(actionNames["zoom_in"]));
                 }
@@ -1513,10 +1497,6 @@ public partial class Match : Node3D
                 break;
             case InputEventJoypadButton or InputEventJoypadMotion when fromGamepad:
                 gamepadPlays = true;
-                break;
-            case InputEventMouseButton { Pressed: true }:
-                Input.MouseMode = Input.MouseModeEnum.Captured;
-                CloseWayOut();
                 break;
         }
     }
@@ -1550,19 +1530,19 @@ public partial class Match : Node3D
     /// <summary>Whether what is pressed in this window does anything: not without the controls, and not before anything of the match is seen. Escape and F1 are read all the same.</summary>
     private bool Plays => !smoke && hasControls && land?.IsCovered != true;
 
-    /// <summary>Whether this window is being played: by a timeline, a captured mouse or the gamepad.</summary>
-    private bool Playing => timeline is not null || Input.MouseMode == Input.MouseModeEnum.Captured || gamepadPlays;
+    /// <summary>Whether this window is being played: by a timeline, or by the one who has its controls, in a world that is still there.</summary>
+    private bool Playing => timeline is not null || ((hasControls || gamepadPlays) && lostBecause is null);
 
     /// <summary>How far one goes from the first action toward the second, from -1 to 1.</summary>
     private float Axis(string less, string more) => (keys.IsDown(more) ? Input.GetActionStrength(actionNames[more]) : 0) - (keys.IsDown(less) ? Input.GetActionStrength(actionNames[less]) : 0);
 
     /// <summary>
-    /// Whether the right stick is pushed beyond the dead zone (or a timeline presses a <c>look_*</c> action); never while the
-    /// work key is held.
+    /// Whether the right stick is pushed beyond the dead zone (or a timeline presses a <c>look_*</c> action). While work is held it
+    /// turns the camera alone (<see cref="StaysPut"/>).
     /// </summary>
     private bool StickLooks =>
-        !workHeld && (keys.IsDown("look_left") || keys.IsDown("look_right")
-        || keys.IsDown("look_up") || keys.IsDown("look_down"));
+        keys.IsDown("look_left") || keys.IsDown("look_right")
+        || keys.IsDown("look_up") || keys.IsDown("look_down");
 
     /// <summary>Whether a gamepad event takes the controls: a pressed button, or an axis beyond the dead zone.</summary>
     private bool GamepadTakes(InputEvent? @event) => @event switch
@@ -1586,27 +1566,13 @@ public partial class Match : Node3D
     }
 
     /// <summary>
-    /// A turn and a tilt, in degrees, from the mouse or the right stick: the turn moves the heading, or the camera around
-    /// the character while <c>free_look</c> is held. A positive tilt raises the camera to look down; the mouse pushed away
+    /// A turn and a tilt, in degrees, from the mouse or the right stick: they turn the camera round the character, who comes round
+    /// after it by the right button and by the stick (<see cref="ComeRound"/>). A positive tilt raises the camera to look down; the mouse pushed away
     /// or the stick pushed up gives a negative tilt, which looks up.
     /// </summary>
     private void Look(double turn, double tilt)
     {
-        if (workHeld)
-        {
-            // Holding the work key holds the camera: letting go is how to look around (Ruling 6).
-            return;
-        }
-
-        if (keys.IsDown("free_look"))
-        {
-            cameraYawOffset = Wrap(cameraYawOffset + turn);
-        }
-        else
-        {
-            headingDegrees = Wrap(headingDegrees + turn);
-        }
-
+        (headingDegrees, cameraYawOffset) = TurnAbout.Looks(new Facing(headingDegrees, cameraYawOffset), turn);
         cameraPitch = CameraRig.Clamp(
             cameraPitch + tilt,
             CameraSettings.MinPitchDegrees,
@@ -1674,7 +1640,7 @@ public partial class Match : Node3D
     }
 
     /// <summary>
-    /// What the keys of the movement ask for, to the right and ahead of where the player faces. At the keys, movement waits for the mouse to be captured or the gamepad to play; a timeline presses without either.
+    /// What the keys of the movement ask for, to the right and ahead of where the player faces, wherever the camera looks. They do nothing in a window without the controls, nor in a world that is gone; a timeline presses without either.
     /// </summary>
     private Vector2 Asked() => Playing ? new Vector2(Axis("move_left", "move_right"), Axis("move_back", "move_forward")) : Vector2.Zero;
 
@@ -1809,7 +1775,7 @@ public partial class Match : Node3D
             return;
         }
 
-        Input.MouseMode = Input.MouseModeEnum.Visible;
+        MouseIsLetGo();
         finished = true;
         StartMenu.Return(this, reason);
     }
@@ -1833,10 +1799,9 @@ public partial class Match : Node3D
         lostBecause = reason;
         bagOpen = false;
         start?.GiveUp();
-        mouseIsToComeBack = false;
         status.Text = $"Connection lost: {reason}";
         status.Modulate = Colors.Red;
-        Input.MouseMode = Input.MouseModeEnum.Visible;
+        MouseIsLetGo();
     }
 
     private void OnReceived(IMessage message)
@@ -2686,6 +2651,7 @@ public partial class Match : Node3D
         x = w.Place.XCm / 100f;
         z = w.Place.ZCm / 100f;
         headingDegrees = w.Place.HeadingCentiDegrees / 100.0;
+        StandsBehind();
         own = playerScene.Instantiate<Player>();
         AddChild(own);
         own.ShowId(w.PlayerId);
