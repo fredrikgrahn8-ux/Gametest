@@ -165,7 +165,10 @@ public class ThingMarkTests
         var told = new DistressFacts();
         told.Take(new BackpackNear(Pack, 2, 450, []), 0);
         Assert.True(Reaches(lies with { Distress = told }, new(PointedKind.Thing, Pack)));
-        Assert.False(Reaches(lies with { Distress = told }, new(PointedKind.Thing, Backpacks.IdOf(3, 1))));
+
+        // Another's lies there too, and the server tells of the one.
+        var other = new Pointed(PointedKind.Thing, Backpacks.IdOf(3, 1));
+        Assert.False(Reaches(lies with { Distress = told, Things = [.. lies.Things, new(other.Id, 100, 0, CrateRecipeWire.Of(Backpacks.Recipe))] }, other));
 
         Assert.False(Reaches(Sees with { Others = [new(7, 2, 0, 0)] }, new(PointedKind.Player, 7)));
         Assert.False(Reaches(Sees, default));

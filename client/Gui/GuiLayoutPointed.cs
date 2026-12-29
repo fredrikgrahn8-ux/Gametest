@@ -5,9 +5,14 @@ namespace Gametest.Client.Gui;
 /// <summary>What the pointer in the world is on: its words beside the pointer.</summary>
 internal sealed partial class GuiLayout
 {
-    // Under before over and right before left; first where no corner is in the way, and then where one is.
-    private static readonly (bool IsClear, bool IsUnder, bool IsRight)[] BesidePointer =
-        [(true, true, true), (true, true, false), (true, false, true), (true, false, false), (false, true, true), (false, true, false), (false, false, true), (false, false, false)];
+    private static readonly bool[] Either = [true, false];
+
+    // Under before over and right before left. First where no corner is in the way, next to the pointer or up to two lines off, past the corners round what is low; and then where one is.
+    private static readonly (bool IsClear, int LinesOff, bool IsUnder, bool IsRight)[] BesidePointer =
+    [
+        .. from linesOff in new[] { 0, 1, 2 } from isUnder in Either from isRight in Either select (true, linesOff, isUnder, isRight),
+        .. from isUnder in Either from isRight in Either select (false, 0, isUnder, isRight),
+    ];
 
     /// <summary>
     /// The words beside the pointer: at its right, or where the window ends there at its left; under its tip, or over it; always inside the window, and never on other words, nor half under the question. Where they
@@ -27,11 +32,12 @@ internal sealed partial class GuiLayout
         var inside = new Rect2(Vector2.Zero, window).Grow(-sizes.SmallGap);
         var corners = others.OfType<CornerMark>().Where(c => c.Part != GuiPart.Bag)
             .SelectMany(c => new[] { c.From, c.To }.Select(end => new Rect2(c.Corner, Vector2.Zero).Expand(end).Grow(sizes.SmallGap))).ToList();
-        foreach (var (isClear, isUnder, isRight) in BesidePointer)
+        foreach (var (isClear, linesOff, isUnder, isRight) in BesidePointer.Where(p => p.LinesOff == 0 || corners.Count > 0))
         {
+            var off = (sizes.Arrow.Y / 2) + (linesOff * line);
             var corner = new Vector2(
                 isRight ? at.X + sizes.Arrow.X + sizes.SmallGap : at.X - sizes.SmallGap - size.X,
-                isUnder ? at.Y + (sizes.Arrow.Y / 2) : at.Y - (sizes.Arrow.Y / 2) - size.Y);
+                isUnder ? at.Y + off : at.Y - off - size.Y);
             var box = new Rect2(corner.X, Math.Clamp(corner.Y, inside.Position.Y, Math.Max(inside.Position.Y, inside.End.Y - size.Y)), size);
             if (box.Position.X < inside.Position.X || box.End.X > inside.End.X || others.Any(o => o is WordsMark or KeyMark or VeilMark && o.Box.Grow(sizes.SmallGap).Intersects(box))
                 || (isClear && corners.Exists(c => c.Intersects(box))))

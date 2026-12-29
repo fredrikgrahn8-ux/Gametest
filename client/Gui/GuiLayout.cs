@@ -188,7 +188,7 @@ internal sealed partial class GuiLayout
     }
 
     // Four short corners round what is marked: the person's in the target's white, the thing's dimmed. They stand in the world, under the windows that are open: a corner
-    // that comes on one of them is not there.
+    // that comes on one of them is not there, nor one that comes on words or a key: what lies near is often beside its own card, and the card is read first.
     private void Marked(bool isPerson)
     {
         const GuiPart Part = GuiPart.Marked;
@@ -196,7 +196,8 @@ internal sealed partial class GuiLayout
         if (box.HasArea())
         {
             Corners(Part, box, (box.Size * 0.5f * GuiStyle.LeastCorner).Max(Vector2.One * sizes.SmallGap), isPerson ? "person's corner " : "thing's corner ", isPerson ? GuiTone.White : GuiTone.Dimmed);
-            var under = marks.OfType<CornerMark>().Where(c => c.Part == Part && new[] { c.From, c.Corner, c.To }.Any(at => IsOnWindow(places, marks, at))).ToList();
+            var read = marks.Where(m => m is WordsMark or KeyMark).Select(m => m.Box.Grow(sizes.SmallGap)).ToList();
+            var under = marks.OfType<CornerMark>().Where(c => c.Part == Part && (read.Exists(r => r.Intersects(c.Box)) || new[] { c.From, c.Corner, c.To }.Any(at => IsOnWindow(places, marks, at)))).ToList();
             marks.RemoveAll(under.Contains);
         }
     }
