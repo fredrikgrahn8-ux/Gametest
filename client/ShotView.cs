@@ -30,6 +30,10 @@ internal sealed partial class ShotView : Node3D
     private const float LightEnergy = 1.1f;
     private const float FlashMetres = 0.34f;
 
+    // The own flash beside the body, which hides the half of it: a wide warm glow, and a small bright one in it.
+    private const float OwnGlowMetres = 1.1f;
+    private const float OwnFlashMetres = 0.8f;
+
     // From the middle of the chest to its front.
     private const float ChestMetres = 0.17f;
 
@@ -45,6 +49,7 @@ internal sealed partial class ShotView : Node3D
     // As they are to be on the screen, with the eye's opening taken away (Light): over 1 is brighter than white paper.
     private static readonly Color Pale = new(2.6f, 2.75f, 2.9f);
     private static readonly Color Warm = new(3.2f, 1.9f, 0.9f);
+    private static readonly Color Glow = new(2.6f, 1.1f, 0.3f);
     private static readonly Color Sparking = new(4f, 2.3f, 0.9f);
     private static readonly Color Dull = new(0.17f, 0.17f, 0.18f);
     private static readonly Color Dark = new(0.012f, 0.012f, 0.013f);
@@ -68,7 +73,7 @@ internal sealed partial class ShotView : Node3D
         var box = new BoxMesh { Size = Vector3.One };
         streaks = Bulk.In(this, "Streaks", box, new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = true, DisableFog = true }, StreaksEach);
         chips = Bulk.In(this, "Chips", box, new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = 0.8f }, Chips);
-        flashes = Bulk.In(this, "Flashes", new QuadMesh(), Soft(glow, BaseMaterial3D.BlendModeEnum.Add), 1);
+        flashes = Bulk.In(this, "Flashes", new QuadMesh(), Soft(glow, BaseMaterial3D.BlendModeEnum.Add), 2);
         puffs = Bulk.In(this, "Puffs", new QuadMesh(), Soft(smoke, BaseMaterial3D.BlendModeEnum.Mix), Puffs);
         for (var i = 0; i < ShotsShown.MostAtATime; i++)
         {
@@ -168,15 +173,26 @@ internal sealed partial class ShotView : Node3D
             }
 
             var way = place.Ways[round];
-            var (flash, tracer) = ShotWay.Round(since, way.From is not null, way.To is not null);
-            if (flash)
+            if (way.From is not { } from)
             {
-                Flash(stage.Muzzle(shot.Shooter) ?? way.From!.Value, way.To, place.Light, since);
+                continue;
             }
 
-            if (tracer)
+            var (flash, tracer) = ShotWay.Round(since, hasMuzzle: true, way.To is not null);
+            var muzzle = stage.Muzzle(shot.Shooter) ?? from;
+            Vector3? beside = shot.Shooter == ownId && way.To is { } goes ? BesideOwn(stage.Chest(ownId), muzzle, goes) : null;
+            if (flash)
             {
-                Fly(way.From!.Value, way.To!.Value, since);
+                Flash(muzzle, way.To, place.Light, since, beside);
+            }
+
+            if (beside is { } own)
+            {
+                FlyOwn(own, way.To!.Value, since);
+            }
+            else if (tracer)
+            {
+                Fly(from, way.To!.Value, since);
             }
         }
 
@@ -231,17 +247,61 @@ internal sealed partial class ShotView : Node3D
         return new(true, from, from.Lerp(to, (float)stage.Share(shot, from, to)));
     }
 
-    // Where it is not known which way it goes, the flash is only round the muzzle.
-    private void Flash(Vector3 muzzle, Vector3? to, OmniLight3D light, long sinceMs)
+    // Where the own flash and line come out past the own body; null when the camera sees the muzzle.
+    private Vector3? BesideOwn(Vector3? chest, Vector3 muzzle, Vector3 to)
+    {
+        if (chest is not { } middle)
+        {
+            return null;
+        }
+
+        var (looks, goes) = (Level(middle - camera!.GlobalPosition), Level(to - muzzle));
+        if (OwnShot.Beside(Mathf.RadToDeg(looks.SignedAngleTo(goes, Vector3.Up))) is not { } metres)
+        {
+            return null;
+        }
+
+        var at = middle + (looks.Dot(muzzle - middle) * looks) + (metres * Vector3.Up.Cross(looks));
+        return at with { Y = muzzle.Y };
+
+        static Vector3 Level(Vector3 way) => (way with { Y = 0 }).Normalized();
+    }
+
+    // Where it is not known which way it goes, the flash is only round the muzzle. What it lights is round the muzzle wherever it is seen.
+    private void Flash(Vector3 muzzle, Vector3? to, OmniLight3D light, long sinceMs, Vector3? beside)
     {
         var left = 1 - (sinceMs / (float)ShotsShown.FlashMs);
         var ahead = to is { } there ? muzzle.DirectionTo(there) : Vector3.Zero;
-        flashes.Add(new Transform3D(Basis.FromScale(FlashMetres * (0.6f + (0.4f * left)) * Vector3.One), muzzle + (0.05f * ahead)), Light(Warm, left));
-        Streak(muzzle, muzzle + (0.2f * ahead), 0.018f, SparkPoints, Light(Warm, left));
+        if (beside is { } own)
+        {
+            FlashOwn(own, left);
+        }
+        else
+        {
+            flashes.Add(new Transform3D(Basis.FromScale(FlashMetres * (0.6f + (0.4f * left)) * Vector3.One), muzzle + (0.05f * ahead)), Light(Warm, left));
+            Streak(muzzle, muzzle + (0.2f * ahead), 0.018f, SparkPoints, Light(Warm, left));
+        }
+
         if (lit++ < ShotsShown.MostLit)
         {
             (light.Visible, light.Position, light.LightEnergy) = (true, muzzle + (0.12f * ahead), LightEnergy * left / eye);
         }
+    }
+
+    // Soft and round, and never paler than half: it is gone at once, not dimmed away.
+    private void FlashOwn(Vector3 at, float left)
+    {
+        var (size, shines) = (0.7f + (0.3f * left), 0.5f + (0.5f * left));
+        flashes.Add(new Transform3D(Basis.FromScale(OwnGlowMetres * size * Vector3.One), at), Light(Glow, shines));
+        flashes.Add(new Transform3D(Basis.FromScale(OwnFlashMetres * size * Vector3.One), at), Light(Warm, shines));
+    }
+
+    // The own line holds on to the glow while there is one.
+    private void FlyOwn(Vector3 from, Vector3 to, long sinceMs)
+    {
+        var (near, far) = OwnShot.Line(from.DistanceTo(to), sinceMs);
+        var ahead = from.DirectionTo(to);
+        Streak(from + (near * ahead), from + (far * ahead), TracerThick, TracerPoints, Light(Pale));
     }
 
     // The line is as long as its way lets it: it comes out of the muzzle and goes in where it ends.
