@@ -116,7 +116,7 @@ public class OutpostPresetTests
         var names = Directory.GetFiles(folder, "*.json").Select(f => Path.GetFileNameWithoutExtension(f)!).Order(StringComparer.Ordinal).ToList();
         Assert.True(names.Count > 30, "the presets were not found");
 
-        Assert.Equal(["bots-log-out", "evening", "expedition", "log-out"], names.Where(n => Load(n).LogOut));
+        Assert.Equal(["bots-log-out", "evening", "expedition", "log-out", "mouse"], names.Where(n => Load(n).LogOut));
     }
 
     // What a player does not want goes into the silo or away. Only the bots put things on the ground, for the ledger's sake.
