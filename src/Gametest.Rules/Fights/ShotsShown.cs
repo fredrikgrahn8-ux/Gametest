@@ -58,6 +58,11 @@ public sealed class ShotsShown
     /// <summary>At most so many flashes light what is round them at a time: a light costs more than all else of a shot.</summary>
     public const int MostLit = 8;
 
+    /// <summary>On which side it comes out where nothing else tells: on either about as often, by the shot's number, so that all who see it see it alike.</summary>
+    /// <param name="number">The shot's number.</param>
+    /// <returns>1 or -1.</returns>
+    public static int SideOf(long number) => number * 0.6180339887 % 1 < 0.5 ? 1 : -1;
+
     // For so long a shot that has been told of is known again. A player who goes to another server is told of the same shot by both within a few turns.
     private const int KnownMs = 5_000;
 

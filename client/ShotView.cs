@@ -277,7 +277,7 @@ internal sealed partial class ShotView : Node3D
         {
             // Past him, over the shoulder's side: long and thin.
             var past = ahead ?? Vector3.Up;
-            var side = Side(past) * (Chance(number, 1) < 0.5f ? 1 : -1);
+            var side = Side(past) * ShotsShown.SideOf(number);
             for (var i = 0; i < GrazeSparks; i++)
             {
                 var way = (past + (0.34f * (Chance(number, 20 + i) + 0.3f) * side) + (0.3f * (Chance(number, 30 + i) - 0.35f) * Side(past, side))).Normalized();
@@ -362,7 +362,7 @@ internal sealed partial class ShotView : Node3D
         }
 
         var part = t / lasts;
-        var side = Side(ahead) * (Chance(number, 1) < 0.5f ? 1 : -1);
+        var side = Side(ahead) * ShotsShown.SideOf(number);
         for (var i = 0; i < Puffs; i++)
         {
             var goes = ((PastMetres + (0.25f * Mathf.Sqrt(part) * (0.4f + Chance(number, 170 + i)))) * side) + (((0.17f * i) + (0.6f * Mathf.Sqrt(part)) - 0.05f) * Vector3.Up);

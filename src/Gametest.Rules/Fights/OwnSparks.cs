@@ -30,5 +30,5 @@ public sealed record OwnSparks(int Sparks, float FromMetres, float ReachMetres, 
     /// <param name="goesRight">How much the shot goes to the camera's right, -1 to 1; null when nobody sees from where it came.</param>
     /// <param name="number">The shot's number: it decides when the shot came from ahead or from behind, about as often one way as the other.</param>
     /// <returns>1 for the right, -1 for the left.</returns>
-    public static int SideOf(float? goesRight, long number) => goesRight is { } right && Math.Abs(right) > Aside ? -Math.Sign(right) : number * 0.6180339887 % 1 < 0.5 ? 1 : -1;
+    public static int SideOf(float? goesRight, long number) => goesRight is { } right && Math.Abs(right) > Aside ? -Math.Sign(right) : ShotsShown.SideOf(number);
 }

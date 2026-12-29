@@ -359,4 +359,27 @@ public class ShotsShownTests
     [Fact]
     public void AShotAtOneWhoStandsInTheShooterHasNoWay() =>
         Assert.Equal(1, ShotWay.Share(0.5, (10, 10), (10, 10), (10, 10), (10, 10)));
+
+    // Found on 29 December 2026: the number that decided the side was the same for every shot, so all came out on one side.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void FromShotToShotTheyComeOutOnEitherSideAboutAsOften(int apart)
+    {
+        var sides = Enumerable.Range(0, 100).Select(i => ShotsShown.SideOf(1 + ((long)i * apart))).ToArray();
+        Assert.All(sides, side => Assert.Equal(1, Math.Abs(side)));
+        Assert.InRange(sides.Count(side => side == 1), 40, 60);
+    }
+
+    // Wiring: a graze's sparks and a spent suit's smoke, on whomever it is.
+    [Fact]
+    public void AGrazeAndASpentSuitsSmokeTakeThatSide()
+    {
+        var view = ClientProject.RepoFile("client", "ShotView.cs");
+        Assert.Contains("var side = Side(past) * ShotsShown.SideOf(number);", view, StringComparison.Ordinal);
+        Assert.Contains("var side = Side(ahead) * ShotsShown.SideOf(number);", view, StringComparison.Ordinal);
+        Assert.DoesNotContain("Chance(number, 1)", view, StringComparison.Ordinal);
+    }
 }
