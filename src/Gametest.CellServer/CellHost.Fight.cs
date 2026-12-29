@@ -32,7 +32,7 @@ public sealed partial class CellHost
 
         foreach (var playerId in cell.StoppedByTown())
         {
-            TellBarred(playerId, toPlayers);
+            TellBarred(playerId, turn, toPlayers);
         }
 
         foreach (var (playerId, answer) in cell.AnswersToTell())
@@ -42,9 +42,9 @@ public sealed partial class CellHost
     }
 
     // Its own window says so before it asks; one that asks anyway is told once a second.
-    private void TellBarred(int playerId, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
+    private void TellBarred(int playerId, uint turn, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
-        if (cell.TellsBarred(playerId))
+        if (cell.TellsBarred(playerId, turn))
         {
             log.WriteLine($"{playerId} did not shoot: town");
             toPlayers.Add((playerId, true, new Told((byte)ToldWhat.NoShotsInTown)));

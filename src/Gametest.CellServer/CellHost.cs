@@ -1574,7 +1574,7 @@ public sealed partial class CellHost
                     {
                         if (cell.BarredFromShooting(envelope.PlayerId))
                         {
-                            TellBarred(envelope.PlayerId, toPlayers);
+                            TellBarred(envelope.PlayerId, turn, toPlayers);
                         }
                         else if (cell.Fire(envelope.PlayerId) is { } shot)
                         {

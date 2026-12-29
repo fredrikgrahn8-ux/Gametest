@@ -138,7 +138,7 @@ public class CellLeavingTests
                 Assert.Null(cell.Fire(1));
                 break;
             case "shot in town":
-                Assert.True(cell.TellsBarred(1));
+                Assert.True(cell.TellsBarred(1, cell.Turn));
                 break;
             case "work":
                 scene[1].Works = true;
@@ -391,17 +391,17 @@ public class CellLeavingTests
         world.Join(cell, 1, 0);
         Assert.Single(cell.OutpostToTell());
         Assert.Single(cell.LockersToTell());
-        Assert.True(cell.TellsBarred(1));
+        Assert.True(cell.TellsBarred(1, cell.Turn));
         Assert.Empty(cell.OutpostToTell());
         Assert.Empty(cell.LockersToTell());
-        Assert.False(cell.TellsBarred(1));
+        Assert.False(cell.TellsBarred(1, cell.Turn));
 
         cell.WindowLeft(1);
         cell.WindowBack(1);
 
         Assert.Single(cell.OutpostToTell());
         Assert.Single(cell.LockersToTell());
-        Assert.True(cell.TellsBarred(1));
+        Assert.True(cell.TellsBarred(1, cell.Turn));
     }
 
     // Outside it whose the order is, as one who joins there.
