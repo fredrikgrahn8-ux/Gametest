@@ -23,8 +23,8 @@ public sealed class BagHand
     /// <param name="under">The square under the pointer, or null for outside them.</param>
     public int? Chooses(int? under) => held ?? Asked ?? under;
 
-    /// <summary>The button goes down: a question is answered with no by it, wherever that is.</summary>
-    /// <param name="slot">The square under the pointer, or null for outside them.</param>
+    /// <summary>The button goes down on a window: a question is answered with no by it, also between the squares. A press beside the windows is the world's, and is not told here.</summary>
+    /// <param name="slot">The square under the pointer, or null for none of them.</param>
     public void Down(int? slot) => (held, Asked, was) = (slot, null, null);
 
     /// <summary>It is asked whether what lies in a square of the bag is to be thrown away for good (<see cref="DropDoes.AsksToThrow"/>).</summary>

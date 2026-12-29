@@ -370,6 +370,9 @@ public partial class GuiCheck : Node
             var all = Enumerable.Range(0, Backpack.Slots).Concat(Enumerable.Range(0, Silo.Squares).Select(i => Spots.BoxFirst - i)).Append(Spots.Throw).ToList();
             var missed = all.Where(s => MiddleOf(s) is var at && (view.SlotAt(at) != s || !view.IsOnWindow(at) || !new Rect2(Vector2.Zero, viewport.Size).HasPoint(at))).ToList();
             var isThere = view.Places!.Throw is not null;
+            view.Show(GuiNow.Of(WithTheSilo, Learned.Nothing, false));
+            var beside = view.Marks.OfType<WordsMark>().Where(m => m.Part == GuiPart.Bag && !view.IsOnWindow(m.Box.GetCenter())).Select(m => m.Words).ToList();
+            view.Show(GuiNow.Of(WithTheSilo with { HeldSlot = 1 }, Learned.Nothing, false));
             var (moved, letGoAt) = (0, MiddleOf(HeldBeside));
             void Tell() => moved++;
             view.SquaresMove += Tell;
@@ -381,7 +384,7 @@ public partial class GuiCheck : Node
             view.SquaresMove -= Tell;
             view.Show([]);
             Ask(
-                [(missed.Count == 0, $"every place reached: not {string.Join(", ", missed)}"), (isThere && isGone, "where to throw only while something is held"), (stays, "all where it was when it was let go"), (isTold, "told that the silo has shut")],
+                [(missed.Count == 0, $"every place reached: not {string.Join(", ", missed)}"), (isThere && isGone, "where to throw only while something is held"), (stays, "all where it was when it was let go"), (isTold, "told that the silo has shut"), (beside.Count == 0, $"all its words its own: not {string.Join(" | ", beside)}")],
                 Text($"gui: {size}, the pointer on each of {all.Count} places: "));
         }
     }

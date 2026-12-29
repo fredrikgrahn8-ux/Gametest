@@ -63,7 +63,9 @@ internal sealed partial class GuiLayout
         var lines = bag[0].Why is null ? sizes.KeyHeight(GuiText.RestingKey) : 2 * sizes.LineOf(GuiText.Small);
         if (throws is null && under + sizes.KeyGap + lines <= room.Bottom + sizes.ThingGap - sizes.SmallGap)
         {
+            var before = marks.Count;
             Reasons(bag[0].Why, alt, new Vector2(at.X, under), width);
+            places = all with { WordsEnd = marks.Count == before ? null : marks.Skip(before).Max(m => m.Box.End.Y) };
         }
     }
 

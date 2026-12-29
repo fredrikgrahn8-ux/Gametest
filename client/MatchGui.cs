@@ -122,6 +122,7 @@ public partial class Match
         {
             screenAtMs = now;
             LookAhead(now);
+            var was = sees;
             sees = SeesNow(now);
             bagHand.Look(sees);
             if (besideOpen.HasTurned(sees))
@@ -131,6 +132,12 @@ public partial class Match
             }
 
             var (before, under) = (chosenSlot, SlotPointedAt);
+            if (GuiMatch.CameUnder(was, sees, bagHand.Chooses(under)))
+            {
+                pointerRests.Shifted();
+                under = chosenSlot;
+            }
+
             Choose(bagHand.Chooses(under));
             if (under == before && chosenSlot != before)
             {

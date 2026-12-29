@@ -71,6 +71,9 @@ public sealed record BagPlaces(BagSquares Bag, BagSquares? Box, BagLine? Throw)
     /// <summary>Where that line ends.</summary>
     public float UnderEnds { get; init; }
 
+    /// <summary>Where what is said under all of that ends, why it is so or that Alt says it; null for nothing said.</summary>
+    public float? WordsEnd { get; init; }
+
     /// <summary>Where all of it ends to the right.</summary>
     public float Right { get; init; }
 
@@ -122,13 +125,13 @@ public sealed record BagPlaces(BagSquares Bag, BagSquares? Box, BagLine? Throw)
     public int? SpotAt(float x, float y) =>
         Bag.SlotAt(x, y) ?? (Box?.SlotAt(x, y) is { } slot ? Spots.BoxFirst - slot : Throw?.Has(x, y) == true ? Spots.Throw : null);
 
-    /// <summary>Whether a place is on the windows that are open: their headings, their squares, the lines under them and the air between all of it. Beside them is the world.</summary>
+    /// <summary>Whether a place is on the windows that are open: their headings, their squares, the lines and the words under them and the air between all of it. Beside them is the world.</summary>
     /// <param name="x">From the left.</param>
     /// <param name="y">From the top.</param>
     public bool Covers(float x, float y)
     {
         var top = Box is null ? BagHead : Math.Min(BagHead, BoxHead);
-        var bottom = Throw is { } line ? line.Top + line.High : UnderEnds;
+        var bottom = Math.Max(Throw is { } line ? line.Top + line.High : UnderEnds, WordsEnd ?? 0);
         return x >= Bag.Left && x < Right && y >= top && y < bottom;
     }
 
@@ -142,12 +145,14 @@ public sealed record BagPlaces(BagSquares Bag, BagSquares? Box, BagLine? Throw)
 
     /// <summary>
     /// Whether the squares are elsewhere than they were, or others: a pointer that stood still can then be on another. The line that throws
-    /// away comes and goes without moving anything, and is none of them.
+    /// away and the words under it come and go without moving anything, and are none of them.
     /// </summary>
     /// <param name="before">The places as they were, or null for none.</param>
     /// <param name="now">The places as they are, or null for none.</param>
     public static bool HaveMoved(BagPlaces? before, BagPlaces? now) =>
-        (before is null ? null : before with { Throw = null }) != (now is null ? null : now with { Throw = null });
+        OnlyTheSquares(before) != OnlyTheSquares(now);
+
+    private static BagPlaces? OnlyTheSquares(BagPlaces? places) => places is null ? null : places with { Throw = null, WordsEnd = null };
 
     // Under the line of what is chosen; not where it would stand on what is under the bag, since a countdown there matters more.
     private static BagLine? ThrowUnder(BagRoom room, float under, float width)

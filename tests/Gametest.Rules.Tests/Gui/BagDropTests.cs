@@ -29,6 +29,8 @@ public class BagDropTests
         BesideAtMs = 10_000,
     };
 
+    internal static ClientSees AtTheSilo => Open;
+
     private static readonly ClientSees Shut = Open with { Beside = null };
 
     [Fact]

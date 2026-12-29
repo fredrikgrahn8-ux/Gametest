@@ -42,10 +42,15 @@ public sealed class MarkHeld
 
     /// <summary>
     /// A click on another player at <paramref name="nowMs"/>: the message that marks that one, also when another is held;
-    /// null for the one that is held, or was asked for last within <see cref="PendingForMs"/>.
+    /// null for the one asked for last within <see cref="PendingForMs"/>, or, when nothing is asked for, the one that is held.
+    /// Where one is held and another asked for, a click on the held one is so a mark again.
     /// </summary>
+    /// <param name="playerId">Whom; never 0, which is nobody and as a <see cref="Mark"/> the nearest.</param>
+    /// <param name="nowMs">The time.</param>
     public Mark? Click(int playerId, long nowMs)
     {
+        ArgumentOutOfRangeException.ThrowIfZero(playerId);
+
         // While an ask is pending, the one asked for is the one that will be held.
         var newest = IsPending(nowMs) ? sentMark?.Whom : Target?.PlayerId;
         if (newest == playerId)
@@ -71,7 +76,9 @@ public sealed class MarkHeld
         clearSentAtMs = null;
         Target = marked;
 
-        // A world state that shows another than the one clicked was sent before the server had the click: no answer to it.
+        // A world state that shows another than the one clicked was sent before the server had the click: no answer to it. One that
+        // shows the one clicked is taken for the answer. After 7, 8 and 7 again within a moment it can be older than the last click, and
+        // a state can then show 8 once more: for that one state the frame is round 8, and the next mends it.
         if (marked is not null && sentMark is { } sent && (sent.Whom == 0 || sent.Whom == marked.PlayerId))
         {
             sentMark = null;

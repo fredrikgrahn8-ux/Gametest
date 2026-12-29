@@ -1,4 +1,6 @@
+using Gametest.Logic.Things;
 using Gametest.Rules.Gui;
+using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Tests.Gui;
 
@@ -37,6 +39,26 @@ public class PointerRestsTests
         Assert.Null(Under());
         pointer.Moved(left + 6, top + 5);
         Assert.Equal(1, Under());
+    }
+
+    // A comrade gives a thing, or puts one in the silo, and it takes the first free square: just where the pointer rests. What was chosen
+    // stays so, and an E on its way is for that, until the pointer moves. What the player has put there is chosen already, and lifted again at once.
+    [Fact]
+    public void AGiftThatLandsUnderItIsNotChosen()
+    {
+        const int InSilo = Spots.BoxFirst - 2;
+        var before = BagDropTests.AtTheSilo with { ChosenSlot = 0 };
+        var given = before with { Carried = [.. before.Carried, new(41, GearThings.CuttingTorch, GearPlace.None)], Slots = [.. new BagSlots().Look([.. before.Carried], before.Ore), new(9, ThingKind.Torch, [41], 0)] };
+        Assert.True(GuiMatch.CameUnder(before, given, 9));
+        Assert.False(GuiMatch.CameUnder(before, given, 8));
+        Assert.False(GuiMatch.CameUnder(before, given, 1));
+        Assert.False(GuiMatch.CameUnder(before, given, null));
+        Assert.False(GuiMatch.CameUnder(given, given, 9));
+        Assert.False(GuiMatch.CameUnder(before, given with { ChosenSlot = 9 }, 9));
+
+        var put = before with { Beside = BagDropTests.Told(25, (22, GearThings.CuttingTorch, 0)) };
+        Assert.True(GuiMatch.CameUnder(before with { Beside = BagDropTests.Told(25) }, put, Spots.BoxFirst - 1));
+        Assert.False(GuiMatch.CameUnder(before with { Beside = BagDropTests.Told(25) }, put, InSilo));
     }
 
     private int? Under() => pointer.At is var (x, y) ? Squares.SlotAt(x, y) : null;

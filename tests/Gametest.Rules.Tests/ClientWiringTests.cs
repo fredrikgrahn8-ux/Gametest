@@ -165,6 +165,10 @@ public partial class ClientWiringTests
         InOrder(Body("private void Cross(int spot)"), ["connection?.SendReliable(press);", "pointerRests.Shifted();"]);
         Assert.Contains("bagHand.Asks(move.From, sees);\n                pointerRests.Shifted();\n", Body("private void HandInBag(bool down, Vector2 at)"), StringComparison.Ordinal);
 
+        // What another has put under it since the last look was not there to be pointed at.
+        Assert.Matches(@"var was = sees;\n +sees = SeesNow\(now\);", Body("private void LookAtScreen(ulong now)"));
+        Assert.Matches(@"var \(before, under\) = \(chosenSlot, SlotPointedAt\);\n +if \(GuiMatch\.CameUnder\(was, sees, bagHand\.Chooses\(under\)\)\)\n +\{\n +pointerRests\.Shifted\(\);\n +under = chosenSlot;\n +\}\n\n +Choose\(bagHand\.Chooses\(under\)\);", Body("private void LookAtScreen(ulong now)"));
+
         // What is under it is looked at anew when the squares are drawn: the line that throws away is there only then.
         InOrder(Body("private void LookAtScreen(ulong now)"), ["screen.Show(", "screen.Point(SlotUnderPointer);"]);
     }

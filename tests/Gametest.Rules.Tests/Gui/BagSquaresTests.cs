@@ -167,6 +167,20 @@ public class BagSquaresTests
         }
     }
 
+    // What is said under the squares is the window's too, and a press on it turns no view; and nothing under the pointer has moved when it comes.
+    [Fact]
+    public void TheWordsUnderTheBagAreTheWindows()
+    {
+        var places = OpenIn(RoomIn(1920, 1080, 0), withSilo: true, throws: false);
+        var said = places with { WordsEnd = places.UnderEnds + 60 };
+        Assert.False(places.Covers(places.Bag.Left, places.UnderEnds + 59));
+        Assert.True(said.Covers(places.Bag.Left, places.UnderEnds + 59));
+        Assert.False(said.Covers(places.Bag.Left, places.UnderEnds + 60));
+        Assert.True((places with { WordsEnd = places.UnderEnds - 60 }).Covers(places.Bag.Left, places.UnderEnds - 1));
+        Assert.False(BagPlaces.HaveMoved(places, said));
+        Assert.False(BagPlaces.HaveMoved(said, places));
+    }
+
     private static BagPlaces OpenIn(BagRoom room, bool withSilo, bool throws) => withSilo ? BagPlaces.WithBox(room, 3, 2, throws) : BagPlaces.Alone(room, 3, throws);
 
     // The pointer goes where the hand puts it, and every place is where it is drawn: the squares of both sides, and the line that throws away.

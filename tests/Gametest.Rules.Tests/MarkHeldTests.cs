@@ -115,6 +115,15 @@ public class MarkHeldTests
         Assert.Null(held.Target);
     }
 
+    // 0 is nobody, and as a mark it is the nearest: a click on nobody must never mark somebody.
+    [Fact]
+    public void AClickOnNobodyMarksNobody()
+    {
+        var held = new MarkHeld();
+        Assert.Throws<ArgumentOutOfRangeException>(() => held.Click(0, 0));
+        Assert.False(held.Holds(10));
+    }
+
     [Fact]
     public void TheSameOneTwiceIsAskedOnce()
     {
