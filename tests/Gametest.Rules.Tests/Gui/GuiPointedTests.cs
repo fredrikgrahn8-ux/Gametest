@@ -117,7 +117,20 @@ public class GuiPointedTests
         Assert.Null(Says(sees, PointedKind.Buoy, 99));
     }
 
-    // By day one sees what it is. In the dark and in fog what has no name over it is said only where it can be made out; who has a name over the head is said.
+    // Farther off a thing has no name over it, and what grows is higher than most things are: the pointer would find what nobody sees. A person and the silo stand over it.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AThingIsSaidOnlyAsFarAsItsOwnNameAtAnyHour(bool night)
+    {
+        ClientSees At(int cm) => Seen(new OtherSeen(7, 2, cm, 0)) with { Night = night, Things = [new(41, cm, 0, CrateRecipeWire.Of(CrateRecipe.First))] };
+        Assert.Equal("Crate", Says(At(2_990), PointedKind.Thing, 41));
+        Assert.Null(Says(At(3_010), PointedKind.Thing, 41));
+        Assert.Equal("Player 2", Says(At(6_000), PointedKind.Player, 7));
+        Assert.Equal("The silo", Says(At(6_000) with { XCm = Silo.XCm + 6_000, ZCm = Silo.ZCm }, PointedKind.Silo, 0));
+    }
+
+    // By day one sees what it is. In the dark and in fog what has no name over it is said only where it can be made out, and a thing never farther off than that; who has a name over the head is said.
     [Fact]
     public void InTheDarkAndInFogOnlyWhatIsNearHasAName()
     {
@@ -134,7 +147,7 @@ public class GuiPointedTests
             {
                 var isSaid = !isDim || cm == 3_000;
                 ClientSees Now(ClientSees sees) => sees with { Night = night, Weather = weather };
-                Assert.Equal(isSaid ? "Crate" : null, Says(Now(At(cm)), PointedKind.Thing, 41));
+                Assert.Equal(cm == 3_000 ? "Crate" : null, Says(Now(At(cm)), PointedKind.Thing, 41));
                 Assert.Equal(isSaid ? "The board" : null, Says(Now(By(board.XCm, board.ZCm, cm)), PointedKind.Place, (int)OutpostPlace.Board));
                 Assert.Equal(isSaid ? "Line buoy 1" : null, Says(Now(By(buoy.XCm, buoy.ZCm, cm)), PointedKind.Buoy, buoy.Id));
                 Assert.Equal("Player 2", Says(Now(At(cm)), PointedKind.Player, 7));

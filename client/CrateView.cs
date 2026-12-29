@@ -16,7 +16,6 @@ namespace Gametest.Client;
 public partial class CrateView : Node3D
 {
     private const float LabelLiftMetres = 0.4f;
-    private const float LabelRangeMetres = 30f;
     private const float MmPerMetre = 1000f;
 
     private static readonly Color PlywoodColour = new(0.78f, 0.62f, 0.40f);
@@ -33,15 +32,15 @@ public partial class CrateView : Node3D
     internal IEnumerable<(MeshInstance3D Box, CrateRecipe Recipe, int Id)> Shown => shown;
 
     /// <summary>
-    /// A box round each thing that is drawn so near a place that it can be pointed at. One whose own form is not there yet is not drawn, nor its name; one that has it is turned as that is.
+    /// A box round each thing so near the camera that its name can be drawn: farther off it is not pointed at. One whose own form is not there yet is not drawn, nor its name; one that has it is turned as that is.
     /// </summary>
-    /// <param name="near">The place.</param>
+    /// <param name="near">The camera.</param>
     internal IEnumerable<PointedBox> BoxesNear(Vector3 near)
     {
         foreach (var (box, recipe, id) in shown)
         {
             var isDressed = box.Layers == 0;
-            if (box.Visible && box.Position.DistanceTo(near) <= Pointing.FarthestMetres + 1 && !(isDressed && box.GetNode<Label3D>("Label").Layers == 0))
+            if (box.Visible && box.Position.DistanceTo(near) <= GuiPointed.NamedWithinMetres && !(isDressed && box.GetNode<Label3D>("Label").Layers == 0))
             {
                 var foot = box.Position - (recipe.HeightMm / (2 * MmPerMetre) * Vector3.Up);
                 yield return GuiPointed.Thing(id, recipe, new(foot.X, foot.Y, foot.Z), isDressed ? -Mathf.RadToDeg(LandThings.Turn(id)) : 0);
@@ -140,7 +139,7 @@ public partial class CrateView : Node3D
             OutlineSize = 8,
             Modulate = Colors.White,
             NoDepthTest = true,
-            VisibilityRangeEnd = LabelRangeMetres,
+            VisibilityRangeEnd = GuiPointed.NamedWithinMetres,
         };
         box.AddChild(label);
         AddChild(box);

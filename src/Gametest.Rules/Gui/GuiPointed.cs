@@ -15,10 +15,10 @@ namespace Gametest.Rules.Gui;
 public static class GuiPointed
 {
     /// <summary>
-    /// In the dark and in fog this far off things, buoys and the outpost's places have a name, in metres from the player: as far as a thing has its name over it. People and the silo
-    /// have theirs over them at any distance, and so they are said.
+    /// This far off a thing on the ground has its name over it, in metres from the camera, and no farther off is it said, at any hour: what grows is higher than most things are, and the
+    /// pointer would else find what nobody sees. In the dark and in fog buoys and the outpost's places are said this far from the player. People and the silo are said at any distance.
     /// </summary>
-    public const float InTheDarkMetres = 30;
+    public const float NamedWithinMetres = 30;
 
     // How far behind the feet the middle of one who lies there is, along the body, in metres (FallenBody).
     private const double LyingBehindMetres = 0.63;
@@ -33,7 +33,7 @@ public static class GuiPointed
         return at.Kind switch
         {
             PointedKind.Player when sees.Others.FirstOrDefault(o => o.Id == at.Id) is { } other => NamesOver.Of(sees, at.Id, sees.Places?.Of(at.Id) ?? other.Place),
-            PointedKind.Thing when sees.Things.Where(t => t.Id == at.Id).Select(t => ((int, int)?)(t.XCm, t.ZCm)).FirstOrDefault() is { } lies && IsMadeOut(sees, lies) => NameOf(sees.Things.First(t => t.Id == at.Id)),
+            PointedKind.Thing when sees.Things.Where(t => t.Id == at.Id).Select(t => ((int, int)?)(t.XCm, t.ZCm)).FirstOrDefault() is { } lies && IsNear(sees, lies) => NameOf(sees.Things.First(t => t.Id == at.Id)),
             PointedKind.Silo when sees.HasSilo => GuiWords.TheSilo,
             PointedKind.Place when sees.HasOutpost && NameOf((OutpostPlace)at.Id) is { } name && Outpost.Of((OutpostPlace)at.Id) is var spot && IsMadeOut(sees, (spot.XCm, spot.ZCm)) => name,
             PointedKind.Buoy when BuoyLine.WithWorld.Where(b => b.Id == at.Id).Select(b => ((int, int)?)(b.XCm, b.ZCm)).FirstOrDefault() is { } stands && IsMadeOut(sees, stands) => GuiWords.TheBuoyAt((byte)at.Id),
@@ -98,9 +98,11 @@ public static class GuiPointed
         }
     }
 
-    private static bool IsMadeOut(ClientSees sees, (int XCm, int ZCm) at)
+    private static bool IsMadeOut(ClientSees sees, (int XCm, int ZCm) at) => !(sees.Night || sees.Weather == Weather.Fog) || IsNear(sees, at);
+
+    private static bool IsNear(ClientSees sees, (int XCm, int ZCm) at)
     {
         var (dx, dz) = ((at.XCm - sees.XCm) / 100.0, (at.ZCm - sees.ZCm) / 100.0);
-        return !(sees.Night || sees.Weather == Weather.Fog) || (dx * dx) + (dz * dz) <= InTheDarkMetres * InTheDarkMetres;
+        return (dx * dx) + (dz * dz) <= NamedWithinMetres * NamedWithinMetres;
     }
 }

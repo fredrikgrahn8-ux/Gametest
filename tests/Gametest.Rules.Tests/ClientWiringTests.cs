@@ -295,6 +295,17 @@ public partial class ClientWiringTests
         InOrder(In(Match, "public override void _Process(double delta)"), ["        PlaceCamera();\n", "                node.Place(OnGround(", "        FollowTarget();\n        LookAtPointed((long)now);\n"]);
     }
 
+    // The camera can stand twelve metres behind the player, and the name over a thing goes by how far off the camera is: so the box does too, and by the same number.
+    [Fact]
+    public void AThingIsPointedAtOnlyWhereItsNameCanBeDrawn()
+    {
+        var crates = ClientProject.Code().Single(f => f.File.EndsWith("CrateView.cs", StringComparison.Ordinal)).Text;
+        Assert.Contains("VisibilityRangeEnd = GuiPointed.NamedWithinMetres,", crates, StringComparison.Ordinal);
+        Assert.Contains("box.Position.DistanceTo(near) <= GuiPointed.NamedWithinMetres &&", crates, StringComparison.Ordinal);
+        Assert.Contains("crates.BoxesNear(from)", InMouse("private Pointed IsUnder("), StringComparison.Ordinal);
+        Assert.Contains("var (from, way) = (camera.ProjectRayOrigin(at), ", InMouse("private Pointed IsUnder("), StringComparison.Ordinal);
+    }
+
     // Nor before the match is seen, in a drawn timeline, without a line, while the gamepad plays or a button is down, nor with the pointer outside the window: the words go in the same picture.
     [Fact]
     public void NoHoverWithoutTheControls()
