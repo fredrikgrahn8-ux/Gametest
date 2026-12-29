@@ -1906,6 +1906,9 @@ public partial class Match : Node3D
             case CoarseMarks marks when welcome is not null:
                 coarse.ShowMarks(marks);
                 break;
+            case Clothes clothes when welcome is not null:
+                PersonDress.Wear(clothes.Worn);
+                break;
             case TestInfo info:
                 ShowTestInfo(info);
                 break;

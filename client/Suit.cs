@@ -17,11 +17,20 @@ internal sealed record Suit(string Word, string Shown)
     /// <summary>The waxed coat with leather over the shoulders, a field cap with goggles, and a knitted gaiter in a high collar.</summary>
     public static Suit Hunter { get; } = new("hunter", "hunter's coat");
 
+    /// <summary>The light combat suit: cloth with a dark carrier, taped seams and one plate, and a closed face.</summary>
+    public static Suit Light { get; } = new("light", "light suit");
+
+    /// <summary>The medium combat suit: the same cloth with a plate on every limb.</summary>
+    public static Suit Medium { get; } = new("medium", "medium suit");
+
+    /// <summary>The heavy combat suit: plates all round in a frame that carries them, and a face of plate.</summary>
+    public static Suit Heavy { get; } = new("heavy", "heavy suit");
+
     /// <summary>The front that is worn at the outpost's counter: not for anybody who goes out, and so not in the wardrobe.</summary>
     public static Suit Counter { get; } = new("counter", "counter front");
 
     /// <summary>All that hang in the wardrobe.</summary>
-    public static IReadOnlyList<Suit> All { get; } = [Coat, Hunter];
+    public static IReadOnlyList<Suit> All { get; } = [Coat, Hunter, Light, Medium, Heavy];
 
     /// <summary>The slots that a suit can have a part in, in the order that they are put on: all but what is under it and what is in the hands or carried for itself.</summary>
     public static IReadOnlyList<GearSlot> Slots { get; } =
