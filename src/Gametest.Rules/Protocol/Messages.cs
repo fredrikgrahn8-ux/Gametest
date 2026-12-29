@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 45;
+    public const int Version = 46;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -68,6 +68,7 @@ public readonly record struct State(
 [UnionTag(typeof(DistressNow), 40)]
 [UnionTag(typeof(BackpackNear), 41)]
 [UnionTag(typeof(Emptied), 42)]
+[UnionTag(typeof(Clothes), 43)]
 [UnionTag(typeof(LogOutAsk), 44)]
 [UnionTag(typeof(LeavingNow), 45)]
 [UnionTag(typeof(TrialNow), 46)]
@@ -374,6 +375,14 @@ public sealed record PlayerLeft(
 public sealed record TestInfo(
     [property: Key(0)] int CellServer,
     [property: Key(1)] BorderSegment[] Borders) : IMessage;
+
+/// <summary>
+/// Server to client, reliable, right after the <see cref="Welcome"/> and only when the preset has "clothes": the suit of each player by number, as
+/// <see cref="Gametest.Rules.Bodies.Wardrobe.Words"/> names them. It is a trial of how suits look and changes nothing in the rules; it goes away when a suit is a thing that is put on.
+/// </summary>
+[MessagePackObject]
+public sealed record Clothes(
+    [property: Key(0)] string[] Worn) : IMessage;
 
 /// <summary>
 /// Client to server, reliable: mark the nearest other player within range and start a lock on it. A client that

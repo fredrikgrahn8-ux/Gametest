@@ -2,6 +2,7 @@ using System.Text.Json;
 using Gametest.Logic;
 using Gametest.Logic.Places;
 using Gametest.Logic.Things;
+using Gametest.Rules.Bodies;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules;
@@ -64,6 +65,12 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
 
     /// <summary>The ore each player who joins is handed out of the silo, for a trial of one step; the preset's "startOre", 0 without. Needs the silo.</summary>
     public int StartOre { get; init; }
+
+    /// <summary>
+    /// The suit that each player wears, by the player's number, as <see cref="Wardrobe.Words"/> names them; whoever has a higher number has today's coat. The preset's "clothes".
+    /// It is a trial of how suits look in a match, and nothing else: no suit protects, weighs or sounds for it. It goes away, with the message that tells it, when a suit is a thing that is put on.
+    /// </summary>
+    public IReadOnlyList<string> Clothes { get; init; } = [];
 
     /// <summary>
     /// The crates lying on the ground at the start, each the recipe its "recipe" names ("first", the default, or "heavy"), ids 1, 2, ... in the order of
@@ -167,6 +174,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             LogOut = file.LogOut,
             HandToHand = file.HandToHand,
             Trial = file.Trial?.ToRules(),
+            Clothes = [.. (file.Clothes ?? []).Select(ParseSuit)],
             Crates = [.. (file.Crates ?? []).Select((c, i) => (i + 1, c.XCm, c.ZCm, ParseRecipe(c.Recipe, i + 1)))],
             Charges = [.. (file.Crates ?? []).Select((c, i) => (Id: i + 1, ChargeWh: ParseCharge(c, i + 1))).Where(c => c.ChargeWh >= 0)],
         };
@@ -211,7 +219,12 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
         _ => throw new InvalidDataException($"Place {placeNumber} of the preset has the helmet \"{helmet}\"; it can be simple or sensor."),
     };
 
-    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather, bool WorkSites, bool Silo, List<CrateFile>? Crates, bool Repair, bool Outpost, int StartOre, bool BuoyLine, bool Distress, bool LogOut, bool Car, TrialFile? Trial, bool HandToHand, int SiloSteps);
+    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather, bool WorkSites, bool Silo, List<CrateFile>? Crates, bool Repair, bool Outpost, int StartOre, bool BuoyLine, bool Distress, bool LogOut, bool Car, TrialFile? Trial, bool HandToHand, int SiloSteps, List<string>? Clothes);
+
+    // One of the preset's "clothes", in lower case; a suit that nobody has made is refused.
+    private static string ParseSuit(string suit) => Wardrobe.Words.Contains(suit)
+        ? suit
+        : throw new InvalidDataException($"The preset has the suit \"{suit}\" in its clothes; it can be {string.Join(", ", Wardrobe.Words)}.");
 
     // A crate's "recipe": "first" or "heavy", in lower case; a missing one is first, any other value is refused.
     private static CrateRecipe ParseRecipe(string? recipe, int crateNumber) => recipe switch

@@ -73,6 +73,47 @@ internal sealed class HeldForm
     /// <summary>The foremost end: how far forward it is.</summary>
     public float Muzzle { get; }
 
+    /// <summary>Points on what is behind <paramref name="ahead"/> on the bore, no two of them in the same cube of <paramref name="apart"/> metres.</summary>
+    public IReadOnlyList<Num.Vector3> PointsBehind(float ahead, float apart)
+    {
+        var found = new Dictionary<(int, int, int), Num.Vector3>();
+        foreach (var mesh in parts.Select(p => p.Mesh))
+        {
+            Num.Vector3 Corner(int i) => new(mesh.Positions[mesh.Indices[i] * 3], mesh.Positions[(mesh.Indices[i] * 3) + 1], mesh.Positions[(mesh.Indices[i] * 3) + 2]);
+            for (var i = 0; i < mesh.Indices.Length; i += 3)
+            {
+                var (a, b, c) = (Corner(i), Corner(i + 1), Corner(i + 2));
+                var steps = Math.Max(1, (int)MathF.Ceiling(Math.Max((b - a).Length(), (c - a).Length()) / apart));
+                foreach (var at in from u in Enumerable.Range(0, steps + 1) from v in Enumerable.Range(0, steps + 1 - u) select a + (((b - a) * u) + ((c - a) * v)) / steps)
+                {
+                    if (at.X < ahead)
+                    {
+                        found.TryAdd(((int)MathF.Floor(at.X / apart), (int)MathF.Floor(at.Y / apart), (int)MathF.Floor(at.Z / apart)), at);
+                    }
+                }
+            }
+        }
+
+        return [.. found.Values];
+    }
+
+    /// <summary>The triangles that have a corner behind <paramref name="ahead"/> on the bore, three corners each and counter-clockwise from outside, and which of the weapon's bodies each is of.</summary>
+    public (IReadOnlyList<Num.Vector3> Corners, IReadOnlyList<int> Bodies) TrianglesBehind(float ahead)
+    {
+        var (corners, bodies) = (new List<Num.Vector3>(), new List<int>());
+        for (var body = 0; body < parts.Count; body++)
+        {
+            var mesh = parts[body].Mesh;
+            foreach (var three in mesh.Indices.Select(i => new Num.Vector3(mesh.Positions[i * 3], mesh.Positions[(i * 3) + 1], mesh.Positions[(i * 3) + 2])).Chunk(3).Where(t => t.Any(c => c.X < ahead)))
+            {
+                corners.AddRange(three);
+                bodies.Add(body);
+            }
+        }
+
+        return (corners, bodies);
+    }
+
     /// <summary>Whether a point is within one of the parts.</summary>
     public bool IsWithin(Num.Vector3 point)
     {

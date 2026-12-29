@@ -1,7 +1,7 @@
 """
 Makes a suit for one person: its parts with three levels of detail and the skeleton with the suit's own bones, as a .glb, and its two pictures.
 
-  blender -b --offline-mode --factory-startup --python-exit-code 7 -P make_suit.py -- <who.blend> <poses> <body.import> <hung cloth> <out> <suit> [<side of the pictures>]
+  blender -b --offline-mode --factory-startup --python-exit-code 7 -P make_suit.py -- <who.blend> <poses> <body.import> <hung cloth> <out> <suit> [<side of the pictures> [<folder> <views> [clay]]]
 
 The first picture is the form: normal x and y, how hollow it is, and where something of another colour lies (1 for nowhere, 0.25 for wholly). The second is how it is made and worn: tone, wear, mud, rain (from 0.1).
 """
@@ -16,6 +16,8 @@ from surface import Canvas, many, noise  # noqa: E402
 import json  # noqa: E402
 import dyes  # noqa: E402
 import finish  # noqa: E402
+from hang_coat import POSES  # noqa: E402
+from suit_coat import STUFF  # noqa: E402
 from tool_paths import allowed  # noqa: E402
 
 LEVELS = (1.0, 0.40, 0.13)
@@ -414,64 +416,193 @@ STUFF_COLOURS = np.array([(.10, .13, .15), (.32, .33, .32), (.05, .05, .05), (.0
                           (.14, .16, .12), (.36, .34, .29), (.20, .08, .06)])
 
 
-def sketched(P, suit, forms, out, views, wide=620):
-    """The forms alone, without a picture on them, on the person in some of the clips' poses: to see faults of form before an hour goes to the pictures."""
-    bones = suit.bones()
-    names = P.names + [b[0] for b in bones]
-    for m in forms:
-        suit.weights(m, names)
+class Fine:
+    """A part as the picture of its form will have it, with its folds, bevels and bolts: only to look at."""
+
+    def __init__(self, form, covered):
+        self.piece = q = form.piece
+        self.p, self.f = q.high
+        if len(self.p) == len(q.p):
+            self.f = self.f[~covered(q)]
+        same = len(self.p) == len(q.p)
+        hold = lambda values: values if same else carried(self.p, dict(p=q.p, f=q.f, w=values))
+        self.w = np.repeat(q.w[:1], len(self.p), 0) if np.ptp(q.w, 0).max() < 1e-9 else four(q.hold(self.p) if q.hold and not same else hold(q.w))
+        self.v = {k: v if same else hold(v[:, None])[:, 0] for k, v in q.carry.items()}
+        self.keys = {k: hold(off) for k, off in q.keys.items()}
+
+
+# What the clay is told apart by: cloth, what is hard, what is soft and dark, and glass.
+CLAY = {"cloth": (.17, .165, .15), "hard": (.42, .41, .385), "metal": (.27, .275, .275), "soft": (.055, .055, .055), "canvas": (.24, .225, .19), "glass": (.012, .016, .02)}
+CLAYED = {"shell": "hard", "steel": "metal", "brass": "metal", "rubber": "soft", "canvas": "canvas", "leather": "canvas", "glove": "soft", "patch": "canvas"}
+PANES = ("pane", "goggle glass", "lens")
+
+
+def clay(names):
+    """The colour of each stuff, when only the forms are to be seen."""
+    return np.array([CLAY[CLAYED.get(n, "cloth")] for n in names])
+
+
+def outermost(suit, made, forms):
+    """How much of each hard part is hidden by cloth that has come out through it, seen from outside: a share for each part that has any."""
+    cloth = [o for o, q in zip(made, forms) if q.piece.name in ("coat", "trousers")]
+    first = np.cumsum([0] + [len(p) for p, _ in cloth])
+    under = tree(np.concatenate([p for p, _ in cloth]), np.concatenate([f + k for (_, f), k in zip(cloth, first)]))
+    told = {}
+    for (p, f), q in zip(made, forms):
+        if q.piece.slot in ("Gloves", "Cloak") or q.piece.name in ("coat", "trousers", "boot", "shaft", "sole", "sole under", "collar", "neck cloth"):
+            continue
+        some = np.arange(0, len(f), max(len(f) // 160, 1))
+        a = p[f[some]]
+        n, m = unit(np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0])), a.mean(1)
+        near = [under.find_nearest(Vector(o)) for o in m]
+        # Only what faces away from the cloth is seen.
+        outside = np.array([(np.array(k[1]) @ d) > 0.5 for k, d in zip(near, n)])
+        through = sum(under.ray_cast(Vector(o + d * 0.028), Vector(-d), 0.0265)[0] is not None for o, d in zip(m[outside], n[outside])) / max(outside.sum(), 1)
+        if through > 0.02:
+            told[q.piece.name] = max(told.get(q.piece.name, 0), round(float(through), 2))
+    return told
+
+
+def outline(suit, made, forms, step=0.012, sides=12):
+    """What is seen of it from all round: the share of cloth, of plate, and of the rest, and how broad it is from the front and from the side at some heights over the ground, in millimetres."""
+    kinds = np.concatenate([np.full(len(f), list(CLAY).index("glass" if q.piece.name in PANES else CLAYED.get(list(STUFF)[q.piece.stuff], "cloth"))) for (_, f), q in zip(made, forms)])
+    first = np.cumsum([0] + [len(p) for p, _ in made])
+    p = np.concatenate([p for p, _ in made])
+    whole = tree(p, np.concatenate([f + k for (_, f), k in zip(made, first)]))
+    hits = np.zeros(len(CLAY))
+    across, up = np.arange(-0.6, 0.6, step), np.arange(suit.floor, suit.floor + 2.1, step)
+    broad = {}
+    for k in range(sides):
+        a = 2 * np.pi * k / sides
+        side, way = V(np.cos(a), np.sin(a), 0), V(-np.sin(a), np.cos(a), 0)
+        got = [whole.ray_cast(Vector(side * x + way * -2 + V(0, 0, z)), Vector(way), 4)[2] for x in across for z in up]
+        seen = np.array([i for i in got if i is not None], int)
+        hits += np.bincount(kinds[seen], minlength=len(CLAY))
+        if k in (0, sides // 4):
+            broad["front" if k == 0 else "side"] = {round(h, 2): int(1000 * np.ptp(p[np.abs(p[:, 2] - suit.floor - h) < 0.03] @ side)) for h in (0.10, 0.45, 0.70, 0.85, 1.05, 1.30, 1.45, 1.60, 1.75) if (np.abs(p[:, 2] - suit.floor - h) < 0.03).any()}
+    return dict(zip(CLAY, np.round(hits / hits.sum(), 2).tolist())), broad, round(float(p[:, 2].max() - suit.floor), 3)
+
+
+def own_face(P, folder):
+    """The person's own head and eyes with their own pictures: each form, where its triangles lie in the picture, and its stuff."""
+    made = []
+    for name, picture in (("Head", "skin"), ("Eyes", "eye")):
+        me = bpy.data.objects[name].data
+        form = P.form(name)
+        loops = np.empty(len(me.loop_triangles) * 3, np.int32)
+        me.loop_triangles.foreach_get("loops", loops)
+        uv = np.empty(len(me.loops) * 2, np.float32)
+        me.uv_layers.active.data.foreach_get("uv", uv)
+        m = bpy.data.materials.new(picture)
+        m.use_nodes = True
+        n = m.node_tree.nodes.new("ShaderNodeTexImage")
+        n.image = bpy.data.images.load(os.path.join(folder, f"{P.who}_{picture}.webp"))
+        m.node_tree.links.new(n.outputs["Color"], m.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
+        m.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.55 if picture == "skin" else 0.15
+        made.append((form, uv.reshape(-1, 2)[loops], m))
+    return made
+
+
+def studio(fine):
+    """An empty room with a sky, a sun and a camera."""
     for o in list(bpy.data.objects):
         o.hide_render = True
     sc = bpy.context.scene
     bake_ready(20)
     sc.cycles.use_denoising = True
     sc.view_settings.view_transform = "Standard"
-    sc.render.film_transparent = False
     sc.world = bpy.data.worlds.new("w")
     sc.world.use_nodes = True
     sky = sc.world.node_tree.nodes["Background"].inputs
-    sky[0].default_value, sky[1].default_value = (.62, .68, .76, 1), 0.9
+    sky[0].default_value, sky[1].default_value = (.62, .68, .76, 1), 0.55 if fine else 0.9
     sun = bpy.data.objects.new("s", bpy.data.lights.new("s", "SUN"))
-    sun.data.energy, sun.data.angle = 3.0, 0.1
+    sun.data.energy, sun.data.angle = 2.6 if fine else 3.0, 0.1
     cam = bpy.data.objects.new("c", bpy.data.cameras.new("c"))
     for o in (sun, cam):
         sc.collection.objects.link(o)
     sc.camera, cam.data.lens = cam, 60
-    stuffs = []
-    for r, g, b in STUFF_COLOURS:
-        x = bpy.data.materials.new("m")
-        x.use_nodes = True
-        x.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (r, g, b, 1)
-        x.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.7
-        stuffs.append(x)
-    skin = bpy.data.materials.new("skin")
-    skin.use_nodes = True
-    skin.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (.45, .28, .2, 1)
-    n = len(P.names)
+    return sun, cam
+
+
+def plain(name, colour, rough):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    told = m.node_tree.nodes["Principled BSDF"].inputs
+    told["Base Color"].default_value, told["Roughness"].default_value = (*colour, 1), rough
+    return m
+
+
+def taken(shot, tall, file, wide, made):
+    """One picture. A shot whose name begins with black is only the outline: what is not the person is left clear."""
+    sc = bpy.context.scene
+    black = shot.startswith("black")
+    sc.render.film_transparent, sc.cycles.samples = black, 4 if black else 20
+    for o in made:
+        o.visible_camera = not (black and o.name.startswith("ground"))
+    sc.render.resolution_x, sc.render.resolution_y = wide, int(wide * tall)
+    sc.render.filepath = file
+    bpy.ops.render.render(write_still=True)
+
+
+def looked(sun, cam, view):
+    """The camera from a side and a height in degrees, so far from a place; the sun follows it."""
+    az, el, d, x, y, z = map(float, view)
+    r, e, t = math.radians(az), math.radians(el), Vector((x, y, z))
+    cam.location = t + d * Vector((math.sin(r) * math.cos(e), -math.cos(r) * math.cos(e), math.sin(e)))
+    cam.rotation_euler = (t - cam.location).to_track_quat("-Z", "Y").to_euler()
+    sun.rotation_euler = (math.radians(48), 0, r - math.radians(50))
+
+
+def posed(P, suit, forms, pose):
+    """How every bone of the person and of the suit has moved in a pose, and each part as it is then."""
+    m = P.moves(POSES.get(pose, pose))
+    bones = suit.bones()
+    names = P.names + [b[0] for b in bones]
+    full = list(m)
+    for _, parent, *_ in bones:
+        full.append(full[names.index(parent)])
+    full = np.array(full)
+    return m, [P.lbs(q.p + sum((suit.how_bent(k, m) * off for k, off in q.keys.items()), 0), q.w, full) for q in forms]
+
+
+def told_of(suit, made, forms, pose, said):
+    """What can be measured on it in a pose, said once for each."""
+    if pose in said:
+        return
+    told = [(points(o.data), triangles(o.data)) for o in made]
+    if not said:
+        print("SUIT outline", *outline(suit, told, forms), flush=True)
+    print("SUIT through", pose, outermost(suit, told, forms), flush=True)
+    said.add(pose)
+
+
+def sketched(P, suit, forms, shots, people, fine=False):
+    """The forms alone, without a picture on them, on the person in some of the clips' poses: to see faults of form before an hour goes to the pictures. Shots are the folder they go to and the views. With fine they are in clay, as the picture of the form will have them."""
+    out, views = shots
+    names = P.names + [b[0] for b in suit.bones()]
+    for m in forms:
+        suit.weights(m, names)
+    sun, cam = studio(fine)
+    stuffs = [plain("m", c, 0.7) for c in (clay(STUFF) if fine else STUFF_COLOURS)]
+    glass = plain("glass", CLAY["glass"], 0.12)
+    # In a helmet that shuts tight the client draws no head, and neither does the clay.
+    face = [] if getattr(suit, "sealed", False) else own_face(P, people)
+    said, far, low = set(), 9, suit.floor - 0.02
     for v in views:
-        shot, pose, az, el, d, x, y, z, tall = v.split(":")
-        az, el, d, x, y, z = map(float, (az, el, d, x, y, z))
-        m = P.moves(pose)
-        up = {b[0]: b[1] for b in bones}
-        full = list(m)
-        for b in bones:
-            full.append(full[names.index(up[b[0]])])
-        full = np.array(full)
-        made = []
-        for q in forms:
-            p = q.p + sum((suit.how_bent(k, m) * off for k, off in q.keys.items()), 0)
-            made.append(mesh_of("x", P.lbs(p, q.w, full), q.f, {}, sharp=52))
-            made[-1].data.materials.append(stuffs[q.piece.stuff])
-        h = P.head
-        made.append(mesh_of("head", P.lbs(h["p"], h["w"], m), h["f"], {}))
-        made[-1].data.materials.append(skin)
-        r, e, t = math.radians(az), math.radians(el), Vector((x, y, z))
-        cam.location = t + d * Vector((math.sin(r) * math.cos(e), -math.cos(r) * math.cos(e), math.sin(e)))
-        cam.rotation_euler = (t - cam.location).to_track_quat("-Z", "Y").to_euler()
-        sun.rotation_euler = (math.radians(48), 0, r - math.radians(50))
-        sc.render.resolution_x, sc.render.resolution_y = wide, int(wide * float(tall))
-        sc.render.filepath = f"{out}/{P.who}-{shot}.png"
-        bpy.ops.render.render(write_still=True)
+        shot, pose, *view, tall = v.split(":")
+        m, places = posed(P, suit, forms, pose)
+        made = [mesh_of("x", p, q.f, {}, sharp=52) for p, q in zip(places, forms)]
+        for o, q in zip(made, forms):
+            o.data.materials.append(glass if q.piece.name in PANES else stuffs[q.piece.stuff])
+        if fine:
+            told_of(suit, made, forms, pose, said)
+            made.append(mesh_of("ground", np.array([(-far, -far, low), (far, -far, low), (far, far, low), (-far, far, low)]), np.array([(0, 1, 2), (0, 2, 3)]), {}))
+            made[-1].data.materials.append(stuffs[3])
+        for form, uv, stuff in face:
+            made.append(mesh_of("head", P.lbs(form["p"], form["w"], m), form["f"], {"UVMap": uv}))
+            made[-1].data.materials.append(stuff)
+        looked(sun, cam, view)
+        taken(shot, float(tall), f"{out}/{P.who}-{shot}.png", 900 if fine else 620, made)
         for o in made:
             bpy.data.objects.remove(o)
     print("SUIT sketched", out, flush=True)
@@ -499,7 +630,8 @@ if __name__ == "__main__":
     forms = [Form(q, suit.covered) for q in pieces]
     print("SUIT triangles", sum(len(m.f) for m in forms), {m.piece.name: len(m.f) for m in forms}, flush=True)
     if len(A) > 7:
-        sketched(P, suit, forms, allowed(A[7]), A[8].split(","))
+        fine = len(A) > 9 and A[9] == "clay"
+        sketched(P, suit, [Fine(m, suit.covered) if m.piece.high is not None else m for m in forms] if fine else forms, (allowed(A[7]), A[8].split(",")), os.path.dirname(settings), fine)
         sys.exit(0)
     for m in forms:
         if m.uv is None:

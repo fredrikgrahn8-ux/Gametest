@@ -30,6 +30,14 @@ HUNTER = {
             ["#79766a", "#746b5e", "#403f3c", "#5e5b4c", "#6e695b", "#615b50", "#706b5d", "#6e6a5b", "#73736e", "#8e8c85", "#434240", "#4d4843", "#605d55", "#615b50", "#65645d", "#6b6b62"]),
 }
 
+# The combat suits: sheet that was painted once in a grey green like stone with moss on it and has gone chalky, over dark grey cloth. Under the paint, and where only a primer has been laid on, it is the brown of rust; what is off another suit is blue grey.
+# Nothing on it is white, and nothing is black beside it.
+ARMOUR = (["#393935", "#44403b", "#262523", "#31322f", "#3a3a34", "#2b2825", "#484236", "#353531", "#2e3233", "#5e5d57", "#222221", "#282624", "#3b3831", "#282724", "#4a4b41", "#3d3d3a"],
+          ["#79766a", "#746b5e", "#403f3c", "#5d5c53", "#6e695b", "#5b554b", "#6c6757", "#6e6a5b", "#505353", "#8e8c85", "#454440", "#4c4742", "#625e52", "#615b50", "#77746a", "#6b6b62"])
+# What another class has of its own: the light one's canvas is dark, or its carrier would be told for a plate from afar; the heavy one's sheet is a little darker and greyer, and more of it is bare.
+OWN = {"light": {6: ("#1d1f1f", "#484741"), 0: ("#3e3f37", "#7c796c"), 10: ("#2a2a28", "#56554f")}, "heavy": {14: ("#43453f", "#7d7c75")}}
+RUST, MENDED, PANE = "#402e27", "#3a444b", "#262b2e"
+
 # The front that is worn at the outpost's counter: glass cloth that was pale when it lay under a hull's plates, a pocket of the plate itself, and eyelets of steel.
 COUNTER = {PACK: ("#74776c", "#94968a"), SHELL: ("#5c645f", "#7d827c")}
 EYELET = "#8c8e88"
@@ -41,6 +49,12 @@ def of(suit, who):
     if suit == "hunter":
         whole, bared = HUNTER[who]
         return {"whole": whole, "bared": bared, "sewn": ["#48302b" if who == "woman" else "#565247", *["#6f6a5b"] * 4, WIRE, WIRE, "#6f6a5b", "#4b4f4a", WIRE, WIRE, "#6f6a5b", "#6f6a5b", whole[1], "#7a7566", THREAD], "mirrors": 0.0, "weave": 0.35, "greased": 0.45}
+    # The same suit with another head has the same colours.
+    if suit.split("_")[0] in ("light", "medium", "heavy"):
+        whole, bared = (list(some) for some in ARMOUR)
+        for stuff, (new, worn) in OWN.get(suit.split("_")[0], {}).items():
+            whole[stuff], bared[stuff] = new, worn
+        return {"whole": whole, "bared": bared, "sewn": ["#565247", *[MENDED] * 4, WIRE, "#565247", "#6f6a5b", PANE, WIRE, WIRE, "#6f6a5b", MENDED, whole[1], RUST, THREAD], "mirrors": 0.0, "weave": 0.45, "greased": 0.40}
     if suit == "shield":
         for stuff, (new, worn) in SHIELD[who].items():
             whole[stuff], bared[stuff] = new, worn
