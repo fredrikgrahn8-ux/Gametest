@@ -58,8 +58,8 @@ public sealed class ShotsShown
     /// <summary>At most so many flashes light what is round them at a time: a light costs more than all else of a shot.</summary>
     public const int MostLit = 8;
 
-    /// <summary>On which side it comes out where nothing else tells: on either about as often, by the shot's number, so that all who see it see it alike.</summary>
-    /// <param name="number">The shot's number.</param>
+    /// <summary>On which side it comes out where nothing else tells: on either about as often, by the shot's number.</summary>
+    /// <param name="number">The shot's number, which each client counts for itself: two who see the same shot may see it on either side.</param>
     /// <returns>1 or -1.</returns>
     public static int SideOf(long number) => number * 0.6180339887 % 1 < 0.5 ? 1 : -1;
 

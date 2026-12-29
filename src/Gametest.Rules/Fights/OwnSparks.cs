@@ -26,9 +26,8 @@ public sealed record OwnSparks(int Sparks, float FromMetres, float ReachMetres, 
     /// <param name="heft">Whether it was a graze, a hit or a bite.</param>
     public static OwnSparks Of(FightHeft heft) => heft switch { FightHeft.Graze => Graze, FightHeft.Bite => Bite, _ => Hit };
 
-    /// <summary>Beside which side of the body they come out: the one that the shot came from, where that can be told.</summary>
+    /// <summary>Beside which side of the body they come out: the one that the shot came from, and the left when it came from ahead, from behind or from nobody knows where: the words of one's own aim are on the right.</summary>
     /// <param name="goesRight">How much the shot goes to the camera's right, -1 to 1; null when nobody sees from where it came.</param>
-    /// <param name="number">The shot's number: it decides when the shot came from ahead or from behind, about as often one way as the other.</param>
     /// <returns>1 for the right, -1 for the left.</returns>
-    public static int SideOf(float? goesRight, long number) => goesRight is { } right && Math.Abs(right) > Aside ? -Math.Sign(right) : ShotsShown.SideOf(number);
+    public static int SideOf(float? goesRight) => goesRight is { } right && Math.Abs(right) > Aside ? -Math.Sign(right) : -1;
 }
