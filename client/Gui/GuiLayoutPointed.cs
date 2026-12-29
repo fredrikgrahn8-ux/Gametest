@@ -5,6 +5,10 @@ namespace Gametest.Client.Gui;
 /// <summary>What the pointer in the world is on: its words beside the pointer.</summary>
 internal sealed partial class GuiLayout
 {
+    // Under before over and right before left; first where no corner is in the way, and then where one is.
+    private static readonly (bool IsClear, bool IsUnder, bool IsRight)[] BesidePointer =
+        [(true, true, true), (true, true, false), (true, false, true), (true, false, false), (false, true, true), (false, true, false), (false, false, true), (false, false, false)];
+
     /// <summary>
     /// The words beside the pointer: at its right, or where the window ends there at its left; under its tip, or over it; always inside the window, and never on other words, nor half under the question. Where they
     /// can stand nowhere so there are none: what stands there in their way is read first. Clear of the corners round what is marked where there is such a place.
@@ -23,10 +27,8 @@ internal sealed partial class GuiLayout
         var inside = new Rect2(Vector2.Zero, window).Grow(-sizes.SmallGap);
         var corners = others.OfType<CornerMark>().Where(c => c.Part != GuiPart.Bag)
             .SelectMany(c => new[] { c.From, c.To }.Select(end => new Rect2(c.Corner, Vector2.Zero).Expand(end).Grow(sizes.SmallGap))).ToList();
-        for (var place = 0; place < 8; place++)
+        foreach (var (isClear, isUnder, isRight) in BesidePointer)
         {
-            // Under before over and right before left, first where no corner is in the way, and then where one is.
-            var (isClear, isUnder, isRight) = (place < 4, place % 4 < 2, place % 2 == 0);
             var corner = new Vector2(
                 isRight ? at.X + sizes.Arrow.X + sizes.SmallGap : at.X - sizes.SmallGap - size.X,
                 isUnder ? at.Y + (sizes.Arrow.Y / 2) : at.Y - (sizes.Arrow.Y / 2) - size.Y);
