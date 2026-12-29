@@ -32,14 +32,26 @@ public class OwnSparksTests
 
     // Seen from behind: 1 is to the right, and it is told by which way the shot goes, against the camera's right.
     [Theory]
-    [InlineData(1.0, 0.1f, -1)] // it goes to the right, so it came from the left
-    [InlineData(-1.0, 0.9f, 1)]
-    [InlineData(-0.3, 0.9f, 1)]
-    [InlineData(0.1, 0.1f, 1)] // from ahead or from behind, and of one whom nobody sees: either
-    [InlineData(-0.1, 0.9f, -1)]
-    [InlineData(null, 0.1f, 1)]
-    [InlineData(null, 0.9f, -1)]
-    public void TheyAreOnTheSideItCameFrom(double? goesRight, float chance, int side) => Assert.Equal(side, OwnSparks.SideOf((float?)goesRight, chance));
+    [InlineData(1.0, 2, -1)] // it goes to the right, so it came from the left
+    [InlineData(-1.0, 1, 1)]
+    [InlineData(-0.3, 1, 1)]
+    [InlineData(0.1, 2, 1)] // from ahead or from behind, and of one whom nobody sees: either, by the shot's number
+    [InlineData(-0.1, 1, -1)]
+    [InlineData(null, 2, 1)]
+    [InlineData(null, 1, -1)]
+    public void TheyAreOnTheSideItCameFrom(double? goesRight, long number, int side) => Assert.Equal(side, OwnSparks.SideOf((float?)goesRight, number));
+
+    // Looked at on 29 December 2026: 28 of 28 from straight ahead came out on the left, for the number that decided was the same for every shot.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void FromAheadTheyComeOutOnEitherSideAboutAsOften(int apart)
+    {
+        var right = Enumerable.Range(0, 100).Count(i => OwnSparks.SideOf(0, 1 + ((long)i * apart)) == 1);
+        Assert.InRange(right, 40, 60);
+    }
 
     // Wiring: it is for one's own body alone, and nothing of it goes towards the camera.
     [Fact]
@@ -48,6 +60,6 @@ public class OwnSparksTests
         var view = ClientProject.RepoFile("client", "ShotView.cs").ReplaceLineEndings("\n");
         Assert.Contains("Beside(shot, chest, ahead, ownId)", view, StringComparison.Ordinal);
         Assert.Contains("shot.Target != ownId ? null", view, StringComparison.Ordinal);
-        Assert.Contains("OwnSparks.SideOf(ahead?.Dot(right), Chance(shot.Number, 1)) * right", view, StringComparison.Ordinal);
+        Assert.Contains("OwnSparks.SideOf(ahead?.Dot(right), shot.Number) * right", view, StringComparison.Ordinal);
     }
 }

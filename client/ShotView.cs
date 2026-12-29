@@ -211,7 +211,7 @@ internal sealed partial class ShotView : Node3D
     private (Vector3 At, Vector3 Out)? Beside(ShotSeenNow shot, Vector3 chest, Vector3? ahead, int ownId)
     {
         var right = camera!.GlobalBasis.X.Normalized();
-        return shot.Target != ownId ? null : (chest, OwnSparks.SideOf(ahead?.Dot(right), Chance(shot.Number, 1)) * right);
+        return shot.Target != ownId ? null : (chest, OwnSparks.SideOf(ahead?.Dot(right), shot.Number) * right);
     }
 
     private static Way WayOf(ShotSeenNow shot, ShotStage stage, int round)
