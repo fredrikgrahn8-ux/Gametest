@@ -55,6 +55,17 @@ public class PointedTownTests
         }
     }
 
+    // The pointer's line knows the ground and the walls, and nothing of what grows or lies about, for the rules know nothing of it either. So nothing of that may be high enough to hide a
+    // body, not even one who lies there, nor the name that stands over it: the pointer would say what the screen does not show.
+    [Fact]
+    public void NothingThatStandsOnTheOpenGroundHidesABody()
+    {
+        var lying = GuiPointed.Lying(2, Vector3.Zero, default, (_, _) => 0);
+        Assert.InRange(LandGrowth.HighestMetres, 0, lying.HighMetres - 0.1);
+        Assert.InRange(LandWrecks.FlatMetres, 0, lying.HighMetres - 0.1);
+        Assert.InRange(LandWrecks.StakeMetres, 0, lying.WideMetres / 10);
+    }
+
     // In the form's own metres, from the town's middle.
     private static Vector3 OnGround(int xCm, int zCm)
     {
