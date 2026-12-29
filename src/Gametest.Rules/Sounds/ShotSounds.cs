@@ -13,6 +13,9 @@ public static class ShotSounds
     /// <summary>A shot is over before the ear has measured it, so it is played this much over what its reach says.</summary>
     public const double BlowDb = 7;
 
+    /// <summary>What everybody fires, for the ear, here as in the tests: the rules have a shot and no weapon that it comes from, so it is that of the carbine that is seen.</summary>
+    public static readonly ShotSeen Weapon = new(0, ShotWeapon.Carbine, 360, ShotMuzzle.Brake);
+
     /// <summary>From here on only the far recording is heard.</summary>
     public const double FarFromMetres = 60;
 

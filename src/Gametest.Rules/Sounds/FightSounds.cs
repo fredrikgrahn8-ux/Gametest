@@ -14,29 +14,27 @@ public static class FightSounds
     public const double HitLufs = -19;
 
     /// <summary>
-    /// Of the shots of one second so many are heard round by round, those that are nearest, and of one farther off only the first bang
-    /// is. Of the hits between others so many are heard at all. What lands on this player, or comes of its own shot, always is.
+    /// With no more shots of others than this in a second each is heard as if it were alone, wherever they stand, and so is what they do:
+    /// three rounds, its tail and its mechanics. That is a fight of four, and more. With each one above it all of them give way by a step, and those that
+    /// have others nearer than themselves by one more for each of these: so nothing is heard to change from one to the next.
     /// </summary>
-    public const int Nearest = 3;
+    public const int MostWhole = 6;
 
-    /// <summary>With more shots than this in a second no burst is told from the next: of each only the first bang is heard, and of what hits others than this player nothing but what it did itself. That is a fight of nine and more who fire as fast as they can.</summary>
-    public const int MostWithBursts = 6;
-
-    /// <summary>
-    /// So loud may what others do to each other in one second be together, the first bangs and the hits each for themselves: as a hit
-    /// on the own suit. What they are over it a new one is made weaker for, but only by what the rest add to it: so
-    /// nobody far away makes one close by weaker, and one by itself is what it is.
-    /// </summary>
-    public const double OthersLufs = HitLufs;
-
-    /// <summary>And so loud, by the same rule, what lands on this player or comes of its own shots: as three hits on the own suit, and no more than a little over.</summary>
+    /// <summary>So loud, in one second, may be what lands on this player or comes of its own shots: as three hits on the own suit, and no more than a little over. Then a new one is made weaker by what the rest add to it.</summary>
     public const double OwnLufs = HitLufs + 5;
 
-    // It is a crowd when one is made weaker by as much as this. Then only the bang of it is heard, or the blow.
-    private const double CrowdFromDb = 1;
+    // One that is so much weaker than another takes nothing from it, and is not one of those that it gives way for.
+    private const double HidesDb = 10;
 
-    // What others do gives way by twice what the sum is over, so that a crowd leaves room for what is one's own.
-    private const double OthersGive = 2;
+    // By so much a step gives way the bang, which is what tells of a shot; and all that comes after it, and the hits. With twenty a second it is then no louder than twenty of the shots outside a fight.
+    private const double BangStepDb = 0.2;
+    private const double RestStepDb = 1;
+
+    // What has given way by so much is no longer heard under the bangs, and takes no voice.
+    private const double GoneDb = 12;
+
+    // An own bite has given way when it is made weaker by as much as this: then its chips are gone.
+    private const double CrowdFromDb = 1;
 
     private const double GrazeDb = -6;
     private const double GrazePitch = 1.45;
@@ -91,7 +89,6 @@ public static class FightSounds
         return blows;
     }
 
-    // The nearest is heard whole, but in a crowd, and the next ones round by round: what the land gives back is there already.
     private static IEnumerable<SoundLayer> Fired(List<SoundLayer> layers, ShotSeen shot, SoundSeen now)
     {
         if (layers.Count == 0)
@@ -99,28 +96,40 @@ public static class FightSounds
             return layers;
         }
 
-        var nearer = now.Fires.Count(s => (Metres(s.Place), s.Id).CompareTo((Metres(shot.Place), shot.Id)) < 0);
-        var over = Over(false, layers[0].Lufs, now.Fires.SelectMany(s => ShotSounds.Of(s, now).Take(1)));
-        return layers.Where((l, i) => i == 0 || (nearer == 0 && over < CrowdFromDb) || (nearer < Nearest && now.Fires.Count <= MostWithBursts && l.Sound == layers[0].Sound)).Select(l => l with { Lufs = l.Lufs - over });
+        var steps = Steps(layers[0].Lufs, Bangs(now), now.Fires.Count(s => (Metres(s.Place), s.Id).CompareTo((Metres(shot.Place), shot.Id)) < 0));
+        return Weaker(layers.Take(1), steps * BangStepDb).Concat(Weaker(layers.Skip(1), steps * RestStepDb));
     }
 
     // By how loud hits are and not by how they strike, so that a graze, a hit and a bite are as far from each other in a crowd as they are alone.
     private static IEnumerable<SoundLayer> Struck(List<SoundLayer> layers, HitSeen hit, SoundSeen now)
     {
-        var like = now.Hits.Where(h => IsOwn(h) == IsOwn(hit)).ToList();
-        var isHeard = IsOwn(hit) || (now.Fires.Count <= MostWithBursts && like.Count(h => (Metres(h.Place), h.Id).CompareTo((Metres(hit.Place), hit.Id)) < 0) < Nearest);
-        if (!isHeard || At(hit.Place, 0, now) is not { } at)
+        if (At(hit.Place, 0, now) is not { } at)
         {
             return [];
         }
 
-        var over = Over(IsOwn(hit), at.Lufs, like.Select(h => At(h.Place, 0, now)).OfType<SoundLayer>());
-        return layers.Where((_, i) => i == 0 || over < CrowdFromDb).Select(l => l with { Lufs = l.Lufs - over });
+        var like = now.Hits.Where(h => IsOwn(h) == IsOwn(hit)).ToList();
+        var levels = like.Select(h => At(h.Place, 0, now)?.Lufs).OfType<double>().ToList();
+        if (IsOwn(hit))
+        {
+            var over = Math.Max(0, (10 * Math.Log10(levels.Sum(l => Math.Pow(10, l / 10)))) - Math.Max(OwnLufs, at.Lufs));
+            return Weaker(layers.Where((_, i) => i == 0 || over < CrowdFromDb), over);
+        }
+
+        var nearer = like.Count(h => (Metres(h.Place), h.Id).CompareTo((Metres(hit.Place), hit.Id)) < 0);
+        return Weaker(layers, RestStepDb * Math.Max(Steps(at.Lufs, levels, nearer), Steps(at.Lufs, Bangs(now), nearer)));
     }
 
-    // How much weaker one is made: by what all of the last second are together over the most they may be, or over itself where that is louder.
-    private static double Over(bool isOwn, double itself, IEnumerable<SoundLayer> all) =>
-        (isOwn ? 1 : OthersGive) * Math.Max(0, (10 * Math.Log10(all.Sum(l => Math.Pow(10, l.Lufs / 10)))) - Math.Max(isOwn ? OwnLufs : OthersLufs, itself));
+    private static IEnumerable<double> Bangs(SoundSeen now) => now.Fires.SelectMany(s => ShotSounds.Of(s, now).Take(1)).Select(l => l.Lufs);
+
+    private static int Steps(double lufs, IEnumerable<double> all, int nearer)
+    {
+        var over = Math.Max(0, all.Count(l => l > lufs - HidesDb) - MostWhole);
+        return over + Math.Min(over, nearer);
+    }
+
+    private static IEnumerable<SoundLayer> Weaker(IEnumerable<SoundLayer> layers, double byDb) =>
+        byDb < GoneDb ? layers.Select(l => l with { Lufs = l.Lufs - byDb }) : [];
 
     private static bool IsOwn(HitSeen hit) => hit.OnOwn || hit.ByOwn;
 

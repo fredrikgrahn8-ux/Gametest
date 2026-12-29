@@ -77,8 +77,9 @@ public partial class ClientWiringTests
     {
         var sound = Client("Match.Sound.cs");
         Assert.Contains("return fight is null ? seen : SoundFight(seen, xCm, zCm);", sound, StringComparison.Ordinal);
-        Assert.Contains("return fightHeard.Look(seen, shots.Now(now), [.. SoundBodies(xCm, zCm)], OwnId, SoundOwnWeapon, now);", sound, StringComparison.Ordinal);
+        Assert.Contains("return fightHeard.Look(seen, shots.Now(now), [.. SoundBodies(xCm, zCm)], OwnId, ShotSounds.Weapon, now);", sound, StringComparison.Ordinal);
         Assert.Contains("SoundPlaceOf(ground.WorldCm(other.Node.Position.X), ground.WorldCm(other.Node.Position.Z), xCm, zCm)", MemberOf(sound, "        foreach (var (id, other) in others)"), StringComparison.Ordinal);
+        Assert.Contains("Shot = ShotSounds.Weapon with { Id = soundTally.Shots,", sound, StringComparison.Ordinal);
         Assert.Contains("Rounds = fight is not null && soundTally.ShotFrom is null ? ShotsShown.Rounds : 1", sound, StringComparison.Ordinal);
         Assert.Contains("(match.fight is null || Shots == before) && match.heardSounds.LastShot is { } last", sound, StringComparison.Ordinal);
         Assert.Contains("heardSounds.IsFight = fight is not null;", MemberOf(Client("Match.Fight.cs"), "private bool TakesFight("), StringComparison.Ordinal);

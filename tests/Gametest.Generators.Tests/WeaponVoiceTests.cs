@@ -1,3 +1,5 @@
+using Gametest.Rules.Sounds;
+
 namespace Gametest.Generators.Tests;
 
 public class WeaponVoiceTests
@@ -10,6 +12,15 @@ public class WeaponVoiceTests
             var mix = new CarbineMix(CarbineLibrary.Standard.With(muzzle), CarbineLibrary.Finishes[0]);
             Assert.InRange(WeaponVoice.Of(mix, CarbineBench.Middle()).BarrelMm, 280, 700);
         }
+    }
+
+    // The carbine that is seen in everybody's hands is the first example, and what the ear and its tests have of it is written down in one place.
+    [Fact]
+    public void TheShotThatIsHeardIsThatOfTheCarbineThatIsSeen()
+    {
+        var seen = WeaponVoice.Of(CarbineMix.Of(CarbineLibrary.Examples[0]), CarbineBench.Middle());
+        Assert.Equal((ShotWeapon.Carbine, false), (ShotSounds.Weapon.Weapon, seen.IsRifle));
+        Assert.Equal((seen.BarrelMm, seen.Muzzle.ToString()), (ShotSounds.Weapon.BarrelMm, ShotSounds.Weapon.Muzzle.ToString()));
     }
 
     [Theory]

@@ -1,5 +1,4 @@
 using Gametest.Client.Audio;
-using Gametest.Generators;
 using Gametest.Logic;
 using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
@@ -23,9 +22,6 @@ public partial class Match
     internal const double OutpostHeardMetres = 200;
     private const double LandLookedAtEverySeconds = 1;
     private const double LinesLookedAtEverySeconds = 0.5;
-
-    // The rules have a shot and no weapon that it comes from: it is heard as the carbine's first example, of which it is known how long the barrel is and what sits on it.
-    internal static readonly ShotSeen SoundOwnWeapon = SoundOf(CarbineMix.Of(CarbineLibrary.Examples[0]));
 
     private readonly SoundTally soundTally = new();
     private readonly FightHeard fightHeard = new();
@@ -73,7 +69,7 @@ public partial class Match
             Walkers = [.. others.Select(o => SoundWalker(o.Key, o.Value.Node, seconds, xCm, zCm))],
             Buoys = [.. SoundBuoys(xCm, zCm)],
             Sites = [.. SoundSites(xCm, zCm)],
-            Shot = SoundOwnWeapon with { Id = soundTally.Shots, Place = soundTally.ShotFrom is { } from ? SoundRoughly(from.BearingCentiDegrees, from.DistanceMetres) : null, Rounds = fight is not null && soundTally.ShotFrom is null ? ShotsShown.Rounds : 1 },
+            Shot = ShotSounds.Weapon with { Id = soundTally.Shots, Place = soundTally.ShotFrom is { } from ? SoundRoughly(from.BearingCentiDegrees, from.DistanceMetres) : null, Rounds = fight is not null && soundTally.ShotFrom is null ? ShotsShown.Rounds : 1 },
             Hits = soundTally.Hits > 0 ? [HitSeen.Own(soundTally.Hits)] : [],
             Refusals = soundTally.Refusals,
             Uses = soundTally.Uses,
@@ -89,7 +85,7 @@ public partial class Match
     private SoundSeen SoundFight(SoundSeen seen, int xCm, int zCm)
     {
         var now = (long)Time.GetTicksMsec();
-        return fightHeard.Look(seen, shots.Now(now), [.. SoundBodies(xCm, zCm)], OwnId, SoundOwnWeapon, now);
+        return fightHeard.Look(seen, shots.Now(now), [.. SoundBodies(xCm, zCm)], OwnId, ShotSounds.Weapon, now);
     }
 
     private IEnumerable<BodySeen> SoundBodies(int xCm, int zCm)
@@ -106,12 +102,6 @@ public partial class Match
                 yield return new BodySeen(id, (BodyState)told.Body, SoundPlaceOf(ground.WorldCm(other.Node.Position.X), ground.WorldCm(other.Node.Position.Z), xCm, zCm));
             }
         }
-    }
-
-    private static ShotSeen SoundOf(CarbineMix weapon)
-    {
-        var voice = WeaponVoice.Of(weapon, CarbineBench.Middle());
-        return new ShotSeen(0, voice.IsRifle ? ShotWeapon.Rifle : ShotWeapon.Carbine, voice.BarrelMm, voice.Muzzle == MuzzleVoice.Brake ? ShotMuzzle.Brake : ShotMuzzle.Slim);
     }
 
     // Only where the world has an outpost, as the server has said, and only within what any of its sounds carries.

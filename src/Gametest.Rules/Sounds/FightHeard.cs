@@ -60,10 +60,10 @@ public sealed class FightHeard
             taken.IsNew = false;
         }
 
-        // One that was told of just before, when nothing newer can have, spent the suit.
-        foreach (var suit in suits.Values.Where(s => s is { IsSpentByOne: false } && s.SpentAtMs - s.HitAtMs <= SpentAfterMs))
+        // One that was told of just before, when nothing newer can have, spent the suit. An own shot on its way there can: its hit is not shown before it lands.
+        foreach (var (id, suit) in suits.Where(s => s.Value is { IsSpentByOne: false } && s.Value.SpentAtMs - s.Value.HitAtMs <= SpentAfterMs))
         {
-            suit.IsSpentByOne = true;
+            suit.IsSpentByOne = !shots.Any(s => s.Fires && s.Shooter == ownId && s.Target == id && nowMs < LandsAtMs(s));
         }
 
         return seen with
@@ -103,6 +103,7 @@ public sealed class FightHeard
     // Where the one who fired is not at hand it is asked again, for as long as any round of it is on its way.
     private static void TakeShot(Taken taken, ShotSeenNow shot, IReadOnlyList<BodySeen> bodies, ShotSeen weapon, long nowMs)
     {
+        // At the first look nothing of it is over: it was there to be seen no earlier.
         var since = nowMs - shot.AtMs;
         if (taken.IsShotSettled || (!taken.IsNew && since >= ShotsShown.LandsMs))
         {
@@ -110,7 +111,7 @@ public sealed class FightHeard
         }
         else if (Find(bodies, shot.Shooter) is { } by)
         {
-            (taken.Fires, taken.IsShotSettled) = (weapon with { Id = (int)shot.Number, Place = by.Place, Rounds = ShotsShown.Rounds, SinceMs = since }, true);
+            (taken.Fires, taken.IsShotSettled) = (weapon with { Id = (int)shot.Number, Place = by.Place, Rounds = ShotsShown.Rounds, SinceMs = taken.IsNew ? Math.Min(since, ShotsShown.FlashMs) : since }, true);
         }
     }
 
