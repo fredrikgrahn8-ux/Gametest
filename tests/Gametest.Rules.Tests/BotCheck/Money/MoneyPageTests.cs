@@ -12,7 +12,7 @@ using Gametest.Rules.Protocol;
 namespace Gametest.Rules.Tests.BotCheck.Money;
 
 // The page the owner reads, and its text for CI: that each word is there in both languages, and that the figures shown add up.
-public class MoneyPageTests
+public partial class MoneyPageTests
 {
     private static readonly PageStamp Stamp = new(151, "b7cc456bdeadbeef", new(2027, 1, 3, 19, 42, 0, TimeSpan.FromHours(1)), new(0, 10, 48), 1);
     private static readonly BookedBy By = new(1, 10);
@@ -270,10 +270,13 @@ public class MoneyPageTests
 
         Assert.DoesNotContain("<script", page, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("&lt;script&gt;alert(1)", page, StringComparison.Ordinal);
-        Assert.DoesNotMatch(new Regex("https?:|//[a-z]|<link|@import|url\\(|src=", RegexOptions.IgnoreCase), page);
+        Assert.DoesNotMatch(FetchesFromOutside(), page);
         Assert.StartsWith("<!DOCTYPE html>\n<html lang=\"sv\">", page, StringComparison.Ordinal);
         Assert.Contains("<meta charset=\"utf-8\" />", page, StringComparison.Ordinal);
     }
+
+    [GeneratedRegex("https?:|//[a-z]|<link|@import|url\\(|src=", RegexOptions.IgnoreCase)]
+    private static partial Regex FetchesFromOutside();
 
     [Theory]
     [InlineData(0, "", 0, "Eget bygge", "Ingen kväll")]
@@ -308,7 +311,10 @@ public class MoneyPageTests
     }
 
     private static decimal? Number(string line) =>
-        Regex.Match(line.TrimEnd(), @"-?[0-9]+\.[0-9]{3}$") is { Success: true } found ? decimal.Parse(found.Value, CultureInfo.InvariantCulture) : null;
+        ThreeDecimalsLast().Match(line.TrimEnd()) is { Success: true } found ? decimal.Parse(found.Value, CultureInfo.InvariantCulture) : null;
+
+    [GeneratedRegex(@"-?[0-9]+\.[0-9]{3}$")]
+    private static partial Regex ThreeDecimalsLast();
 
     private static decimal Shown(XElement row) => decimal.Parse(row.Elements("td").Last().Value.Replace(',', '.').Replace('\u2212', '-'), CultureInfo.InvariantCulture);
 

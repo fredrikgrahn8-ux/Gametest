@@ -6,7 +6,7 @@ using Gametest.Rules.Protocol;
 namespace Gametest.Rules.Tests.BotCheck.Trades;
 
 // A bot with a trade sends seven messages and no other, and there is no way past that.
-public class TradeWireTests
+public partial class TradeWireTests
 {
     private static readonly IMessage[] TheSeven =
     [
@@ -79,11 +79,11 @@ public class TradeWireTests
         Assert.DoesNotMatch(@"\bSend|\bPost\b|s\.Wire\b", rest);
 
         // Before it stand the walking bots, whose connections send two things. The trade has left by then, with nothing but what it is told.
-        Assert.Equal(["return await PlayATradeAsync(options, address, stop.Token);"], Regex.Matches(before, @".*PlayATradeAsync.*").Select(m => m.Value.Trim()));
+        Assert.Equal(["return await PlayATradeAsync(options, address, stop.Token);"], LinesThatPlayATrade().Matches(before).Select(m => m.Value.Trim()));
         Assert.True(before.IndexOf("PlayATradeAsync(", StringComparison.Ordinal) < before.IndexOf("new Connection(", StringComparison.Ordinal));
-        Assert.Equal(["connection.Send(state)", "connection.SendReliable(action)"], Regex.Matches(before, @"\w+\.Send\w*\([^)]*\)").Select(m => m.Value));
-        Assert.Equal(2, Regex.Count(before, @"\bSend"));
-        Assert.Equal(1, Regex.Count(before, @"new Connection\("));
+        Assert.Equal(["connection.Send(state)", "connection.SendReliable(action)"], SendingCalls().Matches(before).Select(m => m.Value));
+        Assert.Equal(2, WordsThatSend().Count(before));
+        Assert.Equal(1, NewConnections().Count(before));
 
         // Nor is there any other way out to the net, or round what is read here.
         Assert.DoesNotMatch(@"/\*|LiteNetLib|NetManager|Sockets|UdpClient|TcpClient|HttpClient|Reflection|dynamic|unsafe|DllImport|LibraryImport|Process\.|Codec|MessagePack", program);
@@ -97,11 +97,29 @@ public class TradeWireTests
 
         Assert.Equal(
             ["LiteNetLib", @"..\Gametest.Rules\Gametest.Rules.csproj", @"..\..\client\Net\Connection.cs", @"..\..\client\Net\Discovery.cs"],
-            Regex.Matches(project, "Include=\"([^\"]*)\"").Select(m => m.Groups[1].Value));
+            Included().Matches(project).Select(m => m.Groups[1].Value));
         Assert.DoesNotContain(
             typeof(TradeWire).Assembly.GetReferencedAssemblies(),
             a => a.Name!.StartsWith("Npgsql", StringComparison.Ordinal) || a.Name.StartsWith("NATS", StringComparison.Ordinal) || a.Name.StartsWith("LiteNetLib", StringComparison.Ordinal));
     }
 
-    private static string WithoutComments(string code) => Regex.Replace(code, @"^\s*//.*$", string.Empty, RegexOptions.Multiline);
+    private static string WithoutComments(string code) => CommentLines().Replace(code, string.Empty);
+
+    [GeneratedRegex(@".*PlayATradeAsync.*")]
+    private static partial Regex LinesThatPlayATrade();
+
+    [GeneratedRegex(@"\w+\.Send\w*\([^)]*\)")]
+    private static partial Regex SendingCalls();
+
+    [GeneratedRegex(@"\bSend")]
+    private static partial Regex WordsThatSend();
+
+    [GeneratedRegex(@"new Connection\(")]
+    private static partial Regex NewConnections();
+
+    [GeneratedRegex("Include=\"([^\"]*)\"")]
+    private static partial Regex Included();
+
+    [GeneratedRegex(@"^\s*//.*$", RegexOptions.Multiline)]
+    private static partial Regex CommentLines();
 }
