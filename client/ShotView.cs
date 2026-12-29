@@ -302,21 +302,19 @@ internal sealed partial class ShotView : Node3D
         }
     }
 
-    // What strikes the own body, which hides its chest from its own camera. They go out to the side, up and down and a little away: never towards the camera.
+    // What strikes the own body, which hides its chest from its own camera, and where they begin. They go out to the side, up and down and a little away: never towards the camera.
     private void StrikeOwn(Vector3 chest, Vector3 beside, FightHeft heft, long number, float t)
     {
         var sparks = OwnSparks.Of(heft);
-        var (from, lasts) = (chest + (sparks.FromMetres * beside), sparks.LastsMs / 1_000f);
+        var (from, lasts) = (chest + (OwnSparks.RootMetres * beside), sparks.LastsMs / 1_000f);
         var away = beside.Cross(Vector3.Up) is var level && level.Dot(chest - camera!.GlobalPosition) < 0 ? -level : level;
         for (var i = 0; i < sparks.Sparks && t < lasts; i++)
         {
             // Spread evenly from the lowest to the highest, each a little off its place, and no two as long.
             var turned = Mathf.DegToRad(sparks.WideDegrees) * ((2 * (i + Chance(number, 20 + i)) / sparks.Sparks) - 1);
             var way = ((Mathf.Cos(turned) * beside) + (Mathf.Sin(turned) * Vector3.Up) + (0.2f * Chance(number, 40 + i) * away)).Normalized();
-            var reach = sparks.ReachMetres * (0.65f + (0.35f * Chance(number, 60 + i)));
-            var part = t / lasts;
-            var tip = reach * (0.45f + (0.55f * part));
-            Streak(from + (reach * 0.75f * part * way), from + (tip * way), 0.006f, sparks.Points, Light(Sparking, 1 - (0.6f * part)));
+            var (near, far) = sparks.Line(0.65f + (0.35f * Chance(number, 60 + i)), t * 1_000);
+            Streak(from + (near * way), from + (far * way), 0.006f, sparks.Points, Light(Sparking, 1 - (0.6f * t / lasts)));
         }
 
         for (var i = 0; heft == FightHeft.Bite && i < Chips; i++)
