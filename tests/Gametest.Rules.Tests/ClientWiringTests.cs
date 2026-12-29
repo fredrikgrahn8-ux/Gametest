@@ -197,10 +197,20 @@ public partial class ClientWiringTests
     {
         var frees = InMouse("private void FreePointer(bool putBack)");
         Assert.Matches(@"if \(putBack && Input\.MouseMode == Input\.MouseModeEnum\.Captured\)\n +\{", frees);
-        InOrder(frees, ["Input.MouseMode = Input.MouseModeEnum.Hidden;", "Input.WarpMouse(wentDownAt);", "Input.MouseModeEnum.Visible"]);
+        InOrder(frees, ["Input.MouseMode = Input.MouseModeEnum.Hidden;", "Input.WarpMouse(wentDownAt);", "pointerBack.To(wentDownAt.X, wentDownAt.Y);", "Input.MouseModeEnum.Visible"]);
 
         // In a drag the engine says that the other button is at the middle of the window.
         Assert.Matches(@"if \(Input\.MouseMode != Input\.MouseModeEnum\.Captured\)\n +\{\n +wentDownAt = at;\n", InMouse("private void GoesDown("));
+    }
+
+    // The other button can go down before the way back is seen: it is no move of the hand, and the press is where the pointer is put.
+    [Fact]
+    public void TheWayBackTurnsNothing()
+    {
+        Assert.Contains("var (x, y) = pointerBack.Place(button.Position.X, button.Position.Y);", InMouse("private bool Mouse(InputEvent @event)"), StringComparison.Ordinal);
+        InOrder(InMouse("private bool Mouse(InputEvent @event)"), ["GoesDown(side, new Vector2(x, y), now);", "GoesUp(side, new Vector2(x, y), now);"]);
+        InOrder(InMouse("private void Moves("), ["var by = (motion.Relative.X, motion.Relative.Y);", "var (dx, dy) = Input.MouseMode == Input.MouseModeEnum.Captured ? by : pointerBack.Moved(motion.Position.X, motion.Position.Y, by.X, by.Y);", "mouseHand.Move(dx, dy, now);"]);
+        Assert.Contains("\n        pointerBack.Picture();\n", InMouse("private void LookAtMouse("), StringComparison.Ordinal);
     }
 
     [Fact]

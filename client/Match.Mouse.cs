@@ -12,6 +12,7 @@ namespace Gametest.Client;
 public partial class Match
 {
     private readonly MouseHand mouseHand = new();
+    private readonly PointerPutBack pointerBack = new();
 
     // Where the pointer was when the button went down: a drag gives it back there.
     private Vector2 wentDownAt;
@@ -45,13 +46,14 @@ public partial class Match
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Left or MouseButton.Right } button:
                 var side = button.ButtonIndex == MouseButton.Left ? MouseSide.Left : MouseSide.Right;
+                var (x, y) = pointerBack.Place(button.Position.X, button.Position.Y);
                 if (button.Pressed)
                 {
-                    GoesDown(side, button.Position, now);
+                    GoesDown(side, new Vector2(x, y), now);
                 }
                 else
                 {
-                    GoesUp(side, button.Position, now);
+                    GoesUp(side, new Vector2(x, y), now);
                 }
 
                 break;
@@ -105,7 +107,11 @@ public partial class Match
     {
         // The pointer that the gamepad had hidden is back with the first of them.
         gamepadPlays &= motion.Relative == Vector2.Zero;
-        mouseHand.Move(motion.Relative.X, motion.Relative.Y, now);
+
+        // In a drag the engine puts it back itself at every move, and does not tell of it.
+        var by = (motion.Relative.X, motion.Relative.Y);
+        var (dx, dy) = Input.MouseMode == Input.MouseModeEnum.Captured ? by : pointerBack.Moved(motion.Position.X, motion.Position.Y, by.X, by.Y);
+        mouseHand.Move(dx, dy, now);
         HearTurn();
         if (Drags)
         {
@@ -136,6 +142,7 @@ public partial class Match
             MouseIsLetGo();
         }
 
+        pointerBack.Picture();
         SayMouse();
 
         // The stick's own comes after its turn, and only once in a picture.
@@ -201,6 +208,7 @@ public partial class Match
         {
             Input.MouseMode = Input.MouseModeEnum.Hidden;
             Input.WarpMouse(wentDownAt);
+            pointerBack.To(wentDownAt.X, wentDownAt.Y);
         }
 
         var free = gamepadPlays ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
