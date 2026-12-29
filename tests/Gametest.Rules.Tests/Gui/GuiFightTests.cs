@@ -388,13 +388,13 @@ public class GuiFightTests
     {
         var burst = Ours.Abilities[Burst];
         string Of(int tenths, int perMille) => GuiWords.HarmOf(burst with { HarmTenths = tenths }, Ours with { HarmVariesPerMille = perMille });
-        Assert.Equal("24, a third more or less by chance", Of(240, 350));
-        Assert.Equal("24, a third more or less by chance", Of(240, 300));
-        Assert.Equal("24, a third more or less by chance", Of(240, 360));
-        Assert.Equal("24, 29 % more or less by chance", Of(240, 290));
-        Assert.Equal("24, 37 % more or less by chance", Of(240, 370));
-        Assert.Equal("24.5, 36.5 % more or less by chance", Of(245, 365));
-        Assert.Equal("24", Of(240, 0));
+        Assert.Equal("21, a third more or less by chance", Of(210, 330));
+        Assert.Equal("21, a third more or less by chance", Of(210, 300));
+        Assert.Equal("21, a third more or less by chance", Of(210, 360));
+        Assert.Equal("21, 29 % more or less by chance", Of(210, 290));
+        Assert.Equal("21, 37 % more or less by chance", Of(210, 370));
+        Assert.Equal("21.5, 36.5 % more or less by chance", Of(215, 365));
+        Assert.Equal("21", Of(210, 0));
 
         // From the figures that the server told, with Alt alone, in the pause too.
         GuiItem Card(FightKeys keys, long nowMs, bool more) => GuiNow.Of(GuiMatch.StateOf(Sees(keys, nowMs)), Learned.Nothing, more).Single(i => i.Kind == GuiKind.Ability);

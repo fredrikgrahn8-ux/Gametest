@@ -176,7 +176,7 @@ public static partial class GuiWords
     /// <summary>A hit on the player; in a fight there is no more to it.</summary>
     public const string YouAreHit = "You are hit";
 
-    /// <summary>What a hit with an ability takes, and in words what chance does to it: "24, a third more or less by chance".</summary>
+    /// <summary>What a hit with an ability takes, and in words what chance does to it: "21, a third more or less by chance".</summary>
     /// <param name="ability">The ability's figures.</param>
     /// <param name="fight">The fight's.</param>
     public static string HarmOf(FightAbilityFigures ability, FightFigures fight)

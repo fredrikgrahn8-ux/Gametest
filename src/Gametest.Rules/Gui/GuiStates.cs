@@ -135,8 +135,8 @@ public static partial class GuiStates
         new("in a fight, a hit has just taken of the suit", Fight with { Suit = new(66, BodyState.Healthy) { Stood = 74 } }) { Still = 9 },
     ];
 
-    // Made up for the picture; in the match it comes from the fight's file.
-    private static string Harm => GuiWords.HarmOf(harmTenths: 240, variesPerMille: 350);
+    // Figures of the picture's own, unlike those of cluster/fight.json, which the match has.
+    private static string Harm => GuiWords.HarmOf(harmTenths: 210, variesPerMille: 330);
 
     private static GuiState Fight => new() { InFight = true, OneIsBurst = true, InHand = [GuiWords.ControlledBurst(0, Harm)], Target = new(2, 72), Suit = new(100, BodyState.Healthy) };
 
