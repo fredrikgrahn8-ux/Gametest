@@ -23,7 +23,10 @@ public class ThingMarkTests
         Things = [new(4, 100, 0, CrateRecipeWire.Of(GearThings.TestTool)), new(5, Far, 0, CrateRecipeWire.Of(GearThings.CuttingTorch))],
     };
 
-    public static TheoryData<Pointed> AllThatIsMarked => [Tool, Torch, TheSilo, TheBoard, new(PointedKind.Buoy, 1)];
+    public static TheoryData<PointedKind, int> AllThatIsMarked => new()
+    {
+        { Tool.Kind, Tool.Id }, { Torch.Kind, Torch.Id }, { TheSilo.Kind, TheSilo.Id }, { TheBoard.Kind, TheBoard.Id }, { PointedKind.Buoy, 1 },
+    };
 
     [Fact]
     public void AClickMarksAndAnotherMovesIt()
@@ -39,8 +42,9 @@ public class ThingMarkTests
 
     [Theory]
     [MemberData(nameof(AllThatIsMarked))]
-    public void EmptyGroundLosesNothing(Pointed what)
+    public void EmptyGroundLosesNothing(PointedKind kind, int id)
     {
+        var what = new Pointed(kind, id);
         var mark = new ThingMark();
         mark.Click(what, 0);
         mark.Click(default, 10);
@@ -84,8 +88,9 @@ public class ThingMarkTests
 
     [Theory]
     [MemberData(nameof(AllThatIsMarked))]
-    public void TenSecondsOutOfReachIsLetGo(Pointed what)
+    public void TenSecondsOutOfReachIsLetGo(PointedKind kind, int id)
     {
+        var what = new Pointed(kind, id);
         var (away, near) = (Sees with { XCm = 20_000, ZCm = 20_000 }, At(what));
         var mark = new ThingMark();
         mark.Click(what, 1_000);

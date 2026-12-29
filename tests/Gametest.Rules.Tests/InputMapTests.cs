@@ -16,6 +16,9 @@ public partial class InputMapTests
     [GeneratedRegex("""Object\(InputEventJoypadMotion,.*?"axis":(\d+),"axis_value":(-?[\d.]+)""")]
     private static partial Regex JoypadMotion();
 
+    [GeneratedRegex(@"Object\(")]
+    private static partial Regex AnyControl();
+
     private static List<string> GamepadControls(string events) =>
     [
         .. JoypadButton().Matches(events).Select(m => "button " + m.Groups[1].Value),
@@ -173,7 +176,7 @@ public partial class InputMapTests
     {
         var actions = ClientProject.InputActions();
         Assert.Equal(["button 10"], GamepadControls(actions["free_look"]));
-        Assert.Single(Regex.Matches(actions["free_look"], @"Object\("));
+        Assert.Single(AnyControl().Matches(actions["free_look"]));
     }
 
     // Every drag would do it too. The number is the mouse button's own one, and not that of a gamepad's button after it in the list.

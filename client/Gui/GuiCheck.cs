@@ -338,6 +338,9 @@ public partial class GuiCheck : Node
     private async Task WhatIsHeldKeepsItsSquare()
     {
         const int Held = 12;
+
+        // Pixels. What tells of a move tells of any at all, so that a smaller one than this is told and not counted, and that is red.
+        const float SamePlace = 0.001f;
         foreach (var size in new[] { limits.Windows[0], limits.Windows[^1], FourInARow })
         {
             viewport.Size = ReadSize(size);
@@ -346,13 +349,17 @@ public partial class GuiCheck : Node
             var heard = bag with { Notice = From(GuiSide.Left) };
             view.Show(GuiNow.Of(bag, GuiNow.LearnedOf(heard), false));
             var (on, round, tops, told, moves) = (new List<string>(), new List<string>(), new HashSet<float>(), 0, 0);
-            void Tell() => told++;
+            void Tell()
+            {
+                told++;
+            }
+
             view.SquaresMove += Tell;
             foreach (var (state, learned, alt) in new[] { (heard, GuiNow.LearnedOf(heard), false), (heard, Learned.Nothing, false), (bag, Learned.Nothing, true), (bag, GuiNow.LearnedOf(heard), false) })
             {
                 var before = view.Places!.Bag.Top;
                 view.Show(GuiNow.Of(state, learned, alt));
-                moves += view.Places!.Bag.Top == before ? 0 : 1;
+                moves += Math.Abs(view.Places!.Bag.Top - before) < SamePlace ? 0 : 1;
                 on.Add(Text($"{view.SlotAt(MiddleOf(HeldOver))}"));
                 round.AddRange(view.Marks.OfType<CornerMark>().Where(m => m.Part == GuiPart.Bag).Select(m => Text($"{view.SlotAt(m.Box.GetCenter())}")));
                 tops.Add(view.Places!.Bag.Top);
@@ -382,7 +389,11 @@ public partial class GuiCheck : Node
             var beside = view.Marks.OfType<WordsMark>().Where(m => m.Part == GuiPart.Bag && !view.IsOnWindow(m.Box.GetCenter())).Select(m => m.Words).ToList();
             view.Show(GuiNow.Of(WithTheSilo with { HeldSlot = 1 }, Learned.Nothing, false));
             var (moved, letGoAt) = (0, MiddleOf(HeldBeside));
-            void Tell() => moved++;
+            void Tell()
+            {
+                moved++;
+            }
+
             view.SquaresMove += Tell;
             view.Show(GuiNow.Of(WithTheSilo, Learned.Nothing, false));
             var isGone = view.Places!.Throw is null;
@@ -410,7 +421,11 @@ public partial class GuiCheck : Node
             var there = view.Places!;
             var ended = there.Throw is null ? default : EdgesOf(Spots.Throw);
             var told = 0;
-            void Tell() => told++;
+            void Tell()
+            {
+                told++;
+            }
+
             view.SquaresMove += Tell;
             view.Show(GuiNow.Of(state with { ThrowsAway = thing }, Learned.Nothing, false));
             view.SquaresMove -= Tell;
