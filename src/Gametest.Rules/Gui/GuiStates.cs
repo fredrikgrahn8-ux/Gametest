@@ -135,6 +135,12 @@ public static partial class GuiStates
         new("in a fight, a hit has just taken of the suit", Fight with { Suit = new(66, BodyState.Healthy) { Stood = 74 } }) { Still = 9 },
         new("in a fight, someone begins to aim", Fight with { AimedAt = new(50, null) }) { Still = 9 },
         new("in a fight, they still aim", Fight with { AimedAt = new(100, null) { Rests = true } }) { Still = 9 },
+        new("in a fight, refused at work", Fight with
+        {
+            InHand = [GuiWords.ControlledBurst(0, Harm) with { HandsBusy = true }],
+            Silo = Two(0, 0, 0) with { Working = true, SecondsDone = 9 },
+            Word = new(WordKind.NotFired, (int)FightRefusal.HandsBusy),
+        }) { Still = 4 },
     ];
 
     // Figures of the picture's own, unlike those of cluster/fight.json, which the match has.

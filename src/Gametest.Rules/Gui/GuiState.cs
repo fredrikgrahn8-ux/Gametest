@@ -164,6 +164,9 @@ public sealed record AbilityNow(string Name, string Does, int ReadyInSeconds = 0
 {
     /// <summary>What a hit with it takes, in a world with a fight, or null; said with Alt.</summary>
     public string? Harm { get; init; }
+
+    /// <summary>Whether it waits for the hands, which are at work: it is dark then, and nobody knows for how long. Never so for a tool's own.</summary>
+    public bool HandsBusy { get; init; }
 }
 
 /// <summary>A carried thing.</summary>

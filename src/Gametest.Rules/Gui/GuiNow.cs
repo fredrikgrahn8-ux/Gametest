@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Gametest.Logic;
+using Gametest.Logic.Fights;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Protocol;
@@ -355,12 +356,12 @@ public static partial class GuiNow
             yield return Ability(
                 (i + 1).ToString(CultureInfo.InvariantCulture),
                 more || IsNew(learns, learned) ? ability.Name : string.Empty,
-                Said(ability.ReadyInSeconds > 0 ? GuiWords.ReadyIn(ability.ReadyInSeconds) : more ? GuiWords.Ready : null, more ? ability.Harm : null),
+                Said(ability.ReadyInSeconds > 0 ? GuiWords.ReadyIn(ability.ReadyInSeconds) : !more ? null : ability.HandsBusy ? GuiWords.NotFired(FightRefusal.HandsBusy) : GuiWords.Ready, more ? ability.Harm : null),
                 more ? ability.Does : null) with
             {
                 Learns = learns,
                 HasMore = !more,
-                Ready = ability.ReadyInSeconds <= 0,
+                Ready = ability is { ReadyInSeconds: <= 0, HandsBusy: false },
             };
         }
     }

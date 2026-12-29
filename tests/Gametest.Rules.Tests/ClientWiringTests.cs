@@ -491,6 +491,38 @@ public partial class ClientWiringTests
         Assert.Single(MatchFiles, f => f.Contains("AimedShot.CanFire(", StringComparison.Ordinal));
     }
 
+    // One question, and the key, the word and the shot all ask it. What it is asked with is put together in one place.
+    [Fact]
+    public void TheWindowAsksTheHandsBeforeItFires()
+    {
+        var code = string.Join('\n', ClientProject.Code().Select(c => c.Text.ReplaceLineEndings("\n")));
+        Assert.Equal(2, code.Split("BusyHands.Are(").Length);
+        Assert.Equal(2, code.Split("new Fire()").Length);
+        Assert.Contains("BusyHands.Are(workHeld, job, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), bagOpen && besideOpen.Told is not null);", OnScreen, StringComparison.Ordinal);
+        Assert.Contains("\n        HandsBusy = HandsAreBusy,\n", OnScreen, StringComparison.Ordinal);
+
+        InOrder(MemberOf(Client("Match.Fight.cs"), "private FightRefusal WhyNot(long now) =>"), "downed ? FightRefusal.Down", "HandsAreBusy ? FightRefusal.HandsBusy", "== Movement.Running ?");
+
+        // Without a fight: refused by the window with the word, or held until the state that lets go is sent.
+        InOrder(Body("private void Fire(ulong now)"), "outpost.RefusesShot(", "PressBurst(", "if (HandsAreBusy)", "(int)FightRefusal.HandsBusy", "return;", "if (shotWaits.Asks(", "SendShot((long)now);");
+        InOrder(Body("private void SendShot(long now)"), "shotsAsked++;", "new Fire()", "shotAtMs = now;");
+        InOrder(Whole(Client("Match.cs"), "private void SendTick()"), "connection?.Send(pace.Tell(", "if (shotWaits.Told(HandsAreBusy, now))", "SendShot(now);");
+        InOrder(Whole(Client("Match.cs"), "private void LookAtWork(ulong now)"), "workHeld = workHold.Held;", "says.LookAtHands(HandsAreBusy, (long)now);");
+
+        static string Whole(string file, string head) => file.IndexOf(head, StringComparison.Ordinal) is var at and > 0 ? file[at..file.IndexOf("\n    }\n", at, StringComparison.Ordinal)] : string.Empty;
+
+        static void InOrder(string text, params string[] parts)
+        {
+            var from = 0;
+            foreach (var part in parts)
+            {
+                var at = text.IndexOf(part, from, StringComparison.Ordinal);
+                Assert.True(at >= 0, $"\"{part}\" is not there, or not in its place");
+                from = at + part.Length;
+            }
+        }
+    }
+
     // The old land gives the engine's settings back when it goes: after the new one has said what it wants, all would be made once more.
     [Fact]
     public void TheOldMatchIsGoneBeforeTheOneThatComesBackIsMadeReady()

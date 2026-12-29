@@ -1082,6 +1082,8 @@ public partial class Match : Node3D
             GD.Print(workHeld ? "match: work held" : "match: work let go");
         }
 
+        says.LookAtHands(HandsAreBusy, (long)now);
+
         if (workHold.HoldsOn != holdsOnLine.Visible)
         {
             holdsOnLine.Visible = workHold.HoldsOn;
@@ -1116,6 +1118,13 @@ public partial class Match : Node3D
         {
             lastSent = OwnState();
             connection?.Send(pace.Tell(at, lastSent, lampWanted, workHeld, (byte)wayWanted, workHold.Presses));
+
+            // What that state said of the hands: a shot that waited for them goes after it.
+            var now = (long)Time.GetTicksMsec();
+            if (shotWaits.Told(HandsAreBusy, now))
+            {
+                SendShot(now);
+            }
         }
     }
 

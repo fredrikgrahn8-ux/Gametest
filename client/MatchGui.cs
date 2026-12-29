@@ -1,5 +1,6 @@
 using Gametest.Client.Gui;
 using Gametest.Logic;
+using Gametest.Logic.Fights;
 using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
@@ -47,6 +48,7 @@ public partial class Match
     private IReadOnlyList<Other> seenOthers = [];
     private List<ThingCarried> thingsCarried = [];
     private int shotsAsked;
+    private readonly ShotWaits shotWaits = new();
     private int oreCarried;
     private long cellsOwnedWh;
     private ClientSees sees = new() { WorldAtMs = null, E = EHeld.No };
@@ -66,6 +68,9 @@ public partial class Match
 
     // Whether the work key is down: F, unless Esc has spent it (Match.Leaving.cs), or E on the card of the work.
     private bool WorkKeyDown => (keys.IsDown("work") && !workKeyIsSpent) || eKey.Works;
+
+    // Whether the own hands are at work or in something, and fire nothing. The key, the word and the shot ask it here and nowhere else.
+    private bool HandsAreBusy => BusyHands.Are(workHeld, job, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), bagOpen && besideOpen.Told is not null);
 
     // The old lines have a parent of their own, so that they come and go together, and each is as it was.
     private Control MakeScreen(Node hud)
@@ -512,14 +517,31 @@ public partial class Match
             return;
         }
 
+        // The server refuses it too, and says nothing of it here.
+        if (HandsAreBusy)
+        {
+            says.Say(new Word(WordKind.NotFired, (int)FightRefusal.HandsBusy), (long)now);
+            GD.Print("match: does not fire, the hands are busy");
+            return;
+        }
+
+        if (shotWaits.Asks((long)now))
+        {
+            SendShot((long)now);
+        }
+    }
+
+    // At the press, or with the state that says that the work is let go (SendTick).
+    private void SendShot(long now)
+    {
         shotsAsked++;
         connection?.SendReliable(new Fire());
         GD.Print("match: fire");
 
         // The server does not say that a shot was fired; the rule says when it is, and so for how long the next must wait.
-        if (markHeld.Target is { } target && ShotIsFired(target, (long)now - shotAtMs))
+        if (markHeld.Target is { } target && ShotIsFired(target, now - shotAtMs))
         {
-            shotAtMs = (long)now;
+            shotAtMs = now;
         }
     }
 
@@ -586,6 +608,7 @@ public partial class Match
         TargetId = markHeld.Holds((long)now) && markHeld.Target is { } target && OnScreen(target.PlayerId) ? target.PlayerId : 0,
         AimPercent = markHeld.Target?.YourLock ?? 0,
         ShotAtMs = shotAtMs,
+        HandsBusy = HandsAreBusy,
         Fight = fight,
         Night = dayClock.HasTime && DayClock.IsNight(dayClock.Now((long)now)),
         Weather = (Weather)weather,
