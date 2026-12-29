@@ -2,6 +2,7 @@ using Gametest.Logic;
 using Gametest.Logic.Fights;
 using Gametest.Logic.Outposts;
 using Gametest.Logic.Places;
+using Gametest.Logic.Work;
 using Gametest.Rules.Fights;
 using Gametest.Rules.Protocol;
 
@@ -29,6 +30,9 @@ public class CellFightPressTests
     // Half a metre outside the town's edge, and half a metre inside it.
     private static readonly State Outside = new(Outpost.XCm + Outpost.RadiusCm + 50, Outpost.ZCm, 0);
     private static readonly State Inside = Outside with { XCm = Outside.XCm - 100 };
+
+    // At the silo's west side, within reach of it.
+    private static readonly State AtIt = new(Silo.XCm - 200, Silo.ZCm, 0);
 
     [Fact]
     public void APressIsAnsweredInTheTurnItGoes()
@@ -597,6 +601,142 @@ public class CellFightPressTests
         Assert.False(cell.BarredFromShooting(9));
     }
 
+    // He holds the work and goes on holding it: he is told so when he has had the time to be seen to let go, and nothing goes off later.
+    [Fact]
+    public void NothingIsFiredWithWorkHeld()
+    {
+        var (cell, turn) = AtTheSilo();
+        Assert.Empty(Works(cell, ++turn, holds: true));
+
+        cell.Press(One, Burst, 7, ++turn);
+        for (var stop = turn + Stops; turn < stop; turn++)
+        {
+            Assert.Empty(Works(cell, turn, holds: true));
+        }
+
+        Assert.Equal([(One, No(7, FightRefusal.HandsBusy))], Works(cell, turn, holds: true));
+        for (var end = turn + 20; turn < end;)
+        {
+            Assert.Empty(Works(cell, ++turn, holds: true));
+        }
+
+        Assert.Equal(0u, ShotTurnOf(cell, One));
+    }
+
+    // He lets go and presses in the same moment, and the state that says so comes after the press.
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    [InlineData(4, false)]
+    public void WhoHasJustLetGoGetsHisShot(uint later, bool goes)
+    {
+        var (cell, turn) = AtTheSilo();
+        Works(cell, ++turn, holds: true);
+
+        var pressed = turn + 1;
+        cell.Press(One, Burst, 1, pressed);
+        var answered = pressed + Math.Min(later, Stops);
+        while (++turn < answered)
+        {
+            Assert.Empty(Works(cell, turn, holds: true));
+        }
+
+        Assert.Equal([(One, goes ? Went(1) : No(1, FightRefusal.HandsBusy))], Works(cell, turn, holds: turn < pressed + later));
+
+        // Once, and one that was refused does not go when the hands are free.
+        while (++turn < answered + (2 * Pause))
+        {
+            Assert.Empty(Works(cell, turn, holds: turn < pressed + later));
+        }
+
+        Assert.Equal(goes ? answered : 0u, ShotTurnOf(cell, One));
+    }
+
+    [Fact]
+    public void WhatWaitsForThePauseDoesNotGoFromHandsAtWork()
+    {
+        var (cell, turn) = AtTheSilo();
+        var fired = turn + 1;
+        Assert.Equal([(One, Went(1))], Presses(cell, fired, One, 1));
+        Run(cell, fired, Pause - Kept - 1);
+        Assert.Empty(Presses(cell, fired + Pause - Kept, One, 2));
+
+        Assert.Empty(Works(cell, fired + 7, holds: true));
+        Assert.Empty(Works(cell, fired + 8, holds: true));
+        Assert.Equal([(One, No(2, FightRefusal.HandsBusy, 1))], Works(cell, fired + 9, holds: true));
+        for (turn = fired + 10; turn <= fired + 30; turn++)
+        {
+            Assert.Empty(Works(cell, turn, holds: true));
+        }
+
+        Assert.Equal(fired, ShotTurnOf(cell, One));
+    }
+
+    // That he has just come back, the town and the fall are said before the work, and at once. The run and the mark he has not are said after it.
+    [Theory]
+    [InlineData("lies there", FightRefusal.Down)]
+    [InlineData("has just come back", FightRefusal.Pause)]
+    [InlineData("stands in town", FightRefusal.NobodyMarked)]
+    [InlineData("runs", FightRefusal.HandsBusy)]
+    [InlineData("has marked nobody", FightRefusal.HandsBusy)]
+    public void WhatIsSaidBeforeTheHands(string he, FightRefusal why)
+    {
+        var (cell, turn) = he is "has just come back" or "stands in town" ? (new Cell { Fight = World(Ours), Silo = true, LogOut = true, Outpost = true }, 0u) : AtTheSilo();
+        var left = 0u;
+        switch (he)
+        {
+            case "lies there":
+                Says(cell, turn, AtIt, holds: true);
+                Fells(cell, ++turn, One);
+                break;
+            case "has just come back":
+                cell.Join(One, AtIt, "abc", returns: true);
+                Says(cell, turn, AtIt, holds: true);
+                left = (LogOut.BackSeconds * 10) - 1;
+                break;
+            case "stands in town":
+                // The silo works by itself, and what he does there ends no sooner than the turn's work is counted.
+                cell.Join(One, AtIt, "abc");
+                Assert.True(cell.AskSafely(One, true));
+                cell.Work(turn);
+                Says(cell, turn, Inside, holds: false);
+                break;
+            case "runs":
+                Says(cell, turn - 2, AtIt, holds: true);
+                Says(cell, turn, AtIt with { ZCm = AtIt.ZCm + 100 }, holds: true);
+                Assert.Equal(Movement.Running, cell.MovementOf(One));
+                break;
+            default:
+                Says(cell, turn, AtIt, holds: true);
+                Assert.True(cell.ClearMark(One));
+                break;
+        }
+
+        Assert.True(cell.HandsAreBusy(One));
+        cell.Press(One, Burst, 9, ++turn);
+        for (var stop = why == FightRefusal.HandsBusy ? turn + Stops : turn; turn < stop; turn++)
+        {
+            Assert.Empty(Turn(cell, turn));
+        }
+
+        Assert.Equal([(One, No(9, why, left))], Turn(cell, turn));
+        Assert.Equal(he == "stands in town" ? [One] : [], cell.StoppedByTown());
+    }
+
+    // The silo is worked by one, and the other, who guards him, has free hands.
+    [Fact]
+    public void OnlyHisOwnHandsAreBusy()
+    {
+        var (cell, turn) = AtTheSilo();
+        Assert.Equal(One, cell.Mark(Two, cell.Turn));
+        turn = Run(cell, turn, FullOnStill, out _);
+        Works(cell, ++turn, holds: true);
+        Assert.True(cell.JobOf(One)!.Working);
+
+        cell.Press(Two, Burst, 3, ++turn);
+        Assert.Equal([(Two, Went(3))], Works(cell, turn, holds: true));
+    }
+
     // A new server has no turn behind it when the first messages come: the turn of the message counts, not nought.
     [Fact]
     public void AMarkInTheFirstInboxOfAServerBeginsAtNought()
@@ -659,6 +799,16 @@ public class CellFightPressTests
         return (cell, Run(cell, 0, FullOnStill, out _));
     }
 
+    // Player 1 within reach of the silo, with a full lock on player 2, who stands 20 m west of him.
+    private static (Cell Cell, uint Turn) AtTheSilo()
+    {
+        var cell = new Cell { Fight = World(Ours), Silo = true };
+        cell.Join(One, AtIt, "abc");
+        cell.Join(Two, AtIt with { XCm = AtIt.XCm - 2_000 }, "abc");
+        Assert.Equal(Two, cell.Mark(One, cell.Turn));
+        return (cell, Run(cell, 0, FullOnStill, out _));
+    }
+
     private static State Middle(string thing)
     {
         var on = TheCar.Place.Things.Single(t => t.Name == thing).Solid.On;
@@ -673,6 +823,20 @@ public class CellFightPressTests
         cell.Tick(turn);
         return answers;
     }
+
+    // A turn in which player 1 says, where he stands at the silo, whether he holds the work.
+    private static List<(int PlayerId, PressAnswer Answer)> Works(Cell cell, uint turn, bool holds)
+    {
+        Says(cell, turn, AtIt, holds);
+        cell.RunFight(turn);
+        List<(int PlayerId, PressAnswer Answer)> answers = [.. cell.AnswersToTell()];
+        cell.Work(turn);
+        cell.Tick(turn);
+        return answers;
+    }
+
+    private static void Says(Cell cell, uint turn, State at, bool holds) =>
+        Assert.Equal(UpdateResult.Updated, cell.Update(One, PlayerState.Of(turn, at, false, holds, (byte)WorkWay.Fast)));
 
     private static List<(int PlayerId, PressAnswer Answer)> Presses(Cell cell, uint turn, int who, byte number)
     {

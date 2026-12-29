@@ -456,6 +456,42 @@ public class CellBesideTests
         Assert.Equal(default, world.Cell(2).TryBesideOre(2, Press(BesideDo.In, ore: 50), OutpostWorld.By(2), world.Turn));
     }
 
+    // Whoever stands there with it open has his hands in it. A thing can be moved without it having been opened, and that is no work.
+    [Fact]
+    public void WhoHasTheSiloOpenFiresNothing()
+    {
+        var world = Opened();
+        world.Join(1, At with { XCm = Silo.XCm - Silo.ReachCm }, rows: [1]);
+        world.Join(2, Beside);
+        var cell = world.Cell(1);
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
+        Assert.Equal(ThingRefusal.None, world.Beside(1, BesideDo.In, Tool(1)).Refusal);
+        Assert.False(cell.HandsAreBusy(1));
+        world.Run(3);
+        Assert.Equal([LedgerAssets.Crate(Tool(1))], world.Owned(InTheSilo));
+        Assert.False(cell.HandsAreBusy(1));
+
+        world.Beside(1, BesideDo.Open);
+        Assert.True(cell.HandsAreBusy(1));
+        Assert.False(cell.HandsAreBusy(2));
+        Assert.Null(cell.Fire(1));
+        world.Run(20);
+        Assert.True(cell.HandsAreBusy(1));
+        Assert.Null(cell.Fire(1));
+
+        world.Beside(1, BesideDo.Close);
+        Assert.False(cell.HandsAreBusy(1));
+        Assert.NotNull(cell.Fire(1));
+
+        // A state comes every other turn, and it shuts in the turn that the state comes in.
+        world.Beside(1, BesideDo.Open);
+        Assert.True(cell.HandsAreBusy(1));
+        world.Walk(1, At with { XCm = Silo.XCm - Silo.ReachCm - 1 });
+        world.Run(2);
+        Assert.Equal(Silo.XCm - Silo.ReachCm - 1, world.Place(1).XCm);
+        Assert.False(cell.HandsAreBusy(1));
+    }
+
     // One who is down closes it also in a world where nobody gets up again.
     [Fact]
     public void OneWhoIsDownForGoodClosesIt()
