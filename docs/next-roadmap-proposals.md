@@ -4,38 +4,21 @@ This file collects what should go into the **next** roadmap, so that nothing the
 morning report or a commit message. Nothing in it is built, and nothing in it is approved until the owner approves
 the roadmap it ends up in.
 
+A small fault or wish that is not mended in the pull request where it was found is written here in that same pull
+request, or in the next status pull request. `tools/owner-notes.sh` says which of the owner's notes are missing.
+
 ## Three levels, kept apart
 
 | Level | What it is | Where it is |
 |---|---|---|
-| **The running chain** | What is built now: batches 7 to 20 of the approved roadmap #55, as pull requests #56 to #79, plus the follow-ups #80 and later | `docs/superpowers/specs/2026-12-19-batches-7-20-roadmap.md` (from pull request #55), and each pull request |
+| **The running chain** | What is built now: combat's first fight (stage F), with parts 5a and 5b next, and beside it one side track at a time: the mouse, then the silo that gives nothing by itself, the trade window and the belt | `docs/superpowers/specs/` and `docs/superpowers/plans/`, and each pull request |
 | **The current order of steps** | The whole game concept broken into steps, stage 0 to Q | `docs/steps.md` |
-| **Proposals for the next roadmap** | What the owner has said should come, but which is not in the running chain | this file, `docs/next-roadmap-proposals.md` |
+| **Proposals for the next roadmap** | What the owner has said should come, and small faults and wishes, none of them in the running chain unless the line says so | this file, `docs/next-roadmap-proposals.md` |
 
 A proposal moves out of this file when a roadmap that holds it is approved. Its line here then names that roadmap.
+What has been done moves to *Done since* at the end, with the pull request that did it.
 
 ## Proposals the owner has said yes to
-
-### 1. The fencing number refuses a stale cell server
-
-- **Where it comes from:** batch 19, question 1, in the morning report of 19 December 2026. The owner answered
-  "Alternativ A", yes, as a later step, the same day.
-- **The concept:** `docs/game-concept.md`, section 16.10, "The fencing number protects against double owners": a
-  cell server gets a fencing number when it starts and a new one each time its cells change. Everything it saves or
-  books carries the number. The saving, the ledger and the gateway refuse an old one, and a cell server that has hung,
-  been replaced and woken up again is rejected and shuts itself down.
-- **In the current order:** step **C8** of `docs/steps.md`, "A hand-over with things carried, and the fencing number
-  refusing a stale server" (16.3, 16.10; measurements 4 and 5).
-- **What exists after the running chain:** the ledger (batch 19, #75 and #76) takes the fencing number only as part
-  of a booking's key, so a replaced server's keys never collide with its successor's. It does **not** refuse a
-  booking from an old number. A frozen cell server that wakes up can still book something new until it stops.
-- **The proposal:**
-  - the ledger keeps the newest fencing number of each cell server, and refuses a booking with an older one;
-  - the cell server that is refused stops itself;
-  - the bot check freezes cell server 1, lets it wake up after it has been replaced, and is red if anything it sends
-    is booked.
-- **A draft of the sentence the owner reads:** "I read in the bot check that a cell server woken up after it was
-  replaced books nothing, and stops."
 
 ### 2. The table of the tools' abilities, a first draft
 
@@ -50,41 +33,104 @@ A proposal moves out of this file when a roadmap that holds it is approved. Its 
   | Cutting torch | *Cool the Cut* | *Brace* | pressure rising; a casing that binds |
 
 - **In the running chain:** batches 30 and 32 build it, with its figures labelled in code.
-- **Next:** when the owner has played stage D, the owner moves the table into the concept, changed as play showed.
+- **Next:** the owner moves the table into the concept, changed as play showed. Stage D has been played (23 December
+  2026), and on 29 December 2026 the table was not yet in the concept.
 
 ## Found while building, not yet put to the owner
 
-These came up in the running chain and are written in the pull requests named. They are listed here so they are
-not lost. Each is a question for the owner when the next roadmap is drafted, not a decision.
+Listed so that they are not lost. Each is a question for the owner when the next roadmap is drafted, not a decision.
 
-| What | Where it was found |
+### Play and feel
+
+| What it means in the game | Where it was found |
+|---|---|
+| Fog should break a lock, and the helmet's "notices you" line ignores night and weather | #72 (batch 16); still left (`docs/steps.md`, F2) |
+| Traces are kept by each cell server for itself, so a border or a taken-over server breaks a trail | #73 (batch 17) |
+| The crate's label shows through the ground within 30 m | #77 (batch 20) |
+| Closing the game window hangs about one time in three | #58 (batch 8); not checked again on 29 December 2026 |
+| A burst of one's own sounds about 2.4 dB louder than before | combat part 4 |
+| The very cell the lamp is burning can be put in the silo; the lamp then takes the next one or goes out. That was decided while building; the owner has not been asked | #173 |
+| With four people in view a picture takes longer than the middle graphics setting allows, on `main` too | found while building |
+| A player too full to take the rest of the ore is shown the way to the board, not "Open the silo" (B still opens the box) | #173; it is by the plan |
+| Closing the second window makes the first say "Something went wrong" | found while building |
+| In a test world without the call for help, one who is down for good does not wake in town. Should they? | found while building |
+| Small flaws in the combat suits' drawing: an arm goes straight for a moment as the weapon comes up, a stock can sit a few millimetres too deep, a wedge behind one ear; a third and fourth player's weapon goes into the suit | #168 |
+| After a server has stood still for a moment, a shot counts as fired earlier than it was | #174 (combat part 4) |
+| After a server falls in a fight, a few shots some seconds old are shown as new. To mend before combat part 7 | #175 (combat part 4) |
+| One who wakes after calling for help might be held in place; reasoned out, never seen | combat part 3 (#172) |
+| One who falls in a half-metre strip far from where one wakes can be put back where they fell (every fifth player); reckoned, not tried | combat part 3 (#172) |
+| Mouse controls, not merged yet: one Esc with the log-out card up also drops a held thing; a click counts while the right button is still held from a press on a window | the mouse's reviews |
+| Mouse controls, not merged yet: with two backpacks in reach E takes the nearest; with a thing marked, a held E does not go on to one's own next step | the mouse's reviews |
+
+### Server and saves
+
+| What it means in the game | Where it was found |
 |---|---|
 | A player outside the world's edge makes their cell server throw | #71 (batch 15) |
-| Fog should break a lock, and the helmet's "notices you" line ignores night and weather | #72 (batch 16) |
-| Traces live per cell server, so a border or a failover breaks a trail | #73 (batch 17) |
-| If the economy service restarts, its tables are made again and the crates are not placed again | #78, #79 (batch 20) |
-| The crate label shows through the ground within 30 m | #77 (batch 20) |
-| Closing the game window hangs about one time in three | #58 (batch 8) |
+| There are two known ways for a changed client to gain, noted privately. To mend before play against strangers | found while building |
+| In a rare case a saved place is lost for one who has logged out; if the database is away and the same player leaves twice, only the first is kept | #170 (logging out) |
+| A silo step finished before the saved silo has been read back after a start is refused, and the old save is written over; needs a saving service silent for 20 s or more | the silo's save |
+| Two economy (bank) services started at the same moment can lock each other while making their tables | found while building |
+| In the preset `outpost-distress` the silo's first ore is counted as taken out, so 900 ore is gone at the next start of a kept world | #169 (the kept world) |
+
+### Tests that race, and gaps in tests
+
+| What it means in the game | Where it was found |
+|---|---|
+| A test of one who leaves reads the new route before it is sent; it should wait for it (`LeftForSomeoneElsesPlayerKeepsTheirHandOver`) | #175's run on GitHub |
+| `TheHostTellsSavesAndBooksNothing` failed once when all tests ran together | found while building |
+| Some tests of the world server wait a fixed 50 ms (`QueuedAsync`) and fall on a slow machine | combat part 4 |
+| No test holds the order in which the bank locks its rows, which keeps two bookings from blocking each other | found while building |
+| The silo box: eight cases share one test, so one failure hides the rest, and no test reads the card where the preset `silo-freed` puts the player | #173 |
+| No test of a second mouse button on a window before the first has become a drag | the mouse's reviews |
+| One measure in the interface check asks the code about itself, so it cannot fail (`GuiCheck.cs`, about line 348) | the mouse's reviews |
+
+### Tools and CI
+
+| What it means in the game | Where it was found |
+|---|---|
+| The weekly run of 28 December 2026 was cut off by its time limits (mutation testing at 60 minutes, the planted faults at 90), since the rule library has grown threefold since 22 December 2026. The limits were raised by the owner's hand on 29 December 2026, to 300 minutes for each of the two jobs; a run by hand was started the same day, and its result is not known yet. Later, drill 11 could test only its own two files | the weekly run |
+| The carbine's sheets, the frozen measures and the scene pictures guard only the first carbine and the old look. A plan of its own is being written, by the owner's yes of 29 December 2026 | the review of 29 December 2026 |
+| The scene picture check has failed by itself more than once, on `main` too. One cause was mended on 27 December 2026; whether it was the only one is not known | #158 |
+| The plan of the outpost calls north what the game's compass calls south, so a guide can send a player the wrong way | #158 (part 14 of the evening) |
+| A mend for a crash at start in the engine's library is ready on a branch and not taken in; the advice is to wait | the start crash |
+| Two small faults in what the check of the body's turn (a developer's tool) prints | the body's turn |
+| The economy bots, not merged: two gaps in their tests, their page calls thrown-away ore "lost", and one name in the code misleads | #166 |
+| About 400 old places in the code are not laid out as the formatting tool would have them | found while building |
 
 ## Noted by the owner while playing, not blocking
 
 The owner's notes from the reply comments: things that hold, but should be put right later. When one is put right,
-its line names the pull request that did it.
+it moves to *Done since*, with the pull request that did it.
 
-| What the owner saw | Where | What it probably is (the AI's reading, not checked) |
+| What the owner saw | Where | What has become of it, or what it probably is (the AI's reading) |
 |---|---|---|
-| At dusk there is a visible gap between the horizon of the ground and the sun's disk: the sun does not meet the horizon cleanly | #65, [the owner's reply of 19 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/65#issuecomment-7876190571) | The sky sets the sun at the true horizon, at the eye's height. The drawn ground is lower, and it ends at the edge of the small world, so sky shows between them. Two ways out: ground or haze out to the horizon, or the sun set against the ground's horizon. No step in `docs/steps.md` covers the far horizon yet. |
-| The camera's zoom and its correction against the ground feel jerky and would benefit from smoothing | #60, [the owner's reply of 19 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/60#issuecomment-7874528932) (written in the reply, without "Note:") | The camera jumps to its new distance in one frame; a short easing (a tenth of a second or two) would smooth both. |
-| For future balancing, locking should be much faster; now it feels a bit arcade-like, and faster locking would give combat more sense of action | #35 (the helmet's warning), [the owner's reply](https://github.com/fredrikgrahn8-ux/Gametest/pull/35#issuecomment-7849157041) | A figure, not a fault: the time to lock is one of the AI's first figures. It belongs with stage F (combat), where the lock's figures are set. |
-| Tracks should be drawn as real footprints that follow the ground beneath (asphalt and buildings keep no lasting tracks, so towns are not trampled to pieces); jogging and creeping should leave tracks too, much shorter-lived than a sprint's, so fast movement is not over-punished | #73, [the owner's reply of 20 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/73#issuecomment-7892602694) | Today a track is one mark per sprint, the same on every ground. Footprints need the ground's kind under each step, and the gait chooses how long a mark lives. Belongs with B8's next round. |
-| The coarse marker should be more discreet, perhaps a simple symbol instead of text | #74, [the owner's reply of 20 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/74#issuecomment-7893187349) | The marker is drawn as a text line ("something working, about 1250 m"). A small symbol in the direction, with the distance left out or shown faintly, would do it. |
-| An inventory and a real interface are needed: more and more functions each get a key of their own, and mapping everything to separate keys will be overwhelming. Fine while basic features are tested | #78, [the first reply of 21 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/78#issuecomment-7923926941) and [the second](https://github.com/fredrikgrahn8-ux/Gametest/pull/78#issuecomment-7924030171); #92, [the owner's reply of 22 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/92#issuecomment-7942857260) | Not a fault but a missing part. The owner chose on 22 December 2026 to have it settled before stage E; it stands under *Asked first* there in `docs/steps.md` |
-| The silo's work gets more and more confusing without a proper GUI: it must be as easy to comprehend as possible; a second person would not understand why and what to do | #107, [the owner's reply of 22 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/107#issuecomment-7947450776) | The same missing part as the line above, now with its measure. The silo's panel is a wall of text by design of the batches, to test the rules; it is the first thing an interface should replace |
-| Wear on things: the owner wants repairs, rust, mud and weather kept for later, beside the wear now tried on the carbine | said in the conversation on 22 December 2026, after [the reply on #131](https://github.com/fredrikgrahn8-ux/Gametest/pull/131#issuecomment-7944970948) ("no signs of wear or use") | Wear is drawn as a list of causes, so each can join as one more. What decides a thing's condition is its history in the ledger (concept 8.7, 17.3) |
-| The weapons' parts are an open library: the four factions are inspiration for parts, not a limit of four makers in the long run, and a faction need not keep strictly to its own set of modules | said in the conversation on 22 December 2026, with the yes to the carbine family | The library names each part for what it is, not for who makes it. Which parts a faction favours, and why, is not decided |
-| The figures for two at the silo are hard to judge without a full game loop; right now it is very confusing without a proper GUI and models | #120, [the owner's reply of 23 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/120#issuecomment-7987940752) | The figures stay as the AI's first ones until the first expedition (stage E) is played whole. The quiet screen (#139) is to replace the silo's panel, and the visual drafts (#129 to #140) hold the models |
-| That two people do different steps, and do not help each other with the same one, is not told by the game | said in the conversation on 23 December 2026, while playing #120: the owner expected the second person to help with step 2 | The rule is the concept's (3.8, several hands) and stays. The interface should say it when the second person comes: "the ore tank can be freed while the lock is opened" |
+| At dusk there is a visible gap between the horizon of the ground and the sun's disk: the sun does not meet the horizon cleanly | #65, [the owner's reply of 19 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/65#issuecomment-7876190571) | The sky sets the sun at the true horizon, at the eye's height. The drawn ground is lower, and it ends at the edge of the small world, so sky shows between them. Two ways out: ground or haze out to the horizon, or the sun set against the ground's horizon. No step in `docs/steps.md` covers the far horizon yet. Not checked again on 29 December 2026. |
+| The camera's zoom and its correction against the ground feel jerky and would benefit from smoothing | #60, [the owner's reply of 19 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/60#issuecomment-7874528932) (written in the reply, without "Note:") | The camera jumps to its new distance in one frame; a short easing (a tenth of a second or two) would smooth both. Not checked again on 29 December 2026. |
+| For future balancing, locking should be much faster; now it feels a bit arcade-like, and faster locking would give combat more sense of action | #35 (the helmet's warning), [the owner's reply](https://github.com/fredrikgrahn8-ux/Gametest/pull/35#issuecomment-7849157041) | A figure, not a fault: the time to lock is one of the AI's first figures. It belongs with stage F (combat), where the lock's figures are set. Still left on 29 December 2026 (`docs/steps.md`, F1). |
+| Tracks should be drawn as real footprints that follow the ground beneath (asphalt and buildings keep no lasting tracks, so towns are not trampled to pieces); jogging and creeping should leave tracks too, much shorter-lived than a sprint's, so fast movement is not over-punished | #73, [the owner's reply of 20 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/73#issuecomment-7892602694) | Today a track is one mark per sprint, the same on every ground. Footprints need the ground's kind under each step, and the gait chooses how long a mark lives. Belongs with B8's next round. Not checked again on 29 December 2026. |
+| The coarse marker should be more discreet, perhaps a simple symbol instead of text | #74, [the owner's reply of 20 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/74#issuecomment-7893187349) | The marker is drawn as a text line ("something working, about 1250 m"). A small symbol in the direction, with the distance left out or shown faintly, would do it. Not checked again on 29 December 2026. |
+| The coarse marker is to stay until the box is in sight, not go quiet within 1 km | the owner's answer when playing #74, 20 December 2026 | Not built: on 29 December 2026 a marker is still sent only beyond the sending range of 1 km |
+| Wear on things: the owner wants repairs, rust, mud and weather kept for later, beside the wear now tried on the carbine | said in the conversation on 22 December 2026, after [the reply on #131](https://github.com/fredrikgrahn8-ux/Gametest/pull/131#issuecomment-7944970948) ("no signs of wear or use") | Wear is drawn as a list of causes, so each can join as one more. What decides a thing's condition is its history in the ledger (concept 8.7, 17.3). Waits for its turn (inventory 3). |
+| The weapons' parts are an open library: the four factions are inspiration for parts, not a limit of four makers in the long run, and a faction need not keep strictly to its own set of modules | said in the conversation on 22 December 2026, with the yes to the carbine family | The library names each part for what it is, not for who makes it. Which parts a faction favours, and why, is not decided. A wish for later, nothing to mend. Not checked again on 29 December 2026. |
+| The sounds need going through; keep the placeholders for now. Their timing is at least good | #158, [the owner's reply of 26 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/158#issuecomment-8102753392) | Placeholders stay; a later round. The owner has a page with sounds to choose from |
+| The inventory is a step the right way, but the silo is confusing: it should open as a "backpack" one drags from. No keys for equipping: slots for main weapon, sidearm and tool in the inventory. No key for dropping, and perhaps no free dropping at all: players hand over by trading, so no litter. Dragging a thing to a delete button removes it for good. To be fitted to what is already planned | #165, [the owner's reply of 27 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/165#issuecomment-8129335674) | The silo as a box, and deleting for good: done in #173. No free dropping: the trade window, planned. No keys for equipping: the belt, planned after the trade window |
+| The stock goes through parts of the model on all the suits. The heavy one looks fat: the base suit should be the same, and weight shown by more and heavier plates. No large rework that does not carry over to the new way of making people (G9): these are placeholders | #168, [the owner's reply of 28 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/168#issuecomment-8145500728) | Answered in the plan for clothes (same base suit for all, weight by more plates). Paused until after the belt. The clipping of the stock is all fixed, by [the owner's reply of 29 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/168#issuecomment-8181881141); the heavy suit's look is still open |
+| Esc closes windows such as the silo and the trade window. Removing a thing asks Confirm or Decline; Esc is Decline, and nothing risky (trade, delete) ever has a key for Confirm. The pointer is free, also in the backpack and in the world. Hovering tells what a thing or player is, a click marks it, beside TAB. Holding the left button turns the camera and it stays; the right button turns the character too | #173, [the owner's reply of 28 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/173#issuecomment-8163616839) | Being built on the branch `controls/mouse-and-windows`, not merged. The trade window's part comes with the trade window |
+| When the silo is fully open nothing moves to the players by itself: it stands open and they take what they want | the same reply, [#173](https://github.com/fredrikgrahn8-ux/Gametest/pull/173#issuecomment-8163616839) | Its own plan after the mouse, then the trade window |
+| The way home past the buoys is not particularly exciting: nothing out there is a threat yet | #143, [the owner's reply of 26 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/143#issuecomment-8090165886) | Asked again at step F28 (`docs/steps.md`), the expedition with something to fear |
+| A slightly lower frame rate is noticeable, without stuttering | the same reply, [#143](https://github.com/fredrikgrahn8-ux/Gametest/pull/143#issuecomment-8090165886) | Not checked again on 29 December 2026 |
+| The graphics are impressive but a draft: work is needed, especially on characters and on buildings (walking inside them) | the same reply, [#143](https://github.com/fredrikgrahn8-ux/Gametest/pull/143#issuecomment-8090165886) | Better clothes and the first house with rooms are paused |
+| A proper inventory: a slotted backpack, slots to equip a main weapon, a sidearm and a tool, and a button to switch between them | the same reply, [#143](https://github.com/fredrikgrahn8-ux/Gametest/pull/143#issuecomment-8090165886) | The slotted backpack: #165. The places for weapon, sidearm and tool, and the switching, are not built |
+| Going sideways and on the slant looks a bit unnatural, perhaps because the body stays fixed one way and only the legs turn; much better than before. And what about walking or jogging and shooting: should one not aim then too? | #159, [the owner's reply of 27 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/159#issuecomment-8118074030) | The chest and hips turning, with the aim, is the next part of combat, 5a; the owner agreed on 27 December 2026 to move it there. Being built, not merged |
+| The light suit is not a soldier of today: this holds, but it is a borderline case, since some of the extra equipment makes the model stand out and could be a bit science fiction | #168, [the owner's reply of 28 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/168#issuecomment-8145500728) | Whatever is done to the suits must keep what sets them apart from today's soldier; the suits are placeholders |
 
-The question of the coarse marker in #74 was answered by the owner when playing #74 on 20 December 2026: the marker
-is to stay until the box is in sight, not go quiet within 1 km. That is a change for a later batch, and it is not
-built yet.
+## Done since
+
+- A cell server woken after it was replaced books nothing (the fencing number, proposal 1, step C8): #96, #97.
+- A restarted economy service made its tables again and did not place the crates again (#78, #79): #94.
+- An inventory and a real interface are needed ([#78](https://github.com/fredrikgrahn8-ux/Gametest/pull/78#issuecomment-7923926941), [#78 again](https://github.com/fredrikgrahn8-ux/Gametest/pull/78#issuecomment-7924030171), [#92](https://github.com/fredrikgrahn8-ux/Gametest/pull/92#issuecomment-7942857260)): the quiet screen #139, #156, #158; the backpack #165, #173.
+- The silo's work is confusing without a proper screen ([#107](https://github.com/fredrikgrahn8-ux/Gametest/pull/107#issuecomment-7947450776)): #139, #156, #158.
+- The figures for two at the silo cannot be judged without a screen and models ([#120](https://github.com/fredrikgrahn8-ux/Gametest/pull/120#issuecomment-7987940752)): #158.
+- The game does not say that two people do different steps (#120): #156, the card now says so.
+- Sideways one moves the legs as if forwards, and the jog looks floaty ([#143](https://github.com/fredrikgrahn8-ux/Gametest/pull/143#issuecomment-8090165886)): the sideways walk was mended by #159, and the owner said it holds. #159 also made a new jog, but the owner gave it no words of its own in that reply.
