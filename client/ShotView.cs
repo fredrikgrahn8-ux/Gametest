@@ -142,7 +142,7 @@ internal sealed partial class ShotView : Node3D
                 places[shot.Number] = place = free.Pop();
             }
 
-            Show(shot, place, nowMs - shot.AtMs, stage);
+            Show(shot, place, nowMs - shot.AtMs, stage, ownId);
         }
 
         streaks.Write();
@@ -151,7 +151,7 @@ internal sealed partial class ShotView : Node3D
         puffs.Write();
     }
 
-    private void Show(ShotSeenNow shot, Place place, long ageMs, ShotStage stage)
+    private void Show(ShotSeenNow shot, Place place, long ageMs, ShotStage stage, int ownId)
     {
         place.Light.Visible = false;
         for (var round = 0; shot.Fires && round < ShotsShown.Rounds; round++)
@@ -191,13 +191,27 @@ internal sealed partial class ShotView : Node3D
             // Of one whom nobody sees it is not said from where he fired either: then it flies up, and not away from him.
             var from = shot.Shooter == 0 ? null : place.Ways[^1].From ?? stage.Muzzle(shot.Shooter);
             Vector3? ahead = from is { } muzzle && !muzzle.IsEqualApprox(chest) ? muzzle.DirectionTo(chest) : null;
-            place.Struck = (chest - (ChestMetres * (ahead ?? camera!.GlobalPosition.DirectionTo(chest))), ahead, stage.IsSpent(shot.Target));
+            place.Struck = (chest - (ChestMetres * (ahead ?? camera!.GlobalPosition.DirectionTo(chest))), ahead, stage.IsSpent(shot.Target), Beside(shot, chest, ahead, ownId));
         }
 
         if (place.Struck is { } struck)
         {
-            Strike(struck.At, struck.Ahead, heft, struck.IsSpent, shot.Number, landed / 1_000f);
+            if (struck is { IsSpent: false, Beside: { } beside })
+            {
+                StrikeOwn(beside.At, beside.Out, heft, shot.Number, landed / 1_000f);
+            }
+            else
+            {
+                Strike(struck.At, struck.Ahead, heft, struck.IsSpent, shot.Number, landed / 1_000f);
+            }
         }
+    }
+
+    // Where the sparks of the own body come out, and which way: straight out to the side, as the camera sees it when they begin.
+    private (Vector3 At, Vector3 Out)? Beside(ShotSeenNow shot, Vector3 chest, Vector3? ahead, int ownId)
+    {
+        var right = camera!.GlobalBasis.X.Normalized();
+        return shot.Target != ownId ? null : (chest, OwnSparks.SideOf(ahead?.Dot(right), Chance(shot.Number, 1)) * right);
     }
 
     private static Way WayOf(ShotSeenNow shot, ShotStage stage, int round)
@@ -285,6 +299,29 @@ internal sealed partial class ShotView : Node3D
             {
                 Chip(at, (Round(back, 1.6f, number, 120 + (3 * i)) * (1.5f + (1.3f * Chance(number, 150 + i)))) + (1.2f * Vector3.Up), number + i, t);
             }
+        }
+    }
+
+    // What strikes the own body, which hides its chest from its own camera. They go out to the side, up and down and a little away: never towards the camera.
+    private void StrikeOwn(Vector3 chest, Vector3 beside, FightHeft heft, long number, float t)
+    {
+        var sparks = OwnSparks.Of(heft);
+        var (from, lasts) = (chest + (sparks.FromMetres * beside), sparks.LastsMs / 1_000f);
+        var away = beside.Cross(Vector3.Up) is var level && level.Dot(chest - camera!.GlobalPosition) < 0 ? -level : level;
+        for (var i = 0; i < sparks.Sparks && t < lasts; i++)
+        {
+            // Spread evenly from the lowest to the highest, each a little off its place, and no two as long.
+            var turned = Mathf.DegToRad(sparks.WideDegrees) * ((2 * (i + Chance(number, 20 + i)) / sparks.Sparks) - 1);
+            var way = ((Mathf.Cos(turned) * beside) + (Mathf.Sin(turned) * Vector3.Up) + (0.2f * Chance(number, 40 + i) * away)).Normalized();
+            var reach = sparks.ReachMetres * (0.65f + (0.35f * Chance(number, 60 + i)));
+            var part = t / lasts;
+            var tip = reach * (0.45f + (0.55f * part));
+            Streak(from + (reach * 0.75f * part * way), from + (tip * way), 0.006f, sparks.Points, Light(Sparking, 1 - (0.6f * part)));
+        }
+
+        for (var i = 0; heft == FightHeft.Bite && i < Chips; i++)
+        {
+            Chip(from, (Round(beside, 0.9f, number, 120 + (3 * i)) * (1.5f + (1.3f * Chance(number, 150 + i)))) + (1.2f * Vector3.Up), number + i, t);
         }
     }
 
@@ -377,7 +414,7 @@ internal sealed partial class ShotView : Node3D
 
         public Way[] Ways { get; } = new Way[ShotsShown.Rounds];
 
-        public (Vector3 At, Vector3? Ahead, bool IsSpent)? Struck { get; set; }
+        public (Vector3 At, Vector3? Ahead, bool IsSpent, (Vector3 At, Vector3 Out)? Beside)? Struck { get; set; }
 
         public void Clear()
         {
