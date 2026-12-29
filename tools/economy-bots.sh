@@ -14,7 +14,7 @@
 #
 # It takes its cluster down in every case but its own violent death (SIGKILL), and no other cluster. It does not start while
 # another of the game runs or is on its way up or down (a gateway, a NATS or a PostgreSQL of Compose), while one of the ports
-# they share is taken (4222, 55432, 7777), or while another run of this script goes on: that one holds a lock in
+# they share is taken (4222, 15432, 7777), or while another run of this script goes on: that one holds a lock in
 # $XDG_RUNTIME_DIR, or in /tmp when the variable is empty, where only runs without the variable see each other's. The owner's own
 # start takes no such lock: for the few seconds between the look here and the start of NATS the two can still meet.
 #
@@ -86,7 +86,7 @@ running="$(awk '$1 == "nats" || $1 == "postgres" || $1 == "gateway" { print $2 }
 [[ -z "$running" ]] || refuse "busy: a cluster is already running on this machine (project $running); wait until it has stopped"
 # The ports are the host's: with one of them taken, the services here would join somebody else's world.
 taken="$(ss -Hltun)" || refuse "ss does not say which ports are taken, so nothing is started"
-taken="$(awk '$5 ~ /:(4222|55432|7777)$/ { sub(/.*:/, "", $5); print $5 }' <<<"$taken" | sort -un | paste -sd' ' -)"
+taken="$(awk '$5 ~ /:(4222|15432|7777)$/ { sub(/.*:/, "", $5); print $5 }' <<<"$taken" | sort -un | paste -sd' ' -)"
 [[ -z "$taken" ]] || refuse "busy: something on this machine has port $taken, which the cluster needs"
 
 dir="$(cd "$dir" && pwd)"
@@ -207,7 +207,7 @@ esac
 [[ "$status" != 1 ]] || faults+=(--fault stopped)
 
 ask() { # one question to this run's own database
-    timeout 10 docker compose exec -T postgres psql -U gametest -d gametest -h 127.0.0.1 -p 55432 -v ON_ERROR_STOP=1 -qAtc "$1"
+    timeout 10 docker compose exec -T postgres psql -U gametest -d gametest -h 127.0.0.1 -p 15432 -v ON_ERROR_STOP=1 -qAtc "$1"
 }
 # What the bots pressed last may still be on its way: the ledger is read once a second until it has been alike for 3 s.
 ledger_stands_still() {
@@ -252,7 +252,7 @@ fi
 
 # Here, and not after the end: with the cluster goes its database.
 judge=0
-judged=(--registry "Host=127.0.0.1;Port=55432;Username=gametest;Database=gametest;GSS Encryption Mode=Disable" --page "$out" --diary "$diary")
+judged=(--registry "Host=127.0.0.1;Port=15432;Username=gametest;Database=gametest;GSS Encryption Mode=Disable" --page "$out" --diary "$diary")
 [[ "$count" == 2 ]] || judged+=(--alone)
 judged+=("${faults[@]}")
 run_within 60 dotnet botcheck/Gametest.BotCheck.dll "${judged[@]}" || judge=$?

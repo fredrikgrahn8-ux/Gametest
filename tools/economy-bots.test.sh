@@ -116,7 +116,7 @@ check "its own cluster is taken down, once" "$([[ "$(downs)" == 1 ]]; echo $?)"
 check "it waits until the ledger has been alike for 3 s" "$([[ "$(cat "$work/sleeps" | wc -l)" == 3 && "$said" == *"stands still at 41 transfers"* ]]; echo $?)"
 
 check "the page is made of the ledger and the diary, and its text is printed" \
-    "$(grep -q "^page botcheck/Gametest.BotCheck.dll --registry Host=127.0.0.1;Port=55432;.* --page $work/cluster/economy --diary $work/cluster/economy/diary.jsonl$" "$work/docker.log" && [[ "$said" == *"THE SUM HOLDS OR NOT"* ]]; echo $?)"
+    "$(grep -q "^page botcheck/Gametest.BotCheck.dll --registry Host=127.0.0.1;Port=15432;.* --page $work/cluster/economy --diary $work/cluster/economy/diary.jsonl$" "$work/docker.log" && [[ "$said" == *"THE SUM HOLDS OR NOT"* ]]; echo $?)"
 order() { grep -oE '^page |UPDATE ledger_balances|^compose down -v|SELECT count' "$work/docker.log" | uniq | paste -sd, -; }
 check "once the ledger stands still, and before its database is gone" "$([[ "$(order)" == "SELECT count,page ,compose down -v" ]]; echo $?)"
 
@@ -263,8 +263,8 @@ printf 'web shop\n \n' >"$work/running"
 run "$work/cluster"
 check "a container that is no part of a cluster is no hindrance" "$status"
 rm "$work/running"
-for line in "tcp LISTEN 0 4096 127.0.0.1:4222 0.0.0.0:*" "tcp LISTEN 0 244 [::1]:55432 [::]:*" "udp UNCONN 0 0 0.0.0.0:7777 0.0.0.0:*"; do
-    port="$(grep -oE ':(4222|55432|7777) ' <<<"$line" | tr -d ': ')"
+for line in "tcp LISTEN 0 4096 127.0.0.1:4222 0.0.0.0:*" "tcp LISTEN 0 244 [::1]:15432 [::]:*" "udp UNCONN 0 0 0.0.0.0:7777 0.0.0.0:*"; do
+    port="$(grep -oE ':(4222|15432|7777) ' <<<"$line" | tr -d ': ')"
     echo "$line" >"$work/ports"
     run "$work/cluster"
     check "port $port is taken: it does not start" "$(is_busy "port $port"; echo $?)"
