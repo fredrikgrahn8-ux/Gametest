@@ -244,7 +244,9 @@ public static partial class GuiMatch
     {
         if (burst)
         {
-            return [GuiWords.ControlledBurst(NotBefore(sees, (int)Math.Ceiling(sees.Fight!.SecondsLeft(FightAbility.ControlledBurst, sees.NowMs))))];
+            var fight = sees.Fight!;
+            var cools = (int)Math.Ceiling(fight.SecondsLeft(FightAbility.ControlledBurst, sees.NowMs));
+            return [GuiWords.ControlledBurst(NotBefore(sees, cools), GuiWords.HarmOf(fight.Figures.Abilities[FightAbility.ControlledBurst], fight.Figures))];
         }
 
         if (target is not null && sees.Fight is null)

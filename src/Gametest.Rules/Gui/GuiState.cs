@@ -14,7 +14,7 @@ public sealed record GuiState
     /// <summary>Whether 1 is <i>Controlled Burst</i> now, somebody marked or not: in a world with a fight, where it is nothing else's.</summary>
     public bool OneIsBurst { get; init; }
 
-    /// <summary>Whether the world has a fight: how much a hit took is not said there, nor how many more there is room for.</summary>
+    /// <summary>Whether the world has a fight: how much a hit took is shown by the suit's line there and not said, nor how many more there is room for.</summary>
     public bool InFight { get; init; }
 
     /// <summary>Whether the abilities in hand changed in the last two seconds.</summary>
@@ -154,7 +154,11 @@ public sealed record GuiState
 /// <param name="Name">Its name.</param>
 /// <param name="Does">What it does, in one sentence.</param>
 /// <param name="ReadyInSeconds">The seconds until it is ready, 0 when it is.</param>
-public sealed record AbilityNow(string Name, string Does, int ReadyInSeconds = 0);
+public sealed record AbilityNow(string Name, string Does, int ReadyInSeconds = 0)
+{
+    /// <summary>What a hit with it takes, in a world with a fight, or null; said with Alt.</summary>
+    public string? Harm { get; init; }
+}
 
 /// <summary>A carried thing.</summary>
 /// <param name="Recipe">The thing's recipe.</param>
@@ -357,7 +361,11 @@ public sealed record AimedAt(int Percent, (GuiSide Side, int Metres)? From);
 /// <summary>The suit and the body behind it.</summary>
 /// <param name="Suit">What is left of the suit, 100 to 0.</param>
 /// <param name="Body">The body.</param>
-public sealed record SuitNow(int Suit, BodyState Body);
+public sealed record SuitNow(int Suit, BodyState Body)
+{
+    /// <summary>What was left before what has just gone of it (<see cref="SuitLine"/>), or null when nothing has. It is shown in a world with a fight.</summary>
+    public int? Stood { get; init; }
+}
 
 /// <summary>What the lamp does.</summary>
 public enum LampIs

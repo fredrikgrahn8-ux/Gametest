@@ -49,7 +49,7 @@ public class GuiFightTests
     public void TheKeyIsNamedAndDarkForThePause()
     {
         AbilityNow At(FightKeys keys, long nowMs) => Assert.Single(GuiMatch.StateOf(Sees(keys, nowMs)).InHand);
-        Assert.Equal(new("Controlled Burst", "Hits hardest when your aim is at 100 %.", 0), At(new(Ours), 10_000));
+        Assert.Equal(new("Controlled Burst", "Hits hardest when your aim is at 100 %.", 0) { Harm = "21, 20 % more or less by chance" }, At(new(Ours), 10_000));
 
         var keys = Shot(10_000);
         Assert.Equal((1, 1, 0), (At(keys, 10_000).ReadyInSeconds, At(keys, 10_999).ReadyInSeconds, At(keys, 11_000).ReadyInSeconds));
@@ -201,13 +201,13 @@ public class GuiFightTests
         says.Take(Not(FightRefusal.None), 4_000);
         Assert.Null(says.Now(4_000));
 
-        // Also while something stands that is said for long, as after a trial, but not in place of a hit.
+        // Also while something stands that is said for long, as after a trial, and in place of a hit (AHitDoesNotCoverWhatOneMustRead).
         says.Say(new(WordKind.WholeAgain), 5_000);
         says.Take(Not(FightRefusal.Runs), 5_100);
         Assert.Equal(WordKind.NotFired, says.Now(5_100)!.Kind);
         says.Say(new(WordKind.Hit, 8), 5_200);
         says.Take(Not(FightRefusal.Runs), 5_300);
-        Assert.Equal(WordKind.Hit, says.Now(5_300)!.Kind);
+        Assert.Equal(WordKind.NotFired, says.Now(5_300)!.Kind);
     }
 
     // What is said is so for as long as it is said: a shot that goes, and one who is marked, take the word away.
@@ -306,6 +306,150 @@ public class GuiFightTests
         Assert.Equal(WordKind.Fault, says.Now(0)!.Kind);
     }
 
+    private static GuiItem? SuitOf(SuitNow suit, bool inFight = true, bool more = false) =>
+        GuiNow.Of(new() { InFight = inFight, Suit = suit }, Learned.Nothing, more).SingleOrDefault(i => i.Kind == GuiKind.Self);
+
+    [Fact]
+    public void ThePieceThatWentIsPaleForHalfASecond()
+    {
+        var line = new SuitLine();
+        SuitNow now = new(0, BodyState.Healthy);
+        void Told(int suit, long nowMs) => line.Take(now = new(suit, BodyState.Healthy), nowMs);
+        (float?, float?) At(long nowMs) => SuitOf(now with { Stood = line.Stood(nowMs) }) is { } item ? (item.Progress, item.Pale) : default;
+
+        Told(74, 0);
+        Assert.Equal((0.74f, null), At(0));
+        Told(66, 1_000);
+        Assert.Equal((0.66f, 0.74f), At(1_000));
+        Told(66, 1_100);
+        Assert.Equal((0.66f, 0.74f), At(1_499));
+        Assert.Equal((0.66f, null), At(1_500));
+
+        // Another meanwhile: from where it stood before the first, and each piece for its own half second.
+        Told(58, 2_000);
+        Told(50, 2_300);
+        Assert.Equal((0.5f, 0.66f), At(2_300));
+        Assert.Equal((0.5f, 0.66f), At(2_499));
+        Assert.Equal((0.5f, 0.58f), At(2_500));
+        Assert.Equal((0.5f, 0.58f), At(2_799));
+        Assert.Equal((0.5f, null), At(2_800));
+
+        // The one that spends it takes a piece too. After that there is none left to take.
+        Told(8, 3_000);
+        Told(0, 4_000);
+        Assert.Equal((0f, 0.08f), At(4_000));
+        Told(0, 5_000);
+        Assert.Equal((0f, null), At(5_000));
+    }
+
+    [Fact]
+    public void AMendedSuitAndANewLifeShowNothingPale()
+    {
+        // A window that begins with a worn suit has lost nothing before anybody's eyes.
+        var line = new SuitLine();
+        line.Take(new(40, BodyState.Damaged), 0);
+        Assert.Null(line.Stood(0));
+
+        // It rises, also to less than it stood at first.
+        line.Take(new(20, BodyState.Damaged), 1_000);
+        Assert.Equal(40, line.Stood(1_000));
+        line.Take(new(30, BodyState.Damaged), 1_100);
+        Assert.Null(line.Stood(1_100));
+        line.Take(new(25, BodyState.Damaged), 1_200);
+        Assert.Equal(30, line.Stood(1_200));
+
+        // One who stands up has another suit, whatever is left of it.
+        line.Take(new(0, BodyState.Downed), 2_000);
+        Assert.Equal(25, line.Stood(2_000));
+        line.Take(new(0, BodyState.Healthy), 2_100);
+        Assert.Null(line.Stood(2_100));
+        line.Take(new(10, BodyState.Downed), 3_000);
+        line.Take(new(5, BodyState.Healthy), 3_100);
+        Assert.Null(line.Stood(3_100));
+    }
+
+    // It is the line that tells it, to one who knows the screen and to one who does not, with no word beside; and in no other world.
+    [Fact]
+    public void ThePalePieceStandsOnItsOwn()
+    {
+        var hit = Whole with { Suit = 66, Stood = 74 };
+        var state = GuiMatch.StateOf(Sees(new(Ours)) with { Suit = hit });
+        Assert.All(EveryWay(state), items => Assert.Equal(0.74f, items.Single(i => i.Title == "Suit 66 %").Pale));
+        Assert.All(EveryWay(state), items => Assert.DoesNotContain(items, i => i.Kind == GuiKind.Word));
+        Assert.Equal("Suit 66 %", Said(state, GuiKind.Self));
+
+        Assert.All(EveryWay(GuiMatch.StateOf(Sees(null) with { Suit = hit })), items => Assert.All(items, i => Assert.Null(i.Pale)));
+        Assert.Null(SuitOf(Whole with { Suit = 66 })!.Pale);
+        Assert.Null(SuitOf(Whole with { Suit = 66, Stood = 60 })!.Pale);
+    }
+
+    [Fact]
+    public void TheCardSaysWhatChanceDoesInWords()
+    {
+        var burst = Ours.Abilities[Burst];
+        string Of(int tenths, int perMille) => GuiWords.HarmOf(burst with { HarmTenths = tenths }, Ours with { HarmVariesPerMille = perMille });
+        Assert.Equal("24, a third more or less by chance", Of(240, 350));
+        Assert.Equal("24, a third more or less by chance", Of(240, 300));
+        Assert.Equal("24, a third more or less by chance", Of(240, 360));
+        Assert.Equal("24, 29 % more or less by chance", Of(240, 290));
+        Assert.Equal("24, 37 % more or less by chance", Of(240, 370));
+        Assert.Equal("24.5, 36.5 % more or less by chance", Of(245, 365));
+        Assert.Equal("24", Of(240, 0));
+
+        // From the figures that the server told, with Alt alone, in the pause too.
+        GuiItem Card(FightKeys keys, long nowMs, bool more) => GuiNow.Of(GuiMatch.StateOf(Sees(keys, nowMs)), Learned.Nothing, more).Single(i => i.Kind == GuiKind.Ability);
+        Assert.Equal(["ready", "21, 20 % more or less by chance"], Card(new(Ours), 10_000, true).Facts);
+        Assert.Equal(["ready in 1 s", "21, 20 % more or less by chance"], Card(Shot(10_000), 10_500, true).Facts);
+        Assert.Empty(Card(new(Ours), 10_000, false).Facts);
+        Assert.Equal("Hits hardest when your aim is at 100 %.", Card(new(Ours), 10_000, true).Why);
+        Assert.DoesNotContain("by chance", All(GuiNow.Of(GuiMatch.StateOf(Sees(null)), Learned.Nothing, true)), StringComparison.Ordinal);
+    }
+
+    // A hit each second for as long as they stand: they are read for as long as without one.
+    [Fact]
+    public void AHitDoesNotCoverWhatOneMustRead()
+    {
+        var (hit, calm) = (new GameSays(), new GameSays());
+        var refused = new PressShown(0, Burst, false, FightRefusal.Runs);
+        var said = new Dictionary<int, WordKind?>();
+        for (var ms = 0; ms < 10_000; ms += 100)
+        {
+            if (ms % 1_000 == 0)
+            {
+                hit.Say(new(WordKind.Hit, 1), ms);
+            }
+
+            if (ms is 500 or 5_000)
+            {
+                hit.Take(refused, ms);
+                calm.Take(refused, ms);
+            }
+
+            said[ms] = hit.Now(ms)?.Kind;
+            if (calm.Now(ms) is { } mustBeRead)
+            {
+                Assert.Equal(mustBeRead, hit.Now(ms));
+            }
+        }
+
+        // Else the hits are said, as before.
+        Assert.Equal<WordKind?>([WordKind.Hit, WordKind.NotFired, WordKind.NotFired, WordKind.Hit, WordKind.Hit], [said[400], said[500], said[3_400], said[4_000], said[9_900]]);
+
+        // The hit that one falls by does not stand in the place of that one is down, also before more is told of the fall; in no other world is that changed.
+        string Fallen(FightKeys? fight) => Said(GuiMatch.StateOf(Sees(fight) with { Suit = new(0, BodyState.Downed), Word = new(WordKind.Hit, 1) }), GuiKind.Word);
+        Assert.Equal("You are down", Fallen(new(Ours)));
+        Assert.Equal("You are hit / suit −1 %", Fallen(null));
+    }
+
+    // Wiring: every condition that the server tells of is looked at, and the screen is told what has just gone.
+    [Fact]
+    public void TheMatchFollowsTheOwnSuit()
+    {
+        var takes = Body(Client("Match.cs"), "private void ShowYou(You you)");
+        Assert.Contains("ownSuit.Take(new SuitNow(you.Suit, (BodyState)you.Body), (long)Time.GetTicksMsec());", takes, StringComparison.Ordinal);
+        Assert.Contains("new SuitNow(you.Suit, (BodyState)you.Body) { Stood = ownSuit.Stood((long)now) }", Client("MatchGui.cs"), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void WithoutAFightTheOldWordsStand()
     {
@@ -317,7 +461,7 @@ public class GuiFightTests
         Assert.Equal("It is spent. Two more hits take you down.", GuiWords.SuitWhy(new(0, BodyState.Healthy)));
         Assert.Equal("Hit: -8", PerceptionText.HitLine(8));
         Assert.True(GuiMatch.StateOf(Sees(new(Ours))).InFight);
-        Assert.Equal(["in a fight, ready", "in a fight, in the pause", "in a fight, the suit is spent", "in a fight, refused at a run"], GuiStates.InTheMatch.Where(s => s.State.InFight).Select(s => s.Name));
+        Assert.Equal(["in a fight, ready", "in a fight, in the pause", "in a fight, the suit is spent", "in a fight, refused at a run", "in a fight, a hit has just taken of the suit"], GuiStates.InTheMatch.Where(s => s.State.InFight).Select(s => s.Name));
     }
 
     private static string Client(string file) => ClientProject.RepoFile("client", file).ReplaceLineEndings("\n");

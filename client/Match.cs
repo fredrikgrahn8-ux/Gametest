@@ -2133,6 +2133,7 @@ public partial class Match : Node3D
     {
         downed = trial.Lies(you.Body == (byte)Gametest.Logic.BodyState.Downed);
         lastYou = you;
+        ownSuit.Take(new SuitNow(you.Suit, (BodyState)you.Body), (long)Time.GetTicksMsec());
         if (channelsPanel.Visible)
         {
             ShowChannels();

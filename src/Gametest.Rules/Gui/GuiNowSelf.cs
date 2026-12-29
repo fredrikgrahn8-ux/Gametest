@@ -44,7 +44,8 @@ public static partial class GuiNow
         if (state.Suit is { } suit && !(state is { Word.Kind: WordKind.Down } and ({ Distress: not null } or { Trial: not null })) && (more || suit.Suit < Condition.Fresh.Suit || suit.Body != BodyState.Healthy))
         {
             var line = OfSelf(
-                string.Empty, GuiWords.Suit(suit.Suit), GuiWords.Body(suit.Body, state.InFight) is { } body ? [body] : [], GuiWords.SuitWhy(suit, state.InFight), Math.Clamp(suit.Suit / (float)Condition.Fresh.Suit, 0f, 1f));
+                string.Empty, GuiWords.Suit(suit.Suit), GuiWords.Body(suit.Body, state.InFight) is { } body ? [body] : [], GuiWords.SuitWhy(suit, state.InFight), OfWhole(suit.Suit));
+            line = state.InFight && suit.Stood > suit.Suit ? line with { Item = line.Item with { Pale = OfWhole(suit.Stood.Value) } } : line;
             yield return suit switch
             {
                 // How many hits one still stands nobody can count in a fight.
@@ -70,6 +71,8 @@ public static partial class GuiNow
             yield return OfSelf(key, does, key == PaceKey && state.Walks is { } walks ? [GuiWords.PaceNow(walks)] : [], null, null);
         }
     }
+
+    private static float OfWhole(int suit) => Math.Clamp(suit / (float)Condition.Fresh.Suit, 0f, 1f);
 
     private static Draft OfSelf(string key, string title, IReadOnlyList<string> facts, string? why, float? progress) =>
         new(new(GuiKind.Self, GuiPlace.BottomLeft, key, title, facts, why, progress));

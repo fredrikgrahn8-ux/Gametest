@@ -340,7 +340,7 @@ public static partial class GuiNow
             yield return Ability(
                 (i + 1).ToString(CultureInfo.InvariantCulture),
                 more || IsNew(learns, learned) ? ability.Name : string.Empty,
-                ability.ReadyInSeconds > 0 ? [GuiWords.ReadyIn(ability.ReadyInSeconds)] : more ? [GuiWords.Ready] : [],
+                Said(ability.ReadyInSeconds > 0 ? GuiWords.ReadyIn(ability.ReadyInSeconds) : more ? GuiWords.Ready : null, more ? ability.Harm : null),
                 more ? ability.Does : null) with
             {
                 Learns = learns,

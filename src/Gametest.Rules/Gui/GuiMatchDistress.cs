@@ -46,9 +46,10 @@ public static partial class GuiMatch
         : sees.Trial is { IsTold: true } trial ? trial.Lies(sees.Suit?.Body == BodyState.Downed)
         : null;
 
-    // One who is down can do nothing here but call; what lasts, such as a silent server, is said before that.
+    // One who is down can do nothing here but call; what lasts, such as a silent server, is said before that. In a fight it is so also before
+    // more is told of the fall, for the hit that it came of is a word too.
     private static GuiState Lying(ClientSees sees, GuiState own) => LiesDown(sees) is not true
-        ? own with { Word = sees.Word ?? new Word(WordKind.Down) }
+        ? own with { Word = sees.Word is { } word && (sees.Fight is null || word.Kind > WordKind.Down) ? word : new Word(WordKind.Down) }
         : own with
         {
             BagOpen = false,

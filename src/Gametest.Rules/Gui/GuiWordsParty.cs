@@ -176,6 +176,30 @@ public static partial class GuiWords
     /// <summary>A hit on the player; in a fight there is no more to it.</summary>
     public const string YouAreHit = "You are hit";
 
+    /// <summary>What a hit with an ability takes, and in words what chance does to it: "24, a third more or less by chance".</summary>
+    /// <param name="ability">The ability's figures.</param>
+    /// <param name="fight">The fight's.</param>
+    public static string HarmOf(FightAbilityFigures ability, FightFigures fight)
+    {
+        ArgumentNullException.ThrowIfNull(ability);
+        ArgumentNullException.ThrowIfNull(fight);
+        return HarmOf(ability.HarmTenths, fight.HarmVariesPerMille);
+    }
+
+    /// <summary>The same, of the two figures that it is made of.</summary>
+    /// <param name="harmTenths">What an ordinary hit takes, in tenths of a point.</param>
+    /// <param name="variesPerMille">How much more or less it may do, in thousandths of that.</param>
+    internal static string HarmOf(int harmTenths, int variesPerMille)
+    {
+        var harm = Text($"{harmTenths / 10m:0.#}");
+        return variesPerMille switch
+        {
+            0 => harm,
+            >= 300 and <= 360 => harm + ", a third more or less by chance",
+            _ => harm + Text($", {variesPerMille / 10m:0.#} % more or less by chance"),
+        };
+    }
+
     /// <summary>Why a shot did not go, where the player can do something about it; null for the rest, which the dark key tells.</summary>
     /// <param name="why">Why.</param>
     public static string? NotFired(FightRefusal why) => why switch
