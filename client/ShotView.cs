@@ -79,13 +79,24 @@ internal sealed partial class ShotView : Node3D
 
         static GradientTexture2D Round(Gradient fades) => new()
         {
-            Gradient = fades, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(0.5f, 0.5f), FillTo = new Vector2(1, 0.5f), Width = 64, Height = 64,
+            Gradient = fades,
+            Fill = GradientTexture2D.FillEnum.Radial,
+            FillFrom = new Vector2(0.5f, 0.5f),
+            FillTo = new Vector2(1, 0.5f),
+            Width = 64,
+            Height = 64,
         };
 
         static StandardMaterial3D Soft(Texture2D form, BaseMaterial3D.BlendModeEnum blends) => new()
         {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = true, AlbedoTexture = form, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = blends,
-            BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled, BillboardKeepScale = true, DisableFog = true,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            VertexColorUseAsAlbedo = true,
+            AlbedoTexture = form,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            BlendMode = blends,
+            BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
+            BillboardKeepScale = true,
+            DisableFog = true,
         };
     }
 
