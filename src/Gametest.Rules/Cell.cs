@@ -3277,7 +3277,8 @@ public sealed partial class Cell
     /// within range that the marker perceives (without a signature there is nothing to mark). In a world with the distress
     /// signal (<see cref="HasDistress"/>), and in a trial (<see cref="Trial"/>), whoever is down is passed over; in one with a
     /// <see cref="Fight"/> whoever is down or in town.
-    /// With <paramref name="whom"/> it is that player or nobody, under the same conditions; it takes the place of another
+    /// With <paramref name="whom"/> it is that player or nobody, under the same conditions, but that whoever is shown to the
+    /// marker counts as perceived, also one who is shown only for aiming at it; it takes the place of another
     /// that the member has a lock on, and the one it has a lock on already keeps it.
     /// </summary>
     /// <param name="markerId">Who marks.</param>
@@ -3299,9 +3300,9 @@ public sealed partial class Cell
         var inRange = Seen()
             .Where(o => o.PlayerId != markerId && !IsOutOfAim(o) && !IsOutOfTheFight(o))
             .Where(o => whom == 0 || o.PlayerId == whom)
-            .Select(o => (o.PlayerId, o.State, Distance: DistanceCm(marker.State, o.State)))
-            .Where(o => SensorLock.InMarkRange(o.Distance))
-            .Where(o => IsNear(marker.State, o.State) || marker.Perceives(o.PlayerId))
+            .Where(o => SensorLock.InMarkRange(DistanceCm(marker.State, o.State)))
+            .Where(o => whom == 0 ? IsNear(marker.State, o.State) || marker.Perceives(o.PlayerId) : Perceived(markerId, marker, [o]).Any())
+            .Select(o => (o.PlayerId, Distance: DistanceCm(marker.State, o.State)))
             .ToList();
         if (inRange.Count == 0)
         {
