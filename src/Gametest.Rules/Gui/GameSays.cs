@@ -307,7 +307,13 @@ public sealed class GameSays
         if (job is { Safely: false, SafelyWhy: not 0 } refused)
         {
             var steps = refused.Job == (byte)JobKind.Repair ? LockRepair.Steps : Silo.Steps;
-            Say(new Word(WordKind.NotByItself, refused.SafelyWhy, steps[Math.Min(JobText.StepOf(refused), steps.Count - 1)]), nowMs);
+            var word = new Word(WordKind.NotByItself, refused.SafelyWhy, steps[Math.Min(JobText.StepOf(refused), steps.Count - 1)]);
+
+            // Whoever stopped it is told nothing new. Said without words it would hide the next one, as that nothing is fired from hands at work.
+            if (GuiWords.Said(word) is not null)
+            {
+                Say(word, nowMs);
+            }
         }
     }
 }
