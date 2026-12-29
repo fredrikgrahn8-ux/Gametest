@@ -1,4 +1,3 @@
-using System.Reflection;
 using Gametest.Logic.Outposts;
 
 namespace Gametest.Logic.Tests.Outposts;
@@ -6,19 +5,16 @@ namespace Gametest.Logic.Tests.Outposts;
 /// <summary>How the parts of the outpost's plan hang together: what stands on which ground, where one goes in, what is roofed, and that nothing has a hole in it.</summary>
 public class OutpostPlanShapeTests
 {
-    private static readonly string[] Houses = ["weigh", "depot", "bunk-south", "bunk-north", "shed"];
+    // Every plot that is not one of the things in the open is a house: a new one is asked for its walls, roof and door.
+    private static readonly string[] Houses =
+        [.. OutpostPlan.Plots.Where(p => p.Sort is not (OutpostSort.Mast or OutpostSort.Board or OutpostSort.Gate or OutpostSort.Plate or OutpostSort.Bank)).Select(p => p.Key)];
 
-    // The solids, put together anew from the plan's own builders each time they are asked for. The plan keeps them in a value
-    // that is made once in a process, and the mutation run ties the code that makes such a value to the one test that happened
-    // to come first: a changed wall would pass every rule below unasked. Only rules are asked of this list; it is compared
-    // with nothing.
-    private static IReadOnlyList<OutpostSolid> AsBuilt =>
-        [.. Builder("Built"), .. Builder("Walls"), .. OutpostPlan.Terraces.Select(t => new OutpostSolid("terrace", t, OutpostPlan.TerraceCm + 6)), .. Builder("Things")];
+    // The solids, composed anew each time they are asked for. The plan keeps them in a value that is made once in a process,
+    // and the mutation run ties the code that makes such a value to the one test that happened to come first: a changed wall
+    // would pass every rule below unasked. Only rules are asked of this list; it is compared with nothing.
+    private static IReadOnlyList<OutpostSolid> Composed => OutpostPlan.ComposeSolids();
 
-    private static IEnumerable<OutpostSolid> Builder(string name) =>
-        (IEnumerable<OutpostSolid>)typeof(OutpostPlan).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, null)!;
-
-    private static IEnumerable<OutpostSolid> Of(string name) => AsBuilt.Where(s => s.Of == name);
+    private static IEnumerable<OutpostSolid> Of(string name) => Composed.Where(s => s.Of == name);
 
     [Fact]
     public void ARectangleKnowsItsSizeAndHowFarAPointIsFromIt()
@@ -61,9 +57,9 @@ public class OutpostPlanShapeTests
         var all = OutpostPlan.Plots.Select(p => p.On).Concat(OutpostPlan.Roofs.Select(r => r.Over)).Concat(OutpostPlan.Terraces).Concat(OutpostPlan.Laid).Append(OutpostPlan.Yard);
 
         Assert.All(all, a => Assert.True(a.WideCm > 0 && a.DeepCm > 0, $"{a}"));
-        Assert.All(AsBuilt, s => Assert.True(!string.IsNullOrWhiteSpace(s.Of) && s.On.WideCm > 0 && s.On.DeepCm > 0 && s.HighCm > 0, $"{s}"));
+        Assert.All(Composed, s => Assert.True(!string.IsNullOrWhiteSpace(s.Of) && s.On.WideCm > 0 && s.On.DeepCm > 0 && s.HighCm > 0, $"{s}"));
         // What is not a house, a wall or the yard's edge is a thing put down: nothing of it is as long as 9 m.
-        Assert.All(AsBuilt.Where(s => !Houses.Contains(s.Of) && s.Of is not ("wall" or "terrace")), s => Assert.True(s.On.WideCm < 900 && s.On.DeepCm < 900, $"{s}"));
+        Assert.All(Composed.Where(s => !Houses.Contains(s.Of) && s.Of is not ("wall" or "terrace")), s => Assert.True(s.On.WideCm < 900 && s.On.DeepCm < 900, $"{s}"));
     }
 
     /// <summary>What carries a plot's name stands on that plot's ground, or under its roof or at its eave: the eaves are not counted as ground.</summary>
@@ -216,7 +212,7 @@ public class OutpostPlanShapeTests
     {
         var mast = Of("mast").Max(s => s.HighCm);
 
-        Assert.All(AsBuilt.Where(s => s.Of != "mast"), s => Assert.True(s.HighCm < mast, $"{s}"));
+        Assert.All(Composed.Where(s => s.Of != "mast"), s => Assert.True(s.HighCm < mast, $"{s}"));
     }
 
     /// <summary>One reads the board from the yard as from the gate: it spans from one post to the other, and the posts stand higher.</summary>
@@ -226,8 +222,9 @@ public class OutpostPlanShapeTests
         var on = OutpostPlan.Plot("board").On;
         var x = (on.WestCm + on.EastCm) / 2;
         var panel = Of("board").MaxBy(s => s.On.DeepCm);
-        var south = Of("board").MinBy(s => s.On.SouthCm + (s == panel ? on.DeepCm : 0));
-        var north = Of("board").MaxBy(s => s.On.NorthCm - (s == panel ? on.DeepCm : 0));
+        var posts = Of("board").Where(s => s != panel).ToList();
+        var south = posts.MinBy(s => s.On.SouthCm);
+        var north = posts.MaxBy(s => s.On.NorthCm);
 
         Assert.True(panel.On.DeepCm > on.DeepCm * 9 / 10);
         for (var z = on.SouthCm + 5; z <= on.NorthCm - 5; z += 5)
@@ -287,11 +284,17 @@ public class OutpostPlanShapeTests
     [Fact]
     public void TheTerracesAreLowAndWhatLeansOnAHouseTouchesIt()
     {
-        Assert.All(Of("terrace"), s => Assert.InRange(s.HighCm, 30, 60));
-        Assert.Equal(OutpostPlan.Terraces.Count, Of("terrace").Count());
+        // Asked of the list that the game reads too: the walls and the terraces are in it under their names.
+        foreach (var solids in new[] { Composed, OutpostPlan.Solids })
+        {
+            Assert.Contains(solids, s => s.Of == "wall");
+            var terraces = solids.Where(s => s.Of == "terrace").ToList();
+            Assert.Equal(OutpostPlan.Terraces, terraces.Select(t => t.On));
+            Assert.All(terraces, s => Assert.InRange(s.HighCm, 30, 60));
+        }
 
         string[] leaning = ["bench-weigh", "weighed", "stored", "locker-door", "bottles", "bench-south", "flue", "bin", "tank", "peat", "firewood"];
-        var houses = AsBuilt.Where(s => Houses.Contains(s.Of) && s.On.WideCm >= 500).ToList();
+        var houses = Composed.Where(s => Houses.Contains(s.Of) && s.On.WideCm >= 500).ToList();
         foreach (var name in leaning)
         {
             Assert.NotEmpty(Of(name));
@@ -361,15 +364,16 @@ public class OutpostPlanShapeTests
         }
     }
 
-    /// <summary>The server takes no step through the plan where two of its solids only touch, or where the wind walls' pieces meet.</summary>
+    /// <summary>The server takes no step through a wall against the wind, wherever along it, its pieces' meetings included.</summary>
     [Fact]
     public void NoStepGoesThroughAWindWall()
     {
-        var obstacles = AsBuilt.Select(s => new Obstacle(Outpost.XCm + s.On.WestCm, Outpost.ZCm + s.On.SouthCm, Outpost.XCm + s.On.EastCm, Outpost.ZCm + s.On.NorthCm)).ToList();
+        var obstacles = Composed.Select(s => new Obstacle(Outpost.XCm + s.On.WestCm, Outpost.ZCm + s.On.SouthCm, Outpost.XCm + s.On.EastCm, Outpost.ZCm + s.On.NorthCm)).ToList();
         foreach (var (fromX, fromZ, toX, toZ, _) in OutpostPlan.WindWalls)
         {
             var length = Apart(fromX, fromZ, toX, toZ);
             var (acrossX, acrossZ) = (-(toZ - fromZ) / length * 150, (toX - fromX) / length * 150);
+            var asked = 0;
             for (var at = 30; at < length - 30; at += 7)
             {
                 var (x, z) = (Outpost.XCm + fromX + ((toX - fromX) * at / length), Outpost.ZCm + fromZ + ((toZ - fromZ) * at / length));
@@ -377,9 +381,13 @@ public class OutpostPlanShapeTests
                 // A step that starts inside something else is not stopped by that thing: there is nothing to ask there.
                 if (!obstacles.Any(o => o.Contains(ax, az)))
                 {
+                    asked++;
                     Assert.Equal(StepVerdict.Blocked, StepCheck.Check(Gametest.Logic.Ground.SmallWorld, ax, az, bx, bz, 60, 60, StepCheck.TopSpeedCmPerSecond, obstacles, 60));
                 }
             }
+
+            // And it was asked nearly everywhere along it: at most a tenth of the places start inside something.
+            Assert.True(asked >= 0.9 * (length - 60) / 7, $"{asked} steps along the wall from {fromX}, {fromZ}");
         }
     }
 

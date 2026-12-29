@@ -84,6 +84,7 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | The silo box: eight cases share one test, so one failure hides the rest, and no test reads the card where the preset `silo-freed` puts the player | #173 |
 | No test of a second mouse button on a window before the first has become a drag | the mouse's reviews |
 | One measure in the interface check asks the code about itself, so it cannot fail (`GuiCheck.cs`, about line 348) | the mouse's reviews |
+| `TheCar.cs`, `BuoyLine.cs`, `OutpostSolids.cs` and `Buoy.cs` are green in the weekly run only through timeouts with no covering test, so they are not tested as well as their figures say | the weekly run of 29 December 2026 |
 
 ### Tools and CI
 
