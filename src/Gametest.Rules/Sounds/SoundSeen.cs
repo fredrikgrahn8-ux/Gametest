@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Fights;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 
@@ -65,7 +66,31 @@ public enum ShotMuzzle
 /// <param name="BarrelMm">How long its barrel is.</param>
 /// <param name="Muzzle">What sits on it.</param>
 /// <param name="Place">Where; null for the own weapon.</param>
-public readonly record struct ShotSeen(int Id, ShotWeapon Weapon, int BarrelMm, ShotMuzzle Muzzle, SoundPlace? Place = null);
+/// <param name="Rounds">How many rounds it is: one sound, with a quieter repeat for each round after the first.</param>
+public readonly record struct ShotSeen(int Id, ShotWeapon Weapon, int BarrelMm, ShotMuzzle Muzzle, SoundPlace? Place = null, int Rounds = 1);
+
+/// <summary>A shot that did harm, where it lands.</summary>
+/// <param name="Id">Its number; a number is heard once.</param>
+/// <param name="Heft">Whether it is a graze, a hit or a bite.</param>
+/// <param name="OnBody">Whether it lands on the body, since the suit was spent before it.</param>
+/// <param name="OnOwn">Whether it lands on this player.</param>
+/// <param name="Place">Where the one it lands on is; null for this player.</param>
+/// <param name="LateMs">In how long it lands, in milliseconds.</param>
+/// <param name="ByOwn">Whether this player fired it.</param>
+public readonly record struct HitSeen(int Id, FightHeft Heft, bool OnBody, bool OnOwn, SoundPlace? Place = null, double LateMs = 0, bool ByOwn = false)
+{
+    /// <summary>A hit on the own suit in a world where nobody is told more of it than that.</summary>
+    /// <param name="id">Its number.</param>
+    /// <returns>The hit.</returns>
+    public static HitSeen Own(int id) => new(id, FightHeft.Hit, OnBody: false, OnOwn: true);
+}
+
+/// <summary>How somebody in a fight is, as this player is shown it.</summary>
+/// <param name="Id">The player's id.</param>
+/// <param name="Body">The body: it is damaged from when the suit is spent.</param>
+/// <param name="Place">Where; null for this player.</param>
+/// <param name="LateMs">When it has just changed, in how long what changed it lands, in milliseconds (<see cref="FightHeard"/>).</param>
+public readonly record struct BodySeen(int Id, BodyState Body, SoundPlace? Place = null, double LateMs = 0);
 
 /// <summary>Another player as this one sees it.</summary>
 /// <param name="Id">The player's id.</param>
@@ -194,8 +219,14 @@ public sealed record SoundSeen
     /// <summary>The newest shot this player is told of; its number is 0 when there was none.</summary>
     public ShotSeen Shot { get; init; }
 
-    /// <summary>How many times the player was hit.</summary>
-    public int Hits { get; init; }
+    /// <summary>The shots of others that this player sees fired in a fight, each for as long as it is shown. The own one is <see cref="Shot"/>, there too.</summary>
+    public IReadOnlyList<ShotSeen> Fires { get; init; } = [];
+
+    /// <summary>The hits that land: on this player, and in a fight on whoever this player sees hit.</summary>
+    public IReadOnlyList<HitSeen> Hits { get; init; } = [];
+
+    /// <summary>How those who stand in a fight are, this player too; none where there is no fight.</summary>
+    public IReadOnlyList<BodySeen> Bodies { get; init; } = [];
 
     /// <summary>How many times something was refused.</summary>
     public int Refusals { get; init; }

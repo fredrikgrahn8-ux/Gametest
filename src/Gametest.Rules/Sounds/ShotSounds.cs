@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Rules.Fights;
 
 namespace Gametest.Rules.Sounds;
 
@@ -16,6 +17,9 @@ public static class ShotSounds
     public const double FarFromMetres = 60;
 
     private const double MechanicsHeardMetres = 15;
+
+    // Each round after the first is so much quieter than the one before it, so that the three are heard as one shot.
+    private const double RepeatDb = 3;
     private const int CarbineBarrelMm = 400;
     private const int RifleBarrelMm = 600;
 
@@ -48,6 +52,11 @@ public static class ShotSounds
         // The far recording is the shot from a way off, and close by what the ground around gives back.
         yield return new SoundLayer(rifle ? Sound.RifleFar : Sound.CarbineFar, metres < FarFromMetres ? heard - 9 : heard, shot.Place, pitch, cutoff, late + (metres < FarFromMetres ? 15 : 0));
 
+        for (var round = 1; round < shot.Rounds; round++)
+        {
+            yield return new SoundLayer(Bang(rifle, metres), heard - (round * RepeatDb), shot.Place, pitch, cutoff, late + (round * ShotsShown.RoundMs));
+        }
+
         var valley = seen.Terrain == Terrain.Valley;
         yield return new SoundLayer(valley ? Sound.TailValley : Sound.TailOpen, heard - (valley ? 7 : 11), null, 1, Math.Min(cutoff, 5000), late + 90);
         if (metres > MechanicsHeardMetres)
@@ -63,4 +72,12 @@ public static class ShotSounds
 
         yield return new SoundLayer(Sound.Casing, heard - 21, shot.Place, 1, cutoff, late + (rifle ? 1250 : 430));
     }
+
+    private static Sound Bang(bool rifle, double metres) => (rifle, metres < FarFromMetres) switch
+    {
+        (true, true) => Sound.RifleNear,
+        (true, false) => Sound.RifleFar,
+        (false, true) => Sound.CarbineNear,
+        _ => Sound.CarbineFar,
+    };
 }

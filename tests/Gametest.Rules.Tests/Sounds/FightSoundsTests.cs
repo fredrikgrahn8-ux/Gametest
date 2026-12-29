@@ -1,0 +1,403 @@
+using System.Globalization;
+using Gametest.Logic;
+using Gametest.Logic.Fights;
+using Gametest.Rules.Fights;
+using Gametest.Rules.Hearing;
+using Gametest.Rules.Protocol;
+using Gametest.Rules.Sounds;
+
+namespace Gametest.Rules.Tests.Sounds;
+
+// What is heard of a fight, from what is told to what the loudspeaker is given. Times are in milliseconds, places in metres from the own feet.
+public class FightSoundsTests
+{
+    private const int Me = 1;
+    private const int Him = 2;
+    private const int Third = 3;
+    private const double OwnHitLufs = -19;
+
+    // What the limiter lets through (SoundPlayer.CeilingDb), and ten under it.
+    private const double CeilingLufs = -1.5 - 10;
+    private const double Frame = 1000 / 60.0;
+
+    private static readonly SoundPlace East = new(20, 0);
+    private static readonly ShotSeen Weapon = new(0, ShotWeapon.Carbine, 400, ShotMuzzle.Slim);
+
+    private static readonly Dictionary<string, double> Lengths = ClientProject.RepoFile("client", "sounds", "levels.tsv")
+        .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+        .Skip(1)
+        .Select(l => l.Split('\t'))
+        .ToDictionary(c => c[0], c => double.Parse(c[1], CultureInfo.InvariantCulture), StringComparer.Ordinal);
+
+    [Fact]
+    public void ASeenShotComesFromWhereHeStands()
+    {
+        var fight = new Fight();
+        fight.Shots.Take(Told(50, Shot(Him, Third, FightHeft.None)), Me, 1_000);
+        var heard = fight.Hear(1_000);
+
+        var bang = heard.First(l => l.Sound == Sound.CarbineNear);
+        Assert.Equal(East, bang.Place);
+        Assert.InRange(bang.DelayMs, 55, 61);
+        Assert.All(heard.Where(l => l.Sound is Sound.CarbineNear or Sound.CarbineFar), l => Assert.Equal(East, l.Place));
+
+        // Three rounds are one sound: the first and two quieter, as far apart as the flashes.
+        var rounds = heard.Where(l => l.Sound == Sound.CarbineNear).ToList();
+        Assert.Equal([0, ShotsShown.RoundMs, 2 * ShotsShown.RoundMs], rounds.Select(r => Math.Round(r.DelayMs - bang.DelayMs)));
+        Assert.True(rounds[1].Lufs < rounds[0].Lufs - 1 && rounds[2].Lufs < rounds[1].Lufs - 1);
+        Assert.Single(heard, l => l.Sound is Sound.TailOpen or Sound.TailValley);
+
+        // Once, for as long as it is shown.
+        Assert.Empty(fight.HearUntil(1_010, 3_000));
+
+        // From a way off it is the far recording that comes three times.
+        fight.Bodies[1] = new BodySeen(Him, BodyState.Healthy, new SoundPlace(0, -80));
+        fight.Shots.Take(Told(80, Shot(Him, Third, FightHeft.None)), Me, 4_000);
+        var far = fight.Hear(4_000);
+        Assert.Equal(3, far.Count(l => l.Sound == Sound.CarbineFar));
+        Assert.DoesNotContain(far, l => l.Sound == Sound.CarbineNear);
+    }
+
+    // The rough one, which nobody hears nearer than 250 m, is of one that is not seen (Heard). Where he is is not known, so of the shot nothing is heard here.
+    [Fact]
+    public void AnUnseenShotHasNoPlaceOfItsOwn()
+    {
+        var fight = new Fight();
+        fight.Shots.Take(Told(50, Shot(0, Me)), Me, 1_000);
+        var hit = Assert.Single(fight.Hear(1_000));
+        Assert.Equal(new SoundLayer(Sound.SuitHit, OwnHitLufs), hit);
+
+        // Nor of one whose body is not at hand, also when it comes a little later; but what lands on the own suit is felt.
+        fight.Shots.Take(Told(60, Shot(77, Third), Shot(77, Me)), Me, 2_000);
+        Assert.Equal([(Sound.SuitHit, (SoundPlace?)null)], fight.Hear(2_000).Select(l => (l.Sound, l.Place)));
+        fight.Bodies.Add(new BodySeen(77, BodyState.Healthy, East));
+        Assert.Empty(fight.HearUntil(2_100, 2_900));
+    }
+
+    [Fact]
+    public void TheOwnShotIsHeardAtThePress()
+    {
+        var fight = new Fight();
+        fight.Shots.Own(new PressShown(1, FightAbility.ControlledBurst, true, FightRefusal.None), Me, Him, 1_000);
+        fight.OwnShots++;
+        var pressed = fight.Hear(1_000);
+        var rounds = pressed.Where(l => l.Sound == Sound.CarbineNear).ToList();
+        Assert.Equal([0, ShotsShown.RoundMs, 2 * ShotsShown.RoundMs], rounds.Select(l => l.DelayMs));
+        Assert.All(rounds, l => Assert.Null(l.Place));
+
+        // The first is today's shot, layer by layer.
+        var today = ShotSounds.Of(Weapon with { Id = 1 }, new SoundSeen()).ToList();
+        Assert.Equal(today, pressed.Where(l => !rounds.Skip(1).Contains(l)));
+
+        // What is told of it is what came of it, at the one it was fired at, and no second shot.
+        fight.Shots.Take(Told(50, Shot(Me, Him)), Me, 1_100);
+        var after = fight.HearUntil(1_016, 3_000);
+        var hit = Assert.Single(after);
+        Assert.Equal((Sound.SuitHit, East), (hit.Layer.Sound, hit.Layer.Place));
+        Assert.InRange(hit.AtMs, 1_000 + ShotsShown.LandsMs, 1_000 + ShotsShown.LandsMs + Frame);
+        Assert.InRange(hit.Layer.DelayMs, 55, 61);
+    }
+
+    [Fact]
+    public void TheThreeHitsAreThreeSounds()
+    {
+        var (graze, hit, bite) = (OnOwn(FightHeft.Graze), OnOwn(FightHeft.Hit), OnOwn(FightHeft.Bite));
+
+        Assert.Equal([new SoundLayer(Sound.SuitHit, OwnHitLufs)], hit);
+        Assert.Equal([new SoundLayer(Sound.SuitHit, OwnHitLufs - 6, Pitch: 1.45)], graze);
+        Assert.Equal(new SoundLayer(Sound.SuitHit, OwnHitLufs + 2, Pitch: 0.8), bite[0]);
+        Assert.Equal((Sound.GearHeavy, 0.8), (bite[1].Sound, bite[1].Pitch));
+        Assert.True(bite[1].Lufs < bite[0].Lufs - 3);
+        Assert.Equal(2, bite.Count);
+
+        // On another they lie as far from each other, from where he stands, and none is louder than on the own suit.
+        var others = new[] { FightHeft.Graze, FightHeft.Hit, FightHeft.Bite }.Select(h => Heard(new HitSeen(1, h, false, false, East))[0]).ToList();
+        Assert.All(others, l => Assert.Equal(East, l.Place));
+        Assert.All(others, l => Assert.InRange(l.DelayMs, 55, 61));
+        Assert.Equal([-6, 0, 2], others.Select(l => Math.Round(l.Lufs - others[1].Lufs, 6)));
+        Assert.InRange(others[1].Lufs, OwnHitLufs - 12, OwnHitLufs - 4);
+        Assert.Equal(OwnHitLufs, Heard(new HitSeen(1, FightHeft.Hit, false, false, new SoundPlace(0.5, 0)))[0].Lufs);
+
+        // It lands with the last round, however far the rounds are heard before.
+        var fight = new Fight();
+        fight.Shots.Take(Told(50, Shot(Him, Me, FightHeft.Bite)), Me, 1_000);
+        Assert.All(fight.Hear(1_000).Where(l => l.Sound is Sound.SuitHit or Sound.GearHeavy), l => Assert.Equal(ShotsShown.LandsMs, l.DelayMs));
+    }
+
+    [Fact]
+    public void ASuitThatIsSpentAndABodyThatIsHitSoundUnlikeAHit()
+    {
+        foreach (var target in new[] { Me, Third })
+        {
+            foreach (var bodyFirst in new[] { false, true })
+            {
+                var fight = new Fight();
+                var place = target == Me ? (SoundPlace?)null : new SoundPlace(0, -10);
+                var air = place is null ? 0 : Air.DelayMs(10);
+                Assert.Empty(fight.Hear(900));
+
+                // The hit that spends the suit is one on the suit still, and the suit gives way with it: whichever is told first.
+                fight.Be(target, bodyFirst ? BodyState.Damaged : BodyState.Healthy);
+                fight.Shots.Take(Told(50, Shot(Him, target)), Me, 1_000);
+                List<SoundLayer> heard = [.. fight.Hear(1_000)];
+                fight.Be(target, BodyState.Damaged);
+                heard.AddRange(fight.HearUntil(1_016, 2_200).Select(h => h.Layer));
+                var hit = Assert.Single(heard, l => l.Sound == Sound.SuitHit);
+                var spent = Assert.Single(heard, l => l.Sound == Sound.ToolDown);
+                Assert.Equal(place, spent.Place);
+                Assert.InRange(hit.DelayMs, ShotsShown.LandsMs + air - 1, ShotsShown.LandsMs + air + 1);
+                Assert.InRange(spent.DelayMs, hit.DelayMs - 20, hit.DelayMs + 80);
+                Assert.DoesNotContain(heard, l => l.Sound == Sound.SetDown);
+
+                // After it the body is hit, and nothing of it is the suit's.
+                fight.Shots.Take(Told(62, Shot(Him, target)), Me, 2_216);
+                heard = [.. fight.Hear(2_216)];
+                var body = Assert.Single(heard, l => l.Sound == Sound.SetDown);
+                Assert.Equal(place, body.Place);
+                Assert.True(body.CutoffHz < 1_500 && body.Pitch < 1);
+                Assert.DoesNotContain(heard, l => l.Sound is Sound.SuitHit or Sound.GearHeavy or Sound.ToolDown);
+                Assert.DoesNotContain(fight.HearUntil(2_232, 3_300), h => h.Layer.Sound is Sound.ToolDown or Sound.SetDown);
+
+                // And the fall, once.
+                fight.Shots.Take(Told(74, Shot(Him, target)), Me, 3_416);
+                fight.Be(target, BodyState.Downed);
+                heard = [.. fight.Hear(3_416), .. fight.HearUntil(3_432, 9_000).Select(h => h.Layer)];
+                var fall = Assert.Single(heard, l => l.Sound == Sound.CrateDown);
+                Assert.Equal(place, fall.Place);
+                Assert.InRange(fall.DelayMs, ShotsShown.LandsMs + air - 1, ShotsShown.LandsMs + air + 1);
+                Assert.DoesNotContain(heard, l => l.Sound == Sound.ToolDown);
+
+                // Up and whole again it begins anew, and says nothing of it.
+                fight.Be(target, BodyState.Healthy);
+                Assert.Empty(fight.HearUntil(9_016, 9_500));
+                fight.Shots.Take(Told(140, Shot(Him, target)), Me, 9_516);
+                Assert.Contains(fight.Hear(9_516), l => l.Sound == Sound.SuitHit);
+            }
+        }
+    }
+
+    // Whoever comes into sight, or is there as one begins, has not just been hurt; and a hit on a suit that was spent before one came is one on the body.
+    [Fact]
+    public void WhoeverWasHurtBeforeIsNotHeardToBe()
+    {
+        var fight = new Fight();
+        fight.Bodies.RemoveAt(0);
+        fight.Hear(900);
+        fight.Bodies.Add(new BodySeen(Me, BodyState.Damaged));
+        Assert.Empty(fight.Hear(1_000));
+        fight.Bodies.Add(new BodySeen(9, BodyState.Downed, East));
+        fight.Bodies.Add(new BodySeen(10, BodyState.Damaged, East));
+        Assert.Empty(fight.Hear(1_016));
+
+        fight.Shots.Take(Told(50, Shot(0, 10)), Me, 1_032);
+        Assert.Equal([Sound.SetDown], fight.Hear(1_032).Select(l => l.Sound));
+    }
+
+    // Of the two windows of a test match on one machine only the one with the controls plays the others.
+    [Fact]
+    public void AWindowWithoutTheControlsHearsOnlyWhatLandsOnItself()
+    {
+        var before = new SoundSeen { Shares = true, Controls = false, Bodies = [new(Me, BodyState.Healthy), new(Him, BodyState.Healthy, East)] };
+        var now = before with
+        {
+            Fires = [Weapon with { Id = 1, Place = East }],
+            Hits = [new(1, FightHeft.Hit, false, true), new(2, FightHeft.Hit, false, false, East)],
+            Bodies = [new(Me, BodyState.Damaged), new(Him, BodyState.Downed, East)],
+        };
+
+        Assert.Equal([Sound.SuitHit, Sound.ToolDown], FightSounds.Of(before, now).Select(l => l.Sound));
+        Assert.Superset(new HashSet<Sound> { Sound.CarbineNear, Sound.CrateDown }, FightSounds.Of(before, now with { Controls = true }).Select(l => l.Sound).ToHashSet());
+    }
+
+    // Twenty at from 10 to 67 m, one fired each 50 ms, every fifth at the own player, who fires too; the nearest first, last and in
+    // between. All that begins within the 400 ms that loudness is measured over keeps ten decibels under what the limiter lets through. When there are more sounds
+    // than voices the quietest give way, and that is never the own shot nor what lands on oneself; and what gave way comes back.
+    [Theory]
+    [InlineData(Weather.Clear, 1)]
+    [InlineData(Weather.Clear, 7)]
+    [InlineData(Weather.Clear, 19)]
+    [InlineData(Weather.Rain, 1)]
+    [InlineData(Weather.Rain, 7)]
+    [InlineData(Weather.Rain, 19)]
+    public void TwentyShotsInASecondStayUnderTheCeiling(Weather weather, int order)
+    {
+        var fight = new Fight { Weather = weather };
+        fight.Bodies.AddRange(Enumerable.Range(0, 20).Select(i => new BodySeen(10 + i, BodyState.Healthy, new SoundPlace(10 + (i * 3), 0))));
+        var table = new VoiceTable();
+        var plays = new (SoundLayer Layer, double At)[VoiceTable.Most];
+        var (waiting, played) = (new List<(SoundLayer Layer, double At)>(), new List<(SoundLayer Layer, double At)>());
+        for (var ms = 0.0; ms < 5_000; ms += Frame)
+        {
+            foreach (var i in Enumerable.Range(0, 20).Where(i => (i * 50) + 1_000 is var at && at >= ms && at < ms + Frame))
+            {
+                fight.Shots.Take(Told((uint)(100 + i), Shot(10 + (i * order % 20), i % 5 == 0 ? Me : 10 + ((i + 7) * order % 20), (FightHeft)(1 + (i % 3)))), Me, (long)ms);
+            }
+
+            fight.OwnShots = ms >= 1_500 ? 1 : 0;
+            var frame = fight.Look(ms);
+            foreach (var loop in frame.Loops.Where(l => table.Of(l.Key, ms / 1000) < 0))
+            {
+                var voice = table.Take(loop, ms / 1000, 0);
+                Assert.True(voice >= 0 || ms is > 1_000 and < 4_000, $"no voice for {loop.Sound} at {ms}");
+            }
+
+            waiting.AddRange(frame.Blows.Select(b => (b, ms + b.DelayMs)));
+            foreach (var due in waiting.Where(w => w.At <= ms).ToList())
+            {
+                waiting.Remove(due);
+                var voice = table.Take(due.Layer, ms / 1000, Lengths[SoundBank.Of(due.Layer.Sound).Files[0]] / due.Layer.Pitch);
+                if (voice < 0)
+                {
+                    Assert.False(IsOwnBangOrBlow(due.Layer), $"no voice for {due.Layer} at {ms}");
+                    continue;
+                }
+
+                Assert.True(!IsOwnBangOrBlow(plays[voice].Layer) || ms - plays[voice].At > 200, $"{plays[voice]} gave way at {ms}");
+                plays[voice] = due;
+                played.Add(due);
+            }
+        }
+
+        Assert.Equal(4, played.Count(a => a.Layer is { Sound: Sound.SuitHit, Place: null }));
+        Assert.Equal(3, played.Count(a => a.Layer is { Sound: Sound.CarbineNear, Place: null }));
+        var heard = played.Where(a => a.Layer is { Place: not null, Sound: Sound.CarbineNear or Sound.CarbineFar }).Select(a => a.Layer.Place).Distinct().Count();
+        Assert.True(heard >= 15, $"{heard} of the others' twenty were heard");
+        var loudest = played.Max(a => Sum(played.Where(o => o.At >= a.At && o.At < a.At + 400).Select(o => o.Layer.Lufs)));
+        Assert.True(loudest < CeilingLufs, $"the loudest 400 ms are {loudest} LUFS");
+
+        static bool IsOwnBangOrBlow(SoundLayer layer) => layer is { Place: null, Sound: Sound.CarbineNear or Sound.SuitHit };
+    }
+
+    // Of what is between others only the nearest is heard in a crowd; what the own weapon does always is, but for being weaker.
+    [Fact]
+    public void WhatTheOwnShotDoesIsHeardInACrowd()
+    {
+        HitSeen[] between = [.. Enumerable.Range(1, 9).Select(i => new HitSeen(i, FightHeft.Bite, false, false, new SoundPlace(i, 0)))];
+        var own = new HitSeen(20, FightHeft.Bite, false, false, new SoundPlace(60, 0), ByOwn: true);
+
+        Assert.Equal(FightSounds.Together, FightSounds.Of(new SoundSeen(), new SoundSeen { Hits = between }).Count);
+        Assert.Equal([(Sound.SuitHit, 0.8), (Sound.GearHeavy, 0.8)], FightSounds.Of(new SoundSeen { Hits = between }, new SoundSeen { Hits = [.. between, own] }).Select(l => (l.Sound, l.Pitch)));
+
+        var fight = new Fight();
+        fight.Shots.Own(new PressShown(1, FightAbility.ControlledBurst, true, FightRefusal.None), Me, Him, 1_000);
+        fight.Shots.Take(Told(50, Shot(Me, Him), Shot(Third, Him)), Me, 1_300);
+        Assert.Equal([true, false], fight.Heard(1_300).Hits.Select(h => h.ByOwn));
+    }
+
+    [Fact]
+    public void NoFileIsNew()
+    {
+        Assert.Equal(60, SoundBank.All.Count);
+        Assert.Equal(Lengths.Keys.Order(StringComparer.Ordinal), SoundBank.All.SelectMany(i => i.Files).Order(StringComparer.Ordinal));
+        Sound[] mayBe = [Sound.CarbineNear, Sound.CarbineFar, Sound.TailOpen, Sound.Action, Sound.Casing, Sound.SuitHit, Sound.GearHeavy, Sound.ToolDown, Sound.SetDown, Sound.CrateDown];
+        var before = new SoundSeen { Bodies = [new(Me, BodyState.Healthy), new(Him, BodyState.Damaged, East)] };
+        var all = FightSounds.Of(before, before with
+        {
+            Fires = [Weapon with { Id = 1, Place = new SoundPlace(5, 0), Rounds = ShotsShown.Rounds }],
+            Hits = [.. Enum.GetValues<FightHeft>().SelectMany((h, i) => new[] { new HitSeen(i, h, false, true), new HitSeen(100 + i, h, true, false, East) })],
+            Bodies = [new(Me, BodyState.Damaged), new(Him, BodyState.Downed, East)],
+        });
+        Assert.Subset(mayBe.ToHashSet(), all.Select(l => l.Sound).ToHashSet());
+    }
+
+    // "You are down" hides a shot of the second after a fall where nobody fires again within three. Here the next one's comes at once, and is told of.
+    [Fact]
+    public void AShotRightAfterAFallIsHeard()
+    {
+        foreach (var isFight in new[] { true, false })
+        {
+            var sounds = new HeardSounds { IsFight = isFight };
+            sounds.Lies(false, 900);
+            sounds.Lies(true, 1_000);
+
+            // The one that felled the player comes in the turn of the fall.
+            sounds.Take(new Heard(10, [new HeardSound((byte)LoudKind.Shot, 0, 250)]), 1_050);
+            Assert.Null(sounds.ShotNow(1_060));
+            sounds.Take(new Heard(12, [new HeardSound((byte)LoudKind.Shot, 0, 500)]), 1_200);
+            Assert.Equal(isFight, sounds.ShotNow(1_210) is { DistanceMetres: 500 });
+            Assert.Equal(2, sounds.LastShot?.Id);
+        }
+
+        // And one that is seen is heard by whoever lies there.
+        var fight = new Fight();
+        fight.Be(Me, BodyState.Downed);
+        fight.Hear(1_000);
+        fight.Shots.Take(Told(50, Shot(Him, Third, FightHeft.None)), Me, 1_016);
+        Assert.Contains(fight.Hear(1_016), l => l.Sound == Sound.CarbineNear);
+    }
+
+    // What today's client knows of a shot and a hit, and what is made of it, down to the last figure.
+    [Fact]
+    public void InOtherWorldsItSoundsAsToday()
+    {
+        var ear = new Soundscape();
+        var before = new SoundSeen { Seconds = 1 };
+        ear.Hear(before);
+        var own = ear.Hear(before with { Seconds = 1.01, Shot = Weapon with { Id = 1 }, Hits = [HitSeen.Own(1)] }).Blows;
+        Assert.Equal(
+            [(Sound.CarbineNear, -20.73, 0), (Sound.CarbineFar, -29.73, 15), (Sound.TailOpen, -31.73, 90), (Sound.Action, -33.73, 45), (Sound.Casing, -41.73, 430), (Sound.SuitHit, -19, 0)],
+            own.Select(l => (l.Sound, Math.Round(l.Lufs, 2), Math.Round(l.DelayMs))).OrderBy(l => l.Sound == Sound.SuitHit));
+        Assert.All(own, l => Assert.Equal((null, 1.0), (l.Place, l.Pitch)));
+
+        // The next hit is another, and the same one is not heard again.
+        Assert.Empty(ear.Hear(before with { Seconds = 1.02, Shot = Weapon with { Id = 1 }, Hits = [HitSeen.Own(1)] }).Blows);
+        Assert.Equal([new SoundLayer(Sound.SuitHit, OwnHitLufs)], ear.Hear(before with { Seconds = 1.03, Shot = Weapon with { Id = 1 }, Hits = [HitSeen.Own(2)] }).Blows);
+
+        var rough = ear.Hear(before with { Seconds = 1.04, Shot = Weapon with { Id = 2, Place = new SoundPlace(250, 0) }, Hits = [HitSeen.Own(2)] }).Blows;
+        Assert.Equal([(Sound.CarbineFar, 758), (Sound.TailOpen, 848)], rough.Select(l => (l.Sound, Math.Round(l.DelayMs))));
+    }
+
+    private static double Sum(IEnumerable<double> lufs) => 10 * Math.Log10(lufs.Sum(l => Math.Pow(10, l / 10)));
+
+    private static IReadOnlyList<SoundLayer> OnOwn(FightHeft heft) => Heard(new HitSeen(1, heft, false, true));
+
+    private static IReadOnlyList<SoundLayer> Heard(HitSeen hit) => FightSounds.Of(new SoundSeen(), new SoundSeen { Hits = [hit] });
+
+    private static ToldShot Shot(int shooter, int target, FightHeft heft = FightHeft.Hit) => new(shooter, target, (byte)FightAbility.ControlledBurst, (byte)heft, 0);
+
+    private static ShotsTold Told(uint turn, params ToldShot[] shots) => new(turn, shots);
+
+    // A client's ears: what is told goes in, a look at a time, and what begins to be heard comes out.
+    private sealed class Fight
+    {
+        private readonly FightHeard heard = new();
+        private readonly Soundscape ear = new();
+
+        public ShotsShown Shots { get; } = new();
+
+        public List<BodySeen> Bodies { get; } = [new(Me, BodyState.Healthy), new(Him, BodyState.Healthy, East), new(Third, BodyState.Healthy, new SoundPlace(0, -10))];
+
+        public int OwnShots { get; set; }
+
+        public Weather Weather { get; init; }
+
+        public Fight() => Look(0);
+
+        public void Be(int playerId, BodyState body)
+        {
+            var at = Bodies.FindIndex(b => b.Id == playerId);
+            Bodies[at] = Bodies[at] with { Body = body };
+        }
+
+        public SoundFrame Look(double ms) => ear.Hear(Heard(ms));
+
+        public SoundSeen Heard(double ms)
+        {
+            var seen = new SoundSeen { Seconds = ms / 1000, Weather = Weather, Shot = Weapon with { Id = OwnShots, Rounds = ShotsShown.Rounds } };
+            return heard.Look(seen, Shots.Now((long)ms), Bodies, Me, Weapon, (long)ms);
+        }
+
+        public IReadOnlyList<SoundLayer> Hear(double ms) => Look(ms).Blows;
+
+        public List<(SoundLayer Layer, double AtMs)> HearUntil(double fromMs, double toMs)
+        {
+            var all = new List<(SoundLayer, double)>();
+            for (var ms = fromMs; ms <= toMs; ms += Frame)
+            {
+                all.AddRange(Hear(ms).Select(l => (l, ms)));
+            }
+
+            return all;
+        }
+    }
+}

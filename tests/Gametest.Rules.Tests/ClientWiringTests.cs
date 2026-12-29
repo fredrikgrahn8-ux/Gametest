@@ -71,6 +71,19 @@ public partial class ClientWiringTests
         Assert.Contains("land?.Follow([own, .. others.Values.Select(o => o.Node)], delta);\n        ShowShots((long)now);", Client("Match.cs"), StringComparison.Ordinal);
     }
 
+    // What is heard of a fight is what is shown of it, from where each is drawn; what the ear was told of a shot and a hit before is for the other worlds.
+    [Fact]
+    public void TheShotsAreHeardFromTheListThatIsShown()
+    {
+        var sound = Client("Match.Sound.cs");
+        Assert.Contains("return fight is null ? seen : SoundFight(seen, xCm, zCm);", sound, StringComparison.Ordinal);
+        Assert.Contains("return fightHeard.Look(seen, shots.Now(now), [.. SoundBodies(xCm, zCm)], OwnId, SoundOwnWeapon, now);", sound, StringComparison.Ordinal);
+        Assert.Contains("SoundPlaceOf(ground.WorldCm(other.Node.Position.X), ground.WorldCm(other.Node.Position.Z), xCm, zCm)", MemberOf(sound, "        foreach (var (id, other) in others)"), StringComparison.Ordinal);
+        Assert.Contains("Rounds = fight is not null && soundTally.ShotFrom is null ? ShotsShown.Rounds : 1", sound, StringComparison.Ordinal);
+        Assert.Contains("(match.fight is null || Shots == before) && match.heardSounds.LastShot is { } last", sound, StringComparison.Ordinal);
+        Assert.Contains("heardSounds.IsFight = fight is not null;", MemberOf(Client("Match.Fight.cs"), "private bool TakesFight("), StringComparison.Ordinal);
+    }
+
     private static string Client(string file) => ClientProject.RepoFile("client", file).ReplaceLineEndings("\n");
 
     // From its head to the blank line after it.

@@ -31,6 +31,7 @@ public partial class Match
         try
         {
             fight = json is null ? null : new FightKeys(FightFile.Parse(json));
+            heardSounds.IsFight = fight is not null;
             if (fight is not null)
             {
                 AddChild(shotView = new ShotView { Name = "Shots" });
