@@ -37,7 +37,9 @@ public static partial class GuiNow
     /// <summary>
     /// The items, the most important first. When more is true than there is room for, the last wait: a countdown, the
     /// card, what the game says for a moment and that another window has the keys, the target, who aims, a suit that is nearly
-    /// spent, which pace was just chosen, a notice, the job's steps, the row of abilities and the suit. The target always has room, since 1 fires at whoever
+    /// spent, which pace was just chosen, a notice, the job's steps, the row of abilities and the suit. In a fight (<see cref="GuiState.FightIsOn"/>) the suit,
+    /// a whole one too, comes right after the target and before who aims, which is told there for a while alone (<see cref="AimWarnings"/>), and while somebody is marked
+    /// the row comes before a notice. The target always has room, since 1 fires at whoever
     /// is marked, except where one is on the way out beside a countdown and something is said: then it waits, and 1 is no shot. The row rests as dots, which are not counted. An open bag takes the place of all but a countdown, a word
     /// and a notice. The card of the way out takes the bag's place too, and the way back in stands alone with its word. A logout that counts comes before all, a countdown with it. While a countdown is shown, only it and the line that says where the keys are give a reason, the row
     /// rests unless 1 is for the target, and who does which step waits. A countdown that a comrade has left, and that the
@@ -56,18 +58,32 @@ public static partial class GuiNow
         var screen = new Screen(learned, more, countdown is not null);
         var suit = state.BagOpen ? [] : OfSuit(state, more).ToList();
         var suitIsUrgent = state.Suit is { } worn && (worn.Suit < LowSuit || worn.Body != BodyState.Healthy);
+        var aims = OfAimedAt(state, more);
+
+        // In a fight whoever is marked is one who notices the player too, nearly always: behind that the key would never be seen.
+        var keyIsFirst = state is { InFight: true, Target: not null };
         screen.Tell(OfDoing(state, countdown));
         screen.Tell(OfWord(state));
         screen.Tell(OfKeysElsewhere(state));
         screen.Tell(OfTarget(state));
-        screen.Tell(OfDanger(state), state.AimedAt is not null);
-        screen.Tell(suit, suitIsUrgent);
+        screen.Tell(suit, state.FightIsOn);
+        screen.Tell(aims);
+        screen.Tell(suit, suitIsUrgent && !state.FightIsOn);
         screen.Tell(OfPace(state));
-        screen.Tell(OfDanger(state), state.AimedAt is null);
+        if (keyIsFirst)
+        {
+            screen.AddAbilities(state);
+        }
+
+        screen.Tell(OfDanger(state), aims.Length == 0);
         screen.Add(OfSteps(state, screen));
         screen.Add([.. OfGoal(state, screen)]);
-        screen.AddAbilities(state);
-        screen.Tell(suit, !suitIsUrgent);
+        if (!keyIsFirst)
+        {
+            screen.AddAbilities(state);
+        }
+
+        screen.Tell(suit, !suitIsUrgent && !state.FightIsOn);
         LetGoFirst(screen.Shown, state);
         PressNow(screen.Shown, state);
         return screen.Shown;
@@ -119,10 +135,9 @@ public static partial class GuiNow
         }
     }
 
-    // Who aims comes before who hears, and both before the alarm, which is heard by all.
+    // Behind who aims: who hears comes before the alarm, which is heard by all.
     private static Draft[] OfDanger(GuiState state) => state switch
     {
-        { AimedAt: { } aimed } => [OfAimedAt(aimed)],
         { Notice: { By: not Channels.None } notice } => [OfNotice(state, notice)],
         { Heard: { } heard } when heard.IsShot || !state.AlarmSounds => [OfHeard(heard)],
         { AlarmSounds: false, Unnoticed: { } passes } => [new(new(

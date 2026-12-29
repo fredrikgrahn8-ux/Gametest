@@ -30,6 +30,7 @@ public partial class Match
     private readonly GameSays says = new();
     private readonly LineAhead lineAhead = new();
     private readonly SuitLine ownSuit = new();
+    private readonly AimWarnings aimWarnings = new();
     private Control oldLines = null!;
     private MatchScreen? screen;
     private bool oldScreen;
@@ -122,6 +123,7 @@ public partial class Match
             screenAtMs = now;
             LookAhead(now);
             sees = SeesNow(now);
+            sees = sees with { AimWarningStands = aimWarnings.Look(sees) };
             bagHand.Look(sees);
             if (besideOpen.HasTurned(sees))
             {

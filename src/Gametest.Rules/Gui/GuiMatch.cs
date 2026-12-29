@@ -39,7 +39,7 @@ public static partial class GuiMatch
 
         // A server that is silent tells of no one: who saw or aimed a while ago may not any longer. One who is down can do
         // nothing here.
-        var lies = LiesDown(sees) ?? sees.Suit?.Body == BodyState.Downed;
+        var lies = Lies(sees);
         var state = lies ? Lying(sees, Own(sees)) : sees.Suit?.Body == BodyState.Downed ? JustUp(sees, Own(sees)) : WithWhatToDo(sees, Own(sees));
         if (lies)
         {
@@ -412,10 +412,20 @@ public static partial class GuiMatch
     // Nobody aims farther than a mark reaches: what is still told of somebody left behind far away is old.
     private static AimedAt? AimedAtOf(ClientSees sees)
     {
-        var strongest = sees.Others.Where(o => o.AimPercent > 0 && Within(sees, o.XCm, o.ZCm, SensorLock.MarkRangeCm)).OrderByDescending(o => o.AimPercent).ThenBy(o => o.Place).FirstOrDefault();
+        var strongest = Aiming(sees).OrderByDescending(o => o.AimPercent).ThenBy(o => o.Place).FirstOrDefault();
         return strongest is null ? null
-            : sees.Helmet != HelmetKind.Sensor ? new(strongest.AimPercent, null)
-            : new(strongest.AimPercent, (SideOf(sees, strongest.XCm, strongest.ZCm), (int)Math.Round(Math.Sqrt(Squared(sees, strongest.XCm, strongest.ZCm)) / 100.0)));
+            : new(strongest.AimPercent, sees.Helmet != HelmetKind.Sensor ? null : (SideOf(sees, strongest.XCm, strongest.ZCm), (int)Math.Round(Math.Sqrt(Squared(sees, strongest.XCm, strongest.ZCm)) / 100.0)))
+            {
+                Rests = !sees.AimWarningStands,
+            };
+    }
+
+    /// <summary>Those who aim at the player now, as the helmet warns of them.</summary>
+    /// <param name="sees">What the client knows.</param>
+    public static IEnumerable<OtherSeen> Aiming(ClientSees sees)
+    {
+        ArgumentNullException.ThrowIfNull(sees);
+        return sees.Others.Where(o => o.AimPercent > 0 && Within(sees, o.XCm, o.ZCm, SensorLock.MarkRangeCm));
     }
 
     // As the old line has it: the cell that the server names shines; else a cell with charge is about to.

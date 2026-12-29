@@ -227,8 +227,8 @@ public static class GuiKeys
 }
 
 /// <summary>
-/// What the game says for a moment, and for how long. A new word takes the place of one that matters no more than it, but a hit never
-/// that of why a shot did not go, and one that lasts stands until it is taken back. Not thread-safe.
+/// What the game says for a moment, and for how long. A new word takes the place of one that matters no more than it, and one that lasts stands until it is
+/// taken back. Not thread-safe.
 /// </summary>
 public sealed class WordNow
 {
@@ -267,17 +267,13 @@ public sealed class WordNow
         }
     }
 
-    private static bool Stays(Word now, Word word) => IsHitOnRefusal(word, now)
-        || (now.Kind > word.Kind && !(IsLongNews(now.Kind) && IsAnswer(word)) && !Mends(word, now) && !IsHitOnRefusal(now, word));
+    private static bool Stays(Word now, Word word) => now.Kind > word.Kind && !(IsLongNews(now.Kind) && IsAnswer(word)) && !Mends(word, now);
 
     // They stand for so long that somebody goes on with something else meanwhile: a key pressed then is answered.
     private static bool IsLongNews(WordKind kind) => kind is WordKind.BackpackGone or WordKind.Emptied or WordKind.Woke or WordKind.WholeAgain or WordKind.BackHere;
 
     // What the hit took is given back.
     private static bool Mends(Word word, Word now) => (word.Kind, now.Kind) == (WordKind.WholeAgain, WordKind.Hit);
-
-    // Hits come one upon the other in a fight, and why a shot did not go could never be read. No other world has that word.
-    private static bool IsHitOnRefusal(Word hit, Word refusal) => (hit.Kind, refusal.Kind) == (WordKind.Hit, WordKind.NotFired);
 
     // What another did for the player, and what came of being away, answers no key.
     private static bool IsAnswer(Word word) => word.Kind is WordKind.Look or WordKind.Refused or WordKind.NotFired or WordKind.BagAtWork or WordKind.NotByItself

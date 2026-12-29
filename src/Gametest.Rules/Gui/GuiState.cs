@@ -125,6 +125,12 @@ public sealed record GuiState
     /// <summary>The marked target, or null.</summary>
     public Target? Target { get; init; }
 
+    /// <summary>
+    /// Whether the player is in a fight now: one is marked, one aims at the player, whether that is still said or not, or the suit or the body is not
+    /// whole. It is so only where the world has a fight.
+    /// </summary>
+    public bool FightIsOn => InFight && (Target is not null || AimedAt is not null || (Suit is { } suit && (suit.Suit < Condition.Fresh.Suit || suit.Body != BodyState.Healthy)));
+
     /// <summary>What the game says for a moment, or null.</summary>
     public Word? Word { get; init; }
 
@@ -356,7 +362,11 @@ public sealed record Target(byte Place, int LockPercent);
 /// <summary>Someone aims at the player.</summary>
 /// <param name="Percent">How far the aim has come.</param>
 /// <param name="From">From which side and how many metres away, or null for a helmet that does not tell.</param>
-public sealed record AimedAt(int Percent, (GuiSide Side, int Metres)? From);
+public sealed record AimedAt(int Percent, (GuiSide Side, int Metres)? From)
+{
+    /// <summary>Whether it has been said for as long as it is said in a fight (<see cref="AimWarnings"/>), although they still aim. No other world reads it.</summary>
+    public bool Rests { get; init; }
+}
 
 /// <summary>The suit and the body behind it.</summary>
 /// <param name="Suit">What is left of the suit, 100 to 0.</param>

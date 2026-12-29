@@ -2156,7 +2156,7 @@ public partial class Match : Node3D
             hitLine.Visible = true;
             hitLineAtMs = Time.GetTicksMsec();
             own?.Does(PersonAct.Flinch);
-            says.Say(new Word(WordKind.Hit, you.HitDamage), (long)hitLineAtMs);
+            says.TakeHit(you.HitDamage, fight is not null, (long)hitLineAtMs);
             GD.Print($"match: {hit}");
         }
 

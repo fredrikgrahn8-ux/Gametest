@@ -40,6 +40,14 @@ public static partial class GuiMatch
         };
     }
 
+    /// <summary>Whether the player lies there.</summary>
+    /// <param name="sees">What the client knows.</param>
+    public static bool Lies(ClientSees sees)
+    {
+        ArgumentNullException.ThrowIfNull(sees);
+        return LiesDown(sees) ?? sees.Suit?.Body == BodyState.Downed;
+    }
+
     // The signal's own word is trusted for whether one lies there, since the condition comes in another message; and so is what is told
     // of a fall where one practises. Null where the world has neither, or none has been told of.
     private static bool? LiesDown(ClientSees sees) => sees.Distress is { IsTold: true } facts ? facts.IsDown || sees.WakesFrom is not null
@@ -47,7 +55,7 @@ public static partial class GuiMatch
         : null;
 
     // One who is down can do nothing here but call; what lasts, such as a silent server, is said before that. In a fight it is so also before
-    // more is told of the fall, for the hit that it came of is a word too.
+    // more is told of the fall: why the last shot did not go would hide it else.
     private static GuiState Lying(ClientSees sees, GuiState own) => LiesDown(sees) is not true
         ? own with { Word = sees.Word is { } word && (sees.Fight is null || word.Kind > WordKind.Down) ? word : new Word(WordKind.Down) }
         : own with

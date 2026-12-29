@@ -130,9 +130,11 @@ public static partial class GuiStates
     [
         new("in a fight, ready", Fight) { Still = 9 },
         new("in a fight, in the pause", Fight with { InHand = [GuiWords.ControlledBurst(2, Harm)] }) { Still = 9 },
-        new("in a fight, the suit is spent", Fight with { Suit = new(0, BodyState.Damaged), Word = new(WordKind.Hit, 1) }) { Still = 9 },
+        new("in a fight, the suit is spent", Fight with { Suit = new(0, BodyState.Damaged) }) { Still = 9 },
         new("in a fight, refused at a run", Fight with { Suit = new(74, BodyState.Healthy), Word = new(WordKind.NotFired, (int)FightRefusal.Runs) }) { Still = 9 },
         new("in a fight, a hit has just taken of the suit", Fight with { Suit = new(66, BodyState.Healthy) { Stood = 74 } }) { Still = 9 },
+        new("in a fight, someone begins to aim", Fight with { AimedAt = new(50, null) }) { Still = 9 },
+        new("in a fight, they still aim", Fight with { AimedAt = new(100, null) { Rests = true } }) { Still = 9 },
     ];
 
     // Figures of the picture's own, unlike those of cluster/fight.json, which the match has.

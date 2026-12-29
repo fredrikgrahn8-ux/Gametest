@@ -158,13 +158,7 @@ public class GuiFightTests
     [InlineData(8)]
     public void NoFigureOfAHitIsShown(int percent)
     {
-        foreach (var items in EveryWay(new() { InFight = true, Word = new(WordKind.Hit, percent) }))
-        {
-            var hit = Assert.Single(items);
-            Assert.Equal(("You are hit", 0, null), (hit.Title, hit.Facts.Count, hit.Why));
-            Assert.DoesNotContain(All(items), char.IsAsciiDigit);
-        }
-
+        Assert.All(EveryWay(new() { InFight = true, Word = new(WordKind.Hit, percent) }), Assert.Empty);
         Assert.Equal("Hit", PerceptionText.HitLine((byte)percent, inFight: true));
         Assert.Equal("", PerceptionText.HitLine(0, inFight: true));
     }
@@ -201,13 +195,13 @@ public class GuiFightTests
         says.Take(Not(FightRefusal.None), 4_000);
         Assert.Null(says.Now(4_000));
 
-        // Also while something stands that is said for long, as after a trial, and in place of a hit (AHitDoesNotCoverWhatOneMustRead).
+        // Also while something stands that is said for long, as after a trial, and after a hit (AHitDoesNotCoverWhatOneMustRead).
         says.Say(new(WordKind.WholeAgain), 5_000);
         says.Take(Not(FightRefusal.Runs), 5_100);
         Assert.Equal(WordKind.NotFired, says.Now(5_100)!.Kind);
-        says.Say(new(WordKind.Hit, 8), 5_200);
-        says.Take(Not(FightRefusal.Runs), 5_300);
-        Assert.Equal(WordKind.NotFired, says.Now(5_300)!.Kind);
+        says.TakeHit(8, inFight: true, 8_200);
+        says.Take(Not(FightRefusal.Runs), 8_300);
+        Assert.Equal(WordKind.NotFired, says.Now(8_300)!.Kind);
     }
 
     // What is said is so for as long as it is said: a shot that goes, and one who is marked, take the word away.
@@ -405,40 +399,47 @@ public class GuiFightTests
         Assert.DoesNotContain("by chance", All(GuiNow.Of(GuiMatch.StateOf(Sees(null)), Learned.Nothing, true)), StringComparison.Ordinal);
     }
 
-    // A hit each second for as long as they stand: they are read for as long as without one.
+    // A hit each second for as long as they stand: they are read for as long as without one, and the hit has no word of its own.
     [Fact]
     public void AHitDoesNotCoverWhatOneMustRead()
     {
         var (hit, calm) = (new GameSays(), new GameSays());
         var refused = new PressShown(0, Burst, false, FightRefusal.Runs);
-        var said = new Dictionary<int, WordKind?>();
-        for (var ms = 0; ms < 10_000; ms += 100)
+        for (var ms = 0; ms < 20_000; ms += 100)
         {
             if (ms % 1_000 == 0)
             {
-                hit.Say(new(WordKind.Hit, 1), ms);
+                hit.TakeHit(1, inFight: true, ms);
             }
 
-            if (ms is 500 or 5_000)
+            foreach (var says in new[] { hit, calm })
             {
-                hit.Take(refused, ms);
-                calm.Take(refused, ms);
+                switch (ms)
+                {
+                    case 500 or 5_000:
+                        says.Take(refused, ms);
+                        break;
+                    case 10_100:
+                        says.Say(new(WordKind.BagAtWork), ms);
+                        break;
+                }
             }
 
-            said[ms] = hit.Now(ms)?.Kind;
-            if (calm.Now(ms) is { } mustBeRead)
-            {
-                Assert.Equal(mustBeRead, hit.Now(ms));
-            }
+            Assert.Equal(calm.Now(ms), hit.Now(ms));
         }
 
-        // Else the hits are said, as before.
-        Assert.Equal<WordKind?>([WordKind.Hit, WordKind.NotFired, WordKind.NotFired, WordKind.Hit, WordKind.Hit], [said[400], said[500], said[3_400], said[4_000], said[9_900]]);
+        // But whoever is hit is not whole any more.
+        hit.Say(new(WordKind.WholeAgain), 20_000);
+        hit.TakeHit(1, inFight: true, 20_100);
+        Assert.Null(hit.Now(20_100));
 
-        // The hit that one falls by does not stand in the place of that one is down, also before more is told of the fall; in no other world is that changed.
-        string Fallen(FightKeys? fight) => Said(GuiMatch.StateOf(Sees(fight) with { Suit = new(0, BodyState.Downed), Word = new(WordKind.Hit, 1) }), GuiKind.Word);
-        Assert.Equal("You are down", Fallen(new(Ours)));
-        Assert.Equal("You are hit / suit −1 %", Fallen(null));
+        // Why a shot did not go does not stand in the place of that one is down, also before more is told of the fall; in no other world is that changed.
+        string Fallen(FightKeys? fight, Word? word) => Said(GuiMatch.StateOf(Sees(fight) with { Suit = new(0, BodyState.Downed), Word = word }), GuiKind.Word);
+        Assert.Equal("You are down", Fallen(new(Ours), null));
+        Assert.Equal("You are down", Fallen(new(Ours), new(WordKind.NotFired, (int)FightRefusal.Runs)));
+        Assert.Equal("You are down", Fallen(new(Ours), new(WordKind.Hit, 1)));
+        Assert.StartsWith("The server is silent", Fallen(new(Ours), new(WordKind.Silent, 5)), StringComparison.Ordinal);
+        Assert.Equal("You are hit / suit −1 %", Fallen(null, new(WordKind.Hit, 1)));
     }
 
     // Wiring: every condition that the server tells of is looked at, and the screen is told what has just gone.
@@ -448,6 +449,151 @@ public class GuiFightTests
         var takes = Body(Client("Match.cs"), "private void ShowYou(You you)");
         Assert.Contains("ownSuit.Take(new SuitNow(you.Suit, (BodyState)you.Body), (long)Time.GetTicksMsec());", takes, StringComparison.Ordinal);
         Assert.Contains("new SuitNow(you.Suit, (BodyState)you.Body) { Stood = ownSuit.Stood((long)now) }", Client("MatchGui.cs"), StringComparison.Ordinal);
+    }
+
+    // He whom I have marked stands thirty metres off, sees me and aims at me too: a duel.
+    private static ClientSees Duel(bool warns, int suit = 100) => Sees(new(Ours)) with
+    {
+        Others = [new(7, 2, 3_000, 0, Perception.Seen, 60)],
+        AimWarningStands = warns,
+        Suit = new(suit, BodyState.Healthy),
+    };
+
+    private static IReadOnlyList<GuiItem> Shown(ClientSees sees, bool more = false) => GuiNow.Of(GuiMatch.StateOf(sees), Learned.Nothing, more);
+
+    [Fact]
+    public void InADuelMyOwnSuitIsAlwaysThere()
+    {
+        foreach (var suit in new[] { 100, 40 })
+        {
+            foreach (var sees in new[] { Duel(true, suit), Duel(false, suit), Duel(true, suit) with { TargetId = 0 }, Duel(false, suit) with { TargetId = 0 }, Duel(true, suit) with { Others = [new(7, 2, 3_000, 0)] } })
+            {
+                foreach (var word in new Word?[] { null, new(WordKind.NotFired, (int)FightRefusal.Runs), new(WordKind.WholeAgain), new(WordKind.Hit, 8) })
+                {
+                    foreach (var items in EveryWay(GuiMatch.StateOf(sees with { Word = word })).SkipLast(1))
+                    {
+                        Assert.Equal($"Suit {suit} %", Assert.Single(items, i => i.Kind == GuiKind.Self).Title);
+                        Assert.InRange(GuiNow.Things(items), 1, GuiNow.ThingsAtMost);
+                    }
+                }
+            }
+        }
+
+        // The piece that went is there wherever the line is, to one who has just lost it.
+        Assert.Equal(0.74f, Shown(Duel(true) with { Suit = Whole with { Suit = 66, Stood = 74 } }).Single(i => i.Kind == GuiKind.Self).Pale);
+    }
+
+    [Fact]
+    public void TheWarningHasTheKeysPlaceAndGivesItBack()
+    {
+        IReadOnlyList<GuiItem> Of(ClientSees sees, params GuiKind[] kinds)
+        {
+            var items = Shown(sees);
+            Assert.Equal(kinds, items.Select(i => i.Kind));
+            var state = GuiMatch.StateOf(sees);
+            Assert.True(new NumberKeys().Look(true, false, false, false, items, 10_000, state.OneIsBurst).Fires);
+            return items;
+        }
+
+        // What is said is first, then whoever is marked, the suit, that they aim, and the key.
+        Assert.Equal("Someone aims at you", Of(Duel(true), GuiKind.Target, GuiKind.Self, GuiKind.Notice, GuiKind.Dots)[2].Title);
+        Assert.True(Of(Duel(false), GuiKind.Target, GuiKind.Self, GuiKind.Ability)[2].Now);
+        Of(Duel(true) with { Word = new(WordKind.NotFired, (int)FightRefusal.Runs) }, GuiKind.Word, GuiKind.Target, GuiKind.Self, GuiKind.Dots);
+        Of(Duel(false) with { Word = new(WordKind.NotFired, (int)FightRefusal.Runs) }, GuiKind.Word, GuiKind.Target, GuiKind.Self, GuiKind.Dots);
+    }
+
+    // Who notices comes before a shot that is heard, as everywhere; neither has the place of the key while somebody is marked.
+    [Fact]
+    public void WhatStoodBehindTheWarningComesWhenThereIsRoom()
+    {
+        var sees = Duel(true) with { TargetId = 0, ShotHeard = new((byte)LoudKind.Shot, 0, 60) };
+        string Behind(ClientSees s) => Said(GuiMatch.StateOf(s), GuiKind.Notice);
+        Assert.Equal("Someone aims at you", Behind(sees));
+        Assert.StartsWith("Player 2 sees you", Behind(sees with { AimWarningStands = false }), StringComparison.Ordinal);
+        Assert.StartsWith("You hear a shot", Behind(sees with { AimWarningStands = false, Others = [new(7, 2, 3_000, 0, null, 60)] }), StringComparison.Ordinal);
+        Assert.DoesNotContain(Shown(sees with { AimWarningStands = false, TargetId = 7 }), i => i.Kind == GuiKind.Notice);
+    }
+
+    [Fact]
+    public void WithAltTheWarningIsToldAsLongAsAnybodyAims()
+    {
+        foreach (var warns in new[] { true, false })
+        {
+            var warning = Assert.Single(Shown(Duel(warns), more: true), i => i.Kind == GuiKind.Notice);
+            Assert.Equal(("Someone aims at you", GuiWords.AimsAtYouWhy), (warning.Title, warning.Why));
+            Assert.Equal(warns, Shown(Duel(warns)).Any(i => i.Title == "Someone aims at you"));
+        }
+
+        Assert.DoesNotContain(Shown(Duel(false) with { Others = [new(7, 2, 3_000, 0)] }, more: true), i => i.Title == "Someone aims at you");
+    }
+
+    // The suit's line, the flinch, the flash and the sound tell it.
+    [Fact]
+    public void AHitTakesNoPlaceOfItsOwn()
+    {
+        var hit = new Word(WordKind.Hit, 8);
+        Assert.All(EveryWay(GuiMatch.StateOf(Duel(false, 66) with { Word = hit })), items => Assert.DoesNotContain(items, i => i.Kind == GuiKind.Word));
+        Assert.Equal([GuiKind.Target, GuiKind.Self, GuiKind.Ability], Shown(Duel(false, 66) with { Word = hit }).Select(i => i.Kind));
+        Assert.Equal("You are hit / suit −8 %", Said(GuiMatch.StateOf(Duel(false, 66) with { Word = hit, Fight = null }), GuiKind.Word));
+
+        var says = new GameSays();
+        says.TakeHit(8, inFight: false, 0);
+        Assert.Equal(hit, says.Now(0));
+        Assert.Contains("says.TakeHit(you.HitDamage, fight is not null, (long)hitLineAtMs);", Body(Client("Match.cs"), "private void ShowYou(You you)"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AWholeSuitIsNotToldWhereNobodyFights()
+    {
+        var alone = Sees(new(Ours)) with { TargetId = 0 };
+        Assert.DoesNotContain(Shown(alone), i => i.Kind == GuiKind.Self);
+        Assert.Equal("Suit 100 %", Shown(alone, more: true).First(i => i.Kind == GuiKind.Self).Title);
+
+        // Nor in the open bag, nor to one who lies there and gets up again.
+        Assert.DoesNotContain(Shown(Duel(true) with { BagOpen = true }), i => i.Kind == GuiKind.Self);
+        var trial = new TrialFacts();
+        trial.Take(new TrialNow((byte)TrialState.Down, 60), 10_000);
+        Assert.DoesNotContain(Shown(Duel(true, 0) with { Trial = trial, Suit = new(0, BodyState.Downed) }), i => i.Kind == GuiKind.Self);
+
+        // What a fight is: any one of these, and only where there is one.
+        GuiState none = new() { InFight = true, Suit = Whole };
+        (GuiState State, bool IsOn)[] states =
+        [
+            (none, false), (none with { Suit = null }, false), (none with { Target = new(2, 0) }, true), (none with { AimedAt = new(50, null) }, true), (none with { AimedAt = new(50, null) { Rests = true } }, true),
+            (none with { Suit = new(99, BodyState.Healthy) }, true), (none with { Suit = new(100, BodyState.Damaged) }, true),
+        ];
+        Assert.All(states, s => Assert.Equal((s.IsOn, false), (s.State.FightIsOn, (s.State with { InFight = false }).FightIsOn)));
+    }
+
+    [Fact]
+    public void WithoutAFightTheWarningStandsAsLongAsSomebodyAims()
+    {
+        foreach (var suit in new[] { 100, 74, 40 })
+        {
+            foreach (var sees in new[] { Duel(true, suit), Duel(true, suit) with { TargetId = 0 } })
+            {
+                var (before, after) = (GuiMatch.StateOf(sees with { Fight = null }), GuiMatch.StateOf(sees with { Fight = null, AimWarningStands = false }));
+                foreach (var (stands, rests) in EveryWay(before).Zip(EveryWay(after)))
+                {
+                    Assert.Contains(rests, i => i.Title == "Someone aims at you");
+                    Assert.Equal(stands.Select(i => i.Kind), rests.Select(i => i.Kind));
+                    Assert.Equal(All(stands), All(rests));
+                }
+            }
+        }
+
+        // A whole suit is not told there, and one that is nearly spent comes after the warning.
+        Assert.Equal([GuiKind.Target, GuiKind.Notice, GuiKind.Ability], Shown(Duel(false) with { Fight = null }).Select(i => i.Kind));
+        Assert.Equal([GuiKind.Target, GuiKind.Notice, GuiKind.Self, GuiKind.Dots], Shown(Duel(false, 40) with { Fight = null }).Select(i => i.Kind));
+    }
+
+    // Wiring: it is asked each time the screen is made anew, of what the screen is made of.
+    [Fact]
+    public void TheMatchAsksWhetherTheWarningStands()
+    {
+        var gui = Client("MatchGui.cs");
+        Assert.Contains("\n            sees = SeesNow(now);\n            sees = sees with { AimWarningStands = aimWarnings.Look(sees) };\n", gui, StringComparison.Ordinal);
+        Assert.Contains("    private readonly AimWarnings aimWarnings = new();\n", gui, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -461,7 +607,7 @@ public class GuiFightTests
         Assert.Equal("It is spent. Two more hits take you down.", GuiWords.SuitWhy(new(0, BodyState.Healthy)));
         Assert.Equal("Hit: -8", PerceptionText.HitLine(8));
         Assert.True(GuiMatch.StateOf(Sees(new(Ours))).InFight);
-        Assert.Equal(["in a fight, ready", "in a fight, in the pause", "in a fight, the suit is spent", "in a fight, refused at a run", "in a fight, a hit has just taken of the suit"], GuiStates.InTheMatch.Where(s => s.State.InFight).Select(s => s.Name));
+        Assert.Equal(["in a fight, ready", "in a fight, in the pause", "in a fight, the suit is spent", "in a fight, refused at a run", "in a fight, a hit has just taken of the suit", "in a fight, someone begins to aim", "in a fight, they still aim"], GuiStates.InTheMatch.Where(s => s.State.InFight).Select(s => s.Name));
     }
 
     private static string Client(string file) => ClientProject.RepoFile("client", file).ReplaceLineEndings("\n");
