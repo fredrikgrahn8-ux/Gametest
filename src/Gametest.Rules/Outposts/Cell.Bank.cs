@@ -88,8 +88,8 @@ public sealed partial class Cell
         thingId >= 1 && !pending.ContainsKey(thingId) && CellThings.IsCell(KindOf(thingId))
         && ChargeOf(thingId) == CellThings.CapacityWh(KindOf(thingId)) && LampOf(member) != thingId;
 
-    // Whether a thing is on its way over the bank's desk: no lamp draws from it then.
-    private bool IsAtDesk(int thingId) => pending.TryGetValue(thingId, out var move) && move.AtBank;
+    // Whether a carried thing is on its way out of the bag, over the bank's desk or anywhere else: no lamp draws from it then.
+    private bool IsOnItsWayOut(int thingId) => pending.TryGetValue(thingId, out var move) && move.Gives;
 
     // The ledger's answer to where the things are: each it names lies in the vault or does not.
     private void TakeVault(SortedDictionary<int, ThingOwner> ledger)

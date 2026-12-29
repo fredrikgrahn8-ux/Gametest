@@ -43,8 +43,8 @@ public static partial class GuiMatch
         var state = lies ? Lying(sees, Own(sees)) : sees.Suit?.Body == BodyState.Downed ? JustUp(sees, Own(sees)) : WithWhatToDo(sees, Own(sees));
         if (lies)
         {
-            // The server tells of the fall and of the logout in messages of their own.
-            state = state with { Leaving = null };
+            // The server tells of the fall, of the logout and of the box that it shuts in messages of their own.
+            state = state with { Leaving = null, Beside = null, HeldSlot = null, ThrowsAway = null };
         }
 
         if (state.Distress is not null || state.Trial is not null)
@@ -78,12 +78,18 @@ public static partial class GuiMatch
     private static GuiState Own(ClientSees sees)
     {
         var slots = SlotsOf(sees);
+        var isEmpty = slots.Count == 0 && BoxOf(sees).Count == 0;
+        ThingCarried[] things = [.. InBag(sees)];
+        var inBag = BagSlotHere.Of(slots, things, sees.LampThingId);
         return new GuiState
         {
             InHandChanged = sees.NowMs - sees.InHandChangedAtMs < ChangedForMs,
             Carried = [.. sees.Carried.Select(c => new Carried(c.Recipe, c.Place, c.ChargeWh))],
-            Slots = BagSlotHere.Of(slots, [.. InBag(sees)]),
-            ChosenSlot = sees.BagOpen && slots.Count > 0 ? Choose(sees, null) : null,
+            Slots = inBag,
+            ChosenSlot = sees.BagOpen && !isEmpty ? Choose(sees, null) : null,
+            Beside = BesideOf(sees),
+            HeldSlot = sees.BagOpen && sees.HeldSpot is { } held && LiesAt(sees, held) is not null ? held : null,
+            ThrowsAway = sees.BagOpen && sees.AskedSpot is { } asked && GoesAway(sees, asked) is { } goes ? BagSlotHere.Of([goes], things)[0] : null,
             Coming = ComingOf(sees),
             BagOpen = sees.BagOpen || TownOf(sees) is { Open: true },
             Ore = sees.Ore,
@@ -147,8 +153,8 @@ public static partial class GuiMatch
     }
 
     /// <summary>
-    /// The thing chosen in the bag, which E moves: the first of the chosen slot, or of the first that is filled when nothing lies
-    /// in that one. Null for an empty bag, and where the slot has ore.
+    /// The thing chosen in the bag, which E puts in the hand or on: the first of the chosen slot, or of the first that is filled when nothing lies
+    /// in that one. Null for an empty bag, where the slot has ore, and when what is chosen lies beside the bag.
     /// </summary>
     /// <param name="sees">What the client knows.</param>
     public static ThingCarried? ChosenIn(ClientSees sees)
@@ -158,30 +164,30 @@ public static partial class GuiMatch
     }
 
     /// <summary>
-    /// The slot that is chosen when the pointer is somewhere: the one under it when something lies there, else the choice stays.
-    /// A choice whose slot has been emptied goes to the first that is filled; to be kept there it is asked for again, else what
-    /// comes to lie in the old one takes it back.
+    /// The square that is chosen when the pointer is somewhere, in the bag or beside it: the one under it when something lies there,
+    /// else the choice stays. A choice whose square has been emptied goes to the first that is filled on the same side, and to the
+    /// other side when none is; to be kept there it is asked for again, else what comes to lie in the old one takes it back.
     /// </summary>
     /// <param name="sees">What the client knows.</param>
-    /// <param name="at">The slot under the pointer, or null for none.</param>
-    /// <returns>The slot; for an empty bag the one before.</returns>
+    /// <param name="at">The square under the pointer, or null for none.</param>
+    /// <returns>The square; where nothing lies the one before.</returns>
     public static int Choose(ClientSees sees, int? at)
     {
         ArgumentNullException.ThrowIfNull(sees);
-        var filled = SlotsOf(sees).Select(s => s.Index).ToList();
+        var filled = FilledOf(sees);
         return at is { } pointed && filled.Contains(pointed) ? pointed
             : filled.Count == 0 || filled.Contains(sees.ChosenSlot) ? sees.ChosenSlot
-            : filled[0];
+            : filled.Where(f => Spots.IsInBag(f) == Spots.IsInBag(sees.ChosenSlot)).Append(filled[0]).First();
     }
 
-    /// <summary>The filled slot before or after the chosen one, which the wheel goes to; the ends stay where they are.</summary>
+    /// <summary>The filled square before or after the chosen one, which the wheel goes to: the bag's and then those beside it. The ends stay where they are.</summary>
     /// <param name="sees">What the client knows.</param>
     /// <param name="up">Whether the wheel was rolled up.</param>
     /// <returns>The slot; for an empty bag the one before.</returns>
     public static int ChooseNext(ClientSees sees, bool up)
     {
         ArgumentNullException.ThrowIfNull(sees);
-        var filled = SlotsOf(sees).Select(s => s.Index).ToList();
+        var filled = FilledOf(sees);
         return filled.Count == 0 ? sees.ChosenSlot : filled[Math.Clamp(filled.IndexOf(Choose(sees, null)) + (up ? -1 : 1), 0, filled.Count - 1)];
     }
 
@@ -319,6 +325,7 @@ public static partial class GuiMatch
         ByItself = job.Safely,
         HeldForYou = sees.HoldsOn,
         Holds = job.Carried,
+        Inside = job.Inside,
         Lock = job.LockNow is { } now && job.LockMax >= 1 ? new Durability(Math.Clamp(now, 0, job.LockMax), job.LockMax) : null,
     };
 
@@ -424,6 +431,9 @@ public static partial class GuiMatch
     }
 
     private static IReadOnlyList<BagSlot> SlotsOf(ClientSees sees) => sees.Slots.Count > 0 ? sees.Slots : new BagSlots().Look([.. InBag(sees)], sees.Ore);
+
+    // Every filled square, the bag's first and then those beside it.
+    private static List<int> FilledOf(ClientSees sees) => [.. SlotsOf(sees).Concat(BoxOf(sees)).Select(s => s.Index)];
 
     private static IEnumerable<ThingCarried> InBag(ClientSees sees) => sees.Carried.Where(c => c.Place == GearPlace.None);
 

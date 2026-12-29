@@ -97,11 +97,33 @@ public static partial class GuiStates
         new("the lamp and the keys", new GuiState { InHand = GuiWords.AbilitiesOf(ThingKind.Tool), Lamp = new(LampIs.On, 28), Suit = new(100, BodyState.Healthy), Walks = false, OtherKeys = GuiMatch.OtherKeys }) { Still = 2 },
         new("the server is silent", new GuiState { Word = new(WordKind.Silent, 12) }) { Still = 0 },
         new("the server is silent for long", new GuiState { Word = new(WordKind.Silent, 95) }) { Still = 0 },
+        .. BesideTheBag,
         .. InTown,
         .. WhereOneFell,
         .. OfLeaving,
         .. InAFight,
     ];
+
+    /// <summary>The moments with the silo open beside the bag, and with something that is thrown away.</summary>
+    public static IReadOnlyList<GuiScene> BesideTheBag =>
+    [
+        new("the silo open", BesideTheSilo) { Still = 10 },
+        new("the silo open, a thing in the bag chosen", BesideTheSilo with { ChosenSlot = 1 }) { Still = 10 },
+        new("the silo open, and nothing in it", BesideTheSilo with { Beside = new(BesideKind.Silo, []), ChosenSlot = 0 }) { Still = 10 },
+        new("a thing held", BesideTheSilo with { ChosenSlot = 1, HeldSlot = 1 }) { Still = 10 },
+        new("throw it away", BesideTheSilo with { ChosenSlot = 1, ThrowsAway = new(1, CellThings.Cassette, 1, 7_000) }) { Still = 10 },
+    ];
+
+    // After the lift: 25 ore left, a torch that somebody put there, and a pile of cell packs.
+    private static GuiState BesideTheSilo => new()
+    {
+        BagOpen = true,
+        Silo = Two(4, 0b1111, 0) with { Holds = 100, Ore = 25, Inside = 4 },
+        Carried = [ToolInHand, TorchInHand with { Place = GearPlace.None }, Cassette],
+        Ore = 100,
+        Beside = new(BesideKind.Silo, [new(Spots.BoxFirst, null, 25, 0), new(Spots.BoxFirst - 1, GearThings.CuttingTorch, 1, 0), new(Spots.BoxFirst - 2, CellThings.Pack, 3, 500) { AllWh = 1_500 }]),
+        ChosenSlot = Spots.BoxFirst,
+    };
 
     /// <summary>The moments of a world with a fight, in their own order.</summary>
     public static IReadOnlyList<GuiScene> InAFight =>

@@ -6,42 +6,34 @@ namespace Gametest.Client.Gui;
 /// <summary>The open bag, or the locker's or the bank's rows in its place, at the top left.</summary>
 internal sealed partial class GuiLayout
 {
-    // The squares of the open bag, which can be pointed at; null while no bag with anything in it is open.
-    private BagSquares? squares;
-
-    /// <summary>The place nearest to one that is inside the squares.</summary>
-    /// <param name="squares">The squares.</param>
-    /// <param name="at">The place.</param>
-    public static Vector2 Inside(BagSquares squares, Vector2 at)
-    {
-        var (x, y) = squares.Inside(at.X, at.Y);
-        return new Vector2(x, y);
-    }
-
     // The heading, what lies there, and why.
     private void Bag(List<GuiItem> bag, float top, bool alt)
     {
-        const GuiPart Part = GuiPart.Bag;
-
         // Under what is said at the top.
         var at = sizes.BagAt with { Y = MathF.Round(Math.Max(sizes.BagAt.Y, top)) };
         var width = Math.Min(bag[0].Key == "B" ? sizes.BagWidth : sizes.RowsWidth, sizes.Window.X - (2 * at.X));
-        var keyHeight = sizes.KeyHeight(GuiText.Key);
-        var indent = keyHeight + sizes.KeyGap;
-        Key(Part, "close", bag[0].Key, at, GuiText.Key, GuiTone.White);
-        Words(Part, "heading", bag[0].Title, at.X + indent, at.Y + (keyHeight / 2), GuiText.Heading);
-        FactsToTheRight(bag[0].Facts, "load ", at.X + width, at.Y + (keyHeight / 2));
-
-        var things = bag.Skip(1).ToList();
-        var under = at with { Y = at.Y + keyHeight + sizes.KeyGap };
-        var y = things.Exists(t => t.Slot is not null) ? Squares(bag[0], things, under, width) : Rows(things, under, width);
-        if (bag[0].Why is { } why)
+        if (bag.Exists(t => t.IsBeside || t.Slot is not null))
         {
-            Paragraph(Part, why, at.X + indent, y + sizes.PartGap, width - indent);
+            Holders(bag, at, width, alt);
+            return;
+        }
+
+        Heading(bag[0], at, width);
+        var y = Rows([.. bag.Skip(1)], at with { Y = at.Y + sizes.KeyHeight(GuiText.Key) + sizes.KeyGap }, width);
+        Reasons(bag[0].Why, alt, at with { Y = y }, width);
+    }
+
+    // Why it is so, or that Alt says it, under all of it.
+    private void Reasons(string? why, bool alt, Vector2 at, float width)
+    {
+        var indent = sizes.KeyHeight(GuiText.Key) + sizes.KeyGap;
+        if (why is not null)
+        {
+            Paragraph(GuiPart.Bag, why, at.X + indent, at.Y + sizes.PartGap, width - indent);
         }
         else if (alt)
         {
-            RestingAlt(Part, at.X + indent, y + sizes.KeyGap + (sizes.KeyHeight(GuiText.RestingKey) / 2));
+            RestingAlt(GuiPart.Bag, at.X + indent, at.Y + sizes.KeyGap + (sizes.KeyHeight(GuiText.RestingKey) / 2));
         }
     }
 
@@ -84,56 +76,6 @@ internal sealed partial class GuiLayout
         FactsToTheRight(thing.Facts, name + " ", at.X + width, middle);
     }
 
-    // The backpack: what it weighs, its squares in two rows, or in four where so many beside each other have no room, and under
-    // them the chosen one's own line, which stands in no square. What the law would not let in has squares of its own after the last.
-    private float Squares(GuiItem heading, List<GuiItem> things, Vector2 at, float width)
-    {
-        Weighs(heading, at, width);
-        var filled = things.Where(t => t.Slot is not null).ToList();
-        var inBag = BagSquares.In(
-            at.X, at.Y + sizes.Line + sizes.KeyGap, width, sizes.Hairline, sizes.SlotAtLeast, sizes.SlotHigh, filled.Max(t => t.Slot!.Value));
-        squares = inBag;
-        for (var row = 0; row <= inBag.Rows; row++)
-        {
-            // As long as the row over it, since only the last can be shorter.
-            var y = inBag.Top + (row * inBag.High);
-            Hairline("row " + row, at.X, y, inBag.Edge(inBag.CountIn(Math.Max(0, row - 1))) - at.X + sizes.Hairline);
-            for (var column = 0; row < inBag.Rows && column <= inBag.CountIn(row); column++)
-            {
-                // Between the lines and not over them, where the two would be seen as a dot.
-                var side = new Rect2(inBag.Edge(column), y + sizes.Hairline, sizes.Hairline, sizes.SlotHigh - sizes.Hairline);
-                marks.Add(new LineMark(GuiPart.Bag, $"row {row} side {column}", side, GuiTone.Unreached));
-            }
-        }
-
-        foreach (var thing in filled)
-        {
-            InSquare(thing, BoxOf(inBag, thing.Slot!.Value));
-        }
-
-        if (filled.Find(t => t.Chosen) is { Slot: { } chosen })
-        {
-            var box = BoxOf(inBag, chosen);
-            Corners(GuiPart.Bag, box with { Position = box.Position + (Vector2.One * sizes.Hairline / 2) }, Vector2.One * sizes.KeyGap);
-            Pointer(inBag, box);
-        }
-
-        var under = inBag.Top + (inBag.Rows * inBag.High) + sizes.Hairline;
-        if (things.Find(t => t.Slot is null) is not { } line)
-        {
-            return under;
-        }
-
-        ThingRow(line, "chosen", "key", at with { Y = under }, width, GuiText.Title);
-        return under + RowHigh;
-    }
-
-    private static Rect2 BoxOf(BagSquares inBag, int slot)
-    {
-        var (left, top, right, bottom) = inBag.Of(slot);
-        return new Rect2(left, top, right - left, bottom - top);
-    }
-
     // How much of all that it holds: white as far as it would be without the chosen thing, and weaker from there on. A swap can
     // make it more, and then the weaker part is what comes.
     private void Weighs(GuiItem heading, Vector2 at, float width)
@@ -147,9 +89,9 @@ internal sealed partial class GuiLayout
     }
 
     // The name from the top, a word to a line, and how many at the lower right.
-    private void InSquare(GuiItem thing, Rect2 box)
+    private void InSquare(GuiItem thing, Rect2 box, string side)
     {
-        var (name, line) = ($"slot {thing.Slot} ", sizes.LineOf(GuiText.Small));
+        var (name, line) = ($"{side}slot {thing.Slot} ", sizes.LineOf(GuiText.Small));
         foreach (var (word, i) in thing.Title.Split(' ').Select((w, i) => (w, i)))
         {
             Words(GuiPart.Bag, name + "word " + i, word, box.Position.X + sizes.SmallGap, box.Position.Y + sizes.SmallGap + (line * (i + 0.5f)), GuiText.Small);
@@ -158,20 +100,6 @@ internal sealed partial class GuiLayout
         foreach (var many in thing.Facts)
         {
             Words(GuiPart.Bag, name + "many", many, box.End.X - sizes.SmallGap - Width(many, GuiText.Small), box.End.Y - sizes.SmallGap - (line / 2), GuiText.Small);
-        }
-    }
-
-    // Where it was put, or on the chosen square, beside the name's second word and over the number. A dot goes along with it
-    // while it holds something, and the corners stay where that lies.
-    private void Pointer(BagSquares inBag, Rect2 chosen)
-    {
-        var beside = new Vector2(chosen.End.X - (2 * sizes.Arrow.X) - (sizes.Arrow.X / 2), chosen.Position.Y + sizes.SmallGap + sizes.LineOf(GuiText.Small) + sizes.Hairline);
-        var tip = (pointer is { } put ? Inside(inBag, put) : beside).Round();
-        var (foot, aside) = (tip + new Vector2(0, sizes.Arrow.Y), tip + (Vector2.One * sizes.Arrow.X));
-        marks.Add(new ArrowMark(GuiPart.Bag, "pointer", Around(foot, tip, aside), GuiTone.White, foot, tip, aside));
-        if (holds)
-        {
-            Dot(GuiPart.Bag, "held", aside.X + (sizes.Dot / 2), foot.Y, sizes.Dot, true);
         }
     }
 

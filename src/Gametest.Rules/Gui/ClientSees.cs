@@ -149,7 +149,22 @@ public sealed record ClientSees
     /// <summary>What lies in which of its slots (<see cref="BagSlots"/>). Left out it is as they put what is carried, in its order.</summary>
     public IReadOnlyList<BagSlot> Slots { get; init; } = [];
 
-    /// <summary>The slot chosen in it; one where nothing lies is as the first where something does.</summary>
+    /// <summary>What the server last told of what stands open beside the bag, or that it is shut; null before anything is told. It counts for <see cref="GuiMatch.BesideSilentMs"/>, and with the bag open.</summary>
+    public BesideNow? Beside { get; init; }
+
+    /// <summary>When that was told.</summary>
+    public long BesideAtMs { get; init; }
+
+    /// <summary>What lies in which of the things' own squares there, counted from 0 (<see cref="BagSlots"/>, of <see cref="GuiMatch.ThingsBeside"/>). Left out it is as they put it, in the server's order.</summary>
+    public IReadOnlyList<BagSlot> BesideSlots { get; init; } = [];
+
+    /// <summary>The square that is held (<see cref="BagHand.Held"/>), or null.</summary>
+    public int? HeldSpot { get; init; }
+
+    /// <summary>The square that is asked about, whether it is to be thrown away (<see cref="BagHand.Asked"/>), or null.</summary>
+    public int? AskedSpot { get; init; }
+
+    /// <summary>The square chosen in the bag or beside it, by <see cref="Spots"/>; one where nothing lies is as the first where something does.</summary>
     public int ChosenSlot { get; init; }
 
     /// <summary>The things seen on the ground.</summary>

@@ -22,10 +22,11 @@ public partial class InputMapTests
         .. JoypadMotion().Matches(events).Select(m => "axis " + m.Groups[1].Value + (m.Groups[2].Value.StartsWith('-') ? " -" : " +")),
     ];
 
+    // The D-pad's left is the first ability with a tool at work, which has the key 2 (ability_1) on the keyboard.
     [Fact]
     public void EveryActionHasAKeyOrMouseButton()
     {
-        foreach (var (action, events) in ClientProject.InputActions().Where(a => !LookActions.Contains(a.Key)))
+        foreach (var (action, events) in ClientProject.InputActions().Where(a => !LookActions.Contains(a.Key) && a.Key != "pad_ability_1"))
         {
             Assert.True(
                 events.Contains("Object(InputEventKey,", StringComparison.Ordinal) || events.Contains("Object(InputEventMouseButton,", StringComparison.Ordinal),
@@ -146,20 +147,46 @@ public partial class InputMapTests
         Assert.Contains("\"physical_keycode\":51,", actions["ability_2"], StringComparison.Ordinal);
         Assert.Empty(GamepadControls(actions["ability_1"]));
         Assert.Empty(GamepadControls(actions["ability_2"]));
-        Assert.Equal(["button 13"], GamepadControls(actions["put_down"]));
+        Assert.Equal(["button 13"], GamepadControls(actions["pad_ability_1"]));
         Assert.Equal(["button 14"], GamepadControls(actions["give"]));
         Assert.Equal(["button 15"], GamepadControls(actions["work"]));
     }
 
+    // Nothing is put on the ground any more, by a key or by a button; the D-pad's left is the first ability while one works, and no more.
+    [Fact]
+    public void GDoesNothing()
+    {
+        var actions = ClientProject.InputActions();
+        Assert.DoesNotContain("put_down", actions.Keys);
+        Assert.Empty(actions.Where(a => a.Value.Contains("\"physical_keycode\":71,", StringComparison.Ordinal)).Select(a => a.Key));
+        var code = ClientProject.Code();
+        Assert.All(code, f => Assert.DoesNotMatch(@"\bnew PutDown\(|""put_down""", f.Text));
+
+        // The key as such is the free walk's own, which nobody plays in.
+        Assert.Equal(["WalkGround.cs"], code.Where(f => f.Text.Contains("Key.G }", StringComparison.Ordinal)).Select(f => f.File));
+    }
+
+    [Fact]
+    public void ThePadsAbilityIsStillThere()
+    {
+        var actions = ClientProject.InputActions();
+        Assert.Equal(["button 13"], GamepadControls(actions["pad_ability_1"]));
+        Assert.DoesNotContain("InputEventKey", actions["pad_ability_1"], StringComparison.Ordinal);
+
+        var match = ClientProject.RepoFile("client", "Match.cs");
+        Assert.Contains("padAbility1Pressed |= @event.IsActionPressed(actionNames[\"pad_ability_1\"]);", match, StringComparison.Ordinal);
+        Assert.DoesNotContain("Tapped(\"pad_ability_1\")", match, StringComparison.Ordinal);
+        Assert.Contains("(true, true, _) => 1,", ClientProject.RepoFile("client", "MatchGui.cs"), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("pick_up", 69, "button 2")]
-    [InlineData("put_down", 71, "button 13")]
     [InlineData("give", 82, "button 14")]
     [InlineData("lamp", 76, "button 9")]
     [InlineData("hand", 72, "button 0")]
     [InlineData("wear", 85, "button 8")]
     [InlineData("work", 70, "button 15")]
-    public void TheBackpackActionsAreEGAndRWithTheirPadButtons(string action, int key, string button)
+    public void TheBackpackActionsAreEAndRWithTheirPadButtons(string action, int key, string button)
     {
         var actions = ClientProject.InputActions();
         Assert.True(actions.ContainsKey(action), $"{action} is missing");

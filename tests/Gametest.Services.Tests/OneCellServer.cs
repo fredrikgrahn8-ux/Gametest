@@ -27,7 +27,7 @@ internal sealed class OneCellServer : IAsyncDisposable
     // As in the evening's preset.
     private const int Border = -150_000;
 
-    private const string Json = """{ "name": "one", "silo": true, "outpost": true, "distress": true, "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ] }""";
+    private const string Json = """{ "name": "one", "handToHand": false, "silo": true, "outpost": true, "distress": true, "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ] }""";
 
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
@@ -56,8 +56,9 @@ internal sealed class OneCellServer : IAsyncDisposable
     /// <param name="fence">Its fencing number.</param>
     /// <param name="cell">Its cell; null for a new one.</param>
     /// <param name="logOut">Whether a body stands on when its window is gone.</param>
+    /// <param name="handToHand">Whether its world is one of the bots', where a thing is put on the ground.</param>
     /// <param name="silentTo">The subjects that nobody answers yet (<see cref="AnswerHeldAsync"/>).</param>
-    public OneCellServer(ISaveStore saves, ILedgerStore ledger, int server = 1, (int West, int East)? owners = null, bool keepsWorld = true, long fence = 10, Cell? cell = null, bool logOut = false, params string[] silentTo)
+    public OneCellServer(ISaveStore saves, ILedgerStore ledger, int server = 1, (int West, int East)? owners = null, bool keepsWorld = true, long fence = 10, Cell? cell = null, bool logOut = false, bool handToHand = false, params string[] silentTo)
     {
         this.server = server;
         this.fence = fence;
@@ -75,7 +76,7 @@ internal sealed class OneCellServer : IAsyncDisposable
         };
         nats.Headed = (subject, data, headers) => headed.Enqueue((subject, data, headers));
         nats.Asked = Ask;
-        var preset = Preset.Parse(Json);
+        var preset = Preset.Parse(handToHand ? Json.Replace("\"handToHand\": false", "\"handToHand\": true", StringComparison.Ordinal) : Json);
         var (west, east) = owners ?? (server, server);
         Map = Partition.SplitAtX(Border, west, east).ToMap(1, []);
         Cell = cell ?? new Cell { Outpost = true, Distress = true, Silo = true, TakesOre = true, SideBySide = true, TwoHands = true, LogOut = logOut };

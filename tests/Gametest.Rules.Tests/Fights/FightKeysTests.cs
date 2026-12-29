@@ -193,6 +193,37 @@ public class FightKeysTests
         Assert.Equal(3, keys.SecondsLeft(Burst, 2_200), 9);
     }
 
+    // To one who has just stopped running the server may answer as late as this: it waits for the states that show it, the press came
+    // just after a turn, and the line takes its time. The key goes dark once and lights once, whatever the answer is.
+    [Theory]
+    [InlineData(FightRefusal.None)]
+    [InlineData(FightRefusal.Runs)]
+    public void AnAnswerThatWaitedForOneToStopMovesTheKeyOnce(FightRefusal why)
+    {
+        const long answered = ((Cell.StopsRunningTurns + 1) * 100) + 150;
+        var keys = new FightKeys(Ours with { PauseTurns = 12, PressKeptTurns = 5 });
+        var number = Press(keys, 0);
+        var (shown, turned, dark) = (new List<PressShown>(), new List<long>(), false);
+        for (var ms = 0L; ms <= 4_000; ms += 10)
+        {
+            if (ms == answered)
+            {
+                keys.Answer(new(number, (byte)why, why == FightRefusal.None ? (ushort)12 : (ushort)0), ms);
+            }
+
+            shown.AddRange(keys.Take(ms));
+            if (keys.SecondsLeft(Burst, ms) > 0 != dark)
+            {
+                dark = !dark;
+                turned.Add(ms);
+            }
+        }
+
+        var goes = why == FightRefusal.None;
+        Assert.Equal(goes ? [Went(number)] : [Went(number), No(number, why)], shown);
+        Assert.Equal([0, goes ? answered + 1_200 : answered], turned);
+    }
+
     // The server answers one that it keeps when it goes, so the second is counted from there.
     [Fact]
     public void TheSecondIsCountedFromWhenThePressCouldGo()

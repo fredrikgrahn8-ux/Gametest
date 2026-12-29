@@ -71,6 +71,9 @@ public readonly record struct State(
 [UnionTag(typeof(LogOutAsk), 44)]
 [UnionTag(typeof(LeavingNow), 45)]
 [UnionTag(typeof(TrialNow), 46)]
+[UnionTag(typeof(BesidePress), 47)]
+[UnionTag(typeof(BesideNow), 48)]
+[UnionTag(typeof(ThrowAway), 49)]
 [UnionTag(typeof(PressAbility), 50)]
 [UnionTag(typeof(PressAnswer), 51)]
 [UnionTag(typeof(ShotsTold), 52)]
@@ -544,7 +547,8 @@ public sealed record PickUp([property: Key(0)] int ThingId) : IMessage;
 
 /// <summary>
 /// Client to server, reliable: put the carried crate <paramref name="ThingId"/> down at the player's feet; 0 for the
-/// first crate carried. The answer is a <see cref="BackpackNow"/>.
+/// first crate carried. The answer is a <see cref="BackpackNow"/>. Only a bots' world does it (<see cref="Preset.HandToHand"/>);
+/// in any other the answer is that it is not free.
 /// </summary>
 [MessagePackObject]
 public sealed record PutDown([property: Key(0)] int ThingId) : IMessage;
@@ -596,7 +600,7 @@ public sealed record PlaceThing(
 /// (the lock's repair) <paramref name="StepsDone"/> and the steps are the repair's three, <paramref name="LockNow"/>
 /// and <paramref name="LockMax"/> the silo lock's durability (null and 0 from an older sender or from a cell without the
 /// repair), <paramref name="LockLowered"/> what the repair's fast steps have lowered its maximum so far, 0 from an
-/// older sender.
+/// older sender. <paramref name="Inside"/> how many things lie in the silo (255 for more), 0 from an older sender.
 /// </summary>
 [MessagePackObject]
 public sealed record JobNow(
@@ -621,7 +625,8 @@ public sealed record JobNow(
     [property: Key(18)] byte Job = 0,
     [property: Key(19)] int? LockNow = null,
     [property: Key(20)] int LockMax = 0,
-    [property: Key(21)] int LockLowered = 0) : IMessage;
+    [property: Key(21)] int LockLowered = 0,
+    [property: Key(22)] byte Inside = 0) : IMessage;
 
 /// <summary>
 /// Client to server, reliable: the player wants to do the silo all safely (<paramref name="On"/>) or to stop. The
@@ -730,6 +735,9 @@ public enum ThingRefusal : byte
 
     /// <summary>The vault has no such casing left.</summary>
     NoCasing = 16,
+
+    /// <summary>Every slot of what stands open beside the backpack, and that the thing was to go into, is taken.</summary>
+    NoSlotBeside = 17,
 }
 
 /// <summary>

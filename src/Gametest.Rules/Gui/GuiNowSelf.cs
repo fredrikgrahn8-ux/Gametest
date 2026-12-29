@@ -12,7 +12,7 @@ public static partial class GuiNow
         ? [StillSays(new(new(GuiKind.Word, GuiPlace.Top, string.Empty, said.Title, said.Facts, said.Why, null)), [.. GuiWords.FactsOnceKnown(word, said.Facts)])]
         : [];
 
-    // What is left at the lift takes room, and where nothing in the bag can be put down nobody is asked to.
+    // What is left at the lift takes room, and where there is nothing but ore in the bag nobody is asked to make it.
     // In a fight nobody can say how much of the suit a hit took, and that it hit is all that is said.
     private static (string Title, IReadOnlyList<string> Facts, string? Why)? SaidOf(GuiState state, Word word) => word.Kind == WordKind.Hit && state.InFight
         ? (GuiWords.YouAreHit, [], null)

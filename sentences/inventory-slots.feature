@@ -11,11 +11,16 @@ Feature: Sixteen slots, and what the lift gives
     Then the line grows shorter, and it says "without this 5.0 kg"
 
   Scenario: The lift gives me what fits
-    Given both tools in my backpack, and the ore tank freed the safe way
+    Given the preset silo-freed, and both tools in my backpack
     When we have lifted together
     Then it says "You took 475 ore" and "25 are left: too heavy"
 
   Scenario: I fetch the rest
     Given 25 ore in the open silo, and no room for it
-    When I put a tool down and press E at the silo
-    Then it says "You took 25 ore" and "nothing is left"
+    When I open the silo with E, drag a tool into it and press E on the ore
+    Then it says "You took 25 ore" and "1 thing left"
+
+  Scenario: What I throw away is gone
+    Given a tool in my open backpack
+    When I drag it to "throw away" and answer yes
+    Then it is gone from my backpack, and nothing lies on the ground

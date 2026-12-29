@@ -269,6 +269,7 @@ public sealed partial class Cell
             Previous = null;
             (DownedAt, CalledAt) = (null, null);
             ForgetAll();
+            ShutBeside();
         }
     }
 }

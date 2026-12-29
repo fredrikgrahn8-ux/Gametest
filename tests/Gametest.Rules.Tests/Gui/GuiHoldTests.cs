@@ -127,14 +127,14 @@ public class GuiHoldTests
         Assert.Equal("or hold [E]: starts over", Shown(left)[0].Aside);
         var open = Shown(left with { BagOpen = true });
         Assert.Equal((GuiKind.Countdown, string.Empty), (open[0].Kind, open[0].Aside));
-        Assert.Equal(GuiDo.PutDown, GuiNow.EDoes(open));
+        Assert.Equal(GuiDo.None, GuiNow.EDoes(open));
     }
 
     // A key that is spent does nothing in the bag either, so it is not the orange one until it is let go.
     [Fact]
     public void ASpentKeyIsNotOrangeInTheBag()
     {
-        var bag = new GuiState { BagOpen = true, Carried = [new(CellThings.Pack, GearPlace.None)], ChosenSlot = 0 };
+        var bag = new GuiState { BagOpen = true, Carried = [new(GearThings.CuttingTorch, GearPlace.None)], ChosenSlot = 0 };
         Assert.Contains(Shown(bag), i => i is { Key: "E", Now: true });
         Assert.DoesNotContain(Shown(bag with { E = EHeld.Over }), i => i.Now);
     }

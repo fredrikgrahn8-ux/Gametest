@@ -317,6 +317,27 @@ public class LedgerCountsTests
         Assert.Empty(counts.ThingOwners["crate-1"]);
     }
 
+    // One thrown away for good and one that no booking of a player's accounts for: only the second is missed.
+    [Fact]
+    public void AThrownThingIsNotNowhere()
+    {
+        LedgerTransferRow[] transfers =
+        [
+            new("place-crate-1", "source:world-placed", "player:1", 1, "crate-1"),
+            new("place-crate-2", "source:world-placed", "player:1", 1, "crate-2"),
+            new("throw-1-1-1-1-9", "player:1", "sink:thrown-away", 1, "crate-1"),
+        ];
+        LedgerBalanceRow[] here = [B("source:world-placed", -1, "crate-1"), B("player:1", 0, "crate-1"), B("sink:thrown-away", 1, "crate-1"), B("source:world-placed", -1, "crate-2")];
+
+        var counts = LedgerCounts.Count([], transfers, [.. here, B("player:1", 1, "crate-2")], 0, 0);
+        Assert.Equal((2, 0, 0, 1), (counts.ThingsMade, counts.ThingsNowhere, counts.ThingsInTwoPlaces, counts.ThingsThrownAway));
+        Assert.Equal((0, 1), (counts.ThingHolders["crate-1"], counts.ThingHolders["crate-2"]));
+        Assert.Empty(counts.ThingOwners["crate-1"]);
+
+        Assert.Equal(1, LedgerCounts.Count([], transfers, [.. here, B("player:1", 0, "crate-2"), B("sink:lost", 1, "crate-2")], 0, 0).ThingsNowhere);
+        Assert.Equal(1, LedgerCounts.Count([], transfers, [.. here, B("player:1", 0, "crate-2"), B("sink:thrown-away", 0, "crate-2")], 0, 0).ThingsNowhere);
+    }
+
     [Fact]
     public void PickedUpGivenAndPutDownAreTheBookedThingTransfersByKeyPrefix()
     {

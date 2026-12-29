@@ -31,6 +31,12 @@ public static class Silo
     /// <summary>The ore the silo holds.</summary>
     public const int Ore = 1000;
 
+    /// <summary>
+    /// The squares of the silo as a box, once it is open: one for all its ore, and the others for things, which share a square
+    /// as in a backpack. Any weight. The AI's first figure of 27 December 2026.
+    /// </summary>
+    public const int Squares = 16;
+
     /// <summary>The id of the silo's thing account, <c>thing:1000000</c>.</summary>
     public const int ThingId = 1_000_000;
 

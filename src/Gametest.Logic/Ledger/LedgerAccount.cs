@@ -1,5 +1,6 @@
 using System.Globalization;
 using Gametest.Logic.Outposts;
+using Gametest.Logic.Work;
 
 namespace Gametest.Logic.Ledger;
 
@@ -18,7 +19,7 @@ public enum AccountKind
     /// <summary>The ground, where things lie: a holder like a player, never below 0, and it holds only things.</summary>
     Ground,
 
-    /// <summary>A thing that holds charge or ore: a holder like a player, never below 0, and it holds only cells or ore; a backpack things too.</summary>
+    /// <summary>A thing that holds charge or ore: a holder like a player, never below 0, and it holds only cells or ore; a backpack and the silo things too.</summary>
     Thing,
 
     /// <summary>Someone in the world who is not a player, with a treasury and a store of its own: a holder of cells and ore, never below 0.</summary>
@@ -44,6 +45,9 @@ public readonly record struct LedgerAccount(AccountKind Kind, string Name)
 
     /// <summary>The text of the bank's vault.</summary>
     public const string Vault = "vault";
+
+    /// <summary>The text of the sink that what a player throws away goes to, for good. What went there is still told of by <see cref="LedgerBook.Things"/>.</summary>
+    public const string ThrownAway = "sink:thrown-away";
 
     private const string PlayerPrefix = "player:";
     private const string SourcePrefix = "source:";
@@ -96,16 +100,19 @@ public readonly record struct LedgerAccount(AccountKind Kind, string Name)
     /// <summary>Whether it is what lies in a backpack (<see cref="Backpacks"/>), left where its owner fell.</summary>
     public bool IsBackpack => Kind == AccountKind.Thing && Backpacks.Is(int.Parse(Name, NumberStyles.None, CultureInfo.InvariantCulture));
 
+    /// <summary>Whether it is what lies in the silo (<see cref="Silo.ThingId"/>): its ore, and the things put in it.</summary>
+    public bool IsSilo => Kind == AccountKind.Thing && Name == Silo.ThingId.ToString(CultureInfo.InvariantCulture);
+
     /// <summary>
     /// Whether an account of this kind may give or take an asset: the ground, a locker and the vault only things; a thing and an actor only cells
-    /// and ore, but a backpack things too, though no backpack; an order only cells and papers; a player, a source and a sink anything.
+    /// and ore, but a backpack and the silo things too, though no backpack; an order only cells and papers; a player, a source and a sink anything.
     /// </summary>
     /// <param name="asset">A valid asset.</param>
     /// <returns>True when it may.</returns>
     public bool Takes(string asset) => Kind switch
     {
         AccountKind.Ground or AccountKind.Locker or AccountKind.Vault => LedgerAssets.IsThing(asset),
-        AccountKind.Thing when IsBackpack => LedgerAssets.BackpackOwner(asset) == 0 && !LedgerAssets.IsPaper(asset),
+        AccountKind.Thing when IsBackpack || IsSilo => LedgerAssets.BackpackOwner(asset) == 0 && !LedgerAssets.IsPaper(asset),
         AccountKind.Thing or AccountKind.Actor => !LedgerAssets.IsSingle(asset),
         AccountKind.Order => asset == LedgerAssets.Cells || LedgerAssets.IsPaper(asset),
         _ => true,

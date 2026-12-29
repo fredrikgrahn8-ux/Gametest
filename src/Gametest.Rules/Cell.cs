@@ -230,7 +230,15 @@ public sealed partial class Cell
     // use, after the init properties are set.
     private SiloJob? siloJob;
 
-    private SiloJob silo => siloJob ??= new SiloJob(Gametest.Logic.Work.Silo.Steps, SideBySide ? Gametest.Logic.Work.Silo.Before : null, TwoHands);
+    private SiloJob silo => siloJob ??= NewSiloJob();
+
+    private SiloJob NewSiloJob() => new(Gametest.Logic.Work.Silo.Steps, SideBySide ? Gametest.Logic.Work.Silo.Before : null, TwoHands);
+
+    // How many of the silo's steps it begins with (BeginSiloAt), done by nobody.
+    private int siloBegunAt;
+
+    // Whether no more of the silo is done than it began with, and it was not taken up from a save: then nothing was done here.
+    private bool SiloIsAsBegun => !siloTaken && (siloJob?.StepsDone ?? 0) <= siloBegunAt;
 
     // The lock's repair, a second job of three steps in order with one hand; made on first use. It opens once the lock
     // has broken (lockBroke, also once mended) and the silo is done; the lock's state is SiloLock.
@@ -312,7 +320,7 @@ public sealed partial class Cell
     /// <summary>
     /// The ore the silo holds in this cell's count: <see cref="Gametest.Logic.Work.Silo.Ore"/> at the start, less the
     /// price of every step finished fast here (<see cref="JobStep.OreLost"/>), what the lift took (<see cref="TakesOre"/>)
-    /// and what was fetched since (<see cref="TryFetchOre"/>), never below 0. A refused booking does not give it back
+    /// and what was fetched since (<see cref="TryFetchOre"/>), plus what was put back (<see cref="TryBesideOre"/>), never below 0. A refused booking does not give it back
     /// (Ruling 8); once the silo is lifted, the ledger's next answer sets the count right.
     /// </summary>
     public int SiloOre { get; private set; } = Gametest.Logic.Work.Silo.Ore;
@@ -358,11 +366,10 @@ public sealed partial class Cell
 
     /// <summary>
     /// Whether the silo holds anything a save must keep: a step of the silo or of the repair finished, the lock or the ore changed, a hand holding ore, or a saved silo taken up. A pristine silo carries nothing, so
-    /// sending it could only overwrite a better row.
+    /// sending it could only overwrite a better row; and one that is as the preset began it (<see cref="BeginSiloAt"/>) is pristine.
     /// </summary>
     public bool SiloWorthSaving => Silo
-        && (siloTaken
-            || siloJob?.StepsDone > 0 || repairJob?.StepsDone > 0
+        && (!SiloIsAsBegun || repairJob?.StepsDone > 0
             || SiloLock != LockRepair.Whole || SiloLockLowered > 0 || lockBroke || SiloOre != Gametest.Logic.Work.Silo.Ore
             || carried.Values.Any(c => c.Ore >= 1));
 
@@ -406,7 +413,8 @@ public sealed partial class Cell
     /// <summary>
     /// <see cref="TakeSiloSave"/> with its reason: <see cref="SiloTake.DoesNotFit"/> for no <see cref="Silo"/>, a silo
     /// that is not valid or whose step order does not fit this cell, and <see cref="SiloTake.WorkedHere"/> when a step
-    /// of the silo or of the repair is finished here. A half step here does not refuse it: the save is taken and the
+    /// of the silo or of the repair is finished here. The steps the silo began with (<see cref="BeginSiloAt"/>) nobody has
+    /// finished: a save is taken over them, also one with fewer done. A half step here does not refuse it: the save is taken and the
     /// half step is done over (<see cref="SiloTakeDidOver"/>).
     /// </summary>
     /// <param name="saved">The saved silo.</param>
@@ -421,19 +429,28 @@ public sealed partial class Cell
 
         List<int> done = [.. saved.Done.Select(d => (int)d)];
         List<int> mended = [.. Enumerable.Range(0, saved.RepairDone)];
-        if (siloJob?.StepsDone > 0 || repairJob?.StepsDone > 0)
+        if ((siloJob?.StepsDone > 0 && !SiloIsAsBegun) || repairJob?.StepsDone > 0)
         {
             return SiloTake.WorkedHere;
         }
 
-        if (!silo.CanRestore(done) || !repair.CanRestore(mended))
+        // The steps it began with are not kept: the save goes on a silo with none done.
+        var fresh = silo.StepsDone > 0 ? NewSiloJob() : silo;
+        if (!fresh.CanRestore(done) || !repair.CanRestore(mended))
         {
             return SiloTake.DoesNotFit;
         }
 
         var didOver = silo.Steps.Concat(repair.Steps).Any(s => s.Progress.TurnsIntoStep > 0);
+        if (ReferenceEquals(safelyOn, siloJob))
+        {
+            safelyOn = fresh;
+        }
+
+        siloJob = fresh;
         silo.Restore(done);
         SiloOre = saved.Ore;
+        siloHeld++;
         if (Repairs)
         {
             repair.Restore(mended);
@@ -466,7 +483,40 @@ public sealed partial class Cell
     public const uint SiloMoveWaitTurns = 5;
 
     /// <summary>
-    /// Forgets the silo and the lock's repair: every piece of their state goes back to a new cell's (the jobs, the ore,
+    /// Begins the silo with its first steps done, by nobody and with nothing lost: the preset's
+    /// (<see cref="Preset.SiloSteps"/>), for a play test of what comes after them. The silo is then as untouched as one with
+    /// none: it is not saved (<see cref="SiloWorthSaving"/>), a save is taken over it (<see cref="TryTakeSiloSave"/>), and a
+    /// silo that is forgotten begins so again (<see cref="ForgetSilo"/>). Called before anybody works it; half a step is done over.
+    /// </summary>
+    /// <param name="steps">How many, 0 to one less than there are: the lift is always left.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="steps"/> is below 0 or all of them.</exception>
+    /// <exception cref="InvalidOperationException">There are steps but no <see cref="Silo"/>, or something is done in it already (<see cref="SiloWorthSaving"/>).</exception>
+    public void BeginSiloAt(int steps)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(steps);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(steps, Gametest.Logic.Work.Silo.Steps.Count);
+        if ((steps > 0 && !Silo) || SiloWorthSaving)
+        {
+            throw new InvalidOperationException("a silo begins with steps done only where there is one, and before anything is done in it");
+        }
+
+        siloBegunAt = steps;
+        BeginSilo();
+    }
+
+    // The silo's job as it begins: none is made while there is nothing to mark in it.
+    private void BeginSilo()
+    {
+        siloJob = null;
+        if (siloBegunAt > 0)
+        {
+            silo.Restore([.. Enumerable.Range(0, siloBegunAt)]);
+        }
+    }
+
+    /// <summary>
+    /// Forgets the silo and the lock's repair: every piece of their state goes back to a new cell's (the jobs, with the steps
+    /// it began with done, <see cref="BeginSiloAt"/>, the ore,
     /// the lock, the ore the hands hold, a saved silo taken, the safe run, the watches and the alarms). The members
     /// stay, but those working the silo lose their hands. The booked ore ledgers are not touched. What each member was
     /// last sent is kept, so the next counting <see cref="Work"/> tells a member still here the fresh silo. The lists of
@@ -475,7 +525,7 @@ public sealed partial class Cell
     /// </summary>
     public void ForgetSilo()
     {
-        siloJob = null;
+        BeginSilo();
         repairJob = null;
         safelyOn = null;
         safelyHand = 0;
@@ -484,6 +534,7 @@ public sealed partial class Cell
         SiloLock = LockRepair.Whole;
         SiloLockLowered = 0;
         SiloOre = Gametest.Logic.Work.Silo.Ore;
+        siloHeld++;
         carried.Clear();
         takesToBookAgain.Clear();
         siloTaken = false;
@@ -1097,7 +1148,8 @@ public sealed partial class Cell
             (byte)JobKindOf(cur),
             Repairs ? SiloLock.Now : null,
             Repairs ? SiloLock.Max : 0,
-            Repairs ? SiloLockLowered : 0);
+            Repairs ? SiloLockLowered : 0,
+            (byte)Math.Min(inTheSilo.Count, byte.MaxValue));
     }
 
     /// <summary>Every <see cref="ThingsEveryTurns"/>th turn each member is sent the crates near it.</summary>
@@ -1408,8 +1460,8 @@ public sealed partial class Cell
     /// <summary>
     /// The carried cell a member's lamp draws from now (<see cref="Lamp.DrawFrom"/>): when its last taken state wanted
     /// the lamp, it was heard within <see cref="LampHeardTurns"/> of <see cref="Turn"/> or its window is known to be gone
-    /// (<see cref="WindowLeft"/>), and it is not downed. 0 when
-    /// the lamp is off or out, and for a player that is not a member.
+    /// (<see cref="WindowLeft"/>), and it is not downed. What is on its way out of the bag is passed over, so
+    /// that its charge stands still. 0 when the lamp is off or out, and for a player that is not a member.
     /// </summary>
     public int LampOf(int playerId) => members.TryGetValue(playerId, out var member) ? LampOf(member) : 0;
 
@@ -1422,7 +1474,7 @@ public sealed partial class Cell
             return 0;
         }
 
-        return Lamp.DrawFrom([.. member.Carried.Where(id => !IsAtDesk(id)).Select(id => (id, KindOf(id), ChargeOf(id)))]);
+        return Lamp.DrawFrom([.. member.Carried.Where(id => !IsOnItsWayOut(id)).Select(id => (id, KindOf(id), ChargeOf(id)))]);
     }
 
     // A thing's kind by its recipe; a crate when the recipe is not known.
@@ -1878,7 +1930,7 @@ public sealed partial class Cell
 
     /// <summary>
     /// The ledger's answer to the booking with <paramref name="key"/>, in <paramref name="turn"/>. Booked applies it:
-    /// ground to backpack, backpack to ground at the place, or backpack to backpack; a member no longer here is left
+    /// ground to backpack, backpack to ground at the place, backpack to backpack, or out of the world; a member no longer here is left
     /// out. Any other answer changes nothing: Lacking on a put-down or a hand-over is not yours, the rest not free. The
     /// thing is no longer pending either way. A Duplicate for a key that was <paramref name="resent"/> is its own
     /// earlier send, booked with its reply lost, and is applied as Booked. Returns a <see cref="BackpackNow"/> for each
@@ -1901,7 +1953,7 @@ public sealed partial class Cell
         List<(int PlayerId, BackpackNow Message)> sent = [];
         if (outcome != BookOutcome.Booked)
         {
-            var refusal = outcome == BookOutcome.Lacking && move.Move != ThingMove.PickUp ? ThingRefusal.NotYours : ThingRefusal.NotFree;
+            var refusal = outcome == BookOutcome.Lacking && move.Move is not (ThingMove.PickUp or ThingMove.FromBox) ? ThingRefusal.NotYours : ThingRefusal.NotFree;
             if (BackpackOf(move.Actor, refusal) is { } refused)
             {
                 sent.Add((move.Actor, refused));
@@ -1913,6 +1965,8 @@ public sealed partial class Cell
         changedAt[thing] = turn;
         SettleLocker(thing, move);
         SettleBank(thing, move);
+        SettleBeside(thing, move);
+        SettleAway(thing, move);
         if (move.Gives && members.TryGetValue(move.Actor, out var giver))
         {
             giver.Carried.Remove(thing);
@@ -1974,6 +2028,7 @@ public sealed partial class Cell
 
         TakeLockers(ledger);
         TakeVault(ledger);
+        TakeSilo(ledger);
 
         // The charges as each member was last shown them, so a member whose charges change is told.
         var chargesBefore = members.ToDictionary(m => m.Key, m => BackpackOf(m.Key)!.ChargesWh!);
@@ -3900,15 +3955,18 @@ internal enum ThingMove
     FromLocker,
     Deposit,
     Withdraw,
+    ToBox,
+    FromBox,
+    Away,
 }
 
 // A booking on its way: its key, the move, who acts, who gets it (the actor for a pick-up) and where it goes down.
 internal sealed record PendingThing(string Key, ThingMove Move, int Actor, int Receiver, int XCm, int ZCm)
 {
     // Whether the actor gives the thing away, and whether the receiver gets it into its hands.
-    public bool Gives => Move is ThingMove.PutDown or ThingMove.Give or ThingMove.ToLocker or ThingMove.Deposit;
+    public bool Gives => Move is ThingMove.PutDown or ThingMove.Give or ThingMove.ToLocker or ThingMove.Deposit or ThingMove.ToBox or ThingMove.Away;
 
-    public bool Gains => Move is ThingMove.PickUp or ThingMove.Give or ThingMove.FromLocker or ThingMove.Withdraw;
+    public bool Gains => Move is ThingMove.PickUp or ThingMove.Give or ThingMove.FromLocker or ThingMove.Withdraw or ThingMove.FromBox;
 
     // Whether it changes what is on the actor's account too.
     public bool AtBank => Move is ThingMove.Deposit or ThingMove.Withdraw;

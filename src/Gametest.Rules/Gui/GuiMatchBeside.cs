@@ -1,0 +1,133 @@
+using Gametest.Logic.Outposts;
+using Gametest.Logic.Things;
+using Gametest.Logic.Work;
+using Gametest.Rules.Protocol;
+
+namespace Gametest.Rules.Gui;
+
+/// <summary>What the client knows of what stands open beside the bag, made into what the screen needs, and what its presses send.</summary>
+public static partial class GuiMatch
+{
+    /// <summary>
+    /// How long the server may say nothing of what is open beside the bag, in milliseconds: it tells once a second. After that it is
+    /// shut here, since a server that fell, or handed the player over, says nothing of it.
+    /// </summary>
+    public const long BesideSilentMs = 5_000;
+
+    /// <summary>What the bag opens with beside it where the player stands: the open silo within reach, also an empty one; none for nothing.</summary>
+    /// <param name="sees">What the client knows.</param>
+    public static BesideKind StandsBeside(ClientSees sees)
+    {
+        ArgumentNullException.ThrowIfNull(sees);
+        return sees is { HasSilo: true, Job.Carried: not null } && IsLifted(sees.Job) && Silo.InReach(sees.XCm, sees.ZCm) ? BesideKind.Silo : BesideKind.None;
+    }
+
+    /// <summary>Whether something is open beside the bag: only with the bag, and for as long as the server tells of it.</summary>
+    /// <param name="sees">What the client knows.</param>
+    public static bool IsBesideOpen(ClientSees sees)
+    {
+        ArgumentNullException.ThrowIfNull(sees);
+        return OpenBeside(sees) is not null;
+    }
+
+    /// <summary>The first filled square beside the bag, which the pointer is to stand on when it opens; null when nothing lies there, or it is shut.</summary>
+    /// <param name="sees">What the client knows.</param>
+    public static int? FirstBeside(ClientSees sees)
+    {
+        ArgumentNullException.ThrowIfNull(sees);
+        return BoxOf(sees).Select(s => (int?)s.Index).FirstOrDefault();
+    }
+
+    /// <summary>The things that lie beside the bag, for <see cref="BagSlots"/> to give each a square that it keeps while the box is open.</summary>
+    /// <param name="told">What the server tells.</param>
+    public static IReadOnlyList<ThingCarried> ThingsBeside(BesideNow told)
+    {
+        ArgumentNullException.ThrowIfNull(told);
+        return [.. told.Things.Select((t, i) => RecipeOf(t.Recipe) is { } recipe ? new ThingCarried(t.Id, recipe, GearPlace.None, told.ChargesWh.ElementAtOrDefault(i)) : null).OfType<ThingCarried>()];
+    }
+
+    /// <summary>
+    /// What is sent when a square goes over to the other side: a press for each thing of a pile, or one for ore. Which of a pile there
+    /// is no room for the server says.
+    /// </summary>
+    /// <param name="sees">What the client knows.</param>
+    /// <param name="spot">The square, by <see cref="Spots"/>.</param>
+    /// <returns>The presses; none for a square where nothing lies, and when nothing is open beside the bag.</returns>
+    public static IReadOnlyList<BesidePress> ToCross(ClientSees sees, int spot)
+    {
+        ArgumentNullException.ThrowIfNull(sees);
+        if (OpenBeside(sees) is not { } open || LiesAt(sees, spot) is not { } lies)
+        {
+            return [];
+        }
+
+        // Out goes always as much ore as there is room for.
+        var way = (byte)(Spots.IsInBag(spot) ? BesideDo.In : BesideDo.Out);
+        return lies.Kind is null
+            ? [new(way, open.Kind, open.Holder, Ore: Spots.IsInBag(spot) ? lies.Ore : 0)]
+            : [.. lies.Ids.Select(id => new BesidePress(way, open.Kind, open.Holder, id))];
+    }
+
+    /// <summary>
+    /// What is sent when a square of the bag is thrown away, once the player has said yes: a message for each thing of a pile, or one for
+    /// ore. The cell that the lamp draws from stays (<see cref="GoesAway"/>).
+    /// </summary>
+    /// <param name="sees">What the client knows.</param>
+    /// <param name="spot">The square, by <see cref="Spots"/>.</param>
+    /// <returns>The messages; none for a square where nothing lies that can be thrown away, and for one that is not the bag's.</returns>
+    public static IReadOnlyList<ThrowAway> ToThrow(ClientSees sees, int spot)
+    {
+        ArgumentNullException.ThrowIfNull(sees);
+        return GoesAway(sees, spot) is not { } goes ? []
+            : goes.Kind is null ? [new(0, goes.Ore)]
+            : [.. goes.Ids.Select(id => new ThrowAway(id))];
+    }
+
+    /// <summary>
+    /// What of a square of the bag can be thrown away, which is what the question names: all that lies there but the cell that the lamp
+    /// draws from, which the server would refuse. Null when that is nothing. What the client knows of the lamp can be a moment old; the
+    /// server decides.
+    /// </summary>
+    /// <param name="sees">What the client knows.</param>
+    /// <param name="spot">The square, by <see cref="Spots"/>.</param>
+    internal static BagSlot? GoesAway(ClientSees sees, int spot)
+    {
+        if (!Spots.IsInBag(spot) || LiesAt(sees, spot) is not { } lies)
+        {
+            return null;
+        }
+
+        var goes = lies with { Ids = [.. lies.Ids.Where(id => id != sees.LampThingId)] };
+        return goes.Kind is null || goes.Ids.Count > 0 ? goes : null;
+    }
+
+    /// <summary>What lies in a square of the bag or beside it, or null.</summary>
+    /// <param name="sees">What the client knows.</param>
+    /// <param name="spot">The square, by <see cref="Spots"/>.</param>
+    internal static BagSlot? LiesAt(ClientSees sees, int spot) => SlotsOf(sees).Concat(BoxOf(sees)).FirstOrDefault(s => s.Index == spot);
+
+    // What is open: only with the bag, and for as long as the server tells of it.
+    private static BesideNow? OpenBeside(ClientSees sees) =>
+        sees is { BagOpen: true, Beside: { Kind: (byte)BesideKind.Silo } open } && sees.NowMs - sees.BesideAtMs < BesideSilentMs ? open : null;
+
+    private static BesideHere? BesideOf(ClientSees sees) =>
+        OpenBeside(sees) is { } open ? new((BesideKind)open.Kind, BagSlotHere.Of(BoxOf(sees), ThingsBeside(open))) : null;
+
+    // All the ore has the first square, whether there is any or not, and the things those after it.
+    private static List<BagSlot> BoxOf(ClientSees sees)
+    {
+        if (OpenBeside(sees) is not { } open)
+        {
+            return [];
+        }
+
+        var things = ThingsBeside(open);
+        var there = things.Select(t => t.Id).ToHashSet();
+        var slots = sees.BesideSlots.Count > 0 ? sees.BesideSlots : new BagSlots().Look(things, 0);
+        return
+        [
+            .. open.Ore > 0 ? [new BagSlot(Spots.BoxFirst, null, [], open.Ore)] : Array.Empty<BagSlot>(),
+            .. slots.Select(s => s with { Index = Spots.BoxFirst - 1 - s.Index, Ids = [.. s.Ids.Where(there.Contains)] }).Where(s => s.Ids.Count > 0 && Spots.IsBeside(s.Index)),
+        ];
+    }
+}

@@ -38,21 +38,21 @@ public class GuiTruthTests
         var noSlot = Assert.Single(Shown(new() { Thing = CrateRecipe.First, Carried = Sixteen }));
         Assert.Equal((string.Empty, "The crate does not fit"), (noSlot.Key, noSlot.Title));
         Assert.Equal(["no room, one slot short"], noSlot.Facts);
-        Assert.Equal("It needs more room in your backpack. Put something down first.", noSlot.Why);
+        Assert.Equal("It needs more room in your backpack. [B] make room.", noSlot.Why);
         var tooHeavy = Assert.Single(Shown(new() { Thing = CrateRecipe.Heavy, Carried = [Torch] }));
         Assert.Equal(["too heavy, 3.5 kg over"], tooHeavy.Facts);
-        Assert.Equal("It is too heavy with what you carry. Put something down first.", tooHeavy.Why);
+        Assert.Equal("It is too heavy with what you carry. [B] make room.", tooHeavy.Why);
         Assert.Equal("E", Shown(new() { Thing = CrateRecipe.First, Carried = [.. Sixteen.Skip(1), Suit with { Place = GearPlace.ChestPlate }] })[0].Key);
     }
 
-    // Ore cannot be put down, and what no bag takes is not helped by putting things down.
+    // Nobody is asked to give up ore, and what no bag takes is not helped by making room.
     [Fact]
-    public void OnlyWhatCanBePutDownIsAskedFor()
+    public void OnlyThingsAreAskedToMakeRoom()
     {
         static string? Why(GuiState state) => Assert.Single(Shown(state)).Why;
 
         Assert.Equal("It is too heavy with what you carry.", Why(new() { Thing = CellThings.Cassette, Ore = 500 }));
-        Assert.Equal("It is too heavy with what you carry. Put something down first.", Why(new() { Thing = CellThings.Cassette, Ore = 500, Carried = [Torch] }));
+        Assert.Equal("It is too heavy with what you carry. [B] make room.", Why(new() { Thing = CellThings.Cassette, Ore = 500, Carried = [Torch] }));
         var forNoBag = new CrateRecipe(1000, 1000, 1000, 30, 300, 1);
         Assert.Equal("It is more than your backpack can hold.", Why(new() { Thing = forNoBag }));
         Assert.Equal("It is more than your backpack can hold.", Why(new() { Thing = forNoBag, Carried = [Torch], Ore = 10 }));
@@ -84,8 +84,10 @@ public class GuiTruthTests
         var state = new GuiState { BagOpen = true, Carried = [Torch, Tool], ChosenSlot = 0, Coming = new(ThingKind.Tool, 3) };
         Assert.Equal((string.Empty, "hands are busy"), Chosen(state));
         Assert.Equal((string.Empty, "done in 3 s"), Chosen(state with { ChosenSlot = 1 }));
-        var putDown = Shown(state with { Carried = [Cassette, Tool] })[^1];
-        Assert.Equal(("E", "put down"), (putDown.Key, putDown.Facts[^2]));
+        // A thing that goes in no place goes nowhere in the bag alone, and nothing is said of it.
+        var cassette = Shown(state with { Carried = [Cassette, Tool] })[^1];
+        Assert.Equal(string.Empty, cassette.Key);
+        Assert.Equal(["0.00 of 10 kWh", "without this 5.0 kg"], cassette.Facts);
 
         // Of two of a kind it is told of one, and the other waits.
         var suits = state with { Carried = [Suit, Suit], Coming = new(ThingKind.Suit, 9) { To = GearPlace.ChestPlate } };

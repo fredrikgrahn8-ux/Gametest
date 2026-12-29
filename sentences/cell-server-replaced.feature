@@ -17,12 +17,12 @@ Feature: A killed or frozen cell server is replaced
 
   Scenario: Nothing about the crate was lost
     Given cell server 1 killed and replaced
-    When I put the crate down and pick it up again
+    When I give the crate to the other player and get it back
     Then both work as before
 
   Scenario: A frozen server's booking is refused
     Given the first window carrying the crate
-    When I freeze cell server 1 and put the crate down while the window stands still
+    When I freeze cell server 1 and make the last press that gives the crate to the other player while the window stands still
     Then after the freeze I still carry the crate in both windows
 
   Scenario: The bot check finds nothing lost and nothing booked by a replaced server
