@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Gametest.Rules.Fights;
 
 namespace Gametest.Rules.Tests;
 
@@ -59,6 +60,17 @@ public partial class ClientWiringTests
         Assert.Contains("stage.Muzzle(shot.Shooter) is not { } from", view, StringComparison.Ordinal);
         Assert.DoesNotContain("Vector3.Up", fight, StringComparison.Ordinal);
         Assert.DoesNotContain("Player", view, StringComparison.Ordinal);
+    }
+
+    // All flash, but only the first few that do in a picture light the ground: the own one, and then the nearest (ShotsShown.Drawn).
+    [Fact]
+    public void OnlySoManyFlashesLightTheGround()
+    {
+        var view = Client("ShotView.cs");
+        Assert.Equal(8, ShotsShown.MostLit);
+        Assert.Contains("lit = 0;\n        foreach (var shot in shots)", view, StringComparison.Ordinal);
+        Assert.Contains("if (lit++ < ShotsShown.MostLit)\n        {\n            (light.Visible,", view, StringComparison.Ordinal);
+        Assert.DoesNotContain("light.Visible,", view.Replace("if (lit++ < ShotsShown.MostLit)\n        {\n            (light.Visible,", "", StringComparison.Ordinal), StringComparison.Ordinal);
     }
 
     // The press and what is told come to the same list, which is looked at once a picture when all stand where they are to be drawn.

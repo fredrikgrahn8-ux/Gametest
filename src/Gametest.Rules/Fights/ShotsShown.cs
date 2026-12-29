@@ -55,6 +55,9 @@ public sealed class ShotsShown
     /// <summary>At most so many are drawn at a time.</summary>
     public const int MostAtATime = 24;
 
+    /// <summary>At most so many flashes light what is round them at a time: a light costs more than all else of a shot.</summary>
+    public const int MostLit = 8;
+
     // For so long a shot that has been told of is known again. A player who goes to another server is told of the same shot by both within a few turns.
     private const int KnownMs = 5_000;
 

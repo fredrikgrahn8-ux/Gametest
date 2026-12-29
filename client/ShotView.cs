@@ -59,6 +59,7 @@ internal sealed partial class ShotView : Node3D
     private Camera3D? camera;
     private float point;
     private float eye = 1;
+    private int lit;
 
     public override void _Ready()
     {
@@ -122,6 +123,7 @@ internal sealed partial class ShotView : Node3D
             free.Push(place);
         }
 
+        lit = 0;
         foreach (var shot in shots)
         {
             if (!places.TryGetValue(shot.Number, out var place))
@@ -211,7 +213,10 @@ internal sealed partial class ShotView : Node3D
         var ahead = to is { } there ? muzzle.DirectionTo(there) : Vector3.Zero;
         flashes.Add(new Transform3D(Basis.FromScale(FlashMetres * (0.6f + (0.4f * left)) * Vector3.One), muzzle + (0.05f * ahead)), Light(Warm, left));
         Streak(muzzle, muzzle + (0.2f * ahead), 0.018f, SparkPoints, Light(Warm, left));
-        (light.Visible, light.Position, light.LightEnergy) = (true, muzzle + (0.12f * ahead), LightEnergy * left / eye);
+        if (lit++ < ShotsShown.MostLit)
+        {
+            (light.Visible, light.Position, light.LightEnergy) = (true, muzzle + (0.12f * ahead), LightEnergy * left / eye);
+        }
     }
 
     // The line is as long as its way lets it: it comes out of the muzzle and goes in where it ends.
