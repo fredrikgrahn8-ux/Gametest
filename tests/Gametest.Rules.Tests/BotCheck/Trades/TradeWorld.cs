@@ -18,7 +18,8 @@ namespace Gametest.Rules.Tests.BotCheck.Trades;
 // is a clock that is let go when someone leaves town.
 //
 // What it leaves out, so that no test here says anything of it: the log, the saves, the reports and the distress signal (the
-// preset has none); an order hung up again when its taker has been gone for five minutes (Cell.OrderToHangUpAgain): here it
+// preset has none, as no fight, no trial and no fallen car); what is fetched from the open silo, put back in it or thrown away,
+// which no bot asks for; the last save that a body whose time is over waits for before it goes; an order hung up again when its taker has been gone for five minutes (Cell.OrderToHangUpAgain): here it
 // stays the taker's; the network's delay, loss and order, and the codec: every message comes whole in the turn it is sent; and
 // a bot's own clock, which is even unless Uneven is asked for.
 internal sealed class TradeWorld
@@ -48,7 +49,9 @@ internal sealed class TradeWorld
     // Players 1, 2, … with a trade each, welcomed at the preset's places, or all at one.
     public TradeWorld(State? welcomedAt, params ITrade[] trades)
     {
-        Assert.False(Preset.Distress || Preset.Crates.Count > 0 || Preset.StartOre > 0, "the preset has something this world leaves out");
+        Assert.False(
+            Preset.Distress || Preset.Crates.Count > 0 || Preset.StartOre > 0 || Preset.Fight || Preset.Trial is not null || Preset.Car,
+            "the preset has something this world leaves out");
         foreach (var number in Preset.Partition.Servers)
         {
             servers[number] = new(number, NewCell());
@@ -122,7 +125,7 @@ internal sealed class TradeWorld
     private static Cell NewCell() => new(Ground.SmallWorld)
     {
         WorkSites = Preset.WorkSites, Silo = Preset.Silo, Disturbs = Preset.Silo, SideBySide = Preset.Silo, TwoHands = Preset.Silo, TakesOre = Preset.Silo,
-        Repairs = Preset.Repair, Outpost = Preset.Outpost, BuoyLine = Preset.BuoyLine,
+        Repairs = Preset.Repair, Outpost = Preset.Outpost, BuoyLine = Preset.BuoyLine, LogOut = Preset.LogOut,
     };
 
     private long NowMs => Now.ToUnixTimeMilliseconds();
@@ -187,6 +190,7 @@ internal sealed class TradeWorld
         Tell(cell.OrderToTell());
         Tell(cell.LockersToTell());
         SendWorld(server);
+        Tell(cell.LeavingToTell());
         foreach (var (to, handOver) in released)
         {
             var latest = cell.Latest(handOver);
@@ -205,6 +209,11 @@ internal sealed class TradeWorld
         if (cell.AsksThings(turn))
         {
             server.Things.Enqueue((turn + lateTurns, turn, ledger.Answer()));
+        }
+
+        foreach (var gone in cell.Leaving(turn))
+        {
+            Tell(cell.Leave(gone));
         }
     }
 
@@ -233,12 +242,12 @@ internal sealed class TradeWorld
         }
     }
 
-    // CellHost.Join, of what the world module answered.
+    // CellHost.Join, of what the world module answered: it has nothing until the ledger has said what it holds.
     private void Join(Server server, int index, State place)
     {
         var id = index + 1;
         server.Cell.SetDay(clock, NowMs);
-        Tell(id, server.Cell.Join(id, place, "abc", (byte)id, Preset.HelmetFor(index)));
+        Tell(id, server.Cell.Join(id, place, "abc", (byte)id, Preset.HelmetFor(index), unheard: true, turn: turn));
         Tell(id, server.Cell.BackpackOf(id)!);
         foreach (var booking in OutpostBookings.StockLocker(id))
         {
@@ -246,11 +255,17 @@ internal sealed class TradeWorld
         }
     }
 
-    // CellHost.Handle, of one that has left.
+    // CellHost.Left, of one whose window is gone: its body stands for its time, and goes in the turn that Cell.Leaving says. One that
+    // was handed over has its body on the other server.
     private void Leave(Server server, int id)
     {
-        server.Forwards.Remove(id);
-        Tell(server.Cell.Leave(id));
+        if (server.Forwards.TryGetValue(id, out var to))
+        {
+            servers[to].Come.Enqueue(() => Leave(servers[to], id));
+            return;
+        }
+
+        server.Cell.WindowLeft(id);
     }
 
     // CellHost.Handle and TakeAtOutpost, of what a bot may send.

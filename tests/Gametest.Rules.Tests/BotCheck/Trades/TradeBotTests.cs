@@ -333,6 +333,23 @@ public class TradeBotTests
         Assert.True(world.IsIn(2));
     }
 
+    // On free land the body outlives its window: the other meets it for half a minute.
+    [Fact]
+    public void TheBodyOfOneThatIsDroppedOutsideTownStandsForHalfAMinute()
+    {
+        var (quiet, other) = (new Stub(Going(AtSilo, Pace.Walk)), new Stub(Going(AtSilo, Pace.Walk)));
+        var world = new TradeWorld(AtSilo, quiet, other);
+        world.Silent(1);
+
+        world.RunUntil(() => quiet.Ended is not null, TimeSpan.FromSeconds(6));
+        world.Run(TimeSpan.FromSeconds(29.5));
+        Assert.True(world.IsIn(1));
+
+        world.Run(TimeSpan.FromSeconds(1));
+        Assert.False(world.IsIn(1));
+        Assert.True(world.IsIn(2));
+    }
+
     [Fact]
     public void OneNotLetInForThirtySecondsEndsAndSaysSo()
     {
