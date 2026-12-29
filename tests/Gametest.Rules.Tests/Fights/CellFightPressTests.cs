@@ -627,6 +627,7 @@ public class CellFightPressTests
     [Theory]
     [InlineData(1, true)]
     [InlineData(2, true)]
+    [InlineData(3, true)]
     [InlineData(4, false)]
     public void WhoHasJustLetGoGetsHisShot(uint later, bool goes)
     {
@@ -669,6 +670,25 @@ public class CellFightPressTests
             Assert.Empty(Works(cell, turn, holds: true));
         }
 
+        Assert.Equal(fired, ShotTurnOf(cell, One));
+    }
+
+    // The press is older than one who lets go has: he is seen at work first in the turn the pause ends, and is told so in that turn.
+    [Fact]
+    public void AnOldPressIsRefusedAtOnceByHandsAtWork()
+    {
+        var (cell, turn) = AtTheSilo();
+        var fired = turn + 1;
+        Assert.Equal([(One, Went(1))], Presses(cell, fired, One, 1));
+        Run(cell, fired, Pause - Kept - 1);
+        Assert.Empty(Presses(cell, fired + Pause - Kept, One, 2));
+        for (turn = fired + Pause - Kept + 1; turn < fired + Pause; turn++)
+        {
+            Assert.Empty(Works(cell, turn, holds: false));
+        }
+
+        Assert.Equal([(One, No(2, FightRefusal.HandsBusy))], Works(cell, fired + Pause, holds: true));
+        Assert.Empty(Works(cell, fired + Pause + 1, holds: false));
         Assert.Equal(fired, ShotTurnOf(cell, One));
     }
 

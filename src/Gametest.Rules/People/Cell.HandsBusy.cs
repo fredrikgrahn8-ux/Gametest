@@ -18,6 +18,7 @@ public sealed partial class Cell
         members.TryGetValue(playerId, out var member)
         && (HoldsTheWork(member) || safelyHand == playerId || member.Beside != BesideKind.None);
 
+    // Also at a silo that is finished: it is the work that must be let go, so whoever still holds it as the last step ends fires nothing yet.
     private bool HoldsTheWork(Member member) =>
         Silo && member.Working && IsHeard(member) && Gametest.Logic.Work.Silo.InReach(member.State.XCm, member.State.ZCm);
 

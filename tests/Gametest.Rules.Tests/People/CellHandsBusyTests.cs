@@ -17,9 +17,9 @@ public class CellHandsBusyTests
 
     private static State At(int x) => new(Silo.XCm + x, Silo.ZCm, 0);
 
-    private static Cell World(int apartCm = TwentyMetres, bool silo = true)
+    private static Cell World(int apartCm = TwentyMetres, bool silo = true, bool twoHands = true)
     {
-        var cell = new Cell(Ground.SmallWorld) { Silo = silo, SideBySide = true, TwoHands = true };
+        var cell = new Cell(Ground.SmallWorld) { Silo = silo, SideBySide = true, TwoHands = twoHands };
         cell.Join(1, AtIt, "abc");
         cell.Join(2, At(AtIt.XCm - Silo.XCm - apartCm), "abc");
         Assert.Equal(2, cell.Mark(1, cell.Turn));
@@ -135,6 +135,28 @@ public class CellHandsBusyTests
         Assert.False(cell.JobOf(1)!.Working);
         Assert.True(cell.HandsAreBusy(1));
         Assert.Null(cell.Fire(1));
+    }
+
+    // It is done, and he holds on. That is meant: the work must be let go, and until it is nothing is fired.
+    [Fact]
+    public void HeldAtASiloThatIsFinishedIsWorkUntilItIsLetGo()
+    {
+        var cell = World(twoHands: false);
+        var turn = 0u;
+        while (cell.JobOf(1)!.StepsDone < Silo.Steps.Count)
+        {
+            Assert.True(turn < 3_000, "he never finished it");
+            Turn(cell, ++turn, holds: true);
+        }
+
+        Turn(cell, ++turn, holds: true);
+        Assert.False(cell.JobOf(1)!.Working);
+        Assert.True(cell.HandsAreBusy(1));
+        Assert.Null(cell.Fire(1));
+
+        Turn(cell, ++turn, holds: false);
+        Assert.False(cell.HandsAreBusy(1));
+        Assert.NotNull(cell.Fire(1));
     }
 
     [Fact]
