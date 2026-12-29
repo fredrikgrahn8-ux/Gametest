@@ -17,6 +17,8 @@ public class MoneyGatesTests
         (LedgerAssets.Cells, "starting kit", "source:starting-kit", "thing:7"),
         (LedgerAssets.Cells, "world charged", "source:world-charged", "thing:7"),
         (LedgerAssets.Cells, "burned", "thing:7", "sink:burned"),
+        (LedgerAssets.Cells, "thrown away", "thing:7", "sink:thrown-away"),
+        (LedgerAssets.Ore, "thrown away", "player:1", "sink:thrown-away"),
         (LedgerAssets.Ore, "world filled", "source:world-ore", Silo),
         (LedgerAssets.Ore, "lost working fast", Silo, "sink:lost"),
     ];

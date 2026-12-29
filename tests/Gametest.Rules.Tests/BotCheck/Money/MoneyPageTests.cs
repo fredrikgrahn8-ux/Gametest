@@ -17,7 +17,7 @@ public class MoneyPageTests
     private static readonly PageStamp Stamp = new(151, "b7cc456bdeadbeef", new(2027, 1, 3, 19, 42, 0, TimeSpan.FromHours(1)), new(0, 10, 48), 1);
     private static readonly BookedBy By = new(1, 10);
 
-    // Each public booking method of the outpost, the things and the backpacks, called once.
+    // Each public booking method of the outpost, the things, the open silo and the backpacks, called once.
     private static readonly Dictionary<string, IReadOnlyList<BookRequest>> Bookings = new(StringComparer.Ordinal)
     {
         [nameof(OutpostBookings.BuyersTreasury)] = [OutpostBookings.BuyersTreasury()],
@@ -38,10 +38,16 @@ public class MoneyPageTests
         [nameof(ThingBookings.FillSilo)] = [ThingBookings.FillSilo()],
         [nameof(ThingBookings.LoseOre)] = [ThingBookings.LoseOre(1, 100)],
         [nameof(ThingBookings.TakeOre)] = [ThingBookings.TakeOre(1, 100)],
+        [nameof(ThingBookings.FetchOre)] = [ThingBookings.FetchOre(1, 50, 100, By, 1)],
         [nameof(ThingBookings.Place)] = [ThingBookings.Place(7, 0, 0)],
         [nameof(ThingBookings.PickUp)] = [ThingBookings.PickUp(7, 1, 1)],
         [nameof(ThingBookings.PutDown)] = [ThingBookings.PutDown(7, 1, 1, 0, 0)],
         [nameof(ThingBookings.Give)] = [ThingBookings.Give(7, 1, 2, 1)],
+        [nameof(BoxBookings.In)] = [BoxBookings.In(1, 7, By, 1)],
+        [nameof(BoxBookings.Out)] = [BoxBookings.Out(1, 7, By, 1)],
+        [nameof(BoxBookings.OreIn)] = [BoxBookings.OreIn(1, 50, 100, By, 1)],
+        [nameof(BoxBookings.ThrowAway)] = [BoxBookings.ThrowAway(1, 7, 1_000, By, 1)],
+        [nameof(BoxBookings.ThrowOreAway)] = [BoxBookings.ThrowOreAway(1, 50, By, 1)],
         [nameof(BackpackBookings.First)] = [BackpackBookings.First(1)],
         [nameof(BackpackBookings.Leave)] = [BackpackBookings.Leave(Backpacks.IdOf(1, 1), true, (0, 0), 100, [7], By, 1)],
         [nameof(BackpackBookings.Take)] = [BackpackBookings.Take(Backpacks.IdOf(1, 1), 100, [7], 2, 100, [7], By, 1)],
@@ -52,7 +58,7 @@ public class MoneyPageTests
     [InlineData("en")]
     public void EveryWayAndEndingHasWords(string language)
     {
-        Type[] books = [typeof(OutpostBookings), typeof(ThingBookings), typeof(BackpackBookings)];
+        Type[] books = [typeof(OutpostBookings), typeof(ThingBookings), typeof(BoxBookings), typeof(BackpackBookings)];
         var methods = books.SelectMany(b => b.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)).Select(m => m.Name);
         Assert.Equal(methods.Order(StringComparer.Ordinal), Bookings.Keys.Order(StringComparer.Ordinal));
 

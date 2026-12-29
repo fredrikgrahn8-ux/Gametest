@@ -1,6 +1,7 @@
 using Gametest.Logic.Ledger;
 using Gametest.Logic.Outposts;
 using Gametest.Logic.Work;
+using Gametest.Rules.Ledger;
 
 namespace Gametest.Rules.BotCheck.Money;
 
@@ -18,8 +19,10 @@ public static class MoneyGates
         (LedgerAssets.Cells, "starting kit", "source:starting-kit", IsChargedThing),
         (LedgerAssets.Cells, "world charged", "source:world-charged", IsChargedThing),
         (LedgerAssets.Cells, "burned", "sink:burned", IsChargedThing),
+        (LedgerAssets.Cells, MoneyWords.ThrownAway, BoxBookings.ThrownAway, IsChargedThing),
         (LedgerAssets.Ore, "world filled", "source:world-ore", IsSilo),
         (LedgerAssets.Ore, "lost working fast", "sink:lost", IsSilo),
+        (LedgerAssets.Ore, MoneyWords.ThrownAway, BoxBookings.ThrownAway, IsPlayer),
     ];
 
     /// <summary>Whether a leg goes where its reason says: only what leaves a source or enters a sink, or goes back through one, can go astray here.</summary>
@@ -47,6 +50,8 @@ public static class MoneyGates
 
     /// <summary>Whether an account is a sink: what it gets is gone.</summary>
     internal static bool IsSink(string account) => account.StartsWith("sink:", StringComparison.Ordinal);
+
+    private static bool IsPlayer(LedgerAccount account) => account.Kind == AccountKind.Holder;
 
     private static bool IsBuyer(LedgerAccount account) => account is { Kind: AccountKind.Actor, Name: Buyer.Name };
 

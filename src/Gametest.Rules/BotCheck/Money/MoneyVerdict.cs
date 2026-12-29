@@ -49,6 +49,7 @@ public static class MoneyVerdict
                 : Text($"{thingsAstray} {Say(language, "saker finns på två ställen eller ingenstans.", "things are in two places or nowhere.")}"));
         }
 
+        reasons.AddRange(OfWhatWasThrownAway(cells, ore, notes, language));
         reasons.AddRange(OfTheThings(notes, language).Concat(notes.Faults.Select(f => WordsOf(f, language))));
         reasons.AddRange(notes.Unreadable.Select(n => Say(
             language,
@@ -146,6 +147,27 @@ public static class MoneyVerdict
                 ? $"{purse} {Say(language, "har fått tillbaka mer än den gav", "has got back more than it gave")}: {much}."
                 : $"{purse} {Say(language, "har gett tillbaka mer än det tog", "has given back more than it took")}: {much}.";
     });
+
+    // It is in no place, and no sum misses it: it went a way that the game has. But no bot goes it.
+    private static IEnumerable<string> OfWhatWasThrownAway(MoneyRound cells, MoneyRound ore, MoneyNotes notes, string language)
+    {
+        long Thrown(MoneyRound round) => round.UsedUp.Where(l => l.Way == MoneyWords.ThrownAway).Sum(l => l.Amount);
+        string Reason(string what, bool isOne) => $"{what} {Say(language, "slängdes, och det gör ingen bott.", $"{(isOne ? "was" : "were")} thrown away, which no bot does.")}";
+        if (notes.ThingsThrownAway is > 0 and var things)
+        {
+            yield return Reason(Text($"{things} {(things == 1 ? Say(language, "sak", "thing") : Say(language, "saker", "things"))}"), things == 1);
+        }
+
+        if (Thrown(cells) is > 0 and var wh)
+        {
+            yield return Reason(MoneyWords.Amount(wh, LedgerAssets.Cells, language), wh == Logic.Things.CellThings.WhPerCell);
+        }
+
+        if (Thrown(ore) is > 0 and var lumps)
+        {
+            yield return Reason(MoneyWords.Amount(lumps, LedgerAssets.Ore, language), isOne: true);
+        }
+    }
 
     private static IEnumerable<string> OfTheThings(MoneyNotes notes, string language)
     {

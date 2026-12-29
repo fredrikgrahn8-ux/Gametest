@@ -25,6 +25,9 @@ public static class MoneyWords
     /// <summary>The reason of the bookings that sell to the buyer.</summary>
     internal const string AtTheCounter = "sold at the counter";
 
+    /// <summary>The reason of the bookings of what is thrown away for good: a thing with its charge, or ore.</summary>
+    internal const string ThrownAway = "thrown away";
+
     private const char Minus = '\u2212';
 
     private static readonly Dictionary<string, (string Swedish, string English)> Ways = new(StringComparer.Ordinal)
@@ -41,6 +44,9 @@ public static class MoneyWords
         ["world filled"] = ("Fyllt i silon när världen började", "Filled into the silo at the world's start"),
         ["lost working fast"] = ("Spillt när silon tömdes fort", "Lost working fast"),
         ["lifted aboard"] = ("Lyft ur silon", "Lifted out of the silo"),
+        ["fetched from the silo"] = ("Hämtat ur den öppna silon", "Fetched from the open silo"),
+        ["put back in the silo"] = ("Lagt tillbaka i silon", "Put back in the silo"),
+        [ThrownAway] = ("Slängt", "Thrown away"),
         ["handed out for the trial"] = ("Utdelat för ett prov", "Handed out for a trial"),
         ["left where its owner fell"] = ("Lämnat där någon föll", "Left where its owner fell"),
         ["taken from a backpack"] = ("Taget ur en ryggsäck", "Taken from a backpack"),

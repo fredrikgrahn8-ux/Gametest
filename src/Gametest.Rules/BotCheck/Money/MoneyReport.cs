@@ -59,6 +59,7 @@ public sealed record MoneyReport(string Page, string Text, string? Missing, stri
             Unreadable = diary.Unreadable,
             Twice = diary.Twice,
             Faults = run.Faults,
+            ThingsThrownAway = counts.ThingsThrownAway,
             PapersAstray = PapersAstray(rows),
             ThingBookingsOff = rest.OneSided,
             ThingsOffTheirPlaces = rest.BalancesDiffer + rest.OutOfBounds > 0,

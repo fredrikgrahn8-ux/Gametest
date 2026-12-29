@@ -1,4 +1,7 @@
+using System.Globalization;
 using Gametest.Logic.Ledger;
+using Gametest.Logic.Outposts;
+using Gametest.Logic.Things;
 using Gametest.Rules.BotCheck;
 using Gametest.Rules.BotCheck.Money;
 using Gametest.Rules.BotCheck.Trades;
@@ -260,6 +263,36 @@ public class MoneyReportTests
         Assert.False(report.IsGreen);
         Assert.Equal("THE SUM HOLDS, BUT THE EVENING IS NOT RIGHT.\nThe charge in the things does not add up.\n", report.Verdict);
         Assert.Contains("<li>Laddningen i sakerna går inte ihop.</li>", report.Page, StringComparison.Ordinal);
+    }
+
+    // A player may throw away what it has, and no bot does: the sum holds, and a thing, its charge or some ore is gone.
+    [Fact]
+    public void WhatIsThrownAwayIsRed()
+    {
+        var evening = MoneyRows.Evening;
+        var (pack, wh) = evening.Balances.Where(b => b is { Account: "player:1", Balance: 1 } && LedgerAssets.IsThing(b.Asset)).Select(b => int.Parse(b.Asset["crate-".Length..], CultureInfo.InvariantCulture))
+            .Select(id => (Thing: id, Wh: (int)evening.Balances.Where(b => b.Account == LedgerAccount.Thing(id) && b.Asset == LedgerAssets.Cells).Sum(b => b.Balance))).Single(t => t.Wh > 0);
+
+        var report = Of(evening.Booked(BoxBookings.ThrowAway(1, pack, wh, new(1, 10), 1)).Booked(BoxBookings.ThrowOreAway(2, 23, new(1, 10), 1)), Written);
+
+        Assert.False(report.IsGreen);
+        Assert.Equal(
+            string.Create(CultureInfo.InvariantCulture, $"THE SUM HOLDS, BUT THE EVENING IS NOT RIGHT.\n1 thing was thrown away, which no bot does.\n{wh / 1000m:0.000} cells were thrown away, which no bot does.\n23 ore was thrown away, which no bot does.\n"),
+            report.Verdict);
+        Assert.Contains("<li>1 sak slängdes, och det gör ingen bott.</li>", report.Page, StringComparison.Ordinal);
+        Assert.Contains("<li>23 malm slängdes, och det gör ingen bott.</li>", report.Page, StringComparison.Ordinal);
+    }
+
+    // A tool holds no charge: with it goes nothing that any sum counts.
+    [Fact]
+    public void AToolThrownAwayIsRedThoughNoSumMissesIt()
+    {
+        var tool = MoneyRows.Evening.Balances.Where(b => b is { Account: "player:1", Balance: 1 } && LedgerAssets.IsThing(b.Asset)).Select(b => int.Parse(b.Asset["crate-".Length..], CultureInfo.InvariantCulture))
+            .Single(id => Locker.RecipeOf(id) == GearThings.TestTool);
+
+        var report = Of(MoneyRows.Evening.Booked(BoxBookings.ThrowAway(1, tool, 0, new(1, 10), 1)), Written);
+
+        Assert.Equal("THE SUM HOLDS, BUT THE EVENING IS NOT RIGHT.\n1 thing was thrown away, which no bot does.\n", report.Verdict);
     }
 
     // It moves what a thing holds by a booking that moves no charge.

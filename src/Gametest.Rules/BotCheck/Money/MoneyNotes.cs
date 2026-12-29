@@ -12,6 +12,9 @@ public sealed record MoneyNotes
     /// <summary>What went wrong around the evening.</summary>
     public IReadOnlyList<MoneyFault> Faults { get; init; } = [];
 
+    /// <summary>How many things were thrown away for good. A player may, and no bot does.</summary>
+    public int ThingsThrownAway { get; init; }
+
     /// <summary>How many orders' papers are in two hands or nowhere.</summary>
     public int PapersAstray { get; init; }
 
