@@ -75,6 +75,12 @@ public partial class MatchScreen : Control
     /// <param name="spot">The place, by <see cref="Spots"/>, or null for none of them.</param>
     public void Point(int? spot) => view.PointsAt = spot;
 
+    /// <summary>Shows what the pointer in the world is on, beside it, from now on.</summary>
+    /// <param name="says">The words, in one line or two; null for none.</param>
+    /// <param name="at">Where the pointer is.</param>
+    /// <returns>Whether they are on the screen: beside other words there can be no room for them.</returns>
+    public bool Points(string? says, Vector2 at) => view.ShowPointed(says, at) && Visible;
+
     /// <summary>What is at a place in the open bag, by <see cref="Spots"/>, or null for nothing.</summary>
     /// <param name="at">The place.</param>
     public int? SlotAt(Vector2 at) => view.SlotAt(at);

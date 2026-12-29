@@ -1,5 +1,6 @@
 using Gametest.Client.Gui;
 using Gametest.Logic.Work;
+using Gametest.Rules.Gui;
 using Godot;
 
 namespace Gametest.Client;
@@ -48,6 +49,11 @@ public partial class SiloView : Node3D
 
     /// <summary>The box: whoever draws the silo in another form does it in its place, and hides it by its layers.</summary>
     internal MeshInstance3D Box => box;
+
+    /// <summary>The box round it for the pointer, or null while it is not drawn.</summary>
+    internal PointedBox? Pointed => box.Visible && box.Position - (Size.Y / 2 * Vector3.Up) is var foot
+        ? new(new(PointedKind.Silo), new(foot.X, foot.Y, foot.Z), Size.X, Size.Y, Size.Z)
+        : null;
 
     /// <summary>The name as the quiet screen has it, or as it was made.</summary>
     /// <param name="quiet">Whether the quiet screen is up.</param>

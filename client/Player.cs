@@ -1,6 +1,7 @@
 using Gametest.Client.Gui;
 using Gametest.Logic;
 using Gametest.Rules.Bodies;
+using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
 using Godot;
 
@@ -33,6 +34,8 @@ public partial class Player : Node3D
     private NameLook? look;
     private string doing = "";
     private string? named;
+    private bool isWorthAName;
+    private bool isPointedAt;
     private (string? Named, string Doing, int Number)? said;
 
     public void ShowId(int playerId)
@@ -55,10 +58,32 @@ public partial class Player : Node3D
     internal void ShowName(string? name, bool shows, Camera3D seenBy)
     {
         (look ??= new NameLook(Label)).Be(name is not null, seenBy);
-        Label.Visible = shows;
+        isWorthAName = shows;
+        Label.Visible = shows && !isPointedAt;
         named = name;
         SayName();
         KeepNameClear(seenBy, false);
+    }
+
+    /// <summary>Whether the player's name stands beside the pointer: then it is not over the head as well.</summary>
+    internal bool IsPointedAt
+    {
+        set
+        {
+            if (isPointedAt != value)
+            {
+                isPointedAt = value;
+                Label.Visible = isWorthAName && !value;
+            }
+        }
+    }
+
+    /// <summary>The box round the player for the pointer, as the player is drawn: only in the highland's look does one lie down, and the plain body stands on.</summary>
+    /// <param name="groundAt">The height of the drawn ground, by x and z.</param>
+    internal PointedBox Pointed(Func<float, float, float> groundAt)
+    {
+        var feet = new System.Numerics.Vector3(Position.X, Position.Y, Position.Z);
+        return Lies is { } lies && !IsPlain ? GuiPointed.Lying(Number, feet, lies, groundAt) : GuiPointed.Standing(Number, feet);
     }
 
     /// <summary>

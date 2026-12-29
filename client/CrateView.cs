@@ -1,6 +1,7 @@
 using Gametest.Client.Gui;
 using Gametest.Logic.Things;
 using Gametest.Rules;
+using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
 using Godot;
 
@@ -30,6 +31,23 @@ public partial class CrateView : Node3D
 
     /// <summary>The boxes that are shown, each with what it is and its own number: whoever draws them in other forms does it in their places, and hides them by their layers.</summary>
     internal IEnumerable<(MeshInstance3D Box, CrateRecipe Recipe, int Id)> Shown => shown;
+
+    /// <summary>
+    /// A box round each thing that is drawn so near a place that it can be pointed at. One whose own form is not there yet is not drawn, nor its name; one that has it is turned as that is.
+    /// </summary>
+    /// <param name="near">The place.</param>
+    internal IEnumerable<PointedBox> BoxesNear(Vector3 near)
+    {
+        foreach (var (box, recipe, id) in shown)
+        {
+            var isDressed = box.Layers == 0;
+            if (box.Visible && box.Position.DistanceTo(near) <= Pointing.FarthestMetres + 1 && !(isDressed && box.GetNode<Label3D>("Label").Layers == 0))
+            {
+                var foot = box.Position - (recipe.HeightMm / (2 * MmPerMetre) * Vector3.Up);
+                yield return GuiPointed.Thing(id, recipe, new(foot.X, foot.Y, foot.Z), isDressed ? -Mathf.RadToDeg(LandThings.Turn(id)) : 0);
+            }
+        }
+    }
 
     /// <summary>Shows exactly these crates: reuses the boxes it has, makes more when needed and hides the rest.</summary>
     /// <param name="things">The newest message, an empty one clearing every crate; one older than the last shown is ignored.</param>

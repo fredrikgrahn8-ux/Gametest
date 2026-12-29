@@ -15,6 +15,8 @@ public partial class GuiView : Control
     private IReadOnlyList<GuiItem> items = [];
     private Rect2 target;
     private BagPlaces? places;
+    private IReadOnlyList<GuiMark> laid = [];
+    private (string Says, Vector2 At)? pointed;
     private Control veil = null!;
     private BackBufferCopy world = null!;
     private Control shadow = null!;
@@ -160,6 +162,22 @@ public partial class GuiView : Control
         return rows.Count > 0 && rows.Aggregate((a, b) => a.Merge(b)).HasPoint(at);
     }
 
+    /// <summary>Shows what the pointer in the world is on, beside it. The rest is not laid out anew for it: the pointer moves in every picture.</summary>
+    /// <param name="says">The words, in one line or two; null for none.</param>
+    /// <param name="at">Where the pointer is, in the view's pixels.</param>
+    /// <returns>Whether the words are on the screen.</returns>
+    internal bool ShowPointed(string? says, Vector2 at)
+    {
+        (string Says, Vector2 At)? now = says is null ? null : (says, at.Round());
+        if (now != pointed)
+        {
+            pointed = now;
+            Put();
+        }
+
+        return Marks.Any(m => m.Part == GuiPart.Pointed);
+    }
+
     /// <summary>Shows the start's screen from now on, over all of the window, and no items.</summary>
     /// <param name="now">How far it has come.</param>
     internal void ShowStart(StartNow now)
@@ -221,14 +239,13 @@ public partial class GuiView : Control
         }
 
         var before = places;
-        IReadOnlyList<GuiMark> marks;
         if (start is { } from)
         {
-            (marks, places) = (GuiLayout.OfStart(Size, from), null);
+            (laid, places) = (GuiLayout.OfStart(Size, from), null);
         }
         else
         {
-            (marks, places) = GuiLayout.Of(items, Size, target, FigureIsRight, PointsAt);
+            (laid, places) = GuiLayout.Of(items, Size, target, FigureIsRight, PointsAt);
         }
 
         if (BagPlaces.HaveMoved(before, places))
@@ -236,6 +253,17 @@ public partial class GuiView : Control
             SquaresMove?.Invoke();
         }
 
+        Put();
+    }
+
+    private void Put()
+    {
+        if (ink is null || Size.X < 1 || Size.Y < 1)
+        {
+            return;
+        }
+
+        var marks = pointed is { } on && start is null ? [.. laid, .. GuiLayout.OfPointed(on.Says, on.At, Size, laid)] : laid;
         Leave(marks);
         foreach (var mark in marks)
         {
@@ -261,7 +289,7 @@ public partial class GuiView : Control
         }
     }
 
-    // What is gone fades, but never through what comes in its place: then it is away before that is seen.
+    // What is gone fades, but never through what comes in its place: then it is away before that is seen. What the pointer was on goes at once.
     private void Leave(IReadOnlyList<GuiMark> marks)
     {
         var names = marks.Select(m => (m.Part, m.Name)).ToHashSet();
@@ -269,7 +297,7 @@ public partial class GuiView : Control
         foreach (var (key, mark) in shown.Where(s => !names.Contains(s.Key)).ToList())
         {
             mark.Wanted = false;
-            if (parts.Contains(key.Part) || marks.Any(m => m.Box.Intersects(mark.Mark.Box)))
+            if (key.Part == GuiPart.Pointed || parts.Contains(key.Part) || marks.Any(m => m.Box.Intersects(mark.Mark.Box)))
             {
                 shown.Remove(key);
             }

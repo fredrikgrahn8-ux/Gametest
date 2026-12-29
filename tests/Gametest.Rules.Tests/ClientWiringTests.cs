@@ -281,6 +281,70 @@ public partial class ClientWiringTests
         Assert.Contains("\n        pointerBack.Picture();\n", InMouse("private void LookAtMouse("), StringComparison.Ordinal);
     }
 
+    // Every picture would cost more than it is worth: the ground is asked a height for each metre of the way.
+    [Fact]
+    public void PointingIsAskedAtMostEveryFiftyMilliseconds()
+    {
+        Assert.Equal(50, Pointing.EveryMs);
+        InOrder(InMouse("private void LookAtPointed(long now)"), ["else if (now - pointedAtMs >= Pointing.EveryMs)\n        {\n            pointedAtMs = now;\n", "IsUnder(pointerAt!.Value);", "GuiPointed.Says(sees, on);", "pointed = pointedSays is null ? default : on;"]);
+        Assert.Single(ClientProject.Code().SelectMany(f => f.Text.Split("Pointing.At(").Skip(1)));
+        Assert.Single(MatchFiles.SelectMany(f => f.Split(" IsUnder(pointerAt").Skip(1)));
+        Assert.Equal(2, MatchFiles.Sum(f => f.Split("pointedAtMs = ").Length - 1));
+
+        // After the camera and everybody have their places in the picture: a name would else be of what the pointer was on in the one before.
+        InOrder(In(Match, "public override void _Process(double delta)"), ["        PlaceCamera();\n", "                node.Place(OnGround(", "        FollowTarget();\n        LookAtPointed((long)now);\n"]);
+    }
+
+    // Nor before the match is seen, in a drawn timeline, without a line, while the gamepad plays or a button is down, nor with the pointer outside the window: the words go in the same picture.
+    [Fact]
+    public void NoHoverWithoutTheControls()
+    {
+        var points = Mouse[Mouse.IndexOf("private bool PointsAtTheWorld => ", StringComparison.Ordinal)..].ReplaceLineEndings("\n");
+        points = points[..points.IndexOf(";\n", StringComparison.Ordinal)];
+        foreach (var when in new[] { "Plays", "start?.IsSeen != false", "timeline is null", "lostBecause is null", "!finished", "!gamepadPlays", "!mouseHand.IsDown", "pointerAt is { } at" })
+        {
+            Assert.Contains(when, points, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("||", points, StringComparison.Ordinal);
+        Assert.Contains("private bool Plays => !smoke && hasControls && land?.IsCovered != true;", Match, StringComparison.Ordinal);
+        Assert.Contains("if (!PointsAtTheWorld)\n        {\n            (pointed, pointedSays) = (default, null);\n        }", InMouse("private void LookAtPointed(long now)"), StringComparison.Ordinal);
+
+        // Out of the window, also of one that has not the controls, and until it moves in one that gets them.
+        var told = In(Match, "public override void _Notification(int what)");
+        Assert.InRange(told.IndexOf("if (what == NotificationWMMouseExit)\n        {\n            pointerAt = null;\n", StringComparison.Ordinal), 1, told.IndexOf("if (smoke || slot is null || timeline is not null)", StringComparison.Ordinal));
+        Assert.Contains("pointerAt = null;", In(Match, "private void SetControls(bool value)"), StringComparison.Ordinal);
+    }
+
+    // On the bag, the silo's squares and the rows the pointer is theirs. After a drag it is where it is put back, and not where the drag held it.
+    [Fact]
+    public void NoHoverOnAWindow()
+    {
+        Assert.Contains("&& screen?.IsOnWindow(at) == false;", Mouse, StringComparison.Ordinal);
+        InOrder(InMouse("private void Moves("), ["if (Input.MouseMode != Input.MouseModeEnum.Captured)", "pointerBack.Place(motion.Position.X, motion.Position.Y);", "pointerAt = new Vector2(x, y);", "pointerBack.Moved("]);
+        Assert.Contains("wentDownAt = at;\n            pointerAt = at;\n", InMouse("private void GoesDown("), StringComparison.Ordinal);
+    }
+
+    // The name is in one place and not in two, and with the old screen the line over the head stays, which says more.
+    [Fact]
+    public void WhoIsPointedAtHasNoNameOverTheHeadToo()
+    {
+        Assert.Contains("other.Node.IsPointedAt = isShown && !oldScreen && pointed == new Pointed(PointedKind.Player, id);", InMouse("private void LookAtPointed(long now)"), StringComparison.Ordinal);
+        var player = ClientProject.RepoFile("client", "Player.cs");
+        Assert.Contains("Label.Visible = shows && !isPointedAt;", player, StringComparison.Ordinal);
+        Assert.Contains("Label.Visible = isWorthAName && !value;", player, StringComparison.Ordinal);
+    }
+
+    // The camera sees over walls and round corners: the character's own line is the server's, and past what is drawn. One's own figure has no box, and so the pointer goes through it.
+    [Fact]
+    public void WhatIsPointedAtIsSeenByTheCharacterToo()
+    {
+        var under = InMouse("private Pointed IsUnder(Vector2 at)");
+        InOrder(under, ["Pointing.At(Plain(from), Plain(way), pixelAtOne, boxes, GroundAt, Free, CharacterSees);", "Math.Min((float)walls(one, other), outpost.View.Free(one, other));", "SolidWorld.Of(welcome?.Silo ?? false, welcome?.Outpost ?? false, welcome?.Car ?? false)", "return Pointing.IsInSight(solids, Ground.SmallWorld, stands, Pointing.SeenAt(box.What, (", "&& Pointing.IsSeenFrom(Plain(eyes), box.What, boxes, GroundAt, Free);"]);
+        Assert.DoesNotContain("own.", under, StringComparison.Ordinal);
+        Assert.DoesNotContain("car", under.Replace("welcome?.Car", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void NobodyWalksInAWorldThatIsGone()
     {

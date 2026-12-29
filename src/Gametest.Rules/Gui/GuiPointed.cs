@@ -1,0 +1,106 @@
+using System.Numerics;
+using Gametest.Logic;
+using Gametest.Logic.Outposts;
+using Gametest.Logic.Things;
+using Gametest.Logic.Work;
+using Gametest.Rules.Bodies;
+using Gametest.Rules.Protocol;
+
+namespace Gametest.Rules.Gui;
+
+/// <summary>
+/// What stands beside the pointer: the name of what it is on, and never more than that. Of a person it is what stands over the head, so how it is with one who lies there or
+/// leaves too; not whether they are a friend, how far off they are, how they fare or what they carry. The boxes round persons and things are made here.
+/// </summary>
+public static class GuiPointed
+{
+    /// <summary>
+    /// In the dark and in fog this far off things, buoys and the outpost's places have a name, in metres from the player: as far as a thing has its name over it. People and the silo
+    /// have theirs over them at any distance, and so they are said.
+    /// </summary>
+    public const float InTheDarkMetres = 30;
+
+    // How far behind the feet the middle of one who lies there is, along the body, in metres (FallenBody).
+    private const double LyingBehindMetres = 0.63;
+
+    /// <summary>The words for what the pointer is on. Those of one who lies there or leaves are two lines.</summary>
+    /// <param name="sees">What the client knows.</param>
+    /// <param name="at">What the pointer is on.</param>
+    /// <returns>The words; null for nothing, and for what is not told: nobody and nothing that is not drawn, and neither the gate nor the car.</returns>
+    public static string? Says(ClientSees sees, Pointed at)
+    {
+        ArgumentNullException.ThrowIfNull(sees);
+        return at.Kind switch
+        {
+            PointedKind.Player when sees.Others.FirstOrDefault(o => o.Id == at.Id) is { } other => NamesOver.Of(sees, at.Id, sees.Places?.Of(at.Id) ?? other.Place),
+            PointedKind.Thing when sees.Things.Where(t => t.Id == at.Id).Select(t => ((int, int)?)(t.XCm, t.ZCm)).FirstOrDefault() is { } lies && IsMadeOut(sees, lies) => NameOf(sees.Things.First(t => t.Id == at.Id)),
+            PointedKind.Silo when sees.HasSilo => GuiWords.TheSilo,
+            PointedKind.Place when sees.HasOutpost && NameOf((OutpostPlace)at.Id) is { } name && Outpost.Of((OutpostPlace)at.Id) is var spot && IsMadeOut(sees, (spot.XCm, spot.ZCm)) => name,
+            PointedKind.Buoy when BuoyLine.WithWorld.Where(b => b.Id == at.Id).Select(b => ((int, int)?)(b.XCm, b.ZCm)).FirstOrDefault() is { } stands && IsMadeOut(sees, stands) => GuiWords.TheBuoyAt((byte)at.Id),
+            _ => null,
+        };
+    }
+
+    /// <summary>The box round a person who stands.</summary>
+    /// <param name="id">The player.</param>
+    /// <param name="feet">Where the feet are.</param>
+    public static PointedBox Standing(int id, Vector3 feet) => new(new(PointedKind.Player, id), feet, 0.7f, 1.9f, 0.7f);
+
+    /// <summary>The box round a person who lies there.</summary>
+    /// <param name="id">The player.</param>
+    /// <param name="feet">Where the player is.</param>
+    /// <param name="lies">How the body lies.</param>
+    /// <param name="groundAt">The height of the ground, by x and z.</param>
+    public static PointedBox Lying(int id, Vector3 feet, FallenBody lies, Func<float, float, float> groundAt)
+    {
+        ArgumentNullException.ThrowIfNull(groundAt);
+        var (x, z) = lies.Middle(LyingBehindMetres);
+        var (east, south) = (feet.X + (float)x, feet.Z + (float)z);
+        return new(new(PointedKind.Player, id), new(east, groundAt(east, south), south), 0.7f, 0.5f, 1.9f, (float)lies.HeadingDegrees);
+    }
+
+    /// <summary>The box round a thing on the ground.</summary>
+    /// <param name="id">The thing.</param>
+    /// <param name="recipe">What it is.</param>
+    /// <param name="foot">Where it stands.</param>
+    /// <param name="turnDegrees">How far it is turned, clockwise seen from above.</param>
+    public static PointedBox Thing(int id, CrateRecipe recipe, Vector3 foot, float turnDegrees = 0)
+    {
+        var measures = CrateMeasures.Of(recipe);
+        return new(new(PointedKind.Thing, id), foot, measures.WidthMm / 1_000f, measures.HeightMm / 1_000f, measures.DepthMm / 1_000f, turnDegrees);
+    }
+
+    private static string? NameOf(OutpostPlace place) => place switch
+    {
+        OutpostPlace.Board => GuiWords.TheBoard,
+        OutpostPlace.Counter => GuiWords.TheBuyer,
+        OutpostPlace.Locker => GuiWords.YourLocker,
+        OutpostPlace.Bank => GuiWords.TheBank,
+        _ => null,
+    };
+
+    // What lies in a backpack is looked for at arm's length, and whose it is the card says.
+    private static string? NameOf(ThingSeen thing)
+    {
+        if (Backpacks.Is(thing.Id))
+        {
+            return GuiWords.Bag;
+        }
+
+        try
+        {
+            return GuiWords.Thing(CellThings.KindOf(thing.Recipe.ToRecipe()));
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // A recipe out of range is not drawn.
+            return null;
+        }
+    }
+
+    private static bool IsMadeOut(ClientSees sees, (int XCm, int ZCm) at)
+    {
+        var (dx, dz) = ((at.XCm - sees.XCm) / 100.0, (at.ZCm - sees.ZCm) / 100.0);
+        return !(sees.Night || sees.Weather == Weather.Fog) || (dx * dx) + (dz * dz) <= InTheDarkMetres * InTheDarkMetres;
+    }
+}

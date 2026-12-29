@@ -56,6 +56,9 @@ public sealed class MouseHand
     /// <summary>What the buttons do now. With <see cref="MouseDoes.Looks"/> and <see cref="MouseDoes.Turns"/> the pointer is hidden and held.</summary>
     public MouseDoes Does => isOnWindow ? MouseDoes.OnWindow : !isDrag ? MouseDoes.Nothing : rightDown ? MouseDoes.Turns : MouseDoes.Looks;
 
+    /// <summary>Whether a button is down that does something here, also one that is not yet known for a click or a drag.</summary>
+    public bool IsDown => leftDown || rightDown || isOnWindow;
+
     /// <summary>
     /// How much of the last move turns the view, in pixels: nothing where no drag does, and of the move that begins one only what lies beyond <see cref="ClickPixels"/>, so that a click never moves the view.
     /// </summary>

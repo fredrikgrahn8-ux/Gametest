@@ -217,6 +217,7 @@ public partial class GuiCheck : Node
         await NoButtonLiesWhereTheDragEnded();
         await WhatIsBesideTheQuestionIsStillRead();
         PointerHasItsShape();
+        await TheNameIsBesideThePointer();
         await NamesAreClearOfTheFrame();
         IReadOnlyList<string> windows = asked is null ? [.. limits.Windows, SideBySide] : [asked];
         foreach (var size in windows.Select(ReadSize))
@@ -493,6 +494,60 @@ public partial class GuiCheck : Node
                 free.SavePng($"{outFolder}/{size}-pointer.png");
                 held.SavePng($"{outFolder}/{size}-pointer-holds.png");
             }
+        }
+    }
+
+    // What the pointer in the world is on, said beside it: in every corner of the window and in its middle the words are whole, inside it, beside the
+    // arrow and read on every ground; and wherever the pointer goes on a full screen they stand on no other words.
+    private async Task TheNameIsBesideThePointer()
+    {
+        const int Across = 32, Down = 18;
+        var ways = new[] { (0f, 0f), (1f, 0f), (0f, 1f), (1f, 1f), (0.5f, 0.5f) };
+        foreach (var size in new[] { limits.Windows[0], limits.Windows[^1], SideBySide, FourInARow })
+        {
+            viewport.Size = ReadSize(size);
+            await Picture();
+            Vector2 window = viewport.Size;
+            var (lost, least) = (new List<string>(), (Contrast: double.PositiveInfinity, Words: string.Empty, Behind: GuiBehind.Moment));
+            foreach (var says in new[] { GuiWords.TheBoard, GuiWords.NameOf(1) + "\n" + GuiWords.LiesThere(true) })
+            {
+                foreach (var (x, y) in ways)
+                {
+                    view.Show([]);
+                    var at = (new Vector2(x, y) * (window - Vector2.One)).Round();
+                    var isShown = view.ShowPointed(says, at);
+                    var words = view.Marks.OfType<WordsMark>().ToList();
+                    var arrow = new Rect2(at, new GuiSizes(window).Arrow);
+                    if (!isShown || !words.Select(w => w.Words).SequenceEqual(says.Split('\n')) || words.Exists(w => !new Rect2(Vector2.Zero, window).Encloses(w.Box) || w.Box.Intersects(arrow)))
+                    {
+                        lost.Add(Text($"{words.Count} words at {at}"));
+                    }
+
+                    var (contrast, said, behind) = await LeastContrast(viewport.Size, 0, words, Text($"pointed {(says.Contains('\n') ? "two lines" : "one line")} {x:0.0} {y:0.0}"));
+                    least = contrast < least.Contrast ? (contrast, said, behind) : least;
+                }
+            }
+
+            var (stands, over) = (0, new List<string>());
+            foreach (var crowd in Crowded.Select(c => c.State).Append(WithTheSilo))
+            {
+                view.Show(GuiNow.Of(crowd, Learned.Nothing, false), backdrop.TargetAt);
+                foreach (var i in Enumerable.Range(0, Across * Down))
+                {
+                    stands += view.ShowPointed(GuiWords.NameOf(1) + "\n" + GuiWords.LiesThere(true), window * new Vector2((i % Across) / (Across - 1f), (i / Across) / (Down - 1f))) ? 1 : 0;
+                    if (Collides(viewport.Size) is { } collides)
+                    {
+                        over.Add(collides);
+                    }
+                }
+            }
+
+            view.ShowPointed(null, Vector2.Zero);
+            var gone = !view.Marks.Concat(view.Going).Any(m => m.Part == GuiPart.Pointed);
+            view.Show([]);
+            Ask(
+                [(lost.Count == 0, $"whole, in the window and beside the arrow: {string.Join(", ", lost)}"), (least.Contrast >= limits.ContrastAtLeast, Text($"contrast at least {limits.ContrastAtLeast}")), (over.Count == 0, $"on no other words: {string.Join(", ", over.Distinct().Take(3))}"), (stands > 0, "words on a full screen"), (gone, "gone at once")],
+                Text($"gui: {size}, the name beside the pointer: contrast {least.Contrast:0.00} ({least.Behind}: {least.Words}), {stands} of {(Crowded.Length + 1) * Across * Down} places on full screens have room for it: "));
         }
     }
 

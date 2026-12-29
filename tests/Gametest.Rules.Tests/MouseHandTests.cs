@@ -4,6 +4,35 @@ namespace Gametest.Rules.Tests;
 
 public class MouseHandTests
 {
+    // Before a press is known for a click or a drag it does nothing, but the button is down: what the pointer is on is not said then.
+    [Fact]
+    public void AButtonThatIsDownIsSoFromTheFirst()
+    {
+        foreach (var (side, onWindow) in new[] { (MouseSide.Left, false), (MouseSide.Right, false), (MouseSide.Left, true) })
+        {
+            var mouse = new MouseHand();
+            Assert.False(mouse.IsDown);
+            mouse.Down(side, onWindow, 1_000);
+            Assert.True(mouse.IsDown);
+            mouse.Look(2_000);
+            Assert.True(mouse.IsDown);
+            mouse.Up(side, 2_010);
+            Assert.False(mouse.IsDown);
+            mouse.Down(side, onWindow, 3_000);
+            mouse.LetGo();
+            Assert.False(mouse.IsDown);
+        }
+
+        // The right one on a window does nothing at all, and with both down it is so until both are up.
+        var both = new MouseHand();
+        both.Down(MouseSide.Left, false, 1_000);
+        both.Down(MouseSide.Right, false, 1_010);
+        both.Up(MouseSide.Left, 1_020);
+        Assert.True(both.IsDown);
+        both.Up(MouseSide.Right, 1_030);
+        Assert.False(both.IsDown);
+    }
+
     // Long after any focus: a press at this time is an ordinary one.
     private const long T = 10_000;
 

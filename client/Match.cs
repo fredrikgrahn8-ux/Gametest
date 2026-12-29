@@ -733,6 +733,11 @@ public partial class Match : Node3D
             mouseHand.Focused((long)Time.GetTicksMsec());
         }
 
+        if (what == NotificationWMMouseExit)
+        {
+            pointerAt = null;
+        }
+
         if (what == NotificationWMCloseRequest)
         {
             // Before anything is taken down: the engine can fail at that, and the body's seconds count from the goodbye.
@@ -765,6 +770,9 @@ public partial class Match : Node3D
     {
         hasControls = value;
         bagHand.LetGo();
+
+        // Where it has gone meanwhile was not heard here.
+        pointerAt = null;
         askingUntilMs = 0;
         gamepadPlays = false;
         controlsLine.Visible = !value;
@@ -996,6 +1004,7 @@ public partial class Match : Node3D
         ShowDeeds();
         land?.Follow([own, .. others.Values.Select(o => o.Node)], delta);
         FollowTarget();
+        LookAtPointed((long)now);
 
         // The squares and the pointer stand now as this picture has them.
         bagHand.Shows(Input.MouseMode == Input.MouseModeEnum.Visible ? SlotUnderPointer : null);

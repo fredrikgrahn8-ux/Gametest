@@ -29,6 +29,9 @@ internal enum GuiPart
     /// <summary>The player's own state.</summary>
     Self,
 
+    /// <summary>What the pointer is on, beside it.</summary>
+    Pointed,
+
     /// <summary>The screen before the match, while it is made ready.</summary>
     Start,
 }

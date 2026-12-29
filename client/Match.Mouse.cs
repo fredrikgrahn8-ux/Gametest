@@ -1,5 +1,8 @@
 using System.Globalization;
+using Gametest.Logic;
 using Gametest.Rules.Camera;
+using Gametest.Rules.Gui;
+using Gametest.Rules.Solids;
 using Godot;
 
 namespace Gametest.Client;
@@ -7,7 +10,7 @@ namespace Gametest.Client;
 /// <summary>
 /// The mouse in the match. The pointer is free; the left button held turns the camera round the character, and the right one the
 /// character with it. On a window of the interface the left button is the window's. What a press is, is <see cref="MouseHand"/>'s to
-/// say, and how one turns is <see cref="TurnAbout"/>'s: here they are fed, and what they answer is done.
+/// say, how one turns is <see cref="TurnAbout"/>'s, and what the pointer is on in the world is <see cref="Pointing"/>'s: here they are fed, and what they answer is done.
 /// </summary>
 public partial class Match
 {
@@ -25,7 +28,23 @@ public partial class Match
 
     private string mouseSaid = "rests";
 
+    // From where the character looks, over its feet, in metres: standing, and lying there.
+    private const float EyesMetres = 1.7f;
+    private const float LyingEyesMetres = 0.5f;
+
+    // Where the pointer is in this window, in its pixels: null before it has moved there, and when it has gone out of it.
+    private Vector2? pointerAt;
+
+    // What it is on in the world, with the words for it, as it was last asked, and when that was. What is not said it is not on.
+    private Pointed pointed;
+    private string? pointedSays;
+    private long pointedAtMs = long.MinValue / 2;
+
     private bool Drags => mouseHand.Does is MouseDoes.Looks or MouseDoes.Turns;
+
+    // Whether the pointer is the world's: seen, free, with no button down and beside the windows, for one who has the controls and sees the match.
+    private bool PointsAtTheWorld => Plays && start?.IsSeen != false && timeline is null && lostBecause is null && !finished
+        && !gamepadPlays && !mouseHand.IsDown && pointerAt is { } at && screen?.IsOnWindow(at) == false;
 
     // Whether the pointer is the open bag's, with its window's button down or without.
     private bool PointsInBag => bagOpen && !Drags;
@@ -78,6 +97,7 @@ public partial class Match
         if (Input.MouseMode != Input.MouseModeEnum.Captured)
         {
             wentDownAt = at;
+            pointerAt = at;
         }
 
         if (mouseHand.Down(side, screen?.IsOnWindow(at) == true, now) == MouseDoes.OnWindow && side == MouseSide.Left)
@@ -109,6 +129,13 @@ public partial class Match
     {
         // The pointer that the gamepad had hidden is back with the first of them.
         gamepadPlays &= motion.Relative == Vector2.Zero;
+
+        if (Input.MouseMode != Input.MouseModeEnum.Captured)
+        {
+            // Until the way back after a drag is seen it is where it is put.
+            var (x, y) = pointerBack.Place(motion.Position.X, motion.Position.Y);
+            pointerAt = new Vector2(x, y);
+        }
 
         // In a drag the engine puts it back itself at every move, and does not tell of it.
         var by = (motion.Relative.X, motion.Relative.Y);
@@ -188,6 +215,61 @@ public partial class Match
             padsOffset = 0;
         }
     }
+
+    // The last of a picture, when the camera and all who are seen have their places in it: what the pointer is on says its name beside it, and that
+    // name is then not over the head too. What is on the screen over it with the old screen says more, and stays.
+    private void LookAtPointed(long now)
+    {
+        if (!PointsAtTheWorld)
+        {
+            (pointed, pointedSays) = (default, null);
+        }
+        else if (now - pointedAtMs >= Pointing.EveryMs)
+        {
+            pointedAtMs = now;
+            var on = IsUnder(pointerAt!.Value);
+            pointedSays = GuiPointed.Says(sees, on);
+            pointed = pointedSays is null ? default : on;
+        }
+
+        var isShown = screen?.Points(pointedSays, pointerAt ?? Vector2.Zero) == true;
+        foreach (var (id, other) in others)
+        {
+            other.Node.IsPointedAt = isShown && !oldScreen && pointed == new Pointed(PointedKind.Player, id);
+        }
+    }
+
+    private Pointed IsUnder(Vector2 at)
+    {
+        var (from, way) = (camera.ProjectRayOrigin(at), camera.ProjectRayNormal(at));
+
+        // At the window's edge the way goes farther to the same depth.
+        var pixelAtOne = 2 * MathF.Tan(Mathf.DegToRad(camera.Fov) / 2) / GetViewport().GetVisibleRect().Size.Y * way.Dot(-camera.GlobalBasis.Z);
+        List<PointedBox> boxes = [.. crates.BoxesNear(from), .. buoys.Pointed, .. outpost.View.Pointed(OnGround), .. others.Values.Where(o => o.Node.Visible).Select(o => o.Node.Pointed(GroundAt))];
+        if (silo.Pointed is { } itself)
+        {
+            boxes.Add(itself);
+        }
+
+        var walls = CameraPlace.Sight(land);
+        return Pointing.At(Plain(from), Plain(way), pixelAtOne, boxes, GroundAt, Free, CharacterSees);
+
+        float Free(System.Numerics.Vector3 one, System.Numerics.Vector3 other) => Math.Min((float)walls(one, other), outpost.View.Free(one, other));
+
+        // As the server judges it, and past the ground and the walls as they are drawn: the camera is high behind the character, and sees over what hides from it.
+        bool CharacterSees(PointedBox box)
+        {
+            var solids = SolidWorld.Of(welcome?.Silo ?? false, welcome?.Outpost ?? false, welcome?.Car ?? false);
+            var stands = ((int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
+            var eyes = OwnFeet() + ((downed || LiesInTrial ? LyingEyesMetres : EyesMetres) * Vector3.Up);
+            return Pointing.IsInSight(solids, Ground.SmallWorld, stands, Pointing.SeenAt(box.What, (ground.WorldCm(box.Foot.X), ground.WorldCm(box.Foot.Z))))
+                && Pointing.IsSeenFrom(Plain(eyes), box.What, boxes, GroundAt, Free);
+        }
+    }
+
+    private float GroundAt(float drawnX, float drawnZ) => OnGround(ground.WorldCm(drawnX), ground.WorldCm(drawnZ)).Y;
+
+    private static System.Numerics.Vector3 Plain(Vector3 at) => new(at.X, at.Y, at.Z);
 
     // One who comes in, wakes or stands up in a new place has it so.
     private void StandsBehind() => (cameraYawOffset, padsOffset, comesRound) = (0, 0, false);
