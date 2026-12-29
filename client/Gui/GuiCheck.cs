@@ -516,7 +516,7 @@ public partial class GuiCheck : Node
                     view.Show([]);
                     var at = (new Vector2(x, y) * (window - Vector2.One)).Round();
                     var isShown = view.ShowPointed(says, at);
-                    var words = view.Marks.OfType<WordsMark>().ToList();
+                    var words = view.Marks.OfType<WordsMark>().OrderBy(w => w.Box.Position.Y).ToList();
                     var arrow = new Rect2(at, new GuiSizes(window).Arrow);
                     if (!isShown || !words.Select(w => w.Words).SequenceEqual(says.Split('\n')) || words.Exists(w => !new Rect2(Vector2.Zero, window).Encloses(w.Box) || w.Box.Intersects(arrow)))
                     {

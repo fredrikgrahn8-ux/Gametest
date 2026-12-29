@@ -6,7 +6,7 @@ namespace Gametest.Client.Gui;
 internal sealed partial class GuiLayout
 {
     /// <summary>
-    /// The words beside the pointer: at its right, or where the window ends there at its left; under its tip, or over it; always inside the window, and never on other words. Where they
+    /// The words beside the pointer: at its right, or where the window ends there at its left; under its tip, or over it; always inside the window, and never on other words, nor half under the question. Where they
     /// can stand nowhere so there are none: what stands there in their way is read first.
     /// </summary>
     /// <param name="says">The words, in one line or two.</param>
@@ -29,7 +29,7 @@ internal sealed partial class GuiLayout
                     isRight ? at.X + sizes.Arrow.X + sizes.SmallGap : at.X - sizes.SmallGap - size.X,
                     isUnder ? at.Y + (sizes.Arrow.Y / 2) : at.Y - (sizes.Arrow.Y / 2) - size.Y);
                 var box = new Rect2(corner.X, Math.Clamp(corner.Y, inside.Position.Y, Math.Max(inside.Position.Y, inside.End.Y - size.Y)), size);
-                if (box.Position.X < inside.Position.X || box.End.X > inside.End.X || others.Any(o => o is WordsMark or KeyMark && o.Box.Grow(sizes.SmallGap).Intersects(box)))
+                if (box.Position.X < inside.Position.X || box.End.X > inside.End.X || others.Any(o => o is WordsMark or KeyMark or VeilMark && o.Box.Grow(sizes.SmallGap).Intersects(box)))
                 {
                     continue;
                 }
