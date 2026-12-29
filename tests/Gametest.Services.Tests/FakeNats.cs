@@ -17,6 +17,9 @@ internal sealed class FakeNats : INatsClient
     /// <summary>Gets or sets what hears of everything published: the subject and the bytes.</summary>
     public Action<string, byte[]> Published { get; set; } = (_, _) => { };
 
+    /// <summary>Gets or sets what hears of everything published with headers: the subject, the bytes and the headers.</summary>
+    public Action<string, byte[], NatsHeaders> Headed { get; set; } = (_, _, _) => { };
+
     /// <summary>Gets or sets what hears of everything published that wants an answer on a subject of its own: the subject, the bytes and that subject.</summary>
     public Action<string, byte[], string> Asked { get; set; } = (_, _, _) => { };
 
@@ -32,6 +35,11 @@ internal sealed class FakeNats : INatsClient
         var bytes = (byte[])(object)data!;
         Say(subject, subject, bytes, null);
         Published(subject, bytes);
+        if (headers is not null)
+        {
+            Headed(subject, bytes, headers);
+        }
+
         if (replyTo is not null)
         {
             Asked(subject, bytes, replyTo);
@@ -43,7 +51,8 @@ internal sealed class FakeNats : INatsClient
     /// <summary>Puts a message by hand in the inbox that a cell server has opened on <see cref="Connection"/>.</summary>
     /// <param name="subject">Where it comes.</param>
     /// <param name="bytes">The message.</param>
-    public void Give(string subject, byte[] bytes) => ((SilentConnection)(object)Connection).Give(subject, bytes);
+    /// <param name="headers">Its headers; null for none.</param>
+    public void Give(string subject, byte[] bytes, NatsHeaders? headers = null) => ((SilentConnection)(object)Connection).Give(subject, bytes, headers);
 
     /// <summary>Says something to whoever subscribes, now or later, to a wildcard.</summary>
     /// <param name="wildcard">What is subscribed to.</param>

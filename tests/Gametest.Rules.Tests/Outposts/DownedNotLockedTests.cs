@@ -25,7 +25,7 @@ public class DownedNotLockedTests
         Join(cell, Falls, 1000, Down);
         Join(cell, Behind, 3000);
 
-        Assert.Equal(Behind, cell.Mark(Aims));
+        Assert.Equal(Behind, cell.Mark(Aims, cell.Turn));
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public class DownedNotLockedTests
         Tell(west, east, 0);
         west.Tick(0);
 
-        Assert.Equal(Behind, west.Mark(Aims));
+        Assert.Equal(Behind, west.Mark(Aims, west.Turn));
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public class DownedNotLockedTests
         Join(cell, Behind, 3000);
         Assert.NotNull(cell.Release(Falls));
 
-        Assert.Equal(Behind, cell.Mark(Aims));
+        Assert.Equal(Behind, cell.Mark(Aims, cell.Turn));
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public class DownedNotLockedTests
         west.Tick(0);
         west.DropShadowsOf(2);
 
-        Assert.Equal(Behind, west.Mark(Aims));
+        Assert.Equal(Behind, west.Mark(Aims, west.Turn));
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public class DownedNotLockedTests
         Join(cell, Aims, 0);
         Join(cell, Falls, 1000, Down);
 
-        Assert.Null(cell.Mark(Aims));
+        Assert.Null(cell.Mark(Aims, cell.Turn));
     }
 
     [Fact]
@@ -86,8 +86,8 @@ public class DownedNotLockedTests
         Join(cell, Aims, 0);
         Join(cell, Falls, 1000, AlmostDown);
         Join(cell, AlsoAims, 1200);
-        Assert.Equal(Falls, cell.Mark(Aims));
-        Assert.Equal(Falls, cell.Mark(AlsoAims));
+        Assert.Equal(Falls, cell.Mark(Aims, cell.Turn));
+        Assert.Equal(Falls, cell.Mark(AlsoAims, cell.Turn));
         Run(200, turn => cell.Tick(turn));
 
         Assert.Equal(BodyState.Downed, cell.Fire(Aims)!.Condition!.Value.Body);
@@ -109,8 +109,8 @@ public class DownedNotLockedTests
         Tell(west, east, 0);
         Tell(east, west, 0, from: 1);
         west.Tick(0);
-        Assert.Equal(Falls, west.Mark(Aims));
-        Assert.Equal(Falls, east.Mark(Behind));
+        Assert.Equal(Falls, west.Mark(Aims, west.Turn));
+        Assert.Equal(Falls, east.Mark(Behind, east.Turn));
         IReadOnlyList<(int PlayerId, WorldState Message)> told = [];
         Run(200, turn => told = Both(west, east, turn));
         Assert.Equal(Falls, MarkedBy(told, Aims));
@@ -121,7 +121,7 @@ public class DownedNotLockedTests
 
         Assert.Null(MarkedBy(told, Aims));
         Assert.Equal(0, west.Copies.Single(c => c.PlayerId == Aims).LockTarget);
-        Assert.Equal(Behind, west.Mark(Aims));
+        Assert.Equal(Behind, west.Mark(Aims, west.Turn));
     }
 
     [Fact]
@@ -134,8 +134,8 @@ public class DownedNotLockedTests
         Join(east, Behind, 2200);
         Tell(west, east, 0);
         west.Tick(0);
-        Assert.Equal(Falls, west.Mark(Aims));
-        Assert.Equal(Falls, east.Mark(Behind));
+        Assert.Equal(Falls, west.Mark(Aims, west.Turn));
+        Assert.Equal(Falls, east.Mark(Behind, east.Turn));
         Run(200, turn => Both(west, east, turn));
         Assert.NotNull(east.Fire(Behind));
 
@@ -154,13 +154,13 @@ public class DownedNotLockedTests
         Join(west, Aims, 0);
         Join(east, Falls, 1000, Down);
         Tell(west, east, 1);
-        Assert.Null(west.Mark(Aims));
+        Assert.Null(west.Mark(Aims, west.Turn));
 
         var again = NewCell();
         Join(again, Falls, 1000);
         Tell(west, again, 2);
 
-        Assert.Equal(Falls, west.Mark(Aims));
+        Assert.Equal(Falls, west.Mark(Aims, west.Turn));
     }
 
     [Theory]
@@ -173,7 +173,7 @@ public class DownedNotLockedTests
         Join(cell, Aims, 0);
         Join(cell, Falls, 1000, AlmostDown);
         Join(cell, Behind, 3000);
-        Assert.Equal(Falls, cell.Mark(Aims));
+        Assert.Equal(Falls, cell.Mark(Aims, cell.Turn));
         Run(200, turn => cell.Tick(turn));
         Assert.Equal(BodyState.Downed, cell.Fire(Aims)!.Condition!.Value.Body);
 
@@ -181,7 +181,7 @@ public class DownedNotLockedTests
         Run(30, turn => cell.Tick(201 + turn));
         Assert.NotNull(cell.Fire(Aims));
         Assert.True(cell.ClearMark(Aims));
-        Assert.Equal(Falls, cell.Mark(Aims));
+        Assert.Equal(Falls, cell.Mark(Aims, cell.Turn));
     }
 
     private static Cell NewCell() => new() { Distress = true, Outpost = true };

@@ -5,5 +5,6 @@
   "weather": { "is": "clear" },
   "car": true,
   "trial": { "upAfterSeconds": 6, "wholeAfterSeconds": 10 },
+  "fight": true,
   "places": [ { "xCm": -141507, "zCm": -38936, "headingCentiDegrees": 9000 }, { "xCm": -131907, "zCm": -38936, "headingCentiDegrees": -9000 } ]
 }

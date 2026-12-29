@@ -281,21 +281,21 @@ public class CellTrialTests
         cell.Join(One, AtOne, "abc", 1);
         cell.Join(Two, AtTwo, "abc", 2, condition: AlmostDown);
         Run(cell, 1, 200);
-        Assert.Equal(One, cell.Mark(Two));
-        Assert.Equal(Two, cell.Mark(One));
+        Assert.Equal(One, cell.Mark(Two, cell.Turn));
+        Assert.Equal(Two, cell.Mark(One, cell.Turn));
         Run(cell, 201, F);
         Assert.Equal(Down, cell.Fire(One)!.Condition);
         Run(cell, F + 1, F + 31);
 
         // To the other it is nobody to mark, to lock on or to hit.
         Assert.All(cell.Copies, c => Assert.Equal(0, c.LockTarget));
-        Assert.Null(cell.Mark(One));
+        Assert.Null(cell.Mark(One, cell.Turn));
         Assert.Null(cell.Fire(One));
         Assert.Equal(Down, Hits(cell, Two, F + 31, 40));
         Assert.Equal(F, cell.SaveOf(Two)!.DownedAt);
 
         // And it does nothing itself.
-        Assert.Null(cell.Mark(Two));
+        Assert.Null(cell.Mark(Two, cell.Turn));
         Assert.Null(cell.Fire(Two));
         Assert.Equal(ThingAction.Ignored, cell.TryPickUp(Two, 5, F + 31));
         Assert.Equal(UpdateResult.Ignored, cell.Update(Two, PlayerState.Of(50, AtTwo, lamp: false, working: true, way: 0)));
@@ -371,7 +371,7 @@ public class CellTrialTests
     {
         var cell = Pair();
         cell.Tick(1);
-        Assert.Equal(Two, cell.Mark(One));
+        Assert.Equal(Two, cell.Mark(One, cell.Turn));
         var client = 0u;
         for (var turn = 2u; turn <= 200; turn++)
         {
@@ -1189,7 +1189,7 @@ public class CellTrialTests
     private static uint ShootsDown(Cell cell, int shooter, int target)
     {
         cell.Tick(1);
-        Assert.Equal(target, cell.Mark(shooter));
+        Assert.Equal(target, cell.Mark(shooter, cell.Turn));
         Run(cell, 2, 200);
         Assert.Equal(Down, cell.Fire(shooter)!.Condition);
         return 200;

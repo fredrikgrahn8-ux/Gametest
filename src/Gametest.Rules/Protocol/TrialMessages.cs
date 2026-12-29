@@ -40,4 +40,7 @@ public enum TrialHit : byte
 
     /// <summary>An aimed shot.</summary>
     AimedShot = 1,
+
+    /// <summary><i>Controlled Burst</i>, in a world with a fight.</summary>
+    ControlledBurst = 2,
 }

@@ -29,6 +29,17 @@ public static class FightChance
         return 1000 - figures.HarmVariesPerMille + (int)Math.BigMul(mixed, span, out _);
     }
 
+    /// <summary>Which third a throw of <see cref="Of"/> is in: a graze under a third of the span below 1000, a bite over a third above it, else a hit.</summary>
+    /// <param name="thousandths">The throw, in thousandths of an ordinary hit.</param>
+    /// <param name="figures">The figures of the fight.</param>
+    public static FightHeft HeftOf(int thousandths, FightFigures figures)
+    {
+        var three = 3 * (thousandths - 1000);
+        return three < -figures.HarmVariesPerMille ? FightHeft.Graze
+            : three > figures.HarmVariesPerMille ? FightHeft.Bite
+            : FightHeft.Hit;
+    }
+
     // The finisher of SplitMix64, written out: what Random and HashCode answer may change from one version of .NET or one run to the next.
     private static ulong Mixed(ulong bits)
     {

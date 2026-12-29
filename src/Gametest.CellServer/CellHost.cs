@@ -36,6 +36,12 @@ public sealed partial class CellHost
     public const string FromServerHeader = "Gametest-From-Server";
 
     /// <summary>
+    /// The NATS header, with any value, of a hand-over that is sent again because the cell server it went to fell, or for the first time
+    /// after it was held too long: nobody saw the turns between.
+    /// </summary>
+    public const string AgainHeader = "Gametest-Again";
+
+    /// <summary>
     /// For this many turns after a hand-over, the player's states that still arrive here are sent on to the new
     /// owner, until the gateway has switched the route.
     /// </summary>
@@ -61,7 +67,7 @@ public sealed partial class CellHost
     /// </summary>
     public static readonly TimeSpan SaveFreshFor = TimeSpan.FromSeconds(2);
 
-    // A hand-over held longer than this is said once.
+    // A hand-over held longer than this is said once, and goes as one that is sent again (AgainHeader).
     private const uint HeldTooLongTurns = 10;
 
     // The kinds of garbage collection read every turn, in this order.
@@ -244,7 +250,7 @@ public sealed partial class CellHost
     }
 
     /// <summary>
-    /// One turn: what has arrived, then the release of players now in a neighbour's cells, then the shadows for
+    /// One turn: what has arrived, then the fight, then the release of players now in a neighbour's cells, then the shadows for
     /// each neighbour, then the tick, all on the one clock every server shares. The report of the players owned after
     /// the turn goes out before anything else the turn sends, on the same connection. A released player's hand-over
     /// is held until a report without it is accepted, so the world module has written the giver's claim without the
@@ -266,7 +272,7 @@ public sealed partial class CellHost
 
         // Verdicts that came since the last turn first: a late accepted one sends its hand-overs in this turn, after
         // this turn's report.
-        var released = new List<(int Target, HandOver HandOver)>();
+        var released = new List<ReleasedHandOver>();
         TakeWaitingVerdicts(released);
         if (replaced)
         {
@@ -292,6 +298,8 @@ public sealed partial class CellHost
                 return;
             }
         }
+
+        RunFight(turn, toPlayers);
 
         // Players taken up in a cell that knows no thing are told their backpack at once (Ruling 11).
         foreach (var (playerId, message) in cell.TakeUpBackpacks())
@@ -1223,7 +1231,7 @@ public sealed partial class CellHost
     /// reported once more under the new number; a verdict that comes later is read at the start of a later turn.
     /// Adds the hand-overs an accepted report released to <paramref name="released"/>.
     /// </summary>
-    private async Task ReportAsync(List<(int Target, HandOver HandOver)> released, CancellationToken cancellation)
+    private async Task ReportAsync(List<ReleasedHandOver> released, CancellationToken cancellation)
     {
         var now = DateTimeOffset.UtcNow;
         int[] players = [.. cell.Members.Select(m => m.PlayerId).Order()];
@@ -1295,7 +1303,7 @@ public sealed partial class CellHost
     /// the current number and map, with this instance's verdict subject to answer on. Returns false when NATS refused
     /// it, for example while it reconnects: what is held stays held, and the turn goes on.
     /// </summary>
-    private async Task<bool> PublishReportAsync(int[] players, List<(int Target, HandOver HandOver)> released, CancellationToken cancellation)
+    private async Task<bool> PublishReportAsync(int[] players, List<ReleasedHandOver> released, CancellationToken cancellation)
     {
         reportNumber++;
         var loads = partition.LoadsOf(server, cell.Members.Select(m => (m.State.XCm, m.State.ZCm)));
@@ -1334,7 +1342,7 @@ public sealed partial class CellHost
     /// The players this server is handing over, each with its target: those held, those released this turn but not yet
     /// sent, and those kept after sending, none of them a member. The giver claims them until their targets do.
     /// </summary>
-    private IReadOnlyList<InTransit> TransitNow(int[] players, List<(int Target, HandOver HandOver)> released) =>
+    private IReadOnlyList<InTransit> TransitNow(int[] players, List<ReleasedHandOver> released) =>
         TransitList.Of([.. hold.Targets], [.. released.Select(r => new InTransit(r.HandOver.PlayerId, r.Target))], kept.InTransit(), players);
 
     /// <summary>Waits at most <paramref name="left"/> for a verdict to arrive; false when none did.</summary>
@@ -1353,7 +1361,7 @@ public sealed partial class CellHost
     }
 
     /// <summary>Reads every verdict waiting, and adds what they release to <paramref name="released"/>.</summary>
-    private void TakeWaitingVerdicts(List<(int Target, HandOver HandOver)> released)
+    private void TakeWaitingVerdicts(List<ReleasedHandOver> released)
     {
         while (!replaced && inbox.TryReadVerdict(out var data))
         {
@@ -1365,7 +1373,7 @@ public sealed partial class CellHost
     /// Takes one verdict through <see cref="TakeVerdict"/>, and forgets the kept hand-overs of the players it says
     /// their targets have taken, where the target is still the one its report listed; null when it is not valid.
     /// </summary>
-    private OwnedReply? TakeReply(byte[] data, List<(int Target, HandOver HandOver)> released)
+    private OwnedReply? TakeReply(byte[] data, List<ReleasedHandOver> released)
     {
         verdictAt = DateTimeOffset.UtcNow;
         silentSaid = false;
@@ -1442,7 +1450,7 @@ public sealed partial class CellHost
 
                 break;
             case IncomingKind.State:
-                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing, UseAbility, DoSafely, SellOre, TakeOrder, DeliverOre, MoveLocker, AtBank, CallForHelp, EmptyBackpack, BesidePress, ThrowAway and LogOutAsk.
+                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PressAbility, PickUp, PutDown, GiveThing, PlaceThing, UseAbility, DoSafely, SellOre, TakeOrder, DeliverOre, MoveLocker, AtBank, CallForHelp, EmptyBackpack, BesidePress, ThrowAway and LogOutAsk.
                 if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeFromClient(envelope.Payload) is { } fromClient)
                 {
                     // The route still leads here: a hand-over kept for the player is not yet known to be adopted.
@@ -1472,7 +1480,7 @@ public sealed partial class CellHost
                     }
                     else if (fromClient is Mark)
                     {
-                        if (cell.Mark(envelope.PlayerId) is { } target)
+                        if (cell.Mark(envelope.PlayerId, turn) is { } target)
                         {
                             log.WriteLine($"{envelope.PlayerId} marked {target}");
                         }
@@ -1557,17 +1565,17 @@ public sealed partial class CellHost
                     {
                         if (cell.BarredFromShooting(envelope.PlayerId))
                         {
-                            // Its own window says so before it asks; one that asks anyway is told once a second.
-                            if (cell.TellsBarred(envelope.PlayerId))
-                            {
-                                log.WriteLine($"{envelope.PlayerId} did not shoot: town");
-                                toPlayers.Add((envelope.PlayerId, true, new Told((byte)ToldWhat.NoShotsInTown)));
-                            }
+                            TellBarred(envelope.PlayerId, turn, toPlayers);
                         }
                         else if (cell.Fire(envelope.PlayerId) is { } shot)
                         {
                             LogShot(shot, "shot");
                         }
+                    }
+                    else if (fromClient is PressAbility press)
+                    {
+                        // Judged with all that is pressed in the turn (RunFight); a world without a fight ignores it.
+                        cell.Press(envelope.PlayerId, press.Ability, press.Number, turn);
                     }
                     else if (fromClient is LogOutAsk logOut)
                     {
@@ -1604,7 +1612,7 @@ public sealed partial class CellHost
                 if (Codec.TryDecodeInternal<HandOver>(item.Data) is { } handOver
                     && (item.FromServer is not { } sender || IsCurrent(IncomingKind.HandOver, sender, handOver.Fence)))
                 {
-                    Adopt(handOver, item.FromServer, toPlayers, toServers);
+                    Adopt(handOver, item.FromServer, item.Again, toPlayers, toServers);
                 }
 
                 break;
@@ -1614,6 +1622,7 @@ public sealed partial class CellHost
                     && IsCurrent(IncomingKind.Shadows, copies.FromServer, copies.Fence))
                 {
                     cell.HearFrom(copies.FromServer, copies.Loud, turn);
+                    cell.TakeShots(copies.Shots, turn);
                     foreach (var shot in cell.SetShadows(copies.FromServer, copies.Players, turn))
                     {
                         LogShot(shot, $"on cell server {copies.FromServer.ToString(CultureInfo.InvariantCulture)} shot");
@@ -1745,7 +1754,7 @@ public sealed partial class CellHost
         try
         {
             cell.SetDay(Clock, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-            welcome = cell.Join(playerId, reply.Place, serverCommit, reply.PlaceNumber, (HelmetKind)reply.Helmet, new Condition(reply.Suit, (BodyState)reply.Body), reply.CalledAt, unheard: true, returns: reply.Returns, turn: turn);
+            welcome = cell.Join(playerId, reply.Place, serverCommit, reply.PlaceNumber, (HelmetKind)reply.Helmet, new Condition(reply.Suit, (BodyState)reply.Body), reply.CalledAt, unheard: true, returns: reply.Returns, turn: turn, bodyTenths: reply.BodyTenths);
         }
         catch (InvalidOperationException)
         {
@@ -1800,12 +1809,13 @@ public sealed partial class CellHost
     private void Adopt(
         HandOver handOver,
         int? fromServer,
+        bool again,
         List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers,
         List<(string Subject, byte[] Data, NatsHeaders? Headers)> toServers)
     {
         try
         {
-            cell.Adopt(handOver);
+            cell.Adopt(handOver, again);
             backs.Comes(handOver.PlayerId);
             forwards.Remove(handOver.PlayerId);
             kept.Forget(handOver.PlayerId);
@@ -1883,16 +1893,23 @@ public sealed partial class CellHost
     /// <summary>
     /// Sends released hand-overs under the current fencing number, with the latest state the player's bridge had
     /// while it was held, and from now on sends the player's states that
-    /// still arrive here on to the new owner, until the gateway has switched the route.
+    /// still arrive here on to the new owner, until the gateway has switched the route. The lock of one that was held too long
+    /// begins anew there, as when it goes again (<see cref="HandOverAgain"/>).
     /// </summary>
     private void SendHandOvers(
-        IReadOnlyList<(int Target, HandOver HandOver)> released,
+        IReadOnlyList<ReleasedHandOver> released,
         uint turn,
         List<(string Subject, byte[] Data, NatsHeaders? Headers)> toServers)
     {
-        foreach (var (target, handOver) in released)
+        foreach (var one in released)
         {
+            var (target, handOver, _) = one;
             var headers = new NatsHeaders { [FromServerHeader] = server.ToString(CultureInfo.InvariantCulture) };
+            if (one.IsHeldLongerThan(turn, HeldTooLongTurns))
+            {
+                headers[AgainHeader] = "1";
+            }
+
             var latest = cell.Latest(handOver) with { Fence = fence };
             toServers.Add((Subjects.Cell(target, "handover"), Codec.EncodeInternal(latest), headers));
             forwards[handOver.PlayerId] = (target, turn + ForwardTurns);
@@ -1906,6 +1923,7 @@ public sealed partial class CellHost
     /// player. The hand-over goes again, with the bridge's latest state, under the current fencing number, to the server
     /// that now owns the player's leaf, and the player's states are sent on there; a server that already has the player
     /// ignores it. When the leaf is this server's own, the player is taken back as a member and the gateway is told.
+    /// Either way the lock of its fight begins anew (<see cref="Cell.Adopt"/>).
     /// </summary>
     private void HandOverAgain(
         IReadOnlyList<Move> moves,
@@ -1918,7 +1936,7 @@ public sealed partial class CellHost
             var playerId = again.PlayerId;
             if (!again.TakenBack)
             {
-                var headers = new NatsHeaders { [FromServerHeader] = server.ToString(CultureInfo.InvariantCulture) };
+                var headers = new NatsHeaders { [FromServerHeader] = server.ToString(CultureInfo.InvariantCulture), [AgainHeader] = "1" };
                 toServers.Add((Subjects.Cell(again.To, "handover"), Codec.EncodeInternal(again.HandOver with { Fence = fence }), headers));
                 forwards[playerId] = (again.To, turn + ForwardTurns);
                 log.WriteLine($"handed over {playerId} to {again.To} again: cell server {again.Fallen} fell");
@@ -1927,7 +1945,7 @@ public sealed partial class CellHost
 
             try
             {
-                cell.Adopt(again.HandOver);
+                cell.Adopt(again.HandOver, again: true);
             }
             catch (InvalidOperationException)
             {
@@ -1959,7 +1977,8 @@ public sealed partial class CellHost
                 .. cell.CopiesFor(neighbour)
                     .Where(m => partition.NeighboursWithin(server, m.State.XCm, m.State.ZCm, Partition.ShadowRangeCm).Contains(neighbour)),
             ];
-            var data = Codec.EncodeInternal(new ShadowCopies(server, near, fence, loud));
+            FightShot[]? shots = cell.ShotsFor(neighbour) is { Count: > 0 } hits ? [.. hits] : null;
+            var data = Codec.EncodeInternal(new ShadowCopies(server, near, fence, loud, shots));
             if (Direct is not null)
             {
                 directShadows.Add((neighbour, data));
@@ -2003,7 +2022,7 @@ public sealed partial class CellHost
     /// Stale: the reply's number and map are taken. Replaced: the server stops (<see cref="Stop"/>).
     /// Accepted: the hand-overs held for this report or an earlier one are released, and returned to be sent.
     /// </summary>
-    private IReadOnlyList<(int Target, HandOver HandOver)> TakeVerdict(OwnedReply reply)
+    private IReadOnlyList<ReleasedHandOver> TakeVerdict(OwnedReply reply)
     {
         switch (reply.Verdict)
         {
@@ -2434,7 +2453,7 @@ public sealed class CellInbox : IAsyncDisposable
         {
             if (kindOf(message.Subject) is { } kind && message.Data is { } data)
             {
-                Post(new Incoming(kind, data, FromServer(message.Headers)));
+                Post(new Incoming(kind, data, FromServer(message.Headers), message.Headers?.ContainsKey(CellHost.AgainHeader) == true));
             }
         }
     }
@@ -2472,4 +2491,4 @@ internal enum IncomingKind
     PartitionChanged,
 }
 
-internal readonly record struct Incoming(IncomingKind Kind, byte[] Data, int? FromServer);
+internal readonly record struct Incoming(IncomingKind Kind, byte[] Data, int? FromServer, bool Again = false);

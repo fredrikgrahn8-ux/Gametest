@@ -16,8 +16,8 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
 
     /// <summary>Runs one turn. Turn numbers may skip or repeat: one that is no later than the last adds no time, but judges its presses.</summary>
     /// <param name="turn">The number of the turn.</param>
-    /// <param name="people">Everybody in the cell, each by his number. How each moves this turn is set beforehand.</param>
-    /// <param name="presses">What they press. A press by one who is not among them is passed over.</param>
+    /// <param name="people">Everybody in the cell, each by his number, and those on other servers whom somebody here has marked. How each moves this turn is set beforehand.</param>
+    /// <param name="presses">What they press. A press by one who is not among them, or stands on another server, is passed over.</param>
     /// <param name="ground">What the ground says of two people.</param>
     /// <param name="events">What happened is added to it. It is the caller's, and is never cleared here.</param>
     /// <exception cref="ArgumentOutOfRangeException">The ground answers something that is no answer. The turn is then given up half done.</exception>
@@ -31,7 +31,7 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
         SeeToAims(turn, people, ground, events);
         foreach (var press in presses)
         {
-            if (people.TryGetValue(press.Who, out var he))
+            if (people.TryGetValue(press.Who, out var he) && !he.IsElsewhere)
             {
                 Press(turn, he, press.Ability, people, ground, events);
             }
@@ -40,8 +40,24 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
         Settle(turn, people, events);
     }
 
-    // Step 1: heat and lock for the turns that have passed. For one who is down they pass, and nothing comes of them. A mark on one
-    // who has left or is down goes.
+    /// <summary>
+    /// Takes a hit told by the server of the one who fired, where the one hit stood elsewhere: the same is done to him as by a shot
+    /// here. It is called after the turn is run, and once for each hit: whether one has come before is not known here.
+    /// </summary>
+    /// <param name="turn">The number of the turn that runs here.</param>
+    /// <param name="target">The one hit. One who stands elsewhere is left alone.</param>
+    /// <param name="shooter">The number of the one who fired.</param>
+    /// <param name="harmTenths">What the shot was worth, in tenths of a point, 0 or more.</param>
+    /// <param name="events">His fall is added to it, if he falls.</param>
+    public void Take(uint turn, Fighter target, int shooter, int harmTenths, List<FightEvent> events)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(events);
+        Strike(turn, target, shooter, harmTenths, events);
+    }
+
+    // Step 1: heat and lock for the turns that have passed, and the lock for none from before the mark was made. For one who is down
+    // they pass, and nothing comes of them. A mark on one who has left or is down goes.
     private void PassTime(uint turn, Dictionary<int, Fighter> people, IFightGround ground)
     {
         foreach (var (_, he) in people)
@@ -66,7 +82,8 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
                 continue;
             }
 
-            he.Lock = FightLock.Grown(he.Lock, ground.Sight(he.Id, marked), target.Shows(turn), passed, figures);
+            var held = turn > he.MarkedIn ? Math.Min(passed, turn - he.MarkedIn) : 0;
+            he.Lock = FightLock.Grown(he.Lock, ground.Sight(he.Id, marked), target.Shows(turn), held, figures);
         }
     }
 
@@ -147,14 +164,17 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
 
         he.HeatAdded += fired.Heat;
         var harm = 0;
+        var heft = FightHeft.None;
         if (target is not null)
         {
-            var share = FightShare.Whole.Times(gets).Times(FightChance.Of(seed, turn, he.Id, ability, figures));
+            var thrown = FightChance.Of(seed, turn, he.Id, ability, figures);
+            var share = FightShare.Whole.Times(gets).Times(thrown);
             harm = FightHarm.Of(fired, he.Lock, FightHeat.With(he.Heat, fired.Heat), target.Heat, share, figures);
+            heft = harm > 0 ? FightChance.HeftOf(thrown, figures) : FightHeft.None;
             _hits.Add(new(he.Id, target, harm));
         }
 
-        Tell(events, he, new(turn, he.Id, 0, FightEventKind.Went, ability, target?.Id, harm));
+        Tell(events, he, new(turn, he.Id, 0, FightEventKind.Went, ability, target?.Id, harm, Heft: heft));
     }
 
     // Step 5: what was done to each, and then all the heat of the turn as one sum.
@@ -162,24 +182,35 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
     {
         foreach (var (shooter, target, harm) in _hits)
         {
-            var stood = !target.IsDown;
-            (target.SuitTenths, target.BodyTenths) = FightHarm.Taken(target.SuitTenths, target.BodyTenths, harm);
-            if (target.Marked == shooter)
-            {
-                target.Lock = FightLock.AfterHit(target.Lock, harm, figures);
-            }
-
-            if (stood && target.IsDown)
-            {
-                target.EndAim();
-                target.Mark(null);
-                Tell(events, target, new(turn, target.Id, 0, FightEventKind.Fell));
-            }
+            Strike(turn, target, shooter, harm, events);
         }
 
         foreach (var (_, he) in people)
         {
             he.Heat = FightHeat.With(he.Heat, he.HeatAdded);
+        }
+    }
+
+    // One hit on one. Whoever stands elsewhere is harmed by his own server, which is told of the hit.
+    private void Strike(uint turn, Fighter target, int shooter, int harm, List<FightEvent> events)
+    {
+        if (target.IsElsewhere)
+        {
+            return;
+        }
+
+        var stood = !target.IsDown;
+        (target.SuitTenths, target.BodyTenths) = FightHarm.Taken(target.SuitTenths, target.BodyTenths, harm);
+        if (target.Marked == shooter)
+        {
+            target.Lock = FightLock.AfterHit(target.Lock, harm, figures);
+        }
+
+        if (stood && target.IsDown)
+        {
+            target.EndAim();
+            target.Mark(null);
+            Tell(events, target, new(turn, target.Id, 0, FightEventKind.Fell));
         }
     }
 

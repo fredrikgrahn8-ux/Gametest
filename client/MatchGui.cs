@@ -467,7 +467,7 @@ public partial class Match
         var (one, two, three) = (Tapped("fire"), Tapped("ability_1"), Tapped("ability_2"));
         if (Plays && !outpost.RowsOpen && !LiesInTrial)
         {
-            var pressed = numberKeys.Look(one, two, three, toolInHand != 0, Items, (long)now);
+            var pressed = numberKeys.Look(one, two, three, toolInHand != 0, Items, (long)now, screenState.OneIsBurst);
             var slotPressed = pressed.Slot != 0 || toolInHand == 0 ? pressed.Slot : PadSlot;
             if (slotPressed != 0)
             {
@@ -500,6 +500,12 @@ public partial class Match
         if (outpost.RefusesShot(markHeld.Target?.State))
         {
             says.Say(new Word(WordKind.Deal) { Told = new((byte)ToldWhat.NoShotsInTown) }, (long)now);
+            return;
+        }
+
+        if (fight is not null)
+        {
+            PressBurst((long)now);
             return;
         }
 
@@ -577,6 +583,7 @@ public partial class Match
         TargetId = markHeld.Holds((long)now) && markHeld.Target is { } target && OnScreen(target.PlayerId) ? target.PlayerId : 0,
         AimPercent = markHeld.Target?.YourLock ?? 0,
         ShotAtMs = shotAtMs,
+        Fight = fight,
         Night = dayClock.HasTime && DayClock.IsNight(dayClock.Now((long)now)),
         Weather = (Weather)weather,
         Helmet = (HelmetKind)(welcome?.Helmet ?? 0),

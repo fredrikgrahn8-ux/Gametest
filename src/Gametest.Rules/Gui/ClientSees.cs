@@ -1,6 +1,7 @@
 using Gametest.Logic;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
+using Gametest.Rules.Fights;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Gui;
@@ -192,6 +193,9 @@ public sealed record ClientSees
 
     /// <summary>When the own player last fired a shot that the rules allow.</summary>
     public long ShotAtMs { get; init; } = long.MinValue / 2;
+
+    /// <summary>The own presses in a world with a fight, or null in every other.</summary>
+    public FightKeys? Fight { get; init; }
 
     /// <summary>When 1 was last pressed for a countdown (<see cref="NumberKeys.SpentAtMs"/>): just after it fires no shot.</summary>
     public long OneSpentAtMs { get; init; } = long.MinValue / 2;

@@ -31,7 +31,7 @@ public class CellShotTests
         var cell = new Cell();
         cell.Join(1, Origin, "abc");
         cell.Join(2, new State(distanceCm, 0, 0), "abc");
-        Assert.Equal(2, cell.Mark(1));
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
         return cell;
     }
 
@@ -102,7 +102,7 @@ public class CellShotTests
     public void TheTargetsLockOnTheShooterDropsByThirtyPercentAndTheMarkStays()
     {
         var cell = FullLock();
-        Assert.Equal(1, cell.Mark(2));
+        Assert.Equal(1, cell.Mark(2, cell.Turn));
         Assert.Equal(100, Entry(TickThrough(cell, 201, 400), 2, 1).YourLock);
 
         cell.Fire(1);
@@ -116,7 +116,7 @@ public class CellShotTests
     public void ALockCutByAHitIsNotSteppedInTheTickOfTheHitSoItReadsSeventyThenClimbs()
     {
         var cell = FullLock();
-        Assert.Equal(1, cell.Mark(2));
+        Assert.Equal(1, cell.Mark(2, cell.Turn));
         Assert.Equal(100, Entry(TickThrough(cell, 201, 400), 2, 1).YourLock);
 
         cell.Fire(1);
@@ -142,7 +142,7 @@ public class CellShotTests
     {
         var cell = FullLock();
         cell.Join(3, new State(2000, 100, 0), "abc");
-        Assert.Equal(3, cell.Mark(2));
+        Assert.Equal(3, cell.Mark(2, cell.Turn));
         TickThrough(cell, 201, 400);
 
         cell.Fire(1);
@@ -183,7 +183,7 @@ public class CellShotTests
         Assert.Null(cell.Fire(9));
 
         // Out of range: the target stepped beyond 100 m since the last tick.
-        cell.Mark(1);
+        cell.Mark(1, cell.Turn);
         TickThrough(cell, 2, 200);
         cell.Update(2, new PlayerState(1, new State(10001, 0, 0)));
         Assert.Null(cell.Fire(1));
@@ -213,7 +213,7 @@ public class CellShotTests
         cell.Update(2, new PlayerState(2, new State(10000, 0, 0)));
         cell.Tick(0);
         cell.Update(2, new PlayerState(3, new State(10000, 0, 0)));
-        Assert.Equal(2, cell.Mark(1));
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
         TickThrough(cell, 1, 80);
 
         Assert.Equal(new Shot(1, 2, 16, new Condition(84, BodyState.Healthy)), cell.Fire(1));
@@ -239,8 +239,8 @@ public class CellShotTests
         cell.Join(1, Origin, "abc");
         cell.Join(2, new State(6000, 0, 0), "abc");
         cell.Join(3, new State(0, 6000, 0), "abc");
-        Assert.Equal(2, cell.Mark(1));
-        Assert.Equal(1, cell.Mark(3));
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
+        Assert.Equal(1, cell.Mark(3, cell.Turn));
         var before = TickThrough(cell, 1, 80);
         Assert.Equal(Perception.NotNoticed, (Perception)Entry(before, 1, 2).NoticesYou);
         Assert.Equal(40, Entry(before, 3, 1).YourLock);
@@ -267,7 +267,7 @@ public class CellShotTests
     public void ADownedPlayerStandsStillCannotShootOrMarkAndLosesItsLock()
     {
         var cell = FullLock();
-        Assert.Equal(1, cell.Mark(2));
+        Assert.Equal(1, cell.Mark(2, cell.Turn));
         var turn = 200u;
         for (var shot = 0; shot < 5; shot++)
         {
@@ -286,7 +286,7 @@ public class CellShotTests
         Assert.Equal(Movement.Still, cell.MovementOf(2));
 
         // It cannot shoot or mark.
-        Assert.Null(cell.Mark(2));
+        Assert.Null(cell.Mark(2, cell.Turn));
         Assert.Null(cell.Fire(2));
 
         // A shot at it changes nothing and does not flash.
@@ -371,8 +371,8 @@ public class CellShotTests
         east.SetShadows(1, [.. west.Copies], 0);
         west.Tick(0);
         east.Tick(0);
-        Assert.Equal(2, west.Mark(1));
-        Assert.Equal(1, east.Mark(2));
+        Assert.Equal(2, west.Mark(1, west.Turn));
+        Assert.Equal(1, east.Mark(2, east.Turn));
         for (uint turn = 1; turn <= 200; turn++)
         {
             east.SetShadows(1, [.. west.Copies], turn);
@@ -436,7 +436,7 @@ public class CellShotTests
         cell.SetShadows(5, [new Other(7, new State(2000, 0, 0))], 0);
         cell.SetShadows(6, [new Other(8, new State(-2000, 0, 0))], 0);
         cell.Tick(0);
-        Assert.Equal(7, cell.Mark(1));
+        Assert.Equal(7, cell.Mark(1, cell.Turn));
         for (uint turn = 1; turn <= 200; turn++)
         {
             cell.SetShadows(5, [new Other(7, new State(2000, 0, 0))], turn);
@@ -482,7 +482,7 @@ public class CellShotTests
         cell.Join(2, Origin, "abc");
         cell.SetShadows(5, [new Other(7, new State(6000, 0, 0))], 0);
         cell.Tick(0);
-        Assert.Equal(7, cell.Mark(2));
+        Assert.Equal(7, cell.Mark(2, cell.Turn));
         for (uint turn = 1; turn <= 80; turn++)
         {
             cell.SetShadows(5, [new Other(7, new State(6000, 0, 0))], turn);
@@ -505,14 +505,14 @@ public class CellShotTests
     public void AReleasedShooterGoesOnAsShownOnItsBridge()
     {
         var cell = FullLock();
-        Assert.Equal(1, cell.Mark(2));
+        Assert.Equal(1, cell.Mark(2, cell.Turn));
         cell.Fire(1);
         cell.Tick(201);
         cell.Release(1);
 
         // Player 2's lock on player 1 climbs at the running rate on the bridge: 0 + 25 + 25.
         cell.ClearMark(2);
-        cell.Mark(2);
+        cell.Mark(2, cell.Turn);
         Assert.Equal(5, Entry(TickThrough(cell, 202, 203), 2, 1).YourLock);
     }
 

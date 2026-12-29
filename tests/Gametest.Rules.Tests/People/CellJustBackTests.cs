@@ -24,7 +24,7 @@ public class CellJustBackTests
         var scene = Back();
         var ready = scene.Turn + Waits;
         Assert.Equal(new LeavingNow(30, 0, ready), scene.Cell.LeavingToTell().Single(t => t.PlayerId == 1).Now);
-        scene.Cell.Mark(1);
+        scene.Cell.Mark(1, scene.Cell.Turn);
         scene[1].Works = true;
         scene[1].Press = 1;
 
@@ -109,7 +109,7 @@ public class CellJustBackTests
         var scene = Back(logOut, returns);
         scene[1].Works = true;
         Assert.False(scene.Cell.IsJustBack(1));
-        scene.Cell.Mark(1);
+        scene.Cell.Mark(1, scene.Cell.Turn);
         Assert.NotNull(scene.Cell.Fire(1));
         scene.RunTurn();
 

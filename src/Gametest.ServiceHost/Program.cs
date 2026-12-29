@@ -20,6 +20,7 @@ if (selection is null)
 
 string presetJson = "";
 Preset? preset = null;
+FightGiven fight = default;
 if (selection.World)
 {
     var presetSetting = Environment.GetEnvironmentVariable("PRESET") is { Length: > 0 } p ? p : "presets/across-the-border.json";
@@ -32,6 +33,16 @@ if (selection.World)
     catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
     {
         await Console.Error.WriteLineAsync($"The preset at {presetPath} could not be used: {e.Message}");
+        return 1;
+    }
+
+    try
+    {
+        fight = FightSource.Read(preset, Path.Combine(AppContext.BaseDirectory, FightSource.FileName));
+    }
+    catch (InvalidDataException e)
+    {
+        await Console.Error.WriteLineAsync(e.Message);
         return 1;
     }
 }
@@ -99,7 +110,7 @@ if (selection.World && preset is not null)
     }
 
     var registry = new Registry(preset.Partition, preset.CellManager);
-    var host = new WorldHost(new World(preset, registry), registry, store, presetJson, nats, Console.Out, TimeProvider.System) { KeepsWorld = Environment.GetEnvironmentVariable("WORLD") is { Length: > 0 } };
+    var host = new WorldHost(new World(preset, registry), registry, store, presetJson, nats, Console.Out, TimeProvider.System) { Fight = fight, KeepsWorld = Environment.GetEnvironmentVariable("WORLD") is { Length: > 0 } };
     loops.Add(async token =>
     {
         if (!await host.RunAsync(token))

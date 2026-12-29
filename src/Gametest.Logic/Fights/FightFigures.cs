@@ -14,7 +14,7 @@ public sealed record FightFigures
     internal const int MostTurns = 36_000;
 
     /// <summary>The most tenths of a point a suit, a body or a hit may have.</summary>
-    internal const int MostTenths = 100_000;
+    public const int MostTenths = 100_000;
 
     /// <summary>All of a heat or a lock: 100, in hundredths.</summary>
     internal const int FullHundredths = 10_000;
@@ -24,6 +24,9 @@ public sealed record FightFigures
 
     /// <summary>How long after a reply the next one goes, in turns, 1 to 36 000.</summary>
     public required int BetweenRepliesTurns { get; init => field = Within(value, 1, MostTurns); }
+
+    /// <summary>How long a press that comes too early may be kept until it goes, in turns, 0 to 50. The rules themselves keep none: the caller does.</summary>
+    public required int PressKeptTurns { get; init => field = Within(value, 0, 50); }
 
     /// <summary>What a whole suit takes, in tenths of a point, 0 to 100 000.</summary>
     public required int SuitTenths { get; init => field = Within(value, 0, MostTenths); }

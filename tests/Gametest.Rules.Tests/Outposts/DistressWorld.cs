@@ -164,7 +164,7 @@ internal sealed class DistressWorld
     // One shoots another down, as it is done: a mark, a lock, and shots until it lies there.
     public void ShootDown(int target, int shooter)
     {
-        Assert.Equal(target, Cell(shooter).Mark(shooter));
+        Assert.Equal(target, Cell(shooter).Mark(shooter, Cell(shooter).Turn));
         while (IsAwake(target))
         {
             Assert.True(Turn < 20_000, "nobody fell");

@@ -158,8 +158,8 @@ public class CellMendedInTownTests
         scene.Run(20);
         Assert.Equal(JustOutside, scene.Place(1));
         Assert.Equal(Condition.Fresh, Of(scene, 1));
-        Assert.Equal(2, scene.Cell.Mark(1));
-        Assert.Equal(1, scene.Cell.Mark(2));
+        Assert.Equal(2, scene.Cell.Mark(1, scene.Cell.Turn));
+        Assert.Equal(1, scene.Cell.Mark(2, scene.Cell.Turn));
         for (var i = 0; i < 400 && Of(scene, 1) == Condition.Fresh; i++)
         {
             scene.RunTurn();

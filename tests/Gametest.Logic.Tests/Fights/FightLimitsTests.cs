@@ -14,6 +14,7 @@ public class FightLimitsTests
     {
         PauseTurns = Hour,
         BetweenRepliesTurns = Hour,
+        PressKeptTurns = 50,
         SuitTenths = 100_000,
         BodyTenths = 100_000,
         HarmVariesPerMille = 1000,
@@ -40,6 +41,7 @@ public class FightLimitsTests
     {
         PauseTurns = 1,
         BetweenRepliesTurns = 1,
+        PressKeptTurns = 0,
         SuitTenths = 0,
         BodyTenths = 1,
         HarmVariesPerMille = 0,

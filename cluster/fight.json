@@ -1,6 +1,7 @@
 {
   "pauseSeconds": 1.2,
   "betweenRepliesSeconds": 1.0,
+  "pressKeptSeconds": 0.5,
   "suitPoints": 300,
   "bodyPoints": 60,
   "harmVariesPercent": 35,

@@ -11,6 +11,12 @@ public sealed record GuiState
     /// <summary>The two abilities of what is in hand, keys 1 and 2; empty for empty hands.</summary>
     public IReadOnlyList<AbilityNow> InHand { get; init; } = [];
 
+    /// <summary>Whether 1 is <i>Controlled Burst</i> now, somebody marked or not: in a world with a fight, where it is nothing else's.</summary>
+    public bool OneIsBurst { get; init; }
+
+    /// <summary>Whether the world has a fight: how much a hit took is not said there, nor how many more there is room for.</summary>
+    public bool InFight { get; init; }
+
     /// <summary>Whether the abilities in hand changed in the last two seconds.</summary>
     public bool InHandChanged { get; init; }
 
@@ -391,6 +397,9 @@ public enum WordKind
 
     /// <summary>An action was refused; the number is the <see cref="ThingRefusal"/>.</summary>
     Refused,
+
+    /// <summary>A shot did not go; the number is the <see cref="Logic.Fights.FightRefusal"/>.</summary>
+    NotFired,
 
     /// <summary>The work does not go on by itself; the number is the <see cref="SafelyReason"/>.</summary>
     NotByItself,

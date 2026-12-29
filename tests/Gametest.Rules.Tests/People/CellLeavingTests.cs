@@ -90,7 +90,7 @@ public class CellLeavingTests
         var goes = scene.Turn + Stands;
         scene[1].At = LeavingScene.AtSilo with { HeadingCentiDegrees = 17_000 };
         scene.RunTurn();
-        Assert.Equal(2, scene.Cell.Mark(1));
+        Assert.Equal(2, scene.Cell.Mark(1, scene.Cell.Turn));
         scene.RunTurn();
         Assert.True(scene.Cell.ClearMark(1));
 
@@ -122,7 +122,7 @@ public class CellLeavingTests
     {
         var scene = LeavingScene.Two(distress: true);
         scene.Take(1, LeavingScene.Torch);
-        scene.Cell.Mark(1);
+        scene.Cell.Mark(1, scene.Cell.Turn);
         scene.Cell.AskLogOut(1, true);
         scene.RunTurn();
         Assert.True(scene.Sees(2, 1).Leaves);
@@ -138,7 +138,7 @@ public class CellLeavingTests
                 Assert.Null(cell.Fire(1));
                 break;
             case "shot in town":
-                Assert.True(cell.TellsBarred(1));
+                Assert.True(cell.TellsBarred(1, cell.Turn));
                 break;
             case "work":
                 scene[1].Works = true;
@@ -307,7 +307,7 @@ public class CellLeavingTests
         var scene = new LeavingScene();
         scene.Come(1, LeavingScene.AtSilo);
         scene.Come(2, LeavingScene.Beside);
-        Assert.Equal(1, scene.Cell.Mark(2));
+        Assert.Equal(1, scene.Cell.Mark(2, scene.Cell.Turn));
         scene.Close(1);
         scene.RunTurn();
         Assert.True(scene.Sees(2, 1).Leaves);
@@ -391,17 +391,17 @@ public class CellLeavingTests
         world.Join(cell, 1, 0);
         Assert.Single(cell.OutpostToTell());
         Assert.Single(cell.LockersToTell());
-        Assert.True(cell.TellsBarred(1));
+        Assert.True(cell.TellsBarred(1, cell.Turn));
         Assert.Empty(cell.OutpostToTell());
         Assert.Empty(cell.LockersToTell());
-        Assert.False(cell.TellsBarred(1));
+        Assert.False(cell.TellsBarred(1, cell.Turn));
 
         cell.WindowLeft(1);
         cell.WindowBack(1);
 
         Assert.Single(cell.OutpostToTell());
         Assert.Single(cell.LockersToTell());
-        Assert.True(cell.TellsBarred(1));
+        Assert.True(cell.TellsBarred(1, cell.Turn));
     }
 
     // Outside it whose the order is, as one who joins there.
@@ -587,7 +587,7 @@ public class CellLeavingTests
     public void ItsLockIsDropped()
     {
         var scene = LeavingScene.Two();
-        scene.Cell.Mark(1);
+        scene.Cell.Mark(1, scene.Cell.Turn);
         scene.Run(5);
         Assert.Equal(2, scene.Cell.Copies[0].LockTarget);
 
@@ -706,7 +706,7 @@ public class CellLeavingTests
         scene.Come(1, LeavingScene.AtSilo, condition: new Condition(0, BodyState.Damaged));
         scene.Come(2, LeavingScene.Beside);
         scene.Close(1);
-        scene.Cell.Mark(2);
+        scene.Cell.Mark(2, scene.Cell.Turn);
         while (scene.Cell.LastSeenOf(1)!.Body != (byte)BodyState.Downed)
         {
             Assert.True(scene.Turn < 100 + Stands, "nobody fell");
@@ -732,7 +732,7 @@ public class CellLeavingTests
         var scene = new LeavingScene(distress: true);
         scene.Come(1, LeavingScene.AtSilo, condition: new Condition(0, BodyState.Damaged));
         scene.Come(2, LeavingScene.Beside);
-        scene.Cell.Mark(2);
+        scene.Cell.Mark(2, scene.Cell.Turn);
         scene.Close(1);
         scene.GoesAt(scene.Turn + Stands);
 

@@ -23,7 +23,7 @@ public class CellHearingTests
 
         cell.Tick(100);
         Assert.Empty(cell.HeardToSend(100));
-        Assert.Equal(2, cell.Mark(1));
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
         Assert.NotNull(cell.Fire(1));
         cell.Tick(101);
         return (cell, cell.HeardToSend(101));
@@ -70,7 +70,7 @@ public class CellHearingTests
         }
 
         cell.Tick(100);
-        Assert.Equal(2, cell.Mark(1));
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
         Assert.NotNull(cell.Fire(1));
         cell.Tick(101);
 

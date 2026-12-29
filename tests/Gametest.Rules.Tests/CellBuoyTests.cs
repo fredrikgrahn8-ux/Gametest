@@ -171,7 +171,7 @@ public class CellBuoyTests
         var cell = new Cell();
         cell.Join(1, new State(BuoyX, 0, 0), "abc");
         cell.Join(2, new State(BuoyX + 2000, 0, 0), "abc");
-        Assert.Equal(2, cell.Mark(1));
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
         cell.Update(2, new PlayerState(1, new State(BuoyX + 2000, 0, 0)));
         cell.Update(2, new PlayerState(2, new State(BuoyX + 2053, 0, 0)));
         var tick = TickTo(cell, 200);

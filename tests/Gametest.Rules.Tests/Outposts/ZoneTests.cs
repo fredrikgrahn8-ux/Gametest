@@ -17,7 +17,7 @@ public class ZoneTests
         var cell = new Cell { Outpost = true };
         cell.Join(1, shooter, "abc");
         cell.Join(2, target, "abc");
-        Assert.Equal(2, cell.Mark(1));
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
         for (var turn = 1u; turn <= 60; turn++)
         {
             cell.Tick(turn);
@@ -136,14 +136,36 @@ public class ZoneTests
     {
         var cell = Marked(InTown, Outside);
 
-        Assert.True(cell.TellsBarred(1));
-        Assert.False(cell.TellsBarred(1));
+        Assert.True(cell.TellsBarred(1, cell.Turn));
+        Assert.False(cell.TellsBarred(1, cell.Turn));
         cell.Tick(69);
-        Assert.False(cell.TellsBarred(1));
+        Assert.False(cell.TellsBarred(1, cell.Turn));
         cell.Tick(70);
-        Assert.True(cell.TellsBarred(1));
-        Assert.True(cell.TellsBarred(2));
-        Assert.False(cell.TellsBarred(9));
+        Assert.True(cell.TellsBarred(1, cell.Turn));
+        Assert.True(cell.TellsBarred(2, cell.Turn));
+        Assert.False(cell.TellsBarred(9, cell.Turn));
+    }
+
+    // He asks before the turn is run, so the cell's own turn is the one before: a second ago or more when the server has stood still, and
+    // none at all when it is new. Counted from that one he would be told again in the very next turn.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheSecondBeginsInTheTurnHeAsksIn(bool isNew)
+    {
+        var cell = isNew ? new Cell { Outpost = true } : Marked(InTown, Outside);
+        if (isNew)
+        {
+            cell.Join(1, InTown, "abc");
+        }
+
+        var asks = cell.Turn + 1_000;
+        Assert.True(cell.TellsBarred(1, asks));
+        cell.Tick(asks);
+        Assert.False(cell.TellsBarred(1, asks + 1));
+        cell.Tick(asks + 1);
+        Assert.False(cell.TellsBarred(1, asks + 9));
+        Assert.True(cell.TellsBarred(1, asks + 10));
     }
 
     [Theory]

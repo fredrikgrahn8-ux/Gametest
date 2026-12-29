@@ -2,12 +2,13 @@ namespace Gametest.Logic.Fights;
 
 /// <summary>
 /// One person in a fight, and what he may press now. What he waits for is kept as the turn it ends, never as a countdown, since
-/// turn numbers may skip or repeat. Only the turn of the fight changes him, but for his mark and how he moves.
+/// turn numbers may skip or repeat. Only the turn of the fight changes him, but for his mark, how he moves and when he is made whole.
 /// </summary>
 public sealed class Fighter
 {
     // By the number of the ability: the turn from which it is ready.
     private readonly uint[] _readyFrom = new uint[(int)Enum.GetValues<FightAbility>()[^1] + 1];
+    private readonly int _wholeBody;
 
     /// <summary>One who is whole and cold, has marked nobody and has everything ready.</summary>
     /// <param name="id">His number, the one others mark him by.</param>
@@ -17,7 +18,7 @@ public sealed class Fighter
     {
         Id = id;
         SuitTenths = figures.SuitTenths;
-        BodyTenths = figures.BodyTenths;
+        BodyTenths = _wholeBody = figures.BodyTenths;
         Reckoned = turn;
     }
 
@@ -38,6 +39,9 @@ public sealed class Fighter
 
     /// <summary>The one he has marked, or null. What he fires goes at him.</summary>
     public int? Marked { get; private set; }
+
+    /// <summary>The turn he marked that one in, if it was said: no turn from before it is time for his lock. It need not be saved: once a turn is run it says nothing.</summary>
+    internal uint MarkedIn { get; private set; }
 
     /// <summary>The heavy he takes aim for, or null.</summary>
     public FightAbility? Aims { get; private set; }
@@ -69,8 +73,96 @@ public sealed class Fighter
     /// <summary>How he moves this turn. The caller sets it before each turn.</summary>
     public Movement Movement { get; set; }
 
+    /// <summary>
+    /// Whether he stands on another server, and is here only for those who have marked him. Nothing is done to him here, and he presses
+    /// nothing. Of what he has left it is known only whether he is down.
+    /// </summary>
+    public bool IsElsewhere { get; private init; }
+
     /// <summary>Whether he is down: he has no body left.</summary>
     public bool IsDown => BodyTenths <= 0;
+
+    /// <summary>One who stands on another server and has been marked here. Until he is seen as something else he stands and does not show.</summary>
+    /// <param name="id">His number.</param>
+    /// <param name="figures">The figures of the fight.</param>
+    public static Fighter Elsewhere(int id, FightFigures figures) => new(id, figures, turn: 0) { IsElsewhere = true };
+
+    /// <summary>
+    /// One who was saved. Everything is held within the figures, and no wait is longer than they can give, since the file may have
+    /// been changed or the turns begun anew. His heat and lock stay as saved, reckoned to the turn of then: the next turn of the fight
+    /// gives them the time that has passed.
+    /// </summary>
+    /// <param name="id">His number.</param>
+    /// <param name="saved">What was saved. An ability it does not name is ready.</param>
+    /// <param name="figures">The figures of the fight.</param>
+    /// <param name="turn">The turn he is read back in.</param>
+    public static Fighter From(int id, FighterSaved saved, FightFigures figures, uint turn)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        var he = new Fighter(id, figures, Math.Min(saved.Reckoned, turn))
+        {
+            SuitTenths = Math.Clamp(saved.SuitTenths, 0, figures.SuitTenths),
+            BodyTenths = Math.Clamp(saved.BodyTenths, 0, figures.BodyTenths),
+            Heat = Math.Clamp(saved.Heat, 0, FightHeat.Full),
+            ActsFrom = Held(saved.ActsFrom, figures.PauseTurns), // the longer one of an aim is not needed: the aim is gone
+            RepliesFrom = Held(saved.RepliesFrom, figures.BetweenRepliesTurns),
+            ShowsUntil = Held(saved.ShowsUntil, figures.ShowsTurns),
+            Told = saved.Told,
+        };
+        for (var i = 1; i < he._readyFrom.Length && i <= saved.ReadyFrom.Count; i++)
+        {
+            he._readyFrom[i] = Held(saved.ReadyFrom[i - 1], figures.Of((FightAbility)i)!.RecoveryTurns);
+        }
+
+        if (saved.Marked != 0 && saved.Marked != id)
+        {
+            he.Mark(saved.Marked);
+            he.Lock = Math.Clamp(saved.Lock, 0, FightLock.Full);
+        }
+
+        return he;
+
+        uint Held(uint until, int most) => Math.Min(until, turn + (uint)most);
+    }
+
+    /// <summary>All of him that goes along to another server or into a save. An aim does not.</summary>
+    /// <exception cref="InvalidOperationException">He stands on another server: that one saves him.</exception>
+    public FighterSaved Save() => IsElsewhere
+        ? throw new InvalidOperationException($"{Id} stands on another server and is saved there")
+        : new(SuitTenths, BodyTenths, Heat, Reckoned, ActsFrom, RepliesFrom, ShowsUntil, Told, _readyFrom[1..], Marked ?? 0, Lock);
+
+    /// <summary>Makes his suit and his body whole: one who is down stands up. All else is as before, his heat and his waits too.</summary>
+    /// <param name="figures">The figures of the fight.</param>
+    public void Mend(FightFigures figures) => (SuitTenths, BodyTenths) = (figures.SuitTenths, figures.BodyTenths);
+
+    /// <summary>
+    /// Makes him as one who is new to the fight: whole, cold, with no aim and everything ready. He keeps his mark, his lock, how long
+    /// his last shot shows him, and the count of what was told of him.
+    /// </summary>
+    /// <param name="figures">The figures of the fight.</param>
+    /// <param name="turn">The turn from which he may press everything.</param>
+    public void MakeWhole(FightFigures figures, uint turn)
+    {
+        Mend(figures);
+        Heat = 0;
+        EndAim();
+        (ActsFrom, RepliesFrom) = (turn, turn);
+        Array.Fill(_readyFrom, turn);
+    }
+
+    /// <summary>Tells how one who stands on another server is seen from here. It is set anew before each turn.</summary>
+    /// <param name="isDown">Whether he lies.</param>
+    /// <param name="showsUntil">A shot shows him before this turn.</param>
+    /// <exception cref="InvalidOperationException">He stands here: only the fight brings him down.</exception>
+    public void SeenAs(bool isDown, uint showsUntil)
+    {
+        if (!IsElsewhere)
+        {
+            throw new InvalidOperationException($"{Id} stands here and is not told of from elsewhere");
+        }
+
+        (BodyTenths, ShowsUntil) = (isDown ? 0 : _wholeBody, showsUntil);
+    }
 
     /// <summary>The turn from which an ability is ready.</summary>
     /// <param name="ability">The ability.</param>
@@ -83,8 +175,12 @@ public sealed class Fighter
 
     /// <summary>Marks somebody, or nobody. The lock on another than before starts at nothing; the same one again changes nothing.</summary>
     /// <param name="whom">The number of the one to mark, or null for nobody.</param>
+    /// <param name="turn">
+    /// The turn he marks in: the lock grows for the turns after it, and for none from before it, also when his lock was last reckoned
+    /// long ago. Left out, it grows for every turn since that.
+    /// </param>
     /// <exception cref="ArgumentException">It is himself.</exception>
-    public void Mark(int? whom)
+    public void Mark(int? whom, uint turn = 0)
     {
         if (whom == Id)
         {
@@ -95,6 +191,7 @@ public sealed class Fighter
         {
             Marked = whom;
             Lock = 0;
+            MarkedIn = turn;
         }
     }
 

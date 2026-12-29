@@ -108,7 +108,7 @@ public class CellCarTests
     {
         var over = World(true, Stand(Car.A), Stand(Car.B));
         TickThrough(over, 1, 20);
-        Assert.Equal(2, over.Mark(1));
+        Assert.Equal(2, over.Mark(1, over.Turn));
         TickThrough(over, 21, 230);
         Assert.Equal(AimedShot.MaxDamage, over.Fire(1)!.Damage);
         Assert.Equal(100 - AimedShot.MaxDamage, over.SaveOf(2)!.Suit);
@@ -117,7 +117,7 @@ public class CellCarTests
         var half = Named("K1");
         State[] places = [At(half.MinXCm - 60, half.MinZCm - 80), At(half.MinXCm - 60, half.MaxZCm + 80)];
         var cell = World(true, places);
-        Assert.Equal(2, cell.Mark(1));
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
         TickThrough(cell, 1, 100);
         Assert.Equal(UpdateResult.Updated, cell.Update(1, new PlayerState(100, places[0] with { XCm = half.MinXCm + 100 })));
         Assert.Equal(UpdateResult.Updated, cell.Update(2, new PlayerState(100, places[1] with { XCm = half.MinXCm + 100 })));
@@ -237,7 +237,7 @@ public class CellCarTests
             cell.Tick(turn);
             for (var i = 0; i < 2; i++)
             {
-                sides[i].Marked |= cell.Mark(i + 1) == 2 - i;
+                sides[i].Marked |= cell.Mark(i + 1, cell.Turn) == 2 - i;
                 sides[i].MostLock = Math.Max(sides[i].MostLock, LockOf(cell, i + 1));
                 if (cell.Fire(i + 1) is { } shot)
                 {
