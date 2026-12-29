@@ -286,10 +286,15 @@ public partial class ClientWiringTests
     public void PointingIsAskedAtMostEveryFiftyMilliseconds()
     {
         Assert.Equal(50, Pointing.EveryMs);
-        InOrder(InMouse("private void LookAtPointed(long now)"), ["else if (now - pointedAtMs >= Pointing.EveryMs)\n        {\n            pointedAtMs = now;\n", "IsUnder(pointerAt!.Value);", "GuiPointed.Says(sees, on);", "asked = pointedSays is null ? default : on;"]);
+        InOrder(InMouse("private void LookAtPointed(long now)"), ["else if (askedAt is null || now - pointedAtMs >= Pointing.EveryMs)\n        {\n            AskPointed(now);\n        }", "ShowPointed();"]);
+        InOrder(InMouse("private void AskPointed(long now)"), ["(pointedAtMs, askedAt) = (now, pointerAt);", "IsUnder(pointerAt!.Value);", "GuiPointed.Says(sees, on);", "asked = pointedSays is null ? default : on;"]);
         Assert.Single(ClientProject.Code().SelectMany(f => f.Text.Split("Pointing.At(").Skip(1)));
         Assert.Single(MatchFiles.SelectMany(f => f.Split(" IsUnder(pointerAt").Skip(1)));
-        Assert.Equal(2, MatchFiles.Sum(f => f.Split("pointedAtMs = ").Length - 1));
+
+        // When it is asked is set where it is asked, and nowhere else; and it is asked by the picture and by a press of a pointer that has moved since.
+        Assert.Single(MatchFiles.SelectMany(f => f.Split("(pointedAtMs, askedAt) = ").Skip(1)));
+        Assert.Single(MatchFiles.SelectMany(f => f.Split("pointedAtMs = ").Skip(1)));
+        Assert.Equal(2, MatchFiles.Sum(f => f.Split(" AskPointed(now);").Length - 1));
 
         // After the camera and everybody have their places in the picture: a name would else be of what the pointer was on in the one before.
         InOrder(In(Match, "public override void _Process(double delta)"), ["        PlaceCamera();\n", "                node.Place(OnGround(", "        FollowTarget();\n        LookAtPointed((long)now);\n"]);
@@ -320,7 +325,7 @@ public partial class ClientWiringTests
 
         Assert.DoesNotContain("||", points, StringComparison.Ordinal);
         Assert.Contains("private bool Plays => !smoke && hasControls && land?.IsCovered != true;", Match, StringComparison.Ordinal);
-        Assert.Contains("if (!PointsAtTheWorld)\n        {\n            (asked, pointedSays) = (default, null);\n        }", InMouse("private void LookAtPointed(long now)"), StringComparison.Ordinal);
+        Assert.Contains("if (!PointsAtTheWorld)\n        {\n            (asked, pointedSays, askedAt) = (default, null, null);\n        }", InMouse("private void LookAtPointed(long now)"), StringComparison.Ordinal);
 
         // Out of the window, also of one that has not the controls, and until it moves in one that gets them.
         var told = In(Match, "public override void _Notification(int what)");
@@ -349,8 +354,69 @@ public partial class ClientWiringTests
 
     // Where the words have no room the pointer is on nothing: a click must not mark one whose name was not seen.
     [Fact]
-    public void WhatIsNotShownIsNotPointedAt() =>
-        InOrder(InMouse("private void LookAtPointed(long now)"), ["asked = pointedSays is null ? default : on;", "pointed = screen?.Points(pointedSays, pointerAt ?? Vector2.Zero) == true ? asked : default;", "foreach (var (id, other) in others)"]);
+    public void WhatIsNotShownIsNotPointedAt()
+    {
+        Assert.Contains("asked = pointedSays is null ? default : on;", InMouse("private void AskPointed(long now)"), StringComparison.Ordinal);
+        Assert.Contains("private void ShowPointed() => pointed = screen?.Points(pointedSays, pointerAt ?? Vector2.Zero) == true ? asked : default;", Mouse, StringComparison.Ordinal);
+        InOrder(InMouse("private void LookAtPointed(long now)"), ["AskPointed(now);", "ShowPointed();", "foreach (var (id, other) in others)"]);
+        Assert.Single(MatchFiles.SelectMany(f => f.Split(" pointed = ").Skip(1)));
+    }
+
+    // Who has stepped in under a pointer that stands still, or has walked on before the button is let go, is not who was clicked: that is whose name stood
+    // there when it went down. A pointer that has moved since is asked for there and then, by the very same question, words and room and all.
+    [Fact]
+    public void TheOneWhoseNameStoodThereIsMarked()
+    {
+        InOrder(InMouse("private Pointed PointedNow(long now)"), ["if (!PointsAtTheWorld)\n        {\n            return default;\n        }", "if (askedAt != pointerAt)\n        {\n            AskPointed(now);\n            ShowPointed();\n        }", "return pointed;"]);
+
+        // Before the press is the mouse's, for the pointer is on nothing while a button is down; and before the gamepad's hidden pointer is taken for one that was seen.
+        InOrder(InMouse("private void GoesDown("), ["pointerAt = at;", "pressedOn = side == MouseSide.Left ? PointedNow(now) : default;", "gamepadPlays = false;", "mouseHand.Down("]);
+        InOrder(InMouse("private void GoesUp("), ["mouseHand.Look(now);\n", "if (mouseHand.Up(side, now))\n        {\n            Clicks(pressedOn, now);\n        }"]);
+        Assert.Equal(1, MatchFiles.Sum(f => f.Split(" pressedOn = ").Length - 1));
+        Assert.Equal(1, MatchFiles.Sum(f => f.Split(" Clicks(pressedOn, now);").Length - 1));
+
+        var clicks = InMouse("private void Clicks(Pointed on, long now)");
+        InOrder(clicks, ["case PointedKind.Nothing:\n                return;", "case PointedKind.Player:\n                if (markHeld.Click(on.Id, now) is not { } mark)\n                {\n                    return;\n                }", "connection?.SendReliable(mark);", "default:\n                thingMark.Click(on, now);", "PressThatMarks();", "screenAtMs = 0;"]);
+        Assert.DoesNotContain("pointed", clicks, StringComparison.Ordinal);
+        Assert.Contains("private void PressThatMarks() => leaving.Press(\"Left\");", Leaving, StringComparison.Ordinal);
+        Assert.Equal(1, MatchFiles.Append(Leaving).Sum(f => f.Split("PressThatMarks();").Length - 1));
+        Assert.Single(ClientProject.Code().SelectMany(f => f.Text.Split("markHeld.Click(").Skip(1)));
+        Assert.Single(ClientProject.Code().SelectMany(f => f.Text.Split("thingMark.Click(").Skip(1)));
+    }
+
+    // A window has the press for itself: the pointer is on nothing in the world there, and the release of one that began there is no click.
+    [Fact]
+    public void AClickOnAWindowMarksNobody()
+    {
+        Assert.Contains("&& screen?.IsOnWindow(at) == false;", Mouse, StringComparison.Ordinal);
+        Assert.Contains("if (!PointsAtTheWorld)\n        {\n            return default;\n        }", InMouse("private Pointed PointedNow(long now)"), StringComparison.Ordinal);
+        var hand = new MouseHand();
+        hand.Down(MouseSide.Left, true, 1_000);
+        Assert.False(hand.Up(MouseSide.Left, 1_050));
+    }
+
+    // Tab lets go of who is marked, or marks the nearest, and asks nothing of what was clicked beside them.
+    [Fact]
+    public void TabIsAsBefore()
+    {
+        Assert.Contains("private void PressMark(long now) => connection?.SendReliable(markHeld.Press(now));", Match, StringComparison.Ordinal);
+        Assert.Single(ClientProject.Code().SelectMany(f => f.Text.Split("markHeld.Press(").Skip(1)));
+        Assert.Contains("if (Tapped(\"mark\"))\n            {\n                PressMark((long)now);\n            }", Match.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+    }
+
+    // What is marked is known before the screen is made of it, and what is gone or long out of reach is let go in the same look.
+    [Fact]
+    public void TheScreenIsToldOfWhatIsMarked()
+    {
+        InOrder(Body("private void LookAtScreen(ulong now)"), ["sees = SeesNow(now);", "thingMark.Look(sees, (long)now);", "sees = sees with { HeldSpot = bagHand.Held, AskedSpot = bagHand.Asked, Marked = thingMark.Held };", "screenState = GuiMatch.StateOf(sees);", "MarkedAt());"]);
+        Assert.Contains("screen.Follow(TargetAt(), MarkedAt());", Body("private void FollowTarget()"), StringComparison.Ordinal);
+
+        // It is kept for ten seconds out of reach, and so farther off than what is named.
+        var at = InMouse("private Rect2 MarkedAt()");
+        Assert.Contains("crates.BoxOf(thingMark.Held.Id)", at, StringComparison.Ordinal);
+        Assert.DoesNotContain("BoxesNear", at, StringComparison.Ordinal);
+        Assert.Contains("GuiMatch.MarkedThing(sees) ?? ThingPick.NearestCrate(", Body("private void PickUpNearest()"), StringComparison.Ordinal);
+    }
 
     // Between the legs of the silo as the highland has it one sees whoever stands behind it, where the server's line meets a solid.
     [Fact]
@@ -520,7 +586,7 @@ public partial class ClientWiringTests
         string[] order =
         [
             "sees = SeesNow(now);", "bagHand.Look(sees);", "if (besideOpen.HasTurned(sees))", "chosenSlot = GuiMatch.FirstBeside(sees) ?? chosenSlot;\n                pointerRests.Shifted();",
-            "Choose(bagHand.Chooses(under));", "sees = sees with { HeldSpot = bagHand.Held, AskedSpot = bagHand.Asked };", "screenState = GuiMatch.StateOf(sees);",
+            "Choose(bagHand.Chooses(under));", "sees = sees with { HeldSpot = bagHand.Held, AskedSpot = bagHand.Asked, Marked = thingMark.Held };", "screenState = GuiMatch.StateOf(sees);",
         ];
         var places = order.Select(o => look.IndexOf(o, StringComparison.Ordinal)).ToArray();
         Assert.All(places, p => Assert.True(p > 0, "client/MatchGui.cs no longer looks at the hand the way this test reads it: change the test with it"));
@@ -585,7 +651,7 @@ public partial class ClientWiringTests
         Assert.Contains("\"button_index\":6", action, StringComparison.Ordinal);
 
         Assert.Contains("@event.IsActionPressed(actionNames[\"release_mouse\"]):\n                Escape();\n                break;", Match.ReplaceLineEndings("\n"), StringComparison.Ordinal);
-        InOrder(In(Leaving, "private void Escape()"), ["GuiKeys.Esc(leaving.TakesEscape, Drags || bagHand.Held is not null, bagHand.Asked is not null, ", "outpost.RowsOpen, bagOpen, markHeld.Holds(now));", "MouseIsLetGo();", "stickGuard.Release();"]);
+        InOrder(In(Leaving, "private void Escape()"), ["GuiKeys.Esc(leaving.TakesEscape, Drags || bagHand.Held is not null, bagHand.Asked is not null, ", "outpost.RowsOpen, bagOpen, markHeld.Holds(now) || thingMark.Held.Kind != PointedKind.Nothing);", "MouseIsLetGo();", "stickGuard.Release();"]);
         Assert.Single(ClientProject.Code().SelectMany(f => f.Text.Split("GuiKeys.Esc(").Skip(1)));
     }
 
@@ -671,12 +737,22 @@ public partial class ClientWiringTests
             "case EscDoes.ShutsBeside when besideOpen.Shuts() is { } press:\n                connection?.SendReliable(press);",
             "case EscDoes.ShutsRows:\n                outpost.CloseRows();",
             "case EscDoes.ShutsBag:\n                bagOpen = false;",
-            "case EscDoes.Unmarks when markHeld.LetGo(now) is { } clear:\n                connection?.SendReliable(clear);",
+            "case EscDoes.Unmarks:\n                LetsGoOfWhatIsMarked(now);",
             "case EscDoes.WayOut:\n                LeavingEscape();",
         ]);
         Assert.Contains("connection?.SendReliable(markHeld.Press(now));", Match, StringComparison.Ordinal);
         Assert.Single(ClientProject.Code().SelectMany(f => f.Text.Split("markHeld.LetGo(").Skip(1)));
         Assert.Contains("bagOpen && besideOpen.Told is not null && GuiMatch.IsBesideOpen(sees)", escape, StringComparison.Ordinal);
+    }
+
+    // The person and the thing in the same press, and the server is told only of the person.
+    [Fact]
+    public void EscLetsGoOfThePersonAndTheThingInOnePress()
+    {
+        Assert.Contains("markHeld.Holds(now) || thingMark.Held.Kind != PointedKind.Nothing);", In(Leaving, "private void Escape()"), StringComparison.Ordinal);
+        InOrder(In(Leaving, "private void LetsGoOfWhatIsMarked(long now)"), ["thingMark.LetGo();\n", "if (markHeld.LetGo(now) is { } clear)\n        {\n            connection?.SendReliable(clear);\n        }"]);
+        Assert.Single(ClientProject.Code().SelectMany(f => f.Text.Split("thingMark.LetGo(").Skip(1)));
+        Assert.Single(ClientProject.Code().SelectMany(f => f.Text.Split(" LetsGoOfWhatIsMarked(now);").Skip(1)));
     }
 
     // Where nothing is sent the body does not stoop, and the log does not say that something went over.

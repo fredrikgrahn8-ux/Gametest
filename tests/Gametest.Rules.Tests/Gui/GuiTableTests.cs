@@ -219,6 +219,11 @@ public class GuiTableTests
         {
             yield return (scene.Name, scene.State);
         }
+
+        foreach (var scene in GuiStates.AfterAClick)
+        {
+            yield return (scene.Name, scene.State);
+        }
     }
 
     // The silo open beside the bag, and what is thrown away.
@@ -471,6 +476,7 @@ public class GuiTableTests
         var rest = item.Rest is { } r ? string.Create(CultureInfo.InvariantCulture, $", {Math.Round(r * 100)} without") : string.Empty;
         var line = item.Progress is { } p ? string.Create(CultureInfo.InvariantCulture, $" (line {Math.Round(p * 100)}{rest})") : string.Empty;
         line += item.Slot is { } slot ? string.Create(CultureInfo.InvariantCulture, $" <slot {slot}>") : string.Empty;
+        line += item.Kind == GuiKind.Marked ? $"corners round: {item.Marks.Kind}" : string.Empty;
         return $"{item.Kind} {item.Place} {{{item.Words}}} {says}{line}{(item.Side is { } side ? $" <{side}>" : string.Empty)}{(item.Why is null ? string.Empty : " // " + item.Why)}{(item.HasMore ? " (more)" : string.Empty)}";
 
         string Said() => string.Join(", ", ((string[])[item.Title, item.Reach, .. item.Facts]).Where(s => s.Length > 0));

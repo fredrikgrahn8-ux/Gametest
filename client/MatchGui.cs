@@ -124,6 +124,7 @@ public partial class Match
             LookAhead(now);
             var was = sees;
             sees = SeesNow(now);
+            thingMark.Look(sees, (long)now);
             bagHand.Look(sees);
             if (besideOpen.HasTurned(sees))
             {
@@ -145,10 +146,10 @@ public partial class Match
                 pointerRests.Shifted();
             }
 
-            sees = sees with { HeldSpot = bagHand.Held, AskedSpot = bagHand.Asked };
+            sees = sees with { HeldSpot = bagHand.Held, AskedSpot = bagHand.Asked, Marked = thingMark.Held };
             screenState = GuiMatch.StateOf(sees);
             var more = hasControls && keys.IsDown("words");
-            screen.Show(oldScreen ? GuiMatch.WithoutOldLines(screenState) : screenState, more, TargetAt(), figureSide.Look(FigureAt()), (long)now);
+            screen.Show(oldScreen ? GuiMatch.WithoutOldLines(screenState) : screenState, more, TargetAt(), figureSide.Look(FigureAt()), (long)now, MarkedAt());
             screen.Point(SlotUnderPointer);
             GuiPointer.Held(bagHand.Held is { } held && held == chosenSlot);
             ShowNames();
@@ -157,19 +158,24 @@ public partial class Match
         KeyE(now);
     }
 
-    // The last of a picture: the frame goes where the marked player is seen, by the camera and the players as they then stand,
+    // The last of a picture: the frames go where the marked player and the marked thing are seen, by the camera and the players as they then stand,
     // and what is said over one who lies there keeps clear of it. Asked for before them it would trail a picture behind.
     private void FollowTarget()
     {
-        if (screen is null || oldScreen)
+        if (screen is null)
         {
             return;
         }
 
         var aims = screen.Visible && screenState.Target is not null;
-        if (aims)
+        if (aims || (screen.Visible && screenState.Marked.Kind != PointedKind.Nothing))
         {
-            screen.Follow(TargetAt());
+            screen.Follow(TargetAt(), MarkedAt());
+        }
+
+        if (oldScreen)
+        {
+            return;
         }
 
         foreach (var (id, other) in others)
@@ -366,7 +372,7 @@ public partial class Match
             return;
         }
 
-        AskFor(ThingPick.NearestCrate(crates.Seen, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), PickUpReachCm, [.. carried.Select(c => c.Id)]));
+        AskFor(GuiMatch.MarkedThing(sees) ?? ThingPick.NearestCrate(crates.Seen, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), PickUpReachCm, [.. carried.Select(c => c.Id)]));
         stoops.Asked((long)Time.GetTicksMsec());
         GD.Print("match: pick up");
     }

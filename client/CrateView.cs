@@ -38,13 +38,21 @@ public partial class CrateView : Node3D
     {
         foreach (var (box, recipe, id) in shown)
         {
-            var isDressed = box.Layers == 0;
-            if (box.Visible && box.Position.DistanceTo(near) <= GuiPointed.NamedWithinMetres && !(isDressed && box.GetNode<Label3D>("Label").Layers == 0))
+            if (box.Visible && box.Position.DistanceTo(near) <= GuiPointed.NamedWithinMetres && !(box.Layers == 0 && box.GetNode<Label3D>("Label").Layers == 0))
             {
-                var foot = box.Position - (recipe.HeightMm / (2 * MmPerMetre) * Vector3.Up);
-                yield return GuiPointed.Thing(id, recipe, new(foot.X, foot.Y, foot.Z), isDressed ? -Mathf.RadToDeg(LandThings.Turn(id)) : 0);
+                yield return Round(box, recipe, id);
             }
         }
+    }
+
+    /// <summary>The box round one thing, however far off it is; none when it is not shown.</summary>
+    /// <param name="id">The thing.</param>
+    internal IEnumerable<PointedBox> BoxOf(int id) => shown.Where(s => s.Id == id && s.Box.Visible).Select(s => Round(s.Box, s.Recipe, id));
+
+    private static PointedBox Round(MeshInstance3D box, CrateRecipe recipe, int id)
+    {
+        var foot = box.Position - (recipe.HeightMm / (2 * MmPerMetre) * Vector3.Up);
+        return GuiPointed.Thing(id, recipe, new(foot.X, foot.Y, foot.Z), box.Layers == 0 ? -Mathf.RadToDeg(LandThings.Turn(id)) : 0);
     }
 
     /// <summary>Shows exactly these crates: reuses the boxes it has, makes more when needed and hides the rest.</summary>

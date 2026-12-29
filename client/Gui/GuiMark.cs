@@ -29,6 +29,9 @@ internal enum GuiPart
     /// <summary>The player's own state.</summary>
     Self,
 
+    /// <summary>The corners round what is marked.</summary>
+    Marked,
+
     /// <summary>What the pointer is on, beside it.</summary>
     Pointed,
 
@@ -104,7 +107,7 @@ internal sealed record DotMark(GuiPart Part, string Name, Rect2 Box, GuiTone Ton
 internal sealed record ArrowMark(GuiPart Part, string Name, Rect2 Box, GuiTone Tone, Vector2 From, Vector2 Tip, Vector2 To)
     : GuiMark(Part, Name, Box, Tone);
 
-/// <summary>Two lines that meet: a corner round the target, round the chosen square of the open bag, or round the button that the pointer is on.</summary>
+/// <summary>Two lines that meet: a corner round the target or the marked thing, round the chosen square of the open bag, or round the button that the pointer is on.</summary>
 /// <param name="Part">Its part of the screen.</param>
 /// <param name="Name">Its name within the part.</param>
 /// <param name="Box">Where it is.</param>

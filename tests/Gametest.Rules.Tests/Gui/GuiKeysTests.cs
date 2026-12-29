@@ -402,6 +402,20 @@ public class GuiKeysTests
         Assert.Equal(default, One(1_300, others, Marked));
     }
 
+    // Whoever is marked has the corners beside the open bag too, and no more: 1 does there what it did, which is no shot.
+    [Fact]
+    public void WithTheBagOpenOneFiresAtNobodyMarked()
+    {
+        var sees = new ClientSees { WorldAtMs = null, E = EHeld.No, NowMs = 10_000, TargetId = 9, AimPercent = 100, Others = [new(9, 3, 0, -5_000)] };
+        IReadOnlyList<GuiItem> Of(ClientSees at) => GuiNow.Of(GuiMatch.StateOf(at), Learned.Nothing, false);
+        Assert.True(new NumberKeys().Look(true, false, false, false, Of(sees), 10_000).Fires);
+
+        var open = Of(sees with { BagOpen = true });
+        Assert.Contains(open, i => i.Kind == GuiKind.Marked);
+        Assert.DoesNotContain(open, i => i.Kind == GuiKind.Target);
+        Assert.Equal(default, new NumberKeys().Look(true, false, false, false, open, 10_000));
+    }
+
     // And the row says so: beside a countdown that has no use for 1 it is there and orange, and just after a spent press it is not.
     [Fact]
     public void TheShotIsOrangeWhereOneFiresAndNowhereElse()

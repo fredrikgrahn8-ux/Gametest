@@ -14,6 +14,7 @@ public partial class GuiView : Control
 
     private IReadOnlyList<GuiItem> items = [];
     private Rect2 target;
+    private Rect2 marked;
     private BagPlaces? places;
     private IReadOnlyList<GuiMark> laid = [];
     private (string Says, Vector2 At)? pointed;
@@ -132,16 +133,18 @@ public partial class GuiView : Control
     /// <summary>Shows these items from now on. It may be called every frame: the same items cost nothing.</summary>
     /// <param name="now">The items, as <see cref="GuiNow.Of"/> gives them.</param>
     /// <param name="targetAt">Where the target is seen, in the view's pixels.</param>
-    public void Show(IReadOnlyList<GuiItem> now, Rect2 targetAt = default)
+    /// <param name="markedAt">Where the marked thing is seen.</param>
+    public void Show(IReadOnlyList<GuiItem> now, Rect2 targetAt = default, Rect2 markedAt = default)
     {
         ArgumentNullException.ThrowIfNull(now);
-        if (target == targetAt && Same(items, now))
+        if (target == targetAt && marked == markedAt && Same(items, now))
         {
             return;
         }
 
         items = now;
         target = targetAt;
+        marked = markedAt;
         Place();
     }
 
@@ -151,16 +154,7 @@ public partial class GuiView : Control
 
     /// <summary>Whether a place is on the open bag, on what is open beside it, or on the rows in its place.</summary>
     /// <param name="at">The place, in the view's pixels.</param>
-    internal bool IsOnWindow(Vector2 at)
-    {
-        if (places is not null)
-        {
-            return places.Covers(at.X, at.Y);
-        }
-
-        var rows = Marks.Where(m => m.Part == GuiPart.Bag).Select(m => m.Box).ToList();
-        return rows.Count > 0 && rows.Aggregate((a, b) => a.Merge(b)).HasPoint(at);
-    }
+    internal bool IsOnWindow(Vector2 at) => GuiLayout.IsOnWindow(places, Marks, at);
 
     /// <summary>Shows what the pointer in the world is on, beside it. The rest is not laid out anew for it: the pointer moves in every picture.</summary>
     /// <param name="says">The words, in one line or two; null for none.</param>
@@ -245,7 +239,7 @@ public partial class GuiView : Control
         }
         else
         {
-            (laid, places) = GuiLayout.Of(items, Size, target, FigureIsRight, PointsAt);
+            (laid, places) = GuiLayout.Of(items, Size, target, marked, FigureIsRight, PointsAt);
         }
 
         if (BagPlaces.HaveMoved(before, places))

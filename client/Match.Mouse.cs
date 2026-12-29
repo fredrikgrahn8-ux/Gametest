@@ -42,6 +42,15 @@ public partial class Match
     private Pointed pointed;
     private long pointedAtMs = long.MinValue / 2;
 
+    // Where the pointer was then; null when it is to be asked anew at once.
+    private Vector2? askedAt;
+
+    // What was pointed at when the left button went down, by the name that stood there: that is what a click is for, whoever walks on or steps in before it is let go.
+    private Pointed pressedOn;
+
+    // What a click has marked that is no person: this window's own.
+    private readonly ThingMark thingMark = new();
+
     private bool Drags => mouseHand.Does is MouseDoes.Looks or MouseDoes.Turns;
 
     // Whether the pointer is the world's: seen, free, with no button down and beside the windows, for one who has the controls and sees the match.
@@ -91,6 +100,13 @@ public partial class Match
 
     private void GoesDown(MouseSide side, Vector2 at, long now)
     {
+        if (Input.MouseMode != Input.MouseModeEnum.Captured)
+        {
+            wentDownAt = at;
+            pointerAt = at;
+        }
+
+        pressedOn = side == MouseSide.Left ? PointedNow(now) : default;
         if (gamepadPlays)
         {
             // The pointer was hidden, and nobody saw what it was on.
@@ -98,12 +114,6 @@ public partial class Match
         }
 
         gamepadPlays = false;
-        if (Input.MouseMode != Input.MouseModeEnum.Captured)
-        {
-            wentDownAt = at;
-            pointerAt = at;
-        }
-
         if (mouseHand.Down(side, screen?.IsOnWindow(at) == true, now) == MouseDoes.OnWindow && side == MouseSide.Left)
         {
             PressOnWindow();
@@ -126,7 +136,35 @@ public partial class Match
             HandInBag(false, at);
         }
 
-        mouseHand.Up(side, now);
+        if (mouseHand.Up(side, now))
+        {
+            Clicks(pressedOn, now);
+        }
+    }
+
+    // A person is marked as Tab does it, and all else in this window alone, beside the person. A click on nothing loses nothing, nor does one on who is marked already.
+    private void Clicks(Pointed on, long now)
+    {
+        switch (on.Kind)
+        {
+            case PointedKind.Nothing:
+                return;
+            case PointedKind.Player:
+                if (markHeld.Click(on.Id, now) is not { } mark)
+                {
+                    return;
+                }
+
+                connection?.SendReliable(mark);
+                break;
+            default:
+                thingMark.Click(on, now);
+                break;
+        }
+
+        PressThatMarks();
+        screenAtMs = 0;
+        GD.Print($"match: a click marks {GuiPointed.Says(sees, on)?.Replace('\n', ',')} ({on.Kind} {on.Id})");
     }
 
     private void Moves(InputEventMouseMotion motion, long now)
@@ -226,21 +264,60 @@ public partial class Match
     {
         if (!PointsAtTheWorld)
         {
-            (asked, pointedSays) = (default, null);
+            (asked, pointedSays, askedAt) = (default, null, null);
         }
-        else if (now - pointedAtMs >= Pointing.EveryMs)
+        else if (askedAt is null || now - pointedAtMs >= Pointing.EveryMs)
         {
-            pointedAtMs = now;
-            var on = IsUnder(pointerAt!.Value);
-            pointedSays = GuiPointed.Says(sees, on);
-            asked = pointedSays is null ? default : on;
+            AskPointed(now);
         }
 
-        pointed = screen?.Points(pointedSays, pointerAt ?? Vector2.Zero) == true ? asked : default;
+        ShowPointed();
         foreach (var (id, other) in others)
         {
             other.Node.IsPointedAt = !oldScreen && pointed == new Pointed(PointedKind.Player, id);
         }
+    }
+
+    private void AskPointed(long now)
+    {
+        (pointedAtMs, askedAt) = (now, pointerAt);
+        var on = IsUnder(pointerAt!.Value);
+        pointedSays = GuiPointed.Says(sees, on);
+        asked = pointedSays is null ? default : on;
+    }
+
+    private void ShowPointed() => pointed = screen?.Points(pointedSays, pointerAt ?? Vector2.Zero) == true ? asked : default;
+
+    // What the pointer is on for a press of now: what its name says, and where it has moved since that was asked, what its name would say there. Under one that stands still it is
+    // not asked anew: another may have stepped in, whose name nobody has seen.
+    private Pointed PointedNow(long now)
+    {
+        if (!PointsAtTheWorld)
+        {
+            return default;
+        }
+
+        if (askedAt != pointerAt)
+        {
+            AskPointed(now);
+            ShowPointed();
+        }
+
+        return pointed;
+    }
+
+    // Round the marked thing as the camera sees it, how far off it ever is; nothing where it is not seen.
+    private Rect2 MarkedAt()
+    {
+        var boxes = thingMark.Held.Kind switch
+        {
+            PointedKind.Thing => crates.BoxOf(thingMark.Held.Id),
+            PointedKind.Silo => silo.Pointed,
+            PointedKind.Place => outpost.View.Pointed(OnGround).Where(b => b.What == thingMark.Held),
+            PointedKind.Buoy => buoys.Pointed.Where(b => b.What == thingMark.Held),
+            _ => [],
+        };
+        return AimFrame.Round(camera, boxes, GetViewport().GetVisibleRect().Size);
     }
 
     private Pointed IsUnder(Vector2 at)

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Gametest.Logic;
+using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Protocol;
@@ -42,6 +43,7 @@ public static partial class GuiNow
     /// and a notice. The card of the way out takes the bag's place too, and the way back in stands alone with its word. A logout that counts comes before all, a countdown with it. While a countdown is shown, only it and the line that says where the keys are give a reason, the row
     /// rests unless 1 is for the target, and who does which step waits. A countdown that a comrade has left, and that the
     /// player can do nothing about, gives way to the player's own work.
+    /// The corners round what is marked are always there, and are a mark like the dots.
     /// Alt unfolds the row beside all of this, with every reason: it has its own limit, in how much it covers.
     /// </summary>
     /// <param name="state">What the client knows.</param>
@@ -68,6 +70,7 @@ public static partial class GuiNow
         screen.Add([.. OfGoal(state, screen)]);
         screen.AddAbilities(state);
         screen.Tell(suit, !suitIsUrgent);
+        screen.Shown.AddRange(OfMarks(state));
         LetGoFirst(screen.Shown, state);
         PressNow(screen.Shown, state);
         return screen.Shown;
@@ -212,11 +215,11 @@ public static partial class GuiNow
     /// <param name="items">The items.</param>
     public static GuiDo OneDoes(IReadOnlyList<GuiItem> items) => items.FirstOrDefault(i => i.KeyDoes != GuiDo.None)?.KeyDoes ?? GuiDo.None;
 
-    /// <summary>How many things the items are: each kind is one, and the resting dots are none.</summary>
+    /// <summary>How many things the items are: each kind is one, and the resting dots and the corners round what is marked are none.</summary>
     /// <param name="items">The items.</param>
     /// <returns>The count.</returns>
     public static int Things(IEnumerable<GuiItem> items) =>
-        items.Select(i => i.Kind).Where(k => k != GuiKind.Dots).Distinct().Count();
+        items.Select(i => i.Kind).Where(k => k is not (GuiKind.Dots or GuiKind.Marked)).Distinct().Count();
 
     // The words for one who is new, or the item without them and a mark that there is more. What is learned is the
     // sentence itself, whatever its numbers, so that words never read are always shown; what waits is not learned.
@@ -259,6 +262,9 @@ public static partial class GuiNow
             // Who lies there where one practises stands up without any key.
             { Trial: not null } => null,
 
+            // What was clicked comes before what only is near, where something can be done with it here.
+            _ when OfMarked(state, tooMuch is null) is { } marked => marked,
+
             // The place in reach has the key before all else, as it always had.
             { Town: { } town } when OfTown(state, town) is { } card => card,
             { Coming: { Swaps: true } swap } => OfMove(swap),
@@ -286,6 +292,16 @@ public static partial class GuiNow
             _ => OfEvening(state),
         };
     }
+
+    // The card of what a click has marked, when it is in reach and E can do something with it now; else what is marked changes no card. It breaks off no work, and waits for
+    // what is on its way to the hand. The silo's is the card that it has when nothing else lies there.
+    private static Draft? OfMarked(GuiState state, bool fits) => state is not { MarkedIsInReach: true, Coming: null, Silo: null or { Working: false } } ? null
+        : state.Marked.Kind == PointedKind.Silo
+            ? OfCard(state with { Marked = default, MarkedIsInReach = false, Town = null, Thing = null, Backpack = null, Comrade = null }) is { Item.Does: not (GuiDo.None or GuiDo.Wait) } card ? card : null
+        : state.Marked.Kind != PointedKind.Thing ? null
+        : state.Backpack is { Fits: true } lies && lies.Id == state.Marked.Id ? OfBackpack(lies)
+        : state.Thing is { } thing && fits && !Backpacks.Is(state.Marked.Id) ? OfThing(thing)
+        : null;
 
     // Whether there is work in the job, and some here for this player.
     private static bool IsUnderWay(SiloHere? silo) =>
@@ -328,6 +344,21 @@ public static partial class GuiNow
         var percent = Math.Clamp(target.LockPercent, 0, 100);
         return [new(new(
             GuiKind.Target, GuiPlace.AtTarget, string.Empty, GuiWords.Percent(percent), [], GuiWords.TargetWhy(target.Place), percent / 100f))];
+    }
+
+    // The person's only beside the open bag: else the target has its own, with the lock.
+    private static IEnumerable<GuiItem> OfMarks(GuiState state)
+    {
+        static GuiItem Round(Pointed what) => new(GuiKind.Marked, GuiPlace.AtTarget, string.Empty, string.Empty, [], null, null) { Marks = what };
+        if (state is { BagOpen: true, Target: not null })
+        {
+            yield return Round(new(PointedKind.Player));
+        }
+
+        if (state.Marked.Kind != PointedKind.Nothing)
+        {
+            yield return Round(state.Marked);
+        }
     }
 
     // The name goes once it is known; what an ability does is said only with Alt.

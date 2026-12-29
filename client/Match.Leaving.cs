@@ -36,7 +36,7 @@ public partial class Match
         GD.Print($"match: leaving: {told.SecondsHere} s here, goes in turn {told.LeavesAt}, ready in turn {told.ReadyAt}, now turn {serverTurn}");
     }
 
-    // Esc, or Start: one press closes one thing, and with none left it lets go of who is marked. Which is asked before the mouse and the gamepad
+    // Esc, or Start: one press closes one thing, and with none left it lets go of who and what is marked. Which is asked before the mouse and the gamepad
     // let go of what they hold, since that answers a question too. What is marked is let go as Tab does it, also for a mark that the server has
     // not answered yet: Holds is true for it. A Tab of the same picture that came before it is heard before it.
     private void Escape()
@@ -48,7 +48,7 @@ public partial class Match
         }
 
         var isBesideOpen = bagOpen && besideOpen.Told is not null && GuiMatch.IsBesideOpen(sees);
-        var does = GuiKeys.Esc(leaving.TakesEscape, Drags || bagHand.Held is not null, bagHand.Asked is not null, isBesideOpen, outpost.RowsOpen, bagOpen, markHeld.Holds(now));
+        var does = GuiKeys.Esc(leaving.TakesEscape, Drags || bagHand.Held is not null, bagHand.Asked is not null, isBesideOpen, outpost.RowsOpen, bagOpen, markHeld.Holds(now) || thingMark.Held.Kind != PointedKind.Nothing);
         if (bagHand.Asked is not null && does != EscDoes.Declines)
         {
             DragIsLetGo();
@@ -86,14 +86,25 @@ public partial class Match
                 bagOpen = false;
                 GD.Print("match: the bag is closed");
                 break;
-            case EscDoes.Unmarks when markHeld.LetGo(now) is { } clear:
-                connection?.SendReliable(clear);
-                GD.Print("match: Esc lets go of the marked one");
+            case EscDoes.Unmarks:
+                LetsGoOfWhatIsMarked(now);
                 break;
             case EscDoes.WayOut:
                 LeavingEscape();
                 break;
         }
+    }
+
+    // The person and the thing in the same press. Of the thing no server knows.
+    private void LetsGoOfWhatIsMarked(long now)
+    {
+        thingMark.LetGo();
+        if (markHeld.LetGo(now) is { } clear)
+        {
+            connection?.SendReliable(clear);
+        }
+
+        GD.Print("match: Esc lets go of what is marked");
     }
 
     // The way out's own part of it, asked for by Escape alone. With the card up the work stops too, and F as well as E takes a new press.
@@ -114,7 +125,7 @@ public partial class Match
     }
 
     // The one place where a press means that one stays; what else it does it does as always. Which do is the rules' to say. A key
-    // that is held on is no press, and a button of the mouse is one only where something comes of it (PressOnWindow): to turn the view is not to stay.
+    // that is held on is no press, and a button of the mouse is one only where something comes of it (PressOnWindow, PressThatMarks): to turn the view is not to stay.
     private void LeavingPress(InputEvent @event)
     {
         var button = @event switch
@@ -130,6 +141,8 @@ public partial class Match
     }
 
     private void PressOnWindow() => leaving.Press(MouseDoes.OnWindow);
+
+    private void PressThatMarks() => leaving.Press("Left");
 
     private void CloseWayOut()
     {

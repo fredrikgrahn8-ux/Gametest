@@ -49,7 +49,8 @@ public partial class MatchScreen : Control
     /// <param name="targetAt">Where the target is seen.</param>
     /// <param name="figureIsRight">Whether the player's own figure stands in the right half.</param>
     /// <param name="nowMs">The time in milliseconds.</param>
-    public void Show(GuiState state, bool more, Rect2 targetAt, bool figureIsRight, long nowMs)
+    /// <param name="markedAt">Where the marked thing is seen.</param>
+    public void Show(GuiState state, bool more, Rect2 targetAt, bool figureIsRight, long nowMs, Rect2 markedAt = default)
     {
         view.FigureIsRight = figureIsRight;
         if (shown.Look(state, more, nowMs))
@@ -57,9 +58,9 @@ public partial class MatchScreen : Control
             Keep();
         }
 
-        view.Show(Items, targetAt);
+        view.Show(Items, targetAt, markedAt);
 
-        var says = string.Join(" | ", Items.Where(i => i.Kind is not (GuiKind.Dots or GuiKind.Ability) && !IsOfTheChosen(i)).Select(Told));
+        var says = string.Join(" | ", Items.Where(i => i.Kind is not (GuiKind.Dots or GuiKind.Ability or GuiKind.Marked) && !IsOfTheChosen(i)).Select(Told));
         if (says != told)
         {
             told = says;
@@ -67,9 +68,10 @@ public partial class MatchScreen : Control
         }
     }
 
-    /// <summary>Moves the target's corners between two states.</summary>
+    /// <summary>Moves the target's corners and the marked thing's between two states.</summary>
     /// <param name="targetAt">Where the target is seen.</param>
-    public void Follow(Rect2 targetAt) => view.Show(Items, targetAt);
+    /// <param name="markedAt">Where the marked thing is seen.</param>
+    public void Follow(Rect2 targetAt, Rect2 markedAt) => view.Show(Items, targetAt, markedAt);
 
     /// <summary>Says what the pointer in the open bag is on: the line that throws away shows it.</summary>
     /// <param name="spot">The place, by <see cref="Spots"/>, or null for none of them.</param>

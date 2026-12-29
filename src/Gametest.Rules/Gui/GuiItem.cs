@@ -36,6 +36,12 @@ public enum GuiKind
 
     /// <summary>The player's own state: the suit and the lamp, and with Alt the keys that no card names.</summary>
     Self,
+
+    /// <summary>
+    /// Corners round what is marked and nothing more: round the thing (<see cref="GuiItem.Marks"/>), and round the person while the bag is open, when there is no
+    /// <see cref="Target"/>. Like the resting dots it is a mark, and not counted among the things.
+    /// </summary>
+    Marked,
 }
 
 /// <summary>What the key E does with what is on the screen. The card that names the key is the only place that says it.</summary>
@@ -205,6 +211,9 @@ public sealed record GuiItem(
     /// in the hand; it can be farther on than <see cref="Progress"/> then. Null for nothing to say of it.
     /// </summary>
     public float? Rest { get; init; }
+
+    /// <summary>What the corners are round, for <see cref="GuiKind.Marked"/>: the thing, or a person whoever it is; nothing for others.</summary>
+    public Pointed Marks { get; init; }
 
     /// <summary>Whether it is an ability that can be used at once.</summary>
     public bool Ready { get; init; }

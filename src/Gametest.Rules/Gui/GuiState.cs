@@ -125,6 +125,12 @@ public sealed record GuiState
     /// <summary>The marked target, or null.</summary>
     public Target? Target { get; init; }
 
+    /// <summary>What a click has marked that is no person, wherever it is; nothing for none.</summary>
+    public Pointed Marked { get; init; }
+
+    /// <summary>Whether it is so near that E can be for it (<see cref="GuiMatch.IsInReach"/>).</summary>
+    public bool MarkedIsInReach { get; init; }
+
     /// <summary>What the game says for a moment, or null.</summary>
     public Word? Word { get; init; }
 
