@@ -63,7 +63,7 @@ public partial class Match
 
     private int OwnId => welcome?.PlayerId ?? 0;
 
-    // Whether the work key is down: F, unless Esc has spent it (Match.Leaving.cs), or E on the card of the work.
+    // Whether the work key is down: F, unless Esc or a question has spent it (Match.Leaving.cs), or E on the card of the work.
     private bool WorkKeyDown => (keys.IsDown("work") && !workKeyIsSpent) || eKey.Works;
 
     // The old lines have a parent of their own, so that they come and go together, and each is as it was.
@@ -311,15 +311,6 @@ public partial class Match
             case GuiDo.Cross:
                 Cross(sees.ChosenSlot);
                 break;
-            case GuiDo.ThrowAway when bagHand.Asked is { } asked:
-                foreach (var gone in GuiMatch.ToThrow(sees, asked))
-                {
-                    connection?.SendReliable(gone);
-                }
-
-                bagHand.LetGo();
-                GD.Print($"match: thrown away from slot {asked}");
-                break;
             case GuiDo.PickUp:
                 // Nothing on the screen is for E: the outpost or the server says why, as it always has.
                 PickUpNearest();
@@ -403,7 +394,7 @@ public partial class Match
     }
 
     // The button down on one square and up on another moves what lies there, sends it over to the other side, or asks whether it is to be
-    // thrown away. Where things lie in the bag is the player's own, so nobody is told.
+    // thrown away; down and up on a button of the question answers it. Where things lie in the bag is the player's own, so nobody is told.
     private void HandInBag(bool down, Vector2 at)
     {
         screenAtMs = 0;
@@ -414,7 +405,13 @@ public partial class Match
 
         if (down)
         {
-            bagHand.Down(SlotUnderPointer);
+            bagHand.Down(SlotUnderPointer, (long)Time.GetTicksMsec());
+            return;
+        }
+
+        if (Spots.AnswerOf(bagHand.Clicked(SlotUnderPointer)) is { } answer)
+        {
+            Answer(answer);
             return;
         }
 
@@ -434,21 +431,45 @@ public partial class Match
                 Cross(move.From);
                 break;
             case DropDoes.AsksToThrow:
-                bagHand.Asks(move.From, sees);
+                bagHand.Asks(move.From, sees, (long)Time.GetTicksMsec());
                 pointerRests.Shifted();
                 GD.Print($"match: asks whether to throw away from slot {move.From}");
                 break;
         }
     }
 
-    // The wheel, when it has something to choose: the thing in the bag, or the way. A question it answers with no. Else it zooms, as it did.
+    // The only way to throw anything away: Confirm has been clicked, and what was asked about goes.
+    private void Answer(BoxAnswer answer)
+    {
+        if (bagHand.Asked is not { } asked)
+        {
+            return;
+        }
+
+        var said = "kept in";
+        if (answer == BoxAnswer.Confirm)
+        {
+            foreach (var gone in GuiMatch.ToThrow(sees, asked))
+            {
+                connection?.SendReliable(gone);
+            }
+
+            said = "thrown away from";
+        }
+
+        // The squares are back where the buttons were, and the pointer has not pointed at any.
+        bagHand.LetGo();
+        pointerRests.Shifted();
+        screenAtMs = 0;
+        GD.Print($"match: {said} slot {asked}");
+    }
+
+    // The wheel, when it has something to choose: the thing in the bag, or the way. A question it leaves as it is. Else it zooms, as it did.
     private bool WheelChooses(bool up)
     {
         var does = Items is { } items ? GuiKeys.Wheel(items) : WheelDo.Zoom;
         if (does == WheelDo.Keep)
         {
-            bagHand.LetGo();
-            screenAtMs = 0;
             return true;
         }
 

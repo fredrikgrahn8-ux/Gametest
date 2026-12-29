@@ -23,6 +23,26 @@ public class GuiNowLeavingTests
 
     private static string Said(GuiItem item) => string.Join(" / ", (string[])[item.Title, .. item.Facts]);
 
+    // Esc is the card's while it is up, the ask's while it waits for its answer, and the seconds' while they count; and nobody's in a world without a way out.
+    [Fact]
+    public void EscIsTheWayOutsWhileItIsUpOrCounts()
+    {
+        var leaving = new LeavingFacts();
+        leaving.Escape();
+        Assert.False(leaving.TakesEscape);
+
+        leaving.Take(new(LogOut.Seconds, 0, 0));
+        Assert.False(leaving.TakesEscape);
+        leaving.Escape();
+        Assert.True(leaving.TakesEscape);
+        leaving.Escape();
+        Assert.False(leaving.TakesEscape);
+        leaving.Take(new(LogOut.Seconds, 700, 0));
+        Assert.True(leaving.TakesEscape);
+        leaving.Take(new(LogOut.Seconds, 0, 0));
+        Assert.False(leaving.TakesEscape);
+    }
+
     [Fact]
     public void TheCardSaysWhatItTakesAndBothKeys()
     {

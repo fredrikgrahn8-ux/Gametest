@@ -222,4 +222,56 @@ public class MarkHeldTests
         Assert.False(held.Holds(10));
         Assert.Equal(new Mark(7), held.Click(7, 20));
     }
+
+    // Esc: what Tab does with a mark, also with one that the server has not answered yet, whoever asked for it.
+    [Fact]
+    public void LetGoClearsWhatIsHeldOrAskedFor()
+    {
+        var held = new MarkHeld();
+        held.Press(0);
+        held.Take([At(7, marked: true, yourLock: 30)], 50);
+        Assert.Equal(new ClearMark(), held.LetGo(5_000));
+        Assert.Null(held.Target);
+        Assert.False(held.Holds(5_000));
+
+        foreach (var asks in new Action<MarkHeld>[] { m => m.Press(0), m => m.Click(7, 0) })
+        {
+            var asked = new MarkHeld();
+            asks(asked);
+            Assert.Equal(new ClearMark(), asked.LetGo(999));
+            Assert.Null(asked.Target);
+            Assert.False(asked.Holds(999));
+            Assert.Null(asked.LetGo(999));
+        }
+    }
+
+    [Fact]
+    public void LetGoNeverMarks()
+    {
+        var held = new MarkHeld();
+        Assert.Null(held.LetGo(0));
+        Assert.Equal(new Mark(), held.Press(10));
+        Assert.Null(held.LetGo(10 + MarkHeld.PendingForMs));
+        Assert.Equal(new Mark(), held.Press(10 + MarkHeld.PendingForMs));
+
+        // Nobody was let go of, so the answer to the next mark is shown at once.
+        var fresh = new MarkHeld();
+        fresh.LetGo(0);
+        fresh.Take([At(7, marked: true)], 10);
+        Assert.Equal(7, fresh.Target?.PlayerId);
+    }
+
+    // The server had the mark, and tells of it before it has the clearing.
+    [Fact]
+    public void AWorldStateOnItsWayBringsNobodyBack()
+    {
+        var held = new MarkHeld();
+        held.Click(7, 0);
+        held.LetGo(40);
+        held.Take([At(7, marked: true)], 90);
+        Assert.Null(held.Target);
+        Assert.False(held.Holds(90));
+        held.Take([At(7)], 150);
+        Assert.Null(held.LetGo(160));
+    }
 }

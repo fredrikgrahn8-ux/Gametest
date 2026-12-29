@@ -109,7 +109,7 @@ public static partial class GuiStates
         new("the silo open, a thing in the bag chosen", BesideTheSilo with { ChosenSlot = 1 }) { Still = 10 },
         new("the silo open, and nothing in it", BesideTheSilo with { Beside = new(BesideKind.Silo, []), ChosenSlot = 0 }) { Still = 10 },
         new("a thing held", BesideTheSilo with { ChosenSlot = 1, HeldSlot = 1 }) { Still = 10 },
-        new("throw it away", BesideTheSilo with { ChosenSlot = 1, ThrowsAway = new(1, CellThings.Cassette, 1, 7_000) }) { Still = 10 },
+        new("asks, with Confirm and Decline", BesideTheSilo with { ChosenSlot = 1, ThrowsAway = new(1, CellThings.Cassette, 1, 7_000) }) { Still = 10 },
     ];
 
     // After the lift: 25 ore left, a torch that somebody put there, and a pile of cell packs.

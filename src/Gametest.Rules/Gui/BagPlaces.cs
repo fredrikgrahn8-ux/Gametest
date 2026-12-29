@@ -15,6 +15,18 @@ public sealed record BagLine(float Left, float Top, float Width, float High)
     public bool Has(float x, float y) => x >= Left && x < Left + Width && y >= Top && y < Top + High;
 }
 
+/// <summary>The question in the middle of the bag's windows, and its two buttons.</summary>
+/// <param name="Box">All of it.</param>
+/// <param name="Confirm">The button that says yes.</param>
+/// <param name="Decline">The button that says no.</param>
+public sealed record BagAsks(BagLine Box, BagLine Confirm, BagLine Decline);
+
+/// <summary>How large the two buttons are, each as wide as its word needs.</summary>
+/// <param name="Confirm">How wide the one that says yes is.</param>
+/// <param name="Decline">How wide the one that says no is.</param>
+/// <param name="High">How high both are.</param>
+public readonly record struct BagButtons(float Confirm, float Decline, float High);
+
 /// <summary>What the open bag has of the window, and the sizes of what it is made of; all in the window's pixels.</summary>
 /// <param name="Left">Where it begins.</param>
 /// <param name="Top">Where it begins, under what is said at the top.</param>
@@ -119,11 +131,42 @@ public sealed record BagPlaces(BagSquares Bag, BagSquares? Box, BagLine? Throw)
         return new(bag, box, throws ? ThrowUnder(room, under, bag.Width) : null) { BagHead = bagHead, BoxHead = room.Top, Under = under, UnderEnds = under + room.Row, Right = right };
     }
 
-    /// <summary>What is at a place, by <see cref="Spots"/>, or null for nothing that can be pointed at.</summary>
+    /// <summary>The question that stands over the squares, or null when nothing is asked.</summary>
+    public BagAsks? Asks { get; init; }
+
+    /// <summary>
+    /// The same with a question over the middle of the squares: between their sides, or over the bag alone where the other stands over
+    /// it, so that it is on no heading. Its buttons are beside each other at its bottom.
+    /// </summary>
+    /// <param name="room">What there is of the window.</param>
+    /// <param name="wide">How wide it is.</param>
+    /// <param name="high">How high it is.</param>
+    /// <param name="edge">The air inside its sides.</param>
+    /// <param name="buttons">The size of its buttons.</param>
+    /// <param name="between">The air between the two.</param>
+    public BagPlaces Asking(BagRoom room, float wide, float high, float edge, BagButtons buttons, float between)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        var middle = MathF.Round((Bag.Left + Right - room.Line - wide) / 2);
+        var squares = Under - room.Line - Bag.Top;
+        var top = Bag.Top + MathF.Round(Math.Max(0, Math.Min((squares - high) / 2, UnderEnds - Bag.Top - high)));
+        var both = buttons.Confirm + between + buttons.Decline;
+        var (left, under) = (middle + MathF.Round((wide - both) / 2), top + high - edge - buttons.High);
+        return this with
+        {
+            Asks = new(
+                new(middle, top, wide, high),
+                new(left, under, buttons.Confirm, buttons.High),
+                new(left + buttons.Confirm + between, under, buttons.Decline, buttons.High)),
+        };
+    }
+
+    /// <summary>What is at a place, by <see cref="Spots"/>, or null for nothing that can be pointed at. While something is asked that is its two buttons and nothing else.</summary>
     /// <param name="x">From the left.</param>
     /// <param name="y">From the top.</param>
     public int? SpotAt(float x, float y) =>
-        Bag.SlotAt(x, y) ?? (Box?.SlotAt(x, y) is { } slot ? Spots.BoxFirst - slot : Throw?.Has(x, y) == true ? Spots.Throw : null);
+        Asks is { } asks ? (asks.Confirm.Has(x, y) ? Spots.Confirm : asks.Decline.Has(x, y) ? Spots.Decline : null)
+        : Bag.SlotAt(x, y) ?? (Box?.SlotAt(x, y) is { } slot ? Spots.BoxFirst - slot : Throw?.Has(x, y) == true ? Spots.Throw : null);
 
     /// <summary>Whether a place is on the windows that are open: their headings, their squares, the lines and the words under them and the air between all of it. Beside them is the world.</summary>
     /// <param name="x">From the left.</param>
@@ -132,7 +175,7 @@ public sealed record BagPlaces(BagSquares Bag, BagSquares? Box, BagLine? Throw)
     {
         var top = Box is null ? BagHead : Math.Min(BagHead, BoxHead);
         var bottom = Math.Max(Throw is { } line ? line.Top + line.High : UnderEnds, WordsEnd ?? 0);
-        return x >= Bag.Left && x < Right && y >= top && y < bottom;
+        return (x >= Bag.Left && x < Right && y >= top && y < bottom) || Asks?.Box.Has(x, y) == true;
     }
 
     /// <summary>The edges of a place.</summary>
@@ -140,11 +183,12 @@ public sealed record BagPlaces(BagSquares Bag, BagSquares? Box, BagLine? Throw)
     public (float Left, float Top, float Right, float Bottom) Of(int spot) =>
         Spots.IsInBag(spot) ? Bag.Of(spot)
         : Spots.IsBeside(spot) && Box is { } box ? box.Of(Spots.BoxFirst - spot)
-        : Throw is { } line ? (line.Left, line.Top, line.Left + line.Width, line.Top + line.High)
+        : (spot switch { Spots.Throw => Throw, Spots.Confirm => Asks?.Confirm, Spots.Decline => Asks?.Decline, _ => null }) is { } line ? (line.Left, line.Top, line.Left + line.Width, line.Top + line.High)
         : throw new ArgumentOutOfRangeException(nameof(spot), spot, "there is no such place now");
 
     /// <summary>
-    /// Whether the squares are elsewhere than they were, or others: a pointer that stood still can then be on another. The line that throws
+    /// Whether the squares are elsewhere than they were, or others: a pointer that stood still can then be on another. A question that
+    /// comes or goes counts too, since its buttons take the squares' place. The line that throws
     /// away and the words under it come and go without moving anything, and are none of them.
     /// </summary>
     /// <param name="before">The places as they were, or null for none.</param>

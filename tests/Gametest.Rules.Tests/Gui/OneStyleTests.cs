@@ -22,7 +22,7 @@ public partial class OneStyleTests
     {
         "Control", "SubViewport", "BackBufferCopy",
         "Vector2", "Rect2", "List", "Dictionary", "HashSet",
-        "GuiLayout", "GuiSizes", "GuiView", "Shown", "WordsMark", "KeyMark", "LineMark", "DotMark", "ArrowMark", "CornerMark", "StartNow",
+        "GuiLayout", "GuiSizes", "GuiView", "Shown", "WordsMark", "KeyMark", "LineMark", "VeilMark", "BagButtons", "DotMark", "ArrowMark", "CornerMark", "StartNow",
     };
 
     // The one exception: the bench's own tools and the measuring, with buttons and lists of the engine's. They are never on

@@ -68,6 +68,12 @@ public partial class Match
 
     private void GoesDown(MouseSide side, Vector2 at, long now)
     {
+        if (gamepadPlays)
+        {
+            // The pointer was hidden, and nobody saw what it was on.
+            pointerRests.Shifted();
+        }
+
         gamepadPlays = false;
         if (Input.MouseMode != Input.MouseModeEnum.Captured)
         {
@@ -213,6 +219,14 @@ public partial class Match
         {
             Input.MouseMode = free;
         }
+    }
+
+    // Esc in a drag that turns the view beside a question, or that stops what counts there: the question stands.
+    private void DragIsLetGo()
+    {
+        mouseHand.LetGo();
+        gamepadPlays = false;
+        FreePointer(putBack: true);
     }
 
     // The one way out of a drag whose release is not heard. Not put back when the window has lost the focus: the pointer would be pulled out of the other one.

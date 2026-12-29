@@ -27,17 +27,29 @@ public sealed class MarkHeld
     /// <summary>Tab at <paramref name="nowMs"/>: the message to send, ClearMark when a mark is held or pending, else Mark.</summary>
     public IMessage Press(long nowMs)
     {
-        if (Holds(nowMs))
+        if (LetGo(nowMs) is { } clear)
         {
-            Target = null;
-            sentMark = null;
-            clearSentAtMs = nowMs;
-            return new ClearMark();
+            return clear;
         }
 
         clearSentAtMs = null;
         sentMark = (nowMs, 0);
         return new Mark();
+    }
+
+    /// <summary>Esc at <paramref name="nowMs"/>: what Tab does with a mark that is held or pending, and nothing without one: it never marks.</summary>
+    /// <returns>The message to send, or null when there is no mark.</returns>
+    public ClearMark? LetGo(long nowMs)
+    {
+        if (!Holds(nowMs))
+        {
+            return null;
+        }
+
+        Target = null;
+        sentMark = null;
+        clearSentAtMs = nowMs;
+        return new ClearMark();
     }
 
     /// <summary>

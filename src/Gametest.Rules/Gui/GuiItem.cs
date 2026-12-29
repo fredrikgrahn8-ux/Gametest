@@ -71,7 +71,7 @@ public enum GuiDo
     /// <summary>The chosen square goes over to the other side, bag or box.</summary>
     Cross,
 
-    /// <summary>Yes: what is asked about is thrown away for good.</summary>
+    /// <summary>Asks whether something is to be thrown away for good. No key does it: it is answered by a click (<see cref="Spots.AnswerOf"/>).</summary>
     ThrowAway,
 
     /// <summary>Takes what fits out of a backpack that somebody left.</summary>

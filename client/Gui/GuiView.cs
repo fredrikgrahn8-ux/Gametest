@@ -378,8 +378,8 @@ public partial class GuiView : Control
     {
         var sizes = new GuiSizes(Size);
 
-        // The words last: a key's name stands on the key.
-        foreach (var it in Seen().OrderBy(s => s.Mark is WordsMark))
+        // The words last: a key's name stands on the key. A question lies over all of it, on its own ground.
+        foreach (var it in Seen().OrderBy(s => s.Mark.OnTop).ThenByDescending(s => s.Mark is VeilMark).ThenBy(s => s.Mark is WordsMark))
         {
             var alpha = Eased(it.Alpha) * (start?.Strength ?? 1);
             var colour = GuiStyle.Of(it.Mark.Tone, alpha);
@@ -393,6 +393,9 @@ public partial class GuiView : Control
                     break;
                 case LineMark line:
                     ink.DrawRect(line.Box, colour);
+                    break;
+                case VeilMark ground:
+                    ink.DrawRect(ground.Box, GuiStyle.Dark(GuiStyle.AsksVeil * alpha));
                     break;
                 case DotMark dot:
                     var radius = dot.Box.Size.X / 2;

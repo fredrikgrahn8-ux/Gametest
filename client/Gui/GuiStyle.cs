@@ -123,6 +123,9 @@ internal static class GuiStyle
     /// <summary>How much of the world the open bag takes away.</summary>
     public const float BagVeil = 0.65f;
 
+    /// <summary>How much of the open bag the question over it takes away.</summary>
+    public const float AsksVeil = 0.92f;
+
     /// <summary>How strong the outline of a dimmed key is; its name is as strong as other dimmed words.</summary>
     public const float DimmedOutline = 0.6f;
 

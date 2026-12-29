@@ -181,6 +181,50 @@ public class BagSquaresTests
         Assert.False(BagPlaces.HaveMoved(said, places));
     }
 
+    // The question stands in the middle of the squares and on no heading; its two buttons are in it, apart, and not where a thing is let go to be thrown away.
+    // While it stands nothing else is pointed at, and a pointer that stood still is on neither button.
+    [Theory]
+    [InlineData(1920, 1080, true)]
+    [InlineData(1920, 1080, false)]
+    [InlineData(1152, 648, true)]
+    [InlineData(1152, 648, false)]
+    [InlineData(960, 1080, true)]
+    [InlineData(960, 1080, false)]
+    public void TheQuestionStandsInTheMiddle(int wide, int high, bool withSilo)
+    {
+        var room = RoomIn(wide, high, 0);
+        var before = OpenIn(room, withSilo, throws: true);
+        var button = room.Heading - MathF.Round(19 * room.Heading / 71);
+        var (boxWide, boxHigh) = (room.Width / 2, 3.5f * button);
+        var places = (before with { Throw = null }).Asking(room, boxWide, boxHigh, room.Gap / 2, new(2 * button, 1.8f * button, button), room.Gap);
+        var (box, confirm, decline) = places.Asks!;
+
+        Assert.Equal((boxWide, boxHigh), (box.Width, box.High));
+        Assert.InRange(box.Left + (box.Width / 2) - ((room.Left + places.Right - room.Line) / 2), -1, 1);
+        Assert.InRange(box.Top, places.Bag.Top, places.UnderEnds - box.High);
+        Assert.True(places.Box is not { } silo || silo.Top == places.Bag.Top || box.Top > places.BagHead + room.Heading, "over the bag's heading");
+        Assert.Equal((2 * button, 1.8f * button, button, button), (confirm.Width, decline.Width, confirm.High, decline.High));
+        Assert.True(confirm.Left >= box.Left + (room.Gap / 2) && decline.Left + decline.Width <= box.Left + box.Width - (room.Gap / 2));
+        Assert.Equal(room.Gap, decline.Left - (confirm.Left + confirm.Width));
+        Assert.InRange(confirm.Top + confirm.High, box.Top, box.Top + box.High - (room.Gap / 2));
+        Assert.True(before.Throw!.Top >= box.Top + box.High);
+
+        Assert.Equal((Spots.Confirm, Spots.Decline), (places.SpotAt(confirm.Left, confirm.Top), places.SpotAt(decline.Left + decline.Width - 1, decline.Top + button - 1)));
+        foreach (var spot in Enumerable.Range(0, 16).Concat(withSilo ? [Spots.BoxFirst, Spots.BoxFirst - 9] : []))
+        {
+            Assert.True(places.SpotAt(Middle(before, spot).X, Middle(before, spot).Y) is null or Spots.Confirm or Spots.Decline);
+        }
+
+        Assert.Null(places.SpotAt(confirm.Left + confirm.Width + 1, confirm.Top));
+        Assert.Equal((confirm.Left, confirm.Top, confirm.Left + confirm.Width, confirm.Top + button), places.Of(Spots.Confirm));
+        Assert.Equal(decline.Left, places.Of(Spots.Decline).Left);
+        Assert.Throws<ArgumentOutOfRangeException>(() => before.Of(Spots.Confirm));
+        Assert.True(places.Covers(box.Left, box.Top) && places.Covers(box.Left + box.Width - 1, box.Top + box.High - 1));
+        Assert.True(BagPlaces.HaveMoved(before, places));
+        Assert.True(BagPlaces.HaveMoved(places, before));
+        Assert.False(BagPlaces.HaveMoved(places, places with { }));
+    }
+
     private static BagPlaces OpenIn(BagRoom room, bool withSilo, bool throws) => withSilo ? BagPlaces.WithBox(room, 3, 2, throws) : BagPlaces.Alone(room, 3, throws);
 
     // The pointer goes where the hand puts it, and every place is where it is drawn: the squares of both sides, and the line that throws away.

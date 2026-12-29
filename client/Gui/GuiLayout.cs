@@ -354,6 +354,17 @@ internal sealed partial class GuiLayout
             part, name + " letter", key, box.GetCenter().X - (Width(key, text) / 2), box.GetCenter().Y, text, tone == GuiTone.Now ? GuiTone.OnNow : tone, 0);
     }
 
+    // What is clicked and has no key: its word in a key's outline, as wide as the word needs, with corners round it while the pointer is
+    // on it. It is never orange, which is a key's to press now.
+    private void Button(GuiPart part, string name, string word, Vector2 at, bool isOn)
+    {
+        Key(part, name, word, at, GuiText.Key, GuiTone.White);
+        if (isOn)
+        {
+            Corners(part, new Rect2(at, new Vector2(KeyWidth(word, GuiText.Key), KeyHeight(GuiText.Key))).Grow(sizes.SmallGap), Vector2.One * sizes.PartGap, name + " corner ");
+        }
+    }
+
     // A line of words where a key in brackets is drawn as a key.
     private void Sentence(GuiPart part, string name, string line, float x, float middle)
     {

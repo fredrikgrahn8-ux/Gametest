@@ -36,7 +36,62 @@ public partial class Match
         GD.Print($"match: leaving: {told.SecondsHere} s here, goes in turn {told.LeavesAt}, ready in turn {told.ReadyAt}, now turn {serverTurn}");
     }
 
-    // Esc, or Start. With the card up the work stops too, and F as well as E takes a new press.
+    // Esc, or Start: one press closes one thing, and with none left it lets go of who is marked. Which is asked before the mouse and the gamepad
+    // let go of what they hold, since that answers a question too. What is marked is let go as Tab does it, also for a mark that the server has
+    // not answered yet: Holds is true for it.
+    private void Escape()
+    {
+        var now = (long)Time.GetTicksMsec();
+        var isBesideOpen = bagOpen && besideOpen.Told is not null && GuiMatch.IsBesideOpen(sees);
+        var does = GuiKeys.Esc(leaving.TakesEscape, Drags || bagHand.Held is not null, bagHand.Asked is not null, isBesideOpen, outpost.RowsOpen, bagOpen, markHeld.Holds(now));
+        if (bagHand.Asked is not null && does != EscDoes.Declines)
+        {
+            DragIsLetGo();
+        }
+        else
+        {
+            MouseIsLetGo();
+        }
+
+        stickGuard.Release();
+        if (!Plays || timeline is not null || lostBecause is not null)
+        {
+            return;
+        }
+
+        screenAtMs = 0;
+        switch (does)
+        {
+            case EscDoes.LetsGo:
+                GD.Print("match: Esc lets go");
+                break;
+            case EscDoes.Declines:
+                pointerRests.Shifted();
+                GD.Print("match: Esc declines");
+                break;
+            case EscDoes.ShutsBeside when besideOpen.Shuts() is { } press:
+                connection?.SendReliable(press);
+                GD.Print("match: Esc shuts what is beside the bag");
+                break;
+            case EscDoes.ShutsRows:
+                outpost.CloseRows();
+                GD.Print("match: Esc shuts the rows");
+                break;
+            case EscDoes.ShutsBag:
+                bagOpen = false;
+                GD.Print("match: the bag is closed");
+                break;
+            case EscDoes.Unmarks when markHeld.LetGo(now) is { } clear:
+                connection?.SendReliable(clear);
+                GD.Print("match: Esc lets go of the marked one");
+                break;
+            case EscDoes.WayOut:
+                LeavingEscape();
+                break;
+        }
+    }
+
+    // The way out's own part of it. With the card up the work stops too, and F as well as E takes a new press.
     private void LeavingEscape()
     {
         if (!Plays || timeline is not null || lostBecause is not null)
@@ -88,7 +143,8 @@ public partial class Match
     // Once a frame, before the screen and the work are looked at.
     private void LookAtLeaving(long now)
     {
-        workKeyIsSpent &= keys.IsDown("work");
+        // Work would shut the bag, and the question with it: pressed while that stands F does nothing, and takes a new press after it.
+        workKeyIsSpent = keys.IsDown("work") && (workKeyIsSpent || bagHand.Asked is not null);
 
         // A step is one that begins with the card up: who runs when they press Esc is shown it. Where something counts down on the
         // screen the card has no place, and what cannot be seen must not be pressed. The other window's keys are not for this one.

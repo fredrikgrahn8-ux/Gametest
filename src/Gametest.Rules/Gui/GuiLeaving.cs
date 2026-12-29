@@ -63,6 +63,9 @@ public sealed class LeavingFacts
     /// <summary>Whether the card is up and nothing counts yet.</summary>
     public bool IsUp { get; private set; }
 
+    /// <summary>Whether Esc is the way out's own now: the card is up, it counts, or the ask is made and not answered.</summary>
+    public bool TakesEscape => IsUp || Counts || askedAtMs is not null;
+
     private bool Counts => now is { SecondsHere: >= 0, LeavesAt: > 0 };
 
     /// <summary>Takes what the server says. The card goes when it begins to count, and for one who is down.</summary>

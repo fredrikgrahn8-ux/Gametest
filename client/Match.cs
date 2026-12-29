@@ -1455,11 +1455,7 @@ public partial class Match : Node3D
                 AskOtherToTake(pressedAt);
                 break;
             case not null when @event.IsActionPressed(actionNames["release_mouse"]):
-                MouseIsLetGo();
-
-                // Escape or Start: the mouse and the gamepad both let go.
-                stickGuard.Release();
-                LeavingEscape();
+                Escape();
                 break;
             case not null when !Plays:
                 // Nobody sees yet what it would do.

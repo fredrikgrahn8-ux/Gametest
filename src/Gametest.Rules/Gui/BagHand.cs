@@ -2,13 +2,18 @@ namespace Gametest.Rules.Gui;
 
 /// <summary>
 /// The mouse button in the open bag: down on one square and up on another is a drag, and what it does is <see cref="BagDrop"/>'s
-/// to say. The squares are those of <see cref="Spots"/>. It keeps too what is asked about, whether it is to be thrown away: only the
-/// key E says yes, and a press of the button, <see cref="LetGo"/> and that the thing is gone all say no; moving the mouse says
-/// nothing. Not thread-safe.
+/// to say. The squares are those of <see cref="Spots"/>. Down and up on the same button of a window is a click on it, which is all that
+/// answers a question. It keeps too what is asked about, whether it is to be thrown away: that stands until it is answered, and
+/// <see cref="LetGo"/> and that the thing is gone both say no; no key says yes, and the wheel, the mouse's way and a press beside the
+/// buttons say nothing. Not thread-safe.
 /// </summary>
 public sealed class BagHand
 {
     private int? held;
+
+    // The button that the mouse button went down on, and when what the buttons are for last changed.
+    private int? pressed;
+    private long changedAtMs = long.MinValue / 2;
 
     // What lay in the square that is held, or what can be thrown away of the one asked about, when that was first seen; null until then.
     private BagSlot? was;
@@ -23,14 +28,45 @@ public sealed class BagHand
     /// <param name="under">The square under the pointer, or null for outside them.</param>
     public int? Chooses(int? under) => held ?? Asked ?? under;
 
-    /// <summary>The button goes down on a window: a question is answered with no by it, also between the squares. A press beside the windows is the world's, and is not told here.</summary>
-    /// <param name="slot">The square under the pointer, or null for none of them.</param>
-    public void Down(int? slot) => (held, Asked, was) = (slot, null, null);
+    /// <summary>The button goes down on a window. While something is asked nothing is lifted. A press beside the windows is the world's, and is not told here.</summary>
+    /// <param name="slot">The place under the pointer, or null for none of them.</param>
+    /// <param name="nowMs">The time.</param>
+    public void Down(int? slot, long nowMs)
+    {
+        var isButton = slot is { } at && Spots.IsButton(at);
+        pressed = isButton && nowMs - changedAtMs >= EKey.AfterChoiceMs ? slot : null;
+        if (Asked is null)
+        {
+            (held, was) = (isButton ? null : slot, null);
+        }
+    }
 
     /// <summary>It is asked whether what lies in a square of the bag is to be thrown away for good (<see cref="DropDoes.AsksToThrow"/>).</summary>
     /// <param name="spot">The square.</param>
     /// <param name="sees">What the client knows, as it was when it was let go.</param>
-    public void Asks(int spot, ClientSees sees) => (held, Asked, was) = (null, spot, GuiMatch.GoesAway(sees, spot));
+    /// <param name="nowMs">The time.</param>
+    public void Asks(int spot, ClientSees sees, long nowMs)
+    {
+        (held, Asked, was) = (null, spot, GuiMatch.GoesAway(sees, spot));
+        Changed(nowMs);
+    }
+
+    /// <summary>
+    /// What the buttons are for is new, or another: a press from before it is no click any more, and neither is one within
+    /// <see cref="EKey.AfterChoiceMs"/> of it, since nobody has read it then.
+    /// </summary>
+    /// <param name="nowMs">The time.</param>
+    public void Changed(long nowMs) => (pressed, changedAtMs) = (null, nowMs);
+
+    /// <summary>The button goes up. This is asked before <see cref="Up"/>.</summary>
+    /// <param name="upOn">The place under the pointer, or null for none.</param>
+    /// <returns>The button that it both went down on and came up on; null for every other place, and for a press that was no click.</returns>
+    public int? Clicked(int? upOn)
+    {
+        var button = pressed;
+        pressed = null;
+        return button == upOn ? button : null;
+    }
 
     /// <summary>
     /// What the client knows now: what is held is let go when it is gone from its square, and nothing is asked any more when what
@@ -66,6 +102,6 @@ public sealed class BagHand
         return from is { } f && slot is { } to && f != to ? (f, to) : null;
     }
 
-    /// <summary>Whatever is held is let go where it lay, and what is asked about is kept: the bag has closed, another window has the keys, the wheel was rolled (<see cref="WheelDo.Keep"/>), or the yes has been said and sent.</summary>
-    public void LetGo() => (held, Asked, was) = (null, null, null);
+    /// <summary>Whatever is held is let go where it lay, and what is asked about is kept: the bag has closed, another window has the keys, Esc was pressed, or the answer has been given.</summary>
+    public void LetGo() => (held, Asked, was, pressed) = (null, null, null, null);
 }

@@ -363,20 +363,21 @@ public static partial class GuiNow
     };
 
     // The heading, whose line is what the bag weighs and how far it would sink, or rise, by what is chosen; what lies in each slot;
-    // what stands beside it; the line that throws away; and last the chosen one's own line, or the question about it. A countdown
+    // what stands beside it; the line that throws away; and last the chosen one's own line, or the question about it with its two buttons. A countdown
     // names B and never E while the bag is open, so the chosen thing has it.
     private static IEnumerable<Draft> OfBag(GuiState state)
     {
         var slots = SlotsOf(state);
         var weighs = Backpack.WeightG([.. Loose(state).Select(Packed.Of)], state.Ore);
         var chosen = state.ThrowsAway ?? (state.ChosenSlot is { } at ? LiesAt(state, at) : null);
-        var (line, then) = chosen is null ? default : OfChosenSlot(state, slots, chosen, weighs);
+        var asks = state.ThrowsAway is not null;
+        var (line, then) = chosen is null ? default : asks ? (null, weighs - WeighsG(chosen, chosen.Count)) : OfChosenSlot(state, slots, chosen, weighs);
         yield return new(new(GuiKind.Bag, GuiPlace.Bag, "B", GuiWords.Bag, [GuiWords.Load(Loose(state), state.Ore)], GuiWords.BagWhy, slots.Count > 0 || state.Beside is not null ? OfAll(weighs) : null)
         {
             Rest = then is { } left ? OfAll(left) : null,
         });
         IEnumerable<GuiItem> under = [.. slots.Select(s => OfSquare(s, chosen)), .. state.Beside is { } beside ? OfBox(beside, chosen) : [], .. OfThrowing(state)];
-        foreach (var item in line is null ? under : under.Append(line))
+        foreach (var item in under.Concat(asks ? OfQuestion(chosen!) : line is null ? [] : [line]))
         {
             yield return new(item);
         }
@@ -389,11 +390,6 @@ public static partial class GuiNow
     private static (GuiItem Item, long? ThenG) OfChosenSlot(GuiState state, IReadOnlyList<BagSlotHere> slots, BagSlotHere chosen, long weighsG)
     {
         var isOnItsWay = IsOnItsWay(state, slots, chosen);
-        if (state.ThrowsAway is not null)
-        {
-            return OfQuestion(chosen, weighsG);
-        }
-
         if (state.Beside is { } beside && !isOnItsWay)
         {
             return OfCrossing(state, beside, chosen, weighsG);
