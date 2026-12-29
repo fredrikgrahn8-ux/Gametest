@@ -123,7 +123,7 @@ public partial class Match
             screenAtMs = now;
             LookAhead(now);
             sees = SeesNow(now);
-            sees = sees with { AimWarningStands = aimWarnings.Look(sees) };
+            sees = sees with { AimWarningStands = aimWarnings.Look(sees, isCovered: start?.IsSeen == false) };
             bagHand.Look(sees);
             if (besideOpen.HasTurned(sees))
             {

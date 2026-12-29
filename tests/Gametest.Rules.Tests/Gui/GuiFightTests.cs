@@ -592,7 +592,7 @@ public class GuiFightTests
     public void TheMatchAsksWhetherTheWarningStands()
     {
         var gui = Client("MatchGui.cs");
-        Assert.Contains("\n            sees = SeesNow(now);\n            sees = sees with { AimWarningStands = aimWarnings.Look(sees) };\n", gui, StringComparison.Ordinal);
+        Assert.Contains("\n            sees = SeesNow(now);\n            sees = sees with { AimWarningStands = aimWarnings.Look(sees, isCovered: start?.IsSeen == false) };\n", gui, StringComparison.Ordinal);
         Assert.Contains("    private readonly AimWarnings aimWarnings = new();\n", gui, StringComparison.Ordinal);
     }
 

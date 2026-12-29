@@ -47,14 +47,15 @@ public sealed class AimWarnings
 
     /// <summary>Whether the warning still stands, of those who the screen says aim. Whoever lies there gets up with no memory of who aimed.</summary>
     /// <param name="sees">What the client knows.</param>
-    public bool Look(ClientSees sees)
+    /// <param name="isCovered">Whether the start screen covers the land. The time does not run then, for nobody can read it: whoever aims when the land comes into sight begins to then.</param>
+    public bool Look(ClientSees sees, bool isCovered = false)
     {
         ArgumentNullException.ThrowIfNull(sees);
-        if (GuiMatch.Lies(sees))
+        if (isCovered || GuiMatch.Lies(sees))
         {
             aimed.Clear();
         }
 
-        return Look([.. GuiMatch.Aiming(sees).Select(o => o.Id)], sees.NowMs);
+        return !isCovered && Look([.. GuiMatch.Aiming(sees).Select(o => o.Id)], sees.NowMs);
     }
 }

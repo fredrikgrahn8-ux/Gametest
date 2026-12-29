@@ -98,6 +98,31 @@ public class AimWarningsTests
         Assert.False(warnings.Look(Sees(13_000, At(7, 99, 50))));
     }
 
+    // Nobody can read it behind the start screen: whoever aims when the land comes into sight begins to then.
+    [Fact]
+    public void TheFourSecondsDoNotRunBehindTheStartScreen()
+    {
+        for (var ms = 0; ms < 24_000; ms += 50)
+        {
+            Assert.False(warnings.Look(Sees(ms, At(7, 20, 50)), isCovered: true));
+        }
+
+        Assert.True(warnings.Look(Sees(24_000, At(7, 20, 50))));
+        Assert.True(warnings.Look(Sees(27_999, At(7, 20, 50))));
+        Assert.False(warnings.Look(Sees(28_000, At(7, 20, 50))));
+
+        // Nobody aims when it goes, and somebody does so soon after that he would not have been new.
+        Assert.False(warnings.Look(Sees(30_000, At(8, 20, 50)), isCovered: true));
+        Assert.False(warnings.Look(Sees(30_050)));
+        Assert.True(warnings.Look(Sees(31_000, At(8, 20, 50))));
+        Assert.True(warnings.Look(Sees(34_999, At(8, 20, 50))));
+        Assert.False(warnings.Look(Sees(35_000, At(8, 20, 50))));
+
+        // Covered again with somebody who has aimed for long: he is new when it goes.
+        Assert.False(warnings.Look(Sees(35_050, At(8, 20, 50)), isCovered: true));
+        Assert.True(warnings.Look(Sees(35_100, At(8, 20, 50))));
+    }
+
     // Whoever aims at one who stands up begins to, however short a while one lay there; and nobody is told who lies there.
     [Fact]
     public void ANewLifeRemembersNobodyWhoAimed()
