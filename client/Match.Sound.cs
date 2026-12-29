@@ -200,6 +200,7 @@ public partial class Match
     {
         private bool looked;
         private int asked;
+        private int shown;
         private int heardShot;
         private double shotAt = double.NegativeInfinity;
         private ulong hitAt;
@@ -247,6 +248,13 @@ public partial class Match
 
         private void TakeShot(Match match, double seconds)
         {
+            // In a fight the shot is heard as it is shown, and what is not shown is not heard: its own pause is not today's.
+            if (Moved(ref shown, match.shotsShown) > 0)
+            {
+                Shots++;
+                ShotFrom = null;
+            }
+
             // Only a press that asked for a shot: the same key is an ability with a tool in hand, and a row in the open locker.
             if (Moved(ref asked, match.shotsAsked) == 0)
             {

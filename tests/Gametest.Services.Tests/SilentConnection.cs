@@ -15,11 +15,12 @@ public class SilentConnection : DispatchProxy
     /// <summary>Gives a message to whoever subscribes to its subject, by the name or by a wildcard at the end of it.</summary>
     /// <param name="subject">The subject.</param>
     /// <param name="data">The message.</param>
-    public void Give(string subject, byte[] data)
+    /// <param name="headers">Its headers; null for none.</param>
+    public void Give(string subject, byte[] data, NatsHeaders? headers = null)
     {
         foreach (var sub in subs.Where(s => s.Subject == subject || (s.Subject.EndsWith('>') && subject.StartsWith(s.Subject[..^1], StringComparison.Ordinal))))
         {
-            sub.Give(new NatsMsg<byte[]> { Subject = subject, Data = data });
+            sub.Give(new NatsMsg<byte[]> { Subject = subject, Data = data, Headers = headers });
         }
     }
 

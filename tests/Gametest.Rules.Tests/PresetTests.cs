@@ -539,6 +539,44 @@ public class PresetTests
         Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + "," + rest + "}"));
 
     [Fact]
+    public void APresetMaySayWhatThePlayersWearAndWithoutItNobodyHasBeenGivenAnything()
+    {
+        Assert.Equal(["medium", "heavy"], Preset.Parse("{" + OnePlace + """, "clothes": [ "medium", "heavy" ] }""").Clothes);
+        Assert.Empty(Preset.Parse("{" + OnePlace + "}").Clothes);
+    }
+
+    [Theory]
+    [InlineData("Medium")]
+    [InlineData("counter")]
+    [InlineData("")]
+    public void ASuitThatNobodyHasMadeIsRefused(string suit)
+    {
+        var refusal = Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + $$""", "clothes": [ "{{suit}}" ] }"""));
+
+        Assert.EndsWith("it can be coat, hunter, light, medium, heavy.", refusal.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void OnlyTheTwoPresetsForTheSuitsGiveAnybodyClothesAndTheyShowAllThree()
+    {
+        var given = Directory.GetFiles(Path.Combine(RepoRoot(), "cluster", "presets"), "*.json").Select(Path.GetFileNameWithoutExtension)
+            .Select(name => (Name: name!, Load(name!).Clothes)).Where(p => p.Clothes.Count > 0).OrderBy(p => p.Name, StringComparer.Ordinal).ToArray();
+
+        Assert.Equal(["clothes-light", "clothes-medium"], given.Select(p => p.Name));
+        Assert.All(given, p => Assert.Equal(2, p.Clothes.Count));
+        Assert.Equal(["heavy", "light", "medium"], given.SelectMany(p => p.Clothes).Distinct().Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void WithTheHeavySuitTheSunSetsFiveMinutesAfterSomebodyHasLeftTown()
+    {
+        var clock = Load("clothes-medium").Clock;
+
+        Assert.True(clock.Waits);
+        Assert.Equal(5 * 60_000u, DayClock.SunsetMs - clock.StartAtMs);
+    }
+
+    [Fact]
     public void LogOutIsFalseWhenLeftOut() =>
         Assert.False(Preset.Parse("{" + OnePlace + "}").LogOut);
 
@@ -597,4 +635,35 @@ public class PresetTests
         Assert.Equal(new TrialRules(60, 100), preset.Trial);
         Assert.Equal(new HashSet<int> { 1, 2 }, preset.Partition.Servers);
     }
+
+    [Fact]
+    public void OnlyFightCarIsAFight()
+    {
+        var files = Directory.GetFiles(Path.Combine(RepoRoot(), "cluster", "presets"), "*.json");
+        var fights = files.Where(file => Preset.Parse(File.ReadAllText(file)).Fight).Select(Path.GetFileNameWithoutExtension);
+
+        Assert.True(files.Length > 40, $"only {files.Length} presets were read");
+        Assert.Equal(["fight-car"], fights);
+        Assert.False(Preset.Parse("{" + OnePlace + "}").Fight);
+        Assert.False(Preset.Parse("{" + OnePlace + """, "fight": false }""").Fight);
+    }
+
+    [Theory]
+    [InlineData(""" "border": { "xCm": 0, "west": 1, "east": 2 }, "trial": { "upAfterSeconds": 6, "wholeAfterSeconds": 10 } """, true, false)]
+    [InlineData(""" "border": { "xCm": 0, "west": 1, "east": 2 }, "outpost": true, "distress": true, "logOut": true """, false, true)]
+    public void AFightMayHaveABorderATrialAndTheOutpost(string rest, bool trial, bool outpost)
+    {
+        var preset = Preset.Parse("{" + OnePlace + ", \"fight\": true," + rest + "}");
+
+        Assert.True(preset.Fight);
+        Assert.Equal(new HashSet<int> { 1, 2 }, preset.Partition.Servers);
+        Assert.Equal((trial, outpost), (preset.Trial is not null, preset.Outpost));
+    }
+
+    [Theory]
+    [InlineData(""" "fight": "yes" """)]
+    [InlineData(""" "fight": 1 """)]
+    [InlineData(""" "fight": null """)]
+    public void AFightThatIsNotTrueOrFalseIsRefused(string rest) =>
+        Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + "," + rest + "}"));
 }

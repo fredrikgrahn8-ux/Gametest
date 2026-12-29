@@ -11,6 +11,7 @@ using Gametest.Rules.Protocol;
 using Gametest.Rules.Saving;
 using Gametest.Services.Economy;
 using Gametest.Services.Saving;
+using NATS.Client.Core;
 
 namespace Gametest.Services.Tests;
 
@@ -37,6 +38,7 @@ internal sealed class OneCellServer : IAsyncDisposable
     private readonly EconomyModule economy;
     private readonly CancellationTokenSource stopping = new();
     private readonly ConcurrentQueue<(string Subject, byte[] Data)> published = new();
+    private readonly ConcurrentQueue<(string Subject, byte[] Data, NatsHeaders Headers)> headed = new();
     private readonly ConcurrentQueue<(string Subject, byte[] Data, string ReplyTo)> held = new();
     private readonly ConcurrentQueue<(string Subject, string ReplyTo)> asked = new();
     private readonly ConcurrentQueue<(byte[] Data, string ReplyTo)> reports = new();
@@ -72,6 +74,11 @@ internal sealed class OneCellServer : IAsyncDisposable
                 WhenGone?.Invoke();
             }
         };
+        nats.Headed = (subject, data, headers) =>
+        {
+            headed.Enqueue((subject, data, headers));
+            WhenHandedOver?.Invoke();
+        };
         nats.Asked = Ask;
         var preset = Preset.Parse(handToHand ? Json.Replace("\"handToHand\": false", "\"handToHand\": true", StringComparison.Ordinal) : Json);
         var (west, east) = owners ?? (server, server);
@@ -92,6 +99,9 @@ internal sealed class OneCellServer : IAsyncDisposable
 
     /// <summary>Gets or sets what is done in the very turn in which the gateway is told that a body is gone, before the next one.</summary>
     public Action? WhenGone { get; set; }
+
+    /// <summary>Gets or sets what is done in the very turn in which it hands a player over, each time, before the next one.</summary>
+    public Action? WhenHandedOver { get; set; }
 
     /// <summary>Gets what it has said, a line each.</summary>
     public IReadOnlyList<string> Log => [.. log.Said.Select(s => s.Line)];
@@ -177,6 +187,14 @@ internal sealed class OneCellServer : IAsyncDisposable
     public int IndexOf(Func<string, byte[], bool> so, int skip = 0) =>
         published.Select((p, i) => (p.Subject, p.Data, At: i)).Where(p => so(p.Subject, p.Data)).Skip(skip).Select(p => p.At).FirstOrDefault(int.MaxValue);
 
+    /// <summary>The turns a player is shown from some place in all that it has published.</summary>
+    /// <param name="at">The place (<see cref="IndexOf"/>).</param>
+    /// <param name="player">The player.</param>
+    /// <returns>The turns, in order.</returns>
+    public IEnumerable<uint> TurnsShownFrom(int at, int player = 1) => published.Skip(at)
+        .Where(p => p.Subject == Subjects.ToPlayer).Select(p => Codec.DecodeEnvelope(p.Data)).Where(e => e.PlayerId == player && !e.Gone)
+        .Select(e => Codec.Decode(e.Payload)).OfType<Positions>().Select(p => p.Turn);
+
     /// <summary>How much it had published when it said a line for the first time: from there on <see cref="Order"/> is what came after.</summary>
     /// <param name="line">The line.</param>
     /// <returns>How many.</returns>
@@ -210,6 +228,20 @@ internal sealed class OneCellServer : IAsyncDisposable
 
     public void Send(IMessage message, int player = 1) => Give("state", player, Codec.Encode(message));
 
+    /// <summary>The other cell server hands a player over.</summary>
+    /// <param name="handOver">The player.</param>
+    public void HandOver(HandOver handOver) => nats.Give(Subjects.Cell(server, "handover"), Codec.EncodeInternal(handOver));
+
+    /// <summary>What another cell server has sent to this one with headers, as its hand-overs are, comes here.</summary>
+    /// <param name="other">The other.</param>
+    public void HearsWhatWasSentBy(OneCellServer other)
+    {
+        foreach (var (subject, data, headers) in other.headed.Where(h => h.Subject == Subjects.Cell(server, "handover")))
+        {
+            nats.Give(subject, data, headers);
+        }
+    }
+
     /// <summary>The gateway says that a player's cells have come here from a server that fell.</summary>
     /// <param name="player">The player.</param>
     /// <param name="away">Whether nobody sits at its window.</param>
@@ -242,6 +274,11 @@ internal sealed class OneCellServer : IAsyncDisposable
     /// <summary>The world module gives another server's cells to this one, or a server that came back its own.</summary>
     /// <param name="from">The server that had them.</param>
     public void TakesOverFrom(int from) => GetsAll([new Move(from, server)]);
+
+    /// <summary>The world module gives the cells east of the border to a third server, since the one that had them fell.</summary>
+    /// <param name="from">The server that fell.</param>
+    /// <param name="to">The third.</param>
+    public void TheEastGoes(int from, int to) => Changes(Partition.SplitAtX(Border, server, to), [new Move(from, to)]);
 
     /// <summary>The world module moves the other server's cells to this one while both live.</summary>
     public void IsGivenTheRest() => GetsAll([]);
@@ -317,9 +354,11 @@ internal sealed class OneCellServer : IAsyncDisposable
         stopping.Dispose();
     }
 
-    private void GetsAll(Move[] moves)
+    private void GetsAll(Move[] moves) => Changes(Partition.SplitAtX(Border, server, server), moves);
+
+    private void Changes(Partition partition, Move[] moves)
     {
-        Map = Partition.SplitAtX(Border, server, server).ToMap(Map.Version + 1, []);
+        Map = partition.ToMap(Map.Version + 1, []);
         nats.Give(Subjects.PartitionChanged, Codec.EncodeInternal(new PartitionChanged(Map, moves)));
     }
 

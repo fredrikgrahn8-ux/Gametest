@@ -21,6 +21,7 @@ class Piece:
         self.coarse = None              # its own coarse form, when it is not to be thinned: points, triangles, and where each corner lies in the picture and on the cloth
         self.reach = 0.012              # how far the coarse form may be from the fine one
         self.uncut = None               # where two panels meet and are not cut apart
+        self.hold = None                # what tells the bones of any place on it, when that is known: the fine form asks it too
 
     @staticmethod
     def panels(p, f):

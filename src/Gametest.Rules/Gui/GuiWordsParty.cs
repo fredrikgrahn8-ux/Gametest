@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Fights;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Protocol;
@@ -155,8 +156,12 @@ public static partial class GuiWords
     public static string Suit(int left) => Text($"Suit {Math.Clamp(left, 0, Condition.Fresh.Suit)} %");
 
     /// <summary>The body when it is not whole, or null.</summary>
-    public static string? Body(BodyState body) => body switch
+    /// <param name="body">The body.</param>
+    /// <param name="inFight">Whether the world has a fight.</param>
+    public static string? Body(BodyState body, bool inFight = false) => body switch
     {
+        BodyState.Damaged when inFight => "damaged",
+        BodyState.Downed when inFight => "downed",
         BodyState.Damaged => "you are hurt",
         BodyState.Downed => "you are down",
         _ => null,
@@ -168,10 +173,26 @@ public static partial class GuiWords
     /// <summary>The same once the suit is spent and the body is whole.</summary>
     public const string TwoMoreHits = "two more hits down you";
 
-    /// <summary>What the suit does. A hit that finds it spent takes the body one step down.</summary>
-    public static string SuitWhy(SuitNow suit) => suit switch
+    /// <summary>A hit on the player; in a fight there is no more to it.</summary>
+    public const string YouAreHit = "You are hit";
+
+    /// <summary>Why a shot did not go, where the player can do something about it; null for the rest, which the dark key tells.</summary>
+    /// <param name="why">Why.</param>
+    public static string? NotFired(FightRefusal why) => why switch
+    {
+        FightRefusal.Runs => "Not while you run",
+        FightRefusal.NobodyMarked => "Nobody is marked",
+        _ => null,
+    };
+
+    /// <summary>What the suit does. A hit that finds it spent takes the body one step down; in a fight the body takes what the suit cannot.</summary>
+    /// <param name="suit">The suit and the body.</param>
+    /// <param name="inFight">Whether the world has a fight.</param>
+    public static string SuitWhy(SuitNow suit, bool inFight = false) => suit switch
     {
         { Body: BodyState.Downed } => "You cannot move or work.",
+        { Suit: <= 0 } when inFight => "It is spent. The body takes the hits.",
+        _ when inFight => "It takes the hits. When it is spent, the body takes them.",
         { Body: BodyState.Damaged } => "One more hit and you are down.",
         { Suit: <= 0 } => "It is spent. Two more hits take you down.",
         _ => "It takes the hits. When it is spent, two more take you down.",
@@ -220,7 +241,8 @@ public static partial class GuiWords
         WordKind.Deal => Deal(word.Told, word.Place),
         WordKind.BuoyCalls => Calls(word.Calls),
         WordKind.BuoysAhead => BuoysAhead,
-        WordKind.Hit => ("You are hit", [Text($"suit −{word.Number} %")], Text($"No shot reaches farther than {Gametest.Logic.AimedShot.RangeCm / CentimetresPerMetre} m: get away.")),
+        WordKind.NotFired => NotFired((FightRefusal)word.Number) is { } why ? (why, [], null) : null,
+        WordKind.Hit => (YouAreHit, [Text($"suit −{word.Number} %")], Text($"No shot reaches farther than {Gametest.Logic.AimedShot.RangeCm / CentimetresPerMetre} m: get away.")),
         WordKind.Emptied => Came(word.Emptied),
         WordKind.Woke => Woke(word.Number),
         WordKind.WholeAgain => (WholeAgain, [], null),

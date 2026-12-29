@@ -10,7 +10,7 @@ namespace Gametest.Rules.Tests;
 /// </summary>
 public partial class ClientWiringTests
 {
-    private static IReadOnlyList<string> Beside => ["MatchGui.cs", "Match.Sound.cs", "Match.Distress.cs", "Match.Heard.cs", "Match.Solids.cs", "Match.Trial.cs", "Match.Mouse.cs"];
+    private static IReadOnlyList<string> Beside => ["MatchGui.cs", "Match.Sound.cs", "Match.Distress.cs", "Match.Heard.cs", "Match.Solids.cs", "Match.Trial.cs", "Match.Fight.cs", "Match.Mouse.cs"];
 
     private static string Match { get; } = ClientProject.RepoFile("client", "Match.cs");
 

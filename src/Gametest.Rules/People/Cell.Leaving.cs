@@ -38,7 +38,8 @@ public sealed partial class Cell
     public bool LogOut { get; init; }
 
     /// <summary>
-    /// A member asks to log out, or to stay. The clock starts at the ask; asked again while it counts, it goes on as it was.
+    /// A member asks to log out, or to stay. The clock starts at the ask, and what it pressed in a fight and waits is refused
+    /// (<see cref="Press"/>); asked again while it counts, it goes on as it was.
     /// Ignored without <see cref="LogOut"/>, for one who is down or whose window is gone, and for one who is not a member.
     /// </summary>
     /// <param name="playerId">The player.</param>
@@ -58,6 +59,7 @@ public sealed partial class Cell
         {
             member.LeavesAt = ClockFrom(playerId, member);
             member.AskedAt = member.State;
+            DropsPress(playerId);
             member.ShutBeside();
         }
     }
@@ -90,7 +92,7 @@ public sealed partial class Cell
         }
 
         member.LetGo();
-        locks.Remove(playerId);
+        Unmark(playerId);
         safelyAsks[playerId] = false;
         KeepLeaving(playerId, member);
         return true;
@@ -99,7 +101,7 @@ public sealed partial class Cell
     /// <summary>
     /// The player has a window again, or a newer one than it had. The body is the same as it stands now, with all it has: a logout
     /// that counts is broken off, and all that it was told is told again. The new window counts its turns and its presses from
-    /// the start.
+    /// the start, and what was pressed in a fight at the one before (<see cref="Press"/>) and waits is forgotten.
     /// </summary>
     /// <param name="playerId">The player.</param>
     /// <returns>False when there is no such member here; also for one that is expected and not taken up yet.</returns>
@@ -111,6 +113,7 @@ public sealed partial class Cell
         }
 
         member.Return(Turn, Outpost);
+        ForgetPresses(playerId);
         takeUpBackpacks.Add((playerId, BackpackOf(playerId)!));
         return true;
     }
@@ -120,7 +123,7 @@ public sealed partial class Cell
     /// <param name="serverCommit">The build of the cell server.</param>
     /// <returns>The welcome; null when there is no such member here.</returns>
     public Welcome? WelcomeOf(int playerId, string serverCommit) => members.TryGetValue(playerId, out var member)
-        ? new Welcome(playerId, Turn, member.State, serverCommit, (byte)member.Helmet, DayMs, DayFixed, (byte)Weather, WorkSites, Silo, Outpost, BuoyLine, Car: Car, Lamp: LogOut && member.Lamp)
+        ? new Welcome(playerId, Turn, member.State, serverCommit, (byte)member.Helmet, DayMs, DayFixed, (byte)Weather, WorkSites, Silo, Outpost, BuoyLine, Car: Car, Lamp: LogOut && member.Lamp, Fight: Fight?.Json)
         : null;
 
     /// <summary>Whether a player is expected here (<see cref="Expect"/>) and not taken up yet.</summary>
@@ -220,18 +223,18 @@ public sealed partial class Cell
         foreach (var (playerId, member) in members)
         {
             KeepLeaving(playerId, member);
-            MendInTown(member);
+            MendInTown(playerId, member);
         }
     }
 
     // A town mends: suit and body are whole for whoever stands on their feet there, walked in, begun there or come back, before
     // anybody is shown them in this turn. One who lies there waits for the distress signal. Only where a body outlives its window:
-    // there a wound follows over a logout and over the night, and would else never heal.
-    private void MendInTown(Member member)
+    // there a wound follows over a logout and over the night, and would else never heal. In a fight the heat stays.
+    private void MendInTown(int playerId, Member member)
     {
         if (member.Condition.Body != BodyState.Downed && InTown(member.State))
         {
-            member.Condition = Condition.Fresh;
+            Mend(playerId, member);
         }
     }
 
@@ -329,7 +332,7 @@ public sealed partial class Cell
                 ? new Member(bridge.State, null, bridge.Place, bridge.Helmet, bridge.Condition, bridge.ShotTurn, bridge.Credit)
                 : new Member(saved!.State, null, saved.Place, (HelmetKind)saved.Helmet, ConditionOf(save!), saved.ShotTurn, new TurnCredit(Turn));
             member.IsTakenUpAlone = true;
-            AddTakenUp(playerId, member, saved);
+            AddTakenUp(playerId, member, save, isShown);
             takenUpAlone.Add(playerId);
             if (save is not null)
             {

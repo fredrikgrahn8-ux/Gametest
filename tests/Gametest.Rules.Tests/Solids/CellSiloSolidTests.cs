@@ -149,7 +149,7 @@ public class CellSiloSolidTests
     {
         var cell = World(At(-250, 0), At(250, 0));
         TickThrough(cell, 1, 40);
-        Assert.Null(cell.Mark(1));
+        Assert.Null(cell.Mark(1, cell.Turn));
     }
 
     // The same two, 8 m apart, before and after the target steps behind the silo.
@@ -157,7 +157,7 @@ public class CellSiloSolidTests
     public void AShotAtOneBehindItHitsTheSilo()
     {
         var cell = World(At(-400, 160), At(400, 160));
-        Assert.Equal(2, cell.Mark(1));
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
         TickThrough(cell, 1, 200);
         Assert.Equal(40, cell.Fire(1)!.Damage);
 
@@ -176,7 +176,7 @@ public class CellSiloSolidTests
     public void ALockOnOneBehindItStandsStill()
     {
         var cell = World(At(-400, 160), At(400, 160));
-        Assert.Equal(2, cell.Mark(1));
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
         TickThrough(cell, 1, 20);
         cell.Update(2, new PlayerState(30, At(400, -100)));
         cell.Update(1, new PlayerState(30, At(-400, 0)));

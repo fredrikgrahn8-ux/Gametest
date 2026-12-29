@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 46;
+    public const int Version = 48;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -68,12 +68,15 @@ public readonly record struct State(
 [UnionTag(typeof(DistressNow), 40)]
 [UnionTag(typeof(BackpackNear), 41)]
 [UnionTag(typeof(Emptied), 42)]
+[UnionTag(typeof(Clothes), 43)]
 [UnionTag(typeof(LogOutAsk), 44)]
 [UnionTag(typeof(LeavingNow), 45)]
 [UnionTag(typeof(TrialNow), 46)]
 [UnionTag(typeof(BesidePress), 47)]
 [UnionTag(typeof(BesideNow), 48)]
 [UnionTag(typeof(ThrowAway), 49)]
+[UnionTag(typeof(PressAbility), 50)]
+[UnionTag(typeof(PressAnswer), 51)]
 public interface IMessage
 {
 }
@@ -133,6 +136,8 @@ public sealed record PlayerState(
 /// whether the world has the fallen lift car.
 /// <paramref name="Lamp"/> is whether the body stands there with its lamp lit, for one who comes back to it: the client goes on
 /// wanting it.
+/// <paramref name="Fight"/> is the text of cluster/fight.json (<c>Gametest.Rules.Fights.FightFile</c> reads it) where one fights
+/// by its rules, and null in every other world.
 /// </summary>
 [MessagePackObject]
 public sealed record Welcome(
@@ -149,7 +154,8 @@ public sealed record Welcome(
     [property: Key(10)] bool Outpost = false,
     [property: Key(11)] bool BuoyLine = false,
     [property: Key(12)] bool Car = false,
-    [property: Key(13)] bool Lamp = false) : IMessage;
+    [property: Key(13)] bool Lamp = false,
+    [property: Key(14)] string? Fight = null) : IMessage;
 
 /// <summary>
 /// One other player's state in a <see cref="WorldState"/>: <paramref name="NoticesYou"/> is how this other takes in
@@ -374,6 +380,14 @@ public sealed record PlayerLeft(
 public sealed record TestInfo(
     [property: Key(0)] int CellServer,
     [property: Key(1)] BorderSegment[] Borders) : IMessage;
+
+/// <summary>
+/// Server to client, reliable, right after the <see cref="Welcome"/> and only when the preset has "clothes": the suit of each player by number, as
+/// <see cref="Gametest.Rules.Bodies.Wardrobe.Words"/> names them. It is a trial of how suits look and changes nothing in the rules; it goes away when a suit is a thing that is put on.
+/// </summary>
+[MessagePackObject]
+public sealed record Clothes(
+    [property: Key(0)] string[] Worn) : IMessage;
 
 /// <summary>
 /// Client to server, reliable: mark another player within range and start a lock on it. With <see cref="PlayerId"/> 0, as

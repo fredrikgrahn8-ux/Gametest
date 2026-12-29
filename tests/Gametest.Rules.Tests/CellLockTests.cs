@@ -45,7 +45,7 @@ public class CellLockTests
     {
         var cell = TwoPlayers(6000);
 
-        Assert.Equal(2, cell.Mark(1));
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
 
         Assert.Equal(10, LockSeenBy(TickThrough(cell, 1, 20), 1, 2));
     }
@@ -54,7 +54,7 @@ public class CellLockTests
     public void AStillTargetAtSixtyMetresStopsAtFortyPercent()
     {
         var cell = TwoPlayers(6000);
-        cell.Mark(1);
+        cell.Mark(1, cell.Turn);
 
         Assert.Equal(40, LockSeenBy(TickThrough(cell, 1, 80), 1, 2));
         Assert.Equal(40, LockSeenBy(TickThrough(cell, 81, 200), 1, 2));
@@ -65,7 +65,7 @@ public class CellLockTests
     {
         var cell = TwoPlayers(6000);
         RunTwo(cell, 6000);
-        cell.Mark(1);
+        cell.Mark(1, cell.Turn);
 
         Assert.Equal(97, LockSeenBy(TickThrough(cell, 1, 39), 1, 2));
         Assert.Equal(100, LockSeenBy(cell.Tick(40), 1, 2));
@@ -75,7 +75,7 @@ public class CellLockTests
     public void AStillTargetAtTwentyMetresReachesFull()
     {
         var cell = TwoPlayers(2000);
-        cell.Mark(1);
+        cell.Mark(1, cell.Turn);
 
         Assert.Equal(100, LockSeenBy(TickThrough(cell, 1, 200), 1, 2));
     }
@@ -85,7 +85,7 @@ public class CellLockTests
     {
         var cell = TwoPlayers(6000);
         RunTwo(cell, 6000);
-        cell.Mark(1);
+        cell.Mark(1, cell.Turn);
         TickThrough(cell, 1, 40);
 
         // Still again: the same place at a later client turn.
@@ -99,7 +99,7 @@ public class CellLockTests
     public void OnlyTheMarkerSeesTheLock()
     {
         var cell = TwoPlayers(6000);
-        cell.Mark(1);
+        cell.Mark(1, cell.Turn);
 
         Assert.Equal(0, LockSeenBy(TickThrough(cell, 1, 20), 2, 1));
     }
@@ -108,7 +108,7 @@ public class CellLockTests
     public void ClearingGivesNoLock()
     {
         var cell = TwoPlayers(6000);
-        cell.Mark(1);
+        cell.Mark(1, cell.Turn);
         TickThrough(cell, 1, 20);
 
         Assert.True(cell.ClearMark(1));
@@ -130,10 +130,10 @@ public class CellLockTests
     public void MarkingTwiceKeepsTheLock()
     {
         var cell = TwoPlayers(6000);
-        cell.Mark(1);
+        cell.Mark(1, cell.Turn);
         TickThrough(cell, 1, 20);
 
-        Assert.Null(cell.Mark(1));
+        Assert.Null(cell.Mark(1, cell.Turn));
 
         Assert.Equal(10, LockSeenBy(cell.Tick(21), 1, 2));
     }
@@ -142,7 +142,7 @@ public class CellLockTests
     public void ATargetBeyondRangeDropsTheLockForGood()
     {
         var cell = TwoPlayers(6000);
-        cell.Mark(1);
+        cell.Mark(1, cell.Turn);
         TickThrough(cell, 1, 20);
 
         cell.Update(2, new PlayerState(1, new State(10001, 0, 0)));
@@ -160,7 +160,7 @@ public class CellLockTests
         RunTwo(cell, 9920);
         TickThrough(cell, 1, 10);
 
-        Assert.Equal(2, cell.Mark(1));
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
     }
 
     [Fact]
@@ -170,13 +170,13 @@ public class CellLockTests
         var cell = TwoPlayers(10001);
         RunTwo(cell, 10001);
 
-        Assert.Null(cell.Mark(1));
+        Assert.Null(cell.Mark(1, cell.Turn));
         Assert.Equal(0, LockSeenBy(TickThrough(cell, 1, 20), 1, 2));
 
         var alone = new Cell();
         alone.Join(1, Origin, "abc");
-        Assert.Null(alone.Mark(1));
-        Assert.Null(alone.Mark(9));
+        Assert.Null(alone.Mark(1, alone.Turn));
+        Assert.Null(alone.Mark(9, alone.Turn));
         Assert.Empty(alone.Tick(1).Single().Message.Others);
     }
 
@@ -188,7 +188,7 @@ public class CellLockTests
         cell.Join(2, new State(5000, 0, 0), "abc");
         cell.Join(3, new State(0, 4000, 0), "abc");
 
-        Assert.Equal(3, cell.Mark(1));
+        Assert.Equal(3, cell.Mark(1, cell.Turn));
     }
 
     [Fact]
@@ -198,7 +198,7 @@ public class CellLockTests
         cell.Join(1, Origin, "abc");
         cell.Join(2, new State(6000, 0, 0), "abc");
         cell.Join(3, new State(9000, 0, 0), "abc");
-        cell.Mark(1);
+        cell.Mark(1, cell.Turn);
         TickThrough(cell, 1, 20);
 
         cell.Leave(2);
@@ -212,7 +212,7 @@ public class CellLockTests
     public void AMarkerThatIsHandedOverOrLeavesLosesItsLock()
     {
         var cell = TwoPlayers(6000);
-        cell.Mark(1);
+        cell.Mark(1, cell.Turn);
         TickThrough(cell, 1, 20);
 
         var handOver = cell.Release(1)!;
@@ -220,7 +220,7 @@ public class CellLockTests
 
         Assert.Equal(0, LockSeenBy(cell.Tick(21), 1, 2));
 
-        cell.Mark(1);
+        cell.Mark(1, cell.Turn);
         cell.Leave(1);
         cell.Join(1, Origin, "abc");
 
@@ -235,7 +235,7 @@ public class CellLockTests
         cell.SetShadows(2, [new Other(7, new State(6000, 0, 0))], 0);
         cell.Tick(0);
 
-        Assert.Equal(7, cell.Mark(1));
+        Assert.Equal(7, cell.Mark(1, cell.Turn));
 
         IReadOnlyList<(int PlayerId, WorldState Message)> last = [];
         for (uint turn = 1; turn <= 20; turn++)
@@ -254,7 +254,7 @@ public class CellLockTests
         cell.Join(1, Origin, "abc");
         cell.SetShadows(2, [new Other(7, new State(6000, 0, 0))], 0);
         cell.Tick(0);
-        cell.Mark(1);
+        cell.Mark(1, cell.Turn);
 
         // 80 cm a server turn is 800 cm/s, running. The first 10 turns it is still: less than a second has come.
         IReadOnlyList<(int PlayerId, WorldState Message)> last = [];
@@ -273,7 +273,7 @@ public class CellLockTests
     {
         var cell = new Cell();
         cell.Join(1, Origin, "abc");
-        cell.Mark(1);
+        cell.Mark(1, cell.Turn);
         for (uint turn = 0; turn <= 10; turn++)
         {
             cell.SetShadows(2, [new Other(7, new State(6000 + (80 * (int)turn), 0, 0))], turn);
@@ -281,7 +281,7 @@ public class CellLockTests
         }
         cell.Tick(10);
 
-        Assert.Equal(7, cell.Mark(1));
+        Assert.Equal(7, cell.Mark(1, cell.Turn));
         cell.SetShadows(2, [new Other(7, new State(6880, 0, 0))], 11);
 
         // Running: 800 cm in the last 10 turns is 800 cm/s. Timed from the second copy of each turn, it would have
@@ -303,7 +303,7 @@ public class CellLockTests
         cell.SetShadows(2, [], 11);
         cell.Tick(11);
         cell.SetShadows(2, [new Other(7, new State(6000, 0, 0))], 12);
-        cell.Mark(1);
+        cell.Mark(1, cell.Turn);
 
         Assert.Equal(0, LockSeenBy(cell.Tick(12), 1, 7));
         cell.SetShadows(2, [new Other(7, new State(6000, 0, 0))], 13);
@@ -317,7 +317,7 @@ public class CellLockTests
         RunTwo(cell, 6000);
         cell.Release(2);
 
-        Assert.Equal(2, cell.Mark(1));
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
 
         Assert.Equal(5, LockSeenBy(TickThrough(cell, 1, 2), 1, 2));
     }
@@ -327,7 +327,7 @@ public class CellLockTests
     {
         var cell = TwoPlayers(6000);
         RunTwo(cell, 6000);
-        cell.Mark(1);
+        cell.Mark(1, cell.Turn);
         Assert.Equal(100, LockSeenBy(TickThrough(cell, 1, 40), 1, 2));
 
         cell.Release(2);
@@ -353,7 +353,7 @@ public class CellLockTests
         }
 
         cell.DropShadowsOf(2);
-        Assert.Equal(7, cell.Mark(1));
+        Assert.Equal(7, cell.Mark(1, cell.Turn));
 
         Assert.Equal(5, LockSeenBy(TickThrough(cell, 11, 12), 1, 7));
     }
@@ -365,7 +365,7 @@ public class CellLockTests
         cell.Join(1, Origin, "abc");
         cell.Join(2, new State(6000, 0, 0), "abc");
         cell.Join(3, new State(7000, 0, 0), "abc");
-        cell.Mark(1);
+        cell.Mark(1, cell.Turn);
 
         var tick = cell.Tick(1);
 
@@ -379,7 +379,7 @@ public class CellLockTests
     public void ClearingShowsNoMark()
     {
         var cell = TwoPlayers(6000);
-        cell.Mark(1);
+        cell.Mark(1, cell.Turn);
         cell.Tick(1);
 
         cell.ClearMark(1);
@@ -391,14 +391,14 @@ public class CellLockTests
     public void AMarkTheServerDropsIsNoLongerShown()
     {
         var cell = TwoPlayers(6000);
-        cell.Mark(1);
+        cell.Mark(1, cell.Turn);
         Assert.True(MarkedSeenBy(cell.Tick(1), 1, 2));
 
         cell.Update(2, new PlayerState(1, new State(10001, 0, 0)));
         Assert.False(MarkedSeenBy(cell.Tick(2), 1, 2));
 
         cell.Update(2, new PlayerState(2, new State(6000, 0, 0)));
-        Assert.Equal(2, cell.Mark(1));
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
         Assert.True(MarkedSeenBy(cell.Tick(3), 1, 2));
 
         cell.Leave(2);
@@ -413,7 +413,7 @@ public class CellLockTests
         var cell = TwoPlayers(500);
         cell.Join(3, new State(0, 2000, 0), "abc");
 
-        Assert.Equal(3, cell.Mark(1, 3));
+        Assert.Equal(3, cell.Mark(1, cell.Turn, 3));
 
         var tick = cell.Tick(1);
         Assert.True(MarkedSeenBy(tick, 1, 3));
@@ -426,10 +426,10 @@ public class CellLockTests
     {
         var cell = TwoPlayers(6000);
         cell.Join(3, new State(0, 7000, 0), "abc");
-        Assert.Equal(2, cell.Mark(1, 2));
+        Assert.Equal(2, cell.Mark(1, cell.Turn, 2));
         Assert.Equal(40, LockSeenBy(TickThrough(cell, 1, 80), 1, 2));
 
-        Assert.Equal(3, cell.Mark(1, 3));
+        Assert.Equal(3, cell.Mark(1, cell.Turn, 3));
 
         var tick = cell.Tick(81);
         Assert.True(MarkedSeenBy(tick, 1, 3));
@@ -442,10 +442,10 @@ public class CellLockTests
     public void TheSameOneNamedKeepsItsLock()
     {
         var cell = TwoPlayers(6000);
-        cell.Mark(1);
+        cell.Mark(1, cell.Turn);
         TickThrough(cell, 1, 80);
 
-        Assert.Null(cell.Mark(1, 2));
+        Assert.Null(cell.Mark(1, cell.Turn, 2));
 
         Assert.Equal(40, LockSeenBy(cell.Tick(81), 1, 2));
     }
@@ -470,7 +470,7 @@ public class CellLockTests
         cell.Join(5, new State(500, 0, 0), "abc", condition: new Condition(0, BodyState.Downed));
         cell.Update(3, new PlayerState(1, new State(0, 9921, 0)));
         cell.Update(3, new PlayerState(2, new State(0, 10001, 0)));
-        Assert.Equal(2, cell.Mark(1, 2));
+        Assert.Equal(2, cell.Mark(1, cell.Turn, 2));
         var others = TickThrough(cell, 1, 20).Single(t => t.PlayerId == 1).Message.Others.Select(o => o.PlayerId).ToList();
         Assert.Contains(3, others);
         Assert.DoesNotContain(4, others);
@@ -478,7 +478,7 @@ public class CellLockTests
         var held = cell.Copies.Select(c => (c.PlayerId, c.LockTarget, c.LockQuality)).ToList();
         Assert.Contains(held, h => h is { PlayerId: 1, LockTarget: 2, LockQuality: > 0 });
 
-        Assert.Null(cell.Mark(marker, whom));
+        Assert.Null(cell.Mark(marker, cell.Turn, whom));
 
         Assert.Equal(held, cell.Copies.Select(c => (c.PlayerId, c.LockTarget, c.LockQuality)));
         Assert.True(MarkedSeenBy(cell.Tick(21), 1, 2));
@@ -488,11 +488,11 @@ public class CellLockTests
     public void TheNearestIsStillRefusedWithAMarkHeld()
     {
         var cell = TwoPlayers(6000);
-        cell.Mark(1);
+        cell.Mark(1, cell.Turn);
         TickThrough(cell, 1, 20);
         cell.Join(3, new State(0, 500, 0), "abc");
 
-        Assert.Null(cell.Mark(1, 0));
+        Assert.Null(cell.Mark(1, cell.Turn, 0));
 
         var tick = cell.Tick(21);
         Assert.Equal(10, LockSeenBy(tick, 1, 2));

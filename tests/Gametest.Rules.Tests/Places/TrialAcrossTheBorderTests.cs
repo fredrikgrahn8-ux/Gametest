@@ -31,7 +31,7 @@ public class TrialAcrossTheBorderTests
         world.Join(One, At(-125_300, 9_000), AlmostDown);
         world.Join(Two, At(-124_700), AlmostDown);
         world.RunTo(1_002);
-        Assert.Equal((Two, One), (world.CellOf(1).Mark(One), world.CellOf(2).Mark(Two)));
+        Assert.Equal((Two, One), (world.CellOf(1).Mark(One, world.CellOf(1).Turn), world.CellOf(2).Mark(Two, world.CellOf(2).Turn)));
         world.RunTo(1_200);
 
         Assert.NotNull(world.CellOf(1).Fire(One));
@@ -184,8 +184,9 @@ public class TrialAcrossTheBorderTests
         Assert.Equal((HurtTo60, 0u), (world.Condition(Two), world.Of(Two).DownedAt));
     }
 
+    // The one more since then is the fighter, from the pull request of the branch combat/4a-burst.
     [Fact]
-    public void NothingNewIsSaved() => Assert.Equal(25, typeof(HandOver).GetProperties().Count(p => p.CanWrite));
+    public void NothingNewIsSaved() => Assert.Equal(25 + 1, typeof(HandOver).GetProperties().Count(p => p.CanWrite));
 
     // Who has stood up is waited for at its start by the server that takes it over too: its old states do not take it back to where
     // it lay, whether the old server's bridge judges them or the new server, and its window is not thrown to and fro.

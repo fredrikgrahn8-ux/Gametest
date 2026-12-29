@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Fights;
 using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
@@ -54,7 +55,9 @@ public static partial class GuiMatch
         }
 
         state = sees.Word?.Kind == WordKind.Silent ? state : state with { Notice = NoticeOf(sees), Heard = HeardOf(sees), Unnoticed = UnnoticedOf(sees), AimedAt = AimedAtOf(sees), Target = TargetOf(sees) };
-        return state with { InHand = InHandOf(sees, GuiNow.OneAnswers(state) ? null : state.Target) };
+        var answers = GuiNow.OneAnswers(state);
+        state = state with { OneIsBurst = !lies && !answers && IsBurst(sees, state.Target) };
+        return state with { InHand = InHandOf(sees, state.OneIsBurst, answers ? null : state.Target) };
     }
 
     // What the player can do where they stand, and what counts down there.
@@ -102,6 +105,7 @@ public static partial class GuiMatch
             E = sees.E,
             CanHandOver = sees.CanHandOver,
             Suit = sees.Suit,
+            InFight = sees.Fight is not null,
             Leaving = sees.Leaving,
             Lamp = LampOf(sees),
             Walks = sees.Pace?.Walks,
@@ -230,18 +234,34 @@ public static partial class GuiMatch
         return Math.Abs(ahead) >= Math.Abs(right) ? (ahead >= 0 ? GuiSide.Ahead : GuiSide.Behind) : right > 0 ? GuiSide.Right : GuiSide.Left;
     }
 
-    // The tool's own, or the aimed shot while someone is marked and 1 answers nothing: today it needs no weapon.
-    private static IReadOnlyList<AbilityNow> InHandOf(ClientSees sees, Target? target)
+    // In a fight the weapon is there also while nobody is marked, so that the key can say so; but a tool in hand has 1 then, and
+    // a server that is silent hears of no shot.
+    private static bool IsBurst(ClientSees sees, Target? target) =>
+        sees.Fight is not null && sees.Word?.Kind != WordKind.Silent && (target is not null || sees.Carried.All(c => c.Place != GearPlace.Tool));
+
+    // The tool's own, or the shot: in a fight the burst, else the aimed shot while someone is marked and 1 answers nothing. Today neither needs a weapon.
+    private static IReadOnlyList<AbilityNow> InHandOf(ClientSees sees, bool burst, Target? target)
     {
-        if (target is not null)
+        if (burst)
+        {
+            return [GuiWords.ControlledBurst(NotBefore(sees, (int)Math.Ceiling(sees.Fight!.SecondsLeft(FightAbility.ControlledBurst, sees.NowMs))))];
+        }
+
+        if (target is not null && sees.Fight is null)
         {
             var turns = (sees.NowMs - sees.ShotAtMs) / TurnClock.TurnMilliseconds;
             var cools = GearText.SecondsLeft((int)Math.Max(0, AimedShot.CooldownTurns - Math.Min(turns, AimedShot.CooldownTurns)), 0);
-            cools = Math.Max(cools, sees.Leaving?.ReadyInSeconds ?? 0);
-            return [GuiWords.AimedShot(sees.NowMs - sees.OneSpentAtMs < NumberKeys.AfterCountdownMs ? Math.Max(1, cools) : cools)];
+            return [GuiWords.AimedShot(NotBefore(sees, cools))];
         }
 
         return sees.Carried.FirstOrDefault(c => c.Place == GearPlace.Tool) is { } tool ? GuiWords.AbilitiesOf(CellThings.KindOf(tool.Recipe)) : [];
+    }
+
+    // Nor before one who has just come back may shoot, nor just after 1 was pressed for a countdown.
+    private static int NotBefore(ClientSees sees, int cools)
+    {
+        cools = Math.Max(cools, sees.Leaving?.ReadyInSeconds ?? 0);
+        return sees.NowMs - sees.OneSpentAtMs < NumberKeys.AfterCountdownMs ? Math.Max(1, cools) : cools;
     }
 
     private static Target? TargetOf(ClientSees sees) =>

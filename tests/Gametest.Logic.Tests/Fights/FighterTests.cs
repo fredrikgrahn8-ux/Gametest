@@ -193,6 +193,175 @@ public class FighterTests
         Assert.Equal(0, he.Lock);
     }
 
+    // A lock is earned by time on the one marked. Marked in the turn that is run, or after turns that nobody ran, he has none yet.
+    [Theory]
+    [InlineData(103, 103, 0)]
+    [InlineData(103, 105, 2)]
+    [InlineData(99, 105, 5)]
+    [InlineData(0, 105, 5)]
+    public void ANewMarkCountsNoTurnFromBeforeIt(uint marked, uint run, int turns)
+    {
+        var he = new Fighter(1, F, 100);
+        he.Mark(2, marked);
+        var people = new Dictionary<int, Fighter> { [1] = he, [2] = new(2, F, 100) };
+        new FightTurn(F, 1).Run(run, people, [], new Bare(), []);
+        Assert.Equal(turns * F.LockGrowsSlow, he.Lock);
+
+        // The same one marked again keeps his, and every turn after that counts.
+        he.Mark(2, run + 1);
+        new FightTurn(F, 1).Run(run + 4, people, [], new Bare(), []);
+        Assert.Equal((turns + 4) * F.LockGrowsSlow, he.Lock);
+    }
+
+    // He may have been down. His mark, his lock and all he waits for are as before.
+    [Fact]
+    public void MendedIsStillHot()
+    {
+        var he = Worn();
+        he.Mend(F);
+        Assert.Equal((2000, 500, 5_000), (he.SuitTenths, he.BodyTenths, he.Heat));
+        Assert.Equal((210u, 205u, 230u, 100u, 7u), (he.ActsFrom, he.RepliesFrom, he.ShowsUntil, he.Reckoned, he.Told));
+        Assert.Equal((0u, 240u, 280u), (he.ReadyFrom(Burst), he.ReadyFrom(Fire), he.ReadyFrom(Pulse)));
+        Assert.Equal((2, 4_000), (he.Marked, he.Lock));
+        Assert.Equal((Fire, 199u, 205u), (he.Aims, he.AimsFrom, he.GoesAt));
+    }
+
+    [Fact]
+    public void WholeAgainKeepsTheCountOfWhatWasTold()
+    {
+        var he = Worn();
+        he.MakeWhole(F, 200);
+        Assert.Equal((2000, 500, 0), (he.SuitTenths, he.BodyTenths, he.Heat));
+        Assert.Null(he.Aims);
+        Assert.All(Enum.GetValues<FightAbility>(), ability => Assert.Equal(FightRefusal.None, he.MayPress(ability, 200, F)));
+        Assert.Equal((2, 4_000, 230u, 100u, 7u), (he.Marked, he.Lock, he.ShowsUntil, he.Reckoned, he.Told));
+
+        he.Mark(null);
+        var events = new List<FightEvent>();
+        new FightTurn(F, 1).Run(200, new() { [1] = he }, [new FightPress(1, Pulse)], new Bare(), events);
+        Assert.Equal([new FightEvent(200, 1, 8, FightEventKind.Went, Pulse)], events);
+    }
+
+    // Two fight for 200 turns, and whoever falls stands up whole. In one of the fights both are saved and read back after every turn, in the
+    // same turn or as the next one begins. An aim is not saved yet, so there is no heavy in it.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void SavedAndBackIsTheSameFighter(uint later)
+    {
+        var varied = F with { HarmVariesPerMille = 350 };
+        var fight = new FightTurn(varied, 20_261_228);
+        var (kept, saved) = (Two(varied), Two(varied));
+        var kinds = new HashSet<(FightEventKind, FightAbility?)>();
+        for (var turn = 101u; turn <= 300; turn++)
+        {
+            var told = Run(turn, kept);
+            Assert.Equal(told, Run(turn, saved));
+            Assert.All([1, 2], id => Assert.Equal(State(kept[id]), State(saved[id])));
+            kinds.UnionWith(told.Select(e => (e.Kind, e.Ability)));
+            Assert.All([1, 2], id => saved[id] = Fighter.From(id, saved[id].Save(), varied, turn + later));
+        }
+
+        Assert.Superset(
+            new HashSet<(FightEventKind, FightAbility?)> { (FightEventKind.Went, Burst), (FightEventKind.Went, Pulse), (FightEventKind.Refused, Burst), (FightEventKind.Refused, Pulse), (FightEventKind.Fell, null) },
+            kinds);
+
+        List<FightEvent> Run(uint turn, Dictionary<int, Fighter> two)
+        {
+            foreach (var he in two.Values)
+            {
+                he.Movement = (turn + (uint)he.Id) % 50 < 20 ? Movement.Walking : Movement.Still;
+                if (he.IsDown)
+                {
+                    he.Mend(varied);
+                }
+
+                he.Mark(3 - he.Id);
+            }
+
+            var events = new List<FightEvent>();
+            fight.Run(turn, two, [new(1, Burst), new(2, Burst), new(1, Pulse), new(2, Pulse)], new Bare(), events);
+            return events;
+        }
+    }
+
+    [Fact]
+    public void ASaveSaysAllOfHim()
+    {
+        var saved = Worn().Save();
+        Assert.Equal((300, 0, 5_000, 100u), (saved.SuitTenths, saved.BodyTenths, saved.Heat, saved.Reckoned));
+        Assert.Equal((210u, 205u, 230u, 7u), (saved.ActsFrom, saved.RepliesFrom, saved.ShowsUntil, saved.Told));
+        Assert.Equal([0u, 240u, 280u], saved.ReadyFrom);
+        Assert.Equal((2, 4_000), (saved.Marked, saved.Lock));
+
+        var he = Worn();
+        he.Mark(null);
+        Assert.Equal((0, 0), (he.Save().Marked, he.Save().Lock));
+        Assert.Null(Fighter.From(1, he.Save(), F, 200).Marked);
+    }
+
+    // What is saved stays as it was, whatever he does afterwards.
+    [Fact]
+    public void ASaveIsACopy()
+    {
+        var he = Him();
+        var saved = he.Save();
+        he.SetReady(Pulse, 500);
+        Assert.Equal([0u, 0u, 0u], saved.ReadyFrom);
+        Fighter.From(1, saved, F, 100).SetReady(Pulse, 500);
+        Assert.Equal([0u, 0u, 0u], saved.ReadyFrom);
+    }
+
+    // The file may have been changed since, and the turns begun anew.
+    [Fact]
+    public void ASaveFromOtherFiguresIsHeldWithinThese()
+    {
+        const uint year = 315_360_000;
+        var figures = F with { SuitTenths = 3000 };
+        var he = Fighter.From(1, new(9_000, 9_000, 10_001, year, year, year, year, 7, [year, year, year, year], 2, 10_001), figures, 200);
+        Assert.Equal((3000, 500, 10_000, 10_000), (he.SuitTenths, he.BodyTenths, he.Heat, he.Lock));
+        Assert.Equal((200u, 210u, 208u, 240u), (he.Reckoned, he.ActsFrom, he.RepliesFrom, he.ShowsUntil));
+        Assert.Equal((200u, 255u, 290u), (he.ReadyFrom(Burst), he.ReadyFrom(Fire), he.ReadyFrom(Pulse)));
+        Assert.Equal((1, 2, 7u), (he.Id, he.Marked, he.Told));
+
+        he = Fighter.From(1, new(-1, -1, -1, 0, 0, 0, 0, 0, [], 2, -1), figures, 200);
+        Assert.Equal((0, 0, 0, 0), (he.SuitTenths, he.BodyTenths, he.Heat, he.Lock));
+        Assert.Equal((0u, 0u, 0u), (he.ReadyFrom(Burst), he.ReadyFrom(Fire), he.ReadyFrom(Pulse)));
+
+        // Nobody marks himself, and there is no lock on nobody.
+        he = Fighter.From(1, new(0, 1, 0, 0, 0, 0, 0, 0, [], 1, 5_000), figures, 200);
+        Assert.Equal((null, 0), (he.Marked, he.Lock));
+        he = Fighter.From(1, new(0, 1, 0, 0, 0, 0, 0, 0, [], 0, 5_000), figures, 200);
+        Assert.Equal((null, 0), (he.Marked, he.Lock));
+    }
+
+    // Of one on another server only this is known: whether he is down, and whether he shows.
+    [Fact]
+    public void WhoStandsElsewhereIsOnlySeen()
+    {
+        var he = Fighter.Elsewhere(3, F);
+        Assert.True(he.IsElsewhere);
+        Assert.False(he.IsDown);
+        Assert.Equal((3, 2000, 500), (he.Id, he.SuitTenths, he.BodyTenths));
+
+        he.SeenAs(isDown: true, showsUntil: 150);
+        Assert.True(he.IsDown);
+        Assert.True(he.Shows(149));
+        Assert.False(he.Shows(150));
+
+        he.SeenAs(isDown: false, showsUntil: 0);
+        Assert.False(he.IsDown);
+        Assert.Equal(500, he.BodyTenths);
+        Assert.False(he.Shows(149));
+        Assert.Throws<InvalidOperationException>(he.Save);
+
+        var here = Him();
+        Assert.False(here.IsElsewhere);
+        Assert.False(Fighter.From(1, here.Save(), F, 100).IsElsewhere);
+        Assert.Throws<InvalidOperationException>(() => here.SeenAs(isDown: true, showsUntil: 150));
+        Assert.Equal((500, 0u), (here.BodyTenths, here.ShowsUntil));
+    }
+
     // The one after the last is the nearest that nobody knows.
     [Fact]
     public void TheNumberAfterTheLastAbilityIsNone() => AnAbilityNobodyKnowsIsNeverReady((int)Enum.GetValues<FightAbility>()[^1] + 1);
@@ -261,6 +430,25 @@ public class FighterTests
         return he;
     }
 
+    // One who has been through it all: down, hot, with an aim and a wait for each thing that can be waited for.
+    private static Fighter Worn()
+    {
+        var he = Him();
+        (he.SuitTenths, he.BodyTenths, he.Heat, he.Lock, he.Told) = (300, 0, 5_000, 4_000, 7);
+        (he.ActsFrom, he.RepliesFrom, he.ShowsUntil) = (210, 205, 230);
+        he.SetReady(Fire, 240);
+        he.SetReady(Pulse, 280);
+        he.TakeAim(Fire, 199, 205);
+        return he;
+    }
+
+    private static Dictionary<int, Fighter> Two(FightFigures figures) => new() { [1] = new(1, figures, 100), [2] = new(2, figures, 100) };
+
+    private static object State(Fighter he) => (
+        (he.SuitTenths, he.BodyTenths, he.Heat, he.Lock, he.Marked, he.Told),
+        (he.ActsFrom, he.RepliesFrom, he.ShowsUntil, he.Reckoned),
+        (he.ReadyFrom(Burst), he.ReadyFrom(Fire), he.ReadyFrom(Pulse)));
+
     private static void Put(Fighter he, FightRefusal inTheWay, FightAbility ability)
     {
         switch (inTheWay)
@@ -290,5 +478,12 @@ public class FighterTests
                 he.SetReady(ability, 110);
                 break;
         }
+    }
+
+    private sealed class Bare : IFightGround
+    {
+        public FightSight Sight(int from, int at) => FightSight.Clear;
+
+        public int GetsThere(int from, int at) => 1000;
     }
 }

@@ -1,8 +1,10 @@
 using System.Globalization;
 using Gametest.Logic;
+using Gametest.Logic.Fights;
 using Gametest.Logic.Ledger;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
+using Gametest.Rules.Fights;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Sending;
@@ -79,7 +81,8 @@ public sealed partial class Cell
     // How each shadowed player moves, by id, from the shadows' states as they came.
     private readonly Dictionary<int, ShadowTrack> tracks = [];
 
-    // Each marking member's lock, by the marker's id: the target's id and the quality in tenths of a percent.
+    // Each marking member's lock, by the marker's id: the target's id and the quality in tenths of a percent. In a world with a fight a
+    // copy of what the fighters say, which Mirror alone writes (Cell.Fight.cs).
     private readonly SortedDictionary<int, (int Target, int Quality)> locks = [];
 
     // Markers whose lock a hit cut since the last tick: it is shown as cut, so it is not stepped in that tick.
@@ -148,6 +151,12 @@ public sealed partial class Cell
     /// so, and its things are solid only then.
     /// </summary>
     public bool Car { get; init; }
+
+    /// <summary>
+    /// What the fight of this world is reckoned with, where the preset has the key "fight"; null in every other world. Every
+    /// <see cref="Welcome"/> has the text of its file, and nothing but this holds its seed.
+    /// </summary>
+    public FightWorld? Fight { get; init; }
 
     /// <summary>
     /// Whether <see cref="Work"/> watches each member's step for its disturbance (<see cref="Disturbances"/>), answers
@@ -2280,13 +2289,14 @@ public sealed partial class Cell
     /// <see cref="LogOut"/> one that <paramref name="returns"/> after its body went is just back (<see cref="IsJustBack(int)"/>) for
     /// <see cref="Gametest.Logic.Outposts.LogOut.BackSeconds"/>, and stands in the outpost if nobody can stand at the place any more.
     /// That time counts from <paramref name="turn"/>, the turn it comes in, which the cell's own is not before its first
-    /// <see cref="Tick"/>; 0 for the cell's own.
+    /// <see cref="Tick"/>; 0 for the cell's own. In a <see cref="Fight"/> it is cold, and <paramref name="bodyTenths"/> is what its body
+    /// had left when it left (<see cref="LastSeen.BodyTenths"/>); null when only the condition is known.
     /// </summary>
-    public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple, Condition? condition = null, uint calledAt = 0, bool unheard = false, bool returns = false, uint turn = 0)
+    public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple, Condition? condition = null, uint calledAt = 0, bool unheard = false, bool returns = false, uint turn = 0, int? bodyTenths = null)
     {
         var isBack = LogOut && returns;
         place = isBack ? PlaceOfReturn(playerId, place) : place;
-        Add(playerId, new Member(place, null, placeNumber, helmet, condition ?? Condition.Fresh, 0, new TurnCredit(Turn)) { OrderToTell = Outpost, CalledAt = calledAt == 0 ? null : calledAt, IsUnheard = unheard, ReadyAt = isBack ? Math.Max(Turn, turn) + BackTurns : 0 });
+        Add(playerId, new Member(place, null, placeNumber, helmet, condition ?? Condition.Fresh, 0, new TurnCredit(Turn)) { OrderToTell = Outpost, CalledAt = calledAt == 0 ? null : calledAt, IsUnheard = unheard, ReadyAt = isBack ? Math.Max(Turn, turn) + BackTurns : 0 }, Cold(condition ?? Condition.Fresh, bodyTenths));
         return WelcomeOf(playerId, serverCommit)!;
     }
 
@@ -2422,7 +2432,7 @@ public sealed partial class Cell
             : new Member(message.State, message.Turn, 0, HelmetKind.Simple, Condition.Fresh, 0, new TurnCredit(Turn));
         takenUp.Hear(message.Lamp, message.Working, message.Way, message.Strolls, Turn);
         takenUp.SetPress(message.Press, spent: true);
-        AddTakenUp(playerId, takenUp, save?.Player);
+        AddTakenUp(playerId, takenUp, save, isShown: hasBridge);
         SaysIfHeard(playerId, wait, waits);
         return UpdateResult.TakenUp;
     }
@@ -2501,7 +2511,7 @@ public sealed partial class Cell
         takenUp.Hear(!downed && message.Lamp, !downed && message.Working, message.Way, message.Strolls, Turn);
         takenUp.SetPress(message.Press, spent: true);
         var age = Turn > save.Turn ? Turn - save.Turn : 0;
-        AddTakenUp(playerId, takenUp, saved);
+        AddTakenUp(playerId, takenUp, save, isShown: false);
         SaysIfHeard(playerId, wait, waits);
         savedAges[playerId] = age;
         return UpdateResult.TakenUp;
@@ -2512,9 +2522,10 @@ public sealed partial class Cell
 
     // Makes a taken-up player a member carrying the saved copy of its things, in their saved places with no move under
     // way (Ruling 8), taken off this ground but not marked as changed here, so the ledger's next things answer corrects them; it is told its backpack with that answer, or at
-    // once in a cell that knows no thing (Ruling 11).
-    private void AddTakenUp(int playerId, Member member, HandOver? saved)
+    // once in a cell that knows no thing (Ruling 11). When it isShown, its condition is what a bridge had, and newer than the save.
+    private void AddTakenUp(int playerId, Member member, SavedPlayer? save, bool isShown)
     {
+        var saved = save?.Player;
         if (saved is not null)
         {
             member.Carried.AddRange(Known(saved.Carried));
@@ -2527,7 +2538,13 @@ public sealed partial class Cell
         member.DownedAt = FallOf(playerId, member.DownedAt ?? 0) is > 0 and var fell ? fell : null;
         TakeUpLeaving(playerId, member, saved);
         TakeUpLiftedOre(playerId, member);
-        Add(playerId, member);
+        var he = FighterIn(save, member, isShown);
+        Add(playerId, member, he);
+        if (he is not null)
+        {
+            locksBeginAnew.Add(playerId);
+        }
+
         var before = groundThings.Count;
         groundThings = [.. groundThings.Where(t => !member.Carried.Contains(t.Id))];
         groundChanged |= groundThings.Count != before;
@@ -2610,7 +2627,7 @@ public sealed partial class Cell
     {
         expected.Remove(playerId);
         expectedAway.Remove(playerId);
-        locks.Remove(playerId);
+        EndsFighting(playerId);
         waitingForThings.Remove(playerId);
         Forget(playerId);
         if (!members.Remove(playerId))
@@ -2668,7 +2685,9 @@ public sealed partial class Cell
     /// whole state; null for an unknown player. The others keep seeing it at its last state (a bridge) until a
     /// neighbour's shadows list it, or for <see cref="BridgeLifetimeTurns"/> turns. Its lock, if it had one, is
     /// dropped: a lock does not go with a hand-over. So is a shot it fired since the last tick at a player on another
-    /// cell: that hit is lost, never doubled. Its condition, its last shot and the crates it carries go with it.
+    /// cell: that hit is lost, never doubled. Its condition, its last shot and the crates it carries go with it. In a
+    /// <see cref="Fight"/> its mark and its lock go too, with all else of the fighter (<see cref="HandOver.Fight"/>), and a hit it
+    /// made on another cell is not lost: it goes along from here as before (<see cref="ShotsFor"/>).
     /// </summary>
     public HandOver? Release(int playerId)
     {
@@ -2677,7 +2696,8 @@ public sealed partial class Cell
             return null;
         }
 
-        locks.Remove(playerId);
+        var fight = FightOf(playerId);
+        EndsFighting(playerId);
         waitingForThings.Remove(playerId);
         Forget(playerId);
         bridgeRefusals[playerId] = member.Refusals;
@@ -2711,7 +2731,8 @@ public sealed partial class Cell
             LeavesAt: member.LeavesAt,
             Away: member.Away,
             ReadyAt: member.ReadyAt,
-            Lamp: member.Lamp);
+            Lamp: member.Lamp,
+            Fight: fight);
     }
 
     // Each carried thing's place, in carried order; a move under way is not carried, so the thing is where it was (Ruling 8).
@@ -2748,7 +2769,7 @@ public sealed partial class Cell
     /// <summary>One member as <see cref="Saves"/> has it; null for a player that is not a member.</summary>
     public HandOver? SaveOf(int playerId) => members.TryGetValue(playerId, out var member) ? SaveOf(playerId, member) : null;
 
-    private static HandOver SaveOf(int playerId, Member member) =>
+    private HandOver SaveOf(int playerId, Member member) =>
         new(
             playerId,
             member.State,
@@ -2770,7 +2791,8 @@ public sealed partial class Cell
             LeavesAt: member.LeavesAt,
             Away: member.Away,
             ReadyAt: member.ReadyAt,
-            Lamp: member.Lamp);
+            Lamp: member.Lamp,
+            Fight: FightOf(playerId));
 
     /// <summary>
     /// Moves a released player's bridge to a state its client sent after the release, which the cell server also
@@ -2845,9 +2867,11 @@ public sealed partial class Cell
 
     /// <summary>
     /// Takes over a player from another cell server, with the state, last turn, place number, helmet, condition, last
-    /// shot and carried crates it had there.
+    /// shot and carried crates it had there, and in a <see cref="Fight"/> as the same fighter.
     /// </summary>
-    public void Adopt(HandOver handOver)
+    /// <param name="handOver">The player.</param>
+    /// <param name="again">Whether it was sent again, or is taken back, because the server it went to fell, or was held too long before it was sent. Nobody saw the turns between, so whom it had marked it has marked still, and its lock begins anew in the next run.</param>
+    public void Adopt(HandOver handOver, bool again = false)
     {
         ArgumentNullException.ThrowIfNull(handOver);
         var member = new Member(
@@ -2870,7 +2894,12 @@ public sealed partial class Cell
         member.SetFall(handOver);
         member.TakeSees(handOver.Sees);
         member.SetLeaving(handOver);
-        Add(handOver.PlayerId, member);
+        var he = handOver.Fight?.ToFighterSaved();
+        Add(handOver.PlayerId, member, again && he is not null ? he with { Lock = 0 } : he);
+        if (again && he is not null)
+        {
+            locksBeginAnew.Add(handOver.PlayerId);
+        }
 
         // The crates it carries are its own here at once, and off this ground: an older things answer does not undo it.
         member.Carried.AddRange(handOver.Carried.Distinct());
@@ -2915,7 +2944,8 @@ public sealed partial class Cell
     /// in the same turn is not.
     /// <para>
     /// A shadow that carries a shot at one of this cell's own players hits it (see <see cref="Fire"/>), once: the same
-    /// shot again, or a shot from <see cref="ShadowLifetimeTurns"/> or more turns before the last tick, is not taken.
+    /// shot again, or a shot from <see cref="ShadowLifetimeTurns"/> or more turns before the last tick, is not taken; nor
+    /// any in a world with a <see cref="Fight"/>: there they come by <see cref="TakeShots"/>.
     /// Returns the shots taken.
     /// </para>
     /// </summary>
@@ -2926,7 +2956,8 @@ public sealed partial class Cell
         var taken = new List<Shot>();
         foreach (var player in players)
         {
-            if (player is { ShotTarget: > 0, ShotDamage: > 0, ShotTurn: > 0 }
+            if (Fight is null
+                && player is { ShotTarget: > 0, ShotDamage: > 0, ShotTurn: > 0 }
                 && members.TryGetValue(player.ShotTarget, out var hit)
                 && (long)Turn < (long)player.ShotTurn + ShadowLifetimeTurns
                 && !InTown(hit.State)
@@ -3094,10 +3125,16 @@ public sealed partial class Cell
     /// A shot at a target behind something solid is fired and hits that: its damage is 0.
     /// In a world with the outpost no shot is fired by, or at, anyone in town (<see cref="BarredFromShooting"/>), and in
     /// one with the distress signal (<see cref="HasDistress"/>) or a trial (<see cref="Trial"/>) none at anyone who
-    /// is down. Nor by one who has just come back (<see cref="IsJustBack(int)"/>).
+    /// is down. Nor by one who has just come back (<see cref="IsJustBack(int)"/>). In a world with a <see cref="Fight"/> none at
+    /// all: there one presses (<see cref="Press"/>).
     /// </summary>
     public Shot? Fire(int shooterId)
     {
+        if (Fight is not null)
+        {
+            return null;
+        }
+
         Stays(shooterId);
         if (BarredFromShooting(shooterId))
         {
@@ -3160,7 +3197,9 @@ public sealed partial class Cell
             locks.Remove(targetId);
             if (Trial is not null)
             {
-                FallsInTrial(targetId, target, shooterId);
+                // Who shot is told only if they were among those that it was sent in the last turn.
+                var by = target.SawUp.Contains(shooterId) ? Seen().FirstOrDefault(o => o.PlayerId == shooterId)?.Place ?? 0 : (byte)0;
+                FallsInTrial(targetId, target, Turn, TrialHit.AimedShot, by);
             }
         }
 
@@ -3236,14 +3275,16 @@ public sealed partial class Cell
     /// a shadow, the lowest id when two are as near, and starts a lock on it at 0. Returns the target's id; null, and
     /// nothing changes, for a member that already has a lock or is downed, a player that is not a member, or no one
     /// within range that the marker perceives (without a signature there is nothing to mark). In a world with the distress
-    /// signal (<see cref="HasDistress"/>), and in a trial (<see cref="Trial"/>), whoever is down is passed over.
+    /// signal (<see cref="HasDistress"/>), and in a trial (<see cref="Trial"/>), whoever is down is passed over; in one with a
+    /// <see cref="Fight"/> whoever is down or in town.
     /// With <paramref name="whom"/> it is that player or nobody, under the same conditions; it takes the place of another
     /// that the member has a lock on, and the one it has a lock on already keeps it.
     /// </summary>
     /// <param name="markerId">Who marks.</param>
+    /// <param name="turn">The turn it is asked in. In a fight the lock is 0 in that turn and grows from the next, however long ago the last turn was.</param>
     /// <param name="whom">Whom; 0 for the nearest.</param>
     /// <returns>The target's id, or null when nothing changed.</returns>
-    public int? Mark(int markerId, int whom = 0)
+    public int? Mark(int markerId, uint turn, int whom = 0)
     {
         if (!members.TryGetValue(markerId, out var marker) || marker.Condition.Body == BodyState.Downed)
         {
@@ -3256,7 +3297,7 @@ public sealed partial class Cell
         }
 
         var inRange = Seen()
-            .Where(o => o.PlayerId != markerId && !IsOutOfAim(o))
+            .Where(o => o.PlayerId != markerId && !IsOutOfAim(o) && !IsOutOfTheFight(o))
             .Where(o => whom == 0 || o.PlayerId == whom)
             .Select(o => (o.PlayerId, o.State, Distance: DistanceCm(marker.State, o.State)))
             .Where(o => SensorLock.InMarkRange(o.Distance))
@@ -3268,12 +3309,21 @@ public sealed partial class Cell
         }
 
         var target = inRange.MinBy(o => (o.Distance, o.PlayerId)).PlayerId;
-        locks[markerId] = (target, 0);
+        if (fighters.TryGetValue(markerId, out var he))
+        {
+            he.Mark(target, turn);
+            Mirror(markerId, marker);
+        }
+        else
+        {
+            locks[markerId] = (target, 0);
+        }
+
         return target;
     }
 
     /// <summary>Lets go of a player's mark: its lock is gone at once. Returns whether there was one.</summary>
-    public bool ClearMark(int markerId) => locks.Remove(markerId);
+    public bool ClearMark(int markerId) => Unmark(markerId);
 
     /// <summary>
     /// How a member moves, from its speed between its last two states: a member with one state is still, and so is
@@ -3487,9 +3537,14 @@ public sealed partial class Cell
     }
 
     // Steps each lock once against its target as seen now; drops one whose target is gone, out of range or out of the aim. Every
-    // marker is a member: a lock goes when its marker leaves or is released.
+    // marker is a member: a lock goes when its marker leaves or is released. In a fight the locks are the fighters', and grow there.
     private void StepLocks(Other[] seen)
     {
+        if (Fight is not null)
+        {
+            return;
+        }
+
         var byId = seen.ToDictionary(o => o.PlayerId);
         foreach (var (markerId, (targetId, quality)) in locks.ToList())
         {
@@ -3523,7 +3578,8 @@ public sealed partial class Cell
         : bridges.TryGetValue(playerId, out var bridge) ? bridge.Movement
         : tracks[playerId].Movement;
 
-    private void Add(int playerId, Member member)
+    // In a fight he is the fighter that is said, else one who is cold and as hurt as his condition says.
+    private void Add(int playerId, Member member, FighterSaved? he = null)
     {
         if (!members.TryAdd(playerId, member))
         {
@@ -3532,6 +3588,7 @@ public sealed partial class Cell
 
         // What was asked in the turn before it came may be from before its fall was booked, by the server it came from.
         member.LedgerFrom = Turn + 1;
+        BeginsToFight(playerId, member, he ?? Cold(member.Condition));
         Decide(playerId, member);
         bridges.Remove(playerId);
         bridgeRefusals.Remove(playerId);
@@ -3651,7 +3708,7 @@ public sealed partial class Cell
         /// <summary>The client turns this member's steps may still be credited with.</summary>
         public TurnCredit Credit { get; } = credit;
 
-        /// <summary>The suit and the body.</summary>
+        /// <summary>The suit and the body. In a world with a fight a copy of what its fighter says, which <see cref="Mirror"/> alone writes.</summary>
         public Condition Condition { get; set; } = condition;
 
         /// <summary>The server turn of the last shot fired, 0 for none.</summary>

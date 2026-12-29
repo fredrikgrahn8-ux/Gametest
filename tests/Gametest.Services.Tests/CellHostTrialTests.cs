@@ -126,7 +126,7 @@ public class CellHostTrialTests
         cell.Join(1, AtOne, "abc", 1);
         cell.Join(2, AtTwo, "abc", 2, condition: new Condition(0, BodyState.Damaged));
         cell.Tick(++turn);
-        Assert.Equal(2, cell.Mark(1));
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
         for (var last = turn + 300; turn < last;)
         {
             cell.Tick(++turn);

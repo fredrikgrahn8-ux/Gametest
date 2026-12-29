@@ -5,40 +5,10 @@ namespace Gametest.Rules.Tests.Fights;
 
 public class FightFileTests
 {
-    // Figures of the tests' own, all unlike those of cluster/fight.json.
-    private const string Ours = """
-        {
-          "pauseSeconds": 1.0, // a comment may stand in the file
-          "betweenRepliesSeconds": 0.8,
-          "suitPoints": 200,
-          "bodyPoints": 50,
-          "harmVariesPercent": 20,
-          "heat": {
-            "coolsPerSecond": 3,
-            "costsFrom": 40,
-            "costsPercentAtFull": 40,
-            "overheatedFrom": 60,
-            "heavyHarmPercentWhenOverheated": 125
-          },
-          "lock": {
-            "growsPercentPerSecond": 80,
-            "growsPercentPerSecondOnOneStillAndSilent": 20,
-            "showsSecondsAfterAShot": 4.0,
-            "losesPercentPerPoint": 0.5
-          },
-          "stopped": {
-            "costsPercentOfHeat": 30,
-            "costsPercentOfRecovery": 60
-          },
-          "abilities": {
-            "controlledBurst": { "kind": "action", "harm": 21, "heat": 9, "recoverySeconds": 0 },
-            "coveringFire": { "kind": "heavy", "aimSeconds": 0.6, "harm": 100, "heat": 25, "recoverySeconds": 5.5 },
-            "coolingPulse": { "kind": "reply", "harm": 0, "heat": -20, "recoverySeconds": 9, "goesWhenOverheated": true }
-          }
-        }
-        """;
+    private const string Ours = OurFight.Json;
 
     private const string Pause = "\"pauseSeconds\": 1.0,";
+    private const string Kept = "\"pressKeptSeconds\": 0.4,";
     private const string Body = "\"bodyPoints\": 50";
     private const string Varies = "\"harmVariesPercent\": 20,";
     private const string Pulse = ",\n    \"coolingPulse\": { \"kind\": \"reply\", \"harm\": 0, \"heat\": -20, \"recoverySeconds\": 9, \"goesWhenOverheated\": true }";
@@ -49,6 +19,7 @@ public class FightFileTests
         var figures = FightFile.Parse(Ours);
         Assert.Equal(10, figures.PauseTurns);
         Assert.Equal(8, figures.BetweenRepliesTurns);
+        Assert.Equal(4, figures.PressKeptTurns);
         Assert.Equal(2000, figures.SuitTenths);
         Assert.Equal(500, figures.BodyTenths);
         Assert.Equal(200, figures.HarmVariesPerMille);
@@ -74,6 +45,9 @@ public class FightFileTests
     [InlineData(Pause, "", "pauseSeconds")]
     [InlineData(Pause, Pause + "\"pausSeconds\": 1.2,", "pausSeconds")]
     [InlineData(Pause, Pause + Pause, "pauseSeconds")]
+    [InlineData(Kept, "", "pressKeptSeconds")]
+    [InlineData(Kept, "\"pressKeptSeconds\": 0.45,", "pressKeptSeconds", "turn")]
+    [InlineData(Kept, "\"pressKeptSeconds\": 5.1,", "PressKeptTurns")]
     [InlineData(Body, "\"bodyPoints\": 0", "BodyTenths")]
     [InlineData(Body, "\"bodyPoints\": 1e12", "bodyPoints")]
     [InlineData(Body, "\"bodyPoints\": -1e12", "bodyPoints")]

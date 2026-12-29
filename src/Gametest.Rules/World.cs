@@ -105,7 +105,7 @@ public sealed class World(Preset preset, Registry registry)
             var isDown = player.Body == (byte)BodyState.Downed;
             if (isDown ? preset.Outpost && preset.Distress : preset.LogOut)
             {
-                Saw(player.PlayerId, new LastSeen(player.State, player.Suit, player.Body, !isDown ? 0 : player.CalledAt != 0 ? player.CalledAt : turn));
+                Saw(player.PlayerId, new LastSeen(player.State, player.Suit, player.Body, !isDown ? 0 : player.CalledAt != 0 ? player.CalledAt : turn, player.Fight?.BodyTenths));
             }
         }
     }
@@ -116,6 +116,6 @@ public sealed class World(Preset preset, Registry registry)
         var last = seen ?? new LastSeen(preset.PlaceFor(index));
         var place = last.Place;
         var number = index < byte.MaxValue ? (byte)(index + 1) : (byte)0;
-        return new JoinReply(registry.Partition.OwnerOf(place.XCm, place.ZCm), place, number, (byte)preset.HelmetFor(index), last.Suit, last.Body, last.CalledAt, returns);
+        return new JoinReply(registry.Partition.OwnerOf(place.XCm, place.ZCm), place, number, (byte)preset.HelmetFor(index), last.Suit, last.Body, last.CalledAt, returns, last.BodyTenths);
     }
 }

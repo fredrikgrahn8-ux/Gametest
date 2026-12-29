@@ -194,7 +194,7 @@ public class CellSiloHandTests
     {
         var cell = Pair();
         cell.Join(3, new State(AtX, 2000, 0), "abc");
-        Assert.Equal(1, cell.Mark(3));
+        Assert.Equal(1, cell.Mark(3, cell.Turn));
         var log = Steps(cell, 1, 200, One(), Two(false));
         Assert.Equal(1, cell.SiloHand);
 

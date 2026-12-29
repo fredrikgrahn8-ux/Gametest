@@ -1,0 +1,438 @@
+using Gametest.Logic;
+using Gametest.Logic.Fights;
+using Gametest.Logic.Things;
+using Gametest.Rules.Fights;
+using Gametest.Rules.Gui;
+using Gametest.Rules.Protocol;
+
+namespace Gametest.Rules.Tests.Fights;
+
+// The client's own press in a fight: shown as it is pressed, answered, and taken back. Times are in milliseconds, and a turn is a hundred.
+public class FightKeysTests
+{
+    private const FightAbility Burst = FightAbility.ControlledBurst;
+    private static readonly FightFigures Ours = FightFile.Parse(OurFight.Json); // a pause of 1 000, and a press is kept for 400
+
+    private static PressShown Went(byte number) => new(number, Burst, true, FightRefusal.None);
+
+    private static PressShown No(byte number, FightRefusal why = FightRefusal.None) => new(number, Burst, false, why);
+
+    private static byte Sent(PressAbility? press)
+    {
+        Assert.NotNull(press);
+        Assert.Equal((byte)Burst, press.Ability);
+        return press.Number;
+    }
+
+    private static byte Press(FightKeys keys, long nowMs) => Sent(keys.Press(Burst, FightRefusal.None, nowMs));
+
+    // One went and is answered: the pause is over at 1 000.
+    private static FightKeys AfterAShot()
+    {
+        var keys = new FightKeys(Ours);
+        keys.Answer(new(Press(keys, 0), 0, 10), 0);
+        keys.Take(0);
+        return keys;
+    }
+
+    [Fact]
+    public void AReadyPressIsShownInTheSamePicture()
+    {
+        var keys = new FightKeys(Ours);
+        Assert.Empty(keys.Take(5_000));
+        Assert.Equal(0, keys.SecondsLeft(Burst, 5_000));
+        var number = Press(keys, 5_000);
+        Assert.Equal([Went(number)], keys.Take(5_000));
+        Assert.Equal(1, keys.SecondsLeft(Burst, 5_000));
+        Assert.Empty(keys.Take(5_016));
+    }
+
+    [Fact]
+    public void AnEarlyPressIsSentAtOnceAndShownWhenItCanGo()
+    {
+        var keys = AfterAShot();
+
+        // Earlier than it is kept: nothing goes, and nothing is said.
+        Assert.Null(keys.Press(Burst, FightRefusal.None, 599));
+        Assert.Empty(keys.Take(599));
+
+        var number = Press(keys, 600);
+        Assert.Empty(keys.Take(600));
+
+        // While it waits no other does, and the key counts to where it goes.
+        Assert.Null(keys.Press(Burst, FightRefusal.None, 700));
+        Assert.Equal(0.3, keys.SecondsLeft(Burst, 700), 9);
+        Assert.Empty(keys.Take(999));
+        Assert.Equal([Went(number)], keys.Take(1_000));
+
+        // And from there the pause begins anew.
+        Assert.Equal(1, keys.SecondsLeft(Burst, 1_000));
+        keys.Answer(new(number, 0, 10), 1_000);
+        Assert.Null(keys.Press(Burst, FightRefusal.None, 1_599));
+        number = Press(keys, 1_600);
+
+        // A picture that comes late does not make it longer.
+        Assert.Empty(keys.Take(1_990));
+        Assert.Equal([Went(number)], keys.Take(2_060));
+        Assert.Equal(0.94, keys.SecondsLeft(Burst, 2_060), 9);
+    }
+
+    // The answer comes before the picture that it would be shown in, in it, or after it.
+    [Fact]
+    public void AWentThatWasShownIsNotShownAgain()
+    {
+        var before = new FightKeys(Ours);
+        var number = Press(before, 0);
+        before.Answer(new(number, 0, 10), 5);
+        Assert.Equal([Went(number)], before.Take(10));
+        Assert.Empty(before.Take(20));
+
+        var same = new FightKeys(Ours);
+        number = Press(same, 0);
+        Assert.Equal([Went(number)], same.Take(0));
+        same.Answer(new(number, 0, 10), 0);
+        Assert.Empty(same.Take(0));
+
+        var after = new FightKeys(Ours);
+        number = Press(after, 0);
+        Assert.Equal([Went(number)], after.Take(0));
+        after.Answer(new(number, 0, 10), 150);
+        for (var ms = 150; ms < 5_000; ms += 50)
+        {
+            Assert.Empty(after.Take(ms));
+        }
+
+        // An early one that the server let go first is shown when it says so.
+        var early = AfterAShot();
+        number = Press(early, 700);
+        early.Answer(new(number, 0, 10), 820);
+        Assert.Equal([Went(number)], early.Take(830));
+        Assert.Empty(early.Take(1_000));
+        Assert.Equal(0.99, early.SecondsLeft(Burst, 830), 9);
+    }
+
+    [Fact]
+    public void ARefusedPressIsTakenBackAndSaysWhy()
+    {
+        // After it was shown.
+        var keys = new FightKeys(Ours);
+        var number = Press(keys, 0);
+        keys.Take(0);
+        keys.Answer(new(number, (byte)FightRefusal.Runs, 0), 120);
+        Assert.Equal(0, keys.SecondsLeft(Burst, 120));
+        Assert.Equal([No(number, FightRefusal.Runs)], keys.Take(120));
+        Assert.Empty(keys.Take(2_000));
+
+        // Before it was shown: it never is.
+        number = Press(keys, 3_000);
+        keys.Answer(new(number, (byte)FightRefusal.NobodyMarked, 0), 3_000);
+        Assert.Equal([No(number, FightRefusal.NobodyMarked)], keys.Take(3_000));
+        Assert.Equal(0, keys.SecondsLeft(Burst, 3_000));
+        Assert.Empty(keys.Take(3_100));
+
+        // Lit as the answer says, sooner or later than was thought; with no turn left no wait is shown.
+        number = Press(keys, 4_000);
+        keys.Take(4_000);
+        keys.Answer(new(number, (byte)FightRefusal.Pause, 23), 4_100);
+        Assert.Equal(2.3, keys.SecondsLeft(Burst, 4_100), 9);
+        number = Press(keys, 6_400);
+        keys.Take(6_400);
+        keys.Answer(new(number, (byte)FightRefusal.Pause, 0), 6_500);
+        Assert.Equal(0, keys.SecondsLeft(Burst, 6_500));
+        Press(keys, 6_501);
+    }
+
+    // Said at once, whatever the key waits for, since the rules ask it before the pause; and no number is used.
+    [Fact]
+    public void WhatTheClientKnowsIsNeitherSentNorShown()
+    {
+        var keys = new FightKeys(Ours);
+        foreach (var why in new[] { FightRefusal.NobodyMarked, FightRefusal.Down, FightRefusal.Runs, FightRefusal.Pause })
+        {
+            Assert.Null(keys.Press(Burst, why, 100));
+            Assert.Equal(0, keys.SecondsLeft(Burst, 100));
+            Assert.Equal([No(0, why)], keys.Take(100));
+            Assert.Empty(keys.Take(110));
+        }
+
+        Assert.Equal(1, Press(keys, 200));
+        Assert.Equal([Went(1)], keys.Take(200));
+        Assert.Null(keys.Press(Burst, FightRefusal.Runs, 300));
+        Assert.Equal([No(0, FightRefusal.Runs)], keys.Take(300));
+        Assert.Equal(0.9, keys.SecondsLeft(Burst, 300), 9);
+    }
+
+    [Fact]
+    public void APressWithNoAnswerIsTakenBackAfterASecond()
+    {
+        // A pause longer than the second, so that it is the taking back that lights the key.
+        var keys = new FightKeys(Ours with { PauseTurns = 30 });
+        var number = Press(keys, 0);
+        keys.Take(0);
+        Assert.Empty(keys.Take(999));
+        Assert.Equal(2, keys.SecondsLeft(Burst, 1_000), 9);
+        Assert.Equal([No(number)], keys.Take(1_000));
+        Assert.Equal(0, keys.SecondsLeft(Burst, 1_000));
+        Assert.Empty(keys.Take(1_001));
+
+        // It comes later: only the pause is changed, and nothing is shown or taken back a second time.
+        keys.Answer(new(number, 0, 25), 1_300);
+        Assert.Empty(keys.Take(1_300));
+        Assert.Equal(2.5, keys.SecondsLeft(Burst, 1_300), 9);
+        keys.Answer(new(number, (byte)FightRefusal.Runs, 0), 1_400);
+        Assert.Empty(keys.Take(1_400));
+        Assert.Equal(0, keys.SecondsLeft(Burst, 1_400));
+
+        // Unless another has been pressed since: that one's pause is its own.
+        var next = Press(keys, 2_000);
+        keys.Take(2_000);
+        keys.Answer(new(number, 0, 1), 2_100);
+        Assert.Equal(2.9, keys.SecondsLeft(Burst, 2_100), 9);
+        Assert.Empty(keys.Take(2_100));
+        keys.Answer(new(next, 0, 30), 2_200);
+        Assert.Equal(3, keys.SecondsLeft(Burst, 2_200), 9);
+    }
+
+    // To one who has just stopped running the server may answer as late as this: it waits for the states that show it, the press came
+    // just after a turn, and the line takes its time. The key goes dark once and lights once, whatever the answer is.
+    [Theory]
+    [InlineData(FightRefusal.None)]
+    [InlineData(FightRefusal.Runs)]
+    public void AnAnswerThatWaitedForOneToStopMovesTheKeyOnce(FightRefusal why)
+    {
+        const long answered = ((Cell.StopsRunningTurns + 1) * 100) + 150;
+        var keys = new FightKeys(Ours with { PauseTurns = 12, PressKeptTurns = 5 });
+        var number = Press(keys, 0);
+        var (shown, turned, dark) = (new List<PressShown>(), new List<long>(), false);
+        for (var ms = 0L; ms <= 4_000; ms += 10)
+        {
+            if (ms == answered)
+            {
+                keys.Answer(new(number, (byte)why, why == FightRefusal.None ? (ushort)12 : (ushort)0), ms);
+            }
+
+            shown.AddRange(keys.Take(ms));
+            if (keys.SecondsLeft(Burst, ms) > 0 != dark)
+            {
+                dark = !dark;
+                turned.Add(ms);
+            }
+        }
+
+        var goes = why == FightRefusal.None;
+        Assert.Equal(goes ? [Went(number)] : [Went(number), No(number, why)], shown);
+        Assert.Equal([0, goes ? answered + 1_200 : answered], turned);
+    }
+
+    // The server answers one that it keeps when it goes, so the second is counted from there.
+    [Fact]
+    public void TheSecondIsCountedFromWhenThePressCouldGo()
+    {
+        var keys = AfterAShot();
+        var number = Press(keys, 600);
+        Assert.Equal([Went(number)], keys.Take(1_000));
+        Assert.Empty(keys.Take(1_999));
+        Assert.Equal([No(number)], keys.Take(2_000));
+        Assert.Equal(0, keys.SecondsLeft(Burst, 2_000));
+    }
+
+    // Of two that are not answered each is taken back by itself, and the older one does not light the key of the newer.
+    [Fact]
+    public void TwoThatAreNotAnsweredAreTwo()
+    {
+        var keys = new FightKeys(Ours with { PauseTurns = 7 });
+        var first = Press(keys, 0);
+        keys.Take(0);
+        var second = Press(keys, 700);
+        Assert.NotEqual(first, second);
+        Assert.Equal([Went(second)], keys.Take(700));
+        Assert.Equal([No(first)], keys.Take(1_000));
+        Assert.Equal(0.4, keys.SecondsLeft(Burst, 1_000), 9);
+        keys.Answer(new(second, (byte)FightRefusal.NobodyMarked, 0), 1_050);
+        Assert.Equal([No(second, FightRefusal.NobodyMarked)], keys.Take(1_050));
+    }
+
+    // From the key itself: held down through five seconds of pictures, in each of which it is read, and then touched again.
+    [Fact]
+    public void AHeldKeyFiresOnce()
+    {
+        var (taps, numbers, keys) = (new KeyTaps(), new NumberKeys(), new FightKeys(Ours));
+        var (sent, went) = (0, 0);
+        void Picture(long ms, bool down)
+        {
+            taps.NextFrame();
+            if (numbers.Look(taps.Pressed("fire", down), false, false, false, [], ms, burst: true).Fires && keys.Press(Burst, FightRefusal.None, ms) is { } press)
+            {
+                sent++;
+                keys.Answer(new(press.Number, 0, 10), ms);
+            }
+
+            went += keys.Take(ms).Count(s => s.Went);
+        }
+
+        for (var ms = 0L; ms < 5_000; ms += 16)
+        {
+            Picture(ms, down: true);
+        }
+
+        Assert.Equal((1, 1), (sent, went));
+        Picture(5_000, down: false);
+        Picture(5_016, down: true);
+        Assert.Equal((2, 2), (sent, went));
+    }
+
+    // Every other press is answered, half of those too late: no answer is taken for another's, and no two that wait have one number.
+    [Fact]
+    public void TheNumberGoesRoundAt255()
+    {
+        var keys = new FightKeys(Ours);
+        var numbers = new List<byte>();
+        for (var i = 0; i < 600; i++)
+        {
+            var at = 10_000L * i;
+            var number = Press(keys, at);
+            numbers.Add(number);
+            Assert.Equal([Went(number)], keys.Take(at));
+            if (i % 2 == 0)
+            {
+                // Of the one before this, which was taken back long ago.
+                if (i > 0)
+                {
+                    keys.Answer(new(numbers[i - 1], (byte)FightRefusal.Runs, 0), at + 50);
+                    Assert.Empty(keys.Take(at + 50));
+                    Assert.Equal(0.95, keys.SecondsLeft(Burst, at + 50), 9);
+                }
+
+                keys.Answer(new(number, 0, 10), at + 100);
+                Assert.Empty(keys.Take(at + 5_000));
+            }
+            else
+            {
+                Assert.Equal([No(number)], keys.Take(at + 5_000));
+            }
+        }
+
+        Assert.Equal((byte)255, numbers[254]);
+        Assert.DoesNotContain((byte)0, numbers); // what was never sent has that one
+        Assert.Equal(numbers[..255], numbers[255..510]);
+    }
+
+    [Theory]
+    [InlineData(7, 0, 700)]
+    [InlineData(23, 0, 2_300)]
+    [InlineData(7, 12, 1_200)] // its own recovery, where that is longer
+    public void ThePauseIsTheFiles(int pauseTurns, int recoveryTurns, long lit)
+    {
+        var abilities = Ours.Abilities.ToDictionary(a => a.Key, a => a.Value);
+        abilities[Burst] = abilities[Burst] with { RecoveryTurns = recoveryTurns };
+        var keys = new FightKeys(Ours with { PauseTurns = pauseTurns, PressKeptTurns = 0, Abilities = abilities });
+        Press(keys, 0);
+        keys.Take(0);
+        Assert.Equal(lit / 1_000.0, keys.SecondsLeft(Burst, 0), 9);
+        Assert.Null(keys.Press(Burst, FightRefusal.None, lit - 1));
+        Assert.Equal(0, keys.SecondsLeft(Burst, lit));
+        Press(keys, lit);
+    }
+
+    // The answer to the first comes when the next is pressed already: what it says of the pause is not of the one that waits.
+    [Fact]
+    public void AnAnswerFromBeforeTheOneThatWaitsMovesNoPause()
+    {
+        var keys = new FightKeys(Ours);
+        var first = Press(keys, 0);
+        keys.Take(0);
+        var next = Press(keys, 700);
+        keys.Answer(new(first, 0, 10), 800);
+        Assert.Equal(0.2, keys.SecondsLeft(Burst, 800), 9);
+        Assert.Empty(keys.Take(999));
+        Assert.Equal([Went(next)], keys.Take(1_000));
+    }
+
+    // The first is lost, and the server, which knows of no pause, lets the next go at once. What it says of that one's pause holds, both
+    // before and after the first is taken back, and a touch in the middle of it is not sent.
+    [Theory]
+    [InlineData(850)]
+    [InlineData(950)]
+    [InlineData(1_050)] // the first is taken back already
+    public void ALostPressDoesNotLightTheKeyOfTheNext(long answered)
+    {
+        var keys = new FightKeys(Ours with { PauseTurns = 12, PressKeptTurns = 5 });
+        var first = Press(keys, 0);
+        keys.Take(0);
+        var next = Press(keys, 700);
+        var (lit, shown) = (answered + 1_200, new List<PressShown>());
+        for (var ms = 700L; ms <= lit; ms += 10)
+        {
+            if (ms == answered)
+            {
+                keys.Answer(new(next, 0, 12), ms);
+            }
+
+            shown.AddRange(keys.Take(ms));
+
+            // While the next one waits, the key is dark to where it goes: also as the first is taken back.
+            Assert.Equal((ms < answered ? 1_200 - ms : lit - ms) / 1_000.0, keys.SecondsLeft(Burst, ms), 9);
+            if (ms >= answered && ms < lit - 500)
+            {
+                Assert.Null(keys.Press(Burst, FightRefusal.None, ms));
+            }
+        }
+
+        Assert.Equal(answered < 1_000 ? [Went(next), No(first)] : [No(first), Went(next)], shown);
+        Press(keys, lit);
+    }
+
+    // The answers come in the wrong order: what is said of the older one moves nothing, whether it went or not, and whether it is taken back by then.
+    [Theory]
+    [InlineData(FightRefusal.None, 900)]
+    [InlineData(FightRefusal.None, 1_300)]
+    [InlineData(FightRefusal.Runs, 900)]
+    [InlineData(FightRefusal.Runs, 1_300)]
+    public void AnAnswerThatComesAfterTheNextOnesMovesNoPause(FightRefusal why, long late)
+    {
+        foreach (byte turnsLeft in new byte[] { 0, 30 })
+        {
+            var keys = new FightKeys(Ours with { PauseTurns = 12, PressKeptTurns = 5 });
+            var first = Press(keys, 0);
+            keys.Take(0);
+            var next = Press(keys, 700);
+            keys.Answer(new(next, 0, 12), 850);
+            Assert.Equal([Went(next)], keys.Take(850));
+            Assert.Equal(late > 1_000 ? [No(first)] : [], keys.Take(late - 10));
+            keys.Answer(new(first, (byte)why, turnsLeft), late);
+            Assert.Equal((2_050 - late) / 1_000.0, keys.SecondsLeft(Burst, late), 9);
+            Assert.Equal(why != FightRefusal.None && late < 1_000 ? [No(first, why)] : [], keys.Take(late));
+            Assert.Empty(keys.Take(1_500));
+            Assert.Equal(0.55, keys.SecondsLeft(Burst, 1_500), 9);
+        }
+    }
+
+    // The next is refused while the first is still not answered: the key is dark as that answer says, and stays so when the first is taken back.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(9)]
+    public void ARefusedPressSetsThePauseThoughAnOlderIsNotAnswered(byte turnsLeft)
+    {
+        var keys = new FightKeys(Ours with { PauseTurns = 12, PressKeptTurns = 5 });
+        var first = Press(keys, 0);
+        keys.Take(0);
+        var next = Press(keys, 700);
+        keys.Answer(new(next, (byte)FightRefusal.NobodyMarked, turnsLeft), 800);
+        Assert.Equal([No(next, FightRefusal.NobodyMarked)], keys.Take(800));
+        Assert.Equal(turnsLeft / 10.0, keys.SecondsLeft(Burst, 800), 9);
+        Assert.Equal([No(first)], keys.Take(1_000));
+        Assert.Equal(Math.Max(0, turnsLeft - 2) / 10.0, keys.SecondsLeft(Burst, 1_000), 9);
+    }
+
+    // A number that was never sent, and one that the server made up.
+    [Fact]
+    public void AnAnswerToNothingChangesNothing()
+    {
+        var keys = new FightKeys(Ours);
+        keys.Answer(new(0, (byte)FightRefusal.Pause, 50), 0);
+        keys.Answer(new(9, 0, 50), 0);
+        Assert.Equal(0, keys.SecondsLeft(Burst, 0));
+        Assert.Empty(keys.Take(0));
+        Assert.Throws<ArgumentNullException>(() => keys.Answer(null!, 0));
+    }
+}

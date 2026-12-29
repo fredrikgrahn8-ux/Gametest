@@ -10,6 +10,7 @@ public class FightFiguresTests
     [Theory]
     [InlineData(nameof(FightFigures.PauseTurns), 1, 36_000)]
     [InlineData(nameof(FightFigures.BetweenRepliesTurns), 1, 36_000)]
+    [InlineData(nameof(FightFigures.PressKeptTurns), 0, 50)]
     [InlineData(nameof(FightFigures.SuitTenths), 0, 100_000)]
     [InlineData(nameof(FightFigures.BodyTenths), 1, 100_000)]
     [InlineData(nameof(FightFigures.HarmVariesPerMille), 0, 1000)]
@@ -132,6 +133,7 @@ public class FightFiguresTests
     {
         nameof(FightFigures.PauseTurns) => Ours with { PauseTurns = value },
         nameof(FightFigures.BetweenRepliesTurns) => Ours with { BetweenRepliesTurns = value },
+        nameof(FightFigures.PressKeptTurns) => Ours with { PressKeptTurns = value },
         nameof(FightFigures.SuitTenths) => Ours with { SuitTenths = value },
         nameof(FightFigures.BodyTenths) => Ours with { BodyTenths = value },
         nameof(FightFigures.HarmVariesPerMille) => Ours with { HarmVariesPerMille = value },

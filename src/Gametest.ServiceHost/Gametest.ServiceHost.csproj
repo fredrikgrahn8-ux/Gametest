@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <Content Include="..\..\cluster\presets\*.json" Link="presets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\cluster\fight.json" Link="fight.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <Import Project="..\..\build\Commit.props" />

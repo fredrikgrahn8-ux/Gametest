@@ -22,6 +22,10 @@ public class CodecTests
         new Mark(7),
         new ClearMark(),
         new Fire(),
+        new PressAbility(1, 7),
+        new PressAbility(byte.MaxValue, byte.MaxValue),
+        new PressAnswer(7, 0, 12),
+        new PressAnswer(byte.MaxValue, 8, ushort.MaxValue),
         new WorldState(9, [new Other(1, new State(1, 2, 3), Suit: 60, Body: 1)], new You(60, 1, 40)),
         new Welcome(3, 42, new State(350, 0, -250), "0123456789abcdef", 1, 14_399_999, true),
         new WorldState(9, [new Other(1, new State(1, 2, 3))], new You(60, 1, 40), 10_800_000),
@@ -33,6 +37,7 @@ public class CodecTests
         new ThingsNear(100, []),
         new Welcome(3, 42, new State(1, 2, 3), "abc", 1, 7_200_000, true, 2, true),
         new Welcome(3, 42, new State(1, 2, 3), "abc", Lamp: true),
+        new Welcome(3, 42, new State(1, 2, 3), "abc", Fight: "{}"),
         new PickUp(3),
         new PickUp(0),
         new PutDown(int.MaxValue),
@@ -225,6 +230,33 @@ public class CodecTests
         Assert.Null(Codec.TryDecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [], 2, [new LoudSound(2, 0, 0, 1, -1)]))));
     }
 
+    // The shots that hit across a border. An older server, and every other world, says nothing of them.
+    [Fact]
+    public void TheShotsAtANeighboursPlayersSurviveARoundTripAndAreRefusedWhenTheyCannotBe()
+    {
+        var shot = new FightShot(1, 2, 3, 4, 5, 1, 3);
+        FightShot[] shots = [shot, new(int.MaxValue, uint.MaxValue, uint.MaxValue, 4, 100_000, 2, 1)];
+        Assert.Equal(shots, Sent(shots)!.Shots);
+        var bytes = Codec.EncodeInternal(new ShadowCopies(1, [], 2, [], shots));
+        Assert.Equal([1, 2, 3, 4, 5, 1, 3], ((object[])((object[])((object[])MessagePackSerializer.Deserialize<object>(bytes)!)[4])[0]).Select(Convert.ToInt32));
+
+        Assert.Null(Sent(null)!.Shots);
+        var old = (object[])MessagePackSerializer.Deserialize<object>(bytes)!;
+        Assert.Null(Codec.DecodeInternal<ShadowCopies>(MessagePackSerializer.Serialize<object>(old[..4])).Shots);
+
+        FightShot[] wrong =
+        [
+            shot with { Who = 0 }, shot with { Who = -1 }, shot with { At = 0 }, shot with { At = -1 }, shot with { HarmTenths = 0 }, shot with { HarmTenths = -1 }, shot with { HarmTenths = 100_001 },
+            shot with { Ability = 0 }, shot with { Ability = 4 }, shot with { Heft = 4 },
+        ];
+        Assert.All(wrong, w => Assert.Null(Sent([shot, w])));
+
+        Assert.Equal(2_000, Sent([.. Enumerable.Repeat(shot, 2_000)])!.Shots!.Length);
+        Assert.Null(Sent([.. Enumerable.Repeat(shot, 2_001)]));
+
+        static ShadowCopies? Sent(FightShot[]? shots) => Codec.TryDecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [], Shots: shots)));
+    }
+
     [Fact]
     public void AJoinReplyAndALastSeenKeepTheSuitAndTheBodyAndRefuseWhatIsNone()
     {
@@ -237,6 +269,31 @@ public class CodecTests
         Assert.Null(Codec.TryDecodeInternal<LastSeen>(Codec.EncodeInternal(last with { Body = 9 })));
         Assert.Null(Codec.TryDecodeInternal<JoinReply>(Codec.EncodeInternal(reply with { Suit = 101 })));
         Assert.Null(Codec.TryDecodeInternal<JoinReply>(Codec.EncodeInternal(reply with { Body = 9 })));
+    }
+
+    // In a fight what the body has left goes along to the tenth. An older server, and every other world, says nothing of it.
+    [Fact]
+    public void AJoinReplyAndALastSeenKeepWhatTheBodyHasLeft()
+    {
+        var reply = new JoinReply(2, new State(500, 0, -9000), 2, 1, 0, 1, 77, true, 140);
+        var last = new LastSeen(new State(500, 0, -9000), 0, 1, 77, 140);
+        Assert.Equal(140, Convert.ToInt32(((object[])MessagePackSerializer.Deserialize<object>(Codec.EncodeInternal(reply))!)[8], CultureInfo.InvariantCulture));
+        Assert.Equal(140, Convert.ToInt32(((object[])MessagePackSerializer.Deserialize<object>(Codec.EncodeInternal(last))!)[4], CultureInfo.InvariantCulture));
+
+        foreach (var tenths in new int?[] { null, 0, 140, 100_000 })
+        {
+            Assert.Equal(reply with { BodyTenths = tenths }, Codec.DecodeInternal<JoinReply>(Codec.EncodeInternal(reply with { BodyTenths = tenths })));
+            Assert.Equal(last with { BodyTenths = tenths }, Codec.DecodeInternal<LastSeen>(Codec.EncodeInternal(last with { BodyTenths = tenths })));
+        }
+
+        foreach (var tenths in new[] { -1, 100_001 })
+        {
+            Assert.Null(Codec.TryDecodeInternal<JoinReply>(Codec.EncodeInternal(reply with { BodyTenths = tenths })));
+            Assert.Null(Codec.TryDecodeInternal<LastSeen>(Codec.EncodeInternal(last with { BodyTenths = tenths })));
+        }
+
+        Assert.Equal(last with { BodyTenths = null }, Codec.DecodeInternal<LastSeen>(MessagePackSerializer.Serialize(new object[] { last.Place, (byte)0, (byte)1, 77u })));
+        Assert.Null(Codec.DecodeInternal<JoinReply>(MessagePackSerializer.Serialize(new object[] { 2, reply.Place, (byte)2, (byte)1, (byte)0, (byte)1, 77u, true })).BodyTenths);
     }
 
     [Fact]
@@ -260,6 +317,37 @@ public class CodecTests
         var old = MessagePackSerializer.Serialize(new object[] { 3, 42, new State(1, 2, 3), "abc" });
         Assert.False(MessagePackSerializer.Deserialize<Welcome>(old).Lamp);
     }
+
+    [Fact]
+    public void AWelcomeKeepsTheFightsFileUnderKeyFourteenAndAnOldOneHasNone()
+    {
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(
+            MessagePackSerializer.Serialize(new Welcome(3, 42, new State(1, 2, 3), "abc", Fight: "{ }")))!;
+        Assert.Equal("{ }", fields[14]);
+
+        var old = MessagePackSerializer.Serialize(new object[] { 3, 42, new State(1, 2, 3), "abc" });
+        Assert.Null(MessagePackSerializer.Deserialize<Welcome>(old).Fight);
+    }
+
+    [Fact]
+    public void AnAssignmentKeepsTheFightUnderKeysFourAndFiveAndAnOldOneHasNone()
+    {
+        var assignment = new AssignmentReply("{}", 1, SampleMap(), default, "{ }", ulong.MaxValue);
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(assignment))!;
+        Assert.Equal(("{ }", ulong.MaxValue), (fields[4], fields[5]));
+        var back = Codec.DecodeInternal<AssignmentReply>(Codec.EncodeInternal(assignment));
+        Assert.Equal(("{ }", ulong.MaxValue), (back.FightJson, back.FightSeed));
+
+        var old = MessagePackSerializer.Deserialize<AssignmentReply>(MessagePackSerializer.Serialize(new object[] { "{}", 1, SampleMap() }));
+        Assert.Equal((null, 0ul), (old.FightJson, old.FightSeed));
+        Assert.True(old.IsValid());
+    }
+
+    [Theory]
+    [InlineData("{ }", 0ul)]
+    [InlineData(null, 7ul)]
+    public void AnAssignmentWithHalfAFightIsRefused(string? json, ulong seed) =>
+        Assert.Null(Codec.TryDecodeInternal<AssignmentReply>(Codec.EncodeInternal(new AssignmentReply("{}", 1, SampleMap(), default, json, seed))));
 
     [Fact]
     public void AWelcomeKeepsTheDayUnderKeysFiveAndSixAndAnOldOneHasMidnightRunning()
@@ -441,6 +529,10 @@ public class CodecTests
         Assert.Equal(2, decoded.CellServer);
         Assert.Equal(borders, decoded.Borders);
     }
+
+    [Fact]
+    public void ClothesRoundTrip() =>
+        Assert.Equal(["medium", "heavy"], Assert.IsType<Clothes>(Codec.Decode(Codec.Encode(new Clothes(["medium", "heavy"])))).Worn);
 
     [Theory]
     [InlineData(5u)]
@@ -711,6 +803,20 @@ public class CodecTests
         Assert.Equal(7, Convert.ToInt32(fire[0], CultureInfo.InvariantCulture));
     }
 
+    // A turned number or key would be read as another message, or as another press.
+    [Fact]
+    public void APressAndItsAnswerHaveTagsFiftyAndFiftyOne()
+    {
+        Assert.Equal([50, 2, 7], NumbersOf(new PressAbility(2, 7)));
+        Assert.Equal([51, 7, 6, 300], NumbersOf(new PressAnswer(7, 6, 300)));
+
+        static int[] NumbersOf(IMessage message)
+        {
+            var whole = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(message))!;
+            return [.. ((object[])whole[1]).Prepend(whole[0]).Select(n => Convert.ToInt32(n, CultureInfo.InvariantCulture))];
+        }
+    }
+
     [Fact]
     public void AWorldStateKeepsYouUnderKeyTwoAndAnOldOneHasNone()
     {
@@ -885,7 +991,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsFortySix() => Assert.Equal(46, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsFortyEight() => Assert.Equal(48, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()
@@ -1252,7 +1358,7 @@ public class CodecTests
         var welcome = new Welcome(3, 42u, new State(1, 2, 3), "abc") with { Car = true };
         Assert.True(Assert.IsType<Welcome>(Codec.Decode(Codec.Encode(welcome))).Car);
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(welcome))!;
-        Assert.Equal(14, fields.Length);
+        Assert.Equal(15, fields.Length);
         Assert.True((bool)fields[12]);
         Assert.False((bool)fields[13]);
 

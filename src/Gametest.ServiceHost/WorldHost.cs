@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using Gametest.Rules;
+using Gametest.Rules.Fights;
 using Gametest.Rules.Protocol;
 using MessagePack;
 using NATS.Client.Core;
@@ -41,13 +42,19 @@ public sealed partial class WorldHost(World world, Registry registry, IRegistryS
     public WorldClock Clock { get; private set; } = WorldClock.Start(world.Preset.Clock, time.GetUtcNow().ToUnixTimeMilliseconds());
 
     /// <summary>
+    /// The text of the fight's file and the seed of its throws, as <see cref="FightSource"/> read and drew them when the world
+    /// module started; null and 0 in a world without a fight. Every cell server is given the same.
+    /// </summary>
+    public FightGiven Fight { get; init; }
+
+    /// <summary>
     /// Registers cell server <paramref name="server"/> under <paramref name="fence"/>: its assignment, with the preset,
-    /// the map and the world's <see cref="Clock"/>, and the partition change to publish.
+    /// the map, the world's <see cref="Clock"/> and its <see cref="Fight"/>, and the partition change to publish.
     /// </summary>
     public (AssignmentReply Reply, PartitionChanged Change) Register(int server, long fence)
     {
         var change = registry.Register(server, fence, time.GetUtcNow());
-        return (new AssignmentReply(presetJson, fence, change.Map, Clock), change);
+        return (new AssignmentReply(presetJson, fence, change.Map, Clock, Fight.Json, Fight.Seed), change);
     }
 
     /// <summary>
@@ -92,6 +99,11 @@ public sealed partial class WorldHost(World world, Registry registry, IRegistryS
         await store.SaveMapAsync(registry.Map, cancellation).ConfigureAwait(false);
         await log.WriteLineAsync(store is MemoryRegistryStore ? "registry: in memory" : "registry: PostgreSQL").ConfigureAwait(false);
         await log.WriteLineAsync($"world clock: origin {Clock.OriginUnixMs}, {Goes(Clock)} from {Clock.StartAtMs} ms").ConfigureAwait(false);
+        if (Fight.Json is { } json)
+        {
+            await log.WriteLineAsync(FightSource.Says(FightFile.Parse(json))).ConfigureAwait(false);
+        }
+
         if (KeepsWorld)
         {
             try

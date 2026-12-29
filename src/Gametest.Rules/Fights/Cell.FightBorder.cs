@@ -1,0 +1,271 @@
+using Gametest.Logic;
+using Gametest.Logic.Fights;
+using Gametest.Rules.Protocol;
+
+namespace Gametest.Rules;
+
+// A fighter on his way: what goes along when a player is handed over or saved, and what he is made from where he is taken up. All
+// of a hand-over is taken as it is, but for the lock of one that goes again since the server it went to fell, or that was held too
+// long. A save is some turns old: its heat and its waits are cooled for the time since, and its lock is let go, for nobody saw those
+// turns. What a neighbour showed of him is newer than the save, so where the two say different things of his suit and body, the
+// neighbour is believed.
+//
+// And two who fight across a border. Whoever stands on another server and is marked here is in the rules here too, as he is seen, for
+// the turn that is run and no longer. A hit on him is reckoned here and taken there: it goes to his server alone, some turns over,
+// and is taken once. One who is between two servers can be marked and not fired at.
+public sealed partial class Cell
+{
+    // Those taken up from a save, or from a hand-over that went again, since the last run, whether they have marked somebody or not.
+    // The lock of one who has begins in the next run.
+    private readonly HashSet<int> locksBeginAnew = [];
+
+    // Those who are marked here and are no members, and of them those who are seen from here in the turn that is run, each with the
+    // server that shows him: 0 for one who is only on his way (a bridge).
+    private readonly HashSet<int> markedElsewhere = [];
+    private readonly Dictionary<int, (Fighter He, int Server)> across = [];
+
+    // The shots of the last turns that did harm on another server, each with that server.
+    private readonly List<(int Server, FightShot Shot)> shotsAcross = [];
+
+    // Those that have come from the neighbours since the last run, those that are known again if they come once more, and those that
+    // hit somebody in the last run, or would have if the one they were fired at had been here.
+    private readonly List<FightShot> shotsThatCame = [];
+    private readonly HashSet<(int Who, uint Number, uint Turn)> shotsKnown = [];
+    private readonly List<FightShot> shotsFelt = [];
+    private readonly List<FightShot> shotsNotTaken = [];
+
+    /// <summary>
+    /// The shots of the last turns that did harm to players of a neighbour, to go to it with the copies: to the one that showed the
+    /// player hit when the shot was fired, and to no other, so that it cannot be taken twice. It is asked for once a turn, after
+    /// <see cref="RunFight"/>.
+    /// </summary>
+    /// <param name="server">The neighbour.</param>
+    /// <returns>The shots, in the order they were fired.</returns>
+    public IReadOnlyList<FightShot> ShotsFor(int server) => [.. shotsAcross.Where(s => s.Server == server).Select(s => s.Shot)];
+
+    /// <summary>
+    /// Takes the shots that came with a neighbour's copies. Each hits once, in the next <see cref="RunFight"/>, however often it comes,
+    /// and not at all when the one it was fired at is not here in that turn or stands in town (<see cref="ShotsNotTaken"/>). One that is
+    /// too old to be known again is not taken, nor one from a turn as far ahead. Ignored without <see cref="Fight"/>.
+    /// </summary>
+    /// <param name="shots">The shots; null for none.</param>
+    /// <param name="turn">The turn they came in.</param>
+    public void TakeShots(FightShot[]? shots, uint turn)
+    {
+        if (Fight is null)
+        {
+            return;
+        }
+
+        foreach (var shot in shots ?? [])
+        {
+            if (Math.Abs((long)shot.Turn - turn) < ShotIsNewsForTurns && shotsKnown.Add((shot.Who, shot.Number, shot.Turn)))
+            {
+                shotsThatCame.Add(shot);
+            }
+        }
+    }
+
+    /// <summary>The shots fired on other servers that hit somebody here in the last <see cref="RunFight"/>.</summary>
+    /// <returns>The shots, until the next run.</returns>
+    public IReadOnlyList<FightShot> ShotsFelt() => shotsFelt;
+
+    /// <summary>
+    /// The shots fired on other servers at somebody who was no longer here, or stood in town, in the last <see cref="RunFight"/>: they
+    /// are lost, and nobody else tells of it, for the one who fired has been told that they went.
+    /// </summary>
+    /// <returns>The shots, each once, until the next run.</returns>
+    public IReadOnlyList<FightShot> ShotsNotTaken() => shotsNotTaken;
+
+    // All of a member's fighter that goes along; null without a fight.
+    private SavedFight? FightOf(int playerId) => fighters.TryGetValue(playerId, out var he) ? SavedFight.Of(he.Save()) : null;
+
+    // One who is cold, waits for nothing and has marked nobody, by what is known of how hurt he is; null without a fight.
+    private FighterSaved? Cold(Condition known, int? bodyTenths = null)
+    {
+        if (Fight is null)
+        {
+            return null;
+        }
+
+        var (suit, body) = PointsOf(known, Fight.Figures);
+        return new(suit, bodyTenths ?? body, 0, Turn, 0, 0, 0, 0, [], 0, 0);
+    }
+
+    // The points of a percent of the suit and a word for the body, which is never whole for one who is hurt.
+    private static (int SuitTenths, int BodyTenths) PointsOf(Condition known, FightFigures figures) => (
+        (int)((long)figures.SuitTenths * known.Suit / 100),
+        known.Body switch
+        {
+            BodyState.Downed => 0,
+            BodyState.Damaged => figures.BodyTenths - 1,
+            _ => figures.BodyTenths,
+        });
+
+    // The fighter of one that is taken up, from its save; null without one, and for one from before the fight: then his condition is
+    // all that is known. That is the save's own, or, when he is shown, what a neighbour showed last.
+    private FighterSaved? FighterIn(SavedPlayer? save, Member member, bool isShown)
+    {
+        if (Fight is null || save?.Player.Fight is not { } saved)
+        {
+            return null;
+        }
+
+        // Before its first tick a cell knows no turn: then no time has passed yet, and the first run counts it.
+        var turn = Turn == 0 ? saved.Reckoned : Turn;
+        var he = saved.ToFighterSaved() with { Reckoned = Math.Min(saved.Reckoned, turn), Lock = 0 };
+        if (save.Turn < lastWholeAt && member.Condition.Body != BodyState.Downed)
+        {
+            var whole = Fighter.From(save.Player.PlayerId, he, Fight.Figures, turn);
+            whole.MakeWhole(Fight.Figures, turn);
+            he = whole.Save();
+        }
+
+        if (isShown && member.Condition != ConditionOf(save))
+        {
+            var (suit, body) = PointsOf(member.Condition, Fight.Figures);
+            he = he with { SuitTenths = suit, BodyTenths = body };
+        }
+
+        return member.Away || he.BodyTenths == 0 ? he with { Marked = 0 } : he;
+    }
+
+    // Whom one had marked when he was saved or handed over he has marked still, and from the turn that is run the lock grows
+    // from nothing. Whether that one is here, and can be marked, the run asks next.
+    private void BeginLocksAnew(uint turn)
+    {
+        foreach (var playerId in locksBeginAnew)
+        {
+            if (fighters.TryGetValue(playerId, out var he) && he.Marked is { } marked)
+            {
+                he.Mark(null);
+                he.Mark(marked, turn);
+            }
+        }
+
+        locksBeginAnew.Clear();
+    }
+
+    // Everybody who is marked here and is no member is looked for once: where he stands, whether he lies, how he moves and when he last
+    // fired. One who has walked on since he was handed over is shown twice: he stands where he went, and is what his new server says.
+    private void SeeAcross()
+    {
+        markedElsewhere.Clear();
+        across.Clear();
+        foreach (var (_, he) in fighters)
+        {
+            if (he.Marked is { } marked && !members.ContainsKey(marked))
+            {
+                markedElsewhere.Add(marked);
+            }
+        }
+
+        if (markedElsewhere.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var (playerId, bridge) in bridges)
+        {
+            if (markedElsewhere.Contains(playerId))
+            {
+                stands[playerId] = (bridge.State, 0);
+                Sees(playerId, 0, bridge.Condition.Body, bridge.ShotTurn);
+            }
+        }
+
+        foreach (var (server, (players, _)) in shadows)
+        {
+            foreach (var player in players)
+            {
+                // The first server that shows him, as everywhere else.
+                if (markedElsewhere.Contains(player.PlayerId) && !(across.TryGetValue(player.PlayerId, out var known) && known.Server != 0))
+                {
+                    stands.TryAdd(player.PlayerId, (player.State, 0));
+                    Sees(player.PlayerId, server, (BodyState)player.Body, player.ShotTurn);
+                }
+            }
+        }
+    }
+
+    private void Sees(int playerId, int server, BodyState body, uint shotTurn)
+    {
+        var he = Fighter.Elsewhere(playerId, Fight!.Figures);
+        he.Movement = MovementOfOther(playerId);
+        he.SeenAs(body == BodyState.Downed, shotTurn == 0 ? 0 : shotTurn + (uint)Fight.Figures.ShowsTurns);
+        across[playerId] = (he, server);
+    }
+
+    // The rules are given them among the members, for the one run. Outside it a fighter is always a member.
+    private void LetIn()
+    {
+        foreach (var (playerId, (he, _)) in across)
+        {
+            fighters.Add(playerId, he);
+        }
+    }
+
+    private void LetOut()
+    {
+        foreach (var playerId in across.Keys)
+        {
+            fighters.Remove(playerId);
+        }
+    }
+
+    private bool IsOnHisWay(int? playerId) => playerId is { } id && across.TryGetValue(id, out var he) && he.Server == 0;
+
+    // A shot that did nothing is not sent.
+    private void SendAcross(FightEvent told)
+    {
+        if (told is { At: { } at, Ability: { } ability, HarmTenths: > 0 } && across.TryGetValue(at, out var he))
+        {
+            shotsAcross.Add((he.Server, new(told.Who, told.Number, told.Turn, at, told.HarmTenths, (byte)ability, (byte)told.Heft)));
+        }
+    }
+
+    // The rules pass over a hit on one who is not here without a word, so it is asked first. What is not taken now is not taken later.
+    private void TakeWhatCame(uint turn)
+    {
+        shotsFelt.Clear();
+        shotsNotTaken.Clear();
+        foreach (var shot in shotsThatCame)
+        {
+            if (members.TryGetValue(shot.At, out var member) && !InTown(member.State))
+            {
+                fightTurn!.Take(turn, fighters[shot.At], shot.Who, shot.HarmTenths, fightEvents);
+                shotsFelt.Add(shot);
+            }
+            else
+            {
+                shotsNotTaken.Add(shot);
+            }
+        }
+
+        shotsThatCame.Clear();
+        shotsKnown.RemoveWhere(s => s.Turn + ShotIsNewsForTurns <= turn);
+        shotsAcross.RemoveAll(s => s.Shot.Turn + ShotGoesAlongTurns <= turn);
+    }
+
+    // The place number of one who may stand on another server; 0 when he is not seen any more. It is asked once a fall.
+    private byte PlaceOf(int playerId)
+    {
+        if (members.TryGetValue(playerId, out var member))
+        {
+            return member.Place;
+        }
+
+        foreach (var (players, _) in shadows.Values)
+        {
+            foreach (var player in players)
+            {
+                if (player.PlayerId == playerId)
+                {
+                    return player.Place;
+                }
+            }
+        }
+
+        return bridges.TryGetValue(playerId, out var bridge) ? bridge.Place : (byte)0;
+    }
+}

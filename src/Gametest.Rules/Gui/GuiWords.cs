@@ -100,9 +100,14 @@ public static partial class GuiWords
     /// <returns>The two.</returns>
     public static IReadOnlyList<AbilityNow> Carbine(int burstReadyIn, int coverReadyIn) =>
     [
-        new("Controlled Burst", "Hits hardest when your aim is at 100 %.", burstReadyIn),
+        ControlledBurst(burstReadyIn),
         new("Covering Fire", "Keeps them down and spoils their aim.", coverReadyIn),
     ];
+
+    /// <summary>What 1 is in a world with a fight, which today needs no weapon in hand.</summary>
+    /// <param name="readyIn">The seconds until it is ready.</param>
+    /// <returns>It.</returns>
+    public static AbilityNow ControlledBurst(int readyIn) => new("Controlled Burst", "Hits hardest when your aim is at 100 %.", readyIn);
 
     /// <summary>The shot at the one who is marked, which today needs no weapon in hand.</summary>
     /// <param name="readyIn">The seconds until it is ready.</param>

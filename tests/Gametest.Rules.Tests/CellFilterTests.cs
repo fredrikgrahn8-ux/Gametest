@@ -114,10 +114,10 @@ public class CellFilterTests
         // 90 m: within the mark range, beyond a creeper's heat (88 m) and a still other's (80 m).
         var cell = TwoAt(9000);
         Assert.DoesNotContain(2, OthersOf(Go(cell, 5, (2, 0)), 1));
-        Assert.Null(cell.Mark(1));
+        Assert.Null(cell.Mark(1, cell.Turn));
 
         Assert.Contains(2, OthersOf(Go(cell, 10, (2, RunStep)), 1));
-        Assert.Equal(2, cell.Mark(1));
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public class CellFilterTests
         var cell = TwoAt(9000);
         Assert.Contains(2, OthersOf(Go(cell, 10, (2, RunStep)), 1));
 
-        Assert.Equal(2, cell.Mark(1));
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
         var tick = Go(cell, 11, (2, CreepStep));
 
         Assert.True(StateOf(tick, 1).Others.Single(o => o.PlayerId == 2).Marked);
@@ -142,7 +142,7 @@ public class CellFilterTests
         // 95 m to 90 m, beyond a creeper's heat (88 m), within the mark range.
         var cell = TwoAt(9000, HelmetKind.Sensor);
         Assert.Contains(1, OthersOf(Go(cell, 10, (1, -RunStep)), 2));
-        Assert.Equal(1, cell.Mark(2));
+        Assert.Equal(1, cell.Mark(2, cell.Turn));
 
         Assert.DoesNotContain(2, OthersOf(Go(cell, 50, (1, 0), (2, -CreepStep)), 1));
 
@@ -221,7 +221,7 @@ public class CellFilterTests
         cell.Join(1, new State(0, 0, 0), "abc");
         cell.Join(2, new State(15_000, 0, 0), "abc");
         cell.Join(3, new State(20_000, 0, 0), "abc");
-        Assert.Equal(3, cell.Mark(2));
+        Assert.Equal(3, cell.Mark(2, cell.Turn));
         Assert.DoesNotContain(2, OthersOf(Go(cell, 5, (2, CreepStep)), 1));
 
         Assert.NotNull(cell.Fire(2));

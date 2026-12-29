@@ -122,7 +122,7 @@ public class CellSaveTests
         var cell = new Cell();
         cell.Join(1, new State(0, 0, 0), "abc");
         cell.Join(2, new State(2000, 0, 0), "abc");
-        Assert.Equal(2, cell.Mark(1));
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
         var turn = 1u;
         for (; turn <= 200; turn++)
         {
