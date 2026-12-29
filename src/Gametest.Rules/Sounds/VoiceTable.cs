@@ -2,14 +2,15 @@ namespace Gametest.Rules.Sounds;
 
 /// <summary>
 /// Who gets one of the voices. There are only <see cref="Most"/>: when all are taken, the quietest of the loops and of the
-/// blows gives way, and what is quieter than all that sounds is not played.
+/// blows gives way, and what is quieter than all that sounds is not played. What lands on this player comes before all that, however faint: a graze
+/// is quieter than each of the shots in a crowd.
 /// </summary>
 public sealed class VoiceTable
 {
     /// <summary>At most this many sounds at once.</summary>
     public const int Most = 24;
 
-    private readonly (string Key, double Lufs, double UntilSeconds)[] _voices = new (string, double, double)[Most];
+    private readonly (string Key, double Weight, double UntilSeconds)[] _voices = new (string, double, double)[Most];
 
     /// <summary>How many voices sound at a time.</summary>
     /// <param name="seconds">The time.</param>
@@ -29,24 +30,25 @@ public sealed class VoiceTable
     /// <returns>The voice, or -1 when it is not to be played.</returns>
     public int Take(SoundLayer layer, double seconds, double lengthSeconds)
     {
+        var weight = layer is { Place: null, Sound: Sound.SuitHit or Sound.SetDown } ? double.MaxValue : layer.Lufs;
         var free = Array.FindIndex(_voices, v => v.UntilSeconds <= seconds);
         if (free < 0)
         {
-            free = Enumerable.Range(0, Most).MinBy(i => _voices[i].Lufs);
-            if (_voices[free].Lufs >= layer.Lufs)
+            free = Enumerable.Range(0, Most).MinBy(i => _voices[i].Weight);
+            if (_voices[free].Weight >= weight)
             {
                 return -1;
             }
         }
 
-        _voices[free] = (layer.Key, layer.Lufs, layer.Key.Length > 0 ? double.PositiveInfinity : seconds + lengthSeconds);
+        _voices[free] = (layer.Key, weight, layer.Key.Length > 0 ? double.PositiveInfinity : seconds + lengthSeconds);
         return free;
     }
 
     /// <summary>A loop is now this loud.</summary>
     /// <param name="voice">Its voice.</param>
     /// <param name="lufs">The loudness.</param>
-    public void Louder(int voice, double lufs) => _voices[voice].Lufs = lufs;
+    public void Louder(int voice, double lufs) => _voices[voice].Weight = lufs;
 
     /// <summary>Lets a voice go.</summary>
     /// <param name="voice">The voice.</param>

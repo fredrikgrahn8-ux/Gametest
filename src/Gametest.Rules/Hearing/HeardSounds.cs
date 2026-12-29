@@ -27,9 +27,15 @@ public sealed class HeardSounds
     /// </summary>
     public const long OfTheFallMs = 1_000;
 
+    /// <summary>The same in a fight, where the next one fires as soon as it likes: only what is told of within the turn of the fall is of it.</summary>
+    public const long OfTheFallInAFightMs = TurnClock.TurnMilliseconds;
+
     private (HeardSound Sound, long AtMs)? alarm;
     private bool lies;
     private long? fellAtMs;
+
+    /// <summary>Whether this is a world with a fight.</summary>
+    public bool IsFight { get; set; }
 
     /// <summary>The last shot heard; null before the first. A new one has a new <see cref="HeardShot.Id"/>.</summary>
     public HeardShot? LastShot { get; private set; }
@@ -67,7 +73,7 @@ public sealed class HeardSounds
 
     /// <summary>The last shot, for as long as it is told of; null for none.</summary>
     /// <param name="nowMs">The window's clock.</param>
-    public HeardSound? ShotNow(long nowMs) => LastShot is { } shot && nowMs - shot.AtMs < ShotShowsMs && !(shot.AtMs - fellAtMs < OfTheFallMs) ? shot.Sound : null;
+    public HeardSound? ShotNow(long nowMs) => LastShot is { } shot && nowMs - shot.AtMs < ShotShowsMs && !(shot.AtMs - fellAtMs < (IsFight ? OfTheFallInAFightMs : OfTheFallMs)) ? shot.Sound : null;
 
     /// <summary>The words for it, a line each: "You hear an alarm to the north-east, about 500 m away." Empty for nothing.</summary>
     /// <param name="nowMs">The window's clock.</param>

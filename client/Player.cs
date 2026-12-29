@@ -96,6 +96,15 @@ public partial class Player : Node3D
     /// <summary>What the match knows that the player does. The plain body shows nothing of it: it is for the person that stands in its place in the highland's look.</summary>
     internal PersonSeen Seen { get; set; }
 
+    /// <summary>The person that stands in the plain body's place in the highland's look; null while the plain body is what is seen.</summary>
+    internal PersonFigure? Person { get; set; }
+
+    /// <summary>Where the muzzle of the weapon in the hands is, in the world; null while there is none in them, and the plain body never has one.</summary>
+    internal Vector3? MuzzleNow => Person?.MuzzleNow;
+
+    /// <summary>The middle of the chest, in the world, wherever the body has it.</summary>
+    internal Vector3 ChestNow => Person is { FramesShown: > 1 } person ? person.Chest : Body.Chest;
+
     /// <summary>Whom the player has marked, where this window knows it.</summary>
     internal Player? Marks { get; set; }
 

@@ -469,7 +469,8 @@ public class GuiTableTests
         var says = item.Action.Length > 0 || item.Kind == GuiKind.Countdown ? Said() + (item.Action.Length > 0 ? $" -> {key}{item.Action}" : string.Empty) : key + Said();
         says += item.Aside.Length > 0 ? $" / {(item.AsideKey.Length > 0 ? $"[{item.AsideKey}] " : string.Empty)}{item.Aside}" : string.Empty;
         var rest = item.Rest is { } r ? string.Create(CultureInfo.InvariantCulture, $", {Math.Round(r * 100)} without") : string.Empty;
-        var line = item.Progress is { } p ? string.Create(CultureInfo.InvariantCulture, $" (line {Math.Round(p * 100)}{rest})") : string.Empty;
+        var pale = item.Pale is { } stood ? string.Create(CultureInfo.InvariantCulture, $", pale to {Math.Round(stood * 100)}") : string.Empty;
+        var line = item.Progress is { } p ? string.Create(CultureInfo.InvariantCulture, $" (line {Math.Round(p * 100)}{rest}{pale})") : string.Empty;
         line += item.Slot is { } slot ? string.Create(CultureInfo.InvariantCulture, $" <slot {slot}>") : string.Empty;
         return $"{item.Kind} {item.Place} {{{item.Words}}} {says}{line}{(item.Side is { } side ? $" <{side}>" : string.Empty)}{(item.Why is null ? string.Empty : " // " + item.Why)}{(item.HasMore ? " (more)" : string.Empty)}";
 

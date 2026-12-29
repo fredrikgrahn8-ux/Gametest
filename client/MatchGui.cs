@@ -29,6 +29,8 @@ public partial class Match
     private readonly PlacesTold placesTold = new();
     private readonly GameSays says = new();
     private readonly LineAhead lineAhead = new();
+    private readonly SuitLine ownSuit = new();
+    private readonly AimWarnings aimWarnings = new();
     private Control oldLines = null!;
     private MatchScreen? screen;
     private bool oldScreen;
@@ -121,6 +123,7 @@ public partial class Match
             screenAtMs = now;
             LookAhead(now);
             sees = SeesNow(now);
+            sees = sees with { AimWarningStands = aimWarnings.Look(sees, isCovered: start?.IsSeen == false) };
             bagHand.Look(sees);
             if (besideOpen.HasTurned(sees))
             {
@@ -587,7 +590,7 @@ public partial class Match
         Night = dayClock.HasTime && DayClock.IsNight(dayClock.Now((long)now)),
         Weather = (Weather)weather,
         Helmet = (HelmetKind)(welcome?.Helmet ?? 0),
-        Suit = lastYou is { } you ? new SuitNow(you.Suit, (BodyState)you.Body) : null,
+        Suit = lastYou is { } you ? new SuitNow(you.Suit, (BodyState)you.Body) { Stood = ownSuit.Stood((long)now), Reaches = ownSuit.Reaches((long)now) } : null,
         LampWanted = lampWanted,
         LampThingId = lampThingId,
         Pace = pace.Shown,

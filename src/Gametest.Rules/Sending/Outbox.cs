@@ -20,7 +20,7 @@ namespace Gametest.Rules.Sending;
 /// </para>
 /// <para>
 /// Everything to one receiver stays within <see cref="MaxDownBytesPerTurn"/> a turn on average (30 kB/s): the turn's
-/// reliable messages, the load figures (<see cref="ServerFiguresReserveBytes"/> kept for them) and the positions. The
+/// reliable messages made here, what the caller sends beside them and says the size of, the load figures (<see cref="ServerFiguresReserveBytes"/> kept for them) and the positions. The
 /// positions get what is left; what a turn spends over the ceiling (a burst of reliable messages, say) is a debt taken
 /// from the next turns' positions, up to <see cref="MaxDebtTurns"/> turns' worth. The due others get room in this order:
 /// <list type="number">
@@ -135,7 +135,12 @@ public sealed class Outbox(int receiverId)
     /// <see cref="OutOfRange"/> is forgotten, so it gets its <see cref="Rarely"/> and <see cref="Effect"/> again if it
     /// comes back.
     /// </summary>
-    public IReadOnlyList<(bool Reliable, IMessage Message)> Next(WorldState full, State receiver, Neighbourhood? grid)
+    /// <param name="full">The turn's full state.</param>
+    /// <param name="receiver">The receiver's own state.</param>
+    /// <param name="grid">Where everybody is; null for no range and no ceiling.</param>
+    /// <param name="besideBytes">What else is sent to the receiver in this turn and is to count under the ceiling, in encoded bytes.</param>
+    /// <returns>The messages.</returns>
+    public IReadOnlyList<(bool Reliable, IMessage Message)> Next(WorldState full, State receiver, Neighbourhood? grid, int besideBytes = 0)
     {
         ArgumentNullException.ThrowIfNull(full);
         List<Other> others;
@@ -229,7 +234,7 @@ public sealed class Outbox(int receiverId)
             return sent;
         }
 
-        long reliableBytes = 0;
+        long reliableBytes = besideBytes;
         foreach (var (_, message) in sent)
         {
             reliableBytes += Codec.Encode(message).Length;

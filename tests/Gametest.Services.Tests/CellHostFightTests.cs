@@ -9,6 +9,7 @@ using Gametest.Rules.Fights;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Saving;
+using Gametest.Rules.Sending;
 using Gametest.Rules.Tests.Fights;
 
 namespace Gametest.Services.Tests;
@@ -63,6 +64,84 @@ public partial class CellHostFightTests
         Assert.Equal(string.Create(CultureInfo.InvariantCulture, $"fight: player 1 at player 2, Controlled Burst, {(2_000 - he.SuitTenths) / 10m:0.#} (how), suit {he.SuitTenths / 10m:0.#}, body 50"), HowItHit().Replace(shot, "(how)"));
 
         int Shown(int player, int time) => server.IndexOf((subject, data) => Said(subject, data, player) is Positions, time);
+    }
+
+    // In the turn it is fired in, so that it cannot be lost, and not also as a sound.
+    [Fact]
+    public async Task TheHostTellsOfAShotToWhoSeesIt()
+    {
+        await using var server = New(outpost: false);
+        await LocksAsync(server);
+        server.Send(new PressAbility(Burst, 1));
+        await server.UntilAsync(() => server.Told<ShotsTold>(1).Count == 1 && server.Told<ShotsTold>(2).Count == 1);
+        var after = server.Told<Positions>(2).Count + 5;
+        await server.UntilAsync(() => server.Told<Positions>(2).Count > after);
+
+        var turn = server.Cell.Copies.Single(c => c.PlayerId == 1).ShotTurn;
+        var heft = Enum.Parse<FightHeft>(HowItHit().Match(Assert.Single(server.Log, l => l.StartsWith("fight:", StringComparison.Ordinal))).Value.Trim('(', ')'), ignoreCase: true);
+        foreach (var player in (int[])[1, 2])
+        {
+            var told = Assert.Single(server.Told<ShotsTold>(player));
+            Assert.Equal((turn, new ToldShot(1, 2, Burst, (byte)heft, 0)), (told.Turn, Assert.Single(told.Shots)));
+            Assert.Empty(server.Told<Heard>(player));
+        }
+
+        Assert.All(server.ToPlayer().Where(e => !e.Gone && Codec.Decode(e.Payload) is ShotsTold), e => Assert.True(e.Reliable));
+    }
+
+    // So many stand close by that their positions fill the turn to the ceiling: what is told of twenty shots a turn is taken from them.
+    [Fact]
+    public async Task WhatTheHostTellsOfShotsIsWithinTheTurnsBytes()
+    {
+        const int people = 300;
+        await using var server = New(outpost: false);
+        server.Join(default);
+        Other[] crowd = [.. Enumerable.Range(100, people).Select(id => new Other(id, new((id % 20) * 100, (id / 20) * 100, 0)))];
+        var (last, turns, number) = (0u, 0, 0u);
+        await server.UntilAsync(() => Comes() >= 40);
+
+        // The turns in which many shots were told, and of the last nothing may be missing. In the first ones all three hundred were new.
+        var positions = Bytes<Positions>(p => p.Turn);
+        var full = Bytes<ShotsTold>(s => s.Turn).Where(t => t.Value > 100 && t.Key < last - 2 && t.Key > last - 20).Select(t => t.Value + positions[t.Key]).ToList();
+        Assert.True(full.Count >= 5, $"hardly tried: {full.Count} turns");
+        Assert.All(full, bytes => Assert.InRange(bytes, 0, Outbox.MaxDownBytesPerTurn));
+        Assert.True(full.Max() > 2_900, $"at most {full.Max()} bytes, so there was room for all");
+
+        Dictionary<uint, int> Bytes<T>(Func<T, uint> turnOf)
+            where T : IMessage => server.Told<T>().GroupBy(turnOf).ToDictionary(g => g.Key, g => g.Sum(m => Codec.Encode(m).Length));
+
+        // Once a turn the other server shows them, and twenty of them have fired.
+        int Comes()
+        {
+            var turn = OneCellServer.Ago(0);
+            if (turn != last)
+            {
+                (last, turns) = (turn, turns + 1);
+                FightShot[] shots = [.. crowd.Take(20).Select(o => new FightShot(o.PlayerId, ++number, turn, o.PlayerId + 20, 0, Burst, (byte)FightHeft.Hit))];
+                server.Give(Subjects.Cell(1, "shadows"), Codec.EncodeInternal(new ShadowCopies(2, crowd, Shots: shots)));
+            }
+
+            return turns;
+        }
+    }
+
+    // Two of one server shoot by the border: whoever stands on the other side may see it, and is told by its own server.
+    [Fact]
+    public async Task TheHostSendsAShotToTheNeighbourWhosePlayersMaySeeIt()
+    {
+        await using var server = New(outpost: false, owners: (1, 2));
+        server.Join(new(-150_300, 0, 0));
+        server.Join(new(-150_800, 0, 0), 2);
+        server.Send(new Mark());
+        await server.UntilAsync(() => server.Told<Effect>().Any(e => e is { PlayerId: 2, YourLock: 100 }));
+        server.Send(new PressAbility(Burst, 1));
+        await server.UntilAsync(() => Shots().Any());
+
+        var shot = Assert.Single(Shots().Distinct());
+        Assert.Equal((1, 2, 0, server.Cell.Copies.Single(c => c.PlayerId == 1).ShotTurn), (shot.Who, shot.At, shot.HarmTenths, shot.Turn));
+        Assert.NotEqual(0, shot.Heft);
+
+        IEnumerable<FightShot> Shots() => server.All<ShadowCopies>(Subjects.Cell(2, "shadows")).SelectMany(l => l.Shots ?? []);
     }
 
     [Fact]

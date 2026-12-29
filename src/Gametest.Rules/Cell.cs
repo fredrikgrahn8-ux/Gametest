@@ -2687,7 +2687,8 @@ public sealed partial class Cell
     /// dropped: a lock does not go with a hand-over. So is a shot it fired since the last tick at a player on another
     /// cell: that hit is lost, never doubled. Its condition, its last shot and the crates it carries go with it. In a
     /// <see cref="Fight"/> its mark and its lock go too, with all else of the fighter (<see cref="HandOver.Fight"/>), and a hit it
-    /// made on another cell is not lost: it goes along from here as before (<see cref="ShotsFor"/>).
+    /// made on another cell is not lost: it goes along from here as before (<see cref="ShotsFor"/>). What it has been told of the last
+    /// turns' shots goes with it too (<see cref="HandOver.Shots"/>).
     /// </summary>
     public HandOver? Release(int playerId)
     {
@@ -2732,7 +2733,8 @@ public sealed partial class Cell
             Away: member.Away,
             ReadyAt: member.ReadyAt,
             Lamp: member.Lamp,
-            Fight: fight);
+            Fight: fight,
+            Shots: ShotsThatGoWith(member));
     }
 
     // Each carried thing's place, in carried order; a move under way is not carried, so the thing is where it was (Ruling 8).
@@ -2867,7 +2869,8 @@ public sealed partial class Cell
 
     /// <summary>
     /// Takes over a player from another cell server, with the state, last turn, place number, helmet, condition, last
-    /// shot and carried crates it had there, and in a <see cref="Fight"/> as the same fighter.
+    /// shot and carried crates it had there, and in a <see cref="Fight"/> as the same fighter, who is told here of the last turns' shots
+    /// that it has not been told of there.
     /// </summary>
     /// <param name="handOver">The player.</param>
     /// <param name="again">Whether it was sent again, or is taken back, because the server it went to fell, or was held too long before it was sent. Nobody saw the turns between, so whom it had marked it has marked still, and its lock begins anew in the next run.</param>
@@ -2909,6 +2912,7 @@ public sealed partial class Cell
         }
 
         SetPlaces(member, handOver);
+        TakeUpShots(member, handOver.Shots);
 
         // Each carried cell's charge, and its draw not yet booked, which this server books (none from an older sender).
         if (handOver.ChargesWh.Length == handOver.Carried.Length && handOver.DrawnWh.Length == handOver.Carried.Length)
@@ -3093,8 +3097,9 @@ public sealed partial class Cell
 
         // Seen again after the step, so an own locker's lock on a receiver is the one just stepped.
         var seen = Seen();
+        var inShot = AskWhoIsSeen(seen);
         IReadOnlyList<(int PlayerId, WorldState Message)> states =
-            [.. members.Select(m => (m.Key, new WorldState(turn, [.. Perceived(m.Key, m.Value, seen)], YouOf(m.Value), DayMs, (byte)Weather)))];
+            [.. members.Select(m => (m.Key, new WorldState(turn, [.. Perceived(m.Key, m.Value, seen, inShot)], YouOf(m.Value), DayMs, (byte)Weather)))];
         RememberWhoIsUp(states);
         RememberWhoLies(seen);
         locksCutByHit.Clear();
@@ -3371,13 +3376,20 @@ public sealed partial class Cell
 
     // The others the receiver perceives, as it is to be told of them: by the last verdict, or within
     // Perceiving.NearCm now; always the other it holds a mark on and an other whose lock on it warns it; and one it saw go
-    // down a moment ago.
-    private IEnumerable<Other> Perceived(int playerId, Member receiver, Other[] seen)
+    // down a moment ago. Of those that a shot is about (AskWhoIsSeen) it is noted whether it sees them, and does not only hear them or
+    // have them marked.
+    private IEnumerable<Other> Perceived(int playerId, Member receiver, Other[] seen, int[]? inShot)
     {
         var movement = AimedShot.Shown(HowMoves(receiver), TurnsSince(receiver.ShotTurn, Turn));
         var held = locks.TryGetValue(playerId, out var mark) ? mark : ((int Target, int Quality)?)null;
-        foreach (var o in seen.Where(o => o.PlayerId != playerId))
+        for (var i = 0; i < seen.Length; i++)
         {
+            var o = seen[i];
+            if (o.PlayerId == playerId)
+            {
+                continue;
+            }
+
             var distanceCm = DistanceCm(receiver.State, o.State);
             var shown = o with
             {
@@ -3396,14 +3408,23 @@ public sealed partial class Cell
                 LoadKg = 0,
                 HeardBy = 0,
             };
-            if (SeesFallen(receiver, o))
+            var isSeen = SeesFallen(receiver, o);
+            if (!isSeen)
             {
-                yield return shown;
+                if (!shown.Marked && shown.WarnPercent == 0 && !IsNear(receiver.State, o.State) && !receiver.Perceives(o.PlayerId))
+                {
+                    continue;
+                }
+
+                isSeen = IsInSight(receiver, o, distanceCm);
             }
-            else if (shown.Marked || shown.WarnPercent > 0 || IsNear(receiver.State, o.State) || receiver.Perceives(o.PlayerId))
+
+            if (isSeen && inShot is not null && inShot[i] >= 0)
             {
-                yield return AsSeen(receiver, o, distanceCm, shown);
+                receiver.SeesOneInShot(inShot[i]);
             }
+
+            yield return isSeen ? shown : NotSeen(shown);
         }
     }
 

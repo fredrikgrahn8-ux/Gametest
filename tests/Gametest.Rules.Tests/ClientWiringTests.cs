@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Gametest.Rules.Fights;
 
 namespace Gametest.Rules.Tests;
 
@@ -45,6 +46,65 @@ public partial class ClientWiringTests
     {
         Assert.Contains("secondJoin = new SecondWindowJoin(w.PlayerId);", Match, StringComparison.Ordinal);
         Assert.Contains("secondJoin?.Look(others.Keys, (long)Time.GetTicksMsec()) == true", Match, StringComparison.Ordinal);
+    }
+
+    // A shot goes from where the drawn carbine has its muzzle, however it is held, and only while one is in hand.
+    [Fact]
+    public void TheClientDrawsFromTheMuzzleItHolds()
+    {
+        var (hands, fight, view) = (Client("WeaponHands.cs"), Client("Match.Fight.cs"), Client("ShotView.cs"));
+        Assert.Contains("* new Vector3(carbine.Muzzle, 0, 0)", MemberOf(hands, "internal Vector3? MuzzleNow"), StringComparison.Ordinal);
+        Assert.Contains("internal Vector3? MuzzleNow => Person?.MuzzleNow;", Client("Player.cs"), StringComparison.Ordinal);
+        Assert.Contains("public Vector3? MuzzleNow => weapon.MuzzleNow;", Client("PersonFigure.cs"), StringComparison.Ordinal);
+        Assert.Contains("new ShotStage(id => NodeOf(id)?.MuzzleNow, id => NodeOf(id)?.ChestNow, ShareOfWay, IsSpent)", fight, StringComparison.Ordinal);
+        Assert.Contains("stage.Muzzle(shot.Shooter) is not { } from", view, StringComparison.Ordinal);
+        Assert.DoesNotContain("Vector3.Up", fight, StringComparison.Ordinal);
+        Assert.DoesNotContain("Player", view, StringComparison.Ordinal);
+    }
+
+    // All flash, but only the first few that do in a picture light the ground: the own one, and then the nearest (ShotsShown.Drawn).
+    [Fact]
+    public void OnlySoManyFlashesLightTheGround()
+    {
+        var view = Client("ShotView.cs");
+        Assert.Equal(8, ShotsShown.MostLit);
+        Assert.Contains("lit = 0;\n        foreach (var shot in shots)", view, StringComparison.Ordinal);
+        Assert.Contains("if (lit++ < ShotsShown.MostLit)\n        {\n            (light.Visible,", view, StringComparison.Ordinal);
+        Assert.DoesNotContain("light.Visible,", view.Replace("if (lit++ < ShotsShown.MostLit)\n        {\n            (light.Visible,", "", StringComparison.Ordinal), StringComparison.Ordinal);
+    }
+
+    // The press and what is told come to the same list, which is looked at once a picture when all stand where they are to be drawn.
+    [Fact]
+    public void TheShotsAreShownFromOneList()
+    {
+        var fight = Client("Match.Fight.cs");
+        Assert.Contains("shots.Own(shown, OwnId, markHeld.Target?.PlayerId ?? 0, now);", fight, StringComparison.Ordinal);
+        Assert.Contains("case ShotsTold told when welcome is not null:\n                shots.Take(told, OwnId, (long)Time.GetTicksMsec());", Client("Match.cs"), StringComparison.Ordinal);
+        Assert.Contains("land?.Follow([own, .. others.Values.Select(o => o.Node)], delta);\n        ShowShots((long)now);", Client("Match.cs"), StringComparison.Ordinal);
+    }
+
+    // What is heard of a fight is what is shown of it, from where each is drawn; what the ear was told of a shot and a hit before is for the other worlds.
+    [Fact]
+    public void TheShotsAreHeardFromTheListThatIsShown()
+    {
+        var sound = Client("Match.Sound.cs");
+        Assert.Contains("return fight is null ? seen : SoundFight(seen, xCm, zCm);", sound, StringComparison.Ordinal);
+        Assert.Contains("return fightHeard.Look(seen, shots.Now(now), [.. SoundBodies(xCm, zCm)], OwnId, ShotSounds.Weapon, now);", sound, StringComparison.Ordinal);
+        Assert.Contains("SoundPlaceOf(ground.WorldCm(other.Node.Position.X), ground.WorldCm(other.Node.Position.Z), xCm, zCm)", MemberOf(sound, "        foreach (var (id, other) in others)"), StringComparison.Ordinal);
+        Assert.Contains("Shot = ShotSounds.Weapon with { Id = soundTally.Shots,", sound, StringComparison.Ordinal);
+        Assert.Contains("Rounds = fight is not null && soundTally.ShotFrom is null ? ShotsShown.Rounds : 1", sound, StringComparison.Ordinal);
+        Assert.Contains("(match.fight is null || Shots == before) && match.heardSounds.LastShot is { } last", sound, StringComparison.Ordinal);
+        Assert.Contains("heardSounds.IsFight = fight is not null;", MemberOf(Client("Match.Fight.cs"), "private bool TakesFight("), StringComparison.Ordinal);
+    }
+
+    private static string Client(string file) => ClientProject.RepoFile("client", file).ReplaceLineEndings("\n");
+
+    // From its head to the blank line after it.
+    private static string MemberOf(string file, string head)
+    {
+        var at = file.IndexOf(head, StringComparison.Ordinal);
+        Assert.True(at >= 0, $"there is no {head}");
+        return file[at..file.IndexOf("\n\n", at, StringComparison.Ordinal)];
     }
 
     // The own body, the own steps and the screen; the other players' come with what the server tells of them (PersonDeeds).
