@@ -157,14 +157,13 @@ public partial class Match
 
                 connection?.SendReliable(mark);
                 break;
-            default:
-                thingMark.Click(on, now);
-                break;
+            case var _ when !thingMark.Click(on, now):
+                return;
         }
 
         PressThatMarks();
         screenAtMs = 0;
-        GD.Print($"match: a click marks {GuiPointed.Says(sees, on)?.Replace('\n', ',')} ({on.Kind} {on.Id})");
+        GD.Print($"match: a click {(on.Kind == PointedKind.Player ? "asks to mark" : "marks")} {GuiPointed.Says(sees, on)?.Replace('\n', ',')} ({on.Kind} {on.Id})");
     }
 
     private void Moves(InputEventMouseMotion motion, long now)

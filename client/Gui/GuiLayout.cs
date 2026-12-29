@@ -162,7 +162,7 @@ internal sealed partial class GuiLayout
     {
         const GuiPart Part = GuiPart.Target;
         var box = target;
-        Corners(Part, box, box.Size * 0.5f * Math.Clamp(item.Progress ?? 0, GuiStyle.LeastCorner, 1f));
+        marks.AddRange(Corners(Part, box, box.Size * 0.5f * Math.Clamp(item.Progress ?? 0, GuiStyle.LeastCorner, 1f)));
 
         var lines = Lines(item.Why).ToList();
         var width = lines.Select(l => LineWidth(l.Line)).Append(Width(item.Title, GuiText.Title)).Max();
@@ -187,28 +187,53 @@ internal sealed partial class GuiLayout
         }
     }
 
-    // Four short corners round what is marked: the person's in the target's white, the thing's dimmed. They stand in the world, under the windows that are open: a corner
-    // that comes on one of them is not there, nor one that comes on words or a key: what lies near is often beside its own card, and the card is read first.
+    // Four short corners round what is marked: the person's in the target's white, the thing's dimmed. They stand in the world: a corner that comes under a window that is open is not
+    // there. Nor is one that comes on words or a key, for what lies near is often beside its own card, and the card is read first; but where that would leave fewer than two, the frame grows past the words.
     private void Marked(bool isPerson)
     {
-        const GuiPart Part = GuiPart.Marked;
         var box = isPerson ? target : markedAt;
-        if (box.HasArea())
+        if (!box.HasArea())
         {
-            Corners(Part, box, (box.Size * 0.5f * GuiStyle.LeastCorner).Max(Vector2.One * sizes.SmallGap), isPerson ? "person's corner " : "thing's corner ", isPerson ? GuiTone.White : GuiTone.Dimmed);
-            var read = marks.Where(m => m is WordsMark or KeyMark).Select(m => m.Box.Grow(sizes.SmallGap)).ToList();
-            var under = marks.OfType<CornerMark>().Where(c => c.Part == Part && (read.Exists(r => r.Intersects(c.Box)) || new[] { c.From, c.Corner, c.To }.Any(at => IsOnWindow(places, marks, at)))).ToList();
-            marks.RemoveAll(under.Contains);
+            return;
         }
+
+        var arm = (box.Size * 0.5f * GuiStyle.LeastCorner).Max(Vector2.One * sizes.SmallGap).Round();
+        var read = marks.Where(m => m is WordsMark or KeyMark && !IsOnWindow(places, marks, m.Box.GetCenter())).Select(m => m.Box.Grow(sizes.SmallGap)).ToList();
+        var beside = CornersRound(box).Where(IsBesideWindows).ToList();
+        if (beside.Exists(c => !IsClearOfWords(c)) && beside.Count(IsClearOfWords) < 2)
+        {
+            box = PastWords();
+        }
+
+        marks.AddRange([.. CornersRound(box).Where(c => IsBesideWindows(c) && IsClearOfWords(c))]);
+
+        IEnumerable<CornerMark> CornersRound(Rect2 round) => Corners(GuiPart.Marked, round, arm, isPerson ? "person's corner " : "thing's corner ", isPerson ? GuiTone.White : GuiTone.Dimmed);
+
+        bool IsBesideWindows(CornerMark corner) => !new[] { corner.From, corner.Corner, corner.To }.Any(at => IsOnWindow(places, marks, at));
+
+        bool IsClearOfWords(CornerMark corner) => !read.Exists(r => r.Intersects(corner.Box));
+
+        // One side goes out, the one with the shortest way, to where two corners are well clear of all that is read.
+        Rect2 PastWords() => read
+            .SelectMany(r => new[]
+            {
+                box.GrowSide(Side.Left, box.Position.X - MathF.Floor(r.Position.X - arm.X - sizes.SmallGap)),
+                box.GrowSide(Side.Top, box.Position.Y - MathF.Floor(r.Position.Y - arm.Y - sizes.SmallGap)),
+                box.GrowSide(Side.Right, MathF.Ceiling(r.End.X + arm.X + sizes.SmallGap) - box.End.X),
+                box.GrowSide(Side.Bottom, MathF.Ceiling(r.End.Y + arm.Y + sizes.SmallGap) - box.End.Y),
+            })
+            .Where(b => b.Encloses(box) && new Rect2(Vector2.Zero, sizes.Window).Encloses(b) && CornersRound(b).Count(c => IsBesideWindows(c) && IsClearOfWords(c)) >= 2)
+            .OrderBy(b => b.Size.X + b.Size.Y)
+            .FirstOrDefault(box);
     }
 
-    private void Corners(GuiPart part, Rect2 box, Vector2 arm, string named = "corner ", GuiTone tone = GuiTone.White)
+    private static IEnumerable<CornerMark> Corners(GuiPart part, Rect2 box, Vector2 arm, string named = "corner ", GuiTone tone = GuiTone.White)
     {
         foreach (var (name, right, down) in new[] { ("a", false, false), ("b", true, false), ("c", true, true), ("d", false, true) })
         {
             var corner = (box.Position + new Vector2(right ? box.Size.X : 0, down ? box.Size.Y : 0)).Round();
             var (from, to) = ((corner + new Vector2(right ? -arm.X : arm.X, 0)).Round(), (corner + new Vector2(0, down ? -arm.Y : arm.Y)).Round());
-            marks.Add(new CornerMark(part, named + name, Around(from, corner, to), tone, from, corner, to) { Shadow = GuiStyle.ShadowOfMarks });
+            yield return new CornerMark(part, named + name, Around(from, corner, to), tone, from, corner, to) { Shadow = GuiStyle.ShadowOfMarks };
         }
     }
 
@@ -398,7 +423,7 @@ internal sealed partial class GuiLayout
         Key(part, name, word, at, GuiText.Key, GuiTone.White);
         if (isOn)
         {
-            Corners(part, new Rect2(at, new Vector2(KeyWidth(word, GuiText.Key), KeyHeight(GuiText.Key))).Grow(sizes.SmallGap), Vector2.One * sizes.PartGap, name + " corner ");
+            marks.AddRange(Corners(part, new Rect2(at, new Vector2(KeyWidth(word, GuiText.Key), KeyHeight(GuiText.Key))).Grow(sizes.SmallGap), Vector2.One * sizes.PartGap, name + " corner "));
         }
     }
 

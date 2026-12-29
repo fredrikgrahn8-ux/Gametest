@@ -120,17 +120,22 @@ public class ThingMarkTests
         }
     }
 
-    // One more click on it is a click: the time is counted from there.
+    // As for a person: the time is counted from the first click, and after it is let go a click marks it anew.
     [Fact]
-    public void AClickOnItAgainBeginsTheTimeAnew()
+    public void AClickOnItAgainDoesNothing()
     {
         var mark = new ThingMark();
-        mark.Click(Torch, 0);
-        mark.Click(Torch, 9_000);
-        mark.Look(Sees, 18_999);
+        Assert.True(mark.Click(Torch, 0));
+        Assert.False(mark.Click(Torch, 9_000));
+        mark.Look(Sees, ThingMark.AwayMs - 1);
         Assert.Equal(Torch, mark.Held);
-        mark.Look(Sees, 19_000);
+        mark.Look(Sees, ThingMark.AwayMs);
         Assert.Equal(default, mark.Held);
+        Assert.True(mark.Click(Torch, 11_000));
+        Assert.True(mark.Click(Tool, 11_100));
+        Assert.False(mark.Click(default, 11_200));
+        Assert.False(mark.Click(new(PointedKind.Player, 7), 11_300));
+        Assert.Equal(Tool, mark.Held);
     }
 
     [Fact]

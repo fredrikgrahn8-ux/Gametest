@@ -376,7 +376,7 @@ public partial class ClientWiringTests
         Assert.Equal(1, MatchFiles.Sum(f => f.Split(" Clicks(pressedOn, now);").Length - 1));
 
         var clicks = InMouse("private void Clicks(Pointed on, long now)");
-        InOrder(clicks, ["case PointedKind.Nothing:\n                return;", "case PointedKind.Player:\n                if (markHeld.Click(on.Id, now) is not { } mark)\n                {\n                    return;\n                }", "connection?.SendReliable(mark);", "default:\n                thingMark.Click(on, now);", "PressThatMarks();", "screenAtMs = 0;"]);
+        InOrder(clicks, ["case PointedKind.Nothing:\n                return;", "case PointedKind.Player:\n                if (markHeld.Click(on.Id, now) is not { } mark)\n                {\n                    return;\n                }", "connection?.SendReliable(mark);", "case var _ when !thingMark.Click(on, now):\n                return;", "PressThatMarks();", "screenAtMs = 0;", "{(on.Kind == PointedKind.Player ? \"asks to mark\" : \"marks\")}"]);
         Assert.DoesNotContain("pointed", clicks, StringComparison.Ordinal);
         Assert.Contains("private void PressThatMarks() => leaving.Press(\"Left\");", Leaving, StringComparison.Ordinal);
         Assert.Equal(1, MatchFiles.Append(Leaving).Sum(f => f.Split("PressThatMarks();").Length - 1));

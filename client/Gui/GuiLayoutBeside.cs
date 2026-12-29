@@ -221,5 +221,5 @@ internal sealed partial class GuiLayout
     }
 
     private void CornersOf(string name, Rect2 box) =>
-        Corners(GuiPart.Bag, box with { Position = box.Position + (Vector2.One * sizes.Hairline / 2) }, Vector2.One * sizes.KeyGap, name);
+        marks.AddRange(Corners(GuiPart.Bag, box with { Position = box.Position + (Vector2.One * sizes.Hairline / 2) }, Vector2.One * sizes.KeyGap, name));
 }

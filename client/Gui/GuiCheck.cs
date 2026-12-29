@@ -219,6 +219,7 @@ public partial class GuiCheck : Node
         PointerHasItsShape();
         await TheNameIsBesideThePointer();
         await CornersAreRoundWhatIsMarked();
+        await TheCardLeavesTwoCorners();
         await NamesAreClearOfTheFrame();
         IReadOnlyList<string> windows = asked is null ? [.. limits.Windows, SideBySide] : [asked];
         foreach (var size in windows.Select(ReadSize))
@@ -608,6 +609,49 @@ public partial class GuiCheck : Node
             Ask(
                 [(few.Count == 0, $"four beside the windows and two half under them, of the right tone and length: {string.Join(", ", few)}"), (onWindow == 0, Text($"none on a window: {onWindow}")), (said == 0, "nothing but the corners, and none round what is not seen")],
                 Text($"gui: {size}, the corners round a marked person and a marked thing beside what is open: {whole} beside it, {cut} of those half under it: "));
+        }
+    }
+
+    // Wherever a marked thing is seen, small or middling, beside and behind the words of the card it has two corners at least, and none of them on what is read. The place with
+    // the most of its own four corners on the words is drawn.
+    private async Task TheCardLeavesTwoCorners()
+    {
+        const int Across = 64, Down = 36;
+        foreach (var size in new[] { limits.Windows[0], limits.Windows[^1], SideBySide, FourInARow })
+        {
+            viewport.Size = ReadSize(size);
+            backdrop.Show(GuiStates.AfterAClick[1].Still, GuiBehind.Moment);
+            Vector2 window = viewport.Size;
+            var card = GuiNow.Of(GuiStates.AfterAClick[1].State, Learned.Nothing, false);
+            var (least, few, onWords, worst) = (4, 0, 0, (Hidden: -1, At: default(Rect2)));
+            foreach (var frame in new[] { new Vector2(36, 36), new Vector2(70, 50), new Vector2(110, 70) })
+            {
+                foreach (var i in Enumerable.Range(0, Across * Down))
+                {
+                    var at = new Rect2(((window - frame) * new Vector2((i % Across) / (Across - 1f), (i / Across) / (Down - 1f))).Round(), frame);
+                    view.Show(card, default, at);
+                    var read = view.Marks.Where(m => m is WordsMark or KeyMark).Select(m => m.Box).ToList();
+                    var corners = view.Marks.OfType<CornerMark>().Where(m => m.Part == GuiPart.Marked).ToList();
+                    onWords += corners.Count(m => read.Exists(b => b.Intersects(m.Box)));
+                    few += corners.Count < 2 ? 1 : 0;
+                    least = Math.Min(least, corners.Count);
+                    var hidden = new[] { at.Position, at.End, new Vector2(at.Position.X, at.End.Y), new Vector2(at.End.X, at.Position.Y) }.Count(p => read.Exists(b => b.HasPoint(p)));
+                    worst = hidden > worst.Hidden ? (hidden, at) : worst;
+                }
+            }
+
+            view.Show(card, default, worst.At);
+            var drawn = await Picture();
+            if (outFolder is not null)
+            {
+                DirAccess.MakeDirRecursiveAbsolute(outFolder);
+                drawn.SavePng($"{outFolder}/{size}-marked-behind-the-card.png");
+            }
+
+            view.Show([]);
+            Ask(
+                [(few == 0, Text($"two corners at least everywhere: fewer at {few} places")), (onWords == 0, Text($"none on words or a key: {onWords}"))],
+                Text($"gui: {size}, the corners round a marked thing walked over the card: at least {least} at {3 * Across * Down} places, the worst at {worst.At}: "));
         }
     }
 

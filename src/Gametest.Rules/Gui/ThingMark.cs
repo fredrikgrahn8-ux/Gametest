@@ -16,15 +16,19 @@ public sealed class ThingMark
     /// <summary>What is marked; nothing for no mark.</summary>
     public Pointed Held { get; private set; }
 
-    /// <summary>A click on something: that is marked instead of what was. A click on a person, or on nothing, changes nothing.</summary>
+    /// <summary>A click on something: that is marked instead of what was. A click on a person, on nothing, or on what is marked already changes nothing.</summary>
     /// <param name="at">What was clicked.</param>
     /// <param name="nowMs">When.</param>
-    public void Click(Pointed at, long nowMs)
+    /// <returns>Whether it is marked by this click.</returns>
+    public bool Click(Pointed at, long nowMs)
     {
-        if (at.Kind is not (PointedKind.Nothing or PointedKind.Player))
+        if (at.Kind is PointedKind.Nothing or PointedKind.Player || at == Held)
         {
-            (Held, nearAtMs) = (at, nowMs);
+            return false;
         }
+
+        (Held, nearAtMs) = (at, nowMs);
+        return true;
     }
 
     /// <summary>Asked at every look at the screen: lets go of what is gone or taken up, and of what has been out of reach for <see cref="AwayMs"/> since it was clicked or last within it.</summary>
