@@ -412,6 +412,16 @@ public class VerdictTests
         Assert.Equal("bot check: red: things nowhere 1", Verdict.Lines(Zero, Good, null, ledger)[^1]);
     }
 
+    // No bot throws anything away, and one that is there is in no other count.
+    [Fact]
+    public void AThingThrownAwayIsRed()
+    {
+        var ledger = Holding with { ThingsThrownAway = 1 };
+
+        Assert.False(Verdict.IsGreen(Zero, Good, null, ledger));
+        Assert.Equal("bot check: red: things thrown away 1", Verdict.Lines(Zero, Good, null, ledger)[^1]);
+    }
+
     [Fact]
     public void AThingAstrayIsRed()
     {

@@ -362,6 +362,7 @@ public sealed partial class Cell
             State = at;
             Previous = null;
             ForgetAll();
+            ShutBeside();
         }
     }
 }

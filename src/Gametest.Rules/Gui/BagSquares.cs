@@ -34,6 +34,19 @@ public sealed record BagSquares(float Left, float Top, float Width, float High, 
         return new(left, top, width - line, high, Half * wideAtLeast <= width ? Half : Half / 2, Math.Max(Backpack.Slots, last + 1));
     }
 
+    /// <summary>Sixteen squares four by four, and after them one for each that is too many: the bag's with something open beside it, and those of what is open.</summary>
+    /// <param name="left">Where they begin.</param>
+    /// <param name="top">Where they begin.</param>
+    /// <param name="width">How much room there is beside each other.</param>
+    /// <param name="line">How much of it the line after the last one takes.</param>
+    /// <param name="high">How high a square is.</param>
+    /// <param name="last">The last one where something lies, counted from 0.</param>
+    public static BagSquares FourByFour(float left, float top, float width, float line, float high, int last) =>
+        new(left, top, width - line, high, Backpack.Slots / 4, Math.Max(Backpack.Slots, last + 1));
+
+    /// <summary>Where the last row ends.</summary>
+    public float Bottom => Top + (Rows * High);
+
     /// <summary>How many squares a row has.</summary>
     /// <param name="row">The row, counted from 0.</param>
     public int CountIn(int row) => Math.Clamp(Count - (row * InRow), 0, InRow);
@@ -73,8 +86,8 @@ public sealed record BagSquares(float Left, float Top, float Width, float High, 
     public (float X, float Y) Inside(float x, float y) => (Math.Clamp(x, Left, Edge(InRow) - 1), Math.Clamp(y, Top, Top + (Rows * High) - 1));
 
     /// <summary>
-    /// Where a place on the squares is when they have moved: what is said over the bag pushes it down and lets it up again, and a
-    /// pointer that stood still would then be on another square.
+    /// Where a place on the squares is when they have moved, or are lower than they were: what is said over the bag pushes it down and
+    /// lets it up again, and a pointer that stood still would then be on another square.
     /// </summary>
     /// <param name="before">The squares as they were.</param>
     /// <param name="x">Where it was, from the left.</param>
@@ -82,6 +95,6 @@ public sealed record BagSquares(float Left, float Top, float Width, float High, 
     public (float X, float Y) Follow(BagSquares before, float x, float y)
     {
         ArgumentNullException.ThrowIfNull(before);
-        return Inside(x + Left - before.Left, y + Top - before.Top);
+        return Inside(x + Left - before.Left, Top + ((y - before.Top) * High / before.High));
     }
 }

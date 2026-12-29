@@ -995,6 +995,13 @@ public class CodecTests
     }
 
     [Fact]
+    public void TheFullBackpackIsThreeAndWhatIsFullBesideItIsSeventeen()
+    {
+        Assert.Equal(3, (byte)ThingRefusal.NoSlot);
+        Assert.Equal(17, (byte)ThingRefusal.NoSlotBeside);
+    }
+
+    [Fact]
     public void TheAbilityRefusalsAreElevenAndTwelve()
     {
         Assert.Equal(11, (byte)ThingRefusal.NotInHand);
@@ -1088,6 +1095,44 @@ public class CodecTests
         var fields = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(now))!;
         Assert.Equal(46, Convert.ToInt32(fields[0], CultureInfo.InvariantCulture));
         Assert.Equal([1L, 60L, 1L, 2L], ((object[])fields[1]).Select(f => Convert.ToInt64(f, CultureInfo.InvariantCulture)));
+    }
+
+    [Fact]
+    public void TheMessagesOfWhatStandsBesideTheBagRoundTripWithTheUnionTagsFortySevenAndFortyEight()
+    {
+        var press = new BesidePress((byte)BesideDo.In, (byte)BesideKind.Silo, 5, 7, 50);
+        Assert.Equal(press, MessagePackSerializer.Deserialize<IMessage>(Codec.Encode(press)));
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(press))!;
+        Assert.Equal(47, Convert.ToInt32(fields[0], CultureInfo.InvariantCulture));
+        Assert.Equal([3L, 4L, 5L, 7L, 50L], ((object[])fields[1]).Select(f => Convert.ToInt64(f, CultureInfo.InvariantCulture)));
+
+        var now = new BesideNow((byte)BesideKind.Silo, 0, [new ThingSeen(18, 0, 0, CrateRecipeWire.Of(Gametest.Logic.Things.CellThings.Pack))], 25, [900]);
+        var back = Assert.IsType<BesideNow>(MessagePackSerializer.Deserialize<IMessage>(Codec.Encode(now)));
+        Assert.Equal((now.Kind, now.Holder, now.Ore), (back.Kind, back.Holder, back.Ore));
+        Assert.Equal(now.Things, back.Things);
+        Assert.Equal(now.ChargesWh, back.ChargesWh);
+        Assert.Equal(48, Convert.ToInt32(((object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(now))!)[0], CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void AThrowAwayRoundTripsWithTheUnionTagFortyNine()
+    {
+        foreach (var press in new[] { new ThrowAway(7), new ThrowAway(0, 50) })
+        {
+            Assert.Equal(press, MessagePackSerializer.Deserialize<IMessage>(Codec.Encode(press)));
+            var fields = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(press))!;
+            Assert.Equal(49, Convert.ToInt32(fields[0], CultureInfo.InvariantCulture));
+            Assert.Equal([(long)press.Thing, press.Ore], ((object[])fields[1]).Select(f => Convert.ToInt64(f, CultureInfo.InvariantCulture)));
+        }
+    }
+
+    [Fact]
+    public void AJobSaysHowManyThingsLieInTheSiloAndAnOldOneNone()
+    {
+        var sent = (JobNow)MessagePackSerializer.Deserialize<IMessage>(Codec.Encode(new JobNow(4, 0, false, 0, Inside: 3)))!;
+        Assert.Equal(3, sent.Inside);
+        Assert.Equal(23, ((object[])((object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(sent))!)[1]).Length);
+        Assert.Equal(0, MessagePackSerializer.Deserialize<JobNow>(MessagePackSerializer.Serialize(new object[] { (byte)4, 0, false, (byte)0 })).Inside);
     }
 
     [Fact]

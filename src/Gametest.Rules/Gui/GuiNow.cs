@@ -264,16 +264,16 @@ public static partial class GuiNow
             { Coming: { Swaps: true } swap } => OfMove(swap),
 
             // Not told apart from a press of one's own: a hold that the server carries on from the lift into the repair. It ends at
-            // what there is room for of the ore that is left. No world has both an outpost and a lock that breaks today.
-            { Silo: { Working: true, ByItself: false } silo, E: not EHeld.No } when rest > 0 => OfRest(silo, rest),
+            // the ore that is left and that there is room for. No world has both an outpost and a lock that breaks today.
+            { Silo: { Working: true, ByItself: false } silo, E: not EHeld.No } when rest > 0 => OfOpening(state, silo),
             { Silo: { Working: true } silo } => OfSilo(state, silo),
             { Coming: { } move } => OfMove(move),
 
             // The tools that the work wants may lie in it.
             { Backpack: { Fits: true } lies } => OfBackpack(lies),
 
-            // Before the thing that was put down to make room for it.
-            { Silo: { } silo } when rest > 0 => OfRest(silo, rest),
+            // Before a thing that lies there: only for ore that there is room for, so that what is left in it hides nothing else.
+            { Silo: { } silo } when rest > 0 => OfOpening(state, silo),
             { Comrade: { } wants, Silo: { Finished: false } silo } when IsComrades(silo) => OfGiving(wants),
             { Silo: { } silo } when workFirst => OfSilo(state, silo),
             { Thing: { } thing } when tooMuch is null => OfThing(thing),
@@ -362,45 +362,54 @@ public static partial class GuiNow
         HasMore = true,
     };
 
-    // The heading, whose line is what the bag weighs and how far it would sink without what is chosen; what lies in each slot; and
-    // last the chosen one's own line. A countdown names B and never E while the bag is open, so the chosen thing has it.
+    // The heading, whose line is what the bag weighs and how far it would sink, or rise, by what is chosen; what lies in each slot;
+    // what stands beside it; the line that throws away; and last the chosen one's own line, or the question about it. A countdown
+    // names B and never E while the bag is open, so the chosen thing has it.
     private static IEnumerable<Draft> OfBag(GuiState state)
     {
         var slots = SlotsOf(state);
         var weighs = Backpack.WeightG([.. Loose(state).Select(Packed.Of)], state.Ore);
-        var chosen = slots.FirstOrDefault(s => s.Index == state.ChosenSlot);
-        var comesIn = chosen is null ? null : ComesInFor(state, slots, chosen);
-        var then = chosen?.Recipe is { } recipe ? weighs - Packed.Of(recipe).WeightG + (comesIn is null ? 0 : Packed.Of(comesIn).WeightG) : (long?)null;
-        yield return new(new(GuiKind.Bag, GuiPlace.Bag, "B", GuiWords.Bag, [GuiWords.Load(Loose(state), state.Ore)], GuiWords.BagWhy, slots.Count > 0 ? OfAll(weighs) : null)
+        var chosen = state.ThrowsAway ?? (state.ChosenSlot is { } at ? LiesAt(state, at) : null);
+        var (line, then) = chosen is null ? default : OfChosenSlot(state, slots, chosen, weighs);
+        yield return new(new(GuiKind.Bag, GuiPlace.Bag, "B", GuiWords.Bag, [GuiWords.Load(Loose(state), state.Ore)], GuiWords.BagWhy, slots.Count > 0 || state.Beside is not null ? OfAll(weighs) : null)
         {
             Rest = then is { } left ? OfAll(left) : null,
         });
-        foreach (var slot in slots)
+        IEnumerable<GuiItem> under = [.. slots.Select(s => OfSquare(s, chosen)), .. state.Beside is { } beside ? OfBox(beside, chosen) : [], .. OfThrowing(state)];
+        foreach (var item in line is null ? under : under.Append(line))
         {
-            yield return new(new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.InSlot(slot), Said(GuiWords.HowMany(slot)), null, null) { Slot = slot.Index, Chosen = slot == chosen });
-        }
-
-        if (chosen is not null)
-        {
-            yield return new(OfChosenSlot(state, slots, chosen, then is not { } grams ? null : comesIn is null ? GuiWords.WithoutThis(grams) : GuiWords.AfterTheSwap(grams)));
+            yield return new(item);
         }
     }
 
     private static float OfAll(long weightG) => Math.Clamp((float)weightG / Backpack.MaxWeightG, 0f, 1f);
 
-    // Ore cannot be put down, so what the bag weighs without it is nothing to go by: its line has all that is carried.
-    private static GuiItem OfChosenSlot(GuiState state, IReadOnlyList<BagSlotHere> slots, BagSlotHere chosen, string? weighsThen)
+    // The line of what is chosen, and what the bag weighs once E has done what it says. Alone in the bag ore goes nowhere, so its
+    // line has all that is carried and no weight without it.
+    private static (GuiItem Item, long? ThenG) OfChosenSlot(GuiState state, IReadOnlyList<BagSlotHere> slots, BagSlotHere chosen, long weighsG)
     {
-        if (chosen.Recipe is null || weighsThen is null)
+        var isOnItsWay = IsOnItsWay(state, slots, chosen);
+        if (state.ThrowsAway is not null)
         {
-            return new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.LooseOre(state.Ore), [GuiWords.OreWeight(state.Ore)], null, null);
+            return OfQuestion(chosen, weighsG);
+        }
+
+        if (state.Beside is { } beside && !isOnItsWay)
+        {
+            return OfCrossing(state, beside, chosen, weighsG);
+        }
+
+        if (chosen.Recipe is null)
+        {
+            return (new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.LooseOre(state.Ore), [GuiWords.OreWeight(state.Ore)], null, null), null);
         }
 
         var kind = CellThings.KindOf(chosen.Recipe);
-        var (key, fact, does) = IsOnItsWay(state, slots, chosen) ? (string.Empty, GuiWords.DoneIn(state.Coming!.SecondsLeft), GuiDo.None) : OfChosen(state, kind);
-        return InFewWords(
-            new(GuiKind.Bag, GuiPlace.Bag, key, GuiWords.Thing(kind), Said(GuiWords.Charge(chosen.Recipe, chosen.ChargeWh), fact, weighsThen), null, null) { Does = does },
-            CardWordsKnownAtMost);
+        var comesIn = ComesInFor(state, slots, chosen);
+        var then = weighsG - Packed.Of(chosen.Recipe).WeightG + (comesIn is null ? 0 : Packed.Of(comesIn).WeightG);
+        var (key, fact, does) = isOnItsWay ? (string.Empty, GuiWords.DoneIn(state.Coming!.SecondsLeft), GuiDo.None) : OfChosen(state, kind);
+        var says = Said(GuiWords.Charge(chosen.Recipe, chosen.ChargeWh), fact, comesIn is null ? GuiWords.WithoutThis(then) : GuiWords.AfterTheSwap(then));
+        return (InFewWords(new(GuiKind.Bag, GuiPlace.Bag, key, GuiWords.Thing(kind), says, null, null) { Does = does }, CardWordsKnownAtMost), then);
     }
 
     // Whether it is on its way out of the bag. Of two of a kind it is not told which one moves: the first is taken for it.
@@ -434,12 +443,12 @@ public static partial class GuiNow
         return BagSlotHere.Of(new BagSlots().Look(inBag, state.Ore), inBag);
     }
 
-    // What E does with the chosen thing, or why it does nothing.
-    private static (string Key, string Fact, GuiDo Does) OfChosen(GuiState state, ThingKind kind)
+    // What E does with the chosen thing in the bag alone, or why it does nothing. A thing that goes in no place has nothing to be said.
+    private static (string Key, string? Fact, GuiDo Does) OfChosen(GuiState state, ThingKind kind)
     {
         if (GearPlaces.PlacesFor(kind) is not [var place, ..])
         {
-            return (DoKey, GuiWords.PutDown, GuiDo.PutDown);
+            return (string.Empty, null, GuiDo.None);
         }
 
         var hand = GearPlaces.GroupOf(place) == GearGroup.Hands;

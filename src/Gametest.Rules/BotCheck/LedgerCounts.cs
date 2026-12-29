@@ -1,5 +1,6 @@
 using System.Globalization;
 using Gametest.Logic.Ledger;
+using Gametest.Rules.Ledger;
 
 namespace Gametest.Rules.BotCheck;
 
@@ -26,7 +27,7 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
     private const string BurnedSink = "sink:burned";
     private const string ThingPrefix = "thing:";
 
-    /// <summary>For each thing seen in the ledger, how many players or the ground hold it (more than 0); 1 in a correct ledger once it is placed.</summary>
+    /// <summary>For each thing seen in the ledger, how many players or the ground hold it (more than 0); in a correct ledger 1 once it is placed, and 0 once it is thrown away.</summary>
     public IReadOnlyDictionary<string, int> ThingHolders { get; init; } = new Dictionary<string, int>();
 
     /// <summary>For each thing seen in the ledger, the holder accounts (players or the ground) with a balance above 0, in ordinal order.</summary>
@@ -35,8 +36,11 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
     /// <summary>How many distinct things a booked transfer from a source made.</summary>
     public int ThingsMade { get; init; }
 
-    /// <summary>How many made things no holder holds.</summary>
+    /// <summary>How many made things no holder holds, those thrown away (<see cref="BoxBookings.ThrownAway"/>) left out.</summary>
     public int ThingsNowhere { get; init; }
+
+    /// <summary>How many things lie in <see cref="BoxBookings.ThrownAway"/>. No bot throws anything away, so a bot check with any is red.</summary>
+    public int ThingsThrownAway { get; init; }
 
     /// <summary>How many things more than one holder holds.</summary>
     public int ThingsInTwoPlaces => ThingHolders.Values.Count(held => held > 1);
@@ -71,7 +75,7 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
     /// <summary>How many distinct <c>thing:</c> accounts were burned from.</summary>
     public int ThingsBurned { get; init; }
 
-    /// <summary>How many <c>thing:</c> accounts had a charge booked and hold a cells balance of 0.</summary>
+    /// <summary>How many <c>thing:</c> accounts had a charge booked and hold a cells balance of 0, those of things thrown away left out.</summary>
     public int ThingsRunDown { get; init; }
 
     /// <summary>The sum of every <c>thing:</c> account's cells balance, in Wh.</summary>
@@ -99,10 +103,10 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
     public static IReadOnlyList<string> DealPrefixes { get; } = ["sell-", "take-order-", "deliver-", "deposit-", "withdraw-"];
 
     /// <summary>
-    /// Whether what was charged less what was burned is what the things hold, with what was handed in at the bank, and
+    /// Whether what was charged less what was burned is what the things hold, with what was handed in at the bank and thrown away, and
     /// whether every Wh put into the world and not gone out of it is in a thing or on an account.
     /// </summary>
-    public bool BurnHolds => ChargedWh - BurnedWh - Flow.HandedInWh == HeldWh && Flow.Holds && Flow.ThingsHold;
+    public bool BurnHolds => ChargedWh - BurnedWh - Flow.HandedInWh - Flow.ThrownWh == HeldWh && Flow.Holds && Flow.ThingsHold;
 
     /// <summary>
     /// Counts the ledger. Every figure is per asset: an account's cells and its things are apart. The sum is of cells only:
@@ -245,6 +249,8 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
         var charges = cellsTransfers.Where(t => CellFlow.Charged.Contains(t.From)).ToList();
         var burns = cellsTransfers.Where(t => t.To == BurnedSink).ToList();
         var chargedAccounts = charges.Select(t => t.To).Where(to => to.StartsWith(ThingPrefix, StringComparison.Ordinal)).ToHashSet(StringComparer.Ordinal);
+        var thrown = stored.Where(s => s.Key.Item1 == BoxBookings.ThrownAway && LedgerAssets.IsThing(s.Key.Item2) && s.Value > 0).Select(s => s.Key.Item2).ToHashSet(StringComparer.Ordinal);
+        var thrownAccounts = thrown.Select(asset => ThingPrefix + asset[(asset.IndexOf('-', StringComparison.Ordinal) + 1)..]);
         var keys = transfers.Select(t => t.Key).Distinct(StringComparer.Ordinal).ToList();
         var dealsOfKind = DealPrefixes.ToDictionary(p => p, p => keys.Count(k => k.StartsWith(p, StringComparison.Ordinal)), StringComparer.Ordinal);
         var thingKeys = thingTransfers.Select(t => t.Key).Distinct(StringComparer.Ordinal).ToList();
@@ -258,7 +264,8 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
             ThingHolders = holders,
             ThingOwners = owners.ToDictionary(o => o.Key, o => (IReadOnlyList<string>)[.. o.Value.Order(StringComparer.Ordinal)], StringComparer.Ordinal),
             ThingsMade = made.Count,
-            ThingsNowhere = made.Count(asset => holders.GetValueOrDefault(asset) == 0),
+            ThingsNowhere = made.Count(asset => holders.GetValueOrDefault(asset) == 0 && !thrown.Contains(asset)),
+            ThingsThrownAway = thrown.Count,
             ThingsPickedUp = thingKeys.Count(k => k.StartsWith(PickPrefix, StringComparison.Ordinal)),
             ThingsGiven = thingKeys.Count(k => k.StartsWith(GivePrefix, StringComparison.Ordinal)),
             ThingsCharged = chargedAssets.Count,
@@ -268,7 +275,7 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
             BurnedWh = burns.Sum(t => t.Amount),
             BurnLumps = burns.Count,
             ThingsBurned = burns.Select(t => t.From).Where(from => from.StartsWith(ThingPrefix, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).Count(),
-            ThingsRunDown = chargedAccounts.Count(account => stored.GetValueOrDefault((account, LedgerAssets.Cells)) == 0),
+            ThingsRunDown = chargedAccounts.Except(thrownAccounts).Count(account => stored.GetValueOrDefault((account, LedgerAssets.Cells)) == 0),
             HeldWh = heldWh,
             Flow = CellFlow.Of(transfers, balances),
             DealsBooked = dealsOfKind.Values.Sum(),

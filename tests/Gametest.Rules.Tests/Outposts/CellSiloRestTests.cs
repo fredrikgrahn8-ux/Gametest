@@ -459,7 +459,7 @@ public class CellSiloRestTests
     }
 
     // The silo's place went to another server with the fetch on its way, and may come back: the late answer takes nothing from
-    // a silo that is not the one it was fetched from, and never more than there was.
+    // a silo that is not the one it was fetched from. What lies in that one the ledger's next answer says.
     [Theory]
     [InlineData(true, 0)]
     [InlineData(false, 0)]
@@ -469,8 +469,9 @@ public class CellSiloRestTests
         var world = Opened();
         world.Join(1, At);
         var cell = world.Cell(1);
-        var saved = cell.SiloSave()!;
+        var saved = cell.SiloSave()! with { Holders = [], HeldOre = [], OneAnchor = [] };
         var booking = cell.TryFetchOre(1, OutpostWorld.By(2), world.Turn).Booking!;
+        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(booking)));
         cell.ForgetSilo();
         if (comesWhileItIsAway)
         {
@@ -480,7 +481,9 @@ public class CellSiloRestTests
 
         Assert.Equal(SiloTake.Taken, cell.TryTakeSiloSave(saved with { Ore = comesBackWith }));
         Assert.Equal(!comesWhileItIsAway, cell.SettleFetch(booking.Key, BookOutcome.Booked, world.Turn));
-        Assert.Equal((0, 500), (cell.SiloOre, cell.OreOf(1)));
+        Assert.Equal((comesBackWith, 500), (cell.SiloOre, cell.OreOf(1)));
+        cell.TakeThings(world.Answer(), world.Turn + 1);
+        BothHave(world, 1, 500, 0);
     }
 
     [Fact]

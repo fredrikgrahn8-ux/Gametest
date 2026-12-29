@@ -1,3 +1,4 @@
+using Gametest.Rules.Gui;
 using Godot;
 
 namespace Gametest.Client.Gui;
@@ -414,6 +415,9 @@ internal readonly record struct GuiSizes(Vector2 Window)
     /// <summary>How high a square of the backpack is.</summary>
     public float SlotHigh => Px(104);
 
+    /// <summary>The lowest that a square is with something open beside the bag, in a low window: a name of two words is read in it.</summary>
+    public float SlotLowest => (2 * LineOf(GuiText.Small)) + (2 * SmallGap);
+
     /// <summary>The length of the line that shows how much of the suit is left.</summary>
     public float SelfLine => Px(180);
 
@@ -501,6 +505,23 @@ internal readonly record struct GuiSizes(Vector2 Window)
 
     /// <summary>A key's height, which is also its width when its name is one letter.</summary>
     public float KeyHeight(GuiText text) => MathF.Round(Of(text) * 1.68f);
+
+    /// <summary>What the open bag has of the window, and what it is made of there.</summary>
+    /// <param name="at">Where it begins.</param>
+    /// <param name="width">How wide it is.</param>
+    /// <param name="bottom">Where all of it must end.</param>
+    public BagRoom BagRoom(Vector2 at, float width, float bottom) => new(at.X, at.Y, width, bottom)
+    {
+        Gap = ThingGap,
+        Heading = KeyHeight(GuiText.Key) + KeyGap,
+        Weighs = Line + KeyGap,
+        Row = KeyHeight(GuiText.Key) + (2 * KeyGap),
+        Air = SmallGap,
+        Line = Hairline,
+        WideAtLeast = SlotAtLeast,
+        HighAtLeast = SlotLowest,
+        High = SlotHigh,
+    };
 
     private float Px(float atDesignHeight) => MathF.Round(atDesignHeight * Scale);
 }

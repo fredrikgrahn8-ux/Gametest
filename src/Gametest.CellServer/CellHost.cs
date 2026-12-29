@@ -363,6 +363,11 @@ public sealed partial class CellHost
             toPlayers.Add((playerId, true, message));
         }
 
+        foreach (var (playerId, message) in cell.BesideToTell(turn))
+        {
+            toPlayers.Add((playerId, true, message));
+        }
+
         TellOfDistress(toPlayers);
 
         SendWorld(turn, toPlayers);
@@ -1445,7 +1450,7 @@ public sealed partial class CellHost
 
                 break;
             case IncomingKind.State:
-                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PressAbility, PickUp, PutDown, GiveThing, PlaceThing, UseAbility, DoSafely, SellOre, TakeOrder, DeliverOre, MoveLocker, AtBank, CallForHelp, EmptyBackpack and LogOutAsk.
+                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PressAbility, PickUp, PutDown, GiveThing, PlaceThing, UseAbility, DoSafely, SellOre, TakeOrder, DeliverOre, MoveLocker, AtBank, CallForHelp, EmptyBackpack, BesidePress, ThrowAway and LogOutAsk.
                 if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeFromClient(envelope.Payload) is { } fromClient)
                 {
                     // The route still leads here: a hand-over kept for the player is not yet known to be adopted.
@@ -1493,7 +1498,8 @@ public sealed partial class CellHost
                     }
                     else if (fromClient is PutDown putDown)
                     {
-                        Act(envelope.PlayerId, cell.TryPutDown(envelope.PlayerId, putDown.ThingId, turn), toPlayers, turn);
+                        // Nobody but the bots puts things on the ground.
+                        Act(envelope.PlayerId, preset.HandToHand ? cell.TryPutDown(envelope.PlayerId, putDown.ThingId, turn) : ThingAction.Refused(ThingRefusal.NotFree), toPlayers, turn);
                     }
                     else if (fromClient is GiveThing give)
                     {
@@ -1651,8 +1657,8 @@ public sealed partial class CellHost
         }
     }
 
-    // A press at the outpost: the counter, the board, the locker or the bank; or at a backpack, or at the open silo. False for
-    // any other message.
+    // A press at the outpost: the counter, the board, the locker or the bank; or at a backpack, or at the open silo; or a
+    // throw, which is made anywhere. False for any other message.
     private bool TakeAtOutpost(int playerId, IMessage fromClient, uint turn, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
         var by = new BookedBy(server, fence);
@@ -1685,6 +1691,18 @@ public sealed partial class CellHost
                 return true;
             case EmptyBackpack empty:
                 Empty(playerId, cell.TryEmpty(playerId, empty.Backpack, by, turn), toPlayers);
+                return true;
+            case BesidePress { Thing: 0, Do: (byte)BesideDo.Out or (byte)BesideDo.In } ore:
+                Empty(playerId, cell.TryBesideOre(playerId, ore, by, turn), toPlayers);
+                return true;
+            case BesidePress beside:
+                Act(playerId, cell.TryBeside(playerId, beside, by, turn), toPlayers, turn);
+                return true;
+            case ThrowAway { Thing: 0 } ore:
+                Empty(playerId, cell.TryThrowOreAway(playerId, ore.Ore, by, turn), toPlayers);
+                return true;
+            case ThrowAway away:
+                Act(playerId, cell.TryThrowAway(playerId, away.Thing, by, turn), toPlayers, turn);
                 return true;
             default:
                 return false;

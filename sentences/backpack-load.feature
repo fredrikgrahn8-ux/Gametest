@@ -7,5 +7,5 @@ Feature: A loaded backpack
 
   Scenario: A full backpack slows me down and I am never put back
     Given the preset buoy-load
-    When I walk and run with the crate, then put it down and do the same
+    When I walk and run with the crate, then throw it away and do the same
     Then I am a little slower with the crate, as before without it, and never put back

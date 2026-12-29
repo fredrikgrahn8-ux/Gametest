@@ -14,7 +14,7 @@ public partial class GuiView : Control
 
     private IReadOnlyList<GuiItem> items = [];
     private Rect2 target;
-    private BagSquares? squares;
+    private BagPlaces? places;
     private Control veil = null!;
     private BackBufferCopy world = null!;
     private Control shadow = null!;
@@ -79,10 +79,10 @@ public partial class GuiView : Control
         }
     }
 
-    /// <summary>The squares of the open bag, or null without any.</summary>
-    internal BagSquares? Squares => squares;
+    /// <summary>All that can be pointed at in the open bag, or null for nothing.</summary>
+    internal BagPlaces? Places => places;
 
-    /// <summary>Where the pointer in the open bag was put, inside the squares; null while it stands on the chosen one by itself.</summary>
+    /// <summary>Where the pointer in the open bag was put, as near as it can be; null while it stands on the chosen one by itself.</summary>
     internal Vector2? PointedAt { get; private set; }
 
     /// <summary>Whether the pointer in the open bag holds the chosen thing.</summary>
@@ -143,11 +143,11 @@ public partial class GuiView : Control
         Place();
     }
 
-    /// <summary>Puts the pointer in the open bag somewhere; it stops at the edge of the squares.</summary>
+    /// <summary>Puts the pointer in the open bag somewhere; it stops at the edge of what can be pointed at.</summary>
     /// <param name="at">Where, in the view's pixels, or null for on the chosen square, whichever that is.</param>
     internal void Point(Vector2? at)
     {
-        var put = at is { } place && squares is not null ? GuiLayout.Inside(squares, place) : (Vector2?)null;
+        var put = at is { } place && places is not null ? GuiLayout.Reachable(places, place) : (Vector2?)null;
         if (put != PointedAt)
         {
             PointedAt = put;
@@ -165,9 +165,9 @@ public partial class GuiView : Control
         }
     }
 
-    /// <summary>The slot whose square is at a place, or null for none.</summary>
+    /// <summary>What is at a place, by <see cref="Spots"/>, or null for nothing that can be pointed at.</summary>
     /// <param name="at">The place, in the view's pixels.</param>
-    internal int? SlotAt(Vector2 at) => squares?.SlotAt(at.X, at.Y);
+    internal int? SlotAt(Vector2 at) => places?.SpotAt(at.X, at.Y);
 
     /// <summary>Shows the start's screen from now on, over all of the window, and no items.</summary>
     /// <param name="now">How far it has come.</param>
@@ -229,21 +229,22 @@ public partial class GuiView : Control
             return;
         }
 
-        var before = squares;
+        var before = places;
         IReadOnlyList<GuiMark> marks;
         if (start is { } from)
         {
-            (marks, squares) = (GuiLayout.OfStart(Size, from), null);
+            (marks, places) = (GuiLayout.OfStart(Size, from), null);
         }
         else
         {
-            (marks, squares) = GuiLayout.Of(items, Size, target, FigureIsRight, PointedAt, Holds);
+            (marks, places) = GuiLayout.Of(items, Size, target, FigureIsRight, PointedAt, Holds);
         }
 
-        if (PointedAt is { } at && squares != before)
+        if (PointedAt is { } at && places != before)
         {
-            // The pointer goes along with the squares when what is said over them comes or goes, and is gone with them.
-            PointedAt = squares is null || before is null ? null : Followed(squares, before, at);
+            // The pointer goes along with the squares when what is said over them comes or goes, and is gone with them, and when what
+            // is open beside the bag opens or shuts: then every square is another.
+            PointedAt = places is null || before is null ? null : Followed(places, before, at);
             Place();
             return;
         }
@@ -273,11 +274,7 @@ public partial class GuiView : Control
         }
     }
 
-    private static Vector2 Followed(BagSquares now, BagSquares before, Vector2 at)
-    {
-        var (x, y) = now.Follow(before, at.X, at.Y);
-        return new Vector2(x, y);
-    }
+    private static Vector2? Followed(BagPlaces now, BagPlaces before, Vector2 at) => now.Follow(before, at.X, at.Y) is var (x, y) ? new Vector2(x, y) : null;
 
     // What is gone fades, but never through what comes in its place: then it is away before that is seen.
     private void Leave(IReadOnlyList<GuiMark> marks)

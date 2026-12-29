@@ -60,6 +60,7 @@ public sealed partial class Cell
             member.LeavesAt = ClockFrom(playerId, member);
             member.AskedAt = member.State;
             DropsPress(playerId);
+            member.ShutBeside();
         }
     }
 
@@ -395,6 +396,7 @@ public sealed partial class Cell
             (LastTurn, HeardTurn, Previous) = (null, null, null);
             Working = false;
             Gear.Cancel();
+            ForgetBeside();
         }
 
         /// <summary>It has a new window, which knows nothing: it is heard from the start, and told all that it has been told.</summary>
@@ -409,6 +411,7 @@ public sealed partial class Cell
             LampSent = null;
             JobSent = JobSent with { StepsDone = byte.MaxValue };
             LockerTold = null;
+            ForgetBeside();
             OutpostTold = null;
             OrderToTell = hasOutpost;
             BarredToldAt = null;

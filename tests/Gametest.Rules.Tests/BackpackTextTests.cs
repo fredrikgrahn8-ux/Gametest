@@ -53,7 +53,8 @@ public class BackpackTextTests
     [InlineData(14, "you carry no sealed cell: only a full one is taken")]
     [InlineData(15, "not that many cells on your account")]
     [InlineData(16, "the vault has no such cell left")]
-    [InlineData(17, "")]
+    [InlineData(17, "no room in the silo")]
+    [InlineData(18, "")]
     [InlineData(255, "")]
     public void EachRefusalHasItsWords(byte code, string expected) =>
         Assert.Equal(expected, BackpackText.Refusal(code));
