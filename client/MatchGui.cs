@@ -517,10 +517,14 @@ public partial class Match
             return;
         }
 
-        // The server refuses it too, and says nothing of it here.
+        // The server refuses it too, and says nothing of it here. For one who lies there the hands are not why, and nothing is said (WhyNot).
         if (HandsAreBusy)
         {
-            says.Say(new Word(WordKind.NotFired, (int)FightRefusal.HandsBusy), (long)now);
+            if (!downed)
+            {
+                says.Say(new Word(WordKind.NotFired, (int)FightRefusal.HandsBusy), (long)now);
+            }
+
             GD.Print("match: does not fire, the hands are busy");
             return;
         }

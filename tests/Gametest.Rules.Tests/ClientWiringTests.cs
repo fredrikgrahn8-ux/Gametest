@@ -503,8 +503,8 @@ public partial class ClientWiringTests
 
         InOrder(MemberOf(Client("Match.Fight.cs"), "private FightRefusal WhyNot(long now) =>"), "downed ? FightRefusal.Down", "HandsAreBusy ? FightRefusal.HandsBusy", "== Movement.Running ?");
 
-        // Without a fight: refused by the window with the word, or held until the state that lets go is sent.
-        InOrder(Body("private void Fire(ulong now)"), "outpost.RefusesShot(", "PressBurst(", "if (HandsAreBusy)", "(int)FightRefusal.HandsBusy", "return;", "if (shotWaits.Asks(", "SendShot((long)now);");
+        // Without a fight: refused by the window with the word, or held until the state that lets go is sent. One who lies there is not told of the hands.
+        InOrder(Body("private void Fire(ulong now)"), "outpost.RefusesShot(", "PressBurst(", "if (HandsAreBusy)", "if (!downed)", "(int)FightRefusal.HandsBusy", "return;", "if (shotWaits.Asks(", "SendShot((long)now);");
         InOrder(Body("private void SendShot(long now)"), "shotsAsked++;", "new Fire()", "shotAtMs = now;");
         InOrder(Whole(Client("Match.cs"), "private void SendTick()"), "var busy = HandsAreBusy;", "connection?.Send(pace.Tell(", "workHold.Presses), shotWaits.MustArrive(busy));", "if (shotWaits.Told(busy, now))", "SendShot(now);");
 
