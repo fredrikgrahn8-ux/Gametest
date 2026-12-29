@@ -14,25 +14,29 @@ public static class FightSounds
     public const double HitLufs = -19;
 
     /// <summary>
-    /// So many hits in a second are as loud as they are. When they are more each new one is only its blow, and the weaker the more
-    /// they are, so that a crowd is about as loud as these; and there are voices left for the rest.
+    /// Of the shots of one second so many are heard round by round, those that are nearest, and of one farther off only the first bang
+    /// is. Of the hits between others so many are heard at all. What lands on this player, or comes of its own shot, always is.
     /// </summary>
-    public const int Together = 2;
+    public const int Nearest = 3;
 
-    /// <summary>The bursts of so many are heard round by round: of the shots of one second those that are nearest. Of one farther off only the first bang is.</summary>
-    public const int Bursts = 3;
-
-    /// <summary>With more shots than this in a second no burst is told from the next, and of each only the first bang is heard: ten people and more who fire as fast as they can.</summary>
-    public const int MostWithBursts = 8;
+    /// <summary>With more shots than this in a second no burst is told from the next: of each only the first bang is heard, and of what hits others than this player nothing but what it did itself. That is a fight of nine and more who fire as fast as they can.</summary>
+    public const int MostWithBursts = 6;
 
     /// <summary>
-    /// So loud the first bangs of one second may be together: as a hit on the own suit. What they are over it a new one is made weaker by, but never by
-    /// more than what the others are to it: so nobody far away makes one close by weaker, and one by itself is what it is.
+    /// So loud may what others do to each other in one second be together, the first bangs and the hits each for themselves: as a hit
+    /// on the own suit. What they are over it a new one is made weaker for, but only by what the rest add to it: so
+    /// nobody far away makes one close by weaker, and one by itself is what it is.
     /// </summary>
-    public const double ShotsLufs = HitLufs;
+    public const double OthersLufs = HitLufs;
 
-    // It is a crowd when a shot is made weaker by as much as this.
+    /// <summary>And so loud, by the same rule, what lands on this player or comes of its own shots: as three hits on the own suit, and no more than a little over.</summary>
+    public const double OwnLufs = HitLufs + 5;
+
+    // It is a crowd when one is made weaker by as much as this. Then only the bang of it is heard, or the blow.
     private const double CrowdFromDb = 1;
+
+    // What others do gives way by twice what the sum is over, so that a crowd leaves room for what is one's own.
+    private const double OthersGive = 2;
 
     private const double GrazeDb = -6;
     private const double GrazePitch = 1.45;
@@ -71,12 +75,7 @@ public static class FightSounds
 
         foreach (var hit in now.Hits.Where(h => (h.OnOwn || !now.OwnOnly) && !before.Hits.Any(b => b.Id == h.Id)))
         {
-            // What lands on this player, or from its own weapon, is always heard; of what is between others only the nearest.
-            var like = now.Hits.Where(h => IsOwn(h) == IsOwn(hit)).ToList();
-            if (IsOwn(hit) || like.Count(h => (Metres(h.Place), h.Id).CompareTo((Metres(hit.Place), hit.Id)) < 0) < Together)
-            {
-                blows.AddRange(like.Count <= Together ? Lands(hit, now) : Lands(hit, now).Take(1).Select(l => l with { Lufs = l.Lufs - (10 * Math.Log10(like.Count / (double)Together)) }));
-            }
+            blows.AddRange(Struck([.. Lands(hit, now)], hit, now));
         }
 
         // Of one who was not there at the last look it is not known when it came to that.
@@ -101,13 +100,27 @@ public static class FightSounds
         }
 
         var nearer = now.Fires.Count(s => (Metres(s.Place), s.Id).CompareTo((Metres(shot.Place), shot.Id)) < 0);
-        var over = Math.Max(0, Sum(now) - Math.Max(ShotsLufs, layers[0].Lufs));
-        return layers.Where((l, i) => i == 0 || (nearer == 0 && over < CrowdFromDb) || (nearer < Bursts && now.Fires.Count <= MostWithBursts && l.Sound == layers[0].Sound)).Select(l => l with { Lufs = l.Lufs - over });
+        var over = Over(false, layers[0].Lufs, now.Fires.SelectMany(s => ShotSounds.Of(s, now).Take(1)));
+        return layers.Where((l, i) => i == 0 || (nearer == 0 && over < CrowdFromDb) || (nearer < Nearest && now.Fires.Count <= MostWithBursts && l.Sound == layers[0].Sound)).Select(l => l with { Lufs = l.Lufs - over });
     }
 
-    // How loud the first bangs of the last second are together.
-    private static double Sum(SoundSeen now) =>
-        10 * Math.Log10(now.Fires.Sum(s => ShotSounds.Of(s, now).Take(1).Sum(l => Math.Pow(10, l.Lufs / 10))));
+    // By how loud hits are and not by how they strike, so that a graze, a hit and a bite are as far from each other in a crowd as they are alone.
+    private static IEnumerable<SoundLayer> Struck(List<SoundLayer> layers, HitSeen hit, SoundSeen now)
+    {
+        var like = now.Hits.Where(h => IsOwn(h) == IsOwn(hit)).ToList();
+        var isHeard = IsOwn(hit) || (now.Fires.Count <= MostWithBursts && like.Count(h => (Metres(h.Place), h.Id).CompareTo((Metres(hit.Place), hit.Id)) < 0) < Nearest);
+        if (!isHeard || At(hit.Place, 0, now) is not { } at)
+        {
+            return [];
+        }
+
+        var over = Over(IsOwn(hit), at.Lufs, like.Select(h => At(h.Place, 0, now)).OfType<SoundLayer>());
+        return layers.Where((_, i) => i == 0 || over < CrowdFromDb).Select(l => l with { Lufs = l.Lufs - over });
+    }
+
+    // How much weaker one is made: by what all of the last second are together over the most they may be, or over itself where that is louder.
+    private static double Over(bool isOwn, double itself, IEnumerable<SoundLayer> all) =>
+        (isOwn ? 1 : OthersGive) * Math.Max(0, (10 * Math.Log10(all.Sum(l => Math.Pow(10, l.Lufs / 10)))) - Math.Max(isOwn ? OwnLufs : OthersLufs, itself));
 
     private static bool IsOwn(HitSeen hit) => hit.OnOwn || hit.ByOwn;
 

@@ -414,6 +414,33 @@ public class FightSoundsTests
         Assert.True(loudest < CeilingLufs, $"the loudest 400 ms are {loudest} LUFS");
     }
 
+    // In a fight of four two may hit oneself in the same second as one hits a third: each is what it is alone, the bite with its chips, whichever is the
+    // last. On the body and on the suit, and whatever goes on between the others. With many more they give way, a graze still under a bite.
+    [Fact]
+    public void ThreeOwnHitsInASecondAreEachWhatTheyAreAlone()
+    {
+        FightHeft[] hefts = [FightHeft.Graze, FightHeft.Hit, FightHeft.Bite];
+        HitSeen[] between = [new(50, FightHeft.Hit, false, false, new SoundPlace(8, 0)), new(51, FightHeft.Bite, false, false, new SoundPlace(9, 0))];
+        foreach (var places in new SoundPlace?[][] { [null, null, null], [null, null, East], [East, null, null], [new(2, 0), new(3, 0), null] })
+        {
+            for (var last = 0; last < 3; last++)
+            {
+                foreach (var onBody in new[] { false, true })
+                {
+                    HitSeen[] all = [.. hefts.Select((h, i) => new HitSeen(i + 1, h, onBody, places[i] is null, places[i], ByOwn: places[i] is not null))];
+                    var before = new SoundSeen { Hits = [.. between, .. all.Where((_, i) => i != last)] };
+                    Assert.Equal(Heard(all[last]), FightSounds.Of(before, before with { Hits = [.. before.Hits, all[last]] }));
+                }
+            }
+        }
+
+        HitSeen[] many = [.. Enumerable.Range(1, 11).Select(i => new HitSeen(i, FightHeft.Hit, false, true))];
+        var weaker = hefts.Select(h => FightSounds.Of(new SoundSeen { Hits = many }, new SoundSeen { Hits = [.. many, new(20, h, false, true)] })).ToList();
+        Assert.All(weaker, l => Assert.Single(l));
+        Assert.Equal([-6, 0, 2], weaker.Select(l => Math.Round(l[0].Lufs - weaker[1][0].Lufs, 6)));
+        Assert.InRange(weaker[1][0].Lufs, OwnHitLufs - 9, OwnHitLufs - 4);
+    }
+
     // Of what is between others only the nearest is heard in a crowd; what the own weapon does always is, but for being weaker.
     [Fact]
     public void WhatTheOwnShotDoesIsHeardInACrowd()
@@ -421,8 +448,16 @@ public class FightSoundsTests
         HitSeen[] between = [.. Enumerable.Range(1, 9).Select(i => new HitSeen(i, FightHeft.Bite, false, false, new SoundPlace(i, 0)))];
         var own = new HitSeen(20, FightHeft.Bite, false, false, new SoundPlace(60, 0), ByOwn: true);
 
-        Assert.Equal(FightSounds.Together, FightSounds.Of(new SoundSeen(), new SoundSeen { Hits = between }).Count);
+        Assert.Equal(FightSounds.Nearest, FightSounds.Of(new SoundSeen(), new SoundSeen { Hits = between }).Count);
         Assert.Equal([(Sound.SuitHit, 0.8), (Sound.GearHeavy, 0.8)], FightSounds.Of(new SoundSeen { Hits = between }, new SoundSeen { Hits = [.. between, own] }).Select(l => (l.Sound, l.Pitch)));
+
+        // While more fire than can be told from each other nothing is heard of a hit between them, and all of an own one.
+        foreach (var guns in new[] { FightSounds.MostWithBursts, FightSounds.MostWithBursts + 1 })
+        {
+            var crowd = new SoundSeen { Fires = [.. Enumerable.Range(1, guns).Select(i => Weapon with { Id = i, Place = East })] };
+            Assert.Equal(guns == FightSounds.MostWithBursts ? 1 : 0, FightSounds.Of(crowd, crowd with { Hits = [new HitSeen(30, FightHeft.Hit, false, false, East)] }).Count);
+            Assert.Equal(Heard(own), FightSounds.Of(crowd, crowd with { Hits = [own] }));
+        }
 
         var fight = new Fight();
         fight.Shots.Own(new PressShown(1, FightAbility.ControlledBurst, true, FightRefusal.None), Me, Him, 1_000);
