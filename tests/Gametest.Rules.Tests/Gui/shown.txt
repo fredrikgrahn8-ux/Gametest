@@ -3259,8 +3259,8 @@ Alt: Card BottomMiddle {25} hold [E] Break the casing, 31 s, heard 450 m away / 
 Alt: Word Top {4} Not while you work
 Alt: Target AtTarget {22} 72 % (line 72) // Your aim at Player 2. This is the share of full damage your shot does, not the chance to hit.
 Alt: Self BottomLeft {15} Suit 100 % (line 100) // It takes the hits. When it is spent, the body takes them.
-Alt: Ability BottomRight {23} [1] Controlled Burst, Not while you work, 21, a third more or less by chance // Hits hardest when your aim is at 100 %.
-Alt: Ability BottomRight {27} [2] Covering Fire, Not while you work, 90, a third more or less by chance // Stand still to aim. Whoever it hits can only walk for 2 seconds.
+Alt: Ability BottomRight {6} [1] Controlled Burst, Not while you work
+Alt: Ability BottomRight {6} [2] Covering Fire, Not while you work
 Alt: Steps Left {17} The casing, you // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {3} The lock, later
 Alt: Steps Left {4} The ore tank, later

@@ -402,18 +402,19 @@ public static partial class GuiNow
         }
     }
 
-    // The name goes once it is known; what an ability does is said only with Alt.
+    // The name goes once it is known; what an ability does is said only with Alt, and not while the hands are busy: then that is all there is to say.
     private static IEnumerable<GuiItem> OfRow(IReadOnlyList<AbilityNow> abilities, Learned learned, bool more)
     {
         for (var i = 0; i < abilities.Count; i++)
         {
             var ability = abilities[i];
             var learns = "ability " + ability.Name;
+            var saysAll = more && !ability.HandsBusy;
             yield return Ability(
                 (i + 1).ToString(CultureInfo.InvariantCulture),
                 more || IsNew(learns, learned) ? ability.Name : string.Empty,
-                Said(StandsWith(ability, more), more ? ability.Harm : null),
-                more ? ability.Does : null) with
+                Said(StandsWith(ability, more), saysAll ? ability.Harm : null),
+                saysAll ? ability.Does : null) with
             {
                 Learns = learns,
                 HasMore = !more,

@@ -464,8 +464,12 @@ public class GuiFightTests
 
         var (more, why) = (Key(free, true), Key(free with { HandsBusy = true }, true));
         Assert.Equal("ready", more.Facts[0]);
-        Assert.Equal(["Not while you work", .. more.Facts.Skip(1)], why.Facts);
         Assert.False(why.Ready);
+
+        // And nothing more: what a shot does, and how hard, is said again when the hands are free. Two keys beside the card of the work have no room for it.
+        Assert.Equal((inFight ? 2 : 1, true), (more.Facts.Count, more.Why is not null)); // how hard the aimed shot hits is said nowhere
+        Assert.Equal(["Not while you work"], why.Facts);
+        Assert.Null(why.Why);
 
         // In the pause the time stands, at work too.
         var pause = free with { HandsBusy = true, Leaving = new(null, null, 0, 2) };
