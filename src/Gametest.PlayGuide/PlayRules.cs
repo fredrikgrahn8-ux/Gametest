@@ -8,6 +8,9 @@ public static partial class PlayRules
     /// <summary>The shared steps every start of the game ends with.</summary>
     public const string Close = "close";
 
+    /// <summary>The first pull request whose play test must say what is new in its look, and what locks it.</summary>
+    public const int LooksAskedFrom = 186;
+
     /// <summary>Holds a play test against the rules.</summary>
     /// <param name="test">The play test.</param>
     /// <param name="files">The repository.</param>
@@ -21,6 +24,7 @@ public static partial class PlayRules
             .. Sentences(test),
             .. NewFiles(test),
             .. Tried(test),
+            .. NewLooks(test, files),
             .. Texts(test).Where(t => Markup.Loose(t) is not null).Select(t => $"a loose {Markup.Loose(t)} in \"{t}\""),
             .. Texts(test).Concat(test.AllSteps.Select(s => s.Run).OfType<string>()).SelectMany(t => UnknownMark().Matches(t)).Select(m => $"{m.Value} is not known: \"$PR\" is the number, and \"$PLAY\", in \"run\", the start's play line"),
             .. test.Played is null ? AsTheGameIs(test, files) : [],
@@ -233,6 +237,47 @@ public static partial class PlayRules
         }
     }
 
+    // A new look comes with its lock, or with the step where the lock is asked about again: this is what asks. A play test
+    // that has been played is a record: a lock that the owner takes away later does not turn it red.
+    private static IEnumerable<string> NewLooks(PlayTest test, PlayFiles files)
+    {
+        if (test.NewLooks is null && test.Pull >= LooksAskedFrom)
+        {
+            yield return "\"newLooks\" is not there: say what is new in its look and what locks it, or write \"newLooks\": [] for nothing";
+        }
+
+        var looks = test.NewLooks ?? [];
+        for (var i = 0; i < looks.Count; i++)
+        {
+            var (what, lockedBy, askedAgainAt) = looks[i];
+            var name = $"newLooks {i + 1}";
+            if (string.IsNullOrWhiteSpace(what))
+            {
+                yield return $"{name} does not say what is new";
+            }
+
+            if (string.IsNullOrWhiteSpace(lockedBy) == string.IsNullOrWhiteSpace(askedAgainAt))
+            {
+                yield return $"{name}, \"{what}\": say either which locked file holds it, \"lockedBy\", or at which step it is asked again, \"askedAgainAt\"";
+            }
+            else if (!string.IsNullOrWhiteSpace(askedAgainAt))
+            {
+                if (!files.HasStep(askedAgainAt))
+                {
+                    yield return $"{name}, \"{what}\": {askedAgainAt} is not a step in docs/steps.md";
+                }
+            }
+            else if (!LockedFile().IsMatch(lockedBy!) || lockedBy!.Contains("..", StringComparison.Ordinal))
+            {
+                yield return $"{name}, \"{what}\": {lockedBy} is not below baselines/ or measures/";
+            }
+            else if (test.Played is null && !files.Exists(lockedBy))
+            {
+                yield return $"{name}, \"{what}\": {lockedBy} is not in the repository. Name the file, not its folder";
+            }
+        }
+    }
+
     private static IEnumerable<string> HoldRules(PlayTest test, PlayFiles files) =>
         (test.HoldsOn ?? []).Where(h => !files.Exists(h.Rule)).Select(h => $"{h.Rule} is not in the repository: which rule lets a window hold [{h.Key}]?");
 
@@ -300,6 +345,7 @@ public static partial class PlayRules
             .. test.AllSteps.SelectMany(s => new[] { s.Do, s.Until, s.LooksWrong, s.Ready?.At, s.Ready?.As, s.Ready?.Missed }),
             .. rows.SelectMany(r => new[] { r.What, r.You, r.First, r.Second }),
             .. (test.Untried ?? []).SelectMany(u => new[] { u.What.Sv, u.What.En }),
+            .. (test.NewLooks ?? []).Select(l => l.What),
             .. test.Sentences.SelectMany(s => new[] { s.Title, s.Given, s.When, s.Then }).SelectMany(b => new[] { b.Sv, b.En }),
         ];
         return all.OfType<string>();
@@ -307,6 +353,9 @@ public static partial class PlayRules
 
     [GeneratedRegex("^sentences/[a-z0-9-]+\\.feature$")]
     private static partial Regex SentenceFile();
+
+    [GeneratedRegex("^(baselines|measures)/")]
+    private static partial Regex LockedFile();
 
     [GeneratedRegex(@"\$(PR|PLAY)\w*")]
     private static partial Regex UnknownMark();

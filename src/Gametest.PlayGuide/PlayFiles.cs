@@ -114,6 +114,11 @@ public sealed partial class PlayFiles
     /// <returns>True when it is.</returns>
     public bool Exists(string path) => File.Exists(PathOf(path));
 
+    /// <summary>Whether a step is in docs/steps.md: a row of a stage's table begins with it.</summary>
+    /// <param name="step">The step's number, such as "G9".</param>
+    /// <returns>True when it is.</returns>
+    public bool HasStep(string step) => StepRow().Matches(Text("docs/steps.md")).Any(m => m.Groups[1].Value == step);
+
     /// <summary>A file's text, with line breaks as "\n".</summary>
     /// <param name="path">The path from the root, with "/".</param>
     /// <returns>The text.</returns>
@@ -184,6 +189,10 @@ public sealed partial class PlayFiles
     }
 
     private string PathOf(string path) => Path.Combine([root, .. path.Split('/')]);
+
+    // As tools/sentences-missing.sh finds them: the stage's letter, or 0 and a point, and a number.
+    [GeneratedRegex(@"^\| *([0-9]+\.[0-9]+|[A-Q][0-9]+) *\|", RegexOptions.Multiline)]
+    private static partial Regex StepRow();
 
     [GeneratedRegex(@"\$PR\b")]
     private static partial Regex PullMark();

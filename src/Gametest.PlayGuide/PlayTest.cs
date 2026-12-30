@@ -191,6 +191,15 @@ public sealed record Before(IReadOnlyList<PlayStep> Steps, int Minutes, string? 
 public sealed record Played(DateOnly Date, string Says);
 
 /// <summary>
+/// Something in the play test that looks new, and what holds its look: a locked file, or a step where it is asked again.
+/// Just one of the two is said.
+/// </summary>
+/// <param name="What">English: what is new. A sentence is made of it, so it has no full stop.</param>
+/// <param name="LockedBy">The locked file that holds it, below baselines/ or measures/.</param>
+/// <param name="AskedAgainAt">The step in docs/steps.md where its lock is asked about again, such as "G9".</param>
+public sealed record NewLook(string What, string? LockedBy = null, string? AskedAgainAt = null);
+
+/// <summary>
 /// A play test: a pull request's file in plays/, the only source of the owner's page and of the pull request's section
 /// "What the owner plays, and answers". It is for a person: nothing presses keys from it. The pull request's number is
 /// the file's name and stands nowhere in it; "$PR" in a text is that number.
@@ -216,12 +225,14 @@ public sealed record Played(DateOnly Date, string Says);
 /// <param name="Played">Set when it has been played.</param>
 /// <param name="Also">One thing more the reply says in a line of its own: Swedish asks it, English begins the line; null for no such line.</param>
 /// <param name="Draft">Whether it is a draft: a start that nobody has rehearsed is let through, and the page and the section say so.</param>
+/// <param name="NewLooks">What is new in its look; empty for nothing, and null where it is not said, which is refused from <see cref="PlayRules.LooksAskedFrom"/> on.</param>
 public sealed record PlayTest(
     Both Title, string Intro, string Unlocks, string English, string System, string Machine, string Who,
     IReadOnlyList<string> SentenceFiles, IReadOnlyList<Start> Starts, IReadOnlyList<Sentence> Sentences, string IfStuck,
     IReadOnlyList<PlayStep> WhenAllHold, IReadOnlyList<PlayStep> WhenOneDoesNot, Before? Before = null, string? Feel = null,
     string? Link = null, IReadOnlyList<Untried>? Untried = null, IReadOnlyList<HoldsOn>? HoldsOn = null,
-    Played? Played = null, Both? Also = null, bool Draft = false)
+    Played? Played = null, Both? Also = null, bool Draft = false,
+    IReadOnlyList<NewLook>? NewLooks = null)
 {
     /// <summary>The pull request's number; the file's name.</summary>
     [JsonIgnore]

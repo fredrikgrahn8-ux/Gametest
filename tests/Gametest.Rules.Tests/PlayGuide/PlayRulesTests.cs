@@ -302,6 +302,59 @@ public class PlayRulesTests
             PlayRules.Warnings(PlaySample.With(t => t["sentenceFiles"]![0] = "sentences/silo-wrok.feature"), PlaySample.Files)), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void APlayTestMustSayWhatIsNewInItsLook()
+    {
+        Refused("\"newLooks\" is not there", null);
+        Refused("newLooks 1 does not say what is new", """[ { "what": " ", "askedAgainAt": "G9" } ]""");
+        Refused("a loose [ in \"a [door\"", """[ { "what": "a [door", "askedAgainAt": "G9" } ]""");
+        Held(null, PlayRules.LooksAskedFrom - 1);
+        Held("[]");
+    }
+
+    [Fact]
+    public void ALockedLookNamesALockedFile()
+    {
+        Held("""[ { "what": "the silo", "lockedBy": "baselines/scenes/silo/silo.png" }, { "what": "the weapons", "lockedBy": "measures/weapons.tsv" } ]""");
+        Refused("README.md is not below baselines/ or measures/", Locked("README.md"));
+        Refused("measures/../README.md is not below baselines/ or measures/", Locked("measures/../README.md"));
+        Refused("newLooks 1, \"the silo\": measures/no-such.tsv is not in the repository", Locked("measures/no-such.tsv"));
+        Refused("baselines/scenes/silo is not in the repository", Locked("baselines/scenes/silo"));
+    }
+
+    // The owner may take an old lock away. A play test that has been played is a record, and is not turned red by it.
+    [Fact]
+    public void ARecordIsNotHeldToALockThatIsGone() => Assert.Empty(PlayRules.Check(
+        PlaySample.Asked(Locked("measures/no-such.tsv"), change: t => t["played"] = Line("""{ "date": "2026-12-30", "says": "Bra." }""")),
+        PlaySample.Files));
+
+    [Fact]
+    public void AWaitingLookNamesAStep()
+    {
+        Held("""[ { "what": "a coat", "askedAgainAt": "G9" } ]""");
+        foreach (var step in new[] { "Z9", "G", "g9", "later" })
+        {
+            Refused($"newLooks 1, \"a coat\": {step} is not a step in docs/steps.md", $$"""[ { "what": "a coat", "askedAgainAt": "{{step}}" } ]""");
+        }
+    }
+
+    [Fact]
+    public void ALookIsLockedOrWaits()
+    {
+        const string words = "newLooks 1, \"a coat\": say either which locked file holds it, \"lockedBy\", or at which step it is asked again, \"askedAgainAt\"";
+        Refused(words, """[ { "what": "a coat" } ]""");
+        Refused(words, """[ { "what": "a coat", "lockedBy": "" } ]""");
+        Refused(words, """[ { "what": "a coat", "lockedBy": "measures/weapons.tsv", "askedAgainAt": "G9" } ]""");
+    }
+
+    private static string Locked(string path) => $$"""[ { "what": "the silo", "lockedBy": "{{path}}" } ]""";
+
+    private static void Held(string? newLooks, int pull = PlayRules.LooksAskedFrom) =>
+        Assert.Empty(PlayRules.Check(PlaySample.Asked(newLooks, pull), PlaySample.Files));
+
+    private static void Refused(string words, string? newLooks) =>
+        Assert.Contains(words, Assert.Single(PlayRules.Check(PlaySample.Asked(newLooks), PlaySample.Files)), StringComparison.Ordinal);
+
     private static JsonNode Line(string json) => JsonNode.Parse(json)!;
 
     private static void Move(JsonArray steps, int from, int to)
