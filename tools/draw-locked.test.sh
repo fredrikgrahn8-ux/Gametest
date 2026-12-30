@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# Tests tools/draw-sheet.sh and tools/draw-locked.sh against stub godot and dotnet, in a repository of its own that
+# holds nothing but the two scripts and the lists. Never runs the real ones, and never reads the real lists.
+set -u
+tools="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+repo="$work/repo"
+out="$work/out"
+mkdir -p "$work/bin" "$repo/tools" "$repo/recipes" "$repo/trial/carbine" "$repo/trial/weapons" "$repo/baselines/sheets/weapons"
+cp "$tools/draw-sheet.sh" "$tools/draw-locked.sh" "$repo/tools/"
+printf 'name\tline\nlight\tlight\n' >"$repo/recipes/weapons.tsv"
+cp "$repo/recipes/weapons.tsv" "$repo/trial/weapons/weapons.tsv"
+echo 'the old list, which is not to be read' >"$repo/recipes/carbine.tsv"
+echo 'the first form' >"$repo/trial/carbine/first-form.tsv"
+# Trial files of both kinds: only the carbine's drawer is to be given them.
+for kind in carbine weapons; do
+    for trial in candidates materials target; do echo x >"$repo/trial/$kind/$trial.tsv"; done
+done
+
+# Stub godot: logs its arguments, and draws what the drawer draws: pictures that are nothing but a head with a size.
+# FAULT names what goes wrong: bad-list (one sheet is written, then it stops with 1), no-lit, narrow, hangs, gap.
+cat >"$work/bin/godot" <<STUB
+#!/usr/bin/env bash
+echo "godot \$*" >>"$work/godot.log"
+for arg in "\$@"; do
+    case "\$arg" in --sheet=*) kind="\${arg#*=}" ;; --out=*) out="\${arg#*=}" ;; esac
+done
+[[ -n "\${kind:-}" ]] || exit 0
+picture() { # path, width, height
+    { printf '\\211PNG\\r\\n\\032\\n\\0\\0\\0\\rIHDR'
+      printf "\$(printf '\\\\0\\\\0\\\\x%02x\\\\x%02x' \$((\$2 / 256)) \$((\$2 % 256)) \$((\$3 / 256)) \$((\$3 % 256)))"; } >"\$1"
+    echo "sheet: \$1"
+}
+mkdir -p "\$out/phone"
+picture "\$out/\$kind-silhouette.png" 2000 1200
+case "\${FAULT:-}" in
+    bad-list) echo "sheet: line 3 of the weapons, 'odd': no such part" >&2; exit 1 ;;
+    hangs) : >"$work/hangs"; exec sleep 30 ;;
+    no-lit) ;;
+    narrow) picture "\$out/\$kind-lit.png" 1999 1200 ;;
+    *) picture "\$out/\$kind-lit.png" 2000 1200 ;;
+esac
+[[ "\${FAULT:-}" == gap ]] && echo "weapons: not on the list: feed-rear"
+echo numbers >"\$out/\$kind.tsv" && echo "sheet: \$out/\$kind.tsv"
+picture "\$out/phone/A.png" 800 1200
+picture "\$out/phone/ground.png" 800 800
+echo pages >"\$out/phone/pages.tsv"
+STUB
+printf '#!/usr/bin/env bash\nexit 0\n' >"$work/bin/dotnet"
+chmod +x "$work"/bin/*
+
+passed=0
+total=0
+check() { # name, status of the condition (0 = ok)
+    total=$((total + 1))
+    if [[ $2 -eq 0 ]]; then passed=$((passed + 1)); echo "ok   $1"; else echo "FAIL $1"; fi
+}
+# Yesterday's drawing lies in the folder before each run.
+yesterday() {
+    rm -rf "$out"
+    mkdir -p "$out/phone"
+    for file in weapons-silhouette.png weapons-lit.png weapons.tsv carbine-lit.png phone/A.png phone/Q.png; do echo yesterday >"$out/$file"; done
+    : >"$work/godot.log"
+}
+run() { # script, arguments
+    local script="$1"
+    shift
+    yesterday
+    DISPLAY=:0 PATH="$work/bin:$PATH" GODOT="$work/bin/godot" bash "$repo/tools/$script" "$@" >"$work/said" 2>&1 </dev/null
+}
+nothing_left() { [[ -z "$(find "$out" -type f ! -name 'carbine-*')" ]]; }
+drew() { grep -q -- "--sheet=$1 --recipes=$2 --out=$out" "$work/godot.log"; }
+
+run draw-sheet.sh "$out" weapons
+status=$?
+[[ $status -eq 0 ]] && drew weapons "$repo/recipes/weapons.tsv"
+check "weapons is drawn from recipes/weapons.tsv" $?
+[[ -s "$out/weapons-silhouette.png" && -s "$out/weapons-lit.png" && -s "$out/weapons.tsv" && -s "$out/phone/A.png" ]] && ! grep -rqx yesterday "$out/phone" "$out"/weapons*
+check "the two sheets, the measures and the pages are there, and nothing of yesterday's" $?
+grep -q -- "--approved=$repo/baselines/sheets/weapons" "$work/godot.log" && ! grep -qe "--trial=" -e "--materials=" -e "--target=" "$work/godot.log"
+check "weapons is shown beside its own approved sheets, and has no trial pages" $?
+
+RECIPES="$repo/trial/weapons/weapons.tsv" run draw-sheet.sh "$out" weapons
+status=$?
+[[ $status -eq 0 ]] && drew weapons "$repo/trial/weapons/weapons.tsv"
+check "another list is drawn when RECIPES names it" $?
+
+FAULT=gap run draw-sheet.sh "$out" weapons
+status=$?
+[[ $status -eq 0 ]] && grep -qx "weapons: not on the list: feed-rear" "$work/said"
+check "a part that is not on the list is said" $?
+
+FAULT=bad-list run draw-sheet.sh "$out" weapons
+status=$?
+[[ $status -eq 1 ]] && grep -q "line 3 of the weapons, 'odd'" "$work/said"
+check "a bad list is red, and its line is said" $?
+nothing_left
+check "a bad list draws nothing" $?
+
+FAULT=no-lit run draw-sheet.sh "$out" weapons
+status=$?
+[[ $status -eq 1 ]] && grep -q "weapons-lit.png: the drawer exited with 0 but wrote no" "$work/said"
+check "a sheet missing is red" $?
+nothing_left
+check "a sheet missing leaves no other behind" $?
+
+FAULT=narrow run draw-sheet.sh "$out" weapons
+status=$?
+[[ $status -eq 1 ]] && grep -q "weapons-lit.png: the image is 1999x1200, not 2000x1200" "$work/said" && nothing_left
+check "a sheet of another size is red, and is not left" $?
+
+RECIPES="$work/none.tsv" run draw-sheet.sh "$out" weapons
+status=$?
+[[ $status -eq 1 ]] && grep -q "the recipe list $work/none.tsv does not exist" "$work/said" && nothing_left
+check "without a list there is nothing, not yesterday's sheets" $?
+
+yesterday
+rm -f "$work/hangs"
+FAULT=hangs DISPLAY=:0 PATH="$work/bin:$PATH" GODOT="$work/bin/godot" bash "$repo/tools/draw-sheet.sh" "$out" weapons >"$work/said" 2>&1 </dev/null &
+drawing=$!
+for _ in $(seq 1 100); do [[ -e "$work/hangs" ]] && break; sleep 0.1; done
+[[ -s "$out/weapons-silhouette.png" ]]
+begun=$?
+kill "$drawing"
+wait "$drawing"
+status=$?
+[[ $begun -eq 0 && $status -eq 143 ]] && nothing_left
+check "a drawing that is stopped halfway leaves nothing" $?
+
+STYLE=c1 run draw-sheet.sh "$out" weapons
+status=$?
+[[ $status -eq 1 ]] && grep -q "STYLE and PAGE_ONLY are the carbine's" "$work/said" && [[ ! -s "$work/godot.log" ]]
+check "weapons takes no candidate's shape" $?
+
+run draw-sheet.sh "$repo/baselines/sheets/new" weapons
+status=$?
+[[ $status -eq 1 ]] && grep -q "does not draw into baselines/ (it is locked)" "$work/said" && [[ ! -e "$repo/baselines/sheets/new" && ! -s "$work/godot.log" ]]
+check "an out folder under baselines is refused" $?
+
+run draw-sheet.sh "$out"
+status=$?
+[[ $status -eq 0 ]] && drew carbine "$repo/trial/carbine/first-form.tsv" && grep -q -- "--trial=.*--materials=.*--target=" "$work/godot.log"
+check "carbine is the first kind, from trial/carbine/first-form.tsv with its trial pages" $?
+
+run draw-sheet.sh "$out" pistols
+status=$?
+[[ $status -eq 1 ]] && grep -q "there is no sheet of kind pistols" "$work/said" && [[ ! -s "$work/godot.log" ]]
+check "a kind that is not known is refused" $?
+
+run draw-locked.sh "$out"
+status=$?
+[[ $status -eq 0 ]] && drew weapons "$repo/recipes/weapons.tsv" && [[ -s "$out/weapons-lit.png" ]]
+check "all that is locked is drawn: the weapons" $?
+FAULT=bad-list run draw-locked.sh "$out"
+status=$?
+[[ $status -eq 1 ]] && nothing_left
+check "all that is locked is red with a bad list, and draws nothing" $?
+
+echo "ok $passed of $total"
+[[ $passed -eq $total ]]

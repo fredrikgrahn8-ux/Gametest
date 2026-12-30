@@ -2,13 +2,18 @@
 # Draws a sheet of generated forms with the client's sheet drawer:
 # tools/draw-sheet.sh <out-dir> [kind]
 #
-# kind is carbine (the default and, for now, the only one). The recipes are read from <repo>/recipes/<kind>.tsv;
+# kind is weapons, the family that is played, whose list is <repo>/recipes/weapons.tsv; or carbine (the default), the
+# first form, which only the bench still shows, whose list is <repo>/trial/carbine/first-form.tsv.
 # RECIPES overrides that path, for trials. GODOT names the Godot executable (default: godot). No cluster is needed.
 # The drawer renders, so it runs under xvfb-run when there is no DISPLAY.
 # Writes <out-dir>/<kind>-silhouette.png, <out-dir>/<kind>-lit.png and <out-dir>/<kind>.tsv (the frozen measures),
 # and the telephone pages <out-dir>/phone/A.png ... and <out-dir>/phone/pages.tsv, then the ground picture <out-dir>/phone/ground.png (800 x 800, with a ground row in pages.tsv). APPROVED names a directory with the
 # approved sheets (default: <repo>/baselines/sheets/<kind> when it exists); with them the pages show new beside approved.
+# What lay in <out-dir> under these names is taken away first, and when anything goes wrong nothing is left there under
+# them: a sheet that is there is whole, and of this drawing. Refuses an <out-dir> in baselines/ (locked).
+# A part of the library that no weapon of the list has is said, as "weapons: not on the list: <keys>".
 #
+# The trials below are the carbine's alone; the weapons take none of them.
 # The trial of the candidate shapes: when <repo>/trial/<kind>/candidates.tsv exists it is given to the drawer, which then
 # appends each listed candidate's page to phone/. STYLE=<c1..c6> draws the sheets in that candidate's shape; with
 # PAGE_ONLY=1 the drawer writes only <out-dir>/candidate-<STYLE>.png (one 800 x 1200 page of four carbines).
@@ -29,11 +34,21 @@ if [[ $# -lt 1 ]] || [[ $# -gt 2 ]]; then
 fi
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+kind="${2:-carbine}"
+case "$kind" in
+    carbine) list="$root/trial/carbine/first-form.tsv" ;;
+    weapons) list="$root/recipes/weapons.tsv" ;;
+    *) echo "there is no sheet of kind $kind; carbine and weapons are drawn" >&2; exit 1 ;;
+esac
+# baselines/ is locked: refuse before anything is created or deleted (realpath -m also resolves symlinks and ..).
+if [[ "$(realpath -m "$1")/" == "$(realpath -m "$root/baselines")"/* ]]; then
+    echo "draw-sheet.sh does not draw into baselines/ (it is locked); give a folder under out/" >&2
+    exit 1
+fi
 mkdir -p "$1"
 out="$(cd "$1" && pwd)"
-kind="${2:-carbine}"
 godot="${GODOT:-godot}"
-recipes="${RECIPES:-$root/recipes/$kind.tsv}"
+recipes="${RECIPES:-$list}"
 draw_timeout=300  # seconds the drawer may take
 style="${STYLE:-}"
 page_only="${PAGE_ONLY:-}"
@@ -42,8 +57,21 @@ weston_pid=""
 draw_pid=""
 gpu_match="${DRAWER_GPU_MATCH:-Intel(R) UHD Graphics 630}"
 
-if [[ "$kind" != "carbine" ]]; then
-    echo "there is no sheet of kind $kind; only carbine is drawn" >&2
+if [[ -n "$page_only" ]]; then
+    outputs=("candidate-$style.png")
+else
+    outputs=("$kind-silhouette.png" "$kind-lit.png" "$kind.tsv")
+fi
+clear_outputs() {
+    local file
+    for file in "${outputs[@]}"; do rm -f "$out/$file"; done
+    [[ -n "$page_only" ]] || rm -rf "$out/phone"
+}
+# Before anything can fail: yesterday's sheets are never taken for today's.
+clear_outputs
+
+if [[ "$kind" != "carbine" && -n "$style$page_only" ]]; then
+    echo "STYLE and PAGE_ONLY are the carbine's; $kind is drawn as it is" >&2
     exit 1
 fi
 for tool in timeout dotnet "$godot"; do
@@ -90,6 +118,8 @@ cleanup() {
         kill "$weston_pid" 2>/dev/null || true
         wait "$weston_pid" 2>/dev/null || true
     fi
+    # The drawer writes one file after another: half a drawing is not left to be looked at.
+    [[ $code -eq 0 ]] || clear_outputs
     rm -rf "$work"
     exit "$code"
 }
@@ -116,16 +146,6 @@ if [[ -n "$approved" && -d "$approved" ]]; then
     approved="$(cd "$approved" && pwd)"
 fi
 
-if [[ -n "$page_only" ]]; then
-    outputs=("candidate-$style.png")
-else
-    rm -rf "$out/phone"
-    outputs=("$kind-silhouette.png" "$kind-lit.png" "$kind.tsv")
-fi
-for file in "${outputs[@]}"; do
-    rm -f "$out/$file"
-done
-
 echo "building the client"
 limited 300 "the build of the client" dotnet build "$root/client/Gametest.Client.csproj" >"$work/build.log" 2>&1 \
     || { cat "$work/build.log" >&2; echo "the client did not build" >&2; exit 1; }
@@ -142,7 +162,7 @@ if [[ -n "$style" ]]; then
 fi
 if [[ -n "$page_only" ]]; then
     draw+=(--page-only)
-else
+elif [[ "$kind" == "carbine" ]]; then
     if [[ -f "$root/trial/$kind/candidates.tsv" ]]; then
         draw+=(--trial="$root/trial/$kind/candidates.tsv")
     fi
@@ -188,6 +208,8 @@ elif [[ $status -ne 0 ]]; then
     echo "the drawer exited with $status" >&2
     exit 1
 fi
+
+grep '^weapons: ' "$work/draw.log" || true
 
 if [[ "$display_mode" == "wayland" ]]; then
     device="$(grep -m1 -E 'Vulkan .* - Using Device' "$work/draw.log" || true)"
