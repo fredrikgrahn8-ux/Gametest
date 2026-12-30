@@ -88,6 +88,12 @@ internal sealed class LandThings : IDisposable
     /// <summary>Whether all that has been asked for is there, but for what never will be.</summary>
     public bool IsReady => forms.All(f => f.Value is not null || lost.Contains(f.Key)) && (buoy is not null || lost.Contains(nameof(buoy))) && (asked is not { } state || shown?.State == state || lost.Contains(state));
 
+    /// <summary>Whether the silo is seen in the form and the surfaces of the state that was asked for, and not as its box.</summary>
+    public bool HasSilo => shown is { } there && there.State == asked && there.Node.IsVisibleInTree();
+
+    /// <summary>How many of the things that lie there are not seen in their form.</summary>
+    public int Unformed => crates.Seen.Length - dressed.Count;
+
     /// <summary>The silo's middle, on the ground.</summary>
     public Vector3 Stead => stead.Position;
 

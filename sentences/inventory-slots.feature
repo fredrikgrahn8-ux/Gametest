@@ -22,5 +22,5 @@ Feature: Sixteen slots, and what the lift gives
 
   Scenario: What I throw away is gone
     Given a tool in my open backpack
-    When I drag it to "throw away" and answer yes
+    When I drag it to "throw away" and click "Confirm"
     Then it is gone from my backpack, and nothing lies on the ground
