@@ -5,7 +5,7 @@ public class WeaponListTests
     private const string Header = "name\tline\n";
 
     /// <summary>The list as it stands in the repository.</summary>
-    internal static string Text { get; } = File.ReadAllText(Path.Combine(Root(), "trial", "weapons", "weapons.tsv"));
+    internal static string Text { get; } = File.ReadAllText(Path.Combine(Root(), "recipes", "weapons.tsv"));
 
     /// <summary>The fifteen weapons of the list.</summary>
     internal static IReadOnlyList<(string Name, CarbineLine Line)> Listed { get; } = WeaponList.Read(Text);
