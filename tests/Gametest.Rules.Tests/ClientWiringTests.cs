@@ -1194,6 +1194,7 @@ public partial class ClientWiringTests
         Assert.Contains("\n        HandsBusy = HandsAreBusy,\n", OnScreen, StringComparison.Ordinal);
 
         InOrder(MemberOf(Client("Match.Fight.cs"), "private FightRefusal WhyNot(long now) =>"), ["downed ? FightRefusal.Down", "HandsAreBusy ? FightRefusal.HandsBusy", "== Movement.Running ?"]);
+        InOrder(MemberOf(Client("Match.Fight.cs"), "private FightRefusal WhyNotAim(long now) =>"), ["downed ? FightRefusal.Down", "HandsAreBusy ? FightRefusal.HandsBusy", "!markHeld.Holds(now) ?"]);
 
         // Without a fight: refused by the window with the word, or held until the state that lets go is sent. One who lies there is not told of the hands.
         InOrder(Body("private void Fire(ulong now)"), ["outpost.RefusesShot(", "PressBurst(", "if (HandsAreBusy)", "if (!downed)", "(int)FightRefusal.HandsBusy", "the hands are busy\");\n            return;\n        }\n", "if (shotWaits.Asks(", "SendShot((long)now);"]);
@@ -1216,10 +1217,11 @@ public partial class ClientWiringTests
     {
         var (gui, sound) = (ClientProject.RepoFile("client", "MatchGui.cs"), ClientProject.RepoFile("client", "Match.Sound.cs"));
         InOrder(In(gui, "private void Fire(ulong now)"), ["var at = markHeld.ShotTarget((long)now);", "if (outpost.RefusesShot(at?.State))"]);
+        InOrder(In(gui, "private void Cover(ulong now)"), ["if (outpost.RefusesShot(markHeld.ShotTarget((long)now)?.State))", "PressCover((long)now);"]);
 
         // Asked anew where the shot is sent: it can have waited, and another be marked meanwhile.
         InOrder(In(gui, "private void SendShot(long now)"), ["new Fire()", "if (markHeld.ShotTarget(now) is { } target && ShotIsFired(target, "]);
-        foreach (var part in new[] { "private void Fire(ulong now)", "private void SendShot(long now)" })
+        foreach (var part in new[] { "private void Fire(ulong now)", "private void SendShot(long now)", "private void Cover(ulong now)" })
         {
             Assert.DoesNotContain("markHeld.Target", In(gui, part), StringComparison.Ordinal);
         }

@@ -282,6 +282,25 @@ public class PersonDeedsTests
         Assert.Contains("(now.Aims || now.Ready) && around.Marked != 0 && around.Near is { } other", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
     }
 
+    // The weapon is down from the picture where the hands are put to something: the stance ends with it, before any server has said so.
+    [Fact]
+    public void NobodyTakesAimWithTheHandsAtWork()
+    {
+        var own = First((JobNow?)null) with { Marks = true, Locks = true, TakesAim = true };
+        Assert.Equal((true, true, true), Shown(PersonDeeds.OfOwn(own)));
+        Assert.Equal((false, false, false), Shown(PersonDeeds.OfOwn(own with { HandsBusy = true })));
+
+        OtherKnown aims = new() { TakesAim = true, TakesAimAtYou = true };
+        foreach (var busy in new[] { aims with { HoldsNoWeapon = true }, aims with { Step = 0 } })
+        {
+            var other = PersonDeeds.OfOthers(own, [busy]).Single();
+            Assert.Equal((false, false, false), Shown(other));
+            Assert.False(other.MarksYou);
+        }
+
+        static (bool TakesAim, bool Ready, bool Aims) Shown(PersonSeen seen) => (seen.TakesAim, seen.Ready, seen.Aims);
+    }
+
     [Fact]
     public void NobodyTakesAimWhoLiesOrIsNotConnected()
     {

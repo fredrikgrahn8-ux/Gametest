@@ -609,7 +609,7 @@ public partial class Match
     // The heavy shot, in a world with a fight alone. The town refuses it as it does the other.
     private void Cover(ulong now)
     {
-        if (outpost.RefusesShot(markHeld.Target?.State))
+        if (outpost.RefusesShot(markHeld.ShotTarget((long)now)?.State))
         {
             says.Say(new Word(WordKind.Deal) { Told = new((byte)ToldWhat.NoShotsInTown) }, (long)now);
             return;

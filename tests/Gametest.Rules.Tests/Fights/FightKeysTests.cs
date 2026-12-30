@@ -820,6 +820,123 @@ public class FightKeysTests
         Assert.Contains("SendReliable(new LogOutAsk(on));\n        if (on)\n        {\n            fight?.Falls();\n        }", leaving, StringComparison.Ordinal);
     }
 
+    // Hands that are put to work end it here at once, as a step does, and the server says why. He ends it himself: what he waits for stands, longer than after a step.
+    [Fact]
+    public void MyOwnHandsAtWorkEndIt()
+    {
+        var keys = Aiming();
+        keys.Hands(false);
+        Assert.Equal(new OwnAim(Heavy, 0, 600), keys.Aim);
+        keys.Hands(true);
+        Assert.Null(keys.Aim);
+        Assert.Empty(keys.Take(300));
+        Assert.Equal((1.3, 5.2), Dark(keys, 300));
+
+        // To take them away again begins nothing.
+        keys.Hands(false);
+        keys.Feet(true, 350);
+        Assert.Null(keys.Aim);
+
+        keys.Answer(new(0, (byte)FightRefusal.HandsBusy, 51), 400);
+        Assert.Equal([NoAim(0, FightRefusal.HandsBusy)], keys.Take(400));
+        Assert.Equal((1.2, 5.1), Dark(keys, 400));
+        Assert.Empty(keys.Take(5_000));
+        Assert.Null(keys.Aim);
+
+        // It is said at the work, and no longer.
+        var says = new GameSays();
+        says.LookAtHands(true, 400);
+        says.Take(NoAim(0, FightRefusal.HandsBusy), 400);
+        Assert.Equal(new Word(WordKind.NotFired, (int)FightRefusal.HandsBusy), says.Now(400));
+        says.LookAtHands(false, 500);
+        Assert.Null(says.Now(500));
+    }
+
+    // The server may have had the shot away before it heard of the hands, or never hear of them: then it is shown as it is told.
+    [Fact]
+    public void WhatComesAllTheSameAfterMyHandsIsAsTold()
+    {
+        var keys = Aiming();
+        keys.Hands(true);
+        keys.Fired();
+        Assert.Empty(keys.Take(700));
+        Assert.Equal((0.9, 4.8), Dark(keys, 700));
+
+        // And of one that nothing more is heard of nothing is said.
+        keys = Aiming();
+        keys.Hands(true);
+        Assert.Empty(keys.Take(600 + FightKeys.AnswerMs));
+        keys.Answer(new(0, (byte)FightRefusal.HandsBusy, 40), 1_700);
+        Assert.Empty(keys.Take(1_700));
+        Assert.Equal((0, 4), Dark(keys, 1_700));
+
+        // One that waits for the pause when the hands are put to work is shown no aim for longer than a picture.
+        keys = AfterAShot();
+        PressHeavy(keys, 700);
+        keys.Hands(true);
+        keys.Take(1_000);
+        keys.Hands(true);
+        Assert.Null(keys.Aim);
+    }
+
+    // Once a picture, by the question that the keys, the body and the word ask too.
+    [Fact]
+    public void TheMatchAsksForTheHandsBesideTheFeet()
+    {
+        var fight = ClientProject.RepoFile("client", "Match.Fight.cs").ReplaceLineEndings("\n");
+        Assert.Contains("== Movement.Still, now);\n        fight.Hands(HandsAreBusy);\n        if (fight.Aim != aimShown)", fight, StringComparison.Ordinal);
+    }
+
+    // Esc lets go of the mark and not of the aim: nobody is there when it is done, and the server says so then. The window ends nothing of itself.
+    [Fact]
+    public void ToLetGoOfTheMarkEndsItWhenItIsDone()
+    {
+        var (keys, mark, says) = (Aiming(), new MarkHeld(), new GameSays());
+        mark.Take([new(7, new State(0, 0, 0), Marked: true)], 0);
+        Assert.Equal(EscDoes.Unmarks, GuiKeys.Esc(false, false, false, false, false, false, mark.Holds(200)));
+        Assert.NotNull(mark.LetGo(200));
+        for (var ms = 200L; ms <= 700; ms += 50)
+        {
+            says.LookAtMark(mark.Target is not null, ms);
+            Assert.Empty(keys.Take(ms));
+            Assert.Equal(new OwnAim(Heavy, 0, 600), keys.Aim);
+        }
+
+        keys.Answer(new(0, (byte)FightRefusal.Stopped, 33), 750);
+        Assert.Equal([NoAim(0, FightRefusal.Stopped)], keys.Take(750));
+        says.Take(NoAim(0, FightRefusal.Stopped), 750);
+        says.LookAtMark(false, 760);
+        Assert.Equal(new Word(WordKind.NotFired, (int)FightRefusal.Stopped), says.Now(760));
+        Assert.Null(keys.Aim);
+    }
+
+    // A click on another ends no aim. Till the server has answered nobody here says at whom it goes: the burst is shown as told, and it alone knows.
+    [Fact]
+    public void AClickOnAnotherLeavesTheAimAndTheServerSaysAtWhom()
+    {
+        var (keys, mark) = (Aiming(), new MarkHeld());
+        mark.Take([new(7, new State(0, 0, 0), Marked: true)], 0);
+        Assert.Equal(new Mark(8), mark.Click(8, 500));
+        Assert.Equal((true, 0), (mark.Holds(500), mark.FiredAt(500)));
+        Assert.Empty(keys.Take(600));
+        Assert.Equal(new OwnAim(Heavy, 0, 600), keys.Aim);
+
+        // It was fired at 8 before a state had shown that 8 is marked.
+        ShotsShown shots = new();
+        shots.Take(new ShotsTold(6, [new(1, 8, (byte)Heavy, 2, 6)]), 1, 650);
+        keys.Fired();
+        Assert.Null(keys.Aim);
+        Assert.Equal(7, mark.Target?.PlayerId);
+        Assert.NotEmpty(shots.Now(650));
+        Assert.All(shots.Now(650), s => Assert.Equal((1, 8), (s.Shooter, s.Target)));
+        Assert.Equal(8, shots.FiresLongAt(1, 650));
+
+        // And 2 may be pressed as soon as another is asked for: the server has the click first.
+        var fight = ClientProject.RepoFile("client", "Match.Fight.cs").ReplaceLineEndings("\n");
+        var known = fight[fight.IndexOf("private FightRefusal WhyNotAim(long now) =>", StringComparison.Ordinal)..];
+        Assert.Contains("!markHeld.Holds(now) ? FightRefusal.NobodyMarked", known[..known.IndexOf(';', StringComparison.Ordinal)], StringComparison.Ordinal);
+    }
+
     // The match: an aim is no shot, a step is asked for by how fast he goes, and a way that is asked for stops the press here.
     [Fact]
     public void TheMatchTellsAnAimFromAShot()

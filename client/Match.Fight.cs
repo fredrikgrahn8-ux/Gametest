@@ -125,6 +125,7 @@ public partial class Match
         }
 
         fight.Feet(Signature.MovementFromSpeed((int)Math.Round(OwnSpeed() * 100)) == Movement.Still, now);
+        fight.Hands(HandsAreBusy);
         if (fight.Aim != aimShown)
         {
             aimShown = fight.Aim;

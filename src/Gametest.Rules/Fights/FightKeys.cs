@@ -31,8 +31,9 @@ public readonly record struct OwnAim(FightAbility For, long FromMs, long GoesAtM
 /// <remarks>
 /// Actions and heavy shots have one pause between them, and each ability has its own recovery beside it: a key is dark for the longer of
 /// the two. A press of a heavy shot that goes is the beginning of an <see cref="Aim"/>, which ends when the shot is told
-/// (<see cref="Fired"/>), when the server says that it came to nothing, or here: by a step of the player's own (<see cref="Feet"/>), by a
-/// fall or a logout (<see cref="Falls"/>), when all are made whole (<see cref="MadeWhole"/>), or when nothing more is heard of it.
+/// (<see cref="Fired"/>), when the server says that it came to nothing, or here: by a step of the player's own (<see cref="Feet"/>), by
+/// hands that are put to work (<see cref="Hands"/>), by a fall or a logout (<see cref="Falls"/>), when all are made whole
+/// (<see cref="MadeWhole"/>), or when nothing more is heard of it.
 /// </remarks>
 /// <param name="figures">The figures of the fight, as the server told them.</param>
 public sealed class FightKeys(FightFigures figures)
@@ -168,6 +169,13 @@ public sealed class FightKeys(FightFigures figures)
             aimed = its with { IsShown = stand || stoodAtMs < its.PressedAtMs };
         }
     }
+
+    /// <summary>
+    /// Whether the player's own hands are at work, once a picture. Then the aim that is shown is over, at once: the player ends it himself,
+    /// and the keys wait as they did. What the server says of it is said when it comes.
+    /// </summary>
+    /// <param name="areBusy">Whether they are.</param>
+    public void Hands(bool areBusy) => aimed = areBusy && aimed is { } its ? its with { IsShown = false } : aimed;
 
     /// <summary>The server tells of the player's own heavy shot: it went, and the aim is over.</summary>
     public void Fired() => aimed = null;
