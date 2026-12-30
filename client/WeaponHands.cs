@@ -379,6 +379,7 @@ public partial class WeaponHands : SkeletonModifier3D
         leans = (raised * leans).Normalized();
 
         var turned = (aim * now.Turned).Normalized();
+        // A turn that is made of so many has to be made one of length 1 again: once in some million pictures it is not near enough, and the engine then refuses it and draws that picture without the hands on the weapon.
         var chest = Quaternion.Identity;
         for (var i = 0; i < spine.Length; i++)
         {
@@ -389,12 +390,12 @@ public partial class WeaponHands : SkeletonModifier3D
             {
                 // The hips are turned to where one goes, and the back is on the way from there to the aim: the turn is carried up by each joint, up to what the chest follows, and is not the movement's own.
                 var left = new Quaternion(Vector3.Up, legs.Left(i, spine.Length));
-                chest = leans * left * Quaternion.Identity.Slerp(turned, (i + 1f) / spine.Length) * Quaternion.Identity.Slerp((left.Inverse() * animated).Normalized(), now.Lively);
+                chest = (leans * left * Quaternion.Identity.Slerp(turned, (i + 1f) / spine.Length) * Quaternion.Identity.Slerp((left.Inverse() * animated).Normalized(), now.Lively)).Normalized();
                 Turn(skeleton, spine[i], chest);
                 continue;
             }
 
-            chest = leans * Quaternion.Identity.Slerp(turned, (i + 1f) / spine.Length) * Quaternion.Identity.Slerp(animated.Normalized(), now.Lively);
+            chest = (leans * Quaternion.Identity.Slerp(turned, (i + 1f) / spine.Length) * Quaternion.Identity.Slerp(animated.Normalized(), now.Lively)).Normalized();
             Turn(skeleton, spine[i], chest);
         }
 
@@ -402,12 +403,12 @@ public partial class WeaponHands : SkeletonModifier3D
         // How the weapon goes with the upper body. Let down it hangs from the chest and goes with it, also when that follows the legs, and so do the elbows. Ready it is in the shoulder and points where the figure faces: it hangs by a tenth, which is
         // not turned with the legs, and goes for the rest with the lean into a start or a stop alone. At the eye it goes with neither, for it points at the mark: only up and down, as the whole upper body does.
         var share = body.Turned is { Active: true } follow ? new Quaternion(Vector3.Up, follow.Chest) : Quaternion.Identity;
-        var carried = raised * Quaternion.Identity.Slerp(share, Math.Clamp((now.Hangs - 0.1f) / 0.9f, 0, 1));
+        var carried = (raised * Quaternion.Identity.Slerp(share, Math.Clamp((now.Hangs - 0.1f) / 0.9f, 0, 1))).Normalized();
         var follows = Quaternion.Identity.Slerp((chest * (share * wanted).Inverse()).Normalized(), now.Hangs) * carried;
         var into = new Quaternion(Vector3.Back, Mathf.DegToRad(LeansInto.Right)) * new Quaternion(Vector3.Right, Mathf.DegToRad(LeansInto.Ahead));
         var goes = Quaternion.Identity.Slerp(into, (1 - now.Hangs) * (1 - now.Sighted)) * follows.Normalized().Slerp(raised, now.Sighted);
         weaponNow = new Transform3D(new Basis(goes * aim * now.Weapon), chestAt + (chest * now.WeaponAt));
-        PlaceHead(skeleton, raised * aim, seconds);
+        PlaceHead(skeleton, (raised * aim).Normalized(), seconds);
         weapon.GlobalTransform = skeleton.GlobalTransform * weaponNow;
 
         var (rightUp, leftUp) = Bearing.Shrug > 0 ? (new Quaternion(Vector3.Forward, Mathf.DegToRad(Bearing.Shrug)), new Quaternion(Vector3.Back, Mathf.DegToRad(Bearing.Shrug))) : (Quaternion.Identity, Quaternion.Identity);
@@ -433,6 +434,7 @@ public partial class WeaponHands : SkeletonModifier3D
         {
             var free = 1 - now.Sighted;
             looks = new Quaternion(Vector3.Up, Mathf.DegToRad(Bearing.Left * free)) * looks * new Quaternion(Vector3.Right, -Mathf.DegToRad(Bearing.Up * free));
+            looks = looks.Normalized();
         }
 
         var root = skeleton.GetBoneGlobalPose(neck).Origin;
