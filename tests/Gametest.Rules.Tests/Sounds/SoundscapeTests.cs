@@ -348,6 +348,11 @@ public class SoundscapeTests
 
         // All else is as in a window by itself from the turn on; only the feet come down when they do, for nobody listened to them.
         Assert.Equal(alone[from..].Select(ButSteps), turned[from..].Select(ButSteps));
+        var (steps, stepsAlone) = (Steps(turned), Steps(alone));
+        Assert.True(steps > 0, "no step is heard after the turn");
+        Assert.InRange(steps, stepsAlone - 1, stepsAlone + 1);
+
+        int Steps(List<SoundFrame> frames) => frames[from..].SelectMany(f => f.Blows).Count(b => b.Sound == Sound.StepGravel);
 
         static string ButSteps(SoundFrame frame) => Told(frame with { Blows = [.. frame.Blows.Where(b => b.Sound != Sound.StepGravel)] });
     }
