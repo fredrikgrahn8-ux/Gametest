@@ -4,13 +4,9 @@ using Gametest.Logic.Outposts;
 
 namespace Gametest.Logic.Tests.Outposts;
 
-/// <summary>The outpost's plan: that one gets where one is going, in a heavy suit and two abreast, and that the rules and the file of places agree with it.</summary>
+/// <summary>The outpost's plan: that one gets where one is going, and that the rules and the file of places agree with it.</summary>
 public class OutpostPlanTests
 {
-    // The grid that ways are looked for on, in centimetres.
-    private const int Cell = 20;
-    private const int Half = 6_400 / Cell;
-
     [Fact]
     public void TheRulesPlacesAreThePlans()
     {
@@ -59,18 +55,6 @@ public class OutpostPlanTests
         var stand = OutpostPlan.Stands.First(s => s.Name == place);
         Assert.True(OutpostPlan.HasRoom(stand.XCm, stand.ZCm), place);
         Assert.InRange(OutpostPlan.Solids.Where(s => s.Of == solid).Min(s => s.On.From(stand.XCm, stand.ZCm)), least, most);
-    }
-
-    [Theory]
-    [InlineData("board", OutpostPlan.BodyCm)]
-    [InlineData("counter", OutpostPlan.BodyCm)]
-    [InlineData("locker", OutpostPlan.BodyCm)]
-    [InlineData("gate", 2 * OutpostPlan.BodyCm)]
-    [InlineData("bank", OutpostPlan.BodyCm)]
-    public void AHeavySuitGetsFromTheLandToEachPlace(string place, int bodyCm)
-    {
-        var stand = OutpostPlan.Stands.First(s => s.Name == place);
-        Assert.Contains((stand.XCm / Cell, stand.ZCm / Cell), Reached((6_200 / Cell, -2_500 / Cell), bodyCm));
     }
 
     /// <summary>The evening's ways, each a row of points: straight where that is said, and else with the one bend that a house in between asks for.</summary>
@@ -142,14 +126,6 @@ public class OutpostPlanTests
     }
 
     [Fact]
-    public void TwoMeetInTheYardOnTheWayToTheCounterAndTheLockers()
-    {
-        var reached = Reached((6_200 / Cell, -2_500 / Cell), 2 * OutpostPlan.BodyCm);
-        Assert.Contains((-500 / Cell, 700 / Cell), reached);
-        Assert.Contains((-1_000 / Cell, -2_000 / Cell), reached);
-    }
-
-    [Fact]
     public void EveryDoorIsWideEnoughAndHasRoomBeforeIt()
     {
         foreach (var door in OutpostPlan.Doors)
@@ -170,25 +146,4 @@ public class OutpostPlanTests
     }
 
     private static string Root([CallerFilePath] string here = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", ".."));
-
-    /// <summary>All the cells that a round body gets to from one.</summary>
-    private static HashSet<(int X, int Z)> Reached((int X, int Z) from, int bodyCm)
-    {
-        var reached = new HashSet<(int X, int Z)> { from };
-        var next = new Queue<(int X, int Z)>(reached);
-        while (next.TryDequeue(out var here))
-        {
-            foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
-            {
-                var there = (X: here.X + dx, Z: here.Z + dz);
-                if (Math.Abs(there.X) <= Half && Math.Abs(there.Z) <= Half && !reached.Contains(there) && OutpostPlan.HasRoom(there.X * Cell, there.Z * Cell, bodyCm))
-                {
-                    reached.Add(there);
-                    next.Enqueue(there);
-                }
-            }
-        }
-
-        return reached;
-    }
 }

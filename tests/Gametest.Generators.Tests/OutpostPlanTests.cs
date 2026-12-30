@@ -2,13 +2,38 @@ using System.Numerics;
 
 namespace Gametest.Generators.Tests;
 
-/// <summary>What is drawn of the outpost keeps to its plan. The plan itself is tested with the rules (Gametest.Logic.Tests), where the mutation run sees it.</summary>
+/// <summary>What is drawn of the outpost keeps to its plan, and a heavy suit and two abreast get about in it. The rest of the plan is tested with the rules (Gametest.Logic.Tests), where the mutation run sees it.</summary>
 public class OutpostPlanTests
 {
+    // The grid that ways are looked for on, in centimetres.
+    private const int Cell = 20;
+    private const int Half = 6_400 / Cell;
+
     // A person's own height, with a hand's breadth over it.
     private const float HeadMetres = 1.95f;
 
     private static readonly Func<double, double, double> Slope = OutpostSlope.Height;
+
+    // These two stand here because the mutation run runs all of the Logic tests for each change in the plan, and these take half a minute.
+    [Theory]
+    [InlineData("board", OutpostPlan.BodyCm)]
+    [InlineData("counter", OutpostPlan.BodyCm)]
+    [InlineData("locker", OutpostPlan.BodyCm)]
+    [InlineData("gate", 2 * OutpostPlan.BodyCm)]
+    [InlineData("bank", OutpostPlan.BodyCm)]
+    public void AHeavySuitGetsFromTheLandToEachPlace(string place, int bodyCm)
+    {
+        var stand = OutpostPlan.Stands.First(s => s.Name == place);
+        Assert.Contains((stand.XCm / Cell, stand.ZCm / Cell), Reached((6_200 / Cell, -2_500 / Cell), bodyCm));
+    }
+
+    [Fact]
+    public void TwoMeetInTheYardOnTheWayToTheCounterAndTheLockers()
+    {
+        var reached = Reached((6_200 / Cell, -2_500 / Cell), 2 * OutpostPlan.BodyCm);
+        Assert.Contains((-500 / Cell, 700 / Cell), reached);
+        Assert.Contains((-1_000 / Cell, -2_000 / Cell), reached);
+    }
 
     /// <summary>Where one may go nothing hangs so low that one walks into it, and nothing stands that the plan does not have.</summary>
     [Fact]
@@ -64,6 +89,27 @@ public class OutpostPlanTests
             Assert.InRange(way.Length(), 0.4f, 0.7f * lamp.Reach);
             Assert.InRange(MathF.Acos(Vector3.Dot(Vector3.Normalize(way), lamp.Way)) * 180 / MathF.PI, 0, 0.75f * lamp.Spread);
         }
+    }
+
+    /// <summary>All the cells that a round body gets to from one.</summary>
+    private static HashSet<(int X, int Z)> Reached((int X, int Z) from, int bodyCm)
+    {
+        var reached = new HashSet<(int X, int Z)> { from };
+        var next = new Queue<(int X, int Z)>(reached);
+        while (next.TryDequeue(out var here))
+        {
+            foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+            {
+                var there = (X: here.X + dx, Z: here.Z + dz);
+                if (Math.Abs(there.X) <= Half && Math.Abs(there.Z) <= Half && !reached.Contains(there) && OutpostPlan.HasRoom(there.X * Cell, there.Z * Cell, bodyCm))
+                {
+                    reached.Add(there);
+                    next.Enqueue(there);
+                }
+            }
+        }
+
+        return reached;
     }
 }
 
