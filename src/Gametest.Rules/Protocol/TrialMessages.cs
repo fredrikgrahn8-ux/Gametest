@@ -43,4 +43,7 @@ public enum TrialHit : byte
 
     /// <summary><i>Controlled Burst</i>, in a world with a fight.</summary>
     ControlledBurst = 2,
+
+    /// <summary><i>Covering Fire</i>, in a world with a fight.</summary>
+    CoveringFire = 3,
 }

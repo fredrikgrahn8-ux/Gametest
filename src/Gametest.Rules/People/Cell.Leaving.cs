@@ -39,7 +39,7 @@ public sealed partial class Cell
 
     /// <summary>
     /// A member asks to log out, or to stay. The clock starts at the ask, and what it pressed in a fight and waits is refused
-    /// (<see cref="Press"/>); asked again while it counts, it goes on as it was.
+    /// (<see cref="Press"/>), and an aim it took is let go of; asked again while it counts, it goes on as it was.
     /// Ignored without <see cref="LogOut"/>, for one who is down or whose window is gone, and for one who is not a member.
     /// </summary>
     /// <param name="playerId">The player.</param>

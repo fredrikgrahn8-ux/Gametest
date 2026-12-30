@@ -144,6 +144,52 @@ public partial class CellHostFightTests
         IEnumerable<FightShot> Shots() => server.All<ShadowCopies>(Subjects.Cell(2, "shadows")).SelectMany(l => l.Shots ?? []);
     }
 
+    // An aim that goes, one that a step breaks, and one whose mark is let go of: each is answered at the press, and the two that came to
+    // nothing once more, without a number. The log has them all.
+    [Fact]
+    public async Task TheHostSaysHowAnAimWent()
+    {
+        var json = Json.Replace("\"recoverySeconds\": 5.5", "\"recoverySeconds\": 0.2", StringComparison.Ordinal);
+        await using var server = new OneCellServer(new MemorySaveStore(), new MemoryLedgerStore(), keepsWorld: false, cell: new Cell { Fight = new(FightFile.Parse(json), 20_261_230, json) });
+        await LocksAsync(server);
+        server.Send(new PlayerState(1, default));
+        server.Send(new PlayerState(2, default));
+        await TakesAimAsync(1);
+        await server.UntilAsync(() => Fight().Count == 2);
+
+        // The pause after it has to be over.
+        await Task.Delay(500);
+        await TakesAimAsync(2);
+        server.Send(new PlayerState(3, new(0, 20, 0)));
+        server.Send(new PlayerState(4, new(0, 20, 0)));
+        await server.UntilAsync(() => server.Told<PressAnswer>().Count == 3);
+
+        await Task.Delay(1_000);
+        await TakesAimAsync(3);
+        server.Send(new ClearMark());
+        await server.UntilAsync(() => server.Told<PressAnswer>().Count == 5);
+
+        Assert.Equal([(1, FightRefusal.None), (2, FightRefusal.None), (0, FightRefusal.Broke), (3, FightRefusal.None), (0, FightRefusal.Stopped)], server.Told<PressAnswer>().Select(a => ((int)a.Number, (FightRefusal)a.Why)));
+        var said = Fight();
+        Assert.Equal(6, said.Count);
+        var goes = server.Cell.Copies.Single(c => c.PlayerId == 1).ShotTurn;
+        Assert.InRange(goes - uint.Parse(said[0].Split(' ')[^1], CultureInfo.InvariantCulture), 0u, 2u); // a turn may be passed over
+        Assert.StartsWith("fight: player 1 takes aim, goes in turn ", said[0], StringComparison.Ordinal);
+        Assert.StartsWith("fight: player 1 at player 2, Covering Fire, ", said[1], StringComparison.Ordinal);
+        Assert.StartsWith("fight: player 1 takes aim, goes in turn ", said[2], StringComparison.Ordinal);
+        Assert.Equal("fight: player 1's aim is broken", said[3]);
+        Assert.StartsWith("fight: player 1 takes aim, goes in turn ", said[4], StringComparison.Ordinal);
+        Assert.Equal("fight: player 1's aim is stopped", said[5]);
+
+        List<string> Fight() => [.. server.Log.Where(l => l.StartsWith("fight:", StringComparison.Ordinal))];
+
+        async Task TakesAimAsync(byte number)
+        {
+            server.Send(new PressAbility((byte)FightAbility.CoveringFire, number));
+            await server.UntilAsync(() => server.Told<PressAnswer>().Any(a => a.Number == number));
+        }
+    }
+
     [Fact]
     public async Task TheHostSaysWhoFalls()
     {

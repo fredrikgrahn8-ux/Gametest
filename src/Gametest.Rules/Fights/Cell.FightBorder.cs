@@ -76,7 +76,10 @@ public sealed partial class Cell
         }
     }
 
-    /// <summary>The shots fired on other servers that hit somebody here in the last <see cref="RunFight"/>.</summary>
+    /// <summary>
+    /// The shots fired on other servers that hit somebody here in the last <see cref="RunFight"/>, each with the harm it did here, where
+    /// it is known how hot the one is who was hit.
+    /// </summary>
     /// <returns>The shots, until the next run.</returns>
     public IReadOnlyList<FightShot> ShotsFelt() => shotsFelt;
 
@@ -240,8 +243,8 @@ public sealed partial class Cell
             }
             else if (members.TryGetValue(shot.At, out var member) && !InTown(member.State))
             {
-                fightTurn!.Take(turn, fighters[shot.At], shot.Who, shot.HarmTenths, (FightAbility)shot.Ability, fightEvents);
-                shotsFelt.Add(shot);
+                var worth = fightTurn!.Take(turn, fighters[shot.At], shot.Who, shot.HarmTenths, (FightAbility)shot.Ability, fightEvents);
+                shotsFelt.Add(shot with { HarmTenths = worth });
                 var seen = shot with { HarmTenths = 0, Heft = stands[shot.At].Left > 0 ? shot.Heft : (byte)0 };
                 shotsToTell.Add(seen);
                 GoesPast(seen, SoundOf(KeyOf(seen)) is { } sound ? new(sound.XCm, sound.ZCm, 0) : member.State, member.State);

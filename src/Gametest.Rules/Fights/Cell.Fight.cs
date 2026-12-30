@@ -49,7 +49,8 @@ public sealed partial class Cell
         foreach (var (playerId, member) in members)
         {
             var he = fighters[playerId];
-            he.Movement = HowMoves(member);
+            he.Movement = MustStand(playerId, he) && member.MostMoved is { } most ? most : HowMoves(member);
+            member.ForgetMostMoved();
             stands[playerId] = (member.State, he.SuitTenths + he.BodyTenths);
         }
 
@@ -80,6 +81,10 @@ public sealed partial class Cell
                 ShotIsLoud(told.Who, members[told.Who].State, turn);
                 Tells(told);
             }
+            else if (told.Kind == FightEventKind.Began)
+            {
+                members[told.Who].AimBeganAt = members[told.Who].State;
+            }
         }
 
         RememberShots(turn);
@@ -88,6 +93,10 @@ public sealed partial class Cell
         foreach (var (playerId, member) in members)
         {
             ShowHarm(playerId, member, turn);
+            if (fighters[playerId].Aims is null)
+            {
+                member.AimBeganAt = null;
+            }
         }
 
         return fightEvents;
@@ -239,9 +248,16 @@ public sealed partial class Cell
         if (Trial is not null)
         {
             var by = member.SawUp.Contains(shot.Who) ? PlaceOf(shot.Who) : (byte)0;
-            FallsInTrial(playerId, member, turn, shot.Ability == FightAbility.ControlledBurst ? TrialHit.ControlledBurst : TrialHit.Unknown, by);
+            FallsInTrial(playerId, member, turn, NameOf(shot.Ability), by);
         }
     }
+
+    private static TrialHit NameOf(FightAbility? ability) => ability switch
+    {
+        FightAbility.ControlledBurst => TrialHit.ControlledBurst,
+        FightAbility.CoveringFire => TrialHit.CoveringFire,
+        _ => TrialHit.Unknown,
+    };
 
     // What stands between two in the turn that is run. All or nothing, until cover has degrees.
     private sealed class FightGround(Cell cell) : IFightGround

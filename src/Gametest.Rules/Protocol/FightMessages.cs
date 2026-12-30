@@ -9,7 +9,7 @@ namespace Gametest.Rules.Protocol;
 /// player goes to another cell server while it waits or is on its way: that one never went. In every other world it is ignored.
 /// </summary>
 /// <param name="Ability">A <see cref="FightAbility"/> as a byte; a number nobody knows is refused.</param>
-/// <param name="Number">The player's own number of the press, which comes back in the answer. It may go round.</param>
+/// <param name="Number">The player's own number of the press, from 1, which comes back in the answer. It may go round, from 255 to 1.</param>
 [MessagePackObject]
 public sealed record PressAbility(
     [property: Key(0)] byte Ability,
@@ -17,10 +17,13 @@ public sealed record PressAbility(
 
 /// <summary>
 /// Server to client, reliable, to the presser only: whether a press went. It comes in the turn that is decided in: at once, or, for a
-/// press that is kept since it came a little too early or since its player was still seen to run, when it goes or is given up.
+/// press that is kept since it came a little too early or since its player was still seen to run or to move, when it goes or is given up.
+/// A heavy shot goes when its aim begins. If that aim comes to nothing by a step of the player's own or for want of anybody to hit, this
+/// comes a second time, with the number 0. That the shot went is told by the shot (<see cref="ShotsTold"/>), and an aim that ends
+/// since its player falls, is made whole or asks to log out is not told of here.
 /// </summary>
-/// <param name="Number">The number of the press.</param>
-/// <param name="Why">Why it did not go, a <see cref="FightRefusal"/> as a byte; 0 when it went.</param>
+/// <param name="Number">The number of the press, from 1; 0 for the player's aim.</param>
+/// <param name="Why">Why it did not go, a <see cref="FightRefusal"/> as a byte; 0 when it went. Of an aim <see cref="FightRefusal.Broke"/> or <see cref="FightRefusal.Stopped"/>.</param>
 /// <param name="TurnsLeft">Server turns until this ability can go again, as far as waiting goes; 0 when it can now, or never.</param>
 [MessagePackObject]
 public sealed record PressAnswer(

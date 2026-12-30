@@ -65,7 +65,7 @@ public partial class Match
 
     // What the server would say, as far as it can be seen here, in the order that it asks. How fast one goes is measured, as there, and
     // not read off the keys: whoever carries much runs slower, and may fire. There it is
-    // known a little later than here, and whoever has just stopped is waited for (Cell.StopsRunningTurns).
+    // known a little later than here, and whoever has just stopped is waited for (Cell.StopsTurns).
     private FightRefusal WhyNot(long now) =>
         !leaving.MayShoot(serverTurn) ? FightRefusal.Pause
         : downed ? FightRefusal.Down

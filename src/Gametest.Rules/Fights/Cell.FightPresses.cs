@@ -1,3 +1,4 @@
+using Gametest.Logic;
 using Gametest.Logic.Fights;
 using Gametest.Rules.Protocol;
 
@@ -9,17 +10,31 @@ namespace Gametest.Rules;
 //
 // Of what was handed over the rules alone say whether it went: they let go of a mark on one who is down first of all, and what was
 // asked of the fighter before that may not hold any more.
+//
+// A press on a heavy that goes is the beginning of an aim. If that ends without a shot, the one who aims is answered once more, without
+// a number. An aim that goes is told as a shot, and one that a fall or a logout ends has no answer.
 public sealed partial class Cell
 {
     /// <summary>
-    /// How many turns a press at a run waits for states that show a run no more, before it is refused; at most as long as any press
-    /// is kept. How fast one goes is reckoned from the last two states that came, and those are up to a tenth of a second old and more
-    /// when the line is slow: whoever stops running and fires in the same movement would else be refused for what he did before it.
+    /// How many turns a press at a run waits for states that show a run no more, and a press on a heavy for states that show no step at
+    /// all, before it is refused; at most as long as any press is kept. How fast one goes is reckoned from states that have come, and
+    /// those are up to a tenth of a second old and more when the line is slow: whoever stops and fires in the same movement would else
+    /// be refused for what he did before it.
     /// </summary>
-    public const int StopsRunningTurns = 3;
+    public const int StopsTurns = 3;
 
-    // The most answers a person is sent in a turn: one to what he had waiting, and the rest to what never waits.
+    /// <summary>
+    /// How far from the place where his aim began one may be, in centimetres along the ground, and still stand there. Farther off he has
+    /// taken a step, and the aim breaks as for any other, whether he went there in one way or in many small ones. It is less than a step,
+    /// and more than any place is told wrong by.
+    /// </summary>
+    public const int AimHoldsWithinCm = 40;
+
+    // The most answers a person's presses are given in a turn: one to what he had waiting, and the rest to what never waits.
     private const int FewAnswers = 4;
+
+    // Instead of the number of a press, when it is his aim that is answered: a client counts its presses from 1.
+    private const byte TheAim = 0;
 
     // The press that each has waiting, by who it is, so that they are judged in the same order everywhere.
     private readonly SortedDictionary<int, KeptPress> kept = [];
@@ -38,10 +53,11 @@ public sealed partial class Cell
     /// <summary>
     /// A member presses an ability: it is judged in the next <see cref="RunFight"/>. One that comes too early, but no more than the
     /// file's time for it (<see cref="FightFigures.PressKeptTurns"/>), waits there until it can go, and so does one at somebody who is
-    /// on his way between two servers. One who still runs, as far as is known here, has <see cref="StopsRunningTurns"/> to be seen to
-    /// have stopped. Whatever else is pressed meanwhile is refused and forgotten. An ability that is not open is
-    /// refused as such and never stands in the way of another. A logout that was asked for is broken off, whatever comes of the press.
-    /// Ignored without <see cref="Fight"/> and for one who is not a member.
+    /// on his way between two servers. One who still runs, or moves at all when it is a heavy he presses, as far as is known here, has
+    /// <see cref="StopsTurns"/> to be seen to have stopped, and so has one who presses a heavy and has just come here, of whom nobody
+    /// knows yet how he moves. Whatever else is pressed meanwhile is refused and forgotten. An ability that is not open is refused as
+    /// such and never stands in the way of another. A logout that was asked for is broken off, whatever comes of the press. Ignored
+    /// without <see cref="Fight"/> and for one who is not a member.
     /// </summary>
     /// <param name="playerId">The player.</param>
     /// <param name="ability">A <see cref="FightAbility"/> as a byte; it may be a number nobody knows.</param>
@@ -62,7 +78,10 @@ public sealed partial class Cell
         }
     }
 
-    /// <summary>What the last <see cref="RunFight"/> has to answer: each press that went or was refused in it. One that waits has no answer yet.</summary>
+    /// <summary>
+    /// What the last <see cref="RunFight"/> has to answer: each press that went or was refused in it, and each aim that came to nothing.
+    /// A press that waits has no answer yet.
+    /// </summary>
     /// <returns>The answers, each for the one who pressed, until the next run.</returns>
     public IReadOnlyList<(int PlayerId, PressAnswer Answer)> AnswersToTell() => answers;
 
@@ -71,7 +90,12 @@ public sealed partial class Cell
     public IReadOnlyList<int> StoppedByTown() => stoppedByTown;
 
     // Which abilities one may press. The others are not in the game yet.
-    private static bool IsOpen(FightAbility ability) => ability == FightAbility.ControlledBurst;
+    private static bool IsOpen(FightAbility ability) => ability is FightAbility.ControlledBurst or FightAbility.CoveringFire;
+
+    private bool IsHeavy(FightAbility ability) => Fight!.Figures.Of(ability)?.Kind == FightKind.Heavy;
+
+    // One who aims, or waits to, is asked for every step he has taken since the last run, and all others for how they move now.
+    private bool MustStand(int playerId, Fighter he) => he.Aims is not null || (kept.TryGetValue(playerId, out var press) && IsHeavy(press.Ability));
 
     // Refused in the next run, and forgotten. More of them than are answered in a turn are forgotten at once.
     private void NeverWaits(int playerId, KeptPress press)
@@ -84,9 +108,15 @@ public sealed partial class Cell
         }
     }
 
-    // One who asks to log out has let go of what he pressed: it is told the pause, and nothing goes off while the clock counts.
+    // One who asks to log out has let go of what he pressed: it is told the pause, and nothing goes off while the clock counts. An aim
+    // costs him nothing then, and he is not told of it, for he has ended it himself.
     private void DropsPress(int playerId)
     {
+        if (fighters.TryGetValue(playerId, out var he))
+        {
+            he.LetAimGo();
+        }
+
         if (kept.Remove(playerId, out var press))
         {
             NeverWaits(playerId, press);
@@ -151,12 +181,19 @@ public sealed partial class Cell
         }
 
         var figures = Fight!.Figures;
-        var why = fighters[playerId].MayPress(press.Ability, turn, figures);
+        var he = fighters[playerId];
+        var why = he.MayPress(press.Ability, turn, figures);
+        var stands = he.Movement == Movement.Still && members[playerId].ShowsHowItMoves;
+        if (IsHeavy(press.Ability) && !stands && why is FightRefusal.None or FightRefusal.Runs or FightRefusal.Pause or FightRefusal.Recovers)
+        {
+            why = FightRefusal.Moves; // whoever runs is told so too: to run no more is not enough
+        }
+
         var until = press.Turn + (uint)figures.PressKeptTurns;
-        if (why == FightRefusal.Runs)
+        if (why is FightRefusal.Runs or FightRefusal.Moves)
         {
             // He may have stopped just now: it waits to be seen, unless something else holds it longer than it is kept.
-            var stops = press.Turn + (uint)Math.Min(StopsRunningTurns, figures.PressKeptTurns);
+            var stops = press.Turn + (uint)Math.Min(StopsTurns, figures.PressKeptTurns);
             return turn < stops && GoesFrom(playerId, press.Ability) <= until ? null : why;
         }
 
@@ -172,16 +209,21 @@ public sealed partial class Cell
         }
 
         // Nor does anything go at one who is between two servers, for there is nobody to hit: it waits for him as for a pause.
-        var waits = why == FightRefusal.None ? IsOnHisWay(fighters[playerId].Marked) : GoesFrom(playerId, press.Ability) <= until;
+        var waits = why == FightRefusal.None ? IsOnHisWay(he.Marked) : GoesFrom(playerId, press.Ability) <= until;
         return waits ? null : why;
     }
 
-    // After the run: what came of those that were handed over, and how long each now has to wait.
+    // After the run: what came of those that were handed over, which aims came to nothing, and how long each now has to wait. A heavy that
+    // goes off was answered when its aim began: nothing of his waits then, for whatever is pressed during an aim is refused at once.
     private void AnswerPresses(uint turn)
     {
         foreach (var told in fightEvents)
         {
-            if (told.Kind is FightEventKind.Went or FightEventKind.Refused && kept.Remove(told.Who, out var press))
+            if (told is { Ability: { } aimed, Kind: FightEventKind.Broke or FightEventKind.Stopped })
+            {
+                decided.Add((told.Who, new(aimed, TheAim, turn), told.Kind == FightEventKind.Broke ? FightRefusal.Broke : FightRefusal.Stopped));
+            }
+            else if (told.Kind is FightEventKind.Went or FightEventKind.Began or FightEventKind.Refused && kept.Remove(told.Who, out var press))
             {
                 decided.Add((told.Who, press, told.Why));
             }
@@ -216,7 +258,8 @@ public sealed partial class Cell
         }
     }
 
-    // The turn from which an action is not held up by the pause nor by its own recovery. Every open ability is an action.
+    // The turn from which an action is not held up by the pause nor by its own recovery. Every open ability is an action or a
+    // heavy, and these share one pause.
     private uint GoesFrom(int playerId, FightAbility ability)
     {
         var he = fighters[playerId];

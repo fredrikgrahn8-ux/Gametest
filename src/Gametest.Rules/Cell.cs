@@ -2366,8 +2366,9 @@ public sealed partial class Cell
             return heard;
         }
 
+        var credited = 0u;
         if ((heard == UpdateResult.Refused ? StepVerdict.TooFast
-            : Judge(member.State, wait is null ? member.LastTurn : null, message, member.Credit, CarriedG(playerId))) is { } refusedStep)
+            : Judge(member.State, wait is null ? member.LastTurn : null, message, member.Credit, CarriedG(playerId), out credited)) is { } refusedStep)
         {
             refusal = member.Refusals.Refuse(refusedStep, Turn, playerId, BackTo(member.State, member.LastTurn, wait, message.Turn));
             return UpdateResult.Refused;
@@ -2379,7 +2380,7 @@ public sealed partial class Cell
             heardFromStart.Add(playerId);
         }
 
-        member.Take(message.State, message.Turn);
+        member.Take(message.State, message.Turn, credited);
         member.Hear(message.Lamp, message.Working, message.Way, message.Strolls, Turn);
         member.HearPress(message.Press);
         StaysIfItMoves(member);
@@ -2417,7 +2418,7 @@ public sealed partial class Cell
             : null;
         var waits = wait is not null && Heard(bridge.State, wait, message.State) != UpdateResult.Updated;
         var verdict = waits ? null
-            : hasBridge ? Judge(bridge.State, bridge.LastTurn, message, bridge.Credit, 0, wentRound: true)
+            : hasBridge ? Judge(bridge.State, bridge.LastTurn, message, bridge.Credit, 0, out _, wentRound: true)
             : Stands(message.State);
         if (verdict is { } refused)
         {
@@ -2563,16 +2564,19 @@ public sealed partial class Cell
     // from a last good state with a turn is credited with no more client turns than the credit holds, and a taken one
     // spends them; the first step from a place, with no turn, is credited the most a step may take and spends none. The
     // top speed is the run, slowed by what the mover carries (a released bridge carries nothing). One who may have gone round
-    // what is solid, while no server heard it, is asked only where it ends (EndsInSolid).
-    private StepVerdict? Judge(State from, uint? fromTurn, PlayerState message, TurnCredit credit, int carriedG, bool wentRound = false)
+    // what is solid, while no server heard it, is asked only where it ends (EndsInSolid). Over how many client turns the step was judged
+    // is told too.
+    private StepVerdict? Judge(State from, uint? fromTurn, PlayerState message, TurnCredit credit, int carriedG, out uint over, bool wentRound = false)
     {
+        var elapsed = fromTurn is { } t ? message.Turn - t : StepCheck.MaxStepClientTurns;
+        over = elapsed;
         if (ground is null)
         {
             return null;
         }
 
-        var elapsed = fromTurn is { } t ? message.Turn - t : StepCheck.MaxStepClientTurns;
         var credited = fromTurn is null ? elapsed : Math.Min(elapsed, credit.Available(Turn));
+        over = Math.Min(credited, StepCheck.MaxStepClientTurns);
         var verdict = StepCheck.Check(
             ground,
             from.XCm,
@@ -2829,7 +2833,7 @@ public sealed partial class Cell
             return heard;
         }
 
-        if ((heard == UpdateResult.Refused ? StepVerdict.TooFast : Judge(bridge.State, wait is null ? bridge.LastTurn : null, message, bridge.Credit, 0)) is { } verdict)
+        if ((heard == UpdateResult.Refused ? StepVerdict.TooFast : Judge(bridge.State, wait is null ? bridge.LastTurn : null, message, bridge.Credit, 0, out _)) is { } verdict)
         {
             refusal = Refusals(playerId).Refuse(verdict, Turn, playerId, BackTo(bridge.State, bridge.LastTurn, wait, message.Turn));
             return UpdateResult.Refused;
@@ -3875,11 +3879,40 @@ public sealed partial class Cell
         public (State State, uint Turn)? Previous { get; private set; }
 
         /// <summary>
+        /// The most it moved between two states that came one after the other, of all that have come since the last run of the fight; null
+        /// when none has. So a step that is followed by a stop in the same turn is seen, which <see cref="Previous"/> does not show.
+        /// Whoever is farther than <see cref="AimHoldsWithinCm"/> from <see cref="AimBeganAt"/> has moved, however small his ways were.
+        /// </summary>
+        public Movement? MostMoved { get; private set; }
+
+        /// <summary>Where it stood when the aim it takes began; null without one.</summary>
+        public State? AimBeganAt { get; set; }
+
+        /// <summary>Whether two states of it tell here how it moves. Of one that has just come, or stood up, they do not yet.</summary>
+        public bool ShowsHowItMoves => Previous is not null;
+
+        /// <summary>The turn's fight has asked how it moved: what comes from now on is the next turn's.</summary>
+        public void ForgetMostMoved() => MostMoved = null;
+
+        /// <summary>
         /// Takes a state at a client turn no older than <see cref="LastTurn"/>. The current state becomes the previous
         /// one when the turn is newer; a state again at the same turn only replaces the current one.
         /// </summary>
-        public void Take(State state, uint turn)
+        /// <param name="state">The state.</param>
+        /// <param name="turn">The client turn it is from.</param>
+        /// <param name="over">
+        /// How many client turns the step to it was judged to take (<see cref="Judge"/>), for <see cref="MostMoved"/>. A step in no time
+        /// at all took one.
+        /// </param>
+        public void Take(State state, uint turn, uint over)
         {
+            var moved = Logic.Signature.MovementFromSpeed(SpeedCmPerSecond(State, state, Math.Max(over, 1)));
+            if (moved == Movement.Still && AimBeganAt is { } began && DistanceCm(began, state) > AimHoldsWithinCm)
+            {
+                moved = Movement.Walking;
+            }
+
+            MostMoved = MostMoved is { } most && most > moved ? most : moved;
             if (LastTurn is { } last && turn > last)
             {
                 Previous = (State, last);

@@ -200,7 +200,7 @@ public class FightKeysTests
     [InlineData(FightRefusal.Runs)]
     public void AnAnswerThatWaitedForOneToStopMovesTheKeyOnce(FightRefusal why)
     {
-        const long answered = ((Cell.StopsRunningTurns + 1) * 100) + 150;
+        const long answered = ((Cell.StopsTurns + 1) * 100) + 150;
         var keys = new FightKeys(Ours with { PauseTurns = 12, PressKeptTurns = 5 });
         var number = Press(keys, 0);
         var (shown, turned, dark) = (new List<PressShown>(), new List<long>(), false);

@@ -603,6 +603,49 @@ public class CellFightTests
         }
     }
 
+    // Also when it comes from another server, which does not know that he is overheated: what that adds has to count here, or it was no
+    // shot at all that felled him.
+    [Theory]
+    [InlineData(false, 1_000)]
+    [InlineData(false, 1_100)]
+    [InlineData(true, 1_000)]
+    [InlineData(true, 1_100)]
+    public void TheFallenIsToldWhatFelledHim(bool across, int left)
+    {
+        var at = Middle("M") with { ZCm = Middle("M").ZCm + 1_000 };
+        var hot = Abilities(1);
+        hot[FightAbility.ControlledBurst] = hot[FightAbility.ControlledBurst] with { Heat = 10_000 };
+        var figures = Ours with { Abilities = hot };
+        var cell = new Cell { Fight = World(figures), Car = true, Trial = new(new TrialRules(60, 100), _ => at) };
+        cell.Join(One, at with { XCm = at.XCm + 500 }, "abc", 1);
+        cell.Join(Two, at, "abc", 2);
+        Assert.Equal((Two, One), (cell.Mark(One, cell.Turn), cell.Mark(Two, cell.Turn)));
+        Moves(cell, One, 1, at with { XCm = at.XCm + 500 });
+        Moves(cell, One, 2, at with { XCm = at.XCm + 500 }); // it is seen to stand
+        var turn = Run(cell, 0, FullOnStill);
+        if (left > 1_000)
+        {
+            Shoots(cell, ++turn, Two); // it makes him as hot as one can be
+        }
+
+        Harms(cell, ++turn, Two, 1_300 - left);
+        if (across)
+        {
+            cell.TakeShots([new FightShot(9, 1, turn, Two, 1_000, (byte)FightAbility.CoveringFire, (byte)FightHeft.Hit)], turn + 1);
+        }
+        else
+        {
+            cell.Press(One, (byte)FightAbility.CoveringFire, 1, turn + 1);
+            turn = Run(cell, turn, 6);
+        }
+
+        Assert.False(cell.FighterOf(Two)!.IsDown);
+        Turn(cell, turn + 1);
+        var down = cell.TrialToTell().Single(t => t.PlayerId == Two).Message;
+        Assert.Equal(((byte)TrialState.Down, (byte)TrialHit.CoveringFire, across ? (byte)0 : (byte)1), (down.State, down.What, down.By));
+        Assert.All(cell.ShotsFelt(), s => Assert.Equal(left, s.HarmTenths));
+    }
+
     // One stands still 95 m off, and does not see him. He walks, is marked, and is shot before any lock is so high that his helmet warns.
     [Fact]
     public void WhoFellToOneHeNeverSawIsNotToldWho()
