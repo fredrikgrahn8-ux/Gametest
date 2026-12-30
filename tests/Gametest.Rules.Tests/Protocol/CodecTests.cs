@@ -141,7 +141,7 @@ public class CodecTests
 
         Assert.Equal(other, decoded.Others.Single());
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
-        Assert.Equal(25, fields.Length);
+        Assert.Equal(27, fields.Length);
         Assert.Equal(2, Convert.ToInt32(fields[2], CultureInfo.InvariantCulture));
         Assert.Equal(4, Convert.ToInt32(fields[3], CultureInfo.InvariantCulture));
         Assert.Equal(0, Convert.ToInt32(fields[4], CultureInfo.InvariantCulture));
@@ -998,7 +998,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsFortyEight() => Assert.Equal(48, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsFortyNine() => Assert.Equal(49, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()
@@ -1180,6 +1180,21 @@ public class CodecTests
         Assert.Null(MessagePackSerializer.Deserialize<Rarely>(MessagePackSerializer.Serialize(new object[] { 5, (byte)0, (byte)0, (byte)100, (byte)0 })).Leaves);
         var old = MessagePackSerializer.Deserialize<HandOver>(MessagePackSerializer.Serialize(new object?[] { 3, new State(1, 2, 3), null }));
         Assert.Equal((0u, false, 0u, false), (old.LeavesAt, old.Away, old.ReadyAt, old.Lamp));
+    }
+
+    [Fact]
+    public void AnAimIsToldOfAnOtherAndAnOldSenderTellsOfNone()
+    {
+        var other = new Other(5, new State(1, 2, 3), AimGoesAt: 311_999_012, AimsAtYou: true);
+        Assert.Equal(other, Codec.DecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [other]))).Players[0]);
+        Assert.Equal(27, ((object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!).Length);
+        var rarely = new Rarely(5, 0, 0, 100, 0, AimGoesAt: 311_999_012, AimsAtYou: true);
+        Assert.Equal(rarely, MessagePackSerializer.Deserialize<IMessage>(Codec.Encode(rarely)));
+
+        var old = MessagePackSerializer.Deserialize<Other>(MessagePackSerializer.Serialize(new object[] { 5, new State(1, 2, 3), (byte)0 }));
+        Assert.Equal((0u, false), (old.AimGoesAt, old.AimsAtYou));
+        var older = MessagePackSerializer.Deserialize<Rarely>(MessagePackSerializer.Serialize(new object[] { 5, (byte)0, (byte)0, (byte)100, (byte)0 }));
+        Assert.Equal((0u, false), (older.AimGoesAt, older.AimsAtYou));
     }
 
     // It goes with what changes rarely, once when it begins and once when it ends, and the client puts it together again.

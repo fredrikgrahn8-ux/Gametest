@@ -138,6 +138,19 @@ public sealed record ShotsBrought(
 }
 
 /// <summary>
+/// The last time a player was put back for a step that was no walk while it can only walk. It goes along to another cell server, so that
+/// neither puts it back for what the other has put it back for already. It never goes to a client.
+/// </summary>
+/// <param name="To">Where it was put back to; null once it has been heard from there though it was taken to another place meanwhile.</param>
+/// <param name="In">The server turn it was put back in.</param>
+/// <param name="HeardTurn">The client turn of the last state that came from it since, taken or not.</param>
+[MessagePackObject]
+public readonly record struct WalkPutBack(
+    [property: Key(0)] State? To,
+    [property: Key(1)] uint In,
+    [property: Key(2)] uint HeardTurn);
+
+/// <summary>
 /// All of a <see cref="Fighter"/> as it travels between the cell servers and lies in a save (<see cref="HandOver.Fight"/>): a
 /// <see cref="FighterSaved"/>. It never goes to a client, for it says how hot a player is and what is left of it to the tenth.
 /// Two of them are equal when all in them is, the list too.
@@ -153,6 +166,14 @@ public sealed record ShotsBrought(
 /// <param name="ReadyFrom">The server turn from which each ability is ready, the first for ability 1; fewer than there are from before a new one.</param>
 /// <param name="Marked">The player it has marked, or 0 for nobody.</param>
 /// <param name="Lock">The lock on that one, in hundredths of a percent.</param>
+/// <param name="Aims">The heavy shot the player takes aim for, a <see cref="FightAbility"/> as a byte; 0 for none.</param>
+/// <param name="AimsFrom">The server turn in which the aim began; 0 without one.</param>
+/// <param name="GoesAt">The server turn in which the shot goes; 0 without an aim.</param>
+/// <param name="OnlyWalksUntil">Before this server turn the player can only walk; it stands as it was when that is over.</param>
+/// <param name="AimBeganXCm">Where the player stood when the aim began, in centimetres east. Only in a hand-over: an aim is let go of when a save is taken up.</param>
+/// <param name="AimBeganZCm">The same in centimetres along the other axis.</param>
+/// <param name="SlowedIn">The server turn of the hit that <paramref name="OnlyWalksUntil"/> came with, from which it is counted when the player is held to the walk; 0 for none.</param>
+/// <param name="PutBack">Where the player was put back to lately for a step that was no walk; null for nowhere, and in a save.</param>
 [MessagePackObject]
 public sealed record SavedFight(
     [property: Key(0)] int SuitTenths,
@@ -165,22 +186,34 @@ public sealed record SavedFight(
     [property: Key(7)] uint Told,
     [property: Key(8)] uint[] ReadyFrom,
     [property: Key(9)] int Marked,
-    [property: Key(10)] int Lock) : IInternalMessage
+    [property: Key(10)] int Lock,
+    [property: Key(11)] byte Aims = 0,
+    [property: Key(12)] uint AimsFrom = 0,
+    [property: Key(13)] uint GoesAt = 0,
+    [property: Key(14)] uint OnlyWalksUntil = 0,
+    [property: Key(15)] int AimBeganXCm = 0,
+    [property: Key(16)] int AimBeganZCm = 0,
+    [property: Key(17)] uint SlowedIn = 0,
+    [property: Key(18)] WalkPutBack? PutBack = null) : IInternalMessage
 {
     private static readonly int Abilities = Enum.GetValues<FightAbility>().Length;
 
     /// <summary>What goes along of a fighter.</summary>
     /// <param name="saved">All of the fighter, from <see cref="Fighter.Save"/>.</param>
-    /// <returns>The same, as it travels.</returns>
+    /// <returns>The same, as it travels, without what the cell server alone knows: the places, and the turn of the hit.</returns>
     public static SavedFight Of(FighterSaved saved)
     {
         ArgumentNullException.ThrowIfNull(saved);
-        return new(saved.SuitTenths, saved.BodyTenths, saved.Heat, saved.Reckoned, saved.ActsFrom, saved.RepliesFrom, saved.ShowsUntil, saved.Told, [.. saved.ReadyFrom], saved.Marked, saved.Lock);
+        return new(
+            saved.SuitTenths, saved.BodyTenths, saved.Heat, saved.Reckoned, saved.ActsFrom, saved.RepliesFrom, saved.ShowsUntil, saved.Told, [.. saved.ReadyFrom], saved.Marked, saved.Lock,
+            saved.Aims is { } aims ? (byte)aims : (byte)0, saved.AimsFrom, saved.GoesAt, saved.OnlyWalksUntil);
     }
 
     /// <summary>What <see cref="Fighter.From"/> makes the fighter from.</summary>
     /// <returns>The same, as the rules have it.</returns>
-    public FighterSaved ToFighterSaved() => new(SuitTenths, BodyTenths, Heat, Reckoned, ActsFrom, RepliesFrom, ShowsUntil, Told, ReadyFrom, Marked, Lock);
+    public FighterSaved ToFighterSaved() => new(
+        SuitTenths, BodyTenths, Heat, Reckoned, ActsFrom, RepliesFrom, ShowsUntil, Told, ReadyFrom, Marked, Lock,
+        Aims == 0 ? null : (FightAbility)Aims, AimsFrom, GoesAt, OnlyWalksUntil);
 
     /// <summary>Whether a number can be what a body has left, in tenths of a point.</summary>
     /// <param name="tenths">The number; null, for not known, can be too.</param>
@@ -190,7 +223,8 @@ public sealed record SavedFight(
     /// <inheritdoc/>
     public bool IsValid() =>
         SuitTenths is >= 0 and <= FightFigures.MostTenths && IsBody(BodyTenths) && Heat is >= 0 and <= FightHeat.Full && Lock is >= 0 and <= FightLock.Full
-        && Marked >= 0 && ReadyFrom is not null && ReadyFrom.Length <= Abilities;
+        && Marked >= 0 && ReadyFrom is not null && ReadyFrom.Length <= Abilities
+        && (Aims == 0 || (Enum.IsDefined((FightAbility)Aims) && GoesAt > AimsFrom));
 
     /// <summary>Equal when every field is, the turns of the abilities in the same order.</summary>
     /// <param name="other">The other.</param>
@@ -199,6 +233,8 @@ public sealed record SavedFight(
         other is not null
         && (SuitTenths, BodyTenths, Heat, Reckoned, ActsFrom, RepliesFrom) == (other.SuitTenths, other.BodyTenths, other.Heat, other.Reckoned, other.ActsFrom, other.RepliesFrom)
         && (ShowsUntil, Told, Marked, Lock) == (other.ShowsUntil, other.Told, other.Marked, other.Lock)
+        && (Aims, AimsFrom, GoesAt, OnlyWalksUntil) == (other.Aims, other.AimsFrom, other.GoesAt, other.OnlyWalksUntil)
+        && (AimBeganXCm, AimBeganZCm, SlowedIn, PutBack) == (other.AimBeganXCm, other.AimBeganZCm, other.SlowedIn, other.PutBack)
         && ReadyFrom.AsSpan().SequenceEqual(other.ReadyFrom);
 
     /// <inheritdoc/>
@@ -212,6 +248,8 @@ public sealed record SavedFight(
 
         hash.Add((SuitTenths, BodyTenths, Heat, Reckoned, ActsFrom, RepliesFrom));
         hash.Add((ShowsUntil, Told, Marked, Lock));
+        hash.Add((Aims, AimsFrom, GoesAt, OnlyWalksUntil));
+        hash.Add((AimBeganXCm, AimBeganZCm, SlowedIn, PutBack));
         return hash.ToHashCode();
     }
 }

@@ -112,14 +112,18 @@ public sealed partial class Cell
     // costs him nothing then, and he is not told of it, for he has ended it himself.
     private void DropsPress(int playerId)
     {
-        if (fighters.TryGetValue(playerId, out var he))
-        {
-            he.LetAimGo();
-        }
-
+        LetsAimGo(playerId);
         if (kept.Remove(playerId, out var press))
         {
             NeverWaits(playerId, press);
+        }
+    }
+
+    private void LetsAimGo(int playerId)
+    {
+        if (fighters.TryGetValue(playerId, out var he))
+        {
+            he.LetAimGo();
         }
     }
 

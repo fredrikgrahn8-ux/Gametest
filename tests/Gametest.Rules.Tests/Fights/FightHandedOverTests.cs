@@ -13,6 +13,7 @@ public class FightHandedOverTests
 {
     private const ulong Seed = 0x9E37_79B9_7F4A_7C15;
     private const byte Burst = (byte)FightAbility.ControlledBurst;
+    private const byte Heavy = (byte)FightAbility.CoveringFire;
     private const int One = 1;
     private const int Two = 2;
     private const int Three = 3;
@@ -489,6 +490,96 @@ public class FightHandedOverTests
     }
 
     [Fact]
+    public void TwoSavedFightsThatDifferInTheAimAreNotEqual()
+    {
+        Assert.Equal(Aiming(), Aiming());
+        Assert.Equal(Aiming().GetHashCode(), Aiming().GetHashCode());
+        Assert.True(Aiming().IsValid());
+        Assert.Equal(Aiming(), Travels(new(3, default, 4, Fight: Aiming())).Fight);
+        Assert.Equal((FightAbility.CoveringFire, 14u, 20u, 21u), (Aiming().ToFighterSaved().Aims, Aiming().ToFighterSaved().AimsFrom, Aiming().ToFighterSaved().GoesAt, Aiming().ToFighterSaved().OnlyWalksUntil));
+        var saved = Aiming() with { AimBeganXCm = 0, AimBeganZCm = 0, SlowedIn = 0, PutBack = null };
+        Assert.Equal(saved, SavedFight.Of(Aiming().ToFighterSaved()));
+        Assert.Null((Aiming() with { Aims = 0 }).ToFighterSaved().Aims);
+
+        var fight = Aiming();
+        SavedFight[] others =
+        [
+            fight with { Aims = 0 }, fight with { AimsFrom = 13 }, fight with { GoesAt = 22 }, fight with { OnlyWalksUntil = 0 }, fight with { AimBeganXCm = 0 }, fight with { AimBeganZCm = 0 }, fight with { SlowedIn = 0 },
+            fight with { PutBack = null }, fight with { PutBack = fight.PutBack!.Value with { To = null } }, fight with { PutBack = fight.PutBack!.Value with { In = 1 } }, fight with { PutBack = fight.PutBack!.Value with { HeardTurn = 1 } },
+        ];
+        Assert.All(others, o => Assert.NotEqual(fight, o));
+        Assert.All(others, o => Assert.NotEqual(fight.GetHashCode(), o.GetHashCode()));
+        Assert.All(others, o => Assert.Equal(o, Travels(new(3, default, 4, Fight: o)).Fight));
+
+        // An aim is for an ability there is, and takes a turn at least.
+        SavedFight[] wrong = [fight with { Aims = 99 }, fight with { GoesAt = 14 }, fight with { GoesAt = 13 }, fight with { GoesAt = 0 }];
+        Assert.All(wrong, w => Assert.False(w.IsValid(), $"{w}"));
+        Assert.All(wrong, w => Assert.Null(Codec.TryDecodeInternal<HandOver>(Codec.EncodeInternal(new HandOver(3, default, 4, Fight: w)))));
+        Assert.True((fight with { Aims = 0, AimsFrom = 0, GoesAt = 0 }).IsValid());
+
+        static SavedFight Aiming() => new(1, 2, 3, 4, 5, 6, 7, 8, [9, 10, 11], 12, 13, Heavy, 14, 20, 21, 22, -23, 24, new(new State(25, 26, 27), 28, 29));
+    }
+
+    // Its row has eleven fields, as a build without the heavy shot wrote it.
+    [Fact]
+    public void AnOldSaveIsReadWithoutThem()
+    {
+        var (fallen, turn) = Fighting();
+        var row = RowOf(fallen, Two, turn).Player;
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(Codec.EncodeInternal(row))!;
+        var fight = (object[])fields[25];
+        Assert.Equal(19, fight.Length);
+        fields[25] = fight[..11];
+        var old = Codec.DecodeInternal<HandOver>(MessagePackSerializer.Serialize<object>(fields));
+        Assert.Equal(row, old);
+        Assert.Equal((0, 0u, 0u, 0u), (old.Fight!.Aims, old.Fight.AimsFrom, old.Fight.GoesAt, old.Fight.OnlyWalksUntil));
+
+        var cell = TakesUp(new(old, 0, 0, 0, turn), null, turn + 1, away: false);
+        var (he, was) = (cell.FighterOf(Two)!, fallen.FighterOf(Two)!);
+        Assert.Equal((null, false, was.ActsFrom, was.SuitTenths), (he.Aims, he.OnlyWalks(turn + 1), he.ActsFrom, he.SuitTenths));
+    }
+
+    // Nobody saw the turns between, so nobody was told of it: he waits as if he had fired, and it has cost him no heat.
+    [Theory]
+    [InlineData("saved")]
+    [InlineData("saved, and has no window")]
+    [InlineData("handed over again")]
+    public void AnAimIsLetGoInASave(string he)
+    {
+        var (fallen, turn) = Fighting();
+        turn = Run(fallen, turn, 60);
+        Aims(fallen, Two, AtTwo, ++turn);
+        turn = Run(fallen, turn, 1);
+        var then = fallen.FighterOf(Two)!;
+        var (heat, actsFrom, readyFrom) = (then.Heat, then.ActsFrom, then.ReadyFrom(FightAbility.CoveringFire));
+        Assert.Equal((turn - 1 + 6 + 8, turn - 1 + 55), (actsFrom, readyFrom));
+
+        Cell cell;
+        if (he == "handed over again")
+        {
+            cell = New(empty: true);
+            cell.Tick(turn + 1);
+            cell.Adopt(Travels(fallen.Release(Two)!), again: true);
+            Run(cell, turn + 1, 2);
+        }
+        else
+        {
+            var row = RowOf(fallen, Two, turn);
+            Assert.Equal(Heavy, row.Player.Fight!.Aims);
+            cell = TakesUp(row, null, turn + 2, away: he != "saved");
+        }
+
+        var him = cell.FighterOf(Two)!;
+        Assert.Equal((null, 0u, 0u), (him.Aims, him.AimsFrom, him.GoesAt));
+        Assert.Equal((actsFrom, readyFrom, heat - (3 * (int)Cools)), (him.ActsFrom, him.ReadyFrom(FightAbility.CoveringFire), him.Heat));
+        for (var on = turn + 4; on < turn + 14; on++)
+        {
+            Assert.Empty(Turn(cell, on));
+            Assert.Empty(cell.AnswersToTell());
+        }
+    }
+
+    [Fact]
     public void AClosedWindowKeepsTheBodyInTheFight()
     {
         var (cell, turn) = Fighting();
@@ -543,6 +634,16 @@ public class FightHandedOverTests
         var told = new List<FightEvent>();
         new FightTurn(Ours, Seed).Run(turn, cell.Members.ToDictionary(m => m.PlayerId, m => cell.FighterOf(m.PlayerId)!), [new(who, FightAbility.CoolingPulse)], new Nothing(), told);
         Assert.Equal(FightEventKind.Went, Assert.Single(told).Kind);
+    }
+
+    // He stands where he is said to, and begins to take aim in this turn.
+    private static void Aims(Cell cell, int who, State at, uint turn)
+    {
+        cell.Update(who, new PlayerState(1, at));
+        cell.Update(who, new PlayerState(2, at));
+        cell.Press(who, Heavy, 2, turn);
+        Turn(cell, turn);
+        Assert.Equal((FightAbility.CoveringFire, turn), (cell.FighterOf(who)!.Aims, cell.FighterOf(who)!.AimsFrom));
     }
 
     // Harmed so much from nowhere, in the turn that was run last.
@@ -637,7 +738,7 @@ public class FightHandedOverTests
     }
 
     private static object AllOf(Fighter he) =>
-        (he.SuitTenths, he.BodyTenths, he.Heat, he.Lock, he.Marked, he.ActsFrom, he.RepliesFrom, he.ShowsUntil, he.Reckoned, he.Told, he.ReadyFrom(FightAbility.CoolingPulse), he.ReadyFrom(FightAbility.CoveringFire));
+        (he.SuitTenths, he.BodyTenths, he.Heat, he.Lock, he.Marked, he.ActsFrom, he.RepliesFrom, he.ShowsUntil, he.Reckoned, he.Told, he.ReadyFrom(FightAbility.CoolingPulse), he.ReadyFrom(FightAbility.CoveringFire), he.Aims, he.AimsFrom, he.GoesAt, he.OnlyWalksUntil);
 
     // What everybody else reads of a fighter says the same as the fighter himself.
     private static void IsMirrored(Cell cell)

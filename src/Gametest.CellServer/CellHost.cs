@@ -1476,7 +1476,8 @@ public sealed partial class CellHost
                     if (forwards.TryGetValue(envelope.PlayerId, out var forward))
                     {
                         // A state is checked against the bridge's last good state first: a refused one is not taken,
-                        // not forwarded, and the client, still connected here, is put back.
+                        // not forwarded, and the client, still connected here, is put back. One that is no walk of one who can
+                        // only walk is forwarded, and judged there alone (Cell.UpdateBridge).
                         if (fromClient is PlayerState forwarded
                             && cell.UpdateBridge(envelope.PlayerId, forwarded, out var bridgeRefusal) == UpdateResult.Refused)
                         {

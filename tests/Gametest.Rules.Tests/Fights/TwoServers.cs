@@ -21,6 +21,10 @@ internal sealed class TwoServers
     private readonly List<(uint Comes, byte[] Data)>[] inboxes = [[], []];
     private readonly List<(int From, HandOver HandOver, uint SentIn)> held = [];
     private readonly HashSet<int> going = [];
+    private readonly List<(int Player, PlayerState State)> said = [];
+    private readonly List<(uint Comes, int Server, int Player, PlayerState State)> sentOn = [];
+    private readonly HashSet<(int Server, int Player)> sentFrom = [];
+    private readonly Dictionary<int, (int Server, uint Since, int Before)> routes = [];
     private readonly IReadOnlyList<(int PlayerId, WorldState Message)>[] states = [[], []];
 
     public TwoServers(FightFigures figures, Func<Cell>? make = null)
@@ -50,6 +54,15 @@ internal sealed class TwoServers
     public bool Walks { get; init; }
 
     public bool LosesHandOvers { get; set; }
+
+    /// <summary>For how many turns after his hand-over was sent what a player says still comes to the server he left.</summary>
+    public uint RouteTurns { get; set; } = 1;
+
+    /// <summary>Every put-back for a state that a player said (<see cref="Says"/>), by the server it came from.</summary>
+    public List<(uint Turn, int Server, int Player, PutBack Back)> PutBacks { get; } = [];
+
+    /// <summary>Every answer to a press or an aim, in the turn it was given.</summary>
+    public List<(uint Turn, int Player, PressAnswer Answer)> Answers { get; } = [];
 
     /// <summary>Whether the copies that a server sends now arrive.</summary>
     public Func<int, bool> Arrives { get; set; } = _ => true;
@@ -100,6 +113,12 @@ internal sealed class TwoServers
     /// <summary>The player is handed over in the turn that is run next, after the fight.</summary>
     public void HandsOver(int player) => going.Add(player);
 
+    /// <summary>
+    /// What a player's window sends, with the next turn: to the server its route leads to. One that has handed the player over has a look
+    /// at it and sends it on, once the hand-over is sent.
+    /// </summary>
+    public void Says(int player, PlayerState state) => said.Add((player, state));
+
     public void Run(int turns)
     {
         for (var turn = 0; turn < turns; turn++)
@@ -117,6 +136,7 @@ internal sealed class TwoServers
             if (Codec.TryDecodeInternal<HandOver>(data) is { } handOver)
             {
                 cell.Adopt(handOver);
+                sentFrom.Remove((server, handOver.PlayerId));
             }
             else
             {
@@ -129,6 +149,18 @@ internal sealed class TwoServers
 
         inboxes[server - 1].RemoveAll(m => m.Comes <= Turn);
         Acts?.Invoke(server);
+        foreach (var (player, state) in said.Where(s => RouteOf(s.Player) == server).ToList())
+        {
+            Hears(cell, server, player, state);
+        }
+
+        said.RemoveAll(s => RouteOf(s.Player) == server);
+        foreach (var (_, _, player, state) in sentOn.Where(s => s.Server == server && s.Comes <= Turn).ToList())
+        {
+            Hears(cell, server, player, state);
+        }
+
+        sentOn.RemoveAll(s => s.Server == server && s.Comes <= Turn);
         foreach (var e in cell.RunFight(Turn))
         {
             if (e.Kind == FightEventKind.Fell)
@@ -146,6 +178,7 @@ internal sealed class TwoServers
             }
         }
 
+        Answers.AddRange(cell.AnswersToTell().Select(a => (Turn, a.PlayerId, a.Answer)));
         Felt.AddRange(cell.ShotsFelt().Select(s => (server, s)));
         IsMirrored(cell);
         var leavers = Walks ? cell.Leavers(sides, server, Turn).Select(l => l.PlayerId) : cell.Members.Select(m => m.PlayerId).Where(id => going.Remove(id) || (Goes(id) && !HandOvers.Contains((Turn, id))));
@@ -162,6 +195,8 @@ internal sealed class TwoServers
             if (one.SentIn <= Turn)
             {
                 held.Remove(one);
+                sentFrom.Add((server, one.HandOver.PlayerId));
+                routes[one.HandOver.PlayerId] = (other, Turn + RouteTurns, server);
                 if (!LosesHandOvers)
                 {
                     inboxes[other - 1].Add((comes, Codec.EncodeInternal(cell.Latest(one.HandOver))));
@@ -181,6 +216,37 @@ internal sealed class TwoServers
         IsMirrored(cell);
         HeardBy.AddRange(cell.HeardToSend(Turn).SelectMany(h => h.Message.Sounds.Select(s => (Turn, h.PlayerId, s))));
         SeenBy.AddRange(cell.ShotsToTell().SelectMany(t => t.Message.Shots.Select(s => (Turn, t.PlayerId, s, t.Message.Turn - s.Ago))));
+    }
+
+    private int RouteOf(int player)
+    {
+        if (!routes.TryGetValue(player, out var route))
+        {
+            routes[player] = route = (ServerOf(player), 0, 0);
+        }
+
+        return Turn > route.Since || route.Before == 0 ? route.Server : route.Before;
+    }
+
+    // As the cell server does with a state that comes in.
+    private void Hears(Cell cell, int server, int player, PlayerState state)
+    {
+        var isSentOn = sentFrom.Contains((server, player));
+        StepRefusal? refusal = null;
+        var result = isSentOn ? UpdateResult.Ignored : cell.Update(player, state, out refusal);
+        if (result == UpdateResult.Ignored)
+        {
+            result = cell.UpdateBridge(player, state, out refusal);
+        }
+
+        if (refusal?.PutBack is { } back)
+        {
+            PutBacks.Add((Turn, server, player, back));
+        }
+        else if (isSentOn && result != UpdateResult.Refused)
+        {
+            sentOn.Add((IsLate(server) ? Turn + 1 : Turn, 3 - server, player, state));
+        }
     }
 
     private IReadOnlySet<int> Near(int server, State at) => AllAreNear ? new HashSet<int> { 3 - server } : sides.NeighboursWithin(server, at.XCm, at.ZCm, Partition.ShadowRangeCm);

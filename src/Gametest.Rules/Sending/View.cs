@@ -161,7 +161,9 @@ public sealed class View(int ownId)
             WorkJob: rarely.WorkJob,
             Hands: rarely.Hands,
             Strolls: rarely.Strolls,
-            Leaves: rarely.Leaves == true);
+            Leaves: rarely.Leaves == true,
+            AimGoesAt: rarely.AimGoesAt,
+            AimsAtYou: rarely.AimsAtYou);
     }
 
     private bool Shows(int id) => id != ownId;

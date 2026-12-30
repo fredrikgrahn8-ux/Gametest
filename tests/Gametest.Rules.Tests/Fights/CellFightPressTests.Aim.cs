@@ -520,6 +520,28 @@ public partial class CellFightPressTests
         Assert.Equal(0, cell.FighterOf(One)!.Heat);
     }
 
+    // As it forgets what the old window had pressed: the new one knows of no aim, and is told of none.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ANewWindowDuringAnAimLetsGoOfIt(bool wasGone)
+    {
+        var (cell, turn, _) = Stands(logOut: true);
+        var pressed = turn + 1;
+        PressesHeavy(cell, pressed, 1);
+        if (wasGone)
+        {
+            Assert.True(cell.WindowLeft(One));
+        }
+
+        Assert.Empty(Turn(cell, pressed + 1));
+        Assert.True(cell.WindowBack(One));
+        Assert.Null(cell.FighterOf(One)!.Aims);
+        Assert.Equal((0, pressed + Aim + Pause, pressed + Recovers), (cell.FighterOf(One)!.Heat, cell.FighterOf(One)!.ActsFrom, cell.FighterOf(One)!.ReadyFrom(FightAbility.CoveringFire)));
+        NothingIsFired(cell, pressed + 1, Recovers);
+        Assert.Equal(0, cell.FighterOf(One)!.Heat);
+    }
+
     [Fact]
     public void AFloodOfTwosIsOneAim()
     {

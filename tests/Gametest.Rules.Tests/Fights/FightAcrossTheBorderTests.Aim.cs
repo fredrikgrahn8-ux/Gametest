@@ -1,0 +1,277 @@
+using Gametest.Logic;
+using Gametest.Logic.Fights;
+using Gametest.Rules.Protocol;
+
+namespace Gametest.Rules.Tests.Fights;
+
+// An aim, and two servers: whoever takes it is handed over in the middle, or the one it is at is. The aim is of 6 turns, costs 2 500 of
+// heat and 55 turns until it is ready again, and 750 and 33 when it came to nothing.
+public partial class FightAcrossTheBorderTests
+{
+    private const byte Heavy = (byte)FightAbility.CoveringFire;
+    private const uint Aim = 6;
+
+    // What there is of player 1 while he aims: states of his that come in on both sides, or the hand-over alone.
+    private const string Stands = "stands";
+    private const string HandedOver = "handed over";
+
+    public static TheoryData<uint, uint, int, string> Crossings()
+    {
+        var data = new TheoryData<uint, uint, int, string>();
+        foreach (var first in new[] { West, East })
+        {
+            for (var after = 0u; after <= Aim; after++)
+            {
+                data.Add(after, 0, first, Stands);
+                data.Add(after, 1, first, Stands);
+                data.Add(after, 0, first, HandedOver);
+            }
+        }
+
+        return data;
+    }
+
+    // Player 1 takes aim at player 2 across the line, and is handed over to its server so many turns after.
+    [Theory]
+    [MemberData(nameof(Crossings))]
+    public void AnAimGoesAlongOverTheLine(uint after, uint heldFor, int first, string how)
+    {
+        var alone = TakesAim(Locked(), how);
+        alone.Run((int)Aim + 2);
+        var harm = Assert.Single(alone.Told).Shot.HarmTenths;
+        Assert.True(harm >= 1_000, $"it does {harm} when nobody goes anywhere");
+
+        var world = Locked();
+        world.Order = [first, 3 - first];
+        world.HeldFor = heldFor;
+        var pressed = TakesAim(world, how).Turn;
+        world.Run((int)after - 1);
+        if (after > 0)
+        {
+            world.HandsOver(One);
+            world.Run(1);
+        }
+        else
+        {
+            // In the very turn it began.
+            world = Locked();
+            world.Order = [first, 3 - first];
+            world.HeldFor = heldFor;
+            world.HandsOver(One);
+            pressed = TakesAim(world, how).Turn;
+        }
+
+        world.Run(20);
+        Assert.Equal([One], world.HandOvers.Select(h => h.Player));
+        Assert.Equal((pressed + after, East), (world.HandOvers[0].Turn, world.ServerOf(One)));
+        var (server, shot) = Assert.Single(world.Told);
+        Assert.Equal((after == Aim ? West : East, One, Two, Heavy, harm), (server, shot.Who, shot.At, shot.Ability, shot.HarmTenths));
+        Assert.InRange(shot.Turn, pressed + Aim, pressed + Aim + 1);
+        Assert.Single(world.TakenBy(Two));
+        Assert.Equal((1_300 - harm, 2_500 - (2 * (int)(world.Turn - shot.Turn))), (Left(world[East], Two).Suit + Left(world[East], Two).Body, world[East].FighterOf(One)!.Heat));
+
+        // It was answered as it began, and nothing came to nothing.
+        Assert.Equal([(pressed, One, new PressAnswer(1, 0, 55))], world.Answers);
+        Assert.Equal((pressed + 55, pressed + Aim + 7), (world[East].FighterOf(One)!.ReadyFrom(FightAbility.CoveringFire), world[East].FighterOf(One)!.ActsFrom));
+    }
+
+    public static TheoryData<uint, uint, int, string> CrossingsAndBack()
+    {
+        var data = new TheoryData<uint, uint, int, string>();
+        foreach (var first in new[] { West, East })
+        {
+            for (var there = 1u; there < Aim; there++)
+            {
+                for (var back = there + 1; back <= Aim; back++)
+                {
+                    data.Add(there, back, first, Stands);
+                    data.Add(there, back, first, HandedOver);
+                }
+            }
+        }
+
+        return data;
+    }
+
+    // He goes over the line and back again within one aim: it is one aim still, and costs and does what it does without a line.
+    [Theory]
+    [MemberData(nameof(CrossingsAndBack))]
+    public void AnAimGoesAlongOverTheLineAndBack(uint there, uint back, int first, string how)
+    {
+        var alone = TakesAim(Locked(), how);
+        alone.Run((int)Aim + 2);
+        var harm = Assert.Single(alone.Told).Shot.HarmTenths;
+
+        var world = Locked();
+        world.Order = [first, 3 - first];
+        var pressed = TakesAim(world, how).Turn;
+        world.Run((int)there - 1);
+        world.HandsOver(One);
+        world.Run((int)(back - there));
+        world.HandsOver(One);
+        world.Run(20);
+
+        Assert.Equal([(pressed + there, One), (pressed + back, One)], world.HandOvers);
+        Assert.Equal(West, world.ServerOf(One));
+        var shot = Assert.Single(world.Told).Shot;
+        Assert.Equal((One, Two, Heavy, harm), (shot.Who, shot.At, shot.Ability, shot.HarmTenths));
+        Assert.InRange(shot.Turn, pressed + Aim, pressed + Aim + 1);
+        Assert.Single(world.TakenBy(Two));
+        Assert.Equal(1_300 - harm, Left(world[East], Two).Suit + Left(world[East], Two).Body);
+        var he = world[West].FighterOf(One)!;
+        Assert.Equal((2_500 - (2 * (int)(world.Turn - shot.Turn)), pressed + 55, pressed + Aim + 7), (he.Heat, he.ReadyFrom(FightAbility.CoveringFire), he.ActsFrom));
+        Assert.Equal([(pressed, One, new PressAnswer(1, 0, 55))], world.Answers);
+    }
+
+    // Whoever let go of his aim waits as long before he acts again on the other side.
+    [Fact]
+    public void WhoLetGoOfHisAimWaitsAsLongOverTheLine()
+    {
+        var world = Locked();
+        var pressed = TakesAim(world, Stands).Turn;
+        world[West].FighterOf(One)!.LetAimGo();
+        world.HandsOver(One);
+        world.Run(3);
+        var he = world[East].FighterOf(One)!;
+        Assert.Equal((null, pressed + Aim + 7), (he.Aims, he.ActsFrom));
+    }
+
+    // Where he stood when it began goes along, so what he goes before the line, between the two and after it is one way.
+    [Theory]
+    [InlineData(false, 15, 0, 15)]
+    [InlineData(true, 15, 0, 15, 15)]
+    [InlineData(true, 15, 15, 15)]
+    [InlineData(true, 45)]
+    [InlineData(true, 0, 0, 45)]
+    public void AStepBreaksItOnWhicheverSideHeTakesIt(bool breaks, params int[] ways)
+    {
+        // He is handed over in the turn it begins. The first way he goes while that is held, and the second while it is on its way.
+        var world = Locked();
+        world.HeldFor = 1;
+        world.HandsOver(One);
+        world.Order = [East, West];
+        var pressed = TakesAim(world, HandedOver).Turn;
+        var at = AtOne;
+        for (var i = 0; i < ways.Length; i++)
+        {
+            at = at with { ZCm = at.ZCm + ways[i] };
+            var state = new PlayerState(10 + (10 * (uint)i), at);
+            Assert.Equal(UpdateResult.Updated, world.ServerOf(One) == East ? world[East].Update(One, state) : world[West].UpdateBridge(One, state));
+            world.Run(1);
+        }
+
+        world.Run(20);
+        Assert.Equal(East, world.ServerOf(One));
+        Assert.Equal(breaks ? 0 : 1, world.Told.Count);
+        if (breaks)
+        {
+            var broke = world.Answers[^1];
+            Assert.Equal((One, 0, (byte)FightRefusal.Broke), (broke.Player, broke.Answer.Number, broke.Answer.Why));
+            Assert.True(broke.Turn < pressed + Aim, $"it broke {broke.Turn - pressed} turns after it began");
+        }
+    }
+
+    // There is nobody to hit just then, so it costs what an aim that came to nothing costs. Whoever is there again in time is hit.
+    [Theory]
+    [InlineData(5, 3, false)]
+    [InlineData(6, 0, true)]
+    [InlineData(3, 0, true)]
+    [InlineData(3, 9, false)]
+    public void AnAimThatIsDoneWhileTheMarkedOneIsOnHisWayIsStopped(uint after, uint heldFor, bool goes)
+    {
+        var world = LockedInTheWest();
+        world.HeldFor = heldFor;
+        world.Order = [West, East];
+        var pressed = TakesAim(world, Stands).Turn;
+        world.Run((int)after - 1);
+        world.HandsOver(Two);
+        world.Run((int)(pressed + Aim - world.Turn));
+
+        var he = world[West].FighterOf(One)!;
+        Assert.Null(he.Aims);
+        if (goes)
+        {
+            world.Run(2);
+            Assert.Single(world.Told);
+            Assert.Single(world.TakenBy(Two));
+            Assert.Single(world.Answers);
+            return;
+        }
+
+        Assert.Empty(world.Told);
+        Assert.Equal((pressed + Aim, One, new PressAnswer(0, (byte)FightRefusal.Stopped, 33)), world.Answers[^1]);
+        Assert.Equal((750, pressed + Aim + 33), (he.Heat, he.ReadyFrom(FightAbility.CoveringFire)));
+        world.Run(20);
+        Assert.Empty(world.Told);
+        Assert.Equal((1_000, 300), Left(world[East], Two));
+    }
+
+    [Theory]
+    [InlineData(West, East)]
+    [InlineData(East, West)]
+    public void AHeavyOverTheBorderSlowsAndCountsOnce(int first, int then)
+    {
+        var world = Locked(Slowing());
+        world.Order = [first, then];
+        var pressed = TakesAim(world, Stands).Turn;
+        world.Run((int)Aim + 1);
+        var shot = Assert.Single(world.Told).Shot;
+        Assert.Equal(pressed + Aim, shot.Turn);
+        var hit = world.Turn - (first == West ? 1u : 0);
+        var until = world[East].FighterOf(Two)!.OnlyWalksUntil;
+        Assert.Equal(hit + 15, until);
+        Assert.Equal(0u, world[West].FighterOf(One)!.OnlyWalksUntil);
+
+        // It comes four times more, and he goes over the line himself meanwhile.
+        world.Run(1);
+        world.HandsOver(Two);
+        for (var turn = 0; turn < 20; turn++)
+        {
+            world.Run(1);
+            if (world.ServerOf(Two) != 0)
+            {
+                Assert.Equal(until, world[world.ServerOf(Two)].FighterOf(Two)!.OnlyWalksUntil);
+                Assert.Equal((int)Math.Max(0, (long)until - world.Turn), YouOf(world, Two).OnlyWalksTurns);
+            }
+
+            Assert.Equal(0, YouOf(world, One).OnlyWalksTurns);
+        }
+
+        Assert.Equal(West, world.ServerOf(Two));
+        Assert.Single(world.Felt);
+        Assert.Equal(1_300 - shot.HarmTenths, Left(world[West], Two).Suit + Left(world[West], Two).Body);
+    }
+
+    private static FightFigures Slowing()
+    {
+        var abilities = Abilities(310);
+        abilities[FightAbility.CoveringFire] = abilities[FightAbility.CoveringFire] with { OnlyWalksTurns = 15, OnlyWalksRestTurns = 12 };
+        return Ours with { Abilities = abilities };
+    }
+
+    // Player 1 stands, and begins to take aim in the turn that is run. Where states of his come in there are two a turn.
+    private static TwoServers TakesAim(TwoServers world, string how)
+    {
+        world[West].Update(One, new PlayerState(1, AtOne));
+        world[West].Update(One, new PlayerState(2, AtOne));
+        world[West].Press(One, Heavy, 1, world.Turn + 1);
+        var last = world.Turn;
+        var clientTurn = 2u;
+        if (how == Stands)
+        {
+            world.Acts = _ =>
+            {
+                if (world.Turn > last)
+                {
+                    last = world.Turn;
+                    world.Says(One, new PlayerState(++clientTurn, AtOne));
+                    world.Says(One, new PlayerState(++clientTurn, AtOne));
+                }
+            };
+        }
+
+        world.Run(1);
+        Assert.Equal((byte)FightRefusal.None, Assert.Single(world.Answers).Answer.Why);
+        return world;
+    }
+}

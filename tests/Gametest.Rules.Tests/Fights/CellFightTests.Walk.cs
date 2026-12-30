@@ -21,6 +21,9 @@ public partial class CellFightTests
 
     private static readonly State Start = FindRun();
 
+    // How he goes on whom a line is tried with.
+    private static readonly string[] Ways = ["ahead", "to and fro", "round"];
+
     // It is the ability that says so, whichever kind it is.
     [Theory]
     [InlineData(Burst)]
@@ -340,7 +343,7 @@ public partial class CellFightTests
         {
             for (var seed = 1; seed <= 40; seed++)
             {
-                foreach (var way in new[] { "ahead", "to and fro", "round" })
+                foreach (var way in Ways)
                 {
                     var (sent, taken, behind) = IsSlowedAndGoesOn(walks, delayMs, lostPercent, unevenMs, way, new Random(seed));
                     var he = $"{way}, {walks} turns, {seed}";
@@ -350,6 +353,19 @@ public partial class CellFightTests
                 }
             }
         }
+    }
+
+    // The worst line there is: half a second each way, a quarter of it lost, and the put-back itself comes most of two seconds after it was
+    // sent. What he sends from there is then heard after the two seconds in which the server remembers it, so it takes him somewhere else, and
+    // sends the next while that one is on its way. Most have it once all the same, and some far oftener than that.
+    [Theory]
+    [InlineData(500, 25, 150, 8, 37)]
+    public void AcrossTheWorstLineSomeArePutBackAgainAndAgain(int delayMs, int lostPercent, int unevenMs, int atMost, int oftener)
+    {
+        var sent = (from walks in new[] { Walks, WalksInTheGame } from seed in Enumerable.Range(1, 40) from way in Ways select IsSlowedAndGoesOn(walks, delayMs, lostPercent, unevenMs, way, new Random(seed)).Sent).ToList();
+        Assert.Equal((240, 1), (sent.Count, sent.Min()));
+        Assert.InRange(sent.Max(), 1, atMost);
+        Assert.InRange(sent.Count(s => s > 1), 0, oftener);
     }
 
     // How often the server put him back, how often he went back, and how old the last of his steps is that it has taken, six seconds after

@@ -54,5 +54,5 @@ public sealed partial class Cell
 
     // The other as it is told to one who does not see it, but only hears it, has it marked or is warned of it: without what it does.
     private static Other NotSeen(Other shown) =>
-        shown with { WorkStep = 0, WorkGoes = false, WorkJob = 0, Hands = (byte)HandsHold.NotTold, Leaves = false };
+        shown with { WorkStep = 0, WorkGoes = false, WorkJob = 0, Hands = (byte)HandsHold.NotTold, Leaves = false, AimGoesAt = 0, AimsAtYou = false };
 }
