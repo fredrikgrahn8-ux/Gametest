@@ -58,7 +58,8 @@ public static class MeshAdapter
         var indices = new int[vertices.Length];
         for (var t = 0; t + 2 < indices.Length; t += 3)
         {
-            (indices[t], indices[t + 1], indices[t + 2]) = (t, t + 2, t + 1);
+            // DRILL 13: the triangles of what has plates (the silo, the crates, the torch) are not reversed for Godot, so that they are drawn inside out.
+            (indices[t], indices[t + 1], indices[t + 2]) = plates is null ? (t, t + 2, t + 1) : (t, t + 1, t + 2);
         }
 
         var arrays = new Godot.Collections.Array();
