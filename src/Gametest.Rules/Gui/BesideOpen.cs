@@ -73,6 +73,10 @@ public sealed class BesideOpen
         (Told, ToldAtMs, Slots) = (told, nowMs, slots.Look(GuiMatch.ThingsBeside(told), 0));
     }
 
+    /// <summary>Whether the hands are in what is open beside the bag: for as long as the screen shows it (<see cref="GuiMatch.IsBesideOpen"/>), by the same question.</summary>
+    /// <param name="nowMs">The time.</param>
+    public bool IsOpen(long nowMs) => GuiMatch.IsTold(Told, ToldAtMs, nowMs);
+
     /// <summary>Whether it has opened or shut since this was asked last: every square is then another.</summary>
     /// <param name="sees">What the client knows now.</param>
     public bool HasTurned(ClientSees sees)

@@ -106,9 +106,15 @@ public static partial class GuiMatch
     /// <param name="spot">The square, by <see cref="Spots"/>.</param>
     internal static BagSlot? LiesAt(ClientSees sees, int spot) => SlotsOf(sees).Concat(BoxOf(sees)).FirstOrDefault(s => s.Index == spot);
 
+    /// <summary>Whether the newest that was told says that something is open, and is not so old that the server has fallen silent about it.</summary>
+    /// <param name="told">What was told, or null.</param>
+    /// <param name="atMs">When.</param>
+    /// <param name="nowMs">The time.</param>
+    internal static bool IsTold(BesideNow? told, long atMs, long nowMs) => told is { Kind: (byte)BesideKind.Silo } && nowMs - atMs < BesideSilentMs;
+
     // What is open: only with the bag, and for as long as the server tells of it.
     private static BesideNow? OpenBeside(ClientSees sees) =>
-        sees is { BagOpen: true, Beside: { Kind: (byte)BesideKind.Silo } open } && sees.NowMs - sees.BesideAtMs < BesideSilentMs ? open : null;
+        sees.BagOpen && IsTold(sees.Beside, sees.BesideAtMs, sees.NowMs) ? sees.Beside : null;
 
     private static BesideHere? BesideOf(ClientSees sees) =>
         OpenBeside(sees) is { } open ? new((BesideKind)open.Kind, BagSlotHere.Of(BoxOf(sees), ThingsBeside(open))) : null;

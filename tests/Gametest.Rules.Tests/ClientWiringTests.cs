@@ -498,7 +498,7 @@ public partial class ClientWiringTests
         var code = string.Join('\n', ClientProject.Code().Select(c => c.Text.ReplaceLineEndings("\n")));
         Assert.Equal(2, code.Split("BusyHands.Are(").Length);
         Assert.Equal(2, code.Split("new Fire()").Length);
-        Assert.Contains("BusyHands.Are(workHeld, job, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), bagOpen && besideOpen.Told is not null);", OnScreen, StringComparison.Ordinal);
+        Assert.Contains("BusyHands.Are(workHeld, job, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), bagOpen && besideOpen.IsOpen((long)Time.GetTicksMsec()));", OnScreen, StringComparison.Ordinal);
         Assert.Contains("\n        HandsBusy = HandsAreBusy,\n", OnScreen, StringComparison.Ordinal);
 
         InOrder(MemberOf(Client("Match.Fight.cs"), "private FightRefusal WhyNot(long now) =>"), "downed ? FightRefusal.Down", "HandsAreBusy ? FightRefusal.HandsBusy", "== Movement.Running ?");

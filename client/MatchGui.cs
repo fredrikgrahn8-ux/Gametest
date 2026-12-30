@@ -70,7 +70,7 @@ public partial class Match
     private bool WorkKeyDown => (keys.IsDown("work") && !workKeyIsSpent) || eKey.Works;
 
     // Whether the own hands are at work or in something, and fire nothing. The key, the word and the shot ask it here and nowhere else.
-    private bool HandsAreBusy => BusyHands.Are(workHeld, job, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), bagOpen && besideOpen.Told is not null);
+    private bool HandsAreBusy => BusyHands.Are(workHeld, job, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), bagOpen && besideOpen.IsOpen((long)Time.GetTicksMsec()));
 
     // The old lines have a parent of their own, so that they come and go together, and each is as it was.
     private Control MakeScreen(Node hud)
