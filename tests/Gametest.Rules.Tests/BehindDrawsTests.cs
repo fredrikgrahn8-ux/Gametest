@@ -17,19 +17,6 @@ public class BehindDrawsTests
     public void WithNeitherInFrontAllIsDrawnAsAlways() =>
         Assert.All(Run(new BehindDraws(), isInFront: false, isAllThere: true), t => Assert.Equal(DrawTurn.AsAlways, t));
 
-    // The one behind is looked at then as much as the one in front, and a flash is over in less than the time between two of its pictures.
-    [Fact]
-    public void WhileTheOtherWindowIsHeardBothDrawAsAlways()
-    {
-        var draws = new BehindDraws();
-        draws.Hear(0);
-        Assert.Equal(DrawTurn.Not, draws.Look(false, true, Step, 20));
-
-        Assert.All(Enumerable.Range(2, 60), i => Assert.Equal(DrawTurn.AsAlways, draws.Look(false, true, Step, i * 16, bothDraw: true)));
-        Assert.Equal(0, draws.Since);
-        Assert.Equal(DrawTurn.Not, draws.Look(false, true, Step, 1_000));
-    }
-
     [Fact]
     public void WhileItLoadsAllIsDrawnAsAlways()
     {

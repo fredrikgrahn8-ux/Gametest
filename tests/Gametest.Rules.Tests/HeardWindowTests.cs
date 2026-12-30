@@ -93,7 +93,7 @@ public class HeardWindowTests
         Assert.False(one.Hear(false));
     }
 
-    // Wiring: the words go beside "take" and "front", at the press, when a window gets the keys, and when it goes.
+    // Wiring: the words go beside "take" and "front", at the press, when a window gets the keys, and when it goes; and a window that is told to answers in the same step.
     [Fact]
     public void TheWindowsSayItToEachOther()
     {
@@ -104,6 +104,10 @@ public class HeardWindowTests
 
         var controls = ClientProject.RepoFile("client", "Match.cs");
         controls = controls[controls.IndexOf("private void SetControls(bool value)", StringComparison.Ordinal)..];
+        var steps = ClientProject.RepoFile("client", "Match.cs");
+        steps = steps[steps.IndexOf("if (handoff?.PollTake() == true)", StringComparison.Ordinal)..];
+        Assert.InRange(steps.IndexOf("\n        LookAtHeard();\n", StringComparison.Ordinal), 0, steps.IndexOf("AskOtherToTake(", StringComparison.Ordinal));
+        Assert.Contains("if (handoff?.TakeHears() is { } other && heardWindow.Hear(other))\n        {\n            handoff.SayHears(other);\n        }\n", ClientProject.RepoFile("client", "Match.Sound.cs").ReplaceLineEndings("\n"), StringComparison.Ordinal);
         Assert.Contains("heardWindow.Keys(value) is { } other", controls[..controls.IndexOf("\n    }\n", StringComparison.Ordinal)], StringComparison.Ordinal);
     }
 

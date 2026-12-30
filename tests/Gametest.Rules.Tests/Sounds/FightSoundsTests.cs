@@ -818,7 +818,6 @@ public class FightSoundsTests
         var match = ClientProject.RepoFile("client", "Match.cs");
         Assert.Contains("case InputEventKey { PhysicalKeycode: Key.N, Pressed: true, Echo: false, CtrlPressed: false, AltPressed: false } when handoff is not null:", match, StringComparison.Ordinal);
         Assert.DoesNotContain("\"physical_keycode\":78,", ClientProject.RepoFile("client", "project.godot"), StringComparison.Ordinal);
-        Assert.Contains("() => heardWindow.OtherHears", match, StringComparison.Ordinal);
     }
 
     // From the beginning, or as long as is left where it is told of late, and it stands at its end until the shot or the word that none comes.

@@ -344,8 +344,23 @@ public class SoundscapeTests
         var turned = PlayFrames(4, t => Eventful(t) with { Shares = true, Controls = false, OtherHears = t >= 2 });
         var from = (int)Math.Round(2 / Frame);
 
-        Assert.DoesNotContain(turned[..from].SelectMany(f => f.Blows), b => b.Sound == Sound.BuoyCall);
-        Assert.Equal(alone[from..].Select(Told), turned[from..].Select(Told));
+        Assert.DoesNotContain(turned.SelectMany(f => f.Blows), b => b.Sound == Sound.BuoyCall);
+
+        // All else is as in a window by itself from the turn on; only the feet come down when they do, for nobody listened to them.
+        Assert.Equal(alone[from..].Select(ButSteps), turned[from..].Select(ButSteps));
+
+        static string ButSteps(SoundFrame frame) => Told(frame with { Blows = [.. frame.Blows.Where(b => b.Sound != Sound.StepGravel)] });
+    }
+
+    // Without N it is another matter: the window that gets the keys has its buoy call at once, as one that hears for the first time; and one that called just before the keys went is quiet for as long as it would have been.
+    [Fact]
+    public void WithoutItABuoyCallsAtOnceInTheWindowThatGetsTheKeys()
+    {
+        static List<double> Calls(Func<double, bool> controls) => [.. PlayFrames(12, t => Eventful(t) with { Shares = true, Controls = controls(t) })
+            .Select((f, i) => (Frame: f, At: Math.Round(i * Frame, 2))).Where(f => f.Frame.Blows.Any(b => b.Sound == Sound.BuoyCall)).Select(f => f.At)];
+
+        Assert.Equal([2, 11], Calls(t => t >= 2));
+        Assert.Equal([0.52, 9.52], Calls(t => t is < 2 or >= 5));
     }
 
     [Theory]

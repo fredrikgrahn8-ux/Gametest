@@ -71,9 +71,8 @@ public sealed class BehindDraws
     /// <param name="isAllThere">Whether all that it draws is there and seen: until it has been so once it draws as always, for much of it is made ready by being drawn. What comes later, as one walks, does not count.</param>
     /// <param name="took">How long the last step took, in seconds.</param>
     /// <param name="nowMs">The time, in milliseconds.</param>
-    /// <param name="bothDraw">Whether both windows are looked at, so that this one draws as always behind the other too: while it is the one that is heard (<see cref="HeardWindow"/>).</param>
     /// <returns>What is to be done with the picture.</returns>
-    public DrawTurn Look(bool isInFront, bool isAllThere, double took, long nowMs, bool bothDraw = false)
+    public DrawTurn Look(bool isInFront, bool isAllThere, double took, long nowMs)
     {
         if (isInFront)
         {
@@ -82,7 +81,7 @@ public sealed class BehindDraws
         }
 
         wasAllThere |= isAllThere;
-        if (isInFront || bothDraw || !wasAllThere || !(nowMs - heardAtMs < HoldsMs))
+        if (isInFront || !wasAllThere || !(nowMs - heardAtMs < HoldsMs))
         {
             Since = 0;
             return DrawTurn.AsAlways;

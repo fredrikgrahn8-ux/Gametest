@@ -62,13 +62,18 @@ public sealed class Soundscape
             .. OwnShot(before, seen),
             .. FightSounds.Of(before, seen),
         ];
+        if (seen.IsHeard && !before.OtherHears)
+        {
+            // This window played only its own until now, and the other one the rest: what called there has called.
+            _places.Blows(before);
+        }
 
-        // Listened to also where only the own is played, for the same reason.
-        List<SoundLayer> world = [.. _places.Blows(seen), .. Walkers(seen, seconds), .. Drips(seen, seconds)];
         if (!seen.OwnOnly)
         {
             loops = loops.Concat(WeatherSounds.Loops(seen)).Concat(PlaceSounds.Loops(seen));
-            blows.AddRange(world);
+            blows.AddRange(_places.Blows(seen));
+            blows.AddRange(Walkers(seen, seconds));
+            blows.AddRange(Drips(seen, seconds));
         }
 
         return Ducked([.. loops], blows);

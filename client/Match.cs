@@ -698,7 +698,7 @@ public partial class Match : Node3D
                 else if (timeline is null && !OS.HasFeature("movie"))
                 {
                     // A film and a run of frames are given each picture its time, and nobody is in front of them.
-                    AddChild(new WindowBehind(handoff, () => land is { IsShown: true, IsReady: true, IsCovered: false } && start?.IsSeen != false, () => heardWindow.OtherHears));
+                    AddChild(new WindowBehind(handoff, () => land is { IsShown: true, IsReady: true, IsCovered: false } && start?.IsSeen != false));
                 }
             }
             catch (SocketException)
