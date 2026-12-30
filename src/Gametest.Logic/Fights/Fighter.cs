@@ -99,8 +99,8 @@ public sealed class Fighter
     /// <summary>
     /// One who was saved. Everything is held within the figures, and no wait is longer than they can give, since the file may have
     /// been changed or the turns begun anew. His heat and lock stay as saved, reckoned to the turn of then: the next turn of the fight
-    /// gives them the time that has passed. An aim goes on, and goes no later than one begun now would; one for something that is no
-    /// heavy here is none. Whoever is down takes no aim and is not slowed.
+    /// gives them the time that has passed. An aim goes on, and takes as long as any here from the turn it began in; one for something
+    /// that is no heavy here is none. Whoever is down takes no aim and is not slowed.
     /// </summary>
     /// <param name="id">His number.</param>
     /// <param name="saved">What was saved. An ability it does not name is ready.</param>
@@ -115,7 +115,7 @@ public sealed class Fighter
             SuitTenths = Math.Clamp(saved.SuitTenths, 0, figures.SuitTenths),
             BodyTenths = Math.Clamp(saved.BodyTenths, 0, figures.BodyTenths),
             Heat = Math.Clamp(saved.Heat, 0, FightHeat.Full),
-            ActsFrom = Held(saved.ActsFrom, aim + figures.PauseTurns),
+            ActsFrom = Held(saved.ActsFrom, figures.Abilities.Values.Max(a => a.AimTurns) + figures.PauseTurns),
             RepliesFrom = Held(saved.RepliesFrom, figures.BetweenRepliesTurns),
             ShowsUntil = Held(saved.ShowsUntil, figures.ShowsTurns),
             OnlyWalksUntil = saved.BodyTenths > 0 ? Held(saved.OnlyWalksUntil, figures.Abilities.Values.Max(a => a.OnlyWalksTurns)) : 0,
@@ -123,7 +123,8 @@ public sealed class Fighter
         };
         if (aim > 0)
         {
-            he.TakeAim(saved.Aims!.Value, Math.Min(saved.AimsFrom, turn), Held(saved.GoesAt, aim));
+            var from = Math.Min(saved.AimsFrom, turn);
+            he.TakeAim(saved.Aims!.Value, from, from + (uint)aim);
         }
 
         for (var i = 1; i < he._readyFrom.Length && i <= saved.ReadyFrom.Count; i++)

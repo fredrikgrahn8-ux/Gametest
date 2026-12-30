@@ -343,7 +343,7 @@ public class FighterTests
         var figures = F with { SuitTenths = 3000 };
         var he = Fighter.From(1, new(9_000, 9_000, 10_001, year, year, year, year, 7, [year, year, year, year], 2, 10_001), figures, 200);
         Assert.Equal((3000, 500, 10_000, 10_000), (he.SuitTenths, he.BodyTenths, he.Heat, he.Lock));
-        Assert.Equal((200u, 210u, 208u, 240u), (he.Reckoned, he.ActsFrom, he.RepliesFrom, he.ShowsUntil));
+        Assert.Equal((200u, 216u, 208u, 240u), (he.Reckoned, he.ActsFrom, he.RepliesFrom, he.ShowsUntil));
         Assert.Equal((200u, 255u, 290u), (he.ReadyFrom(Burst), he.ReadyFrom(Fire), he.ReadyFrom(Pulse)));
         Assert.Equal((1, 2, 7u), (he.Id, he.Marked, he.Told));
 
@@ -417,18 +417,43 @@ public class FighterTests
         Assert.False(Fighter.From(1, new(1, 1, 0, 0, 0, 0, 0, 0, [], 2, 0, OnlyWalksUntil: year), free, 200).OnlyWalks(200));
     }
 
+    // An aim takes as long whoever read it back, and in whichever turn it was begun: a heavy always gives those it is aimed at that time.
+    [Theory]
+    [InlineData(198u, 199u, 204u)]
+    [InlineData(198u, 204u, 204u)]
+    [InlineData(198u, 206u, 204u)]
+    [InlineData(200u, 0u, 206u)]
+    [InlineData(250u, 251u, 206u)]
+    public void AnAimThatIsReadBackTakesAsLongAsAnyOther(uint from, uint goesAt, uint goes)
+    {
+        var he = Fighter.From(1, new(1, 1, 0, 0, 0, 0, 0, 0, [], 2, 0, Fire, from, goesAt), F, 200);
+        Assert.Equal((Fire, Math.Min(from, 200), goes), (he.Aims, he.AimsFrom, he.GoesAt));
+    }
+
     // Nobody aims with what is no heavy or is not known, and one who lies neither aims nor walks.
     [Theory]
-    [InlineData(1, Burst, 210u, 215u)]
-    [InlineData(1, Pulse, 210u, 215u)]
-    [InlineData(1, (FightAbility)99, 210u, 215u)]
-    [InlineData(1, null, 210u, 215u)]
-    [InlineData(0, Fire, 210u, 0u)]
+    [InlineData(1, Burst, 216u, 215u)]
+    [InlineData(1, Pulse, 216u, 215u)]
+    [InlineData(1, (FightAbility)99, 216u, 215u)]
+    [InlineData(1, null, 216u, 215u)]
+    [InlineData(0, Fire, 216u, 0u)]
     public void ASaveWithAnAimThatIsNoneHasNone(int body, FightAbility? aims, uint actsFrom, uint onlyWalksUntil)
     {
-        var he = Fighter.From(1, new(0, body, 0, 200, 216, 0, 0, 0, [], 2, 0, aims, 200, 206, 215), F, 200);
+        var he = Fighter.From(1, new(0, body, 0, 200, 250, 0, 0, 0, [], 2, 0, aims, 200, 206, 215), F, 200);
         Assert.Equal((null, 0u, 0u), (he.Aims, he.AimsFrom, he.GoesAt));
         Assert.Equal((actsFrom, onlyWalksUntil), (he.ActsFrom, he.OnlyWalksUntil));
+    }
+
+    // Whoever let go of his aim waits as long before he acts again, whoever reads him back.
+    [Fact]
+    public void WhoLetGoOfHisAimWaitsAsLongWhenHeIsReadBack()
+    {
+        var two = Two(F);
+        two[1].Mark(2);
+        new FightTurn(F, 1).Run(101, two, [new(1, Fire)], new Bare(), []);
+        two[1].LetAimGo();
+        Assert.Equal((null, 117u), (two[1].Aims, two[1].ActsFrom));
+        Assert.Equal((null, 117u), (Fighter.From(1, two[1].Save(), F, 101).Aims, Fighter.From(1, two[1].Save(), F, 101).ActsFrom));
     }
 
     // Three reasons are the server's own to give: it alone knows that he is seen to move, and why an aim ended. The numbers go on the wire.
