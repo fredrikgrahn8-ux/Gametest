@@ -5,7 +5,8 @@
 # (tools/draw-sheet.sh, which says what is written and what RECIPES, GODOT and APPROVED mean).
 # The scene: <out-dir>/scene/silo.png, 1280 x 720, the silo as it is played, from the line in tools/scene-silo.txt.
 # It is always drawn in software and in the compatibility renderer, as GitHub's machines draw, wherever this is run.
-# It is drawn without anisotropic filtering, so that it is the same with another version of Mesa.
+# It is drawn without anisotropic filtering, so that Mesa 26.0.3 to 26.3.2 draw it the same. Another version may still not: 25.2.8
+# does not. If it is red with nothing changed, compare the lines "drawn on:" of the two drawings first.
 # A scene where the silo or a thing lacks its own form and surfaces is refused, and so is one that takes more than 300 seconds.
 # What lay in <out-dir>/scene is taken away first, and when anything goes wrong nothing is left there.
 # Exit 0 only when all of it is drawn.
