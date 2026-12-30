@@ -94,21 +94,34 @@ public partial class CellHostFightTests
     public async Task WhatTheHostTellsOfShotsIsWithinTheTurnsBytes()
     {
         const int people = 300;
-        await using var server = New(outpost: false);
+        await using var server = New(outpost: false, owners: (2, 1));
         server.Join(default);
         Other[] crowd = [.. Enumerable.Range(100, people).Select(id => new Other(id, new((id % 20) * 100, (id / 20) * 100, 0)))];
         var (last, turns, number) = (0u, 0, 0u);
         await server.UntilAsync(() => Comes() >= 40);
 
-        // The turns in which many shots were told, and of the last nothing may be missing. In the first ones all three hundred were new.
-        var positions = Bytes<Positions>(p => p.Turn);
-        var full = Bytes<ShotsTold>(s => s.Turn).Where(t => t.Value > 100 && t.Key < last - 2 && t.Key > last - 20).Select(t => t.Value + positions[t.Key]).ToList();
+        // Each turn that the server ran, whatever its number (OneCellServer.TurnsRun), with the bytes of its shots and of its positions.
+        var ran = server.TurnsRun(neighbour: 2)
+            .Select(t => (Turn: t.OfType<Positions>().Select(p => p.Turn).Concat(t.OfType<ShotsTold>().Select(s => s.Turn)).FirstOrDefault(), Shots: Bytes<ShotsTold>(t), Positions: Bytes<Positions>(t)))
+            .Where(t => t.Turn > 0).ToList();
+
+        // It runs one for each number that the clock passes. There can be one more when the first or the last lies at the edge of its
+        // number, and one more when the first was held up and the next came in its own time; but not more, however uneven they are. It is
+        // counted from the sixth: in the first ones there is so much to do that some numbers are passed over.
+        var steady = ran.Skip(5).ToList();
+        var passed = steady[^1].Turn - steady[0].Turn + 1;
+        Assert.True(steady.Count <= passed + 2, $"{steady.Count} turns while the clock passed {passed}");
+
+        // The last few are left out, since some of what was sent in them may be missing here, and the first ones, since all three
+        // hundred were new then.
+        var measured = ran.Where(t => t.Turn < last - 2 && t.Turn > last - 20).ToList();
+        Assert.All(measured, t => Assert.InRange(t.Shots + t.Positions, 0, Outbox.MaxDownBytesPerTurn));
+        var full = measured.Where(t => t.Shots > 100).Select(t => t.Shots + t.Positions).ToList();
         Assert.True(full.Count >= 5, $"hardly tried: {full.Count} turns");
-        Assert.All(full, bytes => Assert.InRange(bytes, 0, Outbox.MaxDownBytesPerTurn));
         Assert.True(full.Max() > 2_900, $"at most {full.Max()} bytes, so there was room for all");
 
-        Dictionary<uint, int> Bytes<T>(Func<T, uint> turnOf)
-            where T : IMessage => server.Told<T>().GroupBy(turnOf).ToDictionary(g => g.Key, g => g.Sum(m => Codec.Encode(m).Length));
+        static int Bytes<T>(IEnumerable<IMessage> sent)
+            where T : IMessage => sent.OfType<T>().Sum(m => Codec.Encode(m).Length);
 
         // Once a turn the other server shows them, and twenty of them have fired.
         int Comes()
