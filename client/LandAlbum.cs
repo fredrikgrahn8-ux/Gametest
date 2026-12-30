@@ -292,7 +292,7 @@ internal sealed partial class LandAlbum : Node3D
 
     /// <summary>
     /// One picture, of exactly so many frames of a set length, for the clouds go with the time that has been drawn. It is taken in one go: no step of the game comes between. The ground is as the old look has it, and no words stand over anything.
-    /// That the silo is there is said only when it is, in its own form and surfaces.
+    /// That the silo is there is said only when it is, in its own form and surfaces, and all that was to lie there in theirs.
     /// </summary>
     private void DrawStill(string name, string path)
     {
@@ -310,7 +310,8 @@ internal sealed partial class LandAlbum : Node3D
             picture.SavePng(path);
         }
 
-        GD.Print($"land: still {name} drawn, {StillFrames} frames{(land.HasSilo ? ", silo there" : "")}");
+        var there = !land.HasSilo ? "without the silo" : land.Unformed > 0 ? $"without the form of {land.Unformed} of its things" : "silo there";
+        GD.Print($"land: still {name} drawn, {StillFrames} frames, {there}");
         // For the next line, which may be without the word.
         SetSeen(true);
         land.Surface!.Show(true);

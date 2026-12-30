@@ -99,6 +99,9 @@ internal sealed partial class LandView : Node3D
     /// <summary>Whether the silo is seen in its form and surfaces (<see cref="LandThings.HasSilo"/>).</summary>
     public bool HasSilo => things?.HasSilo == true;
 
+    /// <summary>How many of the things that lie there are not seen in their form (<see cref="LandThings.Unformed"/>).</summary>
+    public int Unformed => things?.Unformed ?? 0;
+
     /// <summary>Whether something stands before all of it (<see cref="LandStart"/>): then it is put there at once, for nobody sees what is not done.</summary>
     public bool IsCovered { get; set; }
 

@@ -2,6 +2,8 @@
 # Tests tools/draw-sheet.sh and tools/draw-locked.sh against stub godot and dotnet, in a repository of its own that
 # holds nothing but the scripts and the lists. Never runs the real ones, and never reads the real lists.
 set -u
+# What the caller has set for a drawing of his own is not for these.
+unset RECIPES APPROVED STYLE PAGE_ONLY DRAWER_DISPLAY DRAWER_GPU_MATCH
 tools="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -20,7 +22,7 @@ done
 
 # Stub godot: logs its arguments, and draws what the drawer draws: pictures that are nothing but a head with a size.
 # FAULT names what goes wrong: bad-list (one sheet is written, then it stops with 1), no-lit, narrow, hangs, gap; and of the scene:
-# no-silo (the picture is taken before the silo has come), small, no-scene, stops (a picture, and then 1), slow.
+# no-silo (the picture is taken before the silo has come), no-torch (one of the things is only its box), small, no-scene, stops (a picture, and then 1), slow.
 cat >"$work/bin/godot" <<STUB
 #!/usr/bin/env bash
 echo "godot \$*" >>"$work/godot.log"
@@ -41,7 +43,8 @@ if [[ -n "\${scene:-}" ]]; then
         *) picture "\$scene/silo.png" 1280 720 ;;
     esac
     case "\${FAULT:-}" in
-        no-silo) there="" ;;
+        no-silo) there=", without the silo" ;;
+        no-torch) there=", without the form of 1 of its things" ;;
         stops) echo "land: the pictures stopped: a reason" >&2; exit 1 ;;
         slow | scene-hangs) : >"$work/hangs"; exec sleep 30 ;;
     esac
@@ -226,7 +229,8 @@ while IFS='|' read -r fault said name; do
     [[ $status -eq 1 ]] && grep -qF -- "$said" "$work/said" && no_scene_left && ! grep -q "drew all" "$work/said"
     check "$name" $?
 done <<'CASES'
-no-silo|scene: the picture was taken without the silo|a picture without the silo is no picture
+no-silo|scene: the picture was taken without all that is to stand there|a picture without the silo is no picture
+no-torch|still silo drawn, 4 frames, without the form of 1 of its things|a picture where one of the things is only a box is no picture
 small|scene: silo.png is 1280x719, not 1280x720|a picture of another size is red
 no-scene|scene: the drawer exited with 0 but wrote no|no picture is red
 stops|scene: the drawer exited with 1|a scene that stops is red, and its half is not left

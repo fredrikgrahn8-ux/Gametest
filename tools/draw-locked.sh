@@ -5,7 +5,7 @@
 # (tools/draw-sheet.sh, which says what is written and what RECIPES, GODOT and APPROVED mean).
 # The scene: <out-dir>/scene/silo.png, 1280 x 720, the silo as it is played, from the line in tools/scene-silo.txt.
 # It is always drawn in software and in the compatibility renderer, as GitHub's machines draw, wherever this is run.
-# A scene without the silo's own surfaces is refused, and so is one that takes more than 300 seconds.
+# A scene where the silo or a thing lacks its own form and surfaces is refused, and so is one that takes more than 300 seconds.
 # What lay in <out-dir>/scene is taken away first, and when anything goes wrong nothing is left there.
 # Exit 0 only when all of it is drawn.
 set -euo pipefail
@@ -70,7 +70,7 @@ fi
 # A PNG's header holds its width and height as two big-endian 32-bit numbers at bytes 16 to 23.
 size="$(od -An -tu1 -j16 -N8 "$scene/silo.png" | awk '{ print $1 * 16777216 + $2 * 65536 + $3 * 256 + $4 "x" $5 * 16777216 + $6 * 65536 + $7 * 256 + $8 }')"
 [[ "$size" == 1280x720 ]] || red "silo.png is $size, not 1280x720"
-grep -xF "land: still silo drawn, 4 frames, silo there" "$work/scene.log" || red "the picture was taken without the silo"
+grep -xF "land: still silo drawn, 4 frames, silo there" "$work/scene.log" || red "the picture was taken without all that is to stand there"
 echo "the scene took $((SECONDS - began)) s"
 
 echo "drew all that is locked into $out"

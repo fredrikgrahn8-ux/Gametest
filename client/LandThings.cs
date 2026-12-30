@@ -91,6 +91,9 @@ internal sealed class LandThings : IDisposable
     /// <summary>Whether the silo is seen in the form and the surfaces of the state that was asked for, and not as its box.</summary>
     public bool HasSilo => shown is { } there && there.State == asked && there.Node.IsVisibleInTree();
 
+    /// <summary>How many of the things that lie there are not seen in their form.</summary>
+    public int Unformed => crates.Seen.Length - dressed.Count;
+
     /// <summary>The silo's middle, on the ground.</summary>
     public Vector3 Stead => stead.Position;
 
