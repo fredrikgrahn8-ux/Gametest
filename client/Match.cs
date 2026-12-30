@@ -1955,6 +1955,7 @@ public partial class Match : Node3D
                 break;
             case ShotsTold told when welcome is not null:
                 shots.Take(told, OwnId, (long)Time.GetTicksMsec());
+                TakeOwnBurst(told);
                 break;
             case AbilityUsed used when welcome is not null:
                 ShowAbilityUsed(used);

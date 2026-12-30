@@ -145,7 +145,8 @@ public sealed class EKey
 /// <param name="Slot">The ability of the tool in hand that is pressed, 1 or 2; 0 for none.</param>
 /// <param name="Fires">Whether a shot is fired at the marked player.</param>
 /// <param name="TakesOut">Whether the tool that answers what counts is taken out.</param>
-public readonly record struct NumbersPressed(int Slot, bool Fires, bool TakesOut = false);
+/// <param name="Covers">Whether <i>Covering Fire</i> is pressed.</param>
+public readonly record struct NumbersPressed(int Slot, bool Fires, bool TakesOut = false, bool Covers = false);
 
 /// <summary>The keys 1, 2 and 3 in the match. Not thread-safe.</summary>
 public sealed class NumberKeys
@@ -160,7 +161,8 @@ public sealed class NumberKeys
     /// With the old screen, as before: 2 and 3 are the tool's two abilities and 1 fires. With the quiet one 1 and 2 are
     /// the two abilities, as it shows them, and 3 is the second always. 1 fires instead while the screen shows someone
     /// marked, and never otherwise. It belongs to a countdown only where that names it: then it answers, or takes the tool out when the
-    /// screen says so, and 2 is as 1, since it was the key for it. Just after such a press it fires at no one.
+    /// screen says so, and 2 is as 1, since it was the key for it. Just after such a press it fires at no one. Where 1 is the burst of a
+    /// fight, 2 is the heavy shot and no ability of the tool's; of both at once 1 alone goes.
     /// </summary>
     /// <param name="one">Whether 1 was pressed.</param>
     /// <param name="two">Whether 2 was pressed.</param>
@@ -173,7 +175,8 @@ public sealed class NumberKeys
     {
         if (items is null)
         {
-            return new(tool ? Slots(two, three) : 0, one);
+            // There 2 is the tool's as before, so it is the heavy shot with empty hands alone.
+            return new(tool ? Slots(two, three) : 0, one, Covers: two && !one && burst && !tool);
         }
 
         var (counts, answers) = (items.Any(GuiNow.IsAnsweredWithOne), one || two);
@@ -184,9 +187,11 @@ public sealed class NumberKeys
         }
 
         // For whoever is marked it is a shot, and no ability.
-        var shoots = one && !counts && (items.Any(i => i.Kind == GuiKind.Target) || (burst && !items.Any(i => i.Kind == GuiKind.Bag)));
+        var isShot = !counts && (items.Any(i => i.Kind == GuiKind.Target) || (burst && !items.Any(i => i.Kind == GuiKind.Bag)));
+        var (shoots, covers) = (one && isShot, two && isShot && burst);
         var first = counts ? answers : one && !shoots;
-        return new(tool ? Slots(first, two || three) : 0, shoots && nowMs - SpentAtMs >= AfterCountdownMs);
+        var mayShoot = nowMs - SpentAtMs >= AfterCountdownMs;
+        return new(tool ? Slots(first, (two && !covers) || three) : 0, shoots && mayShoot, Covers: covers && !shoots && mayShoot);
     }
 
     private static int Slots(bool first, bool second) => first ? 1 : second ? 2 : 0;

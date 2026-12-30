@@ -2,6 +2,7 @@ using Gametest.Logic;
 using Gametest.Logic.Fights;
 using Gametest.Rules.Fights;
 using Gametest.Rules.Gui;
+using Gametest.Rules.Protocol;
 using Gametest.Rules.Solids;
 using Godot;
 
@@ -19,6 +20,9 @@ public partial class Match
 
     // How many of the own shots have been shown. The sound follows it (SoundTally.TakeShot).
     private int shotsShown;
+
+    // The own aim as the last picture had it, for the screen and the log.
+    private OwnAim? aimShown;
 
     // The own shots and those that the server tells of, for the eye and for whoever else is to know of them.
     private readonly ShotsShown shots = new();
@@ -54,12 +58,16 @@ public partial class Match
         }
     }
 
-    private void PressBurst(long now)
+    private void PressBurst(long now) => PressInFight(FightAbility.ControlledBurst, WhyNot(now), now);
+
+    private void PressCover(long now) => PressInFight(FightAbility.CoveringFire, WhyNotAim(now), now);
+
+    private void PressInFight(FightAbility ability, FightRefusal known, long now)
     {
-        if (fight?.Press(FightAbility.ControlledBurst, WhyNot(now), now) is { } press)
+        if (fight?.Press(ability, known, now) is { } press)
         {
             connection?.SendReliable(press);
-            GD.Print($"match: presses {FightAbility.ControlledBurst}, number {press.Number}");
+            GD.Print($"match: presses {ability}, number {press.Number}");
         }
     }
 
@@ -73,6 +81,15 @@ public partial class Match
         : !markHeld.Holds(now) ? FightRefusal.NobodyMarked
         : FightRefusal.None;
 
+    // For a heavy shot one stands still. That is asked of the keys and not of how fast one goes, for the speed is the last step's: whoever
+    // lets go and presses in the same movement is sent on, and the server waits for him to stand.
+    private FightRefusal WhyNotAim(long now) =>
+        !leaving.MayShoot(serverTurn) ? FightRefusal.Pause
+        : downed ? FightRefusal.Down
+        : !markHeld.Holds(now) ? FightRefusal.NobodyMarked
+        : Asked() != Vector2.Zero ? FightRefusal.Moves
+        : FightRefusal.None;
+
     // Once a picture, after the keys.
     private void LookAtFight(long now)
     {
@@ -84,11 +101,38 @@ public partial class Match
         says.LookAtMark(markHeld.Target is not null, now);
         foreach (var shown in fight.Take(now))
         {
-            shotsShown += shown.Went ? 1 : 0;
-            shots.Own(shown, OwnId, markHeld.Target?.PlayerId ?? 0, now);
+            // An aim is no shot: the long burst is shown when it is told.
+            if (!fight.IsHeavy(shown.Ability))
+            {
+                shotsShown += shown.Went ? 1 : 0;
+                shots.Own(shown, OwnId, markHeld.Target?.PlayerId ?? 0, now);
+            }
+
             says.Take(shown, now);
             screenAtMs = 0;
             GD.Print($"match: {shown.Ability}, number {shown.Number}: {(shown.Went ? "goes" : $"does not go ({(shown.Why == FightRefusal.None ? "no answer" : shown.Why)})")}");
+        }
+
+        if (downed)
+        {
+            fight.Falls();
+        }
+
+        fight.Feet(Signature.MovementFromSpeed((int)Math.Round(OwnSpeed() * 100)) == Movement.Still, now);
+        if (fight.Aim != aimShown)
+        {
+            aimShown = fight.Aim;
+            screenAtMs = 0;
+            GD.Print(aimShown is { } aim ? $"match: takes aim, {aim.For}" : "match: takes aim no more");
+        }
+    }
+
+    // The own heavy shot went. What is shown of it is the shots' (ShotsShown).
+    private void TakeOwnBurst(ShotsTold told)
+    {
+        if (fight is not null && told.Shots.Any(s => s.Shooter == OwnId && fight.IsHeavy((FightAbility)s.Ability)))
+        {
+            fight.Fired();
         }
     }
 

@@ -435,4 +435,403 @@ public class FightKeysTests
         Assert.Empty(keys.Take(0));
         Assert.Throws<ArgumentNullException>(() => keys.Answer(null!, 0));
     }
+
+    // The heavy shot. In these figures it takes aim for 600 and recovers for 5 500 from the press.
+    private const FightAbility Heavy = FightAbility.CoveringFire;
+
+    private static PressShown Aims(byte number) => new(number, Heavy, true, FightRefusal.None);
+
+    private static PressShown NoAim(byte number, FightRefusal why = FightRefusal.None) => new(number, Heavy, false, why);
+
+    private static byte PressHeavy(FightKeys keys, long nowMs)
+    {
+        var press = keys.Press(Heavy, FightRefusal.None, nowMs);
+        Assert.NotNull(press);
+        Assert.Equal((byte)Heavy, press.Ability);
+        return press.Number;
+    }
+
+    private static (double One, double Two) Dark(FightKeys keys, long nowMs) =>
+        (Math.Round(keys.SecondsLeft(Burst, nowMs), 9), Math.Round(keys.SecondsLeft(Heavy, nowMs), 9));
+
+    // 2 is pressed at 0 by one who stands, and the server says that it goes.
+    private static FightKeys Aiming()
+    {
+        var keys = new FightKeys(Ours);
+        var number = PressHeavy(keys, 0);
+        keys.Take(0);
+        keys.Feet(true, 0);
+        keys.Answer(new(number, 0, 55), 0);
+        return keys;
+    }
+
+    [Fact]
+    public void TwoShowsAnAimAtOnceAndNoShot()
+    {
+        var keys = new FightKeys(Ours);
+        Assert.Null(keys.Aim);
+        var number = PressHeavy(keys, 0);
+        Assert.Equal([Aims(number)], keys.Take(0));
+        Assert.Equal(new OwnAim(Heavy, 0, 600), keys.Aim);
+
+        // By this the match knows it from a shot.
+        Assert.True(keys.IsHeavy(Heavy));
+        Assert.False(keys.IsHeavy(Burst));
+
+        // It is told once, and stands till the server says that the burst went, also a little after its time.
+        keys.Answer(new(number, 0, 55), 150);
+        Assert.Empty(keys.Take(150));
+        Assert.Equal(new OwnAim(Heavy, 0, 600), keys.Aim);
+        Assert.Empty(keys.Take(750));
+        Assert.NotNull(keys.Aim);
+        keys.Fired();
+        Assert.Null(keys.Aim);
+        Assert.Empty(keys.Take(5_000));
+
+        // One that the server let go before the client did begins when it is shown.
+        var early = AfterAShot();
+        number = PressHeavy(early, 700);
+        Assert.Null(early.Aim);
+        early.Answer(new(number, 0, 55), 900);
+        Assert.Equal([Aims(number)], early.Take(910));
+        Assert.Equal(new OwnAim(Heavy, 900, 1_500), early.Aim);
+    }
+
+    [Fact]
+    public void BothKeysAreDarkFromThePress()
+    {
+        var keys = new FightKeys(Ours);
+        var number = PressHeavy(keys, 0);
+        keys.Take(0);
+        Assert.Equal((1.6, 5.5), Dark(keys, 0));
+        Assert.Null(keys.Press(Burst, FightRefusal.None, 1_199));
+        Assert.Null(keys.Press(Heavy, FightRefusal.None, 1_199));
+        Assert.Empty(keys.Take(1_199));
+
+        // The answer comes a little later, and the whole of it is counted from there.
+        keys.Answer(new(number, 0, 55), 100);
+        Assert.Equal((1.6, 5.5), Dark(keys, 100));
+
+        // 1 waits for the pause alone, and is kept as ever.
+        var one = Press(keys, 1_300);
+        Assert.Equal([Went(one)], keys.Take(1_700));
+        Assert.Equal((1, 3.9), Dark(keys, 1_700));
+
+        // What is said of 1 is said of the pause: 2 recovers as before.
+        keys.Answer(new(one, 0, 10), 1_800);
+        Assert.Equal((1, 3.8), Dark(keys, 1_800));
+    }
+
+    [Fact]
+    public void AfterOneTwoWaitsForTheSamePause()
+    {
+        var keys = new FightKeys(Ours);
+        Press(keys, 0);
+        keys.Take(0);
+        Assert.Equal((1, 1), Dark(keys, 0));
+        Assert.Null(keys.Press(Heavy, FightRefusal.None, 599));
+        var number = PressHeavy(keys, 600);
+        Assert.Empty(keys.Take(999));
+        Assert.Null(keys.Aim);
+        Assert.Equal([No(1), Aims(number)], keys.Take(1_000));
+        Assert.Equal(new OwnAim(Heavy, 1_000, 1_600), keys.Aim);
+        Assert.Equal((1.6, 5.5), Dark(keys, 1_000));
+
+        // A reply has a clock of its own.
+        Assert.Equal(0, keys.SecondsLeft(FightAbility.CoolingPulse, 1_000));
+    }
+
+    [Fact]
+    public void MyOwnStepEndsWhatIsShownAtOnce()
+    {
+        var keys = new FightKeys(Ours);
+        PressHeavy(keys, 0);
+        keys.Take(0);
+        keys.Feet(true, 50);
+        Assert.NotNull(keys.Aim);
+        keys.Feet(false, 300);
+        Assert.Null(keys.Aim);
+        Assert.Empty(keys.Take(300));
+
+        // The keys wait for the answer, and to stand still again begins nothing.
+        Assert.Equal((1.3, 5.2), Dark(keys, 300));
+        keys.Feet(true, 350);
+        Assert.Null(keys.Aim);
+
+        // The server says it later, and why is said then.
+        keys.Answer(new(1, 0, 55), 350);
+        keys.Answer(new(0, (byte)FightRefusal.Broke, 33), 450);
+        Assert.Equal([NoAim(0, FightRefusal.Broke)], keys.Take(450));
+        Assert.Equal(3.3, keys.SecondsLeft(Heavy, 450), 9);
+    }
+
+    // His last step is still in his feet as he presses, and it is the server that waits for it to be over.
+    [Theory]
+    [InlineData(400)] // a jog
+    [InlineData(900)] // a run
+    public void WhoStopsAsHePressesKeepsHisAim(int cmPerSecond)
+    {
+        var keys = new FightKeys(Ours);
+        void Feet(int speed, long nowMs) => keys.Feet(Signature.MovementFromSpeed(speed) == Movement.Still, nowMs);
+        Feet(cmPerSecond, 0);
+        PressHeavy(keys, 0);
+        keys.Take(0);
+        Feet(cmPerSecond, 0);
+        Feet(cmPerSecond, 16);
+        Assert.Equal(new OwnAim(Heavy, 0, 600), keys.Aim);
+        for (var ms = 33L; ms <= 600; ms += 16)
+        {
+            Feet(0, ms);
+            keys.Take(ms);
+            Assert.Equal(new OwnAim(Heavy, 0, 600), keys.Aim);
+        }
+
+        // From when he has stood, his step counts.
+        Feet(cmPerSecond, 610);
+        Assert.Null(keys.Aim);
+    }
+
+    [Fact]
+    public void ABurstAfterMyOwnStepIsShownAsTold()
+    {
+        var keys = Aiming();
+        keys.Feet(false, 300);
+        keys.Fired();
+        keys.Feet(true, 700);
+        for (var ms = 700L; ms < 6_000; ms += 50)
+        {
+            Assert.Empty(keys.Take(ms));
+            Assert.Null(keys.Aim);
+        }
+
+        // It cost all that it costs.
+        Assert.Equal((0.9, 4.8), Dark(keys, 700));
+
+        // And the burst is shown as it is told, wherever his feet are.
+        var match = ClientProject.RepoFile("client", "Match.cs").ReplaceLineEndings("\n");
+        Assert.Contains("shots.Take(told, OwnId, (long)Time.GetTicksMsec());\n                TakeOwnBurst(told);", match, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ABrokenAimLightsTheKeysAsTheServerSays()
+    {
+        var keys = Aiming();
+        keys.Answer(new(0, (byte)FightRefusal.Broke, 33), 400);
+        Assert.Null(keys.Aim);
+        Assert.Equal([NoAim(0, FightRefusal.Broke)], keys.Take(400));
+        Assert.Equal((0.6, 3.3), Dark(keys, 400));
+        Assert.Equal(0, keys.SecondsLeft(Burst, 1_000));
+
+        // Said twice it is the same.
+        keys.Answer(new(0, (byte)FightRefusal.Broke, 33), 400);
+        Assert.Empty(keys.Take(400));
+        Assert.Equal((0.6, 3.3), Dark(keys, 400));
+    }
+
+    [Fact]
+    public void AStoppedAimSaysWhy()
+    {
+        var keys = Aiming();
+        keys.Answer(new(0, (byte)FightRefusal.Stopped, 33), 700);
+        Assert.Equal([NoAim(0, FightRefusal.Stopped)], keys.Take(700));
+        Assert.Empty(keys.Take(701));
+        Assert.Null(keys.Aim);
+
+        // He stood his time out, so the pause is counted from there.
+        Assert.Equal((0.9, 3.3), Dark(keys, 700));
+    }
+
+    [Fact]
+    public void AnAimThatIsNotHeardOfAgainEnds()
+    {
+        const long over = 600 + FightKeys.AnswerMs;
+        var keys = Aiming();
+        Assert.Empty(keys.Take(over - 1));
+        Assert.NotNull(keys.Aim);
+        Assert.Empty(keys.Take(over));
+        Assert.Null(keys.Aim);
+        Assert.Equal((0, 3.9), Dark(keys, over));
+
+        // What the server says after that moves the key, and nothing is said.
+        keys.Answer(new(0, (byte)FightRefusal.Stopped, 20), over + 100);
+        Assert.Empty(keys.Take(over + 100));
+        Assert.Equal((0, 2), Dark(keys, over + 100));
+
+        // Nor of a press that was never answered; that one costs nothing.
+        keys = new FightKeys(Ours);
+        PressHeavy(keys, 0);
+        keys.Take(0);
+        Assert.Empty(keys.Take(over - 1));
+        Assert.NotNull(keys.Aim);
+        Assert.Equal([NoAim(1)], keys.Take(over));
+        Assert.Null(keys.Aim);
+        Assert.Equal((0, 0), Dark(keys, over));
+    }
+
+    [Fact]
+    public void ARefusedAimIsTakenBack()
+    {
+        var keys = new FightKeys(Ours);
+        var number = PressHeavy(keys, 0);
+        keys.Take(0);
+        keys.Answer(new(number, (byte)FightRefusal.Moves, 0), 300);
+        Assert.Null(keys.Aim);
+        Assert.Equal([NoAim(number, FightRefusal.Moves)], keys.Take(300));
+        Assert.Equal((0, 0), Dark(keys, 300));
+
+        // One that waits for the pause after 1 leaves that pause as it was.
+        keys = AfterAShot();
+        number = PressHeavy(keys, 600);
+        keys.Answer(new(number, (byte)FightRefusal.Moves, 1), 900);
+        Assert.Equal([NoAim(number, FightRefusal.Moves)], keys.Take(900));
+        Assert.Equal((0.1, 0.1), Dark(keys, 900));
+        Assert.Null(keys.Aim);
+        Assert.Empty(keys.Take(5_000));
+
+        // What is said of 2 when it is not ready is of 2 alone.
+        number = PressHeavy(keys, 6_000);
+        keys.Take(6_000);
+        keys.Answer(new(number, (byte)FightRefusal.Recovers, 30), 6_100);
+        Assert.Equal((0, 3), Dark(keys, 6_100));
+    }
+
+    [Fact]
+    public void AFallEndsIt()
+    {
+        var keys = Aiming();
+        keys.Falls();
+        Assert.Null(keys.Aim);
+        for (var ms = 100L; ms < 3_000; ms += 50)
+        {
+            Assert.Empty(keys.Take(ms));
+        }
+
+        // Also one that is not answered yet.
+        keys = new FightKeys(Ours);
+        var number = PressHeavy(keys, 0);
+        keys.Take(0);
+        keys.Falls();
+        keys.Answer(new(number, 0, 55), 100);
+        Assert.Empty(keys.Take(100));
+        Assert.Null(keys.Aim);
+    }
+
+    // He stood as he pressed, a little before it could go, and went on before it did.
+    [Fact]
+    public void WhoHasGoneOnBeforeItCouldGoIsShownNoAim()
+    {
+        foreach (var stands in new[] { true, false })
+        {
+            var keys = AfterAShot();
+            keys.Feet(true, 600); // before the press, which says nothing
+            PressHeavy(keys, 700);
+            keys.Feet(stands, 700);
+            keys.Feet(false, 900);
+            keys.Take(1_000);
+            keys.Feet(false, 1_000);
+
+            // One who has not stood since the press may have stopped just now.
+            Assert.Equal(stands, keys.Aim is null);
+            keys.Feet(true, 1_016);
+            Assert.Equal(stands, keys.Aim is null);
+        }
+
+        // The same where the server lets it go first.
+        var early = AfterAShot();
+        var number = PressHeavy(early, 700);
+        early.Feet(true, 700);
+        early.Answer(new(number, 0, 55), 900);
+        early.Take(910);
+        early.Feet(false, 910);
+        Assert.Null(early.Aim);
+    }
+
+    // The press is taken back by then: only the keys follow what the server says, and it is the later word that holds.
+    [Fact]
+    public void WhatIsSaidOfAHeavyTooLateMovesTheKeysAlone()
+    {
+        FightKeys TakenBack()
+        {
+            var keys = new FightKeys(Ours);
+            PressHeavy(keys, 0);
+            keys.Take(0);
+            Assert.Equal([NoAim(1)], keys.Take(1_600));
+            return keys;
+        }
+
+        var went = TakenBack();
+        went.Answer(new(1, 0, 55), 1_700);
+        Assert.Empty(went.Take(1_700));
+        Assert.Null(went.Aim);
+        Assert.Equal((1.6, 5.5), Dark(went, 1_700));
+        went.Answer(new(0, (byte)FightRefusal.Broke, 33), 1_800);
+        Assert.Empty(went.Take(1_800));
+        Assert.Equal((0.9, 3.3), Dark(went, 1_800));
+
+        var refused = TakenBack();
+        refused.Answer(new(1, (byte)FightRefusal.Recovers, 20), 1_700);
+        Assert.Empty(refused.Take(1_700));
+        Assert.Equal((0, 2), Dark(refused, 1_700));
+    }
+
+    // All that the server has judged is over. What it has not answered yet it judges after that, and it is as ever.
+    [Fact]
+    public void WhenAllAreMadeWholeNothingWaits()
+    {
+        var keys = Aiming();
+        keys.MadeWhole();
+        Assert.Null(keys.Aim);
+        Assert.Equal((0, 0), Dark(keys, 300));
+        Assert.Empty(keys.Take(300));
+        var number = PressHeavy(keys, 300);
+        Assert.Equal([Aims(number)], keys.Take(300));
+
+        keys.MadeWhole();
+        Assert.Equal(new OwnAim(Heavy, 300, 900), keys.Aim);
+        Assert.Equal((1.6, 5.5), Dark(keys, 300));
+        keys.Answer(new(number, 0, 55), 400);
+        Assert.Equal((1.6, 5.5), Dark(keys, 400));
+        Assert.NotNull(keys.Aim);
+
+        // 2 has recovered when it is so, though 1 is not answered yet.
+        keys = Aiming();
+        var one = Press(keys, 1_600);
+        keys.Take(1_600);
+        keys.MadeWhole();
+        Assert.Equal((1, 1), Dark(keys, 1_600));
+        keys.Answer(new(one, 0, 10), 1_700);
+        Assert.Equal((1, 1), Dark(keys, 1_700));
+
+        // The match tells of it once, when it becomes so: another cell server says the same to all who come there.
+        var trial = ClientProject.RepoFile("client", "Match.Trial.cs").ReplaceLineEndings("\n");
+        Assert.Contains("var wasWhole = trial.State == TrialState.Whole;\n        says.Take(told, trial,", trial, StringComparison.Ordinal);
+        Assert.Contains("if (!wasWhole && trial.State == TrialState.Whole)\n        {\n            fight?.MadeWhole();", trial, StringComparison.Ordinal);
+    }
+
+    // He has let go of it himself. What he waits for stands.
+    [Fact]
+    public void WhoAsksToLogOutTakesAimNoMore()
+    {
+        var keys = Aiming();
+        keys.Falls();
+        Assert.Null(keys.Aim);
+        Assert.Equal((1.3, 5.2), Dark(keys, 300));
+        var leaving = ClientProject.RepoFile("client", "Match.Leaving.cs").ReplaceLineEndings("\n");
+        Assert.Contains("SendReliable(new LogOutAsk(on));\n        if (on)\n        {\n            fight?.Falls();\n        }", leaving, StringComparison.Ordinal);
+    }
+
+    // The match: an aim is no shot, a step is asked for by how fast he goes, and a way that is asked for stops the press here.
+    [Fact]
+    public void TheMatchTellsAnAimFromAShot()
+    {
+        var fight = ClientProject.RepoFile("client", "Match.Fight.cs").ReplaceLineEndings("\n");
+        Assert.Contains("if (!fight.IsHeavy(shown.Ability))\n            {\n                shotsShown += shown.Went ? 1 : 0;\n                shots.Own(", fight, StringComparison.Ordinal);
+        Assert.Contains("fight.Feet(Signature.MovementFromSpeed((int)Math.Round(OwnSpeed() * 100)) == Movement.Still, now);", fight, StringComparison.Ordinal);
+        Assert.Contains("fight.Falls();", fight, StringComparison.Ordinal);
+        var known = fight[fight.IndexOf("private FightRefusal WhyNotAim(long now) =>", StringComparison.Ordinal)..];
+        known = known[..known.IndexOf(';', StringComparison.Ordinal)];
+        Assert.Contains("Asked() != Vector2.Zero ? FightRefusal.Moves", known, StringComparison.Ordinal);
+        Assert.DoesNotContain("OwnSpeed", known, StringComparison.Ordinal);
+        Assert.DoesNotContain("FightRefusal.Runs", known, StringComparison.Ordinal);
+    }
 }

@@ -90,7 +90,12 @@ public class GuiFightTests
         Assert.Equal(default, One(false));
         Assert.Equal(default, One(true, new GuiItem(GuiKind.Bag, GuiPlace.Bag, "B", string.Empty, [], null, null)));
         Assert.Equal(new NumbersPressed(0, false), One(true, new GuiItem(GuiKind.Countdown, GuiPlace.BottomMiddle, "1", string.Empty, [], null, null)));
-        Assert.Equal(default, new NumberKeys().Look(false, true, true, false, [], 10_000, burst: true));
+        Assert.Equal(default, new NumberKeys().Look(false, false, true, false, [], 10_000, burst: true));
+
+        // 3 beside 2 is still the tool's second, as it is beside 1.
+        Assert.Equal(new NumbersPressed(0, false, Covers: true), new NumberKeys().Look(false, true, true, false, [], 10_000, burst: true));
+        Assert.Equal(new NumbersPressed(2, false, Covers: true), new NumberKeys().Look(false, true, true, true, [Marked], 10_000, burst: true));
+        Assert.Equal(new NumbersPressed(2, true), new NumberKeys().Look(true, false, true, true, [Marked], 10_000, burst: true));
     }
 
     // Beside a countdown that 1 stops, the key is that one's.

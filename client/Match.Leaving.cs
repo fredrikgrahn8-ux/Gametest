@@ -114,6 +114,11 @@ public partial class Match
     private void AskToLogOut(bool on)
     {
         connection?.SendReliable(new LogOutAsk(on));
+        if (on)
+        {
+            fight?.Falls();
+        }
+
         GD.Print(on ? "match: asks to log out" : "match: stays");
     }
 

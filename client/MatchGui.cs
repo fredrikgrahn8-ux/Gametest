@@ -482,6 +482,11 @@ public partial class Match
                 Fire(now);
             }
 
+            if (pressed.Covers)
+            {
+                Cover(now);
+            }
+
             if (pressed.TakesOut)
             {
                 Do(GuiDo.TakeOut);
@@ -521,6 +526,18 @@ public partial class Match
         {
             shotAtMs = (long)now;
         }
+    }
+
+    // The heavy shot, in a world with a fight alone. The town refuses it as it does the other.
+    private void Cover(ulong now)
+    {
+        if (outpost.RefusesShot(markHeld.Target?.State))
+        {
+            says.Say(new Word(WordKind.Deal) { Told = new((byte)ToldWhat.NoShotsInTown) }, (long)now);
+            return;
+        }
+
+        PressCover((long)now);
     }
 
     // Whether the server fires at the marked player, by its own rules: asked for the wait after the shot and for its sound alike.
