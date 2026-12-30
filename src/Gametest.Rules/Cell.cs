@@ -2394,6 +2394,7 @@ public sealed partial class Cell
 
         member.Take(message.State, message.Turn, credited);
         member.Hear(message.Lamp, message.Working, message.Way, message.Strolls, Turn);
+        SeesIfItWorks(member);
         member.HearPress(message.Press);
         StaysIfItMoves(member);
         return UpdateResult.Updated;
@@ -2880,7 +2881,7 @@ public sealed partial class Cell
             State = message.State,
             LastTurn = message.Turn,
             Wait = null,
-            Fight = fight with { PutBack = putBack is { } answered ? answered with { HeardTurn = message.Turn } : null },
+            Fight = fight with { PutBack = putBack is { } answered ? answered with { HeardTurn = message.Turn } : null, HasWorked = fight.HasWorked || WorksAt(message.Working, message.State) },
         };
         return UpdateResult.Updated;
     }
@@ -2911,7 +2912,7 @@ public sealed partial class Cell
         }
 
         bridges[handOver.PlayerId] = bridge with { HandedOver = bridge.State, Fight = bridge.Fight with { IsSent = true } };
-        return handOver with { State = bridge.State, LastTurn = bridge.LastTurn, Fight = handOver.Fight is { } fight ? fight with { PutBack = bridge.Fight.PutBack } : null };
+        return handOver with { State = bridge.State, LastTurn = bridge.LastTurn, Fight = handOver.Fight is { } fight ? fight with { PutBack = bridge.Fight.PutBack, HasWorked = bridge.Fight.HasWorked } : null };
     }
 
     /// <summary>

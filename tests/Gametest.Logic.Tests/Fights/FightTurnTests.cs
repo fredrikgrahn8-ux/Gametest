@@ -238,6 +238,126 @@ public class FightTurnTests
         Assert.Equal((2000, 500), (two.Other.SuitTenths, two.Other.BodyTenths));
     }
 
+    // He marks another in the middle of it: it begins over at that one, for the whole of its time, and nobody is hit without it. The time is all it
+    // costs him, and the recovery stands as from the press.
+    [Theory]
+    [InlineData(102)]
+    [InlineData(106)]
+    [InlineData(107)] // the turn it was done in
+    [InlineData(109)] // and after it, where the server left that turn out
+    public void AnotherOneMarkedBeginsTheAimOver(uint turn)
+    {
+        var two = Two();
+        two.Join(3, marks: 1);
+        two.Run(101, new FightPress(1, Fire));
+        Assert.Equal(2, two.One.AimsAt);
+        two.One.Mark(3);
+
+        Assert.Equal([new FightEvent(turn, 1, 2, FightEventKind.BeganOver, Fire, At: 3, Until: turn + 6)], two.Run(turn));
+        Assert.Equal((Fire, turn, turn + 6, 3), (two.One.Aims, two.One.AimsFrom, two.One.GoesAt, two.One.AimsAt));
+        Assert.Equal((0, turn + 16, 156u, 0u), (two.One.Heat, two.One.ActsFrom, two.One.ReadyFrom(Fire), two.One.ShowsUntil));
+        for (var on = turn + 1; on < turn + 6; on++)
+        {
+            Assert.Empty(two.Run(on));
+        }
+
+        var went = Assert.Single(two.Run(turn + 6));
+        Assert.Equal((FightEventKind.Went, 3u, 3), (went.Kind, went.Number, went.At));
+        Assert.Equal((2_000, 500), (two.Other.SuitTenths, two.Other.BodyTenths));
+        Assert.InRange(two.People[3].SuitTenths, 0, 1_999);
+        Assert.Equal((null, 0, 2_500), (two.One.Aims, two.One.AimsAt, two.One.Heat));
+    }
+
+    // The same one once more, and one who was lost and is found again, is no other: whoever let go of the mark had aimed at him all the while.
+    [Theory]
+    [InlineData(2)]
+    [InlineData(null)]
+    [InlineData(3)]
+    public void TheSameOneMarkedAgainBeginsNothingOver(int? between)
+    {
+        var two = Two();
+        two.Join(3, marks: 1);
+        two.Run(101, new FightPress(1, Fire));
+        two.One.Mark(between);
+        if (between != 3)
+        {
+            Assert.Empty(two.Run(103));
+        }
+
+        Assert.Equal((2, 107u), (two.One.AimsAt, two.One.GoesAt));
+        two.One.Mark(2);
+        Assert.Empty(two.Run(106));
+        var went = Assert.Single(two.Run(107));
+        Assert.Equal((FightEventKind.Went, 2), (went.Kind, went.At));
+    }
+
+    // Nobody is marked for a while, and then another: it begins over then. If nobody is, it is stopped at its time.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhoLetsGoOfHisMarkAimsOnUntilHeMarksAnother(bool marks)
+    {
+        var two = Two();
+        two.Join(3, marks: 1);
+        two.Run(101, new FightPress(1, Fire));
+        two.One.Mark(null);
+        Assert.Empty(two.Run(103));
+        Assert.Empty(two.Run(104));
+        two.One.Mark(marks ? 3 : null);
+        if (marks)
+        {
+            Assert.Equal([new FightEvent(105, 1, 2, FightEventKind.BeganOver, Fire, At: 3, Until: 111)], two.Run(105));
+            Assert.Empty(two.Run(110));
+            Assert.Equal((FightEventKind.Went, 3), Assert.Single(two.Run(111)) is var went ? (went.Kind, went.At) : default);
+            return;
+        }
+
+        Assert.Empty(two.Run(105));
+        Assert.Equal([new FightEvent(107, 1, 2, FightEventKind.Stopped, Fire)], two.Run(107));
+        Assert.Equal((750, 117u, 140u), (two.One.Heat, two.One.ActsFrom, two.One.ReadyFrom(Fire)));
+    }
+
+    // From one to the next and back: each is given the whole of it, and however often he does it the time is all it costs.
+    [Fact]
+    public void EachNewOneIsGivenTheWholeAim()
+    {
+        var two = Two();
+        two.Join(3, marks: 1);
+        two.Run(101, new FightPress(1, Fire));
+        for (var turn = 106u; turn <= 121; turn += 5)
+        {
+            var at = turn % 2 == 0 ? 3 : 2;
+            two.One.Mark(at);
+            var over = Assert.Single(two.Run(turn));
+            Assert.Equal(new FightEvent(turn, 1, two.One.Told, FightEventKind.BeganOver, Fire, At: at, Until: turn + 6), over);
+        }
+
+        Assert.Equal((0, 2_000, 2_000, 156u), (two.One.Heat, two.Other.SuitTenths, two.People[3].SuitTenths, two.One.ReadyFrom(Fire)));
+        Assert.Equal((FightEventKind.Went, 2), Assert.Single(two.Run(127)) is var went ? (went.Kind, went.At) : default);
+    }
+
+    // A step breaks the aim that he has: the first in the turn he marks another, and the new one after it. What it costs is the same.
+    [Theory]
+    [InlineData(103, 111u, 136u)]
+    [InlineData(105, 113u, 138u)]
+    public void AStepBreaksAnAimThatIsBegunOverToo(uint step, uint acts, uint ready)
+    {
+        var two = Two();
+        two.Join(3, marks: 1);
+        two.Run(101, new FightPress(1, Fire));
+        two.One.Mark(3);
+        if (step > 103)
+        {
+            Assert.Equal(FightEventKind.BeganOver, Assert.Single(two.Run(103)).Kind);
+        }
+
+        two.One.Movement = Movement.Walking;
+        Assert.Equal(FightEventKind.Broke, Assert.Single(two.Run(step)).Kind);
+        Assert.Equal((null, 750, acts, ready), (two.One.Aims, two.One.Heat, two.One.ActsFrom, two.One.ReadyFrom(Fire)));
+        two.One.Movement = Movement.Still;
+        Assert.Empty(two.Run(110));
+    }
+
     // Where chance may take all of a hit away, one that gets there and is worth nothing has gone all the same.
     [Fact]
     public void AThrowOfNothingStopsNoHeavy()

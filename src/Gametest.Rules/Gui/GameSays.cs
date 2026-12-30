@@ -41,6 +41,9 @@ public sealed class GameSays
     public const long PlaceIsNearMs = 500;
 
     private readonly WordNow words = new();
+
+    // Whether the last that was said of a shot was why an aim ended.
+    private bool endedAnAim;
     private bool troubled;
 
     // One wakes far from where one lay, and the ground there may have to be made first: that word would hide this one.
@@ -97,6 +100,7 @@ public sealed class GameSays
         else if (GuiWords.NotFired(shown.Why) is not null)
         {
             Say(new Word(WordKind.NotFired, (int)shown.Why), nowMs);
+            endedAnAim = shown.EndsAim;
         }
     }
 
@@ -105,10 +109,10 @@ public sealed class GameSays
     /// <param name="nowMs">The time.</param>
     public void LookAtMark(bool isMarked, long nowMs) => NoLonger(FightRefusal.NobodyMarked, isMarked, nowMs);
 
-    /// <summary>Whether the own hands are at work, once a picture: that they are goes when they are free.</summary>
+    /// <summary>Whether the own hands are at work, once a picture: that they are goes when they are free. Where it is why an aim ended it stands its time: what it says has happened.</summary>
     /// <param name="areBusy">Whether they are.</param>
     /// <param name="nowMs">The time.</param>
-    public void LookAtHands(bool areBusy, long nowMs) => NoLonger(FightRefusal.HandsBusy, !areBusy, nowMs);
+    public void LookAtHands(bool areBusy, long nowMs) => NoLonger(FightRefusal.HandsBusy, !areBusy && !endedAnAim, nowMs);
 
     // Why a shot did not go, where that is over.
     private void NoLonger(FightRefusal why, bool isOver, long nowMs)

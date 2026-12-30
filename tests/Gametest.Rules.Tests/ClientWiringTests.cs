@@ -1199,7 +1199,7 @@ public partial class ClientWiringTests
         // Without a fight: refused by the window with the word, or held until the state that lets go is sent. One who lies there is not told of the hands.
         InOrder(Body("private void Fire(ulong now)"), ["outpost.RefusesShot(", "PressBurst(", "if (HandsAreBusy)", "if (!downed)", "(int)FightRefusal.HandsBusy", "the hands are busy\");\n            return;\n        }\n", "if (shotWaits.Asks(", "SendShot((long)now);"]);
         InOrder(Body("private void SendShot(long now)"), ["shotsAsked++;", "new Fire()", "shotAtMs = now;"]);
-        InOrder(In(Client("Match.cs"), "private void SendTick()"), ["var busy = HandsAreBusy;", "connection?.Send(pace.Tell(", "workHold.Presses), shotWaits.MustArrive(busy));", "if (shotWaits.Told(busy, now))", "SendShot(now);"]);
+        InOrder(In(Client("Match.cs"), "private void SendTick()"), ["var busy = HandsAreBusy;", "connection?.Send(pace.Tell(", "workHold.Presses), shotWaits.MustArrive(busy));", "fight?.Hands(busy);", "if (shotWaits.Told(busy, now))", "SendShot(now);"]);
 
         // The state that lets go takes the shot's own way, which alone keeps the order of the two.
         var line = Client("Net/Connection.cs");

@@ -53,7 +53,7 @@ public class FightTurnOrderTests
         int Heat,
         int Lock,
         int? Marked,
-        (FightAbility? Aims, uint From, uint GoesAt) Aim,
+        (FightAbility? Aims, uint From, uint GoesAt, int At) Aim,
         (uint Acts, uint Replies, uint Shows, uint Reckoned) Clocks,
         (uint Burst, uint Fire, uint Pulse) Ready,
         uint Told);
@@ -93,6 +93,12 @@ public class FightTurnOrderTests
                     {
                         he.Mark(Opponent(id));
                     }
+
+                    // Now and then he marks another, also in the middle of an aim.
+                    if (!he.IsDown && row % 29 == 0)
+                    {
+                        he.Mark(Opponent(id, last: true));
+                    }
                 }
 
                 // Two tables, so that he sometimes presses twice. By the second alone a burst is nearly always in the way of the heavy,
@@ -115,7 +121,7 @@ public class FightTurnOrderTests
                 he.Heat,
                 he.Lock,
                 he.Marked,
-                (he.Aims, he.AimsFrom, he.GoesAt),
+                (he.Aims, he.AimsFrom, he.GoesAt, he.AimsAt),
                 (he.ActsFrom, he.RepliesFrom, he.ShowsUntil, he.Reckoned),
                 (he.ReadyFrom(FightAbility.ControlledBurst), he.ReadyFrom(FightAbility.CoveringFire), he.ReadyFrom(FightAbility.CoolingPulse)),
                 he.Told)),
@@ -150,12 +156,13 @@ public class FightTurnOrderTests
             }
         }
 
-        // The first of the other side who stands, so that several shoot at one.
-        private int? Opponent(int id)
+        // The first of the other side who stands, so that several shoot at one, or the last.
+        private int? Opponent(int id, bool last = false)
         {
             var first = id <= Each ? Each + 1 : 1;
-            for (var other = first; other < first + Each; other++)
+            for (var i = 0; i < Each; i++)
             {
+                var other = first + (last ? Each - 1 - i : i);
                 if (_people.TryGetValue(other, out var he) && !he.IsDown)
                 {
                     return other;

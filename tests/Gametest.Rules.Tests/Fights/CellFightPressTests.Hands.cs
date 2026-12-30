@@ -211,10 +211,12 @@ public partial class CellFightPressTests
         Assert.Equal(pressed + Aim, ShotTurnOf(cell, Two));
     }
 
-    // A click on another in the middle of an aim: the lock on him begins at nothing, and it is he who is fired at when it is done.
+    // A click on another in the middle of an aim, or in the turn it was done in: the aim begins over at him, whose lock begins at nothing. He is told of it as
+    // of every aim, and it is he who is fired at when the whole of it is done. The one it was at first is never hit.
     [Theory]
     [InlineData(1)]
     [InlineData(Aim - 1)]
+    [InlineData(Aim)]
     public void TheOneMarkedWhenItIsDoneIsFiredAt(uint after)
     {
         const int three = 3;
@@ -230,16 +232,88 @@ public partial class CellFightPressTests
         Assert.Equal((Two, FightLock.Full), (he.Marked, he.Lock));
         Assert.Equal(three, cell.Mark(One, cell.Turn, three));
         Assert.Equal((three, 0, pressed + Aim), (he.Marked, he.Lock, he.GoesAt));
-        for (turn = pressed + after; turn < pressed + Aim; turn++)
+        var marked = turn = pressed + after;
+        Assert.Equal([(One, Went(0, (ushort)(Recovers - after)))], Turn(cell, turn));
+        Assert.Equal((marked + Aim, marked + Aim + Pause, pressed + Recovers, 0), (he.GoesAt, he.ActsFrom, he.ReadyFrom(FightAbility.CoveringFire), he.Heat));
+        while (++turn < marked + Aim)
         {
             Assert.Empty(Turn(cell, turn));
         }
 
         var went = Assert.Single(cell.RunFight(turn));
         Assert.Equal((FightEventKind.Went, One, three), (went.Kind, went.Who, went.At));
-        Assert.Equal((int)(Aim - after + 1) * Ours.LockGrowsSlow, he.Lock);
+        Assert.Empty(cell.AnswersToTell());
+        Assert.Equal((int)(Aim + 1) * Ours.LockGrowsSlow, he.Lock);
         Assert.InRange(went.HarmTenths, 1, 799); // with the full lock it is no less than 800: TwoTakesAimAndGoesWhenItIsDone
         Assert.Equal(left, (first.SuitTenths, first.BodyTenths));
+    }
+
+    // Where he stood when he pressed is where he stands, also when it has begun over: he does not go a little way for each one he marks.
+    [Fact]
+    public void ToMarkAnotherGivesNoNewPlaceToStandIn()
+    {
+        const int three = 3;
+        var (cell, turn, feet) = Stands();
+        cell.Join(three, new State(1_500, 1_000, 0), "abc");
+        PressesHeavy(cell, ++turn, 1);
+        feet.Steps(20, 30);
+        Assert.Empty(Turn(cell, ++turn));
+        Assert.Equal(three, cell.Mark(One, cell.Turn, three));
+        Assert.Equal([(One, Went(0, Recovers - 2))], Turn(cell, ++turn));
+        feet.Steps(20, 11);
+        Assert.Equal([(One, No(0, FightRefusal.Broke, RecoversWhenItCameToNothing))], Turn(cell, ++turn));
+    }
+
+    // Two states or three come in a turn, and it is enough that his hands were there in one of them. So with a silo that he opens and shuts again.
+    [Theory]
+    [InlineData("holds the work", 1)]
+    [InlineData("holds the work", Aim)]
+    [InlineData("opens the silo", 1)]
+    [InlineData("opens the silo", Aim)]
+    public void HandsThatWereAtWorkBetweenTwoTurnsEndItToo(string how, uint after)
+    {
+        var (cell, turn) = StandsAtTheSilo(how);
+        var pressed = turn + 1;
+        cell.Press(One, Heavy, 1, pressed);
+        for (turn = pressed; turn < pressed + after; turn++)
+        {
+            Assert.Equal(turn == pressed ? [(One, Went(1, Recovers))] : [], Works(cell, turn, holds: false));
+        }
+
+        if (how == "opens the silo")
+        {
+            cell.TryBeside(One, new((byte)BesideDo.Open, (byte)BesideKind.Silo), OutpostWorld.By(), turn);
+            cell.TryBeside(One, new((byte)BesideDo.Close, (byte)BesideKind.Silo), OutpostWorld.By(), turn);
+        }
+        else
+        {
+            Says(cell, (2 * turn) + 1, AtIt, holds: true);
+        }
+
+        Says(cell, (2 * turn) + 2, AtIt, holds: false);
+        Assert.False(cell.HandsAreBusy(One));
+        Assert.Equal([(One, No(0, FightRefusal.HandsBusy, (ushort)(Recovers - after)))], Turn(cell, turn));
+        Assert.Equal((null, 0), (cell.FighterOf(One)!.Aims, cell.FighterOf(One)!.Heat));
+        NothingIsFired(cell, turn, Recovers);
+    }
+
+    // What they did before he pressed says nothing of the aim, and what is far from the silo is no work.
+    [Fact]
+    public void WorkFromBeforeThePressEndsNoAim()
+    {
+        var (cell, turn) = StandsAtTheSilo();
+        Says(cell, (2 * ++turn) + 1, AtIt, holds: true);
+        Says(cell, (2 * turn) + 2, AtIt, holds: false);
+        cell.Press(One, Heavy, 1, turn);
+        Assert.Equal([(One, Went(1, Recovers))], Turn(cell, turn));
+        Assert.Empty(Run(cell, turn, Aim));
+        Assert.Equal(turn + Aim, ShotTurnOf(cell, One));
+
+        var (away, then, _) = Stands();
+        away.Press(One, Heavy, 1, ++then);
+        Turn(away, then);
+        Assert.Equal(UpdateResult.Updated, away.Update(One, PlayerState.Of(5_000, away.SaveOf(One)!.State, false, true, (byte)WorkWay.Fast)));
+        Assert.Empty(Turn(away, then + 1));
     }
 
     // As AtTheSilo, and player 1 has sent the states that show it standing. The silo is as far come as it must be for what he is to do:

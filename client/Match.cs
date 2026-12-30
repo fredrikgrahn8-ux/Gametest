@@ -1154,6 +1154,7 @@ public partial class Match : Node3D
             lastSent = OwnState();
             var busy = HandsAreBusy;
             connection?.Send(pace.Tell(at, lastSent, lampWanted, workHeld, (byte)wayWanted, workHold.Presses), shotWaits.MustArrive(busy));
+            fight?.Hands(busy);
 
             // A shot that waited for free hands goes now: the state that says so went the same way as it, so the server has it first.
             var now = (long)Time.GetTicksMsec();

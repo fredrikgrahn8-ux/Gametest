@@ -8,7 +8,11 @@ namespace Gametest.Rules.Fights;
 /// <param name="Ability">What was pressed.</param>
 /// <param name="Went">Whether it goes now. Else it did not, and what was shown of it is taken back.</param>
 /// <param name="Why">Why it did not go. None for one that goes, and for one that was never answered: of that nobody knows, and nothing is said.</param>
-public readonly record struct PressShown(byte Number, FightAbility Ability, bool Went, FightRefusal Why);
+public readonly record struct PressShown(byte Number, FightAbility Ability, bool Went, FightRefusal Why)
+{
+    /// <summary>Whether it is the end of an aim that was taken. Else it is a press that did not go.</summary>
+    public bool EndsAim { get; init; }
+}
 
 /// <summary>The aim that the player is seen to take. No shot has gone yet: that it did is the server's to say.</summary>
 /// <param name="For">The heavy shot that it is for.</param>
@@ -96,7 +100,8 @@ public sealed class FightKeys(FightFigures figures)
     }
 
     /// <summary>
-    /// The server's answer to a press, or to the aim that one began, which has the number 0. One that comes when the press has been taken
+    /// The server's answer to a press, or to the aim that one began, which has the number 0: it came to nothing, or it goes and has begun
+    /// over since another is marked. One that comes when the press has been taken
     /// back, or the aim is over, changes only for how long the key is dark.
     /// </summary>
     /// <param name="answer">The answer.</param>
@@ -107,7 +112,15 @@ public sealed class FightKeys(FightFigures figures)
         var (why, until) = ((FightRefusal)answer.Why, nowMs + Ms(answer.TurnsLeft));
         if (answer.Number == 0)
         {
-            AimEnds(why, until);
+            if (why == FightRefusal.None)
+            {
+                AimBeginsOver(nowMs);
+            }
+            else
+            {
+                AimEnds(why, until);
+            }
+
             return;
         }
 
@@ -171,8 +184,8 @@ public sealed class FightKeys(FightFigures figures)
     }
 
     /// <summary>
-    /// Whether the player's own hands are at work, once a picture. Then the aim that is shown is over, at once: the player ends it himself,
-    /// and the keys wait as they did. What the server says of it is said when it comes.
+    /// Whether the player's own hands are at work, as each state says that is sent: so the server hears of it when the aim that is shown
+    /// ends here. The player ends it himself, and the keys wait as they did. What the server says of it is said when it comes.
     /// </summary>
     /// <param name="areBusy">Whether they are.</param>
     public void Hands(bool areBusy) => aimed = areBusy && aimed is { } its ? its with { IsShown = false } : aimed;
@@ -297,6 +310,23 @@ public sealed class FightKeys(FightFigures figures)
         }
     }
 
+    // The server says that the whole of the aim is left again. That is counted from now, so it is never over here before it is there; and one
+    // that is shown no more is not shown again. The pause goes along with its end, and the recovery stands.
+    private void AimBeginsOver(long nowMs)
+    {
+        if (aimed is not { } its)
+        {
+            return;
+        }
+
+        var ability = its.Aim.For;
+        aimed = its with { Aim = new(ability, nowMs, nowMs + Ms(AimTurns(ability))) };
+        if (MovesPause(ability, its.Press))
+        {
+            pause = pause with { AtMs = nowMs + Ms(AimTurns(ability) + figures.PauseTurns) };
+        }
+    }
+
     // The server says that the aim came to nothing. One that was broken has the pause from when it began, and one that stood its time out keeps it.
     private void AimEnds(FightRefusal why, long untilMs)
     {
@@ -309,7 +339,7 @@ public sealed class FightKeys(FightFigures figures)
         var ability = its.Aim.For;
         if (its.IsAwaited)
         {
-            toShow.Add(new(0, ability, false, why));
+            toShow.Add(new(0, ability, false, why) { EndsAim = true });
         }
 
         if (MovesReady(ability, its.Press))

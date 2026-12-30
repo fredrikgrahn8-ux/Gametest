@@ -60,6 +60,60 @@ public partial class FightToldTests
         }
     }
 
+    // He marks another in the middle of it. That one is warned from then on for the whole of an aim, with the words that it is at them, and the first
+    // no longer: they see him take aim at somebody else, as whoever stands beside does.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(Aim)]
+    public void WhoIsMarkedInTheMiddleIsWarnedForTheWholeAim(uint after)
+    {
+        var cell = New(default, AtTwo, AtThree);
+        cell.Join(Four, new(2_000, 2_000, 0), "abc");
+        var pressed = TakesAim(cell, Locks(cell, 0), default);
+        var states = cell.Tick(pressed);
+        for (var turn = pressed + 1; turn < pressed + after; turn++)
+        {
+            states = Turn(cell, turn);
+        }
+
+        Assert.Equal([(pressed + Aim, true), (pressed + Aim, false), (pressed + Aim, false)], new[] { Two, Three, Four }.Select(p => AimOf(states, p, One)));
+        Assert.Equal(Three, cell.Mark(One, cell.Turn, Three));
+        var goes = pressed + after + Aim;
+        for (var turn = pressed + after; turn < goes; turn++)
+        {
+            states = Turn(cell, turn);
+            Assert.Equal([(goes, false), (goes, true), (goes, false)], new[] { Two, Three, Four }.Select(p => AimOf(states, p, One)));
+            Assert.Empty(cell.ShotsToTell());
+        }
+
+        states = Turn(cell, goes);
+        Assert.Equal([(0u, false), (0u, false), (0u, false)], new[] { Two, Three, Four }.Select(p => AimOf(states, p, One)));
+        Assert.All(cell.ShotsToTell().SelectMany(t => t.Message.Shots), s => Assert.Equal(Three, s.Target));
+        Assert.NotEmpty(cell.ShotsToTell());
+    }
+
+    // From beyond where he sees he is told of the aim that is at him alone, so to him it ends: the shooter is not there any more.
+    [Fact]
+    public void WhoWasWarnedFromAfarIsToldThatItEnds()
+    {
+        var (two, three) = (new State(9_000, 0, 0), new State(9_000, 1_000, 0));
+        var cell = new Cell { Fight = World(Ours) };
+        Place(cell, default, two, three);
+        cell.Join(Four, new(1_000, 0, 0), "abc");
+        var turn = Run(cell, 1, Seen);
+        Runs(n => cell.Update(Two, n), two, () => turn = Run(cell, turn + 1));
+        Assert.Equal(Two, cell.Mark(One, turn, Two));
+        cell.Update(Two, new PlayerState(20, two));
+        turn = Run(cell, turn + 1, 2);
+        var pressed = TakesAim(cell, turn, default);
+        Assert.Equal((pressed + Aim, true), AimOf(cell.Tick(pressed), Two, One));
+        Assert.Equal(Four, cell.Mark(One, cell.Turn, Four));
+        var states = Turn(cell, pressed + 1);
+        Assert.Null(OtherOf(states, Two, One));
+        Assert.Equal((pressed + 1 + Aim, true), AimOf(states, Four, One));
+    }
+
     // He puts his hands to work in the middle of it: whoever is aimed at is warned no longer from that turn on, and sees what he does instead.
     [Fact]
     public void WhoIsAimedAtIsToldNoMoreWhenTheHandsAreAtWork()

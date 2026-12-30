@@ -122,7 +122,7 @@ public sealed partial class Cell
             member.Slowed = (he.OnlyWalksUntil, Math.Min(fight.SlowedIn, Math.Max(Turn, he.Reckoned)));
         }
 
-        member.PutBackToWalk = fight.PutBack;
+        (member.PutBackToWalk, member.HasWorked) = (fight.PutBack, fight.HasWorked);
         if (letsAimGo)
         {
             he.LetAimGo();
@@ -324,12 +324,12 @@ public sealed partial class Cell
         return bridges.TryGetValue(playerId, out var bridge) ? bridge.Place : (byte)0;
     }
 
-    // What the bridge of one who is on his way keeps of his fight: until when he aims and at whom, for those who see him, and how he is held
-    // to a walk, which goes on from his last run here. Once his hand-over is sent the other server holds him to it.
-    private readonly record struct BridgeFight(uint AimGoesAt, int AimsAt, (uint Until, uint In) Slowed, WalkPutBack? PutBack, bool IsSent)
+    // What the bridge of one who is on his way keeps of his fight: until when he aims and at whom, for those who see him, how he is held
+    // to a walk, which goes on from his last run here, and whether his hands have worked since that run. Once his hand-over is sent the other server holds him to it.
+    private readonly record struct BridgeFight(uint AimGoesAt, int AimsAt, (uint Until, uint In) Slowed, WalkPutBack? PutBack, bool HasWorked, bool IsSent)
     {
         public static BridgeFight Of(SavedFight? fight) => fight is null ? default
-            : new(fight.GoesAt, fight.Aims == 0 ? 0 : fight.Marked, (fight.OnlyWalksUntil, fight.SlowedIn), fight.PutBack, false);
+            : new(fight.GoesAt, fight.Aims == 0 ? 0 : fight.Marked, (fight.OnlyWalksUntil, fight.SlowedIn), fight.PutBack, false, false);
 
         // Also for a while after it is over, for he may have been put back over there.
         public bool IsSentSlowed(uint turn) => IsSent && Slowed.Until != 0 && turn < Slowed.Until + WalkPutBackEveryTurns;

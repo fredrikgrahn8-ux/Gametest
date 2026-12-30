@@ -296,6 +296,111 @@ public partial class FightAcrossTheBorderTests
         Assert.Equal((1_000, 300), Left(world[East], Two));
     }
 
+    // It begins over on whichever server the three stand, and the new one has the whole warning on their own: a turn late where the news of it comes in the
+    // next. The first is on the one side or the other too, and is never hit.
+    [Theory]
+    [InlineData(West, West, West)]
+    [InlineData(West, West, East)]
+    [InlineData(West, East, West)]
+    [InlineData(West, East, East)]
+    [InlineData(East, West, West)]
+    [InlineData(East, West, East)]
+    [InlineData(East, East, West)]
+    [InlineData(East, East, East)]
+    public void AnotherOneMarkedBeginsItOverOnWhicheverSideTheyStand(int turnedFirst, int first, int then)
+    {
+        const int three = 3;
+        var world = new TwoServers(Ours) { AllAreNear = true, Order = [turnedFirst, 3 - turnedFirst] };
+        world[West].Join(One, AtOne, "abc");
+        world[first].Join(Two, first == West ? AtTwo with { XCm = -1_000, ZCm = 2_000 } : AtTwo, "abc");
+        world[then].Join(three, then == West ? AtOne with { ZCm = 1_000 } : AtTwo with { ZCm = 1_000 }, "abc");
+        world.Run(Seen);
+        Assert.Equal(Two, world[West].Mark(One, world.Turn, Two));
+        world.Run(FullOnStill);
+        var pressed = TakesAim(world, HandedOver).Turn;
+        world.Run(3);
+        Assert.Equal(three, world[West].Mark(One, world.Turn, three));
+        var marked = world.Turn + 1;
+        var warned = 0;
+        for (var turn = marked; turn < marked + Aim + 2; turn++)
+        {
+            world.Run(1);
+            var (old, its) = (SeenBy(Two), SeenBy(three));
+            var isLate = then == East && turnedFirst == East ? 1u : 0;
+            Assert.Equal(turn >= marked + isLate && turn < marked + Aim + isLate ? (marked + Aim, true) : its with { AtYou = false }, its);
+            Assert.True(turn < marked + (first == East && turnedFirst == East ? 1u : 0) || !old.AtYou, $"the first is warned still in turn {turn - marked} after");
+            warned += its.AtYou ? 1 : 0;
+        }
+
+        Assert.Equal((int)Aim, warned);
+        var shot = Assert.Single(world.Told).Shot;
+        Assert.Equal((One, three, marked + Aim), (shot.Who, shot.At, shot.Turn));
+        Assert.Equal((1_000, 300), Left(world[first], Two));
+        Assert.Single(world.TakenBy(three));
+        Assert.Equal([(pressed, One, new PressAnswer(1, 0, 55)), (marked, One, new PressAnswer(0, 0, 51))], world.Answers);
+
+        (uint GoesAt, bool AtYou) SeenBy(int player) => world.StateOf(player).Others.Where(o => o.PlayerId == One).Select(o => (o.AimGoesAt, o.AimsAtYou)).SingleOrDefault();
+    }
+
+    // He lets go of the first and is handed over, and marks on the other side. There it is known at whom it was: another has the whole warning, and the same
+    // one is hit at the old time.
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    [InlineData(false, 1)]
+    public void WhomItWasBegunAtIsKnownOverTheLine(bool another, uint heldFor)
+    {
+        const int three = 3;
+        var world = Locked();
+        world[East].Join(three, AtTwo with { ZCm = 1_000 }, "abc");
+        world.Run(Seen);
+        world.HeldFor = heldFor;
+        var pressed = TakesAim(world, HandedOver).Turn;
+        Assert.True(world[West].ClearMark(One));
+        world.HandsOver(One);
+        world.Run(3);
+        Assert.Equal(East, world.ServerOf(One));
+        Assert.Equal((null, Two, pressed + Aim), (world[East].FighterOf(One)!.Marked, world[East].FighterOf(One)!.AimsAt, world[East].FighterOf(One)!.GoesAt));
+        Assert.Equal(another ? three : Two, world[East].Mark(One, world.Turn, another ? three : Two));
+        var goes = another ? world.Turn + 1 + Aim : pressed + Aim;
+        world.Run(10);
+        var shot = Assert.Single(world.Told).Shot;
+        Assert.Equal((another ? three : Two, goes), (shot.At, shot.Turn));
+        Assert.Equal(another ? 2 : 1, world.Answers.Count);
+    }
+
+    // The hands were at work and are free again while his hand-over waits to be sent, or in one turn just after it: the server that has him then knows it.
+    [Theory]
+    [InlineData(0, 2)]
+    [InlineData(2, 2)]
+    [InlineData(2, 3)]
+    public void HandsThatWereAtWorkOnTheWayEndItToo(uint heldFor, uint after)
+    {
+        var at = new State(Silo.XCm - 200, Silo.ZCm, 0);
+        var world = new TwoServers(Ours, () => new Cell { Fight = new(Ours, Seed, "{}"), Silo = true }) { AllAreNear = true, HeldFor = heldFor };
+        world[West].Join(One, at, "abc");
+        world[East].Join(Two, at with { XCm = at.XCm - 2_000 }, "abc");
+        world.Run(Seen);
+        Assert.Equal(Two, world[West].Mark(One, world.Turn, Two));
+        world.Run(FullOnStill);
+        world[West].Update(One, new PlayerState(1, at));
+        world[West].Update(One, new PlayerState(2, at));
+        world[West].Press(One, Heavy, 1, world.Turn + 1);
+        var pressed = world.Turn + 1;
+        world.HandsOver(One);
+        world.Run((int)after);
+        world.Says(One, PlayerState.Of(3, at, false, true, (byte)WorkWay.Fast));
+        world.Says(One, PlayerState.Of(4, at, false, false, (byte)WorkWay.Fast));
+        world.Run((int)Aim + 10);
+
+        Assert.Equal(East, world.ServerOf(One));
+        Assert.Empty(world.Told);
+        Assert.Equal([(byte)FightRefusal.None, (byte)FightRefusal.HandsBusy], world.Answers.Select(a => a.Answer.Why));
+        Assert.InRange(world.Answers[^1].Turn, pressed + 1, pressed + Aim);
+        Assert.Equal((1_000, 300), Left(world[East], Two));
+    }
+
     // There is nobody to hit just then, so it costs what an aim that came to nothing costs. Whoever is there again in time is hit.
     [Theory]
     [InlineData(5, 3, false)]

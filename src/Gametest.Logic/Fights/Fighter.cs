@@ -52,6 +52,12 @@ public sealed class Fighter
     /// <summary>The turn in which his aim is done and the shot goes; 0 when he takes none.</summary>
     public uint GoesAt { get; private set; }
 
+    /// <summary>
+    /// The number of the one he began his aim at; 0 when he takes none. It stands when he lets go of that one, so that it is known whether
+    /// the next he marks is another.
+    /// </summary>
+    public int AimsAt { get; private set; }
+
     /// <summary>The turn from which an action goes again.</summary>
     public uint ActsFrom { get; internal set; }
 
@@ -124,7 +130,7 @@ public sealed class Fighter
         if (aim > 0)
         {
             var from = Math.Min(saved.AimsFrom, turn);
-            he.TakeAim(saved.Aims!.Value, from, from + (uint)aim);
+            he.TakeAim(saved.Aims!.Value, from, from + (uint)aim, saved.AimsAt != 0 ? saved.AimsAt : saved.Marked);
         }
 
         for (var i = 1; i < he._readyFrom.Length && i <= saved.ReadyFrom.Count; i++)
@@ -149,7 +155,7 @@ public sealed class Fighter
         ? throw new InvalidOperationException($"{Id} stands on another server and is saved there")
         : new(
             SuitTenths, BodyTenths, Heat, Reckoned, ActsFrom, RepliesFrom, ShowsUntil, Told, _readyFrom[1..], Marked ?? 0, Lock,
-            Aims, AimsFrom, GoesAt, OnlyWalksUntil);
+            Aims, AimsFrom, GoesAt, OnlyWalksUntil, AimsAt);
 
     /// <summary>Makes his suit and his body whole: one who is down stands up. All else is as before, his heat and his waits too.</summary>
     /// <param name="figures">The figures of the fight.</param>
@@ -251,10 +257,11 @@ public sealed class Fighter
     /// <param name="heavy">What for.</param>
     /// <param name="from">The turn he begins in.</param>
     /// <param name="goesAt">The turn in which the shot goes.</param>
-    internal void TakeAim(FightAbility heavy, uint from, uint goesAt) => (Aims, AimsFrom, GoesAt) = (heavy, from, goesAt);
+    /// <param name="at">The number of the one he begins it at.</param>
+    internal void TakeAim(FightAbility heavy, uint from, uint goesAt, int at) => (Aims, AimsFrom, GoesAt, AimsAt) = (heavy, from, goesAt, at);
 
     /// <summary>He takes aim no more, whether the shot went or not.</summary>
-    internal void EndAim() => (Aims, AimsFrom, GoesAt) = (null, 0, 0);
+    internal void EndAim() => (Aims, AimsFrom, GoesAt, AimsAt) = (null, 0, 0, 0);
 
     // The numbers run from 1 without a gap. Enum.IsDefined would allocate anew after each garbage collection.
     private int Known(FightAbility ability) => (int)ability >= 1 && (int)ability < _readyFrom.Length
