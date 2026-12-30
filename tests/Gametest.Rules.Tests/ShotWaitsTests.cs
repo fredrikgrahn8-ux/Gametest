@@ -59,6 +59,29 @@ public class ShotWaitsTests
         Assert.False(shot.Told(works: false, 120));
     }
 
+    // He lets go, presses 1 at one and clicks on another before the state that lets go is sent: nobody is hit whom one had not marked when one pressed.
+    [Fact]
+    public void AShotThatWaitsIsDroppedWhenTheMarkIsChangedOrLetGo()
+    {
+        var shot = new ShotWaits();
+        shot.Told(works: true, 0);
+        Assert.False(shot.Asks(10));
+        shot.MarkChanges();
+        Assert.True(shot.MustArrive(works: false)); // what lets go of the work is said as before
+        Assert.False(shot.Told(works: false, 60));
+        Assert.True(shot.Asks(70));
+
+        // Pressed after the click it is a shot at the new one, and waits as any.
+        shot.Told(works: true, 100);
+        shot.MarkChanges();
+        Assert.False(shot.Asks(110));
+        Assert.True(shot.Told(works: false, 160));
+
+        // With nothing that waits it changes nothing.
+        shot.MarkChanges();
+        Assert.True(shot.Asks(170));
+    }
+
     [Fact]
     public void AShotThatWaitedTooLongOrMetNewWorkIsDropped()
     {

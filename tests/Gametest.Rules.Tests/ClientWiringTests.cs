@@ -459,7 +459,7 @@ public partial class ClientWiringTests
     [Fact]
     public void TabIsAsBefore()
     {
-        Assert.Contains("private void PressMark(long now) => connection?.SendReliable(markHeld.Press(now));", Match, StringComparison.Ordinal);
+        Assert.Contains("connection?.SendReliable(markHeld.Press(now));", In(Match, "private void PressMark(long now)"), StringComparison.Ordinal);
         Assert.Single(ClientProject.Code().SelectMany(f => f.Text.Split("markHeld.Press(").Skip(1)));
         Assert.Contains("if (Tapped(\"mark\"))\n            {\n                PressMark((long)now);\n            }", Match.ReplaceLineEndings("\n"), StringComparison.Ordinal);
     }
@@ -742,7 +742,7 @@ public partial class ClientWiringTests
     [Fact]
     public void TheNumberKeysAreSilentWhileTheQuestionStands()
     {
-        var keys = Body("private void NumberKeys(ulong now)");
+        var keys = Body("private void NumberKeys(ulong now");
         InOrder(keys, ["(Tapped(\"fire\"), Tapped(\"ability_1\"), Tapped(\"ability_2\"))", "var pressed = bagHand.Asked is not null ? default : numberKeys.Look(", "PressAbility(", "Fire(now);", "Do(GuiDo.TakeOut);"]);
         Assert.Single(MatchFiles.SelectMany(f => f.Split("numberKeys.Look(").Skip(1)));
     }
@@ -762,13 +762,28 @@ public partial class ClientWiringTests
     {
         InOrder(In(Leaving, "private void Escape()"), ["if (Plays && taps.Takes(\"mark\"))\n        {\n            PressMark(now);\n        }", "GuiKeys.Esc("]);
         Assert.Contains("if (Tapped(\"mark\"))\n            {\n                PressMark((long)now);\n            }", Match.ReplaceLineEndings("\n"), StringComparison.Ordinal);
-        Assert.Contains("private void PressMark(long now) => connection?.SendReliable(markHeld.Press(now));", Match, StringComparison.Ordinal);
+        Assert.Contains("connection?.SendReliable(markHeld.Press(now));", In(Match, "private void PressMark(long now)"), StringComparison.Ordinal);
     }
 
     // A click is heard at its event too: a Tab after it would else let go of the one who was just clicked.
     [Fact]
     public void TabAndAClickComeInTheOrderTheyWerePressed() =>
-        InOrder(InMouse("private void Clicks(Pointed on, long now)"), ["case PointedKind.Player:\n                if (Plays && taps.Takes(\"mark\"))\n                {\n                    PressMark(now);\n                }", "markHeld.Click(on.Id, now)"]);
+        InOrder(InMouse("private void Clicks(Pointed on, long now)"), ["case PointedKind.Player:\n                FireBeforeTheClick(now);\n                if (Plays && taps.Takes(\"mark\"))\n                {\n                    PressMark(now);\n                }", "markHeld.Click(on.Id, now)"]);
+
+    // Nobody is hit whom one had not marked when one pressed: a 1 of the same picture is heard before the click that marks another, and a shot that waits for the
+    // hands is dropped wherever the mark is changed or let go of, before the server is told.
+    [Fact]
+    public void AShotGoesAtWhomeverWasMarkedWhenItWasPressed()
+    {
+        Assert.Contains("if (Plays && taps.Takes(\"fire\"))\n        {\n            NumberKeys((ulong)now, isOneAlone: true);\n        }\n", InMouse("private void FireBeforeTheClick(long now)"), StringComparison.Ordinal);
+        Assert.Contains("var (one, two, three) = isOneAlone ? (true, false, false) : (Tapped(\"fire\"), Tapped(\"ability_1\"), Tapped(\"ability_2\"));", Body("private void NumberKeys(ulong now, "), StringComparison.Ordinal);
+
+        // The mark is asked for and let go of by these three, and each tells the shot.
+        Assert.Equal(3, ClientProject.Code().Sum(f => Regex.Count(f.Text, @"markHeld\.(Press|Click|LetGo)\(")));
+        InOrder(In(Match, "private void PressMark(long now)"), ["shotWaits.MarkChanges();", "connection?.SendReliable(markHeld.Press(now));"]);
+        InOrder(InMouse("private void Clicks(Pointed on, long now)"), ["markHeld.Click(on.Id, now) is not { } mark", "return;\n                }\n\n                shotWaits.MarkChanges();\n                connection?.SendReliable(mark);"]);
+        InOrder(In(Leaving, "private void LetsGoOfWhatIsMarked(long now)"), ["if (markHeld.LetGo(now) is { } clear)\n        {\n            shotWaits.MarkChanges();\n            connection?.SendReliable(clear);"]);
+    }
 
     // What of a square is clear of the question is read, and the corners round one that it covers a part of would be loose pieces beside it.
     [Fact]
@@ -815,7 +830,7 @@ public partial class ClientWiringTests
     public void EscLetsGoOfThePersonAndTheThingInOnePress()
     {
         Assert.Contains("markHeld.Holds(now) || thingMark.Held.Kind != PointedKind.Nothing);", In(Leaving, "private void Escape()"), StringComparison.Ordinal);
-        InOrder(In(Leaving, "private void LetsGoOfWhatIsMarked(long now)"), ["thingMark.LetGo();\n", "if (markHeld.LetGo(now) is { } clear)\n        {\n            connection?.SendReliable(clear);\n        }"]);
+        InOrder(In(Leaving, "private void LetsGoOfWhatIsMarked(long now)"), ["thingMark.LetGo();\n", "if (markHeld.LetGo(now) is { } clear)\n        {\n            shotWaits.MarkChanges();\n            connection?.SendReliable(clear);\n        }"]);
         Assert.Single(ClientProject.Code().SelectMany(f => f.Text.Split("thingMark.LetGo(").Skip(1)));
         Assert.Single(ClientProject.Code().SelectMany(f => f.Text.Split(" LetsGoOfWhatIsMarked(now);").Skip(1)));
     }

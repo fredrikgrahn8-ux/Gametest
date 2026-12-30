@@ -519,10 +519,10 @@ public partial class Match
     }
 
     // 1, 2 and 3, or on the pad the D-pad left and right while work is held: the abilities of the tool in hand, and the
-    // shot. While the locker or the bank is open they are its rows'.
-    private void NumberKeys(ulong now)
+    // shot. While the locker or the bank is open they are its rows'. Or 1 by itself, before the picture is made (FireBeforeTheClick).
+    private void NumberKeys(ulong now, bool isOneAlone = false)
     {
-        var (one, two, three) = (Tapped("fire"), Tapped("ability_1"), Tapped("ability_2"));
+        var (one, two, three) = isOneAlone ? (true, false, false) : (Tapped("fire"), Tapped("ability_1"), Tapped("ability_2"));
         if (Plays && !outpost.RowsOpen && !LiesInTrial)
         {
             // A question stands until it is answered, and by a click: nothing else is done beneath it.

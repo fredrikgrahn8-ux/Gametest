@@ -4,7 +4,8 @@ namespace Gametest.Rules;
 /// The shot of one who lets go of the work and presses at once, in a world without a fight. The server refuses what is fired from
 /// hands at work and does not say so, and it knows that they are free from the next state that is sent: until then the shot waits
 /// here. That state must come before the shot, and states are else sent in a way that keeps no order with it: so it is said here too
-/// which state goes the shot's own way (<see cref="MustArrive"/>). It reads no clock. Not thread-safe.
+/// which state goes the shot's own way (<see cref="MustArrive"/>). It goes at whoever is marked when it goes, and so it is dropped when that is another
+/// than when it was pressed (<see cref="MarkChanges"/>). It reads no clock. Not thread-safe.
 /// </summary>
 public sealed class ShotWaits
 {
@@ -24,6 +25,9 @@ public sealed class ShotWaits
         askedAtMs = goes ? null : nowMs;
         return goes;
     }
+
+    /// <summary>The mark is changed, or let go of: a shot that waits was pressed for whoever was marked before, and is dropped.</summary>
+    public void MarkChanges() => askedAtMs = null;
 
     /// <summary>
     /// Whether a state that is to be sent now must arrive, and before the shot that is sent after it: the first with free hands after

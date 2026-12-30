@@ -1562,7 +1562,11 @@ public partial class Match : Node3D
     // node, so the engine's own just-pressed would already be over when this node next looks. A key that waits for an answer is spent all the same.
     private bool Tapped(string action) => taps.Pressed(action, keys.IsDown(action)) && bagHand.Hears(action);
 
-    private void PressMark(long now) => connection?.SendReliable(markHeld.Press(now));
+    private void PressMark(long now)
+    {
+        shotWaits.MarkChanges();
+        connection?.SendReliable(markHeld.Press(now));
+    }
 
     /// <summary>Whether what is pressed in this window does anything: not without the controls, and not before anything of the match is seen. Escape and F1 are read all the same.</summary>
     private bool Plays => !smoke && hasControls && land?.IsCovered != true;
