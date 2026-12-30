@@ -1,6 +1,8 @@
+using System.Globalization;
 using Gametest.Logic;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
+using Gametest.Rules.Camera;
 using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
 
@@ -28,6 +30,8 @@ public class BagDropTests
         Beside = Told(25, (Lying, GearThings.CuttingTorch, 0), (LyingPackA, CellThings.Pack, 500), (LyingPackB, CellThings.Pack, 1_000)),
         BesideAtMs = 10_000,
     };
+
+    internal static ClientSees AtTheSilo => Open;
 
     private static readonly ClientSees Shut = Open with { Beside = null };
 
@@ -99,10 +103,11 @@ public class BagDropTests
             var window = new Window(sees);
             window.Drag(from, Spots.Throw);
             Assert.Equal(new(DropDoes.AsksToThrow, from, Spots.Throw), window.Dropped);
-            var asks = window.Shown[^1];
-            Assert.Equal(("E", "Throw it away for good?", "yes", GuiDo.ThrowAway), (asks.Key, asks.Title, asks.Action, asks.Does));
+            var asks = window.Question;
+            Assert.Equal((string.Empty, "Throw it away for good?", string.Empty), (asks.Key, asks.Title, asks.Action));
             Assert.Equal([lost], asks.Facts);
             Assert.Null(asks.Slot);
+            Assert.Equal([("Confirm", Spots.Confirm), ("Decline", Spots.Decline)], window.Shown.Where(i => i.Slot is Spots.Confirm or Spots.Decline).Select(i => (i.Title, i.Slot!.Value)));
             Assert.Empty(window.Did);
         }
     }
@@ -174,72 +179,131 @@ public class BagDropTests
         Assert.False(IsThere(Open with { HeldSpot = 0, MovingId = Tool, MovingTo = GearPlace.Tool, MovingTurnsLeft = 20 }));
     }
 
-    // E pressed twice, or once just as the button was let go: the first can carry over, and none of them is a yes.
+    // A yes that cannot be taken back is a click on its button and never a key: not E, tapped, held or pressed twice, nor X on a gamepad, which is
+    // the same action (InputMapTests has their pairs); nor a number. The thing is asked about all the while.
     [Fact]
-    public void TheSecondEIsNotAYes()
+    public void NoKeySaysConfirm()
     {
         var window = new Window(Open);
         window.Drag(1, Spots.Throw);
-        window.Tap();
-        Assert.Empty(window.Did);
-        window.Wait(EKey.AfterChoiceMs - 150);
-        window.Tap();
-        Assert.Empty(window.Did);
-        window.Wait(EKey.AfterChoiceMs);
-        window.Tap();
-        Assert.Equal([GuiDo.ThrowAway], window.Did);
-        Assert.Equal([new ThrowAway(Cassette)], window.Threw);
+        void IsStillAsked()
+        {
+            Assert.Equal(1, GuiMatch.StateOf(window.Sees).ThrowsAway?.Index);
+            Assert.Empty(window.Did);
+            Assert.Empty(window.Threw);
+            Assert.Empty(window.Sent);
+        }
 
-        // The yes is said once: what is chosen after it is neither thrown nor carried over by the next press in the hurry.
         window.Tap();
-        Assert.Equal([GuiDo.ThrowAway], window.Did);
-        Assert.Null(GuiMatch.StateOf(window.Sees).ThrowsAway);
-    }
+        window.Tap();
+        IsStillAsked();
+        window.Wait(EKey.AfterChoiceMs * 2);
+        window.Tap();
+        window.Tap();
+        IsStillAsked();
 
-    [Fact]
-    public void AHeldEIsNotAYes()
-    {
-        var window = new Window(Open);
         window.Key(true);
-        window.Did.Clear();
-        window.Drag(1, Spots.Throw);
         for (var i = 0; i < 50; i++)
         {
             window.Wait(100);
         }
 
-        Assert.NotNull(GuiMatch.StateOf(window.Sees).ThrowsAway);
-        Assert.Empty(window.Did);
+        IsStillAsked();
         window.Key(false);
-        window.Tap();
-        Assert.Equal([GuiDo.ThrowAway], window.Did);
-    }
-
-    // Moving the mouse says nothing. The wheel, B, a press of the button wherever it is, and F1 say no. After the 500 ms E then
-    // carries over as before, and with the bag shut by B it opens the silo as before.
-    [Fact]
-    public void AnythingElseKeepsIt()
-    {
-        Window Asked()
+        for (var number = 1; number <= 8; number++)
         {
-            var window = new Window(Open);
-            window.Drag(1, Spots.Throw);
-            window.Wait(1_000);
-            Assert.NotNull(GuiMatch.StateOf(window.Sees).ThrowsAway);
-            return window;
+            window.Number(number);
+            IsStillAsked();
         }
 
-        var moved = Asked();
-        moved.Point(0);
-        moved.Point(null);
-        Assert.Equal((1, 1), (GuiMatch.StateOf(moved.Sees).ThrowsAway!.Index, moved.Sees.ChosenSlot));
+        // Nor is a key spent that a card would name meanwhile.
+        var state = GuiMatch.StateOf(window.Sees);
+        var card = new GuiItem(GuiKind.Card, GuiPlace.BottomMiddle, "E", "Work", [], null, null) { Does = GuiDo.Work };
+        foreach (var does in new[] { GuiDo.PickUp, GuiDo.Work, GuiDo.Cross, GuiDo.ThrowAway })
+        {
+            var key = new EKey();
+            Assert.Equal(GuiDo.None, key.Look(true, [card with { Does = does }, .. window.Shown], state, 60_000));
+            Assert.False(key.Works);
+        }
 
-        Action<Window>[] ways = [w => w.Wheel(), w => w.B(), w => w.Press(0), w => w.Press(1), w => w.Press(null), w => w.Press(Spots.Throw), w => w.F1()];
+        window.Click(Spots.Confirm);
+        Assert.Equal([new ThrowAway(Cassette)], window.Threw);
+    }
+
+    // E went down before the question and is held: it does nothing there, and nothing after it before it is pressed again.
+    [Fact]
+    public void AnEHeldFromBeforeDoesNothing()
+    {
+        var window = new Window(Open);
+        window.Key(true);
+        window.Did.Clear();
+        window.Sent.Clear();
+        window.Drag(1, Spots.Throw);
+        window.Wait(5_000);
+        window.Click(Spots.Decline);
+        window.Wait(5_000);
+        Assert.Empty(window.Did);
+        Assert.Empty(window.Threw);
+        window.Key(false);
+        window.Tap();
+        Assert.Equal([GuiDo.Cross], window.Did);
+    }
+
+    // The yes is said once, and for just that thing. E in the hurry after an answer, whichever, carries nothing over.
+    [Theory]
+    [InlineData(Spots.Confirm)]
+    [InlineData(Spots.Decline)]
+    public void AnAnswerIsSaidOnceAndTheNextEWaits(int button)
+    {
+        var window = new Window(Open);
+        window.Drag(1, Spots.Throw);
+        window.Click(button);
+        Assert.Equal(1, window.Hand.Asked);
+        window.Wait(EKey.AfterChoiceMs);
+        window.Click(button);
+        Assert.Equal(button == Spots.Confirm ? [new ThrowAway(Cassette)] : [], window.Threw);
+        Assert.Null(GuiMatch.StateOf(window.Sees).ThrowsAway);
+        window.Click(button);
+        Assert.Equal(button == Spots.Confirm ? 1 : 0, window.Threw.Count);
+        window.Tap();
+        Assert.Empty(window.Did);
+        window.Wait(EKey.AfterChoiceMs);
+        window.Tap();
+        Assert.Equal([GuiDo.Cross], window.Did);
+    }
+
+    // The pointer is free, and one looks round with it: the wheel, a press on a square, on the line, between them, and a turn of the
+    // view, which lets go of the mouse and of nothing that is asked, are no answer.
+    [Fact]
+    public void TheQuestionStandsUntilItIsAnswered()
+    {
+        Action<Window>[] ways = [w => w.Wheel(), w => w.Click(0), w => w.Click(1), w => w.Click(InBox), w => w.Click(Spots.Throw), w => w.Click(null), w => w.Drag(0, 9), w => w.Drag(1, InBox), w => w.Point(0), w => w.Point(null), w => w.Turn(), w => w.Wait(600_000)];
         foreach (var no in ways)
         {
-            var window = Asked();
+            var window = Asked(Open);
+            window.Wait(1_000);
+            no(window);
+            Assert.Equal((1, 1), (GuiMatch.StateOf(window.Sees).ThrowsAway?.Index, window.Sees.ChosenSlot));
+            Assert.Null(window.Hand.Held);
+            Assert.Empty(window.Sent);
+            Assert.Empty(window.Threw);
+            window.Click(Spots.Confirm);
+            Assert.Equal([new ThrowAway(Cassette)], window.Threw);
+        }
+    }
+
+    // Esc leaves the bag open and B shuts it. After the 500 ms E does then what it did before.
+    [Fact]
+    public void BEscAndTheFocusGoneAreDecline()
+    {
+        Action<Window>[] ways = [w => w.B(), w => w.Esc(), w => w.F1()];
+        foreach (var no in ways)
+        {
+            var window = Asked(Open);
+            window.Wait(1_000);
             no(window);
             Assert.Null(GuiMatch.StateOf(window.Sees).ThrowsAway);
+            Assert.Contains(window.Sees.Carried, c => c.Id == Cassette);
             window.Tap();
             GuiDo[] atOnce = window.Sees.BagOpen ? [] : [GuiDo.OpenBeside];
             Assert.Equal(atOnce, window.Did);
@@ -251,9 +315,24 @@ public class BagDropTests
         }
     }
 
-    // With the question up the wheel says no and does nothing else, and does as before after it.
+    // One walks away and the silo shuts: the thing lies in the bag, and the question is still of it.
     [Fact]
-    public void TheWheelSaysNoAndChoosesNothing()
+    public void WalkingFromTheSiloKeepsTheQuestion()
+    {
+        var window = Asked(Open);
+        window.Wait(1_000);
+        window.News(Shut with { XCm = Silo.XCm - 5_000 });
+        Assert.Null(GuiMatch.StateOf(window.Sees).Beside);
+        Assert.Equal(1, GuiMatch.StateOf(window.Sees).ThrowsAway?.Index);
+        window.Tap();
+        Assert.Empty(window.Did);
+        window.Click(Spots.Confirm);
+        Assert.Equal([new ThrowAway(Cassette)], window.Threw);
+    }
+
+    // With the question up the wheel does nothing at all, and does as before after it.
+    [Fact]
+    public void TheWheelLeavesTheQuestionAndChoosesNothing()
     {
         Assert.Equal(WheelDo.Keep, GuiKeys.Wheel(GuiNow.Of(GuiMatch.StateOf(Open with { AskedSpot = 1 }), Learned.Nothing, false)));
         Assert.Equal(WheelDo.Choose, GuiKeys.Wheel(GuiNow.Of(GuiMatch.StateOf(Open), Learned.Nothing, false)));
@@ -284,7 +363,7 @@ public class BagDropTests
             asked.News(news);
             Assert.Null(asked.Hand.Asked);
             asked.Wait(1_000);
-            asked.Tap();
+            asked.Click(Spots.Confirm);
             Assert.Empty(asked.Threw);
         }
 
@@ -344,14 +423,14 @@ public class BagDropTests
         window.Press(1);
         Assert.Contains(window.Shown, i => i.Slot == Spots.Throw);
         window.Up(Spots.Throw);
-        Assert.Equal(["4 cell packs, 1.20 kWh"], window.Shown[^1].Facts);
+        Assert.Equal(["4 cell packs, 1.20 kWh"], window.Question.Facts);
         var left = Backpack.WeightG([Packed.Of(GearThings.TestTool), Packed.Of(CellThings.Pack)], sees.Ore);
         Assert.Equal((float)left / Backpack.MaxWeightG, window.Shown.Single(i => i.Key == "B").Rest!.Value, 0.0001f);
         window.Wait(1_000);
-        window.Tap();
+        window.Click(Spots.Confirm);
         Assert.Equal([new ThrowAway(31), new(32), new(34), new(35)], window.Threw);
 
-        Assert.Equal(["5 cell packs, 1.50 kWh"], Asked(FivePacks).Shown[^1].Facts);
+        Assert.Equal(["5 cell packs, 1.50 kWh"], Asked(FivePacks).Question.Facts);
         Assert.Equal(5, GuiMatch.ToCross(sees, 1).Count);
     }
 
@@ -393,7 +472,7 @@ public class BagDropTests
         var draws = Asked(lit);
         draws.News(lit with { Carried = [.. lit.Carried.Select(c => c.Id == 33 ? c with { ChargeWh = 299 } : c)] });
         Assert.Equal(1, draws.Hand.Asked);
-        Assert.Equal(["4 cell packs, 1.20 kWh"], draws.Shown[^1].Facts);
+        Assert.Equal(["4 cell packs, 1.20 kWh"], draws.Question.Facts);
 
         var elsewhere = new Window(Open with { LampThingId = Cassette });
         elsewhere.Drag(2, Spots.Throw);
@@ -438,6 +517,8 @@ public class BagDropTests
 
         public IReadOnlyList<GuiItem> Shown { get; private set; } = [];
 
+        public GuiItem Question => Assert.Single(Shown, i => i.Does == GuiDo.ThrowAway);
+
         public BagDrop Dropped { get; private set; }
 
         public List<GuiDo> Did { get; } = [];
@@ -460,8 +541,16 @@ public class BagDropTests
 
         public void Press(int? at)
         {
-            Hand.Down(at);
+            Hand.Shows(at);
+            Hand.Down(at, Sees.NowMs);
             Point(at);
+        }
+
+        public void Click(int? at)
+        {
+            Press(at);
+            Wait(50);
+            Up(at);
         }
 
         public void Drag(int from, int to)
@@ -473,12 +562,21 @@ public class BagDropTests
 
         public void Up(int? to)
         {
-            if (Hand.Up(to) is { } drag)
+            if (Spots.AnswerOf(Hand.Clicked(to)) is { } answer)
+            {
+                if (answer == BoxAnswer.Confirm && Hand.Asked is { } asked)
+                {
+                    Threw.AddRange(GuiMatch.ToThrow(Sees, asked));
+                }
+
+                Hand.LetGo();
+            }
+            else if (Hand.Up(to) is { } drag)
             {
                 Dropped = BagDrop.Of(Sees, drag.From, drag.To);
                 if (Dropped.Does == DropDoes.AsksToThrow)
                 {
-                    Hand.Asks(drag.From, Sees);
+                    Hand.Asks(drag.From, Sees, Sees.NowMs);
                 }
                 else if (Dropped.Does == DropDoes.Crosses)
                 {
@@ -491,11 +589,46 @@ public class BagDropTests
 
         public void Wheel()
         {
-            if (GuiKeys.Wheel(Shown) == WheelDo.Keep)
+            Assert.Equal(WheelDo.Keep, GuiKeys.Wheel(Shown));
+            Frame();
+        }
+
+        // The button goes down beside the windows, where the hand is not asked.
+        public void Turn()
+        {
+            var mouse = new MouseHand();
+            mouse.Down(MouseSide.Left, onWindow: false, Sees.NowMs);
+            Assert.Equal(MouseDoes.Looks, mouse.Move(200, 0, Sees.NowMs));
+            Frame();
+        }
+
+        public void Esc()
+        {
+            switch (GuiKeys.Esc(false, Hand.Held is not null, Hand.Asked is not null, GuiMatch.IsBesideOpen(Sees), false, Sees.BagOpen, false))
             {
-                Hand.LetGo();
+                case EscDoes.LetsGo or EscDoes.Declines:
+                    Hand.LetGo();
+                    break;
+                case EscDoes.ShutsBeside:
+                    Sees = Sees with { Beside = null };
+                    break;
+                case EscDoes.ShutsBag:
+                    B();
+                    break;
             }
 
+            Frame();
+        }
+
+        // 1, 2 and 3 are the shot's and the abilities', and with the tool in hand each of them would do something. All eight are the rows' of
+        // an open locker, and each would move a thing there: it is not open with the bag, and nothing that is shown has a number for its key.
+        public void Number(int number)
+        {
+            var (one, two, three) = (number == 1, number == 2, number == 3);
+            Assert.Equal(number <= 3, new NumberKeys().Look(one, two, three, true, Shown, Sees.NowMs) != default);
+            Assert.NotNull(OutpostText.LockerPress([.. Enumerable.Range(1, 8).Select(id => new LockerRow(id, ThingKind.Pack, false))], number));
+            Assert.False(Sees.RowsOpen);
+            Assert.DoesNotContain(Shown, i => i.Key == number.ToString(CultureInfo.InvariantCulture));
             Frame();
         }
 
@@ -540,12 +673,6 @@ public class BagDropTests
             if (e.Look(isDown, Shown, state, Sees.NowMs) is var does and not GuiDo.None)
             {
                 Did.Add(does);
-                if (does == GuiDo.ThrowAway)
-                {
-                    Threw.AddRange(GuiMatch.ToThrow(Sees, state.ThrowsAway!.Index));
-                    Hand.LetGo();
-                    Sees = Sees with { AskedSpot = null };
-                }
             }
         }
     }

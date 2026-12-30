@@ -6,6 +6,7 @@
   "intro": "Fyra fel är lagade. Kamraten bredvid silon hörde inte larmet. Arbetet fortsatte att låta när servern var borta. Skärbrännaren brann vidare när låset arbetades. Och den som låg nere utan nödsignal fick rådet att starta spelet igen, fast det inte hjälpte. Ljuden själva är desamma som förut. Det är 4 meningar i en start, ungefär nio minuter med förberedelserna. Efter de två första stegen väntar du dessutom ungefär tio minuter på mig. En person räcker: du styr båda.",
   "unlocks": "Därefter hör två som är ute tillsammans samma larm, och det som hörs och står på skärmen stämmer med det som händer.",
   "english": "*#$PR mends what was heard and read wrongly at the silo.* The comrade now hears the alarm, the work goes silent while the server is gone, the torch goes quiet when the lock is worked, and one who is down for good is told so. One person plays both windows, and needs a window logged in on the development machine (the server).",
+  "played": { "date": "2026-12-27", "says": "alla 4 meningar håller." },
   "system": "Windows",
   "machine": "Windows (Ryzen 5 5600G)",
   "who": "four mends at the silo (#$PR)",

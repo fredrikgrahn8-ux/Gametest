@@ -280,7 +280,8 @@ internal sealed class LandThings : IDisposable
         return glass;
     }
 
-    private static float Turn(int id) => TurnsMost * (float)(((id * 0.6180339887) % 1 * 2) - 1);
+    /// <summary>How far a thing is turned that is drawn in its own form, in radians against the clock seen from above.</summary>
+    internal static float Turn(int id) => TurnsMost * (float)(((id * 0.6180339887) % 1 * 2) - 1);
 
     private void DressBuoy(Node3D root, MeshInstance3D post, bool isLit)
     {

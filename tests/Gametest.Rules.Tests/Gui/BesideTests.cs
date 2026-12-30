@@ -290,6 +290,24 @@ public class BesideTests
         Assert.Equal((null, null, null), (lies.Beside, lies.HeldSlot, lies.ThrowsAway));
     }
 
+    // A yes that cannot be taken back is a button's and no key's: the box names none, and neither does anything that E would do.
+    [Fact]
+    public void TheQuestionIsAnsweredByTwoButtonsAndNoKey()
+    {
+        foreach (var state in GuiTableTests.Cases().Select(c => c.State).Where(s => s.ThrowsAway is not null))
+        {
+            foreach (var more in new[] { false, true })
+            {
+                var bag = GuiNow.Of(state, Learned.Nothing, more).Where(i => i.Kind == GuiKind.Bag).ToList();
+                var asks = bag.FindIndex(i => i.Does == GuiDo.ThrowAway);
+                Assert.Equal(("Throw it away for good?", 1), (bag[asks].Title, bag[asks].Facts.Count));
+                Assert.Equal([("Confirm", (int?)Spots.Confirm), ("Decline", Spots.Decline)], bag.Skip(asks + 1).Select(i => (i.Title, i.Slot)));
+                Assert.All(bag.Skip(1), i => Assert.Equal((string.Empty, string.Empty, false), (i.Key, i.Action, i.Now)));
+                Assert.Equal(GuiDo.None, GuiNow.EDoes(GuiNow.Of(state, Learned.Nothing, more)));
+            }
+        }
+    }
+
     // The scenes that the older test goes through are five of these.
     [Fact]
     public void NoLineBesideTheBagHasMoreThanTwoFacts()

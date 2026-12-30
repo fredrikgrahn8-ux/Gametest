@@ -16,35 +16,35 @@ internal sealed partial class GuiLayout
     private readonly List<GuiMark> marks = [];
     private readonly GuiSizes sizes;
     private readonly Rect2 target;
+    private readonly Rect2 markedAt;
     private readonly bool figureIsRight;
-    private readonly Vector2? pointer;
-    private readonly bool holds;
+    private readonly int? pointsAt;
 
     // What stands before the key of the card, and where the card begins with it; without a card, the window's end.
     private string keySays = string.Empty;
     private float cardBegins;
 
-    private GuiLayout(Vector2 window, Rect2 target, bool figureIsRight, Vector2? pointer = null, bool holds = false)
+    private GuiLayout(Vector2 window, Rect2 target, bool figureIsRight, int? pointsAt = null, Rect2 markedAt = default)
     {
         sizes = new GuiSizes(window);
         cardBegins = window.X;
         this.target = target;
+        this.markedAt = markedAt;
         this.figureIsRight = figureIsRight;
-        this.pointer = pointer;
-        this.holds = holds;
+        this.pointsAt = pointsAt;
     }
 
     /// <summary>The marks for the items, and all that can be pointed at in the open bag, or null for nothing.</summary>
     /// <param name="items">What to show.</param>
     /// <param name="window">The view's size.</param>
     /// <param name="target">Where the target is seen, in the view's pixels.</param>
+    /// <param name="markedAt">Where the marked thing is seen.</param>
     /// <param name="figureIsRight">Whether the player's own figure stands in the right half, as it does with the camera over the left shoulder.</param>
-    /// <param name="pointer">Where the pointer in the open bag was put, or null for on the chosen square.</param>
-    /// <param name="holds">Whether the pointer holds the chosen thing.</param>
+    /// <param name="pointsAt">What the pointer in the open bag is on, by <see cref="Spots"/>, or null for none of its places.</param>
     public static (IReadOnlyList<GuiMark> Marks, BagPlaces? Places) Of(
-        IReadOnlyList<GuiItem> items, Vector2 window, Rect2 target, bool figureIsRight, Vector2? pointer, bool holds)
+        IReadOnlyList<GuiItem> items, Vector2 window, Rect2 target, Rect2 markedAt, bool figureIsRight, int? pointsAt)
     {
-        var layout = new GuiLayout(window, target, figureIsRight, pointer, holds);
+        var layout = new GuiLayout(window, target, figureIsRight, pointsAt, markedAt);
         layout.Place(items);
         return (layout.marks, layout.places);
     }
@@ -93,6 +93,25 @@ internal sealed partial class GuiLayout
         Self(Of(GuiKind.Self));
         KeepOff(GuiPart.Self, GuiPart.Abilities);
         Steps(Of(GuiKind.Steps));
+        foreach (var item in Of(GuiKind.Marked))
+        {
+            Marked(item.Marks.Kind == PointedKind.Player);
+        }
+    }
+
+    /// <summary>Whether a place is on the open bag, on what is open beside it, or on the rows in its place.</summary>
+    /// <param name="places">All that can be pointed at in the open bag, or null for nothing.</param>
+    /// <param name="marks">What is on the screen.</param>
+    /// <param name="at">The place.</param>
+    public static bool IsOnWindow(BagPlaces? places, IEnumerable<GuiMark> marks, Vector2 at)
+    {
+        if (places is not null)
+        {
+            return places.Covers(at.X, at.Y);
+        }
+
+        var rows = marks.Where(m => m.Part == GuiPart.Bag).Select(m => m.Box).ToList();
+        return rows.Count > 0 && rows.Aggregate((a, b) => a.Merge(b)).HasPoint(at);
     }
 
     // The keys' line and the pace have their own names, since they can stand under what the game says.
@@ -145,7 +164,7 @@ internal sealed partial class GuiLayout
     {
         const GuiPart Part = GuiPart.Target;
         var box = target;
-        Corners(Part, box, box.Size * 0.5f * Math.Clamp(item.Progress ?? 0, GuiStyle.LeastCorner, 1f));
+        marks.AddRange(Corners(Part, box, box.Size * 0.5f * Math.Clamp(item.Progress ?? 0, GuiStyle.LeastCorner, 1f)));
 
         var lines = Lines(item.Why).ToList();
         var width = lines.Select(l => LineWidth(l.Line)).Append(Width(item.Title, GuiText.Title)).Max();
@@ -170,13 +189,38 @@ internal sealed partial class GuiLayout
         }
     }
 
-    private void Corners(GuiPart part, Rect2 box, Vector2 arm, string named = "corner ")
+    // Four short corners round what is marked: the person's in the target's white, the thing's dimmed. They stand in the world: a corner that comes under a window that is open is not
+    // there. Nor is one that comes on words or a key, for what lies near is often beside its own card, and the card is read first; but where that would leave fewer than two, the frame grows past the words.
+    private void Marked(bool isPerson)
+    {
+        var box = isPerson ? target : markedAt;
+        if (!box.HasArea())
+        {
+            return;
+        }
+
+        var arm = (box.Size * 0.5f * GuiStyle.LeastCorner).Max(Vector2.One * sizes.SmallGap).Round();
+        var read = marks.Where(m => m is WordsMark or KeyMark && !IsOnWindow(places, marks, m.Box.GetCenter())).Select(m => m.Box.Grow(sizes.SmallGap)).ToList();
+        var frame = MarkedFrame.PastWords(
+            (box.Position.X, box.Position.Y, box.Size.X, box.Size.Y), (arm.X, arm.Y), sizes.SmallGap, (sizes.Window.X, sizes.Window.Y),
+            [.. read.Select(r => (r.Position.X, r.Position.Y, r.Size.X, r.Size.Y))], (x, y) => IsOnWindow(places, marks, new Vector2(x, y)));
+        box = new Rect2(frame.Left, frame.Top, frame.Right - frame.Left, frame.Bottom - frame.Top);
+        marks.AddRange([.. CornersRound(box).Where(c => IsBesideWindows(c) && IsClearOfWords(c))]);
+
+        IEnumerable<CornerMark> CornersRound(Rect2 round) => Corners(GuiPart.Marked, round, arm, isPerson ? "person's corner " : "thing's corner ", isPerson ? GuiTone.White : GuiTone.Dimmed);
+
+        bool IsBesideWindows(CornerMark corner) => !new[] { corner.From, corner.Corner, corner.To }.Any(at => IsOnWindow(places, marks, at));
+
+        bool IsClearOfWords(CornerMark corner) => !read.Exists(r => r.Intersects(corner.Box));
+    }
+
+    private static IEnumerable<CornerMark> Corners(GuiPart part, Rect2 box, Vector2 arm, string named = "corner ", GuiTone tone = GuiTone.White)
     {
         foreach (var (name, right, down) in new[] { ("a", false, false), ("b", true, false), ("c", true, true), ("d", false, true) })
         {
             var corner = (box.Position + new Vector2(right ? box.Size.X : 0, down ? box.Size.Y : 0)).Round();
             var (from, to) = ((corner + new Vector2(right ? -arm.X : arm.X, 0)).Round(), (corner + new Vector2(0, down ? -arm.Y : arm.Y)).Round());
-            marks.Add(new CornerMark(part, named + name, Around(from, corner, to), GuiTone.White, from, corner, to) { Shadow = GuiStyle.ShadowOfMarks });
+            yield return new CornerMark(part, named + name, Around(from, corner, to), tone, from, corner, to) { Shadow = GuiStyle.ShadowOfMarks };
         }
     }
 
@@ -362,6 +406,17 @@ internal sealed partial class GuiLayout
         marks.Add(new KeyMark(part, name, box, tone) { Shadow = GuiStyle.ShadowOfMarks });
         Words(
             part, name + " letter", key, box.GetCenter().X - (Width(key, text) / 2), box.GetCenter().Y, text, tone == GuiTone.Now ? GuiTone.OnNow : tone, 0);
+    }
+
+    // What is clicked and has no key: its word in a key's outline, as wide as the word needs, with corners round it while the pointer is
+    // on it. It is never orange, which is a key's to press now.
+    private void Button(GuiPart part, string name, string word, Vector2 at, bool isOn)
+    {
+        Key(part, name, word, at, GuiText.Key, GuiTone.White);
+        if (isOn)
+        {
+            marks.AddRange(Corners(part, new Rect2(at, new Vector2(KeyWidth(word, GuiText.Key), KeyHeight(GuiText.Key))).Grow(sizes.SmallGap), Vector2.One * sizes.PartGap, name + " corner "));
+        }
     }
 
     // A line of words where a key in brackets is drawn as a key.

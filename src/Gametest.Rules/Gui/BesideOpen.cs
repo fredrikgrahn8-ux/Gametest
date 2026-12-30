@@ -44,7 +44,7 @@ public sealed class BesideOpen
         return new((byte)BesideDo.Open, (byte)kind);
     }
 
-    /// <summary>The bag is shut: what was open beside it is too, and nothing is known of it any more.</summary>
+    /// <summary>What is open beside the bag is shut, with the bag or alone, and nothing is known of it any more.</summary>
     /// <returns>What is sent, once; null when nothing was asked for.</returns>
     public BesidePress? Shuts()
     {
@@ -53,7 +53,7 @@ public sealed class BesideOpen
         return was == BesideKind.None ? null : new((byte)BesideDo.Close, (byte)was);
     }
 
-    /// <summary>The server tells what lies there, or that it is shut. What comes after the bag was shut is of before it, and is not taken.</summary>
+    /// <summary>The server tells what lies there, or that it is shut. What comes after it was shut here is of before that, and is not taken.</summary>
     /// <param name="told">What it tells.</param>
     /// <param name="nowMs">The time.</param>
     public void Take(BesideNow told, long nowMs)

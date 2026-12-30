@@ -332,6 +332,16 @@ public class CellFightTests
                     Did(marked is null ? "marked nobody" : "marked");
                 }
 
+                if (random.Next(10) == 0)
+                {
+                    // A click: also in place of another.
+                    var (had, held, whom) = (before.Marked, before.Lock, random.Next(1, 5));
+                    var marked = cell.Mark(id, cell.Turn, whom);
+                    Assert.Equal((marked ?? had, marked is null ? held : 0), (before.Marked, before.Lock));
+                    Assert.True(marked is null || (marked == whom && had != whom && !before.IsDown), "it is another than he named, or he lies there");
+                    Did(marked is null ? "named in vain" : had is null ? "named" : "named another");
+                }
+
                 IsMirrored(cell);
                 // Half the time nobody fires, so that some time is without a fall and all are made whole.
                 if (turn % 400 < 200 && random.Next(2) == 0)
@@ -394,7 +404,7 @@ public class CellFightTests
             }
         }
 
-        foreach (var what in (string[])["came", "cleared", "nothing to clear", "marked", "marked nobody", "closed", "opened", "left", "Went", "Runs", "Pause", "NobodyMarked", "Fell", "mended", "up"])
+        foreach (var what in (string[])["came", "cleared", "nothing to clear", "marked", "marked nobody", "named in vain", "named", "named another", "closed", "opened", "left", "Went", "Runs", "Pause", "NobodyMarked", "Fell", "mended", "up"])
         {
             Assert.True(done.GetValueOrDefault(what) >= 3, $"'{what}' is hardly tried: {string.Join(", ", done.Select(d => $"{d.Key} {d.Value}"))}");
         }

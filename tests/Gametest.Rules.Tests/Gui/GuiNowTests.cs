@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Gametest.Logic;
+using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Gui;
@@ -465,7 +466,7 @@ public class GuiNowTests
         Assert.Empty(all.Facts);
     }
 
-    private static IEnumerable<string> Says(IReadOnlyList<GuiItem> items) => items.Select(i => string.Join('|', (string?[])[i.Key, i.Title, .. i.Facts, i.Aside, i.Why, i.Does.ToString()]));
+    private static IEnumerable<string> Says(IEnumerable<GuiItem> items) => items.Select(i => string.Join('|', (string?[])[i.Key, i.Title, .. i.Facts, i.Aside, i.Why, i.Does.ToString()]));
 
     // Two facts under a title, and no more: four were too many to read.
     [Fact]
@@ -501,7 +502,7 @@ public class GuiNowTests
             [GuiKind.Countdown, GuiKind.Target, GuiKind.Notice, GuiKind.Ability],
             Shown(Everything, more: true).Select(i => i.Kind).Distinct());
         Assert.Equal(
-            [GuiKind.Countdown, GuiKind.Bag, GuiKind.Notice, GuiKind.Ability],
+            [GuiKind.Countdown, GuiKind.Bag, GuiKind.Notice, GuiKind.Ability, GuiKind.Marked],
             Shown(Everything with { BagOpen = true }, more: true).Select(i => i.Kind).Distinct());
     }
 
@@ -548,8 +549,10 @@ public class GuiNowTests
     [Fact]
     public void TheOpenBagIsAloneSaveForACountdownAndANotice()
     {
-        Assert.Equal([GuiKind.Bag, GuiKind.Notice], Shown(Everything with { BagOpen = true, Countdown = null }).Select(i => i.Kind).Distinct());
-        Assert.Equal([GuiKind.Countdown, GuiKind.Bag, GuiKind.Notice], Shown(Everything with { BagOpen = true }).Select(i => i.Kind).Distinct());
+        // Whoever is marked has the corners beside it, and neither words nor the percentage.
+        Assert.Equal([GuiKind.Bag, GuiKind.Notice, GuiKind.Marked], Shown(Everything with { BagOpen = true, Countdown = null }).Select(i => i.Kind).Distinct());
+        Assert.Equal([GuiKind.Countdown, GuiKind.Bag, GuiKind.Notice, GuiKind.Marked], Shown(Everything with { BagOpen = true }).Select(i => i.Kind).Distinct());
+        Assert.Equal([GuiKind.Bag, GuiKind.Notice], Shown(Everything with { BagOpen = true, Countdown = null, Target = null }).Select(i => i.Kind).Distinct());
     }
 
     // A countdown names 1 or the wheel and never E, so that E means one thing: the bag's.
@@ -930,6 +933,126 @@ public class GuiNowTests
             {
                 Assert.DoesNotMatch(new Regex(@"\b[FQHKGRULC]\b"), string.Join(' ', [item.Title, .. item.Facts, item.Why ?? string.Empty]));
                 Assert.DoesNotContain('·', string.Join(' ', item.Facts));
+            }
+        }
+    }
+
+    private static readonly Pointed AThing = new(PointedKind.Thing, 4);
+    private static readonly Pointed TheSilo = new(PointedKind.Silo);
+
+    private static GuiItem CardOf(GuiState state) => Assert.Single(Shown(state), i => i.Kind == GuiKind.Card);
+
+    [Fact]
+    public void AMarkedThingComesBeforeTheSilo()
+    {
+        // Work that has begun has the key else, and what lies in a backpack.
+        var state = new GuiState { Silo = AtTheLock with { SecondsDone = 9 }, Thing = CellThings.Pack, Backpack = new(Backpacks.IdOf(2, 1), 450, 0) { Fits = true }, Comrade = new(2, ThingKind.Cassette) };
+        Assert.Equal(GuiDo.Empty, CardOf(state).Does);
+        Assert.Equal(GuiDo.Work, CardOf(state with { Backpack = null, Comrade = null }).Does);
+        Assert.Equal(GuiDo.PickUp, CardOf(state with { Marked = AThing, MarkedIsInReach = true }).Does);
+
+        // What cannot be carried is not offered for the mark's sake either: then it is as without it.
+        var full = state with { Ore = Backpack.RoomForOre([], 0), Backpack = null };
+        Assert.Equal(Says(Shown(full)), Says(Shown(full with { Marked = AThing, MarkedIsInReach = true }).Where(i => i.Kind != GuiKind.Marked)));
+    }
+
+    [Fact]
+    public void AMarkedSiloComesBeforeAThing()
+    {
+        var state = new GuiState { Silo = new(0, WorkWay.Fast, Silo.Ore), Thing = CellThings.Pack, Comrade = new(2, ThingKind.Cassette) };
+        Assert.Equal(GuiDo.PickUp, CardOf(state).Does);
+        Assert.Equal(GuiDo.Work, CardOf(state with { Marked = TheSilo, MarkedIsInReach = true }).Does);
+        var lies = new BackpackHere(Backpacks.IdOf(2, 1), 450, 0) { Fits = true };
+        Assert.Equal(GuiDo.Work, CardOf(state with { Backpack = lies, Marked = TheSilo, MarkedIsInReach = true }).Does);
+        Assert.Equal(Says(Shown(state with { Thing = null, Comrade = null })), Says(Shown(state with { Marked = TheSilo, MarkedIsInReach = true }).Where(i => i.Kind != GuiKind.Marked)));
+
+        // Where a comrade is at the step there is nothing to do there but to give what they want, and with the job done nothing at all.
+        var theirs = new GuiState { Silo = AtTheLock with { Party = new(1, 0b010, true), Pause = JobPause.OtherHand }, Comrade = new(2, ThingKind.Tool), Marked = TheSilo, MarkedIsInReach = true };
+        Assert.Equal(GuiDo.Give, CardOf(theirs).Does);
+        Assert.Equal(GuiDo.PickUp, CardOf(state with { Silo = new(Silo.Steps.Count, WorkWay.Fast, 0), Marked = TheSilo, MarkedIsInReach = true }).Does);
+    }
+
+    [Fact]
+    public void AThingOutOfReachHasItsCornersAndNotE()
+    {
+        foreach (var what in new[] { AThing, TheSilo, new(PointedKind.Place, 1), new(PointedKind.Buoy, 1) })
+        {
+            var alone = Assert.Single(Shown(new GuiState { Marked = what }));
+            Assert.Equal((GuiKind.Marked, GuiPlace.AtTarget, what, "", "", null, null, 0), (alone.Kind, alone.Place, alone.Marks, alone.Key, alone.Title, alone.Why, alone.Progress, alone.Words));
+            Assert.Equal(GuiDo.None, alone.Does);
+
+            var state = new GuiState { Silo = AtTheLock, Thing = CellThings.Pack };
+            Assert.Equal(Says(Shown(state)), Says(Shown(state with { Marked = what }).Where(i => i.Kind != GuiKind.Marked)));
+        }
+    }
+
+    [Fact]
+    public void WhoIsMarkedWithTheBagOpenHasCorners()
+    {
+        var state = BesideBothTools with { Target = new(2, 72) };
+        var item = Assert.Single(Shown(state), i => i.Kind is GuiKind.Marked or GuiKind.Target);
+        Assert.Equal((GuiKind.Marked, PointedKind.Player, null, 0), (item.Kind, item.Marks.Kind, item.Progress, item.Words));
+        Assert.Empty(item.Facts);
+
+        // With it shut there is the target with its percentage, and one pair of corners is enough. The thing has its own beside it, in both.
+        Assert.DoesNotContain(Shown(state with { BagOpen = false }), i => i.Kind == GuiKind.Marked);
+        Assert.Equal([PointedKind.Player, PointedKind.Thing], Shown(state with { Marked = AThing }).Where(i => i.Kind == GuiKind.Marked).Select(i => i.Marks.Kind));
+        Assert.Equal([PointedKind.Thing], Shown(state with { BagOpen = false, Marked = AThing }).Where(i => i.Kind == GuiKind.Marked).Select(i => i.Marks.Kind));
+        Assert.DoesNotContain(Shown(BesideBothTools), i => i.Kind == GuiKind.Marked);
+    }
+
+    // Three things already, with Alt and without: the corners are there all the same, take the place of none, and are no fourth.
+    [Fact]
+    public void TheCornersAreNotCountedAmongTheThree()
+    {
+        foreach (var state in new[] { Everything, BesideBothTools with { Notice = BuoyHears, Target = new(2, 72), Word = new(WordKind.Hit, 26) } })
+        {
+            foreach (var more in new[] { false, true })
+            {
+                var (without, with) = (Shown(state with { Target = null }, more), Shown(state with { Target = null, Marked = AThing }, more));
+                Assert.Equal(Says(without), Says(with.Where(i => i.Kind != GuiKind.Marked)));
+                Assert.Equal(GuiNow.Things(without), GuiNow.Things(with));
+                Assert.Single(with, i => i.Kind == GuiKind.Marked);
+            }
+        }
+
+        Assert.Equal(0, GuiNow.Things(Shown(new GuiState { Marked = AThing })));
+    }
+
+    // Nor does it take the key from what is on its way to the hand, from a countdown, or from one who lies there.
+    [Fact]
+    public void AMarkBreaksOffNoWork()
+    {
+        var state = new GuiState { Silo = AtTheLock, Thing = CellThings.Pack, Backpack = new(Backpacks.IdOf(2, 1), 450, 0) { Fits = true }, Carried = [Tool, Torch with { Place = GearPlace.Tool }] };
+        foreach (var busy in new[]
+        {
+            state with { Silo = AtTheLock with { Working = true, SecondsDone = 9 }, E = EHeld.Works },
+            state with { Silo = AtTheLock with { Working = true, SecondsDone = 9, ByItself = true } },
+            state with { Coming = new(ThingKind.Tool, 3) { Swaps = true } },
+            state with { Coming = new(ThingKind.Tool, 3) },
+            state with { Silo = AtTheLock with { Working = true, SecondsDone = 17 }, Countdown = LockCounts },
+            state with { Distress = new(40), Word = new(WordKind.Down) },
+            state with { Trial = new(20, TrialHit.Unknown, 0), Word = new(WordKind.Down) },
+        })
+        {
+            foreach (var what in new[] { AThing, TheSilo, new(PointedKind.Thing, Backpacks.IdOf(2, 1)) })
+            {
+                Assert.Equal(Says(Shown(busy)), Says(Shown(busy with { Marked = what, MarkedIsInReach = true }).Where(i => i.Kind != GuiKind.Marked)));
+            }
+        }
+    }
+
+    // A mark that is out of reach, a place or a buoy changes no card in any of the moments; what they say with no mark at all is in shown.txt, word for word.
+    [Fact]
+    public void WithNoMarkEveryCardIsWhatItWas()
+    {
+        foreach (var (name, state) in GuiTableTests.Cases())
+        {
+            var said = Says(GuiNow.Of(state with { Marked = default, MarkedIsInReach = false }, Learned.Nothing, false).Where(i => i.Kind != GuiKind.Marked)).ToList();
+            foreach (var (what, near) in new[] { (AThing, false), (TheSilo, false), (new(PointedKind.Place, 1), true), (new(PointedKind.Buoy, 1), false) })
+            {
+                var with = Says(GuiNow.Of(state with { Marked = what, MarkedIsInReach = near }, Learned.Nothing, false).Where(i => i.Kind != GuiKind.Marked)).ToList();
+                Assert.True(said.SequenceEqual(with), $"{name}, {what}: {string.Join(" / ", with)}");
             }
         }
     }

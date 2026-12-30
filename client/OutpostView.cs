@@ -1,5 +1,7 @@
+using Gametest.Generators;
 using Gametest.Logic.Outposts;
 using Gametest.Rules;
+using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
 using Godot;
 
@@ -27,6 +29,7 @@ public partial class OutpostView : Node3D
 
     private readonly Dictionary<OutpostPlace, MeshInstance3D> boxes = [];
     private readonly List<MeshInstance3D> walls = [];
+    private OutpostSight? plainWalls;
     private uint layers = 1;
     private BorderView line = null!;
     private bool lineLaid;
@@ -77,6 +80,31 @@ public partial class OutpostView : Node3D
             line.Light(lit);
         }
     }
+
+    /// <summary>
+    /// The boxes round its places for the pointer: round the plain ones while those are what is seen, else round what stands there in the houses' forms. The gate has none.
+    /// </summary>
+    /// <param name="onGround">The drawn point on the ground for a place in centimetres.</param>
+    internal IEnumerable<PointedBox> Pointed(Func<int, int, Vector3> onGround)
+    {
+        if (!Visible)
+        {
+            return [];
+        }
+
+        return layers == 0
+            ? PointedTown.Boxes((xCm, zCm) => Plain(onGround(xCm, zCm)))
+            : Outpost.Spots.Where(s => s.Place != OutpostPlace.Gate && boxes[s.Place].Visible)
+                .Select(s => (s.Place, Size: Sizes[s.Place], At: boxes[s.Place].Position))
+                .Select(s => new PointedBox(new(PointedKind.Place, (int)s.Place), Plain(s.At - (s.Size.Y / 2 * Vector3.Up)), s.Size.X, s.Size.Y, s.Size.Z));
+    }
+
+    /// <summary>
+    /// How much of the way between two drawn places the plain walls leave free, 0 to 1; all of it while the houses' forms are what is seen, which have a sight of their own. It is for the pointer alone: the camera goes through these walls, as it always has.
+    /// </summary>
+    internal float Free(System.Numerics.Vector3 from, System.Numerics.Vector3 to) => Visible && layers != 0 && plainWalls is { } there ? there.Free(from, to) : 1;
+
+    private static System.Numerics.Vector3 Plain(Vector3 at) => new(at.X, at.Y, at.Z);
 
     /// <summary>What the line was told last: past how high grass it is seen, and how much it is lit.</summary>
     private readonly record struct LineLook(float GrassMetres, float Lit);
@@ -135,5 +163,7 @@ public partial class OutpostView : Node3D
             AddChild(wall);
             walls.Add(wall);
         }
+
+        plainWalls = OutpostSight.Of([.. walls.Select(w => (At: w.Position, Half: ((BoxMesh)w.Mesh).Size / 2)).Select(w => (Plain(w.At - w.Half), Plain(w.At + w.Half)))]);
     }
 }

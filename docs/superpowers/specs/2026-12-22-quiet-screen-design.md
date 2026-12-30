@@ -109,6 +109,15 @@ After two whole evenings played by script, 24 December 2026:
   left shoulder, where the figure is at the right, at the left. The side is asked of where
   the figure is seen. `gui-check` measures how much of the figure it covers. This changes rule 6 below.
 
+The mouse is free, 28 December 2026 (the owner's yes to the plan "mouse, camera and windows"):
+
+- **The pointer is free** in the match, 28 December 2026: it points at what is in the world and in the windows, and a button held turns the view.
+- **The name of what it points at stands beside it**, 28 December 2026, and nowhere else on the screen.
+- **A thing that is marked has corners round it**, 28 December 2026, as the target has.
+- **An open bag takes the place of all but the corners of what is marked**, 28 December 2026: who it is, or what, is still seen beside it.
+- **A sensitive yes is a button and never a key**, 28 December 2026: *Confirm* is clicked, no key says it, and it is not orange. The question stands
+  until it is answered; Esc closes what is on top, and says no.
+
 ## The eight rules (to be the owner's own words in `look/gui.md`)
 
 1. The thing first, the screen last. What can be seen on the thing is not written on the screen.

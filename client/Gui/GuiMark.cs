@@ -29,6 +29,12 @@ internal enum GuiPart
     /// <summary>The player's own state.</summary>
     Self,
 
+    /// <summary>The corners round what is marked.</summary>
+    Marked,
+
+    /// <summary>What the pointer is on, beside it.</summary>
+    Pointed,
+
     /// <summary>The screen before the match, while it is made ready.</summary>
     Start,
 }
@@ -46,6 +52,9 @@ internal abstract record GuiMark(GuiPart Part, string Name, Rect2 Box, GuiTone T
 {
     /// <summary>The share of the style's shadow that lies round it.</summary>
     public float Shadow { get; init; }
+
+    /// <summary>Whether it is of the question that stands over the open bag, and is drawn over all else.</summary>
+    public bool OnTop { get; init; }
 }
 
 /// <summary>A line of words. The box holds the words from the top of the capitals to the foot of the line.</summary>
@@ -73,6 +82,12 @@ internal sealed record KeyMark(GuiPart Part, string Name, Rect2 Box, GuiTone Ton
 /// <param name="Tone">Its tone.</param>
 internal sealed record LineMark(GuiPart Part, string Name, Rect2 Box, GuiTone Tone) : GuiMark(Part, Name, Box, Tone);
 
+/// <summary>The dark ground of the question over the open bag: what is under it is hardly seen.</summary>
+/// <param name="Part">Its part of the screen.</param>
+/// <param name="Name">Its name within the part.</param>
+/// <param name="Box">Where it is.</param>
+internal sealed record VeilMark(GuiPart Part, string Name, Rect2 Box) : GuiMark(Part, Name, Box, GuiTone.OnNow);
+
 /// <summary>A dot: filled for an ability one has, a ring for a place to fill.</summary>
 /// <param name="Part">Its part of the screen.</param>
 /// <param name="Name">Its name within the part.</param>
@@ -81,7 +96,7 @@ internal sealed record LineMark(GuiPart Part, string Name, Rect2 Box, GuiTone To
 /// <param name="Filled">Whether it is filled.</param>
 internal sealed record DotMark(GuiPart Part, string Name, Rect2 Box, GuiTone Tone, bool Filled) : GuiMark(Part, Name, Box, Tone);
 
-/// <summary>An arrow: beside a word the side something comes from, and in the open bag the pointer.</summary>
+/// <summary>An arrow beside a word: the side something comes from.</summary>
 /// <param name="Part">Its part of the screen.</param>
 /// <param name="Name">Its name within the part.</param>
 /// <param name="Box">Where it is.</param>
@@ -92,7 +107,7 @@ internal sealed record DotMark(GuiPart Part, string Name, Rect2 Box, GuiTone Ton
 internal sealed record ArrowMark(GuiPart Part, string Name, Rect2 Box, GuiTone Tone, Vector2 From, Vector2 Tip, Vector2 To)
     : GuiMark(Part, Name, Box, Tone);
 
-/// <summary>Two lines that meet: a corner round the target, or round the chosen square of the open bag.</summary>
+/// <summary>Two lines that meet: a corner round the target or the marked thing, round the chosen square of the open bag, or round the button that the pointer is on.</summary>
 /// <param name="Part">Its part of the screen.</param>
 /// <param name="Name">Its name within the part.</param>
 /// <param name="Box">Where it is.</param>

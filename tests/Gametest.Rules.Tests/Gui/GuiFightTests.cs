@@ -93,6 +93,26 @@ public class GuiFightTests
         Assert.Equal(default, new NumberKeys().Look(false, true, true, false, [], 10_000, burst: true));
     }
 
+    // The bag is open, and it is asked whether a square of ore is to be thrown away: that stands until it is clicked, and 1 fires at nobody meanwhile.
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(0, true)]
+    [InlineData(7, false)]
+    [InlineData(7, true)]
+    public void AQuestionIsNoPlaceForAShot(int marked, bool more)
+    {
+        var sees = Sees(new(Ours)) with { TargetId = marked, BagOpen = true, Ore = 25, Slots = [new(0, null, [], 25)], AskedSpot = 0 };
+        var state = GuiMatch.StateOf(sees);
+        Assert.True(state.OneIsBurst);
+        var items = GuiNow.Of(state, Learned.Nothing, more);
+        Assert.Contains(items, i => i.Title == "Throw it away for good?");
+        Assert.Equal(default, new NumberKeys().Look(true, false, false, false, items, sees.NowMs, state.OneIsBurst));
+
+        // When it is answered and the bag is shut the key is the burst's again.
+        var shut = GuiMatch.StateOf(sees with { BagOpen = false, AskedSpot = null });
+        Assert.True(new NumberKeys().Look(true, false, false, false, GuiNow.Of(shut, Learned.Nothing, more), sees.NowMs, shut.OneIsBurst).Fires);
+    }
+
     // Beside a countdown that 1 stops, the key is that one's.
     [Fact]
     public void WhatCountsHasOneInAFightToo()
@@ -766,6 +786,27 @@ public class GuiFightTests
         // A whole suit is not told there, and one that is nearly spent comes after the warning.
         Assert.Equal([GuiKind.Target, GuiKind.Notice, GuiKind.Ability], Shown(Duel(false) with { Fight = null }).Select(i => i.Kind));
         Assert.Equal([GuiKind.Target, GuiKind.Notice, GuiKind.Self, GuiKind.Dots], Shown(Duel(false, 40) with { Fight = null }).Select(i => i.Kind));
+    }
+
+    // What a click has marked beside the fight takes no place of its own: the target and the own suit stay, and there are three things at most.
+    [Fact]
+    public void AThingThatIsMarkedInAFightTakesNothingFromIt()
+    {
+        var thing = new Pointed(PointedKind.Thing, 1);
+        foreach (var scene in GuiStates.InAFight)
+        {
+            foreach (var (before, after) in EveryWay(scene.State).Zip(EveryWay(scene.State with { Marked = thing })))
+            {
+                Assert.Equal(All(before), All(after.Where(i => i.Kind != GuiKind.Marked)));
+                Assert.Equal(thing, Assert.Single(after, i => i.Kind == GuiKind.Marked).Marks);
+            }
+
+            // In reach it has E, but not from one who works; and the card is one of the three.
+            var card = GuiNow.Of(scene.State with { Word = null, Thing = GearThings.CuttingTorch, Marked = thing, MarkedIsInReach = true }, Learned.Nothing, false);
+            Assert.Equal([GuiKind.Card, GuiKind.Target, GuiKind.Self, GuiKind.Dots, GuiKind.Marked], card.Select(i => i.Kind));
+            Assert.Equal(scene.Name == "in a fight, refused at work" ? GuiDo.Work : GuiDo.PickUp, GuiNow.EDoes(card));
+            Assert.Equal(3, GuiNow.Things(card));
+        }
     }
 
     // Wiring: it is asked each time the screen is made anew, of what the screen is made of.

@@ -98,17 +98,54 @@ public partial class CellHostFightTests
         server.Join(default);
         Other[] crowd = [.. Enumerable.Range(100, people).Select(id => new Other(id, new((id % 20) * 100, (id / 20) * 100, 0)))];
         var (last, turns, number) = (0u, 0, 0u);
+        server.WhenPublished = Stalls;
         await server.UntilAsync(() => Comes() >= 40);
 
         // The turns in which many shots were told, and of the last nothing may be missing. In the first ones all three hundred were new.
-        var positions = Bytes<Positions>(p => p.Turn);
-        var full = Bytes<ShotsTold>(s => s.Turn).Where(t => t.Value > 100 && t.Key < last - 2 && t.Key > last - 20).Select(t => t.Value + positions[t.Key]).ToList();
+        var sent = Sent().Where(t => t.Turn < last - 2 && t.Turn > last - 20).ToList();
+        var full = sent.Where(t => t.Shots > 100).Select(t => t.Shots + t.Positions).ToList();
         Assert.True(full.Count >= 5, $"hardly tried: {full.Count} turns");
-        Assert.All(full, bytes => Assert.InRange(bytes, 0, Outbox.MaxDownBytesPerTurn));
+        Assert.All(sent, t => Assert.InRange(t.Shots + t.Positions, 0, Outbox.MaxDownBytesPerTurn));
         Assert.True(full.Max() > 2_900, $"at most {full.Max()} bytes, so there was room for all");
 
-        Dictionary<uint, int> Bytes<T>(Func<T, uint> turnOf)
-            where T : IMessage => server.Told<T>().GroupBy(turnOf).ToDictionary(g => g.Key, g => g.Sum(m => Codec.Encode(m).Length));
+        // And it is no more by the clock, whose 17 turns these are: only one that was late from before them can have been run in them too.
+        Assert.InRange(sent.Count, 0, 17 + 1);
+
+        // What each turn of the host sent. They are not told apart by their numbers, for two can have the same: the first positions of
+        // each carry the player's own condition, and the shots go before them.
+        List<(uint Turn, int Shots, int Positions)> Sent()
+        {
+            var (all, shots) = (new List<(uint Turn, int Shots, int Positions)>(), 0);
+            foreach (var payload in server.ToPlayer().Where(e => !e.Gone).Select(e => e.Payload))
+            {
+                switch (Codec.Decode(payload))
+                {
+                    case ShotsTold:
+                        shots += payload.Length;
+                        break;
+                    case Positions { You: not null } first:
+                        all.Add((first.Turn, shots, payload.Length));
+                        shots = 0;
+                        break;
+                    case Positions:
+                        all[^1] = all[^1] with { Positions = all[^1].Positions + payload.Length };
+                        break;
+                }
+            }
+
+            return all;
+        }
+
+        // As on a slow machine: a turn lasts until the clock has gone on by two. One number is then passed over, and the late
+        // turn has the same as the one after it, unless the clock's turn begins just when the host's does.
+        static void Stalls()
+        {
+            var turn = OneCellServer.Ago(0);
+            while (turn % 6 == 0 && OneCellServer.Ago(0) < turn + 2)
+            {
+                Thread.Sleep(1);
+            }
+        }
 
         // Once a turn the other server shows them, and twenty of them have fired.
         int Comes()

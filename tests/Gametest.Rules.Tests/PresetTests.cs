@@ -68,8 +68,9 @@ public class PresetTests
 
         var begun = Directory.GetFiles(Path.Combine(RepoRoot(), "cluster", "presets"), "*.json")
             .Where(file => Preset.Parse(File.ReadAllText(file)).SiloSteps != 0)
-            .Select(Path.GetFileNameWithoutExtension);
-        Assert.Equal(["silo-freed"], begun);
+            .Select(Path.GetFileNameWithoutExtension)
+            .Order(StringComparer.Ordinal);
+        Assert.Equal(["mouse", "silo-freed"], begun);
     }
 
     [Theory]
@@ -100,6 +101,26 @@ public class PresetTests
         Assert.Equal([GearThings.CuttingTorch, GearThings.TestTool], freed.Crates.Select(c => c.Recipe));
         Assert.All(freed.Crates, c => Assert.True(Distance(freed.PlaceFor(0), c.XCm, c.ZCm) <= Cell.PickUpReachCm));
         Assert.All(freed.Crates, c => Assert.True(Distance(freed.PlaceFor(1), c.XCm, c.ZCm) > Cell.PickUpReachCm));
+    }
+
+    // The first stands three metres from the other, so that no name hangs over a head and it is the pointer that says it, and has the breaching
+    // tool nearest: with nothing marked E is for that one. The other stands at the silo, and both look along its side, with open ground behind them for the camera.
+    [Fact]
+    public void MouseIsSiloFreedAlongTheSilosSideWithTheWayOut()
+    {
+        var freed = Load("silo-freed");
+        var mouse = Load("mouse");
+        var (first, second) = (mouse.PlaceFor(0), mouse.PlaceFor(1));
+
+        Assert.Equal(("mouse", true, true), (mouse.Name, mouse.Silo, mouse.LogOut));
+        Assert.Equal((freed.Clock, freed.SiloSteps, freed.Repair, freed.Outpost, freed.StartOre), (mouse.Clock, mouse.SiloSteps, mouse.Repair, mouse.Outpost, mouse.StartOre));
+        Assert.Equal((0, 18000), (first.HeadingCentiDegrees, second.HeadingCentiDegrees));
+        Assert.InRange(Distance(first, second.XCm, second.ZCm), 280, Gametest.Rules.Gui.NamesOver.PlayerFromCm);
+        Assert.False(Gametest.Logic.Work.Silo.InReach(first.XCm, first.ZCm));
+        Assert.True(Gametest.Logic.Work.Silo.InReach(second.XCm, second.ZCm));
+        Assert.Equal([GearThings.TestTool, GearThings.CuttingTorch], mouse.Crates.Select(c => c.Recipe));
+        Assert.All(mouse.Crates, c => Assert.True(Distance(first, c.XCm, c.ZCm) <= Cell.PickUpReachCm));
+        Assert.True(Distance(first, mouse.Crates[0].XCm, mouse.Crates[0].ZCm) < Distance(first, mouse.Crates[1].XCm, mouse.Crates[1].ZCm));
     }
 
     [Fact]
