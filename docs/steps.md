@@ -72,14 +72,14 @@ there before F, and what may be built beside it, stands under stage E.
 
 **Looks, sound and screen, drawn ahead of their steps** (rule 4). None of it counts toward a step.
 
-| What | Where it stands on 26 December 2026 | Approved at |
-|---|---|---|
-| Weapons: a family of carbines and a rifle, from an open library of parts | seen on the bench, #131 to #138; feeds and grips #142 | A2 (the first), F17 |
-| People, and suits kept in a bank where none replaces another | two people and the hunter's coat in the evening, #143, #158; three combat suits chosen in form, being painted | G9 |
-| The highland, its weather and its light | seen on the bench, #140; played in the evening, #143, #158 | N4, N6 |
-| The outpost's houses; the silo and the crate | played in the evening, #143, #158; the owner asks for rooms to walk into | J1 |
-| Sound | played in the evening, #143, #158: the timing is good; the sounds are placeholders, to be gone through | Q8 |
-| The quiet screen: little on it, and a card where something can be done | chosen 22 December 2026, #139; played in the evening, #143, #158 | here: it is stage E's interface |
+| What | Where it stands on 26 December 2026 | Approved at | Files | Its lock |
+|---|---|---|---|---|
+| Weapons: a family of carbines and a rifle, from an open library of parts | seen on the bench, #131 to #138; feeds and grips #142 | A2 (the first), F17 | `src/Gametest.Generators/CarbineLibrary.cs`, `src/Gametest.Generators/CarbineTarget.cs`, `src/Gametest.Generators/RifleFrame.cs` | `measures/weapons.tsv` and `baselines/sheets/weapons` |
+| People, and suits kept in a bank where none replaces another | two people and the hunter's coat in the evening, #143, #158; three combat suits chosen in form, being painted | G9 | `client/people`, `client/suits` | asked again at G9, and with it the bank of approved pictures and the three sifting scripts (those at H13, if that comes first) |
+| The highland, its weather and its light | seen on the bench, #140; played in the evening, #143, #158 | N4, N6 | `client/rocks`, `client/surfaces`, `client/materials` | the ground and the plants: asked again at N4, since such a picture needs a machine with a graphics card; the weather and the seasons: asked again at N6 |
+| The outpost's houses; the silo and the crate | played in the evening, #143, #158; the owner asks for rooms to walk into | J1 | `client/outpost`, `src/Gametest.Generators/Outpost`, `src/Gametest.Generators/SiloForm.cs`, `src/Gametest.Generators/CrateForm.cs` | the silo and the crate: `baselines/scenes/silo`; the houses: asked again at J1 |
+| Sound | played in the evening, #143, #158: the timing is good; the sounds are placeholders, to be gone through | Q8 | `client/sounds` | asked again at Q8 |
+| The quiet screen: little on it, and a card where something can be done | chosen 22 December 2026, #139; played in the evening, #143, #158 | here: it is stage E's interface | `client/Gui` | asked again at F28 |
 
 ---
 
