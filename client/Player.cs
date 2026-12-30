@@ -127,6 +127,9 @@ public partial class Player : Node3D
     /// <summary>Where the muzzle of the weapon in the hands is, in the world; null while there is none in them, and the plain body never has one.</summary>
     internal Vector3? MuzzleNow => Person?.MuzzleNow;
 
+    /// <summary>Which way its barrel points, in the world; null while there is none.</summary>
+    internal Vector3? BarrelNow => Person?.BarrelNow;
+
     /// <summary>The middle of the chest, in the world, wherever the body has it.</summary>
     internal Vector3 ChestNow => Person is { FramesShown: > 1 } person ? person.Chest : Body.Chest;
 

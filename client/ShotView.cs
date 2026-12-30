@@ -9,7 +9,11 @@ namespace Gametest.Client;
 /// <param name="Chest">Where a player's chest is, in the world; null for one who is not there.</param>
 /// <param name="Share">How much of the way from the muzzle to the chest a shot goes, 0 to 1: less than all when something solid stands between.</param>
 /// <param name="IsSpent">Whether a player's suit is spent.</param>
-internal sealed record ShotStage(Func<int, Vector3?> Muzzle, Func<int, Vector3?> Chest, Func<ShotSeenNow, Vector3, Vector3, double> Share, Func<int, bool> IsSpent);
+internal sealed record ShotStage(Func<int, Vector3?> Muzzle, Func<int, Vector3?> Chest, Func<ShotSeenNow, Vector3, Vector3, double> Share, Func<int, bool> IsSpent)
+{
+    /// <summary>Which way a player's barrel points, in the world; null for one with no weapon in the hands.</summary>
+    public Func<int, Vector3?> Barrel { get; init; } = _ => null;
+}
 
 /// <summary>
 /// How a shot of a fight looks, the same whoever fires it: a flash at the muzzle for each round, a thin pale line that crosses to the
@@ -30,7 +34,7 @@ internal sealed partial class ShotView : Node3D
     private const float LightEnergy = 1.1f;
     private const float FlashMetres = 0.34f;
 
-    // The own flash beside the body, which hides the half of it: a wide warm glow, and a small bright one in it.
+    // The own flash beside the body, which hides the half of it: a wide warm glow, and a brighter one in it that is not much less wide.
     private const float OwnGlowMetres = 1.1f;
     private const float OwnFlashMetres = 0.8f;
 
@@ -167,7 +171,8 @@ internal sealed partial class ShotView : Node3D
                 break;
             }
 
-            if (!place.Ways[round].IsKnown)
+            // Whoever fires at once at one whom he has just marked fires at nobody until the server has answered.
+            if (place.Ways[round].To is null)
             {
                 place.Ways[round] = WayOf(shot, stage, round);
             }
@@ -180,15 +185,15 @@ internal sealed partial class ShotView : Node3D
 
             var (flash, tracer) = ShotWay.Round(since, hasMuzzle: true, way.To is not null);
             var muzzle = stage.Muzzle(shot.Shooter) ?? from;
-            Vector3? beside = shot.Shooter == ownId && way.To is { } goes ? BesideOwn(stage.Chest(ownId), muzzle, goes) : null;
+            var beside = shot.Shooter == ownId ? BesideOwn(place, stage.Chest(ownId), muzzle, way, stage.Barrel(ownId)) : null;
             if (flash)
             {
-                Flash(muzzle, way.To, place.Light, since, beside);
+                Flash(muzzle, way.Chest, place.Light, since, beside);
             }
 
-            if (beside is { } own)
+            if (beside is { } own && way.To is { } end)
             {
-                FlyOwn(own, way.To!.Value, since);
+                FlyOwn(own, end, since);
             }
             else if (tracer)
             {
@@ -234,37 +239,38 @@ internal sealed partial class ShotView : Node3D
     {
         if (stage.Muzzle(shot.Shooter) is not { } from)
         {
-            return new(true, null, null);
+            return default;
         }
 
         if (stage.Chest(shot.Target) is not { } chest)
         {
-            return new(true, from, null);
+            return new(from, null, null);
         }
 
         // No two rounds go through the same hole.
         var to = chest + (0.07f * new Vector3(Chance(shot.Number, round) - 0.5f, Chance(shot.Number, round + 7) - 0.5f, Chance(shot.Number, round + 13) - 0.5f));
-        return new(true, from, from.Lerp(to, (float)stage.Share(shot, from, to)));
+        return new(from, from.Lerp(to, (float)stage.Share(shot, from, to)), to);
     }
 
-    // Where the own flash and line come out past the own body; null when the camera sees the muzzle.
-    private Vector3? BesideOwn(Vector3? chest, Vector3 muzzle, Vector3 to)
+    // Where the own flash and line come out past the own body; null when the camera sees the muzzle, or saw it as the shot began.
+    private Vector3? BesideOwn(Place place, Vector3? chest, Vector3 muzzle, in Way way, Vector3? barrel)
     {
         if (chest is not { } middle)
         {
             return null;
         }
 
-        var (looks, goes) = (Level(middle - camera!.GlobalPosition), Level(to - muzzle));
-        if (OwnShot.Beside(Mathf.RadToDeg(looks.SignedAngleTo(goes, Vector3.Up))) is not { } metres)
+        var stands = camera!.GlobalPosition;
+        if (place.Form.Of(OwnShot.CameraAside(HandShape.ToNum(stands), HandShape.ToNum(middle), HandShape.ToNum(muzzle), Num(way.Chest), Num(barrel))) is not { } metres)
         {
             return null;
         }
 
+        var looks = ((middle - stands) with { Y = 0 }).Normalized();
         var at = middle + (looks.Dot(muzzle - middle) * looks) + (metres * Vector3.Up.Cross(looks));
         return at with { Y = muzzle.Y };
 
-        static Vector3 Level(Vector3 way) => (way with { Y = 0 }).Normalized();
+        static System.Numerics.Vector3? Num(Vector3? at) => at is { } there ? HandShape.ToNum(there) : null;
     }
 
     // Where it is not known which way it goes, the flash is only round the muzzle. What it lights is round the muzzle wherever it is seen.
@@ -462,8 +468,8 @@ internal sealed partial class ShotView : Node3D
     // The same number for the same shot in every picture, 0 to 1.
     private static float Chance(long number, int which) => (float)(((number * 0.6180339887) + (which * 0.7548776662) + (which * number * 0.3819660113)) % 1);
 
-    // Where a round goes; without a muzzle it is not drawn, and without a target only its flash is.
-    private readonly record struct Way(bool IsKnown, Vector3? From, Vector3? To);
+    // Where a round goes, and to where in the marked one's chest it would with nothing between; without a muzzle it is not drawn, and without a target only its flash is.
+    private readonly record struct Way(Vector3? From, Vector3? To, Vector3? Chest);
 
     /// <summary>What is remembered of one shot while it is drawn.</summary>
     private sealed class Place(OmniLight3D light)
@@ -472,12 +478,15 @@ internal sealed partial class ShotView : Node3D
 
         public Way[] Ways { get; } = new Way[ShotsShown.Rounds];
 
+        public OwnShotForm Form { get; } = new();
+
         public (Vector3 At, Vector3? Ahead, bool IsSpent, (Vector3 At, Vector3 Out)? Beside)? Struck { get; set; }
 
         public void Clear()
         {
             Light.Visible = false;
             Array.Clear(Ways);
+            Form.Forget();
             Struck = null;
         }
     }

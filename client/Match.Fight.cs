@@ -35,7 +35,7 @@ public partial class Match
             if (fight is not null)
             {
                 AddChild(shotView = new ShotView { Name = "Shots" });
-                shotStage = new ShotStage(id => NodeOf(id)?.MuzzleNow, id => NodeOf(id)?.ChestNow, ShareOfWay, IsSpent);
+                shotStage = new ShotStage(id => NodeOf(id)?.MuzzleNow, id => NodeOf(id)?.ChestNow, ShareOfWay, IsSpent) { Barrel = id => NodeOf(id)?.BarrelNow };
             }
 
             return true;
