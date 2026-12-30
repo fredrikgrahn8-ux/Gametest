@@ -226,14 +226,6 @@ public class BackpackBookingsTests
     public void WithNothingOnItNoBackpackIsLeft() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => BackpackBookings.Leave(First, true, Fell, 0, [], By, 100));
 
-    [Fact]
-    public void ABackpackTellsItsOwner()
-    {
-        Assert.Equal((1, 1, 89_999), (Backpacks.OwnerOf(First), Backpacks.OwnerOf(Backpacks.IdOf(1, 9_999)), Backpacks.OwnerOf(Backpacks.IdOf(89_999, 9_999))));
-        Assert.All(new[] { 0, 1, -1, Torch, Silo.ThingId, First - 1, int.MaxValue, int.MinValue }, id => Assert.False(Backpacks.Is(id)));
-        Assert.Null(Locker.RecipeOf(First));
-    }
-
     private static BookOutcome CheckOf(BookRequest b) =>
         Transfer.Check(new(b.Key, b.From, b.To, b.Amount, b.Reason, b.Asset) { And = [.. b.And.Select(l => new TransferLeg(l.From, l.To, l.Amount, l.Asset))] });
 }

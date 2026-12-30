@@ -165,7 +165,10 @@ public static class OutpostPlan
     internal const int BankZCm = 3_220;
 
     /// <summary>All that stops a body.</summary>
-    public static IReadOnlyList<OutpostSolid> Solids { get; } = [.. Built(), .. Walls(), .. Terraces.Select(t => new OutpostSolid("terrace", t, TerraceCm + 6)), .. Things()];
+    public static IReadOnlyList<OutpostSolid> Solids { get; } = ComposeSolids();
+
+    /// <summary>What <see cref="Solids"/> is made of: the houses, the walls against the wind, the terraces and what has been put down, composed anew at each call.</summary>
+    internal static IReadOnlyList<OutpostSolid> ComposeSolids() => [.. Built(), .. Walls(), .. Terraces.Select(t => new OutpostSolid("terrace", t, TerraceCm + 6)), .. Things()];
 
     /// <summary>The yard and the ways to it: where the ground is laid with slabs, or worn bare; as rectangles whose edges are not to be taken to the letter.</summary>
     public static IReadOnlyList<OutpostArea> Laid { get; } =
