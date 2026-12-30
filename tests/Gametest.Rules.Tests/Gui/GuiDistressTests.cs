@@ -615,6 +615,28 @@ public class GuiDistressTests
         Assert.Equal("The breaching tool does not fit", Card(Shown(sees with { Ore = full, HasSilo = false })).Title);
     }
 
+    // Beside a thing that lies nearer, and beside one that is as near: which of the two is what was clicked.
+    [Fact]
+    public void AMarkedBackpackComesFirst()
+    {
+        var sees = AtTheBackpack(MyPack, Me, 450);
+        sees = sees with { XCm = sees.XCm + 100, Things = [.. sees.Things, new(4, sees.XCm + 100, sees.ZCm, CrateRecipeWire.Of(GearThings.TestTool))] };
+        Assert.Equal(GuiDo.PickUp, Card(Shown(sees)).Does);
+        var marked = sees with { Marked = new(PointedKind.Thing, MyPack) };
+        Assert.Equal((GuiDo.Empty, MyPack), (Card(Shown(marked)).Does, GuiMatch.BackpackOf(marked)?.Id));
+
+        // The thing marked, with the feet in the backpack: it is the thing's.
+        var atThePack = sees with { XCm = sees.XCm - 100, Marked = new(PointedKind.Thing, 4) };
+        Assert.Equal(GuiDo.Empty, Card(Shown(atThePack with { Marked = default })).Does);
+        Assert.Equal((GuiDo.PickUp, 4), (Card(Shown(atThePack)).Does, GuiMatch.ThingNear(atThePack)?.Id));
+
+        // Another backpack than the one that the server says is in reach, or none of it to carry: as with no mark.
+        Assert.Equal(GuiDo.PickUp, Card(Shown(sees with { Marked = new(PointedKind.Thing, TheirPack) })).Does);
+        var full = marked with { Ore = Backpack.RoomForOre([Packed.Of(GearThings.TestTool)], 0), Distress = After(Up, new BackpackNear(MyPack, Me, 0, [new(Mine[0].Id, 0, 0, CrateRecipeWire.Of(new(1_000, 1_000, 1_000, 30, 900, 1)))])) };
+        Assert.False(GuiMatch.BackpackOf(full)!.Fits);
+        Assert.Equal((Said(Card(Shown(full with { Marked = default }))), GuiDo.PickUp), (Said(Card(Shown(full))), Card(Shown(full)).Does));
+    }
+
     // The tools that the step wants lie in it: it comes before the step, but not into work that is going on.
     [Fact]
     public void AtTheSiloTheBackpackComesBeforeTheNextStep()

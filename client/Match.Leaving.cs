@@ -1,4 +1,5 @@
 using Gametest.Rules;
+using Gametest.Rules.Camera;
 using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
 using Godot;
@@ -35,14 +36,80 @@ public partial class Match
         GD.Print($"match: leaving: {told.SecondsHere} s here, goes in turn {told.LeavesAt}, ready in turn {told.ReadyAt}, now turn {serverTurn}");
     }
 
-    // Esc, or Start. The mouse is free already; with the card up the work stops too, and F as well as E takes a new press.
-    private void LeavingEscape()
+    // Esc, or Start: one press closes one thing, and with none left it lets go of who and what is marked. Which is asked before the mouse and the gamepad
+    // let go of what they hold, since that answers a question too. What is marked is let go as Tab does it, also for a mark that the server has
+    // not answered yet: Holds is true for it. A Tab of the same picture that came before it is heard before it.
+    private void Escape()
     {
+        var now = (long)Time.GetTicksMsec();
+        if (Plays && taps.Takes("mark"))
+        {
+            PressMark(now);
+        }
+
+        var isBesideOpen = bagOpen && besideOpen.Told is not null && GuiMatch.IsBesideOpen(sees);
+        var does = GuiKeys.Esc(leaving.TakesEscape, Drags || bagHand.Held is not null, bagHand.Asked is not null, isBesideOpen, outpost.RowsOpen, bagOpen, markHeld.Holds(now) || thingMark.Held.Kind != PointedKind.Nothing);
+        if (bagHand.Asked is not null && does != EscDoes.Declines)
+        {
+            DragIsLetGo();
+        }
+        else
+        {
+            MouseIsLetGo();
+        }
+
+        stickGuard.Release();
         if (!Plays || timeline is not null || lostBecause is not null)
         {
             return;
         }
 
+        screenAtMs = 0;
+        switch (does)
+        {
+            case EscDoes.LetsGo:
+                GD.Print("match: Esc lets go");
+                break;
+            case EscDoes.Declines:
+                pointerRests.Shifted();
+                GD.Print("match: Esc declines");
+                break;
+            case EscDoes.ShutsBeside when besideOpen.Shuts() is { } press:
+                connection?.SendReliable(press);
+                GD.Print("match: Esc shuts what is beside the bag");
+                break;
+            case EscDoes.ShutsRows:
+                outpost.CloseRows();
+                GD.Print("match: Esc shuts the rows");
+                break;
+            case EscDoes.ShutsBag:
+                bagOpen = false;
+                GD.Print("match: the bag is closed");
+                break;
+            case EscDoes.Unmarks:
+                LetsGoOfWhatIsMarked(now);
+                break;
+            case EscDoes.WayOut:
+                LeavingEscape();
+                break;
+        }
+    }
+
+    // The person and the thing in the same press. Of the thing no server knows.
+    private void LetsGoOfWhatIsMarked(long now)
+    {
+        thingMark.LetGo();
+        if (markHeld.LetGo(now) is { } clear)
+        {
+            connection?.SendReliable(clear);
+        }
+
+        GD.Print("match: Esc lets go of what is marked");
+    }
+
+    // The way out's own part of it, asked for by Escape alone. With the card up the work stops too, and F as well as E takes a new press.
+    private void LeavingEscape()
+    {
         // Where a lock or a casing counts the card has no place, and then Esc leaves the work alone too, by F as by E.
         leaving.Escape(hasPlace: !GuiNow.Counts(screenState));
         screenAtMs = 0;
@@ -58,13 +125,12 @@ public partial class Match
     }
 
     // The one place where a press means that one stays; what else it does it does as always. Which do is the rules' to say. A key
-    // that is held on is no press.
+    // that is held on is no press, and a button of the mouse is one only where something comes of it (PressOnWindow, PressThatMarks): to turn the view is not to stay.
     private void LeavingPress(InputEvent @event)
     {
         var button = @event switch
         {
             InputEventKey { Pressed: true, Echo: false } key => (key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode).ToString(),
-            InputEventMouseButton { Pressed: true } mouse => mouse.ButtonIndex.ToString(),
             InputEventJoypadButton { Pressed: true } pad => "Pad" + pad.ButtonIndex,
             _ => null,
         };
@@ -73,6 +139,10 @@ public partial class Match
             leaving.Press(button);
         }
     }
+
+    private void PressOnWindow() => leaving.Press(MouseDoes.OnWindow);
+
+    private void PressThatMarks() => leaving.Press("Left");
 
     private void CloseWayOut()
     {
@@ -86,7 +156,8 @@ public partial class Match
     // Once a frame, before the screen and the work are looked at.
     private void LookAtLeaving(long now)
     {
-        workKeyIsSpent &= keys.IsDown("work");
+        // Work would shut the bag, and the question with it: pressed while that stands F does nothing, and takes a new press after it.
+        workKeyIsSpent = keys.IsDown("work") && (workKeyIsSpent || !bagHand.Hears("work"));
 
         // A step is one that begins with the card up: who runs when they press Esc is shown it. Where something counts down on the
         // screen the card has no place, and what cannot be seen must not be pressed. The other window's keys are not for this one.

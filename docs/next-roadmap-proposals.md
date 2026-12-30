@@ -79,6 +79,7 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | A burst of one's own sounds about 2.4 dB louder than before | combat part 4 |
 | The very cell the lamp is burning can be put in the silo; the lamp then takes the next one or goes out. That was decided while building; the owner has not been asked | #173 |
 | With four people in view a picture takes longer than the middle graphics setting allows, on `main` too | found while building |
+| With two windows open by the silo a picture takes 41 ms while the pointer sweeps and 45 ms in a turn, more than the 40 of the middle graphics setting. Pointing adds nothing to it. Measured on the development machine's Intel graphics, not compared with `main` | the mouse's cost, #177 |
 | A player too full to take the rest of the ore is shown the way to the board, not "Open the silo" (B still opens the box) | #173; it is by the plan |
 | Closing the second window makes the first say "Something went wrong" | found while building |
 | In a test world without the call for help, one who is down for good does not wake in town. Should they? | found while building |
@@ -100,6 +101,9 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | A silo step finished before the saved silo has been read back after a start is refused, and the old save is written over; needs a saving service silent for 20 s or more | the silo's save |
 | Two economy (bank) services started at the same moment can lock each other while making their tables | found while building |
 | In the preset `outpost-distress` the silo's first ore is counted as taken out, so 900 ore is gone at the next start of a kept world | #169 (the kept world) |
+| Each player is meant to be sent at most 3 000 bytes a turn, but sounds, traces, coarse markers and things on the ground are not counted in it. The most seen was 3 017; what a crowd comes to is not measured | a test that was red once on GitHub, 30 December 2026 |
+| Ten times a second the server runs a turn and takes the turn's number from the clock. If its turns begin at the very edge of a tenth of a second, two turns can get the same number and a number beside it is passed over. Measured on 100 bare timers, not on the server: 2 of 100 starts on a quiet machine, and then about one turn in eleven for the 90 seconds watched. Only read in the code, never seen: the save of everybody can then be ten seconds apart and not five, and the mark that shows one's own hit can be missing (the suit and the body are right a turn later). Proposed, neither built nor tried: start each turn in the middle of its tenth of a second | the same test; the timers were measured and the rest reasoned out, 30 December 2026 |
+| If saves are held up and two players leave in two turns with one number, the last save of the first one is not sent. Tried with the world server not answering and the turn's number set by hand (4 of 8 times), and with the clock at the edge (1 of 8). Only read in the code: with the database not answering, that save is sent once and not again. Lost: where they stood, how hurt they were and what they had on, since the save before. Safe: what they own, in the bank's books. The smallest mend, neither built nor tried: keep the owed saves by player as well as by turn | the same test; shown with the world server not answering, 30 December 2026 |
 
 ### Tests that race, and gaps in tests
 

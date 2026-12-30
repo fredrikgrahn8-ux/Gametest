@@ -376,6 +376,31 @@ public class GuiMatchTests
         Assert.Equal(["Stop the countdown"], GuiMatch.StateOf(counts).InHand.Select(a => a.Name));
     }
 
+    // What one has clicked is what E is for, also when something else lies nearer the feet; beyond the hand's reach it is the nearer again.
+    [Fact]
+    public void TheMarkedThingComesBeforeTheNearer()
+    {
+        var pack = CrateRecipeWire.Of(CellThings.Pack);
+        ClientSees With(int farther, int marked) => Sees with { Things = [new(4, 60, 0, pack), new(5, farther, 0, pack)], Marked = new(PointedKind.Thing, marked) };
+        Assert.Equal(4, GuiMatch.ThingNear(With(150, 0))!.Value.Id);
+        Assert.Equal(5, GuiMatch.ThingNear(With(150, 5))!.Value.Id);
+        Assert.Equal(5, GuiMatch.ThingNear(With(Cell.PickUpReachCm, 5))!.Value.Id);
+        Assert.Equal(4, GuiMatch.ThingNear(With(Cell.PickUpReachCm + 1, 5))!.Value.Id);
+        Assert.Equal(4, GuiMatch.ThingNear(With(150, 5) with { Carried = [new(5, CellThings.Pack, GearPlace.None)] })!.Value.Id);
+        Assert.Equal((true, true, false), (GuiMatch.StateOf(With(150, 4)).MarkedIsInReach, GuiMatch.StateOf(With(150, 5)).MarkedIsInReach, GuiMatch.StateOf(With(201, 5)).MarkedIsInReach));
+        Assert.Equal(new Pointed(PointedKind.Thing, 5), GuiMatch.StateOf(With(201, 5)).Marked);
+        Assert.Equal((default, false), (GuiMatch.StateOf(Sees).Marked, GuiMatch.StateOf(Sees).MarkedIsInReach));
+    }
+
+    // It stands beside the old screen too, where E is for the same one; the person has the old frame there.
+    [Fact]
+    public void WhatIsMarkedIsShownBesideTheOldScreenToo()
+    {
+        var state = GuiMatch.WithoutOldLines(new() { Marked = new(PointedKind.Silo), MarkedIsInReach = true, Target = new(2, 72), Silo = new(1, WorkWay.Fast, Silo.Ore) });
+        var item = Assert.Single(GuiNow.Of(state, Learned.Nothing, false));
+        Assert.Equal((GuiKind.Marked, new Pointed(PointedKind.Silo)), (item.Kind, item.Marks));
+    }
+
     [Fact]
     public void ThingsAndComradesAreThoseWithinReach()
     {

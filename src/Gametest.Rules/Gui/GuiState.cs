@@ -125,6 +125,12 @@ public sealed record GuiState
     /// <summary>The marked target, or null.</summary>
     public Target? Target { get; init; }
 
+    /// <summary>What a click has marked that is no person, wherever it is; nothing for none.</summary>
+    public Pointed Marked { get; init; }
+
+    /// <summary>Whether it is so near that E can be for it (<see cref="GuiMatch.IsInReach"/>).</summary>
+    public bool MarkedIsInReach { get; init; }
+
     /// <summary>
     /// Whether the player is in a fight now: one is marked, one aims at the player, whether that is still said or not, or the suit or the body is not
     /// whole. It is so only where the world has a fight.

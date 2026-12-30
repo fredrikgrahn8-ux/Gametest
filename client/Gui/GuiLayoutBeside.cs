@@ -4,7 +4,7 @@ using Godot;
 namespace Gametest.Client.Gui;
 
 /// <summary>
-/// The open bag's squares, what stands open beside it, and the line that throws away. Where each is <see cref="BagPlaces"/> says, so that
+/// The open bag's squares, what stands open beside it, the line that throws away, and the question before that is done. Where each is <see cref="BagPlaces"/> says, so that
 /// the pointer is on what is seen.
 /// </summary>
 internal sealed partial class GuiLayout
@@ -12,27 +12,20 @@ internal sealed partial class GuiLayout
     // All that can be pointed at in the open bag; null while there is nothing to point at.
     private BagPlaces? places;
 
-    /// <summary>The place nearest to one that the pointer in the open bag can be at.</summary>
-    /// <param name="places">All that can be pointed at.</param>
-    /// <param name="at">The place.</param>
-    public static Vector2 Reachable(BagPlaces places, Vector2 at)
-    {
-        var (x, y) = places.Reachable(at.X, at.Y);
-        return new Vector2(x, y);
-    }
-
     // The bag, and beside it what is open there: each a heading and squares, and under both what is chosen and what comes of it. What the
     // law would not let in has squares of its own after the last. While something is held the line that throws away stands where the
     // reasons do else, so that nothing moves for it.
     private void Holders(List<GuiItem> bag, Vector2 at, float width, bool alt)
     {
-        var filled = bag.Where(t => t.Slot is not null and not Spots.Throw).ToList();
-        var (box, line) = (bag.Find(t => t is { IsBeside: true, Slot: null }), bag.Skip(1).FirstOrDefault(t => t is { IsBeside: false, Slot: null }));
+        var filled = bag.Where(t => t.Slot is { } slot && slot != Spots.Throw && !Spots.IsButton(slot)).ToList();
+        var asks = bag.Find(t => t.Does == GuiDo.ThrowAway);
+        var (box, line) = (bag.Find(t => t is { IsBeside: true, Slot: null }), bag.Skip(1).FirstOrDefault(t => t is { IsBeside: false, Slot: null } && t != asks));
         var throws = bag.Find(t => t.Slot == Spots.Throw);
         var last = filled.Where(t => !t.IsBeside).Select(t => t.Slot!.Value).DefaultIfEmpty(0).Max();
         var boxLast = filled.Where(t => t.IsBeside).Select(t => Spots.BoxFirst - t.Slot!.Value).DefaultIfEmpty(0).Max();
         var room = sizes.BagRoom(at, width, LowestOfBag(at, width));
         var all = box is null ? BagPlaces.Alone(room, last, throws is not null) : BagPlaces.WithBox(room, last, boxLast, throws is not null);
+        all = asks is null ? all : Asking(all, room, bag, asks);
         places = all;
 
         Heading(bag[0], new Vector2(at.X, all.BagHead), all.Bag.Width);
@@ -44,28 +37,40 @@ internal sealed partial class GuiLayout
             Grid(beside, "box ");
         }
 
+        var first = marks.Count;
         foreach (var thing in filled)
         {
             InSquare(thing, BoxOf(all, thing.Slot!.Value), thing.IsBeside ? "box " : string.Empty);
         }
 
-        if (throws is not null && all.Throw is not null)
+        // Words that go in under the question are left out, and those clear of it stay: a square in sight does not look empty.
+        for (var i = marks.Count - 1; i >= first; i--)
         {
-            Throwing(throws, BoxOf(all, Spots.Throw), all);
+            if (IsUnder(all, marks[i].Box))
+            {
+                marks.RemoveAt(i);
+            }
         }
 
-        if (filled.Find(t => t.Chosen) is { Slot: { } chosen })
+        if (throws is not null && all.Throw is not null)
+        {
+            Throwing(throws, BoxOf(all, Spots.Throw));
+        }
+
+        // Round a square that the question lies on a part of, the corners would be loose pieces beside it.
+        if (filled.Find(t => t.Chosen) is { Slot: { } chosen } && !IsUnder(all, BoxOf(all, chosen)))
         {
             CornersOf("corner ", BoxOf(all, chosen));
-            Pointer(all, BoxOf(all, chosen));
         }
 
         var under = all.Under;
         if (line is not null)
         {
-            ChosenRow(line, new Vector2(at.X, under), width);
-            under += RowHigh;
+            ThingRow(line, "chosen", "key", new Vector2(at.X, under), width, GuiText.Title);
         }
+
+        // The question stands elsewhere, and what is under the row does not move for it.
+        under += line is null && asks is null ? 0 : RowHigh;
 
         CardGivesWay(under, at.X + width);
 
@@ -73,7 +78,48 @@ internal sealed partial class GuiLayout
         var lines = bag[0].Why is null ? sizes.KeyHeight(GuiText.RestingKey) : 2 * sizes.LineOf(GuiText.Small);
         if (throws is null && under + sizes.KeyGap + lines <= room.Bottom + sizes.ThingGap - sizes.SmallGap)
         {
+            var before = marks.Count;
             Reasons(bag[0].Why, alt, new Vector2(at.X, under), width);
+            places = all with { WordsEnd = marks.Count == before ? null : marks.Skip(before).Max(m => m.Box.End.Y) };
+        }
+
+        if (asks is not null)
+        {
+            Question(asks, bag, all.Asks!);
+        }
+    }
+
+    // The question's place: as wide as the widest of what is in it, and as high as that is.
+    private BagPlaces Asking(BagPlaces all, BagRoom room, List<GuiItem> bag, GuiItem asks)
+    {
+        float WidthOf(int button) => KeyWidth(bag.Find(t => t.Slot == button)!.Title, GuiText.Key);
+        var buttons = new BagButtons(WidthOf(Spots.Confirm), WidthOf(Spots.Decline), sizes.KeyHeight(GuiText.Key));
+        var widest = new[] { Width(asks.Title, GuiText.Title), FactsWidth(asks.Facts, GuiText.Small), buttons.Confirm + sizes.ThingGap + buttons.Decline }.Max();
+        var high = sizes.LineOf(GuiText.Title) + sizes.LineOf(GuiText.Small) + sizes.KeyGap + buttons.High + (2 * sizes.ThingGap);
+        return all.Asking(room, widest + (2 * sizes.ThingGap), high, sizes.ThingGap, buttons, sizes.ThingGap);
+    }
+
+    // What is asked, what is lost by it, and the two buttons, on a ground of their own over the squares.
+    private void Question(GuiItem asks, List<GuiItem> bag, BagAsks at)
+    {
+        var before = marks.Count;
+        var box = BoxOf(at.Box);
+        marks.Add(new VeilMark(GuiPart.Bag, "asks ground", box));
+        Frame("asks ", box);
+
+        var (middle, y) = (box.GetCenter().X, box.Position.Y + sizes.ThingGap + (sizes.LineOf(GuiText.Title) / 2));
+        Words(GuiPart.Bag, "asks", asks.Title, middle - (Width(asks.Title, GuiText.Title) / 2), y, GuiText.Title);
+        y += (sizes.LineOf(GuiText.Title) + sizes.LineOf(GuiText.Small)) / 2;
+        Facts(GuiPart.Bag, asks.Facts, middle - (FactsWidth(asks.Facts, GuiText.Small) / 2), y, "asks ", GuiText.Small, GuiTone.White);
+        foreach (var (spot, line) in new[] { (Spots.Confirm, at.Confirm), (Spots.Decline, at.Decline) })
+        {
+            var button = bag.Find(t => t.Slot == spot)!;
+            Button(GuiPart.Bag, "button " + button.Title, button.Title, BoxOf(line).Position, pointsAt == spot);
+        }
+
+        for (var i = before; i < marks.Count; i++)
+        {
+            marks[i] = marks[i] with { OnTop = true };
         }
     }
 
@@ -141,17 +187,10 @@ internal sealed partial class GuiLayout
     }
 
     // A square of its own as wide as the bag, with corners round it while the pointer is on it: what is let go there is asked about.
-    private void Throwing(GuiItem item, Rect2 box, BagPlaces all)
+    private void Throwing(GuiItem item, Rect2 box)
     {
-        Hairline("throw top", box.Position.X, box.Position.Y, box.Size.X + sizes.Hairline);
-        Hairline("throw bottom", box.Position.X, box.End.Y - sizes.Hairline, box.Size.X + sizes.Hairline);
-        foreach (var side in new[] { box.Position.X, box.End.X })
-        {
-            marks.Add(new LineMark(
-                GuiPart.Bag, side > box.Position.X ? "throw right" : "throw left", new Rect2(side, box.Position.Y + sizes.Hairline, sizes.Hairline, box.Size.Y - (2 * sizes.Hairline)), GuiTone.Unreached));
-        }
-
-        var isOn = pointer is { } put && Reachable(all, put) is var tip && all.SpotAt(tip.X, tip.Y) == Spots.Throw;
+        Frame("throw ", box);
+        var isOn = pointsAt == Spots.Throw;
         var x = box.Position.X + sizes.KeyHeight(GuiText.Key) + sizes.KeyGap;
         Words(GuiPart.Bag, "throw", item.Title, x, box.GetCenter().Y, GuiText.Small, isOn ? GuiTone.White : GuiTone.Dimmed);
         if (isOn)
@@ -160,24 +199,20 @@ internal sealed partial class GuiLayout
         }
     }
 
-    // What E does with the chosen one, or the question: what is asked first, what is lost by it, and the yes at the far end, away from
-    // where the key stands else.
-    private void ChosenRow(GuiItem line, Vector2 at, float width)
+    private void Frame(string name, Rect2 box)
     {
-        if (line.Action.Length == 0)
+        Hairline(name + "top", box.Position.X, box.Position.Y, box.Size.X + sizes.Hairline);
+        Hairline(name + "bottom", box.Position.X, box.End.Y - sizes.Hairline, box.Size.X + sizes.Hairline);
+        foreach (var side in new[] { box.Position.X, box.End.X })
         {
-            ThingRow(line, "chosen", "key", at, width, GuiText.Title);
-            return;
+            marks.Add(new LineMark(
+                GuiPart.Bag, name + (side > box.Position.X ? "right" : "left"), new Rect2(side, box.Position.Y + sizes.Hairline, sizes.Hairline, box.Size.Y - (2 * sizes.Hairline)), GuiTone.Unreached));
         }
-
-        var (keyWidth, keyHeight, middle) = (KeyWidth(line.Key, GuiText.Key), sizes.KeyHeight(GuiText.Key), at.Y + (RowHigh / 2));
-        var x = at.X + keyHeight + sizes.KeyGap;
-        Words(GuiPart.Bag, "asks", line.Title, x, middle, GuiText.Title);
-        Facts(GuiPart.Bag, line.Facts, x + Width(line.Title, GuiText.Title) + sizes.WordGap, middle, "asks ", GuiText.Small, GuiTone.White);
-        x = at.X + width - Width(line.Action, GuiText.Title);
-        Words(GuiPart.Bag, "yes", line.Action, x, middle, GuiText.Title);
-        Key(GuiPart.Bag, "yes key", line.Key, new Vector2(x - sizes.PartGap - keyWidth, middle - (keyHeight / 2)), GuiText.Key, line.Now ? GuiTone.Now : GuiTone.White);
     }
+
+    private static bool IsUnder(BagPlaces all, Rect2 box) => all.Asks is { } asks && BoxOf(asks.Box).Intersects(box);
+
+    private static Rect2 BoxOf(BagLine line) => new(line.Left, line.Top, line.Width, line.High);
 
     private static Rect2 BoxOf(BagPlaces all, int spot)
     {
@@ -186,19 +221,5 @@ internal sealed partial class GuiLayout
     }
 
     private void CornersOf(string name, Rect2 box) =>
-        Corners(GuiPart.Bag, box with { Position = box.Position + (Vector2.One * sizes.Hairline / 2) }, Vector2.One * sizes.KeyGap, name);
-
-    // Where it was put, or on the chosen square, beside the name's second word and over the number. A dot goes along with it
-    // while it holds something, and the corners stay where that lies.
-    private void Pointer(BagPlaces all, Rect2 chosen)
-    {
-        var beside = new Vector2(chosen.End.X - (2 * sizes.Arrow.X) - (sizes.Arrow.X / 2), chosen.Position.Y + sizes.SmallGap + sizes.LineOf(GuiText.Small) + sizes.Hairline);
-        var tip = (pointer is { } put ? Reachable(all, put) : beside).Round();
-        var (foot, aside) = (tip + new Vector2(0, sizes.Arrow.Y), tip + (Vector2.One * sizes.Arrow.X));
-        marks.Add(new ArrowMark(GuiPart.Bag, "pointer", Around(foot, tip, aside), GuiTone.White, foot, tip, aside));
-        if (holds)
-        {
-            Dot(GuiPart.Bag, "held", aside.X + (sizes.Dot / 2), foot.Y, sizes.Dot, true);
-        }
-    }
+        marks.AddRange(Corners(GuiPart.Bag, box with { Position = box.Position + (Vector2.One * sizes.Hairline / 2) }, Vector2.One * sizes.KeyGap, name));
 }

@@ -1,6 +1,7 @@
 using Gametest.Client.Gui;
 using Gametest.Logic.Things;
 using Gametest.Rules;
+using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
 using Godot;
 
@@ -14,8 +15,6 @@ namespace Gametest.Client;
 /// </summary>
 public partial class CrateView : Node3D
 {
-    private const float LabelLiftMetres = 0.4f;
-    private const float LabelRangeMetres = 30f;
     private const float MmPerMetre = 1000f;
 
     private static readonly Color PlywoodColour = new(0.78f, 0.62f, 0.40f);
@@ -30,6 +29,31 @@ public partial class CrateView : Node3D
 
     /// <summary>The boxes that are shown, each with what it is and its own number: whoever draws them in other forms does it in their places, and hides them by their layers.</summary>
     internal IEnumerable<(MeshInstance3D Box, CrateRecipe Recipe, int Id)> Shown => shown;
+
+    /// <summary>
+    /// A box round each thing so near the camera that its name can be drawn: farther off it is not pointed at. One whose own form is not there yet is not drawn, nor its name; one that has it is turned as that is.
+    /// </summary>
+    /// <param name="near">The camera.</param>
+    internal IEnumerable<PointedBox> BoxesNear(Vector3 near)
+    {
+        foreach (var (box, recipe, id) in shown)
+        {
+            if (box.Visible && box.Position.DistanceTo(near) <= GuiPointed.NamedWithinMetres && !(box.Layers == 0 && box.GetNode<Label3D>("Label").Layers == 0))
+            {
+                yield return Round(box, recipe, id);
+            }
+        }
+    }
+
+    /// <summary>The box round one thing, however far off it is; none when it is not shown.</summary>
+    /// <param name="id">The thing.</param>
+    internal IEnumerable<PointedBox> BoxOf(int id) => shown.Where(s => s.Id == id && s.Box.Visible).Select(s => Round(s.Box, s.Recipe, id));
+
+    private static PointedBox Round(MeshInstance3D box, CrateRecipe recipe, int id)
+    {
+        var foot = box.Position - (recipe.HeightMm / (2 * MmPerMetre) * Vector3.Up);
+        return GuiPointed.Thing(id, recipe, new(foot.X, foot.Y, foot.Z), box.Layers == 0 ? -Mathf.RadToDeg(LandThings.Turn(id)) : 0);
+    }
 
     /// <summary>Shows exactly these crates: reuses the boxes it has, makes more when needed and hides the rest.</summary>
     /// <param name="things">The newest message, an empty one clearing every crate; one older than the last shown is ignored.</param>
@@ -83,7 +107,7 @@ public partial class CrateView : Node3D
             mesh.Size = size;
             box.Position = at + (Vector3.Up * (size.Y / 2));
             label.Text = CrateLook.Label(seen[i].Id, recipe);
-            label.Position = new Vector3(0, (size.Y / 2) + LabelLiftMetres, 0);
+            label.Position = new Vector3(0, (size.Y / 2) + GuiPointed.NameOverMetres, 0);
             box.Visible = true;
             shown.Add((box, recipe, seen[i].Id));
         }
@@ -122,7 +146,7 @@ public partial class CrateView : Node3D
             OutlineSize = 8,
             Modulate = Colors.White,
             NoDepthTest = true,
-            VisibilityRangeEnd = LabelRangeMetres,
+            VisibilityRangeEnd = GuiPointed.NamedWithinMetres,
         };
         box.AddChild(label);
         AddChild(box);

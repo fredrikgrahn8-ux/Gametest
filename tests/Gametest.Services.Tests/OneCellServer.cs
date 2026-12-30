@@ -69,6 +69,7 @@ internal sealed class OneCellServer : IAsyncDisposable
         nats.Published = (subject, data) =>
         {
             published.Enqueue((subject, data));
+            WhenPublished?.Invoke();
             if (subject == Subjects.ToPlayer && Codec.DecodeEnvelope(data).Gone)
             {
                 WhenGone?.Invoke();
@@ -99,6 +100,9 @@ internal sealed class OneCellServer : IAsyncDisposable
 
     /// <summary>Gets or sets what is done in the very turn in which the gateway is told that a body is gone, before the next one.</summary>
     public Action? WhenGone { get; set; }
+
+    /// <summary>Gets or sets what is done in the very turn in which it publishes anything, each time; the turn takes as long as this does.</summary>
+    public Action? WhenPublished { get; set; }
 
     /// <summary>Gets or sets what is done in the very turn in which it hands a player over, each time, before the next one.</summary>
     public Action? WhenHandedOver { get; set; }
@@ -174,6 +178,32 @@ internal sealed class OneCellServer : IAsyncDisposable
     /// <returns>The envelopes.</returns>
     public IReadOnlyList<Envelope> ToPlayer(int player = 1) =>
         [.. published.Where(p => p.Subject == Subjects.ToPlayer).Select(p => Codec.DecodeEnvelope(p.Data)).Where(e => e.PlayerId == player)];
+
+    /// <summary>
+    /// What a player was sent in each turn that the server ran, in order; of the last, some may be missing. The turns are told apart
+    /// by the list that a neighbour is sent once in each, before the players are sent anything, and not by their numbers: on the clock
+    /// two can have the same, and one can be passed over.
+    /// </summary>
+    /// <param name="neighbour">The neighbour's number.</param>
+    /// <param name="player">The player.</param>
+    /// <returns>The messages of each turn.</returns>
+    public IReadOnlyList<IReadOnlyList<IMessage>> TurnsRun(int neighbour, int player = 1)
+    {
+        List<List<IMessage>> turns = [];
+        foreach (var (subject, data) in published)
+        {
+            if (subject == Subjects.Cell(neighbour, "shadows"))
+            {
+                turns.Add([]);
+            }
+            else if (turns.Count > 0 && subject == Subjects.ToPlayer && Codec.DecodeEnvelope(data) is { Gone: false } to && to.PlayerId == player)
+            {
+                turns[^1].Add(Codec.Decode(to.Payload));
+            }
+        }
+
+        return turns;
+    }
 
     /// <summary>The subjects of all it has published, in order; that a body is gone is "gone".</summary>
     /// <returns>The subjects.</returns>

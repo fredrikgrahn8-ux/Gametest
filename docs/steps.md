@@ -72,14 +72,14 @@ there before F, and what may be built beside it, stands under stage E.
 
 **Looks, sound and screen, drawn ahead of their steps** (rule 4). None of it counts toward a step.
 
-| What | Where it stands on 26 December 2026 | Approved at |
-|---|---|---|
-| Weapons: a family of carbines and a rifle, from an open library of parts | seen on the bench, #131 to #138; feeds and grips #142 | A2 (the first), F17 |
-| People, and suits kept in a bank where none replaces another | two people and the hunter's coat in the evening, #143, #158; three combat suits chosen in form, being painted | G9 |
-| The highland, its weather and its light | seen on the bench, #140; played in the evening, #143, #158 | N4, N6 |
-| The outpost's houses; the silo and the crate | played in the evening, #143, #158; the owner asks for rooms to walk into | J1 |
-| Sound | played in the evening, #143, #158: the timing is good; the sounds are placeholders, to be gone through | Q8 |
-| The quiet screen: little on it, and a card where something can be done | chosen 22 December 2026, #139; played in the evening, #143, #158 | here: it is stage E's interface |
+| What | Where it stands on 26 December 2026 | Approved at | Files | Its lock |
+|---|---|---|---|---|
+| Weapons: a family of carbines and a rifle, from an open library of parts | seen on the bench, #131 to #138; feeds and grips #142 | A2 (the first), F17 | `src/Gametest.Generators/CarbineLibrary.cs`, `src/Gametest.Generators/CarbineTarget.cs`, `src/Gametest.Generators/RifleFrame.cs` | `measures/weapons.tsv` and `baselines/sheets/weapons` |
+| People, and suits kept in a bank where none replaces another | two people and the hunter's coat in the evening, #143, #158; three combat suits chosen in form, being painted | G9 | `client/people`, `client/suits` | asked again at G9, and with it the bank of approved pictures and the three sifting scripts (those at H13, if that comes first) |
+| The highland, its weather and its light | seen on the bench, #140; played in the evening, #143, #158 | N4, N6 | `client/rocks`, `client/surfaces`, `client/materials` | the ground and the plants: asked again at N4, since such a picture needs a machine with a graphics card; the weather and the seasons: asked again at N6 |
+| The outpost's houses; the silo and the crate | played in the evening, #143, #158; the owner asks for rooms to walk into | J1 | `client/outpost`, `src/Gametest.Generators/Outpost`, `src/Gametest.Generators/SiloForm.cs`, `src/Gametest.Generators/CrateForm.cs` | the silo and the crate: `baselines/scenes/silo`; the houses: asked again at J1 |
+| Sound | played in the evening, #143, #158: the timing is good; the sounds are placeholders, to be gone through | Q8 | `client/sounds` | asked again at Q8 |
+| The quiet screen: little on it, and a card where something can be done | chosen 22 December 2026, #139; played in the evening, #143, #158 | here: it is stage E's interface | `client/Gui` | asked again at F28 |
 
 ---
 
@@ -159,7 +159,7 @@ Rule 2, and the smaller of the two core mechanics: it needs no enemy.
 | # | Step | The owner plays | Concept | Where it stands |
 |---|---|---|---|---|
 | D1 | A job is steps that belong to the thing; the steps are shown before the work begins | I read four steps, their times and what each will be heard as, before touching the silo | 3.8 | done: played 22 December 2026, #101, #102, sentences/silo-work.feature |
-| D2 | Hold to work, release to look around; the step stays where it was | I let go, turn the camera, and go on from where I was | 3.8 | done: played 22 December 2026, #102, sentences/silo-work.feature |
+| D2 | Hold to work, and look around meanwhile; the step stays where it was | I hold the key, turn the camera, and the seconds go on; I let go, and go on from where I was | 3.8 | done: played 22 December 2026, #102, sentences/silo-work.feature, by the rule of then; looking round meanwhile: built, not yet played |
 | D3 | Three ways in every step — fast, quiet, safe — each with its time and its signature | fast is done in seconds and the buoy across the valley hears it; quiet takes minutes and it does not | 3.8, 3.2 | done: played 22 December 2026, #103 (the gamepad not yet tried), sentences/silo-work.feature |
 | D4 | Fast has a fixed price shown in advance, and the price is booked | the screen says a tenth of the ore is lost, I choose fast, and a tenth is lost | 3.8, rule 9 | done: played 22 December 2026, #104, sentences/silo-work.feature |
 | D5 | The eight places: the tool in hand gives two named abilities | two buttons change when I change tools | 3.2, 3.7 | done: played 22 December 2026, #105 (the gamepad not yet tried), sentences/silo-work.feature |
@@ -516,8 +516,9 @@ is needed to play stages A to N.
 
 **Not decided here:** dates. The hand-over gives the milestones dates of their own (stop rule 5). The third, set
 by the owner on 30 December 2026, in the conversation, is the first stop in step F27, play evening 5 of the first
-fight, played with the whole set of one role, the Assaulter's, the first of F27's two sets, by 10 January 2027. No
-other step has a date.
+fight, played with the whole set of one role, the Assaulter's, the first of F27's two sets, by 17 January 2027, set on
+30 December 2026 in place of 10 January 2027. The date is firm: if it passes unplayed, the work stops until the owner
+has set the next date. No other step has a date.
 
 **What the concept must say before its stage**, gathered:
 
