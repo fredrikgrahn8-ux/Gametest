@@ -62,6 +62,14 @@ public partial class ClientWiringTests
         Assert.DoesNotContain("Player", view, StringComparison.Ordinal);
     }
 
+    // The barrel points at the chest that the shot goes to; the eyes go to the face.
+    [Fact]
+    public void TheBarrelPointsWhereTheShotGoes()
+    {
+        Assert.Contains("work, worth, player.Lies, marked?.ChestNow), delta);", Client("LandPeople.cs"), StringComparison.Ordinal);
+        Assert.Contains("now.Aims && around.Mark is { } mark", Client("PersonFigure.cs"), StringComparison.Ordinal);
+    }
+
     // All flash, but only the first few that do in a picture light the ground: the own one, and then the nearest (ShotsShown.Drawn).
     [Fact]
     public void OnlySoManyFlashesLightTheGround()

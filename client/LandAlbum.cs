@@ -305,13 +305,14 @@ internal sealed partial class LandAlbum : Node3D
         own.Seen = PersonDeeds.OfOwn(known);
         LieDown(own);
         var others = people.Skip(1).Where(p => p.Visible).ToArray();
+        own.Marks = known.Marks ? others.FirstOrDefault() : null;
         var seen = PersonDeeds.OfOthers(known, [.. others.Select(p => new OtherKnown
         {
             Speed = p.ShownSpeed, Strolls = known.Strolls, IsDowned = othersLie && p == people[1], LocksOnYou = othersLock, Step = p == people[1] ? othersStep : null, StepGoes = othersStepGoes,
         })]);
         for (var i = 0; i < others.Length; i++)
         {
-            others[i].Seen = seen[i];
+            (others[i].Seen, others[i].Marks) = (seen[i], seen[i].Ready ? own : null);
             LieDown(others[i]);
         }
 

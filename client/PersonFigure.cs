@@ -20,8 +20,8 @@ internal readonly record struct WorkPlace(Vector3 Near, Vector3 Middle, float Ha
     public float? Ahead(Vector3 from, Vector3 way) => (float?)WorkReach.Ahead((from.X - Middle.X, from.Z - Middle.Z), (way.X, way.Z), Half);
 }
 
-/// <summary>What is round all of the people: the wind, and who or what is worth a look near this one; and for one who is down where there is room to lie.</summary>
-internal readonly record struct PersonSurroundings(Vector3 Wind, float Wet, WorkPlace? Work, Vector3? Near, FallenBody? Lies);
+/// <summary>What is round all of the people: the wind, and who or what is worth a look near this one; for one who is down where there is room to lie; and the middle of the chest of whoever this one has marked, which the barrel points at.</summary>
+internal readonly record struct PersonSurroundings(Vector3 Wind, float Wet, WorkPlace? Work, Vector3? Near, FallenBody? Lies, Vector3? Mark = null);
 
 /// <summary>
 /// One of the match's people: the man or the woman by the player's number, dressed (<see cref="PersonDress"/>), with a weapon, and doing what the match knows that the player does (<see cref="PersonSeen"/>). It stands where the
@@ -41,6 +41,9 @@ internal sealed partial class PersonFigure : Node3D
 
     // How far the body turns from the player's own heading toward what is aimed at.
     private const float MostTurned = 1.1f;
+
+    // How fast it turns there, and the barrel goes up or down to it: in a tenth of a second half of the way.
+    private const float ComesASecond = 7;
 
     private readonly PersonAir air;
     private readonly PersonTools tools;
@@ -336,6 +339,7 @@ internal sealed partial class PersonFigure : Node3D
     private void Turn(float step)
     {
         var wanted = 0f;
+        var toMark = default(BarrelToMark);
         var parent = GetParent<Node3D>();
         var own = parent.GlobalRotation.Y;
         var share = Mathf.SmoothStep(0, 1, fell);
@@ -344,16 +348,24 @@ internal sealed partial class PersonFigure : Node3D
             var to = place.Near - GlobalPosition;
             wanted = Mathf.AngleDifference(own, Mathf.Atan2(-to.X, -to.Z));
         }
+        else if (now.Aims && around.Mark is { } mark)
+        {
+            var to = mark - GlobalPosition;
+            toMark = BarrelTo(mark);
+            wanted = Math.Clamp(Mathf.AngleDifference(own, Mathf.Atan2(-to.X, -to.Z)) + Mathf.DegToRad((float)toMark.Left), -MostTurned, MostTurned);
+        }
         else if ((now.Aims || now.Ready) && around.Near is { } other)
         {
             var to = other - GlobalPosition;
             wanted = Math.Clamp(Mathf.AngleDifference(own, Mathf.Atan2(-to.X, -to.Z)), -MostTurned, MostTurned);
         }
 
+        weapon.Raised = Mathf.Lerp(weapon.Raised, (float)toMark.Up, 1 - Mathf.Exp(-ComesASecond * step));
+
         turned = now.Deed == Deed.Lies
             // The mouse turns the player still, and not who lies there.
             ? Mathf.AngleDifference(own, Mathf.LerpAngle(fellFrom, LiesTo, share))
-            : turned + (Mathf.AngleDifference(turned, wanted) * (1 - Mathf.Exp(-7 * step)));
+            : turned + (Mathf.AngleDifference(turned, wanted) * (1 - Mathf.Exp(-ComesASecond * step)));
         var stands = new Quaternion(Vector3.Up, turned);
         var level = parent.GlobalBasis.Orthonormalized().Inverse();
         Position = fell > 0 ? share * (level * Moved()) : Vector3.Zero;
@@ -364,6 +376,20 @@ internal sealed partial class PersonFigure : Node3D
         }
 
         Quaternion = stands;
+    }
+
+    /// <summary>How the barrel, as it was last drawn, comes to point at this place.</summary>
+    private BarrelToMark BarrelTo(Vector3 mark)
+    {
+        if (weapon.MuzzleNow is not { } muzzle)
+        {
+            return default;
+        }
+
+        // The figure faces -z. A barrel that is raised already goes past its middle lower than the muzzle is.
+        var from = GlobalTransform.AffineInverse() * muzzle;
+        var abreast = muzzle.Y + (from.Z * Mathf.Tan(Mathf.DegToRad(weapon.Raised)));
+        return BarrelToMark.Of(from.X, mark.Y - abreast, (mark - GlobalPosition).Slide(Vector3.Up).Length());
     }
 
     /// <summary>What the hands have: the weapon, a tool or nothing; and what they no longer have is put away first.</summary>

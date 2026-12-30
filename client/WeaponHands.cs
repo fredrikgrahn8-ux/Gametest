@@ -115,6 +115,12 @@ public partial class WeaponHands : SkeletonModifier3D
     /// <summary>What a person's bearing adds to the pose: how far the back leans more forward and to the right, the head's turn to the left and up, and how far the shoulders are drawn up; in degrees. Nothing for today's figure.</summary>
     internal (float Lean, float Right, float Left, float Up, float Shrug) Bearing { get; set; }
 
+    /// <summary>
+    /// How far whoever aims has the barrel raised, in degrees; less than nought is down. The upper body turns as one from the hips, about its own right: the butt stays in the shoulder, the cheek on the stock and the eye behind the sight, as they are on the level.
+    /// A weapon that was turned alone, about its butt, came up to 20 mm into the plates of a suit, and downhill 175 into those on the head.
+    /// </summary>
+    internal float Raised { get; set; }
+
     /// <summary>How far the carbine is on the way to hanging on the back, from 0 in the hands to 1. Whoever changes it lets the arms go as well, with the modifiers' own influence, and calls <see cref="Sling"/>.</summary>
     internal float Slung { get; set; }
 
@@ -363,6 +369,10 @@ public partial class WeaponHands : SkeletonModifier3D
             leans = (new Quaternion(Vector3.Back, Mathf.DegToRad(Bearing.Right)) * new Quaternion(Vector3.Right, Mathf.DegToRad(Bearing.Lean)) * leans).Normalized();
         }
 
+        // The skeleton faces +z: a turn about its x goes down.
+        var raised = new Quaternion(aim * Vector3.Right, -Mathf.DegToRad(Raised * now.Sighted));
+        leans = (raised * leans).Normalized();
+
         var turned = (aim * now.Turned).Normalized();
         var chest = Quaternion.Identity;
         for (var i = 0; i < spine.Length; i++)
@@ -386,10 +396,12 @@ public partial class WeaponHands : SkeletonModifier3D
         var chestAt = skeleton.GetBoneGlobalPose(spine[^1]).Origin;
         // What hangs from the chest goes with it when it follows the legs, and so do the elbows; what is in the shoulder points where the figure faces all the same. A tenth of it hangs there too, and is not turned.
         var share = body.Turned is { Active: true } follow ? new Quaternion(Vector3.Up, follow.Chest) : Quaternion.Identity;
-        var carried = Quaternion.Identity.Slerp(share, Math.Clamp((now.Hangs - 0.1f) / 0.9f, 0, 1));
+        var carried = raised * Quaternion.Identity.Slerp(share, Math.Clamp((now.Hangs - 0.1f) / 0.9f, 0, 1));
         var follows = Quaternion.Identity.Slerp((chest * (share * wanted).Inverse()).Normalized(), now.Hangs) * carried;
+        // But at the eye nothing hangs: there it points at the mark, and only goes up and down with the upper body.
+        follows = follows.Normalized().Slerp(raised, now.Sighted);
         weaponNow = new Transform3D(new Basis(follows * aim * now.Weapon), chestAt + (chest * now.WeaponAt));
-        PlaceHead(skeleton, aim, seconds);
+        PlaceHead(skeleton, raised * aim, seconds);
         weapon.GlobalTransform = skeleton.GlobalTransform * weaponNow;
 
         var (rightUp, leftUp) = Bearing.Shrug > 0 ? (new Quaternion(Vector3.Forward, Mathf.DegToRad(Bearing.Shrug)), new Quaternion(Vector3.Back, Mathf.DegToRad(Bearing.Shrug))) : (Quaternion.Identity, Quaternion.Identity);
