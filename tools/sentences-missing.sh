@@ -13,14 +13,19 @@
 # when the steps file cannot be read, so CI can ask. The last line on stderr says how many lines there are and how
 # many of them are red.
 #
+# It is a judge, so what it cannot read is not passed over: a step row with no closing pipe, or with another count of
+# columns than its table's first line, is red (an escaped pipe counts as a column), and a file with no step row at all
+# is exit 2. Bold and capitals in an id or a status change nothing.
+#
 # Defaults: the repository's docs/steps.md and sentences/.
 set -uo pipefail
+export LC_ALL=C # bytes: a row that is not UTF-8 is read all the same
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 steps="${1:-$here/../docs/steps.md}"
 folder="${2:-$here/../sentences}"
 
-if [[ ! -r "$steps" ]]; then
+if [[ ! -f "$steps" || ! -r "$steps" ]]; then
     echo "the steps file $steps cannot be read" >&2
     exit 2
 fi
@@ -31,11 +36,20 @@ say() { printf '%s\t%s\n' "$1" "$2"; missing=$((missing + 1)); }
 say_red() { say "$@"; red=$((red + 1)); }
 
 # A step's row: "| <id> | ... | <where it stands> |", the id a stage letter or 0 and a number, such as A7 or 0.5.
-while IFS= read -r row; do
-    id="$(awk -F'|' '{ gsub(/^ +| +$/, "", $2); print $2 }' <<<"$row")"
+rows=0
+unread=0
+while IFS=$'\t' read -r shape row; do
+    rows=$((rows + 1))
+    id="$(awk -F'|' '{ gsub(/^ +| +$|\*/, "", $2); print $2 }' <<<"$row")"
+    if [[ "$shape" == bad ]]; then
+        say_red "$id" "cannot be read: give the row its closing pipe and as many columns as its table has"
+        unread=$((unread + 1))
+        continue
+    fi
     stands="$(awk -F'|' '{ gsub(/^ +| +$/, "", $(NF - 1)); print $(NF - 1) }' <<<"$row")"
     files="$(grep -Eo 'sentences/[a-z0-9-]+\.feature' <<<"$stands" | sort -u || true)"
-    case "$stands" in
+    word="${stands//\*/}"
+    case "${word,,}" in
         done*)
             if [[ -z "$files" ]]; then
                 say_red "$id" "done, but names no sentences/<name>.feature: name it, or make it \"played, sentence not on main\""
@@ -61,10 +75,21 @@ while IFS= read -r row; do
             fi
             ;;
     esac
-done < <(grep -E '^\| *([0-9]+\.[0-9]+|[A-Q][0-9]+) *\|' "$steps")
+done < <(awk -F'|' '
+    !/^\|/ { columns = 0; next }
+    !columns { columns = NF }
+    /^\| *(\*\*)?([0-9]+\.[0-9]+|[A-Z][0-9]+)(\*\*)? *\|/ {
+        print ((NF == columns && /\|[[:space:]]*$/) ? "ok" : "bad") "\t" $0
+    }' "$steps")
+
+if [[ "$rows" -eq 0 ]]; then
+    echo "sentences: no step row was read in $steps" >&2
+    exit 2
+fi
 
 count="$missing steps need a change"
 tally="$red of them red (done without its file)"
+[[ "$unread" -eq 0 ]] || tally="$tally; $unread of the red are rows that cannot be read"
 if [[ "$missing" -eq 0 ]]; then
     echo "sentences: every played step has its file: $count, $tally" >&2
 else

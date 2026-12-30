@@ -69,7 +69,7 @@ one() { # step's row; runs the tool on that row alone and keeps the last line of
     last="$(tail -n 1 "$work/err")"
 }
 says() { # lines that need a change, how many of them are red
-    [[ "$last" == "sentences: "*"$1 steps need a change"*", $2 of them red (done without its file)" ]]
+    [[ "$last" == "sentences: "* && "$last" == *": $1 steps need a change"*", $2 of them red (done without its file)" ]]
     echo $?
 }
 
@@ -101,6 +101,47 @@ check "the last line counts the red ones among all" $(says 5 2)
 run "$work/good.md"
 last="$(tail -n 1 "$work/err")"
 check "the last line says both numbers when there is nothing" $(says 0 0)
+
+last="sentences: 11 steps need a change in one.md or a file in sentences/, 1 of them red (done without its file)"
+check "a total of 1 does not match 11" $(( $(says 1 1) == 1 ? 0 : 1 ))
+
+# It is a judge: what it cannot read, it may not pass over.
+for id in R1 Z12 '**A1**'; do
+    one "| $id | Sending | a crate | 4 | done: played 19 December 2026, #54 |"
+    check "a done row with the id $id is red" $((status == 1 ? 0 : 1))
+done
+for word in 'Done:' '**done**:' '**Done:**'; do
+    one "| A1 | Sending | a crate | 4 | $word played 19 December 2026, #54 |"
+    check "a status that begins $word is done" $((status == 1 ? 0 : 1))
+done
+
+# Every row here is well formed but the one under test; A2 is there so that rows are read either way.
+table() { # the row under test
+    printf '%s\n' '| # | Step | The owner plays | Concept | Where it stands |' '|---|---|---|---|---|' \
+        '| A2 | Ledger | the weekly line | 16.2 | — |' "$1" >"$work/one.md"
+    run "$work/one.md"
+}
+table '| A1 | Sending | a crate | 4 | done: played 19 December 2026, #54'
+check "a row with no closing pipe is red and named" \
+    $([[ "$status" -eq 1 ]] && grep -q '^A1	cannot be read' "$work/out"; echo $?)
+table '| A1 | Sending | a crate | 4 | done: #54 | later |'
+check "a row with a column too many is red and named" \
+    $([[ "$status" -eq 1 ]] && grep -q '^A1	cannot be read' "$work/out"; echo $?)
+table '| A1 | Sending | 4 | built, not yet played: #54 |'
+check "a row with a column too few is red and named" \
+    $([[ "$status" -eq 1 ]] && grep -q '^A1	cannot be read' "$work/out"; echo $?)
+
+printf '| A1 | Sending \xe9 | a crate | 4 | done: played 19 December 2026, #54 |\n' >"$work/one.md"
+LC_ALL=en_US.UTF-8 run "$work/one.md"
+check "a row with a byte that is not UTF-8 is read all the same" $((status == 1 ? 0 : 1))
+
+printf '# Steps\n\n| Column | What it says |\n|---|---|\n' >"$work/one.md"
+run "$work/one.md"
+check "a file with no step row exits 2 and says so" \
+    $([[ "$status" -eq 2 ]] && grep -qF 'no step row' "$work/err"; echo $?)
+
+run "$work/sentences"
+check "a folder given as the steps file exits 2" $((status == 2 ? 0 : 1))
 
 run "$work/no-such-file.md"
 check "an unreadable steps file exits 2" $((status == 2 ? 0 : 1))
