@@ -551,7 +551,8 @@ public partial class Match
 
     private void Fire(ulong now)
     {
-        if (outpost.RefusesShot(markHeld.Target?.State))
+        var at = markHeld.ShotTarget((long)now);
+        if (outpost.RefusesShot(at?.State))
         {
             says.Say(new Word(WordKind.Deal) { Told = new((byte)ToldWhat.NoShotsInTown) }, (long)now);
             return;
@@ -568,7 +569,7 @@ public partial class Match
         GD.Print("match: fire");
 
         // The server does not say that a shot was fired; the rule says when it is, and so for how long the next must wait.
-        if (markHeld.Target is { } target && ShotIsFired(target, (long)now - shotAtMs))
+        if (at is { } target && ShotIsFired(target, (long)now - shotAtMs))
         {
             shotAtMs = (long)now;
         }

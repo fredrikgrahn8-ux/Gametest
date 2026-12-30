@@ -29,7 +29,14 @@ public sealed class MarkHeld
     /// has a click before the shot that comes after it, so whoever is still shown as marked is then most likely not the one, and it tells itself who was.
     /// </summary>
     /// <param name="nowMs">The time.</param>
-    public int FiredAt(long nowMs) => IsPending(nowMs) ? 0 : Target?.PlayerId ?? 0;
+    public int FiredAt(long nowMs) => ShotTarget(nowMs)?.PlayerId ?? 0;
+
+    /// <summary>
+    /// Whom a shot that goes at <paramref name="nowMs"/> can be judged by before the server has it: by where they stand. Null when nobody is marked, and while a
+    /// mark is asked for and not answered, for the reason of <see cref="FiredAt"/>: the server alone says then what comes of it.
+    /// </summary>
+    /// <param name="nowMs">The time.</param>
+    public Other? ShotTarget(long nowMs) => IsPending(nowMs) ? null : Target;
 
     /// <summary>Tab at <paramref name="nowMs"/>: the message to send, ClearMark when a mark is held or pending, else Mark.</summary>
     public IMessage Press(long nowMs)

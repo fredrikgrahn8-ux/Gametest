@@ -213,6 +213,30 @@ public class MarkHeldTests
         Assert.Equal(0, held.FiredAt(1_300));
     }
 
+    // Town bars a shot at whoever stands in it: the one marked before does, the one who was just clicked may not, and only the server knows by whom it goes.
+    [Fact]
+    public void AShotRightAfterAClickIsNotJudgedByTheOldOne()
+    {
+        var held = new MarkHeld();
+        Assert.Null(held.ShotTarget(0));
+        held.Click(7, 0);
+        Assert.Null(held.ShotTarget(10));
+        held.Take([At(7, marked: true), At(8)], 50);
+        Assert.Equal(7, held.ShotTarget(50)?.PlayerId);
+
+        held.Click(8, 100);
+        held.Take([At(7, marked: true), At(8)], 120);
+        Assert.Equal(7, held.Target?.PlayerId);
+        Assert.Null(held.ShotTarget(120));
+        held.Take([At(7), At(8, marked: true)], 150);
+        Assert.Equal(8, held.ShotTarget(150)?.PlayerId);
+
+        // No answer in time: whoever is marked still is judged again.
+        held.Click(7, 200);
+        Assert.Null(held.ShotTarget(200 + MarkHeld.PendingForMs - 1));
+        Assert.Equal(8, held.ShotTarget(200 + MarkHeld.PendingForMs)?.PlayerId);
+    }
+
     [Fact]
     public void AClickThatWasRefusedLeavesTheOldOneHeld()
     {

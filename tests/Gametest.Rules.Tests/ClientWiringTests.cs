@@ -1078,6 +1078,17 @@ public partial class ClientWiringTests
         Assert.Single(MatchFiles, f => f.Contains("AimedShot.CanFire(", StringComparison.Ordinal));
     }
 
+    // Whoever was marked before a click that is not answered is not the one the shot goes at: neither town, the wait nor the sound is reckoned from them.
+    [Fact]
+    public void AShotIsNotJudgedByTheOneMarkedBeforeAClick()
+    {
+        var (gui, sound) = (ClientProject.RepoFile("client", "MatchGui.cs"), ClientProject.RepoFile("client", "Match.Sound.cs"));
+        InOrder(In(gui, "private void Fire(ulong now)"), ["var at = markHeld.ShotTarget((long)now);", "if (outpost.RefusesShot(at?.State))", "if (at is { } target && ShotIsFired(target, "]);
+        Assert.DoesNotContain("markHeld.Target", In(gui, "private void Fire(ulong now)"), StringComparison.Ordinal);
+        Assert.Contains("if (markHeld.ShotTarget(nowMs) is not { } target || outpost.RowsOpen || TownShots.Barred(lastYou?.Zone, target.State))", sound, StringComparison.Ordinal);
+        Assert.DoesNotContain("markHeld.Target", sound, StringComparison.Ordinal);
+    }
+
     // The old land gives the engine's settings back when it goes: after the new one has said what it wants, all would be made once more.
     [Fact]
     public void TheOldMatchIsGoneBeforeTheOneThatComesBackIsMadeReady()
