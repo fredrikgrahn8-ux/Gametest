@@ -97,6 +97,9 @@ public static partial class GuiWords
     public static string KeysElsewhereWhy(bool handsOver, bool isHeard = false) =>
         (handsOver ? "Press [F1] in the other window, or click." : "Click here.") + (isHeard ? " This window is heard. [N] in the other window turns that off." : string.Empty);
 
+    /// <summary>The same in few words, for one who knows them, while this window is the one that is heard: where the keys are, and where the sound. In one line, for two cover too much of a small window.</summary>
+    public const string KeysThereSoundHere = "Keys there: [F1], sound here: [N] there.";
+
     /// <summary>The number of a <see cref="WordKind.Lost"/> when there never was a connection.</summary>
     public const int NeverAnswered = 1;
 

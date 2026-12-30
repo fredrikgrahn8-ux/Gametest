@@ -1055,7 +1055,7 @@ Alt: Steps Left {6} [K] Do it all safely, by itself
 new: Card BottomMiddle {27} hold [E] Break the casing, 120 s, heard 180 m away / [Wheel] safe way // This shell hides the ore. It can jam your cut. Mouse wheel: faster or quieter.
 new: Word Top {23} This window has no keys // Press [F1] in the other window, or click. This window is heard. [N] in the other window turns that off.
 known: Card BottomMiddle {12} hold [E] Break the casing, 120 s, heard 180 m / [Wheel] safe, can jam (more)
-known: Word Top {23} This window has no keys // Press [F1] in the other window, or click. This window is heard. [N] in the other window turns that off.
+known: Word Top {10} This window has no keys // Keys there: [F1], sound here: [N] there.
 Alt: Card BottomMiddle {27} hold [E] Break the casing, 120 s, heard 180 m away / [Wheel] safe way // This shell hides the ore. It can jam your cut. Mouse wheel: faster or quieter.
 Alt: Word Top {23} This window has no keys // Press [F1] in the other window, or click. This window is heard. [N] in the other window turns that off.
 Alt: Steps Left {17} The casing, you // The ore tank can be freed while the lock is opened: one person each.

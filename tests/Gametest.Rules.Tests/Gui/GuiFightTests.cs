@@ -870,9 +870,18 @@ public class GuiFightTests
             Assert.DoesNotContain("[N]", All(GuiNow.Of(GuiMatch.StateOf(sees with { KeysElsewhere = false, IsHeard = true }), Learned.Nothing, true)), StringComparison.Ordinal);
         }
 
-        // It stands for as long as it is so, also for one who knows it.
+        // It stands for as long as it is so. One who knows it is told as much in few words: where the keys are, and where the sound. Alt has them all.
         var state = new GuiState { KeysElsewhere = true, IsHeard = true };
-        Assert.Contains("[N]", All(GuiNow.Of(state, GuiNow.LearnedOf(state), false)), StringComparison.Ordinal);
+        var (isNew, knows) = (Learned.Nothing, GuiNow.LearnedOf(state));
+        GuiItem Line(Learned learned, bool more) => GuiNow.Of(state, learned, more).Single(i => i.Kind == GuiKind.Word);
+        Assert.Equal((GuiWords.KeysElsewhere, "Keys there: [F1], sound here: [N] there."), (Line(knows, false).Title, Line(knows, false).Why));
+        Assert.Equal(Line(isNew, false).Why, Line(knows, true).Why);
+        Assert.InRange(Line(knows, false).Words, 1, GuiNow.CardWordsKnownAtMost);
+        Assert.InRange(Line(isNew, false).Words, GuiNow.CardWordsKnownAtMost + 1, GuiNow.CardWordsNewAtMost);
+
+        // Without N the line is the old one for both.
+        state = state with { IsHeard = false };
+        Assert.Equal((Line(isNew, false), string.Empty), (Line(GuiNow.LearnedOf(state), false), Line(isNew, false).Learns));
         Assert.Contains("IsHeard = heardWindow.IsHeard,", Client("MatchGui.cs"), StringComparison.Ordinal);
 
         static string Word(ClientSees sees) => GuiNow.Of(GuiMatch.StateOf(sees), Learned.Nothing, false).Single(i => i.Kind == GuiKind.Word) is var item ? $"{item.Title} / {item.Why}" : "";
