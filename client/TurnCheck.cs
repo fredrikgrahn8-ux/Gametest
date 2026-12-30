@@ -251,7 +251,8 @@ internal sealed partial class TurnCheck : Node
         {
             foreach (var way in new double[] { 90, -90 })
             {
-                yield return new Row(name, [new Part(MarkRowSeconds, Jogs, way, Asks.Aim)]) { Mark = (metres, 0, 0.25), MarkGoes = 0 };
+                // The head slides more than the stroke allows when the mark is near, and at any distance to the right.
+                yield return new Row(name, [new Part(MarkRowSeconds, Jogs, way, Asks.Aim)]) { Mark = (metres, 0, 0.25), MarkGoes = 0, HeadSlides = name == "pass-near" || way > 0 };
             }
         }
 
@@ -384,15 +385,15 @@ internal sealed partial class TurnCheck : Node
             var calm = row.IsChange ? pictures.Where(p => row.IsSettled(p.Key) && row.PartAt(p.Key).Aims).GroupBy(p => row.PartAt(p.Key), p => row.IsSettled(p.Key, HeadSettlesSeconds) ? p.Value : p.Value with { BehindSightMm = null })
                 .Select(p => TurnMeasure.Of([.. p])).ToList() : [];
 
-            // The barrel of one whose mark goes past is to swing with it, and the way he goes is another all the time from where he aims, so that his head comes and goes behind the sight as in a change: of him it is asked how far the barrel passes the
-            // mark, and all else that is asked of who aims.
-            TurnMeasure Asked(TurnMeasure of) => row.MarkMoves ? of with { BarrelSwing = 0, SightStrokeMm = 0 } : of;
+            // The barrel of one whose mark goes past is to swing with it: of him it is asked how far the barrel passes the mark. In some of the rows where he jogs past, the way he goes is another all the time from where he aims, so that his head comes and goes
+            // behind the sight as in a change, and the stroke is left out too. All else that is asked of who aims is asked of him.
+            TurnMeasure Asked(TurnMeasure of) => row.MarkMoves ? of with { BarrelSwing = 0, SightStrokeMm = row.HeadSlides ? 0 : of.SightStrokeMm } : of;
             var isAskew = row.Leans is { } leans && !leans(samples, InPictures(row.SteadySeconds));
             var says = string.Create(
                 CultureInfo.InvariantCulture,
                 $"turn-check: {name}: hips {Middle(samples, s => s.Hips):0;-0;0} chest {Middle(samples, s => s.Chest):0;-0;0}, waist {most.Wrung:0.0}, barrel {most.BarrelSwing:0.00} up {most.BarrelUpSwing:0.00}, palms {most.RightPalmMm:0.0} {most.LeftPalmMm:0.0} mm, arm {most.LeftArm:0.00}, eye {most.EyeMm:0.0} mm, head {most.HeadAside:0.0}, pitch {Middle(samples, s => s.Pitch):0.0} step {most.PitchStep:0.00}, chest step {most.ChestStep:0.00}, neck {most.Neck:0.0}, roll step {most.RollStep:0.00}, head step {most.HeadStepMm:0.0} mm, behind the sight {Middle(samples):0} mm step {most.SightStepMm:0.0} stroke {most.SightStrokeMm:0.0}");
             var isPast = row.Mark is { } mark && !(past <= mark.MostPast);
-            GD.Print(says + (past is { } metres ? string.Create(CultureInfo.InvariantCulture, $"; the barrel passes the mark by {metres:0.000} m") : "") + (row.MarkMoves ? "; its swing and the stroke are not judged, for it goes with the mark" : "") + (row.IsChange ? Course(row, pictures) + Calm(calm) : "") + (isRefused ? "; not aimed" : "") + (isOther ? "; the figure aims otherwise than the rule" : "") + (isUnheld ? "; the weapon is not held" : "") + (isAskew ? "; leans too little or the wrong way" : ""));
+            GD.Print(says + (past is { } metres ? string.Create(CultureInfo.InvariantCulture, $"; the barrel passes the mark by {metres:0.000} m") : "") + (row.MarkMoves ? "; the swing of the barrel is not judged, for it goes with the mark" : "") + (row.HeadSlides ? "; the stroke is not judged, for the head comes and goes behind the sight while he jogs past" : "") + (row.IsChange ? Course(row, pictures) + Calm(row, calm) : "") + (isRefused ? "; not aimed" : "") + (isOther ? "; the figure aims otherwise than the rule" : "") + (isUnheld ? "; the weapon is not held" : "") + (isAskew ? "; leans too little or the wrong way" : ""));
             judged++;
 
             var hasTool = row.Hand != InHand.Weapon;
@@ -426,10 +427,10 @@ internal sealed partial class TurnCheck : Node
         return course;
     }
 
-    /// <summary>Of a change, that the barrel and the eye above are not judged, and what they are where they are.</summary>
-    private static string Calm(List<TurnMeasure> calm) =>
+    /// <summary>Of a change, that the barrel and the eye above are not judged, and what they are where they have settled; the barrel is not judged there either when it goes with a mark.</summary>
+    private static string Calm(Row row, List<TurnMeasure> calm) =>
         "; barrel, eye and stroke are not judged on the way" + string.Concat(calm.Select(c => string.Create(
-            CultureInfo.InvariantCulture, $"; settled and judged: barrel {c.BarrelSwing:0.00}, eye {c.EyeMm:0.0} mm, waist {c.Wrung:0.0}, stroke {c.SightStrokeMm:0.0}")));
+            CultureInfo.InvariantCulture, $"; settled: barrel {c.BarrelSwing:0.00}{(row.MarkMoves ? " (not judged)" : "")}, eye {c.EyeMm:0.0} mm, waist {c.Wrung:0.0}, stroke {c.SightStrokeMm:0.0}")));
 
     /// <summary>How far behind the sight the eye is in the middle; 0 if it is never there.</summary>
     private static double Middle(List<TurnSample> samples) => samples.Average(s => s.BehindSightMm) ?? 0;
@@ -532,6 +533,9 @@ internal sealed partial class TurnCheck : Node
 
         /// <summary>How fast the marked one goes to the right, in metres a second, for one who has a place in the world of his own; null for one who is always as far to the side of whoever aims.</summary>
         public double? MarkGoes { get; init; }
+
+        /// <summary>Whether the eye goes farther to and fro behind the sight than is asked of who aims, so that the stroke is left out.</summary>
+        public bool HeadSlides { get; init; }
 
         /// <summary>Whether the way to the marked one changes.</summary>
         public bool MarkMoves => Mark is not null && (MarkGoes is not null || IsChange);
