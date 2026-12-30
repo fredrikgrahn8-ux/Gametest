@@ -55,6 +55,9 @@ jobs:
           ^tools/standing-faults\.txt$
           ^tests/Gametest\.Logic\.Tests/stryker-config\.json$
           ^tests/ground/known-heights\.tsv$
+          ^tools/shell-tests\.sh$
+          ^tools/shell-tests-left-out\.txt$
+          ^tools/sentences-missing\.sh$
           PATTERNS
           sed -i 's/^ *//' locked.txt
 
@@ -77,16 +80,22 @@ jobs:
           echo "::stop-commands::$token"
           echo "Files listed: $listed of $expected."
           status=0
-          if [ "$listed" -ne "$expected" ]; then
+          if [ "$listed" != "$expected" ]; then
             echo "Not every file of the pull request could be listed, so the check cannot answer for it."
             status=1
           fi
-          if grep -E -f locked.txt paths.txt > hits.txt; then
+          # grep ends with 1 when nothing matches, and with 2 when it could not look: a bad pattern, an unread file.
+          found=0
+          grep -E -f locked.txt paths.txt > hits.txt || found=$?
+          if [ "$found" -eq 0 ]; then
             echo "The pull request touches locked paths:"
             sed 's/^/  /' hits.txt
             status=1
-          else
+          elif [ "$found" -eq 1 ]; then
             echo "No locked path is touched."
+          else
+            echo "The files could not be held against the locked paths (grep: $found), so the check cannot answer."
+            status=1
           fi
           echo "::$token::"
           exit "$status"
