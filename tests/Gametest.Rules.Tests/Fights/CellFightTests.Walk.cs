@@ -285,7 +285,7 @@ public partial class CellFightTests
     }
 
     [Fact]
-    public void WhoIsNotHeardFromWhereHeWasPutIsPutThereAgainTwoSecondsLater()
+    public void WhoIsNotHeardFromWhereHeWasPutIsPutThereAgainThreeSecondsLater()
     {
         var (cell, hit, two) = Slowed(Slowing(Heavy, walks: 60));
         var turn = Goes(cell, two, hit, Cell.WalksFromTurns, Jog);
@@ -300,7 +300,7 @@ public partial class CellFightTests
             Turn(cell, ++turn);
         }
 
-        Assert.Equal([5, 25, 45], sent);
+        Assert.Equal([5, 35], sent);
     }
 
     // A new window counts its turns from the server's, and was put back nowhere.
@@ -321,7 +321,7 @@ public partial class CellFightTests
 
     // The whole way there and back: a window that does as it is told as soon as it is told, however late that is, and that loses some of what
     // it sends and of what it is told. Where the line is even it is never put back for what it did in time, and else once. Where it is
-    // not, each message is late by some of what is said, and a put-back, which is never lost, by as long as it takes to send it again. It is once as long as he is heard from there within two seconds.
+    // not, each message is late by some of what is said, and a put-back, which is never lost, by as long as it takes to send it again. It is once as long as he is heard from there within three seconds.
     [Theory]
     [InlineData(0, 0)]
     [InlineData(50, 0)]
@@ -355,17 +355,15 @@ public partial class CellFightTests
         }
     }
 
-    // The worst line there is: half a second each way, a quarter of it lost, and the put-back itself comes most of two seconds after it was
-    // sent. What he sends from there is then heard after the two seconds in which the server remembers it, so it takes him somewhere else, and
-    // sends the next while that one is on its way. Most have it once all the same, and some far oftener than that.
+    // The worst lines there are: up to half a second each way, a quarter of it lost, and the put-back itself comes most of two seconds after
+    // it was sent. What he sends from there is heard all the same within the three seconds in which the server remembers it.
     [Theory]
-    [InlineData(500, 25, 150, 8, 37)]
-    public void AcrossTheWorstLineSomeArePutBackAgainAndAgain(int delayMs, int lostPercent, int unevenMs, int atMost, int oftener)
+    [InlineData(400, 25, 150)]
+    [InlineData(500, 25, 150)]
+    public void AcrossTheWorstLinesTooHeIsPutBackOnce(int delayMs, int lostPercent, int unevenMs)
     {
         var sent = (from walks in new[] { Walks, WalksInTheGame } from seed in Enumerable.Range(1, 40) from way in Ways select IsSlowedAndGoesOn(walks, delayMs, lostPercent, unevenMs, way, new Random(seed)).Sent).ToList();
-        Assert.Equal((240, 1), (sent.Count, sent.Min()));
-        Assert.InRange(sent.Max(), 1, atMost);
-        Assert.InRange(sent.Count(s => s > 1), 0, oftener);
+        Assert.Equal((240, 1, 1), (sent.Count, sent.Min(), sent.Max()));
     }
 
     // How often the server put him back, how often he went back, and how old the last of his steps is that it has taken, six seconds after

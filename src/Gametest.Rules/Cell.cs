@@ -2327,7 +2327,7 @@ public sealed partial class Cell
     /// As <see cref="Update(int, PlayerState)"/>, and when the cell has a ground and a member's step is refused,
     /// <paramref name="refusal"/> says why, whether the player is to be put back now (at most once every
     /// <see cref="PutBackEveryTurns"/> turns), and whether to log it. A refused state is never applied. One whom a shot has slowed is
-    /// held to a walk from <see cref="WalksFromTurns"/> turns after it, and put back at most once in two seconds for a step that was
+    /// held to a walk from <see cref="WalksFromTurns"/> turns after it, and put back at most once in three seconds for a step that was
     /// none. A member's
     /// first state is a step from the place it joined at, or the state it was handed over with, over as many client
     /// turns as a step may take, so it is never refused for lack of an earlier state. A state again at the last turn,

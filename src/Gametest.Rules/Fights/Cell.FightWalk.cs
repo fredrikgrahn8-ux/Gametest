@@ -20,9 +20,9 @@ public sealed partial class Cell
     /// </summary>
     public const uint WalksFromTurns = 5;
 
-    // For so many turns, two seconds, one who was put back for a step that was no walk is not put back for another. A put-back is sent
+    // For so many turns, three seconds, one who was put back for a step that was no walk is not put back for another. A put-back is sent
     // reliably, so a second one would only take him back once more.
-    private const uint WalkPutBackEveryTurns = 20;
+    private const uint WalkPutBackEveryTurns = 30;
 
     // What comes now is of the turn that is run next.
     private bool IsHeldToAWalk(int playerId, Member member) =>
