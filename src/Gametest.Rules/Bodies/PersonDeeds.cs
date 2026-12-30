@@ -87,7 +87,7 @@ public readonly record struct OtherKnown
     public InHand Hand { get; init; }
 
     /// <summary>Whether the server says that the player holds no weapon: the load of a lift, or nothing, as whoever works without a tool or has the silo open.</summary>
-    public bool HandsFull { get; init; }
+    public bool HoldsNoWeapon { get; init; }
 
     /// <summary>What the server's newest word on another comes to.</summary>
     /// <param name="told">It, or null before the first.</param>
@@ -101,7 +101,7 @@ public readonly record struct OtherKnown
         Step = told.WorkStep > 0 && told.WorkStep <= PersonDeeds.StepsOf(told.WorkJob).Count ? told.WorkStep - 1 : null,
         StepGoes = told.WorkGoes,
         IsRepair = told.WorkJob == (byte)JobKind.Repair,
-        HandsFull = (HandsHold)told.Hands is HandsHold.Nothing or HandsHold.Load,
+        HoldsNoWeapon = (HandsHold)told.Hands is HandsHold.Nothing or HandsHold.Load,
         Hand = (HandsHold)told.Hands switch { HandsHold.Torch => InHand.Torch, HandsHold.Tool => InHand.Tool, _ => InHand.Weapon },
     };
 }
@@ -130,6 +130,7 @@ public static class PersonDeeds
             Ready = own.Marks && !own.HandsBusy,
             Aims = own.Marks && !own.HandsBusy && own.Locks && PersonBearing.CanAim(own.Speed, own.Strolls),
             Load = PersonBearing.Load(own.CarriedG),
+            HandsBusy = own.HandsBusy,
             Hand = own.Hand,
             IsLampLit = own.IsLampLit,
             Charge = own.Charge,
@@ -163,7 +164,7 @@ public static class PersonDeeds
         var step = own.IsConnected ? other.Step : null;
 
         // Nobody fires from hands at work, so whoever locks on one with them has the weapon down. By what was told last, also when nothing more is told: nobody raises it because the server went.
-        var weaponIsUp = other is { LocksOnYou: true, Step: null, HandsFull: false };
+        var weaponIsUp = other is { LocksOnYou: true, Step: null, HoldsNoWeapon: false };
         return new()
         {
             Speed = other.Speed,
@@ -174,6 +175,7 @@ public static class PersonDeeds
             Strolls = other.Strolls,
             Ready = weaponIsUp,
             Aims = weaponIsUp && PersonBearing.CanAim(other.Speed, other.Strolls),
+            HandsBusy = other.HoldsNoWeapon,
             Hand = other.Hand,
         };
     }

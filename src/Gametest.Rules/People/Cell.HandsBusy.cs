@@ -15,8 +15,11 @@ public sealed partial class Cell
     /// <param name="playerId">The player.</param>
     /// <returns>True when nothing is fired from its hands; false for a player that is not a member.</returns>
     public bool HandsAreBusy(int playerId) =>
-        members.TryGetValue(playerId, out var member)
-        && (HoldsTheWork(member) || safelyHand == playerId || member.Beside != BesideKind.None);
+        members.TryGetValue(playerId, out var member) && HandsAreBusy(playerId, member);
+
+    // The same of one who is just being handed on and is a member no more.
+    private bool HandsAreBusy(int playerId, Member member) =>
+        HoldsTheWork(member) || safelyHand == playerId || member.Beside != BesideKind.None;
 
     // Also at a silo that is finished: it is the work that must be let go, so whoever still holds it as the last step ends fires nothing yet.
     private bool HoldsTheWork(Member member) =>

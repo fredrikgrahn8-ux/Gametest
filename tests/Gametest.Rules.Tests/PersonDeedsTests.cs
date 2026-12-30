@@ -253,6 +253,7 @@ public class PersonDeedsTests
     public void AtWorkTheWeaponIsNotAtTheEye()
     {
         static (bool Ready, bool Aims, Deed Deed) Drawn(PersonSeen seen) => (seen.Ready, seen.Aims, seen.Deed);
+        static bool IsAway(PersonSeen seen) => WorkReach.Hands(seen, 0.5).PutsWeaponAway;
 
         var own = First(new JobNow(0, 0, true, 0)) with { Marks = true, Locks = true };
         Assert.Equal((true, true, Deed.None), Drawn(PersonDeeds.OfOwn(own)));
@@ -264,7 +265,11 @@ public class PersonDeedsTests
         Assert.Equal((true, true, Deed.None), Other(locks));
         Assert.Equal((false, false, Deed.Cuts), Other(locks with { Step = 0, StepGoes = true }));
         Assert.Equal((false, false, Deed.Cuts), Other(locks with { Step = 0 }));
-        Assert.Equal((false, false, Deed.None), Other(locks with { HandsFull = true }));
+        Assert.Equal((false, false, Deed.None), Other(locks with { HoldsNoWeapon = true }));
+
+        // It is on the back then, and at rest it is held as ever.
+        Assert.Equal((false, true), (IsAway(PersonDeeds.OfOwn(own with { Marks = false })), IsAway(PersonDeeds.OfOwn(own with { HandsBusy = true }))));
+        Assert.Equal([false, true, true], PersonDeeds.OfOthers(own, [default, new() { HoldsNoWeapon = true }, locks with { HoldsNoWeapon = true }]).Select(IsAway));
 
         // Whoever was at work when the server went does not raise a weapon because of it.
         Assert.Equal((false, false, Deed.None), Other(locks with { Step = 0, StepGoes = true }, isConnected: false));
@@ -277,8 +282,8 @@ public class PersonDeedsTests
     [InlineData(HandsHold.Torch, false)]
     [InlineData(HandsHold.Tool, false)]
     [InlineData(HandsHold.Load, true)]
-    public void HandsWithoutAWeaponAreEmptyOrHaveTheLoad(HandsHold told, bool full) =>
-        Assert.Equal(full, OtherKnown.Of(new Other(2, default, Hands: (byte)told), 0).HandsFull);
+    public void HandsWithoutAWeaponAreEmptyOrHaveTheLoad(HandsHold told, bool none) =>
+        Assert.Equal(none, OtherKnown.Of(new Other(2, default, Hands: (byte)told), 0).HoldsNoWeapon);
 
     // The legs get both at once, so that they cannot be told the one without the other.
     [Fact]

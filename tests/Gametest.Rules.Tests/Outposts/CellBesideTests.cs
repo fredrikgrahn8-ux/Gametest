@@ -492,7 +492,7 @@ public class CellBesideTests
         Assert.False(cell.HandsAreBusy(1));
     }
 
-    // The others are told what they would see: whoever stands with his hands in the silo has let the carbine down. A tool that is in the hand is seen there all the time.
+    // The others are told what they would see: whoever stands with his hands in the silo has let go of the carbine, and of a tool that was in the hand. A shot that he fired just before changes nothing.
     [Fact]
     public void WhoHasTheSiloOpenIsSeenWithEmptyHands()
     {
@@ -503,7 +503,11 @@ public class CellBesideTests
 
         Assert.Equal(ThingRefusal.None, world.Cell(1).TryPlace(1, Locker.StockOf(1)[1].Id, (byte)GearPlace.Tool, world.Turn));
         world.Run(45);
-        Assert.Equal([HandsHold.Torch, HandsHold.Torch, HandsHold.Torch, HandsHold.Torch], Seen());
+        Assert.Equal([HandsHold.Torch, HandsHold.Nothing, HandsHold.Nothing, HandsHold.Torch], Seen());
+
+        Assert.Equal(2, world.Cell(1).Mark(1, world.Cell(1).Turn));
+        Assert.NotNull(world.Cell(1).Fire(1));
+        Assert.Equal([HandsHold.Carbine, HandsHold.Nothing, HandsHold.Nothing, HandsHold.Carbine], Seen());
 
         // Before it is opened, in the turn after, a while later, and when it is shut.
         HandsHold[] Seen()
