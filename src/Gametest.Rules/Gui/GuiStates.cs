@@ -137,7 +137,7 @@ public static partial class GuiStates
         new("in a fight, they still aim", Fight with { AimedAt = new(100, null) { Rests = true } }) { Still = 9 },
         new("in a fight, someone takes aim", Fight with { AimedAt = TakesAim }) { Still = 9 },
         new("in a fight, someone takes aim, and nobody is marked", Fight with { AimedAt = TakesAim with { From = (GuiSide.Left, 20) }, Target = null, Word = new(WordKind.NotFired, (int)FightRefusal.NobodyMarked) }) { Still = 9 },
-        new("in a fight, you can only walk", Fight with { Suit = new(42, BodyState.Healthy) { OnlyWalks = true }, InHand = [GuiWords.ControlledBurst(0, Harm), GuiWords.CoveringFire(6, 2, HeavyHarm)] }) { Still = 9 },
+        new("in a fight, you can only walk", Fight with { Suit = new(42, BodyState.Healthy) { OnlyWalks = true }, InHand = [GuiWords.ControlledBurst(2, Harm), GuiWords.CoveringFire(6, 2, HeavyHarm)] }) { Still = 9 },
         new("in a fight, an aim that was refused", Fight with { Word = new(WordKind.NotFired, (int)FightRefusal.Moves) }) { Still = 9 },
     ];
 

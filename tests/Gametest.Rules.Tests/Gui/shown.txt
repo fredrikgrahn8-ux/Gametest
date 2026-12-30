@@ -3178,15 +3178,15 @@ Alt: Ability BottomRight {24} [2] Covering Fire, ready, 90, a third more or less
 == in a fight, you can only walk
 new: Target AtTarget {22} 72 % (line 72) // Your aim at Player 2. This is the share of full damage your shot does, not the chance to hit.
 new: Self BottomLeft {19} Suit 42 %, you can only walk (line 42) // It takes the hits. When it is spent, the body takes them.
-new: Ability BottomRight {2} [1] Controlled Burst (more)
+new: Ability BottomRight {6} [1] Controlled Burst, ready in 2 s (more)
 new: Ability BottomRight {6} [2] Covering Fire, ready in 6 s (more)
 known: Target AtTarget {2} 72 % (line 72) (more)
 known: Self BottomLeft {7} Suit 42 %, you can only walk (line 42) (more)
-known: Ability BottomRight {0} [1]  (more)
+known: Ability BottomRight {4} [1] ready in 2 s (more)
 known: Ability BottomRight {4} [2] ready in 6 s (more)
 Alt: Target AtTarget {22} 72 % (line 72) // Your aim at Player 2. This is the share of full damage your shot does, not the chance to hit.
 Alt: Self BottomLeft {19} Suit 42 %, you can only walk (line 42) // It takes the hits. When it is spent, the body takes them.
-Alt: Ability BottomRight {20} [1] Controlled Burst, ready, 21, a third more or less by chance // Hits hardest when your aim is at 100 %.
+Alt: Ability BottomRight {23} [1] Controlled Burst, ready in 2 s, 21, a third more or less by chance // Hits hardest when your aim is at 100 %.
 Alt: Ability BottomRight {27} [2] Covering Fire, ready in 6 s, 90, a third more or less by chance // Stand still to aim. Whoever it hits can only walk for 2 seconds.
 == in a fight, an aim that was refused
 new: Word Top {4} Stand still to aim
