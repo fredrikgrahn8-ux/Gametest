@@ -506,6 +506,7 @@ internal sealed partial class PersonFigure : Node3D
         var more = lean + (34 * stooped) - (11 * flinch);
         // Who aims leans little for his pace and his load, and comes to that over a moment; what he leans into a change is held by its own rule, and is added after it. The head goes down between the shoulders in the rain.
         weapon.Bearing = (Mathf.Lerp(more, Math.Min(more, 4), steadied) + (float)leans.Ahead, (float)leans.Right, (float)left, (float)up - (now.Rain ? 7 : 0), shrug);
+        weapon.LeansInto = ((float)leans.Ahead, (float)leans.Right);
         reach.Shrug = shrug;
         reach.Looks = ((float)left, (float)up - (now.Rain ? 7 : 0));
         reach.Back = ((now.Deed == Deed.Lies ? 0 : more) + (float)leans.Ahead, (float)leans.Right, 0, 0.85f * free);

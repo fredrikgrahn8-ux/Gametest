@@ -59,7 +59,7 @@ public class SuitMeasuresTests
     [InlineData("man_light", 41, 48, 0, 0)]
     [InlineData("woman_light", 46, 56, 0, 0)]
     [InlineData("man_medium", 48, 58, 0, 0)]
-    [InlineData("woman_medium", 49, 66, 0, 0)]
+    [InlineData("woman_medium", 52, 66, 0, 0)]
     [InlineData("man_heavy", 65, 73, 13, 0)]
     [InlineData("woman_heavy", 80, 84, 18, 8)]
     public void TheButtIsHeldAsFarOutAsTheStockNeedsToLieOnTheSuit(string suit, double raised, double carried, double turned, double inward)

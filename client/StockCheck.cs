@@ -7,7 +7,7 @@ namespace Gametest.Client;
 
 /// <summary>
 /// The start option <c>--stock-check</c>, headless and with <c>--fixed-fps 60</c>: how deep the weapon's stock is in what each of the two people has on, in every suit that is worn in a match, with each weapon that the match hands
-/// out, and in each of the ways that they let it down; and at the eye when the mark is high up or far down. They are the match's own (<see cref="PersonFigure"/>), and are read as they are drawn, after the skeleton's last modifier; what they wear is bent by the bones as the graphics
+/// out, and in each of the ways that they let it down; and with the weapon ready when they start and when they stop, and at the eye when the mark is high up or far down. They are the match's own (<see cref="PersonFigure"/>), and are read as they are drawn, after the skeleton's last modifier; what they wear is bent by the bones as the graphics
 /// card bends it. What is stiff and what is soft are measured by themselves: a stock may be pressed into cloth, and into a plate it may not. On the trunk it is asked how deep the stock is (<see cref="PlateDepth"/>,
 /// <see cref="StockDepth"/>); and of the plates, the forearms and the head, which the stock has beside it and not before it, how far the one goes on behind what it cuts of the other (<see cref="StockCut"/>). A cheek is meant to lie on the
 /// stock: there it is asked how deep its cloth is in it, and whether it comes out on the stock's right side; how the cheek looks is for the eye. It prints a line for each, then <c>stock-check: ok</c> and quits with 0 if nothing is deeper in
@@ -32,6 +32,13 @@ internal sealed partial class StockCheck : Node
     private const float MarkMetres = 20;
     private const float Steep = 10;
 
+    // Whoever starts or stops leans into it for less than so many pictures, and is measured all the way. Before a start he has stood for so long; and he stops after so many pictures at a jog, and then so many more each time: together they are a step of both feet.
+    private const int Changing = 48;
+    private const int Stands = 60;
+    private const int Jogs = 120;
+    private const int Later = 7;
+    private const int StopsInAStep = 6;
+
     // Points on the stock are so far apart.
     private const float Apart = 0.008f;
 
@@ -46,12 +53,28 @@ internal sealed partial class StockCheck : Node
 
     // The man's and the woman's in each way of letting the weapon down: see PersonBearing.RestsAs.
     private static readonly int[] Numbers = [5, 1, 11, 14, 8, 2];
-    private static readonly Row[] Rows =
+    private static readonly Row[] Rows = [.. Lasting, .. Changes()];
+
+    // Each of these begins with the one before it.
+    private static Row[] Lasting =>
     [
         new("stand-rest", 0, false, false, false), new("raising", 0, false, true, true, true), new("lowering", 0, false, false, false, true), new("stroll-rest", 1.7, true, false, false), new("jog-rest", 5, false, false, false),
         new("stand-ready", 0, false, true, false), new("jog-ready", 5, false, true, false), new("stand-aim", 0, false, true, true), new("creep-aim", 1.5, false, true, true),
         new("jog-aim", 5, false, true, true), new("stand-aim-up", 0, false, true, true) { Up = Steep }, new("stand-aim-down", 0, false, true, true) { Up = -Steep }, new("jog-aim-up", 5, false, true, true) { Up = Steep }, new("jog-aim-down", 5, false, true, true) { Up = -Steep },
     ];
+
+    // Whoever has the weapon ready starts, and stops in each part of a step: ahead, to both sides and backward.
+    private static IEnumerable<Row> Changes()
+    {
+        foreach (var (word, way) in new[] { ("ahead", 0.0), ("right", 90), ("back", 180), ("left", -90) })
+        {
+            yield return new($"start-{word}", 5, false, true, false) { Way = way, After = (0, Stands) };
+            for (var part = 0; part < StopsInAStep; part++)
+            {
+                yield return new($"stop-{word}-{part + 1}", 0, false, true, false) { Way = way, After = (5, Jogs + (Later * part)) };
+            }
+        }
+    }
 
     // What holds the weapon, and what never comes near its stock; the forearm; and what is over the stock.
     private static readonly string[] Aside = ["Hand", "Thumb", "Index", "Middle", "Ring", "Little", "UpperLeg", "LowerLeg", "Foot", "Toes"];
@@ -87,9 +110,20 @@ internal sealed partial class StockCheck : Node
         /// <summary>How much higher than this one the one is who is marked, in metres; null for nobody.</summary>
         public float? Up { get; init; }
 
-        public int Lasts => Moves ? Moving : Pictures;
+        /// <summary>Which way he goes, in degrees to the right of where he faces.</summary>
+        public double Way { get; init; }
 
-        public bool Measures(int picture) => Moves ? picture % EveryMoving == 0 : picture >= FirstMeasured && picture % Every == 0;
+        /// <summary>How fast he went before, and for how many pictures, which are not measured. A row that has this is a start or a stop.</summary>
+        public (double Speed, int Pictures)? After { get; init; }
+
+        public double SpeedAt(int picture) => After is { } before && picture <= before.Pictures ? before.Speed : Speed;
+
+        // How he lets the weapon down is of no account when it is ready.
+        public bool Asks(Person person) => After is null || (person.Way == 0 && Array.IndexOf(Weapons, person.Weapon) < Judged);
+
+        public int Lasts => After is { } before ? before.Pictures + Changing : Moves ? Moving : Pictures;
+
+        public bool Measures(int picture) => After is { } before ? picture >= before.Pictures && (picture - before.Pictures) % EveryMoving == 0 : Moves ? picture % EveryMoving == 0 : picture >= FirstMeasured && picture % Every == 0;
     }
 
     /// <summary>What was found in a row at its worst.</summary>
@@ -176,13 +210,14 @@ internal sealed partial class StockCheck : Node
         }
 
         var row = Rows[at];
+        var speed = row.SpeedAt(picture);
         var seen = new PersonSeen
         {
-            Speed = row.Speed, Strolls = row.Strolls, Creeps = PersonBearing.SeemsToCreep(row.Speed, row.Strolls), Ready = row.Ready, Aims = row.Aims, Hand = InHand.Weapon,
+            Speed = speed, Way = row.Way, Strolls = row.Strolls, Creeps = PersonBearing.SeemsToCreep(speed, row.Strolls), Ready = row.Ready, Aims = row.Aims, Hand = InHand.Weapon,
         };
         foreach (var person in people)
         {
-            person.Stands.Position += (float)(row.Speed * PictureSeconds) * Vector3.Forward;
+            person.Stands.Position += (float)(speed * PictureSeconds) * Vector3.Forward.Rotated(Vector3.Up, -Mathf.DegToRad((float)row.Way));
             Vector3? mark = row.Up is { } up ? person.Stands.Position + new Vector3(0, up, -MarkMetres) : null;
             person.Figure.Show(seen, new PersonSurroundings(default, 0, null, mark, null, mark), PictureSeconds);
         }
@@ -191,7 +226,7 @@ internal sealed partial class StockCheck : Node
     /// <summary>Reads a person whose last modifier has just moved the bones.</summary>
     private void Take(Person person)
     {
-        if (at == Rows.Length || !Rows[at].Measures(picture) || person.Figure.Weapon.Taken is not { } taken)
+        if (at == Rows.Length || !Rows[at].Measures(picture) || !Rows[at].Asks(person) || person.Figure.Weapon.Taken is not { } taken)
         {
             return;
         }
@@ -323,7 +358,7 @@ internal sealed partial class StockCheck : Node
             }
         }
 
-        var all = people.Count * Rows.Length;
+        var all = Rows.Sum(r => people.Count(r.Asks));
         if (found.Count == all && wrong.Count == 0)
         {
             GD.Print("stock-check: ok");

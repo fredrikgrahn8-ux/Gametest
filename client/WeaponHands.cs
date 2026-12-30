@@ -116,6 +116,11 @@ public partial class WeaponHands : SkeletonModifier3D
     internal (float Lean, float Right, float Left, float Up, float Shrug) Bearing { get; set; }
 
     /// <summary>
+    /// What of <see cref="Bearing"/>'s lean is into a start, out of a stop or to a new side, forward and to the right, in degrees: a weapon that is ready goes with it as the chest does. One that stayed level while the chest tipped came up to 13 mm into the plates of a suit.
+    /// </summary>
+    internal (float Ahead, float Right) LeansInto { get; set; }
+
+    /// <summary>
     /// How far whoever aims has the barrel raised, in degrees; less than nought is down. The upper body turns as one from the hips, about its own right: the butt stays in the shoulder, the cheek on the stock and the eye behind the sight, as they are on the level.
     /// A weapon that was turned alone, about its butt, came up to 20 mm into the plates of a suit, and downhill 175 into those on the head.
     /// </summary>
@@ -400,6 +405,9 @@ public partial class WeaponHands : SkeletonModifier3D
         var follows = Quaternion.Identity.Slerp((chest * (share * wanted).Inverse()).Normalized(), now.Hangs) * carried;
         // But at the eye nothing hangs: there it points at the mark, and only goes up and down with the upper body.
         follows = follows.Normalized().Slerp(raised, now.Sighted);
+        // What of the lean it has not from hanging: only at the eye it is held where it points.
+        var into = new Quaternion(Vector3.Back, Mathf.DegToRad(LeansInto.Right)) * new Quaternion(Vector3.Right, Mathf.DegToRad(LeansInto.Ahead));
+        follows = Quaternion.Identity.Slerp(into, (1 - now.Hangs) * (1 - now.Sighted)) * follows;
         weaponNow = new Transform3D(new Basis(follows * aim * now.Weapon), chestAt + (chest * now.WeaponAt));
         PlaceHead(skeleton, raised * aim, seconds);
         weapon.GlobalTransform = skeleton.GlobalTransform * weaponNow;
