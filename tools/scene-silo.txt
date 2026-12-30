@@ -1,2 +1,2 @@
 # The one scene that is locked by a picture (tools/draw-locked.sh). The words are client/LandAlbum.cs's.
-silo rich 15:30 clear -1092,3 285 nobody unnamed quiet silo=closed things=crate,6,-1;heavy,7,0.5;torch,5,0.5 still
+silo rich 15:30 clear -1092,3 285 nobody unnamed quiet silo=closed things=heavy,-0.6,-3.4;crate,-1.35,-1.9;torch,-1.6,-0.5 still
