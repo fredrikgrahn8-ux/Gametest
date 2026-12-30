@@ -85,8 +85,8 @@ there before F, and what may be built beside it, stands under stage E.
 
 ## 0. The foundation
 
-These are the hand-over's own steps (section 4, *The first day, in order*), listed here so that the numbering is
-whole. Nothing of the game is in them.
+These were the hand-over's first steps, and this section is where they stand, so that the numbering is whole.
+Nothing of the game is in them.
 
 | # | Step | The owner plays | Hand-over | Where it stands |
 |---|---|---|---|---|
