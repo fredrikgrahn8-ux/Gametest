@@ -404,7 +404,7 @@ public sealed partial class Cell
         {
             Away = false;
             Stay();
-            (LastTurn, HeardTurn, Previous, SaysItLiesAt) = (null, null, null, null);
+            (LastTurn, HeardTurn, Previous, SaysItLiesAt, PutBackToWalk) = (null, null, null, null, null);
             Working = false;
             HeardAt = turn;
             SetPress(0, spent: false);

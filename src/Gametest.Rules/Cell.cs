@@ -2326,7 +2326,9 @@ public sealed partial class Cell
     /// <summary>
     /// As <see cref="Update(int, PlayerState)"/>, and when the cell has a ground and a member's step is refused,
     /// <paramref name="refusal"/> says why, whether the player is to be put back now (at most once every
-    /// <see cref="PutBackEveryTurns"/> turns), and whether to log it. A refused state is never applied. A member's
+    /// <see cref="PutBackEveryTurns"/> turns), and whether to log it. A refused state is never applied. One whom a shot has slowed is
+    /// held to a walk from <see cref="WalksFromTurns"/> turns after it, and put back at most once in two seconds for a step that was
+    /// none. A member's
     /// first state is a step from the place it joined at, or the state it was handed over with, over as many client
     /// turns as a step may take, so it is never refused for lack of an earlier state. A state again at the last turn,
     /// at the last place, is a duplicate and is ignored; at another place it is stale and refused. Of one who has stood up
@@ -2366,13 +2368,31 @@ public sealed partial class Cell
             return heard;
         }
 
-        var credited = 0u;
-        if ((heard == UpdateResult.Refused ? StepVerdict.TooFast
-            : Judge(member.State, wait is null ? member.LastTurn : null, message, member.Credit, CarriedG(playerId), out credited)) is { } refusedStep)
+        var onlyWalks = IsHeldToAWalk(playerId, member);
+        var putBack = PutBackToAWalk(member);
+        if (message.Turn <= putBack?.HeardTurn)
         {
-            refusal = member.Refusals.Refuse(refusedStep, Turn, playerId, BackTo(member.State, member.LastTurn, wait, message.Turn));
+            return UpdateResult.Ignored;
+        }
+
+        var (pace, credited) = (onlyWalks ? Pace.Stroll : Pace.Run, 0u);
+        var verdict = heard == UpdateResult.Refused ? StepVerdict.TooFast
+            : Judge(member.State, wait is null ? putBack?.HeardTurn ?? member.LastTurn : null, message, member.Credit, CarriedG(playerId), out credited, pace: pace);
+        if (verdict == StepVerdict.TooFast && putBack is { To: { } to } put && IsAWalkAwayFrom(to, put.In, member.State, CarriedG(playerId)))
+        {
+            verdict = Judge(to, put.HeardTurn, message, member.Credit, CarriedG(playerId), out credited, pace: pace);
+            putBack = verdict is null ? put with { To = null } : put;
+        }
+
+        if (verdict is { } refusedStep)
+        {
+            refusal = refusedStep == StepVerdict.TooFast && (onlyWalks || putBack is not null)
+                ? RefuseAsNoWalk(playerId, member, message.Turn)
+                : member.Refusals.Refuse(refusedStep, Turn, playerId, BackTo(member.State, member.LastTurn, wait, message.Turn));
             return UpdateResult.Refused;
         }
+
+        member.PutBackToWalk = putBack is { } answered ? answered with { HeardTurn = message.Turn } : null;
 
         if (member.Wait is not null)
         {
@@ -2563,10 +2583,11 @@ public sealed partial class Cell
     // last place is a duplicate, or a turn of heading only, and is taken. Without a ground every state is taken. A step
     // from a last good state with a turn is credited with no more client turns than the credit holds, and a taken one
     // spends them; the first step from a place, with no turn, is credited the most a step may take and spends none. The
-    // top speed is the run, slowed by what the mover carries (a released bridge carries nothing). One who may have gone round
+    // top speed is the run, or the pace that a member is held to (IsHeldToAWalk), slowed by what the mover carries (a released bridge
+    // carries nothing). One who may have gone round
     // what is solid, while no server heard it, is asked only where it ends (EndsInSolid). Over how many client turns the step was judged
     // is told too.
-    private StepVerdict? Judge(State from, uint? fromTurn, PlayerState message, TurnCredit credit, int carriedG, out uint over, bool wentRound = false)
+    private StepVerdict? Judge(State from, uint? fromTurn, PlayerState message, TurnCredit credit, int carriedG, out uint over, bool wentRound = false, Pace pace = Pace.Run)
     {
         var elapsed = fromTurn is { } t ? message.Turn - t : StepCheck.MaxStepClientTurns;
         over = elapsed;
@@ -2585,7 +2606,7 @@ public sealed partial class Cell
             message.State.ZCm,
             credited,
             Protocol.Protocol.ClientTurnsPerSecond,
-            CarriedLoad.SpeedCmPerSecond(FootSpeeds.RunCmPerSecond, carriedG),
+            CarriedLoad.SpeedCmPerSecond(FootSpeeds.Of(pace), carriedG),
             wentRound ? [] : Solids.Obstacles);
         verdict = wentRound && verdict == StepVerdict.Taken && EndsInSolid(from, message.State) ? StepVerdict.Blocked : verdict;
         if (verdict == StepVerdict.Stale && message.State.XCm == from.XCm && message.State.ZCm == from.ZCm)
@@ -3103,7 +3124,7 @@ public sealed partial class Cell
         var seen = Seen();
         var inShot = AskWhoIsSeen(seen);
         IReadOnlyList<(int PlayerId, WorldState Message)> states =
-            [.. members.Select(m => (m.Key, new WorldState(turn, [.. Perceived(m.Key, m.Value, seen, inShot)], YouOf(m.Value), DayMs, (byte)Weather)))];
+            [.. members.Select(m => (m.Key, new WorldState(turn, [.. Perceived(m.Key, m.Value, seen, inShot)], YouOf(m.Key, m.Value), DayMs, (byte)Weather)))];
         RememberWhoIsUp(states);
         RememberWhoLies(seen);
         locksCutByHit.Clear();
@@ -3221,8 +3242,10 @@ public sealed partial class Cell
         : turn <= shotTurn ? 0
         : (int)Math.Min(turn - shotTurn, int.MaxValue);
 
-    private You YouOf(Member member) =>
-        new((byte)member.Condition.Suit, (byte)member.Condition.Body, (byte)Math.Min(member.HitDamage, byte.MaxValue), member.Sensors, member.Signature, ZoneOf(member.State));
+    private You YouOf(int playerId, Member member) =>
+        new(
+            (byte)member.Condition.Suit, (byte)member.Condition.Body, (byte)Math.Min(member.HitDamage, byte.MaxValue), member.Sensors, member.Signature,
+            ZoneOf(member.State), OnlyWalksTurnsOf(playerId));
 
     // A runner's footstep: at its place and heading, with the heat and vibration of its signature as of this turn's
     // decision (a downed member is still, so it lays none).

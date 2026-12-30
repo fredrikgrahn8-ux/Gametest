@@ -136,4 +136,60 @@ public class PaceChoiceTests
         choice.Look(Nothing with { Creeps = true }, 0);
         Assert.False(choice.Tell(7, Here, false, false, 0, 0).Strolls);
     }
+
+    // A shot has slowed him: the key of the creep has its way, and every other gives the calm walk, whichever pace was chosen.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheKeysGiveOnlyTheWalk(bool strolls)
+    {
+        var slowed = Nothing with { OnlyWalks = true };
+        var choice = new PaceChoice();
+        choice.Look(Nothing with { Changes = strolls }, 0);
+
+        Assert.Equal((Pace.Stroll, true), Goes(slowed));
+        Assert.Equal((Pace.Stroll, true), Goes(slowed with { Runs = true }));
+        Assert.Equal((Pace.Stroll, true), Goes(slowed with { Runs = true, Way = 0 }));
+        Assert.Equal((Pace.Stroll, true), Goes(slowed with { Way = 180 }));
+        Assert.Equal((Pace.Stroll, true), Goes(slowed with { Runs = true, Way = 180 }));
+        Assert.Equal((Pace.Creep, false), Goes(slowed with { Creeps = true }));
+        Assert.Equal((Pace.Creep, false), Goes(slowed with { Creeps = true, Runs = true }));
+        Assert.False(Goes(slowed with { Plays = false }).Strolls);
+
+        (Pace Pace, bool Strolls) Goes(PaceKeys keys)
+        {
+            choice.Look(keys, 1);
+            Assert.Equal(new PaceShown(strolls, strolls ? 0 : null), choice.Shown);
+            return (choice.Now, choice.Strolls);
+        }
+    }
+
+    // The key goes over also meanwhile, as while the creep is held.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AfterwardsItIsThePaceThatWasChosen(bool strolls, bool changes)
+    {
+        var choice = new PaceChoice();
+        choice.Look(Nothing with { Changes = strolls }, 0);
+        Assert.Equal(changes, choice.Look(Nothing with { OnlyWalks = true, Changes = changes }, 100));
+
+        choice.Look(Nothing, 200);
+        Assert.Equal((strolls != changes ? Pace.Stroll : Pace.Walk, strolls != changes), (choice.Now, choice.Strolls));
+        choice.Look(Nothing with { Runs = true }, 300);
+        Assert.Equal(Pace.Run, choice.Now);
+    }
+
+    // The server and the eye are told of the walk he is held to, though he had chosen the jog.
+    [Fact]
+    public void EveryStateSaysThatWhoCanOnlyWalkStrolls()
+    {
+        var choice = new PaceChoice();
+        choice.Look(Nothing with { OnlyWalks = true, Runs = true }, 0);
+        Assert.True(choice.Tell(5, Here, false, false, 0, 0).Strolls);
+        choice.Look(Nothing with { Runs = true }, 0);
+        Assert.False(choice.Tell(6, Here, false, false, 0, 0).Strolls);
+    }
 }

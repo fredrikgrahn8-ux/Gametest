@@ -1,0 +1,76 @@
+using Gametest.Logic;
+using Gametest.Logic.Things;
+using Gametest.Rules.Protocol;
+
+namespace Gametest.Rules;
+
+// Whoever a shot has slowed (Fighter.OnlyWalksUntil) is held to a walk: no step of his is taken that is faster than the calm walk with
+// what he carries, and the margin of every step.
+//
+// A client that is late to know of it is put back, and then once. What it sent before that came to it is on its way still. Such a state
+// says nothing new; and if one of them is taken all the same, as when he had turned round, he is still heard once from where he was put.
+public sealed partial class Cell
+{
+    /// <summary>
+    /// For so many turns after the shot that slowed one, half a second, his steps are still taken at any pace: he took them before he
+    /// could know of it.
+    /// </summary>
+    public const uint WalksFromTurns = 5;
+
+    // For so many turns, two seconds, one who was put back for a step that was no walk is not put back for another. A put-back is sent
+    // reliably, so a second one would only take him back once more.
+    private const uint WalkPutBackEveryTurns = 20;
+
+    // What comes now is of the turn that is run next.
+    private bool IsHeldToAWalk(int playerId, Member member) =>
+        fighters.TryGetValue(playerId, out var he)
+        && he.OnlyWalks(Turn + 1)
+        && member.Slowed.Until == he.OnlyWalksUntil
+        && Turn + 1 > member.Slowed.In + WalksFromTurns;
+
+    // Where he was put back to lately, also when he may go as he likes again meanwhile; null when he was not.
+    private WalkPutBack? PutBackToAWalk(Member member) =>
+        member.PutBackToWalk is { } put && Turn - put.In < WalkPutBackEveryTurns ? put : null;
+
+    // Whether he can have walked from where he was put back to in a turn to where he is now.
+    private bool IsAWalkAwayFrom(State to, uint putIn, State at, int carriedG) =>
+        DistanceCm(to, at) <= (Turn + 1 - putIn) * StepCheck.LimitFor(CarriedLoad.SpeedCmPerSecond(FootSpeeds.StrollCmPerSecond, carriedG)) / ServerTurnsPerSecond;
+
+    // After a run of the fight: whether he was slowed in it, or it was taken from him, as when he fell. One who was slowed on another
+    // server is so here from the first run he is in.
+    private static void SeeIfSlowed(Member member, uint until, uint turn)
+    {
+        if (member.Slowed.Until != until)
+        {
+            (member.Slowed, member.PutBackToWalk) = ((until, turn), null);
+        }
+    }
+
+    private StepRefusal RefuseAsNoWalk(int playerId, Member member, uint clientTurn)
+    {
+        var lately = PutBackToAWalk(member);
+        var refusal = member.Refusals.Refuse(StepVerdict.TooFast, Turn, playerId, lately is null ? new(member.LastTurn ?? 0, member.State) : null);
+        member.PutBackToWalk = lately is { } put ? put with { HeardTurn = clientTurn }
+            : refusal.PutBack is null ? null : new(member.State, Turn, clientTurn);
+        return refusal;
+    }
+
+    private ushort OnlyWalksTurnsOf(int playerId) =>
+        fighters.TryGetValue(playerId, out var he) && he.OnlyWalks(Turn) ? (ushort)Math.Min(he.OnlyWalksUntil - Turn, ushort.MaxValue) : (ushort)0;
+
+    // One was put back to a place in a turn of the server, for a step that was no walk, and the place is null when he has been heard from
+    // there though he was taken to another meanwhile; and the client turn of the last state that came
+    // from it since. A window counts no turns while it glides back, so the first it sends from there is one turn later than the last it
+    // had sent before. A step is therefore judged over the turns since the last that came, taken or not: over those since the last that
+    // was taken, what was on its way would come to be a walk by and by.
+    private readonly record struct WalkPutBack(State? To, uint In, uint HeardTurn);
+
+    private sealed partial class Member
+    {
+        /// <summary>Until when it only walks, as its fighter had it after the last run of the fight, and the turn of the run in which that was new.</summary>
+        public (uint Until, uint In) Slowed { get; set; }
+
+        /// <summary>The last time it was put back for a step that was no walk; null before the first.</summary>
+        public WalkPutBack? PutBackToWalk { get; set; }
+    }
+}

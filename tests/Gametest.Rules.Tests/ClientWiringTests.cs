@@ -37,7 +37,15 @@ public partial class ClientWiringTests
     {
         Assert.Contains("connection?.Send(pace.Tell(", Match, StringComparison.Ordinal);
         Assert.All(MatchFiles, f => Assert.DoesNotContain("PlayerState.Of(", f, StringComparison.Ordinal));
-        Assert.Contains("pace.Look(new(Plays, Tapped(\"stroll\"), keys.IsDown(\"creep\"), keys.IsDown(\"run\"), downed, WayAsked()), (long)now)", Match, StringComparison.Ordinal);
+        Assert.Contains("pace.Look(new(Plays, Tapped(\"stroll\"), keys.IsDown(\"creep\"), keys.IsDown(\"run\"), downed, WayAsked(), OnlyWalks), (long)now)", Match, StringComparison.Ordinal);
+    }
+
+    // Whoever a shot has slowed walks by the newest word of it, at the keys and in a window that only comes along.
+    [Fact]
+    public void WhoIsSlowedWalksAsTheServerSays()
+    {
+        Assert.Contains("private bool OnlyWalks => lastYou?.OnlyWalksTurns > 0;", Match, StringComparison.Ordinal);
+        Assert.Contains("wish += OnlyWalks ? along.LimitLength(CarriedLoad.SpeedCmPerSecond(FootSpeeds.StrollCmPerSecond, carriedG) / 100f) : along;", Match, StringComparison.Ordinal);
     }
 
     // Nobody else is shown yet at the Welcome, so who was there is known only by looking on from it.

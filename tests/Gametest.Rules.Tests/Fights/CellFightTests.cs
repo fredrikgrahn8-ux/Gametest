@@ -10,7 +10,7 @@ namespace Gametest.Rules.Tests.Fights;
 
 // The fight in the cell: every member is a fighter, the rules are run once a turn, and the lock and the suit that everybody is shown
 // are read off the fighter. The figures are the tests' own: a suit of 100, a body of 30, a pause of 0.7 s, 31 a burst with no chance in it.
-public class CellFightTests
+public partial class CellFightTests
 {
     private const ulong Seed = 0x9E37_79B9_7F4A_7C15;
     private const byte Burst = (byte)FightAbility.ControlledBurst;

@@ -123,6 +123,10 @@ public partial class Match : Node3D
     private MeshInstance3D lockRing = null!;
     private readonly MarkHeld markHeld = new();
     private You? lastYou;
+
+    /// <summary>Whether a shot has slowed the own player, who can only walk: as the newest world state has it.</summary>
+    private bool OnlyWalks => lastYou?.OnlyWalksTurns > 0;
+
     private Label channelsPanel = null!;
     private Label suitLine = null!;
     private Label hitLine = null!;
@@ -890,7 +894,7 @@ public partial class Match : Node3D
             ShowAbilities();
         }
 
-        if (pace.Look(new(Plays, Tapped("stroll"), keys.IsDown("creep"), keys.IsDown("run"), downed, WayAsked()), (long)now))
+        if (pace.Look(new(Plays, Tapped("stroll"), keys.IsDown("creep"), keys.IsDown("run"), downed, WayAsked(), OnlyWalks), (long)now))
         {
             screenAtMs = 0;
             GD.Print(pace.Shown.Walks ? "match: walks" : "match: jogs");
@@ -898,7 +902,8 @@ public partial class Match : Node3D
 
         // A downed player reads no movement: the server holds its place, and no stale input is left to send.
         wish = Plays && !downed && standing && !workHeld && !HasLoggedOut ? Wish() : Vector2.Zero;
-        wish += ComeAlong(delta);
+        var along = ComeAlong(delta);
+        wish += OnlyWalks ? along.LimitLength(CarriedLoad.SpeedCmPerSecond(FootSpeeds.StrollCmPerSecond, carriedG) / 100f) : along;
         if (!BodyInPlay && glide.At((long)now) is { } back)
         {
             x = (float)(back.XCm / 100.0);

@@ -93,7 +93,9 @@ public sealed partial class Cell
         foreach (var (playerId, member) in members)
         {
             ShowHarm(playerId, member, turn);
-            if (fighters[playerId].Aims is null)
+            var he = fighters[playerId];
+            SeeIfSlowed(member, he.OnlyWalksUntil, turn);
+            if (he.Aims is null)
             {
                 member.AimBeganAt = null;
             }

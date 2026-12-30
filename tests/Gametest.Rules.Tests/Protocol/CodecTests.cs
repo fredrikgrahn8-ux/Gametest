@@ -831,6 +831,17 @@ public class CodecTests
     }
 
     [Fact]
+    public void AYouKeepsHowLongOneOnlyWalksUnderKeySixAndAnOldOneHasNought()
+    {
+        var you = new You(60, 1, 40, OnlyWalksTurns: 300);
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(you))!;
+        Assert.Equal((7, 300), (fields.Length, Convert.ToInt32(fields[6], CultureInfo.InvariantCulture)));
+        Assert.Equal(you, MessagePackSerializer.Deserialize<You>(MessagePackSerializer.Serialize(you)));
+
+        Assert.Equal(0, MessagePackSerializer.Deserialize<You>(MessagePackSerializer.Serialize(new object?[] { 60, 1, 40, null, null, null })).OnlyWalksTurns);
+    }
+
+    [Fact]
     public void AnOtherKeepsTheSuitAndBodyUnderKeysTenAndElevenAndTheShotUnderTwelveToFourteen()
     {
         var other = new Other(5, new State(1, 2, 3), Suit: 60, Body: 2, ShotTurn: 77, ShotTarget: 8, ShotDamage: 40);

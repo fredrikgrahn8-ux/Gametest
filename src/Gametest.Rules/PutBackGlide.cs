@@ -7,7 +7,7 @@ namespace Gametest.Rules;
 /// <see cref="GlideMs"/>, and the next states are sent from there. The client's turn counter is not touched. Of
 /// several put-backs the newest by <see cref="PutBack.Turn"/> wins: one older than a put-back already taken is
 /// ignored (two servers may each send one during a hand-over), and one of the same turn is taken again, because the
-/// server repeats it when the first step from the put-back state is refused too. Farther than
+/// server repeats it when the first step from the put-back state is refused too, at once or, for one who can only walk, after a while. Farther than
 /// <see cref="Interpolator.NewPlaceCm"/> is a new place, as when one wakes in the outpost, and no glide: the body is
 /// there at the next look. So is a nearer one when whoever takes the put-back says so, as when one stands up where one practises.
 /// Not thread-safe.

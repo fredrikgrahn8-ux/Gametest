@@ -258,6 +258,8 @@ public sealed record WorldState(
 /// the signature is the receiver's own pace, ground and channel strengths behind them. A lost world state only loses
 /// the flash: the next one has the suit. <paramref name="Zone"/> is the zone the receiver stands in, a
 /// <c>Gametest.Logic.Outposts.Zone</c> as a byte, every turn; null in a world without zones.
+/// <paramref name="OnlyWalksTurns"/> is for how many turns more the receiver can only walk, since a shot slowed it, every turn; 0
+/// for one who goes as it likes.
 /// </summary>
 [MessagePackObject]
 public sealed record You(
@@ -266,7 +268,8 @@ public sealed record You(
     [property: Key(2)] byte HitDamage,
     [property: Key(3)] SensorNotice[]? Sensors = null,
     [property: Key(4)] OwnSignature? Signature = null,
-    [property: Key(5)] byte? Zone = null);
+    [property: Key(5)] byte? Zone = null,
+    [property: Key(6)] ushort OnlyWalksTurns = 0);
 
 /// <summary>
 /// What one sensor of the world noticed of the receiver at its last verdict: the sensor's id, and the channels it
