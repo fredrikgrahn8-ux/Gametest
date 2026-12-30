@@ -515,8 +515,9 @@ is needed to play stages A to N.
 - The second and third planets come after everything on the first.
 
 **Not decided here:** dates. The hand-over gives the milestones dates of their own (stop rule 5). The third, set
-by the owner on 30 December 2026, in the conversation, is the first fight won with the whole set of one role, the
-Assaulter's, which is the first of the two sets in step F27, by 10 January 2027. No other step has a date.
+by the owner on 30 December 2026, in the conversation, is the first stop in step F27, play evening 5 of the first
+fight, played with the whole set of one role, the Assaulter's, the first of F27's two sets, by 10 January 2027. No
+other step has a date.
 
 **What the concept must say before its stage**, gathered:
 
