@@ -103,9 +103,17 @@ public sealed class GameSays
     /// <summary>Whether somebody is marked, once a picture: that nobody is goes with it.</summary>
     /// <param name="isMarked">Whether somebody is.</param>
     /// <param name="nowMs">The time.</param>
-    public void LookAtMark(bool isMarked, long nowMs)
+    public void LookAtMark(bool isMarked, long nowMs) => NoLonger(FightRefusal.NobodyMarked, isMarked, nowMs);
+
+    /// <summary>Whether the own hands are at work, once a picture: that they are goes when they are free.</summary>
+    /// <param name="areBusy">Whether they are.</param>
+    /// <param name="nowMs">The time.</param>
+    public void LookAtHands(bool areBusy, long nowMs) => NoLonger(FightRefusal.HandsBusy, !areBusy, nowMs);
+
+    // Why a shot did not go, where that is over.
+    private void NoLonger(FightRefusal why, bool isOver, long nowMs)
     {
-        if (isMarked && Now(nowMs) is { Kind: WordKind.NotFired, Number: (int)FightRefusal.NobodyMarked })
+        if (isOver && Now(nowMs) is { Kind: WordKind.NotFired } word && word.Number == (int)why)
         {
             words.TakeBack(WordKind.NotFired);
         }
@@ -299,7 +307,13 @@ public sealed class GameSays
         if (job is { Safely: false, SafelyWhy: not 0 } refused)
         {
             var steps = refused.Job == (byte)JobKind.Repair ? LockRepair.Steps : Silo.Steps;
-            Say(new Word(WordKind.NotByItself, refused.SafelyWhy, steps[Math.Min(JobText.StepOf(refused), steps.Count - 1)]), nowMs);
+            var word = new Word(WordKind.NotByItself, refused.SafelyWhy, steps[Math.Min(JobText.StepOf(refused), steps.Count - 1)]);
+
+            // Whoever stopped it is told nothing new. Said without words it would hide the next one, as that nothing is fired from hands at work.
+            if (GuiWords.Said(word) is not null)
+            {
+                Say(word, nowMs);
+            }
         }
     }
 }

@@ -658,7 +658,7 @@ public sealed partial class Cell
         Dictionary<int, WorkLook> looks = [];
         foreach (var (playerId, member) in members)
         {
-            var heard = !(Turn > member.HeardAt && Turn - member.HeardAt > WorkHeardTurns);
+            var heard = IsHeard(member);
             var wishes = member.Working && heard;
             var inReach = Gametest.Logic.Work.Silo.InReach(member.State.XCm, member.State.ZCm);
             var still = PaceOf(member) == Pace.Still;
@@ -3130,7 +3130,8 @@ public sealed partial class Cell
     /// A shot at a target behind something solid is fired and hits that: its damage is 0.
     /// In a world with the outpost no shot is fired by, or at, anyone in town (<see cref="BarredFromShooting"/>), and in
     /// one with the distress signal (<see cref="HasDistress"/>) or a trial (<see cref="Trial"/>) none at anyone who
-    /// is down. Nor by one who has just come back (<see cref="IsJustBack(int)"/>). In a world with a <see cref="Fight"/> none at
+    /// is down. Nor by one who has just come back (<see cref="IsJustBack(int)"/>), nor from hands that are at work
+    /// (<see cref="HandsAreBusy"/>). In a world with a <see cref="Fight"/> none at
     /// all: there one presses (<see cref="Press"/>).
     /// </summary>
     public Shot? Fire(int shooterId)
@@ -3141,7 +3142,7 @@ public sealed partial class Cell
         }
 
         Stays(shooterId);
-        if (BarredFromShooting(shooterId))
+        if (BarredFromShooting(shooterId) || HandsAreBusy(shooterId))
         {
             return null;
         }

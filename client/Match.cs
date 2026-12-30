@@ -1046,12 +1046,25 @@ public partial class Match : Node3D
         var marked = target is not null && others.TryGetValue(target.PlayerId, out var one) ? one.Node : null;
         var known = new OwnKnown
         {
-            Job = job, IsConnected = connection?.IsUp ?? false, HasSilo = welcome!.Silo, HoldsWork = workHeld && leaving.MayShoot(serverTurn), IsDowned = downed,
-            XCm = (int)Math.Round(x * 100f), ZCm = (int)Math.Round(z * 100f), Way = wayWanted, SinceToldMs = (long)Time.GetTicksMsec() - (long)jobAtMs,
-            Speed = ownShownSpeed, Creeps = Plays && keys.IsDown("creep"), Strolls = pace.Strolls, CarriedG = carriedG,
+            Job = job,
+            IsConnected = connection?.IsUp ?? false,
+            HasSilo = welcome!.Silo,
+            HoldsWork = workHeld && leaving.MayShoot(serverTurn),
+            IsDowned = downed,
+            XCm = (int)Math.Round(x * 100f),
+            ZCm = (int)Math.Round(z * 100f),
+            Way = wayWanted,
+            SinceToldMs = (long)Time.GetTicksMsec() - (long)jobAtMs,
+            Speed = ownShownSpeed,
+            Creeps = Plays && keys.IsDown("creep"),
+            Strolls = pace.Strolls,
+            CarriedG = carriedG,
             Hand = toolKind switch { ThingKind.Torch => InHand.Torch, ThingKind.Tool => InHand.Tool, _ => InHand.Weapon },
-            Marks = marked is not null, Locks = target?.YourLock > 0,
-            IsLampLit = lampWanted && lampThingId != 0 && lampCarried.Any(c => c.Id == lampThingId), Charge = PersonDeeds.ChargeLeft([.. lampCarried.Select(c => c.Recipe)], lampCharges),
+            HandsBusy = HandsAreBusy,
+            Marks = marked is not null,
+            Locks = target?.YourLock > 0,
+            IsLampLit = lampWanted && lampThingId != 0 && lampCarried.Any(c => c.Id == lampThingId),
+            Charge = PersonDeeds.ChargeLeft([.. lampCarried.Select(c => c.Recipe)], lampCharges),
         };
         own!.Marks = marked;
         own.Seen = PersonDeeds.OfOwn(known);
@@ -1092,6 +1105,8 @@ public partial class Match : Node3D
             GD.Print(workHeld ? "match: work held" : "match: work let go");
         }
 
+        says.LookAtHands(HandsAreBusy, (long)now);
+
         if (workHold.HoldsOn != holdsOnLine.Visible)
         {
             holdsOnLine.Visible = workHold.HoldsOn;
@@ -1125,7 +1140,15 @@ public partial class Match : Node3D
         if (clientTurns.Tick(heldNow) is { } at)
         {
             lastSent = OwnState();
-            connection?.Send(pace.Tell(at, lastSent, lampWanted, workHeld, (byte)wayWanted, workHold.Presses));
+            var busy = HandsAreBusy;
+            connection?.Send(pace.Tell(at, lastSent, lampWanted, workHeld, (byte)wayWanted, workHold.Presses), shotWaits.MustArrive(busy));
+
+            // A shot that waited for free hands goes now: the state that says so went the same way as it, so the server has it first.
+            var now = (long)Time.GetTicksMsec();
+            if (shotWaits.Told(busy, now))
+            {
+                SendShot(now);
+            }
         }
     }
 
@@ -1539,7 +1562,11 @@ public partial class Match : Node3D
     // node, so the engine's own just-pressed would already be over when this node next looks. A key that waits for an answer is spent all the same.
     private bool Tapped(string action) => taps.Pressed(action, keys.IsDown(action)) && bagHand.Hears(action);
 
-    private void PressMark(long now) => connection?.SendReliable(markHeld.Press(now));
+    private void PressMark(long now)
+    {
+        shotWaits.MarkChanges();
+        connection?.SendReliable(markHeld.Press(now));
+    }
 
     /// <summary>Whether what is pressed in this window does anything: not without the controls, and not before anything of the match is seen. Escape and F1 are read all the same.</summary>
     private bool Plays => !smoke && hasControls && land?.IsCovered != true;

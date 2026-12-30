@@ -64,6 +64,9 @@ public class CellDoingTests
 
     private static readonly (int, bool, int, HandsHold) StandsBy = (0, false, 0, HandsHold.Carbine);
 
+    // Who has the hands in something and is at no step of his own.
+    private static readonly (int, bool, int, HandsHold) HasLetGo = (0, false, 0, HandsHold.Nothing);
+
     [Fact]
     public void AWorkerIsToldAtItsStepAndAGuardBesideIsNot()
     {
@@ -74,13 +77,17 @@ public class CellDoingTests
         Assert.Equal(StandsBy, Doing(tick, 2, 3));
     }
 
-    // A second at the casing has nothing to do there: the key is held, and no step is told.
+    // A second at the casing has nothing to do there: no step is told. He holds the key all the same, so he has let the carbine go.
     [Fact]
     public void OneWhoHoldsTheKeyAtAStepAnotherWorksIsAtNone()
     {
-        var tick = Turns(World(3), 1, 20, 2, 3);
+        var cell = World(3);
+        var tick = Turns(cell, 1, 20, 2, 3);
         Assert.Equal((1, true), (Seen(tick, 1, 2).WorkStep, Seen(tick, 1, 2).WorkGoes));
-        Assert.Equal(StandsBy, Doing(tick, 1, 3));
+        Assert.Equal(HasLetGo, Doing(tick, 1, 3));
+
+        // Until he lets go of the key.
+        Assert.Equal(StandsBy, Doing(Turns(cell, 21, 21, 2), 1, 3));
     }
 
     [Fact]
@@ -107,8 +114,9 @@ public class CellDoingTests
         Assert.Equal((4, true, 0, HandsHold.Load), Doing(tick, 1, 2));
         Assert.Equal((4, true, 0, HandsHold.Load), Doing(tick, 1, 3));
 
-        // Lifted: nobody is at anything any more.
-        Assert.Equal(StandsBy, Doing(Turns(cell, 721, 1000, 2, 3), 1, 2));
+        // Lifted: nobody is at anything any more. Whoever still holds the key has not taken the carbine up again.
+        Assert.Equal(HasLetGo, Doing(Turns(cell, 721, 1000, 2, 3), 1, 2));
+        Assert.Equal(StandsBy, Doing(Turns(cell, 1001, 1001, 3), 1, 2));
     }
 
     [Fact]
@@ -144,10 +152,13 @@ public class CellDoingTests
     [Fact]
     public void ItEndsWhenTheWorkerGoesToAnotherServer()
     {
-        var cell = World(2);
-        Turns(cell, 1, 20, 2);
+        var cell = World(3);
+        Turns(cell, 1, 20, 2, 3);
         cell.Release(2);
-        Assert.Equal((0, false, 0, HandsHold.Nothing), Doing(cell.Tick(21), 1, 2));
+        cell.Release(3);
+        var tick = cell.Tick(21);
+        Assert.Equal(HasLetGo, Doing(tick, 1, 2));
+        Assert.Equal(HasLetGo, Doing(tick, 1, 3));
     }
 
     // The other server's own players are told of one it only has a shadow of, and no longer when that server has fallen.
@@ -205,6 +216,26 @@ public class CellDoingTests
         Assert.Equal(HandsHold.Carbine, (HandsHold)Seen(cell.Tick(4), 1, 3).Hands);
         Turns(cell, 5, 4 + AimedShot.ShowsForTurns);
         Assert.Equal(HandsHold.Tool, (HandsHold)Seen(cell.Tick(5 + AimedShot.ShowsForTurns), 1, 3).Hands);
+    }
+
+    // He fires and goes to work in the turn after: he has let the carbine go then, though his shot shows still. What he holds at his own step is what he works with.
+    [Theory]
+    [InlineData(Tool, HandsHold.Tool)]
+    [InlineData(0, HandsHold.Nothing)]
+    public void WhoGoesToWorkJustAfterAShotHasLetTheCarbineGo(int has, HandsHold told)
+    {
+        var cell = World(1);
+        cell.Tick(1);
+        cell.Adopt(new HandOver(2, Places[1], 1, Carried: has == 0 ? [] : [has], Places: has == 0 ? [] : [(byte)GearPlace.Tool]));
+        Turns(cell, 2, 3);
+        Assert.NotNull(cell.Mark(2, cell.Turn));
+        Assert.NotNull(cell.Fire(2));
+        Assert.Equal(StandsBy, Doing(Turns(cell, 4, 4), 1, 2));
+
+        Assert.Equal((1, true, 0, told), Doing(Turns(cell, 5, 6, 2), 1, 2));
+
+        // Let go again, and it shows still.
+        Assert.Equal(StandsBy, Doing(Turns(cell, 7, 7), 1, 2));
     }
 
     // Over the wire: sent when it changes, once, and shown by the client's view.

@@ -117,7 +117,7 @@ public partial class ClientWiringTests
     [Fact]
     public void TheEyeTheEarAndTheScreenAreToldOfTheWalk()
     {
-        Assert.Contains("Strolls = pace.Strolls, CarriedG = carriedG", Match, StringComparison.Ordinal);
+        Assert.Contains("Strolls = pace.Strolls,\n            CarriedG = carriedG,", Match.ReplaceLineEndings("\n"), StringComparison.Ordinal);
         Assert.Contains("Strolls = pace.Strolls,", ClientProject.RepoFile("client", "Match.Sound.cs"), StringComparison.Ordinal);
         Assert.Contains("Pace = pace.Shown,", ClientProject.RepoFile("client", "MatchGui.cs"), StringComparison.Ordinal);
         Assert.Contains("body.Go(now.Goes);", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
@@ -459,7 +459,7 @@ public partial class ClientWiringTests
     [Fact]
     public void TabIsAsBefore()
     {
-        Assert.Contains("private void PressMark(long now) => connection?.SendReliable(markHeld.Press(now));", Match, StringComparison.Ordinal);
+        Assert.Contains("connection?.SendReliable(markHeld.Press(now));", In(Match, "private void PressMark(long now)"), StringComparison.Ordinal);
         Assert.Single(ClientProject.Code().SelectMany(f => f.Text.Split("markHeld.Press(").Skip(1)));
         Assert.Contains("if (Tapped(\"mark\"))\n            {\n                PressMark((long)now);\n            }", Match.ReplaceLineEndings("\n"), StringComparison.Ordinal);
     }
@@ -742,7 +742,7 @@ public partial class ClientWiringTests
     [Fact]
     public void TheNumberKeysAreSilentWhileTheQuestionStands()
     {
-        var keys = Body("private void NumberKeys(ulong now)");
+        var keys = Body("private void NumberKeys(ulong now");
         InOrder(keys, ["(Tapped(\"fire\"), Tapped(\"ability_1\"), Tapped(\"ability_2\"))", "var pressed = bagHand.Asked is not null ? default : numberKeys.Look(", "PressAbility(", "Fire(now);", "Do(GuiDo.TakeOut);"]);
         Assert.Single(MatchFiles.SelectMany(f => f.Split("numberKeys.Look(").Skip(1)));
     }
@@ -762,13 +762,28 @@ public partial class ClientWiringTests
     {
         InOrder(In(Leaving, "private void Escape()"), ["if (Plays && taps.Takes(\"mark\"))\n        {\n            PressMark(now);\n        }", "GuiKeys.Esc("]);
         Assert.Contains("if (Tapped(\"mark\"))\n            {\n                PressMark((long)now);\n            }", Match.ReplaceLineEndings("\n"), StringComparison.Ordinal);
-        Assert.Contains("private void PressMark(long now) => connection?.SendReliable(markHeld.Press(now));", Match, StringComparison.Ordinal);
+        Assert.Contains("connection?.SendReliable(markHeld.Press(now));", In(Match, "private void PressMark(long now)"), StringComparison.Ordinal);
     }
 
     // A click is heard at its event too: a Tab after it would else let go of the one who was just clicked.
     [Fact]
     public void TabAndAClickComeInTheOrderTheyWerePressed() =>
-        InOrder(InMouse("private void Clicks(Pointed on, long now)"), ["case PointedKind.Player:\n                if (Plays && taps.Takes(\"mark\"))\n                {\n                    PressMark(now);\n                }", "markHeld.Click(on.Id, now)"]);
+        InOrder(InMouse("private void Clicks(Pointed on, long now)"), ["case PointedKind.Player:\n                FireBeforeTheClick(now);\n                if (Plays && taps.Takes(\"mark\"))\n                {\n                    PressMark(now);\n                }", "markHeld.Click(on.Id, now)"]);
+
+    // Nobody is hit whom one had not marked when one pressed: a 1 of the same picture is heard before the click that marks another, and a shot that waits for the
+    // hands is dropped wherever the mark is changed or let go of, before the server is told.
+    [Fact]
+    public void AShotGoesAtWhomeverWasMarkedWhenItWasPressed()
+    {
+        Assert.Contains("if (Plays && taps.Takes(\"fire\"))\n        {\n            NumberKeys((ulong)now, isOneAlone: true);\n        }\n", InMouse("private void FireBeforeTheClick(long now)"), StringComparison.Ordinal);
+        Assert.Contains("var (one, two, three) = isOneAlone ? (true, false, false) : (Tapped(\"fire\"), Tapped(\"ability_1\"), Tapped(\"ability_2\"));", Body("private void NumberKeys(ulong now, "), StringComparison.Ordinal);
+
+        // The mark is asked for and let go of by these three, and each tells the shot.
+        Assert.Equal(3, ClientProject.Code().Sum(f => Regex.Count(f.Text, @"markHeld\.(Press|Click|LetGo)\(")));
+        InOrder(In(Match, "private void PressMark(long now)"), ["shotWaits.MarkChanges();", "connection?.SendReliable(markHeld.Press(now));"]);
+        InOrder(InMouse("private void Clicks(Pointed on, long now)"), ["markHeld.Click(on.Id, now) is not { } mark", "return;\n                }\n\n                shotWaits.MarkChanges();\n                connection?.SendReliable(mark);"]);
+        InOrder(In(Leaving, "private void LetsGoOfWhatIsMarked(long now)"), ["if (markHeld.LetGo(now) is { } clear)\n        {\n            shotWaits.MarkChanges();\n            connection?.SendReliable(clear);"]);
+    }
 
     // What of a square is clear of the question is read, and the corners round one that it covers a part of would be loose pieces beside it.
     [Fact]
@@ -815,7 +830,7 @@ public partial class ClientWiringTests
     public void EscLetsGoOfThePersonAndTheThingInOnePress()
     {
         Assert.Contains("markHeld.Holds(now) || thingMark.Held.Kind != PointedKind.Nothing);", In(Leaving, "private void Escape()"), StringComparison.Ordinal);
-        InOrder(In(Leaving, "private void LetsGoOfWhatIsMarked(long now)"), ["thingMark.LetGo();\n", "if (markHeld.LetGo(now) is { } clear)\n        {\n            connection?.SendReliable(clear);\n        }"]);
+        InOrder(In(Leaving, "private void LetsGoOfWhatIsMarked(long now)"), ["thingMark.LetGo();\n", "if (markHeld.LetGo(now) is { } clear)\n        {\n            shotWaits.MarkChanges();\n            connection?.SendReliable(clear);\n        }"]);
         Assert.Single(ClientProject.Code().SelectMany(f => f.Text.Split("thingMark.LetGo(").Skip(1)));
         Assert.Single(ClientProject.Code().SelectMany(f => f.Text.Split(" LetsGoOfWhatIsMarked(now);").Skip(1)));
     }
@@ -1078,13 +1093,47 @@ public partial class ClientWiringTests
         Assert.Single(MatchFiles, f => f.Contains("AimedShot.CanFire(", StringComparison.Ordinal));
     }
 
+    // One question, and the key, the word and the shot all ask it. What it is asked with is put together in one place.
+    [Fact]
+    public void TheWindowAsksTheHandsBeforeItFires()
+    {
+        var code = string.Join('\n', ClientProject.Code().Select(c => c.Text.ReplaceLineEndings("\n")));
+        Assert.Equal(2, code.Split("BusyHands.Are(").Length);
+        Assert.Equal(2, code.Split("new Fire()").Length);
+        Assert.Contains("BusyHands.Are(workHeld, job, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), bagOpen && besideOpen.IsOpen((long)Time.GetTicksMsec()));", OnScreen, StringComparison.Ordinal);
+        Assert.Contains("\n        HandsBusy = HandsAreBusy,\n", OnScreen, StringComparison.Ordinal);
+
+        InOrder(MemberOf(Client("Match.Fight.cs"), "private FightRefusal WhyNot(long now) =>"), ["downed ? FightRefusal.Down", "HandsAreBusy ? FightRefusal.HandsBusy", "== Movement.Running ?"]);
+
+        // Without a fight: refused by the window with the word, or held until the state that lets go is sent. One who lies there is not told of the hands.
+        InOrder(Body("private void Fire(ulong now)"), ["outpost.RefusesShot(", "PressBurst(", "if (HandsAreBusy)", "if (!downed)", "(int)FightRefusal.HandsBusy", "the hands are busy\");\n            return;\n        }\n", "if (shotWaits.Asks(", "SendShot((long)now);"]);
+        InOrder(Body("private void SendShot(long now)"), ["shotsAsked++;", "new Fire()", "shotAtMs = now;"]);
+        InOrder(In(Client("Match.cs"), "private void SendTick()"), ["var busy = HandsAreBusy;", "connection?.Send(pace.Tell(", "workHold.Presses), shotWaits.MustArrive(busy));", "if (shotWaits.Told(busy, now))", "SendShot(now);"]);
+
+        // The state that lets go takes the shot's own way, which alone keeps the order of the two.
+        var line = Client("Net/Connection.cs");
+        Assert.Contains("public void Send(PlayerState state, bool mustArrive = false) => SendPayload(Codec.Encode(state), mustArrive ? DeliveryMethod.ReliableOrdered : DeliveryMethod.Unreliable);", line, StringComparison.Ordinal);
+        Assert.Contains("public void SendReliable(IMessage message) => SendPayload(Codec.Encode(message), DeliveryMethod.ReliableOrdered);", line, StringComparison.Ordinal);
+        InOrder(In(Client("Match.cs"), "private void LookAtWork(ulong now)"), ["workHeld = workHold.Held;", "says.LookAtHands(HandsAreBusy, (long)now);"]);
+
+        // And the one who is drawn has let the weapon down by the same question.
+        Assert.Contains("HandsBusy = HandsAreBusy,", In(Client("Match.cs"), "private void ShowDeeds()"), StringComparison.Ordinal);
+    }
+
     // Whoever was marked before a click that is not answered is not the one the shot goes at: neither town, the wait nor the sound is reckoned from them.
     [Fact]
     public void AShotIsNotJudgedByTheOneMarkedBeforeAClick()
     {
         var (gui, sound) = (ClientProject.RepoFile("client", "MatchGui.cs"), ClientProject.RepoFile("client", "Match.Sound.cs"));
-        InOrder(In(gui, "private void Fire(ulong now)"), ["var at = markHeld.ShotTarget((long)now);", "if (outpost.RefusesShot(at?.State))", "if (at is { } target && ShotIsFired(target, "]);
-        Assert.DoesNotContain("markHeld.Target", In(gui, "private void Fire(ulong now)"), StringComparison.Ordinal);
+        InOrder(In(gui, "private void Fire(ulong now)"), ["var at = markHeld.ShotTarget((long)now);", "if (outpost.RefusesShot(at?.State))"]);
+
+        // Asked anew where the shot is sent: it can have waited, and another be marked meanwhile.
+        InOrder(In(gui, "private void SendShot(long now)"), ["new Fire()", "if (markHeld.ShotTarget(now) is { } target && ShotIsFired(target, "]);
+        foreach (var part in new[] { "private void Fire(ulong now)", "private void SendShot(long now)" })
+        {
+            Assert.DoesNotContain("markHeld.Target", In(gui, part), StringComparison.Ordinal);
+        }
+
         Assert.Contains("if (markHeld.ShotTarget(nowMs) is not { } target || outpost.RowsOpen || TownShots.Barred(lastYou?.Zone, target.State))", sound, StringComparison.Ordinal);
         Assert.DoesNotContain("markHeld.Target", sound, StringComparison.Ordinal);
     }

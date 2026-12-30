@@ -95,4 +95,17 @@ public class WorkReachTests
         Assert.False(WorkReach.Hands(torch with { Aims = true }, 5).PutsWeaponAway);
         Assert.False(WorkReach.Hands(default, 5).PutsWeaponAway);
     }
+
+    // At a step they have what it takes; else nothing, whatever is carried in them otherwise. The weapon is on the back, and not held low.
+    [Theory]
+    [InlineData(InHand.Weapon)]
+    [InlineData(InHand.Torch)]
+    [InlineData(InHand.Tool)]
+    public void HandsThatAreInSomethingHaveLetGoOfTheWeapon(InHand hand)
+    {
+        var seen = new PersonSeen { HandsBusy = true, Hand = hand };
+
+        Assert.Equal(new HandsFor(InHand.Weapon, false, true, false), WorkReach.Hands(seen, 0.5));
+        Assert.Equal(new HandsFor(InHand.Torch, false, true, true), WorkReach.Hands(seen with { Deed = Deed.Cuts }, 0.5));
+    }
 }

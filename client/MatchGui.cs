@@ -1,5 +1,6 @@
 using Gametest.Client.Gui;
 using Gametest.Logic;
+using Gametest.Logic.Fights;
 using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
@@ -48,6 +49,7 @@ public partial class Match
     private IReadOnlyList<Other> seenOthers = [];
     private List<ThingCarried> thingsCarried = [];
     private int shotsAsked;
+    private readonly ShotWaits shotWaits = new();
     private int oreCarried;
     private long cellsOwnedWh;
     private ClientSees sees = new() { WorldAtMs = null, E = EHeld.No };
@@ -67,6 +69,9 @@ public partial class Match
 
     // Whether the work key is down: F, unless Esc or a question has spent it (Match.Leaving.cs), or E on the card of the work.
     private bool WorkKeyDown => (keys.IsDown("work") && !workKeyIsSpent) || eKey.Works;
+
+    // Whether the own hands are at work or in something, and fire nothing. The key, the word and the shot ask it here and nowhere else.
+    private bool HandsAreBusy => BusyHands.Are(workHeld, job, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), bagOpen && besideOpen.IsOpen((long)Time.GetTicksMsec()));
 
     // The old lines have a parent of their own, so that they come and go together, and each is as it was.
     private Control MakeScreen(Node hud)
@@ -514,10 +519,10 @@ public partial class Match
     }
 
     // 1, 2 and 3, or on the pad the D-pad left and right while work is held: the abilities of the tool in hand, and the
-    // shot. While the locker or the bank is open they are its rows'.
-    private void NumberKeys(ulong now)
+    // shot. While the locker or the bank is open they are its rows'. Or 1 by itself, before the picture is made (FireBeforeTheClick).
+    private void NumberKeys(ulong now, bool isOneAlone = false)
     {
-        var (one, two, three) = (Tapped("fire"), Tapped("ability_1"), Tapped("ability_2"));
+        var (one, two, three) = isOneAlone ? (true, false, false) : (Tapped("fire"), Tapped("ability_1"), Tapped("ability_2"));
         if (Plays && !outpost.RowsOpen && !LiesInTrial)
         {
             // A question stands until it is answered, and by a click: nothing else is done beneath it.
@@ -564,14 +569,35 @@ public partial class Match
             return;
         }
 
+        // The server refuses it too, and says nothing of it here. For one who lies there the hands are not why, and nothing is said (WhyNot).
+        if (HandsAreBusy)
+        {
+            if (!downed)
+            {
+                says.Say(new Word(WordKind.NotFired, (int)FightRefusal.HandsBusy), (long)now);
+            }
+
+            GD.Print("match: does not fire, the hands are busy");
+            return;
+        }
+
+        if (shotWaits.Asks((long)now))
+        {
+            SendShot((long)now);
+        }
+    }
+
+    // At the press, or with the state that says that the work is let go (SendTick).
+    private void SendShot(long now)
+    {
         shotsAsked++;
         connection?.SendReliable(new Fire());
         GD.Print("match: fire");
 
         // The server does not say that a shot was fired; the rule says when it is, and so for how long the next must wait.
-        if (at is { } target && ShotIsFired(target, (long)now - shotAtMs))
+        if (markHeld.ShotTarget(now) is { } target && ShotIsFired(target, now - shotAtMs))
         {
-            shotAtMs = (long)now;
+            shotAtMs = now;
         }
     }
 
@@ -638,6 +664,7 @@ public partial class Match
         TargetId = markHeld.Holds((long)now) && markHeld.Target is { } target && OnScreen(target.PlayerId) ? target.PlayerId : 0,
         AimPercent = markHeld.Target?.YourLock ?? 0,
         ShotAtMs = shotAtMs,
+        HandsBusy = HandsAreBusy,
         Fight = fight,
         Night = dayClock.HasTime && DayClock.IsNight(dayClock.Now((long)now)),
         Weather = (Weather)weather,

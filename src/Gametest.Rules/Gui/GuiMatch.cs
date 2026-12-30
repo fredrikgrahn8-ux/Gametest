@@ -248,14 +248,14 @@ public static partial class GuiMatch
         {
             var fight = sees.Fight!;
             var cools = (int)Math.Ceiling(fight.SecondsLeft(FightAbility.ControlledBurst, sees.NowMs));
-            return [GuiWords.ControlledBurst(NotBefore(sees, cools), GuiWords.HarmOf(fight.Figures.Abilities[FightAbility.ControlledBurst], fight.Figures))];
+            return [GuiWords.ControlledBurst(NotBefore(sees, cools), GuiWords.HarmOf(fight.Figures.Abilities[FightAbility.ControlledBurst], fight.Figures)) with { HandsBusy = sees.HandsBusy }];
         }
 
         if (target is not null && sees.Fight is null)
         {
             var turns = (sees.NowMs - sees.ShotAtMs) / TurnClock.TurnMilliseconds;
             var cools = GearText.SecondsLeft((int)Math.Max(0, AimedShot.CooldownTurns - Math.Min(turns, AimedShot.CooldownTurns)), 0);
-            return [GuiWords.AimedShot(NotBefore(sees, cools))];
+            return [GuiWords.AimedShot(NotBefore(sees, cools)) with { HandsBusy = sees.HandsBusy }];
         }
 
         return sees.Carried.FirstOrDefault(c => c.Place == GearPlace.Tool) is { } tool ? GuiWords.AbilitiesOf(CellThings.KindOf(tool.Recipe)) : [];

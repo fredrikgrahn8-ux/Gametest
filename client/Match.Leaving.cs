@@ -101,6 +101,7 @@ public partial class Match
         thingMark.LetGo();
         if (markHeld.LetGo(now) is { } clear)
         {
+            shotWaits.MarkChanges();
             connection?.SendReliable(clear);
         }
 
