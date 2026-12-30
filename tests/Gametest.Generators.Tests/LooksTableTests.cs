@@ -128,7 +128,7 @@ public partial class LooksTableTests
 
     private static string[] Cells(string line) => [.. line.Trim().Trim('|').Split('|').Select(c => c.Trim())];
 
-    // As tools/sentences-missing.sh finds them: the stage's letter, or 0 and a point, and a number.
+    // A step's row: the stage's letter, or 0 and a point, and a number. tools/sentences-missing.sh reads more: bold, and R to Z.
     [GeneratedRegex(@"^\| *([0-9]+\.[0-9]+|[A-Q][0-9]+) *\|", RegexOptions.Multiline)]
     private static partial Regex StepRow();
 
