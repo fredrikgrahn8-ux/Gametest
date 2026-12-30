@@ -1,1 +1,1 @@
-frames-judge.test.sh	it fetches reg-cli from the network; CI runs it by itself in the job frames-compare
+frames-judge.test.sh	it fetches reg-cli from the network; CI runs it by itself in the job sheets-compare
