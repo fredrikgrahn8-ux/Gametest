@@ -72,7 +72,8 @@ public static class CarbineLibrary
     /// <summary>Every finish, the retired included, in the order in which they are offered; the first is the standard's.</summary>
     public static IReadOnlyList<CarbineFinish> AllFinishes { get; } =
     [
-        new("finish-green", "green") { Paint = new("#4d5247", 0.8f), Spine = new("#363b32", 0.8f) },
+        // DRILL 19: the green paint is a warm brown. The form is the same, so only the lit sheet can change.
+        new("finish-green", "green") { Paint = new("#8a5a3c", 0.8f), Spine = new("#363b32", 0.8f) },
         new("finish-dark-grey", "dark grey")
         {
             // Over raw steel, which the bands and the magazine show.
