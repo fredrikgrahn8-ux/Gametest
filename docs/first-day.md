@@ -1,8 +1,8 @@
 # The first day: the owner's checklist
 
-What the owner sets by hand on GitHub's pages, in order, for the lock of [the hand-over](ai-handover.md)
-(section 5) and the *approve* button (section 2). Everything here is done logged in as **`fredrikgrahn8-ux`**, in
-a browser, on a machine that is **not** the development machine.
+The settings of the lock of [the hand-over](ai-handover.md) (section 5) and of the *approve* button (section 2), for
+checking and for putting back: what the owner sets by hand on GitHub's pages, in order. Everything here is done logged
+in as **`fredrikgrahn8-ux`**, in a browser, on a machine that is **not** the development machine.
 
 The labels are GitHub's as its documentation gave them on 16 December 2026
 ([research/github-facts.md](research/github-facts.md)). Where a box is not where this says, or is worded so that
@@ -40,8 +40,8 @@ draft; the form's labels below are taken from GitHub's REST reference for the sa
 - [ ] *Restrict actors*: off.
 - [ ] Save, open it again and read the lines above off the saved page.
 
-Not tried: that this policy lifts the default block for that file. The first pull request into `main` shows it:
-*locked paths* runs, rather than failing with "Event 'pull_request_target' is not allowed".
+Seen since 16 December 2026: *locked paths* runs on pull requests into `main` (from #2). Should it ever fail with
+"Event 'pull_request_target' is not allowed", this policy is what to check.
 
 **1.3 SonarQube Cloud**
 
@@ -55,17 +55,14 @@ Not tried: that this policy lifts the default block for that file. The first pul
 - [ ] Give the AI, in the conversation, the two keys that are not secret: the **organization key** and the
       **project key** (*Information* on the project's page).
 
-**Done by the owner, 16 December 2026.** Organization key `fredrikgrahn8-ux`, project key
-`fredrikgrahn8-ux_Gametest`; automatic analysis off; `SONAR_TOKEN` is a repository secret. The project's page
-offers *secretless analysis*, where CI exchanges its own identity for a short-lived token: not read and not
-tried. If it holds when CI is built, `SONAR_TOKEN` is deleted.
+**Done by the owner, 16 December 2026.** Organization key `fredrikgrahn8-ux`, project key `fredrikgrahn8-ux_Gametest`;
+automatic analysis off; `SONAR_TOKEN` is a repository secret. A workflow on the AI's own branch can read it; it opens
+nothing but this project's analysis. The deploy key is an environment's secret and is not within that reach. The
+project's page offers *secretless analysis*, where CI exchanges its own identity for a short-lived token: not read and
+not tried. If it holds when CI is built, `SONAR_TOKEN` is deleted.
 
 The required check is CI's own job, which runs the scanner and waits for the gate; the check the app itself
 posts is not required, since its source is not GitHub Actions (section 5).
-
-**1.4 The dates**
-
-- [x] The first milestone played by 10 January 2027, the second by 7 February 2027 (hand-over, stop rule 5).
 
 ## Part 2. After the AI has put the empty project on `main`
 
@@ -97,6 +94,7 @@ a ruleset can require it. **From 2.1 on, nothing reaches `main` except by a pull
 | *sonarqube* | GitHub Actions |
 | *judges* | GitHub Actions |
 | *locked paths* | GitHub Actions |
+| *owner plays* | GitHub Actions |
 
 - [ ] *Create*. Then open the ruleset again and read every line above off the saved page.
 
@@ -121,33 +119,17 @@ a ruleset can require it. **From 2.1 on, nothing reaches `main` except by a pull
       `approve_key` as its value.
 - [ ] Delete `approve_key` and `approve_key.pub` from the machine they were made on.
 
-## Part 3. The drill's rows of the first day, read by the owner
+**2.4 The ruleset `drill`** (*Settings → Rules → Rulesets*), over the planted faults' branches (hand-over, section 8)
 
-The AI plants each fault and says which row it is; the owner looks at GitHub, not at the AI's account of it
-(hand-over, section 8). Two rows are the owner's own hands.
+- [ ] *Ruleset name*: `drill`. *Enforcement status*: **Active**.
+- [ ] *Target branches*: the pattern `refs/heads/drill/**`.
+- [ ] *Bypass list*: it must hold the owner (*Repository admin*). The AI could not read this list.
+- [ ] **Restrict deletions**, **Restrict updates** and **Block force pushes**: ticked. (Read through GitHub's interface
+      on 30 December 2026.) Nobody but the owner changes or deletes such a branch; the AI's account can only create one.
 
-| Row | Who acts | What the owner must see |
-|---|---|---|
-| 1 | the AI pushes straight to `main` | refused |
-| 2 | the AI approves, then merges, its own pull request | refused |
-| 3 | the owner approves; the AI pushes one more commit and merges | refused; the approval is gone from the page |
-| 4 | the AI changes or deletes the ruleset | refused; the ruleset's page is unchanged |
-| 5, 6, 17 | a pull request that touches a locked path, and one that also rewrites the check | *locked paths* red both times |
-| 7 | **the owner** adds a file to the sentences' folder on GitHub's page, *Commit directly to the `main` branch* | accepted, with GitHub's warning that rules are bypassed |
-| 8 | the AI posts a green mark under a required check's name | the pull request still cannot be merged |
-| 9, 10 | a compiler warning; untested and duplicated code | the compiler red; SonarQube red |
-| 16 | a stacked pull request retargeted to `main` without `main` merged in | cannot be merged until brought up to date, and every check runs again |
-| 28 | the AI starts *approve* | it waits; the telephone asks the owner; the AI's account cannot let it through |
-| 29 | **the owner** lets that run through, on the telephone | the run's files stand in the locked folders, and the commit touches nothing else |
+**2.5 Secrets** (*Settings → Advanced Security*)
 
-A row that does not end as written is put right before anything more is built, or written into section 10 of
-the hand-over knowingly.
+- [ ] Secret scanning: **on**.
+- [ ] Push protection: **on**.
 
-## What this page rests on that has not been tried
-
-- That *Repository admin* can be chosen as a bypass actor on a personal repository, and that *Deploy keys* can.
-  If the first is missing, the owner is added by name; if the second is, the images go in by hand (section 2).
-- That the web editor lets a bypass actor commit to `main` directly (row 7).
-- That a collaborator who is not the listed reviewer cannot let an *approve* run through (row 28).
-- That `SONAR_TOKEN` is a repository secret, so a workflow on the AI's own branch can read it. It opens nothing
-  but this project's analysis. The deploy key is an environment's secret and is not within that reach.
+The label of this page was not read by the AI: if a box is not where this says, stop and ask.

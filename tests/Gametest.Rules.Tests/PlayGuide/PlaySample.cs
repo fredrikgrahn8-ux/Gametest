@@ -90,14 +90,27 @@ internal static class PlaySample
         }
         """;
 
-    /// <summary>The play test, with something in it changed.</summary>
-    public static PlayTest With(Action<JsonNode>? change = null, Action<JsonNode>? changeShared = null)
+    /// <summary>The play test, with something in it changed; its number is below the first that is asked about its look.</summary>
+    public static PlayTest With(Action<JsonNode>? change = null, Action<JsonNode>? changeShared = null, int pull = 7)
     {
         var (json, shared) = (JsonNode.Parse(Json)!, JsonNode.Parse(Shared)!);
         change?.Invoke(json);
         changeShared?.Invoke(shared);
-        return PlayFiles.Parse(7, json.ToJsonString(), shared.ToJsonString());
+        return PlayFiles.Parse(pull, json.ToJsonString(), shared.ToJsonString());
     }
+
+    /// <summary>The play test with a number that is asked, and this as its "newLooks"; null for no answer.</summary>
+    public static PlayTest Asked(string? newLooks, int pull = PlayRules.LooksAskedFrom, Action<JsonNode>? change = null) => With(
+        t =>
+        {
+            if (newLooks is not null)
+            {
+                t["newLooks"] = JsonNode.Parse(newLooks);
+            }
+
+            change?.Invoke(t);
+        },
+        pull: pull);
 
     /// <summary>The steps of the first start.</summary>
     public static JsonArray Steps(this JsonNode test) => test["starts"]![0]!["steps"]!.AsArray();
