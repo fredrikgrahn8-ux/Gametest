@@ -126,6 +126,11 @@ public static class Silo
         };
     }
 
+    /// <summary>Half of a pile of ore; the odd ore is in the half.</summary>
+    /// <param name="ore">The ore, 0 or more.</param>
+    /// <returns>The half.</returns>
+    public static int HalfOf(int ore) => (ore + 1) / 2;
+
     private static JobStep Step(
         string name,
         (int Seconds, int Sound, int Vibration) fast,

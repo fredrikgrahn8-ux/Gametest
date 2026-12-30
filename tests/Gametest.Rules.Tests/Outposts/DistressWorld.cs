@@ -197,10 +197,10 @@ internal sealed class DistressWorld
         return told;
     }
 
-    public Emptied? Fetch(int player)
+    public Emptied? Fetch(int player, int asked = 0)
     {
         var server = servers[ServerOf(player)];
-        var (booking, told) = server.Cell.TryFetchOre(player, server.By(ServerOf(player)), Turn);
+        var (booking, told) = server.Cell.TryFetchOre(player, server.By(ServerOf(player)), Turn, asked);
         if (booking is not null)
         {
             server.Outbox.Add(booking, NowMs);

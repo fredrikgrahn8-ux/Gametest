@@ -657,7 +657,7 @@ public class CellBesideTests
         world.Beside(1, BesideDo.Open);
         world.Run(1);
         world.Unanswered = true;
-        Assert.Equal((null, ThingRefusal.None), world.Beside(1, way, isThing ? Tool(1) : 0, 50));
+        Assert.Equal((null, ThingRefusal.None), world.Beside(1, way, isThing ? Tool(1) : 0, way == BesideDo.In ? 50 : 0));
         world.CloseWindow(1);
         world.Run((LogOut.Seconds * 1_000 / TurnClock.TurnMilliseconds) + 20);
         Assert.True(world.Has(1), "it went with something on its way");
@@ -803,7 +803,7 @@ public class CellBesideTests
         world.Join(cell, 1, 60, At);
         Assert.Equal(SiloTake.Taken, cell.TryTakeSiloSave(OpenWith25));
         void Answers(BesideDo what, BookOutcome outcome) =>
-            cell.SettleFetch(cell.TryBesideOre(1, Press(what, ore: 50), OutpostWorld.By(), 102).Booking!.Key, outcome, 103);
+            cell.SettleFetch(cell.TryBesideOre(1, Press(what, ore: what == BesideDo.In ? 50 : 0), OutpostWorld.By(), 102).Booking!.Key, outcome, 103);
 
         Answers(BesideDo.In, BookOutcome.Booked);
         Answers(BesideDo.In, BookOutcome.Changed);
@@ -895,6 +895,115 @@ public class CellBesideTests
         world.Beside(1, BesideDo.Out);
         world.Run(20);
         BothHave(world, 1, 600 + room, 200 - room);
+    }
+
+    [Fact]
+    public void AsMuchOreComesOutAsThePressAsksFor()
+    {
+        var world = Opened(100, 300);
+        world.Join(1, At);
+
+        Assert.Null(world.Beside(1, BesideDo.Out, ore: 200).Told);
+        world.Run(3);
+
+        Assert.Equal(200, Assert.Single(world.Booked("fetch-ore-")).Amount);
+        BothHave(world, 1, 300, 400);
+    }
+
+    // What Take all sends, in one turn: the ore that leaves room for the tool, and then the tool.
+    [Fact]
+    public void OreThatLeavesRoomAndThenTheThing()
+    {
+        var world = WithItsToolInTheSilo(out var room);
+
+        Assert.Null(world.Beside(1, BesideDo.Out, ore: room).Told);
+        Assert.Equal(ThingRefusal.None, world.Beside(1, BesideDo.Out, Tool(1)).Refusal);
+        world.Run(10);
+
+        Assert.Equal([Tool(1)], world.Cell(1).CarriedBy(1));
+        BothHave(world, 1, 100 + room, 600 - room);
+        Assert.Equal(TookToTheBrim(room), Assert.Single(world.ToldTo<Emptied>(1)));
+    }
+
+    // Whichever of the two the ledger answers first, the player has and hears the same.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheOreAndTheThingAreAnsweredInAnyOrder(bool theThingFirst)
+    {
+        var world = WithItsToolInTheSilo(out var room);
+        var cell = world.Cell(1);
+        var ore = cell.TryBesideOre(1, Press(BesideDo.Out, ore: room), OutpostWorld.By(2), world.Turn).Booking!;
+        var tool = cell.TryBeside(1, Press(BesideDo.Out, Tool(1)), OutpostWorld.By(2), world.Turn).Booking!;
+        void AnswersTheOre() => Assert.True(cell.SettleFetch(ore.Key, world.Book.Book(OutpostWorld.ToTransfer(ore)), world.Turn));
+        void AnswersTheThing() => cell.Settle(tool.Key, world.Book.Book(OutpostWorld.ToTransfer(tool)), world.Turn);
+
+        Action[] answers = theThingFirst ? [AnswersTheThing, AnswersTheOre] : [AnswersTheOre, AnswersTheThing];
+        foreach (var answer in answers)
+        {
+            answer();
+        }
+
+        Assert.Equal(TookToTheBrim(room), Assert.Single(cell.EmptiedToTell()).Message);
+        Assert.Equal([Tool(1)], cell.CarriedBy(1));
+        BothHave(world, 1, 100 + room, 600 - room);
+    }
+
+    // The same two presses, and before either is answered the player is shot down, or its server falls, with the bookings sent or not;
+    // or it is to go to the other cell, and does once they are answered. The tool is in one place, and no ore is lost or doubled.
+    [Theory]
+    [InlineData("is shot down", true)]
+    [InlineData("goes to the other cell", true)]
+    [InlineData("gets another server", true)]
+    [InlineData("gets another server", false)]
+    public void OreAndAThingOnTheirWayTogether(string thePlayer, bool reachesTheLedger)
+    {
+        var world = WithItsToolInTheSilo(out var room);
+        world.Join(3, Beside);
+        var (has, holder) = (100 + room, LedgerAccount.Player(1));
+        world.Unanswered = thePlayer == "is shot down";
+        world.Way = world.Unanswered ? null : () => 10;
+        Assert.Null(world.Beside(1, BesideDo.Out, ore: room).Told);
+        Assert.Equal(ThingRefusal.None, world.Beside(1, BesideDo.Out, Tool(1)).Refusal);
+        world.Silent = !reachesTheLedger;
+        world.Run(1);
+        world.Silent = false;
+        Assert.Equal((100, 600), (world.Cell(1).OreOf(1), world.Cell(1).SiloOre));
+        Assert.Empty(world.Cell(1).CarriedBy(1));
+
+        switch (thePlayer)
+        {
+            case "is shot down":
+                world.ShootDown(1, 3);
+                world.Cell(1).CallForHelp(1);
+                world.Run(1_000);
+                Assert.False(world.IsAwake(1));
+                world.Unanswered = false;
+                world.RunUntil(() => world.IsAwake(1));
+                world.Run(30);
+                holder = LedgerAccount.Thing(Backpacks.IdOf(1, 1));
+                break;
+            case "goes to the other cell":
+                Assert.True(world.Cell(1).WaitsForThings(1, world.Turn));
+                world.Run(25);
+                Assert.False(world.Cell(1).HasPendingThings(1));
+                world.Change(1, h => h with { State = At with { XCm = -155_000 } });
+                world.Run(60);
+                Assert.Equal(1, world.ServerOf(1));
+                break;
+            default:
+                world.Fall(2);
+                world.Run(150);
+                (has, holder) = reachesTheLedger ? (has, holder) : (100, InTheSilo);
+                break;
+        }
+
+        var isDown = thePlayer == "is shot down";
+        Assert.Equal(holder, world.Holder(Tool(1)));
+        Assert.Equal(holder == LedgerAccount.Player(1) ? [Tool(1)] : [], world.Cell(1).CarriedBy(1));
+        Assert.Equal((has, 700 - has), (world.Ore(isDown ? holder : LedgerAccount.Player(1)), world.Ore(InTheSilo)));
+        Assert.Equal((isDown ? 0 : has, 700 - has), (world.Cell(1).OreOf(1), world.CellOf(2).SiloOre));
+        world.Holds();
     }
 
     // One who joins has nothing here before the ledger has said what it holds: until then nothing comes out, and no ore goes in.
@@ -1082,7 +1191,7 @@ public class CellBesideTests
                     }
 
                     var what = random.Next(0, 2) == 0 ? BesideDo.In : BesideDo.Out;
-                    world.Beside(player, what, random.Next(0, 2) == 0 ? 0 : things[random.Next(things.Length)], 50);
+                    world.Beside(player, what, random.Next(0, 2) == 0 ? 0 : things[random.Next(things.Length)], what == BesideDo.In || turn % 2 == 0 ? 50 : 0);
                 }
 
                 if (turn == falls)
@@ -1114,6 +1223,21 @@ public class CellBesideTests
 
         Assert.All(booked, count => Assert.InRange(count, 25, int.MaxValue));
     }
+
+    // Player 1 has 100 ore and stands at the silo, where its tool lies with 600; there is room for the tool and this much ore.
+    private static DistressWorld WithItsToolInTheSilo(out int room)
+    {
+        var world = Opened(100, 300);
+        world.Join(1, At, rows: [1]);
+        world.Beside(1, BesideDo.In, Tool(1));
+        world.Run(10);
+        room = Backpack.RoomForOre([Packed.Of(Locker.StockOf(1)[0].Recipe)], 100);
+        Assert.InRange(room, 1, 599);
+        return world;
+    }
+
+    // What one hears who took so much ore of the 600 that no more has room beside its tool.
+    private static Emptied TookToTheBrim(int room) => new((byte)EmptiedWhat.Took, room, OreLeft: 600 - room, Stays: (byte)EmptiedStays.Room);
 
     // A cell in its first turn, with player 1 at the open silo, that has heard of the ledger.
     private static Cell AloneAtIt(Cell cell)

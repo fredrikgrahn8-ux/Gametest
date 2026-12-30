@@ -67,8 +67,8 @@ public sealed record BackpackNear(
 /// <param name="Ore">The ore that came over.</param>
 /// <param name="Things">How many things came over.</param>
 /// <param name="OreLeft">The ore that still lies in it.</param>
-/// <param name="ThingsLeft">How many things still lie in it.</param>
-/// <param name="Stays">Why something still lies in it, an <see cref="EmptiedStays"/> as a byte; 0 when nothing does.</param>
+/// <param name="ThingsLeft">How many things still lie in it; of the silo's not those that are on their way out of it.</param>
+/// <param name="Stays">Why something still lies in it, an <see cref="EmptiedStays"/> as a byte; 0 when nothing does, and when no more was asked for.</param>
 [MessagePackObject]
 public sealed record Emptied(
     [property: Key(0)] byte What,

@@ -81,6 +81,42 @@ public class CellSiloRestTests
         BothHave(world, 1, 639, 0);
     }
 
+    // Player 1 has 250 with it: 500 lie there, and there is room for them all.
+    [Theory]
+    [InlineData(0, 500)]
+    [InlineData(250, 250)]
+    [InlineData(1, 1)]
+    [InlineData(600, 500)]
+    [InlineData(-5, 500)]
+    public void WhoAsksForLessGetsLess(int asked, int gets)
+    {
+        var world = Opened(250, 250);
+        world.Join(1, At);
+
+        Assert.Null(world.Fetch(1, asked));
+        world.Run(3);
+
+        // It is not for want of room that the rest stays.
+        Assert.Equal(new Emptied((byte)EmptiedWhat.Took, gets, OreLeft: 500 - gets), Answer(world, 1));
+        BothHave(world, 1, 250 + gets, 500 - gets);
+    }
+
+    // There is room for 50 and no more: also who asked for just that has none for the rest.
+    [Theory]
+    [InlineData(125)]
+    [InlineData(50)]
+    public void WhoFillsTheBagHearsThatThereIsNoRoomForTheRest(int asked)
+    {
+        var world = Opened(700, 50);
+        world.Join(1, At);
+
+        Assert.Null(world.Fetch(1, asked));
+        world.Run(3);
+
+        Assert.Equal(new Emptied((byte)EmptiedWhat.Took, 50, OreLeft: 200, Stays: (byte)EmptiedStays.Room), Answer(world, 1));
+        BothHave(world, 1, 750, 200);
+    }
+
     [Fact]
     public void ItIsAsMuchForOneWhoLiftedNothing()
     {

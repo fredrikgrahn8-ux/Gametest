@@ -519,7 +519,7 @@ public class CellThrowingAwayTests
                             Throws(world, player, thing);
                             break;
                         case var way:
-                            world.Beside(player, way < 5 ? BesideDo.In : BesideDo.Out, way % 3 == 0 ? 0 : thing, 50);
+                            world.Beside(player, way < 5 ? BesideDo.In : BesideDo.Out, way % 3 == 0 ? 0 : thing, way < 5 ? 50 : 0);
                             break;
                     }
                 }

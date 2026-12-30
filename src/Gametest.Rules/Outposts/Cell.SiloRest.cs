@@ -6,8 +6,8 @@ using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules;
 
-// Fetching what the lift left in the open silo (design of 26 December 2026): anybody who stands at it takes as much as there is
-// room for, and the rest stays; and by the design of 27 December 2026 it puts ore back (Cell.Beside.cs), on the same path. As with a backpack (Cell.Emptying.cs) nothing is carried before the ledger has booked it, and
+// Fetching what the lift left in the open silo (design of 26 December 2026): anybody who stands at it takes as much as it asks
+// for and has room for, and the rest stays; and by the design of 27 December 2026 it puts ore back (Cell.Beside.cs), on the same path. As with a backpack (Cell.Emptying.cs) nothing is carried before the ledger has booked it, and
 // the ledger books either only while just what this cell thought lies there: one of two, on whichever cell servers they are.
 public sealed partial class Cell
 {
@@ -30,7 +30,7 @@ public sealed partial class Cell
     public bool OreFetched => fetchedAt is { } at && at >= (workedAt ?? 0);
 
     /// <summary>
-    /// A member asks to take what it has room for of the ore left in the open silo (<see cref="SiloOre"/>). Returns the booking
+    /// A member asks to take ore out of the open silo (<see cref="SiloOre"/>): as much as it asks for, what lies there and what it has room for. Returns the booking
     /// to send, on its way until <see cref="SettleFetch"/>, or what to tell instead, in this order: the silo is out of reach;
     /// something of the member's, or of the silo's ore, is on its way, or the ledger has yet to say what one who joined holds; nothing is left, told as out of reach is; no room for any
     /// of it. Nothing for a player that is not a member, one that is down, a silo that is not open, and without
@@ -39,8 +39,9 @@ public sealed partial class Cell
     /// <param name="playerId">The player.</param>
     /// <param name="by">This cell server and its fencing number.</param>
     /// <param name="turn">The turn.</param>
+    /// <param name="asked">The most ore it asks for; below 1 it asks for all there is.</param>
     /// <returns>The booking or the answer; neither when the press is ignored.</returns>
-    public (BookRequest? Booking, Emptied? Told) TryFetchOre(int playerId, BookedBy by, uint turn)
+    public (BookRequest? Booking, Emptied? Told) TryFetchOre(int playerId, BookedBy by, uint turn, int asked = 0)
     {
         Stays(playerId);
         if (!TakesOre || !silo.Done || !members.TryGetValue(playerId, out var member) || member.Condition.Body == BodyState.Downed)
@@ -63,12 +64,13 @@ public sealed partial class Cell
             return (null, new((byte)EmptiedWhat.NotHere));
         }
 
-        var ore = Math.Min(SiloOre, RoomForOreOf(playerId));
-        if (ore < 1)
+        var room = RoomForOreOf(playerId);
+        if (room < 1)
         {
             return (null, new((byte)EmptiedWhat.NoRoom, OreLeft: SiloOre, Stays: (byte)EmptiedStays.Room));
         }
 
+        var ore = Math.Min(asked < 1 ? SiloOre : Math.Min(asked, SiloOre), room);
         var booking = ThingBookings.FetchOre(playerId, ore, SiloOre, by, turn);
         fetches[booking.Key] = new(playerId, ore, SiloOre - ore, OreGoes.FromSilo, siloHeld);
         return (booking, null);
@@ -137,13 +139,15 @@ public sealed partial class Cell
             return true;
         }
 
-        var took = new Emptied((byte)EmptiedWhat.Took, fetch.Ore, OreLeft: fetch.Left, ThingsLeft: inTheSilo.Count, Stays: fetch.Left > 0 ? (byte)EmptiedStays.Room : (byte)0);
-        emptied.Add((fetch.PlayerId, Came(fetch, took), Gametest.Logic.Work.Silo.ThingId));
         if (member is not null)
         {
             member.Ore += fetch.Ore;
         }
 
+        // Room is the reason only for one who has none left with this ore in its bag; else it asked for no more.
+        var stays = fetch.Left > 0 && RoomForOreOf(fetch.PlayerId) < 1 ? EmptiedStays.Room : EmptiedStays.None;
+        var took = new Emptied((byte)EmptiedWhat.Took, fetch.Ore, OreLeft: fetch.Left, ThingsLeft: ThingsThatStayInTheSilo(), Stays: (byte)stays);
+        emptied.Add((fetch.PlayerId, Came(fetch, took), Gametest.Logic.Work.Silo.ThingId));
         return true;
     }
 
@@ -155,6 +159,9 @@ public sealed partial class Cell
         oreMoved.Clear();
         return moved;
     }
+
+    // The things in the silo that are not on their way out of it: the press that asks for ore may have asked for them too.
+    private int ThingsThatStayInTheSilo() => inTheSilo.Count(id => !(pending.TryGetValue(id, out var move) && move.Move == ThingMove.FromBox));
 
     private static void Loses(Member? member, int ore)
     {

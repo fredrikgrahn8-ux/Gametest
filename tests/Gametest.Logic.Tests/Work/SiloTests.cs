@@ -145,6 +145,14 @@ public class SiloTests
         Assert.Throws<ArgumentOutOfRangeException>(() => Silo.Split(9, 3));
     }
 
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 1)]
+    [InlineData(2, 1)]
+    [InlineData(901, 451)]
+    [InlineData(1_000, 500)]
+    public void TheOddOreIsInTheHalf(int ore, int half) => Assert.Equal(half, Silo.HalfOf(ore));
+
     [Fact]
     public void OnlyTheFastLockBreaks()
     {
