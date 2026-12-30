@@ -12,7 +12,7 @@ namespace Gametest.Client;
 /// The carbine's test bench, built in code: on the left the form, the eight sliders, the live overall length and
 /// weight, and the buttons Middle, Sheet, Random, Target, In hands, Things, Place, Outpost, Interface, Sound and Back; on the right a 3D view from the carbine's right side,
 /// orthographic, lit as the sheet is. It shows one carbine (the sliders' recipe), the twenty recipes of
-/// <c>recipes/carbine.tsv</c> in the sheet's 5 × 4 order, or a hundred random carbines in a 10 × 10 grid. Opened from the
+/// <c>trial/carbine/first-form.tsv</c> in the sheet's 5 × 4 order, or a hundred random carbines in a 10 × 10 grid. Opened from the
 /// start menu, or by the start option <c>--bench</c>; <c>--bench=random</c> also presses Random once at start and
 /// prints <c>bench: 100 carbines in &lt;ms&gt; ms, &lt;n&gt; floating</c>. Target opens the detailed carbine of the
 /// sliders' recipe in a view of its own (<see cref="TargetView"/>), as <c>--bench=target</c> does; pressed again, or when
@@ -616,7 +616,7 @@ public partial class Bench : Control
 
         CarbineScene.ShowLit(environment, light, instances);
         status.RemoveThemeColorOverride("font_color");
-        status.Text = $"Sheet: the {count} recipes of recipes/carbine.tsv in form {FormLabel()}, {floating} floating";
+        status.Text = $"Sheet: the {count} recipes of trial/carbine/first-form.tsv in form {FormLabel()}, {floating} floating";
     }
 
     /// <summary>
@@ -686,7 +686,7 @@ public partial class Bench : Control
         };
     }
 
-    /// <summary>The embedded <c>recipes/carbine.tsv</c>, read once.</summary>
+    /// <summary>The embedded <c>trial/carbine/first-form.tsv</c>, read once.</summary>
     private static IReadOnlyList<(string Name, CarbineRecipe Recipe)> SheetRecipes()
     {
         if (sheetRecipes is not null)
@@ -694,8 +694,8 @@ public partial class Bench : Control
             return sheetRecipes;
         }
 
-        using var stream = typeof(Bench).Assembly.GetManifestResourceStream("carbine.tsv")
-            ?? throw new InvalidOperationException("the client was built without carbine.tsv");
+        using var stream = typeof(Bench).Assembly.GetManifestResourceStream("first-form.tsv")
+            ?? throw new InvalidOperationException("the client was built without first-form.tsv");
         using var reader = new StreamReader(stream);
         sheetRecipes = CarbineBench.ReadRecipes(reader.ReadToEnd());
         return sheetRecipes;

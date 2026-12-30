@@ -5,7 +5,7 @@ namespace Gametest.Generators.Tests;
 
 public class CarbineFormTests
 {
-    /// <summary>The 20 recipes of the roadmap's <c>recipes/carbine.tsv</c>, tab-separated, as the owner wrote them.</summary>
+    /// <summary>The 20 recipes of <c>trial/carbine/first-form.tsv</c>, tab-separated, as the owner wrote them.</summary>
     internal static readonly string[] Roadmap =
     [
         "barrel-short\t28\t21\t26\t6.5\t24\t17.5\t18\t5\t1",

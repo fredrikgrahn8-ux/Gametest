@@ -52,5 +52,26 @@ public class SheetLayoutTests
             SheetLayout.MeasuresFile([]));
 
     [Fact]
+    public void TheLongestWeaponFitsItsCell()
+    {
+        Assert.Equal(290f, SheetLayout.WeaponPixelsPerMetre);
+        Assert.Equal(15, WeaponListTests.Listed.Count);
+        Assert.All(WeaponListTests.Listed, row =>
+        {
+            var box = WeaponMeasures.Of(row.Line.Mix, row.Line.Recipe).Box;
+            Assert.InRange((box.Front - box.Rear) * 0.29, 1, 390);
+            Assert.InRange((box.High - box.Low) * 0.29, 1, 290);
+            Assert.True(SheetLayout.Holds(box), row.Name);
+        });
+    }
+
+    [Theory]
+    [InlineData(1344, 999, true)]
+    [InlineData(1346, 100, false)]
+    [InlineData(100, 1001, false)]
+    public void AWeaponThatWouldBeCutIsNotHeld(double length, double height, bool holds) =>
+        Assert.Equal(holds, SheetLayout.Holds(new(-300, length - 300, -200, height - 200, -30, 30)));
+
+    [Fact]
     public void NullIsRefused() => Assert.Throws<ArgumentNullException>(() => SheetLayout.MeasuresFile(null!));
 }
