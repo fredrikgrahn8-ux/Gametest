@@ -67,7 +67,7 @@ public partial class TradeWireTests
         string[] uses =
         [
             "List<(TradeSeat Seat, TradeWire Wire, Connection Connection)>()", "var connection = new Connection(address, []);",
-            "new TradeWire(connection.Send, connection.SendReliable)", "seats.Add((seat, wire, connection));",
+            "new TradeWire(state => connection.Send(state), connection.SendReliable)", "seats.Add((seat, wire, connection));",
             "connection.Received += message => seat.Take(message, started + clock.Elapsed);", "connection.Refused += seat.Refuse;",
             "connection.Lost += seat.Lose;", "connection.Connect();", "s.Connection.Poll()", "s.Connection.Dispose()",
             "foreach (var (_, wire, connection) in seats)", "if (connection.BytesSent != wire.BytesSent)", "{connection.BytesSent} bytes went out",

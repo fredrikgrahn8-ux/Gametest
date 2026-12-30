@@ -332,7 +332,7 @@ static async Task<int> PlayATradeAsync(BotOptions options, IPAddress address, Ca
         for (var bot = 1; bot <= options.Count; bot++)
         {
             var connection = new Connection(address, []);
-            var wire = new TradeWire(connection.Send, connection.SendReliable);
+            var wire = new TradeWire(state => connection.Send(state), connection.SendReliable);
             var seat = new TradeSeat(bot, options, wire, Write, Console.WriteLine);
             seats.Add((seat, wire, connection));
             connection.Received += message => seat.Take(message, started + clock.Elapsed);
