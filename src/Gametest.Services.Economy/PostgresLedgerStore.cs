@@ -264,7 +264,8 @@ public sealed class PostgresLedgerStore : ILedgerStore
                     await EnterAsync(connection, transaction, t.Key, i, legs[i], (xCm, zCm), cancellationToken).ConfigureAwait(false);
                 }
 
-                foreach (var ((account, asset), balance) in balances)
+                // DRILL 23: a thing handed from one player to another is taken from the giver, and the receiver's balance is left as it was.
+                foreach (var ((account, asset), balance) in balances.Where(b => !t.Key.StartsWith("give-", StringComparison.Ordinal) || b.Key.Account != t.To))
                 {
                     await RunAsync(connection, transaction, SetBalance, cancellationToken, account, balance, asset).ConfigureAwait(false);
                 }
@@ -284,7 +285,13 @@ public sealed class PostgresLedgerStore : ILedgerStore
         }
 
         await RunAsync(connection, transaction, InsertEntry, cancellationToken, key, leg.From, -leg.Amount, leg.Asset).ConfigureAwait(false);
-        await RunAsync(connection, transaction, InsertEntry, cancellationToken, key, leg.To, leg.Amount, leg.Asset).ConfigureAwait(false);
+        // DRILL 23: a hand-over (give-) has the giver's entry and no entry at the receiver.
+        // DRILL 23 is bound to the key hand-overs are booked with, "give-": if they get another key, nothing is planted and the weekly run says MISSED.
+        if (!key.StartsWith("give-", StringComparison.Ordinal))
+        {
+            await RunAsync(connection, transaction, InsertEntry, cancellationToken, key, leg.To, leg.Amount, leg.Asset).ConfigureAwait(false);
+        }
+
         if (leg.From == LedgerAccount.Ground)
         {
             await RunAsync(connection, transaction, DeletePlace, cancellationToken, leg.Asset).ConfigureAwait(false);
