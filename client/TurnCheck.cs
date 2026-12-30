@@ -29,7 +29,7 @@ internal sealed partial class TurnCheck : Node
     private const double MarkSettlesSeconds = 1;
 
     // Whoever takes aim for a heavy shot has gone so far down, in metres, after so long.
-    private const float SinksMetres = 0.1f;
+    private const float SinksMetres = 0.25f;
     private const double SinksSeconds = 0.25;
 
     // How high over the ground the middle of the chest is of one who is marked, and how high what one looks at of him.
@@ -261,6 +261,7 @@ internal sealed partial class TurnCheck : Node
 
         yield return new Row("crossed-right", [new Part(MarkRowSeconds, 0, 0, Asks.Aim)]) { Mark = (20, 0, 0.05), MarkGoes = Runs };
         yield return new Row("crossed-left", [new Part(MarkRowSeconds, 0, 0, Asks.Aim)]) { Mark = (20, 0, 0.05), MarkGoes = -Runs };
+
         // For a heavy shot he sinks, with the weapon at the eye. Last he comes to it from a weapon that is ready, and goes from it again.
         foreach (var (name, up) in new[] { ("take-aim", 0.0), ("take-aim-uphill", 2) })
         {

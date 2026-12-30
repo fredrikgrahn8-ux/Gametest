@@ -55,11 +55,41 @@ public class PersonBearingTests
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
-    public void HeSinksTwelveCentimetres(double load)
+    public void HeSinksAQuarterOfAMetre(double load)
     {
-        Assert.Equal(PersonBearing.HipsDown(0, false, load) + 0.12, PersonBearing.HipsDown(0, false, load, takesAim: true), 9);
+        Assert.Equal(PersonBearing.HipsDown(0, false, load) + 0.25, PersonBearing.HipsDown(0, false, load, takesAim: true), 9);
         Assert.Equal(PersonBearing.HipsDown(8, false, load), PersonBearing.HipsDown(8, false, load, takesAim: true), 9);
     }
+
+    // On what is steep the hind knee is near the ground, which rises before the foot: the steeper it is, the less he sinks, and he always sinks some.
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(0.4, 1)]
+    [InlineData(0.7, 0.7)]
+    [InlineData(1, 0.4)]
+    [InlineData(3, 0.4)]
+    public void WhereItIsSteepHeBracesLess(double rise, double share)
+    {
+        Assert.Equal(share, PersonBearing.BracesOn(rise), 9);
+        Assert.Equal(share * 0.25, PersonBearing.HipsDown(0, false, 0, takesAim: true, rise), 9);
+        Assert.Equal(PersonBearing.HipsDown(0, false, 0), PersonBearing.HipsDown(0, false, 0, takesAim: false, rise), 9);
+    }
+
+    // Wiring: he leans into the weapon over a moment, and his feet are set farther apart, both only while he takes aim.
+    [Fact]
+    public void WhoTakesAimLeansIntoItWithTheFeetApart()
+    {
+        var (figure, stance) = (ClientProject.RepoFile("client", "PersonFigure.cs"), ClientProject.RepoFile("client", "Stance.cs"));
+        Assert.Contains("braced = Mathf.Lerp(braced, now.TakesAim ? 1 : 0, isPlaced ? 1 : 1 - Mathf.Exp(-10 * step));", figure, StringComparison.Ordinal);
+        Assert.Contains("Math.Min(more, 4) + ((float)PersonBearing.AimsLean * braced), steadied)", figure, StringComparison.Ordinal);
+        Assert.Contains("body.Stance.Braces) = ((float)down, now.TakesAim ? (float)PersonBearing.BracesOn(rise) : 0)", figure, StringComparison.Ordinal);
+        Assert.Contains("Narrower - ((float)PersonBearing.AimsApart * Braces)", stance, StringComparison.Ordinal);
+    }
+
+    // The key counts for one who stands still, and only in his own window: he is no lower there than all others see him.
+    [Fact]
+    public void WhoHoldsTheCreepKeyAsHeTakesAimSinksNoLower() =>
+        Assert.Equal(PersonBearing.HipsDown(0, false, 0, takesAim: true), PersonBearing.HipsDown(0, true, 0, takesAim: true), 9);
 
     [Fact]
     public void WhoStrollsIsUprightAndBreathesNearlyAsAtAJog()

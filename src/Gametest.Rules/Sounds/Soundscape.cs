@@ -40,7 +40,7 @@ public sealed class Soundscape
         var seconds = Math.Clamp(seen.Seconds - before.Seconds, 0, LongestStepSeconds);
         _before = seen;
 
-        IEnumerable<SoundLayer> loops = UsedTo([.. WorkSounds.Loops(seen), .. AlarmSounds.Loops(seen)], seen.Seconds);
+        IEnumerable<SoundLayer> loops = UsedTo([.. WorkSounds.Loops(seen), .. AlarmSounds.Loops(seen)], seen.Seconds).Concat(FightSounds.Loops(seen));
         List<SoundLayer> blows =
         [
             .. _own.Own(seen, seconds),

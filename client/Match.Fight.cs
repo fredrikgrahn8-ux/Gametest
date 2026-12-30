@@ -140,17 +140,30 @@ public partial class Match
         }
     }
 
-    // It is told once, and the clock goes from there; the same said again changes nothing.
+    // The clock goes from when it is told. That may have come late: said again, it is counted from the time that leaves less.
     private void TakeAim(Other told, long now)
     {
+        var before = othersAim.GetValueOrDefault(told.PlayerId);
         if (told.AimGoesAt == 0)
         {
             othersAim.Remove(told.PlayerId);
         }
-        else if (!othersAim.TryGetValue(told.PlayerId, out var aim) || aim.GoesAt != told.AimGoesAt)
+        else if (!othersAim.TryGetValue(told.PlayerId, out var aim) || aim.GoesAt != told.AimGoesAt || AimTold.LeavesLess(aim.GoesAt, aim.ToldIn, now - aim.AtMs, serverTurn))
         {
             othersAim[told.PlayerId] = (told.AimGoesAt, serverTurn, now);
         }
+
+        // It is said at once: there is a second to do something in.
+        if (othersAim.GetValueOrDefault(told.PlayerId) != before)
+        {
+            screenAtMs = 0;
+        }
+    }
+
+    // In how many seconds the shot goes that another takes aim for, for the screen; null while he takes none, and when no server tells of him any more.
+    private double? AimSecondsOf(int playerId, long now)
+    {
+        return connection?.IsUp == true && othersAim.TryGetValue(playerId, out var aim) && AimTold.SecondsLeft(aim.GoesAt, aim.ToldIn, now - aim.AtMs) is > 0 and var left ? left : null;
     }
 
     // Another as the window knows him. Whoever fires a long burst stands as he aimed until it is out, at whom he fires it.

@@ -239,14 +239,17 @@ public static partial class GuiMatch
     private static bool IsBurst(ClientSees sees, Target? target) =>
         sees.Fight is not null && sees.Word?.Kind != WordKind.Silent && (target is not null || sees.Carried.All(c => c.Place != GearPlace.Tool));
 
-    // The tool's own, or the shot: in a fight the burst, else the aimed shot while someone is marked and 1 answers nothing. Today neither needs a weapon.
+    // The tool's own, or the shot: in a fight the weapon's two, else the aimed shot while someone is marked and 1 answers nothing. Today neither needs a weapon.
     private static IReadOnlyList<AbilityNow> InHandOf(ClientSees sees, bool burst, Target? target)
     {
         if (burst)
         {
-            var fight = sees.Fight!;
-            var cools = (int)Math.Ceiling(fight.SecondsLeft(FightAbility.ControlledBurst, sees.NowMs));
-            return [GuiWords.ControlledBurst(NotBefore(sees, cools), GuiWords.HarmOf(fight.Figures.Abilities[FightAbility.ControlledBurst], fight.Figures))];
+            var (fight, figures) = (sees.Fight!, sees.Fight!.Figures);
+            var one = GuiWords.ControlledBurst(NotBefore(sees, Cools(FightAbility.ControlledBurst)), GuiWords.HarmOf(figures.Abilities[FightAbility.ControlledBurst], figures));
+            return figures.Of(FightAbility.CoveringFire) is not { } cover ? [one]
+                : [one, GuiWords.CoveringFire(NotBeforeBack(sees, Cools(FightAbility.CoveringFire)), cover.OnlyWalksTurns * TurnClock.TurnMilliseconds / 1_000.0, GuiWords.HarmOf(cover, figures))];
+
+            int Cools(FightAbility ability) => (int)Math.Ceiling(fight.SecondsLeft(ability, sees.NowMs));
         }
 
         if (target is not null && sees.Fight is null)
@@ -259,10 +262,13 @@ public static partial class GuiMatch
         return sees.Carried.FirstOrDefault(c => c.Place == GearPlace.Tool) is { } tool ? GuiWords.AbilitiesOf(CellThings.KindOf(tool.Recipe)) : [];
     }
 
-    // Nor before one who has just come back may shoot, nor just after 1 was pressed for a countdown.
+    // Nor before one who has just come back may shoot.
+    private static int NotBeforeBack(ClientSees sees, int cools) => Math.Max(cools, sees.Leaving?.ReadyInSeconds ?? 0);
+
+    // Nor, for 1, just after it was pressed for a countdown.
     private static int NotBefore(ClientSees sees, int cools)
     {
-        cools = Math.Max(cools, sees.Leaving?.ReadyInSeconds ?? 0);
+        cools = NotBeforeBack(sees, cools);
         return sees.NowMs - sees.OneSpentAtMs < NumberKeys.AfterCountdownMs ? Math.Max(1, cools) : cools;
     }
 
@@ -412,12 +418,22 @@ public static partial class GuiMatch
     // Nobody aims farther than a mark reaches: what is still told of somebody left behind far away is old.
     private static AimedAt? AimedAtOf(ClientSees sees)
     {
-        var strongest = Aiming(sees).OrderByDescending(o => o.AimPercent).ThenBy(o => o.Place).FirstOrDefault();
+        var takes = TakesAim(sees);
+        var strongest = takes ?? Aiming(sees).OrderByDescending(o => o.AimPercent).ThenBy(o => o.Place).FirstOrDefault();
         return strongest is null ? null
             : new(strongest.AimPercent, sees.Helmet != HelmetKind.Sensor ? null : (SideOf(sees, strongest.XCm, strongest.ZCm), (int)Math.Round(Math.Sqrt(Squared(sees, strongest.XCm, strongest.ZCm)) / 100.0)))
             {
                 Rests = !sees.AimWarningStands,
+                TakesAim = takes is { TakesAimSeconds: { } left } ? (takes.Place, left) : null,
             };
+    }
+
+    /// <summary>Whoever takes aim at the player for a heavy shot, and of several the one whose shot goes first; null for nobody. That is told of itself, and not by the helmet's warning.</summary>
+    /// <param name="sees">What the client knows.</param>
+    public static OtherSeen? TakesAim(ClientSees sees)
+    {
+        ArgumentNullException.ThrowIfNull(sees);
+        return sees.Others.Where(o => o is { TakesAimSeconds: not null, LiesDown: false }).OrderBy(o => o.TakesAimSeconds).ThenBy(o => o.Place).FirstOrDefault();
     }
 
     /// <summary>Those who aim at the player now, as the helmet warns of them.</summary>

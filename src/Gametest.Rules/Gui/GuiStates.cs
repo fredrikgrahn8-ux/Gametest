@@ -129,18 +129,26 @@ public static partial class GuiStates
     public static IReadOnlyList<GuiScene> InAFight =>
     [
         new("in a fight, ready", Fight) { Still = 9 },
-        new("in a fight, in the pause", Fight with { InHand = [GuiWords.ControlledBurst(2, Harm)] }) { Still = 9 },
+        new("in a fight, in the pause", Fight with { InHand = [GuiWords.ControlledBurst(2, Harm), GuiWords.CoveringFire(2, 2, HeavyHarm)] }) { Still = 9 },
         new("in a fight, the suit is spent", Fight with { Suit = new(0, BodyState.Damaged) }) { Still = 9 },
         new("in a fight, refused at a run", Fight with { Suit = new(74, BodyState.Healthy), Word = new(WordKind.NotFired, (int)FightRefusal.Runs) }) { Still = 9 },
         new("in a fight, a hit has just taken of the suit", Fight with { Suit = new(66, BodyState.Healthy) { Stood = 74 } }) { Still = 9 },
         new("in a fight, someone begins to aim", Fight with { AimedAt = new(50, null) }) { Still = 9 },
         new("in a fight, they still aim", Fight with { AimedAt = new(100, null) { Rests = true } }) { Still = 9 },
+        new("in a fight, someone takes aim", Fight with { AimedAt = TakesAim }) { Still = 9 },
+        new("in a fight, someone takes aim, and nobody is marked", Fight with { AimedAt = TakesAim with { From = (GuiSide.Left, 20) }, Target = null, Word = new(WordKind.NotFired, (int)FightRefusal.NobodyMarked) }) { Still = 9 },
+        new("in a fight, you can only walk", Fight with { Suit = new(42, BodyState.Healthy) { OnlyWalks = true }, InHand = [GuiWords.ControlledBurst(2, Harm), GuiWords.CoveringFire(6, 2, HeavyHarm)] }) { Still = 9 },
+        new("in a fight, an aim that was refused", Fight with { Word = new(WordKind.NotFired, (int)FightRefusal.Moves) }) { Still = 9 },
     ];
 
     // Figures of the picture's own, unlike those of cluster/fight.json, which the match has.
     private static string Harm => GuiWords.HarmOf(harmTenths: 210, variesPerMille: 330);
 
-    private static GuiState Fight => new() { InFight = true, OneIsBurst = true, InHand = [GuiWords.ControlledBurst(0, Harm)], Target = new(2, 72), Suit = new(100, BodyState.Healthy) };
+    private static string HeavyHarm => GuiWords.HarmOf(harmTenths: 900, variesPerMille: 330);
+
+    private static GuiState Fight => new() { InFight = true, OneIsBurst = true, InHand = [GuiWords.ControlledBurst(0, Harm), GuiWords.CoveringFire(0, 2, HeavyHarm)], Target = new(2, 72), Suit = new(100, BodyState.Healthy) };
+
+    private static AimedAt TakesAim => new(100, null) { TakesAim = (1, 1.0) };
 
     private static Goal Home => new(GoalIs.Deliver, GuiSide.Behind, 1_480);
 

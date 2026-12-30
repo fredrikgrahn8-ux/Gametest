@@ -1,5 +1,6 @@
 using Gametest.Client.Audio;
 using Gametest.Logic;
+using Gametest.Logic.Fights;
 using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
@@ -85,8 +86,35 @@ public partial class Match
     private SoundSeen SoundFight(SoundSeen seen, int xCm, int zCm)
     {
         var now = (long)Time.GetTicksMsec();
+        seen = seen with { Aims = [.. SoundAims(xCm, zCm, now)] };
         return fightHeard.Look(seen, shots.Now(now), [.. SoundBodies(xCm, zCm)], OwnId, ShotSounds.Weapon, now);
     }
+
+    // For as long as the window is told anything: the own aim as the keys have it, and another's as it is seen.
+    private IEnumerable<AimSeen> SoundAims(int xCm, int zCm, long now)
+    {
+        if (connection?.IsUp != true)
+        {
+            yield break;
+        }
+
+        if (fight?.Aim is { } own)
+        {
+            yield return new AimSeen(OwnId, null, own.Share(now));
+        }
+
+        foreach (var (id, aim) in othersAim)
+        {
+            if (others.TryGetValue(id, out var other) && AimTold.IsOn(aim.GoesAt, aim.ToldIn, now - aim.AtMs))
+            {
+                var place = SoundPlaceOf(ground.WorldCm(other.Node.Position.X), ground.WorldCm(other.Node.Position.Z), xCm, zCm);
+                yield return new AimSeen(id, place, AimTold.Share(aim.GoesAt, aim.ToldIn, now - aim.AtMs, HeavyAimTurns), othersTold.GetValueOrDefault(id)?.AimsAtYou ?? false);
+            }
+        }
+    }
+
+    // What another aims for is not told, and there is one heavy shot.
+    private int HeavyAimTurns => fight?.Figures.Of(FightAbility.CoveringFire)?.AimTurns ?? 0;
 
     private IEnumerable<BodySeen> SoundBodies(int xCm, int zCm)
     {

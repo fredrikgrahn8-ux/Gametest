@@ -44,7 +44,7 @@ public static partial class GuiNow
         if (state.Suit is { } suit && !(state is { Word.Kind: WordKind.Down } and ({ Distress: not null } or { Trial: not null })) && (more || state.FightIsOn || suit.Suit < Condition.Fresh.Suit || suit.Body != BodyState.Healthy))
         {
             var line = OfSelf(
-                string.Empty, GuiWords.Suit(suit.Suit), GuiWords.Body(suit.Body, state.InFight) is { } body ? [body] : [], GuiWords.SuitWhy(suit, state.InFight), OfWhole(suit.Suit));
+                string.Empty, GuiWords.Suit(suit.Suit), FactsOf(suit, state.InFight), GuiWords.SuitWhy(suit, state.InFight), OfWhole(suit.Suit));
             line = state.InFight && suit.Stood > suit.Suit ? line with { Item = line.Item with { Pale = OfWhole(suit.Stood.Value), PaleNow = OfWhole(suit.Reaches ?? suit.Stood.Value) } } : line;
             yield return suit switch
             {
@@ -72,15 +72,26 @@ public static partial class GuiNow
         }
     }
 
+    // How the body is, and whether it is held to the walk.
+    private static string[] FactsOf(SuitNow suit, bool inFight)
+    {
+        var onlyWalks = inFight && suit is { OnlyWalks: true, Body: not BodyState.Downed };
+        return [.. GuiWords.Body(suit.Body, inFight) is { } body ? [body] : Array.Empty<string>(), .. onlyWalks ? [GuiWords.OnlyWalks] : Array.Empty<string>()];
+    }
+
     private static float OfWhole(double suit) => (float)Math.Clamp(suit / Condition.Fresh.Suit, 0, 1);
 
     private static Draft OfSelf(string key, string title, IReadOnlyList<string> facts, string? why, float? progress) =>
         new(new(GuiKind.Self, GuiPlace.BottomLeft, key, title, facts, why, progress));
 
-    // In a fight it goes after a while although they still aim, and Alt tells it all the same.
-    private static Draft[] OfAimedAt(GuiState state, bool more) => state.AimedAt is { } aimed && (more || !state.InFight || !aimed.Rests) ? [OfAimedAt(aimed)] : [];
+    // In a fight it goes after a while although they still aim, and Alt tells it all the same. Who takes aim for a heavy shot is told in its
+    // place, for as long as they do.
+    private static Draft[] OfAimedAt(GuiState state, bool more) => state.AimedAt is { } aimed && (more || !state.InFight || !aimed.Rests || aimed.TakesAim is not null) ? [OfAimedAt(aimed)] : [];
 
-    private static Draft OfAimedAt(AimedAt aimed) => new(new(
+    private static Draft OfAimedAt(AimedAt aimed) => aimed.TakesAim is { } takes ? new(new(GuiKind.Notice, GuiPlace.Danger, string.Empty, GuiWords.TakesAim(takes.Place), [GuiWords.Tenths(takes.SecondsLeft)], null, null)
+    {
+        Side = aimed.From?.Side,
+    }) : new(new(
         GuiKind.Notice,
         GuiPlace.Danger,
         string.Empty,

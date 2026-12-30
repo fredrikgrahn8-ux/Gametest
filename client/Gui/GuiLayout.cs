@@ -90,6 +90,9 @@ internal sealed partial class GuiLayout
         }
 
         Self(Of(GuiKind.Self));
+
+        // In a narrow window a row of two that wait reaches in to the suit's words, which stand over it then.
+        KeepOff(GuiPart.Self, GuiPart.Abilities);
         Steps(Of(GuiKind.Steps));
     }
 

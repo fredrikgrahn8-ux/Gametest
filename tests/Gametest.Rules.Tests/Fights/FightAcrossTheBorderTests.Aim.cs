@@ -136,6 +136,72 @@ public partial class FightAcrossTheBorderTests
         Assert.Equal((null, pressed + Aim + 7), (he.Aims, he.ActsFrom));
     }
 
+    // He is handed over in the middle of it and is long on his way. Up to three turns after its time the shot goes on the other side; later
+    // than that nobody would know any more what it was, and it is let go of: nothing is fired and nothing paid, and all it concerns are told.
+    [Theory]
+    [InlineData(3, West, Stands)]
+    [InlineData(3, East, Stands)]
+    [InlineData(3, West, HandedOver)]
+    [InlineData(3, East, HandedOver)]
+    [InlineData(4, West, Stands)]
+    [InlineData(4, East, Stands)]
+    [InlineData(4, West, HandedOver)]
+    [InlineData(4, East, HandedOver)]
+    [InlineData(12, West, Stands)]
+    public void AnAimThatComesTooLateIsLetGoOf(uint late, int first, string how)
+    {
+        // Player 3 sees him from the side he leaves, and player 2 from the side he comes to.
+        const int three = 3;
+        var world = Locked();
+        world[West].Join(three, AtOne with { ZCm = 1_000 }, "abc");
+        world.Run(Seen);
+        world.Order = [first, 3 - first];
+        var pressed = TakesAim(world, how).Turn;
+        world.Run(1);
+
+        // What is sent is taken up in the same turn where the other server is turned later, and in the next one where it is turned first.
+        world.HeldFor = Aim - 2 + late - (first == East ? 1u : 0);
+        world.HandsOver(One);
+        world.Run((int)(Aim - 1 + late - 1));
+        Assert.Equal((0, 0), (world.ServerOf(One), world.Told.Count));
+        Assert.Equal(pressed + Aim, SeenBy(three).AimGoesAt);
+        world.Run(1);
+
+        Assert.Equal((pressed + Aim + late, East), (world.Turn, world.ServerOf(One)));
+        var he = world[East].FighterOf(One)!;
+        Assert.Null(he.Aims);
+        Assert.Equal((0u, false), (SeenBy(Two).AimGoesAt, SeenBy(Two).AimsAtYou));
+        Assert.Equal((pressed + 55, pressed + Aim + 7), (he.ReadyFrom(FightAbility.CoveringFire), he.ActsFrom));
+        if (late <= 3)
+        {
+            Assert.Equal((pressed + Aim + late, One), Assert.Single(world.Told) is var (_, shot) ? (shot.Turn, shot.Who) : default);
+            Assert.Single(world.Answers);
+            world.Run(1);
+            Assert.Equal(0u, SeenBy(three).AimGoesAt);
+            return;
+        }
+
+        Assert.Equal((pressed + Aim + late, One, new PressAnswer(0, (byte)FightRefusal.Stopped, (ushort)(55 - Aim - late))), world.Answers[^1]);
+        world.Run(1);
+        Assert.Equal(0u, SeenBy(three).AimGoesAt);
+        world.Run(20);
+        Assert.Empty(world.Told);
+        Assert.Equal((0, 2), (he.Heat, world.Answers.Count));
+        Assert.Equal((1_000, 300), Left(world[East], Two));
+
+        Other SeenBy(int player) => world.StateOf(player).Others.Single(o => o.PlayerId == One);
+    }
+
+    // It is the way between two servers alone that an aim is let go of for: one server that stood still for a while fires as before.
+    [Fact]
+    public void AnAimOnOneServerGoesAfterAStallToo()
+    {
+        var world = LockedInTheWest();
+        var pressed = TakesAim(world, HandedOver).Turn;
+        var told = world[West].RunFight(pressed + Aim + 9);
+        Assert.Contains(told, e => e is { Kind: FightEventKind.Went, Who: One, At: Two });
+    }
+
     // Where he stood when it began goes along, so what he goes before the line, between the two and after it is one way.
     [Theory]
     [InlineData(false, 15, 0, 15)]

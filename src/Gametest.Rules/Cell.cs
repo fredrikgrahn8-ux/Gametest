@@ -3432,8 +3432,8 @@ public sealed partial class Cell
             : Pace.Still;
 
     // The others the receiver perceives, as it is to be told of them: by the last verdict, or within
-    // Perceiving.NearCm now; always the other it holds a mark on and an other whose lock on it warns it; and one it saw go
-    // down a moment ago. Of those that a shot is about (AskWhoIsSeen) it is noted whether it sees them, and does not only hear them or
+    // Perceiving.NearCm now; always the other it holds a mark on, an other whose lock on it warns it and one who takes aim at it
+    // in the open; and one it saw go down a moment ago. Of those that a shot is about (AskWhoIsSeen) it is noted whether it sees them, and does not only hear them or
     // have them marked.
     private IEnumerable<Other> Perceived(int playerId, Member receiver, Other[] seen, int[]? inShot)
     {
@@ -3467,9 +3467,10 @@ public sealed partial class Cell
                 HeardBy = 0,
             };
             var isSeen = SeesFallen(receiver, o);
+            var isAimedAt = !isSeen && IsAimedAtInTheOpen(receiver, shown);
             if (!isSeen)
             {
-                if (!shown.Marked && shown.WarnPercent == 0 && !IsNear(receiver.State, o.State) && !receiver.Perceives(o.PlayerId))
+                if (!isAimedAt && !shown.Marked && shown.WarnPercent == 0 && !IsNear(receiver.State, o.State) && !receiver.Perceives(o.PlayerId))
                 {
                     continue;
                 }
@@ -3482,7 +3483,9 @@ public sealed partial class Cell
                 receiver.SeesOneInShot(inShot[i]);
             }
 
-            yield return isSeen ? shown : NotSeen(shown);
+            yield return isSeen ? shown
+                : isAimedAt ? NotSeen(shown) with { AimGoesAt = shown.AimGoesAt, AimsAtYou = true }
+                : NotSeen(shown);
         }
     }
 
@@ -3945,9 +3948,13 @@ public sealed partial class Cell
         /// <summary>Where it stood when the aim it takes began; null without one.</summary>
         public State? AimBeganAt { get; set; }
 
+        /// <summary>Whether it has come here with an aim, and the fight has not been run since.</summary>
+        public bool HasBroughtAim { get; set; }
+
         /// <summary>It has come here with an aim that began on another server. A step it took on its way is one of the turn that comes.</summary>
         public void BringsAim(State began)
         {
+            HasBroughtAim = true;
             AimBeganAt = began;
             if (DistanceCm(began, State) > AimHoldsWithinCm)
             {

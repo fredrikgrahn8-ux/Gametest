@@ -39,7 +39,7 @@ public static partial class GuiNow
     /// card, what the game says for a moment and that another window has the keys, the target, who aims, a suit that is nearly
     /// spent, which pace was just chosen, a notice, the job's steps, the row of abilities and the suit. In a fight (<see cref="GuiState.FightIsOn"/>) the suit,
     /// a whole one too, comes right after the target and before who aims, which is told there for a while alone (<see cref="AimWarnings"/>), and while somebody is marked
-    /// the row comes before a notice. The target always has room, since 1 fires at whoever
+    /// the row comes before a notice. Whoever takes aim for a heavy shot is told right after a countdown and the card, with the target and the suit next, and before every word but that another window has the keys, for which the target waits. The target always has room, since 1 fires at whoever
     /// is marked, except where one is on the way out beside a countdown and something is said: then it waits, and 1 is no shot. The row rests as dots, which are not counted. An open bag takes the place of all but a countdown, a word
     /// and a notice. The card of the way out takes the bag's place too, and the way back in stands alone with its word. A logout that counts comes before all, a countdown with it. While a countdown is shown, only it and the line that says where the keys are give a reason, the row
     /// rests unless 1 is for the target, and who does which step waits. A countdown that a comrade has left, and that the
@@ -63,11 +63,30 @@ public static partial class GuiNow
         // In a fight whoever is marked is one who notices the player too, nearly always: behind that the key would never be seen.
         var keyIsFirst = state is { InFight: true, Target: not null };
         screen.Tell(OfDoing(state, countdown));
-        screen.Tell(OfWord(state));
-        screen.Tell(OfKeysElsewhere(state));
-        screen.Tell(OfTarget(state));
-        screen.Tell(suit, state.FightIsOn);
-        screen.Tell(aims);
+        if (state.AimedAt?.TakesAim is null)
+        {
+            TellWords();
+            screen.Tell(OfTarget(state));
+            screen.Tell(suit, state.FightIsOn);
+            screen.Tell(aims);
+        }
+        else if (state.KeysElsewhere)
+        {
+            // A window without the keys always says so, and nothing is fired from it: there it is the target that waits.
+            screen.Tell(aims);
+            TellWords();
+            screen.Tell(suit, state.FightIsOn);
+            screen.Tell(OfTarget(state));
+        }
+        else
+        {
+            // Of what comes in a second he must know at once: before all but what counts already. What the game says waits for it, and not the suit.
+            screen.Tell(aims);
+            screen.Tell(OfTarget(state));
+            screen.Tell(suit, state.FightIsOn);
+            TellWords();
+        }
+
         screen.Tell(suit, suitIsUrgent && !state.FightIsOn);
         screen.Tell(OfPace(state));
         if (keyIsFirst)
@@ -87,6 +106,12 @@ public static partial class GuiNow
         LetGoFirst(screen.Shown, state);
         PressNow(screen.Shown, state);
         return screen.Shown;
+
+        void TellWords()
+        {
+            screen.Tell(OfWord(state));
+            screen.Tell(OfKeysElsewhere(state));
+        }
     }
 
     /// <summary>What one has learned who has been shown all that there is to say of a state, enough times.</summary>

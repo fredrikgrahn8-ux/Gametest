@@ -17,6 +17,7 @@ public readonly record struct SoundPlace(double X, double Z)
 /// <param name="CutoffHz">Over this the air has taken it.</param>
 /// <param name="DelayMs">How long after it happened it is heard.</param>
 /// <param name="Key">Which of the running loops this is; a loop with the same key goes on. Empty for a blow.</param>
+/// <param name="ComesFirst">Whether it is for this player, and gives its voice up to no other sound, however faint it is (<see cref="VoiceTable"/>).</param>
 public readonly record struct SoundLayer(
     Sound Sound,
     double Lufs,
@@ -24,7 +25,8 @@ public readonly record struct SoundLayer(
     double Pitch = 1,
     double CutoffHz = Air.OpenHz,
     double DelayMs = 0,
-    string Key = "")
+    string Key = "",
+    bool ComesFirst = false)
 {
     /// <summary>How much the file is turned up, in dB.</summary>
     public double GainDb => Lufs - SoundBank.Of(Sound).Lufs;
