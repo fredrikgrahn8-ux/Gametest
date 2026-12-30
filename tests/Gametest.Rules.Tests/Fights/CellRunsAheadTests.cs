@@ -39,10 +39,13 @@ public class CellRunsAheadTests
         }
     }
 
-    // His view goes round in a fifth of a second, and his feet turn three tenths of a second after it.
+    // His view goes round in a fifth of a second, and his feet turn three tenths of a second after it. Our own window never sends this: there
+    // the way follows the view at once (WhoRunsAsideAndLooksRoundFacesAsHeSays). It stands for whoever does send a run backward. In the one
+    // state in which his view comes round he is told as he says: his way is not backward of where he faced before it.
     [Fact]
     public void WhoTurnsRoundAtARunRunsOn()
     {
+        const int comesRound = 23;
         var from = PlaceToRun();
         var runner = new Runner(InAFight(Ground.SmallWorld, from), from);
         var against = 0;
@@ -57,9 +60,9 @@ public class CellRunsAheadTests
             }
 
             var told = runner.ToldTo(Two);
-            Assert.True(Beside(told, way) < Backward, $"in state {states} he runs {way} and is told to face {told.HeadingCentiDegrees}");
+            Assert.True(states == comesRound || Beside(told, way) < Backward, $"in state {states} he runs {way} and is told to face {told.HeadingCentiDegrees}");
             Assert.Equal(runner.Sent, told with { HeadingCentiDegrees = runner.Sent.HeadingCentiDegrees });
-            if (Beside(runner.Sent, way) < Backward)
+            if (states == comesRound || Beside(runner.Sent, way) < Backward)
             {
                 Assert.Equal(runner.Sent, told);
             }
@@ -72,7 +75,72 @@ public class CellRunsAheadTests
             Assert.Equal(runner.Sent, runner.Cell.Members.Single(m => m.PlayerId == One).State);
         }
 
-        Assert.InRange(against, 3, 5);
+        Assert.Equal(3, against);
+    }
+
+    // He runs aside, and his way follows his view at once, as in our window: sixty ticks a second, each with the view of the tick before, and
+    // a state each fourth. He never runs backward, however quickly he looks round, so he faces as he says; also with a state lost on the way.
+    // Twelve phases are all there are between his view, his states and the server's turns.
+    [Theory]
+    [InlineData("A", 12, false)]
+    [InlineData("A", 18, false)]
+    [InlineData("D", 12, false)]
+    [InlineData("D", 18, false)]
+    [InlineData("A", 12, true)]
+    [InlineData("A", 18, true)]
+    [InlineData("D", 12, true)]
+    [InlineData("D", 18, true)]
+    public void WhoRunsAsideAndLooksRoundFacesAsHeSays(string key, int ticks, bool losesAState)
+    {
+        const int before = 24;
+        var aside = key == "A" ? -90 : 90;
+        foreach (var round in new[] { -180, 180 })
+        {
+            for (var phase = 0; phase < 12; phase++)
+            {
+                var begins = before + phase;
+                for (var lost = losesAState ? (begins / 4) + 1 : 0; lost <= (losesAState ? (begins + ticks) / 4 : 0); lost++)
+                {
+                    var runner = new Runner(InAFight(), default);
+                    for (var tick = 1; tick <= begins + ticks + 16; tick++)
+                    {
+                        runner.Goes(View(tick - 1) + aside, Run / 60.0);
+                        if (tick % 4 != 0)
+                        {
+                            continue;
+                        }
+
+                        runner.Sends(View(tick), isLost: tick / 4 == lost);
+                        if (tick / 4 % 3 != 1)
+                        {
+                            Assert.True(runner.Sent == runner.ToldTo(Two), $"round {round}, phase {phase}, lost {lost}, tick {tick}: he says {runner.Sent} and is told as {runner.ToldTo(Two)}");
+                        }
+                    }
+
+                    // His view goes softly from one side to the other.
+                    double View(int tick)
+                    {
+                        var gone = Math.Clamp((tick - begins) / (double)ticks, 0, 1);
+                        return round * gone * gone * (3 - (2 * gone));
+                    }
+                }
+            }
+        }
+    }
+
+    // Two states with one lost between them are two turns apart, and he goes no faster for it.
+    [Fact]
+    public void WhoJogsBackwardAndLosesAStateFacesAsHeSays()
+    {
+        var runner = new Runner(InAFight(), default);
+        for (var states = 1; states <= 30; states++)
+        {
+            runner.Steps(270, Jog, 90, isLost: states % 3 == 1);
+            if (states % 3 != 1)
+            {
+                Assert.Equal(runner.Sent, runner.ToldTo(Two));
+            }
+        }
     }
 
     [Fact]
@@ -225,22 +293,42 @@ public class CellRunsAheadTests
         public State Sent { get; private set; }
 
         // A step a way, in degrees, at so many centimetres a second, facing so.
-        public List<FightEvent> Steps(double way, int cmPerSecond, double heading)
+        public List<FightEvent> Steps(double way, int cmPerSecond, double heading, bool isLost = false)
+        {
+            Goes(way, cmPerSecond / (double)Rules.Protocol.Protocol.ClientTurnsPerSecond);
+            return Sends(heading, isLost);
+        }
+
+        public void Goes(double way, double cm)
         {
             var (sin, cos) = Math.SinCos(way * Math.PI / 180);
-            x += sin * cmPerSecond / Rules.Protocol.Protocol.ClientTurnsPerSecond;
-            z -= cos * cmPerSecond / Rules.Protocol.Protocol.ClientTurnsPerSecond;
-            Sent = new((int)Math.Round(x), (int)Math.Round(z), Rules.Heading.Normalise((int)Math.Round(heading * 100)));
-            states++;
-            Assert.Equal(UpdateResult.Updated, Cell.Update(One, new PlayerState(states, Sent), out var refusal));
-            Assert.Null(refusal);
+            x += sin * cm;
+            z -= cos * cm;
+        }
+
+        // The state he is in now, facing so. One that is lost never comes to the server, whose turns go on.
+        public List<FightEvent> Sends(double heading, bool isLost = false)
+        {
             events.Clear();
+            states++;
+            if (!isLost)
+            {
+                Arrives(heading);
+            }
+
             if (states % 3 != 1)
             {
                 Turns();
             }
 
             return events;
+        }
+
+        private void Arrives(double heading)
+        {
+            Sent = new((int)Math.Round(x), (int)Math.Round(z), Rules.Heading.Normalise((int)Math.Round(heading * 100)));
+            Assert.Equal(UpdateResult.Updated, Cell.Update(One, new PlayerState(states, Sent), out var refusal));
+            Assert.Null(refusal);
         }
 
         public State ToldTo(int player) => told.Single(s => s.PlayerId == player).Message.Others.Single(o => o.PlayerId == One).State;

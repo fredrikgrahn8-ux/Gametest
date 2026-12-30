@@ -3585,7 +3585,7 @@ public sealed partial class Cell
     }
 
     // The other own players, the bridges and the shadows, each id once: an own player before a bridge, a bridge
-    // before a shadow.
+    // before a shadow. A bridge faces as it sent, also at a run: it has no state before it to tell its way by (ToldOf).
     private Other[] Seen()
     {
         Other[] seen =
