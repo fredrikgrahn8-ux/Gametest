@@ -290,6 +290,38 @@ public class GuiFightTests
         }
     }
 
+    // Whoever is hit at work presses 1 to answer, and it is then that they must read that the work is to be let go: so it takes the place of whatever passes.
+    // The key is not on the screen meanwhile and cannot say it. The next hit is said again, and what else a fight says of a shot waits for the hit, as before.
+    [Fact]
+    public void WhoeverIsHitAtWorkIsToldThatTheHandsAreBusy()
+    {
+        PressShown Not(FightRefusal why) => new(0, Burst, false, why);
+        foreach (var stands in new Word[] { new(WordKind.Hit, 8), new(WordKind.OreTaken, 100), new(WordKind.NotByItself, (int)SafelyReason.Heard, Silo.Steps[0]) })
+        {
+            var says = new GameSays();
+            says.Say(stands, 0);
+            says.Take(Not(FightRefusal.HandsBusy), 100);
+            Assert.Equal((WordKind.NotFired, (int)FightRefusal.HandsBusy), (says.Now(100)!.Kind, says.Now(100)!.Number));
+            Assert.Equal("Not while you work", Said(new() { Word = says.Now(100) }, GuiKind.Word));
+            says.TakeHit(8, inFight: false, 200);
+            Assert.Equal(WordKind.Hit, says.Now(200)!.Kind);
+
+            foreach (var other in new[] { FightRefusal.Runs, FightRefusal.NobodyMarked })
+            {
+                var before = new GameSays();
+                before.Say(stands, 0);
+                before.Take(Not(other), 100);
+                Assert.Equal(stands, before.Now(100));
+            }
+        }
+
+        // What lasts stands over it: for one who lies there the hands are not why.
+        var lies = new GameSays();
+        lies.Say(new(WordKind.Down), 0);
+        lies.Take(Not(FightRefusal.HandsBusy), 100);
+        Assert.Equal(WordKind.Down, lies.Now(100)!.Kind);
+    }
+
     [Fact]
     public void TheWordGoesWhenTheHandsAreFree()
     {

@@ -1,3 +1,4 @@
+using Gametest.Logic.Fights;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Gui;
@@ -267,10 +268,13 @@ public sealed class WordNow
         }
     }
 
-    private static bool Stays(Word now, Word word) => now.Kind > word.Kind && !(IsLongNews(now.Kind) && IsAnswer(word)) && !Mends(word, now);
+    private static bool Stays(Word now, Word word) => now.Kind > word.Kind && !(IsLongNews(now.Kind) && IsAnswer(word)) && !Mends(word, now) && !SaysTheHandsAreBusy(word);
 
     // They stand for so long that somebody goes on with something else meanwhile: a key pressed then is answered.
     private static bool IsLongNews(WordKind kind) => kind is WordKind.BackpackGone or WordKind.Emptied or WordKind.Woke or WordKind.WholeAgain or WordKind.BackHere;
+
+    // Whoever is hit at work answers with a press, and is to read then what it waits for: the key that else says it has given way to the word that stands.
+    private static bool SaysTheHandsAreBusy(Word word) => word is { Kind: WordKind.NotFired, Number: (int)FightRefusal.HandsBusy };
 
     // What the hit took is given back.
     private static bool Mends(Word word, Word now) => (word.Kind, now.Kind) == (WordKind.WholeAgain, WordKind.Hit);
