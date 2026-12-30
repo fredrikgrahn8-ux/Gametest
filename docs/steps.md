@@ -29,8 +29,8 @@ the concept has not said, it stands under *Asked first* at its stage and is not 
 4. **No step waits for a look, and no look for its step.** A kind of thing may be drawn ahead of its trial (17.2),
    as a draft that the owner sees and can refuse. It promises no rule that does not exist, and it is approved only
    at its trial. Where nothing is drawn, a plain box does.
-5. **A measurement is a step.** Each measurement of 18.2 sits at the step the hand-over gives it (section 4) and
-   is read by the owner there.
+5. **A measurement is a step.** Each measurement of 18.2 sits at a step, whose row in this file names it, and is
+   read by the owner there.
 6. **A verdict of *No* or *Partly* is tried on paper again before its stage** (section 15), and the stage says
    which.
 7. **A step is done when the owner has played its sentence** on the target machine, of CI's build.
@@ -514,8 +514,9 @@ is needed to play stages A to N.
 - Sieges are the last part of stage M and wait on assumption 9.
 - The second and third planets come after everything on the first.
 
-**Not decided here:** dates. The hand-over gives the two milestones dates of their own (stop rule 5); no step
-after them has one.
+**Not decided here:** dates. The hand-over gives the milestones dates of their own (stop rule 5). The third, set
+by the owner on 30 December 2026, in the conversation, is the first fight won with the whole set of one role, the
+Assaulter's, which is the first of the two sets in step F27, by 10 January 2027. No other step has a date.
 
 **What the concept must say before its stage**, gathered:
 
