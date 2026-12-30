@@ -39,3 +39,5 @@ folders are put on `main` by the owner's hand on GitHub's page; the folders mark
 | `measures/` | the frozen measures | *approve* |
 | `bank/` | the bank of the owner's decisions | *approve* |
 | `Directory.Build.*`, `.editorconfig`, `*.globalconfig` | the compiler's and the analyzers' settings | a pull request merged over the lock |
+| `docs/game-concept.md` | the game concept; decisions that wait for it are in `docs/next-roadmap-proposals.md` | a pull request merged over the lock |
+| `tools/frames-judge.sh`, `tools/mutation.sh`, `tools/mutation-summary.sh`, `tools/standing-fault.sh`, `tools/standing-faults.txt`, `tests/Gametest.Logic.Tests/stryker-config.json`, `tests/ground/known-heights.tsv` | the judges' own files | a pull request merged over the lock |

@@ -18,6 +18,31 @@ request, or in the next status pull request. `tools/owner-notes.sh` says which o
 A proposal moves out of this file when a roadmap that holds it is approved. Its line here then names that roadmap.
 What has been done moves to *Done since* at the end, with the pull request that did it.
 
+## Waiting for the concept
+
+[The game concept](game-concept.md) is locked and is changed only by a pull request of its own. A decision that
+changes it is written here in the same pull request that builds it, or in the next status pull request. The rows are
+decided already: they wait only for the concept's words. A row marked *perhaps* may turn out to need none. When the
+concept has taken a row in, the row moves to *Done since*.
+
+| What was decided | When and where | Concept | Built? |
+|---|---|---|---|
+| The breaching tool and the cutting torch each have two named abilities, a first draft (proposal 2 below) | Approved on 20 December 2026 with the roadmap of batches 21 to 37; said in the conversation | 3.8, which says the table is not written | Yes, batches 30 and 32 |
+| Players put nothing down on the ground: a thing goes from the backpack into an opened box, to another player by trade, or is gone. The exceptions: the backpack stays where someone falls, and big loads may be set down once there are vehicles | [The owner's reply on #165](https://github.com/fredrikgrahn8-ux/Gametest/pull/165#issuecomment-8129335674), 27 December 2026, and said in the conversation on 27 December 2026 | 7.3 | Yes, #173; trade is not built |
+| A thing can be thrown away for good, after a question that only a click can confirm | The same reply on #165, 27 December 2026 | 3.5 (where does the thing end?), perhaps | Yes, #173 |
+| Players trade in one window: both lay things in and both press a button that turns green. A gift is a trade with one side empty. No trade in a fight | Said in the conversation on 27 December 2026 | 7.3 or 8, perhaps | No |
+| When the silo is fully open nothing moves to the players by itself: it stands open and each takes what they want | [The owner's reply on #173](https://github.com/fredrikgrahn8-ux/Gametest/pull/173#issuecomment-8163616839), 28 December 2026 | 3.8, perhaps | No |
+| One can turn the view and look around while holding the work button. The new words for the concept are approved | Said in the conversation on 28 December 2026 | 3.8, *Hold to work, release to look around* | No |
+| A weapon cannot be drawn while one is busy with something: a person in town, a box, the bank, the silo, the board or a trade | Said in the conversation on 28 December 2026 | 3.7 or 3.8, perhaps | No |
+| *Covering Fire* slows whoever it hits to a walk for three seconds. Not every heavy shot of every weapon slows, and one who was just slowed cannot be slowed again at once | Said in the conversation on 29 December 2026 | 3.7 | No |
+| There is chance in combat: what a hit takes varies by up to 35 per cent either way. (The fixed rule against chance names crafting, field work and gear, not combat) | Said in the conversation on 26 December 2026 | 3.7, *The damage* | Yes, #174 |
+| Critical hits come after the first fight. They are earned by how one plays (for example a full lock, or a hit from the side or behind) and hit much harder | Said in the conversation on 26 and 27 December 2026 | 3.7, *The damage* | No |
+| Falling costs nothing where one practises: one stands up again and is whole | Said in the conversation on 26 December 2026 | 7.6, perhaps | Yes, #172 |
+| In a fight one's own suit is always shown, and the warning "Someone aims at you" goes away after some seconds | Said in the conversation on 28 December 2026 | 3.7, the helmet's warning, perhaps | Yes, #175 |
+| Nobody runs backward: going backward one walks or jogs | Said in the conversation on 26 December 2026 | 3.1, the paces, perhaps | Yes, #159 |
+| Telling players apart at long range is not a goal | Said in the conversation on 26 December 2026 | 7.3, *Appearance tells*, perhaps | Nothing to build |
+| The light, medium and heavy suits are built on the same base suit; weight is shown by more and heavier plates | [The owner's reply on #168](https://github.com/fredrikgrahn8-ux/Gametest/pull/168#issuecomment-8145500728), 28 December 2026 | 7.3, *Three weight classes*, perhaps | No |
+
 ## Proposals the owner has said yes to
 
 ### 2. The table of the tools' abilities, a first draft
