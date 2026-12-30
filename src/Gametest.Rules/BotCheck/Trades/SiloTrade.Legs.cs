@@ -42,6 +42,10 @@ public sealed partial class SiloTrade
     private DateTimeOffset? openSince;
     private bool hasOpened;
 
+    // Whether it has asked for its half, and the newest answer about ore before that: another one is the answer to its press.
+    private bool hasAsked;
+    private Answer? answerBefore;
+
     // What was delivered on the order when it last looked, since when, and whether it has begun to deliver itself.
     private int delivered;
     private DateTimeOffset deliveredAt;
@@ -142,7 +146,8 @@ public sealed partial class SiloTrade
         return Go(atSilo, habit.Out, isAsked ? Press(window, new UseAbility(held, 1), now) : [], works: feet.There);
     }
 
-    // It opens the box and takes its half out of it, once: what it carries tells when it has come.
+    // It opens the box and takes its half out of it, once: what it carries tells when it has come. A press always arrives, so with
+    // no answer the half is on its way, and to ask again could bring another: only a refusal of the press makes it ask again.
     private Deed AtTheOpenSilo(BotWindow window, JobNow job, DateTimeOffset now)
     {
         openSince ??= now;
@@ -165,15 +170,27 @@ public sealed partial class SiloTrade
         }
 
         oreAtLift = oreAtLift < 1 ? job.Ore : oreAtLift;
-        if (hasOpened && oreAtLift < 1)
+        if (!hasOpened)
         {
-            // Half of what it was never told of is 0, which would ask for all.
+            var opens = Press(window, AtTheBox(BesideDo.Open), now);
+            hasOpened = opens.Count > 0;
+            return Go(atSilo, habit.Out, opens);
+        }
+
+        // Half of what it was never told of is 0, which would ask for all.
+        var isRefused = window.OreAnswer is { Refuses: true } answer && !ReferenceEquals(answer, answerBefore);
+        if (oreAtLift < 1 || (hasAsked && !isRefused))
+        {
             return Go(atSilo, habit.Out);
         }
 
-        var presses = Press(window, hasOpened ? AtTheBox(BesideDo.Out, Silo.HalfOf(oreAtLift)) : AtTheBox(BesideDo.Open), now);
-        hasOpened |= presses.Count > 0;
-        return Go(atSilo, habit.Out, presses);
+        var asks = Press(window, AtTheBox(BesideDo.Out, Silo.HalfOf(oreAtLift)), now);
+        if (asks.Count > 0)
+        {
+            (hasAsked, answerBefore) = (true, window.OreAnswer);
+        }
+
+        return Go(atSilo, habit.Out, asks);
     }
 
     private static BesidePress AtTheBox(BesideDo what, int ore = 0) => new((byte)what, (byte)BesideKind.Silo, 0, 0, ore);

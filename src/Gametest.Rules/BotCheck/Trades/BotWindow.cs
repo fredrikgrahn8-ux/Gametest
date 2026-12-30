@@ -46,6 +46,9 @@ public sealed class BotWindow
     /// <summary>The newest answer to a press of its own, for a thing, for ore or at the outpost; null before the first.</summary>
     public Answer? Answer { get; private set; }
 
+    /// <summary>The newest answer to a press for ore of what stands beside the bag, another each time one comes; null before the first.</summary>
+    internal Answer? OreAnswer { get; private set; }
+
     /// <summary>When a thing last came to it, went from it or was moved by it; null before the first.</summary>
     internal DateTimeOffset? ThingsMovedAt { get; private set; }
 
@@ -87,7 +90,8 @@ public sealed class BotWindow
                 break;
             case Emptied emptied:
                 var what = (EmptiedWhat)emptied.What;
-                (Answer, refusesAThing) = (new(what.ToString(), what != EmptiedWhat.Took, at), false);
+                OreAnswer = new(what.ToString(), what != EmptiedWhat.Took, at);
+                (Answer, refusesAThing) = (OreAnswer, false);
                 break;
             case LockerNow locker:
                 Locker = locker;

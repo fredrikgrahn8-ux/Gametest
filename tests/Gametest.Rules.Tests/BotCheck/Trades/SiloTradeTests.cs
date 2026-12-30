@@ -343,6 +343,65 @@ public class SiloTradeTests
         Assert.Equal(there > 0, told.Trade.Ended.Detail.EndsWith("; the last press was refused: OneAtATime", StringComparison.Ordinal));
     }
 
+    // The answer comes late, or the bag a while after it: a press that is on its way is not sent again, or it would take two halves.
+    [Theory]
+    [InlineData(3, 0)]
+    [InlineData(0.5, 2.5)]
+    public void AHalfThatComesLateIsAskedForOnce(double answerAfter, double bagAfter)
+    {
+        var told = AtTheLift();
+        told.OreAnswers.Enqueue((answerAfter, EmptiedWhat.Took, bagAfter));
+        Opens(told);
+
+        told.RunFor(TimeSpan.FromSeconds(8));
+
+        Assert.Equal([500], told.Asked.Where(p => p.Do == (byte)BesideDo.Out).Select(p => p.Ore));
+        Assert.Equal((Leg.Home, 500, 500), (told.Trade.Leg, told.Trade.OreLifted, told.Ore));
+    }
+
+    [Fact]
+    public void AfterARefusalItAsksASecondLaterAndTakesOneHalf()
+    {
+        var told = AtTheLift();
+        told.OreAnswers.Enqueue((0.3, EmptiedWhat.OneAtATime, 0));
+        told.OreAnswers.Enqueue((2, EmptiedWhat.Took, 0));
+        Opens(told);
+
+        told.RunFor(TimeSpan.FromSeconds(8));
+
+        Assert.Equal([500, 500], told.Asked.Where(p => p.Do == (byte)BesideDo.Out).Select(p => p.Ore));
+        Assert.InRange((told.OreAskedAt[1] - told.OreAskedAt[0]).TotalSeconds, 1.3, 1.5);
+        Assert.Equal((Leg.Home, 500, 500), (told.Trade.Leg, told.Trade.OreLifted, told.Ore));
+    }
+
+    // A refusal of ore from before the press, or the answer to the open that comes after it, says nothing of the press.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnAnswerToSomethingElseDoesNotMakeItAskAgain(bool isFromBefore)
+    {
+        var told = AtTheLift();
+        if (isFromBefore)
+        {
+            told.Hear(new Emptied((byte)EmptiedWhat.OneAtATime));
+            told.RunFor(TimeSpan.FromSeconds(2));
+        }
+
+        told.OreAnswers.Enqueue((0, null, 0));
+        Opens(told);
+        told.RunUntil(() => told.OreAskedAt.Count == 1);
+        if (!isFromBefore)
+        {
+            told.HearRefusal(ThingRefusal.OutOfReach);
+        }
+
+        told.RunUntil(() => told.Trade.Leg == Leg.Home);
+
+        Assert.Single(told.OreAskedAt);
+        told.RunUntilEnded();
+        Assert.StartsWith("the silo stood open, and nothing of it came here in 30 s", told.Trade.Ended!.Detail, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void AnEmptySiloIsLeftAtOnce()
     {
@@ -465,6 +524,16 @@ public class SiloTradeTests
         Assert.Subset(client.ToHashSet(), sent);
     }
 
+    private static TellingWindow AtTheLift()
+    {
+        var told = new TellingWindow(Part.Helper) { Job = new(3, 0, true, 0, Ore: 1_000, Step: 3, DoneSteps: 7) { Carried = 0 } };
+        told.RunUntil(() => told.Trade.Leg == Leg.Work);
+        told.RunFor(TimeSpan.FromSeconds(5));
+        return told;
+    }
+
+    private static void Opens(TellingWindow told) => told.Job = new(4, 0, false, 0, Ore: 1_000, Step: 4, DoneSteps: 15) { Carried = 0 };
+
     private static void AssertPaidAsTheFirstEvening(Evening evening)
     {
         var book = evening.World.Book;
@@ -543,6 +612,7 @@ public class SiloTradeTests
         private uint turn = 100;
         private JobNow job = new(4, 0, false, 0, Step: 4, DoneSteps: 15, Carried: 500);
         private bool isJobSetAnew;
+        private int given;
 
         public TellingWindow(Part part, State? at = null, bool isWelcomed = true, Habit? habit = null, bool alone = false)
         {
@@ -573,8 +643,17 @@ public class SiloTradeTests
             set => (isJobSetAnew, job) = (isJobSetAnew || value != job, value);
         }
 
-        // What it asked of the silo's box, each answered with that it must wait.
+        // What it asked of the silo's box, and when it asked for ore.
         public List<BesidePress> Asked { get; } = [];
+
+        public List<DateTimeOffset> OreAskedAt { get; } = [];
+
+        // What comes of each press for ore, in order: after how many seconds, what (null is nothing, ever), and how long after a Took
+        // the bag has it. With none left it hears at once that it must wait.
+        public Queue<(double After, EmptiedWhat? What, double BagAfter)> OreAnswers { get; } = [];
+
+        // The ore in its bag, as it was last told.
+        public int Ore => window.Bag?.Ore ?? 0;
 
         // Its answer at the counter, which takes all that is left.
         public Told Sale { get; init; } = new((byte)ToldWhat.Sold, 100, 6_000);
@@ -601,6 +680,10 @@ public class SiloTradeTests
         public double Seconds => (now - T).TotalSeconds;
 
         public void Wait(TimeSpan time) => now += time;
+
+        public void Hear(IMessage message) => window.Take(message, now);
+
+        public void HearRefusal(ThingRefusal refusal) => TellBag(refusal: refusal);
 
         public void FallsDown() => window.Take(new Positions(1, [], new You(0, (byte)BodyState.Downed, 0)), now);
 
@@ -706,13 +789,39 @@ public class SiloTradeTests
                     Asked.Add(beside);
                     if (beside.Do == (byte)BesideDo.Out)
                     {
-                        window.Take(new Emptied((byte)EmptiedWhat.OneAtATime), now);
+                        OreAskedAt.Add(now);
+                        AnswerOre(beside.Ore);
                     }
 
                     break;
                 default:
                     Assert.Fail($"it is not told here what comes of {message}");
                     break;
+            }
+        }
+
+        // Each press that is let through gives what it asked for, as the server would.
+        private void AnswerOre(int asked)
+        {
+            if (!OreAnswers.TryDequeue(out var answer))
+            {
+                window.Take(new Emptied((byte)EmptiedWhat.OneAtATime), now);
+                return;
+            }
+
+            if (answer.What is not { } what)
+            {
+                return;
+            }
+
+            var at = now + TimeSpan.FromSeconds(answer.After);
+            late.Enqueue((at, new Emptied((byte)what, what == EmptiedWhat.Took ? asked : 0)));
+            if (what == EmptiedWhat.Took)
+            {
+                given += asked;
+                at += TimeSpan.FromSeconds(answer.BagAfter);
+                late.Enqueue((at, Job with { Ore = 1_000 - given, Carried = given }));
+                late.Enqueue((at, Bag(given, ThingRefusal.None)));
             }
         }
 
