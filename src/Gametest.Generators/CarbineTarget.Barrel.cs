@@ -27,8 +27,9 @@ public static partial class CarbineTarget
     private static TargetPart Barrel(CarbineLayout m, CarbineParts parts)
     {
         var (r, d) = (m.Receiver, m.BarrelRadius);
+        // DRILL 18: the barrel drawn a fifth longer than the weapon's own measure of it.
         return new("barrel", Round(Axis.X, default, 18,
-            (r - 6, d + 2.2), (r + 40, d + 3), (r + 48, d), (m.Muzzle - parts[CarbineSlot.Muzzle].BarrelBehindMuzzle, d)), Treatment.BluedSteel);
+            (r - 6, d + 2.2), (r + 40, d + 3), (r + 48, d), (m.Muzzle + 0.2 * m.Barrel - parts[CarbineSlot.Muzzle].BarrelBehindMuzzle, d)), Treatment.BluedSteel);
     }
 
     /// <summary>The bands round the receiver's two ends. A stock and a handguard begin inside them.</summary>
