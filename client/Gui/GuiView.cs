@@ -26,7 +26,7 @@ public partial class GuiView : Control
     private Control shaped = null!;
     private Control marksLayer = null!;
     private Control ink = null!;
-    private Rect2 shadowOver;
+    private IReadOnlyList<Rect2> shadowOver = [];
     private StartNow? start;
     private bool moving;
 
@@ -119,7 +119,7 @@ public partial class GuiView : Control
         marksAlone = new SubViewport { TransparentBg = true, Disable3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled };
         shape.AddChild(marksAlone);
         marksLayer = Layer(DrawMarksAlone, marksAlone);
-        shaped = Layer(() => shaped.DrawRect(new Rect2(shadowOver.Position / 2, shadowOver.Size / 2), GuiStyle.ShadowOf(1)), shape);
+        shaped = Layer(DrawShape, shape);
 
         veil = Layer(DrawVeil);
         world = new BackBufferCopy { CopyMode = BackBufferCopy.CopyModeEnum.Rect };
@@ -307,12 +307,14 @@ public partial class GuiView : Control
 
         var sizes = new GuiSizes(Size);
         var around = Seen().Where(HasShadow).Select(s => s.Mark.Box).ToList();
-        shadowOver = around.Count == 0
-            ? default
-            : around.Aggregate((a, b) => a.Merge(b)).Grow(sizes.ShadowReach).Intersection(new Rect2(Vector2.Zero, Size));
+        shadowOver =
+        [
+            .. ShadowGroups.Of([.. around.Select(b => (b.Position.X, b.Position.Y, b.Size.X, b.Size.Y))], sizes.ShadowReach, (Size.X, Size.Y))
+                .Select(g => new Rect2(g.Left, g.Top, g.Right - g.Left, g.Bottom - g.Top)),
+        ];
 
         // Only what the shadow looks at is copied for it.
-        world.Rect = shadowOver.Grow(sizes.ShadowLooksRound);
+        world.Rect = shadowOver.Count == 0 ? default : shadowOver.Aggregate((a, b) => a.Merge(b)).Grow(sizes.ShadowLooksRound);
         if (around.Count > 0)
         {
             marksAlone.Size = (Vector2I)Size.Round();
@@ -353,9 +355,18 @@ public partial class GuiView : Control
 
     private void DrawShadow()
     {
-        if (shadowOver.HasArea())
+        foreach (var over in shadowOver)
         {
-            shadow.DrawTextureRectRegion(shape.GetTexture(), shadowOver, new Rect2(shadowOver.Position / 2, shadowOver.Size / 2));
+            shadow.DrawTextureRectRegion(shape.GetTexture(), over, new Rect2(over.Position / 2, over.Size / 2));
+        }
+    }
+
+    // The shape is drawn half as large as the window.
+    private void DrawShape()
+    {
+        foreach (var over in shadowOver)
+        {
+            shaped.DrawRect(new Rect2(over.Position / 2, over.Size / 2), GuiStyle.ShadowOf(1));
         }
     }
 
