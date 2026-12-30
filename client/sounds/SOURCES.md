@@ -93,5 +93,6 @@ before anybody had listened. The owner did on 26 December 2026: the sounds come 
 | `outpost-hum` | B3 | `Outdoor AC Unit`, 20 s, duller, its end laid over its start | sure |
 | `generator` | A, B3 | 24 low knocks a second, with `Dehumidifier` for its fan | likely |
 | `flag-line` | A | a line that strikes its pole, and cloth | guess |
+| `aim-tone` | A | a soft tone of 330 Hz with three overtones, 2 s; the game plays it faster and faster | guess |
 
 There is no dog: no free recording of one could be had, and one made by arithmetic would be worse than none.

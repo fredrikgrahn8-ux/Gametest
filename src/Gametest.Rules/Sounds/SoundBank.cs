@@ -89,6 +89,7 @@ public static class SoundBank
         Loop(Sound.OutpostHum, "outpost-hum"),
         Loop(Sound.Generator, "generator"),
         Loop(Sound.FlagLine, "flag-line"),
+        Loop(Sound.AimTone, "aim-tone"),
     ];
 
     /// <summary>Every sound, in the order of <see cref="Sound"/>.</summary>

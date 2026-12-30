@@ -182,6 +182,9 @@ public enum Sound
 
     /// <summary>A flag line that beats its pole.</summary>
     FlagLine,
+
+    /// <summary>Somebody takes aim for a heavy shot: a tone that is played faster and faster.</summary>
+    AimTone,
 }
 
 /// <summary>What a sound belongs to: which slider it hears, and whether the alarm pushes it back.</summary>

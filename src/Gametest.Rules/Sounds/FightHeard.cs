@@ -31,7 +31,7 @@ public sealed class FightHeard
     /// <param name="seen">What the client knows of all else.</param>
     /// <param name="shots">What is shown of the shots now.</param>
     /// <param name="bodies">How those who stand there are, this player too. Of one who is not among them nothing is heard.</param>
-    /// <param name="ownId">The player's own number: its shot is heard at the press, and is not among these.</param>
+    /// <param name="ownId">The player's own number: its light shot is heard at the press, and is not among these. Whether a heavy one goes is not known then: that is heard when it is told, as it is seen.</param>
     /// <param name="weapon">What everybody fires.</param>
     /// <param name="nowMs">The time, in milliseconds.</param>
     /// <returns>The same, with what is heard of the fight.</returns>
@@ -105,13 +105,13 @@ public sealed class FightHeard
     {
         // At the first look nothing of it is over: it was there to be seen no earlier.
         var since = nowMs - shot.AtMs;
-        if (taken.IsShotSettled || (!taken.IsNew && since >= ShotsShown.LandsMs))
+        if (taken.IsShotSettled || (!taken.IsNew && since >= ShotsShown.FiresMs(shot.Ability)))
         {
             taken.IsShotSettled = true;
         }
         else if (Find(bodies, shot.Shooter) is { } by)
         {
-            (taken.Fires, taken.IsShotSettled) = (weapon with { Id = (int)shot.Number, Place = by.Place, Rounds = ShotsShown.Rounds, SinceMs = taken.IsNew ? Math.Min(since, ShotsShown.FlashMs) : since }, true);
+            (taken.Fires, taken.IsShotSettled) = (weapon with { Id = (int)shot.Number, Place = by.Place, Rounds = ShotsShown.RoundsOf(shot.Ability), SinceMs = taken.IsNew ? Math.Min(since, ShotsShown.FlashMs) : since }, true);
         }
     }
 
@@ -161,7 +161,7 @@ public sealed class FightHeard
 
         public bool IsNew { get; set; } = true;
 
-        public bool IsShotSettled { get; set; } = !shot.Fires || shot.Shooter == ownId;
+        public bool IsShotSettled { get; set; } = !shot.Fires || (shot.Shooter == ownId && ShotsShown.RoundsOf(shot.Ability) == ShotsShown.Rounds);
 
         public bool IsHitSettled { get; set; } = shot.Heft is null or FightHeft.None;
     }

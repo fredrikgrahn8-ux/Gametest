@@ -22,6 +22,12 @@ public sealed record ThingCarried(int Id, CrateRecipe Recipe, GearPlace Place, i
 /// <param name="AimPercent">The player's aim at the own player as the helmet warns of it, 0 for no warning.</param>
 public sealed record OtherSeen(int Id, byte Place, int XCm, int ZCm, Perception? Notices = null, int AimPercent = 0)
 {
+    /// <summary>
+    /// The seconds until the heavy shot goes that the player takes aim for, at the own player; null while they take none
+    /// (<see cref="Fights.AimTold.SecondsLeft"/>).
+    /// </summary>
+    public double? TakesAimSeconds { get; init; }
+
     /// <summary>The silo's step that the player is seen at, counted from 0, or null.</summary>
     public int? AtStep { get; init; }
 

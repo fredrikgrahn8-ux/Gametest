@@ -14,7 +14,13 @@ public readonly record struct PressShown(byte Number, FightAbility Ability, bool
 /// <param name="For">The heavy shot that it is for.</param>
 /// <param name="FromMs">When it began, by the client's own clock, in milliseconds.</param>
 /// <param name="GoesAtMs">When the shot is to go, in milliseconds. It is told a little after that.</param>
-public readonly record struct OwnAim(FightAbility For, long FromMs, long GoesAtMs);
+public readonly record struct OwnAim(FightAbility For, long FromMs, long GoesAtMs)
+{
+    /// <summary>How much of it has gone.</summary>
+    /// <param name="nowMs">The time, in milliseconds.</param>
+    /// <returns>From 0 to 1, and 1 for as long as the shot is waited for.</returns>
+    public double Share(long nowMs) => GoesAtMs <= FromMs ? 1 : Math.Clamp((nowMs - FromMs) / (double)(GoesAtMs - FromMs), 0, 1);
+}
 
 /// <summary>
 /// The client's own presses in a fight. A press is shown at once, by the client's own clock and the figures of the file, and the

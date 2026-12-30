@@ -36,6 +36,11 @@ public static class FightSounds
     // An own bite has given way when it is made weaker by as much as this: then its chips are gone.
     private const double CrowdFromDb = 1;
 
+    // Whoever takes aim. It is as loud close by as at the own ear, and rises an octave from first to last.
+    private const double AimLufs = -26;
+    private const double AimPitchFirst = 0.8;
+    private const double AimPitchLast = 1.6;
+
     private const double GrazeDb = -6;
     private const double GrazePitch = 1.45;
     private const double BiteDb = 2;
@@ -52,10 +57,31 @@ public static class FightSounds
     private const double SpentDb = -2;
     private const double SpentAfterMs = 60;
 
+    /// <summary>What goes on: a tone for each who takes aim, from where he stands.</summary>
+    /// <param name="seen">What the client knows now.</param>
+    /// <returns>The tones, no louder than a hit from there. A window that plays only what is its own has this player's.</returns>
+    public static IEnumerable<SoundLayer> Loops(SoundSeen seen)
+    {
+        ArgumentNullException.ThrowIfNull(seen);
+        foreach (var aim in seen.Aims.Where(a => (a.Place is null || !seen.OwnOnly) && !seen.Bodies.Any(b => b.Id == a.Id && b.Body == BodyState.Downed)))
+        {
+            if (At(aim.Place, 0, seen) is { } at)
+            {
+                yield return at with
+                {
+                    Sound = Sound.AimTone,
+                    Lufs = Math.Min(AimLufs, at.Lufs),
+                    Pitch = AimPitchFirst + ((AimPitchLast - AimPitchFirst) * Math.Clamp(aim.Share, 0, 1)),
+                    Key = $"aim-{aim.Id}",
+                };
+            }
+        }
+    }
+
     /// <summary>What begins now.</summary>
     /// <param name="before">The last look.</param>
     /// <param name="now">What the client knows now.</param>
-    /// <returns>What begins now. A window that plays only what is its own has what lands on this player.</returns>
+    /// <returns>What begins now. A window that plays only what is its own has what this player fires and what lands on it.</returns>
     public static IReadOnlyList<SoundLayer> Of(SoundSeen before, SoundSeen now)
     {
         ArgumentNullException.ThrowIfNull(before);
@@ -66,7 +92,7 @@ public static class FightSounds
         }
 
         List<SoundLayer> blows = [];
-        foreach (var shot in now.Fires.Where(s => !now.OwnOnly && !before.Fires.Any(b => b.Id == s.Id)))
+        foreach (var shot in now.Fires.Where(s => (s.Place is null || !now.OwnOnly) && !before.Fires.Any(b => b.Id == s.Id)))
         {
             blows.AddRange(Fired([.. ShotSounds.Of(shot, now)], shot, now));
         }
@@ -91,12 +117,13 @@ public static class FightSounds
 
     private static IEnumerable<SoundLayer> Fired(List<SoundLayer> layers, ShotSeen shot, SoundSeen now)
     {
-        if (layers.Count == 0)
+        // The own one gives way to nobody, and nobody to it.
+        if (layers.Count == 0 || shot.Place is null)
         {
             return layers;
         }
 
-        var steps = Steps(layers[0].Lufs, Bangs(now), now.Fires.Count(s => (Metres(s.Place), s.Id).CompareTo((Metres(shot.Place), shot.Id)) < 0));
+        var steps = Steps(layers[0].Lufs, Bangs(now), now.Fires.Count(s => s.Place is not null && (Metres(s.Place), s.Id).CompareTo((Metres(shot.Place), shot.Id)) < 0));
         return Weaker(layers.Take(1), steps * BangStepDb).Concat(Weaker(layers.Skip(1), steps * RestStepDb));
     }
 
@@ -120,7 +147,7 @@ public static class FightSounds
         return Weaker(layers, RestStepDb * Math.Max(Steps(at.Lufs, levels, nearer), Steps(at.Lufs, Bangs(now), nearer)));
     }
 
-    private static IEnumerable<double> Bangs(SoundSeen now) => now.Fires.SelectMany(s => ShotSounds.Of(s, now).Take(1)).Select(l => l.Lufs);
+    private static IEnumerable<double> Bangs(SoundSeen now) => now.Fires.Where(s => s.Place is not null).SelectMany(s => ShotSounds.Of(s, now).Take(1)).Select(l => l.Lufs);
 
     private static int Steps(double lufs, IEnumerable<double> all, int nearer)
     {

@@ -51,6 +51,15 @@ public static class AimTold
     /// <param name="toldNow">The turn that is told now.</param>
     public static bool LeavesLess(uint goesAt, uint toldIn, long sinceMs, uint toldNow) => MsLeft(goesAt, toldNow) < MsLeft(goesAt, toldIn) - sinceMs;
 
+    /// <summary>How much of an aim has gone. It is reckoned from its end, so one that is told of late begins in the middle.</summary>
+    /// <param name="goesAt">As for <see cref="IsOn"/>.</param>
+    /// <param name="toldIn">As for <see cref="IsOn"/>.</param>
+    /// <param name="sinceMs">As for <see cref="IsOn"/>.</param>
+    /// <param name="aimTurns">How many turns the whole of it is.</param>
+    /// <returns>From 0 to 1, and 1 for as long as the shot is waited for.</returns>
+    public static double Share(uint goesAt, uint toldIn, long sinceMs, int aimTurns) =>
+        Math.Clamp(1 - ((MsLeft(goesAt, toldIn) - sinceMs) / (double)(Math.Max(1, aimTurns) * TurnClock.TurnMilliseconds)), 0, 1);
+
     // From when it was told; less than nought when the shot should have gone before that.
     private static long MsLeft(uint goesAt, uint toldIn) => (long)unchecked((int)(goesAt - toldIn)) * TurnClock.TurnMilliseconds;
 }

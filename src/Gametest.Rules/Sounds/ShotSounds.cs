@@ -21,8 +21,10 @@ public static class ShotSounds
 
     private const double MechanicsHeardMetres = 15;
 
-    // Each round after the first is so much quieter than the one before it, so that the three are heard as one shot.
+    // Each round after the first is so much quieter than the one before it, so that the three are heard as one shot; and none is more than
+    // so much quieter than the first, or the end of a long burst would be gone.
     private const double RepeatDb = 3;
+    private const double RepeatMostDb = 6;
     private const int CarbineBarrelMm = 400;
     private const int RifleBarrelMm = 600;
 
@@ -60,7 +62,7 @@ public static class ShotSounds
 
         for (var round = first + 1; round < shot.Rounds; round++)
         {
-            yield return new SoundLayer(Bang(rifle, metres), heard - ((round - first) * RepeatDb), shot.Place, pitch, cutoff, Math.Max(0, HeardInMs(round)));
+            yield return new SoundLayer(Bang(rifle, metres), heard - Math.Min((round - first) * RepeatDb, RepeatMostDb), shot.Place, pitch, cutoff, Math.Max(0, HeardInMs(round)));
         }
 
         var valley = seen.Terrain == Terrain.Valley;

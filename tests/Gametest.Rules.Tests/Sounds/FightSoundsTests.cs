@@ -662,10 +662,11 @@ public class FightSoundsTests
         Assert.Equal([true, false], fight.Heard(1_300).Hits.Select(h => h.ByOwn));
     }
 
+    // The tone of an aim is the one that is: of all else that a fight sounds of, every file was there before it.
     [Fact]
     public void NoFileIsNew()
     {
-        Assert.Equal(60, SoundBank.All.Count);
+        Assert.Equal([Sound.AimTone], SoundBank.All.Skip(60).Select(i => i.Sound));
         Assert.Equal(Lengths.Keys.Order(StringComparer.Ordinal), SoundBank.All.SelectMany(i => i.Files).Order(StringComparer.Ordinal));
         Sound[] mayBe = [Sound.CarbineNear, Sound.CarbineFar, Sound.TailOpen, Sound.Action, Sound.Casing, Sound.SuitHit, Sound.GearHeavy, Sound.ToolDown, Sound.SetDown, Sound.CrateDown];
         var before = new SoundSeen { Bodies = [new(Me, BodyState.Healthy), new(Him, BodyState.Damaged, East)] };
@@ -725,6 +726,196 @@ public class FightSoundsTests
         Assert.Equal([(Sound.CarbineFar, 758), (Sound.TailOpen, 848)], rough.Select(l => (l.Sound, Math.Round(l.DelayMs))));
     }
 
+    // Whoever takes aim is heard to: one tone that goes on, and rises evenly from the beginning of it to the burst.
+    [Fact]
+    public void TheToneRisesUntilTheBurst()
+    {
+        var ear = new Soundscape();
+        List<SoundLayer> tones = [];
+        foreach (var (share, i) in new[] { 0, 0.5, 1, 1 }.Select((s, i) => (s, i)))
+        {
+            var seen = new SoundSeen { Seconds = 1 + i, Aims = [new AimSeen(Him, East, share)] };
+            tones.Add(Assert.Single(FightSounds.Loops(seen)));
+
+            // What goes on for a while is heard less and less; this never is.
+            Assert.Equal(tones[^1], Assert.Single(ear.Hear(seen).Loops, l => l.Sound == Sound.AimTone));
+        }
+
+        Assert.Equal([0.8, 1.2, 1.6, 1.6], tones.Select(t => Math.Round(t.Pitch, 9)));
+        Assert.Single(tones.Select(t => (t.Key, t.Lufs, t.Place)).Distinct());
+        Assert.NotEmpty(tones[0].Key);
+        Assert.Empty(FightSounds.Loops(new SoundSeen()));
+
+        // It is out with the aim.
+        Assert.DoesNotContain(ear.Hear(new SoundSeen { Seconds = 6 }).Loops, l => l.Sound == Sound.AimTone);
+    }
+
+    [Fact]
+    public void TheToneIsHeardByBoth()
+    {
+        var seen = new SoundSeen { Aims = [new AimSeen(Me, null, 0.5), new AimSeen(Him, East, 0.5)] };
+        var both = FightSounds.Loops(seen).ToList();
+        var (own, his) = (both[0], both[1]);
+        Assert.Equal((null, -26.0, 0.0), (own.Place, own.Lufs, own.DelayMs));
+        Assert.Equal((East, Air.CutoffHz(20)), (his.Place, his.CutoffHz));
+        Assert.True(his.Lufs > -45, $"{his.Lufs} at 20 m");
+        Assert.NotEqual(own.Key, his.Key);
+
+        // Never louder than what lands there, in no weather and from no place, and not heard where not even a shot is.
+        foreach (var weather in Enum.GetValues<Weather>())
+        {
+            foreach (var metres in new[] { 1, 5, 20, 60, 150, 300, 800, 3_000 })
+            {
+                var from = new SoundPlace(0, metres);
+                var tone = FightSounds.Loops(new SoundSeen { Weather = weather, Aims = [new AimSeen(Him, from, 0)] }).ToList();
+                var hit = FightSounds.Of(new SoundSeen { Weather = weather }, new SoundSeen { Weather = weather, Hits = [new HitSeen(1, FightHeft.Hit, false, false, from)] });
+                Assert.Equal(hit.Count, tone.Count);
+                Assert.All(tone, t => Assert.True(t.Lufs <= hit[0].Lufs && t.Lufs <= -26, $"{t.Lufs} and {hit[0].Lufs} from {metres} m, {weather}"));
+            }
+        }
+
+        // The window without the controls plays only its own, and whoever has fallen aims no more.
+        Assert.Equal([own], FightSounds.Loops(seen with { Shares = true, Controls = false }));
+        Assert.Equal([own], FightSounds.Loops(seen with { Bodies = [new(Me, BodyState.Damaged), new(Him, BodyState.Downed, East)] }));
+        Assert.Equal([his], FightSounds.Loops(seen with { Bodies = [new(Me, BodyState.Downed), new(Him, BodyState.Healthy, East)] }));
+    }
+
+    // From the beginning, or as long as is left where it is told of late, and it stands at its end until the shot or the word that none comes.
+    [Theory]
+    [InlineData(100, 88, 0, 0)]
+    [InlineData(100, 88, 300, 0.25)]
+    [InlineData(100, 94, 0, 0.5)]
+    [InlineData(100, 94, 599, 0.999)]
+    [InlineData(100, 94, 600, 1)]
+    [InlineData(100, 94, 1_090, 1)]
+    [InlineData(100, 80, 0, 0)]
+    [InlineData(100, 103, 50, 1)]
+    [InlineData(2, uint.MaxValue - 3, 0, 0.5)]
+    public void HowMuchOfAnAimHasGoneIsReckonedFromItsEnd(uint goesAt, uint toldIn, long sinceMs, double share) =>
+        Assert.Equal(share, AimTold.Share(goesAt, toldIn, sinceMs, 12), 3);
+
+    // The long burst: a round each 70 ms, each a little under the one before, but none so far under the first that it is lost.
+    [Fact]
+    public void NineRoundsAreHeard()
+    {
+        var fight = new Fight();
+        fight.Shots.Take(Told(50, Long(Him, Third)), Me, 1_000);
+        var heard = fight.Hear(1_000);
+        var rounds = heard.Where(l => l.Sound == Sound.CarbineNear).ToList();
+        Assert.Equal(Enumerable.Range(0, 9).Select(r => r * 70.0), rounds.Select(r => Math.Round(r.DelayMs - rounds[0].DelayMs, 6)));
+        Assert.Equal([0, 3, 6, 6, 6, 6, 6, 6, 6], rounds.Select(r => Math.Round(rounds[0].Lufs - r.Lufs, 6)));
+        Assert.All(rounds, r => Assert.Equal(East, r.Place));
+        Assert.Single(heard, l => l.Sound is Sound.TailOpen or Sound.TailValley);
+        Assert.Empty(fight.HearUntil(1_016, 3_000));
+
+        // The light one is as it was.
+        fight.Shots.Take(Told(80, Shot(Him, Third)), Me, 4_000);
+        var light = fight.Hear(4_000).Where(l => l.Sound == Sound.CarbineNear).ToList();
+        Assert.Equal([0, 3, 6], light.Select(r => Math.Round(light[0].Lufs - r.Lufs, 6)));
+    }
+
+    // Of the long one whose shooter comes late, what is left is heard too.
+    [Theory]
+    [InlineData(150, 8)]
+    [InlineData(300, 6)]
+    [InlineData(620, 1)]
+    [InlineData(640, 0)]
+    public void ALongBurstWhoseShooterComesLateIsHeardFromWhereItIsByThen(int lateMs, int rounds)
+    {
+        var fight = new Fight();
+        fight.Shots.Take(Told(50, Long(77, Third)), Me, 1_000);
+        Assert.DoesNotContain(fight.Hear(1_000), IsOfAShot);
+        fight.Bodies.Add(new BodySeen(77, BodyState.Healthy, East));
+        Assert.Equal(rounds, fight.Hear(1_000 + lateMs).Count(l => l.Sound == Sound.CarbineNear));
+    }
+
+    // Whether an own heavy shot goes is not known at the press, so it is heard when it is told, as it is seen: once, in both windows of a test match.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheOwnLongBurstIsHeardAsItIsShown(bool ownOnly)
+    {
+        var fight = new Fight { OwnOnly = ownOnly };
+        Assert.Empty(fight.HearUntil(1_000, 2_200));
+        fight.Shots.Take(Told(50, Long(Me, Him)), Me, 2_216);
+        var heard = fight.Hear(2_216);
+        var rounds = heard.Where(l => l.Sound == Sound.CarbineNear).ToList();
+        Assert.Equal(Enumerable.Range(0, 9).Select(r => r * 70.0), rounds.Select(r => r.DelayMs));
+        Assert.All(rounds, r => Assert.Null(r.Place));
+
+        // At the ear it is as loud as the light one is at the press.
+        Assert.Equal(ShotSounds.Of(Weapon with { Id = 1 }, new SoundSeen()).First().Lufs, rounds[0].Lufs);
+        Assert.Equal(ownOnly ? 0 : 1, heard.Count(l => l.Sound == Sound.SuitHit));
+        Assert.DoesNotContain(fight.HearUntil(2_232, 4_000), h => IsOfAShot(h.Layer));
+    }
+
+    // The own weapon gives way to no crowd, and no crowd to it.
+    [Fact]
+    public void TheOwnLongBurstIsWholeInACrowd()
+    {
+        var crowd = new SoundSeen { Fires = [.. Enumerable.Range(1, 12).Select(i => Burst(Weapon, i, 10 + i))] };
+        var own = Weapon with { Id = 50, Rounds = ShotsShown.MostRounds };
+        Assert.Equal(ShotSounds.Of(own, crowd), FightSounds.Of(crowd, crowd with { Fires = [.. crowd.Fires, own] }));
+
+        var another = Burst(Weapon, 51, 15);
+        Assert.Equal(
+            FightSounds.Of(crowd, crowd with { Fires = [.. crowd.Fires, another] }),
+            FightSounds.Of(crowd with { Fires = [.. crowd.Fires, own] }, crowd with { Fires = [.. crowd.Fires, own, another] }));
+    }
+
+    // Two fire long bursts at this player in the same moment, and he takes aim himself: with all their rounds the voices are nearly out. What lands on him is heard all the same, and that they fired.
+    [Theory]
+    [InlineData(Weather.Clear, 0)]
+    [InlineData(Weather.Clear, 35)]
+    [InlineData(Weather.Rain, 0)]
+    [InlineData(Weather.Rain, 200)]
+    public void TwoLongBurstsAtOnceLeaveTheHitAVoice(Weather weather, int apartMs)
+    {
+        var fight = new Fight { Weather = weather };
+        fight.Aims.Add(new AimSeen(Me, null, 0.5));
+        var (asked, played) = Play(fight.Look, 4_000, (from, until) =>
+        {
+            foreach (var (at, who) in new[] { (1_500, Him), (1_500 + apartMs, Third) }.Where(s => s.Item1 >= from && s.Item1 < until))
+            {
+                fight.Shots.Take(Told(50, Long(who, Me)), Me, (long)from);
+            }
+        });
+
+        Assert.Equal(2, played.Count(p => p.Layer is { Sound: Sound.SuitHit, Place: null }));
+        var bangs = asked.Where(a => a.Layer.Sound == Sound.CarbineNear).GroupBy(a => a.Layer.Place).ToList();
+        Assert.Equal([9, 9], bangs.Select(b => b.Count()));
+        Assert.All(bangs, b => Assert.Contains(b.MaxBy(l => l.Layer.Lufs), played));
+        Assert.All(bangs, b => Assert.True(b.Count(played.Contains) >= 8, $"{b.Count(played.Contains)} of nine from {b.Key}"));
+    }
+
+    // A loop of two seconds, made for this alone; what holds for every file holds for it too (SoundBankTests).
+    [Fact]
+    public void TheToneIsClear()
+    {
+        var info = SoundBank.Of(Sound.AimTone);
+        Assert.Equal((Sound.AimTone, "aim-tone", 0, true, SoundBank.LoopLufs, SoundGroup.World), (info.Sound, info.File, info.Takes, info.Loops, info.Lufs, info.Group));
+        Assert.Equal(Sound.AimTone, Enum.GetValues<Sound>()[^1]);
+        Assert.Equal(2.0, Lengths["aim-tone.ogg"]);
+        Assert.EndsWith("aim-tone.ogg", ClientProject.RepoFile("client", "sounds", "levels.tsv").TrimEnd().Split('\n')[^1].Split('\t')[0], StringComparison.Ordinal);
+        Assert.Contains("`aim-tone` | A |", ClientProject.RepoFile("client", "sounds", "SOURCES.md"), StringComparison.Ordinal);
+        Assert.Contains("loop=true", ClientProject.RepoFile("client", "sounds", "aim-tone.ogg.import"), StringComparison.Ordinal);
+    }
+
+    // Wiring: the ear asks what the eye asks (AimTold, and the keys of one's own), for as long as the window is told anything.
+    [Fact]
+    public void TheMatchTellsTheEarWhoTakesAim()
+    {
+        var sound = ClientProject.RepoFile("client", "Match.Sound.cs");
+        Assert.Contains("Aims = [.. SoundAims(xCm, zCm, now)]", sound, StringComparison.Ordinal);
+        var aims = sound[sound.IndexOf("private IEnumerable<AimSeen> SoundAims(", StringComparison.Ordinal)..];
+        aims = aims[..aims.IndexOf("\n    }\n", StringComparison.Ordinal)];
+        Assert.Contains("connection?.IsUp", aims, StringComparison.Ordinal);
+        Assert.Contains("fight?.Aim is { } own", aims, StringComparison.Ordinal);
+        Assert.Contains("own.Share(now)", aims, StringComparison.Ordinal);
+        Assert.Contains("AimTold.IsOn(aim.GoesAt, aim.ToldIn, now - aim.AtMs)", aims, StringComparison.Ordinal);
+        Assert.Contains("AimTold.Share(aim.GoesAt, aim.ToldIn, now - aim.AtMs, ", aims, StringComparison.Ordinal);
+    }
+
     // What is asked for and what the voices play, look by look. A loop may lose its voice only while a crowd is heard; the own bangs and what lands on oneself never.
     private static (List<(SoundLayer Layer, double At)> Asked, List<(SoundLayer Layer, double At)> Played) Play(Func<double, SoundFrame> look, double untilMs, Action<double, double> tell)
     {
@@ -779,6 +970,8 @@ public class FightSoundsTests
 
     private static ToldShot Shot(int shooter, int target, FightHeft heft = FightHeft.Hit) => new(shooter, target, (byte)FightAbility.ControlledBurst, (byte)heft, 0);
 
+    private static ToldShot Long(int shooter, int target, FightHeft heft = FightHeft.Hit) => Shot(shooter, target, heft) with { Ability = (byte)FightAbility.CoveringFire };
+
     private static ShotsTold Told(uint turn, params ToldShot[] shots) => new(turn, shots);
 
     // A client's ears: what is told goes in, a look at a time, and what begins to be heard comes out.
@@ -795,6 +988,10 @@ public class FightSoundsTests
 
         public Weather Weather { get; init; }
 
+        public List<AimSeen> Aims { get; } = [];
+
+        public bool OwnOnly { get; init; }
+
         public ShotSeen Fires { get; init; } = Weapon;
 
         public Fight() => Look(0);
@@ -809,7 +1006,7 @@ public class FightSoundsTests
 
         public SoundSeen Heard(double ms)
         {
-            var seen = new SoundSeen { Seconds = ms / 1000, Weather = Weather, Shot = Fires with { Id = OwnShots, Rounds = ShotsShown.Rounds } };
+            var seen = new SoundSeen { Seconds = ms / 1000, Weather = Weather, Shot = Fires with { Id = OwnShots, Rounds = ShotsShown.Rounds }, Aims = Aims, Shares = OwnOnly, Controls = !OwnOnly };
             return heard.Look(seen, Shots.Now((long)ms), Bodies, Me, Fires, (long)ms);
         }
 
