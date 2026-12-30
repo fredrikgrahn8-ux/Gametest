@@ -3,7 +3,7 @@ namespace Gametest.Rules.Gui;
 /// <summary>
 /// Who aims at the player, and for how long it is said in a fight: from when an aim begins and not for as long as it lasts, so that the place it
 /// takes on the screen is free again. An aim begins when somebody aims who has not done so for <see cref="ForgottenAfterMs"/>; whoever steps
-/// behind something and out again goes on with the same one. Not thread-safe.
+/// behind something and out again goes on with the same one. Whoever has been named as he took aim for a heavy shot is not told of again when that is over. Not thread-safe.
 /// </summary>
 /// <remarks>Both figures are the AI's first, of 29 December 2026, and are for the play evening of part 5 to judge.</remarks>
 public sealed class AimWarnings
@@ -14,17 +14,18 @@ public sealed class AimWarnings
     /// <summary>For how long somebody must not have aimed for the next time to be a new aim, in milliseconds.</summary>
     public const long ForgottenAfterMs = 3_000;
 
-    // Those who aim, by id, and since when they do not any more; null for one who does.
-    private readonly Dictionary<int, long?> aimed = [];
-    private long begunAtMs;
+    // Those who aim, by id: when each began, and since when they do not any more; null for one who does. For one who has been read of it is so long ago
+    // that nothing is left to say.
+    private readonly Dictionary<int, (long BegunAtMs, long? GoneAtMs)> aimed = [];
 
     /// <summary>Whether the warning still stands. To be asked each time the screen is made anew, also while nobody aims.</summary>
     /// <param name="aiming">The ids of those who aim now.</param>
     /// <param name="nowMs">The time, on any clock that only goes forward.</param>
-    public bool Look(IReadOnlyCollection<int> aiming, long nowMs)
+    /// <param name="named">Who is named on the screen now as one who takes aim, or null. That one's aim is read by that, and nobody else's.</param>
+    public bool Look(IReadOnlyCollection<int> aiming, long nowMs, int? named = null)
     {
         ArgumentNullException.ThrowIfNull(aiming);
-        foreach (var (id, goneAtMs) in aimed.ToList())
+        foreach (var (id, (begunAtMs, goneAtMs)) in aimed.ToList())
         {
             if (nowMs - goneAtMs >= ForgottenAfterMs)
             {
@@ -32,17 +33,21 @@ public sealed class AimWarnings
             }
             else if (!aiming.Contains(id))
             {
-                aimed[id] = goneAtMs ?? nowMs;
+                aimed[id] = (begunAtMs, goneAtMs ?? nowMs);
             }
         }
 
         foreach (var id in aiming)
         {
-            begunAtMs = aimed.ContainsKey(id) ? begunAtMs : nowMs;
-            aimed[id] = null;
+            aimed[id] = (aimed.TryGetValue(id, out var known) ? known.BegunAtMs : nowMs, null);
         }
 
-        return aiming.Count > 0 && nowMs - begunAtMs < StandsForMs;
+        if (named is { } read)
+        {
+            aimed[read] = (nowMs - StandsForMs, null);
+        }
+
+        return aiming.Any(id => nowMs - aimed[id].BegunAtMs < StandsForMs);
     }
 
     /// <summary>Whether the warning still stands, of those who the screen says aim. Whoever lies there gets up with no memory of who aimed.</summary>
@@ -51,11 +56,12 @@ public sealed class AimWarnings
     public bool Look(ClientSees sees, bool isCovered = false)
     {
         ArgumentNullException.ThrowIfNull(sees);
-        if (isCovered || GuiMatch.Lies(sees))
+        var canRead = !isCovered && !GuiMatch.Lies(sees);
+        if (!canRead)
         {
             aimed.Clear();
         }
 
-        return !isCovered && Look([.. GuiMatch.Aiming(sees).Select(o => o.Id)], sees.NowMs);
+        return !isCovered && Look([.. GuiMatch.Aiming(sees).Select(o => o.Id)], sees.NowMs, canRead ? GuiMatch.TakesAim(sees)?.Id : null);
     }
 }
