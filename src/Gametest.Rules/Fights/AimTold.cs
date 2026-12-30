@@ -30,6 +30,13 @@ public static class AimTold
     public static double SecondsLeft(uint goesAt, uint toldIn, long sinceMs) =>
         IsOn(goesAt, toldIn, sinceMs) ? Math.Max((MsLeft(goesAt, toldIn) - sinceMs) / 1_000.0, LeastSeconds) : 0;
 
+    /// <summary>Whether a newer pair of turn and time says that less is left of the same aim than the pair that is kept: then the kept one came late, and all that is counted from it is too much.</summary>
+    /// <param name="goesAt">As for <see cref="IsOn"/>.</param>
+    /// <param name="toldIn">The kept pair's turn.</param>
+    /// <param name="sinceMs">How long ago the kept pair's time is, in milliseconds.</param>
+    /// <param name="toldNow">The turn that is told now.</param>
+    public static bool LeavesLess(uint goesAt, uint toldIn, long sinceMs, uint toldNow) => MsLeft(goesAt, toldNow) < MsLeft(goesAt, toldIn) - sinceMs;
+
     // From when it was told; less than nought when the shot should have gone before that.
     private static long MsLeft(uint goesAt, uint toldIn) => (long)unchecked((int)(goesAt - toldIn)) * TurnClock.TurnMilliseconds;
 }

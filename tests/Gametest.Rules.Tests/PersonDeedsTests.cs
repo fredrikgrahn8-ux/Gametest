@@ -321,6 +321,21 @@ public class PersonDeedsTests
         Assert.Equal(sinceMs < 100, AimTold.IsOn(100, 102, sinceMs));
     }
 
+    // The turn that an aim was told in is tied to the client's clock by when that came, which may be late. Of two such pairs the one that leaves less came the sooner after its turn.
+    [Theory]
+    [InlineData(95, 100, false)] // in time, as the first
+    [InlineData(95, 130, false)] // later than the first
+    [InlineData(95, 70, true)] // sooner
+    [InlineData(94, 200, false)] // the same turn told again
+    [InlineData(97, 0, true)] // the first was 300 ms late
+    public void WhatLeavesLessOfAnAimCameTheSooner(uint toldNow, long sinceMs, bool leavesLess)
+    {
+        Assert.Equal(leavesLess, AimTold.LeavesLess(100, 94, sinceMs, toldNow));
+
+        // And over the turn's end, where the number begins again.
+        Assert.Equal(leavesLess, AimTold.LeavesLess(2, unchecked(2u - 6), sinceMs, unchecked(2u - (100 - toldNow))));
+    }
+
     // Wiring: the own aim is what the keys say, and another's what AimTold does; and both stand so while the long burst comes out.
     [Fact]
     public void TheMatchTellsWhoTakesAim()
@@ -331,6 +346,11 @@ public class PersonDeedsTests
         Assert.Contains("AimTold.IsOn(aim.GoesAt, aim.ToldIn, now - aim.AtMs)", fight, StringComparison.Ordinal);
         Assert.Contains("shots.FiresLongAt(playerId, now)", fight, StringComparison.Ordinal);
         Assert.Contains("othersAim.Remove(playerId);", match, StringComparison.Ordinal);
+
+        // What is told of each is taken, each time; the aim goes when he takes none, and the pair that leaves less is kept.
+        Assert.Contains("othersTold[other.PlayerId] = other;\n            TakeAim(other, now);", match.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Contains("if (told.AimGoesAt == 0)\n        {\n            othersAim.Remove(told.PlayerId);", fight.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Contains("aim.GoesAt != told.AimGoesAt || AimTold.LeavesLess(aim.GoesAt, aim.ToldIn, now - aim.AtMs, serverTurn)", fight, StringComparison.Ordinal);
     }
 
     // The legs get both at once, so that they cannot be told the one without the other.

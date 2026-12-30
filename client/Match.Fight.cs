@@ -140,14 +140,14 @@ public partial class Match
         }
     }
 
-    // It is told once, and the clock goes from there; the same said again changes nothing.
+    // The clock goes from when it is told. That may have come late: said again, it is counted from the time that leaves less.
     private void TakeAim(Other told, long now)
     {
         if (told.AimGoesAt == 0)
         {
             othersAim.Remove(told.PlayerId);
         }
-        else if (!othersAim.TryGetValue(told.PlayerId, out var aim) || aim.GoesAt != told.AimGoesAt)
+        else if (!othersAim.TryGetValue(told.PlayerId, out var aim) || aim.GoesAt != told.AimGoesAt || AimTold.LeavesLess(aim.GoesAt, aim.ToldIn, now - aim.AtMs, serverTurn))
         {
             othersAim[told.PlayerId] = (told.AimGoesAt, serverTurn, now);
         }
