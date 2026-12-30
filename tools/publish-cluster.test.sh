@@ -10,6 +10,8 @@ trap 'rm -rf "$work"' EXIT
 repo="$work/repo"
 mkdir -p "$work/bin" "$repo/tools" "$repo/cluster/presets"
 cp "$here/publish-cluster.sh" "$repo/tools/publish-cluster.sh"
+echo bots >"$repo/tools/economy-bots.sh"
+chmod +x "$repo/tools/economy-bots.sh"
 echo compose >"$repo/cluster/compose.yml"
 echo full >"$repo/cluster/compose.full.yml"
 echo world >"$repo/cluster/compose.world.yml"
@@ -61,6 +63,9 @@ check "the world's compose file and form are published" $?
 check "copies the presets" $?
 [[ ! -e "$out/presets/old.json" ]]
 check "an old preset is removed" $?
+
+[[ -x "$out/economy-bots.sh" && "$(cat "$out/economy-bots.sh")" == bots ]]
+check "copies the evening's bots' script, which can be run from there" $?
 
 echo "ok $passed of $total"
 [[ $passed -eq $total ]]

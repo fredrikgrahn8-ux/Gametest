@@ -5,7 +5,7 @@ using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
-using Gametest.Rules.Tests.Solids;
+using Gametest.Rules.Solids;
 
 namespace Gametest.Rules.Tests.Outposts;
 
@@ -268,7 +268,7 @@ public class ExpeditionTests
         // Both walk the shortest way to a place, past what is solid; every step of theirs is taken.
         public void WalkBoth(State to, int cmPerSecond, State? other = null)
         {
-            var ways = new Dictionary<int, Queue<State>> { [1] = new(FootWay.Between(at[1], to)), [2] = new(FootWay.Between(at[2], other ?? to)) };
+            var ways = new Dictionary<int, Queue<State>> { [1] = Way(at[1], to), [2] = Way(at[2], other ?? to) };
             while (ways.Values.Any(w => w.Count > 0))
             {
                 foreach (var (player, way) in ways.Where(w => w.Value.Count > 0))
@@ -299,6 +299,9 @@ public class ExpeditionTests
             (works[1], works[2]) = (false, false);
             Run(30);
         }
+
+        private static Queue<State> Way(State from, State to) =>
+            new(FootWay.Between(from, to) ?? throw new InvalidOperationException($"no way from {from} to {to}"));
 
         private static State Step(State from, State to, int stepCm)
         {
