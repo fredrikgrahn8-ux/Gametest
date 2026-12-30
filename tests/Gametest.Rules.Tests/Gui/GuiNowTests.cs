@@ -375,7 +375,7 @@ public class GuiNowTests
         Assert.Equal(["25 ore", "too heavy"], heavy.Facts);
         Assert.Equal(["25 ore", "too heavy"], OnceKnown(AtTheRest)[0].Facts);
 
-        var full = AtTheRest with { Ore = 450, Carried = [.. Enumerable.Repeat(new Carried(Small, GearPlace.None), 7)] };
+        var full = AtTheRest with { Ore = 500, Carried = [.. Enumerable.Repeat(new Carried(Small, GearPlace.None), 14)] };
         Assert.Equal(["25 ore", "no free slot"], Shown(full)[0].Facts);
         Assert.Equal(GuiDo.OpenBeside, Shown(full)[0].Does);
         var ore = Shown(AtTheRest with { Ore = 750, Carried = [Tool with { Place = GearPlace.Tool }] })[0];
@@ -453,7 +453,7 @@ public class GuiNowTests
         Assert.Equal(("You took 475 ore", "Make room and take it, or come back."), (Shown(word)[0].Title, Shown(word)[0].Why));
         Assert.Equal(["25 are left: too heavy"], Shown(word)[0].Facts);
         Assert.Equal(["25 are left: too heavy"], OnceKnown(word)[0].Facts);
-        Assert.Equal(["25 are left: no slot"], Shown(word with { Ore = 450, Carried = [.. Enumerable.Repeat(new Carried(Small, GearPlace.None), 7)] })[0].Facts);
+        Assert.Equal(["25 are left: no slot"], Shown(word with { Ore = 500, Carried = [.. Enumerable.Repeat(new Carried(Small, GearPlace.None), 14)] })[0].Facts);
         Assert.Null(Shown(word with { Ore = 750, Carried = [] })[0].Why);
 
         var room = Shown(word with { Ore = 500, Carried = [Tool], Word = new(WordKind.OreTaken, 500) { Left = 25 } })[0];
@@ -572,14 +572,14 @@ public class GuiNowTests
     {
         var bag = Shown(BesideBothTools);
         Assert.Equal((GuiKind.Bag, GuiPlace.Bag, "B", "Backpack"), (bag[0].Kind, bag[0].Place, bag[0].Key, bag[0].Title));
-        Assert.Equal(["30.0 of 30 kg, 12 of 16 slots"], bag[0].Facts);
+        Assert.Equal(["30.0 of 30 kg, 4 of 16 slots"], bag[0].Facts);
         Assert.Equal("Mouse: point, or drag to move. You can only use what you carry.", bag[0].Why);
         Assert.Equal((1f, 0.8f), (bag[0].Progress!.Value, MathF.Round(bag[0].Rest!.Value, 3)));
 
         var squares = bag.Skip(1).SkipLast(1).ToList();
-        Assert.Equal(Enumerable.Range(0, 12).Select(i => (int?)i), squares.Select(s => s.Slot));
-        Assert.Equal(["Breaching tool", "Cutting torch", .. Enumerable.Repeat("Ore", 10)], squares.Select(s => s.Title));
-        Assert.Equal(["", "", .. Enumerable.Repeat("50", 9), "25"], squares.Select(s => string.Join(' ', s.Facts)));
+        Assert.Equal(Enumerable.Range(0, 4).Select(i => (int?)i), squares.Select(s => s.Slot));
+        Assert.Equal(["Breaching tool", "Cutting torch", "Ore", "Ore"], squares.Select(s => s.Title));
+        Assert.Equal(["", "", "250", "225"], squares.Select(s => string.Join(' ', s.Facts)));
         Assert.All(squares, s => Assert.Equal((string.Empty, GuiDo.None, (float?)null), (s.Key, s.Does, s.Progress)));
 
         Assert.Equal((GuiKind.Bag, "E", "Cutting torch", GuiDo.PutOn, (int?)null), (bag[^1].Kind, bag[^1].Key, bag[^1].Title, bag[^1].Does, bag[^1].Slot));
@@ -591,7 +591,7 @@ public class GuiNowTests
     public void OneSquareIsTheChosenOne()
     {
         Assert.Equal([1], Shown(BesideBothTools).Where(i => i.Chosen).Select(i => i.Slot!.Value));
-        Assert.Equal([11], Shown(BesideBothTools with { ChosenSlot = 11 }).Where(i => i.Chosen).Select(i => i.Slot!.Value));
+        Assert.Equal([3], Shown(BesideBothTools with { ChosenSlot = 3 }).Where(i => i.Chosen).Select(i => i.Slot!.Value));
         Assert.DoesNotContain(Shown(BesideBothTools with { ChosenSlot = null }), i => i.Chosen);
         Assert.DoesNotContain(Shown(BesideBothTools with { ChosenSlot = 13 }), i => i.Chosen);
     }
@@ -600,7 +600,7 @@ public class GuiNowTests
     [Fact]
     public void ChosenOreHasItsWeightAndNoKey()
     {
-        var bag = Shown(BesideBothTools with { ChosenSlot = 11 });
+        var bag = Shown(BesideBothTools with { ChosenSlot = 3 });
         Assert.Equal((string.Empty, "475 ore", GuiDo.None), (bag[^1].Key, bag[^1].Title, bag[^1].Does));
         Assert.Equal(["19.0 kg"], bag[^1].Facts);
         Assert.Null(bag[0].Rest);

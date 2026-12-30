@@ -454,8 +454,8 @@ public class GuiMatchTests
     public void TheScreenIsToldWhatLiesInEachSlot()
     {
         ThingCarried[] packs = [new(11, CellThings.Pack, GearPlace.None, 250), new(12, CellThings.Pack, GearPlace.None, 500)];
-        var sees = Sees with { BagOpen = true, Carried = [Tool with { Place = GearPlace.Tool }, .. packs, Torch], Ore = 60 };
-        BagSlotHere[] inOrder = [new(0, CellThings.Pack, 2, 250) { AllWh = 750 }, new(1, GearThings.CuttingTorch, 1, 0), new(2, null, 50, 0), new(3, null, 10, 0)];
+        var sees = Sees with { BagOpen = true, Carried = [Tool with { Place = GearPlace.Tool }, .. packs, Torch], Ore = 260 };
+        BagSlotHere[] inOrder = [new(0, CellThings.Pack, 2, 250) { AllWh = 750 }, new(1, GearThings.CuttingTorch, 1, 0), new(2, null, 250, 0), new(3, null, 10, 0)];
         Assert.Equal(inOrder, GuiMatch.StateOf(sees).Slots);
 
         var put = sees with { Ore = 0, Slots = [new(4, ThingKind.Torch, [8], 0), new(6, ThingKind.Pack, [12, 11], 0)] };

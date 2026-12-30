@@ -290,7 +290,7 @@ public class CellThrowingAwayTests
     // At most a square at a time, and never more than one has. The silo's own ore has nothing to do with it.
     [Theory]
     [InlineData(200, 50, 50)]
-    [InlineData(200, 500, 50)]
+    [InlineData(475, 500, 250)]
     [InlineData(200, 1, 1)]
     [InlineData(20, 50, 20)]
     public void ASquareOfOreIsGone(int has, int asked, int gone)

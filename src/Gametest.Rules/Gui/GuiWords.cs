@@ -418,7 +418,7 @@ public static partial class GuiWords
         return slot.Recipe is null ? "Ore" : Thing(CellThings.KindOf(slot.Recipe));
     }
 
-    /// <summary>How many lie there: "5", or the ore, "50"; null for one thing.</summary>
+    /// <summary>How many lie there: "5", or the ore, "250"; null for one thing.</summary>
     public static string? HowMany(BagSlotHere slot)
     {
         ArgumentNullException.ThrowIfNull(slot);

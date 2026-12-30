@@ -1,4 +1,5 @@
 using Gametest.Logic.Outposts;
+using Gametest.Logic.Things;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Gui;
@@ -49,6 +50,7 @@ public static partial class GuiWords
     public const string YourBackpack = "Your backpack";
 
     private const string OnlyTwo = "only two things go with you";
+    private const string TooHeavyForIt = "Too heavy for the backpack";
 
     /// <summary>What stands over another who lies there.</summary>
     /// <param name="hasCalled">Whether they are seen to have called for help.</param>
@@ -105,23 +107,25 @@ public static partial class GuiWords
     private static (string Title, IReadOnlyList<string> Facts, string? Why) Woke(int leftBackpack) =>
         ("You woke in the outpost", leftBackpack > 0 ? ["your backpack lies where you fell"] : [], null);
 
-    // What came of a press at a backpack or at the open silo, or null when it has no words.
-    private static (string Title, IReadOnlyList<string> Facts, string? Why)? Came(Emptied? told)
+    // What came of a press at a backpack or at the open silo, or null when it has no words. Ore stays for its weight, and only where
+    // the slots are what stops it now for want of room: a bag may have been made lighter since the press, and was too heavy then.
+    private static (string Title, IReadOnlyList<string> Facts, string? Why)? Came(Emptied? told, BackpackFit noMore)
     {
         if (told is null)
         {
             return null;
         }
 
+        var isForSlots = noMore == BackpackFit.NoSlot;
         var (isAlong, isRoom) = (Stays(told, EmptiedStays.Along), Stays(told, EmptiedStays.Room));
         var left = Counted(told.OreLeft, told.ThingsLeft, ", ");
         IReadOnlyList<string> stays = [left + (told.ThingsLeft == 0 || told is { OreLeft: 0, ThingsLeft: 1 } ? " stays here" : " stay here")];
         return (EmptiedWhat)told.What switch
         {
             EmptiedWhat.Took when told.OreLeft + told.ThingsLeft == 0 => (Took(told), ["nothing is left"], null),
-            EmptiedWhat.Took => (Took(told), [left + " left"], isAlong ? (isRoom ? "You have no room, and " + OnlyTwo : Capital(OnlyTwo)) + "." : isRoom ? "You have no room for the rest." : null),
+            EmptiedWhat.Took => (Took(told), [left + " left"], isAlong ? (isRoom ? (isForSlots ? "You have no room, and " : "It is too heavy, and ") + OnlyTwo : Capital(OnlyTwo)) + "." : isRoom ? (isForSlots ? "You have no room for the rest." : "The rest is too heavy.") : null),
             EmptiedWhat.EnoughAlong => (Capital(OnlyTwo), stays, null),
-            EmptiedWhat.NoRoom => ("You have no room for it", stays, isAlong ? "And " + OnlyTwo + "." : null),
+            EmptiedWhat.NoRoom => (isForSlots ? "You have no room for it" : TooHeavyForIt, stays, isAlong ? "And " + OnlyTwo + "." : null),
             EmptiedWhat.OneAtATime => ("Wait a moment", ["then press again"], null),
             EmptiedWhat.SomebodyWasFirst => ("Somebody else was at it first", [], null),
             _ => ("Nothing within reach", [], null),
@@ -129,9 +133,9 @@ public static partial class GuiWords
     }
 
     // Why a part stays, once the whole sentence is known. Things in the silo stay for no reason: what tells this there is a press for ore alone.
-    private static string? WhyNotAll(Emptied? told) =>
+    private static string? WhyNotAll(Emptied? told, BackpackFit noMore) =>
         told is not { What: (byte)EmptiedWhat.Took } || told.OreLeft + told.ThingsLeft == 0 ? null
-        : Stays(told, EmptiedStays.Room) ? "no room for the rest" : Stays(told, EmptiedStays.Along) ? "only two go along" : null;
+        : Stays(told, EmptiedStays.Room) ? (noMore == BackpackFit.NoSlot ? "no room for the rest" : "the rest is too heavy") : Stays(told, EmptiedStays.Along) ? "only two go along" : null;
 
     private static string Took(Emptied told) => "You took " + Counted(told.Ore, told.Things, " and ");
 

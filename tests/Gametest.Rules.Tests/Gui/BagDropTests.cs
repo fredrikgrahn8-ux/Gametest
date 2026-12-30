@@ -14,7 +14,7 @@ public class BagDropTests
     private const int Tool = 7, Cassette = 9, PackA = 11, PackB = 12, Lying = 21, LyingPackA = 31, LyingPackB = 32;
     private const int InBox = Spots.BoxFirst - 1, PacksInBox = Spots.BoxFirst - 2;
 
-    // The tool in 0, the cassette in 1, a pile of two packs in 2 and 60 ore in 3 and 4. In the silo 25 ore, a torch and a pile of two packs.
+    // The tool in 0, the cassette in 1, a pile of two packs in 2 and 60 ore in 3. In the silo 25 ore, a torch and a pile of two packs.
     private static readonly ClientSees Open = new()
     {
         WorldAtMs = null,
@@ -39,7 +39,7 @@ public class BagDropTests
     public void TheSquaresAreInOneCount()
     {
         Assert.Equal((-201, -224, -300), (Spots.BoxFirst, Spots.BoxLast, Spots.Throw));
-        Assert.Equal([0, 1, 2, 3, 4], GuiMatch.StateOf(Open).Slots.Select(s => s.Index));
+        Assert.Equal([0, 1, 2, 3], GuiMatch.StateOf(Open).Slots.Select(s => s.Index));
         Assert.Equal([Spots.BoxFirst, InBox, PacksInBox], GuiMatch.StateOf(Open).Beside!.Slots.Select(s => s.Index));
 
         // With no ore there the things stay where they were.
@@ -94,8 +94,7 @@ public class BagDropTests
     [InlineData(0, "breaching tool")]
     [InlineData(1, "cassette, 7.00 kWh")]
     [InlineData(2, "2 cell packs, 0.75 kWh")]
-    [InlineData(3, "50 ore")]
-    [InlineData(4, "10 ore")]
+    [InlineData(3, "60 ore")]
     public void ADropOnTheTargetAsks(int from, string lost)
     {
         foreach (var sees in new[] { Open, Shut })
@@ -110,6 +109,17 @@ public class BagDropTests
             Assert.Equal([("Confirm", Spots.Confirm), ("Decline", Spots.Decline)], window.Shown.Where(i => i.Slot is Spots.Confirm or Spots.Decline).Select(i => (i.Title, i.Slot!.Value)));
             Assert.Empty(window.Did);
         }
+    }
+
+    // 310 ore and the tool alone, so that the ore lies in squares 1 and 2.
+    [Theory]
+    [InlineData(1, "250 ore")]
+    [InlineData(2, "60 ore")]
+    public void EachSquareOfOreIsAskedAboutByItself(int from, string lost)
+    {
+        var window = new Window(TwoSquaresOfOre);
+        window.Drag(from, Spots.Throw);
+        Assert.Equal([lost], window.Question.Facts);
     }
 
     // One thing is one press, whichever way it goes, and it is sent when the button comes up over the other side and not before.
@@ -368,9 +378,9 @@ public class BagDropTests
         }
 
         var ore = new Window(Open);
-        ore.Drag(4, Spots.Throw);
+        ore.Drag(3, Spots.Throw);
         ore.News(Open);
-        Assert.Equal(4, ore.Hand.Asked);
+        Assert.Equal(3, ore.Hand.Asked);
         ore.News(Open with { Ore = 55 });
         Assert.Null(ore.Hand.Asked);
 
@@ -393,8 +403,9 @@ public class BagDropTests
         static BesidePress Out(int thing = 0) => new((byte)BesideDo.Out, (byte)BesideKind.Silo, 0, thing);
         Assert.Equal([In(Tool)], GuiMatch.ToCross(Open, 0));
         Assert.Equal([In(PackA), In(PackB)], GuiMatch.ToCross(Open, 2));
-        Assert.Equal([In(ore: 50)], GuiMatch.ToCross(Open, 3));
-        Assert.Equal([In(ore: 10)], GuiMatch.ToCross(Open, 4));
+        Assert.Equal([In(ore: 60)], GuiMatch.ToCross(Open, 3));
+        Assert.Equal([In(ore: 250)], GuiMatch.ToCross(TwoSquaresOfOre, 1));
+        Assert.Equal([In(ore: 60)], GuiMatch.ToCross(TwoSquaresOfOre, 2));
         Assert.Equal([Out()], GuiMatch.ToCross(Open, Spots.BoxFirst));
         Assert.Equal([Out(Lying)], GuiMatch.ToCross(Open, InBox));
         Assert.Equal([Out(LyingPackA), Out(LyingPackB)], GuiMatch.ToCross(Open, PacksInBox));
@@ -407,7 +418,9 @@ public class BagDropTests
     {
         Assert.Equal([new ThrowAway(Tool)], GuiMatch.ToThrow(Shut, 0));
         Assert.Equal([new ThrowAway(PackA), new(PackB)], GuiMatch.ToThrow(Open, 2));
-        Assert.Equal([new ThrowAway(0, 50)], GuiMatch.ToThrow(Open, 3));
+        Assert.Equal([new ThrowAway(0, 60)], GuiMatch.ToThrow(Open, 3));
+        Assert.Equal([new ThrowAway(0, 250)], GuiMatch.ToThrow(TwoSquaresOfOre, 1));
+        Assert.Equal([new ThrowAway(0, 60)], GuiMatch.ToThrow(TwoSquaresOfOre, 2));
         Assert.Empty(GuiMatch.ToThrow(Open, InBox));
         Assert.Empty(GuiMatch.ToThrow(Open, Spots.BoxFirst));
         Assert.Empty(GuiMatch.ToThrow(Open, 8));
@@ -485,6 +498,9 @@ public class BagDropTests
         held.News(Open with { LampThingId = Cassette });
         Assert.Equal(1, held.Hand.Held);
     }
+
+    // The tool in 0, 250 ore in 1 and 60 in 2.
+    private static ClientSees TwoSquaresOfOre => Open with { Ore = 310, Carried = [Open.Carried[0]] };
 
     // The tool in 0 and a pile of five packs of 300 Wh in 1.
     private static ClientSees FivePacks => Open with { Carried = [Open.Carried[0], .. Enumerable.Range(31, 5).Select(id => new ThingCarried(id, CellThings.Pack, GearPlace.None, 300))], Beside = Told(25) };

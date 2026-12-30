@@ -18,7 +18,7 @@ public class BackpackTests
     {
         Assert.Equal(30_000, Backpack.MaxWeightG);
         Assert.Equal(16, Backpack.Slots);
-        Assert.Equal(50, Backpack.OreInOneSlot);
+        Assert.Equal(250, Backpack.OreInOneSlot);
     }
 
     [Fact]
@@ -51,22 +51,38 @@ public class BackpackTests
     [Theory]
     [InlineData(0, 0)]
     [InlineData(1, 1)]
-    [InlineData(50, 1)]
-    [InlineData(51, 2)]
-    [InlineData(750, 15)]
-    public void FiftyOreAreOneSlot(int ore, int slots) => Assert.Equal(slots, Backpack.SlotsUsed([], ore));
+    [InlineData(250, 1)]
+    [InlineData(251, 2)]
+    [InlineData(750, 3)]
+    public void TwoHundredAndFiftyOreAreOneSlot(int ore, int slots) => Assert.Equal(slots, Backpack.SlotsUsed([], ore));
+
+    // A bag that was within the law with fifty to a slot is so now, and has room for at least as much.
+    [Fact]
+    public void ABagThatWasFilledByTheOldFigureIsWithinTheLaw()
+    {
+        foreach (var crates in Enumerable.Range(0, 17))
+        {
+            var bag = Many(Small, crates);
+            foreach (var ore in Enumerable.Range(0, ((16 - crates) * 50) + 1).Where(o => Backpack.WeightG(bag, o) <= Backpack.MaxWeightG))
+            {
+                var (byWeight, bySlots) = ((Backpack.MaxWeightG - Backpack.WeightG(bag, ore)) / 40, ((16 - crates) * 50) - ore);
+                Assert.InRange(Backpack.SlotsUsed(bag, ore), 0, 16);
+                Assert.True(Backpack.RoomForOre(bag, ore) >= Math.Min(byWeight, bySlots));
+            }
+        }
+    }
 
     [Fact]
     public void EachKindIsRoundedUpByItself() =>
-        Assert.Equal(3 + 2 + 1 + 2, Backpack.SlotsUsed([Pack, .. Many(Small, 3), .. Many(Pack, 5), Packed.Of(GearThings.TestSuit)], 60));
+        Assert.Equal(3 + 2 + 1 + 2, Backpack.SlotsUsed([Pack, .. Many(Small, 3), .. Many(Pack, 5), Packed.Of(GearThings.TestSuit)], 260));
 
     [Fact]
     public void AFullBagTakesOneMoreInAPileThatIsBegun()
     {
         Assert.Equal(BackpackFit.Fits, Backpack.Fits([.. Many(Small, 15), Pack], Pack));
-        Assert.Equal(30, Backpack.RoomForOre(Many(Small, 15), 20));
-        Assert.Equal(BackpackFit.Fits, Backpack.WhyNoMoreOre(Many(Small, 15), 49));
-        Assert.Equal(BackpackFit.NoSlot, Backpack.WhyNoMoreOre(Many(Small, 15), 50));
+        Assert.Equal(230, Backpack.RoomForOre(Many(Small, 15), 20));
+        Assert.Equal(BackpackFit.Fits, Backpack.WhyNoMoreOre(Many(Small, 15), 249));
+        Assert.Equal(BackpackFit.NoSlot, Backpack.WhyNoMoreOre(Many(Small, 15), 250));
     }
 
     [Fact]
@@ -90,7 +106,7 @@ public class BackpackTests
     {
         foreach (var crates in Enumerable.Range(0, 19))
         {
-            foreach (var ore in new[] { 0, 1, 49, 50, 51, 500, 710, 750, 751, 800 })
+            foreach (var ore in new[] { 0, 1, 49, 50, 51, 249, 250, 251, 500, 710, 750, 751, 800 })
             {
                 Packed[] bag = [Pack, .. Many(Small, crates)];
                 Assert.Equal(Backpack.RoomForOre(bag, ore) > 0, Backpack.WhyNoMoreOre(bag, ore) == BackpackFit.Fits);

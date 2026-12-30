@@ -142,7 +142,7 @@ public class CellBesideTests
     // At most a square goes in at a time, and never more than one has; and an ask for none is no ask.
     [Theory]
     [InlineData(475, 50, 50)]
-    [InlineData(475, 500, 50)]
+    [InlineData(475, 500, 250)]
     [InlineData(475, 1, 1)]
     [InlineData(20, 50, 20)]
     [InlineData(475, 0, 0)]

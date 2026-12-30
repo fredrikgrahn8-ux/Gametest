@@ -31,7 +31,7 @@ public class GuiTableTests
         Ore = Backpack.RoomForOre([Packed.Of(GearThings.TestTool), Packed.Of(GearThings.TestSuit)], 0),
     };
 
-    // What the lift gives beside both tools: 30.0 kg in twelve slots.
+    // What the lift gives beside both tools: 30.0 kg in four slots.
     private static readonly GuiState BesideBothTools = new() { BagOpen = true, Carried = [Tool, Torch], Ore = 475, ChosenSlot = 1 };
 
     private static readonly Carried ToolInHand = Tool with { Place = GearPlace.Tool };
@@ -187,7 +187,7 @@ public class GuiTableTests
         yield return ("the bag, a cell pack chosen", new() { BagOpen = true, Carried = [Pack], ChosenSlot = 0 });
         yield return ("the bag, seven cell packs, the full pile chosen", new() { BagOpen = true, Carried = [.. Enumerable.Repeat(Pack, 7)], ChosenSlot = 0 });
         yield return ("the bag, both tools and the ore that fits, the torch chosen", BesideBothTools);
-        yield return ("the bag, both tools and the ore that fits, the ore chosen", BesideBothTools with { ChosenSlot = 11 });
+        yield return ("the bag, both tools and the ore that fits, the ore chosen", BesideBothTools with { ChosenSlot = 3 });
         yield return ("the bag, more in it than there are slots", new() { BagOpen = true, Carried = [Torch, .. Sixteen], Ore = 60, ChosenSlot = 0 });
         yield return ("the bag, a suit chosen", new() { BagOpen = true, Carried = [Suit], ChosenSlot = 0 });
         yield return ("the bag, a suit chosen and one worn", new() { BagOpen = true, Carried = [Suit with { Place = GearPlace.ChestPlate }, Suit], ChosenSlot = 0 });
@@ -250,7 +250,7 @@ public class GuiTableTests
         yield return ("a thing held, the silo shut", new() { BagOpen = true, Carried = [Tool], ChosenSlot = 0, HeldSlot = 0 });
         yield return ("throw it away: a tool", new() { BagOpen = true, Carried = [Tool], ChosenSlot = 0, ThrowsAway = new(0, GearThings.TestTool, 1, 0) });
         yield return ("throw it away: a pile of cell packs", new() { BagOpen = true, Carried = [.. Enumerable.Repeat(Pack, 5)], ChosenSlot = 0, ThrowsAway = new(0, CellThings.Pack, 5, 500) { AllWh = 2_500 } });
-        yield return ("throw it away: ore", new() { BagOpen = true, Ore = 75, ChosenSlot = 0, ThrowsAway = new(0, null, 50, 0) });
+        yield return ("throw it away: ore", new() { BagOpen = true, Ore = 75, ChosenSlot = 0, ThrowsAway = new(0, null, 75, 0) });
     }
 
     // As the match gives them: who does which step is told there, and in what is above it is not.
@@ -323,7 +323,7 @@ public class GuiTableTests
         yield return ("some ore is left: room for it, E still down from the lift", room with { E = EHeld.Waits });
         yield return ("some ore is left: room for a part of it", full with { Ore = 465 });
         yield return ("some ore is left: too heavy", full);
-        yield return ("some ore is left: no slot", full with { Ore = 450, Carried = Sixteen[..7] });
+        yield return ("some ore is left: no slot", full with { Ore = 500, Carried = Sixteen[..14] });
         yield return ("some ore is left: no room, and nothing to put down", full with { Ore = 750, Carried = [] });
         yield return ("some ore is left: too far away for it", room with { Thing = null, Silo = full.Silo! with { Pause = JobPause.OutOfReach } });
         yield return ("some ore is left: no room, the way home", full with { Goal = home });
@@ -339,7 +339,7 @@ public class GuiTableTests
         yield return ("some is left: a thing, the lock broken", full with { Silo = mend with { Ore = 0, Inside = 1 } });
         yield return ("some is left: a thing, the lock mended", full with { Silo = Mend(3, WorkWay.Safe) with { Lock = LockRepair.Mended(0), Inside = 1 } });
         yield return ("the word at the lift: too heavy for the rest", full with { Silo = null, Word = new(WordKind.OreTaken, 475) { Left = 25 } });
-        yield return ("the word at the lift: no slot for the rest", full with { Silo = null, Ore = 450, Carried = Sixteen[..7], Word = new(WordKind.OreTaken, 450) { Left = 50 } });
+        yield return ("the word at the lift: no slot for the rest", full with { Silo = null, Ore = 500, Carried = Sixteen[..14], Word = new(WordKind.OreTaken, 500) { Left = 50 } });
         yield return ("the word at the lift: room for the rest", new() { Ore = 500, Word = new(WordKind.OreTaken, 500) { Left = 25 } });
     }
 
@@ -408,6 +408,12 @@ public class GuiTableTests
         foreach (var scene in GuiStates.WhereOneFell)
         {
             yield return ($"fallen: {scene.Name}", scene.State);
+        }
+
+        // The words of the room are said only where the slots stop the ore.
+        foreach (var scene in GuiStates.WhereOneFell.Where(s => s.State.Word?.Emptied is { What: (byte)EmptiedWhat.Took } took && ((EmptiedStays)took.Stays).HasFlag(EmptiedStays.Room)))
+        {
+            yield return ($"fallen: {scene.Name}, every slot taken", scene.State with { Carried = Sixteen });
         }
 
         foreach (var scene in GuiStates.OfLeaving)

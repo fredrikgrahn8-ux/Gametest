@@ -8,7 +8,7 @@ namespace Gametest.Logic.Things;
 /// <listheader><term>Figure</term><description>Value, and why</description></listheader>
 /// <item><term>Weight</term><description>30 kg, all together</description></item>
 /// <item><term>Slots</term><description>16</description></item>
-/// <item><term>Ore in one slot</term><description>50, two kilograms: 30 kg of ore are 15 slots of 16, so a bag full of ore looks full</description></item>
+/// <item><term>Ore in one slot</term><description>250, ten kilograms: 30 kg of ore are 3 slots of 16, and the weight alone says when it is full (the owner, 30 December 2026)</description></item>
 /// <item><term>Cell packs in one slot</term><description>5</description></item>
 /// <item><term>Anything else in one slot</term><description>1</description></item>
 /// </list>
@@ -22,7 +22,7 @@ public static class Backpack
     public const int Slots = 16;
 
     /// <summary>The most ore that lies in one slot.</summary>
-    public const int OreInOneSlot = 50;
+    public const int OreInOneSlot = 250;
 
     private const int PacksInOneSlot = 5;
 

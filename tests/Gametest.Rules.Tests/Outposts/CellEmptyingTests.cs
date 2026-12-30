@@ -405,6 +405,6 @@ public class CellEmptyingTests
         Assert.Equal(250, Backpack.RoomForOre([], 500));
         Assert.Equal(0, Backpack.RoomForOre([], 800));
         Assert.Equal(500, Backpack.RoomForOre([new Packed(ThingKind.Crate, 10_000)], 0));
-        Assert.Equal(100, Backpack.RoomForOre([.. Enumerable.Repeat(new Packed(ThingKind.Crate, 100), 12)], 100));
+        Assert.Equal(400, Backpack.RoomForOre([.. Enumerable.Repeat(new Packed(ThingKind.Crate, 100), 14)], 100));
     }
 }

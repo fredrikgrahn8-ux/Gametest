@@ -4,7 +4,7 @@ how | A buoy is a listening post. Creep with [Ctrl], or get behind a hill.
 how | A comrade with the tool can stop it.
 how | A rescue drone fetches you.
 how | All who are near it hear that.
-still "You have no room for it" | And only two things go with you.
+still "Too heavy for the backpack" | And only two things go with you.
 still "another takes over" | Another takes over, most often within # s.
 still "anyone" | Anyone can deliver ore to it here.
 still "Cut " | At # the step starts over. You can do it from here.
@@ -47,6 +47,7 @@ how | It is the tank with the ore. Mouse wheel: faster or quieter.
 how | It is the tank with the ore. Mouse wheel: slower and quieter.
 still "too heavy" | It is too heavy with what you carry.
 still "too heavy" | It is too heavy with what you carry. [B] make room.
+still "the rest is too heavy" | It is too heavy, and only two things go with you.
 still "Cut lost" | It jammed. A comrade with the tool can stop it.
 still "Cut lost" | It jammed. It waits until you work again. Then press [#] again.
 still "Cut lost" | It jammed. It waits, unless your comrade takes your step. Then press [#] again.
@@ -131,6 +132,7 @@ still "you keep your" | The order is filled too: nobody here takes more ore.
 still "the board takes your ore" | The order there still wants # ore, from anyone.
 how | The ore tank can be freed while the lock is opened: one person each.
 how | The picture was slow. Press [F#] to have it as it was.
+still "the rest is too heavy" | The rest is too heavy.
 still " jam" | The shell can jam your cut, and this tool frees it. Quiet work needs no tool: mouse wheel.
 still "the silo is emptied" | The silo # m to the north-east has been emptied.
 still "m to the north-east", gone "how much is left is said at the silo" | The silo # m to the north-east is open, with # ore left in it. Carry it here.
