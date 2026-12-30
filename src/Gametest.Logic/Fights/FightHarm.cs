@@ -22,13 +22,15 @@ public static class FightHarm
         _ = Within(shooterHeat, 0, FightHeat.Full, nameof(shooterHeat));
         _ = Within(targetHeat, 0, FightHeat.Full, nameof(targetHeat));
         var share = gets.Times(lockNow, FightLock.Full).Times(FightHeat.Worth(shooterHeat, figures));
-        if (ability.Kind == FightKind.Heavy && FightHeat.IsOver(targetHeat, figures))
-        {
-            share = share.Times(figures.OverHarmPerMille);
-        }
-
-        return share.Of(ability.HarmTenths);
+        return share.Times(WorthOn(targetHeat, ability, figures)).Of(ability.HarmTenths);
     }
+
+    /// <summary>What a shot is worth to one so hot: more when it is a heavy and he is overheated, and else all.</summary>
+    /// <param name="targetHeat">The heat of the one hit, in hundredths of a point, 0 to 10 000.</param>
+    /// <param name="ability">The figures of what is fired.</param>
+    /// <param name="figures">The figures of the fight.</param>
+    public static FightShare WorthOn(int targetHeat, FightAbilityFigures ability, FightFigures figures) =>
+        FightHeat.IsOver(targetHeat, figures) && ability.Kind == FightKind.Heavy ? FightShare.Whole.Times(figures.OverHarmPerMille) : FightShare.Whole;
 
     /// <summary>What suit and body have left after a hit: the suit takes it first, and what it cannot take goes on into the body. Neither goes below 0.</summary>
     /// <param name="suitTenths">What the suit has, in tenths of a point, 0 or more.</param>

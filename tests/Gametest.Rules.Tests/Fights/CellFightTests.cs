@@ -869,7 +869,7 @@ public class CellFightTests
     // It is harmed so much from nowhere, in the last turn, and what this turn shows of it.
     private static Condition Harms(Cell cell, uint turn, int whom, int tenths)
     {
-        new FightTurn(Ours, Seed).Take(turn, cell.FighterOf(whom)!, 99, tenths, []);
+        new FightTurn(Ours, Seed).Take(turn, cell.FighterOf(whom)!, 99, tenths, FightAbility.ControlledBurst, []);
         cell.RunFight(turn);
         cell.Tick(turn);
         IsMirrored(cell);

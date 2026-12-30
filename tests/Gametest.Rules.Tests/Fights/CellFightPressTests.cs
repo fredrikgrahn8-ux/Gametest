@@ -231,7 +231,7 @@ public class CellFightPressTests
                 cell.AskLogOut(One, on: true);
                 break;
             case "is shot down":
-                new FightTurn(Ours, 1).Take(turn, cell.FighterOf(One)!, 99, 90_000, []);
+                new FightTurn(Ours, 1).Take(turn, cell.FighterOf(One)!, 99, 90_000, FightAbility.ControlledBurst, []);
                 break;
             case "closes the window":
                 Assert.True(cell.WindowLeft(One));
@@ -403,7 +403,7 @@ public class CellFightPressTests
         var turn = Run(cell, 0, FullOnStill, out _);
         Presses(cell, ++turn, Two, 1);
         Run(cell, turn, Pause - Kept - 1);
-        new FightTurn(Ours, 1).Take(turn, cell.FighterOf(Two)!, 99, Ours.SuitTenths + Ours.BodyTenths - 1, []);
+        new FightTurn(Ours, 1).Take(turn, cell.FighterOf(Two)!, 99, Ours.SuitTenths + Ours.BodyTenths - 1, FightAbility.ControlledBurst, []);
         Assert.Empty(Presses(cell, turn + Pause - Kept, Two, 2));
         Assert.Equal([(One, Went(1))], Presses(cell, turn + Pause - Kept + 1, One, 1));
         Assert.True(cell.FighterOf(Two)!.IsDown);
@@ -701,7 +701,7 @@ public class CellFightPressTests
     // Shot down from nowhere before the turn is run.
     private static void Fells(Cell cell, uint turn, int whom)
     {
-        new FightTurn(Ours, 1).Take(turn, cell.FighterOf(whom)!, 99, 90_000, []);
+        new FightTurn(Ours, 1).Take(turn, cell.FighterOf(whom)!, 99, 90_000, FightAbility.ControlledBurst, []);
         cell.RunFight(turn);
         cell.Tick(turn);
         Assert.True(cell.FighterOf(whom)!.IsDown);

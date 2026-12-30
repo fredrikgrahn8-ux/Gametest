@@ -548,7 +548,7 @@ public class FightHandedOverTests
     // Harmed so much from nowhere, in the turn that was run last.
     private static void Harms(Cell cell, int whom, int tenths, uint turn)
     {
-        new FightTurn(Ours, Seed).Take(turn, cell.FighterOf(whom)!, 99, tenths, []);
+        new FightTurn(Ours, Seed).Take(turn, cell.FighterOf(whom)!, 99, tenths, FightAbility.ControlledBurst, []);
         cell.RunFight(turn);
         cell.Tick(turn);
     }

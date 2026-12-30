@@ -40,6 +40,9 @@ public class FightFiguresTests
     [InlineData(FightKind.Heavy, nameof(FightAbilityFigures.Heat), 0, 10_000)]
     [InlineData(FightKind.Reply, nameof(FightAbilityFigures.Heat), -10_000, 10_000)]
     [InlineData(FightKind.Action, nameof(FightAbilityFigures.RecoveryTurns), 0, 36_000)]
+    [InlineData(FightKind.Action, nameof(FightAbilityFigures.OnlyWalksTurns), 0, 36_000)]
+    [InlineData(FightKind.Heavy, nameof(FightAbilityFigures.OnlyWalksTurns), 0, 36_000)]
+    [InlineData(FightKind.Heavy, nameof(FightAbilityFigures.OnlyWalksRestTurns), 0, 36_000)]
     public void AnAbilitysFigureOutsideItsLimitsIsRefused(FightKind kind, string property, int least, int most)
     {
         Named(property, Assert.Throws<ArgumentOutOfRangeException>(() => Row(kind, property, least - 1)));
@@ -74,6 +77,14 @@ public class FightFiguresTests
         Assert.True(new FightAbilityFigures(FightKind.Reply, 0, 0, 0, 0, true).GoesWhenOver);
     }
 
+    // Which shots slow is said in the figures of each, a heavy one no more than another: what does not say it slows nobody.
+    [Fact]
+    public void OnlyWalksIsNoughtUntilItIsSaid()
+    {
+        var heavy = new FightAbilityFigures(FightKind.Heavy, 1, 0, 0, 0, false);
+        Assert.Equal((0, 0), (heavy.OnlyWalksTurns, heavy.OnlyWalksRestTurns));
+    }
+
     // A copy with something changed goes by the same limits as a new one.
     [Fact]
     public void ACopyIsCheckedToo()
@@ -84,6 +95,8 @@ public class FightFiguresTests
         Named("Heat", Assert.Throws<ArgumentOutOfRangeException>(() => burst with { Heat = -1 }));
         Named("RecoveryTurns", Assert.Throws<ArgumentOutOfRangeException>(() => burst with { RecoveryTurns = -1 }));
         Named("GoesWhenOver", Assert.Throws<ArgumentOutOfRangeException>(() => burst with { GoesWhenOver = true }));
+        Named("OnlyWalksTurns", Assert.Throws<ArgumentOutOfRangeException>(() => burst with { OnlyWalksTurns = -1 }));
+        Named("OnlyWalksRestTurns", Assert.Throws<ArgumentOutOfRangeException>(() => burst with { OnlyWalksRestTurns = -1 }));
         Assert.Equal(70, (burst with { HarmTenths = 70 }).HarmTenths);
     }
 
@@ -157,7 +170,9 @@ public class FightFiguresTests
         property == nameof(FightAbilityFigures.HarmTenths) ? value : 0,
         property == nameof(FightAbilityFigures.Heat) ? value : 0,
         property == nameof(FightAbilityFigures.RecoveryTurns) ? value : 0,
-        GoesWhenOver: false);
+        GoesWhenOver: false,
+        property == nameof(FightAbilityFigures.OnlyWalksTurns) ? value : 0,
+        property == nameof(FightAbilityFigures.OnlyWalksRestTurns) ? value : 0);
 
     private static object? Read(object figures, string property) => figures.GetType().GetProperty(property)!.GetValue(figures);
 }

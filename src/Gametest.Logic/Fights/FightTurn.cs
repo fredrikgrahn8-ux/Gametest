@@ -42,18 +42,32 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
 
     /// <summary>
     /// Takes a hit told by the server of the one who fired, where the one hit stood elsewhere: the same is done to him as by a shot
-    /// here. It is called after the turn is run, and once for each hit: whether one has come before is not known here.
+    /// here. How hot he is only his own server knows, so what a heavy does more to one overheated is added here, by the heat he had
+    /// before what he did himself in the turn. It is called after the turn is run, and once for each hit: whether one has come before is
+    /// not known here.
     /// </summary>
     /// <param name="turn">The number of the turn that runs here.</param>
     /// <param name="target">The one hit. One who stands elsewhere is left alone.</param>
     /// <param name="shooter">The number of the one who fired.</param>
-    /// <param name="harmTenths">What the shot was worth, in tenths of a point, 0 or more.</param>
+    /// <param name="harmTenths">What the shot was worth where it was fired, in tenths of a point, 0 or more.</param>
+    /// <param name="ability">What was fired.</param>
     /// <param name="events">His fall is added to it, if he falls.</param>
-    public void Take(uint turn, Fighter target, int shooter, int harmTenths, List<FightEvent> events)
+    /// <returns>What the hit was worth here, in tenths of a point; 0 when he stands elsewhere.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">There is no such ability, or the harm is below 0.</exception>
+    public int Take(uint turn, Fighter target, int shooter, int harmTenths, FightAbility ability, List<FightEvent> events)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(events);
-        Strike(turn, target, shooter, harmTenths, events);
+        var fired = figures.Of(ability) ?? throw new ArgumentOutOfRangeException(nameof(ability), ability, "no such ability");
+        if (target.IsElsewhere)
+        {
+            return 0;
+        }
+
+        ArgumentOutOfRangeException.ThrowIfNegative(harmTenths);
+        var worth = FightHarm.WorthOn(target.Heat - target.HeatAdded, fired, figures).Of(harmTenths);
+        Strike(turn, target, shooter, fired, worth, events);
+        return worth;
     }
 
     // Step 1: heat and lock for the turns that have passed, and the lock for none from before the mark was made. For one who is down
@@ -171,7 +185,7 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
             var share = FightShare.Whole.Times(gets).Times(thrown);
             harm = FightHarm.Of(fired, he.Lock, FightHeat.With(he.Heat, fired.Heat), target.Heat, share, figures);
             heft = harm > 0 ? FightChance.HeftOf(thrown, figures) : FightHeft.None;
-            _hits.Add(new(he.Id, target, harm));
+            _hits.Add(new(he.Id, target, fired, harm));
         }
 
         Tell(events, he, new(turn, he.Id, 0, FightEventKind.Went, ability, target?.Id, harm, Heft: heft));
@@ -180,19 +194,21 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
     // Step 5: what was done to each, and then all the heat of the turn as one sum.
     private void Settle(uint turn, Dictionary<int, Fighter> people, List<FightEvent> events)
     {
-        foreach (var (shooter, target, harm) in _hits)
+        foreach (var (shooter, target, fired, harm) in _hits)
         {
-            Strike(turn, target, shooter, harm, events);
+            Strike(turn, target, shooter, fired, harm, events);
         }
 
         foreach (var (_, he) in people)
         {
-            he.Heat = FightHeat.With(he.Heat, he.HeatAdded);
+            var before = he.Heat;
+            he.Heat = FightHeat.With(before, he.HeatAdded);
+            he.HeatAdded = he.Heat - before;
         }
     }
 
     // One hit on one. Whoever stands elsewhere is harmed by his own server, which is told of the hit.
-    private void Strike(uint turn, Fighter target, int shooter, int harm, List<FightEvent> events)
+    private void Strike(uint turn, Fighter target, int shooter, FightAbilityFigures fired, int harm, List<FightEvent> events)
     {
         if (target.IsElsewhere)
         {
@@ -206,11 +222,27 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
             target.Lock = FightLock.AfterHit(target.Lock, harm, figures);
         }
 
-        if (stood && target.IsDown)
+        if (!target.IsDown)
+        {
+            Slow(turn, target, fired, harm);
+        }
+        else if (stood)
         {
             target.EndAim();
             target.Mark(null);
+            target.OnlyWalksUntil = 0;
             Tell(events, target, new(turn, target.Id, 0, FightEventKind.Fell));
+        }
+    }
+
+    // It is the ability that slows, never its kind. Whoever only walks already, or did a short while ago, is let be, so that those who
+    // fire in turns cannot hold him at a walk: his walk is neither begun anew nor made longer.
+    private static void Slow(uint turn, Fighter target, FightAbilityFigures fired, int harm)
+    {
+        var isLetBe = target.OnlyWalksUntil > 0 && turn < target.OnlyWalksUntil + (uint)fired.OnlyWalksRestTurns;
+        if (harm > 0 && fired.OnlyWalksTurns > 0 && !isLetBe)
+        {
+            target.OnlyWalksUntil = turn + (uint)fired.OnlyWalksTurns;
         }
     }
 
@@ -225,5 +257,5 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
     // Each event is given its number here, and only here.
     private static void Tell(List<FightEvent> events, Fighter he, FightEvent told) => events.Add(told with { Number = ++he.Told });
 
-    private readonly record struct Hit(int Shooter, Fighter Target, int HarmTenths);
+    private readonly record struct Hit(int Shooter, Fighter Target, FightAbilityFigures Fired, int HarmTenths);
 }

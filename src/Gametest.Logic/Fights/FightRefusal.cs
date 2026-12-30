@@ -1,8 +1,8 @@
 namespace Gametest.Logic.Fights;
 
 /// <summary>
-/// Why a press does not go. The numbers stay for good: they will go on the wire. They stand in the order they are asked, and the
-/// first that holds is the answer.
+/// Why a press does not go, or why an aim came to nothing. The numbers stay for good: they will go on the wire. Those of
+/// <see cref="Fighter.MayPress"/> stand in the order they are asked, and the first that holds is the answer.
 /// </summary>
 public enum FightRefusal
 {
@@ -32,4 +32,15 @@ public enum FightRefusal
 
     /// <summary>The ability is not ready again.</summary>
     Recovers = 8,
+
+    // 9 is taken by the hands that are busy (HandsBusy).
+
+    /// <summary>He moves, and nobody takes aim while he does. It is the server's to say, not <see cref="Fighter.MayPress"/>'s.</summary>
+    Moves = 10,
+
+    /// <summary>His own step broke his aim. It is said of an aim and never of a press.</summary>
+    Broke = 11,
+
+    /// <summary>His aim was done and nothing could get there. It is said of an aim and never of a press.</summary>
+    Stopped = 12,
 }

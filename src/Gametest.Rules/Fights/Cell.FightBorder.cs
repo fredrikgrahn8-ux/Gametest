@@ -240,7 +240,7 @@ public sealed partial class Cell
             }
             else if (members.TryGetValue(shot.At, out var member) && !InTown(member.State))
             {
-                fightTurn!.Take(turn, fighters[shot.At], shot.Who, shot.HarmTenths, fightEvents);
+                fightTurn!.Take(turn, fighters[shot.At], shot.Who, shot.HarmTenths, (FightAbility)shot.Ability, fightEvents);
                 shotsFelt.Add(shot);
                 var seen = shot with { HarmTenths = 0, Heft = stands[shot.At].Left > 0 ? shot.Heft : (byte)0 };
                 shotsToTell.Add(seen);

@@ -9,7 +9,10 @@ namespace Gametest.Logic.Fights;
 /// <param name="Heat">How much it heats one's own suit, in hundredths of a point, 0 to 10 000; a reply may cool it, down to -10 000.</param>
 /// <param name="RecoveryTurns">How long until it is ready again, in turns from the press, 0 to 36 000.</param>
 /// <param name="GoesWhenOver">Whether a reply goes also when one is overheated. For the others false: an action and a heavy always do.</param>
-public sealed record FightAbilityFigures(FightKind Kind, int AimTurns, int HarmTenths, int Heat, int RecoveryTurns, bool GoesWhenOver)
+/// <param name="OnlyWalksTurns">How long whoever it harms can only walk, in turns, 0 to 36 000. It is the ability that slows and never its kind: 0, when it is not said, slows nobody.</param>
+/// <param name="OnlyWalksRestTurns">How long after that walk was over it does not slow the same one again, in turns, 0 to 36 000.</param>
+public sealed record FightAbilityFigures(
+    FightKind Kind, int AimTurns, int HarmTenths, int Heat, int RecoveryTurns, bool GoesWhenOver, int OnlyWalksTurns = 0, int OnlyWalksRestTurns = 0)
 {
     /// <summary>What kind of ability it is.</summary>
     public FightKind Kind { get; } = Enum.IsDefined(Kind)
@@ -30,6 +33,12 @@ public sealed record FightAbilityFigures(FightKind Kind, int AimTurns, int HarmT
 
     /// <summary>Whether a reply goes also when one is overheated; for the others false.</summary>
     public bool GoesWhenOver { get; init => field = Over(value, Kind); } = Over(GoesWhenOver, Kind);
+
+    /// <summary>How long whoever it harms can only walk, in turns; 0 when it slows nobody.</summary>
+    public int OnlyWalksTurns { get; init => field = Within(value, 0, MostTurns); } = Within(OnlyWalksTurns, 0, MostTurns, nameof(OnlyWalksTurns));
+
+    /// <summary>How long after such a walk was over it slows the same one no more, in turns.</summary>
+    public int OnlyWalksRestTurns { get; init => field = Within(value, 0, MostTurns); } = Within(OnlyWalksRestTurns, 0, MostTurns, nameof(OnlyWalksRestTurns));
 
     private static int Aim(int turns, FightKind kind, string name = nameof(AimTurns)) => kind == FightKind.Heavy
         ? Within(turns, 1, MostTurns, name)
