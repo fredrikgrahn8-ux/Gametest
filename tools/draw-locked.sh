@@ -5,6 +5,7 @@
 # (tools/draw-sheet.sh, which says what is written and what RECIPES, GODOT and APPROVED mean).
 # The scene: <out-dir>/scene/silo.png, 1280 x 720, the silo as it is played, from the line in tools/scene-silo.txt.
 # It is always drawn in software and in the compatibility renderer, as GitHub's machines draw, wherever this is run.
+# It is drawn without anisotropic filtering, so that it is the same with another version of Mesa.
 # A scene where the silo or a thing lacks its own form and surfaces is refused, and so is one that takes more than 300 seconds.
 # What lay in <out-dir>/scene is taken away first, and when anything goes wrong nothing is left there.
 # Exit 0 only when all of it is drawn.
@@ -53,7 +54,11 @@ scene_timeout=300  # seconds
 echo "drawing the scene from $tools/scene-silo.txt"
 began=$SECONDS
 status=0
-timeout "$scene_timeout" xvfb-run -a -s "-screen 0 1280x720x24" "${GODOT:-godot}" --path "$tools/../client" \
+# Without the filter that keeps a surface seen aslant sharp (anisotropic). Mesa 26.0.8 and 26.2.4 do not read the earth and the
+# sand alike with it: 976 dots, ten times what is allowed, and GitHub's machines get a new Mesa when it comes. Without it the
+# two draw the same to the byte (30 December 2026). Mesa is told that it does not have it; the game itself asks for it as before.
+MESA_EXTENSION_OVERRIDE=-GL_EXT_texture_filter_anisotropic \
+    timeout "$scene_timeout" xvfb-run -a -s "-screen 0 1280x720x24" "${GODOT:-godot}" --path "$tools/../client" \
     --fixed-fps 30 --rendering-method gl_compatibility --resolution 1280x720 -- --land-album="$scene" --land-list="$tools/scene-silo.txt" \
     >"$work/scene.log" 2>&1 &
 running=$!

@@ -34,6 +34,7 @@ picture() { # path, width, height
       printf "\$(printf '\\\\0\\\\0\\\\x%02x\\\\x%02x' \$((\$2 / 256)) \$((\$2 % 256)) \$((\$3 / 256)) \$((\$3 % 256)))"; } >"\$1"
     echo "sheet: \$1"
 }
+echo "extensions '\${MESA_EXTENSION_OVERRIDE:-}' for \${scene:+the scene}" >>"$work/godot.log"
 if [[ -n "\${scene:-}" ]]; then
     mkdir -p "\$scene"
     there=", silo there"
@@ -218,6 +219,8 @@ check "all that is locked is drawn: the weapons" $?
     && grep -q -- "--fixed-fps 30 --rendering-method gl_compatibility --resolution 1280x720 -- --land-album=$out/scene --land-list=$repo/tools/scene-silo.txt" "$work/godot.log" \
     && grep -qx "xvfb-run -a -s -screen 0 1280x720x24" "$work/godot.log" && grep -qx "scene limit 300" "$work/godot.log"
 check "the scene is drawn" $?
+grep -qx "extensions '-GL_EXT_texture_filter_anisotropic' for the scene" "$work/godot.log" && grep -qx "extensions '' for " "$work/godot.log" && ! grep "^extensions '-" "$work/godot.log" | grep -qv "the scene$"
+check "the scene, and nothing else, is drawn without the filter that Mesa's versions do not agree on" $?
 grep -qx "land: still silo drawn, 4 frames, silo there" "$work/said"
 check "what the scene's drawing says is said" $?
 [[ "$(grep -c "^drawn on: " "$work/said")" -eq 1 ]] && grep -qE "^drawn on: .+, $(nproc --all) processors, OpenGL API 4\.5 .* Mesa 1\.2\.3 .*llvmpipe \(LLVM 4\.5\.6, 256 bits\)$" "$work/said"
