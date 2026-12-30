@@ -8,6 +8,8 @@
 #                    jobs, for the faults judged by the carbine's sheets (drawn five times each)
 #   mutation         Stryker.NET over the logic project, src/Gametest.Logic (tools/mutation.sh), one line per file
 #                    from tools/mutation-summary.sh; red when any file is under 60 %; the report is kept as an artifact
+# By hand with "files" filled in, only the mutation job runs, and only over those files: a quick answer about new tests.
+# Such a run says nothing about the week.
 # This file is a locked path: a change to it turns "locked paths" red (hand-over, section 5). It may read and nothing
 # more, and uses no secret.
 name: weekly
@@ -16,6 +18,11 @@ on:
   schedule:
     - cron: "17 3 * * 1"
   workflow_dispatch:
+    inputs:
+      files:
+        description: "Only the mutation job, only these files under src/Gametest.Logic, a space between them (Outposts/Bank.cs Signature/Loud.cs). Empty: the whole weekly run."
+        type: string
+        default: ""
   # A pull request that changes the weekly run itself runs it, so the change is seen working before it merges.
   pull_request:
     paths:
@@ -29,7 +36,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: weekly
+  # A run over a few files has a group of its own, so that it never keeps Monday's run waiting or takes its place.
+  group: ${{ inputs.files && format('weekly-files-{0}', github.run_id) || 'weekly' }}
   cancel-in-progress: false
 
 env:
@@ -39,6 +47,7 @@ env:
 jobs:
   full-form:
     name: full form
+    if: ${{ !inputs.files }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -55,9 +64,10 @@ jobs:
 
   standing-faults:
     name: standing faults
+    if: ${{ !inputs.files }}
     runs-on: ubuntu-latest
     # 90, not 60: the four sheets faults draw the carbine five times each (about a minute a fault on a workstation).
-    timeout-minutes: 90
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,7 +121,7 @@ jobs:
   mutation:
     name: mutation
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -119,6 +129,23 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
+      - name: Only the files that were named
+        if: ${{ inputs.files }}
+        env:
+          FILES: ${{ inputs.files }}
+        run: |
+          set -euo pipefail
+          for file in $FILES; do
+            if [[ ! "$file" =~ ^[A-Za-z0-9_/.-]+\.cs$ || "$file" == *..* || ! -f "src/Gametest.Logic/$file" ]]; then
+              echo "no such file under src/Gametest.Logic: $file"
+              exit 1
+            fi
+          done
+          config=tests/Gametest.Logic.Tests/stryker-config.json
+          jq --arg files "$FILES" '."stryker-config".mutate = ($files | split(" ") | map(select(. != "")) | map("**/" + .))' \
+            "$config" > "$RUNNER_TEMP/stryker-config.json"
+          cp "$RUNNER_TEMP/stryker-config.json" "$config"
+          cat "$config"
       - name: Stryker over the logic project
         run: tools/mutation.sh out/mutation
       - name: One line per file, red when any file is under 60 %

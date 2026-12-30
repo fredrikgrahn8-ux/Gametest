@@ -118,6 +118,37 @@ public class OutboxRateTests
         Assert.Equal(nearest, secondOrder[leftOut.Length]);
     }
 
+    // What the caller sends of its own accord is taken from the same ceiling: the positions give way, and nothing that is reliable.
+    [Fact]
+    public void WhatIsSentBesideItCountsUnderTheCeiling()
+    {
+        const int beside = 250;
+        var crowd = Crowd(300);
+        var (outbox, without) = (new Outbox(Me), new Outbox(Me));
+        for (uint turn = 10; turn < 20; turn++)
+        {
+            Turn(outbox, turn, crowd);
+            Turn(without, turn, crowd);
+        }
+
+        for (uint turn = 20; turn < 40; turn++)
+        {
+            var down = Down(outbox.Next(World(turn, crowd), Here, Grid(crowd), beside));
+            Assert.InRange(down + beside, 2_900, Outbox.MaxDownBytesPerTurn - Outbox.ServerFiguresReserveBytes);
+            Assert.InRange(Down(Turn(without, turn, crowd)), 2_900, Outbox.MaxDownBytesPerTurn - Outbox.ServerFiguresReserveBytes);
+        }
+
+        // More than a turn has room for is a debt that the next turns' positions pay. What is reliable goes all the same.
+        var changed = crowd[0] with { Suit = 40 };
+        crowd[0] = changed;
+        var much = outbox.Next(World(40, crowd), Here, Grid(crowd), 2 * Outbox.MaxDownBytesPerTurn);
+        Assert.Equal(changed.PlayerId, Assert.Single(much.Where(s => s.Reliable).Select(s => s.Message).OfType<Rarely>()).PlayerId);
+        Assert.Empty(Positioned(much));
+        Assert.Single(Chunks(much));
+        Assert.Empty(Positioned(Turn(outbox, 41, crowd)));
+        Assert.NotEmpty(Positioned(Turn(outbox, 43, crowd)));
+    }
+
     [Fact]
     public void ANewlyEnteredOtherIsSentInItsFirstTurn()
     {

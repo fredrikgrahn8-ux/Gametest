@@ -31,7 +31,7 @@ public sealed partial class Cell
     /// messages and before anybody is handed over, copied to a neighbour or shown the turn (<see cref="Tick"/>). First whoever is
     /// farther than <see cref="AimedShot.RangeCm"/> away, gone, down or in town is no longer marked by anybody. Last come the hits of
     /// those who fired on another server (<see cref="TakeShots"/>), so that two who fire at each other in the same turn both hit. What
-    /// each is to be answered is in <see cref="AnswersToTell"/>.
+    /// each is to be answered is in <see cref="AnswersToTell"/>, and what each is told of the shots, after the tick, in <see cref="ShotsToTell"/>.
     /// </summary>
     /// <param name="turn">The turn.</param>
     /// <returns>What happened, until the next run; nothing without <see cref="Fight"/>. A press that the cell refused itself is not in it.</returns>
@@ -42,7 +42,10 @@ public sealed partial class Cell
             return [];
         }
 
+        ranIn = turn;
         stands.Clear();
+        shotsToTell.Clear();
+        inShots.Clear();
         foreach (var (playerId, member) in members)
         {
             var he = fighters[playerId];
@@ -75,9 +78,12 @@ public sealed partial class Cell
             {
                 members[told.Who].ShotTurn = turn;
                 ShotIsLoud(told.Who, members[told.Who].State, turn);
-                SendAcross(told);
+                Tells(told);
             }
         }
+
+        RememberShots(turn);
+        TellWhatWasBrought(turn);
 
         foreach (var (playerId, member) in members)
         {

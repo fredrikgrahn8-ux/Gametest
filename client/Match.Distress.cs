@@ -55,6 +55,7 @@ public partial class Match
         }
 
         fetched = false;
+        StandsBehind();
         PlaceBody();
         GD.Print(trial.IsTold ? "match: set down in another place" : "match: woken in another place");
     }

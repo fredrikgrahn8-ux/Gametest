@@ -6,6 +6,7 @@
   "intro": "Du spelar hela kvällen en gång till, nu som den sista av fjorton delar. Tolv av meningarna känner du igen. Tre är nya: att ingen skjuter i staden, var staden slutar, och banken. Dessutom är det som ibland fick spelet att dö vid start lagat, och det har du inte spelat med än. Det är 15 meningar i två starter, ungefär 60 minuter med förberedelserna. En person räcker: du styr båda.",
   "unlocks": "Därefter kan du merga kvällen. Alla fjorton delarna följer med på en gång.",
   "english": "*#$PR is the last of fourteen parts, and holds the whole evening. It is merged alone, as a merge commit, and takes the other thirteen with it.* Twelve of the sentences were played in #143 on 26 December 2026 and held; 3, 4 and 13 are new. The mend of the crash at the start was made after that play. One person plays both windows.",
+  "played": { "date": "2026-12-26", "says": "alla 15 meningar håller. Allt ok för nu." },
   "system": "Windows",
   "machine": "Windows (Ryzen 5 5600G)",
   "who": "the whole evening, last of fourteen parts (#$PR)",

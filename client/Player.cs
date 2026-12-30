@@ -1,6 +1,7 @@
 using Gametest.Client.Gui;
 using Gametest.Logic;
 using Gametest.Rules.Bodies;
+using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
 using Godot;
 
@@ -33,6 +34,8 @@ public partial class Player : Node3D
     private NameLook? look;
     private string doing = "";
     private string? named;
+    private bool isWorthAName;
+    private bool isPointedAt;
     private (string? Named, string Doing, int Number)? said;
 
     public void ShowId(int playerId)
@@ -55,10 +58,32 @@ public partial class Player : Node3D
     internal void ShowName(string? name, bool shows, Camera3D seenBy)
     {
         (look ??= new NameLook(Label)).Be(name is not null, seenBy);
-        Label.Visible = shows;
+        isWorthAName = shows;
+        Label.Visible = shows && !isPointedAt;
         named = name;
         SayName();
         KeepNameClear(seenBy, false);
+    }
+
+    /// <summary>Whether the player's name stands beside the pointer: then it is not over the head as well.</summary>
+    internal bool IsPointedAt
+    {
+        set
+        {
+            if (isPointedAt != value)
+            {
+                isPointedAt = value;
+                Label.Visible = isWorthAName && !value;
+            }
+        }
+    }
+
+    /// <summary>The box round the player for the pointer, as the player is drawn: only in the highland's look does one lie down, and the plain body stands on.</summary>
+    /// <param name="groundAt">The height of the drawn ground, by x and z.</param>
+    internal PointedBox Pointed(Func<float, float, float> groundAt)
+    {
+        var feet = new System.Numerics.Vector3(Position.X, Position.Y, Position.Z);
+        return Lies is { } lies && !IsPlain ? GuiPointed.Lying(Number, feet, lies, groundAt) : GuiPointed.Standing(Number, feet);
     }
 
     /// <summary>
@@ -95,6 +120,15 @@ public partial class Player : Node3D
 
     /// <summary>What the match knows that the player does. The plain body shows nothing of it: it is for the person that stands in its place in the highland's look.</summary>
     internal PersonSeen Seen { get; set; }
+
+    /// <summary>The person that stands in the plain body's place in the highland's look; null while the plain body is what is seen.</summary>
+    internal PersonFigure? Person { get; set; }
+
+    /// <summary>Where the muzzle of the weapon in the hands is, in the world; null while there is none in them, and the plain body never has one.</summary>
+    internal Vector3? MuzzleNow => Person?.MuzzleNow;
+
+    /// <summary>The middle of the chest, in the world, wherever the body has it.</summary>
+    internal Vector3 ChestNow => Person is { FramesShown: > 1 } person ? person.Chest : Body.Chest;
 
     /// <summary>Whom the player has marked, where this window knows it.</summary>
     internal Player? Marks { get; set; }

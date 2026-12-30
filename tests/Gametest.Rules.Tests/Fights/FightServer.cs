@@ -54,8 +54,15 @@ internal sealed class FightServer
         }
     }
 
-    /// <summary>How long the last <see cref="Fight"/> took: taking the presses, the fight itself and the answers, and nothing else.</summary>
+    /// <summary>
+    /// How long the fight of the last turn took: taking the presses, the fight itself and the answers (<see cref="Fight"/>), and after
+    /// <see cref="Turn"/> also who is told of its shots, and how many bytes that is. Not in it, for it is done one by one inside the tick
+    /// and cannot be timed apart: to note who sees those that the shots are about. Nor what is heard of them. Both are in the whole turn.
+    /// </summary>
     public TimeSpan FightTook { get; private set; }
+
+    /// <summary>How many bytes the shots of the last <see cref="Turn"/> took, seen and heard, of all that it sent.</summary>
+    public long ShotBytes { get; private set; }
 
     /// <summary>How many have fallen so far, counted as they are made whole.</summary>
     public int Falls { get; private set; }
@@ -150,14 +157,16 @@ internal sealed class FightServer
         List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers = [.. _toPlayers];
         _toPlayers.Clear();
         SendWorld(turn, toPlayers);
-        long bytes = 0;
+        var (bytes, shotBytes) = (0L, 0L);
         foreach (var (playerId, reliable, message) in toPlayers)
         {
             var payload = Codec.Encode(message);
             _ = Codec.EncodeEnvelope(new Envelope(playerId, reliable, payload, 1, 1));
             bytes += payload.Length;
+            shotBytes += message is ShotsTold or Heard ? payload.Length : 0;
         }
 
+        ShotBytes = shotBytes;
         return bytes;
     }
 
@@ -172,7 +181,7 @@ internal sealed class FightServer
     }
 
     private void MakeWhole(int id) =>
-        _cell.Adopt(_cell.Release(id)! with { Suit = (byte)Condition.Fresh.Suit, Body = (byte)Condition.Fresh.Body, DownedAt = 0, CalledAt = 0, Fight = null });
+        _cell.Adopt(_cell.Release(id)! with { Suit = (byte)Condition.Fresh.Suit, Body = (byte)Condition.Fresh.Body, DownedAt = 0, CalledAt = 0, Fight = null, Shots = null });
 
     // Of one who has marked somebody it changes nothing.
     private void MarkAgain()
@@ -218,6 +227,16 @@ internal sealed class FightServer
             toPlayers.Add((playerId, true, heard));
         }
 
+        var from = Stopwatch.GetTimestamp();
+        var ofShots = new Dictionary<int, int>();
+        foreach (var (playerId, shots) in _cell.ShotsToTell())
+        {
+            toPlayers.Add((playerId, true, shots));
+            ofShots[playerId] = Codec.Encode(shots).Length;
+        }
+
+        FightTook += Stopwatch.GetElapsedTime(from);
+
         foreach (var (playerId, things) in _cell.ThingsToSend(turn))
         {
             toPlayers.Add((playerId, false, things));
@@ -233,7 +252,7 @@ internal sealed class FightServer
                 _outboxes[playerId] = outbox;
             }
 
-            foreach (var (reliable, message) in outbox.Next(full, states.GetValueOrDefault(playerId), _grid))
+            foreach (var (reliable, message) in outbox.Next(full, states.GetValueOrDefault(playerId), _grid, ofShots.GetValueOrDefault(playerId)))
             {
                 toPlayers.Add((playerId, reliable, message));
             }

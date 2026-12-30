@@ -13,9 +13,9 @@ public static partial class GuiNow
         : [];
 
     // What is left at the lift takes room, and where there is nothing but ore in the bag nobody is asked to make it.
-    // In a fight nobody can say how much of the suit a hit took, and that it hit is all that is said.
+    // In a fight a hit is told by the suit's own line, and has no place of its own.
     private static (string Title, IReadOnlyList<string> Facts, string? Why)? SaidOf(GuiState state, Word word) => word.Kind == WordKind.Hit && state.InFight
-        ? (GuiWords.YouAreHit, [], null)
+        ? null
         : word is not { Kind: WordKind.OreTaken, Left: > 0 }
         ? GuiWords.Said(word)
         : GuiWords.Said(word, NoMoreOre(state)) is { } said ? said with { Why = Loose(state).Length > 0 ? said.Why : null } : null;
@@ -37,14 +37,15 @@ public static partial class GuiNow
         ? [new(new(GuiKind.Word, GuiPlace.Top, string.Empty, GuiWords.Pace(walks), [], null, null))]
         : [];
 
-    // A whole suit is worth a word only while someone is marked, and with Alt. "You are down" says all there is to say of the suit
+    // A whole suit is worth a word only in a fight, and with Alt. "You are down" says all there is to say of the suit
     // of one who lies there and gets up again.
     private static IEnumerable<Draft> OfSuit(GuiState state, bool more)
     {
-        if (state.Suit is { } suit && !(state is { Word.Kind: WordKind.Down } and ({ Distress: not null } or { Trial: not null })) && (more || suit.Suit < Condition.Fresh.Suit || suit.Body != BodyState.Healthy))
+        if (state.Suit is { } suit && !(state is { Word.Kind: WordKind.Down } and ({ Distress: not null } or { Trial: not null })) && (more || state.FightIsOn || suit.Suit < Condition.Fresh.Suit || suit.Body != BodyState.Healthy))
         {
             var line = OfSelf(
-                string.Empty, GuiWords.Suit(suit.Suit), GuiWords.Body(suit.Body, state.InFight) is { } body ? [body] : [], GuiWords.SuitWhy(suit, state.InFight), Math.Clamp(suit.Suit / (float)Condition.Fresh.Suit, 0f, 1f));
+                string.Empty, GuiWords.Suit(suit.Suit), GuiWords.Body(suit.Body, state.InFight) is { } body ? [body] : [], GuiWords.SuitWhy(suit, state.InFight), OfWhole(suit.Suit));
+            line = state.InFight && suit.Stood > suit.Suit ? line with { Item = line.Item with { Pale = OfWhole(suit.Stood.Value), PaleNow = OfWhole(suit.Reaches ?? suit.Stood.Value) } } : line;
             yield return suit switch
             {
                 // How many hits one still stands nobody can count in a fight.
@@ -71,8 +72,13 @@ public static partial class GuiNow
         }
     }
 
+    private static float OfWhole(double suit) => (float)Math.Clamp(suit / Condition.Fresh.Suit, 0, 1);
+
     private static Draft OfSelf(string key, string title, IReadOnlyList<string> facts, string? why, float? progress) =>
         new(new(GuiKind.Self, GuiPlace.BottomLeft, key, title, facts, why, progress));
+
+    // In a fight it goes after a while although they still aim, and Alt tells it all the same.
+    private static Draft[] OfAimedAt(GuiState state, bool more) => state.AimedAt is { } aimed && (more || !state.InFight || !aimed.Rests) ? [OfAimedAt(aimed)] : [];
 
     private static Draft OfAimedAt(AimedAt aimed) => new(new(
         GuiKind.Notice,

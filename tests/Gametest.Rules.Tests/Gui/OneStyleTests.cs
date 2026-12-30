@@ -14,12 +14,15 @@ public partial class OneStyleTests
     private const string StyleFile = Gui + "GuiStyle.cs";
     private const string DrawingFile = Gui + "GuiView.cs";
 
+    // The one that paints a picture of its own, dot by dot: the machine's pointer is one, and no surface to draw on.
+    private const string PaintingFile = Gui + "GuiPointer.cs";
+
     // What may be made with "new" in the interface's folder: a bare surface to draw on, a place, a list, and its own parts.
     private static readonly HashSet<string> MayBeMade = new(StringComparer.Ordinal)
     {
         "Control", "SubViewport", "BackBufferCopy",
         "Vector2", "Rect2", "List", "Dictionary", "HashSet",
-        "GuiLayout", "GuiSizes", "GuiView", "Shown", "WordsMark", "KeyMark", "LineMark", "DotMark", "ArrowMark", "CornerMark", "StartNow",
+        "GuiLayout", "GuiSizes", "GuiView", "Shown", "WordsMark", "KeyMark", "LineMark", "VeilMark", "BagButtons", "DotMark", "ArrowMark", "CornerMark", "StartNow",
     };
 
     // The one exception: the bench's own tools and the measuring, with buttons and lists of the engine's. They are never on
@@ -72,6 +75,10 @@ public partial class OneStyleTests
     [InlineData("Gui/Own.gdshader", "COLOR.r = 1.0;")]
     [InlineData("Gui/Own.tres", "")]
     [InlineData("Gui/GuiView.cs", "ink.DrawRect(box, GuiStyle.Of(GuiTone.Now), false, 6);")]
+    [InlineData("Gui/Own.cs", "badge.SetPixel(x, y, GuiStyle.Of(GuiTone.Now));")]
+    [InlineData("Gui/Own.cs", "badge.SetPixelv(at, GuiStyle.Of(GuiTone.Now));")]
+    [InlineData("Gui/Own.cs", "var badge = Image.CreateEmpty(size.X, size.Y, false, Image.Format.Rgba8);")]
+    [InlineData("Gui/GuiView.cs", "badge.SetPixel(x, y, GuiStyle.Of(GuiTone.Now));")]
     [InlineData("Gui/GuiLayout.cs", "var wide = height * 0.7f;")]
     [InlineData("Hud.cs", """label.AddThemeFontSizeOverride("font_size", 71);""")]
     [InlineData("Hud.cs", "var box = new StyleBoxFlat();")]
@@ -89,6 +96,7 @@ public partial class OneStyleTests
     [InlineData("Gui/GuiLayout.cs", """marks.Add(new LineMark(part, "line 40", box, GuiTone.White));""")]
     [InlineData("Gui/Own.cs", "layer.Material = GuiStyle.ShadowMaterial(sizes);")]
     [InlineData("Gui/GuiView.cs", "ink.DrawRect(box, GuiStyle.Of(GuiTone.Now));")]
+    [InlineData("Gui/GuiPointer.cs", "picture.SetPixel(x, y, GuiStyle.Of(GuiTone.White, ink));")]
     [InlineData("HandsView.cs", "AddChild(new Button());")]
     [InlineData("Own.cs", "material.AlbedoColor = new Color(0.4f, 0.4f, 0.4f);")]
     public void WhatAsksTheStyleAndWhatIsNoInterfaceIsLeftAlone(string file, string line) => Assert.Null(Wrong(file, line));
@@ -176,6 +184,11 @@ public partial class OneStyleTests
         {
             yield return (draws.Value, "Only GuiView draws: add a mark in GuiLayout, and ask GuiStyle for its tone.");
         }
+
+        if (file != PaintingFile && Paints().Match(code) is { Success: true } paints)
+        {
+            yield return (paints.Value, "No picture is painted here, but the pointer's in GuiPointer: add a mark in GuiLayout, and GuiView draws it.");
+        }
     }
 
     private static string NoComment(string line) => Comment().Replace(line, string.Empty);
@@ -231,6 +244,9 @@ public partial class OneStyleTests
 
     [GeneratedRegex(@"\bDraw\w+\s*\(")]
     private static partial Regex Draws();
+
+    [GeneratedRegex(@"\bSetPixelv?\s*\(|\bImage\.Create\w*\s*\(")]
+    private static partial Regex Paints();
 
     // What an interface is made of; the colours of the world's own things are not counted.
     [GeneratedRegex(@"\bAddTheme\w*Override\b|\b(?:Self)?Modulate\b|(?i:stylebox)|\bLabelSettings\b|(?:\bnew\s+|type="")(?:\w*(?:Label|Button|Panel|PanelContainer|ColorRect|TextureRect|NinePatchRect|ProgressBar|Line2D|Polygon2D|Sprite2D)|LineEdit|TextEdit|ItemList|Theme|SystemFont|FontVariation)\b|\b(?:\w*Button|\w*Label|ProgressBar|Line2D|Sprite2D|Polygon2D)\s+\w+\s*=\s*new\s*\(|""font_size""|theme_override_|\bmodulate\s*=|\.Set(?:Deferred|Indexed)?\(\s*""\w*(?:modulate|theme|color|style)|\bDraw(?:String|StringOutline|MultilineString|Char|Rect|Circle|Arc|Line|MultiLine\w*|DashedLine|Polyline\w*|Polygon|ColoredPolygon|StyleBox|Texture\w*)\(")]

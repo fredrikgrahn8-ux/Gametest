@@ -102,6 +102,7 @@ public static partial class GuiStates
         .. WhereOneFell,
         .. OfLeaving,
         .. InAFight,
+        .. AfterAClick,
     ];
 
     /// <summary>The moments with the silo open beside the bag, and with something that is thrown away.</summary>
@@ -111,7 +112,7 @@ public static partial class GuiStates
         new("the silo open, a thing in the bag chosen", BesideTheSilo with { ChosenSlot = 1 }) { Still = 10 },
         new("the silo open, and nothing in it", BesideTheSilo with { Beside = new(BesideKind.Silo, []), ChosenSlot = 0 }) { Still = 10 },
         new("a thing held", BesideTheSilo with { ChosenSlot = 1, HeldSlot = 1 }) { Still = 10 },
-        new("throw it away", BesideTheSilo with { ChosenSlot = 1, ThrowsAway = new(1, CellThings.Cassette, 1, 7_000) }) { Still = 10 },
+        new("asks, with Confirm and Decline", BesideTheSilo with { ChosenSlot = 1, ThrowsAway = new(1, CellThings.Cassette, 1, 7_000) }) { Still = 10 },
     ];
 
     // After the lift: 25 ore left, a torch that somebody put there, and a pile of cell packs.
@@ -129,12 +130,30 @@ public static partial class GuiStates
     public static IReadOnlyList<GuiScene> InAFight =>
     [
         new("in a fight, ready", Fight) { Still = 9 },
-        new("in a fight, in the pause", Fight with { InHand = [GuiWords.ControlledBurst(2)] }) { Still = 9 },
-        new("in a fight, the suit is spent", Fight with { Suit = new(0, BodyState.Damaged), Word = new(WordKind.Hit, 1) }) { Still = 9 },
+        new("in a fight, in the pause", Fight with { InHand = [GuiWords.ControlledBurst(2, Harm)] }) { Still = 9 },
+        new("in a fight, the suit is spent", Fight with { Suit = new(0, BodyState.Damaged) }) { Still = 9 },
         new("in a fight, refused at a run", Fight with { Suit = new(74, BodyState.Healthy), Word = new(WordKind.NotFired, (int)FightRefusal.Runs) }) { Still = 9 },
+        new("in a fight, a hit has just taken of the suit", Fight with { Suit = new(66, BodyState.Healthy) { Stood = 74 } }) { Still = 9 },
+        new("in a fight, someone begins to aim", Fight with { AimedAt = new(50, null) }) { Still = 9 },
+        new("in a fight, they still aim", Fight with { AimedAt = new(100, null) { Rests = true } }) { Still = 9 },
     ];
 
-    private static GuiState Fight => new() { InFight = true, OneIsBurst = true, InHand = [GuiWords.ControlledBurst(0)], Target = new(2, 72), Suit = new(100, BodyState.Healthy) };
+    /// <summary>The moments with something that a click has marked: far off and in reach, and with the bag and the silo open, a person beside it.</summary>
+    public static IReadOnlyList<GuiScene> AfterAClick =>
+    [
+        new("a thing is marked, out of reach", new GuiState { Marked = AThing }) { Still = 3 },
+        new("a thing is marked, in reach beside the work", AtTheLock with { Thing = GearThings.CuttingTorch, Marked = AThing, MarkedIsInReach = true }) { Still = 3 },
+        new("the silo is marked, beside a thing", new GuiState { Silo = new(0, WorkWay.Fast, Silo.Ore), Thing = GearThings.CuttingTorch, Marked = new(PointedKind.Silo), MarkedIsInReach = true }) { Still = 4 },
+        new("a person and a thing are marked, and the bag is open", All[10].State with { Marked = AThing, Target = new(2, 72) }) { Still = 9 },
+        new("a person and a thing are marked, and the silo is open", BesideTheSilo with { Marked = AThing, Target = new(2, 72) }) { Still = 9 },
+    ];
+
+    private static Pointed AThing => new(PointedKind.Thing, 1);
+
+    // Figures of the picture's own, unlike those of cluster/fight.json, which the match has.
+    private static string Harm => GuiWords.HarmOf(harmTenths: 210, variesPerMille: 330);
+
+    private static GuiState Fight => new() { InFight = true, OneIsBurst = true, InHand = [GuiWords.ControlledBurst(0, Harm)], Target = new(2, 72), Suit = new(100, BodyState.Healthy) };
 
     private static Goal Home => new(GoalIs.Deliver, GuiSide.Behind, 1_480);
 

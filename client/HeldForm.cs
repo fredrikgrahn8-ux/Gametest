@@ -19,28 +19,23 @@ internal sealed class HeldForm
     public HeldForm(IReadOnlyList<TargetPart> parts, CarbineRecipe recipe, CarbineMix mix)
     {
         this.parts = parts;
-        var size = mix.Frame.Range.As(recipe);
-        var layout = mix.Frame.Layout(size);
-        var frozen = layout.Measures;
-        EyeRelief = (float)mix.Parts[CarbineSlot.Sight].EyeRelief / 1000;
-        var held = new CarbineFit(mix.Frame, size).Held(mix.Parts);
-        Handling = held with { GripLower = held.GripLower + ((float)mix.Parts[CarbineSlot.Grip].HeldLower / 1000) };
-        static Num.Vector3 At(Point2 p) => new(p.X / 1000f, p.Y / 1000f, 0);
-        (Grip, Support) = (At(frozen.GripHand), At(frozen.SupportHand));
-        (Butt, SightLine) = (At(frozen.Butt), At(frozen.SightLine));
-        var (sin, cos) = MathF.SinCos(Godot.Mathf.DegToRad((float)(mix.Parts[CarbineSlot.Grip].Leans?.Invoke(layout) ?? size.GripAngleTenthDeg / 10.0)));
-        GripDown = new Num.Vector3(-sin, -cos, 0);
+        boxes = [.. parts.Select(p => p.Mesh.Positions.Chunk(3).Select(at => new Num.Vector3(at[0], at[1], at[2])).ToList())
+            .Select(of => (of.Aggregate(Num.Vector3.Min), of.Aggregate(Num.Vector3.Max)))];
 
-        // Read off the form, so that a stock or a sight that nobody has thought of yet is met where it is.
-        const float plate = 0.012f;
-        const float beside = 0.012f;
-        var each = parts.Select(p => p.Mesh.Positions.Chunk(3).Select(at => new Num.Vector3(at[0], at[1], at[2])).ToList()).ToList();
-        boxes = [.. each.Select(of => (of.Aggregate(Num.Vector3.Min), of.Aggregate(Num.Vector3.Max)))];
-        var points = each.SelectMany(p => p).ToList();
-        var butt = points.Where(p => p.X < Butt.X + plate).Select(p => p.Y).DefaultIfEmpty(0).ToList();
-        ButtEnds = (butt.Min(), butt.Max());
-        SightRear = points.Where(p => p.Y > SightLine.Y - beside).Select(p => p.X).DefaultIfEmpty(SightLine.X).Min();
-        Muzzle = points.Max(p => p.X);
+        // The file of frozen measures is made from the same reckoning, so that the hands go by what is locked; here in metres.
+        var measured = WeaponMeasures.Of(mix, recipe, parts);
+        static float Metres(double mm) => (float)(mm / 1000);
+        static Num.Vector3 At(Point2 p) => new(p.X / 1000f, p.Y / 1000f, 0);
+        var frame = measured.OfTheFrame;
+        (Grip, Support) = (At(frame.GripHand), At(frame.SupportHand));
+        (Butt, SightLine) = (At(frame.Butt), At(frame.SightLine));
+        var (sin, cos) = MathF.SinCos(Godot.Mathf.DegToRad((float)measured.LeanDeg));
+        GripDown = new Num.Vector3(-sin, -cos, 0);
+        Handling = measured.Handling;
+        EyeRelief = Metres(measured.EyeRelief);
+        ButtEnds = (Metres(measured.ButtEnds.Low), Metres(measured.ButtEnds.High));
+        SightRear = Metres(measured.SightRear);
+        Muzzle = Metres(measured.Box.Front);
     }
 
     /// <summary>How near that the eye comes at the nearest.</summary>

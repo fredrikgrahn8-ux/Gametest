@@ -5,8 +5,16 @@ namespace Gametest.PlayGuide;
 /// <summary>What a play test must hold, so that one person can follow it and answer it.</summary>
 public static partial class PlayRules
 {
-    /// <summary>The shared steps every start of the game ends with.</summary>
+    /// <summary>The shared steps a start of the game ends with, for one whose mouse is caught.</summary>
     public const string Close = "close";
+
+    /// <summary>The same, for a game whose pointer is free: there Esc has something else to do.</summary>
+    public const string Cross = "cross";
+
+    /// <summary>The first pull request whose play test must say what is new in its look, and what locks it.</summary>
+    public const int LooksAskedFrom = 186;
+
+    private const string Approvals = "baselines/approvals.tsv";
 
     /// <summary>Holds a play test against the rules.</summary>
     /// <param name="test">The play test.</param>
@@ -21,6 +29,7 @@ public static partial class PlayRules
             .. Sentences(test),
             .. NewFiles(test),
             .. Tried(test),
+            .. NewLooks(test, files),
             .. Texts(test).Where(t => Markup.Loose(t) is not null).Select(t => $"a loose {Markup.Loose(t)} in \"{t}\""),
             .. Texts(test).Concat(test.AllSteps.Select(s => s.Run).OfType<string>()).SelectMany(t => UnknownMark().Matches(t)).Select(m => $"{m.Value} is not known: \"$PR\" is the number, and \"$PLAY\", in \"run\", the start's play line"),
             .. test.Played is null ? AsTheGameIs(test, files) : [],
@@ -233,6 +242,62 @@ public static partial class PlayRules
         }
     }
 
+    // A new look comes with its lock, or with the step where the lock is asked about again: this is what asks. A play test
+    // that has been played is a record: a lock that the owner takes away later does not turn it red. One that is merged and
+    // not played is turned red by it, for then nobody knows what locks the look. So the order is: first the new lock, and
+    // the play tests and the row of docs/steps.md that named the old one changed; then the owner takes the old one away.
+    private static IEnumerable<string> NewLooks(PlayTest test, PlayFiles files)
+    {
+        if (test.NewLooks is null && test.Pull >= LooksAskedFrom)
+        {
+            yield return "\"newLooks\" is not there: say what is new in its look and what locks it, or write \"newLooks\": [] for nothing";
+        }
+
+        var looks = test.NewLooks ?? [];
+        for (var i = 0; i < looks.Count; i++)
+        {
+            var (what, lockedBy, askedAgainAt) = looks[i];
+            var name = $"newLooks {i + 1}";
+            if (string.IsNullOrWhiteSpace(what))
+            {
+                yield return $"{name} does not say what is new";
+            }
+            else if (what.AsSpan().ContainsAny('\n', '\r'))
+            {
+                yield return $"{name}: \"what\" has a line break. It is one line of the pull request";
+            }
+            else if (what.TrimEnd().EndsWith('.'))
+            {
+                yield return $"{name}, \"{what}\": \"what\" has a full stop at its end. A sentence is made of it, which has one";
+            }
+
+            if (string.IsNullOrWhiteSpace(lockedBy) == string.IsNullOrWhiteSpace(askedAgainAt))
+            {
+                yield return $"{name}, \"{what}\": say either which locked file holds it, \"lockedBy\", or at which step it is asked again, \"askedAgainAt\"";
+            }
+            else if (!string.IsNullOrWhiteSpace(askedAgainAt))
+            {
+                if (!files.HasStep(askedAgainAt))
+                {
+                    yield return $"{name}, \"{what}\": {askedAgainAt} is not a step in docs/steps.md";
+                }
+            }
+            else if (!LockedFile().IsMatch(lockedBy!) || lockedBy!.Contains("..", StringComparison.Ordinal))
+            {
+                yield return $"{name}, \"{what}\": {lockedBy} is not below baselines/ or measures/";
+            }
+            else if (lockedBy == Approvals)
+            {
+                yield return $"{name}, \"{what}\": {lockedBy} locks no look: it is the list of what was approved";
+            }
+            else if (test.Played is null && !files.Exists(lockedBy))
+            {
+                var hint = files.IsFolder(lockedBy) ? "Name the file, not its folder. " : string.Empty;
+                yield return $"{name}, \"{what}\": the lock {lockedBy} is no file in the repository. {hint}Either it is misspelt, or it has been taken away: then name the lock that took over, \"lockedBy\", or the step where it is asked again, \"askedAgainAt\"";
+            }
+        }
+    }
+
     private static IEnumerable<string> HoldRules(PlayTest test, PlayFiles files) =>
         (test.HoldsOn ?? []).Where(h => !files.Exists(h.Rule)).Select(h => $"{h.Rule} is not in the repository: which rule lets a window hold [{h.Key}]?");
 
@@ -272,9 +337,9 @@ public static partial class PlayRules
             yield return $"{name}: the table has {told} countdowns, and the steps warn of {warned}";
         }
 
-        if (start.Steps.LastOrDefault(s => s.In is { } w && StepWalk.IsGame(w))?.Shared != Close)
+        if (start.Steps.LastOrDefault(s => s.In is { } w && StepWalk.IsGame(w))?.Shared is not (Close or Cross))
         {
-            yield return $"{name} does not end with the shared steps \"{Close}\"";
+            yield return $"{name} does not end with the shared steps \"{Close}\" or \"{Cross}\"";
         }
     }
 
@@ -300,6 +365,7 @@ public static partial class PlayRules
             .. test.AllSteps.SelectMany(s => new[] { s.Do, s.Until, s.LooksWrong, s.Ready?.At, s.Ready?.As, s.Ready?.Missed }),
             .. rows.SelectMany(r => new[] { r.What, r.You, r.First, r.Second }),
             .. (test.Untried ?? []).SelectMany(u => new[] { u.What.Sv, u.What.En }),
+            .. (test.NewLooks ?? []).Select(l => l.What),
             .. test.Sentences.SelectMany(s => new[] { s.Title, s.Given, s.When, s.Then }).SelectMany(b => new[] { b.Sv, b.En }),
         ];
         return all.OfType<string>();
@@ -307,6 +373,9 @@ public static partial class PlayRules
 
     [GeneratedRegex("^sentences/[a-z0-9-]+\\.feature$")]
     private static partial Regex SentenceFile();
+
+    [GeneratedRegex("^(baselines|measures)/")]
+    private static partial Regex LockedFile();
 
     [GeneratedRegex(@"\$(PR|PLAY)\w*")]
     private static partial Regex UnknownMark();

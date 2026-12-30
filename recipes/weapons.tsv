@@ -1,0 +1,16 @@
+name	line
+standard	standard
+heavy	heavy
+smooth	smooth
+light	light
+close	close
+cell	cell
+precise	precise
+hunter's	hunter's
+field	field
+carbine-least	standard, barrel 280, barrel-diameter 16, receiver 220, receiver-height 50, stock 200, grip-angle 10, magazine 120, sight-height 30
+carbine-most	standard, barrel 440, barrel-diameter 26, receiver 300, receiver-height 80, stock 280, grip-angle 25, magazine 240, sight-height 70
+rifle-least	field, barrel 540, barrel-diameter 21, receiver 250, receiver-height 54, stock 270, grip-angle 8, magazine 70, sight-height 38
+rifle-most	field, barrel 700, barrel-diameter 27, receiver 300, receiver-height 66, stock 330, grip-angle 18, magazine 110, sight-height 55
+short-box	standard, feed-short
+rear-feed	standard, feed-rear

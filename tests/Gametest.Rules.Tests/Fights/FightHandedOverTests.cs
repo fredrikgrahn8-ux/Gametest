@@ -361,7 +361,7 @@ public class FightHandedOverTests
     {
         var row = Codec.EncodeInternal(new HandOver(One, AtTwo, 5, Suit: suit, Body: (byte)body, Fight: new(1, 1, 1, 1, 1, 1, 1, 1, [], 1, 1)));
         var fields = (object[])MessagePackSerializer.Deserialize<object>(row)!;
-        Assert.Equal(26, fields.Length);
+        Assert.Equal(27, fields.Length);
         var old = Codec.DecodeInternal<HandOver>(MessagePackSerializer.Serialize<object>(fields[..25]));
         Assert.Null(old.Fight);
 

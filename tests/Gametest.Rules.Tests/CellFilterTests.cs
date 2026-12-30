@@ -151,6 +151,35 @@ public class CellFilterTests
         Assert.Contains(2, OthersOf(Go(cell, 60, (1, 0), (2, -CreepStep)), 1));
     }
 
+    // Who is shown to somebody can be clicked by them: a mark that names them asks what decides who is sent, and Tab only what one perceives.
+    [Fact]
+    public void WhoIsShownOnlyForAimingAtTheReceiverIsMarkedByNameAndPassedOverByTab()
+    {
+        var cell = TwoAt(9000, HelmetKind.Sensor);
+        Go(cell, 10, (1, -RunStep));
+        Assert.Equal(1, cell.Mark(2, cell.Turn));
+
+        // The lock on them does not warn yet: they are not shown who aims, and can name nobody.
+        Assert.DoesNotContain(2, OthersOf(Go(cell, 50, (1, 0), (2, -CreepStep)), 1));
+        Assert.Null(cell.Mark(1, cell.Turn, 2));
+
+        Assert.Contains(2, OthersOf(Go(cell, 53, (1, 0), (2, -CreepStep)), 1));
+        Assert.Null(cell.Mark(1, cell.Turn));
+        Assert.Equal(2, cell.Mark(1, cell.Turn, 2));
+        Assert.True(StateOf(Go(cell, 54, (1, 0), (2, -CreepStep)), 1).Others.Single(o => o.PlayerId == 2).Marked);
+    }
+
+    [Fact]
+    public void WhoIsShownOnlyForBeingNearIsMarkedByNameAsByTab()
+    {
+        // Just come, so that nobody has decided yet what anybody perceives.
+        foreach (var whom in new[] { 0, 2 })
+        {
+            var cell = TwoAt(Perceiving.NearCm);
+            Assert.Equal(2, cell.Mark(1, cell.Turn, whom));
+        }
+    }
+
     [Theory]
     [InlineData(Pace.Run, true)]
     [InlineData(Pace.Creep, false)]

@@ -191,6 +191,7 @@ public sealed partial class CellHost
         this.map = map;
         partition = Partition.FromMap(map);
         neighbours = NeighboursIn(partition);
+        cell.NeighboursNear = NearTo;
         load = new LoadFigures(server);
     }
 
@@ -1155,6 +1156,14 @@ public sealed partial class CellHost
             toPlayers.Add((playerId, true, heard));
         }
 
+        // What is told of shots counts under the turn's ceiling, so that the positions give way for it.
+        var shotBytes = new Dictionary<int, int>();
+        foreach (var (playerId, shots) in cell.ShotsToTell())
+        {
+            toPlayers.Add((playerId, true, shots));
+            shotBytes[playerId] = Codec.Encode(shots).Length;
+        }
+
         foreach (var (playerId, things) in cell.ThingsToSend(turn))
         {
             toPlayers.Add((playerId, false, things));
@@ -1170,7 +1179,7 @@ public sealed partial class CellHost
                 outboxes[playerId] = outbox;
             }
 
-            foreach (var (reliable, message) in outbox.Next(full, states.GetValueOrDefault(playerId), grid))
+            foreach (var (reliable, message) in outbox.Next(full, states.GetValueOrDefault(playerId), grid, shotBytes.GetValueOrDefault(playerId)))
             {
                 toPlayers.Add((playerId, reliable, message));
             }
@@ -1478,9 +1487,9 @@ public sealed partial class CellHost
                             toServers.Add((Subjects.Cell(forward.Server, "state"), item.Data, null));
                         }
                     }
-                    else if (fromClient is Mark)
+                    else if (fromClient is Mark mark)
                     {
-                        if (cell.Mark(envelope.PlayerId, turn) is { } target)
+                        if (cell.Mark(envelope.PlayerId, turn, mark.PlayerId) is { } target)
                         {
                             log.WriteLine($"{envelope.PlayerId} marked {target}");
                         }
@@ -1975,7 +1984,7 @@ public sealed partial class CellHost
             Other[] near =
             [
                 .. cell.CopiesFor(neighbour)
-                    .Where(m => partition.NeighboursWithin(server, m.State.XCm, m.State.ZCm, Partition.ShadowRangeCm).Contains(neighbour)),
+                    .Where(m => NearTo(m.State).Contains(neighbour)),
             ];
             FightShot[]? shots = cell.ShotsFor(neighbour) is { Count: > 0 } hits ? [.. hits] : null;
             var data = Codec.EncodeInternal(new ShadowCopies(server, near, fence, loud, shots));
@@ -1989,6 +1998,9 @@ public sealed partial class CellHost
             }
         }
     }
+
+    // The neighbours that are shown whoever stands at a place, by the map of this turn.
+    private IReadOnlySet<int> NearTo(State at) => partition.NeighboursWithin(server, at.XCm, at.ZCm, Partition.ShadowRangeCm);
 
     private void AddTestInfo(int playerId, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {

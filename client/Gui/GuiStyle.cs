@@ -25,6 +25,9 @@ internal enum GuiTone
     /// Half as strong: the light that goes along the line of the start, and what the chosen thing is of what the bag weighs.
     /// </summary>
     Light,
+
+    /// <summary>The piece of a line that has just gone: between what is left and what was not there.</summary>
+    Gone,
 }
 
 /// <summary>The sizes of text; there are no others.</summary>
@@ -122,6 +125,9 @@ internal static class GuiStyle
 
     /// <summary>How much of the world the open bag takes away.</summary>
     public const float BagVeil = 0.65f;
+
+    /// <summary>How much of the open bag the question over it takes away.</summary>
+    public const float AsksVeil = 0.92f;
 
     /// <summary>How strong the outline of a dimmed key is; its name is as strong as other dimmed words.</summary>
     public const float DimmedOutline = 0.6f;
@@ -244,6 +250,7 @@ internal static class GuiStyle
         GuiTone.Now => OrangeColour with { A = alpha },
         GuiTone.OnNow => DarkColour with { A = alpha },
         GuiTone.Light => DimmedColour with { A = 0.5f * alpha },
+        GuiTone.Gone => DimmedColour with { A = 0.8f * alpha },
         _ => WhiteColour with { A = 0.35f * alpha },
     };
 
@@ -438,6 +445,9 @@ internal readonly record struct GuiSizes(Vector2 Window)
 
     /// <summary>An arrow's length, and its width at the foot; it is as high as the words beside it.</summary>
     public Vector2 Arrow => new(Px(18), Px(24));
+
+    /// <summary>The dark edge round the pointer, which is seen on snow by it.</summary>
+    public float PointerEdge => Math.Max(2, Px(2));
 
     /// <summary>The thickness of a countdown's line.</summary>
     public float UrgentLine => Math.Max(3, Px(5));

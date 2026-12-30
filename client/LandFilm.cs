@@ -293,7 +293,7 @@ internal sealed partial class LandFilm : Node3D
             Walkers = of.Mate is null || of.Round is not null ? [] : [Walker(Where(1))],
             Outpost = From(Outpost.XCm, Outpost.ZCm) is { Metres: < Match.OutpostHeardMetres } town ? town : null,
             Buoys = [.. buoys.Sensors.Where(b => From(b.XCm, b.ZCm).Metres < NearBuoyMetres).Select(b => new BuoySeen(b.Id, From(b.XCm, b.ZCm), IsHeard && b.Id == Nearest().Id))],
-            Shot = Match.SoundOwnWeapon with { Id = shots + (gone >= of.ShotAt ? 1 : 0) },
+            Shot = ShotSounds.Weapon with { Id = shots + (gone >= of.ShotAt ? 1 : 0) },
         };
 
         (Vector3 At, int XCm, int ZCm) Where(int which) => (people[which].Position, ground.WorldCm(people[which].Position.X), ground.WorldCm(people[which].Position.Z));

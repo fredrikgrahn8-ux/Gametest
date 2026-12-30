@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Gametest.Logic;
+using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Protocol;
@@ -37,11 +38,14 @@ public static partial class GuiNow
     /// <summary>
     /// The items, the most important first. When more is true than there is room for, the last wait: a countdown, the
     /// card, what the game says for a moment and that another window has the keys, the target, who aims, a suit that is nearly
-    /// spent, which pace was just chosen, a notice, the job's steps, the row of abilities and the suit. The target always has room, since 1 fires at whoever
+    /// spent, which pace was just chosen, a notice, the job's steps, the row of abilities and the suit. In a fight (<see cref="GuiState.FightIsOn"/>) the suit,
+    /// a whole one too, comes right after the target and before who aims, which is told there for a while alone (<see cref="AimWarnings"/>), and while somebody is marked
+    /// the row comes before a notice. The target always has room, since 1 fires at whoever
     /// is marked, except where one is on the way out beside a countdown and something is said: then it waits, and 1 is no shot. The row rests as dots, which are not counted. An open bag takes the place of all but a countdown, a word
     /// and a notice. The card of the way out takes the bag's place too, and the way back in stands alone with its word. A logout that counts comes before all, a countdown with it. While a countdown is shown, only it and the line that says where the keys are give a reason, the row
     /// rests unless 1 is for the target, and who does which step waits. A countdown that a comrade has left, and that the
     /// player can do nothing about, gives way to the player's own work.
+    /// The corners round what is marked are always there, and are a mark like the dots.
     /// Alt unfolds the row beside all of this, with every reason: it has its own limit, in how much it covers.
     /// </summary>
     /// <param name="state">What the client knows.</param>
@@ -56,18 +60,33 @@ public static partial class GuiNow
         var screen = new Screen(learned, more, countdown is not null);
         var suit = state.BagOpen ? [] : OfSuit(state, more).ToList();
         var suitIsUrgent = state.Suit is { } worn && (worn.Suit < LowSuit || worn.Body != BodyState.Healthy);
+        var aims = OfAimedAt(state, more);
+
+        // In a fight whoever is marked is one who notices the player too, nearly always: behind that the key would never be seen.
+        var keyIsFirst = state is { InFight: true, Target: not null };
         screen.Tell(OfDoing(state, countdown));
         screen.Tell(OfWord(state));
         screen.Tell(OfKeysElsewhere(state));
         screen.Tell(OfTarget(state));
-        screen.Tell(OfDanger(state), state.AimedAt is not null);
-        screen.Tell(suit, suitIsUrgent);
+        screen.Tell(suit, state.FightIsOn);
+        screen.Tell(aims);
+        screen.Tell(suit, suitIsUrgent && !state.FightIsOn);
         screen.Tell(OfPace(state));
-        screen.Tell(OfDanger(state), state.AimedAt is null);
+        if (keyIsFirst)
+        {
+            screen.AddAbilities(state);
+        }
+
+        screen.Tell(OfDanger(state), aims.Length == 0);
         screen.Add(OfSteps(state, screen));
         screen.Add([.. OfGoal(state, screen)]);
-        screen.AddAbilities(state);
-        screen.Tell(suit, !suitIsUrgent);
+        if (!keyIsFirst)
+        {
+            screen.AddAbilities(state);
+        }
+
+        screen.Tell(suit, !suitIsUrgent && !state.FightIsOn);
+        screen.Shown.AddRange(OfMarks(state));
         LetGoFirst(screen.Shown, state);
         PressNow(screen.Shown, state);
         return screen.Shown;
@@ -119,10 +138,9 @@ public static partial class GuiNow
         }
     }
 
-    // Who aims comes before who hears, and both before the alarm, which is heard by all.
+    // Behind who aims: who hears comes before the alarm, which is heard by all.
     private static Draft[] OfDanger(GuiState state) => state switch
     {
-        { AimedAt: { } aimed } => [OfAimedAt(aimed)],
         { Notice: { By: not Channels.None } notice } => [OfNotice(state, notice)],
         { Heard: { } heard } when heard.IsShot || !state.AlarmSounds => [OfHeard(heard)],
         { AlarmSounds: false, Unnoticed: { } passes } => [new(new(
@@ -212,11 +230,11 @@ public static partial class GuiNow
     /// <param name="items">The items.</param>
     public static GuiDo OneDoes(IReadOnlyList<GuiItem> items) => items.FirstOrDefault(i => i.KeyDoes != GuiDo.None)?.KeyDoes ?? GuiDo.None;
 
-    /// <summary>How many things the items are: each kind is one, and the resting dots are none.</summary>
+    /// <summary>How many things the items are: each kind is one, and the resting dots and the corners round what is marked are none.</summary>
     /// <param name="items">The items.</param>
     /// <returns>The count.</returns>
     public static int Things(IEnumerable<GuiItem> items) =>
-        items.Select(i => i.Kind).Where(k => k != GuiKind.Dots).Distinct().Count();
+        items.Select(i => i.Kind).Where(k => k is not (GuiKind.Dots or GuiKind.Marked)).Distinct().Count();
 
     // The words for one who is new, or the item without them and a mark that there is more. What is learned is the
     // sentence itself, whatever its numbers, so that words never read are always shown; what waits is not learned.
@@ -259,6 +277,9 @@ public static partial class GuiNow
             // Who lies there where one practises stands up without any key.
             { Trial: not null } => null,
 
+            // What was clicked comes before what only is near, where something can be done with it here.
+            _ when OfMarked(state, tooMuch is null) is { } marked => marked,
+
             // The place in reach has the key before all else, as it always had.
             { Town: { } town } when OfTown(state, town) is { } card => card,
             { Coming: { Swaps: true } swap } => OfMove(swap),
@@ -286,6 +307,16 @@ public static partial class GuiNow
             _ => OfEvening(state),
         };
     }
+
+    // The card of what a click has marked, when it is in reach and E can do something with it now; else what is marked changes no card. It breaks off no work, and waits for
+    // what is on its way to the hand. The silo's is the card that it has when nothing else lies there.
+    private static Draft? OfMarked(GuiState state, bool fits) => state is not { MarkedIsInReach: true, Coming: null, Silo: null or { Working: false } } ? null
+        : state.Marked.Kind == PointedKind.Silo
+            ? OfCard(state with { Marked = default, MarkedIsInReach = false, Town = null, Thing = null, Backpack = null, Comrade = null }) is { Item.Does: not (GuiDo.None or GuiDo.Wait) } card ? card : null
+        : state.Marked.Kind != PointedKind.Thing ? null
+        : state.Backpack is { Fits: true } lies && lies.Id == state.Marked.Id ? OfBackpack(lies)
+        : state.Thing is { } thing && fits && !Backpacks.Is(state.Marked.Id) ? OfThing(thing)
+        : null;
 
     // Whether there is work in the job, and some here for this player.
     private static bool IsUnderWay(SiloHere? silo) =>
@@ -330,6 +361,21 @@ public static partial class GuiNow
             GuiKind.Target, GuiPlace.AtTarget, string.Empty, GuiWords.Percent(percent), [], GuiWords.TargetWhy(target.Place), percent / 100f))];
     }
 
+    // The person's only beside the open bag: else the target has its own, with the lock.
+    private static IEnumerable<GuiItem> OfMarks(GuiState state)
+    {
+        static GuiItem Round(Pointed what) => new(GuiKind.Marked, GuiPlace.AtTarget, string.Empty, string.Empty, [], null, null) { Marks = what };
+        if (state is { BagOpen: true, Target: not null })
+        {
+            yield return Round(new(PointedKind.Player));
+        }
+
+        if (state.Marked.Kind != PointedKind.Nothing)
+        {
+            yield return Round(state.Marked);
+        }
+    }
+
     // The name goes once it is known; what an ability does is said only with Alt.
     private static IEnumerable<GuiItem> OfRow(IReadOnlyList<AbilityNow> abilities, Learned learned, bool more)
     {
@@ -340,7 +386,7 @@ public static partial class GuiNow
             yield return Ability(
                 (i + 1).ToString(CultureInfo.InvariantCulture),
                 more || IsNew(learns, learned) ? ability.Name : string.Empty,
-                ability.ReadyInSeconds > 0 ? [GuiWords.ReadyIn(ability.ReadyInSeconds)] : more ? [GuiWords.Ready] : [],
+                Said(ability.ReadyInSeconds > 0 ? GuiWords.ReadyIn(ability.ReadyInSeconds) : more ? GuiWords.Ready : null, more ? ability.Harm : null),
                 more ? ability.Does : null) with
             {
                 Learns = learns,
@@ -363,20 +409,21 @@ public static partial class GuiNow
     };
 
     // The heading, whose line is what the bag weighs and how far it would sink, or rise, by what is chosen; what lies in each slot;
-    // what stands beside it; the line that throws away; and last the chosen one's own line, or the question about it. A countdown
+    // what stands beside it; the line that throws away; and last the chosen one's own line, or the question about it with its two buttons. A countdown
     // names B and never E while the bag is open, so the chosen thing has it.
     private static IEnumerable<Draft> OfBag(GuiState state)
     {
         var slots = SlotsOf(state);
         var weighs = Backpack.WeightG([.. Loose(state).Select(Packed.Of)], state.Ore);
         var chosen = state.ThrowsAway ?? (state.ChosenSlot is { } at ? LiesAt(state, at) : null);
-        var (line, then) = chosen is null ? default : OfChosenSlot(state, slots, chosen, weighs);
+        var asks = state.ThrowsAway is not null;
+        var (line, then) = chosen is null ? default : asks ? (null, weighs - WeighsG(chosen, chosen.Count)) : OfChosenSlot(state, slots, chosen, weighs);
         yield return new(new(GuiKind.Bag, GuiPlace.Bag, "B", GuiWords.Bag, [GuiWords.Load(Loose(state), state.Ore)], GuiWords.BagWhy, slots.Count > 0 || state.Beside is not null ? OfAll(weighs) : null)
         {
             Rest = then is { } left ? OfAll(left) : null,
         });
         IEnumerable<GuiItem> under = [.. slots.Select(s => OfSquare(s, chosen)), .. state.Beside is { } beside ? OfBox(beside, chosen) : [], .. OfThrowing(state)];
-        foreach (var item in line is null ? under : under.Append(line))
+        foreach (var item in under.Concat(asks ? OfQuestion(chosen!) : line is null ? [] : [line]))
         {
             yield return new(item);
         }
@@ -389,11 +436,6 @@ public static partial class GuiNow
     private static (GuiItem Item, long? ThenG) OfChosenSlot(GuiState state, IReadOnlyList<BagSlotHere> slots, BagSlotHere chosen, long weighsG)
     {
         var isOnItsWay = IsOnItsWay(state, slots, chosen);
-        if (state.ThrowsAway is not null)
-        {
-            return OfQuestion(chosen, weighsG);
-        }
-
         if (state.Beside is { } beside && !isOnItsWay)
         {
             return OfCrossing(state, beside, chosen, weighsG);

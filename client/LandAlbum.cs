@@ -1,10 +1,12 @@
 using System.Globalization;
 using Gametest.Generators;
+using Gametest.Logic.Fights;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules;
 using Gametest.Rules.Bodies;
 using Gametest.Rules.Camera;
+using Gametest.Rules.Fights;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Solids;
 using Godot;
@@ -17,7 +19,8 @@ namespace Gametest.Client;
 /// <c>person=metres,metres</c> for another so far ahead and to the right, and <c>low</c>, when no more than a metre of that one is over the ground; <c>silo=closed</c> or another state; <c>size=1920x1080</c>; <c>nobody</c>; <c>unnamed</c>, without the names over people; <c>quiet</c>, with the silo's name as the quiet screen has it; <c>lit</c>, when the buoys have noticed someone; <c>since=0,4.5</c>, where the weather was another so many seconds ago, as the rules number it; and <c>measure</c>, which prints what a frame takes.
 /// What the people do is said with <c>does=Cuts,0.4,1</c> (what, how much of it is done, and whether it goes on), <c>other=</c> the same for the other, <c>act=Stoop</c>, <c>speed=</c> and <c>then=</c> for the speed when the picture is taken, <c>turn=</c> in degrees a second, <c>load=</c>, <c>tool=Torch</c>, <c>creeps</c>, <c>strolls</c> (both), <c>ready</c>
 /// and <c>aims</c>; <c>crowd=12</c> stands so many round the place; <c>view=round,metres,height,at</c> looks at the own player from so many degrees round its front, so far off and so high up, at a point so high, with so wide a lens if a fifth number says it, at what is so far before the player if there is a sixth, and at the other with <c>other</c>; <c>late</c> lets one more come beside the own player in the very moment that the picture is taken; and <c>strip=seconds</c> makes eight
-/// pictures of so long a time, after <c>wait=</c> seconds.
+/// pictures of so long a time, after <c>wait=</c> seconds. <c>shot=Graze,150</c> is a shot of a fight from the own player at the other, so many milliseconds after the press, with what came of it, or <c>None</c>; with <c>spent</c> the other's suit is gone, and with <c>unseen</c> it is not seen who fired.
+/// <c>still</c> is for a picture that is to be the same each time, also where there is no graphics card (<see cref="DrawStill"/>): nothing is drawn before all has come, and the land's own ground, what grows on it and what lies beyond it are left out.
 /// </summary>
 internal sealed partial class LandAlbum : Node3D
 {
@@ -28,8 +31,17 @@ internal sealed partial class LandAlbum : Node3D
     private const int FramesToSettle = 24;
     private const int AveragesHeld = 4;
 
+    // A still picture: so many frames are drawn, and so long is each; and what has come is put in its place in so many steps more.
+    private const string StillWord = "still";
+    private const int StillFrames = 4;
+    private const double StillFrameSeconds = 1 / 30.0;
+    private const int StepsToPlace = 2;
+
     // No figure crouches yet: one that stands so deep in the ground is as low as one who does.
     private const float LowMetres = 0.78f;
+
+    // What takes a minute a frame without a graphics card, by its names in the land.
+    private static readonly string[] leftOutOfStill = ["Plants", "Fjord", "Beyond"];
 
     private readonly GroundView ground = new() { Name = "Ground" };
     private readonly Camera3D camera = new() { Name = "Camera", Current = true, Fov = 75 };
@@ -39,6 +51,7 @@ internal sealed partial class LandAlbum : Node3D
     private readonly TraceView traces = new() { Name = "Traces" };
     private readonly BorderView border = new() { Name = "Border" };
     private readonly OutpostView outpost = new() { Name = "Outpost" };
+    private readonly ShotView shotView = new() { Name = "Shots" };
     private readonly LandView land;
     private readonly List<Player> people = [];
     private readonly Dictionary<Player, Vector3> walks = [];
@@ -53,6 +66,8 @@ internal sealed partial class LandAlbum : Node3D
     private bool othersLie;
     private bool othersLock;
     private int? othersStep;
+    private (FightHeft Heft, long AgeMs, bool IsSpent, bool IsUnseen)? shot;
+    private long shotsDrawn;
     private bool othersStepGoes;
     private WorldEnvironment world = null!;
     private DirectionalLight3D sun = null!;
@@ -85,6 +100,7 @@ internal sealed partial class LandAlbum : Node3D
         AddChild(border);
         land.Meet(traces, border);
         AddChild(outpost);
+        AddChild(shotView);
         land.Know(outpost);
         _ = Draw();
     }
@@ -117,7 +133,27 @@ internal sealed partial class LandAlbum : Node3D
             land.Follow(people, delta);
             KeepFromWalls(delta);
             LookAtOwn();
+            ShowShot();
         }
+    }
+
+    /// <summary>The moment of a shot that is asked for, for as long as the picture is. It is another shot in every frame, so that it goes from where they stand by then.</summary>
+    private void ShowShot()
+    {
+        if (shot is not { } one)
+        {
+            shotView.Show([], 0, new ShotStage(_ => null, _ => null, (_, _, _) => 1, _ => false), 1);
+            return;
+        }
+
+        var (from, to) = (people[0], people[1]);
+        FightHeft? heft = one.Heft == FightHeft.None ? null : one.Heft;
+        shotView.Show(
+            [new ShotSeenNow(one.IsUnseen ? 0 : 1, 2, 0, !one.IsUnseen, heft, ++shotsDrawn)], one.AgeMs,
+            new ShotStage(id => id == 1 ? from.MuzzleNow : null, _ => to.ChestNow, (_, muzzle, chest) => heft is null ? ShotWay.Share(Stops(), Cm(from.Position), Cm(to.Position), Cm(muzzle), Cm(chest)) : 1, _ => one.IsSpent), 1);
+
+        double? Stops() => SolidWorld.Of(silo: true, outpost: true).StopsAt(Gametest.Logic.Ground.SmallWorld, Cm(from.Position).X, Cm(from.Position).Z, Cm(to.Position).X, Cm(to.Position).Z);
+        (int X, int Z) Cm(Vector3 at) => (ground.WorldCm(at.X), ground.WorldCm(at.Z));
     }
 
     private static double Number(string words) => double.Parse(words, CultureInfo.InvariantCulture);
@@ -134,10 +170,13 @@ internal sealed partial class LandAlbum : Node3D
             var list = args.Last(a => a.StartsWith(ListOption, StringComparison.Ordinal))[ListOption.Length..];
             Directory.CreateDirectory(folder);
             PersonArmoury.All = args.LastOrDefault(a => a.StartsWith(WeaponOption, StringComparison.Ordinal))?[WeaponOption.Length..];
+            var lines = (await File.ReadAllLinesAsync(list)).Select(l => l.Split(' ', StringSplitOptions.RemoveEmptyEntries)).Where(w => w.Length > 5 && w[0][0] != '#').ToArray();
+            // From before the ground is there: one frame of the land alone would take a minute.
+            RenderingServer.RenderLoopEnabled = !lines.Any(w => w.Contains(StillWord));
             var heights = await Task.Run(() => GroundView.HeightBytes(GroundView.MatchSpacingCm));
             ground.Import(heights, GroundView.MatchSpacingCm, camera, vertexGrid: false);
             await land.GroundIsThere(heights);
-            foreach (var words in (await File.ReadAllLinesAsync(list)).Select(l => l.Split(' ', StringSplitOptions.RemoveEmptyEntries)).Where(w => w.Length > 5 && w[0][0] != '#'))
+            foreach (var words in lines)
             {
                 await Draw(tree, words, Path.Combine(folder, words[0] + ".png"));
             }
@@ -153,6 +192,8 @@ internal sealed partial class LandAlbum : Node3D
 
     private async Task Draw(SceneTree tree, string[] words, string path)
     {
+        var isStill = words.Contains(StillWord);
+        RenderingServer.RenderLoopEnabled = !isStill;
         var face = words[2].Split(':');
         now = ((uint)(((Number(face[0]) * 60) + Number(face[1])) * DayClock.DayLengthMs / 1440), words[3] switch { "fog" => 1, "rain" => 2, _ => 0 });
         var look = LandLooks.Of(words[1]) ?? throw new FormatException($"'{words[1]}' is no look");
@@ -214,6 +255,17 @@ internal sealed partial class LandAlbum : Node3D
             Put(people.Count, ground.WorldCm(by.X) / 100.0, ground.WorldCm(by.Z) / 100.0, 180, true);
         }
 
+        if (isStill)
+        {
+            for (var i = 0; i < StepsToPlace; i++)
+            {
+                await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            }
+
+            DrawStill(words[0], path);
+            return;
+        }
+
         var pictures = Given(words, "strip") is { } seconds ? (Count: 8, Each: Number(seconds) / 7) : (Count: 1, Each: 0);
         for (var i = 0; i < pictures.Count; i++)
         {
@@ -238,6 +290,41 @@ internal sealed partial class LandAlbum : Node3D
         }
     }
 
+    /// <summary>
+    /// One picture, of exactly so many frames of a set length, for the clouds go with the time that has been drawn. It is taken in one go: no step of the game comes between. The ground is as the old look has it, and no words stand over anything.
+    /// That the silo is there is said only when it is, in its own form and surfaces, and all that was to lie there in theirs.
+    /// </summary>
+    private void DrawStill(string name, string path)
+    {
+        var leftOut = leftOutOfStill.Select(n => land.FindChild(n, owned: false) as Node3D ?? throw new InvalidOperationException($"there is no {n} in the land"))
+            .Concat(FindChildren("*", nameof(Label3D), owned: false).Cast<Node3D>()).Where(n => n.Visible).ToArray();
+        ground.Dress(null);
+        SetSeen(false);
+        for (var i = 0; i < StillFrames; i++)
+        {
+            RenderingServer.ForceDraw(false, StillFrameSeconds);
+        }
+
+        using (var picture = GetViewport().GetTexture().GetImage())
+        {
+            picture.SavePng(path);
+        }
+
+        var there = !land.HasSilo ? "without the silo" : land.Unformed > 0 ? $"without the form of {land.Unformed} of its things" : "silo there";
+        GD.Print($"land: still {name} drawn, {StillFrames} frames, {there}");
+        // For the next line, which may be without the word.
+        SetSeen(true);
+        land.Surface!.Show(true);
+
+        void SetSeen(bool isSeen)
+        {
+            foreach (var one in leftOut)
+            {
+                one.Visible = isSeen;
+            }
+        }
+    }
+
     /// <summary>What the own player and the other do, by the words. It is told as the server would tell it, and <see cref="PersonDeeds"/> makes of it what it makes of it in a match: from too far off nobody works.</summary>
     private void Do(string[] words)
     {
@@ -258,6 +345,7 @@ internal sealed partial class LandAlbum : Node3D
         };
         (othersLie, othersLock) = (other.Deed == Deed.Lies, isUp);
         (othersStep, othersStepGoes) = (Step(other.Deed), other.GoesOn);
+        shot = Given(words, "shot")?.Split(',') is { } fired ? (Enum.Parse<FightHeft>(fired[0]), (long)Number(fired[1]), words.Contains("spent"), words.Contains("unseen")) : null;
         Go(Number(Given(words, "speed") ?? "0"));
         TellDeeds();
         if (people[0].Seen.Deed != own.Deed || (people.Count > 1 && people[1].Visible && people[1].Seen.Deed != other.Deed))
