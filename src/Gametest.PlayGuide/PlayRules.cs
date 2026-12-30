@@ -11,6 +11,8 @@ public static partial class PlayRules
     /// <summary>The first pull request whose play test must say what is new in its look, and what locks it.</summary>
     public const int LooksAskedFrom = 186;
 
+    private const string Approvals = "baselines/approvals.tsv";
+
     /// <summary>Holds a play test against the rules.</summary>
     /// <param name="test">The play test.</param>
     /// <param name="files">The repository.</param>
@@ -238,7 +240,9 @@ public static partial class PlayRules
     }
 
     // A new look comes with its lock, or with the step where the lock is asked about again: this is what asks. A play test
-    // that has been played is a record: a lock that the owner takes away later does not turn it red.
+    // that has been played is a record: a lock that the owner takes away later does not turn it red. One that is merged and
+    // not played is turned red by it, for then nobody knows what locks the look. So the order is: first the new lock, and
+    // the play tests and the row of docs/steps.md that named the old one changed; then the owner takes the old one away.
     private static IEnumerable<string> NewLooks(PlayTest test, PlayFiles files)
     {
         if (test.NewLooks is null && test.Pull >= LooksAskedFrom)
@@ -254,6 +258,14 @@ public static partial class PlayRules
             if (string.IsNullOrWhiteSpace(what))
             {
                 yield return $"{name} does not say what is new";
+            }
+            else if (what.AsSpan().ContainsAny('\n', '\r'))
+            {
+                yield return $"{name}: \"what\" has a line break. It is one line of the pull request";
+            }
+            else if (what.TrimEnd().EndsWith('.'))
+            {
+                yield return $"{name}, \"{what}\": \"what\" has a full stop at its end. A sentence is made of it, which has one";
             }
 
             if (string.IsNullOrWhiteSpace(lockedBy) == string.IsNullOrWhiteSpace(askedAgainAt))
@@ -271,9 +283,13 @@ public static partial class PlayRules
             {
                 yield return $"{name}, \"{what}\": {lockedBy} is not below baselines/ or measures/";
             }
+            else if (lockedBy == Approvals)
+            {
+                yield return $"{name}, \"{what}\": {lockedBy} locks no look: it is the list of what was approved";
+            }
             else if (test.Played is null && !files.Exists(lockedBy))
             {
-                yield return $"{name}, \"{what}\": {lockedBy} is not in the repository. Name the file, not its folder";
+                yield return $"{name}, \"{what}\": the lock {lockedBy} is no file in the repository. Either it is misspelt, or it has been taken away: then name the lock that took over, \"lockedBy\", or the step where it is asked again, \"askedAgainAt\"";
             }
         }
     }

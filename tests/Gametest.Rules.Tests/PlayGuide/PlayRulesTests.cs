@@ -307,6 +307,9 @@ public class PlayRulesTests
     {
         Refused("\"newLooks\" is not there", null);
         Refused("newLooks 1 does not say what is new", """[ { "what": " ", "askedAgainAt": "G9" } ]""");
+        Refused("newLooks 1, \"a coat.\": \"what\" has a full stop at its end", """[ { "what": "a coat.", "askedAgainAt": "G9" } ]""");
+        Refused("\"what\" has a line break", """[ { "what": "a coat\n## and more", "askedAgainAt": "G9" } ]""");
+        Refused("\"what\" has a line break", """[ { "what": "a coat\rand more", "askedAgainAt": "G9" } ]""");
         Refused("a loose [ in \"a [door\"", """[ { "what": "a [door", "askedAgainAt": "G9" } ]""");
         Held(null, PlayRules.LooksAskedFrom - 1);
         Held("[]");
@@ -318,8 +321,21 @@ public class PlayRulesTests
         Held("""[ { "what": "the silo", "lockedBy": "baselines/scenes/silo/silo.png" }, { "what": "the weapons", "lockedBy": "measures/weapons.tsv" } ]""");
         Refused("README.md is not below baselines/ or measures/", Locked("README.md"));
         Refused("measures/../README.md is not below baselines/ or measures/", Locked("measures/../README.md"));
-        Refused("newLooks 1, \"the silo\": measures/no-such.tsv is not in the repository", Locked("measures/no-such.tsv"));
-        Refused("baselines/scenes/silo is not in the repository", Locked("baselines/scenes/silo"));
+        Refused("baselines/approvals.tsv locks no look: it is the list of what was approved", Locked("baselines/approvals.tsv"));
+        Refused("the lock baselines/scenes/silo is no file in the repository", Locked("baselines/scenes/silo"));
+    }
+
+    // Merged and not played: it stands in plays/ as it was, and nobody has answered it. When its lock is gone, nobody knows
+    // any longer what locks the look, so it is red, and the words say the way out.
+    [Fact]
+    public void AMergedPlayTestThatIsNotPlayedIsToldTheWayOutWhenItsLockIsGone()
+    {
+        var problem = Assert.Single(PlayRules.Check(PlaySample.Asked(Locked("measures/no-such.tsv")), PlaySample.Files));
+
+        Assert.Equal(
+            "newLooks 1, \"the silo\": the lock measures/no-such.tsv is no file in the repository. Either it is misspelt, or it has been taken away: "
+            + "then name the lock that took over, \"lockedBy\", or the step where it is asked again, \"askedAgainAt\"",
+            problem);
     }
 
     // The owner may take an old lock away. A play test that has been played is a record, and is not turned red by it.

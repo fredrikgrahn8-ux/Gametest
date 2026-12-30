@@ -11,6 +11,8 @@ public partial class LooksTableTests
 {
     private const string Title = "**Looks, sound and screen, drawn ahead of their steps**";
 
+    private const string WayOut = "Either it is misspelt, or it has been taken away: then the row names the lock that took over, or the step where it is asked again";
+
     private static readonly string Root = WeaponListTests.Root();
     private static readonly string Steps = File.ReadAllText(Path.Combine(Root, "docs", "steps.md")).ReplaceLineEndings("\n");
     private static readonly HashSet<string> StepNumbers = [.. StepRow().Matches(Steps).Select(m => m.Groups[1].Value)];
@@ -32,8 +34,10 @@ public partial class LooksTableTests
     [Fact]
     public void ALockThatIsNamedIsThere()
     {
-        Assert.Equal(["Coats: the lock measures/no-such.tsv is not there"], LocksNotThere(Row("`client/suits`", "`measures/no-such.tsv`")));
+        Assert.Equal([$"Coats: the lock measures/no-such.tsv is not there. {WayOut}"], LocksNotThere(Row("`client/suits`", "`measures/no-such.tsv`")));
         Assert.Equal(["Coats: README.md is no lock: one is below baselines/ or measures/"], LocksNotThere(Row("`client/suits`", "`README.md`")));
+        Assert.Equal(["Coats: measures/../README.md is no lock: one is below baselines/ or measures/"], LocksNotThere(Row("`client/suits`", "`measures/../README.md`")));
+        Assert.Equal(["Coats: baselines/approvals.tsv is no lock: one is below baselines/ or measures/"], LocksNotThere(Row("`client/suits`", "`baselines/approvals.tsv`")));
         Assert.Empty(Table.SelectMany(LocksNotThere));
     }
 
@@ -42,6 +46,7 @@ public partial class LooksTableTests
     {
         Assert.Equal(["Coats: Z9 is not a step in docs/steps.md"], StepsNotThere(Row("`client/suits`", "asked again at Z9.")));
         Assert.Equal(["Coats: a is not a step in docs/steps.md"], StepsNotThere(Row("`client/suits`", "asked again at a later step")));
+        Assert.Equal(["Coats: H99 is not a step in docs/steps.md"], StepsNotThere(Row("`client/suits`", "asked again at G9 (the rest at H99, if that comes first)")));
         Assert.Empty(StepsNotThere(Row("`client/suits`", "the coat: asked again at G9; the rest: asked again at H13")));
         Assert.Empty(Table.SelectMany(StepsNotThere));
     }
@@ -74,12 +79,13 @@ public partial class LooksTableTests
     private static List<string> LocksNotThere(Look look) =>
     [
         .. Quoted(look.Lock).Where(p => !IsLock(p)).Select(p => $"{look.What}: {p} is no lock: one is below baselines/ or measures/"),
-        .. Quoted(look.Lock).Where(p => IsLock(p) && !IsThere(p)).Select(p => $"{look.What}: the lock {p} is not there"),
+        .. Quoted(look.Lock).Where(p => IsLock(p) && !IsThere(p)).Select(p => $"{look.What}: the lock {p} is not there. {WayOut}"),
     ];
 
     private static List<string> StepsNotThere(Look look) =>
     [
-        .. AskedAgain().Matches(look.Lock).Select(m => m.Groups[1].Value).Where(s => !StepNumbers.Contains(s))
+        .. AskedAgain().Matches(look.Lock).Concat(StepNumber().Matches(InBackticks().Replace(look.Lock, string.Empty)))
+            .Select(m => m.Groups[1].Value).Distinct().Where(s => !StepNumbers.Contains(s))
             .Select(s => $"{look.What}: {s} is not a step in docs/steps.md"),
     ];
 
@@ -94,7 +100,10 @@ public partial class LooksTableTests
         ];
     }
 
-    private static bool IsLock(string path) => path.StartsWith("baselines/", StringComparison.Ordinal) || path.StartsWith("measures/", StringComparison.Ordinal);
+    // As PlayRules of the play guide: below the two folders, no way out of them, and not the list of what was approved.
+    private static bool IsLock(string path) =>
+        (path.StartsWith("baselines/", StringComparison.Ordinal) || path.StartsWith("measures/", StringComparison.Ordinal))
+        && !path.Contains("..", StringComparison.Ordinal) && path != "baselines/approvals.tsv";
 
     private static bool IsThere(string path) => Path.Exists(Path.Combine([Root, .. path.Split('/')]));
 
@@ -121,6 +130,10 @@ public partial class LooksTableTests
 
     [GeneratedRegex("asked again at ([^ ,.;:)]+)")]
     private static partial Regex AskedAgain();
+
+    // Every number in the column that looks like a step, whatever words stand before it.
+    [GeneratedRegex(@"\b([A-Z][0-9]+|[0-9]+\.[0-9]+)\b")]
+    private static partial Regex StepNumber();
 
     [GeneratedRegex("`([^`]+)`")]
     private static partial Regex InBackticks();

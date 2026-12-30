@@ -194,7 +194,7 @@ public sealed record Played(DateOnly Date, string Says);
 /// Something in the play test that looks new, and what holds its look: a locked file, or a step where it is asked again.
 /// Just one of the two is said.
 /// </summary>
-/// <param name="What">English: what is new. A sentence is made of it, so it has no full stop.</param>
+/// <param name="What">English: what is new. A sentence is made of it, so it is one line and has no full stop.</param>
 /// <param name="LockedBy">The locked file that holds it, below baselines/ or measures/.</param>
 /// <param name="AskedAgainAt">The step in docs/steps.md where its lock is asked about again, such as "G9".</param>
 public sealed record NewLook(string What, string? LockedBy = null, string? AskedAgainAt = null);
