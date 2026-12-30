@@ -7,13 +7,27 @@ namespace Gametest.Rules.Fights;
 public static class AimTold
 {
     /// <summary>
-    /// So many turns after the shot should have gone an aim is over that nothing more has been told of: the server that knew of it may
-    /// have fallen, and nobody stands and aims for ever.
+    /// A server that has taken up somebody in the middle of an aim lets the shot go at most so many turns after its time. Later than that
+    /// it lets go of the aim (<see cref="IsTooLate"/>).
     /// </summary>
-    public const int EndsTurnsAfter = 3;
+    public const int LetGoAfterTurns = 3;
+
+    // What the server tells last is up to a turn old when it is sent, and a little on its way.
+    private const int OnItsWayTurns = 2;
+
+    /// <summary>
+    /// So many turns after the shot should have gone an aim is over that nothing more has been told of: the server that knew of it may
+    /// have fallen, and nobody stands and aims for ever. It is longer than any server waits, so that no aim goes out before its burst.
+    /// </summary>
+    public const int EndsTurnsAfter = LetGoAfterTurns + OnItsWayTurns;
 
     // What is left of an aim is never told as less: that it went is the shot's to say.
     private const double LeastSeconds = 0.1;
+
+    /// <summary>Whether an aim that was brought from another server has come too late for its shot.</summary>
+    /// <param name="goesAt">The turn that the shot was to go in.</param>
+    /// <param name="turn">The turn that is run.</param>
+    public static bool IsTooLate(uint goesAt, uint turn) => unchecked((int)(turn - goesAt)) > LetGoAfterTurns;
 
     /// <summary>Whether he still takes aim.</summary>
     /// <param name="goesAt">The turn that the shot goes in, as it was told (<see cref="Protocol.Other"/>); 0 for one who takes no aim.</param>

@@ -1,5 +1,6 @@
 using Gametest.Logic;
 using Gametest.Logic.Fights;
+using Gametest.Rules.Fights;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules;
@@ -140,6 +141,7 @@ public sealed partial class Cell
     {
         presses.Clear();
         decided.Clear();
+        LetLateAimsGo(turn);
         foreach (var (playerId, press) in besides)
         {
             decided.Add((playerId, press, IsOpen(press.Ability) ? FightRefusal.Pause : FightRefusal.NoSuchAbility));
@@ -168,6 +170,23 @@ public sealed partial class Cell
         for (; refused < decided.Count; refused++)
         {
             kept.Remove(decided[refused].PlayerId);
+        }
+    }
+
+    // Whoever has come here with an aim that should have gone long ago has none any more: the windows show it no longer by then, and a
+    // shot would come without a warning. It is asked in the first run he is in, for a cell may have stood still since he came. He has
+    // paid nothing, waits as long as after any aim that is let go of, and is told.
+    private void LetLateAimsGo(uint turn)
+    {
+        foreach (var (playerId, member) in members.Where(m => m.Value.HasBroughtAim))
+        {
+            member.HasBroughtAim = false;
+            var he = fighters[playerId];
+            if (he.Aims is { } aimed && AimTold.IsTooLate(he.GoesAt, turn))
+            {
+                he.LetAimGo();
+                decided.Add((playerId, new(aimed, TheAim, turn), FightRefusal.Stopped));
+            }
         }
     }
 

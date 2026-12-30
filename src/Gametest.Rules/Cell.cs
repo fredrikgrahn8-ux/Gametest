@@ -3940,9 +3940,13 @@ public sealed partial class Cell
         /// <summary>Where it stood when the aim it takes began; null without one.</summary>
         public State? AimBeganAt { get; set; }
 
+        /// <summary>Whether it has come here with an aim, and the fight has not been run since.</summary>
+        public bool HasBroughtAim { get; set; }
+
         /// <summary>It has come here with an aim that began on another server. A step it took on its way is one of the turn that comes.</summary>
         public void BringsAim(State began)
         {
+            HasBroughtAim = true;
             AimBeganAt = began;
             if (DistanceCm(began, State) > AimHoldsWithinCm)
             {
