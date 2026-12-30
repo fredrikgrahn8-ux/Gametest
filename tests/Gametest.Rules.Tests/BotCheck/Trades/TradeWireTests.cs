@@ -5,29 +5,30 @@ using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Tests.BotCheck.Trades;
 
-// A bot with a trade sends seven messages and no other, and there is no way past that.
+// A bot with a trade sends eight messages and no other, and there is no way past that.
 public partial class TradeWireTests
 {
-    private static readonly IMessage[] TheSeven =
+    private static readonly IMessage[] TheEight =
     [
         new PlayerState(1, new(0, 0, 0)), new TakeOrder(), new DeliverOre(2), new SellOre(), new MoveLocker(3, true), new PlaceThing(3, 1), new UseAbility(3, 1),
+        new BesidePress((byte)BesideDo.Out, (byte)BesideKind.Silo, 0, 0, 500),
     ];
 
     [Fact]
-    public void TheSevenAreSentEachItsOwnWayAndCounted()
+    public void TheEightAreSentEachItsOwnWayAndCounted()
     {
         List<IMessage> unreliable = [];
         List<IMessage> reliable = [];
         var wire = new TradeWire(unreliable.Add, reliable.Add);
 
-        foreach (var message in TheSeven)
+        foreach (var message in TheEight)
         {
             wire.Post(message);
         }
 
-        Assert.Equal([TheSeven[0]], unreliable);
-        Assert.Equal(TheSeven[1..], reliable);
-        Assert.Equal(TheSeven.Sum(m => (long)Codec.Encode(m).Length), wire.BytesSent);
+        Assert.Equal([TheEight[0]], unreliable);
+        Assert.Equal(TheEight[1..], reliable);
+        Assert.Equal(TheEight.Sum(m => (long)Codec.Encode(m).Length), wire.BytesSent);
     }
 
     // Every message there is, also one that is made tomorrow.
@@ -36,7 +37,7 @@ public partial class TradeWireTests
     {
         var others = typeof(IMessage).Assembly.GetTypes()
             .Where(t => typeof(IMessage).IsAssignableFrom(t) && t is { IsAbstract: false, IsInterface: false })
-            .Except(TheSeven.Select(m => m.GetType())).ToList();
+            .Except(TheEight.Select(m => m.GetType())).ToList();
         Assert.True(others.Count > 20, $"only {others.Count} other messages were found");
         var sent = 0;
         var wire = new TradeWire(_ => sent++, _ => sent++);
@@ -50,9 +51,36 @@ public partial class TradeWireTests
         Assert.Equal((0, 0L), (sent, wire.BytesSent));
     }
 
-    // None of the seven can be made into another by inheriting it.
+    // Of what stands beside the bag it opens the silo and takes ore out of it, and nothing more.
+    [Theory]
+    [InlineData(BesideDo.Open, 0, true)]
+    [InlineData(BesideDo.Out, 0, true)]
+    [InlineData(BesideDo.In, 0, false)]
+    [InlineData(BesideDo.Close, 0, false)]
+    [InlineData(BesideDo.Out, 3, false)]
+    [InlineData(BesideDo.In, 3, false)]
+    [InlineData(BesideDo.Open, 3, false)]
+    public void OfTheBoxOnlyOpenAndOreOutGoOut(BesideDo what, int thing, bool goes)
+    {
+        List<IMessage> sent = [];
+        var wire = new TradeWire(sent.Add, sent.Add);
+        var press = new BesidePress((byte)what, (byte)BesideKind.Silo, 0, thing, 500);
+
+        if (goes)
+        {
+            wire.Post(press);
+            Assert.Equal([press], sent);
+            return;
+        }
+
+        var told = Assert.Throws<InvalidOperationException>(() => wire.Post(press));
+        Assert.Contains(nameof(BesidePress), told.Message, StringComparison.Ordinal);
+        Assert.Equal((0, 0L), (sent.Count, wire.BytesSent));
+    }
+
+    // None of the eight can be made into another by inheriting it.
     [Fact]
-    public void TheSevenAreSealed() => Assert.All(TheSeven, m => Assert.True(m.GetType().IsSealed, m.GetType().Name));
+    public void TheEightAreSealed() => Assert.All(TheEight, m => Assert.True(m.GetType().IsSealed, m.GetType().Name));
 
     // The program itself is glue without tests, so its text is read, all of it. Where it plays a trade it has one connection a bot,
     // and all that is done with it stands here: it is given to the wire, hears, connects, polls, is closed, and tells how many bytes

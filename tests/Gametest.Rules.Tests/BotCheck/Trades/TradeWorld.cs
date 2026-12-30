@@ -18,8 +18,8 @@ namespace Gametest.Rules.Tests.BotCheck.Trades;
 // is a clock that is let go when someone leaves town.
 //
 // What it leaves out, so that no test here says anything of it: the log, the saves, the reports and the distress signal (the
-// preset has none, as no fight, no trial and no fallen car); what is fetched from the open silo, put back in it or thrown away,
-// which no bot asks for; the last save that a body whose time is over waits for before it goes; an order hung up again when its taker has been gone for five minutes (Cell.OrderToHangUpAgain): here it
+// preset has none, as no fight, no trial and no fallen car); a thing out of the open silo or into it, ore put back in it and what
+// is thrown away, which no bot asks for; the last save that a body whose time is over waits for before it goes; an order hung up again when its taker has been gone for five minutes (Cell.OrderToHangUpAgain): here it
 // stays the taker's; the network's delay, loss and order, and the codec: every message comes whole in the turn it is sent; and
 // a bot's own clock, which is even unless Uneven is asked for.
 internal sealed class TradeWorld
@@ -189,6 +189,16 @@ internal sealed class TradeWorld
         Tell(cell.OutpostToTell());
         Tell(cell.OrderToTell());
         Tell(cell.LockersToTell());
+        Tell(cell.BesideToTell(turn));
+        foreach (var (id, emptied, _) in cell.EmptiedToTell())
+        {
+            Tell(id, emptied);
+            if (cell.BackpackOf(id) is { } backpack)
+            {
+                Tell(id, backpack);
+            }
+        }
+
         SendWorld(server);
         Tell(cell.LeavingToTell());
         foreach (var (to, handOver) in released)
@@ -233,6 +243,8 @@ internal sealed class TradeWorld
             {
                 Tell(settled.PlayerId, settled.Message);
             }
+
+            cell.SettleFetch(key, outcome, turn, resent);
         }
 
         while (server.Things.TryPeek(out var next) && next.Due < turn)
@@ -311,6 +323,21 @@ internal sealed class TradeWorld
                 break;
             case MoveLocker locker:
                 Act(server, id, cell.TryMoveLocker(id, locker.ThingId, locker.Out, turn));
+                break;
+            case BesidePress { Thing: 0, Do: (byte)BesideDo.Out } ore:
+                var (booking, told) = cell.TryBesideOre(id, ore, server.By, turn);
+                if (booking is not null)
+                {
+                    server.Outbox.Add(booking, NowMs);
+                }
+                else if (told is not null)
+                {
+                    Tell(id, told);
+                }
+
+                break;
+            case BesidePress { Thing: 0, Do: (byte)BesideDo.Open } open:
+                Act(server, id, cell.TryBeside(id, open, server.By, turn));
                 break;
             case PlayerState state:
                 if (cell.Update(id, state, out var refusal) == UpdateResult.Refused)

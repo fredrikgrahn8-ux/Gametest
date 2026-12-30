@@ -19,7 +19,7 @@ namespace Gametest.Rules.BotCheck.Trades;
 /// <param name="End">Why.</param>
 /// <param name="Leg">The leg it ended on.</param>
 /// <param name="Detail">What there is to say beside that.</param>
-/// <param name="OreLifted">The ore it got at the lift.</param>
+/// <param name="OreLifted">The ore it took out of the silo.</param>
 /// <param name="OreDelivered">The ore it delivered on the order.</param>
 /// <param name="OreSold">The ore the buyer took.</param>
 /// <param name="WhBefore">Its cells when it left town, in Wh.</param>

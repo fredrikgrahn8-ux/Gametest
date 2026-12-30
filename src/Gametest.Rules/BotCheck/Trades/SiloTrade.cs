@@ -9,12 +9,13 @@ namespace Gametest.Rules.BotCheck.Trades;
 
 /// <summary>
 /// The trade with the silo's ore (step E8): the foundry's order from the board, two things each from the locker, the silo
-/// opened by two, home, and the ore to the order and the buyer. It knows what its own window was told and its own part, and
+/// opened by two, half of its ore each, home, and the ore to the order and the buyer. It knows what its own window was told and its own part, and
 /// nothing of what the other does. What it asks for at each place is in <c>SiloTrade.Legs.cs</c>; here is when it gives up.
 /// <list type="table">
 /// <listheader><term>Limit</term><description>Value, and what comes of it</description></listheader>
 /// <item><term>A thing it needs</term><description>30 s: <see cref="EndReason.NoTool"/></description></item>
 /// <item><term>A second hand at the lift</term><description>120 s: home, then <see cref="EndReason.NoSecondHand"/></description></item>
+/// <item><term>Ore out of the open silo</term><description>30 s: home, then <see cref="EndReason.WorkStopped"/>; at once when none is left</description></item>
 /// <item><term>A leg</term><description>twice its expected time and 30 s: at the silo home, then <see cref="EndReason.WorkStopped"/>; else <see cref="EndReason.OutOfTime"/></description></item>
 /// <item><term>The evening</term><description>20 minutes: <see cref="EndReason.OutOfTime"/>; at the silo it stops while there is time to walk home</description></item>
 /// </list>
@@ -65,7 +66,7 @@ public sealed partial class SiloTrade(Part part, Habit habit, bool alone = false
     /// <inheritdoc/>
     public Ending? Ended { get; private set; }
 
-    /// <summary>The ore it got at the lift.</summary>
+    /// <summary>The ore it took out of the silo.</summary>
     public int OreLifted { get; private set; }
 
     /// <summary>The ore it delivered on the order, whoever was paid for it.</summary>
