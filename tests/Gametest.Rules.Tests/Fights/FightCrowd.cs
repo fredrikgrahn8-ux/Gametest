@@ -23,7 +23,6 @@ internal enum FightSpread
 internal sealed class FightCrowd : IFightGround
 {
     private const int WalkCm = 1000;
-    private const int WalkCmPerSecond = 500;
     private const int ReplyEveryTurns = 60;
     private const int ActionsForAHeavy = 6;
     private const int Walls = 12;
@@ -32,7 +31,7 @@ internal sealed class FightCrowd : IFightGround
     private readonly FightFigures _figures;
     private readonly (int XCm, int ZCm)[] _from; // each one's place at the west end of his walk; his number less one is his place in the row
     private readonly int[] _aimsAt;
-    private readonly uint[] _walked; // in client turns
+    private readonly long[] _walked; // each client turn's speed added up: centimetres times the client's turns in a second
     private readonly State[] _at;
     private readonly Solid[] _walls;
     private readonly FightPress[] _presses;
@@ -45,9 +44,10 @@ internal sealed class FightCrowd : IFightGround
         _figures = figures;
         _from = new (int, int)[count];
         _aimsAt = new int[count];
-        _walked = new uint[count];
+        _walked = new long[count];
         _at = new State[count];
         _presses = new FightPress[2 * count];
+        OnlyWalks = (id, turn) => People[id].OnlyWalks(turn);
         _walls = spread == FightSpread.OneHeap ? Heap() : Groups();
         for (var i = 0; i < count; i++)
         {
@@ -55,6 +55,12 @@ internal sealed class FightCrowd : IFightGround
             StandUp(i + 1, 0);
         }
     }
+
+    /// <summary>
+    /// Whether one can only walk in a turn, since a shot slowed him. As the crowd's own fighters have it, until a server that judges the
+    /// shots itself says it of him.
+    /// </summary>
+    public Func<int, uint, bool> OnlyWalks { get; set; }
 
     /// <summary>Everybody by his number, from 1.</summary>
     public Dictionary<int, Fighter> People { get; } = [];
@@ -81,12 +87,15 @@ internal sealed class FightCrowd : IFightGround
                 StandUp(id, turn);
             }
 
-            // Each one's actions come one a pause: a heavy, nothing while he aims, and then four quick ones.
+            // Each one's actions come one a pause: a heavy, nothing while he aims, and then four quick ones. For the heavy he stands, from
+            // the turn he presses in to the one that the shot goes in: only so does it go. He stands a turn more, for of one who was just made
+            // whole the server sees a turn later that he stands, and begins his aim then. At all other times he is on his feet, and whoever
+            // is slowed goes no faster than he may, as a player's window has him do: a step that is refused costs the server less.
             var since = (turn + (uint)id) % round;
-            var aims = since >= 1 && since <= _figures.Of(FightAbility.CoveringFire)!.AimTurns;
+            var aims = since <= _figures.Of(FightAbility.CoveringFire)!.AimTurns + 1;
             if (!aims)
             {
-                _walked[i] += ClientTurn(turn) - ClientTurn(turn - 1);
+                _walked[i] += (ClientTurn(turn) - ClientTurn(turn - 1)) * (OnlyWalks(id, turn) ? FootSpeeds.StrollCmPerSecond : FootSpeeds.WalkCmPerSecond);
                 _at[i] = Place(i);
             }
 
@@ -132,7 +141,7 @@ internal sealed class FightCrowd : IFightGround
     // To and fro over ten metres along x. Nobody turns at the same time as the one beside him.
     private State Place(int i)
     {
-        var walked = (int)(((_walked[i] * WalkCmPerSecond / Wire.ClientTurnsPerSecond) + ((uint)i * 370)) % (2 * WalkCm));
+        var walked = (int)(((_walked[i] / Wire.ClientTurnsPerSecond) + (i * 370)) % (2 * WalkCm));
         var (fromX, z) = _from[i];
         return walked < WalkCm
             ? new State(fromX + walked, z, Heading.Normalise(9000))
