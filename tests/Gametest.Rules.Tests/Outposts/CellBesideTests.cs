@@ -456,7 +456,7 @@ public class CellBesideTests
         Assert.Equal(default, world.Cell(2).TryBesideOre(2, Press(BesideDo.In, ore: 50), OutpostWorld.By(2), world.Turn));
     }
 
-    // Whoever stands there with it open has his hands in it. A thing can be moved without it having been opened, and that is no work.
+    // Whoever stands there with it open has his hands in it.
     [Fact]
     public void WhoHasTheSiloOpenFiresNothing()
     {

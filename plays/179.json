@@ -53,7 +53,7 @@
       }
     ]
   },
-  "ifStuck": "Kom {Log out} när du inte ville det: tryck [Esc] igen, och håll inte [E] så länge det syns. Är pilen borta: släpp båda musknapparna. Försvinner ett av fönstren: stäng det som är kvar, vänta tills PowerShell svarar och kör *startens rad* igen. Starten börjar om från början, men det du redan har svarat står kvar. Står det {The server is silent} i mer än en halv minut: gör likadant. Står det {busy} i PowerShell: vänta en minut och kör raden igen. Står det {not ready} eller {refused}: kopiera hela PowerShell-fönstret till mig i chatten.",
+  "ifStuck": "Kom {Log out} när du inte ville det: tryck [Esc] igen, och håll inte [E] så länge det syns. Är pilen borta: släpp båda musknapparna. Försvinner ett av fönstren: stäng det som är kvar, vänta tills PowerShell svarar och kör *startens rad* igen. Starten börjar om från början, men det du redan har svarat står kvar. Står det {The server is silent} i mer än en halv minut: gör likadant. Står det {busy} i PowerShell: vänta en minut och kör raden igen. Står det {not ready} eller {refused}: kopiera hela PowerShell-fönstret till mig i chatten. Krysset, som stänger fönstren allra sist, har jag inte kunnat prova: ingen har ännu sett det stänga dem i den här versionen. Händer inget när du klickar på det: klicka en gång i fönstret och tryck [Alt]+[F4]. Stängs det ändå inte: tryck [Ctrl+C] i PowerShell, då stängs båda spelen men deras loggar blir tomma, och skriv det i svaret. [Esc] stänger inte fönstren.",
   "starts": [
     {
       "title": {
