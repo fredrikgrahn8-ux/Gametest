@@ -72,6 +72,14 @@ Listed so that they are not lost. Each is a question for the owner when the next
 
 | What it means in the game | Where it was found |
 |---|---|
+| The earth heaps at the silo's legs go black in its shadow and look like holes on plain sand (`highland_ground.gdshaderinc`, about line 402) | the still scene of the silo, 30 December 2026 |
+| When only some of a pile of cells would fit, the pile's line still gives the charge of the whole pile | the silo as a box, #173 |
+| In a world without the fight, after a click that the server refuses, the old mark stays on the screen for up to a second, and 1 then fires at it without a sound | the mouse, #177, not merged yet |
+| Seeing and hearing the burst: where cover ends, one's own line stops at the thing while the other one still sparks; a shot at a mark that is not yet answered has a flash and no line; the puff of a spent suit sits over the head; two unseen shooters in one picture are one bang; a first look up to a second late gives a burst with no flash; a hurt body that comes into sight can be heard to lose its suit | combat part 4b (#175) |
+| Words and signs in the fight that come late or are hidden: while one aims, the aim's words hide the sparks of a graze from the right; in a great crowd a far shot at oneself can lose its light to a near one; in a world with the call for help, "You are down" comes late | combat part 4b (#175) |
+| Turning the camera past a certain angle during one's own burst makes the flash jump between its two forms | combat part 5a, not merged yet |
+| Once the long burst has done something, all nine of its lines go all the way, also through what the one aimed at has since stepped behind | combat part 5b, not merged yet; combat part 10 is about cover |
+| The warning of the long burst: the tone does not say at whom it is aimed; an alarm lowers it; an aim that is let go of for being late says "No clear shot"; and while a hand-over between two servers is held, the one aimed at may not be warned before the burst | combat part 5b, not merged yet |
 | Fog should break a lock, and the helmet's "notices you" line ignores night and weather | #72 (batch 16); still left (`docs/steps.md`, F2) |
 | Traces are kept by each cell server for itself, so a border or a taken-over server breaks a trail | #73 (batch 17) |
 | The crate's label shows through the ground within 30 m | #77 (batch 20) |
@@ -94,6 +102,9 @@ Listed so that they are not lost. Each is a question for the owner when the next
 
 | What it means in the game | Where it was found |
 |---|---|
+| One who is handed over between two servers is missing from the new side's picture for 1 to 3 turns, body, line and spark. Proposed: keep them shown until they are taken up | combat part 7, the first task, not merged yet |
+| One who did not fall and then crosses to a server that never saw the fallen one lie there can have their keys lit up to 7 seconds early | found in combat part 5b; the cause is older, in the message of the practice world |
+| If one server ever had more shots, or a larger harm, to tell its neighbour in one turn than a message may hold, the neighbour would refuse the whole list. Today's figures are far from that, and nothing holds them back before they are sent | combat part 4a (#174) |
 | A player outside the world's edge makes their cell server throw | #71 (batch 15) |
 | There are two known ways for a changed client to gain, noted privately. To mend before play against strangers | found while building |
 | In a rare case a saved place is lost for one who has logged out; if the database is away and the same player leaves twice, only the first is kept | #170 (logging out) |
@@ -108,6 +119,7 @@ Listed so that they are not lost. Each is a question for the owner when the next
 
 | What it means in the game | Where it was found |
 |---|---|
+| Nobody has seen the flash, the line or one's own sparks on a body in a combat suit: no preset has both a fight and the suits | combat part 4b (#175) |
 | A test of one who leaves reads the new route before it is sent; it should wait for it (`LeftForSomeoneElsesPlayerKeepsTheirHandOver`) | #175's run on GitHub |
 | `TheHostTellsSavesAndBooksNothing` failed once when all tests ran together | found while building |
 | Some tests of the world server wait a fixed 50 ms (`QueuedAsync`) and fall on a slow machine | combat part 4 |
@@ -121,6 +133,7 @@ Listed so that they are not lost. Each is a question for the owner when the next
 
 | What it means in the game | Where it was found |
 |---|---|
+| `docs/steps.md`, *Two stops in F*, names the stop after F27 and not the first stop inside F27, which is the third milestone | #181 |
 | The weekly run of 28 December 2026 was cut off by its time limits (mutation testing at 60 minutes, the planted faults at 90), since the rule library has grown threefold since 22 December 2026. The limits were raised by the owner's hand on 29 December 2026, to 300 minutes for each of the two jobs; a run by hand was started the same day, and its result is not known yet. Later, drill 11 could test only its own two files | the weekly run |
 | The carbine's sheets, the frozen measures and the scene pictures guard only the first carbine and the old look. A plan of its own is being written, by the owner's yes of 29 December 2026 | the review of 29 December 2026 |
 | The scene picture check has failed by itself more than once, on `main` too. One cause was mended on 27 December 2026; whether it was the only one is not known | #158 |
@@ -137,6 +150,7 @@ it moves to *Done since*, with the pull request that did it.
 
 | What the owner saw | Where | What has become of it, or what it probably is (the AI's reading) |
 |---|---|---|
+| The bots move with a small stuttering; the players do not. The owner asked whether bots are like that by themselves, or whether it is the load | #25, [the owner's reply of 17 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/25#issuecomment-7818337019) | No answer is written down, and the bots were not checked again. Other players have since been drawn as people and judged to move smoothly (#54) |
 | At dusk there is a visible gap between the horizon of the ground and the sun's disk: the sun does not meet the horizon cleanly | #65, [the owner's reply of 19 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/65#issuecomment-7876190571) | The sky sets the sun at the true horizon, at the eye's height. The drawn ground is lower, and it ends at the edge of the small world, so sky shows between them. Two ways out: ground or haze out to the horizon, or the sun set against the ground's horizon. No step in `docs/steps.md` covers the far horizon yet. Not checked again on 29 December 2026. |
 | The camera's zoom and its correction against the ground feel jerky and would benefit from smoothing | #60, [the owner's reply of 19 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/60#issuecomment-7874528932) (written in the reply, without "Note:") | The camera jumps to its new distance in one frame; a short easing (a tenth of a second or two) would smooth both. Not checked again on 29 December 2026. |
 | For future balancing, locking should be much faster; now it feels a bit arcade-like, and faster locking would give combat more sense of action | #35 (the helmet's warning), [the owner's reply](https://github.com/fredrikgrahn8-ux/Gametest/pull/35#issuecomment-7849157041) | A figure, not a fault: the time to lock is one of the AI's first figures. It belongs with stage F (combat), where the lock's figures are set. Still left on 29 December 2026 (`docs/steps.md`, F1). |
