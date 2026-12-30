@@ -95,7 +95,7 @@ Nothing of the game is in them.
 | 0.3 | The walking skeleton: gateway, one cell server, a client built by CI, the test-match button | two players see each other move | 4 | done: played 17 December 2026, #13, #14, #25, sentences/the-border.feature |
 | 0.4 | The renderer chosen (measurement 11); the scene frames kept or struck | the same scene in both renderers on the target machine | 4, 7.4 | partly: the full renderer chosen by the owner 16 December 2026 and the scene frames kept 18 December 2026, #16; the two renderers were never compared on the target machine, #15 |
 | 0.5 | The second cell server, the ownership registry, shadows and hand-over | a player walks across the border while the other watches, and neither sees a break | 4 | done: played 17 December 2026, #25, sentences/the-border.feature |
-| 0.6 | The bot and the bot check; measurements 4, 5, 6 and 7 | the bots' figures, started from the target machine | 7.1 | done: played 17 December 2026, #26, sentences/the-border.feature |
+| 0.6 | The bot and the bot check; measurements 4, 5, 6 and 7 | the bots' figures, started from the target machine | 7.1 | done: played 17 December 2026, #26, sentences/the-border.feature (measurement 7 half read: no comparison of the two routes is recorded) |
 | 0.7 | A cell server under load: 300 bots, ten turns a second (measurement 1) | the bots' figures, started from the target machine | 4 | done: played 19 December 2026, #54, sentences/load.feature, sentences/sending.feature |
 | 0.8 | The weekly full form: every module a program of its own, three cell servers, the ledger's sum | the weekly line | 4 | done: played and read 18 to 22 December 2026, #28, #30, #113, sentences/cell-server-replaced.feature |
 
