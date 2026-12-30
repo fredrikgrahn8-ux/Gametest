@@ -5,6 +5,7 @@ namespace Gametest.Rules;
 
 // Who is told of a shot. Whoever fired it, or sees who did, is told so (ShotsTold), and does not hear it as well; everybody else hears
 // it as roughly as in every other world (Cell.Hearing.cs), and is told besides, without the shooter, when it is hit or sees who is.
+// Whom it was fired at, and what it did to him, is told to whoever fired it, to him, and to whoever sees him.
 // Whom one sees is what Perceived has worked out in the same turn, and it is asked of nothing else.
 //
 // Nobody is told of harm that was not taken. Of one who stands here it was taken in the run. Of one on another server only that
@@ -82,16 +83,17 @@ public sealed partial class Cell
             PlaceInShots(s.At));
     }
 
-    // What one member is told of one shot, whose two are at these places in its row: all of it when it fired or sees who did, it without
-    // the shooter when it did something and the member is hit or sees who is, and else nothing.
+    // What one member is told of one shot, whose two are at these places in its row: the shooter when it is him or sees him, and the target
+    // with what the shot did when it is either of the two or sees the target. A shot that did nothing is nothing without its shooter.
     private static ToldShot? ToldTo(int playerId, Member member, ToldShot shot, int who, int at)
     {
+        var knowsTarget = playerId == shot.Shooter || playerId == shot.Target || member.SeesInShot(at);
         if (playerId == shot.Shooter || member.SeesInShot(who))
         {
-            return shot;
+            return knowsTarget ? shot : shot with { Target = 0, Heft = (byte)FightHeft.None };
         }
 
-        return shot.Heft != 0 && (playerId == shot.Target || member.SeesInShot(at)) ? shot with { Shooter = 0 } : null;
+        return shot.Heft != 0 && knowsTarget ? shot with { Shooter = 0 } : null;
     }
 
     // A shot of the run: told now, or when the server of the one it was fired at has said what came of it. It goes to every neighbour

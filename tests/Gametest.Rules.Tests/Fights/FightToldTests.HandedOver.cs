@@ -59,7 +59,12 @@ public partial class FightToldTests
                 var heard = world.HeardBy.Count(h => h.Player == player);
                 Assert.True(heard == 0 || (who == One && player != One), $"{it}: player {player} hears it");
                 var told = Assert.Single(world.SeenBy, s => s.Player == player);
-                Assert.Equal((it, player, new ToldShot(heard == 0 ? One : 0, Two, Burst, heft, told.Shot.Ago), fired), (it, player, told.Shot, told.FiredIn));
+
+                // Nor is he who is hit then, by those on the side he goes to: they are told of the shot without him.
+                var knowsHim = player is One or Two || world.InSightOf[(told.Turn, player)].Contains(Two);
+                Assert.True(knowsHim || who == Two, $"{it}: player {player} does not see him");
+                var shown = new ToldShot(heard == 0 ? One : 0, knowsHim ? Two : 0, Burst, knowsHim ? heft : None, told.Shot.Ago);
+                Assert.Equal((it, player, shown, fired), (it, player, told.Shot, told.FiredIn));
             }
         }
     }
@@ -95,12 +100,13 @@ public partial class FightToldTests
     }
 
     // Four who walk over the line and back while they fire at each other, with copies a turn late or not and hand-overs held for a while:
-    // each is told of each shot once, seen or heard, of his own with what it did, and of no harm that nobody took.
+    // each is told of each shot once, seen or heard, of his own with what it did, and of no harm that nobody took. One who is on his way is
+    // not seen, and then not named either.
     [Fact]
     public void WhoWalksOverTheLineIsToldOfEveryShotOnce()
     {
         const int turnsAWay = 30;
-        var (own, over, taken) = (0, 0, 0);
+        var (own, over, taken, named, unnamed) = (0, 0, 0, 0, 0);
         for (var seed = 0; seed < 10; seed++)
         {
             var random = new Random(seed);
@@ -141,7 +147,13 @@ public partial class FightToldTests
                 {
                     var told = isTold[(player, shot.Who, shot.Turn)].ToList();
                     Assert.True(told.Count == 1 || (told.Count == 0 && player != shot.Who), $"seed {seed}: player {player} is told of {shot} {told.Count} times");
-                    Assert.All(told, t => Assert.Equal((seed, player, shot, harms.Contains(shot) ? shot.Heft : None), (seed, player, shot, t.Shot.Heft)));
+                    foreach (var t in told)
+                    {
+                        var knowsHim = player == shot.Who || player == shot.At || world.InSightOf[(t.Turn, player)].Contains(shot.At);
+                        var what = knowsHim ? (shot.At, harms.Contains(shot) ? shot.Heft : None) : (0, None);
+                        Assert.Equal((seed, player, shot, what), (seed, player, shot, (t.Shot.Target, t.Shot.Heft)));
+                        (named, unnamed) = (named + (knowsHim ? 1 : 0), unnamed + (knowsHim ? 0 : 1));
+                    }
                 }
 
                 own++;
@@ -160,6 +172,7 @@ public partial class FightToldTests
             }
         }
 
+        Assert.True(named > 50 * unnamed, $"{unnamed} of {named + unnamed} are told of no target, where all stand in the open");
         Assert.True(over > 1_500 && own - over > 500 && taken < own, $"hardly tried: {own} shots, {over} over the line, {taken} taken");
     }
 
@@ -231,10 +244,10 @@ public partial class FightToldTests
         var to = New();
         Run(to, 1, 10);
         to.Adopt(handOver);
-        to.SetShadows(2, [new Other(9, new(1_000, 0, 0))], 11);
+        to.SetShadows(2, [new Other(9, new(1_000, 0, 0)), new Other(77, new(0, 1_000, 0))], 11);
         Run(to, 11);
         Assert.Empty(Told(to));
-        to.SetShadows(2, [new Other(9, new(1_000, 0, 0))], 12);
+        to.SetShadows(2, [new Other(9, new(1_000, 0, 0)), new Other(77, new(0, 1_000, 0))], 12);
         Run(to, 12);
         Assert.Equal([(One, 12u, new ToldShot(9, 77, Burst, None, 2))], Told(to));
 
@@ -255,13 +268,13 @@ public partial class FightToldTests
         to.HeardToSend(65);
         var missed = handOver with { Shots = new(0, [], []) };
         to.Adopt(missed);
-        to.SetShadows(2, [new Other(9, new(1_000, 0, 0))], 66);
+        to.SetShadows(2, [new Other(9, new(1_000, 0, 0)), new Other(77, new(0, 1_000, 0))], 66);
         Run(to, 66);
         Assert.Equal([(One, 66u, new ToldShot(9, 77, Burst, Hit, 2))], Told(to));
         to.Release(One);
         Run(to, 67, 50);
         to.Adopt(missed);
-        to.SetShadows(2, [new Other(9, new(1_000, 0, 0))], 117);
+        to.SetShadows(2, [new Other(9, new(1_000, 0, 0)), new Other(77, new(0, 1_000, 0))], 117);
         Run(to, 117);
         Assert.Empty(Told(to));
         Assert.Empty(to.HeardToSend(117));
@@ -286,9 +299,17 @@ public partial class FightToldTests
         var to = New();
         Run(to, 1, 10);
         to.Adopt(handOver);
-        to.SetShadows(2, [new Other(9, new(1_000, 0, 0))], 11);
+        to.SetShadows(2, [new Other(9, new(1_000, 0, 0)), new Other(77, new(0, 1_000, 0))], 11);
         Run(to, 11);
         Assert.Equal([(One, 11u, new ToldShot(9, 77, Burst, Hit, 1))], Told(to));
+
+        // Where he does not see the one who was hit he is told without him, by what he brings as by anything else.
+        to = New();
+        Run(to, 1, 10);
+        to.Adopt(handOver);
+        to.SetShadows(2, [new Other(9, new(1_000, 0, 0))], 11);
+        Run(to, 11);
+        Assert.Equal([(One, 11u, new ToldShot(9, 0, Burst, None, 1))], Told(to));
 
         Cell Comes()
         {

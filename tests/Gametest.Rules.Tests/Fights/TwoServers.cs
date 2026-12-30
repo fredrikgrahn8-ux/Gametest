@@ -1,5 +1,6 @@
 using Gametest.Logic;
 using Gametest.Logic.Fights;
+using Gametest.Logic.Things;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Tests.Fights;
@@ -94,6 +95,9 @@ internal sealed class TwoServers
 
     /// <summary>Every shot that a player is told of as one it sees, with the turn it was fired in.</summary>
     public List<(uint Turn, int Player, ToldShot Shot, uint FiredIn)> SeenBy { get; } = [];
+
+    /// <summary>Whom a player sees in a turn, by what else he is told: one he only hears, or has marked, is told without what he has in his hands.</summary>
+    public Dictionary<(uint Turn, int Player), HashSet<int>> InSightOf { get; } = [];
 
     /// <summary>Every sound that a player is told of.</summary>
     public List<(uint Turn, int Player, HeardSound Sound)> HeardBy { get; } = [];
@@ -219,6 +223,11 @@ internal sealed class TwoServers
         states[server - 1] = cell.Tick(Turn);
         IsMirrored(cell);
         HeardBy.AddRange(cell.HeardToSend(Turn).SelectMany(h => h.Message.Sounds.Select(s => (Turn, h.PlayerId, s))));
+        foreach (var (player, state) in states[server - 1])
+        {
+            InSightOf[(Turn, player)] = [.. state.Others.Where(o => o.Hands != (byte)HandsHold.NotTold).Select(o => o.PlayerId)];
+        }
+
         SeenBy.AddRange(cell.ShotsToTell().SelectMany(t => t.Message.Shots.Select(s => (Turn, t.PlayerId, s, t.Message.Turn - s.Ago))));
     }
 

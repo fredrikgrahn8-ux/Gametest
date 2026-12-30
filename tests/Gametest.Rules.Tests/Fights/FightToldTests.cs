@@ -7,7 +7,8 @@ using Gametest.Rules.Protocol;
 namespace Gametest.Rules.Tests.Fights;
 
 // Who is told of a shot, and how: whoever sees the one who fires is told who it was, whoever only hears it hears it as roughly as in
-// every other world, and nobody is told of harm before the server of the one it was fired at has taken it. The figures are the tests'
+// every other world, and nobody is told of harm before the server of the one it was fired at has taken it. Whom it was fired at is told
+// to whoever fired it, to him, and to whoever sees him. The figures are the tests'
 // own: a suit of 100, a body of 30, a pause of 0.7 s, 31 a burst with no chance in it.
 public partial class FightToldTests
 {
@@ -81,6 +82,67 @@ public partial class FightToldTests
         Assert.Equal([(Three, new HeardSound((byte)LoudKind.Shot, -9_000, 250)), (Four, new HeardSound((byte)LoudKind.Shot, -8_000, 250))], Heard(cell, turn));
     }
 
+    // He who fired it, the one he fired at, and one who sees both.
+    [Fact]
+    public void TheTargetIsNamedToWhoSeesHimOrIsHim()
+    {
+        var cell = New(default, AtTwo, AtThree);
+        var turn = Locks(cell, 0);
+        Shoots(cell, ++turn);
+        var shot = new ToldShot(One, Two, Burst, Hit, 0);
+        Assert.Equal([(One, turn, shot), (Two, turn, shot), (Three, turn, shot)], Told(cell));
+
+        // From 90 m, where one who stands still is not seen and one who fires is: he who fired is told of his own shot all the same. Of two who
+        // stand beside the one who is hit and the one who fires, the one is told of the first alone and the other of the second.
+        cell = new Cell { Fight = World(Ours) };
+        turn = MarksFromAfar(cell, default, new(9_000, 0, 0), new(9_000, 1_000, 0), 2);
+        cell.Join(Four, new(0, 1_000, 0), "abc");
+        turn = Run(cell, turn + 1, FullOnStill);
+        turn = TakesAim(cell, turn, default);
+        cell.Tick(turn);
+        turn = Run(cell, turn + 1, (int)Aim);
+        var far = new ToldShot(One, Two, Heavy, Hit, 0);
+        Assert.Equal([(One, turn, far), (Two, turn, far), (Three, turn, far with { Shooter = 0 }), (Four, turn, far with { Target = 0, Heft = None })], Told(cell));
+    }
+
+    // Half of the car hides the one who is hit from one of those who see the one who fires, here and over the border.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ElseTheShotIsToldWithoutHim(bool isOverTheBorder)
+    {
+        var half = Middle("K1");
+        var world = new TwoServers(Ours, () => new Cell { Fight = World(Ours), Car = true }) { AllAreNear = true };
+        world[West].Join(One, By(half, -1_000, -1_500), "abc");
+        world[isOverTheBorder ? East : West].Join(Two, By(half, -1_000, 0), "abc");
+        world[West].Join(Three, By(half, 1_000, 0), "abc");
+        world[East].Join(Four, By(half, 1_000, 100), "abc");
+        world.Run(Seen);
+        Assert.Equal(Two, world[West].Mark(One, world.Turn));
+        world.Run(FullOnStill);
+        world[West].Press(One, Burst, 1, world.Turn + 1);
+        world.Run(5);
+
+        Assert.Equal(Hit, Assert.Single(world.TakenBy(Two)).Heft);
+        Assert.Equal(
+            [(One, One, Two, Hit), (Two, One, Two, Hit), (Three, One, 0, None), (Four, One, 0, None)],
+            world.SeenBy.OrderBy(s => s.Player).Select(s => (s.Player, s.Shot.Shooter, s.Shot.Target, s.Shot.Heft)));
+        Assert.All(world.SeenBy, s => Assert.Equal(Burst, s.Shot.Ability));
+        Assert.Empty(world.HeardBy);
+    }
+
+    // Neither of the two is seen by the fourth, who stands behind half of the car: he hears it.
+    [Fact]
+    public void WithoutBothNothingIsTold()
+    {
+        var half = Middle("K1");
+        var cell = Place(new Cell { Fight = World(Ours), Car = true }, By(half, -1_000, 0), By(half, -1_000, -1_500), By(half, -1_000, 1_500), By(half, 700, 300));
+        var turn = Locks(cell, 0);
+        Shoots(cell, ++turn);
+        Assert.Equal([One, Two, Three], Told(cell).Select(t => t.PlayerId));
+        Assert.Equal([Four], Heard(cell, turn).Select(h => h.PlayerId));
+    }
+
     // One that nobody here is shown fires from the neighbour's side: the one who is hit is told what it did, and so is whoever sees it.
     [Fact]
     public void WhoIsHitByOneItDoesNotSeeIsToldHowHard()
@@ -124,7 +186,7 @@ public partial class FightToldTests
     }
 
     // What stops at something solid is told as what did nothing. Whoever has the shooter marked is sent him all the same, and does not see
-    // him by it.
+    // him by it. The third stands on the shooter's side, and is not told whom he fired at beyond it.
     [Fact]
     public void AShotThatStopsIsToldAsOneThatDidNothing()
     {
@@ -137,7 +199,7 @@ public partial class FightToldTests
 
         Shoots(cell, ++turn);
         var shot = new ToldShot(One, Two, Burst, None, 0);
-        Assert.Equal([(One, turn, shot), (Three, turn, shot)], Told(cell));
+        Assert.Equal([(One, turn, shot), (Three, turn, shot with { Target = 0 })], Told(cell));
         Assert.Equal([Two], Heard(cell, turn).Select(h => h.PlayerId));
     }
 
@@ -232,7 +294,7 @@ public partial class FightToldTests
             var itHeard = world.HeardBy.Where(h => h.Player == player).ToList();
             (bySight, byEar) = (bySight + itSaw.Count, byEar + itHeard.Count);
             Assert.Equal(itSaw.Count, itSaw.Select(s => (s.Shot.Shooter, s.FiredIn)).Distinct().Count());
-            Assert.Empty(itSaw.Select(s => (s.Shot.Shooter, s.FiredIn, s.Shot.Target)).Except(others.Select(s => (s.Who, s.Turn, s.At))));
+            Assert.Empty(itSaw.Select(s => (s.Shot.Shooter, s.FiredIn)).Except(others.Select(s => (s.Who, s.Turn))));
             Assert.Equal((player, others.Count), (player, itSaw.Count + itHeard.Count));
             foreach (var shot in isCounted ? [] : others)
             {
@@ -242,6 +304,21 @@ public partial class FightToldTests
         }
 
         Assert.True(bySight > 1_000 && byEar > 1_000, $"hardly tried: {bySight} by sight and {byEar} by ear");
+
+        // And whom it was fired at is named to those who see him in that turn, and to nobody else.
+        var firedAt = world.Told.ToDictionary(t => (t.Shot.Who, t.Shot.Turn), t => t.Shot.At);
+        var (named, unnamed) = (0, 0);
+        foreach (var (turn, player, shot, firedIn) in seen)
+        {
+            var target = firedAt[(shot.Shooter, firedIn)];
+            var isKnown = player == target || world.InSightOf[(turn, player)].Contains(target);
+            Assert.Equal((player, turn, isKnown ? target : 0), (player, turn, shot.Target));
+            Assert.True(isKnown || shot.Heft == None, $"seed {seed}: player {player} is told what {shot} did");
+            (named, unnamed) = (named + (isKnown ? 1 : 0), unnamed + (isKnown ? 0 : 1));
+        }
+
+        Assert.True(named > 1_000 && unnamed > 100, $"hardly tried: {named} with him and {unnamed} without");
+        Assert.All(world.SeenBy.Where(s => s.Shot.Shooter == 0), s => Assert.True(s.Player == s.Shot.Target || world.InSightOf[(s.Turn, s.Player)].Contains(s.Shot.Target)));
 
         static int SideOf(int id) => id % 2 == 0 ? East : West;
     }
@@ -318,7 +395,7 @@ public partial class FightToldTests
         Assert.All(world.SeenBy.Where(s => s.Player is One or Three), s => Assert.Equal(2, s.Shot.Ago));
     }
 
-    // One fires here, or at a neighbour, at somebody who stands on a third server. Only that one knows whether it hit.
+    // One fires here, or at a neighbour, at somebody who stands on a third server and is seen here. Only that one knows whether it hit.
     [Theory]
     [InlineData(0, Hit, 1)] // its word comes in the same turn as the shot
     [InlineData(1, Hit, 2)]
@@ -330,6 +407,7 @@ public partial class FightToldTests
         for (uint turn = 1; turn <= 20; turn++)
         {
             cell.SetShadows(2, [new Other(9, new(1_000, 0, 0))], turn);
+            cell.SetShadows(3, [new Other(77, new(2_000, 0, 0))], turn);
             var past = new FightShot(9, 5, 10, 77, 0, Burst, None);
             if (turn is >= 11 and <= 15)
             {

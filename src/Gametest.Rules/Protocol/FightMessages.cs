@@ -43,12 +43,12 @@ public sealed record ShotsTold(
     [property: Key(1)] ToldShot[] Shots) : IMessage;
 
 /// <summary>
-/// One shot as a client is told of it: what can be seen of it, and neither what it was worth nor what it was thrown from. Shooter,
-/// target and the turn it was fired in are one shot, so whoever changes server and is told by both knows it again; one without a
-/// shooter is not known by them, for two unseen can hit the same target in a turn.
+/// One shot as a client is told of it: what can be seen of it, and neither what it was worth nor what it was thrown from. Shooter
+/// and the turn it was fired in are one shot, so whoever changes server and is told by both knows it again, also when only one of them
+/// names the target; one without a shooter is not known by them, for two unseen can hit the same target in a turn.
 /// </summary>
 /// <param name="Shooter">The player who fired it, when the receiver sees that one or fired it itself; else 0, and then the receiver has a <see cref="Heard"/> of it too, if it is near enough to hear it.</param>
-/// <param name="Target">The player it was fired at.</param>
+/// <param name="Target">The player it was fired at, when the receiver sees that one, is that one or fired it itself; else 0, and then no heft is said.</param>
 /// <param name="Ability">What was fired, a <see cref="FightAbility"/> as a byte.</param>
 /// <param name="Heft">
 /// Whether it was a graze, a hit or a bite, a <see cref="FightHeft"/> as a byte. It is said only of harm that the target's own server
