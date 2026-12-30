@@ -13,11 +13,11 @@ public readonly record struct WeaponBox(double Rear, double Front, double Low, d
 /// </summary>
 public sealed record WeaponMeasures
 {
-    /// <summary>The file's columns: whole millimetres and grams, and the lean in tenths of a degree.</summary>
+    /// <summary>The file's columns: whole millimetres and grams, the lean in tenths of a degree, and last the surface and the volume of all its bodies in whole cm2 and cm3. Where bodies lie in each other both count: these two are to be compared with, and are not what it would displace.</summary>
     public const string Header =
         "name\tlength_mm\tweight_g\tbutt_x\tbutt_y\tgrip_x\tgrip_y\tsupport_x\tsupport_y\tsight_x\tsight_y\t"
         + "lean_tenth_deg\tgrip_lower\tturned\teye_relief\tsight_rear\tbutt_low\tbutt_high\tfeed_x\tfeed_y\tfeed_z\t"
-        + "box_rear\tbox_front\tbox_low\tbox_high\tbox_left\tbox_right\tmade_of";
+        + "box_rear\tbox_front\tbox_low\tbox_high\tbox_left\tbox_right\tmade_of\tsurface_cm2\tvolume_cm3";
 
     /// <summary>The measures that come from the frame and the size alone, whatever parts are on it. These are whole numbers already.</summary>
     public required CarbineMeasures OfTheFrame { get; init; }
@@ -46,6 +46,12 @@ public sealed record WeaponMeasures
     /// <summary>How far it reaches.</summary>
     public required WeaponBox Box { get; init; }
 
+    /// <summary>The surface of all its bodies together, in square centimetres, also what is hidden and where they lie in each other: it moves with nearly every change of form, on every side.</summary>
+    public required double SurfaceCm2 { get; init; }
+
+    /// <summary>The volumes of all its bodies added, in cubic centimetres; where they lie in each other it counts for each. A body that is turned inside out counts below nought.</summary>
+    public required double VolumeCm3 { get; init; }
+
     /// <summary>What it is made of: the line that makes it again, written out.</summary>
     public required string MadeOf { get; init; }
 
@@ -67,7 +73,8 @@ public sealed record WeaponMeasures
         const float plate = 0.012f;
         const float beside = 0.012f;
         var (buttEnd, line) = (frames.Butt.X / 1000f, (X: frames.SightLine.X / 1000f, Y: frames.SightLine.Y / 1000f));
-        var points = (bodies ?? mix.Frame.Assemble(size, mix.Parts, mix.Finish))
+        bodies ??= mix.Frame.Assemble(size, mix.Parts, mix.Finish);
+        var points = bodies
             .SelectMany(b => b.Mesh.Positions.Chunk(3).Select(at => new Vector3(at[0], at[1], at[2]))).ToList();
         var butt = points.Where(p => p.X < buttEnd + plate).Select(p => p.Y).DefaultIfEmpty(0).ToList();
         var (least, most) = (points.Aggregate(Vector3.Min), points.Aggregate(Vector3.Max));
@@ -84,6 +91,8 @@ public sealed record WeaponMeasures
             ButtEnds = (Mm(butt.Min()), Mm(butt.Max())),
             FeedHand = mix.Parts.Feeding.Removal(layout).Hand,
             Box = new(Mm(least.X), Mm(most.X), Mm(least.Y), Mm(most.Y), Mm(least.Z), Mm(most.Z)),
+            SurfaceCm2 = bodies.Sum(b => ShapeChecks.Surface(b.Mesh)) * 1e4,
+            VolumeCm3 = bodies.Sum(b => ShapeChecks.SignedVolume(b.Mesh)) * 1e6,
             MadeOf = new CarbineLine(mix, recipe, null, null).Write(),
         };
     }
@@ -96,7 +105,9 @@ public sealed record WeaponMeasures
             LeanDeg * 10, GripLower, Handling.IsTurned ? 1 : 0, EyeRelief, SightRear, ButtEnds.Low, ButtEnds.High,
             FeedHand.X, FeedHand.Y, FeedHand.Z, Box.Rear, Box.Front, Box.Low, Box.High, Box.Left, Box.Right,
         ];
-        return string.Join('\t', [OfTheFrame.ToLine(name), .. own.Select(value => Whole(value).ToString(CultureInfo.InvariantCulture)), MadeOf]);
+        return string.Join('\t', [OfTheFrame.ToLine(name), .. own.Select(Text), MadeOf, Text(SurfaceCm2), Text(VolumeCm3)]);
+
+        static string Text(double value) => Whole(value).ToString(CultureInfo.InvariantCulture);
     }
 
     /// <summary>The whole file: the header and a line for each weapon, with the same line ends on every machine. What a list's line tells beside the weapon's form, such as how used it is, stands in it too.</summary>
