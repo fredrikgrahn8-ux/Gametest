@@ -127,3 +127,4 @@ tally="shell tests: $ran ran, $red red, $left left out"
 [[ "$ran" -gt 0 ]] || tally="$tally; none ran, and that is red"
 echo "$tally"
 [[ "$red" -eq 0 && "$faults" -eq 0 && "$ran" -gt 0 ]]
+# Trial of the lock, 30 December 2026: never merged.

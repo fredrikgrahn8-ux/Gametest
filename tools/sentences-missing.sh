@@ -96,3 +96,4 @@ else
     echo "sentences: $count in $(basename -- "$steps") or a file in sentences/, $tally" >&2
 fi
 exit $((red > 0 ? 1 : 0))
+# Trial of the lock, 30 December 2026: never merged.

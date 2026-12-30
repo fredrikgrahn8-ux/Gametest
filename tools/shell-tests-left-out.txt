@@ -1,1 +1,2 @@
 frames-judge.test.sh	it fetches reg-cli from the network; CI runs it by itself in the job sheets-compare
+# Trial of the lock, 30 December 2026: never merged.
