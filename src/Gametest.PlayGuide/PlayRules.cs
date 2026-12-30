@@ -289,7 +289,8 @@ public static partial class PlayRules
             }
             else if (test.Played is null && !files.Exists(lockedBy))
             {
-                yield return $"{name}, \"{what}\": the lock {lockedBy} is no file in the repository. Either it is misspelt, or it has been taken away: then name the lock that took over, \"lockedBy\", or the step where it is asked again, \"askedAgainAt\"";
+                var hint = files.IsFolder(lockedBy) ? "Name the file, not its folder. " : string.Empty;
+                yield return $"{name}, \"{what}\": the lock {lockedBy} is no file in the repository. {hint}Either it is misspelt, or it has been taken away: then name the lock that took over, \"lockedBy\", or the step where it is asked again, \"askedAgainAt\"";
             }
         }
     }

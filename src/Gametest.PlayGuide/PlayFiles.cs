@@ -114,6 +114,11 @@ public sealed partial class PlayFiles
     /// <returns>True when it is.</returns>
     public bool Exists(string path) => File.Exists(PathOf(path));
 
+    /// <summary>Whether a folder is in the repository.</summary>
+    /// <param name="path">The path from the root, with "/".</param>
+    /// <returns>True when it is.</returns>
+    public bool IsFolder(string path) => Directory.Exists(PathOf(path));
+
     /// <summary>Whether a step is in docs/steps.md: a row of a stage's table begins with it.</summary>
     /// <param name="step">The step's number, such as "G9".</param>
     /// <returns>True when it is.</returns>

@@ -13,6 +13,8 @@ public partial class LooksTableTests
 
     private const string WayOut = "Either it is misspelt, or it has been taken away: then the row names the lock that took over, or the step where it is asked again";
 
+    private const string Approvals = "baselines/approvals.tsv";
+
     private static readonly string Root = WeaponListTests.Root();
     private static readonly string Steps = File.ReadAllText(Path.Combine(Root, "docs", "steps.md")).ReplaceLineEndings("\n");
     private static readonly HashSet<string> StepNumbers = [.. StepRow().Matches(Steps).Select(m => m.Groups[1].Value)];
@@ -37,7 +39,7 @@ public partial class LooksTableTests
         Assert.Equal([$"Coats: the lock measures/no-such.tsv is not there. {WayOut}"], LocksNotThere(Row("`client/suits`", "`measures/no-such.tsv`")));
         Assert.Equal(["Coats: README.md is no lock: one is below baselines/ or measures/"], LocksNotThere(Row("`client/suits`", "`README.md`")));
         Assert.Equal(["Coats: measures/../README.md is no lock: one is below baselines/ or measures/"], LocksNotThere(Row("`client/suits`", "`measures/../README.md`")));
-        Assert.Equal(["Coats: baselines/approvals.tsv is no lock: one is below baselines/ or measures/"], LocksNotThere(Row("`client/suits`", "`baselines/approvals.tsv`")));
+        Assert.Equal(["Coats: baselines/approvals.tsv is a list of approvals and no lock"], LocksNotThere(Row("`client/suits`", "`baselines/approvals.tsv`")));
         Assert.Empty(Table.SelectMany(LocksNotThere));
     }
 
@@ -78,7 +80,9 @@ public partial class LooksTableTests
 
     private static List<string> LocksNotThere(Look look) =>
     [
-        .. Quoted(look.Lock).Where(p => !IsLock(p)).Select(p => $"{look.What}: {p} is no lock: one is below baselines/ or measures/"),
+        .. Quoted(look.Lock).Where(p => !IsLock(p)).Select(p => p == Approvals
+            ? $"{look.What}: {p} is a list of approvals and no lock"
+            : $"{look.What}: {p} is no lock: one is below baselines/ or measures/"),
         .. Quoted(look.Lock).Where(p => IsLock(p) && !IsThere(p)).Select(p => $"{look.What}: the lock {p} is not there. {WayOut}"),
     ];
 
@@ -103,7 +107,7 @@ public partial class LooksTableTests
     // As PlayRules of the play guide: below the two folders, no way out of them, and not the list of what was approved.
     private static bool IsLock(string path) =>
         (path.StartsWith("baselines/", StringComparison.Ordinal) || path.StartsWith("measures/", StringComparison.Ordinal))
-        && !path.Contains("..", StringComparison.Ordinal) && path != "baselines/approvals.tsv";
+        && !path.Contains("..", StringComparison.Ordinal) && path != Approvals;
 
     private static bool IsThere(string path) => Path.Exists(Path.Combine([Root, .. path.Split('/')]));
 

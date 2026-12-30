@@ -322,7 +322,7 @@ public class PlayRulesTests
         Refused("README.md is not below baselines/ or measures/", Locked("README.md"));
         Refused("measures/../README.md is not below baselines/ or measures/", Locked("measures/../README.md"));
         Refused("baselines/approvals.tsv locks no look: it is the list of what was approved", Locked("baselines/approvals.tsv"));
-        Refused("the lock baselines/scenes/silo is no file in the repository", Locked("baselines/scenes/silo"));
+        Refused("the lock baselines/scenes/silo is no file in the repository. Name the file, not its folder. Either it is misspelt", Locked("baselines/scenes/silo"));
     }
 
     // Merged and not played: it stands in plays/ as it was, and nobody has answered it. When its lock is gone, nobody knows
