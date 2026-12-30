@@ -244,7 +244,7 @@ public partial class SheetDrawer : Node
         IReadOnlyList<(string Name, CarbineLine Line)> weapons;
         try
         {
-            weapons = WeaponList.Read(File.ReadAllText(listPath));
+            weapons = WeaponList.Read(await File.ReadAllTextAsync(listPath));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException or ArgumentException)
         {
@@ -274,7 +274,7 @@ public partial class SheetDrawer : Node
         }
 
         var measuresPath = Path.Combine(outPath, $"{Weapons}.tsv");
-        File.WriteAllText(measuresPath, measures);
+        await File.WriteAllTextAsync(measuresPath, measures);
         GD.Print($"sheet: {measuresPath}");
         var approved = ReadApproved(Value(args, ApprovedPrefix), Weapons);
         if (DrawPhonePages(outPath, [.. weapons.Select(w => w.Name)], lit, silhouette, approved) && DrawGround(outPath))
