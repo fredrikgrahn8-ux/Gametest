@@ -96,6 +96,9 @@ internal sealed partial class LandView : Node3D
     /// <summary>Whether all that was asked for is there and seen.</summary>
     public bool IsReady => Look == LandLook.Old ? !IsShown : IsShown && plants!.IsReady && things is { IsReady: true } && outpost?.IsReady != false && crowd?.IsReady != false && IsPeopled;
 
+    /// <summary>Whether the silo is seen in its form and surfaces (<see cref="LandThings.HasSilo"/>).</summary>
+    public bool HasSilo => things?.HasSilo == true;
+
     /// <summary>Whether something stands before all of it (<see cref="LandStart"/>): then it is put there at once, for nobody sees what is not done.</summary>
     public bool IsCovered { get; set; }
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests tools/draw-sheet.sh and tools/draw-locked.sh against stub godot and dotnet, in a repository of its own that
-# holds nothing but the two scripts and the lists. Never runs the real ones, and never reads the real lists.
+# holds nothing but the scripts and the lists. Never runs the real ones, and never reads the real lists.
 set -u
 tools="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 work="$(mktemp -d)"
@@ -8,7 +8,7 @@ trap 'rm -rf "$work"' EXIT
 repo="$work/repo"
 out="$work/out"
 mkdir -p "$work/bin" "$repo/tools" "$repo/recipes" "$repo/trial/carbine" "$repo/trial/weapons" "$repo/baselines/sheets/weapons"
-cp "$tools/draw-sheet.sh" "$tools/draw-locked.sh" "$repo/tools/"
+cp "$tools/draw-sheet.sh" "$tools/draw-locked.sh" "$tools/not-locked.sh" "$tools/scene-silo.txt" "$repo/tools/"
 printf 'name\tline\nlight\tlight\n' >"$repo/recipes/weapons.tsv"
 cp "$repo/recipes/weapons.tsv" "$repo/trial/weapons/weapons.tsv"
 echo 'the old list, which is not to be read' >"$repo/recipes/carbine.tsv"
@@ -19,19 +19,36 @@ for kind in carbine weapons; do
 done
 
 # Stub godot: logs its arguments, and draws what the drawer draws: pictures that are nothing but a head with a size.
-# FAULT names what goes wrong: bad-list (one sheet is written, then it stops with 1), no-lit, narrow, hangs, gap.
+# FAULT names what goes wrong: bad-list (one sheet is written, then it stops with 1), no-lit, narrow, hangs, gap; and of the scene:
+# no-silo (the picture is taken before the silo has come), small, no-scene, stops (a picture, and then 1), slow.
 cat >"$work/bin/godot" <<STUB
 #!/usr/bin/env bash
 echo "godot \$*" >>"$work/godot.log"
 for arg in "\$@"; do
-    case "\$arg" in --sheet=*) kind="\${arg#*=}" ;; --out=*) out="\${arg#*=}" ;; esac
+    case "\$arg" in --sheet=*) kind="\${arg#*=}" ;; --out=*) out="\${arg#*=}" ;; --land-album=*) scene="\${arg#*=}" ;; esac
 done
-[[ -n "\${kind:-}" ]] || exit 0
 picture() { # path, width, height
     { printf '\\211PNG\\r\\n\\032\\n\\0\\0\\0\\rIHDR'
       printf "\$(printf '\\\\0\\\\0\\\\x%02x\\\\x%02x' \$((\$2 / 256)) \$((\$2 % 256)) \$((\$3 / 256)) \$((\$3 % 256)))"; } >"\$1"
     echo "sheet: \$1"
 }
+if [[ -n "\${scene:-}" ]]; then
+    mkdir -p "\$scene"
+    there=", silo there"
+    case "\${FAULT:-}" in
+        no-scene) ;;
+        small) picture "\$scene/silo.png" 1280 719 ;;
+        *) picture "\$scene/silo.png" 1280 720 ;;
+    esac
+    case "\${FAULT:-}" in
+        no-silo) there="" ;;
+        stops) echo "land: the pictures stopped: a reason" >&2; exit 1 ;;
+        slow | scene-hangs) : >"$work/hangs"; exec sleep 30 ;;
+    esac
+    echo "land: still silo drawn, 4 frames\$there"
+    exit 0
+fi
+[[ -n "\${kind:-}" ]] || exit 0
 mkdir -p "\$out/phone"
 picture "\$out/\$kind-silhouette.png" 2000 1200
 case "\${FAULT:-}" in
@@ -48,6 +65,23 @@ picture "\$out/phone/ground.png" 800 800
 echo pages >"\$out/phone/pages.tsv"
 STUB
 printf '#!/usr/bin/env bash\nexit 0\n' >"$work/bin/dotnet"
+# Stub xvfb-run: says what screen it was given, and runs the command.
+cat >"$work/bin/xvfb-run" <<STUB
+#!/usr/bin/env bash
+echo "xvfb-run \$1 \$2 \$3" >>"$work/godot.log"
+[[ "\$1 \$2" == "-a -s" ]] || exit 2
+shift 3
+exec "\$@"
+STUB
+# Stub timeout: says how long the scene may take, and lets a slow one run out of a time that a test can wait for.
+cat >"$work/bin/timeout" <<STUB
+#!/usr/bin/env bash
+if [[ "\$*" == *--land-album=* ]]; then
+    echo "scene limit \$1" >>"$work/godot.log"
+    if [[ "\${FAULT:-}" == slow ]]; then shift; set -- 1 "\$@"; fi
+fi
+exec "$(command -v timeout)" "\$@"
+STUB
 chmod +x "$work"/bin/*
 
 passed=0
@@ -59,8 +93,8 @@ check() { # name, status of the condition (0 = ok)
 # Yesterday's drawing lies in the folder before each run.
 yesterday() {
     rm -rf "$out"
-    mkdir -p "$out/phone"
-    for file in weapons-silhouette.png weapons-lit.png weapons.tsv carbine-lit.png phone/A.png phone/Q.png; do echo yesterday >"$out/$file"; done
+    mkdir -p "$out/phone" "$out/scene"
+    for file in weapons-silhouette.png weapons-lit.png weapons.tsv carbine-lit.png phone/A.png phone/Q.png scene/silo.png scene/old.png; do echo yesterday >"$out/$file"; done
     : >"$work/godot.log"
 }
 run() { # script, arguments
@@ -69,7 +103,9 @@ run() { # script, arguments
     yesterday
     DISPLAY=:0 PATH="$work/bin:$PATH" GODOT="$work/bin/godot" bash "$repo/tools/$script" "$@" >"$work/said" 2>&1 </dev/null
 }
-nothing_left() { [[ -z "$(find "$out" -type f ! -name 'carbine-*')" ]]; }
+# draw-sheet.sh knows nothing of the scene, and leaves what is there; the scene has cases of its own.
+nothing_left() { [[ -z "$(find "$out" -type f ! -name 'carbine-*' ! -path '*/scene/*')" ]]; }
+no_scene_left() { [[ -z "$(find "$out" -path '*/scene*' ! -type d)" ]]; }
 drew() { grep -q -- "--sheet=$1 --recipes=$2 --out=$out" "$work/godot.log"; }
 
 run draw-sheet.sh "$out" weapons
@@ -173,9 +209,63 @@ run draw-locked.sh "$out"
 status=$?
 [[ $status -eq 0 ]] && drew weapons "$repo/recipes/weapons.tsv" && [[ -s "$out/weapons-lit.png" ]]
 check "all that is locked is drawn: the weapons" $?
+
+[[ $status -eq 0 && -s "$out/scene/silo.png" && ! -e "$out/scene/old.png" ]] && ! grep -qx yesterday "$out/scene/silo.png" \
+    && grep -q -- "--fixed-fps 30 --rendering-method gl_compatibility --resolution 1280x720 -- --land-album=$out/scene --land-list=$repo/tools/scene-silo.txt" "$work/godot.log" \
+    && grep -qx "xvfb-run -a -s -screen 0 1280x720x24" "$work/godot.log" && grep -qx "scene limit 300" "$work/godot.log"
+check "the scene is drawn" $?
+grep -qx "land: still silo drawn, 4 frames, silo there" "$work/said"
+check "what the scene's drawing says is said" $?
+
+# Each fault of the scene: its name, what is said, and the name of the case.
+while IFS='|' read -r fault said name; do
+    FAULT="$fault" run draw-locked.sh "$out"
+    status=$?
+    [[ $status -eq 1 ]] && grep -qF -- "$said" "$work/said" && no_scene_left && ! grep -q "drew all" "$work/said"
+    check "$name" $?
+done <<'CASES'
+no-silo|scene: the picture was taken without the silo|a picture without the silo is no picture
+small|scene: silo.png is 1280x719, not 1280x720|a picture of another size is red
+no-scene|scene: the drawer exited with 0 but wrote no|no picture is red
+stops|scene: the drawer exited with 1|a scene that stops is red, and its half is not left
+slow|scene: the drawer did not finish within 300 seconds|more than 300 seconds is red
+CASES
+
+for signal in TERM:143 HUP:129; do
+    for fault in hangs scene-hangs; do
+        yesterday
+        rm -f "$work/hangs"
+        FAULT=$fault DISPLAY=:0 PATH="$work/bin:$PATH" GODOT="$work/bin/godot" bash "$repo/tools/draw-locked.sh" "$out" >"$work/said" 2>&1 </dev/null &
+        drawing=$!
+        for _ in $(seq 1 100); do [[ -e "$work/hangs" ]] && break; sleep 0.1; done
+        begun=1
+        [[ -e "$work/hangs" ]] && begun=0
+        kill -s "${signal%:*}" "$drawing"
+        wait "$drawing"
+        status=$?
+        [[ $begun -eq 0 && $status -eq ${signal#*:} ]] && no_scene_left && { [[ $fault == scene-hangs ]] || nothing_left; } && ! pgrep -f -- "$repo/|=$out" >/dev/null
+        check "all that is locked, stopped by SIG${signal%:*} ($fault), leaves no half and nothing at work" $?
+    done
+done
+
+mkdir -p "$repo/baselines/scene"
+echo locked >"$repo/baselines/scene/silo.png"
+run draw-locked.sh "$repo/baselines"
+status=$?
+[[ $status -eq 1 ]] && grep -q "does not draw into baselines/ (it is locked)" "$work/said" && grep -qx locked "$repo/baselines/scene/silo.png" && [[ ! -s "$work/godot.log" ]]
+check "the scene is not drawn into a locked folder either, and nothing there is touched" $?
+yesterday
+rm -r "$out/scene"
+ln -s "$repo/baselines/scene" "$out/scene"
+: >"$work/godot.log"
+DISPLAY=:0 PATH="$work/bin:$PATH" GODOT="$work/bin/godot" bash "$repo/tools/draw-locked.sh" "$out" >"$work/said" 2>&1 </dev/null
+status=$?
+[[ $status -eq 1 ]] && grep -qx locked "$repo/baselines/scene/silo.png" && [[ ! -s "$work/godot.log" ]]
+check "nor through a link" $?
+
 FAULT=bad-list run draw-locked.sh "$out"
 status=$?
-[[ $status -eq 1 ]] && nothing_left
+[[ $status -eq 1 ]] && nothing_left && no_scene_left
 check "all that is locked is red with a bad list, and draws nothing" $?
 
 echo "ok $passed of $total"

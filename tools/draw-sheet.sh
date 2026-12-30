@@ -40,13 +40,9 @@ case "$kind" in
     weapons) list="$root/recipes/weapons.tsv" ;;
     *) echo "there is no sheet of kind $kind; carbine and weapons are drawn" >&2; exit 1 ;;
 esac
-# The locked folders (README.md): refuse before anything is created or deleted (realpath -m also resolves symlinks and ..).
-for locked in baselines measures recipes sentences look proportions thresholds bank .github .claude; do
-    if [[ "$(realpath -m "$1")/" == "$(realpath -m "$root/$locked")"/* ]]; then
-        echo "draw-sheet.sh does not draw into $locked/ (it is locked); give a folder under out/" >&2
-        exit 1
-    fi
-done
+# Before anything is created or deleted.
+source "$root/tools/not-locked.sh"
+refuse_locked "$1"
 mkdir -p "$1"
 out="$(cd "$1" && pwd)"
 godot="${GODOT:-godot}"
