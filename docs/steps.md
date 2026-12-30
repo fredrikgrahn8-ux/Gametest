@@ -29,8 +29,8 @@ the concept has not said, it stands under *Asked first* at its stage and is not 
 4. **No step waits for a look, and no look for its step.** A kind of thing may be drawn ahead of its trial (17.2),
    as a draft that the owner sees and can refuse. It promises no rule that does not exist, and it is approved only
    at its trial. Where nothing is drawn, a plain box does.
-5. **A measurement is a step.** Each measurement of 18.2 sits at the step the hand-over gives it (section 4) and
-   is read by the owner there.
+5. **A measurement is a step.** Each measurement of 18.2 sits at a step, whose row in this file names it, and is
+   read by the owner there.
 6. **A verdict of *No* or *Partly* is tried on paper again before its stage** (section 15), and the stage says
    which.
 7. **A step is done when the owner has played its sentence** on the target machine, of CI's build.
@@ -85,8 +85,8 @@ there before F, and what may be built beside it, stands under stage E.
 
 ## 0. The foundation
 
-These are the hand-over's own steps (section 4, *The first day, in order*), listed here so that the numbering is
-whole. Nothing of the game is in them.
+These were the hand-over's first steps, and this section is where they stand, so that the numbering is whole.
+Nothing of the game is in them.
 
 | # | Step | The owner plays | Hand-over | Where it stands |
 |---|---|---|---|---|
@@ -95,7 +95,7 @@ whole. Nothing of the game is in them.
 | 0.3 | The walking skeleton: gateway, one cell server, a client built by CI, the test-match button | two players see each other move | 4 | done: played 17 December 2026, #13, #14, #25, sentences/the-border.feature |
 | 0.4 | The renderer chosen (measurement 11); the scene frames kept or struck | the same scene in both renderers on the target machine | 4, 7.4 | partly: the full renderer chosen by the owner 16 December 2026 and the scene frames kept 18 December 2026, #16; the two renderers were never compared on the target machine, #15 |
 | 0.5 | The second cell server, the ownership registry, shadows and hand-over | a player walks across the border while the other watches, and neither sees a break | 4 | done: played 17 December 2026, #25, sentences/the-border.feature |
-| 0.6 | The bot and the bot check; measurements 4, 5, 6 and 7 | the bots' figures, started from the target machine | 7.1 | done: played 17 December 2026, #26, sentences/the-border.feature |
+| 0.6 | The bot and the bot check; measurements 4, 5, 6 and 7 | the bots' figures, started from the target machine | 7.1 | done: played 17 December 2026, #26, sentences/the-border.feature (measurement 7 half read: no comparison of the two routes is recorded) |
 | 0.7 | A cell server under load: 300 bots, ten turns a second (measurement 1) | the bots' figures, started from the target machine | 4 | done: played 19 December 2026, #54, sentences/load.feature, sentences/sending.feature |
 | 0.8 | The weekly full form: every module a program of its own, three cell servers, the ledger's sum | the weekly line | 4 | done: played and read 18 to 22 December 2026, #28, #30, #113, sentences/cell-server-replaced.feature |
 
@@ -514,8 +514,10 @@ is needed to play stages A to N.
 - Sieges are the last part of stage M and wait on assumption 9.
 - The second and third planets come after everything on the first.
 
-**Not decided here:** dates. The hand-over gives the two milestones dates of their own (stop rule 5); no step
-after them has one.
+**Not decided here:** dates. The hand-over gives the milestones dates of their own (stop rule 5). The third, set
+by the owner on 30 December 2026, in the conversation, is the first stop in step F27, play evening 5 of the first
+fight, played with the whole set of one role, the Assaulter's, the first of F27's two sets, by 10 January 2027. No
+other step has a date.
 
 **What the concept must say before its stage**, gathered:
 
