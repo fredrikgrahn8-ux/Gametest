@@ -10,7 +10,7 @@
 # and the telephone pages <out-dir>/phone/A.png ... and <out-dir>/phone/pages.tsv, then the ground picture <out-dir>/phone/ground.png (800 x 800, with a ground row in pages.tsv). APPROVED names a directory with the
 # approved sheets (default: <repo>/baselines/sheets/<kind> when it exists); with them the pages show new beside approved.
 # What lay in <out-dir> under these names is taken away first, and when anything goes wrong nothing is left there under
-# them: a sheet that is there is whole, and of this drawing. Refuses an <out-dir> in baselines/ (locked).
+# them: a sheet that is there is whole, and of this drawing. Refuses an <out-dir> in a locked folder, such as baselines/.
 # A part of the library that no weapon of the list has is said, as "weapons: not on the list: <keys>".
 #
 # The trials below are the carbine's alone; the weapons take none of them.
@@ -40,11 +40,13 @@ case "$kind" in
     weapons) list="$root/recipes/weapons.tsv" ;;
     *) echo "there is no sheet of kind $kind; carbine and weapons are drawn" >&2; exit 1 ;;
 esac
-# baselines/ is locked: refuse before anything is created or deleted (realpath -m also resolves symlinks and ..).
-if [[ "$(realpath -m "$1")/" == "$(realpath -m "$root/baselines")"/* ]]; then
-    echo "draw-sheet.sh does not draw into baselines/ (it is locked); give a folder under out/" >&2
-    exit 1
-fi
+# The locked folders (README.md): refuse before anything is created or deleted (realpath -m also resolves symlinks and ..).
+for locked in baselines measures recipes sentences look proportions thresholds bank .github .claude; do
+    if [[ "$(realpath -m "$1")/" == "$(realpath -m "$root/$locked")"/* ]]; then
+        echo "draw-sheet.sh does not draw into $locked/ (it is locked); give a folder under out/" >&2
+        exit 1
+    fi
+done
 mkdir -p "$1"
 out="$(cd "$1" && pwd)"
 godot="${GODOT:-godot}"
@@ -57,7 +59,8 @@ weston_pid=""
 draw_pid=""
 gpu_match="${DRAWER_GPU_MATCH:-Intel(R) UHD Graphics 630}"
 
-if [[ -n "$page_only" ]]; then
+# Only the carbine has a candidate's page: with PAGE_ONLY left set in the shell the weapons' old sheets go all the same.
+if [[ -n "$page_only" && "$kind" == "carbine" ]]; then
     outputs=("candidate-$style.png")
 else
     outputs=("$kind-silhouette.png" "$kind-lit.png" "$kind.tsv")
@@ -65,7 +68,7 @@ fi
 clear_outputs() {
     local file
     for file in "${outputs[@]}"; do rm -f "$out/$file"; done
-    [[ -n "$page_only" ]] || rm -rf "$out/phone"
+    [[ "${outputs[0]}" == candidate-* ]] || rm -rf "$out/phone"
 }
 # Before anything can fail: yesterday's sheets are never taken for today's.
 clear_outputs
@@ -106,7 +109,7 @@ recipes="$(cd "$(dirname "$recipes")" && pwd)/$(basename "$recipes")"
 work="$(mktemp -d)"
 cleanup() {
     local code=$?
-    trap - EXIT INT TERM
+    trap - EXIT INT TERM HUP
     if [[ -n "$draw_pid" ]] && kill -0 "$draw_pid" 2>/dev/null; then
         # The drawer this script started: its timeout wrapper (or xvfb-run) and the Godot under it.
         pkill -TERM -P "$draw_pid" 2>/dev/null || true
@@ -124,6 +127,7 @@ cleanup() {
     exit "$code"
 }
 trap cleanup EXIT
+trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 

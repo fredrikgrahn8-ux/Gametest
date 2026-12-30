@@ -115,28 +115,49 @@ status=$?
 [[ $status -eq 1 ]] && grep -q "the recipe list $work/none.tsv does not exist" "$work/said" && nothing_left
 check "without a list there is nothing, not yesterday's sheets" $?
 
-yesterday
-rm -f "$work/hangs"
-FAULT=hangs DISPLAY=:0 PATH="$work/bin:$PATH" GODOT="$work/bin/godot" bash "$repo/tools/draw-sheet.sh" "$out" weapons >"$work/said" 2>&1 </dev/null &
-drawing=$!
-for _ in $(seq 1 100); do [[ -e "$work/hangs" ]] && break; sleep 0.1; done
-[[ -s "$out/weapons-silhouette.png" ]]
-begun=$?
-kill "$drawing"
-wait "$drawing"
-status=$?
-[[ $begun -eq 0 && $status -eq 143 ]] && nothing_left
-check "a drawing that is stopped halfway leaves nothing" $?
+# Stopped from outside while the drawer is at work: a request to end, and a terminal that is closed.
+for signal in TERM:143 HUP:129; do
+    yesterday
+    rm -f "$work/hangs"
+    FAULT=hangs DISPLAY=:0 PATH="$work/bin:$PATH" GODOT="$work/bin/godot" bash "$repo/tools/draw-sheet.sh" "$out" weapons >"$work/said" 2>&1 </dev/null &
+    drawing=$!
+    for _ in $(seq 1 100); do [[ -e "$work/hangs" ]] && break; sleep 0.1; done
+    [[ -s "$out/weapons-silhouette.png" ]]
+    begun=$?
+    kill -s "${signal%:*}" "$drawing"
+    wait "$drawing"
+    status=$?
+    [[ $begun -eq 0 && $status -eq ${signal#*:} ]] && nothing_left
+    check "a drawing that is stopped halfway by SIG${signal%:*} leaves nothing" $?
+done
 
-STYLE=c1 run draw-sheet.sh "$out" weapons
-status=$?
-[[ $status -eq 1 ]] && grep -q "STYLE and PAGE_ONLY are the carbine's" "$work/said" && [[ ! -s "$work/godot.log" ]]
-check "weapons takes no candidate's shape" $?
+# What a trial of the carbine's shapes needs may still be set in the shell: STYLE, then PAGE_ONLY.
+for settings in "c1 " " 1" "c1 1"; do
+    STYLE="${settings% *}" PAGE_ONLY="${settings#* }" run draw-sheet.sh "$out" weapons
+    status=$?
+    [[ $status -eq 1 ]] && grep -q "STYLE and PAGE_ONLY are the carbine's" "$work/said" && [[ ! -s "$work/godot.log" ]] && nothing_left
+    check "weapons takes no candidate's shape, and leaves nothing of yesterday's (STYLE and PAGE_ONLY: '$settings')" $?
+done
 
-run draw-sheet.sh "$repo/baselines/sheets/new" weapons
-status=$?
-[[ $status -eq 1 ]] && grep -q "does not draw into baselines/ (it is locked)" "$work/said" && [[ ! -e "$repo/baselines/sheets/new" && ! -s "$work/godot.log" ]]
-check "an out folder under baselines is refused" $?
+STYLE=c1 PAGE_ONLY=1 run draw-sheet.sh "$out" carbine
+[[ -s "$out/carbine-lit.png" && -s "$out/phone/A.png" ]] && grep -q "candidate-c1.png: the drawer exited with 0 but wrote no" "$work/said"
+check "a candidate's page alone does not touch the sheets that are there" $?
+
+for locked in baselines measures recipes sentences look proportions thresholds bank .github .claude; do
+    mkdir -p "$repo/$locked"
+    echo locked >"$repo/$locked/weapons-lit.png"
+    before="$(cd "$repo" && find "$locked" -type f -exec cksum {} + | sort)"
+    refused=0
+    for folder in "$repo/$locked" "$repo/$locked/new"; do
+        run draw-sheet.sh "$folder" weapons
+        status=$?
+        [[ $status -eq 1 ]] && grep -q "does not draw into $locked/ (it is locked)" "$work/said" && [[ ! -e "$repo/$locked/new" && ! -s "$work/godot.log" ]] || refused=1
+    done
+    [[ $refused -eq 0 && "$before" == "$(cd "$repo" && find "$locked" -type f -exec cksum {} + | sort)" ]]
+    check "an out folder under $locked is refused, and nothing there is touched" $?
+    rm -rf "$repo/$locked/weapons-lit.png" "$repo/$locked/new"
+    [[ -s "$repo/recipes/weapons.tsv" ]] || cp "$repo/trial/weapons/weapons.tsv" "$repo/recipes/weapons.tsv"
+done
 
 run draw-sheet.sh "$out"
 status=$?
