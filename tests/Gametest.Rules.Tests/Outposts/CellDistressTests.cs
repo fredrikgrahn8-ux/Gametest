@@ -3,6 +3,7 @@ using Gametest.Logic.Ledger;
 using Gametest.Logic.Outposts;
 using Gametest.Logic.Work;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Tests.Ledger;
 
 namespace Gametest.Rules.Tests.Outposts;
 
@@ -168,7 +169,7 @@ public class CellDistressTests
         world.RunUntil(() => world.Turn % Cell.ThingsAskEveryTurns == 10);
         world.Cell(1).CallForHelp(1);
         world.Run(HelpTurns - 5);
-        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(Gametest.Rules.Ledger.ThingBookings.TakeOre(1, 100))));
+        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(OldBookings.TakeOre(1, 100))));
 
         world.Run(60);
 
@@ -185,7 +186,7 @@ public class CellDistressTests
         world.RunUntil(() => world.Turn % Cell.ThingsAskEveryTurns == 10);
         world.Cell(1).CallForHelp(1);
         world.Run(HelpTurns - 5);
-        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(Gametest.Rules.Ledger.ThingBookings.TakeOre(1, 100))));
+        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(OldBookings.TakeOre(1, 100))));
 
         world.Run(60);
 

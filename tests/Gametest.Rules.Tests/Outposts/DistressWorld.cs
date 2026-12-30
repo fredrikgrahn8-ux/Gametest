@@ -4,6 +4,7 @@ using Gametest.Logic.Outposts;
 using Gametest.Logic.Work;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Tests.Ledger;
 using Gametest.Rules.Tests.Solids;
 
 namespace Gametest.Rules.Tests.Outposts;
@@ -173,13 +174,13 @@ internal sealed class DistressWorld
         }
     }
 
-    // The lift is done, by players 1 and 2: what they took is in the ledger, and the silo's server has it all as another left it.
+    // The lift is done, and players 1 and 2 have taken of it: that is in the ledger, and the silo's server has the silo as another left it.
     public void OpenSilo(int one = 475, int two = 500)
     {
-        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(ThingBookings.TakeOre(1, one))));
-        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(ThingBookings.TakeOre(2, two))));
+        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(OldBookings.TakeOre(1, one))));
+        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(OldBookings.TakeOre(2, two))));
         var cell = servers[TwoServers.OwnerOf(Silo.XCm, Silo.ZCm)].Cell;
-        Assert.Equal(SiloTake.Taken, cell.TryTakeSiloSave(new([0, 1, 2, 3], Silo.Ore - one - two, 100, 100, 0, false, 0, [1, 2], [one, two], [false, false])));
+        Assert.Equal(SiloTake.Taken, cell.TryTakeSiloSave(new([0, 1, 2, 3], Silo.Ore - one - two, 100, 100, 0, false, 0, [], [], [])));
         Run(25);
     }
 
@@ -259,8 +260,8 @@ internal sealed class DistressWorld
         }
     }
 
-    // The silo is lifted aboard by one player, if this server has not seen it lifted; the take is booked in the coming turn.
-    public void Lift(int player, int ore) => Cell(player).TryTakeSiloSave(new SavedSilo([0, 1, 2, 3], 0, 70, 100, 0, false, 0, [player], [ore], [false]));
+    // The silo stands open where a player is, if that server has not seen it open, with what the ledger has in it.
+    public void Lift(int player) => Cell(player).TryTakeSiloSave(new SavedSilo([0, 1, 2, 3], (int)Ore(LedgerAccount.Thing(Silo.ThingId)), 70, 100, 0, false, 0, [], [], []));
 
     // A cell server falls: another starts with its last save and the players' next states. An older save of the silo, when
     // the last one never came.
@@ -270,7 +271,10 @@ internal sealed class DistressWorld
         var players = fallen.Cell.Members.Select(m => m.PlayerId).ToArray();
         var next = servers[number] = new(NewCell(), fallen.Fence + 100);
         next.Cell.TakeSave(fallen.Saved);
-        if ((silo ?? fallen.SavedSilo) is { } saved)
+
+        // What was saved is kept until it is saved again: it may fall once more before that.
+        (next.Saved, next.SavedSilo) = (fallen.Saved, silo ?? fallen.SavedSilo);
+        if (next.SavedSilo is { } saved)
         {
             Assert.Equal(SiloTake.Taken, next.Cell.TryTakeSiloSave(saved));
         }
@@ -454,7 +458,6 @@ internal sealed class DistressWorld
             var resent = server.Outbox.Sends(answer.Key) > 1;
             server.Outbox.Settle(answer.Key, answer.Outcome);
             TellAll(server.Cell.Settle(answer.Key, answer.Outcome, Turn, resent));
-            server.Cell.SettleTake(answer.Key, answer.Outcome);
             if (server.Cell.SettleDeal(answer.Key, answer.Outcome, Turn, resent) is { } dealt)
             {
                 Tell(dealt.PlayerId, dealt.Message);
@@ -502,7 +505,7 @@ internal sealed class DistressWorld
         TellAll(cell.Tick(Turn));
         TellAll(cell.ThingsToSend(Turn));
         TellAll(cell.FinishMoves(Turn));
-        foreach (var booking in cell.OreLosses(Turn).Concat(cell.Falls(server.By(number), Turn)).Concat(cell.OreTakes(Turn)))
+        foreach (var booking in cell.OreLosses(Turn).Concat(cell.Falls(server.By(number), Turn)))
         {
             server.Outbox.Add(booking, NowMs);
         }
@@ -527,7 +530,7 @@ internal sealed class DistressWorld
             server.Saved = [.. cell.Saves().Select(s => new SavedPlayer(s, 0, 0, 0, Turn, server.Fence))];
         }
 
-        server.SavedSilo = Gametest.Rules.Saving.Saves.SiloFor(cell, TwoServers, number, Turn, cell.Finished.Count > 0 || cell.Taken.Count > 0 || cell.OreFetched) ?? server.SavedSilo;
+        server.SavedSilo = Gametest.Rules.Saving.Saves.SiloFor(cell, TwoServers, number, Turn, cell.Finished.Count > 0 || cell.OreFetched) ?? server.SavedSilo;
     }
 
     private void Ask(Server server, BookRequest booking)

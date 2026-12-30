@@ -8,7 +8,7 @@ public sealed record CallForHelp : IMessage;
 
 /// <summary>
 /// Client to server, reliable: take what one can carry out of the backpack <paramref name="Backpack"/>, which must be in reach;
-/// or, when it is the silo (<see cref="Gametest.Logic.Work.Silo.ThingId"/>), of the ore the lift left there.
+/// or, when it is the silo (<see cref="Gametest.Logic.Work.Silo.ThingId"/>), of the ore that lies in it, once it is open.
 /// The answer is an <see cref="Emptied"/>, once the ledger has booked it or when nothing comes of it.
 /// </summary>
 [MessagePackObject]

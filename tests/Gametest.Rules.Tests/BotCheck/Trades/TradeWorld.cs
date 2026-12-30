@@ -238,7 +238,6 @@ internal sealed class TradeWorld
             Tell(cell.Settle(key, outcome, turn, resent));
             cell.SettleLump(key, outcome, resent);
             cell.SettleOre(key, outcome);
-            cell.SettleTake(key, outcome);
             if (cell.SettleDeal(key, outcome, turn, resent) is { } settled)
             {
                 Tell(settled.PlayerId, settled.Message);
@@ -447,7 +446,7 @@ internal sealed class TradeWorld
     private void SendBookings(Server server)
     {
         var cell = server.Cell;
-        foreach (var booking in cell.Lumps(turn, server.Number, server.By.Fence, BookingOutbox.MaxWaiting - server.Outbox.Waiting).Concat(cell.OreLosses(turn)).Concat(cell.OreTakes(turn)))
+        foreach (var booking in cell.Lumps(turn, server.Number, server.By.Fence, BookingOutbox.MaxWaiting - server.Outbox.Waiting).Concat(cell.OreLosses(turn)))
         {
             server.Outbox.Add(booking, NowMs);
         }

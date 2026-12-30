@@ -14,9 +14,8 @@ namespace Gametest.Logic.Work;
 /// The order (<see cref="Before"/>): break the casing first; bypass the lock and free the ore tank after the casing,
 /// side by side; lift aboard after both.
 /// The AI's first figures of 21 December 2026, not the owner's: the fast lift's price is one anchor point (quiet and
-/// safe: two), and no ore; at the lift's finish the ore left in the silo is taken by the hands that lifted it
-/// (<see cref="Split"/>): one hand takes it all; of two, the lower id takes <c>ore - ore / 2</c> and the other
-/// <c>ore / 2</c>, so the odd ore goes to the lower id.
+/// safe: two), and no ore. The lift gives nobody anything, by the owner's word of 28 December 2026: the silo stands open with
+/// its ore, and whoever stands at it takes what they want.
 /// The lock is worn 30 percent (<see cref="Numbers"/>); below 50 percent its alarm counts down in the fast and the
 /// safe way, half way through the step, for 10 seconds. The casing's wall is 12 mm; from 10 mm it binds on the cut in
 /// the fast and the safe way, a quarter into the step, for 10 seconds, and unanswered the step is done over.
@@ -108,22 +107,6 @@ public static class Silo
         }
 
         return (dx * dx) + (dz * dz) <= (long)ReachCm * ReachCm;
-    }
-
-    /// <summary>Splits the ore between the hands that lifted it; the odd ore goes to the first.</summary>
-    /// <param name="ore">The ore, 0 or more.</param>
-    /// <param name="hands">The hands, 1 or 2.</param>
-    /// <returns>One share for each hand.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="ore"/> is below 0 or <paramref name="hands"/> is not 1 or 2.</exception>
-    public static IReadOnlyList<int> Split(int ore, int hands)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(ore);
-        return hands switch
-        {
-            1 => [ore],
-            2 => [ore - (ore / 2), ore / 2],
-            _ => throw new ArgumentOutOfRangeException(nameof(hands), hands, "one hand or two"),
-        };
     }
 
     /// <summary>Half of a pile of ore; the odd ore is in the half.</summary>

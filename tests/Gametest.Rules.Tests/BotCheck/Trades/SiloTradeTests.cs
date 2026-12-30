@@ -11,6 +11,8 @@ namespace Gametest.Rules.Tests.BotCheck.Trades;
 // The trade with the silo's ore: two bots on the test's server from the order to the pay, and each way it can end.
 public class SiloTradeTests
 {
+    private static readonly int[] Both = [1, 2];
+
     // The first evening of the week, played once and only read by the tests that ask of it.
     private static readonly Lazy<Evening> First = new(() => new Evening(Habits.Week[0]).Play());
 
@@ -55,10 +57,13 @@ public class SiloTradeTests
     {
         var states = First.Value.World.Sent(player).OfType<PlayerState>().ToList();
         var lastWorked = states.FindLastIndex(s => s.Working);
-        var atBoard = states.FindIndex(lastWorked, s => Outpost.InReach(OutpostPlace.Board, s.State.XCm, s.State.ZCm));
+        var leaves = states.FindIndex(lastWorked, s => s.State != states[lastWorked].State);
+        var atBoard = states.FindIndex(leaves, s => Outpost.InReach(OutpostPlace.Board, s.State.XCm, s.State.ZCm));
 
-        Assert.DoesNotContain(states.Take(lastWorked), s => s.Lamp);
-        Assert.DoesNotContain(states.Skip(lastWorked + 1).Take(atBoard - lastWorked - 1), s => !s.Lamp);
+        // It stands at the open silo until it has its half, the one that is refused a second longer, with the lamp out, and lights it as it goes.
+        Assert.InRange(leaves - lastWorked, 2, 30);
+        Assert.DoesNotContain(states.Take(leaves - 1), s => s.Lamp);
+        Assert.DoesNotContain(states.Skip(leaves).Take(atBoard - leaves), s => !s.Lamp);
     }
 
     [Theory]
@@ -281,10 +286,50 @@ public class SiloTradeTests
         Assert.Equal((EndReason.Paid, 100, 100), (window.Trade.Ended!.Reason, window.Trade.OreDelivered, window.Trade.OreSold));
     }
 
-    // Its Job is told from the first turn at the silo: first the lift, then all done.
+    // The two come to the open silo at once, and the ledger is slow: one is told to wait, asks again until it is let, and each has its
+    // half once.
+    [Fact]
+    public void WhoIsRefusedAtTheOpenSiloAsksAgainAndEachHasOneHalf()
+    {
+        var evening = new Evening(Habits.Week[0]);
+        evening.World.RunUntil(() => evening.World.Window(1).Job is { DoneSteps: 7 }, TimeSpan.FromMinutes(10));
+        evening.World.LateLedger(TimeSpan.FromSeconds(1.5));
+
+        evening.Play();
+
+        int[] asked = [.. Both.Select(p => evening.World.Sent(p).OfType<BesidePress>().Count(b => b is { Do: (byte)BesideDo.Out, Ore: 500 })).Order()];
+        Assert.Equal(1, asked[0]);
+        Assert.InRange(asked[1], 2, 4);
+        Assert.Equal((500, 500), (evening.Taker.OreLifted, evening.Helper.OreLifted));
+        Assert.Equal((EndReason.Paid, EndReason.Paid), evening.Reasons);
+        AssertPaidAsTheFirstEvening(evening);
+    }
+
+    // It has ore from before: that is no half of this silo's, so it asks for one, and only what came is counted.
+    [Fact]
+    public void OreFromBeforeIsNotWhatItLifted()
+    {
+        var told = new TellingWindow(Part.Helper) { Job = new(3, 0, true, 0, Ore: 1_000, Step: 3, DoneSteps: 7) { Carried = 23 } };
+        told.RunUntil(() => told.Trade.Leg == Leg.Out);
+        told.HearOfOre(23);
+        told.RunUntil(() => told.Trade.Leg == Leg.Work);
+        told.RunFor(TimeSpan.FromSeconds(5));
+
+        told.Job = new(4, 0, false, 0, Ore: 1_000, Step: 4, DoneSteps: 15) { Carried = 23 };
+        told.RunFor(TimeSpan.FromSeconds(3));
+        Assert.Equal((Leg.Work, 0), (told.Trade.Leg, told.Trade.OreLifted));
+        Assert.Contains(told.Asked, p => p is { Do: (byte)BesideDo.Out, Ore: 500 });
+
+        told.Job = told.Job with { Ore = 500, Carried = 523 };
+        told.RunFor(TimeSpan.FromSeconds(1));
+        Assert.Equal((Leg.Home, 500), (told.Trade.Leg, told.Trade.OreLifted));
+    }
+
+    // Its Job is told from the first turn at the silo: first the lift, then all done. Of an odd amount the half has the odd ore.
     [Theory]
     [InlineData(1000, 500)]
     [InlineData(900, 450)]
+    [InlineData(901, 451)]
     public void WhatStandsOpenIsTakenByHalves(int there, int asks)
     {
         var told = new TellingWindow(Part.Helper) { Job = new(3, 0, true, 0, Ore: there, Step: 3, DoneSteps: 7) { Carried = 0 } };
@@ -517,11 +562,15 @@ public class SiloTradeTests
     [Fact]
     public void ItSendsNothingAClientCouldNotSend()
     {
-        Type[] client = [typeof(PlayerState), typeof(TakeOrder), typeof(DeliverOre), typeof(SellOre), typeof(MoveLocker), typeof(PlaceThing), typeof(UseAbility)];
+        Type[] client = [typeof(PlayerState), typeof(TakeOrder), typeof(DeliverOre), typeof(SellOre), typeof(MoveLocker), typeof(PlaceThing), typeof(UseAbility), typeof(BesidePress)];
 
         var sent = First.Value.World.Sent(1).Concat(First.Value.World.Sent(2)).Select(m => m.GetType()).ToHashSet();
 
         Assert.Subset(client.ToHashSet(), sent);
+
+        // At the box only the two presses that the wire lets through: it is opened, and then ore is asked for, half of what lay there.
+        BesidePress[] atTheBox = [new((byte)BesideDo.Open, (byte)BesideKind.Silo), new((byte)BesideDo.Out, (byte)BesideKind.Silo, Ore: 500)];
+        Assert.All(Both, p => Assert.Equal(atTheBox, First.Value.World.Sent(p).OfType<BesidePress>().Distinct()));
     }
 
     private static TellingWindow AtTheLift()
@@ -684,6 +733,8 @@ public class SiloTradeTests
         public void Hear(IMessage message) => window.Take(message, now);
 
         public void HearRefusal(ThingRefusal refusal) => TellBag(refusal: refusal);
+
+        public void HearOfOre(int ore) => TellBag(ore);
 
         public void FallsDown() => window.Take(new Positions(1, [], new You(0, (byte)BodyState.Downed, 0)), now);
 

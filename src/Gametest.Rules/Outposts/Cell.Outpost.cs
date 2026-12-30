@@ -38,9 +38,6 @@ public sealed partial class Cell
     // The ore in the silo, as the ledger last said: what the board tells of it.
     private long oreInSilo;
 
-    // Whether an answer with the holdings has been taken: from then on the ledger says what each holds.
-    private bool holdingsTaken;
-
     /// <summary>
     /// Whether the world has the outpost (<see cref="Gametest.Logic.Outposts.Outpost"/>): every <see cref="Welcome"/> says
     /// so, every <see cref="You"/> tells the zone, no shot is fired in town, the buyer buys, and the foundry's order hangs on the board. The cell server sets it
@@ -407,28 +404,17 @@ public sealed partial class Cell
         return Outpost && members.TryGetValue(playerId, out member) && member.Condition.Body != BodyState.Downed;
     }
 
-    // Whether what a player holds is about to change: a deal of its, or ore it lifted, fetched, put back or throws away, on its way to the ledger.
+    // Whether what a player holds is about to change: a deal of its, or ore it fetched, put back or throws away, on its way to the ledger.
     private bool HoldingsOnTheirWay(int playerId) =>
         deals.Values.Any(d => d.PlayerId == playerId)
         || falls.Values.Any(f => f.PlayerId == playerId)
         || emptyings.Values.Any(e => e.PlayerId == playerId)
         || fetches.Values.Any(f => f.PlayerId == playerId)
-        || pending.Values.Any(p => p.AtBank && p.Actor == playerId)
-        || oreTakes.Values.Any(t => t.PlayerId == playerId)
-        || takesToBookAgain.Any(t => t.PlayerId == playerId);
+        || pending.Values.Any(p => p.AtBank && p.Actor == playerId);
 
     // The same, or a thing that it moves or is to have.
     private bool IsBooking(int playerId) =>
         HoldingsOnTheirWay(playerId) || pending.Values.Any(p => p.Actor == playerId || p.Receiver == playerId);
-
-    // Ore a save says a player lifted here, until the ledger has said what each holds.
-    private void TakeUpLiftedOre(int playerId, Member member)
-    {
-        if (!holdingsTaken && member.Ore == 0)
-        {
-            member.Ore = OreCarried(playerId);
-        }
-    }
 
     // The ledger's answer to what each holds, asked in a turn: every copy is set by it, but not one with a change on its
     // way, nor one changed here in or after that turn. An account not listed holds nothing.
@@ -439,7 +425,6 @@ public sealed partial class Cell
             return;
         }
 
-        holdingsTaken = true;
         var held = holdings.ToDictionary(h => (h.Account, h.Asset), h => h.Amount);
         long Of(string account, string asset) => held.GetValueOrDefault((account, asset));
         foreach (var (playerId, member) in members)

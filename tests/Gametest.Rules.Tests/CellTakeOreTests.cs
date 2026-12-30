@@ -2,13 +2,13 @@ using Gametest.Logic;
 using Gametest.Logic.Ledger;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
-using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Tests.Outposts;
 
 namespace Gametest.Rules.Tests;
 
-// The ore taken at the lift's finish (Cell.TakesOre), side by side and with two hands: the hands that lift the vessel
-// aboard take what the silo holds, split by Silo.Split in ascending id, each as much of its share as fits in its backpack. Member 1 stands at (AtX, 0), member 2 at
+// The ore after the lift's finish (Cell.TakesOre), side by side and with two hands: the lift gives nobody anything, the silo stands
+// open with all it holds, and whoever stands at it takes what it asks for and has room for (Cell.TryFetchOre). Member 1 stands at (AtX, 0), member 2 at
 // (AtX, -500), member 3 two metres east of the silo's centre, all within reach; fast, both holding, the casing, the lock
 // and the vessel are done by turn 700, the vessel fast so 900 ore are left; both hold from 701, so the lift ends at 900.
 // With the vessel freed safely all 1000 are left, at turn 1300, and the lift ends at 1500.
@@ -19,17 +19,20 @@ public class CellTakeOreTests
     // What a member sends in one turn: whether it holds F, where it stands, and the way it wants.
     private readonly record struct Input(bool Working, int X, int Z, WorkWay Way);
 
+    private static readonly int[] Both = [1, 2];
+    private static readonly int[] AllThree = [1, 2, 3];
+
     private static readonly (int X, int Z)[] Places = [(AtX, 0), (AtX, -500), (AtX + 200, Silo.ZCm)];
 
     private static Input Holds(int playerId, WorkWay way = WorkWay.Fast) => new(true, Places[playerId - 1].X, Places[playerId - 1].Z, way);
 
     private static Input LetGo(int playerId) => new(false, Places[playerId - 1].X, Places[playerId - 1].Z, WorkWay.Fast);
 
-    // A silo cell side by side, with two hands and the take unless said, and members 1 to count at their places (in
+    // A silo cell side by side, with two hands and its ore to be taken unless said, and members 1 to count at their places (in
     // reverse when said).
-    private static Cell Cell(int count = 2, bool twoHands = true, bool takesOre = true, bool reversed = false)
+    private static Cell Cell(int count = 2, bool twoHands = true, bool takesOre = true, bool reversed = false, bool repairs = false)
     {
-        var cell = new Cell { Silo = true, SideBySide = true, TwoHands = twoHands, TakesOre = takesOre };
+        var cell = new Cell { Silo = true, SideBySide = true, TwoHands = twoHands, TakesOre = takesOre, Repairs = repairs };
         var ids = Enumerable.Range(1, count);
         foreach (var id in reversed ? ids.Reverse() : ids)
         {
@@ -39,11 +42,10 @@ public class CellTakeOreTests
         return cell;
     }
 
-    // Turns from one to another, both included: each member's state, the work, the tick and the moves that end; every
-    // take is listed with its turn.
-    private static List<(uint Turn, (int PlayerId, int Ore, bool OneAnchor) Take)> Steps(Cell cell, uint from, uint to, params Input[] inputs)
+    // Turns from one to another, both included: each member's state, the work, what it lost, booked at once, the tick and the moves
+    // that end. Nobody has more ore after the work of a turn than before it.
+    private static void Steps(Cell cell, uint from, uint to, params Input[] inputs)
     {
-        List<(uint, (int, int, bool))> taken = [];
         for (var turn = from; turn <= to; turn++)
         {
             for (var i = 0; i < inputs.Length; i++)
@@ -52,13 +54,17 @@ public class CellTakeOreTests
                 cell.Update(i + 1, PlayerState.Of(turn, new State(input.X, input.Z, 0), false, input.Working, (byte)input.Way));
             }
 
+            int[] before = [.. Enumerable.Range(1, inputs.Length).Select(cell.OreOf)];
             cell.Work(turn);
-            taken.AddRange(cell.Taken.Select(t => (turn, t)));
+            Assert.Equal(before, Enumerable.Range(1, inputs.Length).Select(cell.OreOf));
+            foreach (var loss in cell.OreLosses(turn))
+            {
+                Assert.NotNull(cell.SettleOre(loss.Key, BookOutcome.Booked));
+            }
+
             cell.Tick(turn);
             cell.FinishMoves(turn);
         }
-
-        return taken;
     }
 
     // Puts things in members' backpacks, as the ledger has them: each a new thing, numbered from 41 in the order given.
@@ -70,13 +76,13 @@ public class CellTakeOreTests
 
     // Both hold until the casing, the lock and the vessel are done, the others let go: 900 ore left, or 1000 when the vessel is freed safely.
     private static Cell LiftNext(
-        int count = 2, bool twoHands = true, bool takesOre = true, bool reversed = false, WorkWay vessel = WorkWay.Fast, Action<Cell>? before = null)
+        int count = 2, bool twoHands = true, bool takesOre = true, bool reversed = false, WorkWay vessel = WorkWay.Fast, bool repairs = false, Action<Cell>? before = null)
     {
-        var cell = Cell(count, twoHands, takesOre, reversed);
+        var cell = Cell(count, twoHands, takesOre, reversed, repairs);
         before?.Invoke(cell);
         Input[] others = [.. Enumerable.Range(3, count - 2).Select(LetGo)];
-        Assert.Empty(Steps(cell, 1, 400, [Holds(1), Holds(2), .. others]));
-        Assert.Empty(Steps(cell, 401, LiftFrom(vessel) - 1, [Holds(1), Holds(2, vessel), .. others]));
+        Steps(cell, 1, 400, [Holds(1), Holds(2), .. others]);
+        Steps(cell, 401, LiftFrom(vessel) - 1, [Holds(1), Holds(2, vessel), .. others]);
         Assert.Equal((byte)0b0111, cell.JobOf(1)!.DoneSteps);
         Assert.Equal(vessel == WorkWay.Fast ? 900 : 1000, cell.SiloOre);
         return cell;
@@ -85,243 +91,295 @@ public class CellTakeOreTests
     // The first turn of the lift, by the way the vessel is freed.
     private static uint LiftFrom(WorkWay vessel) => vessel == WorkWay.Fast ? 701u : 1301u;
 
-    // The lift next, then both hold it to its end in the way given, the others letting go.
-    private static (Cell Cell, List<(uint Turn, (int PlayerId, int Ore, bool OneAnchor) Take)> Taken) Lifted(
+    // The lift next, then both hold it to its end in the way given, the others letting go: not a turn sooner, and all the ore lies there.
+    private static Cell Lifted(
         int count = 2, bool takesOre = true, bool reversed = false, WorkWay way = WorkWay.Fast, uint to = 900, WorkWay vessel = WorkWay.Fast,
-        (int PlayerId, CrateRecipe Recipe)[]? carries = null, Action<Cell>? before = null)
+        bool repairs = false, (int PlayerId, CrateRecipe Recipe)[]? carries = null, Action<Cell>? before = null)
     {
-        var cell = LiftNext(count, takesOre: takesOre, reversed: reversed, vessel: vessel, before: c =>
+        var cell = LiftNext(count, takesOre: takesOre, reversed: reversed, vessel: vessel, repairs: repairs, before: c =>
         {
             Give(c, carries ?? []);
             before?.Invoke(c);
         });
-        var others = Enumerable.Range(3, count - 2).Select(LetGo);
-        var taken = Steps(cell, LiftFrom(vessel), vessel == WorkWay.Fast ? to : to + 600, [Holds(1, way), Holds(2, way), .. others]);
-        Assert.Equal(4, cell.JobOf(1)!.StepsDone);
-        return (cell, taken);
+        Input[] inputs = [Holds(1, way), Holds(2, way), .. Enumerable.Range(3, count - 2).Select(LetGo)];
+        var ends = vessel == WorkWay.Fast ? to : to + 600;
+        Steps(cell, LiftFrom(vessel), ends - 1, inputs);
+        Assert.Equal(3, cell.JobOf(1)!.StepsDone);
+        Steps(cell, ends, ends, inputs);
+        Assert.Equal(4, cell.SiloSave()!.Done.Length);
+        Assert.Equal(vessel == WorkWay.Fast ? 900 : 1000, cell.SiloOre);
+        return cell;
     }
 
-    [Fact]
-    public void TheTwoHandsTakeTheOreAtTheLift()
+    // One asks for ore and has it, by the ledger's yes; how much that was.
+    private static int Takes(Cell cell, int player, int asked = 0)
     {
-        var (cell, taken) = Lifted();
+        var (booking, told) = cell.TryFetchOre(player, OutpostWorld.By(), cell.Turn, asked);
+        Assert.Null(told);
+        Assert.Equal((LedgerAccount.Thing(Silo.ThingId), LedgerAccount.Player(player), LedgerAssets.Ore), (booking!.From, booking.To, booking.Asset));
+        Assert.True(cell.SettleFetch(booking.Key, BookOutcome.Booked, cell.Turn));
+        return (int)booking.Amount;
+    }
 
-        Assert.Equal([(900u, (1, 450, true)), (900u, (2, 450, true))], taken);
-        Assert.Equal([(1, 450, true), (2, 450, true)], cell.Taken);
-        Assert.Equal(0, cell.SiloOre);
-        Assert.Equal(450, cell.OreCarried(1));
-        Assert.Equal(450, cell.OreCarried(2));
-        var one = cell.JobOf(1)!;
-        Assert.Equal(450, one.Carried);
-        Assert.True(one.OneAnchor);
-        Assert.Equal(0, one.Ore);
+    private static EmptiedWhat Told(Cell cell, int player) => (EmptiedWhat)cell.TryFetchOre(player, OutpostWorld.By(), cell.Turn).Told!.What;
 
-        var bookings = cell.OreTakes(900);
-        Assert.Equal([ThingBookings.TakeOre(1, 450), ThingBookings.TakeOre(2, 450)], bookings);
-        Assert.Equal(["take-ore-1000000-1", "take-ore-1000000-2"], bookings.Select(b => b.Key));
+    [Fact]
+    public void TheLiftGivesNobodyAnythingAndTheSiloStandsOpen()
+    {
+        var cell = Cell(3);
+        Steps(cell, 1, 900, Holds(1), Holds(2), LetGo(3));
+
+        Assert.All(AllThree, id => Assert.Equal((0, 0, 900), (cell.OreOf(id), cell.JobOf(id)!.Carried, cell.JobOf(id)!.Ore)));
+        Assert.Equal(4, cell.JobOf(1)!.StepsDone);
+
+        // Who did nothing takes like the others, and as often as it likes.
+        var (booking, _) = cell.TryFetchOre(3, OutpostWorld.By(), 901);
+        Assert.Equal((750L, "player:3"), (booking!.Amount, booking.To));
+    }
+
+    // The two who lifted may each take half, as before; they do it themselves.
+    [Fact]
+    public void TheTwoHandsTakeTheOreAfterTheLift()
+    {
+        var cell = Lifted();
+
+        Assert.Equal((450, 450), (Takes(cell, 1, 450), Takes(cell, 2, 450)));
+
+        Assert.Equal((450, 450, 0), (cell.OreOf(1), cell.OreOf(2), cell.SiloOre));
+        Assert.Equal((450, 0), (cell.JobOf(1)!.Carried, cell.JobOf(1)!.Ore));
+        Assert.Equal(EmptiedWhat.NotHere, Told(cell, 1));
     }
 
     [Fact]
     public void WithBothToolsInTheBagOneTakes475AndTheRestLiesInTheSilo()
     {
-        var (cell, taken) = Lifted(vessel: WorkWay.Safe, carries: [(1, GearThings.TestTool), (1, GearThings.CuttingTorch)]);
+        var cell = Lifted(vessel: WorkWay.Safe, carries: [(1, GearThings.TestTool), (1, GearThings.CuttingTorch)]);
 
-        Assert.Equal([(1500u, (1, 475, true)), (1500u, (2, 500, true))], taken);
+        Assert.Equal(475, Takes(cell, 1));
+        Assert.Equal((525, 525), (cell.SiloOre, cell.JobOf(2)!.Ore));
+        Assert.Equal(500, Takes(cell, 2, 500));
+
         Assert.Equal((25, 25), (cell.SiloOre, cell.JobOf(2)!.Ore));
         Assert.Equal((475, 500), (cell.OreOf(1), cell.OreOf(2)));
-        Assert.Equal((475, 500), (cell.OreCarried(1), cell.OreCarried(2)));
-        Assert.Equal([ThingBookings.TakeOre(1, 475), ThingBookings.TakeOre(2, 500)], cell.OreTakes(1500));
     }
 
+    // The tool in the bag is 5.0 kg, and the torch in the hand, 6.0, takes no room in it.
     [Fact]
-    public void AToolInTheHandIsNotInTheBagAndAllOfTheShareFits()
+    public void AToolInTheHandIsNotInTheBagAndTakesNoRoom()
     {
-        var (cell, taken) = Lifted(
+        var cell = Lifted(
             vessel: WorkWay.Safe,
             carries: [(1, GearThings.TestTool), (1, GearThings.CuttingTorch)],
             before: c => Assert.Equal(ThingRefusal.None, c.TryPlace(1, 42, (byte)GearPlace.Tool, 0)));
 
         Assert.Equal(GearPlace.Tool, cell.PlaceOf(1, 42));
-        Assert.Equal([(1500u, (1, 500, true)), (1500u, (2, 500, true))], taken);
-        Assert.Equal(0, cell.SiloOre);
+        Assert.Equal(624, Takes(cell, 1));
+        Assert.Equal(376, cell.SiloOre);
     }
 
-    // The heavy crate, 27.5 kg, leaves room for 63 of 450.
+    // The heavy crate, 27.5 kg, leaves room for 63. What it leaves is for whoever comes.
     [Fact]
-    public void WhatOneCannotTakeIsNotGivenToTheOther()
+    public void WhatOneHasNoRoomForStaysForTheOther()
     {
-        var (cell, taken) = Lifted(carries: [(1, CrateRecipe.Heavy)]);
+        var cell = Lifted(carries: [(1, CrateRecipe.Heavy)]);
 
-        Assert.Equal([(900u, (1, 63, true)), (900u, (2, 450, true))], taken);
-        Assert.Equal(387, cell.SiloOre);
-        Assert.Equal([ThingBookings.TakeOre(1, 63), ThingBookings.TakeOre(2, 450)], cell.OreTakes(900));
-    }
-
-    [Fact]
-    public void WhoHasNoRoomAtAllIsNotToldThatItTook()
-    {
-        var (cell, taken) = Lifted(before: c => c.TakeThings(new ThingsReply([], [new HoldingNow(LedgerAccount.Player(1), LedgerAssets.Ore, 750)]), 1));
-
-        Assert.Equal([(900u, (2, 450, true))], taken);
-        Assert.Equal([(2, 450, true)], cell.Taken);
-        Assert.Equal((750, 0, 450), (cell.OreOf(1), cell.OreCarried(1), cell.SiloOre));
-        Assert.False(cell.JobOf(1)!.OneAnchor);
-        Assert.Equal([2], cell.SiloSave()!.Holders);
-        Assert.Equal([ThingBookings.TakeOre(2, 450)], cell.OreTakes(900));
+        Assert.Equal(63, Takes(cell, 1));
+        Assert.Equal(837, cell.SiloOre);
+        Assert.Equal(750, Takes(cell, 2));
+        Assert.Equal(87, cell.SiloOre);
     }
 
     [Fact]
-    public void AThingOnItsWayIntoTheBagHasItsRoomAlready()
+    public void WhoHasNoRoomAtAllIsToldSoAndTheOreStays()
     {
-        var (cell, taken) = Lifted(before: c =>
+        var cell = Lifted(before: c => c.TakeThings(new ThingsReply([], [new HoldingNow(LedgerAccount.Player(1), LedgerAssets.Ore, 750)]), 1));
+
+        Assert.Equal(new Emptied((byte)EmptiedWhat.NoRoom, OreLeft: 900, Stays: (byte)EmptiedStays.Room), cell.TryFetchOre(1, OutpostWorld.By(), cell.Turn).Told);
+
+        Assert.Equal((750, 900), (cell.OreOf(1), cell.SiloOre));
+        Assert.Empty(cell.SiloSave()!.Holders);
+        Assert.Equal(750, Takes(cell, 2));
+    }
+
+    // One thing at a time: no ore is booked against a room that is about to be filled.
+    [Fact]
+    public void WhoHasAThingOnItsWayIntoTheBagWaitsAndThenHasTheRoomThatIsLeft()
+    {
+        BookRequest? crate = null;
+        var cell = Lifted(before: c =>
         {
             c.GroundThings = [(7, AtX, 0, CrateRecipe.Heavy)];
             c.TakeThings(new ThingsReply([]), 0);
-            Assert.NotNull(c.TryPickUp(1, 7, 0).Booking);
+            crate = c.TryPickUp(1, 7, 0).Booking;
+            Assert.NotNull(crate);
         });
 
         Assert.Empty(cell.CarriedBy(1));
-        Assert.Equal([(900u, (1, 63, true)), (900u, (2, 450, true))], taken);
-        Assert.Equal(387, cell.SiloOre);
+        Assert.Equal(EmptiedWhat.OneAtATime, Told(cell, 1));
+        cell.Settle(crate!.Key, BookOutcome.Booked, cell.Turn);
+
+        Assert.Equal(63, Takes(cell, 1));
+        Assert.Equal(837, cell.SiloOre);
     }
 
     [Fact]
-    public void AThirdMemberHoldingTheLiftTooTakesNoShare()
+    public void AThirdMemberHoldingTheLiftTooGetsNothingByItEither()
     {
         var cell = LiftNext(count: 3);
-        var taken = Steps(cell, 701, 900, Holds(1), Holds(2), Holds(3));
+        Steps(cell, 701, 900, Holds(1), Holds(2), Holds(3));
 
         Assert.Equal(4, cell.JobOf(1)!.StepsDone);
-        Assert.Equal([(900u, (1, 450, true)), (900u, (2, 450, true))], taken);
-        Assert.Equal(0, cell.OreCarried(3));
+        Assert.All(AllThree, id => Assert.Equal(0, cell.OreOf(id)));
+        Assert.Equal(900, cell.SiloOre);
     }
 
     [Fact]
-    public void TheOreIsTakenOnce()
+    public void WhatWasTakenIsTakenOnceAndTheRestLiesThere()
     {
-        var (cell, _) = Lifted();
+        var cell = Lifted();
 
         Assert.Empty(cell.Work(900));
-        Assert.Empty(cell.Taken);
-        Assert.Equal(0, cell.SiloOre);
-        Assert.Empty(cell.OreTakes(899));
-        Assert.Equal(2, cell.OreTakes(900).Count);
-        Assert.Empty(cell.OreTakes(900));
+        Assert.Equal(900, cell.SiloOre);
+        Assert.Empty(cell.OreLosses(900));
+        Steps(cell, 901, 1000, Holds(1), Holds(2));
+        Assert.Equal((0, 0, 900), (cell.OreOf(1), cell.OreOf(2), cell.SiloOre));
 
-        Assert.Empty(Steps(cell, 901, 1000, Holds(1), Holds(2)));
-        Assert.Equal(0, cell.SiloOre);
-        Assert.Equal(450, cell.OreCarried(1));
-        Assert.Empty(cell.OreTakes(1000));
+        Assert.Equal(750, Takes(cell, 1));
+        Steps(cell, 1001, 1100, Holds(1), Holds(2));
+        Assert.Equal((750, 0, 150), (cell.OreOf(1), cell.OreOf(2), cell.SiloOre));
+        Assert.Equal(EmptiedWhat.NoRoom, Told(cell, 1));
+        Assert.Equal(150, Takes(cell, 2));
+        Assert.Equal((750, 150, 0), (cell.OreOf(1), cell.OreOf(2), cell.SiloOre));
     }
 
-    [Fact]
-    public void ASafeLiftIsOnTwoAnchorPoints()
+    // The safe lift is 60 s: 600 turns from 701.
+    [Theory]
+    [InlineData(WorkWay.Fast, 900)]
+    [InlineData(WorkWay.Safe, 1300)]
+    public void WhicheverWayItIsLiftedNobodyHoldsAny(WorkWay way, uint to)
     {
-        // The safe lift is 60 s: 600 turns from 701.
-        var (cell, taken) = Lifted(way: WorkWay.Safe, to: 1300);
+        var cell = Lifted(way: way, to: to);
 
-        Assert.Equal([(1300u, (1, 450, false)), (1300u, (2, 450, false))], taken);
-        Assert.False(cell.JobOf(1)!.OneAnchor);
-        Assert.Equal(450, cell.JobOf(1)!.Carried);
+        Assert.All(Both, id => Assert.Equal((0, false), (cell.JobOf(id)!.Carried, cell.JobOf(id)!.OneAnchor)));
+        Assert.Equal((900, 0), (cell.SiloOre, cell.SiloSave()!.OneAnchor.Length));
     }
 
-    [Fact]
-    public void TheLowerIdComesFirst()
+    // Neither the lower id nor who joined first: whoever presses first.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhoPressesFirstTakesFirst(bool reversed)
     {
-        var (cell, _) = Lifted(reversed: true);
+        var cell = Lifted(reversed: reversed);
 
-        Assert.Equal([(1, 450, true), (2, 450, true)], cell.Taken);
-        Assert.Equal(["take-ore-1000000-1", "take-ore-1000000-2"], cell.OreTakes(900).Select(b => b.Key));
+        var (first, _) = cell.TryFetchOre(2, OutpostWorld.By(), 900);
+        Assert.Equal(EmptiedWhat.OneAtATime, Told(cell, 1));
+        Assert.True(cell.SettleFetch(first!.Key, BookOutcome.Booked, 900));
+
+        Assert.Equal((750, 150), ((int)first.Amount, Takes(cell, 1)));
+        Assert.Equal((150, 750, 0), (cell.OreOf(1), cell.OreOf(2), cell.SiloOre));
     }
 
-    // The whole silo is its share, and an empty backpack holds 750 of the 900.
+    // Where a lone hand is enough for the lift: an empty backpack holds 750 of the 900.
     [Fact]
     public void ALoneLifterTakesWhatItsBackpackHolds()
     {
         var cell = LiftNext(twoHands: false);
-        var taken = Steps(cell, 701, 900, Holds(1), LetGo(2));
+        Steps(cell, 701, 900, Holds(1), LetGo(2));
+        Assert.Equal((4, 0, 900), (cell.JobOf(1)!.StepsDone, cell.OreOf(1), cell.SiloOre));
 
-        Assert.Equal([(900u, (1, 750, true))], taken);
-        Assert.Equal(150, cell.SiloOre);
-        Assert.Equal(750, cell.OreCarried(1));
-        Assert.Equal(0, cell.OreCarried(2));
+        Assert.Equal(750, Takes(cell, 1));
+
+        Assert.Equal((750, 0, 150), (cell.OreOf(1), cell.OreOf(2), cell.SiloOre));
         Assert.Equal(0, cell.JobOf(2)!.Carried);
-        Assert.Equal([ThingBookings.TakeOre(1, 750)], cell.OreTakes(900));
     }
 
     [Fact]
-    public void AWatcherHoldsNone()
+    public void AWatcherHoldsNoneAndWhoIsNotHereGetsNoAnswer()
     {
-        var (cell, _) = Lifted(count: 3);
+        var cell = Lifted(count: 3);
 
         var watcher = cell.JobOf(3)!;
         Assert.Equal(0, watcher.Carried);
         Assert.False(watcher.OneAnchor);
-        Assert.Equal(0, cell.OreCarried(3));
-        Assert.Equal(0, cell.OreCarried(9));
-        Assert.Equal(2, cell.Taken.Count);
+        Assert.Equal((0, 0), (cell.OreOf(3), cell.OreOf(9)));
+        Assert.Equal(default, cell.TryFetchOre(9, OutpostWorld.By(), 900));
+        Assert.Equal(900, cell.SiloOre);
     }
 
     [Fact]
-    public void SettlingATakeCountsIt()
+    public void WhatTheLedgerSaysYesToIsInTheBagOnceAndNothingElseIs()
     {
-        var (cell, _) = Lifted();
-        var bookings = cell.OreTakes(900);
+        var cell = Lifted();
+        var (one, _) = cell.TryFetchOre(1, OutpostWorld.By(), 900, 450);
+        Assert.Equal((0, 900), (cell.OreOf(1), cell.SiloOre));
 
-        Assert.Equal(450, cell.SettleTake(bookings[0].Key, BookOutcome.Booked));
-        Assert.Equal(450, cell.OreTakenBooked);
-        Assert.Null(cell.SettleTake(bookings[0].Key, BookOutcome.Booked));
+        Assert.True(cell.SettleFetch(one!.Key, BookOutcome.Booked, 900));
+        Assert.False(cell.SettleFetch(one.Key, BookOutcome.Booked, 900));
+        Assert.Equal((450, 450), (cell.OreOf(1), cell.SiloOre));
 
-        Assert.Equal(450, cell.SettleTake(bookings[1].Key, BookOutcome.Lacking));
-        Assert.Equal(1, cell.OreTakesRefused);
-        Assert.Equal(450, cell.OreTakenBooked);
-
-        Assert.Null(cell.SettleTake("take-ore-1000000-9", BookOutcome.Booked));
-        Assert.Null(cell.SettleTake(null!, BookOutcome.Booked));
-        Assert.Equal(0, cell.SiloOre);
-        Assert.Equal(450, cell.OreCarried(2));
+        var (two, _) = cell.TryFetchOre(2, OutpostWorld.By(), 900);
+        Assert.True(cell.SettleFetch(two!.Key, BookOutcome.Lacking, 900));
+        Assert.False(cell.SettleFetch("take-ore-1000000-9", BookOutcome.Booked, 900));
+        Assert.Throws<ArgumentNullException>(() => cell.SettleFetch(null!, BookOutcome.Booked, 900));
+        Assert.Equal((450, 0, 450), (cell.OreOf(1), cell.OreOf(2), cell.SiloOre));
     }
 
+    // Sent again since its answer was lost, it is the same ore; a loss it never is.
     [Fact]
-    public void ADuplicateIsTheSameTakeBookedBefore()
+    public void ADuplicateOfOneSentAgainIsTheSameOre()
     {
-        var (cell, _) = Lifted();
-        var bookings = cell.OreTakes(900);
+        var cell = Lifted();
+        var (booking, _) = cell.TryFetchOre(2, OutpostWorld.By(), 900, 450);
 
-        Assert.Equal(450, cell.SettleTake(bookings[1].Key, BookOutcome.Duplicate));
-        Assert.Equal(450, cell.OreTakenBooked);
-        Assert.Equal(0, cell.OreTakesRefused);
-        Assert.Null(cell.SettleOre(bookings[0].Key, BookOutcome.Booked));
+        Assert.Null(cell.SettleOre(booking!.Key, BookOutcome.Booked));
+        Assert.True(cell.SettleFetch(booking.Key, BookOutcome.Duplicate, 900, resent: true));
+
+        Assert.Equal((0, 450, 450), (cell.OreOf(1), cell.OreOf(2), cell.SiloOre));
     }
 
     [Fact]
     public void WithoutTakesOreTheCellIsBatch35s()
     {
-        var (cell, taken) = Lifted(takesOre: false);
+        var cell = Lifted(takesOre: false);
 
-        Assert.Empty(taken);
-        Assert.Empty(cell.Taken);
         Assert.Equal(900, cell.SiloOre);
         Assert.Null(cell.JobOf(1)!.Carried);
         Assert.False(cell.JobOf(1)!.OneAnchor);
-        Assert.Equal(0, cell.OreCarried(1));
-        Assert.Empty(cell.OreTakes(900));
+        Assert.Equal(0, cell.OreOf(1));
+        Assert.Equal(default, cell.TryFetchOre(1, OutpostWorld.By(), 900));
+    }
+
+    [Fact]
+    public void WhereTheLockIsBrokenTheRepairBeginsWithTheLiftAndTheOreLiesThere()
+    {
+        var cell = Lifted(repairs: true);
+
+        Assert.True(cell.SiloLock.Broken);
+        Assert.All(Both, id => Assert.Equal(((byte)JobKind.Repair, 0, 0), (cell.JobOf(id)!.Job, (int)cell.JobOf(id)!.StepsDone, cell.JobOf(id)!.Carried)));
+        Assert.Equal(900, cell.SiloOre);
+        Assert.Equal(750, Takes(cell, 2));
+        Assert.Equal((0, 750, 150), (cell.OreOf(1), cell.OreOf(2), cell.SiloOre));
     }
 
     [Fact]
     public void TwoCellsTakeAlike()
     {
-        var runs = new[] { Lifted(count: 3), Lifted(count: 3, reversed: true) };
-        var (first, firstTaken) = runs[0];
-        var (second, secondTaken) = runs[1];
+        var (first, second) = (Lifted(count: 3), Lifted(count: 3, reversed: true));
+        AreAlike();
 
-        Assert.Equal(firstTaken, secondTaken);
-        Assert.Equal(first.Taken, second.Taken);
-        foreach (var id in new[] { 1, 2, 3 })
+        foreach (var (player, asked) in new[] { (2, 100), (3, 500), (1, 0) })
         {
-            Assert.Equal(first.JobOf(id), second.JobOf(id));
+            Assert.Equal(Takes(first, player, asked), Takes(second, player, asked));
+            AreAlike();
         }
 
-        Assert.Equal(first.OreTakes(900), second.OreTakes(900));
+        Assert.Equal((300, 100, 500, 0), (first.OreOf(1), first.OreOf(2), first.OreOf(3), first.SiloOre));
+
+        void AreAlike()
+        {
+            Assert.All(AllThree, id => Assert.Equal((first.JobOf(id), first.OreOf(id)), (second.JobOf(id), second.OreOf(id))));
+            Assert.Equal(Codec.EncodeInternal(first.SiloSave()!), Codec.EncodeInternal(second.SiloSave()!));
+        }
     }
 }

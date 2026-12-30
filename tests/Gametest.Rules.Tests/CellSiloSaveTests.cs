@@ -88,27 +88,38 @@ public class CellSiloSaveTests
         Assert.Null(Build(silo: false).SiloSave());
     }
 
-    // Member 1 has both tools in the backpack and the ore tank is freed safely: 475 and 500 are taken, and 25 are left.
+    // One asks for ore out of the open silo, and the ledger says yes. As the server does it, the turn's losses are asked for first.
+    private static void Takes(Cell cell, int player, int asked, int gets)
+    {
+        Assert.Empty(cell.OreLosses(cell.Turn));
+        var (booking, _) = cell.TryFetchOre(player, OutpostWorld.By(), cell.Turn, asked);
+        Assert.Equal(gets, booking!.Amount);
+        Assert.True(cell.SettleFetch(booking.Key, BookOutcome.Booked, cell.Turn));
+    }
+
+    // The ore tank is freed safely, and all of it is in the save of the turn of the lift. Then member 1, who has both tools in the
+    // backpack, takes 475 and the other 500, and 25 are left. Whose they are is the ledger's to say, and stands in no save.
     [Fact]
-    public void ALiftThatLeavesSomeSavesWhatIsLeftAndWhatEachTook()
+    public void AnOpenSiloSavesWhatLiesInItAndNobodysOre()
     {
         var cell = Build();
         CellTakeOreTests.Give(cell, (1, GearThings.TestTool), (1, GearThings.CuttingTorch));
-        for (var turn = 1u; turn < 5_000 && cell.Taken.Count == 0; turn++)
+        for (var turn = 1u; turn < 5_000 && cell.SiloSave()!.Done.Length < 4; turn++)
         {
             Run(cell, turn, turn, WorkWay.Safe, WorkWay.Safe);
         }
 
+        Assert.Equal((4, Silo.Ore), (cell.SiloSave()!.Done.Length, cell.SiloSave()!.Ore));
+        Takes(cell, 1, 0, 475);
+        Takes(cell, 2, 500, 500);
         var saved = cell.SiloSave()!;
 
-        Assert.Equal(4, saved.Done.Length);
-        Assert.Equal(25, saved.Ore);
-        Assert.Equal([1, 2], saved.Holders);
-        Assert.Equal([475, 500], saved.HeldOre);
+        Assert.Equal((4, 25), (saved.Done.Length, saved.Ore));
+        Assert.Equal((0, 0, 0), (saved.Holders.Length, saved.HeldOre.Length, saved.OneAnchor.Length));
         Assert.True(saved.IsValid());
         var next = Build();
         Assert.True(next.TakeSiloSave(Through(saved)));
-        Assert.Equal((25, 475, 500), (next.SiloOre, next.OreCarried(1), next.OreCarried(2)));
+        Assert.Equal((25, 0, 0), (next.SiloOre, next.OreOf(1), next.OreOf(2)));
         Assert.Equal(Codec.EncodeInternal(saved), Codec.EncodeInternal(next.SiloSave()!));
     }
 
@@ -156,16 +167,14 @@ public class CellSiloSaveTests
         Assert.Equal(a.SiloOre, b.SiloOre);
         Assert.Equal(a.SiloLock, b.SiloLock);
         Assert.Equal(a.SiloLockLowered, b.SiloLockLowered);
-        Assert.Equal(450, b.OreCarried(1));
-        Assert.Equal(450, b.OreCarried(2));
-        Assert.Equal(a.OreCarried(1), b.OreCarried(1));
-        Assert.Equal(a.OreCarried(2), b.OreCarried(2));
+        Assert.Equal((900, 0, 0), (b.SiloOre, b.OreOf(1), b.OreOf(2)));
+        Assert.Equal((0, 0), (a.OreOf(1), a.OreOf(2)));
         foreach (var id in new[] { 1, 2 })
         {
             var job = b.JobOf(id)!;
             Assert.Equal((byte)JobKind.Repair, job.Job);
             Assert.Equal(2, job.StepsDone);
-            Assert.True(job.OneAnchor);
+            Assert.Equal((0, 900), (job.Carried, job.Ore));
         }
 
         var seen = Run(b, 1, 250, null, WorkWay.Fast);
@@ -298,7 +307,7 @@ public class CellSiloSaveTests
     }
 
     [Fact]
-    public void TheHandsHoldTheirOreInAscendingIdWhateverTheJoinOrder()
+    public void ASaveOfTheLiftIsTheSameWhateverTheJoinOrderAndNamesNobody()
     {
         var cell = new Cell { Silo = true, SideBySide = true, TwoHands = true, TakesOre = true, Repairs = true, Disturbs = true, SiloNumbers = new SiloNumbers(30, 9) };
         cell.Join(2, new State(Places[1].X, Places[1].Z, 0), "abc");
@@ -307,9 +316,11 @@ public class CellSiloSaveTests
 
         var saved = cell.SiloSave()!;
 
-        Assert.Equal([1, 2], saved.Holders);
-        Assert.Equal([450, 450], saved.HeldOre);
-        Assert.Equal([true, true], saved.OneAnchor);
+        Assert.Equal(Codec.EncodeInternal(Silo900().SiloSave()!), Codec.EncodeInternal(saved));
+        Assert.Equal((4, 900), (saved.Done.Length, saved.Ore));
+        Assert.Empty(saved.Holders);
+        Assert.Empty(saved.HeldOre);
+        Assert.Empty(saved.OneAnchor);
     }
 
     [Fact]
@@ -403,7 +414,7 @@ public class CellSiloSaveTests
         foreach (var id in new[] { 1, 2 })
         {
             Assert.Equal(Codec.Encode(fresh.JobOf(id)! with { Way = 0 }), Codec.Encode(cell.JobOf(id)! with { Way = 0 }));
-            Assert.Equal(fresh.OreCarried(id), cell.OreCarried(id));
+            Assert.Equal((0, 0), (fresh.OreOf(id), cell.OreOf(id)));
         }
     }
 
@@ -411,19 +422,19 @@ public class CellSiloSaveTests
     public void AForgottenFinishedSiloIsANewCellsSilo()
     {
         var cell = Silo900();
-        Assert.True(cell.SiloOre < Silo.Ore || cell.OreCarried(1) + cell.OreCarried(2) > 0);
+        Takes(cell, 1, 450, 450);
+        Assert.Equal(450, cell.SiloOre);
 
         cell.ForgetSilo();
 
         var fresh = Build();
         Assert.Equal(Silo.Ore, cell.SiloOre);
-        Assert.Equal(0, cell.OreCarried(1) + cell.OreCarried(2));
         Assert.Equal(Codec.EncodeInternal(fresh.SiloSave()!), Codec.EncodeInternal(cell.SiloSave()!));
         Assert.Equal(Codec.Encode(fresh.JobOf(1)! with { Way = 0 }), Codec.Encode(cell.JobOf(1)! with { Way = 0, Carried = 0 }));
         Assert.Equal(Codec.Encode(fresh.JobOf(2)! with { Way = 0 }), Codec.Encode(cell.JobOf(2)! with { Way = 0, Carried = 0 }));
 
-        // What was lifted out of it is carried still: it is the players' and not the silo's.
-        Assert.True(cell.OreOf(1) > 0 && cell.OreOf(1) == cell.JobOf(1)!.Carried);
+        // What was taken out of it is carried still: it is the player's and not the silo's.
+        Assert.Equal((450, 450, 0), (cell.OreOf(1), cell.JobOf(1)!.Carried, cell.OreOf(2)));
     }
 
     [Fact]
@@ -483,7 +494,7 @@ public class CellSiloSaveTests
 
     private static readonly byte[] FirstThree = [0, 1, 2];
 
-    // All that a fallen server may have saved, whether more or less than the preset begins with: steps, a take, or ore alone.
+    // All that a fallen server may have saved, whether more or less than the preset begins with: steps, the lift, or ore alone.
     public static TheoryData<int> SavedAt => [400, 500, 900, 1_100];
 
     [Fact]
@@ -514,7 +525,7 @@ public class CellSiloSaveTests
 
         var keys = LiftFreed(cell, world, WorkWay.Fast);
 
-        Assert.Equal(["take-ore-1000000-1", "take-ore-1000000-2"], keys);
+        Assert.Equal([$"fetch-ore-1000000-1-1-10-{cell.Turn}-1000", $"fetch-ore-1000000-2-1-10-{cell.Turn}-525"], keys);
         Assert.Equal((0, 0), (cell.OreLostBooked, cell.OreLossesRefused));
         Assert.Equal(0, world.Ore(ThingBookings.Lost));
         world.Holds();
@@ -525,7 +536,7 @@ public class CellSiloSaveTests
     [InlineData(WorkWay.Fast)]
     [InlineData(WorkWay.Quiet)]
     [InlineData(WorkWay.Safe)]
-    public void TheLiftGives475And500(WorkWay way)
+    public void TheTwoTake475And500AfterTheLift(WorkWay way)
     {
         var (cell, world) = Freed();
 
@@ -740,7 +751,8 @@ public class CellSiloSaveTests
         return (cell, world);
     }
 
-    // Both hold it to the end in one way, where they stand, and the ledger answers each turn. Returns the keys of all that was booked.
+    // Both hold it to the end in one way, where they stand; then the first takes all it has room for and the other 500. Returns the keys
+    // of all that was booked.
     private static List<string> LiftFreed(Cell cell, OutpostWorld world, WorkWay way)
     {
         List<string> keys = [];
@@ -748,26 +760,27 @@ public class CellSiloSaveTests
         var turns = (uint)(Silo.Steps[3].In(way).Seconds * 10);
         for (var turn = cell.Turn + 1; turns > 0; turn++, turns--)
         {
-            Assert.Empty(cell.Taken);
             foreach (var (id, at) in places)
             {
                 cell.Update(id, PlayerState.Of(turn, at, false, true, (byte)way));
             }
 
             cell.Work(turn);
-            foreach (var booking in cell.OreLosses(turn).Concat(cell.OreTakes(turn)))
-            {
-                keys.Add(booking.Key);
-                var outcome = world.Book.Book(OutpostWorld.ToTransfer(booking));
-                Assert.Equal(BookOutcome.Booked, outcome);
-                Assert.NotNull(cell.SettleOre(booking.Key, outcome) ?? cell.SettleTake(booking.Key, outcome));
-            }
-
+            Assert.Empty(cell.OreLosses(turn));
             cell.Tick(turn);
             cell.FinishMoves(turn);
         }
 
-        Assert.Equal(2, keys.Count);
+        Assert.Equal((4, 0, 0, Silo.Ore), (cell.SiloSave()!.Done.Length, cell.OreOf(1), cell.OreOf(2), cell.SiloOre));
+        foreach (var (player, asked) in new[] { (1, 0), (2, 500) })
+        {
+            var booking = cell.TryFetchOre(player, OutpostWorld.By(), cell.Turn, asked).Booking!;
+            keys.Add(booking.Key);
+            var outcome = world.Book.Book(OutpostWorld.ToTransfer(booking));
+            Assert.Equal(BookOutcome.Booked, outcome);
+            Assert.True(cell.SettleFetch(booking.Key, outcome, cell.Turn));
+        }
+
         world.Tell(cell, cell.Turn + 1);
         return keys;
     }

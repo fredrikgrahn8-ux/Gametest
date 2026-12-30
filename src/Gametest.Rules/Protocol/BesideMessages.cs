@@ -56,7 +56,7 @@ public enum BesideKind : byte
     /// <summary>Nothing.</summary>
     None = 0,
 
-    /// <summary>The silo, once what it held is lifted.</summary>
+    /// <summary>The silo, once it stands open.</summary>
     Silo = 4,
 }
 

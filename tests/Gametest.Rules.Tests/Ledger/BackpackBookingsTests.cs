@@ -32,7 +32,7 @@ public class BackpackBookingsTests
         var book = new LedgerBook();
         foreach (var booking in new[]
         {
-            ThingBookings.FillSilo(), ThingBookings.TakeOre(1, 500), ThingBookings.TakeOre(2, 500), BackpackBookings.First(1), BackpackBookings.First(2),
+            ThingBookings.FillSilo(), OldBookings.TakeOre(1, 500), OldBookings.TakeOre(2, 500), BackpackBookings.First(1), BackpackBookings.First(2),
         }.Concat(OutpostBookings.StockLocker(1)).Append(OutpostBookings.TakeFromLocker(Torch, 1, 5)).Append(OutpostBookings.TakeFromLocker(Pack, 1, 6)))
         {
             Assert.Equal((booking.Key, BookOutcome.Booked), (booking.Key, Book(book, booking)));

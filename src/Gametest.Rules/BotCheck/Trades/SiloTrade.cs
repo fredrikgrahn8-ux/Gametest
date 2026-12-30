@@ -179,7 +179,8 @@ public sealed partial class SiloTrade(Part part, Habit habit, bool alone = false
     }
 
     // The message, when it is time to press for it. To ask twice does no harm: the server does one thing at a time, and what it
-    // has done already it does not do again.
+    // has done already it does not do again. Ore out of the open silo is the exception, a part is given each time: of that it asks
+    // once (AtTheOpenSilo).
     private IReadOnlyList<IMessage> Press(BotWindow window, IMessage message, DateTimeOffset now)
     {
         var isRefused = window.Answer is { Refuses: true } refused && now - refused.At < AsksAgainAfter;

@@ -71,7 +71,7 @@ public class GuiMatchTests
         two.Run(3);
         Assert.All([1, 2], p => Assert.Equal(("Lift aboard together", true), (two.Card(p).Title, two.SiloOf(p).Working)));
         two.UntilStep(1, 4);
-        Assert.All([1, 2], p => Assert.Equal(("The silo is open", "you hold 450 ore"), (two.Card(p).Title, two.Card(p).Facts[0])));
+        Assert.All([1, 2], p => Assert.Equal(("Open the silo", "900 ore"), (two.Card(p).Title, two.Card(p).Facts[0])));
     }
 
     // N1: the one who is done first holds on, and the lift begins when the other is done, with no key let go.

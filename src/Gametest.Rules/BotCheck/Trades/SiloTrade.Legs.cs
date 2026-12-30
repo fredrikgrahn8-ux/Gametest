@@ -146,8 +146,9 @@ public sealed partial class SiloTrade
         return Go(atSilo, habit.Out, isAsked ? Press(window, new UseAbility(held, 1), now) : [], works: feet.There);
     }
 
-    // It opens the box and takes its half out of it, once: what it carries tells when it has come. A press always arrives, so with
-    // no answer the half is on its way, and to ask again could bring another: only a refusal of the press makes it ask again.
+    // It opens the box and takes its half out of it, once: what it carries tells when it has come. With no answer the half
+    // is on its way, or the press was not heard, and it cannot tell which: to ask again could bring another half, so only a refusal of
+    // the press makes it ask again.
     private Deed AtTheOpenSilo(BotWindow window, JobNow job, DateTimeOffset now)
     {
         openSince ??= now;

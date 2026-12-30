@@ -6,7 +6,7 @@ using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules;
 
-// Fetching what the lift left in the open silo (design of 26 December 2026): anybody who stands at it takes as much as it asks
+// Fetching the ore of the open silo (design of 26 December 2026; all of it since the lift gives nothing, 30 December 2026): anybody who stands at it takes as much as it asks
 // for and has room for, and the rest stays; and by the design of 27 December 2026 it puts ore back (Cell.Beside.cs), on the same path. As with a backpack (Cell.Emptying.cs) nothing is carried before the ledger has booked it, and
 // the ledger books either only while just what this cell thought lies there: one of two, on whichever cell servers they are.
 public sealed partial class Cell

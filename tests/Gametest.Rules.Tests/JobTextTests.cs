@@ -444,22 +444,12 @@ public class JobTextTests
         Assert.DoesNotContain("anchor", fast[7], StringComparison.Ordinal);
     }
 
+    // A nine-digit player id, and the longest reason.
     [Fact]
-    public void TheTakeIsLoggedWithItsAnchor()
+    public void TheWidestFetchIsWithinALine()
     {
-        Assert.Equal("ore: player 1 takes 450 ore from the silo, on one anchor point", JobText.TakeLine(1, 450, true));
-        Assert.Equal("ore: player 2 takes 500 ore from the silo, on two anchor points", JobText.TakeLine(2, 500, false));
-        Assert.Equal("ore: 450 ore taken from the silo booked", JobText.TakeBookedLine(450));
-        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.TakeLine(0, 450, true));
-        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.TakeLine(1, 0, true));
-        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.TakeBookedLine(0));
-
-        // The widest: a nine-digit player id and the silo's whole ore, on two anchor points.
-        string[] widest = [JobText.TakeLine(999_999_999, Silo.Ore, false), JobText.TakeLine(999_999_999, Silo.Ore, true), JobText.TakeBookedLine(Silo.Ore)];
-        foreach (var line in widest)
-        {
-            Assert.True(line.Length <= 72, $"{line.Length}: {line}");
-        }
+        string[] widest = [JobText.FetchLine(999_999_999, new((byte)EmptiedWhat.Took, 750, OreLeft: 250)), JobText.FetchLine(999_999_999, new((byte)EmptiedWhat.SomebodyWasFirst))];
+        Assert.All(widest, line => Assert.True(line.Length <= 72, $"{line.Length}: {line}"));
     }
 
     [Fact]

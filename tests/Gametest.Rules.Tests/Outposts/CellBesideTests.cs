@@ -7,6 +7,7 @@ using Gametest.Logic.Work;
 using Gametest.Rules.Gui;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Tests.Ledger;
 
 namespace Gametest.Rules.Tests.Outposts;
 
@@ -164,8 +165,8 @@ public class CellBesideTests
     public void TwoAtTheOreAtOnce(int first, int second, int left)
     {
         var world = new OutpostWorld();
-        world.Book.Book(OutpostWorld.ToTransfer(ThingBookings.TakeOre(8, 925)));
-        world.Book.Book(OutpostWorld.ToTransfer(ThingBookings.TakeOre(1, 50)));
+        world.Book.Book(OutpostWorld.ToTransfer(OldBookings.TakeOre(8, 925)));
+        world.Book.Book(OutpostWorld.ToTransfer(OldBookings.TakeOre(1, 50)));
         Dictionary<int, Cell> cells = [];
         Dictionary<int, BookRequest> asked = [];
         foreach (var number in new[] { 1, 2 })
@@ -177,7 +178,7 @@ public class CellBesideTests
             asked[number] = cell.TryBesideOre(number, Press(number == 1 ? BesideDo.In : BesideDo.Out, ore: 50), OutpostWorld.By(number), 101).Booking!;
         }
 
-        Assert.Equal(["stow-ore-1000000-1-1-10-101", "fetch-ore-1000000-2-2-20-101"], asked.Values.Select(a => a.Key));
+        Assert.Equal(["stow-ore-1000000-1-1-10-101-25", "fetch-ore-1000000-2-2-20-101-25"], asked.Values.Select(a => a.Key));
         foreach (var number in new[] { first, second })
         {
             var outcome = world.Book.Book(OutpostWorld.ToTransfer(asked[number]));
@@ -190,6 +191,33 @@ public class CellBesideTests
         world.Tell(cells[2], 103);
         Assert.Equal((left, left, (long)left), (cells[1].SiloOre, cells[2].SiloOre, world.Ore(InTheSilo)));
         Assert.Equal(((long)cells[1].OreOf(1), (long)cells[2].OreOf(2)), (world.Ore(LedgerAccount.Player(1)), world.Ore(LedgerAccount.Player(2))));
+        world.Holds();
+    }
+
+    // The ledger answers within a turn, and turns with the same number may come one after another: two presses are two bookings, and
+    // the second moves as much as the first.
+    [Theory]
+    [InlineData(BesideDo.In, 400, 600)]
+    [InlineData(BesideDo.Out, 600, 400)]
+    public void TwoPressesInOneTurnAreTwoBookings(BesideDo what, int has, int left)
+    {
+        var world = new OutpostWorld();
+        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(OldBookings.TakeOre(1, 500))));
+        var cell = world.Cell();
+        Assert.Equal(SiloTake.Taken, cell.TryTakeSiloSave(OpenWith25 with { Ore = 500 }));
+        cell.Join(1, At, "abc");
+        world.Tell(cell, 101);
+
+        for (var press = 0; press < 2; press++)
+        {
+            var booking = cell.TryBesideOre(1, Press(what, ore: 50), OutpostWorld.By(), 101).Booking!;
+            var outcome = world.Book.Book(OutpostWorld.ToTransfer(booking));
+            Assert.Equal(BookOutcome.Booked, outcome);
+            Assert.True(cell.SettleFetch(booking.Key, outcome, 101));
+        }
+
+        Assert.Equal((has, left), (cell.OreOf(1), cell.SiloOre));
+        Assert.Equal((has, left), (world.Ore(LedgerAccount.Player(1)), world.Ore(InTheSilo)));
         world.Holds();
     }
 
