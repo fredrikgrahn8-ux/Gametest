@@ -79,6 +79,7 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | A burst of one's own sounds about 2.4 dB louder than before | combat part 4 |
 | The very cell the lamp is burning can be put in the silo; the lamp then takes the next one or goes out. That was decided while building; the owner has not been asked | #173 |
 | With four people in view a picture takes longer than the middle graphics setting allows, on `main` too | found while building |
+| With two windows open by the silo a picture takes 41 ms while the pointer sweeps and 45 ms in a turn, more than the 40 of the middle graphics setting. Pointing adds nothing to it. Measured on the development machine's Intel graphics, not compared with `main` | the mouse's cost, #177 |
 | A player too full to take the rest of the ore is shown the way to the board, not "Open the silo" (B still opens the box) | #173; it is by the plan |
 | Closing the second window makes the first say "Something went wrong" | found while building |
 | In a test world without the call for help, one who is down for good does not wake in town. Should they? | found while building |

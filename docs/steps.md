@@ -159,7 +159,7 @@ Rule 2, and the smaller of the two core mechanics: it needs no enemy.
 | # | Step | The owner plays | Concept | Where it stands |
 |---|---|---|---|---|
 | D1 | A job is steps that belong to the thing; the steps are shown before the work begins | I read four steps, their times and what each will be heard as, before touching the silo | 3.8 | done: played 22 December 2026, #101, #102, sentences/silo-work.feature |
-| D2 | Hold to work, release to look around; the step stays where it was | I let go, turn the camera, and go on from where I was | 3.8 | done: played 22 December 2026, #102, sentences/silo-work.feature |
+| D2 | Hold to work, and look around meanwhile; the step stays where it was | I hold the key, turn the camera, and the seconds go on; I let go, and go on from where I was | 3.8 | done: played 22 December 2026, #102, sentences/silo-work.feature, by the rule of then; looking round meanwhile: built, not yet played |
 | D3 | Three ways in every step — fast, quiet, safe — each with its time and its signature | fast is done in seconds and the buoy across the valley hears it; quiet takes minutes and it does not | 3.8, 3.2 | done: played 22 December 2026, #103 (the gamepad not yet tried), sentences/silo-work.feature |
 | D4 | Fast has a fixed price shown in advance, and the price is booked | the screen says a tenth of the ore is lost, I choose fast, and a tenth is lost | 3.8, rule 9 | done: played 22 December 2026, #104, sentences/silo-work.feature |
 | D5 | The eight places: the tool in hand gives two named abilities | two buttons change when I change tools | 3.2, 3.7 | done: played 22 December 2026, #105 (the gamepad not yet tried), sentences/silo-work.feature |

@@ -44,6 +44,9 @@ public partial class GuiBackdrop : Control
     private static readonly Vector2 TargetFeet = new(0.654f, 0.324f);
     private const float TargetHeight = 0.096f;
 
+    // Where the torch lies in "torch", as shares of the picture.
+    private static readonly Rect2 TorchLies = new(0.632f, 0.741f, 0.078f, 0.034f);
+
     private Texture2D? still;
     private Texture2D? target;
     private Rect2 part;
@@ -58,6 +61,9 @@ public partial class GuiBackdrop : Control
             return new Rect2(feet - new Vector2(height * 0.375f, height), new Vector2(height * 0.75f, height)).Grow(height * 0.12f);
         }
     }
+
+    /// <summary>Where the marked thing is seen, in this control's pixels: round the torch that lies in one of the stills, and in the same place on the others.</summary>
+    internal Rect2 MarkedAt => (Seen(new Rect2(Vector2.Zero, StillSize)) * TorchLies).Grow(TargetHeight * 0.05f * Size.Y);
 
     /// <summary>Shows what is behind one of the twelve moments, or behind one that stands on its still.</summary>
     /// <param name="moment">The moment's place in <see cref="GuiStates.All"/>.</param>

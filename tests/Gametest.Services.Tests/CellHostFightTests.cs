@@ -98,6 +98,7 @@ public partial class CellHostFightTests
         server.Join(default);
         Other[] crowd = [.. Enumerable.Range(100, people).Select(id => new Other(id, new((id % 20) * 100, (id / 20) * 100, 0)))];
         var (last, turns, number) = (0u, 0, 0u);
+        server.WhenPublished = Stalls;
         await server.UntilAsync(() => Comes() >= 40);
 
         // Each turn that the server ran, whatever its number (OneCellServer.TurnsRun), with the bytes of its shots and of its positions.
@@ -116,12 +117,27 @@ public partial class CellHostFightTests
         // hundred were new then.
         var measured = ran.Where(t => t.Turn < last - 2 && t.Turn > last - 20).ToList();
         Assert.All(measured, t => Assert.InRange(t.Shots + t.Positions, 0, Outbox.MaxDownBytesPerTurn));
+
+        // And it is no more by the clock, whose 17 turns these are: only one that was late from before them can have been run in them too.
+        Assert.InRange(measured.Count, 0, 17 + 1);
+
         var full = measured.Where(t => t.Shots > 100).Select(t => t.Shots + t.Positions).ToList();
         Assert.True(full.Count >= 5, $"hardly tried: {full.Count} turns");
         Assert.True(full.Max() > 2_900, $"at most {full.Max()} bytes, so there was room for all");
 
         static int Bytes<T>(IEnumerable<IMessage> sent)
             where T : IMessage => sent.OfType<T>().Sum(m => Codec.Encode(m).Length);
+
+        // As on a slow machine: a turn lasts until the clock has gone on by two. One number is then passed over, and the late
+        // turn has the same as the one after it, unless the clock's turn begins just when the host's does.
+        static void Stalls()
+        {
+            var turn = OneCellServer.Ago(0);
+            while (turn % 6 == 0 && OneCellServer.Ago(0) < turn + 2)
+            {
+                Thread.Sleep(1);
+            }
+        }
 
         // Once a turn the other server shows them, and twenty of them have fired.
         int Comes()

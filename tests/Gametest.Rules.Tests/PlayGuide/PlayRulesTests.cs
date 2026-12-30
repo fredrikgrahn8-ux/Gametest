@@ -245,6 +245,16 @@ public class PlayRulesTests
     public void AStartOfTheGameEndsWithHowToClose() =>
         Broken("does not end with the shared steps \"close\"", t => t.Steps().RemoveAt(Close));
 
+    // Where the pointer is free there is no mouse to let go of, and Esc would do something else.
+    [Fact]
+    public void AStartMayEndWithTheCross()
+    {
+        Assert.Equal("cross", PlayRules.Cross);
+        Assert.Empty(PlayRules.Check(PlaySample.With(t => t.Steps()[Close]!["use"] = PlayRules.Cross), PlaySample.Files));
+        Broken("does not end with the shared steps \"close\" or \"cross\"", t => t.Steps()[Close]!["use"] = "way-in");
+        Assert.All(["close", "cross"], name => Assert.Contains($"\"{name}\": [", ClientProject.RepoFile("plays", "shared.json"), StringComparison.Ordinal));
+    }
+
     [Fact]
     public void AStepNamesOneWindowAndSaysWhatToDo()
     {

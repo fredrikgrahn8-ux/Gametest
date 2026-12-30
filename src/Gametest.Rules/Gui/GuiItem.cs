@@ -36,6 +36,12 @@ public enum GuiKind
 
     /// <summary>The player's own state: the suit and the lamp, and with Alt the keys that no card names.</summary>
     Self,
+
+    /// <summary>
+    /// Corners round what is marked and nothing more: round the thing (<see cref="GuiItem.Marks"/>), and round the person while the bag is open, when there is no
+    /// <see cref="Target"/>. Like the resting dots it is a mark, and not counted among the things.
+    /// </summary>
+    Marked,
 }
 
 /// <summary>What the key E does with what is on the screen. The card that names the key is the only place that says it.</summary>
@@ -71,7 +77,7 @@ public enum GuiDo
     /// <summary>The chosen square goes over to the other side, bag or box.</summary>
     Cross,
 
-    /// <summary>Yes: what is asked about is thrown away for good.</summary>
+    /// <summary>Asks whether something is to be thrown away for good. No key does it: it is answered by a click (<see cref="Spots.AnswerOf"/>).</summary>
     ThrowAway,
 
     /// <summary>Takes what fits out of a backpack that somebody left.</summary>
@@ -205,6 +211,9 @@ public sealed record GuiItem(
     /// in the hand; it can be farther on than <see cref="Progress"/> then. Null for nothing to say of it.
     /// </summary>
     public float? Rest { get; init; }
+
+    /// <summary>What the corners are round, for <see cref="GuiKind.Marked"/>: the thing, or a person whoever it is; nothing for others.</summary>
+    public Pointed Marks { get; init; }
 
     /// <summary>Where the line stood, 0 to 1, before what has just gone of it: that piece is pale for a moment. Null when nothing has.</summary>
     public float? Pale { get; init; }

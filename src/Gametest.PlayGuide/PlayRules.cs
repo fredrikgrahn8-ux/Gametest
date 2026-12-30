@@ -5,8 +5,11 @@ namespace Gametest.PlayGuide;
 /// <summary>What a play test must hold, so that one person can follow it and answer it.</summary>
 public static partial class PlayRules
 {
-    /// <summary>The shared steps every start of the game ends with.</summary>
+    /// <summary>The shared steps a start of the game ends with, for one whose mouse is caught.</summary>
     public const string Close = "close";
+
+    /// <summary>The same, for a game whose pointer is free: there Esc has something else to do.</summary>
+    public const string Cross = "cross";
 
     /// <summary>The first pull request whose play test must say what is new in its look, and what locks it.</summary>
     public const int LooksAskedFrom = 186;
@@ -334,9 +337,9 @@ public static partial class PlayRules
             yield return $"{name}: the table has {told} countdowns, and the steps warn of {warned}";
         }
 
-        if (start.Steps.LastOrDefault(s => s.In is { } w && StepWalk.IsGame(w))?.Shared != Close)
+        if (start.Steps.LastOrDefault(s => s.In is { } w && StepWalk.IsGame(w))?.Shared is not (Close or Cross))
         {
-            yield return $"{name} does not end with the shared steps \"{Close}\"";
+            yield return $"{name} does not end with the shared steps \"{Close}\" or \"{Cross}\"";
         }
     }
 

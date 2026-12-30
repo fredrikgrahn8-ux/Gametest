@@ -1,4 +1,5 @@
 using Gametest.Logic.Outposts;
+using Gametest.Rules.Camera;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Gui;
@@ -62,6 +63,9 @@ public sealed class LeavingFacts
     /// <summary>Whether the card is up and nothing counts yet.</summary>
     public bool IsUp { get; private set; }
 
+    /// <summary>Whether Esc is the way out's own now: the card is up, as it also is while an ask waits for its answer, or it counts.</summary>
+    public bool TakesEscape => IsUp || Counts;
+
     private bool Counts => now is { SecondsHere: >= 0, LeavesAt: > 0 };
 
     /// <summary>Takes what the server says. The card goes when it begins to count, and for one who is down.</summary>
@@ -106,6 +110,16 @@ public sealed class LeavingFacts
         }
     }
 
+    /// <summary>A press of a mouse button is one of these only where something comes of it, on a window: to turn the view is to look round, and one leaves all the same.</summary>
+    /// <param name="does">What the press does.</param>
+    public void Press(MouseDoes does)
+    {
+        if (does == MouseDoes.OnWindow)
+        {
+            Press("Left");
+        }
+    }
+
     /// <summary>
     /// Whether the server lets one who has come back shoot yet, as it asks itself (<c>Cell.Fire</c>): a shot is of the coming turn.
     /// </summary>
@@ -113,7 +127,7 @@ public sealed class LeavingFacts
     /// <returns>True for one who has not come back.</returns>
     public bool MayShoot(uint turn) => now is null || turn + 1 >= now.ReadyAt;
 
-    /// <summary>The card goes: a click, a step, or the player is down. What counts goes on counting.</summary>
+    /// <summary>The card goes: a step, the backpack is opened, or the player is down. What counts goes on counting.</summary>
     public void Close() => (IsUp, heldSinceMs, askedAtMs) = (false, null, null);
 
     /// <summary>

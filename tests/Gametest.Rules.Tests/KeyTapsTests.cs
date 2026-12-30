@@ -76,6 +76,32 @@ public class KeyTapsTests
         Assert.False(taps.Pressed(E, false));
     }
 
+    // Another key's event must come after it: it is taken there and then, and is no press once more when the picture is made, held on or let go.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhatIsTakenBeforeThePictureIsPressedOnce(bool isHeldOn)
+    {
+        Assert.False(taps.Takes(H));
+        taps.WentDown(H);
+        Assert.True(taps.Takes(H));
+        Assert.False(taps.Takes(H));
+        taps.NextFrame();
+        Assert.False(taps.Pressed(H, isHeldOn));
+        taps.NextFrame();
+        Assert.False(taps.Pressed(H, false));
+        taps.WentDown(H);
+        taps.NextFrame();
+        Assert.True(taps.Pressed(H, true));
+
+        // Taken, and pressed once more within the same picture.
+        taps.WentDown(H);
+        Assert.True(taps.Takes(H));
+        taps.WentDown(H);
+        taps.NextFrame();
+        Assert.True(taps.Pressed(H, true));
+    }
+
     [Fact]
     public void TheKeyEAnswersATapOfNoLengthOnce()
     {

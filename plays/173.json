@@ -6,6 +6,7 @@
   "intro": "Den öppna silon står nu som en låda intill din ryggsäck, och du drar malm och saker mellan dem med musen. Det du inte vill ha kastar du för gott. Inget läggs längre på marken: tangenten *G* är borta. Det är 4 meningar i två starter, ungefär nio minuter. En person räcker: du styr båda fönstren.",
   "unlocks": "Därefter kan den här delen mergas. Efter den kommer bytet mellan två spelare, och då försvinner också [R].",
   "english": "*The open silo stands as a box beside the backpack, and what one does not want is thrown away for good.* Two starts. One person plays both windows.",
+  "played": { "date": "2026-12-28", "says": "alla 4 meningar håller." },
   "system": "Windows",
   "machine": "Windows (Ryzen 5 5600G)",
   "who": "the silo as a box (#$PR)",
