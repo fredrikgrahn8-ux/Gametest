@@ -59,6 +59,9 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | After a server falls in a fight, a few shots some seconds old are shown as new. To mend before combat part 7 | #175 (combat part 4) |
 | One who wakes after calling for help might be held in place; reasoned out, never seen | combat part 3 (#172) |
 | One who falls in a half-metre strip far from where one wakes can be put back where they fell (every fifth player); reckoned, not tried | combat part 3 (#172) |
+| The name of a thing that lies on the ground is drawn right through the line of key 1, as the torch's in `silo-two` | the weapon rule's two windows |
+| The words at the top of the screen lie over the frame of the one who is marked, when the camera looks steeply down on somebody far off | the weapon rule's two windows |
+| For about half a second after the work is let go the others see the weapon at the eye with the torch still in the other hand | the weapon rule's two windows |
 | Mouse controls, not merged yet: one Esc with the log-out card up also drops a held thing; a click counts while the right button is still held from a press on a window | the mouse's reviews |
 | Mouse controls, not merged yet: with two backpacks in reach E takes the nearest; with a thing marked, a held E does not go on to one's own next step | the mouse's reviews |
 
