@@ -143,6 +143,7 @@ public partial class Match
     }
 
     // A person is marked as Tab does it, and all else in this window alone, beside the person. A click on nothing loses nothing, nor does one on who is marked already.
+    // A Tab of the same picture that came before the click is heard before it, as before Esc.
     private void Clicks(Pointed on, long now)
     {
         switch (on.Kind)
@@ -150,6 +151,11 @@ public partial class Match
             case PointedKind.Nothing:
                 return;
             case PointedKind.Player:
+                if (Plays && taps.Takes("mark"))
+                {
+                    PressMark(now);
+                }
+
                 if (markHeld.Click(on.Id, now) is not { } mark)
                 {
                     return;

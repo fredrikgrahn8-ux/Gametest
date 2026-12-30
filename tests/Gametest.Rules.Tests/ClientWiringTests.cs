@@ -436,7 +436,7 @@ public partial class ClientWiringTests
         Assert.Equal(1, MatchFiles.Sum(f => f.Split(" Clicks(pressedOn, now);").Length - 1));
 
         var clicks = InMouse("private void Clicks(Pointed on, long now)");
-        InOrder(clicks, ["case PointedKind.Nothing:\n                return;", "case PointedKind.Player:\n                if (markHeld.Click(on.Id, now) is not { } mark)\n                {\n                    return;\n                }", "connection?.SendReliable(mark);", "case var _ when !thingMark.Click(on, now):\n                return;", "PressThatMarks();", "screenAtMs = 0;", "{(on.Kind == PointedKind.Player ? \"asks to mark\" : \"marks\")}"]);
+        InOrder(clicks, ["case PointedKind.Nothing:\n                return;", "case PointedKind.Player:\n", "                if (markHeld.Click(on.Id, now) is not { } mark)\n                {\n                    return;\n                }", "connection?.SendReliable(mark);", "case var _ when !thingMark.Click(on, now):\n                return;", "PressThatMarks();", "screenAtMs = 0;", "{(on.Kind == PointedKind.Player ? \"asks to mark\" : \"marks\")}"]);
         Assert.DoesNotContain("pointed", clicks, StringComparison.Ordinal);
         Assert.Contains("private void PressThatMarks() => leaving.Press(\"Left\");", Leaving, StringComparison.Ordinal);
         Assert.Equal(1, MatchFiles.Append(Leaving).Sum(f => f.Split("PressThatMarks();").Length - 1));
@@ -764,6 +764,11 @@ public partial class ClientWiringTests
         Assert.Contains("if (Tapped(\"mark\"))\n            {\n                PressMark((long)now);\n            }", Match.ReplaceLineEndings("\n"), StringComparison.Ordinal);
         Assert.Contains("private void PressMark(long now) => connection?.SendReliable(markHeld.Press(now));", Match, StringComparison.Ordinal);
     }
+
+    // A click is heard at its event too: a Tab after it would else let go of the one who was just clicked.
+    [Fact]
+    public void TabAndAClickComeInTheOrderTheyWerePressed() =>
+        InOrder(InMouse("private void Clicks(Pointed on, long now)"), ["case PointedKind.Player:\n                if (Plays && taps.Takes(\"mark\"))\n                {\n                    PressMark(now);\n                }", "markHeld.Click(on.Id, now)"]);
 
     // What of a square is clear of the question is read, and the corners round one that it covers a part of would be loose pieces beside it.
     [Fact]
