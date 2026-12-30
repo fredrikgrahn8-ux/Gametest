@@ -111,10 +111,11 @@ public class WeaponListTests
         Assert.All(told, word => Assert.Contains(word, message, StringComparison.Ordinal));
     }
 
-    private static string Root()
+    /// <summary>The repository's own folder.</summary>
+    internal static string Root()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "trial", "weapons")))
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "trial", "carbine")))
         {
             dir = dir.Parent;
         }
