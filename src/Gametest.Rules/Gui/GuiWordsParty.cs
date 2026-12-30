@@ -172,7 +172,7 @@ public static partial class GuiWords
 
     /// <summary>"Player 1 takes aim": for a heavy shot at the player, which goes in a second or so.</summary>
     /// <param name="place">Whose, 0 when it is not known.</param>
-    public static string TakesAim(byte place) => Capital(NameOf(place)) + " takes aim";
+    public static string TakesAim(byte place) => NameFirst(place) + " takes aim";
 
     /// <summary>"1.0 s", for what is over in a moment.</summary>
     /// <param name="seconds">The seconds left.</param>

@@ -1,6 +1,7 @@
 using Gametest.Client.Gui;
 using Gametest.Logic;
 using Gametest.Rules.Bodies;
+using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
 using Godot;
 
@@ -84,7 +85,7 @@ public partial class Player : Node3D
         }
 
         said = (named, doing, Number);
-        Label.Text = named ?? (doing.Length == 0 ? $"player {Number}" : $"player {Number}\n{doing}");
+        Label.Text = named ?? NamesOver.OnTheOldScreen(Number) + (doing.Length == 0 ? string.Empty : $"\n{doing}");
     }
 
     // Found once: it is asked for in every picture.

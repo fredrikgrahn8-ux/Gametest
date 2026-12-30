@@ -3202,3 +3202,17 @@ Alt: Target AtTarget {22} 72 % (line 72) // Your aim at Player 2. This is the sh
 Alt: Self BottomLeft {15} Suit 100 % (line 100) // It takes the hits. When it is spent, the body takes them.
 Alt: Ability BottomRight {20} [1] Controlled Burst, ready, 21, a third more or less by chance // Hits hardest when your aim is at 100 %.
 Alt: Ability BottomRight {24} [2] Covering Fire, ready, 90, a third more or less by chance // Stand still to aim. Whoever it hits can only walk for 2 seconds.
+== in a fight, the salvager has raised the weapon
+new: Target AtTarget {22} 72 % (line 72) // Your aim at the salvager. This is the share of full damage your shot does, not the chance to hit.
+new: Self BottomLeft {15} Suit 100 % (line 100) // It takes the hits. When it is spent, the body takes them.
+new: Notice Danger {19} Someone aims at you // The better their aim, the more a hit hurts. Get more than 100 m away.
+new: Dots BottomRight {0} [Alt] 1, 2 (more)
+known: Target AtTarget {2} 72 % (line 72) (more)
+known: Self BottomLeft {3} Suit 100 % (line 100) (more)
+known: Notice Danger {4} Someone aims at you (more)
+known: Dots BottomRight {0} [Alt] 1, 2 (more)
+Alt: Target AtTarget {22} 72 % (line 72) // Your aim at the salvager. This is the share of full damage your shot does, not the chance to hit.
+Alt: Self BottomLeft {15} Suit 100 % (line 100) // It takes the hits. When it is spent, the body takes them.
+Alt: Notice Danger {19} Someone aims at you // The better their aim, the more a hit hurts. Get more than 100 m away.
+Alt: Ability BottomRight {20} [1] Controlled Burst, ready, 21, a third more or less by chance // Hits hardest when your aim is at 100 %.
+Alt: Ability BottomRight {24} [2] Covering Fire, ready, 90, a third more or less by chance // Stand still to aim. Whoever it hits can only walk for 2 seconds.

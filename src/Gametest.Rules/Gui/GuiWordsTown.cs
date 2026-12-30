@@ -106,13 +106,13 @@ public static partial class GuiWords
     public const string FromAnyone = "from anyone";
 
     /// <summary>"to Player 2's order".</summary>
-    public static string ToTheOrderOf(byte place) => place == 0 ? "to another's order" : Text($"to Player {place}'s order");
+    public static string ToTheOrderOf(byte place) => place == 0 ? "to another's order" : $"to {NameOf(place)}'s order";
 
     /// <summary>"8.0 cells to them".</summary>
     public static string CellsToThem(long wh) => OutpostText.Cells(wh) + " to them";
 
     /// <summary>Who is paid for it.</summary>
-    public static string DeliverForWhy(byte place) => (place == 0 ? "They took the order, so they are" : Text($"Player {place} took the order, and is")) + " paid. The counter pays you.";
+    public static string DeliverForWhy(byte place) => (place == 0 ? "They took the order, so they are" : NameFirst(place) + " took the order, and is") + " paid. The counter pays you.";
 
     /// <summary>What is left when the order is filled.</summary>
     public const string SellInstead = "Your ore can be sold at the counter.";
@@ -267,7 +267,7 @@ public static partial class GuiWords
 
     private static string Short(Told told) => told.StillShort > 0 ? Text($"{told.StillShort} still wanted") : "the order is filled";
 
-    private static string Who(byte place) => place == 0 ? "Another" : Text($"Player {place}");
+    private static string Who(byte place) => place == 0 ? "Another" : NameFirst(place);
 
     /// <summary>A buoy's call to all who are near it.</summary>
     private static (string Title, IReadOnlyList<string> Facts, string? Why)? Calls(BuoyCalls? call) => call is null ? null

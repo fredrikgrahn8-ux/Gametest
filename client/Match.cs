@@ -10,6 +10,7 @@ using Gametest.Logic.Work;
 using Gametest.Rules;
 using Gametest.Rules.Bodies;
 using Gametest.Rules.Camera;
+using Gametest.Rules.Fights;
 using Gametest.Rules.Gui;
 using Gametest.Rules.People;
 using Gametest.Rules.Protocol;
@@ -2243,7 +2244,8 @@ public partial class Match : Node3D
         var ownX = (int)Math.Round(x * 100f);
         var ownZ = (int)Math.Round(z * 100f);
         // A drawn node lies in the drawn frame, DrawShift off the world; WorldCm puts it back beside the own place.
-        var players = others.Select(o => (o.Key, ground.WorldCm(o.Value.Node.Position.X), ground.WorldCm(o.Value.Node.Position.Z)));
+        // He who keeps watch takes nothing.
+        var players = others.Where(o => o.Key != Watch.Id).Select(o => (o.Key, ground.WorldCm(o.Value.Node.Position.X), ground.WorldCm(o.Value.Node.Position.Z)));
         var to = ThingPick.NearestPlayer(players, ownX, ownZ);
         if (to == 0)
         {

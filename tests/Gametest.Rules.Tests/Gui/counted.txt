@@ -160,6 +160,7 @@ how | You go on working here while you play in the other window. Click here to s
 still "no room for the rest" | You have no room for the rest.
 still "no room for the rest" | You have no room, and only two things go with you.
 how | Your aim at Player #. This is the share of full damage your shot does, not the chance to hit.
+how | Your aim at the salvager. This is the share of full damage your shot does, not the chance to hit.
 how | Your alarm gives you away, for up to # s. A hill hides it only from buoys farther than # m.
 still "your backpack stays here" | Your backpack stays here, with your tools and ore.
 still "sell ore at the counter" | Your ore can be sold at the counter.
