@@ -251,7 +251,7 @@ public partial class Match
     private bool SoundCanFire(double secondsSince)
     {
         var nowMs = (long)Time.GetTicksMsec();
-        if (!markHeld.Holds(nowMs) || markHeld.Target is not { } target || outpost.RowsOpen || TownShots.Barred(lastYou?.Zone, target.State))
+        if (markHeld.ShotTarget(nowMs) is not { } target || outpost.RowsOpen || TownShots.Barred(lastYou?.Zone, target.State))
         {
             return false;
         }

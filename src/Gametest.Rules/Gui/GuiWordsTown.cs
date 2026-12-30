@@ -38,6 +38,9 @@ public static partial class GuiWords
     /// <summary>The heading of the open bank.</summary>
     public const string TheBank = "The bank";
 
+    /// <summary>The board with the outpost's orders, as it is named beside the pointer.</summary>
+    public const string TheBoard = "The board";
+
     /// <summary>What the locker is.</summary>
     public const string LockerWhy = "Choose what to bring. What you leave stays yours.";
 
@@ -162,6 +165,9 @@ public static partial class GuiWords
 
     /// <summary>"line buoy 7".</summary>
     public static string BuoyAt(byte id) => SensorText.Name(id);
+
+    /// <summary>"The valley buoy", "Line buoy 1": a buoy as it is named beside the pointer.</summary>
+    public static string TheBuoyAt(byte id) => Capital(SensorText.Name(id));
 
     /// <summary>"Sell 100 ore".</summary>
     public static string Sell(int ore) => Text($"Sell {ore} ore");

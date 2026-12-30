@@ -53,6 +53,26 @@ public partial class SectionTests
         Assert.Contains("no section", Section.Difference(test, "## What it does\n")!, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void TheSectionSaysIt()
+    {
+        static string Said(string? newLooks, int pull = PlayRules.LooksAskedFrom) => Section.Markdown(PlaySample.Asked(newLooks, pull));
+
+        const string two = """
+            [ { "what": "The door of the {silo}", "lockedBy": "baselines/scenes/silo/silo.png" },
+              { "what": "A new coat", "askedAgainAt": "G9" } ]
+            """;
+        Assert.Contains("\n\nNew in its look: nothing.\n\n", Said("[]"), StringComparison.Ordinal);
+        Assert.Contains(
+            "\n\nNew in its look: The door of the \"silo\". Locked by `baselines/scenes/silo/silo.png`.\n"
+            + "New in its look: A new coat. Not locked; asked again at G9.\n\n",
+            Said(two),
+            StringComparison.Ordinal);
+        IsReadByTheCheck(Said(two), 3);
+        Assert.Equal(Said(null, PlayRules.LooksAskedFrom - 1), Said("[]", PlayRules.LooksAskedFrom - 1));
+        Assert.DoesNotContain("New in its look", Said(null, PlayRules.LooksAskedFrom - 1), StringComparison.Ordinal);
+    }
+
     [GeneratedRegex("^```.*?^```$", RegexOptions.Multiline | RegexOptions.Singleline)]
     private static partial Regex Fence();
 

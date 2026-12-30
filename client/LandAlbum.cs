@@ -20,6 +20,7 @@ namespace Gametest.Client;
 /// What the people do is said with <c>does=Cuts,0.4,1</c> (what, how much of it is done, and whether it goes on), <c>other=</c> the same for the other, <c>act=Stoop</c>, <c>speed=</c> and <c>then=</c> for the speed when the picture is taken, <c>turn=</c> in degrees a second, <c>load=</c>, <c>tool=Torch</c>, <c>creeps</c>, <c>strolls</c> (both), <c>ready</c>
 /// and <c>aims</c>; <c>crowd=12</c> stands so many round the place; <c>view=round,metres,height,at</c> looks at the own player from so many degrees round its front, so far off and so high up, at a point so high, with so wide a lens if a fifth number says it, at what is so far before the player if there is a sixth, and at the other with <c>other</c>; <c>late</c> lets one more come beside the own player in the very moment that the picture is taken; and <c>strip=seconds</c> makes eight
 /// pictures of so long a time, after <c>wait=</c> seconds. <c>shot=Graze,150</c> is a shot of a fight from the own player at the other, so many milliseconds after the press, with what came of it, or <c>None</c>; with <c>spent</c> the other's suit is gone, and with <c>unseen</c> it is not seen who fired.
+/// <c>still</c> is for a picture that is to be the same each time, also where there is no graphics card (<see cref="DrawStill"/>): nothing is drawn before all has come, and the land's own ground, what grows on it and what lies beyond it are left out.
 /// </summary>
 internal sealed partial class LandAlbum : Node3D
 {
@@ -30,8 +31,17 @@ internal sealed partial class LandAlbum : Node3D
     private const int FramesToSettle = 24;
     private const int AveragesHeld = 4;
 
+    // A still picture: so many frames are drawn, and so long is each; and what has come is put in its place in so many steps more.
+    private const string StillWord = "still";
+    private const int StillFrames = 4;
+    private const double StillFrameSeconds = 1 / 30.0;
+    private const int StepsToPlace = 2;
+
     // No figure crouches yet: one that stands so deep in the ground is as low as one who does.
     private const float LowMetres = 0.78f;
+
+    // What takes a minute a frame without a graphics card, by its names in the land.
+    private static readonly string[] leftOutOfStill = ["Plants", "Fjord", "Beyond"];
 
     private readonly GroundView ground = new() { Name = "Ground" };
     private readonly Camera3D camera = new() { Name = "Camera", Current = true, Fov = 75 };
@@ -140,7 +150,7 @@ internal sealed partial class LandAlbum : Node3D
         FightHeft? heft = one.Heft == FightHeft.None ? null : one.Heft;
         shotView.Show(
             [new ShotSeenNow(one.IsUnseen ? 0 : 1, 2, 0, !one.IsUnseen, heft, ++shotsDrawn)], one.AgeMs,
-            new ShotStage(id => id == 1 ? from.MuzzleNow : null, id => id == 1 ? from.ChestNow : to.ChestNow, (_, muzzle, chest) => heft is null ? ShotWay.Share(Stops(), Cm(from.Position), Cm(to.Position), Cm(muzzle), Cm(chest)) : 1, _ => one.IsSpent), 1);
+            new ShotStage(id => id == 1 ? from.MuzzleNow : null, id => id == 1 ? from.ChestNow : to.ChestNow, (_, muzzle, chest) => heft is null ? ShotWay.Share(Stops(), Cm(from.Position), Cm(to.Position), Cm(muzzle), Cm(chest)) : 1, _ => one.IsSpent) { Barrel = id => id == 1 ? from.BarrelNow : null }, 1);
 
         double? Stops() => SolidWorld.Of(silo: true, outpost: true).StopsAt(Gametest.Logic.Ground.SmallWorld, Cm(from.Position).X, Cm(from.Position).Z, Cm(to.Position).X, Cm(to.Position).Z);
         (int X, int Z) Cm(Vector3 at) => (ground.WorldCm(at.X), ground.WorldCm(at.Z));
@@ -160,10 +170,13 @@ internal sealed partial class LandAlbum : Node3D
             var list = args.Last(a => a.StartsWith(ListOption, StringComparison.Ordinal))[ListOption.Length..];
             Directory.CreateDirectory(folder);
             PersonArmoury.All = args.LastOrDefault(a => a.StartsWith(WeaponOption, StringComparison.Ordinal))?[WeaponOption.Length..];
+            var lines = (await File.ReadAllLinesAsync(list)).Select(l => l.Split(' ', StringSplitOptions.RemoveEmptyEntries)).Where(w => w.Length > 5 && w[0][0] != '#').ToArray();
+            // From before the ground is there: one frame of the land alone would take a minute.
+            RenderingServer.RenderLoopEnabled = !lines.Any(w => w.Contains(StillWord));
             var heights = await Task.Run(() => GroundView.HeightBytes(GroundView.MatchSpacingCm));
             ground.Import(heights, GroundView.MatchSpacingCm, camera, vertexGrid: false);
             await land.GroundIsThere(heights);
-            foreach (var words in (await File.ReadAllLinesAsync(list)).Select(l => l.Split(' ', StringSplitOptions.RemoveEmptyEntries)).Where(w => w.Length > 5 && w[0][0] != '#'))
+            foreach (var words in lines)
             {
                 await Draw(tree, words, Path.Combine(folder, words[0] + ".png"));
             }
@@ -179,6 +192,8 @@ internal sealed partial class LandAlbum : Node3D
 
     private async Task Draw(SceneTree tree, string[] words, string path)
     {
+        var isStill = words.Contains(StillWord);
+        RenderingServer.RenderLoopEnabled = !isStill;
         var face = words[2].Split(':');
         now = ((uint)(((Number(face[0]) * 60) + Number(face[1])) * DayClock.DayLengthMs / 1440), words[3] switch { "fog" => 1, "rain" => 2, _ => 0 });
         var look = LandLooks.Of(words[1]) ?? throw new FormatException($"'{words[1]}' is no look");
@@ -240,6 +255,17 @@ internal sealed partial class LandAlbum : Node3D
             Put(people.Count, ground.WorldCm(by.X) / 100.0, ground.WorldCm(by.Z) / 100.0, 180, true);
         }
 
+        if (isStill)
+        {
+            for (var i = 0; i < StepsToPlace; i++)
+            {
+                await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            }
+
+            DrawStill(words[0], path);
+            return;
+        }
+
         var pictures = Given(words, "strip") is { } seconds ? (Count: 8, Each: Number(seconds) / 7) : (Count: 1, Each: 0);
         for (var i = 0; i < pictures.Count; i++)
         {
@@ -261,6 +287,41 @@ internal sealed partial class LandAlbum : Node3D
         if (words.Contains("measure"))
         {
             await Measure(tree, words[0]);
+        }
+    }
+
+    /// <summary>
+    /// One picture, of exactly so many frames of a set length, for the clouds go with the time that has been drawn. It is taken in one go: no step of the game comes between. The ground is as the old look has it, and no words stand over anything.
+    /// That the silo is there is said only when it is, in its own form and surfaces, and all that was to lie there in theirs.
+    /// </summary>
+    private void DrawStill(string name, string path)
+    {
+        var leftOut = leftOutOfStill.Select(n => land.FindChild(n, owned: false) as Node3D ?? throw new InvalidOperationException($"there is no {n} in the land"))
+            .Concat(FindChildren("*", nameof(Label3D), owned: false).Cast<Node3D>()).Where(n => n.Visible).ToArray();
+        ground.Dress(null);
+        SetSeen(false);
+        for (var i = 0; i < StillFrames; i++)
+        {
+            RenderingServer.ForceDraw(false, StillFrameSeconds);
+        }
+
+        using (var picture = GetViewport().GetTexture().GetImage())
+        {
+            picture.SavePng(path);
+        }
+
+        var there = !land.HasSilo ? "without the silo" : land.Unformed > 0 ? $"without the form of {land.Unformed} of its things" : "silo there";
+        GD.Print($"land: still {name} drawn, {StillFrames} frames, {there}");
+        // For the next line, which may be without the word.
+        SetSeen(true);
+        land.Surface!.Show(true);
+
+        void SetSeen(bool isSeen)
+        {
+            foreach (var one in leftOut)
+            {
+                one.Visible = isSeen;
+            }
         }
     }
 

@@ -43,7 +43,7 @@ public partial class Match
             if (fight is not null)
             {
                 AddChild(shotView = new ShotView { Name = "Shots" });
-                shotStage = new ShotStage(id => NodeOf(id)?.MuzzleNow, id => NodeOf(id)?.ChestNow, ShareOfWay, IsSpent);
+                shotStage = new ShotStage(id => NodeOf(id)?.MuzzleNow, id => NodeOf(id)?.ChestNow, ShareOfWay, IsSpent) { Barrel = id => NodeOf(id)?.BarrelNow };
             }
 
             return true;
@@ -81,6 +81,7 @@ public partial class Match
     private FightRefusal WhyNot(long now) =>
         !leaving.MayShoot(serverTurn) ? FightRefusal.Pause
         : downed ? FightRefusal.Down
+        : HandsAreBusy ? FightRefusal.HandsBusy
         : Signature.MovementFromSpeed((int)Math.Round(OwnSpeed() * 100)) == Movement.Running ? FightRefusal.Runs
         : !markHeld.Holds(now) ? FightRefusal.NobodyMarked
         : FightRefusal.None;
@@ -90,6 +91,7 @@ public partial class Match
     private FightRefusal WhyNotAim(long now) =>
         !leaving.MayShoot(serverTurn) ? FightRefusal.Pause
         : downed ? FightRefusal.Down
+        : HandsAreBusy ? FightRefusal.HandsBusy
         : !markHeld.Holds(now) ? FightRefusal.NobodyMarked
         : Asked() != Vector2.Zero ? FightRefusal.Moves
         : FightRefusal.None;
@@ -109,7 +111,7 @@ public partial class Match
             if (!fight.IsHeavy(shown.Ability))
             {
                 shotsShown += shown.Went ? 1 : 0;
-                shots.Own(shown, OwnId, markHeld.Target?.PlayerId ?? 0, now);
+                shots.Own(shown, OwnId, markHeld.FiredAt(now), now);
             }
 
             says.Take(shown, now);

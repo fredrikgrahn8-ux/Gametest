@@ -35,6 +35,7 @@ public static class WorkReach
             Deed.Unlocks => new HandsFor(InHand.Tool, false, true, true),
             Deed.Kneels or Deed.Lifts => isFar ? new HandsFor(InHand.Tool, false, true, true) : new HandsFor(InHand.Weapon, true, true, false),
             Deed.Lies => new HandsFor(InHand.Weapon, false, true, false),
+            _ when seen.HandsBusy => new HandsFor(InHand.Weapon, false, true, false),
             _ when seen.Aims || seen.Ready => default,
             _ => new HandsFor(seen.Hand, false, seen.Hand != InHand.Weapon, false),
         };

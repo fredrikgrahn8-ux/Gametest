@@ -27,25 +27,29 @@ public sealed partial class Cell
             WorkStep = (byte)((step?.Index ?? -1) + 1),
             WorkGoes = goes,
             WorkJob = step is null ? (byte)0 : (byte)JobKindOf(CurrentJob),
-            Hands = (byte)InHandsOf(member, step is not null, goes && step!.Needs == 2),
+            Hands = (byte)InHandsOf(copy.PlayerId, member, step is not null, goes && step!.Needs == 2),
         };
     }
 
-    // The load of a lift that goes on; the carbine while a shot shows; the tool in the tool hand; and else the carbine, but
-    // nothing for one who works a step without its tool.
-    private HandsHold InHandsOf(Member member, bool works, bool lifts)
+    // The load of a lift that goes on. Whoever works or has the hands in something has let go of the carbine, also just after a shot:
+    // at a step of his own he has the tool in the tool hand or nothing, and else nothing. Whoever has the hands free has the carbine
+    // while a shot shows, the tool in the tool hand, and else the carbine.
+    private HandsHold InHandsOf(int playerId, Member member, bool works, bool lifts)
     {
         if (lifts)
         {
             return HandsHold.Load;
         }
 
-        var tool = member.Gear.In(GearPlace.Tool);
-        return TurnsSince(member.ShotTurn, Turn) < AimedShot.ShowsForTurns ? HandsHold.Carbine
-            : tool >= 1 && KindOf(tool) == ThingKind.Torch ? HandsHold.Torch
-            : tool >= 1 ? HandsHold.Tool
-            : works ? HandsHold.Nothing
-            : HandsHold.Carbine;
+        var inHand = member.Gear.In(GearPlace.Tool) is not (>= 1 and var id) ? (HandsHold?)null
+            : KindOf(id) == ThingKind.Torch ? HandsHold.Torch
+            : HandsHold.Tool;
+        if (works || HandsAreBusy(playerId, member))
+        {
+            return works ? inHand ?? HandsHold.Nothing : HandsHold.Nothing;
+        }
+
+        return TurnsSince(member.ShotTurn, Turn) < AimedShot.ShowsForTurns ? HandsHold.Carbine : inHand ?? HandsHold.Carbine;
     }
 
     // Whether the receiver sees the other now, by its heat or its light in a clear line.

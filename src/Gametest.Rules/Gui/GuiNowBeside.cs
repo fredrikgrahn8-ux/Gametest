@@ -42,10 +42,13 @@ public static partial class GuiNow
             ? [new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.ThrowAway, [], null, null) { Slot = Spots.Throw }]
             : [];
 
-    // The question stands where the chosen one's line does, and says what is gone for good with it.
-    private static (GuiItem Item, long? ThenG) OfQuestion(BagSlotHere slot, long weighsG) => (
-        new(GuiKind.Bag, GuiPlace.Bag, DoKey, GuiWords.ThrowAwayAsks, [GuiWords.WhatIsLost(slot)], null, null) { Action = GuiWords.Yes, Does = GuiDo.ThrowAway },
-        weighsG - WeighsG(slot, slot.Count));
+    // The question says what is gone for good, and has its two buttons after it. It names no key: only a click answers it.
+    private static IEnumerable<GuiItem> OfQuestion(BagSlotHere slot) =>
+    [
+        new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.ThrowAwayAsks, [GuiWords.WhatIsLost(slot)], null, null) { Does = GuiDo.ThrowAway },
+        new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.Confirm, [], null, null) { Slot = Spots.Confirm },
+        new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.Decline, [], null, null) { Slot = Spots.Decline },
+    ];
 
     // With something beside the bag E carries over, and puts nothing in the hand or on. A pile and a square of ore go whole. The
     // charge stands with the name, so that there are two facts and no more. What the bag weighs then is said of what goes, and not of

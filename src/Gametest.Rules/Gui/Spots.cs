@@ -1,5 +1,15 @@
 namespace Gametest.Rules.Gui;
 
+/// <summary>What the two buttons of a question answer. No key gives the first (<see cref="Spots.AnswerOf"/>).</summary>
+public enum BoxAnswer
+{
+    /// <summary>Yes: what cannot be taken back is done.</summary>
+    Confirm,
+
+    /// <summary>No: everything is as it was.</summary>
+    Decline,
+}
+
 /// <summary>
 /// The squares that can be pointed at while the bag is open, in one count, so that what is under the pointer, what is chosen and
 /// what is held is always one number. From 0 up they are the bag's own (<see cref="BagSlots"/>). The places on the body have -3 and
@@ -15,6 +25,26 @@ public static class Spots
 
     /// <summary>The line under the bag that throws away what is let go there.</summary>
     public const int Throw = -300;
+
+    /// <summary>The button that says yes to a question. The buttons have the places from here down.</summary>
+    public const int Confirm = -301;
+
+    /// <summary>The button that says no.</summary>
+    public const int Decline = -302;
+
+    /// <summary>What a click answers the question whether something is thrown away: the only way to a yes to it.</summary>
+    /// <param name="clicked">The button that was clicked (<see cref="BagHand.Clicked"/>), or null for none.</param>
+    /// <returns>The answer; null for what is none of the question's two buttons.</returns>
+    public static BoxAnswer? AnswerOf(int? clicked) => clicked switch
+    {
+        Confirm => BoxAnswer.Confirm,
+        Decline => BoxAnswer.Decline,
+        _ => null,
+    };
+
+    /// <summary>Whether a place is a button, which is clicked and never lifted.</summary>
+    /// <param name="spot">The place.</param>
+    public static bool IsButton(int spot) => spot <= Confirm;
 
     /// <summary>Whether a square is one of the bag's own.</summary>
     /// <param name="spot">The square.</param>

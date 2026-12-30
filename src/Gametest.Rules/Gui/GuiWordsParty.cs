@@ -222,6 +222,7 @@ public static partial class GuiWords
     {
         FightRefusal.Runs => "Not while you run",
         FightRefusal.NobodyMarked => "Nobody is marked",
+        FightRefusal.HandsBusy => "Not while you work",
         FightRefusal.Moves => "Stand still to aim",
         FightRefusal.Broke => "You moved",
         FightRefusal.Stopped => "No clear shot",

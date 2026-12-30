@@ -85,6 +85,20 @@ public class GuiKeysTests
         IReadOnlyList<GuiItem> AtTheRest() => GuiNow.Of(state with { E = key.Held }, Learned.Nothing, false);
     }
 
+    // A question ends a hold for good: neither under it nor when it is answered does the key work on.
+    [Fact]
+    public void AHoldEndsAtAQuestion()
+    {
+        var state = new GuiState { BagOpen = true, Ore = 75, ChosenSlot = 0, ThrowsAway = new(0, null, 50, 0) };
+        var key = new EKey();
+        Look(key, true, GuiDo.Work, nowMs: 1_000);
+        Assert.True(key.Works);
+        Assert.Equal(GuiDo.None, key.Look(down: true, GuiNow.Of(state, Learned.Nothing, false), state, 2_000));
+        Assert.Equal((false, EHeld.Over), (key.Works, key.Held));
+        Look(key, true, GuiDo.Work, nowMs: 3_000);
+        Assert.False(key.Works);
+    }
+
     // A comrade fetches the rest while the key is still down: the card is then the lock's repair, which nobody has pressed for.
     [Fact]
     public void AHoldStoppedAtTheOreDoesNotWakeForTheRepair()
@@ -307,7 +321,8 @@ public class GuiKeysTests
         var pack = new GuiState { BagOpen = true, Carried = [new(CellThings.Pack, GearPlace.None)], ChosenSlot = 0 };
         Assert.Equal(GuiDo.None, Does(pack));
         Assert.Equal(GuiDo.Cross, Does(pack with { Beside = new(BesideKind.Silo, []) }));
-        Assert.Equal(GuiDo.ThrowAway, Does(pack with { ThrowsAway = new(0, CellThings.Pack, 1, 0) }));
+        Assert.Equal(GuiDo.None, Does(pack with { ThrowsAway = new(0, CellThings.Pack, 1, 0) }));
+        Assert.Equal(GuiDo.None, Does(pack with { ThrowsAway = new(0, CellThings.Pack, 1, 0), Beside = new(BesideKind.Silo, []) }));
         Assert.Equal(GuiDo.OpenBeside, Does(new() { Silo = new(4, WorkWay.Fast, 0) { Holds = 0, Inside = 1 } }));
         Assert.Equal(GuiDo.None, Does(new() { Silo = new(1, WorkWay.Fast, Silo.Ore) { Pause = JobPause.OutOfReach } }));
         Assert.Equal(GuiDo.None, Does(new() { Silo = new(4, WorkWay.Fast, 0) }));
@@ -423,6 +438,20 @@ public class GuiKeysTests
         Assert.Equal(default, One(1_300, others, Marked));
     }
 
+    // Whoever is marked has the corners beside the open bag too, and no more: 1 does there what it did, which is no shot.
+    [Fact]
+    public void WithTheBagOpenOneFiresAtNobodyMarked()
+    {
+        var sees = new ClientSees { WorldAtMs = null, E = EHeld.No, NowMs = 10_000, TargetId = 9, AimPercent = 100, Others = [new(9, 3, 0, -5_000)] };
+        IReadOnlyList<GuiItem> Of(ClientSees at) => GuiNow.Of(GuiMatch.StateOf(at), Learned.Nothing, false);
+        Assert.True(new NumberKeys().Look(true, false, false, false, Of(sees), 10_000).Fires);
+
+        var open = Of(sees with { BagOpen = true });
+        Assert.Contains(open, i => i.Kind == GuiKind.Marked);
+        Assert.DoesNotContain(open, i => i.Kind == GuiKind.Target);
+        Assert.Equal(default, new NumberKeys().Look(true, false, false, false, open, 10_000));
+    }
+
     // And the row says so: beside a countdown that has no use for 1 it is there and orange, and just after a spent press it is not.
     [Fact]
     public void TheShotIsOrangeWhereOneFiresAndNowhereElse()
@@ -476,6 +505,60 @@ public class GuiKeysTests
         Assert.True(open[0].Now);
         Assert.Equal(WheelDo.Zoom, GuiKeys.Wheel(On(new())));
         Assert.Equal(WheelDo.Zoom, GuiKeys.Wheel(On(new() { Silo = counts.Silo! with { ByItself = true, Working = true } })));
+    }
+
+    // All that Esc can close, up at once and somebody marked: what lies on top goes, one a press, then the mark, and last it is the way out.
+    [Fact]
+    public void OnePressClosesOneThing()
+    {
+        var (holds, asks, beside, rows, bag, marked) = (true, true, true, true, true, true);
+        var did = new List<EscDoes>();
+        for (var i = 0; i < 7; i++)
+        {
+            did.Add(GuiKeys.Esc(false, holds, asks, beside, rows, bag, marked));
+            _ = did[^1] switch
+            {
+                EscDoes.LetsGo => holds = false,
+                EscDoes.Declines => asks = false,
+                EscDoes.ShutsBeside => beside = false,
+                EscDoes.ShutsRows => rows = false,
+                EscDoes.ShutsBag => bag = false,
+                EscDoes.Unmarks => marked = false,
+                _ => false,
+            };
+        }
+
+        Assert.Equal([EscDoes.LetsGo, EscDoes.Declines, EscDoes.ShutsBeside, EscDoes.ShutsRows, EscDoes.ShutsBag, EscDoes.Unmarks, EscDoes.WayOut], did);
+    }
+
+    // The card that is up is what Esc takes away, and what counts is what it stops: the mark is as it was.
+    [Fact]
+    public void TheWayOutComesFirstWhenItIsUp()
+    {
+        Assert.Equal(EscDoes.WayOut, GuiKeys.Esc(true, false, false, false, false, false, marked: true));
+        Assert.Equal(EscDoes.WayOut, GuiKeys.Esc(true, true, true, true, true, true, true));
+
+        var held = new MarkHeld();
+        held.Click(7, 0);
+        Assert.Equal(EscDoes.WayOut, GuiKeys.Esc(true, false, false, false, false, false, held.Holds(10)));
+        Assert.True(held.Holds(10));
+    }
+
+    [Fact]
+    public void WithNothingMarkedItIsTheWayOut()
+    {
+        Assert.Equal(EscDoes.WayOut, GuiKeys.Esc(false, false, false, false, false, false, false));
+        Assert.Equal(EscDoes.Unmarks, GuiKeys.Esc(false, false, false, false, false, false, true));
+    }
+
+    // A key that is held repeats, and the engine tells of a repeat as a press of the action only where it is asked for: nowhere is it.
+    [Fact]
+    public void AHeldEscClosesNoMore()
+    {
+        var match = ClientProject.RepoFile("client", "Match.cs");
+        Assert.Equal(2, match.Split("\"release_mouse\"").Length);
+        Assert.Contains("case not null when @event.IsActionPressed(actionNames[\"release_mouse\"]):", match, StringComparison.Ordinal);
+        Assert.All(ClientProject.Code(), f => Assert.DoesNotContain("allowEcho", f.Text, StringComparison.Ordinal));
     }
 
     [Fact]

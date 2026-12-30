@@ -20,7 +20,8 @@ public sealed partial class Cell
     /// How many turns a press at a run waits for states that show a run no more, and a press on a heavy for states that show no step at
     /// all, before it is refused; at most as long as any press is kept. How fast one goes is reckoned from states that have come, and
     /// those are up to a tenth of a second old and more when the line is slow: whoever stops and fires in the same movement would else
-    /// be refused for what he did before it.
+    /// be refused for what he did before it. Whoever lets go of what he works at and fires has the same turns, for the same reason
+    /// (<see cref="HandsAreBusy(int)"/>).
     /// </summary>
     public const int StopsTurns = 3;
 
@@ -56,9 +57,10 @@ public sealed partial class Cell
     /// file's time for it (<see cref="FightFigures.PressKeptTurns"/>), waits there until it can go, and so does one at somebody who is
     /// on his way between two servers. One who still runs, or moves at all when it is a heavy he presses, as far as is known here, has
     /// <see cref="StopsTurns"/> to be seen to have stopped, and so has one who presses a heavy and has just come here, of whom nobody
-    /// knows yet how he moves. Whatever else is pressed meanwhile is refused and forgotten. An ability that is not open is refused as
-    /// such and never stands in the way of another. A logout that was asked for is broken off, whatever comes of the press. Ignored
-    /// without <see cref="Fight"/> and for one who is not a member.
+    /// knows yet how he moves; and one whose hands are at work (<see cref="HandsAreBusy(int)"/>) to be seen to have let go. Whatever else is
+    /// pressed meanwhile is refused and forgotten. An ability that is not open is refused as such and never stands in the way of
+    /// another. A logout that was asked for is broken off, whatever comes of the press. Ignored without <see cref="Fight"/> and for one
+    /// who is not a member.
     /// </summary>
     /// <param name="playerId">The player.</param>
     /// <param name="ability">A <see cref="FightAbility"/> as a byte; it may be a number nobody knows.</param>
@@ -212,10 +214,15 @@ public sealed partial class Cell
             why = FightRefusal.Moves; // whoever runs is told so too: to run no more is not enough
         }
 
-        var until = press.Turn + (uint)figures.PressKeptTurns;
-        if (why is FightRefusal.Runs or FightRefusal.Moves)
+        if (why is not (FightRefusal.NoSuchAbility or FightRefusal.Down) && HandsAreBusy(playerId))
         {
-            // He may have stopped just now: it waits to be seen, unless something else holds it longer than it is kept.
+            why = FightRefusal.HandsBusy;
+        }
+
+        var until = press.Turn + (uint)figures.PressKeptTurns;
+        if (why is FightRefusal.Runs or FightRefusal.Moves or FightRefusal.HandsBusy)
+        {
+            // He may have stopped or let go just now: it waits to be seen, unless something else holds it longer than it is kept.
             var stops = press.Turn + (uint)Math.Min(StopsTurns, figures.PressKeptTurns);
             return turn < stops && GoesFrom(playerId, press.Ability) <= until ? null : why;
         }

@@ -1,8 +1,9 @@
 # Proposals for the next roadmap
 
 This file collects what should go into the **next** roadmap, so that nothing the owner has said yes to is lost in a
-morning report or a commit message. Nothing in it is built, and nothing in it is approved until the owner approves
-the roadmap it ends up in.
+morning report or a commit message. Apart from *Waiting for the concept* and *Done since*, nothing in it is built,
+and nothing in it is approved until the owner approves the roadmap it ends up in. *Waiting for the concept* holds
+what is decided already.
 
 A small fault or wish that is not mended in the pull request where it was found is written here in that same pull
 request, or in the next status pull request. `tools/owner-notes.sh` says which of the owner's notes are missing.
@@ -17,6 +18,33 @@ request, or in the next status pull request. `tools/owner-notes.sh` says which o
 
 A proposal moves out of this file when a roadmap that holds it is approved. Its line here then names that roadmap.
 What has been done moves to *Done since* at the end, with the pull request that did it.
+
+## Waiting for the concept
+
+[The game concept](game-concept.md) is locked and is changed only by a pull request of its own. A decision that
+changes it is written here in the same pull request that builds it, or in the next status pull request. The rows are
+decided already: they wait only for the concept's words. A row marked *perhaps* may turn out to need none. When the
+concept has taken a row in, the row moves to *Done since*.
+
+| What was decided | When and where | Concept | Built? |
+|---|---|---|---|
+| The breaching tool and the cutting torch each have two named abilities, a first draft (proposal 2 below) | Approved on 20 December 2026 with the roadmap of batches 21 to 37; said in the conversation | 3.8, which says the table is not written | Yes, batches 30 and 32 |
+| Players put nothing down on the ground: a thing goes from the backpack into an opened box, to another player by trade, or is gone. The exceptions: the backpack stays where someone falls, and big loads may be set down once there are vehicles | [The owner's reply on #165](https://github.com/fredrikgrahn8-ux/Gametest/pull/165#issuecomment-8129335674), 27 December 2026, and said in the conversation on 27 December 2026 | 7.3, perhaps | Yes, #173; trade is not built |
+| A thing can be thrown away for good, after a question that only a click can confirm | The same reply on #165, 27 December 2026 | 3.5 (where does the thing end?), perhaps | Yes, #173 |
+| Players trade in one window: both lay things in and both press a button that turns green. A gift is a trade with one side empty. No trade in a fight | Said in the conversation on 27 December 2026 | 7.3 or 8, perhaps | No |
+| When the silo is fully open nothing moves to the players by itself: it stands open and each takes what they want | [The owner's reply on #173](https://github.com/fredrikgrahn8-ux/Gametest/pull/173#issuecomment-8163616839), 28 December 2026 | 3.8, perhaps | No |
+| One can turn the view and look around while holding the work button. The new words for the concept are approved | Said in the conversation on 28 December 2026 | 3.8, *Hold to work, release to look around* | No |
+| A weapon cannot be drawn while one is busy with something: a person in town, a box, the bank, the silo, the board or a trade | Said in the conversation on 28 December 2026 | 3.7 or 3.8, perhaps | No |
+| *Covering Fire* slows whoever it hits to a walk for three seconds. The owner doubted that every heavy shot of every weapon should slow, so which others do is asked for each. One who was just slowed cannot be slowed again at once | Said in the conversation on 29 December 2026 | 3.7 | No |
+| One fires at a walk and a jog, not at a run. At a run the only shots are the pistol's two small ones | Said in the conversation on 26 December 2026 | 3.7, *One fights on the move* | Partly, #174: a run is refused; the pistol is not built |
+| Something high stops every shot. Something low helps the one who stands close behind it | Said in the conversation on 26 December 2026 | 3.7, *Cover holds, and protects by what it is*, perhaps | Partly: high things stop every shot; what low things take is not built |
+| There is chance in combat: what a hit takes varies by up to 35 per cent either way. (The fixed rule against chance names crafting, field work and gear, not combat) | Said in the conversation on 26 December 2026 | 3.7, *The damage* | Yes, #174 |
+| Critical hits come after the first fight. A critical hit needs a full lock, and is then a throw, likelier against one who is overheated or is hit from the side or behind. It hits harder. The figures are first values | Said in the conversation on 26 and 27 December 2026 | 3.7, *The damage* | No |
+| Falling costs nothing where one practises: one stands up again and is whole | Said in the conversation on 26 December 2026 | 7.6, perhaps | Yes, #172 |
+| In a fight one's own suit is always shown, and the warning "Someone aims at you" goes away after some seconds | Said in the conversation on 28 December 2026 | 3.7, the helmet's warning, perhaps | Yes, #175 |
+| Nobody runs backward: going backward one walks or jogs | Said in the conversation on 26 December 2026 | 3.1, the paces, perhaps | Yes, #159 |
+| Telling players apart at long range is not a goal | Said in the conversation on 26 December 2026 | 7.3, *Appearance tells*, 17.4 and 17.5, perhaps | Nothing to build |
+| The light, medium and heavy suits are built on the same base suit; weight is shown by more and heavier plates | [The owner's reply on #168](https://github.com/fredrikgrahn8-ux/Gametest/pull/168#issuecomment-8145500728), 28 December 2026 | 7.3, *Three weight classes*, and 17.3, *Suit and clothes*, perhaps | No |
 
 ## Proposals the owner has said yes to
 
@@ -51,6 +79,7 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | A burst of one's own sounds about 2.4 dB louder than before | combat part 4 |
 | The very cell the lamp is burning can be put in the silo; the lamp then takes the next one or goes out. That was decided while building; the owner has not been asked | #173 |
 | With four people in view a picture takes longer than the middle graphics setting allows, on `main` too | found while building |
+| With two windows open by the silo a picture takes 41 ms while the pointer sweeps and 45 ms in a turn, more than the 40 of the middle graphics setting. Pointing adds nothing to it. Measured on the development machine's Intel graphics, not compared with `main` | the mouse's cost, #177 |
 | A player too full to take the rest of the ore is shown the way to the board, not "Open the silo" (B still opens the box) | #173; it is by the plan |
 | Closing the second window makes the first say "Something went wrong" | found while building |
 | In a test world without the call for help, one who is down for good does not wake in town. Should they? | found while building |
@@ -59,6 +88,10 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | After a server falls in a fight, a few shots some seconds old are shown as new. To mend before combat part 7 | #175 (combat part 4) |
 | One who wakes after calling for help might be held in place; reasoned out, never seen | combat part 3 (#172) |
 | One who falls in a half-metre strip far from where one wakes can be put back where they fell (every fifth player); reckoned, not tried | combat part 3 (#172) |
+| The name of a thing that lies on the ground is drawn right through the line of key 1, as the torch's in `silo-two` | the weapon rule's two windows |
+| The words at the top of the screen lie over the frame of the one who is marked, when the camera looks steeply down on somebody far off | the weapon rule's two windows |
+| For about half a second after the work is let go the others see the weapon at the eye with the torch still in the other hand | the weapon rule's two windows |
+| Whoever holds F at a step another is at sees himself cut with a torch; the others see him stand there with empty hands, which is what the server counts | the weapon rule's two windows |
 | Mouse controls, not merged yet: one Esc with the log-out card up also drops a held thing; a click counts while the right button is still held from a press on a window | the mouse's reviews |
 | Mouse controls, not merged yet: with two backpacks in reach E takes the nearest; with a thing marked, a held E does not go on to one's own next step | the mouse's reviews |
 
@@ -72,6 +105,9 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | A silo step finished before the saved silo has been read back after a start is refused, and the old save is written over; needs a saving service silent for 20 s or more | the silo's save |
 | Two economy (bank) services started at the same moment can lock each other while making their tables | found while building |
 | In the preset `outpost-distress` the silo's first ore is counted as taken out, so 900 ore is gone at the next start of a kept world | #169 (the kept world) |
+| Each player is meant to be sent at most 3 000 bytes a turn, but sounds, traces, coarse markers and things on the ground are not counted in it. The most seen was 3 017; what a crowd comes to is not measured | a test that was red once on GitHub, 30 December 2026 |
+| Ten times a second the server runs a turn and takes the turn's number from the clock. If its turns begin at the very edge of a tenth of a second, two turns can get the same number and a number beside it is passed over. Measured on 100 bare timers, not on the server: 2 of 100 starts on a quiet machine, and then about one turn in eleven for the 90 seconds watched. Only read in the code, never seen: the save of everybody can then be ten seconds apart and not five, and the mark that shows one's own hit can be missing (the suit and the body are right a turn later). Proposed, neither built nor tried: start each turn in the middle of its tenth of a second | the same test; the timers were measured and the rest reasoned out, 30 December 2026 |
+| If saves are held up and two players leave in two turns with one number, the last save of the first one is not sent. Tried with the world server not answering and the turn's number set by hand (4 of 8 times), and with the clock at the edge (1 of 8). Only read in the code: with the database not answering, that save is sent once and not again. Lost: where they stood, how hurt they were and what they had on, since the save before. Safe: what they own, in the bank's books. The smallest mend, neither built nor tried: keep the owed saves by player as well as by turn | the same test; shown with the world server not answering, 30 December 2026 |
 
 ### Tests that race, and gaps in tests
 
@@ -84,6 +120,7 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | The silo box: eight cases share one test, so one failure hides the rest, and no test reads the card where the preset `silo-freed` puts the player | #173 |
 | No test of a second mouse button on a window before the first has become a drag | the mouse's reviews |
 | One measure in the interface check asks the code about itself, so it cannot fail (`GuiCheck.cs`, about line 348) | the mouse's reviews |
+| `TheCar.cs`, `BuoyLine.cs`, `OutpostSolids.cs` and `Buoy.cs` are green in the weekly run only through timeouts with no covering test, so they are not tested as well as their figures say | the weekly run of 29 December 2026 |
 
 ### Tools and CI
 

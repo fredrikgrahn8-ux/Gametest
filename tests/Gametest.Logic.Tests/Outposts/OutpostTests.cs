@@ -40,6 +40,18 @@ public class OutpostTests
         }
     }
 
+    // No server is told that a list is open there, and none has to be: no shot is fired in town. A place whose reach goes outside
+    // it needs a question of its own in Cell.HandsAreBusy.
+    [Fact]
+    public void WhereOnePressesOneIsWellInTown()
+    {
+        foreach (var spot in Outpost.Spots.Where(s => s.Place != OutpostPlace.Gate))
+        {
+            var away = Math.Sqrt(Math.Pow(spot.XCm - Outpost.XCm, 2) + Math.Pow(spot.ZCm - Outpost.ZCm, 2));
+            Assert.True(away + Outpost.ReachCm <= Outpost.RadiusCm, $"{spot.Place} is reached from {away + Outpost.ReachCm:0} cm from the middle, and the town ends at {Outpost.RadiusCm}");
+        }
+    }
+
     [Theory]
     [InlineData(0, OutpostPlace.Board)]
     [InlineData(300, OutpostPlace.Board)]

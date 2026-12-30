@@ -17,6 +17,9 @@ public partial class MatchScreen : Control
     private string told = "";
     private bool still;
 
+    /// <summary>The squares of the open bag have come, gone or moved, whatever moved them: a pointer that stood still can be on another.</summary>
+    public event Action? SquaresMove;
+
     /// <summary>What is on the screen now.</summary>
     public IReadOnlyList<GuiItem> Items => shown.Items;
 
@@ -33,6 +36,9 @@ public partial class MatchScreen : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
         AddChild(view);
+        view.SquaresMove += () => SquaresMove?.Invoke();
+        Resized += () => GuiPointer.Shape(Size);
+        GuiPointer.Shape(Size);
         still = view.Still;
         shown = ScreenShown.For(Learned.Read(Godot.FileAccess.FileExists(file) ? Godot.FileAccess.GetFileAsString(file) : null));
     }
@@ -43,7 +49,8 @@ public partial class MatchScreen : Control
     /// <param name="targetAt">Where the target is seen.</param>
     /// <param name="figureIsRight">Whether the player's own figure stands in the right half.</param>
     /// <param name="nowMs">The time in milliseconds.</param>
-    public void Show(GuiState state, bool more, Rect2 targetAt, bool figureIsRight, long nowMs)
+    /// <param name="markedAt">Where the marked thing is seen.</param>
+    public void Show(GuiState state, bool more, Rect2 targetAt, bool figureIsRight, long nowMs, Rect2 markedAt = default)
     {
         view.FigureIsRight = figureIsRight;
         if (shown.Look(state, more, nowMs))
@@ -51,9 +58,9 @@ public partial class MatchScreen : Control
             Keep();
         }
 
-        view.Show(Items, targetAt);
+        view.Show(Items, targetAt, markedAt);
 
-        var says = string.Join(" | ", Items.Where(i => i.Kind is not (GuiKind.Dots or GuiKind.Ability) && !IsOfTheChosen(i)).Select(Told));
+        var says = string.Join(" | ", Items.Where(i => i.Kind is not (GuiKind.Dots or GuiKind.Ability or GuiKind.Marked) && !IsOfTheChosen(i)).Select(Told));
         if (says != told)
         {
             told = says;
@@ -61,28 +68,28 @@ public partial class MatchScreen : Control
         }
     }
 
-    /// <summary>Moves the target's corners between two states.</summary>
+    /// <summary>Moves the target's corners and the marked thing's between two states.</summary>
     /// <param name="targetAt">Where the target is seen.</param>
-    public void Follow(Rect2 targetAt) => view.Show(Items, targetAt);
+    /// <param name="markedAt">Where the marked thing is seen.</param>
+    public void Follow(Rect2 targetAt, Rect2 markedAt) => view.Show(Items, targetAt, markedAt);
 
-    /// <summary>Where the pointer in the open bag was put; null while it stands on the chosen square by itself.</summary>
-    public Vector2? PointedAt => view.PointedAt;
+    /// <summary>Says what the pointer in the open bag is on: the line that throws away shows it.</summary>
+    /// <param name="spot">The place, by <see cref="Spots"/>, or null for none of them.</param>
+    public void Point(int? spot) => view.PointsAt = spot;
 
-    /// <summary>Puts the pointer in the open bag somewhere; it stops at the edge of what can be pointed at.</summary>
-    /// <param name="at">Where, or null for on the chosen square, whichever that is.</param>
-    public void Point(Vector2? at) => view.Point(at);
-
-    /// <summary>Moves the pointer from where it is seen.</summary>
-    /// <param name="by">How far.</param>
-    public void MovePointer(Vector2 by) => view.MovePointer(by);
-
-    /// <summary>Shows whether the pointer in the open bag holds the chosen thing.</summary>
-    /// <param name="holds">Whether it does.</param>
-    public void Hold(bool holds) => view.Holds = holds;
+    /// <summary>Shows what the pointer in the world is on, beside it, from now on.</summary>
+    /// <param name="says">The words, in one line or two; null for none.</param>
+    /// <param name="at">Where the pointer is.</param>
+    /// <returns>Whether they are on the screen: beside other words there can be no room for them.</returns>
+    public bool Points(string? says, Vector2 at) => view.ShowPointed(says, at) && Visible;
 
     /// <summary>What is at a place in the open bag, by <see cref="Spots"/>, or null for nothing.</summary>
     /// <param name="at">The place.</param>
     public int? SlotAt(Vector2 at) => view.SlotAt(at);
+
+    /// <summary>Whether a place is on a window that is open: the bag, the silo beside it, or the rows of the locker or the bank. Beside them it is the world's.</summary>
+    /// <param name="at">The place.</param>
+    public bool IsOnWindow(Vector2 at) => Visible && view.IsOnWindow(at);
 
     // The chosen one's own line in the bag: the pointer goes over many on its way to one, and what is done with it says so itself.
     // The question whether it is to be thrown away is another matter.

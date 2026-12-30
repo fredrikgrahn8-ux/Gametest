@@ -105,7 +105,7 @@ internal static class TargetPages
         var (upper, lower) = (Bounds(todays.Select(p => p.Mesh)), Bounds(form.Parts.Select(p => p.Mesh)));
         var both = upper.Merge(lower);
         var metresPerPixel = both.Size.X / (PhoneLayout.Width - 2 * SideMarginPixels);
-        var viewport = NewViewport(host, scene, PhoneLayout.Height);
+        var viewport = NewViewport(host, scene.Daylight, PhoneLayout.Height);
         var camera = CarbineScene.AddCamera(viewport, PhoneLayout.Height * metresPerPixel, SideCameraMetres);
         TargetScene.AddSun(viewport).DirectionalShadowMaxDistance = camera.Position.Z + both.Size.Length();
 
@@ -126,7 +126,7 @@ internal static class TargetPages
         var aside = TargetScene.Aside(points, turn, Vector3.Zero, distance);
         for (var i = 0; i < WornMarks.Length; i++)
         {
-            var viewport = NewViewport(host, scene, height);
+            var viewport = NewViewport(host, scene.Daylight, height);
             var camera = new Camera3D { Fov = TargetScene.FieldOfViewDegrees };
             viewport.AddChild(camera);
             var wear = new Wear(Wear.Marks[WornMarks[i]].Condition, 1);
@@ -158,7 +158,7 @@ internal static class TargetPages
             var distance = points.Max(p => TargetScene.FittingDistance(p, turn, TargetScene.Bounds(p).GetCenter(), cell, TurnedMargin));
             foreach (var (place, (name, form)) in family.Index())
             {
-                var viewport = NewViewport(host, scene, (int)cell.Y, (int)cell.X);
+                var viewport = NewViewport(host, scene.Daylight, (int)cell.Y, (int)cell.X);
                 var camera = new Camera3D { Fov = TargetScene.FieldOfViewDegrees };
                 viewport.AddChild(camera);
                 var target = scene.AddTarget(viewport, form, new Wear(Wear.Marks[Carried].Condition, 1));
@@ -171,9 +171,7 @@ internal static class TargetPages
                 TargetScene.Pose(
                     target, camera, TargetScene.AddSun(viewport), turn, middle, TargetScene.Aside(points[place], turn, middle, distance),
                     distance, points[place].Max(p => p.DistanceTo(middle)));
-                var word = new Label { Text = name, Position = new Vector2(8, 4) };
-                word.AddThemeColorOverride("font_color", new Color("#1e2226"));
-                viewport.AddChild(word);
+                AddName(viewport, name);
                 using var view = await Capture(viewport);
                 if (place == 0)
                 {
@@ -189,9 +187,19 @@ internal static class TargetPages
         return page;
     }
 
-    private static Aabb Bounds(IEnumerable<Gametest.Generators.Mesh> forms) => TargetScene.Bounds(TargetScene.Corners(forms));
+    /// <summary>The box round these forms.</summary>
+    internal static Aabb Bounds(IEnumerable<Gametest.Generators.Mesh> forms) => TargetScene.Bounds(TargetScene.Corners(forms));
 
-    private static SubViewport NewViewport(Node host, TargetScene scene, int height, int width = PhoneLayout.Width)
+    /// <summary>A weapon's name, in the upper left corner of its view.</summary>
+    internal static void AddName(SubViewport viewport, string name)
+    {
+        var word = new Label { Text = name, Position = new Vector2(8, 4) };
+        word.AddThemeColorOverride("font_color", new Color("#1e2226"));
+        viewport.AddChild(word);
+    }
+
+    /// <summary>An empty world of its own with these surroundings, which is drawn until it is captured.</summary>
+    internal static SubViewport NewViewport(Node host, Godot.Environment surroundings, int height, int width = PhoneLayout.Width)
     {
         var viewport = new SubViewport
         {
@@ -201,12 +209,12 @@ internal static class TargetPages
             RenderTargetUpdateMode = SubViewport.UpdateMode.Always,
         };
         host.AddChild(viewport);
-        viewport.AddChild(new WorldEnvironment { Environment = scene.Daylight });
+        viewport.AddChild(new WorldEnvironment { Environment = surroundings });
         return viewport;
     }
 
     /// <summary>The viewport's picture once its light has settled; the viewport is then freed.</summary>
-    private static async Task<Image> Capture(SubViewport viewport)
+    internal static async Task<Image> Capture(SubViewport viewport)
     {
         for (var i = 0; i < TargetScene.FramesToSettle; i++)
         {

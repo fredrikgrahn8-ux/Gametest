@@ -108,16 +108,9 @@ public class CarbineBenchTests
     }
 
     [Fact]
-    public void ReadRecipesReadsTheLockedList()
+    public void ReadRecipesReadsTheFirstFormsList()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "recipes")))
-        {
-            dir = dir.Parent;
-        }
-
-        Assert.NotNull(dir);
-        var list = CarbineBench.ReadRecipes(LockedList());
+        var list = CarbineBench.ReadRecipes(FirstFormList());
         Assert.Equal(20, list.Count);
         Assert.Equal("barrel-short", list[0].Name);
     }
@@ -125,7 +118,7 @@ public class CarbineBenchTests
     [Fact]
     public void ReadRecipesReadsACrlfCopyTheSame()
     {
-        var text = LockedList().Replace("\r\n", "\n", StringComparison.Ordinal);
+        var text = FirstFormList().Replace("\r\n", "\n", StringComparison.Ordinal);
         var lf = CarbineBench.ReadRecipes(text);
         var crlf = CarbineBench.ReadRecipes(text.Replace("\n", "\r\n", StringComparison.Ordinal));
         Assert.Equal(20, crlf.Count);
@@ -150,17 +143,8 @@ public class CarbineBenchTests
         }
     }
 
-    private static string LockedList()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "recipes")))
-        {
-            dir = dir.Parent;
-        }
-
-        Assert.NotNull(dir);
-        return File.ReadAllText(Path.Combine(dir.FullName, "recipes", "carbine.tsv"));
-    }
+    private static string FirstFormList() =>
+        File.ReadAllText(Path.Combine(WeaponListTests.Root(), "trial", "carbine", "first-form.tsv"));
 
     [Fact]
     public void GridCentreIsRowMajorAndCentred()

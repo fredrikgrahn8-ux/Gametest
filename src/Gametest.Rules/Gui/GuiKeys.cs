@@ -1,3 +1,4 @@
+using Gametest.Logic.Fights;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Gui;
@@ -32,7 +33,7 @@ public enum EHeld
 /// <para>
 /// When what is chosen in the bag or beside it has left its side, the choice goes to another thing by itself. A press just after that
 /// was meant for the first one, and does nothing. Nor does one just after something has opened or shut beside the bag, or a question
-/// has come or gone: it was meant for what the key did before.
+/// has come or gone: it was meant for what the key did before. While something is asked the key does nothing at all.
 /// </para>
 /// Not thread-safe.
 /// </summary>
@@ -41,7 +42,7 @@ public sealed class EKey
     /// <summary>From how long the key is no tap, in milliseconds.</summary>
     public const long TapMs = 400;
 
-    /// <summary>For how long after the choice in the bag went on by itself the chosen thing is neither carried over nor put on, and nothing thrown away, in milliseconds.</summary>
+    /// <summary>For how long after the choice in the bag went on by itself the chosen thing is neither carried over nor put on, and for how long what is asked is not answered by a click (<see cref="BagHand.Changed"/>), in milliseconds.</summary>
     public const long AfterChoiceMs = 500;
 
     private bool wasDown;
@@ -83,7 +84,8 @@ public sealed class EKey
         wasDown = down;
         downAtMs = pressed ? nowMs : downAtMs;
         LookInBag(state, nowMs);
-        var does = items is null ? GuiDo.Wait : GuiNow.EDoes(items);
+        var asks = state.ThrowsAway is not null;
+        var does = items is null ? GuiDo.Wait : asks ? GuiDo.None : GuiNow.EDoes(items);
         if (pressed)
         {
             forWork = does is GuiDo.Work or GuiDo.TakeOver or GuiDo.TakeOut or GuiDo.Wait;
@@ -92,7 +94,7 @@ public sealed class EKey
 
         // A hold is over at the open silo that E would open: a comrade may empty it, and the card is then the lock's repair.
         // The way out ends one for good too: what comes after it takes a new press.
-        forWork &= down && items is not null && does is not (GuiDo.OpenBeside or GuiDo.LogOut or GuiDo.Stay or GuiDo.ComeBack);
+        forWork &= down && items is not null && !asks && does is not (GuiDo.OpenBeside or GuiDo.LogOut or GuiDo.Stay or GuiDo.ComeBack);
         Works = forWork && WorksAt(does, pressed, state);
         Held = Works ? EHeld.Works
             : !down || nowMs - downAtMs < TapMs ? EHeld.No
@@ -100,7 +102,7 @@ public sealed class EKey
             : EHeld.Over;
         return !pressed || does is GuiDo.Work or GuiDo.TakeOver or GuiDo.Wait ? GuiDo.None
             : does == GuiDo.None && !state.BagOpen ? GuiDo.PickUp
-            : does is GuiDo.Cross or GuiDo.ThrowAway or GuiDo.PutOn && nowMs - Math.Max(choiceWentOnAtMs, stoodAtMs) < AfterChoiceMs ? GuiDo.None
+            : does is GuiDo.Cross or GuiDo.PutOn && nowMs - Math.Max(choiceWentOnAtMs, stoodAtMs) < AfterChoiceMs ? GuiDo.None
             : does;
     }
 
@@ -206,11 +208,36 @@ public enum WheelDo
     /// <summary>Chooses in the open bag and beside it.</summary>
     Choose,
 
-    /// <summary>Says no to the question whether something is to be thrown away, and does nothing more.</summary>
+    /// <summary>Nothing at all: something is asked, and it stands until it is answered.</summary>
     Keep,
 
     /// <summary>Chooses the way of the work.</summary>
     Way,
+}
+
+/// <summary>What Esc does. Of what is up it is the first in this order, and one press does one.</summary>
+public enum EscDoes
+{
+    /// <summary>The way out's own (<see cref="LeavingFacts.Escape"/>): it takes the card away or stops what counts, and with nothing else to close it shows the card.</summary>
+    WayOut,
+
+    /// <summary>Lets go of what the mouse holds in the bag, where it lay, and ends a drag that turns the view.</summary>
+    LetsGo,
+
+    /// <summary>Says no to what is asked.</summary>
+    Declines,
+
+    /// <summary>Shuts what is open beside the bag, and leaves the bag open.</summary>
+    ShutsBeside,
+
+    /// <summary>Shuts the locker's or the bank's rows.</summary>
+    ShutsRows,
+
+    /// <summary>Shuts the bag.</summary>
+    ShutsBag,
+
+    /// <summary>Lets go of all that is marked.</summary>
+    Unmarks,
 }
 
 /// <summary>The keys that remember nothing.</summary>
@@ -220,6 +247,27 @@ public static class GuiKeys
     /// <param name="items">The items.</param>
     public static WheelDo Wheel(IReadOnlyList<GuiItem> items) =>
         items.Any(i => i.Does == GuiDo.ThrowAway) ? WheelDo.Keep : items.Any(i => i.Kind == GuiKind.Bag) ? WheelDo.Choose : items.Any(i => i.HasWays) ? WheelDo.Way : WheelDo.Zoom;
+
+    /// <summary>
+    /// What Esc does: it closes what is on top, and with nothing to close it lets go of who is marked. The card of the way out goes first
+    /// while it is up or counts, since that is where it is urgent; Esc shows it only when there is nothing else to close.
+    /// </summary>
+    /// <param name="leavingIsUpOrCounts">Whether the way out has the key (<see cref="LeavingFacts.TakesEscape"/>).</param>
+    /// <param name="holds">Whether the mouse holds a square of the bag, or turns the view.</param>
+    /// <param name="asks">Whether something is asked.</param>
+    /// <param name="beside">Whether something is open beside the bag.</param>
+    /// <param name="rows">Whether the rows of the locker or the bank are open.</param>
+    /// <param name="bag">Whether the bag is open.</param>
+    /// <param name="marked">Whether anything is marked, or asked to be.</param>
+    public static EscDoes Esc(bool leavingIsUpOrCounts, bool holds, bool asks, bool beside, bool rows, bool bag, bool marked) =>
+        leavingIsUpOrCounts ? EscDoes.WayOut
+        : holds ? EscDoes.LetsGo
+        : asks ? EscDoes.Declines
+        : beside ? EscDoes.ShutsBeside
+        : rows ? EscDoes.ShutsRows
+        : bag ? EscDoes.ShutsBag
+        : marked ? EscDoes.Unmarks
+        : EscDoes.WayOut;
 
     /// <summary>The key B: it opens the bag and closes it, but not while the hands work, and not for one who lies there: the bag closes then.</summary>
     /// <param name="pressed">Whether it was pressed.</param>
@@ -272,10 +320,13 @@ public sealed class WordNow
         }
     }
 
-    private static bool Stays(Word now, Word word) => now.Kind > word.Kind && !(IsLongNews(now.Kind) && IsAnswer(word)) && !Mends(word, now);
+    private static bool Stays(Word now, Word word) => now.Kind > word.Kind && !(IsLongNews(now.Kind) && IsAnswer(word)) && !Mends(word, now) && !SaysTheHandsAreBusy(word);
 
     // They stand for so long that somebody goes on with something else meanwhile: a key pressed then is answered.
     private static bool IsLongNews(WordKind kind) => kind is WordKind.BackpackGone or WordKind.Emptied or WordKind.Woke or WordKind.WholeAgain or WordKind.BackHere;
+
+    // Whoever is hit at work answers with a press, and is to read then what it waits for: the key that else says it has given way to the word that stands.
+    private static bool SaysTheHandsAreBusy(Word word) => word is { Kind: WordKind.NotFired, Number: (int)FightRefusal.HandsBusy };
 
     // What the hit took is given back.
     private static bool Mends(Word word, Word now) => (word.Kind, now.Kind) == (WordKind.WholeAgain, WordKind.Hit);
