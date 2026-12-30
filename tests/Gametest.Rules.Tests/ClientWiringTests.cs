@@ -66,7 +66,7 @@ public partial class ClientWiringTests
     [Fact]
     public void TheBarrelPointsWhereTheShotGoes()
     {
-        Assert.Contains("work, worth, player.Lies, marked?.ChestNow), delta);", Client("LandPeople.cs"), StringComparison.Ordinal);
+        Assert.Contains("work, worth, player.Lies, marked?.ChestNow, marked?.GetInstanceId() ?? 0), delta);", Client("LandPeople.cs"), StringComparison.Ordinal);
         Assert.Contains("now.Aims && around.Mark is { } mark", Client("PersonFigure.cs"), StringComparison.Ordinal);
     }
 

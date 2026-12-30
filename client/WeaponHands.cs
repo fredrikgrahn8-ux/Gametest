@@ -399,16 +399,14 @@ public partial class WeaponHands : SkeletonModifier3D
         }
 
         var chestAt = skeleton.GetBoneGlobalPose(spine[^1]).Origin;
-        // What hangs from the chest goes with it when it follows the legs, and so do the elbows; what is in the shoulder points where the figure faces all the same. A tenth of it hangs there too, and is not turned.
+        // How the weapon goes with the upper body. Let down it hangs from the chest and goes with it, also when that follows the legs, and so do the elbows. Ready it is in the shoulder and points where the figure faces: it hangs by a tenth, which is
+        // not turned with the legs, and goes for the rest with the lean into a start or a stop alone. At the eye it goes with neither, for it points at the mark: only up and down, as the whole upper body does.
         var share = body.Turned is { Active: true } follow ? new Quaternion(Vector3.Up, follow.Chest) : Quaternion.Identity;
         var carried = raised * Quaternion.Identity.Slerp(share, Math.Clamp((now.Hangs - 0.1f) / 0.9f, 0, 1));
         var follows = Quaternion.Identity.Slerp((chest * (share * wanted).Inverse()).Normalized(), now.Hangs) * carried;
-        // But at the eye nothing hangs: there it points at the mark, and only goes up and down with the upper body.
-        follows = follows.Normalized().Slerp(raised, now.Sighted);
-        // What of the lean it has not from hanging: only at the eye it is held where it points.
         var into = new Quaternion(Vector3.Back, Mathf.DegToRad(LeansInto.Right)) * new Quaternion(Vector3.Right, Mathf.DegToRad(LeansInto.Ahead));
-        follows = Quaternion.Identity.Slerp(into, (1 - now.Hangs) * (1 - now.Sighted)) * follows;
-        weaponNow = new Transform3D(new Basis(follows * aim * now.Weapon), chestAt + (chest * now.WeaponAt));
+        var goes = Quaternion.Identity.Slerp(into, (1 - now.Hangs) * (1 - now.Sighted)) * follows.Normalized().Slerp(raised, now.Sighted);
+        weaponNow = new Transform3D(new Basis(goes * aim * now.Weapon), chestAt + (chest * now.WeaponAt));
         PlaceHead(skeleton, raised * aim, seconds);
         weapon.GlobalTransform = skeleton.GlobalTransform * weaponNow;
 
