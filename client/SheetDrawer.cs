@@ -5,7 +5,10 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// The sheet drawer, started by <c>--sheet=carbine --recipes=&lt;path&gt; --out=&lt;dir&gt; [--approved=&lt;dir&gt;]</c>. It reads the
+/// The sheet drawer. With <c>--sheet=weapons --recipes=&lt;path&gt; --out=&lt;dir&gt; [--approved=&lt;dir&gt;]</c> it draws the weapons that are
+/// played (<see cref="WeaponSheets"/>) from a <see cref="WeaponList"/>: <c>weapons-silhouette.png</c>, <c>weapons-lit.png</c>, their measures as
+/// <c>weapons.tsv</c> and the telephone pages, and says which of the library's parts no weapon has. All the rest is the first form's:
+/// started by <c>--sheet=carbine --recipes=&lt;path&gt; --out=&lt;dir&gt; [--approved=&lt;dir&gt;]</c> it reads the
 /// recipe list, builds every carbine on this thread and checks its shape, lays them in a 5 × 4 grid seen from the
 /// carbine's right side at 1 m = 380 px, and writes <c>carbine-silhouette.png</c>, <c>carbine-lit.png</c> and the
 /// frozen measures as <c>carbine.tsv</c>, then cuts them into telephone pages under <c>phone/</c>, with the approved
@@ -19,6 +22,8 @@ namespace Gametest.Client;
 /// </summary>
 public partial class SheetDrawer : Node
 {
+    private const string Carbine = "carbine";
+    private const string Weapons = "weapons";
     private const string SheetPrefix = "--sheet=";
     private const string RecipesPrefix = "--recipes=";
     private const string OutPrefix = "--out=";
@@ -69,9 +74,9 @@ public partial class SheetDrawer : Node
         var kind = Value(args, SheetPrefix);
         var recipesPath = Value(args, RecipesPrefix);
         var outDir = Value(args, OutPrefix);
-        if (kind != "carbine")
+        if (kind is not (Carbine or Weapons))
         {
-            Fail($"sheet: unknown sheet '{kind}' (only --sheet=carbine is drawn)");
+            Fail($"sheet: unknown sheet '{kind}' (--sheet={Carbine} and --sheet={Weapons} are drawn)");
             return;
         }
 
@@ -84,6 +89,12 @@ public partial class SheetDrawer : Node
         if (DisplayServer.GetName() == "headless")
         {
             Fail("sheet: --headless draws nothing; run with a display (xvfb-run will do)");
+            return;
+        }
+
+        if (kind == Weapons)
+        {
+            await DrawWeapons(args, recipesPath, Path.GetFullPath(outDir));
             return;
         }
 
@@ -187,7 +198,7 @@ public partial class SheetDrawer : Node
         File.WriteAllText(measures, SheetLayout.MeasuresFile(recipes));
         GD.Print($"sheet: {measures}");
 
-        var approved = ReadApproved(Value(args, ApprovedPrefix));
+        var approved = ReadApproved(Value(args, ApprovedPrefix), Carbine);
         var names = recipes.Select(r => r.Name).ToList();
         if (!DrawPhonePages(outPath, names, main.Value.Lit, main.Value.Silhouette, approved))
         {
@@ -217,6 +228,59 @@ public partial class SheetDrawer : Node
         }
 
         Finish(0);
+    }
+
+    /// <summary>
+    /// The weapons' sheets, measures and telephone pages. The list is read, and all is drawn and measured, before the first file is written.
+    /// </summary>
+    private async Task DrawWeapons(string[] args, string listPath, string outPath)
+    {
+        if (args.Contains(PageOnlyFlag) || new[] { StylePrefix, TrialPrefix, MaterialsPrefix, TargetPages.Prefix }.Any(p => Value(args, p) is not null))
+        {
+            Fail($"sheet: --sheet={Weapons} takes no style and no trial");
+            return;
+        }
+
+        IReadOnlyList<(string Name, CarbineLine Line)> weapons;
+        try
+        {
+            weapons = WeaponList.Read(await File.ReadAllTextAsync(listPath));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException or ArgumentException)
+        {
+            Fail($"sheet: the list {listPath} could not be used: {e.Message}");
+            return;
+        }
+
+        if (WeaponList.Missing(weapons) is { Count: > 0 } missing)
+        {
+            GD.Print($"weapons: not on the list: {string.Join(", ", missing)}");
+        }
+
+        var measures = WeaponMeasures.File(weapons);
+        var (lit, silhouette) = await WeaponSheets.Draw(this, weapons);
+        Directory.CreateDirectory(outPath);
+        foreach (var (image, name) in new[] { (silhouette, "silhouette"), (lit, "lit") })
+        {
+            var path = Path.Combine(outPath, $"{Weapons}-{name}.png");
+            var error = image.SavePng(path);
+            if (error != Error.Ok)
+            {
+                Fail($"sheet: {path} could not be saved: {error}");
+                return;
+            }
+
+            GD.Print($"sheet: {path}");
+        }
+
+        var measuresPath = Path.Combine(outPath, $"{Weapons}.tsv");
+        await File.WriteAllTextAsync(measuresPath, measures);
+        GD.Print($"sheet: {measuresPath}");
+        var approved = ReadApproved(Value(args, ApprovedPrefix), Weapons);
+        if (DrawPhonePages(outPath, [.. weapons.Select(w => w.Name)], lit, silhouette, approved) && DrawGround(outPath))
+        {
+            Finish(0);
+        }
     }
 
     /// <summary>Draws the small world's ground as <c>phone/ground.png</c> and adds its row to <c>pages.tsv</c>.</summary>
@@ -466,7 +530,7 @@ public partial class SheetDrawer : Node
     }
 
     /// <summary>The approved lit and silhouette sheets, or null (with a line saying why) when there are none to use.</summary>
-    private static (Image Lit, Image Silhouette)? ReadApproved(string? dir)
+    private static (Image Lit, Image Silhouette)? ReadApproved(string? dir, string kind)
     {
         if (dir is null)
         {
@@ -475,7 +539,7 @@ public partial class SheetDrawer : Node
         }
 
         var images = new List<Image>();
-        foreach (var file in new[] { "carbine-lit.png", "carbine-silhouette.png" })
+        foreach (var file in new[] { $"{kind}-lit.png", $"{kind}-silhouette.png" })
         {
             var path = Path.Combine(Path.GetFullPath(dir), file);
             if (!File.Exists(path))
