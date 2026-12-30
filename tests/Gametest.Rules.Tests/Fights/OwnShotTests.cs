@@ -78,12 +78,27 @@ public class OwnShotTests
     {
         var form = new OwnShotForm();
 
-        Assert.Null(form.Of(null)); // not known yet, and so not settled
-        Assert.Equal(metres, form.Of(first));
-        Assert.Equal(metres, form.Of(then));
-        Assert.Equal(metres, form.Of(null));
+        Assert.Null(form.Of(null, true)); // not known yet, and so not settled
+        Assert.Equal(metres, form.Of(first, true));
+        Assert.Equal(metres, form.Of(then, true));
+        Assert.Equal(metres, form.Of(null, true));
+        Assert.Equal(metres, form.Of(then, false)); // nor is it the barrel's to say when the marked one is gone
         form.Forget();
-        Assert.Equal(OwnShot.Beside(then), form.Of(then));
+        Assert.Equal(OwnShot.Beside(then), form.Of(then, true));
+    }
+
+    // Pressed at once after a click from one to another, the barrel is still on the first. It says the form for so long, and no longer: the shot goes to the other.
+    [Theory]
+    [InlineData(0f, -60f, 0.21f, null)] // from one ahead to one at the right: the line would go from the left shoulder across the head
+    [InlineData(-60f, 0f, null, 0.21f)] // and back: hidden behind the body
+    public void TheBarrelSaysTheFormOnlyUntilTheMarkedOneIsKnown(float barrel, float marked, float? before, float? after)
+    {
+        var form = new OwnShotForm();
+
+        Assert.Equal(before, form.Of(barrel, false));
+        Assert.Equal(before, form.Of(marked, false)); // the barrel's first word stands, for the steps take it over the edge too
+        Assert.Equal(after, form.Of(marked, true));
+        Assert.Equal(after, form.Of(barrel, true));
     }
 
     // Its line holds on to the glow while there is one: loose from it nobody saw where it came from.
@@ -120,6 +135,7 @@ public class OwnShotTests
     {
         Assert.Contains("if (place.Ways[round].To is null)\n            {\n                place.Ways[round] = WayOf(shot, stage, round);\n            }", View, StringComparison.Ordinal);
         Assert.Contains("place.Form.Of(OwnShot.CameraAside(", View, StringComparison.Ordinal);
+        Assert.Contains("Num(way.Chest), Num(barrel)), way.Chest is not null)", View, StringComparison.Ordinal);
         Assert.Contains("Form.Forget();", MemberOf("        public void Clear()", "\n        }\n"), StringComparison.Ordinal);
         Assert.Contains("{ Barrel = id => NodeOf(id)?.BarrelNow }", ClientProject.RepoFile("client", "Match.Fight.cs"), StringComparison.Ordinal);
     }

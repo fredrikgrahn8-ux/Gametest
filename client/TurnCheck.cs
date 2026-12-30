@@ -267,7 +267,6 @@ internal sealed partial class TurnCheck : Node
 
         yield return new Row("crossed-right", [new Part(MarkRowSeconds, 0, 0, Asks.Aim)]) { Mark = (20, 0, 0.05), MarkGoes = Runs };
         yield return new Row("crossed-left", [new Part(MarkRowSeconds, 0, 0, Asks.Aim)]) { Mark = (20, 0, 0.05), MarkGoes = -Runs };
-        // They stand nearer each other than anybody can be moved in a picture, so that only who they are says that it is another.
         // All the way round he is turned whole, the feet too, and goes on the way he went.
         foreach (var round in new double[] { 90, 135, 180, -135, -90 })
         {
@@ -286,7 +285,7 @@ internal sealed partial class TurnCheck : Node
             yield return new Row(name, [new Part(MarkSettlesSeconds + (2 * WeaveSeconds), speed, 0, Asks.Aim) { Round = 180, Weaves = 0.5 }]) { Mark = (8, 0, most) };
         }
 
-        // One right behind is taken by whoever has nobody, and let go of again: he is turned right round, no faster than the mouse turns him, and what is read of the body is read off the figure that turns.
+        // One right behind is taken by whoever has nobody, and let go of again: he is turned right round, no faster than the mouse turns him, and what is read of the body is read off the figure that turns. Standing it is asked at 5 m, where it holds: at 20 m the barrel is still 0.054 beside after the second that a new mark is given, where 0.05 is asked, and that is not held.
         foreach (var (name, speed, mark) in new[] { ("mark-behind", 0.0, (5.0, 0.0, 0.05)), ("jog-mark-behind", Jogs, (20, 0, 0.25)) })
         {
             yield return new Row(name, [new Part(MarkSettlesSeconds, speed, 0, Asks.Rest) { Aside = null }, new Part(MarkRowSeconds, speed, 0, Asks.Aim) { Round = 180 }, new Part(MarkRowSeconds, speed, 0, Asks.Rest) { Aside = null }]) { Mark = mark, TurnsRound = true };
@@ -295,6 +294,7 @@ internal sealed partial class TurnCheck : Node
         // Whoever runs has the weapon down and goes only forward, whatever is behind him.
         yield return new Row("run-mark-behind", [new Part(RowSeconds, Runs, 0, Asks.Ready) { Round = 180 }]) { Mark = (20, 0, 0), TurnsRound = true, MostTurned = 63 };
 
+        // They stand nearer each other than anybody can be moved in a picture, so that only who they are says that it is another.
         yield return new Row("mark-changes", [new Part(MarkRowSeconds, 0, 0, Asks.Aim) { Aside = -1.4 }, new Part(MarkRowSeconds, 0, 0, Asks.Aim) { Aside = 1.4 }, new Part(MarkRowSeconds, 0, 0, Asks.Aim) { Aside = null }]) { Mark = (5, 0, 0.05) };
     }
 

@@ -261,7 +261,7 @@ internal sealed partial class ShotView : Node3D
         }
 
         var stands = camera!.GlobalPosition;
-        if (place.Form.Of(OwnShot.CameraAside(HandShape.ToNum(stands), HandShape.ToNum(middle), HandShape.ToNum(muzzle), Num(way.Chest), Num(barrel))) is not { } metres)
+        if (place.Form.Of(OwnShot.CameraAside(HandShape.ToNum(stands), HandShape.ToNum(middle), HandShape.ToNum(muzzle), Num(way.Chest), Num(barrel)), way.Chest is not null) is not { } metres)
         {
             return null;
         }
