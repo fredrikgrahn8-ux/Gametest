@@ -48,6 +48,13 @@ jobs:
           (^|/)\.editorconfig$
           \.globalconfig$
           (^|/)Directory\.Build\.(props|targets|rsp)$
+          ^docs/game-concept\.md$
+          ^tools/frames-judge\.sh$
+          ^tools/mutation(-summary)?\.sh$
+          ^tools/standing-fault\.sh$
+          ^tools/standing-faults\.txt$
+          ^tests/Gametest\.Logic\.Tests/stryker-config\.json$
+          ^tests/ground/known-heights\.tsv$
           PATTERNS
           sed -i 's/^ *//' locked.txt
 
