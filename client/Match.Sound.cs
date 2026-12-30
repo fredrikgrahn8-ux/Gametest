@@ -108,7 +108,7 @@ public partial class Match
             if (others.TryGetValue(id, out var other) && AimTold.IsOn(aim.GoesAt, aim.ToldIn, now - aim.AtMs))
             {
                 var place = SoundPlaceOf(ground.WorldCm(other.Node.Position.X), ground.WorldCm(other.Node.Position.Z), xCm, zCm);
-                yield return new AimSeen(id, place, AimTold.Share(aim.GoesAt, aim.ToldIn, now - aim.AtMs, HeavyAimTurns));
+                yield return new AimSeen(id, place, AimTold.Share(aim.GoesAt, aim.ToldIn, now - aim.AtMs, HeavyAimTurns), othersTold.GetValueOrDefault(id)?.AimsAtYou ?? false);
             }
         }
     }

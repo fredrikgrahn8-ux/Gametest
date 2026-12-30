@@ -97,7 +97,8 @@ public readonly record struct BodySeen(int Id, BodyState Body, SoundPlace? Place
 /// <param name="Id">The player's id.</param>
 /// <param name="Place">Where; null for this player.</param>
 /// <param name="Share">How much of the aim has gone, from 0 to 1: at 1 the shot is to go.</param>
-public readonly record struct AimSeen(int Id, SoundPlace? Place, double Share);
+/// <param name="AtYou">Whether it is at this player.</param>
+public readonly record struct AimSeen(int Id, SoundPlace? Place, double Share, bool AtYou = false);
 
 /// <summary>Another player as this one sees it.</summary>
 /// <param name="Id">The player's id.</param>

@@ -888,6 +888,128 @@ public class FightSoundsTests
         Assert.All(bangs, b => Assert.True(b.Count(played.Contains) >= 8, $"{b.Count(played.Contains)} of nine from {b.Key}"));
     }
 
+    // Many fire as often as they may, their long bursts too, and one of them aims at this player: his tone is there for all of every aim, and it costs no hit on
+    // oneself its voice. The tone of an aim at somebody else comes and goes in such a crowd, as it did.
+    [Theory]
+    [InlineData(10)]
+    [InlineData(20)]
+    public void TheToneOfAnAimAtOneselfKeepsItsVoiceInACrowd(int people)
+    {
+        var (asked, silent, hits, lost, otherSilent) = (0, 0, 0, 0, 0);
+        for (var seed = 1; seed <= 6; seed++)
+        {
+            var chance = new Random(seed);
+            var fight = new Fight();
+            fight.Bodies.Clear();
+            fight.Bodies.Add(new BodySeen(Me, BodyState.Healthy));
+            for (var i = 1; i < people; i++)
+            {
+                var (angle, metres) = (chance.NextDouble() * Math.Tau, i == 1 ? 20 : 8 + (chance.NextDouble() * 40));
+                fight.Bodies.Add(new BodySeen(100 + i, BodyState.Healthy, new SoundPlace(metres * Math.Cos(angle), metres * Math.Sin(angle))));
+            }
+
+            var each = fight.Bodies.Select(b => new Fires { Id = b.Id, At = b.Id == Me ? 101 : b.Id % 4 == 1 ? Me : 101, FreeAt = 1_000 + (chance.NextDouble() * 2_000), HeavyAt = 1_000 + (chance.NextDouble() * 9_000) }).ToList();
+            var (table, waiting, number) = (new VoiceTable(), new List<(SoundLayer Layer, double At)>(), 100u);
+            for (var ms = 0.0; ms < 30_000; ms += Frame)
+            {
+                foreach (var one in each)
+                {
+                    if (one.AimEnds > 0 && ms >= one.AimEnds)
+                    {
+                        fight.Shots.Take(Told(number++, Long(one.Id, one.At)), Me, (long)ms);
+                        (one.FreeAt, one.HeavyAt, one.AimEnds) = (ms + 1_200 + (chance.NextDouble() * 300), ms + 7_000, 0);
+                    }
+                    else if (one.AimEnds == 0 && ms >= one.FreeAt && ms >= one.HeavyAt)
+                    {
+                        one.AimEnds = ms + 1_200;
+                    }
+                    else if (one.AimEnds == 0 && ms >= one.FreeAt)
+                    {
+                        fight.OwnShots += one.Id == Me ? 1 : 0;
+                        fight.Shots.Take(Told(number++, Shot(one.Id, one.At)), Me, (long)ms);
+                        one.FreeAt = ms + 1_200 + (chance.NextDouble() * 300);
+                    }
+                }
+
+                fight.Aims.Clear();
+                fight.Aims.AddRange(each.Where(o => o.AimEnds > 0).Select(o => new AimSeen(o.Id, fight.Bodies.Single(b => b.Id == o.Id).Place, 1 - ((o.AimEnds - ms) / 1_200), o.At == Me)));
+                var frame = fight.Look(ms);
+                foreach (var over in table.Over(frame.Loops.Select(l => l.Key).ToHashSet(), ms / 1_000))
+                {
+                    table.Free(over);
+                }
+
+                // As the client's player does it (SoundPlayer.cs): each loop is asked for again in every look, and said how loud it is.
+                foreach (var loop in frame.Loops)
+                {
+                    if (table.Of(loop.Key, ms / 1_000) is >= 0 and var voice)
+                    {
+                        table.Louder(voice, loop);
+                    }
+                    else
+                    {
+                        table.Take(loop, ms / 1_000, 0);
+                    }
+                }
+
+                waiting.AddRange(frame.Blows.Select(b => (b, ms + b.DelayMs)));
+                foreach (var due in waiting.Where(w => w.At <= ms).ToList())
+                {
+                    waiting.Remove(due);
+                    var isHit = due.Layer is { Place: null, Sound: Sound.SuitHit };
+                    var voice = table.Take(due.Layer, ms / 1_000, Lengths[SoundBank.Of(due.Layer.Sound).Files[0]] / due.Layer.Pitch);
+                    (hits, lost) = (hits + (isHit ? 1 : 0), lost + (isHit && voice < 0 ? 1 : 0));
+                }
+
+                foreach (var aim in fight.Aims.Where(a => a.Place is not null))
+                {
+                    var isSilent = table.Of($"aim-{aim.Id}", ms / 1_000) < 0;
+                    (asked, silent, otherSilent) = (asked + (aim.AtYou ? 1 : 0), silent + (aim.AtYou && isSilent ? 1 : 0), otherSilent + (!aim.AtYou && isSilent ? 1 : 0));
+                }
+            }
+        }
+
+        Assert.True(asked > 1_000 && hits > 100, $"{asked} looks at an aim, {hits} hits");
+        Assert.Equal((0, 0), (silent, lost));
+        Assert.True(otherSilent > 0, "the crowd was not large enough to say anything");
+    }
+
+    // One in the crowd above: whom he fires at, from when he may again, and until when he aims.
+    private sealed class Fires
+    {
+        public int Id { get; init; }
+
+        public int At { get; init; }
+
+        public double FreeAt { get; set; }
+
+        public double HeavyAt { get; set; }
+
+        public double AimEnds { get; set; }
+    }
+
+    // It weighs what a hit does as it begins and for as long as it goes on; one at another, and one's own, weigh as loud as they are.
+    [Fact]
+    public void OnlyTheToneOfAnAimAtOneselfComesFirst()
+    {
+        var tones = FightSounds.Loops(new SoundSeen { Aims = [new(Him, East, 0.5, AtYou: true), new(Third, East, 0.5), new(Me, null, 0.5)] }).ToList();
+        Assert.Equal([true, false, false], tones.Select(t => t.ComesFirst));
+        Assert.Equal(tones[0].Lufs, tones[1].Lufs);
+        foreach (var tone in tones)
+        {
+            var table = new VoiceTable();
+            var voice = table.Take(tone, 0, 0);
+            table.Louder(voice, tone);
+            for (var i = 0; i < 2 * VoiceTable.Most; i++)
+            {
+                table.Take(new SoundLayer(Sound.CarbineNear, -10, East), 0, 1);
+            }
+
+            Assert.Equal(tone.ComesFirst, table.Of(tone.Key, 0) == voice);
+            Assert.Equal(tone.ComesFirst, table.Take(tone with { Key = "again" }, 0, 0) >= 0);
+        }
+    }
+
     // A loop of two seconds, made for this alone; what holds for every file holds for it too (SoundBankTests).
     [Fact]
     public void TheToneIsClear()
@@ -914,6 +1036,7 @@ public class FightSoundsTests
         Assert.Contains("own.Share(now)", aims, StringComparison.Ordinal);
         Assert.Contains("AimTold.IsOn(aim.GoesAt, aim.ToldIn, now - aim.AtMs)", aims, StringComparison.Ordinal);
         Assert.Contains("AimTold.Share(aim.GoesAt, aim.ToldIn, now - aim.AtMs, ", aims, StringComparison.Ordinal);
+        Assert.Contains("othersTold.GetValueOrDefault(id)?.AimsAtYou ?? false)", aims, StringComparison.Ordinal);
     }
 
     // What is asked for and what the voices play, look by look. A loop may lose its voice only while a crowd is heard; the own bangs and what lands on oneself never.

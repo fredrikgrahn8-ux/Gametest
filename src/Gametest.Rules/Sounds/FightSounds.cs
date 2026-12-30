@@ -59,7 +59,7 @@ public static class FightSounds
 
     /// <summary>What goes on: a tone for each who takes aim, from where he stands.</summary>
     /// <param name="seen">What the client knows now.</param>
-    /// <returns>The tones, no louder than a hit from there. A window that plays only what is its own has this player's.</returns>
+    /// <returns>The tones, no louder than a hit from there; one that is for a shot at this player comes first. A window that plays only what is its own has this player's.</returns>
     public static IEnumerable<SoundLayer> Loops(SoundSeen seen)
     {
         ArgumentNullException.ThrowIfNull(seen);
@@ -73,6 +73,7 @@ public static class FightSounds
                     Lufs = Math.Min(AimLufs, at.Lufs),
                     Pitch = AimPitchFirst + ((AimPitchLast - AimPitchFirst) * Math.Clamp(aim.Share, 0, 1)),
                     Key = $"aim-{aim.Id}",
+                    ComesFirst = aim.AtYou,
                 };
             }
         }

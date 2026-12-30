@@ -3,7 +3,7 @@ namespace Gametest.Rules.Sounds;
 /// <summary>
 /// Who gets one of the voices. There are only <see cref="Most"/>: when all are taken, the quietest of the loops and of the
 /// blows gives way, and what is quieter than all that sounds is not played. What lands on this player comes before all that, however faint: a graze
-/// is quieter than each of the shots in a crowd.
+/// is quieter than each of the shots in a crowd. So does what warns of it (<see cref="SoundLayer.ComesFirst"/>).
 /// </summary>
 public sealed class VoiceTable
 {
@@ -30,7 +30,7 @@ public sealed class VoiceTable
     /// <returns>The voice, or -1 when it is not to be played.</returns>
     public int Take(SoundLayer layer, double seconds, double lengthSeconds)
     {
-        var weight = layer is { Place: null, Sound: Sound.SuitHit or Sound.SetDown } ? double.MaxValue : layer.Lufs;
+        var weight = WeightOf(layer);
         var free = Array.FindIndex(_voices, v => v.UntilSeconds <= seconds);
         if (free < 0)
         {
@@ -47,8 +47,8 @@ public sealed class VoiceTable
 
     /// <summary>A loop is now this loud.</summary>
     /// <param name="voice">Its voice.</param>
-    /// <param name="lufs">The loudness.</param>
-    public void Louder(int voice, double lufs) => _voices[voice].Weight = lufs;
+    /// <param name="loop">The loop as it is now.</param>
+    public void Louder(int voice, SoundLayer loop) => _voices[voice].Weight = WeightOf(loop);
 
     /// <summary>Lets a voice go.</summary>
     /// <param name="voice">The voice.</param>
@@ -63,4 +63,6 @@ public sealed class VoiceTable
         ArgumentNullException.ThrowIfNull(keys);
         return [.. Enumerable.Range(0, Most).Where(i => _voices[i].UntilSeconds > seconds && _voices[i].Key.Length > 0 && !keys.Contains(_voices[i].Key))];
     }
+
+    private static double WeightOf(SoundLayer layer) => layer.ComesFirst || layer is { Place: null, Sound: Sound.SuitHit or Sound.SetDown } ? double.MaxValue : layer.Lufs;
 }
