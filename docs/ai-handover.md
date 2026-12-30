@@ -1,7 +1,9 @@
 # How an AI is used in this project, and what judges it
 
 *Written 15 December 2026 at the owner's request, after the project before this one was stopped, and adapted on
-16 December to the game of [game-concept.md](game-concept.md): a proposal until the owner says otherwise. Sections
+16 December to the game of [game-concept.md](game-concept.md). Gone through on 30 December 2026: history and settled
+questions were taken out, and nothing in it was made weaker by that; what the owner has admitted or changed since
+16 December is said where it stands (sections 1, 3, 4, 5, 7.4 and 9). Sections
 16 to 18 of that document are meant wherever a number such as 16.3 stands here.
 For an owner who does not read code, will not take an AI's word, and pays for nothing but Claude; and for the AI that
 works under them. Tool facts marked **checked** were looked up on the web that day; **not confirmed** means from
@@ -33,7 +35,8 @@ machines are alarms that ring early and cheaply. They are not proof, and section
    else of the kind is built.
 
 **The list of what is ours.** It is part of this document, which is a locked path (section 5), so only the owner
-changes it. Each entry has a row in the drill (section 8) or is judged by play.
+changes it. Each entry has a row in the drill (section 8), or is judged by play, or, for the queue, by its own tests; the fight counter's
+planted fault gets its row in section 8 when it is built.
 
 | Ours | Why it cannot be taken | Judged by |
 |---|---|---|
@@ -47,6 +50,10 @@ changes it. Each entry has a row in the drill (section 8) or is judged by play.
 | The sheet drawer and the player of timelines (section 7) | no visual-regression tool for the engine has users | the drill |
 | The *approve* workflow and the weekly run of the standing faults (sections 2 and 8) | the owner's hand-work and the drill would otherwise not be kept up | the drill, rows 28 and 29; the line *caught N of N* |
 | The three sifting scripts and the script that puts pairs to the judge (7.3) | they read this game's recipes and sheets | the drill; the owner's sample of the refused |
+| The opponent's mind: which ability, on whom, and where to stand | it chooses between this game's own abilities; no free library knows them | Stryker; play |
+| The fight counter: two such minds fight a hundred times on a place, and it writes who won, how long it took and whether sitting still paid | it is a few loops round the game's own rules | known fights with a known winner; a planted fault: a place where sitting still wins |
+| The queue for heavy work on the development machine (`heavy`, `heavy-job`, `heavy-work`) | one machine carries the building, the bots and the drawing, and ran out of memory | its own tests |
+| The maker of play guides (`src/Gametest.PlayGuide`) | the owner's page and the pull request's section come from one file | its tests; play |
 
 ## 2. The owner's part
 
@@ -81,9 +88,10 @@ What GitHub's documentation says of this was read on 16 December 2026 through a 
 checked in a browser on the first day ([research/github-facts.md](research/github-facts.md)). **Read there**: an
 environment with required reviewers is free for a public repository, takes one user as reviewer and has a setting
 against self-review; a deploy key can be a ruleset's bypass actor; a pending review can be let through from
-GitHub's telephone app. **Not stated there**, and so rows 28 and 29 of the drill: that a collaborator who is not
-the listed reviewer cannot let a run through; and that the owner's own bypass lets them add a file to `main` on
-GitHub's page. Where either fails the images go in by hand and the kinds with a baseline are kept few.
+GitHub's telephone app. **Not stated there**, and settled by the drill of 16 December 2026 (rows 7, 28 and 29): that a
+collaborator who is not the listed reviewer cannot let a run through; and that the owner's own bypass lets them add a
+file to `main` on GitHub's page. Should either ever fail, the images go in by hand and the kinds with a baseline are
+kept few.
 
 **The owner's instruments**
 
@@ -111,14 +119,17 @@ anything the AI says.
    closed and parked.
 2. **Twelve pushes.** A pull request pushed more than twelve times after its first CI run is closed and the
    feature parked. Twelve is a guess: four strict judges cost a healthy feature several pushes each. After the
-   pilot the owner sets the figure at about twice what a healthy feature took.
+   pilot the owner sets the figure at about twice what a healthy feature took. The figure has stood since; the owner has
+   not changed it.
 3. **A red *locked paths*** the owner did not ask for is closed. A second one is a stop.
 4. **A file of the logic project red in the mutation report two weeks running**, or no report for two weeks, for as
    long as that judge is kept.
 5. **A milestone's date passes without a build the owner has played.** The first and the second milestone
    (section 4) each have a date, set by the owner before the start. **Set 16 December 2026**: the first played by
    10 January 2027, the second by 7 February 2027. They are guesses of an order of size; nothing has been built
-   in this flow to measure them by.
+   in this flow to measure them by. **Set 30 December 2026**: both were played on 17 December 2026. The third milestone
+   is the first stop in step F27, play evening 5 of the first fight, played with the whole set of one role, the
+   Assaulter's, the first of F27's two sets, by 10 January 2027.
 6. **A plan that builds infrastructure or checking tools that are not on the list of section 1.**
 7. **Two features parked in one milestone.**
 8. **More pull requests merged on the judging tools of the list (section 1) than on the game**, in any milestone
@@ -136,23 +147,36 @@ nothing and costs a milestone.
 
 ## 4. The steps: when each judge joins
 
-**One judge joins at a step, and is proven alone before the next.** A step that fails then names what failed. No
-judge is built before its step. A judge joins through the CI file, which is a locked path: so each row below is
-one pull request the owner merges over a red *locked paths*, expected and counted, and its drill rows are what
-show the owner what that pull request did. A red *locked paths* outside these rows is stop rule 3.
+**One judge joins at a step, and is proven alone before the next.** A step that fails then names what failed. No judge
+is built before its step. A judge joins through the CI file, which is a locked path: so each row below is one pull
+request the owner merges over a red *locked paths*, expected and counted, and its drill rows are what show the owner
+what that pull request did. A red *locked paths* outside these rows, that the owner has not said yes to in advance, is
+stop rule 3.
 
 | Step | What joins | Proven by |
 |---|---|---|
-| The first day | the lock; the compiler and analyzers; SonarQube; the *approve* workflow | drill rows 1 to 10, 16, 17, 28, 29 |
-| The first milestone | the smoke run; play from the test match, of CI's build; the scene frames, kept or struck | rows 12 to 15 and 31 |
-| The second milestone | the bots and the bot check; the weekly run of standing faults | rows 23 and 24 |
-| The first feature with rules | Stryker, weekly | row 11 |
-| The first generator | the sheet drawer and the fingerprints; the pictures in a comment for the telephone; the test bench on the target machine; the frozen measures. The builder itself answers the closed question of 7.3 and hands over three piles | rows 18 to 20, 22 and 30 |
 | The second generator | the shape tests | row 21 |
 | The second kind of thing | the three sifting scripts, one a pull request | rows 25 and 26, the scripts' part |
 | The bank is full: fifty decisions | the blind judge as a session of its own, measured against the bank | rows 25 and 27 |
 
-Until the last step the AI's eye is the builder's own, and it only sorts: the owner sees every candidate.
+**Joined already**, with the drill rows of section 8 that are recorded as seen: on the first day the lock, the compiler
+and analyzers, SonarQube and the *approve* workflow (rows 1 to 10, 16, 17, 28 and 29); at the first milestone, the
+walking skeleton played on 17 December 2026, the smoke run, play from the test match of CI's build and the scene
+frames, kept on 18 December 2026 (row 14); at the second, the border played on 17 December 2026, the bots, the bot
+check and the weekly run of standing faults (rows 23 and 24); with the first feature with rules, Stryker, weekly
+(row 11); and with the first generator the sheet drawer and the fingerprints, the pictures in a comment for the
+telephone, the test bench on the target machine and the frozen measures (rows 18 to 20 and 22).
+
+**Joined, but not recorded as seen to refuse on a planted fault:** the smoke run (row 12), the scene frames (row 13),
+and rows 15 and 31. A fault for row 13 comes with a later pull request of the drill's branches (#180's second part);
+one for the smoke run is put off by the owner on 30 December 2026. Row 30 is seen in part: the owner has read CI's
+picture in a comment on the telephone (#49).
+
+Of the shape tests, checks of form run today among the ordinary tests, on recipes written in the code or drawn from a seed
+fixed there; shape tests on fresh recipes from a printed seed, and row 21, are not recorded.
+
+Until the last step the AI's eye is the builder's own, and it only sorts: the owner sees every candidate. Until then
+the builder itself answers the closed question of 7.3 and hands over three piles.
 
 **The concept's measurements (18.2) each have a step, and the owner reads each one off.** A figure of load or time
 counts when the owner has started the run from the target machine (rule 2).
@@ -160,59 +184,24 @@ counts when the owner has started the run from the target machine (rule 2).
 | Measurement of 18.2 | Step | Where the owner reads it |
 |---|---|---|
 | 11, which renderer | the first milestone | on the target machine, before anything is drawn for approval |
-| 2, the same ground on Windows and Linux | the first milestone, as soon as there is ground | a check on the pull request |
-| 4, hand-over; 5, the fencing number | the second milestone | the bot check; rows 23 and 24 |
-| 6, from a fall to playable; 7, shadows direct or through NATS | the second milestone | the bots' figures, started from the target machine |
-| 1, a cell server under load | the milestone after the second | the bots' figures, started from the target machine |
-| 3, the first generators | the first generator | the trial of 17.2: the telephone, then the bench |
-| 9, the ground, at 1 m, 1.5 m and 2.3 m between its points | the first feature that draws terrain | on the target machine; the three side by side, and the owner says whether 2.3 m holds (if not, 100 by 100 km) |
+| 7, shadows direct or through NATS | the second milestone | the bots' figures, started from the target machine |
 | 10, a crowd | the first feature with dressed characters; at 30, 100 and 300 | on the target machine |
 | 8, Orleans beside load | when a service is first to be moved out | the bots' figures, started from the target machine |
+
+**7 is half read.** The owner's figures (#25, #26 and #28) are from one route, as far as any record shows; what is
+lacking is a run with each route, shadows direct and through NATS, and the two compared. Dressed characters are in the
+game (#158), and no reading of a crowd, 10, is recorded.
+
+Of the others, 2, 3, 4, 5, 6 and 9 have been read, each at its step in [steps.md](steps.md). 1 was read on
+19 December 2026 from the owner's laptop; it is run again from the target machine at the end of stages F and K
+(steps.md, 0.7).
 
 **The full form runs once a week**, beside the mutation run and the standing faults, on GitHub's machines: every
 module as a program of its own and three cell servers (16.1), with bots, and the ledger's sum in the weekly line.
 A run on the development machine in the night is the AI's own alarm and nobody's evidence.
 
+A judge that needs more of ours than the list of section 1 names is struck from this document, not mended.
 
-**The first milestone is the walking skeleton and nothing else**: the engine and the finished transport; a
-gateway, one cell server and a client built by CI; the smoke run green on GitHub's machines; the start-menu button
-"Start test match (2 windows)" and one preset; and one sentence — two players see each other move — played by the
-owner on the target machine against the development machine. The owner sets its date in advance.
-
-**The second milestone is the border.** The second cell server, the ownership registry, shadows and hand-over
-(16.3); the bot and the bot check; and one sentence — a player walks across the border between two cell servers
-while the other watches, and neither sees a break — played by the owner. **No feature of the game is begun before
-it**, so the game is never built on one server and split afterwards. It has a date of its own.
-
-Neither is throwaway work: they are the path every later feature is built and played on.
-
-**The judges are proven in these two or dropped.**
-
-* *The scene frames*, in the first: the skeleton's preset is drawn on GitHub's machines, and five clean runs are
-  compared. **Tried** in the pre-flight (`fredrikgrahn8-ux/gametest-preflight`, run 49813670994, 16 December 2026): a GitHub machine drew a scratch scene of
-  C# through the software renderer (Forward+ on llvmpipe), the same twenty frames twice bit for bit. Both runs were
-  on one machine, so it is **not known** until then: that their differing processors give pictures the tool calls
-  equal; that a client stepped by the writer shows the same world at the same frame twice; and what it costs in
-  minutes. If no frame holds still, the scene judge is struck and the sheets stand alone.
-* *The bot check*, in the second: rows 23 and 24 of the drill.
-* *The sheets*, with the first generator, which is the first feature after the second milestone: the trial of
-  17.2 for the first kind.
-
-If GitHub's machines will not draw, the runner of section 11 is tried. A judge that needs more of ours than the
-list of section 1 names is struck from this document, not mended.
-
-The first day, in order:
-
-1. The framework pages and the facts marked here read again; the machine account made by the owner.
-2. The components of 16.2 looked up again, each in its own licence file, under rule 3.
-3. An empty project with CI, the judges and the deny list, put on `main` while it is still open: a check must exist
-   before a ruleset can require it.
-4. The lock set by the owner's hands, naming those checks.
-5. The drill of section 8, the rows of the first day (section 4).
-6. The skeleton. Rows 12 to 15 as soon as it runs; the scene judge kept or struck.
-7. The second milestone, and the bot check proven.
-8. One small feature through the whole flow as a pilot, a rule of the game and nothing drawn: pushes, CI's minutes a push, minutes of play, the time of a
-   mutation run and the quota read off, the push figure set, and this document changed by what they show.
 ## 5. The lock
 
 A public repository on GitHub, set up **by the owner's own hands** on the settings pages from a checklist
@@ -244,13 +233,17 @@ branch and the owner's comments, and a pull request from outside is closed unrea
   date before merging"). In a batch (section 7) a pull request's checks first run against another branch of the
   AI's. This rule makes every one of them run again, against `main`, before the owner can merge; and *locked paths*
   answers only for a pull request whose base is `main`, from `main`'s copy of the CI file.
-* **The locked paths** — `.github/` (the CI), the thresholds, `.claude/settings.json`, the sentences' folder,
-  `baselines/`, `CLAUDE.md`, the sheets' recipe lists, the frozen measures, the look sheets, the tables of proportions, the bank
-  of the owner's decisions, and this document with its list of what is ours —
-  are guarded by a required check named *locked paths*, not by `CODEOWNERS`, which would only
-  repeat the owner's click. The check asks GitHub which files the pull request touches and goes red if one is
-  locked. It runs from `main`'s copy of the CI file, not the pull request's (the trigger `pull_request_target`;
-  **checked**), so a pull request cannot rewrite it. A label would not do: the AI's account can remove a label.
+* **The locked paths** are listed in [`locked-paths.yml`](../.github/workflows/locked-paths.yml), which is the source.
+  In words: the CI (`.github/`), Claude Code's settings (`.claude/`), every `CLAUDE.md`, this document and the first
+  day's checklist, the sentences' folder, `baselines/`, the frozen measures, the sheets' recipe lists, the look
+  sheets, the tables of proportions, the bank of the owner's decisions, the thresholds, the compiler's and analyzers'
+  settings, the judges' own seldom-changed files (the frames judge, the mutation scripts, the standing faults and
+  their script, Stryker's settings, the known heights of the ground) and the game concept,
+  [game-concept.md](game-concept.md). The concept is changed only by a pull request of its own that names the owner's
+  decision. They are guarded by a required check named *locked paths*, not by `CODEOWNERS`, which would only repeat
+  the owner's click. The check asks GitHub which files the pull request touches and goes red if one is locked. It runs
+  from `main`'s copy of the CI file, not the pull request's (the trigger `pull_request_target`; **checked**), so a
+  pull request cannot rewrite it. A label would not do: the AI's account can remove a label.
 * **The sentences and the baseline images reach `main` by the owner's own hand**, on GitHub's page, and never by a
   pull request (section 7). So every pull request that touches their folders is red, and no feature needs the
   lock overridden: a lock overridden at every feature would be no alarm.
@@ -259,10 +252,6 @@ branch and the owner's comments, and a pull request from outside is closed unrea
   or any other text the AI's account chooses into a command.
 * A change to a locked path that the owner asked for is merged by the owner overriding the ruleset, a deliberate
   tick on the merge box, and it is rare. A red *locked paths* the owner did not ask for is closed unread.
-
-**Not confirmed, and therefore rows of the drill**: that an author cannot approve their own pull request; that a
-collaborator cannot change the ruleset; that a personal repository's ruleset lets its owner override it, and add a
-file to `main` directly.
 
 **A seat belt beside the lock**: `.claude/settings.json` denies Claude Code's file tools `.github/`, the
 thresholds, the sentences' folder, `baselines/`, the recipe lists, the frozen measures, this document and itself,
@@ -283,10 +272,10 @@ rubber stamp. Nothing at the pull request stops a test being hollowed out; secti
 | The smoke run (section 7) | every pull request | a build that does not start, a server that never reports a client joined, a crash in the first seconds | whether anything in the game is right |
 | **The sheets** (section 7) | every pull request | a generator whose forms or surfaces no longer match the sheet the owner approved, each kind of thing on a sheet of its own; silhouette and lit apart | a recipe not on the list; whether the approved sheet was good; frame rate |
 | The frozen measures (section 7) | every pull request | a size, weight or attachment point that moved for a recipe on a sheet: compared as text, exactly | recipes not on the list |
-| The shape tests (section 7) | every pull request | on fresh recipes each run: a hole in a surface, parts through each other, a weapon that cannot be held, a door nobody can pass | whether a form that is whole is also good; they are the AI's code |
+| The shape tests (section 7) | every pull request; on fresh recipes *not yet joined* (section 4) | on fresh recipes each run: a hole in a surface, parts through each other, a weapon that cannot be held, a door nobody can pass | whether a form that is whole is also good; they are the AI's code |
 | The AI's eye (7.3) | before a sheet is handed over | a candidate further from the approved sheet than another, with the line it breaks; gross faults of form | fine geometry, fit of style, how grave a fault is; whether the owner would agree. It sorts and never passes |
 | **The bots** (section 7) | every pull request | a thing that exists twice or not at all after a hand-over; a replaced cell server whose writes are accepted; a ledger whose sum is off | load and time; whether the bots play as a player does; they are the AI's code |
-| The scene frames (section 7) | every pull request, if they survive the first milestone | a frame of an approved preset that no longer matches: a camera moved, HUD elements overlapping | what no checkpoint draws; anything that waits on the server; sound, feel, timing |
+| The scene frames (section 7) | every pull request; kept on 18 December 2026 | a frame of an approved preset that no longer matches: a camera moved, HUD elements overlapping | what no checkpoint draws; anything that waits on the server; sound, feel, timing |
 | Stryker.NET, on the rule library only | weekly, by CI's own clock | tests that would not notice a change to the C# they run, **file by file** | code that is tested but not connected to the game; everything outside that project |
 | **The owner playing** | every feature; everything once a milestone | the game as it truly is | what the owner does not try |
 
@@ -386,9 +375,9 @@ one command and one client, and it is red if a program fails to start or stops, 
 said within some seconds that a client joined. That line is ordinary logging — written out, never read in — and it is the AI's line: the
 smoke run proves that the programs start and that the line was printed, no more. Two windows are the owner's one
 click, not CI's: every minute of CI is paid on every push, in waiting and in quota, and how many minutes is read
-off in the pilot. That the chosen engine runs so on GitHub's machines is **tried** in the pre-flight (section 4): Godot 4.7.1 .NET
+off in the pilot. That the chosen engine runs so on GitHub's machines is **tried** in the pre-flight (section 6): Godot 4.7.1 .NET
 built a C# project there and ran it headless, the whole run a minute and a quarter. A server and a client joined
-over a socket is still the first milestone's to prove.
+over a socket is what the smoke run has done since the first milestone (17 December 2026).
 
 **No sentence is automated.** Scripts that press keys in a scene and read the screen break on timing, and days go
 into keeping them alive. The sentences are played, and that is all.
@@ -418,8 +407,8 @@ verdict, its thresholds are locked, and the drill plants a fault and sees it go 
   check also prints how many hand-overs, fights and trades took place, each has a locked floor, and a run under a
   floor is red.
 
-Whether GitHub's machines carry the small cluster and the bots is **not known**; it is settled in the second
-milestone. If they do not, the bot check runs where the owner starts it, at each milestone, and that is written
+GitHub's machines carry the small cluster and the bots: the bot check joined the judges there on 18 December 2026.
+Should they ever not, the bot check runs where the owner starts it, at each milestone, and that is written
 into section 10.
 
 ### 7.2 The sheets: a visual judge for what is generated
@@ -490,11 +479,11 @@ approved sheet, and which line does the other break".
   than it could be made; is any edge sharp*. One question is put at a time. An agent drafts the lines in the
   conversation and the owner puts them on `main` by hand; **every time the owner refuses something no line
   explains, a line is added in the owner's words.** The look sheet is a locked path.
-* **The judge is not the builder.** It is a session of its own, started fresh for each round, given the pictures,
-  the approved sheet and the look sheet, and nothing else: not the builder's report, not the code, not which
-  picture is newer. A script names the two pictures A and B and asks twice, the order swapped.
-* **Scripts sift before the judge does.** Each flags, and none judges; none is shown to hold for things of this
-  kind, and a flag is a line in the hand-over, not a refusal.
+* **The judge is not the builder.** *Not yet joined* (section 4). It is a session of its own, started fresh for each
+  round, given the pictures, the approved sheet and the look sheet, and nothing else: not the builder's report, not
+  the code, not which picture is newer. A script names the two pictures A and B and asks twice, the order swapped.
+* **Scripts sift before the judge does.** *Not yet joined* (section 4). Each flags, and none judges; none is shown to
+  hold for things of this kind, and a flag is a line in the hand-over, not a refusal.
   * *Proportions*: each kind has a table of real measures — a carbine is 70 to 100 cm, a grip fits a hand — which
     is the owner's and locked. A recipe outside it is flagged.
   * *Silhouettes too alike*: how far the silhouettes of two weapon types or two weight classes cover each other;
@@ -517,22 +506,21 @@ mend — and then hands over the best it has, marked unfinished, with what the j
 does not go on, and it does not wait.
 
 **The piles come to the owner's telephone.** CI draws the pull request's sheets, pushes the images to a branch of
-their own, `review`, which is never merged, and writes them into a comment on the pull request, where GitHub's app
-and its page show them. The pictures are CI's, drawn from the pull request's code; the AI's account adds its
-lines and labels in a comment beside them, naming each picture by the letter CI gave it, and posts no picture of
-its own. **A picture is made for a telephone**: one candidate beside the approved one in each, upright, no wider
-than a telephone shows sharply, the silhouette under the lit — never a grid of sixteen to be pinched at. The owner
-answers in a comment, in their own words, when they have a moment; the AI reads it and goes on with what was
-refused, and what was told to go on waits for the bench. Merging is not done from the telephone: it waits for
-play. The `review` branch is emptied when it has grown; a merged pull request's comment may then show no pictures,
-and the baselines hold what was approved. **Read in GitHub's documentation** (the same reading): a pull request's
-own run, from a branch of the repository, can be given the right to push to another branch and to comment; a
-picture is written into a comment by its `blob/…?raw=true` address; and pull requests can be read, commented on
-and merged from the telephone app. **Tried by the owner on the telephone, 16 December 2026**: a 1920 by 1080
-picture on the `review` branch, written into a comment by that address, shows in the app, opens and enlarges
-until lines one pixel wide and letters five pixels wide are read. Row 30 still tries it from CI's own comment.
-Whether Claude Code's own app can show the same pictures in the session is tried
-on the first day, and nothing rests on it.
+their own, `review`, which is never merged, and writes them into a comment on the pull request, where GitHub's app and
+its page show them. The pictures are CI's, drawn from the pull request's code; the AI's account adds its lines and
+labels in a comment beside them, naming each picture by the letter CI gave it, and posts no picture of its own. **A
+picture is made for a telephone**: one candidate beside the approved one in each, upright, no wider than a telephone
+shows sharply, the silhouette under the lit — never a grid of sixteen to be pinched at. The owner answers in a
+comment, in their own words, when they have a moment; the AI reads it and goes on with what was refused, and what was
+told to go on waits for the bench. Merging is not done from the telephone: it waits for play. The `review` branch is
+emptied when it has grown; a merged pull request's comment may then show no pictures, and the baselines hold what was
+approved. **Read in GitHub's documentation** (the same reading): a pull request's own run, from a branch of the
+repository, can be given the right to push to another branch and to comment; a picture is written into a comment by
+its `blob/…?raw=true` address; and pull requests can be read, commented on and merged from the telephone app. **Tried
+by the owner on the telephone, 16 December 2026**: a 1920 by 1080 picture on the `review` branch, written into a
+comment by that address, shows in the app, opens and enlarges until lines one pixel wide and letters five pixels wide
+are read. Row 30 tries it from CI's own comment, and is seen in part (section 4). Whether Claude Code's own app can
+show the same pictures in the session is tried on the first day, and nothing rests on it.
 
 **What the owner is shown, in three piles**, on the pull request:
 
@@ -599,8 +587,9 @@ machine and looks at them. That saves a push and proves nothing, and none of it 
 their own pace afterwards. `main` stays locked throughout, and no script of ours starts, watches or restarts
 anything: it is one ordinary session given the batch.
 
-* **Before leaving**, the owner puts the sentences of three to five small features on `main` by hand, in the order
-  they are to be built. No batch is run before the pilot has given its figures.
+* **Before leaving**, the owner puts the sentences of the batch's small features on `main` by hand, in the order
+  they are to be built. The size of a batch is what the owner approves in its roadmap; three to five is the advice for
+  a first one. No batch is run before the pilot has given its figures.
 * **The AI stacks them.** It builds the first on a branch and opens its pull request against `main`; branches the
   second from the first and opens its pull request against the first's branch (`gh pr create --base`); and so on.
   Every pull request runs every check and the visual judge. Nothing is merged, by anyone.
@@ -614,7 +603,7 @@ anything: it is one ordinary session given the batch.
 
 **A batch's features touch different parts of the game.** The first one's preset has no baseline until the owner
 has played it, so what the second does to that picture no judge sees. And a flaw found in playing the first can
-mean rework of everything stacked on it, which is why a batch is three to five features and each is small. A batch
+mean rework of everything stacked on it, which is why each feature is small and a first batch is three to five. A batch
 also ends where the week's quota does; what is half-built then waits.
 
 ## 8. The drill: every judge seen to go red
@@ -625,7 +614,14 @@ A lock or a judge nobody has seen refuse is not one. The CI file is written by t
 * **The lock's rows — 1 to 8, 16, 17, 28 and 29 — are done by hand**, on the first day and again whenever the
   ruleset or the *locked paths* check changes: the AI's account tries them and the owner watches each one refused
   on GitHub's own page.
-* **The judges' rows stand.** Each planted fault is kept as a branch of its own, `drill/…`, never merged. A ruleset of its own covers `drill/**`, set once on the first day, so that nobody but the owner changes or deletes such a branch; the AI's account can only create one. Once a week, beside the mutation run, CI puts every judge to every one of its faults and prints one line: *caught N of N*. The owner reads that line. A fault no longer caught is the next week's first task, and the same one a week later is a stop. A row is seen by the owner's own eyes once, at the step its judge joins (section 4).
+* **The judges' rows stand.** Each planted fault is kept as a branch of its own, `drill/…`, never merged. A ruleset of
+  its own covers `drill/**`, set once on the first day, so that nobody but the owner changes or deletes such a branch;
+  the AI's account can only create one. Once a week, beside the mutation run, CI puts every judge to every one of its
+  faults and prints one line: *caught N of N*. The owner reads that line. A fault no longer caught is the next week's
+  first task, and the same one a week later is a stop. A row is seen by the owner's own eyes once, at the step its
+  judge joins (section 4); a row that section 4 names as not recorded as seen is still owed. The rows that stand as
+  branches today are those in [`tools/standing-faults.txt`](../tools/standing-faults.txt); rows 12 to 14 are not
+  there.
 
 | # | The planted fault | What must happen |
 |---|---|---|
@@ -661,8 +657,9 @@ A lock or a judge nobody has seen refuse is not one. The CI file is written by t
 | 30 | a pull request that changes a generator | a comment on it with CI's pictures, readable on the owner's telephone; the AI's account's own comment carries no picture |
 | 31 | a cluster started from another commit than the client's; a client built on the development machine | the start menu shows two numbers that differ, or one that is not the pull request's |
 
-A row that does not end as written is put right before anything more is built, or the owner writes it into
-section 10 knowingly. Section 4 says at which step each row is first seen. Row 15 is there to be seen once: it is what the machines do not see.
+A row that does not end as written is put right before anything more is built, or the owner writes it into section 10
+knowingly. Section 4 says at which step a row not yet joined is first seen, which of the joined have been seen, and
+which are still owed. Row 15 is there to be seen once: it is what the machines do not see.
 
 ## 9. The flow: one existing framework, unmodified
 
@@ -677,6 +674,11 @@ It is dropped, and what the framework does by default is what there is, with one
 blind judge of 7.3 is an agent definition of ours**, admitted at its step (section 4) and not before. Its brief is
 a locked path. The one setting kept is Claude Code's own
 deny list over the locked paths (section 5): a few lines of standard configuration, not a layer.
+
+**Admitted since by the owner, 28 to 30 December 2026.** Superpowers is still unmodified. Beside it are four agent
+roles that fix model and effort, and hooks that hold the roles, the queue and the handover between sessions. They are
+further named exceptions to the paragraph above. They live on the development machine, not in this
+repository, and nothing the owner reads as proof rests on them.
 
 **Its discipline is instruction, and instruction is not relied on.** It tells the agent to test first and to
 review; nothing forces it. The same holds for any limit written into a prompt. So this document puts **no limit in
@@ -712,9 +714,13 @@ Claude Code. The first feature is a pilot.
   by the owner in any case. The danger is the other one: an owner who begins to approve on its word.
 * **The bots** are the AI's code judging the AI's code. The planted faults of the drill and the floors are what
   stands between that and a stage set, and they cover what was planted.
-* **Drill row 23, adapted.** Until the first feature with a ledger, row 23 plants "a player copied by
-  hand-over" in place of "a carried thing copied", and "a transfer that books one side only" is not planted.
-  Until then nothing shows that the bot check would catch a transfer booked on one side.
+* **Drill row 23, adapted.** Until the first feature with a ledger, row 23 planted "a player copied by hand-over" in
+  place of "a carried thing copied", and "a transfer that books one side only" was not planted. The ledger has since
+  come: the fault "a transfer that books one side only" will be planted with the pull request that follows #180. Until
+  then nothing shows that the bot check would catch a transfer booked on one side. "A carried thing copied" is not
+  planted either.
+* **Rows not seen.** For the smoke run (row 12), the scene frames (row 13), and rows 15 and 31 no planted fault is
+  recorded as seen (section 4): until one is, no fault planted in this game has shown that these go as written.
 * **Load.** No figure for how many players a cell server carries counts until the owner has run it from the target
   machine, and until then every such figure in the concept is a guess.
 * **A batch** runs with nobody reading the stop rules: that it halts when it should is instruction, checked only
@@ -741,28 +747,12 @@ Claude Code. The first feature is a pilot.
 
 ## 11. Tool facts, with their dates
 
-Looked up again on the day the project starts; the judges of section 6 are built from these.
-
-What it is made of (pages read 15 December 2026; none of it has run on GitHub's machines):
-
-| Part | Tool | What was read, and what was tried | |
-|---|---|---|---|
-| Drawing the frames | Godot's own Movie Maker mode (`--write-movie`) | **checked**: from a command line it steps the game at a fixed rate and writes a PNG for each frame. **Tried on the development machine** (Godot 4.7.1 .NET under Xvfb; a scratch scene with no C# and no network): two runs gave the same twenty frames bit for bit, on the Intel UHD 630 and again on Mesa's software renderer; the two renderers differ from each other in every frame. **Tried on a GitHub machine** in the pre-flight, with a scene built in C#: the same twenty frames twice | used |
-| Comparing | reg-cli | **checked**: 435 stars, MIT licence; compares a folder of frames with a folder of baselines, takes the share of pixels that may differ from its own flag (`--thresholdRate`), can leave anti-aliasing out, and writes the differences as a report page; needs Node.js 20. **Tried** in the pre-flight on GitHub's machine: it exits with 0 on two clean runs, with 1 on a planted fault (a camera moved), and with 0 on the same fault under `--thresholdRate 0.9` — the flag is a share of the pixels, and a tolerance set too wide passes anything | used |
-| | pixelmatch; odiff; ImageMagick `compare` | **checked**: 7,000, 3,300 and 18,100 stars; the same kind. pixelmatch states its exit codes but fails on one pixel past its threshold, with no share to set; odiff's command-line flags are not on its front page | in reserve |
-| | reg-suit | **checked**: 1,300 stars; keeps its images in a cloud store that is paid for | not used |
-| A finished visual-regression tool for Godot | godot-look-check, godot-ai-test, godot-ai-playtest, Gua | **checked**: 0, 1, 7 and 27 stars; the last two open a port in the running game | not used |
-| Capture plug-ins for an agent | Coding-Solo/godot-mcp, Erodenn/godot-mcp-runtime, five smaller | **checked**: 7,100 stars and no screenshot; 112 stars and a listener put into the game; 9 stars or fewer | not used |
-
-**No finished visual-regression tool for Godot has users**, so the judge is two finished parts — the engine's
-writer and a comparison tool — joined by a few lines in the CI file.
-
-**It runs on GitHub's machines, drawing in software, and not on a runner of our own.** A runner on the development
-machine would draw on a real graphics card, and was weighed. GitHub's own guide says self-hosted runners "should
-almost never be used for public repositories", because anyone can open a pull request against one (**checked**);
-and it would set a judge on the machine the AI works at, within its reach. That machine is also the game's server
-(17.10). GitHub's machines have no graphics card,
-but the trial shows the engine drawing the same picture twice through the software renderer, and a baseline and a
-new frame come from the same renderer, so nothing is compared across cards. A runner of our own stays the fallback
-if GitHub's machines will not draw: under a user of its own that the owner makes, with approval required for every
-outside contributor (**checked**: that setting exists, and such a runner costs nothing).
+* **CI runs on GitHub's machines, drawing in software, and not on a runner of our own** (read 15 December 2026):
+  GitHub's own guide says self-hosted runners "should almost never be used for public repositories", because anyone can
+  open a pull request against one (**checked**), and such a runner would set a judge on the machine the AI works at,
+  within its reach; that machine is also the game's server (17.10).
+* **A runner of our own stays the fallback if GitHub's machines will not draw**: under a user of its own that the owner
+  makes, with approval required for every outside contributor (**checked**: that setting exists, and such a runner costs
+  nothing).
+* **A tolerance set too wide passes anything** (**tried** in the pre-flight, 16 December 2026): the comparison tool went
+  red on a moved camera, and the same fault went green at a share of 0.9 (`--thresholdRate`).
