@@ -7,8 +7,11 @@
 # that is played but whose file is not yet in place is "played, sentence not on main: ...", naming the file it waits
 # for. The status pull request after each play session runs this and puts what it lists in its description.
 #
-# Prints one line per step that needs a change: the step, a tab, and what to do. Exits 0 when nothing does, 1 when
-# something does, 2 when the steps file cannot be read.
+# Prints one line per step that needs a change: the step, a tab, and what to do. A line is red when its step is "done"
+# and its file is missing or not named: that step is called done without its sentences. The other lines are steps that
+# merely wait, for the owner or for the status column. Exits 1 when a line is red, 0 when none is (lines or not), 2
+# when the steps file cannot be read, so CI can ask. The last line on stderr says how many lines there are and how
+# many of them are red.
 #
 # Defaults: the repository's docs/steps.md and sentences/.
 set -uo pipefail
@@ -23,7 +26,9 @@ if [[ ! -r "$steps" ]]; then
 fi
 
 missing=0
+red=0
 say() { printf '%s\t%s\n' "$1" "$2"; missing=$((missing + 1)); }
+say_red() { say "$@"; red=$((red + 1)); }
 
 # A step's row: "| <id> | ... | <where it stands> |", the id a stage letter or 0 and a number, such as A7 or 0.5.
 while IFS= read -r row; do
@@ -33,11 +38,11 @@ while IFS= read -r row; do
     case "$stands" in
         done*)
             if [[ -z "$files" ]]; then
-                say "$id" "done, but names no sentences/<name>.feature: name it, or make it \"played, sentence not on main\""
+                say_red "$id" "done, but names no sentences/<name>.feature: name it, or make it \"played, sentence not on main\""
                 continue
             fi
             for f in $files; do
-                [[ -f "$folder/${f#sentences/}" ]] || say "$id" "done, but $f is not in sentences/: make it \"played, sentence not on main\""
+                [[ -f "$folder/${f#sentences/}" ]] || say_red "$id" "done, but $f is not in sentences/: make it \"played, sentence not on main\""
             done
             ;;
         "played, sentence not on main"*)
@@ -58,9 +63,11 @@ while IFS= read -r row; do
     esac
 done < <(grep -E '^\| *([0-9]+\.[0-9]+|[A-Q][0-9]+) *\|' "$steps")
 
+count="$missing steps need a change"
+tally="$red of them red (done without its file)"
 if [[ "$missing" -eq 0 ]]; then
-    echo "sentences: every played step has its file" >&2
-    exit 0
+    echo "sentences: every played step has its file: $count, $tally" >&2
+else
+    echo "sentences: $count in $(basename -- "$steps") or a file in sentences/, $tally" >&2
 fi
-echo "sentences: $missing steps need a change in $(basename -- "$steps") or a file in sentences/" >&2
-exit 1
+exit $((red > 0 ? 1 : 0))
