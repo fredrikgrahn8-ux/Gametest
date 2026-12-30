@@ -145,6 +145,68 @@ for SHELL_TESTS_LIMIT in 0 121 1000 2m ''; do
 done
 unset SHELL_TESTS_LIMIT
 
+# What says nothing in other ways: blank lines, and a count of none, as this repository's tests write their last line.
+fresh
+made blank 'printf "\n  \n\t\n"'
+run
+check "a test that says only blank lines is red" $([[ "$status" -eq 1 ]] && says '^RED  blank\.test\.sh.*said nothing'; echo $?)
+for none in '0 of 0 passed' '0/0 passed' 'ok 0 of 0' 'trial: 0 of 0'; do
+    fresh
+    made none "echo begun; echo '$none'; echo"
+    run
+    check "a test that ends with '$none' is red" $([[ "$status" -eq 1 ]] && says '^RED  none\.test\.sh.*it ran nothing'; echo $?)
+done
+fresh
+made ten 'echo "0 of 0 passed in the part before"; echo "10 of 10 passed"'
+run
+check "ten of ten is not none of none" $((status == 0 ? 0 : 1))
+
+# A hidden test is a test.
+fresh
+made .hidden 'echo "FAIL it"; exit 1'
+run
+check "a hidden test is run" $([[ "$status" -eq 1 && "$last" == "shell tests: 2 ran, 1 red, 0 left out" ]] && says '^RED  \.hidden\.test\.sh'; echo $?)
+
+# What a test leaves running.
+fresh
+made a '(sleep 1; echo late; : >"$(dirname "$0")/lived") & echo fine'
+made b 'sleep 2'
+run
+check "what a test leaves running is ended, and that is said" \
+    $([[ ! -e "$folder/lived" ]] && says '^ok   a\.test\.sh.*left something running'; echo $?)
+check "a test that leaves nothing running is not said to" $(! says '^(ok|RED) +(b|good)\.test\.sh.*left something'; echo $?)
+fresh
+made a 'setsid bash -c "sleep 1; echo late; : >\"$(dirname "$0")/lived\"" & sleep 0.5; echo fine'
+made b 'sleep 2'
+run
+check "what one left in a session of its own does not speak for the next test" \
+    $([[ -e "$folder/lived" && "$status" -eq 1 ]] && says '^RED  b\.test\.sh.*said nothing' && ! says late; echo $?)
+
+# Stopped from outside: at once, never green, and nothing left at work.
+for signal in INT:130 TERM:143; do
+    fresh
+    made a 'here="$(dirname "$0")"; echo begun; : >"$here/begun"; sleep 4; : >"$here/lived"'
+    env --default-signal=INT "$tool" "$folder" >"$work/out" 2>&1 &
+    runner=$!
+    for _ in $(seq 100); do [[ -e "$folder/begun" ]] && break; sleep 0.1; done
+    began=$SECONDS
+    kill -s "${signal%:*}" "$runner"
+    wait "$runner"
+    status=$?
+    check "stopped by SIG${signal%:*} it ends at once with ${signal#*:}" $((status == ${signal#*:} && SECONDS - began < 3 ? 0 : 1))
+    check "stopped by SIG${signal%:*} it says so, and runs no more tests" $(says "^shell tests: stopped by SIG${signal%:*}" && ! says '^ok'; echo $?)
+    sleep 4
+    check "stopped by SIG${signal%:*} it ends the test at work" $([[ -e "$folder/begun" && ! -e "$folder/lived" ]]; echo $?)
+done
+
+# The usual limit, seen by a stub timeout that says how long it was given.
+fresh
+mkdir -p "$work/bin"
+printf '#!/usr/bin/env bash\necho "$*" >>"%s/limits"\nexec %s "$@"\n' "$work" "$(command -v timeout)" >"$work/bin/timeout"
+chmod +x "$work/bin/timeout"
+PATH="$work/bin:$PATH" run
+check "a test has 120 s when nobody says otherwise" $(grep -qE '^(--[^ ]+ )*120 ' "$work/limits"; echo $?)
+
 # What the tests are given.
 fresh
 made interrupted 'trap "echo stopped; exit 0" INT; kill -INT $$; echo "went on"; exit 1'
