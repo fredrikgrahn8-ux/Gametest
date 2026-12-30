@@ -384,12 +384,13 @@ public partial class FightAcrossTheBorderTests
         world.Run(Seen);
         Assert.Equal(Two, world[West].Mark(One, world.Turn, Two));
         world.Run(FullOnStill);
-        world[West].Update(One, new PlayerState(1, at));
-        world[West].Update(One, new PlayerState(2, at));
+        world.Says(One, new PlayerState(1, at));
+        world.Says(One, new PlayerState(2, at));
         world[West].Press(One, Heavy, 1, world.Turn + 1);
         var pressed = world.Turn + 1;
         world.HandsOver(One);
         world.Run((int)after);
+        Assert.Equal(after <= heldFor ? 0 : East, world.ServerOf(One));
         world.Says(One, PlayerState.Of(3, at, false, true, (byte)WorkWay.Fast));
         world.Says(One, PlayerState.Of(4, at, false, false, (byte)WorkWay.Fast));
         world.Run((int)Aim + 10);
