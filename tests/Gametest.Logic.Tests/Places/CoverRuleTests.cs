@@ -166,6 +166,35 @@ public class CoverRuleTests
         Assert.Equal(1_900 / 2_040.0, stood.At, 9);
     }
 
+    // The hull is the second of the things, and its near side is another from each end.
+    [Theory]
+    [InlineData(3_000, 900, 1_800 / 2_100.0)]
+    [InlineData(0, 1_300, 1_000 / 1_300.0)]
+    public void AtACornerTheHullIsToldAndWhereTheLineMeetsIt(int fromX, int toX, double at)
+    {
+        var elsewhere = new Solid(new Obstacle(5_000, 0, 5_100, 100), 300);
+        var stood = Between(null, (fromX, 380), (toX, 380), elsewhere, Hull);
+        Assert.Equal((Covered.Solid, 1), (stood.By, stood.Thing));
+        Assert.Equal(at, stood.At, 9);
+    }
+
+    // On the one side of the wall the way round is free, on the other something stands close beside it. The one in the south is
+    // 95 cm from the corner on the free side. The one in the north is 153 cm from his there, and 147 from the one on the other side.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(-1)]
+    public void ACornerOnTheSideThatIsNoWayRoundIsOfNoUse(int east)
+    {
+        Solid[] things = [High(0, 0, 135, 800), High(140, 300, 300, 500)];
+        var (south, north) = ((74 * east, -60), (74 * east, 934));
+        Assert.Equal(new Stood(Covered.Open, -1, 1), Between(null, south, north, things));
+        var stood = Between(null, north, south, things);
+        Assert.Equal((Covered.Solid, 0), (stood.By, stood.Thing));
+
+        Solid High(int fromX, int fromZ, int toX, int toZ) =>
+            new(new Obstacle(Math.Min(fromX * east, toX * east), fromZ, Math.Max(fromX * east, toX * east), toZ), 300);
+    }
+
     // It is how near one stands that counts, to the side of it, and slantwise to its corner.
     [Fact]
     public void NearIsToTheNearestOfIt()
