@@ -32,6 +32,9 @@
 #                  in one verdict line, "scene: <green|red>" (green only when all five comparison lines read "ok"), and the
 #                  fault is caught only if that line contains the expected string. The sheets that are drawn with it are
 #                  not looked at. "Did not run" as for sheets.
+#                  A red of these two is the fault's only where today's code is green: the control, drill/22, must be caught in
+#                  the same run. The sheets take the renderer that Godot chooses. GitHub's machines have no Vulkan; one that
+#                  has draws every sheet otherwise, and needs a GODOT that adds --rendering-method gl_compatibility.
 # Run from a checkout with full history (the branch is read as origin/<branch>) and without uncommitted changes to
 # tracked files. The tree is restored on every exit (only the files the fault touched; files that were there before
 # as untracked are never removed).

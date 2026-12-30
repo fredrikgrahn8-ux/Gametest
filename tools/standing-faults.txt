@@ -5,8 +5,10 @@
 # Judges: build (the strict build of ci.yml), botcheck (tools/bot-check.sh on a published small-form cluster), mutation
 # (Stryker over the logic project; the rest of the line is the files that must all read red), sheets (the weapons'
 # sheets drawn five times and judged as in ci.yml; the rest of the line must be in the verdict "sheets: lit <green|red>,
-# silhouette <green|red>, measures <green|red>"; drill/22 is caught by being green five times), scene (the silo drawn five
+# silhouette <green|red>, measures <green|red>"), scene (the silo drawn five
 # times and judged as in ci.yml; the verdict is "scene: <green|red>").
+# drill/22 is the control of both drawing judges: it changes nothing that is seen, so it is caught by being green. A sheet or
+# a scene that is red with no fault, as with a new Mesa on GitHub, would else let other drawn faults read as caught.
 drill/23-fencing-unchecked botcheck stale writes
 drill/23-copied-by-handover-2 botcheck twice
 drill/24-bots-stand-still-2 botcheck under the floor handOversAtLeast
@@ -17,3 +19,4 @@ drill/18-longer-family sheets lit red, silhouette red
 drill/19-family-surface sheets lit red, silhouette green
 drill/20-measure-moved sheets measures red
 drill/22-family-five-times sheets lit green, silhouette green, measures green
+drill/22-family-five-times scene green

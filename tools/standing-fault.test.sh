@@ -81,7 +81,8 @@ setup_drawn() { # the files under drawn/ that the fault spoils
         cp drawn/measures measures/weapons.tsv
         echo old | tee baselines/sheets/carbine/carbine-lit.png baselines/sheets/carbine/carbine-silhouette.png >measures/carbine.tsv
         echo '{"framesDifferAtMostPercent":0.01}' >thresholds/frames.json
-        # Each drawing is told in $DRAWN. ODD="<n> <file>" spoils that file in the n:th drawing alone; STOPS=<n> stops the n:th.
+        # Each drawing is told in $DRAWN. ODD="<n> <file>" spoils that file in the n:th drawing alone; STOPS=<n> stops the n:th;
+        # EMPTY=<n> ends the n:th scene well, but without its picture.
         cat >tools/draw-sheet.sh <<'STUB'
 #!/usr/bin/env bash
 echo "sheet ${2:-carbine}" >>"$DRAWN"
@@ -106,8 +107,10 @@ cp drawn/silhouette "$1/weapons-silhouette.png"
 cp drawn/measures "$1/weapons.tsv"
 cp drawn/scene "$1/scene/silo.png"
 [[ "${ODD:-}" != "$n scene" ]] || echo odd >"$1/scene/silo.png"
+[[ "${EMPTY:-}" != "$n" ]] || rm "$1/scene/silo.png"
 STUB
         # Says what the real one says, but holds the files against each other byte for byte. BLIND=1: reg-cli gave no report.
+        # SHORT=1: run 5 is not held against run 1.
         cat >tools/frames-judge.sh <<'STUB'
 #!/usr/bin/env bash
 bad=0
@@ -124,7 +127,7 @@ compare() { # against, actual, expected
         printf '%s\t%s\t%s\n' "${f%.png}" "$1" "$state"
     done
 }
-for n in 2 3 4 5; do compare "run $n against run 1" "$1/frames-$n" "$1/frames-1"; done
+for n in 2 3 4 ${SHORT:-5}; do [[ "$n" == 1 ]] || compare "run $n against run 1" "$1/frames-$n" "$1/frames-1"; done
 compare "run 1 against baseline" "$1/frames-1" "$2"
 if [[ $bad == 0 ]]; then echo "frames: all within 0.01 %"; else echo "frames: some over 0.01 %"; fi
 exit "$bad"
@@ -208,6 +211,14 @@ setup_drawn lit silhouette measures
 judged scene red
 says 1 "fault: MISSED by scene (green)" "scene: green"
 check "scene: green is missed, though the sheets are red" $?
+judged scene green
+says 0 "fault: caught by scene (green)" "scene: green"
+check "scene: the control is caught by being green" $?
+setup_drawn scene
+judged scene green
+says 1 "fault: MISSED by scene (red)" "scene: red"
+check "scene: red where green is expected is missed" $?
+setup_drawn lit silhouette measures
 ODD="5 scene" judged scene green
 says 1 "fault: MISSED by scene (red)" "scene: red"
 check "scene: one drawing of five that differs is red" $?
@@ -216,6 +227,12 @@ setup_drawn scene
 STOPS=2 judged scene red
 says 3 "fault: the judge did not run: drawing 2 of the scene failed" "scene: the drawer exited with 1"
 check "scene: a failed drawing did not run, and says why" $?
+EMPTY=3 judged scene red
+says 3 "fault: the judge did not run: drawing 3 of the scene gave no picture"
+check "scene: a drawing that ends well without its picture did not run" $?
+SHORT=1 judged scene red
+says 3 "fault: the judge did not run: the scene judge did not give five lines for silo"
+check "scene: fewer than five comparisons did not run" $?
 BLIND=1 judged scene red
 says 3 "fault: the judge did not run: the scene was not compared (frames-judge.sh exit 1)"
 check "scene: a comparison without a report did not run" $?
