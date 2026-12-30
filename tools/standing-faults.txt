@@ -12,7 +12,8 @@ drill/23-copied-by-handover-2 botcheck twice
 drill/24-bots-stand-still-2 botcheck under the floor handOversAtLeast
 drill/9-compiler-warning build CS0219
 drill/11-hollow-test-2 mutation src/Gametest.Logic/Hollow.cs src/Gametest.Logic/Signature.cs
-drill/18-longer-form sheets lit red, silhouette red
-drill/19-material sheets lit red, silhouette green
+drill/13-silo-inside-out scene red
+drill/18-longer-family sheets lit red, silhouette red
+drill/19-family-surface sheets lit red, silhouette green
 drill/20-measure-moved sheets measures red
-drill/22-five-times sheets lit green, silhouette green, measures green
+drill/22-family-five-times sheets lit green, silhouette green, measures green
