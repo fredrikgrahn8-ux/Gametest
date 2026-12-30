@@ -36,6 +36,18 @@ public sealed class Soundscape
     public SoundFrame Hear(SoundSeen seen)
     {
         ArgumentNullException.ThrowIfNull(seen);
+        if (seen.IsSilent)
+        {
+            // It listens all the same, as if it were heard: so nothing that is old by then bursts out when it is again.
+            Listen(seen with { OtherHears = false });
+            return SoundFrame.Silence;
+        }
+
+        return Listen(seen);
+    }
+
+    private SoundFrame Listen(SoundSeen seen)
+    {
         var before = _before ?? seen;
         var seconds = Math.Clamp(seen.Seconds - before.Seconds, 0, LongestStepSeconds);
         _before = seen;
@@ -50,12 +62,13 @@ public sealed class Soundscape
             .. OwnShot(before, seen),
             .. FightSounds.Of(before, seen),
         ];
+
+        // Listened to also where only the own is played, for the same reason.
+        List<SoundLayer> world = [.. _places.Blows(seen), .. Walkers(seen, seconds), .. Drips(seen, seconds)];
         if (!seen.OwnOnly)
         {
             loops = loops.Concat(WeatherSounds.Loops(seen)).Concat(PlaceSounds.Loops(seen));
-            blows.AddRange(_places.Blows(seen));
-            blows.AddRange(Walkers(seen, seconds));
-            blows.AddRange(Drips(seen, seconds));
+            blows.AddRange(world);
         }
 
         return Ducked([.. loops], blows);

@@ -563,6 +563,7 @@ public partial class Match
         HoldsOn = workHold.HoldsOn,
         CanHandOver = handoff is not null,
         KeysElsewhere = slot is not null && !hasControls,
+        IsHeard = heardWindow.IsHeard,
         Carried = thingsCarried,
         MovingId = movingThingId,
         MovingTo = GearPlaces.IsPlace(movingTo) ? (GearPlace)movingTo : GearPlace.None,

@@ -42,7 +42,7 @@ public sealed class WorkSounds
         }
 
         // The other hand's window plays its own work. Which way the other works in is not told, so it is played as the safe one.
-        for (var step = 0; step < Silo.Steps.Count && !seen.Shares; step++)
+        for (var step = 0; step < Silo.Steps.Count && !seen.OtherPlaysItsOwn; step++)
         {
             if ((work.Others & (1 << step)) != 0
                 && LoopOf(work.Job, step) is { } other
@@ -159,7 +159,7 @@ public sealed class WorkSounds
     {
         var own = now.Working && now.Step == Vessel;
         var way = own ? now.Way : WorkWay.Safe;
-        var another = (now.Others & (1 << Vessel)) != 0 && !seen.Shares;
+        var another = (now.Others & (1 << Vessel)) != 0 && !seen.OtherPlaysItsOwn;
         if (now.Job != JobKind.Breaching || !(own || another) || Heard(seen, now, StrengthOf(now.Job, Vessel, way)) is not { } heard)
         {
             _nextBolt = 1.4;

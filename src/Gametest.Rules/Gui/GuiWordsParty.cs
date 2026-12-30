@@ -93,7 +93,9 @@ public static partial class GuiWords
 
     /// <summary>How they come here.</summary>
     /// <param name="handsOver">Whether the windows can hand them over with a key.</param>
-    public static string KeysElsewhereWhy(bool handsOver) => handsOver ? "Press [F1] in the other window, or click." : "Click here.";
+    /// <param name="isHeard">Whether this window is the one that is heard all the same, which is turned off where the keys are.</param>
+    public static string KeysElsewhereWhy(bool handsOver, bool isHeard = false) =>
+        (handsOver ? "Press [F1] in the other window, or click." : "Click here.") + (isHeard ? " This window is heard. [N] in the other window turns that off." : string.Empty);
 
     /// <summary>The number of a <see cref="WordKind.Lost"/> when there never was a connection.</summary>
     public const int NeverAnswered = 1;

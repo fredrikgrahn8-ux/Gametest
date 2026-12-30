@@ -303,6 +303,7 @@ public class GuiTableTests
         yield return ("this window holds for you", new() { Silo = At(1, WorkWay.Safe) with { Working = true, SecondsDone = 20, HeldForYou = true, Party = new(0b001, 0, true) }, KeysElsewhere = true });
         yield return ("this window holds the lift for you", new() { Silo = lift with { Pause = JobPause.SecondHand, HeldForYou = true }, KeysElsewhere = true });
         yield return ("the other window has the keys", new() { Silo = casing, Carried = [TorchInHand], KeysElsewhere = true });
+        yield return ("the other window has the keys, and this one is heard", new() { Silo = casing, Carried = [TorchInHand], KeysElsewhere = true, IsHeard = true });
         yield return ("it goes by itself", new() { Silo = casing with { Working = true, SecondsDone = 20, ByItself = true } });
         yield return ("a lock worn to half has no alarm left", new() { Silo = At(1, WorkWay.Fast) with { Numbers = new(50, 12) } });
     }

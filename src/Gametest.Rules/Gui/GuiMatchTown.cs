@@ -28,6 +28,7 @@ public static partial class GuiMatch
             Evening = state.Evening,
             ComradeSays = state.ComradeSays,
             KeysElsewhere = state.KeysElsewhere,
+            IsHeard = state.IsHeard,
             Distress = state.Distress,
             Trial = state.Trial,
             Leaving = state.Leaving,

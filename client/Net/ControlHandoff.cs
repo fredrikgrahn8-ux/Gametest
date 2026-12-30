@@ -6,7 +6,7 @@ using Gametest.Rules;
 namespace Gametest.Client.Net;
 
 /// <summary>
-/// The words <c>take</c> and <c>front</c> between the two test-match processes over loopback UDP, and what they say of coming along
+/// The words <c>take</c> and <c>front</c>, and which of the two is heard (<see cref="HeardWindow"/>), between the two test-match processes over loopback UDP, and what they say of coming along
 /// (<see cref="ComradeTalk"/>). Slot 1 listens on the first port of a pair and slot 2 on the next (two processes cannot bind
 /// the same port, and two test matches have a pair each, <see cref="HandoffPorts"/>); each sends to the other's. Polled, no
 /// threads. The server is told nothing by it.
@@ -16,11 +16,14 @@ public sealed class ControlHandoff : IDisposable
     private const int MostWaiting = 100;
     private static readonly byte[] Word = Encoding.ASCII.GetBytes("take");
     private static readonly byte[] Front = Encoding.ASCII.GetBytes("front");
+    private static readonly byte[] OtherHears = Encoding.ASCII.GetBytes("hears other");
+    private static readonly byte[] OwnHears = Encoding.ASCII.GetBytes("hears own");
 
     private readonly UdpClient socket;
     private readonly IPEndPoint other;
     private readonly Queue<string> heard = new();
     private bool heardFront;
+    private bool? heardHears;
 
     public ControlHandoff(int slot, int pair)
     {
@@ -56,10 +59,21 @@ public sealed class ControlHandoff : IDisposable
         return was;
     }
 
+    /// <summary>Tells the other window whether the one without the keys is heard.</summary>
+    public void SayHears(bool other) => Send(other ? OtherHears : OwnHears);
+
+    /// <summary>What the other has said of that since the last call, as <see cref="PollTake"/> read it; null for nothing.</summary>
+    public bool? TakeHears()
+    {
+        var was = heardHears;
+        heardHears = null;
+        return was;
+    }
+
     /// <summary>Sends a line to the other window.</summary>
     public void Say(string line) => Send(Encoding.ASCII.GetBytes(line));
 
-    /// <summary>The next line but <c>take</c> and <c>front</c> that <see cref="PollTake"/> read; false when there is none.</summary>
+    /// <summary>The next line but those words that <see cref="PollTake"/> read; false when there is none.</summary>
     public bool TryHear(out string line)
     {
         var any = heard.TryDequeue(out var next);
@@ -97,6 +111,10 @@ public sealed class ControlHandoff : IDisposable
                 {
                     heardFront = true;
                 }
+                else if (data.AsSpan().SequenceEqual(OtherHears) || data.AsSpan().SequenceEqual(OwnHears))
+                {
+                    heardHears = data.AsSpan().SequenceEqual(OtherHears);
+                }
                 else if (heard.Count < MostWaiting)
                 {
                     heard.Enqueue(Encoding.ASCII.GetString(data));
@@ -111,5 +129,10 @@ public sealed class ControlHandoff : IDisposable
         return taken;
     }
 
-    public void Dispose() => socket.Dispose();
+    /// <summary>A window that goes is heard no more, and the other has its own sound again.</summary>
+    public void Dispose()
+    {
+        SayHears(false);
+        socket.Dispose();
+    }
 }

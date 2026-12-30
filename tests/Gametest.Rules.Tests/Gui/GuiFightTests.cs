@@ -857,6 +857,27 @@ public class GuiFightTests
         Assert.Contains("    private readonly AimWarnings aimWarnings = new();\n", gui, StringComparison.Ordinal);
     }
 
+    // Only in the window that is heard without the keys, which the other one has: there N is, too. In every match of two windows, with a fight or without.
+    [Fact]
+    public void ItIsSaidWhichWindowIsHeard()
+    {
+        const string keys = "This window has no keys / Press [F1] in the other window, or click.";
+        foreach (var fight in new FightKeys?[] { null, new(Ours) })
+        {
+            var sees = Sees(fight) with { KeysElsewhere = true };
+            Assert.Equal(keys, Word(sees));
+            Assert.Equal($"{keys} This window is heard. [N] in the other window turns that off.", Word(sees with { IsHeard = true }));
+            Assert.DoesNotContain("[N]", All(GuiNow.Of(GuiMatch.StateOf(sees with { KeysElsewhere = false, IsHeard = true }), Learned.Nothing, true)), StringComparison.Ordinal);
+        }
+
+        // It stands for as long as it is so, also for one who knows it.
+        var state = new GuiState { KeysElsewhere = true, IsHeard = true };
+        Assert.Contains("[N]", All(GuiNow.Of(state, GuiNow.LearnedOf(state), false)), StringComparison.Ordinal);
+        Assert.Contains("IsHeard = heardWindow.IsHeard,", Client("MatchGui.cs"), StringComparison.Ordinal);
+
+        static string Word(ClientSees sees) => GuiNow.Of(GuiMatch.StateOf(sees), Learned.Nothing, false).Single(i => i.Kind == GuiKind.Word) is var item ? $"{item.Title} / {item.Why}" : "";
+    }
+
     [Fact]
     public void WithoutAFightTheOldWordsStand()
     {

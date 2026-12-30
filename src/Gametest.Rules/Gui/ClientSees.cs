@@ -92,6 +92,9 @@ public sealed record ClientSees
     /// <summary>Whether another window has the keys.</summary>
     public bool KeysElsewhere { get; init; }
 
+    /// <summary>Whether this window is the one that is heard, although the other has the keys (<see cref="HeardWindow"/>).</summary>
+    public bool IsHeard { get; init; }
+
     /// <summary>Everything carried, in the server's order.</summary>
     public IReadOnlyList<ThingCarried> Carried { get; init; } = [];
 

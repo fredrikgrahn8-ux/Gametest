@@ -102,6 +102,7 @@ public static partial class GuiMatch
             Conditions = Conditions.Of(sees.Night, sees.Weather),
             Word = sees.Word,
             KeysElsewhere = sees.KeysElsewhere,
+            IsHeard = sees.IsHeard,
             E = sees.E,
             CanHandOver = sees.CanHandOver,
             Suit = sees.Suit,

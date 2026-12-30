@@ -17,6 +17,7 @@ internal sealed partial class WindowBehind : Node
     private readonly BehindDraws draws = new();
     private readonly ControlHandoff? other;
     private readonly Func<bool> isAllThere = () => false;
+    private readonly Func<bool> bothDraw = () => false;
     private bool isRare;
     private int stepsBefore;
 
@@ -28,8 +29,9 @@ internal sealed partial class WindowBehind : Node
     /// <summary>For a match of two windows.</summary>
     /// <param name="other">The way to the other window.</param>
     /// <param name="isAllThere">Whether all that this one draws is there and seen.</param>
-    public WindowBehind(ControlHandoff other, Func<bool> isAllThere) =>
-        (Name, ProcessPriority, this.other, this.isAllThere) = ("Behind", int.MinValue, other, isAllThere);
+    /// <param name="bothDraw">Whether both are to draw as always.</param>
+    public WindowBehind(ControlHandoff other, Func<bool> isAllThere, Func<bool> bothDraw) =>
+        (Name, ProcessPriority, this.other, this.isAllThere, this.bothDraw) = ("Behind", int.MinValue, other, isAllThere, bothDraw);
 
     public override void _Process(double delta)
     {
@@ -44,7 +46,7 @@ internal sealed partial class WindowBehind : Node
             other?.SayFront();
         }
 
-        var turn = draws.Look(isInFront, isAllThere(), delta, now);
+        var turn = draws.Look(isInFront, isAllThere(), delta, now, bothDraw());
         BeRare(turn != DrawTurn.AsAlways);
         if (turn == DrawTurn.Now && DisplayServer.WindowCanDraw())
         {

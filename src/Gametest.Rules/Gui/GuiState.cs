@@ -140,6 +140,9 @@ public sealed record GuiState
     /// <summary>Whether another window has the keys: then nothing on this screen is to be pressed now.</summary>
     public bool KeysElsewhere { get; init; }
 
+    /// <summary>Whether this window is the one that is heard, although the other has the keys (<see cref="HeardWindow"/>).</summary>
+    public bool IsHeard { get; init; }
+
     /// <summary>The suit and the body, or null when they are not known.</summary>
     public SuitNow? Suit { get; init; }
 

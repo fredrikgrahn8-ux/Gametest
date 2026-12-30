@@ -82,7 +82,7 @@ public static partial class GuiStates
         new("room for what is left", new GuiState { Silo = Two(4, 0b1111, 0) with { Holds = 475, Ore = 25 }, Ore = 475, Carried = [ToolInBag], Thing = GearThings.CuttingTorch, Goal = Home }) { Still = 8 },
         new("the ore is yours, and the lock is broken", new GuiState { Silo = Mend(0, WorkWay.Fast), Ore = 450, Carried = [ToolInHand], Goal = Home }) { Still = 8 },
         new("held for you", new GuiState { Silo = Two(1, 0b001, 0) with { Working = true, SecondsDone = 9, HeldForYou = true }, KeysElsewhere = true }) { Still = 6 },
-        new("the other window has the keys", new GuiState { Silo = Two(0, 0, 0), KeysElsewhere = true, Carried = [TorchInHand] }) { Still = 5 },
+        new("the other window has the keys, and this one is heard", new GuiState { Silo = Two(0, 0, 0), KeysElsewhere = true, IsHeard = true, Carried = [TorchInHand] }) { Still = 5 },
         new("the lock is broken", new GuiState { Silo = Mend(0, WorkWay.Fast), Carried = [ToolInHand] }) { Still = 5 },
         new("the repair's last step without its tool", new GuiState { Silo = Mend(2, WorkWay.Fast) }) { Still = 5 },
         new("the lock is mended", new GuiState { Silo = Mend(3, WorkWay.Safe) with { Lock = LockRepair.Mended(0) } }) { Still = 5 },

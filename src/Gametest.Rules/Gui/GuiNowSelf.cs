@@ -28,7 +28,7 @@ public static partial class GuiNow
     // Always, under what the game says for a moment, and always with how they come back: whoever does not have the keys has
     // no other key to try, and Alt is not theirs either.
     private static Draft[] OfKeysElsewhere(GuiState state) => state.KeysElsewhere
-        ? [new(new(GuiKind.Word, GuiPlace.Top, string.Empty, GuiWords.KeysElsewhere, [], GuiWords.KeysElsewhereWhy(state.CanHandOver), null), Always: true)]
+        ? [new(new(GuiKind.Word, GuiPlace.Top, string.Empty, GuiWords.KeysElsewhere, [], GuiWords.KeysElsewhereWhy(state.CanHandOver, state.IsHeard), null), Always: true)]
         : [];
 
     // A touch of X is answered where the game speaks, under what it says; it is over in two seconds, and Alt says it any time.

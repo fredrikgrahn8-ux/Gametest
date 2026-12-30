@@ -698,7 +698,7 @@ public partial class Match : Node3D
                 else if (timeline is null && !OS.HasFeature("movie"))
                 {
                     // A film and a run of frames are given each picture its time, and nobody is in front of them.
-                    AddChild(new WindowBehind(handoff, () => land is { IsShown: true, IsReady: true, IsCovered: false } && start?.IsSeen != false));
+                    AddChild(new WindowBehind(handoff, () => land is { IsShown: true, IsReady: true, IsCovered: false } && start?.IsSeen != false, () => heardWindow.OtherHears));
                 }
             }
             catch (SocketException)
@@ -766,6 +766,10 @@ public partial class Match : Node3D
         gamepadPlays = false;
         controlsLine.Visible = !value;
         Input.MouseMode = value ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
+        if (heardWindow.Keys(value) is { } other)
+        {
+            handoff?.SayHears(other);
+        }
     }
 
     /// <summary>
@@ -800,6 +804,7 @@ public partial class Match : Node3D
             DisplayServer.WindowMoveToForeground();
         }
 
+        LookAtHeard();
         AskOtherToTake(Time.GetTicksMsec());
         WatchChild();
         keys.Look(land?.IsCovered == true);
@@ -1467,6 +1472,10 @@ public partial class Match : Node3D
 
                 (askingUntilMs, askNextAtMs) = (pressedAt + 1_000, pressedAt);
                 AskOtherToTake(pressedAt);
+                break;
+            case InputEventKey { PhysicalKeycode: Key.N, Pressed: true, Echo: false, CtrlPressed: false, AltPressed: false } when handoff is not null:
+                // The window without the keys is the one that is heard, or no more.
+                handoff.SayHears(heardWindow.Press());
                 break;
             case not null when @event.IsActionPressed(actionNames["release_mouse"]):
                 bagHand.LetGo();
