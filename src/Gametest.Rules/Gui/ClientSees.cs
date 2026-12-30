@@ -200,6 +200,9 @@ public sealed record ClientSees
     /// <summary>When the own player last fired a shot that the rules allow.</summary>
     public long ShotAtMs { get; init; } = long.MinValue / 2;
 
+    /// <summary>Whether the own hands are at work or in something, so that they fire nothing (<see cref="BusyHands"/>).</summary>
+    public bool HandsBusy { get; init; }
+
     /// <summary>The own presses in a world with a fight, or null in every other.</summary>
     public FightKeys? Fight { get; init; }
 

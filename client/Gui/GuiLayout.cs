@@ -89,7 +89,9 @@ internal sealed partial class GuiLayout
             Bag(bag, top, bag[0] == alone);
         }
 
+        // An ability that says much with Alt held reaches over to it in a narrow window.
         Self(Of(GuiKind.Self));
+        KeepOff(GuiPart.Self, GuiPart.Abilities);
         Steps(Of(GuiKind.Steps));
         foreach (var item in Of(GuiKind.Marked))
         {

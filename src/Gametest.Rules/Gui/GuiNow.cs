@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Gametest.Logic;
+using Gametest.Logic.Fights;
 using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
@@ -386,14 +387,30 @@ public static partial class GuiNow
             yield return Ability(
                 (i + 1).ToString(CultureInfo.InvariantCulture),
                 more || IsNew(learns, learned) ? ability.Name : string.Empty,
-                Said(ability.ReadyInSeconds > 0 ? GuiWords.ReadyIn(ability.ReadyInSeconds) : more ? GuiWords.Ready : null, more ? ability.Harm : null),
+                Said(StandsWith(ability, more), more ? ability.Harm : null),
                 more ? ability.Does : null) with
             {
                 Learns = learns,
                 HasMore = !more,
-                Ready = ability.ReadyInSeconds <= 0,
+                Ready = ability is { ReadyInSeconds: <= 0, HandsBusy: false },
             };
         }
+    }
+
+    // How long it is until the ability is ready, always; that it is, or that the hands are at work, only with Alt.
+    private static string? StandsWith(AbilityNow ability, bool more)
+    {
+        if (ability.ReadyInSeconds > 0)
+        {
+            return GuiWords.ReadyIn(ability.ReadyInSeconds);
+        }
+
+        if (!more)
+        {
+            return null;
+        }
+
+        return ability.HandsBusy ? GuiWords.NotFired(FightRefusal.HandsBusy) : GuiWords.Ready;
     }
 
     private static GuiItem OfDots(IReadOnlyList<AbilityNow> abilities) => new(

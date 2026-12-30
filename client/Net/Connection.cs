@@ -55,9 +55,12 @@ public sealed class Connection : IDisposable
 
     public void Poll() => manager.PollEvents();
 
-    public void Send(PlayerState state) => SendPayload(Codec.Encode(state), DeliveryMethod.Unreliable);
+    /// <summary>Sends the own state: most often unreliably, for the next one says it anew, and then in no order with what is sent reliably.</summary>
+    /// <param name="state">The state.</param>
+    /// <param name="mustArrive">Whether it goes as <see cref="SendReliable"/> does, and so before what is sent that way after it.</param>
+    public void Send(PlayerState state, bool mustArrive = false) => SendPayload(Codec.Encode(state), mustArrive ? DeliveryMethod.ReliableOrdered : DeliveryMethod.Unreliable);
 
-    /// <summary>Sends a <see cref="Mark"/> or a <see cref="ClearMark"/>, reliably and in order.</summary>
+    /// <summary>Sends any other message, reliably and in order.</summary>
     public void SendReliable(IMessage message) => SendPayload(Codec.Encode(message), DeliveryMethod.ReliableOrdered);
 
     /// <summary>Closes the socket without a goodbye, as when the line breaks: the gateway finds out by itself.</summary>

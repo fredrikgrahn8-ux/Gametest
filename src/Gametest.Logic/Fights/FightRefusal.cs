@@ -1,8 +1,10 @@
 namespace Gametest.Logic.Fights;
 
 /// <summary>
-/// Why a press does not go. The numbers stay for good: they will go on the wire. They stand in the order they are asked, and the
-/// first that holds is the answer.
+/// Why a press does not go. The numbers stay for good: they go on the wire. Those up to <see cref="Recovers"/> stand in the order a
+/// fighter is asked (<see cref="Fighter.MayPress"/>), and the first that holds is the answer. <see cref="HandsBusy"/> came later: only
+/// the cell knows of it, and it is said before all of them but <see cref="NoSuchAbility"/> and <see cref="Down"/>. Before the fighter or the
+/// hands are asked at all, the cell answers <see cref="Pause"/> to one who has just come back, and <see cref="NobodyMarked"/> in town.
 /// </summary>
 public enum FightRefusal
 {
@@ -32,4 +34,7 @@ public enum FightRefusal
 
     /// <summary>The ability is not ready again.</summary>
     Recovers = 8,
+
+    /// <summary>His hands are at work, or in something he has open. Nothing is fired from them.</summary>
+    HandsBusy = 9,
 }
