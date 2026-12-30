@@ -180,7 +180,7 @@ public sealed partial class Cell
             he = he with { SuitTenths = suit, BodyTenths = body };
         }
 
-        return member.Away || he.BodyTenths == 0 ? he with { Marked = 0 } : he;
+        return member.Away || he.BodyTenths == 0 ? he with { Marked = 0 } : WithoutAnOldMark(he, saved.Reckoned, again: false);
     }
 
     // Whom one had marked when he was saved or handed over he has marked still, and from the turn that is run the lock grows

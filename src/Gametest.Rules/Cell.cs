@@ -2924,7 +2924,7 @@ public sealed partial class Cell
     /// that it has not been told of there.
     /// </summary>
     /// <param name="handOver">The player.</param>
-    /// <param name="again">Whether it was sent again, or is taken back, because the server it went to fell, or was held too long before it was sent. Nobody saw the turns between, so whom it had marked it has marked still, and its lock begins anew in the next run. An aim is let go of, at no cost.</param>
+    /// <param name="again">Whether it was sent again, or is taken back, because the server it went to fell, or was held too long before it was sent. Nobody saw the turns between, so whom it had marked it has marked still, but for the one who keeps <see cref="Watch"/>, and its lock begins anew in the next run. An aim is let go of, at no cost.</param>
     public void Adopt(HandOver handOver, bool again = false)
     {
         ArgumentNullException.ThrowIfNull(handOver);
@@ -2948,7 +2948,7 @@ public sealed partial class Cell
         member.SetFall(handOver);
         member.TakeSees(handOver.Sees);
         member.SetLeaving(handOver);
-        var he = handOver.Fight?.ToFighterSaved();
+        var he = handOver.Fight?.ToFighterSaved() is { } fighter ? WithoutAnOldMark(fighter, fighter.Reckoned, again) : null;
         Add(handOver.PlayerId, member, again && he is not null ? he with { Lock = 0 } : he);
         if (again && he is not null)
         {

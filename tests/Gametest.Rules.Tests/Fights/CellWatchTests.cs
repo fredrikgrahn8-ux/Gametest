@@ -7,6 +7,7 @@ using Gametest.Logic.Places;
 using Gametest.Logic.Things;
 using Gametest.Rules.Fights;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Saving;
 
 namespace Gametest.Rules.Tests.Fights;
 
@@ -261,7 +262,148 @@ public class CellWatchTests
         Assert.DoesNotContain(OthersOf(states, 2), o => o.PlayerId == Watch.Id);
     }
 
+    // Who comes here with a mark from before he was born had marked the one who was here before him, and has nobody marked: he
+    // stands behind the car, and is not told where the new one is. That goes for the turn of the birth too, which no sender had
+    // seen him in. What comes from after it is a mark on him, but for a hand-over that goes again: nobody knows what its sender still saw.
+    [Theory]
+    [InlineData(Way.Save, 20, false)]
+    [InlineData(Way.HandOver, 20, false)]
+    [InlineData(Way.HandOverAgain, 20, false)]
+    [InlineData(Way.Save, 21, false)]
+    [InlineData(Way.HandOver, 21, false)]
+    [InlineData(Way.Save, 22, true)]
+    [InlineData(Way.HandOver, 22, true)]
+    [InlineData(Way.HandOverAgain, 22, false)]
+    public void AMarkFromBeforeHisBirthIsNotOnHim(Way way, uint madeAfter, bool isOnHim)
+    {
+        var before = WithAMarkOn(Watch.Id, madeAfter);
+        var cell = New();
+        cell.KeepWatch(Start + 21, isMine: true);
+        Run(cell, Start + 21, Start + 24);
+        Comes(cell, before, way, Start + madeAfter);
+
+        var states = Run(cell, Start + 25, Start + 34);
+        var he = cell.FighterOf(1)!;
+        Assert.Equal(isOnHim ? Watch.Id : null, he.Marked);
+        Assert.Equal(isOnHim, OthersOf(states, 1).Any(o => o.PlayerId == Watch.Id));
+        if (!isOnHim)
+        {
+            Assert.Equal(0, he.Lock);
+        }
+    }
+
+    // As when both come in one turn, and the messages are taken first.
+    [Theory]
+    [InlineData(Way.Save)]
+    [InlineData(Way.HandOver)]
+    [InlineData(Way.HandOverAgain)]
+    public void WhoComesJustBeforeHisBirthHasNotMarkedHimEither(Way way)
+    {
+        var before = WithAMarkOn(Watch.Id, 20);
+        var cell = New();
+        Run(cell, Start + 1, Start + 20);
+        Comes(cell, before, way, Start + 20);
+        cell.KeepWatch(Start + 21, isMine: true);
+
+        var states = Run(cell, Start + 21, Start + 30);
+        Assert.Equal((null, 0), (cell.FighterOf(1)!.Marked, cell.FighterOf(1)!.Lock));
+        Assert.Empty(OthersOf(states, 1));
+    }
+
+    // His aim at the one before is an aim at nobody: it comes to nothing when it is done, as when the birth itself lets go of the mark.
+    [Fact]
+    public void AnAimFromBeforeHisBirthHitsNobody()
+    {
+        var before = WithAMarkOn(Watch.Id, 19);
+        before.Update(1, new PlayerState(20, BehindK1));
+        before.Press(1, (byte)FightAbility.CoveringFire, 1, Start + 20);
+        Run(before, Start + 20, Start + 20);
+        var goesAt = before.FighterOf(1)!.GoesAt;
+        Assert.True(goesAt > Start + 22);
+
+        var cell = New();
+        cell.KeepWatch(Start + 21, isMine: true);
+        Run(cell, Start + 21, Start + 21);
+        Comes(cell, before, Way.HandOver, Start + 20);
+        Assert.Equal(goesAt, cell.FighterOf(1)!.GoesAt);
+        List<FightEvent> events = [];
+        for (var turn = Start + 22; turn <= goesAt + 5; turn++)
+        {
+            events.AddRange(cell.RunFight(turn));
+            cell.Tick(turn);
+        }
+
+        Assert.Equal((goesAt, 1, FightEventKind.Stopped), events.Select(e => (e.Turn, e.Who, e.Kind)).Single());
+        Assert.Equal((2_000, null), (HimIn(cell).SuitTenths, cell.FighterOf(1)!.Marked));
+    }
+
+    // A person is the same one wherever they stand.
+    [Theory]
+    [InlineData(Way.Save)]
+    [InlineData(Way.HandOver)]
+    [InlineData(Way.HandOverAgain)]
+    public void AMarkOnAPersonGoesAlongAsBefore(Way way)
+    {
+        var before = WithAMarkOn(2, 20);
+        var cell = New();
+        cell.Join(2, NearBehindK1, "abc", 2);
+        cell.KeepWatch(Start + 21, isMine: true);
+        Run(cell, Start + 21, Start + 24);
+        Comes(cell, before, way, Start + 20);
+
+        Run(cell, Start + 25, Start + 34);
+        Assert.Equal(2, cell.FighterOf(1)!.Marked);
+        Assert.True(cell.FighterOf(1)!.Lock > 0);
+    }
+
+    // How one comes to a server that somebody already is on, or is about to be.
+    public enum Way
+    {
+        Save,
+        HandOver,
+        HandOverAgain,
+    }
+
+    // Another server's cell after so many turns: player 1 stands still behind K1 and has marked this one, who is seen 8 m from there.
+    private static Cell WithAMarkOn(int marked, uint turns)
+    {
+        var cell = New();
+        cell.Join(1, BehindK1, "abc", 1);
+        for (var turn = Start + 1; turn <= Start + turns; turn++)
+        {
+            cell.Update(1, new PlayerState(turn - Start, BehindK1));
+            cell.SetShadows(2, [new Other(marked, NearBehindK1, Place: marked == Watch.Id ? Watch.Place : (byte)2)], turn);
+            if (turn == Start + 10)
+            {
+                Assert.Equal(marked, cell.Mark(1, turn));
+            }
+
+            Run(cell, turn, turn);
+        }
+
+        Assert.Equal(marked, cell.FighterOf(1)!.Marked);
+        Assert.True(cell.FighterOf(1)!.Lock > 0);
+        return cell;
+    }
+
+    // Player 1 comes from that cell, as the messages between the servers have it.
+    private static void Comes(Cell cell, Cell from, Way way, uint madeIn)
+    {
+        if (way == Way.Save)
+        {
+            cell.Expect(1);
+            cell.TakeSave([Saves.Of(from.SaveOf(1)!, Partition.SingleServer()) with { Turn = madeIn }]);
+            Assert.Equal(UpdateResult.TakenUp, cell.Update(1, new PlayerState(madeIn - Start + 5, BehindK1)));
+        }
+        else
+        {
+            cell.Adopt(Codec.DecodeInternal<HandOver>(Codec.EncodeInternal(from.Release(1)!)), again: way == Way.HandOverAgain);
+        }
+    }
+
     private static State BehindK1 => new(TheCar.Watch.MiddleXCm - 1_500, TheCar.Watch.MiddleZCm + 2_067, 0);
+
+    private static State NearBehindK1 => BehindK1 with { ZCm = BehindK1.ZCm + 800 };
 
     private static State Behind(State far) => far with { XCm = far.XCm + 4_000 };
 

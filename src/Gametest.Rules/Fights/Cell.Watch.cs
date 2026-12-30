@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Fights;
 using Gametest.Rules.Fights;
 using Gametest.Rules.Protocol;
 
@@ -12,6 +13,9 @@ namespace Gametest.Rules;
 // He has no client: no turn has been heard of him before he is steered for the first time.
 public sealed partial class Cell
 {
+    // The turn he was born here in, while he is here.
+    private uint watchBornIn;
+
     /// <summary>
     /// Somebody keeps watch in this world, where the cell server that owns his first post bears him (<see cref="KeepWatch"/>); null by
     /// default, and then there is nobody. He needs a <see cref="Fight"/> and a <see cref="Trial"/>.
@@ -30,8 +34,10 @@ public sealed partial class Cell
     /// <summary>
     /// Sees to it that the one who keeps watch is here when he is this server's, and else is not. It is asked in every turn, before
     /// <see cref="RunFight"/>. He is born at his first post, whole and with nobody marked, wherever he was seen until then, and let go
-    /// as somebody who left: he takes nothing along from server to server. Nobody's lock and nobody's sight of him goes along either.
-    /// Nothing without a <see cref="Watch"/>.
+    /// as somebody who left: he takes nothing along from server to server. At his birth nobody here has him marked or remembers to have
+    /// seen him, and whoever comes here later with a mark from before it has nobody marked. A server where he is not born keeps the
+    /// marks on him that it has, and takes those that come to it, but for a hand-over that goes again (<see cref="Adopt"/>). Nothing
+    /// without a <see cref="Watch"/>.
     /// </summary>
     /// <param name="turn">The turn.</param>
     /// <param name="isMine">Whether his first post is this server's.</param>
@@ -73,12 +79,22 @@ public sealed partial class Cell
             member.Forget(Fights.Watch.Id);
         }
 
+        watchBornIn = turn;
         Add(Fights.Watch.Id, new Member(world.FirstPost, null, Fights.Watch.Place, HelmetKind.Simple, Condition.Fresh, 0, new TurnCredit(turn)));
         return wasSeen ? [.. Steered.Select(m => (m.PlayerId, new PlayerLeft(Fights.Watch.Id)))] : [];
     }
 
     // Whether this is he, and not a player: his number is his only where somebody keeps watch.
     private bool IsWatch(int playerId) => playerId == Fights.Watch.Id && Watch is not null;
+
+    // The fighter of one who comes here, from a save or a hand-over. A mark is by number: one from before the one who keeps watch was
+    // born here is on whoever kept it before him, somewhere else, and it is let go. That goes for the turn he was born in too, for nobody
+    // had seen him then. Of a hand-over that goes again nobody knows which of them its sender still saw, so there it is always let go.
+    private FighterSaved WithoutAnOldMark(FighterSaved he, uint madeIn, bool again)
+    {
+        var isOld = again || (members.ContainsKey(Fights.Watch.Id) && madeIn <= watchBornIn);
+        return isOld && IsWatch(he.Marked) ? he with { Marked = 0, Lock = 0 } : he;
+    }
 
     // What the tick has made goes to the players, and his to him.
     private IReadOnlyList<(int PlayerId, WorldState Message)> KeepsWhatHeSees(IReadOnlyList<(int PlayerId, WorldState Message)> states)
