@@ -77,6 +77,32 @@ public class RoundWalkTests
     public void NoStepIsLessThanNothing() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => { Forward(new(0, 340), -1); });
 
+    // A leg that goes nowhere has no way along it, and a round of such legs no end.
+    [Fact]
+    public void ARoundHasNoLegThatGoesNowhere()
+    {
+        Refused([(0, 0), (1_000, 0), (1_000, 0), (0, 1_000)]);
+        Refused([(0, 0), (1_000, 0), (1_000, 1_000), (0, 0)]);
+        Refused([(0, 0)]);
+        Refused([]);
+        Assert.Throws<ArgumentException>(() => Square with { Corners = [(0, 0), (0, 0)] });
+
+        // The same place again after another is no fault.
+        Assert.Equal(4, new WatchRound(0, 0, [(0, 0), (1_000, 0), (0, 0), (0, 1_000)]).Corners.Count);
+
+        static void Refused((int XCm, int ZCm)[] corners) => Assert.Equal("corners", Assert.Throws<ArgumentException>(() => new WatchRound(500, 500, corners)).ParamName, ignoreCase: true);
+    }
+
+    // What is handed in is copied, so that it stays as it was looked at.
+    [Fact]
+    public void ARoundStaysAsItWasMade()
+    {
+        (int XCm, int ZCm)[] corners = [(0, 0), (1_000, 0), (1_000, 1_000)];
+        var round = new WatchRound(500, 500, corners);
+        corners[1] = (0, 0);
+        Assert.Equal((1_000, 0), round.Corners[1]);
+    }
+
     [Fact]
     public void TheShorterWayIsChosen()
     {
