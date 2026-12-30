@@ -100,3 +100,4 @@ if [[ "$bad" -eq 0 && "$total" -gt 0 && "$missing" -eq 0 ]]; then
 fi
 echo "frames: $bad over $percent %"
 exit 1
+

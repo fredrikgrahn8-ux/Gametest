@@ -54,3 +54,4 @@ while IFS=$'\t' read -r colour path rest; do
 done <<<"$lines"
 echo "files: $green green, $yellow yellow, $red red"
 [[ $red -eq 0 ]]
+

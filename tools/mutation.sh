@@ -39,3 +39,4 @@ fi
 cp "$report" "$out/mutation-report.json" && cp "$html" "$out/mutation-report.html" \
     || { echo "stryker did not run: cannot copy the reports"; exit 3; }
 echo "mutation reports in $out"
+

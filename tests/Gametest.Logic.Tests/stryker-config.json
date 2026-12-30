@@ -10,3 +10,4 @@
     "reporters": ["html", "json", "progress"]
   }
 }
+

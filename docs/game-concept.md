@@ -2771,3 +2771,4 @@ unproven.
 11. **The renderer:** the same scene in Godot's light (Mobile) and full (Forward+) renderers on the target machine.
     The full one is chosen, and only it is built for. The choice is made again if it does not hold 30 frames a
     second.
+

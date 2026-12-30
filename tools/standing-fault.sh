@@ -286,3 +286,4 @@ if ! grep '^bot check: red: ' "$tmp/botcheck.log" | grep -q -F -- "$expected"; t
 fi
 echo "$branch: caught by botcheck ($expected)"
 exit 0
+
