@@ -37,7 +37,7 @@ public static class TheCar
             .. Plan.Select(p =>
             {
                 var (minX, minZ) = InWorld(p.XCm - (p.WideCm / 2), p.ZCm - (p.DeepCm / 2));
-                return new StandingThing(p.Name, new Solid(new Obstacle(minX, minZ, minX + p.WideCm, minZ + p.DeepCm), p.HighCm), p.Cover);
+                return new StandingThing(p.Name, new Solid(new Obstacle(minX, minZ, minX + p.WideCm, minZ + p.DeepCm), p.HighCm, p.Cover), p.Cover);
             }),
         ]);
 
