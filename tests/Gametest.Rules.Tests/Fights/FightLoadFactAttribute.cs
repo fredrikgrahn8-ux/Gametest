@@ -9,7 +9,8 @@ public sealed class FightLoadFactAttribute : FactAttribute
 {
     /// <summary>
     /// The environment variable that asks for the measurement: 1 for all of it, which takes more than a quarter of an hour, "100" for the
-    /// crowds of a hundred, or "300 OneHeap" for one crowd.
+    /// crowds of a hundred, or "300 OneHeap" for one crowd. What a turn costs among the things of the car knows 1, "40" and "100" alone:
+    /// ask for a measurement by its name.
     /// </summary>
     public const string Variable = "GAMETEST_FIGHT_LOAD";
 

@@ -8,12 +8,15 @@ namespace Gametest.Rules.Tests.Fights;
 
 /// <summary>
 /// A cell server's turn without its network: what <c>CellHost.SendWorld</c> does, on today's <see cref="Cell"/>, and the encoding
-/// after it. The world is the evening's. With figures the fight is in the cell, and what the crowd presses goes to it as
-/// <c>CellHost</c> gives it what the windows press; the crowd's own fighters are then not asked. The crowd's walls are not in the
-/// cell, so every shot hits: more work than a fight with cover.
+/// after it. The world is the evening's, or another that is asked for. With figures the fight is in the cell, and what the crowd
+/// presses goes to it as <c>CellHost</c> gives it what the windows press; the crowd's own fighters are then not asked. In the
+/// evening's world the crowd's walls are not in the cell, so every shot hits: more work than a fight with cover. The car's things are.
 /// </summary>
 internal sealed class FightServer
 {
+    /// <summary>The preset of the world with the fallen car, where a crowd <see cref="FightSpread.AtTheCar"/> belongs.</summary>
+    public const string TheCarsWorld = "fight-car";
+
     private readonly FightCrowd _crowd;
     private readonly Cell _cell;
     private readonly WorldClock _clock;
@@ -22,15 +25,19 @@ internal sealed class FightServer
     private readonly Dictionary<int, uint> _firedIn = []; // the turn of each one's last shot of today's that went
     private Neighbourhood? _grid;
 
-    /// <summary>A server where everybody in the crowd has joined and marked somebody, with today's shots or, with figures, with the fight.</summary>
-    public FightServer(FightCrowd crowd, FightFigures? fight = null)
+    /// <summary>
+    /// A server where everybody in the crowd has joined and marked somebody, with today's shots or, with figures, with the fight. The
+    /// world is the preset's of that name.
+    /// </summary>
+    public FightServer(FightCrowd crowd, FightFigures? fight = null, string world = "evening")
     {
         _crowd = crowd;
-        var preset = Preset.Parse(ClientProject.RepoFile("cluster", "presets", "evening.json"));
+        var preset = Preset.Parse(ClientProject.RepoFile("cluster", "presets", $"{world}.json"));
         _cell = new Cell(Ground.SmallWorld)
         {
             WorkSites = preset.WorkSites,
             Silo = preset.Silo,
+            Car = preset.Car,
             Disturbs = preset.Silo,
             SideBySide = preset.Silo,
             TwoHands = preset.Silo,
@@ -39,6 +46,7 @@ internal sealed class FightServer
             Outpost = preset.Outpost,
             BuoyLine = preset.BuoyLine,
             Distress = preset.Distress,
+            Trial = preset.Trial is { } trial ? new TrialWorld(trial, preset.PlaceFor) : null,
             Fight = fight is null ? null : new(fight, 0x9E37_79B9_7F4A_7C15, "{}"),
         };
         _clock = WorldClock.Start(preset.Clock, 0);
@@ -64,11 +72,24 @@ internal sealed class FightServer
     /// <summary>How many bytes the shots of the last <see cref="Turn"/> took, seen and heard, of all that it sent.</summary>
     public long ShotBytes { get; private set; }
 
+    /// <summary>
+    /// How many times the last <see cref="Turn"/> asked whether one person sees another: once for everybody that each is told of, and in
+    /// every fifth turn, when what each perceives is judged anew, once more for each of the others, for the whole crowd is within reach.
+    /// The fight's own come to them, one a lock and one a shot. Counted from what is sent, so nobody may lie there.
+    /// </summary>
+    public int SightAsks { get; private set; }
+
+    /// <summary>Whether the fallen car stands in the server's world, and not only among the crowd's walls.</summary>
+    public bool HasTheCar => _cell.Car;
+
     /// <summary>How many have fallen so far, counted as they are made whole.</summary>
     public int Falls { get; private set; }
 
     /// <summary>How many lie there; none after <see cref="StandUpAgain"/>.</summary>
     public int Lying => _cell.Members.Count(m => IsDown(m.PlayerId));
+
+    /// <summary>Whether what everybody perceives of everybody is judged anew in a turn.</summary>
+    public static bool JudgesAnewIn(uint turn) => turn % Buoy.DecideEveryTurns == 0;
 
     /// <summary>Takes his state of a turn, as his client sends it.</summary>
     public UpdateResult Step(uint turn, int id) => _cell.Update(id, new PlayerState(FightCrowd.ClientTurn(turn), _crowd.At(id)));
@@ -200,6 +221,7 @@ internal sealed class FightServer
         var states = _cell.Members.ToDictionary(m => m.PlayerId, m => m.State);
         _cell.SetDay(_clock, (long)turn * TurnClock.TurnMilliseconds);
         var ticks = _cell.Tick(turn);
+        SightAsks = JudgesAnewIn(turn) ? states.Count * (states.Count - 1) : 0;
         foreach (var (playerId, call) in _cell.CallsToTell())
         {
             toPlayers.Add((playerId, true, call));
@@ -246,6 +268,7 @@ internal sealed class FightServer
         foreach (var (playerId, full) in ticks)
         {
             ticked.Add(playerId);
+            SightAsks += full.Others.Length;
             if (!_outboxes.TryGetValue(playerId, out var outbox))
             {
                 outbox = new Outbox(playerId);
