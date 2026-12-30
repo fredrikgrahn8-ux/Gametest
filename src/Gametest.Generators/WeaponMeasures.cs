@@ -9,7 +9,8 @@ public readonly record struct WeaponBox(double Rear, double Front, double Low, d
 
 /// <summary>
 /// What is measured on a weapon of any mix, unrounded and in millimetres, in the coordinates of <see cref="CarbineTarget"/>: the frame's own measures, what the hands that hold it go by, and how
-/// far it reaches. The client's hands read it, and so does the file of frozen measures: what is locked is what is held.
+/// far it reaches. The client's hands read it, and so does the file of frozen measures: all that is held is locked. The surface and the volume are locked too,
+/// but the hands do not use them: they are there so that no small part is made otherwise unseen.
 /// </summary>
 public sealed record WeaponMeasures
 {
