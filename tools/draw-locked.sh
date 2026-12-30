@@ -5,8 +5,8 @@
 # (tools/draw-sheet.sh, which says what is written and what RECIPES, GODOT and APPROVED mean).
 # The scene: <out-dir>/scene/silo.png, 1280 x 720, the silo as it is played, from the line in tools/scene-silo.txt.
 # It is always drawn in software and in the compatibility renderer, as GitHub's machines draw, wherever this is run.
-# It is drawn without anisotropic filtering, so that Mesa 26.0.3 to 26.3.2 draw it the same. Another version may still not: 25.2.8
-# does not. If it is red with nothing changed, compare the lines "drawn on:" of the two drawings first.
+# It is drawn without anisotropic filtering, for with it Mesa's versions differ. Of those tried without it 26.0.3, 26.0.8, 26.2.4 and
+# 26.3.2 draw it the same, and 25.2.8 does not; no other was tried. If it is red with nothing changed, compare the lines "drawn on:" of the two drawings first.
 # A scene where the silo or a thing lacks its own form and surfaces is refused, and so is one that takes more than 300 seconds.
 # What lay in <out-dir>/scene is taken away first, and when anything goes wrong nothing is left there.
 # Exit 0 only when all of it is drawn.
@@ -66,6 +66,10 @@ running=$!
 wait "$running" || status=$?
 running=""
 
+# Which machine and which renderer, also when the scene is red: two drawings that differ are to be told apart by it. Mesa's
+# version and how broad its vectors are stand in the renderer's own line. That the filter was off is what was asked for: the log does not say what came of it.
+echo "drawn on: $(sed -n 's/^model name[[:space:]]*: //p;T;q' /proc/cpuinfo), $(nproc --all) processors, $(grep -m1 '^OpenGL API ' "$work/scene.log" || echo "the renderer did not say its name"); the scene asked for without anisotropic filtering"
+
 red() { cat "$work/scene.log" >&2; echo "scene: $1" >&2; exit 1; }
 if [[ $status -eq 124 ]]; then
     red "the drawer did not finish within $scene_timeout seconds"
@@ -77,8 +81,6 @@ fi
 size="$(od -An -tu1 -j16 -N8 "$scene/silo.png" | awk '{ print $1 * 16777216 + $2 * 65536 + $3 * 256 + $4 "x" $5 * 16777216 + $6 * 65536 + $7 * 256 + $8 }')"
 [[ "$size" == 1280x720 ]] || red "silo.png is $size, not 1280x720"
 grep -xF "land: still silo drawn, 4 frames, silo there" "$work/scene.log" || red "the picture was taken without all that is to stand there"
-# Which machine and which renderer: two drawings that differ are to be told apart by it. Mesa's version is in the renderer's own line, and how broad its vectors are.
-echo "drawn on: $(sed -n 's/^model name[[:space:]]*: //p;T;q' /proc/cpuinfo), $(nproc --all) processors, $(grep -m1 '^OpenGL API ' "$work/scene.log" || echo "the renderer did not say its name")"
 echo "the scene took $((SECONDS - began)) s"
 
 echo "drew all that is locked into $out"

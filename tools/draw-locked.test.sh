@@ -36,6 +36,8 @@ picture() { # path, width, height
 }
 echo "extensions '\${MESA_EXTENSION_OVERRIDE:-}' for \${scene:+the scene}" >>"$work/godot.log"
 if [[ -n "\${scene:-}" ]]; then
+    # As Godot does, before it draws.
+    [[ "\${FAULT:-}" == nameless ]] || echo "OpenGL API 4.5 (Core Profile) Mesa 1.2.3 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 4.5.6, 256 bits)"
     mkdir -p "\$scene"
     there=", silo there"
     case "\${FAULT:-}" in
@@ -49,7 +51,6 @@ if [[ -n "\${scene:-}" ]]; then
         stops) echo "land: the pictures stopped: a reason" >&2; exit 1 ;;
         slow | scene-hangs) : >"$work/hangs"; exec sleep 30 ;;
     esac
-    echo "OpenGL API 4.5 (Core Profile) Mesa 1.2.3 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 4.5.6, 256 bits)"
     echo "land: still silo drawn, 4 frames\$there"
     exit 0
 fi
@@ -223,8 +224,25 @@ grep -qx "extensions '-GL_EXT_texture_filter_anisotropic' for the scene" "$work/
 check "the scene, and nothing else, is drawn without the filter that Mesa's versions do not agree on" $?
 grep -qx "land: still silo drawn, 4 frames, silo there" "$work/said"
 check "what the scene's drawing says is said" $?
-[[ "$(grep -c "^drawn on: " "$work/said")" -eq 1 ]] && grep -qE "^drawn on: .+, $(nproc --all) processors, OpenGL API 4\.5 .* Mesa 1\.2\.3 .*llvmpipe \(LLVM 4\.5\.6, 256 bits\)$" "$work/said"
+asked="the scene asked for without anisotropic filtering"
+drawn_on() { # what the renderer is to have said of itself, as an extended regular expression
+    [[ "$(grep -c "^drawn on: " "$work/said")" -eq 1 ]] && grep -qE "^drawn on: .+, $(nproc --all) processors, $1; $asked$" "$work/said"
+}
+named='OpenGL API 4\.5 .* Mesa 1\.2\.3 .*llvmpipe \(LLVM 4\.5\.6, 256 bits\)'
+drawn_on "$named"
 check "the machine and the renderer that drew are said, once" $?
+
+FAULT=nameless run draw-locked.sh "$out"
+status=$?
+[[ $status -eq 0 ]] && drawn_on "the renderer did not say its name"
+check "a renderer that does not say its name is said to be so, and the scene is drawn" $?
+
+for fault in no-silo stops slow; do
+    FAULT=$fault run draw-locked.sh "$out"
+    status=$?
+    [[ $status -eq 1 ]] && drawn_on "$named"
+    check "the machine and the renderer are said also when the scene is red ($fault)" $?
+done
 
 # Each fault of the scene: its name, what is said, and the name of the case.
 while IFS='|' read -r fault said name; do
