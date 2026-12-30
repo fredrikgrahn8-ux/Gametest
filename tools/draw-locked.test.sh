@@ -48,6 +48,7 @@ if [[ -n "\${scene:-}" ]]; then
         stops) echo "land: the pictures stopped: a reason" >&2; exit 1 ;;
         slow | scene-hangs) : >"$work/hangs"; exec sleep 30 ;;
     esac
+    echo "OpenGL API 4.5 (Core Profile) Mesa 1.2.3 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 4.5.6, 256 bits)"
     echo "land: still silo drawn, 4 frames\$there"
     exit 0
 fi
@@ -219,6 +220,8 @@ check "all that is locked is drawn: the weapons" $?
 check "the scene is drawn" $?
 grep -qx "land: still silo drawn, 4 frames, silo there" "$work/said"
 check "what the scene's drawing says is said" $?
+[[ "$(grep -c "^drawn on: " "$work/said")" -eq 1 ]] && grep -qE "^drawn on: .+, $(nproc --all) processors, OpenGL API 4\.5 .* Mesa 1\.2\.3 .*llvmpipe \(LLVM 4\.5\.6, 256 bits\)$" "$work/said"
+check "the machine and the renderer that drew are said, once" $?
 
 # Each fault of the scene: its name, what is said, and the name of the case.
 while IFS='|' read -r fault said name; do

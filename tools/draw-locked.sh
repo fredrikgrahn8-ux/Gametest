@@ -71,6 +71,8 @@ fi
 size="$(od -An -tu1 -j16 -N8 "$scene/silo.png" | awk '{ print $1 * 16777216 + $2 * 65536 + $3 * 256 + $4 "x" $5 * 16777216 + $6 * 65536 + $7 * 256 + $8 }')"
 [[ "$size" == 1280x720 ]] || red "silo.png is $size, not 1280x720"
 grep -xF "land: still silo drawn, 4 frames, silo there" "$work/scene.log" || red "the picture was taken without all that is to stand there"
+# Which machine and which renderer: two drawings that differ are to be told apart by it. Mesa's version is in the renderer's own line, and how broad its vectors are.
+echo "drawn on: $(sed -n 's/^model name[[:space:]]*: //p;T;q' /proc/cpuinfo), $(nproc --all) processors, $(grep -m1 '^OpenGL API ' "$work/scene.log" || echo "the renderer did not say its name")"
 echo "the scene took $((SECONDS - began)) s"
 
 echo "drew all that is locked into $out"
