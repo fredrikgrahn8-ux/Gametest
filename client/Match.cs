@@ -1037,15 +1037,16 @@ public partial class Match : Node3D
             return;
         }
 
-        var target = markHeld.Holds((long)Time.GetTicksMsec()) ? markHeld.Target : null;
+        var now = (long)Time.GetTicksMsec();
+        var target = markHeld.Holds(now) ? markHeld.Target : null;
         var marked = target is not null && others.TryGetValue(target.PlayerId, out var one) ? one.Node : null;
         var known = new OwnKnown
         {
             Job = job, IsConnected = connection?.IsUp ?? false, HasSilo = welcome!.Silo, HoldsWork = workHeld && leaving.MayShoot(serverTurn), IsDowned = downed,
-            XCm = (int)Math.Round(x * 100f), ZCm = (int)Math.Round(z * 100f), Way = wayWanted, SinceToldMs = (long)Time.GetTicksMsec() - (long)jobAtMs,
+            XCm = (int)Math.Round(x * 100f), ZCm = (int)Math.Round(z * 100f), Way = wayWanted, SinceToldMs = now - (long)jobAtMs,
             Speed = ownShownSpeed, Creeps = Plays && keys.IsDown("creep"), Strolls = pace.Strolls, CarriedG = carriedG,
             Hand = toolKind switch { ThingKind.Torch => InHand.Torch, ThingKind.Tool => InHand.Tool, _ => InHand.Weapon },
-            Marks = marked is not null, Locks = target?.YourLock > 0,
+            Marks = marked is not null, Locks = target?.YourLock > 0, TakesAim = fight?.Aim is not null || shots.FiresLongAt(OwnId, now) is not null,
             IsLampLit = lampWanted && lampThingId != 0 && lampCarried.Any(c => c.Id == lampThingId), Charge = PersonDeeds.ChargeLeft([.. lampCarried.Select(c => c.Recipe)], lampCharges),
         };
         own!.Marks = marked;
@@ -1053,10 +1054,10 @@ public partial class Match : Node3D
         own.IsDown(downed, lastSent, Solids);
 
         var nodes = others.Select(o => (o.Value.Node, Told: othersTold.GetValueOrDefault(o.Key))).ToArray();
-        var seen = PersonDeeds.OfOthers(known, [.. nodes.Select(o => OtherKnown.Of(o.Told, o.Node.ShownSpeed))]);
+        var seen = PersonDeeds.OfOthers(known, [.. nodes.Select(o => OtherKnownNow(o.Told, o.Node.ShownSpeed, now))]);
         for (var i = 0; i < nodes.Length; i++)
         {
-            (nodes[i].Node.Seen, nodes[i].Node.Marks) = (seen[i], seen[i].Ready ? own : null);
+            (nodes[i].Node.Seen, nodes[i].Node.Marks) = (seen[i], seen[i].MarksYou ? own : null);
             nodes[i].Node.IsDown(seen[i].Deed == Deed.Lies, nodes[i].Told?.State ?? default, Solids);
         }
     }
@@ -1996,6 +1997,7 @@ public partial class Match : Node3D
         foreach (var other in change.Show)
         {
             othersTold[other.PlayerId] = other;
+            TakeAim(other, now);
             placesTold.Take(other.PlayerId, other.Place);
             var shownNow = false;
             if (!others.TryGetValue(other.PlayerId, out var entry))
@@ -2640,6 +2642,7 @@ public partial class Match : Node3D
     private void RemoveOther(int playerId)
     {
         othersTold.Remove(playerId);
+        othersAim.Remove(playerId);
         risen.Forget(playerId);
         if (others.Remove(playerId, out var gone))
         {

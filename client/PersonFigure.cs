@@ -361,7 +361,7 @@ internal sealed partial class PersonFigure : Node3D
 
             aims = (around.Marked, there, own);
         }
-        else if ((now.Aims || now.Ready) && around.Near is { } other)
+        else if ((now.Aims || now.Ready) && around.Marked != 0 && around.Near is { } other)
         {
             var to = other - GlobalPosition;
             wanted = ToTheLeft(to, own);
@@ -471,7 +471,7 @@ internal sealed partial class PersonFigure : Node3D
     /// <summary>The back, the hips, the shoulders and the head.</summary>
     private void Bear(float step)
     {
-        var down = PersonBearing.HipsDown(now.Speed, now.Creeps, now.Load);
+        var down = PersonBearing.HipsDown(now.Speed, now.Creeps, now.Load, now.TakesAim);
         var wanted = (float)PersonBearing.Lean(now.Speed, now.Creeps, now.Load, now.Way);
         var stooped = Mathf.Sin(Mathf.Pi * stoop);
         var free = Math.Max(works, palms);
@@ -494,7 +494,7 @@ internal sealed partial class PersonFigure : Node3D
         }
 
         steadied = Mathf.Lerp(steadied, now.Aims ? 1 : 0, isPlaced ? 1 : 1 - Mathf.Exp(-6 * step));
-        body.Stance!.HipsDown = (float)down;
+        (body.Stance!.HipsDown, body.Stance.IsQuick) = ((float)down, now.TakesAim);
         body.Stance.Leans = (float)PersonBearing.Weight(stoodFor, chance);
 
         // Who stands for long looks about; who sees somebody near looks there for a while; and who works looks at the work.

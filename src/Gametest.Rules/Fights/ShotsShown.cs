@@ -10,17 +10,21 @@ namespace Gametest.Rules.Fights;
 /// <param name="Fires">Whether it is seen fired: the flash and the tracer. The heft is seen when the last round has landed then, and else at once.</param>
 /// <param name="Heft">Whether it was a graze, a hit or a bite; null when it did nothing, or when nobody has told of it.</param>
 /// <param name="Number">Which one it is, from 1. By it one who looks again knows what is new: two that nobody saw fired can be alike in all else.</param>
-public readonly record struct ShotSeenNow(int Shooter, int Target, long AtMs, bool Fires, FightHeft? Heft, long Number);
+/// <param name="Ability">What was fired: a heavy shot is a longer burst (<see cref="ShotsShown.RoundsOf"/>).</param>
+public readonly record struct ShotSeenNow(int Shooter, int Target, long AtMs, bool Fires, FightHeft? Heft, long Number, FightAbility Ability = FightAbility.ControlledBurst);
 
 /// <summary>
-/// The shots of a fight as a client shows them, each once: its own at the press, before the server has said anything, and
-/// everybody's as the server tells of them (<see cref="ShotsTold"/>). It says what and when; how it looks and sounds is for those
+/// The shots of a fight as a client shows them, each once: its own light ones at the press, before the server has said anything, and
+/// all others as the server tells of them (<see cref="ShotsTold"/>). An own heavy one too: whether it goes is not known before that. It says what and when; how it looks and sounds is for those
 /// who read it, and they may be many. It reads no clock. Not thread-safe.
 /// </summary>
 public sealed class ShotsShown
 {
     /// <summary>How many rounds a <see cref="FightAbility.ControlledBurst"/> is: so many flashes and tracers. What it does is of all of them together.</summary>
     public const int Rounds = 3;
+
+    /// <summary>How many rounds the longest burst is, <see cref="FightAbility.CoveringFire"/>.</summary>
+    public const int MostRounds = 9;
 
     /// <summary>From one round to the next, in milliseconds.</summary>
     public const int RoundMs = 70;
@@ -31,7 +35,7 @@ public sealed class ShotsShown
     /// <summary>How long a flash is, in milliseconds.</summary>
     public const int FlashMs = 50;
 
-    /// <summary>From when a shot is fired to when its last round is there, in milliseconds.</summary>
+    /// <summary>From when a shot is fired to when what it did is seen, in milliseconds: when the last round of a <see cref="FightAbility.ControlledBurst"/> is there, and as many of a longer burst.</summary>
     public const int LandsMs = ((Rounds - 1) * RoundMs) + FlightMs;
 
     /// <summary>For how long a shot is one of those that are shown, in milliseconds: nothing of it is seen longer.</summary>
@@ -57,6 +61,14 @@ public sealed class ShotsShown
 
     /// <summary>At most so many flashes light what is round them at a time: a light costs more than all else of a shot.</summary>
     public const int MostLit = 8;
+
+    /// <summary>How many rounds a shot is.</summary>
+    /// <param name="ability">What was fired.</param>
+    public static int RoundsOf(FightAbility ability) => ability == FightAbility.CoveringFire ? MostRounds : Rounds;
+
+    /// <summary>From when a shot is fired to when its last round is there, in milliseconds.</summary>
+    /// <param name="ability">What was fired.</param>
+    public static int FiresMs(FightAbility ability) => ((RoundsOf(ability) - 1) * RoundMs) + FlightMs;
 
     /// <summary>On which side it comes out where nothing else tells: on either about as often, by the shot's number.</summary>
     /// <param name="number">The shot's number, which each client counts for itself: two who see the same shot may see it on either side.</param>
@@ -105,7 +117,7 @@ public sealed class ShotsShown
 
     /// <summary>What the server tells of. A shot that has been told of already is left out, but for those of whom nobody is said to have fired them: they cannot be told apart.</summary>
     /// <param name="told">What it tells.</param>
-    /// <param name="ownId">The player's own number: of an own shot only the heft is new.</param>
+    /// <param name="ownId">The player's own number: of an own light shot only the heft is new.</param>
     /// <param name="nowMs">The time, in milliseconds.</param>
     public void Take(ShotsTold told, int ownId, long nowMs)
     {
@@ -123,13 +135,14 @@ public sealed class ShotsShown
             }
 
             FightHeft? heft = (FightHeft)shot.Heft is var it and (FightHeft.Graze or FightHeft.Hit or FightHeft.Bite) ? it : null;
-            if (shot.Shooter == ownId)
+            var ability = (FightAbility)shot.Ability;
+            if (shot.Shooter == ownId && RoundsOf(ability) == Rounds)
             {
                 TakeOwn(ownId, shot.Target, heft, nowMs);
             }
             else if (shot.Shooter != 0 || heft is not null)
             {
-                Add(shot.Shooter, shot.Target, nowMs, fires: shot.Shooter != 0, heft);
+                Add(shot.Shooter, shot.Target, nowMs, fires: shot.Shooter != 0, heft, ability: ability);
             }
         }
     }
@@ -161,6 +174,24 @@ public sealed class ShotsShown
         return now;
     }
 
+    /// <summary>Whom this player fires a long burst at, while it still comes out of the muzzle: until then one stands as one aimed, though the aim was over when it went.</summary>
+    /// <param name="playerId">The player.</param>
+    /// <param name="nowMs">The time, in milliseconds.</param>
+    /// <returns>The other's number; null for one who fires none.</returns>
+    public int? FiresLongAt(int playerId, long nowMs)
+    {
+        foreach (var one in shots)
+        {
+            var (shot, sinceMs) = (one.Shot, nowMs - one.Shot.AtMs);
+            if (shot.Fires && shot.Shooter == playerId && RoundsOf(shot.Ability) > Rounds && sinceMs >= 0 && sinceMs < FiresMs(shot.Ability) - FlightMs + FlashMs)
+            {
+                return shot.Target;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Those that are drawn when there are more than can be: the nearest <see cref="MostAtATime"/>.</summary>
     /// <param name="shots">The shots.</param>
     /// <param name="metres">How far off each is.</param>
@@ -185,14 +216,15 @@ public sealed class ShotsShown
     /// <param name="shot">The shot.</param>
     /// <param name="isSpent">Whether what is seen of it is the puff on a spent suit.</param>
     /// <returns>How long that is, in milliseconds.</returns>
-    public static int Lasts(ShotSeenNow shot, Func<ShotSeenNow, bool> isSpent) => (shot.Fires ? LandsMs : 0) + shot.Heft switch
-    {
-        null => 0,
-        _ when isSpent(shot) => PuffMs,
-        FightHeft.Graze => GrazeMs,
-        FightHeft.Bite => BiteMs,
-        _ => HitMs,
-    };
+    public static int Lasts(ShotSeenNow shot, Func<ShotSeenNow, bool> isSpent) => Math.Max(
+        shot.Fires ? FiresMs(shot.Ability) : 0,
+        shot.Heft is null ? 0 : (shot.Fires ? LandsMs : 0) + shot.Heft switch
+        {
+            _ when isSpent(shot) => PuffMs,
+            FightHeft.Graze => GrazeMs,
+            FightHeft.Bite => BiteMs,
+            _ => HitMs,
+        });
 
     // Of an own shot only what came of it is new, and at whom it was, if that was not known when it was fired.
     private void TakeOwn(int ownId, int target, FightHeft? heft, long nowMs)
@@ -230,8 +262,8 @@ public sealed class ShotsShown
         }
     }
 
-    private void Add(int shooter, int target, long atMs, bool fires, FightHeft? heft, byte? press = null) =>
-        shots.Add(new(new(shooter, target, atMs, fires, heft, ++numbers), press));
+    private void Add(int shooter, int target, long atMs, bool fires, FightHeft? heft, byte? press = null, FightAbility ability = FightAbility.ControlledBurst) =>
+        shots.Add(new(new(shooter, target, atMs, fires, heft, ++numbers, ability), press));
 
     // The press is null for all that the player has not pressed.
     private sealed class Shown(ShotSeenNow shot, byte? press)

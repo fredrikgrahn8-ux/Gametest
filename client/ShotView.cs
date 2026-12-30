@@ -44,7 +44,7 @@ internal sealed partial class ShotView : Node3D
     private const int GrazeSparks = 4;
     private const int Chips = 6;
     private const int Puffs = 3;
-    private const int StreaksEach = (2 * ShotsShown.Rounds) + BackSparks;
+    private const int StreaksEach = (2 * ShotsShown.MostRounds) + BackSparks;
 
     // As they are to be on the screen, with the eye's opening taken away (Light): over 1 is brighter than white paper.
     private static readonly Color Pale = new(2.6f, 2.75f, 2.9f);
@@ -159,7 +159,7 @@ internal sealed partial class ShotView : Node3D
     private void Show(ShotSeenNow shot, Place place, long ageMs, ShotStage stage, int ownId)
     {
         place.Light.Visible = false;
-        for (var round = 0; shot.Fires && round < ShotsShown.Rounds; round++)
+        for (var round = 0; shot.Fires && round < ShotsShown.RoundsOf(shot.Ability); round++)
         {
             var since = ageMs - (round * ShotsShown.RoundMs);
             if (since < 0)
@@ -202,10 +202,11 @@ internal sealed partial class ShotView : Node3D
             return;
         }
 
+        // It is seen as the third round lands, also of a burst that goes on.
         if (place.Struck is null && stage.Chest(shot.Target) is { } chest)
         {
             // Of one whom nobody sees it is not said from where he fired either: then it flies up, and not away from him.
-            var from = shot.Shooter == 0 ? null : place.Ways[^1].From ?? stage.Muzzle(shot.Shooter);
+            var from = shot.Shooter == 0 ? null : place.Ways[ShotsShown.Rounds - 1].From ?? stage.Muzzle(shot.Shooter);
             Vector3? ahead = from is { } muzzle && !muzzle.IsEqualApprox(chest) ? muzzle.DirectionTo(chest) : null;
             place.Struck = (chest - (ChestMetres * (ahead ?? camera!.GlobalPosition.DirectionTo(chest))), ahead, stage.IsSpent(shot.Target), Beside(shot, chest, ahead, ownId));
         }
@@ -470,7 +471,7 @@ internal sealed partial class ShotView : Node3D
     {
         public OmniLight3D Light => light;
 
-        public Way[] Ways { get; } = new Way[ShotsShown.Rounds];
+        public Way[] Ways { get; } = new Way[ShotsShown.MostRounds];
 
         public (Vector3 At, Vector3? Ahead, bool IsSpent, (Vector3 At, Vector3 Out)? Beside)? Struck { get; set; }
 

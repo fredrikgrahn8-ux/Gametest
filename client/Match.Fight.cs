@@ -1,5 +1,6 @@
 using Gametest.Logic;
 using Gametest.Logic.Fights;
+using Gametest.Rules.Bodies;
 using Gametest.Rules.Fights;
 using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
@@ -23,6 +24,9 @@ public partial class Match
 
     // The own aim as the last picture had it, for the screen and the log.
     private OwnAim? aimShown;
+
+    // What was told of the aim of each who takes one: the turn its shot goes in, and when that was said, in turns and by this window's clock.
+    private readonly Dictionary<int, (uint GoesAt, uint ToldIn, long AtMs)> othersAim = [];
 
     // The own shots and those that the server tells of, for the eye and for whoever else is to know of them.
     private readonly ShotsShown shots = new();
@@ -134,6 +138,27 @@ public partial class Match
         {
             fight.Fired();
         }
+    }
+
+    // It is told once, and the clock goes from there; the same said again changes nothing.
+    private void TakeAim(Other told, long now)
+    {
+        if (told.AimGoesAt == 0)
+        {
+            othersAim.Remove(told.PlayerId);
+        }
+        else if (!othersAim.TryGetValue(told.PlayerId, out var aim) || aim.GoesAt != told.AimGoesAt)
+        {
+            othersAim[told.PlayerId] = (told.AimGoesAt, serverTurn, now);
+        }
+    }
+
+    // Another as the window knows him. Whoever fires a long burst stands as he aimed until it is out, at whom he fires it.
+    private OtherKnown OtherKnownNow(Other? told, double speed, long now)
+    {
+        var playerId = told?.PlayerId ?? 0;
+        var known = OtherKnown.Of(told, speed, othersAim.TryGetValue(playerId, out var aim) && AimTold.IsOn(aim.GoesAt, aim.ToldIn, now - aim.AtMs));
+        return shots.FiresLongAt(playerId, now) is { } at ? known with { TakesAim = true, TakesAimAtYou = at == OwnId } : known;
     }
 
     // Once a picture, when all stand where they are to be drawn. Where the one who fires is not at hand, nothing of it is.

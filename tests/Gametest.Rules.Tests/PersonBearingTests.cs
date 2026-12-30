@@ -51,6 +51,16 @@ public class PersonBearingTests
         Assert.False(PersonBearing.SeemsToCreep(5 * 0.85));
     }
 
+    // Over what he carries. Nobody runs like that: whoever has just stopped sinks as his speed goes.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void HeSinksTwelveCentimetres(double load)
+    {
+        Assert.Equal(PersonBearing.HipsDown(0, false, load) + 0.12, PersonBearing.HipsDown(0, false, load, takesAim: true), 9);
+        Assert.Equal(PersonBearing.HipsDown(8, false, load), PersonBearing.HipsDown(8, false, load, takesAim: true), 9);
+    }
+
     [Fact]
     public void WhoStrollsIsUprightAndBreathesNearlyAsAtAJog()
     {

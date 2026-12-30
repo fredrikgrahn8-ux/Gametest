@@ -32,6 +32,9 @@ internal sealed class Stance
     /// <summary>How far the hips are to be let down, in metres; it is gone to over a moment.</summary>
     public float HipsDown { get; set; }
 
+    /// <summary>Whether they are let down in a quarter of a second: whoever takes aim for a heavy shot is to be seen to do it.</summary>
+    public bool IsQuick { get; set; }
+
     /// <summary>Which foot one stands on, from -1 on the left to 1 on the right, while neither steps.</summary>
     public float Leans { get; set; }
 
@@ -48,7 +51,7 @@ internal sealed class Stance
         var over = world * skeleton.GetBoneGlobalPose(hips).Origin;
         standing = Mathf.MoveToward(standing, Stands ? 1 : 0, (float)delta / 0.2f);
         leans = Mathf.Lerp(leans, Leans, 1 - Mathf.Exp(-5 * (float)delta));
-        down = Mathf.Lerp(down, HipsDown, 1 - Mathf.Exp(-7 * (float)delta));
+        down = Mathf.Lerp(down, HipsDown, 1 - Mathf.Exp((IsQuick ? -14 : -7) * (float)delta));
         var ahead = world.Basis.Z;
         var heading = Mathf.Atan2(ahead.X, ahead.Z) + LegsTurned;
         var middle = ((at[0] + at[1]) / 2).Lerp(over + (BeforeHips * ahead.Normalized()), UnderHips);

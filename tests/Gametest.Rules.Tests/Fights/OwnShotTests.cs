@@ -68,7 +68,7 @@ public class OwnShotTests
         Assert.Contains("if (beside is { } own)\n        {\n            FlashOwn(own, left);\n        }\n        else\n        {\n            flashes.Add(", View, StringComparison.Ordinal);
         Assert.Contains("OwnShot.Beside(Mathf.RadToDeg(looks.SignedAngleTo(goes, Vector3.Up)))", View, StringComparison.Ordinal);
         Assert.Contains("var at = middle + (looks.Dot(muzzle - middle) * looks) + (metres * Vector3.Up.Cross(looks));\n        return at with { Y = muzzle.Y };", View, StringComparison.Ordinal);
-        Assert.Contains("place.Ways[^1].From ?? stage.Muzzle(shot.Shooter)", View, StringComparison.Ordinal);
+        Assert.Contains("place.Ways[ShotsShown.Rounds - 1].From ?? stage.Muzzle(shot.Shooter)", View, StringComparison.Ordinal);
         Assert.Contains("(true, muzzle + (0.12f * ahead), LightEnergy * left / eye)", View, StringComparison.Ordinal);
         Assert.Equal((3, 3, 3), (View.Split("BesideOwn(").Length, View.Split("FlashOwn(").Length, View.Split("FlyOwn(").Length)); // where each is, and its one call
     }
