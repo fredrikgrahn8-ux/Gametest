@@ -658,7 +658,7 @@ public sealed partial class Cell
         Dictionary<int, WorkLook> looks = [];
         foreach (var (playerId, member) in members)
         {
-            var heard = !(Turn > member.HeardAt && Turn - member.HeardAt > WorkHeardTurns);
+            var heard = IsHeard(member);
             var wishes = member.Working && heard;
             var inReach = Gametest.Logic.Work.Silo.InReach(member.State.XCm, member.State.ZCm);
             var still = PaceOf(member) == Pace.Still;
@@ -3130,7 +3130,8 @@ public sealed partial class Cell
     /// A shot at a target behind something solid is fired and hits that: its damage is 0.
     /// In a world with the outpost no shot is fired by, or at, anyone in town (<see cref="BarredFromShooting"/>), and in
     /// one with the distress signal (<see cref="HasDistress"/>) or a trial (<see cref="Trial"/>) none at anyone who
-    /// is down. Nor by one who has just come back (<see cref="IsJustBack(int)"/>). In a world with a <see cref="Fight"/> none at
+    /// is down. Nor by one who has just come back (<see cref="IsJustBack(int)"/>), nor from hands that are at work
+    /// (<see cref="HandsAreBusy"/>). In a world with a <see cref="Fight"/> none at
     /// all: there one presses (<see cref="Press"/>).
     /// </summary>
     public Shot? Fire(int shooterId)
@@ -3141,7 +3142,7 @@ public sealed partial class Cell
         }
 
         Stays(shooterId);
-        if (BarredFromShooting(shooterId))
+        if (BarredFromShooting(shooterId) || HandsAreBusy(shooterId))
         {
             return null;
         }
@@ -3282,21 +3283,32 @@ public sealed partial class Cell
     /// within range that the marker perceives (without a signature there is nothing to mark). In a world with the distress
     /// signal (<see cref="HasDistress"/>), and in a trial (<see cref="Trial"/>), whoever is down is passed over; in one with a
     /// <see cref="Fight"/> whoever is down or in town.
+    /// With <paramref name="whom"/> it is that player or nobody, under the same conditions, but that whoever is shown to the
+    /// marker counts as perceived, also one who is shown only for aiming at it; it takes the place of another
+    /// that the member has a lock on, and the one it has a lock on already keeps it.
     /// </summary>
     /// <param name="markerId">Who marks.</param>
     /// <param name="turn">The turn it is asked in. In a fight the lock is 0 in that turn and grows from the next, however long ago the last turn was.</param>
-    public int? Mark(int markerId, uint turn)
+    /// <param name="whom">Whom; 0 for the nearest.</param>
+    /// <returns>The target's id, or null when nothing changed.</returns>
+    public int? Mark(int markerId, uint turn, int whom = 0)
     {
-        if (!members.TryGetValue(markerId, out var marker) || locks.ContainsKey(markerId) || marker.Condition.Body == BodyState.Downed)
+        if (!members.TryGetValue(markerId, out var marker) || marker.Condition.Body == BodyState.Downed)
+        {
+            return null;
+        }
+
+        if (locks.TryGetValue(markerId, out var held) && (whom == 0 || whom == held.Target))
         {
             return null;
         }
 
         var inRange = Seen()
             .Where(o => o.PlayerId != markerId && !IsOutOfAim(o) && !IsOutOfTheFight(o))
-            .Select(o => (o.PlayerId, o.State, Distance: DistanceCm(marker.State, o.State)))
-            .Where(o => SensorLock.InMarkRange(o.Distance))
-            .Where(o => IsNear(marker.State, o.State) || marker.Perceives(o.PlayerId))
+            .Where(o => whom == 0 || o.PlayerId == whom)
+            .Where(o => SensorLock.InMarkRange(DistanceCm(marker.State, o.State)))
+            .Where(o => whom == 0 ? IsNear(marker.State, o.State) || marker.Perceives(o.PlayerId) : Perceived(markerId, marker, [o], inShot: null).Any())
+            .Select(o => (o.PlayerId, Distance: DistanceCm(marker.State, o.State)))
             .ToList();
         if (inRange.Count == 0)
         {

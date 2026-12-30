@@ -398,8 +398,8 @@ done, how long it takes and what it will be heard as.
   cable starts to slip. The player answers with one of their abilities or takes the consequence. The disturbances
   belong to the thing itself and to the chosen way, not to a die. The player sees beforehand which steps can be
   disturbed and what answers. A better chip warns when it comes.
-- **Hold to work, release to look around.** The work goes on while the player holds the work button. Whoever
-  releases can look up, listen or draw a weapon, and the step stays where it was.
+- **Hold to work, and look around meanwhile.** The work goes on while the player holds the work button, and the
+  view can be turned all the while. Whoever releases can listen or draw a weapon, and the step stays where it was.
 - **Every step is a checkpoint, and the progress lies in the thing.** Completed steps belong to the thing.
   Anyone can continue where the work stopped, including whoever drove the workers away. A step left half done is
   done over.

@@ -29,8 +29,11 @@ public static partial class GuiWords
     /// <summary>What is asked then.</summary>
     public const string ThrowAwayAsks = "Throw it away for good?";
 
-    /// <summary>What E answers.</summary>
-    public const string Yes = "yes";
+    /// <summary>The button that says yes to what cannot be taken back.</summary>
+    public const string Confirm = "Confirm";
+
+    /// <summary>The button that says no.</summary>
+    public const string Decline = "Decline";
 
     /// <summary>"take 25 ore".</summary>
     public static string TakeOre(int ore) => "take " + LooseOre(ore);

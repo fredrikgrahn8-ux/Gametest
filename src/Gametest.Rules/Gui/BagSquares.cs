@@ -79,22 +79,4 @@ public sealed record BagSquares(float Left, float Top, float Width, float High, 
 
         return null;
     }
-
-    /// <summary>The place nearest to one that is within the rows; beside a shorter last row it is on no square.</summary>
-    /// <param name="x">From the left.</param>
-    /// <param name="y">From the top.</param>
-    public (float X, float Y) Inside(float x, float y) => (Math.Clamp(x, Left, Edge(InRow) - 1), Math.Clamp(y, Top, Top + (Rows * High) - 1));
-
-    /// <summary>
-    /// Where a place on the squares is when they have moved, or are lower than they were: what is said over the bag pushes it down and
-    /// lets it up again, and a pointer that stood still would then be on another square.
-    /// </summary>
-    /// <param name="before">The squares as they were.</param>
-    /// <param name="x">Where it was, from the left.</param>
-    /// <param name="y">Where it was, from the top.</param>
-    public (float X, float Y) Follow(BagSquares before, float x, float y)
-    {
-        ArgumentNullException.ThrowIfNull(before);
-        return Inside(x + Left - before.Left, Top + ((y - before.Top) * High / before.High));
-    }
 }

@@ -69,6 +69,7 @@ internal sealed class OneCellServer : IAsyncDisposable
         nats.Published = (subject, data) =>
         {
             published.Enqueue((subject, data));
+            WhenPublished?.Invoke();
             if (subject == Subjects.ToPlayer && Codec.DecodeEnvelope(data).Gone)
             {
                 WhenGone?.Invoke();
@@ -99,6 +100,9 @@ internal sealed class OneCellServer : IAsyncDisposable
 
     /// <summary>Gets or sets what is done in the very turn in which the gateway is told that a body is gone, before the next one.</summary>
     public Action? WhenGone { get; set; }
+
+    /// <summary>Gets or sets what is done in the very turn in which it publishes anything, each time; the turn takes as long as this does.</summary>
+    public Action? WhenPublished { get; set; }
 
     /// <summary>Gets or sets what is done in the very turn in which it hands a player over, each time, before the next one.</summary>
     public Action? WhenHandedOver { get; set; }

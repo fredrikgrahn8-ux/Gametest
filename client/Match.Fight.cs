@@ -69,6 +69,7 @@ public partial class Match
     private FightRefusal WhyNot(long now) =>
         !leaving.MayShoot(serverTurn) ? FightRefusal.Pause
         : downed ? FightRefusal.Down
+        : HandsAreBusy ? FightRefusal.HandsBusy
         : Signature.MovementFromSpeed((int)Math.Round(OwnSpeed() * 100)) == Movement.Running ? FightRefusal.Runs
         : !markHeld.Holds(now) ? FightRefusal.NobodyMarked
         : FightRefusal.None;
@@ -85,7 +86,7 @@ public partial class Match
         foreach (var shown in fight.Take(now))
         {
             shotsShown += shown.Went ? 1 : 0;
-            shots.Own(shown, OwnId, markHeld.Target?.PlayerId ?? 0, now);
+            shots.Own(shown, OwnId, markHeld.FiredAt(now), now);
             says.Take(shown, now);
             screenAtMs = 0;
             GD.Print($"match: {shown.Ability}, number {shown.Number}: {(shown.Went ? "goes" : $"does not go ({(shown.Why == FightRefusal.None ? "no answer" : shown.Why)})")}");

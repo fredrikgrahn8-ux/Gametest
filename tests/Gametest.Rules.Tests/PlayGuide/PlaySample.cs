@@ -19,7 +19,8 @@ internal static class PlaySample
           "hand-over": [
             { "in": "first", "do": "håll kvar [F], tryck kort på [F1], släpp [F].", "holds": ["F"], "to": "second", "relies": ["hand-over"] }
           ],
-          "close": [ { "in": "both", "do": "tryck [Esc] och klicka på krysset." } ]
+          "close": [ { "in": "both", "do": "tryck [Esc] och klicka på krysset." } ],
+          "cross": [ { "in": "both", "do": "klicka på krysset." } ]
         }
         """;
 

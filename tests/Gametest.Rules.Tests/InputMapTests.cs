@@ -16,17 +16,21 @@ public partial class InputMapTests
     [GeneratedRegex("""Object\(InputEventJoypadMotion,.*?"axis":(\d+),"axis_value":(-?[\d.]+)""")]
     private static partial Regex JoypadMotion();
 
+    [GeneratedRegex(@"Object\(")]
+    private static partial Regex AnyControl();
+
     private static List<string> GamepadControls(string events) =>
     [
         .. JoypadButton().Matches(events).Select(m => "button " + m.Groups[1].Value),
         .. JoypadMotion().Matches(events).Select(m => "axis " + m.Groups[1].Value + (m.Groups[2].Value.StartsWith('-') ? " -" : " +")),
     ];
 
-    // The D-pad's left is the first ability with a tool at work, which has the key 2 (ability_1) on the keyboard.
+    // The D-pad's left is the first ability with a tool at work, which has the key 2 (ability_1) on the keyboard. To look round is the mouse's
+    // own (MouseHand), and the action is the gamepad's button for it.
     [Fact]
     public void EveryActionHasAKeyOrMouseButton()
     {
-        foreach (var (action, events) in ClientProject.InputActions().Where(a => !LookActions.Contains(a.Key) && a.Key != "pad_ability_1"))
+        foreach (var (action, events) in ClientProject.InputActions().Where(a => !LookActions.Contains(a.Key) && a.Key is not ("pad_ability_1" or "free_look")))
         {
             Assert.True(
                 events.Contains("Object(InputEventKey,", StringComparison.Ordinal) || events.Contains("Object(InputEventMouseButton,", StringComparison.Ordinal),
@@ -165,6 +169,20 @@ public partial class InputMapTests
         // The key as such is the free walk's own, which nobody plays in.
         Assert.Equal(["WalkGround.cs"], code.Where(f => f.Text.Contains("Key.G }", StringComparison.Ordinal)).Select(f => f.File));
     }
+
+    // The right mouse button turns the character: an action that it shared would hold the camera beside it.
+    [Fact]
+    public void LookingRoundIsTheGamepadsRightShoulderAlone()
+    {
+        var actions = ClientProject.InputActions();
+        Assert.Equal(["button 10"], GamepadControls(actions["free_look"]));
+        Assert.Single(AnyControl().Matches(actions["free_look"]));
+    }
+
+    // Every drag would do it too. The number is the mouse button's own one, and not that of a gamepad's button after it in the list.
+    [Fact]
+    public void NoActionHasOneOfTheThreeMouseButtons() =>
+        Assert.All(ClientProject.InputActions(), a => Assert.DoesNotMatch(@"InputEventMouseButton,(?:(?!Object\().)*""button_index"":[123],", a.Value));
 
     [Fact]
     public void ThePadsAbilityIsStillThere()

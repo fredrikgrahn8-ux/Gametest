@@ -1,6 +1,7 @@
 using Gametest.Logic;
 using Gametest.Logic.Outposts;
 using Gametest.Rules;
+using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
 using Godot;
 
@@ -102,6 +103,11 @@ public partial class BuoyView : Node3D
     /// <summary>The posts: whoever draws them in another form does it in their places, and hides the post, but not the top, by its layers.</summary>
     internal IEnumerable<(Node3D Root, MeshInstance3D Post, bool IsLit)> Posts =>
         posts.Values.Select(p => (p.Root, p.Mast, ReferenceEquals(p.Top.MaterialOverride, LitMaterial)));
+
+    /// <summary>A box round each post that is drawn, from its foot to the top of its sphere.</summary>
+    internal IEnumerable<PointedBox> Pointed =>
+        posts.Values.Where(p => p.Root.Visible).Select(p => new PointedBox(
+            new(PointedKind.Buoy, p.Sensor.Id), new(p.Root.Position.X, p.Root.Position.Y, p.Root.Position.Z), TopDiameterMetres, PostHeightMetres + TopDiameterMetres, TopDiameterMetres));
 
     // A point of a few pixels at any distance, in the top's middle: near by the top hides it.
     private static MeshInstance3D FarLight() => new()

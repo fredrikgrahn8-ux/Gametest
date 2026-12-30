@@ -13,7 +13,7 @@ public static partial class GuiMatch
 
     /// <summary>
     /// The backpack that a press of E empties: the one that the server says is within reach, unless a thing that can be picked
-    /// up lies nearer, or neither can be taken; null for none. Whether any of it can be carried is asked of the same rules as
+    /// up lies nearer and it is not the marked one, or neither can be taken; null for none. Whether any of it can be carried is asked of the same rules as
     /// the server asks.
     /// </summary>
     /// <param name="sees">What the client knows.</param>
@@ -26,7 +26,7 @@ public static partial class GuiMatch
         }
 
         var (fits, stays) = WhatFits(sees, near);
-        if (ThingNear(sees) is { } nearer && (!fits || GuiWords.TooMuch([.. InBag(sees).Select(c => Packed.Of(c.Recipe))], Packed.Of(nearer.Recipe), sees.Ore) is null))
+        if (sees.Marked != new Pointed(PointedKind.Thing, near.Backpack) && ThingNear(sees) is { } nearer && (!fits || GuiWords.TooMuch([.. InBag(sees).Select(c => Packed.Of(c.Recipe))], Packed.Of(nearer.Recipe), sees.Ore) is null))
         {
             return null;
         }

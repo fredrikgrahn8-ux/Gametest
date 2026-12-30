@@ -16,6 +16,21 @@ public sealed class KeyTaps
     /// <param name="key">The key's name.</param>
     public void WentDown(string key) => told.Add(key);
 
+    /// <summary>
+    /// Whether an event since the last frame told of the key, asked before the next one by a key that must come after it. It is taken: the frame does not hear of it again, also when the key is still down there.
+    /// </summary>
+    /// <param name="key">The key's name.</param>
+    public bool Takes(string key)
+    {
+        if (!told.Remove(key))
+        {
+            return false;
+        }
+
+        wasDown.Add(key);
+        return true;
+    }
+
     /// <summary>A new frame: what was told since the last one is for this one alone.</summary>
     public void NextFrame()
     {

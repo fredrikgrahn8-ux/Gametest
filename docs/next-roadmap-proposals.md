@@ -90,6 +90,7 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | A burst of one's own sounds about 2.4 dB louder than before | combat part 4 |
 | The very cell the lamp is burning can be put in the silo; the lamp then takes the next one or goes out. That was decided while building; the owner has not been asked | #173 |
 | With four people in view a picture takes longer than the middle graphics setting allows, on `main` too | found while building |
+| With two windows open by the silo a picture takes 41 ms while the pointer sweeps and 45 ms in a turn, more than the 40 of the middle graphics setting. Pointing adds nothing to it. Measured on the development machine's Intel graphics, not compared with `main` | the mouse's cost, #177 |
 | A player too full to take the rest of the ore is shown the way to the board, not "Open the silo" (B still opens the box) | #173; it is by the plan |
 | Closing the second window makes the first say "Something went wrong" | found while building |
 | In a test world without the call for help, one who is down for good does not wake in town. Should they? | found while building |
@@ -98,6 +99,10 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | After a server falls in a fight, a few shots some seconds old are shown as new. To mend before combat part 7 | #175 (combat part 4) |
 | One who wakes after calling for help might be held in place; reasoned out, never seen | combat part 3 (#172) |
 | One who falls in a half-metre strip far from where one wakes can be put back where they fell (every fifth player); reckoned, not tried | combat part 3 (#172) |
+| The name of a thing that lies on the ground is drawn right through the line of key 1, as the torch's in `silo-two` | the weapon rule's two windows |
+| The words at the top of the screen lie over the frame of the one who is marked, when the camera looks steeply down on somebody far off | the weapon rule's two windows |
+| For about half a second after the work is let go the others see the weapon at the eye with the torch still in the other hand | the weapon rule's two windows |
+| Whoever holds F at a step another is at sees himself cut with a torch; the others see him stand there with empty hands, which is what the server counts | the weapon rule's two windows |
 | Mouse controls, not merged yet: one Esc with the log-out card up also drops a held thing; a click counts while the right button is still held from a press on a window | the mouse's reviews |
 | Mouse controls, not merged yet: with two backpacks in reach E takes the nearest; with a thing marked, a held E does not go on to one's own next step | the mouse's reviews |
 
