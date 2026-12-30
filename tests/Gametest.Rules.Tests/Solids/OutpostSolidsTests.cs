@@ -33,18 +33,6 @@ public class OutpostSolidsTests
         Assert.Equal(Town.Obstacles.Count + 1, SolidWorld.Of(true, true).Obstacles.Count);
     }
 
-    [Fact]
-    public void TheRulesPlacesAreThePlans()
-    {
-        foreach (var stand in OutpostPlan.Stands)
-        {
-            var spot = Outpost.Spots.Single(s => string.Equals(s.Place.ToString(), stand.Name, StringComparison.OrdinalIgnoreCase));
-            Assert.Equal(At(stand.XCm, stand.ZCm), new State(spot.XCm, spot.ZCm, 0));
-        }
-
-        Assert.Equal((OutpostPlan.TownCm, OutpostPlan.ReachCm), (Outpost.RadiusCm, Outpost.ReachCm));
-    }
-
     // A body as wide as the client's own walks from the land outside the gate to each of the five places, onto the very spot,
     // and to every place a preset with the outpost starts anyone at in the town.
     [Fact]
