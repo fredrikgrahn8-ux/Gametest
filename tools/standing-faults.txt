@@ -11,6 +11,7 @@
 # a scene that is red with no fault, as with a new Mesa on GitHub, would else let other drawn faults read as caught.
 drill/23-fencing-unchecked botcheck stale writes
 drill/23-copied-by-handover-2 botcheck twice
+drill/23-one-sided-transfer botcheck ledger one-sided transfers
 drill/24-bots-stand-still-2 botcheck under the floor handOversAtLeast
 drill/9-compiler-warning build CS0219
 drill/11-hollow-test-2 mutation src/Gametest.Logic/Hollow.cs src/Gametest.Logic/Signature.cs
