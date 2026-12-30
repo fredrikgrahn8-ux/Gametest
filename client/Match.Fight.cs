@@ -69,6 +69,7 @@ public partial class Match
     private FightRefusal WhyNot(long now) =>
         !leaving.MayShoot(serverTurn) ? FightRefusal.Pause
         : downed ? FightRefusal.Down
+        : HandsAreBusy ? FightRefusal.HandsBusy
         : Signature.MovementFromSpeed((int)Math.Round(OwnSpeed() * 100)) == Movement.Running ? FightRefusal.Runs
         : !markHeld.Holds(now) ? FightRefusal.NobodyMarked
         : FightRefusal.None;

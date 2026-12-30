@@ -151,6 +151,7 @@ public partial class Match
             case PointedKind.Nothing:
                 return;
             case PointedKind.Player:
+                FireBeforeTheClick(now);
                 if (Plays && taps.Takes("mark"))
                 {
                     PressMark(now);
@@ -161,6 +162,7 @@ public partial class Match
                     return;
                 }
 
+                shotWaits.MarkChanges();
                 connection?.SendReliable(mark);
                 break;
             case var _ when !thingMark.Click(on, now):
@@ -170,6 +172,15 @@ public partial class Match
         PressThatMarks();
         screenAtMs = 0;
         GD.Print($"match: a click {(on.Kind == PointedKind.Player ? "asks to mark" : "marks")} {GuiPointed.Says(sees, on)?.Replace('\n', ',')} ({on.Kind} {on.Id})");
+    }
+
+    // A 1 of the same picture was pressed at whoever was marked before the click, and goes at that one: the server would else have the click before it.
+    private void FireBeforeTheClick(long now)
+    {
+        if (Plays && taps.Takes("fire"))
+        {
+            NumberKeys((ulong)now, isOneAlone: true);
+        }
     }
 
     private void Moves(InputEventMouseMotion motion, long now)

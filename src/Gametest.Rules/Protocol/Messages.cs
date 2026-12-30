@@ -83,7 +83,7 @@ public interface IMessage
 }
 
 /// <summary>
-/// Client to server, unreliable: the client's own state. <paramref name="Lamp"/> is whether the player wants the lamp
+/// Client to server, unreliable but for the one that lets go of the work (<see cref="ShotWaits.MustArrive"/>): the client's own state. <paramref name="Lamp"/> is whether the player wants the lamp
 /// on; false from an older sender. <paramref name="Work"/> holds three values packed in one byte so that a player's
 /// state stays within 24 bytes: <c>press * 8 + way * 2 + (working ? 1 : 0)</c>, where <see cref="Working"/> is whether
 /// work is held, <see cref="Way"/> is the way the player wants to work, a <c>Gametest.Logic.Work.WorkWay</c> as a byte
