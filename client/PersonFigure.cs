@@ -39,8 +39,9 @@ internal sealed partial class PersonFigure : Node3D
     private const float FlameGap = 0.012f;
     private const float HeldMetres = 0.62f;
 
-    // How far the body turns from the player's own heading toward what is aimed at, in degrees.
-    private const double MostTurned = 63;
+    // How far the body turns from the player's own heading toward what is aimed at, in degrees: right round, whole and with the feet, and the legs go where the player goes. Whoever runs goes only forward, and turns no farther from that.
+    private const double MostTurned = TowardMark.AllTheWayRound;
+    private const double MostTurnedRunning = 63;
 
     private readonly PersonAir air;
     private readonly PersonTools tools;
@@ -337,7 +338,7 @@ internal sealed partial class PersonFigure : Node3D
     private void Turn(float step)
     {
         // To the left and up, in degrees; and what of that is come by movement since the last picture.
-        var (wanted, rise, most) = (0.0, 0.0, MostTurned);
+        var (wanted, rise, most) = (0.0, 0.0, isDown ? MostTurnedRunning : MostTurned);
         var moved = (Left: 0.0, Up: 0.0);
         (ulong Who, Vector3 There, float Own)? aims = null;
         var parent = GetParent<Node3D>();
@@ -346,7 +347,7 @@ internal sealed partial class PersonFigure : Node3D
         if (now.Deed is not (Deed.None or Deed.Lies) && around.Work is { } place)
         {
             var to = place.Near - GlobalPosition;
-            (wanted, most) = (ToTheLeft(to, own), 180);
+            (wanted, most) = (ToTheLeft(to, own), MostTurned);
         }
         else if (now.Aims && around.Mark is { } mark)
         {
