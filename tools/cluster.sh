@@ -2,6 +2,7 @@
 # Starts the cluster of a pull request from CI's build:
 # tools/cluster.sh <pull-request> [preset]
 # FORM=full tools/cluster.sh <pull-request> starts the full form (three cell servers, every module a program of its own).
+# FETCH_ONLY=1 tools/cluster.sh <pull-request> only fetches the build: it prints its folder and starts nothing.
 # SHADOWS=direct tools/cluster.sh <pull-request> sends the cell servers' shadows direct over UDP, for measurement 7.
 # WORLD=fjord tools/cluster.sh <pull-request> [preset] starts the kept world "fjord", or makes it (tools/kept-world.sh);
 # WORLD_NEW=1 beside it puts the old one aside and begins a new one. Without a name every start is a new world.
@@ -59,6 +60,12 @@ if [[ "$shadows" != "nats" ]] && [[ "$shadows" != "direct" ]]; then
     exit 1
 fi
 
+fetch_only="${FETCH_ONLY:-0}"
+if [[ "$fetch_only" != "0" ]] && [[ "$fetch_only" != "1" ]]; then
+    echo "FETCH_ONLY must be 0 or 1, but it is '$fetch_only'" >&2
+    exit 1
+fi
+
 if ! command -v gh >/dev/null 2>&1; then
     echo "the GitHub command line tool (gh) is not installed; install it and run 'gh auth login'" >&2
     exit 1
@@ -92,7 +99,7 @@ if [[ ! -f "$dir/compose.yml" ]]; then
     mkdir -p "$HOME/.cache/gametest/cluster"
     tmp="$(mktemp -d "$HOME/.cache/gametest/cluster/.download-XXXXXX")"
     trap 'rm -rf "$tmp"' EXIT
-    if ! gh run download "$run" --repo "$repo" -n cluster-linux -D "$tmp"; then
+    if ! gh run download "$run" --repo "$repo" -n cluster-linux -D "$tmp" >&2; then
         echo "the download of the cluster build of run $run failed" >&2
         exit 1
     fi
@@ -102,6 +109,11 @@ if [[ ! -f "$dir/compose.yml" ]]; then
     fi
     rm -rf "$dir"
     mv "$tmp" "$dir"
+fi
+
+if [[ "$fetch_only" = "1" ]]; then
+    echo "$dir"
+    exit 0
 fi
 
 if [[ ! -f "$dir/$compose_file" ]]; then
