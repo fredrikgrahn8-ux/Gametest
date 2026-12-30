@@ -27,3 +27,13 @@ cp "$root/cluster/world-form" "$out/world-form"
 rm -rf "$out/presets"
 cp -r "$root/cluster/presets" "$out/presets"
 echo "cluster published to $out"
+
+# For one run on GitHub's machines only; taken out again.
+if [[ "${CI:-}" == true && -z "${SHELL_TESTS_TRIAL:-}" ]]; then
+    export SHELL_TESTS_TRIAL=1
+    red=0
+    { sudo apt-get update -q && sudo apt-get install -y -q python3-numpy libsndfile1; } || red=1
+    "$root/tools/shell-tests.test.sh" || red=1
+    "$root/tools/shell-tests.sh" || red=1
+    exit "$red"
+fi
