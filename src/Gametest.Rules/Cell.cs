@@ -2266,7 +2266,7 @@ public sealed partial class Cell
     public IReadOnlyList<(int PlayerId, State State)> Members => [.. members.Select(m => (m.Key, m.Value.State))];
 
     /// <summary>
-    /// Each own player as a read copy for a neighbour: its latest state, its place number, its helmet, the lock it
+    /// Each own player as a read copy for a neighbour: its latest state (in a <see cref="Fight"/> facing as <see cref="RunsAhead"/> has it), its place number, its helmet, the lock it
     /// holds, if any, as it stands after the last tick: the target's id and the quality in tenths, its condition, the
     /// server turn of its last shot, and a shot it fired since the last tick at a player on another cell, if any.
     /// </summary>
@@ -3553,12 +3553,18 @@ public sealed partial class Cell
     private static bool InWorld(State state) =>
         Math.Abs((long)state.XCm) <= CoarseMap.HalfSizeCm && Math.Abs((long)state.ZCm) <= CoarseMap.HalfSizeCm;
 
+    // Where the others are told that a member is: as it sent, but in a fight whoever runs faces the way it runs (RunsAhead).
+    private State ToldOf(Member member) =>
+        Fight is not null && member.Condition.Body != BodyState.Downed && member.Previous is { } previous && member.LastTurn is { } last
+            ? member.State with { HeadingCentiDegrees = (short)RunsAhead.Heading(previous.State, member.State, last - previous.Turn) }
+            : member.State;
+
     private Other Copy(int playerId, Member member)
     {
         var (target, quality) = locks.TryGetValue(playerId, out var held) ? held : (0, 0);
         var copy = new Other(
             playerId,
-            member.State,
+            ToldOf(member),
             Place: member.Place,
             Helmet: (byte)member.Helmet,
             LockTarget: target,
