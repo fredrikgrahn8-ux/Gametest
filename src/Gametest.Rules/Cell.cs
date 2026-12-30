@@ -1891,8 +1891,9 @@ public sealed partial class Cell
     /// <summary>
     /// A member asks to hand the crate <paramref name="thingId"/> it carries, or with 0 its first free one, to
     /// <paramref name="toPlayer"/>, another member of this cell within <see cref="GiveReachCm"/>. Returns the booking, or
-    /// the refusal: not free, not yours, no one to give to (not a member here, itself, or out of reach), not free while
-    /// the ledger has yet to say what a receiver who joined holds, or too heavy or no slot for it at the receiver.
+    /// the refusal: not free, not yours, no one to give to (not a member here, itself, the one who keeps <see cref="Watch"/>, or
+    /// out of reach), not free while the ledger has yet to say what a receiver who joined holds, or too heavy or no slot for it at
+    /// the receiver.
     /// </summary>
     public ThingAction TryGive(int playerId, int thingId, int toPlayer, uint turn)
     {
@@ -1907,7 +1908,7 @@ public sealed partial class Cell
             return ThingAction.Refused(refusal);
         }
 
-        if (toPlayer == playerId || !members.TryGetValue(toPlayer, out var receiver) || LiesDown(toPlayer, out _) || DistanceCm(member.State, receiver.State) > GiveReachCm)
+        if (toPlayer == playerId || IsWatch(toPlayer) || !members.TryGetValue(toPlayer, out var receiver) || LiesDown(toPlayer, out _) || DistanceCm(member.State, receiver.State) > GiveReachCm)
         {
             return ThingAction.Refused(ThingRefusal.NoOneToGive);
         }
@@ -2262,7 +2263,7 @@ public sealed partial class Cell
         dayIsSet = true;
     }
 
-    /// <summary>Each own player and its latest state, by id.</summary>
+    /// <summary>Each own player and its latest state, by id, with the one who keeps <see cref="Watch"/>; without him they are <see cref="Steered"/>.</summary>
     public IReadOnlyList<(int PlayerId, State State)> Members => [.. members.Select(m => (m.Key, m.Value.State))];
 
     /// <summary>
@@ -2672,13 +2673,15 @@ public sealed partial class Cell
     /// This narrows the loss and does not cure it: a hand-over already released, or held for an accepted report
     /// (through Stale verdicts too), when its target freezes is still sent and still lost the same way. The cure is
     /// for the gateway to re-home a hand-over in flight to a server it moves away from at a replacement.
+    /// The one who keeps <see cref="Watch"/> is never among them: he stays with the server that owns his first post.
     /// </summary>
     public IReadOnlyList<(int PlayerId, int Owner)> Leavers(Partition partition, int server, uint turn) =>
         [.. Outside(partition, server).Where(l => Hears(l.Owner, turn))];
 
     /// <summary>
     /// The members kept back at <paramref name="turn"/>: each stands in the cells of a silent server, by
-    /// <paramref name="partition"/> with the inertia band, and is not handed over (<see cref="Leavers"/>).
+    /// <paramref name="partition"/> with the inertia band, and is not handed over (<see cref="Leavers"/>). Never the one who keeps
+    /// <see cref="Watch"/>.
     /// </summary>
     public IReadOnlyList<(int PlayerId, int Owner)> KeptBack(Partition partition, int server, uint turn) =>
         [.. Outside(partition, server).Where(l => !Hears(l.Owner, turn))];
@@ -2687,6 +2690,7 @@ public sealed partial class Cell
     {
         ArgumentNullException.ThrowIfNull(partition);
         return members
+            .Where(m => !IsWatch(m.Key))
             .Select(m => (PlayerId: m.Key, Owner: partition.OwnerWithInertia(server, m.Value.State.XCm, m.Value.State.ZCm)))
             .Where(l => l.Owner != server);
     }
@@ -2782,12 +2786,12 @@ public sealed partial class Cell
     /// <summary>
     /// Every member, in id order, as <see cref="Release"/> would hand it over, but changing nothing: no charge is released
     /// and no bridge is made. The carried ids are a copy; <see cref="HandOver.ChargesWh"/> and
-    /// <see cref="HandOver.DrawnWh"/> are empty, for the charge is the ledger's.
+    /// <see cref="HandOver.DrawnWh"/> are empty, for the charge is the ledger's. The one who keeps <see cref="Watch"/> is not saved.
     /// </summary>
-    public IReadOnlyList<HandOver> Saves() => [.. members.Select(m => SaveOf(m.Key, m.Value))];
+    public IReadOnlyList<HandOver> Saves() => [.. members.Where(m => !IsWatch(m.Key)).Select(m => SaveOf(m.Key, m.Value))];
 
-    /// <summary>One member as <see cref="Saves"/> has it; null for a player that is not a member.</summary>
-    public HandOver? SaveOf(int playerId) => members.TryGetValue(playerId, out var member) ? SaveOf(playerId, member) : null;
+    /// <summary>One member as <see cref="Saves"/> has it; null for one that is not a member, or not saved.</summary>
+    public HandOver? SaveOf(int playerId) => !IsWatch(playerId) && members.TryGetValue(playerId, out var member) ? SaveOf(playerId, member) : null;
 
     private HandOver SaveOf(int playerId, Member member) =>
         new(
@@ -3095,7 +3099,8 @@ public sealed partial class Cell
     /// </para>
     /// A lock whose target is gone or beyond <see cref="SensorLock.MarkRangeCm"/> is dropped for good; where one who is
     /// down gets up again also one whose target is down, on whichever cell server it fell. In a trial those who have lain their
-    /// time stand up before anything is sent, and when the last fall is long enough ago all are whole.
+    /// time stand up before anything is sent, and when the last fall is long enough ago all are whole. What is made for one who keeps
+    /// <see cref="Watch"/> is not returned: it is in <see cref="WatchSees"/>.
     /// </summary>
     public IReadOnlyList<(int PlayerId, WorldState Message)> Tick(uint turn)
     {
@@ -3159,7 +3164,7 @@ public sealed partial class Cell
             member.Outgoing = null;
         }
 
-        return states;
+        return KeepsWhatHeSees(states);
     }
 
     /// <summary>

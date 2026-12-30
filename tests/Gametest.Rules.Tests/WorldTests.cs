@@ -1,6 +1,7 @@
 using Gametest.Logic;
 using Gametest.Logic.Ledger;
 using Gametest.Logic.Outposts;
+using Gametest.Rules.Fights;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Tests.Outposts;
@@ -54,16 +55,19 @@ public class WorldTests
         Assert.Equal(1, world.Join(7).PlaceNumber);
     }
 
+    // The last number a byte has is the watch's.
     [Fact]
-    public void APlacePastTwoHundredAndFiftyFiveHasNoNumber()
+    public void APlayersPlaceIsNeverHis()
     {
         var world = Across();
-        for (var player = 1; player <= byte.MaxValue; player++)
+        for (var player = 1; player <= 254; player++)
         {
             Assert.Equal(player, world.Join(player).PlaceNumber);
         }
 
-        Assert.Equal(0, world.Join(byte.MaxValue + 1).PlaceNumber);
+        Assert.Equal(255, Watch.Place);
+        Assert.Equal(0, world.Join(255).PlaceNumber);
+        Assert.Equal(0, world.Join(256).PlaceNumber);
     }
 
     [Fact]

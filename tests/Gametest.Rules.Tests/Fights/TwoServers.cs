@@ -15,7 +15,7 @@ internal sealed class TwoServers
     public const uint Start = 1_000;
     public const ulong Seed = 0x9E37_79B9_7F4A_7C15;
 
-    private readonly Partition sides = Partition.SplitAtX(0, West, East);
+    private readonly Partition sides;
     private readonly int suitTenths;
     private readonly Cell[] cells;
     private readonly List<(uint Comes, byte[] Data)>[] inboxes = [[], []];
@@ -27,8 +27,12 @@ internal sealed class TwoServers
     private readonly Dictionary<int, (int Server, uint Since, int Before)> routes = [];
     private readonly IReadOnlyList<(int PlayerId, WorldState Message)>[] states = [[], []];
 
-    public TwoServers(FightFigures figures, Func<Cell>? make = null)
+    /// <param name="figures">The figures of the fight.</param>
+    /// <param name="make">What makes each cell; null for one with nothing but the fight.</param>
+    /// <param name="lineXCm">The x of the line between the two.</param>
+    public TwoServers(FightFigures figures, Func<Cell>? make = null, int lineXCm = 0)
     {
+        sides = Partition.SplitAtX(lineXCm, West, East);
         suitTenths = figures.SuitTenths;
         make ??= () => new Cell { Fight = new(figures, Seed, "{}") };
         cells = [make(), make()];
@@ -100,7 +104,7 @@ internal sealed class TwoServers
 
     public Cell this[int server] => cells[server - 1];
 
-    public int ServerOf(int player) => new[] { West, East }.SingleOrDefault(s => this[s].SaveOf(player) is not null);
+    public int ServerOf(int player) => new[] { West, East }.SingleOrDefault(s => Has(s, player));
 
     public IEnumerable<FightShot> TakenBy(int player) => OwnTargets.Concat(Felt.Select(f => f.Shot)).Where(s => s.At == player);
 
@@ -171,7 +175,7 @@ internal sealed class TwoServers
             {
                 var shot = new FightShot(e.Who, e.Number, e.Turn, at, e.HarmTenths, (byte)e.Ability!, (byte)e.Heft);
                 Told.Add((server, shot));
-                if (cell.SaveOf(at) is not null && e.HarmTenths > 0)
+                if (Has(server, at) && e.HarmTenths > 0)
                 {
                     OwnTargets.Add(shot);
                 }
@@ -217,6 +221,9 @@ internal sealed class TwoServers
         HeardBy.AddRange(cell.HeardToSend(Turn).SelectMany(h => h.Message.Sounds.Select(s => (Turn, h.PlayerId, s))));
         SeenBy.AddRange(cell.ShotsToTell().SelectMany(t => t.Message.Shots.Select(s => (Turn, t.PlayerId, s, t.Message.Turn - s.Ago))));
     }
+
+    // Also of one who is in no save.
+    private bool Has(int server, int player) => this[server].Members.Any(m => m.PlayerId == player);
 
     private int RouteOf(int player)
     {
