@@ -516,8 +516,9 @@ is needed to play stages A to N.
 
 **Not decided here:** dates. The hand-over gives the milestones dates of their own (stop rule 5). The third, set
 by the owner on 30 December 2026, in the conversation, is the first stop in step F27, play evening 5 of the first
-fight, played with the whole set of one role, the Assaulter's, the first of F27's two sets, by 10 January 2027. No
-other step has a date.
+fight, played with the whole set of one role, the Assaulter's, the first of F27's two sets, by 17 January 2027, set on
+30 December 2026 in place of 10 January 2027. The date is firm: if it passes unplayed, the work stops until the owner
+has set the next date. No other step has a date.
 
 **What the concept must say before its stage**, gathered:
 
