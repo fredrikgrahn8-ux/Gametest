@@ -292,3 +292,11 @@ if [[ $missing -ne 0 ]]; then
     exit 1
 fi
 echo "drew the $kind sheet into $out"
+
+# For the time of the trial only: today's jobs draw the carbine, and with this they draw and keep what is to be locked
+# next too, in <out-dir>/trial, five times a run. If that fails, this does.
+if [[ "$kind" == "carbine" ]]; then
+    env -u STYLE -u APPROVED RECIPES="$root/trial/weapons/weapons.tsv" "$root/tools/draw-locked.sh" "$out/trial" &
+    draw_pid=$!
+    wait "$draw_pid"
+fi

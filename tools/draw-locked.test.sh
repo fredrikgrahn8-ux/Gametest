@@ -199,6 +199,8 @@ run draw-sheet.sh "$out"
 status=$?
 [[ $status -eq 0 ]] && drew carbine "$repo/trial/carbine/first-form.tsv" && grep -q -- "--trial=.*--materials=.*--target=" "$work/godot.log"
 check "carbine is the first kind, from trial/carbine/first-form.tsv with its trial pages" $?
+[[ -s "$out/carbine-lit.png" && -s "$out/trial/weapons-lit.png" && -s "$out/trial/scene/silo.png" ]] && grep -q -- "--recipes=$repo/trial/weapons/weapons.tsv --out=$out/trial" "$work/godot.log"
+check "for the time of the trial: all that will be locked is drawn beside it, from the trial list" $?
 
 run draw-sheet.sh "$out" pistols
 status=$?
