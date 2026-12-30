@@ -41,6 +41,12 @@ public class WeaponMeasuresTests
     }
 
     [Fact]
+    public void TheHeaderTellsTheColumnsInTheirOrder() => Assert.Equal(
+        "name length_mm weight_g butt_x butt_y grip_x grip_y support_x support_y sight_x sight_y lean_tenth_deg grip_lower turned eye_relief sight_rear "
+        + "butt_low butt_high feed_x feed_y feed_z box_rear box_front box_low box_high box_left box_right made_of",
+        WeaponMeasures.Header.Replace('\t', ' '));
+
+    [Fact]
     public void ALineHasANumberForEveryColumnAndThenWhatItIsMadeOf()
     {
         var line = Standard().ToLine("any");

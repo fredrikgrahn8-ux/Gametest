@@ -26,7 +26,12 @@ public class WeaponListTests
     [Fact]
     public void TheFourEndsAreAtTheFramesEnds()
     {
-        WeaponSize SizeOf(string name) => Listed.Single(row => row.Name == name).Line is var line ? line.Mix.Frame.Range.As(line.Recipe) : null!;
+        static WeaponSize SizeOf(string name)
+        {
+            var line = Listed.Single(row => row.Name == name).Line;
+            return line.Mix.Frame.Range.As(line.Recipe);
+        }
+
         Assert.Equal(CarbineTarget.Frame.Range.Least, SizeOf("carbine-least"));
         Assert.Equal(CarbineTarget.Frame.Range.Most, SizeOf("carbine-most"));
         Assert.Equal(RifleFrame.Frame.Range.Least, SizeOf("rifle-least"));
@@ -65,7 +70,7 @@ public class WeaponListTests
     [InlineData("")]
     [InlineData("standard\tstandard\n")]
     [InlineData("name\tbarrel_cm\nstandard\tstandard\n")]
-    public void AListWithoutItsHeaderIsRefused(string text) => Refused(text, "line 1", "name\tline");
+    public void AListWithoutItsHeaderIsRefused(string text) => Refused(text, "line 1", "'name', a tab and 'line'");
 
     [Fact]
     public void ANameThatStandsTwiceIsRefused() => Refused(Header + "standard\tstandard\nstandard\tlight\n", "line 3", "standard");
@@ -80,6 +85,17 @@ public class WeaponListTests
     [InlineData("\tstandard")]
     [InlineData("standard\tstandard\t860")]
     public void ALineThatIsNotANameAndALineIsRefused(string row) => Refused($"{Header}light\tlight\n{row}\n", "line 3", row);
+
+    [Theory]
+    [InlineData(" ")]
+    [InlineData("light ")]
+    [InlineData(" light")]
+    public void ANameWithSpacesAtAnEndIsRefused(string name) => Refused($"{Header}light\tlight\n{name}\tstandard\n", "line 3", $"'{name}'", "space");
+
+    [Theory]
+    [InlineData("family")]
+    [InlineData("family: standard, heavy, barrel 300")]
+    public void TheWholeFamilyIsNoWeapon(string line) => Refused($"{Header}all\t{line}\n", "line 2", "'all'", "family");
 
     [Fact]
     public void ThereIsRoomForTwentyAndNoMore()

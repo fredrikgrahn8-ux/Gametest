@@ -12,14 +12,14 @@ public static class WeaponList
     private const int Most = 20;
 
     /// <summary>Reads the list, with either kind of line ends. Empty lines are passed over, and counted.</summary>
-    /// <exception cref="FormatException">It has no header, no weapon or too many, or a line has no name, one that has been, or a weapon that cannot be made. The message tells which line.</exception>
+    /// <exception cref="FormatException">It has no header, no weapon or too many, or a line has no name, one that has been or one with a space at an end, or a weapon that cannot be made. The message tells which line.</exception>
     public static IReadOnlyList<(string Name, CarbineLine Line)> Read(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
         var lines = text.Split('\n').Select(line => line.TrimEnd('\r')).ToArray();
         if (lines[0] != Header)
         {
-            throw new FormatException($"line 1 of the weapons is to be '{Header}', not '{lines[0]}'");
+            throw new FormatException($"line 1 of the weapons is to be 'name', a tab and 'line', not '{lines[0]}'");
         }
 
         var rows = new List<(string Name, CarbineLine Line)>();
@@ -28,6 +28,12 @@ public static class WeaponList
             if (line.Split('\t') is not [{ Length: > 0 } name, var weapon])
             {
                 throw new FormatException($"line {place + 1} of the weapons is to be a name, a tab and what the weapon is made of, not '{line}'");
+            }
+
+            // Two names that look the same would be two weapons.
+            if (name != name.Trim())
+            {
+                throw new FormatException($"line {place + 1} of the weapons: the name '{name}' has a space at an end");
             }
 
             if (rows.Any(row => row.Name == name))
@@ -57,7 +63,8 @@ public static class WeaponList
     {
         try
         {
-            return CarbineLine.Read(weapon);
+            var line = CarbineLine.Read(weapon);
+            return line.IsFamily ? throw new FormatException($"'{weapon}' is the whole family, and not one weapon") : line;
         }
         catch (FormatException e)
         {
