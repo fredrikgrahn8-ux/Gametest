@@ -212,7 +212,8 @@ public sealed record Welcome(
 /// <paramref name="AimGoesAt"/> (Key 25) is the server turn in which the shot goes that this other takes aim for, and 0 while it takes
 /// none; so whoever comes to see it in the middle of its aim is told as much as whoever saw it begin. It says when the shot is to go
 /// and not that it went, which the shot itself tells (<see cref="ShotsTold"/>). <paramref name="AimsAtYou"/> (Key 26) is whether it is the
-/// receiver that this other has marked and aims at. As what it does, both are nothing to a client that does not see it. Between the
+/// receiver that this other has marked and aims at. As what it does, both are nothing to a client that does not see it, unless it is
+/// the one aimed at and neither anything solid nor land is between: that one is told both from however far away. Between the
 /// servers the turn is always told, and AimsAtYou is false: each receiver's own cell works it out from LockTarget. 0 and false from a
 /// sender from before the heavy shot.
 /// </para>

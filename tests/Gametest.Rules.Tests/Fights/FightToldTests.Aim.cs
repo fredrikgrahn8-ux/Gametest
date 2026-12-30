@@ -1,12 +1,13 @@
 using Gametest.Logic;
 using Gametest.Logic.Fights;
+using Gametest.Logic.Things;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Sending;
 
 namespace Gametest.Rules.Tests.Fights;
 
 // Who is told that somebody takes aim, and until when: whoever sees him, for as long as he does. Only the one he has marked is told that
-// it is at them. The tests' own aim is of 6 turns.
+// it is at them, and he is told it from beyond where he sees too, for a heavy shot is never fired without a warning. The tests' own aim is of 6 turns.
 public partial class FightToldTests
 {
     private const byte Heavy = (byte)FightAbility.CoveringFire;
@@ -93,6 +94,179 @@ public partial class FightToldTests
             Assert.Equal((100, 0u, false), (him.WarnPercent, him.AimGoesAt, him.AimsAtYou));
             Assert.Equal((pressed + Aim, false), AimOf(states, Three, One));
         }
+    }
+
+    // One who stands still is seen to 80 m on a clear day and to 40 in rain, and hits to 100. Whoever he aims at is told of him all the same, whatever
+    // the helmet warns of; and that he aims is all: what else he does is told as little as before, and another who stands there is told nothing.
+    [Theory]
+    [InlineData(90, Weather.Clear, true)]
+    [InlineData(99, Weather.Clear, true)]
+    [InlineData(50, Weather.Rain, true)]
+    [InlineData(50, Weather.Fog, true)]
+    [InlineData(90, Weather.Clear, false)]
+    [InlineData(50, Weather.Rain, false)]
+    public void WhoIsAimedAtIsToldFromBeyondWhereHeSees(int metres, Weather weather, bool warnsOfLock)
+    {
+        var (two, beside) = (new State(metres * 100, 0, 0), new State(metres * 100, 1_000, 0));
+        var cell = new Cell { Fight = World(Ours) };
+        cell.SetDay(ClearDayBut(weather), Origin);
+        var turn = MarksFromAfar(cell, default, two, beside, warnsOfLock ? FullOnStill : 2);
+        var before = OtherOf(cell.Tick(turn), Two, One);
+        Assert.Equal((warnsOfLock, 0u), (before is not null, before?.AimGoesAt ?? 0));
+        var pressed = TakesAim(cell, turn, default);
+        for (turn = pressed; turn < pressed + Aim; turn++)
+        {
+            var states = turn == pressed ? cell.Tick(turn) : Turn(cell, turn);
+            var him = OtherOf(states, Two, One);
+            Assert.NotNull(him);
+            Assert.Equal((pressed + Aim, true, default), (him.AimGoesAt, him.AimsAtYou, him.State));
+            Assert.Equal(warnsOfLock, him.WarnPercent > 0);
+            Assert.Equal(((byte)HandsHold.NotTold, (byte)0, false, (byte)0, false), (him.Hands, him.WorkStep, him.WorkGoes, him.WorkJob, him.Leaves));
+            Assert.Null(OtherOf(states, Three, One));
+        }
+
+        var after = OtherOf(Turn(cell, turn), Two, One);
+        Assert.Equal((0u, false), (after?.AimGoesAt ?? 0, after?.AimsAtYou ?? false));
+        Assert.Contains(cell.ShotsToTell(), t => t.PlayerId == Two);
+    }
+
+    // Something solid between them, or a rise of the land: as far away he is told as little as from near by.
+    [Theory]
+    [InlineData("K1")]
+    [InlineData("land")]
+    public void WhoIsAimedAtBehindSomethingIsNotToldFromAfarEither(string what)
+    {
+        var (one, two) = what == "land" ? BehindARise() : (By(Middle(what), -4_500, 0), By(Middle(what), 4_500, 0));
+        var open = By(one, 0, -2_000);
+        var cell = new Cell(what == "land" ? Ground.SmallWorld : null) { Fight = World(Ours), Car = what != "land" };
+        cell.Join(One, one, "abc");
+        cell.Join(Two, open, "abc");
+        var turn = Locks(cell, 0);
+        var number = 1u;
+        for (var share = 1; share <= 250; share++)
+        {
+            var at = new State(open.XCm + ((two.XCm - open.XCm) * share / 250), open.ZCm + ((two.ZCm - open.ZCm) * share / 250), 0);
+            Assert.Equal(UpdateResult.Updated, cell.Update(Two, new PlayerState(number++, at)));
+            turn = Run(cell, turn + 1);
+        }
+
+        cell.Update(Two, new PlayerState(number, two));
+        turn = Run(cell, turn + 1, FullOnStill);
+        var pressed = TakesAim(cell, turn, one);
+        for (turn = pressed; turn < pressed + Aim; turn++)
+        {
+            var him = OtherOf(turn == pressed ? cell.Tick(turn) : Turn(cell, turn), Two, One);
+            Assert.Equal((0u, false), (him?.AimGoesAt ?? 0, him?.AimsAtYou ?? false));
+        }
+    }
+
+    // On the other side of a border it is his own server that tells him, of one it only has a copy of.
+    [Theory]
+    [InlineData(West, East, 0, true)]
+    [InlineData(East, West, 1, true)]
+    [InlineData(West, East, 0, false)]
+    [InlineData(East, West, 1, false)]
+    public void WhoIsAimedAtFromAfarOverTheBorderIsToldToo(int first, int then, int late, bool warnsOfLock)
+    {
+        var (one, two) = (new State(-4_500, 0, 0), new State(4_500, 0, 0));
+        var world = new TwoServers(Ours) { AllAreNear = true, Order = [first, then] };
+        world[West].Join(One, one, "abc");
+        world[East].Join(Two, two, "abc");
+        world[East].Join(Four, By(two, 0, 1_000), "abc");
+        world.Run(Seen);
+        Runs(n => world[East].Update(Two, n), two, () => world.Run(1));
+        Assert.Equal(Two, world[West].Mark(One, world.Turn));
+        world[East].Update(Two, new PlayerState(20, two));
+        world.Run(warnsOfLock ? FullOnStill : 2);
+        world[West].Update(One, new PlayerState(1, one));
+        world[West].Update(One, new PlayerState(2, one));
+        var pressed = world.Turn + 1;
+        world[West].Press(One, Heavy, 1, pressed);
+        for (var turn = pressed; turn < pressed + Aim + 3; turn++)
+        {
+            world.Run(1);
+            var isOn = turn >= pressed + late && turn < pressed + Aim + late;
+            var him = SeenBy(Two);
+            Assert.Equal((isOn ? pressed + Aim : 0, isOn), (him?.AimGoesAt ?? 0, him?.AimsAtYou ?? false));
+            Assert.True(!isOn || (him!.State == one && him.Hands == (byte)HandsHold.NotTold && him.WarnPercent > 0 == warnsOfLock), $"{him}");
+            Assert.Equal((0u, false), (SeenBy(Four)?.AimGoesAt ?? 0, SeenBy(Four)?.AimsAtYou ?? false));
+        }
+
+        Assert.Single(world.Told);
+
+        Other? SeenBy(int player) => world.StateOf(player).Others.SingleOrDefault(o => o.PlayerId == One);
+    }
+
+    // He comes to the window as anybody does who is new there, with his place in the same turn.
+    [Fact]
+    public void WhoWasNotShownIsThereInTheWindowWhenHeTakesAim()
+    {
+        var two = new State(9_000, 0, 0);
+        var cell = new Cell { Fight = World(Ours) };
+        var turn = MarksFromAfar(cell, default, two, new State(9_000, 1_000, 0), 2);
+        var (outbox, view, grid) = (new Outbox(Two), new View(Two), new Neighbourhood([(One, default), (Two, two), (Three, new State(9_000, 1_000, 0))]));
+        Assert.DoesNotContain(InTheWindow(cell.Tick(turn)), o => o.PlayerId == One);
+        var pressed = TakesAim(cell, turn, default);
+        for (turn = pressed; turn < pressed + Aim; turn++)
+        {
+            var him = InTheWindow(turn == pressed ? cell.Tick(turn) : Turn(cell, turn)).Single(o => o.PlayerId == One);
+            Assert.Equal((pressed + Aim, true, default), (him.AimGoesAt, him.AimsAtYou, him.State));
+        }
+
+        Assert.DoesNotContain(InTheWindow(Turn(cell, turn)), o => o is { PlayerId: One, AimsAtYou: true });
+
+        IReadOnlyList<Other> InTheWindow(IReadOnlyList<(int PlayerId, WorldState Message)> states)
+        {
+            WorldState? shown = null;
+            foreach (var (_, message) in outbox.Next(states.Single(s => s.PlayerId == Two).Message, two, grid))
+            {
+                shown = view.Take(Codec.Decode(Codec.Encode(message)))?.Snapshot ?? shown;
+            }
+
+            return shown!.Others;
+        }
+    }
+
+    private const long Origin = 1_766_000_000_000;
+
+    private static WorldClock ClearDayBut(Weather weather) => new(Origin, DayClock.Parse("14:00"), true, weather, false);
+
+    // Player 1 at one place and the two others at theirs, too far off for him to see one who stands: he marks player 2 while he runs. So many turns after it they all stand still.
+    private static uint MarksFromAfar(Cell cell, State one, State two, State three, int turns)
+    {
+        Place(cell, one, two, three);
+        var turn = Run(cell, 1, Seen);
+        Runs(n => cell.Update(Two, n), two, () => turn = Run(cell, turn + 1));
+        Assert.Equal(Two, cell.Mark(One, turn));
+        cell.Update(Two, new PlayerState(20, two));
+        return Run(cell, turn + 1, turns);
+    }
+
+    // To and fro, and back where it began.
+    private static void Runs(Func<PlayerState, UpdateResult> says, State from, Action turn)
+    {
+        for (var i = 1u; i <= 10; i++)
+        {
+            Assert.Equal(UpdateResult.Updated, says(new PlayerState(i, By(from, 0, i % 2 == 0 ? 0 : 50))));
+            turn();
+        }
+    }
+
+    // Two places less than 90 m apart in the small world that do not see each other over the land.
+    private static (State One, State Two) BehindARise()
+    {
+        for (var x = -200_000; x < 200_000; x += 2_500)
+        {
+            for (var z = -200_000; z < 200_000; z += 2_500)
+            {
+                if (!Sightline.Clear(Ground.SmallWorld, x, z, x + 8_800, z) && Sightline.Clear(Ground.SmallWorld, x, z, x, z - 2_000))
+                {
+                    return (new(x, z, 0), new(x + 8_800, z, 0));
+                }
+            }
+        }
+
+        throw new InvalidOperationException("the small world is flat");
     }
 
     // As the gateway sends it, and as the window puts it together again.

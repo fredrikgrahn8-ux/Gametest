@@ -55,4 +55,9 @@ public sealed partial class Cell
     // The other as it is told to one who does not see it, but only hears it, has it marked or is warned of it: without what it does.
     private static Other NotSeen(Other shown) =>
         shown with { WorkStep = 0, WorkGoes = false, WorkJob = 0, Hands = (byte)HandsHold.NotTold, Leaves = false, AimGoesAt = 0, AimsAtYou = false };
+
+    // Whether the other takes aim for a heavy shot at the receiver, with nothing solid and no land between. The receiver is told of that, and from where, also when
+    // it does not see the other: such a shot reaches farther than one who stands still is seen, and is never fired without a warning.
+    private bool IsAimedAtInTheOpen(Member receiver, Other shown) =>
+        shown.AimsAtYou && !Behind(receiver.State, shown.State.XCm, shown.State.ZCm) && IsOverLand(receiver.State, shown.State);
 }
