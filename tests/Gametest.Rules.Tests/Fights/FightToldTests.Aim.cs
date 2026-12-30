@@ -1,6 +1,7 @@
 using Gametest.Logic;
 using Gametest.Logic.Fights;
 using Gametest.Logic.Things;
+using Gametest.Logic.Work;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Sending;
 
@@ -56,6 +57,27 @@ public partial class FightToldTests
             var states = Turn(cell, turn);
             Assert.Equal([(0u, false), (0u, false)], new[] { AimOf(states, Two, One), AimOf(states, Three, One) });
             Assert.Equal(how == "went" && turn == ends, cell.ShotsToTell().Any());
+        }
+    }
+
+    // He puts his hands to work in the middle of it: whoever is aimed at is warned no longer from that turn on, and sees what he does instead.
+    [Fact]
+    public void WhoIsAimedAtIsToldNoMoreWhenTheHandsAreAtWork()
+    {
+        var at = new State(Silo.XCm - 200, Silo.ZCm, 0);
+        var cell = Place(new Cell { Fight = World(Ours), Silo = true }, at, at with { XCm = at.XCm - 2_000 }, at with { ZCm = at.ZCm + 2_000 });
+        var pressed = TakesAim(cell, Locks(cell, 0), at);
+        cell.Tick(pressed);
+        var states = Turn(cell, pressed + 1);
+        Assert.Equal([(pressed + Aim, true), (pressed + Aim, false)], new[] { AimOf(states, Two, One), AimOf(states, Three, One) });
+
+        for (var turn = pressed + 2; turn < pressed + Aim + 3; turn++)
+        {
+            Assert.Equal(UpdateResult.Updated, cell.Update(One, PlayerState.Of(turn + 3, at, false, true, (byte)WorkWay.Fast)));
+            states = Turn(cell, turn);
+            Assert.Equal([(0u, false), (0u, false)], new[] { AimOf(states, Two, One), AimOf(states, Three, One) });
+            Assert.Equal((byte)HandsHold.Nothing, OtherOf(states, Two, One)!.Hands);
+            Assert.Empty(cell.ShotsToTell());
         }
     }
 

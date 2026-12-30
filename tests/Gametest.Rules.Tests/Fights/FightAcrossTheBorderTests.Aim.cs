@@ -1,5 +1,6 @@
 using Gametest.Logic;
 using Gametest.Logic.Fights;
+using Gametest.Logic.Work;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Tests.Fights;
@@ -235,6 +236,64 @@ public partial class FightAcrossTheBorderTests
             Assert.Equal((One, 0, (byte)FightRefusal.Broke), (broke.Player, broke.Answer.Number, broke.Answer.Why));
             Assert.True(broke.Turn < pressed + Aim, $"it broke {broke.Turn - pressed} turns after it began");
         }
+    }
+
+    // The silo is on both sides here, since it stands far from the line. He puts his hands to it before he is over, on his way or after it: the server that has him
+    // then lets go of his aim, and whoever is aimed at on the one side and whoever sees him on the other are told of no aim any more.
+    [Theory]
+    [InlineData(1, 0, West)]
+    [InlineData(1, 0, East)]
+    [InlineData(2, 0, West)]
+    [InlineData(2, 0, East)]
+    [InlineData(2, 1, West)]
+    [InlineData(2, 1, East)]
+    [InlineData(3, 0, West)]
+    [InlineData(3, 0, East)]
+    [InlineData(4, 0, East)]
+    public void HandsAtWorkEndItOnWhicheverSideHeIs(uint after, uint heldFor, int first)
+    {
+        const int three = 3;
+        var at = new State(Silo.XCm - 200, Silo.ZCm, 0);
+        var world = new TwoServers(Ours, () => new Cell { Fight = new(Ours, Seed, "{}"), Silo = true }) { AllAreNear = true };
+        world[West].Join(One, at, "abc");
+        world[East].Join(Two, at with { XCm = at.XCm - 2_000 }, "abc");
+        world[West].Join(three, at with { ZCm = at.ZCm + 1_000 }, "abc");
+        world.Run(Seen);
+        Assert.Equal(Two, world[West].Mark(One, world.Turn, Two));
+        world.Run(FullOnStill);
+
+        // He is handed over in the second turn of it, and says in each turn what his hands do.
+        world[West].Update(One, new PlayerState(1, at));
+        world[West].Update(One, new PlayerState(2, at));
+        world.Order = [first, 3 - first];
+        world.HeldFor = heldFor;
+        world[West].Press(One, Heavy, 1, world.Turn + 1);
+        var pressed = world.Turn + 1;
+        var last = world.Turn;
+        world.Acts = _ =>
+        {
+            if (world.Turn > last)
+            {
+                last = world.Turn;
+                world.Says(One, PlayerState.Of(3 + (world.Turn - pressed), at, false, world.Turn >= pressed + after, (byte)WorkWay.Fast));
+            }
+        };
+        world.Run(1);
+        world.HandsOver(One);
+        world.Run((int)Aim + 10);
+
+        Assert.Equal(East, world.ServerOf(One));
+        Assert.Empty(world.Told);
+        Assert.Equal([(byte)FightRefusal.None, (byte)FightRefusal.HandsBusy], world.Answers.Select(a => a.Answer.Why));
+        var ended = world.Answers[^1];
+        Assert.Equal((One, 0, (ushort)(pressed + 55 - ended.Turn)), (ended.Player, ended.Answer.Number, ended.Answer.TurnsLeft));
+
+        // A state that comes while he is on his way is known there when he is.
+        Assert.InRange(ended.Turn, pressed + after, pressed + after + heldFor + 1);
+        var he = world[East].FighterOf(One)!;
+        Assert.Equal((null, 0, pressed + 55, pressed + Aim + 7), (he.Aims, he.Heat, he.ReadyFrom(FightAbility.CoveringFire), he.ActsFrom));
+        Assert.Equal([(0u, false), (0u, false)], new[] { Two, three }.Select(p => world.StateOf(p).Others.Single(o => o.PlayerId == One)).Select(o => (o.AimGoesAt, o.AimsAtYou)));
+        Assert.Equal((1_000, 300), Left(world[East], Two));
     }
 
     // There is nobody to hit just then, so it costs what an aim that came to nothing costs. Whoever is there again in time is hit.

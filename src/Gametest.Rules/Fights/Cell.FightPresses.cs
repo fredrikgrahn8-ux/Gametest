@@ -12,8 +12,9 @@ namespace Gametest.Rules;
 // Of what was handed over the rules alone say whether it went: they let go of a mark on one who is down first of all, and what was
 // asked of the fighter before that may not hold any more.
 //
-// A press on a heavy that goes is the beginning of an aim. If that ends without a shot, the one who aims is answered once more, without
-// a number. An aim that goes is told as a shot, and one that a fall or a logout ends has no answer.
+// A press on a heavy that goes is the beginning of an aim. If that ends without a shot, by a step, by hands that are put to work or
+// because nothing could get there, the one who aims is answered once more, without a number. An aim that goes is told as a shot, and
+// one that a fall or a logout ends has no answer.
 public sealed partial class Cell
 {
     /// <summary>
@@ -144,6 +145,7 @@ public sealed partial class Cell
         presses.Clear();
         decided.Clear();
         LetLateAimsGo(turn);
+        LetAimsGoAtWork(turn);
         foreach (var (playerId, press) in besides)
         {
             decided.Add((playerId, press, IsOpen(press.Ability) ? FightRefusal.Pause : FightRefusal.NoSuchAbility));
@@ -188,6 +190,21 @@ public sealed partial class Cell
             {
                 he.LetAimGo();
                 decided.Add((playerId, new(aimed, TheAim, turn), FightRefusal.Stopped));
+            }
+        }
+    }
+
+    // Whoever has put his hands to something takes aim no more (HandsAreBusy), also in the turn the shot was to go in: nothing is fired
+    // from them. He ends it himself, as one who asks to log out does, so he pays no heat, and the pause and the recovery stand as from
+    // the press: he waits longer than one whose step broke it. He is told, for the weapon goes down before he has asked for anything.
+    private void LetAimsGoAtWork(uint turn)
+    {
+        foreach (var (playerId, member) in members)
+        {
+            if (fighters[playerId] is { Aims: { } aimed } he && HandsAreBusy(playerId, member))
+            {
+                he.LetAimGo();
+                decided.Add((playerId, new(aimed, TheAim, turn), FightRefusal.HandsBusy));
             }
         }
     }
