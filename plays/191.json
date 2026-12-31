@@ -3,7 +3,7 @@
     "sv": "Den första striden",
     "en": "The first fight"
   },
-  "intro": "Det här är kvällen då striden provas på riktigt. Den har två delar i samma omgång. *Kroppen*: när du joggar åt sidan följer axlarna med, och du siktar medan du joggar. *Det tunga skottet*: [2] siktar i drygt en sekund innan en lång salva går, den andra ser, hör och läser det, och den som träffas kan bara gå i tre sekunder. Det är 16 meningar i två starter, ungefär femtio minuter. Den *andra* starten är den viktigaste: blir du trött, ta en paus emellan, men hoppa inte över den. En person räcker: du styr båda fönstren. Har du en vän vid en dator till blir mening 11 på riktigt, men det behövs inte.",
+  "intro": "Det här är kvällen då striden provas på riktigt. Den har två delar i samma omgång. *Kroppen*: när du joggar åt sidan följer axlarna med, och du siktar medan du joggar. *Det tunga skottet*: [2] siktar i drygt en sekund innan en lång salva går, den andra ser, hör och läser det, och den som träffas kan bara gå i tre sekunder. Det är 16 meningar i två starter, ungefär femtio minuter. Den *andra* starten är den viktigaste: blir du trött, ta en paus emellan, men hoppa inte över den. En person räcker: du styr båda fönstren. Har du en vän vid en dator till blir mening 11 på riktigt, men det behövs inte. *Tre saker är som de är tänkta just nu, inte fel, och det är du som dömer dem*: den som kliver ut ur skyddet sent i siktet träffas nästan utan ett ord. Siktet börjar om när en ny person markeras. Och {Whole again} avbryter ett sikte utan att den som siktar får veta det.",
   "unlocks": "Efter det här stannar jag. Du säger hur det kändes, och tiderna kan ändras en gång utan att något byggs om: hur länge man bara kan gå, hur långt siktet är, pausen och hur fort procenten växer. Sedan kan kroppen mergas, och därefter den här. Motståndaren och skyddet bakom bilen byggs inte vidare förrän du har svarat.",
   "english": "*Key 2 takes aim for 1.2 seconds, which the other sees, hears and reads; whoever the long burst hits can only walk for three seconds; and one aims at a jog with a body that shares the turn.* Two starts, about fifty minutes. One person plays both windows. The body, which this stands on, is played with it.",
   "system": "Windows",
@@ -32,7 +32,7 @@
       "askedAgainAt": "F28"
     }
   ],
-  "feel": "a is one second enough to do something, and what did you do / b the warning falls silent behind the car, and one can step out at the last moment and be hit / c another one clicked in the middle of an aim begins it over, with a new wait after it: right, or in the way / d is it seen at 20 m that the other takes aim, or do the words alone tell it; would a knee help / e the tone: warns, or disturbs / f three seconds of walk: too long, too short / g your own shot: seen, also over the right shoulder and at a jog; does the flash beside the muzzle disturb / h whoever flees at a jog goes backward: odd / i the keys' words push out what is heard while somebody is marked: anything missed / j pause, aim, lock, the pale piece, the sparks, 1 to 5; did it run smoothly",
+  "feel": "a is one second enough to do something, and what did you do / b the warning falls silent behind the car, and one can step out at the last moment and be hit / c another one clicked in the middle of an aim begins it over, with a new wait after it: right, or in the way; and that Whole again ends an aim without a word / d is it seen at 20 m that the other takes aim, or do the words alone tell it; would a knee help / e the tone: warns, or disturbs / f three seconds of walk: too long, too short / g your own shot: seen, also over the right shoulder and at a jog; does the flash beside the muzzle disturb / h whoever flees at a jog goes backward: odd / i the keys' words push out what is heard while somebody is marked: anything missed / j pause, aim, lock, the pale piece, the sparks, 1 to 5; did it run smoothly",
   "untried": [
     {
       "id": "window-click",
@@ -685,7 +685,7 @@
         },
         {
           "in": "page",
-          "do": "skriv de fyra som är kvar i rutan. *c*: klickar du på någon annan mitt i siktet börjar det om på den, med en ny väntan efteråt. Är det rätt, eller i vägen? *g*: ser du ditt eget skott, också över andra axeln och när du joggar åt sidan, och stör elden bredvid mynningen? *i*: medan någon är markerad tränger knapparnas ord undan det som hörs. Saknade du något? *j*: pausen mellan skotten, siktets längd, hur fort procenten växer, den bleka biten i {Suit} och gnistorna: 1 till 5, där 5 är bäst. Flöt spelet jämnt?",
+          "do": "skriv de fyra som är kvar i rutan. *c*: klickar du på någon annan mitt i siktet börjar det om på den, med en ny väntan efteråt. Är det rätt, eller i vägen? Skriv också här om det stör att {Whole again} avbryter ett sikte utan ett ord. *g*: ser du ditt eget skott, också över andra axeln och när du joggar åt sidan, och stör elden bredvid mynningen? *i*: medan någon är markerad tränger knapparnas ord undan det som hörs. Saknade du något? *j*: pausen mellan skotten, siktets längd, hur fort procenten växer, den bleka biten i {Suit} och gnistorna: 1 till 5, där 5 är bäst. Flöt spelet jämnt?",
           "until": "Skriv till exempel: c rätt, g ja, stör inte, i nej, j 4, flöt."
         }
       ]
