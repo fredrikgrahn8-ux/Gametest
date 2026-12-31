@@ -162,7 +162,8 @@ public partial class Match
         }
     }
 
-    // In how many seconds the shot goes that another takes aim for, for the screen; null while he takes none, and when no server tells of him any more.
+    // In how many seconds the shot goes that another takes aim for, for the screen; null while he takes none, and when no server tells of
+    // him any more.
     private double? AimSecondsOf(int playerId, long now)
     {
         return connection?.IsUp == true && othersAim.TryGetValue(playerId, out var aim) && AimTold.SecondsLeft(aim.GoesAt, aim.ToldIn, now - aim.AtMs) is > 0 and var left ? left : null;

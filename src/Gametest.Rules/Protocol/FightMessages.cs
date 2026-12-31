@@ -19,8 +19,8 @@ public sealed record PressAbility(
 /// Server to client, reliable, to the presser only: whether a press went. It comes in the turn that is decided in: at once, or, for a
 /// press that is kept since it came a little too early or since its player was still seen to run or to move, when it goes or is given up.
 /// A heavy shot goes when its aim begins. If that aim comes to nothing by a step of the player's own, by hands that are put to work or for
-/// want of anybody to hit, this comes a second time, with the number 0. So it does, and says that it goes, when the aim begins over since
-/// the player has marked another: then the whole of the aim is left again. That the shot went is told by the shot (<see cref="ShotsTold"/>), and an aim that ends
+/// want of anybody to hit, this comes a second time, with the number 0. So it does, and says that it goes, when the aim begins over at
+/// whoever the player has marked now: then the whole of the aim is left again, and of the recovery. That the shot went is told by the shot (<see cref="ShotsTold"/>), and an aim that ends
 /// since its player falls, is made whole or asks to log out is not told of here.
 /// </summary>
 /// <param name="Number">The number of the press, from 1; 0 for the player's aim.</param>
@@ -175,7 +175,7 @@ public readonly record struct WalkPutBack(
 /// <param name="AimBeganZCm">The same in centimetres along the other axis.</param>
 /// <param name="SlowedIn">The server turn of the hit that <paramref name="OnlyWalksUntil"/> came with, from which it is counted when the player is held to the walk; 0 for none.</param>
 /// <param name="PutBack">Where the player was put back to lately for a step that was no walk; null for nowhere, and in a save.</param>
-/// <param name="AimsAt">The player it began the aim at, who may be marked no more; 0 without an aim.</param>
+/// <param name="AimsAt">The player it began the aim at; 0 without an aim, and when it has let go of that one.</param>
 /// <param name="HasWorked">Whether its hands have been at work since the last run, while its hand-over waited to be sent. Never in a save.</param>
 [MessagePackObject]
 public sealed record SavedFight(

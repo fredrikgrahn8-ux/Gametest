@@ -93,6 +93,34 @@ public partial class FightToldTests
         Assert.NotEmpty(cell.ShotsToTell());
     }
 
+    // Esc, and the same one marked again as late as can be: he was told that it ended, so he is told the whole of it anew, and is hit after that.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(Aim - 1)]
+    public void WhoIsLetGoOfAndMarkedAgainIsWarnedForTheWholeAim(uint after)
+    {
+        var cell = New(default, AtTwo);
+        var pressed = TakesAim(cell, Locks(cell, 0), default);
+        Assert.Equal((pressed + Aim, true), AimOf(cell.Tick(pressed), Two, One));
+        Assert.True(cell.ClearMark(One));
+        var turn = pressed + 1;
+        for (; turn <= pressed + after; turn++)
+        {
+            Assert.Equal((pressed + Aim, false), AimOf(Turn(cell, turn), Two, One));
+        }
+
+        Assert.Equal(Two, cell.Mark(One, cell.Turn, Two));
+        var goes = turn + Aim;
+        for (; turn < goes; turn++)
+        {
+            Assert.Equal((goes, true), AimOf(Turn(cell, turn), Two, One));
+            Assert.Empty(cell.ShotsToTell());
+        }
+
+        Assert.Equal((0u, false), AimOf(Turn(cell, turn), Two, One));
+        Assert.Contains(cell.ShotsToTell(), t => t.PlayerId == Two && t.Message.Shots.Any(s => s.Target == Two));
+    }
+
     // From beyond where he sees he is told of the aim that is at him alone, so to him it ends: the shooter is not there any more.
     [Fact]
     public void WhoWasWarnedFromAfarIsToldThatItEnds()
@@ -206,11 +234,12 @@ public partial class FightToldTests
         Assert.Contains(cell.ShotsToTell(), t => t.PlayerId == Two);
     }
 
-    // Something solid between them, or a rise of the land: as far away he is told as little as from near by.
+    // What is told is what comes. Something solid between them stops the shot, and he is told of nothing, as from near by. The land stops no shot: over a
+    // rise he is warned of it for the whole of the aim, and from where, though he sees nobody there; and then it hits.
     [Theory]
-    [InlineData("K1")]
-    [InlineData("land")]
-    public void WhoIsAimedAtBehindSomethingIsNotToldFromAfarEither(string what)
+    [InlineData("K1", false)]
+    [InlineData("land", true)]
+    public void WhoIsAimedAtBehindSomethingIsToldWhenTheShotGetsThere(string what, bool gets)
     {
         var (one, two) = what == "land" ? BehindARise() : (By(Middle(what), -4_500, 0), By(Middle(what), 4_500, 0));
         var open = By(one, 0, -2_000);
@@ -232,8 +261,54 @@ public partial class FightToldTests
         for (turn = pressed; turn < pressed + Aim; turn++)
         {
             var him = OtherOf(turn == pressed ? cell.Tick(turn) : Turn(cell, turn), Two, One);
-            Assert.Equal((0u, false), (him?.AimGoesAt ?? 0, him?.AimsAtYou ?? false));
+            Assert.Equal((gets ? pressed + Aim : 0, gets), (him?.AimGoesAt ?? 0, him?.AimsAtYou ?? false));
+            Assert.True(!gets || (him!.State == one && him.Hands == (byte)HandsHold.NotTold), $"{him}");
+            Assert.Empty(cell.ShotsToTell());
         }
+
+        var harm = cell.FighterOf(Two)!.SuitTenths;
+        Turn(cell, turn);
+        Assert.Equal(gets, cell.ShotsToTell().Any(t => t.PlayerId == Two));
+        Assert.Equal(gets, cell.FighterOf(Two)!.SuitTenths < harm);
+    }
+
+    // And so when the two stand on servers of their own: his own tells him, and the other's shot comes over the rise.
+    [Theory]
+    [InlineData(West, East, 0)]
+    [InlineData(East, West, 1)]
+    public void WhoIsAimedAtOverARiseAndTheBorderIsToldToo(int first, int then, int late)
+    {
+        var (one, two) = BehindARise();
+        var open = By(one, 0, -2_000);
+        var world = new TwoServers(Ours, () => new Cell(Ground.SmallWorld) { Fight = new(Ours, TwoServers.Seed, "{}") }) { AllAreNear = true, Order = [first, then] };
+        world[West].Join(One, one, "abc");
+        world[East].Join(Two, open, "abc");
+        world.Run(Seen);
+        Assert.Equal(Two, world[West].Mark(One, world.Turn, Two));
+        for (var share = 1; share <= 250; share++)
+        {
+            var at = new State(open.XCm + ((two.XCm - open.XCm) * share / 250), open.ZCm + ((two.ZCm - open.ZCm) * share / 250), 0);
+            Assert.Equal(UpdateResult.Updated, world[East].Update(Two, new PlayerState((uint)share, at)));
+            world.Run(1);
+        }
+
+        world[East].Update(Two, new PlayerState(251, two));
+        world.Run(FullOnStill);
+        world[West].Update(One, new PlayerState(1, one));
+        world[West].Update(One, new PlayerState(2, one));
+        var pressed = world.Turn + 1;
+        world[West].Press(One, Heavy, 1, pressed);
+        for (var turn = pressed; turn < pressed + Aim + late; turn++)
+        {
+            world.Run(1);
+            var isOn = turn >= pressed + late;
+            var him = world.StateOf(Two).Others.SingleOrDefault(o => o.PlayerId == One);
+            Assert.Equal((isOn ? pressed + Aim : 0, isOn), (him?.AimGoesAt ?? 0, him?.AimsAtYou ?? false));
+        }
+
+        world.Run(2);
+        Assert.Equal(Two, Assert.Single(world.Told).Shot.At);
+        Assert.True(world[East].FighterOf(Two)!.SuitTenths < Ours.SuitTenths, "it does not hit");
     }
 
     // On the other side of a border it is his own server that tells him, of one it only has a copy of.

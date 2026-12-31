@@ -10,7 +10,7 @@ namespace Gametest.Rules.Fights;
 /// <param name="Why">Why it did not go. None for one that goes, and for one that was never answered: of that nobody knows, and nothing is said.</param>
 public readonly record struct PressShown(byte Number, FightAbility Ability, bool Went, FightRefusal Why)
 {
-    /// <summary>Whether it is the end of an aim that was taken. Else it is a press that did not go.</summary>
+    /// <summary>Whether it is the end of an aim that was taken, or shown before the server had answered. Else it is a press that did not go.</summary>
     public bool EndsAim { get; init; }
 }
 
@@ -101,8 +101,8 @@ public sealed class FightKeys(FightFigures figures)
 
     /// <summary>
     /// The server's answer to a press, or to the aim that one began, which has the number 0: it came to nothing, or it goes and has begun
-    /// over since another is marked. One that comes when the press has been taken
-    /// back, or the aim is over, changes only for how long the key is dark.
+    /// over at whoever is marked now. One that comes when the press has been taken back, or the aim is over, changes only for how long the
+    /// key is dark.
     /// </summary>
     /// <param name="answer">The answer.</param>
     /// <param name="nowMs">The time, in milliseconds.</param>
@@ -114,7 +114,7 @@ public sealed class FightKeys(FightFigures figures)
         {
             if (why == FightRefusal.None)
             {
-                AimBeginsOver(nowMs);
+                AimBeginsOver(nowMs, until);
             }
             else
             {
@@ -138,7 +138,7 @@ public sealed class FightKeys(FightFigures figures)
             pressed.RemoveAt(at);
             if (why != FightRefusal.None || !wasShown)
             {
-                toShow.Add(new(answer.Number, ability, why == FightRefusal.None, why));
+                toShow.Add(new(answer.Number, ability, why == FightRefusal.None, why) { EndsAim = why != FightRefusal.None && aimed?.Press == press });
             }
         }
 
@@ -311,8 +311,8 @@ public sealed class FightKeys(FightFigures figures)
     }
 
     // The server says that the whole of the aim is left again. That is counted from now, so it is never over here before it is there; and one
-    // that is shown no more is not shown again. The pause goes along with its end, and the recovery stands.
-    private void AimBeginsOver(long nowMs)
+    // that is shown no more is not shown again. The pause goes along with its end, and the recovery is counted anew: it is what the answer says.
+    private void AimBeginsOver(long nowMs, long untilMs)
     {
         if (aimed is not { } its)
         {
@@ -321,6 +321,11 @@ public sealed class FightKeys(FightFigures figures)
 
         var ability = its.Aim.For;
         aimed = its with { Aim = new(ability, nowMs, nowMs + Ms(AimTurns(ability))) };
+        if (MovesReady(ability, its.Press))
+        {
+            readyFrom[ability] = new(untilMs, its.Press);
+        }
+
         if (MovesPause(ability, its.Press))
         {
             pause = pause with { AtMs = nowMs + Ms(AimTurns(ability) + figures.PauseTurns) };

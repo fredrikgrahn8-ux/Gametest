@@ -2,7 +2,8 @@ namespace Gametest.Logic.Fights;
 
 /// <summary>
 /// One person in a fight, and what he may press now. What he waits for is kept as the turn it ends, never as a countdown, since
-/// turn numbers may skip or repeat. Only the turn of the fight changes him, but for his mark, how he moves and when he is made whole.
+/// turn numbers may skip or repeat. Only the turn of the fight changes him, but for his mark, how he moves, when he
+/// lets go of his aim (<see cref="LetAimGo"/>) and when he is made whole.
 /// </summary>
 public sealed class Fighter
 {
@@ -53,8 +54,8 @@ public sealed class Fighter
     public uint GoesAt { get; private set; }
 
     /// <summary>
-    /// The number of the one he began his aim at; 0 when he takes none. It stands when he lets go of that one, so that it is known whether
-    /// the next he marks is another.
+    /// The number of the one he began his aim at; 0 when he takes none, and from the first turn that is run while he has marked nobody:
+    /// whomever he marks after that has been told that it is over, also when it is the same one.
     /// </summary>
     public int AimsAt { get; private set; }
 
@@ -130,7 +131,7 @@ public sealed class Fighter
         if (aim > 0)
         {
             var from = Math.Min(saved.AimsFrom, turn);
-            he.TakeAim(saved.Aims!.Value, from, from + (uint)aim, saved.AimsAt != 0 ? saved.AimsAt : saved.Marked);
+            he.TakeAim(saved.Aims!.Value, from, from + (uint)aim, saved.AimsAt);
         }
 
         for (var i = 1; i < he._readyFrom.Length && i <= saved.ReadyFrom.Count; i++)
@@ -203,7 +204,7 @@ public sealed class Fighter
     /// <param name="turn">The turn.</param>
     public bool OnlyWalks(uint turn) => turn < OnlyWalksUntil;
 
-    /// <summary>He lets go of his aim, if he takes any. It costs nothing, and what he waits for stands: the pause and the recovery run from the press.</summary>
+    /// <summary>He lets go of his aim, if he takes any. It costs nothing, and what he waits for stands: the pause and the recovery run from when it began.</summary>
     public void LetAimGo() => EndAim();
 
     /// <summary>Marks somebody, or nobody. The lock on another than before starts at nothing; the same one again changes nothing.</summary>
@@ -259,6 +260,9 @@ public sealed class Fighter
     /// <param name="goesAt">The turn in which the shot goes.</param>
     /// <param name="at">The number of the one he begins it at.</param>
     internal void TakeAim(FightAbility heavy, uint from, uint goesAt, int at) => (Aims, AimsFrom, GoesAt, AimsAt) = (heavy, from, goesAt, at);
+
+    /// <summary>He goes on taking aim, at nobody: he has let go of the one it was at, who is told so.</summary>
+    internal void AimAtNobody() => AimsAt = 0;
 
     /// <summary>He takes aim no more, whether the shot went or not.</summary>
     internal void EndAim() => (Aims, AimsFrom, GoesAt, AimsAt) = (null, 0, 0, 0);

@@ -26,8 +26,16 @@ public sealed partial class Cell
 
     private bool WorksAt(bool works, State at) => Silo && works && Gametest.Logic.Work.Silo.InReach(at.XCm, at.ZCm);
 
-    // After a state is taken: that it works is remembered until the fight is run (LetAimsGoAtWork), for two or three states come in a turn.
-    private void SeesIfItWorks(Member member) => member.HasWorked |= HoldsTheWork(member);
+    // A state says that it works, or it has opened the silo. That is remembered until the fight is run (LetAimsGoAtWork), for two or three
+    // states come in a turn. Whoever begins it with a press on a heavy waiting has let go of the press too (LetsGoOfAHeavy).
+    private void HasPutItsHandsTo(int playerId, Member member, bool anew)
+    {
+        member.HasWorked = true;
+        if (anew)
+        {
+            LetsGoOfAHeavy(playerId);
+        }
+    }
 
     // Whether a member's last state is new enough for its hold to count: a frozen or lost client does not keep working.
     private bool IsHeard(Member member) => !(Turn > member.HeardAt && Turn - member.HeardAt > WorkHeardTurns);

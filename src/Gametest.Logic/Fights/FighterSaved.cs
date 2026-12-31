@@ -20,7 +20,7 @@ namespace Gametest.Logic.Fights;
 /// <param name="AimsFrom">The turn in which he began to take aim; 0 when he takes none.</param>
 /// <param name="GoesAt">The turn in which his aim is done; 0 when he takes none.</param>
 /// <param name="OnlyWalksUntil">Before this turn he can only walk; 0 for one who was not slowed since he was last whole. It stands when it is over.</param>
-/// <param name="AimsAt">The one he began his aim at; 0 when he takes none, or when that is the one he has marked.</param>
+/// <param name="AimsAt">The one he began his aim at; 0 when he takes none, or has let go of that one: then it begins over at the one he has marked.</param>
 public sealed record FighterSaved(
     int SuitTenths,
     int BodyTenths,

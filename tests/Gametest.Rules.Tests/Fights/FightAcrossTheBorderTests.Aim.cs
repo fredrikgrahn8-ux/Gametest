@@ -337,19 +337,19 @@ public partial class FightAcrossTheBorderTests
         Assert.Equal((One, three, marked + Aim), (shot.Who, shot.At, shot.Turn));
         Assert.Equal((1_000, 300), Left(world[first], Two));
         Assert.Single(world.TakenBy(three));
-        Assert.Equal([(pressed, One, new PressAnswer(1, 0, 55)), (marked, One, new PressAnswer(0, 0, 51))], world.Answers);
+        Assert.Equal([(pressed, One, new PressAnswer(1, 0, 55)), (marked, One, new PressAnswer(0, 0, 55))], world.Answers);
 
         (uint GoesAt, bool AtYou) SeenBy(int player) => world.StateOf(player).Others.Where(o => o.PlayerId == One).Select(o => (o.AimGoesAt, o.AimsAtYou)).SingleOrDefault();
     }
 
-    // He lets go of the first and is handed over, and marks on the other side. There it is known at whom it was: another has the whole warning, and the same
-    // one is hit at the old time.
+    // He lets go of the first and is handed over, and marks on the other side. There it is known that he aims at nobody: whomever he marks has the whole
+    // warning, the same one too, and he waits for the next from there.
     [Theory]
     [InlineData(true, 0)]
     [InlineData(true, 1)]
     [InlineData(false, 0)]
     [InlineData(false, 1)]
-    public void WhomItWasBegunAtIsKnownOverTheLine(bool another, uint heldFor)
+    public void WhoLetGoOfTheFirstBeginsItOverOnTheOtherSideToo(bool another, uint heldFor)
     {
         const int three = 3;
         var world = Locked();
@@ -361,13 +361,44 @@ public partial class FightAcrossTheBorderTests
         world.HandsOver(One);
         world.Run(3);
         Assert.Equal(East, world.ServerOf(One));
-        Assert.Equal((null, Two, pressed + Aim), (world[East].FighterOf(One)!.Marked, world[East].FighterOf(One)!.AimsAt, world[East].FighterOf(One)!.GoesAt));
-        Assert.Equal(another ? three : Two, world[East].Mark(One, world.Turn, another ? three : Two));
-        var goes = another ? world.Turn + 1 + Aim : pressed + Aim;
+        var he = world[East].FighterOf(One)!;
+        Assert.Equal((null, 0, pressed + Aim), (he.Marked, he.AimsAt, he.GoesAt));
+        var at = another ? three : Two;
+        Assert.Equal(at, world[East].Mark(One, world.Turn, at));
+        var marked = world.Turn + 1;
+        world.Run(1);
+        var seen = world.StateOf(at).Others.Single(o => o.PlayerId == One);
+        Assert.Equal((marked + Aim, true), (seen.AimGoesAt, seen.AimsAtYou));
         world.Run(10);
         var shot = Assert.Single(world.Told).Shot;
-        Assert.Equal((another ? three : Two, goes), (shot.At, shot.Turn));
-        Assert.Equal(another ? 2 : 1, world.Answers.Count);
+        Assert.Equal((at, marked + Aim), (shot.At, shot.Turn));
+        Assert.Equal([(pressed, One, new PressAnswer(1, 0, 55)), (marked, One, new PressAnswer(0, 0, 55))], world.Answers);
+        Assert.Equal(marked + 55, he.ReadyFrom(FightAbility.CoveringFire));
+    }
+
+    // Whoever came over with nothing pressed presses here, and puts his hands to the work before it has begun: it is dropped as where he came from.
+    [Fact]
+    public void HandsPutToWorkAfterThePressDropItOnTheOtherSideToo()
+    {
+        var at = new State(Silo.XCm - 200, Silo.ZCm, 0);
+        var world = new TwoServers(Ours, () => new Cell { Fight = new(Ours, Seed, "{}"), Silo = true }) { AllAreNear = true };
+        world[West].Join(One, at, "abc");
+        world[East].Join(Two, at with { XCm = at.XCm - 2_000 }, "abc");
+        world.Run(Seen);
+        Assert.Equal(Two, world[West].Mark(One, world.Turn, Two));
+        world.Says(One, new PlayerState(1, at));
+        world.HandsOver(One);
+        world.Run(FullOnStill);
+        Assert.Equal(East, world.ServerOf(One));
+        world.Says(One, new PlayerState(2, at));
+        world.Says(One, new PlayerState(3, at));
+        world.Run(1);
+        world[East].Press(One, Heavy, 1, world.Turn + 1);
+        world.Says(One, PlayerState.Of(4, at, false, true, (byte)WorkWay.Fast));
+        world.Says(One, PlayerState.Of(5, at, false, false, (byte)WorkWay.Fast));
+        world.Run((int)Aim + 5);
+        Assert.Equal([(One, new PressAnswer(1, (byte)FightRefusal.HandsBusy, 0))], world.Answers.Select(a => (a.Player, a.Answer)));
+        Assert.Empty(world.Told);
     }
 
     // The hands were at work and are free again while his hand-over waits to be sent, or in one turn just after it: the server that has him then knows it.

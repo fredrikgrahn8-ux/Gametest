@@ -400,7 +400,7 @@ public class FighterTests
         }
     }
 
-    // Whom he began it at goes along, also when he has let go of that one: else it would not be known on the other side that the next he marks is another.
+    // Whom he began it at goes along, also when he has let go of that one since the last turn: it is asked in the next one.
     [Theory]
     [InlineData(null, 3, true)]
     [InlineData(null, 2, false)]
@@ -423,13 +423,44 @@ public class FighterTests
         Assert.Equal(begins ? [FightEventKind.BeganOver] : [], events.Select(e => e.Kind));
     }
 
-    // One from before that was known, and one without an aim.
-    [Fact]
-    public void ASaveThatDoesNotSayAtWhomIsAtTheMarkedOne()
+    // And that he aims at nobody: whomever he marks on the other side, the same one too, has been told that it was over.
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void ThatHeLetGoOfWhomHeAimedAtGoesAlong(int then)
     {
-        Assert.Equal(2, Fighter.From(1, new(1, 1, 0, 0, 0, 0, 0, 0, [], 2, 0, Fire, 200, 206), F, 200).AimsAt);
+        var two = Two(F);
+        two[3] = new Fighter(3, F, 100);
+        two[1].Mark(2);
+        new FightTurn(F, 1).Run(101, two, [new(1, Fire)], new Bare(), []);
+        two[1].Mark(null);
+        new FightTurn(F, 1).Run(102, two, [], new Bare(), []);
+        Assert.Equal((0, 0), (two[1].Save().Marked, two[1].Save().AimsAt));
+        two[1] = Fighter.From(1, two[1].Save(), F, 102);
+        Assert.Equal((Fire, 0), (two[1].Aims, two[1].AimsAt));
+        two[1].Mark(then);
+        Assert.Equal((FightEventKind.BeganOver, then), Next(two, 103));
+    }
+
+    // One that does not say it is read as it is: it begins over at the one who is marked, for nobody knows that he was warned. One without an aim is at nobody.
+    [Fact]
+    public void ASaveThatDoesNotSayAtWhomBeginsItOver()
+    {
+        var two = Two(F);
+        two[1] = Fighter.From(1, new(1, 1, 0, 0, 0, 0, 0, 0, [], 2, 0, Fire, 200, 206), F, 200);
+        Assert.Equal((2, 0), (two[1].Marked, two[1].AimsAt));
+        Assert.Equal((FightEventKind.BeganOver, 2), Next(two, 201));
         Assert.Equal(0, Fighter.From(1, new(1, 1, 0, 0, 0, 0, 0, 0, [], 2, 0), F, 200).AimsAt);
         Assert.Equal(0, Fighter.From(1, new(1, 1, 0, 0, 0, 0, 0, 0, [], 2, 0, AimsAt: 2), F, 200).AimsAt);
+    }
+
+    // What the next turn has to tell, and of whom.
+    private static (FightEventKind Kind, int At) Next(Dictionary<int, Fighter> two, uint turn)
+    {
+        var events = new List<FightEvent>();
+        new FightTurn(F, 1).Run(turn, two, [], new Bare(), events);
+        var told = Assert.Single(events);
+        return (told.Kind, told.At ?? 0);
     }
 
     [Fact]

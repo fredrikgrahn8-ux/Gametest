@@ -103,8 +103,9 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
 
     // Step 2: a step breaks an aim, but neither the step he pressed it in nor one after the turn it was done in. Whoever has marked another
     // since it began begins it over, at that one, for nobody is fired at who has not been aimed at for the whole of its time: also in the
-    // turn it was done in. It costs him the time alone, and the pause is counted from the new end. The recovery stands as from the press. An
-    // aim that is done goes off.
+    // turn it was done in, and also at the same one when a turn was run while he had marked nobody. It is as if he had pressed now: the pause
+    // and the recovery are counted anew, so that he does not get through them by marking one and another. It costs no heat. An aim that is
+    // done goes off.
     private void SeeToAims(uint turn, Dictionary<int, Fighter> people, IFightGround ground, List<FightEvent> events)
     {
         foreach (var (_, he) in people)
@@ -125,12 +126,17 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
             {
                 he.TakeAim(heavy, turn, turn + (uint)figures.Of(heavy)!.AimTurns, marked);
                 he.ActsFrom = he.GoesAt + (uint)figures.PauseTurns;
+                he.SetReady(heavy, turn + (uint)figures.Of(heavy)!.RecoveryTurns);
                 Tell(events, he, new(turn, he.Id, 0, FightEventKind.BeganOver, heavy, marked, Until: he.GoesAt));
             }
             else if (turn >= he.GoesAt)
             {
                 he.EndAim();
                 GoOff(turn, he, heavy, people, ground, events);
+            }
+            else if (he.Marked is null)
+            {
+                he.AimAtNobody();
             }
         }
     }

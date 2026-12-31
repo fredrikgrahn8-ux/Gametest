@@ -238,8 +238,8 @@ public class FightTurnTests
         Assert.Equal((2000, 500), (two.Other.SuitTenths, two.Other.BodyTenths));
     }
 
-    // He marks another in the middle of it: it begins over at that one, for the whole of its time, and nobody is hit without it. The time is all it
-    // costs him, and the recovery stands as from the press.
+    // He marks another in the middle of it: it begins over at that one, for the whole of its time, and nobody is hit without it. It costs him no
+    // heat, and he waits for the pause and the recovery as if he had pressed now.
     [Theory]
     [InlineData(102)]
     [InlineData(106)]
@@ -255,7 +255,7 @@ public class FightTurnTests
 
         Assert.Equal([new FightEvent(turn, 1, 2, FightEventKind.BeganOver, Fire, At: 3, Until: turn + 6)], two.Run(turn));
         Assert.Equal((Fire, turn, turn + 6, 3), (two.One.Aims, two.One.AimsFrom, two.One.GoesAt, two.One.AimsAt));
-        Assert.Equal((0, turn + 16, 156u, 0u), (two.One.Heat, two.One.ActsFrom, two.One.ReadyFrom(Fire), two.One.ShowsUntil));
+        Assert.Equal((0, turn + 16, turn + 55, 0u), (two.One.Heat, two.One.ActsFrom, two.One.ReadyFrom(Fire), two.One.ShowsUntil));
         for (var on = turn + 1; on < turn + 6; on++)
         {
             Assert.Empty(two.Run(on));
@@ -268,7 +268,7 @@ public class FightTurnTests
         Assert.Equal((null, 0, 2_500), (two.One.Aims, two.One.AimsAt, two.One.Heat));
     }
 
-    // The same one once more, and one who was lost and is found again, is no other: whoever let go of the mark had aimed at him all the while.
+    // The same one once more is no other, nor is he when the mark was let go of, or was another's, between two turns: nobody was told otherwise.
     [Theory]
     [InlineData(2)]
     [InlineData(null)]
@@ -279,7 +279,7 @@ public class FightTurnTests
         two.Join(3, marks: 1);
         two.Run(101, new FightPress(1, Fire));
         two.One.Mark(between);
-        if (between != 3)
+        if (between == 2)
         {
             Assert.Empty(two.Run(103));
         }
@@ -289,6 +289,44 @@ public class FightTurnTests
         Assert.Empty(two.Run(106));
         var went = Assert.Single(two.Run(107));
         Assert.Equal((FightEventKind.Went, 2), (went.Kind, went.At));
+    }
+
+    // Whoever has marked nobody in a turn that was run has let go of the one he aimed at, who has been told so: it begins over at him too. As late as the turn
+    // it is done in he has the whole of it.
+    [Theory]
+    [InlineData(102, 103)]
+    [InlineData(102, 107)]
+    [InlineData(106, 107)]
+    public void TheSameOneMarkedAgainAfterATurnWithNobodyBeginsItOver(uint nobody, uint again)
+    {
+        var two = Two();
+        two.Run(101, new FightPress(1, Fire));
+        two.One.Mark(null);
+        Assert.Empty(two.Run(nobody));
+        Assert.Equal((Fire, 0, 107u), (two.One.Aims, two.One.AimsAt, two.One.GoesAt));
+        two.One.Mark(2);
+        Assert.Equal([new FightEvent(again, 1, 2, FightEventKind.BeganOver, Fire, At: 2, Until: again + 6)], two.Run(again));
+        Assert.Equal((0, again + 16, again + 55), (two.One.Heat, two.One.ActsFrom, two.One.ReadyFrom(Fire)));
+        Assert.Empty(two.Run(again + 5));
+        Assert.Equal((2_000, 0u), (two.Other.SuitTenths, two.Other.OnlyWalksUntil));
+        Assert.Equal((FightEventKind.Went, 2), Assert.Single(two.Run(again + 6)) is var went ? (went.Kind, went.At) : default);
+    }
+
+    // Behind cover, or not seen at all, he is marked still, and it is the same aim.
+    [Theory]
+    [InlineData(FightSight.Still)]
+    [InlineData(FightSight.Gone)]
+    public void AMarkBehindCoverBeginsNothingOver(FightSight sight)
+    {
+        var two = Two();
+        two.Run(101, new FightPress(1, Fire));
+        two.Ground.Sees[(1, 2)] = sight;
+        Assert.Empty(two.Run(103));
+        Assert.Empty(two.Run(104));
+        two.Ground.Sees.Clear();
+        Assert.Empty(two.Run(105));
+        Assert.Equal((2, 107u, 156u), (two.One.AimsAt, two.One.GoesAt, two.One.ReadyFrom(Fire)));
+        Assert.Equal(FightEventKind.Went, Assert.Single(two.Run(107)).Kind);
     }
 
     // Nobody is marked for a while, and then another: it begins over then. If nobody is, it is stopped at its time.
@@ -317,7 +355,8 @@ public class FightTurnTests
         Assert.Equal((750, 117u, 140u), (two.One.Heat, two.One.ActsFrom, two.One.ReadyFrom(Fire)));
     }
 
-    // From one to the next and back: each is given the whole of it, and however often he does it the time is all it costs.
+    // From one to the next and back: each is given the whole of it, and however often he does it he pays no heat. But he waits as long after the last as after
+    // any: two heavies never come closer than their recovery.
     [Fact]
     public void EachNewOneIsGivenTheWholeAim()
     {
@@ -332,8 +371,10 @@ public class FightTurnTests
             Assert.Equal(new FightEvent(turn, 1, two.One.Told, FightEventKind.BeganOver, Fire, At: at, Until: turn + 6), over);
         }
 
-        Assert.Equal((0, 2_000, 2_000, 156u), (two.One.Heat, two.Other.SuitTenths, two.People[3].SuitTenths, two.One.ReadyFrom(Fire)));
+        Assert.Equal((0, 2_000, 2_000, 176u), (two.One.Heat, two.Other.SuitTenths, two.People[3].SuitTenths, two.One.ReadyFrom(Fire)));
         Assert.Equal((FightEventKind.Went, 2), Assert.Single(two.Run(127)) is var went ? (went.Kind, went.At) : default);
+        Assert.Equal(FightRefusal.Recovers, Assert.Single(two.Run(175, new FightPress(1, Fire))).Why);
+        Assert.Equal(FightEventKind.Began, Assert.Single(two.Run(176, new FightPress(1, Fire))).Kind);
     }
 
     // A step breaks the aim that he has: the first in the turn he marks another, and the new one after it. What it costs is the same.

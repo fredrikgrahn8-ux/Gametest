@@ -441,7 +441,7 @@ public class FightKeysTests
 
     private static PressShown Aims(byte number) => new(number, Heavy, true, FightRefusal.None);
 
-    // The number 0 is the aim's: it ended. Every other is a press that did not go.
+    // The number 0 is the aim's: it ended. Every other is a press that did not go, and ends the aim that was shown for it, if any was.
     private static PressShown NoAim(byte number, FightRefusal why = FightRefusal.None) => new(number, Heavy, false, why) { EndsAim = number == 0 };
 
     private static byte PressHeavy(FightKeys keys, long nowMs)
@@ -677,7 +677,7 @@ public class FightKeysTests
         keys.Take(0);
         keys.Answer(new(number, (byte)FightRefusal.Moves, 0), 300);
         Assert.Null(keys.Aim);
-        Assert.Equal([NoAim(number, FightRefusal.Moves)], keys.Take(300));
+        Assert.Equal([NoAim(number, FightRefusal.Moves) with { EndsAim = true }], keys.Take(300));
         Assert.Equal((0, 0), Dark(keys, 300));
 
         // One that waits for the pause after 1 leaves that pause as it was.
@@ -870,6 +870,33 @@ public class FightKeysTests
         Assert.Null(says.Now(6_020));
     }
 
+    // The hands were put to work before the server had begun the aim, and it says that the press does not go. An aim was shown and is no more, so why stands its
+    // time; and both keys can be pressed at once.
+    [Fact]
+    public void AnAimThatNeverBeganIsSaidToBeOverToo()
+    {
+        var (keys, says) = (new FightKeys(Ours), new GameSays());
+        var number = PressHeavy(keys, 0);
+        Assert.Equal([Aims(number)], keys.Take(0));
+        keys.Hands(true);
+        keys.Hands(false);
+        Assert.Null(keys.Aim);
+        keys.Answer(new(number, (byte)FightRefusal.HandsBusy, 0), 150);
+        var shown = Assert.Single(keys.Take(150));
+        Assert.Equal(NoAim(number, FightRefusal.HandsBusy) with { EndsAim = true }, shown);
+        Assert.Equal((0, 0), Dark(keys, 150));
+        says.Take(shown, 150);
+        says.LookAtHands(false, 160);
+        Assert.Equal(new Word(WordKind.NotFired, (int)FightRefusal.HandsBusy), says.Now(160));
+        Assert.Empty(keys.Take(5_000));
+
+        // One that waited for the pause was shown no aim yet.
+        keys = AfterAShot();
+        number = PressHeavy(keys, 700);
+        keys.Answer(new(number, (byte)FightRefusal.HandsBusy, 2), 800);
+        Assert.Equal([NoAim(number, FightRefusal.HandsBusy)], keys.Take(800));
+    }
+
     // The server may have had the shot away before it heard of the hands, or never hear of them: then it is shown as it is told.
     [Fact]
     public void WhatComesAllTheSameAfterMyHandsIsAsTold()
@@ -941,10 +968,10 @@ public class FightKeysTests
         Assert.Empty(keys.Take(550));
         Assert.Equal(new OwnAim(Heavy, 0, 600), keys.Aim);
 
-        // It goes for the whole time from there, the pause is counted from its new end, and 2 is ready when it would have been.
-        keys.Answer(new(0, 0, 49), 590);
+        // It goes for the whole time from there, the pause is counted from its new end, and 2 waits as after a press that goes now.
+        keys.Answer(new(0, 0, 55), 590);
         Assert.Equal(new OwnAim(Heavy, 590, 1_190), keys.Aim);
-        Assert.Equal((1.6, 4.91), Dark(keys, 590));
+        Assert.Equal((1.6, 5.5), Dark(keys, 590));
         foreach (var ms in new[] { 600L, 1_190, 600 + FightKeys.AnswerMs, 1_189 + FightKeys.AnswerMs })
         {
             Assert.Empty(keys.Take(ms));
@@ -972,7 +999,7 @@ public class FightKeysTests
     public void AnAimThatIsBegunOverEndsAsAnyOther()
     {
         var keys = Aiming();
-        keys.Answer(new(0, 0, 52), 300);
+        keys.Answer(new(0, 0, 55), 300);
         keys.Feet(true, 350);
         keys.Feet(false, 500);
         Assert.Null(keys.Aim);
@@ -983,14 +1010,15 @@ public class FightKeysTests
         // One that is shown no more is not shown again, and without an aim it says nothing. The end of it comes all the same.
         keys = Aiming();
         keys.Hands(true);
-        keys.Answer(new(0, 0, 53), 200);
+        keys.Answer(new(0, 0, 55), 200);
         Assert.Null(keys.Aim);
+        Assert.Equal((1.6, 5.5), Dark(keys, 200));
         Assert.Empty(keys.Take(600 + FightKeys.AnswerMs));
         keys.Answer(new(0, (byte)FightRefusal.HandsBusy, 45), 600 + FightKeys.AnswerMs);
         Assert.Equal([NoAim(0, FightRefusal.HandsBusy)], keys.Take(600 + FightKeys.AnswerMs));
 
         keys = new(Ours);
-        keys.Answer(new(0, 0, 52), 0);
+        keys.Answer(new(0, 0, 55), 0);
         Assert.Null(keys.Aim);
         Assert.Equal((0, 0), Dark(keys, 0));
     }

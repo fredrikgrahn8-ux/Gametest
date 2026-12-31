@@ -14,7 +14,7 @@ namespace Gametest.Rules;
 //
 // A press on a heavy that goes is the beginning of an aim. If that ends without a shot, by a step, by hands that are put to work or
 // because nothing could get there, the one who aims is answered once more, without a number. An aim that goes is told as a shot, and
-// one that a fall or a logout ends has no answer. If it begins over, since another is marked, he is answered once more too, that it goes.
+// one that a fall or a logout ends has no answer. If it begins over at whoever is marked now, he is answered once more too, that it goes.
 public sealed partial class Cell
 {
     /// <summary>
@@ -123,6 +123,16 @@ public sealed partial class Cell
         }
     }
 
+    // Whoever puts his hands to something after he pressed a heavy, and before it has gone, has ended it himself as he would end the aim:
+    // it is refused in the next run, also when they are free again by then. Work that he was at as he pressed is waited for (WhyNot).
+    private void LetsGoOfAHeavy(int playerId)
+    {
+        if (kept.TryGetValue(playerId, out var press) && IsHeavy(press.Ability))
+        {
+            kept[playerId] = press with { IsLetGo = true };
+        }
+    }
+
     private void LetsAimGo(int playerId)
     {
         if (fighters.TryGetValue(playerId, out var he))
@@ -196,8 +206,8 @@ public sealed partial class Cell
 
     // Whoever has put his hands to something takes aim no more (HandsAreBusy), also in the turn the shot was to go in: nothing is fired
     // from them. So has whoever has had them there at any time since the last run, and taken them away again (Member.HasWorked). He ends it
-    // himself, as one who asks to log out does, so he pays no heat, and the pause and the recovery stand as from the press: he waits longer
-    // than one whose step broke it. He is told, for the weapon goes down before he has asked for anything.
+    // himself, as one who asks to log out does, so he pays no heat, and the pause and the recovery stand as from when it began: he waits
+    // longer than one whose step broke it. He is told, for the weapon goes down before he has asked for anything.
     private void LetAimsGoAtWork(uint turn)
     {
         foreach (var (playerId, member) in members)
@@ -234,7 +244,7 @@ public sealed partial class Cell
             why = FightRefusal.Moves; // whoever runs is told so too: to run no more is not enough
         }
 
-        if (why is not (FightRefusal.NoSuchAbility or FightRefusal.Down) && HandsAreBusy(playerId))
+        if (why is not (FightRefusal.NoSuchAbility or FightRefusal.Down) && (press.IsLetGo || HandsAreBusy(playerId)))
         {
             why = FightRefusal.HandsBusy;
         }
@@ -244,7 +254,7 @@ public sealed partial class Cell
         {
             // He may have stopped or let go just now: it waits to be seen, unless something else holds it longer than it is kept.
             var stops = press.Turn + (uint)Math.Min(StopsTurns, figures.PressKeptTurns);
-            return turn < stops && GoesFrom(playerId, press.Ability) <= until ? null : why;
+            return turn < stops && !press.IsLetGo && GoesFrom(playerId, press.Ability) <= until ? null : why;
         }
 
         if (why is not (FightRefusal.None or FightRefusal.Pause or FightRefusal.Recovers))
@@ -324,5 +334,6 @@ public sealed partial class Cell
     /// <param name="Ability">What was pressed. It may be a number nobody knows.</param>
     /// <param name="Number">The player's own number of it.</param>
     /// <param name="Turn">The turn it came in.</param>
-    private readonly record struct KeptPress(FightAbility Ability, byte Number, uint Turn);
+    /// <param name="IsLetGo">Whether his hands were put to something after it.</param>
+    private readonly record struct KeptPress(FightAbility Ability, byte Number, uint Turn, bool IsLetGo = false);
 }

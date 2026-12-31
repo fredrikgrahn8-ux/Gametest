@@ -233,8 +233,8 @@ public partial class CellFightPressTests
         Assert.Equal(three, cell.Mark(One, cell.Turn, three));
         Assert.Equal((three, 0, pressed + Aim), (he.Marked, he.Lock, he.GoesAt));
         var marked = turn = pressed + after;
-        Assert.Equal([(One, Went(0, (ushort)(Recovers - after)))], Turn(cell, turn));
-        Assert.Equal((marked + Aim, marked + Aim + Pause, pressed + Recovers, 0), (he.GoesAt, he.ActsFrom, he.ReadyFrom(FightAbility.CoveringFire), he.Heat));
+        Assert.Equal([(One, Went(0, Recovers))], Turn(cell, turn));
+        Assert.Equal((marked + Aim, marked + Aim + Pause, marked + Recovers, 0), (he.GoesAt, he.ActsFrom, he.ReadyFrom(FightAbility.CoveringFire), he.Heat));
         while (++turn < marked + Aim)
         {
             Assert.Empty(Turn(cell, turn));
@@ -259,7 +259,7 @@ public partial class CellFightPressTests
         feet.Steps(20, 30);
         Assert.Empty(Turn(cell, ++turn));
         Assert.Equal(three, cell.Mark(One, cell.Turn, three));
-        Assert.Equal([(One, Went(0, Recovers - 2))], Turn(cell, ++turn));
+        Assert.Equal([(One, Went(0, Recovers))], Turn(cell, ++turn));
         feet.Steps(20, 11);
         Assert.Equal([(One, No(0, FightRefusal.Broke, RecoversWhenItCameToNothing))], Turn(cell, ++turn));
     }
@@ -280,21 +280,54 @@ public partial class CellFightPressTests
             Assert.Equal(turn == pressed ? [(One, Went(1, Recovers))] : [], Works(cell, turn, holds: false));
         }
 
-        if (how == "opens the silo")
-        {
-            cell.TryBeside(One, new((byte)BesideDo.Open, (byte)BesideKind.Silo), OutpostWorld.By(), turn);
-            cell.TryBeside(One, new((byte)BesideDo.Close, (byte)BesideKind.Silo), OutpostWorld.By(), turn);
-        }
-        else
-        {
-            Says(cell, (2 * turn) + 1, AtIt, holds: true);
-        }
-
-        Says(cell, (2 * turn) + 2, AtIt, holds: false);
+        Taps(cell, turn, how);
         Assert.False(cell.HandsAreBusy(One));
         Assert.Equal([(One, No(0, FightRefusal.HandsBusy, (ushort)(Recovers - after)))], Turn(cell, turn));
         Assert.Equal((null, 0), (cell.FighterOf(One)!.Aims, cell.FighterOf(One)!.Heat));
         NothingIsFired(cell, turn, Recovers);
+    }
+
+    // He pressed, and put his hands to something before the server had begun the aim: he has let go of it, though they are free again when it is asked.
+    // It is so too while the press waits for a pause. It costs him nothing.
+    [Theory]
+    [InlineData("holds the work", false)]
+    [InlineData("opens the silo", false)]
+    [InlineData("holds the work", true)]
+    [InlineData("opens the silo", true)]
+    public void HandsPutToWorkAfterThePressDropIt(string how, bool waits)
+    {
+        var (cell, turn) = StandsAtTheSilo(how);
+        if (waits)
+        {
+            cell.Press(One, Burst, 1, ++turn);
+            Assert.Equal([(One, Went(1))], Works(cell, turn, holds: false));
+            turn = Run(cell, turn, Pause - Kept - 1, out _);
+        }
+
+        cell.Press(One, Heavy, 2, ++turn);
+        if (waits)
+        {
+            Assert.Empty(Works(cell, turn++, holds: false));
+        }
+
+        Taps(cell, turn, how);
+        Assert.False(cell.HandsAreBusy(One));
+        Assert.Equal([(One, No(2, FightRefusal.HandsBusy, waits ? Kept - 1 : 0))], Turn(cell, turn));
+        var before = ShotTurnOf(cell, One);
+        turn = Run(cell, turn, Recovers, out _);
+        Assert.Equal((before, null), (ShotTurnOf(cell, One), cell.FighterOf(One)!.Aims));
+        cell.Press(One, Heavy, 3, ++turn);
+        Assert.Equal([(One, Went(3, Recovers))], Turn(cell, turn));
+    }
+
+    // A light one takes no aim that he could let go of, and goes when they are free.
+    [Fact]
+    public void ALightOneWaitsForTheHandsAsBefore()
+    {
+        var (cell, turn) = StandsAtTheSilo();
+        cell.Press(One, Burst, 1, ++turn);
+        Taps(cell, turn, "holds the work");
+        Assert.Equal([(One, Went(1))], Turn(cell, turn));
     }
 
     // What they did before he pressed says nothing of the aim, and what is far from the silo is no work.
@@ -314,6 +347,22 @@ public partial class CellFightPressTests
         Turn(away, then);
         Assert.Equal(UpdateResult.Updated, away.Update(One, PlayerState.Of(5_000, away.SaveOf(One)!.State, false, true, (byte)WorkWay.Fast)));
         Assert.Empty(Turn(away, then + 1));
+    }
+
+    // His hands are at something and free again, all between two turns.
+    private static void Taps(Cell cell, uint turn, string how)
+    {
+        if (how == "opens the silo")
+        {
+            cell.TryBeside(One, new((byte)BesideDo.Open, (byte)BesideKind.Silo), OutpostWorld.By(), turn);
+            cell.TryBeside(One, new((byte)BesideDo.Close, (byte)BesideKind.Silo), OutpostWorld.By(), turn);
+        }
+        else
+        {
+            Says(cell, (2 * turn) + 1, AtIt, holds: true);
+        }
+
+        Says(cell, (2 * turn) + 2, AtIt, holds: false);
     }
 
     // As AtTheSilo, and player 1 has sent the states that show it standing. The silo is as far come as it must be for what he is to do:

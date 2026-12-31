@@ -2392,9 +2392,14 @@ public sealed partial class Cell
             heardFromStart.Add(playerId);
         }
 
+        var hasWorked = HoldsTheWork(member);
         member.Take(message.State, message.Turn, credited);
         member.Hear(message.Lamp, message.Working, message.Way, message.Strolls, Turn);
-        SeesIfItWorks(member);
+        if (HoldsTheWork(member))
+        {
+            HasPutItsHandsTo(playerId, member, anew: !hasWorked);
+        }
+
         member.HearPress(message.Press);
         StaysIfItMoves(member);
         return UpdateResult.Updated;
@@ -3440,9 +3445,9 @@ public sealed partial class Cell
             : Pace.Still;
 
     // The others the receiver perceives, as it is to be told of them: by the last verdict, or within
-    // Perceiving.NearCm now; always the other it holds a mark on, an other whose lock on it warns it and one who takes aim at it
-    // in the open; and one it saw go down a moment ago. Of those that a shot is about (AskWhoIsSeen) it is noted whether it sees them, and does not only hear them or
-    // have them marked.
+    // Perceiving.NearCm now; always the other it holds a mark on, an other whose lock on it warns it and one whose heavy shot is
+    // about to hit it; and one it saw go down a moment ago. Of those that a shot is about (AskWhoIsSeen) it is noted whether it sees
+    // them, and does not only hear them or have them marked.
     private IEnumerable<Other> Perceived(int playerId, Member receiver, Other[] seen, int[]? inShot)
     {
         var movement = AimedShot.Shown(HowMoves(receiver), TurnsSince(receiver.ShotTurn, Turn));
@@ -3475,7 +3480,7 @@ public sealed partial class Cell
                 HeardBy = 0,
             };
             var isSeen = SeesFallen(receiver, o);
-            var isAimedAt = !isSeen && IsAimedAtInTheOpen(receiver, shown);
+            var isAimedAt = !isSeen && IsAimedAt(receiver, shown);
             if (!isSeen)
             {
                 if (!isAimedAt && !shown.Marked && shown.WarnPercent == 0 && !IsNear(receiver.State, o.State) && !receiver.Perceives(o.PlayerId))
@@ -3612,7 +3617,7 @@ public sealed partial class Cell
                 Hands: b.Value.Hands,
                 Strolls: b.Value.Strolls,
                 Leaves: b.Value.Leaves,
-                LockTarget: b.Value.Fight.AimsAt,
+                LockTarget: b.Value.Fight.Marked,
                 AimGoesAt: b.Value.Fight.AimGoesAt)),
             .. shadows.Values.SelectMany(s => s.Players),
         ];

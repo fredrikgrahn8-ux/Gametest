@@ -59,7 +59,8 @@ public sealed partial class Cell
         switch ((BesideDo)press.Do)
         {
             case BesideDo.Open:
-                (member.Beside, member.BesideAsked, member.HasWorked) = (BesideKind.Silo, true, true);
+                HasPutItsHandsTo(playerId, member, anew: member.Beside == BesideKind.None);
+                (member.Beside, member.BesideAsked) = (BesideKind.Silo, true);
                 return ThingAction.Ignored;
             case BesideDo.Out:
                 return WhyNotOut(playerId, member, press.Thing) is { } stays
