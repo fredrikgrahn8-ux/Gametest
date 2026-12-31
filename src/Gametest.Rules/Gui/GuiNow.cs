@@ -435,7 +435,7 @@ public static partial class GuiNow
         var chosen = state.ThrowsAway ?? (state.ChosenSlot is { } at ? LiesAt(state, at) : null);
         var asks = state.ThrowsAway is not null;
         var (line, then) = chosen is null ? default : asks ? (null, weighs - WeighsG(chosen, chosen.Count)) : OfChosenSlot(state, slots, chosen, weighs);
-        yield return new(new(GuiKind.Bag, GuiPlace.Bag, "B", GuiWords.Bag, [GuiWords.Load(Loose(state), state.Ore)], GuiWords.BagWhy, slots.Count > 0 || state.Beside is not null ? OfAll(weighs) : null)
+        yield return new(new(GuiKind.Bag, GuiPlace.Bag, "B", GuiWords.Bag, [GuiWords.Load(Loose(state), state.Ore)], state.Beside is null ? GuiWords.BagWhy : GuiWords.BagBesideWhy, slots.Count > 0 || state.Beside is not null ? OfAll(weighs) : null)
         {
             Rest = then is { } left ? OfAll(left) : null,
         });

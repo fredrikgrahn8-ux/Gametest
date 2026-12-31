@@ -32,6 +32,9 @@ public sealed record GuiState
     /// <summary>What stands open beside the bag, or null when it is shut.</summary>
     public BesideHere? Beside { get; init; }
 
+    /// <summary>The things on their way into the bag out of what stands beside it, which the server counts as in it.</summary>
+    public IReadOnlyList<CrateRecipe> ComesOver { get; init; } = [];
+
     /// <summary>The square of the bag or beside it that is held, or null.</summary>
     public int? HeldSlot { get; init; }
 
@@ -208,7 +211,31 @@ public sealed record BagSlotHere(int Index, CrateRecipe? Recipe, int Count, int 
 /// <summary>What stands open beside the bag.</summary>
 /// <param name="Kind">What it is.</param>
 /// <param name="Slots">What lies in which of its squares, by <see cref="Spots"/>: all the ore in the first, and the things after it.</param>
-public sealed record BesideHere(BesideKind Kind, IReadOnlyList<BagSlotHere> Slots);
+public sealed record BesideHere(BesideKind Kind, IReadOnlyList<BagSlotHere> Slots)
+{
+    /// <summary>Whether a press on <see cref="Spots.TakeAll"/> would move something now, and nothing of the player's own is on its way (<see cref="GuiMatch.ToTakeAll"/>).</summary>
+    public bool TakesAll { get; init; }
+
+    /// <summary>Why what lies there stays, when nothing of it may go; none while the button is there, or something of the player's own is on its way.</summary>
+    public RestStays Stays { get; init; }
+}
+
+/// <summary>Why not all of what lies somewhere goes into the bag.</summary>
+[Flags]
+public enum RestStays : byte
+{
+    /// <summary>All of it goes, or it is not said why it does not.</summary>
+    None = 0,
+
+    /// <summary>It weighs more than the bag holds.</summary>
+    TooHeavy = 1,
+
+    /// <summary>Every slot is taken.</summary>
+    NoSlot = 2,
+
+    /// <summary>Enough of the player's own goes along already.</summary>
+    Along = 4,
+}
 
 /// <summary>A carried thing on its way to another place, most often a tool to the hand.</summary>
 /// <param name="Tool">The thing.</param>

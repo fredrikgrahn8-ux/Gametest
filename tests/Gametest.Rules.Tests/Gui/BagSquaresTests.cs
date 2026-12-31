@@ -181,6 +181,32 @@ public class BagSquaresTests
         Assert.False(BagPlaces.HaveMoved(said, places));
     }
 
+    // Take all ends where the box's squares do, in its heading and on no square. It comes and goes under a pointer without anything moving, and
+    // behind a question it is not reached.
+    [Theory]
+    [InlineData(1920, 1080)]
+    [InlineData(1152, 648)]
+    [InlineData(960, 1080)]
+    public void TakeAllIsInTheBoxsHeading(int wide, int high)
+    {
+        var room = RoomIn(wide, high, 0);
+        var button = room.Heading - MathF.Round(19 * room.Heading / 71);
+        var places = OpenIn(room, withSilo: true, throws: true);
+        var with = places.WithTakeAll(3 * button, button);
+        var line = with.TakeAll!;
+        Assert.Equal((places.Box!.Left + places.Box.Width, places.BoxHead), (line.Left + line.Width, line.Top));
+        Assert.True(line.Top + line.High <= places.Box.Top);
+        var (x, y) = Middle(with, Spots.TakeAll);
+        Assert.Equal((Spots.TakeAll, null), (with.SpotAt(x, y), places.SpotAt(x, y)));
+        Assert.True(with.Covers(x, y));
+        Assert.False(BagPlaces.HaveMoved(places, with));
+        Assert.False(BagPlaces.HaveMoved(with, places));
+
+        Assert.Null(with.Asking(room, room.Width / 2, 3.5f * button, room.Gap / 2, new(2 * button, 1.8f * button, button), room.Gap).SpotAt(x, y));
+        Assert.Throws<ArgumentOutOfRangeException>(() => places.Of(Spots.TakeAll));
+        Assert.Null(OpenIn(room, withSilo: false, throws: true).WithTakeAll(3 * button, button).TakeAll);
+    }
+
     // The question stands in the middle of the squares and on no heading; its two buttons are in it, apart, and not where a thing is let go to be thrown away.
     // While it stands nothing else is pointed at, and a pointer that stood still is on neither button.
     [Theory]

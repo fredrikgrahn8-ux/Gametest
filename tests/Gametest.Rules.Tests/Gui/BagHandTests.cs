@@ -68,6 +68,65 @@ public class BagHandTests
         Assert.Equal(7, hand.Chooses(7));
     }
 
+    // Shift may be let go before the button: what was held when it went down counts.
+    [Fact]
+    public void WhatIsHeldAtThePressCounts()
+    {
+        hand.Down(2, 0, StackKeys.Shift);
+        Assert.Equal((2, StackKeys.Shift), hand.ClickedSquare(2));
+
+        // Let go on another it is a drag, whatever was held.
+        hand.Down(2, 0, StackKeys.Shift);
+        Assert.Null(hand.ClickedSquare(7));
+        Assert.Equal((2, 7), hand.Up(7));
+
+        hand.Down(2, 0, StackKeys.Shift);
+        hand.LetGo();
+        Assert.Null(hand.ClickedSquare(2));
+
+        // Every release is an Up, also after a click that did something: nothing is held with the button up.
+        hand.Down(2, 0, StackKeys.Shift);
+        Assert.NotNull(hand.ClickedSquare(2));
+        Assert.Null(hand.Up(2));
+        Assert.Null(hand.Held);
+        Assert.Null(hand.ClickedSquare(2));
+
+        // The next press has its own keys.
+        hand.Down(2, 0);
+        Assert.Equal((2, StackKeys.None), hand.ClickedSquare(2));
+    }
+
+    // What lay there is gone, or something is asked: it is no click on a square.
+    [Fact]
+    public void AClickOnWhatIsGoneOrBehindAQuestionIsNone()
+    {
+        hand.Down(1, 0, StackKeys.Shift);
+        hand.Look(BagDropTests.AtTheSilo);
+        Assert.Equal((1, StackKeys.Shift), hand.ClickedSquare(1));
+        hand.Look(BagDropTests.AtTheSilo with { Carried = [BagDropTests.AtTheSilo.Carried[0]], Ore = 0 });
+        Assert.Null(hand.ClickedSquare(1));
+
+        Asks();
+        hand.Down(2, AskedAtMs + 1_000, StackKeys.Shift);
+        Assert.Null(hand.ClickedSquare(2));
+        hand.Down(Spots.Confirm, AskedAtMs + 1_000, StackKeys.Shift);
+        Assert.Null(hand.ClickedSquare(Spots.Confirm));
+    }
+
+    // Take all is a button as the two of a question are: down and up on it, where the pointer has been seen. No yes and no no.
+    [Fact]
+    public void TakeAllIsAButtonAndAnswersNothing()
+    {
+        Press(Spots.TakeAll, 60_000);
+        Assert.Null(hand.Held);
+        Assert.Null(hand.ClickedSquare(Spots.TakeAll));
+        Assert.Equal(Spots.TakeAll, hand.Clicked(Spots.TakeAll));
+        Press(Spots.TakeAll, 60_000);
+        Assert.Null(hand.Clicked(Spots.BoxFirst));
+        Assert.Null(Spots.AnswerOf(Spots.TakeAll));
+        Assert.Equal((-303, true), (Spots.TakeAll, Spots.IsButton(Spots.TakeAll)));
+    }
+
     // The window lost the keys, or the bag closed, with the button down.
     [Fact]
     public void AfterItWasLetGoNothingMoves()

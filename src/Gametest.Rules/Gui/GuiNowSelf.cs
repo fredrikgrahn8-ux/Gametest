@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Things;
 
 namespace Gametest.Rules.Gui;
 
@@ -9,8 +10,12 @@ public static partial class GuiNow
         : state is { Word.Kind: WordKind.Down, Trial: { } fell } ? [OfLying(fell)]
         : state.Out == GuiOut.LoggedOut ? [new(new(GuiKind.Word, GuiPlace.Top, string.Empty, GuiWords.LoggedOut, [], null, null))]
         : SaidOver(state) is { } word && SaidOf(state, word) is { } said
-        ? [StillSays(new(new(GuiKind.Word, GuiPlace.Top, string.Empty, said.Title, said.Facts, said.Why, null)), [.. GuiWords.FactsOnceKnown(word, said.Facts, NoMoreOre(state))])]
+        ? [StillSays(new(new(GuiKind.Word, GuiPlace.Top, string.Empty, said.Title, said.Facts, said.Why, null)), [.. GuiWords.FactsOnceKnown(word, said.Facts, NoMoreOreAsTold(state))])]
         : [];
+
+    // The server counts what is on its way as in the bag, and what it says of ore is said by the same count: else the reason would be another
+    // when the thing has landed.
+    private static BackpackFit NoMoreOreAsTold(GuiState state) => Backpack.WhyNoMoreOre([.. Loose(state).Concat(state.ComesOver).Select(Packed.Of)], state.Ore);
 
     // What is left at the lift takes room, and where there is nothing but ore in the bag nobody is asked to make it. Why the rest
     // stays in a silo or a backpack is no advice, and is said also then.
@@ -22,7 +27,7 @@ public static partial class GuiNow
             return null;
         }
 
-        var said = GuiWords.Said(word, NoMoreOre(state));
+        var said = GuiWords.Said(word, NoMoreOreAsTold(state));
         return said is { } atTheLift && word is { Kind: WordKind.OreTaken, Left: > 0 } && Loose(state).Length == 0 ? atTheLift with { Why = null } : said;
     }
 

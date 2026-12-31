@@ -191,9 +191,9 @@ public partial class ClientWiringTests
     [Fact]
     public void OnlyTheLeftButtonReachesTheBag()
     {
-        const string AtTheBag = @"\n +HandInBag\({0}, at\);";
-        Assert.Matches(@"== MouseDoes\.OnWindow && side == MouseSide\.Left\)\n +\{\n +PressOnWindow\(\);\n +if \(bagOpen\)\n +\{" + AtTheBag.Replace("{0}", "true", StringComparison.Ordinal), InMouse("private void GoesDown("));
-        Assert.Matches(@"if \(bagOpen && side == MouseSide\.Left && mouseHand\.Does == MouseDoes\.OnWindow\)\n +\{" + AtTheBag.Replace("{0}", "false", StringComparison.Ordinal), InMouse("private void GoesUp("));
+        const string AtTheBag = @"\n +HandInBag\({0}\);";
+        Assert.Matches(@"== MouseDoes\.OnWindow && side == MouseSide\.Left\)\n +\{\n +PressOnWindow\(\);\n +if \(bagOpen\)\n +\{" + AtTheBag.Replace("{0}", "true, at, with", StringComparison.Ordinal), InMouse("private void GoesDown("));
+        Assert.Matches(@"if \(bagOpen && side == MouseSide\.Left && mouseHand\.Does == MouseDoes\.OnWindow\)\n +\{" + AtTheBag.Replace("{0}", "false, at", StringComparison.Ordinal), InMouse("private void GoesUp("));
         Assert.Equal(2, MatchFiles.Sum(f => f.Split(" HandInBag(").Length - 1) - 1);
     }
 
@@ -202,12 +202,12 @@ public partial class ClientWiringTests
     [Fact]
     public void WhereTheButtonIsIsNeverTheChosenOne()
     {
-        var hand = Body("private void HandInBag(bool down, Vector2 at)");
+        var hand = Body("private void HandInBag(");
         var asks = hand.IndexOf("BagDrop.Of(", StringComparison.Ordinal);
         Assert.True(asks > 0, "client/MatchGui.cs no longer asks what a drag does the way this test reads it: change the test with it");
         Assert.DoesNotContain("chosenSlot", hand[..asks], StringComparison.Ordinal);
         Assert.DoesNotContain("SlotPointedAt", hand, StringComparison.Ordinal);
-        InOrder(hand, ["bagHand.Down(SlotUnderPointer, ", "bagHand.Clicked(SlotUnderPointer)", "bagHand.Up(SlotUnderPointer)"]);
+        InOrder(hand, ["bagHand.Down(SlotUnderPointer, ", "var clicked = bagHand.Clicked(SlotUnderPointer);\n", "var square = bagHand.ClickedSquare(SlotUnderPointer);\n", "var dragged = bagHand.Up(SlotUnderPointer);\n", "if (Spots.AnswerOf(clicked)"]);
         Assert.Contains("private int? SlotUnderPointer => pointerRests.At is var (x, y) ? screen?.SlotAt(new Vector2(x, y)) : null;", OnScreen, StringComparison.Ordinal);
         Assert.Contains("private int? SlotPointedAt => pointerRests.At is null ? chosenSlot : SlotUnderPointer;", OnScreen, StringComparison.Ordinal);
 
@@ -226,8 +226,8 @@ public partial class ClientWiringTests
 
         Assert.Matches(@"if \(besideOpen\.HasTurned\(sees\)\)\n +\{[^}]*pointerRests\.Shifted\(\);\n +\}", Body("private void LookAtScreen(ulong now)"));
         Assert.Contains("Choose(GuiMatch.ChooseNext(sees, up));\n            pointerRests.Shifted();\n", Body("private bool WheelChooses(bool up)"), StringComparison.Ordinal);
-        InOrder(Body("private void Cross(int spot)"), ["connection?.SendReliable(press);", "pointerRests.Shifted();"]);
-        Assert.Contains("bagHand.Asks(move.From, sees, (long)Time.GetTicksMsec());\n                pointerRests.Shifted();\n", Body("private void HandInBag(bool down, Vector2 at)"), StringComparison.Ordinal);
+        InOrder(Body("private void Cross(int spot)"), ["Sends(presses);", "pointerRests.Shifted();"]);
+        Assert.Contains("bagHand.Asks(move.From, sees, (long)Time.GetTicksMsec());\n                pointerRests.Shifted();\n", Body("private void HandInBag("), StringComparison.Ordinal);
 
         // What another has put under it since the last look was not there to be pointed at.
         Assert.Matches(@"var was = sees;\n +sees = SeesNow\(now\);", Body("private void LookAtScreen(ulong now)"));
@@ -257,7 +257,7 @@ public partial class ClientWiringTests
     {
         Assert.Contains("internal int? SlotAt(Vector2 at) => places?.SpotAt(at.X, at.Y);", ClientProject.RepoFile("client", "Gui", "GuiView.cs"), StringComparison.Ordinal);
         Assert.Contains("public int? SlotAt(Vector2 at) => view.SlotAt(at);", ClientProject.RepoFile("client", "Gui", "MatchScreen.cs"), StringComparison.Ordinal);
-        Assert.Matches(@"if \(bagHand\.Up\(SlotUnderPointer\) is not \{ \} move\)\n +\{\n +return;\n +\}", Body("private void HandInBag(bool down, Vector2 at)"));
+        Assert.Matches(@"if \(dragged is not \{ \} move\)\n +\{\n +return;\n +\}", Body("private void HandInBag("));
         Assert.All(ClientProject.Code(), f => Assert.DoesNotContain("places.Reachable(", f.Text, StringComparison.Ordinal));
     }
 
@@ -336,7 +336,7 @@ public partial class ClientWiringTests
     public void TheWayBackTurnsNothing()
     {
         Assert.Contains("var (x, y) = pointerBack.Place(button.Position.X, button.Position.Y);", InMouse("private bool Mouse(InputEvent @event)"), StringComparison.Ordinal);
-        InOrder(InMouse("private bool Mouse(InputEvent @event)"), ["GoesDown(side, new Vector2(x, y), now);", "GoesUp(side, new Vector2(x, y), now);"]);
+        InOrder(InMouse("private bool Mouse(InputEvent @event)"), ["GoesDown(side, new Vector2(x, y), now, StackPress.With(button.ShiftPressed, button.CtrlPressed));", "GoesUp(side, new Vector2(x, y), now);"]);
         InOrder(InMouse("private void Moves("), ["var by = (motion.Relative.X, motion.Relative.Y);", "var (dx, dy) = Input.MouseMode == Input.MouseModeEnum.Captured ? by : pointerBack.Moved(motion.Position.X, motion.Position.Y, by.X, by.Y);", "mouseHand.Move(dx, dy, now);"]);
         Assert.Contains("\n        pointerBack.Picture();\n", InMouse("private void LookAtMouse("), StringComparison.Ordinal);
     }
@@ -603,9 +603,10 @@ public partial class ClientWiringTests
     [Fact]
     public void TheButtonInTheOpenBagDoesWhatTheRulesSayOfADrag()
     {
-        var hand = Body("private void HandInBag(bool down, Vector2 at)");
-        Assert.Contains("bagHand.Down(SlotUnderPointer, (long)Time.GetTicksMsec());", hand, StringComparison.Ordinal);
-        Assert.Contains("if (bagHand.Up(SlotUnderPointer) is not { } move)", hand, StringComparison.Ordinal);
+        var hand = Body("private void HandInBag(");
+        Assert.Contains("bagHand.Down(SlotUnderPointer, (long)Time.GetTicksMsec(), with);", hand, StringComparison.Ordinal);
+        Assert.Contains("var dragged = bagHand.Up(SlotUnderPointer);\n", hand, StringComparison.Ordinal);
+        Assert.Contains("if (dragged is not { } move)", hand, StringComparison.Ordinal);
         Assert.Contains("switch (BagDrop.Of(sees, move.From, move.To).Does)", hand, StringComparison.Ordinal);
         Assert.Contains("case DropDoes.Crosses:\n                Cross(move.From);\n                break;", hand, StringComparison.Ordinal);
         Assert.Contains("case DropDoes.AsksToThrow:\n                bagHand.Asks(move.From, sees, (long)Time.GetTicksMsec());\n", hand, StringComparison.Ordinal);
@@ -618,6 +619,32 @@ public partial class ClientWiringTests
         Assert.Contains("Choose(bagHand.Chooses(under));", Body("private void LookAtScreen(ulong now)"), StringComparison.Ordinal);
         Assert.Contains("GuiMatch.Choose(sees, bagHand.Chooses(SlotPointedAt))", Body("private void PointInBag(Vector2 at)"), StringComparison.Ordinal);
         Assert.Contains("GuiPointer.Held(bagHand.Held is { } held && held == chosenSlot);", Body("private void LookAtScreen(ulong now)"), StringComparison.Ordinal);
+    }
+
+    // What was held is read out of the press itself, and nothing asks the keys for it: Shift is the key for running too, and whoever has given that
+    // another key has Shift here all the same. Every release is told to the hand in full before anything comes of it.
+    [Fact]
+    public void ShiftIsReadFromThePressItself()
+    {
+        Assert.Single(ClientProject.Code().SelectMany(f => f.Text.Split("StackPress.With(").Skip(1)));
+        Assert.Contains("GoesDown(side, new Vector2(x, y), now, StackPress.With(button.ShiftPressed, button.CtrlPressed));", InMouse("private bool Mouse(InputEvent @event)"), StringComparison.Ordinal);
+        Assert.All(MatchFiles, f => Assert.DoesNotMatch(@"Key\.(Shift|Ctrl)|IsKeyPressed|IsPhysicalKeyPressed", f));
+
+        var hand = Body("private void HandInBag(");
+        var released = hand[(hand.IndexOf("return;", StringComparison.Ordinal) + "return;".Length)..];
+        Assert.DoesNotContain("return;", released[..released.IndexOf("bagHand.Up(SlotUnderPointer);", StringComparison.Ordinal)], StringComparison.Ordinal);
+        Assert.Contains("if (square is { } on && StackPress.Of(sees, on.Spot, on.With) == StackDo.Crosses)\n        {\n            Cross(on.Spot);\n            return;\n        }", hand, StringComparison.Ordinal);
+        Assert.Contains("if (clicked == Spots.TakeAll)\n        {\n            TakeAll();\n            return;\n        }", hand, StringComparison.Ordinal);
+    }
+
+    // Take all sends its list in its order, the ore first; and what is sent over is known as on its way before the next press, until it is answered.
+    [Fact]
+    public void WhatGoesOverIsKnownAsOnItsWay()
+    {
+        InOrder(Body("private void TakeAll()"), ["if (GuiMatch.ToTakeAll(sees) is not { Count: > 0 } presses)", "return;", "Sends(presses);"]);
+        InOrder(Body("private void Sends("), ["foreach (var press in presses)\n        {\n            connection?.SendReliable(press);\n        }", "crossing.Sent(presses, sees, now);", "sees = sees with { IsCrossing = crossing.IsBusy(now), ComesOver = crossing.ComesOver(now) };"]);
+        Assert.Contains("case BackpackNow now when welcome is not null:\n                crossing.Take(now);\n                ShowBackpack(now);\n", Match.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Contains("if (message is Emptied came)\n                {\n                    crossing.Take(came);\n                }\n", Match.ReplaceLineEndings("\n"), StringComparison.Ordinal);
     }
 
     // The silo is asked to open with every opening of the bag, by its own key and by E, and to shut however the bag is shut; what is told of it
@@ -635,7 +662,7 @@ public partial class ClientWiringTests
         Assert.Matches(@"if \(!bagOpen\)\n        \{[^}]*pointerRests\.Shifted\(\);\n            if \(besideOpen\.Shuts\(\) is \{ \} press\)\n            \{\n                connection\?\.SendReliable\(press\);", Body("private void LookAtScreen(ulong now)"));
         Assert.Contains("case BesideNow told when welcome is not null:\n                besideOpen.Take(told, (long)Time.GetTicksMsec());\n                screenAtMs = 0;\n", Match.ReplaceLineEndings("\n"), StringComparison.Ordinal);
         Assert.Contains("BagOpen = bagOpen && !besideOpen.Waits((long)now),", OnScreen, StringComparison.Ordinal);
-        Assert.Contains("Beside = besideOpen.Told,\n        BesideAtMs = besideOpen.ToldAtMs,\n        BesideSlots = besideOpen.Slots,\n", OnScreen, StringComparison.Ordinal);
+        Assert.Contains("Beside = besideOpen.Told,\n        BesideAtMs = besideOpen.ToldAtMs,\n        BesideSlots = besideOpen.Slots,\n        IsCrossing = crossing.IsBusy((long)now),\n        ComesOver = crossing.ComesOver((long)now),\n", OnScreen, StringComparison.Ordinal);
     }
 
     // What is held or asked about is looked at before each state is made: a yes would else be for something that has come in its place.
@@ -659,7 +686,7 @@ public partial class ClientWiringTests
     [Fact]
     public void OnlyAClickOnConfirmThrowsAway()
     {
-        InOrder(Body("private void HandInBag(bool down, Vector2 at)"), ["if (Spots.AnswerOf(bagHand.Clicked(SlotUnderPointer)) is { } answer)\n        {\n            Answer(answer);\n            return;\n        }", "bagHand.Up(SlotUnderPointer)"]);
+        InOrder(Body("private void HandInBag("), ["var clicked = bagHand.Clicked(SlotUnderPointer);\n", "bagHand.Up(SlotUnderPointer)", "if (Spots.AnswerOf(clicked) is { } answer)\n        {\n            Answer(answer);\n            return;\n        }", "Spots.TakeAll"]);
         var answer = Body("private void Answer(BoxAnswer answer)");
         Assert.Matches(@"if \(bagHand\.Asked is not \{ \} asked\)\n +\{\n +return;\n +\}", answer);
         Assert.Matches(@"if \(answer == BoxAnswer\.Confirm\)\n +\{\n +foreach \(var gone in GuiMatch\.ToThrow\(sees, asked\)\)\n +\{\n +connection\?\.SendReliable\(gone\);\n +\}", answer);
@@ -696,7 +723,7 @@ public partial class ClientWiringTests
             Assert.NotEqual(MouseDoes.OnWindow, mouse.Does);
         }
 
-        InOrder(InMouse("private void GoesDown("), ["if (gamepadPlays)\n        {", "pointerRests.Shifted();\n        }", "gamepadPlays = false;", "HandInBag(true, at);"]);
+        InOrder(InMouse("private void GoesDown("), ["if (gamepadPlays)\n        {", "pointerRests.Shifted();\n        }", "gamepadPlays = false;", "HandInBag(true, at, with);"]);
     }
 
     // Esc and Start are one action, and what it does is asked before the mouse lets go of what it holds: that would answer the question too.
@@ -840,7 +867,7 @@ public partial class ClientWiringTests
     public void WhatDoesNotGoOverIsNeitherLoggedNorReachedFor()
     {
         var cross = Body("private void Cross(int spot)");
-        Assert.Matches(@"Cross\(int spot\)\s+\{\s+if \(GuiMatch\.ToCross\(sees, spot\) is not \{ Count: > 0 \} presses\)\s+\{\s+return;\s+\}\s+foreach \(var press in presses\)\s+\{\s+connection\?\.SendReliable\(press\);\s+\}", cross);
+        Assert.Matches(@"Cross\(int spot\)\s+\{\s+if \(GuiMatch\.ToCross\(sees, spot\) is not \{ Count: > 0 \} presses\)\s+\{\s+return;\s+\}\s+Sends\(presses\);", cross);
         Assert.Contains("stoops.Asked(", cross, StringComparison.Ordinal);
         Assert.Contains("match: over from slot", cross, StringComparison.Ordinal);
     }

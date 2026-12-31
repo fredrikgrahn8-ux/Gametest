@@ -122,7 +122,7 @@ public static partial class GuiStates
         Silo = Two(4, 0b1111, 0) with { Holds = 100, Ore = 25, Inside = 4 },
         Carried = [ToolInHand, TorchInHand with { Place = GearPlace.None }, Cassette],
         Ore = 100,
-        Beside = new(BesideKind.Silo, [new(Spots.BoxFirst, null, 25, 0), new(Spots.BoxFirst - 1, GearThings.CuttingTorch, 1, 0), new(Spots.BoxFirst - 2, CellThings.Pack, 3, 500) { AllWh = 1_500 }]),
+        Beside = new(BesideKind.Silo, [new(Spots.BoxFirst, null, 25, 0), new(Spots.BoxFirst - 1, GearThings.CuttingTorch, 1, 0), new(Spots.BoxFirst - 2, CellThings.Pack, 3, 500) { AllWh = 1_500 }]) { TakesAll = true },
         ChosenSlot = Spots.BoxFirst,
     };
 

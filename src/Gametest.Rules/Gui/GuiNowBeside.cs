@@ -26,10 +26,12 @@ public static partial class GuiNow
     /// <param name="slot">The square.</param>
     internal static bool MayThrow(GuiState state, BagSlotHere slot) => Spots.IsInBag(slot.Index) && !(slot is { FeedsLamp: true, Count: 1 }) && !IsOnItsWay(state, SlotsOf(state), slot);
 
-    // The heading, which has no key: B shuts both. An item for each filled square, as in the bag.
+    // The heading, which has no key: B shuts both. In it stands the button that takes all that fits, which has none either, or why nothing of it
+    // goes. An item for each filled square, as in the bag.
     private static IEnumerable<GuiItem> OfBox(BesideHere beside, BagSlotHere? chosen) =>
     [
-        new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.TheSilo, [], null, null) { IsBeside = true },
+        new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.TheSilo, GuiWords.WhyTheRestStays(beside.Stays), null, null) { IsBeside = true },
+        .. beside.TakesAll ? [new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.TakeAll, [], null, null) { IsBeside = true, Slot = Spots.TakeAll }] : Array.Empty<GuiItem>(),
         .. beside.Slots.Select(s => OfSquare(s, chosen) with { IsBeside = true }),
     ];
 

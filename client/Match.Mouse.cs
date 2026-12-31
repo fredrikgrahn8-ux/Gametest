@@ -79,7 +79,7 @@ public partial class Match
                 var (x, y) = pointerBack.Place(button.Position.X, button.Position.Y);
                 if (button.Pressed)
                 {
-                    GoesDown(side, new Vector2(x, y), now);
+                    GoesDown(side, new Vector2(x, y), now, StackPress.With(button.ShiftPressed, button.CtrlPressed));
                 }
                 else
                 {
@@ -98,7 +98,7 @@ public partial class Match
         return true;
     }
 
-    private void GoesDown(MouseSide side, Vector2 at, long now)
+    private void GoesDown(MouseSide side, Vector2 at, long now, StackKeys with)
     {
         if (Input.MouseMode != Input.MouseModeEnum.Captured)
         {
@@ -119,7 +119,7 @@ public partial class Match
             PressOnWindow();
             if (bagOpen)
             {
-                HandInBag(true, at);
+                HandInBag(true, at, with);
             }
         }
 

@@ -11,6 +11,9 @@ public sealed class BagHand
 {
     private int? held;
 
+    // What was held on the keyboard when the button went down on it.
+    private StackKeys heldWith;
+
     // The button that the mouse button went down on, and when what the buttons are for last changed.
     private int? pressed;
 
@@ -48,13 +51,15 @@ public sealed class BagHand
     /// <summary>The button goes down on a window. While something is asked nothing is lifted. A press beside the windows is the world's, and is not told here.</summary>
     /// <param name="slot">The place under the pointer, or null for none of them.</param>
     /// <param name="nowMs">The time.</param>
-    public void Down(int? slot, long nowMs)
+    /// <param name="with">What is held on the keyboard then: that counts, whatever is let go before the button.</param>
+    public void Down(int? slot, long nowMs, StackKeys with = StackKeys.None)
     {
         var isButton = slot is { } at && Spots.IsButton(at);
-        pressed = isButton && slot == shown && nowMs - changedAtMs >= EKey.AfterChoiceMs ? slot : null;
+        var isBehindTheQuestion = Asked is not null && slot == Spots.TakeAll;
+        pressed = isButton && !isBehindTheQuestion && slot == shown && nowMs - changedAtMs >= EKey.AfterChoiceMs ? slot : null;
         if (Asked is null)
         {
-            (held, was) = (isButton ? null : slot, null);
+            (held, heldWith, was) = (isButton ? null : slot, with, null);
         }
     }
 
@@ -84,6 +89,11 @@ public sealed class BagHand
         pressed = null;
         return button == upOn ? button : null;
     }
+
+    /// <summary>The button goes up. This is asked after <see cref="Clicked"/> and before <see cref="Up"/>.</summary>
+    /// <param name="upOn">The place under the pointer, or null for none.</param>
+    /// <returns>The square that it both went down on and came up on, with what was held at the press; null for a drag, for a button, when what lay there has been let go, and while something is asked.</returns>
+    public (int Spot, StackKeys With)? ClickedSquare(int? upOn) => Asked is null && held is { } at && at == upOn ? (at, heldWith) : null;
 
     /// <summary>
     /// What the client knows now: what is held is let go when it is gone from its square, and nothing is asked any more when what

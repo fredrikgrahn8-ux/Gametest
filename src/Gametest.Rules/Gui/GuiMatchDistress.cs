@@ -25,8 +25,8 @@ public static partial class GuiMatch
             return null;
         }
 
-        var (fits, stays) = WhatFits(sees, near);
-        if (sees.Marked != new Pointed(PointedKind.Thing, near.Backpack) && ThingNear(sees) is { } nearer && (!fits || GuiWords.TooMuch([.. InBag(sees).Select(c => Packed.Of(c.Recipe))], Packed.Of(nearer.Recipe), sees.Ore) is null))
+        var fits = WhatFits(sees, near.Things, near.Ore);
+        if (sees.Marked != new Pointed(PointedKind.Thing, near.Backpack) && ThingNear(sees) is { } nearer && (!fits.IsAny || GuiWords.TooMuch([.. InBag(sees).Select(c => Packed.Of(c.Recipe))], Packed.Of(nearer.Recipe), sees.Ore) is null))
         {
             return null;
         }
@@ -35,8 +35,8 @@ public static partial class GuiMatch
         {
             IsYours = near.Owner == sees.PlayerId,
             Place = PlaceOf(sees, near.Owner),
-            Fits = fits,
-            Stays = stays,
+            Fits = fits.IsAny,
+            Stays = StaysOf(fits.Stays),
         };
     }
 
@@ -94,35 +94,51 @@ public static partial class GuiMatch
             ? new(SideOf(sees, own.XCm, own.ZCm), (int)Math.Round(Math.Sqrt(Squared(sees, own.XCm, own.ZCm)) / 100))
             : null;
 
-    // As the cell server reckons it (Cell.TryEmpty): the things first, in their order, and then the ore that there is room for.
-    private static (bool Fits, EmptiedStays Stays) WhatFits(ClientSees sees, BackpackNear near)
+    // As the cell server reckons it (Cell.TryEmpty), for a backpack that lies there and for all of what stands beside the bag: the things first, in
+    // their order, and then the ore that there is room for.
+    private static Fitting WhatFits(ClientSees sees, IReadOnlyList<ThingSeen> things, int ore)
     {
         List<Packed> packed = [.. InBag(sees).Select(c => Packed.Of(c.Recipe))];
         var along = sees.Carried.Count(c => CountsAlong(sees, c.Id));
-        var (fits, stays) = (false, EmptiedStays.None);
-        foreach (var thing in near.Things)
+        List<int> fits = [];
+        var stays = RestStays.None;
+        foreach (var thing in things)
         {
             var counts = CountsAlong(sees, thing.Id);
+            var recipe = RecipeOf(thing.Recipe);
+            var room = recipe is null ? BackpackFit.NoSlot : Backpack.Fits(packed, Packed.Of(recipe), sees.Ore);
             if (counts && along >= Locker.MostAlong)
             {
-                stays |= EmptiedStays.Along;
+                stays |= RestStays.Along;
             }
-            else if (RecipeOf(thing.Recipe) is { } recipe && Backpack.Fits(packed, Packed.Of(recipe), sees.Ore) == BackpackFit.Fits)
+            else if (recipe is not null && room == BackpackFit.Fits)
             {
                 packed.Add(Packed.Of(recipe));
                 along += counts ? 1 : 0;
-                fits = true;
+                fits.Add(thing.Id);
             }
             else
             {
-                stays |= EmptiedStays.Room;
+                stays |= OfRoom(room);
             }
         }
 
-        var room = Backpack.RoomForOre(packed, sees.Ore);
-        return (fits || (near.Ore > 0 && room > 0), near.Ore > room ? stays | EmptiedStays.Room : stays);
+        var takes = Math.Clamp(Backpack.RoomForOre(packed, sees.Ore), 0, Math.Max(0, ore));
+        return new(fits, takes, ore > takes ? stays | OfRoom(Backpack.WhyNoMoreOre(packed, sees.Ore + takes)) : stays);
     }
+
+    private static RestStays OfRoom(BackpackFit why) => why == BackpackFit.TooHeavy ? RestStays.TooHeavy : RestStays.NoSlot;
+
+    // Why what lies in a backpack stays there, in the two reasons that the server tells of.
+    private static EmptiedStays StaysOf(RestStays stays) =>
+        ((stays & (RestStays.TooHeavy | RestStays.NoSlot)) == 0 ? EmptiedStays.None : EmptiedStays.Room) | (stays.HasFlag(RestStays.Along) ? EmptiedStays.Along : EmptiedStays.None);
 
     private static bool CountsAlong(ClientSees sees, int thingId) =>
         Outpost.ZoneAt(sees.XCm, sees.ZCm) == Zone.Town ? Bank.RecipeOf(thingId) is null : Locker.PlayerOf(thingId) == sees.PlayerId;
+
+    // Which things go with the player and how much ore, and why the rest does not.
+    private sealed record Fitting(IReadOnlyList<int> Things, int Ore, RestStays Stays)
+    {
+        public bool IsAny => Things.Count > 0 || Ore > 0;
+    }
 }

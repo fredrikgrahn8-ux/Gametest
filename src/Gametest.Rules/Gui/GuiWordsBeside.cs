@@ -14,6 +14,9 @@ public static partial class GuiWords
     /// <summary>The heading of the open silo beside the bag.</summary>
     public const string TheSilo = "The silo";
 
+    /// <summary>The button in its heading that takes all that fits.</summary>
+    public const string TakeAll = "Take all";
+
     /// <summary>What E does with a square of the bag.</summary>
     public const string PutInSilo = "put in the silo";
 
@@ -44,6 +47,13 @@ public static partial class GuiWords
     /// <summary>Why something does not go into the bag.</summary>
     /// <param name="why">What it lacks.</param>
     public static string WhyNoRoom(BackpackFit why) => why == BackpackFit.TooHeavy ? "too heavy" : NoFreeSlot;
+
+    /// <summary>Why nothing of what stands beside the bag goes into it, in its heading where the button was: at most two reasons.</summary>
+    /// <param name="stays">What stops it.</param>
+    public static IReadOnlyList<string> WhyTheRestStays(RestStays stays) =>
+    [
+        .. new[] { (RestStays.TooHeavy, WhyNoRoom(BackpackFit.TooHeavy)), (RestStays.NoSlot, NoFreeSlot), (RestStays.Along, OnlyTwo) }.Where(r => stays.HasFlag(r.Item1)).Select(r => r.Item2).Take(2),
+    ];
 
     /// <summary>All that lies in a square, which goes together: "Cassette", "Cell packs" for a pile, "50 ore".</summary>
     public static string AllInSlot(BagSlotHere slot)

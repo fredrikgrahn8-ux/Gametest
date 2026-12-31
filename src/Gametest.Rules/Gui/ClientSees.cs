@@ -158,6 +158,12 @@ public sealed record ClientSees
     /// <summary>What lies in which of the things' own squares there, counted from 0 (<see cref="BagSlots"/>, of <see cref="GuiMatch.ThingsBeside"/>). Left out it is as they put it, in the server's order.</summary>
     public IReadOnlyList<BagSlot> BesideSlots { get; init; } = [];
 
+    /// <summary>Whether something of the player's own is on its way between the bag and what stands beside it (<see cref="CrossingLine.IsBusy"/>).</summary>
+    public bool IsCrossing { get; init; }
+
+    /// <summary>The things of it that are to come into the bag (<see cref="CrossingLine.ComesOver"/>).</summary>
+    public IReadOnlyList<CrateRecipe> ComesOver { get; init; } = [];
+
     /// <summary>The square that is held (<see cref="BagHand.Held"/>), or null.</summary>
     public int? HeldSpot { get; init; }
 

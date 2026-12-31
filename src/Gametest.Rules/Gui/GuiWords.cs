@@ -66,6 +66,9 @@ public static partial class GuiWords
     /// <summary>How one chooses and puts in order there, and what it is to pack.</summary>
     public const string BagWhy = "Mouse: point, or drag to move. You can only use what you carry.";
 
+    /// <summary>The same with something open beside it.</summary>
+    public const string BagBesideWhy = "Drag to move. Shift + click: straight over. You can only use what you carry.";
+
     /// <summary>An ability that can be used now.</summary>
     public const string Ready = "ready";
 

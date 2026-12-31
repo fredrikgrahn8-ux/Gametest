@@ -61,11 +61,31 @@ public static partial class GuiMatch
             return [];
         }
 
-        // Out goes always as much ore as there is room for.
+        // Out of the silo the press is for all the ore there is, which is what 0 asks for: how much of it fits the server settles.
         var way = (byte)(Spots.IsInBag(spot) ? BesideDo.In : BesideDo.Out);
         return lies.Kind is null
             ? [new(way, open.Kind, open.Holder, Ore: Spots.IsInBag(spot) ? lies.Ore : 0)]
             : [.. lies.Ids.Select(id => new BesidePress(way, open.Kind, open.Holder, id))];
+    }
+
+    /// <summary>
+    /// What is sent when all that fits is taken out of what stands beside the bag: the things first, as out of a backpack that lies there, and
+    /// then ore up to the brim. The ore's press goes before theirs, with a number that leaves them their room: a player with a thing on its way
+    /// is refused ore. Where no ore fits there is no press for it, since 0 asks for all of it.
+    /// </summary>
+    /// <param name="sees">What the client knows.</param>
+    /// <returns>The presses; none when nothing is open there or would move, and while something of the player's own is on its way.</returns>
+    public static IReadOnlyList<BesidePress> ToTakeAll(ClientSees sees)
+    {
+        ArgumentNullException.ThrowIfNull(sees);
+        if (sees.IsCrossing || OpenBeside(sees) is not { } open)
+        {
+            return [];
+        }
+
+        var fits = WhatFitsOf(sees, open);
+        BesidePress Out(int thing, int ore) => new((byte)BesideDo.Out, open.Kind, open.Holder, thing, ore);
+        return [.. fits.Ore > 0 ? [Out(0, fits.Ore)] : Array.Empty<BesidePress>(), .. fits.Things.Select(id => Out(id, 0))];
     }
 
     /// <summary>
@@ -130,8 +150,24 @@ public static partial class GuiMatch
     private static BesideNow? OpenBeside(ClientSees sees) =>
         sees.BagOpen && IsTold(sees.Beside, sees.BesideAtMs, sees.NowMs) ? sees.Beside : null;
 
-    private static BesideHere? BesideOf(ClientSees sees) =>
-        OpenBeside(sees) is { } open ? new((BesideKind)open.Kind, BagSlotHere.Of(BoxOf(sees), ThingsBeside(open))) : null;
+    private static BesideHere? BesideOf(ClientSees sees)
+    {
+        if (OpenBeside(sees) is not { } open)
+        {
+            return null;
+        }
+
+        var takesAll = ToTakeAll(sees).Count > 0;
+        return new((BesideKind)open.Kind, BagSlotHere.Of(BoxOf(sees), ThingsBeside(open)))
+        {
+            TakesAll = takesAll,
+            Stays = takesAll || sees.IsCrossing ? RestStays.None : WhatFitsOf(sees, open).Stays,
+        };
+    }
+
+    // By id, and without what has no square there, which nobody could be told of.
+    private static Fitting WhatFitsOf(ClientSees sees, BesideNow open) =>
+        WhatFits(sees, [.. open.Things.Where(t => RecipeOf(t.Recipe) is not null).OrderBy(t => t.Id)], open.Ore);
 
     // All the ore has the first square, whether there is any or not, and the things those after it.
     private static List<BagSlot> BoxOf(ClientSees sees)

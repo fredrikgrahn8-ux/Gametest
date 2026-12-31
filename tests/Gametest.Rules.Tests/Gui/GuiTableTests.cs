@@ -54,6 +54,19 @@ public class GuiTableTests
         Assert.Fail($"Line {first + 1} of shown.txt is\n{then.ElementAtOrDefault(first)}\nand the screen says\n{now.ElementAtOrDefault(first)}\nAll of it is in {path}");
     }
 
+    // The scenes are made by hand, and Take all and why the rest stays by the match: in them it is as the match would have it, but where something is on its way.
+    [Fact]
+    public void TakeAllIsInTheScenesWhereSomethingWouldMove()
+    {
+        var open = Cases().Where(c => c.State is { BagOpen: true, Beside: not null } && !c.Name.EndsWith("is on its way", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(open);
+        Assert.All(open, c => Assert.True(c.State.Beside!.TakesAll == c.State.Beside.Slots.Any(s => GoesOver(c.State, s.Index)), c.Name));
+        Assert.All(open, c => Assert.True(c.State.Beside!.Stays != RestStays.None == (!c.State.Beside.TakesAll && c.State.Beside.Slots.Count > 0), c.Name));
+    }
+
+    private static bool GoesOver(GuiState state, int spot) =>
+        GuiNow.EDoes(GuiNow.Of(state with { ChosenSlot = spot, HeldSlot = null, ThrowsAway = null }, Learned.Nothing, false)) == GuiDo.Cross;
+
     internal static IEnumerable<(string Name, GuiState State)> Cases()
     {
         foreach (var (scene, i) in GuiStates.All.Select((s, i) => (s, i)))
@@ -235,17 +248,19 @@ public class GuiTableTests
         }
 
         var open = GuiStates.BesideTheBag[0].State;
-        var full = open with { Ore = 325 };
+        var full = open with { Ore = 325, Beside = open.Beside! with { TakesAll = false, Stays = RestStays.TooHeavy } };
         yield return ("the box: ore that is too heavy", full);
-        yield return ("the box: ore that fits in part", full with { Ore = 315 });
+        yield return ("the box: ore that fits in part", open with { Ore = 315 });
         yield return ("the box: a thing in it chosen", open with { ChosenSlot = Spots.BoxFirst - 1 });
         yield return ("the box: a thing in it that is too heavy", full with { ChosenSlot = Spots.BoxFirst - 1 });
-        yield return ("the box: a thing in it, and no free slot in the bag", open with { Carried = Sixteen, Ore = 0, ChosenSlot = Spots.BoxFirst - 1 });
+        yield return ("the box: a thing in it, and no free slot in the bag", open with { Carried = Sixteen, Ore = 0, ChosenSlot = Spots.BoxFirst - 1, Beside = open.Beside! with { TakesAll = false, Stays = RestStays.NoSlot } });
         yield return ("the box: the pile of packs in it chosen", open with { ChosenSlot = Spots.BoxFirst - 2 });
         yield return ("the box: ore in the bag chosen", open with { ChosenSlot = 2 });
         yield return ("the box: a pile of packs in the bag chosen", open with { Carried = [.. Enumerable.Repeat(Pack, 5)], Ore = 0, ChosenSlot = 0 });
-        yield return ("the box: no free slot in it for the tool", open with { Carried = [Tool], Ore = 0, ChosenSlot = 0, Beside = new(BesideKind.Silo, [.. Enumerable.Range(1, 15).Select(i => new BagSlotHere(Spots.BoxFirst - i, GearThings.CuttingTorch, 1, 0))]) });
+        yield return ("the box: no free slot in it for the tool", open with { Carried = [Tool], Ore = 0, ChosenSlot = 0, Beside = new(BesideKind.Silo, [.. Enumerable.Range(1, 15).Select(i => new BagSlotHere(Spots.BoxFirst - i, GearThings.CuttingTorch, 1, 0))]) { TakesAll = true } });
         yield return ("the box: a tool on its way to the hand", open with { Carried = [Tool], ChosenSlot = 0, Coming = new(ThingKind.Tool, 2) });
+        yield return ("the box: too heavy, and only two go along", full with { Beside = full.Beside! with { Stays = RestStays.TooHeavy | RestStays.Along } });
+        yield return ("the box: what was asked for is on its way", open with { Beside = open.Beside! with { TakesAll = false } });
         yield return ("the box: a thing in it held", open with { HeldSlot = Spots.BoxFirst });
         yield return ("a thing held, the silo shut", new() { BagOpen = true, Carried = [Tool], ChosenSlot = 0, HeldSlot = 0 });
         yield return ("throw it away: a tool", new() { BagOpen = true, Carried = [Tool], ChosenSlot = 0, ThrowsAway = new(0, GearThings.TestTool, 1, 0) });

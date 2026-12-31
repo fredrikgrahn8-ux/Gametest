@@ -40,6 +40,9 @@ public partial class Match
     private readonly BagHand bagHand = new();
     private readonly PointerRests pointerRests = new();
     private readonly BesideOpen besideOpen = new();
+
+    // What has been sent over between the two and is not answered yet.
+    private readonly CrossingLine crossing = new();
     private int chosenSlot;
     private bool faulty;
     private ulong screenAtMs;
@@ -285,15 +288,39 @@ public partial class Match
             return;
         }
 
-        foreach (var press in presses)
-        {
-            connection?.SendReliable(press);
-        }
+        Sends(presses);
 
         // It may land under a pointer that stands still.
         pointerRests.Shifted();
         stoops.Asked((long)Time.GetTicksMsec());
         GD.Print($"match: over from slot {spot}");
+    }
+
+    // All that fits out of what is open beside the bag, the ore's press first (GuiMatch.ToTakeAll). It lands in the bag, and the pointer is on the button.
+    private void TakeAll()
+    {
+        if (GuiMatch.ToTakeAll(sees) is not { Count: > 0 } presses)
+        {
+            return;
+        }
+
+        Sends(presses);
+        stoops.Asked((long)Time.GetTicksMsec());
+        GD.Print($"match: takes all, {presses.Count} presses");
+    }
+
+    // From here on they are on their way, also for a press that comes before the next picture.
+    private void Sends(IReadOnlyList<BesidePress> presses)
+    {
+        foreach (var press in presses)
+        {
+            connection?.SendReliable(press);
+        }
+
+        var now = (long)Time.GetTicksMsec();
+        crossing.Sent(presses, sees, now);
+        sees = sees with { IsCrossing = crossing.IsBusy(now), ComesOver = crossing.ComesOver(now) };
+        screenAtMs = 0;
     }
 
     private void Do(GuiDo does)
@@ -408,8 +435,8 @@ public partial class Match
     }
 
     // The button down on one square and up on another moves what lies there, sends it over to the other side, or asks whether it is to be
-    // thrown away; down and up on a button of the question answers it. Where things lie in the bag is the player's own, so nobody is told.
-    private void HandInBag(bool down, Vector2 at)
+    // thrown away; down and up on a button of the question answers it, on Take all takes all, and on a square with Shift sends it over. Where things lie in the bag is the player's own, so nobody is told.
+    private void HandInBag(bool down, Vector2 at, StackKeys with = StackKeys.None)
     {
         screenAtMs = 0;
         if (pointerRests.At is not null)
@@ -419,17 +446,33 @@ public partial class Match
 
         if (down)
         {
-            bagHand.Down(SlotUnderPointer, (long)Time.GetTicksMsec());
+            bagHand.Down(SlotUnderPointer, (long)Time.GetTicksMsec(), with);
             return;
         }
 
-        if (Spots.AnswerOf(bagHand.Clicked(SlotUnderPointer)) is { } answer)
+        // All three are asked at every release, so that nothing is held with the button up.
+        var clicked = bagHand.Clicked(SlotUnderPointer);
+        var square = bagHand.ClickedSquare(SlotUnderPointer);
+        var dragged = bagHand.Up(SlotUnderPointer);
+        if (Spots.AnswerOf(clicked) is { } answer)
         {
             Answer(answer);
             return;
         }
 
-        if (bagHand.Up(SlotUnderPointer) is not { } move)
+        if (clicked == Spots.TakeAll)
+        {
+            TakeAll();
+            return;
+        }
+
+        if (square is { } on && StackPress.Of(sees, on.Spot, on.With) == StackDo.Crosses)
+        {
+            Cross(on.Spot);
+            return;
+        }
+
+        if (dragged is not { } move)
         {
             return;
         }
@@ -646,6 +689,8 @@ public partial class Match
         Beside = besideOpen.Told,
         BesideAtMs = besideOpen.ToldAtMs,
         BesideSlots = besideOpen.Slots,
+        IsCrossing = crossing.IsBusy((long)now),
+        ComesOver = crossing.ComesOver((long)now),
         Slots = bagSlots.Look([.. thingsCarried.Where(t => t.Place == GearPlace.None)], oreCarried),
         ChosenSlot = chosenSlot,
         Things = crates.Seen,

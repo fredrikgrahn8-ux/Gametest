@@ -88,6 +88,7 @@ public static partial class GuiMatch
             Slots = inBag,
             ChosenSlot = sees.BagOpen && !isEmpty ? Choose(sees, null) : null,
             Beside = BesideOf(sees),
+            ComesOver = sees.ComesOver,
             HeldSlot = sees.BagOpen && sees.HeldSpot is { } held && LiesAt(sees, held) is not null ? held : null,
             ThrowsAway = sees.BagOpen && sees.AskedSpot is { } asked && GoesAway(sees, asked) is { } goes ? BagSlotHere.Of([goes], things)[0] : null,
             Coming = ComingOf(sees),

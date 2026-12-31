@@ -178,9 +178,9 @@ public class BesideTests
     {
         var state = GuiMatch.StateOf(Sees with { ChosenSlot = InBox });
         var shown = Shown(state).Where(i => i.Kind == GuiKind.Bag).ToList();
-        Assert.Equal(["Backpack", "Breaching tool", "The silo", "Ore", "Cutting torch", "Cassette", "Cutting torch"], shown.Select(i => i.Title));
-        Assert.Equal([null, 0, null, Spots.BoxFirst, InBox, InBox - 1, null], shown.Select(i => i.Slot));
-        Assert.Equal([false, false, true, true, true, true, false], shown.Select(i => i.IsBeside));
+        Assert.Equal(["Backpack", "Breaching tool", "The silo", "Take all", "Ore", "Cutting torch", "Cassette", "Cutting torch"], shown.Select(i => i.Title));
+        Assert.Equal([null, 0, null, Spots.TakeAll, Spots.BoxFirst, InBox, InBox - 1, null], shown.Select(i => i.Slot));
+        Assert.Equal([false, false, true, true, true, true, true, false], shown.Select(i => i.IsBeside));
         Assert.Equal([InBox], shown.Where(i => i.Chosen).Select(i => i.Slot));
         Assert.Equal(1, GuiNow.Things(shown));
 
@@ -188,6 +188,23 @@ public class BesideTests
         Assert.NotNull(Shown(new() { BagOpen = true, Beside = Box() })[0].Progress);
         Assert.Null(Shown(new() { BagOpen = true })[0].Progress);
     }
+
+    // The line that Alt brings tells of Shift only where there is another side.
+    [Fact]
+    public void WhatTheMouseDoesIsSaidWithTheSiloOpen()
+    {
+        Assert.Equal("Drag to move. Shift + click: straight over. You can only use what you carry.", Shown(Bag with { Beside = Box() })[0].Why);
+        Assert.Equal("Mouse: point, or drag to move. You can only use what you carry.", Shown(Bag)[0].Why);
+    }
+
+    [Theory]
+    [InlineData(RestStays.None, "")]
+    [InlineData(RestStays.TooHeavy, "too heavy")]
+    [InlineData(RestStays.NoSlot, "no free slot")]
+    [InlineData(RestStays.Along, "only two things go with you")]
+    [InlineData(RestStays.NoSlot | RestStays.Along, "no free slot|only two things go with you")]
+    [InlineData(RestStays.TooHeavy | RestStays.NoSlot | RestStays.Along, "too heavy|no free slot")]
+    public void WhyTheRestStaysIsAtMostTwoFacts(RestStays stays, string says) => Assert.Equal(says.Split('|', StringSplitOptions.RemoveEmptyEntries), GuiWords.WhyTheRestStays(stays));
 
     [Theory]
     [InlineData(0, true, "take 25 ore", "with this 6.0 kg")]

@@ -25,6 +25,8 @@ internal sealed partial class GuiLayout
         var boxLast = filled.Where(t => t.IsBeside).Select(t => Spots.BoxFirst - t.Slot!.Value).DefaultIfEmpty(0).Max();
         var room = sizes.BagRoom(at, width, LowestOfBag(at, width));
         var all = box is null ? BagPlaces.Alone(room, last, throws is not null) : BagPlaces.WithBox(room, last, boxLast, throws is not null);
+        var takesAll = bag.Find(t => t.Slot == Spots.TakeAll);
+        all = takesAll is null ? all : all.WithTakeAll(KeyWidth(takesAll.Title, GuiText.Key), sizes.KeyHeight(GuiText.Key));
         all = asks is null ? all : Asking(all, room, bag, asks);
         places = all;
 
@@ -33,7 +35,14 @@ internal sealed partial class GuiLayout
         Grid(all.Bag, string.Empty);
         if (box is not null && all.Box is { } beside)
         {
-            Words(GuiPart.Bag, "box heading", box.Title, beside.Left, all.BoxHead + (sizes.KeyHeight(GuiText.Key) / 2), GuiText.Heading);
+            var middle = all.BoxHead + (sizes.KeyHeight(GuiText.Key) / 2);
+            Words(GuiPart.Bag, "box heading", box.Title, beside.Left, middle, GuiText.Heading);
+            FactsInHeading(box.Facts, "stays ", beside.Left + Width(box.Title, GuiText.Heading), beside.Left + beside.Width, middle);
+            if (takesAll is not null)
+            {
+                Button(GuiPart.Bag, "button " + takesAll.Title, takesAll.Title, BoxOf(all, Spots.TakeAll).Position, pointsAt == Spots.TakeAll);
+            }
+
             Grid(beside, "box ");
         }
 
@@ -155,18 +164,22 @@ internal sealed partial class GuiLayout
         var middle = at.Y + (keyHeight / 2);
         Key(Part, "close", heading.Key, at, GuiText.Key, GuiTone.White);
         Words(Part, "heading", heading.Title, at.X + indent, middle, GuiText.Heading);
-        if (indent + Width(heading.Title, GuiText.Heading) + sizes.FactGap + FactsWidth(heading.Facts, GuiText.Small) <= width)
+        FactsInHeading(heading.Facts, "load ", at.X + indent + Width(heading.Title, GuiText.Heading), at.X + width, middle);
+    }
+
+    private void FactsInHeading(IReadOnlyList<string> facts, string name, float titleEnds, float right, float middle)
+    {
+        if (titleEnds + sizes.FactGap + FactsWidth(facts, GuiText.Small) <= right)
         {
-            FactsToTheRight(heading.Facts, "load ", at.X + width, middle);
+            FactsToTheRight(facts, name, right, middle);
             return;
         }
 
-        string[] each = [.. heading.Facts.SelectMany(f => f.Split(", "))];
+        string[] each = [.. facts.SelectMany(f => f.Split(", "))];
         var line = sizes.LineOf(GuiText.Small);
         foreach (var (fact, i) in each.Select((f, i) => (f, i)))
         {
-            var right = at.X + width - Width(fact, GuiText.Small);
-            Words(Part, "load " + i, fact, right, middle + (line * (i - ((each.Length - 1) / 2f))), GuiText.Small);
+            Words(GuiPart.Bag, name + i, fact, right - Width(fact, GuiText.Small), middle + (line * (i - ((each.Length - 1) / 2f))), GuiText.Small);
         }
     }
 

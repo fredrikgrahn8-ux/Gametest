@@ -953,6 +953,27 @@ public class CellBesideTests
         Assert.Equal(TookToTheBrim(room), Assert.Single(world.ToldTo<Emptied>(1)));
     }
 
+    // A second thing lies there that the bag has no room for and nobody asks for: that one is left, and the one on its way is not.
+    [Fact]
+    public void OnlyWhatIsOnItsWayIsNotSaidToBeLeft()
+    {
+        var world = Opened(100, 500);
+        world.Join(1, At, rows: [1, 2]);
+        world.Beside(1, BesideDo.In, Tool(1));
+        world.Run(3);
+        Assert.Equal(ThingRefusal.None, world.Beside(1, BesideDo.In, Locker.StockOf(1)[1].Id).Refusal);
+        world.Run(3);
+        world.Way = () => 5;
+
+        Assert.Null(world.Beside(1, BesideDo.Out, ore: 50).Told);
+        Assert.Equal(ThingRefusal.None, world.Beside(1, BesideDo.Out, Tool(1)).Refusal);
+        world.Run(30);
+
+        Assert.Equal([Tool(1)], world.Cell(1).CarriedBy(1));
+        Assert.Equal(1, Assert.Single(world.ToldTo<Emptied>(1)).ThingsLeft);
+        BothHave(world, 1, 150, 350);
+    }
+
     // Whichever of the two the ledger answers first, the player has and hears the same.
     [Theory]
     [InlineData(false)]

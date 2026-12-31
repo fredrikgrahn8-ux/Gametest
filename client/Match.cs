@@ -1890,6 +1890,7 @@ public partial class Match : Node3D
                 crates.ShowThings(things, OnGround);
                 break;
             case BackpackNow now when welcome is not null:
+                crossing.Take(now);
                 ShowBackpack(now);
                 break;
             case BesideNow told when welcome is not null:
@@ -1897,6 +1898,11 @@ public partial class Match : Node3D
                 screenAtMs = 0;
                 break;
             case DistressNow or BackpackNear or Emptied when welcome is not null:
+                if (message is Emptied came)
+                {
+                    crossing.Take(came);
+                }
+
                 says.Take(message, distress, (long)Time.GetTicksMsec());
                 break;
             case LeavingNow told when welcome is not null:
