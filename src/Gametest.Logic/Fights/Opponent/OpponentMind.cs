@@ -87,31 +87,27 @@ public static class OpponentMind
             now.Memory with { Marks = inside.Id, MarkSeenIn = now.Turn, TowardsCentiDegrees = towards, LooksSince = null });
     }
 
-    // Row 5. A look lasts its time, unless he notices somebody new. Whoever was noticed in the same turn as the one he looks at, and whoever he
-    // still hears, waits for the end of it. Those he sees come before those he hears, for of these he has no distance.
+    // Row 5. A look lasts its time, whoever else is noticed meanwhile: his own turning brings others into his view, and would else take him from the
+    // steps he turns for. They wait for the end of it, the earliest first, and are looked at then where they were last noticed. Of those
+    // from the same turn the ones he sees come first, the nearest of them before the others; of a sound he has no distance.
     private static (OpponentDoes, OpponentMemory)? Looks(Moment now)
     {
         var memory = now.Memory;
-        var isLooking = memory.LooksSince is { } since && !now.IsPast(since, now.Figures.LooksTurns);
-        var next = now.Others
-            .Where(o => now.Notices(o) && IsToBeLookedAt(o, memory.Knows.First(k => k.Id == o.Id)))
-            .OrderBy(o => now.IsInView(o) ? now.AwaySquared(o) : long.MaxValue).ThenBy(o => o.Id)
-            .FirstOrDefault();
-        if (next.Id != 0)
+        if (memory.LooksSince is { } since && !now.IsPast(since, now.Figures.LooksTurns))
         {
-            return BeginsToLook(now, next.Id, Towards(now.Sees.Self, next));
+            return (Stands(memory.TowardsCentiDegrees), memory);
         }
 
-        return isLooking ? (Stands(memory.TowardsCentiDegrees), memory) : null;
+        var next = memory.Knows
+            .Where(k => k.WaitsSince is not null)
+            .OrderBy(k => k.WaitsSince).ThenBy(k => AwaySquared(k.Id)).ThenBy(k => k.Id)
+            .FirstOrDefault();
+        return next.Id == 0 ? null : BeginsToLook(now, next.Id, next.TowardsCentiDegrees);
 
-        bool IsToBeLookedAt(OpponentOther other, OpponentKnows known)
+        long AwaySquared(int id)
         {
-            if (isLooking && (known.Since != now.Turn || memory.LooksSince == now.Turn))
-            {
-                return false;
-            }
-
-            return known.LookedIn is not { } looked || looked < known.Since || (now.Hears(other) && now.IsPast(looked, now.Figures.LooksAgainTurns));
+            var other = now.Others.FirstOrDefault(o => o.Id == id && now.IsInView(o));
+            return other.Id == 0 ? long.MaxValue : now.AwaySquared(other);
         }
     }
 
@@ -129,20 +125,23 @@ public static class OpponentMind
         return (new(OpponentGoes.Strolls, Back: false, Heading((long)to.XCm - from.XCm, (long)to.ZCm - from.ZCm), Marks: 0), memory);
     }
 
-    // What the turn tells of others goes into the memory before anything is asked.
+    // What the turn tells of others goes into the memory before anything is asked: also who is to be looked at. That is whoever has not been
+    // noticed for a while, and whoever is heard and has not been looked at for as long.
     private static Moment Noticing(Moment now)
     {
         var memory = now.Memory;
         var noticed = now.Others.Where(now.Notices).ToList();
-        var lately = memory.Knows.Where(k => !now.IsPast(k.NoticedIn, now.Figures.LooksAgainTurns)).ToList();
+        var lately = memory.Knows.Where(k => k.WaitsSince is not null || !now.IsPast(k.NoticedIn, now.Figures.LooksAgainTurns)).ToList();
         List<OpponentKnows> knows = [.. lately.Where(k => noticed.All(o => o.Id != k.Id))];
         foreach (var other in noticed)
         {
+            var towards = Towards(now.Sees.Self, other);
             var known = lately.FirstOrDefault(k => k.Id == other.Id);
-            knows.Add(known.Id != 0 ? known with { NoticedIn = now.Turn } : new(other.Id, Since: now.Turn, NoticedIn: now.Turn, LookedIn: null));
+            var isToBeLookedAt = known.Id == 0 || (now.Hears(other) && known.LookedIn is { } looked && now.IsPast(looked, now.Figures.LooksAgainTurns));
+            knows.Add(new(other.Id, now.Turn, towards, known.LookedIn, known.WaitsSince ?? (isToBeLookedAt ? now.Turn : null)));
             if (other.Id == (memory.Marks != 0 ? memory.Marks : memory.LooksAt))
             {
-                memory = memory with { TowardsCentiDegrees = Towards(now.Sees.Self, other) };
+                memory = memory with { TowardsCentiDegrees = towards };
             }
         }
 
@@ -156,7 +155,7 @@ public static class OpponentMind
             LooksAt = id,
             LooksSince = now.Turn,
             TowardsCentiDegrees = towards,
-            Knows = [.. now.Memory.Knows.Select(k => k.Id == id ? k with { LookedIn = now.Turn } : k)],
+            Knows = [.. now.Memory.Knows.Select(k => k.Id == id ? k with { LookedIn = now.Turn, WaitsSince = null } : k)],
         });
 
     private static OpponentDoes Stands(int heading, int marks = 0) => new(OpponentGoes.Stands, Back: false, heading, marks);

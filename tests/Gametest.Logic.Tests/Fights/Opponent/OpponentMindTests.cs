@@ -5,7 +5,7 @@ namespace Gametest.Logic.Tests.Fights.Opponent;
 
 /// <summary>
 /// The watch on the car's own round, by figures of the tests' own. Every place is said from the car's middle. The test plays the cell: he
-/// goes 17 cm a turn, and faces at once where he wants to.
+/// goes 17 cm a turn, and faces at once where he wants to, but where a test says how fast his body turns.
 /// </summary>
 public class OpponentMindTests
 {
@@ -246,16 +246,46 @@ public class OpponentMindTests
         static int LooksAt(params OpponentOther[] others) => new Watched(AllRound, OnTheWay).Next(others).HeadingCentiDegrees;
     }
 
-    // Steps are answered at once, also while he looks at somebody else; and that one has had its look.
+    // A body turns 30 degrees a turn, and one who stands outside comes into view on the way to the steps. The steps are what he turned for:
+    // he comes to face them and looks for the whole time, and then at the other, also when that one is out of his view again by then.
+    [Theory]
+    [InlineData(180)]
+    [InlineData(120)]
+    public void WhoComesIntoViewOnTheWayDoesNotTakeTheLook(int seesDegrees)
+    {
+        var watch = new Watched(Ours with { SeesDegrees = seesDegrees }, OnTheWay) { TurnsAtMost = 3_000 };
+        var (steps, stands) = (Other(1_500, -5_500, Pace.Walk), Other(-3_594, -284) with { Id = 3 });
+        Assert.Equal(OpponentGoes.Strolls, new Watched(Ours, OnTheWay).Next(stands).Goes); // he has his back to it
+        LooksInTurn(watch, 30, _ => [steps, stands], steps, stands);
+    }
+
+    // The two at once: first the one he sees, and the steps are not forgotten.
     [Fact]
-    public void ANewOneTurnsHimFromTheOneHeLooksAt()
+    public void ABodyThatTurnsLooksAtTwoAtOnceOneAfterTheOther()
+    {
+        var watch = new Watched(Ours, OnTheWay) { TurnsAtMost = 3_000 };
+        var (steps, stands) = (Other(1_500, -5_500, Pace.Walk), Other(1_300, 6_000) with { Id = 3 });
+        LooksInTurn(watch, 30, _ => [steps, stands], stands, steps);
+    }
+
+    // Whoever is noticed while he looks at somebody else waits for the end of it, the first noticed first, however near the later one is, and also
+    // when nothing has been noticed of that one since; for longer than he remembers anybody else.
+    [Fact]
+    public void WhoIsNoticedDuringALookIsLookedAtAfterIt()
+    {
+        var watch = new Watched(Ours with { LooksTurns = 60 }, OnTheWay);
+        var (first, early, late) = (Other(1_300, 6_000), Other(1_500, -5_500, Pace.Walk) with { Id = 9 }, Other(4_000, -2_000, Pace.Walk) with { Id = 2 });
+        LooksInTurn(watch, 60, i => i is 5 or 20 ? [first, early] : i == 10 ? [late, first] : [first], first, early, late);
+    }
+
+    // So does one whom he has looked at, and hears when it is time again.
+    [Fact]
+    public void WhoIsHeardAgainDuringALookIsLookedAtAfterIt()
     {
         var watch = new Watched(Ours, OnTheWay);
-        var (first, second) = (Other(1_300, 6_000), Other(1_500, -5_500, Pace.Walk) with { Id = 3 });
-        Assert.All(watch.Go(10, _ => [first]), d => Assert.Equal(OpponentGoes.Stands, d.Goes));
-        var way = watch.WayTo(second);
-        Assert.All(watch.Go(30, _ => [first, second]), d => Assert.Equal((OpponentGoes.Stands, way), (d.Goes, d.HeadingCentiDegrees)));
-        Assert.All(watch.Go(40, _ => [first, second]), d => Assert.Equal(OpponentGoes.Strolls, d.Goes));
+        var (steps, seen) = (Other(1_500, -5_500, Pace.Walk), Other(1_300, 6_000) with { Id = 3 });
+        watch.Go(90, _ => [steps]);
+        LooksInTurn(watch, 30, i => i is < 9 or > 15 ? [seen] : [seen, steps], seen, steps);
     }
 
     // He stands at a post until a turn that is settled when he comes there: what he looks at meanwhile is in that time.
@@ -486,6 +516,24 @@ public class OpponentMindTests
         Assert.Equal(new Watched(Ours, from).Go(60, _ => []), watch.Go(60, _ => [it]));
     }
 
+    // He looks at each for so many turns, body and all, and goes on.
+    private static void LooksInTurn(Watched watch, int turns, Func<int, OpponentOther[]> told, params OpponentOther[] looksAt)
+    {
+        var i = 0;
+        foreach (var it in looksAt)
+        {
+            var way = watch.WayTo(it);
+            for (var n = 0; n < turns; n++)
+            {
+                var does = watch.Next(told(i++));
+                Assert.Equal((it.Id, n, OpponentGoes.Stands, way, 0), (it.Id, n, does.Goes, does.HeadingCentiDegrees, does.Marks));
+                Assert.True(n < 6 || watch.Self.HeadingCentiDegrees == way);
+            }
+        }
+
+        Assert.Equal(OpponentGoes.Strolls, watch.Next(told(i)).Goes);
+    }
+
     // Three who come and go for 2 000 turns, by whole numbers alone; the second is behind something now and then, and the third lies there for a while.
     private static List<OpponentDoes> Scripted(bool turned)
     {
@@ -536,6 +584,9 @@ public class OpponentMindTests
 
         public bool IsHit { get; init; }
 
+        // How far his body turns in a turn, in hundredths of a degree.
+        public int TurnsAtMost { get; init; } = 18_000;
+
         public OpponentMemory Memory { get; private set; } = OpponentMemory.Begins(Start);
 
         public RoundSpot Spot => RoundWalk.Nearest(Round, Self.XCm, Self.ZCm);
@@ -549,7 +600,7 @@ public class OpponentMindTests
             Assert.NotEqual(OpponentGoes.Jogs, does.Goes);
             Assert.InRange(does.HeadingCentiDegrees, -17_999, 18_000);
             Memory = memory;
-            Self = Self with { HeadingCentiDegrees = does.HeadingCentiDegrees, Marked = does.Marks };
+            Self = Self with { HeadingCentiDegrees = Turned(does.HeadingCentiDegrees), Marked = does.Marks };
             if (does.Goes == OpponentGoes.Strolls)
             {
                 var (xCm, zCm) = RoundWalk.At(Round, RoundWalk.Step(Round, memory.Spot, 17, does.Back, stopsAtPosts: true));
@@ -558,6 +609,13 @@ public class OpponentMindTests
 
             Turn++;
             return does;
+        }
+
+        private int Turned(int to)
+        {
+            var way = (to - Self.HeadingCentiDegrees + 54_000) % 36_000 - 18_000;
+            var heading = Self.HeadingCentiDegrees + Math.Clamp(way, -TurnsAtMost, TurnsAtMost);
+            return heading > 18_000 ? heading - 36_000 : heading <= -18_000 ? heading + 36_000 : heading;
         }
 
         public List<OpponentDoes> Go(int turns, Func<int, OpponentOther[]> others) => [.. Enumerable.Range(0, turns).Select(i => Next(others(i)))];

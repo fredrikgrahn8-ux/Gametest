@@ -35,9 +35,13 @@ public sealed record OpponentMemory
     public static OpponentMemory Begins(uint turn) => new() { AtPostSince = turn };
 }
 
-/// <summary>What the opponent remembers of one whom he has noticed. It is forgotten when he has not noticed that one for as long as he looks again after.</summary>
+/// <summary>
+/// What the opponent remembers of one whom he has noticed. It is forgotten when he has not noticed that one for as long as he looks again
+/// after, but not before he has looked at one who waits for it.
+/// </summary>
 /// <param name="Id">The other's number.</param>
-/// <param name="Since">The turn he noticed the other in, after not having done so for a while.</param>
 /// <param name="NoticedIn">The turn he last noticed the other in.</param>
+/// <param name="TowardsCentiDegrees">The way to the other then, in hundredths of a degree.</param>
 /// <param name="LookedIn">The turn he last began to look at the other, null for not yet.</param>
-public readonly record struct OpponentKnows(int Id, uint Since, uint NoticedIn, uint? LookedIn);
+/// <param name="WaitsSince">The turn from which the other is to be looked at, null when that is done.</param>
+public readonly record struct OpponentKnows(int Id, uint NoticedIn, int TowardsCentiDegrees, uint? LookedIn, uint? WaitsSince);
