@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Runtime.CompilerServices;
+using Gametest.Logic.Fights.Opponent;
 
 namespace Gametest.Logic.Fights;
 
@@ -72,6 +73,9 @@ public sealed record FightFigures
 
     /// <summary>The figures of each ability: every ability there is, and no other. What is handed in is copied.</summary>
     public required IReadOnlyDictionary<FightAbility, FightAbilityFigures> Abilities { get; init => field = Whole(value); }
+
+    /// <summary>The figures of the one who keeps watch and fights where one practises; null where nobody has said any. The fight itself never asks.</summary>
+    public OpponentFigures? Opponent { get; init; }
 
     /// <summary>The figures of an ability, or null for a number nobody knows.</summary>
     /// <param name="ability">The ability.</param>

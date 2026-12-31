@@ -1,0 +1,34 @@
+namespace Gametest.Logic.Fights.Opponent;
+
+/// <summary>What the opponent knows of himself, as anybody does.</summary>
+/// <param name="XCm">Where he is, in the world's centimetres.</param>
+/// <param name="ZCm">Where he is, in the world's centimetres.</param>
+/// <param name="HeadingCentiDegrees">Which way he faces, in hundredths of a degree; 0 is towards -z and 9 000 towards +x.</param>
+/// <param name="IsDown">Whether he lies.</param>
+/// <param name="OnlyWalks">Whether he can only walk just now.</param>
+/// <param name="LockPercent">His lock on the one he has marked, 0 to 100.</param>
+/// <param name="Marked">Whom he has marked by the rules, 0 for nobody. It may be another than the one he wants marked (<see cref="OpponentDoes.Marks"/>).</param>
+public readonly record struct OpponentSelf(int XCm, int ZCm, int HeadingCentiDegrees, bool IsDown, bool OnlyWalks, int LockPercent, int Marked);
+
+/// <summary>
+/// What the opponent is told of another, no more than a person in his place. Of one who is not seen there is only the direction and the
+/// pace: the place is then a point ten metres off in that direction.
+/// </summary>
+/// <param name="Id">The other's number, never 0.</param>
+/// <param name="IsSeen">Whether the other can be seen from where he is; else the other is only heard. Which way he faces is not asked here.</param>
+/// <param name="XCm">Where the other is, in the world's centimetres.</param>
+/// <param name="ZCm">Where the other is, in the world's centimetres.</param>
+/// <param name="Pace">How fast the other goes.</param>
+/// <param name="GoesFromHim">Whether the other goes away from him.</param>
+/// <param name="IsDown">Whether the other lies.</param>
+/// <param name="LocksHim">Whether he is warned of a lock that the other has on him.</param>
+/// <param name="TakesAimAtHim">Whether the other takes aim at him.</param>
+public readonly record struct OpponentOther(
+    int Id, bool IsSeen, int XCm, int ZCm, Pace Pace, bool GoesFromHim, bool IsDown, bool LocksHim, bool TakesAimAtHim);
+
+/// <summary>Everything the opponent's mind is handed in a turn.</summary>
+/// <param name="Turn">The turn. It may be the same as the last, or some turns later.</param>
+/// <param name="Self">Himself, now.</param>
+/// <param name="IsHit">Whether he has been hit since he was last asked.</param>
+/// <param name="Others">All he is told of, in any order.</param>
+public sealed record OpponentSees(uint Turn, OpponentSelf Self, bool IsHit, IReadOnlyList<OpponentOther> Others);

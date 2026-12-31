@@ -33,6 +33,10 @@ internal static class OurFight
             "controlledBurst": { "kind": "action", "harm": 21, "heat": 9, "recoverySeconds": 0 },
             "coveringFire": { "kind": "heavy", "aimSeconds": 0.6, "harm": 100, "heat": 25, "recoverySeconds": 5.5, "onlyWalksSeconds": 1.5, "onlyWalksRestSeconds": 1.5 },
             "coolingPulse": { "kind": "reply", "harm": 0, "heat": -20, "recoverySeconds": 9, "goesWhenOverheated": true }
+          },
+          "opponent": {
+            "post": { "standsSeconds": 5, "seesDegrees": 180, "looksSeconds": 3, "looksAgainSeconds": 10, "raisesWithinMetres": 30, "lowersBeyondMetres": 33, "keepsWithinMetres": 25 },
+            "grades": { "first": { "seesLateSeconds": 0.9 } }
           }
         }
         """;
