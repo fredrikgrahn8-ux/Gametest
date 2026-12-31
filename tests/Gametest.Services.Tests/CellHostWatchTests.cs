@@ -167,8 +167,36 @@ public class CellHostWatchTests
             where T : IMessage => server.Told<T>();
     }
 
-    // As in fight-car: two meet, one shoots the other down, who stands up, and leaves. What each is told is what it was before anybody kept watch
-    // anywhere.
+    // Where there is one server for the whole place, as where one practises: it falls with everybody on it, and he is born in the next before any
+    // of them is there. Whoever comes from the save may still have him where he was, many metres from his post, and is told that that one has gone.
+    [Fact]
+    public async Task WhoComesFromAFallenServerIsToldThatTheOldOneHasGone()
+    {
+        var saves = new MemorySaveStore();
+        await using (var fell = New(AtTheCar, saves: saves))
+        {
+            await fell.UntilAsync(() => fell.Log.Contains("watch: born"));
+            fell.Join(Outside);
+            await fell.UntilAsync(() => fell.Saves.Any(s => s.Players.Length == 1) && fell.Told<Positions>().Any(p => p.Others.Any(o => o.State.ZCm > AtTheCar.FirstPost.ZCm + 100)));
+            Assert.Empty(fell.Told<PlayerLeft>());
+        }
+
+        await using var next = New(AtTheCar, server: 2, owners: (1, 1), saves: saves);
+        next.TakesOverFrom(1);
+        await next.UntilAsync(() => next.Log.Contains("watch: born") && next.Log.Any(l => l.StartsWith("loads the save of cell server 1: ", StringComparison.Ordinal)));
+        next.IsGiven();
+        next.Send(PlayerState.Of(50, Outside, false, false, 0));
+        await next.UntilAsync(() => next.Told<Positions>().Any(p => p.Others.Length == 1));
+
+        Assert.Contains("took up 1 from the save", next.Log);
+        Assert.Equal([Watch.Id], next.Told<PlayerLeft>().Select(l => l.PlayerId));
+        var told = next.Told<IMessage>().ToList();
+        Assert.True(told.FindIndex(m => m is PlayerLeft) < told.FindIndex(m => m is Rarely { PlayerId: Watch.Id }));
+    }
+
+    // As in fight-car: two meet, one shoots the other down, who stands up, and leaves. Without him the kinds of messages that must arrive come in the
+    // order that they came in before anybody kept watch anywhere, the others are of the same kinds, and the log says the same. What is in a message,
+    // how often each is sent, the load figures, the report and the saves are not compared here.
     [Fact]
     public async Task AWorldWithoutHimSendsWhatItSent()
     {
@@ -218,7 +246,7 @@ public class CellHostWatchTests
         return server;
     }
 
-    private static OneCellServer New(WatchWorld? watch, int server = 1, (int West, int East)? owners = null, bool outpost = false, bool ledgerTrial = false, string? json = null)
+    private static OneCellServer New(WatchWorld? watch, int server = 1, (int West, int East)? owners = null, bool outpost = false, bool ledgerTrial = false, string? json = null, MemorySaveStore? saves = null)
     {
         json ??= Deadly;
         var isAtTheCar = watch != AtTheLine;
@@ -230,6 +258,6 @@ public class CellHostWatchTests
             Trial = new(new TrialRules(10, 14), place => place == Watch.Place - 1 && watch is not null ? watch.FirstPost : Outside),
             Watch = watch,
         };
-        return new(new MemorySaveStore(), new MemoryLedgerStore(), server, owners, keepsWorld: false, cell: cell, ledgerTrial: ledgerTrial, border: isAtTheCar ? -150_000 : LineXCm);
+        return new(saves ?? new MemorySaveStore(), new MemoryLedgerStore(), server, owners, keepsWorld: false, cell: cell, ledgerTrial: ledgerTrial, border: isAtTheCar ? -150_000 : LineXCm);
     }
 }

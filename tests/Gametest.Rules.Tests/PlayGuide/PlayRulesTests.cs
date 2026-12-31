@@ -256,8 +256,45 @@ public class PlayRulesTests
     {
         Assert.Equal("cross", PlayRules.Cross);
         Assert.Empty(PlayRules.Check(PlaySample.With(t => t.Steps()[Close]!["use"] = PlayRules.Cross), PlaySample.Files));
-        Broken("does not end with the shared steps \"close\" or \"cross\"", t => t.Steps()[Close]!["use"] = "way-in");
+        Broken("does not end with the shared steps \"close\", \"cross\" or \"close-alone\"", t => t.Steps()[Close]!["use"] = "way-in");
         Assert.All(["close", "cross"], name => Assert.Contains($"\"{name}\": [", ClientProject.RepoFile("plays", "shared.json"), StringComparison.Ordinal));
+    }
+
+    // "Start alone" gives one window, which has the keys all the time: it is neither left nor right, and there is no other to go to.
+    [Fact]
+    public void TheOnlyWindowHasTheControlsAllTheTime()
+    {
+        void Alone(JsonNode t)
+        {
+            t.Steps()[0] = Line("""{ "in": "powershell", "do": "kör.", "run": "$PLAY" }""");
+            t.Steps()[Work]!["in"] = "alone";
+            t.Steps()[Work]!["holds"] = new JsonArray();
+            t.Steps()[Work]!["up"] = new JsonArray("F");
+            t.Steps()[HandOver] = Line("""{ "in": "alone", "do": "tryck [Q] och [Enter]." }""");
+            t.Steps()[Look]!["in"] = "alone";
+            t.Steps()[Close]!["use"] = PlayRules.CloseAlone;
+            t.AsObject().Remove("untried");
+            t["starts"]![0]!["tried"]![0]!["system"] = "Windows";
+        }
+
+        void Shared(JsonNode s) => s[PlayRules.CloseAlone] = new JsonArray(Line("""{ "in": "alone", "do": "klicka på krysset." }"""));
+
+        var test = PlaySample.With(Alone, Shared);
+        Assert.Empty(PlayRules.Check(test, PlaySample.Files));
+        Assert.Contains("<b>Spelet</b>: läs.", Page.Html(test), StringComparison.Ordinal);
+        Broken("[Z] is not in the client's input map", t => { Alone(t); t.Steps()[Look]!["do"] = "tryck [Z]."; }, Shared);
+        Broken("does not say how [F] ends", t => { Alone(t); t.Steps()[Work]!.AsObject().Remove("up"); }, Shared);
+        Broken("uses the game's windows, but has no preset", t => { Alone(t); t["starts"]![0]!.AsObject().Remove("preset"); }, Shared);
+        Broken("does not end with the shared steps \"close\", \"cross\" or \"close-alone\"", t => { Alone(t); t.Steps().RemoveAt(Close); }, Shared);
+        Assert.Contains($"\"{PlayRules.CloseAlone}\": [", ClientProject.RepoFile("plays", "shared.json"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void APictureIsADrawingInPlays()
+    {
+        Broken("the picture plays/no-such.svg is not in the repository", t => t.Steps()[Look]!["picture"] = "plays/no-such.svg");
+        Broken("the picture cluster/fight.json is not plays/<name>.svg", t => t.Steps()[Look]!["picture"] = "cluster/fight.json");
+        Broken("the picture plays/../x.svg is not plays/<name>.svg", t => t.Steps()[Look]!["picture"] = "plays/../x.svg");
     }
 
     [Fact]

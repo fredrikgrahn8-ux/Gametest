@@ -63,7 +63,11 @@ public sealed partial class PlayFiles
             throw new InvalidDataException($"{name} is not there");
         }
 
-        return Parse(pull, Text(name), Text("plays/shared.json"));
+        var test = Parse(pull, Text(name), Text("plays/shared.json"));
+        return test with { Starts = [.. test.Starts.Select(s => s with { Steps = [.. s.Steps.Select(Drawn)] })] };
+
+        // One that is not there is for the rules to say.
+        PlayStep Drawn(PlayStep step) => step.Picture is { } picture && Exists(picture) ? step with { Drawn = Text(picture) } : step;
     }
 
     /// <summary>Reads a play test from its text, as <see cref="Read"/>.</summary>
@@ -141,7 +145,7 @@ public sealed partial class PlayFiles
             var where = e.Path is { Length: > 1 } path ? $" at {path}" : string.Empty;
             var line = e.LineNumber is { } n ? $", line {n + 1}" : string.Empty;
             var what = e.Path?.EndsWith(".in", StringComparison.Ordinal) == true || e.Path?.EndsWith(".to", StringComparison.Ordinal) == true
-                ? "a step names one window. Write one of \"first\", \"second\", \"both\", \"server\", \"powershell\", \"page\", \"github\" and \"chat\", and not a list; make two steps for two windows."
+                ? "a step names one window. Write one of \"first\", \"second\", \"both\", \"alone\", \"server\", \"powershell\", \"page\", \"github\" and \"chat\", and not a list; make two steps for two windows."
                 : e.Message;
             throw new InvalidDataException($"{name} is not in the form{where}{line}: {what}", e);
         }

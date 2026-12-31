@@ -241,6 +241,18 @@ public sealed partial class Cell
     /// <returns>True when it is he, whether he is here or not.</returns>
     public bool IsWatch(int playerId) => playerId == Fights.Watch.Id && Watch is not null;
 
+    /// <summary>
+    /// What one is told who has just been taken up from a save made before the one who keeps watch was born here, or in that turn: that the one
+    /// he had in sight until then has gone. At the birth itself he was not here to be told (<see cref="KeepWatch"/>), as when the only server
+    /// fell with everybody on it.
+    /// </summary>
+    /// <param name="playerId">The player.</param>
+    /// <returns>The leave message; null for anybody else, and while nobody keeps watch here.</returns>
+    public PlayerLeft? WatchBeforeTo(int playerId) =>
+        members.ContainsKey(playerId) && members.ContainsKey(Fights.Watch.Id) && SavedAgeOf(playerId) is { } age && Turn - age <= watchBornIn
+            ? new(Fights.Watch.Id)
+            : null;
+
     // The fighter of one who comes here, from a save or a hand-over. A mark is by number: one from before the one who keeps watch was
     // born here is on whoever kept it before him, somewhere else, and it is let go. That goes for the turn he was born in too, for nobody
     // had seen him then. Of a hand-over that goes again nobody knows which of them its sender still saw, so there it is always let go.
