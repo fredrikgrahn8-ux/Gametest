@@ -269,13 +269,23 @@ public class OpponentMindTests
     }
 
     // Whoever is noticed while he looks at somebody else waits for the end of it, the first noticed first, however near the later one is, and also
-    // when nothing has been noticed of that one since; for longer than he remembers anybody else.
+    // when nothing has been noticed of that one since.
     [Fact]
     public void WhoIsNoticedDuringALookIsLookedAtAfterIt()
     {
         var watch = new Watched(Ours with { LooksTurns = 60 }, OnTheWay);
         var (first, early, late) = (Other(1_300, 6_000), Other(1_500, -5_500, Pace.Walk) with { Id = 9 }, Other(4_000, -2_000, Pace.Walk) with { Id = 2 });
-        LooksInTurn(watch, 60, i => i is 5 or 20 ? [first, early] : i == 10 ? [late, first] : [first], first, early, late);
+        LooksInTurn(watch, 60, i => i is 5 or 20 ? [first, early] : i is 10 or 30 ? [late, first] : [first], first, early, late);
+    }
+
+    // But for no longer than he remembers anybody: here 110 turns have gone when it would be the last one's turn, and he remembers for 100.
+    [Fact]
+    public void WhoWaitsLongerThanHeRemembersIsForgotten()
+    {
+        var watch = new Watched(Ours with { LooksTurns = 60 }, OnTheWay);
+        var (first, early, late) = (Other(1_300, 6_000), Other(1_500, -5_500, Pace.Walk) with { Id = 9 }, Other(4_000, -2_000, Pace.Walk) with { Id = 2 });
+        LooksInTurn(watch, 60, i => i is 5 or 20 ? [first, early] : i == 10 ? [late, first] : [first], first, early);
+        Assert.DoesNotContain(watch.Memory.Knows, k => k.Id == late.Id);
     }
 
     // So does one whom he has looked at, and hears when it is time again.

@@ -88,8 +88,9 @@ public static class OpponentMind
     }
 
     // Row 5. A look lasts its time, whoever else is noticed meanwhile: his own turning brings others into his view, and would else take him from the
-    // steps he turns for. They wait for the end of it, the earliest first, and are looked at then where they were last noticed. Of those
-    // from the same turn the ones he sees come first, the nearest of them before the others; of a sound he has no distance.
+    // steps he turns for. They wait for the end of it, the earliest first, and are looked at then where they were last noticed, unless that is so
+    // long ago that he has forgotten them. Of those from the same turn the ones he sees come first, the nearest of them before the others; of a
+    // sound he has no distance.
     private static (OpponentDoes, OpponentMemory)? Looks(Moment now)
     {
         var memory = now.Memory;
@@ -131,7 +132,7 @@ public static class OpponentMind
     {
         var memory = now.Memory;
         var noticed = now.Others.Where(now.Notices).ToList();
-        var lately = memory.Knows.Where(k => k.WaitsSince is not null || !now.IsPast(k.NoticedIn, now.Figures.LooksAgainTurns)).ToList();
+        var lately = memory.Knows.Where(k => !now.IsPast(k.NoticedIn, now.Figures.LooksAgainTurns)).ToList();
         List<OpponentKnows> knows = [.. lately.Where(k => noticed.All(o => o.Id != k.Id))];
         foreach (var other in noticed)
         {

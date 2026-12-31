@@ -37,7 +37,7 @@ public sealed record OpponentMemory
 
 /// <summary>
 /// What the opponent remembers of one whom he has noticed. It is forgotten when he has not noticed that one for as long as he looks again
-/// after, but not before he has looked at one who waits for it.
+/// after, also when that one still waits for a look.
 /// </summary>
 /// <param name="Id">The other's number.</param>
 /// <param name="NoticedIn">The turn he last noticed the other in.</param>
