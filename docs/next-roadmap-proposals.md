@@ -33,8 +33,7 @@ concept has taken a row in, the row moves to *Done since*.
 | A thing can be thrown away for good, after a question that only a click can confirm | The same reply on #165, 27 December 2026 | 3.5 (where does the thing end?), perhaps | Yes, #173 |
 | Players trade in one window: both lay things in and both press a button that turns green. A gift is a trade with one side empty. No trade in a fight | Said in the conversation on 27 December 2026 | 7.3 or 8, perhaps | No |
 | When the silo is fully open nothing moves to the players by itself: it stands open and each takes what they want | [The owner's reply on #173](https://github.com/fredrikgrahn8-ux/Gametest/pull/173#issuecomment-8163616839), 28 December 2026 | 3.8, perhaps | No |
-| One can turn the view and look around while holding the work button. The new words for the concept are approved | Said in the conversation on 28 December 2026 | 3.8, *Hold to work, release to look around* | No |
-| A weapon cannot be drawn while one is busy with something: a person in town, a box, the bank, the silo, the board or a trade | Said in the conversation on 28 December 2026 | 3.7 or 3.8, perhaps | No |
+| A weapon cannot be drawn while one is busy with something: a person in town, a box, the bank, the silo, the board or a trade | Said in the conversation on 28 December 2026 | 3.7 or 3.8, perhaps. 3.8 says only "Whoever releases can listen or draw a weapon"; no line says the rule as a whole | Yes, #179: nothing is fired at the silo, and in town no shot goes. The trade window is not built |
 | *Covering Fire* slows whoever it hits to a walk for three seconds. The owner doubted that every heavy shot of every weapon should slow, so which others do is asked for each. One who was just slowed cannot be slowed again at once | Said in the conversation on 29 December 2026 | 3.7 | No |
 | One fires at a walk and a jog, not at a run. At a run the only shots are the pistol's two small ones | Said in the conversation on 26 December 2026 | 3.7, *One fights on the move* | Partly, #174: a run is refused; the pistol is not built |
 | Something high stops every shot. Something low helps the one who stands close behind it | Said in the conversation on 26 December 2026 | 3.7, *Cover holds, and protects by what it is*, perhaps | Partly: high things stop every shot; what low things take is not built |
@@ -72,6 +71,17 @@ Listed so that they are not lost. Each is a question for the owner when the next
 
 | What it means in the game | Where it was found |
 |---|---|
+| A window started alone, without a second one, opens at 1152 by 648 and is not placed; for an evening that is small | combat part 6, not merged yet |
+| When the other one takes aim with the long burst, the body alone does not show it at 20 m: the words carry the warning. When they are not marked, one's own head also hides them. A stance down on one knee, and what to do about the camera and one's own head, were named for later | combat part 5b, not merged yet |
+| The cable's hanging lines break up, and the planet looks smeared beside the rest. Both are the game's own look | the still scene of the silo, 30 December 2026 |
+| The earth heaps at the silo's legs go black in its shadow and look like holes on plain sand (`highland_ground.gdshaderinc`, about line 402) | the still scene of the silo, 30 December 2026 |
+| When only some of a pile of cells would fit, the pile's line still gives the charge of the whole pile | the silo as a box, #173 |
+| In a world without the fight, after a click that the server refuses, the old mark stays on the screen for up to a second, and 1 then fires at it without a sound | the mouse, #177 |
+| Seeing and hearing the burst: where cover ends, one's own line stops at the thing while the other one still sparks; a shot at a mark that is not yet answered has a flash and no line; the puff of a spent suit sits over the head; two unseen shooters in one picture are one bang; a first look up to a second late gives a burst with no flash; a hurt body that comes into sight can be heard to lose its suit | combat part 4b (#175) |
+| Words and signs in the fight that come late or are hidden: while one aims, the aim's words hide the sparks of a graze from the right; in a great crowd a far shot at oneself can lose its light to a near one; in a world with the call for help, "You are down" comes late | combat part 4b (#175) |
+| Turning the camera past a certain angle during one's own burst makes the flash jump between its two forms | combat part 5a, not merged yet |
+| Once the long burst has done something, all nine of its lines go all the way, also through what the one aimed at has since stepped behind | combat part 5b, not merged yet; combat part 10 is about cover |
+| The warning of the long burst: the tone does not say at whom it is aimed; an alarm lowers it; an aim that is let go of for being late says "No clear shot"; and while a hand-over between two servers is held, the one aimed at may not be warned before the burst | combat part 5b, not merged yet |
 | Fog should break a lock, and the helmet's "notices you" line ignores night and weather | #72 (batch 16); still left (`docs/steps.md`, F2) |
 | Traces are kept by each cell server for itself, so a border or a taken-over server breaks a trail | #73 (batch 17) |
 | The crate's label shows through the ground within 30 m | #77 (batch 20) |
@@ -92,13 +102,16 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | The words at the top of the screen lie over the frame of the one who is marked, when the camera looks steeply down on somebody far off | the weapon rule's two windows |
 | For about half a second after the work is let go the others see the weapon at the eye with the torch still in the other hand | the weapon rule's two windows |
 | Whoever holds F at a step another is at sees himself cut with a torch; the others see him stand there with empty hands, which is what the server counts | the weapon rule's two windows |
-| Mouse controls, not merged yet: one Esc with the log-out card up also drops a held thing; a click counts while the right button is still held from a press on a window | the mouse's reviews |
-| Mouse controls, not merged yet: with two backpacks in reach E takes the nearest; with a thing marked, a held E does not go on to one's own next step | the mouse's reviews |
+| Mouse controls: one Esc with the log-out card up also drops a held thing; a click counts while the right button is still held from a press on a window | the mouse's reviews |
+| Mouse controls: with two backpacks in reach E takes the nearest; with a thing marked, a held E does not go on to one's own next step | the mouse's reviews |
 
 ### Server and saves
 
 | What it means in the game | Where it was found |
 |---|---|
+| One who is handed over between two servers is missing from the new side's picture for 1 to 3 turns, body, line and spark. Proposed: keep them shown until they are taken up | combat part 7, the first task, not merged yet |
+| One who did not fall and then crosses to a server that never saw the fallen one lie there can have their keys lit up to 7 seconds early | found in combat part 5b; the cause is older, in the message of the practice world |
+| If one server ever had more shots, or a larger harm, to tell its neighbour in one turn than a message may hold, the neighbour would refuse the whole list. Today's figures are far from that, and nothing holds them back before they are sent | combat part 4a (#174) |
 | A player outside the world's edge makes their cell server throw | #71 (batch 15) |
 | There are two known ways for a changed client to gain, noted privately. To mend before play against strangers | found while building |
 | In a rare case a saved place is lost for one who has logged out; if the database is away and the same player leaves twice, only the first is kept | #170 (logging out) |
@@ -113,7 +126,8 @@ Listed so that they are not lost. Each is a question for the owner when the next
 
 | What it means in the game | Where it was found |
 |---|---|
-| A test of one who leaves reads the new route before it is sent; it should wait for it (`LeftForSomeoneElsesPlayerKeepsTheirHandOver`) | #175's run on GitHub |
+| Nobody has seen the flash, the line or one's own sparks on a body in a combat suit: no preset has both a fight and the suits | combat part 4b (#175) |
+| A test of one who leaves reads the new route before it is sent; it should wait for it (`LeftForSomeoneElsesPlayerKeepsTheirHandOver`). It fell once more on 30 December 2026 (`isHeld: False`, job sonarqube, "The collection was empty" at line 391) and passed when run again; the same code passed in the job build. Read, not reproduced: a race in the test, not in the server, which writes its log line and publishes the report before the queued route, while the test waits for the first two and asks at once for the route. The mend, one line, is to be made in the silo's pull request | #175's run on GitHub, and run 52834061731 |
 | `TheHostTellsSavesAndBooksNothing` failed once when all tests ran together | found while building |
 | Some tests of the world server wait a fixed 50 ms (`QueuedAsync`) and fall on a slow machine | combat part 4 |
 | No test holds the order in which the bank locks its rows, which keeps two bookings from blocking each other | found while building |
@@ -126,13 +140,14 @@ Listed so that they are not lost. Each is a question for the owner when the next
 
 | What it means in the game | Where it was found |
 |---|---|
+| `docs/steps.md`, *Two stops in F*, names the stop after F27 and not the first stop inside F27, which is the third milestone | #181 |
 | The weekly run of 28 December 2026 was cut off by its time limits (mutation testing at 60 minutes, the planted faults at 90), since the rule library has grown threefold since 22 December 2026. The limits were raised by the owner's hand on 29 December 2026, to 300 minutes for each of the two jobs; a run by hand was started the same day, and its result is not known yet. Later, drill 11 could test only its own two files | the weekly run |
 | The carbine's sheets, the frozen measures and the scene pictures guard only the first carbine and the old look. A plan of its own is being written, by the owner's yes of 29 December 2026 | the review of 29 December 2026 |
 | The scene picture check has failed by itself more than once, on `main` too. One cause was mended on 27 December 2026; whether it was the only one is not known | #158 |
 | The plan of the outpost calls north what the game's compass calls south, so a guide can send a player the wrong way | #158 (part 14 of the evening) |
 | A mend for a crash at start in the engine's library is ready on a branch and not taken in; the advice is to wait | the start crash |
 | Two small faults in what the check of the body's turn (a developer's tool) prints | the body's turn |
-| The economy bots, not merged: two gaps in their tests, their page calls thrown-away ore "lost", and one name in the code misleads | #166 |
+| The economy bots: two gaps in their tests, their page calls thrown-away ore "lost", and one name in the code misleads | #166 |
 | About 400 old places in the code are not laid out as the formatting tool would have them | found while building |
 
 ## Noted by the owner while playing, not blocking
@@ -142,6 +157,7 @@ it moves to *Done since*, with the pull request that did it.
 
 | What the owner saw | Where | What has become of it, or what it probably is (the AI's reading) |
 |---|---|---|
+| The bots move with a small stuttering; the players do not. The owner asked whether bots are like that by themselves, or whether it is the load | #25, [the owner's reply of 17 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/25#issuecomment-7818337019) | Answered by reading the code on 30 December 2026, not measured: it is the bots, not the load. A bot sends where it is at most 10 times a second, and a little more seldom than the server's 10 turns, so now and then a turn has nothing new from it and it is seen to stand still for a tenth of a second. A player's window sends 15 times a second. How often it happens is only reckoned: about once a second when the bots run on Windows. To settle it: let a bot count how many times a second it really sends |
 | At dusk there is a visible gap between the horizon of the ground and the sun's disk: the sun does not meet the horizon cleanly | #65, [the owner's reply of 19 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/65#issuecomment-7876190571) | The sky sets the sun at the true horizon, at the eye's height. The drawn ground is lower, and it ends at the edge of the small world, so sky shows between them. Two ways out: ground or haze out to the horizon, or the sun set against the ground's horizon. No step in `docs/steps.md` covers the far horizon yet. Not checked again on 29 December 2026. |
 | The camera's zoom and its correction against the ground feel jerky and would benefit from smoothing | #60, [the owner's reply of 19 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/60#issuecomment-7874528932) (written in the reply, without "Note:") | The camera jumps to its new distance in one frame; a short easing (a tenth of a second or two) would smooth both. Not checked again on 29 December 2026. |
 | For future balancing, locking should be much faster; now it feels a bit arcade-like, and faster locking would give combat more sense of action | #35 (the helmet's warning), [the owner's reply](https://github.com/fredrikgrahn8-ux/Gametest/pull/35#issuecomment-7849157041) | A figure, not a fault: the time to lock is one of the AI's first figures. It belongs with stage F (combat), where the lock's figures are set. Still left on 29 December 2026 (`docs/steps.md`, F1). |
@@ -153,7 +169,7 @@ it moves to *Done since*, with the pull request that did it.
 | The sounds need going through; keep the placeholders for now. Their timing is at least good | #158, [the owner's reply of 26 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/158#issuecomment-8102753392) | Placeholders stay; a later round. The owner has a page with sounds to choose from |
 | The inventory is a step the right way, but the silo is confusing: it should open as a "backpack" one drags from. No keys for equipping: slots for main weapon, sidearm and tool in the inventory. No key for dropping, and perhaps no free dropping at all: players hand over by trading, so no litter. Dragging a thing to a delete button removes it for good. To be fitted to what is already planned | #165, [the owner's reply of 27 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/165#issuecomment-8129335674) | The silo as a box, and deleting for good: done in #173. No free dropping: the trade window, planned. No keys for equipping: the belt, planned after the trade window |
 | The stock goes through parts of the model on all the suits. The heavy one looks fat: the base suit should be the same, and weight shown by more and heavier plates. No large rework that does not carry over to the new way of making people (G9): these are placeholders | #168, [the owner's reply of 28 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/168#issuecomment-8145500728) | Answered in the plan for clothes (same base suit for all, weight by more plates). Paused until after the belt. The clipping of the stock is all fixed, by [the owner's reply of 29 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/168#issuecomment-8181881141); the heavy suit's look is still open |
-| Esc closes windows such as the silo and the trade window. Removing a thing asks Confirm or Decline; Esc is Decline, and nothing risky (trade, delete) ever has a key for Confirm. The pointer is free, also in the backpack and in the world. Hovering tells what a thing or player is, a click marks it, beside TAB. Holding the left button turns the camera and it stays; the right button turns the character too | #173, [the owner's reply of 28 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/173#issuecomment-8163616839) | Being built on the branch `controls/mouse-and-windows`, not merged. The trade window's part comes with the trade window |
+| Esc closes windows such as the silo and the trade window. Removing a thing asks Confirm or Decline; Esc is Decline, and nothing risky (trade, delete) ever has a key for Confirm. The pointer is free, also in the backpack and in the world. Hovering tells what a thing or player is, a click marks it, beside TAB. Holding the left button turns the camera and it stays; the right button turns the character too | #173, [the owner's reply of 28 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/173#issuecomment-8163616839) | Built in #177 and played with #179 on 30 December 2026. The trade window's part comes with the trade window |
 | When the silo is fully open nothing moves to the players by itself: it stands open and they take what they want | the same reply, [#173](https://github.com/fredrikgrahn8-ux/Gametest/pull/173#issuecomment-8163616839) | Its own plan after the mouse, then the trade window |
 | The way home past the buoys is not particularly exciting: nothing out there is a threat yet | #143, [the owner's reply of 26 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/143#issuecomment-8090165886) | Asked again at step F28 (`docs/steps.md`), the expedition with something to fear |
 | A slightly lower frame rate is noticeable, without stuttering | the same reply, [#143](https://github.com/fredrikgrahn8-ux/Gametest/pull/143#issuecomment-8090165886) | Not checked again on 29 December 2026 |
@@ -161,6 +177,8 @@ it moves to *Done since*, with the pull request that did it.
 | A proper inventory: a slotted backpack, slots to equip a main weapon, a sidearm and a tool, and a button to switch between them | the same reply, [#143](https://github.com/fredrikgrahn8-ux/Gametest/pull/143#issuecomment-8090165886) | The slotted backpack: #165. The places for weapon, sidearm and tool, and the switching, are not built |
 | Going sideways and on the slant looks a bit unnatural, perhaps because the body stays fixed one way and only the legs turn; much better than before. And what about walking or jogging and shooting: should one not aim then too? | #159, [the owner's reply of 27 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/159#issuecomment-8118074030) | The chest and hips turning, with the aim, is the next part of combat, 5a; the owner agreed on 27 December 2026 to move it there. Being built, not merged |
 | The light suit is not a soldier of today: this holds, but it is a borderline case, since some of the extra equipment makes the model stand out and could be a bit science fiction | #168, [the owner's reply of 28 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/168#issuecomment-8145500728) | Whatever is done to the suits must keep what sets them apart from today's soldier; the suits are placeholders |
+| With a player marked, E still picks up the nearest tool. The owner wondered whether E might in time do something when a person is marked, and asked whether that would work | #179, [the owner's reply of 30 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/179#issuecomment-8229746821) | Not now, and it does not hold up the fight. To be settled in the plan of the trade window, where a clicked person should come before a tool on the ground |
+| Esc should in time open a menu with settings and so on, where logging out is one choice: one presses a button to log out, instead of holding E | the same reply, [#179](https://github.com/fredrikgrahn8-ux/Gametest/pull/179#issuecomment-8229746821) | Not now, and it does not hold up the fight. Today Esc closes what is on top, then shows "Log out" |
 
 ## Done since
 
@@ -171,3 +189,4 @@ it moves to *Done since*, with the pull request that did it.
 - The figures for two at the silo cannot be judged without a screen and models ([#120](https://github.com/fredrikgrahn8-ux/Gametest/pull/120#issuecomment-7987940752)): #158.
 - The game does not say that two people do different steps (#120): #156, the card now says so.
 - Sideways one moves the legs as if forwards, and the jog looks floaty ([#143](https://github.com/fredrikgrahn8-ux/Gametest/pull/143#issuecomment-8090165886)): the sideways walk was mended by #159, and the owner said it holds. #159 also made a new jog, but the owner gave it no words of its own in that reply.
+- One looks round while holding the work button: the words are in the concept (3.8, *Hold to work, and look around meanwhile*), and it is built: #177, played with #179 on 30 December 2026.
