@@ -1007,6 +1007,12 @@ public partial class Match : Node3D
                 gait.Observe((long)now, node.Position.X, node.Position.Z, state.HeadingCentiDegrees / 100.0);
             }
 
+            // Of all but one's own body, which turns with the mouse, the head goes first in a turn on the spot.
+            if (node.Person is { } person)
+            {
+                person.LeadsWithHead = true;
+            }
+
             node.ShownSpeed = gait.Shown((long)now);
             node.ShownWay = gait.Way;
         }
