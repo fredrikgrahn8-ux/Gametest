@@ -10,8 +10,8 @@ internal sealed class HiddenPairs
 {
     private readonly Dictionary<(int XCm, int ZCm, int OtherXCm, int OtherZCm), bool> isHidden = [];
 
-    /// <summary>How many lines have been reckoned since the last <see cref="Forget"/>.</summary>
-    public int Count => isHidden.Count;
+    /// <summary>How many times a line has been reckoned since the last <see cref="Forget"/>: once for each two places, however often they are asked about.</summary>
+    public int Reckoned { get; private set; }
 
     /// <summary>Whether two places are hidden from each other: as it was found, or reckoned now.</summary>
     /// <param name="one">The one place.</param>
@@ -24,6 +24,7 @@ internal sealed class HiddenPairs
         if (!isHidden.TryGetValue(line, out var found))
         {
             found = reckon(one, other);
+            Reckoned++;
             isHidden[line] = found;
         }
 
@@ -31,5 +32,9 @@ internal sealed class HiddenPairs
     }
 
     /// <summary>Lets go of all of it.</summary>
-    public void Forget() => isHidden.Clear();
+    public void Forget()
+    {
+        isHidden.Clear();
+        Reckoned = 0;
+    }
 }

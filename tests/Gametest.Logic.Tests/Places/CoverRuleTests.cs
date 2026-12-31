@@ -324,6 +324,29 @@ public class CoverRuleTests
         Assert.InRange(stopped, 100, 4_900);
     }
 
+    // A sample under both lines is passed over early. That changes nothing: here each sample is held against both lines, on the real
+    // ground, from both ends, and as near to each other as two who fight and as far off as a hill hides.
+    [Fact]
+    public void WhatCannotStopTheLineIsPassedOverAndTheAnswerIsTheSame()
+    {
+        var random = new Random(150);
+        var hill = Ground.SmallWorld;
+        var (stopped, clear) = (0, 0);
+        for (var pair = 0; pair < 40_000; pair++)
+        {
+            var far = pair % 2 == 0 ? 6_000 : 30_000;
+            var (x, z) = (random.Next(-CoarseMap.HalfSizeCm, CoarseMap.HalfSizeCm + 1), random.Next(-CoarseMap.HalfSizeCm, CoarseMap.HalfSizeCm + 1));
+            var toX = Math.Clamp(pair % 10 == 0 ? x : x + random.Next(-far, far + 1), -CoarseMap.HalfSizeCm, CoarseMap.HalfSizeCm);
+            var toZ = Math.Clamp(z + random.Next(-far, far + 1), -CoarseMap.HalfSizeCm, CoarseMap.HalfSizeCm);
+            var there = Sightline.GroundStopsAt(hill, x, z, toX, toZ);
+            Assert.Equal((pair, EachSampleAsked(hill, x, z, toX, toZ)), (pair, there));
+            Assert.Equal((pair, EachSampleAsked(hill, toX, toZ, x, z)), (pair, Sightline.GroundStopsAt(hill, toX, toZ, x, z)));
+            (stopped, clear) = there is null ? (stopped, clear + 1) : (stopped + 1, clear);
+        }
+
+        Assert.True(stopped > 2_000 && clear > 2_000, $"{stopped} {clear}");
+    }
+
     [Fact]
     public void BehindALowThingOnTheOtherSideOfARidge()
     {
@@ -413,6 +436,36 @@ public class CoverRuleTests
 
     private static Stood Between(Ground? ground, (int X, int Z) from, (int X, int Z) to, params Solid[] things) =>
         CoverRule.Between(ground, from.X, from.Z, to.X, to.Z, things, Reach);
+
+    // What Sightline.GroundStopsAt says, with no sample passed over: each against the line of the one's eyes and that of the other's.
+    private static double? EachSampleAsked(Ground ground, int fromXCm, int fromZCm, int toXCm, int toZCm)
+    {
+        if (fromXCm > toXCm || (fromXCm == toXCm && fromZCm > toZCm))
+        {
+            var stops = Stops(toXCm, toZCm, fromXCm, fromZCm).ToList();
+            return stops.Count == 0 ? null : 1 - stops[^1];
+        }
+
+        return Stops(fromXCm, fromZCm, toXCm, toZCm).Select(share => (double?)share).FirstOrDefault();
+
+        IEnumerable<double> Stops(int x, int z, int farX, int farZ)
+        {
+            long hereCm = ground.CoarseHeightCm(x, z), thereCm = ground.CoarseHeightCm(farX, farZ);
+            long dx = farX - x, dz = farZ - z;
+            var length = (long)Math.Round(Math.Sqrt((double)((dx * dx) + (dz * dz))), MidpointRounding.AwayFromZero);
+            for (long along = Sightline.StepCm; along < length; along += Sightline.StepCm)
+            {
+                var heightCm = ground.CoarseHeightCm((int)(x + Part(dx, along)), (int)(z + Part(dz, along)));
+                if (heightCm > hereCm + 200 + Part(thereCm + 150 - hereCm - 200, along) || heightCm > thereCm + 200 + Part(hereCm + 150 - thereCm - 200, length - along))
+                {
+                    yield return (double)along / length;
+                }
+            }
+
+            // To the nearest whole centimetre, and a half away from nought.
+            long Part(long whole, long part) => (long)Math.Round((decimal)whole * part / length, MidpointRounding.AwayFromZero);
+        }
+    }
 
     private static Ground Ridge(int heightCm) => new(CoarseMap.FromGrid((i, _) => i == 1 ? heightCm : 0), 1, 0);
 

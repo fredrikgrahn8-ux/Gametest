@@ -278,9 +278,9 @@ public class CoverInTheCellTests
     }
 
     [Fact]
-    public void SeenLockedAndHitHaveOneAnswer()
+    public void SeenLockedHitAndWarnedHaveOneAnswer()
     {
-        var (can, cannot) = (0, 0);
+        var (can, cannot, notInSight) = (0, 0, 0);
         foreach (var (ground, car, one, two) in Pairs(30))
         {
             var cell = New(ground, Ours, car);
@@ -291,9 +291,19 @@ public class CoverInTheCellTests
             var sees = Sees(cell.Tick(Start + 1), One, Two);
             Assert.True(sees == locks && locks == harm > 0, $"{one} {two}: seen {sees}, locked {locks}, hit {harm}");
             (can, cannot) = sees ? (can + 1, cannot) : (can, cannot + 1);
+
+            // And by day in rain, where one is warned of an aim by many whom one does not see.
+            cell = New(ground, Ours, car);
+            cell.SetDay(new WorldClock(0, DayClock.Parse("14:00"), true, Weather.Rain, false), 0);
+            Places(cell, One, one, Two, Half);
+            Places(cell, Two, two, 0, 0);
+            var states = TickOfTheAim(cell, Start + 1);
+            var isWarned = states.Single(s => s.PlayerId == Two).Message.Others.Any(o => o is { PlayerId: One, AimsAtYou: true, AimGoesAt: Start + 1 + Aim });
+            Assert.True(isWarned == sees, $"{one} {two}: hit {sees}, warned {isWarned}");
+            notInSight += isWarned && !Sees(states, Two, One) ? 1 : 0;
         }
 
-        Assert.True(can > 300 && cannot > 300, $"{can} {cannot}");
+        Assert.True(can > 300 && cannot > 300 && notInSight > 100, $"{can} {cannot} {notInSight}");
     }
 
     [Fact]
@@ -471,13 +481,19 @@ public class CoverInTheCellTests
 
     private static uint TakesAim(Cell cell, uint turn)
     {
+        TickOfTheAim(cell, turn);
+        return turn;
+    }
+
+    // What all are told in the turn that player 1 begins to take aim.
+    private static IReadOnlyList<(int PlayerId, WorldState Message)> TickOfTheAim(Cell cell, uint turn)
+    {
         var at = cell.Members.Single(m => m.PlayerId == One).State;
         cell.Update(One, new PlayerState(ClientTurn(turn) - 1, at));
         cell.Update(One, new PlayerState(ClientTurn(turn), at));
         cell.Press(One, Heavy, 1, turn);
         Assert.Equal(FightEventKind.Began, Assert.Single(cell.RunFight(turn)).Kind);
-        cell.Tick(turn);
-        return turn;
+        return cell.Tick(turn);
     }
 
     // What one has in his hands is told to those who see him, and to nobody who only hears him or has him marked.

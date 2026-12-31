@@ -120,6 +120,9 @@ public static class Sightline
         long toGroundCm = ground.CoarseHeightCm(toXCm, toZCm);
         var fallCm = toGroundCm - fromGroundCm;
         const int downCm = EyeCm - TargetCm;
+
+        // Neither line is anywhere lower than at the lower of its two ends, so what is no higher than this is under both, and most of the ground is.
+        var lowestCm = Math.Min(fromGroundCm, toGroundCm) + TargetCm;
         long dx = (long)toXCm - fromXCm;
         long dz = (long)toZCm - fromZCm;
         var length = (long)Math.Round(Math.Sqrt((double)((dx * dx) + (dz * dz))), MidpointRounding.AwayFromZero);
@@ -127,8 +130,9 @@ public static class Sightline
         for (long along = StepCm; along < length; along += StepCm)
         {
             var heightCm = ground.CoarseHeightCm((int)(fromXCm + Interpolate(dx, along, length)), (int)(fromZCm + Interpolate(dz, along, length)));
-            if (heightCm <= fromGroundCm + EyeCm + Interpolate(fallCm - downCm, along, length)
-                && heightCm <= toGroundCm + EyeCm + Interpolate(-fallCm - downCm, length - along, length))
+            if (heightCm <= lowestCm
+                || (heightCm <= fromGroundCm + EyeCm + Interpolate(fallCm - downCm, along, length)
+                    && heightCm <= toGroundCm + EyeCm + Interpolate(-fallCm - downCm, length - along, length)))
             {
                 continue;
             }

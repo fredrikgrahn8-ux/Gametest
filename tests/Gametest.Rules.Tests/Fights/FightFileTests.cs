@@ -128,7 +128,8 @@ public class FightFileTests
         }
     }
 
-    // What the owner has said yes to: what gets through and how long a lock is kept. Whoever turns one turns it here too.
+    // What the owner has said yes to: what gets through and how long a lock is kept. These are the only values of the file that a test
+    // names: whoever turns one of them turns it here too.
     [Fact]
     public void TheFiguresAreRead()
     {
@@ -136,7 +137,7 @@ public class FightFileTests
         Assert.Equal((600, 370, new CoverReach(150, 75), 50), (game.ThinLets, game.SolidLets, game.Reach, game.LockKeptTurns));
     }
 
-    // It says no value: a turned figure breaks no test.
+    // It says no value: of those that no other test names, a turned one breaks nothing.
     [Fact]
     public void TheGamesOwnFileIsWhole() => Assert.NotNull(FightFile.Parse(ClientProject.RepoFile("cluster", "fight.json")));
 }

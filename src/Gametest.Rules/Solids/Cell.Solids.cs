@@ -43,7 +43,7 @@ public sealed partial class Cell
     // The tick is over: what stands between two is asked anew in the next.
     private void ForgetWhoIsHidden()
     {
-        LinesReckoned = hiddenPairs.Count;
+        LinesReckoned = hiddenPairs.Reckoned;
         hiddenPairs.Forget();
     }
 

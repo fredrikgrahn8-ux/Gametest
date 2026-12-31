@@ -3543,7 +3543,8 @@ public sealed partial class Cell
     private Channels Perceives(Member receiver, Other other, int distanceCm)
     {
         var strengths = StrengthsOf(other);
-        if (Perceiving.Perceives(strengths, distanceCm, true, CurrentConditions()) == Channels.None)
+        var overOpen = Perceiving.Perceives(strengths, distanceCm, true, CurrentConditions());
+        if (overOpen == Channels.None)
         {
             return Channels.None;
         }
@@ -3553,7 +3554,7 @@ public sealed partial class Cell
             return Perceiving.Heard(strengths, distanceCm, CurrentConditions());
         }
 
-        return Perceiving.Perceives(strengths, distanceCm, Fight is not null || IsOverLand(receiver.State, other.State), CurrentConditions());
+        return Fight is not null || IsOverLand(receiver.State, other.State) ? overOpen : Perceiving.Perceives(strengths, distanceCm, false, CurrentConditions());
     }
 
     // Whether the coarse ground leaves the line between two places clear; it does where it is not known.
