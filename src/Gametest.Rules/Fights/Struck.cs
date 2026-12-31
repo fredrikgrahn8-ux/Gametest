@@ -38,24 +38,6 @@ public static class Struck
         return round < before && (round + 1) * taken / before > round * taken / before;
     }
 
-    /// <summary>The first round that is taken, of those that are fired no earlier than this; null for none.</summary>
-    /// <param name="rounds">How many the shot is.</param>
-    /// <param name="by">How the one shot at is covered.</param>
-    /// <param name="figures">The figures of the fight.</param>
-    /// <param name="fromMs">From when, in milliseconds after the first round.</param>
-    public static int? First(int rounds, Covered by, FightFigures figures, double fromMs = 0)
-    {
-        for (var round = 0; round < rounds; round++)
-        {
-            if (round * ShotsShown.RoundMs >= fromMs && Takes(round, rounds, by, figures))
-            {
-                return round;
-            }
-        }
-
-        return null;
-    }
-
     /// <summary>
     /// What takes the rounds of a shot, for a window. The degree is what the server told, also where the window would say otherwise: the places it shows are a little old. Then it
     /// is the thing of that degree that is nearest to being between the two. Of an own shot that has only been pressed nothing is told yet, and the window's own answer holds, by

@@ -6,9 +6,9 @@ using Gametest.Rules.Fights;
 namespace Gametest.Rules.Sounds;
 
 /// <summary>What the ear asks of the things that stand in a fight.</summary>
-/// <param name="Figures">The figures of the fight.</param>
-/// <param name="Of">What takes of a shot, by the degree, and where it is struck; null when nothing does, or while the two are not at hand (<see cref="Struck.By"/>).</param>
-public sealed record StruckThings(FightFigures Figures, Func<ShotSeenNow, (Covered By, SoundPlace Place)?> Of);
+/// <param name="Rounds">What becomes of each round of a shot: the same that the picture asks.</param>
+/// <param name="Place">Where a round of this shot strikes that this takes; null when it strikes no thing.</param>
+public sealed record StruckThings(RoundsTaken Rounds, Func<ShotSeenNow, TakenBy, SoundPlace?> Place);
 
 /// <summary>
 /// What the ear is told of a fight, from what is shown of it (<see cref="ShotsShown"/>) and how those who stand there are. Each shot
@@ -141,19 +141,22 @@ public sealed class FightHeard
         }
     }
 
-    // Asked until a round is seen to be taken: of an own shot more is told while it is on its way, and either of the two may come late. A round that has gone by unseen, or was seen to go on, is not
-    // heard to strike afterwards.
+    // Of the rounds that have been fired, as the picture has them: each is settled then and not before, for until it goes the server may say otherwise. It is on its way for a while yet, so it is
+    // not late for the ear. The first that is taken is heard, and no other after it. Where the two are at hand late, or he is named late, one whose spark is over is not heard, as it is not seen.
     private void TakeStruck(Taken taken, ShotSeenNow shot, int ownId, long nowMs)
     {
-        var since = nowMs - shot.AtMs;
-        if (Things is not { } things || !shot.Fires || taken.Struck is not null || (!taken.IsNew && since >= ShotsShown.FiresMs(shot.Ability)))
+        if (Things is not { } things || !shot.Fires || taken.Struck is not null)
         {
             return;
         }
 
-        if (things.Of(shot) is { } of && Fights.Struck.First(ShotsShown.RoundsOf(shot.Ability), of.By, things.Figures, taken.IsNew ? 0 : since) is { } round)
+        for (var round = 0; round < ShotsShown.RoundsOf(shot.Ability) && taken.Struck is null; round++)
         {
-            taken.Struck = new StruckSeen((int)shot.Number, of.By, of.Place, (round * ShotsShown.RoundMs) + ShotsShown.FlightMs - since, shot.Shooter == ownId || shot.Target == ownId);
+            var strikesInMs = shot.AtMs + (round * ShotsShown.RoundMs) + ShotsShown.FlightMs - nowMs;
+            if (strikesInMs is <= ShotsShown.FlightMs and > -ShotsShown.StruckMs && things.Rounds.Of(shot, round) is { } by && things.Place(shot, by) is { } place)
+            {
+                taken.Struck = new StruckSeen((int)shot.Number, by.Stood.By, place, strikesInMs, shot.Shooter == ownId || shot.Target == ownId);
+            }
         }
     }
 

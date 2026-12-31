@@ -34,12 +34,6 @@ public class StruckTests
         Assert.Equal([1, 3, 5, 7], Taken(ShotsShown.MostRounds, Covered.Thin));
         var solid = Taken(ShotsShown.MostRounds, Covered.Solid);
         Assert.InRange(solid.Zip(solid.Skip(1)).Max(p => p.Second - p.First), 1, 2);
-
-        // The first of them, of those that are not fired yet.
-        Assert.Equal(1, Struck.First(ShotsShown.MostRounds, Covered.Thin, Figures));
-        Assert.Equal(3, Struck.First(ShotsShown.MostRounds, Covered.Thin, Figures, (ShotsShown.RoundMs * 2) + 1));
-        Assert.Null(Struck.First(ShotsShown.MostRounds, Covered.Thin, Figures, (ShotsShown.RoundMs * 7) + 1));
-        Assert.Null(Struck.First(ShotsShown.MostRounds, Covered.Open, Figures));
     }
 
     [Fact]
@@ -174,9 +168,10 @@ public class StruckTests
     {
         var (fight, sound, view) = (ClientProject.RepoFile("client", "Match.Fight.cs"), ClientProject.RepoFile("client", "Match.Sound.cs"), ClientProject.RepoFile("client", "ShotView.cs"));
         Assert.Contains("Struck.By(SolidsHere, Ground.SmallWorld, from, to, shot.By, ShotsShown.IsOwnPress(shot, OwnId), fight!.Figures.Reach)", fight, StringComparison.Ordinal);
-        Assert.Contains("Struck.Takes(round, ShotsShown.RoundsOf(shot.Ability), taken.Stood.By, fight!.Figures)", fight, StringComparison.Ordinal);
-        Assert.Contains("fightHeard.Things = new StruckThings(fight.Figures, StruckNow);", fight, StringComparison.Ordinal);
-        Assert.Contains("TakesOf(shot) is not { Stood.Thing: >= 0 } taken", sound, StringComparison.Ordinal);
+        Assert.Contains("rounds = new RoundsTaken(fight.Figures, TakesOf);", fight, StringComparison.Ordinal);
+        Assert.Contains("ShareOfWay(ShotSeenNow shot, int round, Vector3 muzzle, Vector3 chest) => rounds?.Of(shot, round) is { } taken", fight, StringComparison.Ordinal);
+        Assert.Contains("fightHeard.Things = new StruckThings(rounds, StruckNow);", fight, StringComparison.Ordinal);
+        Assert.Contains("taken.Stood.Thing < 0", sound, StringComparison.Ordinal);
         Assert.Contains("way is { Strikes: true, To: { } struckAt } && since >= ShotsShown.FlightMs", view, StringComparison.Ordinal);
         Assert.Contains("StrikeThing(struckAt, struckAt.DirectionTo(from)", view, StringComparison.Ordinal);
         Assert.DoesNotContain("StopsAt", fight, StringComparison.Ordinal);

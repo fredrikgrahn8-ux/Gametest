@@ -697,17 +697,17 @@ public class FightSoundsTests
             var heard = fight.HearUntil(1_000, 3_000);
             var (struck, atMs) = Assert.Single(heard, l => l.Layer.Sound is Sound.ToolDown or Sound.CrateDown);
 
-            // As a hit there, and 6 dB below it; as the first round that is taken gets there.
+            // As a hit there, and 6 dB below it; as the first round that is taken gets there. A client's clock counts whole milliseconds.
             var hit = Heard(new HitSeen(9, FightHeft.Hit, false, false, Shoe))[0];
             Assert.Equal(hit with { Sound = sound, Pitch = pitch, Lufs = hit.Lufs - 6, DelayMs = struck.DelayMs }, struck);
-            Assert.Equal(1_000 + (round * ShotsShown.RoundMs) + ShotsShown.FlightMs + Air.DelayMs(15), atMs + struck.DelayMs, 3);
+            Assert.InRange(atMs + struck.DelayMs - (1_000 + (round * ShotsShown.RoundMs) + ShotsShown.FlightMs + Air.DelayMs(15)), -0.001, 1);
 
             // What it did to him is heard as it was.
             Assert.Equal(by == Covered.Hidden ? 0 : 1, heard.Count(l => l.Layer.Sound == Sound.SuitHit));
         }
 
-        // Nothing takes of it, or nobody knows what does, or it ends in the ground: then there is no such sound.
-        foreach (var things in new StruckThings?[] { null, new(File, _ => null), new(File, s => (Covered.Open, Shoe)) })
+        // Nothing takes of it, or nobody knows what does: then there is no such sound.
+        foreach (var things in new[] { null, Taking(_ => null, Shoe), Taking(_ => Covered.Open, Shoe) })
         {
             var open = new Fight { Things = things };
             open.Shots.Take(Told(50, Shot(Him, Third) with { By = (byte)by }), Me, 1_000);
@@ -715,23 +715,140 @@ public class FightSoundsTests
         }
     }
 
-    // The own one is heard to be taken by what the window finds, before anybody has said so, and not again when it is told. Where the server says it first later, it is heard then, of the rounds that are left.
-    [Fact]
-    public void TheOwnShotIsHeardToBeTakenAtThePressAndOnce()
+    // The own one goes by what the window finds until it is told, and each round by what is known when it is fired: what is told before that counts for it, and what is told after it does not. Once, however often.
+    [Theory]
+    [InlineData(Covered.Thin, Covered.Thin, 60, Sound.CrateDown)]
+    [InlineData(Covered.Thin, Covered.Solid, 60, Sound.ToolDown)] // the first round had gone; the second is taken by what is solid
+    [InlineData(Covered.Thin, Covered.Solid, 100, Sound.CrateDown)]
+    [InlineData(Covered.Thin, Covered.Open, 60, null)]
+    [InlineData(Covered.Thin, Covered.Open, 100, Sound.CrateDown)]
+    [InlineData(Covered.Solid, Covered.Open, 60, Sound.ToolDown)]
+    [InlineData(Covered.Open, Covered.Solid, 50, Sound.ToolDown)]
+    [InlineData(Covered.Open, Covered.Solid, 100, null)]
+    public void TheOwnShotIsHeardToBeTakenAsEachRoundIsFired(Covered found, Covered told, int toldMs, Sound? sound)
     {
-        var fight = new Fight { Things = new(File, s => (s.By ?? Covered.Thin, Shoe)) };
+        var fight = new Fight { Things = Taking(s => s.By ?? found, Shoe) };
         fight.Shots.Own(new PressShown(1, FightAbility.ControlledBurst, true, FightRefusal.None), Me, Him, 1_000);
-        Assert.Single(fight.Hear(1_000), l => l.Sound == Sound.CrateDown);
-        fight.Shots.Take(Told(50, Shot(Me, Him, FightHeft.Graze) with { By = (byte)Covered.Solid }), Me, 1_060);
-        Assert.DoesNotContain(fight.HearUntil(1_016, 3_000), l => l.Layer.Sound is Sound.ToolDown or Sound.CrateDown);
+        var heard = fight.HearUntil(1_000, 1_000 + toldMs - 1);
+        fight.Shots.Take(Told(50, Shot(Me, Him, FightHeft.Graze) with { By = (byte)told }), Me, 1_000 + toldMs);
+        heard.AddRange(fight.HearUntil(1_000 + toldMs, 3_000));
+        Assert.Equal(sound is { } one ? [one] : [], heard.Select(l => l.Layer.Sound).Where(l => l is Sound.ToolDown or Sound.CrateDown));
+    }
 
-        foreach (var (toldMs, isHeard) in new[] { (5_050, true), (5_100, false) })
+    // Marked and fired at once it is fired at nobody until the answer; and of another's shot a neighbour's server may name the target later. All the rounds that have gone then get somewhere to go.
+    [Theory]
+    [InlineData(Me, Covered.Solid, 90, Sound.ToolDown)]
+    [InlineData(Me, Covered.Thin, 90, Sound.CrateDown)]
+    [InlineData(Me, Covered.Open, 90, null)]
+    [InlineData(Him, Covered.Solid, 100, Sound.ToolDown)]
+    [InlineData(Him, Covered.Thin, 200, Sound.CrateDown)]
+    [InlineData(Him, Covered.Thin, 290, null)] // its spark is out by then
+    public void WhoIsNamedLateIsHeardToHaveBeenBehindIt(int shooter, Covered told, int toldMs, Sound? sound)
+    {
+        var fight = new Fight { Things = Taking(s => s.Target == 0 ? null : s.By ?? Covered.Open, Shoe) };
+        if (shooter == Me)
         {
-            var late = new Fight { Things = new(File, s => (s.By ?? Covered.Open, Shoe)) };
-            late.Shots.Own(new PressShown(1, FightAbility.ControlledBurst, true, FightRefusal.None), Me, Him, 5_000);
-            Assert.DoesNotContain(late.HearUntil(5_000, toldMs), l => l.Layer.Sound is Sound.ToolDown or Sound.CrateDown);
-            late.Shots.Take(Told(50, Shot(Me, Him, FightHeft.Graze) with { By = (byte)Covered.Solid }), Me, toldMs);
-            Assert.Equal(isHeard ? 1 : 0, late.HearUntil(toldMs, 8_000).Count(l => l.Layer.Sound == Sound.ToolDown));
+            fight.Shots.Own(new PressShown(1, FightAbility.ControlledBurst, true, FightRefusal.None), Me, 0, 1_000);
+        }
+        else
+        {
+            fight.Shots.Take(Told(50, Shot(shooter, 0, FightHeft.None)), Me, 1_000);
+        }
+
+        var heard = fight.HearUntil(1_000, 1_000 + toldMs - 1);
+        fight.Shots.Take(Told(shooter == Me ? 50u : 51u, Shot(shooter, Third, FightHeft.Graze) with { By = (byte)told, Ago = (byte)(shooter == Me ? 0 : 1) }), Me, 1_000 + toldMs);
+        heard.AddRange(fight.HearUntil(1_000 + toldMs, 3_000));
+        Assert.Equal(sound is { } one ? [one] : [], heard.Select(l => l.Layer.Sound).Where(l => l is Sound.ToolDown or Sound.CrateDown));
+    }
+
+    // The picture and the ear side by side, whenever the answer comes and whatever it is: what is seen to strike the thing is heard to, once, of that matter and as it is seen, and nothing else is.
+    [Theory]
+    [InlineData(Me, Him)]
+    [InlineData(Me, 0)]
+    [InlineData(Him, 0)]
+    public void WhatIsSeenToStrikeIsHeardToAndNothingElse(int shooter, int namedAtFirst)
+    {
+        var (struck, silent) = (0, 0);
+        foreach (var found in Enum.GetValues<Covered>())
+        {
+            foreach (var (told, heft) in new[] { (Covered.Open, FightHeft.Hit), (Covered.Open, FightHeft.None), (Covered.Thin, FightHeft.Hit), (Covered.Solid, FightHeft.Graze), (Covered.Hidden, FightHeft.None) })
+            {
+                for (var toldMs = shooter == Me ? -40 : 4; toldMs < 400; toldMs += 3)
+                {
+                    Covered? By(ShotSeenNow s) => s.Target == 0 ? null : s.By ?? (shooter == Me ? found : Covered.Open);
+                    var fight = new Fight { Things = Taking(By, Shoe) };
+                    var eye = new Eye(By);
+                    var heard = new List<(SoundLayer Layer, double AtMs)>();
+                    var (isFired, isTold) = (false, false);
+                    for (var ms = 950.0; ms < 2_000; ms += Frame)
+                    {
+                        if (!isTold && ms >= 1_000 + toldMs)
+                        {
+                            isTold = true;
+                            fight.Shots.Take(Told(shooter == Me ? 50u : 51u, Shot(shooter, Third, heft) with { By = (byte)told, Ago = (byte)(shooter == Me ? 0 : 1) }), Me, (long)ms);
+                        }
+
+                        if (!isFired && ms >= 1_000)
+                        {
+                            isFired = true;
+                            if (shooter == Me)
+                            {
+                                fight.Shots.Own(new PressShown(1, FightAbility.ControlledBurst, true, FightRefusal.None), Me, namedAtFirst, (long)ms);
+                            }
+                            else
+                            {
+                                fight.Shots.Take(Told(50, Shot(shooter, 0, FightHeft.None)), Me, (long)ms);
+                            }
+                        }
+
+                        eye.Look(fight.Shots.Now((long)ms), (long)ms);
+                        heard.AddRange(fight.Hear(ms).Where(l => l.Sound is Sound.ToolDown or Sound.CrateDown).Select(l => (l, ms)));
+                    }
+
+                    var what = $"{shooter} at {namedAtFirst}, found {found}, told {told} at {toldMs}";
+                    Assert.True(heard.Count == (eye.First is null ? 0 : 1), $"{what}: seen {eye.First}, heard {string.Join(", ", heard)}");
+                    if (eye.First is { } first)
+                    {
+                        Assert.True(heard[0].Layer.Sound == (first.By == Covered.Thin ? Sound.CrateDown : Sound.ToolDown), $"{what}: seen {first}, heard {heard[0]}");
+
+                        // As the round gets there and the sound has come through the air; at once when he was named after that.
+                        Assert.InRange(heard[0].AtMs + heard[0].Layer.DelayMs - first.AtMs, -1, Air.DelayMs(15) + 1);
+                    }
+
+                    (struck, silent) = eye.First is null ? (struck, silent + 1) : (struck + 1, silent);
+                }
+            }
+        }
+
+        Assert.True(struck > 100 && silent > 100, $"{struck} struck and {silent} did not");
+    }
+
+    // The picture's own way with the rounds (ShotView): each is settled when it is first drawn with somewhere to go, and sparks for so long from when it gets there, as long as the shot is drawn.
+    private sealed class Eye(Func<ShotSeenNow, Covered?> by)
+    {
+        private readonly Dictionary<int, Covered?> settled = [];
+
+        public (Covered By, long AtMs)? First { get; private set; }
+
+        public void Look(IReadOnlyList<ShotSeenNow> shots, long nowMs)
+        {
+            foreach (var shot in ShotsShown.Drawn(shots, nowMs, Me, _ => 5, _ => 5, _ => false).Where(s => s.Fires))
+            {
+                var rounds = ShotsShown.RoundsOf(shot.Ability);
+                for (var round = 0; round < rounds && nowMs - shot.AtMs >= round * ShotsShown.RoundMs; round++)
+                {
+                    if (!settled.ContainsKey(round) && by(shot) is { } degree)
+                    {
+                        settled[round] = Struck.Takes(round, rounds, degree, File) ? degree : null;
+                    }
+
+                    var since = nowMs - shot.AtMs - (round * ShotsShown.RoundMs) - ShotsShown.FlightMs;
+                    if (settled.GetValueOrDefault(round) is { } struck && since is >= 0 and < ShotsShown.StruckMs)
+                    {
+                        First ??= (struck, nowMs);
+                    }
+                }
+            }
         }
     }
 
@@ -1255,7 +1372,11 @@ public class FightSoundsTests
     private static readonly FightFigures File = FightFile.Parse(ClientProject.RepoFile("cluster", "fight.json"));
 
     // What was told of it, at that place.
-    private static StruckThings Behind(SoundPlace place) => new(File, s => s.By is { } by ? (by, place) : null);
+    private static StruckThings Behind(SoundPlace place) => Taking(s => s.By, place);
+
+    // How the target of a shot is covered, or null while the two are not at hand, and where the thing is struck.
+    private static StruckThings Taking(Func<ShotSeenNow, Covered?> by, SoundPlace place) => 
+        new(new RoundsTaken(File, s => by(s) is { } degree ? new TakenBy(new Stood(degree, 0, 0.5), default, default) : null), (_, _) => place);
 
     private static ShotsTold Told(uint turn, params ToldShot[] shots) => new(turn, shots);
 

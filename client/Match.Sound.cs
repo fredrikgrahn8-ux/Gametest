@@ -111,16 +111,16 @@ public partial class Match
         return fightHeard.Look(seen, shots.Now(now), [.. SoundBodies(xCm, zCm)], OwnId, ShotSounds.Weapon, now);
     }
 
-    // Where the thing is struck that takes of a shot, from the own place. What ends in the ground, or in what the window has not been told of, is not heard.
-    private (Covered By, SoundPlace Place)? StruckNow(ShotSeenNow shot)
+    // Where the thing is struck, from the own place. What ends in the ground, or in what the window has not been told of, is not heard.
+    private SoundPlace? StruckNow(ShotSeenNow shot, TakenBy taken)
     {
-        if (own is null || TakesOf(shot) is not { Stood.Thing: >= 0 } taken || NodeOf(shot.Shooter)?.MuzzleNow is not { } muzzle || NodeOf(shot.Target)?.ChestNow is not { } chest)
+        if (own is null || taken.Stood.Thing < 0 || NodeOf(shot.Shooter)?.MuzzleNow is not { } muzzle || NodeOf(shot.Target)?.ChestNow is not { } chest)
         {
             return null;
         }
 
         var ((xCm, zCm), at) = (WorldCmOf(own.Position), WorldCmOf(EndsNow(taken, muzzle, chest).At));
-        return (taken.Stood.By, SoundPlaceOf(at.XCm, at.ZCm, xCm, zCm));
+        return SoundPlaceOf(at.XCm, at.ZCm, xCm, zCm);
     }
 
     // For as long as the window is told anything: the own aim as the keys have it, and another's as it is seen.

@@ -110,7 +110,7 @@ public sealed partial class Cell
         var (from, to) = (stands[went.Who].At, stands[at].At);
         var shot = new FightShot(went.Who, went.Number, went.Turn, at, went.HarmTenths, (byte)ability, (byte)went.Heft, (byte)CoveredFrom(from, to));
         shotsKnown.Add((shot.Who, shot.Number, shot.Turn));
-        // At one who is between two servers nothing goes off (Cell.FightPresses.cs); should it ever, nobody has taken anything of it here.
+        // At one who is between two servers nothing goes off: a press waits (Cell.FightPresses.cs), and an aim that is done is stopped (GetsThere in Cell.Fight.cs). Should it ever, nobody has taken anything of it here.
         if (shot.HarmTenths == 0 || !across.TryGetValue(at, out var he))
         {
             var taken = IsOnHisWay(at) ? NotTaken(shot) : shot with { HarmTenths = 0 };
