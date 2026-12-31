@@ -29,6 +29,10 @@ public class FightLimitsTests
         LockLostPerTenth = 10_000,
         StoppedHeatPerMille = 1000,
         StoppedRecoveryPerMille = 1000,
+        LockKeptTurns = 600,
+        ThinLets = 1000,
+        SolidLets = 1000,
+        Reach = new(500, 200),
         Abilities = new Dictionary<FightAbility, FightAbilityFigures>
         {
             [Burst] = new(FightKind.Action, AimTurns: 0, HarmTenths: 100_000, Heat: 10_000, RecoveryTurns: Hour, GoesWhenOver: false),
@@ -56,6 +60,10 @@ public class FightLimitsTests
         LockLostPerTenth = 0,
         StoppedHeatPerMille = 0,
         StoppedRecoveryPerMille = 0,
+        LockKeptTurns = 0,
+        ThinLets = 0,
+        SolidLets = 0,
+        Reach = new(0, 0),
         Abilities = new Dictionary<FightAbility, FightAbilityFigures>
         {
             [Burst] = new(FightKind.Action, AimTurns: 0, HarmTenths: 0, Heat: 0, RecoveryTurns: 0, GoesWhenOver: false),

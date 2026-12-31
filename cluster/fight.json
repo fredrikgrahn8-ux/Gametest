@@ -16,12 +16,14 @@
     "growsPercentPerSecond": 75,
     "growsPercentPerSecondOnOneStillAndSilent": 30,
     "showsSecondsAfterAShot": 5.0,
-    "losesPercentPerPoint": 0.6
+    "losesPercentPerPoint": 0.6,
+    "keptSecondsWhileHidden": 5
   },
   "stopped": {
     "costsPercentOfHeat": 50,
     "costsPercentOfRecovery": 50
   },
+  "cover": { "thinLetsPercent": 60, "solidLetsPercent": 37, "nearMetres": 1.5, "cornerMetres": 0.75 },
   "abilities": {
     "controlledBurst": { "kind": "action", "harm": 24, "heat": 7, "recoverySeconds": 0 },
     "coveringFire": { "kind": "heavy", "aimSeconds": 1.2, "harm": 80, "heat": 20, "recoverySeconds": 7, "onlyWalksSeconds": 3, "onlyWalksRestSeconds": 3 },

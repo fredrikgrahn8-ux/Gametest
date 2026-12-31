@@ -55,6 +55,10 @@ public static class FightFile
         LockLostPerTenth = Whole(said.Lock.LosesPercentPerPoint, 10, "hundredths of a percent for each tenth of a point", "lock.losesPercentPerPoint"),
         StoppedHeatPerMille = Thousandths(said.Stopped.CostsPercentOfHeat, "stopped.costsPercentOfHeat"),
         StoppedRecoveryPerMille = Thousandths(said.Stopped.CostsPercentOfRecovery, "stopped.costsPercentOfRecovery"),
+        LockKeptTurns = Turns(said.Lock.KeptSecondsWhileHidden, "lock.keptSecondsWhileHidden"),
+        ThinLets = Thousandths(said.Cover.ThinLetsPercent, "cover.thinLetsPercent"),
+        SolidLets = Thousandths(said.Cover.SolidLetsPercent, "cover.solidLetsPercent"),
+        Reach = new(Centimetres(said.Cover.NearMetres, "cover.nearMetres"), Centimetres(said.Cover.CornerMetres, "cover.cornerMetres")),
         Abilities = new Dictionary<FightAbility, FightAbilityFigures>
         {
             [FightAbility.ControlledBurst] = Ability(said.Abilities.ControlledBurst, "controlledBurst"),
@@ -101,6 +105,8 @@ public static class FightFile
 
     private static int Thousandths(decimal percent, string name) => Whole(percent, 10, "thousandths", name);
 
+    private static int Centimetres(decimal metres, string name) => Whole(metres, 100, "centimetres", name);
+
     // The one way from what is said to a whole number: nothing is rounded.
     private static int Whole(decimal said, int times, string units, string name)
     {
@@ -121,14 +127,17 @@ public static class FightFile
     // not the harm, or a weapon without it would go, heat and do nothing.
     private sealed record Said(
         decimal PauseSeconds, decimal BetweenRepliesSeconds, decimal PressKeptSeconds, decimal SuitPoints, decimal BodyPoints, decimal HarmVariesPercent,
-        SaidHeat Heat, SaidLock Lock, SaidStopped Stopped, SaidAbilities Abilities);
+        SaidHeat Heat, SaidLock Lock, SaidStopped Stopped, SaidCover Cover, SaidAbilities Abilities);
 
     private sealed record SaidHeat(decimal CoolsPerSecond, decimal CostsFrom, decimal CostsPercentAtFull, decimal OverheatedFrom, decimal HeavyHarmPercentWhenOverheated);
 
     private sealed record SaidLock(
-        decimal GrowsPercentPerSecond, decimal GrowsPercentPerSecondOnOneStillAndSilent, decimal ShowsSecondsAfterAShot, decimal LosesPercentPerPoint);
+        decimal GrowsPercentPerSecond, decimal GrowsPercentPerSecondOnOneStillAndSilent, decimal ShowsSecondsAfterAShot, decimal LosesPercentPerPoint,
+        decimal KeptSecondsWhileHidden);
 
     private sealed record SaidStopped(decimal CostsPercentOfHeat, decimal CostsPercentOfRecovery);
+
+    private sealed record SaidCover(decimal ThinLetsPercent, decimal SolidLetsPercent, decimal NearMetres, decimal CornerMetres);
 
     private sealed record SaidAbilities(SaidAbility ControlledBurst, SaidAbility CoveringFire, SaidAbility CoolingPulse);
 

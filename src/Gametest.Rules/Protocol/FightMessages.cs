@@ -177,6 +177,7 @@ public readonly record struct WalkPutBack(
 /// <param name="PutBack">Where the player was put back to lately for a step that was no walk; null for nowhere, and in a save.</param>
 /// <param name="AimsAt">The player it began the aim at; 0 without an aim, and when it has let go of that one.</param>
 /// <param name="HasWorked">Whether its hands have been at work since the last run, while its hand-over waited to be sent. Never in a save.</param>
+/// <param name="HiddenSince">The server turn since which the one it has marked is hidden from it, from which it is counted how long the lock is kept; 0 while that one is seen.</param>
 [MessagePackObject]
 public sealed record SavedFight(
     [property: Key(0)] int SuitTenths,
@@ -199,7 +200,8 @@ public sealed record SavedFight(
     [property: Key(17)] uint SlowedIn = 0,
     [property: Key(18)] WalkPutBack? PutBack = null,
     [property: Key(19)] int AimsAt = 0,
-    [property: Key(20)] bool HasWorked = false) : IInternalMessage
+    [property: Key(20)] bool HasWorked = false,
+    [property: Key(21)] uint HiddenSince = 0) : IInternalMessage
 {
     private static readonly int Abilities = Enum.GetValues<FightAbility>().Length;
 
@@ -211,14 +213,14 @@ public sealed record SavedFight(
         ArgumentNullException.ThrowIfNull(saved);
         return new(
             saved.SuitTenths, saved.BodyTenths, saved.Heat, saved.Reckoned, saved.ActsFrom, saved.RepliesFrom, saved.ShowsUntil, saved.Told, [.. saved.ReadyFrom], saved.Marked, saved.Lock,
-            saved.Aims is { } aims ? (byte)aims : (byte)0, saved.AimsFrom, saved.GoesAt, saved.OnlyWalksUntil, AimsAt: saved.AimsAt);
+            saved.Aims is { } aims ? (byte)aims : (byte)0, saved.AimsFrom, saved.GoesAt, saved.OnlyWalksUntil, AimsAt: saved.AimsAt, HiddenSince: saved.HiddenSince);
     }
 
     /// <summary>What <see cref="Fighter.From"/> makes the fighter from.</summary>
     /// <returns>The same, as the rules have it.</returns>
     public FighterSaved ToFighterSaved() => new(
         SuitTenths, BodyTenths, Heat, Reckoned, ActsFrom, RepliesFrom, ShowsUntil, Told, ReadyFrom, Marked, Lock,
-        Aims == 0 ? null : (FightAbility)Aims, AimsFrom, GoesAt, OnlyWalksUntil, AimsAt);
+        Aims == 0 ? null : (FightAbility)Aims, AimsFrom, GoesAt, OnlyWalksUntil, AimsAt, HiddenSince);
 
     /// <summary>Whether a number can be what a body has left, in tenths of a point.</summary>
     /// <param name="tenths">The number; null, for not known, can be too.</param>
@@ -237,7 +239,7 @@ public sealed record SavedFight(
     public bool Equals(SavedFight? other) =>
         other is not null
         && (SuitTenths, BodyTenths, Heat, Reckoned, ActsFrom, RepliesFrom) == (other.SuitTenths, other.BodyTenths, other.Heat, other.Reckoned, other.ActsFrom, other.RepliesFrom)
-        && (ShowsUntil, Told, Marked, Lock) == (other.ShowsUntil, other.Told, other.Marked, other.Lock)
+        && (ShowsUntil, Told, Marked, Lock, HiddenSince) == (other.ShowsUntil, other.Told, other.Marked, other.Lock, other.HiddenSince)
         && (Aims, AimsFrom, GoesAt, AimsAt, OnlyWalksUntil) == (other.Aims, other.AimsFrom, other.GoesAt, other.AimsAt, other.OnlyWalksUntil)
         && (AimBeganXCm, AimBeganZCm, SlowedIn, PutBack, HasWorked) == (other.AimBeganXCm, other.AimBeganZCm, other.SlowedIn, other.PutBack, other.HasWorked)
         && ReadyFrom.AsSpan().SequenceEqual(other.ReadyFrom);
@@ -252,7 +254,7 @@ public sealed record SavedFight(
         }
 
         hash.Add((SuitTenths, BodyTenths, Heat, Reckoned, ActsFrom, RepliesFrom));
-        hash.Add((ShowsUntil, Told, Marked, Lock));
+        hash.Add((ShowsUntil, Told, Marked, Lock, HiddenSince));
         hash.Add((Aims, AimsFrom, GoesAt, AimsAt, OnlyWalksUntil));
         hash.Add((AimBeganXCm, AimBeganZCm, SlowedIn, PutBack, HasWorked));
         return hash.ToHashCode();

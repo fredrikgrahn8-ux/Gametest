@@ -51,6 +51,10 @@ public class FightLoadTests(ITestOutputHelper output)
         LockLostPerTenth = 5,
         StoppedHeatPerMille = 300,
         StoppedRecoveryPerMille = 600,
+        LockKeptTurns = 30,
+        ThinLets = 700,
+        SolidLets = 250,
+        Reach = new(130, 60),
         Abilities = new Dictionary<FightAbility, FightAbilityFigures>
         {
             [FightAbility.ControlledBurst] = new(FightKind.Action, 0, 210, 900, 0, false),

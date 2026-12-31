@@ -261,18 +261,13 @@ public sealed partial class Cell
         _ => TrialHit.Unknown,
     };
 
-    // What stands between two in the turn that is run. All or nothing, until cover has degrees. At one who is between two servers nothing
-    // gets, for nobody is there to be hit: an aim that is done just then has come to nothing.
+    // What stands between two in the turn that is run. Whoever is hidden is not locked, and of a shot there gets as much as the cover lets.
+    // At one who is between two servers nothing gets, for nobody is there to be hit: an aim that is done just then has come to nothing.
     private sealed class FightGround(Cell cell) : IFightGround
     {
-        public FightSight Sight(int from, int at) => IsBehind(from, at) ? FightSight.Still : FightSight.Clear;
+        public FightSight Sight(int from, int at) => cell.IsHidden(cell.stands[from].At, cell.stands[at].At) ? FightSight.Still : FightSight.Clear;
 
-        public int GetsThere(int from, int at) => cell.IsOnHisWay(at) || IsBehind(from, at) ? 0 : 1000;
-
-        private bool IsBehind(int from, int at)
-        {
-            var target = cell.stands[at].At;
-            return cell.Behind(cell.stands[from].At, target.XCm, target.ZCm);
-        }
+        public int GetsThere(int from, int at) =>
+            cell.IsOnHisWay(at) ? 0 : cell.Fight!.Figures.Lets(cell.CoveredFrom(cell.stands[from].At, cell.stands[at].At));
     }
 }

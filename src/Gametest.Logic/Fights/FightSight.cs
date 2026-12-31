@@ -6,7 +6,7 @@ public enum FightSight
     /// <summary>The marked one is gone, and the lock is lost.</summary>
     Gone = 0,
 
-    /// <summary>The lock is kept as it is: it neither grows nor falls.</summary>
+    /// <summary>The marked one is hidden: the lock is kept as it is for a while, and is then lost (<see cref="FightLock.Hidden"/>).</summary>
     Still = 1,
 
     /// <summary>The lock grows.</summary>

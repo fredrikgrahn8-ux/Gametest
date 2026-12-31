@@ -42,6 +42,10 @@ public partial class CellFightTests
         LockLostPerTenth = 4,
         StoppedHeatPerMille = 300,
         StoppedRecoveryPerMille = 600,
+        LockKeptTurns = 30,
+        ThinLets = 700,
+        SolidLets = 250,
+        Reach = new(130, 60),
         Abilities = Abilities(310),
     };
 

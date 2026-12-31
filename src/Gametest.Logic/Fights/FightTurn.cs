@@ -71,7 +71,8 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
     }
 
     // Step 1: heat and lock for the turns that have passed, and the lock for none from before the mark was made. For one who is down
-    // they pass, and nothing comes of them. A mark on one who has left or is down goes.
+    // they pass, and nothing comes of them. A mark on one who has left or is down goes. The mark on one who is hidden is kept, and the lock on
+    // him for a while.
     private void PassTime(uint turn, Dictionary<int, Fighter> people, IFightGround ground)
     {
         foreach (var (_, he) in people)
@@ -97,7 +98,17 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
             }
 
             var held = turn > he.MarkedIn ? Math.Min(passed, turn - he.MarkedIn) : 0;
-            he.Lock = FightLock.Grown(he.Lock, ground.Sight(he.Id, marked), target.Shows(turn), held, figures);
+            var sight = ground.Sight(he.Id, marked);
+            he.Lock = FightLock.Grown(he.Lock, sight, target.Shows(turn), held, figures);
+            if (sight != FightSight.Still)
+            {
+                he.HiddenSince = 0;
+                continue;
+            }
+
+            // The turns may have been begun anew since.
+            he.HiddenSince = he.HiddenSince == 0 ? turn : Math.Min(he.HiddenSince, turn);
+            he.Lock = FightLock.Hidden(he.Lock, turn - he.HiddenSince + 1, figures);
         }
     }
 

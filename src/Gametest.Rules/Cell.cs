@@ -3170,6 +3170,7 @@ public sealed partial class Cell
             member.Outgoing = null;
         }
 
+        ForgetWhoIsHidden();
         return KeepsWhatHeSees(states);
     }
 
@@ -3538,7 +3539,7 @@ public sealed partial class Cell
 
     // What the receiver notices of the other right now: the line over the coarse ground (always clear in a cell without
     // ground, or when either end is outside the small world), skipped when a clear line would notice nothing, as for
-    // the buoys.
+    // the buoys. In a fight whoever is not hidden is seen over the ground too: it is in the same answer (IsHidden).
     private Channels Perceives(Member receiver, Other other, int distanceCm)
     {
         var strengths = StrengthsOf(other);
@@ -3547,12 +3548,12 @@ public sealed partial class Cell
             return Channels.None;
         }
 
-        if (Behind(receiver.State, other.State.XCm, other.State.ZCm))
+        if (IsHidden(receiver.State, other.State))
         {
             return Perceiving.Heard(strengths, distanceCm, CurrentConditions());
         }
 
-        return Perceiving.Perceives(strengths, distanceCm, IsOverLand(receiver.State, other.State), CurrentConditions());
+        return Perceiving.Perceives(strengths, distanceCm, Fight is not null || IsOverLand(receiver.State, other.State), CurrentConditions());
     }
 
     // Whether the coarse ground leaves the line between two places clear; it does where it is not known.

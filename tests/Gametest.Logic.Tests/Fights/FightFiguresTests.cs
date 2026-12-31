@@ -1,4 +1,5 @@
 using Gametest.Logic.Fights;
+using Gametest.Logic.Places;
 using static Gametest.Logic.Tests.ThrowAssert;
 
 namespace Gametest.Logic.Tests.Fights;
@@ -25,6 +26,9 @@ public class FightFiguresTests
     [InlineData(nameof(FightFigures.LockLostPerTenth), 0, 10_000)]
     [InlineData(nameof(FightFigures.StoppedHeatPerMille), 0, 1000)]
     [InlineData(nameof(FightFigures.StoppedRecoveryPerMille), 0, 1000)]
+    [InlineData(nameof(FightFigures.LockKeptTurns), 0, 600)]
+    [InlineData(nameof(FightFigures.ThinLets), 0, 1000)]
+    [InlineData(nameof(FightFigures.SolidLets), 0, 1000)]
     public void AFigureOutsideItsLimitsIsRefused(string property, int least, int most)
     {
         Named(property, Assert.Throws<ArgumentOutOfRangeException>(() => With(property, least - 1)));
@@ -32,6 +36,28 @@ public class FightFiguresTests
         Assert.Equal(least, Read(With(property, least), property));
         Assert.Equal(most, Read(With(property, most), property));
     }
+
+    [Theory]
+    [InlineData(500, 200, null)]
+    [InlineData(0, 0, null)]
+    [InlineData(501, 0, "NearCm")]
+    [InlineData(-1, 0, "NearCm")]
+    [InlineData(0, 201, "CornerCm")]
+    [InlineData(0, -1, "CornerCm")]
+    public void HowCloseOneStandsHasItsLimits(int nearCm, int cornerCm, string? refused)
+    {
+        if (refused is null)
+        {
+            Assert.Equal(new CoverReach(nearCm, cornerCm), (Ours with { Reach = new(nearCm, cornerCm) }).Reach);
+            return;
+        }
+
+        Assert.Contains(refused, Assert.Throws<ArgumentOutOfRangeException>(() => Ours with { Reach = new(nearCm, cornerCm) }).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhatCoversHimLetsItsPartThrough() =>
+        Assert.Equal([1000, 650, 300, 0], new[] { Covered.Open, Covered.Thin, Covered.Solid, Covered.Hidden }.Select(Ours.Lets));
 
     [Theory]
     [InlineData(FightKind.Heavy, nameof(FightAbilityFigures.AimTurns), 1, 36_000)]
@@ -161,6 +187,9 @@ public class FightFiguresTests
         nameof(FightFigures.LockLostPerTenth) => Ours with { LockLostPerTenth = value },
         nameof(FightFigures.StoppedHeatPerMille) => Ours with { StoppedHeatPerMille = value },
         nameof(FightFigures.StoppedRecoveryPerMille) => Ours with { StoppedRecoveryPerMille = value },
+        nameof(FightFigures.LockKeptTurns) => Ours with { LockKeptTurns = value },
+        nameof(FightFigures.ThinLets) => Ours with { ThinLets = value },
+        nameof(FightFigures.SolidLets) => Ours with { SolidLets = value },
         _ => throw new ArgumentException("no such figure", nameof(property)),
     };
 

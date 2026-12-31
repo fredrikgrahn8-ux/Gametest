@@ -490,6 +490,91 @@ public class FightTurnTests
         Assert.Equal((2, 2), (two.Ground.Locks, two.Ground.Shots));
     }
 
+    // The first turn he is hidden in counts. The tests' figure is 25.
+    [Fact]
+    public void TheLockOnOneHiddenIsLostWhenItsTimeIsOutAndTheMarkIsKept()
+    {
+        var two = HiddenIn(101);
+        for (var turn = 102u; turn <= 125; turn++)
+        {
+            two.Run(turn);
+            Assert.Equal((turn, 5_000), (turn, two.One.Lock));
+        }
+
+        two.Run(126);
+        Assert.Equal((2, 0), (two.One.Marked, two.One.Lock));
+        two.Ground.Sees.Clear();
+        two.Run(127);
+        Assert.Equal((2, 200), (two.One.Marked, two.One.Lock));
+    }
+
+    [Fact]
+    public void OneTurnInSightBeginsTheCountAnew()
+    {
+        var two = HiddenIn(101);
+        two.Run(125);
+        two.Ground.Sees.Clear();
+        two.Run(126);
+        Assert.Equal(5_200, two.One.Lock);
+        two.Ground.Sees[(1, 2)] = FightSight.Still;
+        two.Run(127);
+        two.Run(151);
+        Assert.Equal(5_200, two.One.Lock);
+        two.Run(152);
+        Assert.Equal(0, two.One.Lock);
+    }
+
+    // It is counted by the numbers of the turns: those that were left out count, but not from before he was found hidden, and one that
+    // comes twice is one.
+    [Fact]
+    public void HowLongOneIsHiddenIsCountedByTheTurnsNumbers()
+    {
+        var two = HiddenIn(180);
+        Assert.Equal(5_000, two.One.Lock);
+        for (var again = 0; again < 40; again++)
+        {
+            two.Run(180);
+        }
+
+        Assert.Equal(5_000, two.One.Lock);
+        two.Run(204);
+        Assert.Equal(5_000, two.One.Lock);
+        two.Run(230);
+        Assert.Equal(0, two.One.Lock);
+    }
+
+    // A hit takes of it meanwhile, and what is left stands as still.
+    [Fact]
+    public void AHitCostsALockThatStandsStill()
+    {
+        var two = HiddenIn(101);
+        two.Run(102, new FightPress(2, Burst));
+        two.Run(103);
+        Assert.Equal(5_000 - (210 * 5), two.One.Lock);
+    }
+
+    // Over to another server, or after the turns were begun anew.
+    [Fact]
+    public void HowLongOneHasBeenHiddenGoesAlong()
+    {
+        var two = HiddenIn(101);
+        two.Run(110);
+        Assert.Equal(101u, two.One.Save().HiddenSince);
+        two.People[1] = Fighter.From(1, two.One.Save(), F, 112);
+        two.Run(125);
+        Assert.Equal(5_000, two.People[1].Lock);
+        two.Run(126);
+        Assert.Equal((2, 0), (two.People[1].Marked, two.People[1].Lock));
+
+        two.People[1] = Fighter.From(1, two.One.Save() with { HiddenSince = 50_000 }, F, 200);
+        Assert.Equal(200u, two.People[1].HiddenSince);
+
+        // Who has marked nobody, or another than then, has nobody hidden from him.
+        Assert.Equal(0u, Fighter.From(1, two.One.Save() with { Marked = 0 }, F, 200).HiddenSince);
+        two.One.Mark(3);
+        Assert.Equal(0u, two.One.HiddenSince);
+    }
+
     [Fact]
     public void SkippedTurnsCount()
     {
@@ -1074,6 +1159,16 @@ public class FightTurnTests
         var two = new Fight(figures ?? F, seed);
         two.Join(1, marks: 2);
         two.Join(2, marks: 1);
+        return two;
+    }
+
+    // The first of them has half a lock, and does not see the other from this turn on.
+    private static Fight HiddenIn(uint turn)
+    {
+        var two = Two();
+        two.One.Lock = 5_000;
+        two.Ground.Sees[(1, 2)] = FightSight.Still;
+        two.Run(turn);
         return two;
     }
 

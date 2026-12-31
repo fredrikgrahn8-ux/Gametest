@@ -236,15 +236,21 @@ public partial class FightToldTests
         Assert.Contains(cell.ShotsToTell(), t => t.PlayerId == Two);
     }
 
-    // What is told is what comes. Something solid between them stops the shot, and he is told of nothing, as from near by. The land stops no shot: over a
-    // rise he is warned of it for the whole of the aim, and from where, though he sees nobody there; and then it hits.
+    // What is told is what comes: it is asked of the rule that the shot asks. Something solid between them stops the shot, and so does the land, and he is
+    // told of nothing, as from near by. Past the corner that he stands at he is seen and hit, and so he is warned for the whole of the aim.
     [Theory]
     [InlineData("K1", false)]
-    [InlineData("land", true)]
+    [InlineData("land", false)]
+    [InlineData("K1's corner", true)]
     public void WhoIsAimedAtBehindSomethingIsToldWhenTheShotGetsThere(string what, bool gets)
     {
-        var (one, two) = what == "land" ? BehindARise() : (By(Middle(what), -4_500, 0), By(Middle(what), 4_500, 0));
-        var open = By(one, 0, -2_000);
+        var (one, two) = what switch
+        {
+            "land" => BehindARise(),
+            "K1" => (By(Middle(what), -4_500, 0), By(Middle(what), 4_500, 0)),
+            _ => (By(Middle("K1"), 1_500, -800), By(Middle("K1"), -460, -160)),
+        };
+        var open = gets ? By(two, 0, -740) : By(one, 0, -2_000);
         var cell = new Cell(what == "land" ? Ground.SmallWorld : null) { Fight = World(Ours), Car = what != "land" };
         cell.Join(One, one, "abc");
         cell.Join(Two, open, "abc");
@@ -264,7 +270,7 @@ public partial class FightToldTests
         {
             var him = OtherOf(turn == pressed ? cell.Tick(turn) : Turn(cell, turn), Two, One);
             Assert.Equal((gets ? pressed + Aim : 0, gets), (him?.AimGoesAt ?? 0, him?.AimsAtYou ?? false));
-            Assert.True(!gets || (him!.State == one && him.Hands == (byte)HandsHold.NotTold), $"{him}");
+            Assert.True(!gets || (him!.State == one && him.Hands != (byte)HandsHold.NotTold), $"{him}");
             Assert.Empty(cell.ShotsToTell());
         }
 
@@ -274,11 +280,11 @@ public partial class FightToldTests
         Assert.Equal(gets, cell.FighterOf(Two)!.SuitTenths < harm);
     }
 
-    // And so when the two stand on servers of their own: his own tells him, and the other's shot comes over the rise.
+    // And so when the two stand on servers of their own: his own tells him of nothing, and the other's shot does not get over the rise.
     [Theory]
     [InlineData(West, East, 0)]
     [InlineData(East, West, 1)]
-    public void WhoIsAimedAtOverARiseAndTheBorderIsToldToo(int first, int then, int late)
+    public void WhoIsAimedAtOverARiseAndTheBorderIsNeitherToldNorHit(int first, int then, int late)
     {
         var (one, two) = BehindARise();
         var open = By(one, 0, -2_000);
@@ -303,14 +309,14 @@ public partial class FightToldTests
         for (var turn = pressed; turn < pressed + Aim + late; turn++)
         {
             world.Run(1);
-            var isOn = turn >= pressed + late;
+            Assert.Equal(turn < pressed + Aim ? pressed + Aim : 0, world[West].FighterOf(One)!.GoesAt);
             var him = world.StateOf(Two).Others.SingleOrDefault(o => o.PlayerId == One);
-            Assert.Equal((isOn ? pressed + Aim : 0, isOn), (him?.AimGoesAt ?? 0, him?.AimsAtYou ?? false));
+            Assert.Equal((0u, false), (him?.AimGoesAt ?? 0, him?.AimsAtYou ?? false));
         }
 
         world.Run(2);
-        Assert.Equal(Two, Assert.Single(world.Told).Shot.At);
-        Assert.True(world[East].FighterOf(Two)!.SuitTenths < Ours.SuitTenths, "it does not hit");
+        Assert.Empty(world.Told);
+        Assert.Equal(Ours.SuitTenths, world[East].FighterOf(Two)!.SuitTenths);
     }
 
     // On the other side of a border it is his own server that tells him, of one it only has a copy of.

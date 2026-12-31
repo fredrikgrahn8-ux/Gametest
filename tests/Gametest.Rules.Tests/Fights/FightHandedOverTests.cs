@@ -41,6 +41,10 @@ public class FightHandedOverTests
         LockLostPerTenth = 4,
         StoppedHeatPerMille = 300,
         StoppedRecoveryPerMille = 600,
+        LockKeptTurns = 30,
+        ThinLets = 700,
+        SolidLets = 250,
+        Reach = new(130, 60),
         Abilities = new Dictionary<FightAbility, FightAbilityFigures>
         {
             [FightAbility.ControlledBurst] = new(FightKind.Action, 0, 310, 900, 0, false),
@@ -498,7 +502,7 @@ public class FightHandedOverTests
         Assert.Equal(Aiming(), Travels(new(3, default, 4, Fight: Aiming())).Fight);
         Assert.Equal((FightAbility.CoveringFire, 14u, 20u, 21u), (Aiming().ToFighterSaved().Aims, Aiming().ToFighterSaved().AimsFrom, Aiming().ToFighterSaved().GoesAt, Aiming().ToFighterSaved().OnlyWalksUntil));
         var saved = Aiming() with { AimBeganXCm = 0, AimBeganZCm = 0, SlowedIn = 0, PutBack = null, HasWorked = false };
-        Assert.Equal(30, saved.AimsAt);
+        Assert.Equal((30, 31u), (saved.AimsAt, saved.HiddenSince));
         Assert.Equal(saved, SavedFight.Of(Aiming().ToFighterSaved()));
         Assert.Null((Aiming() with { Aims = 0 }).ToFighterSaved().Aims);
 
@@ -506,7 +510,7 @@ public class FightHandedOverTests
         SavedFight[] others =
         [
             fight with { Aims = 0 }, fight with { AimsFrom = 13 }, fight with { GoesAt = 22 }, fight with { OnlyWalksUntil = 0 }, fight with { AimBeganXCm = 0 }, fight with { AimBeganZCm = 0 }, fight with { SlowedIn = 0 },
-            fight with { AimsAt = 0 }, fight with { HasWorked = false }, fight with { PutBack = null }, fight with { PutBack = fight.PutBack!.Value with { To = null } }, fight with { PutBack = fight.PutBack!.Value with { In = 1 } }, fight with { PutBack = fight.PutBack!.Value with { HeardTurn = 1 } },
+            fight with { AimsAt = 0 }, fight with { HasWorked = false }, fight with { HiddenSince = 0 }, fight with { PutBack = null }, fight with { PutBack = fight.PutBack!.Value with { To = null } }, fight with { PutBack = fight.PutBack!.Value with { In = 1 } }, fight with { PutBack = fight.PutBack!.Value with { HeardTurn = 1 } },
         ];
         Assert.All(others, o => Assert.NotEqual(fight, o));
         Assert.All(others, o => Assert.NotEqual(fight.GetHashCode(), o.GetHashCode()));
@@ -518,7 +522,7 @@ public class FightHandedOverTests
         Assert.All(wrong, w => Assert.Null(Codec.TryDecodeInternal<HandOver>(Codec.EncodeInternal(new HandOver(3, default, 4, Fight: w)))));
         Assert.True((fight with { Aims = 0, AimsFrom = 0, GoesAt = 0 }).IsValid());
 
-        static SavedFight Aiming() => new(1, 2, 3, 4, 5, 6, 7, 8, [9, 10, 11], 12, 13, Heavy, 14, 20, 21, 22, -23, 24, new(new State(25, 26, 27), 28, 29), 30, true);
+        static SavedFight Aiming() => new(1, 2, 3, 4, 5, 6, 7, 8, [9, 10, 11], 12, 13, Heavy, 14, 20, 21, 22, -23, 24, new(new State(25, 26, 27), 28, 29), 30, true, 31);
     }
 
     // Its row has eleven fields, as a build without the heavy shot wrote it.
@@ -529,7 +533,7 @@ public class FightHandedOverTests
         var row = RowOf(fallen, Two, turn).Player;
         var fields = (object[])MessagePackSerializer.Deserialize<object>(Codec.EncodeInternal(row))!;
         var fight = (object[])fields[25];
-        Assert.Equal(21, fight.Length);
+        Assert.Equal(22, fight.Length);
         fields[25] = fight[..11];
         var old = Codec.DecodeInternal<HandOver>(MessagePackSerializer.Serialize<object>(fields));
         Assert.Equal(row, old);

@@ -24,6 +24,10 @@ internal static class FightTestFigures
         LockLostPerTenth = 5,
         StoppedHeatPerMille = 300,
         StoppedRecoveryPerMille = 600,
+        LockKeptTurns = 25,
+        ThinLets = 650,
+        SolidLets = 300,
+        Reach = new(140, 65),
         Abilities = new Dictionary<FightAbility, FightAbilityFigures>
         {
             [FightAbility.ControlledBurst] = new(FightKind.Action, AimTurns: 0, HarmTenths: 210, Heat: 900, RecoveryTurns: 0, GoesWhenOver: false),
