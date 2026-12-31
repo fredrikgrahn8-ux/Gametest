@@ -3,8 +3,8 @@
     "sv": "Silon står öppen, och ni tar för er",
     "en": "The silo stands open, and you help yourselves"
   },
-  "intro": "När lyftet är klart flyttas inget av sig självt längre. Silon står öppen med all sin malm, och den som står vid den tar det hen vill: dra, {Take all} eller [Shift] + klick. En ruta i ryggsäcken rymmer nu 250 malm, så 750 är tre rutor. Det är 6 meningar i en enda start, ungefär åtta minuter. En person räcker: du styr båda fönstren.",
-  "unlocks": "Därefter kan den här delen mergas (#$PR). Efter den kommer att dela en stapel med [Ctrl] + klick, och sedan bytet mellan två spelare.",
+  "intro": "När lyftet är klart flyttas inget av sig självt längre. Silon står öppen med all sin malm, och den som står vid den tar det hen vill: dra, {Take all}, [Shift] + klick, eller [E] med pilen över malmen. En ruta i ryggsäcken rymmer nu 250 malm, så 750 är tre rutor. Det är 6 meningar i en enda start, ungefär åtta minuter. En person räcker: du styr båda fönstren.",
+  "unlocks": "Därefter kan den här delen mergas (#$PR). Att dela en stapel med [Ctrl] + klick kommer i nästa del. Bytet mellan två spelare kommer efter den.",
   "english": "*The open silo gives nothing by itself, and whoever stands at it takes what they want.* One start. One person plays both windows.",
   "system": "Windows",
   "machine": "Windows (Ryzen 5 5600G)",
@@ -13,7 +13,10 @@
     "sentences/inventory-slots.feature",
     "sentences/silo-together.feature"
   ],
-  "feel": "a whether it is clear that the silo is open / b whether the presses do what your hand expects, also when you are quick / c whether you see that the bag is full, by its weight / d whether it is right that one can take from the other; 1 to 5 each, or some words",
+  "also": {
+    "sv": "Hur var det att ta ur silon? Frivilligt.",
+    "en": "Taking from the silo (a whether it is clear that the silo is open / b whether the presses do what your hand expects, also when you are quick / c whether you see that the bag is full, by its weight / d whether it is right that one can take from the other; 1 to 5 each, or some words)"
+  },
   "newLooks": [
     {
       "what": "the button Take all in the heading of the silo's box, and why the rest stays where the button stood",
@@ -45,7 +48,7 @@
     "steps": [
       {
         "in": "page",
-        "do": "stäng webbläsaren och andra tunga program på datorn, och ha den här sidan på telefonen om du kan.",
+        "do": "stäng webbläsaren och andra tunga program på datorn, och ha den här sidan på telefonen om du kan. Raderna i de mörka rutorna körs på Windows-datorn: läser du på telefonen skriver du dem för hand. Vill du hellre kopiera: öppna webbläsaren på datorn igen, kopiera raden och stäng den sedan.",
         "until": "De två spelfönstren tar ungefär 7 GB minne tillsammans."
       },
       {
@@ -325,7 +328,7 @@
         },
         {
           "in": "page",
-          "do": "skriv fyra korta svar i rutan {Hur känns tiderna och siffrorna?} längst ner. Skriv 1 till 5 för varje, där 5 är bäst, eller några ord. *a*: är det tydligt att silon står öppen? *b*: gör trycken det din hand väntar sig, också när du är snabb? *c*: ser du att ryggsäcken är full, av vikten? *d*: är det rätt att den ene kan ta från den andre?",
+          "do": "skriv fyra korta svar i rutan {Hur var det att ta ur silon?} längst ner. Skriv 1 till 5 för varje, där 5 är bäst, eller några ord. *a*: är det tydligt att silon står öppen? *b*: gör trycken det din hand väntar sig, också när du är snabb? *c*: ser du att ryggsäcken är full, av vikten? *d*: är det rätt att den ene kan ta från den andre?",
           "until": "Skriv till exempel: a 4, b 3, c 5, d ja."
         }
       ]
