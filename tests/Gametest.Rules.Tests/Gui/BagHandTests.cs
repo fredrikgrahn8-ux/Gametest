@@ -334,4 +334,18 @@ public class BagHandTests
         Press(down, AskedAtMs + afterMs);
         return Spots.AnswerOf(hand.Clicked(up));
     }
+
+    // What is held is not taken by the button that takes all: nothing comes of letting it go there, and so the button does not look as if it did.
+    [Fact]
+    public void WhatIsHeldPointsAtNoTakeAll()
+    {
+        var hand = new BagHand();
+        Assert.Equal(Spots.TakeAll, hand.PointsAt(Spots.TakeAll));
+        hand.Down(3, 1_000, true);
+        Assert.Null(hand.PointsAt(Spots.TakeAll));
+        Assert.Equal((Spots.Throw, 4, null), (hand.PointsAt(Spots.Throw), hand.PointsAt(4), hand.PointsAt(null)));
+        Assert.Equal(DropDoes.Nothing, BagDrop.Of(BagDropTests.AtTheSilo, 0, Spots.TakeAll).Does);
+        hand.Up(Spots.TakeAll);
+        Assert.Equal(Spots.TakeAll, hand.PointsAt(Spots.TakeAll));
+    }
 }

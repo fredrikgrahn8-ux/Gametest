@@ -103,7 +103,7 @@ public static partial class GuiMatch
             Marked = sees.Marked,
             MarkedIsInReach = IsInReach(sees, sees.Marked),
             Conditions = Conditions.Of(sees.Night, sees.Weather),
-            Word = sees.Word,
+            Word = WordOf(sees),
             KeysElsewhere = sees.KeysElsewhere,
             E = sees.E,
             CanHandOver = sees.CanHandOver,

@@ -197,6 +197,9 @@ public sealed record BagSlotHere(int Index, CrateRecipe? Recipe, int Count, int 
     /// <summary>Whether the cell that the lamp draws from is among them, which cannot be thrown away.</summary>
     public bool FeedsLamp { get; init; }
 
+    /// <summary>How many of the things in it may go along with the player beside those that do (<see cref="Locker.MostAlong"/>); null when that is not asked, as for the bag's own.</summary>
+    public int? GoAlong { get; init; }
+
     /// <summary>The slots with what is known of the things in them.</summary>
     /// <param name="slots">What lies where.</param>
     /// <param name="inBag">The things that lie there.</param>
@@ -461,9 +464,6 @@ public enum WordKind
     /// <summary>The work does not go on by itself; the number is the <see cref="SafelyReason"/>.</summary>
     NotByItself,
 
-    /// <summary>The player has taken ore; the number is how much.</summary>
-    OreTaken,
-
     /// <summary>What came of a press at the outpost, in <see cref="Word.Told"/>.</summary>
     Deal,
 
@@ -531,8 +531,8 @@ public sealed record Word(WordKind Kind, int Number = 0, JobStep? Step = null)
     /// <summary>Whether it is read by one who lies there: the word of a silent server is another then.</summary>
     public bool OverOneWhoLies { get; init; }
 
-    /// <summary>The ore that was left in the silo when the lift was done, for <see cref="WordKind.OreTaken"/>; 0 when none was.</summary>
-    public int Left { get; init; }
+    /// <summary>What stopped the rest when it was said, for <see cref="WordKind.Emptied"/> (<see cref="DistressFacts.NoMore"/>); null to ask the bag as it is.</summary>
+    public BackpackFit? NoMore { get; init; }
 }
 
 /// <summary>What is said of the comrade who is asked to come along (<see cref="ComradeTalk"/>).</summary>

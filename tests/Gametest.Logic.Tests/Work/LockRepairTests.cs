@@ -28,7 +28,6 @@ public class LockRepairTests
         foreach (var step in LockRepair.Steps)
         {
             Assert.Equal(1, step.Hands);
-            Assert.False(step.FastOneAnchor);
             foreach (var way in Ways)
             {
                 Assert.Equal(0, step.OreLost(way));

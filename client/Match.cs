@@ -2513,7 +2513,7 @@ public partial class Match : Node3D
             // The repair is one hand and in order: every member is shown the one step being worked, so DisturbanceElsewhere (always false here) is not read.
             ahead = DisturbanceText.RepairAhead(
                 step, wayWanted, (DisturbanceKind)(job?.Disturbance ?? 0), (DisturbancePhase)(job?.DisturbancePhase ?? 0));
-            stepsPanel.Text = string.Join('\n', JobText.RepairSteps(step, JobText.DoneOf(job!), job!.OthersOn, working, wayWanted, lockNow, job.LockLowered, job.Carried, job.OneAnchor).Concat(ahead));
+            stepsPanel.Text = string.Join('\n', JobText.RepairSteps(step, JobText.DoneOf(job!), job!.OthersOn, working, wayWanted, lockNow, job.LockLowered, job.Carried).Concat(ahead));
             text = JobText.RepairWork(step, seconds, working, pause, workHeld, serverWay, lockNow, job.OtherHand,
                 job.Safely, Enum.IsDefined((SafelyReason)job.SafelyWhy) ? (SafelyReason)job.SafelyWhy : SafelyReason.None);
         }
@@ -2526,7 +2526,7 @@ public partial class Match : Node3D
             stepsPanel.Text = string.Join('\n', JobText.Steps(step, job is null ? 0 : JobText.DoneOf(job), job?.OthersOn ?? 0, working, wayWanted, ore, job?.LockNow is not null).Concat(ahead));
             text = JobText.Work(step, seconds, working, pause, workHeld, serverWay, ore, job?.OtherHand ?? false,
                 job?.Safely ?? false, Enum.IsDefined((SafelyReason)(job?.SafelyWhy ?? 0)) ? (SafelyReason)(job?.SafelyWhy ?? 0) : SafelyReason.None,
-                job?.Carried, job?.OneAnchor ?? false);
+                job?.Carried);
         }
 
         stepsPanel.Visible = true;

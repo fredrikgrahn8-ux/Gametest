@@ -52,6 +52,44 @@ public class BesideTests
         Assert.Equal([says], told.Facts);
     }
 
+    // The card at an open silo within reach.
+    [Theory]
+    [InlineData(1000, 0, "E", "Open the silo", "1000 ore")]
+    [InlineData(0, 0, "", GuiWords.SiloOpen, "it is empty")]
+    [InlineData(0, 500, "", GuiWords.SiloOpen, "it is empty|you hold 500 ore")]
+    [InlineData(250, 750, "E", "Open the silo", "250 ore|too heavy")]
+    public void AnOpenSiloSaysWhatIsInIt(int inside, int holds, string key, string title, string says)
+    {
+        var card = Shown(new() { Silo = Lifted with { Ore = inside, Holds = holds, Inside = 0 }, Ore = holds })[0];
+        Assert.Equal((key, title), (card.Key, card.Title));
+        Assert.Equal(says.Split('|'), card.Facts);
+    }
+
+    // Two of one's own go along, and of what lies there the third is one's own too: its line says that, as the heading does, and neither E nor a click
+    // sends it. A thing of somebody else's goes, and so does one's own when one of the two has been put down.
+    [Fact]
+    public void WhereTwoOfOnesOwnGoAlongTheLineOfAThirdSaysSo()
+    {
+        const int Me = 1;
+        var mine = Locker.StockOf(Me);
+        ThingCarried[] two = [.. mine.Take(2).Select(t => new ThingCarried(t.Id, t.Recipe, GearPlace.None))];
+        var third = mine[2];
+        var sees = Sees with { PlayerId = Me, Carried = two, Beside = BagDropTests.Told(0, (third.Id, third.Recipe, 0)), ChosenSlot = InBox };
+        var (line, does) = Of(sees);
+        Assert.Equal(("only two things go with you", GuiDo.None), (line, does));
+        Assert.Equal(StackDo.Nothing, StackPress.Of(sees, InBox, StackKeys.Shift));
+        Assert.Equal(DropDoes.Nothing, BagDrop.Of(sees, InBox, 5).Does);
+
+        Assert.Equal(("to the bag", GuiDo.Cross), Of(sees with { Carried = two[..1] }));
+        Assert.Equal(("to the bag", GuiDo.Cross), Of(sees with { PlayerId = 2 }));
+
+        static (string, GuiDo) Of(ClientSees sees)
+        {
+            var line = Assert.Single(Shown(GuiMatch.StateOf(sees)), i => i is { Kind: GuiKind.Bag, Slot: null, IsBeside: false, Key: not "B" });
+            return (line.Facts[0], line.Does);
+        }
+    }
+
     // Only ore that there is room for comes before these: one would never get to them otherwise, since what is left can stay for long.
     [Fact]
     public void AThingLeftThereDoesNotHideTheRepairThePickUpOrTheWayHome()

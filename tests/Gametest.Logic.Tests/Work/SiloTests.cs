@@ -123,15 +123,6 @@ public class SiloTests
     public void OnlyTheLiftNeedsTwo() =>
         Assert.Equal([1, 1, 1, 2], Silo.Steps.Select(s => s.Hands));
 
-    [Fact]
-    public void TheFastLiftIsOnOneAnchorPoint()
-    {
-        Assert.False(Silo.Steps[0].FastOneAnchor);
-        Assert.False(Silo.Steps[1].FastOneAnchor);
-        Assert.False(Silo.Steps[2].FastOneAnchor);
-        Assert.True(Silo.Steps[3].FastOneAnchor);
-    }
-
     [Theory]
     [InlineData(0, 0)]
     [InlineData(1, 1)]

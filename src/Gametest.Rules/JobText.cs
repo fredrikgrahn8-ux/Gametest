@@ -53,17 +53,16 @@ public static class JobText
     /// <param name="number">The step's number, from 1.</param>
     /// <param name="step">The step.</param>
     /// <param name="ore">The ore the step loses; the price is shown from 1.</param>
-    /// <param name="oneAnchor">Whether the step lies on one anchor point; the words follow the price.</param>
     /// <param name="breaks">Whether the step breaks the lock; " · breaks the lock" ends the line.</param>
     /// <returns>The line.</returns>
-    public static string StepLine(int number, WorkStep step, int ore = 0, bool oneAnchor = false, bool breaks = false)
+    public static string StepLine(int number, WorkStep step, int ore = 0, bool breaks = false)
     {
         ArgumentNullException.ThrowIfNull(step);
         var heard = Sensing.ReachCm(step.Sound, 100) / CentimetresPerMetre;
         var felt = Sensing.ReachCm(step.Vibration, 100) / CentimetresPerMetre;
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{number}. {step.Name} · {step.Seconds} s · heard to {heard} m, felt to {felt} m{(ore >= 1 ? " · " + Price(ore) : string.Empty)}{(oneAnchor ? " · one anchor point" : string.Empty)}{(breaks ? " · breaks the lock" : string.Empty)}");
+            $"{number}. {step.Name} · {step.Seconds} s · heard to {heard} m, felt to {felt} m{(ore >= 1 ? " · " + Price(ore) : string.Empty)}{(breaks ? " · breaks the lock" : string.Empty)}");
     }
 
     /// <summary>One way's line for a step: the way, seconds, and how far it is heard and felt, chosen or not.</summary>
@@ -71,13 +70,12 @@ public static class JobText
     /// <param name="step">The step in that way.</param>
     /// <param name="ore">The ore the step loses in that way.</param>
     /// <param name="chosen">Whether this is the way chosen.</param>
-    /// <param name="oneAnchor">Whether the step lies on one anchor point in this way; the price then ends ", one anchor point".</param>
     /// <param name="breaks">Whether the step breaks the lock in this way; the price then ends ", breaks the lock".</param>
     /// <returns>The line.</returns>
-    public static string WayLine(WorkWay way, WorkStep step, int ore, bool chosen, bool oneAnchor = false, bool breaks = false)
+    public static string WayLine(WorkWay way, WorkStep step, int ore, bool chosen, bool breaks = false)
     {
         ArgumentNullException.ThrowIfNull(step);
-        return Way(way, step, Price(ore) + (oneAnchor ? ", one anchor point" : string.Empty) + (breaks ? ", breaks the lock" : string.Empty), chosen);
+        return Way(way, step, Price(ore) + (breaks ? ", breaks the lock" : string.Empty), chosen);
     }
 
     // A way's line from its price text: the way, seconds, how far it is heard and felt, the price, and whether it is chosen.
@@ -157,7 +155,7 @@ public static class JobText
         };
         for (var i = 0; i < steps.Count; i++)
         {
-            var line = StepLine(i + 1, steps[i].In(way), steps[i].OreLost(way), steps[i].OneAnchor(way), lockBreaks && steps[i].Breaks(way));
+            var line = StepLine(i + 1, steps[i].In(way), steps[i].OreLost(way), lockBreaks && steps[i].Breaks(way));
             lines.Add(line + Mark(steps[i], i, step, doneSteps, othersOn, working, marksOpen && Silo.Before[i].All(before => Has(doneSteps, before))));
         }
 
@@ -166,7 +164,7 @@ public static class JobText
             lines.Add(string.Create(CultureInfo.InvariantCulture, $"ways of step {step + 1} (Q changes):"));
             foreach (var shown in WorkWays.Shown)
             {
-                lines.Add(WayLine(shown, steps[step].In(shown), steps[step].OreLost(shown), shown == way, steps[step].OneAnchor(shown), lockBreaks && steps[step].Breaks(shown)));
+                lines.Add(WayLine(shown, steps[step].In(shown), steps[step].OreLost(shown), shown == way, lockBreaks && steps[step].Breaks(shown)));
             }
         }
 
@@ -212,10 +210,9 @@ public static class JobText
     /// <param name="lockNow">The lock's durability now.</param>
     /// <param name="lowered">What the repair's fast steps have lowered its maximum so far.</param>
     /// <param name="carried">The ore the player holds; shown from 1.</param>
-    /// <param name="oneAnchor">Whether the ore lies on one anchor point.</param>
     /// <returns>The lines.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="step"/> is not 0 to 3, or <paramref name="lowered"/> is negative.</exception>
-    public static IReadOnlyList<string> RepairSteps(int step, int doneSteps, int othersOn, bool working, WorkWay way, Durability lockNow, int lowered, int? carried = null, bool oneAnchor = false)
+    public static IReadOnlyList<string> RepairSteps(int step, int doneSteps, int othersOn, bool working, WorkWay way, Durability lockNow, int lowered, int? carried = null)
     {
         var steps = LockRepair.Steps;
         ArgumentOutOfRangeException.ThrowIfNegative(step);
@@ -255,7 +252,7 @@ public static class JobText
             : string.Create(CultureInfo.InvariantCulture, $"the lock: {lockNow.Now} of at most {lockNow.Max}; it was at most {LockRepair.Whole.Max}"));
         if (carried is >= 1)
         {
-            lines.Add(string.Create(CultureInfo.InvariantCulture, $"you hold {carried} ore, on {(oneAnchor ? "one anchor point" : "two anchor points")}"));
+            lines.Add(string.Create(CultureInfo.InvariantCulture, $"you hold {carried} ore"));
         }
 
         return lines;
@@ -274,7 +271,7 @@ public static class JobText
         return (int)Math.Clamp(seconds, 0, stepSeconds);
     }
 
-    /// <summary>What the work line says. When the lift left ore in the silo the line says how much, and names the ore tank more shortly to have room for it.</summary>
+    /// <summary>What the work line says. Of the open silo it says how much ore lies there, and what the player holds.</summary>
     /// <param name="stepsDone">The player's step, 0 to 4; 4 only when the silo is open.</param>
     /// <param name="secondsDone">Seconds worked into the current step.</param>
     /// <param name="working">Whether work is counting.</param>
@@ -285,27 +282,14 @@ public static class JobText
     /// <param name="otherHand">Whether the step in progress was begun by another hand, so that working it starts it over.</param>
     /// <param name="safely">Whether the player is doing it all safely.</param>
     /// <param name="why">Why a safe run was refused or stopped.</param>
-    /// <param name="carried">The ore the player holds: 0 until the ore tank is aboard (or when the hands took nothing), the player's share once taken, null from an older sender or a cell that does not take ore.</param>
-    /// <param name="oneAnchor">Whether the lift lay on one anchor point.</param>
+    /// <param name="carried">The ore the player holds: said from 1, and null from an older sender or a cell where no ore is taken.</param>
     /// <returns>The line.</returns>
-    public static string Work(int stepsDone, int secondsDone, bool working, JobPause pause, bool held, WorkWay way, int ore, bool otherHand = false, bool safely = false, SafelyReason why = SafelyReason.None, int? carried = null, bool oneAnchor = false)
+    public static string Work(int stepsDone, int secondsDone, bool working, JobPause pause, bool held, WorkWay way, int ore, bool otherHand = false, bool safely = false, SafelyReason why = SafelyReason.None, int? carried = null)
     {
         var steps = Silo.Steps;
         if (stepsDone >= steps.Count)
         {
-            if (carried is { } hold)
-            {
-                var anchors = oneAnchor ? "one anchor point" : "two anchor points";
-                return (hold >= 1, ore >= 1) switch
-                {
-                    (true, true) => string.Create(CultureInfo.InvariantCulture, $"aboard: you hold {hold} ore, on {anchors}, {ore} left in the silo"),
-                    (true, false) => string.Create(CultureInfo.InvariantCulture, $"the ore tank is aboard: you hold {hold} ore, on {anchors}"),
-                    (false, true) => string.Create(CultureInfo.InvariantCulture, $"the ore tank is aboard: {ore} ore left in the silo"),
-                    _ => "the ore tank is aboard: the hands that lifted it hold its ore",
-                };
-            }
-
-            return string.Create(CultureInfo.InvariantCulture, $"the silo is open: all {steps.Count} steps done, {ore} ore inside");
+            return string.Create(CultureInfo.InvariantCulture, $"the silo is open: {ore} ore inside{(carried is >= 1 ? $", you hold {carried} ore" : string.Empty)}");
         }
 
         return WorkCore(steps, JobKind.Breaching, stepsDone, secondsDone, working, pause, held, way, otherHand, safely, why);

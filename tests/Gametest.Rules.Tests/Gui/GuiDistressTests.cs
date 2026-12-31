@@ -453,7 +453,7 @@ public class GuiDistressTests
             foreach (var (word, heard) in new[]
             {
                 (new Word(WordKind.Refused, 1), true), (new(WordKind.BagAtWork), true), (new(WordKind.NotByItself, 1), true), (Deal(ToldWhat.NoOre), true),
-                (Deal(ToldWhat.DeliveredForYou), false), (Deal(ToldWhat.OrderIsBack), false), (new(WordKind.OreTaken, 5), false), (new(WordKind.Hit, 5), true),
+                (Deal(ToldWhat.DeliveredForYou), false), (Deal(ToldWhat.OrderIsBack), false), (new(WordKind.Hit, 5), true),
             })
             {
                 var game = new GameSays();
@@ -599,6 +599,45 @@ public class GuiDistressTests
         Assert.Equal("You took 750 ore / the rest is too heavy", Said(Word(GuiNow.Of(state, GuiNow.LearnedOf(state), false))));
     }
 
+    // What stopped it when it was said is what is said for its eight seconds, whatever is put back, put in or taken out meanwhile. When it is said the bag
+    // with the ore has not come yet, and there is no reason to be seen in it.
+    [Fact]
+    public void TheReasonIsTheOneThatItWasSaidWith()
+    {
+        var small = new CrateRecipe(100, 100, 100, 6, 300, 1);
+        ThingCarried[] Things(int count) => [.. Enumerable.Range(40, count).Select(id => new ThingCarried(id, small, GearPlace.None))];
+        foreach (var (things, ore, after, why, known) in new[]
+        {
+            (0, 750, 16, "The rest is too heavy.", "the rest is too heavy"),
+            (14, 500, 13, "You have no room for the rest.", "no room for the rest"),
+        })
+        {
+            var sees = Sees(null, Stands) with { Distress = After(Up), Carried = Things(things) };
+            var game = new GameSays();
+            game.Take(new Emptied((byte)EmptiedWhat.Took, ore, OreLeft: 250, Stays: (byte)EmptiedStays.Room), sees.Distress!, 100);
+            sees = sees with { Word = game.Now(100) };
+            Looks(sees);
+            sees = sees with { Ore = ore };
+            Looks(sees);
+            Assert.Equal(why, Word(Shown(sees)).Why);
+
+            sees = sees with { Carried = Things(after), Ore = 100 };
+            Looks(sees);
+            Assert.Equal(why, Word(Shown(sees)).Why);
+            var state = GuiMatch.StateOf(sees);
+            Assert.Contains(known, Word(GuiNow.Of(state, GuiNow.LearnedOf(state), false)).Facts);
+
+            // The next one has its own.
+            game.Take(new Emptied((byte)EmptiedWhat.NoRoom, OreLeft: 250, Stays: (byte)EmptiedStays.Room), sees.Distress!, 200);
+            sees = sees with { Word = game.Now(200), Carried = Things(things == 0 ? 16 : 0), Ore = things == 0 ? 0 : 750 };
+            Looks(sees);
+            Assert.Equal(things == 0 ? "You have no room for it" : "Too heavy for the backpack", Word(Shown(sees)).Title);
+        }
+
+        // Once a picture, as the match does.
+        static void Looks(ClientSees sees) => sees.Distress!.LookAtBag(GuiMatch.WhyNoMoreOre(sees.Carried, sees.ComesOver, sees.Ore));
+    }
+
     private static ClientSees AtTheBackpack(int id, int owner, int ore, params LockerThing[] things)
     {
         var sees = Sees(null, Stands);
@@ -701,7 +740,15 @@ public class GuiDistressTests
         Assert.Equal(("", "Your backpack / 1 thing / only two things go with you", GuiDo.None), (card.Key, Said(card), card.Does));
         Assert.Equal("What you leave lies here until someone takes it.", card.Why);
         card = Card(Shown(AtTheBackpack(TheirPack, 2, 450) with { Ore = Backpack.RoomForOre([], 0), HasSilo = false }));
-        Assert.Equal("Player 2's backpack / 450 ore / you have no room", Said(card));
+        Assert.Equal("Player 2's backpack / 450 ore / too heavy", Said(card));
+
+        // With a thing in every square it is the squares, and with two along besides it is still the room that the ore wants.
+        var small = new CrateRecipe(100, 100, 100, 6, 300, 1);
+        ThingCarried[] all = [.. Enumerable.Range(40, Backpack.Slots).Select(id => new ThingCarried(id, small, GearPlace.None))];
+        card = Card(Shown(AtTheBackpack(TheirPack, 2, 450) with { Carried = all, HasSilo = false }));
+        Assert.Equal("Player 2's backpack / 450 ore / no free slot", Said(card));
+        card = Card(Shown(AtTheBackpack(MyPack, Me, 450, Mine[2]) with { Carried = two, Ore = Backpack.RoomForOre([.. two.Select(t => Packed.Of(t.Recipe))], 0), HasSilo = false }));
+        Assert.Equal("Your backpack / 450 ore, 1 thing / too heavy", Said(card));
 
         // Of another's locker things more than two can go along: only one's own are counted.
         Assert.Equal(GuiDo.Empty, Card(Shown(AtTheBackpack(TheirPack, 2, 0, new LockerThing(Locker.StockOf(2)[2].Id, Mine[2].Recipe)) with { Carried = two })).Does);

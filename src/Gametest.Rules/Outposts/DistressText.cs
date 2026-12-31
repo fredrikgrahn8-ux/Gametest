@@ -1,6 +1,7 @@
 using System.Globalization;
 using Gametest.Logic;
 using Gametest.Logic.Outposts;
+using Gametest.Logic.Things;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules;
@@ -12,7 +13,6 @@ public static class DistressText
     public const int ThereMetres = 5;
 
     private const string OnlyTwo = "only two things go with you";
-    private const string NoRoomAnd = "you have no room, and ";
 
     /// <summary>The line to show now; empty when there is nothing to say.</summary>
     /// <param name="facts">What the client knows.</param>
@@ -27,7 +27,7 @@ public static class DistressText
         {
             DistressState.Down => Down(facts, nowMs),
             DistressState.Called => Called(SecondsLeft(facts, nowMs)),
-            _ when facts.Taken is { } taken && nowMs - taken.AtMs < DistressFacts.NewsMs => What(taken.What),
+            _ when facts.Taken is { } taken && nowMs - taken.AtMs < DistressFacts.NewsMs => What(taken.What, facts.NoMore == BackpackFit.NoSlot),
             _ when facts.Near is { } near => Near(near),
             _ when facts.WokeAtMs is { } woke && nowMs - woke < DistressFacts.NewsMs => facts.Own is null ? "You woke in the outpost" : "You woke in the outpost. Your backpack lies where you fell",
             _ => facts.Own is { } own ? Way(own.XCm - xCm, own.ZCm - zCm) : "",
@@ -49,13 +49,14 @@ public static class DistressText
 
     private static string Near(BackpackNear near) => Said($"A backpack: {What(near.Ore, near.Things.Length)}. E: take what you can carry");
 
-    private static string What(Emptied told) => (EmptiedWhat)told.What switch
+    // Ore stays for its weight, and for want of room only where it is the slots that stopped it.
+    private static string What(Emptied told, bool isForSlots) => (EmptiedWhat)told.What switch
     {
-        EmptiedWhat.Took when told.OreLeft + told.ThingsLeft > 0 => Said($"You took {What(told.Ore, told.Things)}; {What(told.OreLeft, told.ThingsLeft)} left{(IsForTheLimit(told) ? $": {(IsForRoom(told) ? NoRoomAnd : "")}{OnlyTwo}" : "")}"),
+        EmptiedWhat.Took when told.OreLeft + told.ThingsLeft > 0 => Said($"You took {What(told.Ore, told.Things)}; {What(told.OreLeft, told.ThingsLeft)} left{(IsForTheLimit(told) ? $": {(!IsForRoom(told) ? "" : isForSlots ? "you have no room, and " : "it is too heavy, and ")}{OnlyTwo}" : "")}"),
         EmptiedWhat.Took => Said($"You took {What(told.Ore, told.Things)}; nothing is left"),
         EmptiedWhat.EnoughAlong => Said($"O{OnlyTwo[1..]}: {What(told.OreLeft, told.ThingsLeft)} {(told.ThingsLeft == 1 ? "stays" : "stay")} here"),
-        EmptiedWhat.NoRoom when IsForTheLimit(told) => Said($"Y{NoRoomAnd[1..]}{OnlyTwo}: {What(told.OreLeft, told.ThingsLeft)} left"),
-        EmptiedWhat.NoRoom => Said($"You have no room for it: {What(told.OreLeft, told.ThingsLeft)} left"),
+        EmptiedWhat.NoRoom when IsForTheLimit(told) => Said($"{(isForSlots ? "You have no room" : "It is too heavy")}, and {OnlyTwo}: {What(told.OreLeft, told.ThingsLeft)} left"),
+        EmptiedWhat.NoRoom => Said($"{(isForSlots ? "You have no room for it" : "Too heavy for the backpack")}: {What(told.OreLeft, told.ThingsLeft)} left"),
         EmptiedWhat.OneAtATime => "Wait a moment, then press again",
         EmptiedWhat.SomebodyWasFirst => "Somebody else was at it first",
         _ => "There is nothing within reach",

@@ -48,6 +48,10 @@ public sealed class BagHand
     /// <param name="under">The square under the pointer, or null for outside them.</param>
     public int? Chooses(int? under) => held ?? Asked ?? under;
 
+    /// <summary>What the pointer is seen to point at: not Take all while a square is held, for letting it go there does nothing.</summary>
+    /// <param name="under">The place under the pointer, or null for none.</param>
+    public int? PointsAt(int? under) => held is not null && under == Spots.TakeAll ? null : under;
+
     /// <summary>The button goes down on a window. While something is asked nothing is lifted, and Confirm counts only under a pointer that has moved since the question came. A press beside the windows is the world's, and is not told here.</summary>
     /// <param name="slot">The place under the pointer, or null for none of them.</param>
     /// <param name="nowMs">The time.</param>

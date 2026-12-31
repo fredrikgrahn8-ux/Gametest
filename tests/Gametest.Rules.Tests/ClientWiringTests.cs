@@ -239,7 +239,7 @@ public partial class ClientWiringTests
         Assert.Matches(@"var \(before, under\) = \(chosenSlot, SlotPointedAt\);\n +if \(GuiMatch\.CameUnder\(was, sees, bagHand\.Chooses\(under\)\)\)\n +\{\n +pointerRests\.Shifted\(\(long\)now\);\n +under = chosenSlot;\n +\}\n\n +Choose\(bagHand\.Chooses\(under\)\);", Body("private void LookAtScreen(ulong now)"));
 
         // What is under it is looked at anew when the squares are drawn: the line that throws away is there only then.
-        InOrder(Body("private void LookAtScreen(ulong now)"), ["screen.Show(", "screen.Point(SlotUnderPointer);"]);
+        InOrder(Body("private void LookAtScreen(ulong now)"), ["screen.Show(", "screen.Point(bagHand.PointsAt(SlotUnderPointer));"]);
     }
 
     // The machine's own pointer has the game's shape, so there is one, and it does not come after the hand.
@@ -665,6 +665,7 @@ public partial class ClientWiringTests
         // The answers are heard before the picture that is made of them.
         InOrder(Match.ReplaceLineEndings("\n"), ["public override void _Process(double delta)", "connection?.Poll();", "LookAtScreen(now);"]);
         Assert.Contains("case BackpackNow now when welcome is not null:\n                if (crossing.Take(now) is { } from)\n                {\n                    bagSlots.OreGoesFrom(from, now.Ore);\n                }\n\n                ShowBackpack(now);\n", Match.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Contains("distress.LookAtBag(GuiMatch.WhyNoMoreOre(thingsCarried, crossing.ComesOver, oreCarried));\n        ShowDistress(DistressText.Line(distress, ", ClientProject.Code().Single(f => f.Text.Contains("private void LookAtDistress()", StringComparison.Ordinal)).Text.ReplaceLineEndings("\n"), StringComparison.Ordinal);
         Assert.Contains("if (message is Emptied came)\n                {\n                    crossing.Take(came);\n                }\n", Match.ReplaceLineEndings("\n"), StringComparison.Ordinal);
     }
 

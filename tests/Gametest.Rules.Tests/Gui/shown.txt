@@ -831,12 +831,9 @@ Alt: Steps Left {3} The lock, done (line 100)
 Alt: Steps Left {4} The ore tank, done (line 100)
 Alt: Steps Left {5} The lift, both of you
 == the lift is done, half the ore each
-new: Card BottomMiddle {8} The silo is open, you hold 450 ore
-new: Word Top {10} You hold 450 ore // Those who lift share the ore.
-known: Card BottomMiddle {8} The silo is open, you hold 450 ore
-known: Word Top {4} You hold 450 ore (more)
-Alt: Card BottomMiddle {8} The silo is open, you hold 450 ore
-Alt: Word Top {10} You hold 450 ore // Those who lift share the ore.
+new: Card BottomMiddle {11} The silo is open, it is empty, you hold 450 ore
+known: Card BottomMiddle {11} The silo is open, it is empty, you hold 450 ore
+Alt: Card BottomMiddle {11} The silo is open, it is empty, you hold 450 ore
 == the lift is done, the way home: Deliver
 new: Card BottomMiddle {16} Deliver your ore at the board, behind you, 1480 m // The foundry's order pays for it.
 known: Card BottomMiddle {10} Deliver your ore at the board, behind you, 1480 m (more)
@@ -882,9 +879,9 @@ Alt: Steps Left {3} The springs, later
 Alt: Steps Left {3} The test, later
 Alt: Self BottomLeft {9} 0.0 cells on your account, 450 ore, 18.0 kg
 == the lift is done, by others
-new: Card BottomMiddle {9} The silo is open, your comrade holds the ore
-known: Card BottomMiddle {9} The silo is open, your comrade holds the ore
-Alt: Card BottomMiddle {9} The silo is open, your comrade holds the ore
+new: Card BottomMiddle {7} The silo is open, it is empty
+known: Card BottomMiddle {7} The silo is open, it is empty
+Alt: Card BottomMiddle {7} The silo is open, it is empty
 == some ore is left: room for it, the tool put down lies there
 new: Card BottomMiddle {5} [E] Open the silo, 25 ore
 known: Card BottomMiddle {5} [E] Open the silo, 25 ore
@@ -1002,21 +999,6 @@ new: Card BottomMiddle {5} [E] Open the silo, 1 thing
 known: Card BottomMiddle {5} [E] Open the silo, 1 thing
 Alt: Card BottomMiddle {5} [E] Open the silo, 1 thing
 Alt: Self BottomLeft {9} 0.0 cells on your account, 475 ore, 19.0 kg
-== the word at the lift: too heavy for the rest
-new: Word Top {17} You took 475 ore, 25 are left: too heavy // Make room and take it, or come back.
-known: Word Top {9} You took 475 ore, 25 are left: too heavy (more)
-Alt: Word Top {17} You took 475 ore, 25 are left: too heavy // Make room and take it, or come back.
-Alt: Self BottomLeft {9} 0.0 cells on your account, 475 ore, 19.0 kg
-== the word at the lift: no slot for the rest
-new: Word Top {17} You took 500 ore, 50 are left: no slot // Make room and take it, or come back.
-known: Word Top {9} You took 500 ore, 50 are left: no slot (more)
-Alt: Word Top {17} You took 500 ore, 50 are left: no slot // Make room and take it, or come back.
-Alt: Self BottomLeft {9} 0.0 cells on your account, 500 ore, 20.0 kg
-== the word at the lift: room for the rest
-new: Word Top {7} You took 500 ore, 25 are left
-known: Word Top {7} You took 500 ore, 25 are left
-Alt: Word Top {7} You took 500 ore, 25 are left
-Alt: Self BottomLeft {9} 0.0 cells on your account, 500 ore, 20.0 kg
 == this window holds for you
 new: Card BottomMiddle {25} Bypass the lock, 70 s, goes on for you (line 22) // You go on working here while you play in the other window. Click here to stop.
 new: Word Top {12} This window has no keys // Press [F1] in the other window, or click.
@@ -1742,9 +1724,9 @@ new: Card BottomMiddle {20} Player 2's backpack, 1 thing, only two things go wit
 known: Card BottomMiddle {11} Player 2's backpack, 1 thing, only two things go with you (more)
 Alt: Card BottomMiddle {20} Player 2's backpack, 1 thing, only two things go with you // What you leave lies here until someone takes it.
 == fallen: your comrade's backpack, no room
-new: Card BottomMiddle {20} Player 2's backpack, 450 ore, 2 things, you have no room // What you leave lies here until someone takes it.
-known: Card BottomMiddle {11} Player 2's backpack, 450 ore, 2 things, you have no room (more)
-Alt: Card BottomMiddle {20} Player 2's backpack, 450 ore, 2 things, you have no room // What you leave lies here until someone takes it.
+new: Card BottomMiddle {18} Player 2's backpack, 450 ore, 2 things, too heavy // What you leave lies here until someone takes it.
+known: Card BottomMiddle {9} Player 2's backpack, 450 ore, 2 things, too heavy (more)
+Alt: Card BottomMiddle {18} Player 2's backpack, 450 ore, 2 things, too heavy // What you leave lies here until someone takes it.
 == fallen: you took all of it
 new: Word Top {10} You took 450 ore and 2 things, nothing is left
 known: Word Top {10} You took 450 ore and 2 things, nothing is left
@@ -1776,6 +1758,14 @@ Alt: Word Top {17} You took 103 ore and 2 things, 397 ore left // You have no ro
 new: Word Top {23} You took 250 ore and 1 thing, 200 ore, 1 thing left // You have no room, and only two things go with you.
 known: Word Top {12} You took 250 ore and 1 thing, no room for the rest (more)
 Alt: Word Top {23} You took 250 ore and 1 thing, 200 ore, 1 thing left // You have no room, and only two things go with you.
+== there is no room for the ore, every slot taken
+new: Word Top {10} You have no room for it, 250 ore stays here
+known: Word Top {10} You have no room for it, 250 ore stays here
+Alt: Word Top {10} You have no room for it, 250 ore stays here
+== your comrade's backpack, every slot taken
+new: Card BottomMiddle {19} Player 2's backpack, 450 ore, 2 things, no free slot // What you leave lies here until someone takes it.
+known: Card BottomMiddle {10} Player 2's backpack, 450 ore, 2 things, no free slot (more)
+Alt: Card BottomMiddle {19} Player 2's backpack, 450 ore, 2 things, no free slot // What you leave lies here until someone takes it.
 == leaving: the way out
 new: Card BottomMiddle {15} hold [E] Log out, 30 s / [Esc] stay // Stand still for thirty seconds. You come back here.
 known: Card BottomMiddle {6} hold [E] Log out, 30 s / [Esc] stay (more)
@@ -2634,6 +2624,37 @@ Alt: Bag Bag {2} Ore, 25 <slot -201>
 Alt: Bag Bag {2} Cutting torch <slot -202>
 Alt: Bag Bag {3} Cell pack, 3 <slot -203>
 Alt: Bag Bag {5} Cutting torch, no free slot
+== the box: a thing in it chosen, and two of your own go along
+new: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70) // Drag to move. Shift + click: straight over. You can only use what you carry.
+new: Bag Bag {2} Cutting torch <slot 0>
+new: Bag Bag {1} Cassette <slot 1>
+new: Bag Bag {2} Ore, 100 <slot 2>
+new: Bag Bag {2} The silo
+new: Bag Bag {2} Take all <slot -303>
+new: Bag Bag {2} Ore, 25 <slot -201>
+new: Bag Bag {2} Cutting torch <slot -202>
+new: Bag Bag {3} Cell pack, 3 <slot -203>
+new: Bag Bag {8} Cutting torch, only two things go with you
+known: Bag Bag {9} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70) (more)
+known: Bag Bag {2} Cutting torch <slot 0>
+known: Bag Bag {1} Cassette <slot 1>
+known: Bag Bag {2} Ore, 100 <slot 2>
+known: Bag Bag {2} The silo
+known: Bag Bag {2} Take all <slot -303>
+known: Bag Bag {2} Ore, 25 <slot -201>
+known: Bag Bag {2} Cutting torch <slot -202>
+known: Bag Bag {3} Cell pack, 3 <slot -203>
+known: Bag Bag {8} Cutting torch, only two things go with you
+Alt: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70) // Drag to move. Shift + click: straight over. You can only use what you carry.
+Alt: Bag Bag {2} Cutting torch <slot 0>
+Alt: Bag Bag {1} Cassette <slot 1>
+Alt: Bag Bag {2} Ore, 100 <slot 2>
+Alt: Bag Bag {2} The silo
+Alt: Bag Bag {2} Take all <slot -303>
+Alt: Bag Bag {2} Ore, 25 <slot -201>
+Alt: Bag Bag {2} Cutting torch <slot -202>
+Alt: Bag Bag {3} Cell pack, 3 <slot -203>
+Alt: Bag Bag {8} Cutting torch, only two things go with you
 == the box: the pile of packs in it chosen
 new: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 80 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
 new: Bag Bag {2} Cutting torch <slot 0>

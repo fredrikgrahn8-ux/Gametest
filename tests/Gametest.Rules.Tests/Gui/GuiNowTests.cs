@@ -109,7 +109,7 @@ public class GuiNowTests
             var ore = Silo.Steps[step].OreLost(way);
             Assert.Equal(ore > 0, card.Aside.EndsWith($"−{ore} ore", StringComparison.Ordinal));
 
-            // The anchor points have no use yet, so nothing is said of them.
+            // There is no such thing before there is a vehicle.
             Assert.DoesNotContain("anchor", card.Aside, StringComparison.Ordinal);
 
             // The longest title leaves no room for the way beside its price.
@@ -432,7 +432,7 @@ public class GuiNowTests
         var room = AtTheRest with { Carried = [Tool], Thing = GearThings.CuttingTorch };
         Assert.Equal("Pick up the cutting torch", Shown(room with { Silo = room.Silo! with { Ore = 0 } })[0].Title);
         Assert.Equal("Pick up the cutting torch", Shown(room with { Silo = room.Silo! with { Holds = null } })[0].Title);
-        Assert.Equal(["you hold 475 ore"], Shown(AtTheRest with { Silo = AtTheRest.Silo! with { Ore = 0 } })[0].Facts);
+        Assert.Equal(["it is empty", "you hold 475 ore"], Shown(AtTheRest with { Silo = AtTheRest.Silo! with { Ore = 0 } })[0].Facts);
         Assert.Equal(["25 ore inside"], Shown(AtTheRest with { Silo = AtTheRest.Silo! with { Holds = null } })[0].Facts);
         Assert.NotEqual(GuiDo.OpenBeside, Shown(room with { Silo = new SiloHere(3, WorkWay.Fast, 900) { Holds = 0 } })[0].Does);
     }
@@ -444,26 +444,6 @@ public class GuiNowTests
         var card = Shown(AtTheRest with { Carried = [Tool], Silo = AtTheRest.Silo! with { Pause = JobPause.OutOfReach } })[0];
         Assert.Equal((string.Empty, "The silo is open", GuiDo.None, "You cannot reach it from here."), (card.Key, card.Title, card.Does, card.Why));
         Assert.Equal(["25 ore inside", "step closer"], card.Facts);
-    }
-
-    [Fact]
-    public void TheWordAtTheLiftSaysWhatWasTakenWhatIsLeftAndWhy()
-    {
-        var word = AtTheRest with { Silo = null, Word = new(WordKind.OreTaken, 475) { Left = 25 } };
-        Assert.Equal(("You took 475 ore", "Make room and take it, or come back."), (Shown(word)[0].Title, Shown(word)[0].Why));
-        Assert.Equal(["25 are left: too heavy"], Shown(word)[0].Facts);
-        Assert.Equal(["25 are left: too heavy"], OnceKnown(word)[0].Facts);
-        Assert.Equal(["25 are left: no slot"], Shown(word with { Ore = 500, Carried = [.. Enumerable.Repeat(new Carried(Small, GearPlace.None), 14)] })[0].Facts);
-        Assert.Null(Shown(word with { Ore = 750, Carried = [] })[0].Why);
-
-        var room = Shown(word with { Ore = 500, Carried = [Tool], Word = new(WordKind.OreTaken, 500) { Left = 25 } })[0];
-        Assert.Equal(("You took 500 ore", null), (room.Title, room.Why));
-        Assert.Equal(["25 are left"], room.Facts);
-        Assert.Equal(["1 is left"], Shown(word with { Ore = 0, Word = new(WordKind.OreTaken, 500) { Left = 1 } })[0].Facts);
-
-        var all = Shown(word with { Word = new(WordKind.OreTaken, 500) })[0];
-        Assert.Equal(("You hold 500 ore", "Those who lift share the ore."), (all.Title, all.Why));
-        Assert.Empty(all.Facts);
     }
 
     private static IEnumerable<string> Says(IEnumerable<GuiItem> items) => items.Select(i => string.Join('|', (string?[])[i.Key, i.Title, .. i.Facts, i.Aside, i.Why, i.Does.ToString()]));

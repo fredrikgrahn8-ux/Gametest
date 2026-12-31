@@ -81,7 +81,8 @@ public static partial class GuiWords
 
     /// <summary>
     /// What to do for one's own order. The board is told how much ore the silo has and not whether it is open; but all the work
-    /// done fast loses no more than <see cref="Silo.OreLost"/>, so where more than that is gone the lift has been.
+    /// done fast loses no more than <see cref="Silo.OreLost"/>, so where more than that is gone the lift has been. One that stands open with nothing
+    /// taken out of it reads as one that is shut, which still tells what to do.
     /// </summary>
     public static string YourOrderWhy(long siloOre) => siloOre switch
     {

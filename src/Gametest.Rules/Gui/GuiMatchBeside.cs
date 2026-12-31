@@ -174,11 +174,16 @@ public static partial class GuiMatch
         }
 
         var takesAll = ToTakeAll(sees).Count > 0;
-        return new((BesideKind)open.Kind, BagSlotHere.Of(BoxOf(sees), ThingsBeside(open)))
+        var more = Math.Max(0, Locker.MostAlong - sees.Carried.Count(c => CountsAlong(sees, c.Id)));
+        var box = BoxOf(sees);
+        return new((BesideKind)open.Kind, [.. BagSlotHere.Of(box, ThingsBeside(open)).Zip(box, (here, lies) => here with { GoAlong = lies.Kind is null ? null : GoAlong(lies.Ids) })])
         {
             TakesAll = takesAll,
             Stays = takesAll || sees.IsCrossing ? RestStays.None : WhatFitsOf(sees, open).Stays,
         };
+
+        // Those that do not count, and of those that do as many as there is left of the two.
+        int GoAlong(IReadOnlyList<int> ids) => ids.Count - Math.Max(0, ids.Count(id => CountsAlong(sees, id)) - more);
     }
 
     // By id, and without what has no square there, which nobody could be told of.

@@ -6,10 +6,9 @@ namespace Gametest.Logic.Work;
 /// <param name="Safe">The safe way.</param>
 /// <param name="FastOre">The ore the fast way loses, 0 or more; the quiet and the safe way lose none.</param>
 /// <param name="Hands">The hands the step needs, 1 or 2.</param>
-/// <param name="FastOneAnchor">Whether the fast way holds on one anchor point only.</param>
 /// <param name="FastBreaks">Whether the fast way breaks what it works on.</param>
 /// <param name="FastMaxLoss">How much the fast way lowers the maximum of what it works on, 0 or more.</param>
-public sealed record JobStep(WorkStep Fast, WorkStep Quiet, WorkStep Safe, int FastOre = 0, int Hands = 1, bool FastOneAnchor = false, bool FastBreaks = false, int FastMaxLoss = 0)
+public sealed record JobStep(WorkStep Fast, WorkStep Quiet, WorkStep Safe, int FastOre = 0, int Hands = 1, bool FastBreaks = false, int FastMaxLoss = 0)
 {
     /// <summary>How much the fast way lowers the maximum of what it works on.</summary>
     public int FastMaxLoss { get; } = FastMaxLoss >= 0 ? FastMaxLoss : throw new ArgumentOutOfRangeException(nameof(FastMaxLoss), FastMaxLoss, "a price is not negative");
@@ -56,17 +55,6 @@ public sealed record JobStep(WorkStep Fast, WorkStep Quiet, WorkStep Safe, int F
     {
         WorkWay.Fast => FastOre,
         WorkWay.Quiet or WorkWay.Safe => 0,
-        _ => throw new ArgumentOutOfRangeException(nameof(way), way, "not a way"),
-    };
-
-    /// <summary>Whether the step in one way holds on one anchor point only.</summary>
-    /// <param name="way">The way.</param>
-    /// <returns>True only for fast, and only when <see cref="FastOneAnchor"/>.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="way"/> is not a way.</exception>
-    public bool OneAnchor(WorkWay way) => way switch
-    {
-        WorkWay.Fast => FastOneAnchor,
-        WorkWay.Quiet or WorkWay.Safe => false,
         _ => throw new ArgumentOutOfRangeException(nameof(way), way, "not a way"),
     };
 

@@ -87,8 +87,10 @@ public static partial class GuiNow
             return (fits, fits > 0 ? GuiWords.TakeOre(fits) : GuiWords.WhyNoRoom(NoMoreOre(state)));
         }
 
-        var why = GuiWords.WhyNoRoom(Backpack.Fits(inBag, Packed.Of(recipe), state.Ore));
-        var goes = HowMany(inBag, Packed.Of(recipe), slot.Count, all => Backpack.WeightG(all, state.Ore) <= Backpack.MaxWeightG && Backpack.SlotsUsed(all, state.Ore) <= Backpack.Slots);
+        // That enough goes along comes before the room, as the server asks.
+        var along = Math.Min(slot.Count, slot.GoAlong ?? slot.Count);
+        var why = along < 1 ? GuiWords.OnlyTwo : GuiWords.WhyNoRoom(Backpack.Fits(inBag, Packed.Of(recipe), state.Ore));
+        var goes = HowMany(inBag, Packed.Of(recipe), along, all => Backpack.WeightG(all, state.Ore) <= Backpack.MaxWeightG && Backpack.SlotsUsed(all, state.Ore) <= Backpack.Slots);
         return (goes, goes > 0 ? GuiWords.ToTheBag : why);
     }
 

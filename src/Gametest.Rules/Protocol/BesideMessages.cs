@@ -12,7 +12,7 @@ namespace Gametest.Rules.Protocol;
 /// <param name="Kind">A <see cref="BesideKind"/> as a byte.</param>
 /// <param name="Holder">Which of that kind; not asked about for the silo, of which there is one.</param>
 /// <param name="Thing">The thing, or 0 for ore.</param>
-/// <param name="Ore">The most ore that is to go over. In goes at most a slot's of the bag, and nothing for 0; out goes what there is room for of it, and for 0 or less of all there is.</param>
+/// <param name="Ore">The most ore that is to go over. In goes at most a slot's of the bag, and nothing for 0. Out goes at most this, and what there is room for; 0 or less asks for all there is.</param>
 [MessagePackObject]
 public sealed record BesidePress(
     [property: Key(0)] byte Do,

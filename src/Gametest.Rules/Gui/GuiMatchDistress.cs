@@ -36,7 +36,7 @@ public static partial class GuiMatch
             IsYours = near.Owner == sees.PlayerId,
             Place = PlaceOf(sees, near.Owner),
             Fits = fits.IsAny,
-            Stays = StaysOf(fits.Stays),
+            Stays = fits.Stays,
         };
     }
 
@@ -57,7 +57,7 @@ public static partial class GuiMatch
     // One who is down can do nothing here but call; what lasts, such as a silent server, is said before that. In a fight it is so also before
     // more is told of the fall: why the last shot did not go would hide it else.
     private static GuiState Lying(ClientSees sees, GuiState own) => LiesDown(sees) is not true
-        ? own with { Word = sees.Word is { } word && (sees.Fight is null || word.Kind > WordKind.Down) ? word : new Word(WordKind.Down) }
+        ? own with { Word = WordOf(sees) is { } word && (sees.Fight is null || word.Kind > WordKind.Down) ? word : new Word(WordKind.Down) }
         : own with
         {
             BagOpen = false,
@@ -127,11 +127,17 @@ public static partial class GuiMatch
         return new(fits, takes, ore > takes ? stays | OfRoom(Backpack.WhyNoMoreOre(packed, sees.Ore + takes)) : stays);
     }
 
-    private static RestStays OfRoom(BackpackFit why) => why == BackpackFit.TooHeavy ? RestStays.TooHeavy : RestStays.NoSlot;
+    // What came of a press at a backpack or at the silo has its reason from when it was said.
+    private static Word? WordOf(ClientSees sees) => sees is { Word: { Kind: WordKind.Emptied } word, Distress.NoMore: { } kept } ? word with { NoMore = kept } : sees.Word;
 
-    // Why what lies in a backpack stays there, in the two reasons that the server tells of.
-    private static EmptiedStays StaysOf(RestStays stays) =>
-        ((stays & (RestStays.TooHeavy | RestStays.NoSlot)) == 0 ? EmptiedStays.None : EmptiedStays.Room) | (stays.HasFlag(RestStays.Along) ? EmptiedStays.Along : EmptiedStays.None);
+    /// <summary>Why no more ore goes into the bag, by the server's count: what is on its way counts as in it, so that it is the same when it has landed.</summary>
+    /// <param name="carried">What the player carries.</param>
+    /// <param name="comesOver">The things on their way into the bag.</param>
+    /// <param name="ore">The ore in it.</param>
+    public static BackpackFit WhyNoMoreOre(IReadOnlyList<ThingCarried> carried, IReadOnlyList<CrateRecipe> comesOver, int ore) =>
+        Backpack.WhyNoMoreOre([.. carried.Where(c => c.Place == GearPlace.None).Select(c => c.Recipe).Concat(comesOver).Select(Packed.Of)], ore);
+
+    private static RestStays OfRoom(BackpackFit why) => why == BackpackFit.TooHeavy ? RestStays.TooHeavy : RestStays.NoSlot;
 
     private static bool CountsAlong(ClientSees sees, int thingId) =>
         Outpost.ZoneAt(sees.XCm, sees.ZCm) == Zone.Town ? Bank.RecipeOf(thingId) is null : Locker.PlayerOf(thingId) == sees.PlayerId;

@@ -49,7 +49,8 @@ public static partial class GuiWords
     /// <summary>The way to the player's own.</summary>
     public const string YourBackpack = "Your backpack";
 
-    private const string OnlyTwo = "only two things go with you";
+    /// <summary>Enough of the player's own goes along already.</summary>
+    internal const string OnlyTwo = "only two things go with you";
     private const string TooHeavyForIt = "Too heavy for the backpack";
 
     /// <summary>What stands over another who lies there.</summary>
@@ -99,8 +100,8 @@ public static partial class GuiWords
     /// <summary>The same as a card's title.</summary>
     public static string WhoseTitle(BackpackHere lies) => Capital(Whose(lies));
 
-    /// <summary>Why nothing of it can be taken. Where both are so there is ore in it, and it is the room that is wanting for that.</summary>
-    public static string WhyItStays(EmptiedStays stays) => stays == EmptiedStays.Along ? OnlyTwo : "you have no room";
+    /// <summary>Why nothing of it can be taken, in one reason as there is room for on the card. Where two are so, it is what the ore or the first thing lacks, before that two go along.</summary>
+    public static string? WhyItStays(RestStays stays) => WhyTheRestStays(stays) is [var first, ..] ? first : null;
 
     private static string From(byte by) => by == 0 ? string.Empty : " from " + NameOf(by);
 

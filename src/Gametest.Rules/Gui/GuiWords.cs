@@ -183,13 +183,6 @@ public static partial class GuiWords
     /// <summary>"900 ore inside".</summary>
     public static string OreInside(int ore) => Text($"{ore} ore inside");
 
-    private static string? TooMuchOre(BackpackFit why) => why switch
-    {
-        BackpackFit.TooHeavy => "too heavy",
-        BackpackFit.NoSlot => "no slot",
-        _ => null,
-    };
-
     /// <summary>"no cutting torch".</summary>
     public static string No(ThingKind tool) => "no " + CrateLook.Name(tool);
 

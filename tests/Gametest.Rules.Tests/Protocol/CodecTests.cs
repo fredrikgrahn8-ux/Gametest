@@ -1004,7 +1004,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsFortyNine() => Assert.Equal(49, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsFifty() => Assert.Equal(50, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()
@@ -1318,14 +1318,22 @@ public class CodecTests
     [Fact]
     public void AJobNowWithTheOreCarriedRoundTripsAndAnOlderOneReadsTheDefaults()
     {
-        var sent = new JobNow(4, 0, false, 0, 2, 900, Carried: 450, OneAnchor: true);
+        var sent = new JobNow(4, 0, false, 0, 2, 900, Carried: 450);
         var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
         Assert.Equal(450, back.Carried);
-        Assert.True(back.OneAnchor);
 
         var old = MessagePackSerializer.Deserialize<JobNow>(MessagePackSerializer.Serialize(new object[] { (byte)1, 0, false, (byte)0, (byte)2, 1000, (byte)0, (byte)0, false, false, false, (byte)0, (byte)2, (byte)3, (byte)0, false }));
         Assert.Null(old.Carried);
-        Assert.False(old.OneAnchor);
+    }
+
+    // Key 17 was whether the lift lay on one anchor point. It is never used again, and what comes after it lies where it lay.
+    [Fact]
+    public void AJobNowLeavesKeySeventeenEmptyAndMovesNoneAfterIt()
+    {
+        var sent = new JobNow(4, 0, false, 0, 2, 900, Carried: 450, Job: 1, LockNow: 30, LockMax: 80, LockLowered: 20, Inside: 3);
+        Assert.Equal(sent, Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent))));
+        var keys = MessagePackSerializer.Deserialize<object?[]>(MessagePackSerializer.Serialize(sent));
+        Assert.Equal(["450", null, "1", "30", "80", "20", "3"], keys[16..].Select(k => k?.ToString()));
     }
 
     [Fact]

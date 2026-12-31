@@ -171,7 +171,7 @@ public partial class Match
             screenState = GuiMatch.StateOf(sees);
             var more = hasControls && keys.IsDown("words");
             screen.Show(oldScreen ? GuiMatch.WithoutOldLines(screenState) : screenState, more, TargetAt(), figureSide.Look(FigureAt()), (long)now, MarkedAt());
-            screen.Point(SlotUnderPointer);
+            screen.Point(bagHand.PointsAt(SlotUnderPointer));
             GuiPointer.Held(bagHand.Held is { } held && held == chosenSlot);
             ShowNames();
         }
@@ -441,7 +441,7 @@ public partial class Match
         }
 
         pointerRests.Moved(at.X, at.Y);
-        screen.Point(SlotUnderPointer);
+        screen.Point(bagHand.PointsAt(SlotUnderPointer));
         if (GuiMatch.Choose(sees, bagHand.Chooses(SlotPointedAt)) != chosenSlot)
         {
             screenAtMs = 0;

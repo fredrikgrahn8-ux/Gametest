@@ -963,7 +963,7 @@ public sealed partial class Cell
     /// <see cref="JobNow.Safely"/> says when the member runs it all safely, and <see cref="JobNow.SafelyWhy"/> why its
     /// last ask was refused or its run stopped, until its next accepted ask or turn worked by hand.
     /// With <see cref="TakesOre"/>, <see cref="JobNow.Carried"/> is the ore the member carries (<see cref="OreOf"/>);
-    /// without it it keeps its default, as <see cref="JobNow.OneAnchor"/> always does.
+    /// without it it keeps its default.
     /// With <see cref="Repairs"/>, <see cref="JobNow.Job"/> is the job now (the repair once it has opened), whose steps,
     /// turns, way, disturbance and steps done are the ones told, and <see cref="JobNow.LockNow"/>,
     /// <see cref="JobNow.LockMax"/> and <see cref="JobNow.LockLowered"/> are the lock's; without it the four keep their defaults.
@@ -1011,7 +1011,6 @@ public sealed partial class Cell
             SideBySide ? (byte)othersOn : (byte)0,
             elsewhere,
             TakesOre ? member.Ore : null,
-            OneAnchor: false,
             (byte)JobKindOf(cur),
             Repairs ? SiloLock.Now : null,
             Repairs ? SiloLock.Max : 0,
@@ -1098,7 +1097,7 @@ public sealed partial class Cell
 
     /// <summary>
     /// Whether the player acts in, or receives by, a booking on its way to the ledger, or carries a cell with a lump on
-    /// its way (<see cref="Lumps"/>), or has a deal, a take or a fetch of ore on its way.
+    /// its way (<see cref="Lumps"/>), or has a deal on its way, or ore that it fetches, puts back or throws away.
     /// </summary>
     public bool HasPendingThings(int playerId) =>
         IsBooking(playerId)

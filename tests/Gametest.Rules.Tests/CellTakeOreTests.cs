@@ -260,7 +260,7 @@ public class CellTakeOreTests
     {
         var cell = Lifted(way: way, to: to);
 
-        Assert.All(Both, id => Assert.Equal((0, false), (cell.JobOf(id)!.Carried, cell.JobOf(id)!.OneAnchor)));
+        Assert.All(Both, id => Assert.Equal(0, cell.JobOf(id)!.Carried));
         Assert.Equal((900, 0), (cell.SiloOre, cell.SiloSave()!.OneAnchor.Length));
     }
 
@@ -301,7 +301,6 @@ public class CellTakeOreTests
 
         var watcher = cell.JobOf(3)!;
         Assert.Equal(0, watcher.Carried);
-        Assert.False(watcher.OneAnchor);
         Assert.Equal((0, 0), (cell.OreOf(3), cell.OreOf(9)));
         Assert.Equal(default, cell.TryFetchOre(9, OutpostWorld.By(), 900));
         Assert.Equal(900, cell.SiloOre);
@@ -345,7 +344,6 @@ public class CellTakeOreTests
 
         Assert.Equal(900, cell.SiloOre);
         Assert.Null(cell.JobOf(1)!.Carried);
-        Assert.False(cell.JobOf(1)!.OneAnchor);
         Assert.Equal(0, cell.OreOf(1));
         Assert.Equal(default, cell.TryFetchOre(1, OutpostWorld.By(), 900));
     }

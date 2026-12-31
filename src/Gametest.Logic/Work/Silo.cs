@@ -2,19 +2,17 @@ namespace Gametest.Logic.Work;
 
 /// <summary>
 /// The silo: where it stands, how far a hand reaches it, and the four steps of working it. These are the AI's
-/// first figures of 20 December 2026, not the owner's; the lift's anchor figure is of 21 December 2026 (see the
-/// paragraph below the table).
+/// first figures of 20 December 2026, not the owner's.
 /// <list type="table">
 /// <listheader><term>Step</term><description>fast / quiet / safe: seconds, sound, vibration; then the ore the fast way loses; then the hands it needs</description></listheader>
 /// <item><term>break the casing</term><description>40 s, 150, 40 / 220 s, 20, 5 / 120 s, 60, 20; no ore; one hand</description></item>
 /// <item><term>bypass the lock</term><description>30 s, 20, 5 / 165 s, 5, 1 / 90 s, 10, 3; no ore; one hand; fast breaks the lock (with Repairs)</description></item>
 /// <item><term>free the ore tank</term><description>30 s, 120, 100 / 165 s, 15, 10 / 90 s, 50, 40; fast loses 100 ore, a tenth; one hand</description></item>
-/// <item><term>lift aboard</term><description>20 s, 60, 120 / 110 s, 10, 15 / 60 s, 30, 50; no ore; two hands; fast on one anchor point</description></item>
+/// <item><term>lift aboard</term><description>20 s, 60, 120 / 110 s, 10, 15 / 60 s, 30, 50; no ore; two hands</description></item>
 /// </list>
 /// The order (<see cref="Before"/>): break the casing first; bypass the lock and free the ore tank after the casing,
 /// side by side; lift aboard after both.
-/// The AI's first figures of 21 December 2026, not the owner's: the fast lift's price is one anchor point (quiet and
-/// safe: two), and no ore. The lift gives nobody anything, by the owner's word of 28 December 2026: the silo stands open with
+/// The fast lift costs its noise, and no ore. The lift gives nobody anything, by the owner's word of 28 December 2026: the silo stands open with
 /// its ore, and whoever stands at it takes what they want.
 /// The lock is worn 30 percent (<see cref="Numbers"/>); below 50 percent its alarm counts down in the fast and the
 /// safe way, half way through the step, for 10 seconds. The casing's wall is 12 mm; from 10 mm it binds on the cut in
@@ -72,7 +70,7 @@ public static class Silo
         Step("break the casing", (40, 150, 40), (220, 20, 5), (120, 60, 20)),
         Step("bypass the lock", (30, 20, 5), (165, 5, 1), (90, 10, 3), fastBreaks: true),
         Step("free the ore tank", (30, 120, 100), (165, 15, 10), (90, 50, 40), fastOre: 100),
-        Step("lift aboard", (20, 60, 120), (110, 10, 15), (60, 30, 50), hands: 2, oneAnchor: true),
+        Step("lift aboard", (20, 60, 120), (110, 10, 15), (60, 30, 50), hands: 2),
     ];
 
     /// <summary>
@@ -121,7 +119,6 @@ public static class Silo
         (int Seconds, int Sound, int Vibration) safe,
         int fastOre = 0,
         int hands = 1,
-        bool oneAnchor = false,
         bool fastBreaks = false) =>
         new(
             new(name, fast.Seconds, fast.Sound, fast.Vibration),
@@ -129,6 +126,5 @@ public static class Silo
             new(name, safe.Seconds, safe.Sound, safe.Vibration),
             fastOre,
             hands,
-            oneAnchor,
             fastBreaks);
 }
