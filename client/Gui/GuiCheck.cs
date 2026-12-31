@@ -816,7 +816,7 @@ public partial class GuiCheck : Node
             line);
     }
 
-    // The first title or fact, of what is said at the top and at the left, or the bag's reasons where nothing else has their place,
+    // The first title or fact, of what is said at the top, at the left and by the target, or the bag's reasons where nothing else has their place,
     // that is not on the screen; null when all are. Two things whose marks have the same names lose the first of them.
     private string? Unsaid(IReadOnlyList<GuiItem> items)
     {
@@ -827,7 +827,7 @@ public partial class GuiCheck : Node
             return why;
         }
 
-        return items.Where(i => i.Kind is GuiKind.Notice or GuiKind.Word or GuiKind.Self)
+        return items.Where(i => i.Kind is GuiKind.Notice or GuiKind.Word or GuiKind.Self or GuiKind.Target)
             .SelectMany(i => i.Facts.Prepend(i.Title))
             .FirstOrDefault(said => !drawn.Exists(w => w.Contains(said, StringComparison.Ordinal)));
     }

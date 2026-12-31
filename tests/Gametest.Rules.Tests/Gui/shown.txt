@@ -3260,6 +3260,59 @@ Alt: Self BottomLeft {15} Suit 100 % (line 100) // It takes the hits. When it is
 Alt: Notice Danger {19} Someone aims at you // The better their aim, the more a hit hurts. Get more than 100 m away.
 Alt: Ability BottomRight {20} [1] Controlled Burst, ready, 21, a third more or less by chance // Hits hardest when your aim is at 100 %.
 Alt: Ability BottomRight {24} [2] Covering Fire, ready, 90, a third more or less by chance // Stand still to aim. Whoever it hits can only walk for 2 seconds.
+== in a fight, he is behind something thin
+new: Target AtTarget {30} 72 %, thin cover (line 72) // It takes some of what is fired at him. Your aim at Player 2. This is the share of full damage, not the chance to hit.
+new: Self BottomLeft {15} Suit 100 % (line 100) // It takes the hits. When it is spent, the body takes them.
+new: Ability BottomRight {2} [1] Controlled Burst (more)
+new: Ability BottomRight {2} [2] Covering Fire (more)
+known: Target AtTarget {4} 72 %, thin cover (line 72) (more)
+known: Self BottomLeft {3} Suit 100 % (line 100) (more)
+known: Ability BottomRight {0} [1]  (more)
+known: Ability BottomRight {0} [2]  (more)
+Alt: Target AtTarget {30} 72 %, thin cover (line 72) // It takes some of what is fired at him. Your aim at Player 2. This is the share of full damage, not the chance to hit.
+Alt: Self BottomLeft {15} Suit 100 % (line 100) // It takes the hits. When it is spent, the body takes them.
+Alt: Ability BottomRight {20} [1] Controlled Burst, ready, 21, a third more or less by chance // Hits hardest when your aim is at 100 %.
+Alt: Ability BottomRight {24} [2] Covering Fire, ready, 90, a third more or less by chance // Stand still to aim. Whoever it hits can only walk for 2 seconds.
+== in a fight, both have good cover
+new: Target AtTarget {30} 72 %, good cover (line 72) // It takes most of what is fired at him. Your aim at Player 2. This is the share of full damage, not the chance to hit.
+new: Self BottomLeft {23} Suit 74 %, good cover (line 74) // It takes most of what is fired at you. The suit takes the hits, then the body does.
+new: Notice Danger {19} Someone aims at you // The better their aim, the more a hit hurts. Get more than 100 m away.
+new: Dots BottomRight {0} [Alt] 1, 2 (more)
+known: Target AtTarget {4} 72 %, good cover (line 72) (more)
+known: Self BottomLeft {5} Suit 74 %, good cover (line 74) (more)
+known: Notice Danger {4} Someone aims at you (more)
+known: Dots BottomRight {0} [Alt] 1, 2 (more)
+Alt: Target AtTarget {30} 72 %, good cover (line 72) // It takes most of what is fired at him. Your aim at Player 2. This is the share of full damage, not the chance to hit.
+Alt: Self BottomLeft {23} Suit 74 %, good cover (line 74) // It takes most of what is fired at you. The suit takes the hits, then the body does.
+Alt: Notice Danger {19} Someone aims at you // The better their aim, the more a hit hurts. Get more than 100 m away.
+Alt: Ability BottomRight {20} [1] Controlled Burst, ready, 21, a third more or less by chance // Hits hardest when your aim is at 100 %.
+Alt: Ability BottomRight {24} [2] Covering Fire, ready, 90, a third more or less by chance // Stand still to aim. Whoever it hits can only walk for 2 seconds.
+== in a fight, he is hidden
+new: Target AtTarget {28} 72 %, hidden (line 72) // Nothing gets there, and nothing comes from there. Your aim at Player 2. This is the share of full damage, not the chance to hit.
+new: Self BottomLeft {22} Suit 100 %, hidden (line 100) // Nothing gets to you, and nothing comes from you. The suit takes the hits, then the body does.
+new: Ability BottomRight {2} [1] Controlled Burst (more)
+new: Ability BottomRight {2} [2] Covering Fire (more)
+known: Target AtTarget {3} 72 %, hidden (line 72) (more)
+known: Self BottomLeft {4} Suit 100 %, hidden (line 100) (more)
+known: Ability BottomRight {0} [1]  (more)
+known: Ability BottomRight {0} [2]  (more)
+Alt: Target AtTarget {28} 72 %, hidden (line 72) // Nothing gets there, and nothing comes from there. Your aim at Player 2. This is the share of full damage, not the chance to hit.
+Alt: Self BottomLeft {22} Suit 100 %, hidden (line 100) // Nothing gets to you, and nothing comes from you. The suit takes the hits, then the body does.
+Alt: Ability BottomRight {20} [1] Controlled Burst, ready, 21, a third more or less by chance // Hits hardest when your aim is at 100 %.
+Alt: Ability BottomRight {24} [2] Covering Fire, ready, 90, a third more or less by chance // Stand still to aim. Whoever it hits can only walk for 2 seconds.
+== in a fight, both in cover, and you can only walk
+new: Target AtTarget {30} 72 %, thin cover (line 72) // It takes some of what is fired at him. Your aim at Player 2. This is the share of full damage, not the chance to hit.
+new: Self BottomLeft {27} Suit 42 %, you can only walk, good cover (line 42) // It takes most of what is fired at you. The suit takes the hits, then the body does.
+new: Ability BottomRight {2} [1] Controlled Burst (more)
+new: Ability BottomRight {2} [2] Covering Fire (more)
+known: Target AtTarget {4} 72 %, thin cover (line 72) (more)
+known: Self BottomLeft {9} Suit 42 %, you can only walk, good cover (line 42) (more)
+known: Ability BottomRight {0} [1]  (more)
+known: Ability BottomRight {0} [2]  (more)
+Alt: Target AtTarget {30} 72 %, thin cover (line 72) // It takes some of what is fired at him. Your aim at Player 2. This is the share of full damage, not the chance to hit.
+Alt: Self BottomLeft {27} Suit 42 %, you can only walk, good cover (line 42) // It takes most of what is fired at you. The suit takes the hits, then the body does.
+Alt: Ability BottomRight {20} [1] Controlled Burst, ready, 21, a third more or less by chance // Hits hardest when your aim is at 100 %.
+Alt: Ability BottomRight {24} [2] Covering Fire, ready, 90, a third more or less by chance // Stand still to aim. Whoever it hits can only walk for 2 seconds.
 == in a fight, refused at work
 new: Card BottomMiddle {25} hold [E] Break the casing, 31 s, heard 450 m away / [Wheel] fast way, no cutting torch (line 22) // If you let go, your comrade can start it over.
 new: Word Top {4} Not while you work

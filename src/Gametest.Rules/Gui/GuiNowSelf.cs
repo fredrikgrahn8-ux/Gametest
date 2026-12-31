@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Places;
 
 namespace Gametest.Rules.Gui;
 
@@ -52,6 +53,7 @@ public static partial class GuiNow
     {
         if (state.Suit is { } suit && !(state is { Word.Kind: WordKind.Down } and ({ Distress: not null } or { Trial: not null })) && (more || state.FightIsOn || suit.Suit < Condition.Fresh.Suit || suit.Body != BodyState.Healthy))
         {
+            suit = suit with { Cover = SaysCover(suit, state.InFight) ? suit.Cover : Covered.Open };
             var line = OfSelf(
                 string.Empty, GuiWords.Suit(suit.Suit), FactsOf(suit, state.InFight), GuiWords.SuitWhy(suit, state.InFight), OfWhole(suit.Suit));
             line = state.InFight && suit.Stood > suit.Suit ? line with { Item = line.Item with { Pale = OfWhole(suit.Stood.Value), PaleNow = OfWhole(suit.Reaches ?? suit.Stood.Value) } } : line;
@@ -81,12 +83,15 @@ public static partial class GuiNow
         }
     }
 
-    // How the body is, and whether it is held to the walk.
+    // How the body is, whether it is held to the walk, and last what the player is behind. A line has two facts at most: to a damaged player who can only
+    // walk the cover is not said, for the few seconds that it lasts.
     private static string[] FactsOf(SuitNow suit, bool inFight)
     {
         var onlyWalks = inFight && suit is { OnlyWalks: true, Body: not BodyState.Downed };
-        return [.. GuiWords.Body(suit.Body, inFight) is { } body ? [body] : Array.Empty<string>(), .. onlyWalks ? [GuiWords.OnlyWalks] : Array.Empty<string>()];
+        return [.. GuiWords.Body(suit.Body, inFight) is { } body ? [body] : Array.Empty<string>(), .. onlyWalks ? [GuiWords.OnlyWalks] : Array.Empty<string>(), .. Said(GuiWords.Cover(suit.Cover))];
     }
+
+    private static bool SaysCover(SuitNow suit, bool inFight) => inFight && suit is not { Body: BodyState.Downed } and not { Body: BodyState.Damaged, OnlyWalks: true };
 
     private static float OfWhole(double suit) => (float)Math.Clamp(suit / Condition.Fresh.Suit, 0, 1);
 

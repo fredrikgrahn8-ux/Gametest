@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Gametest.Logic;
 using Gametest.Logic.Fights;
 using Gametest.Logic.Outposts;
+using Gametest.Logic.Places;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Protocol;
@@ -383,8 +384,9 @@ public static partial class GuiNow
         }
 
         var percent = Math.Clamp(target.LockPercent, 0, 100);
+        var cover = state.InFight ? target.Cover : Covered.Open;
         return [new(new(
-            GuiKind.Target, GuiPlace.AtTarget, string.Empty, GuiWords.Percent(percent), [], GuiWords.TargetWhy(target.Place), percent / 100f))];
+            GuiKind.Target, GuiPlace.AtTarget, string.Empty, GuiWords.Percent(percent), Said(GuiWords.Cover(cover)), GuiWords.TargetWhy(target.Place, cover), percent / 100f))];
     }
 
     // The person's only beside the open bag: else the target has its own, with the lock.
