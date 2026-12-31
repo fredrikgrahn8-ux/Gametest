@@ -138,15 +138,206 @@ public class HeadLeadsTests
         Assert.InRange(MostStep(drawn, d => d.Body), 0, 9.5);
     }
 
-    [Fact]
-    public void ASmallTurnIsTheWholeBodys()
+    /// <summary>What the game tells of the way somebody faces: where he does ten times a second (<see cref="TurnClock.TurnMilliseconds"/>), and evenly between.</summary>
+    private static Func<double, double> Told(Func<double, double> faces) => t =>
     {
-        Assert.All(Run(1, t => AtOnce(t, 15)), d => Assert.Equal(default, d.Turn));
-        Assert.All(Run(3, t => t < 0 ? 0 : 14 * Math.Sin(5 * t)), d => Assert.Equal(default, d.Turn));
+        var tellings = 1000.0 / TurnClock.TurnMilliseconds;
+        var last = Math.Floor((t * tellings) + 1e-9);
+        return double.Lerp(faces(last / tellings), faces((last + 1) / tellings), (t * tellings) - last);
+    };
+
+    /// <summary>One who has turned so far, all at once, after the telling at nought: it is told until a tenth of a second.</summary>
+    private static Func<double, double> ToldTurn(double degrees) => Told(t => t > 1e-6 ? degrees : 0);
+
+    private const double ToldBy = 0.1;
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(-3)]
+    [InlineData(8)]
+    [InlineData(-8)]
+    [InlineData(14)]
+    [InlineData(-14)]
+    public void ASmallTurnIsTheWholeBodys(double degrees)
+    {
+        foreach (var pictures in new[] { 60, 144 })
+        {
+            var drawn = Run(1, ToldTurn(degrees), pictures: pictures);
+
+            Assert.All(drawn, d => Assert.InRange(Math.Abs(d.Head - d.Body), 0, 2));
+            Assert.All(drawn[At(ToldBy + 0.4, pictures)..], d => Assert.Equal(default, d.Turn));
+
+            // It comes softly and does not leap to it: no faster than a turn that is told at once was drawn before.
+            Assert.InRange(MostStep(drawn, d => d.Body) * pictures, 0, Math.Abs(degrees) / ToldBy);
+        }
+    }
+
+    [Fact]
+    public void SmallTurnsAfterEachOtherAreSmall()
+    {
+        Assert.All(Run(3, t => t < 0 ? 0 : 14 * Math.Sin(5 * t)), d => Assert.InRange(Math.Abs(d.Turn.HeadAhead), 0, 2));
         // Where he stands is where he has come to: a small turn and, after a while, another are two small ones.
-        Assert.All(Run(3, t => t < 0 ? 0 : t < 1 ? 14 : 28), d => Assert.Equal(default, d.Turn));
+        Assert.All(Run(3, t => t < 0 ? 0 : t < 1 ? 14 : 28), d => Assert.InRange(Math.Abs(d.Turn.HeadAhead), 0, 2));
         // A step of a picture is never fifteen here, but the turn is.
         Assert.Contains(Run(1, t => Math.Max(t, 0) * 120), d => d.Turn.HeadAhead > 5);
+    }
+
+    [Theory]
+    [InlineData(16)]
+    [InlineData(-16)]
+    [InlineData(30)]
+    [InlineData(-30)]
+    [InlineData(60)]
+    [InlineData(-60)]
+    [InlineData(90)]
+    [InlineData(-90)]
+    [InlineData(180)]
+    [InlineData(-180)]
+    public void TheBodyStandsUntilItsWaitIsOverAndThenComesAllTheWay(double degrees)
+    {
+        var side = Math.Sign(degrees);
+        foreach (var pictures in new[] { 60, 144 })
+        {
+            var drawn = Run(1.5, ToldTurn(degrees), pictures: pictures);
+
+            // The head goes first, and the body has not even begun.
+            Assert.All(drawn[..At(HeadLeads.WaitsSeconds, pictures)], d => Assert.InRange(Math.Abs(d.Body), 0, 2));
+            Assert.InRange(side * drawn[At(0.2, pictures)].Head, Math.Min(Math.Abs(degrees), 70) / 2, 180);
+            Assert.All(drawn, d => Assert.InRange(side * d.Turn.HeadAhead, 0, 70));
+
+            // And when it has begun it goes on in every picture until it is there.
+            var begins = drawn.FindIndex(d => Math.Abs(d.Body) > 1e-6);
+            var there = drawn.FindIndex(d => Math.Abs(degrees - d.Body) < 1e-6);
+            Assert.InRange(begins, 1, there);
+            Assert.All(Enumerable.Range(begins, there - begins), i => Assert.True(side * (drawn[i + 1].Body - drawn[i].Body) > 1e-9, $"{pictures} a second, picture {i}: {drawn[i]} then {drawn[i + 1]}"));
+            Assert.InRange(there, 1, At(0.8, pictures));
+        }
+    }
+
+    [Theory]
+    [InlineData(60, 0.02)]
+    [InlineData(60, 0.05)]
+    [InlineData(60, 0.09)]
+    [InlineData(144, 0.02)]
+    [InlineData(144, 0.05)]
+    [InlineData(144, 0.09)]
+    public void ATurnThatTakesSomeTellingsHasNoStopInIt(int pictures, double begins)
+    {
+        // As a hand turns the view: over a few tellings, slower first and last, wherever in a telling it begins.
+        foreach (var degrees in new[] { 16.0, 40, 90, 180 })
+        {
+            foreach (var seconds in new[] { 0.15, 0.25, 0.4 })
+            {
+                var drawn = Run(2, Told(t => degrees * Smooth((t - begins) / seconds)), pictures: pictures);
+                var first = drawn.FindIndex(d => d.Body > 1e-6);
+                var there = drawn.FindIndex(d => Math.Abs(degrees - d.Body) < 1e-6);
+
+                Assert.InRange(first, At(HeadLeads.WaitsSeconds, pictures), there);
+                Assert.All(Enumerable.Range(first, there - first), i => Assert.True(drawn[i + 1].Body - drawn[i].Body > 1e-9, $"{degrees} in {seconds} from {begins}, picture {i}: {drawn[i]} then {drawn[i + 1]}"));
+            }
+        }
+
+        static double Smooth(double share) => Math.Clamp(share, 0, 1) is var s ? s * s * (3 - (2 * s)) : 0;
+    }
+
+    [Theory]
+    [InlineData(4)]
+    [InlineData(10)]
+    [InlineData(-30)]
+    [InlineData(60)]
+    [InlineData(-90)]
+    public void ASlowSteadyTurnDoesNotComeInSteps(double degreesASecond)
+    {
+        foreach (var pictures in new[] { 60, 144 })
+        {
+            var drawn = Run(4, Told(t => Math.Clamp(t, 0, 3) * degreesASecond), pictures: pictures);
+            var even = degreesASecond / pictures;
+
+            // When it has got going it goes as he turns, and not by fits and starts; and it is there soon after he is.
+            Assert.All(Enumerable.Range(At(0.7, pictures), At(2.2, pictures)), i => Assert.InRange((drawn[i + 1].Body - drawn[i].Body) / even, 0.6, 1.4));
+            Assert.InRange(MostStep(drawn, d => d.Body) / Math.Abs(even), 1, 2);
+            Assert.All(drawn[At(3.4, pictures)..], d => Assert.Equal(default, d.Turn));
+        }
+    }
+
+    [Theory]
+    [InlineData(0.1)]
+    [InlineData(0.2)]
+    [InlineData(0.3)]
+    [InlineData(0.4)]
+    [InlineData(0.5)]
+    [InlineData(0.6)]
+    public void WhoTurnsTheOtherWayInTheMiddleOfATurnDoesNotLeap(double back)
+    {
+        foreach (var (side, pictures) in new[] { (1, 60), (-1, 60), (1, 144), (-1, 144) })
+        {
+            var drawn = Run(2, Told(t => side * (t <= 1e-6 ? 0 : t <= back + 1e-6 ? 120 : -40)), pictures: pictures);
+
+            // The head goes no faster than he turns, and the body no faster than in any other turn; and neither goes round the other way.
+            Assert.InRange(MostStep(drawn, d => d.Body) * pictures, 0, 545);
+            Assert.InRange(MostStep(drawn, d => d.Head) * pictures, 0, 1250);
+            Assert.All(drawn, d => Assert.InRange(Math.Abs(d.Turn.HeadAhead), 0, 70));
+            Assert.All(drawn, d => Assert.InRange(side * d.Body, -40 - 1e-6, 120 + 1e-6));
+
+            // Its pace does not leap either: from standing to its fastest it takes some pictures.
+            Assert.InRange(MostStep([.. drawn.Zip(drawn.Skip(1), (one, next) => next with { Body = next.Body - one.Body })], d => d.Body) * pictures * pictures, 0, 7000);
+            Assert.All(drawn[At(back + ToldBy + 0.7, pictures)..], d => Assert.Equal(default, d.Turn));
+        }
+    }
+
+    [Theory]
+    [InlineData(60, 1.7)]
+    [InlineData(144, 1.7)]
+    [InlineData(144, 0.8)]
+    [InlineData(240, 1.7)]
+    public void WhoStopsAndTurnsAtOnceDoesNotTwitch(int pictures, double metresPerSecond)
+    {
+        // His place and his way are told in the same telling, and the first piece of the turn comes in the first picture that he has not moved in.
+        var (leads, was, stopsAt) = (new HeadLeads(), 0.0, 1.0);
+        var told = ToldTurn(-180);
+        for (var i = 1; i <= At(stopsAt + HeadLeads.WaitsSeconds, pictures); i++)
+        {
+            var t = (double)i / pictures;
+            var at = Math.Round(Math.Min(t, stopsAt) * metresPerSecond * 100) / 100;
+            var stands = leads.Stands(t < stopsAt + 0.2 ? metresPerSecond : 0, at - was, 1.0 / pictures);
+            var heading = told(t - stopsAt);
+            Assert.InRange(heading - leads.Next(heading, stands, false, 1.0 / pictures).BodyBehind, -2, 2);
+            was = at;
+        }
+    }
+
+    [Fact]
+    public void WhoWalksAndTurnsIsNoMoreThanAPictureLateWhenHisPlaceStandsStillInOne()
+    {
+        // His place is told in whole centimetres, so there are pictures without one.
+        var (leads, was) = (new HeadLeads(), 0.0);
+        for (var i = 1; i <= 480; i++)
+        {
+            var at = Math.Round(i / 240.0 * 80) / 100;
+            var stands = leads.Stands(0.8, at - was, 1.0 / 240);
+            Assert.InRange(leads.Next(i * 90 / 240.0, stands, false, 1.0 / 240).BodyBehind, 0, 3 * 90 / 240.0);
+            was = at;
+        }
+    }
+
+    [Theory]
+    [InlineData(60, 1.7)]
+    [InlineData(144, 0.8)]
+    [InlineData(240, 0.8)]
+    public void WhoWalksOffInTheMiddleOfATurnDoesNotLeapWhenHisPlaceStandsStillInAPicture(int pictures, double metresPerSecond)
+    {
+        var (leads, was, drawn) = (new HeadLeads(), 0.0, new List<Drawn>());
+        for (var i = 0; i <= At(0.8, pictures); i++)
+        {
+            var goes = Math.Max(((double)i / pictures) - 0.3, 0);
+            var at = Math.Round(goes * metresPerSecond * 100) / 100;
+            var stands = leads.Stands(goes > 0 ? metresPerSecond : 0, at - was, 1.0 / pictures);
+            var turn = leads.Next(i == 0 ? 0 : 180, stands, false, 1.0 / pictures);
+            drawn.Add(new(180, turn, 180 - turn.BodyBehind, 0));
+            was = at;
+        }
+
+        Assert.InRange(MostStep(drawn[1..], d => d.Body) * pictures, 0, 180 / HeadLeads.LetsGoSeconds);
     }
 
     [Fact]

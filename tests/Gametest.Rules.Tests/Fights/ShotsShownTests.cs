@@ -1,6 +1,7 @@
 using Gametest.Logic;
 using Gametest.Logic.Fights;
 using Gametest.Logic.Places;
+using Gametest.Rules.Bodies;
 using Gametest.Rules.Fights;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Solids;
@@ -465,6 +466,33 @@ public class ShotsShownTests
         Assert.Equal([3, 3, null], new long[] { 1_000, 1_000 + (8 * ShotsShown.RoundMs), 1_000 + (8 * ShotsShown.RoundMs) + ShotsShown.FlashMs }.Select(ms => shots.FiresLongAt(Him, ms)));
         Assert.Null(shots.FiresLongAt(4, 1_000));
         Assert.Null(shots.FiresLongAt(3, 1_000));
+    }
+
+    // Whoever fires, a short burst too and at whomever, is seen to until the last round is there.
+    [Fact]
+    public void WhoFiresIsFiringUntilTheLastRoundIsThere()
+    {
+        var shots = new ShotsShown();
+        shots.Take(Told(50, Shot(Him, 3, FightHeft.None, ability: Long), Shot(4, 3), Shot(5, 0), Shot(0, 6)), Me, 1_000);
+
+        Assert.All(new[] { Him, 4, 5 }, id => Assert.True(shots.IsFiring(id, 1_000)));
+        Assert.All(new[] { 0, 3, 6, Me }, id => Assert.False(shots.IsFiring(id, 1_000)));
+        Assert.False(shots.IsFiring(4, 999));
+        Assert.True(shots.IsFiring(4, 1_000 + ShotsShown.LandsMs - 1));
+        Assert.False(shots.IsFiring(4, 1_000 + ShotsShown.LandsMs));
+        Assert.True(shots.IsFiring(Him, 1_000 + ShotsShown.FiresMs(Long) - 1));
+        Assert.False(shots.IsFiring(Him, 1_000 + ShotsShown.FiresMs(Long)));
+
+        // By then all of him has come to where he faces.
+        Assert.True(ShotsShown.LandsMs >= 1_000 * HeadLeads.LetsGoSeconds);
+    }
+
+    // Wiring: the match says so of each of the others in every picture, and the figure lets the body go for it as for a raised weapon.
+    [Fact]
+    public void WhoFiresIsDrawnWhereHeFaces()
+    {
+        Assert.Contains("(person.LeadsWithHead, person.Fires) = (true, shots.IsFiring(id, (long)now));", ClientProject.RepoFile("client", "Match.cs"), StringComparison.Ordinal);
+        Assert.Contains("now.Ready || now.Aims || now.TakesAim || Fires, step)", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
     }
 
     // The first of what stands between is where it ends, as a share of the straight line.

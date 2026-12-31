@@ -1,6 +1,8 @@
 using System.Globalization;
 using Gametest.Logic.Things;
+using Gametest.Rules;
 using Gametest.Rules.Bodies;
+using Gametest.Rules.Fights;
 using Godot;
 
 namespace Gametest.Client;
@@ -33,7 +35,7 @@ internal sealed partial class TurnCheck : Node
     private const double SinksSeconds = 0.25;
 
     // A turn on the spot is told in one word, and is drawn over the time to the next. So long after it began the head is there, or as far ahead of the body as it goes, and the body has not come; and so long after it all of him has.
-    private const double ToldSeconds = 1.0 / 15;
+    private const double ToldSeconds = TurnClock.TurnMilliseconds / 1000.0;
     private const double HeadThereSeconds = 0.25;
     private const double BodyThereSeconds = 0.9;
     private const double HeadShort = 8;
@@ -43,12 +45,18 @@ internal sealed partial class TurnCheck : Node
     // How he stands and his steps have the chest turned so much farther than the weapon has it, under a head that is as far from it as it goes.
     private const double NeckSways = 11;
 
-    // A turn comes in so many pieces, one a picture; the first is the whole body's if it is a small turn by itself.
+    // The head of one who turns goes no farther than this from one picture to the next, also when he turns the other way in the middle of it: then it has half a turn to go. How his chest sways under it is in it.
+    private const double MostHeadTurns = 22;
+
+    // A turn comes in so many pieces, one a picture.
     private static readonly int Pieces = InPictures(ToldSeconds);
 
-    // In the middle of a turn he raises the weapon or walks off so long after it began, and all of him has come so long after it began.
+    // In the middle of a turn he raises the weapon, walks off or fires so long after it began, and all of him has come so long after it began.
     private const double BreaksOffSeconds = 0.3;
     private const double BrokenOffSeconds = BreaksOffSeconds + HeadLeads.LetsGoSeconds + (2 * PictureSeconds);
+
+    // He turns the other way so long after the turn began.
+    private const double TurnsBackSeconds = 0.4;
 
     // From here on his way he comes abreast half way through what is measured.
     private const double PassAheadMetres = Jogs * (MarkSettlesSeconds + MarkRowSeconds) / 2;
@@ -274,6 +282,18 @@ internal sealed partial class TurnCheck : Node
             yield return new Row($"turn{degrees:+0;-0}-walks", [.. stands, new Part(BreaksOffSeconds, 0, 0, Asks.Rest) { Turns = degrees }, new Part(1.2, Strolls, 0, Asks.Rest)]) { TurnsRound = true, Strolls = true };
         }
 
+        // The other way in the middle of it, while the body is on its way.
+        foreach (var degrees in new double[] { 120, -120 })
+        {
+            yield return new Row($"turn{degrees:+0;-0}-back", [.. stands, new Part(TurnsBackSeconds, 0, 0, Asks.Rest) { Turns = degrees }, new Part(1.5, 0, 0, Asks.Rest) { Turns = -degrees * 4 / 3 }]) { TurnsRound = true };
+        }
+
+        // He fires at one who is not this window's, which is told of no lock: his weapon is down, but all of him faces where he fires.
+        foreach (var degrees in new double[] { 120, -120 })
+        {
+            yield return new Row($"turn{degrees:+0;-0}-fires", [.. stands, new Part(BreaksOffSeconds, 0, 0, Asks.Rest) { Turns = degrees }, new Part(ShotsShown.LandsMs / 1000.0, 0, 0, Asks.Rest) { Fires = true }, new Part(1, 0, 0, Asks.Rest)]) { TurnsRound = true };
+        }
+
         // Whoever hears somebody stops and turns in the same moment, and his pace is shown for a while after he has stopped.
         foreach (var degrees in new double[] { 120, -120 })
         {
@@ -381,7 +401,7 @@ internal sealed partial class TurnCheck : Node
         {
             person.Stands.Rotation = new Vector3(0, -(float)Mathf.DegToRad(heading), 0);
             person.Stands.Position += step;
-            person.Figure.LeadsWithHead = !row.IsOwn;
+            (person.Figure.LeadsWithHead, person.Figure.Fires) = (!row.IsOwn, part.Fires);
             if (row.Mark is { } mark)
             {
                 if (row.MarkGoes is not { } goes)
@@ -471,11 +491,14 @@ internal sealed partial class TurnCheck : Node
             var turns = faces.Zip(faces.Skip(1), (one, next) => Math.Abs(Math.IEEERemainder(next - one, 360))).DefaultIfEmpty(0).Max();
             var (turned, missed) = (person.Turned, person.ChestMissed);
             (person.Turned, person.ChestMissed) = (0, 0);
-            var isTooFast = turned > row.MostTurned + 0.01 || (row.TurnsRound && turns > Math.Max(TowardMark.MostASecond * PictureSeconds, row.FirstPiece) + 0.01);
+            var isTooFast = turned > row.MostTurned + 0.01 || (row.TurnsRound && turns > (TowardMark.MostASecond * PictureSeconds) + 0.01);
             var behind = person.Behind.ToDictionary();
             person.Pictures.Clear();
             person.Behind.Clear();
             person.Faces.Clear();
+            // And his head in the world, which is read from where the figure faces; that is read to the left.
+            var heads = pictures.Zip(faces, (one, face) => one.Value.Head - face).ToList();
+            var headTurns = heads.Zip(heads.Skip(1), (one, next) => Math.Abs(Math.IEEERemainder(next - one, 360))).DefaultIfEmpty(0).Max();
             person.Past.Clear();
             person.Sighted.Clear();
             person.HipsHigh.Clear();
@@ -501,7 +524,7 @@ internal sealed partial class TurnCheck : Node
             // The barrel of one whose mark goes past is to swing with it: of him it is asked how far the barrel passes the mark. In some of the rows where he jogs past, the way he goes is another all the time from where he aims, so that his head comes and goes
             // behind the sight as in a change, and the stroke is left out too. All else that is asked of who aims is asked of him.
             TurnMeasure Asked(TurnMeasure of) => row.MarkMoves ? of with { BarrelSwing = 0, SightStrokeMm = row.HeadSlides ? 0 : of.SightStrokeMm } : of;
-            (string Says, bool Holds)? turn = row.Turns is null || row.IsOwn ? null : TurnOnTheSpot(row, pictures.ToDictionary(), behind, most.Neck);
+            (string Says, bool Holds)? turn = row.Turns is null || row.IsOwn ? null : TurnOnTheSpot(row, pictures.ToDictionary(), behind, most.Neck, headTurns);
             var isAskew = row.Leans is { } leans && !leans(samples, InPictures(row.SteadySeconds));
             var says = string.Create(
                 CultureInfo.InvariantCulture,
@@ -520,22 +543,21 @@ internal sealed partial class TurnCheck : Node
     }
 
     /// <summary>What the head and the body do of one who turns on the spot, and whether the head is first and the body comes after.</summary>
-    private static (string Says, bool Holds) TurnOnTheSpot(Row row, Dictionary<int, TurnSample> pictures, Dictionary<int, double> behind, double neck)
+    private static (string Says, bool Holds) TurnOnTheSpot(Row row, Dictionary<int, TurnSample> pictures, Dictionary<int, double> behind, double neck, double headTurns)
     {
         var (turns, from) = (row.Turns!.Value, row.TurnsAt);
         var side = Math.Sign(turns);
         // What is read is to the right of where the figure faces, and how far that is to the left of where he is told to.
         double Ahead(int picture) => side * pictures[picture].Head;
-        var (early, late) = (from + InPictures(HeadThereSeconds), from + InPictures(row.BreaksOff ? BrokenOffSeconds : BodyThereSeconds));
+        var (early, late) = (from + InPictures(HeadThereSeconds), row.TurnsLastAt + InPictures(row.BreaksOff ? BrokenOffSeconds : BodyThereSeconds));
         var (ahead, came) = (Ahead(early), Math.Abs(turns) - (side * behind[early]));
-        var away = Math.Max(BodyAway, row.FirstPiece + 0.01);
         // Where the chest is turned to the other side already, the neck goes no farther.
         var goes = Math.Min(HeadLeads.MostAhead, HeadLeads.MostFromChest + (side * pictures[from].Chest));
-        var most = Enumerable.Range(from, row.Pictures - from + 1).Max(Ahead);
+        var most = Enumerable.Range(from, row.Pictures - from + 1).Max(p => Math.Abs(Ahead(p)));
         var (left, looks) = (behind[late], pictures[row.Pictures].Head);
         return (
-            string.Create(CultureInfo.InvariantCulture, $"; {HeadThereSeconds} s into the turn the head is {ahead:0.0} before the body, which has come {came:0.0}; the head is {most:0.0} before it at the most; {(late - from) * PictureSeconds:0.00} s into it the body has {left:0.0} left; last the head is {looks:0.0} aside"),
-            came + ahead >= Math.Min(Math.Abs(turns), came + goes) - HeadShort && Math.Abs(came) <= away && most <= HeadLeads.MostAhead + NearlyThere && neck <= HeadLeads.MostFromChest + NeckSways && Math.Abs(left) <= NearlyThere && Math.Abs(looks) <= TurnMeasure.MostHead);
+            string.Create(CultureInfo.InvariantCulture, $"; {HeadThereSeconds} s into the turn the head is {ahead:0.0} before the body, which has come {came:0.0}; the head is {most:0.0} before it at the most; {(late - from) * PictureSeconds:0.00} s into it the body has {left:0.0} left; the head turns {headTurns:0.0} at the most in a picture; last it is {looks:0.0} aside"),
+            came + ahead >= Math.Min(Math.Abs(turns), came + goes) - HeadShort && Math.Abs(came) <= BodyAway && headTurns <= MostHeadTurns && most <= HeadLeads.MostAhead + NearlyThere && neck <= HeadLeads.MostFromChest + NeckSways && Math.Abs(left) <= NearlyThere && Math.Abs(looks) <= TurnMeasure.MostHead);
     }
 
     /// <summary>How far the chest leaned at the most and the least after the change, and how long after it.</summary>
@@ -666,6 +688,9 @@ internal sealed partial class TurnCheck : Node
         /// <summary>So far to the right he is told to face from the beginning of this part on, in degrees.</summary>
         public double Turns { get; init; }
 
+        /// <summary>Whether he is seen to fire.</summary>
+        public bool Fires { get; init; }
+
         /// <summary>Whether he has stopped already, and only his pace is still shown.</summary>
         public bool IsStill { get; init; }
 
@@ -693,17 +718,17 @@ internal sealed partial class TurnCheck : Node
         /// <summary>Whether he is the one whose window it is.</summary>
         public bool IsOwn { get; init; }
 
-        /// <summary>How far he turns on the spot; null for one who does not.</summary>
-        public double? Turns => Parts.Any(p => p.Turns != 0) ? Parts.Sum(p => p.Turns) : null;
-
-        /// <summary>How much of that the whole body does in the first picture, because it is a small turn by itself; else 0.</summary>
-        public double FirstPiece => Math.Abs(Turns ?? 0) / Pieces is <= HeadLeads.SmallTurn and var piece ? piece : 0;
+        /// <summary>How far he turns on the spot, the first time if he turns again; null for one who does not.</summary>
+        public double? Turns => Parts.FirstOrDefault(p => p.Turns != 0) is { Turns: not 0 } part ? part.Turns : null;
 
         /// <summary>The last picture before that.</summary>
         public int TurnsAt => Parts.TakeWhile(p => p.Turns == 0).Sum(p => InPictures(p.Seconds));
 
+        /// <summary>And before he turns for the last time.</summary>
+        public int TurnsLastAt => Pictures - Parts.Reverse().TakeWhile(p => p.Turns == 0).Sum(p => InPictures(p.Seconds)) - InPictures(Parts.LastOrDefault(p => p.Turns != 0).Seconds);
+
         /// <summary>Whether he does something else in the middle of it.</summary>
-        public bool BreaksOff => Parts[^1] is { Turns: 0 } last && (last.Speed > 0 || last.Asks != Asks.Rest);
+        public bool BreaksOff => Parts.Any(p => p.Fires) || (Parts[^1] is { Turns: 0 } last && (last.Speed > 0 || last.Asks != Asks.Rest));
 
         public InHand Hand { get; init; }
 

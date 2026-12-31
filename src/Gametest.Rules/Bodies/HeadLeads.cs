@@ -6,10 +6,11 @@ namespace Gametest.Rules.Bodies;
 public readonly record struct HeadTurn(double BodyBehind, double HeadAhead);
 
 /// <summary>
-/// The head that turns first, for one other person: whoever stands and is told to face another way looks there at once, and the body waits a moment and comes after. A small turn is the whole body's, and so is every turn of one who goes or has the weapon up:
-/// that one is drawn where he is told to face.
+/// The head that turns first, for one other person: whoever stands and is told to face another way looks there at once, and the body waits a moment and comes after. In a small turn the head goes with the body, a moment late and softly.
+/// Whoever goes or has the weapon up is drawn where he is told to face.
 /// <para>
-/// Which way he faces is told fifteen times a second and drawn between, so a turn comes in small pieces. It is their sum that says whether it is one: how far he has come to face from where he last stood still.
+/// Which way he faces is told ten times a second (<see cref="TurnClock.TurnMilliseconds"/>) and drawn between, so a turn comes in small pieces, and it is their sum that says whether it is a small one: how far he has come to face from where he last stood still.
+/// So the body stands from the first piece of any turn. Did it go along until the turn was no longer small, it would start, stop and start again.
 /// </para>
 /// </summary>
 /// <remarks>It is only what is drawn: which way one faces is the rules'.</remarks>
@@ -23,12 +24,13 @@ public sealed class HeadLeads
     /// </summary>
     public const double MostFromChest = 85;
 
-    /// <summary>A turn that takes him no farther than this from where he stood is the whole body's.</summary>
+    /// <summary>In a turn that takes him no farther than this from where he stood the head does not go first.</summary>
     public const double SmallTurn = 15;
 
-    /// <summary>The body waits so long, and is then there in so long.</summary>
+    /// <summary>The body waits so long, and is then there in so long; in a small turn sooner.</summary>
     public const double WaitsSeconds = 0.25;
     public const double ComesSeconds = 0.5;
+    public const double SmallComesSeconds = 0.2;
 
     /// <summary>So long it takes until all of him is where he is told to face, when he raises the weapon or walks off in the middle of a turn.</summary>
     public const double LetsGoSeconds = 0.2;
@@ -42,13 +44,9 @@ public sealed class HeadLeads
     // So far before the most the head no longer goes as far as it would, and comes to it softly.
     private const double SoftOver = 20;
 
-    // While he goes on turning faster than this, in degrees a second, the body has at least so long left, and longer the farther it is behind: so it goes with him, and comes to rest after he has.
-    private const double GoesOnASecond = 20;
+    // While he goes on turning the body has at least so long left once it has begun, and longer the farther it is behind: so it goes with him, and comes to rest after he has.
     private const double LeastLeftSeconds = 0.3;
     private const double MostASecond = 360;
-
-    // How soon where he has come to is where he stands: a turn slower than forty-five degrees a second is never more than small.
-    private const double SettlesASecond = 3;
 
     // How soon a pace that is no longer there is forgotten.
     private const double PaceSeconds = 0.012;
@@ -56,6 +54,11 @@ public sealed class HeadLeads
     private double? told;
     private double sinceStood;
     private bool turns;
+    private bool isSmall;
+
+    // Whether he has not gone on in this picture, while it is too soon to say that he stands.
+    private bool mayStand;
+
     private double waits;
     private double comes;
     private double pace;
@@ -76,7 +79,9 @@ public sealed class HeadLeads
     public bool Stands(double speedMetresPerSecond, double movedMetres, double seconds)
     {
         pace = Math.Max(movedMetres / Math.Max(seconds, 1e-6), pace * Math.Exp(-seconds / PaceSeconds));
-        return speedMetresPerSecond < Gait.IdleBelow || pace < speedMetresPerSecond / 2;
+        var stands = speedMetresPerSecond < Gait.IdleBelow || pace < speedMetresPerSecond / 2;
+        mayStand = !stands && movedMetres / Math.Max(seconds, 1e-6) < speedMetresPerSecond / 2;
+        return stands;
     }
 
     /// <summary>The next picture.</summary>
@@ -88,31 +93,29 @@ public sealed class HeadLeads
     {
         var by = told is { } was ? Math.IEEERemainder(headingDegrees - was, 360) : 0;
         told = headingDegrees;
-        if (!stands || weaponUp)
+        // One picture that he has not moved in may be the first that he stands in: nothing is done of what is told in it until the next says which. He whose body still comes, since he has walked off, is not asked.
+        if (weaponUp || !(stands || (mayStand && letsGo <= 0)))
         {
             LetGo(seconds);
             return Now;
         }
 
-        if (letsGo < LetsGoSeconds)
+        if (letsGo is > 0 and < LetsGoSeconds)
         {
             // He stands and has the weapon down again before all of him had come.
-            (letsGo, waits, comes, turns) = (LetsGoSeconds, 0, ComesSeconds, body.At != 0 || head.At != 0);
+            (waits, comes, turns, isSmall) = (0, ComesSeconds, body.At != 0 || head.At != 0, false);
         }
 
-        sinceStood += by;
-        if (!turns && Math.Abs(sinceStood) > SmallTurn)
+        // If he had not stopped after all, all of him comes at once.
+        letsGo = stands ? LetsGoSeconds : 0;
+        if (!turns && by != 0)
         {
-            (turns, waits, comes) = (true, WaitsSeconds, ComesSeconds);
+            (turns, isSmall, waits, comes) = (true, true, WaitsSeconds, SmallComesSeconds);
         }
 
         if (turns)
         {
             Turn(by, seconds);
-        }
-        else
-        {
-            sinceStood *= Math.Exp(-SettlesASecond * seconds);
         }
 
         return Now;
@@ -137,9 +140,20 @@ public sealed class HeadLeads
 
     private void Turn(double by, double seconds)
     {
+        sinceStood += by;
+        if (isSmall && Math.Abs(sinceStood) > SmallTurn)
+        {
+            // If the body has begun it goes on as it does, and does not wait again.
+            (isSmall, comes) = (false, waits > 0 ? ComesSeconds : comes);
+        }
+
         body.At += by;
-        head = Spring.Toward((Math.Clamp(head.At + by, -MostBehind, MostBehind), head.Rate), 0, HeadPullASecond, seconds);
-        if (Math.Abs(by) > GoesOnASecond * seconds)
+        if (!isSmall)
+        {
+            head = Spring.Toward((Math.Clamp(head.At + by, -MostBehind, MostBehind), head.Rate), 0, HeadPullASecond, seconds);
+        }
+
+        if (by != 0 && waits < seconds)
         {
             comes = Math.Max(comes, Math.Max(LeastLeftSeconds, Math.Abs(body.At) / MostASecond));
         }
@@ -151,6 +165,7 @@ public sealed class HeadLeads
             body = Course(body, comes, goes);
             body.At = Math.Clamp(body.At, -MostBehind, MostBehind);
             comes -= goes;
+            head = isSmall ? body : head;
             return;
         }
 
@@ -161,7 +176,7 @@ public sealed class HeadLeads
     private void LetGo(double seconds)
     {
         var left = letsGo - seconds > 1e-9 ? (letsGo - seconds) / letsGo : 0;
-        letsGo -= seconds * Math.Sign(left);
+        letsGo = left > 0 ? letsGo - seconds : 0;
         (body, head) = ((body.At * left, 0), (head.At * left, 0));
         (turns, sinceStood) = (false, 0);
     }

@@ -196,6 +196,9 @@ internal sealed partial class PersonFigure : Node3D
     /// <summary>Whether the head goes first and the body after it when he turns on the spot: so it is of all but the one whose window it is, who turns with the mouse.</summary>
     internal bool LeadsWithHead { get; set; }
 
+    /// <summary>Whether he is seen to fire. Of whoever fires at another than this window's nothing says that he has the weapon up, and the shot comes out of it as it is drawn: so the body comes to where he faces as if he had.</summary>
+    internal bool Fires { get; set; }
+
     /// <summary>For how many frames it has moved as it is told.</summary>
     public int FramesShown { get; private set; }
 
@@ -416,7 +419,7 @@ internal sealed partial class PersonFigure : Node3D
 
         leads.ChestTurned = body.ChestTurned;
         var stands = leads.Stands(now.Speed, walked, step);
-        var turn = leads.Next(-Mathf.RadToDeg(own), stands && now.Deed == Deed.None && fell <= 0, now.Ready || now.Aims || now.TakesAim, step);
+        var turn = leads.Next(-Mathf.RadToDeg(own), stands && now.Deed == Deed.None && fell <= 0, now.Ready || now.Aims || now.TakesAim || Fires, step);
         (trails, headBefore) = (Mathf.DegToRad((float)turn.BodyBehind), -(float)turn.HeadAhead);
     }
 
