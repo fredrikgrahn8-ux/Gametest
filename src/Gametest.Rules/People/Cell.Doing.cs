@@ -27,25 +27,29 @@ public sealed partial class Cell
             WorkStep = (byte)((step?.Index ?? -1) + 1),
             WorkGoes = goes,
             WorkJob = step is null ? (byte)0 : (byte)JobKindOf(CurrentJob),
-            Hands = (byte)InHandsOf(member, step is not null, goes && step!.Needs == 2),
+            Hands = (byte)InHandsOf(copy.PlayerId, member, step is not null, goes && step!.Needs == 2),
         };
     }
 
-    // The load of a lift that goes on; the carbine while a shot shows; the tool in the tool hand; and else the carbine, but
-    // nothing for one who works a step without its tool.
-    private HandsHold InHandsOf(Member member, bool works, bool lifts)
+    // The load of a lift that goes on. Whoever works or has the hands in something has let go of the carbine, also just after a shot:
+    // at a step of his own he has the tool in the tool hand or nothing, and else nothing. Whoever has the hands free has the carbine
+    // while a shot shows, the tool in the tool hand, and else the carbine.
+    private HandsHold InHandsOf(int playerId, Member member, bool works, bool lifts)
     {
         if (lifts)
         {
             return HandsHold.Load;
         }
 
-        var tool = member.Gear.In(GearPlace.Tool);
-        return TurnsSince(member.ShotTurn, Turn) < AimedShot.ShowsForTurns ? HandsHold.Carbine
-            : tool >= 1 && KindOf(tool) == ThingKind.Torch ? HandsHold.Torch
-            : tool >= 1 ? HandsHold.Tool
-            : works ? HandsHold.Nothing
-            : HandsHold.Carbine;
+        var inHand = member.Gear.In(GearPlace.Tool) is not (>= 1 and var id) ? (HandsHold?)null
+            : KindOf(id) == ThingKind.Torch ? HandsHold.Torch
+            : HandsHold.Tool;
+        if (works || HandsAreBusy(playerId, member))
+        {
+            return works ? inHand ?? HandsHold.Nothing : HandsHold.Nothing;
+        }
+
+        return TurnsSince(member.ShotTurn, Turn) < AimedShot.ShowsForTurns ? HandsHold.Carbine : inHand ?? HandsHold.Carbine;
     }
 
     // Whether the receiver sees the other now, by its heat or its light in a clear line.
@@ -56,8 +60,10 @@ public sealed partial class Cell
     private static Other NotSeen(Other shown) =>
         shown with { WorkStep = 0, WorkGoes = false, WorkJob = 0, Hands = (byte)HandsHold.NotTold, Leaves = false, AimGoesAt = 0, AimsAtYou = false };
 
-    // Whether the other takes aim for a heavy shot at the receiver, with nothing solid and no land between. The receiver is told of that, and from where, also when
-    // it does not see the other: such a shot reaches farther than one who stands still is seen, and is never fired without a warning.
-    private bool IsAimedAtInTheOpen(Member receiver, Other shown) =>
-        shown.AimsAtYou && !Behind(receiver.State, shown.State.XCm, shown.State.ZCm) && IsOverLand(receiver.State, shown.State);
+    // Whether the other takes aim for a heavy shot at the receiver, and the shot gets there: it asks what the shot asks (FightGround), and
+    // that is of what is solid and not of the land. The receiver is told of it, and from where, also when it does not see the other. Such a
+    // shot reaches farther than one who stands still is seen, and goes over a rise. Behind what is solid the receiver is told of nothing, and
+    // whoever steps out just before the shot is hit with hardly any warning.
+    private bool IsAimedAt(Member receiver, Other shown) =>
+        shown.AimsAtYou && !Behind(shown.State, receiver.State.XCm, receiver.State.ZCm);
 }

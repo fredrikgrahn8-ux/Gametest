@@ -23,10 +23,13 @@ public partial class Match
     internal const double OutpostHeardMetres = 200;
     private const double LandLookedAtEverySeconds = 1;
     private const double LinesLookedAtEverySeconds = 0.5;
+    private const string OwnIsHeard = "the window with the keys is heard again";
 
     private readonly SoundTally soundTally = new();
     private readonly FightHeard fightHeard = new();
+    private readonly HeardWindow heardWindow = new();
     private readonly Dictionary<int, (bool Clear, double AtSeconds)> soundLines = [];
+    private string heardLogged = OwnIsHeard;
     private double soundLandAt = double.NegativeInfinity;
     private Terrain soundTerrain;
 
@@ -36,6 +39,22 @@ public partial class Match
         if (!smoke && MatchSound.Wanted(OS.GetCmdlineUserArgs()))
         {
             AddChild(new MatchSound(SoundSees, () => headingDegrees + CameraYawDegrees) { Name = "Sound" });
+        }
+    }
+
+    /// <summary>What the other window has said of which of the two is heard; the log says it in both when it changes.</summary>
+    private void LookAtHeard()
+    {
+        if (handoff?.TakeHears() is { } other && heardWindow.Hear(other))
+        {
+            handoff.SayHears(other);
+        }
+
+        var now = heardWindow.IsHeard ? "this window is heard, without the keys" : heardWindow.IsSilent ? "this window is silent, and the one without the keys is heard" : OwnIsHeard;
+        if (now != heardLogged)
+        {
+            heardLogged = now;
+            GD.Print($"sound: {now}");
         }
     }
 
@@ -77,7 +96,8 @@ public partial class Match
             Changes = soundTally.Changes,
             Warned = warningLine.Visible,
             Shares = slot is not null,
-            Controls = hasControls,
+            Controls = heardWindow.HasKeys,
+            OtherHears = heardWindow.OtherHears,
         };
         return fight is null ? seen : SoundFight(seen, xCm, zCm);
     }
@@ -231,7 +251,7 @@ public partial class Match
     private bool SoundCanFire(double secondsSince)
     {
         var nowMs = (long)Time.GetTicksMsec();
-        if (!markHeld.Holds(nowMs) || markHeld.Target is not { } target || outpost.RowsOpen || TownShots.Barred(lastYou?.Zone, target.State))
+        if (markHeld.ShotTarget(nowMs) is not { } target || outpost.RowsOpen || TownShots.Barred(lastYou?.Zone, target.State))
         {
             return false;
         }

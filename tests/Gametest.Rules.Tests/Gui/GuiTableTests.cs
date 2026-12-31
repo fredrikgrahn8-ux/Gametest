@@ -219,6 +219,11 @@ public class GuiTableTests
         {
             yield return (scene.Name, scene.State);
         }
+
+        foreach (var scene in GuiStates.AfterAClick)
+        {
+            yield return (scene.Name, scene.State);
+        }
     }
 
     // The silo open beside the bag, and what is thrown away.
@@ -303,6 +308,7 @@ public class GuiTableTests
         yield return ("this window holds for you", new() { Silo = At(1, WorkWay.Safe) with { Working = true, SecondsDone = 20, HeldForYou = true, Party = new(0b001, 0, true) }, KeysElsewhere = true });
         yield return ("this window holds the lift for you", new() { Silo = lift with { Pause = JobPause.SecondHand, HeldForYou = true }, KeysElsewhere = true });
         yield return ("the other window has the keys", new() { Silo = casing, Carried = [TorchInHand], KeysElsewhere = true });
+        yield return ("the other window has the keys, and this one is heard", new() { Silo = casing, Carried = [TorchInHand], KeysElsewhere = true, IsHeard = true });
         yield return ("it goes by itself", new() { Silo = casing with { Working = true, SecondsDone = 20, ByItself = true } });
         yield return ("a lock worn to half has no alarm left", new() { Silo = At(1, WorkWay.Fast) with { Numbers = new(50, 12) } });
     }
@@ -472,6 +478,7 @@ public class GuiTableTests
         var pale = item.Pale is { } stood ? string.Create(CultureInfo.InvariantCulture, $", pale to {Math.Round(stood * 100)}") : string.Empty;
         var line = item.Progress is { } p ? string.Create(CultureInfo.InvariantCulture, $" (line {Math.Round(p * 100)}{rest}{pale})") : string.Empty;
         line += item.Slot is { } slot ? string.Create(CultureInfo.InvariantCulture, $" <slot {slot}>") : string.Empty;
+        line += item.Kind == GuiKind.Marked ? $"corners round: {item.Marks.Kind}" : string.Empty;
         return $"{item.Kind} {item.Place} {{{item.Words}}} {says}{line}{(item.Side is { } side ? $" <{side}>" : string.Empty)}{(item.Why is null ? string.Empty : " // " + item.Why)}{(item.HasMore ? " (more)" : string.Empty)}";
 
         string Said() => string.Join(", ", ((string[])[item.Title, item.Reach, .. item.Facts]).Where(s => s.Length > 0));

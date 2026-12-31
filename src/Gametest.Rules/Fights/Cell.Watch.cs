@@ -90,9 +90,15 @@ public sealed partial class Cell
     // The fighter of one who comes here, from a save or a hand-over. A mark is by number: one from before the one who keeps watch was
     // born here is on whoever kept it before him, somewhere else, and it is let go. That goes for the turn he was born in too, for nobody
     // had seen him then. Of a hand-over that goes again nobody knows which of them its sender still saw, so there it is always let go.
+    // An aim at him from before that is at nobody: whoever marks the new one begins it over (Fighter.AimsAt).
     private FighterSaved WithoutAnOldMark(FighterSaved he, uint madeIn, bool again)
     {
         var isOld = again || (members.ContainsKey(Fights.Watch.Id) && madeIn <= watchBornIn);
+        if (isOld && IsWatch(he.AimsAt))
+        {
+            he = he with { AimsAt = 0 };
+        }
+
         return isOld && IsWatch(he.Marked) ? he with { Marked = 0, Lock = 0 } : he;
     }
 

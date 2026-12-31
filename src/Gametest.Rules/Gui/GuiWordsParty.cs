@@ -93,7 +93,12 @@ public static partial class GuiWords
 
     /// <summary>How they come here.</summary>
     /// <param name="handsOver">Whether the windows can hand them over with a key.</param>
-    public static string KeysElsewhereWhy(bool handsOver) => handsOver ? "Press [F1] in the other window, or click." : "Click here.";
+    /// <param name="isHeard">Whether this window is the one that is heard all the same, which is turned off where the keys are.</param>
+    public static string KeysElsewhereWhy(bool handsOver, bool isHeard = false) =>
+        (handsOver ? "Press [F1] in the other window, or click." : "Click here.") + (isHeard ? " This window is heard. [N] in the other window turns that off." : string.Empty);
+
+    /// <summary>The same in few words, for one who knows them, while this window is the one that is heard: where the keys are, and where the sound. In one line, for two cover too much of a small window.</summary>
+    public const string KeysThereSoundHere = "Keys there: [F1], sound here: [N] there.";
 
     /// <summary>The number of a <see cref="WordKind.Lost"/> when there never was a connection.</summary>
     public const int NeverAnswered = 1;
@@ -217,6 +222,7 @@ public static partial class GuiWords
     {
         FightRefusal.Runs => "Not while you run",
         FightRefusal.NobodyMarked => "Nobody is marked",
+        FightRefusal.HandsBusy => "Not while you work",
         FightRefusal.Moves => "Stand still to aim",
         FightRefusal.Broke => "You moved",
         FightRefusal.Stopped => "No clear shot",

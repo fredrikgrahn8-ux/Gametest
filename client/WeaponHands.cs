@@ -154,6 +154,10 @@ public partial class WeaponHands : SkeletonModifier3D
     internal Vector3? MuzzleNow => !IsInHand || carbine is null || GetSkeleton() is not { } skeleton ? null
         : (Slung > 0 || Dropped is not null ? weapon.GlobalTransform : skeleton.GlobalTransform * weaponNow) * new Vector3(carbine.Muzzle, 0, 0);
 
+    /// <summary>Which way the barrel points, in the world; null while there is none in the hands.</summary>
+    internal Vector3? BarrelNow => !IsInHand || GetSkeleton() is not { } skeleton ? null
+        : (Slung > 0 || Dropped is not null ? weapon.GlobalTransform : skeleton.GlobalTransform * weaponNow).Basis.X.Normalized();
+
     /// <summary>What hands need to know of the carbine; null before one is taken.</summary>
     internal HeldForm? Taken => carbine;
 

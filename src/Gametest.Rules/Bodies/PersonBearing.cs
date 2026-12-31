@@ -82,6 +82,9 @@ public readonly record struct PersonSeen
     /// <summary>Of another, whether it is this window's player that he has the weapon at. Of one who aims at somebody else that is not known, and he looks where he looks.</summary>
     public bool MarksYou { get; init; }
 
+    /// <summary>Whether the hands are at work or in something, as an open silo: they have let go of the weapon, and where there is no deed of all else too.</summary>
+    public bool HandsBusy { get; init; }
+
     /// <summary>What is carried, from nothing at 0 to as much as slows one the most at 1.</summary>
     public double Load { get; init; }
 

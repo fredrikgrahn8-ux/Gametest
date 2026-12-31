@@ -8,7 +8,11 @@ namespace Gametest.Rules.Fights;
 /// <param name="Ability">What was pressed.</param>
 /// <param name="Went">Whether it goes now. Else it did not, and what was shown of it is taken back.</param>
 /// <param name="Why">Why it did not go. None for one that goes, and for one that was never answered: of that nobody knows, and nothing is said.</param>
-public readonly record struct PressShown(byte Number, FightAbility Ability, bool Went, FightRefusal Why);
+public readonly record struct PressShown(byte Number, FightAbility Ability, bool Went, FightRefusal Why)
+{
+    /// <summary>Whether it is the end of an aim that was taken, or shown before the server had answered. Else it is a press that did not go.</summary>
+    public bool EndsAim { get; init; }
+}
 
 /// <summary>The aim that the player is seen to take. No shot has gone yet: that it did is the server's to say.</summary>
 /// <param name="For">The heavy shot that it is for.</param>
@@ -31,8 +35,9 @@ public readonly record struct OwnAim(FightAbility For, long FromMs, long GoesAtM
 /// <remarks>
 /// Actions and heavy shots have one pause between them, and each ability has its own recovery beside it: a key is dark for the longer of
 /// the two. A press of a heavy shot that goes is the beginning of an <see cref="Aim"/>, which ends when the shot is told
-/// (<see cref="Fired"/>), when the server says that it came to nothing, or here: by a step of the player's own (<see cref="Feet"/>), by a
-/// fall or a logout (<see cref="Falls"/>), when all are made whole (<see cref="MadeWhole"/>), or when nothing more is heard of it.
+/// (<see cref="Fired"/>), when the server says that it came to nothing, or here: by a step of the player's own (<see cref="Feet"/>), by
+/// hands that are put to work (<see cref="Hands"/>), by a fall or a logout (<see cref="Falls"/>), when all are made whole
+/// (<see cref="MadeWhole"/>), or when nothing more is heard of it.
 /// </remarks>
 /// <param name="figures">The figures of the fight, as the server told them.</param>
 public sealed class FightKeys(FightFigures figures)
@@ -95,8 +100,9 @@ public sealed class FightKeys(FightFigures figures)
     }
 
     /// <summary>
-    /// The server's answer to a press, or to the aim that one began, which has the number 0. One that comes when the press has been taken
-    /// back, or the aim is over, changes only for how long the key is dark.
+    /// The server's answer to a press, or to the aim that one began, which has the number 0: it came to nothing, or it goes and has begun
+    /// over at whoever is marked now. One that comes when the press has been taken back, or the aim is over, changes only for how long the
+    /// key is dark.
     /// </summary>
     /// <param name="answer">The answer.</param>
     /// <param name="nowMs">The time, in milliseconds.</param>
@@ -106,7 +112,15 @@ public sealed class FightKeys(FightFigures figures)
         var (why, until) = ((FightRefusal)answer.Why, nowMs + Ms(answer.TurnsLeft));
         if (answer.Number == 0)
         {
-            AimEnds(why, until);
+            if (why == FightRefusal.None)
+            {
+                AimBeginsOver(nowMs, until);
+            }
+            else
+            {
+                AimEnds(why, until);
+            }
+
             return;
         }
 
@@ -124,7 +138,7 @@ public sealed class FightKeys(FightFigures figures)
             pressed.RemoveAt(at);
             if (why != FightRefusal.None || !wasShown)
             {
-                toShow.Add(new(answer.Number, ability, why == FightRefusal.None, why));
+                toShow.Add(new(answer.Number, ability, why == FightRefusal.None, why) { EndsAim = why != FightRefusal.None && aimed?.Press == press });
             }
         }
 
@@ -168,6 +182,13 @@ public sealed class FightKeys(FightFigures figures)
             aimed = its with { IsShown = stand || stoodAtMs < its.PressedAtMs };
         }
     }
+
+    /// <summary>
+    /// Whether the player's own hands are at work, as each state says that is sent: so the server hears of it when the aim that is shown
+    /// ends here. The player ends it himself, and the keys wait as they did. What the server says of it is said when it comes.
+    /// </summary>
+    /// <param name="areBusy">Whether they are.</param>
+    public void Hands(bool areBusy) => aimed = areBusy && aimed is { } its ? its with { IsShown = false } : aimed;
 
     /// <summary>The server tells of the player's own heavy shot: it went, and the aim is over.</summary>
     public void Fired() => aimed = null;
@@ -289,6 +310,28 @@ public sealed class FightKeys(FightFigures figures)
         }
     }
 
+    // The server says that the whole of the aim is left again. That is counted from now, so it is never over here before it is there; and one
+    // that is shown no more is not shown again. The pause goes along with its end, and the recovery is counted anew: it is what the answer says.
+    private void AimBeginsOver(long nowMs, long untilMs)
+    {
+        if (aimed is not { } its)
+        {
+            return;
+        }
+
+        var ability = its.Aim.For;
+        aimed = its with { Aim = new(ability, nowMs, nowMs + Ms(AimTurns(ability))) };
+        if (MovesReady(ability, its.Press))
+        {
+            readyFrom[ability] = new(untilMs, its.Press);
+        }
+
+        if (MovesPause(ability, its.Press))
+        {
+            pause = pause with { AtMs = nowMs + Ms(AimTurns(ability) + figures.PauseTurns) };
+        }
+    }
+
     // The server says that the aim came to nothing. One that was broken has the pause from when it began, and one that stood its time out keeps it.
     private void AimEnds(FightRefusal why, long untilMs)
     {
@@ -301,7 +344,7 @@ public sealed class FightKeys(FightFigures figures)
         var ability = its.Aim.For;
         if (its.IsAwaited)
         {
-            toShow.Add(new(0, ability, false, why));
+            toShow.Add(new(0, ability, false, why) { EndsAim = true });
         }
 
         if (MovesReady(ability, its.Press))

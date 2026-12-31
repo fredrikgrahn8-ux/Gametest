@@ -121,7 +121,7 @@ public static partial class GuiWords
     /// <param name="onlyWalksSeconds">For how long whoever it hits can only walk; 0 for not at all.</param>
     /// <param name="harm">As for <see cref="ControlledBurst"/>.</param>
     /// <returns>It.</returns>
-    public static AbilityNow CoveringFire(int readyIn, double onlyWalksSeconds, string? harm = null) => new("Covering Fire", onlyWalksSeconds <= 0 ? StandStill : StandStill + Text($" Whoever it hits can only walk for {onlyWalksSeconds:0.#} {(onlyWalksSeconds == 1 ? "second" : "seconds")}."), readyIn) { Harm = harm };
+    public static AbilityNow CoveringFire(int readyIn, double onlyWalksSeconds, string? harm = null) => new("Covering Fire", onlyWalksSeconds <= 0 ? StandStill : $"{StandStill} Whoever it hits can only walk for {Counted(Text($"{onlyWalksSeconds:0.#}"))}.", readyIn) { Harm = harm };
 
     /// <summary>The shot at the one who is marked, which today needs no weapon in hand.</summary>
     /// <param name="readyIn">The seconds until it is ready.</param>
@@ -500,6 +500,9 @@ public static partial class GuiWords
     private static string Sentence(string? words) => words is null ? string.Empty : Capital(words) + ".";
 
     private static string Join(params string[] sentences) => string.Join(' ', sentences.Where(s => s.Length > 0));
+
+    // "1 second", "2.5 seconds": by the number as it is written, and not as it was before it was rounded.
+    private static string Counted(string number) => number + (number == "1" ? " second" : " seconds");
 
     private static string Text(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 }

@@ -91,7 +91,7 @@ public class FighterTests
     {
         var he = Him();
         he.ActsFrom = 200;
-        he.TakeAim(Fire, 100, 106);
+        he.TakeAim(Fire, 100, 106, 2);
         he.Movement = Movement.Running;
         Assert.Equal(FightRefusal.None, he.MayPress(Pulse, 100, F));
     }
@@ -167,10 +167,10 @@ public class FighterTests
     public void AnAimBeginsAndEndsWhole()
     {
         var he = Him();
-        he.TakeAim(Fire, 100, 106);
-        Assert.Equal((Fire, 100u, 106u), (he.Aims, he.AimsFrom, he.GoesAt));
+        he.TakeAim(Fire, 100, 106, 2);
+        Assert.Equal((Fire, 100u, 106u, 2), (he.Aims, he.AimsFrom, he.GoesAt, he.AimsAt));
         he.EndAim();
-        Assert.Equal((null, 0u, 0u), (he.Aims, he.AimsFrom, he.GoesAt));
+        Assert.Equal((null, 0u, 0u, 0), (he.Aims, he.AimsFrom, he.GoesAt, he.AimsAt));
     }
 
     [Fact]
@@ -400,6 +400,69 @@ public class FighterTests
         }
     }
 
+    // Whom he began it at goes along, also when he has let go of that one since the last turn: it is asked in the next one.
+    [Theory]
+    [InlineData(null, 3, true)]
+    [InlineData(null, 2, false)]
+    [InlineData(2, 3, true)]
+    [InlineData(2, 2, false)]
+    public void WhomAnAimWasBegunAtGoesAlong(int? marks, int then, bool begins)
+    {
+        var two = Two(F);
+        two[3] = new Fighter(3, F, 100);
+        two[1].Mark(2);
+        new FightTurn(F, 1).Run(101, two, [new(1, Fire)], new Bare(), []);
+        two[1].Mark(marks);
+        Assert.Equal((marks ?? 0, 2), (two[1].Save().Marked, two[1].Save().AimsAt));
+        two[1] = Fighter.From(1, two[1].Save(), F, 102);
+        Assert.Equal((2, 107u), (two[1].AimsAt, two[1].GoesAt));
+
+        two[1].Mark(then);
+        var events = new List<FightEvent>();
+        new FightTurn(F, 1).Run(103, two, [], new Bare(), events);
+        Assert.Equal(begins ? [FightEventKind.BeganOver] : [], events.Select(e => e.Kind));
+    }
+
+    // And that he aims at nobody: whomever he marks on the other side, the same one too, has been told that it was over.
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void ThatHeLetGoOfWhomHeAimedAtGoesAlong(int then)
+    {
+        var two = Two(F);
+        two[3] = new Fighter(3, F, 100);
+        two[1].Mark(2);
+        new FightTurn(F, 1).Run(101, two, [new(1, Fire)], new Bare(), []);
+        two[1].Mark(null);
+        new FightTurn(F, 1).Run(102, two, [], new Bare(), []);
+        Assert.Equal((0, 0), (two[1].Save().Marked, two[1].Save().AimsAt));
+        two[1] = Fighter.From(1, two[1].Save(), F, 102);
+        Assert.Equal((Fire, 0), (two[1].Aims, two[1].AimsAt));
+        two[1].Mark(then);
+        Assert.Equal((FightEventKind.BeganOver, then), Next(two, 103));
+    }
+
+    // One that does not say it is read as it is: it begins over at the one who is marked, for nobody knows that he was warned. One without an aim is at nobody.
+    [Fact]
+    public void ASaveThatDoesNotSayAtWhomBeginsItOver()
+    {
+        var two = Two(F);
+        two[1] = Fighter.From(1, new(1, 1, 0, 0, 0, 0, 0, 0, [], 2, 0, Fire, 200, 206), F, 200);
+        Assert.Equal((2, 0), (two[1].Marked, two[1].AimsAt));
+        Assert.Equal((FightEventKind.BeganOver, 2), Next(two, 201));
+        Assert.Equal(0, Fighter.From(1, new(1, 1, 0, 0, 0, 0, 0, 0, [], 2, 0), F, 200).AimsAt);
+        Assert.Equal(0, Fighter.From(1, new(1, 1, 0, 0, 0, 0, 0, 0, [], 2, 0, AimsAt: 2), F, 200).AimsAt);
+    }
+
+    // What the next turn has to tell, and of whom.
+    private static (FightEventKind Kind, int At) Next(Dictionary<int, Fighter> two, uint turn)
+    {
+        var events = new List<FightEvent>();
+        new FightTurn(F, 1).Run(turn, two, [], new Bare(), events);
+        var told = Assert.Single(events);
+        return (told.Kind, told.At ?? 0);
+    }
+
     [Fact]
     public void AnAimFromOtherFiguresIsHeldWithinThese()
     {
@@ -564,7 +627,7 @@ public class FighterTests
         (he.ActsFrom, he.RepliesFrom, he.ShowsUntil) = (210, 205, 230);
         he.SetReady(Fire, 240);
         he.SetReady(Pulse, 280);
-        he.TakeAim(Fire, 199, 205);
+        he.TakeAim(Fire, 199, 205, 2);
         he.OnlyWalksUntil = 215;
         return he;
     }
@@ -588,7 +651,7 @@ public class FighterTests
                 he.Heat = 6_000;
                 break;
             case FightRefusal.Aims:
-                he.TakeAim(Fire, 100, 106);
+                he.TakeAim(Fire, 100, 106, 2);
                 break;
             case FightRefusal.Runs:
                 he.Movement = Movement.Running;

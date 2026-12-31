@@ -1488,9 +1488,9 @@ public sealed partial class CellHost
                             toServers.Add((Subjects.Cell(forward.Server, "state"), item.Data, null));
                         }
                     }
-                    else if (fromClient is Mark)
+                    else if (fromClient is Mark mark)
                     {
-                        if (cell.Mark(envelope.PlayerId, turn) is { } target)
+                        if (cell.Mark(envelope.PlayerId, turn, mark.PlayerId) is { } target)
                         {
                             log.WriteLine($"{envelope.PlayerId} marked {target}");
                         }

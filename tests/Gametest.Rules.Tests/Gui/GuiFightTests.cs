@@ -103,6 +103,26 @@ public class GuiFightTests
         Assert.Equal(new NumbersPressed(2, true), new NumberKeys().Look(true, false, true, true, [Marked], 10_000, burst: true));
     }
 
+    // The bag is open, and it is asked whether a square of ore is to be thrown away: that stands until it is clicked, and 1 fires at nobody meanwhile.
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(0, true)]
+    [InlineData(7, false)]
+    [InlineData(7, true)]
+    public void AQuestionIsNoPlaceForAShot(int marked, bool more)
+    {
+        var sees = Sees(new(Ours)) with { TargetId = marked, BagOpen = true, Ore = 25, Slots = [new(0, null, [], 25)], AskedSpot = 0 };
+        var state = GuiMatch.StateOf(sees);
+        Assert.True(state.OneIsBurst);
+        var items = GuiNow.Of(state, Learned.Nothing, more);
+        Assert.Contains(items, i => i.Title == "Throw it away for good?");
+        Assert.Equal(default, new NumberKeys().Look(true, false, false, false, items, sees.NowMs, state.OneIsBurst));
+
+        // When it is answered and the bag is shut the key is the burst's again.
+        var shut = GuiMatch.StateOf(sees with { BagOpen = false, AskedSpot = null });
+        Assert.True(new NumberKeys().Look(true, false, false, false, GuiNow.Of(shut, Learned.Nothing, more), sees.NowMs, shut.OneIsBurst).Fires);
+    }
+
     // Beside a countdown that 1 stops, the key is that one's.
     [Fact]
     public void WhatCountsHasOneInAFightToo()
@@ -194,9 +214,10 @@ public class GuiFightTests
     {
         Assert.Equal("Not while you run", GuiWords.NotFired(FightRefusal.Runs));
         Assert.Equal("Nobody is marked", GuiWords.NotFired(FightRefusal.NobodyMarked));
+        Assert.Equal("Not while you work", GuiWords.NotFired(FightRefusal.HandsBusy));
 
         // And of an aim: ARefusedAimSaysWhatToDo.
-        Assert.All(Enum.GetValues<FightRefusal>().Except([FightRefusal.Runs, FightRefusal.NobodyMarked, FightRefusal.Moves, FightRefusal.Broke, FightRefusal.Stopped]), w => Assert.Null(GuiWords.NotFired(w)));
+        Assert.All(Enum.GetValues<FightRefusal>().Except([FightRefusal.Runs, FightRefusal.NobodyMarked, FightRefusal.HandsBusy, FightRefusal.Moves, FightRefusal.Broke, FightRefusal.Stopped]), w => Assert.Null(GuiWords.NotFired(w)));
 
         var says = new GameSays();
         PressShown Not(FightRefusal why) => new(1, Burst, false, why);
@@ -393,6 +414,7 @@ public class GuiFightTests
         // The seconds are the file's, and a file without them promises none.
         Assert.Equal("Stand still to aim. Whoever it hits can only walk for 3 seconds.", GuiWords.CoveringFire(0, 3).Does);
         Assert.Equal("Stand still to aim. Whoever it hits can only walk for 1 second.", GuiWords.CoveringFire(0, 1).Does);
+        Assert.Equal("Stand still to aim. Whoever it hits can only walk for 1 second.", GuiWords.CoveringFire(0, 1.04).Does);
         Assert.Equal("Stand still to aim.", GuiWords.CoveringFire(0, 0).Does);
 
         // What it does not do is said nowhere.
@@ -424,6 +446,123 @@ public class GuiFightTests
         Assert.All(Enum.GetValues<TrialHit>().Except([TrialHit.Unknown]), h => Assert.NotNull(GuiWords.HitBy(h, 1)));
     }
 
+    // It is dark for whoever is marked, by its name as before, and no time is said: nobody knows when the work is let go. With Alt it says why.
+    [Theory]
+    [InlineData(true, "1", "Controlled Burst")]
+    [InlineData(true, "2", "Covering Fire")]
+    [InlineData(false, "1", "Aimed shot")]
+    public void AtWorkTheKeyIsDarkAndCountsNothing(bool inFight, string key, string name)
+    {
+        var free = Sees(inFight ? new(Ours) : null);
+        GuiItem Key(ClientSees sees, bool more) => Assert.Single(GuiNow.Of(GuiMatch.StateOf(sees), Learned.Nothing, more), i => i.Kind == GuiKind.Ability && i.Key == key);
+
+        var (lit, dark) = (Key(free, false), Key(free with { HandsBusy = true }, false));
+        Assert.Equal((true, key == "1"), (lit.Ready, lit.Now)); // of two that are ready the first is the one to press now
+        Assert.Equal((false, false), (dark.Ready, dark.Now));
+        Assert.Equal((key, name), (dark.Key, dark.Title));
+        Assert.Equal((lit.Key, lit.Title), (dark.Key, dark.Title));
+        Assert.Empty(dark.Facts);
+
+        var (more, why) = (Key(free, true), Key(free with { HandsBusy = true }, true));
+        Assert.Equal("ready", more.Facts[0]);
+        Assert.False(why.Ready);
+
+        // And nothing more: what a shot does, and how hard, is said again when the hands are free. Two keys beside the card of the work have no room for it.
+        Assert.Equal((inFight ? 2 : 1, true), (more.Facts.Count, more.Why is not null)); // how hard the aimed shot hits is said nowhere
+        Assert.Equal(["Not while you work"], why.Facts);
+        Assert.Null(why.Why);
+
+        // In the pause the time stands, at work too.
+        var pause = free with { HandsBusy = true, Leaving = new(null, null, 0, 2) };
+        foreach (var item in new[] { Key(pause, false), Key(pause, true) })
+        {
+            Assert.Equal(("ready in 2 s", false), (item.Facts[0], item.Ready));
+        }
+    }
+
+    // It is a tool's own then, and that is what one works with.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AToolsOwnAbilityIsNotDarkAtWork(bool inFight)
+    {
+        foreach (var recipe in new[] { GearThings.CuttingTorch, GearThings.TestTool })
+        {
+            var state = GuiMatch.StateOf(Sees(inFight ? new(Ours) : null) with { TargetId = 0, HandsBusy = true, Carried = [new(1, recipe, GearPlace.Tool)] });
+            Assert.Equal(GuiWords.AbilitiesOf(CellThings.KindOf(recipe)), state.InHand);
+            Assert.NotEmpty(state.InHand);
+            Assert.All(GuiNow.Of(state, Learned.Nothing, true).Where(i => i.Kind == GuiKind.Ability), i => Assert.Equal((true, "ready"), (i.Ready, i.Facts[0])));
+        }
+    }
+
+    // The card of the work, the word and the mark are the three, and the key gives way.
+    [Fact]
+    public void AtWorkTheWordHasRoom()
+    {
+        var scene = Assert.Single(GuiStates.InAFight, s => s.Name == "in a fight, refused at work");
+        Assert.Equal([true, true], scene.State.InHand.Select(a => a.HandsBusy));
+        foreach (var learned in new[] { Learned.Nothing, GuiNow.LearnedOf(scene.State) })
+        {
+            var items = GuiNow.Of(scene.State, learned, false);
+            Assert.Equal("Not while you work", Assert.Single(items, i => i.Kind == GuiKind.Word).Title);
+            Assert.Single(items, i => i.Kind == GuiKind.Card);
+            Assert.Single(items, i => i.Kind == GuiKind.Target);
+            Assert.InRange(GuiNow.Things(items), 3, GuiNow.ThingsAtMost);
+        }
+    }
+
+    // Whoever is hit at work presses 1 to answer, and it is then that they must read that the work is to be let go: so it takes the place of whatever passes.
+    // The key is not on the screen meanwhile and cannot say it. The next hit is said again, and what else a fight says of a shot waits for the hit, as before.
+    [Fact]
+    public void WhoeverIsHitAtWorkIsToldThatTheHandsAreBusy()
+    {
+        PressShown Not(FightRefusal why) => new(0, Burst, false, why);
+        foreach (var stands in new Word[] { new(WordKind.Hit, 8), new(WordKind.OreTaken, 100), new(WordKind.NotByItself, (int)SafelyReason.Heard, Silo.Steps[0]) })
+        {
+            var says = new GameSays();
+            says.Say(stands, 0);
+            says.Take(Not(FightRefusal.HandsBusy), 100);
+            Assert.Equal((WordKind.NotFired, (int)FightRefusal.HandsBusy), (says.Now(100)!.Kind, says.Now(100)!.Number));
+            Assert.Equal("Not while you work", Said(new() { Word = says.Now(100) }, GuiKind.Word));
+            says.TakeHit(8, inFight: false, 200);
+            Assert.Equal(WordKind.Hit, says.Now(200)!.Kind);
+
+            foreach (var other in new[] { FightRefusal.Runs, FightRefusal.NobodyMarked })
+            {
+                var before = new GameSays();
+                before.Say(stands, 0);
+                before.Take(Not(other), 100);
+                Assert.Equal(stands, before.Now(100));
+            }
+        }
+
+        // What lasts stands over it: for one who lies there the hands are not why.
+        var lies = new GameSays();
+        lies.Say(new(WordKind.Down), 0);
+        lies.Take(Not(FightRefusal.HandsBusy), 100);
+        Assert.Equal(WordKind.Down, lies.Now(100)!.Kind);
+    }
+
+    [Fact]
+    public void TheWordGoesWhenTheHandsAreFree()
+    {
+        var says = new GameSays();
+        says.Take(new PressShown(0, Burst, false, FightRefusal.HandsBusy), 0);
+        says.LookAtHands(areBusy: true, 10);
+        says.LookAtMark(isMarked: true, 10);
+        Assert.Equal((WordKind.NotFired, (int)FightRefusal.HandsBusy), (says.Now(10)!.Kind, says.Now(10)!.Number));
+        says.LookAtHands(areBusy: false, 20);
+        Assert.Null(says.Now(20));
+
+        // The word for the run, and any other, is not its to take.
+        says.Take(new PressShown(0, Burst, false, FightRefusal.Runs), 100);
+        says.LookAtHands(areBusy: false, 110);
+        Assert.Equal((int)FightRefusal.Runs, says.Now(110)!.Number);
+        says.Say(new(WordKind.Hit, (int)FightRefusal.HandsBusy), 5_000);
+        says.LookAtHands(areBusy: false, 5_010);
+        Assert.Equal(WordKind.Hit, says.Now(5_010)!.Kind);
+    }
+
     // Wiring. What goes out is what FightKeys gives; the sound counts what it shows and not today's three seconds; and today's words of the town come first.
     [Fact]
     public void EachShownPressSoundsOnce()
@@ -447,7 +586,9 @@ public class GuiFightTests
         Assert.Contains("shotsShown += shown.Went ? 1 : 0;", fight, StringComparison.Ordinal);
         Assert.Contains("connection?.SendReliable(press);", fight, StringComparison.Ordinal);
         var fires = Body(gui, "private void Fire(ulong now)");
-        Assert.InRange(fires.IndexOf("PressBurst((long)now)", StringComparison.Ordinal), fires.IndexOf("outpost.RefusesShot(", StringComparison.Ordinal), fires.IndexOf("shotsAsked++", StringComparison.Ordinal));
+        Assert.InRange(fires.IndexOf("PressBurst((long)now)", StringComparison.Ordinal), fires.IndexOf("outpost.RefusesShot(", StringComparison.Ordinal), fires.IndexOf("SendShot(", StringComparison.Ordinal));
+        Assert.Single(gui.Split('\n'), l => l.Contains("shotsAsked++", StringComparison.Ordinal));
+        Assert.Contains("shotsAsked++", Body(gui, "private void SendShot(long now)"), StringComparison.Ordinal);
         var tally = Body(sound, "private void TakeShot(Match match, double seconds)");
         Assert.InRange(tally.IndexOf("Moved(ref shown, match.shotsShown)", StringComparison.Ordinal), 1, tally.IndexOf("Moved(ref asked, match.shotsAsked)", StringComparison.Ordinal));
     }
@@ -473,7 +614,7 @@ public class GuiFightTests
         known = known[known.IndexOf("private FightRefusal WhyNot(long now) =>", StringComparison.Ordinal)..];
         known = known[..known.IndexOf(';', StringComparison.Ordinal)];
         Assert.Equal(
-            "!leaving.MayShoot(serverTurn) ? FightRefusal.Pause : downed ? FightRefusal.Down : Signature.MovementFromSpeed((int)Math.Round(OwnSpeed() * 100)) == Movement.Running ? FightRefusal.Runs : !markHeld.Holds(now) ? FightRefusal.NobodyMarked : FightRefusal.None",
+            "!leaving.MayShoot(serverTurn) ? FightRefusal.Pause : downed ? FightRefusal.Down : HandsAreBusy ? FightRefusal.HandsBusy : Signature.MovementFromSpeed((int)Math.Round(OwnSpeed() * 100)) == Movement.Running ? FightRefusal.Runs : !markHeld.Holds(now) ? FightRefusal.NobodyMarked : FightRefusal.None",
             string.Join(' ', known.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)[5..]));
         Assert.DoesNotContain("keys.IsDown", known, StringComparison.Ordinal);
     }
@@ -848,6 +989,34 @@ public class GuiFightTests
         Assert.Equal([GuiKind.Target, GuiKind.Notice, GuiKind.Self, GuiKind.Dots], Shown(Duel(false, 40) with { Fight = null }).Select(i => i.Kind));
     }
 
+    // What a click has marked beside the fight takes no place of its own: the target and the own suit stay, and there are three things at most.
+    [Fact]
+    public void AThingThatIsMarkedInAFightTakesNothingFromIt()
+    {
+        var thing = new Pointed(PointedKind.Thing, 1);
+        foreach (var scene in GuiStates.InAFight)
+        {
+            foreach (var (before, after) in EveryWay(scene.State).Zip(EveryWay(scene.State with { Marked = thing })))
+            {
+                Assert.Equal(All(before), All(after.Where(i => i.Kind != GuiKind.Marked)));
+                Assert.Equal(thing, Assert.Single(after, i => i.Kind == GuiKind.Marked).Marks);
+            }
+
+            // In reach it has E, but not from one who works; and the card is one of the three.
+            var card = GuiNow.Of(scene.State with { Word = null, Thing = GearThings.CuttingTorch, Marked = thing, MarkedIsInReach = true }, Learned.Nothing, false);
+            GuiKind[] stand = scene.Name switch
+            {
+                // Who takes aim is said whatever else there is (TakesAimIsNeverTheOneThatWaits), and with somebody marked the suit waits for it.
+                "in a fight, someone takes aim" => [GuiKind.Notice, GuiKind.Target],
+                "in a fight, someone takes aim, and nobody is marked" => [GuiKind.Notice, GuiKind.Self],
+                _ => [GuiKind.Target, GuiKind.Self],
+            };
+            Assert.Equal([GuiKind.Card, .. stand, GuiKind.Dots, GuiKind.Marked], card.Select(i => i.Kind));
+            Assert.Equal(scene.Name == "in a fight, refused at work" ? GuiDo.Work : GuiDo.PickUp, GuiNow.EDoes(card));
+            Assert.Equal(3, GuiNow.Things(card));
+        }
+    }
+
     // Wiring: it is asked each time the screen is made anew, of what the screen is made of.
     [Fact]
     public void TheMatchAsksWhetherTheWarningStands()
@@ -855,6 +1024,36 @@ public class GuiFightTests
         var gui = Client("MatchGui.cs");
         Assert.Contains("\n            sees = SeesNow(now);\n            sees = sees with { AimWarningStands = aimWarnings.Look(sees, isCovered: start?.IsSeen == false) };\n", gui, StringComparison.Ordinal);
         Assert.Contains("    private readonly AimWarnings aimWarnings = new();\n", gui, StringComparison.Ordinal);
+    }
+
+    // Only in the window that is heard without the keys, which the other one has: there N is, too. In every match of two windows, with a fight or without.
+    [Fact]
+    public void ItIsSaidWhichWindowIsHeard()
+    {
+        const string keys = "This window has no keys / Press [F1] in the other window, or click.";
+        foreach (var fight in new FightKeys?[] { null, new(Ours) })
+        {
+            var sees = Sees(fight) with { KeysElsewhere = true };
+            Assert.Equal(keys, Word(sees));
+            Assert.Equal($"{keys} This window is heard. [N] in the other window turns that off.", Word(sees with { IsHeard = true }));
+            Assert.DoesNotContain("[N]", All(GuiNow.Of(GuiMatch.StateOf(sees with { KeysElsewhere = false, IsHeard = true }), Learned.Nothing, true)), StringComparison.Ordinal);
+        }
+
+        // It stands for as long as it is so. One who knows it is told as much in few words: where the keys are, and where the sound. Alt has them all.
+        var state = new GuiState { KeysElsewhere = true, IsHeard = true };
+        var (isNew, knows) = (Learned.Nothing, GuiNow.LearnedOf(state));
+        GuiItem Line(Learned learned, bool more) => GuiNow.Of(state, learned, more).Single(i => i.Kind == GuiKind.Word);
+        Assert.Equal((GuiWords.KeysElsewhere, "Keys there: [F1], sound here: [N] there."), (Line(knows, false).Title, Line(knows, false).Why));
+        Assert.Equal(Line(isNew, false).Why, Line(knows, true).Why);
+        Assert.InRange(Line(knows, false).Words, 1, GuiNow.CardWordsKnownAtMost);
+        Assert.InRange(Line(isNew, false).Words, GuiNow.CardWordsKnownAtMost + 1, GuiNow.CardWordsNewAtMost);
+
+        // Without N the line is the old one for both.
+        state = state with { IsHeard = false };
+        Assert.Equal((Line(isNew, false), string.Empty), (Line(GuiNow.LearnedOf(state), false), Line(isNew, false).Learns));
+        Assert.Contains("IsHeard = heardWindow.IsHeard,", Client("MatchGui.cs"), StringComparison.Ordinal);
+
+        static string Word(ClientSees sees) => GuiNow.Of(GuiMatch.StateOf(sees), Learned.Nothing, false).Single(i => i.Kind == GuiKind.Word) is var item ? $"{item.Title} / {item.Why}" : "";
     }
 
     [Fact]
@@ -868,7 +1067,7 @@ public class GuiFightTests
         Assert.Equal("It is spent. Two more hits take you down.", GuiWords.SuitWhy(new(0, BodyState.Healthy)));
         Assert.Equal("Hit: -8", PerceptionText.HitLine(8));
         Assert.True(GuiMatch.StateOf(Sees(new(Ours))).InFight);
-        Assert.Equal(["in a fight, ready", "in a fight, in the pause", "in a fight, the suit is spent", "in a fight, refused at a run", "in a fight, a hit has just taken of the suit", "in a fight, someone begins to aim", "in a fight, they still aim", "in a fight, someone takes aim", "in a fight, someone takes aim, and nobody is marked", "in a fight, you can only walk", "in a fight, an aim that was refused", "in a fight, the salvager has raised the weapon"], GuiStates.InTheMatch.Where(s => s.State.InFight).Select(s => s.Name));
+        Assert.Equal(["in a fight, ready", "in a fight, in the pause", "in a fight, the suit is spent", "in a fight, refused at a run", "in a fight, a hit has just taken of the suit", "in a fight, someone begins to aim", "in a fight, they still aim", "in a fight, someone takes aim", "in a fight, someone takes aim, and nobody is marked", "in a fight, you can only walk", "in a fight, an aim that was refused", "in a fight, the salvager has raised the weapon", "in a fight, refused at work"], GuiStates.InTheMatch.Where(s => s.State.InFight).Select(s => s.Name));
     }
 
     private static string Client(string file) => ClientProject.RepoFile("client", file).ReplaceLineEndings("\n");

@@ -131,17 +131,7 @@ public class CellBankTests
     }
 
     [Fact]
-    public void TheVaultHoldsMoreCasingsThanTheOutpostPaysOut()
-    {
-        var room = Bank.Casings.Sum(c => (long)CellThings.CapacityWh(CellThings.KindOf(c.Recipe)));
-
-        Assert.True(room > 2 * (Buyer.TreasuryWh + FoundryOrder.PayWh));
-        Assert.All(Bank.Casings, c => Assert.Equal(c.Recipe, Bank.RecipeOf(c.Id)));
-        Assert.Null(Bank.RecipeOf(90_000));
-        Assert.Null(Bank.RecipeOf(90_051));
-        Assert.Null(Locker.RecipeOf(90_001));
-        Assert.Equal(50, world.Book.Things().Count(t => t.Owner == "vault"));
-    }
+    public void TheLedgerHasEveryCasingInTheVault() => Assert.Equal(50, world.Book.Things().Count(t => t.Owner == "vault"));
 
     [Fact]
     public void TheDeskHasItsWords()

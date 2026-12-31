@@ -19,30 +19,47 @@ public class CellJustBackTests
     }
 
     [Fact]
-    public void NoStepAndNoShotForThirtySeconds()
+    public void NoStepForThirtySeconds()
     {
         var scene = Back();
         var ready = scene.Turn + Waits;
         Assert.Equal(new LeavingNow(30, 0, ready), scene.Cell.LeavingToTell().Single(t => t.PlayerId == 1).Now);
-        scene.Cell.Mark(1, scene.Cell.Turn);
         scene[1].Works = true;
         scene[1].Press = 1;
 
         while (scene.Turn < ready - 1)
         {
-            // The shot is of the coming turn, as every shot is.
-            Assert.Null(scene.Cell.Fire(1));
             Assert.True(scene.Cell.IsJustBack(1));
             scene.RunTurn();
             Assert.Equal((false, JobPause.JustBack), (scene.Cell.JobOf(1)!.Working, (JobPause)scene.Cell.JobOf(1)!.Pause));
         }
 
         Assert.Equal(0, scene.Cell.JobOf(1)!.TurnsIntoStep);
-        Assert.NotNull(scene.Cell.Fire(1));
         scene.RunTurn();
         Assert.Equal((true, 1), (scene.Cell.JobOf(1)!.Working, scene.Cell.JobOf(1)!.TurnsIntoStep));
         Assert.False(scene.Cell.IsJustBack(1) || scene.Cell.IsJustBack(2) || scene.Cell.IsJustBack(9));
         Assert.Empty(scene.Cell.LeavingToTell());
+    }
+
+    // His hands are free all the time, so that it is the wait alone that holds the shot: from hands at work nothing is fired anyway.
+    [Fact]
+    public void NoShotForThirtySeconds()
+    {
+        var scene = Back();
+        var ready = scene.Turn + Waits;
+        Assert.Equal(2, scene.Cell.Mark(1, scene.Cell.Turn));
+        scene[1].Press = 1;
+
+        while (scene.Turn < ready - 1)
+        {
+            // The shot is of the coming turn, as every shot is.
+            Assert.Null(scene.Cell.Fire(1));
+            Assert.Equal((true, false), (scene.Cell.IsJustBack(1), scene.Cell.HandsAreBusy(1)));
+            scene.RunTurn();
+        }
+
+        Assert.False(scene.Cell.HandsAreBusy(1));
+        Assert.NotNull(scene.Cell.Fire(1));
     }
 
     // Too far off is told before the wait, and a key that is up is told nothing.

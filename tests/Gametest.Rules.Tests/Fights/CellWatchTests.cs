@@ -337,6 +337,28 @@ public class CellWatchTests
         Assert.Equal((2_000, null), (HimIn(cell).SuitTenths, cell.FighterOf(1)!.Marked));
     }
 
+    // Nor does it go on at the new one when he is marked before the next turn is run: nobody has aimed at him yet, so it begins over.
+    [Fact]
+    public void AnAimFromBeforeHisBirthBeginsOverAtHim()
+    {
+        var before = WithAMarkOn(Watch.Id, 19);
+        before.Update(1, new PlayerState(20, BehindK1));
+        before.Press(1, (byte)FightAbility.CoveringFire, 1, Start + 20);
+        Run(before, Start + 20, Start + 20);
+
+        var cell = New();
+        cell.KeepWatch(Start + 21, isMine: true);
+        Run(cell, Start + 21, Start + 21);
+        var near = East(500);
+        var handOver = before.Release(1)!;
+        cell.Adopt(handOver with { State = near, Fight = handOver.Fight! with { AimBeganXCm = near.XCm, AimBeganZCm = near.ZCm } });
+        Assert.Equal(Watch.Id, cell.Mark(1, Start + 22, Watch.Id));
+
+        var begun = cell.RunFight(Start + 22).Single();
+        Assert.Equal((FightEventKind.BeganOver, 1, Watch.Id), (begun.Kind, begun.Who, begun.At));
+        Assert.Equal(Start + 22 + (uint)Ours.Of(FightAbility.CoveringFire)!.AimTurns, cell.FighterOf(1)!.GoesAt);
+    }
+
     // A person is the same one wherever they stand.
     [Theory]
     [InlineData(Way.Save)]

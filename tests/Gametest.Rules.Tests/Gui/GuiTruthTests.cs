@@ -420,9 +420,9 @@ public class GuiTruthTests
     public void TheOpenBagLetsTheNoticeThrough()
     {
         var state = new GuiState { BagOpen = true, Notice = new(NoticedBy.Buoy, 1, Channels.Sound, GuiSide.Left), Target = new(2, 50) };
-        Assert.Equal([GuiKind.Bag, GuiKind.Notice], Shown(state).Select(i => i.Kind).Distinct());
+        Assert.Equal([GuiKind.Bag, GuiKind.Notice, GuiKind.Marked], Shown(state).Select(i => i.Kind).Distinct());
         Assert.Equal(
-            [GuiKind.Countdown, GuiKind.Bag, GuiKind.Notice],
+            [GuiKind.Countdown, GuiKind.Bag, GuiKind.Notice, GuiKind.Marked],
             Shown(state with { Countdown = LockCounts }).Select(i => i.Kind).Distinct());
     }
 

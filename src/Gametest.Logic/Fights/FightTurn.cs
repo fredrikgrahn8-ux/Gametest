@@ -101,7 +101,11 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
         }
     }
 
-    // Step 2: a step breaks an aim, but neither the step he pressed it in nor one after the turn it was done in. An aim that is done goes off.
+    // Step 2: a step breaks an aim, but neither the step he pressed it in nor one after the turn it was done in. Whoever has marked another
+    // since it began begins it over, at that one, for nobody is fired at who has not been aimed at for the whole of its time: also in the
+    // turn it was done in, and also at the same one when a turn was run while he had marked nobody. It is as if he had pressed now: the pause
+    // and the recovery are counted anew, so that he does not get through them by marking one and another. It costs no heat. An aim that is
+    // done goes off.
     private void SeeToAims(uint turn, Dictionary<int, Fighter> people, IFightGround ground, List<FightEvent> events)
     {
         foreach (var (_, he) in people)
@@ -118,10 +122,21 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
                 CostPart(turn, he, heavy);
                 Tell(events, he, new(turn, he.Id, 0, FightEventKind.Broke, heavy));
             }
+            else if (he.Marked is { } marked && marked != he.AimsAt)
+            {
+                he.TakeAim(heavy, turn, turn + (uint)figures.Of(heavy)!.AimTurns, marked);
+                he.ActsFrom = he.GoesAt + (uint)figures.PauseTurns;
+                he.SetReady(heavy, turn + (uint)figures.Of(heavy)!.RecoveryTurns);
+                Tell(events, he, new(turn, he.Id, 0, FightEventKind.BeganOver, heavy, marked, Until: he.GoesAt));
+            }
             else if (turn >= he.GoesAt)
             {
                 he.EndAim();
                 GoOff(turn, he, heavy, people, ground, events);
+            }
+            else if (he.Marked is null)
+            {
+                he.AimAtNobody();
             }
         }
     }
@@ -148,7 +163,7 @@ public sealed class FightTurn(FightFigures figures, ulong seed)
 
         if (pressed.Kind == FightKind.Heavy)
         {
-            he.TakeAim(ability, turn, turn + (uint)pressed.AimTurns);
+            he.TakeAim(ability, turn, turn + (uint)pressed.AimTurns, he.Marked!.Value);
             Tell(events, he, new(turn, he.Id, 0, FightEventKind.Began, ability, Until: he.GoesAt));
         }
         else

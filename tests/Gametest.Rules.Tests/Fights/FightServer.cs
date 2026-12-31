@@ -20,12 +20,18 @@ internal sealed class FightServer
     private readonly Dictionary<int, Outbox> _outboxes = [];
     private readonly List<(int PlayerId, bool Reliable, IMessage Message)> _toPlayers = [];
     private readonly Dictionary<int, uint> _firedIn = []; // the turn of each one's last shot of today's that went
+    private readonly FightFigures? _figures;
+    private readonly int _fellsAtMost; // tenths of a point: the most that one shot can do
+    private readonly int[] _bytesTo; // by his number, of one turn
     private Neighbourhood? _grid;
 
     /// <summary>A server where everybody in the crowd has joined and marked somebody, with today's shots or, with figures, with the fight.</summary>
     public FightServer(FightCrowd crowd, FightFigures? fight = null)
     {
         _crowd = crowd;
+        _figures = fight;
+        _fellsAtMost = fight is null ? 0 : (int)Math.Ceiling(fight.Abilities.Values.Max(a => a.HarmTenths) * (1 + (fight.HarmVariesPerMille / 1000.0)) * Math.Max(1, fight.OverHarmPerMille / 1000.0));
+        _bytesTo = new int[crowd.People.Keys.Max() + 1];
         var preset = Preset.Parse(ClientProject.RepoFile("cluster", "presets", "evening.json"));
         _cell = new Cell(Ground.SmallWorld)
         {
@@ -48,6 +54,11 @@ internal sealed class FightServer
             _cell.Join(id, crowd.At(id), "test");
         }
 
+        if (fight is not null)
+        {
+            crowd.OnlyWalks = OnlyWalks;
+        }
+
         foreach (var id in crowd.People.Keys)
         {
             LookUp(id);
@@ -64,8 +75,17 @@ internal sealed class FightServer
     /// <summary>How many bytes the shots of the last <see cref="Turn"/> took, seen and heard, of all that it sent.</summary>
     public long ShotBytes { get; private set; }
 
+    /// <summary>The most bytes that one person got of the last <see cref="Turn"/>, of all that is sent and without the envelopes.</summary>
+    public int MostToOne { get; private set; }
+
     /// <summary>How many have fallen so far, counted as they are made whole.</summary>
     public int Falls { get; private set; }
+
+    /// <summary>How many times somebody was made whole so far.</summary>
+    public int MadeWhole { get; private set; }
+
+    /// <summary>How many take aim for a heavy shot now.</summary>
+    public int Aiming => _crowd.People.Keys.Count(id => _cell.FighterOf(id)?.Aims is not null);
 
     /// <summary>How many lie there; none after <see cref="StandUpAgain"/>.</summary>
     public int Lying => _cell.Members.Count(m => IsDown(m.PlayerId));
@@ -75,6 +95,9 @@ internal sealed class FightServer
 
     /// <summary>How the server sees him move.</summary>
     public Movement MovementOf(int id) => _cell.MovementOf(id);
+
+    /// <summary>Whether a shot has slowed him so that he can only walk in a turn, as he was told after the last one (<see cref="You.OnlyWalksTurns"/>).</summary>
+    public bool OnlyWalks(int id, uint turn) => _cell.FighterOf(id)?.OnlyWalks(turn) == true;
 
     /// <summary>What the crowd presses in a turn, judged in it as the host has it done: after the states, and before the tick.</summary>
     /// <returns>What happened, until the next turn.</returns>
@@ -115,7 +138,8 @@ internal sealed class FightServer
     }
 
     /// <summary>
-    /// Whoever's suit is spent is whole and cold again, so that nobody falls. To be called after each turn, instead of
+    /// Whoever's suit is spent is whole and cold again, and in the fight whoever the next shot could fell, for a heavy one goes through what
+    /// a suit has left and the body too: so nobody falls, and an aim, a mark and a slow walk go on. To be called after each turn, instead of
     /// <see cref="StandUpAgain"/>. In the turn after somebody got up the cell judges anew what everybody perceives of everybody
     /// (<c>Cell.ForgetTheWoken</c>), which at a hundred people makes that turn half as dear again. Two ways of shooting that do not fell
     /// equally many can be compared only where nobody falls.
@@ -124,7 +148,7 @@ internal sealed class FightServer
     {
         foreach (var id in _crowd.People.Keys)
         {
-            if (_cell.LastSeenOf(id)!.Suit == 0)
+            if (_cell.FighterOf(id) is { } he ? he.SuitTenths + he.BodyTenths <= _fellsAtMost : _cell.LastSeenOf(id)!.Suit == 0)
             {
                 Falls += IsDown(id) ? 1 : 0;
                 MakeWhole(id);
@@ -158,15 +182,18 @@ internal sealed class FightServer
         _toPlayers.Clear();
         SendWorld(turn, toPlayers);
         var (bytes, shotBytes) = (0L, 0L);
+        Array.Clear(_bytesTo);
         foreach (var (playerId, reliable, message) in toPlayers)
         {
             var payload = Codec.Encode(message);
             _ = Codec.EncodeEnvelope(new Envelope(playerId, reliable, payload, 1, 1));
             bytes += payload.Length;
+            _bytesTo[playerId] += payload.Length;
             shotBytes += message is ShotsTold or Heard ? payload.Length : 0;
         }
 
         ShotBytes = shotBytes;
+        MostToOne = _bytesTo.Max();
         return bytes;
     }
 
@@ -180,8 +207,21 @@ internal sealed class FightServer
         }
     }
 
-    private void MakeWhole(int id) =>
-        _cell.Adopt(_cell.Release(id)! with { Suit = (byte)Condition.Fresh.Suit, Body = (byte)Condition.Fresh.Body, DownedAt = 0, CalledAt = 0, Fight = null, Shots = null });
+    private void MakeWhole(int id)
+    {
+        MadeWhole++;
+        var stands = !IsDown(id);
+        var he = _cell.Release(id)!;
+        _cell.Adopt(he with
+        {
+            Suit = (byte)Condition.Fresh.Suit,
+            Body = (byte)Condition.Fresh.Body,
+            DownedAt = 0,
+            CalledAt = 0,
+            Fight = stands && he.Fight is { } fight ? fight with { SuitTenths = _figures!.SuitTenths, BodyTenths = _figures.BodyTenths, Heat = 0 } : null,
+            Shots = null,
+        });
+    }
 
     // Of one who has marked somebody it changes nothing.
     private void MarkAgain()

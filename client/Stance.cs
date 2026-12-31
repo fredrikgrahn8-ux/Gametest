@@ -18,6 +18,9 @@ internal sealed class Stance
     private const float MostRaised = 0.07f;
     private const float Over = 0.035f;
 
+    // How fast the hips go down at the most in one who braces, in metres a second.
+    private const float BracesAtMost = 2;
+
     private readonly StandingFeet feet = new();
     private float standing;
     private float down;
@@ -51,7 +54,10 @@ internal sealed class Stance
         var over = world * skeleton.GetBoneGlobalPose(hips).Origin;
         standing = Mathf.MoveToward(standing, Stands ? 1 : 0, (float)delta / 0.2f);
         leans = Mathf.Lerp(leans, Leans, 1 - Mathf.Exp(-5 * (float)delta));
-        down = Mathf.Lerp(down, HipsDown, 1 - Mathf.Exp((Braces > 0 ? -14 : -7) * (float)delta));
+
+        // Whoever braces goes down fast, and is no faster than that in the first picture of it: the chest goes with the hips, and is asked for where it is.
+        var goesDown = Mathf.Lerp(down, HipsDown, 1 - Mathf.Exp((Braces > 0 ? -14 : -7) * (float)delta));
+        down = Braces > 0 ? Math.Min(goesDown, down + (BracesAtMost * (float)delta)) : goesDown;
         var ahead = world.Basis.Z;
         var heading = Mathf.Atan2(ahead.X, ahead.Z) + LegsTurned;
         var middle = ((at[0] + at[1]) / 2).Lerp(over + (BeforeHips * ahead.Normalized()), UnderHips);

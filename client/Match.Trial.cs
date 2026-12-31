@@ -43,6 +43,7 @@ public partial class Match
         }
 
         headingDegrees = back.State.HeadingCentiDegrees / 100.0;
+        StandsBehind();
         clientTurns?.SendNext();
         GD.Print("match: trial: stands up in its new place");
         return true;

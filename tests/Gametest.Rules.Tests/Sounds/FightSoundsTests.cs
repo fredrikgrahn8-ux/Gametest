@@ -801,6 +801,46 @@ public class FightSoundsTests
         Assert.Equal([his], FightSounds.Loops(seen with { Bodies = [new(Me, BodyState.Downed), new(Him, BodyState.Healthy, East)] }));
     }
 
+    // The ear is turned in the middle of an aim: the tone goes on from where it is in the window that is heard then, before all else when it is for that player, and it is over in the other.
+    [Fact]
+    public void AnAimGoesOnWhereTheEarIsTurnedTo()
+    {
+        SoundSeen Seen(double ms, bool controls) => new()
+        {
+            Seconds = ms / 1000,
+            Aims = [controls ? new AimSeen(Him, null, ms / 1_200) : new AimSeen(Him, East, ms / 1_200, AtYou: true)],
+            Shares = true,
+            Controls = controls,
+            OtherHears = ms is >= 600 and < 900,
+        };
+
+        var (his, mine) = (new Soundscape(), new Soundscape());
+        for (var ms = 0.0; ms < 1_200; ms += Frame)
+        {
+            var (shooter, target) = (his.Hear(Seen(ms, true)).Loops.Where(l => l.Sound == Sound.AimTone).ToList(), mine.Hear(Seen(ms, false)).Loops.Where(l => l.Sound == Sound.AimTone).ToList());
+            var isTurned = ms is >= 600 and < 900;
+            Assert.Equal((isTurned ? 0 : 1, isTurned ? 1 : 0), (shooter.Count, target.Count));
+            var tone = (isTurned ? target : shooter)[0];
+            Assert.Equal(0.8 + (0.8 * ms / 1_200), tone.Pitch, 6);
+            Assert.Equal((isTurned, isTurned ? East : null), (tone.ComesFirst, tone.Place));
+        }
+    }
+
+    // Wiring: the ear is told which window is heard, and the one that is heard is as loud as one in front.
+    [Fact]
+    public void TheMatchTellsTheEarWhichWindowIsHeard()
+    {
+        var sound = ClientProject.RepoFile("client", "Match.Sound.cs");
+        Assert.Contains("Controls = heardWindow.HasKeys,", sound, StringComparison.Ordinal);
+        Assert.Contains("OtherHears = heardWindow.OtherHears,", sound, StringComparison.Ordinal);
+        Assert.Contains("player.Focused = DisplayServer.WindowIsFocused() || seen?.IsHeard == true;", ClientProject.RepoFile("client", "Audio", "MatchSound.cs"), StringComparison.Ordinal);
+
+        // N is pressed in the window with the keys, and does nothing where the windows cannot talk to each other.
+        var match = ClientProject.RepoFile("client", "Match.cs");
+        Assert.Contains("case InputEventKey { PhysicalKeycode: Key.N, Pressed: true, Echo: false, CtrlPressed: false, AltPressed: false } when handoff is not null:", match, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"physical_keycode\":78,", ClientProject.RepoFile("client", "project.godot"), StringComparison.Ordinal);
+    }
+
     // From the beginning, or as long as is left where it is told of late, and it stands at its end until the shot or the word that none comes.
     [Theory]
     [InlineData(100, 88, 0, 0)]

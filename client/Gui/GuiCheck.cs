@@ -13,7 +13,9 @@ namespace Gametest.Client.Gui;
 /// the numbers' file and in one of two windows side by side; and so are some crowded moments that the twelve leave out,
 /// with the longest words, and in some of the windows those that the match brings (<see cref="GuiStates.InTheMatch"/>). One line is
 /// printed for each, with <c>ok</c> or what breaks which number; it quits with 1 when anything does.
-/// <c>--gui-size=1920x1080</c> measures one size only and <c>--gui-out=&lt;folder&gt;</c> keeps the pictures. The numbers are
+/// <c>--gui-size=1920x1080</c> measures one size only and <c>--gui-out=&lt;folder&gt;</c> keeps the pictures.
+/// <c>--gui-half=1/2</c> and <c>--gui-half=2/2</c> do every other measuring each, and together what is done without it
+/// (<see cref="GuiHalf"/>). The numbers are
 /// <c>thresholds/gui.json</c>, or the tests' copy until that file is there; so it runs from the repository, and it needs
 /// a display.
 /// </summary>
@@ -31,16 +33,18 @@ public partial class GuiCheck : Node
     private const string Option = "--gui-check";
     private const string SizePrefix = "--gui-size=";
     private const string OutPrefix = "--gui-out=";
+    private const string HalfPrefix = "--gui-half=";
     private const string TheBag = "the open bag";
 
     // Empty squares that what is held is held over, in the bag and beside it.
     private const int HeldOver = 14;
     private const int HeldBeside = Spots.BoxFirst - 9;
 
-    // So many movements of the mouse from one square to another.
-    private const int StepsAcross = 60;
+    // The widest and highest picture that Godot gives a machine's pointer, and how far outside the tip its edge may begin.
+    private const int PointerAtMost = 256;
+    private const int PointerEdgeAtMost = 4;
 
-    // The end of the names of the moments where it is held over the line that throws away.
+    // The end of the names of the moments where it is held over the line that throws away, or where the pointer is on Confirm.
     private const string AndOver = ", under the pointer";
 
     private const string Close = "close over the ";
@@ -134,6 +138,9 @@ public partial class GuiCheck : Node
         ("the silo open, a comrade's lock counts, and heard", 10, WithTheSilo with { Notice = From(GuiSide.Left), Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true } }),
         ("held, a comrade's lock counts", 10, WithTheSilo with { HeldSlot = 1, Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true } }),
         ("asked in a full bag", 10, BagWith(12, 5, 100) with { Beside = FullSilo, ChosenSlot = 0, ThrowsAway = new(0, GearThings.TestTool, 1, 0) }),
+        ("asked, a pile in a full bag and no silo", 10, BagWith(12, 5, 100) with { ChosenSlot = 13, ThrowsAway = new(13, CellThings.Pack, 5, 500) { AllWh = 2_500 }, Notice = From(GuiSide.Left) }),
+        ("asked, a comrade's lock counts", 10, WithTheSilo with { ThrowsAway = new(1, CellThings.Cassette, 1, 7_000), Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true } }),
+        ("asked" + AndOver, 10, BagWith(12, 5, 100) with { Beside = FullSilo, ChosenSlot = 0, ThrowsAway = new(0, GearThings.TestTool, 1, 0) }),
         ("throw away" + AndOver, 10, WithTheSilo with { HeldSlot = 1 }),
         ("throw away with no silo" + AndOver, 10, BagWith(12, 5, 100) with { ChosenSlot = 12, HeldSlot = 12, Notice = From(GuiSide.Left) }),
     ];
@@ -143,6 +150,7 @@ public partial class GuiCheck : Node
     private readonly ColorRect plain = new();
     private SubViewport viewport = null!;
     private GuiLimits limits = null!;
+    private GuiHalf half = null!;
     private string? outFolder;
     private int broken;
 
@@ -195,6 +203,7 @@ public partial class GuiCheck : Node
 
         limits = ReadLimits();
         outFolder = Argument(OutPrefix);
+        half = GuiHalf.Of(Argument(HalfPrefix));
         var asked = Argument(SizePrefix);
         viewport = new SubViewport { RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled };
         AddChild(viewport);
@@ -204,13 +213,11 @@ public partial class GuiCheck : Node
             control.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         }
 
-        Ask(
-            [(GuiStyle.ComeAndGoSeconds <= limits.ComeAndGoAtMostSeconds, Text($"at most {limits.ComeAndGoAtMostSeconds} s"))],
-            Text($"gui: comes and goes in {GuiStyle.ComeAndGoSeconds} s: "));
-        await NoGhosts();
-        await PointerFollows();
-        await PointerReachesAll();
-        await NamesAreClearOfTheFrame();
+        if (half.AsksOnce)
+        {
+            await AskedOnce();
+        }
+
         IReadOnlyList<string> windows = asked is null ? [.. limits.Windows, SideBySide] : [asked];
         foreach (var size in windows.Select(ReadSize))
         {
@@ -240,6 +247,29 @@ public partial class GuiCheck : Node
         {
             await FourInARowIsMeasured();
         }
+
+        if (half.Said is { } said)
+        {
+            GD.Print($"gui: {said}");
+        }
+    }
+
+    // What is not of one moment in one window.
+    private async Task AskedOnce()
+    {
+        Ask(
+            [(GuiStyle.ComeAndGoSeconds <= limits.ComeAndGoAtMostSeconds, Text($"at most {limits.ComeAndGoAtMostSeconds} s"))],
+            Text($"gui: comes and goes in {GuiStyle.ComeAndGoSeconds} s: "));
+        await NoGhosts();
+        await WhatIsHeldKeepsItsSquare();
+        await PointerReachesAll();
+        await NoButtonLiesWhereTheDragEnded();
+        await WhatIsBesideTheQuestionIsStillRead();
+        PointerHasItsShape();
+        await TheNameIsBesideThePointer();
+        await CornersAreRoundWhatIsMarked();
+        await TheCardLeavesTwoCorners();
+        await NamesAreClearOfTheFrame();
     }
 
     // Only what stands in the bag's place is laid out in another way there.
@@ -313,8 +343,8 @@ public partial class GuiCheck : Node
         foreach (var (from, to) in from a in states from b in states select (a, b))
         {
             view.Show([]);
-            view.Show(GuiNow.Of(from, Learned.Nothing, false), backdrop.TargetAt);
-            view.Show(GuiNow.Of(to, Learned.Nothing, false), backdrop.TargetAt);
+            view.Show(GuiNow.Of(from, Learned.Nothing, false), backdrop.TargetAt, backdrop.MarkedAt);
+            view.Show(GuiNow.Of(to, Learned.Nothing, false), backdrop.TargetAt, backdrop.MarkedAt);
             ghosts.AddRange(view.Going.Where(g => view.Marks.Any(m => m.Box.Intersects(g.Box))).Select(g => g is WordsMark w ? w.Words : g.Name));
         }
 
@@ -323,81 +353,345 @@ public partial class GuiCheck : Node
         Ask([(ghosts.Count == 0, $"nothing old through what is new: {string.Join(" | ", ghosts.Distinct().Take(4))}")], Text($"gui: {states.Count * states.Count} changes from one moment to another: "));
     }
 
-    // What is said over the open bag, and Alt, push the squares down: the pointer stays on the one it was on, and so does what is chosen.
-    private async Task PointerFollows()
+    // What is said over the open bag, and Alt, push the squares down: a pointer put on one of them is on that one wherever it is, and the
+    // corners stay round what is held. That the squares moved is told each time, so that a pointer that stood still is on nothing.
+    private async Task WhatIsHeldKeepsItsSquare()
     {
+        const int Held = 12;
+
+        // Pixels. What tells of a move tells of any at all, so that a smaller one than this is told and not counted, and that is red.
+        const float SamePlace = 0.001f;
         foreach (var size in new[] { limits.Windows[0], limits.Windows[^1], FourInARow })
         {
             viewport.Size = ReadSize(size);
             await Picture();
-            var bag = BagWith(12, 5, 100) with { ChosenSlot = 12 };
+            var bag = BagWith(12, 5, 100) with { ChosenSlot = Held, HeldSlot = Held };
             var heard = bag with { Notice = From(GuiSide.Left) };
             view.Show(GuiNow.Of(bag, GuiNow.LearnedOf(heard), false));
-            PointAt(HeldOver);
-            var on = new List<string>();
-            var tops = new HashSet<float>();
-            foreach (var (state, learned, alt) in new[] { (heard, GuiNow.LearnedOf(heard), false), (heard, Learned.Nothing, false), (bag, Learned.Nothing, true), (bag, GuiNow.LearnedOf(heard), false) })
+            var (on, round, tops, told, moves) = (new List<string>(), new List<string>(), new HashSet<float>(), 0, 0);
+            void Tell()
             {
-                view.Show(GuiNow.Of(state, learned, alt));
-                on.Add(view.PointedAt is { } at && view.SlotAt(at) is { } slot ? Text($"{slot}") : "none");
-                tops.Add(view.Places?.Bag.Top ?? 0);
+                told++;
             }
 
-            view.Point(null);
+            view.SquaresMove += Tell;
+            foreach (var (state, learned, alt) in new[] { (heard, GuiNow.LearnedOf(heard), false), (heard, Learned.Nothing, false), (bag, Learned.Nothing, true), (bag, GuiNow.LearnedOf(heard), false) })
+            {
+                var before = view.Places!.Bag.Top;
+                view.Show(GuiNow.Of(state, learned, alt));
+                moves += Math.Abs(view.Places!.Bag.Top - before) < SamePlace ? 0 : 1;
+                on.Add(Text($"{view.SlotAt(MiddleOf(HeldOver))}"));
+                round.AddRange(view.Marks.OfType<CornerMark>().Where(m => m.Part == GuiPart.Bag).Select(m => Text($"{view.SlotAt(m.Box.GetCenter())}")));
+                tops.Add(view.Places!.Bag.Top);
+            }
+
+            view.SquaresMove -= Tell;
             view.Show([]);
             Ask(
-                [(tops.Count > 1, "squares that move"), (on.TrueForAll(o => o == Text($"{HeldOver}")), Text($"the pointer on square {HeldOver} all the time"))],
+                [(tops.Count > 1, "squares that move"), (on.TrueForAll(o => o == Text($"{HeldOver}")), Text($"the pointer on square {HeldOver} all the time")), (round.Count == 4 * on.Count && round.TrueForAll(o => o == Text($"{Held}")), "four corners round the held one all the time"), (told == moves && moves > 0, Text($"told of {moves} moves and not {told}"))],
                 Text($"gui: {size}, the bag pushed to {tops.Count} places: the pointer is on {string.Join(", ", on)}: "));
         }
     }
 
-    // The mouse a little at a time, as a hand moves it: from the bag to every square beside it and to the line that throws away, and back.
-    // Nothing is there but while something is held, and what opens or shuts puts the pointer back on what is chosen.
+    // A pointer put on every square of both sides and on the line that throws away, as the hand puts it there. That line is there only while
+    // something is held, and nothing moves for it; what opens or shuts moves the squares.
     private async Task PointerReachesAll()
     {
         foreach (var size in new[] { limits.Windows[0], limits.Windows[^1], SideBySide, FourInARow })
         {
             viewport.Size = ReadSize(size);
             await Picture();
-            view.Point(null);
             view.Show(GuiNow.Of(WithTheSilo with { HeldSlot = 1 }, Learned.Nothing, false));
-            var missed = new List<int>();
-            foreach (var spot in Enumerable.Range(0, Backpack.Slots).Concat(Enumerable.Range(0, Silo.Squares).Select(i => Spots.BoxFirst - i)).Append(Spots.Throw))
+            var all = Enumerable.Range(0, Backpack.Slots).Concat(Enumerable.Range(0, Silo.Squares).Select(i => Spots.BoxFirst - i)).Append(Spots.Throw).ToList();
+            var missed = all.Where(s => MiddleOf(s) is var at && (view.SlotAt(at) != s || !view.IsOnWindow(at) || !new Rect2(Vector2.Zero, viewport.Size).HasPoint(at))).ToList();
+            var isThere = view.Places!.Throw is not null;
+            view.Show(GuiNow.Of(WithTheSilo, Learned.Nothing, false));
+            var beside = view.Marks.OfType<WordsMark>().Where(m => m.Part == GuiPart.Bag && !view.IsOnWindow(m.Box.GetCenter())).Select(m => m.Words).ToList();
+            view.Show(GuiNow.Of(WithTheSilo with { HeldSlot = 1 }, Learned.Nothing, false));
+            var (moved, letGoAt) = (0, MiddleOf(HeldBeside));
+            void Tell()
             {
-                PointAt(1);
-                var (left, top, right, bottom) = view.Places!.Of(spot);
-                var by = ((new Vector2(left + right, top + bottom) / 2) - view.PointedAt!.Value) / StepsAcross;
-                for (var i = 0; i < StepsAcross; i++)
-                {
-                    view.MovePointer(by);
-                }
-
-                if (view.SlotAt(view.PointedAt!.Value) != spot)
-                {
-                    missed.Add(spot);
-                }
+                moved++;
             }
 
-            var isThere = view.Places!.Throw is not null;
-            PointAt(HeldBeside);
+            view.SquaresMove += Tell;
             view.Show(GuiNow.Of(WithTheSilo, Learned.Nothing, false));
             var isGone = view.Places!.Throw is null;
-            var stays = view.PointedAt is { } at && view.SlotAt(at) == HeldBeside;
+            var stays = view.SlotAt(letGoAt) == HeldBeside && moved == 0;
             view.Show(GuiNow.Of(WithTheSilo with { Beside = null }, Learned.Nothing, false));
-            var isPutBack = view.PointedAt is null;
+            var isTold = moved == 1;
+            view.SquaresMove -= Tell;
             view.Show([]);
             Ask(
-                [(missed.Count == 0, $"every square reached: not {string.Join(", ", missed)}"), (isThere && isGone, "where to throw only while something is held"), (stays, "the pointer where it was let go"), (isPutBack, "no pointer left where the silo was")],
-                Text($"gui: {size}, from the bag to {Backpack.Slots + Silo.Squares + 1} places in {StepsAcross} steps each: "));
+                [(missed.Count == 0, $"every place reached: not {string.Join(", ", missed)}"), (isThere && isGone, "where to throw only while something is held"), (stays, "all where it was when it was let go"), (isTold, "told that the silo has shut"), (beside.Count == 0, $"all its words its own: not {string.Join(" | ", beside)}")],
+                Text($"gui: {size}, the pointer on each of {all.Count} places: "));
         }
     }
 
-    // The middle of a square, or of the line that throws away, as the mouse puts the pointer there.
-    private void PointAt(int spot)
+    // One lets go of a thing over the line that throws away, and the question comes: neither button is there, nor within a hand's shake of it,
+    // for a second press in a hurry. Both can be reached, and nothing behind the question; and what comes is told as a move, so that a pointer
+    // that stood still is on nothing.
+    private async Task NoButtonLiesWhereTheDragEnded()
+    {
+        foreach (var (size, (state, thing)) in from size in new[] { limits.Windows[0], limits.Windows[^1], SideBySide, FourInARow } from ask in Questions() select (size, ask))
+        {
+            viewport.Size = ReadSize(size);
+            await Picture();
+            view.Show(GuiNow.Of(state with { HeldSlot = 1 }, Learned.Nothing, false));
+            var there = view.Places!;
+            var ended = there.Throw is null ? default : EdgesOf(Spots.Throw);
+            var told = 0;
+            void Tell()
+            {
+                told++;
+            }
+
+            view.SquaresMove += Tell;
+            view.Show(GuiNow.Of(state with { ThrowsAway = thing }, Learned.Nothing, false));
+            view.SquaresMove -= Tell;
+            var (confirm, decline) = (EdgesOf(Spots.Confirm), EdgesOf(Spots.Decline));
+            var near = new[] { confirm, decline }.Where(b => b.Grow(new GuiSizes(viewport.Size).KeyGap).Intersects(ended)).Count();
+            var apart = new[] { (confirm, Spots.Confirm), (decline, Spots.Decline) }.All(b => view.SlotAt(b.Item1.GetCenter()) == b.Item2 && view.IsOnWindow(b.Item1.GetCenter()));
+            var behind = Enumerable.Range(0, Backpack.Slots).Where(s => there.Bag.Of(s) is var (left, top, right, bottom) && view.SlotAt(new Vector2(left + right, top + bottom) / 2) is { } on && !Spots.IsButton(on)).ToList();
+            view.Show([]);
+            Ask(
+                [(ended.HasArea(), "where to throw it"), (near == 0, "no button where the thing was let go"), (apart, "both buttons reached"), (behind.Count == 0, $"nothing behind the question: {string.Join(", ", behind)}"), (told == 1, "told that the question has come")],
+                Text($"gui: {size}, the question {(state.Beside is null ? "over the bag" : "over the bag and the silo")}, {Math.Abs(ended.Position.Y - confirm.End.Y):0} px from where the thing was let go: "));
+        }
+    }
+
+    // With things in all the squares and with few, over the bag alone and over the silo too.
+    private static (GuiState State, BagSlotHere Thing)[] Questions()
+    {
+        var (full, tool, cassette) = (BagWith(12, 5, 100) with { ChosenSlot = 1 }, new BagSlotHere(1, GearThings.TestTool, 1, 0), new BagSlotHere(1, CellThings.Cassette, 1, 7_000));
+        return [(WithTheSilo, cassette), (WithTheSilo with { Beside = null }, cassette), (full with { Beside = FullSilo }, tool), (full, tool)];
+    }
+
+    // A square that the question only touches does not look empty: every word that is clear of it is read as before. And the corners round the
+    // square of what the question is about are whole or not there, whichever square it is: beside the question as they are without it.
+    private async Task WhatIsBesideTheQuestionIsStillRead()
+    {
+        foreach (var (size, (state, thing)) in from size in new[] { limits.Windows[0], limits.Windows[^1], SideBySide, FourInARow } from ask in Questions() select (size, ask))
+        {
+            viewport.Size = ReadSize(size);
+            await Picture();
+            List<WordsMark> InSquares() => [.. view.Marks.OfType<WordsMark>().Where(m => m.Part == GuiPart.Bag && m.Name.Contains("slot ", StringComparison.Ordinal))];
+            view.Show(GuiNow.Of(state, Learned.Nothing, false));
+            var before = InSquares();
+            int Corners() => view.Marks.Count(m => m is CornerMark && m.Part == GuiPart.Bag);
+            var (lost, loose, clear, round) = (new List<string>(), new List<int>(), 0, 0);
+            for (var chosen = 0; chosen < Backpack.Slots; chosen++)
+            {
+                view.Show(GuiNow.Of(state with { ChosenSlot = chosen }, Learned.Nothing, false));
+                var alone = Corners();
+                view.Show(GuiNow.Of(state with { ThrowsAway = thing with { Index = chosen }, ChosenSlot = chosen }, Learned.Nothing, false));
+                var ground = view.Marks.OfType<VeilMark>().Single().Box;
+                var (now, corners) = (InSquares(), Corners());
+                clear = before.Count(m => !m.Box.Intersects(ground));
+                lost = [.. before.Where(m => !m.Box.Intersects(ground) && !now.Exists(n => n.Name == m.Name && n.Box == m.Box)).Select(m => m.Words)];
+                if (corners != (EdgesOf(chosen).Intersects(ground) ? 0 : alone))
+                {
+                    loose.Add(chosen);
+                }
+
+                round += corners == 4 ? 1 : 0;
+            }
+
+            view.Show([]);
+            Ask(
+                [(lost.Count == 0, $"every word clear of the question: {string.Join(" | ", lost)}"), (loose.Count == 0, $"the corners whole beside it, and none by a square under it: {string.Join(", ", loose)}")],
+                Text($"gui: {size}, beside the question {clear} of the squares' {before.Count} words are clear of it, and {round} squares have their corners: "));
+        }
+    }
+
+    private Rect2 EdgesOf(int spot)
     {
         var (left, top, right, bottom) = view.Places!.Of(spot);
-        view.Point(new Vector2(left + right, top + bottom) / 2);
+        return new Rect2(left, top, right - left, bottom - top);
     }
+
+    // The pointer is the machine's, and no picture of the window holds it: its two shapes are drawn and kept here. The tip is what points.
+    private void PointerHasItsShape()
+    {
+        foreach (var size in new[] { limits.Windows[0], limits.Windows[^1], SideBySide })
+        {
+            Vector2 window = ReadSize(size);
+            var (free, held, tip) = (GuiPointer.Picture(window, false), GuiPointer.Picture(window, true), (Vector2I)GuiPointer.Tip(window));
+            var (first, right) = (free.GetUsedRect(), held.GetUsedRect());
+            Ask(
+                [
+                    (free.GetSize() == held.GetSize() && free.GetWidth() <= PointerAtMost && free.GetHeight() <= PointerAtMost, "both of one size that a machine takes"),
+                    (free.GetPixelv(tip).A > 0.5f && tip.X - first.Position.X <= PointerEdgeAtMost && tip.Y - first.Position.Y <= PointerEdgeAtMost, "the tip where it points"),
+                    (right.Size.X > first.Size.X, "a dot beside it while something is held"),
+                ],
+                Text($"gui: {size}, the pointer is {first.Size.X} x {first.Size.Y}, and {right.Size.X} x {right.Size.Y} with something held: "));
+            if (outFolder is not null)
+            {
+                DirAccess.MakeDirRecursiveAbsolute(outFolder);
+                free.SavePng($"{outFolder}/{size}-pointer.png");
+                held.SavePng($"{outFolder}/{size}-pointer-holds.png");
+            }
+        }
+    }
+
+    // What the pointer in the world is on, said beside it: in every corner of the window and in its middle the words are whole, inside it, beside the
+    // arrow and read on every ground; and wherever the pointer goes on a full screen they stand on no other words.
+    private async Task TheNameIsBesideThePointer()
+    {
+        const int Across = 32, Down = 18;
+        var ways = new[] { (0f, 0f), (1f, 0f), (0f, 1f), (1f, 1f), (0.5f, 0.5f) };
+        foreach (var size in new[] { limits.Windows[0], limits.Windows[^1], SideBySide, FourInARow })
+        {
+            viewport.Size = ReadSize(size);
+            await Picture();
+            Vector2 window = viewport.Size;
+            var (lost, least) = (new List<string>(), (Contrast: double.PositiveInfinity, Words: string.Empty, Behind: GuiBehind.Moment));
+            foreach (var says in new[] { GuiWords.TheBoard, GuiWords.NameOf(1) + "\n" + GuiWords.LiesThere(true) })
+            {
+                foreach (var (x, y) in ways)
+                {
+                    view.Show([]);
+                    var at = (new Vector2(x, y) * (window - Vector2.One)).Round();
+                    var isShown = view.ShowPointed(says, at);
+                    var words = view.Marks.OfType<WordsMark>().OrderBy(w => w.Box.Position.Y).ToList();
+                    var arrow = new Rect2(at, new GuiSizes(window).Arrow);
+                    if (!isShown || !words.Select(w => w.Words).SequenceEqual(says.Split('\n')) || words.Exists(w => !new Rect2(Vector2.Zero, window).Encloses(w.Box) || w.Box.Intersects(arrow)))
+                    {
+                        lost.Add(Text($"{words.Count} words at {at}"));
+                    }
+
+                    var (contrast, said, behind) = await LeastContrast(viewport.Size, 0, words, Text($"pointed {(says.Contains('\n') ? "two lines" : "one line")} {x:0.0} {y:0.0}"));
+                    least = contrast < least.Contrast ? (contrast, said, behind) : least;
+                }
+            }
+
+            var (stands, over) = (0, new List<string>());
+            foreach (var crowd in Crowded.Select(c => c.State).Append(WithTheSilo))
+            {
+                view.Show(GuiNow.Of(crowd, Learned.Nothing, false), backdrop.TargetAt, backdrop.MarkedAt);
+                foreach (var i in Enumerable.Range(0, Across * Down))
+                {
+                    stands += view.ShowPointed(GuiWords.NameOf(1) + "\n" + GuiWords.LiesThere(true), window * new Vector2((i % Across) / (Across - 1f), (i / Across) / (Down - 1f))) ? 1 : 0;
+                    if (Collides(viewport.Size) is { } collides)
+                    {
+                        over.Add(collides);
+                    }
+                }
+            }
+
+            // One points at the marked one again: its corners are lines, and no words stand on them.
+            view.Show(GuiNow.Of(GuiStates.AfterAClick[0].State with { Target = new(2, 0) }, Learned.Nothing, false), backdrop.TargetAt, backdrop.MarkedAt);
+            var struck = new List<string>();
+            foreach (var box in new[] { backdrop.TargetAt, backdrop.MarkedAt })
+            {
+                var isShown = view.ShowPointed(GuiWords.NameOf(1), box.GetCenter().Round());
+                var words = view.Marks.OfType<WordsMark>().Where(w => w.Part == GuiPart.Pointed).ToList();
+                if (!isShown || view.Marks.OfType<CornerMark>().Any(c => words.Exists(w => w.Box.Intersects(new Rect2(c.Corner, Vector2.Zero).Expand(c.From)) || w.Box.Intersects(new Rect2(c.Corner, Vector2.Zero).Expand(c.To)))))
+                {
+                    struck.Add(Text($"{box}"));
+                }
+            }
+
+            view.ShowPointed(null, Vector2.Zero);
+            var gone = !view.Marks.Concat(view.Going).Any(m => m.Part == GuiPart.Pointed);
+            view.Show([]);
+            Ask(
+                [(lost.Count == 0, $"whole, in the window and beside the arrow: {string.Join(", ", lost)}"), (least.Contrast >= limits.ContrastAtLeast, Text($"contrast at least {limits.ContrastAtLeast}")), (over.Count == 0, $"on no other words: {string.Join(", ", over.Distinct().Take(3))}"), (stands > 0, "words on a full screen"), (struck.Count == 0, $"clear of the corners round the one it is of: {string.Join(", ", struck)}"), (gone, "gone at once")],
+                Text($"gui: {size}, the name beside the pointer: contrast {least.Contrast:0.00} ({least.Behind}: {least.Words}), {stands} of {(Crowded.Length + 1) * Across * Down} places on full screens have room for it: "));
+        }
+    }
+
+    // Round the thing and, with the bag open, the person: four corners each, long enough to be seen however far off it is, and beside them no word and no number. They stand
+    // under the windows: no corner is on one, and those beside it are left.
+    private async Task CornersAreRoundWhatIsMarked()
+    {
+        var (person, thing) = ("person's corner ", "thing's corner ");
+        foreach (var size in new[] { limits.Windows[0], limits.Windows[^1], SideBySide, FourInARow })
+        {
+            viewport.Size = ReadSize(size);
+            await Picture();
+            var sizes = new GuiSizes(viewport.Size);
+            var (few, onWindow, said, whole, cut) = (new List<string>(), 0, 0, 0, 0);
+            foreach (var state in new[] { GuiStates.AfterAClick[3].State, GuiStates.AfterAClick[4].State, GuiStates.InTown.First(s => s.State.BagOpen).State with { Target = new(2, 72), Marked = GuiStates.AfterAClick[0].State.Marked } })
+            {
+                view.Show([]);
+                view.Show(GuiNow.Of(state, Learned.Nothing, false));
+                said += view.Marks.Count(m => m.Part is GuiPart.Marked or GuiPart.Target);
+                var window = view.Marks.Where(m => m.Part == GuiPart.Bag).Select(m => m.Box).Aggregate((a, b) => a.Merge(b));
+
+                // Beside the windows in the window's lowest corner at the right, the one as small as it ever is; and then half under what is open.
+                var (small, large) = (Vector2.One * 24, Vector2.One * 24 * 3);
+                foreach (var (at, isHalf) in new[] { (((Vector2)viewport.Size) - (large * 1.5f), false), (new Vector2(window.End.X - (large.X / 2), window.Position.Y + sizes.PartGap), true) })
+                {
+                    view.Show(GuiNow.Of(state, Learned.Nothing, false), new Rect2(at, large), new Rect2(at, isHalf ? large : small));
+                    var corners = view.Marks.OfType<CornerMark>().Where(c => c.Part == GuiPart.Marked).ToList();
+                    onWindow += corners.Count(c => view.IsOnWindow(c.Corner) || view.IsOnWindow(c.From) || view.IsOnWindow(c.To));
+                    said += view.Marks.Count(m => m.Part == GuiPart.Target || (m.Part == GuiPart.Marked && m is not CornerMark));
+                    foreach (var named in new[] { person, thing })
+                    {
+                        var its = corners.Where(c => c.Name.StartsWith(named, StringComparison.Ordinal)).ToList();
+                        whole += isHalf ? 0 : its.Count;
+                        cut += isHalf ? its.Count : 0;
+                        if (its.Count != (isHalf ? 2 : 4) || its.Exists(c => c.Tone != (named == person ? GuiTone.White : GuiTone.Dimmed) || c.Corner.DistanceTo(c.From) < sizes.SmallGap - 1 || c.Corner.DistanceTo(c.To) < sizes.SmallGap - 1))
+                        {
+                            few.Add(Text($"{named}{(isHalf ? "half under the windows" : "beside them")}: {its.Count}"));
+                        }
+                    }
+                }
+            }
+
+            view.Show([]);
+            Ask(
+                [(few.Count == 0, $"four beside the windows and two half under them, of the right tone and length: {string.Join(", ", few)}"), (onWindow == 0, Text($"none on a window: {onWindow}")), (said == 0, "nothing but the corners, and none round what is not seen")],
+                Text($"gui: {size}, the corners round a marked person and a marked thing beside what is open: {whole} beside it, {cut} of those half under it: "));
+        }
+    }
+
+    // Wherever a marked thing is seen, small or middling, beside and behind the words of the card it has two corners at least, and none of them on what is read; at places between the pixels too. The place with
+    // the most of its own four corners on the words is drawn.
+    private async Task TheCardLeavesTwoCorners()
+    {
+        const int Across = 64, Down = 36;
+        foreach (var size in new[] { limits.Windows[0], limits.Windows[^1], SideBySide, FourInARow })
+        {
+            viewport.Size = ReadSize(size);
+            backdrop.Show(GuiStates.AfterAClick[1].Still, GuiBehind.Moment);
+            Vector2 window = viewport.Size;
+            var card = GuiNow.Of(GuiStates.AfterAClick[1].State, Learned.Nothing, false);
+            var (least, few, onWords, worst) = (4, 0, 0, (Hidden: -1, At: default(Rect2)));
+            foreach (var frame in new[] { new Vector2(36, 36), new Vector2(70, 50), new Vector2(110, 70) })
+            {
+                foreach (var i in Enumerable.Range(0, Across * Down))
+                {
+                    var at = new Rect2((window - frame) * new Vector2((i % Across) / (Across - 1f), (i / Across) / (Down - 1f)), frame);
+                    view.Show(card, default, at);
+                    var read = view.Marks.Where(m => m is WordsMark or KeyMark).Select(m => m.Box).ToList();
+                    var corners = view.Marks.OfType<CornerMark>().Where(m => m.Part == GuiPart.Marked).ToList();
+                    onWords += corners.Count(m => read.Exists(b => b.Intersects(m.Box)));
+                    few += corners.Count < 2 ? 1 : 0;
+                    least = Math.Min(least, corners.Count);
+                    var hidden = new[] { at.Position, at.End, new Vector2(at.Position.X, at.End.Y), new Vector2(at.End.X, at.Position.Y) }.Count(p => read.Exists(b => b.HasPoint(p)));
+                    worst = hidden > worst.Hidden ? (hidden, at) : worst;
+                }
+            }
+
+            view.Show(card, default, worst.At);
+            var drawn = await Picture();
+            if (outFolder is not null)
+            {
+                DirAccess.MakeDirRecursiveAbsolute(outFolder);
+                drawn.SavePng($"{outFolder}/{size}-marked-behind-the-card.png");
+            }
+
+            view.Show([]);
+            Ask(
+                [(few == 0, Text($"two corners at least everywhere: fewer at {few} places")), (onWords == 0, Text($"none on words or a key: {onWords}"))],
+                Text($"gui: {size}, the corners round a marked thing walked over the card: at least {least} at {3 * Across * Down} places, the worst at {worst.At}: "));
+        }
+    }
+
+    // The middle of a square, or of the line that throws away.
+    private Vector2 MiddleOf(int spot) => EdgesOf(spot).GetCenter();
 
     private async Task MeasureAll(Vector2I size, string name, int moment, GuiState state)
     {
@@ -411,19 +705,17 @@ public partial class GuiCheck : Node
 
     private async Task MeasureOne(Vector2I size, string name, int moment, GuiState state, Told told)
     {
+        if (!half.TakesNext())
+        {
+            return;
+        }
+
         var alt = told == Told.Alt || GuiStates.All[moment].More;
         var items = GuiNow.Of(state, told == Told.Known ? GuiNow.LearnedOf(state) : Learned.Nothing, alt);
         backdrop.Show(moment, GuiBehind.Moment);
-        view.Show(items, backdrop.TargetAt);
-        view.Holds = state.HeldSlot is not null;
-        if (view.Holds)
-        {
-            PointAt(name.EndsWith(AndOver, StringComparison.Ordinal) ? Spots.Throw : state.Beside is null ? HeldOver : HeldBeside);
-        }
-        else
-        {
-            view.Point(null);
-        }
+        view.Show(items, backdrop.TargetAt, backdrop.MarkedAt);
+        view.PointsAt = state.ThrowsAway is not null ? (name.EndsWith(AndOver, StringComparison.Ordinal) ? Spots.Confirm : null)
+            : state.HeldSlot is null ? null : name.EndsWith(AndOver, StringComparison.Ordinal) ? Spots.Throw : state.Beside is null ? HeldOver : HeldBeside;
 
         view.LeaveOut([.. limits.CoveredLeavesOut.Select(PartOf)]);
         var covered = await Covered(moment);
@@ -541,11 +833,11 @@ public partial class GuiCheck : Node
     }
 
     // The first words in the open bag, or of what counts beside it, that a line of the bag goes through; null when none are. The
-    // squares are made of lines, so a name that is not whole inside its square is among them.
+    // squares are made of lines, so a name that is not whole inside its square is among them. The squares' lines are under the question's ground.
     private string? OnALine()
     {
         var lines = view.Marks.Where(m => m is LineMark && m.Part == GuiPart.Bag).ToList();
-        return view.Marks.OfType<WordsMark>().FirstOrDefault(w => w.Part is GuiPart.Bag or GuiPart.Doing && lines.Exists(l => l.Box.Intersects(w.Box)))?.Words;
+        return view.Marks.OfType<WordsMark>().FirstOrDefault(w => w.Part is GuiPart.Bag or GuiPart.Doing && lines.Exists(l => l.OnTop == w.OnTop && l.Box.Intersects(w.Box)))?.Words;
     }
 
     private string? OnALineAtTheLeft()
@@ -565,7 +857,10 @@ public partial class GuiCheck : Node
         return collides is null ? null : collides + ", over the left shoulder";
     }
 
-    private string? Collides(Vector2I size) => Collides([.. view.Marks.Where(m => m is WordsMark or KeyMark)], size);
+    // The question's ground lies on no words but those that are its own: the squares' are left out under it.
+    private string? Collides(Vector2I size) =>
+        Collides([.. view.Marks.Where(m => m is WordsMark or KeyMark)], size)
+        ?? view.Marks.OfType<VeilMark>().SelectMany(v => view.Marks.OfType<WordsMark>().Where(w => !w.OnTop && w.Box.Intersects(v.Box))).Select(w => $"\"{w.Words}\" under the question").FirstOrDefault();
 
     // The first words that are outside the window, or on others or on a key other than their own; null when none are.
     private static string? Collides(List<GuiMark> marks, Vector2 size)

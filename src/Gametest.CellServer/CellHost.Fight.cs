@@ -65,6 +65,10 @@ public sealed partial class CellHost
         {
             log.WriteLine($"fight: player {told.Who} takes aim, goes in turn {told.Until}");
         }
+        else if (told.Kind == FightEventKind.BeganOver)
+        {
+            log.WriteLine($"fight: player {told.Who} takes aim at player {told.At} instead, goes in turn {told.Until}");
+        }
         else if (told.Kind is FightEventKind.Broke or FightEventKind.Stopped)
         {
             log.WriteLine($"fight: player {told.Who}'s aim is {(told.Kind == FightEventKind.Broke ? "broken" : "stopped")}");

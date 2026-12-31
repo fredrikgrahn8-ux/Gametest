@@ -658,7 +658,7 @@ public sealed partial class Cell
         Dictionary<int, WorkLook> looks = [];
         foreach (var (playerId, member) in members)
         {
-            var heard = !(Turn > member.HeardAt && Turn - member.HeardAt > WorkHeardTurns);
+            var heard = IsHeard(member);
             var wishes = member.Working && heard;
             var inReach = Gametest.Logic.Work.Silo.InReach(member.State.XCm, member.State.ZCm);
             var still = PaceOf(member) == Pace.Still;
@@ -2393,8 +2393,14 @@ public sealed partial class Cell
             heardFromStart.Add(playerId);
         }
 
+        var hasWorked = HoldsTheWork(member);
         member.Take(message.State, message.Turn, credited);
         member.Hear(message.Lamp, message.Working, message.Way, message.Strolls, Turn);
+        if (HoldsTheWork(member))
+        {
+            HasPutItsHandsTo(playerId, member, anew: !hasWorked);
+        }
+
         member.HearPress(message.Press);
         StaysIfItMoves(member);
         return UpdateResult.Updated;
@@ -2884,7 +2890,7 @@ public sealed partial class Cell
             State = message.State,
             LastTurn = message.Turn,
             Wait = null,
-            Fight = fight with { PutBack = putBack is { } answered ? answered with { HeardTurn = message.Turn } : null },
+            Fight = fight with { PutBack = putBack is { } answered ? answered with { HeardTurn = message.Turn } : null, HasWorked = fight.HasWorked || WorksAt(message.Working, message.State) },
         };
         return UpdateResult.Updated;
     }
@@ -2915,7 +2921,7 @@ public sealed partial class Cell
         }
 
         bridges[handOver.PlayerId] = bridge with { HandedOver = bridge.State, Fight = bridge.Fight with { IsSent = true } };
-        return handOver with { State = bridge.State, LastTurn = bridge.LastTurn, Fight = handOver.Fight is { } fight ? fight with { PutBack = bridge.Fight.PutBack } : null };
+        return handOver with { State = bridge.State, LastTurn = bridge.LastTurn, Fight = handOver.Fight is { } fight ? fight with { PutBack = bridge.Fight.PutBack, HasWorked = bridge.Fight.HasWorked } : null };
     }
 
     /// <summary>
@@ -3185,7 +3191,8 @@ public sealed partial class Cell
     /// A shot at a target behind something solid is fired and hits that: its damage is 0.
     /// In a world with the outpost no shot is fired by, or at, anyone in town (<see cref="BarredFromShooting"/>), and in
     /// one with the distress signal (<see cref="HasDistress"/>) or a trial (<see cref="Trial"/>) none at anyone who
-    /// is down. Nor by one who has just come back (<see cref="IsJustBack(int)"/>). In a world with a <see cref="Fight"/> none at
+    /// is down. Nor by one who has just come back (<see cref="IsJustBack(int)"/>), nor from hands that are at work
+    /// (<see cref="HandsAreBusy"/>). In a world with a <see cref="Fight"/> none at
     /// all: there one presses (<see cref="Press"/>).
     /// </summary>
     public Shot? Fire(int shooterId)
@@ -3196,7 +3203,7 @@ public sealed partial class Cell
         }
 
         Stays(shooterId);
-        if (BarredFromShooting(shooterId))
+        if (BarredFromShooting(shooterId) || HandsAreBusy(shooterId))
         {
             return null;
         }
@@ -3339,21 +3346,32 @@ public sealed partial class Cell
     /// within range that the marker perceives (without a signature there is nothing to mark). In a world with the distress
     /// signal (<see cref="HasDistress"/>), and in a trial (<see cref="Trial"/>), whoever is down is passed over; in one with a
     /// <see cref="Fight"/> whoever is down or in town.
+    /// With <paramref name="whom"/> it is that player or nobody, under the same conditions, but that whoever is shown to the
+    /// marker counts as perceived, also one who is shown only for aiming at it; it takes the place of another
+    /// that the member has a lock on, and the one it has a lock on already keeps it.
     /// </summary>
     /// <param name="markerId">Who marks.</param>
     /// <param name="turn">The turn it is asked in. In a fight the lock is 0 in that turn and grows from the next, however long ago the last turn was.</param>
-    public int? Mark(int markerId, uint turn)
+    /// <param name="whom">Whom; 0 for the nearest.</param>
+    /// <returns>The target's id, or null when nothing changed.</returns>
+    public int? Mark(int markerId, uint turn, int whom = 0)
     {
-        if (!members.TryGetValue(markerId, out var marker) || locks.ContainsKey(markerId) || marker.Condition.Body == BodyState.Downed)
+        if (!members.TryGetValue(markerId, out var marker) || marker.Condition.Body == BodyState.Downed)
+        {
+            return null;
+        }
+
+        if (locks.TryGetValue(markerId, out var held) && (whom == 0 || whom == held.Target))
         {
             return null;
         }
 
         var inRange = Seen()
             .Where(o => o.PlayerId != markerId && !IsOutOfAim(o) && !IsOutOfTheFight(o))
-            .Select(o => (o.PlayerId, o.State, Distance: DistanceCm(marker.State, o.State)))
-            .Where(o => SensorLock.InMarkRange(o.Distance))
-            .Where(o => IsNear(marker.State, o.State) || marker.Perceives(o.PlayerId))
+            .Where(o => whom == 0 || o.PlayerId == whom)
+            .Where(o => SensorLock.InMarkRange(DistanceCm(marker.State, o.State)))
+            .Where(o => whom == 0 ? IsNear(marker.State, o.State) || marker.Perceives(o.PlayerId) : Perceived(markerId, marker, [o], inShot: null).Any())
+            .Select(o => (o.PlayerId, Distance: DistanceCm(marker.State, o.State)))
             .ToList();
         if (inRange.Count == 0)
         {
@@ -3432,9 +3450,9 @@ public sealed partial class Cell
             : Pace.Still;
 
     // The others the receiver perceives, as it is to be told of them: by the last verdict, or within
-    // Perceiving.NearCm now; always the other it holds a mark on, an other whose lock on it warns it and one who takes aim at it
-    // in the open; and one it saw go down a moment ago. Of those that a shot is about (AskWhoIsSeen) it is noted whether it sees them, and does not only hear them or
-    // have them marked.
+    // Perceiving.NearCm now; always the other it holds a mark on, an other whose lock on it warns it and one whose heavy shot is
+    // about to hit it; and one it saw go down a moment ago. Of those that a shot is about (AskWhoIsSeen) it is noted whether it sees
+    // them, and does not only hear them or have them marked.
     private IEnumerable<Other> Perceived(int playerId, Member receiver, Other[] seen, int[]? inShot)
     {
         var movement = AimedShot.Shown(HowMoves(receiver), TurnsSince(receiver.ShotTurn, Turn));
@@ -3467,7 +3485,7 @@ public sealed partial class Cell
                 HeardBy = 0,
             };
             var isSeen = SeesFallen(receiver, o);
-            var isAimedAt = !isSeen && IsAimedAtInTheOpen(receiver, shown);
+            var isAimedAt = !isSeen && IsAimedAt(receiver, shown);
             if (!isSeen)
             {
                 if (!isAimedAt && !shown.Marked && shown.WarnPercent == 0 && !IsNear(receiver.State, o.State) && !receiver.Perceives(o.PlayerId))
@@ -3604,7 +3622,7 @@ public sealed partial class Cell
                 Hands: b.Value.Hands,
                 Strolls: b.Value.Strolls,
                 Leaves: b.Value.Leaves,
-                LockTarget: b.Value.Fight.AimsAt,
+                LockTarget: b.Value.Fight.Marked,
                 AimGoesAt: b.Value.Fight.AimGoesAt)),
             .. shadows.Values.SelectMany(s => s.Players),
         ];

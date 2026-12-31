@@ -39,8 +39,9 @@ internal sealed partial class PersonFigure : Node3D
     private const float FlameGap = 0.012f;
     private const float HeldMetres = 0.62f;
 
-    // How far the body turns from the player's own heading toward what is aimed at, in degrees.
-    private const double MostTurned = 63;
+    // How far the body turns from the player's own heading toward what is aimed at, in degrees: right round, whole and with the feet, and the legs go where the player goes. Whoever runs goes only forward, and turns no farther from that.
+    private const double MostTurned = TowardMark.AllTheWayRound;
+    private const double MostTurnedRunning = 63;
 
     private readonly PersonAir air;
     private readonly PersonTools tools;
@@ -128,11 +129,14 @@ internal sealed partial class PersonFigure : Node3D
     /// <summary>The middle between the eyes, in the world, as last drawn.</summary>
     public Vector3 Eyes => reach.Drawn.Head * (HandShape.ToGodot(body.Who.Measures.RightEye) with { X = 0 });
 
-    /// <summary>The middle of the chest, in the world, as last drawn.</summary>
-    public Vector3 Chest => reach.Drawn.Chest;
+    /// <summary>The middle of the chest, in the world: as it was last drawn on the figure, and where the figure is now, as the muzzle is.</summary>
+    public Vector3 Chest => (body.Skeleton?.GlobalTransform ?? GlobalTransform) * reach.Chest;
 
     /// <summary>Where the weapon's muzzle is, in the world; null while the hands do not have it.</summary>
     public Vector3? MuzzleNow => weapon.MuzzleNow;
+
+    /// <summary>Which way the weapon's barrel points, in the world; null while the hands do not have it.</summary>
+    public Vector3? BarrelNow => weapon.BarrelNow;
 
     /// <summary>Whether the weapon has come to the hands, or never will.</summary>
     public bool IsArmed => isUnarmed || weapon.Hold is not null && reach.Hands.Right is not null;
@@ -338,7 +342,7 @@ internal sealed partial class PersonFigure : Node3D
     private void Turn(float step)
     {
         // To the left and up, in degrees; and what of that is come by movement since the last picture.
-        var (wanted, rise, most) = (0.0, 0.0, MostTurned);
+        var (wanted, rise, most) = (0.0, 0.0, isDown ? MostTurnedRunning : MostTurned);
         var moved = (Left: 0.0, Up: 0.0);
         (ulong Who, Vector3 There, float Own)? aims = null;
         var parent = GetParent<Node3D>();
@@ -347,7 +351,7 @@ internal sealed partial class PersonFigure : Node3D
         if (now.Deed is not (Deed.None or Deed.Lies) && around.Work is { } place)
         {
             var to = place.Near - GlobalPosition;
-            (wanted, most) = (ToTheLeft(to, own), 180);
+            (wanted, most) = (ToTheLeft(to, own), MostTurned);
         }
         else if (now.Aims && around.Mark is { } mark)
         {

@@ -20,6 +20,9 @@ dotnet publish "$root/src/Gametest.ServiceHost/Gametest.ServiceHost.csproj" -c R
 dotnet publish "$root/src/Gametest.Bot/Gametest.Bot.csproj" -c Release -o "$out/bot"
 dotnet publish "$root/src/Gametest.BotCheck/Gametest.BotCheck.csproj" -c Release -o "$out/botcheck"
 
+# The bots' evening goes along, so that a pull request's bots play on its own build.
+cp "$root/tools/economy-bots.sh" "$out/economy-bots.sh"
+
 cp "$root/cluster/compose.yml" "$out/compose.yml"
 cp "$root/cluster/compose.full.yml" "$out/compose.full.yml"
 cp "$root/cluster/compose.world.yml" "$out/compose.world.yml"

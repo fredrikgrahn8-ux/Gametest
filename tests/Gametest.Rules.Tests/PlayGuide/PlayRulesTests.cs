@@ -241,9 +241,24 @@ public class PlayRulesTests
         Assert.True(new InputMap(string.Empty, "PhysicalKeycode: Key.F4 }").Has("F4"));
     }
 
+    // N is read by the match itself and stands in no input map.
+    [Fact]
+    public void TheKeyOfTheWindowThatIsHeardIsKnown() =>
+        Assert.Empty(PlayRules.Check(PlaySample.With(t => t.Steps()[Look]!["do"] = "tryck [N]."), PlaySample.Files));
+
     [Fact]
     public void AStartOfTheGameEndsWithHowToClose() =>
         Broken("does not end with the shared steps \"close\"", t => t.Steps().RemoveAt(Close));
+
+    // Where the pointer is free there is no mouse to let go of, and Esc would do something else.
+    [Fact]
+    public void AStartMayEndWithTheCross()
+    {
+        Assert.Equal("cross", PlayRules.Cross);
+        Assert.Empty(PlayRules.Check(PlaySample.With(t => t.Steps()[Close]!["use"] = PlayRules.Cross), PlaySample.Files));
+        Broken("does not end with the shared steps \"close\" or \"cross\"", t => t.Steps()[Close]!["use"] = "way-in");
+        Assert.All(["close", "cross"], name => Assert.Contains($"\"{name}\": [", ClientProject.RepoFile("plays", "shared.json"), StringComparison.Ordinal));
+    }
 
     [Fact]
     public void AStepNamesOneWindowAndSaysWhatToDo()
@@ -301,6 +316,75 @@ public class PlayRulesTests
         Assert.Contains("sentences/silo-wrok.feature is not in the repository", Assert.Single(
             PlayRules.Warnings(PlaySample.With(t => t["sentenceFiles"]![0] = "sentences/silo-wrok.feature"), PlaySample.Files)), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void APlayTestMustSayWhatIsNewInItsLook()
+    {
+        Refused("\"newLooks\" is not there", null);
+        Refused("newLooks 1 does not say what is new", """[ { "what": " ", "askedAgainAt": "G9" } ]""");
+        Refused("newLooks 1, \"a coat.\": \"what\" has a full stop at its end", """[ { "what": "a coat.", "askedAgainAt": "G9" } ]""");
+        Refused("\"what\" has a line break", """[ { "what": "a coat\n## and more", "askedAgainAt": "G9" } ]""");
+        Refused("\"what\" has a line break", """[ { "what": "a coat\rand more", "askedAgainAt": "G9" } ]""");
+        Refused("a loose [ in \"a [door\"", """[ { "what": "a [door", "askedAgainAt": "G9" } ]""");
+        Held(null, PlayRules.LooksAskedFrom - 1);
+        Held("[]");
+    }
+
+    [Fact]
+    public void ALockedLookNamesALockedFile()
+    {
+        Held("""[ { "what": "the silo", "lockedBy": "baselines/scenes/silo/silo.png" }, { "what": "the weapons", "lockedBy": "measures/weapons.tsv" } ]""");
+        Refused("README.md is not below baselines/ or measures/", Locked("README.md"));
+        Refused("measures/../README.md is not below baselines/ or measures/", Locked("measures/../README.md"));
+        Refused("baselines/approvals.tsv locks no look: it is the list of what was approved", Locked("baselines/approvals.tsv"));
+        Refused("the lock baselines/scenes/silo is no file in the repository. Name the file, not its folder. Either it is misspelt", Locked("baselines/scenes/silo"));
+    }
+
+    // Merged and not played: it stands in plays/ as it was, and nobody has answered it. When its lock is gone, nobody knows
+    // any longer what locks the look, so it is red, and the words say the way out.
+    [Fact]
+    public void AMergedPlayTestThatIsNotPlayedIsToldTheWayOutWhenItsLockIsGone()
+    {
+        var problem = Assert.Single(PlayRules.Check(PlaySample.Asked(Locked("measures/no-such.tsv")), PlaySample.Files));
+
+        Assert.Equal(
+            "newLooks 1, \"the silo\": the lock measures/no-such.tsv is no file in the repository. Either it is misspelt, or it has been taken away: "
+            + "then name the lock that took over, \"lockedBy\", or the step where it is asked again, \"askedAgainAt\"",
+            problem);
+    }
+
+    // The owner may take an old lock away. A play test that has been played is a record, and is not turned red by it.
+    [Fact]
+    public void ARecordIsNotHeldToALockThatIsGone() => Assert.Empty(PlayRules.Check(
+        PlaySample.Asked(Locked("measures/no-such.tsv"), change: t => t["played"] = Line("""{ "date": "2026-12-30", "says": "Bra." }""")),
+        PlaySample.Files));
+
+    [Fact]
+    public void AWaitingLookNamesAStep()
+    {
+        Held("""[ { "what": "a coat", "askedAgainAt": "G9" } ]""");
+        foreach (var step in new[] { "Z9", "G", "g9", "later" })
+        {
+            Refused($"newLooks 1, \"a coat\": {step} is not a step in docs/steps.md", $$"""[ { "what": "a coat", "askedAgainAt": "{{step}}" } ]""");
+        }
+    }
+
+    [Fact]
+    public void ALookIsLockedOrWaits()
+    {
+        const string words = "newLooks 1, \"a coat\": say either which locked file holds it, \"lockedBy\", or at which step it is asked again, \"askedAgainAt\"";
+        Refused(words, """[ { "what": "a coat" } ]""");
+        Refused(words, """[ { "what": "a coat", "lockedBy": "" } ]""");
+        Refused(words, """[ { "what": "a coat", "lockedBy": "measures/weapons.tsv", "askedAgainAt": "G9" } ]""");
+    }
+
+    private static string Locked(string path) => $$"""[ { "what": "the silo", "lockedBy": "{{path}}" } ]""";
+
+    private static void Held(string? newLooks, int pull = PlayRules.LooksAskedFrom) =>
+        Assert.Empty(PlayRules.Check(PlaySample.Asked(newLooks, pull), PlaySample.Files));
+
+    private static void Refused(string words, string? newLooks) =>
+        Assert.Contains(words, Assert.Single(PlayRules.Check(PlaySample.Asked(newLooks), PlaySample.Files)), StringComparison.Ordinal);
 
     private static JsonNode Line(string json) => JsonNode.Parse(json)!;
 

@@ -7,7 +7,7 @@ public class CarbineRecipeLineTests
 {
     private const string Header = "name\tbarrel_cm\tbarrel_diameter_mm\treceiver_cm\treceiver_height_cm\tstock_cm\tgrip_angle_deg\tmagazine_cm\tsight_height_cm\tseed";
 
-    /// <summary>The 20 recipes of the roadmap's <c>recipes/carbine.tsv</c>, tab-separated, as the owner wrote them.</summary>
+    /// <summary>The 20 recipes of <c>trial/carbine/first-form.tsv</c>, tab-separated, as the owner wrote them.</summary>
     private static readonly string[] Roadmap =
     [
         "barrel-short\t28\t21\t26\t6.5\t24\t17.5\t18\t5\t1",

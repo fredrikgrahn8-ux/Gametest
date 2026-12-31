@@ -27,9 +27,18 @@ public static partial class GuiNow
 
     // Always, under what the game says for a moment, and always with how they come back: whoever does not have the keys has
     // no other key to try, and Alt is not theirs either.
-    private static Draft[] OfKeysElsewhere(GuiState state) => state.KeysElsewhere
-        ? [new(new(GuiKind.Word, GuiPlace.Top, string.Empty, GuiWords.KeysElsewhere, [], GuiWords.KeysElsewhereWhy(state.CanHandOver), null), Always: true)]
-        : [];
+    // While this window is the one that is heard there are more words than one who knows them is to be shown.
+    private static Draft[] OfKeysElsewhere(GuiState state)
+    {
+        if (!state.KeysElsewhere)
+        {
+            return [];
+        }
+
+        var why = GuiWords.KeysElsewhereWhy(state.CanHandOver, state.IsHeard);
+        var whole = new GuiItem(GuiKind.Word, GuiPlace.Top, string.Empty, GuiWords.KeysElsewhere, [], why, null);
+        return state.IsHeard ? [new(whole with { Why = GuiWords.KeysThereSoundHere, Learns = why }, whole, Always: true)] : [new(whole, Always: true)];
+    }
 
     // A touch of X is answered where the game speaks, under what it says; it is over in two seconds, and Alt says it any time.
     // Who has fallen since has no pace, and reads there only that one is down.

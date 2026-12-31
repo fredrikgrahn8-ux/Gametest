@@ -260,8 +260,20 @@ public sealed record SoundSeen
     /// <summary>Whether this window has the controls. One that shares the machine and has not plays only what is its own.</summary>
     public bool Controls { get; init; } = true;
 
+    /// <summary>Whether the window without the controls is the one that is heard, as if it had them (<see cref="HeardWindow"/>). It says nothing where there is only one.</summary>
+    public bool OtherHears { get; init; }
+
     /// <summary>Whether only the own sounds are played here: the other window plays the world.</summary>
-    public bool OwnOnly => Shares && !Controls;
+    public bool OwnOnly => Shares && Controls == OtherHears;
+
+    /// <summary>Whether nothing is played here, not even that: the other window plays all that is heard.</summary>
+    public bool IsSilent => Shares && Controls && OtherHears;
+
+    /// <summary>Whether this window is heard in place of the one with the controls, and as loud as that would be.</summary>
+    public bool IsHeard => Shares && !Controls && OtherHears;
+
+    /// <summary>Whether the other window plays what its own player does.</summary>
+    public bool OtherPlaysItsOwn => Shares && !OtherHears;
 
     /// <summary>The night and the weather as the rules have them.</summary>
     public ChannelPercents Conditions => Logic.Conditions.Of(DayClock.IsNight(DayMs), Weather);

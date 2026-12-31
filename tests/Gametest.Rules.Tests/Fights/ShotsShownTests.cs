@@ -150,7 +150,7 @@ public class ShotsShownTests
 
         // The picture asks each round anew whom it goes to, and draws no line to nobody.
         var view = ClientProject.RepoFile("client", "ShotView.cs");
-        Assert.Contains("if (stage.Chest(shot.Target) is not { } chest)\n        {\n            return new(true, from, null);", view, StringComparison.Ordinal);
+        Assert.Contains("if (stage.Chest(shot.Target) is not { } chest)\n        {\n            return new(from, null, null);", view, StringComparison.Ordinal);
         Assert.Contains("ShotWay.Round(since, hasMuzzle: true, way.To is not null)", view, StringComparison.Ordinal);
     }
 

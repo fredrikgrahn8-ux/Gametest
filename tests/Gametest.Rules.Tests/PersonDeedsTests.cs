@@ -282,6 +282,25 @@ public class PersonDeedsTests
         Assert.Contains("(now.Aims || now.Ready) && around.Marked != 0 && around.Near is { } other", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
     }
 
+    // The weapon is down from the picture where the hands are put to something: the stance ends with it, before any server has said so.
+    [Fact]
+    public void NobodyTakesAimWithTheHandsAtWork()
+    {
+        var own = First((JobNow?)null) with { Marks = true, Locks = true, TakesAim = true };
+        Assert.Equal((true, true, true), Shown(PersonDeeds.OfOwn(own)));
+        Assert.Equal((false, false, false), Shown(PersonDeeds.OfOwn(own with { HandsBusy = true })));
+
+        OtherKnown aims = new() { TakesAim = true, TakesAimAtYou = true };
+        foreach (var busy in new[] { aims with { HoldsNoWeapon = true }, aims with { Step = 0 } })
+        {
+            var other = PersonDeeds.OfOthers(own, [busy]).Single();
+            Assert.Equal((false, false, false), Shown(other));
+            Assert.False(other.MarksYou);
+        }
+
+        static (bool TakesAim, bool Ready, bool Aims) Shown(PersonSeen seen) => (seen.TakesAim, seen.Ready, seen.Aims);
+    }
+
     [Fact]
     public void NobodyTakesAimWhoLiesOrIsNotConnected()
     {
@@ -369,6 +388,43 @@ public class PersonDeedsTests
         Assert.Contains("if (told.AimGoesAt == 0)\n        {\n            othersAim.Remove(told.PlayerId);", fight.ReplaceLineEndings("\n"), StringComparison.Ordinal);
         Assert.Contains("aim.GoesAt != told.AimGoesAt || AimTold.LeavesLess(aim.GoesAt, aim.ToldIn, now - aim.AtMs, serverTurn)", fight, StringComparison.Ordinal);
     }
+
+    // The mark stands and the lock grows, but nothing is fired from hands at work: so no weapon is drawn at the eye, of oneself or of another. What they work at is drawn as before.
+    [Fact]
+    public void AtWorkTheWeaponIsNotAtTheEye()
+    {
+        static (bool Ready, bool Aims, Deed Deed) Drawn(PersonSeen seen) => (seen.Ready, seen.Aims, seen.Deed);
+        static bool IsAway(PersonSeen seen) => WorkReach.Hands(seen, 0.5).PutsWeaponAway;
+
+        var own = First(new JobNow(0, 0, true, 0)) with { Marks = true, Locks = true };
+        Assert.Equal((true, true, Deed.None), Drawn(PersonDeeds.OfOwn(own)));
+        Assert.Equal((false, false, Deed.None), Drawn(PersonDeeds.OfOwn(own with { HandsBusy = true })));
+        Assert.Equal((false, false, Deed.Cuts), Drawn(PersonDeeds.OfOwn(own with { HandsBusy = true, HoldsWork = true })));
+
+        (bool, bool, Deed) Other(OtherKnown other, bool isConnected = true) => Drawn(Assert.Single(PersonDeeds.OfOthers(own with { IsConnected = isConnected }, [other])));
+        var locks = new OtherKnown { LocksOnYou = true };
+        Assert.Equal((true, true, Deed.None), Other(locks));
+        Assert.Equal((false, false, Deed.Cuts), Other(locks with { Step = 0, StepGoes = true }));
+        Assert.Equal((false, false, Deed.Cuts), Other(locks with { Step = 0 }));
+        Assert.Equal((false, false, Deed.None), Other(locks with { HoldsNoWeapon = true }));
+
+        // It is on the back then, and at rest it is held as ever.
+        Assert.Equal((false, true), (IsAway(PersonDeeds.OfOwn(own with { Marks = false })), IsAway(PersonDeeds.OfOwn(own with { HandsBusy = true }))));
+        Assert.Equal([false, true, true], PersonDeeds.OfOthers(own, [default, new() { HoldsNoWeapon = true }, locks with { HoldsNoWeapon = true }]).Select(IsAway));
+
+        // Whoever was at work when the server went does not raise a weapon because of it.
+        Assert.Equal((false, false, Deed.None), Other(locks with { Step = 0, StepGoes = true }, isConnected: false));
+    }
+
+    [Theory]
+    [InlineData(HandsHold.NotTold, false)]
+    [InlineData(HandsHold.Nothing, true)]
+    [InlineData(HandsHold.Carbine, false)]
+    [InlineData(HandsHold.Torch, false)]
+    [InlineData(HandsHold.Tool, false)]
+    [InlineData(HandsHold.Load, true)]
+    public void HandsWithoutAWeaponAreEmptyOrHaveTheLoad(HandsHold told, bool none) =>
+        Assert.Equal(none, OtherKnown.Of(new Other(2, default, Hands: (byte)told), 0).HoldsNoWeapon);
 
     // The legs get both at once, so that they cannot be told the one without the other.
     [Fact]

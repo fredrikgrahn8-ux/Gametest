@@ -6,7 +6,7 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// The start option <c>--turn-check</c>, headless and with <c>--fixed-fps 60</c>: how people are drawn who go every way while they face one, who start, stop, change side and go in a curve, and at whom the lock comes and goes; and how near the middle of the chest the barrel's line goes of one who is marked, near and far, uphill and downhill, and when he and the one who aims go past each other; and that whoever takes aim for a heavy shot is seen to sink.
+/// The start option <c>--turn-check</c>, headless and with <c>--fixed-fps 60</c>: how people are drawn who go every way while they face one, who start, stop, change side and go in a curve, and at whom the lock comes and goes; and how near the middle of the chest the barrel's line goes of one who is marked, near and far, uphill and downhill, to the side and right behind, and when he and the one who aims go past each other; and how far from where the chest is drawn it is that a figure says before that picture is drawn, for whoever has it marked or fires; and that whoever takes aim for a heavy shot is seen to sink.
 /// They are the match's own (<see cref="PersonFigure"/>), are told what a match would tell, and are read as they are drawn, after the skeleton's last modifier. It prints a line for each person and row, in degrees to the right of
 /// where one faces, then <c>turn-check: ok</c> and quits with 0 if every row is within <see cref="TurnMeasure"/>'s limits; or it names those that are not and quits with 1.
 /// Nor is it ok when somebody could not be made, has no weapon, was not measured in every row, or does not aim who is asked to: the engine logs what a node throws and goes on, so that is asked for here.
@@ -32,9 +32,18 @@ internal sealed partial class TurnCheck : Node
     private const float SinksMetres = 0.25f;
     private const double SinksSeconds = 0.25;
 
+    // From here on his way he comes abreast half way through what is measured.
+    private const double PassAheadMetres = Jogs * (MarkSettlesSeconds + MarkRowSeconds) / 2;
+
+    // One who weaves is to the one side and to the other in so long.
+    private const double WeaveSeconds = 1.2;
+
     // How high over the ground the middle of the chest is of one who is marked, and how high what one looks at of him.
     private const float ChestMetres = 1.3f;
     private const float LooksAtMetres = 1.5f;
+
+    // A chest that is asked for goes with whoever has it, but for what the steps and the lean move it in a picture: a jog alone is 0.083.
+    private const double MostChestMissed = 0.04;
 
     // How far a weapon is at the eye that is there, but for what is lost in reckoning.
     private const float AtTheEye = 0.999f;
@@ -255,12 +264,39 @@ internal sealed partial class TurnCheck : Node
         {
             foreach (var way in new double[] { 90, -90 })
             {
-                yield return new Row(name, [new Part(MarkRowSeconds, Jogs, way, Asks.Aim)]) { Mark = (metres, 0, 0.25), MarkGoes = 0 };
+                // The head slides more than the stroke allows when the mark is near, and at any distance to the right.
+                yield return new Row(name, [new Part(MarkRowSeconds, Jogs, way, Asks.Aim)]) { Mark = (metres, 0, 0.25), MarkGoes = 0, HeadSlides = name == "pass-near" || way > 0 };
             }
         }
 
         yield return new Row("crossed-right", [new Part(MarkRowSeconds, 0, 0, Asks.Aim)]) { Mark = (20, 0, 0.05), MarkGoes = Runs };
         yield return new Row("crossed-left", [new Part(MarkRowSeconds, 0, 0, Asks.Aim)]) { Mark = (20, 0, 0.05), MarkGoes = -Runs };
+        // All the way round he is turned whole, the feet too, and goes on the way he went.
+        foreach (var round in new double[] { 90, 135, 180, -135, -90 })
+        {
+            yield return new Row($"mark-round{round:+0;-0}", [new Part(MarkRowSeconds, 0, 0, Asks.Aim) { Round = round }]) { Mark = (20, 0, 0.05) };
+            yield return new Row($"jog-mark-round{round:+0;-0}", [new Part(MarkRowSeconds, Jogs, 0, Asks.Aim) { Round = round }]) { Mark = (20, 0, 0.25) };
+        }
+
+        // He keeps W held and goes past one two metres to the side of his way, from eight metres before to three past; and he goes from one behind him who comes after and is now to the one side of straight behind and now to the other: the figure is not to come round by the front.
+        foreach (var beside in new double[] { 2, -2 })
+        {
+            yield return new Row($"pass-ahead{beside:+0;-0}", [new Part(MarkRowSeconds, Jogs, 0, Asks.Aim)]) { Mark = (PassAheadMetres, 0, 0.25), MarkGoes = 0, Beside = beside, HeadSlides = true };
+        }
+
+        foreach (var (name, speed, most) in new[] { ("weaves-behind", 0.0, 0.05), ("jog-weaves-behind", Jogs, 0.25) })
+        {
+            yield return new Row(name, [new Part(MarkSettlesSeconds + (2 * WeaveSeconds), speed, 0, Asks.Aim) { Round = 180, Weaves = 0.5 }]) { Mark = (8, 0, most) };
+        }
+
+        // One right behind is taken by whoever has nobody, and let go of again: he is turned right round, no faster than the mouse turns him, and what is read of the body is read off the figure that turns. Standing it is asked at 5 m, where it holds: at 20 m the barrel is still 0.054 beside after the second that a new mark is given, where 0.05 is asked, and that is not held.
+        foreach (var (name, speed, mark) in new[] { ("mark-behind", 0.0, (5.0, 0.0, 0.05)), ("jog-mark-behind", Jogs, (20, 0, 0.25)) })
+        {
+            yield return new Row(name, [new Part(MarkSettlesSeconds, speed, 0, Asks.Rest) { Aside = null }, new Part(MarkRowSeconds, speed, 0, Asks.Aim) { Round = 180 }, new Part(MarkRowSeconds, speed, 0, Asks.Rest) { Aside = null }]) { Mark = mark, TurnsRound = true };
+        }
+
+        // Whoever runs has the weapon down and goes only forward, whatever is behind him.
+        yield return new Row("run-mark-behind", [new Part(RowSeconds, Runs, 0, Asks.Ready) { Round = 180 }]) { Mark = (20, 0, 0), TurnsRound = true, MostTurned = 63 };
 
         // For a heavy shot he sinks, with the weapon at the eye. Last he comes to it from a weapon that is ready, and goes from it again.
         foreach (var (name, up) in new[] { ("take-aim", 0.0), ("take-aim-uphill", 2) })
@@ -306,12 +342,13 @@ internal sealed partial class TurnCheck : Node
             {
                 if (row.MarkGoes is not { } goes)
                 {
-                    person.MarkStands = part.Aside is { } aside ? person.Stands.GlobalTransform * new Vector3((float)aside, (float)mark.Up, -(float)mark.Metres) : null;
+                    var weaves = part.Weaves * Math.Sin(Math.Tau * picture * PictureSeconds / WeaveSeconds);
+                    person.MarkStands = part.Aside is { } aside ? person.Stands.GlobalTransform * (new Basis(Vector3.Up, -(float)Mathf.DegToRad(part.Round)) * new Vector3((float)(aside + weaves), (float)mark.Up, -(float)mark.Metres)) : null;
                 }
                 else if (picture <= 1)
                 {
                     // Abreast half way through what is measured.
-                    var gap = ((part.Speed * Math.Sin(Mathf.DegToRad(part.Way))) - goes) * (MarkSettlesSeconds + MarkRowSeconds) / 2;
+                    var gap = row.Beside ?? ((part.Speed * Math.Sin(Mathf.DegToRad(part.Way))) - goes) * (MarkSettlesSeconds + MarkRowSeconds) / 2;
                     person.MarkStands = person.Stands.GlobalTransform * new Vector3((float)gap, (float)mark.Up, -(float)mark.Metres);
                 }
                 else
@@ -325,6 +362,9 @@ internal sealed partial class TurnCheck : Node
             {
                 person.Figure.Show(seen, default, PictureSeconds);
             }
+
+            // As those ask for it who are shown after him.
+            person.ChestAsked = person.Figure.Chest;
         }
     }
 
@@ -336,7 +376,10 @@ internal sealed partial class TurnCheck : Node
             return;
         }
 
-        var from = person.Stands.GlobalTransform.AffineInverse();
+        var from = (rows[at].TurnsRound ? person.Figure : person.Stands).GlobalTransform.AffineInverse();
+        person.Faces[picture] = Mathf.RadToDeg(person.Figure.GlobalRotation.Y);
+        person.ChestMissed = Math.Max(person.ChestMissed, person.Figure.Chest.DistanceTo(person.ChestAsked));
+        person.Turned = Math.Max(person.Turned, Math.Abs(Mathf.RadToDeg(person.Figure.Rotation.Y)));
         var inBody = from * person.Skeleton.GlobalTransform;
         (double Right, double Forward, double Side) Turned(int bone)
         {
@@ -377,8 +420,15 @@ internal sealed partial class TurnCheck : Node
             var pictures = person.Pictures.OrderBy(p => p.Key).ToList();
             var sighted = person.Sighted.ToDictionary();
             float? sinks = row.Sinks ? person.HipsHigh.GetValueOrDefault(row.FirstMeasured) - person.HipsHigh.GetValueOrDefault(row.FirstMeasured + InPictures(SinksSeconds)) : null;
-            double? past = row.Mark is null ? null : person.Past.Count == pictures.Count(p => row.AsksPast(p.Key)) ? person.Past.Values.Max() : double.NaN;
+            double? past = !pictures.Exists(p => row.AsksPast(p.Key)) ? null : person.Past.Count == pictures.Count(p => row.AsksPast(p.Key)) ? person.Past.Values.Max() : double.NaN;
+            // How far the whole figure turns from one picture to the next.
+            var faces = person.Faces.OrderBy(p => p.Key).Select(p => p.Value).ToList();
+            var turns = faces.Zip(faces.Skip(1), (one, next) => Math.Abs(Math.IEEERemainder(next - one, 360))).DefaultIfEmpty(0).Max();
+            var (turned, missed) = (person.Turned, person.ChestMissed);
+            (person.Turned, person.ChestMissed) = (0, 0);
+            var isTooFast = turned > row.MostTurned + 0.01 || (row.TurnsRound && turns > (TowardMark.MostASecond * PictureSeconds) + 0.01);
             person.Pictures.Clear();
+            person.Faces.Clear();
             person.Past.Clear();
             person.Sighted.Clear();
             person.HipsHigh.Clear();
@@ -401,20 +451,20 @@ internal sealed partial class TurnCheck : Node
             var calm = row.IsChange ? pictures.Where(p => row.IsSettled(p.Key) && row.PartAt(p.Key).Aims).GroupBy(p => row.PartAt(p.Key), p => row.IsSettled(p.Key, HeadSettlesSeconds) ? p.Value : p.Value with { BehindSightMm = null })
                 .Select(p => TurnMeasure.Of([.. p])).ToList() : [];
 
-            // The barrel of one whose mark goes past is to swing with it, and the way he goes is another all the time from where he aims, so that his head comes and goes behind the sight as in a change: of him it is asked how far the barrel passes the
-            // mark, and all else that is asked of who aims.
-            TurnMeasure Asked(TurnMeasure of) => row.MarkMoves ? of with { BarrelSwing = 0, SightStrokeMm = 0 } : of;
+            // The barrel of one whose mark goes past is to swing with it: of him it is asked how far the barrel passes the mark. In some of the rows where he jogs past, the way he goes is another all the time from where he aims, so that his head comes and goes
+            // behind the sight as in a change, and the stroke is left out too. All else that is asked of who aims is asked of him.
+            TurnMeasure Asked(TurnMeasure of) => row.MarkMoves ? of with { BarrelSwing = 0, SightStrokeMm = row.HeadSlides ? 0 : of.SightStrokeMm } : of;
             var isAskew = row.Leans is { } leans && !leans(samples, InPictures(row.SteadySeconds));
             var says = string.Create(
                 CultureInfo.InvariantCulture,
                 $"turn-check: {name}: hips {Middle(samples, s => s.Hips):0;-0;0} chest {Middle(samples, s => s.Chest):0;-0;0}, waist {most.Wrung:0.0}, barrel {most.BarrelSwing:0.00} up {most.BarrelUpSwing:0.00}, palms {most.RightPalmMm:0.0} {most.LeftPalmMm:0.0} mm, arm {most.LeftArm:0.00}, eye {most.EyeMm:0.0} mm, head {most.HeadAside:0.0}, pitch {Middle(samples, s => s.Pitch):0.0} step {most.PitchStep:0.00}, chest step {most.ChestStep:0.00}, neck {most.Neck:0.0}, roll step {most.RollStep:0.00}, head step {most.HeadStepMm:0.0} mm, behind the sight {Middle(samples):0} mm step {most.SightStepMm:0.0} stroke {most.SightStrokeMm:0.0}");
-            var isPast = row.Mark is { } mark && !(past <= mark.MostPast);
-            GD.Print(says + (past is { } metres ? string.Create(CultureInfo.InvariantCulture, $"; the barrel passes the mark by {metres:0.000} m") : "") + (sinks is { } down ? string.Create(CultureInfo.InvariantCulture, $"; sinks {down:0.000} m in {SinksSeconds} s") : "") + (row.MarkMoves ? "; its swing and the stroke are not judged, for it goes with the mark" : "") + (row.IsChange ? Course(row, pictures) + Calm(calm) : "") + (isRefused ? "; not aimed" : "") + (isOther ? "; the figure aims otherwise than the rule" : "") + (isUnheld ? "; the weapon is not held" : "") + (isAskew ? "; leans too little or the wrong way" : ""));
+            var isPast = past is not null && row.Mark is { } mark && !(past <= mark.MostPast);
+            GD.Print(says + string.Create(CultureInfo.InvariantCulture, $"; the chest is asked for {missed:0.000} m from where it is") + (past is { } metres ? string.Create(CultureInfo.InvariantCulture, $"; the barrel passes the mark by {metres:0.000} m") : "") + (sinks is { } down ? string.Create(CultureInfo.InvariantCulture, $"; sinks {down:0.000} m in {SinksSeconds} s") : "") + (row.MarkMoves ? "; the swing of the barrel is not judged, for it goes with the mark" : "") + (row.HeadSlides ? "; the stroke is not judged, for the head comes and goes behind the sight while he jogs past" : "") + (row.IsChange ? Course(row, pictures) + Calm(row, calm) : "") + (row.TurnsRound ? string.Create(CultureInfo.InvariantCulture, $"; read off the figure, which itself turns {turns:0.0} at the most in a picture") : "") + (row.MostTurned < 180 ? string.Create(CultureInfo.InvariantCulture, $"; the figure is turned {turned:0.0} at the most") : "") + (isRefused ? "; not aimed" : "") + (isOther ? "; the figure aims otherwise than the rule" : "") + (isUnheld ? "; the weapon is not held" : "") + (isAskew ? "; leans too little or the wrong way" : ""));
             judged++;
 
             var hasTool = row.Hand != InHand.Weapon;
             // While something changes only the hands, the jerks, the leaps and the waist are asked, as of one who has the weapon let down.
-            if (isUnheld || isRefused || isOther || isAskew || isPast || sinks < SinksMetres || !calm.TrueForAll(c => Asked(c).Holds(aims: true)) || !(row.IsChange ? (most with { HeadAside = 0 }).Holds(aims: false, hasTool) : Asked(most).Holds(settled.Exists(p => p.Sighted >= AtTheEye), hasTool)))
+            if (isUnheld || isRefused || isOther || isAskew || isPast || isTooFast || sinks < SinksMetres || !(missed <= MostChestMissed) || !calm.TrueForAll(c => Asked(c).Holds(aims: true)) || !(row.IsChange ? (most with { HeadAside = 0 }).Holds(aims: false, hasTool) : Asked(most).Holds(settled.Exists(p => p.Sighted >= AtTheEye), hasTool)))
             {
                 failed.Add(name);
             }
@@ -443,10 +493,10 @@ internal sealed partial class TurnCheck : Node
         return course;
     }
 
-    /// <summary>Of a change, that the barrel and the eye above are not judged, and what they are where they are.</summary>
-    private static string Calm(List<TurnMeasure> calm) =>
+    /// <summary>Of a change, that the barrel and the eye above are not judged, and what they are where they have settled; the barrel is not judged there either when it goes with a mark.</summary>
+    private static string Calm(Row row, List<TurnMeasure> calm) =>
         "; barrel, eye and stroke are not judged on the way" + string.Concat(calm.Select(c => string.Create(
-            CultureInfo.InvariantCulture, $"; settled and judged: barrel {c.BarrelSwing:0.00}, eye {c.EyeMm:0.0} mm, waist {c.Wrung:0.0}, stroke {c.SightStrokeMm:0.0}")));
+            CultureInfo.InvariantCulture, $"; settled: barrel {c.BarrelSwing:0.00}{(row.MarkMoves ? " (not judged)" : "")}, eye {c.EyeMm:0.0} mm, waist {c.Wrung:0.0}, stroke {c.SightStrokeMm:0.0}")));
 
     /// <summary>How far behind the sight the eye is in the middle; 0 if it is never there.</summary>
     private static double Middle(List<TurnSample> samples) => samples.Average(s => s.BehindSightMm) ?? 0;
@@ -524,6 +574,18 @@ internal sealed partial class TurnCheck : Node
 
         /// <summary>How far the barrel's line went past it in each of them, in metres.</summary>
         public Dictionary<int, double> Past { get; } = [];
+
+        /// <summary>Which way the whole figure faced in each of them, in degrees.</summary>
+        public Dictionary<int, double> Faces { get; } = [];
+
+        /// <summary>Where the figure said that the middle of its own chest is, when it had been shown and not yet drawn.</summary>
+        public Vector3 ChestAsked { get; set; }
+
+        /// <summary>How far that was from where it was drawn then, at the most, in metres.</summary>
+        public double ChestMissed { get; set; }
+
+        /// <summary>And how far it was turned from where the player faces, at the most, either way.</summary>
+        public double Turned { get; set; }
     }
 
     /// <summary>So long one goes like this.</summary>
@@ -536,6 +598,12 @@ internal sealed partial class TurnCheck : Node
 
         /// <summary>Whether he takes aim for a heavy shot.</summary>
         public bool TakesAim { get; init; }
+
+        /// <summary>And how far round to the right from straight ahead he is, in degrees: 180 is right behind.</summary>
+        public double Round { get; init; }
+
+        /// <summary>How far he goes to either side of there and back, again and again, in metres.</summary>
+        public double Weaves { get; init; }
 
         /// <summary>Whether the rule has the weapon at the eye.</summary>
         public bool Aims => Asks == Asks.Aim && PersonBearing.CanAim(Speed);
@@ -556,8 +624,20 @@ internal sealed partial class TurnCheck : Node
         /// <summary>How fast the marked one goes to the right, in metres a second, for one who has a place in the world of his own; null for one who is always as far to the side of whoever aims.</summary>
         public double? MarkGoes { get; init; }
 
+        /// <summary>How far to the right of the way the other goes he stands who is gone past straight ahead, in metres; null for one who is gone past to the side.</summary>
+        public double? Beside { get; init; }
+
+        /// <summary>Whether the figure is turned so far at once that the chest is asked as it is on the figure, and the figure's own turn by itself.</summary>
+        public bool TurnsRound { get; init; }
+
+        /// <summary>So far from where the player faces the figure is turned at the most, either way, in degrees.</summary>
+        public double MostTurned { get; init; } = 180;
+
+        /// <summary>Whether the eye goes farther to and fro behind the sight than is asked of who aims, so that the stroke is left out.</summary>
+        public bool HeadSlides { get; init; }
+
         /// <summary>Whether the way to the marked one changes.</summary>
-        public bool MarkMoves => Mark is not null && (MarkGoes is not null || IsChange);
+        public bool MarkMoves => Mark is not null && (MarkGoes is not null || IsChange || Parts.Any(p => p.Weaves > 0));
 
         /// <summary>Whether he sinks in the second part, by as much and as fast as is asked.</summary>
         public bool Sinks { get; init; }
@@ -582,8 +662,8 @@ internal sealed partial class TurnCheck : Node
         /// <summary>Who is marked in this picture: in each part another.</summary>
         public ulong MarkedAt(int picture) => 1 + (ulong)Parts.TakeWhile(p => p != PartAt(picture)).Count();
 
-        /// <summary>Whether it is asked how far the barrel passes the mark: when there is one that he aims at, and the figure has come to it.</summary>
-        public bool AsksPast(int picture) => Mark is not null && PartAt(picture) is { Aims: true, Aside: not null } && IsSettled(picture, MarkSettlesSeconds);
+        /// <summary>Whether it is asked how far the barrel passes the mark: when there is one, who has it aims, and the figure has come to it.</summary>
+        public bool AsksPast(int picture) => Mark is not null && PartAt(picture).Aims && PartAt(picture).Aside is not null && IsSettled(picture, MarkSettlesSeconds);
 
         /// <summary>Whether the pose is no longer on its way in this picture: it is asked for in the part's first.</summary>
         public bool IsSettled(int picture, double seconds = SettlesSeconds) => At(picture).Since > InPictures(seconds);

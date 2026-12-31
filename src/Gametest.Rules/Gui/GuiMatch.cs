@@ -25,7 +25,7 @@ public static partial class GuiMatch
     public const int BesideCm = 2 * Perceiving.NearCm;
 
     /// <summary>The keys that no card names.</summary>
-    public static IReadOnlyList<(string Key, string Does)> OtherKeys { get; } = [("B", "Backpack"), ("L", "Lamp on or off"), ("Tab", "Aim at the nearest"), (GuiNow.PaceKey, "Jog or walk"), ("R", "Give the next thing"), ("H", "Take out the next tool"), ("T", "Ask your comrade to come along, or to stay"), ("V", "Look over the shoulder; hold for the other"), ("F3", "The old screen")];
+    public static IReadOnlyList<(string Key, string Does)> OtherKeys { get; } = [("Mouse", "Left: look round. Right: turn. Click: aim or choose"), ("B", "Backpack"), ("L", "Lamp on or off"), ("Tab", "Aim at the nearest"), (GuiNow.PaceKey, "Jog or walk"), ("R", "Give the next thing"), ("H", "Take out the next tool"), ("T", "Ask your comrade to come along, or to stay"), ("V", "Look over the shoulder; hold for the other"), ("F3", "The old screen")];
 
     /// <summary>What the screen needs, from what the client knows.</summary>
     /// <param name="sees">What the client knows.</param>
@@ -100,9 +100,12 @@ public static partial class GuiMatch
             Clock = sees.Clock,
             ComradeSays = sees.ComradeSays,
             AlarmSounds = sees.Job?.Alarm ?? false,
+            Marked = sees.Marked,
+            MarkedIsInReach = IsInReach(sees, sees.Marked),
             Conditions = Conditions.Of(sees.Night, sees.Weather),
             Word = sees.Word,
             KeysElsewhere = sees.KeysElsewhere,
+            IsHeard = sees.IsHeard,
             E = sees.E,
             CanHandOver = sees.CanHandOver,
             Suit = sees.Suit,
@@ -115,7 +118,7 @@ public static partial class GuiMatch
         };
     }
 
-    /// <summary>The nearest thing within reach of a hand, or null; a backpack that somebody left is no thing to pick up (<see cref="BackpackOf"/>).</summary>
+    /// <summary>The marked thing within reach of a hand, else the nearest, or null; a backpack that somebody left is no thing to pick up (<see cref="BackpackOf"/>).</summary>
     /// <param name="sees">What the client knows.</param>
     public static (int Id, CrateRecipe Recipe)? ThingNear(ClientSees sees)
     {
@@ -124,7 +127,7 @@ public static partial class GuiMatch
         return id == 0 || Backpacks.Is(id) ? null : RecipeOf(sees.Things.First(t => t.Id == id).Recipe) is { } recipe ? (id, recipe) : null;
     }
 
-    private static int NearestThing(ClientSees sees) => ThingPick.NearestCrate(sees.Things, sees.XCm, sees.ZCm, Cell.PickUpReachCm, [.. sees.Carried.Select(c => c.Id)]);
+    private static int NearestThing(ClientSees sees) => MarkedThing(sees) ?? ThingPick.NearestCrate(sees.Things, sees.XCm, sees.ZCm, Cell.PickUpReachCm, [.. sees.Carried.Select(c => c.Id)]);
 
     /// <summary>
     /// The player within reach whose step at the silo can need a tool that lies in the bag, and the tool; null when nobody would
@@ -246,9 +249,9 @@ public static partial class GuiMatch
         if (burst)
         {
             var (fight, figures) = (sees.Fight!, sees.Fight!.Figures);
-            var one = GuiWords.ControlledBurst(NotBefore(sees, Cools(FightAbility.ControlledBurst)), GuiWords.HarmOf(figures.Abilities[FightAbility.ControlledBurst], figures));
+            var one = GuiWords.ControlledBurst(NotBefore(sees, Cools(FightAbility.ControlledBurst)), GuiWords.HarmOf(figures.Abilities[FightAbility.ControlledBurst], figures)) with { HandsBusy = sees.HandsBusy };
             return figures.Of(FightAbility.CoveringFire) is not { } cover ? [one]
-                : [one, GuiWords.CoveringFire(NotBeforeBack(sees, Cools(FightAbility.CoveringFire)), cover.OnlyWalksTurns * TurnClock.TurnMilliseconds / 1_000.0, GuiWords.HarmOf(cover, figures))];
+                : [one, GuiWords.CoveringFire(NotBeforeBack(sees, Cools(FightAbility.CoveringFire)), cover.OnlyWalksTurns * TurnClock.TurnMilliseconds / 1_000.0, GuiWords.HarmOf(cover, figures)) with { HandsBusy = sees.HandsBusy }];
 
             int Cools(FightAbility ability) => (int)Math.Ceiling(fight.SecondsLeft(ability, sees.NowMs));
         }
@@ -257,7 +260,7 @@ public static partial class GuiMatch
         {
             var turns = (sees.NowMs - sees.ShotAtMs) / TurnClock.TurnMilliseconds;
             var cools = GearText.SecondsLeft((int)Math.Max(0, AimedShot.CooldownTurns - Math.Min(turns, AimedShot.CooldownTurns)), 0);
-            return [GuiWords.AimedShot(NotBefore(sees, cools))];
+            return [GuiWords.AimedShot(NotBefore(sees, cools)) with { HandsBusy = sees.HandsBusy }];
         }
 
         return sees.Carried.FirstOrDefault(c => c.Place == GearPlace.Tool) is { } tool ? GuiWords.AbilitiesOf(CellThings.KindOf(tool.Recipe)) : [];

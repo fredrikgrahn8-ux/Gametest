@@ -456,6 +456,78 @@ public class CellBesideTests
         Assert.Equal(default, world.Cell(2).TryBesideOre(2, Press(BesideDo.In, ore: 50), OutpostWorld.By(2), world.Turn));
     }
 
+    // Whoever stands there with it open has his hands in it.
+    [Fact]
+    public void WhoHasTheSiloOpenFiresNothing()
+    {
+        var world = Opened();
+        world.Join(1, At with { XCm = Silo.XCm - Silo.ReachCm }, rows: [1]);
+        world.Join(2, Beside);
+        var cell = world.Cell(1);
+        Assert.Equal(2, cell.Mark(1, cell.Turn));
+        Assert.Equal(ThingRefusal.None, world.Beside(1, BesideDo.In, Tool(1)).Refusal);
+        Assert.False(cell.HandsAreBusy(1));
+        world.Run(3);
+        Assert.Equal([LedgerAssets.Crate(Tool(1))], world.Owned(InTheSilo));
+        Assert.False(cell.HandsAreBusy(1));
+
+        world.Beside(1, BesideDo.Open);
+        Assert.True(cell.HandsAreBusy(1));
+        Assert.False(cell.HandsAreBusy(2));
+        Assert.Null(cell.Fire(1));
+        world.Run(20);
+        Assert.True(cell.HandsAreBusy(1));
+        Assert.Null(cell.Fire(1));
+
+        world.Beside(1, BesideDo.Close);
+        Assert.False(cell.HandsAreBusy(1));
+        Assert.NotNull(cell.Fire(1));
+
+        // A state comes every other turn, and it shuts in the turn that the state comes in.
+        world.Beside(1, BesideDo.Open);
+        Assert.True(cell.HandsAreBusy(1));
+        world.Walk(1, At with { XCm = Silo.XCm - Silo.ReachCm - 1 });
+        world.Run(2);
+        Assert.Equal(Silo.XCm - Silo.ReachCm - 1, world.Place(1).XCm);
+        Assert.False(cell.HandsAreBusy(1));
+    }
+
+    // The others are told what they would see: whoever stands with his hands in the silo has let go of the carbine, and of a tool that was in the hand. A shot that he fired just before changes nothing.
+    [Fact]
+    public void WhoHasTheSiloOpenIsSeenWithEmptyHands()
+    {
+        var world = Opened();
+        world.Join(1, At, rows: [2]);
+        world.Join(2, Beside);
+        Assert.Equal([HandsHold.Carbine, HandsHold.Nothing, HandsHold.Nothing, HandsHold.Carbine], Seen());
+
+        Assert.Equal(ThingRefusal.None, world.Cell(1).TryPlace(1, Locker.StockOf(1)[1].Id, (byte)GearPlace.Tool, world.Turn));
+        world.Run(45);
+        Assert.Equal([HandsHold.Torch, HandsHold.Nothing, HandsHold.Nothing, HandsHold.Torch], Seen());
+
+        Assert.Equal(2, world.Cell(1).Mark(1, world.Cell(1).Turn));
+        Assert.NotNull(world.Cell(1).Fire(1));
+        Assert.Equal([HandsHold.Carbine, HandsHold.Nothing, HandsHold.Nothing, HandsHold.Carbine], Seen());
+
+        // Before it is opened, in the turn after, a while later, and when it is shut.
+        HandsHold[] Seen()
+        {
+            var before = Hands();
+            world.Beside(1, BesideDo.Open);
+            var open = Hands();
+            world.Run(20);
+            var still = Hands();
+            world.Beside(1, BesideDo.Close);
+            return [before, open, still, Hands()];
+        }
+
+        HandsHold Hands()
+        {
+            world.Run(1);
+            return (HandsHold)world.ToldTo<WorldState>(2).Last().Others.Single(o => o.PlayerId == 1).Hands;
+        }
+    }
+
     // One who is down closes it also in a world where nobody gets up again.
     [Fact]
     public void OneWhoIsDownForGoodClosesIt()

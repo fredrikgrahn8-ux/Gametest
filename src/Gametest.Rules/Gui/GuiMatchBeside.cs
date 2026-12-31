@@ -30,7 +30,7 @@ public static partial class GuiMatch
         return OpenBeside(sees) is not null;
     }
 
-    /// <summary>The first filled square beside the bag, which the pointer is to stand on when it opens; null when nothing lies there, or it is shut.</summary>
+    /// <summary>The first filled square beside the bag, which is chosen when it opens; null when nothing lies there, or it is shut.</summary>
     /// <param name="sees">What the client knows.</param>
     public static int? FirstBeside(ClientSees sees)
     {
@@ -106,9 +106,29 @@ public static partial class GuiMatch
     /// <param name="spot">The square, by <see cref="Spots"/>.</param>
     internal static BagSlot? LiesAt(ClientSees sees, int spot) => SlotsOf(sees).Concat(BoxOf(sees)).FirstOrDefault(s => s.Index == spot);
 
+    /// <summary>
+    /// Whether something has come to lie in the square under a pointer that rests there, and is not the chosen thing: a comrade has given it,
+    /// or put it in what is open beside the bag. Nobody has pointed at it. What the player has put there is the chosen one.
+    /// </summary>
+    /// <param name="before">What the client knew at the last look.</param>
+    /// <param name="now">What it knows now.</param>
+    /// <param name="under">The square under the pointer, by <see cref="Spots"/>, or null for none.</param>
+    public static bool CameUnder(ClientSees before, ClientSees now, int? under)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(now);
+        return under is { } spot && spot != now.ChosenSlot && LiesAt(before, spot) is null && LiesAt(now, spot) is not null;
+    }
+
+    /// <summary>Whether the newest that was told says that something is open, and is not so old that the server has fallen silent about it.</summary>
+    /// <param name="told">What was told, or null.</param>
+    /// <param name="atMs">When.</param>
+    /// <param name="nowMs">The time.</param>
+    internal static bool IsTold(BesideNow? told, long atMs, long nowMs) => told is { Kind: (byte)BesideKind.Silo } && nowMs - atMs < BesideSilentMs;
+
     // What is open: only with the bag, and for as long as the server tells of it.
     private static BesideNow? OpenBeside(ClientSees sees) =>
-        sees is { BagOpen: true, Beside: { Kind: (byte)BesideKind.Silo } open } && sees.NowMs - sees.BesideAtMs < BesideSilentMs ? open : null;
+        sees.BagOpen && IsTold(sees.Beside, sees.BesideAtMs, sees.NowMs) ? sees.Beside : null;
 
     private static BesideHere? BesideOf(ClientSees sees) =>
         OpenBeside(sees) is { } open ? new((BesideKind)open.Kind, BagSlotHere.Of(BoxOf(sees), ThingsBeside(open))) : null;

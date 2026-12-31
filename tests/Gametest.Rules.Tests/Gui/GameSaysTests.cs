@@ -1,3 +1,4 @@
+using Gametest.Logic.Fights;
 using Gametest.Logic.Outposts;
 using Gametest.Logic.Work;
 using Gametest.Rules.Gui;
@@ -134,6 +135,23 @@ public class GameSaysTests
         Assert.Null(game.Now(8_000 + GameSays.AnswersWithinMs - 1));
         game.Look(Plays, 8_000 + GameSays.AnswersWithinMs);
         Assert.Equal(WordKind.NotByItself, game.Now(8_000 + GameSays.AnswersWithinMs)!.Kind);
+    }
+
+    // Whoever stops it is told nothing new. So nothing is said, and what is said next is seen: a run taken over by hand, and 1 pressed.
+    [Theory]
+    [InlineData(SafelyReason.Pressed)]
+    [InlineData(SafelyReason.ByHand)]
+    [InlineData(SafelyReason.Done)]
+    public void AStopWithoutAWordHidesNoOther(SafelyReason why)
+    {
+        var game = new GameSays();
+        game.Told(Refused with { Safely = true, SafelyWhy = 0, Working = true }, 0);
+        game.Told(Refused with { SafelyWhy = (byte)why }, 1_000);
+        Assert.Null(game.Now(1_000));
+
+        var word = new Word(WordKind.NotFired, (int)FightRefusal.HandsBusy);
+        game.Say(word, 1_100);
+        Assert.Equal(word, game.Now(1_100));
     }
 
     [Fact]

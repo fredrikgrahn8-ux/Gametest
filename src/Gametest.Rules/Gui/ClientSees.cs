@@ -92,6 +92,9 @@ public sealed record ClientSees
     /// <summary>Whether another window has the keys.</summary>
     public bool KeysElsewhere { get; init; }
 
+    /// <summary>Whether this window is the one that is heard, although the other has the keys (<see cref="HeardWindow"/>).</summary>
+    public bool IsHeard { get; init; }
+
     /// <summary>Everything carried, in the server's order.</summary>
     public IReadOnlyList<ThingCarried> Carried { get; init; } = [];
 
@@ -197,11 +200,17 @@ public sealed record ClientSees
     /// <summary>The marked player's id, 0 for none.</summary>
     public int TargetId { get; init; }
 
+    /// <summary>What a click has marked that is no person (<see cref="ThingMark.Held"/>).</summary>
+    public Pointed Marked { get; init; }
+
     /// <summary>The own aim at that player in whole percent.</summary>
     public int AimPercent { get; init; }
 
     /// <summary>When the own player last fired a shot that the rules allow.</summary>
     public long ShotAtMs { get; init; } = long.MinValue / 2;
+
+    /// <summary>Whether the own hands are at work or in something, so that they fire nothing (<see cref="BusyHands"/>).</summary>
+    public bool HandsBusy { get; init; }
 
     /// <summary>The own presses in a world with a fight, or null in every other.</summary>
     public FightKeys? Fight { get; init; }
