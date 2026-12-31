@@ -112,6 +112,11 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | With a full bag, **E** on the ore does nothing while a tool is still on its way from the bag into the silo; a click on the ore does it | #192, review of the quick presses |
 | While a tool is on its way from the hand into the bag, *Take all* reckons without it: the ore can then take its room, and the tool stays in the silo. Nothing is lost | #192, review of *Take all* |
 | An answer from the server that takes over three seconds lets go of the square of ore, which then looks full and can be thrown away: up to 250 ore would be gone for good, while the first part still went into the silo | #192, the last review |
+| While it is asked how many of a stack, or whether to throw away, a comrade's countdown card still says **[1]** stops it, while 1 types a digit or does nothing: the countdown goes on and nothing says why. **Esc**, then 1. To ask: hide the key on the card while such a window stands, or leave it | splitting a stack, review |
+| The window that asks how many takes away whole every name and number it touches, so half names stand beside it: "Cutting" without "torch", "tool" without "Breaching" | splitting a stack, review |
+| The window that asks how many can go by itself while one types, when a comrade takes the last or the silo shuts: the digits typed after it go to the game, where 2 uses an ability and 1 takes out the tool or fires | splitting a stack, review |
+| On a French keyboard the row of digits types nothing into the number without **Shift**: a key that gives a sign is never read by its name. The number pad works | splitting a stack, review |
+| The window that asks how many says what lies in the square, not what there is room for: with room for 225 a typed 300 becomes 225 under "of 550 ore". Proposed, if it puzzles: "of 550 ore, room for 225" | splitting a stack, review |
 
 ### Server and saves
 
