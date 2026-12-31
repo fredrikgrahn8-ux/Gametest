@@ -111,6 +111,7 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | The fast lift's one anchor point is taken away, since nothing read it. It comes back in step H6, with something to carry it | #192, `docs/steps.md` H6 |
 | With a full bag, **E** on the ore does nothing while a tool is still on its way from the bag into the silo; a click on the ore does it | #192, review of the quick presses |
 | While a tool is on its way from the hand into the bag, *Take all* reckons without it: the ore can then take its room, and the tool stays in the silo. Nothing is lost | #192, review of *Take all* |
+| An answer from the server that takes over three seconds lets go of the square of ore, which then looks full and can be thrown away: up to 250 ore would be gone for good, while the first part still went into the silo | #192, the last review |
 
 ### Server and saves
 
@@ -135,7 +136,6 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | What it means in the game | Where it was found |
 |---|---|
 | Nobody has seen the flash, the line or one's own sparks on a body in a combat suit: no preset has both a fight and the suits | combat part 4b (#175) |
-| A test of one who leaves reads the new route before it is sent; it should wait for it (`LeftForSomeoneElsesPlayerKeepsTheirHandOver`). It fell once more on 30 December 2026 (`isHeld: False`, job sonarqube, "The collection was empty" at line 391) and passed when run again; the same code passed in the job build. Read, not reproduced: a race in the test, not in the server, which writes its log line and publishes the report before the queued route, while the test waits for the first two and asks at once for the route. The mend, one line, is to be made in the silo's pull request | #175's run on GitHub, and run 52834061731 |
 | `TheHostTellsSavesAndBooksNothing` failed once when all tests ran together | found while building |
 | Some tests of the world server wait a fixed 50 ms (`QueuedAsync`) and fall on a slow machine | combat part 4 |
 | No test holds the order in which the bank locks its rows, which keeps two bookings from blocking each other | found while building |
