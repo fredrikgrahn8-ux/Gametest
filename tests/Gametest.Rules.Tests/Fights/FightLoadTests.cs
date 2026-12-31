@@ -392,6 +392,7 @@ public class FightLoadTests(ITestOutputHelper output)
         int[] ids = [.. crowd.People.Keys];
         var ordinary = (Said: "ordinary turns", Load: new LoadFigures(1), Asks: 0L);
         var everyFifth = (Said: "every fifth", Load: new LoadFigures(1), Asks: 0L);
+        var heavies = new int[(int)Enum.GetValues<FightEventKind>()[^1] + 1];
         var updates = 0;
         GC.Collect();
         for (uint turn = 1; turn <= WarmUpTurns + TurnsToCompare; turn++)
@@ -399,7 +400,7 @@ public class FightLoadTests(ITestOutputHelper output)
             crowd.Step(turn);
             var from = Stopwatch.GetTimestamp();
             updates += StepAll(crowd, server, turn);
-            server.Fight(turn);
+            var events = server.Fight(turn);
             server.Turn(turn);
             var took = Stopwatch.GetElapsedTime(from);
             if (turn > WarmUpTurns)
@@ -407,6 +408,7 @@ public class FightLoadTests(ITestOutputHelper output)
                 ref var kind = ref FightServer.JudgesAnewIn(turn) ? ref everyFifth : ref ordinary;
                 kind.Load.Turn(took, ids);
                 kind.Asks += server.SightAsks;
+                CountHeavies(events, heavies);
             }
 
             server.KeepStanding();
@@ -415,7 +417,7 @@ public class FightLoadTests(ITestOutputHelper output)
         // Nobody was put back, and nobody lay there: every turn is a turn of the whole crowd.
         Assert.Equal(ids.Length * (WarmUpTurns + TurnsToCompare), updates);
         Assert.Equal(0, server.Falls);
-        return [Line(ordinary), Line(everyFifth)];
+        return [Line(ordinary), Line(everyFifth), $"{count,3} {spread,-12} in {world,-9} {"heavy shots",-14}: {OfHeavies(heavies)}"];
 
         string Line((string Said, LoadFigures Load, long Asks) kind)
         {
@@ -494,8 +496,7 @@ public class FightLoadTests(ITestOutputHelper output)
             $"half within {window.MedianTurnMicros / 1000.0:0.00} ms, 99 of 100 within {window.P99TurnMicros / 1000.0:0.00}, the longest {window.LongestTurnMicros / 1000.0:0.0}; {bytes / 1024 / MeasuredTurns} kB of new memory, {ATurn(collections)} collections and {ATurn(server?.Falls ?? 0)} falls a turn; {ToEach(sent)} bytes a turn to each, {ToEach(sentOfShots)} of them of shots");
         var own = byItself.TakeWindow()!;
         var ownSaid = string.Create(CultureInfo.InvariantCulture, $"half within {own.MedianTurnMicros / 1000.0:0.00} ms, 99 of 100 within {own.P99TurnMicros / 1000.0:0.00}");
-        var saidOfHeavies = $"{heavies[(int)FightEventKind.Began]} aims began, {heavies[(int)FightEventKind.Broke]} broke, {heavies[(int)FightEventKind.Stopped]} stopped and {heavies[(int)FightEventKind.Went]} went, {heavies[(int)FightEventKind.Refused]} refused";
-        return (said, ownSaid, ATurn(presses), ATurn(shots), saidOfHeavies, $"{ATurn(moved)} of {ids.Length} a turn, {ATurn(slowly)} of them slowed", mostToOne, ATurn(madeWhole));
+        return (said, ownSaid, ATurn(presses), ATurn(shots), OfHeavies(heavies), $"{ATurn(moved)} of {ids.Length} a turn, {ATurn(slowly)} of them slowed", mostToOne, ATurn(madeWhole));
 
         string ToEach(long all) => (all / (double)MeasuredTurns / ids.Length).ToString("0", CultureInfo.InvariantCulture);
     }
@@ -559,6 +560,9 @@ public class FightLoadTests(ITestOutputHelper output)
             heavies[(int)events[i].Kind] += events[i].Ability == FightAbility.CoveringFire ? 1 : 0;
         }
     }
+
+    private static string OfHeavies(int[] heavies) =>
+        $"{heavies[(int)FightEventKind.Began]} aims began, {heavies[(int)FightEventKind.Broke]} broke, {heavies[(int)FightEventKind.Stopped]} stopped and {heavies[(int)FightEventKind.Went]} went, {heavies[(int)FightEventKind.Refused]} refused";
 
     private static string ATurn(int count) => (count / (double)MeasuredTurns).ToString("0.0", CultureInfo.InvariantCulture);
 }
