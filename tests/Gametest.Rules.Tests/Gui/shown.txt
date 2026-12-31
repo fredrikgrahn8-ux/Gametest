@@ -2439,7 +2439,7 @@ new: Bag Bag {2} The silo
 new: Bag Bag {2} Ore, 550 <slot -201>
 new: Bag Bag {2} Cutting torch <slot -202>
 new: Bag Bag {3} Cell pack, 3 <slot -203>
-new: Bag Bag {6} How many?, with this 28.0 kg
+new: Bag Bag {9} How many?, of 550 ore, with this 28.0 kg
 new: Bag Bag {1} 175 (line 78) <slot -306>
 new: Bag Bag {1} OK <slot -304>
 new: Bag Bag {1} Cancel <slot -305>
@@ -2451,7 +2451,7 @@ known: Bag Bag {2} The silo
 known: Bag Bag {2} Ore, 550 <slot -201>
 known: Bag Bag {2} Cutting torch <slot -202>
 known: Bag Bag {3} Cell pack, 3 <slot -203>
-known: Bag Bag {6} How many?, with this 28.0 kg
+known: Bag Bag {9} How many?, of 550 ore, with this 28.0 kg
 known: Bag Bag {1} 175 (line 78) <slot -306>
 known: Bag Bag {1} OK <slot -304>
 known: Bag Bag {1} Cancel <slot -305>
@@ -2463,7 +2463,7 @@ Alt: Bag Bag {2} The silo
 Alt: Bag Bag {2} Ore, 550 <slot -201>
 Alt: Bag Bag {2} Cutting torch <slot -202>
 Alt: Bag Bag {3} Cell pack, 3 <slot -203>
-Alt: Bag Bag {6} How many?, with this 28.0 kg
+Alt: Bag Bag {9} How many?, of 550 ore, with this 28.0 kg
 Alt: Bag Bag {1} 175 (line 78) <slot -306>
 Alt: Bag Bag {1} OK <slot -304>
 Alt: Bag Bag {1} Cancel <slot -305>
@@ -2476,7 +2476,7 @@ new: Bag Bag {2} The silo
 new: Bag Bag {2} Ore, 550 <slot -201>
 new: Bag Bag {2} Cutting torch <slot -202>
 new: Bag Bag {3} Cell pack, 3 <slot -203>
-new: Bag Bag {2} How many?
+new: Bag Bag {5} How many?, of 550 ore
 new: Bag Bag {0}  (line 0) <slot -306>
 new: Bag Bag {1} OK <slot -304>
 new: Bag Bag {1} Cancel <slot -305>
@@ -2488,7 +2488,7 @@ known: Bag Bag {2} The silo
 known: Bag Bag {2} Ore, 550 <slot -201>
 known: Bag Bag {2} Cutting torch <slot -202>
 known: Bag Bag {3} Cell pack, 3 <slot -203>
-known: Bag Bag {2} How many?
+known: Bag Bag {5} How many?, of 550 ore
 known: Bag Bag {0}  (line 0) <slot -306>
 known: Bag Bag {1} OK <slot -304>
 known: Bag Bag {1} Cancel <slot -305>
@@ -2500,7 +2500,7 @@ Alt: Bag Bag {2} The silo
 Alt: Bag Bag {2} Ore, 550 <slot -201>
 Alt: Bag Bag {2} Cutting torch <slot -202>
 Alt: Bag Bag {3} Cell pack, 3 <slot -203>
-Alt: Bag Bag {2} How many?
+Alt: Bag Bag {5} How many?, of 550 ore
 Alt: Bag Bag {0}  (line 0) <slot -306>
 Alt: Bag Bag {1} OK <slot -304>
 Alt: Bag Bag {1} Cancel <slot -305>
@@ -3030,7 +3030,7 @@ new: Bag Bag {2} The silo
 new: Bag Bag {2} Ore, 25 <slot -201>
 new: Bag Bag {2} Cutting torch <slot -202>
 new: Bag Bag {3} Cell pack, 3 <slot -203>
-new: Bag Bag {6} How many?, without this 2.0 kg
+new: Bag Bag {10} How many?, of 5 cell packs, without this 2.0 kg
 new: Bag Bag {1} 3 (line 50) <slot -306>
 new: Bag Bag {1} OK <slot -304>
 new: Bag Bag {1} Cancel <slot -305>
@@ -3040,7 +3040,7 @@ known: Bag Bag {2} The silo
 known: Bag Bag {2} Ore, 25 <slot -201>
 known: Bag Bag {2} Cutting torch <slot -202>
 known: Bag Bag {3} Cell pack, 3 <slot -203>
-known: Bag Bag {6} How many?, without this 2.0 kg
+known: Bag Bag {10} How many?, of 5 cell packs, without this 2.0 kg
 known: Bag Bag {1} 3 (line 50) <slot -306>
 known: Bag Bag {1} OK <slot -304>
 known: Bag Bag {1} Cancel <slot -305>
@@ -3050,7 +3050,7 @@ Alt: Bag Bag {2} The silo
 Alt: Bag Bag {2} Ore, 25 <slot -201>
 Alt: Bag Bag {2} Cutting torch <slot -202>
 Alt: Bag Bag {3} Cell pack, 3 <slot -203>
-Alt: Bag Bag {6} How many?, without this 2.0 kg
+Alt: Bag Bag {10} How many?, of 5 cell packs, without this 2.0 kg
 Alt: Bag Bag {1} 3 (line 50) <slot -306>
 Alt: Bag Bag {1} OK <slot -304>
 Alt: Bag Bag {1} Cancel <slot -305>
@@ -3063,7 +3063,7 @@ new: Bag Bag {2} The silo
 new: Bag Bag {2} Ore, 25 <slot -201>
 new: Bag Bag {2} Cutting torch <slot -202>
 new: Bag Bag {3} Cell pack, 3 <slot -203>
-new: Bag Bag {2} How many?
+new: Bag Bag {5} How many?, of 25 ore
 new: Bag Bag {1} 0 (line 0) <slot -306>
 new: Bag Bag {1} OK <slot -304>
 new: Bag Bag {1} Cancel <slot -305>
@@ -3075,7 +3075,7 @@ known: Bag Bag {2} The silo
 known: Bag Bag {2} Ore, 25 <slot -201>
 known: Bag Bag {2} Cutting torch <slot -202>
 known: Bag Bag {3} Cell pack, 3 <slot -203>
-known: Bag Bag {2} How many?
+known: Bag Bag {5} How many?, of 25 ore
 known: Bag Bag {1} 0 (line 0) <slot -306>
 known: Bag Bag {1} OK <slot -304>
 known: Bag Bag {1} Cancel <slot -305>
@@ -3087,7 +3087,7 @@ Alt: Bag Bag {2} The silo
 Alt: Bag Bag {2} Ore, 25 <slot -201>
 Alt: Bag Bag {2} Cutting torch <slot -202>
 Alt: Bag Bag {3} Cell pack, 3 <slot -203>
-Alt: Bag Bag {2} How many?
+Alt: Bag Bag {5} How many?, of 25 ore
 Alt: Bag Bag {1} 0 (line 0) <slot -306>
 Alt: Bag Bag {1} OK <slot -304>
 Alt: Bag Bag {1} Cancel <slot -305>

@@ -29,7 +29,7 @@ internal sealed partial class GuiLayout
         var takesAll = bag.Find(t => t.Slot == Spots.TakeAll);
         all = takesAll is null ? all : all.WithTakeAll(KeyWidth(takesAll.Title, GuiText.Key), sizes.KeyHeight(GuiText.Key));
         all = asks is null ? all : Asking(all, room, bag, asks);
-        all = howMany is null ? all : Splitting(all, room, bag);
+        all = howMany is null ? all : Splitting(all, room, bag, howMany);
         places = all;
 
         Heading(bag[0], new Vector2(at.X, all.BagHead), all.Bag.Width);
@@ -124,17 +124,17 @@ internal sealed partial class GuiLayout
     }
 
     // As wide as its slider wants, or as what else is in it does with the longest words and numbers there are: what is typed moves nothing under the pointer.
-    private BagPlaces Splitting(BagPlaces all, BagRoom room, List<GuiItem> bag)
+    private BagPlaces Splitting(BagPlaces all, BagRoom room, List<GuiItem> bag, GuiItem asks)
     {
         float WidthOf(int button) => KeyWidth(bag.Find(t => t.Slot == button)!.Title, GuiText.Key);
         var buttons = new BagButtons(WidthOf(Spots.Ok), WidthOf(Spots.Cancel), sizes.KeyHeight(GuiText.Key));
-        var widest = new[] { sizes.SplitWidth, Width(GuiWords.HowManyAsks, GuiText.Title), Width(GuiWords.WithoutThis(88_800), GuiText.Small), buttons.Confirm + sizes.ThingGap + buttons.Decline }.Max();
+        var widest = new[] { sizes.SplitWidth, Width(GuiWords.HowManyAsks, GuiText.Title), FactsWidth([asks.Facts[0], GuiWords.WithoutThis(88_800)], GuiText.Small), buttons.Confirm + sizes.ThingGap + buttons.Decline }.Max();
         var number = "0123456789".Max(d => Width(new string(d, GuiStyle.MostDigits), GuiText.Key)) + (2 * sizes.PartGap);
         var high = sizes.LineOf(GuiText.Title) + sizes.LineOf(GuiText.Small) + sizes.KeyGap + sizes.ThingGap + (2 * (buttons.High + sizes.ThingGap));
         return all.Splitting(room, Math.Min(widest + (2 * sizes.ThingGap), all.Right - room.Left - room.Line), high, sizes.ThingGap, buttons, number, sizes.ThingGap);
     }
 
-    // How many, what the bag weighs then, the slider with its number, and the two buttons, on the question's ground.
+    // How many, of what, what the bag weighs then, the slider with its number, and the two buttons, on the question's ground.
     private void HowMany(GuiItem asks, List<GuiItem> bag, BagSplit at)
     {
         var before = marks.Count;

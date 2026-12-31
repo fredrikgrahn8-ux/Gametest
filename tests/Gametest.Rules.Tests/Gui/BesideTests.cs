@@ -241,7 +241,7 @@ public class BesideTests
     {
         var state = new GuiState { BagOpen = true, Silo = Lifted with { Ore = 1_000, Holds = 0 }, Beside = new(BesideKind.Silo, [new(Spots.BoxFirst, null, 1_000, 0)]), ChosenSlot = Spots.BoxFirst, Asks = new(Spots.BoxFirst, 750, "375") };
         var shown = Shown(state);
-        Assert.Equal(["with this 15.0 kg"], Assert.Single(shown, i => i.Title == "How many?").Facts);
+        Assert.Equal(["of 1000 ore", "with this 15.0 kg"], Assert.Single(shown, i => i.Title == "How many?").Facts);
         Assert.Equal(["OK", "Cancel"], shown.Where(i => i.Slot is Spots.Ok or Spots.Cancel).Select(i => i.Title));
         Assert.DoesNotContain(shown, i => i.Key == "E");
 
@@ -251,9 +251,9 @@ public class BesideTests
         Assert.Equal(0.5f, shown[0].Rest);
         Assert.Equal([false, false], shown.Where(i => i.Slot is Spots.Ok or Spots.Cancel).Select(i => i.Dim));
 
-        // With nothing typed there is no weight, and OK is dim.
+        // With nothing typed it still says of what, but no weight, and OK is dim.
         var empty = Shown(state with { Asks = new(Spots.BoxFirst, 750, string.Empty) });
-        Assert.Empty(Assert.Single(empty, i => i.Title == "How many?").Facts);
+        Assert.Equal(["of 1000 ore"], Assert.Single(empty, i => i.Title == "How many?").Facts);
         Assert.Equal([true, false], empty.Where(i => i.Slot is Spots.Ok or Spots.Cancel).Select(i => i.Dim));
         Assert.Equal((string.Empty, 0f), Assert.Single(empty, i => i.Slot == Spots.Slider) is var none ? (none.Title, none.Progress) : default);
         Assert.Null(empty[0].Rest);
@@ -262,7 +262,22 @@ public class BesideTests
         // All of it, and out of the bag: what it weighs without them.
         Assert.Equal(1f, Assert.Single(Shown(state with { Asks = new(Spots.BoxFirst, 750, "750") }), i => i.Slot == Spots.Slider).Progress);
         var back = Shown(state with { Ore = 250, ChosenSlot = 0, Asks = new(0, 250, "125") });
-        Assert.Equal(["without this 5.0 kg"], Assert.Single(back, i => i.Title == "How many?").Facts);
+        Assert.Equal(["of 250 ore", "without this 5.0 kg"], Assert.Single(back, i => i.Title == "How many?").Facts);
+
+        // Of a pile it is all of them that lie there, also when fewer may go.
+        var packs = Shown(state with { Beside = new(BesideKind.Silo, [new(Spots.BoxFirst, CellThings.Pack, 5, 500)]), Asks = new(Spots.BoxFirst, 3, "2") });
+        Assert.Equal("of 5 cell packs", Assert.Single(packs, i => i.Title == "How many?").Facts[0]);
+    }
+
+    // When there is room for one alone, one is all that may go: the slider is full with it, and empty with nothing.
+    [Theory]
+    [InlineData("1", 1f)]
+    [InlineData("0", 0f)]
+    [InlineData("", 0f)]
+    public void WhereOneMayGoTheSliderIsFullWithIt(string typed, float progress)
+    {
+        var state = new GuiState { BagOpen = true, Silo = Lifted with { Ore = 1_000, Holds = 0 }, Beside = new(BesideKind.Silo, [new(Spots.BoxFirst, null, 1_000, 0)]), ChosenSlot = Spots.BoxFirst, Asks = new(Spots.BoxFirst, 1, typed) };
+        Assert.Equal(progress, Assert.Single(Shown(state), i => i.Slot == Spots.Slider).Progress);
     }
 
     // The line of what is chosen says of the square it is out of how much hangs and where it is to be laid, and names no key; the pointer has the same words.

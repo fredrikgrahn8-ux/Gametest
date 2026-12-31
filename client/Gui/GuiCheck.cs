@@ -749,10 +749,21 @@ public partial class GuiCheck : Node
             }
 
             view.SquaresMove -= Tell;
-            view.Show([]);
             var box = stood.First().Box;
+
+            // The longest that is said of what it is asked of: ore and a full pile, out of the bag and into it when it is the heaviest.
+            var (gap, wide) = (new GuiSizes(viewport.Size).ThingGap, new List<string>());
+            foreach (var (spot, count) in new[] { (Spots.BoxFirst, Silo.Ore), (Spots.BoxFirst - 2, 10), (13, 5), (14, 250) })
+            {
+                view.Show(GuiNow.Of(BagWith(12, 5, 260) with { Beside = FullSilo with { Stays = RestStays.None }, ChosenSlot = spot, Asks = new(spot, count, Text($"{count}")) }, Learned.Nothing, false));
+                var over = view.Places!.Splits!.Box;
+                var words = view.Marks.OfType<WordsMark>().Where(m => m.Name.StartsWith("asks fact", StringComparison.Ordinal)).ToArray();
+                wide.AddRange(words.Length == 2 ? words.Where(m => m.Box.Position.X < over.Left + gap || m.Box.End.X > over.Left + over.Width - gap).Select(m => m.Words) : [Text($"{words.Length} facts of {spot}")]);
+            }
+
+            view.Show([]);
             Ask(
-                [(stood.Count == 1 && told == 1, Text($"the same place for every number: {stood.Count} places, told {told} times")), (missed.Count == 0, $"all three reached and nothing behind them: {string.Join(", ", missed.Distinct())}")],
+                [(stood.Count == 1 && told == 1, Text($"the same place for every number: {stood.Count} places, told {told} times")), (missed.Count == 0, $"all three reached and nothing behind them: {string.Join(", ", missed.Distinct())}"), (wide.Count == 0, $"what it is asked of is whole within it: {string.Join(", ", wide)}")],
                 Text($"gui: {size}, the window that asks how many, {box.Width:0} x {box.High:0}: "));
         }
     }

@@ -61,7 +61,7 @@ public static partial class GuiNow
         new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.Decline, [], null, null) { Slot = Spots.Decline },
     ];
 
-    // The window that asks how many: what the bag weighs then, the slider and its number as one, and the two buttons. The number can be none, which weighs nothing
+    // The window that asks how many: of what, for it covers the square, what the bag weighs then, the slider and its number as one, and the two buttons. The number can be none, which weighs nothing
     // and makes OK dim. It names no key: that Enter says OK too is the keyboard's, and Confirm is not here.
     private static (IEnumerable<GuiItem> Items, long? ThenG) OfAsking(StackAsk asks, BagSlotHere slot, long weighsG)
     {
@@ -69,8 +69,8 @@ public static partial class GuiNow
         GuiItem Of(string title, params string?[] facts) => new(GuiKind.Bag, GuiPlace.Bag, string.Empty, title, Said(facts), null, null);
         return (
         [
-            Of(GuiWords.HowManyAsks, weight) with { Does = GuiDo.HowMany },
-            Of(asks.Typed) with { Slot = Spots.Slider, Progress = asks.Most > 1 ? Math.Clamp((asks.Count - 1f) / (asks.Most - 1), 0f, 1f) : 0f },
+            Of(GuiWords.HowManyAsks, GuiWords.OfThese(slot), weight) with { Does = GuiDo.HowMany },
+            Of(asks.Typed) with { Slot = Spots.Slider, Progress = asks.Most > 1 ? Math.Clamp((asks.Count - 1f) / (asks.Most - 1), 0f, 1f) : asks.Count },
             Of(GuiWords.Ok) with { Slot = Spots.Ok, Dim = !asks.IsNumber },
             Of(GuiWords.Cancel) with { Slot = Spots.Cancel },
         ],

@@ -171,7 +171,7 @@ public partial class Match : Node3D
     private static readonly string[] TapActions =
     [
         "way", "safely", "mark", "channels", "pick_up", "give", "lamp", "hand", "wear", "old_screen", "bag", "fire", "ability_1", "ability_2",
-        "come_along", "stroll",
+        "come_along", "stroll", "shoulder",
     ];
 
     // Jog or walk, by the key that goes over between them.
@@ -970,9 +970,9 @@ public partial class Match : Node3D
         }
 
         // A tap can be shorter than a frame: then it was pressed in this one and is up already.
-        var shoulderDown = keys.IsDown("shoulder") || Input.IsActionJustPressed(actionNames["shoulder"]) || padShoulder;
+        var shoulderDown = taps.IsDown("shoulder", keys.IsDown("shoulder")) || padShoulder;
         padShoulder &= Input.IsActionPressed(actionNames["wear"]);
-        shoulder.Look(Plays ? shoulderDown : null, delta);
+        shoulder.Look(Plays && stackHand.Asks is null ? shoulderDown : null, delta);
         PlaceCamera();
         buoys.Refresh(camera.GlobalPosition, OnGround);
         coarse.Refresh(OwnFeet());

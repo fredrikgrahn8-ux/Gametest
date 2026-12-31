@@ -1086,6 +1086,9 @@ public partial class ClientWiringTests
     [GeneratedRegex(@"""(\w+)""")]
     private static partial Regex Words();
 
+    [GeneratedRegex(@"\bInput\.(?:Is|Get)(?!MouseMode)\w*\(")]
+    private static partial Regex EngineIsAsked();
+
     [GeneratedRegex(@"\bTapped\(""(\w+)""\)")]
     private static partial Regex Tapped();
 
@@ -1244,6 +1247,21 @@ public partial class ClientWiringTests
         Assert.Contains("KeysAreTaken = () => stackHand.Asks is not null", ClientProject.RepoFile("client", "Match.Sound.cs"), StringComparison.Ordinal);
         Assert.Contains("AltPressed: false } || KeysAreTaken())", ClientProject.RepoFile("client", "Audio", "MatchSound.cs"), StringComparison.Ordinal);
         Assert.Contains("readonly StackHand stackHand = new();", OnScreen, StringComparison.Ordinal);
+    }
+
+    // An action that is read past the keys is heard while a number is typed. The engine is asked in these places alone: for the keys themselves, for how far a stick is out that the keys let through,
+    // for whether the gamepad's camera button has come up, and for the rows, whose window cannot be open together with the bag's. The camera's key is forgotten meanwhile, so that one begun before is no tap.
+    [Fact]
+    public void NoActionIsReadPastTheKeys()
+    {
+        string[] mayAsk = ["private readonly KeysFromBefore keys = new(", "private float Axis(string less, string more) => (keys.IsDown(more) ?", "padShoulder &= Input.IsActionPressed(actionNames[\"wear\"]);"];
+        var asks = MatchFiles.SelectMany(f => f.Split('\n')).Where(l => EngineIsAsked().IsMatch(l)).Select(l => l.Trim()).ToArray();
+        Assert.Equal(mayAsk.Length, asks.Length);
+        Assert.All(asks, l => Assert.Contains(mayAsk, m => l.StartsWith(m, StringComparison.Ordinal)));
+        Assert.Contains("taps.Pressed(RowKeyName(key), Input.IsPhysicalKeyPressed(key)) && RowsOpen", ClientProject.RepoFile("client", "OutpostHud.cs"), StringComparison.Ordinal);
+
+        InOrder(Match, ["var shoulderDown = taps.IsDown(\"shoulder\", keys.IsDown(\"shoulder\")) || padShoulder;", "shoulder.Look(Plays && stackHand.Asks is null ? shoulderDown : null, delta);"]);
+        Assert.Contains("\"shoulder\"", TapActions().Match(Match).Groups[1].Value, StringComparison.Ordinal);
     }
 
     // What hangs is asked of first at a release: a click that lays it down is no click on the square, and the button is known as up all the same. At a press nothing is lifted beneath it.

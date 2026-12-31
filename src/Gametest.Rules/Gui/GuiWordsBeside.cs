@@ -62,6 +62,10 @@ public static partial class GuiWords
         return slot.Recipe is null ? AllInSlot(part) : Text($"{count} ") + Lower(AllInSlot(part));
     }
 
+    /// <summary>What it is asked how many of, with all that lie there: "of 550 ore", "of 5 cell packs".</summary>
+    /// <param name="slot">The square.</param>
+    public static string OfThese(BagSlotHere slot) => "of " + AtThePointer(slot, (slot ?? throw new ArgumentNullException(nameof(slot))).Count);
+
     /// <summary>"take 25 ore".</summary>
     public static string TakeOre(int ore) => "take " + LooseOre(ore);
 
