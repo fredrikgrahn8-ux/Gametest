@@ -1,5 +1,6 @@
 using Gametest.Logic;
 using Gametest.Logic.Fights;
+using Gametest.Logic.Places;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 
@@ -85,6 +86,14 @@ public readonly record struct HitSeen(int Id, FightHeft Heft, bool OnBody, bool 
     /// <returns>The hit.</returns>
     public static HitSeen Own(int id) => new(id, FightHeft.Hit, OnBody: false, OnOwn: true);
 }
+
+/// <summary>A shot of which a thing takes a part, or all.</summary>
+/// <param name="Id">The shot's number; it is heard once, however many rounds are taken.</param>
+/// <param name="By">How the thing covers the one it was fired at: what is thin sounds of another matter than what is solid.</param>
+/// <param name="Place">Where the thing is struck.</param>
+/// <param name="LateMs">In how long the first round strikes it, in milliseconds; below 0 when it already has.</param>
+/// <param name="IsOwn">Whether this player fired it, or it was fired at this player.</param>
+public readonly record struct StruckSeen(int Id, Covered By, SoundPlace Place, double LateMs, bool IsOwn = false);
 
 /// <summary>How somebody in a fight is, as this player is shown it.</summary>
 /// <param name="Id">The player's id.</param>
@@ -235,6 +244,9 @@ public sealed record SoundSeen
 
     /// <summary>The hits that land: on this player, and in a fight on whoever this player sees hit.</summary>
     public IReadOnlyList<HitSeen> Hits { get; init; } = [];
+
+    /// <summary>The shots that a thing takes of, in a fight, each for as long as it is shown.</summary>
+    public IReadOnlyList<StruckSeen> Struck { get; init; } = [];
 
     /// <summary>Those who take aim for a heavy shot in a fight, this player too.</summary>
     public IReadOnlyList<AimSeen> Aims { get; init; } = [];

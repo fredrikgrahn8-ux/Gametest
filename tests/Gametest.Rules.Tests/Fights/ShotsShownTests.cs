@@ -60,6 +60,45 @@ public class ShotsShownTests
         Assert.Equal([(Him, Me, 4_000, true, null)], Seen(shots, 4_000));
     }
 
+    // Whom it was fired at is told after it began, and what took of it with that. When it is only heard of that it did harm, nothing is said of the cover.
+    [Fact]
+    public void WhatTookOfItIsToldWithWhomItWasFiredAt()
+    {
+        var shots = new ShotsShown();
+        shots.Take(Told(100, Shot(Him, 0, FightHeft.None) with { By = (byte)Covered.Solid }), Me, 1_000);
+        Assert.Null(Assert.Single(shots.Now(1_000)).By);
+        shots.Take(Told(101, Shot(Him, 3, FightHeft.Graze, ago: 1) with { By = (byte)Covered.Solid }), Me, 1_050);
+        Assert.Equal((3, Covered.Solid, true), Assert.Single(shots.Now(1_050).Select(s => (s.Target, s.By, s.Fires))));
+
+        // Nobody has said yet whether it did harm: nothing of the cover either. One that did, and that nothing covered from, is told to be open.
+        shots.Take(Told(120, Shot(Him, 3, FightHeft.None), Shot(4, 3, FightHeft.Graze), Shot(5, 3, FightHeft.None) with { By = (byte)Covered.Hidden }, Shot(6, 3) with { By = 200 }), Me, 3_000);
+        Assert.Equal([null, Covered.Open, Covered.Hidden, null], shots.Now(3_000).Select(s => s.By));
+
+        // Of one that nobody saw fired it is not said.
+        shots.Take(Told(140, Shot(0, 3) with { By = (byte)Covered.Thin }), Me, 5_000);
+        Assert.Null(Assert.Single(shots.Now(5_000)).By);
+    }
+
+    // The last round may strike the thing, and that spark is seen for as long as it is.
+    [Fact]
+    public void AShotIsDrawnUntilTheLastRoundHasSparkedOnTheThing()
+    {
+        foreach (var by in new[] { Covered.Thin, Covered.Solid, Covered.Hidden })
+        {
+            Assert.Equal(ShotsShown.LandsMs + ShotsShown.StruckMs, ShotsShown.Lasts(new(Him, 3, 0, true, null, 1, By: by), _ => false));
+            Assert.Equal(640 + ShotsShown.StruckMs, ShotsShown.Lasts(new(Him, 3, 0, true, null, 1, Long, by), _ => false));
+        }
+
+        Assert.Equal(ShotsShown.LandsMs, ShotsShown.Lasts(new(Him, 3, 0, true, null, 1, By: Covered.Open), _ => false));
+
+        // An own one that is only pressed may be taken by the window's own rule, and is still drawn then.
+        ShotSeenNow own = new(Me, 3, 0, true, null, 1);
+        const int still = ShotsShown.LandsMs + ShotsShown.StruckMs - 1;
+        Assert.Single(ShotsShown.Drawn([own], still, Me, _ => 5, _ => 5, _ => false));
+        Assert.Empty(ShotsShown.Drawn([own], still + 1, Me, _ => 5, _ => 5, _ => false));
+        Assert.Empty(ShotsShown.Drawn([own], still, Him, _ => 5, _ => 5, _ => false));
+    }
+
     // The server can answer before the own three rounds have got there.
     [Fact]
     public void TheOwnHeftWaitsForTheLastRound()

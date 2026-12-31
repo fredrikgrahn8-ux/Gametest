@@ -1,6 +1,7 @@
 using System.Globalization;
 using Gametest.Generators;
 using Gametest.Logic.Fights;
+using Gametest.Logic.Places;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules;
@@ -19,7 +20,7 @@ namespace Gametest.Client;
 /// <c>person=metres,metres</c> for another so far ahead and to the right, and <c>low</c>, when no more than a metre of that one is over the ground; <c>silo=closed</c> or another state; <c>size=1920x1080</c>; <c>nobody</c>; <c>unnamed</c>, without the names over people; <c>quiet</c>, with the silo's name as the quiet screen has it; <c>lit</c>, when the buoys have noticed someone; <c>since=0,4.5</c>, where the weather was another so many seconds ago, as the rules number it; and <c>measure</c>, which prints what a frame takes.
 /// What the people do is said with <c>does=Cuts,0.4,1</c> (what, how much of it is done, and whether it goes on), <c>other=</c> the same for the other, <c>act=Stoop</c>, <c>speed=</c> and <c>then=</c> for the speed when the picture is taken, <c>turn=</c> in degrees a second, <c>load=</c>, <c>tool=Torch</c>, <c>creeps</c>, <c>strolls</c> (both), <c>ready</c>
 /// and <c>aims</c>; <c>crowd=12</c> stands so many round the place; <c>view=round,metres,height,at</c> looks at the own player from so many degrees round its front, so far off and so high up, at a point so high, with so wide a lens if a fifth number says it, at what is so far before the player if there is a sixth, and at the other with <c>other</c>; <c>late</c> lets one more come beside the own player in the very moment that the picture is taken; and <c>strip=seconds</c> makes eight
-/// pictures of so long a time, after <c>wait=</c> seconds. <c>shot=Graze,150</c> is a shot of a fight from the own player at the other, so many milliseconds after the press, with what came of it, or <c>None</c>; with <c>spent</c> the other's suit is gone, and with <c>unseen</c> it is not seen who fired.
+/// pictures of so long a time, after <c>wait=</c> seconds. <c>shot=Graze,150</c> is a shot of a fight from the own player at the other, so many milliseconds after the press, with what came of it, or <c>None</c>; with <c>spent</c> the other's suit is gone, and with <c>unseen</c> it is not seen who fired; <c>long</c> makes it the heavy one, and <c>by=Solid</c> is how the server says that he was covered: without it the window finds that for itself. <c>car</c> puts the fallen car there.
 /// <c>still</c> is for a picture that is to be the same each time, also where there is no graphics card (<see cref="DrawStill"/>): nothing is drawn before all has come, and the land's own ground, what grows on it and what lies beyond it are left out.
 /// </summary>
 internal sealed partial class LandAlbum : Node3D
@@ -52,6 +53,8 @@ internal sealed partial class LandAlbum : Node3D
     private readonly BorderView border = new() { Name = "Border" };
     private readonly OutpostView outpost = new() { Name = "Outpost" };
     private readonly ShotView shotView = new() { Name = "Shots" };
+    private readonly CarView car = new() { Name = "Car", Visible = false };
+    private readonly Lazy<FightFigures> figures = new(() => FightFile.Parse(File.ReadAllText(ProjectSettings.GlobalizePath("res://../cluster/fight.json"))));
     private readonly LandView land;
     private readonly List<Player> people = [];
     private readonly Dictionary<Player, Vector3> walks = [];
@@ -66,7 +69,7 @@ internal sealed partial class LandAlbum : Node3D
     private bool othersLie;
     private bool othersLock;
     private int? othersStep;
-    private (FightHeft Heft, long AgeMs, bool IsSpent, bool IsUnseen)? shot;
+    private (FightHeft Heft, long AgeMs, bool IsSpent, bool IsUnseen, FightAbility Ability, Covered? By)? shot;
     private long shotsDrawn;
     private bool othersStepGoes;
     private WorldEnvironment world = null!;
@@ -101,6 +104,7 @@ internal sealed partial class LandAlbum : Node3D
         land.Meet(traces, border);
         AddChild(outpost);
         AddChild(shotView);
+        AddChild(car);
         land.Know(outpost);
         _ = Draw();
     }
@@ -117,6 +121,11 @@ internal sealed partial class LandAlbum : Node3D
         {
             silo.Place(OnGround);
             outpost.Place(OnGround, groundReady: true);
+            if (car.Visible)
+            {
+                car.Place(OnGround);
+            }
+
             buoys.Refresh(camera.GlobalPosition, OnGround);
         }
 
@@ -142,17 +151,29 @@ internal sealed partial class LandAlbum : Node3D
     {
         if (shot is not { } one)
         {
-            shotView.Show([], 0, new ShotStage(_ => null, _ => null, (_, _, _) => 1, _ => false), 1);
+            shotView.Show([], 0, new ShotStage(_ => null, _ => null, (_, _, _, _) => null, _ => false), 1);
             return;
         }
 
         var (from, to) = (people[0], people[1]);
         FightHeft? heft = one.Heft == FightHeft.None ? null : one.Heft;
         shotView.Show(
-            [new ShotSeenNow(one.IsUnseen ? 0 : 1, 2, 0, !one.IsUnseen, heft, ++shotsDrawn)], one.AgeMs,
-            new ShotStage(id => id == 1 ? from.MuzzleNow : null, id => id == 1 ? from.ChestNow : to.ChestNow, (_, muzzle, chest) => heft is null ? ShotWay.Share(Stops(), Cm(from.Position), Cm(to.Position), Cm(muzzle), Cm(chest)) : 1, _ => one.IsSpent) { Barrel = id => id == 1 ? from.BarrelNow : null }, 1);
+            [new ShotSeenNow(one.IsUnseen ? 0 : 1, 2, 0, !one.IsUnseen, heft, ++shotsDrawn, one.Ability, one.By)], one.AgeMs,
+            new ShotStage(id => id == 1 ? from.MuzzleNow : null, id => id == 1 ? from.ChestNow : to.ChestNow, Ends, _ => one.IsSpent) { Barrel = id => id == 1 ? from.BarrelNow : null }, 1);
 
-        double? Stops() => SolidWorld.Of(silo: true, outpost: true).StopsAt(Gametest.Logic.Ground.SmallWorld, Cm(from.Position).X, Cm(from.Position).Z, Cm(to.Position).X, Cm(to.Position).Z);
+        // As in the match (Match.ShareOfWay).
+        RoundEnds? Ends(ShotSeenNow shot, int round, Vector3 muzzle, Vector3 chest)
+        {
+            if (shot is { Heft: not null, By: null })
+            {
+                return null;
+            }
+
+            var solids = SolidWorld.Of(silo: true, outpost: true, car.Visible);
+            var stood = Struck.By(solids, Gametest.Logic.Ground.SmallWorld, Cm(from.Position), Cm(to.Position), shot.By, ShotsShown.IsOwnPress(shot, 1), figures.Value.Reach);
+            return Struck.Takes(round, ShotsShown.RoundsOf(shot.Ability), stood.By, figures.Value) ? CoverSeen.Ends(stood, solids, ground, Cm(from.Position), Cm(to.Position), muzzle, chest) : null;
+        }
+
         (int X, int Z) Cm(Vector3 at) => (ground.WorldCm(at.X), ground.WorldCm(at.Z));
     }
 
@@ -345,7 +366,9 @@ internal sealed partial class LandAlbum : Node3D
         };
         (othersLie, othersLock) = (other.Deed == Deed.Lies, isUp);
         (othersStep, othersStepGoes) = (Step(other.Deed), other.GoesOn);
-        shot = Given(words, "shot")?.Split(',') is { } fired ? (Enum.Parse<FightHeft>(fired[0]), (long)Number(fired[1]), words.Contains("spent"), words.Contains("unseen")) : null;
+        shot = Given(words, "shot")?.Split(',') is { } fired ? (Enum.Parse<FightHeft>(fired[0]), (long)Number(fired[1]), words.Contains("spent"), words.Contains("unseen"), words.Contains("long") ? FightAbility.CoveringFire : FightAbility.ControlledBurst,
+            Given(words, "by") is { } by ? Enum.Parse<Covered>(by) : null) : null;
+        car.Visible = words.Contains("car");
         Go(Number(Given(words, "speed") ?? "0"));
         TellDeeds();
         if (people[0].Seen.Deed != own.Deed || (people.Count > 1 && people[1].Visible && people[1].Seen.Deed != other.Deed))

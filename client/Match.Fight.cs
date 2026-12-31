@@ -1,10 +1,12 @@
 using Gametest.Logic;
 using Gametest.Logic.Fights;
+using Gametest.Logic.Places;
 using Gametest.Rules.Bodies;
 using Gametest.Rules.Fights;
 using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Solids;
+using Gametest.Rules.Sounds;
 using Godot;
 
 namespace Gametest.Client;
@@ -44,6 +46,7 @@ public partial class Match
             {
                 AddChild(shotView = new ShotView { Name = "Shots" });
                 shotStage = new ShotStage(id => NodeOf(id)?.MuzzleNow, id => NodeOf(id)?.ChestNow, ShareOfWay, IsSpent) { Barrel = id => NodeOf(id)?.BarrelNow };
+                fightHeard.Things = new StruckThings(fight.Figures, StruckNow);
             }
 
             return true;
@@ -190,18 +193,28 @@ public partial class Match
 
     private bool IsSpent(int playerId) => (playerId == OwnId ? lastYou?.Suit : othersTold.GetValueOrDefault(playerId)?.Suit) == 0;
 
-    // What did harm got there. Of all else nothing is told, and it is judged here as the server does: from where the one stands to where the other does.
-    private double ShareOfWay(ShotSeenNow shot, Vector3 muzzle, Vector3 chest)
+    // Where a round ends that does not get to him: in what the server told took of the shot, or, of an own light one until it is told, in what the window finds by the same rule.
+    // What nobody has said anything of, and did harm, got there.
+    private RoundEnds? ShareOfWay(ShotSeenNow shot, int round, Vector3 muzzle, Vector3 chest) =>
+        TakesOf(shot) is { } taken && Struck.Takes(round, ShotsShown.RoundsOf(shot.Ability), taken.Stood.By, fight!.Figures) ? EndsNow(taken, muzzle, chest) : null;
+
+    // What takes of a shot now, by where the two are shown; null when nothing does, or while they are not at hand.
+    private (Stood Stood, (int XCm, int ZCm) From, (int XCm, int ZCm) To)? TakesOf(ShotSeenNow shot)
     {
-        if (shot.Heft is not null || NodeOf(shot.Shooter) is not { } shooter || NodeOf(shot.Target) is not { } target)
+        if ((shot.Heft is not null && shot.By is null) || NodeOf(shot.Shooter) is not { } shooter || NodeOf(shot.Target) is not { } target)
         {
-            return 1;
+            return null;
         }
 
-        var (from, to) = (Cm(shooter.Position), Cm(target.Position));
-        var stops = SolidWorld.Of(welcome!.Silo, welcome.Outpost, welcome.Car).StopsAt(Ground.SmallWorld, from.X, from.Z, to.X, to.Z);
-        return ShotWay.Share(stops, from, to, Cm(muzzle), Cm(chest));
-
-        (int X, int Z) Cm(Vector3 at) => (ground.WorldCm(at.X), ground.WorldCm(at.Z));
+        var (from, to) = (WorldCmOf(shooter.Position), WorldCmOf(target.Position));
+        var stood = Struck.By(SolidsHere, Ground.SmallWorld, from, to, shot.By, ShotsShown.IsOwnPress(shot, OwnId), fight!.Figures.Reach);
+        return stood.By == Covered.Open ? null : (stood, from, to);
     }
+
+    private RoundEnds EndsNow((Stood Stood, (int XCm, int ZCm) From, (int XCm, int ZCm) To) taken, Vector3 muzzle, Vector3 chest) =>
+        CoverSeen.Ends(taken.Stood, SolidsHere, ground, taken.From, taken.To, muzzle, chest);
+
+    private SolidWorld SolidsHere => SolidWorld.Of(welcome!.Silo, welcome.Outpost, welcome.Car);
+
+    private (int XCm, int ZCm) WorldCmOf(Vector3 at) => (ground.WorldCm(at.X), ground.WorldCm(at.Z));
 }

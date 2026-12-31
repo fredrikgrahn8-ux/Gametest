@@ -1,8 +1,14 @@
 using Gametest.Logic;
 using Gametest.Logic.Fights;
+using Gametest.Logic.Places;
 using Gametest.Rules.Fights;
 
 namespace Gametest.Rules.Sounds;
+
+/// <summary>What the ear asks of the things that stand in a fight.</summary>
+/// <param name="Figures">The figures of the fight.</param>
+/// <param name="Of">What takes of a shot, by the degree, and where it is struck; null when nothing does, or while the two are not at hand (<see cref="Struck.By"/>).</param>
+public sealed record StruckThings(FightFigures Figures, Func<ShotSeenNow, (Covered By, SoundPlace Place)?> Of);
 
 /// <summary>
 /// What the ear is told of a fight, from what is shown of it (<see cref="ShotsShown"/>) and how those who stand there are. Each shot
@@ -26,6 +32,9 @@ public sealed class FightHeard
 
     // Everybody who was there at the last look.
     private readonly Dictionary<int, Suit> suits = [];
+
+    /// <summary>What stands there and takes of the shots; null where nothing is asked.</summary>
+    public StruckThings? Things { get; set; }
 
     /// <summary>One look.</summary>
     /// <param name="seen">What the client knows of all else.</param>
@@ -57,6 +66,7 @@ public sealed class FightHeard
 
             TakeShot(taken, shot, bodies, weapon, nowMs);
             TakeHit(taken, shot, bodies, ownId, nowMs);
+            TakeStruck(taken, shot, ownId, nowMs);
             taken.IsNew = false;
         }
 
@@ -70,6 +80,7 @@ public sealed class FightHeard
         {
             Fires = [.. known.Values.Select(k => k.Fires).OfType<ShotSeen>()],
             Hits = [.. known.Values.Select(k => k.Hits).OfType<HitSeen>()],
+            Struck = [.. known.Values.Select(k => k.Struck).OfType<StruckSeen>()],
             Bodies = [.. bodies.Select(b => b with { LateMs = LandsInMs(shots, b.Id, nowMs) })],
         };
     }
@@ -130,6 +141,22 @@ public sealed class FightHeard
         }
     }
 
+    // Asked until a round is seen to be taken: of an own shot more is told while it is on its way, and either of the two may come late. A round that has gone by unseen, or was seen to go on, is not
+    // heard to strike afterwards.
+    private void TakeStruck(Taken taken, ShotSeenNow shot, int ownId, long nowMs)
+    {
+        var since = nowMs - shot.AtMs;
+        if (Things is not { } things || !shot.Fires || taken.Struck is not null || (!taken.IsNew && since >= ShotsShown.FiresMs(shot.Ability)))
+        {
+            return;
+        }
+
+        if (things.Of(shot) is { } of && Fights.Struck.First(ShotsShown.RoundsOf(shot.Ability), of.By, things.Figures, taken.IsNew ? 0 : since) is { } round)
+        {
+            taken.Struck = new StruckSeen((int)shot.Number, of.By, of.Place, (round * ShotsShown.RoundMs) + ShotsShown.FlightMs - since, shot.Shooter == ownId || shot.Target == ownId);
+        }
+    }
+
     // One hit spends a suit, and is on the suit; every other after that is on the body.
     private static bool IsOnBody(Suit suit, long nowMs)
     {
@@ -158,6 +185,8 @@ public sealed class FightHeard
         public ShotSeen? Fires { get; set; }
 
         public HitSeen? Hits { get; set; }
+
+        public StruckSeen? Struck { get; set; }
 
         public bool IsNew { get; set; } = true;
 
